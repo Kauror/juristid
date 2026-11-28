@@ -188,6 +188,15 @@ re-read on 28.11.2026 from the pricing page and the models overview (`claude-opu
 $20 / $0.20 per million) and the ECB reference rate of 27.11.2026 (1.0957 USD per EUR); the
 `seed_ai_prices` dry run validates through the same code and prints what `--apply` would enter.
 
+**Merge-gate clarifications (28.11.2026).** The catalogue's figures were independently confirmed
+by the coordinator against the model overview, the pricing page, the prompt-caching page (ordinary
+input, cache-read and cache-creation tokens are separate billing categories) and the ECB page;
+cache creation stays unpriced (the TTL is not recorded) and a fallback-served answer stays
+unknown. An **empty ledger** (no row ever written) is «Arvestus pole alanud» — cost unknown, not
+zero, never «complete». A known cost resting on a **stale price or rate** is an *estimate*
+(«ligikaudu»), not a lower bound («vähemalt»), because the outdated evidence may overstate as well
+as understate it; the budget keeps «proof of crossing» for true lower bounds only in its wording.
+
 **Retention.** 13 months of detail is accepted as the proposal. `ai_usage_retention` stays a
 dry run; no deletion job exists and none is authorised.
 

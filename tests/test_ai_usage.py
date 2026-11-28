@@ -510,10 +510,11 @@ def _signal():
     return overview._ai_usage(request)
 
 
-def test_the_overview_says_ok_only_when_nothing_is_unknown():
+def test_the_overview_for_an_empty_ledger_is_not_ok():
     from app.haldus import overview
 
-    assert _signal().state == overview.OK
+    signal = _signal()
+    assert signal.state == overview.UNKNOWN and "Arvestus pole alanud" in signal.text
 
 
 def test_an_accounting_gap_is_a_problem_on_the_overview():

@@ -160,8 +160,55 @@ def _closed(row: dict[str, Any]) -> bool:
     return " ".join(str(row.get("hetkeseis") or "").split()) in oracle.FINISHED
 
 
+#: Which Lovable columns (and children) decide each compared field, restated from the approved
+#: contract (`oracle.expected`). A difference is explained by a source change since the night
+#: ONLY when one of its own inputs changed: a new title explains a title, never an owner.
+FIELD_INPUTS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
+    # field: (row columns, children among "commencements" / "links")
+    "title": (frozenset({"teema"}), frozenset()),
+    "owner": (frozenset({"uus_vastutaja", "vastutaja"}), frozenset()),
+    "former_owner": (frozenset({"uus_vastutaja", "vastutaja"}), frozenset()),
+    "lifecycle": (frozenset({"hetkeseis"}), frozenset({"links"})),
+    "stage": (frozenset({"hetkeseis"}), frozenset()),
+    "step": (
+        frozenset({"jargmiseks", "tegevuse_tahtaeg", "hetkeseis"}),
+        frozenset({"links"}),
+    ),
+    "opinion_outcome": (frozenset({"valja", "valja_kuupaev"}), frozenset()),
+    "opinion_request": (
+        frozenset({"arvamuse_tahtaeg", "valja", "valja_kuupaev", "hetkeseis"}),
+        frozenset({"links"}),
+    ),
+    "koda": (frozenset({"koja_ettepanek"}), frozenset()),
+    "received": (frozenset({"sisse"}), frozenset()),
+    "legal_act": (frozenset({"oigusakt"}), frozenset()),
+    "onenote_link": (frozenset({"onenote_link"}), frozenset()),
+    "commencements": (frozenset({"hetkeseis"}), frozenset({"commencements"})),
+}
+#: Columns that say a save happened, not what it changed.
+METADATA_COLUMNS = frozenset({"version", "updated_at", "id", "nr", "aasta"})
+
+
+@dataclass
+class ChangeDetail:
+    """What changed at the source for one Teema between two readings."""
+
+    columns: set[str] = field(default_factory=set)
+    children: set[str] = field(default_factory=set)
+
+    def explains(self, compared_field: str) -> bool:
+        """The change touched an input of this field. Unknown fields are never explained."""
+        inputs = FIELD_INPUTS.get(compared_field)
+        if inputs is None:
+            return False
+        return bool(self.columns & inputs[0]) or bool(self.children & inputs[1])
+
+
 def classify_changes(
-    stored: SourceView, fresh: SourceView, references: list[str] | None = None
+    stored: SourceView,
+    fresh: SourceView,
+    references: list[str] | None = None,
+    details: dict[str, ChangeDetail] | None = None,
 ) -> dict[str, list[str]]:
     """kind → references: what differs between two readings of Lovable (no Juristid data).
 
@@ -173,16 +220,18 @@ def classify_changes(
     wanted = set(references) if references is not None else set(by_nr_stored) | set(by_nr_fresh)
     found: dict[str, list[str]] = {kind: [] for kind in CHANGE_KINDS}
 
-    def children(view: SourceView, sid: str) -> str:
+    def commencements(view: SourceView, sid: str) -> str:
         return _canonical(
-            [
-                sorted(_canonical(c) for c in view.commencements if c.get("topic_id") == sid),
-                sorted(
-                    _canonical(link)
-                    for link in view.stage_links
-                    if sid in (link.get("prev_topic_id"), link.get("next_topic_id"))
-                ),
-            ]
+            sorted(_canonical(c) for c in view.commencements if c.get("topic_id") == sid)
+        )
+
+    def links(view: SourceView, sid: str) -> str:
+        return _canonical(
+            sorted(
+                _canonical(link)
+                for link in view.stage_links
+                if sid in (link.get("prev_topic_id"), link.get("next_topic_id"))
+            )
         )
 
     for reference in sorted(wanted):
@@ -193,10 +242,21 @@ def classify_changes(
             found[NEW].append(reference)
         elif before and after:
             (sid_b, row_b), (sid_a, row_a) = before, after
-            if _canonical(row_b) != _canonical(row_a) or children(stored, sid_b) != children(
-                fresh, sid_a
-            ):
+            detail = ChangeDetail(
+                columns={
+                    column
+                    for column in (set(row_b) | set(row_a)) - METADATA_COLUMNS
+                    if _canonical(row_b.get(column)) != _canonical(row_a.get(column))
+                }
+            )
+            if commencements(stored, sid_b) != commencements(fresh, sid_a):
+                detail.children.add("commencements")
+            if links(stored, sid_b) != links(fresh, sid_a):
+                detail.children.add("links")
+            if _canonical(row_b) != _canonical(row_a) or detail.children:
                 found[CHANGED].append(reference)
+                if details is not None:
+                    details[reference] = detail
                 if _closed(row_b) and not _closed(row_a):
                     found[REOPENED].append(reference)
                 elif _closed(row_a) and not _closed(row_b):
@@ -231,11 +291,16 @@ def verify(
     changed_pairs: list[tuple[str, str]] = []
     changes: dict[str, list[str]] = {}
     if stored is not None:
-        changes = classify_changes(stored, view, references)
-        moved = set(changes[CHANGED]) | set(changes[GONE]) | set(changes[NEW])
+        details: dict[str, ChangeDetail] = {}
+        changes = classify_changes(stored, view, references, details)
         kept: list[tuple[str, str]] = []
         for pair in pairs[MISMATCH]:
-            (changed_pairs if pair[0] in moved else kept).append(pair)
+            # Explained only when the change reaches an input of THIS field; any other
+            # difference on the same Teema stays a MISMATCH (the source change is context).
+            reason = details.get(pair[0])
+            (changed_pairs if reason is not None and reason.explains(pair[1]) else kept).append(
+                pair
+            )
         counts[MISMATCH] -= len(changed_pairs)
         pairs[MISMATCH] = kept
         counts[CHANGED_SINCE_SYNC] = len(changed_pairs)

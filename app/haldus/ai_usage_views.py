@@ -164,10 +164,18 @@ def ai_usage(request: HttpRequest) -> HttpResponse:
             row_limit=ROW_LIMIT,
             summary=summary,
             # The measured part, always; the unknown part is said beside it, never folded in.
-            today_cost=report.known_money(day) if day.attempts else "Täna päringuid pole",
+            today_cost=(
+                report.known_money(day)
+                if day.ledger_empty or day.attempts
+                else "Täna päringuid pole registreeritud"
+            ),
             today=day,
             month=month,
-            month_cost=report.money(month.known_eur),
+            month_cost=(
+                "Arvestus pole alanud (kulu teadmata, mitte null)"
+                if month.ledger_empty
+                else f"{month.qualifier}{report.money(month.known_eur)}"
+            ),
             period_cost=report.known_money(summary.totals),
             reason_labels=summary.totals.incomplete_labels,
             note=report.coverage_note(summary),

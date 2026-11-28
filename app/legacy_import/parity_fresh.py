@@ -130,58 +130,41 @@ def run_fresh(
             seed=seed,
         )
         return _keep(report, stored_run, moment) if record else report
-    try:
-        index = lovable_source.read_index(transport)
-    except lovable_source.SourceError as error:
+    pause_for = pause or time.sleep
+
+    def _refused(code: str, eligible: int) -> verifier.Report:
         report = _failed(
-            _code(error),
-            mode=mode,
-            today=today,
-            eligible=len(states),
-            sample=sample or None,
-            seed=seed,
+            code, mode=mode, today=today, eligible=eligible, sample=sample or None, seed=seed
         )
         return _keep(report, stored_run, moment) if record else report
-    operational_new = {
-        str(row["id"]): str(row["nr"])
-        for row in index
-        if row.get("operatiivne_ulatus") and str(row["id"]) not in states and row.get("nr")
-    }
-    population = {**states, **operational_new}  # source id -> reference
-    if len(population) > MAX_TEEMAD:
-        report = _failed(
-            "TOO_MANY",
-            mode=mode,
-            today=today,
-            eligible=len(population),
-            sample=sample or None,
-            seed=seed,
-        )
-        return _keep(report, stored_run, moment) if record else report
+
     references: list[str] | None = None
-    wanted_ids = sorted(population)
-    if sample:
-        references = verifier.sample_of(sorted(set(population.values())), sample, seed)
-        chosen = set(references)
-        wanted_ids = sorted(i for i, ref in population.items() if ref in chosen)
-    try:
-        document = lovable_source.take_snapshot(
-            transport,
-            wanted_ids,
-            mapping_version=MAPPING_VERSION,
-            pause=pause or time.sleep,
-        )
-        lovable_source.verify_snapshot(document)
-    except lovable_source.SourceError as error:
-        report = _failed(
-            _code(error),
-            mode=mode,
-            today=today,
-            eligible=len(wanted_ids),
-            sample=sample or None,
-            seed=seed,
-        )
-        return _keep(report, stored_run, moment) if record else report
+    for attempt in range(1, lovable_source.CONSISTENCY_ATTEMPTS + 1):
+        try:
+            index = lovable_source.read_index(transport)
+            population = _population(index, states)
+            if len(population) > MAX_TEEMAD:
+                return _refused("TOO_MANY", len(population))
+            wanted_ids = sorted(population)
+            if sample:
+                references = verifier.sample_of(sorted(set(population.values())), sample, seed)
+                chosen = set(references)
+                wanted_ids = sorted(i for i, ref in population.items() if ref in chosen)
+            document = lovable_source.take_snapshot(
+                transport, wanted_ids, mapping_version=MAPPING_VERSION, pause=pause_for
+            )
+            lovable_source.verify_snapshot(document)
+        except lovable_source.SourceError as error:
+            return _refused(_code(error), len(states))
+        # The population was read BEFORE the snapshot; a topic that became operational (or went)
+        # in between would be missing from, or extra in, a «full» comparison. The snapshot's own
+        # index is the final consistent one: the two must agree, or the reading is repeated.
+        if _population(document.get("index") or [], states) == population:
+            break
+        if attempt < lovable_source.CONSISTENCY_ATTEMPTS:
+            pause_for(5 * attempt)
+    else:
+        return _refused("POPULATION_CHANGED", len(population))
     taken = dt.datetime.fromisoformat(document["taken_at"])
     view = verifier.view_from_snapshot(document, taken, document.get("sha256", ""))
     report = verifier.verify(
@@ -201,6 +184,16 @@ def run_fresh(
             seed=seed,
         )
     return _keep(report, stored_run, moment, document) if record else report
+
+
+def _population(index: list[dict[str, Any]], states: dict[str, str]) -> dict[str, str]:
+    """source id -> reference for everything a full comparison must cover: every Teema a
+    synchronisation state names, plus every operational topic Lovable lists."""
+    found = dict(states)
+    for row in index:
+        if row.get("operatiivne_ulatus") and row.get("nr") and str(row["id"]) not in found:
+            found[str(row["id"])] = str(row["nr"])
+    return found
 
 
 def _code(error: lovable_source.SourceError) -> str:

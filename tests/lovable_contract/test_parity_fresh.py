@@ -204,3 +204,98 @@ def test_the_command_runs_fresh_only_when_asked_and_exits_nonzero_on_a_differenc
     with pytest.raises(SystemExit):
         call_command("lovable_parity", stdout=io.StringIO())
     assert len(night.lovable.calls) == calls
+
+
+# -- field-level explanation of a source change --------------------------------------------
+
+
+def test_a_changed_title_does_not_explain_an_unrelated_owner_mismatch(night):
+    """The same Teema: Lovable's title changes after the night, and Juristid's owner is wrong."""
+    night.lovable.edit(ref(2), teema="Lovable'is hiljem muudetud pealkiri")
+    matter = night.matter(ref(2))
+    type(matter).all_objects.filter(pk=matter.pk).update(owner=night.person("Uku Näidis"))
+    report = _fresh(night)
+    assert (ref(2), "title") in report.changed_since_sync  # the title: explained
+    assert (ref(2), "owner") in report.mismatches  # the owner: still a defect
+    assert (ref(2), "owner") not in report.changed_since_sync
+    assert report.source_changes.get("changed") == [ref(2)]  # context is kept
+    assert not report.clean
+
+
+def test_a_source_owner_change_does_explain_an_owner_difference(night):
+    night.lovable.edit(ref(2), uus_vastutaja="Uku Näidis")
+    report = _fresh(night)
+    assert (ref(2), "owner") in report.changed_since_sync
+    assert (ref(2), "owner") not in report.mismatches
+
+
+def test_a_save_that_changed_nothing_explains_nothing(night):
+    night.lovable.touch(ref(3))  # a version bump with no column change
+    matter = night.matter(ref(3))
+    type(matter).all_objects.filter(pk=matter.pk).update(title="Ainult Juristides muudetud")
+    report = _fresh(night)
+    assert (ref(3), "title") in report.mismatches and report.changed_since_sync == []
+
+
+def test_every_compared_field_has_its_inputs_declared():
+    from app.legacy_import.parity import oracle
+
+    seen = {
+        c.field for c in oracle.compare(_empty_view(), today=dt.date(2099, 1, 1), references=[])
+    }
+    assert seen == set()  # nothing compared with no references
+    assert set(verifier.FIELD_INPUTS) == {
+        "title",
+        "owner",
+        "former_owner",
+        "lifecycle",
+        "stage",
+        "step",
+        "opinion_outcome",
+        "opinion_request",
+        "koda",
+        "received",
+        "legal_act",
+        "onenote_link",
+        "commencements",
+    }
+
+
+def _empty_view():
+    return verifier.SourceView()
+
+
+# -- the population read before the snapshot must be the one the snapshot saw -------------
+
+
+def test_a_topic_that_becomes_operational_between_the_index_and_the_snapshot_is_included(night):
+    new = ref(9)
+    state = {"topic_reads": 0}
+
+    def appear(table):
+        if table == "topic":
+            state["topic_reads"] += 1
+            if state["topic_reads"] == 2:  # the snapshot's first index read, after read_index
+                night.lovable.put(source_id(new), row(new), version=1)
+
+    night.lovable.on_select = appear
+    report = _fresh(night)
+    assert report.error == "" and report.eligible == 4
+    assert (new, "*") in report.unverified  # in the population, never silently omitted
+    assert report.source_changes.get("new") == [new]
+
+
+def test_a_population_that_keeps_changing_makes_the_comparison_incomplete(night):
+    counter = {"n": 0}
+
+    def churn(table):
+        if table == "topic":
+            counter["n"] += 1
+            night.lovable.put(
+                source_id(ref(20 + counter["n"])), row(ref(20 + counter["n"])), version=1
+            )
+
+    night.lovable.on_select = churn
+    report = _fresh(night)
+    assert report.error in {"POPULATION_CHANGED", "INCONSISTENT"} and not report.complete
+    assert not report.clean and report.counts[verifier.MATCH] == 0

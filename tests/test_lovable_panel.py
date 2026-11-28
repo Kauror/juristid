@@ -270,3 +270,114 @@ def test_the_page_reads_no_source_and_writes_nothing(admin, monkeypatch):
 
 def test_the_page_is_refused_to_everyone_but_the_technical_administrator(client):
     assert client.get(reverse("haldus:lovable")).status_code in (302, 404)
+
+
+# -- the Haldus overview line uses the same status calculation ------------------------------
+
+
+def _overview():
+    from django.test import RequestFactory
+
+    from app.haldus import overview
+
+    return overview, overview._parity(RequestFactory().get("/haldus/"))
+
+
+COUNTS_CLEAN = {"MATCH": 100, "EXPLAINED_DIFFERENCE": 5, "HELD": 0, "MISMATCH": 0, "UNVERIFIED": 0}
+
+
+def test_the_overview_says_nothing_was_verified_when_nothing_was():
+    overview, signal = _overview()
+    assert signal.state == overview.UNKNOWN and "pole veel tehtud" in signal.text
+
+
+def test_the_overview_is_green_only_for_a_current_clean_full_comparison():
+    _run("k1")
+    _report()
+    overview, signal = _overview()
+    assert signal.state == overview.OK
+    assert signal.url == reverse("haldus:lovable")
+
+
+@pytest.mark.parametrize(
+    ("label", "kwargs", "state"),
+    [
+        (
+            "failed fresh reading",
+            {
+                "source": "fresh",
+                "teemad": 0,
+                "error": "INCONSISTENT",
+                "counts": {**COUNTS_CLEAN, "MATCH": 0, "EXPLAINED_DIFFERENCE": 0, "UNVERIFIED": 30},
+            },
+            "problem",
+        ),
+        (
+            "empty comparison",
+            {"teemad": 0, "counts": {**COUNTS_CLEAN, "MATCH": 0, "EXPLAINED_DIFFERENCE": 0}},
+            "problem",
+        ),
+        ("clean sample", {"mode": "sample", "sample_size": 5, "seed": "s"}, "unknown"),
+        (
+            "held difference",
+            {"counts": {**COUNTS_CLEAN, "HELD": 2}, "held": [["2099_1", "stage"]]},
+            "unknown",
+        ),
+        (
+            "changed since sync",
+            {
+                "source": "fresh",
+                "counts": {**COUNTS_CLEAN, "CHANGED_SINCE_SYNC": 1},
+                "changed_since_sync": [["2099_2", "title"]],
+            },
+            "unknown",
+        ),
+        (
+            "genuine mismatch",
+            {"counts": {**COUNTS_CLEAN, "MISMATCH": 1}, "mismatches": [["2099_3", "title"]]},
+            "problem",
+        ),
+        ("unverified teemad", {"counts": {**COUNTS_CLEAN, "UNVERIFIED": 2}}, "unknown"),
+    ],
+)
+def test_the_overview_is_never_green_for_anything_but_a_clean_full_current_comparison(
+    label, kwargs, state
+):
+    _run("k1")
+    _report(**kwargs)
+    overview, signal = _overview()
+    assert signal.state == getattr(overview, state.upper()), label
+    assert signal.state != overview.OK, label
+
+
+def test_an_outdated_full_comparison_is_not_green():
+    old = _run("k1", hours=30)
+    _report(snapshot_taken_at=old.snapshot_taken_at, at=NOW - dt.timedelta(hours=29))
+    _run("k2", hours=2)
+    overview, signal = _overview()
+    assert signal.state == overview.UNKNOWN and "vananenud" in signal.text
+
+
+def test_a_newer_clean_sample_does_not_conceal_an_outstanding_full_mismatch():
+    _run("k1")
+    _report(
+        at=NOW - dt.timedelta(hours=3),
+        counts={**COUNTS_CLEAN, "MISMATCH": 1},
+        mismatches=[["2099_3", "owner"]],
+    )
+    _report(at=NOW - dt.timedelta(minutes=5), mode="sample", sample_size=5, seed="s")
+    overview, signal = _overview()
+    assert signal.state == overview.PROBLEM and "1 erinevust" in signal.text
+    views = diagnostics.collect(NOW).parity
+    assert {(v.report.source, v.report.mode) for v in views} == {
+        ("snapshot", "sample"),
+        ("snapshot", "full"),
+    }
+
+
+def test_stored_and_fresh_verification_stay_distinguishable_in_the_overview_text():
+    _run("k1")
+    _report()
+    _report(source="fresh", at=NOW - dt.timedelta(minutes=5), mode="sample", sample_size=5)
+    _, signal = _overview()
+    assert "öösel salvestatud lugemine" in signal.text and "uus lugemine" in signal.text

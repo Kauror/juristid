@@ -59,12 +59,12 @@ FIELD_LABELS = {
     "lifecycle": "olek (lahtine / suletud)",
     "stage": "etapp",
     "step": "jooksev samm",
-    "opinion": "arvamuse tulemus",
+    "opinion_outcome": "arvamuse tulemus",
     "opinion_request": "avatud arvamuse taotlus",
-    "koda_initiative": "Koja ettepanek",
+    "koda": "Koja ettepanek",
     "received": "laekumise kuupäev",
-    "act": "õigusakt",
-    "onenote": "OneNote'i link",
+    "legal_act": "õigusakt",
+    "onenote_link": "OneNote'i link",
     "commencements": "jõustumised",
     "*": "kogu teema (võrdlust ei saanud teha)",
 }
@@ -80,6 +80,7 @@ ERROR_LABELS = {
     "SYNC_RUNNING": "sünkroonimine käis",
     "SYNC_DURING_COMPARISON": "sünkroonimine algas või lõppes võrdluse ajal",
     "TOO_MANY": "liiga palju teemasid ühe lugemise jaoks",
+    "POPULATION_CHANGED": "operatiivsete teemade hulk muutus lugemise ajal igal katsel",
 }
 
 
@@ -157,6 +158,7 @@ def _view(
     *,
     latest_success: LovableSyncRun | None,
     now: dt.datetime,
+    older_full: bool = False,
 ) -> ParityView:
     counts = {k: int(v) for k, v in (report.counts or {}).items()}
     compared = sum(
@@ -241,7 +243,8 @@ def _view(
             "Sõltumatu võrdlus: uus lugemine Lovable'ist (praegune allikas)"
             if report.source == "fresh"
             else "Sõltumatu võrdlus: öösel salvestatud lugemine (sünkroonimise hetk)"
-        ),
+        )
+        + (" · viimane täielik võrdlus (uuem on valim)" if older_full else ""),
         headline=headline,
         status=status,
         currency=currency,
@@ -320,13 +323,17 @@ def collect(now: dt.datetime | None = None) -> Diagnostics:
     else:
         backup = (attempt.backup_set, "problem", "Komplekt ei ole 2. tasemel kinnitatud.")
     views = []
-    seen: set[str] = set()
-    for report in LovableParityReport.objects.order_by("-at")[:20]:
-        # the newest of each kind: stored-reading parity and current-source parity
-        if report.source in seen:
+    seen: set[tuple[str, bool]] = set()
+    for report in LovableParityReport.objects.order_by("-at")[:60]:
+        # The newest of each kind (stored-reading parity, current-source parity) and, beside it,
+        # the newest FULL comparison of that kind: a newer sample never hides an outstanding
+        # full-register difference.
+        full = report.mode == "full"
+        newest_of_kind = not any(source == report.source for source, _ in seen)
+        if (report.source, full) in seen or not (newest_of_kind or full):
             continue
-        seen.add(report.source)
-        views.append(_view(report, latest_success=success, now=now))
+        seen.add((report.source, full))
+        views.append(_view(report, latest_success=success, now=now, older_full=not newest_of_kind))
     return Diagnostics(
         attempt=attempt,
         success=success,
@@ -342,3 +349,29 @@ def collect(now: dt.datetime | None = None) -> Diagnostics:
         backup=backup,
         parity=views,
     )
+
+
+#: Severity of each headline for a summary line: green only for a verified full comparison.
+_RED = {MISMATCH, NOT_MADE, EMPTY}
+_AMBER = {HELD, UNVERIFIED, CHANGED, CLEAN_SAMPLE, STALE_CLEAN}
+
+
+def overview_signal(now: dt.datetime | None = None) -> tuple[str, str]:
+    """(level, text) for the Haldus overview from the same status calculation the Lovable page
+    uses. Level: ``"ok"`` only when every kept comparison is a current, clean, full one;
+    ``"problem"`` for a mismatch, a comparison that could not be made or an empty one;
+    ``"waiting"`` for held, unverified, source-changed, sampled or outdated ones; ``"none"``
+    when no verification has been made."""
+    views = collect(now).parity
+    if not views:
+        return "none", "Sõltumatut võrdlust pole veel tehtud."
+    worst = max(
+        views,
+        key=lambda v: 2 if v.status in _RED else 1 if v.status in _AMBER else 0,
+    )
+    level = "problem" if worst.status in _RED else "waiting" if worst.status in _AMBER else "ok"
+    short = {"snapshot": "öösel salvestatud lugemine", "fresh": "uus lugemine"}
+    parts = [f"{short.get(v.report.source, v.report.source)}: {v.headline}" for v in views]
+    if level == "ok" and worst.currency != CURRENT:
+        level = "waiting"
+    return level, "; ".join(parts) + "."

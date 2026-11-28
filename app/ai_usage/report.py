@@ -74,7 +74,12 @@ REASONS = {
     "ops_unwatched": "päringu HTTP-katseid ei jälgitud (katsete arv teadmata)",
     "gaps": "päringu tulemust ei õnnestunud salvestada",
     "ledger_starts_late": "periood algab enne arvestuse algust",
+    "ledger_empty": "arvestus pole alanud (registris pole ühtegi päringut)",
 }
+#: Reasons after which a known cost is still a true LOWER BOUND of the total. A stale price or
+#: rate is different: the known part was priced on outdated evidence, so it may be too high as
+#: easily as too low — an estimate, not a bound.
+ESTIMATE_ONLY = ("stale_price", "stale_rate")
 
 
 def local_date(moment: dt.datetime) -> dt.date:
@@ -262,6 +267,7 @@ class Totals:
     ops_unwatched: int = 0
     gaps: int = 0
     ledger_starts_late: int = 0
+    ledger_empty: int = 0
     unknown_reasons: dict[str, int] = field(default_factory=dict)
     items_presented: int = 0
     items_classified: int = 0
@@ -274,6 +280,19 @@ class Totals:
     @property
     def complete(self) -> bool:
         return not self.incomplete
+
+    @property
+    def qualifier(self) -> str:
+        """What to say before the cost: nothing for a total; «ligikaudu » when it rests on a
+        stale price or rate (an estimate, not a bound); else «vähemalt » (a lower bound)."""
+        if self.complete:
+            return ""
+        return "ligikaudu " if any(getattr(self, key) for key in ESTIMATE_ONLY) else "vähemalt "
+
+    @property
+    def is_lower_bound(self) -> bool:
+        """The known cost is a true lower bound of the total (no stale evidence in it)."""
+        return not any(getattr(self, key) for key in ESTIMATE_ONLY)
 
     @property
     def incomplete_labels(self) -> list[str]:
@@ -458,7 +477,9 @@ def summarise(
     first_record = (
         AiOperation.objects.order_by("started_at").values_list("started_at", flat=True).first()
     )
-    if first_record is not None and start < local_date(first_record):
+    if first_record is None:
+        totals.ledger_empty = 1  # no row has ever been written: nothing is measured, not zero
+    elif start < local_date(first_record):
         totals.ledger_starts_late = 1
     gaps = AiLedgerGap.objects.filter(at__gte=first, at__lt=after)
     if service:
@@ -532,6 +553,11 @@ class Budget:
     level: str  # "none" | "ok" | "unproven" | "warn" | "escalate"
     complete: bool
     unknown_cost_attempts: int
+    #: «», «vähemalt » or «ligikaudu » (see `Totals.qualifier`), and whether the known
+    #: subtotal is a true lower bound (a stale price or rate makes it an estimate).
+    qualifier: str = ""
+    is_lower_bound: bool = True
+    ledger_empty: bool = False
 
 
 def _setting_decimal(name: str) -> Decimal | None:
@@ -567,6 +593,9 @@ def budget(today: dt.date | None = None, book: PriceBook | None = None) -> Budge
         level,
         complete,
         totals.unknown_cost_attempts,
+        totals.qualifier,
+        totals.is_lower_bound,
+        bool(totals.ledger_empty),
     )
 
 
@@ -576,5 +605,6 @@ def money(value: Decimal | None) -> str:
 
 def known_money(totals: Totals) -> str:
     """A cost for a table cell: a total only when complete; else the known subtotal, said so."""
-    text = f"{totals.cost_eur.quantize(CENT):f} €"
-    return text if totals.complete else f"vähemalt {text}"
+    if totals.ledger_empty:
+        return "Arvestus pole alanud (kulu teadmata, mitte null)"
+    return f"{totals.qualifier}{totals.cost_eur.quantize(CENT):f} €"

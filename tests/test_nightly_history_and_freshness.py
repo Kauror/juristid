@@ -178,7 +178,7 @@ def test_the_overview_lines_for_parity_and_processing():
         at=timezone.now(),
         mode="full",
         teemad=3,
-        counts={"MATCH": 30},
+        counts={"MATCH": 30, "MISMATCH": 1},
         mismatches=[["2099_1", "title"]],
     )
     assert overview._parity(_request()).state == overview.PROBLEM

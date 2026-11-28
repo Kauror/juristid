@@ -431,3 +431,64 @@ def test_the_export_discloses_its_row_limit(ledger, admin, monkeypatch):
     assert text.strip().splitlines()[-1].strip('"').startswith("KATKESTATUD: 3 rida 10-st")
     full = admin.get(reverse("haldus:ai_usage_csv"), RANGE)
     assert "attachment" in full["Content-Disposition"]
+
+
+# -- an empty ledger is not measured zero; a stale estimate is not a lower bound ------------------
+
+
+def test_an_empty_ledger_is_not_zero_spend_and_not_complete_accounting(admin):
+    s = report.summarise(D1, D2)
+    assert s.totals.ledger_empty == 1 and not s.totals.complete and s.totals.operations == 0
+    assert report.known_money(s.totals) == "Arvestus pole alanud (kulu teadmata, mitte null)"
+    month = report.budget(D2)
+    assert month.ledger_empty and not month.complete and month.level == "none"
+    page = admin.get(reverse("haldus:ai_usage"), RANGE).content.decode()
+    assert "Arvestus pole alanud" in page and "0.0000 €" not in page
+    assert "Arvestus täielik" not in page
+
+
+def test_the_overview_for_an_empty_ledger_says_accounting_has_not_started():
+    from django.test import RequestFactory
+
+    from app.haldus import overview
+
+    signal = overview._ai_usage(RequestFactory().get("/haldus/"))
+    assert signal.state == overview.UNKNOWN
+    assert "Arvestus pole alanud" in signal.text and "mitte null" in signal.text
+
+
+def test_an_estimate_on_a_stale_rate_is_not_called_a_lower_bound(ledger):
+    AiFxRate.objects.all().delete()
+    AiFxRate.objects.create(
+        currency="USD", on_date=dt.date(2026, 10, 1), per_eur=Decimal("2"), source="old"
+    )
+    only_a = _sum(service="watch_findings", outcome="SUCCEEDED").totals
+    assert only_a.stale_rate == 1 and not only_a.is_lower_bound
+    assert only_a.qualifier == "ligikaudu "
+    assert report.known_money(only_a).startswith("ligikaudu 3.0000")
+
+
+def test_unknown_cost_alone_is_a_lower_bound_and_stale_evidence_beside_it_is_still_an_estimate(
+    ledger,
+):
+    unknown_only = _sum(service="candidates", outcome="FAILED").totals
+    assert unknown_only.is_lower_bound and unknown_only.qualifier == "vähemalt "
+    AiFxRate.objects.all().delete()
+    AiFxRate.objects.create(
+        currency="USD", on_date=dt.date(2026, 10, 1), per_eur=Decimal("2"), source="old"
+    )
+    mixed = _sum().totals
+    assert mixed.unknown_cost_attempts and mixed.stale_rate and mixed.qualifier == "ligikaudu "
+    assert not mixed.is_lower_bound
+
+
+def test_the_page_says_estimate_when_the_rate_is_old(ledger, admin):
+    AiFxRate.objects.all().delete()
+    AiFxRate.objects.create(
+        currency="USD", on_date=dt.date(2026, 10, 1), per_eur=Decimal("2"), source="old"
+    )
+    page = admin.get(
+        reverse("haldus:ai_usage"), {**RANGE, "teenus": "watch_findings", "tulemus": "SUCCEEDED"}
+    )
+    text = page.content.decode()
+    assert "ligikaudu 3.0000" in text and "vähemalt 3.0000" not in text

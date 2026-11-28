@@ -128,7 +128,15 @@ def _ai_usage(request: HttpRequest) -> Signal:
         text = f"Arvestus on puudulik: {gaps} päringu tulemus on salvestamata."
         return Signal("AI kasutus", PROBLEM, text, url)
     month = report.budget()
-    known = report.money(month.known_eur)
+    if month.ledger_empty:
+        return Signal(
+            "AI kasutus",
+            UNKNOWN,
+            "Arvestus pole alanud: ühtegi päringut ei ole registreeritud, kulu on teadmata "
+            "(mitte null).",
+            url,
+        )
+    known = f"{month.qualifier}{report.money(month.known_eur)}"
     if month.level in {"warn", "escalate"}:
         text = (
             f"Kuu teadaolev maksumus ({known}) ületab hoiatuspiiri"
@@ -143,10 +151,8 @@ def _ai_usage(request: HttpRequest) -> Signal:
             if month.level == "unproven"
             else "Hoiatuspiire pole seatud."
         )
-        text = f"Arvestus on puudulik: {why}. Teadaolev alamsumma {known}. {policy}"
+        text = f"Arvestus on puudulik: {why}. Teadaolev osa {known}. {policy}"
         return Signal("AI kasutus", UNKNOWN, text, url)
-    if not report.AiOperation.objects.exists():
-        return Signal("AI kasutus", OK, "Päringuid pole registreeritud.", url)
     policy = "piirist allpool" if month.level == "ok" else "hoiatuspiire pole seatud"
     return Signal("AI kasutus", OK, f"Arvestus täielik: kuu maksumus {known}; {policy}.", url)
 
@@ -202,21 +208,14 @@ def _processing(request: HttpRequest) -> Signal:
 
 
 def _parity(request: HttpRequest) -> Signal:
-    from app.legacy_import.lovable_sync_models import LovableParityReport
+    """The independent Lovable verification, by the same status calculation as the Lovable page
+    (`lovable_diagnostics`): green only for a current, clean, full comparison."""
+    from app.legacy_import import lovable_diagnostics
 
-    url = reverse("haldus:freshness")
-    latest = LovableParityReport.objects.order_by("-at").first()
-    if latest is None:
-        return Signal("Lovable'i võrdlus", UNKNOWN, "Sõltumatut võrdlust pole veel tehtud.", url)
-    if latest.mismatches or latest.unverified:
-        text = (
-            f"Viimane võrdlus: {len(latest.mismatches)} lahknevust, "
-            f"{len(latest.unverified)} kontrollimata."
-        )
-        return Signal("Lovable'i võrdlus", PROBLEM, text, url)
-    return Signal(
-        "Lovable'i võrdlus", OK, f"Viimane võrdlus {latest.at.day}.{latest.at.month} puhas", url
-    )
+    url = reverse("haldus:lovable")
+    level, text = lovable_diagnostics.overview_signal()
+    state = {"ok": OK, "problem": PROBLEM}.get(level, UNKNOWN)
+    return Signal("Lovable'i võrdlus", state, text, url)
 
 
 def _department(request: HttpRequest) -> Signal | None:

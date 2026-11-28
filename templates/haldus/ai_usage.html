@@ -18,9 +18,9 @@
         <span class="regwatch__meta">Valitud perioodi summa on kogusumma (hinnangu täpsusega).</span>{% endif %}
     </p>
     <dl class="detailgrid">
-      <div><dt>Hinnanguline maksumus täna</dt><dd>{{ today_cost }}{% if not today.complete %} <span class="statechip">alamsumma</span>{% endif %}</dd></div>
+      <div><dt>Hinnanguline maksumus täna</dt><dd>{{ today_cost }}{% if not today.complete and not today.ledger_empty %} <span class="statechip">{% if today.is_lower_bound %}alamsumma{% else %}hinnang{% endif %}</span>{% endif %}</dd></div>
       <div><dt>Hinnanguline maksumus valitud perioodil</dt><dd>{{ period_cost }}{% if summary.totals.unknown_cost_attempts %} + teadmata ({{ summary.totals.unknown_cost_attempts }} päringut){% endif %}</dd></div>
-      <div><dt>Hinnanguline maksumus sel kuul</dt><dd>{% if month.complete %}{{ month_cost }}{% else %}vähemalt {{ month_cost }}{% endif %}</dd></div>
+      <div><dt>Hinnanguline maksumus sel kuul</dt><dd>{{ month_cost }}</dd></div>
     </dl>
     <h3 class="dsync__subtitle">Eelarvepoliitika</h3>
     <p>
@@ -93,7 +93,7 @@
       <div class="accttable"><table class="data-table">
         <thead><tr><th scope="col">Teenus</th><th scope="col">Maksumus (teadaolev)</th><th scope="col">Loogilisi päringuid</th><th scope="col">Füüsilisi katseid</th><th scope="col">Vigu</th><th scope="col">Korduskatseid</th><th scope="col">Tokenid (sisse / välja)</th><th scope="col">Aeg päisteni (mediaan / 95%)</th><th scope="col">Klassifitseeritud</th><th scope="col">Maksumus ühe kohta</th></tr></thead>
         <tbody>{% for label, t, cost, dur in service_rows %}
-          <tr><td>{{ label }}</td><td>{{ cost }}{% if not t.complete %} <span class="statechip">puudulik</span>{% endif %}</td><td>{{ t.operations }}</td><td>{{ t.attempts }}</td><td>{{ t.failed_attempts }}</td><td>{{ t.retried_attempts }}</td><td class="mono">{{ t.input_tokens }} / {{ t.output_tokens }}</td><td>{% if dur and dur.0 is not None %}{{ dur.0 }} / {{ dur.1 }} ms{% else %}—{% endif %}</td><td>{{ t.items_classified }} / {{ t.items_presented }}</td><td>{% if t.cost_per_item is None %}—{% elif t.complete %}{{ t.cost_per_item|floatformat:4 }} €{% else %}vähemalt {{ t.cost_per_item|floatformat:4 }} €{% endif %}</td></tr>
+          <tr><td>{{ label }}</td><td>{{ cost }}{% if not t.complete %} <span class="statechip">puudulik</span>{% endif %}</td><td>{{ t.operations }}</td><td>{{ t.attempts }}</td><td>{{ t.failed_attempts }}</td><td>{{ t.retried_attempts }}</td><td class="mono">{{ t.input_tokens }} / {{ t.output_tokens }}</td><td>{% if dur and dur.0 is not None %}{{ dur.0 }} / {{ dur.1 }} ms{% else %}—{% endif %}</td><td>{{ t.items_classified }} / {{ t.items_presented }}</td><td>{% if t.cost_per_item is None %}—{% else %}{{ t.qualifier }}{{ t.cost_per_item|floatformat:4 }} €{% endif %}</td></tr>
         {% endfor %}</tbody>
       </table></div>
     {% else %}<p class="regwatch__meta">Andmeid pole.</p>{% endif %}
