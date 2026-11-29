@@ -498,6 +498,26 @@ def test_charts_and_the_day_drill_down_reconcile_with_the_detail_rows(client):
     assert AiAttempt.objects.count() == 5
 
 
+def test_the_day_bars_carry_numbers_a_progress_element_can_read(client):
+    """r99 QA: in Estonian a Decimal renders as `9,5`; `<progress>` drops it and draws empty."""
+    import re
+
+    tech, secret = technical_admin()
+    full_admin()
+    verified(client, tech, secret)
+    _price()
+    _attempt(dt.date(2026, 11, 10))  # 15 €
+    _attempt(dt.date(2026, 11, 11), input_tokens=500_000, output_tokens=40_000)  # 7 €
+    page = client.get(
+        reverse("haldus:ai_usage"),
+        {"periood": "custom", "alates": "2026-11-10", "kuni": "2026-11-11"},
+    )
+    bars = re.findall(r'<progress max="([^"]*)" value="([^"]*)"', page.content.decode())
+    assert len(bars) == 2
+    for peak, value in bars:
+        assert float(peak) == 15 and 0 < float(value) <= float(peak), (peak, value)
+
+
 # -- operational visibility (R98-C04, C05, C07) --
 
 

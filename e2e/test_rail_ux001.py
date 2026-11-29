@@ -241,20 +241,41 @@ def test_a_phone_draws_a_vertical_track_with_no_page_overflow(page, base_url, te
     assert page.evaluate("document.documentElement.scrollWidth") <= width
 
 
-def test_a_tap_opens_the_popover_on_a_touch_screen(browser, base_url, teema_url):
+#: The popover is placed by the `toggle` handler (static/js/ux.js `place`/`fit`), a task the
+#: browser queues *after* the box is already open and visible. Until it runs the box sits at its
+#: static position — x = the summary's left — which on a 375 px phone runs past the right edge
+#: (CI run 46221020895: x=54, w=343). Wait for the placement the handler writes, not for
+#: visibility (r99 QA: 0 overflows in 144 taps once placed, at 375 and 320 px, 20x CPU throttle).
+_PLACED_BOX = """(el) => {
+  if (!el.style.left) { return null; }
+  const r = el.getBoundingClientRect();
+  return {left: r.left, right: r.right, top: r.top, bottom: r.bottom,
+          vw: document.documentElement.clientWidth, vh: window.innerHeight};
+}"""
+
+
+@pytest.mark.parametrize("width", [375, 320])
+def test_a_tap_opens_the_popover_on_a_touch_screen(browser, base_url, teema_url, width):
     context = browser.new_context(
-        viewport={"width": 375, "height": 812}, has_touch=True, is_mobile=True
+        viewport={"width": width, "height": 812}, has_touch=True, is_mobile=True
     )
     page = context.new_page()
     try:
         sign_in(page, base_url, MARTIN)
         page.goto(teema_url)
-        summary = page.locator(".tl-step__sum").first
-        summary.tap()
-        tip = summary.locator("xpath=..").locator(".tl-tip")
-        expect(tip).to_be_visible()
-        box = tip.bounding_box()
-        assert box and box["x"] >= 0 and box["x"] + box["width"] <= 375
+        summaries = page.locator(".tl-step__sum")
+        assert summaries.count() >= 3
+        for index in range(summaries.count()):
+            summary = summaries.nth(index)
+            summary.tap()
+            tip = summary.locator("xpath=..").locator(".tl-tip")
+            expect(tip).to_be_visible()
+            page.wait_for_function("(el) => el.style.left !== ''", arg=tip.element_handle())
+            box = tip.evaluate(_PLACED_BOX)
+            assert box["left"] >= 0 and box["right"] <= box["vw"], (index, box)
+            assert box["top"] >= 0 and box["bottom"] <= box["vh"], (index, box)
+            summary.tap()  # a second tap closes it
+            expect(tip).to_be_hidden()
     finally:
         context.close()
 
