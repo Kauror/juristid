@@ -533,7 +533,9 @@ def compare(
     and still closed was closed before and after that night, so a commencement difference on
     it is `NOT_WRITTEN_CLOSED`. Without a reading time only a Teema with no closing time is."""
     if closed_by is None:
-        closed_by = getattr(lovable, "taken_at", None)
+        # Read off the instance itself: a live source (the contract fake) records any unknown
+        # attribute asked of it as an attempted call (LC-R1), so it is never asked.
+        closed_by = getattr(lovable, "__dict__", {}).get("taken_at")
     state_model = apps.get_model("legacy_import", "LovableSyncState")
     all_states = list(state_model.objects.select_related("matter"))
     owners = OwnerReference(all_states)
