@@ -2397,6 +2397,20 @@ RESTORED = "RESTORED_SOURCE_VALUE"
 #: A historical Teema Lovable reopened outside its operational scope: no
 #: register membership to move it to, nothing changed.
 HISTORY_REOPENED_OUTSIDE_SCOPE = "HISTORY_REOPENED_OUTSIDE_SCOPE"
+#: A register Teema Lovable has open (or reopens) while Juristid holds it as an
+#: archive record, and Lovable no longer counts it in its operational scope: no
+#: work population is Lovable's word for it, so nothing is reopened or promoted
+#: (the register's `HISTORY_REOPENED_OUTSIDE_SCOPE`, docs/adr/0213 §16).
+REGISTER_OPEN_OUTSIDE_SCOPE = "REGISTER_OPEN_OUTSIDE_SCOPE"
+#: The reason of a stage decision that only settles the record: an open register
+#: Teema inside Lovable's operational scope, still an archive record because an
+#: earlier night reopened it without promoting it, becomes a full record — the
+#: lifecycle itself unchanged (docs/adr/0213 §16). A source-derived change, never
+#: a restore: it counts against the Teemad-written breaker.
+OPEN_ARCHIVE_PROMOTED = "OPEN_ARCHIVE_PROMOTED"
+#: The key in a lifecycle target that promotes the archive record to a full one
+#: when the target is written (`_apply_lifecycle`).
+PROMOTE = "promote"
 #: Lovable calls an open Teema finished in words that state no reason
 #: («lõpetatud»): closing it would invent one.
 CLOSURE_REASON_UNKNOWN = "CLOSURE_REASON_UNKNOWN"
@@ -2453,6 +2467,7 @@ TECHNICAL_HOLDS: dict[str, str] = {
     SUCCESSOR_DEFERRED: "missing successor identity",
     OUTCOME_HELD: "contradictory snapshot",
     HISTORY_REOPENED_OUTSIDE_SCOPE: "unrepresentable value",
+    REGISTER_OPEN_OUTSIDE_SCOPE: "unrepresentable value",
     CLOSURE_REASON_UNKNOWN: "unrepresentable value",
     HISTORY_OWNER_UNRESOLVED: "unresolvable identity",
     ANSWERED_IN_JURISTID: "unsafe operation",
@@ -2658,7 +2673,15 @@ def _lifecycle_decisions(
     (``target["reclose"]``, `change_closure_from_source`), the closing moment
     kept. A historical Teema
     Lovable reopens moves to the register (`move_to`) only inside Lovable's
-    operational scope; outside it, it is held."""
+    operational scope; outside it, it is held.
+
+    A register Teema Lovable has open while Juristid holds it as an archive
+    record (created closed, then reopened) becomes a full record (`PROMOTE`)
+    inside Lovable's operational scope — when Lovable reopens it tonight, and
+    on the next run when an earlier night reopened it without promoting it
+    (`OPEN_ARCHIVE_PROMOTED`, Lovable's values unchanged). Outside the scope
+    nothing is reopened or promoted (`REGISTER_OPEN_OUTSIDE_SCOPE`); a held
+    lifecycle holds the promotion with it (docs/adr/0213 §16)."""
     applied = state.applied
     entry = _entry(applied, "stage")
     a_stage = entry.get("source")
@@ -2696,7 +2719,19 @@ def _lifecycle_decisions(
             return [_decision("stage", SyncOutcome.UNCHANGED, **common)], None, ""
         hold = hold or STAGE_UNMAPPED
         return decide(SyncOutcome.REVIEW_REQUIRED, hold), None, hold
+    # A register Teema open after tonight that is still an archive record is
+    # outside every work population (DATA-03): it settles as a full record when
+    # it is Lovable's operational work, and is held when it is not (§16).
+    archive_open = desired["open"] and state.cohort == REGISTER_COHORT and _is_archive_record(state)
+    if archive_open and not src.get("operational_scope"):
+        return decide(SyncOutcome.REVIEW_REQUIRED, REGISTER_OPEN_OUTSIDE_SCOPE), None, ""
     if _lifecycle_matches(desired, b_life):
+        if archive_open:
+            # Open in both already — reopened on an earlier night, before the
+            # promotion was part of the reopening: Lovable's values need not
+            # change for the record to settle into its population.
+            promoted = {**dict(b_life), PROMOTE: True}
+            return decide(SyncOutcome.ELIGIBLE, OPEN_ARCHIVE_PROMOTED, promoted), desired, ""
         if unchanged:
             quiet = [_decision("stage", SyncOutcome.UNCHANGED, target=dict(b_life), **common)]
             quiet[0].settle = MIRRORED not in entry
@@ -2764,7 +2799,23 @@ def _lifecycle_decisions(
             hold = HISTORY_REOPENED_OUTSIDE_SCOPE
             return decide(SyncOutcome.REVIEW_REQUIRED, hold), None, ""
         target["move_to"] = NEW_TOPIC_COHORT
+    if archive_open:
+        # Reopened (or moved to another stage) tonight inside the scope: the
+        # same write makes it a full record, so it is never open as an archive.
+        # A promotion is a change, never a restore, even when the reopening puts
+        # a lawyer's local closure back: it counts against `MAX_CHANGED_MATTERS`.
+        target[PROMOTE] = True
+        if restored == RESTORED:
+            restored = OPEN_ARCHIVE_PROMOTED
     return decide(SyncOutcome.ELIGIBLE, restored, target), desired, ""
+
+
+def _is_archive_record(state: LovableSyncState) -> bool:
+    """Whether the state's Teema is an archive record (`RecordMode.ARCHIVE`)."""
+    from app.matters.enums import RecordMode
+
+    matter = getattr(state, "matter", None)
+    return getattr(matter, "record_mode", None) == RecordMode.ARCHIVE
 
 
 def _writing_now() -> bool:
@@ -3625,7 +3676,8 @@ def _apply_lifecycle(
             )
             if desired.get("move_to"):
                 _move_to_register(fresh, desired["move_to"], provenance=provenance)
-        else:
+        elif not (desired.get(PROMOTE) and b_life["stage"] == desired["stage"]):
+            # (A promotion of a Teema already open at its stage moves nothing.)
             change_stage(
                 matter=fresh,
                 stage=stage,
@@ -3633,6 +3685,8 @@ def _apply_lifecycle(
                 origin=StageEpisodeOrigin.IMPORTED,
                 provenance=provenance,
             )
+        if desired.get(PROMOTE):
+            _promote_archive_record(fresh, reason=REGISTER_PROMOTION_WORDS, provenance=provenance)
     elif not b_life["open"]:
         from app.matters.services import change_closure_from_source
 
@@ -3688,18 +3742,11 @@ def _move_to_register(matter: Any, cohort: str, *, provenance: dict[str, Any]) -
     and its synchronisation state joins the register cohort, recorded as an
     append-only `MembershipBasis.MOVED` membership — the history cohort's
     required size drops by it and the register's grows (`cohorts`)."""
-    from app.matters.enums import RecordMode
-    from app.matters.models import Matter
-    from app.matters.services import promote_matter_to_full
-
-    fresh = Matter.all_objects.get(pk=matter.pk)
-    if fresh.record_mode == RecordMode.ARCHIVE:
-        promote_matter_to_full(
-            matter=fresh,
-            actor=None,
-            reason="Lovable avas ajaloolise teema uuesti (operatiivne ulatus).",
-            provenance=provenance,
-        )
+    _promote_archive_record(
+        matter,
+        reason="Lovable avas ajaloolise teema uuesti (operatiivne ulatus).",
+        provenance=provenance,
+    )
     state = LovableSyncState.objects.select_for_update().get(matter_id=matter.pk)
     LovableSyncState.objects.filter(pk=state.pk).update(cohort=cohort, updated_at=timezone.now())
     remember_membership(
@@ -3708,6 +3755,27 @@ def _move_to_register(matter: Any, cohort: str, *, provenance: dict[str, Any]) -
         source_id=state.source_id,
         basis=MembershipBasis.MOVED,
     )
+
+
+#: The `MATTER_PROMOTED` summary of a register Teema the sync promotes (§16).
+REGISTER_PROMOTION_WORDS = (
+    "Lovable'i järgi avatud teema Lovable'i operatiivses ulatuses: arhiivikirje "
+    "muudeti täielikuks kirjeks."
+)
+
+
+def _promote_archive_record(matter: Any, *, reason: str, provenance: dict[str, Any]) -> None:
+    """The open Teema, when it is still an archive record, becomes a full one
+    through `promote_matter_to_full` (identity and provenance unchanged, one
+    `MATTER_PROMOTED` event carrying the run's provenance). A full record is
+    left as it is, so a re-run promotes nothing."""
+    from app.matters.enums import RecordMode
+    from app.matters.models import Matter
+    from app.matters.services import promote_matter_to_full
+
+    fresh = Matter.all_objects.get(pk=matter.pk)
+    if fresh.record_mode == RecordMode.ARCHIVE:
+        promote_matter_to_full(matter=fresh, actor=None, reason=reason, provenance=provenance)
 
 
 #: `source_text` of a commencement the synchronisation writes: with the import's
@@ -4582,13 +4650,23 @@ def _advance(applied: dict[str, Any], decision: FieldDecision) -> None:
 
 def verify_matter(plan: MatterPlan) -> bool:
     """After commit: B is exactly what the baseline says Juristid was given."""
+    from app.matters.enums import RecordMode
     from app.matters.models import Matter
 
     state = LovableSyncState.objects.get(pk=plan.state.pk)
-    b = full_values(Matter.objects.get(pk=state.matter_id))
+    matter = Matter.objects.get(pk=state.matter_id)
+    b = full_values(matter)
     for decision in plan.decisions:
         if decision.outcome != SyncOutcome.APPLIED:
             continue
+        if (
+            decision.field == "stage"
+            and isinstance(decision.target, dict)
+            and decision.target.get(PROMOTE)
+            and matter.record_mode != RecordMode.FULL
+        ):
+            # A promotion reads back as a full record (docs/adr/0213 §16).
+            return False
         if decision.field in ("next_action_date", "next_action_text"):
             if b["next_action"] != state.applied["next_action"]["target"]:
                 return False

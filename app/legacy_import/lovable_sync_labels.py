@@ -186,6 +186,14 @@ LOVABLE_REASONS = {
         "Lovable avas ajaloolise teema uuesti, kuid see pole Lovable'i operatiivses "
         "ulatuses; Juristides ei muudetud midagi."
     ),
+    "REGISTER_OPEN_OUTSIDE_SCOPE": (
+        "Lovable'i järgi on teema avatud, kuid see pole Lovable'i operatiivses ulatuses ja "
+        "Juristides on see arhiivikirje; teemat ei avatud ega viidud tööregistrisse."
+    ),
+    "OPEN_ARCHIVE_PROMOTED": (
+        "Lovable'i järgi avatud teema oli Juristides arhiivikirje; see muudeti täielikuks "
+        "kirjeks, et see oleks töölaual ja avatud teemade arvus."
+    ),
     "CLOSURE_REASON_UNKNOWN": (
         "Lovable'i järgi on teema lõpetatud, kuid põhjust pole kirjas; põhjust ei "
         "mõelda välja, nii et avatud teemat ei suleta."
