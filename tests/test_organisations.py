@@ -201,6 +201,99 @@ def test_quick_create_rejects_a_blank_name(client, specialist) -> None:
     assert response.status_code == 400
 
 
+# -- SEC-09 (WEB-05): what the caller sends never adds a key to hx-vals ---
+
+HOSTILE = [
+    '"},"x":"',
+    'x", "injected": "1',
+    "{}",
+    "'single' {braces}",
+    "</script><script>alert(1)</script>",
+    'Tšiaabel & «jutumärgid» \\ "',
+]
+
+
+def _hx_vals(body: str) -> dict:
+    """The Salvesta button's hx-vals as the browser hands it to htmx: decoded, then JSON."""
+    import json
+    from html.parser import HTMLParser
+
+    found: list[str] = []
+
+    class Parser(HTMLParser):
+        def handle_starttag(self, tag, attrs):
+            for name, value in attrs:
+                if name == "hx-vals":
+                    found.append(value or "")
+
+    Parser().feed(body)
+    assert len(found) == 1, found
+    return json.loads(found[0])
+
+
+@pytest.mark.parametrize("label", HOSTILE)
+def test_a_hostile_label_stays_one_value_in_hx_vals(client, specialist, label) -> None:
+    client.force_login(specialist)
+
+    response = client.get(
+        reverse("organisations:quick_create"),
+        {"target": "source_organisations", "label": label},
+    )
+
+    assert response.status_code == 200
+    assert _hx_vals(response.content.decode()) == {
+        "target": "source_organisations",
+        "label": label,
+        "multiple": "0",
+    }
+    assert "<script>alert(1)" not in response.content.decode()
+
+
+@pytest.mark.parametrize("label", HOSTILE)
+def test_a_refused_create_renders_the_hostile_label_safely_too(client, specialist, label) -> None:
+    client.force_login(specialist)
+
+    response = client.post(
+        reverse("organisations:quick_create"),
+        {"name": "", "target": "source_organisations", "label": label, "multiple": "1"},
+    )
+
+    assert response.status_code == 400
+    assert _hx_vals(response.content.decode()) == {
+        "target": "source_organisations",
+        "label": label,
+        "multiple": "1",
+    }
+
+
+@pytest.mark.parametrize(
+    "target", ['x","injected":"1', "x&label=y", 'x"><b>', "Kiri", "a" * 41, "x y"]
+)
+def test_a_target_that_is_not_a_field_name_is_refused(client, specialist, target) -> None:
+    """Refused: `target` becomes an element id, a CSS selector, a query value and
+    a JSON value, so only a plain field name is accepted (SEC-09)."""
+    client.force_login(specialist)
+
+    shown = client.get(reverse("organisations:quick_create"), {"target": target})
+    posted = client.post(
+        reverse("organisations:quick_create"), {"name": "Uus amet", "target": target}
+    )
+
+    assert shown.status_code == posted.status_code == 400
+    assert "Tundmatu väli." in shown.content.decode()
+    assert not Organisation.objects.filter(name="Uus amet").exists()
+
+
+def test_an_overlong_label_is_cut_not_echoed_whole(client, specialist) -> None:
+    client.force_login(specialist)
+
+    response = client.get(
+        reverse("organisations:quick_create"), {"target": "recipients", "label": "L" * 500}
+    )
+
+    assert _hx_vals(response.content.decode())["label"] == "L" * 80
+
+
 # -- direction stays a property of the relationship ------------------------
 
 

@@ -25,7 +25,7 @@ from django.utils import timezone
 
 from app.core.errors import DomainError
 from app.matters.models import Matter
-from app.register_watch import ai, notices, phrases
+from app.register_watch import ai, notices, outbound, phrases
 from app.register_watch.models import (
     FindingStatus,
     Relevance,
@@ -60,7 +60,15 @@ SEARCH_DAYS = 120
 
 
 def watched_matters() -> QuerySet[Matter]:
-    return Matter.objects.filter(is_open=True, deleted_at__isnull=True)
+    """The open Teemad a register may be searched for.
+
+    A search word is something about the Teema that leaves the application: the
+    register's server reads and logs the query. So the outbound rule of the
+    model prompt (`outbound.may_send`, ADR 0217 §4) holds for the searches too —
+    a restricted or a TEST Teema is never searched for, by its bill mark, its
+    title's words or a lawyer's own words (audit INTB-09, QA26-BUG-06).
+    """
+    return outbound.sendable_topics()
 
 
 def baseline_days() -> int:
@@ -233,7 +241,13 @@ def _watch_matter(
     A register that answers something unexpected (ADR 0217 §5) is one Teema's or
     one source's problem: the rest of the night is still read, and the error is
     in the run's log for Haldus and `production_status`.
+
+    A Teema handed in by name (`run(matters=…)`, ``--teema``) is checked against
+    the same outbound rule as the nightly list: one that may not be sent is
+    skipped before anything about it is set up or read (INTB-09).
     """
+    if not outbound.may_send(matter):
+        return
     try:
         with transaction.atomic():
             targets = ensure_targets(matter)
