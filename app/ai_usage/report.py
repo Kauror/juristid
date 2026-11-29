@@ -150,6 +150,46 @@ class PriceBook:
 
 
 @dataclass(frozen=True)
+class RateState:
+    """The newest stored exchange rate for one currency a price is in, as of ``today``
+    (INTB-04): what the page says so the operator sees *before* every estimate turns
+    «ligikaudu», and which rate to enter. The staleness rule is `prices.STALE_RATE_DAYS`."""
+
+    currency: str
+    on_date: dt.date | None
+    per_eur: Decimal | None
+    stale: bool
+
+    @property
+    def per_eur_text(self) -> str:
+        """The stored rate as entered (no trailing zeros of the column's scale), with a dot."""
+        return "" if self.per_eur is None else f"{self.per_eur.normalize():f}"
+
+    @property
+    def stale_from(self) -> dt.date | None:
+        """The first day an estimate priced with this rate is «ligikaudu»."""
+        if self.on_date is None:
+            return None
+        return self.on_date + dt.timedelta(days=price_rules.STALE_RATE_DAYS + 1)
+
+
+def rate_states(book: PriceBook, today: dt.date) -> list[RateState]:
+    """One row per non-euro currency the catalogue prices in. Reads the book only."""
+    currencies = sorted(
+        {p.currency for rows in book.prices.values() for p in rows if p.currency != "EUR"}
+    )
+    found = []
+    for currency in currencies:
+        row = book.rate(currency, today)
+        if row is None:
+            found.append(RateState(currency, None, None, True))
+            continue
+        stale = (today - row.on_date).days > price_rules.STALE_RATE_DAYS
+        found.append(RateState(currency, row.on_date, row.per_eur, stale))
+    return found
+
+
+@dataclass(frozen=True)
 class Cost:
     eur: Decimal | None  # None = unknown
     original: Decimal | None = None

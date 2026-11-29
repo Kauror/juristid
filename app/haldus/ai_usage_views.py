@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import csv
 import datetime as dt
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from urllib.parse import urlencode
 
@@ -93,8 +94,17 @@ def _drill(f: dict[str, Any], day: dt.date) -> str:
     return "?" + urlencode(params)
 
 
-def _series(key: str, title: str, pairs: list[tuple[str, int]]) -> dict[str, Any]:
-    """A trend in the reporting charts' geometry from (label, whole-number value) pairs."""
+def _cents(value: Decimal) -> int:
+    """Euros as whole euro cents, rounded half up — never truncated (INTB-05)."""
+    return int((value * 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
+def _series(
+    key: str, title: str, pairs: list[tuple[str, int]], *, summary: str = ""
+) -> dict[str, Any]:
+    """A trend in the reporting charts' geometry from (label, whole-number value) pairs.
+    ``summary`` replaces the default «N päeva, kokku X.» line when the sum of the points is
+    not the honest total (rounded cents; days with an unknown part)."""
     from app.reporting import charts
 
     maximum = max((value for _, value in pairs), default=0) or 1
@@ -116,9 +126,26 @@ def _series(key: str, title: str, pairs: list[tuple[str, int]]) -> dict[str, Any
     return {
         "key": key,
         "title": title,
-        "summary": f"{len(pairs)} päeva, kokku {total}.",
+        "summary": summary or f"{len(pairs)} päeva, kokku {total}.",
         "trend": charts.Trend(points=points, polyline=line, maximum=maximum),
     }
+
+
+def _is_lower_bound(cost: report.Cost) -> bool:
+    """One attempt's known cost is a true lower bound: cache tokens were not reported and
+    nothing stale entered the price (the per-attempt form of `Totals.is_lower_bound`)."""
+    return cost.eur is not None and cost.lower_bound and not (cost.stale_price or cost.stale_rate)
+
+
+def _cost_summary(summary: report.Summary) -> str:
+    """The cost trend's line: the known total in rounded cents (not the sum of the rounded
+    days) and how many days carry an unknown part, which the points draw as known only."""
+    days = summary.by_day
+    unknown = sum(1 for t in days.values() if t.unknown_cost_attempts)
+    line = f"{len(days)} päeva, teadaolev kokku {_cents(summary.totals.cost_eur)} senti"
+    if unknown:
+        line += f"; {unknown} päeval on osa maksumusest teadmata (joonisel ainult teadaolev osa)"
+    return line + "."
 
 
 def _row(book: report.PriceBook, attempt: AiAttempt) -> dict[str, Any]:
@@ -171,6 +198,7 @@ def ai_usage(request: HttpRequest) -> HttpResponse:
             ),
             today=day,
             month=month,
+            rates=report.rate_states(book, today),
             month_cost=(
                 "Arvestus pole alanud (kulu teadmata, mitte null)"
                 if month.ledger_empty
@@ -186,10 +214,8 @@ def ai_usage(request: HttpRequest) -> HttpResponse:
                 _series(
                     "cost",
                     "Teadaolev maksumus päevas (eurosenti; teadmata hinnaga päringuid pole sees)",
-                    [
-                        (f"{d.day}.{d.month}", int(t.cost_eur * 100))
-                        for d, t in summary.by_day.items()
-                    ],
+                    [(f"{d.day}.{d.month}", _cents(t.cost_eur)) for d, t in summary.by_day.items()],
+                    summary=_cost_summary(summary),
                 ),
                 _series(
                     "volume",
@@ -217,6 +243,10 @@ def ai_usage(request: HttpRequest) -> HttpResponse:
                     t,
                     report.known_money(t),
                     summary.durations_by_service.get(name),
+                    # INTB-06: the same money format as every other cost (a dot, 4 places).
+                    "—"
+                    if t.cost_per_item is None
+                    else f"{t.qualifier}{report.money(t.cost_per_item)}",
                 )
                 for name, t in sorted(summary.by_service.items())
             ],
@@ -259,6 +289,8 @@ def ai_usage_csv(request: HttpRequest) -> HttpResponse:
             "Hinnarida",
             "Kursi kuupäev",
             "Maksumus on alampiir",
+            "Vahemälu tokenid teadmata",
+            "Hinnang vanal hinnal või kursil",
         ]
     )
     for attempt in queryset[:ROW_LIMIT]:
@@ -282,7 +314,12 @@ def ai_usage_csv(request: HttpRequest) -> HttpResponse:
                     attempt.operation.run_ref,
                     cost.price_id or "",
                     cost.rate_on.isoformat() if cost.rate_on else "",
-                    "jah" if cost.lower_bound or cost.stale_price or cost.stale_rate else "",
+                    # INTB-06: a lower bound only when cache tokens are unreported AND the
+                    # price and rate are current (ADR 0236: a stale price or rate makes an
+                    # estimate, not a bound — `report.ESTIMATE_ONLY`); each fact its own column.
+                    "jah" if _is_lower_bound(cost) else "",
+                    "jah" if cost.lower_bound else "",
+                    "jah" if cost.stale_price or cost.stale_rate else "",
                 ]
             )
         )
