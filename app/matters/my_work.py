@@ -48,7 +48,6 @@ from app.matters.recent_activity import RecentActivity, build_recent_activity
 from app.matters.register_filters import OPEN_FULL, OPINION_DRAFTING, register_url
 from app.matters.seis_help import (
     IN_PROGRESS_HELP,
-    MY_ATTENTION_HELP,
     MY_NO_ACTION_HELP,
     MY_OPINIONS_DRAFTING_HELP,
     MY_OPINIONS_DUE_HELP,
@@ -743,7 +742,8 @@ class MyWork:
     quick: list[QuickRow] = field(default_factory=list)
     stats: PersonStats | None = None
     opinions: OpinionWork | None = None
-    #: «Selle nädala ülevaade» and the previews beside it (r97).
+    #: «Selle nädala ülevaade» (r97) — dormant since r100: Minu asjad no longer
+    #: builds or shows it (owner's decision of 2026-11-29), so this stays ``None``.
     overview: Any = None
     open_matters: int = 0
     overdue: int = 0
@@ -897,12 +897,23 @@ def build_my_work(
     #
     # **Shorter explanations, owner's review of 2026-10-30.** Each `i` is one
     # sentence now, and the week figure has none. No count moved.
-    attention = population(wi.WORK_NEEDS_ATTENTION)
-    # **The four primary figures come first** (r97 §6): Tähtaja ületanud,
-    # Vajavad tähelepanu, Arvamused koostamisel, Menetluses teemad. The other
-    # three keep their definitions and follow. «üle tähtaja» counts rows (the
-    # band it opens), «vajab tähelepanu» and the other three count Teemad.
+    # **The pre-r97 strip, restored (r100, owner's decision of 2026-11-29).**
+    # The owner rejected the r97 overview design on Minu asjad: the figures are
+    # back in their established order — work in hand first, the two opinion
+    # figures last — and «vajab tähelepanu» is no longer a strip figure (its
+    # population stays the manager's Kiirvaade «Vajab sekkumist» and the
+    # register's `too=` filter). «Selle nädala ülevaade» (app/matters/week_overview.py)
+    # is dormant: nothing builds it on this page, so none of its reads run on an
+    # ordinary page load; its records pages (`matters:my_week_records`) still
+    # answer on their own.
     seis = [
+        SeisFigure(
+            "open",
+            open_matters,
+            _counted(open_matters, "teema menetluses", "teemat menetluses"),
+            _register_url(subject),
+            help=IN_PROGRESS_HELP,
+        ),
         SeisFigure(
             "overdue",
             overdue,
@@ -910,28 +921,6 @@ def build_my_work(
             f"#{wi.BAND_OVERDUE}",
             "danger",
             help=MY_OVERDUE_HELP,
-        ),
-        SeisFigure(
-            "attention",
-            attention,
-            _counted(attention, "teema vajab tähelepanu", "teemat vajab tähelepanu"),
-            _work_url(subject, wi.WORK_NEEDS_ATTENTION),
-            "warning",
-            help=MY_ATTENTION_HELP,
-        ),
-        SeisFigure(
-            "opinions_drafting",
-            opinions.in_preparation,
-            _counted(opinions.in_preparation, "arvamus koostamisel", "arvamust koostamisel"),
-            opinions.preparation_url,
-            help=MY_OPINIONS_DRAFTING_HELP,
-        ),
-        SeisFigure(
-            "open",
-            open_matters,
-            _counted(open_matters, "teema menetluses", "teemat menetluses"),
-            _register_url(subject),
-            help=IN_PROGRESS_HELP,
         ),
         SeisFigure(
             "week",
@@ -959,19 +948,14 @@ def build_my_work(
             opinions.due_url,
             help=MY_OPINIONS_DUE_HELP,
         ),
-    ]
-
-    from app.matters import week_overview
-
-    overview = week_overview.build_week_overview(
-        week_overview.make_ctx(
-            user,
-            week_overview.SELF if is_self else week_overview.COLLEAGUE,
-            subject,
-            today,
+        SeisFigure(
+            "opinions_drafting",
+            opinions.in_preparation,
+            _counted(opinions.in_preparation, "arvamus koostamisel", "arvamust koostamisel"),
+            opinions.preparation_url,
+            help=MY_OPINIONS_DRAFTING_HELP,
         ),
-        items=everything,
-    )
+    ]
 
     quick: list[QuickRow] = []
     if not is_self:
@@ -1021,7 +1005,6 @@ def build_my_work(
         quick=quick,
         stats=person_stats(user, subject, today),
         opinions=opinions,
-        overview=overview,
         open_matters=open_matters,
         overdue=overdue,
         week=week,

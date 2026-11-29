@@ -74,7 +74,9 @@ pytestmark = pytest.mark.django_db
 #: +13 for «Selle nädala ülevaade» (r97, docs/adr/0235), then +8 for the department's incoming
 #: monitoring (one read of the five sources) and coverage: fixed reads, constant in the
 #: size of the department — the 36- and 72-Teema worlds cost the same.
-OSAKOND_BUDGET = 72
+#: −20 since r100 (owner's decision of 2026-11-29): the pre-r97 Osakond is restored and
+#: «Selle nädala ülevaade» is not built on it any more — measured 49–51.
+OSAKOND_BUDGET = 52
 #: Minu asjad +1 since the rail's Kalender (docs/adr/0158, amendment of
 #: 2026-10-26): its commencements, read once; its work is the page's own list.
 #: +1 since docs/adr/0120's amendment of 2026-10-27: planned and estimated
@@ -105,7 +107,10 @@ OSAKOND_BUDGET = 72
 #: person's history (shared by the current and the previous week and by the previews),
 #: plus the week's ended actions, reviews, requests and commencements. Constant in the
 #: size of the desk — the 36- and 72-Teema worlds cost the same.
-MINU_ASJAD_BUDGET = 85
+#: −30 since r100 (owner's decision of 2026-11-29, audit PERF-01): the pre-r97 Minu
+#: asjad is restored and the band — with its second department-wide read of the sent
+#: opinions inside `load_series` — is not built on it any more. Measured 54.
+MINU_ASJAD_BUDGET = 55
 #: Statistika +1 since the UX package of 2026-10-28: «Mida need arvud
 #: tähendavad» is a remembered block, and the reader's saved block states are
 #: read once per request (app/accounts/disclosures.py).

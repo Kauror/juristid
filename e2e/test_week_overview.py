@@ -1,17 +1,20 @@
-"""«Selle nädala ülevaade» in a real browser (r97).
+"""The week records pages in a real browser (r97), and the restored pages (r100).
 
-What the Python suite cannot show: a figure's link opens exactly the rows it counted
-and the page survives Back / Forward / refresh; removing a preset leaves saved state
-alone; a chart column of Minu statistika is a real, keyboard-operable link; the
-department's records are the head's (403 for anybody else); a genuinely restricted
-Teema — the seeded «Konfidentsiaalne …», owned by Sandra — never reaches Martin
-through any of it; and the seven-day table stacks on a phone.
+r100 (owner's decision of 2026-11-29) removed «Selle nädala ülevaade» from Minu asjad
+and Osakond and keeps it dormant; the records pages behind its figures still answer
+on their own. What the Python suite cannot show: a records page survives Back /
+Forward / refresh; removing a preset leaves saved state alone; a chart column of
+Minu statistika is a real, keyboard-operable link; the department's records are the
+head's (403 for anybody else); a genuinely restricted Teema — the seeded
+«Konfidentsiaalne …», owned by Sandra — never reaches Martin through any of it; and
+neither restored page shows the band, at desktop or phone width.
 """
 
 from __future__ import annotations
 
 import re
 
+import pytest
 from playwright.sync_api import Page, expect
 
 from e2e.conftest import HEAD, MARTIN, SANDRA, create_matter, sign_in
@@ -36,26 +39,24 @@ PRESETS = (
 )
 
 
-def overview(page: Page):
-    return page.get_by_label("Nädala ülevaade", exact=True).first
-
-
-def test_a_figure_opens_exactly_its_rows_and_back_forward_work(page: Page, base_url: str) -> None:
+def test_a_records_page_keeps_its_rows_through_back_forward_and_refresh(
+    page: Page, base_url: str
+) -> None:
     sign_in(page, base_url, MARTIN)
-    expect(page.get_by_role("heading", name=re.compile("^Selle nädala ülevaade"))).to_be_visible()
-    figure = overview(page).get_by_role("link", name=re.compile(r"^Tegemata:")).first
-    counted = int(re.search(r":\s*(\d+)", figure.get_attribute("aria-label") or "").group(1))  # type: ignore[union-attr]
-    figure.click()
-    expect(page).to_have_url(re.compile(r"/minu-asjad/nadal/\?naitaja=tegemata"))
+    page.goto(f"{base_url}/minu-asjad/nadal/?naitaja=tegemata")
     expect(page.get_by_role("heading", level=1)).to_have_text(re.compile("^Tegemata"))
-    expect(page.locator("table.wk__table tbody tr")).to_have_count(counted)
+    rows = page.locator("table.wk__table tbody tr")
+    counted = rows.count()
 
+    page.goto(f"{base_url}/minu-asjad/")
     page.go_back()
-    expect(page).to_have_url(re.compile(r"/minu-asjad/$"))
-    page.go_forward()
     expect(page).to_have_url(re.compile(r"naitaja=tegemata"))
+    expect(rows).to_have_count(counted)
+    page.go_forward()
+    expect(page).to_have_url(re.compile(r"/minu-asjad/$"))
+    page.go_back()
     page.reload()
-    expect(page.locator("table.wk__table tbody tr")).to_have_count(counted)
+    expect(rows).to_have_count(counted)
 
 
 def test_removing_a_preset_returns_to_the_page_and_leaves_saved_state_alone(
@@ -79,22 +80,12 @@ def test_removing_a_preset_returns_to_the_page_and_leaves_saved_state_alone(
     )
 
 
-def test_the_head_sees_the_department_overview_and_nobody_else_does(
-    page: Page, base_url: str
-) -> None:
+def test_the_department_records_are_the_heads_and_nobody_elses(page: Page, base_url: str) -> None:
     sign_in(page, base_url, HEAD)
-    page.goto(f"{base_url}/osakond/")
-    expect(page.get_by_role("heading", name=re.compile("^Selle nädala ülevaade"))).to_be_visible()
-    expect(page.get_by_text(re.compile("Järgmised 7 päeva:"))).to_be_visible()
-    # Any counted figure opens its records; an unknown («—») one is text, not a link (QA99-05).
-    figure = overview(page).locator(".wo__fig a").first
-    figure.click()
-    expect(page).to_have_url(re.compile(r"ulatus=osakond"))
+    page.goto(f"{base_url}/minu-asjad/nadal/?naitaja=tehtud&ulatus=osakond")
     expect(page.get_by_role("heading", level=1)).to_have_text(re.compile("osakond"))
 
     sign_in(page, base_url, MARTIN)
-    page.goto(f"{base_url}/osakond/")
-    expect(page.get_by_role("heading", name=re.compile("^Selle nädala ülevaade"))).to_have_count(0)
     response = page.goto(f"{base_url}/minu-asjad/nadal/?naitaja=tehtud&ulatus=osakond")
     assert response is not None and response.status == 403
 
@@ -136,53 +127,19 @@ def test_a_chart_column_opens_its_days_and_clearing_keeps_the_period(
     assert "periood=" in page.url and "naitaja=uued" in page.url
 
 
-def test_the_seven_day_table_stacks_on_a_phone_and_nothing_overflows(
-    page: Page, base_url: str
-) -> None:
-    sign_in(page, base_url, MARTIN)
-    page.set_viewport_size({"width": 390, "height": 900})
-    page.goto(f"{base_url}/minu-asjad/")
-    table = page.locator("table.wo__table").first
-    expect(table).to_be_visible()
-    assert table.locator("tbody tr").first.evaluate("el => getComputedStyle(el).display") == "grid"
-    widths = page.evaluate(
-        "() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]"
-    )
-    assert widths[0] <= widths[1] + 1, widths
-    page.set_viewport_size({"width": 1440, "height": 900})
-
-
-def test_the_figures_are_reachable_and_visibly_focused_from_the_keyboard(
-    page: Page, base_url: str
-) -> None:
-    sign_in(page, base_url, MARTIN)
-    page.goto(f"{base_url}/minu-asjad/")
-    reached = None
-    for _ in range(120):
-        page.keyboard.press("Tab")
-        info = page.evaluate(
-            "() => { const a = document.activeElement; return a && a.closest('.wo__fig')"
-            " ? [a.getAttribute('aria-label'), getComputedStyle(a).outlineStyle,"
-            " getComputedStyle(a).outlineWidth] : null }"
+@pytest.mark.parametrize("width", [1440, 390])
+def test_the_restored_pages_show_no_week_overview(page: Page, base_url: str, width: int) -> None:
+    """r100: Minu asjad and Osakond are the pre-r97 pages again, at any width."""
+    page.set_viewport_size({"width": width, "height": 900})
+    for who, path in ((MARTIN, "/minu-asjad/"), (HEAD, "/osakond/")):
+        sign_in(page, base_url, who)
+        page.goto(f"{base_url}{path}")
+        expect(page.locator(".seis").first).to_be_visible()
+        expect(page.get_by_label("Nädala ülevaade", exact=True)).to_have_count(0)
+        expect(page.locator(".wo, table.wo__table")).to_have_count(0)
+        expect(page.get_by_text(re.compile("Järgmised 7 päeva:"))).to_have_count(0)
+        widths = page.evaluate(
+            "() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]"
         )
-        if info:
-            reached = info
-            break
-    assert reached is not None, "no weekly figure is reachable by Tab"
-    assert reached[0] and ":" in reached[0]  # an accessible name that states the count
-    assert reached[1] != "none" and reached[2] != "0px"
-
-
-def test_a_long_title_is_whole_to_a_keyboard_and_a_touch_and_opens_its_teema(
-    page: Page, base_url: str
-) -> None:
-    sign_in(page, base_url, MARTIN)
-    page.goto(f"{base_url}/minu-asjad/")
-    link = page.locator(".wo a", has_text="Tavaline avatud teema").first
-    name = link.inner_text()
-    assert name.endswith(
-        "väljatöötamiskavatsus"
-    )  # the whole title is the link text; CSS only clamps
-    link.focus()
-    page.keyboard.press("Enter")
-    expect(page.get_by_role("heading", level=1)).to_contain_text("väljatöötamiskavatsus")
+        assert widths[0] <= widths[1] + 1, (path, widths)
+    page.set_viewport_size({"width": 1440, "height": 900})

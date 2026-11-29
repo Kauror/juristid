@@ -315,7 +315,9 @@ PAGE_BUDGETS = [
     # docs/adr/0235): the department
     # scope's bounded reads — the week's ended actions (once, memoised), reviews, requests,
     # commencements, the previews — fixed whatever the department holds.
-    ("/osakond/", 72),
+    # −20 since r100: the pre-r97 Osakond is restored and the band is not built
+    # (owner's decision of 2026-11-29).
+    ("/osakond/", 52),
     # +4: the Aruandlus rail counts sent opinions from one read of the one reader
     # (docs/adr/0214 §6) — fixed, whatever the areas hold.
     ("/osakond/?vaade=valdkonniti", 34),
