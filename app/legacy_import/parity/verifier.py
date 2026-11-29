@@ -7,8 +7,10 @@ view and (b) names its verdicts in the release brief's words:
 
 =======================  ========================================================
 MATCH                    Juristid holds what Lovable states.
-EXPLAINED_DIFFERENCE     A value Juristid cannot represent by the approved contract
-                         (oracle NOT_REPRESENTABLE): stated, never counted as a match.
+EXPLAINED_DIFFERENCE     A value Juristid cannot represent by the approved contract,
+                         or one the oracle cannot confirm independently (an owner only
+                         the synchronisation's own pairing names, r101) — oracle
+                         NOT_REPRESENTABLE: stated, never counted as a match.
 NOT_WRITTEN_BY_CONTRACT  A field the approved contract does not write on a Teema
                          closed before and after the reading (oracle
                          NOT_WRITTEN_CLOSED, r99): a permitted non-write, neither
@@ -173,7 +175,8 @@ def _canonical(value: Any) -> str:
 
 
 def _closed(row: dict[str, Any]) -> bool:
-    return " ".join(str(row.get("hetkeseis") or "").split()) in oracle.FINISHED
+    """Lovable's row closes the Teema with a stated reason, read as the oracle reads it."""
+    return oracle.closing_reason(row.get("hetkeseis")) is not None
 
 
 #: Which Lovable columns (and children) decide each compared field, restated from the approved
