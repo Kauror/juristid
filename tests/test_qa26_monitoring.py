@@ -269,6 +269,32 @@ def test_an_unhealthy_application_container_is_never_restarted(mon: dict) -> Non
     assert "restart" not in mon["docker_log"].read_text(encoding="utf-8")
 
 
+@pytest.mark.parametrize("parser", ["intake-parser", "batch-parser"])
+def test_a_stopped_or_unhealthy_parser_is_critical_and_never_restarted(
+    mon: dict, parser: str
+) -> None:
+    """r96's parser containers (docs/adr/0230) are always on and watched like `intake-reader`."""
+    down = _run(mon, "--tier", "fast", STUB_DOWN=parser)
+    assert down.returncode == 0, down.stderr
+    assert any(
+        line.startswith("alert | CRIT containers") and f"{parser}(exited" in line
+        for line in _sent(mon)
+    ), _sent(mon)
+    assert _run(mon, "--tier", "fast").returncode == 0  # recovered: the next CRIT is sent
+    for _ in range(3):
+        _run(mon, "--tier", "fast", STUB_UNHEALTHY=parser)
+    assert any(f"{parser}(running/unhealthy)" in line for line in _sent(mon)), _sent(mon)
+    assert "restart" not in mon["docker_log"].read_text(encoding="utf-8")
+
+
+def test_the_parsers_logs_are_kept(mon: dict) -> None:
+    line = "INFO parser child mime=application/pdf seconds=0.40 cpu=0.30 peak_rss_mb=80.0"
+    assert _run(mon, "--tier", "fast", STUB_LOG_LINES=line).returncode == 0
+    for parser in ("intake-parser", "batch-parser"):
+        kept = sorted(mon["app_logs"].glob(f"{parser}-*.log"))
+        assert kept and "parser child" in kept[0].read_text(encoding="utf-8"), parser
+
+
 # -- ARCH-05: the host lock -------------------------------------------------------------
 
 

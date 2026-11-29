@@ -272,9 +272,14 @@ container_name() {
 }
 
 #: The containers this deployment must have running: the always-on ones, and
-#: the AI-access trio only while the profile is meant to be on.
+#: the AI-access trio only while the profile is meant to be on. The two parser
+#: containers (r96, docs/adr/0230) are always on: a stopped `intake-parser`
+#: hands every uploaded file back unread, a stopped `batch-parser` leaves the
+#: nightly document reads unread. Watched like the other application services
+#: (running and not unhealthy) and never restarted by the monitor.
 expected_containers() {
   printf '%s\n' db web intake-reader searchindex intake-sweeper notifications tunnel
+  printf '%s\n' intake-parser batch-parser
   if [ "$MONITOR_MCP_PROFILE_ON" = 1 ]; then
     printf '%s\n' mcp mcp-writer mcp-tunnel
   fi
@@ -396,8 +401,9 @@ check_space() {
   fi
 }
 
-#: The application containers whose logs are kept.
-APP_LOG_SERVICES="web intake-reader searchindex intake-sweeper notifications mcp mcp-writer"
+#: The application containers whose logs are kept. The parsers' lines are
+#: metadata only (`parser child mime=… seconds=… peak_rss_mb=…`, PARSER-ISOLATION.md).
+APP_LOG_SERVICES="web intake-reader searchindex intake-sweeper notifications mcp mcp-writer intake-parser batch-parser"
 
 #: Append each application container's log since the last collection to
 #: `<service>-<UTC day>.log` under MONITOR_APP_LOG_DIR, with Docker's own

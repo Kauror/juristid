@@ -503,7 +503,10 @@ def monitoring_recs(ctx: Ctx, key: str, span: Any) -> list[Rec]:
     }
     return [
         Rec(
-            key=f"{key}:{r.matter_id}:{r.day}:{r.what}",
+            # A record with its own source identity is keyed by it; two
+            # same-titled register documents of one Teema on one day are two
+            # records (R99-QA-01).
+            key=f"{key}:{r.matter_id}:{r.day}:{r.ref or r.what}",
             matter=matters[r.matter_id],
             day=r.day,
             what=r.what,
