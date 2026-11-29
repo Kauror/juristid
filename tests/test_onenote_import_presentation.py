@@ -42,6 +42,7 @@ from tests.test_onenote_capture_import import (
     build_capture,
     register_teema,
 )
+from tests.year_boundaries import YEAR_BOUNDARIES, pin_clock
 
 pytestmark = pytest.mark.django_db
 
@@ -363,9 +364,34 @@ def test_an_ordinary_teema_lists_exactly_as_before(client, specialist, capture_e
     assert [n for n, _ in rows] == ["teine.pdf", "esimene.pdf"]  # newest upload first
     assert all("lisatud OneNote" not in cell for _n, cell in rows)
     assert "OneNote'ist imporditud failide kuupäev" not in html
-    older = Document.objects.get(pk=first.document_id).created_at.year
-    assert second.document.created_at.year in {int(y) for y in re.findall(r'value="(\d{4})"', html)}
+    # The page's years are Tallinn years (`list_at__year` in the current time
+    # zone), so the expectation is too: the UTC year of an upload made after
+    # 22:00Z on 31 December is the year before the one the page files it under
+    # (audit r99 CODE-12).
+    older = timezone.localtime(Document.objects.get(pk=first.document_id).created_at).year
+    newer = timezone.localtime(second.document.created_at).year
+    assert newer in {int(y) for y in re.findall(r'value="(\d{4})"', html)}
     assert str(older) in html
+
+
+@pytest.mark.parametrize(("instant", "day"), YEAR_BOUNDARIES)
+def test_an_upload_is_filed_under_its_tallinn_year(
+    client, specialist, capture_evidence, monkeypatch, instant, day
+):
+    """At each year boundary the year filter offers, and finds, the Tallinn year."""
+    pin_clock(monkeypatch, instant, day)
+    matter = factories.MatterFactory()
+    capture_evidence(matter, b"uus", "uus.pdf", "application/pdf")
+    client.force_login(specialist)
+
+    select = _documents(client, matter).content.decode().split('name="aasta"', 1)[1]
+    offered = re.findall(r'<option value="([^"]*)"', select.split("</select>", 1)[0])
+    assert offered == ["", str(day.year)]
+    found = _rows(_documents(client, matter, aasta=str(day.year)).content.decode())
+    assert [name for name, _cell in found] == ["uus.pdf"]
+    if instant.year != day.year:
+        # 22:30Z on 31 December: the UTC year finds nothing.
+        assert _rows(_documents(client, matter, aasta=str(instant.year)).content.decode()) == []
 
 
 def test_the_document_page_states_the_onenote_day_beside_the_copy_time(years, client, specialist):
