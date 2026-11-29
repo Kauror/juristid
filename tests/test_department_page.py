@@ -25,6 +25,7 @@ rather than the layout:
 
 from __future__ import annotations
 
+import datetime as dt
 from datetime import date, timedelta
 from urllib.parse import parse_qs, urlparse
 
@@ -54,7 +55,9 @@ from app.submissions.enums import SubmissionStatus
 from app.workflow.enums import ActionKind, DatePrecision, DateSemantics, Disposition
 from app.workflow.services import set_next_action
 from tests import factories
+from tests.conftest import TEST_TODAY
 from tests.gate import apply_shared_gate
+from tests.year_boundaries import TALLINN, YEAR_BOUNDARIES, pin_clock
 
 pytestmark = pytest.mark.django_db
 
@@ -64,8 +67,23 @@ WORK_LEGACY = "/osakonna-too/"
 REGISTER = "/teemad/"
 
 
+#: The instant the department's world is built on and read on. The world plants
+#: two opinions «sent this year» two days before now; on the real clock that was
+#: last year in the first two days of January, and the two tests that count this
+#: year's opinions failed every New Year (audit r99 CODE-12). The boundaries are
+#: tested by choosing them (`test_the_year_columns_at_the_year_boundary`).
+NOW = dt.datetime.combine(TEST_TODAY, dt.time(10, 0), tzinfo=TALLINN)
+
+
 @pytest.fixture
-def today():
+def clock(monkeypatch):
+    """`timezone.now` stopped at `NOW`, for the world and every view it reaches."""
+    monkeypatch.setattr(timezone, "now", lambda: NOW)
+    return NOW
+
+
+@pytest.fixture
+def today(clock):
     return timezone.localdate()
 
 
@@ -602,6 +620,63 @@ def test_the_year_columns_count_opinions_rather_than_files(department_head, worl
         .count()
     )
     assert total.cells[index["sent_year"]].value > files_with_opinions
+
+
+#: Opinions sent at these instants, either side of each boundary in
+#: `YEAR_BOUNDARIES`. The year an opinion counts in is its Tallinn year.
+SENT_AT = (
+    dt.datetime(2026, 6, 15, 9, 0, tzinfo=dt.UTC),
+    dt.datetime(2026, 12, 31, 21, 59, tzinfo=dt.UTC),  # 31.12.2026 23:59 in Tallinn
+    dt.datetime(2026, 12, 31, 22, 30, tzinfo=dt.UTC),  # 1.1.2027 00:30 in Tallinn
+    dt.datetime(2027, 1, 1, 9, 0, tzinfo=dt.UTC),
+    dt.datetime(2028, 2, 28, 22, 30, tzinfo=dt.UTC),  # 29.2.2028 00:30 in Tallinn
+    dt.datetime(2028, 2, 29, 22, 30, tzinfo=dt.UTC),  # 1.3.2028 00:30 in Tallinn
+)
+
+#: Clock instant -> how many of the opinions already sent by then went out in
+#: that instant's Tallinn year, counted by hand.
+SENT_THIS_YEAR_AT = {
+    dt.datetime(2026, 12, 31, 21, 59, tzinfo=dt.UTC): 2,  # 15.6 and 23:59
+    dt.datetime(2026, 12, 31, 22, 30, tzinfo=dt.UTC): 1,  # 2027's first, half an hour old
+    dt.datetime(2027, 1, 1, 10, 0, tzinfo=dt.UTC): 2,
+    dt.datetime(2027, 1, 2, 10, 0, tzinfo=dt.UTC): 2,
+    dt.datetime(2028, 2, 29, 10, 0, tzinfo=dt.UTC): 1,
+    dt.datetime(2028, 3, 1, 10, 0, tzinfo=dt.UTC): 2,
+}
+
+
+@pytest.mark.parametrize(("instant", "day"), YEAR_BOUNDARIES)
+def test_the_year_columns_at_the_year_boundary(
+    client, department_head, specialist, send_opinion, monkeypatch, instant, day
+):
+    """«Arvamusi välja · <aasta>» and «Saadetud arvamusi» on either side of New Year.
+
+    The window is the Tallinn calendar year (`reporting_year`), so the opinion
+    sent at 00:30 on 1 January in Tallinn — still 31 December in UTC — is the
+    new year's, and the one sent a minute before midnight is the old year's.
+    """
+    pin_clock(monkeypatch, instant, day)
+    matter = create_matter(
+        title="Aastavahetuse arvamused", owner=specialist, reference_year=2026, actor=specialist
+    )
+    for number, when in enumerate(SENT_AT, start=1):
+        if when <= instant:
+            send_opinion(matter, when=when, title=f"Arvamus {number}")
+
+    built = page_for(department_head, today=day)
+    total = next(row for row in built.team if row.is_total)
+    index = {key: position for position, (key, _l, _g, _s) in enumerate(dd.TEAM_COLUMNS)}
+    reporting = {row.label: row for row in built.reporting}
+    expected = SENT_THIS_YEAR_AT[instant]
+
+    cell = total.cells[index["sent_year"]]
+    assert cell.label.endswith(f"· {day.year}")
+    assert cell.value == expected
+    assert reporting["Saadetud arvamusi"].count == expected
+    client.force_login(department_head)
+    response = client.get(reporting["Saadetud arvamusi"].url)
+    assert response.status_code == 200
+    assert response.context["total"] == expected
 
 
 def test_the_reporting_rail_counts_confirmed_work_victories(
