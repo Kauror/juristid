@@ -1,8 +1,38 @@
 # 0241 — While Lovable numbers the Teemad, a new Teema is created in Lovable
 
-Date: 2026-11-29 · Status: **Proposed — awaiting owner acceptance.** Implemented on the r100 candidate
-branch `fix/r100-intake-guards` (J-07); nothing merged, nothing deployed, no production setting changed.
-**No migration.**
+Date: 2026-11-29 · Status: **Accepted with changes by the owner on 2026-11-29** (see «Owner's decisions»
+below, which supersede any conflicting sentence in this record). Implemented on the r100 candidate (PR 744);
+nothing merged, nothing deployed, no production setting changed. **No migration.**
+
+## Owner's decisions (2026-11-29) — binding
+
+1. **The guard stands throughout Lovable's authority over the numbering:** APPLY, COMPARE **and OFF**. A
+   temporary pause of the synchronisation does not transfer the numbering authority. «Established» = a
+   sync-control row that follows Lovable or has ever run (`creation_authority.creation_block`); it is one
+   indexed read.
+2. **Only the explicit final cutover restores native creation.** An independent installation without an
+   established Lovable register (no control row, or an OFF row that never ran) is not affected.
+3. **The creation buttons are hidden while the guard stands** — the top bar's «+ Uus teema», Saabunud's
+   «+ Lisa saabunud materjal» and «+ Uus teema», the empty state's «Loo esimene teema», and Monitooring's
+   «Uus teema» on a candidate row (replaced by a note). No prominent button leads only to a refusal. Cost:
+   at most one lazy read of the control row on a page that would draw such a button for a writer.
+4. **Every other guard stays:** the direct route (GET explains, POST from a stale form keeps what was typed
+   and writes nothing, 409), the domain service (`create_matter` refuses before the sequence moves) and MCP
+   (prepare and execute).
+5. **A discreet link to the verified Lovable register** («Ava Lovable'i register») appears on the
+   explanation page and in Saabunud's note only when the operator set `JURISTID_LOVABLE_REGISTER_URL` to an
+   `https://` address. The address is never invented.
+6. **Source-ownership rules for editing other fields are unchanged.**
+7. **`JURISTID_NATIVE_CREATION_WHILE_LOVABLE_IS_SOURCE` must not be enabled** in production unless a
+   separately approved collision-safe numbering arrangement exists. It remains only as the code's switch.
+8. **Adding material to existing Teemad is unchanged** (files, notes, steps, «Seo», «Lisa märkena»).
+9. **Wording follows the state:** while the synchronisation follows Lovable the refusal says the Teema
+   arrives with the nightly synchronisation; while it is paused (OFF) it says the Teema arrives after the
+   synchronisation resumes — never «next night».
+10. Native creation stays in the code, dormant, for the activation that follows the cutover.
+
+Sentences below that describe OFF as lifting the guard, or the buttons as staying visible, are superseded by
+decisions 1 and 3.
 
 Builds on 0192/0213 (the nightly synchronisation, new topics), 0203 (Lovable is the whole register's
 source; the `2026_241` collision), open decision E9 (when Lovable is the source) and 0218 (Monitooring

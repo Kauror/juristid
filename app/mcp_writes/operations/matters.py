@@ -135,8 +135,9 @@ class CreateMatter:
         # Not while Lovable numbers the Teemad (docs/adr/0241): refused before a
         # proposal exists, with the sentence the web door shows. `execute`
         # reaches `create_matter`, which refuses the number again.
-        if creation_authority.native_creation_paused():
-            raise OperationRefused("domain_rule", creation_authority.NATIVE_CREATION_PAUSED)
+        block = creation_authority.creation_block()
+        if block is not None:
+            raise OperationRefused("domain_rule", creation_authority.refusal_message(block))
         title = " ".join(args.title.split())
         if not title:
             raise OperationRefused("missing_information", "The new Teema needs a title.")

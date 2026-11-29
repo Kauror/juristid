@@ -236,8 +236,9 @@ def decide(request: HttpRequest, pk: Any) -> HttpResponse:
         # Not while Lovable numbers the Teemad (docs/adr/0241): the row stays
         # waiting, «Seo» still attaches it to an existing Teema, and the
         # reason is said here rather than on a form that cannot save.
-        if creation_authority.native_creation_paused():
-            messages.error(request, creation_authority.NATIVE_CREATION_PAUSED)
+        block = creation_authority.creation_block()
+        if block is not None:
+            messages.error(request, creation_authority.refusal_message(block))
             return _back()
         return HttpResponseRedirect(f"{reverse('matters:matter_create')}?kandidaat={candidate.pk}")
     try:

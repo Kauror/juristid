@@ -223,7 +223,9 @@ def test_the_held_list_page_query_count_does_not_grow_with_items(
     body = response.content.decode()
     assert body.count("jagatud") >= n
     # Measured 8 for both n=3 and n=12 (no per-item query); a fixed bound keeps it so.
-    assert len(ctx.captured_queries) <= 10, len(ctx.captured_queries)
+    # +1 since r100: one lazy read of the Lovable sync-control row
+    # decides whether «+ Uus teema» is drawn (docs/adr/0241).
+    assert len(ctx.captured_queries) <= 11, len(ctx.captured_queries)
 
 
 def test_a_teema_linked_to_the_shared_page_after_a_decision_is_never_asked_about(

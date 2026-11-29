@@ -537,6 +537,12 @@ Nothing else changes: the unreadable-row hold, a person's own dates, the 100/150
 
 ## 16. Amendment 2026-11-29: an open register Teema is a full record (audit r99, DATA-03)
 
+**Accepted by the owner on 2026-11-29 as implemented.** This is source-authoritative reconciliation — Lovable
+says the register Teema is open and operational, so Juristid records it as current work — not a
+discretionary promotion of historical records. Operational-scope restrictions, lifecycle holds, the 100/150
+limits, provenance, read-back verification and idempotency are preserved. Any other promotion of a
+historical record still requires manual review.
+
 **The defect.** The register replacement (0203) and the new-topic synchronisation (§4) create a closed Lovable topic as an archive record (`RecordMode.ARCHIVE`): closed, no closing moment, no invented reason. When Lovable reopened one, §10.4 reopened it through `reopen_matter_into_stage` and left it ARCHIVE. Every work surface reads open **full** Teemad (`work_items.full_matters`), so the Teema was open, with Lovable's step, and on no desk, in no «avatud teemat» count and in no Osakond or Minu asjad figure. Only the history cohort's reopening promoted (§10.4, `move_to`). Live on 29.11.2026: 2025_205 and 2026_105 (cohort `lovable-register`, both «jõustumise ootel», both in Lovable's operational scope), reopened on 28.11 and 29.11.
 
 **The rule** (`lovable_sync._lifecycle_decisions`, `_apply_lifecycle`). For a Teema of the `lovable-register` cohort whose lifecycle is open after tonight — Lovable reopens it tonight, moves it to another open stage, or already has it open — and which Juristid holds as an archive record:

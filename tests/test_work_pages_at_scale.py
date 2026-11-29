@@ -119,7 +119,9 @@ MINU_ASJAD_BUDGET = 55
 #: +6 since Seis counts sent opinions from the one reader (docs/adr/0214 §6): one
 #: read for the page's period and one for the rail's calendar year.
 #: +1 for «Monitooring» on the bar (docs/adr/0219), as Minu asjad.
-STATISTIKA_BUDGET = 40
+#: +1 since r100: one lazy read of the Lovable sync-control row
+#: decides whether «+ Uus teema» is drawn (docs/adr/0241).
+STATISTIKA_BUDGET = 41
 #: Teemad (the register) on the same world. Its per-row flatness is
 #: `tests/test_matter_workflow.py::test_the_register_does_not_query_per_row`;
 #: this is the page's whole count, measured at 27 after D-04 (one organisation
@@ -131,7 +133,9 @@ STATISTIKA_BUDGET = 40
 #: +1 for «Minu vaated» (UX-007, docs/adr/0222): the signed-in person's own saved
 #: views, read once for the chip strip — a fixed cost of the page, measured the
 #: same at 36 and 72 rows, never per row.
-TEEMAD_BUDGET = 30
+#: +1 since r100: one lazy read of the Lovable sync-control row
+#: decides whether «+ Uus teema» is drawn (docs/adr/0241).
+TEEMAD_BUDGET = 31
 
 
 def _days_ago(days: int) -> datetime.datetime:

@@ -102,20 +102,97 @@ def _candidate(title: str = "Äriseadustiku muutmise seaduse eelnõu") -> TopicC
 # ---------------------------------------------------------------------------
 
 
+def _has_run() -> None:
+    """The synchronisation has run here: a Lovable register is established."""
+    from django.utils import timezone
+
+    from app.legacy_import.lovable_sync_models import LovableSyncRun, SyncTrigger
+
+    LovableSyncRun.objects.create(
+        run_key="2026-11-29",
+        trigger=SyncTrigger.SCHEDULED,
+        mode=SyncMode.APPLY,
+        started_at=timezone.now(),
+        mapping_version="test",
+    )
+
+
 @pytest.mark.parametrize(
-    ("mode", "cut_over", "paused"),
+    ("mode", "cut_over", "ran", "block"),
     [
-        (SyncMode.APPLY, False, True),
+        (SyncMode.APPLY, False, True, creation_authority.FOLLOWING),
         # A number taken in COMPARE collides on the first APPLY night (E9).
-        (SyncMode.COMPARE, False, True),
-        # The operator's pause, and final cutover, lift it (E9).
-        (SyncMode.OFF, False, False),
-        (SyncMode.OFF, True, False),
+        (SyncMode.COMPARE, False, False, creation_authority.FOLLOWING),
+        # Owner 2026-11-29: a temporary pause does not hand the numbering back.
+        (SyncMode.OFF, False, True, creation_authority.SYNC_OFF),
+        # An OFF row that never ran and follows nothing: no register here.
+        (SyncMode.OFF, False, False, None),
+        # The explicit final cutover restores native creation.
+        (SyncMode.OFF, True, True, None),
     ],
 )
-def test_lovable_is_the_source_exactly_while_the_synchronisation_follows_it(mode, cut_over, paused):
+def test_the_guard_stands_throughout_lovables_numbering_authority(mode, cut_over, ran, block):
+    if ran:
+        _has_run()
     _mode(mode, cut_over=cut_over)
-    assert native_creation_paused() is paused
+    assert creation_authority.creation_block() == block
+    assert native_creation_paused() is (block is not None)
+
+
+def test_a_paused_synchronisation_promises_no_next_night(specialist):
+    _has_run()
+    _mode(SyncMode.OFF)
+    with pytest.raises(NativeCreationPaused) as refused:
+        create_matter(title="Uus teema pausi ajal", actor=specialist)
+    assert str(refused.value) == creation_authority.NATIVE_CREATION_PAUSED_SYNC_OFF
+    assert "öise" not in str(refused.value)
+    html = unescape(_client(specialist).get(CREATE).content.decode())
+    assert "pärast sünkroonimise jätkumist" in html
+    assert "öise sünkroonimisega" not in html
+
+
+@pytest.mark.parametrize(
+    ("mode", "cut_over", "ran", "shown"),
+    [
+        (SyncMode.APPLY, False, True, False),
+        (SyncMode.COMPARE, False, True, False),
+        (SyncMode.OFF, False, True, False),
+        (SyncMode.OFF, True, True, True),
+    ],
+)
+def test_the_creation_buttons_are_hidden_while_the_guard_stands(
+    specialist, mode, cut_over, ran, shown
+):
+    if ran:
+        _has_run()
+    _mode(mode, cut_over=cut_over)
+    client = _client(specialist)
+    inbox = unescape(client.get(reverse("matters:inbox")).content.decode())
+    home = unescape(client.get(reverse("matters:my_work")).content.decode())
+    assert ("topbar__cta" in home) is shown
+    assert (f'href="{CREATE}"' in inbox) is shown
+    assert (f'href="{SAABUNUD}"' in inbox) is shown
+    assert ("Uued teemad luuakse Lovable'is" in inbox) is (not shown)
+
+
+@override_settings(LOVABLE_REGISTER_URL="https://lovable.example.invalid/teemad")
+def test_the_saabunud_note_links_only_a_configured_register(lovable_is_source, specialist):
+    inbox = unescape(_client(specialist).get(reverse("matters:inbox")).content.decode())
+    assert 'href="https://lovable.example.invalid/teemad"' in inbox
+
+
+def test_hiding_the_buttons_costs_one_read_per_page(lovable_is_source, specialist):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    client = _client(specialist)
+    client.get(reverse("matters:my_work"))
+    with CaptureQueriesContext(connection) as captured:
+        client.get(reverse("matters:my_work"))
+    reads = [
+        q for q in captured.captured_queries if "lovable_sync" in q["sql"] and "control" in q["sql"]
+    ]
+    assert len(reads) <= 1, [q["sql"] for q in reads]
 
 
 def test_a_never_activated_install_is_not_guarded():

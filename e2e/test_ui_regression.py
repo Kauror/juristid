@@ -2125,6 +2125,32 @@ def test_light_department(page, base_url):
     compare("hele-osakond", light_capture(page, "hele-osakond", rules="osakond"))
 
 
+#: The department head's restored Osakond (r100, owner's decision of 2026-11-29): the
+#: pre-r97 layout, without «Selle nädala ülevaade». The `osakond` capture is a
+#: specialist's; these two clips are the head-only parts of the restored page — the
+#: head's Seis strip with its sort control, and Eesolev's heading, where r97 had put
+#: the «Järgmised 7 päeva» line. Clipped, because the rest of the head's page (Meeskond,
+#: Tehtud, the digest) is dated and is not what these protect.
+DEPT_HEAD_CLIPS = (
+    ("osakond-juht-seis", ".page--overview > .seis"),
+    ("osakond-juht-eesolev", 'section.ovsection[aria-label="Eesolev"] .ovsection__head'),
+)
+
+
+def test_the_department_head_restored_layout(page, base_url):
+    signed_in(page, base_url, OSAKOND_PINNED, persona=HEAD)
+    assert page.locator("section.wo").count() == 0
+    for name, selector in DEPT_HEAD_CLIPS:
+        compare(name, capture(page, name, clip_to=selector))
+
+
+def test_light_department_head_restored_layout(page, base_url):
+    signed_in(in_light(page), base_url, OSAKOND_PINNED, persona=HEAD)
+    assert page.locator("section.wo").count() == 0
+    for name, selector in DEPT_HEAD_CLIPS:
+        compare(f"hele-{name}", light_capture(page, f"hele-{name}", rules=name, clip_to=selector))
+
+
 def test_light_register(page, base_url):
     signed_in(in_light(page), base_url, "/teemad/")
     compare("hele-teemad-1440", light_capture(page, "hele-teemad-1440", rules="teemad-1440"))

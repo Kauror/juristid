@@ -847,12 +847,13 @@ def intake(request: HttpRequest) -> HttpResponse:
     """
     # Not while Lovable numbers the Teemad (docs/adr/0241): a GET is told why
     # there is no form, a POST keeps what was typed and writes nothing.
-    if creation_authority.native_creation_paused():
+    block = creation_authority.creation_block()
+    if block is not None:
         if request.method != "POST":
-            return _creation_paused_page(request, title="Lisa saabunud materjal")
+            return _creation_paused_page(request, title="Lisa saabunud materjal", block=block)
         paused = IncomingIntakeForm(request.POST, viewer=request.user)
         paused.is_valid()
-        messages.error(request, creation_authority.NATIVE_CREATION_PAUSED)
+        messages.error(request, creation_authority.refusal_message(block))
         asked = [key for key in request.POST.getlist("pending") if key]
         return render(
             request,
@@ -2584,7 +2585,7 @@ def organisation_choices(request: HttpRequest) -> HttpResponse:
 # ---------------------------------------------------------------------------
 
 
-def _creation_paused_page(request: HttpRequest, *, title: str) -> HttpResponse:
+def _creation_paused_page(request: HttpRequest, *, title: str, block: str) -> HttpResponse:
     """`Uus teema` / `Saabunud → Lisa` while Lovable numbers the Teemad (docs/adr/0241).
 
     In place of the form, with why and where a Teema is created instead. The
@@ -2597,7 +2598,7 @@ def _creation_paused_page(request: HttpRequest, *, title: str) -> HttpResponse:
         {
             "page_title": title,
             "paused_heading": creation_authority.PAUSED_HEADING,
-            "paused_explanation": creation_authority.PAUSED_EXPLANATION,
+            "paused_explanation": creation_authority.explanation(block),
             "lovable_register_url": url if url.startswith("https://") else "",
         },
     )
@@ -2651,10 +2652,11 @@ def matter_create(request: HttpRequest) -> HttpResponse:
     # why there is no form; a POST from a form drawn before the switch keeps
     # everything typed, says why and writes nothing. `create_matter` refuses
     # the number anyway — this is the door saying so before anything is read.
-    if creation_authority.native_creation_paused():
+    block = creation_authority.creation_block()
+    if block is not None:
         if request.method != "POST":
-            return _creation_paused_page(request, title="Uus teema")
-        return _create_refused_while_paused(request)
+            return _creation_paused_page(request, title="Uus teema", block=block)
+        return _create_refused_while_paused(request, block)
 
     # «Uus teema» from «Uued eelnõud» (docs/adr/0218 §4): the candidate fills
     # what the registers say — title, sender ministry, when it appeared — as
@@ -2916,7 +2918,7 @@ def matter_create(request: HttpRequest) -> HttpResponse:
     )
 
 
-def _create_refused_while_paused(request: HttpRequest) -> HttpResponse:
+def _create_refused_while_paused(request: HttpRequest, block: str) -> HttpResponse:
     """A `Uus teema` POST while creation is paused: the form back, nothing written.
 
     No upload is read or held and no token is claimed: the files are still on
@@ -2926,7 +2928,7 @@ def _create_refused_while_paused(request: HttpRequest) -> HttpResponse:
     """
     form = MatterCreateForm(request.POST, viewer=request.user)
     form.is_valid()
-    form.add_error(None, creation_authority.NATIVE_CREATION_PAUSED)
+    form.add_error(None, creation_authority.refusal_message(block))
     asked = [key for key in request.POST.getlist("pending") if key]
     return render(
         request,

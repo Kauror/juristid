@@ -320,7 +320,9 @@ PAGE_BUDGETS = [
     ("/osakond/", 52),
     # +4: the Aruandlus rail counts sent opinions from one read of the one reader
     # (docs/adr/0214 §6) — fixed, whatever the areas hold.
-    ("/osakond/?vaade=valdkonniti", 34),
+    # +1 since r100: one lazy read of the Lovable sync-control row
+    # decides whether «+ Uus teema» is drawn (docs/adr/0241).
+    ("/osakond/?vaade=valdkonniti", 35),
     ("/statistika/andmekvaliteet/", 62),
     ("/statistika/ajalooline/", 63),
     ("/statistika/teemad/", 68),
