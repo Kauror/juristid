@@ -279,12 +279,21 @@ class Ctx:
 
 
 def make_ctx(
-    viewer: Any, scope: str, subject: Any, today: date, *, facts: list[Any] | None = None
+    viewer: Any,
+    scope: str,
+    subject: Any,
+    today: date,
+    *,
+    facts: list[Any] | None = None,
+    first: date | None = None,
 ) -> Ctx:
+    """One request's context. ``first`` widens the person's one series read back
+    to an older day (a records page's own window), so it is never read twice."""
     week = stat_periods.current(today)
     ctx = Ctx(viewer, scope, subject, today, week, week.previous, facts=facts)
     if scope == SELF:
-        ctx.data = load_series(subject, today, ctx.last.start, week.until)
+        since = ctx.last.start if first is None else min(first, ctx.last.start)
+        ctx.data = load_series(subject, today, since, week.until)
         ctx.reliable = ctx.data.reliable
     elif scope == DEPARTMENT:
         ctx.reliable = reliable_since(viewer, recording_since())

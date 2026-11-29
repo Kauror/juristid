@@ -54,18 +54,20 @@ def build_records(request: HttpRequest, kind: str, today: date) -> tuple[list[wo
     """The rows of one preset, the period line, and whether it is the department's."""
     department = request.GET.get(wo.SCOPE_PARAM) == wo.DEPARTMENT_VALUE
     viewer: Any = viewer_for(request)
-    if department:
-        if not may_view_department_management(request.user):
-            raise PermissionDenied
-        ctx = wo.make_ctx(viewer, wo.DEPARTMENT, None, today)
-    else:
-        ctx = wo.make_ctx(request.user, wo.SELF, request.user, today)
+    if department and not may_view_department_management(request.user):
+        raise PermissionDenied
+    # The window is decided before anything is read (r100, audit PERF-01): the
+    # person's series used to be read once for the overview's two weeks and then
+    # again for a longer or older window — two `load_series` reads, each with a
+    # department-wide `opinion_facts`, on one request. Now the one read covers
+    # both (`make_ctx(first=…)`); the rows and the definitions are unchanged.
+    week = stat_periods.current(today)
     if kind in WEEKLY or request.GET.get("nadal"):
         start = wo.week_start_of(request.GET.get("nadal"), today)
         end = start + timedelta(days=6)
         if kind in (wo.OWED, wo.LATE, *wo.COMMENCEMENT_KINDS, wo.OUTSTANDING):
             # Present-state figures are read for the current week only.
-            start, end = ctx.week.start, ctx.week.end
+            start, end = week.start, week.end
         period = f"{start:%d.%m.%Y}–{end:%d.%m.%Y}"
     else:
         start = max(
@@ -74,12 +76,10 @@ def build_records(request: HttpRequest, kind: str, today: date) -> tuple[list[wo
         )
         end = today
         period = f"alates {start:%d.%m.%Y}"
-    if ctx.data is not None and start < ctx.last.start:
-        # The series loaded for the overview cover two weeks; a longer or older
-        # window reads its own.
-        from app.matters.my_statistics import load_series
-
-        ctx.data = load_series(request.user, today, start, today)
+    if department:
+        ctx = wo.make_ctx(viewer, wo.DEPARTMENT, None, today)
+    else:
+        ctx = wo.make_ctx(request.user, wo.SELF, request.user, today, first=start)
     return wo.records(ctx, kind, stat_periods.Span(start, end)), period, department
 
 
