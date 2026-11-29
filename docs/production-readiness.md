@@ -220,7 +220,17 @@ application and database, and the procedure asks for them one after another.
 each, followed by three rows about the scheduled jobs — the nightly Lovable
 synchronisation (ADR 0192), the wider Lovable observation (ADR 0201) and the
 nightly register watch (ADR 0217: red when the newest run stopped before its end,
-when no run finished in 30 hours, or when the last run read no register at all):
+when no run finished in 30 hours, or when the last run read no register at all),
+the register sweep, and — since r101 (audit r99 OPS-09) — the **nightly cycle**: the
+newest finished cycle as `NightlyStepRecord` holds it, the same reading as Haldus →
+Öised tsüklid. It is red for a failed, partial or wholly missing night (so the roll-up
+no longer stays green through a night the cycle itself called a problem) and when a
+step has been skipped on purpose for three recorded nights or more (OPS-08: the host
+monitor's `status` check then warns once a day until the step runs again or the pause
+is lifted). A step newly skipped on purpose after it ran is named in the row's detail
+without failing it; before the first record the row is green `no record yet`. After a
+problem night the row stays red until the next good night, also right after a deploy —
+read its detail before deciding anything:
 
 ```
 PRODUCTION STATUS
@@ -233,6 +243,8 @@ Archive projection        PASS
 Lovable sync              PASS
 Lovable observation       PASS
 Register watch            PASS
+Register sweep            PASS
+Nightly cycle             PASS
 
 Overall                   PASS
 ```

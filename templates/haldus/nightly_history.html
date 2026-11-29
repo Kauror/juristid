@@ -16,6 +16,11 @@
     {% else %}
       <p><span class="statechip">Ajastatud käivitust pole veel salvestatud</span> <span class="regwatch__meta">Järgmine tsükkel algab {{ history.next_start|date:"j.n.Y H:i" }} (Tallinn). Varasemat ajalugu ei looda.</span></p>
     {% endif %}
+    {% if deliberate %}
+      <h3 class="dsync__subtitle">Tahtlikult välja lülitatud</h3>
+      <ul class="regwatch__meta">{% for skip in deliberate %}<li><span class="statechip">{% if skip.long %}{{ skip.nights }} ööd{% else %}uus{% endif %}</span> {{ skip.line }}</li>{% endfor %}</ul>
+      <p class="regwatch__meta">Tsükkel loeb tahtliku vahelejätmise korras olevaks; siin on see kirjas, et unustatud väljalülitus ei jääks märkamata. Midagi ei lülitata siit sisse ega välja.</p>
+    {% endif %}
     {% if history.nights %}
       <div class="accttable"><table class="data-table">
         <thead><tr><th scope="col">Tsükli algus</th><th scope="col">Tsükkel</th>{% for key, label in steps %}<th scope="col">{{ label }}</th>{% endfor %}<th scope="col">AI päringud (ligikaudu)</th><th scope="col">Riigikogu tsükkel</th></tr></thead>
