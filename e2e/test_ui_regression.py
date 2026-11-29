@@ -880,9 +880,9 @@ SCENARIO_NORMALISED_TEXT: dict[str, tuple[tuple[str, str], ...]] = {
     # any other surface.
     "osakond": OSAKOND_WEEK_HELD,
     "osakond-3440": OSAKOND_WEEK_HELD,
-    # The head's restored strip (r100) carries the same week figure.
+    # The head's restored strip (r100) carries the same week figure; the light
+    # capture reads these rules through `rules="osakond-juht-seis"`.
     "osakond-juht-seis": OSAKOND_WEEK_HELD,
-    "hele-osakond-juht-seis": OSAKOND_WEEK_HELD,
 }
 
 
@@ -988,6 +988,7 @@ REQUIRED_NORMALISATIONS: dict[str, tuple[str, ...]] = {
     # figure is on both captures every run.
     "osakond": OSAKOND_WEEK_FIGURE,
     "osakond-3440": OSAKOND_WEEK_FIGURE,
+    "osakond-juht-seis": OSAKOND_WEEK_FIGURE,
     # The two Teema captures that used to render a folded system run are not
     # here any more. The approved target has no folded run: those events are
     # milestones in their own right — `Teema loodud`, `Hetkeseis: …` — or
