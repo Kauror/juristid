@@ -198,8 +198,9 @@ def _processing(request: HttpRequest) -> Signal:
     health = processing_health.collect()
     url = reverse("haldus:processing")
     problems = []
-    if health.counts.get("FAILED"):
-        problems.append(f"{health.counts['FAILED']} ebaõnnestunud")
+    # Files with no readable text are not failures (audit FUNB-06).
+    if health.real_failures:
+        problems.append(f"{health.real_failures} ebaõnnestunud")
     if health.interrupted:
         problems.append(f"{health.interrupted} katkenud")
     if problems:

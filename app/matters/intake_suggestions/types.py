@@ -320,6 +320,8 @@ class IntakeAnalysis:
     #: Form fields the GET pre-filled, so the panel can say «vormil
     #: eeltäidetud» beside exactly those. Filled in by `prefill.py`.
     prefilled: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    #: Read from a Teema's stored files (`analyse_matter`), not from staged ones.
+    stored: bool = False
 
     @property
     def analysed_documents(self) -> tuple[DocumentReadiness, ...]:
@@ -365,6 +367,13 @@ class IntakeAnalysis:
     @property
     def is_waiting(self) -> bool:
         return bool(self.waiting_documents)
+
+    @property
+    def waiting_is_paused(self) -> bool:
+        """No corpus worker reads the waiting files (docs/adr/0072 §3; audit FUNB-05)."""
+        from app.documents.preview import corpus_worker_running
+
+        return self.stored and self.is_waiting and not corpus_worker_running()
 
     @property
     def form_suggestions(self) -> list[FieldSuggestions]:

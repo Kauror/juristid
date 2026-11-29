@@ -15,7 +15,7 @@ from __future__ import annotations
 from django import template
 
 from app.documents.enums import ExtractionState
-from app.documents.preview import STATE_LABELS, STATE_TONES
+from app.documents.preview import STATE_LABELS, STATE_TONES, describe_state
 
 register = template.Library()
 
@@ -28,6 +28,9 @@ def extraction_label(state: str) -> str:
     to `ExtractionState` without a line in `STATE_LABELS` still reads as Estonian
     rather than as `INTAKE_READ` did on the version table (DX-6).
     """
+    if state == ExtractionState.PENDING:
+        # Not «ootel» while nothing will read it (audit FUNB-05).
+        return describe_state(state)[0]
     if state in STATE_LABELS:
         return STATE_LABELS[state]
     try:
@@ -38,4 +41,6 @@ def extraction_label(state: str) -> str:
 
 @register.filter
 def extraction_tone(state: str) -> str:
+    if state == ExtractionState.PENDING:
+        return describe_state(state)[1]
     return STATE_TONES.get(state, "quiet")
