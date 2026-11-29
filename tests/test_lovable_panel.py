@@ -402,3 +402,11 @@ def test_a_report_from_before_r99_reads_no_non_writes(admin):
     assert "kirjutamata" not in _view().headline
     page = admin.get(reverse("haldus:lovable")).content.decode()
     assert "data-parity-not-written-note" not in page
+
+
+def test_a_problem_marker_has_a_name_a_screen_reader_reads(admin):
+    """r99 QA99-10: the «!» chip on a problem row had no accessible name."""
+    _run("bad", status=SyncRunStatus.FAILED, hours=2, failed=3, breaker_limit=100)
+    page = admin.get(reverse("haldus:lovable")).content.decode()
+    assert '<span class="statechip statechip--problem" aria-hidden="true">!</span>' in page
+    assert '<span class="visually-hidden">vajab tähelepanu</span>' in page

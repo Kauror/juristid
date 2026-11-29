@@ -55,7 +55,7 @@
       <h3 class="dsync__subtitle">Muutused</h3>
       <dl class="detailgrid">{% for label, value in diag.changes %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
       <h3 class="dsync__subtitle">Ootel, vastuolud ja vead</h3>
-      <dl class="detailgrid">{% for label, value in diag.problems %}<dt>{{ label }}</dt><dd>{{ value }}{% if value %} <span class="statechip statechip--problem">!</span>{% endif %}</dd>{% endfor %}</dl>
+      <dl class="detailgrid">{% for label, value in diag.problems %}<dt>{{ label }}</dt><dd>{{ value }}{% if value %} <span class="statechip statechip--problem" aria-hidden="true">!</span><span class="visually-hidden">vajab tähelepanu</span>{% endif %}</dd>{% endfor %}</dl>
       <h3 class="dsync__subtitle">Piirid (kasutatud / lubatud)</h3>
       <dl class="detailgrid">{% for limit in diag.limits %}<dt>{{ limit.label }}</dt><dd>{{ limit.used }} / {{ limit.limit|default:"—" }}{% if limit.level == "over" %} <span class="statechip statechip--problem">ületatud</span>{% elif limit.level == "near" %} <span class="statechip statechip--waiting">lähedal</span>{% endif %}</dd>{% endfor %}</dl>
       <p class="acctnote">Käsitsi ülevaatus: <a href="{% url 'haldus:data_sync_history' %}">käivituste ajalugu</a> · <a href="{% url 'haldus:data_sync_differences' %}">vaata erinevusi</a>.</p>
