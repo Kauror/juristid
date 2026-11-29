@@ -156,9 +156,16 @@ def _request():
     return RequestFactory().get("/haldus/")
 
 
-def test_the_overview_says_unknown_before_any_night_is_recorded_and_flags_a_problem_after():
+def test_the_overview_says_unknown_before_any_night_is_recorded_and_flags_a_problem_after(
+    monkeypatch,
+):
     from app.haldus import overview
 
+    # Pin the clock to midday (Tallinn): in the small hours the newest night is still running,
+    # and the line then (correctly) says so instead of reporting an older night.
+    real = timezone.now()
+    noon = real.replace(hour=10, minute=0, second=0, microsecond=0)
+    monkeypatch.setattr(timezone, "now", lambda: noon)
     assert overview._nightly(_request()).state == overview.UNKNOWN
     nightly_outcome.remember(
         _result("register-watch", nightly_outcome.FAILED, "rc 1"),
