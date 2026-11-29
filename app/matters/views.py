@@ -864,6 +864,19 @@ def intake(request: HttpRequest) -> HttpResponse:
         asked = [key for key in request.POST.getlist("pending") if key]
         held_keys = [item.key for item in pending_uploads.describe(request.session, asked)]
         chosen, refusals = read_incoming_files(request.FILES.getlist("uploads"))
+        # A held file the form still shows but whose bytes are gone refuses
+        # the save, naming it, rather than filing the Teema without it
+        # (FUNA-01, as on `Uus teema`).
+        lost_held = pending_uploads.unavailable(request.session, asked)
+        if lost_held:
+            gone = {key for key, _name in lost_held}
+            held_keys = [key for key in held_keys if key not in gone]
+            refusals.append(
+                intake_staging.lost_files_message(
+                    [name for _key, name in lost_held if name],
+                    unnamed=sum(1 for _key, name in lost_held if not name),
+                )
+            )
         if form.is_valid() and not refusals:
             try:
                 uploads = [*pending_uploads.resume(request.session, held_keys), *chosen]
@@ -2637,9 +2650,9 @@ def matter_create(request: HttpRequest) -> HttpResponse:
     chosen: list[Any] = []
     # The staging this attempt names, if it is this person's and still open.
     # Somebody else's, an expired one and one a Matter has already consumed all
-    # read as absent, and absent is simply "no staged files" rather than a
-    # refusal: the person can still file the Teema, which is the point
-    # (app/matters/intake_staging.py, task §23).
+    # read as absent, and absent is "no staged files" (app/matters/intake_staging.py,
+    # task §23) — unless the form still shows staged rows: those are lost
+    # files, and the save is refused naming them (FUNA-01, below).
     intake_session = (
         _requested_intake_session(request, request.POST) if request.method == "POST" else None
     )
@@ -2663,12 +2676,44 @@ def matter_create(request: HttpRequest) -> HttpResponse:
         except DomainError as error:
             upload_refusals = (*upload_refusals, str(error))
 
-        refused = bool(upload_refusals) or not form.is_valid()
+        # **No save may silently lose a file the form still shows** (FUNA-01).
+        # A staged row whose staging expired (the 12-hour grace) or was swept,
+        # and a held file whose bytes are gone, used to be skipped: the Teema
+        # was filed without them under an unqualified «Teema … on loodud». Now
+        # the save is refused, naming each file, with everything typed kept.
+        # Not for a form already saved: its replay is answered with its Teema
+        # (`create_from_form`), and the first save released what it held.
+        lost_files = ""
+        referenced = intake_staging.referenced_staged_files(request.POST)
+        if (referenced or asked) and intake_staging.spent_token(
+            owner=request.user, session_id=request.POST.get("intake")
+        ) is None:
+            lost_staged = intake_staging.lost_staged_files(
+                owner=request.user, session=intake_session, referenced=referenced
+            )
+            lost_held = pending_uploads.unavailable(request.session, asked)
+            if lost_staged or lost_held:
+                lost_files = intake_staging.lost_files_message(
+                    [*lost_staged, *(name for _key, name in lost_held if name)],
+                    unnamed=sum(1 for _key, name in lost_held if not name),
+                )
+                # Not offered again: a held file whose bytes are gone would
+                # refuse the corrected save as well.
+                gone = {key for key, _name in lost_held}
+                held_keys = [key for key in held_keys if key not in gone]
+                resumed = pending_uploads.resume(request.session, held_keys)
+                uploads = [*resumed, *chosen]
+
+        valid = form.is_valid()
+        refused = bool(upload_refusals) or bool(lost_files) or not valid
         # `Arvamuse tähtaeg` is a field on `form`, so a badly typed date is
         # already counted above and comes back in its own box. There is no
         # separate next-step form left to validate (docs/adr/0094 §5).
 
         if refused:
+            if lost_files:
+                # Above the form, `role="alert"`, like every other refused save.
+                form.add_error(None, lost_files)
             # One message per refused file. The messages block renders each as
             # its own paragraph, so four chosen files with three problems reads
             # as three named problems rather than as one unnamed one (QA-02).
@@ -2721,11 +2766,7 @@ def matter_create(request: HttpRequest) -> HttpResponse:
                 intake_session=intake_session,
                 # The display title typed on each staged row
                 # (templates/matters/partials/intake_files.html).
-                staged_titles={
-                    key.removeprefix("intake_title__"): str(request.POST.get(key, ""))
-                    for key in request.POST
-                    if key.startswith("intake_title__")
-                },
+                staged_titles=intake_staging.referenced_staged_files(request.POST),
                 resumed=resumed,
                 chosen=chosen,
                 # `Sarnased teemad → Seo uue teemaga` and `Seo olemasoleva
@@ -3195,10 +3236,24 @@ def intake_stage(request: HttpRequest) -> HttpResponse:
     if over_quota:
         return _intake_fragment(request, session, errors=(over_quota,))
     accepted, refusals = _read_new_matter_files(request)
+    # A form left open past the grace: what it staged has expired, and the
+    # answer below replaces its file list with a fresh session's. Said, so the
+    # expired rows do not leave the page without a word (FUNA-01). A notice,
+    # not a refusal: the file chosen now is taken.
+    expired = (
+        intake_staging.expired_files(
+            owner=request.user, session_id=(request.POST.get("intake") or "").strip()
+        )
+        if session is None
+        else []
+    )
+    notices = (intake_staging.lost_files_message(expired, refused_save=False),) if expired else ()
     if not accepted and session is None:
         # Nothing to keep and nothing to keep it in. Answered rather than
         # refused, so the page can show why the file was not taken.
-        return _intake_fragment(request, None, errors=refusals, status=400 if refusals else 200)
+        return _intake_fragment(
+            request, None, errors=notices + refusals, status=400 if refusals else 200
+        )
 
     result = intake_staging.stage_uploads(owner=request.user, uploads=accepted, session=session)
     # Both, when there are both: the files this request could not read, and
@@ -3208,7 +3263,7 @@ def intake_stage(request: HttpRequest) -> HttpResponse:
     return _intake_fragment(
         request,
         result.session,
-        errors=refusals + ((result.refusal,) if result.refusal else ()),
+        errors=notices + refusals + ((result.refusal,) if result.refusal else ()),
         status=400 if refusals else 200,
     )
 

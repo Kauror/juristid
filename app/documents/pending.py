@@ -369,6 +369,34 @@ def resume(session: Any, keys: list[str]) -> list[AcceptedUpload]:
     return resumed
 
 
+def unavailable(session: Any, keys: list[str]) -> list[tuple[str, str]]:
+    """The held files these keys name that a save can no longer read.
+
+    `resume` skips them, which is right for reading and wrong for saving: a form
+    that still shows a held file and files the Teema without it has lost an
+    attachment without a word (FUNA-01). This is the save's question, asked
+    before anything is written. Returns ``(key, filename)`` for each, the
+    filename empty where this session no longer describes the key at all — an
+    entry forgotten past the grace, or a form from another browser session.
+    Reads no bytes.
+    """
+    manifest = _manifest(session)
+    storage = pending_storage()
+    lost: list[tuple[str, str]] = []
+    for key in dict.fromkeys(keys):
+        entry = manifest.get(key)
+        if entry is None:
+            lost.append((key, ""))
+            continue
+        try:
+            readable = storage.exists(key)
+        except OSError:
+            readable = False
+        if not readable:
+            lost.append((key, str(entry.get("filename") or "fail")))
+    return lost
+
+
 def release(session: Any, keys: list[str]) -> None:
     """The hold is over: forget these and delete their bytes.
 
