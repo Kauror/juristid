@@ -38,6 +38,7 @@ from app.legacy_import.lovable_sync_models import (
     LovableSyncSnapshot,
     LovableSyncState,
     SyncTrigger,
+    run_lock_held,
 )
 from app.legacy_import.parity import verifier
 
@@ -53,11 +54,9 @@ def _fingerprint() -> tuple[Any, ...]:
     """What a synchronisation changing Juristid underneath the comparison would move.
 
     The last element is whether a synchronisation is running NOW: the engine's run lock,
-    read from `pg_locks` (`lovable_sync.run_lock_held`), not a RUNNING status — a run whose
+    read from `pg_locks` (`lovable_sync_models.run_lock_held`), not a RUNNING status — a run whose
     process was killed stays RUNNING in the ledger and would otherwise refuse every fresh
     comparison for good (INTA-06)."""
-    from app.legacy_import.lovable_sync import run_lock_held
-
     runs = LovableSyncRun.objects.aggregate(n=Count("id"), last=Max("updated_at"))
     states = LovableSyncState.objects.aggregate(n=Count("id"), last=Max("updated_at"))
     return (

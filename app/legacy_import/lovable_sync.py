@@ -109,6 +109,8 @@ from app.legacy_import.lovable_source import (
 )
 from app.legacy_import.lovable_sync_labels import LOVABLE_COHORT_LABELS
 from app.legacy_import.lovable_sync_models import (
+    LOCK_KEY,
+    LOCK_NAMESPACE,
     LovableSyncBaselineArchive,
     LovableSyncCohort,
     LovableSyncControl,
@@ -125,6 +127,7 @@ from app.legacy_import.lovable_sync_models import (
     SyncOutcome,
     SyncRunStatus,
     SyncTrigger,
+    run_lock_held,
 )
 from app.matters import closure_work as _closure_work
 
@@ -137,7 +140,9 @@ MAPPING_VERSION = "lovable-sync/1"
 ENGINE_VERSION = "lovable-sync/2"
 PROVENANCE_SOURCE = "LOVABLE_SYNC"
 TALLINN = ZoneInfo("Europe/Tallinn")
-LOCK_NAMESPACE, LOCK_KEY = 24607, 1
+#: `LOCK_NAMESPACE`, `LOCK_KEY` (the engine's advisory run lock) and its read-only probe
+#: `run_lock_held` live beside the run ledger (`lovable_sync_models`), so the parity check
+#: can ask «is a run live?» without importing the engine (I-6, INTA-07); imported above.
 #: The pilot's size (docs/adr/0191): the built-in cohort. Every reader of the
 #: whole population's size uses `expected_cohorts()` instead.
 EXPECTED_COHORT = 100
@@ -5941,24 +5946,6 @@ def run_lock() -> Any:
             # The session lock dies with the connection; closing it releases it and
             # never masks the error the run itself raised.
             connection.close()
-
-
-def run_lock_held() -> bool:
-    """Whether some session of THIS database holds the engine's run lock now (INTA-06).
-
-    Read from `pg_locks`, never by trying the lock: a probe that took the lock for an
-    instant could make a starting synchronisation refuse LOCKED. Every writer of a
-    `LovableSyncRun` row holds this lock for the whole run (`run_lock`, a session lock),
-    and PostgreSQL releases it when the process's connection dies — so a RUNNING row while
-    the lock is free belongs to no live process."""
-    with connection.cursor() as cursor:
-        cursor.execute(
-            "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory'"
-            " AND granted AND classid = %s AND objid = %s AND objsubid = 2"
-            " AND database = (SELECT oid FROM pg_database WHERE datname = current_database()))",
-            [LOCK_NAMESPACE, LOCK_KEY],
-        )
-        return bool(cursor.fetchone()[0])
 
 
 #: A RUNNING run is declared lost only when it is at least this old AND the run lock is

@@ -34,7 +34,7 @@ from __future__ import annotations
 from typing import Any
 
 from django.conf import settings
-from django.db import models
+from django.db import connection, models
 
 from app.core.errors import ImmutableRecordError, InvariantViolation
 from app.core.models import AppendOnlyModel, BaseModel
@@ -50,6 +50,29 @@ class SyncTrigger(models.TextChoices):
     SCHEDULED = "SCHEDULED", "Öine käivitus"
     MANUAL = "MANUAL", "Käsitsi käivitus"
     CHECK = "CHECK", "Kontrolli muudatusi"
+
+
+#: The engine's PostgreSQL advisory run lock (`lovable_sync.run_lock`, a session lock held
+#: for a whole run by every writer of a `LovableSyncRun`).
+LOCK_NAMESPACE, LOCK_KEY = 24607, 1
+
+
+def run_lock_held() -> bool:
+    """Whether some session of THIS database holds the engine's run lock now (INTA-06).
+
+    Read from `pg_locks`, never by trying the lock: a probe that took the lock for an
+    instant could make a starting synchronisation refuse LOCKED. Every writer of a
+    `LovableSyncRun` row holds this lock for the whole run (`run_lock`, a session lock),
+    and PostgreSQL releases it when the process's connection dies — so a RUNNING row while
+    the lock is free belongs to no live process."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory'"
+            " AND granted AND classid = %s AND objid = %s AND objsubid = 2"
+            " AND database = (SELECT oid FROM pg_database WHERE datname = current_database()))",
+            [LOCK_NAMESPACE, LOCK_KEY],
+        )
+        return bool(cursor.fetchone()[0])
 
 
 class SyncRunStatus(models.TextChoices):
