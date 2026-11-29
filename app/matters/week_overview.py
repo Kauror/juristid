@@ -83,6 +83,15 @@ ACTION_LABELS: dict[str, str] = {
 }
 #: What a figure counts, where it is not an action: said for a screen reader.
 ACTION_UNITS: dict[str, str] = {REVIEWED: "ülevaatust"}
+#: The unit after «1»: Estonian counts in the partitive plural from two up.
+SINGULAR_UNITS: dict[str, str] = {
+    "arvamust": "arvamus",
+    "nõuet": "nõue",
+    "tegevust": "tegevus",
+    "ülevaatust": "ülevaatus",
+    "jõustumist": "jõustumine",
+    "teemat": "teema",
+}
 
 SENT, NEW, OWED, LATE = "saadetud-arvamused", "uued-teemad", "taitmata-nouded", "tahtaja-ulatanud"
 CLOSED = "lopetatud-teemad"
@@ -151,7 +160,14 @@ class WeekFigure:
 
     @property
     def accessible(self) -> str:
-        return f"{self.label}: {self.cell.spoken} {self.unit}".strip()
+        """«Tegemata: 1 tegevus», «Saadetud: vähemalt 3 arvamust», «Tehtud: andmed puuduvad».
+
+        An unknown count takes no unit («andmed puuduvad tegevust» is not Estonian) and
+        one takes the singular (r99 QA)."""
+        if self.cell.value is None or (not self.cell.exact and not self.cell.value):
+            return f"{self.label}: {self.cell.spoken}"
+        unit = SINGULAR_UNITS.get(self.unit, self.unit) if self.cell.value == 1 else self.unit
+        return f"{self.label}: {self.cell.spoken} {unit}".strip()
 
 
 @dataclass(frozen=True)

@@ -532,6 +532,16 @@ def test_the_department_overview_exists_for_the_head_only(
     assert "Selle nädala ülevaade" not in body
 
 
+def test_the_heads_seven_day_line_says_one_deadline_in_the_singular(
+    client, department_head, specialist
+) -> None:
+    """r99 QA: «1 tähtaega · 1 ülevaatust» was the plural form for one."""
+    step(a_matter(specialist), specialist, day=timezone.localdate() + dt.timedelta(days=2))
+    client.force_login(department_head)
+    body = client.get(reverse("matters:department")).content.decode()
+    assert "Järgmised 7 päeva: 1 tähtaeg · 0 ülevaatust" in body
+
+
 def test_the_overview_renders_and_never_writes(client, specialist) -> None:
     a_matter(specialist)
     client.force_login(specialist)
@@ -818,3 +828,20 @@ def test_department_monitoring_reads_distinct_findings_of_every_teema_the_head_m
     client.force_login(specialist)
     url = wo.records_url(wo.MONITORING_PREFIX + "registrid", ctx.week.start, department=True)
     assert client.get(url).status_code == 403
+
+
+def test_a_figure_is_spoken_in_estonian_whatever_its_count() -> None:
+    """r99 QA: «Tehtud: andmed puuduvad tegevust» and «Tegemata: 1 tegevust» were read out."""
+    from app.matters.my_statistics import Cell, Coverage
+
+    def spoken(coverage: Coverage, n: int | None, unit: str = "tegevust") -> str:
+        return wo.WeekFigure("k", "Tegemata", Cell(coverage, n), unit=unit).accessible
+
+    assert spoken(Coverage.VERIFIED, 1) == "Tegemata: 1 tegevus"
+    assert spoken(Coverage.VERIFIED, 0) == "Tegemata: 0 tegevust"
+    assert spoken(Coverage.VERIFIED, 2, "jõustumist") == "Tegemata: 2 jõustumist"
+    assert spoken(Coverage.VERIFIED, 1, "jõustumist") == "Tegemata: 1 jõustumine"
+    assert spoken(Coverage.PARTIAL, 1, "arvamust") == "Tegemata: vähemalt 1 arvamus"
+    assert spoken(Coverage.PARTIAL, 3, "arvamust") == "Tegemata: vähemalt 3 arvamust"
+    assert spoken(Coverage.UNKNOWN, None) == "Tegemata: andmed puuduvad"
+    assert spoken(Coverage.PARTIAL, 0) == "Tegemata: andmed puuduvad"
