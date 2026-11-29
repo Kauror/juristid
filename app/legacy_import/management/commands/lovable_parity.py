@@ -132,6 +132,7 @@ class Command(BaseCommand):
         for name, pairs in (
             ("MISMATCH", report.mismatches),
             ("HELD", report.held),
+            ("NOT_WRITTEN_BY_CONTRACT", report.not_written),
             ("UNVERIFIED", report.unverified),
             ("CHANGED_SINCE_SYNC", report.changed_since_sync),
         ):

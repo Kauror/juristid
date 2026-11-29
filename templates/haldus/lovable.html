@@ -86,11 +86,13 @@
           <dt>Võrreldud teemasid</dt><dd>{{ p.report.teemad }}</dd>
           <dt>Kooskõlas (MATCH)</dt><dd>{{ p.counts.MATCH|default:0 }}</dd>
           <dt>Selgitatud erinevus (EXPLAINED_DIFFERENCE)</dt><dd>{{ p.counts.EXPLAINED_DIFFERENCE|default:0 }}</dd>
+          <dt>Lepingu järgi kirjutamata (NOT_WRITTEN_BY_CONTRACT)</dt><dd data-parity-not-written>{{ p.counts.NOT_WRITTEN_BY_CONTRACT|default:0 }}</dd>
           <dt>Ootel (HELD)</dt><dd>{{ p.counts.HELD|default:0 }}</dd>
           <dt>Erinevus (MISMATCH)</dt><dd>{{ p.counts.MISMATCH|default:0 }}</dd>
           <dt>Kinnitamata (UNVERIFIED)</dt><dd>{{ p.counts.UNVERIFIED|default:0 }}</dd>
           {% if p.report.source == "fresh" %}<dt>Lovable'i muutus pärast sünkroonimist</dt><dd>{{ p.counts.CHANGED_SINCE_SYNC|default:0 }}</dd>{% endif %}
         </dl>
+        {% if p.counts.NOT_WRITTEN_BY_CONTRACT %}<p class="acctnote" data-parity-not-written-note>{{ p.counts.NOT_WRITTEN_BY_CONTRACT }} välja (nt jõustumised) on teemadel, mis olid Juristides suletud enne ja pärast seda lugemist. Kokkulepitud reegli järgi sünkroonimine neid suletud teemale ei kirjuta: see ei ole erinevus, kuid ka mitte kontrollitud kooskõla.</p>{% endif %}
         {% if p.source_changes %}<p class="acctnote">Lovable'is on pärast viimast sünkroonimist: {% for label, n in p.source_changes %}{{ n }} × {{ label }}{% if not forloop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
         {% if p.discrepancies %}
           <div class="accttable"><table class="data-table">

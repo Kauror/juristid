@@ -5,16 +5,20 @@ owner-approved rules and imports nothing from the synchronisation planner, so a 
 planner gets wrong is one this can catch. This module only (a) gives the oracle a source
 view and (b) names its verdicts in the release brief's words:
 
-=====================  ==========================================================
-MATCH                  Juristid holds what Lovable states.
-EXPLAINED_DIFFERENCE   A value Juristid cannot represent by the approved contract
-                       (oracle NOT_REPRESENTABLE): stated, never counted as a match.
-HELD                   A closure held for work only Juristid holds, with the hold
-                       recorded: never a match.
-MISMATCH               A genuine difference.
-UNVERIFIED             Not compared (no Lovable row, no state, a deleted Teema):
-                       parity over nothing is no evidence.
-=====================  ==========================================================
+=======================  ========================================================
+MATCH                    Juristid holds what Lovable states.
+EXPLAINED_DIFFERENCE     A value Juristid cannot represent by the approved contract
+                         (oracle NOT_REPRESENTABLE): stated, never counted as a match.
+NOT_WRITTEN_BY_CONTRACT  A field the approved contract does not write on a Teema
+                         closed before and after the reading (oracle
+                         NOT_WRITTEN_CLOSED, r99): a permitted non-write, neither
+                         a match nor a mismatch.
+HELD                     A closure held for work only Juristid holds, with the hold
+                         recorded: never a match.
+MISMATCH                 A genuine difference.
+UNVERIFIED               Not compared (no Lovable row, no state, a deleted Teema):
+                         parity over nothing is no evidence.
+=======================  ========================================================
 
 **The source view** is the reading the nightly cycle already took (`LovableSyncSnapshot`),
 so routine verification adds no Lovable traffic. It is evidence about *that* reading: a
@@ -38,7 +42,8 @@ EXPLAINED_DIFFERENCE = "EXPLAINED_DIFFERENCE"
 HELD = "HELD"
 MISMATCH = "MISMATCH"
 UNVERIFIED = "UNVERIFIED"
-CLASSES = (MATCH, EXPLAINED_DIFFERENCE, HELD, MISMATCH, UNVERIFIED)
+NOT_WRITTEN_BY_CONTRACT = "NOT_WRITTEN_BY_CONTRACT"
+CLASSES = (MATCH, EXPLAINED_DIFFERENCE, NOT_WRITTEN_BY_CONTRACT, HELD, MISMATCH, UNVERIFIED)
 
 _NAMES = {
     oracle.MATCH: MATCH,
@@ -46,6 +51,7 @@ _NAMES = {
     oracle.HELD: HELD,
     oracle.DIFFERENT: MISMATCH,
     oracle.NOT_COMPARED: UNVERIFIED,
+    oracle.NOT_WRITTEN_CLOSED: NOT_WRITTEN_BY_CONTRACT,
 }
 
 
@@ -63,10 +69,15 @@ class SourceView:
 def view_from_snapshot(
     document: dict[str, Any], taken_at: dt.datetime | None = None, sha256: str = ""
 ) -> SourceView:
-    """The stored reading's cohort (and tonight's new topics) as rows, commencements and links."""
+    """The stored reading's cohort (and tonight's new topics) as rows, commencements and links.
+
+    A stage link joins two Teemad, so the reading carries it in both bundles: it is one link
+    (r99, defect B — every link read twice made each successor look like two). Identical
+    (prev, next) pairs are kept once; a distinct second successor stays a second link."""
     view = SourceView(taken_at=taken_at, sha256=sha256 or str(document.get("sha256") or ""))
     bundles = dict(document.get("cohort") or {})
     bundles.update((document.get("new_topics") or {}).get("cohort") or {})
+    seen_links: set[tuple[str, str]] = set()
     for source_id, bundle in bundles.items():
         row = (bundle or {}).get("row")
         if not isinstance(row, dict):
@@ -76,9 +87,11 @@ def view_from_snapshot(
         for item in bundle.get("commencements") or []:
             view.commencements.append({**item, "topic_id": sid})
         for link in bundle.get("stage_links") or []:
-            view.stage_links.append(
-                {"prev_topic_id": str(link.get("prev")), "next_topic_id": str(link.get("next"))}
-            )
+            pair = (str(link.get("prev")), str(link.get("next")))
+            if pair in seen_links:
+                continue
+            seen_links.add(pair)
+            view.stage_links.append({"prev_topic_id": pair[0], "next_topic_id": pair[1]})
     return view
 
 
@@ -103,6 +116,9 @@ class Report:
     held: list[tuple[str, str]]
     unverified: list[tuple[str, str]]
     explained: list[tuple[str, str]]
+    #: Permitted non-writes on a Teema closed throughout (r99): counted in ``counts`` and
+    #: printed; like ``explained`` they are not stored as pairs.
+    not_written: list[tuple[str, str]] = field(default_factory=list)
     #: «snapshot» (the stored reading) or «fresh» (a reading taken for this verification).
     source: str = "snapshot"
     #: Differences explained by a source change since the synchronisation (fresh mode only):
@@ -279,7 +295,10 @@ def verify(
     change since that night from a defect: a Teema whose Lovable side moved is reported as
     CHANGED_SINCE_SYNC (it is expected to differ until the next synchronisation); one whose
     Lovable side is unchanged and still differs stays a MISMATCH."""
-    results = oracle.compare(view, today=today, references=references)
+    # A Teema closed before the night's reading (the stored one, in fresh mode) and still
+    # closed is the one the contract leaves unwritten.
+    closed_by = stored.taken_at if stored is not None else view.taken_at
+    results = oracle.compare(view, today=today, references=references, closed_by=closed_by)
     counts: Counter[str] = Counter(dict.fromkeys(CLASSES, 0))
     pairs: dict[str, list[tuple[str, str]]] = {name: [] for name in CLASSES}
     teemad: set[str] = set()
@@ -315,6 +334,7 @@ def verify(
         held=pairs[HELD],
         unverified=pairs[UNVERIFIED],
         explained=pairs[EXPLAINED_DIFFERENCE],
+        not_written=pairs[NOT_WRITTEN_BY_CONTRACT],
         source=source,
         changed_since_sync=changed_pairs,
         source_changes={k: v for k, v in changes.items() if v},
