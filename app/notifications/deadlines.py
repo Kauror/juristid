@@ -575,6 +575,48 @@ def _reasons(stale: list[Any], recipient: Any) -> dict[str, list[Any]]:
     return out
 
 
+def follow_reworded_step(*, previous: Any, replacement: Any) -> int:
+    """`Muuda` reworded a step and kept its deadline: its notices follow it (audit r99 FUNA-02).
+
+    A notice's identity is its source row (``_KEY_FIELDS``), and `Muuda`
+    writes a new `NextAction` for the same work. Left alone, the old step's
+    notices retire as discharged and the replacement is owed the same interval
+    again — so a «Tegevuse tähtaeg läheneb» its recipient had read came back
+    unread for a deadline nothing had moved.
+
+    Only when the replacement keeps the day, its precision, the kind, the date
+    meaning and the person: then it is the same deadline, owed to the same
+    people, and every notice already raised about it — read, hidden, retired
+    or outstanding, with its state — is re-pointed to the replacement. A moved
+    day or another person is a new deadline and is notified as one, exactly as
+    before. Under the generation lock, so a run cannot retire a row between
+    the move and the commit. Returns the rows moved.
+    """
+    from app.notifications.enums import NotificationSource
+
+    kept = (
+        previous.target_date,
+        previous.date_precision,
+        previous.kind,
+        previous.date_semantics,
+        previous.responsible_id,
+    )
+    if previous.target_date is None or kept != (
+        replacement.target_date,
+        replacement.date_precision,
+        replacement.kind,
+        replacement.date_semantics,
+        replacement.responsible_id,
+    ):
+        return 0
+    _hold_lock()
+    return DeadlineNotification.objects.filter(
+        source_type=NotificationSource.NEXT_ACTION,
+        source_id=previous.pk,
+        source_date=previous.target_date,
+    ).update(source_id=replacement.pk, updated_at=timezone.now())
+
+
 # ---------------------------------------------------------------------------
 # The recipient's own presentation state
 # ---------------------------------------------------------------------------

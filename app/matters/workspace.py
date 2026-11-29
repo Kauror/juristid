@@ -577,16 +577,71 @@ def change_current_action(*, matter: Matter, actor: Any, action_id: Any, **step:
     a step that is no longer the open one refuses with `STALE_ACTION_REFUSAL`
     and writes nothing — otherwise a stale tab would carry *another* step's
     restriction onto words written about the old one.
+
+    **A save that changes nothing writes nothing** (audit r99 FUNA-02). The
+    same words, kind, date meaning, day, precision and person answer with the
+    open step itself: no superseded row, no `NEXT_ACTION_SET`, so the week's
+    records gain no «Asendatud» for a press of `Salvesta` and nobody's notice
+    starts over. Compared on the locked row, after the source-ownership
+    refusal, so a synchronised Teema still refuses as before.
+
+    **A rewording that keeps the day keeps its notices** (FUNA-02). When only
+    the words change, the deadline notices already raised for the step move
+    to its replacement with their read and hidden state
+    (`notifications.deadlines.follow_reworded_step`): the deadline is the same
+    one, and a notice its recipient has read must not come back unread.
     """
+    from app.matters.source_ownership import refuse_source_owned_change
+    from app.notifications.deadlines import follow_reworded_step
+
     locked_matter = lock_open_matter_for_business_write(matter.pk)
-    _named_open_action(locked_matter=locked_matter, action_id=action_id)
-    return set_next_action_for_new_work(
+    current = _named_open_action(locked_matter=locked_matter, action_id=action_id)
+    refuse_source_owned_change(locked_matter, "next_action", actor=actor)
+    if _changes_nothing(locked_matter, current, step):
+        return current
+    replacement = set_next_action_for_new_work(
         matter=locked_matter,
         actor=actor,
         carry_plan_step=True,
         carry_visibility_override=True,
         **step,
     )
+    follow_reworded_step(previous=current, replacement=replacement)
+    return replacement
+
+
+def _changes_nothing(locked_matter: Matter, current: NextAction, step: dict[str, Any]) -> bool:
+    """Whether a `Muuda` would write the open step again exactly as it is.
+
+    Every fact `set_next_action` would store is compared with its own default,
+    and the person through `responsible_for_new_work`, the rule the write
+    itself applies. ``source_text`` counts only when the caller passes it: the
+    form never does, and an edit that names nothing about it is not a change
+    of it.
+    """
+    from app.workflow.enums import ActionKind, DatePrecision, DateSemantics
+    from app.workflow.services import responsible_for_new_work
+
+    if "source_text" in step and (step["source_text"] or "") != current.source_text:
+        return False
+    stated = (
+        str(step.get("text") or "").strip(),
+        step.get("kind", ActionKind.DO),
+        step.get("date_semantics", DateSemantics.DEADLINE),
+        step.get("target_date"),
+        step.get("date_precision", DatePrecision.EXACT),
+    )
+    stored = (
+        current.text,
+        current.kind,
+        current.date_semantics,
+        current.target_date,
+        current.date_precision,
+    )
+    if stated != stored:
+        return False
+    person = responsible_for_new_work(matter=locked_matter, explicit=step.get("responsible"))
+    return getattr(person, "pk", None) == current.responsible_id
 
 
 @transaction.atomic
