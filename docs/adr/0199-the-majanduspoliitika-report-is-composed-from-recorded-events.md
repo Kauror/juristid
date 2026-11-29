@@ -171,3 +171,17 @@ persona.
   adds such a topic by hand. If the department wants either proposed, that is a
   change to `sources.py` and this record.
 * No migration, no model, no new dependency.
+
+## Amendment 2026-11-29 (r101 candidate, *subject to owner review*) — a fifth source
+
+Source 4 reads `CurrentRegisterState`, which has been empty since the Lovable register
+replaced the Excel register (ADR 0203); the register's «välja saadetud» now lives in
+`LovableOpinionOutcome`, and ADR 0214 §2 counts it, and a request a person ended as answered
+without a document, as sent opinions. The report builder proposed neither, so an overview
+for 2026 missed most of the year's opinions (audit DATA-02). **Source 5** (`sources._fact_events`)
+proposes the one reader's facts that are not a `Submission` — under their own labels,
+«Registri märge «välja saadetud» (imporditud)» and «Vastatud tähtaeg ilma dokumendita», never
+as a registered letter — with identities `L<outcome id>` and `T<deadline id>`. The reader's
+own same-act merge (ADR 0216 §5) already drops an imported statement within seven days of a
+registered send, and an imported statement on a source-4 `VÄLJA` day on the same Teema is
+that row. Read as the requesting user over visible real Teemad, as every other source.

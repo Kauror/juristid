@@ -43,6 +43,7 @@ import html
 import json
 import re
 import uuid
+from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -56,6 +57,7 @@ from django.utils.html import strip_tags
 from app.core.authorization import may_read_business_content
 from app.core.text import folded_contains
 from app.mcp_server import ids, links
+from app.reporting.opinions import SOURCE_ANSWERED, SOURCE_IMPORTED, SOURCE_SUBMISSION
 from app.search.models import SearchSourceKind
 from app.search.services import (
     MATCH_LABELS,
@@ -999,6 +1001,7 @@ def _snapshot(user: Any, matter: Any, today: date) -> dict[str, Any]:
     from app.intelligence.selectors import VISIBLE_VICTORY_STATUS, matter_intelligence
     from app.matters.models import MatterEngagement, MatterProceduralDevelopment
     from app.matters.selectors import current_action_of, planned_actions_of, response_deadline_of
+    from app.reporting import opinions
     from app.submissions.models import Submission
 
     missing: list[str] = []
@@ -1016,6 +1019,12 @@ def _snapshot(user: Any, matter: Any, today: date) -> dict[str, Any]:
         total=Count("pk"),
         no_comments=Count("pk", filter=Q(kind="NO_OBJECTION_RESPONSE")),
         opinions_standing=Count("pk", filter=Q(status="SENT") & ~Q(kind="NO_OBJECTION_RESPONSE")),
+    )
+    # This Teema's sent opinions from the one reader (docs/adr/0214 §6), read
+    # for this Teema only, counted by the record each is read from.
+    sent_counts["opinion_sources"] = Counter(
+        fact.source
+        for fact in opinions.opinion_facts(user, opinions.matter_facts(user, only=[matter.pk]))
     )
     development_rows = MatterProceduralDevelopment.objects.filter(matter=matter).visible_to(user)
     developments = list(development_rows.order_by("-occurred_on", "-created_at", "-pk")[:5])
@@ -1190,9 +1199,20 @@ def _snapshot_body(
         "counts": {
             "documents": Document.objects.filter(matter=matter).visible_to(user).count(),
             "entries": Entry.objects.filter(matter=matter).visible_to(user).count(),
-            # Every send that went out (withdrawn or superseded later included),
-            # counted in the database; `opinions_standing` is those still SENT.
-            "opinions_sent": int(sent_counts["total"] or 0) - int(sent_counts["no_comments"] or 0),
+            # Every opinion Koda sent on this Teema, from the one reader of
+            # sent opinions (`reporting.opinions.opinion_facts`, docs/adr/0214
+            # §6): a registered `Koja arvamus` (withdrawn or superseded later
+            # included), a request a person ended as answered, the register's
+            # imported «välja saadetud» — the number the Teema page and
+            # Statistika count (r101, audit CODE-03). `opinions_sent_by_source`
+            # says which record each came from; `opinions_standing` is the
+            # registered documents still SENT.
+            "opinions_sent": sum(sent_counts["opinion_sources"].values()),
+            "opinions_sent_by_source": {
+                "registered_document": sent_counts["opinion_sources"][SOURCE_SUBMISSION],
+                "answered_without_document": sent_counts["opinion_sources"][SOURCE_ANSWERED],
+                "imported_register": sent_counts["opinion_sources"][SOURCE_IMPORTED],
+            },
             "no_comments_replies_sent": int(sent_counts["no_comments"] or 0),
             "opinions_standing": int(sent_counts["opinions_standing"] or 0),
             "historical_pages": visible_links(user).filter(matter=matter).count(),
