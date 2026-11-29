@@ -257,6 +257,65 @@ def test_stored_once_and_an_unchanged_rerun_creates_nothing_new(
     assert SUFFIXED not in site.asked
 
 
+#: The release kit's first-night condition for «an agenda read failed tonight» (r99,
+#: _worklogs/release-99/KIT-NOTES-maint.md). `discovery_ok` NULL is «the listings
+#: were not needed» (the week was already stored), never a failed read.
+KIT_AGENDA_READ_FAILED = """
+    select count(*) from register_watch_governmentagendacheck
+    where discovery_ok is false
+       or (discovery_ok is null and state not in ('ALREADY_STORED', 'REVISED'))
+       or source_failures > 0
+"""
+
+
+def _kit_failures() -> int:
+    from django.db import connection
+
+    with connection.cursor() as cursor:
+        cursor.execute(KIT_AGENDA_READ_FAILED)
+        return int(cursor.fetchone()[0])
+
+
+@override_settings(REGISTER_SWEEP_AI=False)
+def test_an_already_stored_week_records_that_the_listings_were_not_needed(site, previous_week):
+    """29.11.2026: the week's agenda was stored, and the first-night check warned falsely."""
+    _run(THURSDAY)
+    site.asked.clear()
+    GovernmentAgendaCheck.objects.all().delete()
+
+    again = _run(FRIDAY)
+    (check,) = again.checks
+    assert check.state == AgendaCheckState.ALREADY_STORED
+    assert check.discovery_ok is None and check.discovery == "" and check.source_failures == 0
+    assert valitsus.HOMEPAGE not in site.asked and valitsus.SITEMAP not in site.asked
+    assert _kit_failures() == 0  # nothing failed: no warning
+
+
+@override_settings(REGISTER_SWEEP_AI=False)
+def test_a_failed_revision_read_of_a_stored_week_is_still_a_read_failure(site, previous_week):
+    _run(THURSDAY)
+    GovernmentAgendaCheck.objects.all().delete()
+    site.answers[SUFFIXED] = 503
+
+    (check,) = _run(FRIDAY).checks
+    assert check.state == AgendaCheckState.ALREADY_STORED
+    assert check.discovery_ok is None and check.source_failures == 1
+    assert _kit_failures() == 1
+
+
+def test_the_kit_condition_still_counts_unread_listings_and_a_listless_look(site):
+    GovernmentAgendaCheck.objects.create(
+        week=dt.date(2026, 11, 23), state=AgendaCheckState.NOT_FOUND, discovery_ok=False
+    )
+    GovernmentAgendaCheck.objects.create(
+        week=dt.date(2026, 11, 16), state=AgendaCheckState.NOT_PUBLISHED, discovery_ok=None
+    )
+    GovernmentAgendaCheck.objects.create(
+        week=dt.date(2026, 11, 9), state=AgendaCheckState.STORED, discovery_ok=True
+    )
+    assert _kit_failures() == 2
+
+
 def test_a_second_store_of_the_same_session_is_refused_by_the_database(site, previous_week):
     from django.db import IntegrityError, transaction
 
