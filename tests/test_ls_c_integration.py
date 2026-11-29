@@ -254,6 +254,13 @@ def test_a_running_request_is_not_lost_while_the_engine_holds_its_lock(db):
         item.refresh_from_db()
         assert item.status == SyncRequestStatus.RUNNING
     finally:
+        # Released explicitly before closing: PostgreSQL frees a closed session's locks only
+        # when its backend has exited, which can trail `close()` — the r101 integration FULL
+        # run met the lock still held on the next line. The assertion is unchanged.
+        other.execute(
+            "SELECT pg_advisory_unlock(%s, %s)",
+            [lovable_sync.LOCK_NAMESPACE, lovable_sync.LOCK_KEY],
+        )
         other.close()
     assert sync_admin.recover_lost(SyncRequestLane.LOVABLE, now=later) == 1
 
