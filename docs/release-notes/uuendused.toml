@@ -15,7 +15,7 @@
 [[day]]
 date = 2026-11-30
 basis = "deployment"
-prs = []
+prs = [744]
 changes = [
   "Minu asjad ja Osakond on jälle endise kujuga: «Selle nädala ülevaade», «Minu 7 päeva tähtajad», «Saadetud arvamused», «Uued teemad», «Lähimad jõustumised», Osakonna «Järgmised 7 päeva» rida ja külgriba uute teemade loetelu on ära võetud. Minu asjade numbririda on endises järjekorras. Lehed avanevad kiiremini.",
   "Nädala ülevaate numbrite lehed («Minu asjad → nädal») ja Minu statistika diagrammi tulbad töötavad edasi.",
