@@ -159,12 +159,24 @@ class WeekFigure:
         return self.cell.text
 
     @property
+    def known(self) -> bool:
+        """False for «—»: an unknown count, or a lower bound of nothing."""
+        return not (self.cell.value is None or (not self.cell.exact and not self.cell.value))
+
+    @property
+    def link(self) -> str:
+        """The records page, only for a count it can show. An unknown figure is not a
+        link: its records page would read «0 / Sellel perioodil kirjeid pole», a real
+        zero, against the rule that unknown is never 0 (r99 QA99-05)."""
+        return self.url if self.known else ""
+
+    @property
     def accessible(self) -> str:
         """«Tegemata: 1 tegevus», «Saadetud: vähemalt 3 arvamust», «Tehtud: andmed puuduvad».
 
         An unknown count takes no unit («andmed puuduvad tegevust» is not Estonian) and
         one takes the singular (r99 QA)."""
-        if self.cell.value is None or (not self.cell.exact and not self.cell.value):
+        if not self.known:
             return f"{self.label}: {self.cell.spoken}"
         unit = SINGULAR_UNITS.get(self.unit, self.unit) if self.cell.value == 1 else self.unit
         return f"{self.label}: {self.cell.spoken} {unit}".strip()

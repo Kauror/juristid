@@ -878,3 +878,24 @@ def test_a_figure_is_spoken_in_estonian_whatever_its_count() -> None:
     assert spoken(Coverage.PARTIAL, 3, "arvamust") == "Tegemata: vähemalt 3 arvamust"
     assert spoken(Coverage.UNKNOWN, None) == "Tegemata: andmed puuduvad"
     assert spoken(Coverage.PARTIAL, 0) == "Tegemata: andmed puuduvad"
+
+
+def test_an_unknown_figure_is_text_not_a_link_to_a_page_that_reads_zero() -> None:
+    """r99 QA99-05: «—» opened a records page saying «0 / Sellel perioodil kirjeid pole»."""
+    from django.template.loader import render_to_string
+
+    from app.matters.my_statistics import Cell, Coverage
+
+    url = "/minu-asjad/nadal/?naitaja=tehtud"
+    unknown = wo.WeekFigure("tehtud", "Tehtud", Cell(Coverage.UNKNOWN, None), url, unit="tegevust")
+    nothing_at_least = wo.WeekFigure("s", "Saadetud", Cell(Coverage.PARTIAL, 0), url)
+    known = wo.WeekFigure("t", "Tegemata", Cell(Coverage.VERIFIED, 0), url, unit="tegevust")
+    lower_bound = wo.WeekFigure("s", "Saadetud", Cell(Coverage.PARTIAL, 2), url)
+    assert (unknown.link, nothing_at_least.link) == ("", "")
+    assert known.link == url and lower_bound.link == url  # a real 0 and «≥ 2» still open their rows
+
+    html = render_to_string("matters/partials/week_figures.html", {"figures": [unknown, known]})
+    assert html.count("<a ") == 1 and f'href="{url}"' in html
+    # The plain variant names itself in text a screen reader reads (QA99-08).
+    assert '<span class="visually-hidden">Tehtud: andmed puuduvad</span>' in html
+    assert "<span aria-label=" not in html
