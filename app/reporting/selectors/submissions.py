@@ -326,6 +326,10 @@ def visible_sent_count(context: ReportingContext) -> Coalesce:
     return Coalesce(Subquery(sent, output_field=IntegerField()), Value(0))
 
 
+#: The «0» bucket of «Teemad arvamuste arvu järgi»: registered documents, not every sent opinion.
+ZERO_REGISTERED = "Juristidis registreeritud arvamust ei ole"
+
+
 def matters_by_submission_count(context: ReportingContext) -> MetricResult:
     """0, 1, 2+. Kept as three buckets because the tail is what is interesting.
 
@@ -337,8 +341,12 @@ def matters_by_submission_count(context: ReportingContext) -> MetricResult:
     population = population_for(context, spec)
     annotated = population.annotate(sent_count=visible_sent_count(context))
 
+    # The zero bucket says what it counts: a Teema with no *registered*
+    # document may still have a sent opinion in the one reader (the register's
+    # «välja saadetud», an answered request), so «Arvamust ei ole saadetud»
+    # stated something these rows cannot know (r101, audit DATA-05).
     buckets = (
-        ("Arvamust ei ole saadetud", annotated.filter(sent_count=0)),
+        (ZERO_REGISTERED, annotated.filter(sent_count=0)),
         ("Üks arvamus", annotated.filter(sent_count=1)),
         ("Kaks või rohkem", annotated.filter(sent_count__gte=2)),
     )

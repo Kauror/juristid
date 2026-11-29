@@ -302,7 +302,9 @@ def activity(request: HttpRequest) -> HttpResponse:
             "deadline_compositions": _bars(page.groups.get("deadline_charts", [])),
             "comparisons": page.comparisons,
             "volume_matrices": _matrices(page.groups.get("volume_matrices", [])),
-            "export_url": exports.export_url(context, "arvamused"),
+            # The opinions «Saadetud arvamusi» counts, one row each (r101,
+            # DATA-05); the registered documents' CSV is on «Arvamuste loend».
+            "export_url": exports.export_url(context, SENT_OPINIONS_EXPORT),
         },
     )
 
@@ -637,6 +639,9 @@ def definitions(request: HttpRequest) -> HttpResponse:
 
 #: The reporting context every Statistika CSV is built under
 #: (`reporting_context.from_request`, the only reader of those parameters).
+#: Tegevus's CSV: every sent opinion its «Saadetud arvamusi» card counts.
+SENT_OPINIONS_EXPORT = "saadetud-arvamused"
+
 _CONTEXT_FILTERS = frozenset(
     {
         reporting_context.PARAM_PERIOD,
@@ -659,6 +664,7 @@ _CONTEXT_FILTERS = frozenset(
 EXPORT_FILTERS: dict[str, frozenset[str]] = {
     "teemad": _CONTEXT_FILTERS,
     "arvamused": _CONTEXT_FILTERS | {"aasta", "kuu", "kuni", "saaja", "arvamus"},
+    SENT_OPINIONS_EXPORT: _CONTEXT_FILTERS,
     "loend": _CONTEXT_FILTERS
     | {management.PARAM_METRIC, management.PARAM_GROUP, management.PARAM_YEAR},
     "materjalid": _CONTEXT_FILTERS | {"failityyp", "seisund"},
@@ -693,6 +699,8 @@ def _export_csv(request: HttpRequest, slug: str) -> exports.CsvExport:
         return exports.matters_csv(context)
     if slug == "arvamused":
         return exports.submissions_csv(context, **_submission_selection(request))
+    if slug == SENT_OPINIONS_EXPORT:
+        return exports.sent_opinions_csv(context)
     if slug == "loend":
         key = request.GET.get(management.PARAM_METRIC, "").strip()
         listing = management.metric_rows(

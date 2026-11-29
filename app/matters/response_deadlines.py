@@ -26,8 +26,12 @@ A deadline set through these functions is discharged only by an explicit answer
 that names it, so an opinion sent for an earlier request never answers a later
 one. Nothing infers a link from dates, filenames or «the latest opinion».
 
-An answer without a sent opinion creates no `Submission` and counts in no
-statistic: it is a note on the obligation, nothing more.
+An answer without a sent opinion creates no `Submission`. Since the owner's
+decision of 2026-11-16 it is a sent opinion in every «saadetud arvamused»
+count, dated on the day the person ended the request (`reporting.opinions`
+source 2, docs/adr/0214 §2–3); whether a note-only answer should count, and on
+which day, is an open owner question (r101, audit FUNB-01) — this sentence
+said it counted in no statistic, which stopped being true then.
 """
 
 from __future__ import annotations

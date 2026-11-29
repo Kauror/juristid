@@ -1344,6 +1344,9 @@ class Digest:
     period: Period
     kind: str = KIND_ALL
     rows: list[DigestRow] = field(default_factory=list)
+    #: Sent opinions in the period from the one reader (`opinions.opinion_facts`,
+    #: docs/adr/0214 §6) — what Seis, Aruandlus and Statistika count. The «Arvamus
+    #: välja» rows below stay the `Koja arvamus` documents registered in Juristid.
     sent: int = 0
     closed: int = 0
     victories: int = 0
@@ -1385,17 +1388,28 @@ def _digest_url(matter_id: Any) -> str:
     return reverse("matters:matter_detail", kwargs={"pk": matter_id})
 
 
-def build_digest(user: Any, period: Period, kind: str = KIND_ALL) -> Digest:
+def build_digest(
+    user: Any, period: Period, kind: str = KIND_ALL, *, facts: list[Any] | None = None
+) -> Digest:
     """Four kinds of finished work, newest first, over one window.
 
     Read from the canonical records rather than from the audit stream: a sent
-    opinion is a `Submission`, a closed Matter is a Matter with a closure date,
-    a work victory is a confirmed `MatterWorkVictory`, and an entry is an
+    opinion's row is a `Submission`, a closed Matter is a Matter with a closure
+    date, a work victory is a confirmed `MatterWorkVictory`, and an entry is an
     `Entry`. Each carries its own visibility, and each is scoped by it.
 
-    The summary line counts the same four populations the rows come from, so the
-    sentence above the list and the list under it cannot disagree.
+    **«N arvamust välja» is counted by the one reader** (`opinions.opinion_facts`,
+    docs/adr/0214 §6; r101, audit DATA-01/CODE-02): the same number the Seis
+    strip, Aruandlus and Statistika print for the same days, and it links to the
+    list of exactly those opinions. It counted the `Submission` rows below, so the
+    department's own page said 0 sent this week beside a strip that said 5. The
+    rows stay the opinions registered in Juristid as documents (ADR 0214 §6
+    keeps that list on `Submission`), so a period can count more opinions than
+    it lists rows of. ``facts`` is the page's one read of the
+    sent opinions; without it they are read here.
     """
+    facts = facts if facts is not None else opinions.opinion_facts(user)
+    sent_count = len(opinions.sent_between(facts, period.start, period.end))
     sent = list(
         sent_submissions(user, since=period.start, until=period.end)
         # The owner too: a send recorded without `sent_by` names the file's
@@ -1503,7 +1517,7 @@ def build_digest(user: Any, period: Period, kind: str = KIND_ALL) -> Digest:
         rows=[row for row in rows if row.kind in wanted],
         # Counted before the filter, and deliberately: the four numbers are the
         # period's output, not the visible list's length.
-        sent=len(sent),
+        sent=sent_count,
         closed=len(closed),
         victories=len(victories),
         entries=len(entries),

@@ -55,6 +55,14 @@ SOURCE_SUBMISSION = "submission"
 SOURCE_ANSWERED = "answered"
 SOURCE_IMPORTED = "imported"
 
+#: What each record is called where a list shows which one a sent opinion is
+#: read from (r101, audit FUNB-02): the three records of docs/adr/0214 §2.
+SOURCE_LABELS = {
+    SOURCE_SUBMISSION: "Juristidis registreeritud",
+    SOURCE_ANSWERED: "Vastatud ilma dokumendita",
+    SOURCE_IMPORTED: "Registri ajalugu (imporditud)",
+}
+
 #: Whose opinion it is when the Teema names nobody.
 NO_OWNER = "Määramata"
 
@@ -114,6 +122,11 @@ class OpinionFact:
     record_id: str = ""
 
     @property
+    def source_label(self) -> str:
+        """Which record this opinion is read from, in words (`SOURCE_LABELS`)."""
+        return SOURCE_LABELS.get(self.source, self.source)
+
+    @property
     def on_time(self) -> bool | None:
         """Sent by its deadline; ``None`` without a deadline."""
         if self.deadline is None:
@@ -141,20 +154,23 @@ def _owner_label(owner: Any, former: str) -> str:
     return (former or "").split()[0] if (former or "").strip() else NO_OWNER
 
 
-def matter_facts(user: Any) -> dict[Any, MatterFacts]:
+def matter_facts(user: Any, only: Any = None) -> dict[Any, MatterFacts]:
     """Every real Teema the reader may see, as :class:`MatterFacts`. Four queries.
 
     Real data only, as every published statistic (`Matter.real_data`,
     `reporting.selectors.base.visible_matters`): a TEST Teema is never counted.
+    ``only`` (Teema ids) narrows the read to those Teemad — one Teema's facts
+    without reading the department's — and never widens it past what the
+    reader may see.
     """
     from app.matters.models import Matter, MatterSourceOrganisation
     from app.workflow.enums import Track
 
+    population = Matter.objects.visible_to(user).real_data()
+    if only is not None:
+        population = population.filter(pk__in=list(only))
     matters = list(
-        Matter.objects.visible_to(user)
-        .real_data()
-        .select_related("owner")
-        .only(
+        population.select_related("owner").only(
             "id",
             "title",
             "reference_year",

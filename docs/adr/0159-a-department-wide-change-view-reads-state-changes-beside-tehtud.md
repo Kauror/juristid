@@ -230,7 +230,7 @@ the detail rows are all read from it.
 | Muudetud teemad | `COUNT(DISTINCT matter)` over the person-made curated events in the window, after the §2 exclusions (system rows, imports, automatic steps); a closure's cancelled steps are its one row, so its Teema counts once |
 | Muudatusi | those events counted, a closure once — the page heading's number and the change table's total |
 | Uued teemad | person-made `MATTER_CREATED` on `MatterOrigin.NATIVE` |
-| Välja saadetud arvamused | `department_dashboard.sent_submissions(...).count()` — one per submission, counted whole (the digest lists at most `DIGEST_LIMIT`) |
+| Välja saadetud arvamused | `department_dashboard.sent_submissions(...).count()` — one per submission, counted whole (the digest lists at most `DIGEST_LIMIT`). *Since r101 (ADR 0214 §6, amendment 2026-11-29): the one reader's facts in the window, `opinions.sent_between(opinion_facts)`, as Tehtud's «arvamust välja»; the per-Vastutaja column partitions them by the Teema's current owner.* |
 | Lõpetatud teemad | `department_dashboard.closed_matters(...).count()` — *Tehtud*'s «suletud», now one function both use |
 | Menetluses olevad teemad | the §3 snapshot comparison (open Teemad, start → end, net); «ei mõõdetud» without two photographs, never 0 |
 | Tähelepanu vajavad / Tähtaja ületanud | today's value from the live canonical populations for this reader (`work_items.WORK_NEEDS_ATTENTION` / `WORK_OVERDUE`); start → end from the photographs' capture-time memberships (below), «ei mõõdetud» when either boundary did not record them. One isolated function, `work_state_kpis` |

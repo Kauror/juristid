@@ -668,10 +668,13 @@ def withdraw_submission(
     Callers must use the returned instance.
 
     **A reason is required, on every Matter** (owner decision D7, 2026-10-14).
-    A withdrawal takes a sent letter out of every count and every statistic,
-    so the person says why; the words are kept in the `SUBMISSION_WITHDRAWN`
-    row and read back in `Teema käik`. Required everywhere rather than only on
-    a closed Matter: the act and its consequences are the same on an open one.
+    A withdrawal takes a sent letter out of the lists of opinions registered in
+    Juristid (status no longer SENT); every «saadetud arvamused» count keeps it
+    on its day, because it went out (owner, 2026-11-19, docs/adr/0214 §6,
+    superseding D7's «out of every count»). So the person says why; the words
+    are kept in the `SUBMISSION_WITHDRAWN` row and read back in `Teema käik`.
+    Required everywhere rather than only on a closed Matter: the act and its
+    consequences are the same on an open one.
 
     **A closed Matter may be corrected this way** — no open-Matter lock, the
     existing contract (`submissions.views.metadata`). The withdrawal changes the
