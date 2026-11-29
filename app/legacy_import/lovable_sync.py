@@ -3294,6 +3294,19 @@ def _legal_act_target(c_src: str) -> tuple[list[str] | None, str]:
     return keys, ""
 
 
+def commencements_closed(closed_before: bool, closed_after: bool) -> bool:
+    """Whether a Teema's commencements cannot be written tonight (docs/adr/0213 §10).
+
+    The date services refuse a closed file, and the writes of one run happen in
+    `AUTHORITATIVE_ORDER`: the reopening first, the commencements next, the closure
+    after them. So a Teema Lovable reopens tonight is open when its commencements
+    are written, and one it closes tonight still is: only a Teema closed before and
+    after tonight is closed to them. (Planned against the state before tonight, a
+    reopened Teema's commencements were held REVIEW_REQUIRED / MATTER_CLOSED for one
+    night — Teemad 2026_13, 2025_205, 2026_105.)"""
+    return closed_before and closed_after
+
+
 def _plan_authoritative(
     plan: MatterPlan,
     state: LovableSyncState,
@@ -3417,7 +3430,15 @@ def _plan_authoritative(
     if "sent" in applied:
         plan.decisions.extend(outcome_decisions)
     if "commencements" in applied:
-        plan.decisions.append(_commencements_authoritative(applied, src, b, closed=closed))
+        # The Teema's state at the moment this field is written, not before tonight:
+        # a reopening tonight is written after `stage:open` (so it is open), a closure
+        # tonight after the commencements (`AUTHORITATIVE_ORDER`), so only a Teema
+        # closed before AND after is closed to the date services.
+        plan.decisions.append(
+            _commencements_authoritative(
+                applied, src, b, closed=commencements_closed(closed, closed_after)
+            )
+        )
     if "koda_initiative" in applied:
         koda_hold = ""
         if not src["koda_initiative"] and b["koda_initiative"]:
@@ -3520,7 +3541,8 @@ def _former_owner_decision(
 
 
 #: The order an authoritative Teema's writes go in: identity and classification
-#: first; a reopening before the step it makes possible; the request and the
+#: first; a reopening before the step and the commencements it makes possible
+#: (the date services refuse a closed file); the request and the
 #: outcome before a closure; the step after a closure, which has already ended it.
 AUTHORITATIVE_ORDER = (
     "title",
@@ -3530,9 +3552,9 @@ AUTHORITATIVE_ORDER = (
     "koda_initiative",
     "legal_act",
     "received",
-    "commencements",
     "stage:open",
     "continuation:open",
+    "commencements",
     "opinion_deadline",
     "sent",
     "sent_date",
