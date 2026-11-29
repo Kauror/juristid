@@ -346,6 +346,40 @@ enormous.
 person, `fill()` still refuses a touched or answered control, and an explicit
 click still always writes — because an explicit click is the person.
 
+## Amendment, 2026-11-29 — a save never silently loses a file the form still shows (FUNA-01)
+
+Audit r99 (FUNA-01, P2): a form left open past the grace (`PENDING_UPLOAD_GRACE_HOURS`,
+12 h) filed its Teema **without** the staged file, under an unqualified «Teema „…” on
+loodud.». `get_session` read the expired session as absent, `claim_for_create`
+still accepted the token, and nothing said a file was dropped.
+
+**Decision.** The expiry rule stands — an expired session offers its files to nothing,
+and they are not promoted — but a save whose form *names* such a file is refused
+rather than completed. «Names» is exact: the `intake_title__<id>` field each staged
+row posts, i.e. the rows the person saw. Every such id that is not a row of the
+form's still-open staging is lost (expired, swept by the `intake-sweeper`, released);
+a row the person took off with × is not. The same holds for a refusal's held files
+(`pending` keys whose bytes or manifest entry are gone), on `Uus teema` and on
+`Saabunud`.
+
+- The refusal is checked in the view before anything is written and again in
+  `create_from_form` after the claim (a sweep racing the save, a direct call), and it
+  rolls the claim back. A replay of a saved form is still answered with its Teema.
+- The form comes back with everything typed, the message above it (`role="alert"`)
+  naming each file by the title on its row — «Teemat ei loodud: fail „…” on aegunud —
+  pooleli vormile lisatud faile hoitakse 12 tundi. Lisa fail uuesti ja vajuta
+  «Salvesta».» — and a fresh token, so the files can be staged again at once.
+- Choosing a file on a form whose staging expired stages it into a fresh session and
+  names the expired files in the panel («Fail „…” on aegunud — … Lisa fail uuesti.»),
+  because that answer replaces the file list.
+
+Rejected: promoting an expired-but-unswept session's files. It would make the outcome
+depend on whether the sweeper had run yet (the same form saved at 12 h 5 min files
+the letter, at 12 h 20 min loses it), and it revives files whose extracted text
+`clear_expired_intake_text` has already blanked. A refusal is the same answer either
+way. Not done: extending the expiry while a form is open (polling stops with the
+suggestions withdrawn, docs/adr/0088).
+
 ## Consequences
 
 - A lawyer with a ministry's letter opens `Uus teema`, drops the file, and the

@@ -539,6 +539,23 @@ def create_from_form(
     claim = intake_staging.claim_for_create(owner=actor, session_id=form_token)
     if claim.replayed:
         raise CreateFormAlreadySubmitted(claim.session)
+    # **Never a Teema without a file the form still showed** (FUNA-01). After
+    # the claim, so a replay is answered above and a sweep racing this save
+    # has either finished (its rows are gone) or waits on the claimed row. The
+    # staging offers its files only while it has not expired — `get_session`'s
+    # rule — so a form saved past the grace, or whose staging was swept, is
+    # refused naming the files, and the claim rolls back with it.
+    offering = (
+        intake_session
+        if intake_session is not None
+        and claim.session is not None
+        and claim.session.pk == intake_session.pk
+        and not claim.session.is_expired
+        else None
+    )
+    lost = intake_staging.lost_staged_files(owner=actor, session=offering, referenced=staged_titles)
+    if lost:
+        raise DomainError(intake_staging.lost_files_message(lost))
     duplicate_intake.refuse_unconfirmed_duplicate(
         actor=actor,
         title=data["title"],

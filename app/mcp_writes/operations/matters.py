@@ -128,8 +128,15 @@ class CreateMatter:
         return user if _is_assignable(user) else None
 
     def prepare(self, *, user: Any, arguments: Any) -> Prepared:
+        from app.matters import creation_authority
+
         args = common.coerce(CreateMatterArguments, arguments)
         common.require_writer(user)
+        # Not while Lovable numbers the Teemad (docs/adr/0241): refused before a
+        # proposal exists, with the sentence the web door shows. `execute`
+        # reaches `create_matter`, which refuses the number again.
+        if creation_authority.native_creation_paused():
+            raise OperationRefused("domain_rule", creation_authority.NATIVE_CREATION_PAUSED)
         title = " ".join(args.title.split())
         if not title:
             raise OperationRefused("missing_information", "The new Teema needs a title.")
