@@ -1782,7 +1782,7 @@ def matter_documents(user: Any, matter: str, *, page: int = 1) -> dict[str, Any]
     """`get_matter_documents`: metadata only, newest first, 25 per page. Never bytes."""
     from app.documents.derivatives import DocumentTextFragment
     from app.documents.models import Document
-    from app.documents.preview import STATE_LABELS
+    from app.documents.preview import describe_state
     from app.submissions.opinions import opinion_document_ids
 
     _require_reader(user)
@@ -1829,9 +1829,7 @@ def matter_documents(user: Any, matter: str, *, page: int = 1) -> dict[str, Any]
                 "mime_type": version.mime_type if version else None,
                 "extraction_state": version.extraction_state if version else None,
                 "extraction_state_label": (
-                    STATE_LABELS.get(version.extraction_state, version.extraction_state)
-                    if version
-                    else None
+                    describe_state(version.extraction_state)[0] if version else None
                 ),
                 "text_available": has_text,
                 "fragment_count": count,
@@ -2213,13 +2211,13 @@ def _document_metadata(document: Any, derivative: Any) -> dict[str, Any]:
 
 
 def _no_text(document: Any, source_id: str) -> dict[str, Any]:
-    from app.documents.preview import STATE_LABELS
+    from app.documents.preview import describe_state
 
     version = document.current_version
     state = version.extraction_state if version else None
     explanation = (
         "Juristid holds no extracted text for this document"
-        + (f" (state: {STATE_LABELS.get(state, state)})" if state else "")
+        + (f" (state: {describe_state(state)[0]})" if state else "")
         + ". Open it in Juristid to read it."
     )
     return {

@@ -64,7 +64,11 @@
     </p>
   {% endif %}
 
-  {% if assisted.is_waiting %}
+  {% if assisted.waiting_is_paused %}
+    <p class="suggpanel__state">
+      Dokumendi sisu ei loeta automaatselt, seega seda ei saa analüüsida. Täida väljad dokumendi põhjal käsitsi.
+    </p>
+  {% elif assisted.is_waiting %}
     <p class="suggpanel__state">
       Teksti eraldamine on ootel — dokumendi sisu ei ole veel analüüsiks valmis.
       <a class="quietlink" href="{% url 'matters:matter_edit_assisted' pk=matter.pk %}">Kontrolli uuesti</a>

@@ -197,7 +197,7 @@ def upload_evidence(request: HttpRequest, matter_id: Any) -> HttpResponse:
     form = DocumentUploadForm(request.POST, request.FILES)
 
     if not form.is_valid():
-        messages.error(request, "Vali fail ja roll.")
+        messages.error(request, upload_refusal(form))
         return back
 
     try:
@@ -208,7 +208,7 @@ def upload_evidence(request: HttpRequest, matter_id: Any) -> HttpResponse:
         # is not rendered on a closed Matter, and that decides nothing: a
         # browser holding the page from before the closure still has it
         # (app/documents/services.py).
-        capture_evidence_on_open_matter(
+        saved = capture_evidence_on_open_matter(
             matter=matter,
             title=form.cleaned_data["title"].strip() or upload.filename,
             role=form.cleaned_data["role"],
@@ -221,12 +221,62 @@ def upload_evidence(request: HttpRequest, matter_id: Any) -> HttpResponse:
             once_token=once_token,
         )
         messages.success(request, "Tõend on salvestatud.")
+        twin = same_file_on_matter(saved, reader=request.user)
+        if twin is not None:
+            messages.warning(request, same_file_notice(twin))
     except DocumentFormAlreadySaved as replay:
         messages.info(request, str(replay))
     except DomainError as error:
         messages.error(request, str(error))
 
     return back
+
+
+#: A form that came without its file: none was chosen, or the upload broke off
+#: before the file arrived (audit FUNB-10). Not «Vali fail ja roll.»: the role
+#: was chosen, and the person may well have chosen the file too.
+NO_FILE_ARRIVED = "Faili ei saabunud: üleslaadimine võis katkeda. Vali fail ja proovi uuesti."
+
+
+def upload_refusal(form: forms.Form) -> str:
+    """The one sentence for an invalid upload form, naming what is actually missing."""
+    missing_file = "upload" in form.errors
+    missing_role = "role" in form.errors
+    if missing_file and not missing_role:
+        return NO_FILE_ARRIVED
+    if missing_role and not missing_file:
+        return "Vali roll."
+    if not missing_file and not missing_role and "title" in form.errors:
+        return str(form.errors["title"][0])
+    return "Vali fail ja roll."
+
+
+def same_file_on_matter(document: Document, *, reader: Any) -> Document | None:
+    """Another document on the same Teema holding exactly these bytes, if the reader sees one.
+
+    Audit FUNB-09: the same file uploaded twice used to be saved twice without a
+    word. Both are kept — two uploads may be deliberate (a letter and its
+    annex) — but the person is told. A document the reader may not see is not
+    named, or even hinted at.
+    """
+    version = document.current_version
+    if version is None:
+        return None
+    return (
+        Document.objects.visible_to(reader)
+        .filter(matter_id=document.matter_id, versions__sha256=version.sha256)
+        .exclude(pk=document.pk)
+        .order_by("created_at")
+        .distinct()
+        .first()
+    )
+
+
+def same_file_notice(twin: Document) -> str:
+    return (
+        f"Sama fail on sellel teemal juba olemas: «{twin.title}». "
+        "Salvestati teine koopia; vajadusel eemalda üks neist."
+    )
 
 
 def posted_once_token(request: HttpRequest) -> Any:

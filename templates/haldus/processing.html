@@ -11,12 +11,19 @@
   <section class="panel" aria-labelledby="proc-title">
     <h2 class="acctsection__title" id="proc-title">Dokumentide töötlus</h2>
     <dl class="detailgrid">
+      {% if health.worker_running %}
       <div><dt>Ootab töötlemist</dt><dd>{{ health.counts.PENDING }}{% if health.oldest_waiting_age %} · vanim ootab {{ health.oldest_waiting_age.days }} p {{ waiting_hours }} h{% endif %}</dd></div>
+      {% else %}
+      <div><dt>Töötlemata (automaatne töötlus on peatatud)</dt><dd>{{ health.counts.PENDING }}{% if health.oldest_waiting_age %} · vanim {{ health.oldest_waiting_age.days }} p {{ waiting_hours }} h{% endif %}{% if health.counts.PENDING %} <span class="statechip">Töötlejat ei käitata (ADR 0072); neid faile ei loeta enne, kui haldur töötluse käivitab</span>{% endif %}</dd></div>
+      {% endif %}
       <div><dt>Töötlemisel</dt><dd>{{ health.counts.PROCESSING }}{% if health.interrupted %} <span class="statechip statechip--problem">{{ health.interrupted }} katkenud (aegunud hõive)</span>{% endif %}</dd></div>
       <div><dt>Loetud</dt><dd>{{ health.counts.DONE }}</dd></div>
-      <div><dt>Ebaõnnestunud</dt><dd>{{ health.counts.FAILED }}</dd></div>
+      <div><dt>Ebaõnnestunud</dt><dd>{{ health.real_failures }}</dd></div>
+      <div><dt>Tekstita fail</dt><dd>{{ health.no_text }}</dd></div>
+      <div><dt>Tekstituvastus pole saadaval</dt><dd>{{ health.ocr_unavailable }}</dd></div>
       <div><dt>Teadlikult töötlemata</dt><dd>{{ health.intentionally_unprocessed }} allkirjastatud konteinerit · {{ health.unsupported_other }} toetamata vormingut</dd></div>
       <div><dt>Loetud teema loomisel (püsivat teksti pole)</dt><dd>{{ health.counts.INTAKE_READ }}</dd></div>
+      <div><dt>Sisu pole otsingus</dt><dd>{{ health.not_in_search }} dokumenti (otsing leiab neid pealkirja ja failinime järgi)</dd></div>
     </dl>
     {% if failures %}
       <div class="accttable"><table class="data-table">

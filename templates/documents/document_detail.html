@@ -208,7 +208,7 @@
           <div><dt>Suurus</dt><dd>{{ version.size_bytes|filesizeformat }} ({{ version.size_bytes }} baiti)</dd></div>
           <div><dt>Versioon</dt><dd>{{ version.version_number }}{% if versions|length > 1 %} / {{ versions|length }}{% endif %}</dd></div>
           <div><dt>Töötlemine</dt>
-            <dd><span class="statechip statechip--{{ preview.state_tone }}">{{ preview.state_label }}</span></dd>
+            <dd><span class="statechip statechip--{{ preview.state_tone }}">{{ preview.state_label }}</span>{% if preview.search_note %}<br><span class="linklist__meta">{{ preview.search_note }}</span>{% endif %}</dd>
           </div>
           <div class="detailgrid__wide"><dt>SHA-256</dt><dd class="mono">{{ version.sha256 }}</dd></div>
           {% if document.provenance_note %}

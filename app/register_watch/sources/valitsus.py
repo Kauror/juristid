@@ -205,6 +205,15 @@ def discover() -> Discovery:
             listing = _read(f"{SITEMAP}?page={number}", found)
             if listing is None:
                 break
+            if "<urlset" not in listing:
+                # A 200 that is not a sitemap page (a maintenance or error page) is
+                # not a listing read with nothing on it (audit INTB-01).
+                path = f"{SITEMAP}?page={number}"
+                found.read.remove(path)
+                found.failures.append(
+                    (path, FetchError(f"{HOST} sisukaardi leht ei ole sisukaart"))
+                )
+                break
             links.update(agenda_links(listing))
             if len(_URL_ENTRIES.findall(listing)) >= 300:
                 break  # a full page: the newest agendas are on it

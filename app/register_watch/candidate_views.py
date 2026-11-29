@@ -193,6 +193,7 @@ def candidate_list(request: HttpRequest) -> HttpResponse:
             shown.append(row)
     rank = {Strength.STRONG: 0, Strength.POSSIBLE: 1, Strength.UNJUDGED: 2}
     shown.sort(key=lambda row: rank.get(row.strength, 3))
+    last_run = SweepRun.objects.order_by("-started_at").first()
     return render(
         request,
         "register_watch/candidates.html",
@@ -208,7 +209,8 @@ def candidate_list(request: HttpRequest) -> HttpResponse:
                 if creation_authority.native_creation_paused()
                 else ""
             ),
-            "last_run": SweepRun.objects.order_by("-started_at").first(),
+            "last_run": last_run,
+            "last_run_problem": candidates.run_problem(last_run),
             "sweep_on": candidates.enabled(),
         },
     )

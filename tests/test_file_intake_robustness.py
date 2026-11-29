@@ -40,6 +40,7 @@ from app.documents.enums import DerivativeKind, DerivativeStatus, DocumentRole
 from app.documents.filenames import FILENAME_MAX_LENGTH, canonical_filename
 from app.documents.models import Document, DocumentDerivative, DocumentVersion
 from app.documents.uploads import UploadRejected
+from app.documents.views import NO_FILE_ARRIVED
 from app.matters import intake_staging
 from app.matters.models import Entry
 from app.matters.staging import MatterIntakeFile, MatterIntakeSession
@@ -539,4 +540,6 @@ def test_no_file_at_all_still_asks_for_one(client, specialist, normal_matter, ev
         {"role": DocumentRole.INCOMING_AUTHORITY},
     )
     said = [str(message) for message in get_messages(response.wsgi_request)]
-    assert said == ["Vali fail ja roll."]
+    # Audit r99 FUNB-10: the role was chosen, so the sentence names the missing
+    # file — and that an upload may have broken off — not «Vali fail ja roll.».
+    assert said == [NO_FILE_ARRIVED]

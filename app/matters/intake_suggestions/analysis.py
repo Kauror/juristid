@@ -31,7 +31,7 @@ from typing import Any
 
 from app.core.dates import format_estonian_date
 from app.documents.enums import DocumentRole
-from app.documents.preview import STATE_LABELS, STATE_TONES
+from app.documents.preview import STATE_LABELS, STATE_TONES, describe_state
 from app.matters.intake_suggestions import textscan
 from app.matters.intake_suggestions import vocabulary as vocab
 from app.matters.intake_suggestions.input import (
@@ -163,12 +163,27 @@ class _Builder:
 def analyse_matter(matter: Any, viewer: Any) -> IntakeAnalysis:
     """Read the Matter's visible derivatives and propose. Writes nothing."""
     analysis_input = build_analysis_input(matter, viewer)
-    return analyse(
+    analysis = analyse(
         analysis_input,
         organisations=load_organisation_catalogue(),
         policy_areas=load_policy_areas(),
         legal_instruments=load_legal_instrument_types(),
         current=CurrentValues.of(matter),
+    )
+    # A stored file is «ootel» only while a corpus worker will read it
+    # (docs/adr/0072 §3, audit FUNB-05); a staged file's reader is deployed,
+    # so `analyse_intake` keeps the plain labels.
+    return replace(
+        analysis,
+        stored=True,
+        documents=tuple(
+            replace(
+                document,
+                state_label=describe_state(document.extraction_state)[0],
+                state_tone=describe_state(document.extraction_state)[1],
+            )
+            for document in analysis.documents
+        ),
     )
 
 
