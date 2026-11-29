@@ -7,6 +7,17 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
+# r99 kandidaat — Lovable'i sünkroonimise parandus (jõustumised avatud-uuesti teemadel). AJUTINE KUUPÄEV
+# 2026-11-30: muuda see väljalaske tegelikuks paigalduspäevaks enne paigaldust (väljalaskekomplekt kontrollib
+# seda ja eraldi päevad ei tohi kattuda).
+[[day]]
+date = 2026-11-30
+basis = "deployment"
+prs = []
+changes = [
+  "Kui Lovable avab suletud teema uuesti (näiteks «jõustunud» → «jõustumise ootel»), jõuavad selle jõustumise kuupäevad Juristidesse samal ööl, mitte alles järgmisel; teema ei jää enam üheks ööks seisu «Vajab ülevaatamist».",
+]
+
 # r97 — ülevaade, nädala töö ja statistika sügavamad lingid (#740; ADR 0235, ilma andmebaasi muudatuseta).
 # PAIGALDUSPÄEV 2026-11-29 (pühapäev) — kontrolli enne paigaldust; kui paigaldus nihkub, muuda
 # see kuupäev tegelikuks paigalduspäevaks (väljalaskekomplekt kontrollib seda ja eraldi päevad ei tohi kattuda).

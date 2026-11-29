@@ -520,3 +520,16 @@ What does not change:
 **History keeps its limit.** Every run records the limit it used (`breaker_limit`, since 11.11.2026). Its summary shows
 that recorded value, never today's default. A run older than the recording shows 20
 (`CHANGED_LIMIT_BEFORE_RECORDING`), the limit of its time.
+
+
+## 15. Amendment 2026-11-29: a commencement is held only while the Teema is closed when it is written (sync-ordering defect)
+
+Teemad 2026_13 (28.11), 2025_205 and 2026_105 (29.11), reopened in Lovable from a closed stage, had their commencements parked `REVIEW_REQUIRED` / `MATTER_CLOSED` for one night. Cause: §10.6 holds a commencement «while the Teema is closed», but the decision was planned against the state **before tonight** and written **before** `stage:open`, so the date services still saw a closed file.
+
+The rule is now stated by the Teema's state at the moment of the write: `commencements_closed(closed_before, closed_after)` is true only when the Teema is closed before **and** after tonight. In `AUTHORITATIVE_ORDER` the commencements follow `stage:open` / `continuation:open` and precede `stage:close`, so:
+- reopened tonight → written in the same run, after the reopening;
+- closing tonight → written before the closure, as before;
+- a closure held for Juristid-only work (§10.13) → the Teema stays open and its commencements are written, as before;
+- closed throughout → held `MATTER_CLOSED`, as before.
+
+Nothing else changes: the unreadable-row hold, a person's own dates, the 100/150 limits, read-back verification, the one transaction per Teema and provenance keep their rules. Tests: `tests/test_lovable_sync_commencement_reopen.py`.
