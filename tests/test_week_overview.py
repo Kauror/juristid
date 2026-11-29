@@ -818,3 +818,36 @@ def test_department_monitoring_reads_distinct_findings_of_every_teema_the_head_m
     client.force_login(specialist)
     url = wo.records_url(wo.MONITORING_PREFIX + "registrid", ctx.week.start, department=True)
     assert client.get(url).status_code == 403
+
+
+def test_two_same_titled_register_documents_on_one_teema_on_one_day_are_two_records(
+    department_head, specialist
+) -> None:
+    """R99-QA-01: a letter and its annex can share a title on one day; the key is the finding's."""
+    from app.register_watch.models import TargetOrigin, WatchFinding, WatchSource, WatchTarget
+
+    today = timezone.localdate()
+    matter = a_matter(specialist, "Kiri ja lisa")
+    target = WatchTarget.objects.create(
+        matter=matter,
+        source=WatchSource.ADR_MKM,
+        identifier="kiri-ja-lisa",
+        origin=TargetOrigin.PHRASE,
+    )
+    found = [
+        WatchFinding.objects.create(
+            target=target,
+            matter=matter,
+            external_id=external_id,
+            title="Eelnõu kooskõlastamine",
+            url=f"https://adr.example.invalid/document.html?id={external_id}",
+        )
+        for external_id in ("101", "102")
+    ]
+    ctx = ctx_of(specialist, today, wo.DEPARTMENT, department_head)
+    listed = wo.records(ctx, wo.MONITORING_PREFIX + "registrid", ctx.week.counted)
+    keys = [r.key for r in listed if r.matter.pk == matter.pk]
+    assert sorted(keys) == sorted(
+        f"registrid:{matter.pk}:{today}:finding:{finding.pk}" for finding in found
+    )
+    assert len({r.key for r in listed}) == len(listed)  # every record its own identity
