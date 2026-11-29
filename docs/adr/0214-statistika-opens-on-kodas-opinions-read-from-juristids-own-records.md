@@ -177,3 +177,32 @@ The owner's conditions:
 The old first page is intact at `/statistika/seis/`. Pointing the navigation
 back at `reporting:overview` restores the previous behaviour; nothing was
 migrated and no data was written.
+
+## Amendment 2026-11-29 (r101 candidate, *subject to owner review*) — §6 applied where it was missed
+
+The r99 audit (J-01: DATA-01, DATA-02, DATA-05, CODE-02, CODE-03) found «arvamust välja»
+figures still counting `Submission` rows: Osakond *Tehtud*'s summary and *Muudatused*' KPI and
+per-Vastutaja column (production 29.11: 0 this week beside the strip's 5; 2026: 102 vs 233),
+Tegevus's CSV, the report builder and the MCP Teema snapshot. No rule changes; §6 is applied:
+
+* *Tehtud*'s «N arvamust välja» and *Muudatused*' «Välja saadetud arvamused» (KPI and the
+  per-Vastutaja column, still by the Teema's current owner) count `opinion_facts` for the
+  window. *Tehtud*'s «Arvamus välja» **rows** stay the documents registered in Juristid, as
+  this section says, so a period can count more opinions than it lists rows of.
+* Tegevus's «Laadi CSV» is the facts its «Saadetud arvamusi» card counts
+  (`reporting:export`, slug `saadetud-arvamused`, with an `allikas` column); the registered
+  documents' CSV stays on «Arvamuste loend» (`arvamused`). «Teemad arvamuste arvu järgi»
+  keeps counting registered documents and its zero bucket now says so («Juristidis
+  registreeritud arvamust ei ole»).
+* The MCP Teema snapshot's `counts.opinions_sent` is the Teema's facts, with
+  `opinions_sent_by_source`; the report builder proposes the non-document facts as its
+  fifth source (ADR 0199, amendment of the same day).
+* Each page builds the department-wide facts once per request and passes them down (audit
+  PERF-01; tested on Osakond, Muudatused, Minu asjad, Minu statistika, the week records page
+  and Statistika). No cache outlives the request.
+* «Välja saadetud arvamused» shows each row's record (`OpinionFact.source_label`).
+
+What counts (note-only answers, answered-then-registered, the Postipoiss join) and whose an
+opinion is on Osakond and Minu asjad (current owner, §4 and ADR 0223 §9, vs the sender) are
+unchanged and left to the owner (`_worklogs/overnight-2026-11-29-30/decisions/J-05.md`,
+`J-04.md`).
