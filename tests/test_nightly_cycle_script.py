@@ -621,6 +621,63 @@ def test_a_release_kits_file_lock_holds_the_steps_too(host) -> None:
     assert host["lock"].is_file(), "the release's lock is never touched"
 
 
+def _old_lock(host: dict[str, Path], owner_line: str) -> None:
+    host["lock"].mkdir()
+    (host["lock"] / "owner").write_text(owner_line, encoding="utf-8")
+    hour_ago = time.time() - 3600
+    os.utime(host["lock"], (hour_ago, hour_ago))
+
+
+def test_a_stale_backup_lock_does_not_cost_the_night(host) -> None:
+    """OPS-07 (audit r99): a killed backup's lock, which lib.sh can prove stale (owner
+    backup, its pid gone, over 30 minutes old), no longer skips every step."""
+    _old_lock(host, "owner=backup pid=999999 2026-01-14T20:45:00Z\n")
+    run(host)
+    steps = outcomes(host)
+    assert "lovable" in [name.strip() for name in started(host)]
+    assert not steps["lovable"].startswith("SKIPPED_UNEXPECTED"), steps["lovable"]
+    assert "HOST_LOCK" not in steps["register-watch"]
+    log = "".join(p.read_text(encoding="utf-8") for p in (host["nightly"] / "logs").glob("*.log"))
+    assert "STALE host lock treated as free (owner=backup pid=999999" in log
+
+
+def test_a_live_holders_old_lock_still_holds_the_steps(host) -> None:
+    """A backup lock whose process is alive is never stale, however old: a shell that
+    writes its own pid and keeps running stands for the live backup."""
+    host["lock"].mkdir()
+    owner = host["lock"] / "owner"
+    alive = subprocess.Popen(  # noqa: S603 - a fixed interpreter and an inline script
+        [
+            BASH,
+            "-c",
+            f'echo "owner=backup pid=$$ 2026-01-14T20:45:00Z" > "{owner.as_posix()}"; sleep 60',
+        ],
+    )
+    try:
+        _wait_for(owner)
+        while not owner.read_text(encoding="utf-8").strip():
+            time.sleep(0.05)
+        hour_ago = time.time() - 3600
+        os.utime(host["lock"], (hour_ago, hour_ago))
+        run(host)
+    finally:
+        alive.kill()
+        alive.wait(timeout=30)
+    steps = outcomes(host)
+    assert steps["lovable"].startswith("SKIPPED_UNEXPECTED")
+    assert "HOST_LOCK held after 2s by: owner=backup" in steps["lovable"]
+    assert host["lock"].is_dir()
+
+
+def test_a_dead_releases_old_lock_is_never_stale(host) -> None:
+    """A release's lock is left on purpose for a person: never treated as free."""
+    _old_lock(host, "owner=release-d2 pid=999999 2026-01-14T20:45:00Z\n")
+    run(host)
+    assert started(host) == []
+    assert "HOST_LOCK held after 2s by: owner=release-d2" in outcomes(host)["lovable"]
+    assert host["lock"].is_dir()
+
+
 def test_an_on_demand_run_finishes_before_the_night_sync_starts(host) -> None:
     """An administrator's request is being served by the 5-minute processor when the
     night begins: the cycle waits for the runner's lock, so the two never overlap."""
