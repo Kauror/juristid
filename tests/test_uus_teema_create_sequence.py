@@ -137,7 +137,9 @@ def _counts() -> dict[str, int]:
 #: The budget of the full save below, measured at 199 when the sequence moved
 #: (HR-13). A ceiling, like the repo's other whole-request budgets: a change that
 #: adds queries to every `Uus teema` save has to raise it and say why.
-FULL_SAVE_QUERIES = 199
+#: 201 since docs/adr/0241: the door and `create_matter` each read the one
+#: `LovableSyncControl` row (is Lovable numbering the Teemad?).
+FULL_SAVE_QUERIES = 201
 
 
 def test_a_full_save_writes_this_trail_in_this_order(specialist, evidence_root):

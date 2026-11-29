@@ -102,6 +102,7 @@ from app.legacy_import.register_display import (
     source_instructions_for,
 )
 from app.matters import (
+    creation_authority,
     date_order,
     department_dashboard,
     duplicate_intake,
@@ -844,6 +845,29 @@ def intake(request: HttpRequest) -> HttpResponse:
     files of a refused save are held and the re-rendered form names them with
     their `pending` keys. The corrected save files them without a re-pick.
     """
+    # Not while Lovable numbers the Teemad (docs/adr/0241): a GET is told why
+    # there is no form, a POST keeps what was typed and writes nothing.
+    if creation_authority.native_creation_paused():
+        if request.method != "POST":
+            return _creation_paused_page(request, title="Lisa saabunud materjal")
+        paused = IncomingIntakeForm(request.POST, viewer=request.user)
+        paused.is_valid()
+        messages.error(request, creation_authority.NATIVE_CREATION_PAUSED)
+        asked = [key for key in request.POST.getlist("pending") if key]
+        return render(
+            request,
+            "matters/intake.html",
+            {
+                "form": paused,
+                "nav_active": "saabunud",
+                "held_files": pending_uploads.describe(request.session, asked),
+                "intake_token": intake_staging.kept_token(
+                    owner=request.user, session_id=(request.POST.get("intake") or "").strip()
+                ).pk,
+            },
+            status=409,
+        )
+
     form = IncomingIntakeForm(request.POST or None, viewer=request.user)
 
     if request.method == "POST":
@@ -2560,6 +2584,25 @@ def organisation_choices(request: HttpRequest) -> HttpResponse:
 # ---------------------------------------------------------------------------
 
 
+def _creation_paused_page(request: HttpRequest, *, title: str) -> HttpResponse:
+    """`Uus teema` / `Saabunud → Lisa` while Lovable numbers the Teemad (docs/adr/0241).
+
+    In place of the form, with why and where a Teema is created instead. The
+    register link is drawn only for an ``https://`` address the operator set.
+    """
+    url = str(getattr(settings, "LOVABLE_REGISTER_URL", "") or "")
+    return render(
+        request,
+        "matters/creation_paused.html",
+        {
+            "page_title": title,
+            "paused_heading": creation_authority.PAUSED_HEADING,
+            "paused_explanation": creation_authority.PAUSED_EXPLANATION,
+            "lovable_register_url": url if url.startswith("https://") else "",
+        },
+    )
+
+
 @login_required
 @business_write_required
 @require_http_methods(["GET", "POST"])
@@ -2604,6 +2647,15 @@ def matter_create(request: HttpRequest) -> HttpResponse:
     save was pressed while the upload was in flight — is filed once
     (`intake_staging.without_staged_copies`).
     """
+    # **Not while Lovable numbers the Teemad** (docs/adr/0241). A GET is told
+    # why there is no form; a POST from a form drawn before the switch keeps
+    # everything typed, says why and writes nothing. `create_matter` refuses
+    # the number anyway — this is the door saying so before anything is read.
+    if creation_authority.native_creation_paused():
+        if request.method != "POST":
+            return _creation_paused_page(request, title="Uus teema")
+        return _create_refused_while_paused(request)
+
     # «Uus teema» from «Uued eelnõud» (docs/adr/0218 §4): the candidate fills
     # what the registers say — title, sender ministry, when it appeared — as
     # the form's starting values, never as a decision. It is carried through
@@ -2861,6 +2913,33 @@ def matter_create(request: HttpRequest) -> HttpResponse:
             intake_session=intake_staging.open_session(owner=request.user),
         ),
         status=200,
+    )
+
+
+def _create_refused_while_paused(request: HttpRequest) -> HttpResponse:
+    """A `Uus teema` POST while creation is paused: the form back, nothing written.
+
+    No upload is read or held and no token is claimed: the files are still on
+    the person's computer, and what was typed stays on the page to be carried
+    to Lovable (docs/adr/0241). 409, because the request was fine and the
+    state of the register is what refuses it.
+    """
+    form = MatterCreateForm(request.POST, viewer=request.user)
+    form.is_valid()
+    form.add_error(None, creation_authority.NATIVE_CREATION_PAUSED)
+    asked = [key for key in request.POST.getlist("pending") if key]
+    return render(
+        request,
+        "matters/matter_create.html",
+        _create_context(
+            request,
+            form,
+            held_keys=[item.key for item in pending_uploads.describe(request.session, asked)],
+            intake_session=intake_staging.kept_token(
+                owner=request.user, session_id=(request.POST.get("intake") or "").strip()
+            ),
+        ),
+        status=409,
     )
 
 

@@ -1,0 +1,130 @@
+# 0241 — While Lovable numbers the Teemad, a new Teema is created in Lovable
+
+Date: 2026-11-29 · Status: **Proposed — awaiting owner acceptance.** Implemented on the r100 candidate
+branch `fix/r100-intake-guards` (J-07); nothing merged, nothing deployed, no production setting changed.
+**No migration.**
+
+Builds on 0192/0213 (the nightly synchronisation, new topics), 0203 (Lovable is the whole register's
+source; the `2026_241` collision), open decision E9 (when Lovable is the source) and 0218 (Monitooring
+«Uued eelnõud» → «Uus teema»). Audit r99 PROD-02 (P2).
+
+## Context
+
+While the nightly synchronisation follows Lovable, Lovable numbers the department's Teemad. Juristid's
+`MatterReferenceSequence` is pushed to every number the register holds (`reserve_matter_reference`), so
+its next number is the one Lovable gives its **next** topic: production counter 2026 = 274, so the next
+native Teema would be `2026_275` — and so would Lovable's next topic. The night then refuses that topic
+as `REFERENCE_TAKEN` (`lovable_sync._reference_hold`) and a person has to untangle two Teemad with one
+number. It has happened once already (`2026_241`, a native test Teema, docs/adr/0203).
+
+Every native creation allocates through one function: `services.create_matter(assign_reference=True)`
+→ `allocate_matter_reference`. The synchronisation and every importer create through
+`create_imported_matter`, which carries the source's own number and never allocates.
+
+## Decision
+
+**1. The predicate.** «Lovable is the source» is the one the application already uses for source-owned
+fields (`source_ownership.FOLLOWING_MODES`, E9): the `LovableSyncControl` row is **COMPARE or APPLY and
+not cut over** (`creation_authority.lovable_is_source`). COMPARE is included because a number taken in
+COMPARE collides on the first APPLY night all the same. It lifts by itself at **final cutover** (Juristid
+becomes the source) and in **OFF** (the operator's pause, E9's one unlocking lever). A never-activated
+install has no row and is never guarded. The owner can lift it earlier, while Lovable is still the
+source, with `JURISTID_NATIVE_CREATION_WHILE_LOVABLE_IS_SOURCE=1` (setting
+`NATIVE_CREATION_WHILE_LOVABLE_IS_SOURCE`, default off) — e.g. once Lovable numbers in a range of its own.
+
+*Why automatic rather than a setting alone:* the guard must end the moment cutover is recorded without
+anyone remembering a second switch, and it must not be forgotten «on» after a restore into a fresh
+install. The setting exists only to lift it deliberately.
+
+**2. The guard is in the domain service.** `create_matter` refuses with `NativeCreationPaused` (a
+`DomainError`) **before** the sequence is touched whenever it would allocate a number — so every door,
+including a direct call, is refused by the same rule, nothing is written and the sequence does not
+advance. The doors ask `native_creation_paused()` first only to say so before anything is typed.
+
+**3. The bypass is structural, not a flag.** A creation that brings its source's own number
+(`create_imported_matter`, `assign_reference=False`) never allocates and is never refused: the Lovable
+synchronisation (new topics, 0213), `lovable_pilot`, the register/Excel/evidence importers, and
+OneNote-only archive Teemad (no number at all, `historical_apply`, the historical review page). Postipoiss
+and OneNote imports attach to existing Teemad. No view, form, URL module or MCP module reaches
+`create_imported_matter`, `allocate_matter_reference` or `assign_reference=` — a test parses them
+(`tests/test_native_creation_guard.py`) — and `file_new_matter`, the sequence every person-facing door
+shares, has no such parameter.
+
+**4. Every entry point and what it does now** (while Lovable is the source):
+
+| Entry point | Before | Now |
+|---|---|---|
+| `Uus teema` `/teemad/uus/` GET — reached from the top bar «+ Uus teema», Saabunud «+ Uus teema», «Loo esimene teema» | the form | an explanation page instead of the form (below), 200 |
+| `Uus teema` POST (a form drawn before the switch, a crafted POST, «Loo siiski uus») | creates | the form back with everything typed, the refusal above it (`role="alert"`), **409**; no upload read or held, no token claimed, nothing written |
+| `Saabunud → Lisa saabunud materjal` `/saabunud/lisa/` GET | the file-first form | the same explanation page, title «Lisa saabunud materjal» |
+| `Saabunud → Lisa` POST | creates | the form back with what was typed, the refusal as a message, **409**, nothing written |
+| Monitooring → «Uued eelnõud» row, «Uus teema» button | redirect to `Uus teema` filled from the row | button **not drawn**; in its place «Uus teema luuakse Lovable'is. Olemasoleva teemaga saab siduda.»; «Seo» and «Märgi loetuks» unchanged |
+| Monitooring «Uus teema» POST (`otsus=lisa`) | redirect to the form | refused with the message, back to the list; the row stays waiting |
+| MCP `create_matter` prepare | a proposal | `OperationRefused("domain_rule", <refusal>)`, no proposal |
+| MCP `create_matter` execute (a proposal approved after the switch) | creates | the same refusal via `domain_refusals`; nothing written |
+| `file_new_matter` / `create_matter` called directly | creates | `NativeCreationPaused` |
+| Synchronisation, importers, OneNote archive | create with their own number | unchanged |
+| Attaching to an existing Teema (findings «Lisa teemale», candidate «Seo», agenda items, files, notes, steps) | — | unchanged |
+
+The top-bar and Saabunud buttons **stay** and lead to the explanation: they are on every page, and reading
+the switch to hide them would add a query to every page render (and to the page-cost budgets). The
+Monitooring button is the one replaced, because it is a POST whose only outcome would be a refusal.
+
+**5. The exact Estonian texts** (`app/matters/creation_authority.py`):
+
+- Refusal (form, Saabunud, Monitooring, MCP): «Uut teemat ei saa praegu Juristides luua: teemade allikas
+  on Lovable'i register. Loo teema Lovable'is — Juristidesse jõuab see öise sünkroonimisega.»
+- Explanation page heading: «Uued teemad luuakse praegu Lovable'is»
+- Explanation paragraphs:
+  1. «Kuni teemade allikas on Lovable'i register, saab uue teema luua ainult seal. Juristidesse jõuab
+     see öise sünkroonimisega koos numbriga, mille Lovable talle andis.»
+  2. «Juristides loodud teema saaks sama numbri, mille Lovable annab oma järgmisele teemale, ja öine
+     sünkroonimine ei saaks Lovable'i teemat siis üle tuua.»
+  3. «Olemasolevale teemale saab faile, märkmeid ja tegevusi lisada nagu ennegi.»
+- Explanation links: «Ava Lovable'i register» (only when `JURISTID_LOVABLE_REGISTER_URL` is set to an
+  `https://` address; empty by default) and «Otsi olemasolevat teemat» (the Teemad register).
+- Monitooring row: «Uus teema luuakse Lovable'is. Olemasoleva teemaga saab siduda.»
+
+## Consequences
+
+- A lawyer who receives a ministry letter creates the Teema in Lovable and adds the file in Juristid
+  after the night brings the Teema in. The file-first `Saabunud → Lisa` and the staged reading on
+  `Uus teema` are unavailable until cutover. **This is a real workflow cost** and the reason this ADR
+  needs the owner's acceptance.
+- MCP clients cannot create a Teema; they can still prepare every change on an existing one.
+- A dev seed (`seed_dev_data`, `seed_e2e_data`, `seed_showcase_data`, `seed_riigikogu_demo`) run against
+  a database whose switch follows Lovable is refused too — correct, and never the case in CI.
+- Cost: one indexed read of the singleton per create request and one in `create_matter`
+  (`tests/test_uus_teema_create_sequence.py` budget 199 → 201).
+- **Residual risk, OFF:** an operator's OFF pause lifts the guard (E9). A Teema created natively during a
+  pause takes Lovable's next number, and the night refuses that topic after APPLY resumes. If pauses are
+  expected to be more than momentary, the owner may prefer «guard until cutover» (below).
+
+## Alternatives
+
+1. **Guard until cutover** (OFF too). Safest for numbers; a paused synchronisation then also pauses
+   creation. A one-line change in `lovable_is_source` (drop the mode condition, keep `cut_over=False`
+   and the row's existence).
+2. **APPLY only** (the night's own `_writing_now`). Rejected: COMPARE nights precede APPLY nights, and a
+   number taken in COMPARE collides on the first APPLY.
+3. **A separate native range** (e.g. native Teemad numbered from `YYYY_9001`, or a letter suffix). Keeps
+   creation open; needs an owner decision on the number format both systems display, a sequence column
+   and a migration, and Lovable must never reach that range. A better permanent answer if cutover is far
+   away; not a temporary guard.
+4. **Hide the top-bar and Saabunud buttons.** Clearer, but every page then reads the switch; left as
+   an owner choice.
+5. **Renumber on import** (the night gives a colliding Lovable topic another number). Rejected: the
+   number is the one identifier lawyers carry in their heads (0203).
+
+## Open for the owner
+
+- Accept the guard as described (COMPARE + APPLY, lifts at OFF and cutover)?
+- OFF: keep it unlocking (E9) or guard until cutover (alternative 1)?
+- Set `JURISTID_LOVABLE_REGISTER_URL` for the «Ava Lovable'i register» link?
+- Hide the top-bar/Saabunud buttons instead of explaining at the destination?
+
+## Reversibility
+
+Complete: `JURISTID_NATIVE_CREATION_WHILE_LOVABLE_IS_SOURCE=1` (an env setting and a restart, no code
+change) lifts it; cutover lifts it for good. Removing `creation_authority.py`, the call in `create_matter`, the four
+door checks and the template restores the r99 behaviour exactly. No data is written by the guard.
