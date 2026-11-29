@@ -880,6 +880,9 @@ SCENARIO_NORMALISED_TEXT: dict[str, tuple[tuple[str, str], ...]] = {
     # any other surface.
     "osakond": OSAKOND_WEEK_HELD,
     "osakond-3440": OSAKOND_WEEK_HELD,
+    # The head's restored strip (r100) carries the same week figure.
+    "osakond-juht-seis": OSAKOND_WEEK_HELD,
+    "hele-osakond-juht-seis": OSAKOND_WEEK_HELD,
 }
 
 
