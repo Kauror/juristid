@@ -787,7 +787,9 @@ def test_the_department_overview_prefetches_its_senders(
     # (docs/adr/0214 §6), whatever the senders.
     # +1 since «Uued eelnõud» (docs/adr/0218 §6): for anyone but the head, whether
     # the head opened that page to everyone is read once, for its link.
-    with django_assert_max_num_queries(34):
+    # +1 since r100: one lazy read of the Lovable sync-control row
+    # decides whether «+ Uus teema» is drawn (docs/adr/0241).
+    with django_assert_max_num_queries(35):
         response = signed_in.get(reverse("matters:department"))
         response.content.decode()
 

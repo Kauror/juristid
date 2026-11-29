@@ -103,8 +103,8 @@ class Department:
     #: already builds it. There is no second area implementation here.
     area_page: ov.Overview | None = None
 
-    #: «Selle nädala ülevaade» for the department, built for the head only
-    #: (app/matters/week_overview.py, scope ``DEPARTMENT``).
+    #: «Selle nädala ülevaade» for the department (r97) — dormant since r100:
+    #: Osakond no longer builds or shows it (owner's decision of 2026-11-29).
     overview: Any = None
 
     #: The department calendar at the top of the rail, on both scopes — Minu
@@ -287,13 +287,9 @@ def build_department(
         page.digest = dd.build_digest(viewer, period, kind)
         page.periods = dd.period_options(period, kind)
         page.changes_url = changes_url(period)
-        from app.matters import week_overview
-
-        # The same component and the same resolver as Minu asjad, over the
-        # head's department scope and the page's one read of the work model.
-        page.overview = week_overview.build_week_overview(
-            week_overview.make_ctx(viewer, week_overview.DEPARTMENT, None, today, facts=facts),
-            items=items,
-        )
+        # «Selle nädala ülevaade» (r97) is not built here any more (r100, owner's
+        # decision of 2026-11-29): the pre-r97 Osakond is restored and the band's
+        # reads do not run on an ordinary page load. `page.overview` stays None;
+        # the records pages behind its figures (`?ulatus=osakond`) still answer.
 
     return page

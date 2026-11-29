@@ -72,9 +72,16 @@ def ended(action: NextAction, when: dt.datetime) -> NextAction:
 
 
 def overview(user: Any, today: dt.date = FRIDAY, *, subject: Any = None) -> wo.WeekOverview:
-    work = build_my_work(user, today=today, subject=subject if subject is not None else user)
-    assert work.overview is not None
-    return work.overview
+    """The dormant component, built exactly as Minu asjad built it in r97–r99.
+
+    Minu asjad no longer builds it (r100, owner's decision of 2026-11-29), so the
+    tests build it themselves — over the same scope, subject and read of the work
+    model the page used — and keep the component's rules under test.
+    """
+    subject = subject if subject is not None else user
+    work = build_my_work(user, today=today, subject=subject)
+    scope = wo.SELF if work.is_self else wo.COLLEAGUE
+    return wo.build_week_overview(wo.make_ctx(user, scope, subject, today), items=work.items)
 
 
 def value(figures: list[wo.WeekFigure], key: str) -> int:
@@ -516,39 +523,47 @@ def test_the_new_teema_preview_and_its_list_are_one_population_and_include_close
 # --- the strip, the scope and the page -----------------------------------------
 
 
-def test_the_four_primary_figures_come_first(specialist) -> None:
+def test_minu_asjad_strip_is_the_pre_r97_strip(specialist) -> None:
+    """r100: the owner restored the established strip — work in hand first, the
+    two opinion figures last — and «vajab tähelepanu» is not a strip figure."""
     keys = [f.key for f in build_my_work(specialist, today=FRIDAY).seis]
-    assert keys[:4] == ["overdue", "attention", "opinions_drafting", "open"]
+    assert keys == ["open", "overdue", "week", "no_action", "opinions_week", "opinions_drafting"]
 
 
-def test_the_department_overview_exists_for_the_head_only(
-    client, department_head, specialist
+def test_minu_asjad_and_osakond_do_not_build_the_week_overview(
+    client, department_head, specialist, monkeypatch
 ) -> None:
-    client.force_login(department_head)
-    body = client.get(reverse("matters:department")).content.decode()
-    assert "Järgmised 7 päeva:" in body and "Selle nädala ülevaade" in body
-    client.force_login(specialist)
-    body = client.get(reverse("matters:department")).content.decode()
-    assert "Selle nädala ülevaade" not in body
-
-
-def test_the_heads_seven_day_line_says_one_deadline_in_the_singular(
-    client, department_head, specialist
-) -> None:
-    """r99 QA: «1 tähtaega · 1 ülevaatust» was the plural form for one."""
-    step(a_matter(specialist), specialist, day=timezone.localdate() + dt.timedelta(days=2))
-    client.force_login(department_head)
-    body = client.get(reverse("matters:department")).content.decode()
-    assert "Järgmised 7 päeva: 1 tähtaeg · 0 ülevaatust" in body
-
-
-def test_the_overview_renders_and_never_writes(client, specialist) -> None:
+    """r100: the band is dormant — not shown, and not computed on a page load."""
     a_matter(specialist)
-    client.force_login(specialist)
+
+    def refuse(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("the week overview was built on an ordinary page load")
+
+    monkeypatch.setattr(wo, "build_week_overview", refuse)
+    monkeypatch.setattr(wo, "make_ctx", refuse)
+    for user, name in ((specialist, "matters:my_work"), (department_head, "matters:department")):
+        client.force_login(user)
+        body = client.get(reverse(name)).content.decode()
+        for gone in (
+            "<!--week-overview-->",
+            "Selle nädala ülevaade",
+            "Minu 7 päeva tähtajad",
+            "Osakonna 7 päeva tähtajad",
+            "Järgmised 7 päeva:",
+            "Vaata kõiki saabunud teemasid",
+            "week-overview.css",
+        ):
+            assert gone not in body, (name, gone)
+    assert build_my_work(specialist, today=FRIDAY).overview is None
+
+
+def test_the_dormant_overview_renders_and_never_writes(specialist) -> None:
+    """The component is kept for a later decision: it still renders on its own."""
+    from django.template.loader import render_to_string
+
+    a_matter(specialist)
     before = NextAction.objects.count()
-    response = client.get(reverse("matters:my_work"))
-    assert response.status_code == 200
-    body = response.content.decode()
+    body = render_to_string("matters/partials/week_overview.html", {"ov": overview(specialist)})
     assert "Selle nädala ülevaade" in body and "Minu 7 päeva tähtajad" in body
     assert NextAction.objects.count() == before
 
@@ -557,12 +572,12 @@ def test_the_overview_renders_and_never_writes(client, specialist) -> None:
 
 
 @pytest.mark.parametrize("who", ["specialist", "department_head"])
-def test_the_overview_adds_a_bounded_number_of_queries(client, request, monkeypatch, who) -> None:
-    """Measured on a 1,500-Teema synthetic register: +13 (Minu asjad) and +15 (Osakond).
-
-    The ceiling is that cost with a margin, and it does not grow with the number
-    of Teemad or lawyers, which is what an N+1 would do.
-    """
+def test_the_restored_pages_run_none_of_the_overviews_reads(
+    client, request, monkeypatch, who
+) -> None:
+    """r100 (audit PERF-01): with the band gone, building it would add queries —
+    so a page load that matches the stubbed-out build exactly proves none of its
+    reads run any more (r97–r99 measured +13 on Minu asjad and +15 on Osakond)."""
     from django.db import connection
     from django.test.utils import CaptureQueriesContext
 
@@ -571,14 +586,14 @@ def test_the_overview_adds_a_bounded_number_of_queries(client, request, monkeypa
         step(a_matter(user, f"Teema {index}"), user, day=FRIDAY)
     client.force_login(user)
     path = reverse("matters:my_work" if who == "specialist" else "matters:department")
-    client.get(path)  # warm caches that are not the overview's
+    client.get(path)
 
     def queries() -> int:
         with CaptureQueriesContext(connection) as captured:
             assert client.get(path).status_code == 200
         return len(captured)
 
-    with_overview = queries()
+    as_shipped = queries()
     monkeypatch.setattr(
         wo,
         "build_week_overview",
@@ -586,8 +601,29 @@ def test_the_overview_adds_a_bounded_number_of_queries(client, request, monkeypa
             ctx.scope, ctx.week.start, ctx.week.end, ctx.last.start, ctx.last.end
         ),
     )
-    without = queries()
-    assert with_overview - without <= 25, (with_overview, without)
+    assert queries() == as_shipped
+
+
+def test_the_week_records_page_reads_the_persons_series_once(
+    client, specialist, monkeypatch
+) -> None:
+    """r100 (audit PERF-01): an older window used to read the series twice."""
+    from app.matters import my_statistics
+
+    calls: list[Any] = []
+    real = my_statistics.load_series
+
+    def counting(*args: Any, **kwargs: Any) -> Any:
+        calls.append(args)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(wo, "load_series", counting)
+    monkeypatch.setattr(my_statistics, "load_series", counting)
+    client.force_login(specialist)
+    older = (timezone.localdate() - dt.timedelta(days=60)).isoformat()
+    response = client.get(reverse("matters:my_week_records") + f"?naitaja={wo.SENT}&alates={older}")
+    assert response.status_code == 200
+    assert len(calls) == 1, calls
 
 
 # --- Minu statistika: a chart column opens its days -----------------------------

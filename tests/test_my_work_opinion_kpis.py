@@ -538,11 +538,11 @@ def test_the_total_is_the_owners_cell_on_osakond(
 
 
 def test_the_strip_keeps_its_figures_and_the_two_opinion_figures(specialist) -> None:
-    """r97 §6 moved the four primary figures to the front; the opinion two are unchanged."""
+    """r100 restored the pre-r97 order (owner, 2026-11-29); the opinion two close the strip."""
     work = build_my_work(specialist, today=FRIDAY)
 
     keys = [figure.key for figure in work.seis]
-    assert keys == ["overdue", "attention", TOTAL_KEY, "open", "week", "no_action", WEEK_KEY]
+    assert keys == ["open", "overdue", "week", "no_action", WEEK_KEY, TOTAL_KEY]
     by_key = strip(work)
     assert by_key[WEEK_KEY].caption == WEEK_CAPTION
     assert by_key[TOTAL_KEY].caption == TOTAL_CAPTION

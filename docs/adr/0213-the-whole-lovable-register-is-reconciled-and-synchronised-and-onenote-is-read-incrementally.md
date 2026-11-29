@@ -1,7 +1,7 @@
 # 0213 — The whole Lovable register is reconciled and synchronised, and OneNote is read incrementally
 
 - Status: Accepted 20.11.2026 — Approval B (nightly APPLY) granted 14.11.2026; the safeguards in force since then confirmed unchanged on 20.11.2026 (§10.14). TL-02 approved 12.11.2026.
-- History: proposed with the owner brief «Full Lovable Register Reconciliation, Live Synchronization and OneNote Ingestion» (2026-11-09); amended 2026-11-11 by §10 (Lovable is the source of truth, owner approval of r54); amended 2026-11-12 by §10.13 (TL-02: a closure from Lovable is held while Juristid-only work is live); amended 2026-11-19 by §11 (quality audit, package E); accepted 2026-11-20 (§10.14)
+- History: proposed with the owner brief «Full Lovable Register Reconciliation, Live Synchronization and OneNote Ingestion» (2026-11-09); amended 2026-11-11 by §10 (Lovable is the source of truth, owner approval of r54); amended 2026-11-12 by §10.13 (TL-02: a closure from Lovable is held while Juristid-only work is live); amended 2026-11-19 by §11 (quality audit, package E); accepted 2026-11-20 (§10.14); amended 2026-11-29 by §16 (an open register Teema is a full record, audit finding DATA-03)
 - Extends: 0191, 0192 (and its status updates), 0201, 0202, 0203, 0204, 0205, 0211, 0212
 - Migrations: `legacy_import` 0025 (engine), 0026 (inventory), 0027 (requests), 0028 (OneNote revisions and coverage). All four are additive.
 
@@ -238,7 +238,7 @@ The step is a pure function of Lovable's current values, re-derived every run (`
 - **Open → open:** `change_stage`, as an import.
 - **Closed → closed** for another reason or another successor: `change_closure_from_source`, one `MATTER_CLOSURE_REASON_CHANGED`. Not a reopening and a new closure: the closing moment and person stay.
 
-A lawyer's local close or reopen is put back (§10.1); a reopened Teema that meanwhile gained Juristid-only work is held rather than closed again (§10.13). A historical Teema is reopened only when its label or its scope changed in Lovable. Inside the operational scope it is promoted to a full record and moves to the register (`MembershipBasis.MOVED`); outside it, it is held (`HISTORY_REOPENED_OUTSIDE_SCOPE`).
+A lawyer's local close or reopen is put back (§10.1); a reopened Teema that meanwhile gained Juristid-only work is held rather than closed again (§10.13). A historical Teema is reopened only when its label or its scope changed in Lovable. Inside the operational scope it is promoted to a full record and moves to the register (`MembershipBasis.MOVED`); outside it, it is held (`HISTORY_REOPENED_OUTSIDE_SCOPE`). A register Teema that is an archive record follows §16.
 
 *Reconcile (post-audit stream C, PR #617, LS-01):* at r54 a successor created in the same run is linked only on the next run. See that PR.
 
@@ -533,3 +533,33 @@ The rule is now stated by the Teema's state at the moment of the write: `commenc
 - closed throughout → held `MATTER_CLOSED`, as before.
 
 Nothing else changes: the unreadable-row hold, a person's own dates, the 100/150 limits, read-back verification, the one transaction per Teema and provenance keep their rules. Tests: `tests/test_lovable_sync_commencement_reopen.py`.
+
+
+## 16. Amendment 2026-11-29: an open register Teema is a full record (audit r99, DATA-03)
+
+**Accepted by the owner on 2026-11-29 as implemented.** This is source-authoritative reconciliation — Lovable
+says the register Teema is open and operational, so Juristid records it as current work — not a
+discretionary promotion of historical records. Operational-scope restrictions, lifecycle holds, the 100/150
+limits, provenance, read-back verification and idempotency are preserved. Any other promotion of a
+historical record still requires manual review.
+
+**The defect.** The register replacement (0203) and the new-topic synchronisation (§4) create a closed Lovable topic as an archive record (`RecordMode.ARCHIVE`): closed, no closing moment, no invented reason. When Lovable reopened one, §10.4 reopened it through `reopen_matter_into_stage` and left it ARCHIVE. Every work surface reads open **full** Teemad (`work_items.full_matters`), so the Teema was open, with Lovable's step, and on no desk, in no «avatud teemat» count and in no Osakond or Minu asjad figure. Only the history cohort's reopening promoted (§10.4, `move_to`). Live on 29.11.2026: 2025_205 and 2026_105 (cohort `lovable-register`, both «jõustumise ootel», both in Lovable's operational scope), reopened on 28.11 and 29.11.
+
+**The rule** (`lovable_sync._lifecycle_decisions`, `_apply_lifecycle`). For a Teema of the `lovable-register` cohort whose lifecycle is open after tonight — Lovable reopens it tonight, moves it to another open stage, or already has it open — and which Juristid holds as an archive record:
+
+1. **Inside Lovable's operational scope** (`operatiivne_ulatus`, the same test the history branch uses) the archive record is promoted to a full record (`promote_matter_to_full`: identity, reference and provenance unchanged; origin `PROMOTED_LEGACY`; one `MATTER_PROMOTED` event with the run's provenance; no actor) in the same write as the lifecycle:
+   - reopened tonight → the `stage` decision reopens and promotes (`target["promote"]`), and the commencements still follow the reopening (§15);
+   - **already open** (an earlier night reopened it without promoting it) → a `stage` decision with reason `OPEN_ARCHIVE_PROMOTED` is ELIGIBLE although Lovable's values are unchanged: the lifecycle and the stage are kept, only the record is promoted. This is how 2025_205 and 2026_105 reach the work populations: on the first ordinary nightly APPLY after the release, with no command, migration or SQL.
+2. **Outside the scope** nothing is reopened or promoted: the `stage` decision is held `REGISTER_OPEN_OUTSIDE_SCOPE` (a technical hold, «unrepresentable value»), shown every night it stands, in the operational groups. A Teema already open stays as it is; one Lovable reopens tonight stays closed. This is the register's `HISTORY_REOPENED_OUTSIDE_SCOPE`.
+3. **A closed archive record stays one**, whatever else Lovable changes (`promote_matter_to_full` refuses a closed archive record in any case: it has no closing moment to keep).
+4. **Holds come first.** A lifecycle that is held — an unmapped label, a successor or cycle hold, «lõpetatud» on an open Teema, a closure held for Juristid-only work (§10.13) — holds the promotion with it; a Teema Lovable closes is never promoted.
+
+**Why the register differs from the history cohort.** The history cohort is the backfill's closed archive of *non-operational* topics (§2), closed whatever Lovable's label said; so only a *change* in Lovable (a label moving to an open one, or the scope becoming operational) may reopen one, and it then moves to the register (`MembershipBasis.MOVED`). That rule is unchanged. The register cohort *is* Lovable's operational register (0203 §1 step 3, §4 new topics): its lifecycle already follows Lovable at all times (§10.1), so an open register Teema inside the scope is current work by Lovable's own classification, whether it opened tonight or on an earlier night. It is already a register member: nothing moves and no membership is recorded. The test is the Teema's state and Lovable's scope tonight, never the night it opened, so a Teema reopened before this release settles on the next run.
+
+**Limits, provenance, idempotency.** A promotion is a source-derived change, never a restore: it counts against the ordinary `MAX_CHANGED_MATTERS` (100), never the hand-over limit (150), and none of the limits changes. A night over a limit, a COMPARE night or a read-back stop writes nothing and plans the promotion again the next night (the rule reads the record, not a change). Read-back verification also checks that a promoted Teema reads back as a full record. The decision row records A, B, C, the reason and an idempotency key; once full, the Teema reads UNCHANGED and the next night writes nothing.
+
+**The parity oracle** (0238) compares Lovable's fields — lifecycle, stage, step and the rest — and not the record mode; a promotion changes none of its verdicts. The oracle is not changed.
+
+**Production impact, measured read-only on 29.11.2026** (latest stored reading 28.11 22:04Z): 2 live open ARCHIVE Teemad, both `lovable-register` and in scope (2025_205, 2026_105) — the next nightly APPLY promotes exactly these two. The other 300 register archive records are closed (all in scope; promoted only if Lovable reopens one); the 1,833 history records are closed and outside the scope (unaffected); no register Teema is outside the scope, so no `REGISTER_OPEN_OUTSIDE_SCOPE` hold is expected.
+
+No migration. Tests: `tests/test_lovable_sync_archive_reopen.py`.

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }} · {{ application_name }}{% endblock %}
+
+{% comment %}
+  `Uus teema` and `Saabunud → Lisa` while Lovable numbers the Teemad
+  (docs/adr/0241). A Teema created here would take the number Lovable gives its
+  next topic, and the night would then refuse that topic (REFERENCE_TAKEN), so
+  the page says why there is no form and where a Teema is created instead. The
+  words are the domain module's (`app/matters/creation_authority.py`), so the
+  page, a refused POST and an MCP refusal cannot drift apart.
+
+  Shown in place of the form, never beside it: a form whose every save is
+  refused is a trap. The buttons that lead here stay where they are and lead
+  here; nothing else on the page changes. Work on an existing Teema is not
+  affected, and the page says so.
+{% endcomment %}
+
+{% block content %}
+<div class="page page--create">
+  <div class="pagehead">
+    <h1 class="pagehead__title">{{ page_title }}</h1>
+  </div>
+
+  <section class="notice notice--warning" role="status" aria-labelledby="loomine-peatatud">
+    <h2 class="sectionlabel" id="loomine-peatatud">{{ paused_heading }}</h2>
+    {% for paragraph in paused_explanation %}
+      <p>{{ paragraph }}</p>
+    {% endfor %}
+    <p>
+      {% if lovable_register_url %}
+        <a class="button button--primary button--tiny" href="{{ lovable_register_url }}" target="_blank" rel="noopener noreferrer">Ava Lovable'i register</a>
+      {% endif %}
+      <a class="button button--quiet button--tiny" href="{% url 'matters:matter_list' %}">Otsi olemasolevat teemat</a>
+    </p>
+  </section>
+</div>
+{% endblock %}

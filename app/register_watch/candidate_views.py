@@ -166,6 +166,7 @@ def agenda_list(request: HttpRequest) -> HttpResponse:
 def candidate_list(request: HttpRequest) -> HttpResponse:
     if not candidate_notices.may_see(request.user):
         raise Http404(NOT_HERE)
+    from app.matters import creation_authority
     from app.matters.models import Matter
 
     rows = list(candidates.waiting().prefetch_related("items").select_related("related_matter"))
@@ -201,6 +202,12 @@ def candidate_list(request: HttpRequest) -> HttpResponse:
             "folded": folded,
             "nameless": nameless,
             "may_decide": candidate_notices.may_decide(request.user),
+            # «Uus teema» on a row, or why not (docs/adr/0241).
+            "creation_paused_note": (
+                creation_authority.CANDIDATE_PAUSED_NOTE
+                if creation_authority.native_creation_paused()
+                else ""
+            ),
             "last_run": SweepRun.objects.order_by("-started_at").first(),
             "sweep_on": candidates.enabled(),
         },
@@ -224,6 +231,15 @@ def decide(request: HttpRequest, pk: Any) -> HttpResponse:
         return _back()
     decision = request.POST.get("otsus")
     if decision == "lisa":
+        from app.matters import creation_authority
+
+        # Not while Lovable numbers the Teemad (docs/adr/0241): the row stays
+        # waiting, «Seo» still attaches it to an existing Teema, and the
+        # reason is said here rather than on a form that cannot save.
+        block = creation_authority.creation_block()
+        if block is not None:
+            messages.error(request, creation_authority.refusal_message(block))
+            return _back()
         return HttpResponseRedirect(f"{reverse('matters:matter_create')}?kandidaat={candidate.pk}")
     try:
         if decision == "seo":

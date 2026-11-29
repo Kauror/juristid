@@ -256,27 +256,18 @@ def test_the_opinion_captions_are_short_and_agree_with_their_number(specialist, 
 
 
 def test_the_order_tone_and_keys_of_the_strip(specialist):
-    """r97 §6: the four primary figures lead; the older three keep their meaning."""
+    """r100: the pre-r97 strip is restored (owner, 2026-11-29) — order, keys and tones."""
     work = build_my_work(specialist, today=FRIDAY)
 
     assert [figure.key for figure in work.seis] == [
-        "overdue",
-        "attention",
-        "opinions_drafting",
         "open",
+        "overdue",
         "week",
         "no_action",
         "opinions_week",
+        "opinions_drafting",
     ]
-    assert [figure.tone for figure in work.seis] == [
-        "danger",
-        "warning",
-        "",
-        "",
-        "warning",
-        "warning",
-        "",
-    ]
+    assert [figure.tone for figure in work.seis] == ["", "danger", "warning", "warning", "", ""]
 
 
 def test_the_page_says_the_new_captions_and_never_the_old_ones(client, specialist):

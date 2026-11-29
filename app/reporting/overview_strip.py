@@ -144,7 +144,7 @@ def _victory_params(year: int) -> dict[str, Any]:
     return _scoped({register_filters.VICTORY_PARAM: str(year), "olek": "koik"})
 
 
-def _in_force_params(today: date) -> dict[str, Any]:
+def _in_force_params(today: date) -> dict[str, Any] | None:
     """This year's commencements that have already taken effect, as a window.
 
     `?joustub_alates=` the first of January and `?joustub_kuni=` yesterday. The
@@ -152,14 +152,45 @@ def _in_force_params(today: date) -> dict[str, Any]:
     containment test on the whole period, so `period_end <= today - 1 day` is
     exactly `period_end < today` — which is the definition of *möödunud* this
     figure has always used (app/matters/register_filters.py).
+
+    ``None`` on the first of January: no day of this year has passed yet, so
+    this year's in-force population is empty by its own definition, and the
+    only window that says so would end on 31 December of the year before — an
+    inverted range, which the register refuses with its range error (audit r99
+    CODE-12). The figure is then 0 with no list behind it (`_in_force_figure`)
+    rather than a link to an error, and never last year's figure under this
+    year's heading.
     """
+    start, end = date(today.year, 1, 1), today - timedelta(days=1)
+    if end < start:
+        return None
     return _scoped(
         {
             register_filters.COMMENCEMENT_PARAM: register_filters.FACT_PRESENT,
-            register_filters.COMMENCEMENT_START_PARAM: date(today.year, 1, 1).isoformat(),
-            register_filters.COMMENCEMENT_END_PARAM: (today - timedelta(days=1)).isoformat(),
+            register_filters.COMMENCEMENT_START_PARAM: start.isoformat(),
+            register_filters.COMMENCEMENT_END_PARAM: end.isoformat(),
             "olek": "koik",
         }
+    )
+
+
+IN_FORCE_CAPTION = "teemat jõustunud aktiga"
+
+
+def _in_force_figure(
+    viewer: Any, today: date, population: Any, context: ReportingContext | None
+) -> Figure:
+    """«teemat jõustunud aktiga»: Matters whose commencement this year has passed."""
+    params = _in_force_params(today)
+    if params is None:
+        # Nothing to count and nothing to open: a span, like a row a chip
+        # contradicts (QA-STATS-08), not a link to an empty or refused list.
+        return Figure(0, IN_FORCE_CAPTION, "")
+    return _figure(
+        context,
+        params,
+        IN_FORCE_CAPTION,
+        lambda chipped: _count(viewer, chipped, today, population),
     )
 
 
@@ -307,14 +338,7 @@ def rail(
     # saying "töövõite" over a count of Matters would be the disagreement this
     # module exists to prevent (docs/adr/0071).
     reporting_rows.append(victory or victory_figure(viewer, today, context=context))
-    reporting_rows.append(
-        _figure(
-            context,
-            _in_force_params(today),
-            "teemat jõustunud aktiga",
-            lambda chipped: _count(viewer, chipped, today, population),
-        )
-    )
+    reporting_rows.append(_in_force_figure(viewer, today, population, context))
 
     return [
         RailBlock("Praegu", now_rows),

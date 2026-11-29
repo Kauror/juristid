@@ -254,6 +254,14 @@ def create_matter(
 
     year_number: tuple[int, int] | None = None
     if assign_reference:
+        # **Not while Lovable numbers the Teemad** (docs/adr/0241): the next
+        # number here is the one Lovable gives its next topic. Refused before
+        # the sequence is touched, so a refusal advances nothing. A creation
+        # bringing its source's own number (`create_imported_matter`) never
+        # reaches this line.
+        from app.matters.creation_authority import refuse_native_creation
+
+        refuse_native_creation()
         year_number = allocate_matter_reference(reference_year)
 
     # Free text, not taxonomy. Trimmed and length-capped here so it cannot

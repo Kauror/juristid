@@ -80,3 +80,31 @@ ended, coverage of historical recording) and must not flatten it.
   explicit relation; both can appear in the seven-day list as different record types. None is inferred.
 * Department monitoring has no «new draft» (Eelnõud) count: that is head-only discovery with its own review.
 * Chart zoom between day, week and month grain is not provided.
+
+## Amendment 2026-11-29 (r100) — the overview's presentation is withdrawn from Minu asjad and Osakond
+
+**Decision (owner, 2026-11-29, after the r99 comprehensive audit, group J-18).** The owner rejected the r97
+overview design on Minu asjad and Osakond. The pre-r97 visual structure is restored, with r96 as the
+presentation reference. This is a visual rollback, not a functional one.
+
+* **Removed from both pages:** «Selle nädala ülevaade» (the week figures, the previous week and the monitoring
+  band), the seven-day deadline table, the preview cards (*Saadetud arvamused*, *Uued teemad*, *Lähimad
+  jõustumised*), Osakond's «Järgmised 7 päeva: …» line in *Eesolev*'s heading, and the rail's recent-Teema
+  list under *Uued teemad*. Decision 11 (Osakond consolidated) and decision 13 (the strip's first four
+  figures) are **superseded**: Minu asjad's strip is again *teemat menetluses · üle tähtaja · tegevust sel
+  nädalal · järgmise tegevuseta · arvamust tähtajaga sel nädalal · arvamust koostamisel*, and «vajab
+  tähelepanu» is not a strip figure (the population stays in Kiirvaade «Vajab sekkumist» and the register's
+  `too=` filter; `MY_ATTENTION_HELP` stays defined).
+* **Dormant, not deleted:** `app/matters/week_overview.py`, its templates (`week_overview*.html`,
+  `week_figures.html`, `week_preview.html`) and `static/css/week-overview.css` remain and are tested on their
+  own. Nothing builds the band on an ordinary page load, so none of its reads run (`MyWork.overview` and
+  `Department.overview` stay `None`).
+* **Kept:** every rule in decisions 1–10 and 12 — the outcome classification, postponement ≠ completion,
+  the Tallinn week, credit as Minu statistika credits, unknown ≠ zero — and the records pages behind the
+  figures (`/minu-asjad/nadal/?naitaja=…`, `ulatus=osakond` for the head only), Minu statistika's chart
+  columns (`?valik=`), the date-based commencement labels, and the r98/r99 corrections and accessibility
+  fixes. No migration; no data changes.
+* **Cost (audit PERF-01, decision 14 revisited).** Without the band the pages lose its reads: Minu asjad's
+  query ceiling goes 85 → 55 (measured 54), the head's Osakond 72 → 52 (measured 49–51) in the scale tests.
+  The records page now reads the person's series once for its own window (`make_ctx(first=…)`) instead of
+  once for the band's two weeks and again for an older window.

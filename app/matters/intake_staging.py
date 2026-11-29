@@ -32,6 +32,7 @@ from __future__ import annotations
 import logging
 import os
 import uuid
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import timedelta
 from pathlib import Path
@@ -339,6 +340,123 @@ def claim_for_create(*, owner: Any, session_id: Any) -> CreateClaim:
     if existing is not None and existing.consumed_at is not None:
         return CreateClaim(session=existing, replayed=True)
     return CreateClaim(session=None)
+
+
+#: The prefix of the hidden field each staged row posts: its display title,
+#: keyed by the staged file's id (`templates/matters/partials/intake_files.html`).
+#: What the form *refers to* is exactly these keys — the rows the person saw.
+STAGED_TITLE_PREFIX = "intake_title__"
+
+#: The longest file name a refusal repeats back. A display title is free text.
+_LOST_NAME_LIMIT = 120
+
+
+def referenced_staged_files(post: Any) -> dict[str, str]:
+    """The staged rows this form posted, as ``{file id: display title}``."""
+    return {
+        key.removeprefix(STAGED_TITLE_PREFIX): str(post.get(key, ""))
+        for key in post
+        if key.startswith(STAGED_TITLE_PREFIX)
+    }
+
+
+def lost_staged_files(
+    *, owner: Any, session: MatterIntakeSession | None, referenced: Mapping[str, str]
+) -> list[str]:
+    """The staged files this form names that it can no longer file (FUNA-01).
+
+    ``session`` is the form's staging **only while it still offers its files**
+    — the caller passes ``None`` for an expired or vanished one, which is
+    `get_session`'s rule, unchanged. ``referenced`` is what the form posted
+    (`referenced_staged_files`): one entry per staged row the person saw.
+
+    A row of ``session`` is not lost, whether still on the form or taken off
+    it by the person (×). Everything else the form names is: a session that
+    expired (the 12-hour grace), one the `intake-sweeper` deleted, a row a
+    sweep released. Each is named by the title the form posted — the words
+    the person saw on the row — falling back to this person's own row's
+    filename, and to «fail». Nothing about another person's staging is read:
+    the fallback is owner-scoped.
+
+    The answer is a refusal, never a quieter save. Filing the Teema without the
+    file and saying «Teema on loodud» is the defect this exists to stop: the
+    lawyer believes the ministry's letter is on the Teema, and it is not.
+    """
+    wanted: dict[uuid.UUID, str] = {}
+    for key, title in referenced.items():
+        parsed = _as_uuid(key)
+        if parsed is not None:
+            wanted[parsed] = " ".join(str(title or "").split())
+    if not wanted:
+        return []
+    offered: set[uuid.UUID] = set()
+    if session is not None:
+        offered = set(
+            MatterIntakeFile.objects.filter(session_id=session.pk, pk__in=wanted).values_list(
+                "pk", flat=True
+            )
+        )
+    missing = [pk for pk in wanted if pk not in offered]
+    if not missing:
+        return []
+    known = dict(
+        MatterIntakeFile.objects.filter(
+            pk__in=missing, session__in=MatterIntakeSession.objects.owned_by(owner)
+        ).values_list("pk", "original_filename")
+    )
+    names = []
+    for pk in missing:
+        name = wanted[pk] or known.get(pk, "") or "fail"
+        if len(name) > _LOST_NAME_LIMIT:
+            name = name[: _LOST_NAME_LIMIT - 1] + "…"
+        names.append(name)
+    return names
+
+
+def expired_files(*, owner: Any, session_id: Any) -> list[str]:
+    """Filenames still on this person's form whose staging has expired.
+
+    For `intake_stage`: a file chosen on a form left open past the grace is
+    staged into a fresh session, and the answer replaces the file list — so the
+    expired rows would leave the page without a word. This names them, so the
+    person can pick them again (FUNA-01).
+    """
+    parsed = _as_uuid(session_id)
+    if parsed is None:
+        return []
+    return list(
+        MatterIntakeFile.objects.live()
+        .filter(
+            session__in=MatterIntakeSession.objects.owned_by(owner).filter(
+                pk=parsed, consumed_at__isnull=True, expires_at__lte=timezone.now()
+            )
+        )
+        .in_order()
+        .values_list("original_filename", flat=True)
+    )
+
+
+def lost_files_message(names: Sequence[str], *, unnamed: int = 0, refused_save: bool = True) -> str:
+    """The sentence for files a form can no longer file, naming each.
+
+    ``names`` are the files known by name, ``unnamed`` how many more a refused
+    save was holding whose name is gone with them. ``refused_save`` says the
+    Teema was not created; without it the sentence is the file list's, after
+    a file was chosen on a form whose earlier files had expired.
+    """
+    quoted = [f"„{name}”" for name in names]
+    if unnamed:
+        quoted.append(f"{unnamed} varem lisatud faili" if unnamed > 1 else "varem lisatud fail")
+    single = len(names) + unnamed == 1
+    if not names:
+        subject = quoted[0]
+    else:
+        subject = f"fail {quoted[0]}" if single else f"failid {', '.join(quoted)}"
+    again = "Lisa fail uuesti" if single else "Lisa failid uuesti"
+    reason = f"pooleli vormile lisatud faile hoitakse {settings.PENDING_UPLOAD_GRACE_HOURS} tundi"
+    if refused_save:
+        return f"Teemat ei loodud: {subject} on aegunud — {reason}. {again} ja vajuta «Salvesta»."
+    return f"{subject[0].upper()}{subject[1:]} on aegunud — {reason}. {again}."
 
 
 def record_created_matter(*, session: MatterIntakeSession, matter: Any) -> None:

@@ -34,9 +34,11 @@ alone.
 
 from __future__ import annotations
 
+import datetime as dt
 import html
 import re
 from datetime import date, timedelta
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 from django.urls import reverse
@@ -53,9 +55,36 @@ from app.matters.register_filters import RESULTS_ANCHOR
 from app.reporting import overview_strip
 from app.reporting.selectors.base import REGISTER_DATA_SCOPE
 from app.workflow.enums import DatePrecision
+from tests.conftest import TEST_TODAY, built_once
 from tests.test_reporting_drillthrough_data_scope import _query, add_test_twins, register_total
+from tests.year_boundaries import TALLINN, YEAR_BOUNDARIES, pin_clock
 
 pytestmark = pytest.mark.django_db
+
+#: The instant this module's world is built on and read on. The rail's
+#: «Aruandlus <aasta>» rows count *this year so far*, and the world plants its
+#: commencement «in force since yesterday»: built on the real day, that fact
+#: fell into last year from 1 January on, the figure was rightly 0, and two
+#: tests asserting it is not failed every New Year (audit r99 CODE-12). The
+#: boundaries themselves are tested by choosing them (`YEAR_BOUNDARIES`, below).
+WORLD_NOW = dt.datetime.combine(TEST_TODAY, dt.time(10, 0), tzinfo=TALLINN)
+
+
+@pytest.fixture(scope="module")
+def _statistics_world(django_db_setup, django_db_blocker):
+    """Conftest's shared world, built and read with the clock at `WORLD_NOW`.
+
+    The clock stays pinned for the whole module, so a view this module calls
+    reads the same day the world was built on.
+    """
+    from tests.synthetic_statistics import build_world
+
+    with pytest.MonkeyPatch.context() as clock:
+        clock.setattr(timezone, "now", lambda: WORLD_NOW)
+        with built_once(django_db_blocker, build_world) as built:
+            assert built.today == TEST_TODAY
+            yield built
+
 
 #: Every rail row, by caption. A row added to the rail without being added here
 #: fails `test_the_rail_is_the_seven_rows_this_test_knows`.
@@ -175,10 +204,7 @@ def test_every_rail_row_meets_a_test_twin(client, test_matters_present):
     """Without `andmed=` each link opens more — so the parity above is not vacuous."""
     world = test_matters_present
     client.force_login(world.head)
-    new_year = world.today == date(world.today.year, 1, 1)
     for figure in _rail(world.head, world.today):
-        if new_year and figure.caption == "teemat jõustunud aktiga":
-            continue  # on 1 January nothing this year has taken effect yet
         assert figure.value > 0, figure.caption
         assert register_total(client, figure.url, andmed="") > figure.value, figure.caption
 
@@ -272,3 +298,118 @@ def test_the_statistika_page_shows_real_figures_that_open_their_lists(client, te
     # «avatud teemat» is printed twice: by the catalogue in the strip and by the
     # rail. Both count real data now, so the page says one thing about it.
     assert strip["avatud teemat"][0] == rail["avatud teemat"][0]
+
+
+# ---------------------------------------------------------------------------
+# The year boundary (audit r99 CODE-12)
+# ---------------------------------------------------------------------------
+
+#: One Matter per commencement day, each in force from that day on.
+COMMENCEMENT_DAYS = (
+    date(2026, 12, 30),
+    date(2026, 12, 31),
+    date(2027, 1, 1),
+    date(2027, 1, 2),
+    date(2028, 2, 28),
+    date(2028, 2, 29),
+    date(2028, 3, 1),
+)
+
+#: Tallinn day -> «teemat jõustunud aktiga»: the commencements of that day's
+#: year whose day has passed (`period_end < today`), counted by hand.
+IN_FORCE_ON = {
+    date(2026, 12, 31): 1,  # 30.12 has passed; 31.12 is today
+    date(2027, 1, 1): 0,  # no day of 2027 has passed yet
+    date(2027, 1, 2): 1,  # 1.1
+    date(2028, 2, 29): 1,  # 28.2; 29.2 is today
+    date(2028, 3, 1): 2,  # 28.2 and the leap day
+}
+
+_WINDOW_EDGE = re.compile(r"^(?P<name>.+)_(?P<edge>alates|kuni)$")
+
+
+def _plant_commencements(world) -> None:
+    from tests import factories
+
+    for day in COMMENCEMENT_DAYS:
+        matter = factories.MatterFactory(owner=world.sandra, title=f"Jõustub {day.isoformat()}")
+        add_effective_date(
+            matter=matter,
+            kind=EffectiveDateKind.KNOWN_DATE,
+            date_value=day,
+            period_end=day,
+            date_precision=DatePrecision.EXACT,
+            description="põhiosa",
+            actor=matter.owner,
+        )
+
+
+def _assert_no_inverted_window(url: str) -> None:
+    """Every `<name>_alates`/`<name>_kuni` pair a link carries is in order."""
+    edges: dict[str, dict[str, date]] = {}
+    for key, values in parse_qs(urlparse(url).query).items():
+        if match := _WINDOW_EDGE.match(key):
+            edges.setdefault(match["name"], {})[match["edge"]] = date.fromisoformat(values[0])
+    for name, edge in edges.items():
+        if {"alates", "kuni"} <= edge.keys():
+            assert edge["alates"] <= edge["kuni"], (name, url)
+
+
+@pytest.mark.parametrize(("instant", "day"), YEAR_BOUNDARIES)
+def test_the_rail_never_links_an_inverted_range_at_the_year_boundary(
+    client, world, monkeypatch, instant, day
+):
+    """Every rail row, at every boundary: the count, and the list it opens.
+
+    On 1 January «teemat jõustunud aktiga» is 0 with no link — nothing this year
+    has taken effect yet — where it used to link 1.1.–31.12. of the year before,
+    which the register answers with its range error.
+    """
+    _plant_commencements(world)
+    today = pin_clock(monkeypatch, instant, day)
+    client.force_login(world.head)
+
+    [now_block, reporting_block] = overview_strip.rail(world.head, today, {})
+    assert reporting_block.label == f"Aruandlus {day.year}"
+    for figure in [*now_block.rows, *reporting_block.rows]:
+        if not figure.url:
+            continue
+        _assert_no_inverted_window(figure.url)
+        assert register_total(client, figure.url) == figure.value, (figure.caption, figure.url)
+
+    [in_force] = [f for f in reporting_block.rows if f.caption == "teemat jõustunud aktiga"]
+    assert in_force.value == IN_FORCE_ON[day]
+    if day == date(day.year, 1, 1):
+        assert in_force.url == ""
+    else:
+        query = _query(in_force.url)
+        assert query["joustub_alates"] == [date(day.year, 1, 1).isoformat()]
+        assert query["joustub_kuni"] == [(day - timedelta(days=1)).isoformat()]
+
+
+@pytest.mark.parametrize(("instant", "day"), YEAR_BOUNDARIES)
+def test_the_statistika_page_at_the_year_boundary(client, world, monkeypatch, instant, day):
+    """The rendered page: the heading's year, and no link to a refused list."""
+    _plant_commencements(world)
+    pin_clock(monkeypatch, instant, day)
+    client.force_login(world.head)
+
+    response = client.get(reverse("reporting:overview"))
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert f"Aruandlus {day.year}</h2>" in body
+
+    rail = _displayed(_RAIL_ROW, body)
+    for caption, (value, href) in rail.items():
+        _assert_no_inverted_window(href)
+        assert register_total(client, href) == value, (caption, href)
+    if IN_FORCE_ON[day]:
+        assert rail["teemat jõustunud aktiga"][0] == IN_FORCE_ON[day]
+    else:
+        # Printed as a span, with its 0: no list behind it to open.
+        assert "teemat jõustunud aktiga" not in rail
+        assert re.search(
+            r'<span class="railrow">\s*<span class="railrow__key">teemat jõustunud aktiga</span>\s*'
+            r'<span class="railrow__value">0</span>',
+            body,
+        )

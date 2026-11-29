@@ -1197,6 +1197,20 @@ LOVABLE_AUDIT_ENABLED = env_bool("JURISTID_LOVABLE_AUDIT", default=False)
 # changed field names. Never values or titles either way.
 LOVABLE_UNLINKED_DETAIL = env("JURISTID_LOVABLE_UNLINKED_DETAIL", default="AGGREGATE")
 
+# Native Teema creation while Lovable is the source (docs/adr/0241). Off: while
+# the synchronisation follows Lovable (COMPARE/APPLY, not cut over) a Teema is
+# created in Lovable, because a native one would take the number Lovable gives
+# its next topic and the night would refuse that topic (REFERENCE_TAKEN). The
+# guard lifts by itself at cutover or OFF; this is the owner's explicit lever to
+# lift it earlier (e.g. once Lovable numbers in a range of its own).
+NATIVE_CREATION_WHILE_LOVABLE_IS_SOURCE = env_bool(
+    "JURISTID_NATIVE_CREATION_WHILE_LOVABLE_IS_SOURCE", default=False
+)
+
+# An optional address of the Lovable register, linked from the «Uus teema»
+# explanation while creation happens there (docs/adr/0241). Empty: no link.
+LOVABLE_REGISTER_URL = env("JURISTID_LOVABLE_REGISTER_URL", default="")
+
 # -- Cloudflare Access ------------------------------------------------------
 #
 # The production authenticator. Cloudflare authenticates a person against the
