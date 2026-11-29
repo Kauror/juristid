@@ -10,10 +10,12 @@ that wrote to us" unanswerable.
 
 from __future__ import annotations
 
+import json
+import re
 from typing import Any
 
 from django.contrib.auth.decorators import login_required
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
 
@@ -22,6 +24,30 @@ from app.core.errors import DomainError
 from app.organisations.forms import OrganisationQuickCreateForm
 from app.organisations.models import Organisation
 from app.organisations.services import get_or_create_organisation
+
+#: `target` is the picker's form field name. It becomes an element id, a CSS
+#: selector (`hx-target`), a query value and a JSON value, so only a plain field
+#: name is accepted (audit SEC-09 / WEB-05: a quote in it extended hx-vals).
+TARGET = re.compile(r"[a-z][a-z0-9_]{0,39}")
+UNKNOWN_TARGET = "Tundmatu väli."
+#: The picker's visible label, echoed back; longer is cut, never echoed whole.
+LABEL_MAX = 80
+
+
+def _hx_vals(target: str, label: str, multiple: bool) -> str:
+    """The Salvesta button's hx-vals: real JSON, so a label is one value whatever
+    it holds; the template's autoescape then makes it a safe attribute (SEC-09)."""
+    return json.dumps({"target": target, "label": label, "multiple": "1" if multiple else "0"})
+
+
+def _form_context(form: Any, target: str, label: str, multiple: bool) -> dict[str, Any]:
+    return {
+        "form": form,
+        "target": target,
+        "label": label,
+        "multiple": multiple,
+        "hx_vals": _hx_vals(target, label, multiple),
+    }
 
 
 def _options_context(target: str, selected: Organisation | None, **extra: Any) -> dict[str, Any]:
@@ -44,7 +70,10 @@ def quick_create(request: HttpRequest) -> HttpResponse:
     carries on rather than losing what they had typed.
     """
     target = request.GET.get("target") or request.POST.get("target") or "organisation"
+    if not TARGET.fullmatch(target):
+        return HttpResponseBadRequest(UNKNOWN_TARGET)
     field_label = request.GET.get("label") or request.POST.get("label") or "Organisatsioon"
+    field_label = field_label[:LABEL_MAX]
     multiple = (request.GET.get("multiple") or request.POST.get("multiple") or "") == "1"
 
     if request.method == "GET":
@@ -60,12 +89,7 @@ def quick_create(request: HttpRequest) -> HttpResponse:
         return render(
             request,
             "organisations/partials/quick_create_form.html",
-            {
-                "form": OrganisationQuickCreateForm(),
-                "target": target,
-                "label": field_label,
-                "multiple": multiple,
-            },
+            _form_context(OrganisationQuickCreateForm(), target, field_label, multiple),
         )
 
     form = OrganisationQuickCreateForm(request.POST)
@@ -73,7 +97,7 @@ def quick_create(request: HttpRequest) -> HttpResponse:
         return render(
             request,
             "organisations/partials/quick_create_form.html",
-            {"form": form, "target": target, "label": field_label, "multiple": multiple},
+            _form_context(form, target, field_label, multiple),
             status=400,
         )
 
@@ -94,7 +118,7 @@ def quick_create(request: HttpRequest) -> HttpResponse:
         return render(
             request,
             "organisations/partials/quick_create_form.html",
-            {"form": form, "target": target, "label": field_label, "multiple": multiple},
+            _form_context(form, target, field_label, multiple),
             status=400,
         )
 

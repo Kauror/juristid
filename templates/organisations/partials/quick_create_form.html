@@ -2,6 +2,11 @@
 {% comment %}
 The quick-create panel. Replaces the picker in place and hands it back once the
 institution exists, so nothing else on the surrounding form is disturbed.
+
+`hx_vals` is built with json.dumps in the view and autoescaped here, never
+written as JSON around interpolated values: a quote in the label once added
+keys of its own (audit SEC-09). `target` is a plain field name (the view
+refuses anything else), so it is safe in the id, selector and query.
 {% endcomment %}
 <div class="orgpicker orgpicker--creating" id="orgpicker-{{ target }}">
   <p class="sectionlabel">Uus organisatsioon</p>
@@ -36,7 +41,7 @@ institution exists, so nothing else on the surrounding form is disturbed.
             type="button"
             hx-post="{% url 'organisations:quick_create' %}"
             hx-include="closest .orgpicker"
-            hx-vals='{"target": "{{ target }}", "label": "{{ label }}", "multiple": "{% if multiple %}1{% else %}0{% endif %}"}'
+            hx-vals="{{ hx_vals }}"
             hx-target="#orgpicker-{{ target }}"
             hx-swap="outerHTML">
       Salvesta
