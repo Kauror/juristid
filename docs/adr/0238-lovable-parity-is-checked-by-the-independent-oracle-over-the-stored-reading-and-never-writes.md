@@ -127,3 +127,94 @@ key and read as 0.
 reproduced in shape by `tests/lovable_contract/test_parity_oracle_r99.py`): MATCH 24,816,
 EXPLAINED_DIFFERENCE 6,093, NOT_WRITTEN_BY_CONTRACT 3, MISMATCH 2 — the 2025_205 and 2026_105
 commencements. Report #1 itself stays as recorded.
+
+## Amendment 2026-11-30 (r101): what the oracle compares, and what it can confirm (audit r99, J-15)
+
+The r99 audit (`JURISTID-AUDIT-R99-2026-11-29`, findings INTA-01..05, INTA-07, INTA-10, CODE-04,
+CODE-05) showed the oracle calling some things matched that it could not confirm, leaving
+uncompared some things the contract decides, and ending a whole run on one unreadable value.
+Each correction is restated in the oracle; I-6 still holds (the oracle imports nothing outside
+`app.legacy_import.parity`), the r99 corrections are kept, and nothing is written. No
+migration: the verdict classes and the report columns are unchanged.
+
+1. **An engine-written pairing is never proof (INTA-01).** r99 resolved an owner name over the
+   (source name, person) pairs in the states' owner baselines (`applied["owner"]`). Those are
+   seeded by the import and then rewritten by every applied night, so a wrong pairing the engine
+   learnt would confirm itself (audit mutation M2: MATCH). The oracle now confirms a person only
+   from data a person wrote: a pinned `LovableOwnerAlias`, else exactly one active account whose
+   display name folds to the name (ADR 0220 §3 folding). A name only the baselines pair is
+   **unconfirmed**: an owner who is the paired person, with no former name, is
+   EXPLAINED_DIFFERENCE — never MATCH; another person, or a lost name, is still a MISMATCH; an
+   account that answers to the name but is not the engine's pairing is a MISMATCH.
+   *Effect:* report #1's 998 pair-resolved owners stay non-mismatching but move from MATCH to
+   EXPLAINED (owner and former owner) until their names are pinned as aliases — pinning is how
+   they become verified again (decisions J-15).
+2. **Owners are compared by account (INTA-02).** `observed` reads `owner_id` and `expected` names
+   the person's primary key; a second account with the same display name is another person. The
+   report still stores (reference, field) pairs only.
+3. **«lõpetatud» is compared (INTA-03).** ADR 0213 §10.4 rule 4 decides it: any closure is it.
+   Closed in Juristid (any disposition, any continuation) is MATCH; open is MISMATCH — also when
+   the night holds it as `CLOSURE_REASON_UNKNOWN`, because that is a difference a person must
+   resolve, not one the contract explains. The stage stays not representable (Lovable states
+   none). *Effect over report #1's reading:* lifecycle EXPLAINED −1,823 and MATCH +1,823 (all
+   1,823 were closed in Juristid on 29.11, so no new MISMATCH is expected).
+4. **A blank OneNote link is compared (INTA-04).** The 1,484 links the r98/r99 documents called
+   «non-https» were all **blank** in Lovable (no link), not links of another scheme. Blank in
+   Lovable and no link in Juristid's newest Lovable reference is MATCH; a link Juristid still
+   holds against Lovable's blank (the night's `LINK_REMOVED` hold) is MISMATCH. Only a non-blank,
+   non-https link (`http:`, `onenote:`) is EXPLAINED_DIFFERENCE. *Effect:* onenote_link
+   EXPLAINED −1,484 and MATCH +1,484 (all 1,484 were blank on both sides).
+5. **The green headline says what was compared; a stored report goes stale (INTA-05).** With
+   explained differences the green headline reads «Võrreldud väljad on kooskõlas (selle lugemise
+   järgi); N välja M-st jäi võrdlemata (selgitatud erinevus, ei ole kontrollitud kooskõla)»;
+   «Kogu register on kooskõlas» is shown only when nothing was left uncompared. A stored-reading
+   report is **outdated** when a newer scheduled reading exists (a failed night's too, not only a
+   successful APPLY's) or when its reading is older than 26 h (the nightly job's own staleness,
+   `lovable_sync.STALE_AFTER`) — so the overview is never «ok» once the nights stop. Read from the
+   existing report and run rows; no migration.
+6. **One unreadable value never ends a run (CODE-04).** An impossible day («31.2.2026» in
+   `valja`, «2026-02-31» in any dated column) is no day: a sent statement is held (as the
+   engine's `SENT_VALUE_UNREADABLE`), another column reads as blank. Any other failure on one row
+   makes that Teema alone UNVERIFIED («unreadable: <kind>») and the comparison goes on.
+7. **Five readings the oracle and the engine read differently (CODE-05)** — never reconciled by
+   copying the engine and never by importing it:
+   * (a) «Jõustunud», «Rohkem ei tegele», «rohkem pole tegevusi plaanis» — **decided** (ADR 0213
+     §10.4 rules 2–3: `CLOSURE_BY_STATUS`, compared with case and spacing aside): the oracle now
+     closes with the stated reason (`CLOSING_WORDS`, restated); the stage is compared only for
+     the exact form label. «joustunud» (no diacritic) is no contract spelling: held by the
+     engine, not representable to the oracle. The test runs both side by side.
+   * (b) «12.3.2026.» — **decided**: a closing full stop is set aside exactly as for «ei
+     saatnud.»; the oracle reads the day. «Ei saatnud!», ««ei saatnud»» — **not decided** (which
+     punctuation is «around» the words is LV-03's question): held, listed in `KNOWN_DIVERGENCES`.
+   * (c) «Kindla kuupäevaga» at «ootan jõustumist» — **not decided**: the approval lists adopted
+     stages by the form's labels; the engine's reviewed vocabulary also reads the older label as
+     adopted. A fixed commencement at a non-blank label outside Lovable's form vocabulary is
+     EXPLAINED (not compared), no longer a false MISMATCH.
+   * (d) «Vastutaja puudub» in `vastutaja` (not `uus_vastutaja`) — **not decided**: the engine
+     treats it as a name; the former owner is EXPLAINED, no longer a false MISMATCH.
+   * (e) a repeated commencement row — **decided** (ADR 0213 §10.6: a set by kind, day and scope
+     note): the oracle states it once. A duplicate *in Juristid* is still a difference.
+
+   The open questions are in `_worklogs/overnight-2026-11-29-30/decisions/J-15.md`.
+8. **Independence, stated honestly (INTA-07).** The comparison rules are independent; the
+   **reading** is not entirely. The fresh mode reads Lovable through the synchronisation's own
+   read-only reader (`lovable_source`), so a reader defect (a lost child row, a mis-mapped
+   column) reaches the night and the fresh comparison alike; and the oracle joins a row to a
+   Teema through the state's `source_id`, which the synchronisation writes. Two guards now: I-6
+   extends to `verifier.py` (the oracle package only) and `parity_fresh.py` (the oracle package,
+   `lovable_source` and the models only — never `lovable_sync`, `lovable_reading`,
+   `lovable_pilot`); and `compare` checks identity instead of assuming it — a state whose
+   reference, or whose Teema's reference, is not the row's number is UNVERIFIED («identity
+   mismatch»). A second, independent reader is not built in r101.
+9. **The recorded population is the compared one (INTA-10).** `manage.py lovable_parity` records
+   as eligible every operational topic **and** every Teema a state names — the oracle's own
+   population and the fresh mode's — so a full report reads «eligible = teemad», and a sample can
+   draw a historical Teema.
+
+**Unchanged:** the verdict classes, the 100/150 limits, every hold, the r99 corrections (one link
+per stage link, the trimmed OneNote link, NOT_WRITTEN_BY_CONTRACT on a Teema closed throughout)
+and r100's register-ARCHIVE promotion (ADR 0213 §16: the oracle compares Lovable's fields, not the
+record mode, so a promoted Teema reads exactly as before). Tests:
+`tests/lovable_contract/test_parity_oracle_r101.py`, the extended I-6 in
+`tests/lovable_contract/test_contract_invariants.py`, and `test_parity_oracle_r99.py` (A_PAIR now
+EXPLAINED, commented INTA-01).

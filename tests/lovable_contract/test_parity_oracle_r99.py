@@ -158,9 +158,13 @@ def test_the_reconciliation_leaves_only_the_genuine_differences(db, pilot_on):
         ]
     )
     # A
-    for number in (A_ALIAS, A_PAIR, A_FOLD):
+    for number in (A_ALIAS, A_FOLD):
         assert verdicts[(ref(number), "owner")] == oracle.MATCH, number
         assert verdicts[(ref(number), "former_owner")] == oracle.MATCH, number
+    # r101, INTA-01: a name only the synchronisation's own owner baseline pairs is no longer
+    # confirmed by that pairing — explained (not a match), and still not a difference.
+    assert verdicts[(ref(A_PAIR), "owner")] == oracle.NOT_REPRESENTABLE
+    assert verdicts[(ref(A_PAIR), "former_owner")] == oracle.NOT_REPRESENTABLE
     for number in (A_UNRESOLVED, A_UNASSIGNABLE):
         assert verdicts[(ref(number), "owner")] == oracle.NOT_REPRESENTABLE, number
         assert verdicts[(ref(number), "former_owner")] == oracle.MATCH, number
@@ -174,12 +178,13 @@ def test_the_reconciliation_leaves_only_the_genuine_differences(db, pilot_on):
     assert verdicts[(ref(D_AROUND), "onenote_link")] == oracle.MATCH
 
     # Every verdict, counted: 14 Teemad × 13 fields. Not representable: the two unresolved
-    # owners and the open Teemad' blank opinion request (never opens, never ends).
+    # owners, the open Teemad' blank opinion request (never opens, never ends) and — r101,
+    # INTA-01 — A_PAIR's owner and former owner.
     counts = Counter(verdicts.values())
     opened = COUNT - len(CLOSED)
     assert counts == {
-        oracle.MATCH: COUNT * 13 - 2 - opened - 1 - 4,
-        oracle.NOT_REPRESENTABLE: 2 + opened,
+        oracle.MATCH: COUNT * 13 - 2 - opened - 1 - 4 - 2,
+        oracle.NOT_REPRESENTABLE: 2 + opened + 2,
         oracle.NOT_WRITTEN_CLOSED: 1,
         oracle.DIFFERENT: 4,
     }

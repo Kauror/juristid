@@ -52,6 +52,30 @@ report #1 showed (1,065 of its 1,067 mismatches):
 * **Commencements on a Teema closed before and after the reading are not written by contract**
   (docs/adr/0213 §10.6 and §15): such a difference is `NOT_WRITTEN_CLOSED`, a permitted
   non-write — never MATCH (nothing was verified) and never DIFFERENT.
+
+**Corrections r101 (30.11.2026, ADR 0238 «r101», audit r99 J-15)**:
+
+* **No engine-written pairing is proof** (INTA-01). A name resolves over an alias a person
+  pinned, or exactly one active account whose display name folds to it. A (source name,
+  person) pair carried in a synchronisation state's owner baseline is written by the
+  synchronisation itself; it only *explains* an owner the oracle cannot confirm
+  (`UNCONFIRMED`): never MATCH, and an owner other than the one the pair names is still
+  DIFFERENT.
+* **Owners are compared by account, not by display name** (INTA-02).
+* **«lõpetatud» is compared** (INTA-03, docs/adr/0213 §10.4 rule 4): any closure is it, so
+  closed in Juristid is MATCH and open is DIFFERENT.
+* **A blank OneNote link is compared** (INTA-04): blank in Lovable and none in Juristid is
+  MATCH; a link Juristid still holds is DIFFERENT. Only a non-blank, non-https link is not
+  representable.
+* **Nothing in one row ends the comparison** (CODE-04): an impossible day is unreadable, and a
+  Teema whose row cannot be read is NOT_COMPARED on its own.
+* **Lovable's closing words are read as the contract reads them** (CODE-05 a, docs/adr/0213
+  §10.4 rule 3: case and spacing aside, «rohkem pole tegevusi plaanis» included); a day with a
+  closing full stop is a day (CODE-05 b); a commencement is a set (CODE-05 e, §10.6); a fixed
+  commencement at a label outside Lovable's form vocabulary, and «Vastutaja puudub» in the
+  owner column, are not decided here (`KNOWN_DIVERGENCES`).
+* **Identity is checked, not assumed** (INTA-07): a state whose reference, or whose Teema's
+  reference, is not the row's number is NOT_COMPARED.
 """
 
 from __future__ import annotations
@@ -106,6 +130,17 @@ KNOWN_DIVERGENCES: dict[str, str] = {
     "pending LV-03 (`vocabulary.TREATMENT`).",
     "opinion request, blank or passed": "the approval says a blank or a passed deadline "
     "never *ends* a request (asserted in LC-O1); whether one is *opened* is not compared.",
+    "opinion, punctuation around «ei saatnud»": "«Ei saatnud!», «"
+    "«ei saatnud»» and other punctuation or quotes around the words: the engine strips them "
+    "and reads NOT_SENT; the contract names only «ei saatnud» (a closing full stop and case "
+    "aside). Pending LV-03 (r101 decisions J-15).",
+    "commencement, fixed day at a label outside the form": "«Kindla kuupäevaga» at a "
+    "`hetkeseis` Lovable's form does not offer («ootan jõustumist», …): the engine reads "
+    "«ootan jõustumist» as adopted (KNOWN_DATE); the approval lists adopted stages by the form's "
+    "labels only. Not compared (r101 decisions J-15).",
+    "former owner, «Vastutaja puudub» as the owner": "«Vastutaja puudub» in `vastutaja` "
+    "(not `uus_vastutaja`): the engine treats it as a name; whether Lovable names no one is "
+    "not stated. The former owner is not compared (r101 decisions J-15).",
 }
 #: The other forms of the kind verbs: a sentence starting with one, or naming
 #: one later, is not compared for its kind (`KNOWN_DIVERGENCES`).
@@ -123,9 +158,30 @@ FINISHED: dict[str, tuple[str, str]] = {
     "jõustunud": ("in_force", "COMPLETED"),
     "rohkem ei tegele": ("monitoring_stopped", "MONITORING_STOPPED"),
 }
+#: Lovable's words that close a Teema with a stated reason, compared with case and spacing
+#: set aside (docs/adr/0213 §10.4 rules 2–3, restated: the two finished stages and Koda's own
+#: disposition-only words «rohkem pole tegevusi plaanis»). Only the exact form-stage spelling
+#: also states a stage (`vocabulary.TREATMENT`); any other spelling keeps the stage (CODE-05 a).
+CLOSING_WORDS: dict[str, str] = {
+    "jõustunud": "COMPLETED",
+    "rohkem ei tegele": "MONITORING_STOPPED",
+    "rohkem pole tegevusi plaanis": "MONITORING_STOPPED",
+}
+#: «lõpetatud»: Lovable says finished and states no reason, so any closure is it and an open
+#: Teema is a difference (docs/adr/0213 §10.4 rule 4; INTA-03).
+FINISHED_NO_REASON = "lõpetatud"
+#: The lifecycle a «lõpetatud» row expects: closed, any reason, any continuation.
+ANY_CLOSURE = "ANY_CLOSURE"
 #: The stages at which a fixed commencement day is the law's own day (adopted):
 #: anywhere else it is a plan (approval §1 «Commencement dates»).
 ADOPTED = ("jõustumise ootel", "jõustunud")
+
+
+def closing_reason(status: Any) -> str | None:
+    """The reason Lovable's `hetkeseis` closes a Teema with, if it states one."""
+    return CLOSING_WORDS.get(_text(status).casefold())
+
+
 #: The step-kind rule (approval §1: «the first word; if unclear, Liik määramata»).
 FIRST_WORD_KIND: dict[str, str] = {
     "koostan": "DO",
@@ -168,6 +224,10 @@ def name_fold(value: Any) -> str:
 ASSIGNABLE_ROLES = frozenset({"SPECIALIST", "DEPARTMENT_HEAD"})
 UNRESOLVED = "UNRESOLVED"
 NOT_ASSIGNABLE = "NOT_ASSIGNABLE"
+#: No pinned alias or account answers to the name, but the synchronisation's own owner
+#: baselines pair it with exactly one person (INTA-01): the oracle cannot confirm who the name
+#: is, so an owner that is that person is explained — never MATCH.
+UNCONFIRMED = "UNCONFIRMED"
 
 
 def assignable(user: Any) -> bool:
@@ -181,20 +241,25 @@ def assignable(user: Any) -> bool:
 
 
 class OwnerReference:
-    """Lovable owner name → one Juristid person, from the reviewed reference data alone.
+    """Lovable owner name → one Juristid person, from data a person confirmed.
 
-    Independent of the engine (I-6): it reads the tables the people who review owners
-    write — pinned aliases, the reviewed (source name, person) pair each synchronisation
-    state carries as its owner baseline, the accounts — and restates the rule over them. It
-    never reads a decision, a verdict or a hold, and calls no synchronisation code.
+    Independent of the engine (I-6): it reads the tables people write — pinned aliases and
+    the accounts — and restates the rule over them. It never reads a decision, a verdict or
+    a hold, and calls no synchronisation code.
 
     1. a pinned alias (`LovableOwnerAlias`): that person if active, else no answer;
-    2. the reviewed pairs: a name the pairs map to exactly one person (an operator's
-       ``resolved`` choice and an ``import_held`` pairing are not reviews of who a name is);
-    3. exactly one active account whose display name folds to the same name.
+    2. exactly one active account whose display name folds to the same name.
 
     Two candidates is no answer; a person who may not hold current work is
-    ``NOT_ASSIGNABLE``."""
+    ``NOT_ASSIGNABLE``.
+
+    **The synchronisation's owner baselines are not proof** (r101, INTA-01). The (source
+    name, person) pair each state carries in ``applied["owner"]`` is seeded by the import and
+    then rewritten by every applied night, so a pairing the engine got wrong would confirm
+    itself. A name only those pairs answer (exactly one person; an operator's ``resolved``
+    choice and an ``import_held`` pairing are not pairings of who a name is) is
+    ``UNCONFIRMED`` and names the paired person: `compare` explains an owner who is that
+    person and never calls it a match. Pinning the name as an alias makes it verifiable."""
 
     def __init__(self, states: Iterable[Any]) -> None:
         user_model = apps.get_model("accounts", "User")
@@ -214,19 +279,22 @@ class OwnerReference:
         self.pairs = pairs
 
     def resolve(self, name: str) -> tuple[Any, str]:
-        """``(person, "")``, ``(None, UNRESOLVED)`` or ``(person, NOT_ASSIGNABLE)``."""
+        """``(person, "")``, ``(None, UNRESOLVED)``, ``(person, NOT_ASSIGNABLE)`` or
+        ``(paired person, UNCONFIRMED)`` — the last never a confirmation (INTA-01)."""
         key = name_fold(name)
         if not key:
             return None, UNRESOLVED
         ids: set[str]
         if key in self.aliases:
             ids = {self.aliases[key]}
-        elif key in self.pairs:
-            ids = self.pairs[key]
-            if len(ids) != 1:
-                return None, UNRESOLVED
         else:
             ids = {pk for pk, u in self.users.items() if name_fold(u.display_name) == key}
+            if not ids and len(self.pairs.get(key, ())) == 1:
+                (paired,) = self.pairs[key]
+                person = self.users.get(paired)
+                if person is not None and person.is_active and assignable(person):
+                    return person, UNCONFIRMED
+                return None, UNRESOLVED
         found = [self.users[pk] for pk in ids if pk in self.users and self.users[pk].is_active]
         if len(found) != 1:
             return None, UNRESOLVED
@@ -237,7 +305,16 @@ def _day(value: Any) -> str | None:
     if not value:
         return None
     text = str(value)[:10]
-    return text if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text) else None
+    return text if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text) and _real_day(text) else None
+
+
+def _real_day(text: str) -> bool:
+    """Whether an ISO-shaped day exists on the calendar («2026-02-31» does not: CODE-04)."""
+    try:
+        dt.date.fromisoformat(text)
+    except ValueError:
+        return False
+    return True
 
 
 def step_kind(text: str) -> str:
@@ -263,13 +340,19 @@ def sent_statement(
     forms, contradictions, a future day — `KNOWN_DIVERGENCES`)."""
     words = _text(valja).casefold().rstrip(".")
     stated = _day(valja_kuupaev)
+    if stated is None and _text(valja_kuupaev):
+        return ("HELD", None)  # a sent day that is no day (CODE-04)
     if words == "ei saatnud":
         return ("HELD", None) if stated else ("NOT_SENT", None)
     in_valja = _day(valja)
     if in_valja is None and valja:
-        found = re.fullmatch(r"(\d{1,2})\.(\d{1,2})\.(\d{4})", _text(valja))
+        # d.m.yyyy, and with a closing full stop (CODE-05 b: the full stop is set aside
+        # exactly as it is for «ei saatnud.» above). An impossible day («31.2.2026») is
+        # no day: the statement is unreadable and held (CODE-04), never an error.
+        found = re.fullmatch(r"(\d{1,2})\.(\d{1,2})\.(\d{4})\.?", _text(valja))
         if found:
-            in_valja = f"{found[3]}-{int(found[2]):02d}-{int(found[1]):02d}"
+            written = f"{found[3]}-{int(found[2]):02d}-{int(found[1]):02d}"
+            in_valja = written if _real_day(written) else None
     if stated and in_valja and stated != in_valja:
         return ("HELD", None)
     day = stated or in_valja
@@ -304,8 +387,10 @@ def expected(
             "disposition": "SUPERSEDED",
             "successor": successor_ids[0] if len(successor_ids) == 1 else NOT_REPRESENTABLE,
         }
-    elif status in FINISHED:
-        lifecycle = {"open": False, "disposition": FINISHED[status][1], "successor": None}
+    elif closing_reason(status):
+        lifecycle = {"open": False, "disposition": closing_reason(status), "successor": None}
+    elif status.casefold() == FINISHED_NO_REASON:
+        lifecycle = ANY_CLOSURE
     elif stage is not None:
         lifecycle = {"open": True, "disposition": "", "successor": None}
     else:
@@ -341,10 +426,20 @@ def expected(
     legal_act: Any = (
         [act_treatment[1]] if act_treatment and act_treatment[0] == "MAPPED" else NOT_REPRESENTABLE
     )
-    # Trimmed only: whitespace inside a link is part of it (r99, defect D).
+    # Trimmed only: whitespace inside a link is part of it (r99, defect D). A blank link is a
+    # statement too — Lovable has none — and is compared (r101, INTA-04); only a non-blank link
+    # that is not https cannot be represented.
     link = str(row.get("onenote_link") or "").strip()
-    onenote: Any = link if link.startswith("https://") else NOT_REPRESENTABLE
+    onenote: Any = link if not link or link.startswith("https://") else NOT_REPRESENTABLE
 
+    # Whether the oracle can read the stage the commencement kind depends on: a form stage,
+    # a closing word or «lõpetatud». Any other label is outside the vocabulary snapshot.
+    stage_known = (
+        not status
+        or stage_treatment is not None
+        or closing_reason(status) is not None
+        or status.casefold() == FINISHED_NO_REASON
+    )
     stated: Any = []
     for item in commencements:
         liik = _text(item.get("liik"))
@@ -352,6 +447,11 @@ def expected(
         day = _day(item.get("kuupaev"))
         if liik.startswith("Üldises"):
             stated.append(("MatterEffectiveDate", "GENERAL_ORDER", None, note))
+        elif liik.startswith("Kindla") and not stage_known:
+            # Known or planned depends on a stage the oracle cannot read (CODE-05 c,
+            # `KNOWN_DIVERGENCES`): stated, never compared.
+            stated = NOT_REPRESENTABLE
+            break
         elif liik.startswith("Kindla") and status in ADOPTED:
             stated.append(("MatterEffectiveDate", "KNOWN_DATE", day, note))
         elif liik.startswith("Kindla"):
@@ -366,11 +466,19 @@ def expected(
     owner_name = _text(row.get("uus_vastutaja")) or _text(row.get("vastutaja"))
     # «Vastutaja puudub» as the new owner: Lovable names no one.
     named = "" if owner_name.casefold().rstrip(".") == "vastutaja puudub" else owner_name
+    if isinstance(stated, list):
+        # A set compared by (kind, day, scope note): a row Lovable repeats is one
+        # commencement (docs/adr/0213 §10.6; CODE-05 e).
+        stated = list(dict.fromkeys(stated))
+    former: Any = named
+    if not _text(row.get("uus_vastutaja")) and not named and owner_name:
+        # CODE-05 d: «Vastutaja puudub» as `vastutaja` is not decided (`KNOWN_DIVERGENCES`).
+        former = NOT_REPRESENTABLE
     return {
         "title": _text(row.get("teema")),
         "owner": owner_name,
         # Restated against the users in `compare`, beside the owner.
-        "former_owner": named,
+        "former_owner": former,
         "lifecycle": lifecycle,
         "stage": stage if stage is not None else NOT_REPRESENTABLE,
         "step": step,
@@ -432,7 +540,8 @@ def observed(matter: Any, *, exclude_dates: Iterable[Any] = ()) -> dict[str, Any
     ]
     return {
         "title": _text(matter.title),
-        "owner": matter.owner.display_name if matter.owner_id else None,
+        # The account, not its display name: a namesake is another person (INTA-02).
+        "owner": str(matter.owner_id) if matter.owner_id else None,
         "former_owner": _text(matter.former_owner_name),
         "lifecycle": {
             "open": bool(matter.is_open),
@@ -567,83 +676,156 @@ def compare(
                 why = "no synchronisation state"
             out.append(Comparison(reference, "*", NOT_COMPARED, why, None))
             continue
-        successors = sorted(
-            matter_of.get(link["next_topic_id"], NOT_REPRESENTABLE)
-            for link in lovable.stage_links
-            if link["prev_topic_id"] == source
-        )
-        want = expected(
-            row,
-            commencements=sorted(
-                (c for c in lovable.commencements if c["topic_id"] == source),
-                key=lambda c: c["position"],
-            ),
-            successor_ids=successors,
-            today=today,
-        )
-        if NOT_REPRESENTABLE in successors and isinstance(want["lifecycle"], dict):
-            want["lifecycle"] = NOT_REPRESENTABLE
-        have = observed(state.matter, exclude_dates=exclude_dates)
-        person, why = owners.resolve(want["former_owner"])
-        if person is None or why:
-            want["owner"] = NOT_REPRESENTABLE
-            # A named owner no assignable person answers to is kept as a name, open or
-            # closed (owner decision 14.11.2026); no one named, nothing kept.
-        else:
-            want["owner"] = person.display_name
-            want["former_owner"] = ""
-        held: set[str] = set()
-        if (
-            isinstance(want["lifecycle"], dict)
-            and not want["lifecycle"]["open"]
-            and have["lifecycle"]["open"]
-            and any(juristid_only_work(state.matter).values())
+        matter_reference = f"{state.matter.reference_year}_{state.matter.reference_number}"
+        if reference not in (state.reference, matter_reference) or (
+            state.reference != matter_reference
         ):
-            recorded = recorded_holds(state)
-            if "stage" in recorded:
-                # Held, as recorded: only what a recorded hold explains is HELD.
-                # A step or request with no hold of its own must still read as
-                # Lovable states it for the open Teema — a wrong write during
-                # the hold is DIFFERENT, never swallowed.
-                held = {name for name, fields in HOLD_EXPLAINS.items() if set(fields) & recorded}
-                as_open = expected(
+            # The id joins the row to a state, but the numbers disagree (INTA-07): an identity
+            # the oracle cannot confirm is not compared — never a silent match.
+            out.append(Comparison(reference, "*", NOT_COMPARED, "identity mismatch", None))
+            continue
+        try:
+            out.extend(
+                _compare_one(
+                    reference,
+                    source,
                     row,
-                    commencements=[],
-                    successor_ids=[],
+                    state,
+                    lovable=lovable,
+                    owners=owners,
+                    matter_of=matter_of,
                     today=today,
-                    assume_open=True,
+                    exclude_dates=exclude_dates,
+                    closed_by=closed_by,
                 )
-                for name in ("step", "opinion_request"):
-                    if name not in held:
-                        want[name] = as_open[name]
-            else:
-                have["lifecycle"] = {**have["lifecycle"], "hold": "held without a recorded hold"}
-        elif not (isinstance(want["lifecycle"], dict) and want["lifecycle"]["open"]):
-            # A closed Teema has no current step and no open request (approval §1).
-            want["step"], want["opinion_request"] = None, None
-        step = want["step"]
-        if isinstance(step, dict) and step["kind"] == NOT_REPRESENTABLE:
-            # Text and day are still compared; only the kind is not (KNOWN_DIVERGENCES).
-            want["step"] = {k: v for k, v in step.items() if k != "kind"}
-            if isinstance(have["step"], dict):
-                have["step"] = {k: v for k, v in have["step"].items() if k != "kind"}
-        matter = state.matter
-        closed_throughout = not matter.is_open and (
-            matter.closed_at is None or (closed_by is not None and matter.closed_at <= closed_by)
-        )
-        for name, value in want.items():
-            if name in held:
-                verdict = HELD
-            elif value == NOT_REPRESENTABLE:
-                verdict = NOT_REPRESENTABLE
-            elif value == have[name]:
-                verdict = MATCH
-            elif name in CLOSED_NOT_WRITTEN and closed_throughout:
-                verdict = NOT_WRITTEN_CLOSED
-            else:
-                verdict = DIFFERENT
-            out.append(Comparison(reference, name, verdict, value, have[name]))
+            )
+        except (ValueError, TypeError, KeyError, AttributeError) as error:
+            # One unreadable row never ends the comparison (CODE-04): that Teema alone is
+            # not compared, by name, and every other Teema still is.
+            out.append(
+                Comparison(
+                    reference, "*", NOT_COMPARED, f"unreadable: {type(error).__name__}", None
+                )
+            )
     return out
+
+
+def _compare_one(
+    reference: str,
+    source: str,
+    row: Mapping[str, Any],
+    state: Any,
+    *,
+    lovable: Any,
+    owners: OwnerReference,
+    matter_of: dict[str, str],
+    today: dt.date,
+    exclude_dates: Iterable[Any],
+    closed_by: dt.datetime | None,
+) -> list[Comparison]:
+    """One Teema's fields, Lovable against Juristid (`compare`)."""
+    successors = sorted(
+        matter_of.get(link["next_topic_id"], NOT_REPRESENTABLE)
+        for link in lovable.stage_links
+        if link["prev_topic_id"] == source
+    )
+    want = expected(
+        row,
+        commencements=sorted(
+            (c for c in lovable.commencements if c["topic_id"] == source),
+            key=lambda c: c["position"],
+        ),
+        successor_ids=successors,
+        today=today,
+    )
+    if NOT_REPRESENTABLE in successors and isinstance(want["lifecycle"], dict):
+        want["lifecycle"] = NOT_REPRESENTABLE
+    have = observed(state.matter, exclude_dates=exclude_dates)
+    if want["former_owner"] == NOT_REPRESENTABLE:
+        want["owner"] = NOT_REPRESENTABLE
+    else:
+        _expect_owner(want, have, owners)
+    if want["lifecycle"] == ANY_CLOSURE:
+        # «lõpetatud»: any closure is it; open is a difference (INTA-03).
+        want["lifecycle"] = (
+            dict(have["lifecycle"])
+            if not have["lifecycle"]["open"]
+            else {"open": False, "disposition": ANY_CLOSURE, "successor": None}
+        )
+    held: set[str] = set()
+    if (
+        isinstance(want["lifecycle"], dict)
+        and not want["lifecycle"]["open"]
+        and want["lifecycle"]["disposition"] != ANY_CLOSURE
+        and have["lifecycle"]["open"]
+        and any(juristid_only_work(state.matter).values())
+    ):
+        recorded = recorded_holds(state)
+        if "stage" in recorded:
+            # Held, as recorded: only what a recorded hold explains is HELD.
+            # A step or request with no hold of its own must still read as
+            # Lovable states it for the open Teema — a wrong write during
+            # the hold is DIFFERENT, never swallowed.
+            held = {name for name, fields in HOLD_EXPLAINS.items() if set(fields) & recorded}
+            as_open = expected(
+                row,
+                commencements=[],
+                successor_ids=[],
+                today=today,
+                assume_open=True,
+            )
+            for name in ("step", "opinion_request"):
+                if name not in held:
+                    want[name] = as_open[name]
+        else:
+            have["lifecycle"] = {**have["lifecycle"], "hold": "held without a recorded hold"}
+    elif not (isinstance(want["lifecycle"], dict) and want["lifecycle"]["open"]):
+        # A closed Teema has no current step and no open request (approval §1).
+        want["step"], want["opinion_request"] = None, None
+    step = want["step"]
+    if isinstance(step, dict) and step["kind"] == NOT_REPRESENTABLE:
+        # Text and day are still compared; only the kind is not (KNOWN_DIVERGENCES).
+        want["step"] = {k: v for k, v in step.items() if k != "kind"}
+        if isinstance(have["step"], dict):
+            have["step"] = {k: v for k, v in have["step"].items() if k != "kind"}
+    matter = state.matter
+    closed_throughout = not matter.is_open and (
+        matter.closed_at is None or (closed_by is not None and matter.closed_at <= closed_by)
+    )
+    out: list[Comparison] = []
+    for name, value in want.items():
+        if name in held:
+            verdict = HELD
+        elif value == NOT_REPRESENTABLE:
+            verdict = NOT_REPRESENTABLE
+        elif value == have[name]:
+            verdict = MATCH
+        elif name in CLOSED_NOT_WRITTEN and closed_throughout:
+            verdict = NOT_WRITTEN_CLOSED
+        else:
+            verdict = DIFFERENT
+        out.append(Comparison(reference, name, verdict, value, have[name]))
+    return out
+
+
+def _expect_owner(want: dict[str, Any], have: dict[str, Any], owners: OwnerReference) -> None:
+    """The owner and the former owner's name Lovable's owner name asks for, by account.
+
+    * a person a pinned alias or an account confirms: that account, and no former name;
+    * no assignable person answers: no owner is stated and the name is kept as the former
+      owner, open or closed (owner decision 14.11.2026); no one named, nothing kept;
+    * only the synchronisation's own pairing answers (`UNCONFIRMED`, INTA-01): an owner who is
+      the paired person, with no former name, is explained — not a match, the oracle cannot
+      confirm who the name is; anything else is read as «no one answers», so another person,
+      or a lost name, is still a difference."""
+    name = want["former_owner"]
+    person, why = owners.resolve(name)
+    if person is not None and not why:
+        want["owner"], want["former_owner"] = str(person.pk), ""
+        return
+    want["owner"] = NOT_REPRESENTABLE
+    if why == UNCONFIRMED and have["owner"] == str(person.pk) and not have["former_owner"]:
+        want["former_owner"] = NOT_REPRESENTABLE
 
 
 def differences(lovable: Any, **kw: Any) -> list[Comparison]:
