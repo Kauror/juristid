@@ -2140,18 +2140,18 @@ DEPT_HEAD_CLIPS = (
 )
 
 
-def test_the_department_head_restored_layout(page, base_url):
+@pytest.mark.parametrize(("name", "selector"), DEPT_HEAD_CLIPS)
+def test_the_department_head_restored_layout(page, base_url, name, selector):
     signed_in(page, base_url, OSAKOND_PINNED, persona=HEAD)
     assert page.locator("section.wo").count() == 0
-    for name, selector in DEPT_HEAD_CLIPS:
-        compare(name, capture(page, name, clip_to=selector))
+    compare(name, capture(page, name, clip_to=selector))
 
 
-def test_light_department_head_restored_layout(page, base_url):
+@pytest.mark.parametrize(("name", "selector"), DEPT_HEAD_CLIPS)
+def test_light_department_head_restored_layout(page, base_url, name, selector):
     signed_in(in_light(page), base_url, OSAKOND_PINNED, persona=HEAD)
     assert page.locator("section.wo").count() == 0
-    for name, selector in DEPT_HEAD_CLIPS:
-        compare(f"hele-{name}", light_capture(page, f"hele-{name}", rules=name, clip_to=selector))
+    compare(f"hele-{name}", light_capture(page, f"hele-{name}", rules=name, clip_to=selector))
 
 
 def test_light_register(page, base_url):
