@@ -531,6 +531,10 @@ class Record:
     detail: str = ""
     #: The source's own page or document, for an incoming item.
     source_url: str = ""
+    #: The source row's own identity (a register finding's id), when ``day`` +
+    #: ``what`` cannot tell two records apart: a letter and its annex can share a
+    #: title on one day (R99-QA-01).
+    ref: str = ""
 
 
 @dataclass

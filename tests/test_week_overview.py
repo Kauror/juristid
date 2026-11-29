@@ -532,6 +532,16 @@ def test_the_department_overview_exists_for_the_head_only(
     assert "Selle nädala ülevaade" not in body
 
 
+def test_the_heads_seven_day_line_says_one_deadline_in_the_singular(
+    client, department_head, specialist
+) -> None:
+    """r99 QA: «1 tähtaega · 1 ülevaatust» was the plural form for one."""
+    step(a_matter(specialist), specialist, day=timezone.localdate() + dt.timedelta(days=2))
+    client.force_login(department_head)
+    body = client.get(reverse("matters:department")).content.decode()
+    assert "Järgmised 7 päeva: 1 tähtaeg · 0 ülevaatust" in body
+
+
 def test_the_overview_renders_and_never_writes(client, specialist) -> None:
     a_matter(specialist)
     client.force_login(specialist)
@@ -818,3 +828,74 @@ def test_department_monitoring_reads_distinct_findings_of_every_teema_the_head_m
     client.force_login(specialist)
     url = wo.records_url(wo.MONITORING_PREFIX + "registrid", ctx.week.start, department=True)
     assert client.get(url).status_code == 403
+
+
+def test_two_same_titled_register_documents_on_one_teema_on_one_day_are_two_records(
+    department_head, specialist
+) -> None:
+    """R99-QA-01: a letter and its annex can share a title on one day; the key is the finding's."""
+    from app.register_watch.models import TargetOrigin, WatchFinding, WatchSource, WatchTarget
+
+    today = timezone.localdate()
+    matter = a_matter(specialist, "Kiri ja lisa")
+    target = WatchTarget.objects.create(
+        matter=matter,
+        source=WatchSource.ADR_MKM,
+        identifier="kiri-ja-lisa",
+        origin=TargetOrigin.PHRASE,
+    )
+    found = [
+        WatchFinding.objects.create(
+            target=target,
+            matter=matter,
+            external_id=external_id,
+            title="Eelnõu kooskõlastamine",
+            url=f"https://adr.example.invalid/document.html?id={external_id}",
+        )
+        for external_id in ("101", "102")
+    ]
+    ctx = ctx_of(specialist, today, wo.DEPARTMENT, department_head)
+    listed = wo.records(ctx, wo.MONITORING_PREFIX + "registrid", ctx.week.counted)
+    keys = [r.key for r in listed if r.matter.pk == matter.pk]
+    assert sorted(keys) == sorted(
+        f"registrid:{matter.pk}:{today}:finding:{finding.pk}" for finding in found
+    )
+    assert len({r.key for r in listed}) == len(listed)  # every record its own identity
+
+
+def test_a_figure_is_spoken_in_estonian_whatever_its_count() -> None:
+    """r99 QA: «Tehtud: andmed puuduvad tegevust» and «Tegemata: 1 tegevust» were read out."""
+    from app.matters.my_statistics import Cell, Coverage
+
+    def spoken(coverage: Coverage, n: int | None, unit: str = "tegevust") -> str:
+        return wo.WeekFigure("k", "Tegemata", Cell(coverage, n), unit=unit).accessible
+
+    assert spoken(Coverage.VERIFIED, 1) == "Tegemata: 1 tegevus"
+    assert spoken(Coverage.VERIFIED, 0) == "Tegemata: 0 tegevust"
+    assert spoken(Coverage.VERIFIED, 2, "jõustumist") == "Tegemata: 2 jõustumist"
+    assert spoken(Coverage.VERIFIED, 1, "jõustumist") == "Tegemata: 1 jõustumine"
+    assert spoken(Coverage.PARTIAL, 1, "arvamust") == "Tegemata: vähemalt 1 arvamus"
+    assert spoken(Coverage.PARTIAL, 3, "arvamust") == "Tegemata: vähemalt 3 arvamust"
+    assert spoken(Coverage.UNKNOWN, None) == "Tegemata: andmed puuduvad"
+    assert spoken(Coverage.PARTIAL, 0) == "Tegemata: andmed puuduvad"
+
+
+def test_an_unknown_figure_is_text_not_a_link_to_a_page_that_reads_zero() -> None:
+    """r99 QA99-05: «—» opened a records page saying «0 / Sellel perioodil kirjeid pole»."""
+    from django.template.loader import render_to_string
+
+    from app.matters.my_statistics import Cell, Coverage
+
+    url = "/minu-asjad/nadal/?naitaja=tehtud"
+    unknown = wo.WeekFigure("tehtud", "Tehtud", Cell(Coverage.UNKNOWN, None), url, unit="tegevust")
+    nothing_at_least = wo.WeekFigure("s", "Saadetud", Cell(Coverage.PARTIAL, 0), url)
+    known = wo.WeekFigure("t", "Tegemata", Cell(Coverage.VERIFIED, 0), url, unit="tegevust")
+    lower_bound = wo.WeekFigure("s", "Saadetud", Cell(Coverage.PARTIAL, 2), url)
+    assert (unknown.link, nothing_at_least.link) == ("", "")
+    assert known.link == url and lower_bound.link == url  # a real 0 and «≥ 2» still open their rows
+
+    html = render_to_string("matters/partials/week_figures.html", {"figures": [unknown, known]})
+    assert html.count("<a ") == 1 and f'href="{url}"' in html
+    # The plain variant names itself in text a screen reader reads (QA99-08).
+    assert '<span class="visually-hidden">Tehtud: andmed puuduvad</span>' in html
+    assert "<span aria-label=" not in html

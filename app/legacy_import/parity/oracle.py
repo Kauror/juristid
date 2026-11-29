@@ -19,7 +19,7 @@ What it compares (approval §1 «Lovable-owned fields»): title, owner, lifecycl
 kind), the opinion outcome (sent on a day / «ei saatnud»), the open opinion
 request, Koja ettepanek, received date, legal act, OneNote link and the
 commencements Lovable states — and the former owner's name (owner decision
-14.11.2026): Lovable's owner name when no one active in Juristid answers to it,
+14.11.2026): Lovable's owner name when no active, assignable person answers to it,
 otherwise empty. A value Juristid cannot represent is reported as
 NOT_REPRESENTABLE, never as a difference (approval §4).
 
@@ -38,12 +38,27 @@ recorded hold»). HELD counts as a difference
 (`differences`): «no differences» means no held Teema either. The work is read
 here from the rows themselves, restated from the decision — not the engine's
 `juristid_only_work`.
+
+**Corrections r99 (29.11.2026, ADR 0238 «r99»)** — the four oracle defects stored-snapshot
+report #1 showed (1,065 of its 1,067 mismatches):
+
+* **Owners resolve over the reviewed reference data** (`OwnerReference`), restated here, not
+  borrowed from the engine: a pinned alias (`LovableOwnerAlias`), then the reviewed pairs the
+  synchronisation states carry, then a display name — folded for case, repeated spaces and
+  õäöüšž (docs/adr/0220 §3) — and only an active, assignable person is an answer. The
+  former owner's name is expected only when no such person answers.
+* **A stage link is one link**, however many bundles carry it (`verifier.view_from_snapshot`).
+* **The OneNote link is compared trimmed only**: inner whitespace is part of a link.
+* **Commencements on a Teema closed before and after the reading are not written by contract**
+  (docs/adr/0213 §10.6 and §15): such a difference is `NOT_WRITTEN_CLOSED`, a permitted
+  non-write — never MATCH (nothing was verified) and never DIFFERENT.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 import re
+import unicodedata
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -63,6 +78,15 @@ LOCAL_WORK_HOLD = "LOCAL_WORK_AT_CLOSURE"
 #: deleted Teema or no Lovable row. Always a failure — parity over nothing is no
 #: evidence (`differences` returns it).
 NOT_COMPARED = "NOT_COMPARED"
+
+#: A difference the approved contract permits because the field is not written on a Teema
+#: closed before and after the reading (docs/adr/0213 §10.6, §15). Not a match — nothing was
+#: verified — and not a difference: the night was right not to write it.
+NOT_WRITTEN_CLOSED = "NOT_WRITTEN_CLOSED"
+#: The compared fields that contract leaves unwritten on such a Teema. Restated, not imported
+#: (the engine's list also names the step and the request, which the oracle already expects
+#: empty on a closed Teema).
+CLOSED_NOT_WRITTEN = ("commencements",)
 
 #: Where the oracle deliberately does not decide, because the approved contract
 #: does not state the rule and the engine's choice is its own. These values are
@@ -127,6 +151,86 @@ class Comparison:
 
 def _text(value: Any) -> str:
     return " ".join(str(value or "").split())
+
+
+#: The owner-name folding the alias contract states (docs/adr/0220 §3): case, repeated spaces
+#: and õäöüšž are ignored — no other diacritic, so the oracle treats as one name exactly the
+#: spellings the contract says are one name.
+_FOLD = str.maketrans("õäöüšž", "oaousz")
+
+
+def name_fold(value: Any) -> str:
+    return _text(unicodedata.normalize("NFC", str(value or ""))).casefold().translate(_FOLD)
+
+
+#: The roles that may hold current work, restated from the accounts rule: a specialist or a
+#: department head, active, neither staff nor superuser.
+ASSIGNABLE_ROLES = frozenset({"SPECIALIST", "DEPARTMENT_HEAD"})
+UNRESOLVED = "UNRESOLVED"
+NOT_ASSIGNABLE = "NOT_ASSIGNABLE"
+
+
+def assignable(user: Any) -> bool:
+    return bool(
+        user is not None
+        and getattr(user, "is_active", False)
+        and not getattr(user, "is_staff", False)
+        and not getattr(user, "is_superuser", False)
+        and str(getattr(user, "role", "") or "") in ASSIGNABLE_ROLES
+    )
+
+
+class OwnerReference:
+    """Lovable owner name → one Juristid person, from the reviewed reference data alone.
+
+    Independent of the engine (I-6): it reads the tables the people who review owners
+    write — pinned aliases, the reviewed (source name, person) pair each synchronisation
+    state carries as its owner baseline, the accounts — and restates the rule over them. It
+    never reads a decision, a verdict or a hold, and calls no synchronisation code.
+
+    1. a pinned alias (`LovableOwnerAlias`): that person if active, else no answer;
+    2. the reviewed pairs: a name the pairs map to exactly one person (an operator's
+       ``resolved`` choice and an ``import_held`` pairing are not reviews of who a name is);
+    3. exactly one active account whose display name folds to the same name.
+
+    Two candidates is no answer; a person who may not hold current work is
+    ``NOT_ASSIGNABLE``."""
+
+    def __init__(self, states: Iterable[Any]) -> None:
+        user_model = apps.get_model("accounts", "User")
+        alias_model = apps.get_model("legacy_import", "LovableOwnerAlias")
+        self.users = {str(u.pk): u for u in user_model.objects.all()}
+        self.aliases = {
+            name_fold(name): str(user_id)
+            for name, user_id in alias_model.objects.values_list("name", "user_id")
+        }
+        pairs: dict[str, set[str]] = {}
+        for state in states:
+            owner = (state.applied or {}).get("owner") or {}
+            if owner.get("resolved") or owner.get("import_held"):
+                continue
+            if owner.get("source") and owner.get("target") not in (None, "?"):
+                pairs.setdefault(name_fold(owner["source"]), set()).add(str(owner["target"]))
+        self.pairs = pairs
+
+    def resolve(self, name: str) -> tuple[Any, str]:
+        """``(person, "")``, ``(None, UNRESOLVED)`` or ``(person, NOT_ASSIGNABLE)``."""
+        key = name_fold(name)
+        if not key:
+            return None, UNRESOLVED
+        ids: set[str]
+        if key in self.aliases:
+            ids = {self.aliases[key]}
+        elif key in self.pairs:
+            ids = self.pairs[key]
+            if len(ids) != 1:
+                return None, UNRESOLVED
+        else:
+            ids = {pk for pk, u in self.users.items() if name_fold(u.display_name) == key}
+        found = [self.users[pk] for pk in ids if pk in self.users and self.users[pk].is_active]
+        if len(found) != 1:
+            return None, UNRESOLVED
+        return (found[0], "") if assignable(found[0]) else (found[0], NOT_ASSIGNABLE)
 
 
 def _day(value: Any) -> str | None:
@@ -237,7 +341,8 @@ def expected(
     legal_act: Any = (
         [act_treatment[1]] if act_treatment and act_treatment[0] == "MAPPED" else NOT_REPRESENTABLE
     )
-    link = _text(row.get("onenote_link"))
+    # Trimmed only: whitespace inside a link is part of it (r99, defect D).
+    link = str(row.get("onenote_link") or "").strip()
     onenote: Any = link if link.startswith("https://") else NOT_REPRESENTABLE
 
     stated: Any = []
@@ -409,6 +514,7 @@ def compare(
     today: dt.date,
     references: Iterable[str] | None = None,
     exclude_dates: Iterable[Any] = (),
+    closed_by: dt.datetime | None = None,
 ) -> list[Comparison]:
     """Every Lovable-owned field of every synchronised Teema, Lovable against Juristid.
 
@@ -420,10 +526,19 @@ def compare(
     every operational topic Lovable lists plus every Teema a synchronisation
     state names. Each yields its fields, or one `NOT_COMPARED` row when its
     state was dropped, its Teema deleted or its Lovable row is gone — never
-    nothing (P2-1: parity over a vanished Teema is no evidence)."""
+    nothing (P2-1: parity over a vanished Teema is no evidence).
+
+    ``closed_by``: when the compared reading was taken (default: the view's ``taken_at``). A
+    Teema closed in Juristid before it — or with no closing time, closed since its import —
+    and still closed was closed before and after that night, so a commencement difference on
+    it is `NOT_WRITTEN_CLOSED`. Without a reading time only a Teema with no closing time is."""
+    if closed_by is None:
+        # Read off the instance itself: a live source (the contract fake) records any unknown
+        # attribute asked of it as an attempted call (LC-R1), so it is never asked.
+        closed_by = getattr(lovable, "__dict__", {}).get("taken_at")
     state_model = apps.get_model("legacy_import", "LovableSyncState")
-    user_model = apps.get_model("accounts", "User")
     all_states = list(state_model.objects.select_related("matter"))
+    owners = OwnerReference(all_states)
     states = {str(s.source_id): s for s in all_states if s.matter.deleted_at is None}
     by_reference = {s.reference for s in all_states}
     deleted = {
@@ -469,17 +584,13 @@ def compare(
         if NOT_REPRESENTABLE in successors and isinstance(want["lifecycle"], dict):
             want["lifecycle"] = NOT_REPRESENTABLE
         have = observed(state.matter, exclude_dates=exclude_dates)
-        owners = [
-            u
-            for u in user_model.objects.filter(is_active=True)
-            if _text(u.display_name).casefold() == want["owner"].casefold()
-        ]
-        if len(owners) != 1:
+        person, why = owners.resolve(want["former_owner"])
+        if person is None or why:
             want["owner"] = NOT_REPRESENTABLE
-            # A named owner with no account is kept as a name, open or closed
-            # (owner decision 14.11.2026); no one named, nothing kept.
+            # A named owner no assignable person answers to is kept as a name, open or
+            # closed (owner decision 14.11.2026); no one named, nothing kept.
         else:
-            want["owner"] = owners[0].display_name
+            want["owner"] = person.display_name
             want["former_owner"] = ""
         held: set[str] = set()
         if (
@@ -516,13 +627,21 @@ def compare(
             want["step"] = {k: v for k, v in step.items() if k != "kind"}
             if isinstance(have["step"], dict):
                 have["step"] = {k: v for k, v in have["step"].items() if k != "kind"}
+        matter = state.matter
+        closed_throughout = not matter.is_open and (
+            matter.closed_at is None or (closed_by is not None and matter.closed_at <= closed_by)
+        )
         for name, value in want.items():
             if name in held:
                 verdict = HELD
             elif value == NOT_REPRESENTABLE:
                 verdict = NOT_REPRESENTABLE
+            elif value == have[name]:
+                verdict = MATCH
+            elif name in CLOSED_NOT_WRITTEN and closed_throughout:
+                verdict = NOT_WRITTEN_CLOSED
             else:
-                verdict = MATCH if value == have[name] else DIFFERENT
+                verdict = DIFFERENT
             out.append(Comparison(reference, name, verdict, value, have[name]))
     return out
 

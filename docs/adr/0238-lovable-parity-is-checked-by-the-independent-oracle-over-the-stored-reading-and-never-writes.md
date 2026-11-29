@@ -68,3 +68,62 @@ listed discrepancy links to the existing differences page (and, for a hold, the 
 to the Teema only for a reader who may already open it. Nothing resolves itself and nothing is
 written to Lovable.
 
+
+## Amendment 2026-11-29 (r99): the oracle corrections from stored-snapshot report #1
+
+Report #1 (29.11, reading `149451ef8905…`, 30,914 comparisons) listed 1,067 mismatches; the
+diagnosis (`_worklogs/release-98/R98-PARITY-DIAGNOSIS.md`) found 1,065 to be the oracle's own and
+2 genuine. Four corrections, each restated in the oracle (I-6 still holds: `oracle.py` imports
+nothing outside `app.legacy_import.parity`):
+
+1. **Owners (998).** The oracle matched only an active account with an equal casefolded display
+   name, so a name the reviewed import pairs resolve read as unresolved and the former name was
+   expected. It now resolves over the reviewed reference data itself (`oracle.OwnerReference`):
+   a pinned `LovableOwnerAlias` (that person, if active), else the reviewed (source name, person)
+   pairs carried in each synchronisation state's owner baseline (`applied["owner"]`; an
+   operator's `resolved` choice and an `import_held` pairing are not reviews of who a name is),
+   else exactly one active account whose display name folds to the same name — folding case,
+   repeated spaces and õäöüšž only, as ADR 0220 §3 states. Two candidates is no answer; a person
+   who may not hold current work (not a specialist or department head, staff, superuser) is no
+   answer. The former owner's name is expected only when there is no answer.
+
+   **Why this is not the planner's verdict.** The engine's `OwnerResolver` is *not* reused: the
+   oracle reads the same reference tables (aliases, owner baselines, accounts) — the data people
+   reviewed — and restates the rule over them. It never reads a decision, an outcome, a hold or
+   the planner's answer, so an engine that resolves a name wrongly, or keeps a former name for a
+   name that resolves, is still a difference (tested). Limitation, stated: an owner baseline is
+   written by the import's reviewed people map and then by each applied night, so a pairing the
+   engine itself applied becomes reference data for later readings; the oracle checks the
+   current reading against it, not the history of how a pair arose.
+2. **Stage links (63).** A link joins two Teemad, so the stored reading carries it in both
+   bundles; `verifier.view_from_snapshot` read it twice and every successor looked like two.
+   Identical (prev, next) pairs are now one link; a distinct second successor is still a second
+   link and the lifecycle still a difference (tested).
+3. **OneNote link (1).** Compared trimmed only (`str.strip()`, as the engine stores it); inner
+   whitespace is part of a link, so a link whose inner spacing differs is still a difference.
+4. **Commencements on a closed Teema (3).** By contract (ADR 0213 §10.6, as amended by §15 on
+   29.11) commencements are not written on a Teema that is closed **before and after** the
+   night. The oracle restates that from Juristid's rows: the Teema is closed now, and closed
+   before the compared reading was taken (`closed_at` ≤ the reading's `taken_at` — in fresh mode
+   the stored reading's — or no `closed_at`: closed since its import). A commencement
+   difference there is the new verdict **`NOT_WRITTEN_CLOSED`** (verifier class
+   **`NOT_WRITTEN_BY_CONTRACT`**): a permitted non-write, neither MATCH (nothing was verified)
+   nor MISMATCH. A Teema reopened that night is open and compared — the two genuine
+   differences (2025_205, 2026_105) stay MISMATCH until the corrected night writes them — and a
+   Teema the night closed is compared too (its commencements are written before the closure).
+
+**Verdicts are now five kinds kept apart:** verified MATCH; EXPLAINED_DIFFERENCE (not
+representable) and UNVERIFIED (not compared); NOT_WRITTEN_BY_CONTRACT; HELD; MISMATCH.
+`NOT_WRITTEN_BY_CONTRACT` is not a failure (`Report.clean` ignores it, as it ignores
+EXPLAINED_DIFFERENCE) but it is never silent: the command prints each (reference, field) pair,
+the Haldus → Lovable panel shows its count and an explanation, and a green headline names it.
+
+**Storage: no migration.** `LovableParityReport` keeps verdict counts in its existing `counts`
+JSON (no choices on any column), so the new class is one more key there; like
+EXPLAINED_DIFFERENCE its pairs are printed, not stored. Reports recorded before r99 have no such
+key and read as 0.
+
+**Expected over report #1's reading** (the isolated diagnostic `parity-corrected-diag.py`,
+reproduced in shape by `tests/lovable_contract/test_parity_oracle_r99.py`): MATCH 24,816,
+EXPLAINED_DIFFERENCE 6,093, NOT_WRITTEN_BY_CONTRACT 3, MISMATCH 2 — the 2025_205 and 2026_105
+commencements. Report #1 itself stays as recorded.

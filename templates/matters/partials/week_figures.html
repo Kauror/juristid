@@ -1,8 +1,8 @@
 <ul class="wo__figs">
   {% for f in figures %}
     <li class="wo__fig{% if f.tone %} wo__fig--{{ f.tone }}{% endif %}">
-      {% if f.url %}<a href="{{ f.url }}" aria-label="{{ f.accessible }}"><b>{{ f.text }}</b> {{ f.label }}</a>
-      {% else %}<span aria-label="{{ f.accessible }}"><b>{{ f.text }}</b> {{ f.label }}</span>{% endif %}
+      {% if f.link %}<a href="{{ f.link }}" aria-label="{{ f.accessible }}"><b>{{ f.text }}</b> {{ f.label }}</a>
+      {% else %}<span><span class="visually-hidden">{{ f.accessible }}</span><span aria-hidden="true"><b>{{ f.text }}</b> {{ f.label }}</span></span>{% endif %}
     </li>
   {% endfor %}
 </ul>

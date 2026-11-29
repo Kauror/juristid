@@ -83,6 +83,15 @@ ACTION_LABELS: dict[str, str] = {
 }
 #: What a figure counts, where it is not an action: said for a screen reader.
 ACTION_UNITS: dict[str, str] = {REVIEWED: "ülevaatust"}
+#: The unit after «1»: Estonian counts in the partitive plural from two up.
+SINGULAR_UNITS: dict[str, str] = {
+    "arvamust": "arvamus",
+    "nõuet": "nõue",
+    "tegevust": "tegevus",
+    "ülevaatust": "ülevaatus",
+    "jõustumist": "jõustumine",
+    "teemat": "teema",
+}
 
 SENT, NEW, OWED, LATE = "saadetud-arvamused", "uued-teemad", "taitmata-nouded", "tahtaja-ulatanud"
 CLOSED = "lopetatud-teemad"
@@ -150,8 +159,27 @@ class WeekFigure:
         return self.cell.text
 
     @property
+    def known(self) -> bool:
+        """False for «—»: an unknown count, or a lower bound of nothing."""
+        return not (self.cell.value is None or (not self.cell.exact and not self.cell.value))
+
+    @property
+    def link(self) -> str:
+        """The records page, only for a count it can show. An unknown figure is not a
+        link: its records page would read «0 / Sellel perioodil kirjeid pole», a real
+        zero, against the rule that unknown is never 0 (r99 QA99-05)."""
+        return self.url if self.known else ""
+
+    @property
     def accessible(self) -> str:
-        return f"{self.label}: {self.cell.spoken} {self.unit}".strip()
+        """«Tegemata: 1 tegevus», «Saadetud: vähemalt 3 arvamust», «Tehtud: andmed puuduvad».
+
+        An unknown count takes no unit («andmed puuduvad tegevust» is not Estonian) and
+        one takes the singular (r99 QA)."""
+        if not self.known:
+            return f"{self.label}: {self.cell.spoken}"
+        unit = SINGULAR_UNITS.get(self.unit, self.unit) if self.cell.value == 1 else self.unit
+        return f"{self.label}: {self.cell.spoken} {unit}".strip()
 
 
 @dataclass(frozen=True)
@@ -503,7 +531,10 @@ def monitoring_recs(ctx: Ctx, key: str, span: Any) -> list[Rec]:
     }
     return [
         Rec(
-            key=f"{key}:{r.matter_id}:{r.day}:{r.what}",
+            # A record with its own source identity is keyed by it; two
+            # same-titled register documents of one Teema on one day are two
+            # records (R99-QA-01).
+            key=f"{key}:{r.matter_id}:{r.day}:{r.ref or r.what}",
             matter=matters[r.matter_id],
             day=r.day,
             what=r.what,

@@ -163,7 +163,14 @@ def _view(
     counts = {k: int(v) for k, v in (report.counts or {}).items()}
     compared = sum(
         counts.get(k, 0)
-        for k in ("MATCH", "EXPLAINED_DIFFERENCE", "HELD", "MISMATCH", "UNVERIFIED")
+        for k in (
+            "MATCH",
+            "EXPLAINED_DIFFERENCE",
+            "NOT_WRITTEN_BY_CONTRACT",
+            "HELD",
+            "MISMATCH",
+            "UNVERIFIED",
+        )
     )
     sampled = report.mode != "full"
     changed = list(report.changed_since_sync or [])
@@ -222,6 +229,13 @@ def _view(
         status, headline = STALE_CLEAN, "Kooskõlas oli, kuid võrdlus on vananenud"
     else:
         status, headline = VERIFIED, "Kogu register on kooskõlas (selle lugemise järgi)"
+    if counts.get("NOT_WRITTEN_BY_CONTRACT") and status in (VERIFIED, STALE_CLEAN, CLEAN_SAMPLE):
+        # A permitted non-write is not a difference, but nor was it verified (r99): say so
+        # in the headline itself, never only below it.
+        headline += (
+            f"; {counts['NOT_WRITTEN_BY_CONTRACT']} välja suletud teemadel lepingu järgi "
+            "kirjutamata"
+        )
     found: list[Discrepancy] = []
     for kind, pairs in (
         ("mismatch", report.mismatches),

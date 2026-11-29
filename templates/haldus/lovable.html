@@ -55,7 +55,7 @@
       <h3 class="dsync__subtitle">Muutused</h3>
       <dl class="detailgrid">{% for label, value in diag.changes %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
       <h3 class="dsync__subtitle">Ootel, vastuolud ja vead</h3>
-      <dl class="detailgrid">{% for label, value in diag.problems %}<dt>{{ label }}</dt><dd>{{ value }}{% if value %} <span class="statechip statechip--problem">!</span>{% endif %}</dd>{% endfor %}</dl>
+      <dl class="detailgrid">{% for label, value in diag.problems %}<dt>{{ label }}</dt><dd>{{ value }}{% if value %} <span class="statechip statechip--problem" aria-hidden="true">!</span><span class="visually-hidden">vajab tähelepanu</span>{% endif %}</dd>{% endfor %}</dl>
       <h3 class="dsync__subtitle">Piirid (kasutatud / lubatud)</h3>
       <dl class="detailgrid">{% for limit in diag.limits %}<dt>{{ limit.label }}</dt><dd>{{ limit.used }} / {{ limit.limit|default:"—" }}{% if limit.level == "over" %} <span class="statechip statechip--problem">ületatud</span>{% elif limit.level == "near" %} <span class="statechip statechip--waiting">lähedal</span>{% endif %}</dd>{% endfor %}</dl>
       <p class="acctnote">Käsitsi ülevaatus: <a href="{% url 'haldus:data_sync_history' %}">käivituste ajalugu</a> · <a href="{% url 'haldus:data_sync_differences' %}">vaata erinevusi</a>.</p>
@@ -86,11 +86,13 @@
           <dt>Võrreldud teemasid</dt><dd>{{ p.report.teemad }}</dd>
           <dt>Kooskõlas (MATCH)</dt><dd>{{ p.counts.MATCH|default:0 }}</dd>
           <dt>Selgitatud erinevus (EXPLAINED_DIFFERENCE)</dt><dd>{{ p.counts.EXPLAINED_DIFFERENCE|default:0 }}</dd>
+          <dt>Lepingu järgi kirjutamata (NOT_WRITTEN_BY_CONTRACT)</dt><dd data-parity-not-written>{{ p.counts.NOT_WRITTEN_BY_CONTRACT|default:0 }}</dd>
           <dt>Ootel (HELD)</dt><dd>{{ p.counts.HELD|default:0 }}</dd>
           <dt>Erinevus (MISMATCH)</dt><dd>{{ p.counts.MISMATCH|default:0 }}</dd>
           <dt>Kinnitamata (UNVERIFIED)</dt><dd>{{ p.counts.UNVERIFIED|default:0 }}</dd>
           {% if p.report.source == "fresh" %}<dt>Lovable'i muutus pärast sünkroonimist</dt><dd>{{ p.counts.CHANGED_SINCE_SYNC|default:0 }}</dd>{% endif %}
         </dl>
+        {% if p.counts.NOT_WRITTEN_BY_CONTRACT %}<p class="acctnote" data-parity-not-written-note>{{ p.counts.NOT_WRITTEN_BY_CONTRACT }} välja (nt jõustumised) on teemadel, mis olid Juristides suletud enne ja pärast seda lugemist. Kokkulepitud reegli järgi sünkroonimine neid suletud teemale ei kirjuta: see ei ole erinevus, kuid ka mitte kontrollitud kooskõla.</p>{% endif %}
         {% if p.source_changes %}<p class="acctnote">Lovable'is on pärast viimast sünkroonimist: {% for label, n in p.source_changes %}{{ n }} × {{ label }}{% if not forloop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
         {% if p.discrepancies %}
           <div class="accttable"><table class="data-table">

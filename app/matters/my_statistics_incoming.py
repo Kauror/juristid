@@ -152,16 +152,16 @@ def incoming_series(
     sources = dict(WatchSource.choices)
     statuses = dict(FindingStatus.choices)
     found = Series(readings=set())
-    for created, matter_id, title, url, status, source in (
+    for pk, created, matter_id, title, url, status, source in (
         WatchFinding.objects.filter(matter__in=visible, created_at__gte=first, created_at__lt=after)
         .exclude(status=FindingStatus.BASELINE)
         .order_by("created_at")
-        .values_list("created_at", "matter_id", "title", "url", "status", "target__source")
+        .values_list("pk", "created_at", "matter_id", "title", "url", "status", "target__source")
     ):
         day = _day(created)
         if day is not None and mine(matter_id, day):
             detail = f"{sources.get(source, source)} · {statuses.get(status, status)}"
-            found.records.append(Record(day, matter_id, title, detail, url))
+            found.records.append(Record(day, matter_id, title, detail, url, ref=f"finding:{pk}"))
     runs = WatchRun.objects.filter(started_at__gte=first, started_at__lt=after)
     found.since = _day(
         WatchRun.objects.order_by("started_at").values_list("started_at", flat=True).first()

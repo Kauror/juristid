@@ -381,3 +381,32 @@ def test_stored_and_fresh_verification_stay_distinguishable_in_the_overview_text
     _report(source="fresh", at=NOW - dt.timedelta(minutes=5), mode="sample", sample_size=5)
     _, signal = _overview()
     assert "öösel salvestatud lugemine" in signal.text and "uus lugemine" in signal.text
+
+
+def test_a_permitted_non_write_is_shown_apart_and_named_in_a_green_headline(admin):
+    """r99 (ADR 0238): commencements the contract does not write on a Teema closed throughout
+    are their own class: not a mismatch, never silently a match."""
+    _run("k1")
+    _report(counts={**COUNTS_CLEAN, "NOT_WRITTEN_BY_CONTRACT": 3})
+    view = _view()
+    assert view.status == diagnostics.VERIFIED
+    assert "3 välja suletud teemadel lepingu järgi kirjutamata" in view.headline
+    page = admin.get(reverse("haldus:lovable")).content.decode()
+    assert "Lepingu järgi kirjutamata (NOT_WRITTEN_BY_CONTRACT)" in page
+    assert "data-parity-not-written-note" in page
+
+
+def test_a_report_from_before_r99_reads_no_non_writes(admin):
+    _run("k1")
+    _report()
+    assert "kirjutamata" not in _view().headline
+    page = admin.get(reverse("haldus:lovable")).content.decode()
+    assert "data-parity-not-written-note" not in page
+
+
+def test_a_problem_marker_has_a_name_a_screen_reader_reads(admin):
+    """r99 QA99-10: the «!» chip on a problem row had no accessible name."""
+    _run("bad", status=SyncRunStatus.FAILED, hours=2, failed=3, breaker_limit=100)
+    page = admin.get(reverse("haldus:lovable")).content.decode()
+    assert '<span class="statechip statechip--problem" aria-hidden="true">!</span>' in page
+    assert '<span class="visually-hidden">vajab tähelepanu</span>' in page
