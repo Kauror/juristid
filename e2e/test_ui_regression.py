@@ -2136,23 +2136,27 @@ def test_light_department(page, base_url):
 #: the «Järgmised 7 päeva» line. Clipped, because the rest of the head's page (Meeskond,
 #: Tehtud, the digest) is dated and is not what these protect.
 DEPT_HEAD_CLIPS = (
-    ("osakond-juht-seis", ".page--overview > .seis"),
-    ("osakond-juht-eesolev", 'section.ovsection[aria-label="Eesolev"] .ovsection__head'),
+    ("osakond-juht-seis", "hele-osakond-juht-seis", ".page--overview > .seis"),
+    (
+        "osakond-juht-eesolev",
+        "hele-osakond-juht-eesolev",
+        'section.ovsection[aria-label="Eesolev"] .ovsection__head',
+    ),
 )
 
 
-@pytest.mark.parametrize(("name", "selector"), DEPT_HEAD_CLIPS)
-def test_the_department_head_restored_layout(page, base_url, name, selector):
+@pytest.mark.parametrize(("name", "light", "selector"), DEPT_HEAD_CLIPS)
+def test_the_department_head_restored_layout(page, base_url, name, light, selector):
     signed_in(page, base_url, OSAKOND_PINNED, persona=HEAD)
     assert page.locator("section.wo").count() == 0
     compare(name, capture(page, name, clip_to=selector))
 
 
-@pytest.mark.parametrize(("name", "selector"), DEPT_HEAD_CLIPS)
-def test_light_department_head_restored_layout(page, base_url, name, selector):
+@pytest.mark.parametrize(("name", "light", "selector"), DEPT_HEAD_CLIPS)
+def test_light_department_head_restored_layout(page, base_url, name, light, selector):
     signed_in(in_light(page), base_url, OSAKOND_PINNED, persona=HEAD)
     assert page.locator("section.wo").count() == 0
-    compare(f"hele-{name}", light_capture(page, f"hele-{name}", rules=name, clip_to=selector))
+    compare(light, light_capture(page, light, rules=name, clip_to=selector))
 
 
 def test_light_register(page, base_url):
