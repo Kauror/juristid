@@ -209,7 +209,7 @@ needs `UPDATE` privilege on it.
 | add_matter_note | matters_entry, matters_mattersaveonce, audit_changeevent, search_searchdocument | search_searchdocument | search_searchdocument | |
 | record_meeting | matters_entry, matters_mattersaveonce, audit_changeevent, search_searchdocument | search_searchdocument | search_searchdocument | |
 | add_procedural_link | matters_matterprocedurallink, audit_changeevent | | | matters_matterprocedurallink |
-| set_next_action | workflow_nextaction, audit_changeevent | workflow_nextaction | | workflow_nextaction |
+| set_next_action | workflow_nextaction, audit_changeevent | workflow_nextaction, notifications_deadlinenotification (a text-only change re-points the step's notices, r101 FUNA-02) | | workflow_nextaction |
 | complete_action | matters_entry, workflow_nextaction, audit_changeevent, search_searchdocument | workflow_nextaction, workflow_opinionfollowup, search_searchdocument (+ workflow_matterplanstep when the step came from the plan) | search_searchdocument | workflow_nextaction, workflow_opinionfollowup |
 | response_deadline | matters_matterresponsedeadline, audit_changeevent, search_searchdocument | matters_matter, search_searchdocument | search_searchdocument | |
 | add_important_date | intelligence_matterimportantdate, audit_changeevent, search_searchdocument | search_searchdocument | search_searchdocument | |

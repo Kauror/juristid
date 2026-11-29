@@ -69,8 +69,18 @@ WRITE_TABLES: dict[str, frozenset[str]] = {
     "add_procedural_link": frozenset(
         {"matters_matterprocedurallink", "audit_changeevent", "search_searchdocument"}
     ),
+    # `notifications_deadlinenotification`: a text-only change keeps the
+    # step's deadline notices, re-pointed to the replacement with their read
+    # state (audit r99 FUNA-02, `notifications.deadlines.follow_reworded_step`).
+    # Written by `web`'s approval execution, never by the `juristid_mcp_writer`
+    # role, which holds no business-table write since format 2 (docs/adr/0234).
     "set_next_action": frozenset(
-        {"workflow_nextaction", "audit_changeevent", "search_searchdocument"}
+        {
+            "workflow_nextaction",
+            "audit_changeevent",
+            "search_searchdocument",
+            "notifications_deadlinenotification",
+        }
     ),
     "complete_action": frozenset(
         {

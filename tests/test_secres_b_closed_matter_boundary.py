@@ -21,6 +21,8 @@ state on a closed Matter; all 11 are documented below. Status: boundary
 verified sound; three entries are raised as owner questions in
 WS1B-FINDINGS (response deadline, published-overview link, suggestion
 dismissals) because their closed-Matter behaviour is stated only in code.
+r101: the response deadline is settled — refused on a closed Teema (audit r99
+FUNA-03 / HR-07, docs/adr/0135 amendment of 2026-11-29).
 """
 
 from __future__ import annotations
@@ -43,11 +45,10 @@ CORRECTIONS_ALLOWED_WHEN_CLOSED: dict[tuple[str, str], str] = {
     ("organisations:quick_create", "Asutuse kiirlisamine"): "reference data (docs/adr/0063)",
     # Personal data, outside the business-write boundary.
     ("matters:save_note", "Isikliku märkme salvestamine"): "docs/adr/0076 §6 «Personal notes»",
-    # Documented corrections on a closed file.
-    ("matters:response_deadline", "Arvamuse tähtaja määramine"): (
-        "app/matters/views.py `_header_context`: «other corrections on a closed file "
-        "stay allowed» (RULE-03); app/matters/response_deadlines.py"
-    ),
+    # Documented corrections on a closed file. («Arvamuse tähtaja määramine»
+    # left this list in r101: a new or moved opinion deadline on a closed Teema
+    # is refused, as MCP refuses it — audit r99 FUNA-03 / HR-07, docs/adr/0135
+    # amendment of 2026-11-29 — so the first test now holds it to «no write».)
     ("matters:correct_website_overview", "Ülevaate / uudise lingi parandamine"): (
         "app/matters/services.py `correct_website_overview_link`: «Allowed on a closed "
         "Matter, and that is the point»"
