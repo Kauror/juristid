@@ -35,6 +35,10 @@ from app.legacy_import.lovable_sync_models import (
 
 #: A fresh reading older than this is outdated: Lovable has probably moved since.
 FRESH_STALE_AFTER = dt.timedelta(hours=36)
+#: A stored (night's) reading older than this is outdated even when no newer night succeeded
+#: (r101, INTA-05): the next night was due, so the comparison no longer describes the register.
+#: The nightly job's own staleness (`lovable_sync.STALE_AFTER`, 26 h), restated.
+SNAPSHOT_STALE_AFTER = dt.timedelta(hours=26)
 #: How many (reference, field) rows one panel lists (the rest are counted).
 MAX_LISTED = 100
 
@@ -159,6 +163,7 @@ def _view(
     latest_success: LovableSyncRun | None,
     now: dt.datetime,
     older_full: bool = False,
+    newest_reading: dt.datetime | None = None,
 ) -> ParityView:
     counts = {k: int(v) for k, v in (report.counts or {}).items()}
     compared = sum(
@@ -191,8 +196,24 @@ def _view(
     incomplete = bool(reasons)
     outdated = False
     if report.source == "snapshot":
-        if latest_success and latest_success.snapshot_taken_at and report.snapshot_taken_at:
-            outdated = latest_success.snapshot_taken_at > report.snapshot_taken_at
+        # Outdated when a newer reading was stored (a successful night's, or any scheduled
+        # night's), or when the reading is older than one night: a report on a stored reading
+        # never stays current because the nights stopped (INTA-05).
+        newer = [
+            moment
+            for moment in (
+                latest_success.snapshot_taken_at if latest_success else None,
+                newest_reading,
+            )
+            if moment is not None
+        ]
+        taken = report.snapshot_taken_at
+        if taken is not None:
+            outdated = any(moment > taken for moment in newer) or (
+                now - taken > SNAPSHOT_STALE_AFTER
+            )
+        else:  # a report that names no reading time is at least as old as itself
+            outdated = now - report.at > SNAPSHOT_STALE_AFTER
     else:
         outdated = now - report.at > FRESH_STALE_AFTER or bool(
             latest_success and latest_success.finished_at and latest_success.finished_at > report.at
@@ -200,7 +221,8 @@ def _view(
     currency = INCOMPLETE if incomplete else (OUTDATED if outdated else CURRENT)
     if outdated and not incomplete:
         reasons.append(
-            "uuem lugemine on olemas, see võrdlus ei kata seda"
+            "uuem lugemine on olemas või lugemine on vanem kui üks öö; see võrdlus ei kata "
+            "praegust seisu"
             if report.source == "snapshot"
             else "sünkroonimine või aeg on pärast seda võrdlust edasi läinud"
         )
@@ -227,8 +249,19 @@ def _view(
         status, headline = CLEAN_SAMPLE, "Valim on kooskõlas; see ei tõenda kogu registri kooskõla"
     elif outdated:
         status, headline = STALE_CLEAN, "Kooskõlas oli, kuid võrdlus on vananenud"
+    elif counts.get("EXPLAINED_DIFFERENCE"):
+        # Green for what was compared, and never «the whole register» while fields were left
+        # out of the comparison (INTA-05): the headline names both.
+        status, headline = VERIFIED, "Võrreldud väljad on kooskõlas (selle lugemise järgi)"
     else:
         status, headline = VERIFIED, "Kogu register on kooskõlas (selle lugemise järgi)"
+    explained = counts.get("EXPLAINED_DIFFERENCE", 0)
+    if explained and status in (VERIFIED, STALE_CLEAN):
+        # (A clean sample's headline already says it proves nothing of the whole register.)
+        headline += (
+            f"; {explained} välja {compared}-st jäi võrdlemata (selgitatud erinevus, "
+            "ei ole kontrollitud kooskõla)"
+        )
     if counts.get("NOT_WRITTEN_BY_CONTRACT") and status in (VERIFIED, STALE_CLEAN, CLEAN_SAMPLE):
         # A permitted non-write is not a difference, but nor was it verified (r99): say so
         # in the headline itself, never only below it.
@@ -336,6 +369,14 @@ def collect(now: dt.datetime | None = None) -> Diagnostics:
         backup = (attempt.backup_set, "ok", "Komplekt on 2. tasemel kinnitatud.")
     else:
         backup = (attempt.backup_set, "problem", "Komplekt ei ole 2. tasemel kinnitatud.")
+    newest = (
+        LovableSyncRun.objects.filter(
+            trigger=SyncTrigger.SCHEDULED, snapshot_taken_at__isnull=False
+        )
+        .order_by("-snapshot_taken_at")
+        .values_list("snapshot_taken_at", flat=True)
+        .first()
+    )
     views = []
     seen: set[tuple[str, bool]] = set()
     for report in LovableParityReport.objects.order_by("-at")[:60]:
@@ -347,7 +388,15 @@ def collect(now: dt.datetime | None = None) -> Diagnostics:
         if (report.source, full) in seen or not (newest_of_kind or full):
             continue
         seen.add((report.source, full))
-        views.append(_view(report, latest_success=success, now=now, older_full=not newest_of_kind))
+        views.append(
+            _view(
+                report,
+                latest_success=success,
+                now=now,
+                older_full=not newest_of_kind,
+                newest_reading=newest,
+            )
+        )
     return Diagnostics(
         attempt=attempt,
         success=success,
