@@ -598,7 +598,10 @@ def test_more_changes_cost_no_more_queries(department_head, specialist, other_sp
     # 30 since the amendment of 2026-10-30: the KPI cards (Tehtud's two output
     # counts, the work-state model for «Tähelepanu vajavad» / «Tähtaja
     # ületanud»), the per-person table and one page of the change table.
-    assert few <= 34
+    # 37 measured since r101 (audit DATA-01/CODE-02): «Välja saadetud arvamused»
+    # reads the one reader of sent opinions — its seven reads, once, shared with
+    # Tehtud's digest — instead of two `Submission` counts. Still flat.
+    assert few <= 37
 
 
 # =========================================================================
