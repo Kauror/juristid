@@ -287,7 +287,9 @@ class ResponseDeadlineOutcome(models.TextChoices):
 
     * ``ANSWERED`` — Koda answered it: with a sent `Koja arvamus` named by the
       person, or with an explanation where nothing was sent through Juristid.
-      It creates no `Submission` and counts in no statistic.
+      It creates no `Submission`; without one it is still a sent opinion in the
+      one reader (`reporting.opinions` source 2, dated on the ending day;
+      docs/adr/0214 §2–3, amending ADR 0213 §10).
     * ``NOT_ANSWERING`` — a decision not to answer.
     * ``SUPERSEDED`` — a new request replaced it while it was still unanswered.
     * ``MOVED`` — the same request's deadline changed; the request goes on.

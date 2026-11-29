@@ -24,9 +24,12 @@ structured `Submission` records begin only with this system, and the OneNote
 archive's exact identity match is reliable mainly from 2020. Any metric whose
 trend crosses one of those says so.
 
-**A missing measurement is not a zero.** ``earliest_reliable_period`` stops a
-chart drawing 2011–2025 flatlines for something that was never recorded, which
-is the single most convincing way to publish a false fact (brief 24).
+**A missing measurement is not a zero.** ``earliest_reliable_period`` states
+the first period a metric's source can speak for, printed with its definition
+(`templates/reporting/_definition.html`); a chart drawing 2011–2025 flatlines
+for something that was never recorded is the single most convincing way to
+publish a false fact (brief 24). It is a stated boundary, not a filter: each
+selector decides its own first year from its data (r101, audit DATA-10).
 """
 
 from __future__ import annotations
@@ -56,7 +59,8 @@ _ERA_SUBMISSION = (
 _SENT_OPINIONS_DESCRIPTION = (
     "Kõik Koja saadetud arvamused ühest lugejast: Juristidis saadetud «Koja "
     "arvamus», tähtaeg, millele vastati ilma dokumendita, ja registri ajaloo "
-    "«välja saadetud». Sama teema kaks kirjet seitsme päeva jooksul on üks arvamus."
+    "«välja saadetud». Registri kirje ja Juristidi kirje samal teemal seitsme päeva "
+    "jooksul on üks arvamus; kaks Juristidis registreeritud arvamust on kaks."
 )
 _SENT_OPINIONS_POPULATION = "Nähtavad päris teemad; saadetud arvamused kolmest kirjest"
 _SENT_OPINIONS_EXCLUSIONS = (
@@ -546,7 +550,7 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
     _matter(
         MATTERS_BY_SUBMISSION_COUNT,
         "Teemad arvamuste arvu järgi",
-        "Mitu saadetud arvamust ühel teemal on: 0, 1 või 2 ja rohkem.",
+        "Mitu Juristidis registreeritud arvamust ühel teemal on: 0, 1 või 2 ja rohkem.",
         population="Nähtavad täielikud teemad",
         version=2,
         eligible_record_modes=(RecordMode.FULL.value,),
@@ -1468,13 +1472,13 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
             "Saadetud arvamused 1. jaanuarist tänaseni, võrrelduna eelmise aasta "
             "sama kalendrivahemikuga. Mahu muutus, mitte tulemuslikkus."
         ),
-        source_population_et="Nähtavad arvamused olekus SAADETUD",
+        source_population_et=_SENT_OPINIONS_POPULATION,
         time_basis=TimeBasis.SUBMISSION_SENT_AT,
         unit=Unit.SUBMISSIONS,
         required_fields=("sent_at",),
         respects_period=False,
         minimum_population=1,
-        source_era_limitations_et=_ERA_SUBMISSION,
+        source_era_limitations_et=_ERA_SENT_OPINIONS,
         notes_et=(
             "Mõlemad pooled on lõigatud samal kalendrikuupäeval (29. veebruar "
             "võrdub eelmisel aastal 28. veebruariga). Kui eelmises võrreldavas "
