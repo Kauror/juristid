@@ -7,6 +7,24 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
+# r100 — omaniku otsusel taastatud Minu asjad ja Osakond (r96 kujundus) ning parandused pärast r99 auditit
+# (J-18, J-03, J-06, J-07, J-13, J-30). Andmebaasi muudatust ei ole.
+# PAIGALDUSPÄEV 2026-11-30 — kontrolli enne paigaldust; kui paigaldus nihkub, muuda see kuupäev tegelikuks
+# paigalduspäevaks. Kasutajale nähtamatu: päringute eelarved, «Selle nädala ülevaade» komponent jääb koodi
+# puhkeolekusse, sünkroonimise otsuste koodid, uued testid.
+[[day]]
+date = 2026-11-30
+basis = "deployment"
+prs = []
+changes = [
+  "Minu asjad ja Osakond on jälle endise kujuga: «Selle nädala ülevaade», «Minu 7 päeva tähtajad», «Saadetud arvamused», «Uued teemad», «Lähimad jõustumised», Osakonna «Järgmised 7 päeva» rida ja külgriba uute teemade loetelu on ära võetud. Minu asjade numbririda on endises järjekorras. Lehed avanevad kiiremini.",
+  "Nädala ülevaate numbrite lehed («Minu asjad → nädal») ja Minu statistika diagrammi tulbad töötavad edasi.",
+  "Kui Lovable on teema uuesti avanud, aga see oli Juristides alles arhiivikirjena, muutub see öise sünkroonimisega tavaliseks teemaks ja jõuab vastutaja Minu asjadesse ja Osakonna loendustesse.",
+  "Uus teema: kui vormile lisatud fail on vahepeal aegunud (pooleli vormi faile hoitakse 12 tundi), teemat ei salvestata ilma selleta — vorm jääb täidetuks ja teade nimetab faili, mis tuleb uuesti lisada.",
+  "Kuni teemade allikas on Lovable'i register, luuakse uus teema Lovable'is: «Uus teema», «Lisa saabunud materjal» ja Monitooringu «Uus teema» selgitavad seda ega loo Juristides teemat, mis võtaks Lovable'i järgmise numbri. Olemasolevale teemale saab faile, märkmeid ja tegevusi lisada nagu ennegi.",
+  "Statistika: 1. jaanuaril ei vii rida «teemat jõustunud aktiga» enam vigasele ajavahemikule — sel päeval on see 0 ilma lingita.",
+]
+
 # r97 + r98 + r99 — ühe päeva väljalase 2026-11-29 (pühapäev): r97 ülevaade, nädala töö ja statistika sügavamad lingid
 # (#740; ADR 0235, ilma andmebaasi muudatuseta) ja r98 AI kasutuse arvestus, öised tsüklid, allikate värskus,
 # dokumentide töötlus, Lovable'i võrdlus (#741; ADR 0236–0240) ning r99 parandused (#742 sünkroonimise järjekord, parandatud Lovable'i võrdlus, hooldus). Üks kirje päeva kohta: mõlema muudatused on alles.
