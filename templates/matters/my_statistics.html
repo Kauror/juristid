@@ -116,7 +116,7 @@ A value that is not the period's whole count reads «≥ N» or «—» with an
     {% if stats.columns %}
       <div class="statcols mystats__cols" role="list">
         {% for column in stats.columns %}
-          {% if column.url %}<a class="statcol mystats__colbtn{% if column.partial %} statcol--partial{% endif %}{% if column.selected %} is-selected{% endif %}" role="listitem" href="{{ column.url }}" title="{{ column.title }}"{% if column.selected %} aria-current="true"{% endif %}>
+          {% if column.url %}<span class="mystats__colitem" role="listitem"><a class="statcol mystats__colbtn{% if column.partial %} statcol--partial{% endif %}{% if column.selected %} is-selected{% endif %}" href="{{ column.url }}" title="{{ column.title }}"{% if column.selected %} aria-current="true"{% endif %}>
           {% else %}<span class="statcol{% if column.partial %} statcol--partial{% endif %}{% if column.future %} mystats__col--future{% endif %}" role="listitem" title="{{ column.title }}">{% endif %}
             <span class="statcol__value">{{ column.text }}</span>
             <span class="statcol__track">
@@ -128,7 +128,7 @@ A value that is not the period's whole count reads «≥ N» or «—» with an
             </span>
             <span class="statcol__label mystats__collabel">{{ column.label }}{% if column.sublabel %}<span class="mystats__colsub">{{ column.sublabel }}</span>{% endif %}</span>
             <span class="visually-hidden">{{ column.title }}</span>
-          {% if column.url %}</a>{% else %}</span>{% endif %}
+          {% if column.url %}</a></span>{% else %}</span>{% endif %}
         {% endfor %}
       </div>
     {% else %}

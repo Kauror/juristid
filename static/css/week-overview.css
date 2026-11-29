@@ -45,6 +45,9 @@
 .wo__when { font-variant-numeric: tabular-nums; }
 
 /* Minu statistika: a selectable chart column (r97). */
+/* The list item around a column link: no box of its own, so the link stays the
+   column (an explicit role="listitem" on the <a> would erase its link role). */
+.mystats__colitem { display: contents; }
 .mystats__colbtn { color: inherit; text-decoration: none; cursor: pointer; border-radius: var(--radius-card); }
 .mystats__colbtn:hover { background: var(--surface-hover); }
 .mystats__colbtn.is-selected { outline: 2px solid var(--focus-ring); outline-offset: -2px; }

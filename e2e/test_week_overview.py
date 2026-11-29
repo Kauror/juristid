@@ -119,6 +119,13 @@ def test_a_chart_column_opens_its_days_and_clearing_keeps_the_period(
     page.goto(f"{base_url}/minu-asjad/statistika/?naitaja=uued")
     column = page.locator("a.mystats__colbtn").first
     expect(column).to_be_visible()
+    # A link to assistive technology too, inside a list that still has its items
+    # (r99 QA: `role="listitem"` on the <a> itself erased its link role).
+    columns = page.locator(".mystats__cols")
+    expect(columns.get_by_role("link")).to_have_count(page.locator("a.mystats__colbtn").count())
+    expect(columns.get_by_role("listitem")).to_have_count(
+        page.locator(".mystats__cols .statcol").count()
+    )
     column.focus()
     page.keyboard.press("Enter")  # a real link: the keyboard opens it
     expect(page).to_have_url(re.compile(r"valik=\d{4}-\d{2}-\d{2}"))
