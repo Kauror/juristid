@@ -13,7 +13,7 @@ import re
 from typing import Any
 
 from app.register_watch.sources.http import FetchError
-from app.register_watch.sources.items import Item, parse_day
+from app.register_watch.sources.items import Found, Item, oldest_day, parse_day, reported_count
 
 HOST = "api.riigikogu.ee"
 
@@ -60,10 +60,26 @@ def page_url(uuid: str) -> str:
     return f"https://www.riigikogu.ee/tegevus/eelnoud/{uuid}/"
 
 
+def _rows(answer: Any) -> list[dict[str, Any]]:
+    """A drafts search's rows through the Riigikogu client's own reader: a foreign
+    shape (``{}``, a renamed key, a bare list) is a `FetchError`, never «no bill»
+    (audit INTB-01)."""
+    from app.riigikogu import client
+
+    if not isinstance(answer, dict):
+        raise FetchError("Riigikogu vastus on võõra kujuga")
+    return client.rows(answer)
+
+
+def _total(answer: Any) -> int | None:
+    page = answer.get("page") if isinstance(answer, dict) else None
+    return reported_count(page.get("totalElements")) if isinstance(page, dict) else None
+
+
 def find_bill(mark: int, type_code: str) -> dict[str, Any] | None:
     """The bill of the current membership with this number, or ``None``."""
     data = get_json(HOST, "/api/volumes/drafts", {"mark": mark, "size": 20})
-    rows = (data.get("_embedded") or {}).get("content") or [] if isinstance(data, dict) else []
+    rows = _rows(data)
     rows = [row for row in rows if row.get("draftTypeCode") == type_code and row.get("uuid")]
     if not rows:
         return None
@@ -75,34 +91,54 @@ SWEPT_TYPES = ("SE", "OE", "AE")
 SWEEP_PAGE = 100
 
 
-def recent_drafts(since: Any) -> list[Item]:
-    """Every bill initiated on or after ``since``, newest first (ADR 0218 §1)."""
+def recent_drafts(since: Any) -> Found:
+    """Every bill initiated on or after ``since``, newest first (ADR 0218 §1).
+
+    One page of `SWEEP_PAGE`; the answer's ``page.totalElements`` is kept, so a
+    window holding more shows as `Found.short`. A row with no id, type or title
+    is counted ``unread``; a page with rows of which none can be read is a
+    `FetchError`.
+    """
     data = get_json(
         HOST,
         "/api/volumes/drafts",
         {"initiatedStartDate": since.isoformat(), "size": SWEEP_PAGE, "sort": "initiated,desc"},
     )
-    if not isinstance(data, dict):
-        raise FetchError("Riigikogu vastus on võõra kujuga")
-    rows = (data.get("_embedded") or {}).get("content") or []
+    rows = _rows(data)
     items: list[Item] = []
+    unread = undated = 0
     for row in rows:
-        key, kind, title = row.get("uuid"), row.get("draftTypeCode"), (row.get("title") or "")
-        if not key or kind not in SWEPT_TYPES or not title.strip():
+        key, kind, title = row.get("uuid"), row.get("draftTypeCode"), row.get("title")
+        title = title.strip() if isinstance(title, str) else ""
+        if kind and kind not in SWEPT_TYPES:
+            continue  # a kind the sweep does not list, whatever else it carries
+        if not key or not kind or not title:
+            unread += 1
             continue
+        day = parse_day(row.get("initiated"))
+        undated += day is None
         mark = row.get("mark")
         committee = ((row.get("leadingCommittee") or {}).get("name") or "").strip()
         label = f"{mark} {kind}" if mark else kind
         items.append(
             Item(
                 external_id=f"draft:{key}",
-                title=f"{title.strip()} ({label})"[:500],
-                occurred_on=parse_day(row.get("initiated")),
+                title=f"{title} ({label})"[:500],
+                occurred_on=day,
                 url=page_url(key),
                 detail=" · ".join(part for part in (label, committee) if part)[:300],
             )
         )
-    return items
+    if rows and unread == len(rows):
+        raise FetchError(f"Riigikogu vastuse read on võõra kujuga ({len(rows)} rida)")
+    return Found(
+        items,
+        reported=_total(data),
+        rows=len(rows),
+        unread=unread,
+        undated=undated,
+        oldest=oldest_day(items),
+    )
 
 
 def _step(code: str | None) -> str:
