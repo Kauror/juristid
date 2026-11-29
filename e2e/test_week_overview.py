@@ -86,8 +86,9 @@ def test_the_head_sees_the_department_overview_and_nobody_else_does(
     page.goto(f"{base_url}/osakond/")
     expect(page.get_by_role("heading", name=re.compile("^Selle nädala ülevaade"))).to_be_visible()
     expect(page.get_by_text(re.compile("Järgmised 7 päeva:"))).to_be_visible()
-    done = overview(page).get_by_role("link", name=re.compile(r"^Tehtud:")).first
-    done.click()
+    # Any counted figure opens its records; an unknown («—») one is text, not a link (QA99-05).
+    figure = overview(page).locator(".wo__fig a").first
+    figure.click()
     expect(page).to_have_url(re.compile(r"ulatus=osakond"))
     expect(page.get_by_role("heading", level=1)).to_have_text(re.compile("osakond"))
 
