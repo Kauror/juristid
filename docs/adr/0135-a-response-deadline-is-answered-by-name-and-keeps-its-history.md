@@ -149,3 +149,24 @@ behind it. Naming the deadline and the rounds an opinion answers is unchanged.
 **Pre-tracking deadlines.** A deadline from before tracking, which a sent opinion or `VÄLJA` already discharged («lõpetatud» in the header), is not current. It is ended as answered, with a note and no inferred opinion link, before the new request starts.
 
 `KOJA ARVAMUS` in the rail keeps showing the opinion; the new deadline is read in the header and the process surfaces (docs/adr/0142).
+
+## Amendment of 2026-11-29 (r101) — no new or moved deadline on a closed Teema
+
+Audit r99 FUNA-03 (HR-07). `request_response_deadline` and every MCP write already
+refused a closed Teema; the header's own door (`change_response_deadline`, used by the
+header editor, the inline field and `Muuda teemat`) did not. A request recorded on a shut
+file was in no work list and raised no notice, and the default `Ava uuesti` then ended it
+«lõppes teema sulgemisega» although it was made after the closure.
+
+- **A person setting or moving the deadline of a closed Teema is refused** with the
+  closed-Teema sentence (`CLOSED_MATTER_REFUSAL`): reopen first. An unchanged value is
+  still accepted, so `Muuda teemat` saving other corrections is unaffected.
+- **Ending the deadline the file closed with stays a correction** (`deadline=None` with an
+  outcome), and the synchronisation (`provenance`) and the importers (no actor) record
+  what their source says, as before.
+- **The closed header draws the date without an editor** and offers no
+  `+ Arvamuse tähtaeg`.
+
+No migration, no data change. Whether the other header corrections on a closed Teema
+should be refused too (MCP refuses all of them; the page allows them) is left to the
+owner.

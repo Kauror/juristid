@@ -554,7 +554,13 @@ rather than read.
       {% endcomment %}
       <span class="metaline__item metaline__item--deadline">
         <span class="metaline__label">Arvamuse tähtaeg</span>
-        {% if can_write and not source_locked.opinion_deadline %}
+        {% comment %}
+          **No editor on a closed Teema** (audit r99 FUNA-03, HR-07): the
+          service refuses a new or moved deadline there, as MCP does, so the
+          closed header states the date instead of inviting a save that can
+          only be refused. Reopening comes first.
+        {% endcomment %}
+        {% if can_write and matter.is_open and not source_locked.opinion_deadline %}
         <details class="inlineedit" data-deadline-editor{% if reopen.editor == "response_deadline" %} open{% endif %}>
           <summary class="inlineedit__trigger">
             <span class="metaline__value metaline__value--deadline{% if response_deadline.settled %} metaline__value--settled{% endif %}"
@@ -629,7 +635,7 @@ rather than read.
           </span>
         {% endif %}
       {% endwith %}
-      {% if can_write and not source_locked.opinion_deadline %}
+      {% if can_write and matter.is_open and not source_locked.opinion_deadline %}
         {% comment %}
           On a Chamber initiative too, since the owner's decision of 2026-10-13:
           a proposal may have a date it is due by, recorded by the lawyer
@@ -638,6 +644,9 @@ rather than read.
           A Matter with no deadline at all still needs a way to gain one. A quiet
           invitation rather than a label over an em dash, which is what made the
           old band read as a data-quality report (Teema redesign §5.5, §24).
+
+          Not on a closed Teema: a request is not recorded on a shut file
+          (audit r99 FUNA-03); reopen it first.
         {% endcomment %}
         <span class="metaline__item">
           <details class="inlineedit"{% if reopen.editor == "response_deadline" %} open{% endif %}>
