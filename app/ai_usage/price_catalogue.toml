@@ -1,0 +1,52 @@
+# Verified list prices for the models Juristid uses (r98, docs/adr/0236).
+#
+# Applied with:  python manage.py seed_ai_prices          (dry run: prints what it would do)
+#                python manage.py seed_ai_prices --apply  (writes; idempotent)
+#
+# Only what an official page stated is here. A price that was not stated is absent, and
+# the cost of any request that needs it stays «Maksumus teadmata». Nothing is copied from
+# another model or an earlier release. List prices are not invoices.
+
+[[price]]
+provider = "anthropic"
+# The identifier the application requests and the API returns (config/settings.py
+# REGISTER_WATCH_AI_MODEL / REGISTER_SWEEP_AI_MODEL default; production sets no override,
+# and the run ledgers on the host show `claude-opus-5-5` as the returned model).
+model = "claude-opus-5-5"
+tier = "standard"
+currency = "USD"
+input_per_mtok = "4"
+output_per_mtok = "20"
+cache_read_per_mtok = "0.20"
+# 5-minute cache writes are $5 and 1-hour writes $8 on the page; the TTL of a created
+# cache entry is not recorded per request, so a billed cache-creation token is left
+# unpriced (unknown) rather than guessed. Juristid sends no cache_control, so none is expected.
+effective_from = "2026-11-28"
+source_url = "https://platform.claude.com/docs/en/about-claude/pricing"
+verified_on = "2026-11-28"
+# Verified 2026-11-28 against the provider's own pages, read twice (a developer reading and the
+# coordinator's independent one), and accepted for initialisation after an authorised deployment:
+#   https://platform.claude.com/docs/en/models/opus-5-5/overview   (model id `claude-opus-5-5`,
+#       a pinned snapshot: «Claude API ID» and «Claude API alias» are the same string)
+#   https://platform.claude.com/docs/en/about-claude/pricing       ($4 input, $20 output,
+#       $0.20 cache hits = 0.05x base, $5 five-minute and $8 one-hour cache writes)
+#   https://platform.claude.com/docs/en/build-with-claude/prompt-caching   (ordinary input,
+#       cache-read and cache-creation token counts are SEPARATE billing categories: the usage
+#       fields `input_tokens`, `cache_read_input_tokens` and `cache_creation_input_tokens` are
+#       priced each at its own rate, which is how `report.cost_of` prices them)
+# The pricing page prints no API identifier of its own, is undated, and says nothing about
+# server-side fallback billing: a fallback-served answer therefore stays UNKNOWN cost. Cache
+# creation stays UNPRICED here on purpose: the five-minute and one-hour entries cost differently
+# and an attempt does not record which TTL was used, so a billed cache-creation token makes the
+# attempt's cost unknown rather than guessed (Juristid sends no cache_control, so none is
+# expected). Other tiers exist and are NOT applied because an attempt carries no tier: batch
+# ($2/$10), fast mode ($8/$40) and US-only inference (1.1x). Juristid sets none of them, so the
+# standard price is the one that applies; if that ever changes this catalogue and the recorder
+# must change first. The exchange rate below is the ECB reference rate of 27.11.2026 (the ECB
+# page for USD: https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/eurofxref-graph-usd.en.html).
+
+[[fx]]
+currency = "USD"
+on_date = "2026-11-27"
+per_eur = "1.0957"
+source = "ECB euro foreign exchange reference rates, https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml (read once on 2026-11-28)"

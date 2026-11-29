@@ -845,7 +845,16 @@ STATISTIKA_MONTH_TABLE: tuple[tuple[str, str], ...] = (
     (f"{STATISTIKA_MONTHS} details.pw-more > summary", "Näita veel 3 ▾"),
 )
 
+#: «Eelmine nädal → Uued teemad» on the department head's band (r97). The seeded Matters
+#: are received 3, 6, 9 … days before the run, so how many of them fall in the *previous*
+#: ISO week depends on the weekday the run happens on: ≥ 2 on the baseline's day, ≥ 1 on a
+#: Sunday (CI run 46218973285, 29.11.2026). Held at the baseline's value; the other figures
+#: of the band stay in the comparison.
+DEPT_PREVIOUS_NEW_MATTERS = (".wo--dept .wo__group:last-child .wo__fig:nth-child(2) b", "≥ 2")
+
 SCENARIO_NORMALISED_TEXT: dict[str, tuple[tuple[str, str], ...]] = {
+    "osakond-juht": (DEPT_PREVIOUS_NEW_MATTERS,),
+    "hele-osakond-juht": (DEPT_PREVIOUS_NEW_MATTERS,),
     # The closed Matter: created and closed by the run, so both classes hold a
     # run-day value in every slot and the bare class is the correct scope.
     "teema-suletud": tuple((selector, CANONICAL_RUN_DAY) for selector in CLOSED_MATTER_DAYS),
@@ -993,6 +1002,8 @@ REQUIRED_NORMALISATIONS: dict[str, tuple[str, ...]] = {
     "teema-arvamused": (*OPINION_ROW_SENT, *EVIDENCE_DATE),
     # Osakond renders its figures at nought too (`show_zeros`), so the week
     # figure is on both captures every run.
+    "osakond-juht": (DEPT_PREVIOUS_NEW_MATTERS[0],),
+    "hele-osakond-juht": (DEPT_PREVIOUS_NEW_MATTERS[0],),
     "osakond": OSAKOND_WEEK_FIGURE,
     "osakond-3440": OSAKOND_WEEK_FIGURE,
     # The two Teema captures that used to render a folded system run are not
