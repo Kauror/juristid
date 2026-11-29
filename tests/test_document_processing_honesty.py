@@ -108,7 +108,7 @@ def test_haldus_says_processing_is_paused_and_counts_what_is_not_searchable(
     verified(client, tech, secret)
     body = client.get(reverse("haldus:processing")).content.decode()
     assert "Töötlemata (automaatne töötlus on peatatud)" in body
-    assert "Töötlejat ei käitata (ADR 0072)" in body
+    assert "Töötlejat ei käitata</span> (ADR 0072)" in body
     assert "Ootab töötlemist" not in body
     assert "Sisu pole otsingus" in body
 
