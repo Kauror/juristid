@@ -80,7 +80,11 @@ watch's own routes and come back here (`tagasi=teema`).
     </details>
   {% endif %}
 
-  {% if register_state.state != "closed" %}
+  {% comment %}
+    A closed Teema is not watched; a restricted or TEST one is never searched for
+    (`not_sent`, audit INTB-09), so neither offers sources or search words.
+  {% endcomment %}
+  {% if register_state.state != "closed" and register_state.state != "not_sent" %}
     <section class="regwatch__watch regtab__watch" aria-labelledby="regtab-sources">
       <h3 class="regtab__subhead" id="regtab-sources">Jälgitavad allikad</h3>
       <ul class="regwatch__list">

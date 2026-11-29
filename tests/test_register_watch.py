@@ -342,7 +342,11 @@ def test_a_restricted_teema_is_never_sent(registers):
     watch.run([matter], use_ai=True, ai_client=client, today=TODAY)
 
     assert client.sent == []
-    assert WatchFinding.objects.get(external_id="doc:h1").relevance == Relevance.UNJUDGED
+    # INTB-09 / QA26-BUG-06: a restricted Teema is no longer searched for at all,
+    # so there is nothing to judge either (this test used to assert an unjudged
+    # finding, i.e. that its title had been sent to the registers).
+    assert registers.calls == []
+    assert not WatchFinding.objects.filter(matter=matter).exists()
 
 
 def test_the_model_is_off_unless_switched_on(registers):
@@ -1291,3 +1295,88 @@ def test_calls_to_one_host_are_spaced(door):
     http.get_json("api.riigikogu.ee", "/api/d")
 
     assert door.clock["slept"] == [http.SPACING_SECONDS["api.riigikogu.ee"]]
+
+
+# -- INTB-09 / QA26-BUG-06: a restricted or TEST Teema's words never leave ------------
+#
+# ADR 0217 §4 «never anything about a restricted Teema» is applied to the search
+# words as well as to the model prompt (`outbound.may_send`): a register's server
+# logs the query, so a title phrase sent as a search word is the same disclosure.
+
+
+def _sent_words(registers):
+    """Every value any outbound request carried (query parameters, form fields, paths)."""
+    sent = []
+    for host, path, fields in registers.calls:
+        sent.append(f"{host}{path}")
+        sent.extend(str(value) for value in fields.values())
+    return " ".join(sent).casefold()
+
+
+@pytest.mark.parametrize(
+    "hidden",
+    [
+        {"visibility": Visibility.RESTRICTED},
+        {"data_class": "TEST"},
+    ],
+    ids=["restricted", "test-data"],
+)
+def test_a_teema_that_may_not_be_sent_is_never_searched_for(registers, specialist, hidden):
+    """Refused: neither its bill mark nor its title words nor a lawyer's own words go out."""
+    bill = _bill_teema(owner=specialist, **hidden)
+    words = _ministry_teema(
+        "Kindlustustegevuse seaduse muutmise seaduse eelnõu",
+        "Rahandusministeerium",
+        owner=specialist,
+        **hidden,
+    )
+    watch.set_phrase(words, source="ADR_RAM", text="salajane kindlustusreform")
+
+    watch.run([bill, words], use_ai=False, today=TODAY)
+    watch.run(use_ai=False, today=TODAY)
+
+    assert registers.calls == []
+    sent = _sent_words(registers)
+    for word in ("973", "kutse", "kindlustustegevuse", "salajane"):
+        assert word not in sent
+    assert not WatchTarget.objects.filter(matter=bill).exists()
+    assert not WatchTarget.objects.filter(matter=words, origin="PHRASE").exists()
+    assert not WatchFinding.objects.exists()
+
+
+def test_the_nightly_list_leaves_out_what_may_not_be_sent(specialist):
+    shown = _bill_teema(owner=specialist)
+    _bill_teema(owner=specialist, visibility=Visibility.RESTRICTED)
+    _bill_teema(owner=specialist, data_class="TEST")
+
+    assert list(watch.watched_matters()) == [shown]
+
+
+def test_a_normal_teemas_words_are_searched_beside_a_restricted_one(registers, specialist):
+    """The allowed path: the normal Teema's words go out, the restricted one's never."""
+    normal = _ministry_teema(
+        "Kindlustustegevuse seaduse muutmise seaduse eelnõu",
+        "Rahandusministeerium",
+        owner=specialist,
+    )
+    _ministry_teema(
+        "Salajase maksureformi seaduse eelnõu",
+        "Rahandusministeerium",
+        owner=specialist,
+        visibility=Visibility.RESTRICTED,
+    )
+
+    watch.run(use_ai=False, today=TODAY)
+
+    sent = _sent_words(registers)
+    assert "kindlustustegevuse" in sent
+    assert "salajase" not in sent and "maksureformi" not in sent
+    assert WatchTarget.objects.filter(matter=normal, origin="PHRASE").exists()
+
+
+def test_the_tab_says_a_restricted_teema_is_not_searched(specialist):
+    from app.register_watch.views import NOT_SENT_LINE, watch_state
+
+    matter = _bill_teema(owner=specialist, visibility=Visibility.RESTRICTED)
+
+    assert watch_state(matter, []) == {"state": "not_sent", "line": NOT_SENT_LINE}
