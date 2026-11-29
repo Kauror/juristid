@@ -14,7 +14,7 @@
       {% if health.worker_running %}
       <div><dt>Ootab töötlemist</dt><dd>{{ health.counts.PENDING }}{% if health.oldest_waiting_age %} · vanim ootab {{ health.oldest_waiting_age.days }} p {{ waiting_hours }} h{% endif %}</dd></div>
       {% else %}
-      <div><dt>Töötlemata (automaatne töötlus on peatatud)</dt><dd>{{ health.counts.PENDING }}{% if health.oldest_waiting_age %} · vanim {{ health.oldest_waiting_age.days }} p {{ waiting_hours }} h{% endif %}{% if health.counts.PENDING %} <span class="statechip">Töötlejat ei käitata (ADR 0072); neid faile ei loeta enne, kui haldur töötluse käivitab</span>{% endif %}</dd></div>
+      <div><dt>Töötlemata (automaatne töötlus on peatatud)</dt><dd>{{ health.counts.PENDING }}{% if health.oldest_waiting_age %} · vanim {{ health.oldest_waiting_age.days }} p {{ waiting_hours }} h{% endif %}{% if health.counts.PENDING %} <span class="statechip">Töötlejat ei käitata</span> (ADR 0072): neid faile ei loeta enne, kui haldur töötluse käivitab.{% endif %}</dd></div>
       {% endif %}
       <div><dt>Töötlemisel</dt><dd>{{ health.counts.PROCESSING }}{% if health.interrupted %} <span class="statechip statechip--problem">{{ health.interrupted }} katkenud (aegunud hõive)</span>{% endif %}</dd></div>
       <div><dt>Loetud</dt><dd>{{ health.counts.DONE }}</dd></div>

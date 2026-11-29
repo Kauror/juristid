@@ -26,7 +26,7 @@ from app.core.dates import format_estonian_date
 from app.core.enums import Visibility
 from app.documents.enums import DocumentRole, ExtractionState
 from app.documents.models import Document
-from app.documents.preview import STATE_LABELS
+from app.documents.preview import STATE_LABELS, describe_state
 from app.documents.services import add_evidence_version, create_document, link_working_document
 from app.intelligence.models import MatterImportantDate
 from app.matters import selectors, workspace
@@ -1191,7 +1191,9 @@ def test_extraction_state_still_reaches_the_readers_who_need_it(signed_in, speci
     )
 
     assert "Töötlemine" in detail
-    assert STATE_LABELS[ExtractionState.PENDING] in detail
+    # Audit r99 FUNB-05: with no corpus worker running (docs/adr/0072 §3) the
+    # pending state is told as what it is, not «ootel»; it still reaches the page.
+    assert describe_state(ExtractionState.PENDING)[0] in detail
     assert STATE_LABELS[ExtractionState.NOT_APPLICABLE] == "Teksti eraldamine ei kohaldu"
 
 

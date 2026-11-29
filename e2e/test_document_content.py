@@ -146,7 +146,15 @@ def test_a_pdf_uploaded_through_saabunud_becomes_searchable_by_its_contents(
     page.goto(f"{base_url}{detail_url}")
     # Under «Dokumendi andmed» since the owner's review of 2026-10-26.
     open_disclosure(page.locator("#dokumendi-andmed"))
-    expect(page.get_by_text(re.compile("Teksti töötlemine ootel|Töötlemisel"))).to_be_visible()
+    # Audit r99 FUNB-05: no corpus worker runs here (`run_worker` below is the
+    # operator's command, docs/adr/0072 §3), so the file reads «Sisu ei loeta
+    # automaatselt» rather than «ootel»; with a worker's fresh mark it would wait.
+    expect(
+        page.get_by_text(
+            re.compile("Sisu ei loeta automaatselt|Teksti töötlemine ootel|Töötlemisel")
+        )
+    ).to_be_visible()
+    expect(page.get_by_text("Faili sisu ei ole otsingus", exact=False)).to_be_visible()
 
     run_worker([synthetic_pdf.name])
 
