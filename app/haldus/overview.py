@@ -179,6 +179,13 @@ def _nightly(request: HttpRequest) -> Signal:
         return Signal("Öine tsükkel", UNKNOWN, f"Tsükkel {day} käib või ootab veel samme.", url)
     if night.state == integration_status.DISABLED:
         return Signal("Öine tsükkel", UNKNOWN, f"Tsükkel {day} jäeti tahtlikult vahele.", url)
+    skips = integration_status.deliberate_skips(found)
+    if skips:
+        # OPS-08/INV-01: a step off on purpose for long, or newly off after it ran, is not
+        # «lõpetatud» without a word; said as a warning, never as a failure.
+        names = ", ".join(s.label for s in skips)
+        text = f"Tsükkel {day} lõpetatud, kuid tahtlikult välja lülitatud: {names}."
+        return Signal("Öine tsükkel", UNKNOWN, text, url)
     return Signal("Öine tsükkel", OK, f"Tsükkel {day} lõpetatud", url)
 
 

@@ -5943,6 +5943,66 @@ def run_lock() -> Any:
             connection.close()
 
 
+def run_lock_held() -> bool:
+    """Whether some session of THIS database holds the engine's run lock now (INTA-06).
+
+    Read from `pg_locks`, never by trying the lock: a probe that took the lock for an
+    instant could make a starting synchronisation refuse LOCKED. Every writer of a
+    `LovableSyncRun` row holds this lock for the whole run (`run_lock`, a session lock),
+    and PostgreSQL releases it when the process's connection dies — so a RUNNING row while
+    the lock is free belongs to no live process."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory'"
+            " AND granted AND classid = %s AND objid = %s AND objsubid = 2"
+            " AND database = (SELECT oid FROM pg_database WHERE datname = current_database()))",
+            [LOCK_NAMESPACE, LOCK_KEY],
+        )
+        return bool(cursor.fetchone()[0])
+
+
+#: A RUNNING run is declared lost only when it is at least this old AND the run lock is
+#: provably free (INTA-06): age alone is never the proof. The same horizon as an
+#: on-demand request's RUNNER_LOST (`sync_admin.RUNNING_LOST_AFTER`).
+RUN_LOST_AFTER = dt.timedelta(hours=6)
+RUN_LOST = "RUN_LOST"
+
+
+def orphaned_runs(*, now: dt.datetime) -> list[LovableSyncRun]:
+    """RUNNING runs no live process owns: older than `RUN_LOST_AFTER` while the run lock
+    is free. Empty whenever the lock is held — a live run is never lost, however long."""
+    old = list(
+        LovableSyncRun.objects.filter(
+            status=SyncRunStatus.RUNNING, started_at__lt=now - RUN_LOST_AFTER
+        ).order_by("started_at")
+    )
+    if not old or run_lock_held():
+        return []
+    return old
+
+
+def reap_orphaned_runs(*, now: dt.datetime) -> int:
+    """Mark the RUNNING runs a killed process left behind FAILED (RUN_LOST). Called only
+    by a caller that HOLDS the run lock (`run_sync`, inside `run_lock`): holding it is the
+    proof that no other process is running a synchronisation, and the age rule keeps a
+    row from a run killed minutes ago for the next night. Returns how many were marked."""
+    lost = 0
+    for run in LovableSyncRun.objects.filter(
+        status=SyncRunStatus.RUNNING, started_at__lt=now - RUN_LOST_AFTER
+    ):
+        run.status = SyncRunStatus.FAILED
+        run.error = (
+            f"{RUN_LOST}: still RUNNING with the run lock free; its process was stopped"
+            " from outside (reaped by a later run)"
+        )
+        run.finished_at = now
+        run.save(update_fields=["status", "error", "finished_at", "updated_at"])
+        lost += 1
+    if lost:
+        logger.warning("Lovable sync: %s orphaned RUNNING run(s) marked %s", lost, RUN_LOST)
+    return lost
+
+
 def run_key_for(trigger: str, now: dt.datetime) -> str:
     local = now.astimezone(TALLINN)
     if trigger == SyncTrigger.SCHEDULED:
@@ -6418,6 +6478,9 @@ def run_sync(
     # A named set is accepted only with its verification's proof (DR-05).
     backup_problem = backup_set_problem(backup_set, started) if backup_set else ""
     with run_lock():
+        # This process holds the run lock: any older RUNNING row belongs to no live
+        # process (INTA-06). Reaped before this run's own row exists.
+        reap_orphaned_runs(now=started)
         mode = SyncMode.COMPARE if trigger == SyncTrigger.CHECK else ctl.mode
         if trigger == SyncTrigger.CHECK:
             same = _identical_check(clock)
@@ -7635,6 +7698,45 @@ def _refuse_runs_since_rebuild(references: dict[Any, list[Any]], rebased: set[An
         )
 
 
+#: A night that used this share of a breaker's limit is said to be near it (INTA-11,
+#: OPS-15). Reporting only: no limit changes, and nothing is held or written differently.
+NEAR_LIMIT_PERCENT = 80
+
+
+def limit_usage(counts: dict[str, Any] | None) -> list[tuple[str, int, int]]:
+    """(name, used, limit) for the night's two Teemad breakers whose limit was recorded:
+    ``changed`` (`MAX_CHANGED_MATTERS`) and ``handovers`` (`MAX_HANDOVER_MATTERS`). A run
+    from before the limit was recorded reports nothing (its limit is not today's)."""
+    c = counts or {}
+    found = []
+    for name, used_key, limit_key in (
+        ("changed", "changed_source", "breaker_limit"),
+        ("handovers", "changed_handovers", "handover_limit"),
+    ):
+        limit = int(c.get(limit_key) or 0)
+        if limit > 0:
+            found.append((name, int(c.get(used_key) or 0), limit))
+    return found
+
+
+def near_limits(counts: dict[str, Any] | None) -> list[tuple[str, int, int]]:
+    """The breakers a night used at least `NEAR_LIMIT_PERCENT` % of and not more than: a
+    night over its limit was held (REVIEW_ONLY, `BREAKER`) and says so itself."""
+    return [
+        (name, used, limit)
+        for name, used, limit in limit_usage(counts)
+        if limit * NEAR_LIMIT_PERCENT <= used * 100 and used <= limit
+    ]
+
+
+def near_limit_text(counts: dict[str, Any] | None) -> str:
+    """``near limit: changed 89/100`` or ``""`` — counts only, for the operator's lines."""
+    near = near_limits(counts)
+    if not near:
+        return ""
+    return "near limit: " + ", ".join(f"{name} {used}/{limit}" for name, used, limit in near)
+
+
 def summary_lines(run: LovableSyncRun) -> list[str]:
     """The night in a few Estonian lines (docs/adr/0192 §9). Counts only."""
     c = run.counts or {}
@@ -7666,10 +7768,13 @@ def summary_lines(run: LovableSyncRun) -> list[str]:
         lines.append(f"Kohortidest välja arvatud (teema jäädavalt kustutatud): {c['retired']}")
     if run.mode != SyncMode.APPLY or run.status == SyncRunStatus.REVIEW_ONLY:
         lines.append(f"Ohutuid uuendusi rakendamata: {c.get('eligible_unapplied', 0)}")
+    near = {name for name, _, _ in near_limits(c)}
+    close = f" — kasutatud vähemalt {NEAR_LIMIT_PERCENT}% piirist"
     if c.get("changed_source") or c.get("changed_restores"):
         lines.append(
             f"Lovable'i muudatusega teemasid: {c.get('changed_source', 0)}"
-            f"/{c.get('breaker_limit', CHANGED_LIMIT_BEFORE_RECORDING)}; "
+            f"/{c.get('breaker_limit', CHANGED_LIMIT_BEFORE_RECORDING)}"
+            f"{close if 'changed' in near else ''}; "
             "Lovable'i väärtuse taastamisi: "
             f"{c.get('changed_restores', 0)}/{c.get('restore_limit', MAX_RESTORED_MATTERS)}"
         )
@@ -7677,6 +7782,7 @@ def summary_lines(run: LovableSyncRun) -> list[str]:
         lines.append(
             f"Lovable'is üle antud teemasid (ainult vastutaja muutus): "
             f"{c['changed_handovers']}/{c.get('handover_limit', MAX_HANDOVER_MATTERS)}"
+            f"{close if 'handovers' in near else ''}"
         )
     if c.get("new_topics_seen"):
         lines.append(
@@ -7719,6 +7825,17 @@ def sync_health(*, now: dt.datetime | None = None) -> SyncHealth:
         return SyncHealth(True, "cut over: disabled for good", last, good)
     if ctl.mode == SyncMode.OFF:
         return SyncHealth(True, "paused", last, good)
+    lost = orphaned_runs(now=moment)
+    if lost:
+        # INTA-06: an older run a killed process left RUNNING is hidden behind the newest
+        # run; said here until the next run, which holds the lock, marks it RUN_LOST.
+        return SyncHealth(
+            False,
+            f"{len(lost)} run(s) left RUNNING by a stopped process "
+            f"(oldest {lost[0].run_key}); the next run marks them {RUN_LOST}",
+            last,
+            good,
+        )
     if last is None:
         return SyncHealth(False, "enabled but has never run", last, good)
     if last.status == SyncRunStatus.FAILED:
@@ -7747,6 +7864,10 @@ def sync_health(*, now: dt.datetime | None = None) -> SyncHealth:
             good,
         )
     detail = f"{ctl.mode.lower()}, last success {good.run_key}"
+    near = near_limit_text(last.counts)
+    if near:
+        # INTA-11/OPS-15: headroom said before a breaker trips; never «not ok» by itself.
+        detail += f"; {near}"
     held = (last.counts or {}).get("held_local_work") or 0
     if held:
         # Explained holds, not a fault (TL-02): said, never hidden, never «not ok».
