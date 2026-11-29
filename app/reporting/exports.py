@@ -220,6 +220,35 @@ def submissions_csv(context: ReportingContext, **filters: Any) -> CsvExport:
     return _stream(rows(), "arvamused.csv", row_count=queryset.count())
 
 
+def sent_opinions_csv(context: ReportingContext) -> CsvExport:
+    """Every opinion «Saadetud arvamusi» counts for this page, one row each.
+
+    The card's own population (`selectors.sent_opinions.in_period`, the one
+    reader, docs/adr/0214 §6), so the file has exactly as many rows as the
+    figure says (r101, audit DATA-05). Tegevus's «Laadi CSV» served the
+    registered `Koja arvamus` documents alone — 102 rows for 2026 under a card
+    of 233. ``allikas`` names the record each row is read from; the documents'
+    own recipients and kinds stay in the registered-opinion CSV (``arvamused``).
+    """
+    from app.reporting.selectors import sent_opinions
+
+    facts = sent_opinions.in_period(context)
+
+    def rows() -> Iterator[list[Any]]:
+        yield ["saadetud", "teema_viide", "teema", "vastutaja", "tahtaeg", "allikas"]
+        for fact in reversed(facts):
+            yield [
+                fact.sent_on.isoformat(),
+                fact.matter.reference,
+                fact.matter.title,
+                fact.matter.owner,
+                fact.deadline.isoformat() if fact.deadline else "",
+                fact.source_label,
+            ]
+
+    return _stream(rows(), "saadetud-arvamused.csv", row_count=len(facts))
+
+
 # ---------------------------------------------------------------------------
 # Statistika loend (docs/adr/0160)
 # ---------------------------------------------------------------------------

@@ -249,7 +249,8 @@ def test_recipients_are_addressees_only(world, reporting_context):
 def test_matters_are_bucketed_by_how_many_submissions_they_produced(world, reporting_context):
     composition = segments(world.martin, keys.MATTERS_BY_SUBMISSION_COUNT, reporting_context)
     assert composition == {
-        "Arvamust ei ole saadetud": 4,
+        # r101, audit DATA-05: the bucket counts registered documents and says so.
+        "Juristidis registreeritud arvamust ei ole": 4,
         "Üks arvamus": 2,
         "Kaks või rohkem": 1,
     }

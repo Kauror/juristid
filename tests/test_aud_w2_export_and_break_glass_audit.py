@@ -141,6 +141,15 @@ GET_EXPORTS = [
         "png",
         "",
     ),
+    # Tegevus's sent-opinions CSV (r101, audit DATA-05): every fact the card counts.
+    (
+        "reporting:export",
+        {"slug": "saadetud-arvamused"},
+        {"periood": "koik"},
+        "reporting.saadetud-arvamused",
+        "csv",
+        "",
+    ),
 ]
 
 IDS = [row[3] for row in GET_EXPORTS]
@@ -460,6 +469,8 @@ def test_the_allowlists_are_the_parameters_the_views_read():
     assert set(reporting.EXPORT_FILTERS) == {
         "teemad",
         "arvamused",
+        # Tegevus's sent-opinions CSV (r101, audit DATA-05).
+        "saadetud-arvamused",
         "loend",
         "materjalid",
         "andmekvaliteet",
