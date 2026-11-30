@@ -458,7 +458,6 @@ def test_the_proof_check_opens_exactly_the_three_objects(
     import datetime as dt
     import pathlib
 
-
     set_dir = _proof_set(tmp_path)
     opened: list[str] = []
     real_open = pathlib.Path.open
@@ -480,7 +479,6 @@ def test_a_set_whose_proof_object_is_not_there_is_refused_with_a_code(tmp_path: 
     """The fail-closed side: when `share_set_proof` failed (or never ran) the run
     cannot open the object and refuses the set with a named code."""
     import datetime as dt
-
 
     set_dir = _proof_set(tmp_path)
     (set_dir / missing).unlink()
@@ -697,7 +695,6 @@ def test_a_set_taken_verified_shared_and_restored_end_to_end(tmp_path: Path):
     level 2 with `--record`, `share_set_proof`, the engine's real proof check on the
     result (nothing mocked), then the production restore of that same set."""
     import datetime as dt
-
 
     world = World(tmp_path)
     assert world.backup().returncode == 0
