@@ -9,6 +9,9 @@ its day; an opinion registered by mistake did not, so it leaves every count and
 list. Nothing is deleted: the correction — who, when and the required reason —
 is its own line in `Teema käik` and in the change log, and the file stays.
 Posts to `submissions:void_registration` (`void_mistaken_registration`).
+Its reason box is «Paranduse põhjus», not «Põhjus»: it sits in the same row as
+the withdrawal's «Põhjus», and two boxes with one name could not be told apart
+by a screen reader (r104 integration).
 {% endcomment %}
 <details class="uxtl__remove" data-void-registration>
   {% if withdraw_back == "teema" %}
@@ -25,9 +28,9 @@ Posts to `submissions:void_registration` (`void_mistaken_registration`).
       See arvamus registreeriti ekslikult: kirja ei saadetud või on see sama
       kirja teine kanne. See kaob registreeritud arvamuste loenditest ja
       saadetud arvamuste arvust. Parandus jääb koos põhjuse, tegija ja ajaga
-      teema käiku ning muudatuste logisse — midagi ei kustutata.
+      jaotisesse «Tegevused» ja muudatuste logisse — midagi ei kustutata.
     </p>
-    <label class="uxtl__removeask" for="arvamus-{{ submission.pk }}-ekslik-pohjus">Põhjus</label>
+    <label class="uxtl__removeask" for="arvamus-{{ submission.pk }}-ekslik-pohjus">Paranduse põhjus</label>
     <textarea name="reason" id="arvamus-{{ submission.pk }}-ekslik-pohjus" rows="2" maxlength="500" required></textarea>
     <div class="uxtl__editactions">
       <button class="button button--quiet button--tiny" type="submit">Kinnita parandus</button>

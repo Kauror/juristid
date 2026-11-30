@@ -444,7 +444,9 @@ def test_a_sent_opinion_is_withdrawn_from_its_own_row_after_a_confirmation(page,
 
     chip.click()
     # A reason is required (owner decision D7): the browser refuses an empty one.
-    row.get_by_label("Põhjus").fill("Saadeti vale versioon")
+    # The withdrawal's own form: since r104 J-05 (#776) the row also carries
+    # «Registreeriti ekslikult» with its own «Paranduse põhjus».
+    row.locator("details[data-withdraw]").get_by_label("Põhjus").fill("Saadeti vale versioon")
     confirm.click()
     page.wait_for_load_state("load")
 
