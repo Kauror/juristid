@@ -125,3 +125,13 @@ itself always stood (the sweep never writes `status`, `matter` or `decided_*`). 
 sweep re-reads the batch under lock (`select_for_update`) and writes only on candidates
 still `NEW` and unjudged; a candidate decided or judged meanwhile is left as it is. The
 same rule as ADR 0219's amendment 2026-11-23 (2) for the Government's agenda (audit HR-02).
+
+## Amendment 2026-11-30 (r104) — at most three attempts per candidate
+
+Owner decision of 30.11.2026 (audit INTB-14, alternative 1). Each model request that included a candidate
+still unjudged afterwards (omitted, unusable strength, failed, cut off, unreadable) counts one attempt
+(`TopicCandidate.ai_attempts`, migration `register_watch 0012`, additive); a request never made because the
+step's time was spent counts none. After `candidates_ai.MAX_ATTEMPTS` (3) the candidate is not sent again and
+stays «Hindamata» on the list with «Mudel ei hinnanud seda 3 katsega.». Whoever may decide candidates sees
+«Hinda uuesti» once per candidate: it resets the counter, records who and when on the row (`ai_retry_by`,
+`ai_retry_at`), and the next sweep asks again; nothing is classified by the press.

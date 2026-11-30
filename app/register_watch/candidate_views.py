@@ -23,6 +23,7 @@ from app.register_watch.models import GovernmentAgenda, Strength, SweepRun
 
 NOT_HERE = "Lehte ei leitud."
 NO_TEEMA = "Sellist avatud teemat ei leitud."
+RETRY_DONE = "Kandidaat hinnatakse järgmisel öisel otsingul uuesti."
 
 
 def _visible_open_teema(user: Any, reference: str) -> Any:
@@ -181,6 +182,7 @@ def candidate_list(request: HttpRequest) -> HttpResponse:
         cast(Any, row).related_shown = (
             row.related_matter if row.related_matter_id in visible else None
         )
+        cast(Any, row).judging_exhausted = candidates.judging_exhausted(row)
         if not row.match_key:
             nameless.append(row)
         elif row.strength in candidates.FOLDED:
@@ -214,7 +216,7 @@ def _back() -> HttpResponseRedirect:
 @business_write_required
 @require_http_methods(["POST"])
 def decide(request: HttpRequest, pk: Any) -> HttpResponse:
-    """«Uus teema», «Seo olemasolevaga» or «Märgi loetuks»."""
+    """«Uus teema», «Seo olemasolevaga», «Märgi loetuks» or «Hinda uuesti» (INTB-14)."""
     if not candidate_notices.may_decide(request.user):
         raise Http404(NOT_HERE)
     candidate = candidates.waiting().filter(pk=pk).first()
@@ -225,6 +227,11 @@ def decide(request: HttpRequest, pk: Any) -> HttpResponse:
     if decision == "lisa":
         return HttpResponseRedirect(f"{reverse('matters:matter_create')}?kandidaat={candidate.pk}")
     try:
+        if decision == "hinda":
+            # «Hinda uuesti» (INTB-14): once, for a candidate whose attempts are spent.
+            candidates.retry_judging(candidate, actor=request.user)
+            messages.success(request, RETRY_DONE)
+            return _back()
         if decision == "seo":
             matter = _visible_open_teema(request.user, str(request.POST.get("teema", "")))
             if matter is None:

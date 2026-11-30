@@ -34,6 +34,7 @@ from django.utils import timezone
 
 from app.documents.links import DocumentLink
 from app.matters import work_items as wi
+from app.matters.closure_work import live_work_at_closure
 from app.matters.enums import ExternalPositionProvenance, ResponseDeadlineOutcome
 from app.matters.models import Matter, MatterEngagement, MatterResponseDeadline
 from app.matters.response_deadlines import deadline_revision
@@ -278,7 +279,13 @@ def test_scenario_c_closure_and_reopening_reactivate_nothing(signed_in, speciali
     matter = _new_matter(signed_in, "Jooksev töö C (sünteetiline)", START + dt.timedelta(days=40))
 
     clock.go(5)
-    close_matter(matter=matter, disposition=Disposition.MONITORING_STOPPED, actor=specialist)
+    close_matter(
+        matter=matter,
+        disposition=Disposition.MONITORING_STOPPED,
+        actor=specialist,
+        # r104 FUNA-04: an open opinion request is confirmed at closure; it stays held.
+        follow_ups_confirmed=live_work_at_closure(matter).digest,
+    )
     matter.refresh_from_db()
     assert matter.pk not in _owed(specialist)
     assert response_deadline_of(matter, specialist).settled == "teema suletud"

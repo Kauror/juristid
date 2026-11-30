@@ -625,6 +625,29 @@ def _raise_assignment_notice(*, matter: Matter, owner: Any, actor: Any) -> None:
     MatterAssignmentNotice.objects.create(matter=matter, recipient=owner, assigned_by=actor)
 
 
+def _refresh_assignment_notice_at_reopening(matter: Matter) -> int:
+    """«Ava uuesti»: the owner's unread «Uus asi» reads as arriving now (FUNA-07).
+
+    A hand-over of a closed Teema raises its notice as ever (docs/adr/0051), and
+    the selector keeps it off the desk while the Teema is closed. Reopening puts
+    the file back on the desk, so the owner's unread, not superseded notice on
+    it is dated at the reopening (owner decision J-14 (d) of 30.11.2026, ADR 0051
+    amendment): **refreshed in place, never a second row** — one unread notice per
+    Teema and person, as `raise_lovable_handover_notice` keeps it. A reopened
+    Teema with no unread notice raises none: who reopens is not handing it over.
+    Returns how many rows were refreshed (0 or 1 in practice).
+    """
+    owner_id = getattr(matter, "owner_id", None)
+    if owner_id is None:
+        return 0
+    return MatterAssignmentNotice.objects.filter(
+        matter=matter,
+        recipient_id=owner_id,
+        viewed_at__isnull=True,
+        superseded_at__isnull=True,
+    ).update(created_at=timezone.now(), updated_at=timezone.now())
+
+
 #: `lovable_sync.PROVENANCE_SOURCE`, named here so the Matter services do not
 #: import the synchronisation.
 LOVABLE_SYNC_PROVENANCE = "LOVABLE_SYNC"
@@ -6606,6 +6629,8 @@ def reopen_matter(
             "updated_at",
         ]
     )
+
+    _refresh_assignment_notice_at_reopening(matter)
 
     if stage_episode is None:
         stage_episode = ensure_current_stage_episode(matter=matter)

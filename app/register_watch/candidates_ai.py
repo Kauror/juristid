@@ -8,7 +8,12 @@ nothing and writes nothing on a Teema: the strength and the reason are shown
 beside the candidate and a person decides.
 
 Off unless `settings.REGISTER_SWEEP_AI` is on and the SDK finds a key. Any
-failure leaves that batch unjudged; the next night asks again.
+failure leaves that batch unjudged; the next night asks again — **at most
+`MAX_ATTEMPTS` times per candidate** (audit INTB-14, owner 30.11.2026, as
+`agenda.MAX_ATTEMPTS`): every request made that included a candidate still
+unjudged afterwards counts one attempt on it (`TopicCandidate.ai_attempts`). A
+candidate that has spent them stays «Hindamata» on the list and is not sent
+again until a person presses «Hinda uuesti» (`candidates.retry_judging`), once.
 """
 
 from __future__ import annotations
@@ -22,6 +27,7 @@ from typing import Any
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import F
 
 from app.ai_usage import recorder
 from app.matters.models import Matter
@@ -94,6 +100,10 @@ SCHEMA: dict[str, Any] = {
 }
 
 BATCH = 20
+#: Requests per candidate at most (audit INTB-14). A request that gave it a usable
+#: verdict ends it; one that failed, was cut off, unreadable, or left it out or
+#: unusable counts, and the next night asks again until this many were made.
+MAX_ATTEMPTS = 3
 MAX_TOKENS = 6000
 #: The open Teemad listed to the model for `related`: newest first, titles only.
 TOPICS_SHOWN = 400
@@ -167,7 +177,9 @@ def judge_unjudged(usage: Usage, client: Any = None) -> int:
     usage.model = usage.model or str(getattr(settings, "REGISTER_SWEEP_AI_MODEL", ""))
     pending = list(
         # A letter whose title names no draft gives the model nothing to read.
-        TopicCandidate.objects.filter(status="NEW", strength=Strength.UNJUDGED)
+        TopicCandidate.objects.filter(
+            status="NEW", strength=Strength.UNJUDGED, ai_attempts__lt=MAX_ATTEMPTS
+        )
         .exclude(match_key="")
         .prefetch_related("items")
         .order_by("listed_at", "pk")
@@ -198,10 +210,14 @@ def _judge_batch(
         presented=len(candidates),
     )
     if isinstance(answers, ai_call.Failure):
-        # The list goes on without the model; the next night asks again.
+        # The list goes on without the model; the next night asks again, while
+        # the candidates have attempts left. No request at all — the step's time
+        # was spent (ADR 0231) — is no attempt.
         if answers.kind == "request":
             logger.warning("register sweep: model call failed: %s", answers.reason)
         usage.failed(answers.reason)
+        if not (answers.kind == "request" and answers.reason == ai_call.OUT_OF_TIME):
+            _count_attempt([candidate.pk for candidate in candidates])
         return 0
     allowed = {Strength.STRONG, Strength.POSSIBLE, Strength.WEAK, Strength.NONE}
     judged = 0
@@ -225,6 +241,27 @@ def _judge_batch(
             candidate.related_matter = topics.get(str(row.get("related") or ""))
             candidate.save(update_fields=["strength", "reason", "related_matter", "updated_at"])
             judged += 1
+        # Whatever the answer left unjudged was asked once more (INTB-14).
+        _count_attempt([candidate.pk for candidate in candidates])
     usage.judged += judged
     recorder.set_classified(ai_call.last_operation(usage), judged)
     return judged
+
+
+def _count_attempt(pks: Sequence[Any]) -> int:
+    """One more attempt on each of these candidates still waiting unjudged (INTB-14).
+
+    A candidate judged by this answer, or decided by a person meanwhile, is not
+    counted. Logs those that have now spent `MAX_ATTEMPTS`, as a number."""
+    waiting = TopicCandidate.objects.filter(
+        pk__in=list(pks), status=CandidateStatus.NEW, strength=Strength.UNJUDGED
+    )
+    counted = waiting.update(ai_attempts=F("ai_attempts") + 1)
+    spent = waiting.filter(ai_attempts__gte=MAX_ATTEMPTS).count() if counted else 0
+    if spent:
+        logger.warning(
+            "register sweep: %d candidate(s) left «Hindamata» after %d attempts",
+            spent,
+            MAX_ATTEMPTS,
+        )
+    return counted

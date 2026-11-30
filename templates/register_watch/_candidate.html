@@ -3,6 +3,7 @@
   <div class="regwatch__body">
     <span class="regwatch__title">{{ candidate.title }}</span>
     {% if candidate.reason %}<span class="regwatch__note">{{ candidate.reason }}</span>{% endif %}
+    {% if candidate.judging_exhausted %}<span class="regwatch__meta">Mudel ei hinnanud seda {{ candidate.ai_attempts }} katsega.{% if candidate.ai_retry_at %} Uuesti hindamiseks saadetud {{ candidate.ai_retry_at|date:"d.m.Y" }}.{% endif %}</span>{% endif %}
     {% if candidate.reopened_at %}<span class="regwatch__meta">Tagasi nimekirjas: jõudis Riigikokku.</span>{% endif %}
     <ul class="regwatch__items">
       {% for item in candidate.items.all %}
@@ -21,6 +22,7 @@
         <button type="submit" name="otsus" value="seo" class="button button--secondary button--tiny">Seo</button>
       </span>
       <button type="submit" name="otsus" value="jata" class="button button--quiet button--tiny">Märgi loetuks</button>
+      {% if candidate.judging_exhausted and not candidate.ai_retry_at %}<button type="submit" name="otsus" value="hinda" class="button button--quiet button--tiny">Hinda uuesti</button>{% endif %}
     </form>
   {% endif %}
 </li>

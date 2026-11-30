@@ -17,6 +17,7 @@ import pytest
 from django.utils import timezone
 
 from app.intelligence.enums import EffectiveDateKind, FactStatus, ImportantDateKind
+from app.matters.closure_work import live_work_at_closure
 from app.matters.models import MatterProceduralDevelopment
 from app.matters.services import close_matter
 from app.mcp_server import readers
@@ -180,7 +181,13 @@ def test_a_sent_opinion_and_a_no_comments_reply_are_counted_apart(matter, specia
 def test_a_closed_matters_disposition_reads_as_the_teema_page_does(matter, specialist) -> None:
     # ADR 0131 amendment 2026-10-25 §8: the banner, the rail and the MCP
     # snapshot say why the file closed in the same words; the key stays stored.
-    close_matter(matter=matter, disposition=Disposition.INITIATIVE_WITHDRAWN, actor=specialist)
+    close_matter(
+        matter=matter,
+        disposition=Disposition.INITIATIVE_WITHDRAWN,
+        actor=specialist,
+        # r104 FUNA-04: the fixture's open opinion request is confirmed at closure.
+        follow_ups_confirmed=live_work_at_closure(matter).digest,
+    )
     matter.refresh_from_db()
 
     snapshot = readers.matter_snapshot(specialist, matter.display_reference)

@@ -336,9 +336,18 @@ def file_new_matter(
     # (docs/adr/0131 §10), last, so the files and links above are written on an
     # open Matter — and it gets no plan: importers, refreshes and a Teema filed
     # already closed never get one (docs/adr/0133 §5). A Matter created a moment
-    # ago has no follow-up to confirm, so the closure asks nothing.
+    # ago has no follow-up to confirm, so the closure asks nothing. An
+    # «Arvamuse tähtaeg» typed into the same form is no unseen work (FUNA-04):
+    # its digest is the confirmation, and anything else live is still asked.
     if is_terminal_stage(getattr(stage, "key", None)):
-        close_matter_for_terminal_stage(matter=matter, actor=actor)
+        from app.matters.closure_work import live_work_at_closure
+
+        filed_with = live_work_at_closure(matter)
+        close_matter_for_terminal_stage(
+            matter=matter,
+            actor=actor,
+            follow_ups_confirmed=filed_with.digest if filed_with.ends_nothing else False,
+        )
     elif seed_plan:
         from app.workflow.plan import seed_standard_plan
 

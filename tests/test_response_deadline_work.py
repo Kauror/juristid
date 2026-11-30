@@ -45,6 +45,7 @@ from app.core.dates import format_estonian_date
 from app.core.enums import Visibility
 from app.intelligence.services import add_important_date
 from app.matters import work_items as wi
+from app.matters.closure_work import live_work_at_closure
 from app.matters.department_dashboard import seis_figures, upcoming_groups
 from app.matters.enums import MatterOrigin, RecordMode, ResponseDeadlineChange
 from app.matters.forms import MatterCreateForm
@@ -408,7 +409,13 @@ def test_an_archive_row_is_never_deadline_work(specialist, today):
 
 def test_a_closed_matters_deadline_is_not_work(specialist, today):
     matter = _matter(specialist, deadline=today + timedelta(days=3))
-    close_matter(matter=matter, disposition=Disposition.NO_POSITION_FORMED, actor=specialist)
+    close_matter(
+        matter=matter,
+        disposition=Disposition.NO_POSITION_FORMED,
+        actor=specialist,
+        # r104 FUNA-04: an open opinion request is confirmed at closure; it stays held.
+        follow_ups_confirmed=live_work_at_closure(matter).digest,
+    )
 
     assert matter.pk not in {item.matter_id for item in wi.work_items(specialist, today=today)}
 
@@ -1384,7 +1391,13 @@ def test_a_sent_opinion_still_ends_the_obligation_on_its_own(specialist, today):
 def test_a_closed_matter_stays_absent_whatever_its_instruction(specialist, today):
     """Case 9, and the interaction: closing is still decided first."""
     matter = _matter(specialist, deadline=today + timedelta(days=5))
-    close_matter(matter=matter, disposition=Disposition.COMPLETED, actor=specialist)
+    close_matter(
+        matter=matter,
+        disposition=Disposition.COMPLETED,
+        actor=specialist,
+        # r104 FUNA-04: an open opinion request is confirmed at closure; it stays held.
+        follow_ups_confirmed=live_work_at_closure(matter).digest,
+    )
 
     assert _response_items(_mine(specialist, today)) == []
 

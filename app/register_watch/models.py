@@ -296,6 +296,29 @@ class TopicCandidate(BaseModel):
         verbose_name="otsustas",
     )
     decided_at = models.DateTimeField(null=True, blank=True, verbose_name="otsustatud")
+    #: Requests to the model that included this candidate while it waited
+    #: unjudged (audit INTB-14, owner 30.11.2026). At `candidates_ai.MAX_ATTEMPTS`
+    #: it is not sent again and stays «Hindamata» until a person asks once more.
+    ai_attempts = models.PositiveSmallIntegerField(
+        default=0,
+        # In the database too, so the previous release can still insert a
+        # candidate after a code-only rollback (as `GovernmentAgenda.ai_attempts`).
+        db_default=0,
+        verbose_name="hindamiskatseid",
+    )
+    #: «Hinda uuesti»: when and by whom the spent attempts were given back. Once
+    #: per candidate; the stamp is its record.
+    ai_retry_at = models.DateTimeField(
+        null=True, blank=True, verbose_name="uuesti hindamiseks saadetud"
+    )
+    ai_retry_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="uuesti hindamiseks saatis",
+    )
 
     class Meta:
         verbose_name = "uue teema kandidaat"
