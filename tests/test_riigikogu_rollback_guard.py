@@ -56,8 +56,12 @@ def r92_rules(monkeypatch):
     from app.intelligence import enums
     from app.matters import calendar, next_step, work_items
 
-    for module in (enums, next_step, work_items, calendar):
+    for module in (enums, next_step, work_items):
         monkeypatch.setattr(module, "INFORMATIONAL_IMPORTANT_DATE_KINDS", R92_INFORMATIONAL)
+    # r104 PK-11 (#771, CODE-09): the calendar's *Jõustumised* no longer reads the
+    # informational set but `COMMENCEMENT_ESTIMATE_KINDS`, which is r92's set
+    # verbatim — so the calendar already has r92's behaviour and needs no patch.
+    assert calendar.COMMENCEMENT_ESTIMATE_KINDS == R92_INFORMATIONAL
 
 
 def _today() -> dt.date:

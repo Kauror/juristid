@@ -773,13 +773,11 @@ class RailStep:
         Lovable's, a colleague's — and the rail says whose, and lets a lawyer
         take off one that is not needed (owner, 2026-11-23). `None` otherwise.
         """
-        from app.intelligence.enums import INFORMATIONAL_IMPORTANT_DATE_KINDS
+        from app.intelligence.enums import COMMENCEMENT_ESTIMATE_KINDS
 
         record = self.record
-        if (
-            record is None
-            or getattr(record, "kind", None) not in INFORMATIONAL_IMPORTANT_DATE_KINDS
-        ):
+        # A Riigikogu date (RK_*) is informational but no commencement (CODE-09).
+        if record is None or getattr(record, "kind", None) not in COMMENCEMENT_ESTIMATE_KINDS:
             return None
         return record
 

@@ -115,6 +115,7 @@ def _child_families() -> tuple[tuple[tuple[str, ...], Any, dict[str, str]], ...]
                 ChangeEventType.SUBMISSION_CREATED,
                 ChangeEventType.SUBMISSION_SENT,
                 ChangeEventType.SUBMISSION_WITHDRAWN,
+                ChangeEventType.SUBMISSION_REGISTRATION_VOIDED,
                 ChangeEventType.SUBMISSION_SUPERSEDED,
                 ChangeEventType.SUBMISSION_RECIPIENTS_CHANGED,
                 ChangeEventType.SUBMISSION_CORRECTED,
@@ -345,6 +346,12 @@ MATTER_LEVEL_EVENT_TYPES: frozenset[str] = frozenset(
         # the date and the outcome, never the opinion that answered it, which
         # keeps its own visibility on `MatterResponseDeadline`.
         ChangeEventType.RESPONSE_DEADLINE_ENDED,
+        # An answered `Arvamuse tähtaeg` tied to the Koja arvamus registered as
+        # its answer (r104 J-05, docs/adr/0214 FUNB-03). Recorded on the Matter
+        # like the ending above; the summary and payload carry the deadline's
+        # date and the answer's kind, never the opinion, which keeps its own
+        # visibility (the opinion's own `SUBMISSION_SENT` row is a child's).
+        ChangeEventType.RESPONSE_DEADLINE_ANSWER_LINKED,
     }
 )
 

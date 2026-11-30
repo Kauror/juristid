@@ -60,6 +60,15 @@ CORRECTIONS_ALLOWED_WHEN_CLOSED: dict[tuple[str, str], str] = {
         "app/submissions/services.py `withdraw_submission`: «A closed Matter may be "
         "corrected this way»"
     ),
+    # r104 J-05 (#776, docs/adr/0214 §6 amendment): «Registreeriti ekslikult» is the
+    # same kind of correction as a withdrawal — it changes only the opinion's status
+    # and records the reason, and mistaken registrations (Postipoiss letters,
+    # duplicates) sit mostly on closed Teemad; UI corrections of a closed Teema are
+    # historical fixes (owner decisions r103, FUNA-03 remainder «keep»).
+    ("submissions:void_registration", "Arvamuse ekslik registreerimine"): (
+        "app/submissions/services.py `void_mistaken_registration`: «A closed Matter may "
+        "be corrected this way, as with a withdrawal»"
+    ),
     ("matters:add_working_document", "Töödokumendi lisamine"): (
         "docs/adr/0076 §6 «Working documents»: a SharePoint reference stays available"
     ),

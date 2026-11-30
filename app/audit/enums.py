@@ -96,6 +96,13 @@ class ChangeEventType(models.TextChoices):
     SUBMISSION_CREATED = "SUBMISSION_CREATED", "Arvamus loodud"
     SUBMISSION_SENT = "SUBMISSION_SENT", "Arvamus välja saadetud"
     SUBMISSION_WITHDRAWN = "SUBMISSION_WITHDRAWN", "Arvamus tagasi võetud"
+    # A recorded send that never happened as recorded — registered by mistake
+    # (owner decision J-05, r104). The correction record: actor, time and the
+    # required reason; the send's own `SUBMISSION_SENT` row stays beside it.
+    SUBMISSION_REGISTRATION_VOIDED = (
+        "SUBMISSION_REGISTRATION_VOIDED",
+        "Arvamus märgiti ekslikult registreerituks",
+    )
     # A recorded send whose *stated facts* were wrong: the day, the summary, the
     # kind. Its own event rather than a `SUBMISSION_SENT` written twice, which
     # would make the file read as two letters, and rather than a silent `UPDATE`,
@@ -452,6 +459,14 @@ class ChangeEventType(models.TextChoices):
     # (`MatterResponseDeadline`). Matter-level: the deadline is a fact about
     # the file, and the payload names no restricted record.
     RESPONSE_DEADLINE_ENDED = "RESPONSE_DEADLINE_ENDED", "Arvamuse tähtaeg lõppes"
+    # A request ended «Vastatud» without a document, later tied by a person to
+    # the `Koja arvamus` that was that answer (owner decision J-05 / audit
+    # FUNB-03, r104): one opinion, counted once. Matter-level like the ending;
+    # the payload names the request's date, never the opinion.
+    RESPONSE_DEADLINE_ANSWER_LINKED = (
+        "RESPONSE_DEADLINE_ANSWER_LINKED",
+        "Vastatud tähtaeg seotud Koja arvamusega",
+    )
     # -- Haldus → Klassifikaatorid (docs/adr/0187) ---------------------------
     #
     # Changes to the department's reference vocabulary: the institution

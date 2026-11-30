@@ -1,0 +1,40 @@
+{% comment %}
+«Registreeriti ekslikult» on a recorded `Koja arvamus` — the audited correction
+of a send that never happened as recorded (owner decision J-05, 30.11.2026;
+docs/adr/0214 amendment r104).
+
+Beside `Võta tagasi` (`withdraw_confirm.html`), in the same two places, and the
+difference is the sentence: a withdrawn opinion went out and stays counted on
+its day; an opinion registered by mistake did not, so it leaves every count and
+list. Nothing is deleted: the correction — who, when and the required reason —
+is its own line in `Teema käik` and in the change log, and the file stays.
+Posts to `submissions:void_registration` (`void_mistaken_registration`).
+Its reason box is «Paranduse põhjus», not «Põhjus»: it sits in the same row as
+the withdrawal's «Põhjus», and two boxes with one name could not be told apart
+by a screen reader (r104 integration).
+{% endcomment %}
+<details class="uxtl__remove" data-void-registration>
+  {% if withdraw_back == "teema" %}
+    <summary class="uxtl__edit" id="arvamus-{{ submission.pk }}-ekslik"
+             aria-labelledby="arvamus-{{ submission.pk }}-ekslik koja-arvamus-{{ submission.pk }}-pealkiri">Registreeriti ekslikult</summary>
+  {% else %}
+    <summary class="uxtl__edit" id="arvamus-{{ submission.pk }}-ekslik">Registreeriti ekslikult</summary>
+  {% endif %}
+  <form class="uxtl__removeform" method="post"
+        action="{% url 'submissions:void_registration' pk=submission.pk %}">
+    {% csrf_token %}
+    {% if withdraw_back %}<input type="hidden" name="tagasi" value="{{ withdraw_back }}">{% endif %}
+    <p class="uxtl__removeask">
+      See arvamus registreeriti ekslikult: kirja ei saadetud või on see sama
+      kirja teine kanne. See kaob registreeritud arvamuste loenditest ja
+      saadetud arvamuste arvust. Parandus jääb koos põhjuse, tegija ja ajaga
+      jaotisesse «Tegevused» ja muudatuste logisse — midagi ei kustutata.
+    </p>
+    <label class="uxtl__removeask" for="arvamus-{{ submission.pk }}-ekslik-pohjus">Paranduse põhjus</label>
+    <textarea name="reason" id="arvamus-{{ submission.pk }}-ekslik-pohjus" rows="2" maxlength="500" required></textarea>
+    <div class="uxtl__editactions">
+      <button class="button button--quiet button--tiny" type="submit">Kinnita parandus</button>
+      <button class="uxtl__edit" type="button" data-close-disclosure>Loobu</button>
+    </div>
+  </form>
+</details>

@@ -644,7 +644,8 @@ OWN: tuple[FigureDef, ...] = (
         "saadetud",
         "Saadetud arvamused",
         "Arvamused, mille saatjaks on Juristides märgitud sina; imporditud arvamus, millel "
-        "saatjat pole, loetakse saatmise päeva vastutajale.",
+        "saatjat pole, loetakse saatmise päeva vastutajale. Teema hilisem üleandmine seda "
+        "ei muuda (Osakonnas ja Minu asjades loetakse teema praeguse vastutaja järgi).",
         coverage="sent",
     ),
     FigureDef(

@@ -317,6 +317,23 @@ def _matter_url(pk: Any) -> str:
 # ---------------------------------------------------------------------------
 
 
+#: What a step's closing punctuation may be without making it another step.
+_TRAILING_PUNCTUATION = ".,;:!?…"
+
+
+def _step_text_key(text: str | None) -> str:
+    return " ".join((text or "").split()).rstrip(_TRAILING_PUNCTUATION).rstrip().casefold()
+
+
+def same_step_text(a: str | None, b: str | None) -> bool:
+    """Whether two step texts say the same thing for ADR 0235 §3 (FUNA-02).
+
+    Case, runs of whitespace and trailing punctuation are ignored; any other
+    difference — a word, inner punctuation, a number — is another text.
+    """
+    return _step_text_key(a) == _step_text_key(b)
+
+
 def classify_ended(row: NextAction) -> str:
     """What ending ``row`` was. The one place that tells the outcomes apart.
 
@@ -325,6 +342,10 @@ def classify_ended(row: NextAction) -> str:
     change**: later is *edasi lükatud*, any other change of day is *tähtaega
     muudetud*. A successor that differs in anything else is a different action
     taking its place (*asendatud*), and so is a re-save that changed nothing.
+
+    «Same text» is compared normalised (`same_step_text`, audit FUNA-02, owner
+    decision J-14 (c) of 30.11.2026, ADR 0235 §3 amendment): a typo fix in case,
+    spacing or the closing punctuation does not make a postponement *asendatud*.
     """
     if row.status == ActionStatus.COMPLETED:
         return DONE
@@ -333,13 +354,14 @@ def classify_ended(row: NextAction) -> str:
     if row.status != ActionStatus.SUPERSEDED:
         return ""
     successor = row.replaced_by
-    if successor is None or (
-        successor.text,
+    if successor is None or not same_step_text(successor.text, row.text):
+        return SUPERSEDED
+    if (
         successor.kind,
         successor.date_semantics,
         successor.date_precision,
         successor.responsible_id,
-    ) != (row.text, row.kind, row.date_semantics, row.date_precision, row.responsible_id):
+    ) != (row.kind, row.date_semantics, row.date_precision, row.responsible_id):
         return SUPERSEDED
     if successor.target_date == row.target_date:
         return SUPERSEDED

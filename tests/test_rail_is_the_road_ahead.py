@@ -310,11 +310,18 @@ def test_an_unanchored_deadline_still_reads_beside_the_current_phase(
 
 
 def _closed(matter, specialist, disposition):
+    from app.matters.closure_work import live_work_at_closure
     from app.matters.services import close_matter
 
     matter.response_deadline = timezone.localdate() + datetime.timedelta(days=24)
     matter.save(update_fields=["response_deadline", "updated_at"])
-    return close_matter(matter=matter, disposition=disposition, actor=specialist)
+    # r104 FUNA-04: an open opinion request is confirmed at closure; it stays held.
+    return close_matter(
+        matter=matter,
+        disposition=disposition,
+        actor=specialist,
+        follow_ups_confirmed=live_work_at_closure(matter).digest,
+    )
 
 
 def test_a_closed_matters_deadline_stops_counting_down(matter_with_pattern, specialist):

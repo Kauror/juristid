@@ -36,6 +36,7 @@ from django.utils import timezone
 from app.core.enums import Visibility
 from app.core.errors import DomainError
 from app.matters import work_items as wi
+from app.matters.closure_work import live_work_at_closure
 from app.matters.enums import ResponseDeadlineChange, ResponseDeadlineOutcome
 from app.matters.models import MatterResponseDeadline
 from app.matters.response_deadlines import (
@@ -360,7 +361,13 @@ def test_another_files_opinion_is_never_an_answer(specialist, send):
 
 def test_a_closed_files_deadline_is_settled_and_not_answered(specialist):
     matter = _requested(specialist, _days(-5))
-    close_matter(matter=matter, disposition=Disposition.COMPLETED, actor=specialist)
+    close_matter(
+        matter=matter,
+        disposition=Disposition.COMPLETED,
+        actor=specialist,
+        # r104 FUNA-04: an open opinion request is confirmed at closure; it stays held.
+        follow_ups_confirmed=live_work_at_closure(matter).digest,
+    )
     matter.refresh_from_db()
 
     header = response_deadline_of(matter, specialist)
@@ -376,7 +383,13 @@ def test_a_closed_files_deadline_is_settled_and_not_answered(specialist):
 @pytest.mark.parametrize("keep", [False, True], ids=["left-behind", "carried-forward"])
 def test_reopening_carries_the_deadline_forward_only_when_asked(specialist, keep):
     matter = _requested(specialist, _days(-5))
-    close_matter(matter=matter, disposition=Disposition.COMPLETED, actor=specialist)
+    close_matter(
+        matter=matter,
+        disposition=Disposition.COMPLETED,
+        actor=specialist,
+        # r104 FUNA-04: an open opinion request is confirmed at closure; it stays held.
+        follow_ups_confirmed=live_work_at_closure(matter).digest,
+    )
 
     reopen_matter_into_stage(
         matter=matter,
@@ -659,7 +672,13 @@ def test_the_header_deadline_editor_is_drawn_closed_and_unchosen(signed_in, spec
 
 def test_the_register_draws_a_settled_deadline_without_the_warning(signed_in, specialist):
     matter = _requested(specialist, _days(-5))
-    close_matter(matter=matter, disposition=Disposition.COMPLETED, actor=specialist)
+    close_matter(
+        matter=matter,
+        disposition=Disposition.COMPLETED,
+        actor=specialist,
+        # r104 FUNA-04: an open opinion request is confirmed at closure; it stays held.
+        follow_ups_confirmed=live_work_at_closure(matter).digest,
+    )
 
     body = signed_in.get(reverse("matters:matter_list") + "?olek=koik").content.decode()
 

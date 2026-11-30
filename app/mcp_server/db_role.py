@@ -62,10 +62,32 @@ from typing import Any
 #: The role name the deployment uses unless told otherwise.
 DEFAULT_ROLE = "juristid_mcp"
 
-#: Tables the `mcp` process never needs, holding bearer material for the
-#: *browser*: a session key read from here would be a signed-in gate session.
-#: `GRANT SELECT ON ALL TABLES` is followed by a REVOKE for each.
-WITHHELD_TABLES = ("django_session",)
+#: Tables the `mcp` process never needs and that hold credentials or sign-in
+#: state served by `web` alone. `GRANT SELECT ON ALL TABLES` is followed by a
+#: REVOKE for each, and juristid.E047 refuses to start `mcp` while any of them
+#: is readable, even by one column.
+WITHHELD_TABLES = (
+    # Bearer material for the *browser*: a session key read from here would be
+    # a signed-in gate session.
+    "django_session",
+    # Personal sign-in secrets and their digests (SEC-08, audit R99): reset
+    # tokens, recovery codes, sealed TOTP secrets, trusted sign-in sources.
+    "accounts_accountcredentialtoken",
+    "accounts_recoverycode",
+    "accounts_totpdevice",
+    "accounts_trustedsigninsource",
+    # Sign-in throttles: who is being guessed at, and from where.
+    "accounts_authenticationthrottle",
+    "accounts_sharedgatethrottle",
+    # The MCP enrolment and OAuth authorize flow, served by `web`; the `mcp`
+    # process verifies tokens (REQUIRED_READABLE) and never reads these.
+    "mcp_access_mcpauthenticator",
+    "mcp_access_mcpauthorizationcode",
+    "mcp_access_mcpenrolmentlink",
+    "mcp_access_mcpauthorizethrottle",
+    # Django's database cache (OAuth replay keys among others); `mcp` uses no cache.
+    "core_cache",
+)
 
 #: What the `mcp` process must be able to read to verify a token at all.
 REQUIRED_READABLE = (

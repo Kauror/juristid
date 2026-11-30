@@ -6,6 +6,7 @@ from app.matters import (
     export_views,
     my_dates_views,
     preview_views,
+    row_menu_views,
     saved_view_views,
     views,
     week_views,
@@ -509,6 +510,20 @@ urlpatterns = [
         "teemad/<uuid:pk>/tegevus/<uuid:action_id>/nihuta/",
         views.shift_action_date_view,
         name="shift_action_date",
+    ),
+    # The row menu's two forms, fetched the first time a Minu asjad row's `⋯`
+    # opens instead of inlined in every row (PERF-04 / UX-16,
+    # app/matters/row_menu_views.py). Reads only; the saves are the routes
+    # above and `notifications:personal_create`.
+    path(
+        "teemad/<uuid:pk>/tegevus/<uuid:action_id>/nihuta/vorm/",
+        row_menu_views.shift_form,
+        name="shift_action_date_form",
+    ),
+    path(
+        "teemad/<uuid:pk>/meeldetuletus/vorm/",
+        row_menu_views.remind_form,
+        name="row_remind_form",
     ),
     path(
         "teemad/<uuid:pk>/planeeritud/<uuid:action_id>/tehtud/",

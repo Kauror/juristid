@@ -543,6 +543,8 @@ The rail holds only what has no honest place on a timeline.
                 <span>{{ row.label }} <b>{{ row.value }}</b></span>
               {% endfor %}
             </div>
+            {# Owner decision J-04 (r104): the foldout counts by the Teema's current owner; Minu statistika by the sender. #}
+            <p class="statpanel__note">Teema praeguse vastutaja järgi. Saatja järgi loeb «Minu statistika».</p>
             {# Minu statistika's own page (docs/adr/0223): one's own desk only. #}
             {% if is_self %}<p class="pw-stats__links">
               <a class="quietlink pw-stats__more" href="{% url 'matters:my_statistics' %}">Kõik minu statistika →</a>

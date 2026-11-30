@@ -1,0 +1,19 @@
+{% comment %}
+The empty place a row menu's or a calendar entry's form is fetched into the
+first time its menu opens (PERF-04 / UX-16, app/matters/row_menu_views.py).
+
+`url` — the fragment; `opener` — the `<details>` whose opening fetches it (the
+row's `⋯` for both of a row's folds, so the form is there before the fold is
+reached; the calendar's own «Nihuta kuupäeva» for an entry); `return_page` —
+send this page's address along, for a form that comes back here after saving.
+
+It asks once (`once`; a `[...]` filter would need `allowEval`, which
+static/js/app.js turns off) and htmx's default swap fills it in place, so
+`htmx:afterSwap` binds the form there like any other fragment (the date picker,
+`Loobu`). Nothing in it is drawn until it is filled,
+and a closed fold draws nothing at all, so the page looks exactly as it did
+when every form was inlined. Without script a date-shift fold offers the full `Muuda` instead
+(`fallback`).
+{% endcomment %}
+<div class="rowmenu__slot" hx-get="{{ url }}{% if return_page %}?tagasi={{ request.get_full_path|urlencode }}{% endif %}" hx-trigger="toggle once from:closest {{ opener }}"></div>
+{% if fallback %}<noscript><a class="rowmenu__item" href="{{ fallback }}">{{ fallback_label }}</a></noscript>{% endif %}

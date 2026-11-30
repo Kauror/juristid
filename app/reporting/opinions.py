@@ -16,6 +16,11 @@ working when Lovable is switched off (the owner's condition):
 2. **An `Arvamuse tähtaeg` a person ended as answered without a document**
    (`MatterResponseDeadline`, ``ANSWERED``, no submission, not the
    synchronisation's own ending): a lawyer's statement that Koda answered.
+   Since r104 (owner decision J-05, audit FUNB-01) the person says how: a
+   **written** answer counts on the day stated (``answered_on``), an **oral**
+   one is not an opinion, and a row from before the question keeps its ending
+   day. A request later tied to the registered letter that was its answer
+   (FUNB-03) names that submission and is fact 1 only.
 3. **The imported statement «välja saadetud»** (`LovableOpinionOutcome`, the
    current row, ``SENT``): the register's history, 2011 onwards, stored here
    by the synchronisation. When Lovable goes these rows stay as they are.
@@ -62,6 +67,14 @@ SOURCE_LABELS = {
     SOURCE_ANSWERED: "Vastatud ilma dokumendita",
     SOURCE_IMPORTED: "Registri ajalugu (imporditud)",
 }
+
+#: A registered `Koja arvamus` that is a historical Postipoiss letter
+#: (`Submission.channel`, written by `legacy_import.postipoiss`): the same
+#: record and the same count as source 1, named for what it is so a letter
+#: from the archive never reads as registered by a person in Juristid (r104,
+#: audit FUNB-02 remainder). Presentation only.
+POSTIPOISS_CHANNEL = "Postipoiss"
+POSTIPOISS_LABEL = "Postipoissi ajalooline kiri"
 
 #: Whose opinion it is when the Teema names nobody.
 NO_OWNER = "Määramata"
@@ -120,11 +133,21 @@ class OpinionFact:
     #: one day are two facts with two identities (r97); empty only for a fact built
     #: by hand in a test that has no record behind it.
     record_id: str = ""
+    #: `Submission.channel` of a registered opinion; "" for the other sources.
+    channel: str = ""
 
     @property
     def source_label(self) -> str:
         """Which record this opinion is read from, in words (`SOURCE_LABELS`)."""
+        if self.source == SOURCE_SUBMISSION and self.channel == POSTIPOISS_CHANNEL:
+            return POSTIPOISS_LABEL
         return SOURCE_LABELS.get(self.source, self.source)
+
+    @property
+    def submission_id(self) -> str:
+        """The registered `Koja arvamus` behind a source-1 fact, for a link to it."""
+        kind, _, identity = self.record_id.partition(":")
+        return identity if kind == "submission" else ""
 
     @property
     def on_time(self) -> bool | None:
@@ -227,7 +250,7 @@ def opinion_facts(user: Any, matters: dict[Any, MatterFacts] | None = None) -> l
     """Every opinion Koda sent on a Teema the reader may see, oldest first."""
     from app.legacy_import.lovable_sync import is_sync_ending
     from app.legacy_import.lovable_sync_models import OpinionOutcome, current_opinion_outcomes
-    from app.matters.enums import ResponseDeadlineOutcome
+    from app.matters.enums import ResponseAnswerKind, ResponseDeadlineOutcome
     from app.matters.models import MatterResponseDeadline
     from app.submissions.enums import NOT_AN_OPINION_KINDS
     from app.submissions.models import Submission
@@ -242,7 +265,17 @@ def opinion_facts(user: Any, matters: dict[Any, MatterFacts] | None = None) -> l
     ended = list(
         MatterResponseDeadline.objects.filter(
             matter_id__in=known, outcome=ResponseDeadlineOutcome.ANSWERED
-        ).values("id", "matter_id", "deadline", "submission_id", "ended_by_id", "note", "ended_at")
+        ).values(
+            "id",
+            "matter_id",
+            "deadline",
+            "submission_id",
+            "ended_by_id",
+            "note",
+            "ended_at",
+            "answered_on",
+            "answer_kind",
+        )
     )
     for row in ended:
         if row["submission_id"]:
@@ -255,7 +288,7 @@ def opinion_facts(user: Any, matters: dict[Any, MatterFacts] | None = None) -> l
         # counted on its own (docs/adr/0174 §4). A withdrawn opinion still went
         # out on its day (docs/adr/0092 §3) and stays counted.
         .exclude(kind__in=NOT_AN_OPINION_KINDS)
-        .values("id", "matter_id", "sent_at", "sent_by_id")
+        .values("id", "matter_id", "sent_at", "sent_by_id", "channel")
     ):
         facts.append(
             OpinionFact(
@@ -265,6 +298,7 @@ def opinion_facts(user: Any, matters: dict[Any, MatterFacts] | None = None) -> l
                 source=SOURCE_SUBMISSION,
                 actor_id=submission["sent_by_id"],
                 record_id=f"submission:{submission['id']}",
+                channel=submission["channel"] or "",
             )
         )
 
@@ -274,10 +308,18 @@ def opinion_facts(user: Any, matters: dict[Any, MatterFacts] | None = None) -> l
             ended_by_id=row["ended_by_id"], note=row["note"], submission_id=row["submission_id"]
         ):
             continue
+        if row["answer_kind"] == ResponseAnswerKind.ORAL:
+            # An oral answer — a meeting, a call — ended the request and stays
+            # in the Teema's history; it is not a written opinion (owner
+            # decision J-05 / FUNB-01, r104; docs/adr/0214 amendment).
+            continue
         facts.append(
             OpinionFact(
                 matter=known[row["matter_id"]],
-                sent_on=timezone.localdate(row["ended_at"]),
+                # A written answer is counted on the day it went, as the person
+                # stated it; a row from before the question was asked keeps the
+                # day it was ended on (FUNB-01).
+                sent_on=row["answered_on"] or timezone.localdate(row["ended_at"]),
                 deadline=row["deadline"],
                 source=SOURCE_ANSWERED,
                 actor_id=row["ended_by_id"],

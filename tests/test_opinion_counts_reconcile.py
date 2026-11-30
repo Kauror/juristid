@@ -258,7 +258,13 @@ def test_every_surface_counts_the_same_sent_opinions(client, world, settings):
     assert exported.status_code == 200
     rows = _csv_rows(exported)
     assert len(rows) == year
-    assert {row[-1] for row in rows} == set(opinions.SOURCE_LABELS.values())
+    # World D's letter is a Postipoiss letter, which since r104 (owner decision J-05,
+    # FUNB-02 remainder) is named for what it is; the registered-in-Juristid label
+    # stays for A, E and F.
+    assert {row[-1] for row in rows} == {
+        *opinions.SOURCE_LABELS.values(),
+        opinions.POSTIPOISS_LABEL,
+    }
 
     # Minu statistika, for each person: what that person is credited with.
     for person in (world.sender, world.colleague):

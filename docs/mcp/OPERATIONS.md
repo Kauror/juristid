@@ -53,6 +53,13 @@ mail or notifications; read a stored file's bytes (document text comes from the
 extracted fragments in PostgreSQL); run a query, a path, a URL or a model name a
 caller supplies; or act as anybody other than the person whose token it holds.
 
+**It is budgeted** (ADR 0185 §7, since r104): one connection (token family —
+a refresh keeps it) may make 600 read calls in any rolling 10 minutes and 5,000
+in any rolling 24 hours; beyond that a call reads nothing and answers «Rate
+limited» with the seconds to wait. The counts are kept in the `mcp` process's
+memory (a restart clears them; production runs one process, so the limits are
+exact).
+
 **Nobody can connect** unless an operator granted that account, the account is
 active with a business role (SPECIALIST, DEPARTMENT_HEAD or READER) and is not a
 technical account, the person enrolled their own authenticator, and at the moment
@@ -321,8 +328,12 @@ sed -n 's/^POSTGRES_PASSWORD=//p' /mnt/user/appdata/juristid-main/config/juristi
 ```
 
 It answers `Role juristid_mcp: SELECT only on schema public (owner …), read-only
-by default, statement_timeout 60s, temp files at most 256MB, 1 table(s)
-withheld; password set.` Besides SELECT, the role carries its bounds as role
+by default, statement_timeout 60s, temp files at most 256MB, 12 table(s)
+withheld; password set.` (Until r103 it was 1 table: `django_session`. Since
+SEC-08 the credential and sign-in tables are withheld as well —
+`app/mcp_server/db_role.py` `WITHHELD_TABLES` — and E047 stops `mcp` while any
+of them is readable, so after deploying a release that withholds a new table,
+run this step before `mcp` restarts.) Besides SELECT, the role carries its bounds as role
 settings, applied at every login (NEW-02): `temp_file_limit` 256 MB (which it
 cannot raise), `statement_timeout` and `idle_in_transaction_session_timeout`
 equal to the tool-call timeout, `default_transaction_read_only = on`, and a
@@ -665,6 +676,7 @@ every log here it stays on this host (OPERATOR.md).
 | `mcp-tunnel` log: `startup catalog failed; control-plane polling disabled` | `mcp-tunnel` | at its start-up the client could not resolve or reach `http://mcp:8001/mcp` — `mcp` not yet up, or (2026-10-25) `mcp` without the alias `mcp` on `mcp_edge`, so `nslookup mcp` gives NXDOMAIN. It never retries: the container stays running and ChatGPT cannot connect | `docker exec juristid-main-mcp-tunnel nslookup mcp` must resolve (*After recreating `mcp`*); then `restart mcp-tunnel` and wait for `/readyz` `ready` |
 | `mcp-tunnel` log: 401/403 from the control plane | `mcp-tunnel` | the runtime key is wrong, expired or lacks Tunnels Read + Use, or the tunnel id is not the key's organisation's | a new restricted key in the tunnel file, then recreate `mcp-tunnel` |
 | The tunnel is not offered in ChatGPT | ChatGPT | the tunnel lacks the workspace scope, the admin lacks Tunnels Use, or `mcp-tunnel` is not ready | Platform → Tunnels; `/readyz` |
+| A tool answers «Rate limited: … Retry after N seconds» | ChatGPT; `mcp` log: outcome `rate_limited`, one WARNING `MCP read budget exhausted: user …` per exhaustion | that connection (token family) made 600 read calls in the last 10 minutes or 5,000 in the last 24 hours (ADR 0185 §7). Ordinary research never gets near it | wait the seconds named; repeated or for a person who was not working, treat it as a misused token: `mcp_access revoke` the grant and talk to the person. Limits: `MCP_READ_CALLS_PER_10M` / `_PER_DAY` in `juristid-mcp.env`, then recreate `mcp`. The counts are in `mcp`'s memory: a restart clears them, and with more than one `mcp` process each counts its own (production runs one) |
 | `mcp` restarts in a loop | `docker inspect`, `mcp` log | a system check refused its configuration (`SystemCheckError`, `juristid.E0xx`) | the message names the variable; fix the file, never the check |
 
 <!-- TODO(integrator, workstreams B and C): align the 401/403 rows and the
@@ -1131,7 +1143,10 @@ fixed in code; these are not, and each says what holds instead.
   `/otsing/`.
 - **What the SELECT-only role can still do (NEW-02).** Code running inside
   `mcp` (which takes a compromise of that process) can read every table but
-  `django_session` — nothing in them is usable as a credential — and can still:
+  `WITHHELD_TABLES` (`django_session` and, since SEC-08, the credential and
+  sign-in tables). One credential remains readable: `accounts_user.password`,
+  the PBKDF2 hash, because every ORM load of a `User` selects the column
+  (SEC-08 residual). It can still:
   switch its session's read-only default off and create *temporary* tables,
   because TEMPORARY stays with PUBLIC (revoking it is a database-wide change
   that would reach `web`); lower or lift its own `statement_timeout` and

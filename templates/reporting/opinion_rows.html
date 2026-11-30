@@ -44,7 +44,7 @@ reader can tell a letter on file from a historical statement (r101, FUNB-02).
             <td>
               <a href="{% url 'matters:matter_detail' pk=fact.matter.matter_id %}">{{ fact.matter.title }}</a>
               {% if fact.matter.reference %}<span class="statrows__ref">{{ fact.matter.reference }}</span>{% endif %}
-              <span class="statrows__ref">{{ fact.source_label }}</span>
+              <span class="statrows__ref">{{ fact.source_label }}{% if fact.submission_id %} · <a href="{% url 'matters:matter_detail' pk=fact.matter.matter_id %}#koja-arvamus-{{ fact.submission_id }}-sisu">arvamus</a>{% endif %}</span>
             </td>
             <td>{{ fact.matter.instrument }}</td>
             <td class="statrows__date">

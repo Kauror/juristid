@@ -179,3 +179,10 @@ notice per Teema and person: the night that creates a Teema also converges it an
 other system assignment — the owner backfill, an import, a seeding command — stays silent as before. Osakond
 «Muudatused» keeps listing a person's changes; these hand-overs stay in its count of system changes.
 
+## Amendment 2026-11-30 (r104) — reopening refreshes the owner's unread notice
+
+Owner decision J-14 (d) of 30.11.2026 (audit FUNA-07). A hand-over of a closed Teema still raises its notice,
+which the selector keeps off the desk while the Teema is closed. «Ava uuesti» (`reopen_matter`) dates the
+current owner's unread, not superseded notice on the Teema at the reopening — the same row, never a second
+one — so it reads as an arrival rather than surfacing with an old date. A reopened Teema with no such notice
+raises none; a read or superseded notice is left as it was.

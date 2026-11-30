@@ -61,6 +61,7 @@ from app.legacy_import.register_semantics import OpinionSentState
 from app.matters import register_dates as rd
 from app.matters import selectors
 from app.matters import work_items as wi
+from app.matters.closure_work import live_work_at_closure
 from app.matters.models import Matter
 from app.matters.services import close_matter, create_matter
 from app.submissions.enums import SubmissionStatus
@@ -579,7 +580,13 @@ def test_a_closed_matter_is_described_honestly_and_queued_nowhere(specialist, to
     What it must not do is put the closed file back in anybody's queue.
     """
     matter = _matter(specialist, deadline=today - timedelta(days=30))
-    close_matter(matter=matter, disposition=Disposition.INITIATIVE_WITHDRAWN, actor=specialist)
+    close_matter(
+        matter=matter,
+        disposition=Disposition.INITIATIVE_WITHDRAWN,
+        actor=specialist,
+        # r104 FUNA-04: an open opinion request is confirmed at closure; it stays held.
+        follow_ups_confirmed=live_work_at_closure(matter).digest,
+    )
     matter.refresh_from_db()
 
     assert matter.is_open is False

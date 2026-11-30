@@ -1618,8 +1618,14 @@ def add_matter_koda_opinion(
     close_rounds: Sequence[tuple[Any, str]] = (),
     once_token: Any = None,
     follow_ups_confirmed: bool | str = False,
+    answers_earlier: Any = None,
 ) -> WorkspaceResult:
     """`+ Koja arvamus` — the Chamber's opinion went out, with the file that went.
+
+    ``answers_earlier`` — a request on this Teema already ended «Vastatud»
+    without a document, which the person says this opinion was (owner decision
+    J-05 / audit FUNB-03, `response_deadlines.link_answer_to_opinion`): the two
+    are one opinion, counted once.
 
     **`stage` — `Uus hetkeseis`, and the opinion stays in the period it was
     written in** (docs/adr/0131 §5). An opinion on the idea that moves the file
@@ -1906,6 +1912,15 @@ def add_matter_koda_opinion(
                 submission=result.record,
                 actor=author,
                 expected_revision=answers_deadline or None,
+            )
+        if answers_earlier:
+            from app.matters.response_deadlines import link_answer_to_opinion
+
+            link_answer_to_opinion(
+                locked=locked_matter,
+                answer_id=answers_earlier,
+                submission=result.record,
+                actor=author,
             )
         for engagement, revision in rounds:
             complete_engagement_feedback(
@@ -2765,6 +2780,8 @@ def edit_matter(
     previous_submission: Any = None,
     previous_note: str = "",
     save_procedural_link: Callable[[], None] = _no_procedural_link,
+    previous_answer_kind: str | None = None,
+    previous_answered_on: Any = None,
 ) -> None:
     """`Muuda teemat` — the whole record, corrected in one save (JARCH-001).
 
@@ -2880,6 +2897,8 @@ def edit_matter(
             previous_outcome=previous_outcome,
             previous_submission=previous_submission,
             previous_note=previous_note,
+            previous_answer_kind=previous_answer_kind,
+            previous_answered_on=previous_answered_on,
         )
         set_policy_areas(matter=matter, policy_areas=list(policy_areas), actor=actor)
         set_policy_area_other(matter=matter, value=policy_area_other, actor=actor)

@@ -30,9 +30,15 @@ HOST = "mcp.juristid.example"
 GOOD_TOKEN = "good-token-0123456789"  # noqa: S105 - a stand-in
 REVOKED_AT_CALL_TOKEN = "revoked-at-call-token"  # noqa: S105
 NO_SCOPE_TOKEN = "no-scope-token"  # noqa: S105
+#: The same connection after a refresh: another token, the same family (J-16).
+REFRESHED_TOKEN = "refreshed-token-0123456789"  # noqa: S105
+#: Another person's connection.
+OTHER_PERSON_TOKEN = "other-person-token-0123456789"  # noqa: S105
 
 READER_USER_ID = uuid.UUID("11111111-1111-4111-8111-111111111111")
 REVOKED_USER_ID = uuid.UUID("22222222-2222-4222-8222-222222222222")
+OTHER_USER_ID = uuid.UUID("44444444-4444-4444-8444-444444444444")
+READER_FAMILY_ID = uuid.UUID("55555555-5555-4555-8555-555555555555")
 
 #: Business text the fakes put in their answers, so a test can prove it never
 #: reaches a log line or an error.
@@ -48,6 +54,7 @@ class VerifiedAccess:
     scopes: frozenset[str]
     resource: str
     expires_at: dt.datetime
+    family_id: uuid.UUID = field(default_factory=uuid.uuid4)
 
 
 @dataclass
@@ -57,9 +64,12 @@ class FakeUser:
 
 
 def _access(
-    user_id: uuid.UUID, scopes: frozenset[str] = frozenset({"juristid.read"})
+    user_id: uuid.UUID,
+    scopes: frozenset[str] = frozenset({"juristid.read"}),
+    family_id: uuid.UUID | None = None,
 ) -> VerifiedAccess:
     return VerifiedAccess(
+        family_id=family_id or uuid.uuid4(),
         token_id=uuid.uuid4(),
         user_id=user_id,
         grant_id=uuid.uuid4(),
@@ -169,7 +179,9 @@ def install(monkeypatch: Any) -> Fakes:
 
     verification = types.ModuleType("app.mcp_access.verification")
     tokens = {
-        GOOD_TOKEN: _access(READER_USER_ID),
+        GOOD_TOKEN: _access(READER_USER_ID, family_id=READER_FAMILY_ID),
+        REFRESHED_TOKEN: _access(READER_USER_ID, family_id=READER_FAMILY_ID),
+        OTHER_PERSON_TOKEN: _access(OTHER_USER_ID),
         REVOKED_AT_CALL_TOKEN: _access(REVOKED_USER_ID),
         NO_SCOPE_TOKEN: _access(READER_USER_ID, scopes=frozenset({"other"})),
     }

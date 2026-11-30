@@ -108,3 +108,12 @@ presentation reference. This is a visual rollback, not a functional one.
   query ceiling goes 85 → 55 (measured 54), the head's Osakond 72 → 52 (measured 49–51) in the scale tests.
   The records page now reads the person's series once for its own window (`make_ctx(first=…)`) instead of
   once for the band's two weeks and again for an older window.
+
+## Amendment 2026-11-30 (r104) — «the same text» is compared normalised
+
+Owner decision J-14 (c) of 30.11.2026 (audit FUNA-02 remainder). In decision 3, a successor is the same
+step when its text equals the ended step's text **with case, runs of whitespace and trailing punctuation
+ignored** (`week_overview.same_step_text`); kind, date meaning, precision and person are compared as before.
+A later day with a text that differs only so is *Edasi lükatud*; any other change of words — another word,
+inner punctuation, a number — stays *Asendatud*, and a re-save on the same day stays a replacement. Read-time
+only: no row changes, no migration; reverting the code restores the strict comparison.

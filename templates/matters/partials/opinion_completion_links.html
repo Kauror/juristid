@@ -29,6 +29,13 @@ drawn form is refused rather than recorded as a second opinion.
       <span>Vastab arvamuse küsimisele: <span class="cx-check__task">tähtaeg {{ matter.response_deadline|date:"j.n.Y" }}</span></span>
     </label>
   {% endif %}
+  {% for answer in opinion_linkable_answers %}
+    {% comment %}FUNB-03 (owner decision J-05, r104): the request was already ended «Vastatud» without a document; naming it here makes the pair one opinion.{% endcomment %}
+    <label class="cx-check cx-check--action" for="id_koja_arvamus_vastas_{{ forloop.counter }}">
+      <input type="checkbox" name="vastas_varem" id="id_koja_arvamus_vastas_{{ forloop.counter }}" value="{{ answer.pk }}"{% if refused_choices.answers_earlier == answer.pk|stringformat:"s" %} checked{% endif %}>
+      <span>See arvamus oli vastus tähtajale, mis märgiti vastatuks ilma dokumendita: <span class="cx-check__task">tähtaeg {{ answer.deadline|date:"j.n.Y" }}, vastatud {{ answer.answered_on|default:answer.ended_at|date:"j.n.Y" }}</span></span>
+    </label>
+  {% endfor %}
   {% for engagement, revision in opinion_open_rounds %}
     <label class="cx-check cx-check--action" for="id_koja_arvamus_kaasamine_{{ forloop.counter }}">
       <input type="checkbox" name="lopeta_kaasamine" id="id_koja_arvamus_kaasamine_{{ forloop.counter }}" value="{{ engagement.pk }}:{{ revision }}"{% if engagement.pk|stringformat:"s" in refused_choices.rounds %} checked{% endif %}>

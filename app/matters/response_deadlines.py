@@ -28,10 +28,11 @@ one. Nothing infers a link from dates, filenames or «the latest opinion».
 
 An answer without a sent opinion creates no `Submission`. Since the owner's
 decision of 2026-11-16 it is a sent opinion in every «saadetud arvamused»
-count, dated on the day the person ended the request (`reporting.opinions`
-source 2, docs/adr/0214 §2–3); whether a note-only answer should count, and on
-which day, is an open owner question (r101, audit FUNB-01) — this sentence
-said it counted in no statistic, which stopped being true then.
+count (`reporting.opinions` source 2, docs/adr/0214 §2–3). Since the owner's
+decision J-05 of 30.11.2026 (audit FUNB-01) the person ending it says **when**
+the answer went and **how** (`ResponseAnswerKind`): a written answer is a sent
+opinion on that day, an oral one is the request's ending and no opinion. A row
+from before the question was asked (both empty) keeps the ending day.
 """
 
 from __future__ import annotations
@@ -48,7 +49,7 @@ from app.audit.enums import ChangeEventType
 from app.audit.services import record_change_event
 from app.core.dates import format_estonian_date
 from app.core.errors import DomainError
-from app.matters.enums import ResponseDeadlineChange, ResponseDeadlineOutcome
+from app.matters.enums import ResponseAnswerKind, ResponseDeadlineChange, ResponseDeadlineOutcome
 from app.matters.locks import CLOSED_MATTER_REFUSAL, lock_matter_for_write
 from app.matters.models import Matter, MatterResponseDeadline
 from app.matters.source_ownership import refuse_source_owned_change
@@ -92,11 +93,24 @@ RESOLVE_NEEDS_AN_OUTCOME = (
 FOREIGN_SUBMISSION = "Valitud arvamus ei kuulu sellele teemale."
 UNSENT_SUBMISSION = "Vastuseks saab valida ainult välja saadetud Koja arvamuse."
 UNKNOWN_OUTCOME = "Tundmatu tulemus."
+#: FUNB-01 (owner decision J-05, r104): a note-only «Vastatud» says how and when.
+ANSWER_NEEDS_A_KIND = (
+    "Vastatud ilma Koja arvamust valimata: vali, kas vastati kirjalikult või suuliselt."
+)
+ANSWER_DAY_IN_FUTURE = "Vastuse kuupäev ei saa olla tulevikus."
+UNKNOWN_ANSWER_KIND = "Tundmatu vastuse viis."
 
 #: Refusals about «Mis sai tähtajast», not about the date: the header puts their
 #: words beside the outcome control rather than beside the date box.
 OUTCOME_REFUSALS: frozenset[str] = frozenset(
-    {REPLACED_NEEDS_AN_OUTCOME, RESOLVE_NEEDS_AN_OUTCOME, UNKNOWN_OUTCOME}
+    {
+        REPLACED_NEEDS_AN_OUTCOME,
+        RESOLVE_NEEDS_AN_OUTCOME,
+        UNKNOWN_OUTCOME,
+        ANSWER_NEEDS_A_KIND,
+        ANSWER_DAY_IN_FUTURE,
+        UNKNOWN_ANSWER_KIND,
+    }
 )
 
 
@@ -157,11 +171,19 @@ def _end_current(
     note: str = "",
     next_deadline: date | None = None,
     provenance: dict[str, Any] | None = None,
+    answered_on: date | None = None,
+    answer_kind: str | None = None,
 ) -> MatterResponseDeadline:
     """Write the current deadline into history. The caller changes the field.
 
     ``provenance`` — the run of a change no person made (the Lovable
-    synchronisation, docs/adr/0213 §10.9) — rides nested on the event."""
+    synchronisation, docs/adr/0213 §10.9) — rides nested on the event.
+
+    ``answer_kind`` / ``answered_on`` — how and when a request answered without
+    a named opinion was answered (FUNB-01). ``None`` means the caller never
+    asked (an importer, the synchronisation, an older client): the row keeps
+    the rule it had. A string means the person was asked, and an answer without
+    an opinion is then refused until they say written or oral."""
     if outcome not in ResponseDeadlineOutcome.values:
         raise DomainError(UNKNOWN_OUTCOME)
     note = (note or "").strip()
@@ -169,6 +191,9 @@ def _end_current(
         submission = None
     if outcome == ResponseDeadlineOutcome.ANSWERED and submission is None and not note:
         raise DomainError(ANSWER_NEEDS_A_BASIS)
+    kind, answered_day = _answer_detail(
+        outcome=outcome, submission=submission, answer_kind=answer_kind, answered_on=answered_on
+    )
     submission = _checked_submission(locked, submission)
     if locked.response_deadline is None:
         raise DomainError(NO_CURRENT_DEADLINE)
@@ -180,6 +205,8 @@ def _end_current(
         submission=submission,
         note=note,
         next_deadline=next_deadline,
+        answered_on=answered_day,
+        answer_kind=kind,
         ended_at=timezone.now(),
         ended_by=actor if getattr(actor, "pk", None) else None,
     )
@@ -197,10 +224,36 @@ def _end_current(
             "outcome": outcome,
             "next_deadline": next_deadline.isoformat() if next_deadline else None,
             "has_note": bool(note),
+            **({"answer_kind": kind} if kind else {}),
+            **({"answered_on": answered_day.isoformat()} if answered_day else {}),
             **({"provenance": provenance} if provenance else {}),
         },
     )
     return row
+
+
+def _answer_detail(
+    *, outcome: str, submission: Any, answer_kind: str | None, answered_on: date | None
+) -> tuple[str, date | None]:
+    """How and when an answer without a named opinion went (FUNB-01).
+
+    Only an `ANSWERED` ending without a submission carries them: an answer that
+    names a sent `Koja arvamus` is that opinion, on its own day, and any other
+    outcome answered nothing.
+    """
+    if outcome != ResponseDeadlineOutcome.ANSWERED or submission is not None:
+        return "", None
+    if answer_kind is None:
+        return "", None
+    if not answer_kind:
+        raise DomainError(ANSWER_NEEDS_A_KIND)
+    if answer_kind not in ResponseAnswerKind.values:
+        raise DomainError(UNKNOWN_ANSWER_KIND)
+    today = timezone.localdate()
+    day = answered_on or today
+    if day > today:
+        raise DomainError(ANSWER_DAY_IN_FUTURE)
+    return answer_kind, day
 
 
 def _write_field(
@@ -245,6 +298,8 @@ def change_response_deadline(
     previous_note: str = "",
     expected_revision: str | None = None,
     provenance: dict[str, Any] | None = None,
+    previous_answered_on: date | None = None,
+    previous_answer_kind: str | None = None,
 ) -> Matter:
     """Set, move, replace or clear the current `Arvamuse tähtaeg`.
 
@@ -304,6 +359,8 @@ def change_response_deadline(
             submission=previous_submission,
             note=previous_note,
             provenance=provenance,
+            answered_on=previous_answered_on,
+            answer_kind=previous_answer_kind,
         )
         _write_field(
             locked=locked,
@@ -352,6 +409,8 @@ def change_response_deadline(
             note=previous_note,
             next_deadline=deadline,
             provenance=provenance,
+            answered_on=previous_answered_on,
+            answer_kind=previous_answer_kind,
         )
         _write_field(
             locked=locked,
@@ -455,10 +514,14 @@ def resolve_response_deadline(
     note: str = "",
     expected_revision: str | None = None,
     provenance: dict[str, Any] | None = None,
+    answered_on: date | None = None,
+    answer_kind: str | None = None,
 ) -> MatterResponseDeadline:
     """`Lõpeta tähtaeg` — the current deadline was answered, declined or withdrawn.
 
-    ``provenance``: as on `change_response_deadline`."""
+    ``provenance``: as on `change_response_deadline`. ``answer_kind`` /
+    ``answered_on``: how and when an answer without a named opinion went
+    (FUNB-01, `_end_current`)."""
     locked = lock_matter_for_write(matter.pk)
     _check_revision(locked, expected_revision)
     if locked.response_deadline is None:
@@ -475,6 +538,8 @@ def resolve_response_deadline(
         submission=submission,
         note=note,
         provenance=provenance,
+        answered_on=answered_on,
+        answer_kind=answer_kind,
     )
     _write_field(
         locked=locked,
@@ -609,6 +674,22 @@ class EndedDeadline:
     ended_at: Any
 
 
+#: How the history names an answer given without a document (FUNB-01, r104):
+#: an oral answer reads as one, so nobody takes it for a written opinion.
+_ANSWER_KIND_LABELS = {
+    ResponseAnswerKind.WRITTEN.value: "Vastatud kirjalikult",
+    ResponseAnswerKind.ORAL.value: "Vastatud suuliselt",
+}
+
+
+def _outcome_label(row: MatterResponseDeadline) -> str:
+    if row.outcome == ResponseDeadlineOutcome.ANSWERED and row.submission_id is None:
+        label = _ANSWER_KIND_LABELS.get(row.answer_kind)
+        if label:
+            return label
+    return str(row.get_outcome_display())
+
+
 def ended_deadlines(matter: Matter, user: Any) -> list[EndedDeadline]:
     """The Matter's past deadlines, newest first, for one reader."""
     from app.submissions.enums import SubmissionStatus
@@ -646,7 +727,7 @@ def ended_deadlines(matter: Matter, user: Any) -> list[EndedDeadline]:
                 deadline=row.deadline,
                 display=format_estonian_date(row.deadline),
                 outcome=row.outcome,
-                outcome_label=row.get_outcome_display(),
+                outcome_label=_outcome_label(row),
                 next_display=format_estonian_date(row.next_deadline) if row.next_deadline else "",
                 note=row.note,
                 submission=visible.get(row.submission_id) if row.submission_id else None,
@@ -670,3 +751,89 @@ def answerable_submissions(matter: Matter, user: Any) -> list[Any]:
         .prefetch_related("recipients")
         .order_by("-sent_at", "-created_at")
     )
+
+
+# ---------------------------------------------------------------------------
+# One answer, one opinion (owner decision J-05 / audit FUNB-03, r104)
+# ---------------------------------------------------------------------------
+
+#: How far apart the note-only answer and the registered letter may lie and
+#: still be one act — the reader's own same-act window (docs/adr/0216 §5).
+ANSWER_LINK_DAYS = 7
+
+ANSWER_LINK_NOT_OFFERED = "Seda tähtaega ei saa selle arvamusega siduda."
+ANSWER_LINK_TOO_FAR = (
+    "Arvamus ja vastus on rohkem kui {days} päeva lahus — need on kaks eri vastust, neid ei seota."
+)
+
+
+def _answer_day(row: MatterResponseDeadline) -> date:
+    return row.answered_on or timezone.localdate(row.ended_at)
+
+
+def linkable_answers(matter: Matter) -> list[MatterResponseDeadline]:
+    """Requests on this Teema ended «Vastatud» without a document that a newly
+    registered `Koja arvamus` may be named as (FUNB-03 alternative 3).
+
+    A person's ending with no opinion named, not an oral answer (that is no
+    written opinion, so a later letter is a letter of its own), and not the
+    synchronisation's own ending. Newest first. No visibility of their own:
+    read only for a Teema already found visible, like every ended deadline.
+    """
+    from app.legacy_import.lovable_sync import is_sync_ending
+
+    rows = MatterResponseDeadline.objects.filter(
+        matter=matter, outcome=ResponseDeadlineOutcome.ANSWERED, submission__isnull=True
+    ).exclude(answer_kind=ResponseAnswerKind.ORAL)
+    return [
+        row
+        for row in rows.order_by("-ended_at", "-created_at")
+        if not is_sync_ending(ended_by_id=row.ended_by_id, note=row.note, submission_id=None)
+    ]
+
+
+@transaction.atomic
+def link_answer_to_opinion(
+    *, locked: Matter, answer_id: Any, submission: Any, actor: Any
+) -> MatterResponseDeadline:
+    """«See arvamus oli vastus tähtajale X» — inside the opinion's own save.
+
+    The person names, at registration, the request they had ended «Vastatud»
+    without a document; the request then names this opinion
+    (`MatterResponseDeadline.submission`), and the one reader counts the pair
+    once: the registered opinion on its own day, carrying the request's
+    deadline (`reporting.opinions`, source 1; source 2 drops a row that names a
+    submission). Nothing is inferred from dates: the window is a refusal, never
+    a match. The caller holds the Matter's lock; the link and its audit row are
+    still one unit of their own (a savepoint inside the caller's transaction).
+    """
+    from app.submissions.enums import NOT_AN_OPINION_KINDS, SubmissionStatus
+
+    row = (
+        MatterResponseDeadline.objects.select_for_update()
+        .filter(pk=answer_id, matter_id=locked.pk)
+        .first()
+    )
+    if row is None or row.pk not in {item.pk for item in linkable_answers(locked)}:
+        raise DomainError(ANSWER_LINK_NOT_OFFERED)
+    if (
+        submission.matter_id != locked.pk
+        or submission.status != SubmissionStatus.SENT
+        or submission.sent_at is None
+        or submission.kind in NOT_AN_OPINION_KINDS
+    ):
+        raise DomainError(ANSWER_LINK_NOT_OFFERED)
+    if abs((timezone.localdate(submission.sent_at) - _answer_day(row)).days) > ANSWER_LINK_DAYS:
+        raise DomainError(ANSWER_LINK_TOO_FAR.format(days=ANSWER_LINK_DAYS))
+    row.submission = submission
+    row.save(update_fields=["submission", "updated_at"])
+    record_change_event(
+        event_type=ChangeEventType.RESPONSE_DEADLINE_ANSWER_LINKED,
+        matter=locked,
+        actor=actor,
+        obj=locked,
+        summary=f"Arvamuse tähtaeg {format_estonian_date(row.deadline)}: vastus registreeriti "
+        "Koja arvamusena",
+        payload={"deadline": row.deadline.isoformat(), "answer_kind": row.answer_kind},
+    )
+    return row

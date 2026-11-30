@@ -178,6 +178,16 @@ else:
         "PORT": env("POSTGRES_PORT", "5432"),
     }
 _database["CONN_MAX_AGE"] = env_int("DJANGO_DB_CONN_MAX_AGE", 60)
+# A kept connection is asked `SELECT 1` before its first use in each request,
+# and in each worker turn (app/core/db_health.py), and replaced if PostgreSQL
+# no longer answers on it. Without it a database restart — the weekly Unraid
+# appdata backup, a release — cost every process one failure on the dead
+# socket it was still holding: one failed turn per long-running worker and one
+# 500 per gunicorn worker, each a traceback the daily monitor counts (r104;
+# `_worklogs/r103/backup-interference` §4). The probe runs only when a
+# connection is *reused*, never right after connecting, bypasses Django's
+# cursor wrapper (so no query budget counts it) and is one local round trip.
+_database["CONN_HEALTH_CHECKS"] = True
 _database["OPTIONS"] = {"sslmode": env("POSTGRES_SSLMODE", "prefer")}
 
 # -- process role: the read-only MCP server (docs/adr/0185 §1) ---------------
@@ -1311,6 +1321,12 @@ MCP_MAX_CONCURRENT_CALLS = env_int("MCP_MAX_CONCURRENT_CALLS", 4)
 MCP_CALL_TIMEOUT_SECONDS = env_int("MCP_CALL_TIMEOUT_SECONDS", 60)
 MCP_FETCH_MAX_CHARS = env_int("MCP_FETCH_MAX_CHARS", 20_000)
 MCP_MAX_REQUEST_BYTES = env_int("MCP_MAX_REQUEST_BYTES", 64 * 1024)
+# The read budget (J-16, docs/adr/0185 §7): read-tool calls per token family
+# in any rolling 10 minutes / 24 hours, counted in the `mcp` process's memory
+# (app.mcp_server.read_budget). Over it a call answers «rate limited» with the
+# seconds to wait. Per process: N `mcp` processes allow N × these.
+MCP_READ_CALLS_PER_10M = env_int("MCP_READ_CALLS_PER_10M", 600)
+MCP_READ_CALLS_PER_DAY = env_int("MCP_READ_CALLS_PER_DAY", 5000)
 
 # -- MCP writes: prepare, approve in Juristid, commit (docs/adr/0189) ---------
 #

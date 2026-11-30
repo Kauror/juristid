@@ -46,4 +46,7 @@ urlpatterns = [
     path("<uuid:pk>/toend/", views.attach_evidence, name="attach_evidence"),
     path("<uuid:pk>/saada/", views.mark_sent, name="mark_sent"),
     path("<uuid:pk>/tagasi/", views.withdraw, name="withdraw"),
+    # «Registreeriti ekslikult» — the audited correction of a mistaken
+    # registration (owner decision J-05, r104).
+    path("<uuid:pk>/ekslik/", views.void_registration, name="void_registration"),
 ]

@@ -306,6 +306,25 @@ class ResponseDeadlineOutcome(models.TextChoices):
     CLOSED = "CLOSED", "Lõppes teema sulgemisega"
 
 
+class ResponseAnswerKind(models.TextChoices):
+    """How Koda answered a request it ended «Vastatud» without a document.
+
+    Asked, with the day, when a person ends a request as answered without naming
+    a sent `Koja arvamus` (owner decision J-05 / audit FUNB-01, 30.11.2026;
+    docs/adr/0214 amendment r104). Only a **written** answer is a sent opinion,
+    counted on the day it went (`MatterResponseDeadline.answered_on`); an
+    **oral** one — a meeting, a call, a hearing — is the request's ending and
+    stays in the Teema's history, never an opinion.
+
+    Empty (``""``) on every row written before the question existed, and on an
+    ending no person made (the synchronisation, an importer): those keep the
+    rule they were written under (source 2, the ending day).
+    """
+
+    WRITTEN = "WRITTEN", "Kirjalikult (e-kiri, EIS vm)"
+    ORAL = "ORAL", "Suuliselt (koosolekul, telefonis vm)"
+
+
 class ResponseDeadlineChange(models.TextChoices):
     """What a new date in `Arvamuse tähtaeg` means, when one is already set.
 

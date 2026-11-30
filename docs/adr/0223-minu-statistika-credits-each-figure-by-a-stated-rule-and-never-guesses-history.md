@@ -231,3 +231,24 @@ adds two keys to new `MATTER_ASSIGNED` payloads; removing those two lines stops 
 and readers fall back to the names. Removing the route,
 the template, the link and `my_statistics.py` restores the previous behaviour; `actor_id` on
 `OpinionFact` is unused elsewhere.
+
+## Amendment 2026-11-30 (r104, owner decision J-04 option A)
+
+Both attribution rules stay as decided — the Teema's **current owner** on Osakond's Meeskond
+«ARVAMUSI VÄLJA» (week, year), the Minu asjad «Minu statistika» foldout, Statistika's per-lawyer
+lists and Muudatused (§1, §9, ADR 0214 §4); the **recorded sender, else the owner on the sent
+day, else «teadmata»** on Minu statistika (§2–§3). What changes is that each surface now says
+which it is, in words, without a layout change and with the digits unchanged:
+
+* Osakond, under the Meeskond table: «ARVAMUSI VÄLJA: teema praeguse vastutaja järgi (üle antud
+  teema arvamused lähevad uuele vastutajale). Saatja järgi loeb «Minu statistika».»
+* Minu asjad foldout: «Teema praeguse vastutaja järgi. Saatja järgi loeb «Minu statistika».»
+* Minu statistika's ⓘ on «Saadetud arvamused» adds «Teema hilisem üleandmine seda ei muuda
+  (Osakonnas ja Minu asjades loetakse teema praeguse vastutaja järgi).»
+
+No historical attribution is invented and no opinion moves to «teadmata»; `credit_opinion` is
+not extended. Closures keep the same split (current owner on Minu asjad, `MATTER_CLOSED` actor on
+Minu statistika). Revisit option 2 (sender for past periods) when Juristid's own trail covers a
+full year (owner recommendation, 2027). Sent opinions themselves: ADR 0214 amendment of the
+same day (oral answers are not opinions; a mistaken registration corrected with an audited
+record leaves every figure).

@@ -74,6 +74,9 @@ def test_the_oracle_imports_nothing_from_the_engine_or_the_domain(name):
 #: «r101»), not a hidden one: a defect in that reader reaches both sides alike.
 PARITY_MODULES = {
     ORACLE_DIR / "verifier.py": frozenset(),
+    # r104 (J-15): the read-only evidence queries — SQL over the tables, nothing borrowed.
+    ORACLE_DIR / "evidence.py": frozenset(),
+    ORACLE_DIR.parent / "management" / "commands" / "lovable_parity_evidence.py": frozenset(),
     ORACLE_DIR.parent / "parity_fresh.py": frozenset(
         {"app.legacy_import.lovable_source", "app.legacy_import.lovable_sync_models"}
     ),
@@ -348,3 +351,26 @@ def test_the_http_transport_refuses_every_write_before_the_network(method):
         transport._request(method, "/rest/v1/topic?id=eq.x", body={}, headers={})
     assert refused.value.code == "NOT_READ_ONLY"
     assert opener.requests == []
+
+
+def test_the_oracle_decides_alias_evidence_from_the_note_alone():
+    """I-6 for J-15 D1: an alias is confirmed by the evidence a person wrote in its note, never by
+    anything the synchronisation writes — the oracle reads no state's baseline to confirm, and
+    the engine's pairing is not an evidence kind."""
+    from app.legacy_import.parity import oracle
+
+    assert "sünk" not in oracle.EVIDENCE_KINDS and "paar" not in oracle.EVIDENCE_KINDS
+    source = (ORACLE_DIR / "oracle.py").read_text(encoding="utf-8")
+    body = source[source.index("def alias_evidence") : source.index("class OwnerReference")]
+    assert "applied" not in body and "LovableSync" not in body
+
+
+def test_the_evidence_queries_only_read():
+    """The production evidence queries are SELECTs in a read-only transaction (J-15)."""
+    from app.legacy_import.parity import evidence
+
+    for name, sql in evidence.QUERIES.items():
+        head = sql.lstrip().split(None, 1)[0].upper()
+        assert head in ("SELECT", "WITH"), name
+        for verb in ("INSERT ", "UPDATE ", "DELETE ", "TRUNCATE ", "ALTER ", "DROP ", "CREATE "):
+            assert verb not in sql.upper(), (name, verb)

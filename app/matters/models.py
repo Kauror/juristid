@@ -40,6 +40,7 @@ from app.matters.enums import (
     MatterOrigin,
     ProceduralLinkKind,
     RecordMode,
+    ResponseAnswerKind,
     ResponseDeadlineOutcome,
     StageEpisodeOrigin,
     TagAssignmentSource,
@@ -3725,6 +3726,22 @@ class MatterResponseDeadline(BaseModel):
     note = models.TextField(blank=True, default="", verbose_name="selgitus")
     #: The deadline that followed, for a moved or replaced one.
     next_deadline = models.DateField(null=True, blank=True)
+    #: An answer without a named opinion: the day Koda's answer went, as the
+    #: person stated it, and how it was given (owner decision J-05 / FUNB-01,
+    #: r104). A written answer is a sent opinion on this day; an oral one is
+    #: not an opinion (`reporting.opinions`). Both empty on a row written
+    #: before the question was asked, and on an ending no person made.
+    answered_on = models.DateField(null=True, blank=True, verbose_name="vastuse kuupäev")
+    answer_kind = models.CharField(
+        max_length=16,
+        blank=True,
+        default="",
+        # A database default too, so code that does not know the column (a
+        # code-only rollback to r103) still inserts rows.
+        db_default="",
+        choices=ResponseAnswerKind.choices,
+        verbose_name="vastuse viis",
+    )
     ended_at = models.DateTimeField(default=timezone.now)
     ended_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

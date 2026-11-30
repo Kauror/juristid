@@ -408,8 +408,13 @@ def test_own_minu_asjad_marks_the_row_with_a_due_reminder(client, specialist, to
     assert "rownotice__mark" in html
     assert "Ära unusta" in html
     assert "Lisa meeldetuletus" in html
-    assert _create_url(matter) in html
     assert 'value="minu_asjad_rida"' in html
+    # PERF-04 / UX-16: the row carries a slot, and the form it fetches when the
+    # menu opens is the one that posts here (tests/test_row_menu_forms.py).
+    slot = reverse("matters:row_remind_form", kwargs={"pk": matter.pk})
+    assert f'hx-get="{slot}?rida=' in html
+    fetched = client.get(slot).content.decode()
+    assert _create_url(matter) in fetched
 
 
 def test_own_minu_asjad_has_no_marker_without_an_unread_item(client, specialist, today):

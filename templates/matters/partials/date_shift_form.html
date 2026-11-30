@@ -8,18 +8,22 @@ server from the stored day and the chosen one is shown under the choices (CSS
 recomputes the day itself and refuses if the step or its day changed since this
 was drawn (`kuupaev`, `uus_<move>`).
 
-`tagasi` is this page's own address, so the save lands back on the same
+`tagasi` is the address of the page the menu was opened on (`return_path`,
+sent by the slot that fetched this), so the save lands back on the same
 timeline horizon and calendar period; the server follows it only to Minu asjad
 or a colleague's desk.
 
 Used in a work row's `⋯` menu and in the calendar's event details — the same
-form and the same server operation from both.
+form and the same server operation from both. Neither page inlines it any more:
+each has an empty slot that fetches this the first time it is opened
+(`matters:shift_action_date_form`, app/matters/row_menu_views.py, PERF-04 /
+UX-16), so a desk of eighty rows does not carry eighty unopened forms.
 {% endcomment %}
 <form class="dateshift" method="post"
       action="{% url 'matters:shift_action_date' pk=item.matter_id action_id=item.object_id %}">
   {% csrf_token %}
   <input type="hidden" name="kuupaev" value="{{ item.when|date:'Y-m-d' }}">
-  <input type="hidden" name="tagasi" value="{{ request.get_full_path }}">
+  <input type="hidden" name="tagasi" value="{{ return_path }}">
   <p class="dateshift__current">Praegu <b>{{ item.display_date }}</b></p>
   <fieldset class="dateshift__choices">
     <legend class="dateshift__legend">Nihuta kuupäeva: {{ item.text|truncatechars:60 }}</legend>

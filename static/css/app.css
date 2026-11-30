@@ -15375,6 +15375,13 @@ a.jcal__daynum {
   display: none;
 }
 
+/* The place a fold's form is fetched into when the row's `⋯` first opens
+   (PERF-04 / UX-16, templates/matters/partials/row_menu_slot.html). It draws
+   no box of its own, so the form lays out exactly as it did inline. */
+.rowmenu__slot {
+  display: contents;
+}
+
 /* «Lisa meeldetuletus» in the same menu: a day and a note (owner, 2026-11-16). */
 .remindform {
   display: flex;
