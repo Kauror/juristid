@@ -61,11 +61,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from django.db import connections
 from django.db.models import Count, F, Min, QuerySet, Sum
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
+from app.core.db_health import recycle_broken_connections
 from app.search.indexing import RebuildAlreadyRunning, RebuildResult, rebuild_all
 from app.search.models import SearchRebuildDebt, SearchRebuildReason
 
@@ -421,9 +421,7 @@ def worker_pass() -> ConsumeResult:
     nothing — and it means a caller that does hold a transaction gets a plain
     `consume_once` rather than a broken one.
     """
-    for existing in connections.all(initialized_only=True):
-        if not existing.in_atomic_block:
-            existing.close_if_unusable_or_obsolete()
+    recycle_broken_connections()
     return consume_once()
 
 
