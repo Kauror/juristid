@@ -38,6 +38,7 @@ from django.contrib.auth import login, logout
 from django.contrib.auth.hashers import make_password
 from django.db import transaction
 from django.http import Http404, HttpRequest
+from django.middleware.csrf import rotate_token
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 
@@ -547,6 +548,10 @@ def reauthenticate(request: HttpRequest, *, password: str, code: str) -> ReauthO
             )
             return ReauthOutcome(False, wait=wait)
         held.succeed()
+    # A fresh proof rotates the session identifier and the CSRF token, as the
+    # sign-in does (`local_views.rotate_session`, audit r99 SEC-10).
+    request.session.cycle_key()
+    rotate_token(request)
     stamp = timezone.now().isoformat()
     request.session[SESSION_STRONG_AT] = stamp
     if mfa.has_second_factor(user):
