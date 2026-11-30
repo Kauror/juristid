@@ -21,6 +21,10 @@ which:
 - calls `close_old_connections()` before the work and closes the connection
   after it **in the same thread**, so a pooled worker thread never carries a
   connection from one call into the next and connections never pile up.
+
+The runtime also holds the process's read budget (`read_budget`,
+`app.mcp_server.read_budget`): one per application, so every read tool of
+the process counts against the same per-family windows.
 """
 
 from __future__ import annotations
@@ -33,6 +37,8 @@ from typing import TypeVar
 import anyio
 import anyio.to_thread
 from django.conf import settings
+
+from app.mcp_server.read_budget import ReadBudget
 
 T = TypeVar("T")
 
@@ -71,13 +77,21 @@ class _NoSlot(Exception):
 class ReaderRuntime:
     """The bounded worker pool. One per ASGI application."""
 
-    def __init__(self, *, max_concurrent_calls: int, timeout_seconds: float) -> None:
+    def __init__(
+        self,
+        *,
+        max_concurrent_calls: int,
+        timeout_seconds: float,
+        read_budget: ReadBudget | None = None,
+    ) -> None:
         if max_concurrent_calls < 1:
             raise ValueError("max_concurrent_calls must be at least 1")
         if timeout_seconds <= 0:
             raise ValueError("timeout_seconds must be positive")
         self.max_concurrent_calls = max_concurrent_calls
         self.timeout_seconds = timeout_seconds
+        #: Read-tool calls per token family (J-16): process-local, never the database.
+        self.read_budget = read_budget if read_budget is not None else ReadBudget.from_settings()
         # Held by the thread doing the work, from before it opens a connection
         # until after it has closed it.
         self._slots = threading.BoundedSemaphore(max_concurrent_calls)

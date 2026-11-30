@@ -100,6 +100,7 @@ from app.mcp_server.auth import (
     verified_access,
 )
 from app.mcp_server.instructions import instructions_for
+from app.mcp_server.read_budget import budget_key, refusal_meta, refusal_text
 from app.mcp_server.runtime import CallTimedOut, ReaderRuntime
 
 logger = logging.getLogger(__name__)
@@ -653,6 +654,21 @@ async def call_tool(
         if access is None:
             outcome = "unauthorized"
             return _unauthorized(request)
+
+        # The read budget (J-16, ADR 0185 §11): counted per token family before
+        # any database work; a refusal costs nothing and says when to retry.
+        over = runtime.read_budget.admit(budget_key(access))
+        if over is not None:
+            outcome = "rate_limited"
+            if over.first:
+                logger.warning(
+                    "MCP read budget exhausted: user %s, %s calls per %s; retry after %ss",
+                    access.user_id,
+                    over.limit,
+                    over.window,
+                    over.retry_after_seconds,
+                )
+            return _error(refusal_text(over), meta=refusal_meta(over))
 
         readers = importlib.import_module(READERS_MODULE)
         verification = verification_module()

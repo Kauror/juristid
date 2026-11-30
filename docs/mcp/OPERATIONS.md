@@ -53,6 +53,13 @@ mail or notifications; read a stored file's bytes (document text comes from the
 extracted fragments in PostgreSQL); run a query, a path, a URL or a model name a
 caller supplies; or act as anybody other than the person whose token it holds.
 
+**It is budgeted** (ADR 0185 §11, since r104): one connection (token family —
+a refresh keeps it) may make 600 read calls in any rolling 10 minutes and 5,000
+in any rolling 24 hours; beyond that a call reads nothing and answers «Rate
+limited» with the seconds to wait. The counts are kept in the `mcp` process's
+memory (a restart clears them; production runs one process, so the limits are
+exact).
+
 **Nobody can connect** unless an operator granted that account, the account is
 active with a business role (SPECIALIST, DEPARTMENT_HEAD or READER) and is not a
 technical account, the person enrolled their own authenticator, and at the moment
@@ -669,6 +676,7 @@ every log here it stays on this host (OPERATOR.md).
 | `mcp-tunnel` log: `startup catalog failed; control-plane polling disabled` | `mcp-tunnel` | at its start-up the client could not resolve or reach `http://mcp:8001/mcp` — `mcp` not yet up, or (2026-10-25) `mcp` without the alias `mcp` on `mcp_edge`, so `nslookup mcp` gives NXDOMAIN. It never retries: the container stays running and ChatGPT cannot connect | `docker exec juristid-main-mcp-tunnel nslookup mcp` must resolve (*After recreating `mcp`*); then `restart mcp-tunnel` and wait for `/readyz` `ready` |
 | `mcp-tunnel` log: 401/403 from the control plane | `mcp-tunnel` | the runtime key is wrong, expired or lacks Tunnels Read + Use, or the tunnel id is not the key's organisation's | a new restricted key in the tunnel file, then recreate `mcp-tunnel` |
 | The tunnel is not offered in ChatGPT | ChatGPT | the tunnel lacks the workspace scope, the admin lacks Tunnels Use, or `mcp-tunnel` is not ready | Platform → Tunnels; `/readyz` |
+| A tool answers «Rate limited: … Retry after N seconds» | ChatGPT; `mcp` log: outcome `rate_limited`, one WARNING `MCP read budget exhausted: user …` per exhaustion | that connection (token family) made 600 read calls in the last 10 minutes or 5,000 in the last 24 hours (ADR 0185 §11). Ordinary research never gets near it | wait the seconds named; repeated or for a person who was not working, treat it as a misused token: `mcp_access revoke` the grant and talk to the person. Limits: `MCP_READ_CALLS_PER_10M` / `_PER_DAY` in `juristid-mcp.env`, then recreate `mcp`. The counts are in `mcp`'s memory: a restart clears them, and with more than one `mcp` process each counts its own (production runs one) |
 | `mcp` restarts in a loop | `docker inspect`, `mcp` log | a system check refused its configuration (`SystemCheckError`, `juristid.E0xx`) | the message names the variable; fix the file, never the check |
 
 <!-- TODO(integrator, workstreams B and C): align the 401/403 rows and the

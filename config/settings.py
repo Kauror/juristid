@@ -1311,6 +1311,12 @@ MCP_MAX_CONCURRENT_CALLS = env_int("MCP_MAX_CONCURRENT_CALLS", 4)
 MCP_CALL_TIMEOUT_SECONDS = env_int("MCP_CALL_TIMEOUT_SECONDS", 60)
 MCP_FETCH_MAX_CHARS = env_int("MCP_FETCH_MAX_CHARS", 20_000)
 MCP_MAX_REQUEST_BYTES = env_int("MCP_MAX_REQUEST_BYTES", 64 * 1024)
+# The read budget (J-16, docs/adr/0185 §11): read-tool calls per token family
+# in any rolling 10 minutes / 24 hours, counted in the `mcp` process's memory
+# (app.mcp_server.read_budget). Over it a call answers «rate limited» with the
+# seconds to wait. Per process: N `mcp` processes allow N × these.
+MCP_READ_CALLS_PER_10M = env_int("MCP_READ_CALLS_PER_10M", 600)
+MCP_READ_CALLS_PER_DAY = env_int("MCP_READ_CALLS_PER_DAY", 5000)
 
 # -- MCP writes: prepare, approve in Juristid, commit (docs/adr/0189) ---------
 #
