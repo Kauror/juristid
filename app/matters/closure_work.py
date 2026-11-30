@@ -242,7 +242,8 @@ def open_request_deadline(matter: Any) -> date | None:
             return None
         matter = found
     deadline = matter.response_deadline
-    if deadline is None:
+    if deadline is None or not matter.is_open:
+        # A closed Teema has no closure left to confirm: its request is held.
         return None
     if matter.response_requested_at is None and (
         Submission.objects.filter(matter_id=matter.pk, status=SubmissionStatus.SENT).exists()
