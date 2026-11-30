@@ -165,6 +165,20 @@
   color: var(--text-muted);
 }
 
+/* Every other field's hint in the same role. Chromium's own grey (#757575) is
+   4.18:1 on the light field and 3.72:1 on the dark one (A11Y-03);
+   `--text-muted` is AA on every surface (tests/test_text_contrast.py). `opacity`
+   because Firefox fades its placeholders by default.
+
+   Not Minu asjad's «Otsi oma asjadest»: the restored Minu asjad layout is held
+   pixel for pixel by its visual baselines, and that box is drawn empty there.
+   It keeps its colour until the owner reopens that layout (decisions/PK-05). */
+input:not(.workfilter__input)::placeholder,
+textarea::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
 /* The live suggestions, directly under the field they belong to.
 
    Positioned against `.searchfield`, which is already the positioning context,
@@ -4069,9 +4083,12 @@ a.metric__value:hover {
 
 /* -- charts ---------------------------------------------------------- */
 
+/* `min(340px, 100%)`: a single column shrinks to the page rather than holding
+   340px against a 320px window (WCAG 1.4.10 at 400 %, A11Y-01). At every width
+   that fits one 340px card nothing changes. */
 .chartgrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
   gap: var(--spacing-4);
   align-items: start;
 }
@@ -6466,6 +6483,15 @@ fieldset,
 
 .tablewrap--evidence {
   border-left: 2px solid var(--status-success-border);
+}
+
+/* The positioning context for what is inside the scrolling frame. «Ava»'s
+   hidden «avaneb uues aknas» is `.visually-hidden`, `position: absolute`; with
+   no positioned ancestor it was placed at its static spot past the frame's
+   clip and `/arvamused/` scrolled sideways on a phone — 399px of page at 320
+   (UX-04, the `.colhead` case above). */
+.tablewrap--contained {
+  position: relative;
 }
 
 /* The register's own sentence on a Matter that has no structured step: the
@@ -17575,6 +17601,16 @@ a.jcal__daynum {
 
 .statcol__segment--whole {
   height: 100%;
+}
+
+/* A Windows contrast theme replaces every background with Canvas, so a bar
+   painted with one became an empty baseline (A11Y-14). In the system's text
+   colour instead; the 2px gap still separates stacked series. */
+@media (forced-colors: active) {
+  .statcol__segment {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
 }
 
 .statcol--partial .statcol__segment {

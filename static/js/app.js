@@ -2615,6 +2615,7 @@
         if (target && !target.hidden) {
           target.hidden = true;
           trigger.classList.remove("is-active");
+          syncRevealState(target);
         }
       });
     }
@@ -3083,8 +3084,50 @@
     });
   }
 
+  /* Every button that reveals `target` — Dokumendid has two «↑ Lae üles» and
+     two «SharePointi viide» — and the composer's Escape that hides them all. */
+  function syncRevealState(target) {
+    document.querySelectorAll('button[data-reveals="' + target.id + '"]').forEach(function (button) {
+      button.setAttribute("aria-expanded", target.hidden ? "false" : "true");
+      button.classList.toggle("is-active", !target.hidden);
+    });
+  }
+
+  /* «pp.kk.aaaa» is a placeholder, so it is gone at the first digit typed and
+     a screen reader may never say it. One shared, visually hidden sentence
+     describes every date box instead, appended to whatever description the
+     box already has — a refusal's included (WCAG 3.3.2, A11Y-03). */
+  var DATE_FORMAT_ID = "kuupaeva-vorming";
+  function describeDateFormat(scope) {
+    var boxes = scope.querySelectorAll('input.dateinput[placeholder="pp.kk.aaaa"]');
+    if (!boxes.length) {
+      return;
+    }
+    if (!document.getElementById(DATE_FORMAT_ID)) {
+      var hint = document.createElement("span");
+      hint.id = DATE_FORMAT_ID;
+      hint.className = "visually-hidden";
+      hint.textContent = "Kuupäev kujul pp.kk.aaaa";
+      /* Fixed, so the one-pixel box at the end of `<body>` never adds a row
+         to the page's scroll height: a full-page capture stays the same size. */
+      hint.style.position = "fixed";
+      hint.style.top = "0";
+      hint.style.left = "0";
+      document.body.appendChild(hint);
+    }
+    boxes.forEach(function (box) {
+      var ids = (box.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+      if (ids.indexOf(DATE_FORMAT_ID) === -1) {
+        ids.push(DATE_FORMAT_ID);
+        box.setAttribute("aria-describedby", ids.join(" "));
+      }
+    });
+  }
+
   function bind(root) {
     var scope = root || document;
+
+    describeDateFormat(scope);
 
     scope.querySelectorAll("[data-reveals]").forEach(function (trigger) {
       if (!once(trigger, "Reveal")) {
@@ -3095,6 +3138,14 @@
          would close the section holding the error. */
       var revealed = document.getElementById(trigger.getAttribute("data-reveals"));
       trigger.classList.toggle("is-active", !!revealed && !revealed.hidden);
+      /* A button that opens a panel says so to a screen reader too, not only
+         in colour (WCAG 4.1.2, A11Y-08). Buttons only: Õigusakt's chips carry
+         the same hook on a checkbox label, whose state is the checkbox's. */
+      var isButton = trigger.tagName === "BUTTON";
+      if (isButton && revealed) {
+        trigger.setAttribute("aria-controls", revealed.id);
+        trigger.setAttribute("aria-expanded", revealed.hidden ? "false" : "true");
+      }
       trigger.addEventListener("click", function () {
         var target = document.getElementById(trigger.getAttribute("data-reveals"));
         if (!target) {
@@ -3102,6 +3153,7 @@
         }
         target.hidden = !target.hidden;
         trigger.classList.toggle("is-active", !target.hidden);
+        syncRevealState(target);
         if (!target.hidden) {
           var first = target.querySelector("input, select, textarea");
           if (first) {
@@ -3294,13 +3346,20 @@
      one of these: Escape inside something else open in them — a calendar, a
      nested editor — belongs to that, and a key something closer already
      handled is left alone (JUX-007). */
-  var ESCAPABLE = "details.headmenu, details.inlineedit, details.filterpanel";
+  var ESCAPABLE = "details.headmenu, details.inlineedit, details.filterpanel, details.rowmenu";
 
   document.addEventListener("keydown", function (event) {
     if (event.key !== "Escape" || event.defaultPrevented) {
       return;
     }
     var inner = event.target.closest ? event.target.closest("details[open]") : null;
+    /* Minu asjad's ⋯ row menu holds two folds of its own — «Nihuta kuupäeva»
+       and «Lisa meeldetuletus» — and Escape from inside either closes the menu
+       they belong to, as it does from any other item (A11Y-05). A calendar
+       open in one of them has already taken the key (`defaultPrevented`). */
+    if (inner && !inner.matches(ESCAPABLE) && inner.parentElement) {
+      inner = inner.parentElement.closest("details.rowmenu[open]") || inner;
+    }
     var open = inner && inner.matches(ESCAPABLE)
       ? inner
       : document.querySelector("details.headmenu[open]");
@@ -5233,9 +5292,14 @@
         item.classList.remove("is-open");
         button.setAttribute("aria-expanded", "false");
       };
-      item.addEventListener("mouseenter", show);
+      var hovered = false;
+      item.addEventListener("mouseenter", function () {
+        hovered = true;
+        show();
+      });
       item.addEventListener("focusin", show);
       item.addEventListener("mouseleave", function () {
+        hovered = false;
         item.classList.remove("is-suppressed");
         if (!item.classList.contains("is-open")) {
           button.setAttribute("aria-expanded", "false");
@@ -5259,6 +5323,15 @@
       });
       item.addEventListener("keydown", function (event) {
         if (event.key === "Escape") {
+          close();
+          item.classList.add("is-suppressed");
+        }
+      });
+      /* A bubble the pointer opened takes Escape wherever focus is — a
+         magnifier user's pointer rests on the figure while focus is elsewhere
+         (WCAG 1.4.13, A11Y-06). Moving off and back shows it again. */
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && hovered && !item.contains(event.target)) {
           close();
           item.classList.add("is-suppressed");
         }

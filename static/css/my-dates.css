@@ -219,9 +219,11 @@
   font-weight: var(--typography-weight-semibold);
 }
 
+/* Quieter than the month's own days through the role alone. These are links,
+   so they are text under WCAG 1.4.3: the 0.6 fade on top of `--text-muted`
+   was 2.54:1 light and 2.86:1 dark (A11Y-02). */
 .mycal__cell--outside .mycal__day {
   color: var(--text-muted);
-  opacity: 0.6;
 }
 
 .mycal__day--today {
