@@ -73,7 +73,7 @@ def test_a_night_leaves_native_teemad_and_their_work_untouched(world):
 
 
 def test_lovables_next_numbers_import_after_many_native_creations(world):
-    """The 2026_241 collision: natives first, then Lovable's next sequential
+    """The REFERENCE_TAKEN collision (ADR 0203): natives first, then Lovable's next sequential
     topic (and the one the shared sequence would have handed out) arrive."""
     before = dict(MatterReferenceSequence.objects.values_list("year", "last_number"))
     _natives(world, count=5)
