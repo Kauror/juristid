@@ -109,8 +109,11 @@ def test_buckets_are_disjoint_and_follow_the_iso_week(today):
     assert my_dates.bucket_of(today, today) == BUCKET_TODAY
     assert my_dates.bucket_of(dt.date(2026, 11, 1), today) == BUCKET_WEEK
     assert my_dates.bucket_of(dt.date(2026, 11, 2), today) == BUCKET_NEXT_30
-    assert my_dates.bucket_of(today + dt.timedelta(days=30), today) == BUCKET_NEXT_30
-    assert my_dates.bucket_of(today + dt.timedelta(days=31), today) == BUCKET_LATER
+    # «Järgmise 30 päeva jooksul» is 30 dates, today included (owner's «N päeva»
+    # rule, `last_of_n_days`): today + 29 is its last day. This asserted today + 30,
+    # 31 dates (audit r99 CODE-06, DATA-09).
+    assert my_dates.bucket_of(today + dt.timedelta(days=29), today) == BUCKET_NEXT_30
+    assert my_dates.bucket_of(today + dt.timedelta(days=30), today) == BUCKET_LATER
 
 
 def test_month_and_day_parameters_fall_back_rather_than_error(today):
