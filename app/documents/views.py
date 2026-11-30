@@ -584,6 +584,7 @@ def thumbnail(request: HttpRequest, pk: Any) -> HttpResponseBase:
     return response
 
 
+@require_safe
 @login_required
 def document_detail(request: HttpRequest, pk: Any) -> HttpResponse:
     """One document: its evidence, its derived preview, and the line between.

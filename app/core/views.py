@@ -28,6 +28,7 @@ from app.legacy_import.lovable_sync_labels import LOVABLE_FIELD_LABELS
 from app.workflow.dates import EARLIEST_DAY, LATEST_DAY
 
 
+@require_safe
 def healthz(request: HttpRequest) -> JsonResponse:
     database = "ok"
     status = 200
@@ -51,6 +52,7 @@ def healthz(request: HttpRequest) -> JsonResponse:
     )
 
 
+@require_safe
 def favicon(request: HttpRequest) -> HttpResponse:
     """Answer `/favicon.ico` with the brand mark.
 
@@ -68,6 +70,7 @@ def favicon(request: HttpRequest) -> HttpResponse:
     return redirect(static("brand/koda-round-favicon.ico"), permanent=False)
 
 
+@require_safe
 def home(request: HttpRequest) -> HttpResponse:
     """The root is a doorway, not a page.
 
@@ -107,6 +110,7 @@ def home(request: HttpRequest) -> HttpResponse:
     return render(request, "core/home.html")
 
 
+@require_safe
 def release_notes(request: HttpRequest) -> HttpResponse:
     """What has changed in Juristid, grouped by the day it became available.
 
@@ -1039,6 +1043,7 @@ def _may_read_development_tooling(user: Any) -> bool:
     return is_department_head(user) or may_use_opinion_queue(user)
 
 
+@require_safe
 @login_required
 def design_tokens(request: HttpRequest) -> HttpResponse:
     """The design tokens' swatches — a design aid, not a product screen.
@@ -1057,6 +1062,7 @@ def design_tokens(request: HttpRequest) -> HttpResponse:
     )
 
 
+@require_safe
 @login_required
 def development_status(request: HttpRequest) -> HttpResponse:
     """What the v2 rebuild could not settle, for the people who can settle it.

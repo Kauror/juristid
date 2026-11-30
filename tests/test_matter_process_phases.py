@@ -74,6 +74,7 @@ from app.taxonomy.models import LegalInstrumentType
 from app.workflow.enums import DatePrecision, Disposition
 from app.workflow.models import StageVocabulary
 from tests import factories
+from tests.marge import file_marge
 from tests.test_substantive_matter_history import _pdf
 
 pytestmark = pytest.mark.django_db
@@ -1485,11 +1486,13 @@ def test_a_matter_with_no_procedure_is_offered_no_phase_control_at_all(signed_in
     ).content.decode()
     assert 'id="id_marge_process_phase"' not in body
 
-    signed_in.post(
-        reverse("matters:add_note", kwargs={"pk": matter.pk}),
+    # Through the `Märge` form and use case; the route `add_note` is gone (INV-04).
+    file_marge(
+        matter=matter,
+        author=specialist,
         # `auto_id` prefixes the *ids*, never the names: the field is posted as
         # `process_phase`, which is what a crafted request would send.
-        {"title": "Midagi juhtus", "process_phase": "riigikogu"},
+        data={"title": "Midagi juhtus", "process_phase": "riigikogu"},
     )
     development = matter.procedural_developments.get()
     assert development.process_phase == ""

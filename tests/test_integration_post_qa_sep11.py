@@ -73,6 +73,7 @@ from app.submissions.services import (
 from app.workflow.enums import ActionKind, ActionStatus, DateSemantics, Disposition
 from app.workflow.services import set_next_action
 from tests import factories
+from tests.marge import file_marge
 from tests.refusals import refused
 
 pytestmark = pytest.mark.django_db
@@ -217,13 +218,16 @@ def test_the_workspace_file_and_a_real_opinion_stay_apart_on_the_same_matter(
     signed_in, normal_matter, specialist
 ):
     """Both files exist on one Matter; exactly one of them is offered."""
-    _post(
-        signed_in,
-        "matters:add_note",
-        normal_matter,
-        {"title": "Ministeeriumi kiri saabus.", "occurred_on": "19.09.2026"},
-        files=[_pdf("ministeeriumi_kiri.pdf")],
-    )
+    # INV-04: the `Märge` through its form and use case (tests/marge.py).
+    assert file_marge(
+        matter=normal_matter,
+        author=specialist,
+        data={
+            "title": "Ministeeriumi kiri saabus.",
+            "occurred_on": "19.09.2026",
+            "attachments": [_pdf("ministeeriumi_kiri.pdf")],
+        },
+    ).stored
     opinion = _opinion_file(normal_matter, name="Koja_arvamus.pdf", actor=specialist)
 
     candidates = unregistered_opinion_documents(normal_matter, viewer=specialist)

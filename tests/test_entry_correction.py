@@ -255,13 +255,17 @@ def test_new_business_work_on_a_closed_matter_still_refuses(
     _save(signed_in, normal_matter, entry, "<p>Parandus.</p>")
     entries_after_correction = Entry.objects.filter(matter=normal_matter).count()
 
+    # `+ Kaasamine`, a real workspace write; the retired `add_note` until
+    # INV-04. A valid save, so the closed-Matter gate is what refuses it.
     refused = signed_in.post(
-        reverse("matters:add_note", kwargs={"pk": normal_matter.pk}),
-        {"body": "<p>Uus märge lõpetatud teemale.</p>"},
+        reverse("matters:add_engagement_compact", kwargs={"pk": normal_matter.pk}),
+        {"audience": "Liikmed"},
+        headers={"HX-Request": "true"},
     )
 
     assert refused.status_code == 400
     assert Entry.objects.filter(matter=normal_matter).count() == entries_after_correction
+    assert not normal_matter.engagements.exists()
 
     action = signed_in.post(
         reverse("matters:set_action", kwargs={"pk": normal_matter.pk}),

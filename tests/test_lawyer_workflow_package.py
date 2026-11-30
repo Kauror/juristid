@@ -92,6 +92,7 @@ from app.workflow.services import (
     establish_opinion_preparation_action,
 )
 from tests import factories
+from tests.marge import file_marge
 from tests.refusals import refused
 
 pytestmark = pytest.mark.django_db
@@ -1549,9 +1550,10 @@ def test_the_development_route_records_everything_in_one_post(client, specialist
     stage = factories.StageFactory(label_et="Riigikogus", is_active=True)
     ahead = timezone.localdate() + dt.timedelta(days=4)
     client.force_login(specialist)
-    response = client.post(
-        _development_url(normal_matter),
-        {
+    filed = file_marge(
+        matter=normal_matter,
+        author=specialist,
+        data={
             "title": "Vaatan Riigikogu teksti läbi",
             "occurred_on": _estonian(ahead),
             "as_next_step": "on",
@@ -1559,7 +1561,7 @@ def test_the_development_route_records_everything_in_one_post(client, specialist
         },
     )
 
-    assert response.status_code == 200
+    assert filed.stored, filed.errors or filed.error
     normal_matter.refresh_from_db()
     assert normal_matter.stage_id == stage.pk
     development = MatterProceduralDevelopment.objects.get(matter=normal_matter)
@@ -1576,12 +1578,13 @@ def test_an_undated_marge_makes_no_step_even_ticked(client, specialist, normal_m
     docs/adr/0106 is made where a step is edited.
     """
     client.force_login(specialist)
-    response = client.post(
-        _development_url(normal_matter),
-        {"title": "Vaatan uue teksti läbi", "occurred_on": "", "as_next_step": "on"},
+    filed = file_marge(
+        matter=normal_matter,
+        author=specialist,
+        data={"title": "Vaatan uue teksti läbi", "occurred_on": "", "as_next_step": "on"},
     )
 
-    assert response.status_code == 200
+    assert filed.stored, filed.errors or filed.error
     assert MatterProceduralDevelopment.objects.filter(matter=normal_matter).exists()
     assert not NextAction.objects.filter(matter=normal_matter).exists()
 
@@ -1592,8 +1595,9 @@ def test_a_step_ahead_with_no_sentence_is_refused_on_the_sentence(
     """And nothing is written — the `Märge` and the step share one transaction.
 
     The refusal is the form's, asserted on the form: `Tavaline` left `+ Lisa`
-    on 2026-10-07 (docs/adr/0143), so a refused `add_note` has no panel left to
-    draw the sentence in. The endpoint still refuses and still writes nothing.
+    on 2026-10-07 (docs/adr/0143), and its route `add_note` with INV-04. The
+    save (`tests.marge`: the form and the use case) still refuses and still
+    writes nothing.
     """
     payload = {
         "title": "",
@@ -1605,9 +1609,9 @@ def test_a_step_ahead_with_no_sentence_is_refused_on_the_sentence(
     assert form.errors["title"] == [NEXT_STEP_NEEDS_SENTENCE]
 
     client.force_login(specialist)
-    response = client.post(_development_url(normal_matter), payload)
+    filed = file_marge(matter=normal_matter, author=specialist, data=payload)
 
-    assert response.status_code == 400
+    assert not filed.stored
     assert not MatterProceduralDevelopment.objects.filter(matter=normal_matter).exists()
     assert not NextAction.objects.filter(matter=normal_matter).exists()
 
@@ -1615,12 +1619,13 @@ def test_a_step_ahead_with_no_sentence_is_refused_on_the_sentence(
 def test_the_development_route_accepts_an_empty_date(client, specialist, normal_matter):
     """The `Entry` design refused this; the canonical record is what allows it."""
     client.force_login(specialist)
-    response = client.post(
-        _development_url(normal_matter),
-        {"title": "Valitsus kiitis eelnõu heaks", "occurred_on": ""},
+    filed = file_marge(
+        matter=normal_matter,
+        author=specialist,
+        data={"title": "Valitsus kiitis eelnõu heaks", "occurred_on": ""},
     )
 
-    assert response.status_code == 200
+    assert filed.stored, filed.errors or filed.error
     assert MatterProceduralDevelopment.objects.get(matter=normal_matter).occurred_on is None
 
 
@@ -1857,17 +1862,6 @@ def today_is_18_september(monkeypatch):
     return QA_TODAY
 
 
-def _development_url(matter) -> str:
-    """Where a `MatterProceduralDevelopment` is created from the interface.
-
-    `matters:add_development` served `+ Menetluse areng`, which is retired as a
-    user-facing concept: the ordinary control was `+ Märge · Tavaline`, it
-    posted here, and it writes the same record (docs/adr/0097 §6). `Tavaline`
-    left `+ Lisa` on 2026-10-07 (docs/adr/0143); the route still answers.
-    """
-    return reverse("matters:add_note", kwargs={"pk": matter.pk})
-
-
 #: The four periods that are definitely still ahead on 18 September 2026, as
 #: `Muuda` on a recorded step posts them. `HALF_YEAR` is not among them because
 #: the composer does not offer it as a chip (docs/adr/0079 §7); the predicate's
@@ -2018,19 +2012,19 @@ def test_a_future_development_is_saved_whole_with_its_stage_step_and_file(
     parliament = factories.StageFactory(label_et="Riigikogus", is_active=True)
     matter = factories.MatterFactory(owner=specialist, stage=stage)
 
-    response = signed_in.post(
-        _development_url(matter),
-        {
+    filed = file_marge(
+        matter=matter,
+        author=specialist,
+        data={
             "title": "Riigikogu esimene lugemine",
             "occurred_on": "30.09.2026",
             "stage": str(parliament.pk),
             "as_next_step": "on",
             "attachments": _pdf("eelnou_v2.pdf"),
         },
-        headers={"HX-Request": "true"},
     )
 
-    assert response.status_code == 200, response.content.decode()[:2000]
+    assert filed.stored, filed.errors or filed.error
     matter.refresh_from_db()
     assert matter.stage_id == parliament.pk
     development = MatterProceduralDevelopment.objects.get(matter=matter)
@@ -2292,9 +2286,9 @@ def test_the_koda_opinion_and_development_routes_refuse_a_reader(
 ):
     client.force_login(reader)
     # `matters:add_development` is not a route any more: `+ Menetluse areng` is
-    # retired and its ordinary function is `+ Märge`, which posts to
-    # `matters:add_note` (docs/adr/0097 §6). The same record, the same refusal.
-    for route in ("matters:add_koda_opinion", "matters:add_note"):
+    # retired and its ordinary function was `+ Märge` (docs/adr/0097 §6), whose
+    # route `matters:add_note` is gone too (INV-04).
+    for route in ("matters:add_koda_opinion",):
         response = client.post(reverse(route, kwargs={"pk": normal_matter.pk}), {})
         assert response.status_code == 404, route
     assert not Submission.objects.exists()

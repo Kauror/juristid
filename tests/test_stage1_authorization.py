@@ -219,12 +219,13 @@ def test_posting_to_a_restricted_matter_is_refused(client, reader, restricted_wo
     client.force_login(reader)
     matter = restricted_world["matter"]
 
-    # `+ Märge` — a current write route (the composer this used to post to was
-    # retired with ENG-050A2).
-    note = client.post(
-        reverse("matters:add_note", kwargs={"pk": matter.pk}), {"body": "<p>Sekkumine</p>"}
+    # `Järgmiseks` — a current write route. This posted to `add_note` until
+    # INV-04 removed that door (and, before it, to the composer retired with
+    # ENG-050A2).
+    step = client.post(
+        reverse("matters:set_action", kwargs={"pk": matter.pk}), {"text": "Sekkumine"}
     )
-    assert note.status_code == 404
+    assert step.status_code == 404
 
     field = client.post(
         reverse("matters:update_field", kwargs={"pk": matter.pk, "field": "owner"}),

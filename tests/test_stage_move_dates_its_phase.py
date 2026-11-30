@@ -67,6 +67,7 @@ from app.taxonomy.models import LegalInstrumentType
 from app.workflow.enums import ActionStatus, DatePrecision
 from app.workflow.models import NextAction, StageVocabulary
 from tests import factories
+from tests.marge import file_marge
 
 pytestmark = pytest.mark.django_db
 
@@ -95,15 +96,12 @@ def _matter(owner, *, instruments: tuple[str, ...] = ("seadus",), stage: str | N
     return matter
 
 
-def _add_note(matter) -> str:
-    return reverse("matters:add_note", kwargs={"pk": matter.pk})
-
-
 def _teema(matter) -> str:
     return reverse("matters:matter_detail", kwargs={"pk": matter.pk})
 
 
-def _post(client, matter, *, stage: str, day: dt.date | None, tick: bool, title: str = ""):
+def _post(author, matter, *, stage: str, day: dt.date | None, tick: bool, title: str = ""):
+    """The save the panel sent, through its form and use case (`add_note` is gone, INV-04)."""
     data = {
         "title": title or "Saabus eelnõu kooskõlastusringile",
         "occurred_on": day.strftime("%d.%m.%Y") if day else "",
@@ -111,7 +109,7 @@ def _post(client, matter, *, stage: str, day: dt.date | None, tick: bool, title:
     }
     if tick:
         data["date_phase"] = "on"
-    return client.post(_add_note(matter), data, HTTP_HX_REQUEST="true")
+    return file_marge(matter=matter, author=author, data=data)
 
 
 def _phase_row(matter, key: str):
@@ -197,7 +195,7 @@ def test_the_confirmable_stages_are_exactly_the_five_reviewed():
 
 def test_a_fresh_form_offers_nothing_until_a_stage_qualifies(specialist):
     """The form's rule. The panel that drew it (`+ Lisa · Tavaline`) left on
-    2026-10-07 (docs/adr/0143); `add_note` still applies the rule."""
+    2026-10-07 (docs/adr/0143); `tests.marge.file_marge` still applies it."""
     matter = _matter(specialist)
 
     # A fresh form says «Jätan muutmata», so nothing is offered yet — hidden
@@ -246,9 +244,9 @@ def test_a_phase_already_dated_is_not_offered(specialist):
 def test_ticked_moves_the_stage_and_dates_the_phase_once(signed_in, specialist):
     matter = _matter(specialist)
 
-    response = _post(signed_in, matter, stage="consultation", day=TODAY, tick=True)
+    filed = _post(specialist, matter, stage="consultation", day=TODAY, tick=True)
 
-    assert response.status_code == 200, response.content.decode()[:1500]
+    assert filed.stored, filed.errors or filed.error
     matter.refresh_from_db()
     assert matter.stage.key == "consultation"
     row = _phase_row(matter, PHASE_KOOSKOLASTUS)
@@ -273,7 +271,7 @@ def test_ticked_moves_the_stage_and_dates_the_phase_once(signed_in, specialist):
 
 def test_the_rail_reads_the_date_without_a_second_entry(signed_in, specialist):
     matter = _matter(specialist)
-    _post(signed_in, matter, stage="consultation", day=TODAY, tick=True)
+    _post(specialist, matter, stage="consultation", day=TODAY, tick=True)
 
     steps = _rail(matter, specialist)
     round_ = next(step for step in steps if step.label == "Kooskõlastusring")
@@ -285,9 +283,9 @@ def test_the_rail_reads_the_date_without_a_second_entry(signed_in, specialist):
 def test_unticked_moves_the_stage_and_dates_nothing(signed_in, specialist):
     matter = _matter(specialist)
 
-    response = _post(signed_in, matter, stage="consultation", day=TODAY, tick=False)
+    filed = _post(specialist, matter, stage="consultation", day=TODAY, tick=False)
 
-    assert response.status_code == 200
+    assert filed.stored, filed.errors or filed.error
     matter.refresh_from_db()
     assert matter.stage.key == "consultation"
     assert not MatterTimelineStep.objects.filter(matter=matter).exists()
@@ -308,7 +306,7 @@ def test_an_existing_date_is_never_overwritten(signed_in, specialist):
     ).count()
 
     # A crafted tick — the panel would not offer it.
-    _post(signed_in, matter, stage="consultation", day=TODAY, tick=True)
+    _post(specialist, matter, stage="consultation", day=TODAY, tick=True)
 
     assert _phase_row(matter, PHASE_KOOSKOLASTUS).occurs_on == dt.date(2026, 9, 10)
     assert (
@@ -335,9 +333,9 @@ def test_a_crafted_tick_on_a_move_nobody_offered_writes_nothing(
 ):
     matter = _matter(specialist, instruments=instruments, stage=from_stage)
 
-    response = _post(signed_in, matter, stage=to_stage, day=TODAY, tick=True)
+    filed = _post(specialist, matter, stage=to_stage, day=TODAY, tick=True)
 
-    assert response.status_code == 200, response.content.decode()[:1500]
+    assert filed.stored, filed.errors or filed.error
     matter.refresh_from_db()
     assert matter.stage.key == to_stage
     assert not MatterTimelineStep.objects.filter(matter=matter).exists()
@@ -348,9 +346,9 @@ def test_a_day_ahead_dates_no_phase(signed_in, specialist):
     matter = _matter(specialist)
     ahead = TODAY + dt.timedelta(days=5)
 
-    response = _post(signed_in, matter, stage="consultation", day=ahead, tick=True)
+    filed = _post(specialist, matter, stage="consultation", day=ahead, tick=True)
 
-    assert response.status_code == 200
+    assert filed.stored, filed.errors or filed.error
     assert not MatterTimelineStep.objects.filter(matter=matter).exists()
     form = MatterProgressForm(
         {"title": "x", "occurred_on": ahead.strftime("%d.%m.%Y"), "stage": "1"},
@@ -373,7 +371,7 @@ def test_a_day_out_of_the_roadmaps_order_dates_no_phase(signed_in, specialist):
     assert offer.latest == dt.date(2026, 9, 10)
     assert not offer.allows(TODAY, TODAY)
 
-    _post(signed_in, matter, stage="consultation", day=TODAY, tick=True)
+    _post(specialist, matter, stage="consultation", day=TODAY, tick=True)
 
     assert _phase_row(matter, PHASE_KOOSKOLASTUS) is None
 
@@ -397,7 +395,7 @@ def test_the_use_case_decides_on_the_locked_row_without_the_form(specialist):
 
 def test_no_extra_teema_kaik_row_for_the_phase_date(signed_in, specialist):
     matter = _matter(specialist)
-    _post(signed_in, matter, stage="consultation", day=TODAY, tick=True)
+    _post(specialist, matter, stage="consultation", day=TODAY, tick=True)
 
     items, _more = matter_timeline(matter=matter, user=specialist)
     rows = [item for item in items if item.is_milestone]
@@ -409,7 +407,7 @@ def test_no_extra_teema_kaik_row_for_the_phase_date(signed_in, specialist):
 
 def test_menuuda_kulgu_still_corrects_and_clears_the_written_date(signed_in, specialist):
     matter = _matter(specialist)
-    _post(signed_in, matter, stage="consultation", day=TODAY, tick=True)
+    _post(specialist, matter, stage="consultation", day=TODAY, tick=True)
 
     set_timeline_steps(
         matter=matter,
@@ -427,14 +425,14 @@ def test_the_future_marge_still_makes_the_next_step(signed_in, specialist):
     matter = _matter(specialist)
     ahead = TODAY + dt.timedelta(days=3)
 
-    signed_in.post(
-        _add_note(matter),
-        {
+    file_marge(
+        matter=matter,
+        author=specialist,
+        data={
             "title": "Saadan ministeeriumile kirja",
             "occurred_on": ahead.strftime("%d.%m.%Y"),
             "as_next_step": "on",
         },
-        HTTP_HX_REQUEST="true",
     )
 
     step = NextAction.objects.get(matter=matter, status=ActionStatus.OPEN)

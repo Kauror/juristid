@@ -36,6 +36,7 @@ from app.matters.models import MatterProceduralDevelopment
 from app.workflow.enums import ActionKind, ActionStatus, DatePrecision, DateSemantics
 from app.workflow.models import NO_DATE_LABEL, NextAction
 from app.workflow.services import set_next_action, set_next_action_for_new_work
+from tests.marge import file_marge
 from tests.refusals import refused
 
 pytestmark = pytest.mark.django_db
@@ -316,12 +317,9 @@ def test_a_cleared_date_can_be_set_again(signed_in, normal_matter, specialist):
 
 
 # ---------------------------------------------------------------------------
-# 14–18 — `+ Märge`, through its real route
+# 14–18 — `+ Märge`, through its form and use case (`tests.marge`; the route
+# `add_note` that composed them is gone, INV-04)
 # ---------------------------------------------------------------------------
-
-
-def _add_note(matter) -> str:
-    return reverse("matters:add_note", kwargs={"pk": matter.pk})
 
 
 def _pdf(name: str):
@@ -341,28 +339,30 @@ def test_a_marge_ticked_with_no_day_saves_and_makes_no_step(signed_in, normal_ma
     save any more: its step is the activity on its own day, and an undated
     activity is never ahead. The `Märge` is kept and no step is invented.
     """
-    response = signed_in.post(
-        _add_note(normal_matter),
-        {"title": "Helistan ministeeriumisse", "occurred_on": "", "as_next_step": "on"},
+    filed = file_marge(
+        matter=normal_matter,
+        author=normal_matter.owner,
+        data={"title": "Helistan ministeeriumisse", "occurred_on": "", "as_next_step": "on"},
     )
 
-    assert response.status_code == 200
+    assert filed.stored, filed.errors or filed.error
     assert MatterProceduralDevelopment.objects.filter(matter=normal_matter).exists()
     assert not NextAction.objects.filter(matter=normal_matter).exists()
 
 
 def test_a_marge_ahead_and_ticked_is_the_comment_and_the_step(signed_in, normal_matter, stage):
     """15. The sentence is both, and the step carries the `Märge`'s day."""
-    response = signed_in.post(
-        _add_note(normal_matter),
-        {
+    filed = file_marge(
+        matter=normal_matter,
+        author=normal_matter.owner,
+        data={
             "title": "Ootan uut versiooni",
             "occurred_on": format_estonian_date(_ahead()),
             "as_next_step": "on",
         },
     )
 
-    assert response.status_code == 200
+    assert filed.stored, filed.errors or filed.error
     record = MatterProceduralDevelopment.objects.get(matter=normal_matter)
     assert record.title == "Ootan uut versiooni"
     step = NextAction.objects.get(matter=normal_matter)
@@ -371,9 +371,10 @@ def test_a_marge_ahead_and_ticked_is_the_comment_and_the_step(signed_in, normal_
 
 def test_a_marge_of_a_state_change_and_a_step_saves(signed_in, normal_matter, stage):
     """16. One transaction over three canonical services."""
-    response = signed_in.post(
-        _add_note(normal_matter),
-        {
+    filed = file_marge(
+        matter=normal_matter,
+        author=normal_matter.owner,
+        data={
             "title": "Ootan uut versiooni",
             "occurred_on": format_estonian_date(_ahead()),
             "as_next_step": "on",
@@ -381,7 +382,7 @@ def test_a_marge_of_a_state_change_and_a_step_saves(signed_in, normal_matter, st
         },
     )
 
-    assert response.status_code == 200
+    assert filed.stored, filed.errors or filed.error
     normal_matter.refresh_from_db()
     assert normal_matter.stage_id == stage.pk
     assert NextAction.objects.get(matter=normal_matter).target_date == _ahead()
@@ -389,9 +390,10 @@ def test_a_marge_of_a_state_change_and_a_step_saves(signed_in, normal_matter, st
 
 def test_a_marge_of_a_file_and_a_step_saves(signed_in, normal_matter, stage, evidence_root):
     """17."""
-    response = signed_in.post(
-        _add_note(normal_matter),
-        {
+    filed = file_marge(
+        matter=normal_matter,
+        author=normal_matter.owner,
+        data={
             "title": "Vaatan kirja üle",
             "occurred_on": format_estonian_date(_ahead()),
             "as_next_step": "on",
@@ -399,7 +401,7 @@ def test_a_marge_of_a_file_and_a_step_saves(signed_in, normal_matter, stage, evi
         },
     )
 
-    assert response.status_code == 200
+    assert filed.stored, filed.errors or filed.error
     from app.documents.links import DocumentLink
 
     record = MatterProceduralDevelopment.objects.get(matter=normal_matter)
@@ -412,21 +414,22 @@ def test_a_marge_ahead_ticked_with_no_sentence_writes_nothing(signed_in, normal_
 
     The sentence is the form's, asserted above
     (`test_the_progress_form_refuses_a_step_ahead_with_no_sentence`): a refused
-    `add_note` has no panel to draw it in since `Tavaline` left `+ Lisa` on
-    2026-10-07 (docs/adr/0143). What the endpoint owes is the refusal and an
+    save has no panel to draw it in since `Tavaline` left `+ Lisa` on
+    2026-10-07 (docs/adr/0143). What the save owes is the refusal and an
     untouched Matter — no `Märge`, no step, no stage move.
     """
     stage_before = normal_matter.stage_id
-    response = signed_in.post(
-        _add_note(normal_matter),
-        {
+    filed = file_marge(
+        matter=normal_matter,
+        author=normal_matter.owner,
+        data={
             "occurred_on": format_estonian_date(_ahead()),
             "as_next_step": "on",
             "stage": str(stage.pk),
         },
     )
 
-    assert response.status_code == 400
+    assert not filed.stored
     assert not MatterProceduralDevelopment.objects.filter(matter=normal_matter).exists()
     assert not NextAction.objects.filter(matter=normal_matter).exists()
     normal_matter.refresh_from_db()

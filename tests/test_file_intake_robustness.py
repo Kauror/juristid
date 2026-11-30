@@ -42,7 +42,7 @@ from app.documents.models import Document, DocumentDerivative, DocumentVersion
 from app.documents.uploads import UploadRejected
 from app.documents.views import NO_FILE_ARRIVED
 from app.matters import intake_staging
-from app.matters.models import Entry
+from app.matters.models import Entry, MatterEngagement
 from app.matters.staging import MatterIntakeFile, MatterIntakeSession
 from tests import synthetic_corpus as corpus
 
@@ -265,15 +265,19 @@ def test_a_mixed_selection_writes_nothing(order, client, specialist, normal_matt
     documents_before = Document.objects.count()
     entries_before = Entry.objects.count()
 
+    # `+ Kaasamine` (`add_engagement_compact`): a real workspace door whose
+    # `Lisa failid` is the same `workspace_attachments` field. It was the retired
+    # `add_note` until INV-04.
     response = client.post(
-        reverse("matters:add_note", kwargs={"pk": normal_matter.pk}),
-        {"body": "<p>Märge failidega.</p>", "attachments": files},
+        reverse("matters:add_engagement_compact", kwargs={"pk": normal_matter.pk}),
+        {"audience": "Liikmed", "attachments": files},
     )
 
     assert response.status_code == 400
     assert "halb.html" in response.content.decode()
     assert Document.objects.count() == documents_before
     assert Entry.objects.count() == entries_before
+    assert not MatterEngagement.objects.filter(matter=normal_matter).exists()
     assert not DocumentVersion.objects.exists()
     assert _evidence_files() == set()
 

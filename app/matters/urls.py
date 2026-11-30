@@ -185,7 +185,6 @@ urlpatterns = [
         views.dismiss_plan_step,
         name="dismiss_plan_step",
     ),
-    path("teemad/<uuid:pk>/lisa/marge/", views.add_note, name="add_note"),
     path(
         "teemad/<uuid:pk>/lisa/kaasamine/",
         views.add_engagement_compact,
@@ -304,8 +303,8 @@ urlpatterns = [
         name="add_koda_opinion",
     ),
     # There is deliberately **no `lisa/menetluse-areng/` route**. `+ Menetluse
-    # areng` is retired as a user-facing concept and its ordinary function is
-    # `+ Märge`, which posts to `add_note` above — so the second address that
+    # areng` is retired as a user-facing concept and its ordinary function was
+    # `+ Märge` (`add_note`, itself gone since INV-04) — so the second address that
     # created the same record is gone rather than left reachable behind no
     # button. A withdrawn control whose endpoint still answers is a withdrawn
     # control in the templates only (docs/adr/0096 §7).

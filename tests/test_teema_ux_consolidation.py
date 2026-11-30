@@ -55,6 +55,7 @@ from app.taxonomy.models import Tag
 from app.workflow.enums import ActionStatus, Track
 from app.workflow.models import NextAction
 from tests import factories
+from tests.marge import file_marge
 
 pytestmark = pytest.mark.django_db
 
@@ -465,13 +466,10 @@ def test_teema_toimingud_is_gone_and_both_controls_moved(
 # ---------------------------------------------------------------------------
 # 3b — `+ Märge` writes the structured record (§6)
 #
-# Through `matters:add_note`, which still answers a POST although no panel on
-# the page posts to it: `Tavaline` left `+ Lisa` on 2026-10-07 (docs/adr/0143).
+# Through the `Märge`'s form and use case (`tests/marge.py`): `Tavaline` left
+# `+ Lisa` on 2026-10-07 (docs/adr/0143), and the route no page posted to,
+# `matters:add_note`, is gone since INV-04.
 # ---------------------------------------------------------------------------
-
-
-def add_note_url(matter: Matter) -> str:
-    return reverse("matters:add_note", kwargs={"pk": matter.pk})
 
 
 # `the marge date defaults to today` went with the `Tavaline` panel it read
@@ -483,12 +481,13 @@ def test_a_marge_writes_a_procedural_development(signed_in, specialist, stage):
     """One visible control, and the record underneath is the structured one (§6)."""
     matter = factories.MatterFactory(owner=specialist)
 
-    response = signed_in.post(
-        add_note_url(matter),
-        {"title": "Ministeerium saatis uue eelnõu versiooni", "occurred_on": "19.09.2026"},
+    filed = file_marge(
+        matter=matter,
+        author=specialist,
+        data={"title": "Ministeerium saatis uue eelnõu versiooni", "occurred_on": "19.09.2026"},
     )
 
-    assert response.status_code == 200
+    assert filed.stored, filed.errors or filed.error
     record = MatterProceduralDevelopment.objects.get(matter=matter)
     assert record.title == "Ministeerium saatis uue eelnõu versiooni"
     assert record.occurred_on.isoformat() == "2026-09-19"
@@ -499,16 +498,17 @@ def test_a_marge_can_move_the_stage_in_the_same_save(signed_in, specialist, stag
     """«Eelnõu saadeti Riigikokku» and the stage are one act (§6.1)."""
     matter = factories.MatterFactory(owner=specialist)
 
-    response = signed_in.post(
-        add_note_url(matter),
-        {
+    filed = file_marge(
+        matter=matter,
+        author=specialist,
+        data={
             "title": "Eelnõu saadeti Riigikokku",
             "occurred_on": "19.09.2026",
             "stage": str(stage.pk),
         },
     )
 
-    assert response.status_code == 200
+    assert filed.stored, filed.errors or filed.error
     matter.refresh_from_db()
     assert matter.stage_id == stage.pk
 
@@ -517,9 +517,10 @@ def test_a_marge_with_no_stage_infers_none(signed_in, specialist, stage):
     """No text is read and no keyword matched. Ever."""
     matter = factories.MatterFactory(owner=specialist, stage=None)
 
-    signed_in.post(
-        add_note_url(matter),
-        {"title": "Riigikogu võttis seaduse vastu", "occurred_on": "19.09.2026"},
+    file_marge(
+        matter=matter,
+        author=specialist,
+        data={"title": "Riigikogu võttis seaduse vastu", "occurred_on": "19.09.2026"},
     )
 
     matter.refresh_from_db()
@@ -529,17 +530,19 @@ def test_a_marge_with_no_stage_infers_none(signed_in, specialist, stage):
 def test_a_marge_can_set_the_next_action_and_otherwise_creates_none(signed_in, specialist, stage):
     matter = factories.MatterFactory(owner=specialist)
 
-    signed_in.post(
-        add_note_url(matter),
-        {"title": "Uus versioon saabus", "occurred_on": "19.09.2026"},
+    file_marge(
+        matter=matter,
+        author=specialist,
+        data={"title": "Uus versioon saabus", "occurred_on": "19.09.2026"},
     )
     assert not NextAction.objects.filter(matter=matter, status=ActionStatus.OPEN).exists()
 
     # The step is the activity itself, dated ahead and ticked (docs/adr/0124).
     ahead = timezone.localdate() + timedelta(days=6)
-    signed_in.post(
-        add_note_url(matter),
-        {
+    file_marge(
+        matter=matter,
+        author=specialist,
+        data={
             "title": "Vaatan uue versiooni üle",
             "occurred_on": f"{ahead.day}.{ahead.month}.{ahead.year}",
             "as_next_step": "on",
@@ -554,9 +557,10 @@ def test_a_crafted_precision_reaches_nothing(signed_in, specialist, stage):
     """The group is deleted from the form, so the POST key binds to no field (§7.2)."""
     matter = factories.MatterFactory(owner=specialist)
 
-    signed_in.post(
-        add_note_url(matter),
-        {
+    file_marge(
+        matter=matter,
+        author=specialist,
+        data={
             "title": "Midagi juhtus",
             "occurred_on": "19.09.2026",
             "areng_precision": "QUARTER",
@@ -575,7 +579,8 @@ def test_the_retired_routes_are_gone(signed_in, specialist):
 
     from django.urls import NoReverseMatch
 
-    for name in ("add_development", "add_procedural_link"):
+    # `add_note` joined them with INV-04: no page had posted to it since 2026-10-07.
+    for name in ("add_development", "add_procedural_link", "add_note"):
         with pytest.raises(NoReverseMatch):
             reverse(f"matters:{name}", kwargs={"pk": matter.pk})
 
