@@ -235,6 +235,9 @@ def test_the_page_stays_usable_at_every_width(page, base_url, width):
     )
     assert overflow <= 1, f"{width}px: the page scrolls sideways by {overflow}px"
 
-    older = days(page).nth(1)
+    # `shown`, like every other test here that opens the second day: a release
+    # note in a new calendar month (r103's 2026-12-01 day) folds the previous
+    # month, and the second day then sits inside a shut month row.
+    older = shown(page, days(page).nth(1))
     older.locator("summary").click()
     expect(older.locator("li").first).to_be_visible()

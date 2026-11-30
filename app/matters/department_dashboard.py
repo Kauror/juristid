@@ -99,7 +99,7 @@ from app.matters.dashboard import (
     drafting_matters,
     without_next_action,
 )
-from app.matters.enums import RecordMode
+from app.matters.enums import MatterDataClass, RecordMode
 from app.matters.models import Entry, Matter
 from app.matters.register_filters import (
     OPEN_FULL,
@@ -222,12 +222,16 @@ def _unreviewed_params(today: date) -> dict[str, Any]:
     link that opens exactly those rows.
 
     The word is «läbi vaatamata». Never «triaaž» (design handoff, wording).
+
+    «Viimase 14 päeva» is 14 dates, today included (`last_days`; the owner's
+    «N päeva = N kuupäeva» rule, docs/adr/0159 §5). It was ``today − 14``, which
+    is 15 dates under an `i` that says 14 (audit r99 DATA-09).
     """
     return {
         **_open_full(),
         "vastutaja": MISSING,
         "tegevus": MISSING,
-        "saabus_alates": format_estonian_date(today - timedelta(days=UNREVIEWED_WINDOW_DAYS)),
+        "saabus_alates": format_estonian_date(last_days(today, UNREVIEWED_WINDOW_DAYS)),
         "saabus_kuni": format_estonian_date(today),
     }
 
@@ -271,9 +275,16 @@ def sent_submissions(user: Any, *, since: date, until: date | None = None) -> Qu
     """
     # Opinions: an official «no comments» answer is not one (docs/adr/0174),
     # by the exclusion the list behind «Saadetud arvamusi» applies too.
+    #
+    # Real data only (`Matter.real_data`, docs/adr/0024): the rows sit under a
+    # count the one reader takes over real Teemad (`opinions.opinion_facts`), so
+    # a TEST Teema's letter was a row the number beside it did not count
+    # (audit r99 CODE-02).
     queryset = reportable_opinions(
         Submission.objects.visible_to(user).filter(
-            status=SubmissionStatus.SENT, sent_at__isnull=False
+            status=SubmissionStatus.SENT,
+            sent_at__isnull=False,
+            matter__data_class=MatterDataClass.REAL,
         )
     )
     # As a range on the timestamp (`local_day_range`), which is the same local
@@ -288,12 +299,19 @@ def closed_matters(user: Any, *, since: date, until: date | None = None) -> Quer
     local calendar, current work only (``RecordMode.FULL``). One definition, so
     *Tehtud*'s digest and *Muudatused*' «Lõpetatud teemad» count one population
     (docs/adr/0159, amendment of 2026-10-30): the digest lists it capped at
-    :data:`DIGEST_LIMIT`, Muudatused counts it whole.
+    :data:`DIGEST_LIMIT` and counts it whole, and Muudatused counts the same.
+
+    Real data only (docs/adr/0024): *Tehtud* is the period's output, and the
+    sent count beside it already leaves TEST Teemad out (audit r99 CODE-02).
     """
-    return Matter.objects.visible_to(user).filter(
-        local_day_range("closed_at", since, until),
-        is_open=False,
-        record_mode=RecordMode.FULL,
+    return (
+        Matter.objects.visible_to(user)
+        .real_data()
+        .filter(
+            local_day_range("closed_at", since, until),
+            is_open=False,
+            record_mode=RecordMode.FULL,
+        )
     )
 
 
@@ -1410,6 +1428,10 @@ def build_digest(
     """
     facts = facts if facts is not None else opinions.opinion_facts(user)
     sent_count = len(opinions.sent_between(facts, period.start, period.end))
+    # The three other numbers are counted **before** the rows are capped at
+    # :data:`DIGEST_LIMIT` (audit r99 DATA-07): «203 teemat suletud» read 200.
+    # A count query only when the capped list is full — below the cap its
+    # length is the count, and the page keeps its query budget.
     sent = list(
         sent_submissions(user, since=period.start, until=period.end)
         # The owner too: a send recorded without `sent_by` names the file's
@@ -1417,30 +1439,29 @@ def build_digest(
         .select_related("matter__owner", "sent_by")
         .order_by("-sent_at")[:DIGEST_LIMIT]
     )
+    closed_population = closed_matters(user, since=period.start, until=period.end)
     closed = list(
-        closed_matters(user, since=period.start, until=period.end)
-        .select_related("owner", "closed_by")
-        .order_by("-closed_at")[:DIGEST_LIMIT]
+        closed_population.select_related("owner", "closed_by").order_by("-closed_at")[:DIGEST_LIMIT]
+    )
+    # `WorkVictoryStatus.CONFIRMED`, which is what this field stores.
+    # `FactStatus.ACTIVE` stood here and belongs to a different fact's
+    # vocabulary, so the filter matched nothing and the row read «0
+    # töövõitu» however many the department had confirmed
+    # (app/intelligence/enums.py, brief §23).
+    victory_population = MatterWorkVictory.objects.visible_to(user).filter(
+        local_day_range("confirmed_at", period.start, period.end),
+        status=WorkVictoryStatus.CONFIRMED,
     )
     victories = list(
-        # `WorkVictoryStatus.CONFIRMED`, which is what this field stores.
-        # `FactStatus.ACTIVE` stood here and belongs to a different fact's
-        # vocabulary, so the filter matched nothing and the row read «0
-        # töövõitu» however many the department had confirmed
-        # (app/intelligence/enums.py, brief §23).
-        MatterWorkVictory.objects.visible_to(user)
-        .filter(
-            local_day_range("confirmed_at", period.start, period.end),
-            status=WorkVictoryStatus.CONFIRMED,
-        )
-        .select_related("matter__owner", "confirmed_by")
-        .order_by("-confirmed_at")[:DIGEST_LIMIT]
+        victory_population.select_related("matter__owner", "confirmed_by").order_by(
+            "-confirmed_at"
+        )[:DIGEST_LIMIT]
+    )
+    entry_population = Entry.objects.visible_to(user).filter(
+        local_day_range("occurred_at", period.start, period.end)
     )
     entries = list(
-        Entry.objects.visible_to(user)
-        .filter(local_day_range("occurred_at", period.start, period.end))
-        .select_related("matter", "author")
-        .order_by("-occurred_at")[:DIGEST_LIMIT]
+        entry_population.select_related("matter", "author").order_by("-occurred_at")[:DIGEST_LIMIT]
     )
 
     def person(actor: Any) -> tuple[str, str]:
@@ -1518,10 +1539,19 @@ def build_digest(
         # Counted before the filter, and deliberately: the four numbers are the
         # period's output, not the visible list's length.
         sent=sent_count,
-        closed=len(closed),
-        victories=len(victories),
-        entries=len(entries),
+        closed=_uncapped(closed, closed_population),
+        victories=_uncapped(victories, victory_population),
+        entries=_uncapped(entries, entry_population),
     )
+
+
+def _uncapped(rows: list[Any], population: QuerySet[Any]) -> int:
+    """How many rows ``population`` holds, given its first :data:`DIGEST_LIMIT`.
+
+    Below the cap the list *is* the population; at the cap it may not be, and
+    the database counts it (audit r99 DATA-07).
+    """
+    return len(rows) if len(rows) < DIGEST_LIMIT else population.count()
 
 
 # ---------------------------------------------------------------------------

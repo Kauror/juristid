@@ -44,8 +44,10 @@ from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import Any
 
+from django.db.models import Q
 from django.utils import timezone
 
+from app.legacy_import.lovable_review_models import LovableNightDerivation
 from app.legacy_import.lovable_source import SourceError, verify_snapshot
 from app.legacy_import.lovable_sync import (
     RESOLVED_PREFIX,
@@ -179,6 +181,12 @@ FIRST_READING = "Esimene öine lugemine: see on lähtepunkt. Muudatusi näeb ala
 NOT_READ = "Sel ööl Lovable'i andmeid ei loetud, seega ei saa öelda, kas midagi muutus."
 EXPIRED = "Eelmise öö andmeid enam ei hoita, seega võrdlust ei saa näidata."
 NOT_VERIFIABLE = "Öö salvestatud andmed ei läbinud kontrolli, seega võrdlust ei saa näidata."
+#: A night whose derived comparison its step has not stored (audit PERF-03).
+NOT_STORED = "NOT_STORED"
+NOT_STORED_NOTE = (
+    "Selle öö võrdlus puudub: öine töö pole seda veel salvestanud. "
+    "Võrdlus ilmub pärast järgmist öist sünkroonimist."
+)
 
 
 # ---------------------------------------------------------------------------
@@ -262,7 +270,8 @@ class Night:
     failed: bool
     mode_note: str
     #: BASELINE, COMPARED, NO_SNAPSHOT (this night read nothing), UNAVAILABLE
-    #: (the earlier snapshot is gone or does not verify).
+    #: (the earlier snapshot is gone or does not verify), NOT_STORED (the
+    #: night's comparison was never stored: «puudub», audit PERF-03).
     comparison: str
     message: str = ""
     #: Said above the changes when the run did not reconcile (`run_reconciled`).
@@ -317,8 +326,10 @@ def _local(moment: dt.datetime | None) -> str:
 
 # A finished night never changes (quality audit QA26-PERF-02): a stored
 # snapshot is written once and only ever deleted by retention, so whether it
-# verifies, and what changed between two of them, is worked out once per
-# worker. Keys carry the stored digest; a new snapshot is a new key.
+# verifies, and what changed between two of them, is worked out once — by the
+# scheduled night itself (`persist_night_derivations`, audit PERF-03) — and the
+# pages read that row (`LovableNightDerivation`). A worker keeps the parsed
+# answer of the rows it read as a second level only.
 
 
 @dataclass(frozen=True)
@@ -341,8 +352,7 @@ class NightDelta:
 
 
 _CACHE_SIZE = 128
-_VERIFIED: OrderedDict[tuple[Any, str], bool] = OrderedDict()
-_DELTAS: OrderedDict[tuple[Any, ...], NightDelta] = OrderedDict()
+_DELTAS: OrderedDict[str, NightDelta] = OrderedDict()
 
 
 def _remember(cache: OrderedDict, key: Any, value: Any) -> Any:
@@ -353,45 +363,62 @@ def _remember(cache: OrderedDict, key: Any, value: Any) -> Any:
     return value
 
 
-class _Documents:
-    """The stored documents one history needs, each read at most once and only
-    when no worked-out answer for it is remembered."""
+def derivation_key(stored: LovableSyncSnapshot, before: LovableSyncSnapshot | None) -> str:
+    """Both readings by primary key and digest: another baseline, or a reading
+    stored again, is another key."""
+    tail = f"{before.pk}:{before.sha256}" if before is not None else "-"
+    return f"{stored.pk}:{stored.sha256}|{tail}"
 
-    def __init__(self) -> None:
-        self._docs: dict[Any, dict[str, Any]] = {}
 
-    def get(self, snapshot: LovableSyncSnapshot) -> dict[str, Any]:
-        if snapshot.pk not in self._docs:
-            self._docs[snapshot.pk] = (
-                LovableSyncSnapshot.objects.filter(pk=snapshot.pk)
-                .values_list("document", flat=True)
-                .get()
+def delta_as_json(delta: NightDelta) -> tuple[dict[str, Any], list[str]]:
+    changes = {
+        source_id: [
+            change.old_present,
+            change.new_present,
+            list(change.renumbered) if change.renumbered is not None else None,
+            [[name, was, now] for name, was, now in change.fields],
+        ]
+        for source_id, change in delta.changes.items()
+    }
+    return changes, sorted(delta.after_ids)
+
+
+def delta_from_json(changes: dict[str, Any], after_ids: list[str]) -> NightDelta:
+    return NightDelta(
+        changes={
+            source_id: TopicDelta(
+                bool(old_present),
+                bool(new_present),
+                (str(renumbered[0]), str(renumbered[1])) if renumbered else None,
+                tuple((name, was, now) for name, was, now in fields),
             )
-        return self._docs[snapshot.pk]
+            for source_id, (old_present, new_present, renumbered, fields) in changes.items()
+        },
+        after_ids=frozenset(after_ids),
+    )
 
-    def verified(self, snapshot: LovableSyncSnapshot | None) -> bool:
-        if snapshot is None:
-            return False
-        key = (snapshot.pk, snapshot.sha256)
-        if key in _VERIFIED:
-            _VERIFIED.move_to_end(key)
-            return _VERIFIED[key]
-        try:
-            verify_snapshot(self.get(snapshot))
-        except SourceError:
-            return _remember(_VERIFIED, key, False)
-        return _remember(_VERIFIED, key, True)
 
-    def delta(self, before: LovableSyncSnapshot, after: LovableSyncSnapshot) -> NightDelta:
-        key = (before.pk, before.sha256, after.pk, after.sha256)
-        if key in _DELTAS:
-            _DELTAS.move_to_end(key)
-            return _DELTAS[key]
-        return _remember(
-            _DELTAS,
-            key,
-            night_delta(self.get(before).get("cohort") or {}, self.get(after).get("cohort") or {}),
-        )
+def _verifies(document: dict[str, Any]) -> bool:
+    try:
+        verify_snapshot(document)
+    except SourceError:
+        return False
+    return True
+
+
+def _stored_delta(key: str) -> NightDelta | None:
+    """The stored comparison under ``key``, or None when it is gone (retention
+    between the page's two reads)."""
+    if key in _DELTAS:
+        _DELTAS.move_to_end(key)
+        return _DELTAS[key]
+    found = (
+        LovableNightDerivation.objects.filter(key=key).values_list("changes", "after_ids").first()
+    )
+    if found is None:
+        return None
+    changes, after_ids = found
+    return _remember(_DELTAS, key, delta_from_json(changes or {}, after_ids or []))
 
 
 def night_delta(before: dict[str, Any], after: dict[str, Any]) -> NightDelta:
@@ -645,25 +672,23 @@ def nightly_history(
     if not shown_runs:
         return History(nights=[], older=0, showing_all=show_all)
 
-    # Each shown night's baseline: the nearest earlier scheduled run that read
-    # Lovable *and did not fail* — a failed run's reading is shown for its own
-    # night, but is never what the next night is measured against.
-    with_snapshot = set(
-        LovableSyncSnapshot.objects.filter(run__in=scheduled).values_list("run_id", flat=True)
-    )
-    snapshot_runs = {r.pk for r in scheduled if r.pk in with_snapshot and is_baseline_run(r)}
-    baseline_of: dict[Any, LovableSyncRun | None] = {}
-    for position, run in enumerate(scheduled):
-        if run not in shown_runs:
-            continue
-        baseline_of[run.pk] = next(
-            (r for r in scheduled[position + 1 :] if r.pk in snapshot_runs), None
-        )
-    needed = {r.pk for r in shown_runs} | {b.pk for b in baseline_of.values() if b is not None}
-    snapshots = {
-        s.run_id: s for s in LovableSyncSnapshot.objects.filter(run_id__in=needed).defer("document")
+    baseline_of = _baselines_of(scheduled, shown_runs)
+    snapshots = _snapshots_of(shown_runs, baseline_of)
+    # The night's derived comparison, as the night stored it (audit PERF-03):
+    # the readings themselves are never loaded here. Flags only; a shown
+    # comparison's topics are read below, one row at a time.
+    keys = {}
+    for run in shown_runs:
+        if run.pk in snapshots:
+            baseline = baseline_of.get(run.pk)
+            before = snapshots.get(baseline.pk) if baseline is not None else None
+            keys[run.pk] = derivation_key(snapshots[run.pk], before)
+    derived = {
+        key: (verified, baseline_verified)
+        for key, verified, baseline_verified in LovableNightDerivation.objects.filter(
+            key__in=keys.values()
+        ).values_list("key", "verified", "baseline_verified")
     }
-    documents = _Documents()
 
     # Only the columns the comparison reads (quality audit QA26-PERF-02, after
     # r77): every decision row's three JSON values and its run's counts were
@@ -744,9 +769,21 @@ def nightly_history(
         )
         nights.append(night)
         stored = snapshots.get(run.pk)
-        if not documents.verified(stored):
+        if stored is None:
             night.comparison = "NO_SNAPSHOT"
-            night.message = NOT_READ if stored is None else NOT_VERIFIABLE
+            night.message = NOT_READ
+            continue
+        flags = derived.get(keys[run.pk])
+        if flags is None:
+            # The night's comparison was never stored (the night's step has not
+            # run since, or failed): said so, never computed here, never zero.
+            night.comparison = NOT_STORED
+            night.message = NOT_STORED_NOTE
+            continue
+        verified, baseline_verified = flags
+        if not verified:
+            night.comparison = "NO_SNAPSHOT"
+            night.message = NOT_VERIFIABLE
             continue
         baseline = baseline_of.get(run.pk)
         if baseline is None:
@@ -760,9 +797,8 @@ def nightly_history(
                 night.comparison = "BASELINE"
                 night.message = FIRST_READING
             continue
-        before = snapshots.get(baseline.pk)
         night.baseline_local = _local(baseline.started_at)
-        if not documents.verified(before):
+        if not baseline_verified:
             night.comparison = "UNAVAILABLE"
             night.message = NOT_VERIFIABLE
             continue
@@ -778,15 +814,18 @@ def nightly_history(
                 window_converged.setdefault((row.state_id, row.field), []).append(
                     (row.run, row.source)
                 )
+        delta = _stored_delta(keys[run.pk])
+        if delta is None:
+            night.comparison = NOT_STORED
+            night.message = NOT_STORED_NOTE
+            continue
         if not run_reconciled(run):
             night.warning = NOT_RECONCILED
         elif (run.error or "").startswith("VERIFY"):
             night.warning = VERIFY_STOPPED_NIGHT
-        if stored is None or before is None:  # `verified` said no to both above
-            continue
         _compare(
             night,
-            documents.delta(before, stored),
+            delta,
             states=states,
             visible=visible,
             live=live,
@@ -811,3 +850,132 @@ def nightly_history(
             kept = "" if night.message == NO_CHANGES else night.message
             night.message = " ".join(p for p in (kept, GONE_NOTE.format(n=night.gone)) if p)
     return History(nights=nights, older=older, showing_all=show_all)
+
+
+def _baselines_of(
+    scheduled: list[LovableSyncRun], runs: list[LovableSyncRun]
+) -> dict[Any, LovableSyncRun | None]:
+    """Each of ``runs``' baseline: the nearest earlier scheduled run that read
+    Lovable *and did not fail* — a failed run's reading is shown for its own
+    night, but is never what the next night is measured against.
+    ``scheduled`` is every scheduled run, newest first."""
+    with_snapshot = set(
+        LovableSyncSnapshot.objects.filter(run__in=scheduled).values_list("run_id", flat=True)
+    )
+    snapshot_runs = {r.pk for r in scheduled if r.pk in with_snapshot and is_baseline_run(r)}
+    wanted = {r.pk for r in runs}
+    baseline_of: dict[Any, LovableSyncRun | None] = {}
+    for position, run in enumerate(scheduled):
+        if run.pk not in wanted:
+            continue
+        baseline_of[run.pk] = next(
+            (r for r in scheduled[position + 1 :] if r.pk in snapshot_runs), None
+        )
+    return baseline_of
+
+
+def _snapshots_of(
+    runs: list[LovableSyncRun], baseline_of: dict[Any, LovableSyncRun | None]
+) -> dict[Any, LovableSyncSnapshot]:
+    """The stored readings of ``runs`` and of their baselines, by run, without
+    their documents."""
+    needed = {r.pk for r in runs} | {b.pk for b in baseline_of.values() if b is not None}
+    return {
+        s.run_id: s for s in LovableSyncSnapshot.objects.filter(run_id__in=needed).defer("document")
+    }
+
+
+@dataclass(frozen=True)
+class DerivationResult:
+    """What one `persist_night_derivations` did, in counts."""
+
+    written: int
+    kept: int
+    pruned: int
+
+    def as_dict(self) -> dict[str, int]:
+        return {"written": self.written, "kept": self.kept, "pruned": self.pruned}
+
+
+def persist_night_derivations(*, now: dt.datetime | None = None) -> DerivationResult:
+    """Store each scheduled night's derived comparison once (audit PERF-03).
+
+    Called by the scheduled run's own step (`manage.py lovable_sync run
+    --trigger scheduled`), after the run: every night in the retention window
+    whose reading is stored and whose comparison is not yet, so the first night
+    after a release fills the window and a night whose step failed is filled by
+    the next. Idempotent: a stored night is never rewritten (its key names both
+    readings), and a second call writes nothing. Rows whose reading is gone
+    (retention) are deleted, so derived values never outlive the readings.
+
+    Reads only Juristid's own tables; never reaches Lovable and never touches a
+    decision, a state or a run."""
+    moment = now or timezone.now()
+    window = moment - dt.timedelta(days=SNAPSHOT_RETENTION_DAYS)
+    scheduled = list(
+        LovableSyncRun.objects.filter(trigger=SyncTrigger.SCHEDULED).order_by("-started_at")
+    )
+    in_window = [r for r in scheduled if r.started_at >= window]
+    baseline_of = _baselines_of(scheduled, in_window)
+    snapshots = _snapshots_of(in_window, baseline_of)
+    wanted: dict[str, tuple[LovableSyncSnapshot, LovableSyncSnapshot | None]] = {}
+    for run in in_window:
+        stored = snapshots.get(run.pk)
+        if stored is None:
+            continue
+        baseline = baseline_of.get(run.pk)
+        before = snapshots.get(baseline.pk) if baseline is not None else None
+        wanted[derivation_key(stored, before)] = (stored, before)
+    existing = set(
+        LovableNightDerivation.objects.filter(key__in=wanted).values_list("key", flat=True)
+    )
+    documents: dict[Any, dict[str, Any]] = {}
+
+    def document(snapshot: LovableSyncSnapshot) -> dict[str, Any]:
+        if snapshot.pk not in documents:
+            documents[snapshot.pk] = (
+                LovableSyncSnapshot.objects.filter(pk=snapshot.pk)
+                .values_list("document", flat=True)
+                .get()
+            )
+        return documents[snapshot.pk]
+
+    written = 0
+    # Oldest first: a night's reading is the next night's baseline, read once;
+    # at most two readings are held at a time.
+    for key, (stored, before) in reversed(list(wanted.items())):
+        if key in existing:
+            continue
+        for held in [pk for pk in documents if pk not in {stored.pk, getattr(before, "pk", None)}]:
+            del documents[held]
+        verified = _verifies(document(stored))
+        baseline_verified = _verifies(document(before)) if before is not None else None
+        changes: dict[str, Any] | None = None
+        after_ids: list[str] | None = None
+        if before is not None and verified and baseline_verified:
+            changes, after_ids = delta_as_json(
+                night_delta(
+                    document(before).get("cohort") or {}, document(stored).get("cohort") or {}
+                )
+            )
+        _row, created = LovableNightDerivation.objects.get_or_create(
+            key=key,
+            defaults={
+                "snapshot_id": stored.pk,
+                "snapshot_sha256": stored.sha256,
+                "baseline_snapshot_id": before.pk if before is not None else None,
+                "baseline_sha256": before.sha256 if before is not None else "",
+                "verified": verified,
+                "baseline_verified": baseline_verified,
+                "changes": changes,
+                "after_ids": after_ids,
+                "derived_at": moment,
+            },
+        )
+        written += int(created)
+    live = LovableSyncSnapshot.objects.values("pk")
+    pruned, _ = LovableNightDerivation.objects.filter(
+        Q(~Q(snapshot_id__in=live))
+        | Q(baseline_snapshot_id__isnull=False) & ~Q(baseline_snapshot_id__in=live)
+    ).delete()
+    return DerivationResult(written=written, kept=len(existing), pruned=pruned)

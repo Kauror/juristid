@@ -1,7 +1,8 @@
 # 0238 — Lovable parity is checked by the independent oracle over the stored reading, and never writes
 
-Date: 2026-11-28 · Status: Implemented in the r98 candidate (R98-12, R98-13). **Not active in
-production**: needs release 98 and migration `legacy_import/0034`. The verifier is an operator command; no
+Date: 2026-11-28 · Status: Implemented (R98-12, R98-13) and **deployed with release 98** (`439b9b0c`,
+29.11.2026, migration `legacy_import/0034` applied); amended by r99 (`681385f2`, deployed 29.11.2026) and
+r101 (`17b66402`, deployed 30.11.2026), see the amendments below. The verifier is an operator command; no
 schedule is added.
 
 Builds on 0213 (Lovable is the source of truth for its owned fields) and the contract suite's oracle
@@ -205,7 +206,7 @@ migration: the verdict classes and the report columns are unchanged.
    `lovable_source` and the models only — never `lovable_sync`, `lovable_reading`,
    `lovable_pilot`); and `compare` checks identity instead of assuming it — a state whose
    reference, or whose Teema's reference, is not the row's number is UNVERIFIED («identity
-   mismatch»). A second, independent reader is not built in r101.
+   mismatch»). A second, independent reader is not built in r101. *r103 (PK-14, INTA-07 (3)): fresh mode now recounts each snapshot table's rows per Teema by a minimal second path (transport only, key columns only) and makes every comparison a drift reaches UNVERIFIED, never MATCH; when the topic index count differs the whole comparison is UNVERIFIED with `ROW_COUNT_DRIFT`.*
 9. **The recorded population is the compared one (INTA-10).** `manage.py lovable_parity` records
    as eligible every operational topic **and** every Teema a state names — the oracle's own
    population and the fresh mode's — so a full report reads «eligible = teemad», and a sample can

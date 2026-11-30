@@ -279,6 +279,20 @@ def test_the_verified_administrator_keeps_the_session_panel(client):
     assert "Rakenduse versioon" in _main(body)
 
 
+def test_the_verified_administrator_sees_the_stage_and_environment(client, settings):
+    """The operators' half of the build line is for the administrator session (UX-06)."""
+    settings.APPLICATION_STAGE = "Stage 4"
+    settings.APPLICATION_ENVIRONMENT = "production"
+    admin, secret = technical_admin()
+    verified(client, admin, secret)
+
+    body = client.get(reverse("haldus:index")).content.decode()
+    start = body.index('id="rakenduse-versioon"')
+    line = body[start : body.index("</p>", start)]
+
+    assert "Stage 4" in line and "production" in line
+
+
 # -- Rakendus -----------------------------------------------------------------------
 
 

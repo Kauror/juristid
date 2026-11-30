@@ -180,6 +180,10 @@ SURFACES = {
         lambda p: p.locator("#global-search").press_sequentially("sünteetiline", delay=20),
         lambda p: p.wait_for_selector("#global-search-results:not([hidden])"),
     ),
+    # The month calendar's neighbouring-month days are links, so they are
+    # text under 1.4.3, not inactive components (A11Y-02).
+    "minu-tahtajad": _go("/minu-asjad/tahtajad/"),
+    "minu-joustumised": _go("/minu-asjad/joustumised/"),
     "osakond": _go("/osakond/"),
     "teemad": _go("/teemad/?olek=koik"),
     "teemad-filter": _then(_go("/teemad/"), lambda p: p.locator(".filterpanel__trigger").click()),

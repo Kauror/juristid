@@ -21,6 +21,11 @@ reader can tell a letter on file from a historical statement (r101, FUNB-02).
     </div>
   </div>
 
+  {% if period_refusal %}
+    {# A period the URL named but this list cannot show is said, not swapped silently (DATA-13). #}
+    <p class="notice notice--warning" role="status">{{ period_refusal }}</p>
+  {% endif %}
+
   {% if rows %}
     <table class="table statrows">
       <thead>

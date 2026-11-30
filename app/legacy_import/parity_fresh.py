@@ -19,11 +19,21 @@ page load, no schedule, no hook calls it.
   stitched together from parts and never shown as a match.
 * **A synchronisation running or finishing during the comparison** changes Juristid under it:
   the comparison is then UNVERIFIED (`SYNC_DURING_COMPARISON`).
+* **The reading is cross-checked by a second, minimal path** (INTA-07 (3)). The reading itself
+  comes from the synchronisation's own reader, so a reader defect (a lost child row, a dropped
+  topic) would reach the night and this comparison alike. After the reading, `_raw_counts` asks
+  the source again (through the transport alone, never through `lovable_source`'s reader)
+  for the key columns only, and counts the rows per table and per Teema. A count that differs
+  from the reading compared makes the comparisons that table reaches UNVERIFIED (never MATCH),
+  named in `Report.count_drift` and in the log; a whole-table difference (the topic index) makes
+  the whole comparison UNVERIFIED (`ROW_COUNT_DRIFT`). It is one more bounded set of GETs over
+  the transport this mode is already given: no new access, no new credentials.
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import logging
 import re
 from collections.abc import Callable
 from typing import Any
@@ -48,6 +58,26 @@ MAPPING_VERSION = "parity-fresh"
 MAX_TEEMAD = 5000
 
 _ERROR_CODE = re.compile(r"^[A-Z0-9_]{1,40}$")
+
+logger = logging.getLogger(__name__)
+
+# -- the raw cross-check (INTA-07 (3)) ------------------------------------------------------
+#: The tables a reading holds rows of, in report order, with the key columns the second path
+#: asks for (never a value column: the count is what is checked). Restated here, not taken from
+#: the reader, so the reader's own selection cannot lend the check its answer.
+RAW_TOPIC = ("id",)
+RAW_CHILDREN = {
+    "topic_commencement": ("id", "topic_id"),
+    "topic_responsible_change": ("id", "topic_id"),
+}
+RAW_LINK = ("prev_topic_id", "next_topic_id")
+RAW_TABLES = ("topic", *RAW_CHILDREN, "topic_stage_link")
+#: How many ids one filtered GET names (a URL-length bound, not a business rule).
+RAW_CHUNK = 50
+#: The reference a whole-table difference is reported under.
+WHOLE_TABLE = "*"
+#: Which child of a reading each child table is, in `verifier.FIELD_INPUTS`' words.
+_CHILD = {"topic_commencement": "commencements", "topic_stage_link": "links"}
 
 
 def _fingerprint() -> tuple[Any, ...]:
@@ -170,11 +200,44 @@ def run_fresh(
             pause_for(5 * attempt)
     else:
         return _refused("POPULATION_CHANGED", len(population))
+    try:
+        raw_total, raw = _raw_counts(transport, wanted_ids)
+    except lovable_source.SourceError as error:
+        return _refused(_code(error), len(states))
+    drift = count_drift(document, wanted_ids, population, raw_total, raw)
+    for table, reference, in_reading, in_source in drift:
+        logger.warning(
+            "lovable parity: %s rows for %s: %s in the reading, %s at the source; UNVERIFIED",
+            table,
+            reference,
+            in_reading,
+            in_source,
+        )
+    if any(reference == WHOLE_TABLE for _, reference, _, _ in drift):
+        # The index itself disagrees with the source: the population is not proven, so nothing
+        # compared over it is evidence.
+        report = _failed(
+            "ROW_COUNT_DRIFT",
+            mode=mode,
+            today=today,
+            eligible=len(set(population.values())),
+            sample=sample or None,
+            seed=seed,
+        )
+        report.count_drift = drift
+        return _keep(report, stored_run, moment) if record else report
     taken = dt.datetime.fromisoformat(document["taken_at"])
     view = verifier.view_from_snapshot(document, taken, document.get("sha256", ""))
     report = verifier.verify(
-        view, today=today, references=references, mode=mode, stored=stored_view, source="fresh"
+        view,
+        today=today,
+        references=references,
+        mode=mode,
+        stored=stored_view,
+        source="fresh",
+        unverifiable=unverifiable(drift),
     )
+    report.count_drift = drift
     report.eligible = len(set(population.values()))
     report.sample_size = sample or None
     report.seed = seed if sample else ""
@@ -189,6 +252,108 @@ def run_fresh(
             seed=seed,
         )
     return _keep(report, stored_run, moment, document) if record else report
+
+
+def _raw_counts(transport: Any, ids: list[str]) -> tuple[int, dict[str, dict[str, int]]]:
+    """The second, minimal path (INTA-07 (3)): every live topic counted, and per Teema in
+    ``ids`` how many rows each table holds for it. Asked of the transport directly, key columns
+    only, never through `lovable_source`'s reader (whose output is what this checks).
+
+    Counted as the reading counts them: a child row under the topic it names; a stage link once
+    per distinct (prev, next) pair, under each of its two Teemad."""
+    total = len(transport.select("topic", RAW_TOPIC, filters={}, order="id"))
+    counts = {sid: dict.fromkeys(RAW_TABLES, 0) for sid in ids}
+    pairs: set[tuple[str, str]] = set()
+    for start in range(0, len(ids), RAW_CHUNK):
+        members = "in.(" + ",".join(ids[start : start + RAW_CHUNK]) + ")"
+        for row in transport.select("topic", RAW_TOPIC, filters={"id": members}, order="id"):
+            if str(row.get("id")) in counts:
+                counts[str(row.get("id"))]["topic"] += 1
+        for table, columns in RAW_CHILDREN.items():
+            for row in transport.select(
+                table, columns, filters={"topic_id": members}, order="topic_id,id"
+            ):
+                if str(row.get("topic_id")) in counts:
+                    counts[str(row.get("topic_id"))][table] += 1
+        for column in RAW_LINK:
+            for row in transport.select(
+                "topic_stage_link",
+                RAW_LINK,
+                filters={column: members},
+                order="prev_topic_id,next_topic_id",
+            ):
+                pairs.add((str(row.get("prev_topic_id")), str(row.get("next_topic_id"))))
+    for pair in pairs:
+        for side in pair:
+            if side in counts:
+                counts[side]["topic_stage_link"] += 1
+    return total, counts
+
+
+def _reading_counts(document: dict[str, Any], ids: list[str]) -> dict[str, dict[str, int]]:
+    """The same counts, of the reading compared (its cohort bundles)."""
+    cohort = document.get("cohort") or {}
+    found: dict[str, dict[str, int]] = {}
+    for sid in ids:
+        bundle = cohort.get(sid) or {}
+        found[sid] = {
+            "topic": 1 if isinstance(bundle.get("row"), dict) else 0,
+            "topic_commencement": len(bundle.get("commencements") or []),
+            "topic_responsible_change": len(bundle.get("responsible_changes") or []),
+            "topic_stage_link": len(bundle.get("stage_links") or []),
+        }
+    return found
+
+
+def count_drift(
+    document: dict[str, Any],
+    ids: list[str],
+    population: dict[str, str],
+    raw_total: int,
+    raw: dict[str, dict[str, int]],
+) -> list[tuple[str, str, int, int]]:
+    """(table, reference, rows in the reading, rows at the source) for every count that differs.
+
+    A Teema neither side has a row for is skipped: there is nothing of it to compare, and the
+    oracle already reports it as not compared."""
+    found: list[tuple[str, str, int, int]] = []
+    indexed = len(document.get("index") or [])
+    if raw_total != indexed:
+        found.append(("topic", WHOLE_TABLE, indexed, raw_total))
+    reading = _reading_counts(document, ids)
+    for sid in ids:
+        mine, theirs = reading[sid], raw.get(sid) or dict.fromkeys(RAW_TABLES, 0)
+        if not mine["topic"] and not theirs["topic"]:
+            continue
+        for table in RAW_TABLES:
+            if mine[table] != theirs[table]:
+                found.append((table, population.get(sid, sid), mine[table], theirs[table]))
+    return found
+
+
+def fields_reached(table: str) -> frozenset[str] | None:
+    """The compared fields a table's rows are an input of (`verifier.FIELD_INPUTS`); ``None``
+    is every field (the topic row itself). A table no compared field reads reaches none."""
+    if table == "topic":
+        return None
+    child = _CHILD.get(table)
+    return frozenset(
+        name for name, (_, children) in verifier.FIELD_INPUTS.items() if child in children
+    )
+
+
+def unverifiable(drift: list[tuple[str, str, int, int]]) -> dict[str, frozenset[str] | None]:
+    """reference -> the fields its count differences reach (``None`` = all of them)."""
+    found: dict[str, frozenset[str] | None] = {}
+    for table, reference, _, _ in drift:
+        if reference == WHOLE_TABLE or (reference in found and found[reference] is None):
+            continue
+        reached = fields_reached(table)
+        if reached is None:
+            found[reference] = None
+        elif reached:
+            found[reference] = (found.get(reference) or frozenset()) | reached
+    return found
 
 
 def _population(index: list[dict[str, Any]], states: dict[str, str]) -> dict[str, str]:

@@ -39,8 +39,8 @@ because a decision register people trust is one that shows its own history.
 | Submission/opinion approval and the role of juhatus | Department leadership | Before any structured approval feature |
 | `Töövõit` threshold, evidence and approver | Management + communications/legal | Phase 2 |
 | Independent backup destination and key custodians | Management/IT | Before production go-live |
-| Backup schedule, retention period and what is allowed to delete a set | Management/IT | Before production go-live |
-| RPO — how much work the Chamber is willing to lose | Department head + management | Before production go-live |
+| Backup schedule, retention period and what is allowed to delete a set | Management/IT | **Schedule in place since 04.11.2026:** the host's `juristid.cron` takes a set daily at 20:45 UTC (`deploy/unraid-main/RECOVERY.md`, "Has a backup been taken lately?"). Retention and what may delete a set are still open; nothing in the repository deletes one. |
+| RPO — how much work the Chamber is willing to lose | Department head + management | The installed schedule checks set age against **24 h**; its header reads «Approved RPO: 24 h» (04.11.2026). |
 | RTO — how long the system may take to come back | Department head + management | Before production go-live |
 | Whether `/mnt/user/juristid-main/source` is the only copy of the import corpus | IT | **Answered by the host, 2026-10-29:** it is not — the nightly USB snapshot copies the share (`deploy/unraid-main/RECOVERY.md`, "Host-level copies"). Still same host, same room. |
 | Alert recipient: an Unraid notification agent, and who receives CRIT/WARN | Management/IT | **Now — nothing reaches a person until one exists** (`docs/alerts.md`; review 2026-10-29) |
@@ -71,7 +71,8 @@ The RPO now has a place to be *entered* rather than merely agreed:
 `scripts/deploy/juristid-check-backup-age.sh --max-age-hours N`. The flag is
 required and has no default, which is the same refusal in executable form —
 the check can be wired into a schedule the day the number exists, and until
-then it refuses to pretend one does.
+then it refuses to pretend one does. Since 04.11.2026 it is: the host's
+`juristid.cron` runs the nightly set with `--rpo-hours 24`.
 
 Two further items were added by the 2026-09-01 backup/DR audit and are open for
 the same reason:
@@ -90,11 +91,21 @@ the same reason:
   only available because nothing had been written between the dump and the
   comparison — luck, not design. What remains open is **how often** such a
   rehearsal is run; nothing schedules one.
-* **The weekly Unraid *Appdata Backup*.** It is undocumented outside this note,
-  it stops the Juristid containers for about 41 minutes every Monday
-  (01:00–01:45 UTC, 04:00–04:45 in Tallinn), and it is currently the only thing
-  copying some configuration and credential state off the appdata tree. It must
-  not be disabled before that state has a backup of its own.
+* **The weekly Unraid *Appdata Backup*.** A host plugin (cron `00 01 * * 1`,
+  Monday 01:00 UTC, 03:00 in Tallinn in winter). It stops five Juristid
+  containers — `db`, `web`, `tunnel`, `batch-parser`, `intake-parser` — because
+  none of them has its own entry in the plugin's settings: on 30.11.2026 `db`
+  for 26 s and `web` for 76 s (the 41 minutes recorded here before was the
+  31.08.2026 measurement), followed by 2.5 hours of `intake-sweeper` errors and
+  a Monday `WARN errors` from the daily monitor (23.11 and 30.11). Everything it
+  archives for Juristid is also in the daily sets, the host's 23:00 dump or the
+  nightly USB snapshot; it never archived `config/*.env` (only the tunnel
+  credential, which the USB snapshot also holds), so it is not the copy of the
+  configuration this note once called it. Its only unique product is a weekly
+  stopped-PGDATA tar that nothing restores from. **Open:** the 30.11
+  investigation recommends `skip: yes` for the five containers (or skipping all
+  but `db`); the owner has not decided and the plugin is unchanged.
+  `deploy/unraid-main/RECOVERY.md` ("Host-level copies") carries the detail.
 
 Four more were measured by the 03.09.2026 real-set restore rehearsal. They are
 recorded and deliberately not implemented — each is an operations decision or a

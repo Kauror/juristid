@@ -552,6 +552,18 @@ def _answer_rows(context: ReportingContext) -> list[AnswerRow]:
     return rows
 
 
+def unnamed_opinions_note(unnamed: int) -> str:
+    """The note on sent opinions no deadline names, with the number agreeing.
+
+    «1 arvamus ei ole», «3 arvamust ei ole»: it read «1 arvamust» (audit r99 UX-05).
+    """
+    opinion_word = "arvamus" if unnamed == 1 else "arvamust"
+    return (
+        f"Perioodil saadetud {unnamed} {opinion_word} ei ole ühegi tähtaja vastuseks "
+        "nimetatud ja ei kuulu siia."
+    )
+
+
 def opinions_on_time(context: ReportingContext) -> MetricResult:
     spec = definition(keys.OPINIONS_ON_TIME)
     rows = answer_rows(context)
@@ -621,10 +633,7 @@ def opinions_on_time(context: ReportingContext) -> MetricResult:
         .filter(answered_response_deadlines__isnull=True)
     )
     if unnamed:
-        notes.append(
-            f"Perioodil saadetud {unnamed} arvamust ei ole ühegi tähtaja vastuseks "
-            "nimetatud ja ei kuulu siia."
-        )
+        notes.append(unnamed_opinions_note(unnamed))
     if initiatives:
         notes.append(INITIATIVE_NOTE.format(count=initiatives))
 

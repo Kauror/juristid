@@ -677,13 +677,23 @@ class Day:
         return heading
 
     @property
+    def overdue_count(self) -> int:
+        return sum(1 for event in self.events if event.is_overdue)
+
+    @property
     def label(self) -> str:
-        """The day's accessible name: its date, a holiday's name, and what it holds."""
+        """The day's accessible name: its date, a holiday's name, and what it holds.
+
+        Lateness is said in words as well (A11Y-09): the grid shows an overdue
+        item as a dot's colour, and a colour is no name.
+        """
         today = ", täna" if self.is_today else ""
         holiday = f", {self.holiday_label}" if self.holiday_label else ""
+        overdue = f", {self.overdue_count} üle tähtaja" if self.overdue_count else ""
         return (
             f"{format_estonian_date(self.day)}{today}{holiday}: "
             f"{_counts_label(self.work_count, self.commencement_count, self.estimate_count)}"
+            f"{overdue}"
         )
 
 

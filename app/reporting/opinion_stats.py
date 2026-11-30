@@ -155,8 +155,8 @@ def custom_period(start: date, end: date) -> Period:
     )
 
 
-def parse_period(params: Any, today: date) -> Period:
-    """The period a request names; anything malformed is the default (12 months)."""
+def _read_period(params: Any, today: date) -> Period | None:
+    """The period a request names, or None when it names one that cannot be read."""
     key = str(params.get("periood", "") or "")
     if key in ROLLING:
         return rolling_period(key, today)
@@ -175,7 +175,31 @@ def parse_period(params: Any, today: date) -> Period:
             start = end = None  # type: ignore[assignment]
         if start and end and date(FIRST_YEAR, 1, 1) <= start <= end <= today:
             return custom_period(start, end)
-    return rolling_period(DEFAULT_PERIOD, today)
+    return None
+
+
+def parse_period(params: Any, today: date) -> Period:
+    """The period a request names; anything malformed is the default (12 months)."""
+    return _read_period(params, today) or rolling_period(DEFAULT_PERIOD, today)
+
+
+def period_refusal(params: Any, today: date) -> str:
+    """What to tell the reader when the URL named a period this page cannot list (DATA-13).
+
+    `parse_period` still falls back to the default, but no longer silently: a
+    link to a year before 2011, a day after today or a malformed range used to
+    open the last 12 months under a figure that counted something else. Empty
+    when the URL names no period or one that was read.
+    """
+    if not str(params.get("periood", "") or ""):
+        return ""
+    if _read_period(params, today) is not None:
+        return ""
+    return (
+        "Aadressis olevat perioodi ei saa lugeda: arvamusi saab vaadata ajavahemikus "
+        f"{fmt(date(FIRST_YEAR, 1, 1))}–{fmt(today)}. "
+        "Näidatakse viimase 12 kuu arvamusi."
+    )
 
 
 # ---------------------------------------------------------------------------

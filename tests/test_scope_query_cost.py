@@ -321,8 +321,13 @@ PAGE_BUDGETS = [
     # +4: the Aruandlus rail counts sent opinions from one read of the one reader
     # (docs/adr/0214 §6) — fixed, whatever the areas hold.
     ("/osakond/?vaade=valdkonniti", 34),
-    ("/statistika/andmekvaliteet/", 62),
-    ("/statistika/ajalooline/", 63),
+    # PK-09 / PERF-07: the extraction cards read one grouped count of the
+    # visible versions (was one COUNT per card) and the file-type bars one
+    # conditional aggregate (was a COUNT and a SUM per type). Measured 37 / 38
+    # and 34 / 35 (head / reader), down from 50 and 53; the ceilings are the
+    # measured figures.
+    ("/statistika/andmekvaliteet/", 38),
+    ("/statistika/ajalooline/", 35),
     ("/statistika/teemad/", 68),
 ]
 

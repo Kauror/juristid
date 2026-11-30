@@ -17,7 +17,11 @@ the title eighty-four pixels on every surface to show something nobody reads a
 list by.
 {% endcomment %}
 <div class="tablewrap">
-  <table class="table table--register{% if extra_columns %} table--extended{% endif %}{% if register_interactive and not columns_are_default %} table--chosen{% endif %}"{% if extra_columns %} style="--extra-columns: {{ extra_columns|length }}"{% endif %}>
+  {% comment %}
+    Named for a screen reader's table list (A11Y-13). One name for every
+    surface that draws it: each is a list of Teemad.
+  {% endcomment %}
+  <table class="table table--register{% if extra_columns %} table--extended{% endif %}{% if register_interactive and not columns_are_default %} table--chosen{% endif %}"{% if extra_columns %} style="--extra-columns: {{ extra_columns|length }}"{% endif %} aria-label="Teemad">
     <thead>
       {% comment %}
         Teemad's headings filter and sort; every other surface's state the

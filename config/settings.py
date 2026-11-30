@@ -986,6 +986,26 @@ SESSION_COOKIE_SECURE = not DEBUG
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SECURE = not DEBUG
+# `__Host-` names wherever the cookies are `Secure` (audit r99 SEC-13). A
+# browser keeps a `__Host-` cookie only if it is Secure, has `Path=/` and no
+# `Domain`, so no sibling host under the same domain can plant or overwrite
+# one, and nothing can widen it later. Behind the tunnel the browser speaks
+# HTTPS to Cloudflare, so the Secure cookie is kept whatever the hop to the
+# origin speaks. Where the cookies are not Secure (a development server over
+# plain HTTP, `DEBUG`) the browser would refuse the prefixed names, so there
+# they keep Django's names. Renaming signs everybody out once: the old cookies
+# are simply no longer read.
+SESSION_COOKIE_NAME = "__Host-sessionid" if SESSION_COOKIE_SECURE else "sessionid"
+CSRF_COOKIE_NAME = "__Host-csrftoken" if CSRF_COOKIE_SECURE else "csrftoken"
+SESSION_COOKIE_DOMAIN = None
+SESSION_COOKIE_PATH = "/"
+CSRF_COOKIE_DOMAIN = None
+CSRF_COOKIE_PATH = "/"
+# No script here reads the CSRF cookie: every form carries `{% csrf_token %}`,
+# and the scripts that post by hand take the token from that hidden field
+# (static/js/disclosures.js, app.js, ux.js). So script never needs the cookie,
+# and an injected script should not have it either (audit r99 SEC-13).
+CSRF_COOKIE_HTTPONLY = True
 # The page a refused CSRF check shows — Estonian, and a marked 403 for htmx so
 # the page that sent it can say so. The check itself is unchanged
 # (app/core/views.py `csrf_failure`, ENG-012).

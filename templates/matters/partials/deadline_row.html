@@ -23,7 +23,7 @@ and it is not carried by colour alone.
     <span class="uxdl__date">{{ item.weekday_letter }} <b>{{ item.day_month }}</b></span>
   {% endif %}
   <span class="uxdl__name">
-    {% if item.is_restricted %}<span aria-label="Piiratud teema">🔒</span> {% endif %}{{ item.matter.title }}
+    {% if item.is_restricted %}<span role="img" aria-label="Piiratud teema">🔒</span> {% endif %}{{ item.matter.title }}
   </span>
   {% comment %}
     The glyph is decoration; the name is the fact. `title` alone is not read

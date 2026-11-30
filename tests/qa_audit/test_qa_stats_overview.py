@@ -160,7 +160,9 @@ def test_strip_victory_figure_obeys_the_owner_chip(client, world, pinned_today):
             actor=world.head,
         )
     body = _page(client, world.head, vastutaja=str(world.sandra.pk))
-    value, href = _shown(_STRIP_FIGURE, body)[f"teemat töövõiduga {world.today.year}"]
+    # One Teema: the caption agrees with its number, «1 teema töövõiduga»
+    # (audit r99 UX-05); the figure, its count and its link are unchanged.
+    value, href = _shown(_STRIP_FIGURE, body)[f"teema töövõiduga {world.today.year}"]
     assert value == 1, value
     assert "vastutaja=" in href, href
 

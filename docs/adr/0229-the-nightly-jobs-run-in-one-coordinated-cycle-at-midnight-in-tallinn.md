@@ -190,10 +190,14 @@ catch-up; an authorised manual run remains possible.
    sha256, size, mode and mtime of every file, the unrelated ones included. No data step
    is needed.
 9. **Neighbours and releases.** The cycle starts 15 minutes after the 20:45 backup in
-   summer, 75 in winter, and normally ends ≈ 21:20 / 22:20 UTC, before the 23:00 dumps and
-   the 23:30 USB backup, the 00:30 backups, the Monday 01:00 Appdata Backup, the 01:15
-   media tier, the 01:40 mover and DashKoda's 02:00–07:00 feeds; the parity check on the
-   1st at 21:30 overlaps it as it overlapped the sync. The release kits' refusal window
+   summer, 75 in winter. Lovable runs first and alone; the other lanes wait for 01:00
+   Tallinn (§3: 22:00 UTC in summer, 23:00 UTC in winter), so the cycle ends after that.
+   The first four winter nights (26.–29.11.2026) started at 22:00:01 UTC and ended at
+   23:14–23:15 UTC: the lanes overlap the host's 23:00 database dumps and end before the
+   23:30 USB backup. A night's end is in `nightly/last-cycle.txt`; this paragraph is a
+   measurement, not a bound. Later neighbours: the 00:30 backups, the Monday 01:00 UTC
+   Appdata Backup, the 01:15 media tier, the 01:40 mover and DashKoda's 02:00–07:00 feeds;
+   the parity check on the 1st at 21:30 overlaps the cycle as it overlapped the sync. The release kits' refusal window
    widens to **20:30–23:00 UTC**, and — the real guarantee, overruns included — the kit
    takes the cycle lock (kit change below). Changing `lib.sh`, `juristid-lovable-sync.sh` (it now sources `lib.sh` and
    accepts a proven hand-off of the runner's lock) and `juristid-deploy-preflight.sh`
@@ -206,6 +210,10 @@ catch-up; an authorised manual run remains possible.
     the pages) with fetching on, the cycle line gaining `--with-riigikogu` with a copy kept
     for rollback, and a supervised `watch_riigikogu --stage …` first.
     `JURISTID_RIIGIKOGU_DOCUMENT_AI` stays off under ADR 0227.
+    **Installed:** the host's `juristid-nightly.cron` has carried `--with-riigikogu` since the
+    r93 release (25.11.2026), and the Riigikogu step runs every night. The repository's copy
+    of that file still shows the line without the flag and the header «PREPARED, NOT
+    INSTALLED»; reconciling it is a host-file change for a release kit, not done here.
 
 **The kit-side change** (the generator lives outside the repository and is not edited
 here; for the next authorised kit): in the kit library's `acquire_lock`, before it takes

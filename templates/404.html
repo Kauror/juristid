@@ -11,4 +11,21 @@
   <p class="lead">
     Seda lehte ei ole või see pole sulle nähtav. Kontrolli aadressi või alusta avalehelt.
   </p>
+  {% comment %}
+    A way on rather than a dead end (UX-18): the search the header offers and
+    the three places a lawyer starts from. Plain paths, like the rest of this
+    family — nothing here may depend on a context (error_page.html).
+  {% endcomment %}
+  <form class="form" method="get" action="/otsing/" role="search">
+    <label class="field" for="viga-otsing">
+      <span class="field__label">Otsi teemat, viidet või asutust</span>
+      <input class="field__input" id="viga-otsing" type="search" name="q" maxlength="500">
+    </label>
+    <div class="form__actions">
+      <button type="submit" class="button button--primary">Otsi</button>
+    </div>
+  </form>
+  <nav aria-label="Rakenduse lehed">
+    <p><a href="/minu-asjad/">Minu asjad</a> · <a href="/teemad/">Teemad</a> · <a href="/otsing/">Otsing</a></p>
+  </nav>
 {% endblock %}

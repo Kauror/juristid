@@ -47,6 +47,40 @@ def _period_query(period: stats.Period) -> dict[str, str]:
     return {} if period.key == stats.DEFAULT_PERIOD else {"periood": period.key}
 
 
+def reporting_period(period: stats.Period, today: date) -> str:
+    """The same span as the year-based Statistika tabs name it, or "" (UX-15).
+
+    Those tabs read whole years (`app.reporting.context.parse_period`): a
+    calendar year, or days from 1 January to 31 December or to today, carry
+    over as ``YYYY`` or ``YYYY-YYYY``. Rolling months and other days have no
+    whole-year equal, so the tab opens on its own default rather than a
+    different span under the same name.
+    """
+    if period.key == "aasta" and period.year is not None:
+        return str(period.year)
+    if period.key == "vali" and (period.start.month, period.start.day) == (1, 1):
+        if period.end in (date(period.end.year, 12, 31), today):
+            first, last = period.start.year, period.end.year
+            return str(first) if first == last else f"{first}-{last}"
+    return ""
+
+
+def tab_links(period: stats.Period, jurist: str, today: date) -> list[dict[str, Any]]:
+    """The Statistika tabs from this page, each carrying the period it can read (UX-15)."""
+    from app.reporting.context import PARAM_PERIOD
+    from app.reporting.views import TABS
+
+    carried = reporting_period(period, today)
+    links = []
+    for key, label, route in TABS:
+        if route == "reporting:dashboard":
+            url = _url(route, **_period_query(period), jurist=jurist)
+        else:
+            url = _url(route, **{PARAM_PERIOD: carried})
+        links.append({"key": key, "label": label, "url": url, "active": key == "arvamused"})
+    return links
+
+
 def _url(name: str, **params: str) -> str:
     query = urlencode({key: value for key, value in params.items() if value})
     return reverse(name) + (f"?{query}" if query else "")
@@ -224,9 +258,11 @@ def dashboard(request: HttpRequest) -> HttpResponse:
         "reporting/dashboard.html",
         {
             "tabs": TABS,
+            "tab_links": tab_links(period, jurist, today),
             "active_tab": "arvamused",
             "nav_active": "statistika",
             "period": period,
+            "period_refusal": stats.period_refusal(request.GET, today),
             "summary": summary,
             # Each panel's title, legend and notes, shared with its downloads.
             "charts": specs,
@@ -502,6 +538,7 @@ def opinion_rows(request: HttpRequest) -> HttpResponse:
             "active_tab": "arvamused",
             "nav_active": "statistika",
             "period": period,
+            "period_refusal": stats.period_refusal(request.GET, today),
             "jurist": jurist,
             "liik": kinds.get(liik, "") or areas.get(valdkond, "") or senders.get(saatja, ""),
             "rows": rows,

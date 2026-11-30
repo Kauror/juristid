@@ -41,7 +41,7 @@ those files are not searchable by content, on purpose.
 
 from __future__ import annotations
 
-from django.db.models import QuerySet
+from django.db.models import Count, QuerySet
 
 from app.documents.enums import ExtractionState
 from app.documents.models import Document, DocumentVersion
@@ -66,6 +66,41 @@ def visible_versions(context: ReportingContext) -> QuerySet[DocumentVersion]:
     )
 
 
+def state_counts(context: ReportingContext) -> dict[str, int]:
+    """How many visible versions are in each extraction state — one grouped read per page.
+
+    Every figure on this module's cards is a sum of these (PERF-07): the cards
+    used to ask a ``COUNT`` each, ten on Andmekvaliteet, of the same
+    population narrowed by state. The population is `visible_versions`, so a
+    sum here is exactly the ``count()`` of that population filtered by the
+    same states.
+    """
+
+    def compute() -> dict[str, int]:
+        rows = (
+            visible_versions(context)
+            .order_by()
+            .values_list("extraction_state")
+            .annotate(number=Count("pk"))
+        )
+        return {state: int(number) for state, number in rows}
+
+    return context.shared("documents.state_counts", compute)
+
+
+def _in_states(context: ReportingContext, *states: str) -> int:
+    counts = state_counts(context)
+    return sum(counts.get(state, 0) for state in states)
+
+
+def _all_versions(context: ReportingContext) -> int:
+    return sum(state_counts(context).values())
+
+
+def _all_but(context: ReportingContext, state: str) -> int:
+    return sum(number for key, number in state_counts(context).items() if key != state)
+
+
 def read_at_intake(context: ReportingContext) -> QuerySet[DocumentVersion]:
     """Versions read once on `Uus teema` and deliberately never read again."""
     return visible_versions(context).filter(extraction_state=ExtractionState.INTAKE_READ)
@@ -82,15 +117,13 @@ def openable(context: ReportingContext) -> QuerySet[DocumentVersion]:
     return visible_versions(context).exclude(extraction_state=ExtractionState.NOT_APPLICABLE)
 
 
-def _state_result(
-    context: ReportingContext, key: str, queryset: QuerySet[DocumentVersion]
-) -> MetricResult:
+def _state_result(context: ReportingContext, key: str, value: int) -> MetricResult:
     return simple_result(
         definition(key),
         context=context,
-        value=queryset.count(),
+        value=value,
         population_count=context.shared(
-            "documents.visible_versions", lambda: visible_versions(context).count()
+            "documents.visible_versions", lambda: _all_versions(context)
         ),
         # No URL: the product has no list of evidence versions, and a link that
         # opened a Matter register filtered by nothing in particular would be a
@@ -101,14 +134,14 @@ def _state_result(
 
 
 def extraction_eligible(context: ReportingContext) -> MetricResult:
-    return _state_result(context, keys.EXTRACTION_ELIGIBLE, openable(context))
+    return _state_result(
+        context, keys.EXTRACTION_ELIGIBLE, _all_but(context, ExtractionState.NOT_APPLICABLE)
+    )
 
 
 def extraction_success(context: ReportingContext) -> MetricResult:
     return _state_result(
-        context,
-        keys.EXTRACTION_SUCCESS,
-        visible_versions(context).filter(extraction_state=ExtractionState.DONE),
+        context, keys.EXTRACTION_SUCCESS, _in_states(context, ExtractionState.DONE)
     )
 
 
@@ -121,9 +154,7 @@ def extraction_pending(context: ReportingContext) -> MetricResult:
     working through it. Corpus extraction is an operator command, not a
     running service (docs/adr/0072).
     """
-    queued = visible_versions(context).filter(
-        extraction_state__in=(ExtractionState.PENDING, ExtractionState.PROCESSING),
-    )
+    queued = _in_states(context, ExtractionState.PENDING, ExtractionState.PROCESSING)
     return _state_result(context, keys.EXTRACTION_PENDING, queued)
 
 
@@ -138,15 +169,15 @@ INTAKE_DELIBERATE_NOTE = "See on teadlik valik (docs/adr/0072), mitte tegemata t
 
 
 def extraction_intake_read(context: ReportingContext) -> MetricResult:
-    result = _state_result(context, keys.EXTRACTION_INTAKE_READ, read_at_intake(context))
+    result = _state_result(
+        context, keys.EXTRACTION_INTAKE_READ, _in_states(context, ExtractionState.INTAKE_READ)
+    )
     return result.with_note(INTAKE_READ_NOTE)
 
 
 def extraction_failed(context: ReportingContext) -> MetricResult:
     result = _state_result(
-        context,
-        keys.EXTRACTION_FAILED,
-        visible_versions(context).filter(extraction_state=ExtractionState.FAILED),
+        context, keys.EXTRACTION_FAILED, _in_states(context, ExtractionState.FAILED)
     )
     return result.with_note("Allkirjaümbrikud ja tekstitöötlust ootavad failid ei kuulu siia.")
 
@@ -155,22 +186,17 @@ def extraction_not_applicable(context: ReportingContext) -> MetricResult:
     result = _state_result(
         context,
         keys.EXTRACTION_NOT_APPLICABLE,
-        visible_versions(context).filter(extraction_state=ExtractionState.NOT_APPLICABLE),
+        _in_states(context, ExtractionState.NOT_APPLICABLE),
     )
     return result.with_note("See on ootuspärane ja edukas seisund, mitte puudujääk.")
 
 
 def extraction_states(context: ReportingContext) -> tuple[Segment, ...]:
     """The five states as one chart, adding up to the visible version count."""
-    versions = visible_versions(context)
-    intake = context.shared("documents.read_at_intake", lambda: read_at_intake(context).count())
-    pending = versions.filter(
-        extraction_state__in=(ExtractionState.PENDING, ExtractionState.PROCESSING)
-    ).count()
+    intake = _in_states(context, ExtractionState.INTAKE_READ)
+    pending = _in_states(context, ExtractionState.PENDING, ExtractionState.PROCESSING)
     return (
-        Segment(
-            label="Eraldatud", value=versions.filter(extraction_state=ExtractionState.DONE).count()
-        ),
+        Segment(label="Eraldatud", value=_in_states(context, ExtractionState.DONE)),
         Segment(label="Järjekorras", value=pending, note="Püsivat teksti neist veel ei ole"),
         Segment(
             label="Loetud teema loomisel",
@@ -179,12 +205,12 @@ def extraction_states(context: ReportingContext) -> tuple[Segment, ...]:
         ),
         Segment(
             label="Ei kohaldu",
-            value=versions.filter(extraction_state=ExtractionState.NOT_APPLICABLE).count(),
+            value=_in_states(context, ExtractionState.NOT_APPLICABLE),
             note="Näiteks allkirjaümbrikud",
         ),
         Segment(
             label="Ebaõnnestus",
-            value=versions.filter(extraction_state=ExtractionState.FAILED).count(),
+            value=_in_states(context, ExtractionState.FAILED),
         ),
     )
 
@@ -197,11 +223,10 @@ def searchable_document_coverage(context: ReportingContext) -> MetricResult:
     the number would then never reach 100 %, so nobody would use it.
     """
     spec = definition(keys.SEARCHABLE_DOCUMENT_COVERAGE)
-    versions = visible_versions(context)
-    total = context.shared("documents.visible_versions", versions.count)
-    open_count = openable(context).count()
-    extracted = versions.filter(extraction_state=ExtractionState.DONE).count()
-    intake = context.shared("documents.read_at_intake", lambda: read_at_intake(context).count())
+    total = context.shared("documents.visible_versions", lambda: _all_versions(context))
+    open_count = _all_but(context, ExtractionState.NOT_APPLICABLE)
+    extracted = _in_states(context, ExtractionState.DONE)
+    intake = _in_states(context, ExtractionState.INTAKE_READ)
 
     notes = [
         "Nimetajast on välja jäetud failid, mida ükski parser ei ava.",

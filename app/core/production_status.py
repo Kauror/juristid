@@ -277,6 +277,61 @@ def _nightly_cycle() -> CheckResult:
     )
 
 
+def _backup_set(now: Any = None) -> CheckResult:
+    """The newest backup set the application has seen proven, and its age (OPS-09).
+
+    Read from what the database already records, never from the sets directory:
+    that directory is not mounted into this container. Every APPLY run of the
+    Lovable synchronisation is handed the set the host took for it, and keeps
+    the set's name (`LovableSyncRun.backup_set`) only after reading the set's
+    ``VERIFIED-L2`` proof and hashing its dump again (`lovable_sync.backup_set_problem`,
+    DR-05); a set it refused is recorded as no set, with ``NO_VERIFIED_BACKUP``
+    as the run's error. So a named set *is* a level-2 verified one, and its name
+    is the moment it was taken.
+
+    Red when the newest APPLY run carries no proven set, or when the newest
+    proven set is older than the integration page's daily limit
+    (`integration_status.DAILY_STALE_AFTER`, 36 hours). Green ``not taken here``
+    while the synchronisation does not write (COMPARE, OFF, after the cutover):
+    only APPLY takes a set. The host's own nightly backup and its sets are the
+    monitor's to watch (`juristid-check-backup-age.sh`); this row does not see them.
+    """
+    import datetime as dt
+
+    from django.utils import timezone
+
+    from app.core.integration_status import DAILY_STALE_AFTER
+    from app.legacy_import.lovable_sync import NO_BACKUP
+    from app.legacy_import.lovable_sync_models import LovableSyncControl, LovableSyncRun, SyncMode
+
+    label = "Backup set (L2)"
+    now = now or timezone.now()
+    # Read, never get_or_create: a status command creates no control row.
+    writing = LovableSyncControl.objects.filter(pk=1, mode=SyncMode.APPLY, cut_over=False).exists()
+    if not writing:
+        return CheckResult("backup_set", label, True, "not taken here: the sync does not write")
+    runs = LovableSyncRun.objects.filter(mode=SyncMode.APPLY)
+    latest = runs.order_by("-started_at").first()
+    if latest is None:
+        return CheckResult("backup_set", label, True, "no record yet")
+    if not latest.backup_set:
+        code = latest.error.split(" ", 1)[0].rstrip(":") if latest.error else ""
+        reason = latest.error if code == NO_BACKUP else NO_BACKUP
+        day = timezone.localtime(latest.started_at).date().isoformat()
+        return CheckResult("backup_set", label, False, f"{day} run had no verified set ({reason})")
+    try:
+        taken = dt.datetime.strptime(latest.backup_set[5:], "%Y%m%dT%H%M%SZ").replace(tzinfo=dt.UTC)
+    except ValueError:
+        return CheckResult("backup_set", label, False, "the newest set's name is unreadable")
+    hours = int((now - taken).total_seconds() // 3600)
+    if now - taken > DAILY_STALE_AFTER:
+        limit = int(DAILY_STALE_AFTER.total_seconds() // 3600)
+        return CheckResult(
+            "backup_set", label, False, f"newest verified set {hours} h old (max {limit} h)"
+        )
+    return CheckResult("backup_set", label, True, f"newest verified set {hours} h old")
+
+
 #: The checks, in the order they are printed. Order is part of the output
 #: contract: an operator reading two runs side by side compares rows by
 #: position, and a set would reorder between them.
@@ -291,6 +346,7 @@ CHECKS: tuple[Callable[[], CheckResult], ...] = (
     _register_watch,
     _register_sweep,
     _nightly_cycle,
+    _backup_set,
 )
 
 

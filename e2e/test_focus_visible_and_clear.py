@@ -113,6 +113,17 @@ def test_a_fragment_jump_lands_below_the_bar_without_a_doubled_gap(page, base_ur
     # The third day: far enough down to need a scroll, with enough page under
     # it that the browser can bring it to the top.
     target = days.nth(2)
+    # Room under the target, so the browser *can* bring it to the top: when the
+    # newest note opens a new month (r103's 2026-12-01 day), the rows after the
+    # open day are a handful of shut month rows at the very end of a short page,
+    # and a jump to one stops where the document ends, not under the bar. The
+    # spacer changes only the page's length; the padding and margin measured
+    # below are untouched.
+    page.evaluate(
+        "() => { const room = document.createElement('div');"
+        " room.style.height = '200vh';"
+        " document.querySelector('.relnotes').after(room); }"
+    )
     target.evaluate("el => { el.id = el.id || 'e2e-paev'; }")
     anchor = target.get_attribute("id")
     page.evaluate(f"location.hash = '#{anchor}'")

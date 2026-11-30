@@ -394,6 +394,7 @@ from app.legacy_import.lovable_observation_models import (  # noqa: E402
     LovableSourceEvent,
     LovableSourceEventField,
 )
+from app.legacy_import.lovable_review_models import LovableNightDerivation  # noqa: E402
 from app.legacy_import.lovable_sync_models import (  # noqa: E402
     LovableSyncBaselineArchive,
     LovableSyncCohort,
@@ -779,6 +780,7 @@ __all__ = [
     "LovableAuditCursor",
     "LovableInventoryDecision",
     "LovableInventoryRun",
+    "LovableNightDerivation",
     "LovableObservationRun",
     "LovableObservationSnapshot",
     "LovableObservedChange",

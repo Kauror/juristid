@@ -5,7 +5,9 @@ nothing here. Both are reads, so both are GETs — an export changes no record �
 behind the register's own gate (`@login_required`; the population starts from
 `visible_to`, so an administrator without a business role gets an empty file,
 exactly as they get an empty register). The response is private and never
-cached (`app.core.xlsx_safety.workbook_response`).
+cached (`app.core.xlsx_safety.workbook_response`; the whole-register file is
+streamed from a temporary file with the same headers,
+:func:`streamed_workbook_response`).
 
 Each file served writes one ``EXPORT_GENERATED`` row — the export's name, the
 row count and the filter names, never a title or the search text
@@ -14,13 +16,18 @@ row count and the filter names, never a title or the search text
 
 from __future__ import annotations
 
+import tempfile
+from typing import Any
+
 from django.contrib.auth.decorators import login_required
-from django.http import HttpRequest, HttpResponse
+from django.http import FileResponse, HttpRequest, HttpResponse
+from django.http.response import HttpResponseBase
 from django.utils import timezone
 from django.views.decorators.http import require_GET
 
 from app.audit.access import record_export
-from app.core.xlsx_safety import workbook_response
+from app.core.http import content_disposition
+from app.core.xlsx_safety import XLSX_CONTENT_TYPE, workbook_response
 from app.matters import register_export
 
 
@@ -69,12 +76,39 @@ def export_table(request: HttpRequest) -> HttpResponse:
     return response
 
 
+def streamed_workbook_response(workbook: Any, filename: str) -> FileResponse:
+    """`workbook_response`, served from a temporary file in blocks (PERF-11).
+
+    The whole-register file is the one export that grows with the register, and
+    `workbook_response` holds it in memory twice over (the buffer and its copy)
+    for as long as the download takes. Here it is saved to an anonymous
+    temporary file, which the response reads in blocks and closes — and so
+    removes — when the download ends. The bytes and every header are the ones
+    `workbook_response` sends: the same type, the same RFC 6266 disposition,
+    ``Cache-Control: private, no-store`` and ``nosniff``.
+    """
+    spool = tempfile.TemporaryFile()  # FileResponse closes it, and closing removes it.
+    try:
+        workbook.save(spool)
+        spool.seek(0)
+    except BaseException:
+        spool.close()
+        raise
+    response = FileResponse(spool, content_type=XLSX_CONTENT_TYPE)
+    response["Content-Disposition"] = content_disposition("attachment", filename)
+    response["Cache-Control"] = "private, no-store"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
 @login_required
 @require_GET
-def export_full(request: HttpRequest) -> HttpResponse:
+def export_full(request: HttpRequest) -> HttpResponseBase:
     """«Laadi Excel kõikide andmetega» — every visible Teema, every supported field."""
     workbook, rows = register_export.full_workbook(request.user)
-    response = workbook_response(workbook, register_export.full_filename(timezone.localdate()))
+    response = streamed_workbook_response(
+        workbook, register_export.full_filename(timezone.localdate())
+    )
     record_export(
         request, export="matters.register_full", file_format="xlsx", rows=rows, params=None
     )

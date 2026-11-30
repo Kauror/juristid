@@ -1609,12 +1609,17 @@ docker compose -p juristid-main -f deploy/unraid-main/compose.yml up -d --no-bui
 
 **If the dry run would recreate `juristid-main-db` or `juristid-main-tunnel`,
 do not run the unqualified command below.** A code release must not move
-either. Since 26.09.2026 (ENG-071 changed every service's logging settings)
-their running containers have not matched `compose.yml`, and releases have
-replaced only the application services with the second form below. That drift
-is a host fact this repository cannot see: re-check it with this dry run every
-time, and apply the change to `db` and `tunnel` only as a separately announced
-maintenance step, when the owner decides to.
+either. From 26.09.2026 (ENG-071 changed every service's logging settings)
+until the 20.11.2026 maintenance their running containers did not match
+`compose.yml`, and releases replaced only the application services with the
+second form below. That maintenance recreated `db` and `tunnel` from the
+merged pins (#594); afterwards the dry run recreated nothing, and r81's gates
+recorded their configuration hashes equal to the running ones. Drift is a host
+fact this repository cannot see, so the dry run stays on every release: a
+rollback to r80 or earlier checks out the pre-#594 pins and brings it back, and
+any future change to `db` or `tunnel` in `compose.yml` does the same. Apply
+such a change only as a separately announced maintenance step, when the owner
+decides to.
 
 If the dry run recreates only application services:
 

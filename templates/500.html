@@ -10,4 +10,10 @@
     Päringut ei õnnestunud lõpetada. Proovi mõne hetke pärast uuesti. Kui viga kordub,
     anna sellest teada rakenduse haldajale.
   </p>
+  {% comment %}
+    Something to quote (UX-18). The moment, to the second in Europe/Tallinn, is
+    what the haldaja finds the traceback by in the log; `{% now %}` needs no
+    context, which a 500 does not have.
+  {% endcomment %}
+  <p>Vea aeg: <time>{% now "j.n.Y H:i:s" %}</time></p>
 {% endblock %}

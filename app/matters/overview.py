@@ -293,6 +293,25 @@ def intervention_rows(
     deadlines, then show me stalled files": they think "what is going wrong",
     and four separate short lists is four places to look for one answer.
     """
+    return intervention_rows_and_total(user, today, items, pop=pop)[0]
+
+
+def intervention_rows_and_total(
+    user: Any,
+    today: date,
+    items: list[wi.WorkItem],
+    *,
+    pop: Populations | None = None,
+) -> tuple[list[InterventionRow], int]:
+    """:func:`intervention_rows`, and how many rows there are before the cap.
+
+    «Vajab sekkumist · N rida» printed the length of the list capped at
+    :data:`INTERVENTION_LIMIT`, so 63 rows read «60 rida» (audit r99 DATA-06).
+    The total is the same three sources counted whole: every work item the list
+    takes, every quiet owned Matter and every ownerless one. A source is counted in the
+    database only when its own capped read came back full; below the cap the
+    read is the count, so the page pays nothing extra on an ordinary day.
+    """
     people = _populations(user, pop)
     rows: list[InterventionRow] = []
 
@@ -350,15 +369,18 @@ def intervention_rows(
     # With whether each file's `Arvamuse tähtaeg` is still owed, the rule
     # `Eesolev` and every work surface read (`wi.annotate_response_obligation`),
     # so the row below can say which day it is instead of «tähtaeg puudub».
+    quiet_owned = people.quiet.filter(owner__isnull=False)
     quiet = annotated_slice(
         wi.annotate_response_obligation(
-            people.quiet.filter(owner__isnull=False).select_related("owner", "stage"),
+            quiet_owned.select_related("owner", "stage"),
             people.user,
         ),
         people.user,
         "updated_at",
         limit=INTERVENTION_LIMIT,
     )
+    item_total = len(rows)  # every overdue or review-ripe work item, uncapped
+    quiet_total = len(quiet) if len(quiet) < INTERVENTION_LIMIT else quiet_owned.count()
     for matter in quiet:
         # `activity_of` reads the annotations and never queries, so a capped
         # list costs one query rather than one per row. It returns None where
@@ -398,9 +420,13 @@ def intervention_rows(
 
     # Never silently omitted: an unowned Matter is on nobody's list by
     # definition, which is exactly why it has to be on this one.
-    for matter in people.ownerless.select_related("stage").order_by("-created_at")[
-        :INTERVENTION_LIMIT
-    ]:
+    ownerless = list(
+        people.ownerless.select_related("stage").order_by("-created_at")[:INTERVENTION_LIMIT]
+    )
+    ownerless_total = (
+        len(ownerless) if len(ownerless) < INTERVENTION_LIMIT else people.ownerless.count()
+    )
+    for matter in ownerless:
         deadline = matter.response_deadline
         rows.append(
             InterventionRow(
@@ -418,7 +444,8 @@ def intervention_rows(
             )
         )
 
-    return sorted(rows, key=lambda row: (row.rank, row.sort_on))[:INTERVENTION_LIMIT]
+    total = item_total + quiet_total + ownerless_total
+    return sorted(rows, key=lambda row: (row.rank, row.sort_on))[:INTERVENTION_LIMIT], total
 
 
 # ---------------------------------------------------------------------------

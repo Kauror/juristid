@@ -270,6 +270,7 @@ MATTER_ROUTES = (
     "matters:matter_changes",
     "matters:timeline_page",
     "matters:matter_delete",
+    "matters:matter_deletion_reasons",
     "matters:matter_edit",
     "matters:matter_edit_assisted",
     "matters:matter_position",

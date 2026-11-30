@@ -231,13 +231,15 @@ service added later moves with the other three rather than being forgotten.
 
 `db` and `tunnel` are not part of a code release. They run pinned upstream
 images, no `build:` stanza can touch them, and Compose leaves a container whose
-definition has not changed exactly where it is. **But theirs has changed**: since
-ENG-071 (26.09.2026) the running `db` and `tunnel` containers have not matched
-`compose.yml`'s logging settings, so an unqualified replacement would recreate
-both. That is why [`README.md`](README.md) step 9 runs a dry run first and,
-while it shows either of them being recreated, names the application services
-instead. The drift is a host fact — re-check it with that dry run on every
-release rather than trusting this paragraph. So the `docker ps` check above,
+definition has not changed exactly where it is. From ENG-071 (26.09.2026) until
+the 20.11.2026 maintenance theirs had: the running `db` and `tunnel` containers
+did not match `compose.yml`'s logging settings, so an unqualified replacement
+would have recreated both. That maintenance recreated them, and since then the
+dry run has recreated nothing. [`README.md`](README.md) step 9 still runs a dry
+run first and, whenever it shows either of them being recreated (after a
+rollback to r80 or earlier, or a changed `db`/`tunnel` definition), names the
+application services instead. Drift is a host fact — re-check it with that dry
+run on every release rather than trusting this paragraph. So the `docker ps` check above,
 run again afterwards, should show the three with a new image tag and a fresh
 uptime, and those two with the uptime they had before. A `db` that restarted
 during a code deployment is a question, not a detail — it is in the stop list

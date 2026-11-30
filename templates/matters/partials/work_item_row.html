@@ -44,7 +44,7 @@ control on this row: the row itself is the link.
 {% endcomment %}
 {% load notifications %}
 <div class="workrow2{% if item.is_overdue %} workrow2--overdue{% elif item.is_review_ripe %} workrow2--review{% endif %}"
-     data-workrow>
+     data-workrow data-row-key="{{ item.source_type }}-{{ item.object_id }}">
   <a class="workrow2__link" href="{% if item.is_follow_up %}{{ item.record_url }}{% else %}{{ item.matter_url }}{% endif %}">
     <span class="workrow2__datecell">
       <span class="workrow2__dateline">
@@ -75,7 +75,7 @@ control on this row: the row itself is the link.
         <span class="workrow2__subject">{{ item.follow_up_label }}</span>
       {% endif %}
       <span class="workrow2__matter">
-        {% if item.is_restricted %}<span aria-label="Piiratud teema">🔒</span> {% endif %}{{ item.matter.title }}
+        {% if item.is_restricted %}<span role="img" aria-label="Piiratud teema">🔒</span> {% endif %}{{ item.matter.title }}
       </span>
       {% if item.consistency_alert %}{% include "matters/partials/consistency_mark.html" with alert=item.consistency_alert %}{% endif %}
     </span>

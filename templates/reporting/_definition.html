@@ -27,7 +27,7 @@ not (Stage-2E brief 48).
 
   <dt>Ajavaade</dt>
   <dd>
-    {{ definition.time_basis|default:"—" }} —
+    {{ definition.time_basis.label|default:"—" }} —
     {% if definition.respects_period %}
       piiratud valitud perioodiga
     {% else %}
@@ -72,6 +72,11 @@ not (Stage-2E brief 48).
     <dd>{{ definition.drillthrough_et }}</dd>
   {% endif %}
 
+  {% comment %}
+    The version as a number. The catalogue key is not a lawyer's word: it is
+    shown, muted, only beside the Estonian name on the Definitsioonid page
+    (UX-06).
+  {% endcomment %}
   <dt>Definitsiooni versioon</dt>
-  <dd class="mono">{{ definition.qualified_key }}</dd>
+  <dd>{{ definition.version }}</dd>
 </dl>

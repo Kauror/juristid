@@ -197,11 +197,19 @@ def unresolved_count(user: Any, *, today: date | None = None) -> int:
     """
     if not getattr(user, "is_authenticated", False):
         return 0
+    return unresolved_queryset(user, today=today).count()
+
+
+def unresolved_queryset(user: Any, *, today: date | None = None) -> QuerySet[CommencementReminder]:
+    """:func:`unresolved_count`'s population as a queryset, so the bell can count it with the
+    other inbox sources in one statement (`app.notifications.inbox.inbox_count`, PERF-09)."""
+    if not getattr(user, "is_authenticated", False):
+        return CommencementReminder.objects.none()
     day = _today(today)
     scope = _owned_by(user)
     if may_view_department_management(user):
         scope = scope | _unowned()
-    return _live_open(user, day).filter(scope).filter(_active_for(user, day)).count()
+    return _live_open(user, day).filter(scope).filter(_active_for(user, day))
 
 
 def department_unowned_reminders(

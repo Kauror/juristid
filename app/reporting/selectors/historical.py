@@ -38,7 +38,7 @@ import operator
 from typing import Any
 from urllib.parse import urlencode
 
-from django.db.models import Exists, OuterRef, Q, QuerySet, Sum
+from django.db.models import Count, Exists, OuterRef, Q, QuerySet, Sum
 from django.urls import reverse
 
 from app.legacy_import.source_pages import (
@@ -437,13 +437,26 @@ def historical_resources_by_type(context: ReportingContext) -> MetricResult:
     spec = definition(keys.HISTORICAL_RESOURCES_BY_TYPE)
     resources = visible_resources(context)
 
+    # One statement for every bar (PERF-07): each type's count and bytes are the
+    # same `file_type_q` filter the drill-through list applies, as conditional
+    # aggregates, instead of a COUNT and a SUM per type, and the total with them.
+    type_keys = (*FILE_TYPE_EXTENSIONS, OTHER_TYPE)
+    figures = resources.aggregate(
+        total=Count("pk"),
+        **{
+            f"n{index}": Count("pk", filter=file_type_q(key)) for index, key in enumerate(type_keys)
+        },
+        **{
+            f"b{index}": Sum("size_bytes", filter=file_type_q(key))
+            for index, key in enumerate(type_keys)
+        },
+    )
     segments: list[Segment] = []
-    for type_key in (*FILE_TYPE_EXTENSIONS, OTHER_TYPE):
-        subset = resources.filter(file_type_q(type_key))
-        number = subset.count()
+    for index, type_key in enumerate(type_keys):
+        number = figures[f"n{index}"]
         if not number:
             continue
-        size = subset.aggregate(total=Sum("size_bytes"))["total"] or 0
+        size = figures[f"b{index}"] or 0
         segments.append(
             Segment(
                 label=type_key,
@@ -457,7 +470,7 @@ def historical_resources_by_type(context: ReportingContext) -> MetricResult:
     return simple_result(
         spec,
         context=context,
-        value=resources.count(),
+        value=figures["total"],
         segments=tuple(segments),
         url=_materials_url(context),
     )

@@ -197,7 +197,7 @@ _SECONDARY_CELL = re.compile(r'<span class="dateowed">(.*?)</span>\s*</td>', re.
 
 def _register_table(response) -> str:
     body = _body(response)
-    return body[body.index('<table class="table table--register">') :]
+    return body[body.index('<table class="table table--register"') :]
 
 
 def primary_dates(response) -> list[str]:

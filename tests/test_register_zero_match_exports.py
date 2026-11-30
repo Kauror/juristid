@@ -37,7 +37,9 @@ LINKS = (
 
 def _book(response):
     assert response.status_code == 200, response.status_code
-    return openpyxl.load_workbook(io.BytesIO(response.content))
+    # The whole-register file is streamed from a temporary file (PERF-11).
+    raw = b"".join(response.streaming_content) if response.streaming else response.content
+    return openpyxl.load_workbook(io.BytesIO(raw))
 
 
 def _rows(sheet):

@@ -295,7 +295,7 @@ class Reading(_AsDict):
     baseline_taken_at: dt.datetime | None
     status: str
     status_label: str
-    #: BASELINE, COMPARED, NO_SNAPSHOT, UNAVAILABLE (as `lovable_review`).
+    #: BASELINE, COMPARED, NO_SNAPSHOT, UNAVAILABLE, NOT_STORED (as `lovable_review`).
     comparison: str
     message: str
     cohort_size: int | None
@@ -2041,6 +2041,10 @@ def _status_indicators(
         for r in _pilot_readings(user, moment, full=True)
         if r.taken_at is not None and r.taken_at >= start
     ]
+    # A night whose comparison was never stored (audit PERF-03) is not a night
+    # with no changes: it is left out of the sum and said, never counted as 0.
+    not_stored = sum(1 for r in readings if r.comparison == lovable_review.NOT_STORED)
+    readings = [r for r in readings if r.comparison != lovable_review.NOT_STORED]
     pilot_changed = sum(r.changed_topics for r in readings)
     pilot_fields = sum(r.changed_fields for r in readings)
     hidden = sum(r.hidden for r in readings)
@@ -2048,11 +2052,14 @@ def _status_indicators(
         _indicator(
             "pilot_topics_changed",
             "Muutunud piloodi teemad (öised võrdlused)",
-            pilot_changed if _reads(user) else None,
+            pilot_changed if _reads(user) and (readings or not not_stored) else None,
             f"teemamuutust {len(readings)} öö võrdluses"
-            f" ({_population_phrase(expected, partitive=True)})",
+            f" ({_population_phrase(expected, partitive=True)})"
+            + (f"; {not_stored} öö võrdlus puudub" if not_stored else ""),
             period,
-            "Lugejal pole ärisisu lugemise õigust.",
+            "Lugejal pole ärisisu lugemise õigust."
+            if not _reads(user)
+            else lovable_review.NOT_STORED_NOTE,
         )
     )
     obs_changes = LovableObservedChange.objects.filter(
@@ -2084,11 +2091,14 @@ def _status_indicators(
         _indicator(
             "changed_fields",
             "Muutunud väljad lugemiste vahel",
-            pilot_fields if _reads(user) else None,
+            pilot_fields if _reads(user) and (readings or not not_stored) else None,
             "välja muutust piloodi öistes võrdlustes"
-            + (f" (lisaks {hidden} peidetud teema muudatust, välju pole loetud)" if hidden else ""),
+            + (f" (lisaks {hidden} peidetud teema muudatust, välju pole loetud)" if hidden else "")
+            + (f"; {not_stored} öö võrdlus puudub" if not_stored else ""),
             period,
-            "Lugejal pole ärisisu lugemise õigust.",
+            "Lugejal pole ärisisu lugemise õigust."
+            if not _reads(user)
+            else lovable_review.NOT_STORED_NOTE,
         )
     )
 
@@ -3232,6 +3242,12 @@ def readiness(user: Any, *, now: dt.datetime | None = None) -> Readiness:
         blockers=blockers,
         owner_decisions=list(OWNER_DECISIONS),
     )
+
+
+def simulation_rows_page(readiness: Readiness, page: int, *, size: int = PAGE_SIZE) -> Page:
+    """One page of the readiness' per-Teema plan rows (audit PERF-02): the
+    page shows a bounded table; the counts cover every row."""
+    return _page(readiness.simulation_rows, page, size=size)
 
 
 def _sim_row(

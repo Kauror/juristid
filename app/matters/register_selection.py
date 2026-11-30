@@ -38,6 +38,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from django.db.models import F, QuerySet
+from django.db.models.functions import Coalesce
 
 from app.core.authorization import distinct_if_fans_out
 from app.intelligence import commencements
@@ -55,8 +56,19 @@ from app.search import services as search_services
 #: meaning changes here: the interactive headings add values beside these rather
 #: than redefining them, because a bookmark that silently starts answering a
 #: different question is worse than one that stops working (brief 18).
-SORT_FIELDS = {
-    "reference": ("-reference_year", "-reference_number"),
+SORT_FIELDS: dict[str, tuple[Any, ...]] = {
+    # Newest reference first in **both** namespaces (docs/adr/0241, r103): the
+    # year whichever namespace carries it; inside a year Juristid's own
+    # «J-YYYY-NNN» (the filings made here while Lovable numbers the register),
+    # then Lovable's ``YYYY_N``; a record with no reference in either last — the
+    # «missing key is last» rule of docs/adr/0071. The plain descending pair
+    # read a J-Teema as reference-less (PostgreSQL's NULLS FIRST) and put it,
+    # and every reference-less record, above the newest numbered work.
+    "reference": (
+        Coalesce("reference_year", "native_reference_year").desc(nulls_last=True),
+        F("native_reference_number").desc(nulls_last=True),
+        F("reference_number").desc(nulls_last=True),
+    ),
     "title": ("title",),
     "updated": ("-updated_at",),
     "deadline": ("response_deadline",),

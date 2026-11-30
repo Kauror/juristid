@@ -181,6 +181,8 @@ def _year_groups(user: Any) -> tuple[dict[int, list[Any]], list[Any]]:
         .order_by(
             F("reference_year").asc(nulls_last=True),
             F("reference_number").asc(nulls_last=True),
+            # Juristid's own «J-YYYY-NNN» in its number order (docs/adr/0241).
+            F("native_reference_number").asc(nulls_last=True),
             "title",
             "pk",
         )
@@ -193,6 +195,28 @@ def _year_groups(user: Any) -> tuple[dict[int, list[Any]], list[Any]]:
     return dict(sorted(years.items(), reverse=True)), unknown
 
 
+def _full_info_lines(
+    user: Any, now: Any, years: dict[int, list[Any]], unknown: list[Any]
+) -> list[str]:
+    """The «Teave» sheet of the whole-register file: scope, sheets and counts."""
+    today = timezone.localtime(now).date()
+    total = sum(len(ids) for ids in years.values()) + len(unknown)
+    return [
+        "Juristid · Teemad — kõik andmed",
+        f"Koostatud {format_estonian_date(today)} {timezone.localtime(now):%H:%M}, "
+        f"koostaja {getattr(user, 'display_name', '')}.",
+        f"Teemasid kokku: {total}. Ulatus: kõik teemad, mida sul on õigus näha — avatud, "
+        "suletud ja arhiivikirjed. Teemade tabeli filtrid ja otsing ei kehti. "
+        "Testkirjed ei ole kaasas.",
+        "Üks leht aruandlusaasta kohta. Aruandlusaasta on registri aasta; teema, millel "
+        f"seda ei ole, on lehel «{UNKNOWN_YEAR_SHEET}». Loomise kuupäeva aastana ei kasutata.",
+        *(f"{year}: {len(ids)} teemat" for year, ids in years.items()),
+        f"{UNKNOWN_YEAR_SHEET}: {len(unknown)} teemat",
+        "Ei sisalda dokumentide sisu, isiklikke märkmeid ega auditilogi. Kuupäev on "
+        "kuupäevalahtris ainult siis, kui see on täpne päev.",
+    ]
+
+
 def full_workbook(user: Any, *, now: Any = None) -> tuple[Workbook, int]:
     """«Laadi Excel kõikide andmetega»: one sheet per reporting year, then «Teadmata»."""
     now = now or timezone.now()
@@ -201,44 +225,54 @@ def full_workbook(user: Any, *, now: Any = None) -> tuple[Workbook, int]:
     total = sum(len(ids) for ids in years.values()) + len(unknown)
     cells = [*_IDENTITY, *register_columns.xlsx_cells(ALL_KEYS)]
     workbook = new_workbook()
-    info_sheet(
-        workbook,
-        INFO_SHEET,
-        [
-            "Juristid · Teemad — kõik andmed",
-            f"Koostatud {format_estonian_date(today)} {timezone.localtime(now):%H:%M}, "
-            f"koostaja {getattr(user, 'display_name', '')}.",
-            f"Teemasid kokku: {total}. Ulatus: kõik teemad, mida sul on õigus näha — avatud, "
-            "suletud ja arhiivikirjed. Teemade tabeli filtrid ja otsing ei kehti. "
-            "Testkirjed ei ole kaasas.",
-            "Üks leht aruandlusaasta kohta. Aruandlusaasta on registri aasta; teema, millel "
-            f"seda ei ole, on lehel «{UNKNOWN_YEAR_SHEET}». Loomise kuupäeva aastana ei kasutata.",
-            *(f"{year}: {len(ids)} teemat" for year, ids in years.items()),
-            f"{UNKNOWN_YEAR_SHEET}: {len(unknown)} teemat",
-            "Ei sisalda dokumentide sisu, isiklikke märkmeid ega auditilogi. Kuupäev on "
-            "kuupäevalahtris ainult siis, kui see on täpne päev.",
-        ],
-    )
-    for year, ids in years.items():
-        _write(
-            SheetWriter(workbook, str(year), _sheet_columns(cells)),
-            user,
-            ids,
-            ALL_KEYS,
-            register_columns.xlsx_cells(ALL_KEYS),
-            leading=[_identity_getter(cell) for cell in _IDENTITY],
-            today=today,
-        )
-    _write(
-        SheetWriter(workbook, UNKNOWN_YEAR_SHEET, _sheet_columns(cells)),
+    info_sheet(workbook, INFO_SHEET, _full_info_lines(user, now, years, unknown))
+    # Every sheet is opened first, in the order the file shows them, and the
+    # rows are then read in chunks across sheet boundaries (PERF-11): a chunk
+    # per year cost a full round of statements for a year of ten Teemad, so the
+    # statements grew with the number of years. Each row still goes to its own
+    # sheet in the same order, and the headers of every year are the same
+    # strings, so the file is byte for byte what one-sheet-at-a-time wrote.
+    sheets = [
+        (SheetWriter(workbook, str(year), _sheet_columns(cells)), ids)
+        for year, ids in years.items()
+    ]
+    sheets.append((SheetWriter(workbook, UNKNOWN_YEAR_SHEET, _sheet_columns(cells)), unknown))
+    _write_across(
+        sheets,
         user,
-        unknown,
         ALL_KEYS,
         register_columns.xlsx_cells(ALL_KEYS),
         leading=[_identity_getter(cell) for cell in _IDENTITY],
         today=today,
     )
     return workbook, total
+
+
+def _write_across(
+    sheets: Sequence[tuple[SheetWriter, Sequence[Any]]],
+    user: Any,
+    keys: Sequence[str],
+    cells: Sequence[register_columns.Cell],
+    *,
+    leading: Sequence[Any],
+    today: date,
+) -> None:
+    """:func:`_write` for several sheets at once: one chunked read of all their rows."""
+    columns = register_columns.columns_for(keys)
+    order = [(writer, pk) for writer, ids in sheets for pk in ids]
+    for start in range(0, len(order), CHUNK):
+        part = order[start : start + CHUNK]
+        loaded = {matter.pk: matter for matter in _base(user).filter(pk__in=[pk for _, pk in part])}
+        rows = [loaded[pk] for _, pk in part if pk in loaded]
+        facts = register_columns.load_facts(user, rows, columns, today=today)
+        for writer, pk in part:
+            matter = loaded.get(pk)
+            if matter is None:
+                continue
+            prefix = [getter(matter) for getter in leading]
+            writer.append([*prefix, *(cell.value(matter, facts) for cell in cells)])
+    for writer, _ in sheets:
+        writer.finish()
 
 
 def _identity_getter(cell: register_columns.Cell) -> Any:

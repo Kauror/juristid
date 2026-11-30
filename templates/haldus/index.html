@@ -89,11 +89,13 @@
 
   {% comment %}
     The running build, from the same context processor the footer reads
-    (`application`), in Tallinn time: one line, not a panel.
+    (`application`), in Tallinn time: one line, not a panel. The stage and
+    the environment are operators' words, so only a verified administrator
+    session sees them (UX-06); every reader keeps the revision and the time.
   {% endcomment %}
   <p class="acctnote haldusattn__build" id="rakenduse-versioon">
     Rakenduse versioon <span class="mono">{{ application_revision|default:"—" }}</span>
-    · {{ application_stage|default:"—" }} · {{ application_environment|default:"—" }}
+    {% if session %}· {{ application_stage|default:"—" }} · {{ application_environment|default:"—" }}{% endif %}
     {% if application_built_at %}· ehitatud {{ application_built_at|date:"j.n.Y H:i" }}{% endif %}
   </p>
 {% endblock %}

@@ -26,6 +26,7 @@ rather than the layout:
 from __future__ import annotations
 
 import datetime as dt
+import re
 from datetime import date, timedelta
 from urllib.parse import parse_qs, urlparse
 
@@ -1511,7 +1512,9 @@ def test_the_summary_counts_the_whole_period_not_the_visible_rows(
 ):
     client.force_login(department_head)
     body = client.get(f"{PAGE}?liik=arvamused").content.decode()
-    assert "sissekannet" in body
+    # «1 sissekanne», «2 sissekannet»: the noun agrees with its number (audit r99
+    # UX-05), so the summary's entries figure is matched in either form.
+    assert re.search(r"<b>\d+</b> sissekann(e|et)<", body)
 
 
 # =========================================================================
