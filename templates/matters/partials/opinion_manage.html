@@ -169,6 +169,7 @@ it — the title box, `Võta tagasi`'s own confirmation — keeps it open.
           ways in cannot drift apart (docs/adr/0120, UQ-11).
         {% endcomment %}
         {% include "submissions/partials/withdraw_confirm.html" with submission=document.opinion_send withdraw_back="" %}
+        {% include "submissions/partials/void_registration_confirm.html" with submission=document.opinion_send withdraw_back="" %}
       {% endif %}
     {% else %}
       {% comment %}

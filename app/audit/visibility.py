@@ -115,6 +115,7 @@ def _child_families() -> tuple[tuple[tuple[str, ...], Any, dict[str, str]], ...]
                 ChangeEventType.SUBMISSION_CREATED,
                 ChangeEventType.SUBMISSION_SENT,
                 ChangeEventType.SUBMISSION_WITHDRAWN,
+                ChangeEventType.SUBMISSION_REGISTRATION_VOIDED,
                 ChangeEventType.SUBMISSION_SUPERSEDED,
                 ChangeEventType.SUBMISSION_RECIPIENTS_CHANGED,
                 ChangeEventType.SUBMISSION_CORRECTED,
