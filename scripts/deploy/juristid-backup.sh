@@ -147,7 +147,8 @@ Usage:
                    before it seals the set. That pass reads the archive with
                    pg_restore --list, which needs the db container — and with
                    it goes the membership check, so a set produced this way has
-                   never been checked against the byte pool it names.
+                   never been checked against the byte pool it names, and
+                   carries no VERIFIED-L2 proof.
   --require-private-destination
                    refuse to write when the backup root, sets/ or a pool lets
                    anybody but its owner's group in (other-read, other-write,
@@ -564,12 +565,22 @@ MANIFEST
 # Verify before claiming
 # --------------------------------------------------------------------------
 
+# The check is level 2 (the verifier's default), and `--record` leaves its proof,
+# VERIFIED-L2, in the set: written only after the checksums and every level-2
+# check passed, never on a failure (r104 G5). Before r104 this pass ran level 2
+# and kept no proof, so the daily 20:45 set — verified in its own log — could not
+# be told from an unverified one by the integrity assessment, the restore window
+# preconditions or a release kit; only sets verified again with `--record` (the
+# Lovable lane, releases) carried the marker. The proof names `<stamp>`, the set
+# the rename below makes (juristid-verify-backup.sh, record_proof).
 if [ "$RUN_TOC_CHECK" -eq 1 ]; then
   step "Structural verification"
   "$SCRIPT_DIR/juristid-verify-backup.sh" \
     --project "$JURISTID_PROJECT" \
     --compose-file "$JURISTID_COMPOSE_FILE" \
-    --set "$PARTIAL_DIR"
+    --set "$PARTIAL_DIR" \
+    --level 2 \
+    --record
 fi
 
 mv "$PARTIAL_DIR" "$SET_DIR"

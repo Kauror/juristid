@@ -20,7 +20,8 @@ laptop, in seconds, and to see what is left on disk afterwards.
 
 What is pinned, and the finding each belongs to:
 
-* a full run seals a five-file set and leaves no `.partial` (the harness works);
+* a full run seals a six-file set — the five it writes plus the VERIFIED-L2
+  proof its own level-2 pass records (r104 G5) — and leaves no `.partial`;
 * `pg_dump` failing at once, or dying halfway after the archive magic was
   written, leaves a `.partial` and no set, exit 1 (the shell sees pg_dump's own
   status — no pipeline);
@@ -39,6 +40,7 @@ What is pinned, and the finding each belongs to:
 
 from __future__ import annotations
 
+import datetime as dt
 import os
 import shutil
 import subprocess
@@ -47,6 +49,11 @@ from pathlib import Path
 
 import pytest
 from django.conf import settings
+
+# The real check, bound at import, as test_backup_confidentiality does: the sync suites'
+# conftest stub must not answer for it here.
+from app.legacy_import.lovable_sync import BACKUP_PROOF_LEVEL
+from app.legacy_import.lovable_sync import backup_proof_problem as REAL_BACKUP_PROOF
 
 ROOT = Path(settings.BASE_DIR)
 SCRIPTS = ROOT / "scripts" / "deploy"
@@ -182,14 +189,17 @@ def _partials(harness: dict) -> list[str]:
 # -- the harness itself ------------------------------------------------------------
 
 
-def test_a_full_run_seals_a_five_file_set_and_passes_its_own_level_two(harness: dict) -> None:
+def test_a_full_run_seals_a_six_file_set_and_passes_its_own_level_two(harness: dict) -> None:
     result = _backup(harness)
 
     assert result.returncode == 0, result.stderr
     assert len(_finished(harness)) == 1 and not _partials(harness)
     set_dir = Path(harness["backups"]) / "sets" / _finished(harness)[0]
+    # r104 G5: this listing was five files; the level-2 pass the backup already ran
+    # now leaves its proof (VERIFIED-L2) as well, as every `--record` lane's set does.
     assert sorted(p.name for p in set_dir.iterdir()) == [
         "SHA256SUMS",
+        "VERIFIED-L2",
         "database.dump",
         "evidence.files0",
         "legacy-source.files0",
@@ -244,6 +254,7 @@ def test_a_structural_check_failure_keeps_the_partial_with_its_full_dump(harness
     assert (partial / "database.dump").stat().st_size > 0
     assert (partial / "manifest.json").exists()
     assert (partial / "SHA256SUMS").exists()
+    assert not (partial / "VERIFIED-L2").exists(), "a failed check leaves no proof (r104 G5)"
 
 
 # -- E-05: what an unattended regime accumulates ----------------------------------
@@ -310,3 +321,76 @@ def test_the_backup_honours_the_host_lock_the_other_scheduled_job_honours(
     assert result.returncode == 0, (result.stdout, result.stderr)
     assert _finished(harness), "with the lock free the set is sealed"
     assert not lock.exists(), "the lock is released on exit"
+
+
+# -- r104 G5: the scheduled set carries the proof of the level 2 it passed ----------
+
+
+def _proof(set_dir: Path) -> dict[str, str]:
+    lines = (set_dir / "VERIFIED-L2").read_text(encoding="utf-8").splitlines()
+    return dict(line.split("=", 1) for line in lines)
+
+
+def test_a_sealed_set_carries_a_level_two_proof_the_lovable_check_accepts(
+    harness: dict,
+) -> None:
+    """r104 G5: the daily 20:45 UTC set (`juristid-backup-nightly.sh` → this script)
+    passed level 2 in its log every night and carried no `VERIFIED-L2` (0 of 25 on
+    the host, 30.11), so every consumer of the marker treated it as unverified. The
+    proof names the sealed set — not `<stamp>.partial`, the directory it was verified
+    in — records the dump's checksum from SHA256SUMS, is private, and passes the
+    engine's own proof check unmocked."""
+    result = _backup(harness)
+
+    assert result.returncode == 0, result.stderr
+    [name] = _finished(harness)
+    set_dir = Path(harness["backups"]) / "sets" / name
+    proof = _proof(set_dir)
+    # `<sha>  database.dump`, or `<sha> *database.dump` where sha256sum reads in binary mode.
+    recorded = {
+        name.lstrip("*"): sha
+        for sha, name in (
+            line.split(None, 1)
+            for line in (set_dir / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
+        )
+    }
+    assert proof["set"] == name
+    assert proof["level"] == str(BACKUP_PROOF_LEVEL) == "2"
+    assert proof["database_sha256"] == recorded["database.dump"]
+    assert proof["verified_at"] >= dt.datetime.strptime(name, "%Y%m%dT%H%M%SZ").strftime(
+        "%Y-%m-%dT%H:%M:%SZ"
+    )
+    if os.name == "posix":
+        assert (set_dir / "VERIFIED-L2").stat().st_mode & 0o777 == 0o600
+    assert not list(set_dir.glob(".VERIFIED-L*")), "no temporary proof left behind"
+    assert "proof recorded" in result.stdout
+    problem = REAL_BACKUP_PROOF(
+        f"sets/{name}",
+        dt.datetime.now(dt.UTC) + dt.timedelta(seconds=1),
+        set_dir=str(set_dir),
+    )
+    assert problem == "", problem
+
+
+def test_a_set_whose_archive_does_not_read_to_the_end_gets_no_proof(harness: dict) -> None:
+    """The proof is written only after every level-2 check passed: a dump whose
+    `pg_restore --list` fails (the last check before the data read) is refused,
+    stays `.partial`, and holds neither VERIFIED-L1 nor VERIFIED-L2."""
+    result = _backup(harness, env_overrides={"STUB_TOC": "fail"})
+
+    assert result.returncode == 1
+    assert "pg_restore could not read the archive" in result.stderr
+    assert not _finished(harness)
+    partial = Path(harness["backups"]) / "sets" / _partials(harness)[0]
+    assert not list(partial.glob("VERIFIED-L*")), "refused: a failed check records no proof"
+    assert not list(partial.glob(".VERIFIED-L*"))
+
+
+def test_a_set_sealed_without_the_structural_check_carries_no_proof(harness: dict) -> None:
+    """`--no-toc-check` skips level 2, so nothing may claim it: the set is sealed
+    (the operator asked for that) and has no VERIFIED-L2."""
+    result = _backup(harness, "--no-toc-check")
+
+    assert result.returncode == 0, result.stderr
+    [name] = _finished(harness)
+    assert not (Path(harness["backups"]) / "sets" / name / "VERIFIED-L2").exists()
