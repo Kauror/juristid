@@ -23,6 +23,7 @@ from pathlib import Path
 import pytest
 from django.urls import reverse
 
+from tests.gate import PASSWORD as GATE_PASSWORD
 from tests.gate import apply_shared_gate
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -106,3 +107,45 @@ def test_a_deployment_sends_both_cookies_secure_http_only_and_lax():
         assert deployed[f"{cookie}_COOKIE_SECURE"] is True, cookie
         assert deployed[f"{cookie}_COOKIE_HTTPONLY"] is True, cookie
         assert deployed[f"{cookie}_COOKIE_SAMESITE"] == "Lax", cookie
+
+
+def test_a_deployment_names_both_cookies_host_only():
+    """`__Host-`: Secure, `Path=/`, no `Domain` — or the browser drops the cookie."""
+    deployed = production_cookie_settings(DJANGO_DEBUG="0", DJANGO_BEHIND_TLS_PROXY="1")
+
+    assert deployed["SESSION_COOKIE_NAME"] == "__Host-sessionid"
+    assert deployed["CSRF_COOKIE_NAME"] == "__Host-csrftoken"
+    for cookie in ("SESSION", "CSRF"):
+        assert deployed[f"{cookie}_COOKIE_SECURE"] is True, cookie
+        assert deployed[f"{cookie}_COOKIE_PATH"] == "/", cookie
+        assert deployed[f"{cookie}_COOKIE_DOMAIN"] is None, cookie
+
+
+def test_a_development_server_keeps_the_plain_names():
+    """Over plain HTTP the cookies are not Secure, and a `__Host-` name would be refused."""
+    development = production_cookie_settings(DJANGO_DEBUG="1")
+
+    assert development["SESSION_COOKIE_SECURE"] is False
+    assert development["SESSION_COOKIE_NAME"] == "sessionid"
+    assert development["CSRF_COOKIE_NAME"] == "csrftoken"
+
+
+@pytest.mark.django_db
+def test_the_host_prefixed_cookies_are_sent_with_what_the_prefix_requires(client, settings):
+    """What a browser checks before it keeps a `__Host-` cookie, on a real response."""
+    apply_shared_gate(settings)
+    settings.SESSION_COOKIE_SECURE = True
+    settings.CSRF_COOKIE_SECURE = True
+    settings.SESSION_COOKIE_NAME = "__Host-sessionid"
+    settings.CSRF_COOKIE_NAME = "__Host-csrftoken"
+
+    client.get(reverse("accounts:shared_gate"), secure=True)
+    passed = client.post(reverse("accounts:shared_gate"), {"password": GATE_PASSWORD}, secure=True)
+
+    assert passed.status_code == 302
+    for name in ("__Host-sessionid", "__Host-csrftoken"):
+        morsel = client.cookies[name]
+        assert morsel["secure"], name
+        assert morsel["path"] == "/", name
+        assert not morsel["domain"], name
+    assert "sessionid" not in client.cookies
