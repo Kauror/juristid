@@ -76,6 +76,8 @@ REGISTER_WATCH_FETCH = False
 REGISTER_WATCH_AI = False
 REGISTER_SWEEP = False
 REGISTER_SWEEP_AI = False
+# The suite never contacts the ECB; a test passes a fake fetch (app/ai_usage/ecb.py).
+AI_FX_FETCH = False
 
 # No `collectstatic` has run for a test process, so the hashed manifest the
 # production backend expects does not exist.

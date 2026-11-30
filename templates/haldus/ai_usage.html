@@ -10,6 +10,8 @@
   as `0,5`, which `<progress>` cannot parse, and every bar drew empty (r99 QA).
   A day whose every priced attempt has an unknown cost draws no bar but «? teadmata», and a
   day with an unknown part carries «+ ?»: an unknown is never drawn as zero (INTB-05).
+  J-12 option C (30.11.2026): the last ECB rate retrieval (`app.ai_usage.ecb`) is said under
+  the rates; a failure is a problem chip and nothing stored was changed.
 {% endcomment %}
 
 {% block haldus_content %}
@@ -37,7 +39,9 @@
     </p>
     <p class="regwatch__meta">Hinnang põhineb avalikel hinnakirja hindadel ja mõõdetud tokenitel; see ei ole arve. Teadmata hinnaga või tokenita päring on «Maksumus teadmata», mitte null.</p>
     {% if note %}<p class="regwatch__meta"><span class="statechip">Katvus</span> {{ note }}</p>{% endif %}
-    {% for rate in rates %}<p class="regwatch__meta">{% if rate.on_date %}<span class="statechip{% if rate.stale %} statechip--problem{% endif %}">{% if rate.stale %}Vana kurss{% else %}Kurss{% endif %}</span> {{ rate.currency }}: uusim salvestatud kurss {{ rate.on_date|date:"j.n.Y" }} ({{ rate.per_eur_text }} {{ rate.currency }} = 1 €){% if rate.stale %}; sellest hiljem algavate päevade hinnangud on «ligikaudu», mitte alampiir{% else %}; alates {{ rate.stale_from|date:"j.n.Y" }} loetakse see vanaks ja hinnangud on «ligikaudu»{% endif %}.{% else %}<span class="statechip statechip--problem">Kurss puudub</span> {{ rate.currency }}: kurssi pole salvestatud; selle valuuta hinnaga päringute maksumus on teadmata.{% endif %} Kontrollitud EKP kursi sisestab tehniline haldur käsuga <code>manage.py set_ai_price --currency {{ rate.currency }} --fx-per-eur … --fx-date … --fx-source …</code>.</p>{% endfor %}
+    {% for rate in rates %}<p class="regwatch__meta">{% if rate.on_date %}<span class="statechip{% if rate.stale %} statechip--problem{% endif %}">{% if rate.stale %}Vana kurss{% else %}Kurss{% endif %}</span> {{ rate.currency }}: uusim salvestatud kurss {{ rate.on_date|date:"j.n.Y" }} ({{ rate.per_eur_text }} {{ rate.currency }} = 1 €){% if rate.stale %}; sellest hiljem algavate päevade hinnangud on «ligikaudu», mitte alampiir{% else %}; alates {{ rate.stale_from|date:"j.n.Y" }} loetakse see vanaks ja hinnangud on «ligikaudu»{% endif %}.{% else %}<span class="statechip statechip--problem">Kurss puudub</span> {{ rate.currency }}: kurssi pole salvestatud; selle valuuta hinnaga päringute maksumus on teadmata.{% endif %} {% if rate.currency == "USD" and ecb_enabled %}Öine tsükkel laadib EKP USD-kursi automaatselt (salvestab ainult uue avaldatud kursi, olemasolevat ei muuda); käsitsi saab sama teha käsuga <code>manage.py fetch_ecb_rates</code>.{% endif %} Kontrollitud EKP kursi sisestab tehniline haldur käsuga <code>manage.py set_ai_price --currency {{ rate.currency }} --fx-per-eur … --fx-date … --fx-source …</code>.</p>{% endfor %}
+    {% if ecb_attempt %}<p class="regwatch__meta"><span class="statechip{% if ecb_attempt.problem %} statechip--problem{% endif %}">{{ ecb_attempt.label }}</span> Viimane EKP kursi laadimine {{ ecb_attempt.at|date:"j.n.Y H:i" }}: {{ ecb_attempt.reason }}.{% if ecb_attempt.problem %} Ühtegi salvestatud kurssi ei muudetud; kui uut kurssi ei tule, muutuvad hinnangud viie päeva pärast «ligikaudu».{% endif %}</p>
+    {% elif ecb_enabled %}<p class="regwatch__meta"><span class="statechip">EKP kurss</span> Automaatset EKP kursi laadimist pole veel toimunud; see käib öise tsükli sammuna.</p>{% endif %}
     {% if summary.totals.ops_no_attempt %}<p class="regwatch__meta">{{ summary.totals.ops_no_attempt }} loogilist päringut ei jõudnud HTTP-päringuni (nt ei jäänud aega); need ei ole füüsilised katsed ega arvestuse puudus.</p>{% endif %}
     {% if summary.unpriced_models %}<p class="regwatch__meta"><span class="statechip">Hind puudub</span> {{ summary.unpriced_models|join:", " }}</p>{% endif %}
   </section>

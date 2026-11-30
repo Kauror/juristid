@@ -1097,6 +1097,17 @@ RIIGIKOGU_DOCUMENT_AI = env_bool("JURISTID_RIIGIKOGU_DOCUMENT_AI", default=False
 RIIGIKOGU_DOCUMENT_AI_MODEL = env("JURISTID_RIIGIKOGU_DOCUMENT_AI_MODEL", "claude-opus-5-5")
 
 
+# The ECB's USD reference rate for the AI usage estimates (app/ai_usage/ecb.py, ADR 0236
+# amendment 30.11.2026, owner decision J-12 option C): the nightly cycle's `ecb-fx` step
+# reads https://www.ecb.europa.eu/stats/eurofxref/ and stores new rates insert-only. On in
+# production by default (nothing to set); off where no network is wanted, like the
+# register watch. Off: no fetch, the step is «skipped on purpose», rates by hand only.
+AI_FX_FETCH = env_bool(
+    "JURISTID_AI_FX_FETCH",
+    default=APPLICATION_ENVIRONMENT not in ("test", "ci", "recovery-rehearsal"),
+)
+
+
 # The AI usage ledger (app/ai_usage, docs/adr/0236): operational metadata of every
 # model request. Off switch for an emergency only; never gates the work itself.
 AI_USAGE_LEDGER = env_bool("JURISTID_AI_USAGE_LEDGER", default=True)

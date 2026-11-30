@@ -483,6 +483,37 @@ def post_form(
     return _text(request, host, deadline)
 
 
+def get_fixed(
+    url: str,
+    *,
+    permitted: frozenset[str],
+    max_bytes: int,
+    seconds: float,
+    accept: str = "*/*",
+) -> bytes:
+    """GET one of the caller's own fixed ``https`` addresses through this door.
+
+    For a caller outside the register watch with its own complete list of addresses
+    (``permitted``; anything else is refused before a socket is opened) and its own
+    switch — today only the ECB exchange-rate retrieval (`app.ai_usage.ecb`, ADR 0236
+    amendment 30.11.2026). Same door otherwise: no redirects, the whole-call watchdog,
+    the run's and the nightly step's deadlines, the host spacing; the call is bounded
+    by ``seconds`` as well. Returns at most ``max_bytes + 1`` bytes, so the caller can
+    tell an answer that was too large from one that fitted.
+    """
+    if url not in permitted:
+        raise FetchError("keelatud aadress")
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme != "https" or not parts.hostname or parts.query or parts.fragment:
+        raise FetchError("keelatud aadress")
+    host = parts.hostname
+    deadline = call_deadline(time.monotonic() + seconds)
+    _space(host, deadline)
+    # https only and one of the caller's fixed addresses: checked above.
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": accept})  # noqa: S310
+    return _fetch(_OPENER, request, host, max_bytes + 1, deadline)
+
+
 #: A register file brought onto a Teema with «Lisa märkena» (owner, 2026-11-22).
 FILE_MAX_BYTES = 25 * 1024 * 1024
 
