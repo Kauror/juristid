@@ -32,6 +32,12 @@ from pathlib import Path
 import pytest
 from django.conf import settings
 
+# The real check, bound at import. `tests/conftest.py` stubs `lovable_sync.backup_proof_problem`
+# for modules that drive a sync run, and FULL 46363261490 (30.11) showed the stub still in place
+# when these tests ran later in the same shard; reading the function bound here keeps these
+# tests about the real check whatever ran before them (as test_backup_verification_health does).
+from app.legacy_import.lovable_sync import backup_proof_problem as REAL_BACKUP_PROOF
+
 ROOT = Path(settings.BASE_DIR)
 SCRIPTS = ROOT / "scripts" / "deploy"
 LIB = SCRIPTS / "lib.sh"
@@ -452,7 +458,6 @@ def test_the_proof_check_opens_exactly_the_three_objects(
     import datetime as dt
     import pathlib
 
-    from app.legacy_import import lovable_sync
 
     set_dir = _proof_set(tmp_path)
     opened: list[str] = []
@@ -463,7 +468,7 @@ def test_the_proof_check_opens_exactly_the_three_objects(
         return real_open(self, *args, **kwargs)
 
     monkeypatch.setattr(pathlib.Path, "open", recording_open)
-    problem = lovable_sync.backup_proof_problem(
+    problem = REAL_BACKUP_PROOF(
         f"sets/{set_dir.name}", dt.datetime.now(dt.UTC), set_dir=str(set_dir)
     )
     assert problem == ""
@@ -476,11 +481,10 @@ def test_a_set_whose_proof_object_is_not_there_is_refused_with_a_code(tmp_path: 
     cannot open the object and refuses the set with a named code."""
     import datetime as dt
 
-    from app.legacy_import import lovable_sync
 
     set_dir = _proof_set(tmp_path)
     (set_dir / missing).unlink()
-    problem = lovable_sync.backup_proof_problem(
+    problem = REAL_BACKUP_PROOF(
         f"sets/{set_dir.name}", dt.datetime.now(dt.UTC), set_dir=str(set_dir)
     )
     assert problem == ("PROOF_DUMP" if missing == "database.dump" else "PROOF_MISSING")
@@ -694,7 +698,6 @@ def test_a_set_taken_verified_shared_and_restored_end_to_end(tmp_path: Path):
     result (nothing mocked), then the production restore of that same set."""
     import datetime as dt
 
-    from app.legacy_import import lovable_sync
 
     world = World(tmp_path)
     assert world.backup().returncode == 0
@@ -726,7 +729,7 @@ def test_a_set_taken_verified_shared_and_restored_end_to_end(tmp_path: Path):
     assert {n for n in os.listdir(set_dir) if _mode(set_dir / n) & 0o040} == set(PROOF_OBJECTS)
     assert not any(_mode(set_dir / n) & 0o007 for n in os.listdir(set_dir))
 
-    problem = lovable_sync.backup_proof_problem(
+    problem = REAL_BACKUP_PROOF(
         f"sets/{set_dir.name}",
         dt.datetime.now(dt.UTC) + dt.timedelta(seconds=1),
         set_dir=str(set_dir),

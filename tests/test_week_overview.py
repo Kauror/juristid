@@ -338,7 +338,10 @@ def test_the_department_counts_distinct_records_of_everybody_and_a_person_only_t
     specialist, other_specialist, department_head
 ) -> None:
     _world(specialist, other_specialist)
-    today = timezone.localdate()
+    # The world's records sit on Monday–Wednesday of the current week, and `.counted`
+    # is the elapsed part of the week: read it as of Friday, or the test fails on a
+    # Monday or Tuesday (a date bomb found by FULL 46363261490 on Monday 30.11.2026).
+    today = week_now()[0] + dt.timedelta(days=4)
     mine = wo.records(ctx_of(specialist, today), wo.DONE, ctx_of(specialist, today).week.counted)
     theirs = wo.records(
         ctx_of(other_specialist, today), wo.DONE, ctx_of(specialist, today).week.counted
