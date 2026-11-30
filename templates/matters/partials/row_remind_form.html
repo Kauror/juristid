@@ -1,0 +1,22 @@
+{% comment %}
+«Lisa meeldetuletus» (owner, 2026-11-16): the reader's own reminder on this
+Teema, from a day they choose (app/notifications/personal.py).
+
+Fetched into a Minu asjad row's `⋯` menu the first time it opens
+(`matters:row_remind_form`, app/matters/row_menu_views.py, PERF-04 / UX-16)
+rather than inlined in every row. The markup is the one the row used to carry:
+`row_key` is the row's own `data-row-key`, so the ids stay unique on the page.
+{% endcomment %}
+<form class="remindform" method="post"
+      action="{% url 'notifications:personal_create' matter_id=matter.pk %}">
+  {% csrf_token %}
+  <input type="hidden" name="tagasi" value="minu_asjad_rida">
+  <label class="field__label" for="meeldetuletus-{{ row_key }}-paev">Kuupäev</label>
+  <input class="field__input dateinput" id="meeldetuletus-{{ row_key }}-paev" type="text"
+         inputmode="numeric" autocomplete="off" placeholder="pp.kk.aaaa"
+         data-datepicker="true" name="remind_on" required>
+  <label class="field__label" for="meeldetuletus-{{ row_key }}-markus">Märkus</label>
+  <input class="field__input" id="meeldetuletus-{{ row_key }}-markus" type="text"
+         name="note" maxlength="200" autocomplete="off">
+  <button type="submit" class="button button--primary button--tiny">Salvesta</button>
+</form>
