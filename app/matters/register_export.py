@@ -181,6 +181,8 @@ def _year_groups(user: Any) -> tuple[dict[int, list[Any]], list[Any]]:
         .order_by(
             F("reference_year").asc(nulls_last=True),
             F("reference_number").asc(nulls_last=True),
+            # Juristid's own «J-YYYY-NNN» in its number order (docs/adr/0241).
+            F("native_reference_number").asc(nulls_last=True),
             "title",
             "pk",
         )

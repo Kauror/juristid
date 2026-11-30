@@ -400,7 +400,9 @@ def reliable_since(user: Any, recording: Mapping[str, date | None]) -> dict[str,
         for kind, moment in ChangeEvent.objects.filter(
             by_a_person | synchronised,
             event_type__in=sorted(set(RELIABLE_BY.values())),
-            matter_id__in=Matter.objects.visible_to(user).values("pk"),
+            # Real Teemad only: a TEST record's acts establish no coverage
+            # (docs/adr/0024, 0241 §5; r103).
+            matter_id__in=Matter.objects.visible_to(user).real_data().values("pk"),
         )
         .values("event_type")
         .annotate(first=Min("occurred_at"))
@@ -892,7 +894,7 @@ def created_since(person: Any, first: date) -> list[tuple[Any, date]]:
     for matter_id, moment in ChangeEvent.objects.filter(
         event_type=ChangeEventType.MATTER_CREATED,
         occurred_at__gte=window,
-        matter_id__in=Matter.objects.visible_to(person).values("pk"),
+        matter_id__in=Matter.objects.visible_to(person).real_data().values("pk"),
         matter__origin=MatterOrigin.NATIVE,
     ).values_list("matter_id", "occurred_at"):
         day = _day(moment)
@@ -931,7 +933,11 @@ def load_series(person: Any, today: date, first: date, until: date) -> SeriesDat
     recording = recording_since()
     reliable = reliable_since(person, recording)
     ownership = load_ownership(person, today, recording["trail"], reliable["trail"])
-    visible = Matter.objects.visible_to(person).values("pk")
+    # Every figure here is a statistic: real Teemad only, as `load_ownership`
+    # and `incoming_series` already read (docs/adr/0024 «every statistic starts
+    # from real_data()», 0241 §5). A TEST Teema's entries and closures counted
+    # in Sissekanded and Lõpetatud teemad until r103.
+    visible = Matter.objects.visible_to(person).real_data().values("pk")
 
     all_facts = opinions.opinion_facts(person)
     facts = [fact for fact in all_facts if first <= fact.sent_on <= until]
@@ -945,7 +951,7 @@ def load_series(person: Any, today: date, first: date, until: date) -> SeriesDat
     entries = Series(since=reliable["entries"])
     for moment, matter_id, kind in (
         Entry.objects.visible_to(person)
-        .filter(author=person, occurred_at__gte=window)
+        .filter(author=person, occurred_at__gte=window, matter_id__in=visible)
         .values_list("occurred_at", "matter_id", "kind")
     ):
         day = _day(moment)
