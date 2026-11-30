@@ -549,7 +549,13 @@ its log, recover it by hand: `juristid-nightly-cycle.sh --manual`. Pause it with
 `touch /mnt/user/appdata/juristid-main/nightly/PAUSED` (one step:
 `PAUSED-<step>`). The cycle holds `/tmp/juristid-nightly-cycle.lock` from start to
 end; a release or a restore takes the same lock first and refuses while the
-cycle runs, and the cycle refuses to start under them.
+cycle runs, and the cycle refuses to start under them. A host lock
+(`/tmp/juristid-host-lock`) left by a backup or a Lovable sync that was killed —
+its pid gone and the lock older than 30 minutes, lib.sh `host_lock_is_stale` — is
+taken over by the cycle and logged `STALE host lock taken over (…)` (OPS-07); a
+release's, a restore's, a kit's or a live holder's lock is never taken over and
+still skips the steps. `--plan` prints the host lock's state (`free`, `HELD`,
+`STALE`) without touching it.
 
 **Execution budgets (ADR 0231).** Every in-container step runs under
 `python -m app.core.nightly_bounded`: register watch 68 min, Riigikogu 98 min, the
