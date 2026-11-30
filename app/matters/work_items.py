@@ -1060,9 +1060,11 @@ def active_milestones(user: Any, *, owner: Any = None) -> QuerySet[MatterImporta
     The one base population two readers partition by kind (2026-10-28 audit,
     A-08): :func:`important_deadlines` — the work model's milestones — leaves
     out `INFORMATIONAL_IMPORTANT_DATE_KINDS`, and the calendar's
-    `estimate_events` keeps only those. A clause added here reaches both, so a
-    new rule about which milestones are live cannot leave the *Jõustumised*
-    estimates on the old one. ``owner`` narrows by ``Matter.owner``.
+    `estimate_events` keeps only the commencement estimates among those
+    (`COMMENCEMENT_ESTIMATE_KINDS`; a Riigikogu date is in neither, CODE-09).
+    A clause added here reaches both, so a new rule about which milestones are
+    live cannot leave the *Jõustumised* estimates on the old one.
+    ``owner`` narrows by ``Matter.owner``.
     """
     queryset = MatterImportantDate.objects.visible_to(user).filter(
         status=FactStatus.ACTIVE,

@@ -10353,13 +10353,15 @@ def _rail_removals(request: HttpRequest, matter: Matter) -> dict[str, Any]:
     `remove_record_view`), one from Lovable is listed with where it is changed
     and has no control (`source_ownership`).
     """
-    from app.intelligence.enums import INFORMATIONAL_IMPORTANT_DATE_KINDS, FactStatus
+    from app.intelligence.enums import COMMENCEMENT_ESTIMATE_KINDS, FactStatus
     from app.intelligence.models import MatterImportantDate
 
+    # Commencement estimates only: a Riigikogu date on the Teema is
+    # informational but no expected commencement (docs/adr/0225 §3, CODE-09).
     records = list(
         MatterImportantDate.objects.filter(
             matter=matter,
-            kind__in=INFORMATIONAL_IMPORTANT_DATE_KINDS,
+            kind__in=COMMENCEMENT_ESTIMATE_KINDS,
             status=FactStatus.ACTIVE,
         )
         .visible_to(request.user)

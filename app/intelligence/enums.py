@@ -131,6 +131,26 @@ INFORMATIONAL_IMPORTANT_DATE_KINDS: frozenset[str] = frozenset(
     }
 )
 
+#: The kinds that are a **commencement estimate** — a date a draft plans or a
+#: source estimates for the act coming into force. A strict subset of
+#: `INFORMATIONAL_IMPORTANT_DATE_KINDS`, and the only kinds the commencement
+#: presentations show: the calendar's *Jõustumised* estimates
+#: (`calendar.estimate_events`), the Teema rail's «Muuda» list of expected
+#: commencements (`views._rail_removals`) and the MCP commencement reader's
+#: ``informational`` list (`readers.upcoming_commencements`).
+#:
+#: The parliamentary kinds are informational for *work* purposes but are not
+#: commencements (docs/adr/0225 §3, audit CODE-09): an opinion request, an
+#: amendments deadline or a committee sitting never appears under
+#: *Jõustumised* nor is it served as a planned commencement. The work-model
+#: exclusion keeps reading `INFORMATIONAL_IMPORTANT_DATE_KINDS`.
+COMMENCEMENT_ESTIMATE_KINDS: frozenset[str] = frozenset(
+    {
+        ImportantDateKind.PLANNED_COMMENCEMENT.value,
+        ImportantDateKind.ESTIMATED_COMMENCEMENT.value,
+    }
+)
+
 #: The parliamentary kinds, for the surfaces that show where a date came from.
 PARLIAMENTARY_IMPORTANT_DATE_KINDS: frozenset[str] = frozenset(
     {
