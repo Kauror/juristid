@@ -107,3 +107,14 @@ the owner's decision D9 of the same day is recorded in docs/adr/0146 §8.
    existing key changed.
 
 Reversible by code; no migration, no data change.
+
+## Amendment 2026-11-30 (r104) — an open opinion request is named at closure
+
+Owner decision J-14 (b) of 30.11.2026 (audit FUNA-04). A closure of a Teema whose «Arvamuse tähtaeg» nothing
+has discharged (reader-blind: a recorded request until an answer ends it; a deadline from before requests were
+tracked until any sent opinion or the register's completed `VÄLJA`) is confirmed like live work: the warning
+adds «Vastamata jääb avatud arvamuse küsimine (tähtaeg pp.kk).» after what it already lists, and the deadline
+is part of the digest (§7). Closure still **does not end** the request — it is held with the file and «Ava
+uuesti» carries or ends it (ADR 0131 §12); nothing classifies it as answered. Not on a Teema whose lifecycle
+Lovable owns (`source_ownership.ownership`): Lovable's closures and the TL-02 holds (`juristid_only_work`,
+their counts and digests) are unchanged. MCP has no closing operation, so only the UI paths ask.

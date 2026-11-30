@@ -33,6 +33,17 @@ colleague added, finished or removed after the warning was drawn makes it
 differ, and the closure is refused once more with the renewed warning instead of
 ending work nobody was shown. The digest is a hash of row ids, so it says nothing
 about a restricted record to the person who reads it.
+
+**An open opinion request is named too** (audit FUNA-04, owner decision J-14 of
+30.11.2026, docs/adr/0152 amendment). Closure does not end it — the request is
+held with the file («· teema suletud») and «Ava uuesti» carries it forward or
+ends it (docs/adr/0131 §12) — but it leaves every work queue, so a closure of a
+Teema whose «Arvamuse tähtaeg» nothing has discharged asks once, naming it as
+«avatud arvamuse küsimine (tähtaeg pp.kk)», and its date is part of the digest.
+Never on a Teema whose lifecycle Lovable owns (`source_ownership.ownership`):
+a closure there is Lovable's, and its holds (TL-02, `juristid_only_work`) count
+exactly what they counted before. Nothing here classifies the request as
+answered: it is only shown.
 """
 
 from __future__ import annotations
@@ -40,8 +51,10 @@ from __future__ import annotations
 import hashlib
 import re
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any
 
+from app.core.dates import short_day_month
 from app.core.errors import DomainError
 
 #: Kept word for word for the one case ADR 0146 §8 always asked about.
@@ -51,6 +64,11 @@ LIVE_WORK_LABEL = "Sulge teema ja lõpeta pooleli töö"
 #: What a confirmation is told when the work changed after its warning was drawn.
 #: Put before the renewed warning, which names what is live now.
 LIVE_WORK_CHANGED = "Pooleli töö on pärast hoiatust muutunud — vaata see üle ja kinnita uuesti."
+
+#: The open opinion request, as the closure warning names it (FUNA-04).
+REQUEST_PHRASE = "avatud arvamuse küsimine"
+#: The confirming box when the open request is all the warning names.
+REQUEST_ONLY_LABEL = "Sulge teema vastamata arvamuse küsimisega"
 
 #: A confirmation, as a closing operation receives it. ``True`` only from code
 #: that closes on nobody's interactive behalf, or after the same transaction has
@@ -77,6 +95,10 @@ class LiveWork:
     #: A send in the same save schedules a check that is not a row yet.
     check_to_come: bool = field(default=False, compare=False)
     matter_id: str = field(default="", compare=False)
+    #: The «Arvamuse tähtaeg» of an opinion request nothing has discharged
+    #: (FUNA-04). Not ended by closure — held with the file — but named, and part
+    #: of the digest. Never set on a Teema whose lifecycle Lovable owns.
+    request_deadline: date | None = None
 
     @property
     def digest(self) -> str:
@@ -89,11 +111,27 @@ class LiveWork:
         ]
         if self.check_to_come:
             tokens.append("check:to-come")
+        if self.request_deadline is not None:
+            tokens.append(f"request:{self.request_deadline.isoformat()}")
         return hashlib.sha256("\n".join(tokens).encode()).hexdigest()[:16]
 
     @property
     def is_empty(self) -> bool:
+        return self.ends_nothing and self.request_deadline is None
+
+    @property
+    def ends_nothing(self) -> bool:
+        """No step, plan, check, overview or wait — what closure itself ends."""
         return not (self.current or self.planned or self.checks or self.overviews or self.waits)
+
+    @property
+    def request_sentence(self) -> str:
+        """The open request, said apart: closure holds it rather than ending it."""
+        if self.request_deadline is None:
+            return ""
+        return (
+            f"Vastamata jääb {REQUEST_PHRASE} (tähtaeg {short_day_month(self.request_deadline)})."
+        )
 
     @property
     def checks_only(self) -> bool:
@@ -177,7 +215,47 @@ def live_work_at_closure(
         wait_ids=wait_ids,
         check_to_come=will_check,
         matter_id=str(matter_id),
+        request_deadline=open_request_deadline(matter),
     )
+
+
+def open_request_deadline(matter: Any) -> date | None:
+    """The «Arvamuse tähtaeg» of this Matter's undischarged opinion request, or ``None``.
+
+    **Reader-blind**, like the rest of the count: the rule of
+    `work_items._discharge_exists` without its reader scope — a recorded request
+    (`response_requested_at`) is discharged only by an answer that ends it, a
+    deadline from before requests were tracked also by any ``SENT`` opinion or
+    the register's completed ``VÄLJA``. ``None`` on a Teema whose lifecycle
+    Lovable owns now: its closure and its holds are Lovable's (TL-02).
+    """
+    from app.legacy_import.current_state import CurrentRegisterState, RegisterCurrency
+    from app.legacy_import.register_semantics import OPINION_WORK_COMPLETE_STATES
+    from app.matters.models import Matter
+    from app.matters.source_ownership import ownership
+    from app.submissions.enums import SubmissionStatus
+    from app.submissions.models import Submission
+
+    if not isinstance(matter, Matter):
+        found = Matter.objects.filter(pk=matter).first()
+        if found is None:
+            return None
+        matter = found
+    deadline = matter.response_deadline
+    if deadline is None:
+        return None
+    if matter.response_requested_at is None and (
+        Submission.objects.filter(matter_id=matter.pk, status=SubmissionStatus.SENT).exists()
+        or CurrentRegisterState.objects.filter(
+            matter_id=matter.pk,
+            currency=RegisterCurrency.CURRENT,
+            opinion_sent_state__in=OPINION_WORK_COMPLETE_STATES,
+        ).exists()
+    ):
+        return None
+    if ownership(matter).active:
+        return None
+    return deadline
 
 
 def _ids(queryset: Any) -> tuple[str, ...]:
@@ -206,13 +284,18 @@ def closure_warning(work: LiveWork) -> tuple[str, str] | None:
 
     if work.is_empty:
         return None
+    request = work.request_sentence
+    if work.ends_nothing:
+        return request, REQUEST_ONLY_LABEL
     if work.checks_only:
-        return FOLLOW_UP_CLOSURE_WARNING, CHECKS_ONLY_LABEL
-    return (
-        f"Teema sulgemisel lõpetatakse ka pooleli töö: {_joined(work.phrases())}. "
-        "Kui midagi neist tuleb jätkata, vii see enne sulgemist teisele, seotud teemale.",
-        LIVE_WORK_LABEL,
-    )
+        message, label = FOLLOW_UP_CLOSURE_WARNING, CHECKS_ONLY_LABEL
+    else:
+        message, label = (
+            f"Teema sulgemisel lõpetatakse ka pooleli töö: {_joined(work.phrases())}. "
+            "Kui midagi neist tuleb jätkata, vii see enne sulgemist teisele, seotud teemale.",
+            LIVE_WORK_LABEL,
+        )
+    return (f"{message} {request}" if request else message), label
 
 
 # ---------------------------------------------------------------------------
@@ -251,7 +334,7 @@ def juristid_only_work(matter: Any, *, work: LiveWork | None = None) -> LiveWork
 
     if work is None:
         work = live_work_at_closure(matter)
-    if not work.current:
+    if not work.current and work.request_deadline is None:
         return work
     lovables = {
         str(pk)
@@ -267,6 +350,7 @@ def juristid_only_work(matter: Any, *, work: LiveWork | None = None) -> LiveWork
         checks=work.checks,
         overviews=work.overviews,
         waits=work.waits,
+        # Never the opinion request (FUNA-04): it holds no closure from Lovable.
         action_ids=tuple(pk for pk in work.action_ids if pk not in lovables),
         overview_ids=work.overview_ids,
         wait_ids=work.wait_ids,
