@@ -135,8 +135,9 @@ bytes in OneNote itself are all correct states of the record
     </p>
     <div class="notyet">
       <dl>
-        {% for key, reason in deferred %}
-          <dt class="mono">{{ key }}</dt>
+        {% for name, key, reason in deferred %}
+          {# The Estonian name is the heading; the key is only a muted code beside it (UX-06). #}
+          <dt>{{ name }} <code class="muted">{{ key }}</code></dt>
           <dd>{{ reason }}</dd>
         {% endfor %}
       </dl>

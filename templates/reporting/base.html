@@ -35,15 +35,16 @@ item rather than another tab on the dashboard (Stage-2E brief 6).
 
   {# The tab strip sits right under the heading on every Statistika page, as on Ülevaade (owner, 2026-11-17); the page's own period and filter controls follow it. #}
   <nav class="tabs" aria-label="Statistika vaated">
-    {% for key, label, route in tabs %}
+    {% for tab in tab_links %}
       {% comment %}
         The tab carries the whole filter state, not only the period. Changing
         tab while silently dropping the owner filter would show a different
-        population under an unchanged chip strip.
+        population under an unchanged chip strip. Ülevaade gets the same
+        period in its own words (`views.tab_links`, UX-15).
       {% endcomment %}
-      <a class="tabs__tab {% if active_tab == key %}is-active{% endif %}"
-         {% if active_tab == key %}aria-current="page"{% endif %}
-         href="{% url route %}?{{ filter_query }}">{{ label }}</a>
+      <a class="tabs__tab {% if tab.active %}is-active{% endif %}"
+         {% if tab.active %}aria-current="page"{% endif %}
+         href="{{ tab.url }}">{{ tab.label }}</a>
     {% endfor %}
   </nav>
 

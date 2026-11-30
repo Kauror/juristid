@@ -32,7 +32,7 @@ defend (Stage-2E brief 58, 78).
             <h3 class="chart__title" id="def-{{ definition.key }}-heading">
               {{ definition.label_et }}
             </h3>
-            <span class="muted mono">{{ definition.qualified_key }}</span>
+            <code class="muted">{{ definition.qualified_key }}</code>
           </div>
           <div class="definition__body">
             {% include "reporting/_definition.html" with definition=definition result=None %}
@@ -46,8 +46,9 @@ defend (Stage-2E brief 58, 78).
     <h2 class="sectionlabel" id="edasilykatud-heading">Teadlikult mõõtmata</h2>
     <div class="notyet">
       <dl>
-        {% for key, reason in deferred %}
-          <dt class="mono">{{ key }}</dt>
+        {% for name, key, reason in deferred %}
+          {# The Estonian name is the heading; the key is only a muted code beside it (UX-06). #}
+          <dt>{{ name }} <code class="muted">{{ key }}</code></dt>
           <dd>{{ reason }}</dd>
         {% endfor %}
       </dl>
