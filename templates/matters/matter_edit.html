@@ -379,7 +379,7 @@
   <div class="dangerzone">
     <h2 class="dangerzone__title">Teema kustutamine</h2>
     {% if not deletion_offered %}
-      <details class="dangerzone__why" id="kustutamise-pohjused">
+      <details id="kustutamise-pohjused">
         <summary class="dangerzone__help">Seda teemat ei saa kustutada. Miks?</summary>
         <div hx-get="{% url 'matters:matter_deletion_reasons' pk=matter.pk %}"
              hx-trigger="toggle once from:#kustutamise-pohjused"
