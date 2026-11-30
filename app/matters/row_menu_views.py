@@ -36,7 +36,7 @@ import re
 from typing import Any
 
 from django.contrib.auth.decorators import login_required
-from django.http import Http404, HttpRequest, HttpResponse
+from django.http import Http404, HttpRequest, HttpResponse, HttpResponseNotAllowed
 from django.shortcuts import render
 from django.utils import timezone
 from django.views.decorators.http import require_safe
@@ -73,9 +73,15 @@ def _private(response: HttpResponse) -> HttpResponse:
 
 @login_required
 @business_write_required
-@require_safe
 def shift_form(request: HttpRequest, pk: Any, action_id: Any) -> HttpResponse:
-    """The «Nihuta kuupäeva» form for one step, as the row or calendar drew it."""
+    """The «Nihuta kuupäeva» form for one step, as the row or calendar drew it.
+
+    The Teema and the step are resolved **before** the method is refused, so a
+    step of another Teema is the same quiet 404 on every verb — never a 405
+    that would say the pair exists (the cross-Matter rule,
+    tests/test_secres_b_cross_matter_ids.py). A right pair answers anything but
+    GET or HEAD with 405, as `require_safe` would.
+    """
     matter = Matter.objects.visible_to(request.user).filter(pk=pk).first()
     if matter is None:
         raise Http404("Teemat ei leitud.")
@@ -94,6 +100,8 @@ def shift_form(request: HttpRequest, pk: Any, action_id: Any) -> HttpResponse:
     item = action_item(action, timezone.localdate())
     if not item.is_date_shiftable:
         raise Http404("Tegevust ei leitud.")
+    if request.method not in ("GET", "HEAD"):
+        return HttpResponseNotAllowed(["GET", "HEAD"])
     return _private(
         render(
             request,
