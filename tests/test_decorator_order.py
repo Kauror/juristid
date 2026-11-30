@@ -27,7 +27,13 @@ APP_ROOT = pathlib.Path(__file__).resolve().parent.parent / "app"
 
 # Decorators that answer a disallowed verb with 405.
 METHOD_RESTRICTIONS = frozenset(
-    {"require_http_methods", "require_GET", "require_POST", "require_safe"}
+    {
+        "require_http_methods",
+        "require_GET",
+        "require_POST",
+        "require_safe",
+        "require_http_methods_once_found",
+    }
 )
 
 # Guards whose refusal (a 404) must be the answer whatever verb is tried.
@@ -244,6 +250,36 @@ def test_the_method_walk_reads_each_declaration():
     assert declared_methods(require_safe(login_required(view))) == ["GET", "HEAD"]
     assert declared_methods(login_required(require_POST(view))) == ["POST"]
     assert declared_methods(require_GET(view)) == ["GET"]
+
+
+def test_the_walk_reads_a_declaration_that_answers_after_the_lookup():
+    """`require_http_methods_once_found` (the «Nihuta kuupäeva» fragment, PK-12)
+    declares its verbs like `require_safe` does, and enforces them — but only
+    once the ids are found, so an unknown pair is a 404 on every verb."""
+    from django.contrib.auth.decorators import login_required
+    from django.http import Http404, HttpResponse
+    from django.test import RequestFactory
+
+    from app.core.decorators import require_http_methods_once_found
+
+    def lookup(request, pk):
+        if pk != "found":
+            raise Http404("Ei leitud.")
+        return pk
+
+    def view(request, found):
+        return HttpResponse(found)
+
+    wrapped = require_http_methods_once_found(["GET", "HEAD"], lookup)(view)
+    assert declared_methods(login_required(wrapped)) == ["GET", "HEAD"]
+
+    requests = RequestFactory()
+    assert wrapped(requests.get("/"), pk="found").content == b"found"
+    refused = wrapped(requests.post("/"), pk="found")
+    assert refused.status_code == 405 and refused["Allow"] == "GET, HEAD"
+    for make in (requests.get, requests.post, requests.options):
+        with pytest.raises(Http404):
+            wrapped(make("/"), pk="other")
 
 
 def _safe_only_routes() -> list[tuple[str, object]]:

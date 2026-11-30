@@ -36,14 +36,14 @@ import re
 from typing import Any
 
 from django.contrib.auth.decorators import login_required
-from django.http import Http404, HttpRequest, HttpResponse, HttpResponseNotAllowed
+from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
 from django.views.decorators.http import require_safe
 
-from app.core.decorators import business_write_required
+from app.core.decorators import business_write_required, require_http_methods_once_found
 from app.matters.models import Matter
-from app.matters.work_items import action_item
+from app.matters.work_items import WorkItem, action_item
 from app.workflow.enums import ActionStatus
 from app.workflow.models import NextAction
 
@@ -71,16 +71,11 @@ def _private(response: HttpResponse) -> HttpResponse:
     return response
 
 
-@login_required
-@business_write_required
-def shift_form(request: HttpRequest, pk: Any, action_id: Any) -> HttpResponse:
-    """The «Nihuta kuupäeva» form for one step, as the row or calendar drew it.
+def _shiftable_item(request: HttpRequest, pk: Any, action_id: Any) -> WorkItem:
+    """The step the «Nihuta kuupäeva» form is for, or a 404.
 
-    The Teema and the step are resolved **before** the method is refused, so a
-    step of another Teema is the same quiet 404 on every verb — never a 405
-    that would say the pair exists (the cross-Matter rule,
-    tests/test_secres_b_cross_matter_ids.py). A right pair answers anything but
-    GET or HEAD with 405, as `require_safe` would.
+    A Teema they may see, a step of *that* Teema they may see that is still
+    current or planned, and one the row model calls shiftable.
     """
     matter = Matter.objects.visible_to(request.user).filter(pk=pk).first()
     if matter is None:
@@ -100,8 +95,22 @@ def shift_form(request: HttpRequest, pk: Any, action_id: Any) -> HttpResponse:
     item = action_item(action, timezone.localdate())
     if not item.is_date_shiftable:
         raise Http404("Tegevust ei leitud.")
-    if request.method not in ("GET", "HEAD"):
-        return HttpResponseNotAllowed(["GET", "HEAD"])
+    return item
+
+
+@login_required
+@business_write_required
+@require_http_methods_once_found(["GET", "HEAD"], _shiftable_item)
+def shift_form(request: HttpRequest, item: WorkItem) -> HttpResponse:
+    """The «Nihuta kuupäeva» form for one step, as the row or calendar drew it.
+
+    The Teema and the step are resolved **before** the method is refused
+    (`require_http_methods_once_found`), so a step of another Teema is the same
+    quiet 404 on every verb — never a 405 that would say the pair exists (the
+    cross-Matter rule, tests/test_secres_b_cross_matter_ids.py). A right pair
+    answers anything but GET or HEAD with 405, as `require_safe` would, and the
+    route walk (tests/test_decorator_order.py) reads that declaration.
+    """
     return _private(
         render(
             request,
