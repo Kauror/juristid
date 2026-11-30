@@ -1021,8 +1021,24 @@ TEXT_TOKENS = (
 )
 
 
+def _may_read_development_tooling(user: Any) -> bool:
+    """The Arendusseis rule: the department head or the technical administrator."""
+    from app.legacy_import.opinion_access import may_use_opinion_queue
+
+    return is_department_head(user) or may_use_opinion_queue(user)
+
+
 @login_required
 def design_tokens(request: HttpRequest) -> HttpResponse:
+    """The design tokens' swatches — a design aid, not a product screen.
+
+    Linked from nowhere. On a development server (`DEBUG`) it opens for every
+    signed-in reader, as it always has; in a deployment only for the readers
+    Arendusseis opens for, and 404 for everybody else, the convention of every
+    other restricted surface (audit r99 INV-06).
+    """
+    if not (settings.DEBUG or _may_read_development_tooling(request.user)):
+        raise Http404("Disainisüsteemi leht on arenduse töövahend.")
     return render(
         request,
         "core/design_tokens.html",
@@ -1045,9 +1061,7 @@ def development_status(request: HttpRequest) -> HttpResponse:
     other restricted surface in this application follows: a 403 would confirm
     the page is there and that somebody else may read it.
     """
-    from app.legacy_import.opinion_access import may_use_opinion_queue
-
-    if not (is_department_head(request.user) or may_use_opinion_queue(request.user)):
+    if not _may_read_development_tooling(request.user):
         raise Http404("Arendusseis on halduse töövahend.")
 
     return render(
