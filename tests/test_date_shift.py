@@ -472,7 +472,11 @@ def test_minu_asjad_offers_it_only_on_eligible_rows(client, specialist):
     assert not _row_menu_offers(body, "Ootan ministeeriumi vastust")
     # One work row offers it (the calendar's popovers repeat the same step).
     assert body.count('class="rowmenu__shift"') == 1
-    assert "+1 nädal" in body and "Muuda täpsemalt" in body
+    # PERF-04 / UX-16: the form itself is fetched when the menu opens
+    # (tests/test_row_menu_forms.py); the page carries its slot and the
+    # no-script way to the full `Muuda`.
+    assert "matters:shift_action_date_form" not in body
+    assert "/nihuta/vorm/?tagasi=" in body and "Muuda täpsemalt" in body
 
 
 def test_the_work_item_rule_matches_the_service(specialist, normal_matter):
@@ -522,4 +526,6 @@ def test_the_calendar_offers_it_for_an_eligible_step_and_never_for_a_commencemen
     assert "Nihuta kuupäeva" in body[work_item:commencement]
     after = body[commencement : body.index("</li>", commencement)]
     assert "Nihuta kuupäeva" not in after
-    assert 'name="tagasi" value="/minu-asjad/"' in body
+    # PERF-04: the calendar's fold fetches its form, sending this page's address
+    # along as the form's `tagasi` (tests/test_row_menu_forms.py).
+    assert "/nihuta/vorm/?tagasi=/minu-asjad/" in body
