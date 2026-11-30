@@ -21,7 +21,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
-from app.ai_usage import report
+from app.ai_usage import ecb, report
 from app.ai_usage.models import AiAttempt, Outcome, Service
 from app.core.csv_safety import csv_safe_row
 from app.haldus.views import _context, _require
@@ -199,6 +199,9 @@ def ai_usage(request: HttpRequest) -> HttpResponse:
             today=day,
             month=month,
             rates=report.rate_states(book, today),
+            # J-12 option C: the last automatic (or operator-run) ECB rate retrieval.
+            ecb_attempt=ecb.last_attempt(),
+            ecb_enabled=ecb.enabled(),
             month_cost=(
                 "Arvestus pole alanud (kulu teadmata, mitte null)"
                 if month.ledger_empty

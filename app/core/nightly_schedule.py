@@ -22,12 +22,15 @@ release lock before every step, 20 for the Lovable runner's lock):
   10 minutes for what the limit does not cover (start-up, the last answer's
   processing, a name lookup, the ledger lock's own 30-second limit);
 * ``register-sweep``: 6 h — after the Riigikogu step (5 h), one lock wait (20 min)
-  and the sweep (≈ 1 min; 40 min allowed).
+  and the sweep (≈ 1 min; 40 min allowed);
+* ``ecb-fx``: 2 h — its own lane beside the other two (ADR 0236 amendment
+  30.11.2026): after the later of 01:00 and Lovable's end (at most 1 h 30), one lock
+  wait (20 min) and the ECB rate (two small files, ≈ seconds; 10 min allowed).
 
 Each in-container step also has a hard **execution budget** (`EXECUTION_BUDGET`,
 ADR 0231), enforced inside the container by `app.core.nightly_bounded`: register
 watch 68 min, Riigikogu 98 min (its own 90-minute limit inside), the sweep and the
-agenda 38 min each. At the budget less `GRACE` every register call and model
+agenda 38 min each, the ECB rate 8 min. At the budget less `GRACE` every register call and model
 request stops (the run closes as partial); at the budget the step's process group
 is terminated and verified gone. A budget plus the termination's own bound
 (`TERMINATION`: 30 s to SIGKILL, up to 60 s to vanish) fits inside the step's
@@ -66,6 +69,7 @@ FINISH_BY: dict[str, dt.timedelta] = {
     "register-watch": dt.timedelta(hours=3),
     "riigikogu": dt.timedelta(hours=5),
     "register-sweep": dt.timedelta(hours=6),
+    "ecb-fx": dt.timedelta(hours=2),
 }
 #: Each in-container step's hard execution budget (the cycle script's `step_budget`,
 #: ADR 0231), and the soft deadline's lead: every external call stops `GRACE`
@@ -75,17 +79,19 @@ EXECUTION_BUDGET: dict[str, dt.timedelta] = {
     "riigikogu": dt.timedelta(minutes=98),
     "register-sweep": dt.timedelta(minutes=38),
     "government-agenda": dt.timedelta(minutes=38),
+    "ecb-fx": dt.timedelta(minutes=8),
 }
 GRACE = dt.timedelta(minutes=5)
 #: SIGTERM → SIGKILL (30 s) and the SIGKILLed group's time to vanish (60 s).
 TERMINATION = dt.timedelta(seconds=90)
 #: What each step is allowed after the lanes may start, inside its finish-by: the
-#: watch 1 h 10, Riigikogu 1 h 40, the sweep and the agenda 40 min.
+#: watch 1 h 10, Riigikogu 1 h 40, the sweep and the agenda 40 min, the ECB rate 10 min.
 STEP_ALLOWANCE: dict[str, dt.timedelta] = {
     "register-watch": dt.timedelta(hours=1, minutes=10),
     "riigikogu": dt.timedelta(hours=1, minutes=40),
     "register-sweep": dt.timedelta(minutes=40),
     "government-agenda": dt.timedelta(minutes=40),
+    "ecb-fx": dt.timedelta(minutes=10),
 }
 
 #: The whole cycle: a cycle started longer ago than this and not completed was

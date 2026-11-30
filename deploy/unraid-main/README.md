@@ -595,24 +595,51 @@ synchronisation run left RUNNING by a killed process is named by `production_sta
 which holds the run lock — only when that lock is free and the row is over six hours
 old; it never blocks `lovable_parity --fresh` (which checks the lock, not the status).
 
-### AI kasutus: entering a verified exchange rate (ADR 0236)
+### AI kasutus: the exchange rate (ADR 0236, amendment 30.11.2026)
 
-Prices in USD are converted with a stored ECB reference rate. A rate more than five
-days older than the day it prices makes that day's estimate «ligikaudu» (an estimate,
-not a lower bound), so the month never reads complete. Haldus → AI kasutus →
-«Arvestuse seis» shows the newest rate and the first day it counts as old. Enter a new
-rate from the ECB reference-rate page (the figure is units per 1 EUR, the date is the
-ECB publication date); the command refuses a different value for a date that already
-has one and never rewrites history:
+Prices in USD are converted with a stored ECB reference rate (units of USD per 1 EUR, as the ECB
+publishes it). A rate more than five days older than the day it prices makes that day's estimate
+«ligikaudu» (an estimate, not a lower bound), so the month never reads complete. Haldus → AI
+kasutus → «Arvestuse seis» shows the newest rate, the first day it counts as old, and the last
+automatic retrieval with its reason.
+
+**Nightly (owner decision J-12, option C).** The nightly cycle's `ecb-fx` step runs
+`manage.py fetch_ecb_rates --outcome-json` in `juristid-main-web` (its own lane, budget 8 min,
+log `$APPDATA/ecb-fx.log`). It reads only
+`https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml` (and, after missed publication
+days, `eurofxref-hist-90d.xml`), stores new dates insert-only with the ECB's own date, and never
+modifies a stored rate. Weekends and holidays store nothing and are not errors. Source down or a
+refused answer: nothing stored, the step is FAILED in the night's row, every other step runs as
+usual. A stored rate that differs from the ECB's: refused, the step is PARTIAL — check which figure
+is right; this step never corrects a stored rate (rates are never rewritten; a correction is a
+separate, reviewed database change). Egress: the web container already reaches the registers
+(`internal` bridge network, not `internal: true`); nothing to open. Switch off with
+`JURISTID_AI_FX_FETCH=0` in the web service's environment (the step then reads «skipped on
+purpose»); pause one night with `touch $APPDATA/nightly/PAUSED-ecb-fx`.
+
+**Host kit.** The step exists only once `scripts/deploy/juristid-nightly-cycle.sh` of the same
+release is installed on the host (the cycle runs the repository copy under
+`/mnt/user/appdata/juristid-main/repo`). Check with
+`bash $APPDATA/repo/scripts/deploy/juristid-nightly-cycle.sh --plan` — the step list must end with
+`ecb-fx`. Until then nothing fetches automatically and the application does not count the step as
+missing.
+
+**By hand.** The same retrieval, any time (prints what it stored or why not; exit 1 if nothing
+could be read):
+
+```bash
+docker compose -p juristid-main -f deploy/unraid-main/compose.yml exec -T web python manage.py fetch_ecb_rates
+```
+
+Or enter a verified rate yourself from the ECB reference-rate page (the figure is units per 1 EUR,
+the date is the ECB publication date); the command refuses a different value for a date that
+already has one and never rewrites history:
 
 ```bash
 docker compose -p juristid-main -f deploy/unraid-main/compose.yml exec -T web   python manage.py set_ai_price --currency USD --fx-per-eur 1.0957 --fx-date 2026-11-27   --fx-source https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/eurofxref-graph-usd.en.html
 ```
 
-The figures above are the rate already stored (a repeat prints `rate already present`);
-use the day's own. How often to do this — or whether to fetch it automatically — is
-an owner decision still open (audit r99 INTB-04); until it is taken, a rate older than
-five days is shown as old, never hidden.
+The figures above are the rate already stored (a repeat prints `rate already present`).
 
 ## Recurring operations — refreshing the register
 
