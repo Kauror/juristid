@@ -178,6 +178,16 @@ else:
         "PORT": env("POSTGRES_PORT", "5432"),
     }
 _database["CONN_MAX_AGE"] = env_int("DJANGO_DB_CONN_MAX_AGE", 60)
+# A kept connection is asked `SELECT 1` before its first use in each request,
+# and in each worker turn (app/core/db_health.py), and replaced if PostgreSQL
+# no longer answers on it. Without it a database restart — the weekly Unraid
+# appdata backup, a release — cost every process one failure on the dead
+# socket it was still holding: one failed turn per long-running worker and one
+# 500 per gunicorn worker, each a traceback the daily monitor counts (r104;
+# `_worklogs/r103/backup-interference` §4). The probe runs only when a
+# connection is *reused*, never right after connecting, bypasses Django's
+# cursor wrapper (so no query budget counts it) and is one local round trip.
+_database["CONN_HEALTH_CHECKS"] = True
 _database["OPTIONS"] = {"sslmode": env("POSTGRES_SSLMODE", "prefer")}
 
 # -- process role: the read-only MCP server (docs/adr/0185 §1) ---------------
