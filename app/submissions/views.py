@@ -50,6 +50,7 @@ from app.submissions.services import (
     select_final_evidence_on_open_matter,
     set_submission_tags,
     set_submission_website_overviews,
+    void_mistaken_registration,
     withdraw_submission,
 )
 
@@ -323,6 +324,32 @@ def withdraw(request: HttpRequest, pk: Any) -> HttpResponse:
             reverse("matters:matter_detail", kwargs={"pk": submission.matter_id})
             + f"#koja-arvamus-{submission.pk}-sisu"
         )
+    return _back(submission)
+
+
+@login_required
+@business_write_required
+@require_http_methods(["POST"])
+def void_registration(request: HttpRequest, pk: Any) -> HttpResponse:
+    """«Registreeriti ekslikult» — beside `Võta tagasi`, the same two places.
+
+    The audited correction of a send recorded by mistake (owner decision J-05,
+    r104): `void_mistaken_registration` and nothing else — the status, the
+    required reason and its `SUBMISSION_REGISTRATION_VOIDED` row. The
+    opinion leaves every count and list; the correction stays in `Teema käik`.
+    """
+    submission = _visible_submission(request, pk)
+    try:
+        void_mistaken_registration(
+            submission=submission, actor=request.user, reason=request.POST.get("reason", "")
+        )
+        messages.success(
+            request, "Arvamus on märgitud ekslikult registreerituks ega lähe enam arvesse."
+        )
+    except DomainError as error:
+        messages.error(request, str(error))
+    if request.POST.get("tagasi") == "teema":
+        return redirect(reverse("matters:matter_detail", kwargs={"pk": submission.matter_id}))
     return _back(submission)
 
 

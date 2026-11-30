@@ -712,6 +712,67 @@ def withdraw_submission(
     return submission
 
 
+VOID_NEEDS_A_REASON = "Kirjuta, miks see arvamus registreeriti ekslikult."
+VOID_ONLY_A_RECORDED_SEND = "Ekslikuks saab märkida ainult saadetuks registreeritud arvamuse."
+
+
+@transaction.atomic
+def void_mistaken_registration(
+    *, submission: Submission, actor: Any = None, reason: str = ""
+) -> Submission:
+    """«Registreeriti ekslikult» — an audited correction of a send that never was.
+
+    Owner decision J-05 (30.11.2026): a `Koja arvamus` registered by mistake —
+    the letter did not go, or it is a second record of one already registered —
+    is corrected by **an explicit correction record**, never by erasing the
+    event. Unlike a withdrawal (the letter went, so it stays counted on its
+    day, docs/adr/0214 §6), this one leaves every «saadetud arvamused» count and
+    every list of registered opinions: the status `REGISTERED_IN_ERROR` is not
+    «historically sent» (`SubmissionQuerySet.historically_sent`), and the one
+    reader (`reporting.opinions.opinion_facts`) reads only that.
+
+    **What stays:** the `SUBMISSION_SENT` row, the file and its evidence, and
+    the new `SUBMISSION_REGISTRATION_VOIDED` row with the actor, the time and
+    the required reason, read back as its own line in `Teema käik`. A request
+    the opinion answered reads «vajab ülevaatamist» afterwards, as after a
+    withdrawal (`response_deadlines.ended_deadlines`).
+
+    Decided on the locked rows in the order `withdraw_submission` takes. From
+    `SENT` or `WITHDRAWN` (a withdrawn letter may also turn out never to have
+    gone); a draft has no send to correct. Not reversible from the interface:
+    a mistaken correction is re-registered, which is a send of its own.
+    """
+    reason = (reason or "").strip()
+    if not reason:
+        raise DomainError(VOID_NEEDS_A_REASON)
+    matter = lock_matter_for_evidence_integrity(submission.matter_id)
+    submission = lock_submission_for_evidence_integrity(submission.pk)
+    if submission.status not in {SubmissionStatus.SENT, SubmissionStatus.WITHDRAWN}:
+        raise DomainError(VOID_ONLY_A_RECORDED_SEND)
+    previous = submission.status
+    submission.status = SubmissionStatus.REGISTERED_IN_ERROR
+    submission.save(update_fields=["status", "updated_at"])
+    record_change_event(
+        event_type=ChangeEventType.SUBMISSION_REGISTRATION_VOIDED,
+        matter=matter,
+        actor=actor,
+        obj=submission,
+        summary=submission.title[:200],
+        payload={
+            "reason": reason[:500],
+            "previous_status": previous,
+            "sent_on": timezone.localdate(submission.sent_at).isoformat()
+            if submission.sent_at
+            else None,
+        },
+    )
+    from app.workflow.follow_ups import cancel_checks_of_submission
+    from app.workflow.step_markers import WITHDRAWN_OPINION
+
+    cancel_checks_of_submission(submission=submission, actor=actor, reason=WITHDRAWN_OPINION)
+    return submission
+
+
 @transaction.atomic
 def supersede_submission(*, submission: Submission, actor: Any = None) -> Submission:
     # The Matter, then the submission, decided on the locked row — the order

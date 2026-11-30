@@ -72,6 +72,7 @@ TIMELINE_EVENT_TYPES: tuple[str, ...] = (
     ChangeEventType.NEXT_ACTION_SET,
     ChangeEventType.NEXT_ACTION_COMPLETED,
     ChangeEventType.SUBMISSION_WITHDRAWN,
+    ChangeEventType.SUBMISSION_REGISTRATION_VOIDED,
     ChangeEventType.EVIDENCE_VERSION_ADDED,
     ChangeEventType.MATTER_CLOSED,
     ChangeEventType.MATTER_REOPENED,
@@ -246,6 +247,7 @@ MILESTONE_EVENT_TYPES: frozenset[str] = frozenset(
         ChangeEventType.MATTER_CREATED,
         ChangeEventType.MATTER_STAGE_CHANGED,
         ChangeEventType.SUBMISSION_WITHDRAWN,
+        ChangeEventType.SUBMISSION_REGISTRATION_VOIDED,
         ChangeEventType.MATTER_CLOSED,
         ChangeEventType.MATTER_REOPENED,
     }
@@ -1176,7 +1178,12 @@ def _milestone_for_event(event: ChangeEvent) -> ChronologyMilestone:
     # recorded none and draw no line.
     reason = ""
     note_label = WITHDRAWAL_REASON_LABEL
-    if event.event_type == ChangeEventType.SUBMISSION_WITHDRAWN:
+    if event.event_type in (
+        ChangeEventType.SUBMISSION_WITHDRAWN,
+        ChangeEventType.SUBMISSION_REGISTRATION_VOIDED,
+    ):
+        # The audited correction of a mistaken registration says why the same
+        # way (owner decision J-05, r104).
         reason = str((event.payload or {}).get("reason") or "").strip()
     elif event.event_type == ChangeEventType.MATTER_CLOSED:
         # **Why Koda finished, and what the person said happened**

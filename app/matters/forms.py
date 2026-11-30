@@ -39,6 +39,7 @@ from app.matters.enums import (
     ExternalPositionProvenance,
     MatterDataClass,
     ProceduralLinkKind,
+    ResponseAnswerKind,
     ResponseDeadlineChange,
     ResponseDeadlineOutcome,
     WebsiteOverviewKind,
@@ -8675,6 +8676,13 @@ class ResponseDeadlineForm(forms.Form):
     )
     previous_submission = forms.ModelChoiceField(queryset=Matter.objects.none(), required=False)
     previous_note = forms.CharField(required=False, max_length=2000)
+    #: How and when a request answered without a named opinion was answered
+    #: (owner decision J-05 / FUNB-01); required by the service only for that
+    #: ending (`response_deadlines._answer_detail`).
+    previous_answer_kind = forms.ChoiceField(
+        choices=[("", ""), *ResponseAnswerKind.choices], required=False
+    )
+    previous_answered_on = EstonianDateField(required=False)
 
     def __init__(self, *args: Any, submissions: Any = (), **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)

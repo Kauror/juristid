@@ -252,6 +252,7 @@ anything changed.
           {% endcomment %}
           {% if submission.is_sent %}
             {% include "submissions/partials/withdraw_confirm.html" with submission=submission withdraw_back="teema" %}
+            {% include "submissions/partials/void_registration_confirm.html" with submission=submission withdraw_back="teema" %}
           {% endif %}
         {% endif %}
         </div>

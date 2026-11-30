@@ -305,6 +305,16 @@ def _sent_on(letter: PostipoissLetter) -> datetime.date | None:
 
 
 def _same_act(matter: Any, sent_on: datetime.date) -> Any:
+    """The sent opinion on this Teema this letter is, if one lies within seven days.
+
+    **Never a «märkusteta» answer** (owner decision J-05 / audit FUNB-07, r104):
+    an official «no comments» reply is a send but not an opinion
+    (`NOT_AN_OPINION_KINDS`, docs/adr/0174 §4), so a letter joined to one wrote
+    no opinion of its own and the sent-opinion reader counted 0 where Koda sent
+    1. Such a letter now registers its own `Submission`. Letters already joined
+    stay as they are; nothing is re-imported.
+    """
+    from app.submissions.enums import NOT_AN_OPINION_KINDS
     from app.submissions.models import Submission
 
     window = datetime.timedelta(days=SAME_ACT_DAYS)
@@ -313,6 +323,7 @@ def _same_act(matter: Any, sent_on: datetime.date) -> Any:
     return (
         Submission.objects.filter(matter=matter, sent_at__range=(low, high))
         .historically_sent()
+        .exclude(kind__in=NOT_AN_OPINION_KINDS)
         .order_by("sent_at")
         .first()
     )

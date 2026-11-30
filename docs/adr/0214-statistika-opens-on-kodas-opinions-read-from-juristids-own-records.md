@@ -206,3 +206,49 @@ What counts (note-only answers, answered-then-registered, the Postipoiss join) a
 opinion is on Osakond and Minu asjad (current owner, §4 and ADR 0223 §9, vs the sender) are
 unchanged and left to the owner (`_worklogs/overnight-2026-11-29-30/decisions/J-05.md`,
 `J-04.md`).
+
+## Amendment 2026-11-30 (r104, owner decisions J-04 and J-05 approved 30.11.2026)
+
+Owner policy: `_worklogs/r103/OWNER-DECISIONS.md` J-04 option A, J-05 FUNB-01 alternative 2,
+FUNB-03 alternative 3, FUNB-07 alternative 2, and an audited correction of a mistaken
+registration. Every figure still reads `opinion_facts` and nothing else (§6). No retrospective
+correction and no re-import: each rule governs what is recorded from r104 on.
+
+1. **§2–§3, source 2 — a note-only «Vastatud» says how and when (FUNB-01).** Ending a request
+   «Vastatud» without naming a sent `Koja arvamus` asks «Kuidas vastati» (kirjalikult ·
+   suuliselt) and «Millal vastus läks» (default today, never in the future). Stored on
+   `MatterResponseDeadline.answer_kind` / `answered_on` (migration `matters 0054`, additive,
+   `db_default=''` so code without the columns still inserts). A **written** answer is a sent
+   opinion dated `answered_on`; an **oral** one (meeting, call, hearing) ends the request, reads
+   «Vastatud suuliselt» in its history and is **not** an opinion. A row with neither (written
+   before r104, or by the synchronisation, an importer or an API caller that does not ask) keeps
+   this ADR's original rule: the ending day. Production had 0 such rows on 29.11.
+2. **One answer, one opinion (FUNB-03).** `+ Koja arvamus` offers each request on the Teema
+   ended «Vastatud» without a document (not oral, not the synchronisation's) as «See arvamus oli
+   vastus tähtajale …». Ticked, the request names the new submission
+   (`response_deadlines.link_answer_to_opinion`, `RESPONSE_DEADLINE_ANSWER_LINKED` event), so
+   source 2 drops it and source 1 carries its deadline: one fact. The two records must lie within
+   seven days (§ADR 0216 §5's window) or the link is refused; nothing is linked by date alone.
+   An unticked pair stays two opinions.
+3. **A Postipoiss letter never joins a «märkusteta» answer (FUNB-07).**
+   `legacy_import.postipoiss._same_act` ignores `NOT_AN_OPINION_KINDS`, so such a letter
+   registers its own `Submission`. Letters joined before r104 stay joined.
+4. **§6 — an audited correction removes a mistaken registration.** A withdrawal still keeps a
+   letter counted on its day. A registration that was wrong (the letter did not go, or it is a
+   second record of one already registered) is corrected with «Registreeriti ekslikult»
+   (`submissions.services.void_mistaken_registration`): status `IN_ERROR`
+   («Registreeriti ekslikult», not historically sent, so out of every count and list), a required
+   reason, and a `SUBMISSION_REGISTRATION_VOIDED` event with actor, time, reason and the previous
+   status, drawn as its own line in `Teema käik`. The `SUBMISSION_SENT` event, the file and its
+   evidence stay. Migrations `submissions 0012` and `audit 0044` change choices only (no SQL).
+5. **Labels (FUNB-02 remainder).** A registered opinion that is a Postipoiss letter
+   (`channel = "Postipoiss"`) reads «Postipoissi ajalooline kiri», and a registered row in
+   «Välja saadetud arvamused» links to its opinion on the Teema. Counts unchanged.
+6. **§4 — attribution labelled (J-04 option A).** Unchanged rules; Osakond's Meeskond says under
+   the table that ARVAMUSI VÄLJA counts by the Teema's current owner, the Minu asjad foldout says
+   the same, and Minu statistika's ⓘ says a later hand-over does not move its figure.
+
+Still open for the owner: a source filter on «Välja saadetud arvamused», a source column in the
+chart workbooks (they hold aggregates, not rows), offering the FUNB-03 link at the other
+registration doors (Dokumendid «Registreeri saatmine», «Märgi saadetuks»), asking how and when in
+the MCP write tool, and enforcing `earliest_reliable_period` in `selectors.base`.
