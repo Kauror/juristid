@@ -2,9 +2,11 @@
 {% comment %}
 A trend: one inline SVG polyline whose coordinates the server computed.
 
-`role="img"` with a title and a description, because the picture itself carries
-no text a screen reader can use. Each point is also a real link with an
-accessible name, so the drill-through works from the keyboard — and the data
+`role="group"` named by the heading and described by the summary — not
+`role="img"`, whose children are presentational, because each point is a real
+link with an accessible name and a Tab stop (A11Y-12). The axis, its ticks and
+the line are hidden from assistive technology; the points carry the values.
+So the drill-through works from the keyboard — and the data
 table below gives exact values, which is what a chart is never allowed to be
 the only source of (master specification 17.8; Stage-2E brief 46, 60).
 
@@ -27,17 +29,18 @@ direction; the number is shown as text instead.
   {% if item.trend.is_drawable %}
     <svg class="trend"
          viewBox="0 0 {{ item.trend.width }} {{ item.trend.height }}"
-         role="img"
-         aria-labelledby="trend-{{ item.result.key }}-heading trend-{{ item.result.key }}-desc">
+         role="group"
+         aria-labelledby="trend-{{ item.result.key }}-heading"
+         aria-describedby="trend-{{ item.result.key }}-desc">
       <desc id="trend-{{ item.result.key }}-desc">{{ item.summary }}</desc>
 
-      <line class="trend__axis"
+      <line class="trend__axis" aria-hidden="true"
             x1="44" y1="{{ item.trend.baseline_css }}"
             x2="{{ item.trend.width }}" y2="{{ item.trend.baseline_css }}"></line>
-      <text class="trend__tick" x="4" y="20">{{ item.trend.maximum }}</text>
-      <text class="trend__tick" x="4" y="{{ item.trend.baseline_css }}">0</text>
+      <text class="trend__tick" x="4" y="20" aria-hidden="true">{{ item.trend.maximum }}</text>
+      <text class="trend__tick" x="4" y="{{ item.trend.baseline_css }}" aria-hidden="true">0</text>
 
-      <polyline class="trend__line" points="{{ item.trend.polyline }}"></polyline>
+      <polyline class="trend__line" points="{{ item.trend.polyline }}" aria-hidden="true"></polyline>
 
       {% for point in item.trend.points %}
         {% if point.url %}
@@ -55,7 +58,7 @@ direction; the number is shown as text instead.
 
       {% for point in item.trend.axis_labels %}
         <text class="trend__tick" x="{{ point.cx }}" y="{{ item.trend.height }}"
-              text-anchor="middle">{{ point.label }}</text>
+              text-anchor="middle" aria-hidden="true">{{ point.label }}</text>
       {% endfor %}
     </svg>
   {% elif item.bars %}

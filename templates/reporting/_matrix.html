@@ -52,7 +52,7 @@ matrix must never push the page sideways.
             <tr {% if row.is_unknown %}class="matrix__row--unknown"{% endif %}>
               <th scope="row">{{ row.label }}{% if row.is_unknown %} (määramata){% endif %}</th>
               {% for cell in row.cells %}
-                <td class="numeric">{% if cell.missing %}<span class="muted" aria-label="mõõtmata">—</span>{% elif cell.url %}<a href="{{ cell.url }}">{{ cell.value }}</a>{% else %}{{ cell.value }}{% endif %}</td>
+                <td class="numeric">{% if cell.missing %}<span class="muted" role="img" aria-label="mõõtmata">—</span>{% elif cell.url %}<a href="{{ cell.url }}">{{ cell.value }}</a>{% else %}{{ cell.value }}{% endif %}</td>
               {% endfor %}
               <td class="numeric matrix__total">{{ row.total }}</td>
               {% if item.matrix.share_header %}

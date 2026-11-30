@@ -84,7 +84,7 @@ that already edits the record on its Teema.
       <p class="empty">Selle valikuga tähtaegu ei ole.<a class="empty__hint" href="{{ page.clear_url }}">Näita kõiki</a></p>
     {% else %}
       <div class="mydates__tablewrap">
-        <table class="mydates__table">
+        <table class="mydates__table" aria-labelledby="mydates-table">
           <thead>
             <tr>
               <th scope="col" aria-sort="{% if page.latest_first %}descending{% else %}ascending{% endif %}">
