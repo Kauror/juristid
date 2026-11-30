@@ -161,10 +161,6 @@ and do nothing in production:
   which is controlled by `JURISTID_LOVABLE_SYNC` and its database control row
   and runs in COMPARE mode only; APPLY is not authorised
   ([ADR 0192](docs/adr/0192-the-lovable-pilot-teemad-follow-lovable-nightly-one-way.md)).
-- *The browser suite's note test door* (`ADD_NOTE_TEST_DOOR_ENABLED`, which
-  follows `DEV_LOGIN_ENABLED`) is safe as built: the view refuses whenever
-  `REAL_DATA_ALLOWED` is on, and production sets neither development flag
-  ([ADR 0143](docs/adr/0143-one-current-action-and-dated-planned-actions.md), amendment of 2026-10-17).
 
 [`docs/open-decisions.md`](docs/open-decisions.md) lists what still belongs to
 named people rather than to the code. `/haldus/arendus/` in the running

@@ -48,6 +48,7 @@ from app.matters.workspace import add_procedural_development
 from app.workflow.enums import ActionStatus, DatePrecision
 from app.workflow.models import NextAction
 from tests import factories
+from tests.marge import file_marge
 from tests.refusals import refused
 
 pytestmark = pytest.mark.django_db
@@ -201,36 +202,35 @@ def test_the_stage_is_read_from_the_locked_row_not_the_callers_instance(
     assert _developments(staged_matter).count() == 1
 
 
-# -- through the panel --------------------------------------------------------
+# -- through the panel's form and use case ------------------------------------
+#
+# `matters:add_note` is gone (INV-04): it had no page since `+ Lisa · Tavaline`
+# left on 2026-10-07 (docs/adr/0143). `tests.marge.file_marge` runs the form and
+# the use case it composed, with the same arguments.
 
 
-def _add_note(matter) -> str:
-    return reverse("matters:add_note", kwargs={"pk": matter.pk})
-
-
-def test_the_panel_refuses_the_current_stage_alone(signed_in, staged_matter, stage):
-    """The auditor's M3 through the endpoint: 400 and nothing stored.
-
-    The sentence is the form's (above); `add_note` has no panel to print it in
-    since `+ Lisa · Tavaline` left on 2026-10-07 (docs/adr/0143)."""
+def test_the_panel_refuses_the_current_stage_alone(specialist, staged_matter, stage):
+    """The auditor's M3 through the panel's form: refused and nothing stored."""
     events = _matter_events(staged_matter)
 
-    response = signed_in.post(
-        _add_note(staged_matter),
-        {"occurred_on": format_estonian_date(HAPPENED), "stage": str(stage.pk)},
+    filed = file_marge(
+        matter=staged_matter,
+        author=specialist,
+        data={"occurred_on": format_estonian_date(HAPPENED), "stage": str(stage.pk)},
     )
 
-    assert response.status_code == 400
+    assert not filed.stored
+    assert filed.form.non_field_errors() == [DEVELOPMENT_NEEDS_SOMETHING]
     assert not _developments(staged_matter).exists()
     assert _matter_events(staged_matter) == events
 
 
-def test_the_panel_still_takes_a_real_stage_change(signed_in, staged_matter):
+def test_the_panel_still_takes_a_real_stage_change(specialist, staged_matter):
     moved_to = factories.StageFactory()
 
-    response = signed_in.post(_add_note(staged_matter), {"stage": str(moved_to.pk)})
+    filed = file_marge(matter=staged_matter, author=specialist, data={"stage": str(moved_to.pk)})
 
-    assert response.status_code == 200
+    assert filed.stored, filed.errors or filed.error
     staged_matter.refresh_from_db()
     assert staged_matter.stage_id == moved_to.pk
     assert _developments(staged_matter).count() == 1

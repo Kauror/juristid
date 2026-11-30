@@ -148,6 +148,19 @@ for the follow-up that removes the route. Pinned by
 `matters:update_position` (docs/adr/0061) is removed by the same decision. A
 stale POST to it is a 404 (`tests/test_retired_write_doors.py`).
 
+## Amendment of 2026-11-30 — `add_note` is removed (INV-04, r105)
+
+D9's follow-up is done. The unit tests that posted to `add_note` now run the
+two things the route composed — `MatterProgressForm` and
+`workspace.add_procedural_development` — through `tests/marge.py`, or use the
+real route their subject needs (`update_field`, `add_engagement_compact`, …).
+The browser suite plants a `Märge` in the server's database the way it plants
+other history (`e2e.conftest.record_marge`). The route, the view and
+`ADD_NOTE_TEST_DOOR_ENABLED` are gone; `/teemad/<pk>/lisa/marge/` resolves to
+nothing. Records already on a file read and correct exactly as before.
+`MatterProgressForm` stays as the rules of a `Märge` until the dead-code round
+(CODE-15) decides on it.
+
 ## Amendment of 2026-10-23 — `PRAEGUNE TEGEVUS` reads earliest day first (#525)
 
 The owner's rule: an earlier day comes before a later one, whatever the row is.

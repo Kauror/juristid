@@ -116,8 +116,9 @@ def test_an_htmx_write_is_answered_with_a_sign_in_401_after_rotation(as_marko, s
     _rotate(settings)
 
     response = as_marko.post(
-        reverse("matters:add_note", kwargs={"pk": matter.pk}),
-        {"marge-title": "pärast vahetust"},
+        # A real write route; `add_note` was used until INV-04 removed it.
+        reverse("matters:set_action", kwargs={"pk": matter.pk}),
+        {"text": "pärast vahetust"},
         **HX,
         HTTP_HX_CURRENT_URL=f"http://testserver{page}",
     )

@@ -11,12 +11,11 @@ and the 2026-10-17 audit found three write routes that no page posts to:
   form». The rule was kept only by which link the template drew, so a stale
   or crafted POST could still do it. **Refused on the server**, in
   `activate_plan_step`.
-* `matters:add_note` (`+ Lisa · Tavaline` until 2026-10-07) still takes a
-  `Märge`, its files, a `Hetkeseis` and a next step. More than a hundred test
-  setups use it as a fixture door, so moving them is a follow-up. Until then
-  it is **guarded**: it answers only where `ADD_NOTE_TEST_DOOR_ENABLED` is on,
-  which defaults to `DEV_LOGIN_ENABLED`, and never beside real data. A
-  real-data deployment therefore answers 404, as if the route were gone.
+* `matters:add_note` (`+ Lisa · Tavaline` until 2026-10-07) took a `Märge`,
+  its files, a `Hetkeseis` and a next step. It stayed as a guarded fixture
+  door for the test suites until their uses moved (D9's follow-up). **Removed**
+  in INV-04: the tests run its form and use case through `tests/marge.py` or
+  use the real routes, and `ADD_NOTE_TEST_DOOR_ENABLED` is gone with it.
 """
 
 from __future__ import annotations
@@ -140,20 +139,28 @@ def test_a_generic_step_still_starts(signed_in, planned):
 
 
 # =========================================================================
-# add_note — guarded until its test uses move to real doors
+# add_note — removed (INV-04)
 # =========================================================================
 
 NOTE = {"title": "Sünteetiline märge", "occurred_on": ""}
 
 
-def test_with_the_door_off_add_note_is_404_and_writes_nothing(signed_in, specialist, settings):
-    settings.ADD_NOTE_TEST_DOOR_ENABLED = False
+def test_add_note_no_longer_resolves() -> None:
+    with pytest.raises(NoReverseMatch):
+        reverse("matters:add_note", kwargs={"pk": "00000000-0000-0000-0000-000000000000"})
+
+
+@pytest.mark.parametrize("real_data", [False, True])
+def test_a_post_to_the_old_marge_address_is_404_and_writes_nothing(
+    signed_in, specialist, settings, real_data
+):
+    """Whatever the environment: there is no flag left that could reopen it."""
+    settings.REAL_DATA_ALLOWED = real_data
+    settings.DEV_LOGIN_ENABLED = not real_data
     matter = factories.MatterFactory(owner=specialist)
 
     response = signed_in.post(
-        reverse("matters:add_note", kwargs={"pk": matter.pk}),
-        NOTE,
-        headers={"HX-Request": "true"},
+        f"/teemad/{matter.pk}/lisa/marge/", NOTE, headers={"HX-Request": "true"}
     )
 
     assert response.status_code == 404
@@ -161,40 +168,41 @@ def test_with_the_door_off_add_note_is_404_and_writes_nothing(signed_in, special
     assert Matter.objects.get(pk=matter.pk).stage_id == matter.stage_id
 
 
-def test_with_the_door_on_add_note_still_files_the_marge(signed_in, specialist, settings):
-    settings.ADD_NOTE_TEST_DOOR_ENABLED = True
-    matter = factories.MatterFactory(owner=specialist)
-
-    response = signed_in.post(
-        reverse("matters:add_note", kwargs={"pk": matter.pk}),
-        NOTE,
-        headers={"HX-Request": "true"},
-    )
-
-    assert response.status_code == 200
-    assert MatterProceduralDevelopment.objects.filter(matter=matter).count() == 1
-
-
-def test_the_door_is_closed_beside_real_data_whatever_the_flag_says(
-    signed_in, specialist, settings
-):
-    settings.ADD_NOTE_TEST_DOOR_ENABLED = True
-    settings.REAL_DATA_ALLOWED = True
-    matter = factories.MatterFactory(owner=specialist)
-
-    response = signed_in.post(
-        reverse("matters:add_note", kwargs={"pk": matter.pk}),
-        NOTE,
-        headers={"HX-Request": "true"},
-    )
-
-    assert response.status_code == 404
-    assert not MatterProceduralDevelopment.objects.filter(matter=matter).exists()
-
-
-def test_the_door_is_off_unless_the_development_sign_in_is() -> None:
-    """The default follows `DEV_LOGIN_ENABLED`, which E002/E003 already keep
-    away from production; the unit suite turns it on in `config/test_settings.py`."""
+def test_no_setting_names_the_old_door() -> None:
     import config.settings as deployed
+    from app.core.deployment import BOOLEAN_ENVIRONMENT_VARIABLES
 
-    assert deployed.ADD_NOTE_TEST_DOOR_ENABLED == deployed.DEV_LOGIN_ENABLED
+    assert not hasattr(deployed, "ADD_NOTE_TEST_DOOR_ENABLED")
+    assert "ADD_NOTE_TEST_DOOR_ENABLED" not in BOOLEAN_ENVIRONMENT_VARIABLES
+
+
+def test_the_browser_suite_plants_a_marge_through_the_panel_rules(
+    client, specialist, monkeypatch, capsys
+):
+    """`e2e.conftest.record_marge` no longer posts to the route; it runs this
+    script in the server's shell. Run here, it files as the session's person
+    and answers 400 for what the form refuses, as the route did."""
+    import json
+
+    from e2e import conftest as browser
+
+    matter = factories.MatterFactory(owner=specialist)
+    client.force_login(specialist)
+    monkeypatch.setenv("E2E_MARGE_MATTER", str(matter.pk))
+    monkeypatch.setenv("E2E_MARGE_SESSION", client.session.session_key)
+    spec = {"occurred_on": "", "stage": "", "as_next_step": False, "confirm": False}
+    monkeypatch.setenv(
+        "E2E_MARGE_SPECS",
+        json.dumps(
+            [
+                {**spec, "title": "Istutatud märge", "files": [["kiri.pdf", "JVBERi0xLjQ="]]},
+                {**spec, "title": "", "files": []},
+            ]
+        ),
+    )
+
+    exec(compile(browser._MARGE_SCRIPT, "<marge>", "exec"), {})  # noqa: S102
+
+    assert capsys.readouterr().out.split() == ["200", "400"]
+    record = MatterProceduralDevelopment.objects.get(matter=matter)
+    assert (record.title, record.created_by_id) == ("Istutatud märge", specialist.pk)

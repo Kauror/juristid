@@ -146,9 +146,12 @@ def test_a_column_save_sends_the_header_menu_once_the_matter_has_a_file(signed_i
     matter = create_matter(title="Esimene fail", actor=specialist, owner=specialist)
     factories.DocumentFactory(matter=matter, created_by=specialist)
 
+    # A real column save, `+ Määra järgmine tegevus` (`set_action`); it was the
+    # retired `add_note` until INV-04 removed that route.
+    ahead = timezone.localdate() + timedelta(days=7)
     response = signed_in.post(
-        reverse("matters:add_note", kwargs={"pk": matter.pk}),
-        {"stage": str(stage("consultation").pk)},
+        reverse("matters:set_action", kwargs={"pk": matter.pk}),
+        {"text": "Vaatan eelnõu üle", "target_date": ahead.strftime("%d.%m.%Y")},
         HTTP_HX_REQUEST="true",
     )
 

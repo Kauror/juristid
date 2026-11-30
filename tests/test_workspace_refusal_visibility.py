@@ -37,6 +37,7 @@ from app.matters.locks import CLOSED_MATTER_REFUSAL
 from app.matters.models import Entry, Matter
 from app.matters.services import close_matter, reopen_matter
 from app.workflow.enums import ActionKind, DateSemantics, Disposition
+from app.workflow.models import NextAction
 from app.workflow.services import complete_next_action, set_next_action
 
 pytestmark = pytest.mark.django_db
@@ -57,6 +58,17 @@ def _post(client, route, matter, payload):
     return client.post(
         reverse(route, kwargs={"pk": matter.pk}), payload, headers={"HX-Request": "true"}
     )
+
+
+def _step(text: str) -> dict[str, str]:
+    """`+ Määra järgmine tegevus` (`set_action`): one typed sentence and a day ahead.
+
+    The one-paragraph panel these tests post since INV-04 removed `add_note`,
+    whose `Märge` had no panel on the page any more. Its refusals go through the
+    same `_workspace_refusal`, so the words come back the same way.
+    """
+    ahead = timezone.localdate() + timedelta(days=7)
+    return {"text": text, "target_date": ahead.strftime("%d.%m.%Y")}
 
 
 # ---------------------------------------------------------------------------
@@ -115,13 +127,13 @@ def test_a_stale_completion_on_a_closed_matter_still_shows_the_refusal(
 def test_a_second_closure_from_a_stale_tab_still_shows_the_refusal(
     signed_in, normal_matter, specialist
 ):
-    """Tab A closes the Matter. Tab B's `+ Märge` choosing «Rohkem ei tegele» is saved.
+    """Tab A closes the Matter. Tab B's `Lõpeta teema` is saved.
 
-    The second closure arrives the way a closure arrives since docs/adr/0131 §11:
-    as a `Hetkeseis` that ends the Matter, refused on a file already closed.
+    Through `close_from_workspace`, the column's own closing door (docs/adr/0131,
+    amendment of 2026-10-25). Until INV-04 this posted a `Märge` choosing
+    «Rohkem ei tegele» to `add_note`, which had no panel and is gone; the real
+    door refuses with `close_matter`'s own sentence, «Teema on juba suletud.».
     """
-    from app.workflow.models import StageVocabulary
-
     close_matter(matter=normal_matter, disposition=Disposition.COMPLETED, actor=specialist)
     events_before = ChangeEvent.objects.filter(
         event_type=ChangeEventType.MATTER_CLOSED, matter=normal_matter
@@ -129,17 +141,14 @@ def test_a_second_closure_from_a_stale_tab_still_shows_the_refusal(
 
     response = _post(
         signed_in,
-        "matters:add_note",
+        "matters:close_from_workspace",
         normal_matter,
-        {
-            "title": "Teist korda.",
-            "stage": str(StageVocabulary.objects.get(key="monitoring_stopped").pk),
-        },
+        {"disposition": Disposition.MONITORING_STOPPED.value, "explanation": "Teist korda."},
     )
 
     html = response.content.decode()
     assert response.status_code == 400
-    assert CLOSED_MATTER_REFUSAL in html
+    assert "Teema on juba suletud." in html
     # The stale tab's header still said «Avatud»; the refusal brings the closed
     # header with it, out of band, as the successful closure does.
     assert 'id="teema-pais" hx-swap-oob="true"' in html
@@ -238,11 +247,11 @@ WRITTEN = "Ministeerium lubas telefonis, et tähtaega pikendatakse kahe nädala 
 
 
 def test_a_stale_note_on_a_closed_matter_is_refused_and_still_readable(signed_in, specialist):
-    """The finding itself, on `+ Märge`.
+    """The finding itself, on a one-paragraph panel.
 
-    `title` rather than `body`: the ordinary note asks `Mis juhtus?` as one
-    stated line and writes a `MatterProceduralDevelopment` since
-    docs/adr/0097 §6. What is being recovered is whatever the person typed into
+    It was `+ Märge` (`add_note`) until INV-04 removed that route, which no page
+    posted to; `+ Määra järgmine tegevus` is the one-sentence panel the column
+    still draws. What is being recovered is whatever the person typed into
     whichever box the panel offers, which is what `unsaved_content` reads off
     `form.data` — so the claim is unchanged and the field name follows the
     form.
@@ -250,13 +259,14 @@ def test_a_stale_note_on_a_closed_matter_is_refused_and_still_readable(signed_in
     matter = Matter.objects.create(title="Suletud teema", owner=specialist)
     close_matter(matter=matter, disposition=Disposition.COMPLETED, actor=specialist)
 
-    response = _post(signed_in, "matters:add_note", matter, {"title": WRITTEN})
+    response = _post(signed_in, "matters:set_action", matter, _step(WRITTEN))
     body = response.content.decode()
 
     # The boundary, unchanged.
     assert response.status_code == 400
     assert matter.entries.count() == 0
     assert matter.procedural_developments.count() == 0
+    assert not NextAction.objects.filter(matter=matter).exists()
     assert CLOSED_MATTER_REFUSAL in body
     # And the words, given back to be copied.
     assert WRITTEN in body
@@ -273,7 +283,7 @@ def test_the_recovery_block_offers_no_way_to_save_it(signed_in, specialist):
     matter = Matter.objects.create(title="Suletud teema", owner=specialist)
     close_matter(matter=matter, disposition=Disposition.COMPLETED, actor=specialist)
 
-    body = _post(signed_in, "matters:add_note", matter, {"title": WRITTEN}).content.decode()
+    body = _post(signed_in, "matters:set_action", matter, _step(WRITTEN)).content.decode()
     block = body[
         body.index("Salvestamata sisu") : body.index("</section>", body.index("Salvestamata sisu"))
     ]
@@ -283,7 +293,7 @@ def test_the_recovery_block_offers_no_way_to_save_it(signed_in, specialist):
 
 
 def test_a_structured_panels_answers_come_back_the_same_way(signed_in, specialist):
-    """Not only `Märge`. The mechanism is `_workspace_refusal`'s, so every panel
+    """Not only a one-paragraph panel. The mechanism is `_workspace_refusal`'s, so every panel
     that shares it is covered — here `+ Kaasamine`, which is several boxes rather
     than one paragraph, and whose provider links are the round's newest
     person-typed field."""
@@ -315,7 +325,7 @@ def test_the_block_does_not_appear_when_the_panel_itself_came_back(signed_in, sp
     on one page would be the fix making the common case worse."""
     matter = Matter.objects.create(title="Avatud teema", owner=specialist)
 
-    response = _post(signed_in, "matters:add_note", matter, {"title": ""})
+    response = _post(signed_in, "matters:set_action", matter, {"text": ""})
 
     assert response.status_code == 400
     assert "Salvestamata sisu" not in response.content.decode()
@@ -327,7 +337,7 @@ def test_nothing_typed_means_nothing_to_recover(signed_in, specialist):
     matter = Matter.objects.create(title="Suletud teema", owner=specialist)
     close_matter(matter=matter, disposition=Disposition.COMPLETED, actor=specialist)
 
-    body = _post(signed_in, "matters:add_note", matter, {"title": ""}).content.decode()
+    body = _post(signed_in, "matters:set_action", matter, {"text": ""}).content.decode()
 
     assert CLOSED_MATTER_REFUSAL in body or "suletud" in body.lower()
     assert "Salvestamata sisu" not in body
@@ -339,7 +349,7 @@ def test_the_recovered_text_is_escaped(signed_in, specialist):
     close_matter(matter=matter, disposition=Disposition.COMPLETED, actor=specialist)
     crafted = "<script>window.__paha=1</script>"
 
-    body = _post(signed_in, "matters:add_note", matter, {"title": crafted}).content.decode()
+    body = _post(signed_in, "matters:set_action", matter, _step(crafted)).content.decode()
 
     assert "<script>window.__paha" not in body
     assert "&lt;script&gt;" in body
@@ -351,9 +361,10 @@ def test_the_refusal_still_leaves_the_matter_closed(signed_in, specialist):
     close_matter(matter=matter, disposition=Disposition.COMPLETED, actor=specialist)
     before = ChangeEvent.objects.filter(matter=matter).count()
 
-    _post(signed_in, "matters:add_note", matter, {"title": WRITTEN})
+    _post(signed_in, "matters:set_action", matter, _step(WRITTEN))
 
     matter.refresh_from_db()
     assert matter.is_open is False
     assert Entry.objects.filter(matter=matter).count() == 0
+    assert not NextAction.objects.filter(matter=matter).exists()
     assert ChangeEvent.objects.filter(matter=matter).count() == before

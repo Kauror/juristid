@@ -46,7 +46,7 @@ def _pdf(name: str) -> dict:
 
 
 def _file_a_development(page, base_url: str) -> str:
-    """One step, with one paper already on it, saved through `add_note`.
+    """One step, with one paper already on it, planted through `record_marge`.
 
     `record_marge` sends the save `+ Lisa · Tavaline` did; that panel left on
     2026-10-07 (docs/adr/0143), and every `Märge` already on a file still draws

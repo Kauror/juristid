@@ -227,7 +227,7 @@ def _rail_step(page, label: str):
 # FLOW 3 — `Märgi ka menetluse kulgu` appearing beside `Uus hetkeseis`, ticked,
 # hiding for a day ahead, and dating the phase with the same save — stood here.
 # The offer was drawn only on `+ Lisa · Tavaline`, which left `+ Lisa` on
-# 2026-10-07 (docs/adr/0143); `add_note` still takes `date_phase`, and
+# 2026-10-07 (docs/adr/0143); its use case still takes `date_phase`, and
 # tests/test_stage_move_dates_its_phase.py holds that rule.
 
 

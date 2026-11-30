@@ -71,6 +71,7 @@ from app.workflow.enums import DatePrecision, Disposition
 from app.workflow.models import StageVocabulary
 from app.workflow.services import set_next_action
 from tests import factories
+from tests.marge import file_marge
 
 pytestmark = pytest.mark.django_db
 
@@ -178,17 +179,18 @@ def test_a_future_marge_is_not_the_next_step(signed_in, specialist):
 
 
 @pytest.mark.parametrize("offset", [-1, 0, 1])
-def test_the_marge_panel_saves_yesterday_today_and_tomorrow(signed_in, specialist, offset):
+def test_the_marge_panel_saves_yesterday_today_and_tomorrow(specialist, offset):
     matter = factories.MatterFactory(owner=specialist)
     day = timezone.localdate() + timedelta(days=offset)
 
-    response = signed_in.post(
-        reverse("matters:add_note", kwargs={"pk": matter.pk}),
-        {"title": "Kohtumine ministeeriumis", "occurred_on": day.strftime("%d.%m.%Y")},
-        **HX,
+    # INV-04: the `Märge`'s form and use case (tests/marge.py); its route is gone.
+    filed = file_marge(
+        matter=matter,
+        author=specialist,
+        data={"title": "Kohtumine ministeeriumis", "occurred_on": day.strftime("%d.%m.%Y")},
     )
 
-    assert response.status_code == 200, response.content.decode()[:1500]
+    assert filed.stored, filed.errors or filed.error
     assert matter.procedural_developments.get().occurred_on == day
 
 

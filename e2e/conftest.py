@@ -960,6 +960,91 @@ def start_first_step(page, *, days: int = 7, text: str = FIRST_STEP_TEXT) -> Non
     zone.locator("#tehtud").wait_for(state="attached")
 
 
+#: Files `Märge` records on the Matter `E2E_MARGE_MATTER` as the person whose
+#: session key is `E2E_MARGE_SESSION`, through the panel's own form and use case
+#: (`tests.marge.file_marge`). One spec per line of `E2E_MARGE_SPECS` (JSON);
+#: prints one status per spec, 200 for stored and 400 for refused — the answers
+#: the retired route gave. A spec with ``confirm`` answers «close anyway?» with
+#: the digest of the live work the refusal counted (docs/adr/0152 §7).
+_MARGE_SCRIPT = (
+    "import base64, json, os;"
+    "from importlib import import_module;"
+    "from django.conf import settings;"
+    "from django.contrib.auth import SESSION_KEY, get_user_model;"
+    "from django.core.files.uploadedfile import SimpleUploadedFile;"
+    "from app.matters.closure_work import live_work_at_closure;"
+    "from app.matters.models import Matter;"
+    "from tests.marge import file_marge;"
+    "store = import_module(settings.SESSION_ENGINE).SessionStore(os.environ['E2E_MARGE_SESSION']);"
+    "author = get_user_model().objects.get(pk=store[SESSION_KEY]);"
+    "matter = Matter.objects.get(pk=os.environ['E2E_MARGE_MATTER']);"
+    "specs = json.loads(os.environ['E2E_MARGE_SPECS']);"
+    "files = lambda spec: [SimpleUploadedFile(n, base64.b64decode(b)) for n, b in spec['files']];"
+    "data = lambda spec, digest='': {k: v for k, v in {"
+    " 'title': spec['title'], 'occurred_on': spec['occurred_on'], 'stage': spec['stage'],"
+    " 'as_next_step': 'on' if spec['as_next_step'] else '',"
+    " 'confirm_follow_up_closure': digest, 'attachments': files(spec)}.items() if v};"
+    "once = lambda spec: file_marge(matter=matter, author=author, data=data(spec));"
+    "again = lambda spec, filed: file_marge(matter=matter, author=author,"
+    " data=data(spec, live_work_at_closure(Matter.objects.get(pk=matter.pk)).digest))"
+    " if spec['confirm'] and filed.closure_unconfirmed else filed;"
+    "print(' '.join('200' if again(spec, once(spec)).stored else '400' for spec in specs))"
+)
+
+
+def plant_marges(page, specs: list[dict]) -> list[int]:
+    """File ``specs`` as `Märge` records on the Matter open in ``page``, as its user.
+
+    `+ Lisa · Tavaline` left `+ Lisa` on 2026-10-07 (docs/adr/0143) and its
+    route, `add_note`, was removed in INV-04 — no page posts a `Märge` any more,
+    but every one already on a file still reads, and a browser test about how
+    the page *reads* them plants them in the server's own database, the way
+    `plant_historical_instruments` plants history. The rules are the panel's:
+    the same form and the same use case the route ran. Each spec takes
+    ``title``, ``occurred_on``, ``stage`` (a stage id), ``as_next_step``,
+    ``files`` (``(name, bytes)`` pairs) and ``confirm``.
+    """
+    import base64
+    import json
+
+    matter_id = re.search(r"/teemad/([0-9a-f-]{36})/", page.url).group(1)
+    session = next(
+        cookie["value"]
+        for cookie in page.context.cookies()
+        if cookie["name"] in ("sessionid", "__Host-sessionid")
+    )
+    payload = [
+        {
+            "title": spec.get("title", ""),
+            "occurred_on": spec.get("occurred_on", ""),
+            "stage": spec.get("stage", ""),
+            "as_next_step": bool(spec.get("as_next_step")),
+            "confirm": bool(spec.get("confirm")),
+            "files": [
+                [name, base64.b64encode(body).decode()] for name, body in spec.get("files", ())
+            ],
+        }
+        for spec in specs
+    ]
+    result = subprocess.run(  # noqa: S603
+        [sys.executable, "manage.py", "shell", "-c", _MARGE_SCRIPT],
+        cwd=REPOSITORY_ROOT,
+        env={
+            **os.environ,
+            "DJANGO_SETTINGS_MODULE": "config.settings",
+            "E2E_MARGE_MATTER": matter_id,
+            "E2E_MARGE_SESSION": session,
+            "E2E_MARGE_SPECS": json.dumps(payload),
+        },
+        capture_output=True,
+        text=True,
+        timeout=180,
+        check=False,
+    )
+    assert result.returncode == 0, "\n".join(["stdout:", result.stdout, "stderr:", result.stderr])
+    return [int(status) for status in result.stdout.strip().splitlines()[-1].split()]
+
+
 def record_marge(
     page,
     title: str,
@@ -970,24 +1055,19 @@ def record_marge(
     files: tuple[tuple[str, bytes], ...] = (),
     confirm_follow_up_closure: bool = False,
 ) -> int:
-    """Record a `Märge` the way `+ Lisa · Tavaline` did, now that it has no panel.
+    """Record one `Märge` the way `+ Lisa · Tavaline` did, then reload the page.
 
-    `Tavaline` left `+ Lisa` on 2026-10-07 (docs/adr/0143), and its endpoint,
-    `add_note`, still takes the save — every `Märge` already on a file still
-    reads, and a test that needs one on the page writes it here. The POST runs
-    inside the page, with its session and CSRF token, so it is the same request
-    the panel sent; the page is reloaded afterwards so it shows the result.
-
-    ``stage`` is a `Hetkeseis` label as the header's own menu lists it. A
-    stage that ends the Matter closes it, as the panel's did. Returns the
-    response status.
+    Through `plant_marges`: the panel and its route are gone (docs/adr/0143,
+    INV-04), its form and use case are not. ``stage`` is a `Hetkeseis` label as
+    the header's own menu lists it; a stage that ends the Matter closes it, as
+    the panel's did. Returns 200 when the `Märge` was stored and 400 when it
+    was refused.
 
     ``confirm_follow_up_closure`` answers «this file still has live work —
     close anyway?» (docs/adr/0146 §8, docs/adr/0152) the way a person does: the
-    save is posted, and when it is refused for the work it would end, posted
-    again with the digest that refusal named — the confirmation is bound to the
-    work the warning counted (docs/adr/0152 §7). A file with nothing live closes
-    on the first post.
+    save is refused for the work it would end, and filed again with the digest
+    of that work (docs/adr/0152 §7). A file with nothing live closes the first
+    time.
     """
     stage_id = ""
     if stage:
@@ -1004,41 +1084,18 @@ def record_marge(
             stage,
         )
         assert stage_id, f"no Hetkeseis {stage!r} in the header"
-    status = page.evaluate(
-        """async ({url, title, occurredOn, stage, asNext, files, confirm}) => {
-            const send = async (digest) => {
-                const data = new FormData();
-                data.append('csrfmiddlewaretoken',
-                    document.querySelector('input[name=csrfmiddlewaretoken]').value);
-                data.append('title', title);
-                data.append('occurred_on', occurredOn);
-                if (stage) data.append('stage', stage);
-                if (asNext) data.append('as_next_step', 'on');
-                if (digest) data.append('confirm_follow_up_closure', digest);
-                for (const [name, bytes] of files) {
-                    data.append('attachments', new File([new Uint8Array(bytes)], name));
-                }
-                return fetch(url, {
-                    method: 'POST', body: data, credentials: 'same-origin',
-                    headers: {'HX-Request': 'true'},
-                });
-            };
-            let response = await send('');
-            const digest = response.headers.get('X-Closure-Digest');
-            if (confirm && response.status === 400 && digest) {
-                response = await send(digest);
+    (status,) = plant_marges(
+        page,
+        [
+            {
+                "title": title,
+                "occurred_on": occurred_on,
+                "stage": stage_id,
+                "as_next_step": as_next_step,
+                "files": files,
+                "confirm": confirm_follow_up_closure,
             }
-            return response.status;
-        }""",
-        {
-            "url": page.url.split("#")[0].split("?")[0].rstrip("/") + "/lisa/marge/",
-            "title": title,
-            "occurredOn": occurred_on,
-            "stage": stage_id,
-            "asNext": as_next_step,
-            "files": [[name, list(body)] for name, body in files],
-            "confirm": confirm_follow_up_closure,
-        },
+        ],
     )
     page.reload()
     page.wait_for_load_state("networkidle")
@@ -1198,8 +1255,8 @@ def close_through_stage(page, stage: str = "Rohkem ei tegele", title: str = "") 
     `+ Lõpeta teema` is gone (docs/adr/0131 §11). «Jõustunud» and «Rohkem ei
     tegele» close the Matter on save. With no ``title`` this is the header's
     own `Hetkeseis` editor; with one, a `Märge` carrying that sentence and the
-    stage, through `record_marge` — `+ Lisa · Tavaline`'s save, since that
-    panel left on 2026-10-07.
+    stage, through `record_marge` — `+ Lisa · Tavaline`'s form and use case,
+    planted since its panel (2026-10-07) and route (INV-04) left.
 
     **A file with live work asks first** — a pending `Arvamuse järelkontroll`
     (docs/adr/0146 §8), and since 2026-10-10 a current or planned step, a
