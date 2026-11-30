@@ -37,6 +37,15 @@ anybody's work by itself.
    step, never late work, never counted as workload or in consultation statistics, never a
    closure hold (important dates are not live work, `matters.closure_work`), and never
    `Arvamuse tähtaeg`. The kind, not the title, decides.
+
+   *Note (r104, audit CODE-09):* informational is not the same as a commencement. The
+   three RK kinds are **not** in `COMMENCEMENT_ESTIMATE_KINDS` (PLANNED_COMMENCEMENT and
+   ESTIMATED_COMMENCEMENT only), which is what the commencement presentations read: the
+   calendar's *Jõustumised* estimates (`calendar.estimate_events`), the Teema rail's
+   «Muuda» list of expected commencements and the MCP commencement reader's
+   `informational` list (its shape unchanged). An RK date is therefore never shown or
+   served as a planned or estimated commencement; it stays a dated fact on its Teema, and
+   the work-model exclusion keeps reading `INFORMATIONAL_IMPORTANT_DATE_KINDS`.
 4. **The text of a letter is read and dropped.** The file (Word-generated HTML in
    Windows-1252, or PDF/Word) goes through the application's own parsers; only its digest
    and the sentences that carry a date are kept. The letter date and the registration date

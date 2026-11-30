@@ -1900,7 +1900,7 @@ def upcoming_commencements(
     `ESTIMATED_COMMENCEMENT` (somebody's estimate), by the same containment rule.
     """
     from app.intelligence.commencements import active_commencements, soon_last_day
-    from app.intelligence.enums import INFORMATIONAL_IMPORTANT_DATE_KINDS, FactStatus
+    from app.intelligence.enums import COMMENCEMENT_ESTIMATE_KINDS, FactStatus
     from app.intelligence.models import MatterImportantDate
 
     _require_reader(user)
@@ -1939,7 +1939,10 @@ def upcoming_commencements(
         MatterImportantDate.objects.visible_to(user)
         .filter(
             status=FactStatus.ACTIVE,
-            kind__in=sorted(INFORMATIONAL_IMPORTANT_DATE_KINDS),
+            # Only the commencement estimates: a Riigikogu date (RK_*) is
+            # informational for work but is no planned or estimated
+            # commencement (docs/adr/0225 §3, CODE-09). Same shape.
+            kind__in=sorted(COMMENCEMENT_ESTIMATE_KINDS),
             matter__in=matters.order_by().values("pk"),
             date_value__gte=first_day,
             period_end__lte=last_day,

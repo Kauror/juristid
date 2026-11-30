@@ -70,7 +70,7 @@ from app.core import dates
 from app.core.dates import format_estonian_date, short_day_month
 from app.core.holidays import RestDay, rest_day
 from app.intelligence.enums import (
-    INFORMATIONAL_IMPORTANT_DATE_KINDS,
+    COMMENCEMENT_ESTIMATE_KINDS,
     FactStatus,
     ImportantDateKind,
 )
@@ -520,23 +520,26 @@ def estimate_events(
 ) -> list[CalendarEvent]:
     """Planned and estimated commencements on this person's open Matters, overlapping the window.
 
-    The informational milestones (`INFORMATIONAL_IMPORTANT_DATE_KINDS`) the work
-    model leaves out, over the population it used to read them from: active
+    The commencement estimates (`COMMENCEMENT_ESTIMATE_KINDS`) among the
+    informational milestones the work model leaves out, over the population it
+    used to read them from: active
     rows on open, full-record Matters the subject owns, through the reader's own
     ``visible_to`` on both the Matter and the record. Shown under *Jõustumised*
     and named by their kind — «Eeldatav jõustumine», «Eelnõus
     kavandatud jõustumine» — so they never read as a recorded commencement, and a
-    past one says that nothing on record shows the act came into force.
+    past one says that nothing on record shows the act came into force. A
+    Riigikogu date taken onto a Teema (RK_*) is informational too but is no
+    commencement, so it is not here (docs/adr/0225 §3, CODE-09).
     ``subject=None`` (Osakond) does not narrow by owner.
     """
     matters = _carried_matters(user, subject)
-    # The work model's own milestone base, the informational half of it
-    # (`work_items.active_milestones`, A-08): what `important_deadlines` leaves
-    # out is exactly what is shown here.
+    # The work model's own milestone base, the commencement-estimate part of
+    # its informational half (`work_items.active_milestones`, A-08): what is
+    # shown here is always among what `important_deadlines` leaves out.
     records = (
         wi.active_milestones(user)
         .filter(
-            kind__in=INFORMATIONAL_IMPORTANT_DATE_KINDS,
+            kind__in=COMMENCEMENT_ESTIMATE_KINDS,
             matter__in=matters,
             date_value__lte=end,
             period_end__gte=start,
