@@ -910,6 +910,17 @@ WRITE_ROUTES: tuple[WriteRoute, ...] = (
         ),
     ),
     WriteRoute(
+        # r104 J-05: the audited «Registreeriti ekslikult» correction.
+        name="submissions:void_registration",
+        label="Arvamuse ekslik registreerimine",
+        request=lambda w: ({"pk": w["sent_submission"].pk}, {"reason": "Loata"}),
+        probe=lambda w: (
+            w["sent_submission"]
+            .__class__.objects.values_list("status", flat=True)
+            .get(pk=w["sent_submission"].pk)
+        ),
+    ),
+    WriteRoute(
         name="matters:intake_stage",
         label="Uus teema: faili ettevalmistamine",
         request=lambda w: ({}, {}),
