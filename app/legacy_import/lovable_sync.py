@@ -651,12 +651,18 @@ def day_value(raw: Any) -> str | None:
         return f"?{text_value(raw)}"
 
 
+#: Lovable's words for «no one» in an owner cell, as `name_key` folds them.
+NO_OWNER_KEYS = frozenset({"vastutaja puudub", "vastutaja puudub."})
+
+
 def operative_owner(row: dict[str, Any]) -> str:
-    """Lovable's `topic_operative_vastutaja`: the new owner if named, else the owner."""
-    new = text_value(row.get("uus_vastutaja"))
-    if new:
-        return "" if name_key(new) in {"vastutaja puudub", "vastutaja puudub."} else new
-    return text_value(row.get("vastutaja"))
+    """Lovable's `topic_operative_vastutaja`: the new owner if named, else the owner.
+
+    «Vastutaja puudub» names no one in either column: Lovable's own rule for `uus_vastutaja`,
+    and the owner's decision for `vastutaja` (30.11.2026, J-15 D4) — it is never kept as a
+    former owner's name."""
+    name = text_value(row.get("uus_vastutaja")) or text_value(row.get("vastutaja"))
+    return "" if name_key(name) in NO_OWNER_KEYS else name
 
 
 def recorded_handover(bundle: dict[str, Any] | None) -> str:

@@ -104,7 +104,13 @@ def _reconciliation_world(db: Any) -> tuple[Any, verifier.SourceView]:
     # A — owners. The engine resolved each (or kept the former name); the r98 oracle expected
     # the raw Lovable name for A_ALIAS, A_PAIR and A_FOLD (report #1's 998 were all A_PAIR).
     _row(document, A_ALIAS).update(vastutaja="Avake Näidis")
-    LovableOwnerAlias.objects.create(name="Avake Näidis", name_key="avake naidis", user=ava)
+    # J-15 D1 (owner 30.11.2026): an alias confirms only with its evidence stated.
+    LovableOwnerAlias.objects.create(
+        name="Avake Näidis",
+        name_key="avake naidis",
+        user=ava,
+        note="Tõend: konto: sisselogimisnimi avake.naidis",
+    )
     _row(document, A_PAIR).update(vastutaja="A. Näidis")
     state = LovableSyncState.objects.get(matter=_matter(A_PAIR))
     applied = dict(state.applied)

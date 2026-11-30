@@ -207,11 +207,10 @@ def _wording(raw: Any) -> str:
 
 
 def operative_owner(row: Mapping[str, Any]) -> str:
-    """Lovable's `topic_operative_vastutaja`: the new owner if named, else the owner."""
-    new = _text(row.get("uus_vastutaja"))
-    if new:
-        return "" if _key(new).rstrip(".") == "vastutaja puudub" else new
-    return _text(row.get("vastutaja"))
+    """Lovable's `topic_operative_vastutaja`: the new owner if named, else the owner.
+    «Vastutaja puudub» names no one in either column (owner decision 30.11.2026, J-15 D4)."""
+    name = _text(row.get("uus_vastutaja")) or _text(row.get("vastutaja"))
+    return "" if _key(name).rstrip(".") == "vastutaja puudub" else name
 
 
 def stage_for(label: Any) -> str:

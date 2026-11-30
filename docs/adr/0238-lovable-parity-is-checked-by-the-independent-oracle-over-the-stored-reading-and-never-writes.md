@@ -219,3 +219,59 @@ record mode, so a promoted Teema reads exactly as before). Tests:
 `tests/lovable_contract/test_parity_oracle_r101.py`, the extended I-6 in
 `tests/lovable_contract/test_contract_invariants.py`, and `test_parity_oracle_r99.py` (A_PAIR now
 EXPLAINED, commented INTA-01).
+
+## Amendment 2026-11-30 (r104): the owner's decisions on the open parity questions (J-15 D1–D6)
+
+The owner approved on 30.11.2026 (`_worklogs/r103/OWNER-DECISIONS.md` item 4,
+`_worklogs/overnight-2026-11-29-30/decisions/J-15.md`): D1 option A and the recommendations for
+D2–D6. I-6 holds unchanged (the oracle imports nothing outside `app.legacy_import.parity`); the new
+read-only `parity/evidence.py` and `manage.py lovable_parity_evidence` are guarded by it too. No
+migration, no setting, no host script.
+
+1. **D1 A — who an owner name is, from independent evidence only.** A pinned `LovableOwnerAlias`
+   confirms a name to the oracle only when its note states the evidence: «Tõend: <kind>:
+   <reference>», kind one of `konto` (the person's account record), `personal` (the Chamber's staff
+   record), `lovable` (Lovable's own user/profile record), `onenote` (the register page) or
+   `dokument` (a document naming the person so), with a reference a person can look up. The
+   synchronisation's pairing (`applied["owner"]`, a night's decision) is **not** a kind and never
+   evidence. An alias without stated evidence is **UNVERIFIED**: like the engine's pairing it only
+   explains an owner who is its person (EXPLAINED_DIFFERENCE, never MATCH); another owner is still a
+   MISMATCH. The engine is unchanged: it reads every alias as before (ADR 0220 §3).
+   *Former colleagues* (a name with no active account — the audit's 18 names, 961 Teemad) are
+   **not** pinnable (`pin_owner_name` refuses a person who may not hold work) and need no alias: the
+   night keeps the name as the former owner's (owner decision 14.11.2026), the oracle compares
+   that (MATCH) and the owner stays not representable. The ≈2,000 comparisons D1 can make
+   verifiable are report #1's group A — 998 Teemad whose owner name only the engine's pairing
+   answers (one source name, R98-PARITY-DIAGNOSIS) — owner and former owner each.
+   *Mechanism:* `evidence.OWNER_NAMES_SQL` lists every owner name in the newest stored reading with
+   the oracle's answer (`CONFIRMED_ALIAS`, `ACCOUNT`, `UNVERIFIED_ALIAS`, `PAIR_ONLY_UNVERIFIED`,
+   `NO_ACTIVE_ACCOUNT`, …), the engine's paired person shown as *not evidence*, and how many Teemad
+   become verifiable once the name is confirmed. A technical administrator checks each
+   `PAIR_ONLY_UNVERIFIED` / `UNVERIFIED_ALIAS` name against an independent record and pins it in
+   Haldus → Lovable'i nimed with the «Tõend: …» note; a name no record confirms stays unverified.
+   *Effect:* an existing alias without such a note moves from MATCH to EXPLAINED until its note
+   states evidence (`evidence.ALIASES_SQL` lists them).
+2. **D2 — quotes and a closing «.» or «!» around «ei saatnud»** («Ei saatnud!», ««ei saatnud»»,
+   „ei saatnud“) are «ei saatnud» (NOT_SENT), in the oracle and in `vocabulary.TREATMENT` (LC-V1
+   checks the engine agrees). A leading «!», a comma, a colon, «?» or «…» stay held
+   (`KNOWN_DIVERGENCES`).
+3. **D3 A — the older `hetkeseis` labels are the same stages**: «ootan jõustumist» (awaiting
+   entry, adopted), «Eesti seisukoht», «ootan ELi õiguse ülevõtmist»
+   (`vocabulary.LEGACY_HETKESEISUD`, restated from the reviewed vocabulary, ADR 0148 §2 / 0131 §9;
+   LC-V1 checks the engine's mapping). Stage, lifecycle and commencements are compared there; a fixed
+   commencement at «ootan jõustumist» is KNOWN_DATE. A label outside both lists is still not
+   compared.
+4. **D4 — «Vastutaja puudub» names no one in `vastutaja` too.** Measured first:
+   `evidence.NO_ONE_SQL` counts the Teemad by column and those still carrying the words as the
+   former owner's name (`NO_ONE_TEEMAD_SQL` lists them). Then the engine (`operative_owner`, both
+   the reader and the night) and the oracle read it as no one: no former owner's name. *Effect:* on
+   the first night after deployment each Teema that carries «Vastutaja puudub» as its former
+   owner's name has it cleared — one changed Teema each, counted toward `MAX_CHANGED_MATTERS`
+   (100); until that night the oracle reports those former owners as MISMATCH. The coordinator runs
+   the query before deploying and, above ~90 such Teemad, plans a supervised run.
+5. **D5 / D6 — unchanged, MISMATCH.** A blank Lovable link while Juristid keeps one, and
+   «lõpetatud» open in Juristid, stay differences a person must resolve.
+
+Tests: `tests/lovable_contract/test_parity_decisions_r104.py` (before/after per decision, the
+evidence SQL run over the same fixtures and agreeing with the oracle), the updated r101 cases (each
+change commented with J-15), LC-V1, and I-6 extended to the evidence module.

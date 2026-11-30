@@ -76,6 +76,22 @@ report #1 showed (1,065 of its 1,067 mismatches):
   owner column, are not decided here (`KNOWN_DIVERGENCES`).
 * **Identity is checked, not assumed** (INTA-07): a state whose reference, or whose Teema's
   reference, is not the row's number is NOT_COMPARED.
+
+**Owner decisions 30.11.2026 (r104, ADR 0238 «r104», J-15 D1–D6)**:
+
+* **D1 A — a pinned alias confirms only with stated independent evidence**: its note starts
+  «Tõend: <kind>: <reference>» (`EVIDENCE_KINDS`: an account record, a staff record, Lovable's
+  own user record, a OneNote page, a document — never the synchronisation's pairing). An alias
+  without it is UNVERIFIED and, like the engine's pairing, only explains its person
+  (`UNCONFIRMED`). `evidence.OWNER_NAMES_SQL` is the read-only report a person confirms from.
+* **D2** — quotes and a closing «.» or «!» around «ei saatnud» are «ei saatnud»
+  (`not_sent_words`); any other punctuation is still held.
+* **D3 A** — the older `hetkeseis` labels are the same stages (`vocabulary.LEGACY_HETKESEISUD`):
+  stage, lifecycle and commencements are compared; «ootan jõustumist» is adopted.
+* **D4** — «Vastutaja puudub» names no one in `vastutaja` too (`names_no_one`); measured by
+  `evidence.NO_ONE_SQL`.
+* **D5 / D6** — unchanged: a blank link Juristid still holds, and «lõpetatud» open in Juristid,
+  are DIFFERENT.
 """
 
 from __future__ import annotations
@@ -130,17 +146,14 @@ KNOWN_DIVERGENCES: dict[str, str] = {
     "pending LV-03 (`vocabulary.TREATMENT`).",
     "opinion request, blank or passed": "the approval says a blank or a passed deadline "
     "never *ends* a request (asserted in LC-O1); whether one is *opened* is not compared.",
-    "opinion, punctuation around «ei saatnud»": "«Ei saatnud!», «"
-    "«ei saatnud»» and other punctuation or quotes around the words: the engine strips them "
-    "and reads NOT_SENT; the contract names only «ei saatnud» (a closing full stop and case "
-    "aside). Pending LV-03 (r101 decisions J-15).",
-    "commencement, fixed day at a label outside the form": "«Kindla kuupäevaga» at a "
-    "`hetkeseis` Lovable's form does not offer («ootan jõustumist», …): the engine reads "
-    "«ootan jõustumist» as adopted (KNOWN_DATE); the approval lists adopted stages by the form's "
-    "labels only. Not compared (r101 decisions J-15).",
-    "former owner, «Vastutaja puudub» as the owner": "«Vastutaja puudub» in `vastutaja` "
-    "(not `uus_vastutaja`): the engine treats it as a name; whether Lovable names no one is "
-    "not stated. The former owner is not compared (r101 decisions J-15).",
+    "opinion, other punctuation around «ei saatnud»": "a leading «!», a comma, a colon, a "
+    "question mark or an ellipsis around «ei saatnud» («ei saatnud?», «ei saatnud,»): the "
+    "engine strips them and reads NOT_SENT; the owner decided only quotes and a closing «.» or "
+    "«!» (30.11.2026, J-15 D2). Held.",
+    "commencement, fixed day at an unknown label": "«Kindla kuupäevaga» at a `hetkeseis` that "
+    "is neither one of Lovable's form labels nor one of the older labels the owner decided are "
+    "the same stages (30.11.2026, J-15 D3): known or planned depends on a stage the oracle "
+    "cannot read. Not compared.",
 }
 #: The other forms of the kind verbs: a sentence starting with one, or naming
 #: one later, is not compared for its kind (`KNOWN_DIVERGENCES`).
@@ -174,7 +187,18 @@ FINISHED_NO_REASON = "lõpetatud"
 ANY_CLOSURE = "ANY_CLOSURE"
 #: The stages at which a fixed commencement day is the law's own day (adopted):
 #: anywhere else it is a plan (approval §1 «Commencement dates»).
-ADOPTED = ("jõustumise ootel", "jõustunud")
+ADOPTED = ("jõustumise ootel", "jõustunud", "ootan jõustumist")
+
+
+#: Lovable's words for «no one» as an owner (`topic_operative_vastutaja`), folded.
+NO_ONE = "vastutaja puudub"
+
+
+def names_no_one(name: Any) -> bool:
+    """Whether an owner cell says «no one»: «Vastutaja puudub», case, spacing and a closing full
+    stop aside — in `uus_vastutaja` (Lovable's own rule) and in `vastutaja` (owner decision
+    30.11.2026, J-15 D4)."""
+    return _text(name).casefold().rstrip(".") == NO_ONE
 
 
 def closing_reason(status: Any) -> str | None:
@@ -240,6 +264,34 @@ def assignable(user: Any) -> bool:
     )
 
 
+#: How a pinned alias records the independent evidence of who a Lovable name is (owner decision
+#: 30.11.2026, J-15 D1 option A): its note starts «Tõend: <kind>: <reference>». Only these kinds
+#: are evidence — each a record the synchronisation never writes. The engine's own pairings
+#: (a state's owner baseline, a night's decision) are deliberately not a kind.
+EVIDENCE_KINDS: dict[str, str] = {
+    "konto": "the person's Juristid or Microsoft 365 account record (sign-in name, e-mail)",
+    "personal": "the Chamber's staff record (who worked here, under which name)",
+    "lovable": "Lovable's own user or profile record (the name its account signs in with)",
+    "onenote": "the OneNote register page or section the name was written on",
+    "dokument": "a document naming the person under that name (letter, opinion, minutes)",
+}
+_EVIDENCE = re.compile(r"^\s*tõend\s*:\s*([a-zõäöü]+)\s*:\s*(\S.*)$", re.IGNORECASE | re.DOTALL)
+#: An alias's evidence status in the oracle: confirmed by a stated independent record, or not.
+ALIAS_CONFIRMED = "CONFIRMED"
+ALIAS_UNVERIFIED = "UNVERIFIED"
+
+
+def alias_evidence(note: Any) -> tuple[str, str] | None:
+    """``(kind, reference)`` when a pinned alias's note states independent evidence of who the
+    name is (`EVIDENCE_KINDS`), else ``None`` — the alias is then UNVERIFIED."""
+    found = _EVIDENCE.match(str(note or ""))
+    if not found or found[1].casefold() not in EVIDENCE_KINDS:
+        return None
+    reference = _text(found[2])
+    # Three visible characters at least: something a person can look up.
+    return (found[1].casefold(), reference) if len(reference.replace(" ", "")) >= 3 else None
+
+
 class OwnerReference:
     """Lovable owner name → one Juristid person, from data a person confirmed.
 
@@ -247,7 +299,10 @@ class OwnerReference:
     the accounts — and restates the rule over them. It never reads a decision, a verdict or
     a hold, and calls no synchronisation code.
 
-    1. a pinned alias (`LovableOwnerAlias`): that person if active, else no answer;
+    1. a pinned alias (`LovableOwnerAlias`) whose note states independent evidence
+       (`alias_evidence`, r104 J-15 D1): that person if active, else no answer. An alias with
+       no such evidence is UNVERIFIED: it names its person as ``UNCONFIRMED`` (explained,
+       never MATCH), exactly as an engine pairing does;
     2. exactly one active account whose display name folds to the same name.
 
     Two candidates is no answer; a person who may not hold current work is
@@ -265,10 +320,11 @@ class OwnerReference:
         user_model = apps.get_model("accounts", "User")
         alias_model = apps.get_model("legacy_import", "LovableOwnerAlias")
         self.users = {str(u.pk): u for u in user_model.objects.all()}
-        self.aliases = {
-            name_fold(name): str(user_id)
-            for name, user_id in alias_model.objects.values_list("name", "user_id")
-        }
+        self.aliases: dict[str, str] = {}
+        self.unverified_aliases: dict[str, str] = {}
+        for name, user_id, note in alias_model.objects.values_list("name", "user_id", "note"):
+            target = self.aliases if alias_evidence(note) else self.unverified_aliases
+            target[name_fold(name)] = str(user_id)
         pairs: dict[str, set[str]] = {}
         for state in states:
             owner = (state.applied or {}).get("owner") or {}
@@ -287,6 +343,14 @@ class OwnerReference:
         ids: set[str]
         if key in self.aliases:
             ids = {self.aliases[key]}
+        elif key in self.unverified_aliases:
+            # Pinned by a person but with no stated evidence (J-15 D1): the night reads it
+            # first, so it names the person the night will have written — explained, never a
+            # confirmation.
+            person = self.users.get(self.unverified_aliases[key])
+            if person is not None and assignable(person):
+                return person, UNCONFIRMED
+            return None, UNRESOLVED
         else:
             ids = {pk for pk, u in self.users.items() if name_fold(u.display_name) == key}
             if not ids and len(self.pairs.get(key, ())) == 1:
@@ -331,6 +395,22 @@ def kind_is_comparable(text: str) -> bool:
     return len(named) <= 1 and not any(w in OTHER_KIND_FORMS for w in words[1:])
 
 
+#: The quotes that may stand around «ei saatnud» (owner decision 30.11.2026, J-15 D2).
+QUOTES = "\"'«»„“”‘’"
+
+
+def not_sent_words(valja: Any) -> str:
+    """`valja` as the contract reads it for «ei saatnud»: case and spacing aside, quotes around
+    the words and a closing «.» or «!» set aside (ADR 0213 §10.5 «EI SAATNUD.»; owner decision
+    30.11.2026, J-15 D2). Any other punctuation stays (`KNOWN_DIVERGENCES`)."""
+    words = _text(valja).casefold()
+    previous = None
+    while words != previous:
+        previous = words
+        words = words.strip(QUOTES).rstrip(".!").strip()
+    return words
+
+
 def sent_statement(
     valja: Any, valja_kuupaev: Any, *, today: dt.date | None = None
 ) -> tuple[str, str | None] | None:
@@ -338,7 +418,7 @@ def sent_statement(
     reads it: ``("SENT", day)``, ``("NOT_SENT", None)``, ``None`` for nothing
     said, or ``("HELD", None)`` where the oracle does not decide (pending
     forms, contradictions, a future day — `KNOWN_DIVERGENCES`)."""
-    words = _text(valja).casefold().rstrip(".")
+    words = not_sent_words(valja)
     stated = _day(valja_kuupaev)
     if stated is None and _text(valja_kuupaev):
         return ("HELD", None)  # a sent day that is no day (CODE-04)
@@ -379,8 +459,8 @@ def expected(
     `observed` can be compared to it directly; a person is named by the name
     Lovable writes and resolved in `compare`."""
     status = _text(row.get("hetkeseis"))
-    stage_treatment = vocabulary.TREATMENT.get(("hetkeseis", status))
-    stage = stage_treatment[1] if stage_treatment and stage_treatment[0] == "MAPPED" else None
+    # A form label or one of the older labels the owner decided are the same stages (J-15 D3).
+    stage = vocabulary.stage_of(status)
     if successor_ids:
         lifecycle: Any = {
             "open": False,
@@ -436,7 +516,7 @@ def expected(
     # a closing word or «lõpetatud». Any other label is outside the vocabulary snapshot.
     stage_known = (
         not status
-        or stage_treatment is not None
+        or stage is not None
         or closing_reason(status) is not None
         or status.casefold() == FINISHED_NO_REASON
     )
@@ -464,16 +544,13 @@ def expected(
             stated = NOT_REPRESENTABLE  # «Teadmata» with a day or note
             break
     owner_name = _text(row.get("uus_vastutaja")) or _text(row.get("vastutaja"))
-    # «Vastutaja puudub» as the new owner: Lovable names no one.
-    named = "" if owner_name.casefold().rstrip(".") == "vastutaja puudub" else owner_name
+    # «Vastutaja puudub» names no one, in either column (owner decision 30.11.2026, J-15 D4).
+    named = "" if names_no_one(owner_name) else owner_name
     if isinstance(stated, list):
         # A set compared by (kind, day, scope note): a row Lovable repeats is one
         # commencement (docs/adr/0213 §10.6; CODE-05 e).
         stated = list(dict.fromkeys(stated))
     former: Any = named
-    if not _text(row.get("uus_vastutaja")) and not named and owner_name:
-        # CODE-05 d: «Vastutaja puudub» as `vastutaja` is not decided (`KNOWN_DIVERGENCES`).
-        former = NOT_REPRESENTABLE
     return {
         "title": _text(row.get("teema")),
         "owner": owner_name,
@@ -741,10 +818,7 @@ def _compare_one(
     if NOT_REPRESENTABLE in successors and isinstance(want["lifecycle"], dict):
         want["lifecycle"] = NOT_REPRESENTABLE
     have = observed(state.matter, exclude_dates=exclude_dates)
-    if want["former_owner"] == NOT_REPRESENTABLE:
-        want["owner"] = NOT_REPRESENTABLE
-    else:
-        _expect_owner(want, have, owners)
+    _expect_owner(want, have, owners)
     if want["lifecycle"] == ANY_CLOSURE:
         # «lõpetatud»: any closure is it; open is a difference (INTA-03).
         want["lifecycle"] = (
