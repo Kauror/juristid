@@ -615,12 +615,9 @@ def _reference_condition(term: str) -> Q | None:
     Returns ``None`` when the term is not a reference at all, which is what
     tells the caller to fall through to the text tiers.
     """
-    candidate = " ".join(term.split())
-    parsed = Matter.parse_reference(candidate.replace("-", "_").replace(" ", "_"))
-    if parsed is None:
-        return None
-    year, number = parsed
-    return Q(matter__reference_year=year, matter__reference_number=number)
+    # Juristid's own «J-2026-001» too, and never one for the other
+    # (`Matter.reference_q`, docs/adr/0241).
+    return Matter.reference_q(term, prefix="matter__")
 
 
 def _plain_words(term: str) -> tuple[str, ...]:

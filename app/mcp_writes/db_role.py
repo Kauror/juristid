@@ -118,6 +118,9 @@ WRITE_ALLOWLIST: dict[str, tuple[str, ...]] = dict(GATEWAY_WRITES)
 FORMER_BUSINESS_WRITES = (
     "matters_matter",
     "matters_matterreferencesequence",
+    # Juristid's own «J-YYYY-NNN» counter (docs/adr/0241, 2026-11-30): never
+    # granted to the writer; named so `is_denied` refuses it like Lovable's.
+    "matters_nativematterreferencesequence",
     "matters_matterassignmentnotice",
     "matters_entry",
     "matters_mattersaveonce",

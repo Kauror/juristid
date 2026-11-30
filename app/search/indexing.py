@@ -264,10 +264,15 @@ def _identifiers_for(matter: Matter) -> str:
     ``2026-184``, and the identifier column exists so those all reach the same
     exact-match tier rather than falling through to fuzzy matching.
     """
-    if matter.reference_year is None or matter.reference_number is None:
-        return ""
-    year, number = matter.reference_year, matter.reference_number
-    return " ".join([f"{year}_{number}", f"{year}-{number}", f"{year} {number}"])
+    if matter.reference_year is not None and matter.reference_number is not None:
+        year, number = matter.reference_year, matter.reference_number
+        return " ".join([f"{year}_{number}", f"{year}-{number}", f"{year} {number}"])
+    if matter.native_reference_year is not None and matter.native_reference_number is not None:
+        # Juristid's own namespace (docs/adr/0241): «J-2026-001» as shown, and
+        # unpadded. Never the bare ``2026_1`` shapes — those name Lovable's Teema.
+        year, number = matter.native_reference_year, matter.native_reference_number
+        return " ".join([matter.display_reference, f"J-{year}-{number}"])
+    return ""
 
 
 def _alias_text_for(matter: Matter) -> str:

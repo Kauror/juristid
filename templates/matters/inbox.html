@@ -23,16 +23,11 @@ are the two places it is visible at all, which is why the strip leads with it
         common way work starts, so it is a button rather than something hidden
         behind a disclosure on another tab.
       {% endcomment %}
-      {% if native_creation_paused %}
-        {% comment %}docs/adr/0241: while Lovable numbers the Teemad, a new Teema is created there; no button leads to a refusal.{% endcomment %}
-        <span class="muted">Uued teemad luuakse Lovable'is{% if lovable_register_url %} · <a href="{{ lovable_register_url }}" target="_blank" rel="noopener noreferrer">Ava Lovable'i register</a>{% endif %}</span>
-      {% else %}
-        <a class="button button--primary" href="{% url 'matters:intake' %}">
-          + Lisa saabunud materjal
-        </a>
-        {% if can_write_business_content %}
-          <a class="button button--quiet" href="{% url 'matters:matter_create' %}">+ Uus teema</a>
-        {% endif %}
+      <a class="button button--primary" href="{% url 'matters:intake' %}">
+        + Lisa saabunud materjal
+      </a>
+      {% if can_write_business_content %}
+        <a class="button button--quiet" href="{% url 'matters:matter_create' %}">+ Uus teema</a>
       {% endif %}
     </span>
   </div>
@@ -73,7 +68,7 @@ are the two places it is visible at all, which is why the strip leads with it
     {% else %}
       <p class="empty">
         Teemasid ei ole veel loodud.
-        {% if can_write_business_content and not native_creation_paused %}<a href="{% url 'matters:matter_create' %}">Loo esimene teema</a>.{% endif %}
+        {% if can_write_business_content %}<a href="{% url 'matters:matter_create' %}">Loo esimene teema</a>.{% endif %}
       </p>
     {% endif %}
   </section>

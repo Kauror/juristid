@@ -464,9 +464,10 @@ def test_matter_queryset(references: Iterable[str] | None = None) -> models.Quer
 
     condition = models.Q(pk__in=[])
     for name in names:
-        parsed = Matter.parse_reference(name)
-        if parsed is not None:
-            condition |= models.Q(reference_year=parsed[0], reference_number=parsed[1])
+        # «2026_12» or Juristid's own «J-2026-001» (docs/adr/0241).
+        named = Matter.reference_q(name)
+        if named is not None:
+            condition |= named
             continue
         try:
             condition |= models.Q(pk=uuid.UUID(name))

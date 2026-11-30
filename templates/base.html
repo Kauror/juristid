@@ -255,8 +255,7 @@
             <p class="visually-hidden" id="global-search-status" role="status" aria-live="polite"></p>
           </form>
 
-          {% comment %}Hidden, not a door to a refusal, while Lovable numbers the Teemad (docs/adr/0241).{% endcomment %}
-          {% if user.is_authenticated and can_write_business_content and not native_creation_paused %}
+          {% if user.is_authenticated and can_write_business_content %}
             <a class="button button--primary topbar__cta" href="{% url 'matters:matter_create' %}">
               <span aria-hidden="true">+</span>
               <span class="topbar__ctatext">Uus teema</span>

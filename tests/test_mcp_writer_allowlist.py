@@ -412,6 +412,10 @@ PROVEN_BY_THE_OPERATION_SUITES: dict[str, tuple[str, ...]] = {
     # replacement (audit r99 FUNA-02); proven by the operation suite's
     # `WRITE_TABLES`, executed by `web`, never by the writer role.
     "notifications_deadlinenotification": ("UPDATE",),
+    # `create_matter` while Lovable numbers the register takes Juristid's own
+    # «J-YYYY-NNN» (docs/adr/0241, 2026-11-30); this module's scenarios run with
+    # no Lovable register, the operation suite's `create_matter` with one.
+    "matters_nativematterreferencesequence": ("INSERT", "UPDATE"),
 }
 
 

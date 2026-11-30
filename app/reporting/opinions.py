@@ -175,6 +175,8 @@ def matter_facts(user: Any, only: Any = None) -> dict[Any, MatterFacts]:
             "title",
             "reference_year",
             "reference_number",
+            "native_reference_year",
+            "native_reference_number",
             "received_date",
             "track",
             "former_owner_name",
@@ -201,16 +203,13 @@ def matter_facts(user: Any, only: Any = None) -> dict[Any, MatterFacts]:
     facts: dict[Any, MatterFacts] = {}
     for m in matters:
         own = sorted(instruments.get(m.pk, []))
-        reference = (
-            f"{m.reference_year}_{m.reference_number}"
-            if m.reference_year and m.reference_number
-            else ""
-        )
+        # «2026_241» or Juristid's own «J-2026-001» (docs/adr/0241).
+        reference = m.display_reference
         facts[m.pk] = MatterFacts(
             matter_id=m.pk,
             reference=reference,
             title=m.title,
-            year=m.reference_year,
+            year=m.reference_year or m.native_reference_year,
             received=m.received_date,
             owner=_owner_label(m.owner, m.former_owner_name),
             is_eu=any(key in EU_INSTRUMENT_KEYS for key, _ in own),

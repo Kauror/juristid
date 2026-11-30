@@ -136,7 +136,6 @@ def test_the_excluded_population_is_counted_and_never_written(db, pilot_on):
 
     Contract: approval 11.11 §1 «Covered: both registers …»; §2 «0 failures»;
     audit §D.2 LC-P1."""
-    from django.test import override_settings
 
     from app.matters.deletion import delete_matter
     from app.matters.services import create_matter
@@ -147,11 +146,10 @@ def test_the_excluded_population_is_counted_and_never_written(db, pilot_on):
         world.lovable.put(
             source_id(reference), lovable_row(reference, operatiivne_ulatus=False), version=2
         )
-        # A Juristid archive Teema that already exists before Lovable became the
-        # source: planted with the documented switch, because native creation is
-        # refused while Lovable numbers the Teemad (r100, ADR 0241).
-        with override_settings(NATIVE_CREATION_WHILE_LOVABLE_IS_SOURCE=True):
-            create_matter(title=f"Arhiiviteema {reference}", reference_year=1999)
+        # A Teema created in Juristid while Lovable numbers the register: it is
+        # numbered in Juristid's own namespace (J-1999-NNN, ADR 0241 as amended
+        # 2026-11-30) and, like every Teema outside the cohorts, untouched.
+        create_matter(title=f"Arhiiviteema {reference}", reference_year=1999)
     import_outside_cohort(world, [211, 212, 213, 214])  # possible duplicates
     for number in (5, 6):  # tombstones
         delete_matter(matter=world.matter(ref(number)), actor=None)

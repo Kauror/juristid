@@ -322,7 +322,9 @@ def resolve_matter(user: Any, matter: Any) -> Any:
         if pk is not None:
             found = queryset.filter(pk=pk).first()
         else:
-            parsed = Matter.parse_reference(
+            # Lovable's «2026_225» or Juristid's own «J-2026-001» (docs/adr/0241).
+            native = Matter.parse_native_reference(value)
+            parsed = native or Matter.parse_reference(
                 " ".join(value.split()).replace("-", "_").replace(" ", "_")
             )
             if parsed is None:
@@ -330,7 +332,12 @@ def resolve_matter(user: Any, matter: Any) -> Any:
             year, number = parsed
             if not (1 <= year <= 9999 and 1 <= number <= 2_000_000_000):
                 raise NotFound()
-            found = queryset.filter(reference_year=year, reference_number=number).first()
+            if native is not None:
+                found = queryset.filter(
+                    native_reference_year=year, native_reference_number=number
+                ).first()
+            else:
+                found = queryset.filter(reference_year=year, reference_number=number).first()
     if found is None:
         raise NotFound()
     return found

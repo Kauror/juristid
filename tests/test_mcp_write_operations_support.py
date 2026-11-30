@@ -44,6 +44,9 @@ WRITE_TABLES: dict[str, frozenset[str]] = {
         {
             "matters_matter",
             "matters_matterreferencesequence",
+            # Juristid's own «J-YYYY-NNN» counter while Lovable numbers the
+            # register (docs/adr/0241, owner 2026-11-30).
+            "matters_nativematterreferencesequence",
             "matters_matterassignmentnotice",
             "workflow_matterplanstep",
             "audit_changeevent",

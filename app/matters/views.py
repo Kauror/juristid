@@ -102,7 +102,6 @@ from app.legacy_import.register_display import (
     source_instructions_for,
 )
 from app.matters import (
-    creation_authority,
     date_order,
     department_dashboard,
     duplicate_intake,
@@ -845,30 +844,6 @@ def intake(request: HttpRequest) -> HttpResponse:
     files of a refused save are held and the re-rendered form names them with
     their `pending` keys. The corrected save files them without a re-pick.
     """
-    # Not while Lovable numbers the Teemad (docs/adr/0241): a GET is told why
-    # there is no form, a POST keeps what was typed and writes nothing.
-    block = creation_authority.creation_block()
-    if block is not None:
-        if request.method != "POST":
-            return _creation_paused_page(request, title="Lisa saabunud materjal", block=block)
-        paused = IncomingIntakeForm(request.POST, viewer=request.user)
-        paused.is_valid()
-        messages.error(request, creation_authority.refusal_message(block))
-        asked = [key for key in request.POST.getlist("pending") if key]
-        return render(
-            request,
-            "matters/intake.html",
-            {
-                "form": paused,
-                "nav_active": "saabunud",
-                "held_files": pending_uploads.describe(request.session, asked),
-                "intake_token": intake_staging.kept_token(
-                    owner=request.user, session_id=(request.POST.get("intake") or "").strip()
-                ).pk,
-            },
-            status=409,
-        )
-
     form = IncomingIntakeForm(request.POST or None, viewer=request.user)
 
     if request.method == "POST":
@@ -2585,23 +2560,24 @@ def organisation_choices(request: HttpRequest) -> HttpResponse:
 # ---------------------------------------------------------------------------
 
 
-def _creation_paused_page(request: HttpRequest, *, title: str, block: str) -> HttpResponse:
-    """`Uus teema` / `Saabunud → Lisa` while Lovable numbers the Teemad (docs/adr/0241).
+def _may_create_test_data(request: HttpRequest) -> bool:
+    """Whether `Uus teema` offers «Testandmed» (owner's decision of 2026-11-30, docs/adr/0241).
 
-    In place of the form, with why and where a Teema is created instead. The
-    register link is drawn only for an ``https://`` address the operator set.
+    The owner works through the shared gate's personas, so the choice is the
+    department head's (`department.view_management`, the persona the owner uses for
+    the department's own work) and a verified administrator's. Never a
+    specialist's or a reader's: ADR 0067 took the box off the lawyers' daily
+    page because there it could only be ticked by mistake, and that stands.
+    Which records may be TEST is unchanged (`validate_test_classification`:
+    natively created only).
     """
-    url = str(getattr(settings, "LOVABLE_REGISTER_URL", "") or "")
-    return render(
-        request,
-        "matters/creation_paused.html",
-        {
-            "page_title": title,
-            "paused_heading": creation_authority.PAUSED_HEADING,
-            "paused_explanation": creation_authority.explanation(block),
-            "lovable_register_url": url if url.startswith("https://") else "",
-        },
-    )
+    from app.accounts import admin_session
+    from app.accounts.enums import Capability
+    from app.core.authorization import has_capability
+
+    return has_capability(
+        request.user, Capability.VIEW_DEPARTMENT_MANAGEMENT
+    ) or admin_session.may_administer_accounts(request)
 
 
 @login_required
@@ -2648,16 +2624,6 @@ def matter_create(request: HttpRequest) -> HttpResponse:
     save was pressed while the upload was in flight — is filed once
     (`intake_staging.without_staged_copies`).
     """
-    # **Not while Lovable numbers the Teemad** (docs/adr/0241). A GET is told
-    # why there is no form; a POST from a form drawn before the switch keeps
-    # everything typed, says why and writes nothing. `create_matter` refuses
-    # the number anyway — this is the door saying so before anything is read.
-    block = creation_authority.creation_block()
-    if block is not None:
-        if request.method != "POST":
-            return _creation_paused_page(request, title="Uus teema", block=block)
-        return _create_refused_while_paused(request, block)
-
     # «Uus teema» from «Uued eelnõud» (docs/adr/0218 §4): the candidate fills
     # what the registers say — title, sender ministry, when it appeared — as
     # the form's starting values, never as a decision. It is carried through
@@ -2671,6 +2637,9 @@ def matter_create(request: HttpRequest) -> HttpResponse:
         request.POST or None,
         viewer=request.user,
         initial=topic_candidates.create_initial(from_candidate) if from_candidate else None,
+        # «Testandmed» for a verified administrator only (docs/adr/0241,
+        # owner 2026-11-30; the form's `data_class`).
+        offer_test_data=_may_create_test_data(request),
     )
     # **No second form for the first step, and no second date.**
     #
@@ -2915,33 +2884,6 @@ def matter_create(request: HttpRequest) -> HttpResponse:
             intake_session=intake_staging.open_session(owner=request.user),
         ),
         status=200,
-    )
-
-
-def _create_refused_while_paused(request: HttpRequest, block: str) -> HttpResponse:
-    """A `Uus teema` POST while creation is paused: the form back, nothing written.
-
-    No upload is read or held and no token is claimed: the files are still on
-    the person's computer, and what was typed stays on the page to be carried
-    to Lovable (docs/adr/0241). 409, because the request was fine and the
-    state of the register is what refuses it.
-    """
-    form = MatterCreateForm(request.POST, viewer=request.user)
-    form.is_valid()
-    form.add_error(None, creation_authority.refusal_message(block))
-    asked = [key for key in request.POST.getlist("pending") if key]
-    return render(
-        request,
-        "matters/matter_create.html",
-        _create_context(
-            request,
-            form,
-            held_keys=[item.key for item in pending_uploads.describe(request.session, asked)],
-            intake_session=intake_staging.kept_token(
-                owner=request.user, session_id=(request.POST.get("intake") or "").strip()
-            ),
-        ),
-        status=409,
     )
 
 
@@ -7611,7 +7553,14 @@ def closure_reason_change_line(event: ChangeEvent, user: Any) -> str:
         str(found.pk): found
         for found in Matter.objects.visible_to(user)
         .filter(pk__in=wanted)
-        .only("pk", "title", "reference_year", "reference_number")
+        .only(
+            "pk",
+            "title",
+            "reference_year",
+            "reference_number",
+            "native_reference_year",
+            "native_reference_number",
+        )
     }
 
     def side(recorded: dict[str, Any]) -> str:
@@ -7622,8 +7571,8 @@ def closure_reason_change_line(event: ChangeEvent, user: Any) -> str:
         successor = visible.get(str(successor_id))
         if successor is None:
             return f"{words}; {HIDDEN_SUCCESSOR}"
-        if successor.reference_year:
-            name = f"{successor.reference_year}_{successor.reference_number}"
+        if successor.display_reference:
+            name = successor.display_reference
         else:
             name = f"«{successor.title}»"
         return f"{words}; jätkub teemas {name}"
