@@ -321,8 +321,12 @@ sed -n 's/^POSTGRES_PASSWORD=//p' /mnt/user/appdata/juristid-main/config/juristi
 ```
 
 It answers `Role juristid_mcp: SELECT only on schema public (owner …), read-only
-by default, statement_timeout 60s, temp files at most 256MB, 1 table(s)
-withheld; password set.` Besides SELECT, the role carries its bounds as role
+by default, statement_timeout 60s, temp files at most 256MB, 12 table(s)
+withheld; password set.` (Until r103 it was 1 table: `django_session`. Since
+SEC-08 the credential and sign-in tables are withheld as well —
+`app/mcp_server/db_role.py` `WITHHELD_TABLES` — and E047 stops `mcp` while any
+of them is readable, so after deploying a release that withholds a new table,
+run this step before `mcp` restarts.) Besides SELECT, the role carries its bounds as role
 settings, applied at every login (NEW-02): `temp_file_limit` 256 MB (which it
 cannot raise), `statement_timeout` and `idle_in_transaction_session_timeout`
 equal to the tool-call timeout, `default_transaction_read_only = on`, and a
@@ -1131,7 +1135,10 @@ fixed in code; these are not, and each says what holds instead.
   `/otsing/`.
 - **What the SELECT-only role can still do (NEW-02).** Code running inside
   `mcp` (which takes a compromise of that process) can read every table but
-  `django_session` — nothing in them is usable as a credential — and can still:
+  `WITHHELD_TABLES` (`django_session` and, since SEC-08, the credential and
+  sign-in tables). One credential remains readable: `accounts_user.password`,
+  the PBKDF2 hash, because every ORM load of a `User` selects the column
+  (SEC-08 residual). It can still:
   switch its session's read-only default off and create *temporary* tables,
   because TEMPORARY stays with PUBLIC (revoking it is a database-wide change
   that would reach `web`); lower or lift its own `statement_timeout` and

@@ -60,7 +60,8 @@ The process is read-only twice over:
 - **The database refuses writes from this process.** It connects as its own role,
   `juristid_mcp`, which holds `SELECT` on schema `public` and nothing else — no
   INSERT/UPDATE/DELETE/TRUNCATE, no CREATE, no membership of the owner role, no
-  `django_session` (created from `web` by `manage.py mcp_db_role`; the process
+  `django_session` and, since SEC-08 (r103), none of the credential and sign-in
+  tables in `WITHHELD_TABLES` (created from `web` by `manage.py mcp_db_role`; the process
   refuses to start on real data under any other kind of role, juristid.E047). As a
   second lock its connections also open with `default_transaction_read_only=on`, so
   a write fails with `ReadOnlySqlTransaction` before it reaches the privilege
