@@ -1,7 +1,8 @@
 # 0238 — Lovable parity is checked by the independent oracle over the stored reading, and never writes
 
-Date: 2026-11-28 · Status: Implemented in the r98 candidate (R98-12, R98-13). **Not active in
-production**: needs release 98 and migration `legacy_import/0034`. The verifier is an operator command; no
+Date: 2026-11-28 · Status: Implemented (R98-12, R98-13) and **deployed with release 98** (`439b9b0c`,
+29.11.2026, migration `legacy_import/0034` applied); amended by r99 (`681385f2`, deployed 29.11.2026) and
+r101 (`17b66402`, deployed 30.11.2026), see the amendments below. The verifier is an operator command; no
 schedule is added.
 
 Builds on 0213 (Lovable is the source of truth for its owned fields) and the contract suite's oracle
