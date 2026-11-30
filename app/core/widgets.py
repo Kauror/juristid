@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from django import forms
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 
 from app.core.dates import (
@@ -18,7 +19,7 @@ from app.core.dates import (
     ESTONIAN_DATE_INPUT_FORMATS,
     ESTONIAN_DATE_PLACEHOLDER,
     format_estonian_date,
-    parse_estonian_date,
+    read_flexible_date,
 )
 from app.workflow.dates import DAY_OUT_OF_RANGE, EARLIEST_DAY, LATEST_DAY
 
@@ -104,16 +105,21 @@ class EstonianDateField(forms.DateField):
         )
 
     def to_python(self, value: Any) -> Any:
-        """A dotted day through `parse_estonian_date`, the one two-digit-year rule.
+        """A typed day through `read_flexible_date`, the one reader URLs use too.
 
         ``1.1.99`` is 1.1.2099 here as it is in the datepicker, the URL filters
-        and the period preview (QA26-DUP-06); everything else — ISO, an
-        impossible day, a date object — goes the way ``forms.DateField`` takes it.
+        and the period preview (QA26-DUP-06), and a string is a day in this box
+        exactly when it is a day in a ``?saabus_alates=`` link (FUNA-10): the
+        form used to take ``7.9.926`` through ``strptime`` as the year 926, and a
+        URL took ``20260907`` through ``fromisoformat``. A date object, or
+        nothing, goes the way ``forms.DateField`` takes it.
         """
         if isinstance(value, str):
-            day = parse_estonian_date(value)
-            if day is not None:
-                return day
+            reading = read_flexible_date(value)
+            if reading.invalid:
+                raise ValidationError(self.error_messages["invalid"], code="invalid")
+            if reading.value is not None:
+                return reading.value
         return super().to_python(value)
 
 

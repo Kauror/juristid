@@ -4032,6 +4032,10 @@
    */
   var IMPLAUSIBLE_YEARS_AGO = 25;
   var IMPLAUSIBLE_DATE_HINT = "Kuupäev on ebatavaliselt vana. Kontrolli, kas aasta on õige.";
+  /* The same check the other way (FUNA-10): «1.1.99» is 1.1.2099 by the one
+     century rule (QA26-DUP-06), and a year that far ahead is as likely a slip
+     as one that far back. Named, never refused. */
+  var IMPLAUSIBLE_FUTURE_HINT = "Kuupäev on ebatavaliselt kaugel tulevikus. Kontrolli, kas aasta on õige.";
 
   function ageHintFor(input) {
     var id = input.id ? input.id + "-vanus" : null;
@@ -4063,8 +4067,17 @@
     var parsed = parseEstonian(input.value);
     var floor = new Date();
     floor.setFullYear(floor.getFullYear() - IMPLAUSIBLE_YEARS_AGO);
-    if (parsed && parsed < floor) {
-      hint.textContent = IMPLAUSIBLE_DATE_HINT;
+    var ceiling = new Date();
+    ceiling.setFullYear(ceiling.getFullYear() + IMPLAUSIBLE_YEARS_AGO);
+    var implausible = !parsed
+      ? ""
+      : parsed < floor
+        ? IMPLAUSIBLE_DATE_HINT
+        : parsed > ceiling
+          ? IMPLAUSIBLE_FUTURE_HINT
+          : "";
+    if (implausible) {
+      hint.textContent = implausible;
       /* `aria-describedby` rather than `aria-invalid`: the value is accepted,
          and marking it invalid would tell a screen reader the save will fail.
          Added to the list rather than replacing it, so the weekend notice

@@ -1,0 +1,19 @@
+{% comment %}
+Why this Teema cannot be deleted: the deletion plan's own refusals, the words
+`matter_delete` prints, loaded into «Muuda teemat»'s danger zone when it is
+opened (PERF-08). A Teema the plan does not block — the cheap offer can only
+err towards withholding nothing — gets the way in instead.
+{% endcomment %}
+{% if deletion_plan.is_blocked %}
+  {% for refusal in deletion_plan.refusals %}
+    <p class="dangerzone__help">{{ refusal }}</p>
+  {% endfor %}
+  <p class="dangerzone__help">
+    Kui teemaga on töö lõppenud, vali hetkeseisuks «Jõustunud» või «Rohkem ei tegele» — see lõpetab teema.
+  </p>
+{% else %}
+  <p class="dangerzone__help">
+    Kustutamine eemaldab teema ja kogu selle sisu jäädavalt. Seda ei saa tagasi võtta.
+  </p>
+  <a class="button button--danger" href="{% url 'matters:matter_delete' pk=matter.pk %}">Kustuta teema</a>
+{% endif %}
