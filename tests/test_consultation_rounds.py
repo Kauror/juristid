@@ -45,6 +45,7 @@ from django.utils import timezone
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.matters import work_items as wi
+from app.matters.closure_work import live_work_at_closure
 from app.matters.department_dashboard import TEAM_COLUMNS, seis_figures, team_rows
 from app.matters.enums import EngagementKind, ResponseDeadlineChange, ResponseDeadlineOutcome
 from app.matters.models import Matter, MatterResponseDeadline
@@ -559,7 +560,13 @@ def test_d2_emptying_the_field_is_a_cancelled_consultation(specialist, second_ro
 def test_d2_reopening_a_closed_teema_for_a_new_round(specialist, keep):
     matter, first_opinion = _first_round_answered(specialist)
     _asked(matter, specialist, _day(SECOND_DUE), days_ago=SECOND_ASKED)
-    close_matter(matter=matter, disposition=Disposition.COMPLETED, actor=specialist)
+    close_matter(
+        matter=matter,
+        disposition=Disposition.COMPLETED,
+        actor=specialist,
+        # r104 FUNA-04: an open opinion request is confirmed at closure; it stays held.
+        follow_ups_confirmed=live_work_at_closure(matter).digest,
+    )
     matter.refresh_from_db()
     assert response_deadline_of(matter, specialist).settled == "teema suletud"
     assert matter.pk not in _owed(specialist)

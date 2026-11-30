@@ -46,6 +46,7 @@ from app.core.dates import format_estonian_date
 from app.core.enums import Visibility
 from app.matters import dashboard
 from app.matters import work_items as wi
+from app.matters.closure_work import live_work_at_closure
 from app.matters.department_dashboard import TEAM_COLUMNS, team_rows
 from app.matters.models import Matter
 from app.matters.my_work import OpinionWork, build_my_work, opinion_work
@@ -280,7 +281,13 @@ def test_a_matter_whose_only_opinion_went_out_is_not_in_preparation(
 
 def test_a_closed_matter_holding_a_draft_is_not_current_work(specialist) -> None:
     matter = drafted(specialist, deadline=FRIDAY)
-    close_matter(matter=matter, disposition=Disposition.COMPLETED, actor=specialist)
+    close_matter(
+        matter=matter,
+        disposition=Disposition.COMPLETED,
+        actor=specialist,
+        # r104 FUNA-04: an open opinion request is confirmed at closure; it stays held.
+        follow_ups_confirmed=live_work_at_closure(matter).digest,
+    )
 
     assert pair(specialist) == (0, 0)
 
@@ -463,7 +470,13 @@ def mixed_desk(specialist, other_specialist):
         drafted(specialist, deadline=None, title="Tähtajata").pk,
     }
     closed = drafted(specialist, deadline=today, title="Suletud")
-    close_matter(matter=closed, disposition=Disposition.COMPLETED, actor=specialist)
+    close_matter(
+        matter=closed,
+        disposition=Disposition.COMPLETED,
+        actor=specialist,
+        # r104 FUNA-04: an open opinion request is confirmed at closure; it stays held.
+        follow_ups_confirmed=live_work_at_closure(closed).digest,
+    )
     drafted(other_specialist, deadline=today, title="Kolleegi oma")
     # No draft, deadline owed: Lovable's blank VÄLJA, so in preparation and due
     # (docs/adr/0149, amendment of 2026-11-11).

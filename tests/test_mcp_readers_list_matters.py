@@ -15,6 +15,7 @@ import pytest
 from django.utils import timezone
 
 from app.documents.services import add_evidence_version
+from app.matters.closure_work import live_work_at_closure
 from app.matters.services import close_matter
 from app.mcp_server import readers
 from app.mcp_server.readers import InvalidArgument, NotFound
@@ -47,7 +48,13 @@ def test_what_marko_is_responsible_for(people):
     mine = [factories.MatterFactory(owner=marko, title=f"Marko teema {n}") for n in range(3)]
     factories.MatterFactory(owner=kati, title="Kati teema")
     closed = factories.MatterFactory(owner=marko, title="Marko suletud")
-    close_matter(matter=closed, disposition=Disposition.COMPLETED, actor=marko)
+    close_matter(
+        matter=closed,
+        disposition=Disposition.COMPLETED,
+        actor=marko,
+        # r104 FUNA-04: an open opinion request is confirmed at closure; it stays held.
+        follow_ups_confirmed=live_work_at_closure(closed).digest,
+    )
     factories.ArchiveMatterFactory(owner=marko, title="Marko arhiiv")
 
     answer = readers.list_matters(kati, responsible="marko")
@@ -300,7 +307,13 @@ def test_restricted_records_closed_files_and_today_read_as_the_matter_page_reads
     )
 
     closed = _owed_and_late(marko, "Suletud", days_late=4)
-    close_matter(matter=closed, disposition=Disposition.COMPLETED, actor=marko)
+    close_matter(
+        matter=closed,
+        disposition=Disposition.COMPLETED,
+        actor=marko,
+        # r104 FUNA-04: an open opinion request is confirmed at closure; it stays held.
+        follow_ups_confirmed=live_work_at_closure(closed).digest,
+    )
 
     factories.MatterFactory(
         owner=marko,

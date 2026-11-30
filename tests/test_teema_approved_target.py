@@ -33,6 +33,7 @@ from app.documents.models import Document
 from app.intelligence.enums import EffectiveDateKind, FactStatus, WorkVictoryStatus
 from app.intelligence.models import MatterEffectiveDate, MatterImportantDate, MatterWorkVictory
 from app.matters import process_timeline
+from app.matters.closure_work import live_work_at_closure
 from app.matters.enums import EngagementKind, MatterOrigin
 from app.matters.models import MatterEngagement
 from app.matters.process_timeline import process_steps
@@ -1493,6 +1494,8 @@ def test_a_closure_discharges_no_dated_fact(normal_matter, specialist):
         disposition=Disposition.INITIATIVE_WITHDRAWN,
         actor=specialist,
         reason="",
+        # r104 FUNA-04: an open opinion request is confirmed at closure; it stays held.
+        follow_ups_confirmed=live_work_at_closure(normal_matter).digest,
     )
     normal_matter.refresh_from_db()
 
@@ -1975,7 +1978,13 @@ def test_a_closure_before_a_future_deadline_still_shows_both(specialist):
     _started(matter, days_ago=20)
     # Through the service, because `matters_closure_fields_consistent` is a
     # check constraint: a row closed by hand is a shape the product cannot make.
-    close_matter(matter=matter, disposition=Disposition.COMPLETED, actor=specialist)
+    close_matter(
+        matter=matter,
+        disposition=Disposition.COMPLETED,
+        actor=specialist,
+        # r104 FUNA-04: an open opinion request is confirmed at closure; it stays held.
+        follow_ups_confirmed=live_work_at_closure(matter).digest,
+    )
     matter.refresh_from_db()
 
     assert _labelled(process_steps(matter=matter, user=specialist, today=today)) == [
