@@ -1393,7 +1393,7 @@ def test_a_failure_with_no_database_underneath_it_still_records_its_class():
 
 
 @pytest.mark.django_db(transaction=True, serialized_rollback=True)
-def test_a_worker_pass_reconnects_after_the_connection_is_lost(specialist):
+def test_a_worker_pass_reconnects_after_the_connection_is_lost(monkeypatch, specialist):
     """`restart: unless-stopped` cannot see this failure, so the loop has to.
 
     A PostgreSQL restart leaves the worker holding a dead socket. Every
@@ -1405,7 +1405,13 @@ def test_a_worker_pass_reconnects_after_the_connection_is_lost(specialist):
     A real invalidation rather than a patched `close_old_connections`: the
     regression is the state of the connection, and a test that mocks the cure
     proves only that the cure was called.
+
+    Run without `CONN_HEALTH_CHECKS`, as r103 shipped: that is the case where
+    the hygiene alone has to recover. With the production setting (r104) the
+    first pass already reconnects — tests/test_worker_db_reconnect.py.
     """
+    monkeypatch.setitem(connection.settings_dict, "CONN_HEALTH_CHECKS", False)
+    connection.close()
     organisation = factories.OrganisationFactory(name="Kliimaministeerium")
     matter = factories.MatterFactory(owner=specialist, title="Kliimateema")
     matter.source_organisations.add(organisation)
