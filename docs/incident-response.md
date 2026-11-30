@@ -65,9 +65,9 @@ route to a new first administrator is closed until it is resolved.
 
 **2b. `LOCAL_AUTH_MFA_ENCRYPTION_KEY`.** The correct code is refused at step-up
 (docs/LOCAL_AUTH_ACTIVATION_RUNBOOK.md §15). First get the key back: the
-copies that exist are the host's nightly USB snapshot of `config/` and the
-weekly Appdata Backup tar — plaintext, same host (RECOVERY.md "Host-level
-copies"). GAP: no escrow outside the host (DR1-C); restoring one file from the
+copy that exists is the host's nightly USB snapshot of `config/` — plaintext,
+same host (RECOVERY.md "Host-level copies"); the weekly Appdata Backup tar
+never held `config/*.env` (read 30.11.2026). GAP: no escrow outside the host (DR1-C); restoring one file from the
 USB snapshot is written nowhere. Key truly gone: `reset_second_factor
 --list-undecryptable`, then per account, re-enrol; recovery codes keep
 working. `MCP_AUTHENTICATOR_KEY` lost the same way costs every colleague's AI

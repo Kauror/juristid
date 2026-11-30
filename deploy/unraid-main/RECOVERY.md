@@ -650,9 +650,15 @@ says which comparison it skipped and why.
 ### Has a backup been taken lately?
 
 Verification says a set is intact. It says nothing about whether one was taken
-this week. As of this writing nothing schedules the backup at all — every set on
-the host was taken by hand before a deployment — so the answer has to be asked
-for:
+this week. Until 04.11.2026 nothing scheduled the backup — every set on the host
+was taken by hand before a deployment. Since then the host's `juristid.cron`
+runs `45 20 * * *` → `juristid-backup-nightly.sh … --rpo-hours 24`: a set every
+day at 20:45 UTC, followed by this age check (the installed file's header
+reads «Approved RPO: 24 h»; a copy is
+`tests/fixtures/nightly_cycle/dynamix/juristid.cron`). Releases and every
+Lovable APPLY take a set of their own as well. The schedule can still miss a
+night (the host lock was held, the host was down), so the answer is still asked
+for, and the daily monitor asks it every morning:
 
 ```bash
 scripts/deploy/juristid-check-backup-age.sh --backup-root /mnt/user/backups/juristid-main --max-age-hours 24
@@ -1461,8 +1467,8 @@ mistake worth naming.
 
 | | What it is | What it holds | When |
 | --- | --- | --- | --- |
-| **The Juristid backup set** | `juristid-backup.sh` — the thing this file is about | `database.dump` + the evidence and page-XML mirrors, with a manifest and checksums | whenever somebody runs it |
-| **Unraid *Appdata Backup*** | a host plugin, unrelated to this repository | tar archives of the containers' appdata volumes, taken with the containers **stopped** | weekly |
+| **The Juristid backup set** | `juristid-backup.sh` — the thing this file is about | `database.dump` + the evidence and page-XML mirrors, with a manifest and checksums | daily at 20:45 UTC (host `juristid.cron`, since 04.11.2026), before every release and before every Lovable APPLY |
+| **Unraid *Appdata Backup*** | a host plugin, unrelated to this repository | tar archives of the containers' appdata volumes, taken with the containers **stopped**; for Juristid: the raw PostgreSQL data directory, web's `evidence/`, `legacy-source/` and `derivatives/`, and the tunnel credential (`cloudflared/`) — never `config/*.env` | weekly, Monday 01:00 UTC |
 | **The host's nightly database dump** | a host job outside this repository (`/mnt/user/appdata/kocorp-backup/dump_databases.sh`) | a plain `pg_dump --clean --if-exists \| gzip` of the `juristid` database into `/mnt/user/backups/databases/juristid-main-db/`, gzip and completion-marker checked, roles dumped beside it, **30-day retention** — database only, no evidence membership, not a set | nightly, 23:00 UTC |
 | **The KOCORP nightly USB snapshot** | a host job outside this repository (`/mnt/user/appdata/kocorp-backup/run_backup.sh` → `backup_to_usb.sh`) | hardlinked rsync snapshots (`--link-dest`, old snapshots kept) of `appdata/` — `config/*.env` and `cloudflared/` **in plaintext** — `backups/` (every set, pool and dump) and `juristid-main/source`, onto one USB disk in the same host, mounted only for the run; live PostgreSQL data directories excluded | nightly, 23:30 UTC |
 | **The historical source corpus** | the read-only import material | the Excel register, the OneNote export, the migration audit | copied once; since then also in the USB snapshot |
@@ -1508,26 +1514,63 @@ safety net, not this application's backup. It carries no manifest, no
 `SHA256SUMS`, no `pg_restore --list`, and nothing in this repository verifies or
 restores it. Treat it as a second chance, never as the plan.
 
-**Do not disable it without a decision.** Since the USB snapshot copies the
-appdata tree nightly (read on 2026-10-29), its unique value is the
-stopped-container copy of the PostgreSQL data directory; its container list
-predates the MCP, notifications and intake-sweeper services; and its runs of
-19.10 and 26.10.2026 were flagged failed by an unrelated container, which
-skipped its retention cleanup. Keeping it, narrowing it to `db`, or switching
-it off once the secrets are escrowed is an owner decision
-(`docs/open-decisions.md`). Until then it stays. Its cost is real and should be
-recorded rather than hidden: it stops `juristid-main-web` and `juristid-main-db`
-for the length of the run. In the 31.08.2026 run that was **41 minutes** —
-`juristid-main-db` stopped at 01:01:17Z and started again at 01:42:22Z — most of
-it spent tarring the ~7 GB evidence tree of that time. The live tree has since
-shrunk to a few MB, so the stop is probably much shorter now (INFERRED from a
-container uptime on 13.10.2026); treat 41 minutes as a historical measurement
-and re-measure before using it in a decision. The plugin's cron is `00 01 * * 1` and the host runs in UTC, so the
-window is Monday 01:00–01:45 UTC, which is 04:00–04:45 in Tallinn. (The
-plugin's own log stamps that as "04:00" — it renders local time while the host
-clock is UTC, which is worth knowing before comparing its lines against
-`docker inspect`.) Whether that trade is worth making weekly is an operations
-decision, and it is an open one.
+**Do not disable it without a decision.** Keeping it, narrowing it, or
+switching it off for Juristid is an owner decision (`docs/open-decisions.md`);
+until it is made, the plugin's settings stay as they are. The facts below were
+read on the host, read-only, on 30.11.2026 (the operator's
+`BACKUP-INTERFERENCE.md` investigation, kept with the r103 work notes outside
+the repository); re-read them before deciding.
+
+* **When.** The plugin's cron is `00 01 * * 1` and the host clock is UTC: Monday
+  01:00 UTC, which is 03:00 in Tallinn in winter and 04:00 in summer. The
+  plugin's own log prints Tallinn time (the 30.11 run starts «03:00:01», run
+  directory `ab_20261130_030001`), so convert before comparing its lines with
+  `docker inspect` or the Juristid logs. The 30.11 run took 01:00:01–01:17:41
+  UTC; the Juristid containers' slot was 01:10:23–01:12:19 UTC.
+* **Which Juristid containers it stops.** Five: `db`, `web`, `tunnel`,
+  `batch-parser` and `intake-parser`. None of them is in the plugin's
+  `containerSettings`, so the defaults apply (stop, back up, verify, start).
+  The seven services added later (`intake-reader`, `intake-sweeper`, `mcp`,
+  `mcp-tunnel`, `mcp-writer`, `notifications`, `searchindex`) are set to
+  `skip` and in `containerOrder`, and are not touched. The plugin takes
+  neither the host lock nor the nightly-cycle lock.
+* **How long.** The 31.08.2026 run stopped the stack for **41 minutes**
+  (`juristid-main-db` 01:01:17Z → 01:42:22Z), mostly tarring the ~7 GB evidence
+  tree of that time; that is a historical measurement. The recent runs, from
+  the plugin's log:
+
+  | Run | `db` stopped | `web` stopped | `tunnel` |
+  | --- | --- | --- | --- |
+  | 09.11.2026 | 11 s | 49 s | 1 s |
+  | 16.11.2026 | 16 s | 59 s | 0 s |
+  | 23.11.2026 | 20 s | 70 s | 0 s |
+  | 30.11.2026 | **26 s** (01:10:26–01:10:52Z) | **76 s** (01:11:01–01:12:17Z) | 0 s |
+
+  The `web` stop grows with the evidence tree, which it tars.
+* **What the stop costs beyond itself.** PostgreSQL shuts down cleanly (fast
+  shutdown, so the tar is consistent), but open connections are terminated: 7
+  on 30.11. `intake-sweeper` then failed every run for 2.5 hours (01:17–03:47Z,
+  `the connection is closed`) until it reconnected, and the 04:05Z daily
+  monitor reported `WARN errors` on Monday 23.11 and again on 30.11, every
+  counted line inside that window.
+* **What it adds.** Every Juristid byte it copies is already copied elsewhere:
+  the database by the daily set, the host's 23:00 dump and the nightly USB
+  snapshot; the evidence and legacy-source by the set pools and the USB
+  snapshot; derivatives are rebuildable and in the USB snapshot; the tunnel
+  credential is in the USB snapshot and can be reissued. It never archived
+  `config/*.env` — no container mounts `config/` — so it is **not** a copy of
+  the environment files. Its one unique product is a weekly tar of the
+  *stopped* PostgreSQL data directory, which nothing in this repository
+  restores and which has never been rehearsed. Its runs of 19.10 and
+  26.10.2026 were flagged failed by an unrelated container, which skipped
+  their retention cleanup.
+* **Recommended, not applied.** The investigation recommends setting
+  `skip: yes` for the five Juristid containers (all five also in
+  `containerOrder`), with the procedure, verification and reversal in its §5;
+  a middle option keeps `db` and skips the other four. Neither is applied: the
+  plugin's settings are unchanged until the owner decides. The two real gaps
+  that remain either way are unrelated to the plugin: no off-host copy (DR0)
+  and no secrets escrow (DR1-C).
 
 **The historical corpus has no backup at all.** It is mounted read-only, it is
 not in a set, and its recovery path is a manual re-export from the Chamber's own
@@ -1663,8 +1706,9 @@ check, and a restore that recovers the database, the evidence and the page XML
 still cannot bring the deployment back without them. See [Secrets](#secrets).
 Naming the destination is a custody decision, which is why this file records the
 gap instead of choosing one. Still open on 29.10.2026, with the facts now read on the host: copies
-**do** exist — the nightly USB snapshot of `config/` and `cloudflared/` and the
-weekly Appdata Backup tar — every one plaintext, on the same host, beside nine
+**do** exist — the nightly USB snapshot of `config/` and `cloudflared/`, and the
+weekly Appdata Backup tar of `cloudflared/` only (it never held `config/*.env`;
+read 30.11.2026) — every one plaintext, on the same host, beside nine
 `*.bak-*` copies of earlier environment files that hold the values a rotation
 was meant to retire (the deploy preflight now names them). No copy exists
 outside the building and nothing is escrowed. [`OFFHOST-BACKUP.md`](OFFHOST-BACKUP.md) proposes
@@ -1691,12 +1735,12 @@ single most important sentence in this file.
 These are operations decisions, recorded rather than invented
 (`docs/open-decisions.md`):
 
-* how often a backup is taken, and by what — nothing is scheduled today;
-  `deploy/unraid-main/cron/` holds the wrapper and an example cron line that
-  would do it (the RPO is its one required parameter), and installing a cron
-  entry on this host means editing a file generated from the flash drive,
-  which is its own hazard. The backup and the restore now take the host lock
-  the sync takes (docs/adr/0196), so a scheduled run cannot overlap a release;
+* ~~how often a backup is taken, and by what~~ — **in place since
+  04.11.2026**: the host's `juristid.cron` runs `45 20 * * *` →
+  `deploy/unraid-main/cron/juristid-backup-nightly.sh … --rpo-hours 24`, a set
+  every day at 20:45 UTC; the installed file's header reads «Approved RPO:
+  24 h». The backup and the restore take the host lock the sync takes
+  (docs/adr/0196), so a scheduled run cannot overlap a release;
 * how long sets are kept, and what deletes them;
 * the **RPO** — how much work the Chamber is willing to lose. It is the number
   `juristid-check-backup-age.sh --max-age-hours` takes, and the script refuses
@@ -1719,11 +1763,12 @@ These are operations decisions, recorded rather than invented
   describes the previous release. Restoring it into the running image is safe
   only while the release in between carried no migration — see
   [What is not yet fixed](#what-is-not-yet-fixed);
-* whether the weekly Appdata Backup's stop (41 minutes when measured on
-  31.08.2026; re-measure) is a price worth paying
-  weekly, and what would have to exist first — a deliberate backup of the
-  configuration and tunnel credential — before it could be narrowed or switched
-  off.
+* whether the weekly Appdata Backup's stop of the five Juristid containers
+  (26 s for `db` and 76 s for `web` on 30.11.2026, with a 2.5-hour tail of
+  sweeper errors; 41 minutes on 31.08.2026) is a price worth paying weekly for
+  a stopped-PGDATA tar nothing restores from. The recommendation to skip them
+  ([above](#host-level-copies-this-repository-does-not-own-read-on-2026-10-29))
+  waits for the owner; it is not applied.
 
 Nothing in this repository encodes an answer to any of them, on purpose. A
 retention period invented by an engineer and written into a script becomes

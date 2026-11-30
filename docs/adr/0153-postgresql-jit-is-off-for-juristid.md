@@ -62,7 +62,9 @@ statements JIT pays off on.
   deliberately recreated. Releases use `up -d --no-deps web intake-reader
   searchindex` and never move `db`. The running `db` container already differs
   from `compose.yml` in its logging since ENG-071. Recreating it is a separate,
-  announced maintenance step for the owner.
+  announced maintenance step for the owner. (Done on 20.11.2026: that
+  maintenance recreated `db` on PostgreSQL 18.7 with `jit` off, and the
+  ENG-071 drift ended.)
 - If analytical statements ever appear, JIT can be enabled for those sessions
   with `SET jit = on`. Turning it back on for the whole database is a `RESET`
   and a change to this ADR.
