@@ -103,6 +103,64 @@ def test_the_parity_modules_borrow_nothing_from_the_engine(path):
         assert not {m for m in imported if engine in m.split(".")}, (engine, sorted(imported))
 
 
+#: The fresh mode's second path (r103 PK-14, INTA-07 (3)): the functions that count the
+#: source's rows and compare them with the reading. They may use the transport they are given
+#: and the oracle package; never the reader they check.
+RAW_CROSS_CHECK = (
+    "_raw_counts",
+    "_reading_counts",
+    "count_drift",
+    "fields_reached",
+    "unverifiable",
+)
+
+
+def _function(path: Path, name: str) -> ast.FunctionDef:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    found = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == name]
+    assert found, name
+    return found[0]
+
+
+@pytest.mark.parametrize("name", RAW_CROSS_CHECK)
+def test_the_raw_cross_check_never_reads_through_the_reader_it_checks(name):
+    """I-6 for the second path: no `lovable_source` name at all inside it — not `_read_cohort`,
+    not `_select`, not `only_columns`, not the allowlists — so a defect in the reader cannot
+    reach the count it is compared with. The transport's own `select` is the only source call."""
+    fresh = ORACLE_DIR.parent / "parity_fresh.py"
+    body = _function(fresh, name)
+    names = {n.id for n in ast.walk(body) if isinstance(n, ast.Name)}
+    assert "lovable_source" not in names, name
+    called = {
+        n.func.attr
+        for n in ast.walk(body)
+        if isinstance(n, ast.Call)
+        and isinstance(n.func, ast.Attribute)
+        and isinstance(n.func.value, ast.Name)
+        and n.func.value.id == "transport"
+    }
+    assert called <= {"select"}, (name, called)
+
+
+def test_the_raw_cross_check_covers_every_snapshot_table_with_key_columns_only():
+    """Every table the reading holds rows of is counted again; the second path asks only for
+    key columns, all on the reader's allowlist (it adds no access and copies no value)."""
+    from app.legacy_import import parity_fresh
+
+    assert set(parity_fresh.RAW_TABLES) == set(lovable_source.TABLES)
+    asked = {
+        "topic": parity_fresh.RAW_TOPIC,
+        **parity_fresh.RAW_CHILDREN,
+        "topic_stage_link": parity_fresh.RAW_LINK,
+    }
+    for table, columns in asked.items():
+        assert lovable_source.allowlisted(table, columns), table
+        assert set(columns) <= {"id", "topic_id", "prev_topic_id", "next_topic_id"}, table
+    # Each child table's rows reach the compared fields that read that child, and no other.
+    assert parity_fresh.fields_reached("topic") is None
+    assert parity_fresh.fields_reached("topic_commencement") == {"commencements"}
+
+
 def test_the_import_scan_sees_a_forbidden_import(tmp_path):
     """I-6 has teeth: the scan reports an engine import in any of its forms."""
     probe = tmp_path / "probe.py"
