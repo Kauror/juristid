@@ -135,7 +135,8 @@ def test_a_changed_day_or_word_still_replaces_the_step(specialist):
     assert moved.pk != step.pk and reworded.pk != moved.pk
     step.refresh_from_db()
     assert step.status == ActionStatus.SUPERSEDED and step.replaced_by_id == moved.pk
-    # ADR 0235 §3 is unchanged: a rewording is a different action taking its place.
+    # A re-save on the same day is a replacement (ADR 0235 §3; since r104 FUNA-02 the text is
+    # compared normalised, which this trailing «.» alone does not change).
     moved.refresh_from_db()
     assert classify_ended(moved) == SUPERSEDED
 
