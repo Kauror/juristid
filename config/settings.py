@@ -986,6 +986,11 @@ SESSION_COOKIE_SECURE = not DEBUG
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SECURE = not DEBUG
+# No script here reads the CSRF cookie: every form carries `{% csrf_token %}`,
+# and the scripts that post by hand take the token from that hidden field
+# (static/js/disclosures.js, app.js, ux.js). So script never needs the cookie,
+# and an injected script should not have it either (audit r99 SEC-13).
+CSRF_COOKIE_HTTPONLY = True
 # The page a refused CSRF check shows — Estonian, and a marked 403 for htmx so
 # the page that sent it can say so. The check itself is unchanged
 # (app/core/views.py `csrf_failure`, ENG-012).
