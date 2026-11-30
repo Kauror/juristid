@@ -105,6 +105,12 @@ Refusals never say *which* refusal they were. "Wrong password" and "locked out"
 are two different facts, and only somebody probing the door benefits from being
 able to tell them apart.
 
+(**Amended 2026-11-30:** the paragraph above is not what was built, and the
+build is the decision. A wrong password answers 400 «Vale parool.»; a lockout
+answers 429 «Liiga palju katseid. Proovi umbes N minuti pärast uuesti.» What
+the lockout never says is whether the password it refused was right. See the
+amendment of 2026-11-30 at the end of this document.)
+
 ### **The persona selector is not authentication, and the audit says so**
 
 This is the load-bearing decision.
@@ -469,3 +475,64 @@ rotating it dodges the throttle.» That was true of the first build, which read
 
 The address rule, E020, the throttle's table, keys and escalation, and every
 other part of this record.
+
+---
+
+## Amendment, 2026-11-30 — the lockout says it is a lockout
+
+- Status: accepted, amending the wording of «The throttle is a table, and it is
+  per client» (its last paragraph, «Refusals never say *which* refusal they
+  were»). Wording only; no behaviour changes.
+- Finding: audit r99 SEC-14 (`gate_throttle.py`, isolated reproduction)
+
+### What was written before
+
+«Refusals never say *which* refusal they were. "Wrong password" and "locked
+out" are two different facts, and only somebody probing the door benefits from
+being able to tell them apart.»
+
+### What was built, and holds now
+
+The gate (`app/accounts/views.py` `_gate_refused`, `app/accounts/shared_gate.py`
+`attempt`) answers two refusals, and they differ on purpose:
+
+- **A wrong password** while the client is not locked out: status **400**, the
+  sentence «Vale parool.», and one failure counted on this client's row.
+- **A lockout**: status **429**, the sentence «Liiga palju katseid. Proovi umbes
+  N minuti pärast uuesti.», with N the remaining wait in whole minutes (at
+  least 1). It is the answer to the attempt that arms the lockout (the
+  `SHARED_GATE_MAX_ATTEMPTS`-th wrong password, 5 by default) and to every
+  attempt while it lasts. A locked-out attempt is refused before its password
+  is verified, so a **correct password gets the same 429 and the same sentence
+  as a wrong one** and passes nothing.
+- The lockout is per client (the address rule above), lasts
+  `SHARED_GATE_LOCKOUT_SECONDS` (300) the first time and doubles with each
+  cycle up to `SHARED_GATE_MAX_LOCKOUT_SECONDS` (3600). Another client's
+  attempts are unaffected.
+
+The administrator step-up (docs/adr/0186) follows the same shape: one
+sentence for every wrong answer (400) and the wait sentence with 429 once its
+own throttle locks. The re-authentication before a change shows the same wait
+sentence when its throttle locks, with status 400.
+
+### Why the wording follows the code, not the other way round
+
+The two answers reveal one fact — that this client is locked out and roughly
+for how long — and nothing about the password. A person who mistyped five
+times needs exactly that fact; without it they keep typing the right password
+into a door that cannot open and conclude it has changed. Somebody probing
+learns that a throttle exists and where its edge is, which is the property a
+rate limit is meant to have in plain view: it slows guessing whether or not it
+is known. The fact that would help a prober — whether a refused guess was
+right — is the one the lockout keeps to itself, and
+`tests/test_shared_gate.py` (`test_the_refusal_never_says_which_refusal_it_was`,
+`test_repeated_failures_are_locked_out`) holds it.
+
+The alternative the audit offered, one identical answer for both, was not
+taken: it costs the real user the explanation and buys an attacker nothing they
+cannot measure by timing their own guesses.
+
+### What this amendment does not change
+
+The throttle's table, keys, escalation and ceiling, the address rule, `E012`,
+`E020`, and every other part of this record.
