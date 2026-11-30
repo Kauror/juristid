@@ -107,6 +107,15 @@ DESTINATIONS: tuple[Destination, ...] = (
         _monitooring,
         context="Monitooring",
     ),
+    # The Riigikogu tab, gated as the tab and its page are (`may_see`): it was
+    # added to Monitooring after this list and never reached it (INV-08).
+    Destination(
+        "Riigikogu",
+        "register_watch:riigikogu",
+        "monitooring riigikogu eelnõud kutsed komisjon parlament",
+        _monitooring,
+        context="Monitooring",
+    ),
     Destination(
         "Registrite dokumendid",
         "register_watch:review",

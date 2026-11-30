@@ -36,7 +36,6 @@ from typing import NamedTuple
 
 from django.db.models import Q
 from django.utils import timezone
-from django.utils.dateparse import parse_date
 
 #: What ``forms.DateField`` accepts. Order matters only for ambiguity, and none
 #: of these are ambiguous with each other: a dotted date is day-first and a
@@ -66,6 +65,12 @@ ESTONIAN_DATE_ERROR = "Kirjuta kuupäev kujul 7.9.2026."
 #: `7.9.2026`, `07.09.2026`, `7.9.26`. Anchored, so `7.9.2026x` is refused
 #: rather than silently truncated.
 _DOTTED = re.compile(r"^(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})$")
+
+#: `2026-09-07`, and `2026-9-7` as ``forms.DateField``'s ``%Y-%m-%d`` always
+#: took it. Nothing else ISO allows: `20260907` and `2026-W36-1` were read by
+#: `datetime.date.fromisoformat` behind ``parse_date`` in a URL and refused by
+#: every form (FUNA-10).
+_ISO = re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})$")
 
 #: Two-digit years land in the current century. The register runs from 2011 and
 #: this application will not outlive 2099; a sliding window would be a rule
@@ -134,20 +139,34 @@ class DateReading(NamedTuple):
 
 
 def read_flexible_date(value: str | None) -> DateReading:
-    """Estonian first, then ISO; see `parse_flexible_date`."""
+    """Estonian first, then ISO: **the one reader of a typed or linked date** (FUNA-10).
+
+    A date box (`widgets.EstonianDateField.to_python`) and a URL filter
+    (`parse_flexible_date`) both read through here, so no string is a day in
+    one and a refusal in the other — ``2026-12-24`` was a day to the form and
+    nothing to the bare Estonian parser, ``20260907`` a day to a URL and a
+    refusal to every form.
+    """
     stripped = (value or "").strip()
     if not stripped:
         return DateReading(None, invalid=False)
     if "\x00" in stripped:
         return DateReading(None, invalid=True)
-    try:
-        parsed = parse_estonian_date(stripped) or parse_date(stripped)
-    except ValueError:
-        # `parse_date` raises on a well-formed ISO string that is not a day —
-        # `2026-02-30` — where `parse_estonian_date` answers None for
-        # `30.02.2026`. The same mistake typed two ways is the same answer.
-        parsed = None
+    parsed = parse_estonian_date(stripped) or _parse_iso(stripped)
     return DateReading(parsed, invalid=parsed is None)
+
+
+def _parse_iso(value: str) -> date | None:
+    """``2026-09-07`` to a day. ``2026-02-30`` is None, as ``30.02.2026`` is:
+    the same mistake typed two ways is the same answer."""
+    match = _ISO.match(value)
+    if match is None:
+        return None
+    year, month, day = (int(part) for part in match.groups())
+    try:
+        return date(year, month, day)
+    except ValueError:
+        return None
 
 
 def parse_flexible_date(value: str | None) -> date | None:

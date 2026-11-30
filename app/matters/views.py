@@ -78,6 +78,7 @@ from app.core.enums import Visibility
 from app.core.errors import DomainError
 from app.core.middleware import is_htmx
 from app.core.request_params import bounded_int, digits_or_none, safe_local_path
+from app.core.text import folded_contains
 from app.documents import pending as pending_uploads
 from app.documents.enums import DocumentRole, ExtractionState
 from app.documents.filenames import NFC
@@ -746,9 +747,12 @@ def inbox(request: HttpRequest) -> HttpResponse:
     (`register_population`, 01-EHITUSJUHIS §3.3).
     """
     today = timezone.localdate()
+    # The strip's «vastutajata teemat» population — open, FULL, no owner — so
+    # the heading's count and the figure above it are one number (UX-12): the
+    # list used to include open archive rows the figure never counted.
     unassigned_queryset = (
         selectors.matter_list_queryset(request.user)
-        .filter(owner__isnull=True, is_open=True)
+        .filter(owner__isnull=True, is_open=True, record_mode=RecordMode.FULL)
         .order_by("-created_at")
     )
     unassigned_total = unassigned_queryset.count()
@@ -2165,6 +2169,14 @@ def matter_list(request: HttpRequest) -> HttpResponse:
         # page number the smaller size no longer has.
         "page_size": page_size_key,
         "page_size_options": _page_size_options(params, page_size_key),
+        # «kõik» is bounded (PAGE_SIZE_ALL_BOUND), so when the population is
+        # larger the page says how many it shows and where the rest are, rather
+        # than letting «kõik» read as all of them (PERF-05).
+        "page_size_bound": (
+            {"shown": per_page, "total": paginator.count}
+            if page_size_key == PAGE_SIZE_ALL and paginator.count > per_page
+            else None
+        ),
         "status_options": _status_options(request, status_params),
         # `None` unless the page is empty *and* a status filter is narrowing —
         # the one case where the register knows something useful it was not
@@ -4584,11 +4596,16 @@ def matter_documents(request: HttpRequest, pk: Any) -> HttpResponse:
         # Both sides in NFC (ENG-088). The term as typed, and the stored names
         # at read time: a file named on a Mac holds `õ` as two code points, and
         # that row cannot be rewritten.
+        #
+        # Then folded, as every other list a reader narrows by typing is
+        # (`folded_contains`, QA26-ARCH-09): «markused» finds «Märkused» here
+        # as it does in the header search, Arvamused and Ajaloolised kirjad
+        # (FUNB-08).
         needle = unicodedata.normalize("NFC", term)
         documents = documents.annotate(
             title_nfc=NFC("title"),
             filename_nfc=NFC("current_version__original_filename"),
-        ).filter(Q(title_nfc__icontains=needle) | Q(filename_nfc__icontains=needle))
+        ).filter(folded_contains(needle, "title_nfc", "filename_nfc"))
     if role == OPINION_ROLE_FILTER:
         documents = documents.filter(pk__in=opinion_ids)
     elif role in DocumentRole.values:
@@ -6691,6 +6708,27 @@ def matter_delete(request: HttpRequest, pk: Any) -> HttpResponse:
     )
 
 
+@login_required
+@business_write_required
+@require_http_methods(["GET"])
+def matter_deletion_reasons(request: HttpRequest, pk: Any) -> HttpResponse:
+    """Why this Teema cannot be deleted, for «Muuda teemat»'s danger zone (PERF-08).
+
+    Loaded when the department head opens «Teema kustutamine» on a Teema the
+    cheap offer withheld, so the edit page itself never walks the plan. The
+    words are the plan's own refusals — the ones `matter_delete` prints — and
+    the gate is that route's: the capability first, then the record.
+    """
+    if not may_delete_permanently(request.user):
+        raise PermissionDenied
+    matter = get_visible_matter(request, pk)
+    return render(
+        request,
+        "matters/partials/deletion_reasons.html",
+        {"matter": matter, "deletion_plan": plan_matter_deletion(matter)},
+    )
+
+
 def _delete_context(matter: Matter, plan: Any, error: str = "") -> dict[str, Any]:
     """What the confirmation dialog reads.
 
@@ -6866,9 +6904,15 @@ def _edit_context(
         #
         # **Only for somebody who may delete permanently** (docs/adr/0165): the
         # section is not drawn for anybody else, and the walk is not paid for.
+        #
+        # **Without walking the plan** (PERF-08): the offer asks the header's
+        # `deletion_may_be_offered` — one statement — and a blocked Teema's
+        # reasons, which only the plan can word, load when the head opens
+        # «Teema kustutamine» (`matter_deletion_reasons`). The walk was most of
+        # this GET: 122–133 statements for the department head in the audit.
         "may_delete": may_delete_permanently(request.user),
-        "deletion_plan": (
-            plan_matter_deletion(matter) if may_delete_permanently(request.user) else None
+        "deletion_offered": (
+            deletion_may_be_offered(matter) if may_delete_permanently(request.user) else False
         ),
     }
 

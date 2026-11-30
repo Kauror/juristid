@@ -41,6 +41,16 @@ somebody is typing into would move the caret on every keystroke.
       · näita korraga
       {% for option in page_size_options %}{% if option.active %}<b>{{ option.label }}</b>{% else %}<a href="?{{ option.query }}#tulemused">{{ option.label }}</a>{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}
     </span>
+    {% if page_size_bound %}
+      {% comment %}
+        «kõik» is bounded, and above the bound it says so: the first N of the
+        total, and the download that holds every row of this address (PERF-05).
+      {% endcomment %}
+      <span class="registercount__note">
+        · Näidatakse esimesed {{ page_size_bound.shown }} / {{ page_size_bound.total }}.
+        Kõik read on <a href="{% url 'matters:export_table' %}?{{ query_string }}">Exceli failis</a>.
+      </span>
+    {% endif %}
     {% endif %}
   </p>
 
@@ -174,6 +184,17 @@ somebody is typing into would move the caret on every keystroke.
             ({{ matches_elsewhere.count }})</a>
         </span>
       {% endif %}
+      <a href="?{{ cleared_query }}">Tühjenda otsing ja filtrid</a>
+    </p>
+  {% elif filters.kuupaev_viga or filters.vahemik_viga %}
+    {% comment %}
+      The same reasoning for a date (FUNB-11): «31.02.2026» in a filter, or a
+      range whose start is after its end, empties the list because the filter
+      could not be read — not because no Teema matches — and the sentence says
+      so, in the words the filter panel carries under its boxes.
+    {% endcomment %}
+    <p class="empty">
+      {% if filters.kuupaev_viga %}{{ filters.kuupaev_viga }}{% else %}{{ filters.vahemik_viga }}{% endif %}
       <a href="?{{ cleared_query }}">Tühjenda otsing ja filtrid</a>
     </p>
   {% elif filters.aasta_viga %}

@@ -951,8 +951,13 @@ def test_a_matter_whose_history_is_kept_offers_no_kustuta(head_signed_in, specia
     edit = head_signed_in.get(
         reverse("matters:matter_edit", kwargs={"pk": matter.pk})
     ).content.decode()
-    assert "mille muudatuslugu on jäädavalt salvestatud" in edit
     assert reverse("matters:matter_delete", kwargs={"pk": matter.pk}) not in edit
+    # The reasons load when «Teema kustutamine» is opened, so the edit GET does
+    # not walk the deletion plan (PERF-08); they are the same words as before.
+    reasons_url = reverse("matters:matter_deletion_reasons", kwargs={"pk": matter.pk})
+    assert reasons_url in edit
+    reasons = head_signed_in.get(reasons_url).content.decode()
+    assert "mille muudatuslugu on jäädavalt salvestatud" in reasons
 
 
 def test_the_route_still_refuses_a_blocked_deletion(head_signed_in, specialist, plain_document):
