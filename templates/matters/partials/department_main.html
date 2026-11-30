@@ -306,10 +306,10 @@ control that promised one of them would be lying about what it does
         (app/matters/department_dashboard.py, `build_digest`).
       {% endcomment %}
       <p class="uxdg__sum">
-        <span><b>{{ page.digest.sent }}</b> arvamust välja</span>
-        <span><b>{{ page.digest.closed }}</b> teemat suletud</span>
-        <span><b>{{ page.digest.victories }}</b> töövõitu</span>
-        <span><b>{{ page.digest.entries }}</b> sissekannet</span>
+        <span><b>{{ page.digest.sent }}</b> {% if page.digest.sent == 1 %}arvamus välja{% else %}arvamust välja{% endif %}</span>
+        <span><b>{{ page.digest.closed }}</b> {% if page.digest.closed == 1 %}teema suletud{% else %}teemat suletud{% endif %}</span>
+        <span><b>{{ page.digest.victories }}</b> {% if page.digest.victories == 1 %}töövõit{% else %}töövõitu{% endif %}</span>
+        <span><b>{{ page.digest.entries }}</b> {% if page.digest.entries == 1 %}sissekanne{% else %}sissekannet{% endif %}</span>
       </p>
 
       {% comment %}
