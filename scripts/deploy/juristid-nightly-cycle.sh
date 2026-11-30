@@ -263,26 +263,38 @@ record() {
 outcome_of() { awk '{print $2}' "$STATUS_DIR/$1" 2>/dev/null || echo NONE; }
 
 # take_over_stale_host_lock → 0 when the host lock was PROVABLY stale and is now
-# gone, 1 otherwise (nothing touched). OPS-07 (audit r99): a backup or a sync killed
-# outright leaves its lock, and the cycle used to look only at the lock's existence,
-# so every step of the night was SKIPPED_UNEXPECTED and the lock stayed. Proof is
-# lib.sh's own `host_lock_is_stale` (QA26-ARCH-05), nothing weaker: a lib.sh
-# directory lock whose owner was a backup or a Lovable sync, that pid gone AND the
-# lock older than JURISTID_STALE_LOCK_MINUTES. Age alone is never proof. A
-# release's (d1/d2), a restore's or a nameless lock, a kit's plain-file lock and a
-# live holder's lock are never stale. As lib.sh `take_host_lock` does, the lock is
-# moved aside (one rename wins) only after a second proof, so a lock someone took
-# in the meantime — its holder alive — is never moved. The cycle never holds the
-# host lock itself: the step that needs it takes it afresh in its own name.
+# gone, 1 otherwise. OPS-07 (audit r99): a backup or a sync killed outright leaves
+# its lock, and the cycle used to look only at the lock's existence, so every step
+# of the night was SKIPPED_UNEXPECTED and the lock stayed. Proof is lib.sh's own
+# `host_lock_is_stale` (QA26-ARCH-05), nothing weaker: a lib.sh directory lock
+# whose owner was a backup or a Lovable sync, that pid gone AND the lock older
+# than JURISTID_STALE_LOCK_MINUTES. Age alone is never proof. A release's (d1/d2),
+# a restore's or a nameless lock, a kit's plain-file lock and a live holder's lock
+# are never stale. The claim is lib.sh `claim_stale_host_lock` (owner review of
+# #764): the directory is never moved, only its owner file, and only when that
+# file is the very one proven stale; a lock that changed hands between the proof
+# and the claim — a standalone backup or a Lovable sync took it, neither holding
+# the cycle's flock — keeps its holder's name and is left to its holder. The cycle
+# never holds the host lock itself: the step that needs it takes it afresh in its
+# own name.
 take_over_stale_host_lock() {
-  local line
+  local line rc=0
   [ -d "$HOST_LOCK" ] || return 1
-  JURISTID_HOST_LOCK="$HOST_LOCK" host_lock_is_stale || return 1
-  line="$(cat "$HOST_LOCK/owner" 2>/dev/null || echo unknown)"
-  JURISTID_HOST_LOCK="$HOST_LOCK" host_lock_is_stale || return 1
-  mv -- "$HOST_LOCK" "$HOST_LOCK.stale.$$" 2>/dev/null || return 1
-  rm -rf -- "$HOST_LOCK.stale.$$"
-  say "STALE host lock taken over ($line; pid gone, older than $JURISTID_STALE_LOCK_MINUTES min)"
+  line="$(JURISTID_HOST_LOCK="$HOST_LOCK" claim_stale_host_lock)" || rc=$?
+  case "$rc" in
+    0)
+      # Claimed: nameless, so nobody else can take it or take it over; removed.
+      rm -rf -- "$HOST_LOCK"
+      say "STALE host lock taken over ($line; pid gone, older than $JURISTID_STALE_LOCK_MINUTES min)"
+      return 0 ;;
+    2)
+      say "host lock changed hands while it was being taken over; left to its holder ($(cat "$HOST_LOCK/owner" 2>/dev/null || echo released))"
+      return 1 ;;
+    3)
+      say "WARN host lock changed hands while it was being taken over; its owner file could not be put back and is at $line — a person must settle it"
+      return 1 ;;
+    *) return 1 ;;
+  esac
 }
 
 # Waits while a release (or any other holder) has the release lock; "" when free.
