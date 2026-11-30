@@ -193,6 +193,16 @@ if [ "$PLAN" = 1 ]; then
   if [ -n "$reason" ]; then echo "Decision: NOT_DUE $reason (this firing exits at once)"; else echo "Decision: DUE"; fi
   if [ -e "$NIGHTLY_DIR/PAUSED" ]; then echo "PAUSED: $NIGHTLY_DIR/PAUSED is present; nothing would run"; fi
   echo "Locks: $JURISTID_CYCLE_LOCK (whole cycle) > $SYNC_LOCK (lovable) > $HOST_LOCK (each step)"
+  # Read-only: the plan names a stale host lock, it never takes one over (OPS-07).
+  if [ ! -e "$HOST_LOCK" ]; then
+    echo "Host lock: free"
+  elif [ -d "$HOST_LOCK" ] && JURISTID_HOST_LOCK="$HOST_LOCK" host_lock_is_stale; then
+    echo "Host lock: STALE ($(cat "$HOST_LOCK/owner" 2>/dev/null); pid gone, older than $JURISTID_STALE_LOCK_MINUTES min) — the cycle would take it over"
+  elif [ -d "$HOST_LOCK" ]; then
+    echo "Host lock: HELD ($(cat "$HOST_LOCK/owner" 2>/dev/null || echo unknown))"
+  else
+    echo "Host lock: HELD ($(head -n 1 "$HOST_LOCK" 2>/dev/null || echo unknown))"
+  fi
   echo "Steps (lane | hard need | order | command):"
   for entry in "${STEPS[@]}"; do
     IFS='|' read -r name lane need order command <<<"$entry"
@@ -252,12 +262,50 @@ record() {
 
 outcome_of() { awk '{print $2}' "$STATUS_DIR/$1" 2>/dev/null || echo NONE; }
 
+# take_over_stale_host_lock → 0 when the host lock was PROVABLY stale and is now
+# gone, 1 otherwise. OPS-07 (audit r99): a backup or a sync killed outright leaves
+# its lock, and the cycle used to look only at the lock's existence, so every step
+# of the night was SKIPPED_UNEXPECTED and the lock stayed. Proof is lib.sh's own
+# `host_lock_is_stale` (QA26-ARCH-05), nothing weaker: a lib.sh directory lock
+# whose owner was a backup or a Lovable sync, that pid gone AND the lock older
+# than JURISTID_STALE_LOCK_MINUTES. Age alone is never proof. A release's (d1/d2),
+# a restore's or a nameless lock, a kit's plain-file lock and a live holder's lock
+# are never stale. The claim is lib.sh `claim_stale_host_lock` (owner review of
+# #764): the directory is never moved, only its owner file, and only when that
+# file is the very one proven stale; a lock that changed hands between the proof
+# and the claim — a standalone backup or a Lovable sync took it, neither holding
+# the cycle's flock — keeps its holder's name and is left to its holder. The cycle
+# never holds the host lock itself: the step that needs it takes it afresh in its
+# own name.
+take_over_stale_host_lock() {
+  local line rc=0
+  [ -d "$HOST_LOCK" ] || return 1
+  line="$(JURISTID_HOST_LOCK="$HOST_LOCK" claim_stale_host_lock)" || rc=$?
+  case "$rc" in
+    0)
+      # Claimed: nameless, so nobody else can take it or take it over; removed.
+      rm -rf -- "$HOST_LOCK"
+      say "STALE host lock taken over ($line; pid gone, older than $JURISTID_STALE_LOCK_MINUTES min)"
+      return 0 ;;
+    2)
+      say "host lock changed hands while it was being taken over; left to its holder ($(cat "$HOST_LOCK/owner" 2>/dev/null || echo released))"
+      return 1 ;;
+    3)
+      say "WARN host lock changed hands while it was being taken over; its owner file could not be put back and is at $line — a person must settle it"
+      return 1 ;;
+    *) return 1 ;;
+  esac
+}
+
 # Waits while a release (or any other holder) has the release lock; "" when free.
 # The lock takes two forms: lib.sh `acquire_lock` makes a directory with an
-# `owner` file, a release kit writes a plain file (noclobber). Either is held.
+# `owner` file, a release kit writes a plain file (noclobber). Either is held,
+# unless it is provably stale (take_over_stale_host_lock above).
 host_lock_holder() {
   local waited=0
   while [ -e "$HOST_LOCK" ]; do
+    # Taken over: look again — someone may have taken the lock since.
+    if take_over_stale_host_lock; then continue; fi
     if [ "$waited" -ge "$LOCK_WAIT" ]; then
       if [ -d "$HOST_LOCK" ]; then
         cat "$HOST_LOCK/owner" 2>/dev/null || echo unknown

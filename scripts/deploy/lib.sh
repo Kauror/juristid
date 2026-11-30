@@ -57,17 +57,74 @@ host_lock_is_stale() {
   [ -n "$(find "$JURISTID_HOST_LOCK" -maxdepth 0 -mmin +"$JURISTID_STALE_LOCK_MINUTES" 2>/dev/null)" ]
 }
 
+# The owner file's identity: device, inode, mtime (ns) and size, then its line.
+# `find -printf`, not `stat`: a test harness may shadow `stat` on PATH.
+host_lock_owner_identity() {
+  local file="$1" meta
+  meta="$(find "$file" -maxdepth 0 -type f -printf '%D:%i:%T@:%s' 2>/dev/null)" || return 1
+  [ -n "$meta" ] || return 1
+  printf '%s|%s' "$meta" "$(cat -- "$file" 2>/dev/null)"
+}
+
+# claim_stale_host_lock → 0 when the lock was PROVABLY stale and is now this
+# caller's: the directory stays where it is, without its owner file — nameless,
+# which nobody takes over (never stale) and nobody can `mkdir` — for the caller
+# to name itself in it (take_host_lock) or to remove it (the nightly cycle).
+# The stale owner line is printed. 1: not stale, nothing touched. 2: the lock
+# changed hands between the proof and the claim; the holder's owner file was
+# put back and the lock is as its holder left it. 3: as 2, but the owner file
+# could not be put back; it is left beside it (printed), never removed.
+#
+# Owner review of #764 (OPS-07): proving the lock stale and then renaming the
+# DIRECTORY is a check-then-act race. A standalone backup or a Lovable sync
+# (neither holds the cycle's flock) can, between the last proof and the rename,
+# remove the stale lock and take a live one, and the rename then moves that
+# live holder's lock away. So the directory is never moved. The one rename here
+# is of the owner FILE, to a unique name inside the same directory (rename(2),
+# atomic; of two claimants exactly one gets it). The directory never vanishes,
+# so no new taker can slip in, and the file moved is compared with the file
+# proven stale — device, inode, mtime, size and its line, recorded before and
+# after the proof. A different file is put back with link(2), which never
+# replaces a name someone wrote meanwhile. A live holder's lock is therefore
+# never removed: at worst its owner file is absent for the instant between the
+# rename and the link, and a nameless lock reads as held by everyone.
+claim_stale_host_lock() {
+  local lock="$JURISTID_HOST_LOCK" proof again aside seen
+  proof="$(host_lock_owner_identity "$lock/owner")" || return 1
+  host_lock_is_stale || return 1
+  again="$(host_lock_owner_identity "$lock/owner")" || return 1
+  [ "$again" = "$proof" ] || return 1
+  aside="$lock/owner.claim.$$.$RANDOM$RANDOM"
+  mv -- "$lock/owner" "$aside" 2>/dev/null || return 1
+  seen="$(host_lock_owner_identity "$aside")" || seen=""
+  if [ -n "$seen" ] && [ "$seen" = "$proof" ]; then
+    rm -f -- "$aside"
+    printf '%s' "${proof#*|}"
+    return 0
+  fi
+  # Not the lock proven stale: a live holder's. Its owner file goes back.
+  if ln -- "$aside" "$lock/owner" 2>/dev/null; then
+    rm -f -- "$aside"
+    return 2
+  fi
+  # Its holder released the lock meanwhile (the file went with the directory).
+  [ -e "$aside" ] || return 2
+  printf '%s' "$aside"
+  return 3
+}
+
 take_host_lock() {
-  local owner="$1" stale
+  local owner="$1" stale rc=0
   if ! mkdir "$JURISTID_HOST_LOCK" 2>/dev/null; then
-    host_lock_is_stale || return 1
-    stale="$(host_lock_owner)"
-    # Moved aside, not removed: one rename wins, and a lock someone took in the
-    # meantime is not stale (its holder is alive), so it is never moved.
-    host_lock_is_stale && mv -- "$JURISTID_HOST_LOCK" "$JURISTID_HOST_LOCK.stale.$$" 2>/dev/null || return 1
-    rm -rf -- "$JURISTID_HOST_LOCK.stale.$$"
-    mkdir "$JURISTID_HOST_LOCK" 2>/dev/null || return 1
-    note "took over a stale host lock (${stale}; its process is gone)"
+    stale="$(claim_stale_host_lock)" || rc=$?
+    case "$rc" in
+      0) note "took over a stale host lock (${stale}; its process is gone)" ;;
+      2) note "the host lock changed hands while it was being taken over; left to its holder ($(host_lock_owner))"
+         return 1 ;;
+      3) note "the host lock changed hands while it was being taken over; its owner file could not be put back and is at $stale — a person must settle it"
+         return 1 ;;
+      *) return 1 ;;
+    esac
   fi
   printf 'owner=%s pid=%s %s\n' "$owner" "$$" "$(date -u +%FT%TZ)" > "$JURISTID_HOST_LOCK/owner"
 }
