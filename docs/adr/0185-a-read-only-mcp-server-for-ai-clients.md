@@ -60,7 +60,8 @@ The process is read-only twice over:
 - **The database refuses writes from this process.** It connects as its own role,
   `juristid_mcp`, which holds `SELECT` on schema `public` and nothing else — no
   INSERT/UPDATE/DELETE/TRUNCATE, no CREATE, no membership of the owner role, no
-  `django_session` (created from `web` by `manage.py mcp_db_role`; the process
+  `django_session` and, since SEC-08 (r103), none of the credential and sign-in
+  tables in `WITHHELD_TABLES` (created from `web` by `manage.py mcp_db_role`; the process
   refuses to start on real data under any other kind of role, juristid.E047). As a
   second lock its connections also open with `default_transaction_read_only=on`, so
   a write fails with `ReadOnlySqlTransaction` before it reaches the privilege
@@ -305,3 +306,55 @@ process can do to the database, so a hand-edited env file that lost the
 real-data flag can no longer start a write-capable reader with only a warning.
 No CI job or local workflow runs the `mcp` role against the owner role. The
 dead helper `app.mcp_access.services.link_for` was removed (no caller anywhere).
+
+## Amendment 2026-11-30 (r104) — a read budget per connection
+
+### 7. A read budget per connection (J-16, INTB-08)
+
+Owner decision 30.11.2026 (J-16, alternative b). Until r104 nothing bounded how
+many read calls one connection could make: the worker pool, the call timeout and
+the result caps bound one call, so a valid token could page through everything
+its person may read for as long as it liked (audit R99 INTB-08).
+
+**Decision.** Each **token family** — one authorization of one person and every
+token rotated from it — may make at most **600 read-tool calls in any rolling 10
+minutes and 5,000 in any rolling 24 hours** (`MCP_READ_CALLS_PER_10M`,
+`MCP_READ_CALLS_PER_DAY`; `app.mcp_server.read_budget`).
+
+* *What counts:* every call of the thirteen read tools that passed token
+  verification and was admitted, whatever its outcome. The write tools are
+  budgeted by the gateway (ADR 0234 §4) and are not counted here; `tools/list`
+  and the handshake are not tool calls.
+* *Over budget:* the call reads nothing and answers an `isError` result whose
+  text begins «Rate limited:», names the limit and window and says how many
+  seconds to wait, and whose `_meta["juristid/rate_limited"]` carries
+  `{"error": "rate_limited", "window": "10m"|"1d", "limit", "retry_after_seconds"}`
+  for a client that reads it. A refused call is not counted, so waiting the
+  named seconds is always enough. The call log records outcome `rate_limited`;
+  the first refusal of an exhaustion logs one WARNING (user id, window, limit),
+  not one per refused call.
+* *Windows are rolling* (a log of call times per family), not fixed: no
+  boundary lets a client spend twice the limit in ten minutes, and the wait is
+  exact (when the oldest counted call ages out, rounded up to a second).
+* *Whose budget:* a refresh keeps the family and so the budget; another
+  person, or another authorization of the same person (Juristid's own page,
+  behind personal sign-in), has its own. A `VerifiedAccess` without a family
+  (built by hand only) is counted per user. Nothing keyed by a token or a value
+  the client chose.
+* *Process-local:* the counts live in the `mcp` process's memory. They start
+  from zero when `mcp` restarts, and with *N* `mcp` processes the effective
+  ceiling is *N* × the limits. Production runs one `mcp` container with one
+  uvicorn worker (`run_mcp_server`, `workers=1`), so the limits are exact
+  there. Nothing is written to the database: the reader role stays SELECT-only
+  with `default_transaction_read_only=on` (§1, juristid.E047) — the reason the
+  database counter of ADR 0234 §4 (alternative c) was not chosen.
+* *Sizing:* a research question takes 20–60 calls; 600 in 10 minutes is a
+  call a second for ten minutes (≈ 12 MB of text at the fetch cap), 5,000 a
+  day is far above the single production grant's use. Both are settings with
+  these defaults; production sets neither.
+
+Consequences: a bulk export by a stolen or misused token is slowed to the
+budget and leaves a WARNING; nothing visible changes for an ordinary session.
+No migration, no grant change, no new production setting. Rollback is the code
+rollback (the budget simply disappears).
+
