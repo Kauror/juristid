@@ -1040,9 +1040,11 @@ class StepView:
     kind_label: str
     semantics_label: str
     target_date: dt.date | None
-    #: The day is before today (Tallinn).
+    #: The day — or, for a month/quarter/half/year, the whole period — is before
+    #: today (Tallinn; `lateness.is_past_period`).
     past: bool
-    #: ... and it is a DEADLINE, the only kind of date that can be missed.
+    #: Genuinely late as the work lists count it: a DO with a DEADLINE whose
+    #: period has ended (`NextAction.is_overdue`, `lateness.overdue_q`).
     missed: bool
 
 
@@ -1140,22 +1142,29 @@ def _explanation(field_name: str, reason: str) -> str:
 
 
 def _open_steps(matter_ids: Iterable[Any], today: dt.date) -> dict[Any, StepView]:
-    """Each Teema's open step now, one query."""
-    from app.workflow.enums import ActionStatus, DateSemantics
+    """Each Teema's open step now, one query.
+
+    «Kuupäev möödas» and «Tähtaeg möödas» are the work lists' own rule
+    (`app.workflow.lateness`, ADR 0079/0122), never one of this page's: a
+    month or a quarter has passed only once all of it is behind us, and only a
+    DO with a DEADLINE can be missed — a WAIT or a review whose day has gone
+    is due for a look, not late (CODE-07)."""
+    from app.workflow.enums import ActionStatus
+    from app.workflow.lateness import is_past_period
     from app.workflow.models import NextAction
 
     out: dict[Any, StepView] = {}
     for action in NextAction.objects.filter(
         matter_id__in=list(matter_ids), status=ActionStatus.OPEN
     ).order_by("created_at"):
-        past = action.target_date is not None and action.target_date < today
         out[action.matter_id] = StepView(
             text=action.text,
             kind_label=action.get_kind_display(),
             semantics_label=action.get_date_semantics_display(),
             target_date=action.target_date,
-            past=past,
-            missed=past and action.date_semantics == DateSemantics.DEADLINE,
+            past=is_past_period(action.target_date, action.date_precision, today),
+            # `NextAction.is_overdue` is `overdue_q` for one loaded row.
+            missed=action.is_overdue(today),
         )
     return out
 

@@ -233,7 +233,9 @@ def ai_usage(request: HttpRequest) -> HttpResponse:
                     [(f"{d.day}.{d.month}", t.retried_attempts) for d, t in summary.by_day.items()],
                 ),
             ],
-            query=query.urlencode(),
+            # Not `query`: base.html fills the header search from that name, and
+            # the box searching Teemad showed «periood=custom&alates=…» (A11Y-10).
+            filter_query=query.urlencode(),
             day_rows=[
                 (d, t, report.known_money(t), _drill(f, d)) for d, t in summary.by_day.items()
             ],

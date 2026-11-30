@@ -295,6 +295,8 @@ LOVABLE_INDICATOR_GROUPS = (
 LOVABLE_TEXT_LIMIT = 200
 LOVABLE_REFERENCE_LIMIT = 20
 LOVABLE_PAGE_LIMIT = 10_000
+#: «Valmisolek» per-Teema simulation rows per page (audit PERF-02).
+READINESS_ROWS_PAGE = 100
 #: Pages `Laadi Excel` collects at most (`lovable_export.MAX_ROWS` bounds rows).
 LOVABLE_EXPORT_PAGES = 100
 
@@ -801,7 +803,16 @@ def _lovable_readiness(user: Any, filters: LovableFilters) -> dict[str, Any]:
     from app.legacy_import import lovable_observability as obs
 
     readiness = obs.readiness(user, now=_lovable_now())
-    return {"readiness": readiness, "ready": readiness_summary(readiness)}
+    # The per-Teema plan rows, one page at a time (audit PERF-02): a night that
+    # flags thousands of fields made this page several megabytes. The counts
+    # above the table already cover every row.
+    rows = obs.simulation_rows_page(readiness, filters.page, size=READINESS_ROWS_PAGE)
+    return {
+        "readiness": readiness,
+        "ready": readiness_summary(readiness),
+        "simulation_page": rows,
+        "pager": _pager(rows, filters),
+    }
 
 
 _LOVABLE_BUILDERS = {
@@ -1021,8 +1032,24 @@ TEXT_TOKENS = (
 )
 
 
+def _may_read_development_tooling(user: Any) -> bool:
+    """The Arendusseis rule: the department head or the technical administrator."""
+    from app.legacy_import.opinion_access import may_use_opinion_queue
+
+    return is_department_head(user) or may_use_opinion_queue(user)
+
+
 @login_required
 def design_tokens(request: HttpRequest) -> HttpResponse:
+    """The design tokens' swatches — a design aid, not a product screen.
+
+    Linked from nowhere. On a development server (`DEBUG`) it opens for every
+    signed-in reader, as it always has; in a deployment only for the readers
+    Arendusseis opens for, and 404 for everybody else, the convention of every
+    other restricted surface (audit r99 INV-06).
+    """
+    if not (settings.DEBUG or _may_read_development_tooling(request.user)):
+        raise Http404("Disainisüsteemi leht on arenduse töövahend.")
     return render(
         request,
         "core/design_tokens.html",
@@ -1045,9 +1072,7 @@ def development_status(request: HttpRequest) -> HttpResponse:
     other restricted surface in this application follows: a 403 would confirm
     the page is there and that somebody else may read it.
     """
-    from app.legacy_import.opinion_access import may_use_opinion_queue
-
-    if not (is_department_head(request.user) or may_use_opinion_queue(request.user)):
+    if not _may_read_development_tooling(request.user):
         raise Http404("Arendusseis on halduse töövahend.")
 
     return render(

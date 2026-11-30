@@ -1,11 +1,13 @@
 # 0234 — MCP changes are approved and saved on Juristid's own page; the gateway is budgeted and cannot write business data
 
-Date: 2026-11-26 · Status: Implemented in the r96 candidate (security round of 2026-11-26, Package E: SEC-009
-and SEC-014; built and tested, with real database roles). **Not active in production**: the
-migration `mcp_writes/0002` and the new code arrive with release 96; the gateway role loses its
-business-table writes only when the operator runs `mcp_writer_db_role --apply` and verifies it
-before the gateway restarts; the ChatGPT connector keeps showing the old tool descriptions until
-a workspace admin refreshes and publishes it. SEC-009/014 residual risks are listed below)
+Date: 2026-11-26 · Status: Implemented (security round of 2026-11-26, Package E: SEC-009
+and SEC-014; built and tested, with real database roles) and **deployed with release 96** (`197eefb1`,
+28.11.2026): migration `mcp_writes/0002` applied, and `mcp_writer_db_role --apply` reduced the gateway
+role before `mcp-writer` started. The r99 audit read production's grants on 29.11.2026 (read-only): the
+writer role holds INSERT on the proposal, event and security-audit tables and INSERT+UPDATE on the
+counter, and nothing on any business table or the approval table. The ChatGPT connector shows the new
+tool descriptions only after a workspace admin refreshes and publishes it; that admin step is not
+recorded here. SEC-009/014 residual risks are listed below)
 
 Amends: 0189 §1 («Commit … executes the approved proposal»), §2 (the writer role's
 allow-list) and §5 (who writes the business rows). Unchanged: 0189 §3 (the write scope),
@@ -191,8 +193,13 @@ counters by principal key (ids and client hash prefixes, never a token or a clie
   browser write; the boundary is the personal code on Juristid's own page, not a
   narrower database role for `web`.
 - The gateway can still read every business table except sessions (it must, to resolve
-  and preview), and can still *insert* proposals and events for tokens it holds; that is
-  bounded by the budgets, not prevented.
+  and preview), and can still *insert* proposals and events. The database cannot bind an
+  INSERT to the bearer token that asked for it, and the insert trigger guards a proposal's
+  status and result, not which person it names, so a compromised writer process could insert
+  a pending proposal for any person whose live token family it can read (audit r99, INTB-13),
+  not only for the tokens it holds. No business row changes until that person opens the link
+  on Juristid's own page and approves the derived preview with their own authenticator, so the
+  reach is a misleading approval request at most. It is bounded by the budgets, not prevented.
 - The shared gate's persona selection stays the owner's accepted residual risk: a person
   who knows the gate password **and** holds a colleague's authenticator can approve as
   that colleague (0189 Consequences).

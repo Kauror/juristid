@@ -240,6 +240,20 @@ CHILD_WINDOWS: tuple[tuple[str, str], ...] = (
 RANGE_ERROR = "Vahemiku algus on hilisem kui lõpp."
 
 
+#: The sentence for a date the filter could not read (FUNB-11). An unreadable
+#: date empties the list, as it always has; what changed is that the page now
+#: says why, like `RANGE_ERROR` does, instead of «Selle filtriga teemasid ei
+#: leitud», which reads as an answer about the work.
+UNREADABLE_DATE_KEY = "kuupaev_viga"
+
+
+def unreadable_date_error(raw: str) -> str:
+    """«„31.02.2026” ei ole kuupäev. Kirjuta kuupäev kujul 7.9.2026.»"""
+    from app.core.dates import ESTONIAN_DATE_ERROR
+
+    return f"„{raw}” ei ole kuupäev. {ESTONIAN_DATE_ERROR}"
+
+
 def values_of(params: Any, name: str) -> list[str]:
     """Every value of one parameter, in the order given, without blanks or repeats.
 
@@ -386,6 +400,7 @@ def apply_date_filters(queryset: Any, params: Any) -> tuple[Any, dict[str, str]]
             # The raw text is echoed back so the reader can see what was
             # refused, rather than an empty box above an empty register.
             echo[parameter] = raw
+            echo[UNREADABLE_DATE_KEY] = unreadable_date_error(raw)
             return queryset.none(), echo
         echo[parameter] = format_estonian_date(parsed)
         bounds.setdefault(field, {})[edge] = parsed
@@ -420,6 +435,7 @@ def _window(params: Any, start_name: str, end_name: str) -> tuple[Any, Any, dict
         parsed = parse_flexible_date(raw)
         if parsed is None:
             echo[name] = raw
+            echo.setdefault(UNREADABLE_DATE_KEY, unreadable_date_error(raw))
             readable = False
         else:
             echo[name] = format_estonian_date(parsed)
@@ -703,6 +719,7 @@ def commencement_window(
         if parsed is None:
             # The raw text, so the reader can see what was refused.
             echo[parameter] = raw
+            echo[UNREADABLE_DATE_KEY] = unreadable_date_error(raw)
             return (None, None), echo
         echo[parameter] = format_estonian_date(parsed)
         bounds[edge] = parsed

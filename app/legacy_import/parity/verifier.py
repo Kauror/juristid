@@ -34,6 +34,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -134,6 +135,11 @@ class Report:
     seed: str = ""
     #: Why the comparison could not be made, as a code (never a message).
     error: str = ""
+    #: Fresh mode's raw cross-check (INTA-07 (3)): every table whose row count at the source
+    #: differs from the reading compared, as (table, reference, rows in the reading, rows at the
+    #: source); reference «*» is the whole table. The comparisons it reaches are UNVERIFIED.
+    #: Counts and references only — never a value.
+    count_drift: list[tuple[str, str, int, int]] = field(default_factory=list)
 
     @property
     def fields(self) -> int:
@@ -291,13 +297,18 @@ def verify(
     mode: str = "full",
     stored: SourceView | None = None,
     source: str = "snapshot",
+    unverifiable: Mapping[str, frozenset[str] | None] | None = None,
 ) -> Report:
     """Compare ``view`` with Juristid's rows. Reads only.
 
     With ``stored`` (the synchronisation's own reading) a fresh ``view`` can tell a source
     change since that night from a defect: a Teema whose Lovable side moved is reported as
     CHANGED_SINCE_SYNC (it is expected to differ until the next synchronisation); one whose
-    Lovable side is unchanged and still differs stays a MISMATCH."""
+    Lovable side is unchanged and still differs stays a MISMATCH.
+
+    ``unverifiable``: reference → the fields whose reading cannot be trusted (``None`` = every
+    field of that Teema). Whatever the oracle said of them, they are UNVERIFIED — a reading
+    the source's own row count contradicts is no evidence either way (INTA-07 (3))."""
     # A Teema closed before the night's reading (the stored one, in fresh mode) and still
     # closed is the one the contract leaves unwritten.
     closed_by = stored.taken_at if stored is not None else view.taken_at
@@ -305,8 +316,13 @@ def verify(
     counts: Counter[str] = Counter(dict.fromkeys(CLASSES, 0))
     pairs: dict[str, list[tuple[str, str]]] = {name: [] for name in CLASSES}
     teemad: set[str] = set()
+    distrusted = unverifiable or {}
     for item in results:
         verdict = _NAMES[item.verdict]
+        if item.reference in distrusted:
+            reached = distrusted[item.reference]
+            if reached is None or item.field in reached:
+                verdict = UNVERIFIED
         counts[verdict] += 1
         pairs[verdict].append((item.reference, item.field))
         teemad.add(item.reference)

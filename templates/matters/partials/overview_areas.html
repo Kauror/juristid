@@ -75,7 +75,7 @@ department governs.
                 {% if line.deadline %}{{ line.deadline|date:"j.n" }}{% if line.is_overdue %} üle{% endif %}{% else %}—{% endif %}
               </span>
               <span class="arealine__title">
-                {% if line.matter.is_restricted %}<span aria-label="Piiratud teema">🔒</span> {% endif %}{{ line.matter.title }}
+                {% if line.matter.is_restricted %}<span role="img" aria-label="Piiratud teema">🔒</span> {% endif %}{{ line.matter.title }}
               </span>
               <span class="arealine__stage">{% if line.matter.stage %}{{ line.matter.stage.label_et }}{% endif %}</span>
             </a>

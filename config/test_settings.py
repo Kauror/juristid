@@ -46,6 +46,11 @@ SECURE_SSL_REDIRECT = False
 SECURE_HSTS_SECONDS = 0
 SESSION_COOKIE_SECURE = False
 CSRF_COOKIE_SECURE = False
+# Follow `Secure` as config/settings.py does: a `__Host-` name without Secure is
+# a cookie a browser refuses. The deployed names are asserted from a child
+# process on the real settings (tests/test_cookie_hardening.py).
+SESSION_COOKIE_NAME = "sessionid"
+CSRF_COOKIE_NAME = "csrftoken"
 
 # The suite models the deployed arrangement, behind the tunnel: `CF-Connecting-IP`
 # names the client (app/core/client_ip.py). Stated rather than inherited from

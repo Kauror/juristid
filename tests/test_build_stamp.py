@@ -101,8 +101,13 @@ def test_haldus_rakendus_says_which_build_is_running(client: Client, settings) -
 
     section = _rakendus(client.get("/haldus/").content.decode())
 
-    for value in ("Stage 4", "production", "ceb324c", "19.8.2026 14:52"):
+    for value in ("ceb324c", "19.8.2026 14:52"):
         assert value in section, value
+    # Audit r99 UX-06: the stage and the environment are operators' words, shown
+    # to a verified administrator session only (test_haldus_gear); a reader no
+    # longer sees them.
+    for value in ("Stage 4", "production"):
+        assert value not in section, value
 
 
 @pytest.mark.django_db

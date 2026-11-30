@@ -9,7 +9,12 @@ from datetime import date
 import pytest
 from pytest_django.plugin import DjangoDbBlocker
 
+from app.legacy_import import lovable_sync as _lovable_sync
 from tests import factories, reference_baseline
+
+#: The real backup-proof check, bound when the suite starts, before any test
+#: could have stubbed it (`lovable_backup_proof_accepted`).
+_REAL_BACKUP_PROOF = _lovable_sync.backup_proof_problem
 
 # ---------------------------------------------------------------------------
 # The migrated reference-data baseline
@@ -99,10 +104,14 @@ def pytest_runtest_teardown(item: pytest.Item) -> Generator[None, object, object
     declares finalises before it. Wrapping the teardown hook puts this after all
     of the item's fixtures, whatever order they were in, and `finally` keeps it
     there when the test itself errored.
+
+    The same seam ends the sync suites' backup-proof stub
+    (`lovable_backup_proof_accepted`): see `_put_the_real_backup_proof_back`.
     """
     try:
         return (yield)
     finally:
+        _put_the_real_backup_proof_back()
         state = item.config.stash.get(TEST_DATABASE, None)
         if state is not None and state.live and reference_baseline.uses_real_transactions(item):
             with state.blocker.unblock():
@@ -248,19 +257,49 @@ def lovable_backup_proof_accepted(request):
     as given. `tests/test_sync_robustness.py` puts the real check back and proves
     it refuses; the set's name and age are still checked everywhere
     (`lovable_sync.backup_set_problem`). A patch of its own, so a test's
-    ``monkeypatch.undo()`` does not take it away mid-test."""
+    ``monkeypatch.undo()`` does not take it away mid-test; ended for good by the
+    teardown hook (`_put_the_real_backup_proof_back`), and every other module
+    starts by checking the real check is in force."""
     module = getattr(request, "module", None)
     # The contract suite drives its runs through `World.run`
     # (`tests/lovable_contract/world.py`), so its modules count whatever they import.
     contract = module is not None and module.__name__.startswith("tests.lovable_contract.")
     if module is None or not (contract or _SYNC_RUNNERS & set(vars(module))):
+        # Everywhere else the real check is in force, whatever ran before.
+        if _lovable_sync.backup_proof_problem is not _REAL_BACKUP_PROOF:
+            pytest.fail(
+                "lovable_sync.backup_proof_problem is not the real check: an earlier "
+                "test left the sync suites' stub (or another stand-in) in place"
+            )
         yield
         return
-    from app.legacy_import import lovable_sync
 
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(lovable_sync, "backup_proof_problem", lambda *_a, **_k: "", raising=False)
+        patch.setattr(_lovable_sync, "backup_proof_problem", _accepted_backup_proof, raising=False)
         yield
+
+
+def _accepted_backup_proof(*_args: object, **_kwargs: object) -> str:
+    """The sync suites' stand-in for `lovable_sync.backup_proof_problem`: no problem."""
+    return ""
+
+
+def _put_the_real_backup_proof_back() -> None:
+    """Put the real `lovable_sync.backup_proof_problem` back once *every* fixture
+    of a test has finalised (called from the `pytest_runtest_teardown` wrapper).
+
+    The stub's own context is not enough. pytest-django's autouse
+    `_template_string_if_invalid_marker` requests `monkeypatch`, so a test's
+    ``monkeypatch`` is set up *before* `lovable_backup_proof_accepted` and torn
+    down *after* it. A sync test that puts the real check back with its own
+    ``monkeypatch.setattr`` (`tests/test_sync_robustness.py`, DR-05) records the
+    stub as the value to restore, and restores it after the stub's context has
+    already exited: the stub then outlived the test and every later non-sync test
+    in the process read it (FULL 46363261490, shard «tests 2», 30.11:
+    `tests/test_backup_confidentiality.py`). Restoring here, after the teardown,
+    holds whatever order the fixtures were in."""
+    if _lovable_sync.backup_proof_problem is not _REAL_BACKUP_PROOF:
+        _lovable_sync.backup_proof_problem = _REAL_BACKUP_PROOF
 
 
 @pytest.fixture

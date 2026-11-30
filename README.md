@@ -677,7 +677,9 @@ self-hosted and complete, chosen over the CVI's FF DIN Pro so that every machine
 renders the same page ([ADR 0058](docs/adr/0058-barlow-is-the-typeface.md)). The
 architecture is unchanged from Stage 0
 ([ADR 0009](docs/adr/0009-design-token-foundation.md)). The running application
-shows the whole set at `/disainisusteem/`.
+shows the whole set at `/disainisusteem/` — to every signed-in reader on a
+development server (`DEBUG`), and in a deployment only to the readers Arendusseis
+opens for.
 
 ## Secrets
 

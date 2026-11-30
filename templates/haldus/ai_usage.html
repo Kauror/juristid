@@ -84,7 +84,7 @@
   <section class="panel" aria-labelledby="aiusage-days">
     <h2 class="acctsection__title" id="aiusage-days">Päevade kaupa</h2>
     {% if day_rows %}
-      <div class="accttable"><table class="data-table">
+      <div class="accttable"><table class="data-table" aria-labelledby="aiusage-days">
         <thead><tr><th scope="col">Päev</th><th scope="col">Hinnanguline maksumus (teadaolev)</th><th scope="col"><span class="visually-hidden">Võrdlus</span></th><th scope="col">Loogilisi päringuid</th><th scope="col">Füüsilisi katseid</th><th scope="col">Ebaõnnestunud katseid</th><th scope="col">Korduskatseid</th></tr></thead>
         <tbody>{% for day, t, cost, link in day_rows %}
           <tr><td class="regwatchlog__nowrap"><a href="{{ link }}">{{ day|date:"j.n.Y" }}</a></td><td>{{ cost }}{% if t.unknown_cost_attempts %} (+{{ t.unknown_cost_attempts }} teadmata){% endif %}{% if not t.complete %} <span class="statechip">puudulik</span>{% endif %}</td><td>{% if t.unknown_cost_attempts and not t.cost_eur %}<span class="statechip">? teadmata</span>{% else %}<progress max="{{ peak|unlocalize }}" value="{{ t.cost_eur|unlocalize }}" aria-label="Päeva teadaolev maksumus">{{ cost }}</progress>{% if t.unknown_cost_attempts %} <span class="regwatch__meta" title="Osa päeva maksumusest on teadmata">+ ?</span>{% endif %}{% endif %}</td><td>{{ t.operations }}</td><td>{{ t.attempts }}</td><td>{{ t.failed_attempts }}</td><td>{{ t.retried_attempts }}</td></tr>
@@ -96,7 +96,7 @@
   <section class="panel" aria-labelledby="aiusage-services">
     <h2 class="acctsection__title" id="aiusage-services">Teenuste kaupa</h2>
     {% if service_rows %}
-      <div class="accttable"><table class="data-table">
+      <div class="accttable"><table class="data-table" aria-labelledby="aiusage-services">
         <thead><tr><th scope="col">Teenus</th><th scope="col">Maksumus (teadaolev)</th><th scope="col">Loogilisi päringuid</th><th scope="col">Füüsilisi katseid</th><th scope="col">Vigu</th><th scope="col">Korduskatseid</th><th scope="col">Tokenid (sisse / välja)</th><th scope="col">Aeg päisteni (mediaan / 95%)</th><th scope="col">Klassifitseeritud</th><th scope="col">Maksumus ühe kohta</th></tr></thead>
         <tbody>{% for label, t, cost, dur, per_item in service_rows %}
           <tr><td>{{ label }}</td><td>{{ cost }}{% if not t.complete %} <span class="statechip">puudulik</span>{% endif %}</td><td>{{ t.operations }}</td><td>{{ t.attempts }}</td><td>{{ t.failed_attempts }}</td><td>{{ t.retried_attempts }}</td><td class="mono">{{ t.input_tokens }} / {{ t.output_tokens }}</td><td>{% if dur and dur.0 is not None %}{{ dur.0 }} / {{ dur.1 }} ms{% else %}—{% endif %}</td><td>{{ t.items_classified }} / {{ t.items_presented }}</td><td>{{ per_item }}</td></tr>
@@ -108,7 +108,7 @@
   <section class="panel" aria-labelledby="aiusage-models">
     <h2 class="acctsection__title" id="aiusage-models">Mudelite kaupa (tegelik vastanud mudel)</h2>
     {% if model_rows %}
-      <div class="accttable"><table class="data-table">
+      <div class="accttable"><table class="data-table" aria-labelledby="aiusage-models">
         <thead><tr><th scope="col">Mudel</th><th scope="col">Maksumus (teadaolev)</th><th scope="col">Füüsilisi katseid</th><th scope="col">Sisendtokenid</th><th scope="col">Väljundtokenid</th><th scope="col">Vahemälu lugemine</th></tr></thead>
         <tbody>{% for name, t, cost in model_rows %}
           <tr><td class="mono">{{ name }}</td><td>{{ cost }}{% if not t.complete %} <span class="statechip">puudulik</span>{% endif %}</td><td>{{ t.attempts }}</td><td class="mono">{{ t.input_tokens }}</td><td class="mono">{{ t.output_tokens }}</td><td class="mono">{{ t.cache_read }}</td></tr>
@@ -119,9 +119,9 @@
 
   <section class="panel" aria-labelledby="aiusage-detail">
     <h2 class="acctsection__title" id="aiusage-detail">Päringud</h2>
-    <p class="regwatch__meta">Ainult metaandmed: päringute sisu ega vastuseid ei salvestata. <a href="{% url 'haldus:ai_usage_csv' %}?{{ query }}">Laadi CSV</a> (kuni {{ row_limit }} rida; kui valik on suurem, lõpeb fail märkega «KATKESTATUD»).</p>
+    <p class="regwatch__meta">Ainult metaandmed: päringute sisu ega vastuseid ei salvestata. <a href="{% url 'haldus:ai_usage_csv' %}?{{ filter_query }}">Laadi CSV</a> (kuni {{ row_limit }} rida; kui valik on suurem, lõpeb fail märkega «KATKESTATUD»).</p>
     {% if rows %}
-      <div class="accttable"><table class="data-table">
+      <div class="accttable"><table class="data-table" aria-labelledby="aiusage-detail">
         <thead><tr><th scope="col">Algus</th><th scope="col">Teenus</th><th scope="col">Mudel</th><th scope="col">Katse</th><th scope="col">Tulemus</th><th scope="col">HTTP</th><th scope="col">Aeg päisteni</th><th scope="col">Tokenid (sisse / välja)</th><th scope="col">Maksumus</th><th scope="col">Käivitus</th></tr></thead>
         <tbody>{% for row in rows %}
           <tr>
@@ -139,9 +139,9 @@
         {% endfor %}</tbody>
       </table></div>
       <nav class="pager" aria-label="Lehed">
-        {% if page.has_previous %}<a href="?{{ query }}&amp;leht={{ page.previous_page_number }}">Eelmine</a>{% endif %}
+        {% if page.has_previous %}<a href="?{{ filter_query }}&amp;leht={{ page.previous_page_number }}">Eelmine</a>{% endif %}
         <span>Leht {{ page.number }} / {{ page.paginator.num_pages }}</span>
-        {% if page.has_next %}<a href="?{{ query }}&amp;leht={{ page.next_page_number }}">Järgmine</a>{% endif %}
+        {% if page.has_next %}<a href="?{{ filter_query }}&amp;leht={{ page.next_page_number }}">Järgmine</a>{% endif %}
       </nav>
     {% else %}<p class="regwatch__meta">Valitud filtritele vastavaid päringuid pole.</p>{% endif %}
   </section>

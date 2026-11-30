@@ -32,13 +32,13 @@ from __future__ import annotations
 import calendar as stdlib_calendar
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date
 from typing import Any
 
 from django.http import QueryDict
 from django.urls import reverse
 
-from app.core.dates import format_estonian_date
+from app.core.dates import format_estonian_date, last_of_n_days
 from app.intelligence.enums import EffectiveDateKind, FactStatus
 from app.intelligence.models import MatterEffectiveDate
 from app.matters import work_items as wi
@@ -324,6 +324,8 @@ BUCKET_PAST = "moodunud"
 BUCKET_TODAY = "tana"
 BUCKET_WEEK = "nadal"
 BUCKET_NEXT_30 = "30-paeva"
+#: How many dates «Järgmise 30 päeva jooksul» / «Järgmised 30 päeva» hold.
+NEXT_30_DAYS = 30
 BUCKET_LATER = "hiljem"
 
 BUCKETS: tuple[tuple[str, str], ...] = (
@@ -371,7 +373,10 @@ def bucket_of(due: date, today: date) -> str:
         return BUCKET_TODAY
     if due <= wi.end_of_iso_week(today):
         return BUCKET_WEEK
-    if due <= today + timedelta(days=30):
+    # «Järgmise 30 päeva jooksul» is 30 dates, today included — the owner's
+    # «N päeva» rule (`last_of_n_days`, docs/adr/0158 §4 amendment). It was
+    # ``today + 30``, 31 dates (audit r99 CODE-06, DATA-09).
+    if due <= last_of_n_days(today, NEXT_30_DAYS):
         return BUCKET_NEXT_30
     return BUCKET_LATER
 
@@ -770,9 +775,16 @@ def effective_rows(user: Any, today: date, *, owner: Any = _OWN) -> list[Effecti
 
 
 def in_next_30(row: EffectiveRow, today: date) -> bool:
+    """«Järgmised 30 päeva»: the whole period inside today … the 30th date.
+
+    Containment and 30 dates, as Jõustumised' «Järgmise 30 päeva jooksul»
+    (`commencements.bucket_of`) — the owner's «N päeva» rule. It was overlap over
+    31 dates, so a quarter that had begun was «next 30 days» here and «Hiljem»
+    in the register (audit r99 CODE-06).
+    """
     if row.start is None or row.end is None:
         return False
-    return row.start <= today + timedelta(days=30) and row.end >= today
+    return row.start >= today and row.end <= last_of_n_days(today, NEXT_30_DAYS)
 
 
 def in_period(row: EffectiveRow, period: str, today: date) -> bool:

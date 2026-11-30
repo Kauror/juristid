@@ -69,8 +69,11 @@ def test_signing_in_as_an_unknown_user_is_refused(client, settings):
 
 def test_design_token_page_requires_authentication(client, settings, specialist):
     settings.DEV_LOGIN_ENABLED = True
+    settings.DEBUG = True
     assert client.get(reverse("core:design_tokens")).status_code == 302
 
+    # On a development server any signed-in reader opens it. It was open to
+    # every persona in a deployment too until audit r99 INV-06; see below.
     client.force_login(specialist)
     response = client.get(reverse("core:design_tokens"))
     assert response.status_code == 200
@@ -79,6 +82,25 @@ def test_design_token_page_requires_authentication(client, settings, specialist)
     # editing this test.
     for token in response.context["surface_tokens"]:
         assert token in body
+
+
+def test_design_token_page_is_development_tooling_in_a_deployment(
+    client, settings, specialist, department_head, administrator
+):
+    """Audit r99 INV-06: without DEBUG only the readers Arendusseis opens for see it."""
+    settings.DEBUG = False
+    url = reverse("core:design_tokens")
+
+    client.force_login(specialist)
+    refused = client.get(url)
+    assert refused.status_code == 404
+    assert "Disainisüsteemi alus" not in refused.content.decode()
+
+    client.force_login(department_head)
+    assert client.get(url).status_code == 200
+
+    client.force_login(administrator)
+    assert client.get(url).status_code == 200
 
 
 def test_favicon_no_longer_404s(client):

@@ -1074,7 +1074,7 @@ def _table_of(body: str) -> str:
     in sixty: `v1` did, as `value="9v1aNEDu…"`, on PR #416's CI. Nothing here
     asserts about the token, and the forms keep the rest of their markup.
     """
-    start = body.index('<table class="table doctable">')
+    start = body.index('<table class="table doctable"')
     table = _CSRF_INPUT.sub("", body[start : body.index("</table>", start)])
     # If Django ever renders the input in a shape the pattern misses, say so
     # here, every run, rather than going back to failing one run in sixty.

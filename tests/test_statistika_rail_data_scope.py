@@ -55,6 +55,7 @@ from app.matters.register_filters import RESULTS_ANCHOR
 from app.reporting import overview_strip
 from app.reporting.selectors.base import REGISTER_DATA_SCOPE
 from app.workflow.enums import DatePrecision
+from app.workflow.models import NextAction
 from tests.conftest import TEST_TODAY, built_once
 from tests.test_reporting_drillthrough_data_scope import _query, add_test_twins, register_total
 from tests.year_boundaries import TALLINN, YEAR_BOUNDARIES, pin_clock
@@ -138,7 +139,16 @@ def _plant_year_facts(world, matters: list[Matter]) -> None:
 
 @pytest.fixture
 def test_matters_present(world, pinned_today):
-    """The world, its TEST twins, and the year facts on real, restricted and TEST."""
+    """The world, its TEST twins, and the year facts on real, restricted and TEST.
+
+    The world's one future deadline is on today + 30, the 31st date. «tähtaeg 30 p
+    jooksul» is 30 dates now (`last_of_n_days`, audit r99 DATA-08/DATA-09), so it
+    is moved to today + 29, the window's last date, for the rows here that must
+    count something — inside this test's transaction, the shared world untouched.
+    """
+    NextAction.objects.filter(target_date=world.today + timedelta(days=30)).update(
+        target_date=world.today + timedelta(days=29)
+    )
     add_test_twins(world)
     originals = [world.native_open, world.restricted]
     _plant_year_facts(world, originals + [_twin_of(m) for m in originals])

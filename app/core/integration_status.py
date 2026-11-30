@@ -558,16 +558,30 @@ def _lovable(now: dt.datetime) -> Source:
 
 
 def _backup(now: dt.datetime) -> Source:
-    """What the application itself knows of backups: the set each night's sync took, and
-    whether it verified to level 2 (`LovableSyncRun.backup_set`, `.verified`).
+    """What the application itself knows of backups: the set each night's sync took.
+
+    A run keeps its `LovableSyncRun.backup_set` only after `lovable_sync.backup_set_problem`
+    proved the set VERIFIED-L2 with its dump's SHA-256; a refused set is saved as "" with the
+    error `NO_VERIFIED_BACKUP[: <code>]`. So a saved set IS level-2 confirmed, and a refusal
+    is what this row reports. `LovableSyncRun.verified` is the sync's own read-back of the
+    Teemad it applied, not the backup's level: a read-back failure is the Lovable row's
+    (r103).
 
     Confidentiality (who can read the files) and the off-host copy are facts of the host, not
     of the database: the page says so and points to the read-only assessment script.
     """
+    from django.db.models import Q
+
+    from app.legacy_import.lovable_sync import NO_BACKUP
     from app.legacy_import.lovable_sync_models import LovableSyncRun, SyncTrigger
 
-    runs = LovableSyncRun.objects.filter(trigger=SyncTrigger.SCHEDULED).exclude(backup_set="")
-    latest = runs.order_by("-started_at").first()
+    runs = LovableSyncRun.objects.filter(trigger=SyncTrigger.SCHEDULED)
+    proven = runs.exclude(backup_set="").order_by("-started_at").first()
+    latest = (
+        runs.filter(~Q(backup_set="") | Q(error__startswith=NO_BACKUP))
+        .order_by("-started_at")
+        .first()
+    )
     source = Source(
         "backup",
         "Varukoopia (öise sünkroonimise komplekt)",
@@ -575,15 +589,13 @@ def _backup(now: dt.datetime) -> Source:
         UNKNOWN,
         "Komplekti pole veel salvestatud.",
         latest.started_at if latest else None,
-        runs.filter(verified=True)
-        .order_by("-started_at")
-        .values_list("started_at", flat=True)
-        .first(),
+        proven.started_at if proven else None,
     )
     if latest is not None:
         source.state, source.line = _daily(source.last_success, now)
-        if not latest.verified:
-            source.state, source.line = ATTENTION, "Viimane komplekt ei ole 2. tasemel kinnitatud"
+        if not latest.backup_set:
+            source.state = ATTENTION
+            source.line = f"Viimane komplekt ei ole 2. tasemel kinnitatud ({latest.error})"
     source.limits.append(
         "Konfidentsiaalsus (õigused) ja väline koopia on hosti näitajad: "
         "scripts/deploy/juristid-backup-assess.sh (ainult loeb). Väline koopia: puudub."

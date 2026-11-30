@@ -186,7 +186,9 @@ PRINCIPAL_SURFACES = [
     "intelligence:effective_dates",
     "intelligence:work_victories",
     "core:release_notes",
-    "core:design_tokens",
+    # `core:design_tokens` left this list with audit r99 INV-06: in a deployment
+    # it is development tooling and answers 404 to a specialist
+    # (tests/test_views.py covers who it opens for).
 ]
 
 

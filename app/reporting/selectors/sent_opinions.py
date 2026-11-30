@@ -22,7 +22,6 @@ from __future__ import annotations
 
 from dataclasses import replace
 from datetime import date
-from typing import Any
 from urllib.parse import urlencode
 
 from django.urls import reverse
@@ -94,6 +93,48 @@ def _linkable(context: ReportingContext) -> bool:
     return not replace(context, owner_id=None).has_matter_narrowing
 
 
+def period_params(
+    context: ReportingContext,
+    *,
+    year: int | None = None,
+    since: date | None = None,
+    until: date | None = None,
+) -> dict[str, str] | None:
+    """The opinion list's own period for one year, two days or the page's period.
+
+    None when that span is not one the list can show — a year before
+    :func:`opinions_first_year` or after today, or a span starting before it
+    (DATA-13). The list would refuse it and fall back to the last 12 months, so
+    a count over such a span carries no link rather than one to other rows.
+    """
+    # The list accepts days up to the real today (`opinion_stats.parse_period`).
+    today = max(context.today, timezone.localdate())
+    first = date(opinions_first_year(), 1, 1)
+    if since is not None or until is not None:
+        start = since or first
+        end = min(until or today, today)
+        if start < first or start > end:
+            return None
+        return {"periood": "vali", "alates": start.isoformat(), "kuni": end.isoformat()}
+    if year is None and context.period.is_all:
+        return {"periood": "vali", "alates": first.isoformat(), "kuni": today.isoformat()}
+    if year is None and context.period.start_year == context.period.end_year:
+        year = context.period.start_year
+    if year is not None:
+        if not first.year <= year <= today.year:
+            return None
+        return {"periood": "aasta", "aasta": str(year)}
+    start_year = context.period.start_year or first.year
+    end_year = context.period.end_year or today.year
+    if start_year < first.year or start_year > today.year:
+        return None
+    return {
+        "periood": "vali",
+        "alates": date(start_year, 1, 1).isoformat(),
+        "kuni": min(date(end_year, 12, 31), today).isoformat(),
+    }
+
+
 def rows_url(
     context: ReportingContext,
     *,
@@ -104,34 +145,9 @@ def rows_url(
     """The opinion list behind a count: one year, two days, or the page's period."""
     if not _linkable(context):
         return ""
-    # The list accepts days up to the real today (`opinion_stats.parse_period`).
-    today = max(context.today, timezone.localdate())
-    if since is not None or until is not None:
-        start = since or date(opinions_first_year(), 1, 1)
-        end = min(until or today, today)
-        params: dict[str, Any] = {
-            "periood": "vali",
-            "alates": start.isoformat(),
-            "kuni": end.isoformat(),
-        }
-    elif year is not None:
-        params = {"periood": "aasta", "aasta": str(year)}
-    elif context.period.is_all:
-        params = {
-            "periood": "vali",
-            "alates": date(opinions_first_year(), 1, 1).isoformat(),
-            "kuni": today.isoformat(),
-        }
-    elif context.period.start_year == context.period.end_year:
-        params = {"periood": "aasta", "aasta": str(context.period.start_year)}
-    else:
-        start_year = context.period.start_year or opinions_first_year()
-        end_year = context.period.end_year or today.year
-        params = {
-            "periood": "vali",
-            "alates": date(start_year, 1, 1).isoformat(),
-            "kuni": min(date(end_year, 12, 31), today).isoformat(),
-        }
+    params = period_params(context, year=year, since=since, until=until)
+    if params is None:
+        return ""
     if context.owner_id is not None:
         params["vastutaja"] = str(context.owner_id)
     return f"{reverse(ROWS_URL_NAME)}?{urlencode(params)}"

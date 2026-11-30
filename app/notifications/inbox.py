@@ -23,8 +23,9 @@ nothing else:
    once opened) (`app.register_watch.candidate_notices`, docs/adr/0218 §7).
 
 :func:`inbox_for` lists them and :func:`inbox_count` counts the same
-populations with three ``COUNT`` statements, so the bell, the Minu asjad block
-and the list page agree by construction.
+populations — each source's own queryset, counted together in one statement
+(:func:`count_together`, PERF-09) — so the bell, the Minu asjad block and the
+list page agree by construction.
 
 **What "in the inbox" means (UI-01, November 2026).** The inbox is what is
 *still awaiting this reader's attention*: an item they have not read, that has
@@ -53,6 +54,8 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any
 
+from django.core.exceptions import EmptyResultSet
+from django.db import connection
 from django.db.models import QuerySet
 from django.urls import reverse
 from django.utils import timezone
@@ -554,14 +557,45 @@ def inbox_count(user: Any, today: date | None = None) -> int:
     from app.register_watch import candidate_notices, notices
 
     day = _today(today)
-    return (
-        deadline_rows(user, day).count()
-        + commencement.unresolved_count(user, today=day)
-        + _assignment_queryset(user).count()
-        + personal.due_unread(user, day).count()
-        + notices.due_unread(user).count()
-        + candidate_notices.due_unread(user).count()
+    return count_together(
+        deadline_rows(user, day),
+        commencement.unresolved_queryset(user, today=day),
+        _assignment_queryset(user),
+        personal.due_unread(user, day),
+        notices.due_unread(user),
+        candidate_notices.due_unread(user),
     )
+
+
+def count_together(*populations: QuerySet[Any]) -> int:
+    """The sum of each queryset's ``count()``, asked in one statement (PERF-09).
+
+    Each population keeps its own query — its own authorization and rules, as
+    built by its own module — and is counted exactly as ``.count()`` counts it:
+    the rows the query yields, joins and ``DISTINCT`` included. Only the round
+    trips are shared: six ``COUNT``s on every page load became one. An empty
+    population (``.none()``, a reader without business read) adds nothing and
+    is not sent.
+    """
+    parts: list[str] = []
+    params: list[Any] = []
+    for queryset in populations:
+        query = queryset.order_by().values("pk").query
+        if query.is_empty():
+            continue
+        try:
+            sql, sql_params = query.sql_with_params()
+        except EmptyResultSet:
+            continue
+        # The ORM's own compiled SQL; every value stays a bound parameter.
+        parts.append(f"(SELECT COUNT(*) FROM ({sql}) AS inbox_{len(parts)})")  # noqa: S608
+        params.extend(sql_params)
+    if not parts:
+        return 0
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT " + " + ".join(parts), params)
+        row = cursor.fetchone()
+    return int(row[0]) if row else 0
 
 
 def shows_escalation_preference(user: Any) -> bool:

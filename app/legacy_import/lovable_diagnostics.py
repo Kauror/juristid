@@ -25,6 +25,7 @@ from typing import Any
 
 from django.utils import timezone
 
+from app.legacy_import.lovable_sync import NO_BACKUP
 from app.legacy_import.lovable_sync_models import (
     LovableParityReport,
     LovableSyncRun,
@@ -85,6 +86,7 @@ ERROR_LABELS = {
     "SYNC_DURING_COMPARISON": "sünkroonimine algas või lõppes võrdluse ajal",
     "TOO_MANY": "liiga palju teemasid ühe lugemise jaoks",
     "POPULATION_CHANGED": "operatiivsete teemade hulk muutus lugemise ajal igal katsel",
+    "ROW_COUNT_DRIFT": "teemade arv Lovable'is ei klappinud teist teed pidi loendades",
 }
 
 
@@ -361,14 +363,19 @@ def collect(now: dt.datetime | None = None) -> Diagnostics:
             "Uute sulgemise hoidmiste piir", _n(c, "new_closure_holds"), c.get("closure_hold_limit")
         ),
     ]
+    # A run keeps its `backup_set` only once `backup_set_problem` proved the set VERIFIED-L2
+    # with its dump's SHA-256; a refused set is saved as "" with the error
+    # `NO_VERIFIED_BACKUP[: <code>]`. `verified` is the sync's own read-back of the Teemad it
+    # applied (shown as the run's error and «Tagasilugemise ebaõnnestumised»), never the
+    # backup's level (r103).
     if attempt is None:
         backup = ("—", "unknown", "Sünkroonimise käivitust pole.")
-    elif not attempt.backup_set:
-        backup = ("—", "unknown", "Käivitusel ei ole varukoopia komplekti.")
-    elif attempt.verified:
+    elif attempt.backup_set:
         backup = (attempt.backup_set, "ok", "Komplekt on 2. tasemel kinnitatud.")
+    elif attempt.error.startswith(NO_BACKUP):
+        backup = ("—", "problem", f"Komplekt ei ole 2. tasemel kinnitatud ({attempt.error}).")
     else:
-        backup = (attempt.backup_set, "problem", "Komplekt ei ole 2. tasemel kinnitatud.")
+        backup = ("—", "unknown", "Käivitusel ei ole varukoopia komplekti.")
     newest = (
         LovableSyncRun.objects.filter(
             trigger=SyncTrigger.SCHEDULED, snapshot_taken_at__isnull=False

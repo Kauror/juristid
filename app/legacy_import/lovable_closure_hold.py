@@ -62,7 +62,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from django.db import transaction
-from django.db.models import DateField, Exists, F, OuterRef, QuerySet, Subquery
+from django.db.models import DateField, Exists, F, OuterRef, Q, QuerySet, Subquery
 from django.db.models.fields.json import KT
 from django.db.models.functions import Cast
 
@@ -149,6 +149,23 @@ def _retired_cohorts() -> Any:
     return LovableSyncCohort.objects.filter(retired_at__isnull=False).values("key")
 
 
+def escalation_passed(escalates_on: dt.date | None, today: dt.date) -> bool:
+    """Whether a hold has stood **more than** 14 days: its escalation day is behind ``today``.
+
+    The one predicate for «Sulgemine ootel üle 14 päeva» (CODE-10). On the escalation
+    day itself the owner is told (the category's on-day row); the morning after, the
+    hold is overdue and reaches the department head — and Haldus' chip, which says
+    «üle 14 päeva», switches on that same morning. `escalation_passed_q` is the same
+    rule as a query, for the bell's overdue population (`notifications.categories`).
+    """
+    return escalates_on is not None and escalates_on < today
+
+
+def escalation_passed_q(today: dt.date) -> Q:
+    """`escalation_passed` for a queryset annotated by `with_escalation_day`."""
+    return Q(**{f"{ESCALATES_FIELD}__lt": today})
+
+
 @dataclass(frozen=True)
 class ClosureHold:
     """One Teema's standing hold, as its newest reading recorded it."""
@@ -170,7 +187,8 @@ class ClosureHold:
         return max(0, (today - self.since).days)
 
     def escalated(self, today: dt.date) -> bool:
-        return self.escalates_on is not None and today >= self.escalates_on
+        """«üle 14 päeva»: the same day the bell escalates (`escalation_passed`)."""
+        return escalation_passed(self.escalates_on, today)
 
     @property
     def phrases(self) -> str:

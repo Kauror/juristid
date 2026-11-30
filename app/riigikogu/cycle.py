@@ -305,14 +305,18 @@ class StageHealth:
 def health(now: dt.datetime | None = None) -> list[StageHealth]:
     """Per stage: never «success with zero findings» for a stage that failed or did not run."""
     now = now or timezone.now()
+    # Each stage's latest attempt and latest success, in two reads for every
+    # stage together (PERF-12) rather than two per stage.
+    stages = [str(stage) for stage in ORDER]
+    latest = StageRun.objects.filter(stage__in=stages).order_by("stage", "-started_at")
+    attempts = {run.stage: run for run in latest.distinct("stage")}
+    successes = {
+        run.stage: run for run in latest.filter(status=RunStatus.SUCCEEDED).distinct("stage")
+    }
     rows = []
     for stage in ORDER:
-        attempt = StageRun.objects.filter(stage=stage).order_by("-started_at").first()
-        success = (
-            StageRun.objects.filter(stage=stage, status=RunStatus.SUCCEEDED)
-            .order_by("-started_at")
-            .first()
-        )
+        attempt = attempts.get(str(stage))
+        success = successes.get(str(stage))
         label = Stage(stage).label
         if stage == Stage.ANALYSIS and not analysis_enabled():
             state, line = "disabled", "Välja lülitatud (vajab eraldi luba, ADR 0227)"

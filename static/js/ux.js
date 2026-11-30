@@ -2547,6 +2547,63 @@
     focusFirstRefusal(document);
   });
 
+  /* ---- Back to the row a full-page row action came from ------------------
+   * «Lisa meeldetuletus» in a Minu asjad row's ⋯ menu is an ordinary POST: the
+   * answer is the whole list again, and focus started at the top of a long
+   * page (A11Y-16). The row's own key goes into `sessionStorage` on the way
+   * out, and on the way back the row's ⋯ is focused — once, on the same path,
+   * within a minute. Nothing is drawn differently; a page loaded any other way
+   * is untouched. `sessionStorage` may be unavailable, and then nothing
+   * happens at all.
+   */
+  var ROW_RETURN_KEY = "juristid-row-return";
+
+  document.addEventListener("submit", function (event) {
+    var form = event.target;
+    if (!form.matches || !form.matches("form.remindform")) {
+      return;
+    }
+    var row = form.closest("[data-row-key]");
+    if (!row) {
+      return;
+    }
+    try {
+      window.sessionStorage.setItem(
+        ROW_RETURN_KEY,
+        JSON.stringify({
+          key: row.getAttribute("data-row-key"),
+          path: window.location.pathname,
+          at: Date.now()
+        })
+      );
+    } catch (error) {
+      /* Storage refused: the save still goes ahead, focus starts at the top. */
+    }
+  });
+
+  window.addEventListener("load", function () {
+    var stored = null;
+    try {
+      stored = JSON.parse(window.sessionStorage.getItem(ROW_RETURN_KEY) || "null");
+      window.sessionStorage.removeItem(ROW_RETURN_KEY);
+    } catch (error) {
+      return;
+    }
+    if (!stored || stored.path !== window.location.pathname || Date.now() - stored.at > 60000) {
+      return;
+    }
+    var rows = document.querySelectorAll("[data-row-key]");
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].getAttribute("data-row-key") === stored.key) {
+        var trigger = rows[i].querySelector(".rowmenu__trigger");
+        if (trigger) {
+          trigger.focus();
+        }
+        return;
+      }
+    }
+  });
+
   document.body.addEventListener("htmx:afterSwap", function (event) {
     bindAll(event.target);
     focusFirstRefusal(event.target);

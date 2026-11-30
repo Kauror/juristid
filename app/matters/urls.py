@@ -148,6 +148,13 @@ urlpatterns = [
     # operation a lawyer performs on their own file, reached from
     # `TEEMA TOIMINGUD` on the Teema page.
     path("teemad/<uuid:pk>/kustuta/", views.matter_delete, name="matter_delete"),
+    # Why a Teema cannot be deleted, loaded when «Muuda teemat»'s danger zone is
+    # opened, so the edit page does not walk the deletion plan (PERF-08).
+    path(
+        "teemad/<uuid:pk>/kustutamise-pohjused/",
+        views.matter_deletion_reasons,
+        name="matter_deletion_reasons",
+    ),
     # -- the Teema workspace ------------------------------------------------
     #
     # One route per write intention. The single `sissekanne/` endpoint below is

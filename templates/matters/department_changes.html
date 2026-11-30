@@ -273,9 +273,9 @@ printed them (UX-004, 2026-11-26). Everything is computed by
             <a class="ovsection__link" href="{{ page.tehtud_url }}">Tehtud →</a>
           </div>
           <p class="uxdg__sum">
-            <span><b>{{ page.outputs.sent }}</b> arvamust välja</span>
-            <span><b>{{ page.outputs.closed }}</b> teemat suletud</span>
-            <span><b>{{ page.outputs.victories }}</b> töövõitu</span>
+            <span><b>{{ page.outputs.sent }}</b> {% if page.outputs.sent == 1 %}arvamus välja{% else %}arvamust välja{% endif %}</span>
+            <span><b>{{ page.outputs.closed }}</b> {% if page.outputs.closed == 1 %}teema suletud{% else %}teemat suletud{% endif %}</span>
+            <span><b>{{ page.outputs.victories }}</b> {% if page.outputs.victories == 1 %}töövõit{% else %}töövõitu{% endif %}</span>
           </p>
           {% if page.filters.narrows_matters %}<p class="ovnote">Kogu osakond, filtriteta.</p>{% endif %}
         </section>

@@ -208,11 +208,12 @@ def _closure_hold_sources(reader: Any) -> QuerySet[Any]:
 
 
 def _closure_hold_overdue(reader: Any, today: date) -> QuerySet[Any]:
-    from app.legacy_import.lovable_closure_hold import ESCALATES_FIELD, with_escalation_day
+    from app.legacy_import.lovable_closure_hold import escalation_passed_q, with_escalation_day
 
+    # The one escalation predicate, shared with Haldus' «üle 14 päeva» chip (CODE-10).
     return with_escalation_day(
         Matter.objects.visible_to(reader).filter(record_mode=RecordMode.FULL)
-    ).filter(**{f"{ESCALATES_FIELD}__lt": today})
+    ).filter(escalation_passed_q(today))
 
 
 # -- escalation: the operational overdue population, department-wide -------

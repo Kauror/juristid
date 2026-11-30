@@ -244,8 +244,11 @@ def build_department(
     # lookup every time it is asked for (`ov.Populations`).
     page.open_matters = people.open_matters.count()
 
-    page.interventions = ov.intervention_rows(viewer, today, items, pop=people)
-    page.intervention_total = len(page.interventions)
+    # The total counted before the list is capped (audit r99 DATA-06): the
+    # heading's «N rida» is every row, the list the first sixty of them.
+    page.interventions, page.intervention_total = ov.intervention_rows_and_total(
+        viewer, today, items, pop=people
+    )
     # Matters, because the link opens a register list and the register lists
     # files. Read through the shared population rather than by de-duplicating
     # the rows above: the row list is capped and this number is not.
