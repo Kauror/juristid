@@ -7,7 +7,8 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
-# r104 — omaniku 30.11 otsused (J-04, J-05, J-14, J-15, J-16, INTB-14), SEC-08 ja auditi paketid PK-11/PK-12
+# r104 + r105 — r105: OPS-07 lukk (#770), G5 varukoopia tõend (#778), EKP kurss (#779), PK-10 (#780); hostiskriptid
+# paigalduskomplektiga. r104 — omaniku 30.11 otsused (J-04, J-05, J-14, J-15, J-16, INTB-14), SEC-08 ja auditi paketid PK-11/PK-12
 # (#762, #771–#777). Andmebaasi muudatused (kõik lisavad): matters 0054, audit 0044, submissions 0012,
 # register_watch 0012. SEC-08: MCP lugeja õigused kitsendatakse enne paigaldust (eraldi protseduur).
 # PAIGALDUSPÄEV 2026-12-01 — kontrolli enne paigaldust; kui paigaldus nihkub, muuda see kuupäev tegelikuks
@@ -16,7 +17,7 @@
 [[day]]
 date = 2026-12-01
 basis = "deployment"
-prs = [762, 771, 772, 773, 774, 775, 776, 777]
+prs = [762, 770, 771, 772, 773, 774, 775, 776, 777, 778, 779, 780]
 changes = [
   "Kui arvamuse tähtaeg märgitakse vastatuks Koja arvamust valimata, küsib Juristid nüüd, kas vastati kirjalikult või suuliselt ja millal. Kirjalik vastus läheb saadetud arvamusena arvesse vastamise päeval; suuline vastus jääb teema «Tegevused» alla, kuid arvamusena arvesse ei lähe.",
   "Koja arvamuse lisamisel saab märkida, et see oli vastus tähtajale, mis märgiti juba varem vastatuks ilma dokumendita. Siis läheb see arvesse ühe arvamusena.",
@@ -32,6 +33,8 @@ changes = [
   "Pärast andmebaasi taaskäivitust jätkavad taustatööd ja lehed ilma ühe ebaõnnestunud katseta; uue teema failide lugeja ootab andmebaasi katkestuse ära.",
   "ChatGPT ühendusel on lugemispiirang: ühe ühenduse kaudu kuni 600 päringut 10 minuti ja 5000 päringut ööpäevas; piiri ületamisel ütleb Juristid, mitme sekundi pärast uuesti proovida. ChatGPT ühendus ei näe enam sisselogimise ja paroolitaastega seotud andmeid.",
   "Haldus: pariteedikontroll arvestab Lovable'i nime käsitsi seost kinnitatuna ainult siis, kui märkuses on sõltumatu tõend; Lovable'i «Vastutaja puudub» tähendab ka veerus «Vastutaja», et vastutajat pole.",
+  "Haldus → AI kasutus: USA dollari vahetuskurss laaditakse igal ööl automaatselt Euroopa Keskpanga ametlikust kursifailist. Salvestatakse ainult uus avaldatud kurss, olemasolevat kurssi ei muudeta; «Arvestuse seis» näitab viimast laadimist ja selle tulemust.",
+  "Öiste tsüklite tabelis on uus samm «EKP vahetuskurss»; selle ebaõnnestumine ei mõjuta teisi öiseid samme.",
 ]
 
 # r100 + r101 + r102 + r103 — ühe päeva väljalase 2026-11-30. r103 (#753–#761, #763, #765–#768): r102 stabiliseerimine
