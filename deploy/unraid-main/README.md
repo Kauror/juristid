@@ -554,8 +554,15 @@ cycle runs, and the cycle refuses to start under them. A host lock
 its pid gone and the lock older than 30 minutes, lib.sh `host_lock_is_stale` — is
 taken over by the cycle and logged `STALE host lock taken over (…)` (OPS-07); a
 release's, a restore's, a kit's or a live holder's lock is never taken over and
-still skips the steps. `--plan` prints the host lock's state (`free`, `HELD`,
-`STALE`) without touching it.
+still skips the steps. The takeover (lib.sh `claim_stale_host_lock`, also used by
+`take_host_lock` in the backup and the restore) never moves the lock directory: it
+renames only the owner file and keeps it only if it is the very file proven stale.
+A lock that changed hands in between — a standalone backup or sync took it — gets
+its owner file back and is logged `host lock changed hands while it was being taken
+over; left to its holder (…)`. If the file cannot be put back the log says `WARN …
+a person must settle it`: the lock stays (nameless, held), and the file
+`owner.claim.*` inside it names the holder. `--plan` prints the host lock's state
+(`free`, `HELD`, `STALE`) without touching it.
 
 **Execution budgets (ADR 0231).** Every in-container step runs under
 `python -m app.core.nightly_bounded`: register watch 68 min, Riigikogu 98 min, the
