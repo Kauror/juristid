@@ -1,7 +1,7 @@
 # 0239 — Document processing and OneNote coverage are shown as separate states, with their limits
 
-Date: 2026-11-28 · Status: Implemented in the r98 candidate (R98-14, R98-15). **Not active in production**
-until release 98. No migration, no reprocessing, no new job.
+Date: 2026-11-28 · Status: Implemented (R98-14, R98-15) and **deployed with release 98** (`439b9b0c`,
+29.11.2026). No migration, no reprocessing, no new job.
 
 ## Decisions
 
