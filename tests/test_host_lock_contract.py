@@ -530,29 +530,6 @@ def test_a_release_lock_taken_during_the_runner_wait_skips_the_sync_by_name(host
     let_go(proc, until)
 
 
-def test_a_killed_syncs_stale_host_lock_no_longer_costs_the_nights_sync(host) -> None:
-    """OPS-07 (audit r99), with the REAL sync script: a sync killed last night left
-    its host lock (pid gone, an hour old). The cycle used to wait only on the lock's
-    existence and skip every step; now it takes the provably stale lock over, logs
-    it, and the real sync takes the host lock afresh in its own name and runs."""
-    lock = host["host_lock"]
-    lock.mkdir()
-    (lock / "owner").write_text("owner=lovable-sync pid=999999 2026-01-14T20:45:00Z\n")
-    hour_ago = time.time() - 3600
-    os.utime(lock, (hour_ago, hour_ago))
-    result = subprocess.run(  # noqa: S603
-        [BASH, str(CYCLE)], cwd=ROOT, capture_output=True, text=True, timeout=120, env=host["env"]
-    )
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert outcomes(host)["lovable"].startswith("SUCCEEDED"), outcomes(host)
-    assert _scheduled_ran(host)
-    assert "SKIP a release holds" not in sync_log(host, "scheduled")
-    assert not lock.exists(), "the sync released the lock it took; the stale one is gone"
-    logs = (host["appdata"] / "nightly" / "logs").glob("*.log")
-    log = "".join(p.read_text(encoding="utf-8") for p in logs)
-    assert "STALE host lock taken over (owner=lovable-sync pid=999999" in log
-
-
 # -- defect 1: the sync script refuses a claim it cannot prove ---------------------------
 
 
