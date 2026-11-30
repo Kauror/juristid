@@ -87,12 +87,20 @@ def test_a_closed_cycle_is_labelled_by_its_steps(outcome, state):
     assert integration_status.history(30, now=_at(D(2026, 11, 20), 8)).nights[0].state == state
 
 
-def test_a_closed_cycle_with_a_step_missing_is_partial():
-    for step in nightly_outcome.STEPS[:-1]:
-        _record(D(2026, 11, 20), step, nightly_outcome.SUCCEEDED)
+# Every established step. It used to drop `STEPS[-1]`, which since #779 is `ecb-fx`, a
+# NEW_STEPS step that by design is not expected before its first record — the new
+# step once recorded is tests/test_r104_ecb_fx.py's (a later night without it is missing).
+ESTABLISHED_STEPS = [s for s in nightly_outcome.STEPS if s not in nightly_outcome.NEW_STEPS]
+
+
+@pytest.mark.parametrize("absent", ESTABLISHED_STEPS)
+def test_a_closed_cycle_with_a_step_missing_is_partial(absent):
+    for step in nightly_outcome.STEPS:
+        if step != absent:
+            _record(D(2026, 11, 20), step, nightly_outcome.SUCCEEDED)
     night = integration_status.history(30, now=_at(D(2026, 11, 20), 8)).nights[0]
     assert night.state == integration_status.PARTIAL
-    assert [s.step for s in night.steps if s.missing] == [nightly_outcome.STEPS[-1]]
+    assert [s.step for s in night.steps if s.missing] == [absent]
 
 
 def test_a_manual_recovery_never_overwrites_the_scheduled_verdict():
