@@ -722,11 +722,13 @@ def test_a_provably_stale_host_lock_is_taken_over_and_the_night_runs(host, owner
     assert result.returncode == 0, result.stdout + result.stderr
     steps = outcomes(host)
     assert all(steps[name].startswith("SUCCEEDED") for name in steps if name != "riigikogu")
+    # Every command of the night, the ECB rates (#779) included.
     assert set(started(host)) == {
         "lovable ",
         "watch_registers",
         "sweep_registers",
         "watch_government_agenda",
+        "fetch_ecb_rates",
     }
     assert verdict(host) == "verdict ok"
     assert not host["lock"].exists(), "the stale lock is gone, not left for the next night"
