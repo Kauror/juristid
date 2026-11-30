@@ -307,7 +307,9 @@ real-data flag can no longer start a write-capable reader with only a warning.
 No CI job or local workflow runs the `mcp` role against the owner role. The
 dead helper `app.mcp_access.services.link_for` was removed (no caller anywhere).
 
-## Amendment 2026-11-30 (r104) — §11. A read budget per connection (J-16, INTB-08)
+## Amendment 2026-11-30 (r104) — a read budget per connection
+
+### 7. A read budget per connection (J-16, INTB-08)
 
 Owner decision 30.11.2026 (J-16, alternative b). Until r104 nothing bounded how
 many read calls one connection could make: the worker pool, the call timeout and

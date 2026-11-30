@@ -1,4 +1,4 @@
-"""The MCP read budget (J-16 / INTB-08, docs/adr/0185 §11).
+"""The MCP read budget (J-16 / INTB-08, docs/adr/0185 §7).
 
 A token could page through everything its person may read, at the worker
 pool's concurrency, for ever: nothing counted read calls. Now each token

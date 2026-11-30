@@ -118,7 +118,7 @@ MCP_ALLOWED = frozenset(
         "MCP_CALL_TIMEOUT_SECONDS",
         "MCP_FETCH_MAX_CHARS",
         "MCP_MAX_REQUEST_BYTES",
-        # The read budget (J-16, ADR 0185 §11); optional, defaults decided.
+        # The read budget (J-16, ADR 0185 §7); optional, defaults decided.
         "MCP_READ_CALLS_PER_10M",
         "MCP_READ_CALLS_PER_DAY",
         # ADR 0189: the write tools forward to the gateway. The URL is set by

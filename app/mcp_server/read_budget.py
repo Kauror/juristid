@@ -4,7 +4,7 @@ Per-call limits — the worker pool, the call timeout, the result and fetch
 caps — bound one request. Before r104 nothing bounded *many*: a valid token
 could page through everything its person may read, at the pool's
 concurrency, for as long as it liked. This counts read-tool calls and refuses
-the ones over budget (docs/adr/0185 §11).
+the ones over budget (docs/adr/0185 §7).
 
 **Whose budget.** One per *token family* — one authorization of one person
 and every token rotated from it (`VerifiedAccess.family_id`). A refresh keeps

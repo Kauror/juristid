@@ -655,7 +655,7 @@ async def call_tool(
             outcome = "unauthorized"
             return _unauthorized(request)
 
-        # The read budget (J-16, ADR 0185 §11): counted per token family before
+        # The read budget (J-16, ADR 0185 §7): counted per token family before
         # any database work; a refusal costs nothing and says when to retry.
         over = runtime.read_budget.admit(budget_key(access))
         if over is not None:
