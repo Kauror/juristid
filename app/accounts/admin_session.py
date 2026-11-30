@@ -57,6 +57,7 @@ from django.conf import settings
 from django.contrib.auth.hashers import make_password
 from django.db import transaction
 from django.http import HttpRequest
+from django.middleware.csrf import rotate_token
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 
@@ -880,6 +881,12 @@ def reauthenticate(request: HttpRequest, *, password: str, code: str) -> ReauthO
         end(request, reason="credentials_changed", principal=user)
         return ReauthOutcome(False)
     state = _state(request) or {}
+    # A fresh proof is a privilege proof, so it rotates what `_establish`
+    # rotates: the session identifier (contents kept, old row deleted) and the
+    # CSRF token. An identifier somebody learnt before the proof does not carry
+    # the proof (audit r99 SEC-10).
+    request.session.cycle_key()
+    rotate_token(request)
     request.session[SESSION_STATE] = {
         **state,
         "binding": binding(fresh),
