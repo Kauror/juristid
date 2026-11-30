@@ -64,6 +64,17 @@ FORM_HETKESEISUD: Final = (
     "rohkem ei tegele",
     "muu",
 )
+#: The older `hetkeseis` labels Lovable's register still carries on rows saved before the form
+#: offered its eleven values, each the **same stage** as its form label (owner decision
+#: 30.11.2026, J-15 D3 option A: «adopted is adopted»). Restated from the department's reviewed
+#: stage vocabulary (docs/adr/0148 §2, 0131 §9 — the readings the stage mapping was approved
+#: from), not borrowed from the engine; LC-V1 checks that the engine reads each one the same.
+LEGACY_HETKESEISUD: Final = (
+    "ootan jõustumist",
+    "Eesti seisukoht",
+    "ootan ELi õiguse ülevõtmist",
+)
+
 #: `teemaOlekFor`: the two stages at which Lovable calls a topic «Lõpetatud».
 LOVABLE_FINISHED_STAGES: Final = ("jõustunud", "rohkem ei tegele")
 
@@ -101,6 +112,12 @@ OPINION_STATUS_FORMS: Final[dict[str, tuple[str, tuple[str, str | None]]]] = {
     "ei saatnud": ("ei saatnud", ("NOT_SENT", None)),
     "EI SAATNUD.": ("EI SAATNUD.", ("NOT_SENT", None)),
     # In Lovable's own classifier fixture; `isEiSaatnud` is a substring test.
+    # Quotes around the words and a closing «!» (owner decision 30.11.2026, J-15 D2: quotes
+    # and a closing «.» or «!» around the exact words are «ei saatnud»). `isEiSaatnud` is a
+    # substring test, so Lovable reads these as «ei saatnud» too.
+    "Ei saatnud!": ("Ei saatnud!", ("NOT_SENT", None)),
+    "«ei saatnud»": ("«ei saatnud»", ("NOT_SENT", None)),
+    '"ei saatnud."': ('"ei saatnud."', ("NOT_SENT", None)),
     "ei saatnud arvamust": ("ei saatnud arvamust", ("NOT_SENT", None)),
     "free text": ("saadetakse hiljem", ("DRAFTING", None)),
     "blank": ("", ("DRAFTING", None)),
@@ -140,6 +157,10 @@ TREATMENT: Final[dict[tuple[str, str], tuple[str, str]]] = {
     ("hetkeseis", "ELi õiguse ülevõtmise ootel"): (MAPPED, "awaiting_transposition"),
     ("hetkeseis", "rohkem ei tegele"): (MAPPED, "monitoring_stopped"),
     ("hetkeseis", "muu"): (MAPPED, "other"),
+    # The older labels, as the same stages (owner decision 30.11.2026, J-15 D3 option A).
+    ("hetkeseis_legacy", "ootan jõustumist"): (MAPPED, "awaiting_entry"),
+    ("hetkeseis_legacy", "Eesti seisukoht"): (MAPPED, "estonian_eu_position"),
+    ("hetkeseis_legacy", "ootan ELi õiguse ülevõtmist"): (MAPPED, "awaiting_transposition"),
     # Commencements (approval 11.11 §1 «Commencement dates»; audit §A.1 A7/A8).
     ("c_liik", "Kindla kuupäevaga jõustumine"): (MAPPED, "KNOWN_DATE|PLANNED_COMMENCEMENT"),
     ("c_liik", "Eeldatava kuupäevaga jõustumine"): (MAPPED, "ESTIMATED_COMMENCEMENT"),
@@ -158,6 +179,9 @@ TREATMENT: Final[dict[tuple[str, str], tuple[str, str]]] = {
     ("valja", "d-m-yyyy"): (PENDING, "LV-03: Lovable reads d-m-yyyy as sent"),
     ("valja", "ei saatnud"): (MAPPED, "NOT_SENT"),
     ("valja", "EI SAATNUD."): (MAPPED, "NOT_SENT"),
+    ("valja", "Ei saatnud!"): (MAPPED, "NOT_SENT"),  # J-15 D2 (owner 30.11.2026)
+    ("valja", "«ei saatnud»"): (MAPPED, "NOT_SENT"),  # J-15 D2
+    ("valja", '"ei saatnud."'): (MAPPED, "NOT_SENT"),  # J-15 D2
     ("valja", "ei saatnud arvamust"): (PENDING, "LV-03: Lovable's «ei saatnud» is a substring"),
     # Free text is neither a day nor «ei saatnud»: Juristid holds rather than
     # guesses (approval 11.11 §1: «no document … is invented»; audit A11).
@@ -175,10 +199,28 @@ def values_of(vocabulary: str) -> tuple[str, ...]:
     return {
         "oigusakt": OIGUSAKTID,
         "hetkeseis": FORM_HETKESEISUD,
+        "hetkeseis_legacy": LEGACY_HETKESEISUD,
         "c_liik": C_LIIGID,
         "valja": tuple(OPINION_STATUS_FORMS),
         "onenote_scheme": ONENOTE_LINK_SCHEMES,
     }[vocabulary]
 
 
-VOCABULARIES: Final = ("oigusakt", "hetkeseis", "c_liik", "valja", "onenote_scheme")
+VOCABULARIES: Final = (
+    "oigusakt",
+    "hetkeseis",
+    "hetkeseis_legacy",
+    "c_liik",
+    "valja",
+    "onenote_scheme",
+)
+
+
+def stage_of(label: str) -> str | None:
+    """The stage a `hetkeseis` label states — a form label or an older label (J-15 D3) — or
+    ``None`` when the label is outside both."""
+    for vocabulary in ("hetkeseis", "hetkeseis_legacy"):
+        treatment = TREATMENT.get((vocabulary, label))
+        if treatment and treatment[0] == MAPPED:
+            return treatment[1]
+    return None

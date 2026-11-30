@@ -127,11 +127,18 @@ def test_a_lost_name_is_still_a_difference_when_only_the_pairing_answers(db, pil
 
 
 def test_a_pinned_alias_confirms_the_name_and_makes_it_a_match(db, pilot_on):
-    """What makes such a name verifiable again: a person pins it (ADR 0220 §3)."""
+    """What makes such a name verifiable again: a person pins it (ADR 0220 §3) — since r104
+    (J-15 D1, owner 30.11.2026) with the independent evidence stated in its note; an alias with
+    none stays unverified (`test_parity_decisions_r104.py`)."""
     world = build_world(1)
     doc = _document(world)
     _row(doc, 1).update(vastutaja="A. Näidis")
-    LovableOwnerAlias.objects.create(name="A. Näidis", name_key="a. naidis", user=world.people[AVA])
+    LovableOwnerAlias.objects.create(
+        name="A. Näidis",
+        name_key="a. naidis",
+        user=world.people[AVA],
+        note="Tõend: konto: sisselogimisnimi ava.naidis",
+    )
     v = _verdicts(world, doc, 1)
     assert (v["owner"], v["former_owner"]) == (oracle.MATCH, oracle.MATCH)
 
@@ -151,9 +158,15 @@ def test_m3_a_namesake_account_is_never_a_match(db, pilot_on):
 
 def test_an_owner_compared_by_account_not_by_display_name(db, pilot_on):
     """The alias names Ava; a second, active account carries the same display name and owns
-    the Teema: the person differs, so it is a difference (r99 read both as «Ava Näidis»)."""
+    the Teema: the person differs, so it is a difference (r99 read both as «Ava Näidis»). The
+    alias states its evidence: since J-15 D1 (owner 30.11.2026) one without it confirms nothing."""
     world = build_world(1)
-    LovableOwnerAlias.objects.create(name=AVA, name_key="ava naidis", user=world.people[AVA])
+    LovableOwnerAlias.objects.create(
+        name=AVA,
+        name_key="ava naidis",
+        user=world.people[AVA],
+        note="Tõend: konto: sisselogimisnimi ava.naidis",
+    )
     namesake = factories.UserFactory(display_name=AVA)
     _set(1, owner=namesake)
     assert _verdicts(world, _document(world), 1)["owner"] == oracle.DIFFERENT
@@ -330,11 +343,13 @@ def test_a_sent_day_or_ei_saatnud_reads_alike_in_oracle_and_engine(valja):
     assert oracle.sent_statement(valja, None, today=today) == (engine["outcome"], engine["date"])
 
 
-@pytest.mark.parametrize("valja", ["Ei saatnud!", "«ei saatnud»"])
+@pytest.mark.parametrize("valja", ["ei saatnud?", "ei saatnud,"])
 def test_punctuation_around_ei_saatnud_is_not_decided_and_never_a_match(valja):
-    """The engine strips it; the contract does not say so (`KNOWN_DIVERGENCES`): held."""
+    """The engine strips it; the contract does not say so (`KNOWN_DIVERGENCES`): held.
+    J-15 D2 (owner 30.11.2026) decided quotes and a closing «.»/«!» («Ei saatnud!»,
+    ««ei saatnud»» — the r101 cases here) as «ei saatnud»; other punctuation stays held."""
     assert oracle.sent_statement(valja, None, today=dt.date(2026, 11, 30)) == ("HELD", None)
-    assert "opinion, punctuation around «ei saatnud»" in oracle.KNOWN_DIVERGENCES
+    assert "opinion, other punctuation around «ei saatnud»" in oracle.KNOWN_DIVERGENCES
 
 
 def test_a_repeated_commencement_row_is_one_commencement(db, pilot_on):
@@ -352,11 +367,12 @@ def test_a_repeated_commencement_row_is_one_commencement(db, pilot_on):
 
 
 def test_a_fixed_day_at_a_label_outside_the_form_is_not_compared(db, pilot_on):
-    """«ootan jõustumist»: the engine reads it as adopted, the approval lists the form's labels
-    only — not decided, so neither a match nor a false difference."""
+    """A label outside the form and the older labels: not decided, so neither a match nor a
+    false difference. (r101 used «ootan jõustumist»; J-15 D3, owner 30.11.2026, made it the same
+    stage as «jõustumise ootel» — compared in `test_parity_decisions_r104.py`.)"""
     world = build_world(1)
     doc = _document(world)
-    _row(doc, 1).update(hetkeseis="ootan jõustumist")
+    _row(doc, 1).update(hetkeseis="ootel kuni sügiseni")
     doc["cohort"][source_id(ref(1))]["commencements"] = [{**KNOWN, "id": "c", "position": 0}]
     assert _verdicts(world, doc, 1)["commencements"] == oracle.NOT_REPRESENTABLE
 
@@ -368,13 +384,16 @@ def test_a_fixed_day_at_a_form_stage_is_still_compared(db, pilot_on):
     assert _verdicts(world, doc, 1)["commencements"] == oracle.DIFFERENT  # Juristid has none
 
 
-def test_vastutaja_puudub_in_the_owner_column_is_not_decided(db, pilot_on):
+def test_vastutaja_puudub_in_the_owner_column_names_no_one(db, pilot_on):
+    """r101 left it undecided (former owner NOT_REPRESENTABLE). J-15 D4 (owner 30.11.2026):
+    «no one» in either column — the name the old night kept is now a difference until the
+    corrected night clears it; the owner stays not representable."""
     world = build_world(1)
     doc = _document(world)
     _row(doc, 1).update(vastutaja=NO_OWNER, uus_vastutaja="")
-    _set(1, former_owner_name=NO_OWNER)  # what the engine keeps
+    _set(1, former_owner_name=NO_OWNER)  # what the engine kept before r104
     v = _verdicts(world, doc, 1)
-    assert v["former_owner"] == oracle.NOT_REPRESENTABLE and v["owner"] == oracle.NOT_REPRESENTABLE
+    assert v["former_owner"] == oracle.DIFFERENT and v["owner"] == oracle.NOT_REPRESENTABLE
 
 
 def test_vastutaja_puudub_as_the_new_owner_still_expects_no_former_name(db, pilot_on):

@@ -41,7 +41,7 @@ def _engine_treatment(kind: str, value: str) -> tuple[str, str]:
     if kind == "oigusakt":
         keys = current_legal_instrument_keys(value)
         return (MAPPED, keys[0]) if len(keys) == 1 else (HELD, "")
-    if kind == "hetkeseis":
+    if kind in ("hetkeseis", "hetkeseis_legacy"):  # the older labels: J-15 D3 (30.11.2026)
         stage = STAGE_MAPPING.get(value)
         return (MAPPED, stage) if stage else (HELD, "")
     if kind == "c_liik":
