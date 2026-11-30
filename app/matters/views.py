@@ -45,7 +45,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.functional import cached_property
-from django.views.decorators.http import require_GET, require_http_methods
+from django.views.decorators.http import require_GET, require_http_methods, require_safe
 
 from app.accounts.models import User
 from app.accounts.naming import disambiguated_names
@@ -460,6 +460,7 @@ def get_visible_matter(request: HttpRequest, pk: Any) -> Matter:
 # ---------------------------------------------------------------------------
 
 
+@require_safe
 @login_required
 def my_work(request: HttpRequest) -> HttpResponse:
     """Minu asjad — one chronological answer to "what do I do now".
@@ -506,6 +507,7 @@ def my_statistics(request: HttpRequest) -> HttpResponse:
     )
 
 
+@require_safe
 @login_required
 def person_work(request: HttpRequest, pk: Any) -> HttpResponse:
     """One colleague's desk, for that colleague or for the department head.
@@ -734,6 +736,7 @@ def _safe_next(request: HttpRequest) -> str:
     )
 
 
+@require_safe
 @login_required
 def inbox(request: HttpRequest) -> HttpResponse:
     """Saabunud — the triage entry point.
@@ -2066,6 +2069,7 @@ def _commencement_context(
     return context
 
 
+@require_safe
 @login_required
 def matter_list(request: HttpRequest) -> HttpResponse:
     """The register. Dense, filtered through the URL, paginated server-side.
@@ -2547,6 +2551,7 @@ def _organisation_choosers(params: Any) -> list[dict[str, Any]]:
     return choosers
 
 
+@require_safe
 @login_required
 def organisation_choices(request: HttpRequest) -> HttpResponse:
     """The searchable organisation control, re-rendered for what was typed.
@@ -3817,6 +3822,7 @@ def _current_step_launch(current_action: Any, alerts: Sequence[Any]) -> Any:
     return step_launch.launch_for_step(step)
 
 
+@require_safe
 @login_required
 def matter_detail(request: HttpRequest, pk: Any) -> HttpResponse:
     matter = get_visible_matter(request, pk)
@@ -3837,6 +3843,7 @@ def matter_detail(request: HttpRequest, pk: Any) -> HttpResponse:
     return render(request, "matters/matter_detail.html", context)
 
 
+@require_safe
 @login_required
 def matter_registers(request: HttpRequest, pk: Any) -> HttpResponse:
     """«Registritest»: the register watch on this one Teema (owner, 2026-11-21).
@@ -4226,6 +4233,7 @@ def _header_context(request: HttpRequest, matter: Matter) -> dict[str, Any]:
     }
 
 
+@require_safe
 @login_required
 def matter_position(request: HttpRequest, pk: Any) -> HttpResponse:
     """The retired per-Matter `Arvamused` address, kept so bookmarks still work.
@@ -4536,6 +4544,7 @@ def _mark_duplicate_names(documents: Sequence[Any]) -> None:
             document.duplicate_hint = mark if marks.count(mark) == 1 else f"{mark} · {index}."
 
 
+@require_safe
 @login_required
 def matter_documents(request: HttpRequest, pk: Any) -> HttpResponse:
     """The file workspace: immutable evidence, then living working references.
@@ -7538,6 +7547,7 @@ def closure_hold_release(request: HttpRequest, pk: Any) -> HttpResponse:
     return redirect("matters:matter_detail", pk=matter.pk)
 
 
+@require_safe
 @login_required
 def timeline_page(request: HttpRequest, pk: Any) -> HttpResponse:
     """Load the next slice of chronology without reloading the page."""
@@ -7656,6 +7666,7 @@ def closure_reason_change_line(event: ChangeEvent, user: Any) -> str:
     return f"{side(before)} → {side(after)}"
 
 
+@require_safe
 @login_required
 def matter_changes(request: HttpRequest, pk: Any) -> HttpResponse:
     """`Kõik muudatused` — the technical change history, read-only.

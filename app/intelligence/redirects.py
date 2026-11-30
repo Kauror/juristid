@@ -58,6 +58,7 @@ from __future__ import annotations
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse
+from django.views.decorators.http import require_safe
 
 from app.matters.register_filters import (
     COMMENCEMENT_PARAM,
@@ -84,11 +85,13 @@ def _register(parameter: str) -> str:
     return f"{reverse('matters:matter_list')}?{parameter}={FACT_PRESENT}&olek=koik"
 
 
+@require_safe
 def work_victories(request: HttpRequest) -> HttpResponse:
     """Töövõidud, as a narrowing of the register."""
     return redirect(_register(VICTORY_PARAM))
 
 
+@require_safe
 def effective_dates(request: HttpRequest) -> HttpResponse:
     """Jõustuvad aktid, to the reader's own commencements.
 
@@ -101,6 +104,7 @@ def effective_dates(request: HttpRequest) -> HttpResponse:
     return redirect(_register(COMMENCEMENT_PARAM))
 
 
+@require_safe
 def important_dates(request: HttpRequest) -> HttpResponse:
     """Olulised tähtajad, to the reader's own dates.
 

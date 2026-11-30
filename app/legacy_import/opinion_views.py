@@ -29,7 +29,7 @@ from django.db.models import Count
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_safe
 
 from app.legacy_import.opinion_access import (
     may_read_archive,
@@ -60,6 +60,7 @@ def _require_administrator(request: HttpRequest) -> None:
     require_opinion_queue_operator(request.user)
 
 
+@require_safe
 @login_required
 def opinion_queue(request: HttpRequest) -> HttpResponse:
     """What the reconciliation could not settle, with its evidence beside it."""

@@ -31,6 +31,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
+from django.views.decorators.http import require_safe
 
 from app.core.decorators import viewer_for
 from app.legacy_import.opinion_access import may_read_archive, require_archive_reader
@@ -79,6 +80,7 @@ def _shell(request: HttpRequest, viewer: Any, tab: str) -> dict[str, Any]:
     }
 
 
+@require_safe
 @login_required
 def sent(request: HttpRequest) -> HttpResponse:
     """Saadetud — the canonical record of what Koda sent from this system."""
@@ -131,6 +133,7 @@ def sent(request: HttpRequest) -> HttpResponse:
     )
 
 
+@require_safe
 @login_required
 def archive(request: HttpRequest) -> HttpResponse:
     """Arhiivikirjad — the held historical letters, read-only.
@@ -191,6 +194,7 @@ def archive(request: HttpRequest) -> HttpResponse:
     )
 
 
+@require_safe
 @login_required
 def embedded_block(request: HttpRequest) -> HttpResponse:
     """The Arvamused section's results, for the Teemad page's live search.

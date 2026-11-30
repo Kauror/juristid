@@ -21,6 +21,7 @@ from django.db.models import prefetch_related_objects
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.views.decorators.http import require_safe
 
 from app.core.decorators import viewer_for
 from app.matters.continuation_lines import continuation_lines
@@ -39,6 +40,7 @@ from app.search.services import (
 )
 
 
+@require_safe
 @login_required
 def search_view(request: HttpRequest) -> HttpResponse:
     raw = request.GET.get("q") or ""
@@ -131,6 +133,7 @@ SUGGESTION_LIMIT = 5
 MIN_SUGGESTION_CHARACTERS = 2
 
 
+@require_safe
 @login_required
 def suggestions(request: HttpRequest) -> JsonResponse:
     """The header search's live results — the same search, five rows of it.
