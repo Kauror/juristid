@@ -3,8 +3,9 @@
 One list with filters, one POST route for a decision. Reading follows the
 section predicate (business read); deciding is a business write and refuses on
 its own with the 404 every write surface uses. A suggested or chosen Teema is
-shown only through `postipoiss.visible_matter`, so a restricted Teema's title
-never reaches a reader who may not see it.
+shown only through `postipoiss.visible_matter_ids` (the page's rows in one
+`visible_to` read), so a restricted Teema's title never reaches a reader who may
+not see it.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db.models import Count
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import render
 from django.urls import reverse
@@ -89,11 +91,15 @@ def letters(request: HttpRequest) -> HttpResponse:
     page = int(chosen["lk"])
     shown = list(rows[(page - 1) * PAGE_SIZE : page * PAGE_SIZE])
     every = PostipoissPairing.objects
-    counts = {key: every.filter(state=state).count() for key, state in STATES.items()}
+    by_state = dict(every.order_by().values_list("state").annotate(n=Count("pk")))
+    counts = {key: by_state.get(state, 0) for key, state in STATES.items()}
     years = sorted(
         {y for y in every.values_list("letter__year", flat=True).distinct() if y}, reverse=True
     )
-    user = request.user
+    seen = postipoiss.visible_matter_ids(
+        request.user,
+        [m for pairing in shown for m in (pairing.suggested_matter, pairing.matter)],
+    )
     return render(
         request,
         "haldus/letters.html",
@@ -110,8 +116,8 @@ def letters(request: HttpRequest) -> HttpResponse:
                     "pairing": pairing,
                     "letter": pairing.letter,
                     "files": list(pairing.letter.files.all()),
-                    "suggested": postipoiss.visible_matter(user, pairing.suggested_matter),
-                    "chosen": postipoiss.visible_matter(user, pairing.matter),
+                    "suggested": _seen(pairing.suggested_matter, seen),
+                    "chosen": _seen(pairing.matter, seen),
                 }
                 for pairing in shown
             ],
@@ -119,6 +125,11 @@ def letters(request: HttpRequest) -> HttpResponse:
             next_url=f"?{_query(chosen, lk=str(page + 1))}" if page * PAGE_SIZE < total else "",
         ),
     )
+
+
+def _seen(matter: Any, seen: set[Any]) -> Any:
+    """The row's Teema if the reader may see it, else ``None`` — `visible_matter`'s answer."""
+    return matter if matter is not None and matter.pk in seen else None
 
 
 def _back(request: HttpRequest) -> HttpResponseRedirect:

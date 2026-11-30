@@ -284,10 +284,32 @@ def _resolve_organisations() -> tuple[OrganisationFinding, ...]:
     from app.organisations.models import Organisation, OrganisationAlias
     from app.organisations.reference_data import PUBLIC_REFERENCE_ORGANISATIONS
 
+    # Two reads for the whole list (PERF-12), where each entry used to ask for
+    # its name, then its name as an alias, then each alias — 67 statements on
+    # every Haldus view that showed the check. Nothing is written in between,
+    # so the answers are the ones the per-entry reads gave.
+    names = {normalize_organisation_name(entry.name) for entry in PUBLIC_REFERENCE_ORGANISATIONS}
+    alias_names = {
+        normalize_organisation_name(alias)
+        for entry in PUBLIC_REFERENCE_ORGANISATIONS
+        for alias in entry.aliases
+    }
+    named: dict[str, list[Any]] = {}
+    for row in Organisation.objects.filter(normalized_name__in=names):
+        named.setdefault(row.normalized_name, []).append(row)
+    #: normalized alias → {organisation pk: organisation} of every row holding it.
+    held: dict[str, dict[Any, Any]] = {}
+    for alias_row in OrganisationAlias.objects.filter(
+        normalized_alias__in=names | alias_names
+    ).select_related("organisation"):
+        held.setdefault(alias_row.normalized_alias, {})[alias_row.organisation_id] = (
+            alias_row.organisation
+        )
+
     findings: list[OrganisationFinding] = []
     for entry in PUBLIC_REFERENCE_ORGANISATIONS:
         normalized = normalize_organisation_name(entry.name)
-        by_name = list(Organisation.objects.filter(normalized_name=normalized)[:3])
+        by_name = named.get(normalized, [])[:3]
         if len(by_name) > 1:
             findings.append(
                 OrganisationFinding(
@@ -307,9 +329,7 @@ def _resolve_organisations() -> tuple[OrganisationFinding, ...]:
             # An alias may already point at the institution under a different
             # canonical spelling. Creating a second row beside it would be the
             # duplicate this whole module exists to avoid.
-            aliased = list(
-                Organisation.objects.filter(aliases__normalized_alias=normalized).distinct()[:3]
-            )
+            aliased = list(held.get(normalized, {}).values())[:3]
             if len(aliased) > 1:
                 findings.append(
                     OrganisationFinding(
@@ -328,12 +348,11 @@ def _resolve_organisations() -> tuple[OrganisationFinding, ...]:
         to_add: list[str] = []
         claimed: list[str] = []
         for alias in entry.aliases:
-            alias_norm = normalize_organisation_name(alias)
-            holders = OrganisationAlias.objects.filter(normalized_alias=alias_norm)
+            holders = set(held.get(normalize_organisation_name(alias), {}))
             if organisation is not None:
-                if holders.filter(organisation=organisation).exists():
+                if organisation.pk in holders:
                     continue
-                if holders.exclude(organisation=organisation).exists():
+                if holders - {organisation.pk}:
                     claimed.append(alias)
                     continue
                 to_add.append(alias)
@@ -341,7 +360,7 @@ def _resolve_organisations() -> tuple[OrganisationFinding, ...]:
             # The institution itself is missing. An alias already held by some
             # other row still cannot be taken, so say so now rather than at
             # apply time.
-            if holders.exists():
+            if holders:
                 claimed.append(alias)
             else:
                 to_add.append(alias)

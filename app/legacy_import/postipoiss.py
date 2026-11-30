@@ -599,6 +599,21 @@ def visible_matter(user: Any, matter: Any) -> Any:
     return Matter.objects.visible_to(user).filter(pk=matter.pk).first()
 
 
+def visible_matter_ids(user: Any, matters: Any) -> set[Any]:
+    """Which of ``matters`` the reader may see, in one read (PERF-06).
+
+    The list page's answer for a whole page of rows: `visible_matter` asked per
+    row was one statement per suggested and per chosen Teema. The predicate is
+    the same `visible_to`, so a row shows exactly what `visible_matter` showed.
+    """
+    from app.matters.models import Matter
+
+    ids = {matter.pk for matter in matters if matter is not None}
+    if not ids:
+        return set()
+    return set(Matter.objects.visible_to(user).filter(pk__in=ids).values_list("pk", flat=True))
+
+
 def matter_by_reference(user: Any, reference: str) -> Any:
     from app.matters.enums import MatterDataClass
     from app.matters.models import Matter
