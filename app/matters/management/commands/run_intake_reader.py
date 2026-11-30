@@ -81,6 +81,14 @@ TEXT_SWEEP_SECONDS = 600.0
 #: connection attempts (docs/adr/0230).
 PARSER_UNAVAILABLE_BACKOFF_SECONDS = 15.0
 
+#: How long the loop waits after a turn failed on the database.
+#:
+#: The loop turns twice a second; asking a database that is restarting twice a
+#: second would write two failures a second into the log for the length of the
+#: outage. Only the first failure of a run carries a traceback (ERROR); the
+#: ones after it while the database is still away are one WARNING line each.
+DATABASE_UNAVAILABLE_BACKOFF_SECONDS = 5.0
+
 
 class Command(BaseCommand):
     help = "Read the files staged on Uus teema, and nothing else, until stopped."
@@ -109,6 +117,7 @@ class Command(BaseCommand):
         # list is what `tests/test_intake_reader.py` reads to prove this
         # process cannot reach the corpus queue, so anything added to it is a
         # decision somebody has to make on purpose.
+        from app.core.db_health import recycle_broken_connections
         from app.documents.extraction import isolation
         from app.documents.extraction.heartbeat import INTAKE_READER as mark
         from app.matters.intake_extraction import (
@@ -153,6 +162,7 @@ class Command(BaseCommand):
         self.stdout.write(f"Uus teema lugeja käivitus. Ootel: {waiting} faili.")
 
         processed = 0
+        failed_turns = 0
         swept_at: float | None = None
         while not stopping["now"]:
             # Before the query, not after it. The point of the mark is that the
@@ -164,6 +174,13 @@ class Command(BaseCommand):
             # which on the production host sits behind the parity disk this
             # whole round is about (app/documents/extraction/heartbeat.py).
             mark.touch_periodically()
+
+            # A database restart (the weekly appdata backup, a release) leaves
+            # this process holding a dead connection. This drops it before the
+            # turn, and `CONN_HEALTH_CHECKS` probes a kept one before its first
+            # query, so the turn after a restart reads rather than fails
+            # (app/core/db_health.py).
+            recycle_broken_connections()
 
             # The extracted text of forms nobody can use any more, at most once
             # per TEXT_SWEEP_SECONDS. Here because this is the one process that
@@ -184,7 +201,30 @@ class Command(BaseCommand):
                     if cleared:
                         logger.info("cleared extracted text of %d expired intake files", cleared)
 
-            reports = drain(limit=BATCH)
+            try:
+                reports = drain(limit=BATCH)
+            except DatabaseError:
+                # The database is away. Until r104 this ended the process and
+                # left recovery to Docker's restart loop: an uncaught traceback
+                # and a cold Django start per attempt for as long as the outage
+                # lasted. Now the loop waits and asks again. A file claimed when the
+                # connection died is no worse off than under a killed reader:
+                # its claim goes stale and is taken again.
+                if options["once"]:
+                    raise
+                failed_turns += 1
+                if failed_turns == 1:
+                    logger.exception("intake reader turn failed; waiting for the database")
+                else:
+                    logger.warning(
+                        "intake reader turn failed again (%d in a row); waiting for the database",
+                        failed_turns,
+                    )
+                time.sleep(max(idle, DATABASE_UNAVAILABLE_BACKOFF_SECONDS))
+                continue
+            if failed_turns:
+                logger.info("intake reader reads again after %d failed turns", failed_turns)
+                failed_turns = 0
             for report in reports:
                 processed += 1
                 self.stdout.write(
