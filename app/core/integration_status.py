@@ -218,6 +218,93 @@ def history(nights: int = 30, now: dt.datetime | None = None) -> History:
     return History(found, first, next_start)
 
 
+# -- deliberate skips that last or are new (OPS-08, INV-01) ---------------------------------------
+
+#: A step skipped on purpose this many recorded nights in a row is said to be off for long
+#: (OPS-08: «a pause older than 3 nights»). A warning only: nothing is resumed or paused.
+LONG_DELIBERATE_NIGHTS = 3
+
+
+@dataclass(frozen=True)
+class DeliberateSkip:
+    """A step the cycle skipped on purpose on its newest recorded night(s).
+
+    Said when the skip has lasted `LONG_DELIBERATE_NIGHTS` nights or more (OPS-08), or when
+    the step **ran** on the night before the skips began (INV-01): a switch turned off, a
+    flag dropped from a reinstalled cron line or a pause file forgotten all read «on
+    purpose» to the cycle, and would otherwise stay green indefinitely. Counts and the
+    cycle's own reason only."""
+
+    step: str
+    label: str
+    nights: int
+    since: dt.date
+    reason: str
+    ran_before: bool
+
+    @property
+    def long(self) -> bool:
+        return self.nights >= LONG_DELIBERATE_NIGHTS
+
+    @property
+    def line(self) -> str:
+        since = f"{self.since.day}.{self.since.month}"
+        why = f" ({self.reason})" if self.reason else ""
+        if self.nights == 1:
+            text = f"{self.label}: tahtlikult vahele jäetud ööl {since}{why}"
+        else:
+            text = (
+                f"{self.label}: tahtlikult vahele jäetud {self.nights} ööd järjest "
+                f"alates {since}{why}"
+            )
+        if self.ran_before:
+            text += "; eelmisel ööl samm veel käis — kontrolli, kas väljalülitus oli kavas"
+        return text + "."
+
+    @property
+    def code(self) -> str:
+        """The same fact in English, counts only, for `production_status`."""
+        return f"{self.step} skipped on purpose {self.nights} night(s) since {self.since}"
+
+
+#: A deliberate «skip» that is a step already done, not a step switched off.
+_DONE_NOT_OFF = ("already ran",)
+
+
+def deliberate_skips(found: History) -> list[DeliberateSkip]:
+    """The steps skipped on purpose on their newest recorded nights, when that has lasted or
+    is new (see `DeliberateSkip`). Read from the scheduled records only; a night with no
+    record for the step ends the run of nights (nothing is assumed about it), except the
+    newest night while it is still pending or running."""
+    found_skips: list[DeliberateSkip] = []
+    for index, step in enumerate(nightly_outcome.STEPS):
+        nights = 0
+        since: dt.date | None = None
+        reason = ""
+        ran_before = False
+        for night in found.nights:  # newest first
+            entry = night.steps[index]
+            record = entry.record
+            if record is None:
+                if nights == 0 and not entry.missing and night.state in {RUNNING, PENDING}:
+                    continue
+                break
+            deliberate = record.outcome == nightly_outcome.SKIPPED_DELIBERATE and not (
+                record.reason.startswith(_DONE_NOT_OFF)
+            )
+            if not deliberate:
+                ran_before = nights > 0
+                break
+            nights += 1
+            since = night.day
+            reason = reason or record.reason
+        if since is not None and (ran_before or nights >= LONG_DELIBERATE_NIGHTS):
+            found_skips.append(
+                DeliberateSkip(step, STEP_LABELS[step], nights, since, reason, ran_before)
+            )
+    return found_skips
+
+
 # -- per-source freshness -------------------------------------------------------------------------
 
 

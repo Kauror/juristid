@@ -569,6 +569,38 @@ docker exec juristid-main-web python -m app.core.nightly_bounded stop --step reg
 process group and verifies it gone (exit 0), or answers `stuck` (70). Haldus →
 Registrite jälgimine → «Öine tsükkel» shows each step's last verdict.
 
+**What the application says about the nights (r101).** Haldus → Öised tsüklid lists a
+step skipped on purpose for three recorded nights or more, or newly skipped right after
+it ran, under «Tahtlikult välja lülitatud»; `production_status` fails its
+`Nightly cycle` row for a failed, partial or missing night and for a step off on purpose
+three nights or more (the monitor's `status` check then warns daily). Nothing there
+pauses or resumes anything — lift the pause where it was set. A Lovable night that used
+80 % or more of a Teemad limit says `near limit: changed 89/100` in its reason and
+health detail; the limits themselves (100 changed, 150 hand-overs) are unchanged. A
+synchronisation run left RUNNING by a killed process is named by `production_status`
+(«left RUNNING by a stopped process») and marked `FAILED` (`RUN_LOST`) by the next run,
+which holds the run lock — only when that lock is free and the row is over six hours
+old; it never blocks `lovable_parity --fresh` (which checks the lock, not the status).
+
+### AI kasutus: entering a verified exchange rate (ADR 0236)
+
+Prices in USD are converted with a stored ECB reference rate. A rate more than five
+days older than the day it prices makes that day's estimate «ligikaudu» (an estimate,
+not a lower bound), so the month never reads complete. Haldus → AI kasutus →
+«Arvestuse seis» shows the newest rate and the first day it counts as old. Enter a new
+rate from the ECB reference-rate page (the figure is units per 1 EUR, the date is the
+ECB publication date); the command refuses a different value for a date that already
+has one and never rewrites history:
+
+```bash
+docker compose -p juristid-main -f deploy/unraid-main/compose.yml exec -T web   python manage.py set_ai_price --currency USD --fx-per-eur 1.0957 --fx-date 2026-11-27   --fx-source https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/eurofxref-graph-usd.en.html
+```
+
+The figures above are the rate already stored (a repeat prints `rate already present`);
+use the day's own. How often to do this — or whether to fetch it automatically — is
+an owner decision still open (audit r99 INTB-04); until it is taken, a rate older than
+five days is shown as old, never hidden.
+
 ## Recurring operations — refreshing the register
 
 > **Historical — superseded by ADR 0203 (2026-11-03). Do not run this cycle

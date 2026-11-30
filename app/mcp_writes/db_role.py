@@ -129,6 +129,11 @@ FORMER_BUSINESS_WRITES = (
     "intelligence_matterimportantdate",
     "audit_changeevent",
     "search_searchdocument",
+    # Never granted to any writer role: named since r101 because the approved
+    # `set_next_action`'s canonical `Muuda` moves a reworded step's deadline
+    # notices to its replacement (audit r99 FUNA-02), so the name keeps the
+    # never-writable guarantee explicit for it too.
+    "notifications_deadlinenotification",
 )
 
 #: Never writable, whatever the allow-list is later edited to say. A prefix

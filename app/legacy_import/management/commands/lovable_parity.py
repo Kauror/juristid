@@ -28,6 +28,7 @@ from app.legacy_import.lovable_sync_models import (
     LovableParityReport,
     LovableSyncRun,
     LovableSyncSnapshot,
+    LovableSyncState,
     SyncTrigger,
 )
 from app.legacy_import.parity import verifier
@@ -63,7 +64,13 @@ class Command(BaseCommand):
         view = verifier.view_from_snapshot(snapshot.document, snapshot.taken_at, snapshot.sha256)
         references = None
         mode = "full"
-        population = sorted(str(r["nr"]) for r in view.rows.values() if r.get("operatiivne_ulatus"))
+        # The population a full comparison covers (INTA-10): every operational topic in the
+        # reading AND every Teema a synchronisation state names — the oracle's own `wanted`,
+        # and the definition the fresh mode records (`parity_fresh._population`).
+        population = sorted(
+            {str(r["nr"]) for r in view.rows.values() if r.get("operatiivne_ulatus")}
+            | {str(ref) for ref in LovableSyncState.objects.values_list("reference", flat=True)}
+        )
         if options["sample"]:
             references = verifier.sample_of(population, options["sample"], options["seed"])
             mode = "sample"

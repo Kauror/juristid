@@ -29,6 +29,7 @@ def nightly_history(request: HttpRequest) -> HttpResponse:
             request,
             "oised_tsuklid",
             history=found,
+            deliberate=integration_status.deliberate_skips(found),
             steps=[(s, STEP_LABELS[s]) for s in nightly_outcome.STEPS],
             outcome_labels=NIGHTLY_OUTCOME_LABELS,
         ),

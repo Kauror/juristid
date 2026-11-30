@@ -179,6 +179,13 @@ def _nightly(request: HttpRequest) -> Signal:
         return Signal("Öine tsükkel", UNKNOWN, f"Tsükkel {day} käib või ootab veel samme.", url)
     if night.state == integration_status.DISABLED:
         return Signal("Öine tsükkel", UNKNOWN, f"Tsükkel {day} jäeti tahtlikult vahele.", url)
+    skips = integration_status.deliberate_skips(found)
+    if skips:
+        # OPS-08/INV-01: a step off on purpose for long, or newly off after it ran, is not
+        # «lõpetatud» without a word; said as a warning, never as a failure.
+        names = ", ".join(s.label for s in skips)
+        text = f"Tsükkel {day} lõpetatud, kuid tahtlikult välja lülitatud: {names}."
+        return Signal("Öine tsükkel", UNKNOWN, text, url)
     return Signal("Öine tsükkel", OK, f"Tsükkel {day} lõpetatud", url)
 
 
@@ -198,8 +205,9 @@ def _processing(request: HttpRequest) -> Signal:
     health = processing_health.collect()
     url = reverse("haldus:processing")
     problems = []
-    if health.counts.get("FAILED"):
-        problems.append(f"{health.counts['FAILED']} ebaõnnestunud")
+    # Files with no readable text are not failures (audit FUNB-06).
+    if health.real_failures:
+        problems.append(f"{health.real_failures} ebaõnnestunud")
     if health.interrupted:
         problems.append(f"{health.interrupted} katkenud")
     if problems:

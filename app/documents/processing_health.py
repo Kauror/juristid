@@ -24,12 +24,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from django.conf import settings
-from django.db.models import Count, Min
+from django.db.models import Count, Min, OuterRef, Subquery
 from django.utils import timezone
 
-from app.documents.enums import ExtractionState
+from app.documents.enums import DerivativeStatus, ExtractionState
 from app.documents.extraction import heartbeat
-from app.documents.models import DocumentVersion
+from app.documents.models import Document, DocumentDerivative, DocumentVersion
+from app.documents.preview import NO_TEXT_CODES, OCR_UNAVAILABLE_CODES, corpus_worker_running
 from app.documents.uploads import SIGNED_CONTAINER_MIME_TYPE
 
 #: The reasons the isolation layer writes beside a FAILED file, by a fragment of the sentence.
@@ -78,6 +79,21 @@ class Health:
     unsupported_other: int
     marks: list[ServiceMark] = field(default_factory=list)
     limits: list[str] = field(default_factory=list)
+    #: FAILED files that held no text to read, and image files whose text needs
+    #: a recognition engine that is not installed: kept apart from the reader's
+    #: real failures (audit FUNB-06). Told by the failed derivative's code.
+    no_text: int = 0
+    ocr_unavailable: int = 0
+    #: Whether a corpus worker's mark is fresh here. Not a deployed service since
+    #: docs/adr/0072, so the waiting files are not being read (audit FUNB-05).
+    worker_running: bool = False
+    #: Current versions of live documents whose words are not in the search.
+    not_in_search: int = 0
+
+    @property
+    def real_failures(self) -> int:
+        """FAILED less the files that simply held no readable text."""
+        return max(0, self.counts.get("FAILED", 0) - self.no_text - self.ocr_unavailable)
 
 
 def _parser_socket(name: str) -> ServiceMark:
@@ -114,9 +130,23 @@ def collect(now: dt.datetime | None = None) -> Health:
     processing = DocumentVersion.objects.filter(extraction_state=ExtractionState.PROCESSING)
     interrupted = processing.filter(extraction_claimed_at__lt=now - stale_after).count()
     failures: dict[str, int] = {}
-    for note in DocumentVersion.objects.filter(extraction_state=ExtractionState.FAILED).values_list(
-        "extraction_note", flat=True
+    no_text = ocr_unavailable = 0
+    newest_failure_code = (
+        DocumentDerivative.objects.filter(version=OuterRef("pk"), status=DerivativeStatus.FAILED)
+        .order_by("-built_at")
+        .values("error_code")[:1]
+    )
+    for note, code in (
+        DocumentVersion.objects.filter(extraction_state=ExtractionState.FAILED)
+        .annotate(code=Subquery(newest_failure_code))
+        .values_list("extraction_note", "code")
     ):
+        if code in NO_TEXT_CODES:
+            no_text += 1
+            continue
+        if code in OCR_UNAVAILABLE_CODES:
+            ocr_unavailable += 1
+            continue
         kind = failure_kind(note or "")
         failures[kind] = failures.get(kind, 0) + 1
     oldest = DocumentVersion.objects.filter(extraction_state=ExtractionState.PENDING).aggregate(
@@ -136,7 +166,17 @@ def collect(now: dt.datetime | None = None) -> Health:
         )
     else:
         reader_mark = ServiceMark("Teema loomise lugeja", "stale", f"Märge on {int(age)} s vana")
+    not_in_search = (
+        Document.objects.live()
+        .filter(current_version__isnull=False)
+        .exclude(current_version__extraction_state=ExtractionState.DONE)
+        .count()
+    )
     return Health(
+        no_text=no_text,
+        ocr_unavailable=ocr_unavailable,
+        worker_running=corpus_worker_running(),
+        not_in_search=not_in_search,
         counts=counts,
         failures=failures,
         interrupted=interrupted,
@@ -147,7 +187,8 @@ def collect(now: dt.datetime | None = None) -> Health:
         limits=[
             "Töötlemise kestust ei salvestata, seega kestuse arvu ei näidata "
             "(ADR 0230: skaneeritud faili 240 s piir ootab tegelikku mõõtmist).",
-            "Rikke põhjus loetakse isolatsioonikihi märkusest, mitte salvestatud koodist.",
+            "Rikke põhjus loetakse isolatsioonikihi märkusest, mitte salvestatud koodist; "
+            "tekstita fail ja puuduv tekstituvastus loetakse salvestatud koodist.",
             "Ei käivita ega kordatöötle ühtegi dokumenti.",
         ],
     )

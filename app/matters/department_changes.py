@@ -94,6 +94,7 @@ from app.core.dates import format_estonian_date, local_day_range, read_flexible_
 from app.matters import department_dashboard as dd
 from app.matters.enums import MatterOrigin, RecordMode, StageEpisodeOrigin
 from app.matters.models import Matter, MatterStageEpisode
+from app.reporting import opinions
 from app.workflow.step_markers import automatic_step_q, closure_cancelled_q
 
 #: The windows this view offers, in the order the control draws them. The
@@ -1319,29 +1320,39 @@ def _event_totals(detail: QuerySet[ChangeEvent]) -> dict[str, int]:
 
 
 def _outputs(
-    user: Any, period: dd.Period, filters: ChangeFilters
-) -> tuple[QuerySet[Any], QuerySet[Matter]]:
+    user: Any, period: dd.Period, filters: ChangeFilters, facts: list[Any]
+) -> tuple[list[Any], QuerySet[Matter]]:
     """*Tehtud*'s two canonical output populations, narrowed with the Teemad.
 
-    * **Välja saadetud arvamused** — `department_dashboard.sent_submissions`,
-      one per submission (never per audit row), counted whole rather than at
-      the digest's :data:`department_dashboard.DIGEST_LIMIT`.
+    * **Välja saadetud arvamused** — the one reader's facts
+      (`reporting.opinions.opinion_facts`, docs/adr/0214 §6) sent in the window:
+      a registered `Koja arvamus`, a request a person ended as answered, the
+      register's imported «välja saadetud», one act counted once. It read
+      `department_dashboard.sent_submissions`, the registered documents alone,
+      and so printed fewer opinions than Seis and Statistika for the same days
+      (r101, audit DATA-01/CODE-02).
     * **Lõpetatud teemad** — `department_dashboard.closed_matters`, *Tehtud*'s
       «suletud».
 
-    Unfiltered they are exactly Tehtud's numbers — `sent_submissions` reads
-    every visible sent opinion, on an archive Teema too (an imported send).
-    Vastutaja and search narrow that same population by its Teema's owner and
-    title; «Liik» does not — an opinion and a closure are outputs, not change
-    categories (docs/adr/0159 §2).
+    Unfiltered they are exactly Tehtud's numbers — the facts cover every
+    visible real Teema, an archive Teema too (an imported send). Vastutaja and
+    search narrow that same population by its Teema's owner and title; «Liik»
+    does not — an opinion and a closure are outputs, not change categories
+    (docs/adr/0159 §2).
     """
-    sent = dd.sent_submissions(user, since=period.start, until=period.end)
+    sent = opinions.sent_between(facts, period.start, period.end)
     closed = dd.closed_matters(user, since=period.start, until=period.end)
     if filters.narrows_matters:
         # The filter's condition on each output's own Teema — never a join to
         # the FULL-only population the events read, which would quietly drop a
-        # sent opinion on an archive Teema the unfiltered card counts.
-        sent = sent.filter(matter_filter_q(filters, "matter__"))
+        # sent opinion on an archive Teema the unfiltered card counts. The
+        # facts are already the reader's; this only narrows them.
+        kept = set(
+            Matter.objects.filter(
+                matter_filter_q(filters), pk__in={fact.matter.matter_id for fact in sent}
+            ).values_list("pk", flat=True)
+        )
+        sent = [fact for fact in sent if fact.matter.matter_id in kept]
         closed = closed.filter(matter_filter_q(filters))
     return sent, closed
 
@@ -1510,7 +1521,7 @@ UNOWNED_LABEL = "Vastutajata"
 
 def _people(
     detail: QuerySet[ChangeEvent],
-    sent: QuerySet[Any],
+    sent: list[Any],
     closed: QuerySet[Matter],
     filters: ChangeFilters,
     period: dd.Period,
@@ -1525,7 +1536,8 @@ def _people(
 
     Every column partitions its KPI's population by that one key, so each sums
     to the KPI exactly: a Teema has one current owner or none, so its distinct
-    count lands on one line. Four queries: events, opinions, closures, people.
+    count lands on one line. Three queries: events, closures, people (the
+    opinions are the page's facts, already read).
     """
     from django.contrib.auth import get_user_model
 
@@ -1550,15 +1562,9 @@ def _people(
             target[key] = int(row[key])
     # Re-wrapped and unordered for the reason `department_dashboard._by_owner`
     # gives: an incoming ordering or DISTINCT leaks into the GROUP BY.
-    from app.submissions.models import Submission
-
-    for sent_row in (
-        Submission.objects.filter(pk__in=sent.values("pk"))
-        .order_by()
-        .values("matter__owner")
-        .annotate(n=Count("pk"))
-    ):
-        line(sent_row["matter__owner"])["sent"] = int(sent_row["n"])
+    # Each opinion on its Teema's current Vastutaja, as every column here.
+    for fact in sent:
+        line(fact.matter.owner_id)["sent"] += 1
     for closed_row in (
         Matter.objects.filter(pk__in=closed.values("pk"))
         .order_by()
@@ -1722,7 +1728,10 @@ def build_changes(
         detail = detail.filter(event_type__in=_category_types(category))
 
     snapshots = _snapshot_comparison(user, period)
-    sent, closed = _outputs(user, period, filters)
+    # One read of the sent opinions for the KPI, the people and Tehtud's digest
+    # (docs/adr/0214 §6; audit PERF-01: once per request).
+    facts = opinions.opinion_facts(user)
+    sent, closed = _outputs(user, period, filters, facts)
     people, people_total = _people(detail, sent, closed, filters, period)
     return DepartmentChanges(
         today=today,
@@ -1731,7 +1740,7 @@ def build_changes(
         categories=_categories(plain, closures, filters, period),
         coverage=_coverage(matters, events, period),
         snapshots=snapshots,
-        outputs=dd.build_digest(user, period) if with_outputs else None,
+        outputs=dd.build_digest(user, period, facts=facts) if with_outputs else None,
         filters=filters,
         owner_choices=[
             OwnerChoice(
@@ -1745,7 +1754,7 @@ def build_changes(
         ],
         kpis=_kpis(
             _event_totals(detail),
-            sent.count(),
+            len(sent),
             closed.count(),
             snapshots,
             filters,

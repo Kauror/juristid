@@ -1711,13 +1711,20 @@ def test_ocr_provenance_survives_the_database_round_trip(
 
 
 @pytestmark_db
-def test_a_pending_document_is_reported_honestly(signed_in, specialist, capture_evidence) -> None:
+def test_a_pending_document_is_reported_honestly(
+    signed_in, specialist, capture_evidence, settings, tmp_path
+) -> None:
+    settings.EXTRACTION_WORKER_HEARTBEAT_PATH = str(tmp_path / "no-worker.alive")
     matter = factories.MatterFactory(owner=specialist)
     capture_evidence(matter, corpus.text_pdf([COVERING_LETTER]), "kaaskiri.pdf", PDF)
     body = signed_in.get(_assisted(matter)).content.decode()
-    assert "Teksti eraldamine on ootel" in body
-    assert "Teksti töötlemine ootel" in body
-    assert "Kontrolli uuesti" in body
+    # Audit r99 FUNB-05: with no corpus worker running (docs/adr/0072 §3) a stored
+    # file is not «ootel» — nothing will read it, and «Kontrolli uuesti» would
+    # promise a change that is not coming.
+    assert "Dokumendi sisu ei loeta automaatselt" in body
+    assert "Sisu ei loeta automaatselt" in body
+    assert "Teksti töötlemine ootel" not in body
+    assert "Kontrolli uuesti" not in body
     assert "vormil eeltäidetud" not in body
 
 

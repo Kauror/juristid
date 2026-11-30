@@ -173,7 +173,10 @@ def test_outputs_are_counted_whole_not_at_the_digest_cap(department_head, specia
 
     changes = dc.build_changes(department_head)
 
-    assert changes.outputs is not None and changes.outputs.sent == 1
+    # r101, audit DATA-01: Tehtud's «N arvamust välja» is counted whole by the one
+    # reader too; only its rows stop at the cap (it said 1 here, the cap).
+    assert changes.outputs is not None and changes.outputs.sent == 3
+    assert len([row for row in changes.outputs.rows if row.kind == "sent"]) == 1
     assert _values(changes)["sent"] == 3
 
 
@@ -656,7 +659,10 @@ def test_more_changes_cost_no_more_queries_with_filters(
 
     assert many == few
     # No photographs here; a few more queries read them where they exist.
-    assert few <= 34
+    # Measured 38 unfiltered, 39 filtered since r101 (audit DATA-01/CODE-02): the
+    # one reader of sent opinions (seven reads, once per request) replaces two
+    # `Submission` counts, and the filter narrows its Teemad in one more. Flat.
+    assert few <= 39
 
 
 # =========================================================================

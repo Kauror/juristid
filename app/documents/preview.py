@@ -64,6 +64,67 @@ STATE_TONES: dict[str, str] = {
 }
 
 
+#: Failures that are not failures of the reader (audit FUNB-06, docs/adr/0239 §1):
+#: the file held no text to read, or the text was on an image and recognition is
+#: not installed. Told by the code the failed derivative row carries.
+NO_TEXT_CODES = frozenset({"no_text", "no_text_layer"})
+OCR_UNAVAILABLE_CODES = frozenset({"ocr_unavailable"})
+
+#: A file waiting while no corpus worker runs (docs/adr/0072 §3: corpus-wide
+#: extraction is not a deployed service). «Ootel» would promise a reading that
+#: nothing is going to do (audit FUNB-05).
+NOT_READ_AUTOMATICALLY = "Sisu ei loeta automaatselt"
+NO_TEXT_LABEL = "Failis ei ole loetavat teksti"
+OCR_UNAVAILABLE_LABEL = "Pildilt teksti ei loeta (tekstituvastus pole saadaval)"
+#: Said under every state but «Tekst olemas»: the search finds the document by
+#: its own row (title and file names, `app.search.indexing.refresh_document`),
+#: never by the words inside the file.
+NOT_IN_SEARCH = "Faili sisu ei ole otsingus; otsing leiab dokumendi pealkirja ja failinime järgi."
+
+
+def corpus_worker_running() -> bool:
+    """Whether a corpus extraction worker's mark is fresh, as this process sees it.
+
+    Not a deployed service since docs/adr/0072; an operator may run one for a
+    backfill, and then the files really are queued.
+    """
+    from app.documents.extraction import heartbeat
+
+    try:
+        return heartbeat.EXTRACTION_WORKER.is_alive()
+    except Exception:  # an unset or unreadable path is «not running», never a crash
+        return False
+
+
+def describe_state(state: str, failure_code: str = "") -> tuple[str, str]:
+    """``(label, tone)`` for a stored version's state, in the words of what is true.
+
+    PENDING reads «ootel» only while a worker is there to drain it; a FAILED row
+    whose file simply held no text, or whose text was on an image with no
+    recognition installed, is not called a failure.
+    """
+    if state == ExtractionState.PENDING and not corpus_worker_running():
+        return NOT_READ_AUTOMATICALLY, "quiet"
+    if state == ExtractionState.FAILED and failure_code in NO_TEXT_CODES:
+        return NO_TEXT_LABEL, "quiet"
+    if state == ExtractionState.FAILED and failure_code in OCR_UNAVAILABLE_CODES:
+        return OCR_UNAVAILABLE_LABEL, "quiet"
+    return STATE_LABELS.get(state, state), STATE_TONES.get(state, "quiet")
+
+
+def failure_code(version: DocumentVersion) -> str:
+    """The code of the version's newest failed text derivative, or ``""``."""
+    if version.extraction_state != ExtractionState.FAILED:
+        return ""
+    code = (
+        DocumentDerivative.objects.filter(version=version, status=DerivativeStatus.FAILED)
+        .order_by("-built_at")
+        .values_list("error_code", flat=True)
+        .first()
+    )
+    return code or ""
+
+
 @dataclass(frozen=True)
 class PreviewFragment:
     locator_label: str
@@ -90,6 +151,8 @@ class Preview:
     state_label: str
     state_tone: str
     note: str = ""
+    #: What the search can and cannot find of this file (`NOT_IN_SEARCH`), or "".
+    search_note: str = ""
     fragments: tuple[PreviewFragment, ...] = ()
     truncated: bool = False
     total_fragments: int = 0
@@ -184,12 +247,14 @@ def build_preview(version: DocumentVersion) -> Preview:
 
     thumbnail = active_derivative(version, DerivativeKind.THUMBNAIL)
     source = text_derivative or email_derivative
+    label, tone = describe_state(state, failure_code(version))
     return Preview(
         thumbnail_id=thumbnail.pk if thumbnail is not None and thumbnail.storage_key else None,
         state=state,
-        state_label=STATE_LABELS.get(state, state),
-        state_tone=STATE_TONES.get(state, "quiet"),
+        state_label=label,
+        state_tone=tone,
         note=version.extraction_note,
+        search_note="" if state == ExtractionState.DONE else NOT_IN_SEARCH,
         is_image=version.mime_type in {"image/png", "image/jpeg"},
         fragments=tuple(fragments),
         truncated=truncated,

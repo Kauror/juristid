@@ -25,7 +25,7 @@ from django.utils import timezone
 
 from app.core.errors import DomainError
 from app.matters.models import Matter
-from app.register_watch import ai, notices, phrases
+from app.register_watch import ai, notices, outbound, phrases
 from app.register_watch.models import (
     FindingStatus,
     Relevance,
@@ -37,7 +37,7 @@ from app.register_watch.models import (
 )
 from app.register_watch.sources import adr, http, pdr, riigikogu
 from app.register_watch.sources.http import FetchError
-from app.register_watch.sources.items import Item
+from app.register_watch.sources.items import Found, Item
 
 logger = logging.getLogger(__name__)
 
@@ -60,7 +60,15 @@ SEARCH_DAYS = 120
 
 
 def watched_matters() -> QuerySet[Matter]:
-    return Matter.objects.filter(is_open=True, deleted_at__isnull=True)
+    """The open Teemad a register may be searched for.
+
+    A search word is something about the Teema that leaves the application: the
+    register's server reads and logs the query. So the outbound rule of the
+    model prompt (`outbound.may_send`, ADR 0217 §4) holds for the searches too —
+    a restricted or a TEST Teema is never searched for, by its bill mark, its
+    title's words or a lawyer's own words (audit INTB-09, QA26-BUG-06).
+    """
+    return outbound.sendable_topics()
 
 
 def baseline_days() -> int:
@@ -135,7 +143,41 @@ def read(target: WatchTarget, *, today: dt.date) -> list[Item]:
     # and keep the titles that hold every word.
     first = target.identifier.split()[0]
     found = pdr.search(REGISTERS[source], first)
+    if isinstance(found, Found):
+        return found.keep(lambda item: _has_every_word(item, target.identifier))
     return [item for item in found if _has_every_word(item, target.identifier)]
+
+
+def shortfall(target: WatchTarget, items: list[Item], *, today: dt.date) -> str:
+    """What this read left unread, in the run's words, or ``""`` (audit INTB-01/02).
+
+    A register search reads one newest-first page. The page fell short when the
+    register counted more than it gave, none of the rows is one this source
+    already found, and even the oldest row is newer than what the last check
+    reached (or, on the first check, newer than the baseline): the documents
+    between were never read. Rows that could not be read are said too.
+    """
+    if not isinstance(items, Found):
+        return ""
+    parts = []
+    if items.unread:
+        parts.append(f"{items.unread} rida vastuses ei olnud loetav")
+    if items.short:
+        if target.checked_at is not None:
+            reached = timezone.localdate(target.checked_at)
+        else:
+            reached = today - dt.timedelta(days=baseline_days())
+        if items.oldest is None or items.oldest >= reached:
+            known = set(
+                target.findings.filter(
+                    external_id__in=[item.external_id[:200] for item in items]
+                ).values_list("external_id", flat=True)
+            )
+            if not known:
+                parts.append(
+                    f"loeti {items.rows} dokumenti {items.reported}-st, vanemad jäid lugemata"
+                )
+    return "; ".join(parts)
 
 
 def store(target: WatchTarget, items: Iterable[Item], *, today: dt.date) -> tuple[int, int]:
@@ -199,7 +241,13 @@ def _watch_matter(
     A register that answers something unexpected (ADR 0217 §5) is one Teema's or
     one source's problem: the rest of the night is still read, and the error is
     in the run's log for Haldus and `production_status`.
+
+    A Teema handed in by name (`run(matters=…)`, ``--teema``) is checked against
+    the same outbound rule as the nightly list: one that may not be sent is
+    skipped before anything about it is set up or read (INTB-09).
     """
+    if not outbound.may_send(matter):
+        return
     try:
         with transaction.atomic():
             targets = ensure_targets(matter)
@@ -215,6 +263,7 @@ def _watch_matter(
             return
         try:
             items = read(target, today=today)
+            missing = shortfall(target, items, today=today)
             with transaction.atomic():
                 new, offered = store(target, items, today=today)
         except Exception as error:
@@ -231,8 +280,19 @@ def _watch_matter(
             )
             continue
         target.checked_at = timezone.now()
-        target.last_error = ""
+        # What was read is kept and the source counts as checked; what was left
+        # unread is the source's problem line, so it is not a clean night.
+        target.last_error = missing[:500]
         target.save(update_fields=["checked_at", "last_error", "updated_at"])
+        if missing:
+            record.errors.append(
+                {
+                    "teema": matter.display_reference,
+                    "allikas": str(target),
+                    "viga": missing,
+                    "osaline": True,
+                }
+            )
         record.targets_checked += 1
         record.findings_new += new
         record.findings_offered += offered

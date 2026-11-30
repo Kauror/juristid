@@ -402,11 +402,16 @@ def test_the_never_writable_list_names_only_tables_the_services_write(
 
 #: Tables whose proof is the operations' own suites rather than a scenario
 #: here: the plan the operation seeds beside `create_matter`, a plan-derived
-#: step and an opinion follow-up check completed by `complete_action`. Agent B's
+#: step and an opinion follow-up check completed by `complete_action`, and the
+#: deadline notices a reworded `set_next_action` carries. Agent B's
 #: tests record them (`WRITE_TABLES`).
 PROVEN_BY_THE_OPERATION_SUITES: dict[str, tuple[str, ...]] = {
     "workflow_matterplanstep": ("INSERT", "UPDATE"),
     "workflow_opinionfollowup": ("UPDATE",),
+    # A text-only `set_next_action` re-points the step's deadline notices to the
+    # replacement (audit r99 FUNA-02); proven by the operation suite's
+    # `WRITE_TABLES`, executed by `web`, never by the writer role.
+    "notifications_deadlinenotification": ("UPDATE",),
 }
 
 

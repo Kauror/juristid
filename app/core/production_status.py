@@ -234,6 +234,49 @@ def _register_sweep() -> CheckResult:
     return CheckResult("register_sweep", "Register sweep", health.ok, health.detail)
 
 
+def _nightly_cycle() -> CheckResult:
+    """The newest finished nightly cycle, as the application recorded it (OPS-09).
+
+    The same reading Haldus → Öised tsüklid and the overview give (`integration_status`):
+    red for a failed, partial or wholly missing night, so this roll-up no longer stays
+    green through a night the cycle itself called a problem. Red, too, when a step has been
+    skipped on purpose for `LONG_DELIBERATE_NIGHTS` nights or more (OPS-08): the host's
+    monitor reports a failing row once a day, which is the reminder a forgotten pause needs.
+    A step newly skipped after it ran (INV-01) is named in the detail without failing the
+    row. No record yet is green ``no record yet``: nothing is invented before the first."""
+    from app.core import integration_status
+
+    label = "Nightly cycle"
+    found = integration_status.history(3)
+    done = [
+        n
+        for n in found.nights
+        if n.state not in {integration_status.PENDING, integration_status.RUNNING}
+    ]
+    if not done:
+        return CheckResult("nightly_cycle", label, True, "no record yet")
+    night = done[0]
+    skips = integration_status.deliberate_skips(found)
+    notes = "; ".join(skip.code for skip in skips)
+    day = night.day.isoformat()
+    if night.state in {
+        integration_status.FAILED,
+        integration_status.PARTIAL,
+        integration_status.MISSING,
+    }:
+        detail = (
+            f"{day} missing: the cycle left no record"
+            if night.state == integration_status.MISSING
+            else f"{day} {night.state}: {_count(night.problems, 'step')} need attention"
+        )
+        return CheckResult("nightly_cycle", label, False, detail + (f"; {notes}" if notes else ""))
+    if any(skip.long for skip in skips):
+        return CheckResult("nightly_cycle", label, False, f"{day} {night.state}; {notes}")
+    return CheckResult(
+        "nightly_cycle", label, True, f"{day} {night.state}" + (f"; {notes}" if notes else "")
+    )
+
+
 #: The checks, in the order they are printed. Order is part of the output
 #: contract: an operator reading two runs side by side compares rows by
 #: position, and a set would reorder between them.
@@ -247,6 +290,7 @@ CHECKS: tuple[Callable[[], CheckResult], ...] = (
     _lovable_observation,
     _register_watch,
     _register_sweep,
+    _nightly_cycle,
 )
 
 

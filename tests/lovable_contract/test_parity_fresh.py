@@ -169,11 +169,51 @@ def test_a_source_that_keeps_changing_while_it_is_read_is_unverified(night):
     assert report.counts[verifier.MATCH] == 0
 
 
+def _holding_the_run_lock():
+    """A live synchronisation: a session holding the engine's run lock (as `run_lock` does)."""
+    from contextlib import contextmanager
+
+    from django.db import connection
+
+    from app.legacy_import.lovable_sync import LOCK_KEY, LOCK_NAMESPACE
+
+    @contextmanager
+    def held():
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_lock(%s, %s)", [LOCK_NAMESPACE, LOCK_KEY])
+        try:
+            yield
+        finally:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_advisory_unlock(%s, %s)", [LOCK_NAMESPACE, LOCK_KEY])
+
+    return held()
+
+
 def test_a_synchronisation_running_blocks_the_comparison(night):
+    # INTA-06: «running» is the run lock held by a live session, not the ledger's RUNNING
+    # status (which a killed process leaves behind). The row alone no longer blocks; the
+    # lock does — with or without the row.
     run = LovableSyncRun.objects.first()
     LovableSyncRun.objects.filter(pk=run.pk).update(status=SyncRunStatus.RUNNING)
-    report = _fresh(night)
+    with _holding_the_run_lock():
+        report = _fresh(night)
     assert report.error == "SYNC_RUNNING" and not report.clean
+
+
+def test_an_orphaned_running_run_never_blocks_a_fresh_comparison(night):
+    """INTA-06 (M12 inverted): a run whose process was killed 40 days ago stays RUNNING in
+    the ledger; with the run lock free nobody owns it, and the comparison goes ahead."""
+    LovableSyncRun.objects.create(
+        run_key="2026-10-01",
+        trigger=SyncTrigger.SCHEDULED,
+        mode="APPLY",
+        started_at=night.runs[-1].started_at - dt.timedelta(days=40),
+        mapping_version="lovable-sync/1",
+        status=SyncRunStatus.RUNNING,
+    )
+    report = _fresh(night)
+    assert report.error == "" and report.complete and report.clean
 
 
 def test_a_synchronisation_finishing_during_the_comparison_makes_it_unverified(night):

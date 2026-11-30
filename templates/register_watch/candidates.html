@@ -16,10 +16,11 @@ never acted on; weak and unrelated rows are folded at the foot.
   {% include "register_watch/_monitooring_head.html" %}
 
   {% if last_run or not sweep_on %}<p class="regwatch__meta">{% if last_run %}Viimati otsitud {{ last_run.started_at|date:"d.m.Y H:i" }}.{% endif %}{% if not sweep_on %} Öine otsing on välja lülitatud.{% endif %}</p>{% endif %}
+  {% if last_run_problem %}<p class="regwatch__meta"><span class="statechip statechip--problem">Otsing poolik</span> {{ last_run_problem }}</p>{% endif %}
 
   <ul class="regwatch__list">
     {% for candidate in shown %}{% include "register_watch/_candidate.html" %}
-    {% empty %}<li class="regwatch__empty">Uusi kandidaate ei ole.</li>{% endfor %}
+    {% empty %}<li class="regwatch__empty">{% if last_run_problem %}{% if last_run.sources_read %}Loetud registritest uusi kandidaate ei leitud.{% else %}Uusi kandidaate ei leitud, sest ühtki registrit ei loetud.{% endif %}{% else %}Uusi kandidaate ei ole.{% endif %}</li>{% endfor %}
   </ul>
 
   {% if folded %}

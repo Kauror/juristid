@@ -202,7 +202,8 @@ def build_department(
     # answer while both modules' docstrings claimed they went once.
     items = wi.work_items(viewer, today=today)
     # One read of the sent opinions too (docs/adr/0214 §6): the strip, the
-    # Aruandlus rail and the team table all count from it.
+    # Aruandlus rail, the team table and Tehtud's «arvamust välja» all count
+    # from it — one build per request (audit PERF-01, r101).
     facts = opinions.opinion_facts(viewer)
 
     page.seis = dd.seis_figures(viewer, today, items=items, facts=facts)
@@ -284,7 +285,7 @@ def build_department(
         page.previous_week_label = dd.short_range(*dd.previous_week(today))
         period = dd.period_from(params, today)
         kind = dd.kind_from(params)
-        page.digest = dd.build_digest(viewer, period, kind)
+        page.digest = dd.build_digest(viewer, period, kind, facts=facts)
         page.periods = dd.period_options(period, kind)
         page.changes_url = changes_url(period)
         # «Selle nädala ülevaade» (r97) is not built here any more (r100, owner's

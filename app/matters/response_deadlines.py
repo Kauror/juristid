@@ -26,8 +26,12 @@ A deadline set through these functions is discharged only by an explicit answer
 that names it, so an opinion sent for an earlier request never answers a later
 one. Nothing infers a link from dates, filenames or «the latest opinion».
 
-An answer without a sent opinion creates no `Submission` and counts in no
-statistic: it is a note on the obligation, nothing more.
+An answer without a sent opinion creates no `Submission`. Since the owner's
+decision of 2026-11-16 it is a sent opinion in every «saadetud arvamused»
+count, dated on the day the person ended the request (`reporting.opinions`
+source 2, docs/adr/0214 §2–3); whether a note-only answer should count, and on
+which day, is an open owner question (r101, audit FUNB-01) — this sentence
+said it counted in no statistic, which stopped being true then.
 """
 
 from __future__ import annotations
@@ -45,7 +49,7 @@ from app.audit.services import record_change_event
 from app.core.dates import format_estonian_date
 from app.core.errors import DomainError
 from app.matters.enums import ResponseDeadlineChange, ResponseDeadlineOutcome
-from app.matters.locks import lock_matter_for_write
+from app.matters.locks import CLOSED_MATTER_REFUSAL, lock_matter_for_write
 from app.matters.models import Matter, MatterResponseDeadline
 from app.matters.source_ownership import refuse_source_owned_change
 
@@ -258,6 +262,16 @@ def change_response_deadline(
     current = locked.response_deadline
     if deadline == current:
         return matter
+    if deadline is not None and provenance is None and actor is not None and not locked.is_open:
+        # **A closed Teema takes no new or moved `Arvamuse tähtaeg` from a
+        # person** (audit r99 FUNA-03, HR-07), the answer the MCP write and
+        # `request_response_deadline` already give: a request recorded on a
+        # shut file was in no work list, raised no notice, and the default
+        # `Ava uuesti` then ended it «lõppes teema sulgemisega» although it
+        # was made after the closure. Ending the deadline the file closed with
+        # stays a correction, and the synchronisation (``provenance``) and the
+        # importers (no ``actor``) record what their source says, as before.
+        raise DomainError(CLOSED_MATTER_REFUSAL)
     if not (deadline is None and previous_outcome in SOURCE_TOLERATED_ENDINGS):
         # Lovable's `arvamuse_tahtaeg` on a synchronised Teema (audit
         # 2026-11-11 TL-01); ending it as answered or declined is not

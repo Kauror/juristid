@@ -33,6 +33,19 @@ user:
    another day the two cannot be told apart reliably, so both stay and the
    `VÄLJA` event carries a flag the preview shows. «ei saatnud» and an
    unreadable mark are never events.
+5. **A sent opinion with no document behind it** (r101, audit DATA-02) — the
+   one reader of sent opinions (`reporting.opinions.opinion_facts`,
+   docs/adr/0214 §2 and §6) holds two records source 1 cannot see: the
+   register's imported «välja saadetud» (`LovableOpinionOutcome`, which
+   replaced the Excel register of source 4 when the synchronisation took over,
+   ADR 0203) and a request a person ended as answered without a document. Each
+   is proposed under its own label, «Registri märge «välja saadetud»
+   (imporditud)» or «Vastatud tähtaeg ilma dokumendita», so imported evidence is
+   never read as a registered letter. The reader already counts one act once —
+   an imported statement within seven days of a registered send on the same
+   Teema is that send (ADR 0216 §5) — and an imported statement on the day of a
+   source-4 `VÄLJA` date on the same Teema is that row, so neither is a second
+   event.
 
 Never: an audit event, a creation or modification time, a draft, the absence
 of an opinion, another organisation's position (`MatterExternalPosition`, a
@@ -103,6 +116,12 @@ STATEMENT_KINDS: tuple[str, ...] = (EntryKind.PUBLIC_STATEMENT,)
 #: Word file too, so imported evidence is never read as a confirmed send.
 REGISTER_LABEL = "Ajalooline Exceli VÄLJA-kuupäev"
 
+#: What source 5 calls a sent opinion known only from the imported register.
+IMPORTED_LABEL = "Registri märge «välja saadetud» (imporditud)"
+
+#: What source 5 calls a request a person ended as answered without a document.
+ANSWERED_LABEL = "Vastatud tähtaeg ilma dokumendita"
+
 #: What a published overview is called.
 OVERVIEW_LABEL = "Ülevaade avaldatud"
 
@@ -121,11 +140,15 @@ class EventType:
     ENTRY = "E"
     OVERVIEW = "W"
     REGISTER = "V"
+    #: Source 5: a `LovableOpinionOutcome` and a `MatterResponseDeadline`.
+    IMPORTED = "L"
+    ANSWERED = "T"
 
-    ALL: tuple[str, ...] = (SUBMISSION, ENTRY, OVERVIEW, REGISTER)
+    ALL: tuple[str, ...] = (SUBMISSION, ENTRY, OVERVIEW, REGISTER, IMPORTED, ANSWERED)
 
 
-#: Within one day, sends first, then activities, statements, the register.
+#: Within one day, sends first, then activities, statements, the register, then
+#: the opinions known without a document (source 5).
 _TYPE_ORDER = {kind: index for index, kind in enumerate(EventType.ALL)}
 
 
@@ -259,7 +282,8 @@ def collect(
     now = now or timezone.now()
     matters = readable_matters(user)
     if matter_ids is not None:
-        matters = matters.filter(pk__in=list(matter_ids))
+        matter_ids = list(matter_ids)
+        matters = matters.filter(pk__in=matter_ids)
     by_matter: dict[uuid.UUID, list[ReportEvent]] = defaultdict(list)
 
     for event in _submission_events(user, matters, start, end):
@@ -270,6 +294,15 @@ def collect(
         by_matter[event.matter_id].append(event)
     for event in _register_events(user, matters, start, end):
         by_matter[event.matter_id].append(event)
+    register_days = {
+        (event.matter_id, event.day)
+        for events in by_matter.values()
+        for event in events
+        if event.ref.type == EventType.REGISTER
+    }
+    for event in _fact_events(user, start, end, matter_ids):
+        if (event.matter_id, event.day) not in register_days:
+            by_matter[event.matter_id].append(event)
 
     titles = dict(matters.filter(pk__in=list(by_matter)).values_list("pk", "title"))
     return {
@@ -472,6 +505,40 @@ def _register_events(
                 provenance=_provenance(state),
                 uncertainty=uncertainty,
                 uncertainty_note=note,
+            )
+        )
+    return events
+
+
+def _fact_events(
+    user: object, start: date, end: date, matter_ids: list[uuid.UUID] | None
+) -> list[ReportEvent]:
+    """Source 5: the one reader's sent opinions that are not a `Submission`.
+
+    Read as ``user`` over the real Teemad they may see (`opinions.matter_facts`
+    is `visible_to` + `real_data`, as :func:`readable_matters`), narrowed to
+    ``matter_ids`` when a draft is re-resolved.
+    """
+    from app.reporting import opinions
+
+    facts = opinions.opinion_facts(user, opinions.matter_facts(user, only=matter_ids))
+    events = []
+    for fact in opinions.sent_between(facts, start, end):
+        if fact.source == opinions.SOURCE_SUBMISSION:
+            continue  # source 1 proposes it, with its recipients and summary
+        _, _, raw = fact.record_id.partition(":")
+        try:
+            record = uuid.UUID(raw)
+        except ValueError:
+            continue
+        imported = fact.source == opinions.SOURCE_IMPORTED
+        events.append(
+            ReportEvent(
+                ref=EventRef(EventType.IMPORTED if imported else EventType.ANSWERED, record),
+                matter_id=fact.matter.matter_id,
+                day=fact.sent_on,
+                precision=DatePrecision.EXACT,
+                kind_label=IMPORTED_LABEL if imported else ANSWERED_LABEL,
             )
         )
     return events

@@ -95,7 +95,14 @@ def test_the_review_pre_fills_what_it_is_sure_of_and_saves_what_the_person_confi
     # -- before extraction the page says so, and pre-fills nothing ---------
     page.goto(review_url(matter_url))
     expect(page.get_by_role("heading", name="Dokumendist leitud")).to_be_visible()
-    expect(page.get_by_text("Teksti eraldamine on ootel")).to_be_visible()
+    # Audit r99 FUNB-05: with no corpus worker running (docs/adr/0072 §3 — the
+    # extraction below is the operator's command) the panel says the content is
+    # not read automatically, instead of promising that it is on its way.
+    expect(
+        page.get_by_text(
+            re.compile("Dokumendi sisu ei loeta automaatselt|Teksti eraldamine on ootel")
+        )
+    ).to_be_visible()
     expect(page.get_by_text("vormil eeltäidetud")).to_have_count(0)
     expect(page.locator("#id_response_deadline")).to_have_value("")
     screenshots(page, "30-dokumendist-leitud-ootel")

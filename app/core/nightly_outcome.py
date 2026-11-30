@@ -191,6 +191,12 @@ def _lovable(since: dt.datetime, rc: int, *, manual: bool = False) -> StepOutcom
             "new_topics_failed",
             "retired",
             "search_refresh_pending",
+            # INTA-11/OPS-15: the night's use of its two Teemad breakers, kept beside the
+            # verdict so the history shows the headroom (reporting only).
+            "changed_source",
+            "breaker_limit",
+            "changed_handovers",
+            "handover_limit",
         )
     }
     if run.status == SyncRunStatus.RUNNING:
@@ -203,9 +209,45 @@ def _lovable(since: dt.datetime, rc: int, *, manual: bool = False) -> StepOutcom
         return StepOutcome(step, PARTIAL, "some Teemad failed or did not verify", kept)
     if kept["search_refresh_pending"]:
         return StepOutcome(step, PARTIAL, "search rows left to refresh", kept)
+    side = _lovable_side_steps(since)
+    if side:
+        # OPS-09: the same night's retention (prune) or wider observation failed. The
+        # sync script logs it and keeps the pilot's exit status; the step is PARTIAL.
+        return StepOutcome(step, PARTIAL, side, kept)
+    near = lovable_sync.near_limit_text(counts)  # INTA-11: said, never a problem by itself
     if not (kept["updated"] or kept["new_topics_created"] or kept["retired"]):
-        return StepOutcome(step, SUCCEEDED_NO_NEW, "", kept)
-    return StepOutcome(step, SUCCEEDED, "", kept)
+        return StepOutcome(step, SUCCEEDED_NO_NEW, near, kept)
+    return StepOutcome(step, SUCCEEDED, near, kept)
+
+
+def _lovable_side_steps(since: dt.datetime) -> str:
+    """Why the Lovable step's own side steps failed this night, or ``""``.
+
+    The sync script runs `lovable_sync prune-observations` before the pilot run and
+    `lovable_sync observe` after it, and logs their failure as a WARN only (OPS-09). Both
+    keep a ledger row (`LovableRetentionRun`, `LovableObservationRun`); a row started
+    since the step began that FAILED — or an observation still RUNNING when the step has
+    ended (its process is gone: `ensure_gone`) — is the failure. A side step switched
+    off, refused or already done leaves no new row and is not a failure. A side step
+    killed before it wrote its row leaves no evidence here; the sync log's WARN and the
+    `lovable_observation` health row still show it."""
+    from app.legacy_import.lovable_observation_models import (
+        LovableObservationRun,
+        LovableRetentionRun,
+        ObservationRunStatus,
+        RetentionRunStatus,
+    )
+
+    problems = []
+    retention = LovableRetentionRun.objects.filter(started_at__gte=since)
+    if retention.filter(status=RetentionRunStatus.FAILED).exists():
+        problems.append("retention failed")
+    observation = LovableObservationRun.objects.filter(started_at__gte=since)
+    if observation.filter(status=ObservationRunStatus.FAILED).exists():
+        problems.append("observation failed")
+    elif observation.filter(status=ObservationRunStatus.RUNNING).exists():
+        problems.append("observation never finished")
+    return "; ".join(problems)
 
 
 def _ledger(

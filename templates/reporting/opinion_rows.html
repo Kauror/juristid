@@ -5,7 +5,10 @@
 The opinions a figure on Statistika counted (owner, 2026-11-16): sent in the
 period, by the lawyer the URL names, newest first. The same reader and the
 same period arithmetic as the page it came from, so the number that was
-clicked is the number of rows here (app/reporting/opinion_views.py).
+clicked is the number of rows here (app/reporting/opinion_views.py). Each row
+says which record it is read from (`OpinionFact.source_label`: registered in
+Juristid, answered without a document, the register's imported history), so a
+reader can tell a letter on file from a historical statement (r101, FUNB-02).
 {% endcomment %}
 
 {% block content %}
@@ -36,6 +39,7 @@ clicked is the number of rows here (app/reporting/opinion_views.py).
             <td>
               <a href="{% url 'matters:matter_detail' pk=fact.matter.matter_id %}">{{ fact.matter.title }}</a>
               {% if fact.matter.reference %}<span class="statrows__ref">{{ fact.matter.reference }}</span>{% endif %}
+              <span class="statrows__ref">{{ fact.source_label }}</span>
             </td>
             <td>{{ fact.matter.instrument }}</td>
             <td class="statrows__date">

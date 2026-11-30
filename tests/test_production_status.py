@@ -404,11 +404,13 @@ def test_the_default_status_does_not_read_evidence_bytes() -> None:
 
 def test_newer_rows_come_last_so_the_older_rows_keep_their_place() -> None:
     names = [check.__name__ for check in status_module.CHECKS]
-    assert names[-4:] == [
+    # OPS-09 (audit r99): the nightly cycle's row is the newest, so it comes last.
+    assert names[-5:] == [
         "_lovable_sync",
         "_lovable_observation",
         "_register_watch",
         "_register_sweep",
+        "_nightly_cycle",
     ]
 
 

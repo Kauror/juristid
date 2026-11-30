@@ -272,7 +272,12 @@ def test_a_source_run_with_errors_is_partial_not_fresh(page, world):
 
 def test_document_and_onenote_diagnostics_keep_states_apart(page, world):
     _open(page, world, PROCESSING)
-    for text in ("Ootab töötlemist", "Ebaõnnestunud", "Teadlikult töötlemata", "OneNote'i katvus"):
+    # Audit r99 FUNB-05: with no corpus worker running (docs/adr/0072 §3) the
+    # waiting row says processing is paused; «Ootab töötlemist» only with a worker.
+    expect(
+        page.get_by_text(re.compile("Ootab töötlemist|Töötlemata \(automaatne töötlus")).first
+    ).to_be_visible()
+    for text in ("Ebaõnnestunud", "Tekstita fail", "Teadlikult töötlemata", "OneNote'i katvus"):
         expect(page.get_by_text(text).first).to_be_visible()
     assert "Faili lugemine katkestati" not in page.content()  # a failure's own words are not shown
 

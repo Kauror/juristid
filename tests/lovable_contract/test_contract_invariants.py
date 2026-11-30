@@ -67,6 +67,42 @@ def test_the_oracle_imports_nothing_from_the_engine_or_the_domain(name):
     assert not {m for m in imported if "lovable_sync" in m or "lovable_reading" in m}
 
 
+#: The rest of the parity check (r101, INTA-07): the verifier and the fresh-read mode. They may
+#: read the reading and the report rows, but never borrow a planning rule, a reading rule or an
+#: import helper. The fresh mode's ONE dependency on the synchronisation — its read-only,
+#: allowlisted reader `lovable_source` — is named here, so it is a stated limit (ADR 0238
+#: «r101»), not a hidden one: a defect in that reader reaches both sides alike.
+PARITY_MODULES = {
+    ORACLE_DIR / "verifier.py": frozenset(),
+    ORACLE_DIR.parent / "parity_fresh.py": frozenset(
+        {"app.legacy_import.lovable_source", "app.legacy_import.lovable_sync_models"}
+    ),
+}
+ENGINE_MODULES = ("lovable_sync", "lovable_reading", "lovable_pilot", "lovable_diagnostics")
+
+
+@pytest.mark.parametrize("path", sorted(PARITY_MODULES), ids=lambda p: p.name)
+def test_the_parity_modules_borrow_nothing_from_the_engine(path):
+    """I-6 extended (INTA-07): nothing but the oracle package and the named reader."""
+    imported = _imports(path)
+    assert "<dynamic import>" not in imported
+    allowed = PARITY_MODULES[path]
+    outside = {
+        m
+        for m in imported
+        if (m == "app" or m.startswith("app."))
+        and not m.startswith(OWN_PACKAGE)
+        and m not in {"app", "app.legacy_import"}
+        and not any(m == a or m.startswith(f"{a}.") for a in allowed)
+    }
+    # `from app.legacy_import import lovable_source` is recorded as both the package and the
+    # module: the module is what counts.
+    outside -= {f"app.legacy_import.{name}" for name in ("parity",)}
+    assert not outside, sorted(outside)
+    for engine in ENGINE_MODULES:
+        assert not {m for m in imported if engine in m.split(".")}, (engine, sorted(imported))
+
+
 def test_the_import_scan_sees_a_forbidden_import(tmp_path):
     """I-6 has teeth: the scan reports an engine import in any of its forms."""
     probe = tmp_path / "probe.py"

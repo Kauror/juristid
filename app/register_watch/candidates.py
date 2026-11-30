@@ -41,7 +41,7 @@ from app.register_watch.models import (
 )
 from app.register_watch.sources import adr, http, pdr, riigikogu
 from app.register_watch.sources.http import FetchError
-from app.register_watch.sources.items import Item
+from app.register_watch.sources.items import Found, Item
 
 logger = logging.getLogger(__name__)
 
@@ -174,15 +174,16 @@ def _candidate_for(key: str) -> TopicCandidate | None:
 
 
 def _sources(since: dt.date) -> Iterator[tuple[WatchSource, Any]]:
-    """Each source and the call that reads it; the call raises `FetchError`."""
-    yield WatchSource.RIIGIKOGU, lambda: riigikogu.recent_drafts(since)
+    """Each source and the call that reads it: one answer per query (a `Found`, or a
+    plain list from a stand-in). The call raises `FetchError`."""
+    yield WatchSource.RIIGIKOGU, lambda: [riigikogu.recent_drafts(since)]
     for source, pdr_register in (
         (WatchSource.HTM_REGISTER, pdr.HTM),
         (WatchSource.KLIM_REGISTER, pdr.KLIM),
     ):
         yield (
             source,
-            lambda r=pdr_register: [item for word in SWEEP_WORDS for item in pdr.search(r, word)],
+            lambda r=pdr_register: [pdr.search(r, word) for word in SWEEP_WORDS],
         )
     for source, adr_register in (
         (WatchSource.ADR_JDM, adr.JDM),
@@ -194,10 +195,39 @@ def _sources(since: dt.date) -> Iterator[tuple[WatchSource, Any]]:
     ):
         yield (
             source,
-            lambda r=adr_register: [
-                item for word in SWEEP_WORDS for item in adr.search_all(r, word, since=since)
-            ],
+            lambda r=adr_register: [adr.search_all(r, word, since=since) for word in SWEEP_WORDS],
         )
+
+
+def shortfalls(source: WatchSource, answers: list[Any], *, since: dt.date) -> list[str]:
+    """What the source's answers say was left unread this night (audit INTB-01/02).
+
+    A row that could not be read, a row with no readable date (the window drops
+    it), and a source that counted more than it gave inside the window. The PDR
+    search ignores dates and counts every match ever: its page fell short only
+    when even its oldest row is inside the window.
+    """
+    unread = undated = 0
+    beyond: list[tuple[int, int]] = []
+    for answer in answers:
+        if not isinstance(answer, Found):
+            continue
+        unread += answer.unread
+        undated += answer.undated
+        if not answer.short:
+            continue
+        reaches_back = answer.oldest is not None and answer.oldest < since
+        if source in (WatchSource.HTM_REGISTER, WatchSource.KLIM_REGISTER) and reaches_back:
+            continue
+        beyond.append((answer.rows, answer.reported or 0))
+    lines = []
+    if unread:
+        lines.append(f"{unread} rida vastuses ei olnud loetav")
+    if undated:
+        lines.append(f"{undated} real ei olnud loetavat kuupäeva")
+    for rows, reported in beyond:
+        lines.append(f"loeti {rows} dokumenti {reported}-st, ülejäänud jäid lugemata")
+    return lines
 
 
 def _watched_marks() -> set[tuple[int, str]]:
@@ -338,7 +368,8 @@ def sweep(*, use_ai: bool = True, ai_client: Any = None, today: dt.date | None =
                     )
                     break
                 try:
-                    items = read()
+                    answers = read()
+                    items = [item for answer in answers for item in answer]
                     with transaction.atomic():
                         new, listed = store(source, items, since=since, marks=marks)
                 except Exception as error:
@@ -347,6 +378,13 @@ def sweep(*, use_ai: bool = True, ai_client: Any = None, today: dt.date | None =
                     record.errors.append({"allikas": source.label, "viga": _error_text(error)})
                     continue
                 record.sources_read += 1
+                missing = shortfalls(source, answers, since=since)
+                if missing:
+                    # What was read is kept; what was not is said, so the night
+                    # is partial rather than a clean «nothing new» (INTB-01/02).
+                    record.errors.append(
+                        {"allikas": source.label, "viga": "; ".join(missing), "osaline": True}
+                    )
                 record.items_new += new
                 record.candidates_new += listed
             if use_ai:
@@ -687,3 +725,42 @@ def sweep_health(now: dt.datetime | None = None) -> Any:
     if finished.ai_failures:
         parts.append(f"{finished.ai_failures} AI failures")
     return Health(True, ", ".join(parts))
+
+
+def run_problem(run: SweepRun | None, now: dt.datetime | None = None) -> str:
+    """What the «Uued eelnõud» page says beside the newest run's time, or ``""``.
+
+    A stopped run, a run that read no register, registers that could not be read
+    and registers read only in part are named, so an empty list after such a
+    night is not taken for a clean one (audit INTB-03). The model's own failures
+    are left to Haldus: they do not change what the registers gave.
+    """
+    if run is None:
+        return ""
+    now = now or timezone.now()
+    errors = [e for e in run.errors or [] if isinstance(e, dict)]
+    if any(e.get("katkes") for e in errors) or (
+        run.finished_at is None and run.started_at < now - ABANDONED_AFTER
+    ):
+        return "Viimane otsing katkes; registrid võisid jääda lugemata."
+    if run.finished_at is None:
+        return "Otsing käib."
+    sources = [e for e in errors if e.get("allikas") and e.get("allikas") != "Claude"]
+    failed = sum(1 for e in sources if not e.get("osaline"))
+    partial = sum(1 for e in sources if e.get("osaline"))
+    if run.sources_read == 0 and (failed or errors):
+        return "Viimane otsing ei saanud lugeda ühtki registrit."
+    said = []
+    if failed:
+        said.append(f"{failed} {'register' if failed == 1 else 'registrit'} jäi lugemata")
+    if partial:
+        said.append(
+            f"{partial} registri vastus jäi poolikuks"
+            if partial == 1
+            else f"{partial} registri vastused jäid poolikuks"
+        )
+    if any(e.get("ajapiir") for e in errors):
+        said.append("otsing peatus ajapiiril")
+    if not said:
+        return ""
+    return "Viimane otsing jäi poolikuks: " + ", ".join(said) + "."

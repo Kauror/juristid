@@ -8,6 +8,8 @@
   tokens; never an invoice. Unknown stays «teadmata», never zero.
   The day bars' `max`/`value` are `unlocalize`d: in Estonian a Decimal renders
   as `0,5`, which `<progress>` cannot parse, and every bar drew empty (r99 QA).
+  A day whose every priced attempt has an unknown cost draws no bar but «? teadmata», and a
+  day with an unknown part carries «+ ?»: an unknown is never drawn as zero (INTB-05).
 {% endcomment %}
 
 {% block haldus_content %}
@@ -35,6 +37,7 @@
     </p>
     <p class="regwatch__meta">Hinnang põhineb avalikel hinnakirja hindadel ja mõõdetud tokenitel; see ei ole arve. Teadmata hinnaga või tokenita päring on «Maksumus teadmata», mitte null.</p>
     {% if note %}<p class="regwatch__meta"><span class="statechip">Katvus</span> {{ note }}</p>{% endif %}
+    {% for rate in rates %}<p class="regwatch__meta">{% if rate.on_date %}<span class="statechip{% if rate.stale %} statechip--problem{% endif %}">{% if rate.stale %}Vana kurss{% else %}Kurss{% endif %}</span> {{ rate.currency }}: uusim salvestatud kurss {{ rate.on_date|date:"j.n.Y" }} ({{ rate.per_eur_text }} {{ rate.currency }} = 1 €){% if rate.stale %}; sellest hiljem algavate päevade hinnangud on «ligikaudu», mitte alampiir{% else %}; alates {{ rate.stale_from|date:"j.n.Y" }} loetakse see vanaks ja hinnangud on «ligikaudu»{% endif %}.{% else %}<span class="statechip statechip--problem">Kurss puudub</span> {{ rate.currency }}: kurssi pole salvestatud; selle valuuta hinnaga päringute maksumus on teadmata.{% endif %} Kontrollitud EKP kursi sisestab tehniline haldur käsuga <code>manage.py set_ai_price --currency {{ rate.currency }} --fx-per-eur … --fx-date … --fx-source …</code>.</p>{% endfor %}
     {% if summary.totals.ops_no_attempt %}<p class="regwatch__meta">{{ summary.totals.ops_no_attempt }} loogilist päringut ei jõudnud HTTP-päringuni (nt ei jäänud aega); need ei ole füüsilised katsed ega arvestuse puudus.</p>{% endif %}
     {% if summary.unpriced_models %}<p class="regwatch__meta"><span class="statechip">Hind puudub</span> {{ summary.unpriced_models|join:", " }}</p>{% endif %}
   </section>
@@ -84,7 +87,7 @@
       <div class="accttable"><table class="data-table">
         <thead><tr><th scope="col">Päev</th><th scope="col">Hinnanguline maksumus (teadaolev)</th><th scope="col"><span class="visually-hidden">Võrdlus</span></th><th scope="col">Loogilisi päringuid</th><th scope="col">Füüsilisi katseid</th><th scope="col">Ebaõnnestunud katseid</th><th scope="col">Korduskatseid</th></tr></thead>
         <tbody>{% for day, t, cost, link in day_rows %}
-          <tr><td class="regwatchlog__nowrap"><a href="{{ link }}">{{ day|date:"j.n.Y" }}</a></td><td>{{ cost }}{% if t.unknown_cost_attempts %} (+{{ t.unknown_cost_attempts }} teadmata){% endif %}{% if not t.complete %} <span class="statechip">puudulik</span>{% endif %}</td><td><progress max="{{ peak|unlocalize }}" value="{{ t.cost_eur|unlocalize }}" aria-label="Päeva maksumus">{{ cost }}</progress></td><td>{{ t.operations }}</td><td>{{ t.attempts }}</td><td>{{ t.failed_attempts }}</td><td>{{ t.retried_attempts }}</td></tr>
+          <tr><td class="regwatchlog__nowrap"><a href="{{ link }}">{{ day|date:"j.n.Y" }}</a></td><td>{{ cost }}{% if t.unknown_cost_attempts %} (+{{ t.unknown_cost_attempts }} teadmata){% endif %}{% if not t.complete %} <span class="statechip">puudulik</span>{% endif %}</td><td>{% if t.unknown_cost_attempts and not t.cost_eur %}<span class="statechip">? teadmata</span>{% else %}<progress max="{{ peak|unlocalize }}" value="{{ t.cost_eur|unlocalize }}" aria-label="Päeva teadaolev maksumus">{{ cost }}</progress>{% if t.unknown_cost_attempts %} <span class="regwatch__meta" title="Osa päeva maksumusest on teadmata">+ ?</span>{% endif %}{% endif %}</td><td>{{ t.operations }}</td><td>{{ t.attempts }}</td><td>{{ t.failed_attempts }}</td><td>{{ t.retried_attempts }}</td></tr>
         {% endfor %}</tbody>
       </table></div>
     {% else %}<p class="regwatch__meta">Sellel perioodil ei ole registreeritud ühtegi päringut.</p>{% endif %}
@@ -95,8 +98,8 @@
     {% if service_rows %}
       <div class="accttable"><table class="data-table">
         <thead><tr><th scope="col">Teenus</th><th scope="col">Maksumus (teadaolev)</th><th scope="col">Loogilisi päringuid</th><th scope="col">Füüsilisi katseid</th><th scope="col">Vigu</th><th scope="col">Korduskatseid</th><th scope="col">Tokenid (sisse / välja)</th><th scope="col">Aeg päisteni (mediaan / 95%)</th><th scope="col">Klassifitseeritud</th><th scope="col">Maksumus ühe kohta</th></tr></thead>
-        <tbody>{% for label, t, cost, dur in service_rows %}
-          <tr><td>{{ label }}</td><td>{{ cost }}{% if not t.complete %} <span class="statechip">puudulik</span>{% endif %}</td><td>{{ t.operations }}</td><td>{{ t.attempts }}</td><td>{{ t.failed_attempts }}</td><td>{{ t.retried_attempts }}</td><td class="mono">{{ t.input_tokens }} / {{ t.output_tokens }}</td><td>{% if dur and dur.0 is not None %}{{ dur.0 }} / {{ dur.1 }} ms{% else %}—{% endif %}</td><td>{{ t.items_classified }} / {{ t.items_presented }}</td><td>{% if t.cost_per_item is None %}—{% else %}{{ t.qualifier }}{{ t.cost_per_item|floatformat:4 }} €{% endif %}</td></tr>
+        <tbody>{% for label, t, cost, dur, per_item in service_rows %}
+          <tr><td>{{ label }}</td><td>{{ cost }}{% if not t.complete %} <span class="statechip">puudulik</span>{% endif %}</td><td>{{ t.operations }}</td><td>{{ t.attempts }}</td><td>{{ t.failed_attempts }}</td><td>{{ t.retried_attempts }}</td><td class="mono">{{ t.input_tokens }} / {{ t.output_tokens }}</td><td>{% if dur and dur.0 is not None %}{{ dur.0 }} / {{ dur.1 }} ms{% else %}—{% endif %}</td><td>{{ t.items_classified }} / {{ t.items_presented }}</td><td>{{ per_item }}</td></tr>
         {% endfor %}</tbody>
       </table></div>
     {% else %}<p class="regwatch__meta">Andmeid pole.</p>{% endif %}

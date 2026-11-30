@@ -122,6 +122,12 @@ UNREAD_REGISTERS = frozenset(
 
 #: The «Registritest» tab's three states besides being watched.
 CLOSED_LINE = "Lõpetatud teemat registrites ei jälgita."
+#: A restricted or TEST Teema: nothing about it leaves the application, its
+#: search words included (`outbound.may_send`, audit INTB-09).
+NOT_SENT_LINE = (
+    "Piiratud ligipääsuga või testteemat registrites ei jälgita: selle pealkirja ega "
+    "otsingusõnu ei saadeta väljapoole."
+)
 UNREAD_LINE = (
     "Seda teemat ei uuendata automaatselt: {sender} dokumendiregistrit ei saa masinaga "
     "lugeda. Kontrolli registrit käsitsi."
@@ -152,11 +158,13 @@ def watch_state(matter: Any, watching: list[Any]) -> dict[str, str]:
     give it one (`watch.ensure_targets`: a bill number in the title, or words
     from the title in its ministry's register). Read without the network.
     """
-    from app.register_watch import phrases
+    from app.register_watch import outbound, phrases
     from app.register_watch.sources import riigikogu
 
     if not matter.is_open:
         return {"state": "closed", "line": CLOSED_LINE}
+    if not outbound.may_send(matter):
+        return {"state": "not_sent", "line": NOT_SENT_LINE}
     if watching or riigikogu.bill_mark(matter.title) is not None:
         return {"state": "watched", "line": WATCHED_LINE}
     if phrases.ministry_source(matter) is not None and phrases.words(matter.title):
