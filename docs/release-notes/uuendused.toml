@@ -7,23 +7,24 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
-# r100 + r101 — ühe päeva väljalase 2026-11-30: r100 omaniku otsusel taastatud Minu asjad ja Osakond (r96 kujundus)
+# r100 + r101 + r102 — ühe päeva väljalase 2026-11-30: r100 omaniku otsusel taastatud Minu asjad ja Osakond (r96 kujundus)
 # ning parandused pärast r99 auditit (J-18, J-03, J-06, J-07, J-13, J-30; #744); r101 auditi parandused (J-01, J-08,
-# J-09, J-10/J-11 rakenduse pool, J-12, J-14, J-15, J-16; #745–#750). Andmebaasi muudatust ei ole. r100 kuues punkt
-# parandati r101-s: loomisnupud on peidetud (ADR 0241, omaniku otsus 29.11).
+# J-09, J-10/J-11 rakenduse pool, J-12, J-14, J-15, J-16; #745–#750); r102 omaniku otsus 30.11: oma teemade loomine taastatud
+# Juristidi enda numbriruumiga «J-AAAA-NNN» (#752; andmebaasi muudatus matters 0053, ainult lisav). r100 loomispiirangu punkt
+# asendati r102-s.
 # PAIGALDUSPÄEV 2026-11-30 — kontrolli enne paigaldust; kui paigaldus nihkub, muuda see kuupäev tegelikuks
 # paigalduspäevaks. Kasutajale nähtamatu: päringute eelarved, «Selle nädala ülevaade» komponent jääb koodi
 # puhkeolekusse, sünkroonimise otsuste koodid, uued testid.
 [[day]]
 date = 2026-11-30
 basis = "deployment"
-prs = [744, 745, 746, 747, 748, 749, 750, 751]
+prs = [744, 745, 746, 747, 748, 749, 750, 751, 752]
 changes = [
   "Minu asjad ja Osakond on jälle endise kujuga: «Selle nädala ülevaade», «Minu 7 päeva tähtajad», «Saadetud arvamused», «Uued teemad», «Lähimad jõustumised», Osakonna «Järgmised 7 päeva» rida ja külgriba uute teemade loetelu on ära võetud. Minu asjade numbririda on endises järjekorras. Lehed avanevad kiiremini.",
   "Nädala ülevaate numbrite lehed («Minu asjad → nädal») ja Minu statistika diagrammi tulbad töötavad edasi.",
   "Kui Lovable on teema uuesti avanud, aga see oli Juristides alles arhiivikirjena, muutub see öise sünkroonimisega tavaliseks teemaks ja jõuab vastutaja Minu asjadesse ja Osakonna loendustesse.",
   "Uus teema: kui vormile lisatud fail on vahepeal aegunud (pooleli vormi faile hoitakse 12 tundi), teemat ei salvestata ilma selleta — vorm jääb täidetuks ja teade nimetab faili, mis tuleb uuesti lisada.",
-  "Kuni teemade allikas on Lovable'i register, luuakse uus teema Lovable'is: nupud «+ Uus teema» ja «+ Lisa saabunud materjal» on peidetud, Saabunud lehel on lühike märge ning Monitooringu «Uued eelnõud» reas on «Uus teema» asemel märge. Juristides ei looda teemat, mis võtaks Lovable'i järgmise numbri — ka siis mitte, kui sünkroonimine on ajutiselt peatatud. Olemasolevale teemale saab faile, märkmeid ja tegevusi lisada nagu ennegi.",
+  "Uue teema saab luua otse Juristides: nupud «+ Uus teema», «+ Lisa saabunud materjal» ja «Loo esimene teema» ning Monitooringu «Uued eelnõud» → «Uus teema» on kasutusel. Kuni teemade numbreid annab Lovable'i register, saab Juristides loodud teema oma numbri kujul «J-2026-001» — see ei võta kunagi Lovable'i järgmist numbrit, nii et Lovable'is loodud teemad jõuavad endiselt öise sünkroonimisega Juristidesse. Teema leiab otsingust ja registrist ka «J-…» numbri järgi; olemasolevate teemade numbrid ei muutu.",
   "Statistika: 1. jaanuaril ei vii rida «teemat jõustunud aktiga» enam vigasele ajavahemikule — sel päeval on see 0 ilma lingita.",
   "Osakonna «Tehtud» ja «Muudatused» loevad saadetud arvamusi nüüd samamoodi nagu Seis ja Statistika: arvesse lähevad ka registri ajaloost teada olevad ja ilma dokumendita vastatud arvamused. «Tehtud» loendis on endiselt Juristidis registreeritud arvamused.",
   "Statistika «Tegevus»: «Laadi CSV» annab nüüd kõik saadetud arvamused, mida kaart «Saadetud arvamusi» loeb, koos veeruga «allikas»; Juristidis registreeritud arvamuste CSV on «Arvamuste loendi» juures. Loendis «Välja saadetud arvamused» on iga rea juures näha, kust arvamus pärineb.",
@@ -36,6 +37,7 @@ changes = [
   "Haldus → Lovable: sõltumatu võrdlus kontrollib nüüd ka «lõpetatud» teemasid ja tühje OneNote'i linke ning võrdleb vastutajat konto järgi. Roheline pealkiri ütleb, mitu välja jäi võrdlemata, ja öösel salvestatud lugemise võrdlus märgitakse vananenuks, kui on uuem lugemine.",
   "Haldus → Öised tsüklid näitab samme, mis on tahtlikult vahele jäetud mitu ööd järjest; Lovable'i öine kokkuvõte märgib ööd, mil kasutati vähemalt 80% muudatuste piirist.",
   "Haldus → AI kasutus: täiesti teadmata maksumusega päev on märgitud «? teadmata», mitte nullina; «Arvestuse seis» näitab uusimat vahetuskurssi ja päeva, millest alates see loetakse vanaks; CSV-s on alampiir, vana hinna või kursi hinnang ja teadmata vahemälu eraldi.",
+  "Osakonnajuht saab uue teema loomisel märkida selle testandmeteks; testkirjed on tähistatud ega lähe päris aruandlusse ega statistikasse.",
 ]
 
 # r97 + r98 + r99 — ühe päeva väljalase 2026-11-29 (pühapäev): r97 ülevaade, nädala töö ja statistika sügavamad lingid
