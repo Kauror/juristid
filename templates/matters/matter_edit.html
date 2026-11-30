@@ -369,16 +369,22 @@
     and re-checks every blocker, so what is drawn here is an offer and the
     refusal is the security (app/matters/views.py `matter_delete`).
   {% endcomment %}
+  {% comment %}
+    **The plan is not walked here** (PERF-08). Whether to offer the button is
+    `deletion_may_be_offered` — the header's one-statement answer (docs/adr/0120
+    §7 as amended 2026-10-10); a Teema it withholds gets its reasons, which only
+    the plan can word, when «Miks?» is opened (`matter_deletion_reasons`).
+  {% endcomment %}
   {% if may_delete %}
   <div class="dangerzone">
     <h2 class="dangerzone__title">Teema kustutamine</h2>
-    {% if deletion_plan.is_blocked %}
-      {% for refusal in deletion_plan.refusals %}
-        <p class="dangerzone__help">{{ refusal }}</p>
-      {% endfor %}
-      <p class="dangerzone__help">
-        Kui teemaga on töö lõppenud, vali hetkeseisuks «Jõustunud» või «Rohkem ei tegele» — see lõpetab teema.
-      </p>
+    {% if not deletion_offered %}
+      <details class="dangerzone__why" id="kustutamise-pohjused">
+        <summary class="dangerzone__help">Seda teemat ei saa kustutada. Miks?</summary>
+        <div hx-get="{% url 'matters:matter_deletion_reasons' pk=matter.pk %}"
+             hx-trigger="toggle once from:#kustutamise-pohjused"
+             hx-swap="innerHTML"></div>
+      </details>
     {% else %}
       <p class="dangerzone__help">
         Kustutamine eemaldab teema ja kogu selle sisu jäädavalt. Seda ei saa tagasi võtta.

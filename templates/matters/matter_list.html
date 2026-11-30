@@ -360,6 +360,9 @@ localStorage (Stage-2E.1 brief 12).
           {% if filters.vahemik_viga %}
             <p class="field__error filterpanel__error" role="alert">{{ filters.vahemik_viga }}</p>
           {% endif %}
+          {% if filters.kuupaev_viga %}
+            <p class="field__error filterpanel__error" role="alert">{{ filters.kuupaev_viga }}</p>
+          {% endif %}
         </fieldset>
 
         {% comment %}
