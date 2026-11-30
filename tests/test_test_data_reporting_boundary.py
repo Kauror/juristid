@@ -153,12 +153,18 @@ def _workbook_text(client: Client, name: str) -> str:
 
     response = client.get(reverse(name))
     assert response.status_code == 200, name
-    book = load_workbook(BytesIO(response.content))
-    return "\n".join(
+    book = load_workbook(
+        BytesIO(b"".join(response.streaming_content) if response.streaming else response.content)
+    )  # PERF-11: streamed
+    text = "\n".join(
         "|".join("" if c.value is None else str(c.value) for c in row)
         for sheet in book.worksheets
         for row in sheet.iter_rows()
     )
+    # The file says when it was made («… 13:15, koostaja …»); two reads a minute
+    # apart must not look like a TEST record leaking into it. Only that clock time
+    # is dropped — every date and value is still compared.
+    return re.sub(r"\b\d{1,2}:\d{2}(?=, koostaj)", "HH:MM", text)
 
 
 def _figures(world: dict[str, Any]) -> dict[str, Any]:
@@ -199,8 +205,10 @@ def test_test_records_and_their_activity_never_enter_official_reporting(world):
     assert after["opinion_facts"] == before["opinion_facts"]
     assert after["osakond_sent_by_owner"] == before["osakond_sent_by_owner"]
     assert after["report_builder"] == before["report_builder"]
-    # Osakond «Tehtud» lists operational work, TEST included (ADR 0159, ADR 0024).
-    assert after["osakond_tehtud_sent"] == before["osakond_tehtud_sent"] + 1
+    # Osakond «Tehtud» is a digest of counts, so it reads real data only: its rows
+    # now agree with its «arvamust välja» figure (audit r99 CODE-02, r103 PK-01;
+    # ADR 0214 §6, ADR 0024 «reporting must opt in»). Until r102 it listed TEST.
+    assert after["osakond_tehtud_sent"] == before["osakond_tehtud_sent"]
 
     # Sensitivity: the same record as REAL changes the very same surfaces.
     set_matter_data_class(matter=test, data_class=MatterDataClass.REAL, actor=world["head"])

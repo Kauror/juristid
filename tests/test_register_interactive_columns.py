@@ -72,7 +72,7 @@ def body_of(response) -> str:
 #: bare ``in body`` would prove nothing about the heading.
 def thead_of(response) -> str:
     body = body_of(response)
-    start = body.index('<table class="table table--register">')
+    start = body.index('<table class="table table--register"')
     return body[start : body.index("</thead>", start)]
 
 
@@ -90,14 +90,14 @@ DATE_CELL = re.compile(
 def dates_rendered(response) -> list[str]:
     """The Kuupäev column, top to bottom, as the reader sees it."""
     body = body_of(response)
-    table = body[body.index('<table class="table table--register">') :]
+    table = body[body.index('<table class="table table--register"') :]
     return [found or dash for found, dash in DATE_CELL.findall(table)]
 
 
 def last_activity_rendered(response) -> list[str]:
     """The Viimane tegevus column, top to bottom."""
     body = body_of(response)
-    table = body[body.index('<table class="table table--register">') :]
+    table = body[body.index('<table class="table table--register"') :]
     cells = re.findall(r'<td class="table__date table__lastactivity">(.*?)</td>', table, re.DOTALL)
     return [re.sub(r"<[^>]+>", "", cell).strip() or "—" for cell in cells]
 

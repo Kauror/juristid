@@ -314,7 +314,9 @@ def test_a_native_teema_lives_its_whole_life(lovable_is_source, specialist, head
 
     response = _client(head).get(reverse("matters:export_full"))
     assert response.status_code == 200
-    book = load_workbook(BytesIO(response.content))
+    book = load_workbook(
+        BytesIO(b"".join(response.streaming_content) if response.streaming else response.content)
+    )  # PERF-11: streamed
     cells = {str(c.value) for sheet in book.worksheets for row in sheet.iter_rows() for c in row}
     assert "J-2026-001" in cells
     assert matter.reference_number is None and matter.native_reference_number == 1

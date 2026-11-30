@@ -245,6 +245,7 @@ Lovable observation       PASS
 Register watch            PASS
 Register sweep            PASS
 Nightly cycle             PASS
+Backup set (L2)           PASS
 
 Overall                   PASS
 ```

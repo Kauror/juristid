@@ -13,6 +13,8 @@ catch (docs/adr/0010).
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from playwright.sync_api import expect
 
@@ -226,6 +228,13 @@ def test_the_headline_agrees_with_the_register_for_each_persona(page, base_url):
     "exactly one more" is proved against a controlled world in
     `tests/test_reporting_authorization.py`; what a browser adds is that the two
     surfaces agree and that the title never leaks.
+
+    Like for like: Statistika publishes real data only, while the register shows
+    TEST Teemad and narrows to real ones with «Andmed: Päris» (docs/adr/0024).
+    Browser tests plant TEST Teemad through the product's services
+    (e2e/test_a1_activity_and_history.py makes 30), so against the unnarrowed
+    register this compared two populations and failed whenever such a file ran
+    earlier in the same shard (FULL run 46403917979: 17 against 49).
     """
     totals = {}
     for persona in (READER, SANDRA, ADMIN):
@@ -235,7 +244,7 @@ def test_the_headline_agrees_with_the_register_for_each_persona(page, base_url):
         if persona is ADMIN:
             assert RESTRICTED_TITLE not in page.content()
 
-        page.goto(f"{base_url}/teemad/?olek=koik")
+        page.goto(f"{base_url}/teemad/?olek=koik&andmed=paris")
         page.wait_for_load_state("networkidle")
         register = page.locator(".pagehead__context").inner_text()
         assert register.startswith(f"{totals[persona.upn]} "), (
@@ -338,8 +347,19 @@ def test_the_charts_carry_a_name_and_a_description_for_a_screen_reader(page, bas
     open_statistics(page, base_url, "teemad/")
 
     trend = page.locator("svg.trend").first
-    expect(trend).to_have_attribute("role", "img")
-    assert trend.get_attribute("aria-labelledby")
+    # A11Y-12 (r103 PK-05, #766): the trend holds focusable point links, and the
+    # children of `role="img"` are presentational, so the SVG is a named and
+    # described `group`. The name and the description must still resolve to text.
+    expect(trend).to_have_attribute("role", "group")
+    labelled_by = trend.get_attribute("aria-labelledby")
+    described_by = trend.get_attribute("aria-describedby")
+    assert labelled_by and described_by
+    for reference in (*labelled_by.split(), *described_by.split()):
+        assert (page.locator(f"[id='{reference}']").text_content() or "").strip(), reference
+    expect(trend).to_have_accessible_name(re.compile(r"\S"))
+    expect(trend).to_have_accessible_description(re.compile(r"\S"))
+    # The defect itself: no Tab stop inside anything the tree treats as an image.
+    expect(page.locator("[role='img'] a[href], [role='img'] [tabindex]")).to_have_count(0)
 
     for section in page.locator("section.chart").all()[:3]:
         assert section.get_attribute("aria-labelledby")

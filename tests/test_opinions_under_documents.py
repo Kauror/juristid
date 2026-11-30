@@ -256,7 +256,7 @@ def test_an_existing_outcome_evidence_document_still_renders(signed_in, speciali
     _file(matter, name="Tulemus.pdf", role=DocumentRole.OUTCOME_EVIDENCE, actor=specialist)
 
     body = _page(signed_in, matter)
-    table = body[body.index('<table class="table doctable">') :]
+    table = body[body.index('<table class="table doctable"') :]
     table = table[: table.index("</table>")]
 
     assert "Tulemus.pdf" in table

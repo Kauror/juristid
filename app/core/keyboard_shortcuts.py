@@ -100,7 +100,7 @@ GROUPS: tuple[ShortcutGroup, ...] = (
                     (
                         "app.js",
                         'var ESCAPABLE = "details.headmenu, '
-                        'details.inlineedit, details.filterpanel";',
+                        'details.inlineedit, details.filterpanel, details.rowmenu";',
                     ),
                     ("ux.js", 'event.target.closest("details[data-uxpopover][open]")'),
                 ),
