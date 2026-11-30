@@ -186,8 +186,9 @@ def test_a_former_colleague_cannot_be_confirmed_by_an_alias_and_needs_none(db, p
     assert (v["owner"], v["former_owner"]) == (oracle.NOT_REPRESENTABLE, oracle.MATCH)
     left = factories.UserFactory(display_name="Endine Jurist Näidis", is_active=False)
     admin = factories.UserFactory()
-    with pytest.raises(DomainError):
+    with pytest.raises(DomainError) as refused:
         sync_admin.pin_owner_name(admin, name="Endine Jurist Näidis", person=left)
+    assert str(refused.value) == sync_admin.ALIAS_PERSON_REFUSED  # a person who may not hold work
 
 
 def test_the_evidence_query_agrees_with_the_oracle_name_by_name(db, pilot_on):
