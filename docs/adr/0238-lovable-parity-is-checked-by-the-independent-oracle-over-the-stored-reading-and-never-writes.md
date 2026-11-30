@@ -206,7 +206,7 @@ migration: the verdict classes and the report columns are unchanged.
    `lovable_source` and the models only — never `lovable_sync`, `lovable_reading`,
    `lovable_pilot`); and `compare` checks identity instead of assuming it — a state whose
    reference, or whose Teema's reference, is not the row's number is UNVERIFIED («identity
-   mismatch»). A second, independent reader is not built in r101.
+   mismatch»). A second, independent reader is not built in r101. *r103 (PK-14, INTA-07 (3)): fresh mode now recounts each snapshot table's rows per Teema by a minimal second path (transport only, key columns only) and makes every comparison a drift reaches UNVERIFIED, never MATCH; when the topic index count differs the whole comparison is UNVERIFIED with `ROW_COUNT_DRIFT`.*
 9. **The recorded population is the compared one (INTA-10).** `manage.py lovable_parity` records
    as eligible every operational topic **and** every Teema a state names — the oracle's own
    population and the fresh mode's — so a full report reads «eligible = teemad», and a sample can

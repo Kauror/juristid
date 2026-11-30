@@ -86,6 +86,7 @@ ERROR_LABELS = {
     "SYNC_DURING_COMPARISON": "sünkroonimine algas või lõppes võrdluse ajal",
     "TOO_MANY": "liiga palju teemasid ühe lugemise jaoks",
     "POPULATION_CHANGED": "operatiivsete teemade hulk muutus lugemise ajal igal katsel",
+    "ROW_COUNT_DRIFT": "teemade arv Lovable'is ei klappinud teist teed pidi loendades",
 }
 
 

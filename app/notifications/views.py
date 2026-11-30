@@ -161,7 +161,7 @@ def bell_count(request: HttpRequest) -> HttpResponse:
     """The bell's number, fetched after the page has rendered.
 
     Its own request so that the bell adds no query to any page's own render:
-    three `COUNT`s asked once the page has loaded (``hx-trigger="load"``), and
+    one counting statement (PERF-09) asked once the page has loaded (``hx-trigger="load"``), and
     again when an answer says the inbox changed — the inbox's populations,
     never loaded as rows.
     """
