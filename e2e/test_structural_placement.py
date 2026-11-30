@@ -394,8 +394,8 @@ def test_the_chronology_row_offers_lisa_fail_and_never_lisa_toend(page, base_url
     _matter(page, base_url)
     headline = "Ministeerium saatis eelnõu"
 
-    # A `Märge` through `add_note`, which `+ Lisa · Tavaline` posted to until
-    # it left on 2026-10-07 (docs/adr/0143).
+    # A `Märge` planted through `record_marge`: `+ Lisa · Tavaline` left on
+    # 2026-10-07 (docs/adr/0143) and its route `add_note` in INV-04.
     record_marge(page, headline, occurred_on=_estonian(date.today() - timedelta(days=2)))
     page.get_by_text(headline).first.wait_for()
 
@@ -516,8 +516,8 @@ def test_the_chronology_row_with_lisa_fail_does_not_overflow(page, base_url: str
     _matter(page, base_url)
     headline = "Ministeerium saatis eelnõu"
 
-    # A `Märge` through `add_note`, which `+ Lisa · Tavaline` posted to until
-    # it left on 2026-10-07 (docs/adr/0143).
+    # A `Märge` planted through `record_marge`: `+ Lisa · Tavaline` left on
+    # 2026-10-07 (docs/adr/0143) and its route `add_note` in INV-04.
     record_marge(page, headline, occurred_on=_estonian(date.today() - timedelta(days=2)))
     page.get_by_text(headline).first.wait_for()
 

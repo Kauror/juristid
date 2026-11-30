@@ -10,10 +10,10 @@ ENG-091, ENG-093):
   the other planned rows' own;
 * a `Märge` that moved `Hetkeseis` left the header saying the old stage.
 
-`+ Lisa · Tavaline` left on 2026-10-07 (docs/adr/0143); its endpoint,
-`add_note`, did not, so the `Märge` rows here are saved through it — with
-`record_marge`, or, where the swap is the subject, through `htmx.ajax` exactly
-as the panel's form posted.
+`+ Lisa · Tavaline` left on 2026-10-07 (docs/adr/0143) and its endpoint,
+`add_note`, in INV-04, so the `Märge` rows here are planted with
+`record_marge`; where a stage move's swap is the subject, the header's own
+`Hetkeseis` menu makes it.
 
 Each test ends with the same check a person cannot make by eye: no id on the page
 belongs to two elements.
@@ -172,30 +172,26 @@ def test_a_refused_position_file_stays_on_its_own_row(page, base_url):
     expect(first).not_to_contain_text("seisukoht.pdf")
 
 
-def test_a_marge_that_moves_the_stage_moves_the_header_at_once(page, base_url):
+def test_a_save_that_moves_the_stage_moves_the_header_at_once(page, base_url):
     """The header is redrawn by the save's own swap, not by the next load.
 
-    No panel posts a stage to `add_note` since `Tavaline` left (docs/adr/0143),
-    so the request is sent the way its form sent it — `hx-post`, swapping
-    `#teema-vaade` — and the page is not reloaded before the header is read.
+    This posted a stage to `add_note` with `htmx.ajax` until INV-04 removed that
+    route; no panel had posted one there since `Tavaline` left
+    (docs/adr/0143). The stage is now moved the one way a person moves it, the
+    header's own `Hetkeseis` menu (docs/adr/0156), and the page is not reloaded
+    before the header is read.
     """
     url = _teema_with_a_step(page, base_url)
+    control = page.locator("#teema-hetkeseis")
+    control.locator("summary").click()
     # The header's menu (docs/adr/0156): one submit button per stage.
-    chosen = page.locator("#teema-hetkeseis button[name=stage]:not([value=''])").nth(1)
+    chosen = control.locator("button[name=stage]:not([value=''])").nth(1)
     label = (chosen.text_content() or "").strip().split(" — ")[0]
-    page.evaluate(
-        """async (stage) => {
-            await htmx.ajax('POST', location.pathname + 'lisa/marge/', {
-                target: '#teema-vaade', swap: 'outerHTML',
-                values: {
-                    csrfmiddlewaretoken:
-                        document.querySelector('input[name=csrfmiddlewaretoken]').value,
-                    title: '', occurred_on: '', stage,
-                },
-            });
-        }""",
-        chosen.get_attribute("value"),
-    )
+    with page.expect_response(
+        lambda r: r.request.method == "POST" and "/vali/stage/" in r.url
+    ) as answer:
+        chosen.click()
+    assert answer.value.status == 200
     wait_for_htmx(page)
 
     header = page.locator("#teema-hetkeseis")

@@ -28,6 +28,7 @@ from django.http import Http404, HttpRequest, HttpResponse, StreamingHttpRespons
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_safe
 
 from app.audit.access import record_export
 from app.core.decorators import viewer_for
@@ -233,6 +234,7 @@ def _matrices(results: list[MetricResult]) -> list[dict[str, Any]]:
 # ---------------------------------------------------------------------------
 
 
+@require_safe
 @login_required
 def overview(request: HttpRequest) -> HttpResponse:
     """Ülevaade — counts and tables, and nothing that has to be interpreted.
@@ -292,6 +294,7 @@ def overview(request: HttpRequest) -> HttpResponse:
     )
 
 
+@require_safe
 @login_required
 def matters(request: HttpRequest) -> HttpResponse:
     context = reporting_context.from_request(request)
@@ -313,6 +316,7 @@ def matters(request: HttpRequest) -> HttpResponse:
     )
 
 
+@require_safe
 @login_required
 def activity(request: HttpRequest) -> HttpResponse:
     """Koja tegevus — canonical Submissions, then the archive, kept apart.
@@ -347,6 +351,7 @@ def activity(request: HttpRequest) -> HttpResponse:
     )
 
 
+@require_safe
 @login_required
 def historical_materials(request: HttpRequest) -> HttpResponse:
     context = reporting_context.from_request(request)
@@ -391,6 +396,7 @@ def _without_notes(results: list[MetricResult], omitted: frozenset[str]) -> list
     ]
 
 
+@require_safe
 @login_required
 def data_quality(request: HttpRequest) -> HttpResponse:
     context = reporting_context.from_request(request)
@@ -468,6 +474,7 @@ def _year_param(request: HttpRequest) -> int | None:
     return year
 
 
+@require_safe
 @login_required
 def submissions_list(request: HttpRequest) -> HttpResponse:
     """Sent Submissions, as this statistic counted them.
@@ -550,6 +557,7 @@ def _submission_selection(request: HttpRequest) -> dict[str, Any]:
     }
 
 
+@require_safe
 @login_required
 def metric_rows(request: HttpRequest) -> HttpResponse:
     """The rows one group of a management metric counted (docs/adr/0160).
@@ -613,6 +621,7 @@ def _materials_selection(request: HttpRequest) -> dict[str, str]:
     return selection
 
 
+@require_safe
 @login_required
 def materials_list(request: HttpRequest) -> HttpResponse:
     """Historical resource occurrences, filtered exactly as the chart was."""
@@ -655,6 +664,7 @@ def materials_list(request: HttpRequest) -> HttpResponse:
 # ---------------------------------------------------------------------------
 
 
+@require_safe
 @login_required
 def definitions(request: HttpRequest) -> HttpResponse:
     """The whole catalogue, as the product's own reference page.
@@ -710,6 +720,7 @@ EXPORT_FILTERS: dict[str, frozenset[str]] = {
 }
 
 
+@require_safe
 @login_required
 def export(request: HttpRequest, slug: str) -> StreamingHttpResponse:
     """One CSV, from the same selectors and the same filters as the page.

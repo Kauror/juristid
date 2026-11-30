@@ -45,7 +45,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.functional import cached_property
-from django.views.decorators.http import require_GET, require_http_methods
+from django.views.decorators.http import require_GET, require_http_methods, require_safe
 
 from app.accounts.models import User
 from app.accounts.naming import disambiguated_names
@@ -177,7 +177,6 @@ from app.matters.forms import (
     MatterEditForm,
     MatterFieldForm,
     MatterLinkForm,
-    MatterProgressForm,
     NextActionForm,
     OpinionWorkingDocumentsForm,
     OtherEntryEditForm,
@@ -460,6 +459,7 @@ def get_visible_matter(request: HttpRequest, pk: Any) -> Matter:
 # ---------------------------------------------------------------------------
 
 
+@require_safe
 @login_required
 def my_work(request: HttpRequest) -> HttpResponse:
     """Minu asjad — one chronological answer to "what do I do now".
@@ -506,6 +506,7 @@ def my_statistics(request: HttpRequest) -> HttpResponse:
     )
 
 
+@require_safe
 @login_required
 def person_work(request: HttpRequest, pk: Any) -> HttpResponse:
     """One colleague's desk, for that colleague or for the department head.
@@ -734,6 +735,7 @@ def _safe_next(request: HttpRequest) -> str:
     )
 
 
+@require_safe
 @login_required
 def inbox(request: HttpRequest) -> HttpResponse:
     """Saabunud — the triage entry point.
@@ -2066,6 +2068,7 @@ def _commencement_context(
     return context
 
 
+@require_safe
 @login_required
 def matter_list(request: HttpRequest) -> HttpResponse:
     """The register. Dense, filtered through the URL, paginated server-side.
@@ -2547,6 +2550,7 @@ def _organisation_choosers(params: Any) -> list[dict[str, Any]]:
     return choosers
 
 
+@require_safe
 @login_required
 def organisation_choices(request: HttpRequest) -> HttpResponse:
     """The searchable organisation control, re-rendered for what was typed.
@@ -3817,6 +3821,7 @@ def _current_step_launch(current_action: Any, alerts: Sequence[Any]) -> Any:
     return step_launch.launch_for_step(step)
 
 
+@require_safe
 @login_required
 def matter_detail(request: HttpRequest, pk: Any) -> HttpResponse:
     matter = get_visible_matter(request, pk)
@@ -3837,6 +3842,7 @@ def matter_detail(request: HttpRequest, pk: Any) -> HttpResponse:
     return render(request, "matters/matter_detail.html", context)
 
 
+@require_safe
 @login_required
 def matter_registers(request: HttpRequest, pk: Any) -> HttpResponse:
     """«Registritest»: the register watch on this one Teema (owner, 2026-11-21).
@@ -4226,6 +4232,7 @@ def _header_context(request: HttpRequest, matter: Matter) -> dict[str, Any]:
     }
 
 
+@require_safe
 @login_required
 def matter_position(request: HttpRequest, pk: Any) -> HttpResponse:
     """The retired per-Matter `Arvamused` address, kept so bookmarks still work.
@@ -4536,6 +4543,7 @@ def _mark_duplicate_names(documents: Sequence[Any]) -> None:
             document.duplicate_hint = mark if marks.count(mark) == 1 else f"{mark} · {index}."
 
 
+@require_safe
 @login_required
 def matter_documents(request: HttpRequest, pk: Any) -> HttpResponse:
     """The file workspace: immutable evidence, then living working references.
@@ -7538,6 +7546,7 @@ def closure_hold_release(request: HttpRequest, pk: Any) -> HttpResponse:
     return redirect("matters:matter_detail", pk=matter.pk)
 
 
+@require_safe
 @login_required
 def timeline_page(request: HttpRequest, pk: Any) -> HttpResponse:
     """Load the next slice of chronology without reloading the page."""
@@ -7656,6 +7665,7 @@ def closure_reason_change_line(event: ChangeEvent, user: Any) -> str:
     return f"{side(before)} → {side(after)}"
 
 
+@require_safe
 @login_required
 def matter_changes(request: HttpRequest, pk: Any) -> HttpResponse:
     """`Kõik muudatused` — the technical change history, read-only.
@@ -8375,9 +8385,8 @@ def correct_website_overview_view(request: HttpRequest, pk: Any, overview_id: An
 WORKSPACE_PANELS: dict[str, tuple[str, str]] = {
     # `+ Lisa` — one visible family, four truthful record types underneath.
     # `Tavaline` left it on 2026-10-07: ordinary work is `PRAEGUNE TEGEVUS →
-    # + Lisa tegevus` and `✓ Tehtud`. `add_note` still answers a POST, so its
-    # refusal still names the family; no sub-choice of it is a `Märge` now.
-    "progress_form": ("lisa-marge", ""),
+    # + Lisa tegevus` and `✓ Tehtud`; no sub-choice of it is a `Märge` now, and
+    # `add_note`, the route that kept its refusal, is gone (INV-04).
     "response_deadline_form": ("lisa-marge", "marge-arvamuse-tahtaeg"),
     "important_date_form": ("lisa-marge", "marge-tahtaeg"),
     "effective_date_form": ("lisa-marge", "marge-joustumine"),
@@ -8523,8 +8532,8 @@ def workspace_forms(
             initial={"text": recommendation.step.title} if recommendation else None
         ),
         # No `progress_form` (`+ Lisa · Tavaline`) since 2026-10-07: the panel
-        # is gone from the page. `add_note` and `MatterProgressForm` remain for
-        # the POSTs and records that already exist (docs/adr/0097 §6).
+        # is gone from the page, and its route `add_note` since INV-04. The
+        # records it wrote read and correct as before (docs/adr/0097 §6).
         #
         # `+ Lisa → Arvamuse tähtaeg`, drawn with the revision of the deadline
         # it was drawn beside so a tab behind a change elsewhere is refused.
@@ -8819,14 +8828,12 @@ def _workspace_refusal(
         panel_is_rendered = (
             context["current_action"] is None and context["recommendation"] is not None
         )
-    # Two refusals that have no panel of their own on the column, and that
-    # until docs/adr/0170 printed — by accident — inside `Meile saadetud
-    # tagasiside`, whose error slot followed the family default: `add_note`
-    # (`progress_form`, whose `Tavaline` panel left on 2026-10-07) and a
-    # planned row's `Muuda` / `✓ Tehtud` after the row stopped being planned.
-    # Both go to the workspace-level slot instead.
-    if key == "progress_form":
-        panel_is_rendered = False
+    # A refusal with no panel of its own on the column, which until
+    # docs/adr/0170 printed — by accident — inside `Meile saadetud tagasiside`,
+    # whose error slot followed the family default: a planned row's `Muuda` /
+    # `✓ Tehtud` after the row stopped being planned. It goes to the
+    # workspace-level slot instead. (`add_note`'s `progress_form` was the other
+    # one until the route went, INV-04.)
     if row_kind and not row_is_drawn:
         panel_is_rendered = False
     if key == "review_form" and panel_is_rendered:
@@ -9036,105 +9043,6 @@ def dismiss_plan_step(request: HttpRequest, pk: Any, step_id: Any) -> HttpRespon
         return _workspace_refusal(
             request, matter, key="plan_revision_form", form=form, error=str(error)
         )
-    return _render_overview(request, matter)
-
-
-@login_required
-@business_write_required
-@require_http_methods(["POST"])
-def add_note(request: HttpRequest, pk: Any) -> HttpResponse:
-    """`+ Märge · Tavaline` — something happened on this file, and this says what.
-
-    **One endpoint where there were two.** This route and `add_development`
-    asked the same question with different amounts of ceremony, and the second
-    is gone: `+ Menetluse areng` is retired as a user-facing concept, its
-    ordinary function is this panel, and the route that served its chip is
-    removed rather than left reachable behind no button (docs/adr/0097 §6).
-
-    Up to four canonical writes in one transaction: the
-    `MatterProceduralDevelopment`, its files, the `Hetkeseis` and — when the
-    activity is dated ahead and marked as the next one — the next step.
-    A refusal anywhere leaves the Matter exactly as it was — a stage that moved
-    without the note that moved it would be a file claiming to be in the
-    Riigikogu with nothing saying how it got there
-    (`workspace.add_procedural_development`, docs/adr/0091 §5).
-
-    **The `Hetkeseis` and the next step are optional and never inferred.**
-    Nothing reads the sentence and concludes anything from it; a save naming
-    neither changes neither; nothing is read from or written to a
-    `Menetluse link`.
-    """
-    # No page posts here since `Tavaline` left (2026-10-07): a fixture door for
-    # the test suites, answering only where `ADD_NOTE_TEST_DOOR_ENABLED` is on
-    # and never beside real data, until its uses move to real doors (owner
-    # decision D9, 2026-10-17).
-    if not settings.ADD_NOTE_TEST_DOOR_ENABLED or settings.REAL_DATA_ALLOWED:
-        raise Http404
-    matter = get_visible_matter(request, pk)
-    # The stage the panel was drawn with, so the form can tell whether a chosen
-    # `Uus hetkeseis` moves the file. The form has no `Etapp`: a crafted
-    # `process_phase` reaches a form that never cleans it and a use case with no
-    # parameter for it (docs/adr/0105, amended 2026-09-27).
-    phases = legal_process.phase_context(matter=matter)
-    form = MatterProgressForm(
-        request.POST,
-        request.FILES,
-        phases=phases,
-        # Which stage moves may also date their phase on this file now, so the
-        # form keeps `Märgi ka menetluse kulgu` only beside one of them
-        # (docs/adr/0128 §1). The use case asks again on the locked row.
-        phase_offers=_phase_date_offers(request, matter, phases),
-        # The order a refused save is drawn back in; validation is the whole
-        # active vocabulary either way (docs/adr/0131 §7).
-        next_stages=offered_next_stages(matter),
-    )
-    if not form.is_valid():
-        return _workspace_refusal(request, matter, key="progress_form", form=form)
-    try:
-        result = workspace.add_procedural_development(
-            matter=matter,
-            author=request.user,
-            title=form.cleaned_data["title"],
-            # Always a day or nothing, and always `EXACT`: this panel has no
-            # `Täpsus` control to read. An emptied box is «kuupäev teadmata»
-            # rather than a refusal, which is the one thing the four-way
-            # precision group bought that a lawyer writing up this morning's
-            # events ever needed (docs/adr/0097 §6.1).
-            occurred_on=form.cleaned_data.get("occurred_on_value"),
-            occurred_on_precision=form.cleaned_data["occurred_on_precision"],
-            # `Juristi märkus` is not asked here, so nothing is passed and the
-            # column stores "". Historical rows keep theirs and
-            # `ProceduralDevelopmentEditForm` still offers the box on a record
-            # that has one (docs/adr/0097 §6.2).
-            note="",
-            stage=form.cleaned_data.get("stage"),
-            # One sentence and one day, and the step is made from them when the
-            # day is ahead and `Märgi järgmiseks tegevuseks` is ticked. The form
-            # has already dropped the box on any other day; the use case asks
-            # again on its own clock and writes the step through the ordinary
-            # service (docs/adr/0124).
-            as_next_step=form.cleaned_data["as_next_step"],
-            # `Märgi ka menetluse kulgu`: the same day also dates the phase the
-            # stage move places the file on — only where it was offered, ticked
-            # and still applies (docs/adr/0128 §1).
-            date_phase=form.cleaned_data["date_phase"],
-            uploads=form.cleaned_data["attachments"],
-            # A stage that closes a Matter with a pending `Arvamuse järelkontroll`
-            # asks first, as every closing door does (docs/adr/0146 §8).
-            follow_ups_confirmed=form.cleaned_data.get("confirm_follow_up_closure", False),
-        )
-    except FollowUpClosureUnconfirmed as refusal:
-        return _closure_needs_confirmation(
-            request, matter, key="progress_form", form=form, refusal=refusal
-        )
-    except DomainError as error:
-        return _workspace_refusal(request, matter, key="progress_form", form=form, error=str(error))
-    if result.closed:
-        # «Jõustunud» or «Rohkem ei tegele» ended the Matter (docs/adr/0131 §10):
-        # the header's state badge moves, so it rides along as a closure always
-        # has (`close_from_workspace` did exactly this).
-        matter.refresh_from_db()
-        return _render_overview(request, matter, header_out_of_band=True)
     return _render_overview(request, matter)
 
 

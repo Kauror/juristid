@@ -35,6 +35,7 @@ from app.workflow.enums import ActionStatus, Disposition
 from app.workflow.models import NextAction
 from app.workflow.services import set_next_action
 from tests import factories
+from tests.marge import file_marge
 from tests.refusals import refused
 
 pytestmark = pytest.mark.django_db
@@ -223,13 +224,14 @@ def test_the_live_closure_still_closes(signed_in, specialist):
 
     matter = factories.MatterFactory(owner=specialist)
 
-    response = signed_in.post(
-        reverse("matters:add_note", kwargs={"pk": matter.pk}),
-        {"title": "", "stage": str(StageVocabulary.objects.get(key="in_force").pk)},
-        HTTP_HX_REQUEST="true",
+    # Through the `Märge` form and use case; the route `add_note` is gone (INV-04).
+    filed = file_marge(
+        matter=matter,
+        author=specialist,
+        data={"title": "", "stage": str(StageVocabulary.objects.get(key="in_force").pk)},
     )
 
-    assert response.status_code == 200
+    assert filed.stored, filed.errors or filed.error
     matter.refresh_from_db()
     assert not matter.is_open
     assert matter.disposition == Disposition.COMPLETED

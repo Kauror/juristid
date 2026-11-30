@@ -276,8 +276,8 @@ def test_the_whole_lawyer_workflow(page, base_url, screenshots):
     expect(page.locator("#teema-lopeta")).not_to_be_visible()
 
     # Something happened. It is a `Märge`, and it must leave the open step alone.
-    # Through `add_note` itself since `+ Lisa · Tavaline` left on 2026-10-07
-    # (docs/adr/0143); the endpoint and its record are unchanged.
+    # Planted through `record_marge` since `+ Lisa · Tavaline` left on
+    # 2026-10-07 (docs/adr/0143) and its route in INV-04; the record is unchanged.
     record_marge(page, "Ministeerium lubas uue sõnastuse")
     expect(page.locator("#praegune-tegevus .curact__text")).to_have_text(FIRST_STEP)
     screenshots(page, "04-marge")

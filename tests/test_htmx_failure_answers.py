@@ -40,8 +40,10 @@ def _hx_from(page: str) -> dict[str, str]:
     return {**HX, "HTTP_HX_CURRENT_URL": f"http://testserver{page}"}
 
 
-def _marge(matter) -> str:
-    return reverse("matters:add_note", kwargs={"pk": matter.pk})
+def _write(matter) -> str:
+    """A POST-only business write on a Teema. It was `matters:add_note` until
+    INV-04 removed that test-only door; `set_action` is a real one."""
+    return reverse("matters:set_action", kwargs={"pk": matter.pk})
 
 
 # -- signing in ------------------------------------------------------------------
@@ -66,7 +68,7 @@ def test_an_aged_out_gate_answers_htmx_with_a_401_not_the_password_page(aged_out
     matter = factories.MatterFactory()
     page = reverse("matters:matter_detail", kwargs={"pk": matter.pk})
 
-    response = aged_out.post(_marge(matter), {"marge-title": "x"}, **_hx_from(page))
+    response = aged_out.post(_write(matter), {"text": "x"}, **_hx_from(page))
 
     assert response.status_code == 401
     assert response["X-Juristid-Failure"] == "sign-in"
@@ -80,7 +82,7 @@ def test_the_gate_is_exactly_as_shut_after_the_401(aged_out):
     """Only the refusal's shape changed: the session was logged out regardless."""
     matter = factories.MatterFactory()
 
-    aged_out.post(_marge(matter), {}, **HX)
+    aged_out.post(_write(matter), {}, **HX)
 
     assert "_auth_user_id" not in aged_out.session
     response = aged_out.get("/osakond/")
@@ -101,7 +103,7 @@ def test_a_missing_persona_is_offered_sign_in_back_to_the_page_not_the_endpoint(
     matter = factories.MatterFactory()
     page = reverse("matters:matter_detail", kwargs={"pk": matter.pk})
 
-    response = client.post(_marge(matter), {}, **_hx_from(page))
+    response = client.post(_write(matter), {}, **_hx_from(page))
 
     assert response.status_code == 401
     assert response["X-Juristid-Sign-In"] == (
@@ -114,7 +116,7 @@ def test_a_foreign_current_url_is_not_offered_as_next(gate, client):
     matter = factories.MatterFactory()
 
     response = client.post(
-        _marge(matter), {}, **HX, HTTP_HX_CURRENT_URL="https://elsewhere.example/phish/"
+        _write(matter), {}, **HX, HTTP_HX_CURRENT_URL="https://elsewhere.example/phish/"
     )
 
     assert response.status_code == 401
@@ -135,7 +137,7 @@ def test_a_signed_out_htmx_request_under_the_default_mode_is_a_401_too(client):
     matter = factories.MatterFactory()
     page = reverse("matters:matter_detail", kwargs={"pk": matter.pk})
 
-    response = client.post(_marge(matter), {}, **_hx_from(page))
+    response = client.post(_write(matter), {}, **_hx_from(page))
 
     assert response.status_code == 401
     assert response["X-Juristid-Sign-In"] == (
@@ -166,7 +168,7 @@ def strict(specialist):
 def test_a_csrf_refusal_is_a_marked_403_for_htmx(strict, specialist):
     matter = factories.MatterFactory(owner=specialist)
 
-    response = strict.post(_marge(matter), {"marge-title": "x"}, **HX)
+    response = strict.post(_write(matter), {"text": "x"}, **HX)
 
     assert response.status_code == 403
     assert response["X-Juristid-Failure"] == "csrf"
@@ -176,7 +178,7 @@ def test_a_csrf_refusal_is_a_marked_403_for_htmx(strict, specialist):
 def test_a_csrf_refusal_is_an_estonian_page_for_a_navigation(strict, specialist):
     matter = factories.MatterFactory(owner=specialist)
 
-    response = strict.post(_marge(matter), {"marge-title": "x"})
+    response = strict.post(_write(matter), {"text": "x"})
 
     body = response.content.decode()
     assert response.status_code == 403
@@ -187,13 +189,13 @@ def test_a_csrf_refusal_is_an_estonian_page_for_a_navigation(strict, specialist)
 
 
 def test_a_csrf_refusal_still_writes_nothing(strict, specialist):
-    from app.matters.models import MatterProceduralDevelopment
+    from app.workflow.models import NextAction
 
     matter = factories.MatterFactory(owner=specialist)
 
-    strict.post(_marge(matter), {"marge-title": "Ei tohi salvestuda"}, **HX)
+    strict.post(_write(matter), {"text": "Ei tohi salvestuda"}, **HX)
 
-    assert not MatterProceduralDevelopment.objects.filter(matter=matter).exists()
+    assert not NextAction.objects.filter(matter=matter).exists()
 
 
 # -- 404 and 500 ----------------------------------------------------------------

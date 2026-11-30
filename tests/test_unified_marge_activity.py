@@ -11,8 +11,9 @@ Asserted here, each where it is decided:
 
 * **the offer** — `MatterProgressForm` offers the box only on a day ahead and
   sends it disabled otherwise. The panel that drew it left `+ Lisa` on
-  2026-10-07 (docs/adr/0143); `add_note` still records a `Märge`, and its
-  markup is no longer asserted anywhere;
+  2026-10-07 (docs/adr/0143), its route `add_note` with INV-04; the form and
+  use case still record a `Märge` (`tests.marge`), and its markup is no longer
+  asserted anywhere;
 * **the rule** — past, today and an empty day never make a step, whatever the
   POST carries; ahead and ticked does; ahead and unticked does not;
 * **the reuse** — the step is written by `set_next_action_for_new_work`, the
@@ -48,6 +49,7 @@ from app.workflow.enums import ActionKind, ActionStatus, DatePrecision, DateSema
 from app.workflow.models import NextAction
 from app.workflow.services import NEXT_STEP_NEEDS_SENTENCE, set_next_action
 from tests import factories
+from tests.marge import file_marge
 
 pytestmark = pytest.mark.django_db
 
@@ -67,10 +69,6 @@ def _et(day: dt.date) -> str:
 
 def _teema(matter) -> str:
     return reverse("matters:matter_detail", kwargs={"pk": matter.pk})
-
-
-def _add_note(matter) -> str:
-    return reverse("matters:add_note", kwargs={"pk": matter.pk})
 
 
 def _pdf(name: str) -> SimpleUploadedFile:
@@ -102,8 +100,9 @@ def matter(specialist):
 #
 # The panel that drew it is gone: `Tavaline` left `+ Lisa` on 2026-10-07
 # (docs/adr/0143), and with it every assertion about its markup — the label,
-# the placeholder, the offer drawn hidden, `data-today`. `add_note` and
-# `MatterProgressForm` still answer a POST, so the rule is asserted on them.
+# the placeholder, the offer drawn hidden, `data-today` — and since INV-04 its
+# route `add_note`. `MatterProgressForm` and the use case still decide, so the
+# rule is asserted on them (`tests.marge.file_marge` runs the two together).
 # ---------------------------------------------------------------------------
 
 
@@ -141,16 +140,17 @@ def test_a_past_or_today_activity_is_a_record_and_moves_no_step(
     """Even when the POST carries the box — a stale tick, or one put there by hand."""
     existing = _existing_step(matter, specialist)
 
-    response = signed_in.post(
-        _add_note(matter),
-        {
+    filed = file_marge(
+        matter=matter,
+        author=matter.owner,
+        data={
             "title": "Saatsin ministeeriumile kirja",
             "occurred_on": _et(_day(offset)),
             "as_next_step": "on",
         },
     )
 
-    assert response.status_code == 200
+    assert filed.stored, filed.errors or filed.error
     record = MatterProceduralDevelopment.objects.get(matter=matter)
     assert record.title == "Saatsin ministeeriumile kirja"
     assert record.occurred_on == _day(offset)
@@ -163,23 +163,29 @@ def test_a_past_or_today_activity_is_a_record_and_moves_no_step(
 
 @pytest.mark.parametrize("offset", [-1, 0], ids=["yesterday", "today"])
 def test_a_past_or_today_activity_creates_no_step_where_there_was_none(signed_in, matter, offset):
-    response = signed_in.post(
-        _add_note(matter),
-        {"title": "Kohtusin ettevõtjaga", "occurred_on": _et(_day(offset)), "as_next_step": "on"},
+    filed = file_marge(
+        matter=matter,
+        author=matter.owner,
+        data={
+            "title": "Kohtusin ettevõtjaga",
+            "occurred_on": _et(_day(offset)),
+            "as_next_step": "on",
+        },
     )
 
-    assert response.status_code == 200
+    assert filed.stored, filed.errors or filed.error
     assert MatterProceduralDevelopment.objects.filter(matter=matter).count() == 1
     assert not NextAction.objects.filter(matter=matter).exists()
 
 
 def test_an_undated_activity_is_never_a_step(signed_in, matter):
-    response = signed_in.post(
-        _add_note(matter),
-        {"title": "Saadan ministeeriumile kirja", "occurred_on": "", "as_next_step": "on"},
+    filed = file_marge(
+        matter=matter,
+        author=matter.owner,
+        data={"title": "Saadan ministeeriumile kirja", "occurred_on": "", "as_next_step": "on"},
     )
 
-    assert response.status_code == 200
+    assert filed.stored, filed.errors or filed.error
     assert MatterProceduralDevelopment.objects.get(matter=matter).occurred_on is None
     assert not NextAction.objects.filter(matter=matter).exists()
 
@@ -188,13 +194,14 @@ def test_a_past_day_with_the_box_ticked_and_no_sentence_is_not_refused_as_a_step
     signed_in, matter, stage
 ):
     """The box is inert on a day that is not ahead, so it asks for nothing either."""
-    response = signed_in.post(
-        _add_note(matter),
-        {"occurred_on": _et(_day(-2)), "as_next_step": "on", "stage": str(stage.pk)},
+    filed = file_marge(
+        matter=matter,
+        author=matter.owner,
+        data={"occurred_on": _et(_day(-2)), "as_next_step": "on", "stage": str(stage.pk)},
     )
 
-    assert response.status_code == 200
-    assert NEXT_STEP_NEEDS_SENTENCE not in response.content.decode()
+    assert filed.stored, filed.errors or filed.error
+    assert NEXT_STEP_NEEDS_SENTENCE not in filed.form.errors.get("title", [])
     assert not NextAction.objects.filter(matter=matter).exists()
 
 
@@ -206,16 +213,17 @@ def test_a_past_day_with_the_box_ticked_and_no_sentence_is_not_refused_as_a_step
 def test_an_activity_ahead_and_ticked_is_the_record_and_the_next_step(signed_in, matter):
     tomorrow = _day(1)
 
-    response = signed_in.post(
-        _add_note(matter),
-        {
+    filed = file_marge(
+        matter=matter,
+        author=matter.owner,
+        data={
             "title": "Saadan ministeeriumile täpsustava kirja",
             "occurred_on": _et(tomorrow),
             "as_next_step": "on",
         },
     )
 
-    assert response.status_code == 200
+    assert filed.stored, filed.errors or filed.error
     record = MatterProceduralDevelopment.objects.get(matter=matter)
     assert record.title == "Saadan ministeeriumile täpsustava kirja"
     assert record.occurred_on == tomorrow
@@ -254,9 +262,10 @@ def test_a_step_made_here_supersedes_the_open_one_exactly_as_before(signed_in, m
     """The one-open invariant is the service's, and this panel does not change it."""
     existing = _existing_step(matter, specialist)
 
-    signed_in.post(
-        _add_note(matter),
-        {"title": "Saadan kirja", "occurred_on": _et(_day(2)), "as_next_step": "on"},
+    file_marge(
+        matter=matter,
+        author=matter.owner,
+        data={"title": "Saadan kirja", "occurred_on": _et(_day(2)), "as_next_step": "on"},
     )
 
     existing.refresh_from_db()
@@ -267,9 +276,10 @@ def test_a_step_made_here_supersedes_the_open_one_exactly_as_before(signed_in, m
 def test_praegune_tegevus_and_minu_asjad_show_the_step(signed_in, matter):
     """What the rest of the product reads is the ordinary `NextAction`."""
     ahead = _day(2)
-    signed_in.post(
-        _add_note(matter),
-        {
+    file_marge(
+        matter=matter,
+        author=matter.owner,
+        data={
             "title": "Saadan ministeeriumile täpsustava kirja",
             "occurred_on": _et(ahead),
             "as_next_step": "on",
@@ -289,17 +299,17 @@ def test_praegune_tegevus_and_minu_asjad_show_the_step(signed_in, matter):
 def test_an_activity_ahead_and_ticked_needs_its_sentence(signed_in, matter, stage):
     """A step is its sentence: refused on `Tegevus`, and nothing is written.
 
-    The sentence on the form, the refusal on the endpoint: a refused `add_note`
-    has no panel to draw it in since 2026-10-07 (docs/adr/0143).
+    The sentence on the form, the refusal on the save: the panel left on
+    2026-10-07 (docs/adr/0143), and its route `add_note` with INV-04.
     """
     payload = {"occurred_on": _et(_day(1)), "as_next_step": "on", "stage": str(stage.pk)}
     form = MatterProgressForm(payload)
     assert not form.is_valid()
     assert form.errors["title"] == [NEXT_STEP_NEEDS_SENTENCE]
 
-    response = signed_in.post(_add_note(matter), payload)
+    filed = file_marge(matter=matter, author=matter.owner, data=payload)
 
-    assert response.status_code == 400
+    assert not filed.stored
     assert not MatterProceduralDevelopment.objects.filter(matter=matter).exists()
     assert not NextAction.objects.filter(matter=matter).exists()
     matter.refresh_from_db()
@@ -314,12 +324,13 @@ def test_an_activity_ahead_and_ticked_needs_its_sentence(signed_in, matter, stag
 def test_an_activity_ahead_and_unticked_is_information(signed_in, matter, specialist):
     existing = _existing_step(matter, specialist)
 
-    response = signed_in.post(
-        _add_note(matter),
-        {"title": "Ministeerium avaldab tulemused", "occurred_on": _et(_day(7))},
+    filed = file_marge(
+        matter=matter,
+        author=matter.owner,
+        data={"title": "Ministeerium avaldab tulemused", "occurred_on": _et(_day(7))},
     )
 
-    assert response.status_code == 200
+    assert filed.stored, filed.errors or filed.error
     record = MatterProceduralDevelopment.objects.get(matter=matter)
     assert record.occurred_on == _day(7)
     assert list(_open_steps(matter)) == [existing]
@@ -329,9 +340,10 @@ def test_an_activity_ahead_and_unticked_is_information(signed_in, matter, specia
 
 
 def test_an_activity_ahead_and_unticked_creates_nothing_where_there_was_nothing(signed_in, matter):
-    signed_in.post(
-        _add_note(matter),
-        {"title": "Ministeerium avaldab tulemused", "occurred_on": _et(_day(7))},
+    file_marge(
+        matter=matter,
+        author=matter.owner,
+        data={"title": "Ministeerium avaldab tulemused", "occurred_on": _et(_day(7))},
     )
 
     assert not NextAction.objects.filter(matter=matter).exists()
@@ -421,9 +433,10 @@ def test_file_state_record_and_step_are_one_save(signed_in, matter, stage, evide
     ahead = _day(4)
     before = set(ChangeEvent.objects.values_list("pk", flat=True))
 
-    response = signed_in.post(
-        _add_note(matter),
-        {
+    filed = file_marge(
+        matter=matter,
+        author=matter.owner,
+        data={
             "title": "Saadan ministeeriumile täpsustava kirja",
             "occurred_on": _et(ahead),
             "as_next_step": "on",
@@ -432,7 +445,7 @@ def test_file_state_record_and_step_are_one_save(signed_in, matter, stage, evide
         },
     )
 
-    assert response.status_code == 200
+    assert filed.stored, filed.errors or filed.error
     record = MatterProceduralDevelopment.objects.get(matter=matter)
     linked = DocumentLink.objects.filter(procedural_development=record)
     assert sorted(link.document.title for link in linked) == ["eelnou_v3.pdf", "seletuskiri.pdf"]
@@ -451,9 +464,10 @@ def test_file_state_record_and_step_are_one_save(signed_in, matter, stage, evide
 
 def test_a_refused_file_leaves_no_step(signed_in, matter, evidence_root):
     """All or none: a rejected upload unwinds the record and the step with it."""
-    response = signed_in.post(
-        _add_note(matter),
-        {
+    filed = file_marge(
+        matter=matter,
+        author=matter.owner,
+        data={
             "title": "Saadan kirja",
             "occurred_on": _et(_day(1)),
             "as_next_step": "on",
@@ -461,7 +475,7 @@ def test_a_refused_file_leaves_no_step(signed_in, matter, evidence_root):
         },
     )
 
-    assert response.status_code == 400
+    assert not filed.stored
     assert not MatterProceduralDevelopment.objects.filter(matter=matter).exists()
     assert not NextAction.objects.filter(matter=matter).exists()
 
@@ -587,14 +601,16 @@ def test_correcting_the_marge_does_not_move_the_step_it_made(signed_in, matter, 
 
 
 def test_a_reader_without_business_write_writes_neither(client, matter, reader):
+    # INV-04: `matters:add_note` is gone, so the old address is no door at all —
+    # for a reader as for anybody — and still writes neither.
     client.force_login(reader)
 
     response = client.post(
-        _add_note(matter),
+        f"/teemad/{matter.pk}/lisa/marge/",
         {"title": "Saadan kirja", "occurred_on": _et(_day(1)), "as_next_step": "on"},
     )
 
-    assert response.status_code in (302, 403, 404)
+    assert response.status_code == 404
     assert not MatterProceduralDevelopment.objects.filter(matter=matter).exists()
     assert not NextAction.objects.filter(matter=matter).exists()
 
@@ -614,9 +630,10 @@ def _pill(text: str) -> str:
 
 def test_the_row_does_not_repeat_the_step_it_is(signed_in, matter):
     """The activity *is* the step, so no «→ same sentence» pill under it."""
-    signed_in.post(
-        _add_note(matter),
-        {
+    file_marge(
+        matter=matter,
+        author=matter.owner,
+        data={
             "title": "Saadan ministeeriumile kirja",
             "occurred_on": _et(_day(2)),
             "as_next_step": "on",

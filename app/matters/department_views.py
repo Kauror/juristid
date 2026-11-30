@@ -16,6 +16,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
+from django.views.decorators.http import require_safe
 
 from app.core.authorization import may_view_department_management
 from app.core.decorators import viewer_for
@@ -62,6 +63,7 @@ def _wants_calendar_fragment(request: HttpRequest) -> bool:
     )
 
 
+@require_safe
 @login_required
 def department(request: HttpRequest) -> HttpResponse:
     """Osakond — where the department stands, in two scopes behind one shell.
@@ -152,6 +154,7 @@ def department(request: HttpRequest) -> HttpResponse:
     )
 
 
+@require_safe
 @login_required
 def department_changes(request: HttpRequest) -> HttpResponse:
     """Muudatused — which states moved in the department's work over a window.

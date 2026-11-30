@@ -57,9 +57,10 @@ VIEWS = ROOT / "app" / "matters" / "views.py"
 TEMPLATES = ROOT / "templates"
 
 #: Refusals that are routed to the workspace-level slot on purpose, because
-#: their panel left the column: `add_note`'s `Tavaline` (2026-10-07). The
-#: render test below holds them to that slot rather than to a panel.
-COMPOSER_ONLY = {"progress_form"}
+#: their panel left the column. The render test below holds them to that slot
+#: rather than to a panel. Empty since INV-04 removed `add_note`, whose
+#: `progress_form` (`Tavaline`, gone 2026-10-07) was the only one.
+COMPOSER_ONLY: frozenset[str] = frozenset()
 
 #: The families whose sub-choice is chosen by a `<family>_choice` variable.
 CHOICE_VARIABLES = set(WORKSPACE_CHOICE_FAMILY.values())
