@@ -69,3 +69,24 @@ the night holds rather than undoes (`SOURCE_TOLERATED_ENDINGS`).
   <span class="field__label field__label--plain">Selgitus või allikas (kui vastati mujal)</span>
   <input class="field__input field__input--compact" type="text" name="previous_note" id="{{ prefix }}-previous-note" maxlength="2000"{% if reopen.values.previous_note %} value="{{ reopen.values.previous_note }}"{% endif %}>
 </label>
+{% comment %}
+Owner decision J-05 / audit FUNB-01 (r104): «Vastatud» without a chosen Koja
+arvamus says how and when the answer went. A written answer is a sent opinion on
+that day; an oral one ends the request and is no opinion
+(`response_deadlines._answer_detail`, `reporting.opinions`).
+{% endcomment %}
+<fieldset class="field">
+  <legend class="field__label field__label--plain">Kuidas vastati (kui Koja arvamust ei valitud)</legend>
+  <label class="cx-check" for="{{ prefix }}-answer-written">
+    <input type="radio" name="previous_answer_kind" value="WRITTEN" id="{{ prefix }}-answer-written"{% if reopen.values.previous_answer_kind == "WRITTEN" %} checked{% endif %}>
+    <span>Kirjalikult (e-kiri, EIS vm) – läheb arvamusena arvesse</span>
+  </label>
+  <label class="cx-check" for="{{ prefix }}-answer-oral">
+    <input type="radio" name="previous_answer_kind" value="ORAL" id="{{ prefix }}-answer-oral"{% if reopen.values.previous_answer_kind == "ORAL" %} checked{% endif %}>
+    <span>Suuliselt (koosolekul, telefonis vm) – kirjaliku arvamusena arvesse ei lähe</span>
+  </label>
+</fieldset>
+<label class="field" for="{{ prefix }}-answered-on">
+  <span class="field__label field__label--plain">Millal vastus läks (tühi = täna)</span>
+  <input class="field__input field__input--compact" type="text" inputmode="numeric" placeholder="pp.kk.aaaa" name="previous_answered_on" id="{{ prefix }}-answered-on" maxlength="10"{% if reopen.values.previous_answered_on %} value="{{ reopen.values.previous_answered_on }}"{% endif %}>
+</label>

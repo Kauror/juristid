@@ -264,6 +264,7 @@ from app.matters.response_deadlines import (
     change_response_deadline,
     deadline_revision,
     ended_deadlines,
+    linkable_answers,
     request_response_deadline,
     resolve_response_deadline,
 )
@@ -3785,6 +3786,10 @@ def _overview_context(request: HttpRequest, matter: Matter) -> dict[str, Any]:
         "opinion_open_rounds": [
             (engagement, engagement_revision_token(engagement)) for engagement in feedback_waits
         ],
+        # Requests ended «Vastatud» without a document that this opinion may be
+        # named as (owner decision J-05 / FUNB-03). A callable, so the query
+        # runs only where the opinion form is drawn.
+        "opinion_linkable_answers": lambda: linkable_answers(matter),
         # One fresh `salvestus` per save-once form: a second save of the same
         # drawn form is refused (`workspace._spend_once`). One per form, not one
         # per page, because a draft kept in one panel across another panel's
@@ -6390,6 +6395,25 @@ def _named_answer(request: HttpRequest, matter: Matter) -> Any:
     )
 
 
+def _posted_answer_day(request: HttpRequest) -> Any:
+    """«Millal vastus läks?» as `Muuda teemat` posted it, or ``None`` (FUNB-01).
+
+    Read the way the header's form reads it (`EstonianDateField`); a day that
+    does not parse is no day, and the service then takes today.
+    """
+    from django.core.exceptions import ValidationError
+
+    from app.core.widgets import EstonianDateField
+
+    raw = request.POST.get("previous_answered_on") or ""
+    if not raw.strip():
+        return None
+    try:
+        return EstonianDateField(required=False).clean(raw)
+    except ValidationError:
+        return None
+
+
 @login_required
 @business_write_required
 @require_http_methods(["GET", "POST"])
@@ -6484,6 +6508,8 @@ def matter_edit(request: HttpRequest, pk: Any) -> HttpResponse:
             previous_outcome=request.POST.get("previous_outcome", ""),
             previous_submission=_named_answer(request, matter),
             previous_note=request.POST.get("previous_note", ""),
+            previous_answer_kind=request.POST.get("previous_answer_kind", ""),
+            previous_answered_on=_posted_answer_day(request),
             policy_areas=list(data.get("policy_areas") or []),
             policy_area_other=data.get("policy_area_other") or "",
             stage=data.get("stage"),
@@ -7113,6 +7139,10 @@ def response_deadline_view(request: HttpRequest, pk: Any) -> HttpResponse:
                 submission=data.get("previous_submission"),
                 note=data.get("previous_note") or "",
                 expected_revision=data.get("revision") or None,
+                # Asked on the form, so a string: «Vastatud» without a named
+                # opinion is refused until written or oral is chosen (FUNB-01).
+                answer_kind=data.get("previous_answer_kind") or "",
+                answered_on=data.get("previous_answered_on"),
             )
         else:
             change_response_deadline(
@@ -7124,6 +7154,8 @@ def response_deadline_view(request: HttpRequest, pk: Any) -> HttpResponse:
                 previous_submission=data.get("previous_submission"),
                 previous_note=data.get("previous_note") or "",
                 expected_revision=data.get("revision") or None,
+                previous_answer_kind=data.get("previous_answer_kind") or "",
+                previous_answered_on=data.get("previous_answered_on"),
             )
     except StaleDeadline as error:
         # The deadline moved under this form. Redrawn from what is stored, the
@@ -8770,6 +8802,7 @@ def _workspace_refusal(
     # (`opinion_completion_links.html`).
     context["refused_choices"] = {
         "answers_deadline": bool(request.POST.get("vastab_tahtajale")),
+        "answers_earlier": request.POST.get("vastas_varem") or "",
         "rounds": {raw.partition(":")[0] for raw in request.POST.getlist("lopeta_kaasamine")},
     }
     # The forms that live beside the current task and nowhere else: the
@@ -9989,6 +10022,9 @@ def add_koda_opinion(request: HttpRequest, pk: Any) -> HttpResponse:
                 # each checked again under the lock (historical regression,
                 # stage II). Nothing is chosen for them.
                 answers_deadline=request.POST.get("vastab_tahtajale") or None,
+                # A request already ended «Vastatud» without a document that
+                # this opinion was (FUNB-03); checked under the lock.
+                answers_earlier=_posted_uuid(request, "vastas_varem"),
                 close_rounds=_named_rounds_to_finish(request, matter),
                 once_token=_posted_once_token(request),
                 # The step `Märgi praegune tegevus tehtuks` named, when it was
