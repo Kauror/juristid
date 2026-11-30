@@ -431,6 +431,22 @@ class WorkItem:
         return choices(self.when) if self.when is not None else []
 
     @property
+    def shift_form_url(self) -> str:
+        """Where this row's «Nihuta kuupäeva» form is fetched from when its menu
+        first opens (PERF-04 / UX-16, app/matters/row_menu_views.py)."""
+        return reverse(
+            "matters:shift_action_date_form",
+            kwargs={"pk": self.matter_id, "action_id": self.object_id},
+        )
+
+    @property
+    def remind_form_url(self) -> str:
+        """Where this row's «Lisa meeldetuletus» form is fetched from, named for
+        the row so its input ids stay unique on the page."""
+        url = reverse("matters:row_remind_form", kwargs={"pk": self.matter_id})
+        return f"{url}?rida={self.source_type}-{self.object_id}"
+
+    @property
     def full_edit_url(self) -> str:
         """«Muuda täpsemalt» — the row's own full `Muuda`, current or planned."""
         if self.is_planned:

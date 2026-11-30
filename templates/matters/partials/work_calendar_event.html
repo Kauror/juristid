@@ -44,11 +44,12 @@ away. No «Nihuta kuupäeva»: this is a preview.
       «Nihuta kuupäeva» for an eligible work step — the same form and the same
       server operation as the work row's `⋯` (app/matters/date_shift.py). Never
       on a commencement, an `Arvamuse tähtaeg` or a review date: `is_date_shiftable`
-      is false for every one of them.
+      is false for every one of them. The form is fetched the first time this
+      is opened (PERF-04, app/matters/row_menu_views.py).
     {% endcomment %}
     <details class="wcal__shift" data-dateshift>
       <summary class="wcal__shiftbtn">Nihuta kuupäeva</summary>
-      {% include "matters/partials/date_shift_form.html" with item=event.item %}
+      {% include "matters/partials/row_menu_slot.html" with url=event.item.shift_form_url opener="details.wcal__shift" return_page=1 fallback=event.item.full_edit_url fallback_label="Muuda täpsemalt" %}
     </details>
   {% endif %}
 </li>
