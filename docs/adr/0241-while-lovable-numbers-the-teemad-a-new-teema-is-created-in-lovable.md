@@ -1,10 +1,81 @@
 # 0241 — While Lovable numbers the Teemad, a new Teema is created in Lovable
 
-Date: 2026-11-29 · Status: **Accepted with changes by the owner on 2026-11-29** (see «Owner's decisions»
-below, which supersede any conflicting sentence in this record). Implemented on the r100 candidate (PR 744);
-nothing merged, nothing deployed, no production setting changed. **No migration.**
+Date: 2026-11-29 · Status: **Amended by the owner on 2026-11-30** — the creation restriction of 29.11 is
+**superseded** (see «Owner's decision 2026-11-30» directly below). The collision analysis of 29.11 stands;
+the remedy changed from «refuse native creation» to «number native Teemad in Juristid's own namespace».
+Implemented on r102 (`feat/r102-native-namespace`); migration `matters 0053` (additive).
 
-## Owner's decisions (2026-11-29) — binding
+## Owner's decision 2026-11-30 — supersedes the 29.11 restriction
+
+> «Preventing reference collisions was correct. Disabling native creation was not.»
+
+**Numbering authority is separated from creation authority.** Lovable stays authoritative for its own
+register and its `YYYY_N` numbers; Juristid creates Teemad again through every door.
+
+1. **Creation is restored, with its established presentation:** the top bar's «+ Uus teema», Saabunud's
+   «+ Lisa saabunud materjal» and «+ Uus teema», «Loo esimene teema», Monitooring «Uued eelnõud» →
+   «Uus teema», the MCP `create_matter` prepare/approve flow, and every manual and assisted intake. The
+   guard's refusal paths are removed from the views, MCP and `create_matter`
+   (`app/matters/creation_authority.py`, `templates/matters/creation_paused.html`, the context processor's
+   `native_creation_paused`/`lovable_register_url`, and the settings
+   `JURISTID_NATIVE_CREATION_WHILE_LOVABLE_IS_SOURCE` and `JURISTID_LOVABLE_REGISTER_URL` are gone). The
+   pages that draw the bar lose the +1 query the guard's read cost. J-06 (a save never silently loses a
+   staged file) is unchanged.
+2. **Juristid's own namespace, «J-YYYY-NNN».** While Lovable holds the numbering — an established register
+   (a control row following Lovable or one that has ever run) not cut over: APPLY, COMPARE *and* OFF —
+   `create_matter` numbers a native Teema from `NativeMatterReferenceSequence` (per year, row-locked) into
+   `Matter.native_reference_year` / `native_reference_number`, shown «J-2026-001»
+   (`app/matters/reference_namespace.py`). It never reads, advances or blocks `MatterReferenceSequence`.
+   Without a Lovable register, and after the final cutover, the familiar `YYYY_N` sequence is used, which by
+   then stands beyond every number Lovable gave. Existing Teemad keep their references.
+   * **Why separate columns rather than a namespace column beside `reference_year/number`.** Some sixty
+     modules read the `YYYY_N` pair as Lovable's identity — the night's `REFERENCE_TAKEN`
+     (`lovable_sync._reference_hold`), the identity counts, the parity oracle, the pilot/rebase planner,
+     OneNote and Postipoiss matching, register outreach, the historical importer. With the native number in
+     its own columns every one of them is correct by construction (a native Teema has no `YYYY_N`), none
+     needs a namespace filter somebody could forget, and the r101 code (code-only rollback) sees a native
+     Teema as one without a `YYYY_N` reference instead of as a duplicate `2026_1`.
+   * **Why «J-2026-001».** A letter first and hyphens, never an underscore: `Matter.parse_reference`,
+     Lovable's `YYYY_N` pattern and the importers' patterns cannot read it as `YYYY_N`, and a person reading
+     the register tells the two apart at a glance. Three-digit padding; readers also accept `J-2026-1`,
+     `J 2026 1`, `J_2026_001`, `J2026-001` (`Matter.reference_q`). A bare `2026-1` stays Lovable's `2026_1`.
+     One known edge: the OneNote title scanner's informational `reference_tokens`
+     (`onenote_capture._REFERENCE`) would note «2026-001» inside a OneNote page title naming «J-2026-001»;
+     it links nothing.
+   * **Readers that accept both namespaces:** search and Ctrl+K (exact-reference tier; the search
+     identifiers index `J-2026-001` and `J-2026-1`), the register's `q`, MCP `resolve_matter`,
+     Monitooring's «Seo» and `teema=`, the Osakond changes search, the test-data purge, exports and
+     Statistika rows (`display_reference`). Database: partial unique
+     `(native_reference_year, native_reference_number)` and a together-check, both on the new columns only.
+3. **Native Teemad are full records owned by Juristid** — documents, assignment, classification, steps,
+   dates, opinions, meetings, notes, notifications, related Teemad, closure and reopening, search, filters,
+   exports, MCP reads and approved writes, Minu asjad and Osakond. Source-ownership locks key on the
+   synchronisation state (`source_ownership.ownership`), which a native Teema never has.
+4. **Sync isolation (Lovable is one-way).** Nothing writes to Lovable. A native Teema is never enrolled in a
+   cohort, never overwritten, never retired or deleted for absence from Lovable, and never matched to a
+   Lovable topic by title or number: the night matches by Lovable id and `YYYY_N` only, and
+   `REFERENCE_TAKEN` reads only the `YYYY_N` pair. Lovable's next sequential topic imports however many
+   native Teemad exist (`tests/lovable_contract/test_lc_native_namespace.py`). The final cutover path is
+   unchanged.
+5. **Test data.** The existing classification is reused: `Matter.data_class` TEST («Testandmed»), allowed
+   only on natively created Teemad (`validate_test_classification`, constraint
+   `matters_test_data_is_native`). `Uus teema` offers an unticked «Testandmed» box to the **department head
+   persona and a verified administrator only** — the owner works through the shared gate's personas, and
+   ADR 0067's reason for taking the box off the lawyers' daily page (there it could only be ticked by
+   mistake) still holds for specialists, whose form has no such field (a forged `is_test_data=on` creates
+   REAL work). Natives are never auto-classified. TEST records carry the TEST badge, are excluded from
+   official statistics and reporting by the existing `real_data()` populations, and are inspectable through
+   the register's existing «Andmeklass» filter (Kõik / Päris / Test); Statistika itself has no TEST view and
+   none is built. `register_watch.outbound.may_send` (register-watch AI) refuses TEST Teemad. The test-data
+   purge command is unchanged and now also accepts a `J-YYYY-NNN` name; nothing is deleted.
+6. **Reversibility.** The migration is additive; rollback is code-only (r101 on the r102 schema: the new
+   columns are NULL in every row r101 writes, which both new constraints accept; r101 shows a native Teema
+   without a reference and, with its guard, refuses new native creation).
+
+The 29.11 decisions below are **superseded** where they restrict creation (decisions 1–4 of 29.11 and the
+«Decision» section's guard); their collision analysis and the importers' bypass remain the record of why.
+
+## Owner's decisions (2026-11-29) — superseded on 2026-11-30 (creation restriction)
 
 1. **The guard stands throughout Lovable's authority over the numbering:** APPLY, COMPARE **and OFF**. A
    temporary pause of the synchronisation does not transfer the numbering authority. «Established» = a

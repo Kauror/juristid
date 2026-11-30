@@ -35,9 +35,7 @@ from tests import search_corpus
 pytestmark = pytest.mark.django_db
 
 #: PERFORMANCE-AUDIT.md §10: word search ≤ 10 queries.
-#: +1 since r100: one lazy read of the Lovable sync-control row
-#: decides whether «+ Uus teema» is drawn (docs/adr/0241).
-SEARCH_QUERY_BUDGET = 11
+SEARCH_QUERY_BUDGET = 10
 
 QUERIES = ("seadus", "seaduse eelnõu", "tähtaja", "xylofonimängija")
 PAGE_NUMBERS = (None, 1, 2, 3, "2", 99, 0, -1, "abc", 1.5, 2.0, "", "99999999999999999999999")

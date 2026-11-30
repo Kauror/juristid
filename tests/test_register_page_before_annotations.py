@@ -50,9 +50,7 @@ from tests import factories
 pytestmark = pytest.mark.django_db
 
 #: The audit's recommended budget for the register (PERFORMANCE-AUDIT.md §10).
-#: +1 since r100: one lazy read of the Lovable sync-control row
-#: decides whether «+ Uus teema» is drawn (docs/adr/0241).
-REGISTER_QUERY_BUDGET = 31
+REGISTER_QUERY_BUDGET = 30
 
 #: How the row query names the page it reads: its primary keys, as literals.
 PAGE_IDS = '"matters_matter"."id" IN (\''
