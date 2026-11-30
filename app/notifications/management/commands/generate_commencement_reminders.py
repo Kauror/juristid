@@ -60,7 +60,13 @@ def _reconcile_all(today: date | None, *, dry_run: bool) -> list[Any]:
 
 def _each_turn() -> list[Any]:
     """One loop turn. Each reconcile is its own transaction: one failing does not
-    stop the other, and the next turn tries again."""
+    stop the other, and the next turn tries again.
+
+    Each step starts by dropping a connection a database restart left dead
+    (app/core/db_health.py): the step that meets it fails and is logged once,
+    and the steps after it — this turn's and the next turn's — reconnect
+    rather than fail against the same socket. Nothing is retried."""
+    from app.core.db_health import recycle_broken_connections
     from app.notifications.deadlines import reconcile_deadline_notifications
     from app.notifications.services import reconcile_commencement_reminders
 
@@ -69,6 +75,7 @@ def _each_turn() -> list[Any]:
         ("commencement reminder", reconcile_commencement_reminders),
         ("deadline notification", reconcile_deadline_notifications),
     ):
+        recycle_broken_connections()
         try:
             results.append(run())
         except DatabaseError:
@@ -76,6 +83,7 @@ def _each_turn() -> list[Any]:
     # The daily Muudatused photograph rides the same worker (docs/adr/0159 §7,
     # docs/adr/0198 §8): once per Tallinn day from 03:00, never twice, under its
     # own lock — so no host cron and no second service.
+    recycle_broken_connections()
     try:
         results.append(_capture_snapshot())
     except DatabaseError:

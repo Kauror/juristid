@@ -144,10 +144,17 @@ class Command(BaseCommand):
         self.stdout.write("Ettevalmistuste koristaja lõpetas.")
 
     def _turns(self, options: dict[str, Any], interval: float, stopping: dict[str, bool]) -> None:
+        from app.core.db_health import recycle_broken_connections
         from app.matters.intake_staging import sweep_stale_sessions
 
         self.stdout.write(f"Ettevalmistuste koristaja käivitus, intervall {interval:g} s.")
         while not stopping["now"]:
+            # A database restart (the weekly backup, a release) leaves this
+            # process holding a dead connection; without this every later turn
+            # failed against it until the container was recreated (r103,
+            # 30.11: eleven turns, 2.5 h). The turn that meets it fails once;
+            # this makes the next one start fresh (app/core/db_health.py).
+            recycle_broken_connections()
             try:
                 report = sweep_stale_sessions(
                     limit=options["limit"], max_bytes=options["max_bytes"]
