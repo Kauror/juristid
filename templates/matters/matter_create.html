@@ -695,7 +695,7 @@
       <div class="createform__row">
         <label class="checkline">
           {{ form.is_test_data }}
-          <span>{{ form.is_test_data.label }} — {{ form.is_test_data.help_text }}</span>
+          <span>{{ form.is_test_data.label }} — <span id="{{ form.is_test_data.auto_id }}_helptext">{{ form.is_test_data.help_text }}</span></span>
         </label>
       </div>
     {% endif %}
