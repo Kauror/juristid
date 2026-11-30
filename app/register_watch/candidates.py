@@ -53,6 +53,12 @@ SWEEP_WORDS = ("eelnõu", "väljatöötamiskavatsus")
 SWEEP_DAYS = 4
 ALREADY_DECIDED = "See kandidaat on juba otsustatud."
 ALREADY_RUNNING = "Uute eelnõude otsing juba käib."
+#: «Hinda uuesti» refused: the candidate has a verdict, or still has attempts left.
+RETRY_NOT_EXHAUSTED = (
+    "Seda kandidaati ei pea uuesti hindama: hinnang on olemas või katseid on veel."
+)
+#: «Hinda uuesti» refused: the one manual retry was already used.
+RETRY_ALREADY_USED = "Seda kandidaati on juba korra uuesti hindamiseks saadetud."
 RUN_LOCK = 218_0001
 #: The strengths shown folded at the foot of the list.
 FOLDED = (Strength.WEAK, Strength.NONE)
@@ -477,6 +483,45 @@ def dismiss(candidate: TopicCandidate, *, actor: Any) -> TopicCandidate:
     """«Märgi loetuks». It returns only if the draft later reaches the Riigikogu."""
     locked = _lock_new(candidate)
     _decide(locked, CandidateStatus.DISMISSED, actor, None)
+    return locked
+
+
+def judging_exhausted(candidate: TopicCandidate) -> bool:
+    """Waiting «Hindamata» with every model attempt spent (INTB-14)."""
+    from app.register_watch.candidates_ai import MAX_ATTEMPTS
+
+    return (
+        candidate.status == CandidateStatus.NEW
+        and candidate.strength == Strength.UNJUDGED
+        and bool(candidate.match_key)
+        and candidate.ai_attempts >= MAX_ATTEMPTS
+    )
+
+
+@transaction.atomic
+def retry_judging(candidate: TopicCandidate, *, actor: Any) -> TopicCandidate:
+    """«Hinda uuesti»: the model may be asked about this candidate again (INTB-14).
+
+    Only for a candidate waiting «Hindamata» whose `MAX_ATTEMPTS` are spent, and
+    **once**: the attempts go back to 0 and `ai_retry_at` / `ai_retry_by` record
+    who did it and when — the candidate's own audit of the act; a second press
+    is refused. Nothing is judged here: the next nightly sweep asks the model,
+    at most `MAX_ATTEMPTS` more times. The strength stays «Hindamata» until an
+    answer gives one; nothing is classified by a person's press."""
+    locked = _lock_new(candidate)
+    if locked.ai_retry_at is not None:
+        raise DomainError(RETRY_ALREADY_USED)
+    if not judging_exhausted(locked):
+        raise DomainError(RETRY_NOT_EXHAUSTED)
+    locked.ai_attempts = 0
+    locked.ai_retry_at = timezone.now()
+    locked.ai_retry_by = actor
+    locked.save(update_fields=["ai_attempts", "ai_retry_at", "ai_retry_by", "updated_at"])
+    logger.info(
+        "register sweep: candidate %s sent for judging again by user %s",
+        locked.pk,
+        getattr(actor, "pk", None),
+    )
     return locked
 
 
