@@ -193,7 +193,11 @@ def test_no_request_made_after_the_closure_is_ended_by_it_on_reopening(specialis
 # ---------------------------------------------------------------------------
 
 
-def test_a_closure_hold_escalates_on_its_day_not_the_day_after():
+def test_a_closure_hold_is_over_14_days_the_morning_after_its_escalation_day():
+    # CODE-10 (audit r99): this test pinned the chip on the escalation day itself,
+    # while the bell escalates the morning after and both say «üle 14 päeva». The
+    # chip now reads the bell's predicate (`escalation_passed`), so the boundary
+    # it pins moved by one day; M12 (`<` mutated to `<=`) is still killed.
     from app.legacy_import.lovable_closure_hold import ClosureHold
     from app.matters.closure_work import LiveWork
 
@@ -207,7 +211,7 @@ def test_a_closure_hold_escalates_on_its_day_not_the_day_after():
         counted=LiveWork(),
     )
     assert not hold.escalated(day - timedelta(days=1))
-    assert hold.escalated(day)
+    assert not hold.escalated(day)  # 14 days: the owner is told, not yet «üle 14 päeva»
     assert hold.escalated(day + timedelta(days=1))
     unarmed = ClosureHold(
         matter_id=None,
