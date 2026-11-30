@@ -35,15 +35,52 @@ from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from typing import Any
 
+from app.core.dates import last_of_n_days
 from app.matters import register_filters, selectors, work_items
 from app.matters.department_dashboard import register_url
 from app.matters.enums import RecordMode
 from app.matters.models import Matter
-from app.reporting.context import ReportingContext
+from app.matters.seis_help import counted
+from app.reporting.context import (
+    PERIOD_ALL,
+    PERIOD_CURRENT,
+    PERIOD_LAST_FIVE,
+    PERIOD_PREVIOUS,
+    ReportingContext,
+)
 from app.reporting.selectors.base import REGISTER_DATA_SCOPE, chip_params, merge_chip_params
 
-#: How far «tähtaeg 30 p jooksul» reaches.
+#: How far «tähtaeg 30 p jooksul» reaches: 30 dates, today included
+#: (`last_of_n_days`, the owner's «N päeva» rule; audit r99 DATA-08/DATA-09).
 DEADLINE_WINDOW_DAYS = 30
+
+#: The quick periods as the strip says them after a number: «8 uut teemat
+#: käesoleval aastal», not «8 teemat Käesolev aasta» (audit r99 UX-05). The
+#: labels stay the filter's own; only the phrase after a count is adverbial.
+PERIOD_PHRASES: dict[str, str] = {
+    PERIOD_CURRENT: "käesoleval aastal",
+    PERIOD_PREVIOUS: "eelmisel aastal",
+    PERIOD_LAST_FIVE: "viimase 5 aasta jooksul",
+    PERIOD_ALL: "kõigil aastatel",
+}
+
+
+def period_phrase(context: ReportingContext | None, period_label: str) -> str:
+    """The page period as an adverbial phrase: «käesoleval aastal», «2025. aastal».
+
+    An explicit year (`?periood=2025`) is «2025. aastal», a range of years
+    «aastatel 2023–2025». Without a context — or for a label this does not know —
+    the label itself, lower-cased, which is what the strip printed before.
+    """
+    if context is not None:
+        period = context.period
+        if period.key in PERIOD_PHRASES:
+            return PERIOD_PHRASES[period.key]
+        if period.start_year is not None and period.start_year == period.end_year:
+            return f"{period.start_year}. aastal"
+        if period.start_year is not None and period.end_year is not None:
+            return f"aastatel {period.start_year}–{period.end_year}"
+    return period_label[:1].lower() + period_label[1:]
 
 
 @dataclass(frozen=True)
@@ -229,15 +266,20 @@ def strip(
     like the rail's, since the register is where a Teema is found
     (docs/adr/0071).
     """
+    # Each caption agrees with its number — «1 avatud teema», «2 avatud teemat»
+    # — and the period reads as a phrase after it (audit r99 UX-05). Words only:
+    # the metrics, their values and their links are unchanged.
+    phrase = period_phrase(context, period_label)
     figures: list[Figure] = []
-    for key, caption in (
-        ("ACTIVE_FULL_MATTERS", "avatud teemat"),
-        ("NEW_NATIVE_FULL_MATTERS", f"teemat {period_label}"),
-        ("SUBMISSIONS_SENT", f"arvamust välja {period_label}"),
+    for key, one, many in (
+        ("ACTIVE_FULL_MATTERS", "avatud teema", "avatud teemat"),
+        ("NEW_NATIVE_FULL_MATTERS", f"uus teema {phrase}", f"uut teemat {phrase}"),
+        ("SUBMISSIONS_SENT", f"arvamus välja {phrase}", f"arvamust välja {phrase}"),
     ):
         result = results.get(key)
         if result is None or not result.has_value:
             continue
+        caption = counted(int(result.value), one, many)
         figures.append(Figure(result.value, caption, result.drillthrough_url))
     # Counted through the register, in the register's own parameters, because
     # that is now where the list lives. It counts **Matters** carrying a work
@@ -251,7 +293,8 @@ def strip(
     # ``victory`` is the page's one count of it (`victory_figure`), shared with
     # the rail.
     victory = victory or victory_figure(viewer, today, context=context)
-    figures.append(replace(victory, caption=f"{victory.caption} {today.year}"))
+    victory_caption = counted(victory.value, "teema töövõiduga", "teemat töövõiduga")
+    figures.append(replace(victory, caption=f"{victory_caption} {today.year}"))
     return figures
 
 
@@ -279,7 +322,7 @@ def rail(
     and shows TEST Matters, Statistika publishes real data only.
     """
     population = Matter.objects.visible_to(viewer)
-    window_end = today + timedelta(days=DEADLINE_WINDOW_DAYS)
+    window_end = last_of_n_days(today, DEADLINE_WINDOW_DAYS)
     # **One read of the work model for the strip** (AUD-003). The two `?too=`
     # rows each read it again through `filter_by_work_state` — two full reads
     # of every open Matter's dated work per Statistika load, for one list. The
