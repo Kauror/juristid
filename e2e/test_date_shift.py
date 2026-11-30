@@ -147,9 +147,9 @@ def test_the_row_menu_forms_load_on_first_open_and_work_from_the_keyboard(page, 
 
 
 def test_escape_from_a_loaded_fold_closes_the_menu_and_a_reminder_saves(page, base_url):
-    """Escape from inside a fetched form closes the menu and returns focus to its
-    `⋯` (A11Y-05); a reminder typed in the fetched form saves and lands back on
-    the row (A11Y-16)."""
+    """Escape from inside a fetched form folds it, then closes the menu and
+    returns focus to its `⋯` (A11Y-05); a reminder typed in the fetched form
+    saves and lands back on the row (A11Y-16)."""
     sign_in(page, base_url, MARTIN)
     page.set_viewport_size({"width": 1440, "height": 1000})
     step = unique_title("Meeldetuletuse samm")
@@ -167,6 +167,11 @@ def test_escape_from_a_loaded_fold_closes_the_menu_and_a_reminder_saves(page, ba
     note = remind.locator("input[name=note]")
     page.keyboard.press("Tab")
     expect(remind.locator("input[name=remind_on]")).to_be_focused()
+    # Escape in a form folds that form away first, to its own summary (JUX-007,
+    # static/js/app.js); the next Escape closes the menu onto its ⋯ (A11Y-05).
+    page.keyboard.press("Escape")
+    expect(remind).to_have_js_property("open", False)
+    expect(remind.locator("> summary")).to_be_focused()
     page.keyboard.press("Escape")
     expect(row.locator("details.rowmenu")).to_have_js_property("open", False)
     expect(trigger).to_be_focused()
