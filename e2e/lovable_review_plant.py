@@ -147,6 +147,10 @@ if not LovableSyncRun.objects.filter(run_key__startswith="e2e-").exists():
             reason=reason,
             source=source,
         )
+    # The scheduled step's stored comparison (audit PERF-03), as the night writes it.
+    from app.legacy_import import lovable_review
+
+    lovable_review.persist_night_derivations()
 
 if not LovableObservationRun.objects.filter(run_key__startswith="e2e-obs-").exists():
     known = list(

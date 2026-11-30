@@ -155,7 +155,7 @@ def _run(
     **kw: Any,
 ) -> LovableSyncRun:
     moment = at or NIGHT
-    return run_sync(
+    run = run_sync(
         trigger=trigger,
         transport=cohort["source"],
         # A set taken five minutes before the run, as the host script takes one.
@@ -167,6 +167,13 @@ def _run(
         pause=lambda _s: None,
         **kw,
     )
+    if trigger == SyncTrigger.SCHEDULED:
+        # The scheduled step stores the night's derived comparison after the run
+        # (`manage.py lovable_sync run --trigger scheduled`, audit PERF-03).
+        from app.legacy_import import lovable_review
+
+        lovable_review.persist_night_derivations(now=moment + dt.timedelta(minutes=2))
+    return run
 
 
 def _matter(reference: str) -> Matter:
