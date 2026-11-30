@@ -106,8 +106,9 @@ def test_a_riigikogu_date_is_not_offered_as_an_expected_commencement_in_muuda(
     assert f'id="kulg-eemalda-{rk.pk}"' not in html
 
 
-def test_the_mcp_commencement_reader_lists_no_riigikogu_date(specialist):
+def test_the_mcp_commencement_reader_lists_no_riigikogu_date(specialist, settings):
     """Shape unchanged (published connector); only the population narrows."""
+    settings.JURISTID_PUBLIC_ORIGIN = "https://juristid.example.test"
     today = readers._today()
     matter = factories.MatterFactory(owner=specialist)
     planned = factories.ImportantDateFactory(
