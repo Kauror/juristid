@@ -255,9 +255,20 @@ outcome_of() { awk '{print $2}' "$STATUS_DIR/$1" 2>/dev/null || echo NONE; }
 # Waits while a release (or any other holder) has the release lock; "" when free.
 # The lock takes two forms: lib.sh `acquire_lock` makes a directory with an
 # `owner` file, a release kit writes a plain file (noclobber). Either is held.
+#
+# A lock lib.sh can PROVE stale (`host_lock_is_stale`: owner backup or lovable-sync,
+# its pid gone, older than JURISTID_STALE_LOCK_MINUTES) is treated as free (OPS-07,
+# audit r99): a killed backup or sync otherwise cost the whole night. Nothing here
+# removes it — the step that takes the host lock (`take_host_lock`) replaces it. A
+# release's or a restore's lock, a kit's plain-file lock and a live holder's lock are
+# never stale and are waited for as before.
 host_lock_holder() {
   local waited=0
   while [ -e "$HOST_LOCK" ]; do
+    if [ -d "$HOST_LOCK" ] && JURISTID_HOST_LOCK="$HOST_LOCK" host_lock_is_stale; then
+      say "STALE host lock treated as free ($(cat "$HOST_LOCK/owner" 2>/dev/null || echo unknown); its process is gone)"
+      return 0
+    fi
     if [ "$waited" -ge "$LOCK_WAIT" ]; then
       if [ -d "$HOST_LOCK" ]; then
         cat "$HOST_LOCK/owner" 2>/dev/null || echo unknown
