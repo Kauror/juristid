@@ -1,11 +1,10 @@
 """Native Teema creation in a real browser, in every state of Lovable's numbering authority.
 
-docs/adr/0241 as the owner accepted it on 2026-11-29: while a Lovable register is
-established and not cut over — APPLY, COMPARE *and* OFF — no creation button is
-drawn (top bar, Saabunud), the direct route explains instead of drawing a form,
-a form drawn before the switch is refused on save with everything typed kept,
-and a paused synchronisation never promises the next night. The explicit final
-cutover brings the buttons and the form back.
+docs/adr/0241 as amended by the owner on 2026-11-30 (superseding the 29.11
+restriction): the creation buttons are drawn and creation works in APPLY,
+COMPARE, OFF and after the cutover. While Lovable numbers the register (an
+established register not cut over) the created Teema carries Juristid's own
+reference «J-YYYY-NNN»; after the final cutover the familiar ``YYYY_N``.
 
 The state is planted in the server's own Django (`manage.py shell`, as the other
 planting helpers do) and removed afterwards: the seeded e2e world has no
@@ -23,11 +22,10 @@ from collections.abc import Iterator
 import pytest
 from playwright.sync_api import Page, expect
 
-from e2e.conftest import REPOSITORY_ROOT, SANDRA, sign_in
+from e2e.conftest import REPOSITORY_ROOT, SANDRA, create_matter, sign_in
 
-HEADING = "Uued teemad luuakse praegu Lovable'is"
-NIGHTLY = "öise sünkroonimisega"
-RESUMES = "pärast sünkroonimise jätkumist"
+NATIVE = re.compile(r"^J-\d{4}-\d{3,}$")
+LOVABLE = re.compile(r"^\d{4}_\d+$")
 
 _PLANT = """
 import os
@@ -74,53 +72,21 @@ def restore() -> Iterator[None]:
 
 
 @pytest.mark.parametrize(
-    ("state", "promise"),
-    [("apply", NIGHTLY), ("compare", NIGHTLY), ("off", RESUMES)],
+    ("state", "reference"),
+    [("apply", NATIVE), ("compare", NATIVE), ("off", NATIVE), ("cutover", LOVABLE)],
 )
-def test_no_creation_button_and_the_route_explains_while_lovable_numbers(
-    page: Page, base_url: str, restore: None, state: str, promise: str
+def test_the_buttons_are_drawn_and_creation_works(
+    page: Page, base_url: str, restore: None, state: str, reference: re.Pattern[str]
 ) -> None:
     plant(state)
     sign_in(page, base_url, SANDRA)
     page.goto(f"{base_url}/minu-asjad/")
-    expect(page.locator(".topbar__cta")).to_have_count(0)
-
-    page.goto(f"{base_url}/saabunud/")
-    expect(page.get_by_role("link", name=re.compile("Lisa saabunud materjal"))).to_have_count(0)
-    expect(page.get_by_role("link", name=re.compile("Uus teema"))).to_have_count(0)
-    expect(page.get_by_text("Uued teemad luuakse Lovable'is")).to_be_visible()
-
-    page.goto(f"{base_url}/teemad/uus/")
-    expect(page.get_by_role("heading", name=HEADING)).to_be_visible()
-    expect(page.locator("form[action$='/teemad/uus/']")).to_have_count(0)
-    body = page.locator("main").inner_text()
-    assert promise in body
-    if state == "off":
-        assert NIGHTLY not in body  # a paused synchronisation promises no next night
-
-
-def test_a_form_drawn_before_the_switch_is_refused_and_keeps_what_was_typed(
-    page: Page, base_url: str, restore: None
-) -> None:
-    plant("cutover")
-    sign_in(page, base_url, SANDRA)
-    page.goto(f"{base_url}/teemad/uus/")
-    title = page.get_by_label("Pealkiri", exact=False).first
-    title.fill("Vana vormi pealkiri")
-    plant("off")
-    page.get_by_role("button", name="Salvesta").first.click()
-    expect(page.get_by_role("alert")).to_contain_text("Uut teemat ei saa praegu Juristides luua")
-    expect(page.get_by_role("alert")).to_contain_text(RESUMES)
-    expect(page.get_by_label("Pealkiri", exact=False).first).to_have_value("Vana vormi pealkiri")
-
-
-def test_the_final_cutover_brings_creation_back(page: Page, base_url: str, restore: None) -> None:
-    plant("cutover")
-    sign_in(page, base_url, SANDRA)
-    page.goto(f"{base_url}/minu-asjad/")
     expect(page.locator(".topbar__cta")).to_have_count(1)
+
     page.goto(f"{base_url}/saabunud/")
     expect(page.get_by_role("link", name=re.compile("Lisa saabunud materjal"))).to_have_count(1)
-    page.goto(f"{base_url}/teemad/uus/")
-    expect(page.get_by_role("heading", name=HEADING)).to_have_count(0)
-    expect(page.get_by_label("Pealkiri", exact=False).first).to_be_visible()
+    expect(page.locator("main").get_by_role("link", name=re.compile("Uus teema"))).to_have_count(1)
+
+    create_matter(page, base_url, f"Natiivne teema ({state})")
+
+    expect(page.locator("#teemaviide")).to_have_text(reference)
