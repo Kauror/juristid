@@ -26,6 +26,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.http import Http404, HttpRequest, HttpResponse, StreamingHttpResponse
 from django.shortcuts import render
+from django.urls import reverse
 from django.utils import timezone
 
 from app.audit.access import record_export
@@ -35,9 +36,16 @@ from app.reporting import charts, exports, filters, overview_strip, services
 from app.reporting import context as reporting_context
 from app.reporting import metric_catalogue as metric_keys
 from app.reporting.context import ReportingContext
-from app.reporting.metric_catalogue import CATALOGUE, DEFERRED_METRICS, definition
+from app.reporting.metric_catalogue import CATALOGUE, deferred_metrics, definition
 from app.reporting.metric_types import MetricResult
-from app.reporting.selectors import archive, documents, historical, management, quality
+from app.reporting.selectors import (
+    archive,
+    documents,
+    historical,
+    management,
+    quality,
+    sent_opinions,
+)
 from app.reporting.selectors import submissions as submission_selectors
 from app.workflow.dates import year_from
 
@@ -90,6 +98,35 @@ ADMIN_TABS: tuple[tuple[str, str, str], ...] = (
 ADMIN_TAB_KEYS = frozenset(key for key, _, _ in ADMIN_TABS)
 
 
+def tab_links(
+    tabs: tuple[tuple[str, str, str], ...], active: str, context: ReportingContext
+) -> list[dict[str, Any]]:
+    """The tab strip, each tab carrying the page's period (UX-15).
+
+    The year-based tabs share one filter state and get all of it. Ülevaade reads
+    its period in its own words (`opinion_stats.parse_period`), so it is handed
+    the same span in those — a year, or the days from 1 January to the end —
+    and nothing when the span is not one it can show. It never receives this
+    page's «periood=kaesolev», which it would silently read as the last 12 months.
+    """
+    filter_query = urlencode(context.query_params())
+    links = []
+    for key, label, route in tabs:
+        if route == "reporting:dashboard":
+            query = urlencode(sent_opinions.period_params(context) or {})
+        else:
+            query = filter_query
+        links.append(
+            {
+                "key": key,
+                "label": label,
+                "url": reverse(route) + (f"?{query}" if query else ""),
+                "active": key == active,
+            }
+        )
+    return links
+
+
 def _shell(request: HttpRequest, context: ReportingContext, tab: str) -> dict[str, Any]:
     """Everything every Statistika page needs around its own content."""
     # Derived once and handed to both controls, so the year list and the quick
@@ -98,6 +135,7 @@ def _shell(request: HttpRequest, context: ReportingContext, tab: str) -> dict[st
     return {
         "reporting": context,
         "tabs": ADMIN_TABS if tab in ADMIN_TAB_KEYS else TABS,
+        "tab_links": tab_links(ADMIN_TABS if tab in ADMIN_TAB_KEYS else TABS, tab, context),
         # Ajalugu, Andmekvaliteet and Definitsioonid are Haldus destinations
         # (docs/adr/0221): their pages keep the Haldus sidebar.
         "in_haldus": tab in ADMIN_TAB_KEYS,
@@ -370,7 +408,7 @@ def data_quality(request: HttpRequest) -> HttpResponse:
                 _extraction_chart(context),
             ),
             "queues": context.shared("quality.queues", lambda: quality.queues(context)),
-            "deferred": sorted(DEFERRED_METRICS.items()),
+            "deferred": deferred_metrics(),
             "export_url": exports.export_url(context, "andmekvaliteet"),
         },
     )
@@ -632,7 +670,7 @@ def definitions(request: HttpRequest) -> HttpResponse:
         {
             **_shell(request, context, "definitsioonid"),
             "definitions": sorted(CATALOGUE.values(), key=lambda item: item.label_et),
-            "deferred": sorted(DEFERRED_METRICS.items()),
+            "deferred": deferred_metrics(),
         },
     )
 

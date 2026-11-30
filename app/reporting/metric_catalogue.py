@@ -459,7 +459,7 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
             "Teemad, mis eksisteerivad ainult OneNote'i lehe tõttu. Neil ei ole "
             "registri viidet ega aruandlusaastat, ja see on õige."
         ),
-        population="Nähtavad teemad, päritolu LEGACY_ONENOTE",
+        population="Nähtavad teemad, päritolu «Imporditud OneNote'ist»",
         # No period. These Matters have no register reporting year by
         # definition, so a year filter could only ever return none of them —
         # which would read as "there are none" rather than "the question does
@@ -536,7 +536,10 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
     MetricDefinition(
         key=SUBMISSIONS_BY_KIND,
         version=2,
-        label_et="Arvamused liigi järgi",
+        # Registered submissions only, not every sent opinion Statistika's first
+        # page counts: the label says so (DATA-05). What it counts is unchanged,
+        # so the version stays.
+        label_et="Registreeritud arvamused liigi järgi",
         description_et="Ametlik arvamus, täiendav arvamus, pöördumine, ühispöördumine.",
         source_population_et="Nähtavad arvamused olekus SAADETUD",
         time_basis=TimeBasis.SUBMISSION_SENT_AT,
@@ -1322,7 +1325,7 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
         version=1,
         label_et="Sidumata sisukaid lehti",
         description_et="Teemalaadsed OneNote'i lehed, mis ei ole ühegi teemaga seotud.",
-        source_population_et="Ajaloo sidumiskandidaadid klassis UNLINKED_PAGE, olekus OOTEL",
+        source_population_et="Ajaloo sidumiskandidaadid klassis «Sidumata leht», olekus «Ootel»",
         time_basis=TimeBasis.POINT_IN_TIME,
         respects_period=False,
     ),
@@ -1628,6 +1631,25 @@ DEFERRED_METRICS: dict[str, str] = {
     ),
     "LEGACY_SENT_DATE_OBSERVATIONS": (
         "Registri VÄLJA-kuupäevad ei ole päritavad veeruna. Neid ei tohiks "
-        "niikuinii nimetada arvamusteks ega liita Submission.sent_at väärtustega."
+        "niikuinii nimetada arvamusteks ega liita arvamuste saatmise kuupäevadega."
     ),
 }
+
+
+#: Each deferred metric's Estonian name: the heading a reader sees, with the key
+#: beside it only as a muted code (UX-06). Every key above has one.
+DEFERRED_METRIC_NAMES: dict[str, str] = {
+    "LEGACY_MEMBER_ASKED_MATTERS": "Teemad, mille kohta küsiti liikmetelt arvamust (register)",
+    "LEGACY_MEMBER_ASKED_COUNT": "Küsitud liikmete arv (register)",
+    "LEGACY_MEMBER_RESPONSE_COUNT": "Vastanud liikmete arv (register)",
+    "LEGACY_SENT_DATE_OBSERVATIONS": "Registri väljasaatmise kuupäevad",
+}
+
+
+def deferred_metrics() -> list[tuple[str, str, str]]:
+    """The deferred metrics as (name, key, reason), for the pages that list them.
+
+    In the order written above rather than by key: two reasons begin «Vt eespool»
+    and point at the first one.
+    """
+    return [(DEFERRED_METRIC_NAMES[key], key, reason) for key, reason in DEFERRED_METRICS.items()]

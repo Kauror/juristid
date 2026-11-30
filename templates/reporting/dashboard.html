@@ -27,12 +27,18 @@ The period, the lawyer and the trend range are links: the state is the URL.
   </div>
 
   <nav class="tabs" aria-label="Statistika vaated">
-    {% for key, label, route in tabs %}
-      <a class="tabs__tab {% if active_tab == key %}is-active{% endif %}"
-         {% if active_tab == key %}aria-current="page"{% endif %}
-         href="{% url route %}">{{ label }}</a>
+    {# Each tab carries the period in the words it reads (`opinion_views.tab_links`, UX-15). #}
+    {% for tab in tab_links %}
+      <a class="tabs__tab {% if tab.active %}is-active{% endif %}"
+         {% if tab.active %}aria-current="page"{% endif %}
+         href="{{ tab.url }}">{{ tab.label }}</a>
     {% endfor %}
   </nav>
+
+  {% if period_refusal %}
+    {# A period the URL named but this page cannot show is said, not swapped silently (DATA-13). #}
+    <p class="notice notice--warning" role="status">{{ period_refusal }}</p>
+  {% endif %}
 
   <div class="statdash__controls">
     {% for link in period_links %}
