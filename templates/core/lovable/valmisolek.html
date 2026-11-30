@@ -94,16 +94,17 @@
   {% else %}
     <p class="empty">Simulatsiooni ei tehtud: võrreldavat ja kontrollitud piloodi lugemist pole.</p>
   {% endif %}
-  {% if readiness.simulation_rows %}
-    <details class="lovtopic">
-      <summary class="lovtopic__toggle">Teemade kaupa ({{ readiness.simulation_rows|length }})</summary>
+  {% if simulation_page.total %}
+    {% comment %} One page of rows at a time (audit PERF-02); the counts above cover them all. {% endcomment %}
+    <details class="lovtopic"{% if pager.page > 1 %} open{% endif %}>
+      <summary class="lovtopic__toggle">Teemade kaupa ({{ simulation_page.total }})</summary>
       <div class="tablewrap">
         <table class="data-table lovready">
           <thead>
             <tr><th scope="col">Teema</th><th scope="col">Väli</th><th scope="col">Tulemus</th><th scope="col">Põhjus</th></tr>
           </thead>
           <tbody>
-            {% for row in readiness.simulation_rows %}
+            {% for row in simulation_page.items %}
               <tr>
                 <td>{% if row.matter_url %}<a href="{{ row.matter_url }}">{{ row.reference }}</a>{% else %}{{ row.reference }}{% endif %}<span class="lovnight__why">{{ row.title }}</span></td>
                 <td>{{ row.label }}</td>
@@ -114,6 +115,7 @@
           </tbody>
         </table>
       </div>
+      {% include "core/lovable/_pager.html" %}
     </details>
   {% endif %}
 </section>

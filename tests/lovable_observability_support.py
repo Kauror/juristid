@@ -217,9 +217,15 @@ class Pilot:
         trigger: str = SyncTrigger.SCHEDULED,
         mode: str = SyncMode.COMPARE,
         fail: str = "",
+        derive: bool = True,
     ) -> LovableSyncRun:
         """One run as `run_sync` records it, in COMPARE: snapshot, decisions,
-        observation and converged baselines. ``fail`` = the source read failed."""
+        observation and converged baselines. ``fail`` = the source read failed.
+
+        A scheduled night is followed by its step's derived comparison
+        (`lovable_review.persist_night_derivations`, audit PERF-03), as
+        `manage.py lovable_sync run --trigger scheduled` does; ``derive=False``
+        is a night whose step never stored it."""
         run = LovableSyncRun.objects.create(
             run_key=lovable_sync.run_key_for(trigger, at),
             trigger=trigger,
@@ -232,6 +238,7 @@ class Pilot:
             run.error = fail
             run.finished_at = at + dt.timedelta(minutes=1)
             run.save()
+            self._derive(trigger, at, derive)
             return run
         document = self.document(at)
         run.snapshot_sha256 = document["sha256"]
@@ -265,7 +272,15 @@ class Pilot:
         run.save()
         for reference, state in self.states.items():
             self.states[reference] = LovableSyncState.objects.get(pk=state.pk)
+        self._derive(trigger, at, derive)
         return run
+
+    @staticmethod
+    def _derive(trigger: str, at: dt.datetime, derive: bool) -> None:
+        if derive and trigger == SyncTrigger.SCHEDULED:
+            from app.legacy_import import lovable_review
+
+            lovable_review.persist_night_derivations(now=at + dt.timedelta(minutes=2))
 
 
 # ---------------------------------------------------------------------------

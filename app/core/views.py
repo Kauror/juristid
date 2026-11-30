@@ -295,6 +295,8 @@ LOVABLE_INDICATOR_GROUPS = (
 LOVABLE_TEXT_LIMIT = 200
 LOVABLE_REFERENCE_LIMIT = 20
 LOVABLE_PAGE_LIMIT = 10_000
+#: «Valmisolek» per-Teema simulation rows per page (audit PERF-02).
+READINESS_ROWS_PAGE = 100
 #: Pages `Laadi Excel` collects at most (`lovable_export.MAX_ROWS` bounds rows).
 LOVABLE_EXPORT_PAGES = 100
 
@@ -801,7 +803,16 @@ def _lovable_readiness(user: Any, filters: LovableFilters) -> dict[str, Any]:
     from app.legacy_import import lovable_observability as obs
 
     readiness = obs.readiness(user, now=_lovable_now())
-    return {"readiness": readiness, "ready": readiness_summary(readiness)}
+    # The per-Teema plan rows, one page at a time (audit PERF-02): a night that
+    # flags thousands of fields made this page several megabytes. The counts
+    # above the table already cover every row.
+    rows = obs.simulation_rows_page(readiness, filters.page, size=READINESS_ROWS_PAGE)
+    return {
+        "readiness": readiness,
+        "ready": readiness_summary(readiness),
+        "simulation_page": rows,
+        "pager": _pager(rows, filters),
+    }
 
 
 _LOVABLE_BUILDERS = {

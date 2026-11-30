@@ -49,6 +49,10 @@ write-shaped (owner rule 2026-11-02), so it never PASSes: the write side is
 INDETERMINATE until `access-sql` — the read-only catalogue inspection the owner
 runs in Lovable's SQL editor — shows no write path for the identity.
 
+After a scheduled `run` the same step stores each night's derived comparison
+for the pages (`lovable_review.persist_night_derivations`, audit PERF-03): once
+per night, idempotent, on stderr only, never changing the run's exit status.
+
 `observe` reads the whole live register for the wider observation
 (docs/adr/0201): counts only on output; refused unless `control --observe on`.
 `report` is the approved diagnostic: the read service's status and readiness
@@ -415,7 +419,24 @@ class Command(BaseCommand):
             max_restored=options["max_restored"],
             max_new_topics=options["max_new_topics"],
         )
+        if trigger == SyncTrigger.SCHEDULED:
+            self._derive_nights()
         self._finish(options, run)
+
+    def _derive_nights(self) -> None:
+        """The night's derived comparison, stored once for the pages (audit
+        PERF-03): after the scheduled run, at its own step. Never changes the
+        run's outcome or exit status; a failure is said on stderr and the next
+        night fills what is missing (the pages say «puudub» meanwhile)."""
+        from app.legacy_import import lovable_review
+
+        try:
+            result = lovable_review.persist_night_derivations()
+        except Exception as error:  # the run's own status stands
+            self.stderr.write(f"night derivations FAILED {type(error).__name__}")
+            return
+        done = result.as_dict()
+        self.stderr.write("night derivations " + " ".join(f"{k}={v}" for k, v in done.items()))
 
     def _observe(self, options: dict[str, Any]) -> None:
         if not (settings.LOVABLE_SYNC_ENABLED and settings.REAL_DATA_ALLOWED):

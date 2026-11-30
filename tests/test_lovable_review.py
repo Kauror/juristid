@@ -17,6 +17,7 @@ from django.urls import reverse
 
 from app.audit.models import ChangeEvent
 from app.legacy_import import lovable_review, lovable_sync
+from app.legacy_import.lovable_review_models import LovableNightDerivation
 from app.legacy_import.lovable_source import SourceError
 from app.legacy_import.lovable_sync_models import (
     LovableSyncDecision,
@@ -354,6 +355,9 @@ def test_an_expired_reading_is_said_not_silently_skipped(cohort, reader):
     runs = _nights(cohort, {}, {"2026_501": {"hetkeseis": "Valitsuses"}})
     LovableSyncSnapshot.objects.filter(run=runs[0]).delete()
     LovableSyncRun.objects.filter(pk=runs[0].pk).update(started_at=_night(-40))
+    # Retention runs inside a night and that night's step then stores the
+    # comparisons again (audit PERF-03): the page reads what the step stored.
+    lovable_review.persist_night_derivations(now=_night(2))
     newest = _history(reader).nights[0]
     assert newest.comparison == "UNAVAILABLE" and newest.message == lovable_review.EXPIRED
     assert newest.topics == []
@@ -364,6 +368,10 @@ def test_a_snapshot_that_does_not_verify_is_not_compared(cohort, reader):
     snapshot = LovableSyncSnapshot.objects.get(run=runs[1])
     snapshot.document = {**snapshot.document, "taken_at": "2000-01-01T00:00:00+00:00"}
     snapshot.save()
+    # The verdict is the night's step's (audit PERF-03): a reading altered after
+    # its step stored the comparison is judged when the step works it out.
+    LovableNightDerivation.objects.all().delete()
+    lovable_review.persist_night_derivations(now=_night(2))
     newest = _history(reader).nights[0]
     assert newest.comparison == "NO_SNAPSHOT" and newest.message == lovable_review.NOT_VERIFIABLE
 
