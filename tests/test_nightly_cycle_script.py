@@ -383,7 +383,12 @@ def test_a_night_runs_every_step_in_order_and_records_it(host) -> None:
     order = started(host)
     assert order[0] == "lovable ", "the Lovable synchronisation runs first, alone"
     assert calls(host)[1] == "end lovable", "nothing starts before it has ended"
-    assert set(order[1:]) == {"watch_registers", "sweep_registers", "watch_government_agenda"}
+    assert set(order[1:]) == {
+        "watch_registers",
+        "sweep_registers",
+        "watch_government_agenda",
+        "fetch_ecb_rates",
+    }
     assert order.index("watch_registers") < order.index("sweep_registers")
     steps = outcomes(host)
     assert all(steps[name].startswith("SUCCEEDED") for name in steps if name != "riigikogu")
@@ -395,11 +400,18 @@ def test_a_night_runs_every_step_in_order_and_records_it(host) -> None:
     assert (host["state"] / f"{WINTER_NIGHT}.started").exists()
     # Every step was classified from its record, not from its exit code.
     asked = [line.removeprefix("ask ") for line in calls(host) if line.startswith("ask ")]
-    assert sorted(asked) == ["government-agenda", "lovable", "register-sweep", "register-watch"]
+    assert sorted(asked) == [
+        "ecb-fx",
+        "government-agenda",
+        "lovable",
+        "register-sweep",
+        "register-watch",
+    ]
     # The commands still write to their own logs, as their cron lines did.
     assert "ran watch_registers" in (host["appdata"] / "register-watch.log").read_text()
     assert "ran sweep_registers" in (host["appdata"] / "register-sweep.log").read_text()
     assert "OUTCOME-JSON" in (host["appdata"] / "government-agenda.log").read_text()
+    assert "ran fetch_ecb_rates" in (host["appdata"] / "ecb-fx.log").read_text()
 
 
 def test_a_duplicate_firing_of_the_same_night_runs_nothing(host) -> None:
@@ -443,6 +455,41 @@ def test_a_failing_step_does_not_stop_the_independent_ones(host) -> None:
     assert steps["register-watch"].startswith("SUCCEEDED")
     assert steps["register-sweep"].startswith("SUCCEEDED")
     assert verdict(host) == "verdict problems: government-agenda"
+
+
+def test_a_failed_ecb_rate_is_its_own_problem_and_stops_nothing_else(host) -> None:
+    """ADR 0236 amendment (J-12 option C): the ECB lane is separate and non-fatal."""
+    (host["fake"] / "rc-fetch_ecb_rates").write_text("1")
+    _outcome(host, "ecb-fx", "FAILED", "ECB source unavailable; nothing stored")
+    result = run(host)
+    assert result.returncode == 1
+    steps = outcomes(host)
+    assert steps["ecb-fx"].startswith("FAILED") and "rc=1" in steps["ecb-fx"]
+    for name in ("lovable", "register-watch", "register-sweep", "government-agenda"):
+        assert steps[name].startswith("SUCCEEDED"), name
+    assert verdict(host) == "verdict problems: ecb-fx"
+    # The command's own machine line is handed to the verdict, as the agenda's is.
+    ask = next(
+        line
+        for line in (host["fake"] / "asks").read_text(encoding="utf-8").splitlines()
+        if line.startswith("ecb-fx ")
+    )
+    assert "--rc 1" in ask
+
+
+def test_a_slow_ecb_rate_does_not_hold_up_the_other_lanes(host) -> None:
+    (host["fake"] / "block-fetch_ecb_rates").write_text("")
+    cycle = start(host)
+    try:
+        deadline = time.monotonic() + 60
+        while "end sweep_registers" not in calls(host):
+            assert time.monotonic() < deadline, "the registers lane waited for the ECB step"
+            time.sleep(0.1)
+        assert "end fetch_ecb_rates" not in calls(host)
+    finally:
+        (host["fake"] / "block-fetch_ecb_rates").unlink(missing_ok=True)
+    assert cycle.wait(timeout=120) == 0
+    assert outcomes(host)["ecb-fx"].startswith("SUCCEEDED")
 
 
 def test_source_errors_with_exit_zero_are_partial_not_success(host) -> None:
@@ -723,6 +770,7 @@ def test_the_plan_writes_nothing_and_runs_nothing(host) -> None:
         "riigikogu",
         "register-sweep",
         "government-agenda",
+        "ecb-fx",
     ]
     assert "Decision: DUE" in result.stdout
     assert "register-watch.env" in result.stdout and "REGISTER=x" not in result.stdout
@@ -838,7 +886,12 @@ def test_every_container_step_runs_under_its_budget_and_is_checked_gone(host) ->
     result = run(host)
     assert result.returncode == 0, result.stdout + result.stderr
     runs = _runs(host)
-    budgets = {"register-watch": 4080, "register-sweep": 2280, "government-agenda": 2280}
+    budgets = {
+        "register-watch": 4080,
+        "register-sweep": 2280,
+        "government-agenda": 2280,
+        "ecb-fx": 480,
+    }
     for step, seconds in budgets.items():
         line = runs[step]
         assert f"--step {step} --seconds {seconds} --grace 300 --kill-after 30 --" in line, line
@@ -848,7 +901,7 @@ def test_every_container_step_runs_under_its_budget_and_is_checked_gone(host) ->
         assert f"status {step}" in checked, step
     # Every verdict was kept for Haldus too.
     asks = (host["fake"] / "asks").read_text(encoding="utf-8")
-    assert asks.count("--record") == 4 and "--night 2026-01-15" in asks
+    assert asks.count("--record") == 5 and "--night 2026-01-15" in asks
 
 
 def test_a_step_stopped_at_its_budget_is_classified_with_the_timeout_code(host) -> None:
@@ -985,6 +1038,8 @@ def test_real_flock_the_lock_is_held_until_the_steps_work_is_gone(host, tmp_path
     (host["nightly"]).mkdir(parents=True, exist_ok=True)
     (host["nightly"] / "PAUSED-government-agenda").write_text("")
     (host["nightly"] / "PAUSED-register-sweep").write_text("")
+    # One sleeping step at a time writes the marker (the ECB lane would run beside it).
+    (host["nightly"] / "PAUSED-ecb-fx").write_text("")
     cycle = subprocess.Popen(  # noqa: S603
         [BASH, str(copy)],
         cwd=ROOT,
