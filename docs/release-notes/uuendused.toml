@@ -7,6 +7,45 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
+# r103 — r102 stabiliseerimine ja r99 auditi järelparandused (PK-01…PK-09, PK-14; #753–#761, #763–#768).
+# Andmebaasi muudatus legacy_import 0035 (ainult lisav: öiste võrdluste tabel). OPS-07 hostiskript vajab
+# paigalduskomplekti. SEC-08 koodimuudatus (#762) EI OLE selles väljalaskes — see käib koos õiguste muutusega.
+# PK-04 küpsiste ümbernimetamise commit (75cf9d6d) logib kõik ühe korra välja: kui omanik selle välja jätab,
+# eemalda ka esimene punkt allpool.
+# PAIGALDUSPÄEV 2026-12-01 — kontrolli enne paigaldust; kui paigaldus nihkub, muuda see kuupäev tegelikuks
+# paigalduspäevaks. Kasutajale nähtamatu: päringute eelarved, taustatööde andmebaasiühenduse taastamine,
+# testide isolatsioon, öise luku ülevõtmine, värske võrdluse ridade loendus, dokumentatsioon.
+[[day]]
+date = 2026-12-01
+basis = "deployment"
+prs = [753, 754, 755, 756, 757, 758, 759, 760, 761, 763, 764, 765, 766, 767, 768]
+changes = [
+  "Turvalisuse parandus: pärast seda uuendust tuleb kõigil üks kord uuesti sisse logida (ühisparool ja isiku valik); halduri seanss tuleb samuti uuesti avada. Halduri parooli ja koodi uuesti kinnitamine annab seansile uue tunnuse.",
+  "Teemade registri vaikejärjestus arvestab ka Juristides loodud teemade viiteid (J-2026-001): uusim viide on eespool, J-viited oma aasta sees numbri järgi ning viiteta kirjed loendi lõpus.",
+  "Teemade nimekirjas valikuga «kõik» öeldakse, kui näidatakse ainult esimesed 2000 teemat, ja viidatakse Exceli failile, kus on kõik read.",
+  "Kui teemade filtris on kuupäev, mida ei saa lugeda (nt 31.02.2026), ütleb leht nüüd «„31.02.2026” ei ole kuupäev», mitte «Selle filtriga teemasid ei leitud». Kuupäevaväli ja aadressi filtrid loevad kuupäeva ühtmoodi; üle 25 aasta tulevikus oleva kuupäeva juures näitab väli hoiatust.",
+  "Teema «Dokumendid» vahekaardi otsing leiab faili ka ilma täpitähtedeta: «markused» leiab «Märkused».",
+  "«Muuda teemat» avaneb osakonnajuhatajale kiiremini. Kui teemat ei saa kustutada, näeb põhjuseid nupust «Miks?».",
+  "Päise otsing pakub ka Monitooringu vahekaarti «Riigikogu».",
+  "Saabunud: «Vastutajata teemad» loend ja selle kohal olev arv loevad nüüd samu teemasid.",
+  "Osakonna «Vajab sekkumist» näitab kõigi ridade arvu, mitte ainult esimese 60 oma; «Tehtud» loeb suletud teemad, töövõidud ja sissekanded kokku ka siis, kui neid on üle 200. «Tehtud» ja «Muudatused» ei näita enam testteemasid; nimekiri ja arv loevad samu teemasid.",
+  "«Järgmised 30 päeva» (Minu tähtajad, Minu jõustumised, Statistika «tähtaeg 30 p jooksul») ja «uut läbi vaatamata» (14 päeva) loevad täpselt nii mitu kuupäeva, kui silt ütleb, tänane kaasa arvatud.",
+  "Arvud ja sõnad ühilduvad: «1 arvamus välja», «1 teema suletud», «8 uut teemat käesoleval aastal».",
+  "Minu statistika ei loe enam testandmeteks märgitud teemade tegevusi (lõpetatud teemad, sissekanded).",
+  "Statistikas jääb valitud periood vahelehti vahetades alles: Ülevaatel valitud aasta avaneb ka vahelehtedel Seis, Teemad ja Tegevus ning vastupidi. Viimaste kuude valikul avanevad aastapõhised vahelehed oma vaikimisi perioodiga.",
+  "Kui lingi periood jääb väljapoole vahemikku, mille arvamusi saab vaadata, ütleb arvamuste loend seda otse, mitte ei näita vaikselt viimase 12 kuu arvamusi.",
+  "Näitaja «Arvamused liigi järgi» nimi on nüüd «Registreeritud arvamused liigi järgi»: see loeb ainult Juristides registreeritud arvamusi. Statistika definitsioonides ja andmekvaliteedi lehel on näitajate nimed eesti keeles.",
+  "Halduse avalehel näevad rakenduse etappi ja keskkonda ainult kinnitatud haldurid; versioon ja ehitusaeg on nähtavad kõigile. Disainisüsteemi abileht on avatud ainult osakonnajuhatajale ja tehnilisele haldurile.",
+  "«Vaata erinevusi» märgib «Tähtaeg möödas» sama reegli järgi nagu töönimekirjad: ootamise samm ei ole hilinenud ja kuu või kvartali täpsusega samm on möödas alles siis, kui see periood on läbi.",
+  "Lovable'i sulgemise ootel oleku silt «üle 14 päeva» ilmub Halduses samal päeval kui osakonnajuhataja teavitus.",
+  "Halduse tervisekontrolli uus rida näitab viimase 2. tasemel kinnitatud varukoopia komplekti vanust ja muutub punaseks, kui öine sünkroonimine jäi kinnitatud komplektita või komplekt on üle 36 tunni vana. Kinnitatud komplekti ei märgita enam ekslikult kinnitamata, kui sünkroonimise tagasilugemine ebaõnnestub; tagasilükatud komplekti juures on keeldumise kood.",
+  "Lovable'i «Valmisolek» näitab teemade kaupa tabelit 100 rida korraga; koondarvud hõlmavad endiselt kõiki ridu. Öiste võrdluste lehed loevad öösel salvestatud võrdlust ja avanevad kiiremini; kui mõne öö võrdlus puudub, on kirjas «Selle öö võrdlus puudub».",
+  "Teavituste kella number, Statistika «Andmekvaliteet» ja «Ajalooline», «Ajaloolised kirjad» ning Halduse avaleht laadivad kiiremini; kõikide andmetega Exceli fail tuleb sama sisuga, kuid kiiremini.",
+  "Statistika graafikud mahuvad ka väga kitsasse aknasse ja suure suurenduse korral; leht ega arvamuste loend telefonis ei keri enam külgsuunas. Väljade vihjetekstid ja kalendri naaberkuu päevad on paremini loetavad.",
+  "Ekraanilugejale: kuupäeva kuju «pp.kk.aaaa» öeldakse ka siis, kui väljal on tekst; märkmete automaatne salvestus loetakse ette; kalendripäeva nimi ütleb, mitu asja on üle tähtaja. Minu asjade rea menüü sulgub Esc-klahviga ka menüü seest ning pärast meeldetuletuse lisamist jõuab fookus tagasi samale reale.",
+  "Lehte-ei-leitud lehel on otsing ja lingid Minu asjadesse, Teemadesse ja Otsingusse; serveri vea lehel on vea aeg, mille saab haldurile öelda.",
+]
+
 # r100 + r101 + r102 — ühe päeva väljalase 2026-11-30: r100 omaniku otsusel taastatud Minu asjad ja Osakond (r96 kujundus)
 # ning parandused pärast r99 auditit (J-18, J-03, J-06, J-07, J-13, J-30; #744); r101 auditi parandused (J-01, J-08,
 # J-09, J-10/J-11 rakenduse pool, J-12, J-14, J-15, J-16; #745–#750); r102 omaniku otsus 30.11: oma teemade loomine taastatud
