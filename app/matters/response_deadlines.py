@@ -792,6 +792,7 @@ def linkable_answers(matter: Matter) -> list[MatterResponseDeadline]:
     ]
 
 
+@transaction.atomic
 def link_answer_to_opinion(
     *, locked: Matter, answer_id: Any, submission: Any, actor: Any
 ) -> MatterResponseDeadline:
@@ -803,7 +804,8 @@ def link_answer_to_opinion(
     once: the registered opinion on its own day, carrying the request's
     deadline (`reporting.opinions`, source 1; source 2 drops a row that names a
     submission). Nothing is inferred from dates: the window is a refusal, never
-    a match. The caller holds the Matter's lock.
+    a match. The caller holds the Matter's lock; the link and its audit row are
+    still one unit of their own (a savepoint inside the caller's transaction).
     """
     from app.submissions.enums import NOT_AN_OPINION_KINDS, SubmissionStatus
 
