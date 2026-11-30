@@ -27,7 +27,8 @@ class Found:
 def _reference(matter: Matter) -> str:
     if matter.reference_year and matter.reference_number:
         return f"{matter.reference_year}/{matter.reference_number}"
-    return ""
+    # Juristid's own namespace reads as itself (docs/adr/0241).
+    return matter.display_reference
 
 
 def matters(user: object, raw_query: str, *, exclude: set[uuid.UUID]) -> list[Found]:

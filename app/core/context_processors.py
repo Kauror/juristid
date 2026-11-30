@@ -114,16 +114,6 @@ def application(request: HttpRequest) -> dict[str, Any]:
         # offering them a button that answers 404 is a page telling somebody to
         # try something it knows will fail (app/matters/views.py).
         "can_write_business_content": may_write_business_content(getattr(request, "user", None)),
-        # Whether native Teema creation is withdrawn because Lovable numbers the
-        # Teemad (docs/adr/0241, owner 2026-11-29): the «+ Uus teema» and
-        # «Lisa saabunud materjal» buttons are hidden rather than leading to a
-        # refusal. Lazy: one indexed read of the sync-control row, and only on a
-        # page that draws such a button for somebody who may write.
-        "native_creation_paused": SimpleLazyObject(_native_creation_paused),
-        # The verified Lovable register address, for a discreet link where a
-        # creation button would have been; empty unless the operator set an
-        # https:// address (never invented).
-        "lovable_register_url": _lovable_register_url(),
         # Whether to offer the Vastutaja controls. The `work.assign` capability,
         # which both lawyer roles hold by default; `assign_matter` refuses the
         # change for anybody it is withdrawn from (docs/adr/0145 §3).
@@ -138,17 +128,6 @@ def application(request: HttpRequest) -> dict[str, Any]:
         # a page that names somebody this way, none on any other.
         "colleagues": SimpleLazyObject(lambda: list(department_workers())),
     }
-
-
-def _native_creation_paused() -> bool:
-    from app.matters.creation_authority import native_creation_paused
-
-    return native_creation_paused()
-
-
-def _lovable_register_url() -> str:
-    url = str(getattr(settings, "LOVABLE_REGISTER_URL", "") or "")
-    return url if url.startswith("https://") else ""
 
 
 def _show_monitooring(request: HttpRequest) -> bool:

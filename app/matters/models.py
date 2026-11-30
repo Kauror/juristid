@@ -9,6 +9,7 @@ so that archive rows never have to invent a stage, an owner or a date
 
 from __future__ import annotations
 
+import re
 from datetime import date
 from typing import Any, cast
 
@@ -136,6 +137,49 @@ class MatterReferenceSequence(models.Model):
         return f"{self.year}: {self.last_number}"
 
 
+class NativeMatterReferenceSequence(models.Model):
+    """Per-year counter behind Juristid's own ``J-YYYY-NNN`` reference (docs/adr/0241).
+
+    While Lovable numbers the register, a Teema created here takes its number
+    from this sequence and never from `MatterReferenceSequence`, which holds
+    Lovable's ``YYYY_N`` and is pushed forward by every number Lovable gives
+    (`reserve_matter_reference`). Two counters, two namespaces: a native
+    creation cannot take, advance or block Lovable's next number
+    (owner's decision of 2026-11-30). Allocated by
+    ``app.matters.services.allocate_native_reference`` under a row lock.
+    """
+
+    year = models.PositiveSmallIntegerField(primary_key=True, verbose_name="aasta")
+    last_number = models.PositiveIntegerField(default=0, verbose_name="viimane number")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Juristide viitenumbrite jada"
+        verbose_name_plural = "Juristide viitenumbrite jadad"
+        ordering = ["-year"]
+
+    def __str__(self) -> str:
+        return f"J-{self.year}: {self.last_number}"
+
+
+#: Juristid's own reference, as it is written: «J-2026-001» (docs/adr/0241).
+NATIVE_REFERENCE_PREFIX = "J"
+#: How a native reference is read back: ``J-2026-001``, ``J-2026-1``,
+#: ``j 2026 1``, ``J_2026_001``, ``J2026-001``. The leading ``J`` is required —
+#: without it the words are Lovable's ``YYYY_N`` and mean another record.
+_NATIVE_REFERENCE = re.compile(r"^[Jj][-_ ]?(\d{4})[-_ /](\d{1,9})$")
+
+
+def native_reference_label(year: int, number: int) -> str:
+    """«J-2026-001»: the prefix, the year and the number to three digits.
+
+    Distinct from ``YYYY_N`` at a glance and to every reader of it — hyphens,
+    not an underscore, and a letter first, so neither `Matter.parse_reference`
+    nor Lovable's ``YYYY_N`` pattern can read it as a Lovable number.
+    """
+    return f"{NATIVE_REFERENCE_PREFIX}-{year}-{number:03d}"
+
+
 class Matter(BaseModel):
     # -- human identity ----------------------------------------------------
     reference_year = models.PositiveSmallIntegerField(
@@ -143,6 +187,22 @@ class Matter(BaseModel):
     )
     reference_number = models.PositiveIntegerField(
         null=True, blank=True, verbose_name="viite number"
+    )
+    #: **Juristid's own namespace** (docs/adr/0241, owner's decision of
+    #: 2026-11-30). A Teema created here while Lovable numbers the register
+    #: carries its reference in these two columns — shown «J-2026-001» — and
+    #: none in ``reference_year``/``reference_number``, which stay Lovable's
+    #: ``YYYY_N`` (and the register's before it). Kept in separate columns on
+    #: purpose: every reader of Lovable's identity (the night's
+    #: ``REFERENCE_TAKEN``, the identity map, the parity oracle, OneNote and
+    #: Postipoiss matching) reads the ``YYYY_N`` pair and cannot mistake a native
+    #: Teema for a Lovable one, and code that knows nothing of this namespace
+    #: (the r101 rollback) sees a Teema without a ``YYYY_N`` reference.
+    native_reference_year = models.PositiveSmallIntegerField(
+        null=True, blank=True, verbose_name="Juristide viite aasta"
+    )
+    native_reference_number = models.PositiveIntegerField(
+        null=True, blank=True, verbose_name="Juristide viite number"
     )
 
     title = models.TextField(verbose_name="pealkiri")
@@ -485,6 +545,24 @@ class Matter(BaseModel):
                 ),
                 name="matters_reference_year_and_number_together",
             ),
+            models.UniqueConstraint(
+                fields=["native_reference_year", "native_reference_number"],
+                condition=models.Q(
+                    native_reference_year__isnull=False, native_reference_number__isnull=False
+                ),
+                name="matters_unique_native_reference",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        native_reference_year__isnull=True, native_reference_number__isnull=True
+                    )
+                    | models.Q(
+                        native_reference_year__isnull=False, native_reference_number__isnull=False
+                    )
+                ),
+                name="matters_native_reference_together",
+            ),
             models.CheckConstraint(
                 condition=~models.Q(title=""),
                 name="matters_title_required",
@@ -564,10 +642,49 @@ class Matter(BaseModel):
 
     @property
     def display_reference(self) -> str:
-        """The familiar ``YYYY_N`` label, derived rather than stored."""
-        if self.reference_year is None or self.reference_number is None:
-            return ""
-        return f"{self.reference_year}_{self.reference_number}"
+        """The familiar ``YYYY_N`` label, or Juristid's own «J-YYYY-NNN»; derived, never stored."""
+        if self.reference_year is not None and self.reference_number is not None:
+            return f"{self.reference_year}_{self.reference_number}"
+        if self.native_reference_year is not None and self.native_reference_number is not None:
+            return native_reference_label(self.native_reference_year, self.native_reference_number)
+        return ""
+
+    @property
+    def has_native_reference(self) -> bool:
+        """Whether this Teema is numbered in Juristid's own namespace (docs/adr/0241)."""
+        return self.native_reference_number is not None
+
+    @staticmethod
+    def parse_native_reference(value: str) -> tuple[int, int] | None:
+        """``J-2026-001`` (and its spellings, `_NATIVE_REFERENCE`) → ``(2026, 1)``."""
+        match = _NATIVE_REFERENCE.match(" ".join(str(value or "").split()))
+        if match is None:
+            return None
+        return int(match.group(1)), int(match.group(2))
+
+    @staticmethod
+    def reference_q(value: str, *, prefix: str = "") -> models.Q | None:
+        """The one record a typed reference names, in whichever namespace, or None.
+
+        ``2026_184``, ``2026-184`` and ``2026 184`` are Lovable's (and the
+        register's) ``YYYY_N``; ``J-2026-001`` is Juristid's own. The two never
+        answer for each other (docs/adr/0241).
+        """
+        candidate = " ".join(str(value or "").split())
+        native = Matter.parse_native_reference(candidate)
+        if native is not None:
+            return models.Q(
+                **{
+                    f"{prefix}native_reference_year": native[0],
+                    f"{prefix}native_reference_number": native[1],
+                }
+            )
+        parsed = Matter.parse_reference(candidate.replace("-", "_").replace(" ", "_"))
+        if parsed is None:
+            return None
+        return models.Q(
+            **{f"{prefix}reference_year": parsed[0], f"{prefix}reference_number": parsed[1]}
+        )
 
     @staticmethod
     def parse_reference(value: str) -> tuple[int, int] | None:

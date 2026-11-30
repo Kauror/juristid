@@ -24,11 +24,18 @@ WHOSE = ("minu", "koik")
 
 def _filters(source: Any) -> dict[str, str]:
     whose = str(source.get("kelle", "") or "")
+    from app.matters.models import Matter
+
     teema = str(source.get("teema", "") or "").strip()
     year, _, number = teema.partition("_")
-    # «2026_190», or the Teema's id: the Teema page links by id, so its own
-    # number stays on that page once (tests/test_identifier_free_ui.py).
-    known = (year.isdigit() and number.isdigit()) or _is_uuid(teema)
+    # «2026_190», «J-2026-001» (docs/adr/0241), or the Teema's id: the Teema
+    # page links by id, so its own number stays on that page once
+    # (tests/test_identifier_free_ui.py).
+    known = (
+        (year.isdigit() and number.isdigit())
+        or Matter.parse_native_reference(teema) is not None
+        or _is_uuid(teema)
+    )
     return {"kelle": whose if whose in WHOSE else "minu", "teema": teema if known else ""}
 
 
@@ -43,8 +50,12 @@ def _is_uuid(value: str) -> bool:
 def _rows(request: HttpRequest, chosen: dict[str, str]) -> Any:
     rows = watch.pending_for(request.user)
     if chosen["teema"]:
-        year, _, number = chosen["teema"].partition("_")
-        return rows.filter(matter__reference_year=int(year), matter__reference_number=int(number))
+        from app.matters.models import Matter
+
+        condition = Matter.reference_q(chosen["teema"], prefix="matter__")
+        if condition is None:  # the Teema's id
+            return rows.filter(matter_id=chosen["teema"])
+        return rows.filter(condition)
     if chosen["kelle"] == "minu":
         rows = rows.filter(matter__owner_id=request.user.pk)
     return rows
@@ -56,10 +67,10 @@ def _teema(request: HttpRequest, reference: str) -> Any:
     visible = Matter.objects.visible_to(request.user).filter(deleted_at__isnull=True)
     if _is_uuid(reference):
         return visible.filter(pk=reference).first()
-    year, _, number = reference.partition("_")
-    if not (year.isdigit() and number.isdigit()):
+    condition = Matter.reference_q(reference)
+    if condition is None:
         return None
-    return visible.filter(reference_year=int(year), reference_number=int(number)).first()
+    return visible.filter(condition).first()
 
 
 def waiting_count(user: Any, matter: Any) -> int:

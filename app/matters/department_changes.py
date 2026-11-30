@@ -845,14 +845,10 @@ def matter_filter_q(filters: ChangeFilters, prefix: str = "") -> Q:
         condition &= Q(**{f"{prefix}owner_id": uuid.UUID(filters.owner)})
     if filters.search:
         found = Q(**{f"{prefix}title__icontains": filters.search})
-        reference = Matter.parse_reference(filters.search)
+        # Either namespace (`Matter.reference_q`, docs/adr/0241).
+        reference = Matter.reference_q(filters.search, prefix=prefix)
         if reference is not None:
-            found |= Q(
-                **{
-                    f"{prefix}reference_year": reference[0],
-                    f"{prefix}reference_number": reference[1],
-                }
-            )
+            found |= reference
         condition &= found
     return condition
 

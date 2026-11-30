@@ -72,6 +72,7 @@ from app.matters.models import (
     MatterReferenceSequence,
     MatterStageEpisode,
     MatterWebsiteOverview,
+    NativeMatterReferenceSequence,
     TagAssignment,
 )
 from app.matters.position_sources import live_source_document_count
@@ -100,6 +101,23 @@ def allocate_matter_reference(year: int | None = None) -> tuple[int, int]:
     reference_year = year or timezone.localdate().year
     MatterReferenceSequence.objects.get_or_create(year=reference_year)
     sequence = MatterReferenceSequence.objects.select_for_update().get(pk=reference_year)
+    sequence.last_number += 1
+    sequence.save(update_fields=["last_number", "updated_at"])
+    return reference_year, sequence.last_number
+
+
+@transaction.atomic
+def allocate_native_reference(year: int | None = None) -> tuple[int, int]:
+    """Reserve the next «J-YYYY-NNN» reference in Juristid's own namespace (docs/adr/0241).
+
+    Its own counter (`NativeMatterReferenceSequence`), under the same kind of
+    row lock as `allocate_matter_reference`, and never Lovable's: nothing here
+    reads or writes `MatterReferenceSequence`. The partial unique constraint
+    ``matters_unique_native_reference`` is the backstop.
+    """
+    reference_year = year or timezone.localdate().year
+    NativeMatterReferenceSequence.objects.get_or_create(year=reference_year)
+    sequence = NativeMatterReferenceSequence.objects.select_for_update().get(pk=reference_year)
     sequence.last_number += 1
     sequence.save(update_fields=["last_number", "updated_at"])
     return reference_year, sequence.last_number
@@ -253,16 +271,20 @@ def create_matter(
             raise DomainError(INITIATIVE_HAS_NO_RECEIVED_DATE)
 
     year_number: tuple[int, int] | None = None
+    native_number: tuple[int, int] | None = None
     if assign_reference:
-        # **Not while Lovable numbers the Teemad** (docs/adr/0241): the next
-        # number here is the one Lovable gives its next topic. Refused before
-        # the sequence is touched, so a refusal advances nothing. A creation
-        # bringing its source's own number (`create_imported_matter`) never
-        # reaches this line.
-        from app.matters.creation_authority import refuse_native_creation
+        # **Whose namespace** (docs/adr/0241, owner 2026-11-30): while Lovable
+        # numbers the register its next ``YYYY_N`` is not ours to take, so the
+        # Teema is numbered «J-YYYY-NNN» from Juristid's own sequence, which
+        # never touches Lovable's. Otherwise (no Lovable register, or after
+        # final cutover) the familiar ``YYYY_N``. A creation bringing its
+        # source's own number (`create_imported_matter`) never reaches this line.
+        from app.matters.reference_namespace import lovable_numbers_the_register
 
-        refuse_native_creation()
-        year_number = allocate_matter_reference(reference_year)
+        if lovable_numbers_the_register():
+            native_number = allocate_native_reference(reference_year)
+        else:
+            year_number = allocate_matter_reference(reference_year)
 
     # Free text, not taxonomy. Trimmed and length-capped here so it cannot
     # arrive as whitespace or overflow the column, and deliberately *not*
@@ -305,7 +327,9 @@ def create_matter(
         data_class=data_class,
         reference_year=year_number[0] if year_number else None,
         reference_number=year_number[1] if year_number else None,
-        reporting_year=extra.pop("reporting_year", year_number[0] if year_number else None),
+        native_reference_year=native_number[0] if native_number else None,
+        native_reference_number=native_number[1] if native_number else None,
+        reporting_year=extra.pop("reporting_year", (year_number or native_number or (None,))[0]),
         **extra,
     )
     if policy_areas:
