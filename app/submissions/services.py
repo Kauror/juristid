@@ -737,6 +737,11 @@ def void_mistaken_registration(
     the opinion answered reads «vajab ülevaatamist» afterwards, as after a
     withdrawal (`response_deadlines.ended_deadlines`).
 
+    **A closed Matter may be corrected this way, as with a withdrawal**: no
+    open-Matter lock; the Matter stays closed, its stage, steps and deadlines
+    are untouched (owner decisions r103, FUNA-03 remainder: UI corrections of a
+    closed Teema are historical fixes; MCP stays strict).
+
     Decided on the locked rows in the order `withdraw_submission` takes. From
     `SENT` or `WITHDRAWN` (a withdrawn letter may also turn out never to have
     gone); a draft has no send to correct. Not reversible from the interface:
