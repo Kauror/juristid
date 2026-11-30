@@ -271,7 +271,7 @@ def test_concurrent_calls_of_one_connection_are_counted_exactly(fakes, settings)
 
 
 #: A research session as ChatGPT runs one: searches, fetches, the matter, its
-#: activity and documents, a list, the Lovable status — sixty calls in a row.
+#: activity and documents, a list, the commencements — sixty calls in a row.
 RESEARCH_SESSION = [
     ("search", {"query": "pakendiseadus"}),
     ("fetch", {"id": "doc:33333333-3333-4333-8333-333333333333"}),
@@ -281,7 +281,7 @@ RESEARCH_SESSION = [
     ("get_matter_documents", {"matter": "2026_225"}),
     ("list_matters", {}),
     ("get_upcoming_commencements", {}),
-    ("get_lovable_sync_status", {}),
+    ("search_records", {"query": "eelnõu", "page": 2}),
     ("search", {"query": "jäätmeseadus"}),
 ] * 6
 
