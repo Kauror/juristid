@@ -1776,12 +1776,30 @@ class MatterCreateForm(
         from the ordinary capture path — which is where synthetic fixtures and
         the seeding commands write it directly, as they always have
         (app/matters/services.py `set_matter_data_class`, docs/adr/0067).
+
+        **The one exception: the department head and a verified administrator**
+        (owner's decision of 2026-11-30, docs/adr/0241). The owner creates
+        explicitly classified test records, so the form built with
+        ``offer_test_data`` (`views._may_create_test_data`) has a «Testandmed»
+        box, unticked.
+        Nobody else's form has the field, so the forged POST above still
+        creates REAL work.
         """
+        if "is_test_data" in self.fields and getattr(self, "cleaned_data", {}).get("is_test_data"):
+            return MatterDataClass.TEST
         return MatterDataClass.REAL
 
-    def __init__(self, *args: Any, viewer: Any = None, **kwargs: Any) -> None:
+    def __init__(
+        self, *args: Any, viewer: Any = None, offer_test_data: bool = False, **kwargs: Any
+    ) -> None:
         super().__init__(*args, **kwargs)
         self.viewer = viewer
+        if offer_test_data:
+            self.fields["is_test_data"] = forms.BooleanField(
+                required=False,
+                label="Testandmed",
+                help_text="ei lähe päris aruandlusse ega statistikasse",
+            )
 
         # Nothing reads the senders before validation any more. They were read
         # here so that Adressaat could be answered from them and its shortlist

@@ -2561,10 +2561,23 @@ def organisation_choices(request: HttpRequest) -> HttpResponse:
 
 
 def _may_create_test_data(request: HttpRequest) -> bool:
-    """Whether `Uus teema` offers «Testandmed»: a verified administrator (docs/adr/0241)."""
-    from app.accounts import admin_session
+    """Whether `Uus teema` offers «Testandmed» (owner's decision of 2026-11-30, docs/adr/0241).
 
-    return admin_session.may_administer_accounts(request)
+    The owner works through the shared gate's personas, so the choice is the
+    department head's (`department.view_management`, the persona the owner uses for
+    the department's own work) and a verified administrator's. Never a
+    specialist's or a reader's: ADR 0067 took the box off the lawyers' daily
+    page because there it could only be ticked by mistake, and that stands.
+    Which records may be TEST is unchanged (`validate_test_classification`:
+    natively created only).
+    """
+    from app.accounts import admin_session
+    from app.accounts.enums import Capability
+    from app.core.authorization import has_capability
+
+    return has_capability(
+        request.user, Capability.VIEW_DEPARTMENT_MANAGEMENT
+    ) or admin_session.may_administer_accounts(request)
 
 
 @login_required
