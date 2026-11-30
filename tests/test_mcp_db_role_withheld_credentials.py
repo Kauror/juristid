@@ -193,3 +193,85 @@ def test_every_account_and_mcp_access_table_is_classified():
         "or READABLE_BY_DESIGN here, with the reason"
     )
     assert not set(READABLE_BY_DESIGN) & set(db_role.WITHHELD_TABLES)
+
+
+# -- the release order (SEC-08 release procedure, r104) ---------------------------------
+
+#: What `WITHHELD_TABLES` was in r102 and r103: the code production runs while
+#: the grants are narrowed, before this release's image starts `mcp`.
+PRE_FIX_WITHHELD = ("django_session",)
+
+
+def _role_as_the_pre_fix_command_made_it() -> tuple[str, str]:
+    """A role made by r103's `mcp_db_role --apply`: every table but django_session."""
+    role = f"juristid_mcp_t{secrets.token_hex(4)}"
+    password = secrets.token_urlsafe(24)
+    with connection.cursor() as cursor:
+        statements = db_role.role_sql(
+            role=role,
+            owner=connection.settings_dict["USER"],
+            database=connection.settings_dict["NAME"],
+            password_verifier=db_role.scram_verifier(password),
+            withheld=list(PRE_FIX_WITHHELD),
+        )
+        for statement in statements:
+            cursor.execute(statement)
+    return role, password
+
+
+def test_the_running_r103_code_accepts_the_narrowed_role(mcp_role, monkeypatch):
+    """Step 1 of the release: the grants are narrowed while r103 still runs `mcp`.
+    r103's E047 checks only django_session as withheld; the narrowed role (what
+    `apply.sql` leaves and what this release's command makes) passes it, so the
+    old `mcp` keeps starting and serving (its readers: the SEC-08 harness)."""
+    role, password = mcp_role
+    monkeypatch.setattr(db_role, "WITHHELD_TABLES", PRE_FIX_WITHHELD)
+    with _connect(role, password) as conn, conn.cursor() as cursor:
+        assert db_role.privilege_problems(cursor) == []
+
+
+def test_this_code_refuses_to_start_on_the_grants_r103_made():
+    """The reason for the order: this release's E047 names every one of the 11
+    while the role still has r103's grants, so `mcp` on the new image refuses to
+    start until the grants are narrowed (fail closed, never serve with them)."""
+    role, password = _role_as_the_pre_fix_command_made_it()
+    try:
+        with _connect(role, password) as conn, conn.cursor() as cursor:
+            problems = db_role.privilege_problems(cursor)
+        named = {table for table in SEC08_TABLES if any(f" {table}," in p for p in problems)}
+        assert named == set(SEC08_TABLES), problems
+        assert len(problems) == len(SEC08_TABLES)
+    finally:
+        _drop(role)
+
+
+def test_the_narrowed_role_is_still_select_only_and_read_only_by_default(mcp_role):
+    """The reader's two invariants (ADR 0185 §1, MCPSEC-03) hold after SEC-08."""
+    role, password = mcp_role
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+            "WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND ("
+            "has_table_privilege(%(r)s, c.oid, 'INSERT') OR "
+            "has_table_privilege(%(r)s, c.oid, 'UPDATE') OR "
+            "has_table_privilege(%(r)s, c.oid, 'DELETE') OR "
+            "has_table_privilege(%(r)s, c.oid, 'TRUNCATE') OR "
+            "has_table_privilege(%(r)s, c.oid, 'REFERENCES') OR "
+            "has_table_privilege(%(r)s, c.oid, 'TRIGGER'))",
+            {"r": role},
+        )
+        assert cursor.fetchone()[0] == 0
+        cursor.execute(
+            "SELECT count(*) FROM information_schema.column_privileges "
+            "WHERE grantee = %s AND privilege_type <> 'SELECT'",
+            [role],
+        )
+        assert cursor.fetchone()[0] == 0
+        cursor.execute("SELECT rolconfig FROM pg_roles WHERE rolname = %s", [role])
+        assert "default_transaction_read_only=on" in cursor.fetchone()[0]
+    with _connect(role, password) as conn, conn.cursor() as cursor:
+        cursor.execute("SHOW default_transaction_read_only")
+        assert cursor.fetchone()[0] == "on"
+        cursor.execute("SET default_transaction_read_only = off")
+        with pytest.raises(pg_errors.InsufficientPrivilege):
+            cursor.execute("UPDATE accounts_user SET last_login = NULL WHERE false")
