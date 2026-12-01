@@ -38,6 +38,7 @@ from app.workflow.enums import ActionKind, ActionStatus, DatePrecision, DateSema
 from app.workflow.models import NextAction
 from app.workflow.services import set_next_action
 from tests import factories
+from tests.marge import file_marge
 from tests.refusals import refused
 
 pytestmark = pytest.mark.django_db
@@ -518,14 +519,15 @@ def test_a_marge_writes_an_entry_and_leaves_the_current_step_alone(
     """
     action = _action(normal_matter, specialist)
 
-    response = _post(
-        signed_in,
-        "matters:add_note",
-        normal_matter,
-        {"title": "Ministeerium helistas.", "occurred_on": "19.09.2026"},
+    # INV-04: the `Märge` through its form and use case (tests/marge.py) — the
+    # route that took it had no page and is gone.
+    filed = file_marge(
+        matter=normal_matter,
+        author=specialist,
+        data={"title": "Ministeerium helistas.", "occurred_on": "19.09.2026"},
     )
 
-    assert response.status_code == 200
+    assert filed.stored, filed.errors or filed.error
     assert MatterProceduralDevelopment.objects.filter(matter=normal_matter).count() == 1
     assert not Entry.objects.filter(matter=normal_matter).exists()
     action.refresh_from_db()
@@ -660,23 +662,27 @@ def test_a_work_victory_is_confirmed_and_closes_nothing(signed_in, normal_matter
 
 
 def test_closing_writes_a_closure_and_fabricates_nothing(signed_in, normal_matter, specialist):
-    """Closing is a `Hetkeseis` since docs/adr/0131 §10: «Rohkem ei tegele»."""
+    """Closing is a `Hetkeseis` since docs/adr/0131 §10: «Rohkem ei tegele».
+
+    Through the header's `Hetkeseis` (`update_field`), the real door for a
+    stage that closes the file (INV-04: `add_note` is gone).
+    """
     from app.matters.closure_work import live_work_at_closure
+    from app.matters.services import matter_field_revision
     from app.workflow.models import StageVocabulary
 
     action = _action(normal_matter, specialist)
 
-    response = _post(
-        signed_in,
-        "matters:add_note",
-        normal_matter,
+    response = signed_in.post(
+        reverse("matters:update_field", kwargs={"pk": normal_matter.pk, "field": "stage"}),
         {
-            "title": "Menetlus lõppes.",
             "stage": str(StageVocabulary.objects.get(key="monitoring_stopped").pk),
+            "revision": matter_field_revision(normal_matter, "stage"),
             # The open step ends with the closure; the person confirms it (ADR 0152).
             # Bound to that work: the digest its warning names (docs/adr/0152 §7).
             "confirm_follow_up_closure": live_work_at_closure(normal_matter).digest,
         },
+        headers={"HX-Request": "true"},
     )
 
     assert response.status_code == 200
@@ -794,13 +800,16 @@ def test_a_current_action_result_carries_its_files_and_they_belong_to_the_entry(
         assert link.document.current_version is not None
 
 
-def test_a_marge_carries_its_own_files(signed_in, normal_matter):
-    _post(
-        signed_in,
-        "matters:add_note",
-        normal_matter,
-        {"title": "Ministeerium helistas.", "occurred_on": "19.09.2026"},
-        files=[_pdf("teade.pdf")],
+def test_a_marge_carries_its_own_files(normal_matter, specialist):
+    # INV-04: through the `Märge`'s form and use case (tests/marge.py).
+    file_marge(
+        matter=normal_matter,
+        author=specialist,
+        data={
+            "title": "Ministeerium helistas.",
+            "occurred_on": "19.09.2026",
+            "attachments": [_pdf("teade.pdf")],
+        },
     )
 
     record = MatterProceduralDevelopment.objects.get(matter=normal_matter)
@@ -909,13 +918,16 @@ def test_two_facts_seconds_apart_with_the_same_filename_keep_their_own_file(
     )
 
 
-def test_two_files_with_the_same_name_on_one_fact_are_two_documents(signed_in, normal_matter):
-    _post(
-        signed_in,
-        "matters:add_note",
-        normal_matter,
-        {"title": "Kaks faili.", "occurred_on": "19.09.2026"},
-        files=[_pdf("sama.pdf", b"%PDF-1.4 a"), _pdf("sama.pdf", b"%PDF-1.4 b")],
+def test_two_files_with_the_same_name_on_one_fact_are_two_documents(normal_matter, specialist):
+    # INV-04: through the `Märge`'s form and use case (tests/marge.py).
+    file_marge(
+        matter=normal_matter,
+        author=specialist,
+        data={
+            "title": "Kaks faili.",
+            "occurred_on": "19.09.2026",
+            "attachments": [_pdf("sama.pdf", b"%PDF-1.4 a"), _pdf("sama.pdf", b"%PDF-1.4 b")],
+        },
     )
 
     record = MatterProceduralDevelopment.objects.get(matter=normal_matter)
@@ -1152,12 +1164,9 @@ def _close_elsewhere(matter, actor):
 #: Every `LISA TEEMALE` operation, as (route, payload, what it would have
 #: written). `Lõpeta teema` is deliberately absent: closing is the act, and
 #: `close_matter` answers a second attempt itself (tests/test_lopeta_teema.py).
+#: `+ Märge` left with its route (INV-04); its refusal is asserted on its use
+#: case in `test_a_stale_marge_is_refused_by_its_use_case` below.
 STALE_WORKSPACE_WRITES = [
-    (
-        "matters:add_note",
-        {"body": "<p>Ministeerium helistas pärast sulgemist.</p>"},
-        lambda m: Entry.objects.filter(matter=m).count(),
-    ),
     (
         "matters:add_engagement_compact",
         {"kind": "SURVEY", "audience": "Liikmed", "response_count": ""},
@@ -1203,6 +1212,22 @@ def test_a_stale_add_form_writes_nothing_to_a_closed_matter(
     assert probe(normal_matter) == before
 
 
+def test_a_stale_marge_is_refused_by_its_use_case(specialist, normal_matter):
+    """B and C for `+ Märge`, whose route went with INV-04: the use case refuses
+    a closed Matter with the closed-Matter sentence and writes nothing."""
+    _close_elsewhere(normal_matter, specialist)
+
+    filed = file_marge(
+        matter=normal_matter,
+        author=specialist,
+        data={"title": "Ministeerium helistas pärast sulgemist."},
+    )
+
+    assert not filed.stored
+    assert filed.error == CLOSED_MATTER_REFUSAL
+    assert not MatterProceduralDevelopment.objects.filter(matter=normal_matter).exists()
+
+
 def test_a_stale_add_form_with_a_file_leaves_no_partial_evidence(
     signed_in, specialist, normal_matter
 ):
@@ -1211,19 +1236,23 @@ def test_a_stale_add_form_with_a_file_leaves_no_partial_evidence(
     A `Document` and a `DocumentVersion` written beside a refused fact would be
     the worst of both: a file on a closed Matter supporting nothing, and an
     integrity report that cannot say what it was for.
+
+    Through `+ Kaasamine` (`add_engagement_compact`), a real add form that
+    carries files; it was the retired `add_note` until INV-04.
     """
     _close_elsewhere(normal_matter, specialist)
 
     response = _post(
         signed_in,
-        "matters:add_note",
+        "matters:add_engagement_compact",
         normal_matter,
-        {"body": "<p>Hiline märge.</p>"},
+        {"audience": "Liikmed"},
         files=[_pdf("hiline.pdf")],
     )
 
     assert response.status_code == 400
     assert Entry.objects.filter(matter=normal_matter).count() == 0
+    assert MatterEngagement.objects.filter(matter=normal_matter).count() == 0
     assert Document.objects.filter(matter=normal_matter).count() == 0
     assert DocumentLink.objects.count() == 0
 
@@ -1275,14 +1304,20 @@ def test_a_reopened_matter_accepts_writes_again(signed_in, specialist, normal_ma
     reopen_matter(matter=normal_matter, actor=specialist, reason="Töö jätkub")
     normal_matter.refresh_from_db()
 
+    # INV-04: a real route answers the reopened file (`add_note` is gone), and
+    # the `Märge`'s own use case accepts it too.
     response = _post(
-        signed_in,
-        "matters:add_note",
-        normal_matter,
-        {"title": "Jätkame.", "occurred_on": "19.09.2026"},
+        signed_in, "matters:add_engagement_compact", normal_matter, {"audience": "Liikmed"}
     )
 
     assert response.status_code == 200, response.status_code
+    assert MatterEngagement.objects.filter(matter=normal_matter).count() == 1
+    filed = file_marge(
+        matter=normal_matter,
+        author=specialist,
+        data={"title": "Jätkame.", "occurred_on": "19.09.2026"},
+    )
+    assert filed.stored, filed.errors or filed.error
     assert MatterProceduralDevelopment.objects.filter(matter=normal_matter).count() == 1
 
 

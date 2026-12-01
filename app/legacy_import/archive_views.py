@@ -149,6 +149,7 @@ def _visible_matter_ids(user: Any, matter_ids: Any) -> set[Any]:
 # ---------------------------------------------------------------------------
 
 
+@require_safe
 @login_required
 def archive_browse(request: HttpRequest) -> HttpResponse:
     """Search and filter the held archive."""
@@ -222,6 +223,7 @@ def _years(user: Any) -> list[int]:
     )
 
 
+@require_safe
 @login_required
 def archive_detail(request: HttpRequest, pk: Any) -> HttpResponse:
     """One letter: where it was found, what is known, what it is tied to."""

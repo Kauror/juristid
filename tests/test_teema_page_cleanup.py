@@ -6,7 +6,8 @@ The owner's feedback of 2026-09-27, six changes that read as one pass:
    case behind it, nothing is inferred in its place, and a phase an older row
    stores is still read and still corrected (docs/adr/0105, amended). Its
    panel is gone too — `Tavaline` left `+ Lisa` on 2026-10-07
-   (docs/adr/0143) — so `add_note` is asserted directly;
+   (docs/adr/0143) — so its form and use case are asserted directly
+   (`tests.marge`; the `add_note` route itself is gone, INV-04);
 2. **`Kuupäev` is the width of a date** under `+ Arvamus / tagasiside`
    (`.cx-f--solo`; the width itself is measured in the browser lane,
    `e2e/test_teema_page_cleanup.py`);
@@ -48,6 +49,7 @@ from app.matters.timeline import matter_timeline
 from app.workflow.enums import ActionStatus
 from app.workflow.models import NextAction
 from tests import factories
+from tests.marge import file_marge
 
 pytestmark = pytest.mark.django_db
 
@@ -59,10 +61,6 @@ pytestmark = pytest.mark.django_db
 
 def _teema(matter) -> str:
     return reverse("matters:matter_detail", kwargs={"pk": matter.pk})
-
-
-def _add_note(matter) -> str:
-    return reverse("matters:add_note", kwargs={"pk": matter.pk})
 
 
 def _stage(key: str):
@@ -118,12 +116,13 @@ def test_the_marge_form_declares_no_phase_field(procedure_matter):
 
 def test_a_crafted_phase_on_the_marge_route_places_nothing(signed_in, procedure_matter):
     """A4. The name a crafted request would send, on a file with that phase."""
-    response = signed_in.post(
-        _add_note(procedure_matter),
-        {"title": "Ministeerium saatis uue versiooni", "process_phase": PHASE_KOOSKOLASTUS},
+    filed = file_marge(
+        matter=procedure_matter,
+        author=procedure_matter.owner,
+        data={"title": "Ministeerium saatis uue versiooni", "process_phase": PHASE_KOOSKOLASTUS},
     )
 
-    assert response.status_code == 200
+    assert filed.stored, filed.errors or filed.error
     development = MatterProceduralDevelopment.objects.get(matter=procedure_matter)
     assert development.process_phase == ""
 
@@ -143,7 +142,11 @@ def test_the_marge_use_case_has_no_phase_parameter(procedure_matter, specialist)
 
 def test_a_title_only_marge_saves_with_no_phase(signed_in, procedure_matter):
     """A5."""
-    signed_in.post(_add_note(procedure_matter), {"title": "Rääkisin ministeeriumiga"})
+    file_marge(
+        matter=procedure_matter,
+        author=procedure_matter.owner,
+        data={"title": "Rääkisin ministeeriumiga"},
+    )
 
     development = MatterProceduralDevelopment.objects.get(matter=procedure_matter)
     assert development.title == "Rääkisin ministeeriumiga"
@@ -152,9 +155,10 @@ def test_a_title_only_marge_saves_with_no_phase(signed_in, procedure_matter):
 
 def test_a_file_only_marge_saves_with_no_phase(signed_in, procedure_matter, evidence_root):
     """A6."""
-    signed_in.post(
-        _add_note(procedure_matter),
-        {"attachments": [_pdf("ministeeriumi_kiri.pdf")]},
+    file_marge(
+        matter=procedure_matter,
+        author=procedure_matter.owner,
+        data={"attachments": [_pdf("ministeeriumi_kiri.pdf")]},
     )
 
     development = MatterProceduralDevelopment.objects.get(matter=procedure_matter)
@@ -171,7 +175,11 @@ def test_a_stage_only_marge_moves_the_stage_and_places_no_phase(signed_in, proce
     one pre-selection away from recording it. The node is `Praegu` because the
     stage says so, and no recorded phase exists anywhere.
     """
-    signed_in.post(_add_note(procedure_matter), {"stage": str(_stage("government").pk)})
+    file_marge(
+        matter=procedure_matter,
+        author=procedure_matter.owner,
+        data={"stage": str(_stage("government").pk)},
+    )
 
     procedure_matter.refresh_from_db()
     assert procedure_matter.stage.key == "government"
@@ -186,9 +194,10 @@ def test_a_next_step_only_marge_sets_the_step_and_places_no_phase(signed_in, pro
     Since docs/adr/0124 the step is the activity itself, dated ahead and ticked.
     """
     ahead = timezone.localdate() + timedelta(days=5)
-    signed_in.post(
-        _add_note(procedure_matter),
-        {
+    file_marge(
+        matter=procedure_matter,
+        author=procedure_matter.owner,
+        data={
             "title": "Vaatan uue versiooni üle",
             "occurred_on": f"{ahead.day}.{ahead.month}.{ahead.year}",
             "as_next_step": "on",
@@ -235,7 +244,11 @@ def test_correcting_a_marge_with_no_phase_offers_none_and_places_none(signed_in,
     The correction form used to open an unplaced row on the phase `Hetkeseis`
     proposed, so correcting the *title* of a new `Märge` would have filed it.
     """
-    signed_in.post(_add_note(procedure_matter), {"title": "Ministeerium saatis"})
+    file_marge(
+        matter=procedure_matter,
+        author=procedure_matter.owner,
+        data={"title": "Ministeerium saatis"},
+    )
     development = MatterProceduralDevelopment.objects.get(matter=procedure_matter)
 
     form = ProceduralDevelopmentEditForm(

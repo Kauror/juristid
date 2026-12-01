@@ -145,6 +145,7 @@ NIGHTLY_STEP_LABELS = {
     "riigikogu": "Riigikogu kontroll",
     "register-sweep": "Uute eelnõude otsing",
     "government-agenda": "Valitsuse päevakord",
+    "ecb-fx": "EKP vahetuskurss (AI kasutus)",
 }
 NIGHTLY_OUTCOME_LABELS = {
     "SUCCEEDED": "Õnnestus",

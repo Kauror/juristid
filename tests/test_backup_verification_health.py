@@ -1043,6 +1043,28 @@ def test_record_leaves_a_proof_the_synchronisation_reads(tmp_path: Path, monkeyp
     assert REAL_BACKUP_PROOF(f"sets/{stamp}", started, set_dir=str(set_dir)) == "PROOF_MISSING"
 
 
+def test_a_proof_recorded_while_partial_names_the_set_the_rename_makes(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Regression: r104 G5 — `juristid-backup.sh` verifies `<stamp>.partial` and seals
+    it by renaming it to `<stamp>`. The proof it records there travels with the rename,
+    so it names `<stamp>`: a proof saying `<stamp>.partial` would be refused as
+    PROOF_OTHER_SET by every reader of the sealed set."""
+    from app.legacy_import import lovable_sync
+
+    taken = datetime.now(UTC).replace(microsecond=0) - timedelta(minutes=1)
+    stamp = taken.strftime("%Y%m%dT%H%M%SZ")
+    partial = _seal(_backup_root(tmp_path), stamp=f"{stamp}.partial")
+    result = run(VERIFY, "--set", str(partial), "--level", "1", "--record")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert _proof(partial, 1)["set"] == stamp
+
+    sealed = partial.rename(partial.with_name(stamp))
+    monkeypatch.setattr(lovable_sync, "BACKUP_PROOF_LEVEL", 1)
+    started = datetime.now(UTC) + timedelta(minutes=1)
+    assert REAL_BACKUP_PROOF(f"sets/{stamp}", started, set_dir=str(sealed)) == ""
+
+
 def test_no_proof_without_record_or_after_a_failure(tmp_path: Path) -> None:
     """Regression: DR-05 — nothing is written unless asked, and never by a
     verification that failed."""

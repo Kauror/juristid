@@ -240,6 +240,65 @@ prints what would be affected and per-month token aggregates to keep. Prices, ex
 `AiLedgerGap` are never candidates, and security audit evidence is a different system. Growth ≈ 4–11 thousand
 attempt rows a year (a few MB). Deletion needs the owner's decision and a reviewed, separate step.
 
+## Amendment 30.11.2026 (r104) — the ECB rate is fetched nightly (owner decision J-12, option C)
+
+**Decision.** The owner approved automatic retrieval of the ECB USD reference rate as a **narrow,
+named exception** to the rule that production gains no new scheduled outbound integrations
+(`_worklogs/r103/OWNER-DECISIONS.md` J-12; audit r99 INTB-04). The exception covers exactly this and
+nothing else: one host (`www.ecb.europa.eu`), two fixed public files, one currency (USD), once a
+night, writing only `AiFxRate` through `prices.add_rate`. Another source, currency, provider or
+cadence needs its own decision. Owner decision 1 above («enter verified prices and a rate») is
+narrowed accordingly: prices are still entered by a person; the USD rate is now also entered by
+this step, from the ECB's own file, and a person can still enter one (`set_ai_price`).
+
+**What it does** (`app/ai_usage/ecb.py`, `manage.py fetch_ecb_rates`):
+
+* reads `https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml`; when a weekday lies
+  between the newest stored USD rate and the file's date (a publication may have been missed), also
+  `eurofxref-hist-90d.xml`, and stores every published date after the newest stored one, at most
+  90 days back (`CATCH_UP_DAYS`). If that file cannot be read, **nothing** is stored, so no newer
+  rate hides a hole (the next night tries again). Dates the ECB did not publish (weekends, TARGET
+  holidays) are not errors and are never filled: a day keeps using the newest rate on or before it,
+  as before;
+* stores the figure **as published**: the ECB's `<Cube currency='USD' rate='1.0957'/>` is «1 EUR =
+  1.0957 USD», which is exactly `AiFxRate.per_eur` / `set_ai_price --fx-per-eur` («units of the
+  currency per 1 EUR»; a USD cost is converted as `usd / per_eur`). Never inverted, rounded or
+  relabelled;
+* stores the file's own `Cube time` as `on_date` (the publication day), never the day of the run;
+  the file's URL is the row's `source`;
+* is **insert-only and idempotent**: a stored date with the same value is a no-op; a stored date
+  with a different value is refused, nothing is modified, and the run says so (CONFLICT);
+* reads **strictly**: the ECB's two namespaces, one `Cube` of dated `Cube`s, ISO dates, exactly one
+  USD rate per date, a plain decimal of at most six places within 0.5–2.5, no date after today, no
+  step of more than 10 % from the neighbouring (or newest stored) rate, the two files agreeing on a
+  shared date, no DTD; one bad date refuses the whole answer (MALFORMED) and nothing is stored;
+* is **bounded**: through the register watch's door (`sources.http.get_fixed`: the caller's own
+  fixed URL list, https, no redirects, the whole-call watchdog), 30 s per call, 64 KB for the daily
+  and 1 MB for the 90-day file, inside the nightly step's 8-minute budget (ADR 0231).
+
+**Schedule and failure semantics.** It is the nightly cycle's sixth step, `ecb-fx` (ADR 0229), in
+**its own lane** beside the registers and agenda lanes after Lovable (not before 01:00 Tallinn),
+under the cycle's locks and `nightly_bounded`; finish-by 2 h, budget 8 min. It has no hard need and
+nothing needs it: a failure cannot stop or delay Lovable, the backup, the register watch, Riigikogu,
+the sweep or the agenda. Its verdict is its own (`nightly_outcome._ecb_fx`, from the command's
+`OUTCOME-JSON` line): new rates SUCCEEDED; none published since (weekend, holiday)
+SUCCEEDED_NO_NEW; a refused conflicting value PARTIAL; source unavailable or answer refused FAILED
+(nothing stored); switched off SKIPPED_DELIBERATE. A FAILED/PARTIAL step is a problem of that night
+like any other step's (the night's row, `production_status`, the daily monitor); the five-day
+staleness rule (`STALE_RATE_DAYS = 5`) is **unchanged**, so a run of failures turns estimates
+«ligikaudu» visibly and never invents or carries a rate forward. Haldus → AI kasutus → «Arvestuse
+seis» shows the last attempt (nightly or manual) and its reason.
+
+**Switch.** `JURISTID_AI_FX_FETCH` (`settings.AI_FX_FETCH`): on by default in production (nothing to
+set), off in the suite, CI and recovery rehearsals. Off: no fetch, the step is «skipped on purpose».
+
+**Installation.** The application side ships in the release; the cycle step needs the host script
+`scripts/deploy/juristid-nightly-cycle.sh` from the same commit, installed by the release kit. Until
+then the application does not count `ecb-fx` as missing (`nightly_outcome.NEW_STEPS`: a night
+before the step's first record does not expect it). Egress: the step runs in `juristid-main-web`,
+which is on the `internal` bridge network (not `internal: true`) and already reaches the registers;
+no network or firewall change.
+
 ## Related records (r98)
 
 0237 nightly history and freshness · 0238 Lovable parity · 0239 document processing and OneNote · 0240 backup

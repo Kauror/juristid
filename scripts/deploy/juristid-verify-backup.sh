@@ -361,6 +361,13 @@ record_proof() {
     return 0
   fi
   name="$(basename -- "$SET_DIR")"
+  # r104 G5: `juristid-backup.sh` verifies the set while it is still
+  # `<stamp>.partial` and seals it by renaming it to `<stamp>`; the proof then
+  # travels with that rename and must name the set the rename makes, which is
+  # what `lovable_sync.backup_proof_problem` compares (`set=`). A `.partial`
+  # that is never renamed (a later failure, a crash) is not a set, and no
+  # reader takes one, so the proof inside it names nothing anyone will use.
+  name="${name%.partial}"
   sha="$(sed -n 's/^\([0-9a-f]\{64\}\) [ *]database\.dump$/\1/p' "$SET_DIR/SHA256SUMS" | head -n 1)"
   [ -n "$sha" ] || die "SHA256SUMS names no database.dump checksum; no proof recorded."
   tmp="$SET_DIR/.VERIFIED-L$level.$$"

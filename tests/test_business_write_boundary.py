@@ -281,38 +281,11 @@ WRITE_ROUTES: tuple[WriteRoute, ...] = (
             w["action"].__class__.objects.values_list("status", flat=True).get(pk=w["action"].pk),
         ),
     ),
-    # `+ Märge` — one dated `MatterProceduralDevelopment`, and up to three other
-    # canonical writes riding with it: the files, the `Hetkeseis` and the next
-    # step. The payload names all of them on purpose, because what must not
-    # happen is not «a note appears» but «a forbidden actor moves the file's
-    # stage and assigns somebody work» (docs/adr/0091 §5).
-    #
-    # This entry absorbed `matters:add_development`, which was the same three
-    # writes behind a second chip and is not a route any more: `+ Menetluse
-    # areng` is retired as a user-facing concept and its ordinary function is
-    # this one (docs/adr/0097 §6).
-    #
-    # The probe is the triple, so a refusal that let *any* of the three through
-    # fails rather than passing on the one it happened to check.
-    WriteRoute(
-        name="matters:add_note",
-        label="Märkme lisamine",
-        request=lambda w: (
-            {"pk": w["matter"].pk},
-            {
-                "title": "Loata salvestatud märge.",
-                "occurred_on": format_estonian_date(timezone.localdate()),
-                "stage": str(w["stage"].pk),
-                "next_text": "Loata määratud järgmine tegevus",
-                "next_date": format_estonian_date(timezone.localdate() + timedelta(days=4)),
-            },
-        ),
-        probe=lambda w: (
-            w["matter"].procedural_developments.count(),
-            w["matter"].__class__.objects.values_list("stage_id", flat=True).get(pk=w["matter"].pk),
-            w["matter"].next_actions.count(),
-        ),
-    ),
+    # `+ Märge` (`matters:add_note`) was here until INV-04 removed the route:
+    # no page had posted to it since 2026-10-07. Its rules are asserted on
+    # `MatterProgressForm` and `workspace.add_procedural_development`
+    # (tests/marge.py); a POST to its old address resolves to nothing
+    # (tests/test_hidden_write_routes.py).
     # Correcting an entry that is already filed. In the matrix and not in
     # `CLASSIFIED_ELSEWHERE`, because it is an ordinary business write on
     # business content — the only thing unusual about it is that a *closed*

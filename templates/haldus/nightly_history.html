@@ -33,6 +33,8 @@
                 {% if step.record %}
                   {% if step.problem %}<span class="statechip statechip--problem">{{ step.record.outcome }}</span>{% elif step.record.outcome == "SKIPPED_DELIBERATE" %}<span class="statechip">{{ step.record.outcome }}</span>{% else %}<span class="statechip statechip--ok">{{ step.record.outcome }}</span>{% endif %}
                   <br><span class="regwatch__meta">{% if step.record.seconds is not None %}{{ step.record.seconds }} s{% endif %}{% if step.record.reason %} · {{ step.record.reason }}{% endif %}</span>
+                {% elif not step.expected %}
+                  <span class="regwatch__meta">Samm pole veel paigaldatud</span>
                 {% elif step.missing %}
                   <span class="statechip statechip--problem">Kirje puudub</span><br><span class="regwatch__meta">oodati {{ step.expected_by|date:"H:i" }}</span>
                 {% elif night.state == "missing" %}

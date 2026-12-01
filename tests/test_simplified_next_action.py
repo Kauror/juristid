@@ -37,6 +37,7 @@ from app.workflow.enums import ActionKind, ActionStatus, DatePrecision, DateSema
 from app.workflow.models import NextAction
 from app.workflow.services import current_next_action, set_next_action
 from tests import factories
+from tests.marge import file_marge
 
 pytestmark = pytest.mark.django_db
 
@@ -85,12 +86,15 @@ def _set_step(client, matter, *, text="", target_date="", **extra):
     )
 
 
-def _marge(client, matter, title):
-    """`+ Märge` — something happened, and the open step is not part of it."""
-    return client.post(
-        reverse("matters:add_note", kwargs={"pk": matter.pk}),
-        {"title": title, "occurred_on": format_estonian_date(timezone.localdate())},
-        headers={"HX-Request": "true"},
+def _marge(author, matter, title):
+    """`+ Märge` — something happened, and the open step is not part of it.
+
+    Through its form and use case: the route `add_note` is gone (INV-04).
+    """
+    return file_marge(
+        matter=matter,
+        author=author,
+        data={"title": title, "occurred_on": format_estonian_date(timezone.localdate())},
     )
 
 
@@ -116,8 +120,8 @@ def test_a_body_alone_writes_an_entry_and_leaves_the_current_step_alone(
         actor=specialist,
     )
 
-    response = _marge(signed_in, normal_matter, "Ministeerium lubas uue versiooni.")
-    assert response.status_code == 200, response.content.decode()[:2000]
+    filed = _marge(specialist, normal_matter, "Ministeerium lubas uue versiooni.")
+    assert filed.stored, filed.errors or filed.error
 
     existing.refresh_from_db()
     assert existing.status == ActionStatus.OPEN
@@ -193,18 +197,19 @@ def test_closing_the_matter_still_works_with_neither_box(signed_in, normal_matte
         actor=specialist,
     )
 
-    response = signed_in.post(
-        reverse("matters:add_note", kwargs={"pk": normal_matter.pk}),
-        {
+    # Through the panel's form and use case; the route `add_note` is gone (INV-04).
+    filed = file_marge(
+        matter=normal_matter,
+        author=specialist,
+        data={
             "title": "Menetlus lõppes.",
             "stage": str(StageVocabulary.objects.get(key="in_force").pk),
             # The step ends with the closure; the person confirms it (ADR 0152).
             # Bound to that work: the digest its warning names (docs/adr/0152 §7).
             "confirm_follow_up_closure": live_work_at_closure(normal_matter).digest,
         },
-        HTTP_HX_REQUEST="true",
     )
-    assert response.status_code == 200, response.content.decode()[:2000]
+    assert filed.stored, filed.errors or filed.error
 
     normal_matter.refresh_from_db()
     assert not normal_matter.is_open

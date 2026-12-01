@@ -12,7 +12,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import render
 from django.urls import reverse
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_safe
 
 from app.core.decorators import business_write_required
 from app.core.errors import DomainError
@@ -231,6 +231,7 @@ def _home_source(teema: Any) -> str:
     return str(home) if home else ""
 
 
+@require_safe
 @login_required
 def review(request: HttpRequest) -> HttpResponse:
     """Monitooring → «Registrite dokumendid»: every Teema's waiting documents (ADR 0219).

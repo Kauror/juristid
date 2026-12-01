@@ -160,7 +160,7 @@ runs in the same window as §2, one batch at a time, never in one sweep. Order o
 4. **Every tenth of the rest**, as a sample. A sampled failure widens the sample; it never ends it.
 
 At most 10 sets per window, `--level 2`, no `--record` (the marker `VERIFIED-L2` is written only by
-the nightly script, so an old set's missing marker stays honest: «verified on <date> by the operator»
+the run that took the set — `juristid-backup.sh` from r104 (G5), and the `--record` lanes before — so an old set's missing marker stays honest: «verified on <date> by the operator»
 goes in the operator report, not in the set). Stop on the first failure and report it; do not repair
 a set in place. The result is a list of «verified», «failed» and «not verified (history)», which the
 owner may accept as is.

@@ -18,7 +18,12 @@ The sources are the steps' own ledgers:
   (``reported``);
 * ``riigikogu`` — `StageRun` (docs/adr/0224 §5), one row per stage of the cycle
   that began since the step started; the ANALYSIS stage is off under its own
-  authorisation (docs/adr/0227) and never decides the outcome.
+  authorisation (docs/adr/0227) and never decides the outcome;
+* ``ecb-fx`` — the ECB USD reference rate (`app.ai_usage.ecb`, ADR 0236 amendment
+  30.11.2026): no run ledger either; `fetch_ecb_rates --outcome-json` ends with one
+  machine line (``reported``). Source unavailable or answer refused = FAILED (nothing
+  stored); a stored rate that differs from the ECB's = PARTIAL (refused, never
+  rewritten); no new publication (weekend, holiday) = SUCCEEDED_NO_NEW.
 
 Outcomes: SUCCEEDED, SUCCEEDED_NO_NEW, PARTIAL (ran, with source errors, model
 failures or held writes), SKIPPED_DELIBERATE (off, paused or already done by
@@ -51,7 +56,17 @@ OUTCOMES = (
 )
 #: The outcomes the host's daily monitor reports (the others are a good night).
 PROBLEMS = frozenset({PARTIAL, SKIPPED_UNEXPECTED, FAILED, INTERRUPTED})
-STEPS = ("lovable", "register-watch", "riigikogu", "register-sweep", "government-agenda")
+STEPS = (
+    "lovable",
+    "register-watch",
+    "riigikogu",
+    "register-sweep",
+    "government-agenda",
+    "ecb-fx",
+)
+#: Steps a host-script kit installs after the release that added them (ADR 0236 amendment):
+#: a night before the step's first record does not count it as missing.
+NEW_STEPS = frozenset({"ecb-fx"})
 #: An unfinished run older than this was stopped from outside (as `WatchRun.aborted`).
 ABANDONED_AFTER = dt.timedelta(hours=3)
 #: The machine line's prefix, for the host script.
@@ -110,6 +125,8 @@ def classify(
         found = _agenda(rc, reported)
     elif step == "riigikogu":
         found = _riigikogu(since, rc)
+    elif step == "ecb-fx":
+        found = _ecb_fx(rc, reported)
     else:
         raise ValueError(f"unknown step: {step}")
     return _supervised(found, rc)
@@ -473,6 +490,40 @@ def _agenda(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
             )
         return StepOutcome(step, SUCCEEDED_NO_NEW, "", counts)
     return StepOutcome(step, SUCCEEDED, "", counts)
+
+
+def _ecb_fx(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
+    """The ECB USD rate from the command's own machine line (`app.ai_usage.ecb`)."""
+    from app.ai_usage import ecb
+
+    step = "ecb-fx"
+    if not ecb.enabled():
+        return StepOutcome(step, SKIPPED_DELIBERATE, "automatic ECB rate retrieval is off")
+    if reported is None:
+        if rc != 0:
+            return StepOutcome(step, FAILED, f"exit {rc} with no outcome line")
+        return StepOutcome(step, SKIPPED_UNEXPECTED, "no outcome line")
+    counts = {k: int(reported.get(k) or 0) for k in ("stored", "already", "conflicts")}
+    status = str(reported.get("status") or "")
+    published = str(reported.get("published") or "")[:10]
+    where = f" (newest ECB date {published})" if published else ""
+    if status == ecb.UNAVAILABLE:
+        return StepOutcome(step, FAILED, f"ECB source unavailable; nothing stored{where}", counts)
+    if status == ecb.MALFORMED:
+        return StepOutcome(step, FAILED, f"ECB answer refused; nothing stored{where}", counts)
+    if status == ecb.OFF:
+        return StepOutcome(step, SKIPPED_DELIBERATE, "automatic ECB rate retrieval is off")
+    if status == ecb.CONFLICT:
+        return StepOutcome(
+            step, PARTIAL, f"a stored rate differs from the ECB's; not rewritten{where}", counts
+        )
+    if rc != 0:
+        return StepOutcome(step, FAILED, f"exit {rc}", counts)
+    if status == ecb.STORED:
+        return StepOutcome(step, SUCCEEDED, where.strip(" ()"), counts)
+    if status == ecb.NO_NEW:
+        return StepOutcome(step, SUCCEEDED_NO_NEW, f"no new ECB publication{where}", counts)
+    return StepOutcome(step, FAILED, f"unknown status {status[:20]!r}", counts)
 
 
 # -- what Haldus shows ------------------------------------------------------------------

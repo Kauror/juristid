@@ -51,6 +51,7 @@ PREFLIGHT = DEPLOY / "juristid-deploy-preflight.sh"
 COMPOSE = ROOT / "deploy" / "unraid-main" / "compose.yml"
 BASH = shutil.which("bash") or "bash"
 REAL_FLOCK = shutil.which("flock") if sys.platform == "linux" else None
+REAL_MV = shutil.which("mv") or "mv"
 
 WINTER_MIDNIGHT = "2026-01-14T22:00:00Z"
 WINTER_NIGHT = "2026-01-15"
@@ -124,7 +125,8 @@ def _real_flock_wrapper(real: str) -> str:
 # `docker inspect|run` for the sync script, `docker exec` for the cycle. Every
 # manage.py command is recorded in $FAKE_DIR/calls. A Lovable request waits while
 # $FAKE_DIR/request-pending exists; `run-next` claims it. `lovable_sync run`
-# blocks while $FAKE_DIR/block-sync-run exists.
+# blocks while $FAKE_DIR/block-sync-run exists, `run-next --kind lovable` while
+# $FAKE_DIR/block-run-next does (it marks $FAKE_DIR/run-next-running).
 FAKE_DOCKER = r"""#!/usr/bin/env bash
 case "$1" in
   inspect)
@@ -151,6 +153,8 @@ case "$cmd" in
     if [ -e "$FAKE_DIR/request-pending" ]; then echo "DUE COMPARE"
     else echo "NOT_DUE NO_REQUEST"; fi ;;
   "data_sync_requests run-next --kind lovable"*)
+    : > "$FAKE_DIR/run-next-running"
+    for _ in $(seq 1 1200); do [ -e "$FAKE_DIR/block-run-next" ] || break; sleep 0.05; done
     rm -f "$FAKE_DIR/request-pending"; echo '{"status": "DONE"}' ;;
   "lovable_sync due"*) echo "DUE COMPARE" ;;
   "lovable_sync run"*)
@@ -528,6 +532,103 @@ def test_a_release_lock_taken_during_the_runner_wait_skips_the_sync_by_name(host
     assert host["host_lock"].exists(), "the release's lock is never touched"
     proc, until = hold(host, host["sync_lock"])  # the runner's lock was let go
     let_go(proc, until)
+
+
+def test_a_killed_syncs_stale_host_lock_no_longer_costs_the_nights_sync(host) -> None:
+    """OPS-07 (audit r99), with the REAL sync script: a sync killed last night left
+    its host lock (pid gone, an hour old). The cycle used to wait only on the lock's
+    existence and skip every step; now it takes the provably stale lock over, logs
+    it, and the real sync takes the host lock afresh in its own name and runs."""
+    lock = host["host_lock"]
+    lock.mkdir()
+    (lock / "owner").write_text("owner=lovable-sync pid=999999 2026-01-14T20:45:00Z\n")
+    hour_ago = time.time() - 3600
+    os.utime(lock, (hour_ago, hour_ago))
+    result = subprocess.run(  # noqa: S603
+        [BASH, str(CYCLE)], cwd=ROOT, capture_output=True, text=True, timeout=120, env=host["env"]
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert outcomes(host)["lovable"].startswith("SUCCEEDED"), outcomes(host)
+    assert _scheduled_ran(host)
+    assert "SKIP a release holds" not in sync_log(host, "scheduled")
+    assert not lock.exists(), "the sync released the lock it took; the stale one is gone"
+    logs = (host["appdata"] / "nightly" / "logs").glob("*.log")
+    log = "".join(p.read_text(encoding="utf-8") for p in logs)
+    assert "STALE host lock taken over (owner=lovable-sync pid=999999" in log
+
+
+# The first rename that names the host lock pauses and runs $FAKE_DIR/racer first
+# (test_nightly_cycle_script.py has the same seam and the backup's side of it).
+FAKE_MV = r"""#!/usr/bin/env bash
+case " $* " in
+  *"$JURISTID_HOST_LOCK"*)
+    if "$REAL_MV" "$FAKE_DIR/race-armed" "$FAKE_DIR/race-fired" 2>/dev/null; then
+      bash "$FAKE_DIR/racer" </dev/null >>"$FAKE_DIR/race-log" 2>&1
+    fi ;;
+esac
+exec "$REAL_MV" "$@"
+"""
+
+
+def test_an_on_demand_sync_holding_the_lock_in_the_takeover_window_keeps_it(host) -> None:
+    """Owner review of #764, with the REAL sync script: the cycle has proved a killed
+    sync's lock stale and is paused just before its claim. In that window a
+    standalone backup takes the stale lock over and finishes, and the 5-minute
+    on-demand sync — which holds neither the cycle's flock nor ever takes a lock
+    over — takes the host lock with its `mkdir` and runs. #764 then moved the
+    sync's LIVE lock away. Now it stays the sync's, and the night's sync skips by
+    name, as beside any running sync."""
+    lock = host["host_lock"]
+    lock.mkdir()
+    (lock / "owner").write_text("owner=lovable-sync pid=999999 2026-01-14T20:45:00Z\n")
+    hour_ago = time.time() - 3600
+    os.utime(lock, (hour_ago, hour_ago))
+    fake = host["fake"]
+    (fake / "request-pending").write_text("", encoding="utf-8")
+    (fake / "block-run-next").write_text("", encoding="utf-8")
+    bin_dir = Path(host["env"]["PATH"].split(os.pathsep)[0])
+    _executable(bin_dir / "mv", FAKE_MV)
+    _executable(
+        fake / "racer",
+        f"bash -c '. {_q(LIB)}; take_host_lock backup && release_host_lock'\n"
+        'for fd in 3 4 5 6 7 8 9; do eval "exec $fd>&-"; done\n'
+        f"bash {_q(host['sync_script'])} --on-demand </dev/null >/dev/null 2>&1 &\n"
+        "for _ in $(seq 1 600); do\n"
+        '  [ -e "$FAKE_DIR/run-next-running" ] && break; sleep 0.05\n'
+        "done\n",
+    )
+    (fake / "race-armed").write_text("", encoding="utf-8")
+    env = {**host["env"], "REAL_MV": Path(REAL_MV).as_posix()}
+    try:
+        result = subprocess.run(  # noqa: S603
+            [BASH, str(CYCLE)], cwd=ROOT, capture_output=True, text=True, timeout=120, env=env
+        )
+        assert (fake / "race-fired").exists(), "the takeover paused before its claim"
+        assert (fake / "run-next-running").exists(), "the on-demand sync ran in the window"
+        assert "took over a stale host lock (owner=lovable-sync pid=999999" in (
+            fake / "race-log"
+        ).read_text(encoding="utf-8")
+        owner = (lock / "owner").read_text(encoding="utf-8")
+        assert owner.startswith("owner=lovable-sync pid=") and "pid=999999" not in owner, (
+            "the on-demand sync's live lock is where it took it, in its name"
+        )
+        assert sorted(p.name for p in lock.iterdir()) == ["owner"]
+        assert sorted(p.name for p in host["tmp"].iterdir() if p.name.startswith("host-lock")) == [
+            "host-lock"
+        ], "nothing was moved aside"
+    finally:
+        (fake / "block-run-next").unlink(missing_ok=True)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "lovable_sync run --trigger scheduled" not in calls(host)
+    assert outcomes(host)["lovable"].startswith("SKIPPED_UNEXPECTED"), outcomes(host)
+    logs = (host["appdata"] / "nightly" / "logs").glob("*.log")
+    log = "".join(p.read_text(encoding="utf-8") for p in logs)
+    assert "STALE host lock taken over" not in log
+    assert (
+        "changed hands while it was being taken over; left to its holder (owner=lovable-sync" in log
+    )
+    _wait_for(lambda: not lock.exists())
+    assert not (fake / "request-pending").exists(), "the on-demand sync served its request"
 
 
 # -- defect 1: the sync script refuses a claim it cannot prove ---------------------------

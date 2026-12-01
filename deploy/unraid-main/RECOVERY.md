@@ -384,7 +384,7 @@ private whatever umask cron gives it:
 | What | Mode | Owner |
 |---|---|---|
 | a new set directory (`sets/<stamp>`, while building `<stamp>.partial`) | 0700 | the account running the backup (root on the host) |
-| `database.dump`, `manifest.json`, `SHA256SUMS`, `*.files0`, `VERIFIED-L2` (written by `--record`) | 0600 | the same |
+| `database.dump`, `manifest.json`, `SHA256SUMS`, `*.files0`, `VERIFIED-L2` (written by `--record`; from r104 by `juristid-backup.sh` itself on every set it seals after its level-2 pass) | 0600 | the same |
 | a pool object copied for the first time | 0600 (directories 0700) | kept from the source: 10001 on the host |
 | a pool object already in the pool | **unchanged** | unchanged |
 | a set the Lovable/OneNote lane took and verified: its directory, `VERIFIED-L2`, `SHA256SUMS`, `database.dump` (r96) | 0750 / 0640, group 10001 | root; the group is the application's |
@@ -656,7 +656,12 @@ runs `45 20 * * *` → `juristid-backup-nightly.sh … --rpo-hours 24`: a set ev
 day at 20:45 UTC, followed by this age check (the installed file's header
 reads «Approved RPO: 24 h»; a copy is
 `tests/fixtures/nightly_cycle/dynamix/juristid.cron`). Releases and every
-Lovable APPLY take a set of their own as well. The schedule can still miss a
+Lovable APPLY take a set of their own as well. From r104 (finding G5) every
+set the backup seals carries `VERIFIED-L2`: the level-2 pass it runs before the
+rename records its proof, naming the sealed set. Sets taken before r104 —
+including every 20:45 set from 04.11 to the r104 deployment — pass level 2 in
+their log but carry no marker; only the `--record` lanes (the Lovable/OneNote
+APPLY set, release kits) marked theirs. The schedule can still miss a
 night (the host lock was held, the host was down), so the answer is still asked
 for, and the daily monitor asks it every morning:
 

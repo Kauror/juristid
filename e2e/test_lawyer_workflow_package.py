@@ -652,7 +652,7 @@ def test_one_consultation_runs_from_teema_to_the_next_round(page, base_url):
 
     # And the procedure continues on the same file: what happened, then what
     # the lawyer will do about it — one activity each (docs/adr/0124). The
-    # `Märge` through `add_note` and the step through `+ Lisa tegevus`, since
+    # `Märge` through `record_marge` and the step through `+ Lisa tegevus`, since
     # `Tavaline` left `+ Lisa` on 2026-10-07 (docs/adr/0143).
     record_marge(page, "Ministeerium saatis uue eelnõu versiooni", occurred_on=_past(1))
     chronology(page).get_by_text("Ministeerium saatis uue eelnõu versiooni").first.wait_for()
@@ -742,7 +742,7 @@ def test_a_future_development_is_saved_and_reads_eesolev(page, base_url):
     and the row is on Teema käik at once, marked `Eesolev` so it is not read as
     something that already happened. It is somebody else's event and not the
     lawyer's task, so it is saved without `as_next_step` and no step is made
-    (docs/adr/0124 §2). Through `add_note` since `Tavaline` left on 2026-10-07.
+    (docs/adr/0124 §2). Through `record_marge` since `Tavaline` left on 2026-10-07.
     """
     sign_in(page, base_url, SANDRA)
     a_new_matter(page, base_url)
@@ -757,7 +757,7 @@ def test_a_future_development_is_saved_and_reads_eesolev(page, base_url):
 
 
 def _file_a_step(page, title: str):
-    """One `MatterProceduralDevelopment`, through `add_note` (`record_marge`)."""
+    """One `MatterProceduralDevelopment`, planted through `record_marge`."""
     record_marge(page, title, occurred_on=_past(3))
     chronology(page).get_by_text(title).first.wait_for()
 

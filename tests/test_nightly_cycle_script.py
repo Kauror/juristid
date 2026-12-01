@@ -30,6 +30,8 @@ ROOT = Path(settings.BASE_DIR)
 SCRIPT = ROOT / "scripts" / "deploy" / "juristid-nightly-cycle.sh"
 LIB = ROOT / "scripts" / "deploy" / "lib.sh"
 BASH = shutil.which("bash") or "bash"
+REAL_MV = shutil.which("mv") or "mv"
+REAL_LN = shutil.which("ln") or "ln"
 TALLINN = ZoneInfo("Europe/Tallinn")
 
 # `docker exec … manage.py <command>` and `docker exec … python -m
@@ -173,6 +175,8 @@ def _env(host: dict[str, Path], now: str) -> dict[str, str]:
     env["JURISTID_HOST_LOCK"] = str(host["lock"])
     env["JURISTID_NIGHTLY_LOCK_WAIT_SECONDS"] = "2"
     env["JURISTID_NIGHTLY_LOCK_RETRY_SECONDS"] = "1"
+    env["REAL_MV"] = Path(REAL_MV).as_posix()
+    env["REAL_LN"] = Path(REAL_LN).as_posix()
     return env
 
 
@@ -383,7 +387,12 @@ def test_a_night_runs_every_step_in_order_and_records_it(host) -> None:
     order = started(host)
     assert order[0] == "lovable ", "the Lovable synchronisation runs first, alone"
     assert calls(host)[1] == "end lovable", "nothing starts before it has ended"
-    assert set(order[1:]) == {"watch_registers", "sweep_registers", "watch_government_agenda"}
+    assert set(order[1:]) == {
+        "watch_registers",
+        "sweep_registers",
+        "watch_government_agenda",
+        "fetch_ecb_rates",
+    }
     assert order.index("watch_registers") < order.index("sweep_registers")
     steps = outcomes(host)
     assert all(steps[name].startswith("SUCCEEDED") for name in steps if name != "riigikogu")
@@ -395,11 +404,18 @@ def test_a_night_runs_every_step_in_order_and_records_it(host) -> None:
     assert (host["state"] / f"{WINTER_NIGHT}.started").exists()
     # Every step was classified from its record, not from its exit code.
     asked = [line.removeprefix("ask ") for line in calls(host) if line.startswith("ask ")]
-    assert sorted(asked) == ["government-agenda", "lovable", "register-sweep", "register-watch"]
+    assert sorted(asked) == [
+        "ecb-fx",
+        "government-agenda",
+        "lovable",
+        "register-sweep",
+        "register-watch",
+    ]
     # The commands still write to their own logs, as their cron lines did.
     assert "ran watch_registers" in (host["appdata"] / "register-watch.log").read_text()
     assert "ran sweep_registers" in (host["appdata"] / "register-sweep.log").read_text()
     assert "OUTCOME-JSON" in (host["appdata"] / "government-agenda.log").read_text()
+    assert "ran fetch_ecb_rates" in (host["appdata"] / "ecb-fx.log").read_text()
 
 
 def test_a_duplicate_firing_of_the_same_night_runs_nothing(host) -> None:
@@ -443,6 +459,41 @@ def test_a_failing_step_does_not_stop_the_independent_ones(host) -> None:
     assert steps["register-watch"].startswith("SUCCEEDED")
     assert steps["register-sweep"].startswith("SUCCEEDED")
     assert verdict(host) == "verdict problems: government-agenda"
+
+
+def test_a_failed_ecb_rate_is_its_own_problem_and_stops_nothing_else(host) -> None:
+    """ADR 0236 amendment (J-12 option C): the ECB lane is separate and non-fatal."""
+    (host["fake"] / "rc-fetch_ecb_rates").write_text("1")
+    _outcome(host, "ecb-fx", "FAILED", "ECB source unavailable; nothing stored")
+    result = run(host)
+    assert result.returncode == 1
+    steps = outcomes(host)
+    assert steps["ecb-fx"].startswith("FAILED") and "rc=1" in steps["ecb-fx"]
+    for name in ("lovable", "register-watch", "register-sweep", "government-agenda"):
+        assert steps[name].startswith("SUCCEEDED"), name
+    assert verdict(host) == "verdict problems: ecb-fx"
+    # The command's own machine line is handed to the verdict, as the agenda's is.
+    ask = next(
+        line
+        for line in (host["fake"] / "asks").read_text(encoding="utf-8").splitlines()
+        if line.startswith("ecb-fx ")
+    )
+    assert "--rc 1" in ask
+
+
+def test_a_slow_ecb_rate_does_not_hold_up_the_other_lanes(host) -> None:
+    (host["fake"] / "block-fetch_ecb_rates").write_text("")
+    cycle = start(host)
+    try:
+        deadline = time.monotonic() + 60
+        while "end sweep_registers" not in calls(host):
+            assert time.monotonic() < deadline, "the registers lane waited for the ECB step"
+            time.sleep(0.1)
+        assert "end fetch_ecb_rates" not in calls(host)
+    finally:
+        (host["fake"] / "block-fetch_ecb_rates").unlink(missing_ok=True)
+    assert cycle.wait(timeout=120) == 0
+    assert outcomes(host)["ecb-fx"].startswith("SUCCEEDED")
 
 
 def test_source_errors_with_exit_zero_are_partial_not_success(host) -> None:
@@ -621,6 +672,474 @@ def test_a_release_kits_file_lock_holds_the_steps_too(host) -> None:
     assert host["lock"].is_file(), "the release's lock is never touched"
 
 
+# -- OPS-07 (audit r99): a host lock left by a killed backup or sync ------------------
+#
+# lib.sh `host_lock_is_stale` proves a lock stale only when its owner was a backup or
+# a Lovable sync, that pid is gone AND the lock is older than
+# JURISTID_STALE_LOCK_MINUTES (30). The cycle used to look only at whether the lock
+# existed, so a killed backup skipped every step of the night and the lock stayed.
+
+DEAD_PID = "999999"
+
+
+def _aged_lock(host: dict[str, Path], owner_line: str | None, minutes: float = 60) -> None:
+    """A lib.sh directory lock, `minutes` old; no owner file when `owner_line` is None."""
+    host["lock"].mkdir()
+    if owner_line is not None:
+        (host["lock"] / "owner").write_text(owner_line, encoding="utf-8")
+    then = time.time() - minutes * 60
+    os.utime(host["lock"], (then, then))
+
+
+def cycle_log(host: dict[str, Path]) -> str:
+    return "".join(p.read_text(encoding="utf-8") for p in (host["nightly"] / "logs").glob("*.log"))
+
+
+# A Lovable sync that takes the host lock as the real one does (`mkdir`, an owner
+# line, removed at the end) and says whether it got it.
+FAKE_SYNC_TAKING_THE_HOST_LOCK = r"""#!/usr/bin/env bash
+if ! mkdir "$JURISTID_HOST_LOCK" 2>/dev/null; then
+  echo "sync refused host lock $(cat "$JURISTID_HOST_LOCK/owner" 2>/dev/null)" >> "$FAKE_DIR/calls"
+  exit 0
+fi
+echo "owner=lovable-sync pid=$$ x" > "$JURISTID_HOST_LOCK/owner"
+echo "start lovable $*" >> "$FAKE_DIR/calls"
+echo "sync holds $(cat "$JURISTID_HOST_LOCK/owner")" >> "$FAKE_DIR/calls"
+for _ in $(seq 1 600); do [ -e "$FAKE_DIR/block-lovable" ] || break; sleep 0.05; done
+echo "end lovable" >> "$FAKE_DIR/calls"
+rm -rf "$JURISTID_HOST_LOCK"
+exit 0
+"""
+
+
+@pytest.mark.parametrize("owner", ["backup", "lovable-sync"])
+def test_a_provably_stale_host_lock_is_taken_over_and_the_night_runs(host, owner) -> None:
+    """OPS-07: a killed backup's (or an interrupted sync's) lock — its pid gone, an
+    hour old — no longer costs the night: the cycle takes it over, logs whose it was,
+    and every step runs."""
+    _aged_lock(host, f"owner={owner} pid={DEAD_PID} 2026-01-14T20:45:00Z\n")
+    result = run(host)
+    assert result.returncode == 0, result.stdout + result.stderr
+    steps = outcomes(host)
+    assert all(steps[name].startswith("SUCCEEDED") for name in steps if name != "riigikogu")
+    # Every command of the night, the ECB rates (#779) included.
+    assert set(started(host)) == {
+        "lovable ",
+        "watch_registers",
+        "sweep_registers",
+        "watch_government_agenda",
+        "fetch_ecb_rates",
+    }
+    assert verdict(host) == "verdict ok"
+    assert not host["lock"].exists(), "the stale lock is gone, not left for the next night"
+    assert _lock_names(host) == [], "nothing is left aside, beside the lock or in it"
+    log = cycle_log(host)
+    assert (
+        f"STALE host lock taken over (owner={owner} pid={DEAD_PID} 2026-01-14T20:45:00Z; "
+        "pid gone, older than 30 min)" in log
+    )
+    assert log.count("STALE host lock taken over") == 1, "taken over once, not per step"
+
+
+def test_after_a_takeover_the_sync_takes_the_host_lock_afresh(host) -> None:
+    """The cycle never holds the host lock itself: after the takeover the step that
+    needs the lock takes it in its own name, and a backup afterwards takes it too."""
+    _executable(
+        host["appdata"] / "repo" / "scripts" / "deploy" / "juristid-lovable-sync.sh",
+        FAKE_SYNC_TAKING_THE_HOST_LOCK,
+    )
+    _aged_lock(host, f"owner=backup pid={DEAD_PID} 2026-01-14T20:45:00Z\n")
+    result = run(host)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "sync holds owner=lovable-sync" in "\n".join(calls(host))
+    assert not any(line.startswith("sync refused") for line in calls(host))
+    assert outcomes(host)["lovable"].startswith("SUCCEEDED")
+    assert not host["lock"].exists()
+    backup = subprocess.run(  # noqa: S603 - a fixed interpreter and lib.sh
+        [BASH, "-c", f'. "{LIB.as_posix()}"; take_host_lock backup && host_lock_owner'],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        env=_env(host, WINTER_MIDNIGHT),
+    )
+    assert backup.returncode == 0, backup.stderr
+    assert backup.stdout.startswith("owner=backup pid=")
+
+
+def test_a_live_holders_old_lock_is_never_taken_over(host) -> None:
+    """A backup whose process is alive holds its lock however old it is: a shell that
+    writes its own pid and keeps running stands for the live backup."""
+    host["lock"].mkdir()
+    owner = host["lock"] / "owner"
+    alive = subprocess.Popen(  # noqa: S603 - a fixed interpreter and an inline script
+        [
+            BASH,
+            "-c",
+            f'echo "owner=backup pid=$$ 2026-01-14T20:45:00Z" > "{owner.as_posix()}"; sleep 60',
+        ],
+    )
+    try:
+        _wait_for(owner)
+        while not owner.read_text(encoding="utf-8").strip():
+            time.sleep(0.05)
+        hour_ago = time.time() - 3600
+        os.utime(host["lock"], (hour_ago, hour_ago))
+        result = run(host)
+    finally:
+        alive.kill()
+        alive.wait(timeout=30)
+    assert result.returncode == 1
+    assert started(host) == [], "nothing runs beside a live backup"
+    steps = outcomes(host)
+    assert steps["lovable"].startswith("SKIPPED_UNEXPECTED")
+    assert "HOST_LOCK held after 2s by: owner=backup" in steps["lovable"]
+    assert host["lock"].is_dir() and "owner=backup" in owner.read_text(encoding="utf-8")
+    assert "STALE" not in cycle_log(host)
+
+
+def test_a_dead_backups_lock_younger_than_the_threshold_is_not_taken_over(host) -> None:
+    """A gone pid alone is no proof: the age threshold has to have passed too."""
+    _aged_lock(host, f"owner=backup pid={DEAD_PID} 2026-01-14T21:55:00Z\n", minutes=5)
+    result = run(host)
+    assert result.returncode == 1
+    assert started(host) == []
+    assert "HOST_LOCK held after 2s by: owner=backup" in outcomes(host)["lovable"]
+    assert host["lock"].is_dir()
+    assert "STALE" not in cycle_log(host)
+
+
+@pytest.mark.parametrize("owner", ["release-d1", "release-d2", "restore", "r93-d2@host"])
+def test_a_release_or_restore_lock_is_never_stale_however_dead_and_old(host, owner) -> None:
+    """A release's (d1/d2) or a restore's lock is left on purpose for a person: its
+    pid gone and a day old, it still holds every step and is never touched."""
+    _aged_lock(host, f"owner={owner} pid={DEAD_PID} 2026-01-13T20:45:00Z\n", minutes=24 * 60)
+    result = run(host)
+    assert result.returncode == 1
+    assert started(host) == []
+    assert f"HOST_LOCK held after 2s by: owner={owner}" in outcomes(host)["lovable"]
+    assert (host["lock"] / "owner").read_text(encoding="utf-8").startswith(f"owner={owner}")
+    assert "STALE" not in cycle_log(host)
+
+
+def test_an_old_kit_file_lock_is_never_stale(host) -> None:
+    """A release kit's plain-file lock (noclobber) is not lib.sh's directory lock:
+    however old, and naming a backup with a gone pid, it holds and is never touched."""
+    host["lock"].write_text(f"owner=backup pid={DEAD_PID} kit=r93\n", encoding="utf-8")
+    day_ago = time.time() - 24 * 3600
+    os.utime(host["lock"], (day_ago, day_ago))
+    result = run(host)
+    assert result.returncode == 1
+    assert started(host) == []
+    assert "HOST_LOCK held after 2s by: owner=backup" in outcomes(host)["lovable"]
+    assert host["lock"].is_file()
+    assert "STALE" not in cycle_log(host)
+
+
+def test_a_lock_whose_taker_was_interrupted_before_naming_itself_holds(host) -> None:
+    """A taker killed between `mkdir` and its owner line leaves a nameless lock: no
+    owner, no pid, so no proof — it holds, as before, for a person to settle."""
+    _aged_lock(host, None)
+    result = run(host)
+    assert result.returncode == 1
+    assert started(host) == []
+    assert "HOST_LOCK held after 2s by: unknown" in outcomes(host)["lovable"]
+    assert host["lock"].is_dir()
+    assert "STALE" not in cycle_log(host)
+
+
+def test_a_stale_host_lock_under_a_release_holding_the_cycle_lock_is_untouched(host) -> None:
+    """Lock order: the cycle lock first. A release holds it, so the cycle refuses
+    before it looks at the host lock — even a stale one stays for the release."""
+    _aged_lock(host, f"owner=backup pid={DEAD_PID} 2026-01-14T20:45:00Z\n")
+    hold = host["tmp"] / "release-running"
+    hold.write_text("")
+    release = release_takes_the_cycle_lock(host, hold_until=hold)
+    _wait_for(host["cycle_lock"])
+    deadline = time.monotonic() + 30
+    while "release-d2" not in host["cycle_lock"].read_text(encoding="utf-8"):
+        assert time.monotonic() < deadline
+        time.sleep(0.1)
+    result = run(host)
+    hold.unlink()
+    release.communicate(timeout=60)
+    assert result.returncode == 1
+    assert calls(host) == []
+    assert "release-d2" in (host["state"] / f"{WINTER_NIGHT}.refused").read_text(encoding="utf-8")
+    assert (host["lock"] / "owner").read_text(encoding="utf-8").startswith("owner=backup")
+
+
+def test_two_firings_at_once_take_a_stale_lock_over_once(host) -> None:
+    """A second firing while the first runs leaves at once (the cycle lock): the
+    takeover happens once, by the cycle that owns the night."""
+    _aged_lock(host, f"owner=backup pid={DEAD_PID} 2026-01-14T20:45:00Z\n")
+    (host["fake"] / "block-lovable").write_text("")
+    first = start(host)
+    _wait_for(host["state"] / f"{WINTER_NIGHT}.started")
+    (host["state"] / f"{WINTER_NIGHT}.started").rename(host["tmp"] / "aside")
+    second = run(host)
+    (host["tmp"] / "aside").rename(host["state"] / f"{WINTER_NIGHT}.started")
+    (host["fake"] / "block-lovable").unlink()
+    assert first.wait(timeout=120) == 0
+    assert second.returncode == 0
+    assert started(host).count("lovable ") == 1
+    assert cycle_log(host).count("STALE host lock taken over") == 1
+    assert not (host["state"] / f"{WINTER_NIGHT}.refused").exists()
+
+
+def test_the_plan_names_the_host_lock_state_and_touches_nothing(host) -> None:
+    """The kit's after-install check: `--plan` says whether the host lock is free,
+    held or provably stale — and, read-only, never takes a stale lock over."""
+    assert "Host lock: free" in run(host, "--plan").stdout
+    _aged_lock(host, f"owner=backup pid={DEAD_PID} 2026-01-14T20:45:00Z\n")
+    before = _tree(host["tmp"])
+    out = run(host, "--plan").stdout
+    assert f"Host lock: STALE (owner=backup pid={DEAD_PID}" in out
+    assert "the cycle would take it over" in out
+    assert _tree(host["tmp"]) == before
+    (host["lock"] / "owner").write_text(f"owner=release-d2 pid={DEAD_PID} x\n", encoding="utf-8")
+    out = run(host, "--plan").stdout
+    assert f"Host lock: HELD (owner=release-d2 pid={DEAD_PID} x)" in out
+    assert host["lock"].is_dir()
+
+
+# -- OPS-07, owner review of #764: the takeover window ------------------------------
+#
+# The race the owner found: the takeover proved the lock stale and then renamed the
+# lock DIRECTORY. A standalone backup or a Lovable sync does not hold the cycle's
+# flock, so between the last proof and the rename it could take the stale lock over
+# (or find it removed) and hold a live lock of its own — which the rename then moved
+# away. Two firings of the cycle are no test of this: the cycle lock serializes them.
+#
+# The window is made deterministic with a `mv` on PATH: the first rename that names
+# the host lock pauses, runs `$FAKE_DIR/racer` — a real competing taker, which takes
+# the lock and keeps holding it — and only then renames for real. Every later `mv`
+# (the racer's own included) is the real one at once.
+
+FAKE_MV = r"""#!/usr/bin/env bash
+case " $* " in
+  *"$JURISTID_HOST_LOCK"*)
+    if "$REAL_MV" "$FAKE_DIR/race-armed" "$FAKE_DIR/race-fired" 2>/dev/null; then
+      echo "paused before: mv $*" >> "$FAKE_DIR/race-log"
+      bash "$FAKE_DIR/racer" </dev/null >>"$FAKE_DIR/race-log" 2>&1
+    fi ;;
+esac
+exec "$REAL_MV" "$@"
+"""
+# `ln` that fails while $FAKE_DIR/ln-fails exists: the owner file cannot be put back.
+FAKE_LN = r"""#!/usr/bin/env bash
+[ -e "$FAKE_DIR/ln-fails" ] && exit 1
+exec "$REAL_LN" "$@"
+"""
+
+
+def _arm_race(host: dict[str, Path], racer: str) -> None:
+    _executable(host["bin"] / "mv", FAKE_MV)
+    _executable(host["bin"] / "ln", FAKE_LN)
+    _executable(host["fake"] / "racer", racer)
+    (host["fake"] / "race-armed").write_text("", encoding="utf-8")
+
+
+# The racer's taker runs in the background with no descriptor of the cycle's (a
+# command substitution's pipe would make the cycle wait for it), takes the host
+# lock through lib.sh `take_host_lock OWNER` — exactly what juristid-backup.sh and
+# juristid-restore.sh do — and holds it while $FAKE_DIR/hold-live exists.
+def _live_taker(owner: str) -> str:
+    return (
+        'for fd in 3 4 5 6 7 8 9; do eval "exec $fd>&-"; done\n'
+        f'bash -c \'. "{LIB.as_posix()}"; '
+        f"if take_host_lock {owner}; then "
+        'cp "$JURISTID_HOST_LOCK/owner" "$FAKE_DIR/live-owner"; '
+        'while [ -e "$FAKE_DIR/hold-live" ]; do sleep 0.05; done; release_host_lock; '
+        'else echo refused > "$FAKE_DIR/live-refused"; fi; : > "$FAKE_DIR/live-done"\' '
+        '</dev/null >>"$FAKE_DIR/live.out" 2>&1 &\n'
+        "for _ in $(seq 1 400); do\n"
+        '  { [ -e "$FAKE_DIR/live-owner" ] || [ -e "$FAKE_DIR/live-refused" ]; } && break\n'
+        "  sleep 0.05\n"
+        "done\n"
+    )
+
+
+def _let_the_live_holder_go(host: dict[str, Path]) -> None:
+    (host["fake"] / "hold-live").unlink(missing_ok=True)
+    if (host["fake"] / "live.out").exists():
+        _wait_for(host["fake"] / "live-done")
+
+
+def _lock_names(host: dict[str, Path]) -> list[str]:
+    """Every name beside the lock that starts like it, and every name inside it."""
+    beside = sorted(p.name for p in host["tmp"].iterdir() if p.name.startswith("host-lock"))
+    inside = sorted(p.name for p in host["lock"].iterdir()) if host["lock"].is_dir() else []
+    return beside + [f"host-lock/{name}" for name in inside]
+
+
+@pytest.mark.parametrize("live_owner", ["backup", "restore"])
+def test_a_live_lock_taken_in_the_takeover_window_is_never_moved(host, live_owner) -> None:
+    """Owner review of #764: the cycle has proved the lock stale and is paused just
+    before its rename. A standalone backup (or a restore) takes the stale lock over
+    in that window and holds it, alive. #764 then moved that LIVE lock away and ran
+    the night beside the backup. Now the claim sees the owner file is not the one it
+    proved stale, puts it back, and the night waits for the holder as for any other."""
+    _aged_lock(host, f"owner=backup pid={DEAD_PID} 2026-01-14T20:45:00Z\n")
+    (host["fake"] / "hold-live").write_text("", encoding="utf-8")
+    _arm_race(host, _live_taker(live_owner))
+    try:
+        result = run(host)
+        assert (host["fake"] / "race-fired").exists(), "the takeover paused before its rename"
+        live = (host["fake"] / "live-owner").read_text(encoding="utf-8")
+        assert live.startswith(f"owner={live_owner} pid=")
+        assert (host["lock"] / "owner").read_text(encoding="utf-8") == live, (
+            "the live holder's lock is where it left it, in its name"
+        )
+        assert _lock_names(host) == ["host-lock", "host-lock/owner"], "nothing moved aside"
+    finally:
+        _let_the_live_holder_go(host)
+    assert "took over a stale host lock (owner=backup pid=999999" in (
+        host["fake"] / "live.out"
+    ).read_text(encoding="utf-8")
+    assert result.returncode == 1
+    assert started(host) == [], "nothing runs beside the live holder"
+    assert f"HOST_LOCK held after 2s by: owner={live_owner} pid=" in outcomes(host)["lovable"]
+    log = cycle_log(host)
+    assert "STALE host lock taken over" not in log
+    assert (
+        "host lock changed hands while it was being taken over; left to its holder "
+        f"(owner={live_owner} pid="
+    ) in log
+    assert log.count("changed hands") == 1
+    assert not host["lock"].exists(), "the holder released its own lock at its end"
+
+
+def test_a_lock_removed_and_retaken_by_a_plain_mkdir_in_the_window_is_never_moved(host) -> None:
+    """The sync takes the lock with a bare `mkdir` (it never takes one over): the
+    stale lock is gone — a backup took it over and finished — and a sync holds a
+    fresh one when the paused takeover goes on. It is left to the sync."""
+    _aged_lock(host, f"owner=backup pid={DEAD_PID} 2026-01-14T20:45:00Z\n")
+    (host["fake"] / "hold-live").write_text("", encoding="utf-8")
+    racer = (
+        f"bash -c '. \"{LIB.as_posix()}\"; take_host_lock backup && release_host_lock' "
+        '>> "$FAKE_DIR/backup.out" 2>&1\n'
+        'for fd in 3 4 5 6 7 8 9; do eval "exec $fd>&-"; done\n'
+        'bash -c \'mkdir "$JURISTID_HOST_LOCK" || exit 1; '
+        'echo "owner=lovable-sync pid=$$ $(date -u +%FT%TZ)" > "$JURISTID_HOST_LOCK/owner"; '
+        'cp "$JURISTID_HOST_LOCK/owner" "$FAKE_DIR/live-owner"; '
+        'while [ -e "$FAKE_DIR/hold-live" ]; do sleep 0.05; done; '
+        'rm -rf "$JURISTID_HOST_LOCK"; : > "$FAKE_DIR/live-done"\' '
+        '</dev/null >>"$FAKE_DIR/live.out" 2>&1 &\n'
+        'for _ in $(seq 1 400); do [ -e "$FAKE_DIR/live-owner" ] && break; sleep 0.05; done\n'
+    )
+    _arm_race(host, racer)
+    try:
+        result = run(host)
+        live = (host["fake"] / "live-owner").read_text(encoding="utf-8")
+        assert (host["lock"] / "owner").read_text(encoding="utf-8") == live
+        assert _lock_names(host) == ["host-lock", "host-lock/owner"]
+    finally:
+        _let_the_live_holder_go(host)
+    assert "took over a stale host lock" in (host["fake"] / "backup.out").read_text(
+        encoding="utf-8"
+    )
+    assert result.returncode == 1
+    assert started(host) == []
+    assert "HOST_LOCK held after 2s by: owner=lovable-sync pid=" in outcomes(host)["lovable"]
+    assert "left to its holder (owner=lovable-sync pid=" in cycle_log(host)
+    assert "STALE host lock taken over" not in cycle_log(host)
+
+
+def test_a_backup_and_the_cycle_taking_the_same_stale_lock_over_one_wins(host) -> None:
+    """Two different takers at once: a standalone backup has proved the lock stale
+    and is paused before its claim; the cycle takes the same lock over, and its sync
+    takes the host lock in its own name and holds it. The backup then finds the
+    owner file is not the one it proved stale, puts it back and refuses — it never
+    takes the sync's lock, and there is never a second holder."""
+    _executable(
+        host["appdata"] / "repo" / "scripts" / "deploy" / "juristid-lovable-sync.sh",
+        FAKE_SYNC_TAKING_THE_HOST_LOCK,
+    )
+    _aged_lock(host, f"owner=backup pid={DEAD_PID} 2026-01-14T20:45:00Z\n")
+    (host["fake"] / "block-lovable").write_text("", encoding="utf-8")
+    cycle_out = host["tmp"] / "cycle.out"
+    racer = (
+        'for fd in 3 4 5 6 7 8 9; do eval "exec $fd>&-"; done\n'
+        f'bash "{SCRIPT.as_posix()}" </dev/null >"{cycle_out.as_posix()}" 2>&1 &\n'
+        "for _ in $(seq 1 600); do\n"
+        '  grep -q "^sync holds" "$FAKE_DIR/calls" 2>/dev/null && break; sleep 0.05\n'
+        "done\n"
+    )
+    _arm_race(host, racer)
+    try:
+        backup = subprocess.run(  # noqa: S603 - a fixed interpreter and lib.sh
+            [BASH, "-c", f'. "{LIB.as_posix()}"; take_host_lock backup; echo "rc=$?"'],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=120,
+            env=_env(host, WINTER_MIDNIGHT),
+        )
+        assert (host["fake"] / "race-fired").exists()
+        assert "rc=1" in backup.stdout, backup.stdout + backup.stderr
+        assert (
+            "the host lock changed hands while it was being taken over; left to its holder "
+            "(owner=lovable-sync pid="
+        ) in backup.stdout
+        assert "took over a stale host lock" not in backup.stdout
+        holds = next(line for line in calls(host) if line.startswith("sync holds "))
+        assert (host["lock"] / "owner").read_text(encoding="utf-8").strip() == holds.removeprefix(
+            "sync holds "
+        ), "the sync still holds its lock, in its name"
+        assert _lock_names(host) == ["host-lock", "host-lock/owner"]
+    finally:
+        (host["fake"] / "block-lovable").unlink(missing_ok=True)
+    deadline = time.monotonic() + 120
+    while not (host["state"] / f"{WINTER_NIGHT}.completed").exists() or "verdict " not in (
+        host["state"] / f"{WINTER_NIGHT}.completed"
+    ).read_text(encoding="utf-8"):
+        assert time.monotonic() < deadline, cycle_out.read_text(encoding="utf-8")
+        time.sleep(0.1)
+    assert outcomes(host)["lovable"].startswith("SUCCEEDED")
+    assert cycle_log(host).count("STALE host lock taken over") == 1
+    assert not host["lock"].exists()
+
+
+def test_an_owner_file_that_cannot_be_put_back_is_left_beside_never_removed(host) -> None:
+    """The last resort: the claim moved a live holder's owner file and cannot link it
+    back. It is reported and left inside the lock — the lock stays held (nameless,
+    so never stale) for a person to settle; nothing is removed."""
+    _aged_lock(host, f"owner=backup pid={DEAD_PID} 2026-01-14T20:45:00Z\n")
+    (host["fake"] / "hold-live").write_text("", encoding="utf-8")
+    (host["fake"] / "ln-fails").write_text("", encoding="utf-8")
+    _arm_race(host, _live_taker("backup"))
+    try:
+        result = run(host)
+        live = (host["fake"] / "live-owner").read_text(encoding="utf-8")
+        assert host["lock"].is_dir(), "the live holder's lock is never removed"
+        aside = [p for p in host["lock"].iterdir() if p.name.startswith("owner.claim.")]
+        assert len(aside) == 1 and aside[0].read_text(encoding="utf-8") == live
+    finally:
+        _let_the_live_holder_go(host)
+    assert result.returncode == 1
+    assert started(host) == []
+    assert "HOST_LOCK held after 2s by: unknown" in outcomes(host)["lovable"]
+    log = cycle_log(host)
+    assert "WARN host lock changed hands while it was being taken over; its owner file" in log
+    assert "a person must settle it" in log
+    assert "STALE host lock taken over" not in log
+
+
+def test_a_paused_takeover_of_a_lock_nobody_touched_still_takes_it_over(host) -> None:
+    """The pause alone changes nothing: with no competing taker in the window the
+    stale lock is taken over as before, once, and the night runs."""
+    _aged_lock(host, f"owner=lovable-sync pid={DEAD_PID} 2026-01-14T20:45:00Z\n")
+    _arm_race(host, ":\n")
+    result = run(host)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (host["fake"] / "race-fired").exists()
+    assert verdict(host) == "verdict ok"
+    assert cycle_log(host).count("STALE host lock taken over (owner=lovable-sync") == 1
+    assert not host["lock"].exists()
+    assert _lock_names(host) == []
+
+
 def test_an_on_demand_run_finishes_before_the_night_sync_starts(host) -> None:
     """An administrator's request is being served by the 5-minute processor when the
     night begins: the cycle waits for the runner's lock, so the two never overlap."""
@@ -723,6 +1242,7 @@ def test_the_plan_writes_nothing_and_runs_nothing(host) -> None:
         "riigikogu",
         "register-sweep",
         "government-agenda",
+        "ecb-fx",
     ]
     assert "Decision: DUE" in result.stdout
     assert "register-watch.env" in result.stdout and "REGISTER=x" not in result.stdout
@@ -838,7 +1358,12 @@ def test_every_container_step_runs_under_its_budget_and_is_checked_gone(host) ->
     result = run(host)
     assert result.returncode == 0, result.stdout + result.stderr
     runs = _runs(host)
-    budgets = {"register-watch": 4080, "register-sweep": 2280, "government-agenda": 2280}
+    budgets = {
+        "register-watch": 4080,
+        "register-sweep": 2280,
+        "government-agenda": 2280,
+        "ecb-fx": 480,
+    }
     for step, seconds in budgets.items():
         line = runs[step]
         assert f"--step {step} --seconds {seconds} --grace 300 --kill-after 30 --" in line, line
@@ -848,7 +1373,7 @@ def test_every_container_step_runs_under_its_budget_and_is_checked_gone(host) ->
         assert f"status {step}" in checked, step
     # Every verdict was kept for Haldus too.
     asks = (host["fake"] / "asks").read_text(encoding="utf-8")
-    assert asks.count("--record") == 4 and "--night 2026-01-15" in asks
+    assert asks.count("--record") == 5 and "--night 2026-01-15" in asks
 
 
 def test_a_step_stopped_at_its_budget_is_classified_with_the_timeout_code(host) -> None:
@@ -985,6 +1510,8 @@ def test_real_flock_the_lock_is_held_until_the_steps_work_is_gone(host, tmp_path
     (host["nightly"]).mkdir(parents=True, exist_ok=True)
     (host["nightly"] / "PAUSED-government-agenda").write_text("")
     (host["nightly"] / "PAUSED-register-sweep").write_text("")
+    # One sleeping step at a time writes the marker (the ECB lane would run beside it).
+    (host["nightly"] / "PAUSED-ecb-fx").write_text("")
     cycle = subprocess.Popen(  # noqa: S603
         [BASH, str(copy)],
         cwd=ROOT,

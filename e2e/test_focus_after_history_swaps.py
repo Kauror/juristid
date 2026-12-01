@@ -8,12 +8,13 @@ loaded; removing a row far down sent focus to the top as well. Each now lands on
 the first row that arrived, or on the row that took the removed one's place, and
 the page does not scroll.
 
-The rows are `Märge` records POSTed to `add_note` from inside the page with
-its CSRF token — the request `e2e.conftest.record_marge` sends, without its
-reload per row. `+ Lisa · Tavaline` that once drew the form left on 2026-10-07
-(docs/adr/0143), and thirty-one saves through a panel would be a minute of
-clicking that proves nothing this file is about anyway. The interaction under
-test, the keyboard on the swap, is driven for real.
+The rows are `Märge` records planted in the server's database through the
+panel's own form and use case (`e2e.conftest.plant_marges`), in one go.
+`+ Lisa · Tavaline` that once drew the form left on 2026-10-07
+(docs/adr/0143) and its route `add_note` in INV-04, and thirty-one saves through
+a panel would be a minute of clicking that proves nothing this file is about
+anyway. The interaction under test, the keyboard on the swap, is driven for
+real.
 """
 
 from __future__ import annotations
@@ -21,31 +22,22 @@ from __future__ import annotations
 import pytest
 from playwright.sync_api import expect
 
-from e2e.conftest import MARTIN, READER, create_matter, open_kaik_row, sign_in
+from e2e.conftest import MARTIN, READER, create_matter, open_kaik_row, plant_marges, sign_in
 from e2e.titles import unique_title
 
 pytestmark = pytest.mark.e2e
 
 VIEWPORT = {"width": 1440, "height": 800}
 
+
 #: Thirty rows is the first page (`TIMELINE_PAGE_SIZE`); one more makes a second.
-FILE_ROWS = """
-async (count) => {
-  const token = document.querySelector('input[name=csrfmiddlewaretoken]').value;
-  // A Teema's address ends in its slash: `/teemad/<pk>/`.
-  const url = location.pathname + 'lisa/marge/';
-  for (let i = 0; i < count; i++) {
-    const data = new FormData();
-    data.set('csrfmiddlewaretoken', token);
-    data.set('title', 'Sünteetiline samm ' + String(i).padStart(2, '0'));
-    data.set('occurred_on', '');
-    const response = await fetch(url, {method: 'POST', body: data,
-                                       credentials: 'same-origin',
-                                       headers: {'HX-Request': 'true'}});
-    if (!response.ok) throw new Error('filing row ' + i + ' answered ' + response.status);
-  }
-}
-"""
+def _file_rows(page, count: int) -> None:
+    statuses = plant_marges(
+        page,
+        [{"title": "Sünteetiline samm " + str(i).zfill(2)} for i in range(count)],
+    )
+    assert statuses == [200] * count, statuses
+
 
 ACTIVE = """() => {
   const a = document.activeElement;
@@ -69,7 +61,7 @@ def _matter_with_rows(page, base_url, count: int) -> str:
     sign_in(page, base_url, MARTIN)
     page.set_viewport_size(VIEWPORT)
     url = create_matter(page, base_url, unique_title("Pikk ajalugu"))
-    page.evaluate(FILE_ROWS, count)
+    _file_rows(page, count)
     page.goto(url)
     page.wait_for_load_state("networkidle")
     return url

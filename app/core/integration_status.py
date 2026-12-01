@@ -17,6 +17,7 @@ import datetime as dt
 from dataclasses import dataclass, field
 from typing import Any
 
+from django.db.models import Min
 from django.utils import timezone
 
 from app.core import nightly_outcome, nightly_schedule
@@ -35,6 +36,7 @@ STEP_LABELS = {
     "register-watch": "Registrite jälgimine",
     "riigikogu": "Riigikogu kontroll",
     "register-sweep": "Uute eelnõude otsing",
+    "ecb-fx": "EKP vahetuskurss (AI kasutus)",
 }
 
 
@@ -73,6 +75,9 @@ class NightStep:
     expected_by: dt.datetime
     #: «no record» for a step that was due on a night the application has records for.
     missing: bool
+    #: False for a step a later host kit installs (`nightly_outcome.NEW_STEPS`) on nights
+    #: before its first record: not expected yet, so neither missing nor holding a night open.
+    expected: bool = True
 
     @property
     def problem(self) -> bool:
@@ -128,14 +133,15 @@ def _state(
         if now < start:
             return PENDING
         return RUNNING if window_open else MISSING
-    if window_open and any(s.record is None for s in steps):
+    counted = [s for s in steps if s.expected or s.record is not None]
+    if window_open and any(s.record is None for s in counted):
         return RUNNING
     outcomes = {r.outcome for r in rows.values()}
-    if len(rows) == len(steps) and outcomes == {nightly_outcome.SKIPPED_DELIBERATE}:
+    if len(rows) == len(counted) and outcomes == {nightly_outcome.SKIPPED_DELIBERATE}:
         return DISABLED
     if outcomes & _FAILURES:
         return FAILED
-    if nightly_outcome.PARTIAL in outcomes or any(s.record is None for s in steps):
+    if nightly_outcome.PARTIAL in outcomes or any(s.record is None for s in counted):
         return PARTIAL
     return COMPLETED
 
@@ -175,6 +181,16 @@ def history(nights: int = 30, now: dt.datetime | None = None) -> History:
             recoveries.setdefault(day, []).append(row)
         else:
             scheduled.setdefault(day, {})[row.step] = row
+    # A step a later host kit installs counts from the night of its first record on.
+    first_seen = {
+        step: _slot_day(start)
+        for step, start in NightlyStepRecord.objects.filter(
+            step__in=nightly_outcome.NEW_STEPS, manual=False
+        )
+        .values("step")
+        .annotate(first=Min("cycle_start"))
+        .values_list("step", "first")
+    }
     found: list[Night] = []
     for day in reversed(days):
         slot = nightly_schedule.cycle_start_on(day)
@@ -184,13 +200,17 @@ def history(nights: int = 30, now: dt.datetime | None = None) -> History:
         for step in nightly_outcome.STEPS:
             due = nightly_schedule.after_start(start, nightly_schedule.FINISH_BY[step])
             record = rows.get(step)
+            expected = step not in nightly_outcome.NEW_STEPS or (
+                step in first_seen and first_seen[step] <= day
+            )
             steps.append(
                 NightStep(
                     step,
                     STEP_LABELS[step],
                     record,
                     due,
-                    record is None and due < now and bool(rows),
+                    record is None and due < now and bool(rows) and expected,
+                    expected,
                 )
             )
         end = start + nightly_schedule.CYCLE_COMPLETE_BY

@@ -54,7 +54,8 @@ def test_a_wrong_method_is_the_estonian_405_page(client, specialist, settings):
     client.force_login(specialist)
     matter = factories.MatterFactory()
 
-    response = client.get(reverse("matters:add_note", kwargs={"pk": matter.pk}))
+    # A POST-only write route (`add_note` until INV-04 removed it).
+    response = client.get(reverse("matters:set_action", kwargs={"pk": matter.pk}))
 
     assert response.status_code == 405
     assert response["Allow"] == "POST"

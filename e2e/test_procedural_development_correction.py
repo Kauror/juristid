@@ -74,8 +74,8 @@ def _file_a_development(page, *, occurred_on: str = HAPPENED) -> None:
 
     `+ Menetluse areng` filed these until docs/adr/0097 §6, and `+ Lisa ·
     Tavaline` until 2026-10-07 (docs/adr/0143). Both panels are retired and the
-    record is not: `add_note` still writes the same `MatterProceduralDevelopment`
-    — `record_marge` sends its request — and every one already on a file is
+    record is not: `record_marge` still plants the same `MatterProceduralDevelopment`
+    through its form and use case (the route went in INV-04) — and every one already on a file is
     corrected through `Muuda`, which is what this file is about.
 
     **No `Juristi märkus` here**, because the save never asked for one (§6.2).

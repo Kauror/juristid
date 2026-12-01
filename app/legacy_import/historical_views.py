@@ -85,6 +85,7 @@ def visible_links(user: Any) -> Any:
     )
 
 
+@require_safe
 @login_required
 def source_page(request: HttpRequest, pk: Any) -> HttpResponse:
     """One historical page, as the case file it was — at its latest captured version.
@@ -718,6 +719,7 @@ def _reviewer(request: HttpRequest) -> Any:
 # -- reconciliation review -------------------------------------------------
 
 
+@require_safe
 @login_required
 def review_queue(request: HttpRequest) -> HttpResponse:
     """What the audit could not settle, in one list with the evidence beside it."""

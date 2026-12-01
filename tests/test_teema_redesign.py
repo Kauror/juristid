@@ -854,17 +854,27 @@ def test_closing_needs_business_write(client, normal_matter):
     reader = factories.ReaderFactory()
     client.force_login(reader)
 
-    # Closing is a `Hetkeseis` since docs/adr/0131 §11, through `+ Märge`.
+    # Closing is a `Hetkeseis` since docs/adr/0131 §11 — the header's
+    # (`update_field`) — and `Lõpeta teema` (`close_from_workspace`). Until
+    # INV-04 this posted to `add_note`, which no page used and which is gone.
     from app.workflow.models import StageVocabulary
 
-    response = client.post(
-        reverse("matters:add_note", kwargs={"pk": normal_matter.pk}),
-        {"stage": str(StageVocabulary.objects.get(key="in_force").pk)},
-    )
+    in_force = str(StageVocabulary.objects.get(key="in_force").pk)
+    for url, payload in (
+        (
+            reverse("matters:update_field", kwargs={"pk": normal_matter.pk, "field": "stage"}),
+            {"stage": in_force},
+        ),
+        (
+            reverse("matters:close_from_workspace", kwargs={"pk": normal_matter.pk}),
+            {"disposition": Disposition.MONITORING_STOPPED.value},
+        ),
+    ):
+        response = client.post(url, payload)
 
-    assert response.status_code == 404
-    normal_matter.refresh_from_db()
-    assert normal_matter.is_open
+        assert response.status_code == 404, url
+        normal_matter.refresh_from_db()
+        assert normal_matter.is_open
 
 
 # ---------------------------------------------------------------------------

@@ -24,9 +24,14 @@
 #                      --with-riigikogu, once that code is on main)
 #   register-sweep     manage.py sweep_registers   (its own advisory lock)
 #   government-agenda  manage.py watch_government_agenda --outcome-json
+#   ecb-fx             manage.py fetch_ecb_rates --outcome-json (the ECB USD
+#                      reference rate for the AI usage estimates; ADR 0236
+#                      amendment 30.11.2026, owner decision J-12 option C — the one
+#                      approved scheduled outbound exception; insert-only)
 #
 # Order (ADR 0229 §3): lovable first and alone; then the registers lane
-# (register-watch → riigikogu → register-sweep, in order) beside the agenda lane.
+# (register-watch → riigikogu → register-sweep, in order) beside the agenda lane
+# and the ECB-rate lane (its own lane: it never waits for, or holds up, another).
 # `set -e` guards only the setup: every step runs as `run_step … || true`, its exit
 # code is captured, and one failing step never stops another. One hard need:
 # register-sweep needs register-watch to have finished (SUCCEEDED,
@@ -79,7 +84,8 @@
 # $NIGHTLY_DIR/state/D.stuck says so, and the cycle keeps its lock and keeps
 # checking. Budgets (`step_budget`, = app.core.nightly_schedule.EXECUTION_BUDGET):
 # register-watch 68 min, riigikogu 98 min (its own 90-minute limit inside), the
-# sweep 38 min, the agenda 38 min - each inside its finish-by (nightly_schedule).
+# sweep 38 min, the agenda 38 min, the ECB rate 8 min - each inside its finish-by
+# (nightly_schedule).
 # The host's own `timeout` around `docker exec` (budget + OUTER_SLACK) only ends a
 # hung docker client; the status/stop check after it is what makes it safe.
 #
@@ -161,6 +167,7 @@ STEPS=(
   "riigikogu|registers|-|after register-watch|docker exec --env-file $WATCH_ENV $WEB python -m app.core.nightly_bounded run --step riigikogu --seconds 5880 -- watch_riigikogu >> $APPDATA/riigikogu.log"
   "register-sweep|registers|register-watch|after riigikogu|docker exec --env-file $WATCH_ENV $WEB python -m app.core.nightly_bounded run --step register-sweep --seconds 2280 -- sweep_registers >> $APPDATA/register-sweep.log"
   "government-agenda|agenda|-|after lovable|docker exec --env-file $WATCH_ENV $WEB python -m app.core.nightly_bounded run --step government-agenda --seconds 2280 -- watch_government_agenda --outcome-json >> $APPDATA/government-agenda.log"
+  "ecb-fx|ecb|-|after lovable|docker exec --env-file $WATCH_ENV $WEB python -m app.core.nightly_bounded run --step ecb-fx --seconds 480 -- fetch_ecb_rates --outcome-json >> $APPDATA/ecb-fx.log"
 )
 
 # The step's execution budget in seconds (ADR 0231; app.core.nightly_schedule.EXECUTION_BUDGET).
@@ -171,6 +178,7 @@ step_budget() {
     riigikogu) seconds=5880 ;;
     register-sweep) seconds=2280 ;;
     government-agenda) seconds=2280 ;;
+    ecb-fx) seconds=480 ;;
     *) seconds=0 ;;
   esac
   echo $((seconds / BUDGET_SCALE))
@@ -193,6 +201,16 @@ if [ "$PLAN" = 1 ]; then
   if [ -n "$reason" ]; then echo "Decision: NOT_DUE $reason (this firing exits at once)"; else echo "Decision: DUE"; fi
   if [ -e "$NIGHTLY_DIR/PAUSED" ]; then echo "PAUSED: $NIGHTLY_DIR/PAUSED is present; nothing would run"; fi
   echo "Locks: $JURISTID_CYCLE_LOCK (whole cycle) > $SYNC_LOCK (lovable) > $HOST_LOCK (each step)"
+  # Read-only: the plan names a stale host lock, it never takes one over (OPS-07).
+  if [ ! -e "$HOST_LOCK" ]; then
+    echo "Host lock: free"
+  elif [ -d "$HOST_LOCK" ] && JURISTID_HOST_LOCK="$HOST_LOCK" host_lock_is_stale; then
+    echo "Host lock: STALE ($(cat "$HOST_LOCK/owner" 2>/dev/null); pid gone, older than $JURISTID_STALE_LOCK_MINUTES min) — the cycle would take it over"
+  elif [ -d "$HOST_LOCK" ]; then
+    echo "Host lock: HELD ($(cat "$HOST_LOCK/owner" 2>/dev/null || echo unknown))"
+  else
+    echo "Host lock: HELD ($(head -n 1 "$HOST_LOCK" 2>/dev/null || echo unknown))"
+  fi
   echo "Steps (lane | hard need | order | command):"
   for entry in "${STEPS[@]}"; do
     IFS='|' read -r name lane need order command <<<"$entry"
@@ -202,7 +220,7 @@ if [ "$PLAN" = 1 ]; then
     printf '  %-18s %-10s needs %-15s %-21s %s%s\n' "$name" "$lane" "$need" "$order" "$command" "$note"
   done
   echo "Lanes after lovable run side by side, not before 01:00 Tallinn (a --manual"
-  echo "recovery does not wait): registers (in order) || agenda."
+  echo "recovery does not wait): registers (in order) || agenda || ecb-fx."
   exit 0
 fi
 
@@ -252,12 +270,50 @@ record() {
 
 outcome_of() { awk '{print $2}' "$STATUS_DIR/$1" 2>/dev/null || echo NONE; }
 
+# take_over_stale_host_lock → 0 when the host lock was PROVABLY stale and is now
+# gone, 1 otherwise. OPS-07 (audit r99): a backup or a sync killed outright leaves
+# its lock, and the cycle used to look only at the lock's existence, so every step
+# of the night was SKIPPED_UNEXPECTED and the lock stayed. Proof is lib.sh's own
+# `host_lock_is_stale` (QA26-ARCH-05), nothing weaker: a lib.sh directory lock
+# whose owner was a backup or a Lovable sync, that pid gone AND the lock older
+# than JURISTID_STALE_LOCK_MINUTES. Age alone is never proof. A release's (d1/d2),
+# a restore's or a nameless lock, a kit's plain-file lock and a live holder's lock
+# are never stale. The claim is lib.sh `claim_stale_host_lock` (owner review of
+# #764): the directory is never moved, only its owner file, and only when that
+# file is the very one proven stale; a lock that changed hands between the proof
+# and the claim — a standalone backup or a Lovable sync took it, neither holding
+# the cycle's flock — keeps its holder's name and is left to its holder. The cycle
+# never holds the host lock itself: the step that needs it takes it afresh in its
+# own name.
+take_over_stale_host_lock() {
+  local line rc=0
+  [ -d "$HOST_LOCK" ] || return 1
+  line="$(JURISTID_HOST_LOCK="$HOST_LOCK" claim_stale_host_lock)" || rc=$?
+  case "$rc" in
+    0)
+      # Claimed: nameless, so nobody else can take it or take it over; removed.
+      rm -rf -- "$HOST_LOCK"
+      say "STALE host lock taken over ($line; pid gone, older than $JURISTID_STALE_LOCK_MINUTES min)"
+      return 0 ;;
+    2)
+      say "host lock changed hands while it was being taken over; left to its holder ($(cat "$HOST_LOCK/owner" 2>/dev/null || echo released))"
+      return 1 ;;
+    3)
+      say "WARN host lock changed hands while it was being taken over; its owner file could not be put back and is at $line — a person must settle it"
+      return 1 ;;
+    *) return 1 ;;
+  esac
+}
+
 # Waits while a release (or any other holder) has the release lock; "" when free.
 # The lock takes two forms: lib.sh `acquire_lock` makes a directory with an
-# `owner` file, a release kit writes a plain file (noclobber). Either is held.
+# `owner` file, a release kit writes a plain file (noclobber). Either is held,
+# unless it is provably stale (take_over_stale_host_lock above).
 host_lock_holder() {
   local waited=0
   while [ -e "$HOST_LOCK" ]; do
+    # Taken over: look again — someone may have taken the lock since.
+    if take_over_stale_host_lock; then continue; fi
     if [ "$waited" -ge "$LOCK_WAIT" ]; then
       if [ -d "$HOST_LOCK" ]; then
         cat "$HOST_LOCK/owner" 2>/dev/null || echo unknown
@@ -421,6 +477,14 @@ run_step() {
       cat "$tmp" >>"$APPDATA/government-agenda.log"
       reported="$(grep '^OUTCOME-JSON ' "$tmp" | tail -n 1 | cut -d' ' -f2- || true)"
       ;;
+    ecb-fx)
+      # Its own lane and its own verdict: a failure here (source down, answer
+      # refused) stores nothing and touches no other step (ADR 0236 amendment).
+      tmp="$STATUS_DIR/ecb-fx.out"
+      bounded ecb-fx fetch_ecb_rates --outcome-json >"$tmp" 2>&1 || rc=$?
+      cat "$tmp" >>"$APPDATA/ecb-fx.log"
+      reported="$(grep '^OUTCOME-JSON ' "$tmp" | tail -n 1 | cut -d' ' -f2- || true)"
+      ;;
   esac
   if [ "$name" != lovable ]; then
     ensure_gone "$name"
@@ -460,21 +524,22 @@ fi
 # Stopped from outside (TERM, INT, HUP): nothing of a step may go on in the
 # container once the cycle's lock is gone, so every step is stopped and verified
 # gone first (ADR 0231). The lanes' subshells end with the cycle.
-BOUNDED_STEPS=(register-watch riigikogu register-sweep government-agenda)
+BOUNDED_STEPS=(register-watch riigikogu register-sweep government-agenda ecb-fx)
 registers_lane=""
 agenda_lane=""
+ecb_lane=""
 on_stop() {
   trap - TERM INT HUP
   say "STOPPED from outside: stopping every step in the container before the lock is released"
   # The lanes first, so no further step starts; then whatever they had started.
-  for lane in $registers_lane $agenda_lane; do kill "$lane" 2>/dev/null || true; done
+  for lane in $registers_lane $agenda_lane $ecb_lane; do kill "$lane" 2>/dev/null || true; done
   sleep 1
   for step in "${BOUNDED_STEPS[@]}"; do ensure_gone "$step"; done
   exit 143
 }
 trap on_stop TERM INT HUP
 
-# The two lanes, side by side; each step inside a lane in order.
+# The three lanes, side by side; each step inside a lane in order.
 (
   run_step register-watch - || true
   run_step riigikogu - || true
@@ -483,8 +548,11 @@ trap on_stop TERM INT HUP
 registers_lane=$!
 (run_step government-agenda - || true) &
 agenda_lane=$!
+(run_step ecb-fx - || true) &
+ecb_lane=$!
 wait "$registers_lane" || true
 wait "$agenda_lane" || true
+wait "$ecb_lane" || true
 # A lane that died before its own check leaves nothing running either (ADR 0231):
 # the cycle's lock is released only after this.
 for step in "${BOUNDED_STEPS[@]}"; do ensure_gone "$step"; done

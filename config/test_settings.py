@@ -66,9 +66,6 @@ REAL_DATA_ALLOWED = False
 # Follows REAL_DATA_ALLOWED in config/settings.py; the tests' stores are temporary
 # directories, so the import storage tests turn it on where they mean it.
 REQUIRE_PERSISTENT_STORES = False
-# `matters:add_note` is a fixture door for this suite (owner decision D9);
-# tests/test_hidden_write_routes.py turns it off to prove the guard.
-ADD_NOTE_TEST_DOOR_ENABLED = True
 APPLICATION_ENVIRONMENT = "test"
 # The suite never contacts koda.ee; a test that needs a title patches the fetch.
 PUBLICATION_TITLE_FETCH = False
@@ -76,6 +73,8 @@ REGISTER_WATCH_FETCH = False
 REGISTER_WATCH_AI = False
 REGISTER_SWEEP = False
 REGISTER_SWEEP_AI = False
+# The suite never contacts the ECB; a test passes a fake fetch (app/ai_usage/ecb.py).
+AI_FX_FETCH = False
 
 # No `collectstatic` has run for a test process, so the hashed manifest the
 # production backend expects does not exist.

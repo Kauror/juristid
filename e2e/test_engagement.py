@@ -175,8 +175,8 @@ def test_two_saves_write_the_note_and_the_engagement_separately(page, base_url):
     sign_in(page, base_url, SANDRA)
     open_scratch_matter(page, base_url)
 
-    # The note through `add_note` — `+ Lisa · Tavaline`'s save, which still
-    # takes one though the panel left on 2026-10-07.
+    # The note through `record_marge` — `+ Lisa · Tavaline`'s form and use
+    # case, planted since the panel (2026-10-07) and its route (INV-04) left.
     assert record_marge(page, "Küsisin liikmetelt tagasisidet.") == 200
 
     open_panel(page)

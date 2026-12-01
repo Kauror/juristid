@@ -16,6 +16,10 @@ walks every route so that no reading surface can reappear without one.
 says "and this person may author business content". It holds no rule of its own
 — the rule lives in `app.core.authorization.may_write_business_content` and
 stays there — it is the HTTP boundary that applies it.
+
+`require_http_methods_once_found` is `require_http_methods` for the one kind of
+view that must not answer 405 first: a route whose ids name a pair (a step *of*
+a Teema), where a 405 for a foreign pair would confirm that it exists.
 """
 
 from __future__ import annotations
@@ -24,7 +28,7 @@ import functools
 from collections.abc import Callable
 from typing import Any
 
-from django.http import Http404, HttpRequest
+from django.http import Http404, HttpRequest, HttpResponseNotAllowed
 from django.http.response import HttpResponseBase
 
 from app.accounts import shared_gate
@@ -84,3 +88,36 @@ def business_write_required[R: HttpResponseBase](
         return view(request, *args, **kwargs)
 
     return wrapper
+
+
+def require_http_methods_once_found(
+    request_method_list: list[str], lookup: Callable[..., Any]
+) -> Callable[[Callable[..., HttpResponseBase]], Callable[..., HttpResponseBase]]:
+    """`require_http_methods`, but only after ``lookup`` has found the object.
+
+    ``lookup(request, *args, **kwargs)`` resolves what the route's ids name and
+    raises `Http404` when they name nothing this caller may see. Only a found
+    object is then held to ``request_method_list`` (405 with `Allow`, exactly as
+    Django's decorator answers), and the view is called as
+    ``view(request, found)``. So an unknown or foreign id is the same quiet 404
+    on every verb — never a 405 that says the pair exists
+    (tests/test_secres_b_cross_matter_ids.py) — while a found one still answers
+    only the verbs declared (INV-07).
+
+    The list stays in the wrapper's closure under Django's own name,
+    ``request_method_list``, so the route walk in tests/test_decorator_order.py
+    reads this declaration as it reads `require_safe`'s. Compose it below the
+    refusal guard, like any method restriction (HR-16).
+    """
+
+    def decorator(view: Callable[..., HttpResponseBase]) -> Callable[..., HttpResponseBase]:
+        @functools.wraps(view)
+        def inner(request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponseBase:
+            found = lookup(request, *args, **kwargs)
+            if request.method not in request_method_list:
+                return HttpResponseNotAllowed(request_method_list)
+            return view(request, found)
+
+        return inner
+
+    return decorator

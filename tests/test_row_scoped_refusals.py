@@ -33,6 +33,7 @@ from app.matters.services import (
 )
 from app.matters.workspace import add_procedural_development
 from tests import factories
+from tests.marge import file_marge
 
 pytestmark = pytest.mark.django_db
 
@@ -254,16 +255,30 @@ def test_a_refused_publish_keeps_every_id_on_its_own_row(signed_in, normal_matte
 # -- ENG-091 -----------------------------------------------------------------
 
 
-def _marge(matter) -> str:
-    return reverse("matters:add_note", kwargs={"pk": matter.pk})
+# INV-04: `add_note`, the column save that could move the stage, is gone (no
+# page posted to it since 2026-10-07). The stage moves through the `Märge`'s own
+# use case (tests/marge.py), and the column save that answers is a real one —
+# `+ Määra järgmine tegevus` (`set_action`) — whose answer carries the same
+# out-of-band `Hetkeseis` fragment every column save does (`_render_overview`).
+
+
+def _column_save(client, matter):
+    ahead = timezone.localdate() + dt.timedelta(days=7)
+    return client.post(
+        reverse("matters:set_action", kwargs={"pk": matter.pk}),
+        {"text": "Helistan ministeeriumi", "target_date": ahead.strftime("%d.%m.%Y")},
+        **HX,
+    )
 
 
 def test_a_marge_that_moves_the_stage_answers_with_the_header_stage(signed_in, specialist):
     matter = factories.MatterFactory(owner=specialist, stage=None)
     stage = factories.StageFactory()
 
-    response = signed_in.post(_marge(matter), {"stage": str(stage.pk)}, **HX)
+    assert file_marge(matter=matter, author=specialist, data={"stage": str(stage.pk)}).stored
+    response = _column_save(signed_in, matter)
 
+    assert response.status_code == 200
     html = response.content.decode()
     matter.refresh_from_db()
     assert matter.stage_id == stage.pk
@@ -282,7 +297,7 @@ def test_a_marge_that_moves_the_stage_answers_with_the_header_stage(signed_in, s
 def test_the_header_after_a_reload_says_the_same(signed_in, specialist):
     matter = factories.MatterFactory(owner=specialist, stage=None)
     stage = factories.StageFactory()
-    signed_in.post(_marge(matter), {"stage": str(stage.pk)}, **HX)
+    assert file_marge(matter=matter, author=specialist, data={"stage": str(stage.pk)}).stored
 
     page = signed_in.get(
         reverse("matters:matter_detail", kwargs={"pk": matter.pk})
@@ -295,9 +310,14 @@ def test_the_header_after_a_reload_says_the_same(signed_in, specialist):
 def test_a_marge_with_a_file_answers_with_the_document_count(signed_in, specialist, evidence_root):
     matter = factories.MatterFactory(owner=specialist)
 
+    # INV-04: a real column save that carries a file — `+ Kaasamine`.
     response = signed_in.post(
-        _marge(matter), {"title": "Eelnõu saabus", "attachments": [_pdf("e.pdf")]}, **HX
+        reverse("matters:add_engagement_compact", kwargs={"pk": matter.pk}),
+        {"audience": "Liikmed", "attachments": [_pdf("e.pdf")]},
+        **HX,
     )
+
+    assert response.status_code == 200
 
     html = response.content.decode()
     tabs = html[html.index('id="teema-vaated"') - 40 :]
