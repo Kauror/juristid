@@ -15,13 +15,19 @@ measured from Django's own metadata rather than assumed:
    ``ProtectedError``; nulling the pointer raises ``restrict_violation``. So the
    row stays, as a **tombstone**: ``deleted_at`` set, every owned business row
    gone, and excluded from every query by the default manager.
-2. **An `Entry` that was ever corrected cannot be removed either.**
+2. **An `Entry` that was ever corrected cannot be removed either — so it stays
+   as an anchor** (r107, owner decision amending docs/adr/0096 §4.4).
    ``matters.EntryRevision`` is append-only in the database and hangs off
    ``Entry`` under ``CASCADE``, so deleting the entry issues a ``DELETE`` the
-   trigger refuses. That is a *blocker*, not a residue: a tombstone may keep the
-   audit proof the architecture requires, and may not keep ordinary business
-   records to make a deletion look complete. A Matter holding a corrected entry
-   is refused, in full, with the reason said out loud.
+   trigger refuses. This used to refuse the whole deletion; a Teema must not
+   become undeletable because somebody fixed a typo. The revisions stay (they
+   are the immutable correction history), and so does the one `Entry` row each
+   hangs off — **scrubbed and removed**: its text is replaced by
+   `ENTRY_ANCHOR_BODY`, its link, organisation and author are cleared, and
+   ``removed_at`` is set, so the row is outside every ``visible_to`` read and no
+   list, count, search, statistic, MCP result or notification can show it as a
+   live record. Only the revisions' own earlier wording remains, behind the
+   tombstone, as audit history.
 3. **Everything else really goes.** Entries, actions, engagements, opinions,
    submissions, documents and their versions and derivatives, links, snapshots,
    search projections, taxonomy joins, notices, register state — deleted rows,
@@ -70,7 +76,8 @@ logger = logging.getLogger(__name__)
 #: A document under this Matter is under a legal hold.
 BLOCKED_BY_LEGAL_HOLD = "LEGAL_HOLD"
 #: An owned row is append-only and is not part of the audit trail this
-#: architecture keeps under the tombstone — today, a corrected `Entry`.
+#: architecture keeps under the tombstone. Nothing is in this class today since
+#: r107: `EntryRevision` is retained (`RETAINED_WITH_AUDIT`), its `Entry` anchored.
 BLOCKED_BY_APPEND_ONLY_CHILD = "APPEND_ONLY_CHILD"
 #: A record outside this Matter depends on something the deletion would remove.
 BLOCKED_BY_OUTSIDE_REFERENCE = "OUTSIDE_REFERENCE"
@@ -117,7 +124,21 @@ REFUSAL_TEXT: dict[str, str] = {
 #: the tombstone must keep would keep these alive anyway, and deleting them
 #: would be the database refusing halfway (docs/adr/0131 §4). They are history
 #: of the same kind and stay with it.
-RETAINED_WITH_AUDIT: frozenset[str] = frozenset({"matters.MatterStageEpisode"})
+#:
+#: `matters.EntryRevision` joins them in r107 (docs/adr/0096 §4.4 as amended):
+#: the immutable correction history of a deleted Teema's entries stays, and the
+#: `Entry` rows it hangs off stay as scrubbed, removed anchors (`ENTRY_LABEL`).
+RETAINED_WITH_AUDIT: frozenset[str] = frozenset(
+    {"matters.MatterStageEpisode", "matters.EntryRevision"}
+)
+
+ENTRY_LABEL = "matters.Entry"
+ENTRY_REVISION_LABEL = "matters.EntryRevision"
+
+#: What an anchored entry says instead of what it said. `matters_entry_body_required`
+#: forbids an empty body, and the corrected text is business content the anchor
+#: may not keep (the revisions keep the earlier wording, as audit history).
+ENTRY_ANCHOR_BODY = "Kustutatud kirje"
 
 
 def _retained(model: type[models.Model], label: str, owned: _Owned) -> bool:
@@ -209,6 +230,9 @@ class DeletionPlan:
     #: loud on the confirmation, because they are the records whose final
     #: evidence is otherwise immutable (docs/adr/0165 §3).
     sent_opinions: int = 0
+    #: Corrected entries that stay as scrubbed, removed anchors under the
+    #: tombstone, because their revisions are append-only (`ENTRY_ANCHOR_BODY`).
+    anchored_entries: int = 0
     #: A digest of exactly which rows and stored objects this plan would
     #: remove. The confirmation carries it and `delete_matter` compares it
     #: under the row lock, so a confirmation drawn before a new file, opinion
@@ -338,7 +362,7 @@ def _append_only_blockers(owned: _Owned) -> list[DeletionBlocker]:
         model = owned.models[label]
         if model is Matter or not issubclass(model, AppendOnlyModel):
             continue
-        if label in owned.direct:
+        if label in owned.direct or label in RETAINED_WITH_AUDIT:
             continue
         blockers.append(
             DeletionBlocker(
@@ -660,8 +684,8 @@ def deletion_may_be_offered(matter: Matter) -> bool:
 
     * a document under a legal hold (`BLOCKED_BY_LEGAL_HOLD`);
     * another Matter naming this one as its successor (`BLOCKED_BY_RELATED_MATTER`);
-    * a corrected entry, whose append-only revisions would keep it alive
-      (`BLOCKED_BY_APPEND_ONLY_CHILD`, `EntryRevision` — the case that exists);
+    * (a corrected entry is no longer a blocker since r107: it is anchored,
+      docs/adr/0096 §4.4 as amended);
     * the cross-Matter dependencies the walk exists to find
       (`BLOCKED_BY_OUTSIDE_REFERENCE`, `BLOCKED_BY_STRADDLING_ROW`): another
       Matter's opinion standing on a version filed here, another Matter citing
@@ -676,7 +700,6 @@ def deletion_may_be_offered(matter: Matter) -> bool:
     """
     from app.documents.derivatives import EmailAttachmentLink
     from app.documents.models import Document
-    from app.matters.models import EntryRevision
     from app.related_materials.models import MatterBackgroundMaterial
     from app.submissions.models import Submission
 
@@ -685,7 +708,6 @@ def deletion_may_be_offered(matter: Matter) -> bool:
         Document._base_manager.filter(matter_id=pk, legal_hold=True),
         # Live predecessors only, as `_related_matters` counts them (QA-20).
         Matter.objects.filter(superseded_by=pk).exclude(pk=pk),
-        EntryRevision.objects.filter(entry__matter_id=pk),
         Submission._base_manager.filter(final_version__document__matter_id=pk).exclude(
             matter_id=pk
         ),
@@ -759,8 +781,47 @@ def plan_matter_deletion(
         derivative_keys=derivative_keys,
         blockers=tuple(sorted(blockers)),
         sent_opinions=_sent_opinions(owned),
+        anchored_entries=len(_anchored_entry_ids(owned)),
         digest=_plan_digest(matter, owned, evidence_keys),
     )
+
+
+def _anchored_entry_ids(owned: _Owned) -> set[Any]:
+    """The owned entries that have revisions — those cannot be deleted (r107)."""
+    from app.matters.models import EntryRevision
+
+    ids = sorted(owned.ids.get(ENTRY_LABEL, set()), key=str)
+    found: set[Any] = set()
+    for chunk in _chunked(ids):
+        found.update(
+            EntryRevision._base_manager.filter(entry_id__in=chunk).values_list(
+                "entry_id", flat=True
+            )
+        )
+    return found
+
+
+def _scrub_entry_anchors(ids: Iterable[Any], when: Any, actor: Any) -> None:
+    """Make an anchored entry unable to pass for a business record.
+
+    `update()`, so no signal re-projects it; removed, so `visible_to` — the one
+    chokepoint every list, count, search projection, statistic and MCP read
+    passes through — never returns it. The text, link, organisation and author
+    are cleared: the row is a technical anchor for the append-only revisions
+    and says nothing itself (r107, docs/adr/0096 §4.4 as amended).
+    """
+    from app.matters.models import Entry
+
+    for chunk in _chunked(sorted(ids, key=str)):
+        Entry._base_manager.filter(pk__in=chunk).update(
+            body=ENTRY_ANCHOR_BODY,
+            url="",
+            organisation=None,
+            author=None,
+            removed_at=when,
+            removed_by=getattr(actor, "pk", None),
+            updated_at=when,
+        )
 
 
 def _sent_opinions(owned: _Owned) -> int:
@@ -984,6 +1045,7 @@ def _deletion_counts(plan: DeletionPlan) -> dict[str, int]:
         "sent_opinions": plan.sent_opinions,
         "engagements": plan.count_of("matters.MatterEngagement"),
         "entries": plan.count_of("matters.Entry"),
+        "entries_kept_as_anchor": plan.anchored_entries,
         "evidence_objects": len(plan.evidence_keys),
         "derivative_objects": len(plan.derivative_keys),
     }
@@ -1110,6 +1172,12 @@ def delete_matter(
                     # reach this line; anything else append-only was a blocker.
                     continue
                 ids = sorted(owned.ids[label], key=str)
+                if label == ENTRY_LABEL:
+                    # A corrected entry's revisions are append-only, so the row
+                    # cannot be deleted: it stays, scrubbed and removed.
+                    anchored = _anchored_entry_ids(owned)
+                    _scrub_entry_anchors(anchored, deleted_at, actor)
+                    ids = [pk for pk in ids if pk not in anchored]
                 for chunk in _chunked(ids):
                     model._base_manager.filter(pk__in=chunk).delete()
 

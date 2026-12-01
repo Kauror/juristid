@@ -18,8 +18,9 @@
 
   **A refusal is the page again, with the reason.** Where the deletion cannot
   proceed — a legal hold, a record outside this Matter standing on something
-  inside it, an entry whose correction history the database keeps permanently —
-  there is no final button at all, and the sentences say which. The POST
+  inside it — there is no final button at all, and the sentences say which. (A
+  corrected entry is no longer one of them since r107: its revisions stay as
+  history and the entry stays as a removed anchor, docs/adr/0096 §4.4.) The POST
   re-checks independently under the row lock, so a blocker that appears while
   somebody is reading this page is caught there rather than here.
 {% endcomment %}
@@ -107,6 +108,9 @@
           the deletion's own trace stays in the security log, and the Teema's
           earlier audit rows are append-only and are kept as they were.
         {% endcomment %}
+        {% if anchored_entries %}
+          <p class="dangerzone__help">Parandatud sissekannete varasem sõnastus jääb muutmatu muudatuslogi osana alles, kuid sissekannet ennast enam ei näidata ega loeta.</p>
+        {% endif %}
         <p class="dangerzone__help">Turvalogisse jääb kustutamise kirje (kes, millal, viitenumber ja kogused); varasemad logikirjed säilivad muutmata.</p>
         <p class="dangerzone__help"><strong>Seda tegevust ei saa tagasi võtta.</strong></p>
       </div>

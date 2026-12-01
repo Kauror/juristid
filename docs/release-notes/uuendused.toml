@@ -35,6 +35,7 @@ changes = [
   "Haldus: pariteedikontroll arvestab Lovable'i nime käsitsi seost kinnitatuna ainult siis, kui märkuses on sõltumatu tõend; Lovable'i «Vastutaja puudub» tähendab ka veerus «Vastutaja», et vastutajat pole.",
   "Haldus → AI kasutus: USA dollari vahetuskurss laaditakse igal ööl automaatselt Euroopa Keskpanga ametlikust kursifailist. Salvestatakse ainult uus avaldatud kurss, olemasolevat kurssi ei muudeta; «Arvestuse seis» näitab viimast laadimist ja selle tulemust.",
   "Öiste tsüklite tabelis on uus samm «EKP vahetuskurss»; selle ebaõnnestumine ei mõjuta teisi öiseid samme.",
+  "Teema saab jäädavalt kustutada ka siis, kui selle sissekandeid on parandatud. Parandatud sissekannete varasem sõnastus jääb muutmatu muudatuslogi osana alles, kuid sissekannet ennast enam ei näidata ega loeta otsingus, nimekirjades ega statistikas.",
 ]
 
 # r100 + r101 + r102 + r103 — ühe päeva väljalase 2026-11-30. r103 (#753–#761, #763, #765–#768): r102 stabiliseerimine

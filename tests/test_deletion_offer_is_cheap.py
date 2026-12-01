@@ -61,13 +61,14 @@ def test_a_deletable_matter_is_offered_kustuta(head_signed_in, specialist):
     assert _offers(head_signed_in, matter)
 
 
-def test_a_corrected_entry_withholds_the_offer(head_signed_in, specialist):
+def test_a_corrected_entry_no_longer_withholds_the_offer(head_signed_in, specialist):
+    """R7-01 (r107): a corrected entry stays as a removed anchor, not a blocker."""
     matter = factories.MatterFactory(owner=specialist)
     add_entry(matter=matter, author=specialist, body="<p>Märge</p>")
     edit_entry(entry=matter.entries.first(), body="Parandatud", actor=specialist)
 
-    _agrees(matter, offered=False)
-    assert not _offers(head_signed_in, matter)
+    _agrees(matter, offered=True)
+    assert _offers(head_signed_in, matter)
 
 
 def test_a_legal_hold_withholds_the_offer(head_signed_in, specialist):
@@ -133,9 +134,11 @@ def test_the_offer_costs_a_handful_of_queries_not_the_walk(head_signed_in, speci
 
 
 def test_the_confirmation_page_still_builds_the_plan_and_refuses(head_signed_in, specialist):
-    matter = factories.MatterFactory(owner=specialist)
-    add_entry(matter=matter, author=specialist, body="<p>Märge</p>")
-    edit_entry(entry=matter.entries.first(), body="Parandatud", actor=specialist)
+    from app.documents.models import Document
+
+    document = factories.DocumentFactory(matter=factories.MatterFactory(owner=specialist))
+    Document.objects.filter(pk=document.pk).update(legal_hold=True)
+    matter = document.matter
 
     page = _page(head_signed_in, matter, "matters:matter_delete")
     refused = head_signed_in.post(reverse("matters:matter_delete", kwargs={"pk": matter.pk}))
