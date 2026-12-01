@@ -54,11 +54,18 @@ def test_the_role_sql_has_the_attributes_and_bounds_the_contract_names():
     assert 'REVOKE CREATE ON DATABASE "juristid" FROM "juristid_mcp_writer"' in text
     assert 'REVOKE CREATE ON SCHEMA public FROM "juristid_mcp_writer"' in text
     assert 'REVOKE ALL ON ALL TABLES IN SCHEMA public FROM "juristid_mcp_writer"' in text
-    assert 'GRANT SELECT ON ALL TABLES IN SCHEMA public TO "juristid_mcp_writer"' in text
+    # SEC-FOLLOWUPS C(2), r106: SELECT on exactly READABLE, no schema-wide read.
+    assert "GRANT SELECT ON ALL TABLES" not in text
+    reads = [s for s in _sql() if s.startswith("GRANT SELECT ON TABLE ")]
+    assert reads == [
+        "GRANT SELECT ON TABLE "
+        + ", ".join(f'"{t}"' for t in sorted(db_role.READABLE))
+        + ' TO "juristid_mcp_writer"'
+    ]
     assert 'REVOKE ALL ON TABLE "django_session" FROM "juristid_mcp_writer"' in text
-    # Future tables readable, never writable by default.
-    assert "REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLES" in text
-    assert "GRANT SELECT ON TABLES TO" in text
+    # Future tables neither readable nor writable by default.
+    assert "IN SCHEMA public REVOKE ALL ON TABLES FROM" in text
+    assert "GRANT SELECT ON TABLES TO" not in text
     # The role is never read-only by default: it would refuse every commit.
     assert "default_transaction_read_only" not in text
     assert "PASSWORD '" not in text
@@ -308,16 +315,15 @@ def test_the_writer_cannot_become_the_owner_or_the_read_role(writer_role, read_r
 
 
 @transactional
-def test_a_table_a_later_migration_adds_is_readable_and_not_writable(writer_role):
+def test_a_table_a_later_migration_adds_is_neither_readable_nor_writable(writer_role):
     role, password = writer_role
     with connection.cursor() as cursor:
         cursor.execute("CREATE TABLE public.mcp_writer_future (id integer)")
         cursor.execute("INSERT INTO public.mcp_writer_future VALUES (1)")
     try:
         with _connect(role, password) as conn, conn.cursor() as cursor:
-            cursor.execute("SELECT id FROM public.mcp_writer_future")
-            assert cursor.fetchall() == [(1,)]
             for statement in (
+                "SELECT id FROM public.mcp_writer_future",
                 "INSERT INTO public.mcp_writer_future VALUES (2)",
                 "UPDATE public.mcp_writer_future SET id = 3",
                 "DELETE FROM public.mcp_writer_future",
@@ -376,6 +382,16 @@ def test_the_role_the_command_made_has_no_privilege_problem(writer_role):
         ('GRANT SELECT (session_key) ON django_session TO "{role}"', "may SELECT django_session"),
         ('GRANT SELECT ON django_session TO "{role}"', "may SELECT django_session"),
         ('REVOKE SELECT ON accounts_user FROM "{role}"', "cannot SELECT accounts_user"),
+        # Least privilege (r106): any read outside READABLE, even one column.
+        ('GRANT SELECT ON accounts_totpdevice TO "{role}"', "beyond READABLE"),
+        ('GRANT SELECT (id) ON mcp_access_mcpauthenticator TO "{role}"', "beyond READABLE"),
+        ('GRANT SELECT ON core_cache TO "{role}"', "beyond READABLE"),
+        ('GRANT SELECT ON ALL TABLES IN SCHEMA public TO "{role}"', "beyond READABLE"),
+        (
+            'ALTER DEFAULT PRIVILEGES FOR ROLE "{owner}" IN SCHEMA public '
+            'GRANT SELECT ON TABLES TO "{role}"',
+            "on future objects",
+        ),
         ('ALTER ROLE "{role}" CREATEDB', "CREATEDB"),
         ('ALTER ROLE "{role}" CREATEROLE', "CREATEROLE"),
         ('ALTER ROLE "{role}" BYPASSRLS', "BYPASSRLS"),
@@ -417,6 +433,58 @@ def test_privilege_problems_name_what_the_owner_role_holds():
     assert "SUPERUSER" in joined or "owns" in joined
     assert "must never write" in joined
     assert "may SELECT django_session" in joined
+    assert "beyond READABLE" in joined
+
+
+#: Credential and session tables the writer never needs (SEC-08's tables, the
+#: MCP enrolment/OAuth tables, the cache): not readable, not even one column.
+NEVER_READ = (
+    "accounts_accountcredentialtoken",
+    "accounts_recoverycode",
+    "accounts_totpdevice",
+    "accounts_trustedsigninsource",
+    "accounts_authenticationthrottle",
+    "accounts_sharedgatethrottle",
+    "mcp_access_mcpauthenticator",
+    "mcp_access_mcpauthorizationcode",
+    "mcp_access_mcpenrolmentlink",
+    "mcp_access_mcpauthorizethrottle",
+    "mcp_access_mcpaccessevent",
+    "core_cache",
+    "django_session",
+    "matters_entry",
+    "search_searchdocument",
+)
+
+
+@transactional
+@pytest.mark.parametrize("table", NEVER_READ)
+def test_the_writer_cannot_read_a_credential_or_unneeded_table(writer_role, table):
+    if not _table_exists(table):
+        pytest.skip(f"{table} is not migrated on this branch")
+    role, password = writer_role
+    with _connect(role, password) as conn, conn.cursor() as cursor:
+        with pytest.raises(pg_errors.InsufficientPrivilege):
+            cursor.execute(f'SELECT * FROM "{table}" LIMIT 1')  # noqa: S608 - fixed names
+
+
+@transactional
+def test_the_writer_reads_exactly_readable_and_nothing_else(writer_role):
+    role, password = writer_role
+    with _connect(role, password) as conn, conn.cursor() as cursor:
+        cursor.execute(
+            "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+            "WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm') "
+            "AND has_any_column_privilege(current_user, c.oid, 'SELECT') ORDER BY 1"
+        )
+        readable = [row[0] for row in cursor.fetchall()]
+    assert readable == sorted(db_role.READABLE)
+
+
+@pytest.mark.django_db
+def test_every_readable_table_exists_after_the_migrations():
+    with connection.cursor() as cursor:
+        assert sorted(db_role.existing_readable(cursor)) == sorted(db_role.READABLE)
 
 
 @transactional
@@ -439,9 +507,17 @@ def test_print_sql_changes_nothing_and_names_no_password():
     text = out.getvalue()
     assert 'GRANT INSERT ON TABLE "mcp_writes_mcpwriteproposal" TO "juristid_mcp_writer";' in text
     assert 'GRANT INSERT, UPDATE ON TABLE "mcp_writes_mcpwritecounter"' in text
-    assert "matters_entry" not in text and "matters_matter" not in text
-    assert "mcp_writes_mcpwriteapproval" not in text
-    assert "accounts_user" not in text
+    # Writes only on the gateway's own tables; reads (r106) only on READABLE.
+    writes = [
+        line
+        for line in text.splitlines()
+        if line.startswith("GRANT ") and not line.startswith("GRANT SELECT ON TABLE ")
+    ]
+    for line in writes:
+        assert "matters_" not in line and "mcp_writes_mcpwriteapproval" not in line, line
+        assert "accounts_" not in line, line
+    assert "matters_entry" not in text
+    assert "GRANT SELECT ON ALL TABLES" not in text
     assert "PASSWORD '" not in text
     with connection.cursor() as cursor:
         cursor.execute("SELECT 1 FROM pg_roles WHERE rolname = 'juristid_mcp_writer'")

@@ -97,6 +97,7 @@ def as_writer_role(request: Any, monkeypatch: Any) -> Iterator[None]:
                         database=connection.settings_dict["NAME"],
                         allowlist=db_role.existing_allowlist(cursor),
                         withheld=db_role.withheld_existing(cursor),
+                        readable=db_role.existing_readable(cursor),
                     ):
                         cursor.execute(statement)
                 created["name"] = name
