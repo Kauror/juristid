@@ -30,9 +30,8 @@ from typing import Any
 
 import pytest
 from django.contrib.auth.hashers import is_password_usable
-from django.db import connection
+from django.db import DatabaseError, connection
 from django.test import override_settings
-from psycopg import errors as pg_errors
 
 from app.accounts import mcp_view
 from app.accounts.models import User
@@ -107,7 +106,8 @@ class _As:
 
 def _refused(cursor: Any, statement: str) -> None:
     cursor.execute("SAVEPOINT refused")
-    with pytest.raises(pg_errors.InsufficientPrivilege):
+    # Django's cursor re-raises psycopg's InsufficientPrivilege as its own error.
+    with pytest.raises(DatabaseError, match="permission denied"):
         cursor.execute(statement)
     cursor.execute("ROLLBACK TO SAVEPOINT refused")
 
@@ -138,6 +138,9 @@ def test_the_roles_privilege_checks_accept_the_roles_the_commands_make(mcp_role)
         cursor.execute(f'SET ROLE "{mcp_role}"')
         try:
             if "_vr" in mcp_role:
+                # SET ROLE does not apply the role's settings (a login does):
+                # the read-only default is set here as the role's login sets it.
+                cursor.execute("SET default_transaction_read_only = on")
                 assert read_role.privilege_problems(cursor) == []
             else:
                 assert write_role.privilege_problems_writer(cursor) == []
@@ -159,6 +162,7 @@ def test_e047_and_e050_see_the_table_regranted_or_the_view_revoked(mcp_role, gra
         cursor.execute(f'SET ROLE "{mcp_role}"')
         try:
             if "_vr" in mcp_role:
+                cursor.execute("SET default_transaction_read_only = on")
                 problems = read_role.privilege_problems(cursor)
             else:
                 problems = write_role.privilege_problems_writer(cursor)

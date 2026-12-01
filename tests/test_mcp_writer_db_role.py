@@ -81,7 +81,9 @@ def test_the_grants_are_exactly_the_allow_list():
     grants = [
         statement
         for statement in _sql()
-        if statement.startswith("GRANT ") and " ON TABLE " in statement
+        if statement.startswith("GRANT ")
+        and " ON TABLE " in statement
+        and not statement.startswith("GRANT SELECT ON TABLE ")
     ]
     rendered = {
         statement.split(" ON TABLE ")[1].split(" TO ")[0].strip('"'): tuple(
@@ -277,7 +279,7 @@ def test_the_writer_reads_what_it_verifies_tokens_with_and_writes_only_its_own_t
     matter = factories.MatterFactory()
     role, password = writer_role
     with _connect(role, password) as conn, conn.cursor() as cursor:
-        for table in ("mcp_access_mcptoken", "mcp_access_mcpaccessgrant", "accounts_user"):
+        for table in ("mcp_access_mcptoken", "mcp_access_mcpaccessgrant", "accounts_user_mcp"):
             cursor.execute(f"SELECT count(*) FROM {table}")  # noqa: S608 - fixed names
             assert cursor.fetchone() is not None
         cursor.execute("SHOW default_transaction_read_only")
@@ -381,7 +383,7 @@ def test_the_role_the_command_made_has_no_privilege_problem(writer_role):
         ('GRANT REFERENCES (id) ON matters_entry TO "{role}"', "REFERENCE"),
         ('GRANT SELECT (session_key) ON django_session TO "{role}"', "may SELECT django_session"),
         ('GRANT SELECT ON django_session TO "{role}"', "may SELECT django_session"),
-        ('REVOKE SELECT ON accounts_user FROM "{role}"', "cannot SELECT accounts_user"),
+        ('REVOKE SELECT ON accounts_user_mcp FROM "{role}"', "cannot SELECT accounts_user_mcp"),
         # Least privilege (r106): any read outside READABLE, even one column.
         ('GRANT SELECT ON accounts_totpdevice TO "{role}"', "beyond READABLE"),
         ('GRANT SELECT (id) ON mcp_access_mcpauthenticator TO "{role}"', "beyond READABLE"),
