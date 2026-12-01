@@ -905,7 +905,12 @@ the code, from the TARGET image, in the release kit's d2:
    the running r105 `web`, whose command would re-widen):
    `mcp_db_role --apply` (no password: it keeps the role's) and
    `sed -n 's/^POSTGRES_PASSWORD=//p' …/juristid-mcp-writer.env | … mcp_writer_db_role --apply --password-stdin`.
-   Each runs in one transaction; a refusal changes nothing. Between this step and
+   Both run in `web`, whose settings are not the MCP processes': pass each
+   role's current `statement_timeout` as `--statement-timeout-seconds` (read it
+   from `pg_db_role_setting`, or `juristid-mcp.env` /
+   `juristid-mcp-writer.env`), or the role gets `web`'s default (60 / 30).
+   Each runs in one transaction; a refusal changes nothing. Accounts 0008 is a
+   `RunSQL` migration, so `migration_plan` lists it as consequential — expected. Between this step and
    the swap the r105 `mcp` answers a privilege error — seconds.
 3. The swap recreates `mcp` and `mcp-writer` on r106; E047 / E050 check the roles.
 4. Verify read-only (expect `f|f|t|t|20`):
