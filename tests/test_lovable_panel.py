@@ -380,7 +380,7 @@ def test_stored_and_fresh_verification_stay_distinguishable_in_the_overview_text
     _report()
     _report(source="fresh", at=NOW - dt.timedelta(minutes=5), mode="sample", sample_size=5)
     _, signal = _overview()
-    assert "öösel salvestatud lugemine" in signal.text and "uus lugemine" in signal.text
+    assert "salvestatud lugemine" in signal.text and "uus lugemine" in signal.text
 
 
 def test_a_permitted_non_write_is_shown_apart_and_named_in_a_green_headline(admin):

@@ -52,6 +52,15 @@ class SyncTrigger(models.TextChoices):
     CHECK = "CHECK", "Kontrolli muudatusi"
 
 
+#: The triggers of a synchronisation (QA-01, 1.12.2026): the nightly run and an administrator's
+#: «Sünkrooni nüüd». Both read Lovable, take the verified backup and apply under the same rules,
+#: so the newest reading either stored is the one Juristid was last brought in line with.
+#: «Kontrolli muudatusi» (CHECK) only compares and is never one. Monitoring of the nightly
+#: cycle itself (the cycle row, the night checks, the nights' derived comparisons) stays on
+#: SCHEDULED alone.
+SYNC_TRIGGERS = (SyncTrigger.SCHEDULED, SyncTrigger.MANUAL)
+
+
 #: The engine's PostgreSQL advisory run lock (`lovable_sync.run_lock`, a session lock held
 #: for a whole run by every writer of a `LovableSyncRun`).
 LOCK_NAMESPACE, LOCK_KEY = 24607, 1

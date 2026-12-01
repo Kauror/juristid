@@ -69,6 +69,7 @@ Nothing that was dropped lost its path:
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from typing import Any
@@ -607,12 +608,31 @@ def _sent_by_owner(
     return counted
 
 
+def department_colleague_names(
+    extra: Any = (), *, workers: Callable[[], Iterable[Any]] | None = None
+) -> dict[Any, str]:
+    """What Osakond calls each colleague, keyed by primary key (QA-04, 1.12.2026).
+
+    One ladder for the whole page — the people table, «Tehtud» and the calendar legend
+    and popovers — so one colleague is never «Marko» in one block and «Marko Udras» in
+    the next. First names, as the department addresses each other, lengthened only for a
+    first name two people share (`app.accounts.naming`). The population is the current
+    workers plus ``extra``: anybody else a block names (a former colleague who closed a
+    Teema), so a shared first name is lengthened everywhere it appears on the page.
+    ``workers`` — the page's one read of the current workers (Osakond reads them once for
+    the table, Tehtud and the calendar); without it they are read here.
+    """
+    current = list(department_workers()) if workers is None else list(workers())
+    return disambiguated_names([*current, *extra])
+
+
 def team_rows(
     user: Any,
     today: date | None = None,
     *,
     items: list[wi.WorkItem] | None = None,
     facts: list[Any] | None = None,
+    workers: Callable[[], Iterable[Any]] | None = None,
 ) -> list[TeamRow]:
     """Every current department worker, the two exceptional rows, and the total.
 
@@ -688,13 +708,13 @@ def team_rows(
     # of that the application has. Everybody on it, whether or not they are
     # carrying anything today: this table is the roster as well as the workload,
     # and a colleague with an honest row of dashes is a fact about the week.
-    people = list(department_workers())
+    people = list(department_workers() if workers is None else workers())
     worker_ids = {person.pk for person in people}
     # **First names, as the department addresses each other** — `Marko`, not
     # `Marko Udras` beside `Ireen` and `Sandra` — lengthened only for a first
     # name two colleagues share (`app.accounts.naming`). The full name stays
     # reachable as the row's `title`.
-    names = disambiguated_names(people)
+    names = department_colleague_names(workers=lambda: people)
 
     def label_of(column_label: str, group: str) -> str:
         if group == "week":
@@ -1407,7 +1427,12 @@ def _digest_url(matter_id: Any) -> str:
 
 
 def build_digest(
-    user: Any, period: Period, kind: str = KIND_ALL, *, facts: list[Any] | None = None
+    user: Any,
+    period: Period,
+    kind: str = KIND_ALL,
+    *,
+    facts: list[Any] | None = None,
+    workers: Callable[[], Iterable[Any]] | None = None,
 ) -> Digest:
     """Four kinds of finished work, newest first, over one window.
 
@@ -1464,8 +1489,27 @@ def build_digest(
         entry_population.select_related("matter", "author").order_by("-occurred_at")[:DIGEST_LIMIT]
     )
 
+    # On Osakond, the names its people table gives (QA-04, 1.12.2026): «Marko», not
+    # «Marko Udras» beside «Ireen» on the same page; a shared first name is lengthened
+    # there and here.
+    actors = [
+        person
+        for person in (
+            *(s.sent_by or s.matter.owner for s in sent),
+            *(v.confirmed_by or v.matter.owner for v in victories),
+            *(m.closed_by or m.owner for m in closed),
+            *(e.author for e in entries),
+        )
+        if person is not None
+    ]
+    # Only where the page names its colleagues by first name (Osakond passes its one read of
+    # the workers); Muudatused names everybody in full in every table, Tehtud included.
+    names = department_colleague_names(actors, workers=workers) if workers is not None else {}
+
     def person(actor: Any) -> tuple[str, str]:
-        return (actor.initials, actor.display_name) if actor is not None else ("··", "")
+        if actor is None:
+            return ("··", "")
+        return (actor.initials, names.get(actor.pk) or actor.display_name)
 
     rows: list[DigestRow] = []
     for submission in sent:

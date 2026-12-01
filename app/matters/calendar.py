@@ -60,7 +60,7 @@ from __future__ import annotations
 import calendar as stdlib_calendar
 import hashlib
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from typing import Any
 
@@ -303,6 +303,10 @@ class CalendarEvent:
     #: Who is responsible for a work row (`WorkItem.responsible`); ``None`` for a
     #: commencement and for a row nobody is responsible for.
     person: Any = None
+    #: The department calendar's name for ``person``: the first name the Osakond table
+    #: uses, lengthened only for a shared one (`app.accounts.naming`; QA-04, 1.12.2026).
+    #: Empty on a desk calendar, which keeps the display name.
+    person_name: str = ""
 
     @property
     def category_label(self) -> str:
@@ -350,7 +354,7 @@ class CalendarEvent:
         """The responsible person's name, or that there is nobody. Work rows only."""
         if self.person is None:
             return NO_PERSON_LABEL
-        return str(self.person.display_name or self.person.upn)
+        return self.person_name or str(self.person.display_name or self.person.upn)
 
     @property
     def person_class(self) -> str:
@@ -940,6 +944,31 @@ def _close_query(
     return ""
 
 
+def _department_names(
+    events: list[CalendarEvent], workers: Callable[[], Any] | None = None
+) -> list[CalendarEvent]:
+    """Osakond's calendar names people as its table does (QA-04, 1.12.2026).
+
+    The legend and the popovers said «Marko Udras» beside a table that says «Marko»: one
+    page, two names for one colleague. The labels come from the same ladder over the same
+    population as the table (`department_colleague_names`), plus anybody a dot is coloured
+    for who is not a current worker, so two people a reader must tell apart never share a
+    label.
+    """
+    from app.matters.department_dashboard import department_colleague_names
+
+    persons = [event.person for event in events if event.is_work and event.person is not None]
+    if not persons:
+        return events
+    names = department_colleague_names(persons, workers=workers)
+    return [
+        replace(event, person_name=names.get(event.person.pk, ""))
+        if event.is_work and event.person is not None
+        else event
+        for event in events
+    ]
+
+
 def build_calendar(
     user: Any,
     subject: Any,
@@ -948,6 +977,7 @@ def build_calendar(
     today: date,
     query_for: Callable[[dict[str, str | None]], str],
     items: list[wi.WorkItem] | None = None,
+    workers: Callable[[], Any] | None = None,
 ) -> Calendar:
     """The calendar for ``subject``'s desk, as ``user`` may see it.
 
@@ -957,7 +987,8 @@ def build_calendar(
     ``params`` is the request's query; ``query_for(changes)`` returns the page's
     address with those calendar parameters set (``None`` drops one), so every
     link keeps ``kuni`` and ``vaade`` exactly as they were. ``items`` — the
-    page's own work model, when it has read one (see `work_events`).
+    page's own work model, when it has read one (see `work_events`). ``workers`` — the
+    page's one read of the department's workers, for the department calendar's names.
     """
     view = requested_view(params)
     anchor = anchor_from(view, params.get(PERIOD_PARAM), today)
@@ -981,6 +1012,8 @@ def build_calendar(
         + commencement_events(user, subject, start, end, today)
         + estimate_events(user, subject, start, end, today)
     )
+    if subject is None:
+        events = _department_names(events, workers)
 
     by_day: dict[date, list[CalendarEvent]] = {}
     approximate: list[CalendarEvent] = []

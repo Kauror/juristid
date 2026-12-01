@@ -43,11 +43,11 @@ from django.db.models import Count, Max
 
 from app.legacy_import import lovable_source
 from app.legacy_import.lovable_sync_models import (
+    SYNC_TRIGGERS,
     LovableParityReport,
     LovableSyncRun,
     LovableSyncSnapshot,
     LovableSyncState,
-    SyncTrigger,
     run_lock_held,
 )
 from app.legacy_import.parity import verifier
@@ -99,8 +99,10 @@ def _fingerprint() -> tuple[Any, ...]:
 
 
 def stored_reading() -> tuple[LovableSyncRun, verifier.SourceView] | None:
+    """The newest reading a synchronisation stored, nightly or manual (`SYNC_TRIGGERS`, QA-01):
+    what «changed since the sync» is measured from."""
     run = (
-        LovableSyncRun.objects.filter(trigger=SyncTrigger.SCHEDULED, snapshot__isnull=False)
+        LovableSyncRun.objects.filter(trigger__in=SYNC_TRIGGERS, snapshot__isnull=False)
         .order_by("-started_at")
         .first()
     )

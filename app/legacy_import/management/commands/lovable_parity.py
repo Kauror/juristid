@@ -5,8 +5,11 @@
     manage.py lovable_parity --record              # also keep counts and (reference, field) pairs
     manage.py lovable_parity --fresh [--sample N]  # take a NEW reading of Lovable first (operator)
 
-The default reads the newest SCHEDULED reading the nightly cycle stored, so it makes **no** request
-to Lovable and adds no traffic. ``--fresh`` is the explicit, operator-only second mode: it takes one
+The default reads the newest reading a synchronisation stored — the nightly run's or an
+administrator's «Sünkrooni nüüd» (`SYNC_TRIGGERS`, QA-01): after a manual sync the previous
+night's reading is no longer what Juristid was brought in line with, and comparing with it
+listed every Teema that sync had just updated as a mismatch. It makes **no** request to
+Lovable and adds no traffic. ``--fresh`` is the explicit, operator-only second mode: it takes one
 new consistent read-only reading through the synchronisation's own allowlisted access
 (`app.legacy_import.parity_fresh`), bounded and retried a bounded number of times; nothing starts
 it but this command. Neither mode writes to Lovable or to a Teema.
@@ -25,11 +28,11 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 
 from app.legacy_import.lovable_sync_models import (
+    SYNC_TRIGGERS,
     LovableParityReport,
     LovableSyncRun,
     LovableSyncSnapshot,
     LovableSyncState,
-    SyncTrigger,
 )
 from app.legacy_import.parity import verifier
 
@@ -53,7 +56,7 @@ class Command(BaseCommand):
             self._fresh(options)
             return
         run = (
-            LovableSyncRun.objects.filter(trigger=SyncTrigger.SCHEDULED, snapshot__isnull=False)
+            LovableSyncRun.objects.filter(trigger__in=SYNC_TRIGGERS, snapshot__isnull=False)
             .order_by("-started_at")
             .first()
         )

@@ -553,24 +553,34 @@ def _riigikogu(now: dt.datetime) -> list[Source]:
 
 
 def _lovable(now: dt.datetime) -> Source:
-    from app.legacy_import.lovable_sync_models import LovableSyncRun, SyncRunStatus, SyncTrigger
+    from app.legacy_import.lovable_sync_models import (
+        SYNC_TRIGGERS,
+        LovableSyncRun,
+        SyncRunStatus,
+        SyncTrigger,
+    )
 
-    runs = LovableSyncRun.objects.filter(trigger=SyncTrigger.SCHEDULED)
+    # Freshness is the newest successful synchronisation, nightly or «Sünkrooni nüüd»
+    # (QA-01, 1.12.2026): a manual sync that brought Juristid in line at noon is not
+    # «over 36 hours» old. The nightly cycle keeps its own watch: a night that did not
+    # succeed is still named below, whatever a manual run did since.
+    runs = LovableSyncRun.objects.filter(trigger__in=SYNC_TRIGGERS)
     attempt = runs.order_by("-started_at").first()
     success = runs.filter(status=SyncRunStatus.SUCCEEDED).order_by("-started_at").first()
+    night = runs.filter(trigger=SyncTrigger.SCHEDULED).order_by("-started_at").first()
     source = Source(
         "lovable",
         STEP_LABELS["lovable"],
-        "Iga öö kell 00:00 (Tallinn)",
+        "Iga öö kell 00:00 (Tallinn); ka «Sünkrooni nüüd»",
         OK,
         "",
         attempt.started_at if attempt else None,
         success.started_at if success else None,
     )
     source.state, source.line = _daily(source.last_success, now)
-    if attempt is not None and attempt.status != SyncRunStatus.SUCCEEDED:
+    if night is not None and night.status != SyncRunStatus.SUCCEEDED:
         source.state = ATTENTION
-        source.line = f"Viimane öine käivitus: {attempt.get_status_display()}"
+        source.line = f"Viimane öine käivitus: {night.get_status_display()}"
     source.limits.append(
         "Sõltumatu võrdlus Lovable'iga on eraldi kontroll; see leht ei väida kooskõla."
     )
@@ -578,7 +588,7 @@ def _lovable(now: dt.datetime) -> Source:
 
 
 def _backup(now: dt.datetime) -> Source:
-    """What the application itself knows of backups: the set each night's sync took.
+    """What the application itself knows of backups: the set each synchronisation took.
 
     A run keeps its `LovableSyncRun.backup_set` only after `lovable_sync.backup_set_problem`
     proved the set VERIFIED-L2 with its dump's SHA-256; a refused set is saved as "" with the
@@ -593,9 +603,10 @@ def _backup(now: dt.datetime) -> Source:
     from django.db.models import Q
 
     from app.legacy_import.lovable_sync import NO_BACKUP
-    from app.legacy_import.lovable_sync_models import LovableSyncRun, SyncTrigger
+    from app.legacy_import.lovable_sync_models import SYNC_TRIGGERS, LovableSyncRun
 
-    runs = LovableSyncRun.objects.filter(trigger=SyncTrigger.SCHEDULED)
+    # Every synchronisation takes and proves its own set, a manual one too (QA-01).
+    runs = LovableSyncRun.objects.filter(trigger__in=SYNC_TRIGGERS)
     proven = runs.exclude(backup_set="").order_by("-started_at").first()
     latest = (
         runs.filter(~Q(backup_set="") | Q(error__startswith=NO_BACKUP))
@@ -604,8 +615,8 @@ def _backup(now: dt.datetime) -> Source:
     )
     source = Source(
         "backup",
-        "Varukoopia (öise sünkroonimise komplekt)",
-        "Iga öö enne sünkroonimist; ööpäevane kohalik komplekt",
+        "Varukoopia (sünkroonimise komplekt)",
+        "Enne iga sünkroonimist (öine ja «Sünkrooni nüüd»); ööpäevane kohalik komplekt",
         UNKNOWN,
         "Komplekti pole veel salvestatud.",
         latest.started_at if latest else None,

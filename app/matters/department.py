@@ -41,6 +41,7 @@ failure this discipline exists to prevent (master specification 18.9).
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import date
@@ -48,6 +49,7 @@ from typing import Any
 
 from django.utils import timezone
 
+from app.accounts.selectors import department_workers
 from app.matters import calendar as work_calendar
 from app.matters import department_dashboard as dd
 from app.matters import overview as ov
@@ -207,6 +209,9 @@ def build_department(
     facts = opinions.opinion_facts(viewer)
 
     page.seis = dd.seis_figures(viewer, today, items=items, facts=facts)
+    # One read of the department's workers for every block that names a colleague (QA-04):
+    # the table, Tehtud and the calendar call each person the same, for one query.
+    workers = functools.cache(lambda: tuple(department_workers()))
 
     if calendar_query_for is not None:
         # Department-wide in both scopes, and over the page's own `items`: the
@@ -218,6 +223,7 @@ def build_department(
             today=today,
             query_for=calendar_query_for,
             items=items,
+            workers=workers,
         )
 
     if scope == ov.SCOPE_AREAS:
@@ -284,11 +290,11 @@ def build_department(
         # Built only here. A specialist's request never reaches these two, so
         # the manager-only populations are not read at all rather than read and
         # withheld by a template condition (brief §4, §41).
-        page.team = dd.team_rows(viewer, today, items=items, facts=facts)
+        page.team = dd.team_rows(viewer, today, items=items, facts=facts, workers=workers)
         page.previous_week_label = dd.short_range(*dd.previous_week(today))
         period = dd.period_from(params, today)
         kind = dd.kind_from(params)
-        page.digest = dd.build_digest(viewer, period, kind, facts=facts)
+        page.digest = dd.build_digest(viewer, period, kind, facts=facts, workers=workers)
         page.periods = dd.period_options(period, kind)
         page.changes_url = changes_url(period)
         # «Selle nädala ülevaade» (r97) is not built here any more (r100, owner's
