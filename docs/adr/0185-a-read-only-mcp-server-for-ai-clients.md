@@ -358,3 +358,30 @@ budget and leaves a WARNING; nothing visible changes for an ordinary session.
 No migration, no grant change, no new production setting. Rollback is the code
 rollback (the budget simply disappears).
 
+
+## Amendment 2026-12-01 (r106) — no password hash in either MCP process
+
+### 8. People are read through a password-less view (SEC-FOLLOWUPS C(1))
+
+Until r106 both MCP roles could read `accounts_user.password`, the PBKDF2 hash
+of a personal password; reading it took code execution inside `mcp` or
+`mcp-writer`, then offline cracking. A column grant without `password` does not
+work — every ORM load of a `User` selects every concrete column — and a
+`.defer("password")` on every MCP path breaks at the first path that forgets it.
+
+**Decision.** Migration accounts 0008 creates the view `accounts_user_mcp`:
+every column of `accounts_user`, with `password` replaced by `'!'` (Django's
+unusable-password marker). Both MCP roles hold SELECT on the view and nothing
+on the table (`accounts_user` joins `WITHHELD_TABLES`; the view replaces it in
+`REQUIRED_READABLE`), and juristid.E047 / E050 refuse to start while the table
+is readable, even by one column. In the `mcp` and `mcp_writer` process roles,
+`AccountsConfig.ready` points the `User` model at the view
+(`app/accounts/mcp_view.py`), so every `User` select and join reads it with no
+query changed. `web` and the workers keep the table: authentication, account
+management and audit attribution are unchanged. There `check_password` can only
+answer False; nothing in the MCP processes checks a password or writes a person.
+
+A later migration that adds, drops, renames or retypes a `User` column
+recreates the view in the same migration (PostgreSQL refuses to drop or retype
+a column a view uses); `tests/test_mcp_user_view.py` fails while the view's
+columns differ from the model's.

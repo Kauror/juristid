@@ -810,8 +810,12 @@ gateway does saves a business record: only the person's approval on `web` does.
 `juristid_mcp_writer` — `app/mcp_writes/db_role.py`, `WRITE_ALLOWLIST`, each
 table with its reason. LOGIN; NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOINHERIT,
 NOREPLICATION, NOBYPASSRLS; member of no role, owner of nothing; no CREATE on
-the database or schema, no TRUNCATE, REFERENCES or TRIGGER anywhere. SELECT on
-every table but `django_session` (it resolves and previews a proposed change).
+the database or schema, no TRUNCATE, REFERENCES or TRIGGER anywhere. Since r106
+SELECT on exactly the 20 tables `READABLE` names (token verification with people
+through the password-less view `accounts_user_mcp`, its own bookkeeping, what
+the operations' prepare/state read, the Lovable hold checks, break-glass) and
+no default privilege: a new table is unreadable until `READABLE` names it, and
+E050 refuses any other read, even one column.
 Since r96 (docs/adr/0234 §2) it writes **only its own bookkeeping**:
 
 | Table | Privileges | Why |
@@ -885,6 +889,44 @@ r94's image — the same `mcp_writer_db_role --apply` command run from the r94
 `web` container — which grants r94's business writes back; start
 `mcp-writer`. Leave the schema forward (do not reverse 0002: its counter table
 and columns are ignored by r94). Re-deploying r96 later: the same six steps.
+
+### MCP roles after r106 — the grant transition, and its rollback
+
+r106 changes both roles' grants: `juristid_mcp` loses `accounts_user` and reads
+the view `accounts_user_mcp` (accounts 0008); `juristid_mcp_writer` keeps its
+four write grants and reads exactly `READABLE` (20 tables, the view instead of
+`accounts_user`). r106's `mcp` / `mcp-writer` refuse to start on r105's grants
+(E047 / E050 name `accounts_user` and the reads beyond `READABLE`), and r105's
+refuse r106's (their `User` reads `accounts_user`). So the grants move **with**
+the code, from the TARGET image, in the release kit's d2:
+
+1. `migrate accounts 0008_user_view_for_mcp` (additive: a view nothing old reads).
+2. Right before the swap, from the TARGET image (`run --rm --no-deps web`, never
+   the running r105 `web`, whose command would re-widen):
+   `mcp_db_role --apply` (no password: it keeps the role's) and
+   `sed -n 's/^POSTGRES_PASSWORD=//p' …/juristid-mcp-writer.env | … mcp_writer_db_role --apply --password-stdin`.
+   Each runs in one transaction; a refusal changes nothing. Between this step and
+   the swap the r105 `mcp` answers a privilege error — seconds.
+3. The swap recreates `mcp` and `mcp-writer` on r106; E047 / E050 check the roles.
+4. Verify read-only (expect `f|f|t|t|20`):
+
+   ```bash
+   docker exec juristid-main-db psql -U juristid -d juristid -tAc "select has_any_column_privilege('juristid_mcp','accounts_user','SELECT'), has_any_column_privilege('juristid_mcp_writer','accounts_user','SELECT'), has_table_privilege('juristid_mcp','accounts_user_mcp','SELECT'), has_table_privilege('juristid_mcp_writer','accounts_user_mcp','SELECT'), (select count(*) from pg_class c where c.relnamespace='public'::regnamespace and c.relkind in ('r','p','v','m') and has_any_column_privilege('juristid_mcp_writer', c.oid, 'SELECT'))"
+   ```
+
+**Rollback to r105** (code and grants together, never grants alone while r106
+runs): stop `mcp` and `mcp-writer`; swap the image and checkout back to r105;
+then **re-apply r105's roles from the r105 `web`** — `mcp_db_role --apply` and
+`mcp_writer_db_role --apply --password-stdin` — which grant `accounts_user`
+back to both and the writer's schema-wide read (r105's shape); start `mcp` and
+`mcp-writer`. Leave accounts 0008's view in place (r105 never reads it; its
+roles may read it, harmlessly — it holds no hash). Re-deploying r106 later: the
+four steps above.
+
+**Recovery.** A restored dump carries the grants it was taken with; after
+`juristid-restore.sh`, RECOVERY.md's `mcp_db_role` / `mcp_writer_db_role
+--apply` from the restored release's `web` re-asserts that release's shape.
+From r106 on that is the narrowed one, every time.
 
 ### First-time enablement of writes
 
@@ -1143,10 +1185,10 @@ fixed in code; these are not, and each says what holds instead.
   `/otsing/`.
 - **What the SELECT-only role can still do (NEW-02).** Code running inside
   `mcp` (which takes a compromise of that process) can read every table but
-  `WITHHELD_TABLES` (`django_session` and, since SEC-08, the credential and
-  sign-in tables). One credential remains readable: `accounts_user.password`,
-  the PBKDF2 hash, because every ORM load of a `User` selects the column
-  (SEC-08 residual). It can still:
+  `WITHHELD_TABLES` (`django_session`, since SEC-08 the credential and sign-in
+  tables, and since r106 `accounts_user` itself: people are read through the
+  view `accounts_user_mcp`, whose `password` is only the unusable marker — ADR
+  0185 §8). `mcp-writer` reads only its 20 `READABLE` tables. It can still:
   switch its session's read-only default off and create *temporary* tables,
   because TEMPORARY stays with PUBLIC (revoking it is a database-wide change
   that would reach `web`); lower or lift its own `statement_timeout` and
