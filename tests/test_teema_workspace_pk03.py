@@ -32,7 +32,7 @@ from django.urls import reverse
 from app.core.dates import read_flexible_date
 from app.core.widgets import EstonianDateField
 from app.matters import views as matter_views
-from app.matters.services import add_entry, edit_entry
+from app.matters.services import add_entry
 from tests import factories
 
 # ---------------------------------------------------------------------------
@@ -315,9 +315,11 @@ def test_the_heads_edit_page_never_walks_the_deletion_plan(head_client, busy_mat
 def test_a_blocked_teemas_reasons_load_when_kustutamine_is_opened(
     head_client, specialist, monkeypatch
 ):
+    from app.documents.models import Document
+
     matter = factories.MatterFactory(owner=specialist)
-    add_entry(matter=matter, author=specialist, body="<p>Märge</p>")
-    edit_entry(entry=matter.entries.first(), body="Parandatud märge", actor=specialist)
+    held = factories.DocumentFactory(matter=matter)
+    Document.objects.filter(pk=held.pk).update(legal_hold=True)
     calls = _counting_plans(monkeypatch)
 
     edit = head_client.get(reverse("matters:matter_edit", kwargs={"pk": matter.pk}))
@@ -331,7 +333,7 @@ def test_a_blocked_teemas_reasons_load_when_kustutamine_is_opened(
     reasons = head_client.get(reasons_url, headers={"HX-Request": "true"})
     assert reasons.status_code == 200
     assert calls == [matter.pk]
-    assert "mille muudatuslugu on jäädavalt salvestatud" in reasons.content.decode()
+    assert "säilitamiskohustus" in reasons.content.decode()
 
 
 @pytest.mark.django_db

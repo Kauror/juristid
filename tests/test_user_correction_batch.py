@@ -59,7 +59,6 @@ from app.matters.my_work import build_my_work
 from app.matters.next_step import upcoming_milestone, without_next_step
 from app.matters.removal import remove_matter_record
 from app.matters.selectors import MISSING, filter_by_next_action
-from app.matters.services import add_entry, edit_entry
 from app.search.models import SearchDocument, SearchSourceKind
 from app.submissions.enums import SentAtPrecision, SubmissionStatus
 from app.submissions.models import Submission
@@ -942,9 +941,8 @@ def test_a_deletable_matter_offers_kustuta(head_signed_in, specialist):
 
 def test_a_matter_whose_history_is_kept_offers_no_kustuta(head_signed_in, specialist):
     matter = factories.MatterFactory(owner=specialist)
-    add_entry(matter=matter, author=specialist, body="<p>Märge</p>")
-    entry = matter.entries.first()
-    edit_entry(entry=entry, body="Parandatud märge", actor=specialist)
+    held = factories.DocumentFactory(matter=matter)
+    Document.objects.filter(pk=held.pk).update(legal_hold=True)
     assert plan_matter_deletion(matter).is_blocked
 
     assert not _header_offers_delete(head_signed_in, matter)
@@ -957,7 +955,7 @@ def test_a_matter_whose_history_is_kept_offers_no_kustuta(head_signed_in, specia
     reasons_url = reverse("matters:matter_deletion_reasons", kwargs={"pk": matter.pk})
     assert reasons_url in edit
     reasons = head_signed_in.get(reasons_url).content.decode()
-    assert "mille muudatuslugu on jäädavalt salvestatud" in reasons
+    assert "säilitamiskohustus" in reasons
 
 
 def test_the_route_still_refuses_a_blocked_deletion(head_signed_in, specialist, plain_document):

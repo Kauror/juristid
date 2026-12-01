@@ -135,7 +135,9 @@ def test_the_header_reads_each_shared_fact_once(
         and 'ORDER BY "organisations_organisation"."name"' in sql
     ]
     assert len(catalogue_reads) == 1, catalogue_reads
-    offer_reads = [sql for sql in queries if 'FROM "matters_entryrevision"' in sql]
+    # The offer's one statement (HR-12): its `EXISTS` over legal holds. A corrected
+    # entry is no longer one of its questions (r107, docs/adr/0096 §4.4).
+    offer_reads = [sql for sql in queries if "EXISTS" in sql and '"legal_hold"' in sql]
     assert len(offer_reads) == (1 if role == "head" else 0), offer_reads
 
     # The rail still says every `Õigusakt`, in the vocabulary's order.
