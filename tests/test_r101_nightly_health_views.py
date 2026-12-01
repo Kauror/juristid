@@ -48,6 +48,19 @@ def _gate(settings):
     return apply_admin_gate(settings)
 
 
+@pytest.fixture(autouse=True)
+def _outside_the_cycle_window(monkeypatch):
+    """Read every night at 12:00 UTC today, after the cycle's window has closed.
+
+    Between the cycle's start and its completion deadline the newest night is
+    «running» by design, so these outcome tests read RUNNING when the suite ran in
+    those hours (CI at ~03:00 UTC on 1.12.2026). The rule under test is the state of
+    a closed night; the clock is pinned, not the rule."""
+    real = timezone.now()
+    noon = real.replace(hour=12, minute=0, second=0, microsecond=0)
+    monkeypatch.setattr(timezone, "now", lambda: noon)
+
+
 def _due_days(count: int) -> list[dt.date]:
     """The newest ``count`` Tallinn days whose cycle has started, oldest first."""
     now = timezone.now()

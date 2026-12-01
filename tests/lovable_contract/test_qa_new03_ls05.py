@@ -176,7 +176,9 @@ def test_ls05_a_new_teema_whose_deadline_had_passed_opens_no_request(world):
     from app.matters.work_items import response_obligations
     from tests.lovable_contract.world import lovable_row, source_id
 
-    for number, day in ((11, "2026-11-05"), (12, "2026-11-30")):
+    # The future deadline is relative to today: a fixed 2026-11-30 went stale on 1.12.2026.
+    future_day = dt.date.today() + dt.timedelta(days=30)
+    for number, day in ((11, "2026-11-05"), (12, future_day.isoformat())):
         world.lovable.put(
             source_id(ref(number)),
             lovable_row(ref(number), arvamuse_tahtaeg=day, jargmiseks="", tegevuse_tahtaeg=None),
@@ -188,7 +190,7 @@ def test_ls05_a_new_teema_whose_deadline_had_passed_opens_no_request(world):
     assert passed.response_deadline is None
     assert not NextAction.objects.filter(matter=passed, status=ActionStatus.OPEN).exists()
     assert not response_obligations(passed.owner).filter(pk=passed.pk).exists()
-    assert future.response_deadline == dt.date(2026, 11, 30)
+    assert future.response_deadline == future_day
     assert response_obligations(future.owner).filter(pk=future.pk).exists()
     # A later night opens nothing on the passed one either.
     later = world.run(at=dt.datetime(2026, 11, 20, 0, 15, tzinfo=TALLINN))
