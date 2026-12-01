@@ -87,13 +87,18 @@ WITHHELD_TABLES = (
     "mcp_access_mcpauthorizethrottle",
     # Django's database cache (OAuth replay keys among others); `mcp` uses no cache.
     "core_cache",
+    # People, with the PBKDF2 hash of a personal password (SEC-FOLLOWUPS C(1),
+    # r106): the MCP processes read them through the view `accounts_user_mcp`,
+    # whose `password` is only the unusable marker (app/accounts/mcp_view.py).
+    "accounts_user",
 )
 
 #: What the `mcp` process must be able to read to verify a token at all.
 REQUIRED_READABLE = (
     "mcp_access_mcptoken",
     "mcp_access_mcpaccessgrant",
-    "accounts_user",
+    # The token's person, without the password hash (app/accounts/mcp_view.py).
+    "accounts_user_mcp",
 )
 
 #: More simultaneous connections than MCP_MAX_CONCURRENT_CALLS and the
