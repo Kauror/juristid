@@ -122,6 +122,7 @@ class Command(BaseCommand):
             with transaction.atomic(), connection.cursor() as cursor:
                 withheld = db_role.withheld_existing(cursor)
                 allowlist = db_role.existing_allowlist(cursor)
+                readable = db_role.existing_readable(cursor)
                 for statement in db_role.role_sql(
                     role=role,
                     owner=owner,
@@ -129,6 +130,7 @@ class Command(BaseCommand):
                     password_verifier=verifier,
                     allowlist=allowlist,
                     withheld=withheld,
+                    readable=readable,
                     statement_timeout_seconds=timeout,
                 ):
                     cursor.execute(statement)
@@ -140,10 +142,14 @@ class Command(BaseCommand):
                 f"was changed. The connected role ({owner}) must be able to create roles and "
                 "to set temp_file_limit (a superuser, as the image's POSTGRES_USER is)."
             ) from None
-        missing = sorted(set(db_role.WRITE_ALLOWLIST) - set(allowlist))
+        missing = sorted(
+            (set(db_role.WRITE_ALLOWLIST) - set(allowlist))
+            | (set(db_role.READABLE) - set(readable))
+        )
         self.stdout.write(
-            f"Role {role}: SELECT on schema public (owner {owner}) except "
-            f"{len(withheld)} withheld table(s); writes on {len(allowlist)} allow-listed "
+            f"Role {role} (owner {owner}): SELECT on {len(readable)} of "
+            f"{len(db_role.READABLE)} readable table(s), nothing else; writes on "
+            f"{len(allowlist)} allow-listed "
             f"table(s); statement_timeout {timeout}s, temp files at most "
             f"{db_role.TEMP_FILE_LIMIT}; "
             + ("password set." if verifier else "password unchanged.")

@@ -209,3 +209,18 @@ counters by principal key (ids and client hash prefixes, never a token or a clie
 Reverting the code and re-running the previous release's (r95, b70608dc) `mcp_writer_db_role --apply` restores its
 behaviour (README-r96 holds the exact rollback gates, including expiring format-2 proposals first); the migration reverses (triggers, table and columns dropped; retired proposals
 stay EXPIRED, their events are history).
+
+## Amendment 2026-12-01 (r106) — the gateway reads only what it needs (SEC-FOLLOWUPS C(2))
+
+Until r106 `juristid_mcp_writer` held SELECT on every table but
+`django_session`, sign-in secrets, MCP authenticators and the cache included.
+It now holds SELECT on exactly `READABLE` in `app/mcp_writes/db_role.py` — 20
+tables: token verification (with people through the password-less view of ADR
+0185 §8), its own bookkeeping, what the operations' prepare and state read, the
+Lovable hold checks and the break-glass grant `visible_to` consults — and no
+default privilege, so a table a later migration adds is neither readable nor
+writable until `READABLE` names it. `mcp_writer_db_role --apply` re-asserts
+exactly this on every run, and juristid.E050 refuses a role that can read
+anything else, even one column. The write allow-list, the approval on
+Juristid's own page and the per-write re-verification are unchanged. Proof: the
+gateway's suites run as a role made by `role_sql` (tests/test_mcp_writer_role_runs_*.py).

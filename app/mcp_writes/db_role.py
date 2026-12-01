@@ -12,9 +12,12 @@ change a proposal once stored, and cannot forge an approval:
   the owner, NOINHERIT or not) and the owner of nothing;
 * no CREATE on the database or on schema public, no TRUNCATE, REFERENCES or
   TRIGGER anywhere: no DDL, no bulk wipe;
-* SELECT on every table in public **except** `django_session` — the browser's
-  bearer material, which a process answering bearer tokens never needs (it
-  reads the business tables to resolve and preview a proposed change);
+* SELECT **only** on the tables `READABLE` names (since r106, SEC-FOLLOWUPS
+  C(2)): what the gateway reads to verify a token, keep its own books and
+  resolve and preview a proposed change — 20 of the schema's ~180. Credential
+  tables (sign-in secrets, MCP authenticators, the cache, sessions) and every
+  other app's data are not readable at all, and a SELECT anywhere outside
+  `READABLE` is a start-up error (juristid.E050);
 * INSERT / UPDATE **only** as `WRITE_ALLOWLIST` states, which is exactly the
   gateway's own bookkeeping (`GATEWAY_WRITES`): it *inserts* a proposal (no
   UPDATE: what a proposal proposes and how it ends are written by `web`, and a
@@ -34,8 +37,10 @@ change a proposal once stored, and cannot forge an approval:
   `idle_in_transaction_session_timeout` = `MCP_WRITE_CALL_TIMEOUT_SECONDS`,
   `temp_file_limit` (superuser-only to raise) and a `CONNECTION LIMIT`.
 
-Future tables a migration adds become *readable* through the default
-privilege, never writable. Re-running ``manage.py mcp_writer_db_role --apply``
+Future tables a migration adds are neither readable nor writable: the role
+has no default privilege. A new table the gateway must read goes into
+`READABLE` (the writer-role suites, tests/test_mcp_writer_role_runs_*.py, fail
+with `permission denied` until it does). Re-running ``manage.py mcp_writer_db_role --apply``
 after a release re-asserts the role: everything is revoked and exactly this
 module's grants are given back, so the r94 role's business-table writes are
 removed by the first run of this release's command (docs/mcp/OPERATIONS.md,
@@ -70,11 +75,13 @@ __all__ = [
     "DENIED_WRITE_TABLES",
     "FORMER_BUSINESS_WRITES",
     "GATEWAY_WRITES",
+    "READABLE",
     "REQUIRED_READABLE",
     "TEMP_FILE_LIMIT",
     "WITHHELD_TABLES",
     "WRITE_ALLOWLIST",
     "existing_allowlist",
+    "existing_readable",
     "privilege_problems_writer",
     "quote_identifier",
     "quote_literal",
@@ -165,6 +172,35 @@ REQUIRED_READABLE = (
     "mcp_writes_mcpwriteproposal",
 )
 
+#: Every table the role may SELECT, and no other (SEC-FOLLOWUPS C(2), r106).
+#: Recorded by running the gateway's suites under the role and proven by
+#: re-running them with exactly these readable (tests/test_mcp_writer_role_runs_*.py
+#: make their role with `role_sql`, so CI proves it on every change).
+READABLE = (
+    # Token verification (`writer_for`), the proposal and the approval it reports.
+    *REQUIRED_READABLE,
+    # Its own bookkeeping: INSERT … RETURNING and the counter upsert read back.
+    "mcp_writes_mcpwriteevent",
+    "mcp_writes_mcpwritecounter",
+    "audit_securityauditevent",
+    # Operations' prepare/state: the Teema, its step, deadline, addressee, submission.
+    "matters_matter",
+    "matters_matterprocedurallink",
+    "matters_matterresponsedeadline",
+    "workflow_nextaction",
+    "workflow_stagevocabulary",
+    "organisations_organisation",
+    "submissions_submission",
+    # The Lovable hold checks a prepare runs (a held Teema is refused).
+    "legacy_import_currentregisterstate",
+    "legacy_import_lovablesynccohort",
+    "legacy_import_lovablesynccontrol",
+    "legacy_import_lovablesyncstate",
+    # `Matter.objects.visible_to` → the person's active break-glass grant
+    # (app/core/authorization.py), for a role that may rely on one.
+    "accounts_breakglassgrant",
+)
+
 #: MCP_WRITE_MAX_CONCURRENT_CALLS (2) worker threads, the healthcheck, an
 #: operator's `manage.py` in the container, and headroom — few enough that a
 #: runaway cannot starve `web`.
@@ -222,21 +258,27 @@ def role_sql(
     connection_limit: int = CONNECTION_LIMIT,
     allowlist: Mapping[str, Sequence[str]] | None = None,
     withheld: Sequence[str] = WITHHELD_TABLES,
+    readable: Sequence[str] | None = None,
     statement_timeout_seconds: int = DEFAULT_STATEMENT_TIMEOUT_SECONDS,
 ) -> list[str]:
     """The statements that make ``role`` the least-privilege writer, idempotently.
 
     Safe to run again after every release, and each run re-asserts everything:
-    all table and sequence privileges are revoked, SELECT is granted back, then
-    exactly the allow-listed writes — so a role somebody widened by hand is
-    narrowed again. ``allowlist`` defaults to `WRITE_ALLOWLIST`; the command
-    passes only the entries whose tables exist in this database (a GRANT on a
-    missing table fails), see `existing_allowlist`.
+    all table and sequence privileges are revoked, SELECT is granted back on
+    exactly `READABLE`, then exactly the allow-listed writes — so a role somebody
+    widened by hand is narrowed again. ``allowlist`` defaults to
+    `WRITE_ALLOWLIST` and ``readable`` to `READABLE`; the command passes only the
+    entries whose tables exist in this database (a GRANT on a missing table
+    fails), see `existing_allowlist` and `existing_readable`.
     """
     r = quote_identifier(role)
     o = quote_identifier(owner)
     d = quote_identifier(database)
     grants = _validated_allowlist(WRITE_ALLOWLIST if allowlist is None else allowlist)
+    reads = tuple(READABLE if readable is None else readable)
+    for table in reads:
+        if not valid_identifier(table) or table in withheld:
+            raise ValueError(f"{table!r} is not a table the MCP writer may read")
     statements = [
         (
             "DO $$ BEGIN "  # noqa: S608 - validated identifiers, see quote_identifier
@@ -273,15 +315,15 @@ def role_sql(
         f"GRANT USAGE ON SCHEMA public TO {r}",
         f"REVOKE ALL ON ALL TABLES IN SCHEMA public FROM {r}",
         f"REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM {r}",
-        f"GRANT SELECT ON ALL TABLES IN SCHEMA public TO {r}",
-        # Future tables: readable, never writable by default.
-        (
-            f"ALTER DEFAULT PRIVILEGES FOR ROLE {o} IN SCHEMA public REVOKE INSERT, UPDATE, "
-            f"DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLES FROM {r}"
-        ),
+        # Future tables: neither readable nor writable by default (r106; until
+        # then every new table became readable through a default SELECT).
+        f"ALTER DEFAULT PRIVILEGES FOR ROLE {o} IN SCHEMA public REVOKE ALL ON TABLES FROM {r}",
         f"ALTER DEFAULT PRIVILEGES FOR ROLE {o} IN SCHEMA public REVOKE ALL ON SEQUENCES FROM {r}",
-        f"ALTER DEFAULT PRIVILEGES FOR ROLE {o} IN SCHEMA public GRANT SELECT ON TABLES TO {r}",
     ]
+    if reads:
+        statements.append(
+            f"GRANT SELECT ON TABLE {', '.join(quote_identifier(t) for t in sorted(reads))} TO {r}"
+        )
     statements += [f"REVOKE ALL ON TABLE {quote_identifier(table)} FROM {r}" for table in withheld]
     statements += [
         f"GRANT {', '.join(privileges)} ON TABLE {quote_identifier(table)} TO {r}"
@@ -304,6 +346,19 @@ def _existing(cursor: Any, names: Sequence[str]) -> set[str]:
 def withheld_existing(cursor: Any) -> list[str]:
     """The `WITHHELD_TABLES` that exist in this database."""
     return sorted(_existing(cursor, WITHHELD_TABLES))
+
+
+def existing_readable(cursor: Any, readable: Sequence[str] | None = None) -> list[str]:
+    """The `READABLE` tables that exist here (the rest wait for their migration)."""
+    wanted = list(READABLE if readable is None else readable)
+    cursor.execute(
+        "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+        "WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm') "
+        "AND c.relname = ANY(%s)",
+        [wanted],
+    )
+    present = {row[0] for row in cursor.fetchall()}
+    return [table for table in wanted if table in present]
 
 
 def existing_allowlist(
@@ -416,7 +471,7 @@ def privilege_problems_writer(cursor: Any, *, expected_role: str | None = None) 
     cursor.execute(
         "SELECT DISTINCT a.privilege_type FROM pg_default_acl d, aclexplode(d.defaclacl) a "
         "WHERE a.grantee = (SELECT oid FROM pg_roles WHERE rolname = current_user) "
-        "AND a.privilege_type NOT IN ('SELECT', 'USAGE') ORDER BY 1"
+        "ORDER BY 1"
     )
     defaults = [row[0] for row in cursor.fetchall()]
     if defaults:
@@ -444,6 +499,18 @@ def _readability_problems(cursor: Any, name: str) -> list[str]:
             problems.append(f"role {name} may SELECT {table}, which it never needs")
         elif table not in WITHHELD_TABLES and not readable:
             problems.append(f"role {name} cannot SELECT {table}")
+    # Least privilege (r106): nothing readable beyond READABLE, not even a column.
+    cursor.execute(
+        "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+        "WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm') "
+        "AND NOT (c.relname = ANY(%s)) "
+        "AND has_any_column_privilege(current_user, c.oid, 'SELECT') ORDER BY c.relname",
+        [[*READABLE, *REQUIRED_READABLE]],
+    )
+    beyond = [row[0] for row in cursor.fetchall() if row[0] not in WITHHELD_TABLES]
+    if beyond:
+        shown = ", ".join(beyond[:5]) + (" …" if len(beyond) > 5 else "")
+        problems.append(f"role {name} may read beyond READABLE {len(beyond)} table(s): {shown}")
     return problems
 
 

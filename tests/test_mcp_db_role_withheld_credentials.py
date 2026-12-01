@@ -166,7 +166,7 @@ def test_print_sql_revokes_every_withheld_table():
 #: WITHHELD_TABLES: the default privilege would otherwise make it readable to
 #: `mcp` silently, credential or not.
 READABLE_BY_DESIGN = {
-    "accounts_user": "token verification and owners' names (REQUIRED_READABLE)",
+    "accounts_user_mcp": "token verification and owners' names, no password hash (r106 view)",
     "accounts_user_groups": "Django's m2m beside the user; no secret",
     "accounts_user_user_permissions": "Django's m2m beside the user; no secret",
     "accounts_breakglassgrant": "record visibility for the token's person",
@@ -240,7 +240,9 @@ def test_this_code_refuses_to_start_on_the_grants_r103_made():
             problems = db_role.privilege_problems(cursor)
         named = {table for table in SEC08_TABLES if any(f" {table}," in p for p in problems)}
         assert named == set(SEC08_TABLES), problems
-        assert len(problems) == len(SEC08_TABLES)
+        # Since r106 also the people table itself (the view replaces it).
+        assert any(" accounts_user," in p for p in problems), problems
+        assert len(problems) == len(SEC08_TABLES) + 1
     finally:
         _drop(role)
 

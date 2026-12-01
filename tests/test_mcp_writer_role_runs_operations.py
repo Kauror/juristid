@@ -40,6 +40,7 @@ from typing import Any
 import pytest
 from django.db import connection
 
+from app.accounts.mcp_view import MCP_USER_VIEW, USER_TABLE, point_user_model_at
 from app.mcp_writes import db_role
 
 #: The gateway's two entry points (agent C). The gateway calls them through
@@ -73,6 +74,24 @@ def collect_into(namespace: dict[str, Any], *suites: str) -> list[str]:
     return loaded
 
 
+_VIEW = {"n": 0}
+_VIEW_LOCK = threading.Lock()
+
+
+def _view_in() -> None:
+    with _VIEW_LOCK:
+        if _VIEW["n"] == 0:
+            point_user_model_at(MCP_USER_VIEW)
+        _VIEW["n"] += 1
+
+
+def _view_out() -> None:
+    with _VIEW_LOCK:
+        _VIEW["n"] -= 1
+        if _VIEW["n"] == 0:
+            point_user_model_at(USER_TABLE)
+
+
 @pytest.fixture
 def as_writer_role(request: Any, monkeypatch: Any) -> Iterator[None]:
     """Every operation method and gateway entry runs as a fresh writer role."""
@@ -97,6 +116,7 @@ def as_writer_role(request: Any, monkeypatch: Any) -> Iterator[None]:
                         database=connection.settings_dict["NAME"],
                         allowlist=db_role.existing_allowlist(cursor),
                         withheld=db_role.withheld_existing(cursor),
+                        readable=db_role.existing_readable(cursor),
                     ):
                         cursor.execute(statement)
                 created["name"] = name
@@ -109,6 +129,9 @@ def as_writer_role(request: Any, monkeypatch: Any) -> Iterator[None]:
             outermost = not getattr(depth, "n", 0)
             if outermost:
                 name = role()
+                # As in the `mcp-writer` process (app/accounts/mcp_view.py): the
+                # role reads people only through the password-less view.
+                _view_in()
                 with connection.cursor() as cursor:
                     cursor.execute(f'SET ROLE "{name}"')
             depth.n = getattr(depth, "n", 0) + 1
@@ -126,6 +149,7 @@ def as_writer_role(request: Any, monkeypatch: Any) -> Iterator[None]:
                             cursor.execute("RESET ROLE")
                     except Exception:  # noqa: S110 - see above
                         pass
+                    _view_out()
 
         return run
 

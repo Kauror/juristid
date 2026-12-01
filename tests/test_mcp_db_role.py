@@ -85,7 +85,7 @@ def test_the_role_reads_business_and_token_tables(mcp_role):
     with _connect(role, password) as conn, conn.cursor() as cursor:
         cursor.execute("SELECT id FROM matters_matter WHERE id = %s", [matter.pk])
         assert cursor.fetchone() is not None
-        for table in ("mcp_access_mcptoken", "mcp_access_mcpaccessgrant", "accounts_user"):
+        for table in ("mcp_access_mcptoken", "mcp_access_mcpaccessgrant", "accounts_user_mcp"):
             cursor.execute(f"SELECT count(*) FROM {table}")  # noqa: S608 - fixed names
             assert cursor.fetchone() is not None
         cursor.execute("SHOW default_transaction_read_only")
