@@ -678,24 +678,24 @@ def test_a_legal_hold_refuses_the_whole_deletion(rich_matter, specialist):
     assert Document.objects.filter(matter=rich_matter).count() == 1
 
 
-def test_a_corrected_entry_refuses_the_deletion(rich_matter, specialist):
-    """The residue this design refuses to leave behind.
+def test_a_corrected_entry_no_longer_refuses_the_deletion(rich_matter, specialist):
+    """R7-01 (r107, owner decision amending docs/adr/0096 §4.4).
 
-    `EntryRevision` is append-only in the database and hangs off `Entry` under
-    `CASCADE`, so the entry cannot be removed. Keeping it under the tombstone
-    would be keeping an ordinary business record to make a deletion look
-    complete, so the whole deletion refuses instead and says why
-    (docs/adr/0096 §4.4).
+    `EntryRevision` is append-only in the database, so the corrected entry cannot
+    be deleted; it used to refuse the whole deletion. Now the revisions stay as
+    audit history and the entry stays as a scrubbed, removed anchor — see
+    tests/test_r107_corrected_entry_deletion.py for what remains.
     """
     entry = Entry.objects.filter(matter=rich_matter).first()
     edit_entry(entry=entry, body="Parandatud märge", actor=specialist)
 
     plan = plan_matter_deletion(rich_matter)
-    assert BLOCKED_BY_APPEND_ONLY_CHILD in {blocker.code for blocker in plan.blockers}
+    assert BLOCKED_BY_APPEND_ONLY_CHILD not in {blocker.code for blocker in plan.blockers}
+    assert plan.anchored_entries == 1
 
-    with refused("mille muudatuslugu on jäädavalt salvestatud"):
-        delete_matter(matter=rich_matter, actor=specialist)
-    assert Entry.objects.filter(matter=rich_matter).count() == 2
+    delete_matter(matter=rich_matter, actor=specialist)
+    assert not Matter.objects.filter(pk=rich_matter.pk).exists()
+    assert Entry.objects.live().filter(matter_id=rich_matter.pk).count() == 0
 
 
 def test_a_successor_matter_refuses_the_deletion(rich_matter, specialist):

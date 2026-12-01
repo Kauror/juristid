@@ -17,7 +17,7 @@
 [[day]]
 date = 2026-12-01
 basis = "deployment"
-prs = [762, 770, 771, 772, 773, 774, 775, 776, 777, 778, 779, 780, 781, 782, 783]
+prs = [762, 770, 771, 772, 773, 774, 775, 776, 777, 778, 779, 780, 781, 782, 783, 786]
 changes = [
   "Kui arvamuse tähtaeg märgitakse vastatuks Koja arvamust valimata, küsib Juristid nüüd, kas vastati kirjalikult või suuliselt ja millal. Kirjalik vastus läheb saadetud arvamusena arvesse vastamise päeval; suuline vastus jääb teema «Tegevused» alla, kuid arvamusena arvesse ei lähe.",
   "Koja arvamuse lisamisel saab märkida, et see oli vastus tähtajale, mis märgiti juba varem vastatuks ilma dokumendita. Siis läheb see arvesse ühe arvamusena.",
@@ -35,6 +35,7 @@ changes = [
   "Haldus: pariteedikontroll arvestab Lovable'i nime käsitsi seost kinnitatuna ainult siis, kui märkuses on sõltumatu tõend; Lovable'i «Vastutaja puudub» tähendab ka veerus «Vastutaja», et vastutajat pole.",
   "Haldus → AI kasutus: USA dollari vahetuskurss laaditakse igal ööl automaatselt Euroopa Keskpanga ametlikust kursifailist. Salvestatakse ainult uus avaldatud kurss, olemasolevat kurssi ei muudeta; «Arvestuse seis» näitab viimast laadimist ja selle tulemust.",
   "Öiste tsüklite tabelis on uus samm «EKP vahetuskurss»; selle ebaõnnestumine ei mõjuta teisi öiseid samme.",
+  "Teema saab jäädavalt kustutada ka siis, kui selle sissekandeid on parandatud. Parandatud sissekannete varasem sõnastus jääb muutmatu muudatuslogi osana alles, kuid sissekannet ennast enam ei näidata ega loeta otsingus, nimekirjades ega statistikas.",
 ]
 
 # r100 + r101 + r102 + r103 — ühe päeva väljalase 2026-11-30. r103 (#753–#761, #763, #765–#768): r102 stabiliseerimine

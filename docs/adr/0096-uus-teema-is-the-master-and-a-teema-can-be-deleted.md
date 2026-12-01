@@ -258,6 +258,27 @@ consequence of one of them ceasing to exist.
 The plan is rebuilt under the row lock inside the deleting transaction, because
 the one rendered on the confirmation page was true when it was drawn.
 
+> **Amended 2026-12-01 (r107, owner decision, QA finding R7-01).** The second
+> refusal above — an append-only row hanging off a business child — **no longer
+> applies to a corrected `Entry`**. A Teema must not become permanently
+> undeletable because its notes were edited. `matters.EntryRevision` is retained
+> as immutable history (it joins `RETAINED_WITH_AUDIT`), and each `Entry` it
+> hangs off stays as a *technical anchor*: body replaced by «Kustutatud kirje»,
+> link, organisation and author cleared, `removed_at` set, so it is outside every
+> `visible_to` read and cannot appear in a list, count, search, statistic, MCP
+> result, activity or notification. Entries without revisions are deleted as
+> before. Nothing else changes: no trigger is disabled, no audit row is touched,
+> legal holds, outside references, the capability and the digest confirmation
+> still refuse as before.
+>
+> **What remains after a deletion, precisely:** the `Matter` tombstone (title
+> «Kustutatud teema», summaries blank); its `ChangeEvent` rows and the `Hetkeseis`
+> history they point at; every `EntryRevision` of the Teema with its earlier
+> wording; the scrubbed, removed anchor `Entry` rows (counted in the deletion
+> event as `entries_kept_as_anchor`); and the security-log event. The audit rows
+> and revision wording may contain the text of earlier versions: they are audit
+> history, readable only through the technical audit path.
+
 ### 4.5 Authorization
 
 > **Amended by ADR 0165 (2026-10-14, owner decision D6).** Deleting is no
