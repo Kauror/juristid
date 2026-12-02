@@ -55,7 +55,7 @@ class Command(BaseCommand):
         if options["fresh"]:
             self._fresh(options)
             return
-        from app.legacy_import.lovable_sync import BASELINE_STATUSES
+        from app.legacy_import.lovable_sync_models import BASELINE_STATUSES
 
         # The newest eligible comparison baseline (QA-04): a run the engine itself measures
         # from (`BASELINE_STATUSES`), never a failed or unfinished run's reading.

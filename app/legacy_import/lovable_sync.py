@@ -109,6 +109,7 @@ from app.legacy_import.lovable_source import (
 )
 from app.legacy_import.lovable_sync_labels import LOVABLE_COHORT_LABELS
 from app.legacy_import.lovable_sync_models import (
+    BASELINE_STATUSES,
     LOCK_KEY,
     LOCK_NAMESPACE,
     LovableSyncBaselineArchive,
@@ -6299,7 +6300,9 @@ def run_reconciled(run: LovableSyncRun) -> bool:
 #: evidence of what it read and did, but neither the next run's «new since the
 #: previous reading», nor `Kontrolli muudatusi`, nor the next night on
 #: Uuendused → Lovable is measured against it.
-BASELINE_STATUSES = (SyncRunStatus.SUCCEEDED, SyncRunStatus.REVIEW_ONLY)
+#: `BASELINE_STATUSES` itself is defined beside `SyncRunStatus`
+#: (`lovable_sync_models`), so the parity oracle reads it without borrowing
+#: from the engine (tests/lovable_contract, I-6).
 
 
 def is_baseline_run(run: LovableSyncRun) -> bool:

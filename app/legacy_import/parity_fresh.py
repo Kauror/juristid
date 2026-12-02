@@ -103,7 +103,7 @@ def stored_reading() -> tuple[LovableSyncRun, verifier.SourceView] | None:
     of a run the engine accepts as a baseline (`BASELINE_STATUSES`, QA-04): what «changed
     since the sync» is measured from. A failed or unfinished run's reading is kept as
     evidence of what it read, never as the state Juristid was compared with."""
-    from app.legacy_import.lovable_sync import BASELINE_STATUSES
+    from app.legacy_import.lovable_sync_models import BASELINE_STATUSES
 
     run = (
         LovableSyncRun.objects.filter(

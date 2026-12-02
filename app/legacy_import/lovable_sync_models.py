@@ -91,6 +91,11 @@ class SyncRunStatus(models.TextChoices):
     FAILED = "FAILED", "Ebaõnnestus"
 
 
+#: The runs whose snapshot is a baseline (QA-02 B-01, scenario A): a failed or
+#: unfinished run's reading is kept as evidence, never compared against.
+BASELINE_STATUSES = (SyncRunStatus.SUCCEEDED, SyncRunStatus.REVIEW_ONLY)
+
+
 class SyncOutcome(models.TextChoices):
     UNCHANGED = "UNCHANGED", "Muutusteta"
     LOCAL_TEST_CHANGE = "LOCAL_TEST_CHANGE", "Kohalik testmuudatus"
