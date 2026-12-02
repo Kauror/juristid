@@ -14,8 +14,10 @@ from django.contrib.auth.decorators import login_required
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
+from app.core import integration_status
 from app.core.decorators import business_write_required
 from app.core.errors import DomainError
 from app.register_watch import candidate_notices, candidates
@@ -192,6 +194,20 @@ def candidate_list(request: HttpRequest) -> HttpResponse:
     rank = {Strength.STRONG: 0, Strength.POSSIBLE: 1, Strength.UNJUDGED: 2}
     shown.sort(key=lambda row: rank.get(row.strength, 3))
     last_run = SweepRun.objects.order_by("-started_at").first()
+    # QA-03 / R17-01: «nothing new» after a search that has not succeeded for
+    # a night and a half is not the same as nothing new. The freshness rule is
+    # the integration overview's (`integration_status._sweep`): only a run that
+    # finished without errors counts.
+    last_success = (
+        SweepRun.objects.filter(finished_at__isnull=False, errors=[])
+        .order_by("-finished_at")
+        .first()
+    )
+    sweep_stale = candidates.enabled() and (
+        last_success is None
+        or last_success.finished_at is None
+        or timezone.now() - last_success.finished_at > integration_status.DAILY_STALE_AFTER
+    )
     return render(
         request,
         "register_watch/candidates.html",
@@ -204,6 +220,8 @@ def candidate_list(request: HttpRequest) -> HttpResponse:
             "last_run": last_run,
             "last_run_problem": candidates.run_problem(last_run),
             "sweep_on": candidates.enabled(),
+            "sweep_stale": sweep_stale,
+            "last_success": last_success,
         },
     )
 

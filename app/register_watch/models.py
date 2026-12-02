@@ -103,6 +103,17 @@ class WatchTarget(BaseModel):
         return f"{self.get_source_display()}: {self.label or self.identifier}"
 
 
+#: A Riigikogu sitting the bill is on the agenda of, with nothing recorded about
+#: whether it was reached — by its stored title, the one written since QA-03 and
+#: the «… arutas eelnõu» written before it (`sources.riigikogu.bill_items`).
+SITTING_AGENDA_TITLES = {
+    "Täiskogu istungi päevakorras": "täiskogu",
+    "Juhtivkomisjoni istungi päevakorras": "juhtivkomisjoni",
+    "Täiskogu arutas eelnõu": "täiskogu",
+    "Juhtivkomisjon arutas eelnõu": "juhtivkomisjoni",
+}
+
+
 class WatchFinding(BaseModel):
     target = models.ForeignKey(
         WatchTarget, on_delete=models.CASCADE, related_name="findings", verbose_name="allikas"
@@ -175,6 +186,22 @@ class WatchFinding(BaseModel):
 
     def __str__(self) -> str:
         return self.title
+
+    @property
+    def shown_title(self) -> str:
+        """The title as a reader may take it today (QA-03 / F-12).
+
+        A sitting the bill is only on the agenda of is said as a scheduled one
+        while its date is ahead, and afterwards as on the agenda with its
+        occurrence not established by the register — never «arutas» because
+        the date has passed. Every other finding reads as stored.
+        """
+        body = SITTING_AGENDA_TITLES.get(self.title)
+        if body is None:
+            return self.title
+        if self.occurred_on is not None and self.occurred_on > timezone.localdate():
+            return f"Tulemas: {body} istung, eelnõu on päevakorras"
+        return f"Eelnõu oli {body} istungi päevakorras (kas seda arutati, register ei kinnita)"
 
 
 #: A run that has not finished after this long was stopped from outside. The

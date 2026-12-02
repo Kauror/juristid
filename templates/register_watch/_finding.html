@@ -1,7 +1,7 @@
 <li class="regwatch__row">
   <span class="regwatch__date">{{ finding.occurred_on|date:"d.m.Y"|default:"—" }}</span>
   <div class="regwatch__body">
-    {% if finding.url %}<a href="{{ finding.url }}" target="_blank" rel="noopener noreferrer">{{ finding.title }}</a>{% else %}<span>{{ finding.title }}</span>{% endif %}
+    {% if finding.url %}<a href="{{ finding.url }}" target="_blank" rel="noopener noreferrer">{{ finding.shown_title }}</a>{% else %}<span>{{ finding.shown_title }}</span>{% endif %}
     <span class="regwatch__meta">{{ finding.target.get_source_display }}{% if finding.detail %} · {{ finding.detail }}{% endif %}</span>
     {% comment %}
       Two links (owner, 2026-11-23): the title opens the register's page, and

@@ -29,8 +29,15 @@ to a Teema are shown, never acted on.
         <ul class="agenda__items">
           {% for item in week.shown %}{% include "register_watch/_agenda_item.html" %}{% endfor %}
         </ul>
-      {% else %}
+      {% elif week.total and week.unjudged == week.total %}
+        {# QA-03 / R2-13: nothing was judged, so nothing was found irrelevant either. #}
+        <p class="regwatch__empty">Punkte ei ole hinnatud, seega ei ole teada, kas mõni neist on Koja jaoks oluline. Vaata päevakord läbi.</p>
+      {% elif week.unjudged %}
+        <p class="regwatch__empty">Hinnatud punktide seas Koja jaoks selgelt olulisi ei leitud; {{ week.unjudged }} punkti on hindamata.</p>
+      {% elif week.total %}
         <p class="regwatch__empty">Koja jaoks selgelt olulisi punkte ei leitud.</p>
+      {% else %}
+        <p class="regwatch__empty">Päevakorrast punkte ei loetud.</p>
       {% endif %}
 
       {% if week.check %}

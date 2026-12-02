@@ -173,8 +173,13 @@ def bill_items(uuid: str) -> list[Item]:
             elif decisions:
                 title = "Juhtivkomisjon: " + "; ".join(decisions)
             elif sitting:
-                body = "Täiskogu" if sitting.startswith("Täiskogu") else "Juhtivkomisjon"
-                title = f"{body} arutas eelnõu"
+                # On a sitting's agenda, with no status or decision recorded for
+                # it. The API lists the agenda before the sitting and does not
+                # say afterwards whether the item was reached, so this is not
+                # «arutas» — ahead of the date or after it (QA-03 / F-12). How
+                # it reads beside today's date: `WatchFinding.shown_title`.
+                body = "Täiskogu" if sitting.startswith("Täiskogu") else "Juhtivkomisjoni"
+                title = f"{body} istungi päevakorras"
             else:
                 continue
             items.append(

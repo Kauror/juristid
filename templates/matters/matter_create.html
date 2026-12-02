@@ -702,7 +702,8 @@
     {% endif %}
 
     <div class="createform__actions createform__actions--end">
-      <a class="button button--quiet" href="{% url 'matters:matter_list' %}">Loobu</a>
+      {# QA-03 / R2-07: a Teema started from «Uued eelnõud» is given up back there. #}
+      <a class="button button--quiet" href="{% if from_candidate %}{% url 'register_watch:candidates' %}{% else %}{% url 'matters:matter_list' %}{% endif %}">Loobu</a>
       <button type="submit" class="button button--primary" data-needs="id_title">Salvesta</button>
       {% if recent_duplicate %}
         <button type="submit" class="button button--quiet" name="{{ recent_duplicate_confirm_field }}" value="1">Loo siiski uus</button>

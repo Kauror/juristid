@@ -17,6 +17,7 @@ never acted on; weak and unrelated rows are folded at the foot.
 
   {% if last_run or not sweep_on %}<p class="regwatch__meta">{% if last_run %}Viimati otsitud {{ last_run.started_at|date:"d.m.Y H:i" }}.{% endif %}{% if not sweep_on %} Öine otsing on välja lülitatud.{% endif %}</p>{% endif %}
   {% if last_run_problem %}<p class="regwatch__meta"><span class="statechip statechip--problem">Otsing poolik</span> {{ last_run_problem }}</p>{% endif %}
+  {% if sweep_stale %}<p class="regwatch__meta" data-sweep-stale><span class="statechip statechip--waiting">Aegunud</span> {% if last_success %}Viimane vigadeta otsing oli {{ last_success.finished_at|date:"d.m.Y H:i" }}, üle 36 tunni tagasi{% else %}Vigadeta otsingut pole veel olnud{% endif %}: hilisemad uued eelnõud võivad siin veel puududa.</p>{% endif %}
 
   <ul class="regwatch__list">
     {% for candidate in shown %}{% include "register_watch/_candidate.html" %}
