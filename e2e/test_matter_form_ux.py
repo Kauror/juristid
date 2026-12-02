@@ -877,8 +877,9 @@ def test_the_control_being_aimed_at_stays_put_when_suggestions_arrive(page, base
     box = below.bounding_box()
     assert box is not None
     if box["y"] + box["height"] > height - 20:  # a person aims only at what is on the screen
+        scrolled_from = page.evaluate("() => window.scrollY")
         page.mouse.wheel(0, box["y"] + box["height"] - height + 60)
-        page.wait_for_timeout(200)
+        page.wait_for_function("y => window.scrollY > y", arg=scrolled_from)
         box = below.bounding_box()
         assert box is not None
     page.mouse.move(box["x"] + 4, box["y"] + 4)
