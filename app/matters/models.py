@@ -1030,6 +1030,11 @@ class EntryRevision(AppendOnlyModel):
     url = models.URLField(
         max_length=1000, blank=True, default="", db_default="", verbose_name="varasem link"
     )
+    #: QA-04 (R4-01): the business date (`Entry.occurred_at`) this revision
+    #: replaced, when the correction changed it; ``NULL`` when it did not — and on
+    #: every revision written before the column existed, whose earlier date was
+    #: never recorded and stays unknown rather than guessed.
+    occurred_at = models.DateTimeField(null=True, blank=True, verbose_name="varasem kuupäev")
     edited_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,

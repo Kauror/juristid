@@ -7089,6 +7089,13 @@ def add_entry(
 #: What a stale correction is told, in one place because a view, a template and
 #: a test all have to agree about it.
 ENTRY_EDIT_CONFLICT = "Sissekannet on vahepeal mujal muudetud."
+#: QA-04 (R4-01): what a date correction answers.
+ENTRY_DATE_NOT_CORRECTABLE = "Selle sissekande kuupäeva ei saa muuta."
+ENTRY_DATE_AHEAD = "Toimumise kuupäev ei saa olla tulevikus."
+ENTRY_DATE_ON_CLOSED = (
+    "Suletud teemal saab parandada sissekande teksti, kuid mitte kuupäeva. "
+    "Kuupäeva muutmiseks ava teema uuesti."
+)
 
 
 class EntryEditConflict(DomainError):
@@ -7127,8 +7134,22 @@ def edit_entry(
     actor: Any = None,
     expected_revision: str | None = None,
     url: str | None = None,
+    occurred_on: datetime.date | None = None,
 ) -> Entry:
     """Change an entry's text, keeping what it said before.
+
+    **QA-04 (R4-01): and the business date of a `Kohtumine` or a `Muu`.**
+    ``occurred_on`` is the day it happened, for the two kinds dated by the day a
+    person stated (`DAY_DATED_ENTRY_KINDS`); ``None`` says nothing about it. A
+    changed day is kept like a changed word: the revision holds the earlier
+    `occurred_at`, the change event names both days, and the recording moment
+    (`created_at`), the author and the entry's documents are untouched. It is
+    only a correction — it completes nothing, plans nothing, moves no stage and
+    reschedules no planned activity. The day may not be after today, as when it
+    was entered; and on a closed Teema the date stays as it is: a day is what
+    `Viimane tegevus` and Osakond's weeks count, which a closed file no longer
+    takes (the rule every other dated correction keeps,
+    `correct_procedural_development`), while its wording stays correctable.
 
     Correcting a typo should not require a correction note, but the earlier
     wording is preserved so an edit cannot silently rewrite the record.
@@ -7185,36 +7206,74 @@ def edit_entry(
     if new_url and locked.kind != EntryKind.OTHER:
         # Read off the locked row, so the kind compared is the stored one.
         raise DomainError(ENTRY_URL_ONLY_FOR_OTHER)
-    if clean_body == locked.body and new_url == locked.url:
+    new_occurred_at = locked.occurred_at
+    if occurred_on is not None:
+        new_occurred_at = _corrected_entry_day(locked, occurred_on)
+    date_changed = new_occurred_at != locked.occurred_at
+    if clean_body == locked.body and new_url == locked.url and not date_changed:
         return locked
 
-    # The revision keeps both halves as they were, so a corrected link is
+    # The revision keeps every half as it was, so a corrected link or day is
     # preserved exactly as a corrected wording is.
     EntryRevision.objects.create(
         entry=locked,
         revision_number=locked.edit_count + 1,
         body=locked.body,
         url=locked.url,
+        occurred_at=locked.occurred_at if date_changed else None,
         edited_by=actor,
     )
 
+    previous_occurred_at = locked.occurred_at
     locked.body = clean_body
     locked.url = new_url
+    locked.occurred_at = new_occurred_at
     locked.edit_count += 1
     locked.edited_at = timezone.now()
-    locked.save(update_fields=["body", "url", "edit_count", "edited_at", "updated_at"])
+    locked.save(
+        update_fields=["body", "url", "occurred_at", "edit_count", "edited_at", "updated_at"]
+    )
 
+    payload: dict[str, Any] = {"revision": locked.edit_count}
+    if date_changed:
+        payload["occurred_on_from"] = timezone.localdate(previous_occurred_at).isoformat()
+        payload["occurred_on_to"] = timezone.localdate(new_occurred_at).isoformat()
     record_change_event(
         event_type=ChangeEventType.ENTRY_EDITED,
         matter=locked.matter,
         actor=actor,
         obj=locked,
-        payload={"revision": locked.edit_count},
+        payload=payload,
     )
 
     # Keep the caller's instance consistent with what was written.
     entry.body = locked.body
     entry.url = locked.url
+    entry.occurred_at = locked.occurred_at
     entry.edit_count = locked.edit_count
     entry.edited_at = locked.edited_at
     return locked
+
+
+def _corrected_entry_day(entry: Entry, occurred_on: datetime.date) -> datetime.datetime:
+    """The `occurred_at` a date correction asks for, or a refusal (QA-04, R4-01).
+
+    Stored as the start of the stated Tallinn day, as `_add_dated_entry_with_files`
+    stores it; an unchanged day returns the stored moment exactly, so a form that
+    re-posts the day it showed changes nothing.
+    """
+    from app.core.dates import start_of_local_day
+    from app.matters.timeline import DAY_DATED_ENTRY_KINDS
+    from app.workflow.dates import DAY_OUT_OF_RANGE, is_supported_day
+
+    if occurred_on == timezone.localdate(entry.occurred_at):
+        return entry.occurred_at
+    if entry.kind not in DAY_DATED_ENTRY_KINDS:
+        raise DomainError(ENTRY_DATE_NOT_CORRECTABLE)
+    if not is_supported_day(occurred_on):
+        raise DomainError(DAY_OUT_OF_RANGE)
+    if occurred_on > timezone.localdate():
+        raise DomainError(ENTRY_DATE_AHEAD)
+    if not Matter.objects.filter(pk=entry.matter_id, is_open=True).exists():
+        raise DomainError(ENTRY_DATE_ON_CLOSED)
+    return start_of_local_day(occurred_on)

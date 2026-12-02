@@ -397,3 +397,36 @@ What does not change:
   the 2026-09-27 amendment): a date later than the closure puts `Lõpetatud`
   before that node.
 * An ARCHIVE row with no `closed_at` still draws no closure (no invented day).
+
+## Amendment, 2026-12-02 (QA-04, R10-02/03/04, R4-11/12, R14-01) — record and estimate side by side
+
+* **A recorded fact dates its phase node** (docs/adr/0099 §4, «the fact
+  wins»). `_fold_into_phase` used to keep a roadmap date the node already had
+  and only list the fact, so the node was *placed* on the hidden estimate while
+  it *showed* the record — read in UAT as the estimate being overwritten. The
+  earliest folded fact now places, dates and fills the node.
+* **The estimate is not concealed.** A roadmap date the record displaced is
+  kept on the node (`RailStep.roadmap_estimate`) and, unless a recorded period
+  overlaps it, reads as its own line «eeldatav …» with a popover saying it is
+  not a commencement record.
+* **A recorded commencement is corrected where it is read.** Each local,
+  active `MatterEffectiveDate` on the rail's popover links to its existing
+  editor and cancellation (`intelligence:edit_effective_date` /
+  `cancel_effective_date`), at its own precision; a Lovable-owned record says
+  where it is corrected and offers neither. The rail's `Jõustumine` node carries
+  `id="joustumine"`, the anchor Minu jõustumised, the calendars, the reminders
+  and the editor's redirect already pointed at.
+* **`Muuda kulgu` says which is which.** It lists the phase's records with
+  their precision and «Muuda kirjet»; the date box beside them is labelled
+  «Eeldatav (ei ole kirje)». A roadmap period reads «Eeldatav: …», no longer
+  «Kirjas: …».
+* **A commencement ahead reads in `Teema käik`** as an `ahead` row («Jõustub»,
+  `Eesolev`), as `Oluline tähtaeg` has since QA-001 — never a deadline.
+* **A roadmap-only `Jõustumine` is an estimate on the lists** (R14-01): the
+  Minu asjad and Osakond calendars and Minu jõustumised («Eeldatavad
+  jõustumised») show it beside the `Oluline tähtaeg` commencement estimates,
+  only where no active dated record dates the phase. Reminders, statistics and
+  the Teemad commencement filter read records only, unchanged.
+
+Nothing is converted, collapsed or inferred: no writer of one store writes
+another, and there is no migration.

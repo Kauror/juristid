@@ -143,6 +143,42 @@ COMMENCEMENT_PASSED = "Kirjas olev kuupäev on möödunud"
 #: into force, only that somebody once expected it to.
 ESTIMATE_PASSED = "Hinnanguline kuupäev on möödunud; jõustumist ei ole kirjas"
 ESTIMATE_KEY_PREFIX = "IMPORTANT_DATE:"
+#: QA-04 (R14-01): a `Jõustumine` date stated on `Menetluse kulg`. An estimate,
+#: named as one, and keyed apart from an `Oluline tähtaeg` estimate.
+ROADMAP_ESTIMATE_KEY_PREFIX = "TIMELINE_STEP:"
+ROADMAP_ESTIMATE_MEANING = "Eeldatav jõustumine (menetluse kulg)"
+
+
+def roadmap_commencement_estimates(matters: Any) -> Any:
+    """`Jõustumine` dates stated on `Menetluse kulg` (`MatterTimelineStep`) on
+    ``matters``, where no active recorded commencement dates the phase.
+
+    QA-04 (R14-01): a date a lawyer gave the rail's `Jõustumine` used to be on
+    the rail and nowhere else — not on the calendars, not on Minu jõustumised —
+    so a commencement entered the quick way disappeared from every list. It is
+    an expectation (docs/adr/0099 §4), so it reads as one beside the other
+    commencement estimates: never a recorded commencement, never a reminder,
+    never late. Where a record dates the phase the record is what these lists
+    show («the fact wins»); a differing roadmap date stays visible on the rail.
+    """
+    from app.intelligence.enums import EffectiveDateKind
+    from app.matters.models import MatterTimelineStep
+    from app.matters.process_phases import PHASE_JOUSTUMINE
+
+    recorded = MatterEffectiveDate.objects.filter(
+        status=FactStatus.ACTIVE, kind=EffectiveDateKind.KNOWN_DATE
+    ).values("matter_id")
+    return (
+        MatterTimelineStep.objects.filter(
+            phase_key=PHASE_JOUSTUMINE,
+            hidden=False,
+            occurs_on__isnull=False,
+            matter__in=matters,
+        )
+        .exclude(matter__in=recorded)
+        .select_related("matter")
+    )
+
 
 _YEAR_MIN, _YEAR_MAX = 1990, 2100
 
@@ -567,6 +603,25 @@ def estimate_events(
                 or format_at_precision(record.date_value, record.date_precision),
                 status=ESTIMATE_PASSED if record.period_end < today else "",
                 url=matter_url,
+            )
+        )
+    for row in roadmap_commencement_estimates(matters):
+        last = period_end_for(row.occurs_on, row.occurs_on_precision)
+        if row.occurs_on > end or last < start:
+            continue
+        events.append(
+            CalendarEvent(
+                category=CATEGORY_COMMENCEMENT,
+                key=f"{ROADMAP_ESTIMATE_KEY_PREFIX}{row.pk}",
+                matter=row.matter,
+                text="Jõustumine",
+                meaning=ROADMAP_ESTIMATE_MEANING,
+                when=row.occurs_on,
+                period_end=last,
+                precision=row.occurs_on_precision,
+                display_date=row.display_date,
+                status=ESTIMATE_PASSED if last < today else "",
+                url=reverse("matters:matter_detail", kwargs={"pk": row.matter_id}) + "#joustumine",
             )
         )
     return events

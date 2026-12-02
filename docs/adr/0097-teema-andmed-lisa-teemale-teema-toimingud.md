@@ -619,3 +619,26 @@ opened again (owner decision D3; docs/adr/0167, amendment of 2026-10-17).
 ## Amendment, 2026-10-19 — see docs/adr/0172
 
 The owner's acceptance fixes of 2026-10-19 amend this record: the amendment of 2026-10-15 — `Millal?` of `+ Lisa · Muu` starts at today's Tallinn day; a `Muu` sorts at the end of its day and its closed line carries its first words (0172 §4–§5).
+
+## Amendment, 2026-12-02 (QA-04, R4-01) — a `Kohtumine`'s and a `Muu`'s day is correctable
+
+The limitation in point 4 of the amendment of 2026-10-17 («the meeting's date
+cannot be corrected») is lifted for `Kohtumine / arutelu` and `Muu` together.
+`Muuda` on either opens with the stored day (`DatedEntryEditForm`), and
+`edit_entry(occurred_on=…)` writes it as the start of that Tallinn day:
+
+* the earlier day is kept in the revision — **additive schema change**
+  `matters 0055`: `EntryRevision.occurred_at`, nullable. A revision that did not
+  change the day, and every revision written before the column existed, reads
+  `NULL`: unknown, never guessed;
+* `ENTRY_EDITED` names both days (`occurred_on_from` / `occurred_on_to`);
+  `created_at`, the author, the documents and the visibility are untouched;
+* the day may not be after today; an impossible day is refused by the form;
+  a stale form is refused by the same revision token as a wording correction;
+* on a closed Teema the wording stays correctable (docs/adr/0075 §12) and the
+  **day is refused** — a day is what `Viimane tegevus`, `Muutusteta 30 p` and
+  Osakond's weeks count, the rule every other dated correction keeps
+  (`correct_procedural_development`). Owner may revisit;
+* a correction completes nothing, plans nothing, moves no stage or period and
+  reschedules no planned activity; the row moves to its new day (the page is
+  redrawn). Other entry kinds keep the body-only form.

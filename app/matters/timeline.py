@@ -2106,6 +2106,10 @@ WORK_VICTORY_DATE_UNKNOWN = "Kuupäev teadmata"
 #: the two surfaces name it alike rather than inventing a second vocabulary.
 UPCOMING_DATE_LABEL = "Eesolev tähtaeg"
 
+#: The same for a recorded commencement ahead (QA-04): `Eesolev`, and never
+#: «tähtaeg» — a commencement is nobody's deadline (docs/adr/0158).
+UPCOMING_COMMENCEMENT_LABEL = "Eesolev jõustumine"
+
 #: What the chronology calls a confirmed advocacy win.
 WORK_VICTORY_MILESTONE = "Töövõit"
 
@@ -2417,9 +2421,25 @@ def projected_milestones(
         # 2026» said «Jõustus» from 2 October.
         #
         # Still placed on its anchor like every other event in this list
-        # (`engagement_chronology_day`), and still not drawn before its period
-        # begins: a commencement ahead is on the strip, not in what happened.
+        # (`engagement_chronology_day`).
+        #
+        # **A commencement ahead reads here too, and says so** (QA-04, R4-12,
+        # R10-02): it used to be left to the strip, so a `+ Lisa → Jõustumine`
+        # saved and then appeared nowhere in `Tegevused` — the gap QA-001 closed
+        # for `Oluline tähtaeg`. It is marked `ahead` with the department's
+        # `Eesolev`, never merged into what happened and never a deadline:
+        # nobody is late for a commencement (docs/adr/0158).
         if period_starts_after(record.date_value, record.date_precision, day=day):
+            add(
+                record,
+                _end_of_day(record.date_value),
+                ChronologyMilestone(
+                    what="Jõustub",
+                    display_date=format_at_precision(record.date_value, record.date_precision),
+                    sub=record.description or UPCOMING_COMMENCEMENT_LABEL,
+                    ahead=True,
+                ),
+            )
             continue
         in_force = is_past_period(record.date_value, record.date_precision, day)
         add(

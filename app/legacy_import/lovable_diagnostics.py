@@ -146,6 +146,10 @@ class ParityView:
     #: report, finished after it): the report describes a state Juristid has since been
     #: brought past. Kept and shown as evidence, never as the current state.
     superseded: bool = False
+    #: QA-04 (2.12.2026): a newer reading exists, but the run that took it did not bring
+    #: Juristid in line (failed, held for review, compare-only or unfinished). The report is
+    #: outdated — and whether its findings were resolved is not known: never history.
+    agreement_unverified: bool = False
 
     @property
     def counts(self) -> dict[str, int]:
@@ -213,34 +217,40 @@ def _view(
     incomplete = bool(reasons)
     outdated = False
     superseded = False
+    unverified_newer = False
+    # Three moments, kept apart (QA-04): the newest source reading (any synchronisation's,
+    # whatever became of the run), and the latest *successfully applied* state — an APPLY
+    # that finished SUCCEEDED with its read-back verified. Only the latter moves a finding
+    # into history: a failed, held, compare-only or unfinished run read Lovable but brought
+    # nothing in line, so after it agreement is unknown, not restored.
+    applied = latest_success if latest_success is not None and latest_success.verified else None
     if report.source == "snapshot":
-        # Outdated when a newer reading was stored (a successful night's, or any scheduled
-        # night's), or when the reading is older than one night: a report on a stored reading
-        # never stays current because the nights stopped (INTA-05).
-        newer = [
-            moment
-            for moment in (
-                latest_success.snapshot_taken_at if latest_success else None,
-                newest_reading,
-            )
-            if moment is not None
-        ]
+        # Outdated when a newer reading was stored, or when the reading is older than one
+        # night: a report on a stored reading never stays current because the nights stopped
+        # (INTA-05).
         taken = report.snapshot_taken_at
         if taken is not None:
-            superseded = any(moment > taken for moment in newer)
-            outdated = superseded or (now - taken > SNAPSHOT_STALE_AFTER)
+            superseded = bool(
+                applied and applied.snapshot_taken_at and applied.snapshot_taken_at > taken
+            )
+            unverified_newer = not superseded and bool(newest_reading and newest_reading > taken)
+            outdated = superseded or unverified_newer or (now - taken > SNAPSHOT_STALE_AFTER)
         else:  # a report that names no reading time is at least as old as itself
             outdated = now - report.at > SNAPSHOT_STALE_AFTER
     else:
-        superseded = bool(
-            latest_success and latest_success.finished_at and latest_success.finished_at > report.at
-        )
+        superseded = bool(applied and applied.finished_at and applied.finished_at > report.at)
         outdated = superseded or now - report.at > FRESH_STALE_AFTER
     currency = INCOMPLETE if incomplete else (OUTDATED if outdated else CURRENT)
     if superseded:
         reasons.append(
             "hilisem sünkroonimine on selle lugemise asendanud: võrdlus näitab varasemat seisu "
             "ja jääb alles tõendina, praegust seisu see ei kirjelda"
+        )
+    elif unverified_newer:
+        reasons.append(
+            "uuem lugemine on olemas, kuid seda võtnud käivitus ei viinud Juriste kooskõlla "
+            "(ebaõnnestus, jäi ülevaatusele, ainult võrdles või on pooleli): kas need erinevused "
+            "on lahendatud, pole kontrollitud"
         )
     elif outdated and not incomplete:
         reasons.append(
@@ -335,6 +345,7 @@ def _view(
         more=max(0, len(found) - MAX_LISTED),
         source_changes=sources,
         superseded=superseded,
+        agreement_unverified=unverified_newer,
         compared_reading=(
             f"{report.run_key} · {report.snapshot_sha256[:12]}"
             if report.snapshot_sha256
@@ -405,8 +416,9 @@ def collect(now: dt.datetime | None = None) -> Diagnostics:
     else:
         backup = ("—", "unknown", "Käivitusel ei ole varukoopia komplekti.")
     newest = (
-        # Any synchronisation's reading, nightly or manual (QA-01): a report on the night
-        # before a manual sync no longer describes what Juristid was brought in line with.
+        # The newest source reading: any synchronisation's, nightly or manual (QA-01), whatever
+        # became of the run. It makes an older report outdated; only `success` (a verified,
+        # successful APPLY) makes its findings history (QA-04, `_view`).
         LovableSyncRun.objects.filter(trigger__in=SYNC_TRIGGERS, snapshot_taken_at__isnull=False)
         .order_by("-snapshot_taken_at")
         .values_list("snapshot_taken_at", flat=True)

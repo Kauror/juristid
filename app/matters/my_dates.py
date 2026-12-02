@@ -691,6 +691,9 @@ class EffectiveRow:
     is_past: bool
     edit_url: str
     matter_url: str
+    #: QA-04: Lovable owns this record while the Teema is synchronised; it is
+    #: corrected there, and «Muuda» here would only be refused on save.
+    source_owned: bool = False
 
     @property
     def matter(self) -> Matter:
@@ -737,10 +740,17 @@ def my_effective_records(user: Any, *, owner: Any = _OWN) -> Any:
     )
 
 
+def _source_owned(record: MatterEffectiveDate) -> bool:
+    from app.matters.source_ownership import is_lovable_commencement, ownership
+
+    return ownership(record.matter).locks("commencement") and is_lovable_commencement(record)
+
+
 def effective_rows(user: Any, today: date, *, owner: Any = _OWN) -> list[EffectiveRow]:
     rows = []
     for record in my_effective_records(user, owner=owner):
         start, end = record.date_value, record.period_end
+        owned = _source_owned(record)
         rows.append(
             EffectiveRow(
                 record=record,
@@ -754,12 +764,15 @@ def effective_rows(user: Any, today: date, *, owner: Any = _OWN) -> list[Effecti
                     else ""
                 ),
                 is_past=end is not None and end < today,
-                edit_url=reverse(
+                edit_url=""
+                if owned
+                else reverse(
                     "intelligence:edit_effective_date",
                     kwargs={"matter_id": record.matter_id, "pk": record.pk},
                 ),
                 matter_url=reverse("matters:matter_detail", kwargs={"pk": record.matter_id})
                 + "#joustumine",
+                source_owned=owned,
             )
         )
     # Dated first, by date; then the undated, by Teema.
@@ -798,6 +811,65 @@ def in_period(row: EffectiveRow, period: str, today: date) -> bool:
     return not row.is_past
 
 
+@dataclass(frozen=True)
+class EstimateRow:
+    """QA-04 (R14-01): an expected commencement on the person's own Teema — the
+    draft's or an estimate (`Oluline tähtaeg`, `COMMENCEMENT_ESTIMATE_KINDS`) or
+    a date stated on `Menetluse kulg`. Listed apart from the recorded ones and
+    named by what it is: it asks for no check and is never late."""
+
+    matter: Matter
+    meaning: str
+    what: str
+    display_date: str
+    start: date
+    end: date
+    is_past: bool
+    matter_url: str
+
+
+def estimate_rows(user: Any, today: date) -> list[EstimateRow]:
+    """Expected commencements on Teemad the person owns, dated, oldest first."""
+    from app.intelligence.enums import COMMENCEMENT_ESTIMATE_KINDS, ImportantDateKind
+    from app.matters.calendar import ROADMAP_ESTIMATE_MEANING, roadmap_commencement_estimates
+
+    matters = Matter.objects.visible_to(user).filter(owner=user).order_by().values("pk")
+    rows: list[EstimateRow] = []
+    for record in (
+        wi.active_milestones(user)
+        .filter(kind__in=COMMENCEMENT_ESTIMATE_KINDS, matter__in=matters)
+        .select_related("matter")
+    ):
+        rows.append(
+            EstimateRow(
+                matter=record.matter,
+                meaning=str(ImportantDateKind(record.kind).label),
+                what=record.title,
+                display_date=record.display_date,
+                start=record.date_value,
+                end=record.period_end,
+                is_past=record.period_end < today,
+                matter_url=reverse("matters:matter_detail", kwargs={"pk": record.matter_id}),
+            )
+        )
+    for step in roadmap_commencement_estimates(matters):
+        last = period_end_for(step.occurs_on, step.occurs_on_precision)
+        rows.append(
+            EstimateRow(
+                matter=step.matter,
+                meaning=ROADMAP_ESTIMATE_MEANING,
+                what="",
+                display_date=step.display_date,
+                start=step.occurs_on,
+                end=last,
+                is_past=last < today,
+                matter_url=reverse("matters:matter_detail", kwargs={"pk": step.matter_id})
+                + "#joustumine",
+            )
+        )
+    return sorted(rows, key=lambda row: (row.start, row.end, str(row.matter.title)))
+
+
 @dataclass
 class EffectivePage:
     today: date
@@ -817,6 +889,8 @@ class EffectivePage:
     clear_url: str
     is_filtered: bool
     has_upcoming: bool
+    #: QA-04 (R14-01): expected commencements, listed apart (`estimate_rows`).
+    estimates: list[EstimateRow] = field(default_factory=list)
 
     @property
     def selected_label(self) -> str:
@@ -890,4 +964,5 @@ def build_my_effective_dates(user: Any, params: QueryDict, path: str, today: dat
         + "#tabel",
         is_filtered=bool(period != DEFAULT_PERIOD or certainty or search),
         has_upcoming=bool(upcoming),
+        estimates=estimate_rows(user, today),
     )

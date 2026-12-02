@@ -55,8 +55,14 @@ class Command(BaseCommand):
         if options["fresh"]:
             self._fresh(options)
             return
+        from app.legacy_import.lovable_sync import BASELINE_STATUSES
+
+        # The newest eligible comparison baseline (QA-04): a run the engine itself measures
+        # from (`BASELINE_STATUSES`), never a failed or unfinished run's reading.
         run = (
-            LovableSyncRun.objects.filter(trigger__in=SYNC_TRIGGERS, snapshot__isnull=False)
+            LovableSyncRun.objects.filter(
+                trigger__in=SYNC_TRIGGERS, snapshot__isnull=False, status__in=BASELINE_STATUSES
+            )
             .order_by("-started_at")
             .first()
         )

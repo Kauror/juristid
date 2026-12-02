@@ -673,7 +673,7 @@ CANONICAL_EXPECTED_DAY = "6.11.2026"
 #: the calendar.
 CURRENT_ACTION_DAY: tuple[str, ...] = (".curact__date",)
 
-#: The compact period on a `Teema käik` period heading — «alates 10.26».
+#: The compact period on a `Teema käik` period heading — «märgitud alates 10.26».
 KAIK_PERIOD_LABEL: tuple[str, ...] = (".kaikstage__period",)
 CANONICAL_CURRENT_ACTION_DAY = "31.10.2026"
 _CURRENT_ACTION_HELD = ((CURRENT_ACTION_DAY[0], CANONICAL_CURRENT_ACTION_DAY),)
@@ -756,10 +756,11 @@ NORMALISED_TEXT: tuple[tuple[str, str], ...] = (
     (EVIDENCE_DATE[0], "6.9.2026"),
     # A `Teema käik` period heading (docs/adr/0131 §8). Every seeded Matter
     # begins its period in the seeding transaction, so the heading reads
-    # «alates <the run's month>» — «alates 9.26» is narrower than «alates 10.26»
+    # «märgitud alates <the run's month>» — «9.26» is narrower than «10.26»
     # and every row under it would move on the first of the month. Held at a
-    # value the product really prints for a period begun in October.
-    (KAIK_PERIOD_LABEL[0], "alates 10.26"),
+    # value the product really prints for a period begun in October (QA-04
+    # added «märgitud»: the month Juristid recorded it, not the procedure's).
+    (KAIK_PERIOD_LABEL[0], "märgitud alates 10.26"),
     # «Viimased tegevused» on Minu asjad: «26.10 · Saabus». The date is `j.n`,
     # so «6.10» is narrower than «26.10» and «11.10» narrower than «10.10», and
     # the basis label after it moved with the calendar (2026-11-17, PR #637).

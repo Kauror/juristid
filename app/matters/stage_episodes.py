@@ -100,8 +100,8 @@ def _month(moment: datetime) -> str:
 def period_label(episode: MatterStageEpisode) -> str:
     """The compact period a `Teema käik` heading prints for one `Hetkeseis` period.
 
-    ``5.26–10.26`` across months, ``10.26`` within one, ``alates 10.26`` for the
-    period still current. **Only what is known is printed** (docs/adr/0131 §8):
+    ``5.26–10.26`` across months, ``10.26`` within one, ``märgitud alates 10.26``
+    for the period still current. **Only what is known is printed** (docs/adr/0131 §8):
     a period whose start nobody recorded prints ``–10.26`` once it has ended and
     nothing at all while it is still current — never the day of the migration or
     the day the Matter was created dressed up as its start.
@@ -109,7 +109,11 @@ def period_label(episode: MatterStageEpisode) -> str:
     start = _month(episode.started_at) if episode.started_at is not None else ""
     end = _month(episode.ended_at) if episode.ended_at is not None else ""
     if episode.is_current:
-        return f"alates {start}" if start else ""
+        # QA-04 (R4-05, R11-01): «märgitud» — these are the months Juristid
+        # *recorded* the Hetkeseis (docs/adr/0131 §1), never when the outside
+        # procedure began. A Teema received in September and entered in December
+        # read «alates 12.26», as though the procedure had started in December.
+        return f"märgitud alates {start}" if start else ""
     if start and end:
         return start if start == end else f"{start}–{end}"
     if end:

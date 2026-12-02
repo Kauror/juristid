@@ -373,7 +373,7 @@ def test_muuda_kulgu_accepts_the_periods_the_rail_accepted(signed_in, specialist
     _post(signed_in, matter, PHASE_JOUSTUMINE, kp_precision="YEAR", kp_year="2027")
     url = reverse("matters:timeline_steps", kwargs={"pk": matter.pk})
     panel = signed_in.get(url, headers={"HX-Request": "true"}).content.decode()
-    assert "Kirjas: 2027" in panel
+    assert "Eeldatav: 2027" in panel  # QA-04: the roadmap date is an estimate
     data = dict.fromkeys(re.findall(r'name="([a-z_]+__shown)"', panel), "on")
     data["revision"] = re.search(r'name="revision" value="([^"]*)"', panel).group(1)
     data[f"{PHASE_RIIGIKOGU}__date"] = "01.03.2027"

@@ -8,7 +8,8 @@
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
 # QA-02 — valideeritud funktsionaalsete vigade parandused (QA01-N1, F-01, QA01-N4, QA01-N2, QA01-N3, R28-01).
-# Andmebaasi muudatusi ei ole, otsinguindeksit ei ehitata ümber (päringupoolne parandus).
+# QA-03 kasutatavus; QA-04 kuupäevad (jõustumine, kohtumise/Muu kuupäeva parandus, perioodi silt, Lovable'i võrdluse
+# ajakohasus). Andmebaasi muudatus (lisav): matters 0055 (EntryRevision.occurred_at). Otsinguindeksit ei ehitata ümber.
 # PAIGALDUSPÄEV 2026-12-02 ON KOHATÄIDE — muuda see kuupäev tegelikuks paigalduspäevaks.
 [[day]]
 date = 2026-12-02
@@ -27,6 +28,11 @@ changes = [
   "Töövõitu saab parandada otse teema «Tegevused» realt («Muuda»). Ekslikult registreeritud arvamuse fail jääb «Koja arvamuse» alla tõendina alles ja selle juures on kirjas «Registreeriti ekslikult — ei saadetud».",
   "Paigutus: teemade nimekiri mahub telefoni ekraanile ka pika failinimega arvamuse korral; Halduse andmeplokkides on iga silt oma väärtuse kõrval; «Teema sulgemisel lõpetatud järelkontroll» on teiste plokkidega samal joonel.",
   "Sõnastus: «1 teema» ja «1 vaste» ainsuses; suletud teema read nimekirjas ei ole enam hoiatusvärvi; registrist või OneNote'ist imporditud teema esimene rida ütleb «Imporditud registrist» või «Imporditud OneNote'ist», mitte «Teema loodud»; olematu kuupäev (nt 31.11.2026) saab selgituse, et sellist kuupäeva ei ole; suletud teema teade nimetab töö oleku; Halduse Lovable'i hinnang on eesti keeles; muutmise konfliktis on loetletud ainult päriselt erinevad väljad; uue versiooni järel on dokumendi kaardi pealkiri «Praegune versioon»; saadetud arvamuste CSV-s on vastutaja täisnimi.",
+  "Jõustumine: «+ Lisa → Jõustumine» kirje ja menetluse kulus märgitud eeldatav kuupäev on eraldi ja kumbki ei kirjuta teist üle. Kui jõustumise kirje on olemas, paigutab ja dateerib see menetluse kulu «Jõustumise» sammu; erinev eeldatav kuupäev jääb samasse sammu kirjaga «eeldatav». Jõustumise kirjet saab muuta ja tühistada otse menetluse kulult («Muuda» · «Tühista») tema enda täpsusega (päev, kuu, kvartal, aasta); tühistatud kirje jääb ajalukku. «Muuda kulgu» näitab kirjet eraldi ja ütleb, et kuupäevaväli on eeldatav kuupäev, mitte kirje. Tulevane jõustumine on «Tegevused» all «Eesolev» real; tähtajaks see ei muutu.",
+  "Minu jõustumised ja kalendrid: menetluse kulus märgitud eeldatav jõustumine on Minu asjade ja osakonna kalendris ning Minu jõustumiste lehel «Eeldatavad jõustumised» all koos eelnõus kavandatud ja eeldatavate jõustumistega — eraldi jõustumise kirjetest, ilma meeldetuletuse ja hilinemiseta. Lovable'ist tulnud jõustumise juures on «Muuda» asemel kirjas, et seda muudetakse Lovable'is.",
+  "Kohtumise ja «Muu» sissekande toimumise kuupäeva saab nüüd «Muuda» kaudu parandada. Varasem kuupäev jääb muudatuste ajalukku, rida liigub «Tegevused» all õigele kohale; kuupäev ei saa olla tulevikus ja suletud teemal jääb kuupäev muutmata (tekst on parandatav). Parandus ei lõpeta ega lisa tegevust ega muuda hetkeseisu.",
+  "Tegevused: hetkeseisu perioodi pealkiri ütleb «märgitud alates 12.26» — see on kuu, mil hetkeseis Juristides märgiti, mitte menetluse algus; menetluse kuupäevad on menetluse kulus.",
+  "Haldus, Lovable: hilisem sünkroonimine muudab varasema võrdluse ajalooks ainult siis, kui see viis Juristid edukalt ja kontrollitult kooskõlla. Ebaõnnestunud, ülevaatusele jäänud, ainult võrdlev või pooleli jäänud käivitus jätab erinevuse probleemiks ja ütleb, et kooskõla ei ole kontrollitud. Võrdluse alus on alati käivitus, mida sünkroonimine ise alusena kasutab.",
 ]
 
 # r104 + r105 — r105: OPS-07 lukk (#770), G5 varukoopia tõend (#778), EKP kurss (#779), PK-10 (#780); hostiskriptid

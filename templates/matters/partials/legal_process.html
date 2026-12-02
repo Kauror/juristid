@@ -133,6 +133,7 @@ nothing at all.
           (app/matters/process_timeline.py).
         {% endcomment %}
         <li class="tl-step tl-step--{{ step.state }} tl-step--{{ step.kind }}{% if tip.has_popover %} tl-step--tip{% endif %}"
+            {% if step.key == "joustumine" %}id="joustumine"{% endif %}
             style="--tl-reach: {{ step.reach_percent }}"
             {% if step.state == "today" %}aria-current="date"{% endif %}
             {% if step.state == "current" %}aria-current="step"{% endif %}><span class="tl-step__dot" aria-hidden="true"></span>
@@ -179,6 +180,10 @@ nothing at all.
                     {% if fact.description %}<span class="tl-tip__text">{{ fact.description }}</span>{% endif %}
                     {% for note in fact.notes %}<span class="tl-tip__note">{{ note }}</span>{% endfor %}
                     {% if fact.owned_by_lovable %}<span class="tl-tip__owner">{% rail_lovable_note %}</span>{% endif %}
+                    {% if fact.edit_url and can_write and matter.is_open %}
+                      {# QA-04: a recorded commencement is corrected and cancelled where it is read. #}
+                      <span class="tl-tip__actions"><a href="{{ fact.edit_url }}">Muuda</a> · <a href="{{ fact.cancel_url }}">Tühista</a></span>
+                    {% endif %}
                     {% if fact.source %}
                       <span class="tl-tip__source">Allikas: {% if fact.source.url %}{% if fact.owned_by_lovable %}Lovable · {% elif fact.source.label != "teadmata" %}{{ fact.source.label }} · {% endif %}<a href="{{ fact.source.url }}" target="_blank" rel="noopener noreferrer">{{ fact.source.host }}</a>{% else %}{{ fact.source.label }}{% endif %}</span>
                     {% endif %}

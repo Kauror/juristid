@@ -14,7 +14,7 @@ period's **anchor** — its first day — with today:
 
 What is protected here, at `MONTH`, `QUARTER` and `YEAR` on the period's first
 day, its middle, its last day and the day after (and the day before, which
-draws nothing in the chronology):
+the chronology has read as an «Eesolev» «Jõustub» row since QA-04):
 
 * the four surfaces give **one** answer for each day — the chronology's tense,
   the strip's state, the rail's state and Statistika's count, with
@@ -219,9 +219,10 @@ def test_a_period_commencement_takes_effect_once_the_period_has_ended_everywhere
     ended = moment == "day after"
     assert record.has_passed(day) is ended
 
-    # `Teema käik`: nothing before the period begins, «Jõustub» while it runs —
-    # its last day included — and «Jõustus» only once it is over.
-    expected_word = None if moment == "day before" else ("Jõustus" if ended else "Jõustub")
+    # `Teema käik`: «Jõustub» ahead before the period begins (QA-04: a recorded
+    # commencement still ahead is a row, not nothing) and while it runs — its
+    # last day included — and «Jõustus» only once it is over.
+    expected_word = "Jõustus" if ended else "Jõustub"
     assert _chronology_word(matter, specialist) == expected_word
 
     # The strip and the rail: ahead until the period has ended, never today.
@@ -240,7 +241,7 @@ def test_a_period_commencement_takes_effect_once_the_period_has_ended_everywhere
 @pytest.mark.parametrize(
     ("offset", "word", "state", "passed"),
     [
-        (-1, None, STATE_AHEAD, False),
+        (-1, "Jõustub", STATE_AHEAD, False),  # QA-04: the «Eesolev» row
         (0, "Jõustub", STATE_TODAY, False),
         (1, "Jõustus", STATE_REACHED, True),
     ],

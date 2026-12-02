@@ -764,6 +764,14 @@ class RailStep:
     #: an expected commencement can say where it came from and be removed
     #: where it is seen (owner, 2026-11-23). ``None`` on every other item.
     record: Any = field(default=None, compare=False)
+    #: QA-04: the roadmap's own date for a phase that a recorded fact now dates —
+    #: ``(display, start, end)`` of the `MatterTimelineStep` row. The fact dates
+    #: and places the node (docs/adr/0099 §4: «the fact wins»); the expectation
+    #: is not concealed, it reads as an estimate beside the record
+    #: (`rail_tips.tip_for`). ``None`` when the roadmap said nothing.
+    roadmap_estimate: tuple[str, date | None, date | None] | None = field(
+        default=None, compare=False
+    )
 
     @property
     def expected_commencement(self) -> Any:
@@ -1635,6 +1643,14 @@ def _fold_into_phase(steps: list[RailStep], milestone: Any) -> bool:
     the phase begins to be true, and lists every one of them as a line beneath.
     Each line carries its description where there is one: «põhiosa 27.9.2027»
     tells a reader what a bare second date cannot.
+
+    **A recorded fact dates the node, not the roadmap** (QA-04, R10-04;
+    docs/adr/0099 §4). Facts are folded earliest first, so the first one folded
+    is the earliest. The node used to keep a roadmap date it had and only list
+    the fact: it was *placed* on a hidden 15.9.2027 while it *showed*
+    1.1.2027, and the 15.9.2027 seemed to have been replaced. Now the fact
+    places and dates it, and the roadmap date is kept as `roadmap_estimate` —
+    read as an estimate beside the record, never dropped, never merged.
     """
     index = _phase_slot(steps, milestone)
     if index is None:
@@ -1643,12 +1659,18 @@ def _fold_into_phase(steps: list[RailStep], milestone: Any) -> bool:
     line = (
         f"{milestone.detail} {milestone.display}".strip() if milestone.detail else milestone.display
     )
+    estimate = node.roadmap_estimate
+    if not node.notes and node.display_date:
+        # The roadmap's date, displaced by the first (earliest) recorded fact.
+        estimate = (node.display_date, node.sort_on, node.reach_key)
+        node = replace(node, display_date="", sort_on=None, reach_on=None)
     steps[index] = replace(
         node,
         display_date=node.display_date or milestone.display,
         sort_on=node.sort_on or milestone.sort_on,
         notes=(*node.notes, line),
         note_records=(*node.note_records, getattr(milestone, "record", None)),
+        roadmap_estimate=estimate,
     )
     return True
 

@@ -12341,6 +12341,21 @@ section:has(.pw-more[open]) tbody.uxextra {
   color: var(--text-muted);
 }
 
+/* QA-04: the recorded commencements above Jõustumine's estimate box. */
+#teema-vaade-wrap .kulgform__records {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--typography-size-meta-sm);
+}
+
+#teema-vaade-wrap .kulgform__estimate {
+  display: block;
+  font-size: var(--typography-size-meta-sm);
+  color: var(--text-muted);
+}
+
 /* A disabled phase chip. Dimmed and not pressable, and deliberately still
  * carrying its tick: the phase *is* shown, which is the thing the control
  * states. */
@@ -13020,6 +13035,11 @@ section:has(.pw-more[open]) tbody.uxextra {
 #teema-vaade-wrap .tl-tip__source {
   font-size: var(--typography-size-meta-sm);
   color: var(--text-muted);
+}
+
+/* QA-04: a recorded commencement's own Muuda · Tühista, after its source. */
+#teema-vaade-wrap .tl-tip__actions {
+  font-size: var(--typography-size-meta-sm);
 }
 
 /* Muuda's own list of expected commencements and their removal (UX-001). */
