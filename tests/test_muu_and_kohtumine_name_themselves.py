@@ -36,10 +36,8 @@ CREATORS = {
     EntryKind.OTHER: ("add_other", {"description": "Taustamaterjal analüüsiks.", "url": ""}),
 }
 
-#: The one line `Muuda` on a `Muu` link shows (owner decision D13).
-CORRECTION_NOTE = (
-    "Parandus jääb muudatuste ajalukku; parandatud sissekandega teemat ei saa jäädavalt kustutada."
-)
+#: The one line `Muuda` on a `Muu` link shows (D13; its deletion half reversed in r107).
+CORRECTION_NOTE = "Parandus jääb muudatuste ajalukku."
 
 
 def _pdf(name: str) -> SimpleUploadedFile:
