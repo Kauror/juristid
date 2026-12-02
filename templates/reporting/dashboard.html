@@ -39,6 +39,10 @@ The period, the lawyer and the trend range are links: the state is the URL.
     {# A period the URL named but this page cannot show is said, not swapped silently (DATA-13). #}
     <p class="notice notice--warning" role="status">{{ period_refusal }}</p>
   {% endif %}
+  {% if jurist_notice %}
+    {# An older link's name that is not exactly one person is said, never guessed (QA01-N1). #}
+    <p class="notice notice--warning" role="status">{{ jurist_notice }}</p>
+  {% endif %}
 
   <div class="statdash__controls">
     {% for link in period_links %}
@@ -72,7 +76,7 @@ The period, the lawyer and the trend range are links: the state is the URL.
     </details>
     <span class="statdash__spacer"></span>
     <details class="rangepicker">
-      <summary class="statchip{% if jurist %} is-active{% endif %}">{% if jurist %}{{ jurist }}{% else %}Kõik juristid{% endif %} ▾</summary>
+      <summary class="statchip{% if jurist %} is-active{% endif %}">{% if jurist %}{{ jurist_label }}{% else %}Kõik juristid{% endif %} ▾</summary>
       <div class="rangepicker__menu statdash__menu">
         {% for link in jurist_links %}
           <a class="rangepicker__item{% if link.active %} is-active{% endif %}" href="{{ link.url }}">{{ link.label }}</a>

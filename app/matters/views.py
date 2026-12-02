@@ -1184,25 +1184,55 @@ LEGACY_ARCHIVE_STATUS = "arhiiv"
 LEGACY_ARCHIVE_CHIP = ("Kirje liik", "Arhiiv (avatud ja suletud)")
 
 
-def _segment_counts(user: Any) -> dict[str, int]:
+def _narrows_beyond_status(params: Any) -> bool:
+    """Whether the address names a search word or a filter, not only a status."""
+    return any(
+        value
+        for name in ("q", *FILTER_LABELS)
+        for value in (params.getlist(name) if hasattr(params, "getlist") else [params.get(name)])
+    )
+
+
+def _segment_counts(user: Any, params: Any = None, searched: Any = None) -> dict[str, int]:
     """Every segment's count in one statement, scoped before anything is counted.
 
     One filtered `COUNT(DISTINCT id)` per segment over the reader's own
     population, each segment's condition being `register_filters.status_q` —
     the one the list it opens is filtered by. Distinct, because the scope joins
     the collaborators table (`app.core.authorization.scoped_count`).
+
+    Each segment links to the current address with only `olek` changed, so
+    when that address searches or filters, the count is of *that* population:
+    «Suletud · 1» opens one row (QA-02, QA01-N4). Still one statement — the
+    search and the filters narrow the population as a subquery, the same
+    pipeline the list itself runs (`register_selection`), with every status.
+
+    ``searched`` is the list's own population after the search and before the
+    status (`before_status`): its matched ids were read once, so the counts
+    narrow by them rather than searching again (QRY-06).
     """
+    population = Matter.objects.visible_to(user)
+    if params is not None and _narrows_beyond_status(params):
+        every_status = params.copy()
+        every_status["olek"] = "koik"
+        every_status.pop("leht", None)
+        selection = register_selection.selection_from(user, every_status)
+        base = searched if searched is not None else selection.searched(population)
+        narrowed, _echo = selection.filtered(base)
+        population = population.filter(pk__in=narrowed.values("pk"))
     counts = {
         key: Count("id", distinct=True, filter=register_filters.status_q(key))
         for key, _label in STATUS_SEGMENTS
         if key != "koik"
     }
-    return Matter.objects.visible_to(user).aggregate(koik=Count("id", distinct=True), **counts)
+    return population.aggregate(koik=Count("id", distinct=True), **counts)
 
 
-def _status_options(request: HttpRequest, params: Any) -> list[dict[str, Any]]:
+def _status_options(
+    request: HttpRequest, params: Any, searched: Any = None
+) -> list[dict[str, Any]]:
     current = params.get("olek", "avatud")
-    counts = _segment_counts(request.user)
+    counts = _segment_counts(request.user, params, searched)
     options = []
     for key, label in STATUS_SEGMENTS:
         query = params.copy()
@@ -2181,7 +2211,7 @@ def matter_list(request: HttpRequest) -> HttpResponse:
             if page_size_key == PAGE_SIZE_ALL and paginator.count > per_page
             else None
         ),
-        "status_options": _status_options(request, status_params),
+        "status_options": _status_options(request, status_params, before_status),
         # `None` unless the page is empty *and* a status filter is narrowing —
         # the one case where the register knows something useful it was not
         # asked. One extra `COUNT(*)`, never on a page with rows.
@@ -2287,6 +2317,10 @@ def matter_list(request: HttpRequest) -> HttpResponse:
         # must not pay for a list of organisations nobody is going to see
         # (brief 14). The three the column headings share are above, because
         # the headings *are* in this fragment.
+        # The status segments and «Täpsem otsing»'s own search word sit outside
+        # the swapped region; they come along out of band, so a tab or
+        # «Filtreeri» pressed after typing keeps the word typed (QA01-N4).
+        context["register_oob"] = True
         return render(request, "matters/partials/register_results.html", context)
 
     # Only on the full page, so after the fragment has returned. The chips sit

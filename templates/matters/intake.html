@@ -59,6 +59,7 @@ decides it, not a field every filer meets (docs/adr/0096 §3).
                  {% if not held_files %}required{% endif %} accept="{% upload_accept %}">
           <label class="dropzone__choose" for="id_intake_files">Vali failid</label>
           <span class="dropzone__hint">või lohista need siia — e-kirja manused saab lisada koos kirjaga</span>
+          <span class="dropzone__hint uploadlimits">{% upload_limits multiple=True %}</span>
           {% comment %}
             The files an earlier refusal received — validated and held by the
             server (app/documents/pending.py), because no page can put a file

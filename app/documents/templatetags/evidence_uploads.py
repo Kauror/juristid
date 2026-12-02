@@ -14,9 +14,13 @@ in the application to it.
 
 from __future__ import annotations
 
-from django import template
+from typing import Any
 
-from app.documents.uploads import UPLOAD_ACCEPT
+from django import template
+from django.conf import settings
+from django.utils.html import format_html
+
+from app.documents.uploads import UPLOAD_ACCEPT, upload_limits_hint
 
 register = template.Library()
 
@@ -24,3 +28,32 @@ register = template.Library()
 @register.simple_tag
 def upload_accept() -> str:
     return UPLOAD_ACCEPT
+
+
+@register.simple_tag
+def upload_limit_attrs() -> str:
+    """The server's upload ceilings on `<body>`, for static/js/ux.js to check.
+
+    Read from settings on every render, so the page and the server cannot
+    disagree about a limit (QA-02: QA01-N2, QA01-N3).
+    """
+    return format_html(
+        'data-upload-max-files="{}" data-upload-max-file-bytes="{}" '
+        'data-upload-max-total-bytes="{}"',
+        settings.UPLOAD_MAX_FILES_PER_REQUEST,
+        settings.MAX_EVIDENCE_UPLOAD_BYTES,
+        settings.UPLOAD_MAX_REQUEST_BYTES,
+    )
+
+
+@register.simple_tag
+def upload_limits(field: Any = None, multiple: bool | None = None) -> str:
+    """The guidance sentence under a file control (R28-01).
+
+    ``field`` is a bound form field: whether it takes several files is read
+    from its widget. ``multiple`` says so outright for a hand-written input.
+    """
+    if multiple is None:
+        widget = getattr(getattr(field, "field", None), "widget", None)
+        multiple = bool(getattr(widget, "allow_multiple_selected", False))
+    return upload_limits_hint(multiple=multiple)

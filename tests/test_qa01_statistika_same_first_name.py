@@ -1,15 +1,17 @@
-"""QA-01 reproduction (test-only, no fix): two people with one first name are one Statistika row.
+"""QA-01 reproduction of QA01-N1: two people with one first name were one Statistika row.
 
 ADR 0223 (amendment 2026-11-30) credits Statistika's per-lawyer opinion counts to the
-Teema's current owner. The rule is a *person*; the count is keyed by
-`User.get_short_name()` — the first word of the display name —
-(`app/reporting/opinions.py::_owner_label`, `app/reporting/opinion_stats.py::_by_owner`),
-so two different owners called Sandra are added together under «Sandra», and the
-drill-down `?jurist=Sandra` lists both people's opinions.
+Teema's current owner. The rule is a *person*; the count was keyed by
+`User.get_short_name()` — the first word of the display name — so two different owners
+called Sandra were added together under «Sandra», and the drill-down `?jurist=Sandra`
+listed both people's opinions. Reproduced in the rehearsal browser on 2.12.2026 (QA-01
+attribution A16: one row «Sandra» while the database names Sandra Melani Mellikov and
+Sandra Testjurist).
 
-Reproduced in the rehearsal browser on 2.12.2026 (QA-01 attribution A16: one row «Sandra»
-while the database names Sandra Melani Mellikov and Sandra Testjurist). Strict xfail: it
-starts failing — and must be flipped — the day the rows are kept per person.
+Fixed in QA-02: rows are keyed by `MatterFacts.owner_key` (the user's id). This test was
+a strict xfail until then and now passes normally; `test_qa02_statistika_identity.py`
+holds the full acceptance set.
+
 Every record here is synthetic.
 """
 
@@ -27,10 +29,6 @@ from tests.follow_ups import day, send_koja_arvamus
 pytestmark = pytest.mark.django_db
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="QA-01 R22-xx: Statistika per-lawyer counts are keyed by first name; two Sandras merge",
-)
 def test_two_owners_with_one_first_name_are_two_statistika_rows():
     head = factories.DepartmentHeadFactory(display_name="Sünteetiline Juhataja")
     first = factories.UserFactory(display_name="Sandra Esimene")

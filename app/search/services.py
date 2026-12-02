@@ -609,6 +609,37 @@ PRESENTATION_RELATIONS = (
 )
 
 
+#: A Riigikogu proceeding mark — `837 SE`, `21 OE`, `5 AE`, `3 RKE` — the
+#: types `app.riigikogu.bills.BILL_MARK` reads. Typed without the space
+#: (`837SE`) it is one token to PostgreSQL's parser (`837se`) and reached
+#: nothing that stores the mark spaced, which is how titles carry it (QA-01
+#: F-01). Deliberately narrow: one to four digits directly followed by one of
+#: these four types, as a whole word; nothing else is rewritten.
+BILL_TYPES = ("SE", "OE", "AE", "RKE")
+#: Not after a minus: ``-837SE`` excludes what it always excluded.
+_COMPACT_BILL_MARK = re.compile(r"(?<![-\w])(\d{1,4})(SE|OE|AE|RKE)\b", re.IGNORECASE)
+_SPACED_BILL_MARK = re.compile(r"\b(\d{1,4})[ -](SE|OE|AE|RKE)\b", re.IGNORECASE)
+_BILL_MARK_ONLY = re.compile(r"^(\d{1,4})[ -](SE|OE|AE|RKE)$", re.IGNORECASE)
+
+
+def bill_marks_spaced(term: str) -> str:
+    """``837SE`` → ``837 SE``; every other character of the term as it was."""
+    return _COMPACT_BILL_MARK.sub(r"\1 \2", term)
+
+
+def _bill_mark_lexemes(term: str) -> tuple[str, ...]:
+    """The marks a spaced term names, as the single token a compact spelling is stored as.
+
+    `837 SE` in a query also reaches a text that wrote `837SE` (lexeme
+    ``837se`` in the `simple` vector) — the same mark, either way round.
+    """
+    return tuple(
+        dict.fromkeys(
+            f"{number}{kind}".casefold() for number, kind in _SPACED_BILL_MARK.findall(term)
+        )
+    )
+
+
 def _reference_condition(term: str) -> Q | None:
     """``2026_184``, ``2026-184`` and ``2026 184`` all mean the same file.
 
@@ -692,6 +723,11 @@ def _build(term: str) -> tuple[Q, Combinable, Combinable]:
     What each arm *means* is unchanged, and `tests/test_search_differential.py`
     holds that against the query as it stood before, row for row and in order.
     """
+    # `837SE` is `837 SE` (F-01), and a query that is nothing but a bill mark
+    # names one proceeding: its neighbours are not near matches of it.
+    term = bill_marks_spaced(term)
+    bill_mark_only = _BILL_MARK_ONLY.match(term) is not None
+    compact_marks = _bill_mark_lexemes(term)
     normalized = normalize_for_matching(term)
     estonian = SearchQuery(term, config="estonian", search_type="websearch")
     simple = SearchQuery(term, config="simple", search_type="websearch")
@@ -761,8 +797,11 @@ def _build(term: str) -> tuple[Q, Combinable, Combinable]:
         # into punctuation, the words as typed are the next best thing.
         folded_words = _folded_words(words) or words
         folded_query = tsquery_of(_tsquery_text(folded_words), config="simple")
-        stem_prefix = tsquery_of(_tsquery_text(words, prefix=True), config="estonian")
-        word_prefix = tsquery_of(_tsquery_text(folded_words, prefix=True), config="simple")
+        # `9345` as a prefix reaches `93451`: not for a bill mark (F-01).
+        stem_prefix = tsquery_of(_tsquery_text(words, prefix=not bill_mark_only), config="estonian")
+        word_prefix = tsquery_of(
+            _tsquery_text(folded_words, prefix=not bill_mark_only), config="simple"
+        )
         folded = Q(search_folded=folded_query)
         prefix = Q(search_estonian=stem_prefix) | Q(search_folded=word_prefix)
         # For *eligibility*, one `@@` per vector with the queries OR-ed inside
@@ -792,6 +831,17 @@ def _build(term: str) -> tuple[Q, Combinable, Combinable]:
         & (Q(title__trigram_word_similar=term) | Q(identifiers__trigram_word_similar=term))
         & Q(title_similarity__gte=TRIGRAM_THRESHOLD)
     )
+    if bill_mark_only:
+        # `9346 SE` is another bill, not a near match of `9345 SE` (F-01): like
+        # a reference, a bill mark is answered exactly or not at all.
+        fuzzy = Q(pk__in=[])
+    # A mark stored without its space (`837SE`, lexeme `837se`) for a query
+    # that wrote it with one, or without (rewritten above).
+    compact = (
+        Q(search_simple=tsquery_of(" | ".join(compact_marks), config="simple"))
+        if compact_marks
+        else Q(pk__in=[])
+    )
 
     matched = (
         title_phrase
@@ -802,6 +852,7 @@ def _build(term: str) -> tuple[Q, Combinable, Combinable]:
         | estonian_any
         | simple_match
         | folded_any
+        | compact
         | fuzzy
     )
     excluded = _excluded(term)
@@ -825,6 +876,7 @@ def _build(term: str) -> tuple[Q, Combinable, Combinable]:
         When(document_title, then=Value(TIER_DOCUMENT_TITLE)),
         When(fulltext, then=Value(TIER_FULLTEXT)),
         When(simple_match, then=Value(TIER_SIMPLE)),
+        When(compact, then=Value(TIER_SIMPLE)),
         When(folded, then=Value(TIER_FOLDED)),
         When(prefix, then=Value(TIER_PREFIX)),
         default=Value(TIER_TRIGRAM),

@@ -7,6 +7,19 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
+# QA-02 — valideeritud funktsionaalsete vigade parandused (QA01-N1, F-01, QA01-N4, QA01-N2, QA01-N3, R28-01).
+# Andmebaasi muudatusi ei ole, otsinguindeksit ei ehitata ümber (päringupoolne parandus).
+# PAIGALDUSPÄEV 2026-12-02 ON KOHATÄIDE — muuda see kuupäev tegelikuks paigalduspäevaks.
+[[day]]
+date = 2026-12-02
+basis = "deployment"
+changes = [
+  "Statistika: juristid eristatakse inimese, mitte eesnime järgi. Kaks sama eesnimega juristi on eraldi ridadel ja eristava nimega, ka võrdlusperioodis, loetelus ja ekspordis; jurist, kelle nimi muutus, jääb üheks reaks. Vana link, mille nimi sobib mitmele inimesele, näitab kõigi juristide arvamusi ja ütleb seda — kedagi ei arvata.",
+  "Otsing leiab eelnõu tähise igal kirjapildil: «837SE», «837 SE», «837-SE» ja «837 se» leiavad sama teema nii otsingulehel, päise otsingus kui ka teemade nimekirjas. Ainult tähisest koosnev otsing ei näita enam naabereelnõu (nt «838 SE») lähedase vastena.",
+  "Teemade nimekiri: trükitud otsisõna jääb alles, kui vahetada seejärel olekut (Avatud, Suletud, Kõik) või vajutada «Täpsemas otsingus» «Filtreeri». Oleku juures olevad arvud näitavad nüüd otsingu ja filtritega leitud teemasid — arv on sama, mis avanevas loetelus.",
+  "Failide lisamine: failivälja all on kirjas, mitu faili korraga ja kui suured failid on lubatud ning kui suur võib olla üks saatmine kokku. Lubatust suurem fail näidatakse nimega välja juures koos piiriga ja selle saab eemaldada; kui faile on korraga liiga palju või need on kokku liiga suured, ei saadeta midagi ja vormi sisu jääb alles.",
+]
+
 # r104 + r105 — r105: OPS-07 lukk (#770), G5 varukoopia tõend (#778), EKP kurss (#779), PK-10 (#780); hostiskriptid
 # paigalduskomplektiga. r104 — omaniku 30.11 otsused (J-04, J-05, J-14, J-15, J-16, INTB-14), SEC-08 ja auditi paketid PK-11/PK-12
 # (#762, #771–#777). Andmebaasi muudatused (kõik lisavad): matters 0054, audit 0044, submissions 0012,

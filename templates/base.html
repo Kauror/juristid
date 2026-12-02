@@ -1,4 +1,4 @@
-{% load static %}<!doctype html>
+{% load static evidence_uploads %}<!doctype html>
 <html lang="et" data-theme="dark">
   <head>
     <meta charset="utf-8">
@@ -64,7 +64,8 @@
       <script src="{% static 'js/disclosures.js' %}" defer></script>
     {% endif %}
   </head>
-  <body>
+  {# The upload ceilings, from settings, for ux.js to check before a send (QA-02). #}
+  <body {% upload_limit_attrs %}>
     <a class="skip-link" href="#sisu">Liigu sisu juurde</a>
 
     <div class="app">

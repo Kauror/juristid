@@ -212,19 +212,25 @@ class OwnerRow:
     owner: str
     count: int
     previous: int = 0
+    #: `MatterFacts.owner_key`: the person counted, whatever the label (QA01-N1).
+    key: str = ""
 
     @property
     def diff(self) -> int:
         return self.count - self.previous
 
 
-def _by_owner(counts: Counter[str], previous: Counter[str] | None = None) -> list[OwnerRow]:
+def _by_owner(
+    counts: Counter[str], previous: Counter[str] | None = None, labels: dict[str, str] | None = None
+) -> list[OwnerRow]:
+    """One row per person, counted by owner key; ``labels`` names each key."""
+    labels = labels or {}
     rows = [
-        OwnerRow(owner, count, (previous or Counter())[owner])
-        for owner, count in counts.items()
+        OwnerRow(labels.get(key, key), count, (previous or Counter())[key], key)
+        for key, count in counts.items()
         if count > 0
     ]
-    return sorted(rows, key=lambda row: (-row.count, row.owner.casefold()))
+    return sorted(rows, key=lambda row: (-row.count, row.owner.casefold(), row.key))
 
 
 @dataclass(frozen=True)
@@ -295,8 +301,9 @@ def summary(
         sent=len(now),
         sent_before=len(before),
         owners=_by_owner(
-            Counter(fact.matter.owner for fact in now),
-            Counter(fact.matter.owner for fact in before),
+            Counter(fact.matter.person for fact in now),
+            Counter(fact.matter.person for fact in before),
+            {fact.matter.person: fact.matter.owner for fact in [*now, *before]},
         ),
         received=len(arrived),
         received_before=len(arrived_before),
@@ -315,6 +322,7 @@ class Segment:
     count: int
     height: float
     slot: int
+    key: str = ""
 
 
 @dataclass(frozen=True)
@@ -331,13 +339,19 @@ class MonthBar:
 def monthly(facts: list[OpinionFact], period: Period) -> tuple[list[MonthBar], list[str]]:
     """One bar per calendar month of the period, stacked by lawyer; and the lawyers, in order."""
     counts: dict[tuple[int, int], Counter[str]] = {}
+    labels: dict[str, str] = {}
     for fact in facts:
         if period.holds(fact.sent_on):
+            # Counted per person (owner key), named by the label (QA01-N1).
+            labels[fact.matter.person] = fact.matter.owner
             counts.setdefault((fact.sent_on.year, fact.sent_on.month), Counter())[
-                fact.matter.owner
+                fact.matter.person
             ] += 1
-    owners = sorted({owner for month in counts.values() for owner in month}, key=str.casefold)
-    slots = {owner: index % 8 for index, owner in enumerate(owners)}
+    keys = sorted(
+        {key for month in counts.values() for key in month},
+        key=lambda key: (labels[key].casefold(), key),
+    )
+    slots = {key: index % 8 for index, key in enumerate(keys)}
     top = max((sum(month.values()) for month in counts.values()), default=0)
     bars = []
     cursor = date(period.start.year, period.start.month, 1)
@@ -354,14 +368,16 @@ def monthly(facts: list[OpinionFact], period: Period) -> tuple[list[MonthBar], l
                 total=total,
                 height=round(100 * total / top, 2) if top else 0.0,
                 segments=[
-                    Segment(owner, month[owner], round(100 * month[owner] / total, 2), slots[owner])
-                    for owner in owners
-                    if month[owner]
+                    Segment(
+                        labels[key], month[key], round(100 * month[key] / total, 2), slots[key], key
+                    )
+                    for key in keys
+                    if month[key]
                 ],
             )
         )
         cursor = last + timedelta(days=1)
-    return bars, owners
+    return bars, [labels[key] for key in keys]
 
 
 # ---------------------------------------------------------------------------

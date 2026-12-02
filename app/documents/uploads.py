@@ -231,6 +231,33 @@ class AcceptedUpload:
 #: The most a request, and the files one save files, may carry. One sentence
 #: per limit, the same at the request boundary (`app.documents.upload_limits`)
 #: and at a door that adds held files to new ones (:func:`check_upload_batch`).
+def limit_size_label(size: int) -> str:
+    """A ceiling in the unit a person reads it in: `100 MB`, `2 KB`, `900 B`."""
+    mib = 1024 * 1024
+    if size >= mib and size % mib == 0:
+        return f"{size // mib} MB"
+    if size >= 1024:
+        return f"{round(size / 1024)} KB"
+    return f"{size} B"
+
+
+def upload_limits_hint(*, multiple: bool = True) -> str:
+    """The upload guidance under a file control, from the settings themselves.
+
+    Three different ceilings, said apart (R28-01, docs/adr/0182): each file,
+    how many at once, and the whole send. Nothing here promises that a send
+    under the total also passes every proxy in front of the server.
+    """
+    per_file = limit_size_label(settings.MAX_EVIDENCE_UPLOAD_BYTES)
+    if not multiple:
+        return f"Fail kuni {per_file}."
+    return (
+        f"Korraga kuni {settings.UPLOAD_MAX_FILES_PER_REQUEST} faili, iga fail kuni "
+        f"{per_file}; ühe saatmise kogumaht kuni "
+        f"{limit_size_label(settings.UPLOAD_MAX_REQUEST_BYTES)}."
+    )
+
+
 TOO_MANY_FILES = "Korraga saab saata kuni {limit} faili. Lisa ülejäänud failid eraldi."
 BATCH_TOO_LARGE = (
     "Valitud failid on kokku suuremad kui lubatud {limit_mb} MB. Lisa failid väiksemate osadena."

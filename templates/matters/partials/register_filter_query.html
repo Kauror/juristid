@@ -1,0 +1,6 @@
+{% comment %}
+«Täpsem otsing»'s copy of the search word. «Filtreeri» submits the whole panel,
+so without this the word typed into the live box since the page loaded was
+dropped by the next filter (QA01-N4). Refreshed out of band with each answer.
+{% endcomment %}
+<input type="hidden" name="q" id="teemad-filtri-q" value="{{ query }}"{% if register_oob %} hx-swap-oob="true"{% endif %}>

@@ -346,6 +346,7 @@ def test_the_page_offers_four_formats_for_a_chart_and_excel_for_a_table(client, 
         labels = re.findall(r'class="opinionmenu__item"[^>]*>([^<]+)<', menu)
         assert labels in (["PNG", "PNG (läbipaistev)", "SVG", "Excel"], ["Excel"]), labels
         for link in re.findall(r'(?:href|data-chart-png)="([^"]+)"', menu):
-            assert "jurist=Mari" in link
+            # The person's key, whatever name the link that opened the page used.
+            assert f"jurist=u%3A{world['mari'].pk}" in link
     tables = [m for m in menus if "PNG" not in m]
     assert len(tables) == 3

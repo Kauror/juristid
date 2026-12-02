@@ -1,4 +1,4 @@
-{% load form_labels %}
+{% load evidence_uploads form_labels %}
 {% comment %}
 The file affordance, once, for every operation that takes evidence.
 
@@ -33,6 +33,7 @@ tied to it by its operation (docs/adr/0131, closure files amendment).
   {% endcomment %}
   <span class="cx-drop__text" data-filedrop-text>{{ drop_text|default:"Lohista failid siia või " }}<span class="cx-drop__pick">vali arvutist</span>{% if field|is_required %}{% required_mark %}{% endif %}</span>
 </label>
+<p class="uploadlimits">{% upload_limits field %}</p>
 {% if field.errors %}
   {% comment %}
     The id is the one Django's `aria-describedby` on the refused control

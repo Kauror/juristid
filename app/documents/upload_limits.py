@@ -41,7 +41,11 @@ from django.template.loader import render_to_string
 from django.utils.datastructures import MultiValueDict
 
 from app.core.middleware import FAILURE_HEADER, NO_STORE, is_htmx
-from app.documents.uploads import batch_too_large_refusal, too_many_files_refusal
+from app.documents.uploads import (
+    batch_too_large_refusal,
+    too_many_files_refusal,
+    upload_limits_hint,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -156,8 +160,16 @@ def refusal_response(request: HttpRequest, sentence: str) -> HttpResponse:
         response = HttpResponse(sentence, status=413, content_type="text/plain; charset=utf-8")
         response[FAILURE_HEADER] = FAILURE_KIND
     else:
+        heading = (
+            "Liiga palju faile korraga"
+            if sentence == too_many_files_refusal()
+            else "Failid on kokku liiga suured"
+        )
         response = HttpResponse(
-            render_to_string("413.html", {"refusal": sentence}),
+            render_to_string(
+                "413.html",
+                {"refusal": sentence, "heading": heading, "limits": upload_limits_hint()},
+            ),
             status=413,
             content_type="text/html; charset=utf-8",
         )

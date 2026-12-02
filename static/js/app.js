@@ -2262,6 +2262,13 @@
         if (!stagingWorks) {
           return;
         }
+        /* A held selection — too many files, too many bytes, a staging 413 —
+           sent nothing, so the browser's list with its × is what lets it be
+           cut down (QA01-N2). */
+        var guard = window.JuristidUploads;
+        if (!inFlight && guard && guard.check(fileInput).blocked) {
+          return;
+        }
         /* Only while there is something to suppress it *for*. A batch the
            server refused outright stages nothing and clears nothing, so the
            browser's own preview is the only true account of what `Loo teema`
@@ -2296,6 +2303,21 @@
             /* A 400 carries the same fragment with the refusal on it, so it is
                read rather than thrown: the page has to be able to say which
                file was not taken and why. */
+            if (response.status === 413) {
+              /* The batch itself was refused (docs/adr/0182): said beside the
+                 files, not taken for a broken staging (QA01-N2). */
+              return response.text().then(function (text) {
+                var refused = new Error("refused");
+                var said = (text || "").trim();
+                if (said.charAt(0) === "<") {
+                  /* The whole-page 413 (templates/413.html): its sentence only. */
+                  var lead = new DOMParser().parseFromString(said, "text/html").querySelector(".lead");
+                  said = lead ? lead.textContent.trim() : "";
+                }
+                refused.refusal = said || "Valitud failid ületavad ühe saatmise piiri.";
+                throw refused;
+              });
+            }
             if (!response.ok && response.status !== 400) {
               throw new Error("stage");
             }
@@ -2311,7 +2333,28 @@
                arrived — or when the answer was that nothing was taken — would
                be the one way to actually lose somebody's file. */
             if (kept) {
-              fileInput.value = "";
+              /* Only what staging has: a file held back for its size stays in
+                 the input, named beside it, until it is removed (QA01-N3). */
+              var left = Array.prototype.slice.call(fileInput.files || []).filter(function (file) {
+                return !sent.has(file);
+              });
+              var rebuilt = null;
+              if (left.length) {
+                try {
+                  rebuilt = new DataTransfer();
+                  left.forEach(function (file) {
+                    rebuilt.items.add(file);
+                  });
+                } catch (error) {
+                  rebuilt = null;
+                }
+              }
+              if (rebuilt) {
+                fileInput.files = rebuilt.files;
+                fileInput.dispatchEvent(new Event("change", { bubbles: true }));
+              } else {
+                fileInput.value = "";
+              }
             }
             polls = 0;
             failures = 0;
@@ -2319,7 +2362,19 @@
             applyFragment(parsed);
             schedule();
           })
-          .catch(function () {
+          .catch(function (error) {
+            if (error && error.refusal !== undefined && window.JuristidUploads) {
+              /* Refused as a batch: nothing was staged and nothing is resent
+                 by itself. Changing the selection lets it go again. */
+              inFlight -= 1;
+              uploading(false);
+              files.forEach(function (file) {
+                sent.delete(file);
+              });
+              window.JuristidUploads.refuse(fileInput, error.refusal);
+              fileInput.dispatchEvent(new Event("change", { bubbles: true }));
+              return;
+            }
             /* The bytes are still in the input, so `Loo teema` still carries
                them and every one of them still becomes a Document. What is
                lost is the reading, which is help rather than data — and the
@@ -2344,9 +2399,17 @@
            dispatched by the × control, by the held-file list and by this
            module itself, so "what has the server not got" is the question
            rather than "did something change". */
+        /* Never a file over the per-file ceiling, and nothing at all from a
+           selection over the count or the total: those are said beside the
+           control instead (static/js/ux.js, QA01-N2, QA01-N3). */
+        var guard = window.JuristidUploads;
+        var check = guard ? guard.check(fileInput) : null;
         var fresh = Array.prototype.slice.call(fileInput.files || []).filter(function (file) {
-          return !sent.has(file);
+          return !sent.has(file) && !(check && check.tooLarge.indexOf(file) !== -1);
         });
+        if (check && check.blocked) {
+          fresh = [];
+        }
         if (!fresh.length) {
           hideChosenList();
           return;

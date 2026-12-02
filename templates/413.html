@@ -2,13 +2,19 @@
 {% comment %}
   A request carrying more files, or more bytes, than one upload may
   (docs/adr/0182). Rendered by `app.documents.upload_limits.UploadLimitMiddleware`
-  before any view runs, so nothing was saved; the sentence says which limit.
-  An htmx request gets the sentence as plain text and `X-Juristid-Failure:
-  upload-too-large` instead (static/js/app.js).
+  before any view runs, so nothing was saved; the heading and the sentence say
+  which limit. An htmx request gets the sentence as plain text and
+  `X-Juristid-Failure: upload-too-large` instead (static/js/app.js).
+
+  This page replaces the form, and a page cannot put files or typed text back
+  into another page's form — so it says that plainly rather than implying the
+  form waits as it was (QA01-N2). With scripting on, ux.js holds such a
+  selection before it is sent, and this page is reached only without it.
 {% endcomment %}
-{% block title %}Failid on liiga suured{% endblock %}
-{% block heading %}Failid on liiga suured{% endblock %}
+{% block title %}{{ heading|default:"Failid on liiga suured" }}{% endblock %}
+{% block heading %}{{ heading|default:"Failid on liiga suured" }}{% endblock %}
 {% block body %}
   <p class="lead">{{ refusal }}</p>
-  <p>Midagi ei salvestatud. Mine tagasi lehele, kus vorm oli, ja vali failid uuesti.</p>
+  {% if limits %}<p>{{ limits }}</p>{% endif %}
+  <p>Midagi ei salvestatud. Seda vormi siin enam ei ole: mine brauseri «Tagasi» nupuga vormile tagasi — kirjutatud tekst on seal tavaliselt alles, kuid failid tuleb valida uuesti ja väiksemas koguses.</p>
 {% endblock %}

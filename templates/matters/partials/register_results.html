@@ -221,3 +221,8 @@ somebody is typing into would move the caret on every keystroke.
     </p>
   {% endif %}
 </div>
+{% if register_oob %}
+  {% comment %} Out of band, with a live-search answer only (QA01-N4). {% endcomment %}
+  {% include "matters/partials/register_status_tabs.html" %}
+  {% include "matters/partials/register_filter_query.html" %}
+{% endif %}

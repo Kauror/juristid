@@ -431,6 +431,7 @@
                  accept="{% upload_accept %}">
           <label class="dropzone__choose" for="id_files">Vali failid</label>
           <span class="dropzone__hint">või lohista need siia</span>
+          <span class="dropzone__hint uploadlimits">{% upload_limits multiple=True %}</span>
           {% comment %}
             Two lists, and they cannot be one.
 

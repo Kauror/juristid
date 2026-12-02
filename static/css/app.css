@@ -5482,6 +5482,12 @@ a.barchart__row:hover {
   display: none;
 }
 
+/* …except to say why nothing was staged: a refusal of the only files picked
+   left the panel «empty» and hid the one sentence explaining it (QA01-N3). */
+.intakepanel[data-intake-state="empty"]:has(.intakepanel__state--warn) {
+  display: flex;
+}
+
 .intakepanel {
   display: flex;
   flex-direction: column;
@@ -14653,6 +14659,64 @@ section:has(.pw-more[open]) tbody.uxextra {
 
 .uploadqueue__remove {
   flex: none;
+}
+
+/* A queued file over the per-file limit, said on its own row (QA01-N3). */
+.uploadqueue__row--rejected {
+  color: var(--status-danger);
+}
+
+.uploadqueue__reason {
+  flex: none;
+  font-size: var(--typography-size-meta);
+  font-weight: 600;
+}
+
+/* -- Upload limits ---------------------------------------------------------
+ * The guidance under a file control (R28-01) and the refusal ux.js writes
+ * beside it when a selection is past a limit (QA01-N2, QA01-N3). */
+.uploadlimits {
+  margin: var(--spacing-1) 0 0;
+  font-size: var(--typography-size-meta);
+  color: var(--text-muted);
+}
+
+.uploadrefusal {
+  display: grid;
+  gap: var(--spacing-1);
+  margin: var(--spacing-15) 0 0;
+  padding: var(--spacing-15) var(--spacing-2);
+  border: 1px solid var(--status-danger-border);
+  border-radius: var(--radius-sm);
+}
+
+.uploadrefusal__lead {
+  margin: 0;
+  font-weight: 600;
+}
+
+.uploadrefusal__files {
+  display: grid;
+  gap: var(--spacing-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.uploadrefusal__file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.uploadrefusal__name {
+  overflow-wrap: anywhere;
+}
+
+.uploadrefusal__why {
+  font-size: var(--typography-size-meta);
+  font-variant-numeric: tabular-nums;
 }
 
 /* -- A display title, edited only when asked --------------------------------
