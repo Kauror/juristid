@@ -4354,6 +4354,10 @@
     var after = age && age.parentNode === wrap.parentNode ? age : wrap;
     if (after.parentNode) {
       after.parentNode.insertBefore(hint, after.nextSibling);
+      /* Its line appears after the day was chosen, often as the next click is
+         on its way to `Salvesta` below it (R4-03): what is under the pointer
+         stays there. */
+      keepStillBelow(hint, 0);
     }
     /* A live region filled in the task that created it is not announced by
        every screen reader, so a new one starts empty and gets its first text
@@ -6990,4 +6994,77 @@
       carryRegisterWord(event.target);
     }
   });
+
+  /* What is under the pointer stays under the pointer (QA-03 / F-10).
+
+     A block that fills in by itself a moment after somebody typed — `Sarnased
+     teemad`'s cards (~600 px of them), a date's weekend sentence — pushed
+     everything below it down, and the click already on its way to a field
+     further down landed on whatever had moved there: a stage chip, «Seo
+     olemasoleva teemaga», «Testandmed». The block keeps its place in the form
+     and nothing is hidden or collapsed; when it grows or shrinks while the
+     pointer (or, without a pointer, the focused field) is below it, the page
+     scrolls by the same amount in the same frame, so the content below stays
+     where it was on the screen and the block opens upward, above the reader's
+     attention. A pointer above the block — still in the title — needs nothing:
+     what moves is not under it. The browser's own scroll anchoring does this
+     only for a change entirely above the viewport. */
+  var lastPointerY = null;
+  document.addEventListener(
+    "pointermove",
+    function (event) {
+      lastPointerY = event.clientY;
+    },
+    { passive: true },
+  );
+  document.addEventListener(
+    "pointerdown",
+    function (event) {
+      lastPointerY = event.clientY;
+    },
+    { passive: true },
+  );
+  var stillHeights = new WeakMap();
+  var stillObserver =
+    typeof window.ResizeObserver === "function"
+      ? new window.ResizeObserver(function (entries) {
+          entries.forEach(function (entry) {
+            var element = entry.target;
+            var before = stillHeights.get(element);
+            var now = element.getBoundingClientRect();
+            stillHeights.set(element, now.height);
+            if (before === undefined || before === now.height || !element.isConnected) {
+              return;
+            }
+            var below = false;
+            if (lastPointerY !== null) {
+              below = lastPointerY > now.top;
+            } else if (document.activeElement && document.activeElement !== document.body) {
+              below = !!(
+                element.compareDocumentPosition(document.activeElement) &
+                Node.DOCUMENT_POSITION_FOLLOWING
+              ) && !element.contains(document.activeElement);
+            }
+            if (below) {
+              window.scrollBy(0, now.height - before);
+            }
+          });
+        })
+      : null;
+
+  function keepStillBelow(element, initialHeight) {
+    if (!stillObserver || !element || stillHeights.has(element)) {
+      return;
+    }
+    stillHeights.set(
+      element,
+      initialHeight === undefined ? element.getBoundingClientRect().height : initialHeight,
+    );
+    stillObserver.observe(element);
+  }
+
+  var similar = document.getElementById("sarnased-teemad");
+  if (similar) {
+    keepStillBelow(similar);
+  }
 })();
