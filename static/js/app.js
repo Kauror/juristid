@@ -2360,7 +2360,15 @@
                 fileInput.files = rebuilt.files;
                 fileInput.dispatchEvent(new Event("change", { bubbles: true }));
               } else {
+                /* Emptied all the same: what staging took must not be posted
+                   a second time by `Loo teema`. A file it did not take, which
+                   this browser cannot keep in the selection on its own, is
+                   named beside the control for choosing again rather than
+                   dropped without a word (QA-02 review A3). */
                 fileInput.value = "";
+                if (left.length && window.JuristidUploads && window.JuristidUploads.dropped) {
+                  window.JuristidUploads.dropped(fileInput, left);
+                }
               }
             }
             polls = 0;
@@ -6946,5 +6954,40 @@
       ],
       target.querySelector ? target : document,
     );
+  });
+
+  /* The Teemad register's word, carried by its controls at once (QA-02 review
+     A2). The status tabs and «Täpsem otsing»'s hidden `q` are refreshed out of
+     band by each live-search answer (QA01-N4), but until that answer arrives
+     they still hold the previous word: a tab or «Filtreeri» pressed within the
+     250 ms debounce, or while the answer is on its way, navigated with the old
+     word. Each keystroke now writes the box's word into them straight away; the
+     answer, when it comes, writes the same word again. The request itself, its
+     `hx-sync` ordering and the history entries are untouched. A tab's count
+     still describes the last answer until the next one replaces it. */
+  function carryRegisterWord(box) {
+    var word = box.value;
+    document.querySelectorAll("#teemad-olekud a[href]").forEach(function (link) {
+      var href = link.getAttribute("href") || "";
+      var at = href.indexOf("?");
+      var params = new URLSearchParams(at >= 0 ? href.slice(at + 1) : "");
+      if (word) {
+        params.set("q", word);
+      } else {
+        params.delete("q");
+      }
+      params.delete("leht");
+      link.setAttribute("href", (at >= 0 ? href.slice(0, at) : "") + "?" + params.toString());
+    });
+    var hidden = document.getElementById("teemad-filtri-q");
+    if (hidden) {
+      hidden.value = word;
+    }
+  }
+
+  document.addEventListener("input", function (event) {
+    if (event.target && event.target.id === "teemad-otsing") {
+      carryRegisterWord(event.target);
+    }
   });
 })();

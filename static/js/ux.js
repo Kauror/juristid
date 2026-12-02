@@ -1299,6 +1299,64 @@
       };
       showUploadRefusal(field, uploadCheck(field));
     },
+    /* Files the page had to let go of without sending them (QA-02 review A3):
+       the browser could not keep them in the selection once the rest was
+       staged. Named here until the person chooses files again, so none of them
+       is lost without a word. */
+    dropped: function (field, files) {
+      showUploadRefusal(field, uploadCheck(field));
+      var box = field.uploadDroppedBox;
+      if (!box || !box.parentNode) {
+        box = document.createElement("div");
+        box.className = "uploadrefusal";
+        box.setAttribute("data-upload-dropped", "");
+        box.setAttribute("role", "alert");
+        box.tabIndex = -1;
+        var anchor = uploadRefusalAnchor(field);
+        anchor.parentNode.insertBefore(box, anchor.nextSibling);
+        field.uploadDroppedBox = box;
+        field.addEventListener("change", function clear(event) {
+          if (!event.isTrusted) {
+            return;
+          }
+          field.removeEventListener("change", clear);
+          if (box.parentNode) {
+            box.parentNode.removeChild(box);
+          }
+          field.uploadDroppedBox = null;
+        });
+      }
+      box.textContent = "";
+      var lead = document.createElement("p");
+      lead.className = "uploadrefusal__lead";
+      lead.textContent =
+        files.length === 1
+          ? "Seda faili ei lisatud ja see ei ole enam valikus. Kui soovid selle lisada, vali see uuesti."
+          : "Neid " +
+            files.length +
+            " faili ei lisatud ja need ei ole enam valikus. Kui soovid need lisada, vali need uuesti.";
+      box.appendChild(lead);
+      var list = document.createElement("ul");
+      list.className = "uploadrefusal__files";
+      files.forEach(function (file) {
+        var row = document.createElement("li");
+        row.className = "uploadrefusal__file";
+        row.setAttribute("data-upload-dropped-file", file.name);
+        var name = document.createElement("span");
+        name.className = "uploadrefusal__name";
+        name.textContent = file.name;
+        row.appendChild(name);
+        var limits = uploadLimits(field);
+        if (limits.fileBytes && file.size > limits.fileBytes) {
+          var why = document.createElement("span");
+          why.className = "uploadrefusal__why";
+          why.textContent = uploadSize(file.size) + " — lubatud kuni " + limitSize(limits.fileBytes);
+          row.appendChild(why);
+        }
+        list.appendChild(row);
+      });
+      box.appendChild(list);
+    },
   };
 
   function renderUploadQueue(field) {

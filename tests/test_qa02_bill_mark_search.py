@@ -2,10 +2,13 @@
 
 `837 SE`, `837-SE` and `837 se` found the Teema whose title carries «837 SE»;
 `837SE` found nothing, because PostgreSQL's parser reads it as one token
-(`837se`). The query side now reads a compact mark as the spaced one, a spaced
-mark also reaches a title that wrote it compact, and a query that is nothing but
-a bill mark is answered exactly: its neighbour «838 SE» is no near match of it.
-No stored projection changes (no `INDEX_VERSION` bump, no rebuild).
+(`837se`). The query side now reads a compact mark as the spaced one. A query
+that is nothing but a bill mark is answered as that mark, exactly: the number
+immediately followed by the type, or the compact token — not its neighbour
+«838 SE», not «1837 SE», not «837 … SE» apart. A mark among other words, in a
+quoted phrase or beside an exclusion keeps the spaced spelling's ordinary
+semantics (QA-02 review A1). No stored projection changes (no `INDEX_VERSION`
+bump, no rebuild).
 
 Every record here is synthetic.
 """
@@ -49,6 +52,10 @@ def bills(db):
         "unrelated": indexed(
             factories.MatterFactory(title="Sünteetiline 837 lehekülge, ilma märgita")
         ),
+        # The number and the type, but not the mark: apart, or a longer number.
+        "apart": indexed(factories.MatterFactory(title="Sünteetiline 837 lehekülge, SE lisa")),
+        "longer": indexed(factories.MatterFactory(title="Sünteetiline arhiiv 1837 SE")),
+        "longer_end": indexed(factories.MatterFactory(title="Sünteetiline arhiiv 8370 SE")),
     }
 
 
@@ -102,6 +109,64 @@ def test_a_mark_inside_other_words_still_ranks_and_filters_as_before(bills, spec
     # An exact title still ranks as the exact title.
     top = search_documents(query=bills["se"].title, user=specialist).first()
     assert top.matter_id == bills["se"].pk
+
+
+# --- QA-02 review A1: negative controls -------------------------------------
+
+
+@pytest.mark.parametrize("query", ['"eelnõu 1082SE"', '"vana eelnõu 1082SE"', '"eelnõu 1082 SE"'])
+def test_a_compact_mark_alone_does_not_satisfy_a_longer_quoted_phrase(query, bills, specialist):
+    # «…kirjapilt 1082SE» carries the mark but not «eelnõu» before it: the
+    # phrase asks for both, adjacent, and the mark alone is not the phrase.
+    assert bills["compact"].pk not in ids(query, specialist)
+
+
+def test_a_quoted_phrase_needs_its_words_not_only_its_mark(bills, specialist):
+    # Whatever a quoted phrase reached with the spaced mark, it reaches with
+    # the compact one — and a row holding only the compact mark is not it.
+    for words in ("seaduse", "eelnõu", "vana kirjapilt"):
+        compact, spaced = f'"{words} 837SE"', f'"{words} 837 SE"'
+        assert ids(compact, specialist) == ids(spaced, specialist), compact
+    assert bills["compact"].pk not in ids('"seaduse 837SE"', specialist)
+
+
+def test_several_marks_and_words_keep_their_ordinary_semantics(bills, specialist):
+    # Every word of a query is required: no Teema is both 837 SE and 21 OE,
+    # and the compact spelling does not turn that AND into an OR.
+    for compact, spaced in (
+        ("837SE 21OE", "837 SE 21 OE"),
+        ("eelnõu 837SE 21OE", "eelnõu 837 SE 21 OE"),
+        ("otsuse 21OE", "otsuse 21 OE"),
+    ):
+        assert ids(compact, specialist) == ids(spaced, specialist), compact
+    assert bills["se"].pk not in ids("837SE 21OE", specialist)
+    assert bills["oe"].pk not in ids("837SE 21OE", specialist)
+    assert bills["oe"].pk in ids("otsuse 21OE", specialist)
+
+
+def test_an_excluded_word_stays_excluded_beside_a_mark(bills, specialist):
+    assert bills["se"].pk not in ids("837SE -muutmise", specialist)
+    assert ids("837SE -muutmise", specialist) == ids("837 SE -muutmise", specialist)
+    assert bills["neighbour"].pk not in ids("eelnõu -teise", specialist)
+    # An excluded compact mark excludes what it always excluded.
+    assert bill_marks_spaced("eelnõu -837SE") == "eelnõu -837SE"
+
+
+@pytest.mark.parametrize("query", ["837 SE", "837SE", "837-SE"])
+def test_a_mark_is_not_a_substring_of_a_longer_number(query, bills, specialist):
+    found = ids(query, specialist)
+
+    assert bills["longer"].pk not in found  # «1837 SE»
+    assert bills["longer_end"].pk not in found  # «8370 SE»
+    assert found == {bills["se"].pk}
+
+
+@pytest.mark.parametrize("query", ["837 SE", "837SE", "837 se"])
+def test_a_mark_needs_the_number_immediately_followed_by_its_type(query, bills, specialist):
+    # «837 lehekülge, SE lisa» holds 837 and SE, but not the mark 837 SE.
+    assert bills["apart"].pk not in ids(query, specialist)
+    assert bills["unrelated"].pk not in ids(query, specialist)
+    assert [r.matter.pk for r in search_matters(query=query, user=specialist)] == [bills["se"].pk]
 
 
 def test_the_teemad_list_reads_the_compact_mark_with_its_filters(bills, client, specialist):
