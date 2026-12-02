@@ -319,6 +319,10 @@ def lovable(request: HttpRequest) -> HttpResponse:
     from app.legacy_import.lovable_sync_models import LovableSyncRun
 
     health = sync_health()
+    from app.legacy_import.lovable_sync import control
+
+    # QA-03 / F-15: the mode in the page's own words, for the Estonian line.
+    health_mode = control().get_mode_display()
     # The newest run of any kind, `Kontrolli muudatusi` included, is what the
     # table below explains; the verdict above it is the nightly job's alone.
     latest = LovableSyncRun.objects.order_by("-started_at").first()
@@ -392,6 +396,7 @@ def lovable(request: HttpRequest) -> HttpResponse:
             sync_pages=sync_pages("lovable"),
             observation=observation,
             health=health,
+            health_mode=health_mode,
             # The verdict's own run, never a `Kontrolli muudatusi` that came after
             # a failed night and would read like a success.
             summary=summary_lines(health.last_run) if health.last_run is not None else [],

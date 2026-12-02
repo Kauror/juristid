@@ -249,9 +249,9 @@ UNREADABLE_DATE_KEY = "kuupaev_viga"
 
 def unreadable_date_error(raw: str) -> str:
     """«„31.02.2026” ei ole kuupäev. Kirjuta kuupäev kujul 7.9.2026.»"""
-    from app.core.dates import ESTONIAN_DATE_ERROR
+    from app.core.dates import ESTONIAN_DATE_ERROR, impossible_date_message
 
-    return f"„{raw}” ei ole kuupäev. {ESTONIAN_DATE_ERROR}"
+    return f"„{raw}” ei ole kuupäev. {impossible_date_message(raw) or ESTONIAN_DATE_ERROR}"
 
 
 def values_of(params: Any, name: str) -> list[str]:

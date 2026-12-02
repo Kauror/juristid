@@ -144,7 +144,8 @@ second `tbody` of the same table. Two copies of a row are two rows that drift.
           One of these per unassigned row, so the accessible name says
           which file it would assign.
         {% endcomment %}
-        <summary class="uxassign__trigger">Määra<span class="visually-hidden"> vastutaja: {{ matter.title }}</span> ▾</summary>
+        {# QA-03 / F-03: on a closed Teema the control stays, quiet — history, not a call to act. #}
+        <summary class="uxassign__trigger{% if not matter.is_open %} uxassign__trigger--quiet{% endif %}">Määra<span class="visually-hidden"> vastutaja: {{ matter.title }}</span> ▾</summary>
         <div class="uxassign__menu" data-uxfloat>
           <form method="post" action="{% url 'matters:assign_owner' pk=matter.pk %}">
             {% csrf_token %}
@@ -203,7 +204,7 @@ second `tbody` of the same table. Two copies of a row are two rows that drift.
         </span>
       {% elif not matter.is_open %}
         {# A closed file reads as the Teema page reads it, and names no milestone (E-03). #}
-        <span class="table__missing">Puudub — teema on suletud</span>
+        <span class="table__missing table__missing--settled">Puudub — teema on suletud</span>
       {% else %}
         <span class="table__missing">Järgmine samm puudub</span>
       {% endif %}{% endwith %}{% endif %}

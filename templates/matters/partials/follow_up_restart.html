@@ -15,7 +15,8 @@ only a writer on an open Teema is offered anything
     follow_up_restarts  a list of `RestartOffer`
 {% endcomment %}
 {% if follow_up_restarts %}
-  <section class="curact__planned" aria-labelledby="jarelkontroll-uuesti-heading">
+  {# QA-03 / R6-04: outside `.curact`, so it takes the zone's own gutter (`curact__planned--zone`). #}
+  <section class="curact__planned curact__planned--zone" aria-labelledby="jarelkontroll-uuesti-heading">
     <h2 class="rowlabel" id="jarelkontroll-uuesti-heading">Teema sulgemisel lõpetatud järelkontroll</h2>
     <ul class="curact__plannedlist">
       {% for offer in follow_up_restarts %}

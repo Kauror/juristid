@@ -18,9 +18,10 @@ somebody is typing into would move the caret on every keystroke.
   {% endcomment %}
   <p class="registercount" role="status" aria-live="polite">
     {% if query %}
-      <strong>{{ total }}</strong> teemat otsingule „{{ query }}”
+      {# QA-03 / F-02: «1 teema», not «1 teemat». #}
+      <strong>{{ total }}</strong> teema{{ total|pluralize:",t" }} otsingule „{{ query }}”
     {% else %}
-      <strong>{{ total }}</strong> teemat
+      <strong>{{ total }}</strong> teema{{ total|pluralize:",t" }}
     {% endif %}
     {% if commencement_view %}
       {% comment %}

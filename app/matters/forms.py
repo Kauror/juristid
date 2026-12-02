@@ -2428,7 +2428,12 @@ def matter_edit_conflict_changes(
         if _comparable(mine) == _comparable(theirs):
             continue
         render = names.get(field, _display_scalar)
-        changes.append({"label": label, "current": render(theirs), "submitted": render(mine)})
+        shown_theirs, shown_mine = render(theirs), render(mine)
+        # QA-03 / R6-02: two values a reader cannot tell apart are not a
+        # difference to decide — «Keskkond» against «Keskkond» was listed.
+        if shown_theirs == shown_mine:
+            continue
+        changes.append({"label": label, "current": shown_theirs, "submitted": shown_mine})
     return changes
 
 
@@ -2436,8 +2441,14 @@ def _comparable(value: Any) -> Any:
     """One shape for «the same answer», across a pk, a model and a list of them."""
     if value is None or value == "" or value is False:
         return None
-    if isinstance(value, (list, tuple, set)):
-        return frozenset(str(getattr(item, "pk", item)) for item in value)
+    # A cleaned multiple choice is a QuerySet, not a list (QA-03 / R6-02): it
+    # compared as its repr and every unchanged Valdkond read as changed.
+    if isinstance(value, (list, tuple, set)) or hasattr(value, "model"):
+        found = frozenset(str(getattr(item, "pk", item)) for item in value)
+        return found or None
+    if isinstance(value, str):
+        text = value.replace("\r\n", "\n").strip()
+        return text or None
     return str(getattr(value, "pk", value))
 
 

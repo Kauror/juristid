@@ -429,7 +429,7 @@ def test_searching_teemad_leaves_the_arvamused_list_alone(three_pairs, signed_in
     register = register_section_of(body)
     section = opinion_section_of(body)
 
-    assert "<strong>1</strong> teemat" in register
+    assert "<strong>1</strong> teema otsingule" in register
     # The register narrowed to one; the opinion section still holds all three.
     assert "<strong>3</strong> vastet" in section
     for title in MATTER_TITLES:
@@ -639,7 +639,7 @@ def test_an_opinion_on_a_restricted_matter_is_in_every_readers_section_and_no_ou
         client.force_login(insider)
         section = opinion_section_of(body_of(client.get(TEEMAD_URL)))
         assert hidden.title in section
-        assert "<strong>1</strong> vastet" in section
+        assert "<strong>1</strong> vaste" in section
 
     client.force_login(administrator)
     section = opinion_section_of(body_of(client.get(TEEMAD_URL)))
@@ -774,7 +774,7 @@ def test_the_count_is_bare_when_everything_fits(signed_in, opinion_on_a_matter) 
     """The single-row case, unchanged by the note going: one number, no tail."""
     section = opinion_section_of(body_of(signed_in.get(TEEMAD_URL)))
 
-    assert "<strong>1</strong> vastet" in section
+    assert "<strong>1</strong> vaste" in section
     assert "kuvatud" not in section
 
 

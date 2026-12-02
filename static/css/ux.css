@@ -1408,3 +1408,11 @@ a.uxstat__row:hover {
   }
 
   }
+
+/* QA-03 / F-03: on a closed Teema «Määra» is still offered, but not in the
+   attention colour of open work that lacks an owner. */
+.uxassign__trigger--quiet {
+  color: var(--text-muted);
+  border-color: var(--border-default);
+  font-weight: 500;
+}

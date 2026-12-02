@@ -17,7 +17,14 @@
       <dt>Hinnang</dt>
       <dd>
         {% if health.ok %}<span class="statechip statechip--ok">Korras</span>{% else %}<span class="statechip statechip--problem">Vajab tähelepanu</span>{% endif %}
-        <span class="mono">{{ health.detail }}</span>
+        {% comment %}
+          QA-03 / F-15: the sentence an administrator reads is Estonian — the
+          mode and the last good run, the same facts the rows below give. The
+          operator's own line (`sync_health().detail`, also what the CLI and
+          the monitor print) stays, folded, for whoever reports a fault.
+        {% endcomment %}
+        <span data-health-sentence>Režiim: {{ health_mode|lower }}{% if health.last_success %} · viimane õnnestunud käivitus {{ health.last_success.started_at|date:"j.n.Y H:i" }} ({{ health.last_success.get_trigger_display|lower }}){% endif %}{% if not health.ok %} · põhjus on tehnilises selgituses{% endif %}</span>
+        <details class="techdetail"><summary>Tehniline selgitus</summary><span class="mono">{{ health.detail }}</span></details>
       </dd>
       <dt>Viimane katse</dt>
       <dd>

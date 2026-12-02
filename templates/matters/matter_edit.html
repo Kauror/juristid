@@ -107,7 +107,8 @@
     {% endcomment %}
     {% if conflict_changes %}
       <div class="formerror formerror--detail">
-        <p>Vahepeal muutusid need väljad. Salvestamine kirjutab need üle.</p>
+        {# QA-03 / R6-02: the refusal above already says it changed; this says what, once. #}
+        <p>Muutunud väljad — salvestamine kirjutab need sinu väärtustega üle:</p>
         <ul class="formerror__list">
           {% for change in conflict_changes %}
             <li>

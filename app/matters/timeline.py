@@ -261,6 +261,16 @@ _MILESTONE_LABELS: dict[str, str] = {
     ChangeEventType.MATTER_CREATED.value: "Teema loodud",
 }
 
+#: QA-03 / F-04: the creation row of a record brought over from the register or
+#: from OneNote. Its day is the import's — true, and audit — so it says
+#: «imported», never «loodud»: «Teema loodud 10.11.2026» beside «Saabus
+#: 21.1.2011» read as if the 2011 file were opened last month. The words are
+#: `MatterOrigin`'s own; the origin is the one the creation event recorded.
+_IMPORTED_ORIGIN_LABELS: dict[str, str] = {
+    "LEGACY_IMPORT": "Imporditud registrist",
+    "LEGACY_ONENOTE": "Imporditud OneNote'ist",
+}
+
 #: **Imported historical files read on the day they were added to OneNote**
 #: (docs/adr/0092 §6, amendment of 2026-10-20; supersedes the import-day row
 #: of 2026-10-19).
@@ -1195,6 +1205,9 @@ def _milestone_for_event(event: ChangeEvent) -> ChronologyMilestone:
         sub = ""
     else:
         what = _MILESTONE_LABELS.get(event.event_type, str(event.get_event_type_display()))
+        if event.event_type == ChangeEventType.MATTER_CREATED:
+            origin = str((event.payload or {}).get("origin") or "")
+            what = _IMPORTED_ORIGIN_LABELS.get(origin, what)
         # The summary of a created Matter is its own title, which is the <h1>
         # forty pixels up the page. Every other milestone's summary says
         # something the headline does not.
