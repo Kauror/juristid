@@ -393,6 +393,12 @@ class TimelineNextStep:
     text: str
     date_label: str
     date_value: str
+    #: What became of the step since (QA-03 / R9-03): `ActionStatus`'s own word —
+    #: «Kehtiv», «Planeeritud», «Tehtud», «Tühistatud», «Asendatud» — and its key
+    #: for the style. A planned row and the later row that completed it read as
+    #: one activity; a step that was replaced is not mistaken for a live one.
+    state: str = ""
+    state_key: str = ""
 
     @property
     def date_line(self) -> str:
@@ -970,6 +976,26 @@ class TimelineItem:
             and self.summary_verbs[0] != STEP_SET_CLAUSE
             and any(event.event_type == ChangeEventType.NEXT_ACTION_SET for event in events)
         )
+
+    @property
+    def event_line(self) -> str:
+        """A lone event row's words: its type, and for an assignment its new owner.
+
+        QA-03 / F-07: «Marko · Teema määratud» read as «assigned to Marko» — the
+        actor — with the new owner only inside the expanded row. The names are
+        the event's own, as recorded (`services.assign_matter`).
+        """
+        event = self.event
+        if event is None:
+            return ""
+        if event.event_type == ChangeEventType.MATTER_ASSIGNED:
+            payload = event.payload or {}
+            to_name = str(payload.get("to_name") or event.summary or "").strip()
+            if to_name:
+                return f"Teema määratud: {to_name}"
+            if "to_name" in payload:
+                return "Vastutaja eemaldatud"
+        return str(event.get_event_type_display())
 
     @property
     def summary_sentence(self) -> str:
@@ -3671,6 +3697,8 @@ def _with_next_steps(page: list[TimelineItem], user: Any) -> list[TimelineItem]:
             text=action.text,
             date_label=action.date_label,
             date_value=action.display_date if action.target_date else "",
+            state=str(action.get_status_display()),
+            state_key=str(action.status).lower(),
         )
         for pk, action in actions.items()
     }

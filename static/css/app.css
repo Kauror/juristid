@@ -19040,3 +19040,19 @@ a.statpanel__note {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+/* QA-03 / R9-03: what became of a decided step — quiet, beside its date. */
+.uxtl__nextstate {
+  margin-inline-start: 0.4em;
+  padding: 0 0.4em;
+  border: 1px solid var(--border-default);
+  border-radius: 0.6em;
+  font-size: 0.8em;
+  opacity: 0.85;
+  white-space: nowrap;
+}
+/* QA-03 / R9-05: whose feedback a waiting round is for. */
+.curact__waitwho {
+  margin-inline-start: 0.35em;
+  overflow-wrap: anywhere;
+}

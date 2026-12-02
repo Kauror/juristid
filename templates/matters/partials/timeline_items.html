@@ -266,6 +266,15 @@ record, not professional chronology (master specification 16.5).
                 {% if item.removable == "tahtaeg" %}
                   <a class="uxtl__icon uxtl__icon--edit" title="Muuda" href="{% url 'intelligence:edit_important_date' matter_id=matter.pk pk=item.record.pk %}"
                      aria-label="Muuda olulist tähtaega: {{ item.record.title }}">{% include "matters/partials/action_icon.html" with name="edit" %}</a>
+                {% elif item.removable == "toovoit" %}
+                  {% comment %}
+                    QA-03 / R10-01: a Töövõit is corrected where it is seen. The
+                    page that already corrects one (`intelligence:edit_work_victory`
+                    — its form, rules, conflict check and audit event), linked from
+                    the row; only copy and ✕ were offered here before.
+                  {% endcomment %}
+                  <a class="uxtl__icon uxtl__icon--edit" title="Muuda" href="{% url 'intelligence:edit_work_victory' matter_id=matter.pk pk=item.record.pk %}"
+                     aria-label="Muuda töövõitu: {{ item.milestone.what }}">{% include "matters/partials/action_icon.html" with name="edit" %}</a>
                 {% endif %}
                 {% include "matters/partials/row_remove.html" with record=item.record remove_kind=item.removable remove_label=item.removable_label remove_genitive=item.removable_genitive remove_revision=item.removal_revision remove_named_by="kaik-"|add:item.row_key|add:"-rida" %}
                 {% comment %}
@@ -460,6 +469,7 @@ record, not professional chronology (master specification 16.5).
           {% if item.next_step.date_line %}
             <span class="uxtl__nextdate">{{ item.next_step.date_line }}</span>
           {% endif %}
+          {% if item.next_step.state %}<span class="uxtl__nextstate uxtl__nextstate--{{ item.next_step.state_key }}" data-step-state="{{ item.next_step.state_key }}">{{ item.next_step.state }}</span>{% endif %}
           {% if item.actor %}
             <span class="uxtl__author uxtl__author--quiet" title="{{ item.actor.display_name }}{% if item.actor_qualifier %} ({{ item.actor_qualifier }}){% endif %}">{{ item.actor|name_among:colleagues }}</span>
           {% endif %}
@@ -516,7 +526,7 @@ record, not professional chronology (master specification 16.5).
           {% elif not item.is_entry and item.summary_sentence %}
             <span class="uxtl__did">{{ item.summary_sentence }}</span>
           {% elif not item.is_entry and item.event %}
-            <span class="uxtl__did">{{ item.event.get_event_type_display }}</span>
+            <span class="uxtl__did">{{ item.event_line }}</span>
           {% endif %}
           {% if item.entry.organisation %}
             <span class="uxtl__where">{{ item.entry.organisation.name }}</span>
@@ -646,6 +656,7 @@ record, not professional chronology (master specification 16.5).
           {% if item.next_step.date_line %}
             <span class="uxtl__nextdate">{{ item.next_step.date_line }}</span>
           {% endif %}
+          {% if item.next_step.state %}<span class="uxtl__nextstate uxtl__nextstate--{{ item.next_step.state_key }}" data-step-state="{{ item.next_step.state_key }}">{{ item.next_step.state }}</span>{% endif %}
         </span>
       {% endif %}
     </div>

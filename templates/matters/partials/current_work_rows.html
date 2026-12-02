@@ -77,6 +77,8 @@ zone draws no work there (docs/adr/0086 §7).
                 <span class="curact__oweddate curact__oweddate--unset">Tähtaeg määramata</span>
               {% endif %}
               <span class="curact__waittext">Ootame tagasisidet</span>
+              {# QA-03 / R9-05: whose feedback — the round's own `Keda kaasati` line. #}
+              {% if wait.title %}<span class="curact__waitwho" data-wait-who>{{ wait.title }}</span>{% endif %}
               {% if wait.smaily_url %}
                 <a class="curact__owedlink" href="{{ wait.smaily_url }}" target="_blank" rel="noopener noreferrer">Smaily<span class="visually-hidden"> — avaneb uues aknas</span></a>
               {% endif %}

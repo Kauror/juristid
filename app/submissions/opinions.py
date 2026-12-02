@@ -193,6 +193,10 @@ class RailOpinion:
     detail: str = ""
     working: tuple[Document, ...] = ()
     further: tuple[Document, ...] = ()
+    #: The file is the evidence of an opinion marked «Registreeriti ekslikult»
+    #: (QA-03 / R22-06): the bytes stay — evidence is immutable — and the line
+    #: says the letter never went, instead of standing bare under «Koja arvamus».
+    in_error: bool = False
 
     @property
     def sent_label(self) -> str:
@@ -265,12 +269,34 @@ def opinion_rail(matter: Any, *, viewer: Any) -> list[RailOpinion]:
         ):
             working.setdefault(link.submission_id, []).append(link.document)
 
+    # QA-03 / R22-06: a file no standing send accounts for may be the evidence of
+    # a registration corrected as mistaken. Asked only for such files, so the
+    # commonest page asks nothing more.
+    unaccounted = [
+        document.pk
+        for document in documents
+        if document.pk not in by_document and document.pk not in folded
+    ]
+    in_error = (
+        set(
+            Submission.objects.filter(
+                matter=matter,
+                final_version__document_id__in=unaccounted,
+                status=SubmissionStatus.REGISTERED_IN_ERROR,
+            )
+            .visible_to(viewer)
+            .values_list("final_version__document_id", flat=True)
+        )
+        if unaccounted
+        else set()
+    )
+
     lines = []
     for document in documents:
         submission = by_document.get(document.pk)
         if submission is None:
             if document.pk not in folded:
-                lines.append(RailOpinion(document=document))
+                lines.append(RailOpinion(document=document, in_error=document.pk in in_error))
             continue
         parts = []
         addressees = getattr(submission, ADDRESSEE_ROWS, [])
