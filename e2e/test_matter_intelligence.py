@@ -553,6 +553,10 @@ def test_an_important_deadline_is_on_its_owners_own_page(page, base_url, screens
     sign_in(page, base_url, SANDRA)
     page.goto(f"{base_url}/minu-asjad/")
     page.wait_for_load_state("networkidle")
+    # Other tests in the same shard may give Sandra earlier rows in the same
+    # group, putting this one under «Näita veel»: still on her page, so the
+    # folds are opened rather than the row's position assumed.
+    page.locator("details.pw-more").evaluate_all("folds => folds.forEach(f => { f.open = true; })")
 
     expect(page.get_by_text("Konfidentsiaalne tähtaeg").first).to_be_visible()
     screenshots(page, "minu-asjad-oluline-tahtaeg")
