@@ -7031,6 +7031,21 @@
     },
     { passive: true, capture: true },
   );
+  /* On a tall screen a short page cannot scroll by as much as the block grew
+     (QA-04 closeout, D2: at 1300 px the control still moved 146 of 388 px), so
+     the page first gets that much empty room after its last element. The room
+     is only ever added, never content: the action bar stays last. */
+  var stillRoom = null;
+  function giveScrollRoom(px) {
+    if (!stillRoom) {
+      stillRoom = document.createElement("div");
+      stillRoom.setAttribute("aria-hidden", "true");
+      stillRoom.setAttribute("data-scroll-room", "");
+      stillRoom.style.height = "0px";
+      document.body.appendChild(stillRoom);
+    }
+    stillRoom.style.height = parseFloat(stillRoom.style.height) + Math.ceil(px) + "px";
+  }
   var stillHeights = new WeakMap();
   var stillObserver =
     typeof window.ResizeObserver === "function"
@@ -7053,7 +7068,13 @@
               ) && !element.contains(document.activeElement);
             }
             if (below) {
-              window.scrollBy(0, now.height - before);
+              var grow = now.height - before;
+              var room =
+                document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
+              if (grow > room) {
+                giveScrollRoom(grow - room);
+              }
+              window.scrollBy(0, grow);
             }
           });
         })

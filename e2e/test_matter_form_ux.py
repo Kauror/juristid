@@ -858,6 +858,39 @@ def test_a_suggestion_never_touches_what_is_typed(page, base_url):
     assert page.evaluate("() => document.activeElement.id") == "id_notes"
 
 
+@pytest.mark.parametrize("height", [768, 900, 1300])
+def test_the_control_being_aimed_at_stays_put_when_suggestions_arrive(page, base_url, height):
+    """F-10 (QA-03 B2; QA-04 closeout D2 for the laptop and tall screens).
+
+    The title is typed, then the pointer moves onto the first control below the
+    suggestion region before the answer lands. That control must stay where it
+    is on the screen, also on a tall screen where a short page cannot scroll by
+    the whole growth, and the title keeps its text.
+    """
+    page.set_viewport_size({"width": 1366, "height": height})
+    sign_in(page, base_url, MARTIN)
+    create_form(page, base_url)
+
+    page.click("#id_title")
+    page.keyboard.type(SIMILAR_SUBJECT)
+    below = page.locator(f"{SIMILAR_REGION} ~ *").locator("input, select, textarea, button").first
+    box = below.bounding_box()
+    assert box is not None
+    if box["y"] + box["height"] > height - 20:  # a person aims only at what is on the screen
+        page.mouse.wheel(0, box["y"] + box["height"] - height + 60)
+        page.wait_for_timeout(200)
+        box = below.bounding_box()
+        assert box is not None
+    page.mouse.move(box["x"] + 4, box["y"] + 4)
+    _settle_suggestions(page)
+
+    expect(page.locator(SIMILAR_SECTION)).to_have_count(1)
+    after = below.bounding_box()
+    assert after is not None
+    assert abs(after["y"] - box["y"]) <= 1, (box["y"], after["y"])
+    expect(page.locator("#id_title")).to_have_value(SIMILAR_SUBJECT)
+
+
 def test_the_similar_section_offers_one_unticked_box_per_card(page, base_url):
     """No button, and one `Seo uue teemaga` box per card, unticked: a ticked
     card is linked by `Loo teema` in the same save (owner's round, 2026-10-07)."""
