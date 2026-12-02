@@ -606,6 +606,10 @@ CHRONOLOGY_RUN_DAY = (
     '.uxtl__ms:has(.uxtl__mswhat:text-is("Arvamus välja")) .uxtl__msdate',
 )
 
+#: QA-03 / F-04: an imported record's creation row says «Imporditud registrist»
+#: instead of «Teema loodud» — the same run-day import date, under its own name.
+IMPORTED_RUN_DAY = '.uxtl__ms:has(.uxtl__mswhat:text-is("Imporditud registrist")) .uxtl__msdate'
+
 #: The open Matter's one exact *future* date, which the run's clock stamps too.
 #: `seed_e2e_data` adds «Eelnõu eeldatav kooskõlastusring» at today + 45 days,
 #: and the chronology prints it. (The process strip did too, until
@@ -873,7 +877,7 @@ SCENARIO_NORMALISED_TEXT: dict[str, tuple[tuple[str, str], ...]] = {
     # other two Matters do. Declaring the absent two would fail every capture,
     # which is `REQUIRED_NORMALISATIONS` working rather than a reason to widen
     # the entry.
-    "teema-arhiiv": ((CHRONOLOGY_RUN_DAY[0], CANONICAL_RUN_DAY),),
+    "teema-arhiiv": ((IMPORTED_RUN_DAY, CANONICAL_RUN_DAY),),
     "statistika-3440": STATISTIKA_MONTH_TABLE,
     # Osakond's week figure (`OSAKOND_WEEK_FIGURE`). Scoped to the two dark
     # captures and, through `rules`, `hele-osakond`: the same caption is not on
@@ -973,7 +977,7 @@ REQUIRED_NORMALISATIONS: dict[str, tuple[str, ...]] = {
     "teema-praegune": CURRENT_ACTION_DAY,
     # The archive row draws no process strip and has sent no opinion, so
     # «Teema loodud» is the whole of what it renders from the run's clock.
-    "teema-arhiiv": (CHRONOLOGY_RUN_DAY[0],),
+    "teema-arhiiv": (IMPORTED_RUN_DAY,),
     # The seeded world sends one opinion on `OPEN_TITLE`, so both of these
     # render a `Saadetud <date>` under a filename on every run — and both are
     # the same evidence table, so both carry a `Kuupäev` column whose width is

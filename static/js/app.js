@@ -7008,21 +7008,28 @@
      where it was on the screen and the block opens upward, above the reader's
      attention. A pointer above the block — still in the title — needs nothing:
      what moves is not under it. The browser's own scroll anchoring does this
-     only for a change entirely above the viewport. */
+     only for a change entirely above the viewport.
+
+     **The pointer decides only when it moved after the last keystroke.**
+     Somebody still typing the title with the mouse resting lower down is
+     working in the title: scrolling the page then carried the field being
+     typed into off the screen, and the next keystroke made the browser jump
+     back to it. While typing continues the focused field is what stays still. */
   var lastPointerY = null;
+  var lastPointerAt = 0;
+  var lastKeyAt = 0;
+  function notePointer(event) {
+    lastPointerY = event.clientY;
+    lastPointerAt = Date.now();
+  }
+  document.addEventListener("pointermove", notePointer, { passive: true });
+  document.addEventListener("pointerdown", notePointer, { passive: true });
   document.addEventListener(
-    "pointermove",
-    function (event) {
-      lastPointerY = event.clientY;
+    "keydown",
+    function () {
+      lastKeyAt = Date.now();
     },
-    { passive: true },
-  );
-  document.addEventListener(
-    "pointerdown",
-    function (event) {
-      lastPointerY = event.clientY;
-    },
-    { passive: true },
+    { passive: true, capture: true },
   );
   var stillHeights = new WeakMap();
   var stillObserver =
@@ -7037,7 +7044,7 @@
               return;
             }
             var below = false;
-            if (lastPointerY !== null) {
+            if (lastPointerY !== null && lastPointerAt >= lastKeyAt) {
               below = lastPointerY > now.top;
             } else if (document.activeElement && document.activeElement !== document.body) {
               below = !!(

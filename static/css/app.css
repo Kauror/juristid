@@ -2280,7 +2280,13 @@ th[aria-sort="descending"] .colhead__mark::after {
    left edge. It used to be the last item on the meta line, pushed there with
    `margin-left: auto`, which put a filename and its own heading at opposite
    ends of the row. */
+/* QA-03 / F-14: positioned, so the line clips its own overflow. Its link ends
+   in a visually hidden «avaneb uues aknas» note, absolutely positioned; with no
+   positioned box between it and the page, that note sat at the end of an
+   unclipped 700 px filename and widened Teemad at 375 px to 627–793 px. */
 .submission__file {
+  position: relative;
+  min-width: 0;
   margin: 0;
   font-size: var(--typography-size-meta);
   color: var(--text-body);
@@ -19089,14 +19095,6 @@ a.statpanel__note {
   }
 }
 
-/* QA-03 / F-14: the file line clips its own overflow. Its link ends in a
-   visually hidden «avaneb uues aknas» note, absolutely positioned; with no
-   positioned box between it and the page, that note sat at the end of an
-   unclipped 700 px filename and widened Teemad at 375 px to 627–793 px. */
-.submission__file {
-  position: relative;
-  min-width: 0;
-}
 
 /* QA-03 / R6-04: «Teema sulgemisel lõpetatud järelkontroll» stands outside
    `.curact`, so it takes the same gutter as the zones above and below it. */
@@ -19114,5 +19112,21 @@ a.statpanel__note {
 
 /* QA-03 / F-03: «Puudub — teema on suletud» is a settled fact, not a gap. */
 .table__missing--settled {
+  color: var(--text-muted);
+}
+
+/* QA-03 / F-15: the operator's own health line, folded under the Estonian one. */
+.techdetail {
+  margin-top: var(--spacing-1);
+  font-size: var(--typography-size-meta);
+  color: var(--text-muted);
+}
+
+.techdetail summary {
+  cursor: pointer;
+}
+
+/* QA-03 / F-09, F-13: how many of a count are TEST records — said quietly. */
+.countnote {
   color: var(--text-muted);
 }
