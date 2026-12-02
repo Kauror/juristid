@@ -1059,14 +1059,24 @@
    * Uus teema's staging (static/js/app.js) asks `window.JuristidUploads`
    * which files may go, and hands it a staging 413's sentence.
    */
-  function uploadLimits() {
+  /* A control may carry a lower count of its own (Uus teema and Saabunud:
+     `data-upload-max-files`), and Uus teema says how many files the form
+     already holds (`field.uploadAlready`, static/js/app.js): the cap is on the
+     form's running total there, as the server counts it. */
+  function uploadLimits(field) {
     var data = (document.body && document.body.dataset) || {};
     var read = function (value) {
       var number = parseInt(value, 10);
       return number > 0 ? number : 0;
     };
+    var files = read(data.uploadMaxFiles);
+    var own = field ? read(field.getAttribute("data-upload-max-files")) : 0;
+    if (own && (!files || own < files)) {
+      files = own;
+    }
     return {
-      files: read(data.uploadMaxFiles),
+      files: files,
+      already: field && typeof field.uploadAlready === "function" ? field.uploadAlready() : 0,
       fileBytes: read(data.uploadMaxFileBytes),
       totalBytes: read(data.uploadMaxTotalBytes),
     };
@@ -1087,7 +1097,7 @@
   }
 
   function uploadCheck(field) {
-    var limits = uploadLimits();
+    var limits = uploadLimits(field);
     var files = Array.prototype.slice.call(field.files || []);
     var total = 0;
     var tooLarge = files.filter(function (file) {
@@ -1095,7 +1105,18 @@
       return limits.fileBytes && file.size > limits.fileBytes;
     });
     var message = "";
-    if (limits.files && files.length > limits.files) {
+    if (limits.files && limits.already && files.length && limits.already + files.length > limits.files) {
+      message =
+        "Vormil on juba " +
+        limits.already +
+        " faili ja valitud on veel " +
+        files.length +
+        "; korraga saab lisada kuni " +
+        limits.files +
+        ". Eemalda " +
+        (limits.already + files.length - limits.files) +
+        " faili või lisa need hiljem eraldi. Midagi ei saadetud ja vormi sisu on alles.";
+    } else if (limits.files && files.length > limits.files) {
       message =
         "Valitud on " +
         files.length +
@@ -1316,7 +1337,7 @@
         row.classList.add("uploadqueue__row--rejected");
         var why = document.createElement("span");
         why.className = "uploadqueue__reason";
-        why.textContent = "liiga suur, lubatud kuni " + limitSize(uploadLimits().fileBytes);
+        why.textContent = "liiga suur, lubatud kuni " + limitSize(uploadLimits(field).fileBytes);
         row.appendChild(why);
       }
 

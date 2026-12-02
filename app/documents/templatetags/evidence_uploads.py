@@ -46,14 +46,28 @@ def upload_limit_attrs() -> str:
     )
 
 
+def _intake_file_cap() -> int:
+    # Imported here: `app.matters` imports the documents app, not the reverse.
+    from app.matters.intake import MAX_INTAKE_FILES
+
+    return MAX_INTAKE_FILES
+
+
 @register.simple_tag
-def upload_limits(field: Any = None, multiple: bool | None = None) -> str:
+def upload_limits(field: Any = None, multiple: bool | None = None, intake: bool = False) -> str:
     """The guidance sentence under a file control (R28-01).
 
     ``field`` is a bound form field: whether it takes several files is read
     from its widget. ``multiple`` says so outright for a hand-written input.
+    ``intake`` is Uus teema and Saabunud, whose own count is lower.
     """
     if multiple is None:
         widget = getattr(getattr(field, "field", None), "widget", None)
         multiple = bool(getattr(widget, "allow_multiple_selected", False))
-    return upload_limits_hint(multiple=multiple)
+    return upload_limits_hint(multiple=multiple, max_files=_intake_file_cap() if intake else None)
+
+
+@register.simple_tag
+def intake_file_cap() -> str:
+    """Uus teema's and Saabunud's own file count on their input, for ux.js."""
+    return format_html('data-upload-max-files="{}"', _intake_file_cap())

@@ -428,10 +428,10 @@
             nothing it would refuse once sent (docs/adr/0125).
           {% endcomment %}
           <input class="visually-hidden" type="file" name="files" id="id_files" multiple
-                 accept="{% upload_accept %}">
+                 accept="{% upload_accept %}" {% intake_file_cap %}>
           <label class="dropzone__choose" for="id_files">Vali failid</label>
           <span class="dropzone__hint">või lohista need siia</span>
-          <span class="dropzone__hint uploadlimits">{% upload_limits multiple=True %}</span>
+          <span class="dropzone__hint uploadlimits">{% upload_limits multiple=True intake=True %}</span>
           {% comment %}
             Two lists, and they cannot be one.
 

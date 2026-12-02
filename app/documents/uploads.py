@@ -241,18 +241,25 @@ def limit_size_label(size: int) -> str:
     return f"{size} B"
 
 
-def upload_limits_hint(*, multiple: bool = True) -> str:
+def upload_limits_hint(*, multiple: bool = True, max_files: int | None = None) -> str:
     """The upload guidance under a file control, from the settings themselves.
 
     Three different ceilings, said apart (R28-01, docs/adr/0182): each file,
     how many at once, and the whole send. Nothing here promises that a send
     under the total also passes every proxy in front of the server.
+
+    ``max_files`` is a form's own, lower count — Uus teema and Saabunud take
+    `app.matters.intake.MAX_INTAKE_FILES` — so the sentence says the count
+    that form actually enforces.
     """
     per_file = limit_size_label(settings.MAX_EVIDENCE_UPLOAD_BYTES)
     if not multiple:
         return f"Fail kuni {per_file}."
+    count = settings.UPLOAD_MAX_FILES_PER_REQUEST
+    if max_files is not None:
+        count = min(count, max_files)
     return (
-        f"Korraga kuni {settings.UPLOAD_MAX_FILES_PER_REQUEST} faili, iga fail kuni "
+        f"Korraga kuni {count} faili, iga fail kuni "
         f"{per_file}; ühe saatmise kogumaht kuni "
         f"{limit_size_label(settings.UPLOAD_MAX_REQUEST_BYTES)}."
     )

@@ -29,6 +29,7 @@ from app.documents.uploads import (
     too_many_files_refusal,
     upload_limits_hint,
 )
+from app.matters.intake import MAX_INTAKE_FILES
 from app.matters.models import Matter
 from tests import factories
 
@@ -88,11 +89,27 @@ def test_the_multi_file_forms_say_all_three_limits(signed_in, specialist, reduce
     hint = upload_limits_hint()
     matter = factories.MatterFactory(owner=specialist)
 
-    assert hint in signed_in.get(CREATE).content.decode()
-    assert hint in signed_in.get(SAABUNUD).content.decode()
     # The shared drop box every «Lisa teemale» panel includes.
     detail = signed_in.get(reverse("matters:matter_detail", kwargs={"pk": matter.pk}))
     assert hint in detail.content.decode()
+
+
+def test_uus_teema_and_saabunud_say_their_own_lower_count(signed_in, settings):
+    """Both forms take at most `MAX_INTAKE_FILES` (20), below the request's 100:
+    the sentence and the script's check use that count, not the request's."""
+    settings.UPLOAD_MAX_FILES_PER_REQUEST = 100
+    settings.MAX_EVIDENCE_UPLOAD_BYTES = 100 * 1024 * 1024
+    settings.UPLOAD_MAX_REQUEST_BYTES = 512 * 1024 * 1024
+    expected = "Korraga kuni 20 faili, iga fail kuni 100 MB; ühe saatmise kogumaht kuni 512 MB."
+
+    assert MAX_INTAKE_FILES == 20
+    for page, input_id in ((CREATE, "id_files"), (SAABUNUD, "id_intake_files")):
+        html = signed_in.get(page).content.decode()
+        assert expected in html, page
+        control = re.search(rf'<input[^>]*id="{input_id}"[^>]*>', html, re.S).group(0)
+        assert 'data-upload-max-files="20"' in control, page
+    assert upload_limits_hint(max_files=MAX_INTAKE_FILES) == expected
+    assert upload_limits_hint(max_files=500).startswith("Korraga kuni 100 faili")
 
 
 def test_the_single_file_forms_say_the_per_file_limit(signed_in, specialist, reduced):

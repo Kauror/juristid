@@ -2255,6 +2255,13 @@
          `Loo teema` will receive. */
       var stagingWorks = true;
       var inFlight = 0;
+      /* The twenty-file cap is on the form's running total (staging's
+         `room`), so ux.js's check counts what is already staged too — read
+         live, so a staged file removed with its × gives its place back. */
+      fileInput.uploadAlready = function () {
+        var stagedNow = document.getElementById("intake-failid");
+        return stagedNow ? stagedNow.querySelectorAll(".dropzone__file").length : 0;
+      };
       var hideChosenList = function () {
         /* The shared upload queue (static/js/ux.js) renders this list and
            leaves it alone while it carries the mark set below. */
