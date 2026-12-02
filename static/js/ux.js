@@ -2933,6 +2933,14 @@
       if (rows[i].getAttribute("data-row-key") === stored.key) {
         var trigger = rows[i].querySelector(".rowmenu__trigger");
         if (trigger) {
+          /* A row past the list's first rows sits in «Näita veel», closed again
+             after the reload: focus cannot reach into a closed fold, so the
+             folds around the row open first, as the reader had them. */
+          for (var fold = rows[i].parentElement; fold; fold = fold.parentElement) {
+            if (fold.tagName === "DETAILS" && !fold.open) {
+              fold.open = true;
+            }
+          }
           trigger.focus();
         }
         return;
