@@ -787,7 +787,9 @@ def test_the_department_overview_prefetches_its_senders(
     # (docs/adr/0214 §6), whatever the senders.
     # +1 since «Uued eelnõud» (docs/adr/0218 §6): for anyone but the head, whether
     # the head opened that page to everyone is read once, for its link.
-    with django_assert_max_num_queries(34):
+    # +1 (QA-04, R14-01): the calendar's roadmap `Jõustumine` estimates, one read
+    # with the viewer's visible records as its subquery, whatever the senders.
+    with django_assert_max_num_queries(35):
         response = signed_in.get(reverse("matters:department"))
         response.content.decode()
 

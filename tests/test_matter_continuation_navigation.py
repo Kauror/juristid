@@ -94,9 +94,10 @@ def test_a_closed_teema_names_its_successor_in_the_header_banner_and_rail(signed
     assert "Jätkub mujal" in body  # the badge stays; the line says where
 
     banner = _banner(body)
-    assert f"Teema on suletud. Jätkub teemas {reference} (Uus pakendiseaduse eelnõu)" in (
-        _squash(banner)
-    )
+    assert (
+        "Teema on suletud. Töö olek: jätkub mujal. "
+        f"Jätkub teemas {reference} (Uus pakendiseaduse eelnõu)"
+    ) in _squash(banner)
     assert _link(new) in banner
     assert "Asendatud järgnenud teemaga" not in banner
 
@@ -207,7 +208,7 @@ def test_a_deleted_successor_is_said_to_exist_and_never_named(signed_in, special
     body = _page(signed_in, old)
 
     assert HIDDEN_SUCCESSOR in _squash(_nav(body))
-    assert f"Teema on suletud. {HIDDEN_SUCCESSOR}" in _squash(_banner(body))
+    assert f"Teema on suletud. Töö olek: jätkub mujal. {HIDDEN_SUCCESSOR}" in _squash(_banner(body))
     assert "Jätkub teemas, mida siit avada ei saa" in _squash(_seotud(body))
     assert "Kustutatud jätkuteema" not in body
     assert new.display_reference not in body

@@ -325,7 +325,7 @@ def test_an_impossible_date_is_refused_in_estonian(page, base_url):
     page.get_by_role("button", name="Salvesta", exact=True).click()
     page.wait_for_load_state("networkidle")
 
-    expect(page.locator(".field__error").first).to_contain_text("7.9.2026")
+    expect(page.locator(".field__error").first).to_contain_text("veebruaris on 28 päeva")
     # And what was typed is still on screen: a blank box under "correct this"
     # loses the input while the message says to fix it.
     assert page.locator("#id_response_deadline").input_value() == "31.02.2026"
@@ -536,7 +536,7 @@ def test_an_impossible_saabus_in_the_header_stays_open_to_correct(page, base_url
     page.locator(f"{saabus} input[name=received_date]").press("Enter")
     page.wait_for_load_state("networkidle")
 
-    expect(page.locator(f"{saabus} .field__error")).to_contain_text("7.9.2026")
+    expect(page.locator(f"{saabus} .field__error")).to_contain_text("veebruaris on 28 päeva")
     expect(page.locator(f"{saabus} input[name=received_date]")).to_have_value("31.02.2026")
     expect(page.locator(f"{saabus} input[name=received_date]")).to_be_focused()
 

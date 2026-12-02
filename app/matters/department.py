@@ -47,6 +47,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Any
 
+from django.db.models import Count, Q
 from django.utils import timezone
 
 from app.accounts.selectors import department_workers
@@ -251,10 +252,14 @@ def build_department(
     # `visible_to`: `wi.open_matters` and `dashboard.active_matters` are the
     # same open-FULL population, and resolving a scope costs a break-glass
     # lookup every time it is asked for (`ov.Populations`).
-    page.open_matters = people.open_matters.count()
     # QA-03 / F-09: the workload keeps a TEST Teema — it is work somebody holds
-    # on the page — and says how many of the open ones are test records.
-    page.open_test_matters = people.open_matters.filter(data_class=MatterDataClass.TEST).count()
+    # on the page — and says how many of the open ones are test records. Both
+    # numbers in the one read the count always cost (the page's query budget).
+    counts = people.open_matters.aggregate(
+        total=Count("pk"), test=Count("pk", filter=Q(data_class=MatterDataClass.TEST))
+    )
+    page.open_matters = counts["total"]
+    page.open_test_matters = counts["test"]
 
     # The total counted before the list is capped (audit r99 DATA-06): the
     # heading's «N rida» is every row, the list the first sixty of them.

@@ -326,7 +326,11 @@ def test_an_unreadable_review_date_keeps_the_stored_one(
         {"next_review_date": typed},
     )
     assert response.status_code == 400
-    assert "Kirjuta kuupäev kujul 7.9.2026." in response.content.decode()
+    # QA-03 / F-05: a day that does not exist gets the reason; anything else the form.
+    from app.core.dates import impossible_date_message
+
+    expected = impossible_date_message(typed) or "Kirjuta kuupäev kujul 7.9.2026."
+    assert expected in response.content.decode()
     action = NextAction.objects.get(pk=monitored.pk)
     assert action.target_date == dt.date(2026, 10, 1)
     assert action.status == ActionStatus.OPEN

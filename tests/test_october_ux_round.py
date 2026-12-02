@@ -627,7 +627,9 @@ def test_k_the_wait_row_is_operational(client, specialist, normal_matter):
 
     assert row
     line = row.group(1)
-    assert "Tööstusettevõtted" not in line
+    # QA-03 / R9-05: the round is named once, in its own span, not as free text.
+    assert line.count("Tööstusettevõtted") == 1
+    assert '<span class="curact__waitwho" data-wait-who>Tööstusettevõtted</span>' in line
     assert 'href="https://sendsmaily.net/naidis"' in line and ">Smaily<" in line
     assert 'href="https://survey.alchemer.eu/naidis"' in line and ">Alchemer<" in line
     assert f'data-open-feedback="{engagement.pk}"' in line and ">Tehtud<" in line

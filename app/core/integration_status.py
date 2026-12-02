@@ -567,7 +567,12 @@ def _lovable(now: dt.datetime) -> Source:
     runs = LovableSyncRun.objects.filter(trigger__in=SYNC_TRIGGERS)
     attempt = runs.order_by("-started_at").first()
     success = runs.filter(status=SyncRunStatus.SUCCEEDED).order_by("-started_at").first()
-    night = runs.filter(trigger=SyncTrigger.SCHEDULED).order_by("-started_at").first()
+    # The newest run is usually the night itself: read the night apart only after a manual one.
+    night = (
+        attempt
+        if attempt is None or attempt.trigger == SyncTrigger.SCHEDULED
+        else runs.filter(trigger=SyncTrigger.SCHEDULED).order_by("-started_at").first()
+    )
     source = Source(
         "lovable",
         STEP_LABELS["lovable"],

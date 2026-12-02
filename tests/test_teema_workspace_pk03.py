@@ -156,7 +156,7 @@ def test_an_impossible_filter_date_is_named_rather_than_read_as_no_matches(
     body = response.content.decode()
     assert response.status_code == 200
     assert list(response.context["page"].object_list) == []
-    assert "„31.02.2026” ei ole kuupäev. Kirjuta kuupäev kujul 7.9.2026." in body
+    assert "„31.02.2026” — Sellist kuupäeva ei ole: veebruaris on 28 päeva." in body
     assert "Selle filtriga teemasid ei leitud" not in body
 
 

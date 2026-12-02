@@ -146,7 +146,7 @@ def test_qa04_a_deleted_successor_is_said_to_be_unopenable_in_header_and_banner(
     nav, banner = _squash(_nav(body)), _squash(_banner(body))
 
     assert FORWARD in nav
-    assert f"Teema on suletud. {FORWARD}" in banner
+    assert f"Teema on suletud. Töö olek: jätkub mujal. {FORWARD}" in banner
     assert FORBIDDEN not in nav and FORBIDDEN not in banner
     for leak in ("KUSTUTATUD-41", gone.display_reference, str(gone.pk)):
         assert leak not in body
@@ -244,7 +244,7 @@ def test_qa05_a_hidden_successor_on_the_banner_is_the_forward_sentence(client, n
 
     body = _page(client, _fresh(old))
 
-    assert f"Teema on suletud. {FORWARD}" in _squash(_banner(body))
+    assert f"Teema on suletud. Töö olek: jätkub mujal. {FORWARD}" in _squash(_banner(body))
     assert FORWARD in _squash(_nav(body))
     assert secret.display_reference not in body and "SALA-59" not in body
 

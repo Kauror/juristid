@@ -128,11 +128,11 @@ def test_a_round_keeps_its_page_and_note_and_the_work_list_keeps_its_audience(
     expect(row.locator(".uxtl__msnote")).to_contain_text(CAVEAT)
 
     # The waiting line is operational since 2026-10-07: the wait and its day,
-    # Smaily / Alchemer where stored, and `Tehtud` — never the audience, the
-    # address or the note.
+    # Smaily / Alchemer where stored, and `Tehtud` — never the address or the
+    # note. Since QA-03 (R9-05, 2.12.2026) it names whom it waits on, once.
     zone = page.locator("#praegune-tegevus")
     expect(zone).to_contain_text("Ootame tagasisidet")
-    expect(zone).not_to_contain_text(AUDIENCE)
+    expect(zone.locator("[data-wait-who]")).to_have_text(AUDIENCE)
     expect(zone).not_to_contain_text("koda.ee")
     expect(zone).not_to_contain_text("tööloendit")
     screenshots(page, "kaasamine-veebileht-markus")
