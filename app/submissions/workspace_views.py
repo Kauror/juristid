@@ -43,7 +43,12 @@ from app.legacy_import.opinion_search import (
     visible_archive,
 )
 from app.submissions import workspace
-from app.submissions.embedded import embedded_context, mark_final_version_readable, page_url
+from app.submissions.embedded import (
+    embedded_context,
+    mark_final_version_readable,
+    page_url,
+    test_counted,
+)
 from app.submissions.enums import SubmissionKind, SubmissionStatus
 from app.submissions.workspace import PAGE_SIZE, SentFilters, SubmissionQueryRefused
 
@@ -124,6 +129,8 @@ def sent(request: HttpRequest) -> HttpResponse:
             "refusal": refusal,
             "page": page,
             "total": paginator.count if not refusal else 0,
+            # QA-03 / F-13: how many of them are a TEST Teema's.
+            "test_total": test_counted(rows)["test"] if not refusal else 0,
             "query_string": query.urlencode(),
             "years": workspace.sent_years(viewer),
             "recipients": workspace.recipient_options(viewer),

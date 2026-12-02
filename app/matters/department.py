@@ -55,6 +55,7 @@ from app.matters import department_dashboard as dd
 from app.matters import overview as ov
 from app.matters import work_items as wi
 from app.matters.department_changes import changes_url
+from app.matters.models import MatterDataClass
 from app.reporting import opinions
 from app.workflow.consistency import CurrentStep, steps_already_recorded
 
@@ -77,6 +78,8 @@ class Department:
     #: computed, not that they were computed and withheld.
     is_head: bool = False
     open_matters: int = 0
+    #: Of `open_matters`, those classified TEST (QA-03 / F-09): counted, marked, said.
+    open_test_matters: int = 0
     seis: list[dd.SeisFigure] = field(default_factory=list)
 
     # Kogu osakond
@@ -249,6 +252,9 @@ def build_department(
     # same open-FULL population, and resolving a scope costs a break-glass
     # lookup every time it is asked for (`ov.Populations`).
     page.open_matters = people.open_matters.count()
+    # QA-03 / F-09: the workload keeps a TEST Teema — it is work somebody holds
+    # on the page — and says how many of the open ones are test records.
+    page.open_test_matters = people.open_matters.filter(data_class=MatterDataClass.TEST).count()
 
     # The total counted before the list is capped (audit r99 DATA-06): the
     # heading's «N rida» is every row, the list the first sixty of them.

@@ -100,17 +100,35 @@ def requested_view(params: Any, *, can_read_archive: bool) -> str:
     return SENT_VIEW
 
 
-def _sent_rows(viewer: Any, query: str) -> tuple[Any, int, str]:
-    """Canonical submissions, bounded. Counted before slicing."""
+def _sent_rows(viewer: Any, query: str) -> tuple[Any, int, str, int]:
+    """Canonical submissions, bounded. Counted before slicing.
+
+    The fourth value is how many of the counted rows belong to a TEST Teema
+    (QA-03 / F-13): they stay in the register, marked, and the count says so.
+    Counted in the same statement as the total.
+    """
     try:
         rows = workspace.sent_queryset(viewer, SentFilters(query=query))
     except SubmissionQueryRefused as error:
         # Reported inside the section rather than raised. The register above it
         # answered correctly and must keep its answer.
-        return [], 0, str(error)
+        return [], 0, str(error), 0
     bounded = list(rows[:EMBEDDED_ROWS])
     _decorate(bounded, viewer)
-    return bounded, rows.count(), ""
+    counts = test_counted(rows)
+    return bounded, counts["total"], "", counts["test"]
+
+
+def test_counted(rows: Any) -> dict[str, int]:
+    """``{"total", "test"}`` over a submissions queryset, in one statement (QA-03 / F-13)."""
+    from django.db.models import Count, Q
+
+    from app.matters.models import MatterDataClass
+
+    return rows.order_by().aggregate(
+        total=Count("pk", distinct=True),
+        test=Count("pk", distinct=True, filter=Q(matter__data_class=MatterDataClass.TEST)),
+    )
 
 
 def mark_final_version_readable(submissions: list[Any], viewer: Any) -> None:
@@ -179,10 +197,11 @@ def embedded_context(request: HttpRequest) -> dict[str, Any]:
     view = requested_view(params, can_read_archive=can_read_archive)
     query = (params.get(QUERY_PARAM) or "").strip()
 
+    test_total = 0
     if view == ARCHIVE_VIEW:
         rows, total, refusal = _archive_rows(viewer, query)
     else:
-        rows, total, refusal = _sent_rows(viewer, query)
+        rows, total, refusal, test_total = _sent_rows(viewer, query)
 
     # One count each, not the workspace's full headline sets.
     #
@@ -220,6 +239,7 @@ def embedded_context(request: HttpRequest) -> dict[str, Any]:
         "opinion_query": query,
         "opinion_rows": rows,
         "opinion_total": total,
+        "opinion_test_total": test_total,
         "opinion_refusal": refusal,
         "opinion_sent_count": sent_count,
         "opinion_archive_total": archive_total,
