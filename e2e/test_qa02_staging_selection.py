@@ -17,6 +17,17 @@ from playwright.sync_api import expect
 
 from e2e.conftest import MARTIN, sign_in
 
+#: `DataTransfer` stops working once the selection has landed: Playwright's own
+#: file setter still needs it, the page's rebuild after staging does not get it.
+BREAK_REBUILD = """() => {
+  const Real = window.DataTransfer;
+  let broken = false;
+  window.DataTransfer = function () {
+    if (broken) { throw new Error('ei saa'); }
+    return new Real();
+  };
+  document.getElementById('id_files').addEventListener('change', () => { broken = true; }, true);
+}"""
 PDF = b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n"
 CEILING = 400
 STAGED = "#intake-failid .dropzone__file"
@@ -94,7 +105,7 @@ def test_when_the_selection_cannot_be_rebuilt_the_unsent_file_is_named(page, bas
     _open(page, base_url)
     # A browser that cannot build a FileList: staging still works, the rebuild
     # of what is left does not.
-    page.evaluate("window.DataTransfer = function () { throw new Error('ei saa'); }")
+    page.evaluate(BREAK_REBUILD)
 
     page.locator("#id_files").set_input_files([_pdf("QA sobiv.pdf"), _pdf("QA suur.pdf", 2000)])
 

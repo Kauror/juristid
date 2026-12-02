@@ -1315,8 +1315,10 @@
         var anchor = uploadRefusalAnchor(field);
         anchor.parentNode.insertBefore(box, anchor.nextSibling);
         field.uploadDroppedBox = box;
-        field.addEventListener("change", function clear(event) {
-          if (!event.isTrusted) {
+        /* The input is empty from here on, so the next selection that brings
+           files is the person choosing again. */
+        field.addEventListener("change", function clear() {
+          if (!field.files || !field.files.length) {
             return;
           }
           field.removeEventListener("change", clear);
