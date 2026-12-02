@@ -273,7 +273,8 @@ def test_rc01_no_entry_point_overwrites_another_and_each_is_found(signed_in, spe
         headers={"HX-Request": "true"},
     ).content.decode()
     assert "Jõustumise kirje: august 2027" in panel
-    assert "Eeldatav (ei ole kirje)" in panel
+    assert "Eeldatav jõustumine" in panel and "mitte jõustumise kirje" in panel
+    assert "jõustumise kirje on olemas" in panel
     log.step("Muuda kulgu panel read", matter, panel_has_records=True)
     log.write()
 
@@ -283,7 +284,10 @@ def test_rc01_no_entry_point_overwrites_another_and_each_is_found(signed_in, spe
 # ---------------------------------------------------------------------------
 
 
-def test_a_record_that_matches_the_estimate_adds_no_estimate_line(signed_in, specialist):
+def test_a_day_inside_the_estimated_quarter_is_not_the_same_date(signed_in, specialist):
+    """QA-04 review (A2): a period that merely contains the record's day is a
+    different statement, so the estimate keeps its own «eeldatav» line. The
+    same period at the same precision is covered in test_qa04_review."""
     matter = _file(specialist)
     _post(
         signed_in, matter, PHASE_JOUSTUMINE, kp_precision="QUARTER", kp_quarter="3", kp_year="2027"
@@ -296,8 +300,8 @@ def test_a_record_that_matches_the_estimate_adds_no_estimate_line(signed_in, spe
         effective_on="01.08.2027",
     )
     tip = tip_for(_joustumine(matter, specialist))
-    assert not any(fact.is_estimate for fact in tip.facts)
-    assert not any(line.startswith("eeldatav") for line in tip.lines)
+    assert any(fact.is_estimate for fact in tip.facts)
+    assert any(line.startswith("eeldatav") for line in tip.lines)
 
 
 def test_an_estimate_never_becomes_a_record_and_unknown_stays_unknown(signed_in, specialist):

@@ -25,7 +25,6 @@ from app.matters.models import Entry, EntryRevision, MatterPersonalNote
 from app.matters.services import (
     ENTRY_DATE_AHEAD,
     ENTRY_DATE_NOT_CORRECTABLE,
-    ENTRY_DATE_ON_CLOSED,
     EntryEditConflict,
     add_entry,
     edit_entry,
@@ -183,20 +182,21 @@ def test_a_day_is_stored_as_that_tallinn_day(signed_in, normal_matter, specialis
     assert entry.occurred_at == start_of_local_day(day)
 
 
-def test_a_closed_teema_keeps_its_day_but_its_wording_stays_correctable(normal_matter, specialist):
+def test_a_closed_teemas_day_and_wording_are_both_correctable(normal_matter, specialist):
+    """Owner decision of the QA-04 review (B1): correcting history, not resuming work."""
     from app.matters.services import close_matter
     from app.workflow.enums import Disposition
 
     entry = _dated(normal_matter, specialist, day=date(2026, 11, 20))
     close_matter(matter=normal_matter, disposition=Disposition.OTHER, actor=specialist)
-    with pytest.raises(DomainError, match=ENTRY_DATE_ON_CLOSED):
-        edit_entry(entry=entry, body=entry.body, occurred_on=date(2026, 9, 3), actor=specialist)
     edit_entry(
-        entry=entry, body="<p>Uus sõnastus</p>", occurred_on=date(2026, 11, 20), actor=specialist
+        entry=entry, body="<p>Uus sõnastus</p>", occurred_on=date(2026, 9, 3), actor=specialist
     )
     entry.refresh_from_db()
+    normal_matter.refresh_from_db()
     assert entry.body == "<p>Uus sõnastus</p>"
-    assert timezone.localdate(entry.occurred_at) == date(2026, 11, 20)
+    assert timezone.localdate(entry.occurred_at) == date(2026, 9, 3)
+    assert not normal_matter.is_open
 
 
 def test_a_stale_form_is_refused_for_a_date_too(normal_matter, specialist):

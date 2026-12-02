@@ -149,7 +149,7 @@ ROADMAP_ESTIMATE_KEY_PREFIX = "TIMELINE_STEP:"
 ROADMAP_ESTIMATE_MEANING = "Eeldatav jõustumine (menetluse kulg)"
 
 
-def roadmap_commencement_estimates(matters: Any) -> Any:
+def roadmap_commencement_estimates(matters: Any, user: Any) -> Any:
     """`Jõustumine` dates stated on `Menetluse kulg` (`MatterTimelineStep`) on
     ``matters``, where no active recorded commencement dates the phase.
 
@@ -160,16 +160,25 @@ def roadmap_commencement_estimates(matters: Any) -> Any:
     commencement estimates: never a recorded commencement, never a reminder,
     never late. Where a record dates the phase the record is what these lists
     show («the fact wins»); a differing roadmap date stays visible on the rail.
+
+    **Both sides are read as `user` may read them** (QA-04 review, A1): the
+    roadmap rows through `MatterTimelineStep.visible_to`, and the records that
+    suppress them through `MatterEffectiveDate.visible_to` (restricted and
+    removed records out). A record this viewer cannot see never hides an
+    estimate from them, so its existence cannot be inferred from a missing row.
     """
     from app.intelligence.enums import EffectiveDateKind
     from app.matters.models import MatterTimelineStep
     from app.matters.process_phases import PHASE_JOUSTUMINE
 
-    recorded = MatterEffectiveDate.objects.filter(
-        status=FactStatus.ACTIVE, kind=EffectiveDateKind.KNOWN_DATE
-    ).values("matter_id")
+    recorded = (
+        MatterEffectiveDate.objects.visible_to(user)
+        .filter(status=FactStatus.ACTIVE, kind=EffectiveDateKind.KNOWN_DATE, matter__in=matters)
+        .values("matter_id")
+    )
     return (
-        MatterTimelineStep.objects.filter(
+        MatterTimelineStep.objects.visible_to(user)
+        .filter(
             phase_key=PHASE_JOUSTUMINE,
             hidden=False,
             occurs_on__isnull=False,
@@ -605,7 +614,7 @@ def estimate_events(
                 url=matter_url,
             )
         )
-    for row in roadmap_commencement_estimates(matters):
+    for row in roadmap_commencement_estimates(matters, user):
         last = period_end_for(row.occurs_on, row.occurs_on_precision)
         if row.occurs_on > end or last < start:
             continue

@@ -1651,6 +1651,11 @@ def _fold_into_phase(steps: list[RailStep], milestone: Any) -> bool:
     1.1.2027, and the 15.9.2027 seemed to have been replaced. Now the fact
     places and dates it, and the roadmap date is kept as `roadmap_estimate` —
     read as an estimate beside the record, never dropped, never merged.
+
+    **Jõustumine only** (QA-04 review, A2). `Ülevõtmise tähtaeg` folds onto its
+    own phase exactly as before: a roadmap date there keeps dating the node and
+    the recorded deadline is listed beneath it — no «eeldatav» wording, no
+    estimate handling, which are a commencement's.
     """
     index = _phase_slot(steps, milestone)
     if index is None:
@@ -1660,7 +1665,7 @@ def _fold_into_phase(steps: list[RailStep], milestone: Any) -> bool:
         f"{milestone.detail} {milestone.display}".strip() if milestone.detail else milestone.display
     )
     estimate = node.roadmap_estimate
-    if not node.notes and node.display_date:
+    if node.key == PHASE_JOUSTUMINE and not node.notes and node.display_date:
         # The roadmap's date, displaced by the first (earliest) recorded fact.
         estimate = (node.display_date, node.sort_on, node.reach_key)
         node = replace(node, display_date="", sort_on=None, reach_on=None)

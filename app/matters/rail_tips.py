@@ -161,18 +161,21 @@ def _commencement_urls(record: Any, owned: bool) -> tuple[str, str]:
 
 
 def _estimate_matches(estimate: tuple[str, Any, Any], records: tuple[Any, ...]) -> bool:
-    """Whether the roadmap's period and some recorded period overlap: the same
-    expectation, already recorded — nothing to say beside it."""
-    _display, start, end = estimate
-    if start is None:
+    """Whether some record states exactly the roadmap's date, at its precision.
+
+    Compared as written (`format_at_precision`), so a period matches only the
+    same period at the same precision. Overlap is not enough (QA-04 review,
+    A2): «III kvartal 2027» on the roadmap and a recorded 1.8.2027 say
+    different things — one is an expectation for a quarter, the other a day —
+    and the estimate stays visible beside the record.
+    """
+    display = estimate[0]
+    if not display:
         return True
-    end = end or start
-    for record in records:
-        first = getattr(record, "date_value", None)
-        last = getattr(record, "period_end", None) or first
-        if first is not None and first <= end and start <= last:
-            return True
-    return False
+    return any(
+        record is not None and getattr(record, "display_date", None) == display
+        for record in records
+    )
 
 
 def tip_for(step: Any, lovable_ids: frozenset[str] | None = None) -> RailTip:

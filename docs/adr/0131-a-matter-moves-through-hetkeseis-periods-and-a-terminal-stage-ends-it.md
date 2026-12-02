@@ -585,3 +585,9 @@ The current period's heading reads «märgitud alates 12.26» (was «alates
 it is the month Juristid recorded the Hetkeseis, not a procedural date (§1).
 Periods, grouping, closure and reopening are unchanged; no procedural date is
 derived from a header change (docs/adr/0128 §1).
+
+**Review closeout (owner decision, 2026-12-02, QA-04 B4):** R4-07 and R11-01 are
+intended behaviour. A `Teema käik` row stays in the period it was recorded in
+when its business date is corrected; when Juristid recorded a stage and the
+procedure's own dates stay distinct; a header stage change generates no
+procedural date.

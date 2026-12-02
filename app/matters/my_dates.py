@@ -852,7 +852,7 @@ def estimate_rows(user: Any, today: date) -> list[EstimateRow]:
                 matter_url=reverse("matters:matter_detail", kwargs={"pk": record.matter_id}),
             )
         )
-    for step in roadmap_commencement_estimates(matters):
+    for step in roadmap_commencement_estimates(matters, user):
         last = period_end_for(step.occurs_on, step.occurs_on_precision)
         rows.append(
             EstimateRow(

@@ -12355,6 +12355,10 @@ section:has(.pw-more[open]) tbody.uxextra {
   font-size: var(--typography-size-meta-sm);
   color: var(--text-muted);
 }
+#teema-vaade-wrap .kulgform__estimate small {
+  display: block;
+  font-size: inherit;
+}
 
 /* A disabled phase chip. Dimmed and not pressable, and deliberately still
  * carrying its tick: the phase *is* shown, which is the thing the control

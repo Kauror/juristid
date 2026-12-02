@@ -493,7 +493,11 @@ task composer returns.
    the earlier address as it keeps the earlier wording. **Correcting a `Muu`
    link creates an `EntryRevision`, and a Teema holding a corrected entry cannot
    be permanently deleted (docs/adr/0165), so the link-correction form says so
-   in one line** (owner decision D13, 2026-10-17). A correction overtaken
+   in one line** (owner decision D13, 2026-10-17). *[Superseded in part by r107,
+   2026-12-01 (R7-01): a Teema with corrected entries **can** be permanently
+   deleted — tombstone, append-only revisions on scrubbed anchor entries. The
+   form's line now says only «Parandus jääb muudatuste ajalukku.» See the
+   amendment of 2026-12-02 below.]* A correction overtaken
    by another writer's (409) shows that writer's description **and** link
    («Praegune link», the whole address as plain text) beside the person's own
    unsaved values, and merges nothing. Only
@@ -635,10 +639,26 @@ cannot be corrected») is lifted for `Kohtumine / arutelu` and `Muu` together.
   `created_at`, the author, the documents and the visibility are untouched;
 * the day may not be after today; an impossible day is refused by the form;
   a stale form is refused by the same revision token as a wording correction;
-* on a closed Teema the wording stays correctable (docs/adr/0075 §12) and the
-  **day is refused** — a day is what `Viimane tegevus`, `Muutusteta 30 p` and
-  Osakond's weeks count, the rule every other dated correction keeps
-  (`correct_procedural_development`). Owner may revisit;
+* on a closed Teema the wording stays correctable (docs/adr/0075 §12) and —
+  **owner decision of the QA-04 review (B1)** — so does the day. Correcting when
+  a meeting happened is correcting history, not resuming work: it does not
+  reopen the Teema, change its closure reason or date, create, complete or
+  reschedule anything, move a stage or send any notification; date-based
+  reporting reads the corrected day. Adding new activities to a closed Teema
+  stays refused. This applies to `Kohtumine / arutelu` and `Muu` only; every
+  other dated correction on a closed file keeps its own rule
+  (`correct_procedural_development`);
 * a correction completes nothing, plans nothing, moves no stage or period and
   reschedules no planned activity; the row moves to its new day (the page is
   redrawn). Other entry kinds keep the body-only form.
+
+## Amendment, 2026-12-02 (QA-04 review) — deletion wording after r107
+
+The deletion restriction recorded in the amendment of 2026-10-15 (D13: «a Teema
+holding a corrected entry cannot be permanently deleted», docs/adr/0165) was
+**reversed by the owner in r107** (R7-01, deployed 2026-12-01). It is kept above
+as the decision that stood until then. The rule now: a Teema with corrected
+entries can be permanently deleted; the `Matter` becomes a tombstone, every
+`EntryRevision` stays (append-only), and the entries they hang off are scrubbed
+(«Kustutatud kirje») and removed. The `Muu` form's one line no longer mentions
+deletion.

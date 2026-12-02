@@ -87,7 +87,7 @@ audit row — whatever mix of phases and steps a person changed together.
         {% endif %}
         <label class="cx-f cx-f--date kulgform__date"
                for="{{ row.date_field.id_for_label }}">
-          {% if row.records %}<span class="kulgform__estimate">Eeldatav (ei ole kirje)</span>{% endif %}
+          {% if row.records %}<span class="kulgform__estimate">Eeldatav jõustumine <small>menetluse kulu hinnang, mitte jõustumise kirje</small></span>{% endif %}
           <span class="visually-hidden">{{ row.label }} — {% if row.records %}eeldatav kuupäev menetluse kulus, ei ole jõustumise kirje{% else %}{{ row.date_field.label }}{% endif %}</span>
           {{ row.date_field }}
         </label>

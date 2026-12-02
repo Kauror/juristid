@@ -7101,12 +7101,20 @@ class TimelineStepsForm(forms.Form):
     #: Why a phase cannot be taken off this file's rail, in the panel's words.
     CURRENT_PHASE_REASON = "praegune etapp"
     ANCHORED_PHASE_REASON = "kirjas olev kuupäev"
+    #: The same reason on `Jõustumine`, where the anchor is a commencement record
+    #: and the box below is the roadmap's estimate (QA-04 review, B5): «kirjas
+    #: olev kuupäev» right above «Eeldatav jõustumine» read as two dates for one box.
+    ANCHORED_COMMENCEMENT_REASON = "jõustumise kirje on olemas"
 
     def _protection(self, key: str) -> str:
         """Why this phase may not be removed, or "" when it may."""
+        from app.matters.process_phases import PHASE_JOUSTUMINE
+
         if key and key == self.current_phase:
             return self.CURRENT_PHASE_REASON
         if key in self.anchored:
+            if key == PHASE_JOUSTUMINE:
+                return self.ANCHORED_COMMENCEMENT_REASON
             return self.ANCHORED_PHASE_REASON
         return ""
 

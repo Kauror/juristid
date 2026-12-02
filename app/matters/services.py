@@ -7092,10 +7092,6 @@ ENTRY_EDIT_CONFLICT = "Sissekannet on vahepeal mujal muudetud."
 #: QA-04 (R4-01): what a date correction answers.
 ENTRY_DATE_NOT_CORRECTABLE = "Selle sissekande kuupäeva ei saa muuta."
 ENTRY_DATE_AHEAD = "Toimumise kuupäev ei saa olla tulevikus."
-ENTRY_DATE_ON_CLOSED = (
-    "Suletud teemal saab parandada sissekande teksti, kuid mitte kuupäeva. "
-    "Kuupäeva muutmiseks ava teema uuesti."
-)
 
 
 class EntryEditConflict(DomainError):
@@ -7146,16 +7142,20 @@ def edit_entry(
     (`created_at`), the author and the entry's documents are untouched. It is
     only a correction — it completes nothing, plans nothing, moves no stage and
     reschedules no planned activity. The day may not be after today, as when it
-    was entered; and on a closed Teema the date stays as it is: a day is what
-    `Viimane tegevus` and Osakond's weeks count, which a closed file no longer
-    takes (the rule every other dated correction keeps,
-    `correct_procedural_development`), while its wording stays correctable.
+    was entered. **On a closed Teema too** (owner decision, QA-04 review B1):
+    correcting the day a meeting happened is correcting history, not resuming
+    work. It does not reopen the Teema, touch its closure reason or date, plan
+    or complete anything, move a stage or notify anybody; date-based reporting
+    simply reads the corrected day. Only these two kinds — every other dated
+    correction on a closed file keeps its own rule
+    (`correct_procedural_development`).
 
     Correcting a typo should not require a correction note, but the earlier
     wording is preserved so an edit cannot silently rewrite the record.
 
-    **A correction, not a new fact.** ``occurred_at`` is untouched, so the line
-    stays exactly where it is in the chronology; no `Entry` is created, none is
+    **A correction, not a new fact.** Without ``occurred_on``, ``occurred_at`` is
+    untouched, so the line stays exactly where it is in the chronology; no
+    `Entry` is created, none is
     removed, and nothing here asks whether the Matter is open. That last part is
     deliberate: a closed Matter accepts no new business work — the gate for
     that is `lock_open_matter_for_business_write`, which this function does not
@@ -7274,6 +7274,4 @@ def _corrected_entry_day(entry: Entry, occurred_on: datetime.date) -> datetime.d
         raise DomainError(DAY_OUT_OF_RANGE)
     if occurred_on > timezone.localdate():
         raise DomainError(ENTRY_DATE_AHEAD)
-    if not Matter.objects.filter(pk=entry.matter_id, is_open=True).exists():
-        raise DomainError(ENTRY_DATE_ON_CLOSED)
     return start_of_local_day(occurred_on)

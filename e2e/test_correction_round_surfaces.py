@@ -276,7 +276,7 @@ def test_the_current_phase_and_an_anchored_phase_cannot_be_removed(page, base_ur
     assert panel.locator("input[name='kooskolastus__shown']").is_disabled()
     assert panel.locator("input[name='joustumine__shown']").is_disabled()
     assert "praegune etapp" in panel.inner_text()
-    assert "kirjas olev kuupäev" in panel.inner_text()
+    assert "jõustumise kirje on olemas" in panel.inner_text()  # QA-04 review B5
     # An ordinary future phase is still the lawyer's to remove.
     assert not panel.locator("input[name='riigikogu__shown']").is_disabled()
 
