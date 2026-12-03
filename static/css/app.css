@@ -19081,12 +19081,6 @@ a.statpanel__note {
   opacity: 0.85;
   white-space: nowrap;
 }
-/* QA-03 / R9-05: whose feedback a waiting round is for. */
-.curact__waitwho {
-  margin-inline-start: 0.35em;
-  overflow-wrap: anywhere;
-}
-
 /* QA-03 / F-16: a label and its value are one pair. Bare `dt`/`dd` cells
    flowed into however many columns fitted — three at 800 px, six at 1366 —
    and with an odd count a label ended one row while its value began the next,

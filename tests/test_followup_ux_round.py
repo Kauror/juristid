@@ -379,8 +379,7 @@ def test_b_a_feedback_wait_opens_on_its_deadline(signed_in, specialist, normal_m
     line = _text(_wait(_zone(_detail(signed_in, normal_matter))))
 
     assert line.startswith(f"{_et(_day(5))} Ootame tagasisidet")
-    # QA-03 / R9-05: the wait names whose feedback, after the date and the verb.
-    assert line.startswith(f"{_et(_day(5))} Ootame tagasisidet Tööstusettevõtted")
+    assert "Tööstusettevõtted" not in line
 
 
 def test_b_a_wait_without_a_deadline_opens_on_tahtaeg_maaramata(

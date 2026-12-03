@@ -3,7 +3,9 @@
 - F-07: «Teema määratud: <new owner>» in the row's headline, «Varem: …» under it.
 - R9-03: a decided step carries what became of it since — Kehtiv, Tehtud,
   Asendatud … — so a planned row and its completion read as one activity.
-- R9-05: a round waiting for feedback names whose feedback it is.
+- R9-05 (intended, not changed): the compact «Ootame tagasisidet» row does not
+  name the audience — the owner's 7.10.2026 rule (October round K) stands; the
+  round's name, page and note stay on its Tegevused row.
 - F-06 (not changed): a dated record heads its day above the timestamped work of
   that day, newest-first within each (TEEMA_TARGET_SPEC §E, docs/adr/0105).
 
@@ -70,7 +72,7 @@ def test_a_replaced_step_is_not_shown_as_live(specialist):
     assert state.get("Teine plaan", "Kehtiv") == "Kehtiv"
 
 
-def test_a_waiting_round_names_whose_feedback_it_is(client, specialist):
+def test_the_waiting_row_does_not_name_the_audience(client, specialist):
     matter = factories.MatterFactory(owner=specialist)
     MatterEngagement.objects.create(
         matter=matter,
@@ -84,5 +86,10 @@ def test_a_waiting_round_names_whose_feedback_it_is(client, specialist):
 
     html = client.get(reverse("matters:matter_detail", kwargs={"pk": matter.pk})).content.decode()
 
-    at = html.index("Ootame tagasisidet")
-    assert "Kaubandusvaldkonna töögrupp" in html[at : at + 400]
+    # R9-05 is intended behaviour under the 7.10.2026 owner rule: the wait, its
+    # day, Smaily / Alchemer and `Tehtud` — never the audience.
+    start = html.index('data-feedback-wait="')
+    row = html[start : html.index("</p>", start)]
+    assert "Ootame tagasisidet" in row
+    assert "Kaubandusvaldkonna töögrupp" not in row
+    assert "data-wait-who" not in html
