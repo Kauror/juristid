@@ -185,7 +185,9 @@ def test_a_bill_reads_as_steps_texts_and_opinions(registers):
 
     assert items["event:INITIATION:2026-06-18T10:21:55"].title == "Eelnõu algatati"
     assert items["event:FIRST_READING:2026-09-14T11:10:00"].title.startswith("Juhtivkomisjon: Teha")
-    assert items["event:FIRST_READING:2026-10-13T14:00:00"].title == "Juhtivkomisjon arutas eelnõu"
+    # On a sitting's agenda, nothing recorded about it: not «arutas» (QA-03 / F-12).
+    agenda = items["event:FIRST_READING:2026-10-13T14:00:00"]
+    assert agenda.title == "Juhtivkomisjoni istungi päevakorras"
     assert items["text:t1"].occurred_on == dt.date(2026, 9, 21)
     assert items["opinion:o1"].detail == "1-1/15-973/16"
     assert all(
@@ -247,7 +249,7 @@ def test_the_first_check_offers_only_what_is_recent(registers):
         )
     )
     assert offered == {
-        "Juhtivkomisjon arutas eelnõu",
+        "Juhtivkomisjoni istungi päevakorras",
         "HTM-i arvamus 973 SE kohta",
         "Muudatusettepanekud (973 SE) eelnõule",
     }

@@ -18,9 +18,10 @@ somebody is typing into would move the caret on every keystroke.
   {% endcomment %}
   <p class="registercount" role="status" aria-live="polite">
     {% if query %}
-      <strong>{{ total }}</strong> teemat otsingule „{{ query }}”
+      {# QA-03 / F-02: «1 teema», not «1 teemat». #}
+      <strong>{{ total }}</strong> teema{{ total|pluralize:",t" }} otsingule „{{ query }}”
     {% else %}
-      <strong>{{ total }}</strong> teemat
+      <strong>{{ total }}</strong> teema{{ total|pluralize:",t" }}
     {% endif %}
     {% if commencement_view %}
       {% comment %}
@@ -221,3 +222,8 @@ somebody is typing into would move the caret on every keystroke.
     </p>
   {% endif %}
 </div>
+{% if register_oob %}
+  {% comment %} Out of band, with a live-search answer only (QA01-N4). {% endcomment %}
+  {% include "matters/partials/register_status_tabs.html" %}
+  {% include "matters/partials/register_filter_query.html" %}
+{% endif %}

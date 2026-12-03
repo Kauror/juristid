@@ -19,6 +19,7 @@ from app.core.dates import (
     ESTONIAN_DATE_INPUT_FORMATS,
     ESTONIAN_DATE_PLACEHOLDER,
     format_estonian_date,
+    impossible_date_message,
     read_flexible_date,
 )
 from app.workflow.dates import DAY_OUT_OF_RANGE, EARLIEST_DAY, LATEST_DAY
@@ -117,7 +118,9 @@ class EstonianDateField(forms.DateField):
         if isinstance(value, str):
             reading = read_flexible_date(value)
             if reading.invalid:
-                raise ValidationError(self.error_messages["invalid"], code="invalid")
+                # QA-03 / F-05: «31.11.2026» is in the right form and not a day.
+                impossible = impossible_date_message(value)
+                raise ValidationError(impossible or self.error_messages["invalid"], code="invalid")
             if reading.value is not None:
                 return reading.value
         return super().to_python(value)

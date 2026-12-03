@@ -1,0 +1,19 @@
+{% comment %}
+The register's status segments: Avatud | Suletud | Kõik.
+
+Each one is the current address with only `olek` changed, and its count is the
+population that address opens — the search word and every filter included
+(`views._segment_counts`). Outside the region the live search swaps, so a
+keystroke's answer carries a fresh copy out of band (`register_oob`, QA01-N4):
+a tab pressed after typing keeps the word typed.
+{% endcomment %}
+<nav class="segmented" id="teemad-olekud" aria-label="Kirje seis"{% if register_oob %} hx-swap-oob="true"{% endif %}>
+  {% for option in status_options %}
+    <a class="segmented__option {% if option.active %}is-active{% endif %}"
+       {% if option.active %}aria-current="true"{% endif %}
+       href="?{{ option.query }}">
+      {{ option.label }}
+      <span class="segmented__count">· {{ option.count }}</span>
+    </a>
+  {% endfor %}
+</nav>

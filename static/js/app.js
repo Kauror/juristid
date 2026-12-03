@@ -2255,11 +2255,25 @@
          `Loo teema` will receive. */
       var stagingWorks = true;
       var inFlight = 0;
+      /* The twenty-file cap is on the form's running total (staging's
+         `room`), so ux.js's check counts what is already staged too — read
+         live, so a staged file removed with its × gives its place back. */
+      fileInput.uploadAlready = function () {
+        var stagedNow = document.getElementById("intake-failid");
+        return stagedNow ? stagedNow.querySelectorAll(".dropzone__file").length : 0;
+      };
       var hideChosenList = function () {
         /* The shared upload queue (static/js/ux.js) renders this list and
            leaves it alone while it carries the mark set below. */
         fileList.removeAttribute("data-upload-queue-hidden");
         if (!stagingWorks) {
+          return;
+        }
+        /* A held selection — too many files, too many bytes, a staging 413 —
+           sent nothing, so the browser's list with its × is what lets it be
+           cut down (QA01-N2). */
+        var guard = window.JuristidUploads;
+        if (!inFlight && guard && guard.check(fileInput).blocked) {
           return;
         }
         /* Only while there is something to suppress it *for*. A batch the
@@ -2296,6 +2310,21 @@
             /* A 400 carries the same fragment with the refusal on it, so it is
                read rather than thrown: the page has to be able to say which
                file was not taken and why. */
+            if (response.status === 413) {
+              /* The batch itself was refused (docs/adr/0182): said beside the
+                 files, not taken for a broken staging (QA01-N2). */
+              return response.text().then(function (text) {
+                var refused = new Error("refused");
+                var said = (text || "").trim();
+                if (said.charAt(0) === "<") {
+                  /* The whole-page 413 (templates/413.html): its sentence only. */
+                  var lead = new DOMParser().parseFromString(said, "text/html").querySelector(".lead");
+                  said = lead ? lead.textContent.trim() : "";
+                }
+                refused.refusal = said || "Valitud failid ületavad ühe saatmise piiri.";
+                throw refused;
+              });
+            }
             if (!response.ok && response.status !== 400) {
               throw new Error("stage");
             }
@@ -2311,7 +2340,36 @@
                arrived — or when the answer was that nothing was taken — would
                be the one way to actually lose somebody's file. */
             if (kept) {
-              fileInput.value = "";
+              /* Only what staging has: a file held back for its size stays in
+                 the input, named beside it, until it is removed (QA01-N3). */
+              var left = Array.prototype.slice.call(fileInput.files || []).filter(function (file) {
+                return !sent.has(file);
+              });
+              var rebuilt = null;
+              if (left.length) {
+                try {
+                  rebuilt = new DataTransfer();
+                  left.forEach(function (file) {
+                    rebuilt.items.add(file);
+                  });
+                } catch (error) {
+                  rebuilt = null;
+                }
+              }
+              if (rebuilt) {
+                fileInput.files = rebuilt.files;
+                fileInput.dispatchEvent(new Event("change", { bubbles: true }));
+              } else {
+                /* Emptied all the same: what staging took must not be posted
+                   a second time by `Loo teema`. A file it did not take, which
+                   this browser cannot keep in the selection on its own, is
+                   named beside the control for choosing again rather than
+                   dropped without a word (QA-02 review A3). */
+                fileInput.value = "";
+                if (left.length && window.JuristidUploads && window.JuristidUploads.dropped) {
+                  window.JuristidUploads.dropped(fileInput, left);
+                }
+              }
             }
             polls = 0;
             failures = 0;
@@ -2319,7 +2377,19 @@
             applyFragment(parsed);
             schedule();
           })
-          .catch(function () {
+          .catch(function (error) {
+            if (error && error.refusal !== undefined && window.JuristidUploads) {
+              /* Refused as a batch: nothing was staged and nothing is resent
+                 by itself. Changing the selection lets it go again. */
+              inFlight -= 1;
+              uploading(false);
+              files.forEach(function (file) {
+                sent.delete(file);
+              });
+              window.JuristidUploads.refuse(fileInput, error.refusal);
+              fileInput.dispatchEvent(new Event("change", { bubbles: true }));
+              return;
+            }
             /* The bytes are still in the input, so `Loo teema` still carries
                them and every one of them still becomes a Document. What is
                lost is the reading, which is help rather than data — and the
@@ -2344,9 +2414,17 @@
            dispatched by the × control, by the held-file list and by this
            module itself, so "what has the server not got" is the question
            rather than "did something change". */
+        /* Never a file over the per-file ceiling, and nothing at all from a
+           selection over the count or the total: those are said beside the
+           control instead (static/js/ux.js, QA01-N2, QA01-N3). */
+        var guard = window.JuristidUploads;
+        var check = guard ? guard.check(fileInput) : null;
         var fresh = Array.prototype.slice.call(fileInput.files || []).filter(function (file) {
-          return !sent.has(file);
+          return !sent.has(file) && !(check && check.tooLarge.indexOf(file) !== -1);
         });
+        if (check && check.blocked) {
+          fresh = [];
+        }
         if (!fresh.length) {
           hideChosenList();
           return;
@@ -4276,6 +4354,10 @@
     var after = age && age.parentNode === wrap.parentNode ? age : wrap;
     if (after.parentNode) {
       after.parentNode.insertBefore(hint, after.nextSibling);
+      /* Its line appears after the day was chosen, often as the next click is
+         on its way to `Salvesta` below it (R4-03): what is under the pointer
+         stays there. */
+      keepStillBelow(hint, 0);
     }
     /* A live region filled in the task that created it is not announced by
        every screen reader, so a new one starts empty and gets its first text
@@ -6877,4 +6959,140 @@
       target.querySelector ? target : document,
     );
   });
+
+  /* The Teemad register's word, carried by its controls at once (QA-02 review
+     A2). The status tabs and «Täpsem otsing»'s hidden `q` are refreshed out of
+     band by each live-search answer (QA01-N4), but until that answer arrives
+     they still hold the previous word: a tab or «Filtreeri» pressed within the
+     250 ms debounce, or while the answer is on its way, navigated with the old
+     word. Each keystroke now writes the box's word into them straight away; the
+     answer, when it comes, writes the same word again. The request itself, its
+     `hx-sync` ordering and the history entries are untouched. A tab's count
+     still describes the last answer until the next one replaces it. */
+  function carryRegisterWord(box) {
+    var word = box.value;
+    document.querySelectorAll("#teemad-olekud a[href]").forEach(function (link) {
+      var href = link.getAttribute("href") || "";
+      var at = href.indexOf("?");
+      var params = new URLSearchParams(at >= 0 ? href.slice(at + 1) : "");
+      if (word) {
+        params.set("q", word);
+      } else {
+        params.delete("q");
+      }
+      params.delete("leht");
+      link.setAttribute("href", (at >= 0 ? href.slice(0, at) : "") + "?" + params.toString());
+    });
+    var hidden = document.getElementById("teemad-filtri-q");
+    if (hidden) {
+      hidden.value = word;
+    }
+  }
+
+  document.addEventListener("input", function (event) {
+    if (event.target && event.target.id === "teemad-otsing") {
+      carryRegisterWord(event.target);
+    }
+  });
+
+  /* What is under the pointer stays under the pointer (QA-03 / F-10).
+
+     A block that fills in by itself a moment after somebody typed — `Sarnased
+     teemad`'s cards (~600 px of them), a date's weekend sentence — pushed
+     everything below it down, and the click already on its way to a field
+     further down landed on whatever had moved there: a stage chip, «Seo
+     olemasoleva teemaga», «Testandmed». The block keeps its place in the form
+     and nothing is hidden or collapsed; when it grows or shrinks while the
+     pointer (or, without a pointer, the focused field) is below it, the page
+     scrolls by the same amount in the same frame, so the content below stays
+     where it was on the screen and the block opens upward, above the reader's
+     attention. A pointer above the block — still in the title — needs nothing:
+     what moves is not under it. The browser's own scroll anchoring does this
+     only for a change entirely above the viewport.
+
+     **The pointer decides only when it moved after the last keystroke.**
+     Somebody still typing the title with the mouse resting lower down is
+     working in the title: scrolling the page then carried the field being
+     typed into off the screen, and the next keystroke made the browser jump
+     back to it. While typing continues the focused field is what stays still. */
+  var lastPointerY = null;
+  var lastPointerAt = 0;
+  var lastKeyAt = 0;
+  function notePointer(event) {
+    lastPointerY = event.clientY;
+    lastPointerAt = Date.now();
+  }
+  document.addEventListener("pointermove", notePointer, { passive: true });
+  document.addEventListener("pointerdown", notePointer, { passive: true });
+  document.addEventListener(
+    "keydown",
+    function () {
+      lastKeyAt = Date.now();
+    },
+    { passive: true, capture: true },
+  );
+  /* On a tall screen a short page cannot scroll by as much as the block grew
+     (QA-04 closeout, D2: at 1300 px the control still moved 146 of 388 px), so
+     the page first gets that much empty room after its last element. The room
+     is only ever added, never content: the action bar stays last. */
+  var stillRoom = null;
+  function giveScrollRoom(px) {
+    if (!stillRoom) {
+      stillRoom = document.createElement("div");
+      stillRoom.setAttribute("aria-hidden", "true");
+      stillRoom.setAttribute("data-scroll-room", "");
+      stillRoom.style.height = "0px";
+      document.body.appendChild(stillRoom);
+    }
+    stillRoom.style.height = parseFloat(stillRoom.style.height) + Math.ceil(px) + "px";
+  }
+  var stillHeights = new WeakMap();
+  var stillObserver =
+    typeof window.ResizeObserver === "function"
+      ? new window.ResizeObserver(function (entries) {
+          entries.forEach(function (entry) {
+            var element = entry.target;
+            var before = stillHeights.get(element);
+            var now = element.getBoundingClientRect();
+            stillHeights.set(element, now.height);
+            if (before === undefined || before === now.height || !element.isConnected) {
+              return;
+            }
+            var below = false;
+            if (lastPointerY !== null && lastPointerAt >= lastKeyAt) {
+              below = lastPointerY > now.top;
+            } else if (document.activeElement && document.activeElement !== document.body) {
+              below = !!(
+                element.compareDocumentPosition(document.activeElement) &
+                Node.DOCUMENT_POSITION_FOLLOWING
+              ) && !element.contains(document.activeElement);
+            }
+            if (below) {
+              var grow = now.height - before;
+              var room =
+                document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
+              if (grow > room) {
+                giveScrollRoom(grow - room);
+              }
+              window.scrollBy(0, grow);
+            }
+          });
+        })
+      : null;
+
+  function keepStillBelow(element, initialHeight) {
+    if (!stillObserver || !element || stillHeights.has(element)) {
+      return;
+    }
+    stillHeights.set(
+      element,
+      initialHeight === undefined ? element.getBoundingClientRect().height : initialHeight,
+    );
+    stillObserver.observe(element);
+  }
+
+  var similar = document.getElementById("sarnased-teemad");
+  if (similar) {
+    keepStillBelow(similar);
+  }
 })();

@@ -443,7 +443,10 @@ def test_a_date_that_is_not_a_day_is_refused_in_the_panel(client, specialist, no
     assert "curact__toolpanel--shut" not in re.search(
         r'<div class="([^"]*)" id="vaatasin-ule"', body
     ).group(1)
-    assert "Kirjuta kuupäev kujul 7.9.2026." in panel
+    # QA-03 / F-05: a day that does not exist gets the reason; anything else the form.
+    from app.core.dates import impossible_date_message
+
+    assert (impossible_date_message(typed) or "Kirjuta kuupäev kujul 7.9.2026.") in panel
     assert 'id="id_ulevaatus_next_review_date_error"' in panel
     assert 'aria-invalid="true"' in panel
     _nothing_written(normal_matter, action, before)

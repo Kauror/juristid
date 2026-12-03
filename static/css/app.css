@@ -2280,7 +2280,13 @@ th[aria-sort="descending"] .colhead__mark::after {
    left edge. It used to be the last item on the meta line, pushed there with
    `margin-left: auto`, which put a filename and its own heading at opposite
    ends of the row. */
+/* QA-03 / F-14: positioned, so the line clips its own overflow. Its link ends
+   in a visually hidden «avaneb uues aknas» note, absolutely positioned; with no
+   positioned box between it and the page, that note sat at the end of an
+   unclipped 700 px filename and widened Teemad at 375 px to 627–793 px. */
 .submission__file {
+  position: relative;
+  min-width: 0;
   margin: 0;
   font-size: var(--typography-size-meta);
   color: var(--text-body);
@@ -5480,6 +5486,12 @@ a.barchart__row:hover {
    node either way. */
 .intakepanel[data-intake-state="empty"] {
   display: none;
+}
+
+/* …except to say why nothing was staged: a refusal of the only files picked
+   left the panel «empty» and hid the one sentence explaining it (QA01-N3). */
+.intakepanel[data-intake-state="empty"]:has(.intakepanel__state--warn) {
+  display: flex;
 }
 
 .intakepanel {
@@ -12329,6 +12341,25 @@ section:has(.pw-more[open]) tbody.uxextra {
   color: var(--text-muted);
 }
 
+/* QA-04: the recorded commencements above Jõustumine's estimate box. */
+#teema-vaade-wrap .kulgform__records {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--typography-size-meta-sm);
+}
+
+#teema-vaade-wrap .kulgform__estimate {
+  display: block;
+  font-size: var(--typography-size-meta-sm);
+  color: var(--text-muted);
+}
+#teema-vaade-wrap .kulgform__estimate small {
+  display: block;
+  font-size: inherit;
+}
+
 /* A disabled phase chip. Dimmed and not pressable, and deliberately still
  * carrying its tick: the phase *is* shown, which is the thing the control
  * states. */
@@ -13008,6 +13039,11 @@ section:has(.pw-more[open]) tbody.uxextra {
 #teema-vaade-wrap .tl-tip__source {
   font-size: var(--typography-size-meta-sm);
   color: var(--text-muted);
+}
+
+/* QA-04: a recorded commencement's own Muuda · Tühista, after its source. */
+#teema-vaade-wrap .tl-tip__actions {
+  font-size: var(--typography-size-meta-sm);
 }
 
 /* Muuda's own list of expected commencements and their removal (UX-001). */
@@ -14653,6 +14689,64 @@ section:has(.pw-more[open]) tbody.uxextra {
 
 .uploadqueue__remove {
   flex: none;
+}
+
+/* A queued file over the per-file limit, said on its own row (QA01-N3). */
+.uploadqueue__row--rejected {
+  color: var(--status-danger);
+}
+
+.uploadqueue__reason {
+  flex: none;
+  font-size: var(--typography-size-meta);
+  font-weight: 600;
+}
+
+/* -- Upload limits ---------------------------------------------------------
+ * The guidance under a file control (R28-01) and the refusal ux.js writes
+ * beside it when a selection is past a limit (QA01-N2, QA01-N3). */
+.uploadlimits {
+  margin: var(--spacing-1) 0 0;
+  font-size: var(--typography-size-meta);
+  color: var(--text-muted);
+}
+
+.uploadrefusal {
+  display: grid;
+  gap: var(--spacing-1);
+  margin: var(--spacing-15) 0 0;
+  padding: var(--spacing-15) var(--spacing-2);
+  border: 1px solid var(--status-danger-border);
+  border-radius: var(--radius-sm);
+}
+
+.uploadrefusal__lead {
+  margin: 0;
+  font-weight: 600;
+}
+
+.uploadrefusal__files {
+  display: grid;
+  gap: var(--spacing-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.uploadrefusal__file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.uploadrefusal__name {
+  overflow-wrap: anywhere;
+}
+
+.uploadrefusal__why {
+  font-size: var(--typography-size-meta);
+  font-variant-numeric: tabular-nums;
 }
 
 /* -- A display title, edited only when asked --------------------------------
@@ -18975,4 +19069,82 @@ a.statpanel__note {
   padding-top: 0;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+/* QA-03 / R9-03: what became of a decided step — quiet, beside its date. */
+.uxtl__nextstate {
+  margin-inline-start: 0.4em;
+  padding: 0 0.4em;
+  border: 1px solid var(--border-default);
+  border-radius: 0.6em;
+  font-size: 0.8em;
+  opacity: 0.85;
+  white-space: nowrap;
+}
+/* QA-03 / F-16: a label and its value are one pair. Bare `dt`/`dd` cells
+   flowed into however many columns fitted — three at 800 px, six at 1366 —
+   and with an odd count a label ended one row while its value began the next,
+   under another label. The tracks now come in label+value pairs, so a `dt`
+   always lands in a label track with its `dd` beside it; below 40rem they
+   stack, the value under its label. Grids whose pairs are wrapped in a `div`
+   (`.detailgrid--wrap`) are untouched. */
+.detailgrid:has(> dt) {
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 0.6fr) minmax(12rem, 1fr));
+  align-items: baseline;
+}
+
+.detailgrid > dt,
+.detailgrid > dd {
+  min-width: 0;
+}
+
+.detailgrid > dd {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 40rem) {
+  .detailgrid:has(> dt) {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0;
+  }
+
+  .detailgrid:has(> dt) > dd {
+    margin-bottom: var(--spacing-2);
+  }
+}
+
+
+/* QA-03 / R6-04: «Teema sulgemisel lõpetatud järelkontroll» stands outside
+   `.curact`, so it takes the same gutter as the zones above and below it. */
+#teema-vaade-wrap .curact__planned--zone {
+  padding-left: var(--spacing-8);
+  padding-right: var(--spacing-8);
+}
+
+@media (max-width: 720px) {
+  #teema-vaade-wrap .curact__planned--zone {
+    padding-left: var(--layout-gutter);
+    padding-right: var(--layout-gutter);
+  }
+}
+
+/* QA-03 / F-03: «Puudub — teema on suletud» is a settled fact, not a gap. */
+.table__missing--settled {
+  color: var(--text-muted);
+}
+
+/* QA-03 / F-15: the operator's own health line, folded under the Estonian one. */
+.techdetail {
+  margin-top: var(--spacing-1);
+  font-size: var(--typography-size-meta);
+  color: var(--text-muted);
+}
+
+.techdetail summary {
+  cursor: pointer;
+}
+
+/* QA-03 / F-09, F-13: how many of a count are TEST records — said quietly. */
+.countnote {
+  color: var(--text-muted);
 }

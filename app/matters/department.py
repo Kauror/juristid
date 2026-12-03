@@ -41,18 +41,22 @@ failure this discipline exists to prevent (master specification 18.9).
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Any
 
+from django.db.models import Count, Q
 from django.utils import timezone
 
+from app.accounts.selectors import department_workers
 from app.matters import calendar as work_calendar
 from app.matters import department_dashboard as dd
 from app.matters import overview as ov
 from app.matters import work_items as wi
 from app.matters.department_changes import changes_url
+from app.matters.models import MatterDataClass
 from app.reporting import opinions
 from app.workflow.consistency import CurrentStep, steps_already_recorded
 
@@ -75,6 +79,8 @@ class Department:
     #: computed, not that they were computed and withheld.
     is_head: bool = False
     open_matters: int = 0
+    #: Of `open_matters`, those classified TEST (QA-03 / F-09): counted, marked, said.
+    open_test_matters: int = 0
     seis: list[dd.SeisFigure] = field(default_factory=list)
 
     # Kogu osakond
@@ -207,6 +213,9 @@ def build_department(
     facts = opinions.opinion_facts(viewer)
 
     page.seis = dd.seis_figures(viewer, today, items=items, facts=facts)
+    # One read of the department's workers for every block that names a colleague (QA-04):
+    # the table, Tehtud and the calendar call each person the same, for one query.
+    workers = functools.cache(lambda: tuple(department_workers()))
 
     if calendar_query_for is not None:
         # Department-wide in both scopes, and over the page's own `items`: the
@@ -218,6 +227,7 @@ def build_department(
             today=today,
             query_for=calendar_query_for,
             items=items,
+            workers=workers,
         )
 
     if scope == ov.SCOPE_AREAS:
@@ -242,7 +252,14 @@ def build_department(
     # `visible_to`: `wi.open_matters` and `dashboard.active_matters` are the
     # same open-FULL population, and resolving a scope costs a break-glass
     # lookup every time it is asked for (`ov.Populations`).
-    page.open_matters = people.open_matters.count()
+    # QA-03 / F-09: the workload keeps a TEST Teema — it is work somebody holds
+    # on the page — and says how many of the open ones are test records. Both
+    # numbers in the one read the count always cost (the page's query budget).
+    counts = people.open_matters.aggregate(
+        total=Count("pk"), test=Count("pk", filter=Q(data_class=MatterDataClass.TEST))
+    )
+    page.open_matters = counts["total"]
+    page.open_test_matters = counts["test"]
 
     # The total counted before the list is capped (audit r99 DATA-06): the
     # heading's «N rida» is every row, the list the first sixty of them.
@@ -284,11 +301,11 @@ def build_department(
         # Built only here. A specialist's request never reaches these two, so
         # the manager-only populations are not read at all rather than read and
         # withheld by a template condition (brief §4, §41).
-        page.team = dd.team_rows(viewer, today, items=items, facts=facts)
+        page.team = dd.team_rows(viewer, today, items=items, facts=facts, workers=workers)
         page.previous_week_label = dd.short_range(*dd.previous_week(today))
         period = dd.period_from(params, today)
         kind = dd.kind_from(params)
-        page.digest = dd.build_digest(viewer, period, kind, facts=facts)
+        page.digest = dd.build_digest(viewer, period, kind, facts=facts, workers=workers)
         page.periods = dd.period_options(period, kind)
         page.changes_url = changes_url(period)
         # «Selle nädala ülevaade» (r97) is not built here any more (r100, owner's

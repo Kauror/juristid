@@ -614,12 +614,17 @@ def test_a_year_with_nothing_sent_says_so(client, specialist, seeded):
 
 
 @pytest.mark.parametrize(("name", "expected"), [("Mari", 2), ("Jaan", 1)])
-def test_choosing_a_lawyer_narrows_the_figure(name, expected, client, specialist, seeded):
+def test_choosing_a_lawyer_narrows_the_figure(
+    name, expected, client, specialist, seeded, mari, jaan
+):
+    """An older first-name link still narrows to the one person it names (QA-02, QA01-N1)."""
     client.force_login(specialist)
 
     response = client.get(reverse("reporting:dashboard"), {"jurist": name})
 
-    assert response.context["jurist"] == name
+    person = {"Mari": mari, "Jaan": jaan}[name]
+    assert response.context["jurist"] == f"u:{person.pk}"
+    assert response.context["jurist_label"] == name
     assert response.context["summary"].sent == expected
     assert _tile(response.content.decode(), "Välja saadetud arvamused") == str(expected)
     assert [row.owner for row in response.context["summary"].owners] == [name]
@@ -675,7 +680,7 @@ def test_the_trend_range_decides_the_years_drawn(trend, span, years, client, spe
     assert found[0].bars[-1].year == 2026 and found[0].bars[-1].partial
 
 
-def test_the_page_links_its_figure_to_the_opinions_it_counted(client, specialist, seeded):
+def test_the_page_links_its_figure_to_the_opinions_it_counted(client, specialist, seeded, jaan):
     client.force_login(specialist)
 
     default = client.get(reverse("reporting:dashboard"))
@@ -685,7 +690,7 @@ def test_the_page_links_its_figure_to_the_opinions_it_counted(client, specialist
 
     assert default.context["rows_url"] == reverse("reporting:opinion_rows")
     assert narrowed.context["rows_url"] == (
-        reverse("reporting:opinion_rows") + "?periood=aasta&aasta=2024&jurist=Jaan"
+        reverse("reporting:opinion_rows") + f"?periood=aasta&aasta=2024&jurist=u%3A{jaan.pk}"
     )
 
 
@@ -781,7 +786,7 @@ def test_the_list_names_each_opinions_day_deadline_and_lawyer(client, specialist
     assert body.count('class="statrows__late"') == 1
 
 
-def test_the_list_links_back_to_the_page_it_came_from(client, specialist, seeded):
+def test_the_list_links_back_to_the_page_it_came_from(client, specialist, seeded, jaan):
     client.force_login(specialist)
 
     response = client.get(
@@ -789,7 +794,7 @@ def test_the_list_links_back_to_the_page_it_came_from(client, specialist, seeded
     )
 
     assert response.context["back_url"] == (
-        reverse("reporting:dashboard") + "?periood=aasta&aasta=2024&jurist=Jaan"
+        reverse("reporting:dashboard") + f"?periood=aasta&aasta=2024&jurist=u%3A{jaan.pk}"
     )
 
 

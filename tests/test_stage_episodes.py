@@ -403,7 +403,7 @@ def test_a_period_heading_prints_only_what_is_known(specialist):
     episode = _current(matter)
 
     episode.started_at = dt.datetime(2026, 5, 4, 12, tzinfo=tallinn)
-    assert period_label(episode) == "alates 5.26"
+    assert period_label(episode) == "märgitud alates 5.26"
     episode.is_current = False
     episode.ended_at = dt.datetime(2026, 10, 2, 12, tzinfo=tallinn)
     assert period_label(episode) == "5.26–10.26"

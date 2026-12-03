@@ -110,7 +110,7 @@ here and everything older comes from `timeline_page` when somebody asks for it.
               <span class="kaikstage__caret" aria-hidden="true"></span>
               <span class="kaikstage__stage">{{ group.label }}</span>
               {% if group.repeat > 1 %}<span class="kaikstage__repeat">{{ group.repeat }}. kord</span>{% endif %}
-              {% if group.period %}<span class="kaikstage__period">{{ group.period }}</span>{% endif %}
+              {% if group.period %}<span class="kaikstage__period" title="Millal see hetkeseis Juristides märgiti. Menetluse enda kuupäevad on menetluse kulus.">{{ group.period }}</span><span class="visually-hidden"> (Juristides märgitud aeg, mitte menetluse kuupäev)</span>{% endif %}
               {% if group.is_current %}<span class="visually-hidden">(praegune hetkeseis)</span>{% endif %}
               <span class="kaikstage__count">{{ group.items|length|counted:"kirje,kirjet" }}{% if group.partial %}+{% endif %}</span>
             </summary>

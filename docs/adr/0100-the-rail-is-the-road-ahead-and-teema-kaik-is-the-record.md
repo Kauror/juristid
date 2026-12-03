@@ -397,3 +397,61 @@ What does not change:
   the 2026-09-27 amendment): a date later than the closure puts `Lõpetatud`
   before that node.
 * An ARCHIVE row with no `closed_at` still draws no closure (no invented day).
+
+## Amendment, 2026-12-02 (QA-04, R10-02/03/04, R4-11/12, R14-01) — record and estimate side by side
+
+* **A recorded fact dates its phase node** (docs/adr/0099 §4, «the fact
+  wins»). `_fold_into_phase` used to keep a roadmap date the node already had
+  and only list the fact, so the node was *placed* on the hidden estimate while
+  it *showed* the record — read in UAT as the estimate being overwritten. The
+  earliest folded fact now places, dates and fills the node.
+* **The estimate is not concealed.** A roadmap date the record displaced is
+  kept on the node (`RailStep.roadmap_estimate`) and, unless a record states the
+  same period at the same precision, reads as its own line «eeldatav …» with a popover saying it is
+  not a commencement record.
+* **A recorded commencement is corrected where it is read.** Each local,
+  active `MatterEffectiveDate` on the rail's popover links to its existing
+  editor and cancellation (`intelligence:edit_effective_date` /
+  `cancel_effective_date`), at its own precision; a Lovable-owned record says
+  where it is corrected and offers neither. The rail's `Jõustumine` node carries
+  `id="joustumine"`, the anchor Minu jõustumised, the calendars, the reminders
+  and the editor's redirect already pointed at.
+* **`Muuda kulgu` says which is which.** It lists the phase's records with
+  their precision and «Muuda kirjet»; the date box beside them is labelled
+  «Eeldatav jõustumine» (see the review closeout below). A roadmap period reads «Eeldatav: …», no longer
+  «Kirjas: …».
+* **A commencement ahead reads in `Teema käik`** as an `ahead` row («Jõustub»,
+  `Eesolev`), as `Oluline tähtaeg` has since QA-001 — never a deadline.
+* **A roadmap-only `Jõustumine` is an estimate on the lists** (R14-01): the
+  Minu asjad and Osakond calendars and Minu jõustumised («Eeldatavad
+  jõustumised») show it beside the `Oluline tähtaeg` commencement estimates,
+  only where no active dated record dates the phase. Reminders, statistics and
+  the Teemad commencement filter read records only, unchanged.
+
+Nothing is converted, collapsed or inferred: no writer of one store writes
+another, and there is no migration.
+
+**Review closeout (owner decisions, same day):**
+
+* **Jõustumine only.** The displacement of a roadmap date by a recorded fact,
+  the «eeldatav» line and the estimate comparison apply to the `Jõustumine`
+  phase. `Ülevõtmise tähtaeg` folds as before: its roadmap date keeps dating the
+  node and the recorded deadline is listed beneath it.
+* **Same period at the same precision, not overlap.** The estimate is hidden
+  beside a record only when both state the same day, month, quarter or year
+  (compared as written, `format_at_precision`). «III kvartal 2027» beside a
+  recorded 1.8.2027 says something different and stays visible.
+* **Visibility.** The roadmap rows and the records that suppress them on the
+  lists are both read through their `visible_to(user)`: a record a viewer
+  cannot read never hides an estimate from them (no inference from absence).
+* **B2 confirmed:** a visible formal dated commencement takes precedence over
+  the roadmap estimate on Minu jõustumised and the calendars; a differing
+  estimate stays on the rail and in `Muuda kulgu`; separately recorded planned
+  and estimated commencements (`Oluline tähtaeg` kinds) are always kept; no
+  estimate ever becomes a record.
+* **B3 confirmed:** the «Jõustub … Eesolev» rows stay — information, never an
+  activity, a deadline or work.
+* **Wording (B5):** in `Muuda kulgu` the protected-phase reason on
+  `Jõustumine` is «jõustumise kirje on olemas» and the box is «Eeldatav
+  jõustumine — menetluse kulu hinnang, mitte jõustumise kirje».
+

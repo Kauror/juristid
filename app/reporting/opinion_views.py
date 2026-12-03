@@ -86,15 +86,41 @@ def _url(name: str, **params: str) -> str:
     return reverse(name) + (f"?{query}" if query else "")
 
 
-def _load(request: HttpRequest) -> tuple[list[Any], dict[Any, Any], dict[Any, date], list[str]]:
-    """The reader's facts, narrowed to one lawyer when the URL names one."""
+@dataclass(frozen=True)
+class Loaded:
+    """The reader's facts, narrowed to one person when the URL names exactly one."""
+
+    facts: list[Any]
+    known: dict[Any, Any]
+    deadlines: dict[Any, date]
+    #: Every person the figures can count for, as ``(owner key, label)``.
+    owners: list[tuple[str, str]]
+    #: The owner key the URL resolved to, "" for everybody (QA01-N1).
+    jurist: str
+    jurist_label: str
+    #: Why a name in the URL was not followed ("" when it was, or none was given).
+    jurist_notice: str
+
+
+def _load(request: HttpRequest) -> Loaded:
+    """The reader's facts, narrowed to one person — by owner key, never by first name."""
     known = opinions.matter_facts(request.user)
-    owners = sorted({matter.owner for matter in known.values()}, key=str.casefold)
-    chosen = str(request.GET.get("jurist", "") or "")
-    if chosen in owners:
-        known = {key: matter for key, matter in known.items() if matter.owner == chosen}
+    owners = opinions.owner_choices(known.values())
+    jurist, label, notice = opinions.resolve_jurist(
+        str(request.GET.get("jurist", "") or ""), known.values()
+    )
+    if jurist:
+        known = {key: matter for key, matter in known.items() if matter.owner_key == jurist}
     facts = opinions.opinion_facts(request.user, known)
-    return facts, known, opinions.matter_deadlines(request.user, known), owners
+    return Loaded(
+        facts=facts,
+        known=known,
+        deadlines=opinions.matter_deadlines(request.user, known),
+        owners=owners,
+        jurist=jurist,
+        jurist_label=label,
+        jurist_notice=notice,
+    )
 
 
 @dataclass(frozen=True)
@@ -107,8 +133,11 @@ class Figures:
 
     today: date
     period: stats.Period
+    #: The owner key the URL names ("" for everybody) and its label (QA01-N1).
     jurist: str
-    owners: list[str]
+    jurist_label: str
+    jurist_notice: str
+    owners: list[tuple[str, str]]
     trend_key: str
     first_year: int
     last_year: int
@@ -142,10 +171,9 @@ def figures(request: HttpRequest) -> Figures:
     """The page's results for this request: the reader's Teemad, the URL's period and lawyer."""
     today = timezone.localdate()
     period = stats.parse_period(request.GET, today)
-    facts, known, deadlines, owners = _load(request)
+    loaded = _load(request)
+    facts, known, deadlines = loaded.facts, loaded.known, loaded.deadlines
     matters = list(known.values())
-    jurist = str(request.GET.get("jurist", "") or "")
-    jurist = jurist if jurist in owners else ""
     trend_key = str(request.GET.get("trend", "") or "")
     trend_key = trend_key if trend_key in TREND_SPANS else DEFAULT_TREND
     last_year = today.year
@@ -160,8 +188,10 @@ def figures(request: HttpRequest) -> Figures:
     return Figures(
         today=today,
         period=period,
-        jurist=jurist,
-        owners=owners,
+        jurist=loaded.jurist,
+        jurist_label=loaded.jurist_label,
+        jurist_notice=loaded.jurist_notice,
+        owners=loaded.owners,
         trend_key=trend_key,
         first_year=first_year,
         last_year=last_year,
@@ -181,7 +211,8 @@ def figures(request: HttpRequest) -> Figures:
 
 def panels(found: Figures) -> dict[str, chart_spec.ChartSpec]:
     """Every panel's chart spec, by key, in the page's order (docs/adr/0214 §7)."""
-    period, jurist = found.period, found.jurist
+    # The charts name the person; the URL carries the key.
+    period, jurist = found.period, found.jurist_label
     specs = [
         chart_spec.monthly(found.bars, found.bar_owners, period, jurist, sent=found.summary.sent),
         chart_spec.flow(found.flow, period, jurist),
@@ -270,9 +301,7 @@ def dashboard(request: HttpRequest) -> HttpResponse:
             "chart_query": chart_query(found),
             "chart_stems": {key: _file_name(spec, found, "")[:-1] for key, spec in specs.items()},
             "rows_url": rows_url(),
-            "owner_rows": [
-                {"row": row, "url": rows_url(jurist=row.owner)} for row in summary.owners
-            ],
+            "owner_rows": [{"row": row, "url": rows_url(jurist=row.key)} for row in summary.owners],
             "bars": [
                 {
                     "bar": bar,
@@ -344,18 +373,20 @@ def dashboard(request: HttpRequest) -> HttpResponse:
             ],
             "jurist_links": [
                 {
-                    "label": owner or "Kõik juristid",
-                    "active": jurist == owner,
+                    "label": label,
+                    "active": jurist == key,
                     "url": _url(
                         "reporting:dashboard",
                         **_period_query(period),
-                        jurist=owner,
+                        jurist=key,
                         **trend_carried,
                     ),
                 }
-                for owner in ["", *found.owners]
+                for key, label in [("", "Kõik juristid"), *found.owners]
             ],
             "jurist": jurist,
+            "jurist_label": found.jurist_label,
+            "jurist_notice": found.jurist_notice,
             "trend_links": [
                 {
                     "label": label,
@@ -471,9 +502,8 @@ def opinion_rows(request: HttpRequest) -> HttpResponse:
 
     today = timezone.localdate()
     period = stats.parse_period(request.GET, today)
-    facts, _known, _deadlines, owners = _load(request)
-    jurist = str(request.GET.get("jurist", "") or "")
-    jurist = jurist if jurist in owners else ""
+    loaded = _load(request)
+    facts, _known, jurist = loaded.facts, loaded.known, loaded.jurist
     kinds = {m.instrument_key: m.instrument for m in _known.values() if m.instrument_key}
     liik = str(request.GET.get("liik", "") or "")
     liik = liik if liik in kinds else ""
@@ -540,6 +570,8 @@ def opinion_rows(request: HttpRequest) -> HttpResponse:
             "period": period,
             "period_refusal": stats.period_refusal(request.GET, today),
             "jurist": jurist,
+            "jurist_label": loaded.jurist_label,
+            "jurist_notice": loaded.jurist_notice,
             "liik": kinds.get(liik, "") or areas.get(valdkond, "") or senders.get(saatja, ""),
             "rows": rows,
             # How many the list holds: what every count that links here counted.

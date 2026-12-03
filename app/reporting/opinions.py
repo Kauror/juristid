@@ -101,6 +101,24 @@ class MatterFacts:
     senders: tuple[tuple[str, str], ...] = ()
     #: The current owner's id, for counts per person (Osakond, Minu asjad).
     owner_id: Any = None
+    #: Who a per-lawyer figure counts this Teema for, as a stable key (QA-02,
+    #: QA01-N1): ``u:<user id>`` for an owner account — the same person after a
+    #: rename or once switched off; ``n:<name>`` for an unresolved former owner's
+    #: name, never matched to an account; :data:`NO_OWNER_KEY` for neither.
+    #: `owner` is only its label, distinct within the population it was read with.
+    owner_key: str = ""
+    #: The owner's full name now (or the former owner's recorded name): what an
+    #: older name-based link is matched against, never what is counted.
+    owner_name: str = ""
+
+    @property
+    def person(self) -> str:
+        """The key a per-lawyer figure counts by: `owner_key`, else the label.
+
+        Facts read by :func:`matter_facts` always carry a key; the label is the
+        fallback only for facts built by hand, where it is all there is.
+        """
+        return self.owner_key or f"label:{self.owner}"
 
 
 @dataclass(frozen=True)
@@ -171,10 +189,62 @@ class OpinionFact:
         return (self.deadline - self.matter.received).days
 
 
-def _owner_label(owner: Any, former: str) -> str:
-    if owner is not None:
-        return str(owner.get_short_name() or owner.display_name or NO_OWNER)
-    return (former or "").split()[0] if (former or "").strip() else NO_OWNER
+#: The key of a Teema with neither an owner nor a recorded former owner.
+NO_OWNER_KEY = "maaramata"
+#: What an unresolved former owner's name is marked with when an account is
+#: called exactly the same: the name is never taken to be that account.
+FORMER_MARK = "varasem vastutaja"
+
+
+def _owner_key(owner_id: Any, former: str) -> str:
+    if owner_id is not None:
+        return f"u:{owner_id}"
+    name = " ".join((former or "").split())
+    return f"n:{name.casefold()}" if name else NO_OWNER_KEY
+
+
+def _owner_labels(matters: list[Any]) -> dict[str, str]:
+    """A label per owner key, telling every person in ``matters`` apart (QA01-N1).
+
+    Statistika used to count by first name, so two Sandras were one row and one
+    drill-down. Accounts are named by `app.accounts.naming` within this
+    population — first name, then full name, then account — and an unresolved
+    former owner's name by its first word, or in full when that is shared with
+    anybody else here; a former name spelled exactly like an account's label is
+    marked as such. Two keys never share a label.
+    """
+    from app.accounts.naming import disambiguated_names
+
+    formers: dict[str, str] = {}
+    for m in matters:
+        if m.owner_id is None and (m.former_owner_name or "").strip():
+            formers.setdefault(
+                _owner_key(None, m.former_owner_name), " ".join(m.former_owner_name.split())
+            )
+    former_firsts = {name.split()[0].casefold() for name in formers.values()}
+    users = {m.owner_id: m.owner for m in matters if m.owner_id is not None}
+    by_id = disambiguated_names(users.values())
+    # An account whose first name a former owner's name also starts with is
+    # named in full, so «Sandra» never stands beside «Sandra Lovable».
+    shared = [users[pk] for pk, label in by_id.items() if label.casefold() in former_firsts]
+    by_id.update(disambiguated_names(shared, start_full=True) if shared else {})
+    labels = {f"u:{pk}": label for pk, label in by_id.items()}
+    taken = set(labels.values())
+    firsts: dict[str, int] = {}
+    for name in formers.values():
+        firsts[name.split()[0].casefold()] = firsts.get(name.split()[0].casefold(), 0) + 1
+    taken_first = {label.split()[0].casefold() for label in taken}
+    for key, name in sorted(formers.items()):
+        first = name.split()[0]
+        label = first
+        if firsts[first.casefold()] > 1 or first.casefold() in taken_first:
+            label = name
+        if label in taken:
+            label = f"{name} ({FORMER_MARK})"
+        labels[key] = label
+        taken.add(label)
+    labels.setdefault(NO_OWNER_KEY, NO_OWNER)
+    return labels
 
 
 def matter_facts(user: Any, only: Any = None) -> dict[Any, MatterFacts]:
@@ -205,8 +275,10 @@ def matter_facts(user: Any, only: Any = None) -> dict[Any, MatterFacts]:
             "former_owner_name",
             "owner_id",
             "owner__display_name",
+            "owner__upn",
         )
     )
+    owner_labels = _owner_labels(matters)
     instruments: dict[Any, list[tuple[str, str]]] = {}
     through = Matter.legal_instruments.through
     for matter_id, key, label in through.objects.filter(
@@ -234,7 +306,7 @@ def matter_facts(user: Any, only: Any = None) -> dict[Any, MatterFacts]:
             title=m.title,
             year=m.reference_year or m.native_reference_year,
             received=m.received_date,
-            owner=_owner_label(m.owner, m.former_owner_name),
+            owner=owner_labels[_owner_key(m.owner_id, m.former_owner_name)],
             is_eu=any(key in EU_INSTRUMENT_KEYS for key, _ in own),
             koda_initiative=m.track == Track.KODA_INITIATIVE,
             instrument=own[0][1] if len(own) == 1 else ("Mitu liiki" if own else "Määramata"),
@@ -242,8 +314,89 @@ def matter_facts(user: Any, only: Any = None) -> dict[Any, MatterFacts]:
             areas=tuple(sorted(areas.get(m.pk, []))),
             senders=tuple(sorted(senders.get(m.pk, []))),
             owner_id=m.owner_id,
+            owner_key=_owner_key(m.owner_id, m.former_owner_name),
+            owner_name=(
+                (m.owner.display_name or m.owner.upn)
+                if m.owner is not None
+                else " ".join((m.former_owner_name or "").split())
+            ),
         )
     return facts
+
+
+def owner_choices(matters: Any) -> list[tuple[str, str]]:
+    """Every person a per-lawyer figure can count for, as ``(key, label)`` by label."""
+    found = {m.owner_key: m.owner for m in matters}
+    return sorted(found.items(), key=lambda item: (item[1].casefold(), item[0]))
+
+
+def _absent_key_label(value: str) -> str:
+    """The label of a well-formed owner key nobody in this population carries, or ""."""
+    import uuid
+
+    from app.accounts.models import User
+
+    if value == NO_OWNER_KEY:
+        return NO_OWNER
+    if value.startswith("n:") and value[2:].strip():
+        return value[2:]
+    if value.startswith("u:"):
+        try:
+            pk = uuid.UUID(value[2:])
+        except ValueError:
+            return ""
+        person = User.objects.filter(pk=pk).only("display_name", "upn").first()
+        return (person.display_name or person.upn) if person is not None else ""
+    return ""
+
+
+def resolve_jurist(value: str, matters: Any) -> tuple[str, str, str]:
+    """``(owner key, label, notice)`` for a Statistika URL's ``jurist``.
+
+    The URL carries the key (`MatterFacts.owner_key`). A key nobody here
+    carries — the person handed every Teema on — is still that person, with
+    nothing to count. A link written before
+    QA-02 carries a name — the first name, «Määramata» or a label — and is
+    still honoured when exactly one person here answers to it. When several do
+    («Sandra»), or none (a person since renamed), nobody is guessed: the figures
+    are the department's, and the notice says so (QA01-N1).
+    """
+    value = (value or "").strip()
+    if not value:
+        return "", "", ""
+    choices = dict(owner_choices(matters))
+    if value in choices:
+        return value, choices[value], ""
+    absent = _absent_key_label(value)
+    if absent:
+        return value, absent, ""
+    wanted = value.casefold()
+    names = {m.owner_key: m.owner_name for m in matters}
+    found = sorted(
+        key
+        for key, label in choices.items()
+        if wanted == label.casefold()
+        or wanted == (names.get(key) or "").casefold()
+        or wanted == ((names.get(key) or "").split() or [""])[0].casefold()
+        or (key == NO_OWNER_KEY and wanted == NO_OWNER.casefold())
+    )
+    if len(found) == 1:
+        return found[0], choices[found[0]], ""
+    if found:
+        people = ", ".join(sorted((choices[key] for key in found), key=str.casefold))
+        return (
+            "",
+            "",
+            (
+                f"Lingis olev nimi «{value}» vastab mitmele inimesele ({people}). "
+                "Kedagi ei arvatud: näidatakse kõigi juristide arvamusi; vali jurist ise."
+            ),
+        )
+    return (
+        "",
+        "",
+        (f"Lingis olevat juristi «{value}» siin ei ole. Näidatakse kõigi juristide arvamusi."),
+    )
 
 
 def opinion_facts(user: Any, matters: dict[Any, MatterFacts] | None = None) -> list[OpinionFact]:

@@ -62,6 +62,55 @@ ESTONIAN_DATE_PLACEHOLDER = "pp.kk.aaaa"
 #: ``9/7/2026`` no wiser about why.
 ESTONIAN_DATE_ERROR = "Kirjuta kuupäev kujul 7.9.2026."
 
+#: QA-03 / F-05, R23-01: the month a day did not fit, in the inessive.
+_MONTHS_IN = (
+    "jaanuaris",
+    "veebruaris",
+    "märtsis",
+    "aprillis",
+    "mais",
+    "juunis",
+    "juulis",
+    "augustis",
+    "septembris",
+    "oktoobris",
+    "novembris",
+    "detsembris",
+)
+
+
+def impossible_date_message(value: str | None) -> str | None:
+    """Why a date written in the right form is still not a day, or None.
+
+    «31.11.2026» is already «kujul 7.9.2026»; telling its writer to type it that
+    way sends them to retype the same thing. A day past the month's end names
+    the month's length («novembris on 30 päeva»), 29.2 of a common year says the
+    year is not a leap year, and a month past 12 says so. Anything not in the
+    form at all is None: the format message is the right one for that.
+    """
+    stripped = (value or "").strip()
+    dotted = _DOTTED.match(stripped)
+    iso = _ISO.match(stripped)
+    if dotted:
+        day, month, year = (int(part) for part in dotted.groups())
+        if len(dotted.group(3)) == 2:
+            year += _CENTURY
+    elif iso:
+        year, month, day = (int(part) for part in iso.groups())
+    else:
+        return None
+    if not 1 <= month <= 12:
+        return f"Kuud {month} ei ole: kuu on 1–12."
+    import calendar
+
+    length = calendar.monthrange(year, month)[1]
+    if 1 <= day <= length:
+        return None
+    if month == 2 and day == 29:
+        return f"{year}. aasta ei ole liigaasta: veebruaris on 28 päeva."
+    return f"Sellist kuupäeva ei ole: {_MONTHS_IN[month - 1]} on {length} päeva."
+
+
 #: `7.9.2026`, `07.09.2026`, `7.9.26`. Anchored, so `7.9.2026x` is refused
 #: rather than silently truncated.
 _DOTTED = re.compile(r"^(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})$")

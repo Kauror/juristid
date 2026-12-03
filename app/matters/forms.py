@@ -2428,7 +2428,12 @@ def matter_edit_conflict_changes(
         if _comparable(mine) == _comparable(theirs):
             continue
         render = names.get(field, _display_scalar)
-        changes.append({"label": label, "current": render(theirs), "submitted": render(mine)})
+        shown_theirs, shown_mine = render(theirs), render(mine)
+        # QA-03 / R6-02: two values a reader cannot tell apart are not a
+        # difference to decide — «Keskkond» against «Keskkond» was listed.
+        if shown_theirs == shown_mine:
+            continue
+        changes.append({"label": label, "current": shown_theirs, "submitted": shown_mine})
     return changes
 
 
@@ -2436,8 +2441,14 @@ def _comparable(value: Any) -> Any:
     """One shape for «the same answer», across a pk, a model and a list of them."""
     if value is None or value == "" or value is False:
         return None
-    if isinstance(value, (list, tuple, set)):
-        return frozenset(str(getattr(item, "pk", item)) for item in value)
+    # A cleaned multiple choice is a QuerySet, not a list (QA-03 / R6-02): it
+    # compared as its repr and every unchanged Valdkond read as changed.
+    if isinstance(value, (list, tuple, set)) or hasattr(value, "model"):
+        found = frozenset(str(getattr(item, "pk", item)) for item in value)
+        return found or None
+    if isinstance(value, str):
+        text = value.replace("\r\n", "\n").strip()
+        return text or None
     return str(getattr(value, "pk", value))
 
 
@@ -6901,9 +6912,14 @@ class TimelineStepsForm(forms.Form):
         added: Any = None,
         positions: Any = None,
         placed_after: Any = None,
+        records: Any = None,
         **kwargs: Any,
     ) -> None:
         kwargs.setdefault("auto_id", "id_kulg_%s")
+        #: QA-04: the recorded facts that date a phase, per phase key, as dicts
+        #: ``{"display", "description", "edit_url"}`` — shown beside the phase's
+        #: own date box so the panel says which of the two a person is editing.
+        self.records = dict(records or {})
         if revision:
             kwargs.setdefault("initial", {})
             kwargs["initial"] = {**kwargs["initial"], "revision": revision}
@@ -7085,12 +7101,20 @@ class TimelineStepsForm(forms.Form):
     #: Why a phase cannot be taken off this file's rail, in the panel's words.
     CURRENT_PHASE_REASON = "praegune etapp"
     ANCHORED_PHASE_REASON = "kirjas olev kuupäev"
+    #: The same reason on `Jõustumine`, where the anchor is a commencement record
+    #: and the box below is the roadmap's estimate (QA-04 review, B5): «kirjas
+    #: olev kuupäev» right above «Eeldatav jõustumine» read as two dates for one box.
+    ANCHORED_COMMENCEMENT_REASON = "jõustumise kirje on olemas"
 
     def _protection(self, key: str) -> str:
         """Why this phase may not be removed, or "" when it may."""
+        from app.matters.process_phases import PHASE_JOUSTUMINE
+
         if key and key == self.current_phase:
             return self.CURRENT_PHASE_REASON
         if key in self.anchored:
+            if key == PHASE_JOUSTUMINE:
+                return self.ANCHORED_COMMENCEMENT_REASON
             return self.ANCHORED_PHASE_REASON
         return ""
 
@@ -7110,6 +7134,10 @@ class TimelineStepsForm(forms.Form):
                     # A period set on the rail, in its own words — the box
                     # beside it can only show the period's first day.
                     "period": self._period_note(key),
+                    # QA-04 (R4-11, R4-12): what is recorded for this phase. The
+                    # box beside them is the roadmap's estimate and nothing else;
+                    # a record is corrected in its own editor, at its precision.
+                    "records": self.records.get(key, ()),
                 }
             )
         return drawn
@@ -7252,9 +7280,10 @@ class TimelineStepsForm(forms.Form):
     def steps(self) -> list[tuple[str, bool, Any, str]]:
         """The cleaned answers, as `set_timeline_steps` takes them.
 
-        A phase dated by a record carries no date here — the service is handed
-        `None`, which is what stops a save writing an expectation over a day the
-        file already proved.
+        A phase dated by a record still takes the box's date: it is the
+        roadmap's *estimate* (`MatterTimelineStep`), never the record, and the
+        panel says so beside it (QA-04). The record is corrected in its own
+        editor; nothing here writes or hides it.
         """
 
         answers: list[tuple[str, bool, Any, str]] = []
@@ -7799,7 +7828,34 @@ class EntryEditForm(forms.Form):
         return require_written_body(self.cleaned_data.get("body"), "Sissekanne vajab sisu.")
 
 
-class OtherEntryEditForm(EntryEditForm):
+class DatedEntryEditForm(EntryEditForm):
+    """`Muuda` on an entry dated by the day a person stated — `Kohtumine /
+    arutelu` and `Muu`: its wording **and the day it happened** (QA-04, R4-01).
+
+    The day was not correctable, and a meeting saved on the wrong day had to be
+    removed and entered again (docs/adr/0097, amendment of 2026-10-17, point 4).
+    It is now a correction like a corrected word: `edit_entry` keeps the earlier
+    day in the revision. The box opens on the stored day; an emptied box is
+    refused rather than read as «unknown» — the entry happened on some day.
+    """
+
+    occurred_on = EstonianDateField(
+        label="Toimumise kuupäev", required=False, widget=EstonianDateInput()
+    )
+
+    def clean_occurred_on(self) -> Any:
+        # A post without the box at all — a form opened before this release, or
+        # a client that only corrects the wording — leaves the day as it is.
+        # A box that was there and emptied is refused.
+        if self.prefix is None and "occurred_on" not in self.data:
+            return None
+        value = self.cleaned_data.get("occurred_on")
+        if value is None:
+            raise forms.ValidationError("Sisesta toimumise kuupäev.")
+        return value
+
+
+class OtherEntryEditForm(DatedEntryEditForm):
     """`Muuda` on a `+ Lisa · Muu` entry: its description **and its link**.
 
     The link is part of what such an entry says — it is the material the entry

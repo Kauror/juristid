@@ -598,3 +598,34 @@
 .mycal__periodwhat {
   color: var(--text-muted);
 }
+
+/* QA-04 (R14-01): expected commencements, apart from the recorded ones. */
+.mydates__estimatenote {
+  margin: 0 0 var(--spacing-2);
+  font-size: var(--typography-size-meta-sm);
+  color: var(--text-muted);
+}
+
+.mydates__estimates {
+  display: grid;
+  gap: var(--spacing-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mydates__estimates > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--spacing-2);
+}
+
+.mydates__estimates > li.is-past {
+  color: var(--text-muted);
+}
+
+.mydates__owned {
+  font-size: var(--typography-size-meta-sm);
+  color: var(--text-muted);
+}

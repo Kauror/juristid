@@ -606,6 +606,10 @@ CHRONOLOGY_RUN_DAY = (
     '.uxtl__ms:has(.uxtl__mswhat:text-is("Arvamus välja")) .uxtl__msdate',
 )
 
+#: QA-03 / F-04: an imported record's creation row says «Imporditud registrist»
+#: instead of «Teema loodud» — the same run-day import date, under its own name.
+IMPORTED_RUN_DAY = '.uxtl__ms:has(.uxtl__mswhat:text-is("Imporditud registrist")) .uxtl__msdate'
+
 #: The open Matter's one exact *future* date, which the run's clock stamps too.
 #: `seed_e2e_data` adds «Eelnõu eeldatav kooskõlastusring» at today + 45 days,
 #: and the chronology prints it. (The process strip did too, until
@@ -669,7 +673,7 @@ CANONICAL_EXPECTED_DAY = "6.11.2026"
 #: the calendar.
 CURRENT_ACTION_DAY: tuple[str, ...] = (".curact__date",)
 
-#: The compact period on a `Teema käik` period heading — «alates 10.26».
+#: The compact period on a `Teema käik` period heading — «märgitud alates 10.26».
 KAIK_PERIOD_LABEL: tuple[str, ...] = (".kaikstage__period",)
 CANONICAL_CURRENT_ACTION_DAY = "31.10.2026"
 _CURRENT_ACTION_HELD = ((CURRENT_ACTION_DAY[0], CANONICAL_CURRENT_ACTION_DAY),)
@@ -752,10 +756,11 @@ NORMALISED_TEXT: tuple[tuple[str, str], ...] = (
     (EVIDENCE_DATE[0], "6.9.2026"),
     # A `Teema käik` period heading (docs/adr/0131 §8). Every seeded Matter
     # begins its period in the seeding transaction, so the heading reads
-    # «alates <the run's month>» — «alates 9.26» is narrower than «alates 10.26»
+    # «märgitud alates <the run's month>» — «9.26» is narrower than «10.26»
     # and every row under it would move on the first of the month. Held at a
-    # value the product really prints for a period begun in October.
-    (KAIK_PERIOD_LABEL[0], "alates 10.26"),
+    # value the product really prints for a period begun in October (QA-04
+    # added «märgitud»: the month Juristid recorded it, not the procedure's).
+    (KAIK_PERIOD_LABEL[0], "märgitud alates 10.26"),
     # «Viimased tegevused» on Minu asjad: «26.10 · Saabus». The date is `j.n`,
     # so «6.10» is narrower than «26.10» and «11.10» narrower than «10.10», and
     # the basis label after it moved with the calendar (2026-11-17, PR #637).
@@ -873,7 +878,7 @@ SCENARIO_NORMALISED_TEXT: dict[str, tuple[tuple[str, str], ...]] = {
     # other two Matters do. Declaring the absent two would fail every capture,
     # which is `REQUIRED_NORMALISATIONS` working rather than a reason to widen
     # the entry.
-    "teema-arhiiv": ((CHRONOLOGY_RUN_DAY[0], CANONICAL_RUN_DAY),),
+    "teema-arhiiv": ((IMPORTED_RUN_DAY, CANONICAL_RUN_DAY),),
     "statistika-3440": STATISTIKA_MONTH_TABLE,
     # Osakond's week figure (`OSAKOND_WEEK_FIGURE`). Scoped to the two dark
     # captures and, through `rules`, `hele-osakond`: the same caption is not on
@@ -973,7 +978,7 @@ REQUIRED_NORMALISATIONS: dict[str, tuple[str, ...]] = {
     "teema-praegune": CURRENT_ACTION_DAY,
     # The archive row draws no process strip and has sent no opinion, so
     # «Teema loodud» is the whole of what it renders from the run's clock.
-    "teema-arhiiv": (CHRONOLOGY_RUN_DAY[0],),
+    "teema-arhiiv": (IMPORTED_RUN_DAY,),
     # The seeded world sends one opinion on `OPEN_TITLE`, so both of these
     # render a `Saadetud <date>` under a filename on every run — and both are
     # the same evidence table, so both carry a `Kuupäev` column whose width is

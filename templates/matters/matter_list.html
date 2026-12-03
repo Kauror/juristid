@@ -150,6 +150,10 @@ localStorage (Stage-2E.1 brief 12).
       An Enter after the live answer asks for the address already shown; that
       push becomes a replace (static/js/app.js, «One address, one place in the
       history»), so it writes no second entry either.
+
+      `hx-sync="this:replace"`: a keystroke aborts the answer still on its way
+      for the previous one, so a slow answer to «pake» can never land after,
+      and overwrite, the answer to «pakend» (QA01-N4).
     {% endcomment %}
     <form class="registersearch" method="get" role="search"
           action="{% url 'matters:matter_list' %}"
@@ -157,6 +161,7 @@ localStorage (Stage-2E.1 brief 12).
           hx-target="#teemad-tulemused"
           hx-swap="outerHTML"
           hx-push-url="true"
+          hx-sync="this:replace"
           hx-trigger="input changed delay:250ms from:#teemad-otsing, submit"
           hx-indicator=".registersearch__spinner">
       <label class="registersearch__field">
@@ -224,7 +229,7 @@ localStorage (Stage-2E.1 brief 12).
         columns as fit (static/css/register-search.css). No fixed widths.
       {% endcomment %}
       <form class="filterform" method="get">
-        <input type="hidden" name="q" value="{{ query }}">
+        {% include "matters/partials/register_filter_query.html" %}
         <input type="hidden" name="olek" value="{{ filters.olek }}">
         {% comment %}
           Not filters, so not controls here — but a narrowing must not throw
@@ -515,16 +520,7 @@ localStorage (Stage-2E.1 brief 12).
     </details>
 
     <div class="filterbar">
-      <nav class="segmented" aria-label="Kirje seis">
-        {% for option in status_options %}
-          <a class="segmented__option {% if option.active %}is-active{% endif %}"
-             {% if option.active %}aria-current="true"{% endif %}
-             href="?{{ option.query }}">
-            {{ option.label }}
-            <span class="segmented__count">· {{ option.count }}</span>
-          </a>
-        {% endfor %}
-      </nav>
+      {% include "matters/partials/register_status_tabs.html" %}
 
     </div>
   </div>

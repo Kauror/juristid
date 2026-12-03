@@ -153,7 +153,7 @@ def test_a_refused_form_still_points_out_the_corrected_day(page, base_url):
     page.get_by_role("button", name="Salvesta", exact=True).click()
     page.wait_for_load_state("networkidle")
     box = page.locator("#id_response_deadline")
-    expect(page.locator(".field__error").first).to_contain_text("7.9.2026")
+    expect(page.locator(".field__error").first).to_contain_text("veebruaris on 28 päeva")
     refusal_ids = described_by(box)
 
     box.fill("26.6.2027")
@@ -179,7 +179,7 @@ def test_a_header_editor_without_an_id_after_a_refusal(page, base_url):
     box.fill("31.02.2026")
     box.press("Enter")
     page.wait_for_load_state("networkidle")
-    expect(form.locator(".field__error")).to_contain_text("7.9.2026")
+    expect(form.locator(".field__error")).to_contain_text("veebruaris on 28 päeva")
 
     box.fill("20.8.2026")
     hint = notice(form, "input[name=received_date]")

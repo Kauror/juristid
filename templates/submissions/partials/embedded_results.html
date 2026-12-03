@@ -39,10 +39,10 @@ register and is resolved on the detail page instead (docs/adr/0028).
     {% endcomment %}
     <p class="opinionblock__count" role="status" aria-live="polite">
       {% if opinion_query %}
-        <strong>{{ opinion_total }}</strong> vastet otsingule „{{ opinion_query }}”
+        <strong>{{ opinion_total }}</strong> vaste{{ opinion_total|pluralize:",t" }} otsingule „{{ opinion_query }}”
       {% else %}
-        <strong>{{ opinion_total }}</strong> vastet
-      {% endif %}
+        <strong>{{ opinion_total }}</strong> vaste{{ opinion_total|pluralize:",t" }}
+      {% endif %}{% if opinion_test_total %}<span class="countnote" data-counts-test>, neist {{ opinion_test_total }} {% if opinion_test_total == 1 %}testteema arvamus{% else %}testteemade arvamust{% endif %} (<span class="badge badge--test">TEST</span>) — päris aruandlusse ja statistikasse {% if opinion_test_total == 1 %}see ei lähe{% else %}need ei lähe{% endif %}</span>{% endif %}
     </p>
   {% endif %}
 
@@ -138,7 +138,8 @@ register and is resolved on the detail page instead (docs/adr/0028).
                 the heading, the link did not move with the heading it replaced.
               {% endcomment %}
               <h3 class="submission__title">
-                <a href="{% url 'matters:matter_detail' pk=submission.matter_id %}">{{ submission.matter.title }}</a>
+                {# QA-03 / F-13: a TEST Teema's arvamus stays in the register, unmistakably. #}
+                {% if submission.matter.is_test_data %}<span class="badge badge--test">TEST</span> {% endif %}<a href="{% url 'matters:matter_detail' pk=submission.matter_id %}">{{ submission.matter.title }}</a>
               </h3>
             </div>
             <p class="submission__file">

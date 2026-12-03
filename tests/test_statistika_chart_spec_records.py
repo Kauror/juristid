@@ -379,7 +379,7 @@ def test_the_lawyer_and_the_period_travel_with_every_record_link(client, special
     for title, links in cards.items():
         for link in links:
             query = parse_qs(urlsplit(link).query)
-            assert query["jurist"] == ["Jaan"], title
+            assert query["jurist"] == [f"u:{world['jaan'].pk}"], title
             if "#trend-" in link:
                 assert query["periood"] == ["6"] and query["trend"] == ["10"], title
     # Jaan's record year is 2025 or 2026 with one each: a tie, both linked.

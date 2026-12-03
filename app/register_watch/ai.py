@@ -80,7 +80,7 @@ def _prompt(matter: Any, findings: Sequence[WatchFinding]) -> str:
     documents = [
         {
             "id": str(finding.pk),
-            "title": finding.title,
+            "title": finding.shown_title,
             "date": finding.occurred_on.isoformat() if finding.occurred_on else None,
             "register": finding.target.get_source_display(),
             "number_and_sender": finding.detail,

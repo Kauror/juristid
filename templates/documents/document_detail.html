@@ -99,7 +99,7 @@
                      accept="{% upload_accept %}">
               <span class="field__help">
                 Parandatud fail saab kehtivaks versiooniks. Eelmised versioonid jäävad
-                muutumatuna alles versioonide ajalukku.
+                muutumatuna alles versioonide ajalukku. {% upload_limits multiple=False %}
               </span>
             </label>
             <div class="form__actions">
@@ -181,7 +181,8 @@
       showed).
     {% endcomment %}
     <section class="card card--evidence" aria-labelledby="originaal-heading">
-      <h2 class="sectionlabel" id="originaal-heading">Originaal</h2>
+      {# QA-03 / R12-02: after a new version this card shows that version, and says so. #}
+      <h2 class="sectionlabel" id="originaal-heading">{% if version.version_number > 1 %}Praegune versioon (v{{ version.version_number }}){% else %}Originaal{% endif %}</h2>
       <dl class="detailgrid detailgrid--wrap">
         <div><dt>Failinimi</dt><dd>{{ version.original_filename }}</dd></div>
         {% comment %}

@@ -32,6 +32,19 @@ control that would add something new (app/matters/views.py, docs/adr/0075 §12).
         {% field_label entry_edit_form.body %}
       </label>
       {{ entry_edit_form.body }}
+      {% if entry_edit_form.occurred_on %}
+        {% comment %}
+          QA-04 (R4-01): a `Kohtumine` or a `Muu` corrects the day it happened
+          too; the earlier day stays in the revision.
+        {% endcomment %}
+        <label class="cx-f cx-f--date">
+          <span class="cx-f__lab">Toimumise kuupäev</span>
+          {{ entry_edit_form.occurred_on }}
+        </label>
+        {% if entry_edit_form.occurred_on.errors %}
+          <p class="formerror" role="alert" id="{{ entry_edit_form.occurred_on.auto_id }}_error">{{ entry_edit_form.occurred_on.errors|first }}</p>
+        {% endif %}
+      {% endif %}
       {% if entry_edit_form.url %}
         {% comment %}
           A `Muu` entry's link is corrected with its description; the earlier
@@ -43,11 +56,12 @@ control that would add something new (app/matters/views.py, docs/adr/0075 §12).
           {{ entry_edit_form.url }}
         </label>
         {% comment %}
-          One line on what a correction does: it keeps a revision, and a Teema
-          holding a corrected entry cannot be permanently deleted
-          (docs/adr/0165; docs/adr/0097, owner decision D13 of 2026-10-17).
+          One line on what a correction does: it keeps a revision (docs/adr/0097).
+          The second half — «a Teema holding a corrected entry cannot be
+          permanently deleted» (D13 of 2026-10-17) — was reversed by the owner in
+          r107 (R7-01) and is no longer said (QA-04).
         {% endcomment %}
-        <p class="field__help" data-muu-link-correction-note>Parandus jääb muudatuste ajalukku; parandatud sissekandega teemat ei saa jäädavalt kustutada.</p>
+        <p class="field__help" data-muu-link-correction-note>Parandus jääb muudatuste ajalukku.</p>
         {% if entry_edit_form.url.errors %}
           <p class="formerror" role="alert" id="{{ entry_edit_form.url.auto_id }}_error">{{ entry_edit_form.url.errors|first }}</p>
         {% endif %}

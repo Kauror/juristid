@@ -72,17 +72,33 @@ audit row — whatever mix of phases and steps a person changed together.
                 id="{{ row.shown_field.auto_id }}_helptext">{{ row.protected }}</span>
         {% endif %}
 
+        {% if row.records %}
+          {% comment %}
+            QA-04 (R4-11, R4-12): what is recorded for this phase, at its own
+            precision, with its own editor. The box after it is the roadmap's
+            estimate — never the record — and says so.
+          {% endcomment %}
+          <ul class="kulgform__records">
+            {% for record in row.records %}
+              <li>Jõustumise kirje: {{ record.display }}{% if record.description %} · {{ record.description }}{% endif %}
+                {% if record.edit_url %}<a href="{{ record.edit_url }}">Muuda kirjet</a>{% elif record.lovable %}<span class="kulgform__protected">muudetakse Lovable'is</span>{% endif %}</li>
+            {% endfor %}
+          </ul>
+        {% endif %}
         <label class="cx-f cx-f--date kulgform__date"
                for="{{ row.date_field.id_for_label }}">
-          <span class="visually-hidden">{{ row.label }} — {{ row.date_field.label }}</span>
+          {% if row.records %}<span class="kulgform__estimate">Eeldatav jõustumine <small>menetluse kulu hinnang, mitte jõustumise kirje</small></span>{% endif %}
+          <span class="visually-hidden">{{ row.label }} — {% if row.records %}eeldatav kuupäev menetluse kulus, ei ole jõustumise kirje{% else %}{{ row.date_field.label }}{% endif %}</span>
           {{ row.date_field }}
         </label>
         {% if row.period %}
           {% comment %}
             A period set by clicking the step on the rail. The day box can only
-            show its first day; saved unchanged, the period is kept.
+            show its first day; saved unchanged, the period is kept. QA-04: it
+            is the roadmap's own date, so it says «Eeldatav», not «Kirjas» —
+            «Kirjas» is what a record says (R10-03).
           {% endcomment %}
-          <span class="kulgform__protected">Kirjas: {{ row.period }}</span>
+          <span class="kulgform__protected">Eeldatav: {{ row.period }}{% if not row.records %}; täpsusega muutmiseks klõpsa etapi nimel{% endif %}</span>
         {% endif %}
         {% if row.date_field.errors %}
           <p class="field__error" id="{{ row.date_field.auto_id }}_error">{{ row.date_field.errors|first }}</p>

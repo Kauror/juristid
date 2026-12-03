@@ -131,7 +131,9 @@ it confirms the act came into force.
                   {% if row.record.source_url %}<a class="mydates__source" href="{{ row.record.source_url }}" rel="noopener noreferrer" target="_blank">akt</a>{% endif %}
                 </td>
                 <td class="mydates__actions">
-                  {% if can_write_business_content %}
+                  {% if row.source_owned %}
+                    <span class="mydates__owned">muudetakse Lovable'is</span>
+                  {% elif can_write_business_content %}
                     <a class="button button--tiny button--quiet" href="{{ row.edit_url }}" aria-label="Muuda: {{ row.matter.title }}">Muuda</a>
                   {% endif %}
                 </td>
@@ -142,5 +144,26 @@ it confirms the act came into force.
       </div>
     {% endif %}
   </section>
+
+  {% if page.estimates %}
+    {% comment %}
+      QA-04 (R14-01): expected commencements — a draft's, an estimate, or a
+      date stated on Menetluse kulg. Apart from the recorded ones and named by
+      what they are: nothing here asks for a check or is ever late.
+    {% endcomment %}
+    <section class="mydates__tablesection" id="eeldatavad" aria-labelledby="mydates-estimates">
+      <h2 class="mydates__tabletitle" id="mydates-estimates">Eeldatavad jõustumised</h2>
+      <p class="mydates__estimatenote">Need ei ole jõustumise kirjed: meeldetuletust ei tule ja hiljaks need ei jää.</p>
+      <ul class="mydates__estimates">
+        {% for row in page.estimates %}
+          <li class="{% if row.is_past %}is-past{% endif %}">
+            <span class="mydates__date">{{ row.display_date }}</span>
+            <span class="mydates__badge">{{ row.meaning }}</span>
+            <a href="{{ row.matter_url }}">{{ row.matter.title }}</a>{% if row.matter.display_reference %} <span class="mydates__ref">{{ row.matter.display_reference }}</span>{% endif %}{% if row.what %} · {{ row.what }}{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
 </div>
 {% endblock %}

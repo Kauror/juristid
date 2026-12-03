@@ -43,11 +43,11 @@ from django.db.models import Count, Max
 
 from app.legacy_import import lovable_source
 from app.legacy_import.lovable_sync_models import (
+    SYNC_TRIGGERS,
     LovableParityReport,
     LovableSyncRun,
     LovableSyncSnapshot,
     LovableSyncState,
-    SyncTrigger,
     run_lock_held,
 )
 from app.legacy_import.parity import verifier
@@ -99,8 +99,16 @@ def _fingerprint() -> tuple[Any, ...]:
 
 
 def stored_reading() -> tuple[LovableSyncRun, verifier.SourceView] | None:
+    """The newest reading a synchronisation stored, nightly or manual (`SYNC_TRIGGERS`, QA-01),
+    of a run the engine accepts as a baseline (`BASELINE_STATUSES`, QA-04): what «changed
+    since the sync» is measured from. A failed or unfinished run's reading is kept as
+    evidence of what it read, never as the state Juristid was compared with."""
+    from app.legacy_import.lovable_sync_models import BASELINE_STATUSES
+
     run = (
-        LovableSyncRun.objects.filter(trigger=SyncTrigger.SCHEDULED, snapshot__isnull=False)
+        LovableSyncRun.objects.filter(
+            trigger__in=SYNC_TRIGGERS, snapshot__isnull=False, status__in=BASELINE_STATUSES
+        )
         .order_by("-started_at")
         .first()
     )

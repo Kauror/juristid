@@ -1039,6 +1039,328 @@
     );
   }
 
+  /* ---- Upload limits, said before anything is sent ------------------------
+   * The server's three ceilings (docs/adr/0182) — files per send, bytes per
+   * file, bytes per send — are on `<body>` as `data-upload-max-*`, read from
+   * settings (`evidence_uploads.upload_limit_attrs`), never written here.
+   *
+   * A selection past one of them used to be sent anyway: a whole-page 413 that
+   * dropped everything typed (QA01-N2), or a refusal printed where nothing was
+   * shown (QA01-N3). Now every file control is checked on each change:
+   *
+   * - a file over the per-file ceiling is named beside the control with its
+   *   size and the limit, and can be removed there; it is never dropped from
+   *   the input silently, so the save is held until it is removed or replaced;
+   * - a selection over the count or the total says by how much, and the save
+   *   is held — nothing is sent — while everything typed stays in the form;
+   * - the server still refuses on its own (UploadLimitMiddleware): this only
+   *   keeps a doomed request from being made.
+   *
+   * Uus teema's staging (static/js/app.js) asks `window.JuristidUploads`
+   * which files may go, and hands it a staging 413's sentence.
+   */
+  /* A control may carry a lower count of its own (Uus teema and Saabunud:
+     `data-upload-max-files`), and Uus teema says how many files the form
+     already holds (`field.uploadAlready`, static/js/app.js): the cap is on the
+     form's running total there, as the server counts it. */
+  function uploadLimits(field) {
+    var data = (document.body && document.body.dataset) || {};
+    var read = function (value) {
+      var number = parseInt(value, 10);
+      return number > 0 ? number : 0;
+    };
+    var files = read(data.uploadMaxFiles);
+    var own = field ? read(field.getAttribute("data-upload-max-files")) : 0;
+    if (own && (!files || own < files)) {
+      files = own;
+    }
+    return {
+      files: files,
+      already: field && typeof field.uploadAlready === "function" ? field.uploadAlready() : 0,
+      fileBytes: read(data.uploadMaxFileBytes),
+      totalBytes: read(data.uploadMaxTotalBytes),
+    };
+  }
+
+  function limitSize(bytes) {
+    var mib = 1024 * 1024;
+    return bytes >= mib && bytes % mib === 0 ? bytes / mib + " MB" : uploadSize(bytes);
+  }
+
+  function sameFiles(one, other) {
+    return (
+      one.length === other.length &&
+      one.every(function (file, index) {
+        return file === other[index];
+      })
+    );
+  }
+
+  function uploadCheck(field) {
+    var limits = uploadLimits(field);
+    var files = Array.prototype.slice.call(field.files || []);
+    var total = 0;
+    var tooLarge = files.filter(function (file) {
+      total += file.size;
+      return limits.fileBytes && file.size > limits.fileBytes;
+    });
+    var message = "";
+    if (limits.files && limits.already && files.length && limits.already + files.length > limits.files) {
+      message =
+        "Vormil on juba " +
+        limits.already +
+        " faili ja valitud on veel " +
+        files.length +
+        "; korraga saab lisada kuni " +
+        limits.files +
+        ". Eemalda " +
+        (limits.already + files.length - limits.files) +
+        " faili või lisa need hiljem eraldi. Midagi ei saadetud ja vormi sisu on alles.";
+    } else if (limits.files && files.length > limits.files) {
+      message =
+        "Valitud on " +
+        files.length +
+        " faili, korraga saab saata kuni " +
+        limits.files +
+        ". Eemalda " +
+        (files.length - limits.files) +
+        " faili või lisa need hiljem eraldi. Midagi ei saadetud ja vormi sisu on alles.";
+    } else if (limits.totalBytes && total > limits.totalBytes) {
+      message =
+        "Valitud failid on kokku " +
+        uploadSize(total) +
+        ", ühe saatmise kogumaht on kuni " +
+        limitSize(limits.totalBytes) +
+        ". Eemalda mõni fail või lisa need hiljem eraldi. Midagi ei saadetud ja vormi sisu on alles.";
+    }
+    var server = field.uploadServerRefusal;
+    if (server && sameFiles(server.files, files)) {
+      message = message || server.text;
+    } else {
+      field.uploadServerRefusal = null;
+    }
+    return {
+      files: files,
+      tooLarge: tooLarge,
+      blocked: !!message,
+      held: !!message || tooLarge.length > 0,
+      message: message,
+      limits: limits,
+    };
+  }
+
+  function removeUploadFile(field, file) {
+    var now = Array.prototype.slice.call(field.files || []);
+    var titles = typedUploadTitles(field);
+    var keep = [];
+    var keptTitles = [];
+    now.forEach(function (other, index) {
+      if (other !== file) {
+        keep.push(other);
+        keptTitles.push(titles[index]);
+      }
+    });
+    setUploadFiles(field, keep, keptTitles.length === keep.length ? keptTitles : null);
+  }
+
+  function uploadRefusalAnchor(field) {
+    var zone = uploadZoneOf(field);
+    if (!zone) {
+      return field.closest("label, .field") || field;
+    }
+    var next = zone.nextElementSibling;
+    return next && next.hasAttribute("data-upload-queue") ? next : zone;
+  }
+
+  function showUploadRefusal(field, check) {
+    var box = field.uploadRefusalBox;
+    if (!check.held) {
+      if (box && box.parentNode) {
+        box.parentNode.removeChild(box);
+      }
+      field.uploadRefusalBox = null;
+      field.removeAttribute("data-upload-held");
+      if (field.setCustomValidity) {
+        field.setCustomValidity("");
+      }
+      return;
+    }
+    if (!box || !box.parentNode) {
+      box = document.createElement("div");
+      box.className = "uploadrefusal";
+      box.setAttribute("data-upload-refusal", "");
+      box.setAttribute("role", "alert");
+      box.tabIndex = -1;
+      var anchor = uploadRefusalAnchor(field);
+      anchor.parentNode.insertBefore(box, anchor.nextSibling);
+      field.uploadRefusalBox = box;
+    }
+    box.textContent = "";
+    var lead = document.createElement("p");
+    lead.className = "uploadrefusal__lead";
+    var max = limitSize(check.limits.fileBytes);
+    if (check.message) {
+      lead.textContent = check.message;
+    } else if (check.tooLarge.length === 1) {
+      lead.textContent =
+        "See fail on suurem kui lubatud " +
+        max +
+        ". Salvestada saab siis, kui see on eemaldatud või väiksemaga asendatud.";
+    } else {
+      lead.textContent =
+        check.tooLarge.length +
+        " faili on suuremad kui lubatud " +
+        max +
+        ". Salvestada saab siis, kui need on eemaldatud või väiksematega asendatud.";
+    }
+    box.appendChild(lead);
+    if (check.tooLarge.length) {
+      var list = document.createElement("ul");
+      list.className = "uploadrefusal__files";
+      check.tooLarge.forEach(function (file) {
+        var row = document.createElement("li");
+        row.className = "uploadrefusal__file";
+        row.setAttribute("data-upload-rejected", file.name);
+        var name = document.createElement("span");
+        name.className = "uploadrefusal__name";
+        name.textContent = file.name;
+        row.appendChild(name);
+        var why = document.createElement("span");
+        why.className = "uploadrefusal__why";
+        why.textContent = uploadSize(file.size) + " — lubatud kuni " + max;
+        row.appendChild(why);
+        if (canTransfer) {
+          var remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "quietbutton uploadrefusal__remove";
+          remove.textContent = "Eemalda";
+          remove.setAttribute("aria-label", "Eemalda liiga suur fail " + file.name);
+          remove.addEventListener("click", function () {
+            removeUploadFile(field, file);
+          });
+          row.appendChild(remove);
+        }
+        list.appendChild(row);
+      });
+      box.appendChild(list);
+    }
+    if (!canTransfer) {
+      var again = document.createElement("p");
+      again.textContent = "Vali failid uuesti, ilma liiga suurte või liigsete failideta.";
+      box.appendChild(again);
+    }
+    field.setAttribute("data-upload-held", "");
+    if (field.setCustomValidity) {
+      field.setCustomValidity(lead.textContent);
+    }
+  }
+
+  /* Capture phase on the document, so it runs before HTMX's own `submit`
+     listener on the form: a held form is neither posted nor swapped. */
+  document.addEventListener(
+    "submit",
+    function (event) {
+      var form = event.target;
+      if (!form || !form.querySelectorAll) {
+        return;
+      }
+      var first = null;
+      Array.prototype.forEach.call(form.querySelectorAll("input[type=file]"), function (field) {
+        if (field.disabled) {
+          return;
+        }
+        var check = uploadCheck(field);
+        showUploadRefusal(field, check);
+        if (check.held && !first) {
+          first = field.uploadRefusalBox;
+        }
+      });
+      if (first) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        first.scrollIntoView({ block: "center" });
+        first.focus({ preventScroll: true });
+      }
+    },
+    true
+  );
+
+  window.JuristidUploads = {
+    check: uploadCheck,
+    show: function (field) {
+      showUploadRefusal(field, uploadCheck(field));
+    },
+    /* A staging 413's own sentence, held against exactly these files until the
+       selection changes. Nothing is resent by itself. */
+    refuse: function (field, text) {
+      field.uploadServerRefusal = {
+        files: Array.prototype.slice.call(field.files || []),
+        text: text,
+      };
+      showUploadRefusal(field, uploadCheck(field));
+    },
+    /* Files the page had to let go of without sending them (QA-02 review A3):
+       the browser could not keep them in the selection once the rest was
+       staged. Named here until the person chooses files again, so none of them
+       is lost without a word. */
+    dropped: function (field, files) {
+      showUploadRefusal(field, uploadCheck(field));
+      var box = field.uploadDroppedBox;
+      if (!box || !box.parentNode) {
+        box = document.createElement("div");
+        box.className = "uploadrefusal";
+        box.setAttribute("data-upload-dropped", "");
+        box.setAttribute("role", "alert");
+        box.tabIndex = -1;
+        var anchor = uploadRefusalAnchor(field);
+        anchor.parentNode.insertBefore(box, anchor.nextSibling);
+        field.uploadDroppedBox = box;
+        /* The input is empty from here on, so the next selection that brings
+           files is the person choosing again. */
+        field.addEventListener("change", function clear() {
+          if (!field.files || !field.files.length) {
+            return;
+          }
+          field.removeEventListener("change", clear);
+          if (box.parentNode) {
+            box.parentNode.removeChild(box);
+          }
+          field.uploadDroppedBox = null;
+        });
+      }
+      box.textContent = "";
+      var lead = document.createElement("p");
+      lead.className = "uploadrefusal__lead";
+      lead.textContent =
+        files.length === 1
+          ? "Seda faili ei lisatud ja see ei ole enam valikus. Kui soovid selle lisada, vali see uuesti."
+          : "Neid " +
+            files.length +
+            " faili ei lisatud ja need ei ole enam valikus. Kui soovid need lisada, vali need uuesti.";
+      box.appendChild(lead);
+      var list = document.createElement("ul");
+      list.className = "uploadrefusal__files";
+      files.forEach(function (file) {
+        var row = document.createElement("li");
+        row.className = "uploadrefusal__file";
+        row.setAttribute("data-upload-dropped-file", file.name);
+        var name = document.createElement("span");
+        name.className = "uploadrefusal__name";
+        name.textContent = file.name;
+        row.appendChild(name);
+        var limits = uploadLimits(field);
+        if (limits.fileBytes && file.size > limits.fileBytes) {
+          var why = document.createElement("span");
+          why.className = "uploadrefusal__why";
+          why.textContent = uploadSize(file.size) + " — lubatud kuni " + limitSize(limits.fileBytes);
+          row.appendChild(why);
+        }
+        list.appendChild(row);
+      });
+      box.appendChild(list);
+    },
+  };
+
   function renderUploadQueue(field) {
     var list = uploadQueueOf(field);
     if (!list) {
@@ -1053,6 +1375,7 @@
     list.hidden = false;
     var kept = field.uploadQueueTitles || [];
     field.uploadQueueTitles = null;
+    var tooLarge = uploadCheck(field).tooLarge;
     files.forEach(function (file, index) {
       var row = document.createElement("li");
       /* Inside Uus teema's dropzone list the row is also that list's own row
@@ -1068,6 +1391,15 @@
       size.className = "uploadqueue__size";
       size.textContent = uploadSize(file.size);
       row.appendChild(size);
+
+      if (tooLarge.indexOf(file) !== -1) {
+        /* Refused beside the file itself, with the limit (QA01-N3). */
+        row.classList.add("uploadqueue__row--rejected");
+        var why = document.createElement("span");
+        why.className = "uploadqueue__reason";
+        why.textContent = "liiga suur, lubatud kuni " + limitSize(uploadLimits(field).fileBytes);
+        row.appendChild(why);
+      }
 
       if (canTransfer) {
         var remove = document.createElement("button");
@@ -1285,9 +1617,13 @@
   });
   document.addEventListener("change", function (event) {
     var field = event.target;
-    if (field && field.type === "file" && uploadZoneOf(field)) {
+    if (!field || field.type !== "file") {
+      return;
+    }
+    if (uploadZoneOf(field)) {
       renderUploadQueue(field);
     }
+    showUploadRefusal(field, uploadCheck(field));
   });
 
   /* ---- Minu töö: J/K move, X completes, Enter opens ----------------------
@@ -2597,6 +2933,14 @@
       if (rows[i].getAttribute("data-row-key") === stored.key) {
         var trigger = rows[i].querySelector(".rowmenu__trigger");
         if (trigger) {
+          /* A row past the list's first rows sits in «Näita veel», closed again
+             after the reload: focus cannot reach into a closed fold, so the
+             folds around the row open first, as the reader had them. */
+          for (var fold = rows[i].parentElement; fold; fold = fold.parentElement) {
+            if (fold.tagName === "DETAILS" && !fold.open) {
+              fold.open = true;
+            }
+          }
           trigger.focus();
         }
         return;

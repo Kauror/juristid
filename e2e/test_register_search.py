@@ -442,3 +442,50 @@ def test_clear_all_returns_to_the_bare_register(page, base_url):
 
     expect(page.locator("#teemad-tulemused .filterchip")).to_have_count(0)
     expect(page.locator("#teemad-otsing")).to_have_value("")
+
+
+def _hold_live_answers(page):
+    """Hold every live-search answer: the page keeps the previous answer's links."""
+    held = []
+
+    def hold(route, request):
+        if request.headers.get("hx-request"):
+            held.append(route)
+        else:
+            route.continue_()
+
+    page.route(lambda url: "/teemad/?" in url, hold)
+    return held
+
+
+@pytest.mark.parametrize("tab", ["Suletud", "Kõik"])
+def test_a_tab_pressed_before_the_answer_keeps_the_typed_word(page, base_url, tab):
+    """QA-02 review A2: the tab carries the word typed, not the last answer's."""
+    sign_in(page, base_url, MARTIN)
+    page.goto(f"{base_url}/teemad/?q=Arhiiviteema")
+    expect(page.locator("#teemad-otsing")).to_have_value("Arhiiviteema")
+    _hold_live_answers(page)
+
+    box = page.locator("#teemad-otsing")
+    box.fill("")
+    box.press_sequentially("Tavaline", delay=20)
+    page.locator("#teemad-olekud a", has_text=tab).click()
+
+    page.wait_for_url(re.compile(r"[?&]q=Tavaline(&|$)"))
+    expect(page.locator("#teemad-otsing")).to_have_value("Tavaline")
+
+
+def test_filtreeri_pressed_before_the_answer_keeps_the_typed_word(page, base_url):
+    """QA-02 review A2: «Täpsem otsing» submits the word typed, not the last answer's."""
+    sign_in(page, base_url, MARTIN)
+    page.goto(f"{base_url}/teemad/?q=Arhiiviteema")
+    open_advanced(page)
+    _hold_live_answers(page)
+
+    box = page.locator("#teemad-otsing")
+    box.fill("")
+    box.press_sequentially("Tavaline", delay=20)
+    page.locator("#tapsem-otsing").get_by_role("button", name="Filtreeri").click()
+
+    page.wait_for_url(re.compile(r"[?&]q=Tavaline(&|$)"))
+    expect(page.locator("#teemad-otsing")).to_have_value("Tavaline")

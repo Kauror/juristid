@@ -278,8 +278,6 @@ def _saabus_details(body: str, matter) -> str:
 
 
 def test_a_refused_saabus_keeps_its_editor_open_with_the_typed_date(signed_in, normal_matter):
-    from app.core.dates import ESTONIAN_DATE_ERROR
-
     before = normal_matter.received_date
     response = signed_in.post(
         _field_url(normal_matter, "received_date"),
@@ -297,7 +295,9 @@ def test_a_refused_saabus_keeps_its_editor_open_with_the_typed_date(signed_in, n
     assert 'value="31.02.2026"' in field
     assert 'aria-invalid="true"' in field
     # The reason stands beside the field it is about, not detached above the band.
-    assert f'id="paise-saabus-error" role="alert">{ESTONIAN_DATE_ERROR}</span>' in body
+    # QA-03 / F-05: the reason the day does not exist, not the form to type it in.
+    reason = "Sellist kuupäeva ei ole: veebruaris on 28 päeva."
+    assert f'id="paise-saabus-error" role="alert">{reason}</span>' in body
     assert 'class="formerror"' not in body
     normal_matter.refresh_from_db()
     assert normal_matter.received_date == before

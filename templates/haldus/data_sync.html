@@ -26,6 +26,10 @@
       {% if p.warnings %}
         <ul class="dsync__warnings">{% for line in p.warnings %}<li>{{ line }}</li>{% endfor %}</ul>
       {% endif %}
+      {% if p.disabled %}
+        {# QA-03: switched off by decision — said plainly, not as a warning. #}
+        <p class="acctnote" data-lovable-disabled><span class="statechip">Välja lülitatud</span> {% for line in p.disabled %}{{ line }}{% if not forloop.last %} {% endif %}{% endfor %}</p>
+      {% endif %}
 
       <dl class="detailgrid">
         <dt>Viimane edukas lugemine</dt>

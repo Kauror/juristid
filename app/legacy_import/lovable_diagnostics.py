@@ -27,6 +27,7 @@ from django.utils import timezone
 
 from app.legacy_import.lovable_sync import NO_BACKUP
 from app.legacy_import.lovable_sync_models import (
+    SYNC_TRIGGERS,
     LovableParityReport,
     LovableSyncRun,
     SyncMode,
@@ -56,6 +57,16 @@ VERIFIED, CLEAN_SAMPLE, HELD, MISMATCH, UNVERIFIED, CHANGED, NOT_MADE, EMPTY, ST
     "empty",
     "stale_clean",
 )
+#: QA-02: findings of a superseded report — history, not a current problem.
+HISTORICAL = "historical"
+#: The headlines that report a finding (a superseded one becomes `HISTORICAL`).
+_FINDINGS = {MISMATCH, HELD, UNVERIFIED, CHANGED, NOT_MADE, EMPTY}
+
+
+def _day(moment: dt.datetime) -> str:
+    local = timezone.localtime(moment)
+    return f"{local.day}.{local.month}.{local.year}"
+
 
 FIELD_LABELS = {
     "title": "pealkiri",
@@ -131,6 +142,14 @@ class ParityView:
     more: int = 0
     source_changes: list[tuple[str, int]] = field(default_factory=list)
     compared_reading: str = ""
+    #: QA-02 (1.12.2026): a later synchronisation stored a newer reading (or, for a fresh
+    #: report, finished after it): the report describes a state Juristid has since been
+    #: brought past. Kept and shown as evidence, never as the current state.
+    superseded: bool = False
+    #: QA-04 (2.12.2026): a newer reading exists, but the run that took it did not bring
+    #: Juristid in line (failed, held for review, compare-only or unfinished). The report is
+    #: outdated — and whether its findings were resolved is not known: never history.
+    agreement_unverified: bool = False
 
     @property
     def counts(self) -> dict[str, int]:
@@ -197,31 +216,43 @@ def _view(
         reasons.append(f"{counts['UNVERIFIED']} võrdlemata (kinnitamata)")
     incomplete = bool(reasons)
     outdated = False
+    superseded = False
+    unverified_newer = False
+    # Three moments, kept apart (QA-04): the newest source reading (any synchronisation's,
+    # whatever became of the run), and the latest *successfully applied* state — an APPLY
+    # that finished SUCCEEDED with its read-back verified. Only the latter moves a finding
+    # into history: a failed, held, compare-only or unfinished run read Lovable but brought
+    # nothing in line, so after it agreement is unknown, not restored.
+    applied = latest_success if latest_success is not None and latest_success.verified else None
     if report.source == "snapshot":
-        # Outdated when a newer reading was stored (a successful night's, or any scheduled
-        # night's), or when the reading is older than one night: a report on a stored reading
-        # never stays current because the nights stopped (INTA-05).
-        newer = [
-            moment
-            for moment in (
-                latest_success.snapshot_taken_at if latest_success else None,
-                newest_reading,
-            )
-            if moment is not None
-        ]
+        # Outdated when a newer reading was stored, or when the reading is older than one
+        # night: a report on a stored reading never stays current because the nights stopped
+        # (INTA-05).
         taken = report.snapshot_taken_at
         if taken is not None:
-            outdated = any(moment > taken for moment in newer) or (
-                now - taken > SNAPSHOT_STALE_AFTER
+            superseded = bool(
+                applied and applied.snapshot_taken_at and applied.snapshot_taken_at > taken
             )
+            unverified_newer = not superseded and bool(newest_reading and newest_reading > taken)
+            outdated = superseded or unverified_newer or (now - taken > SNAPSHOT_STALE_AFTER)
         else:  # a report that names no reading time is at least as old as itself
             outdated = now - report.at > SNAPSHOT_STALE_AFTER
     else:
-        outdated = now - report.at > FRESH_STALE_AFTER or bool(
-            latest_success and latest_success.finished_at and latest_success.finished_at > report.at
-        )
+        superseded = bool(applied and applied.finished_at and applied.finished_at > report.at)
+        outdated = superseded or now - report.at > FRESH_STALE_AFTER
     currency = INCOMPLETE if incomplete else (OUTDATED if outdated else CURRENT)
-    if outdated and not incomplete:
+    if superseded:
+        reasons.append(
+            "hilisem sünkroonimine on selle lugemise asendanud: võrdlus näitab varasemat seisu "
+            "ja jääb alles tõendina, praegust seisu see ei kirjelda"
+        )
+    elif unverified_newer:
+        reasons.append(
+            "uuem lugemine on olemas, kuid seda võtnud käivitus ei viinud Juriste kooskõlla "
+            "(ebaõnnestus, jäi ülevaatusele, ainult võrdles või on pooleli): kas need erinevused "
+            "on lahendatud, pole kontrollitud"
+        )
+    elif outdated and not incomplete:
         reasons.append(
             "uuem lugemine on olemas või lugemine on vanem kui üks öö; see võrdlus ei kata "
             "praegust seisu"
@@ -257,6 +288,12 @@ def _view(
         status, headline = VERIFIED, "Võrreldud väljad on kooskõlas (selle lugemise järgi)"
     else:
         status, headline = VERIFIED, "Kogu register on kooskõlas (selle lugemise järgi)"
+    if superseded and status in _FINDINGS:
+        # QA-02: what a later synchronisation has moved past is history. Its rows stay listed
+        # below as evidence; the headline never presents them as the register's state today.
+        status = HISTORICAL
+        day = _day(report.snapshot_taken_at or report.at)
+        headline = f"Varasem võrdlus ({day}): {headline}; praegust seisu see ei näita"
     explained = counts.get("EXPLAINED_DIFFERENCE", 0)
     if explained and status in (VERIFIED, STALE_CLEAN):
         # (A clean sample's headline already says it proves nothing of the whole register.)
@@ -291,7 +328,7 @@ def _view(
         label=(
             "Sõltumatu võrdlus: uus lugemine Lovable'ist (praegune allikas)"
             if report.source == "fresh"
-            else "Sõltumatu võrdlus: öösel salvestatud lugemine (sünkroonimise hetk)"
+            else "Sõltumatu võrdlus: sünkroonimisel salvestatud lugemine (sünkroonimise hetk)"
         )
         + (" · viimane täielik võrdlus (uuem on valim)" if older_full else ""),
         headline=headline,
@@ -307,6 +344,8 @@ def _view(
         discrepancies=found[:MAX_LISTED],
         more=max(0, len(found) - MAX_LISTED),
         source_changes=sources,
+        superseded=superseded,
+        agreement_unverified=unverified_newer,
         compared_reading=(
             f"{report.run_key} · {report.snapshot_sha256[:12]}"
             if report.snapshot_sha256
@@ -377,9 +416,10 @@ def collect(now: dt.datetime | None = None) -> Diagnostics:
     else:
         backup = ("—", "unknown", "Käivitusel ei ole varukoopia komplekti.")
     newest = (
-        LovableSyncRun.objects.filter(
-            trigger=SyncTrigger.SCHEDULED, snapshot_taken_at__isnull=False
-        )
+        # The newest source reading: any synchronisation's, nightly or manual (QA-01), whatever
+        # became of the run. It makes an older report outdated; only `success` (a verified,
+        # successful APPLY) makes its findings history (QA-04, `_view`).
+        LovableSyncRun.objects.filter(trigger__in=SYNC_TRIGGERS, snapshot_taken_at__isnull=False)
         .order_by("-snapshot_taken_at")
         .values_list("snapshot_taken_at", flat=True)
         .first()
@@ -423,7 +463,7 @@ def collect(now: dt.datetime | None = None) -> Diagnostics:
 
 #: Severity of each headline for a summary line: green only for a verified full comparison.
 _RED = {MISMATCH, NOT_MADE, EMPTY}
-_AMBER = {HELD, UNVERIFIED, CHANGED, CLEAN_SAMPLE, STALE_CLEAN}
+_AMBER = {HELD, UNVERIFIED, CHANGED, CLEAN_SAMPLE, STALE_CLEAN, HISTORICAL}
 
 
 def overview_signal(now: dt.datetime | None = None) -> tuple[str, str]:
@@ -431,7 +471,11 @@ def overview_signal(now: dt.datetime | None = None) -> tuple[str, str]:
     uses. Level: ``"ok"`` only when every kept comparison is a current, clean, full one;
     ``"problem"`` for a mismatch, a comparison that could not be made or an empty one;
     ``"waiting"`` for held, unverified, source-changed, sampled or outdated ones; ``"none"``
-    when no verification has been made."""
+    when no verification has been made.
+
+    QA-02 (1.12.2026): only a comparison that still describes today's state can make the line
+    red. One a later synchronisation has superseded is named as earlier, with its date, and at
+    most asks for a new comparison; its findings stay on the Lovable page as evidence."""
     views = collect(now).parity
     if not views:
         return "none", "Sõltumatut võrdlust pole veel tehtud."
@@ -440,8 +484,17 @@ def overview_signal(now: dt.datetime | None = None) -> tuple[str, str]:
         key=lambda v: 2 if v.status in _RED else 1 if v.status in _AMBER else 0,
     )
     level = "problem" if worst.status in _RED else "waiting" if worst.status in _AMBER else "ok"
-    short = {"snapshot": "öösel salvestatud lugemine", "fresh": "uus lugemine"}
-    parts = [f"{short.get(v.report.source, v.report.source)}: {v.headline}" for v in views]
+    short = {"snapshot": "salvestatud lugemine", "fresh": "uus lugemine"}
+
+    def part(v: ParityView) -> str:
+        name = short.get(v.report.source, v.report.source)
+        if v.superseded:
+            return f"varasem {name}: {v.headline}"
+        return f"{name}: {v.headline}"
+
+    parts = [part(v) for v in views]
+    if all(v.superseded for v in views):
+        parts.insert(0, "Ajakohast võrdlust pärast viimast sünkroonimist pole")
     if level == "ok" and worst.currency != CURRENT:
         level = "waiting"
     return level, "; ".join(parts) + "."

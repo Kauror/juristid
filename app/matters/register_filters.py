@@ -248,9 +248,17 @@ UNREADABLE_DATE_KEY = "kuupaev_viga"
 
 
 def unreadable_date_error(raw: str) -> str:
-    """«„31.02.2026” ei ole kuupäev. Kirjuta kuupäev kujul 7.9.2026.»"""
-    from app.core.dates import ESTONIAN_DATE_ERROR
+    """«„3.2026” ei ole kuupäev. Kirjuta kuupäev kujul 7.9.2026.»
 
+    A well-formed day that does not exist says why once (QA-03 / F-05):
+    «„31.02.2026” — Sellist kuupäeva ei ole: veebruaris on 28 päeva.», not
+    «ei ole kuupäev» followed by «Sellist kuupäeva ei ole».
+    """
+    from app.core.dates import ESTONIAN_DATE_ERROR, impossible_date_message
+
+    reason = impossible_date_message(raw)
+    if reason:
+        return f"„{raw}” — {reason}"
     return f"„{raw}” ei ole kuupäev. {ESTONIAN_DATE_ERROR}"
 
 

@@ -60,7 +60,7 @@ from __future__ import annotations
 import calendar as stdlib_calendar
 import hashlib
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from typing import Any
 
@@ -143,6 +143,51 @@ COMMENCEMENT_PASSED = "Kirjas olev kuupäev on möödunud"
 #: into force, only that somebody once expected it to.
 ESTIMATE_PASSED = "Hinnanguline kuupäev on möödunud; jõustumist ei ole kirjas"
 ESTIMATE_KEY_PREFIX = "IMPORTANT_DATE:"
+#: QA-04 (R14-01): a `Jõustumine` date stated on `Menetluse kulg`. An estimate,
+#: named as one, and keyed apart from an `Oluline tähtaeg` estimate.
+ROADMAP_ESTIMATE_KEY_PREFIX = "TIMELINE_STEP:"
+ROADMAP_ESTIMATE_MEANING = "Eeldatav jõustumine (menetluse kulg)"
+
+
+def roadmap_commencement_estimates(matters: Any, user: Any) -> Any:
+    """`Jõustumine` dates stated on `Menetluse kulg` (`MatterTimelineStep`) on
+    ``matters``, where no active recorded commencement dates the phase.
+
+    QA-04 (R14-01): a date a lawyer gave the rail's `Jõustumine` used to be on
+    the rail and nowhere else — not on the calendars, not on Minu jõustumised —
+    so a commencement entered the quick way disappeared from every list. It is
+    an expectation (docs/adr/0099 §4), so it reads as one beside the other
+    commencement estimates: never a recorded commencement, never a reminder,
+    never late. Where a record dates the phase the record is what these lists
+    show («the fact wins»); a differing roadmap date stays visible on the rail.
+
+    **Both sides are read as `user` may read them** (QA-04 review, A1): the
+    roadmap rows through `MatterTimelineStep.visible_to`, and the records that
+    suppress them through `MatterEffectiveDate.visible_to` (restricted and
+    removed records out). A record this viewer cannot see never hides an
+    estimate from them, so its existence cannot be inferred from a missing row.
+    """
+    from app.intelligence.enums import EffectiveDateKind
+    from app.matters.models import MatterTimelineStep
+    from app.matters.process_phases import PHASE_JOUSTUMINE
+
+    recorded = (
+        MatterEffectiveDate.objects.visible_to(user)
+        .filter(status=FactStatus.ACTIVE, kind=EffectiveDateKind.KNOWN_DATE, matter__in=matters)
+        .values("matter_id")
+    )
+    return (
+        MatterTimelineStep.objects.visible_to(user)
+        .filter(
+            phase_key=PHASE_JOUSTUMINE,
+            hidden=False,
+            occurs_on__isnull=False,
+            matter__in=matters,
+        )
+        .exclude(matter__in=recorded)
+        .select_related("matter")
+    )
+
 
 _YEAR_MIN, _YEAR_MAX = 1990, 2100
 
@@ -303,6 +348,10 @@ class CalendarEvent:
     #: Who is responsible for a work row (`WorkItem.responsible`); ``None`` for a
     #: commencement and for a row nobody is responsible for.
     person: Any = None
+    #: The department calendar's name for ``person``: the first name the Osakond table
+    #: uses, lengthened only for a shared one (`app.accounts.naming`; QA-04, 1.12.2026).
+    #: Empty on a desk calendar, which keeps the display name.
+    person_name: str = ""
 
     @property
     def category_label(self) -> str:
@@ -350,7 +399,7 @@ class CalendarEvent:
         """The responsible person's name, or that there is nobody. Work rows only."""
         if self.person is None:
             return NO_PERSON_LABEL
-        return str(self.person.display_name or self.person.upn)
+        return self.person_name or str(self.person.display_name or self.person.upn)
 
     @property
     def person_class(self) -> str:
@@ -563,6 +612,25 @@ def estimate_events(
                 or format_at_precision(record.date_value, record.date_precision),
                 status=ESTIMATE_PASSED if record.period_end < today else "",
                 url=matter_url,
+            )
+        )
+    for row in roadmap_commencement_estimates(matters, user):
+        last = period_end_for(row.occurs_on, row.occurs_on_precision)
+        if row.occurs_on > end or last < start:
+            continue
+        events.append(
+            CalendarEvent(
+                category=CATEGORY_COMMENCEMENT,
+                key=f"{ROADMAP_ESTIMATE_KEY_PREFIX}{row.pk}",
+                matter=row.matter,
+                text="Jõustumine",
+                meaning=ROADMAP_ESTIMATE_MEANING,
+                when=row.occurs_on,
+                period_end=last,
+                precision=row.occurs_on_precision,
+                display_date=row.display_date,
+                status=ESTIMATE_PASSED if last < today else "",
+                url=reverse("matters:matter_detail", kwargs={"pk": row.matter_id}) + "#joustumine",
             )
         )
     return events
@@ -940,6 +1008,31 @@ def _close_query(
     return ""
 
 
+def _department_names(
+    events: list[CalendarEvent], workers: Callable[[], Any] | None = None
+) -> list[CalendarEvent]:
+    """Osakond's calendar names people as its table does (QA-04, 1.12.2026).
+
+    The legend and the popovers said «Marko Udras» beside a table that says «Marko»: one
+    page, two names for one colleague. The labels come from the same ladder over the same
+    population as the table (`department_colleague_names`), plus anybody a dot is coloured
+    for who is not a current worker, so two people a reader must tell apart never share a
+    label.
+    """
+    from app.matters.department_dashboard import department_colleague_names
+
+    persons = [event.person for event in events if event.is_work and event.person is not None]
+    if not persons:
+        return events
+    names = department_colleague_names(persons, workers=workers)
+    return [
+        replace(event, person_name=names.get(event.person.pk, ""))
+        if event.is_work and event.person is not None
+        else event
+        for event in events
+    ]
+
+
 def build_calendar(
     user: Any,
     subject: Any,
@@ -948,6 +1041,7 @@ def build_calendar(
     today: date,
     query_for: Callable[[dict[str, str | None]], str],
     items: list[wi.WorkItem] | None = None,
+    workers: Callable[[], Any] | None = None,
 ) -> Calendar:
     """The calendar for ``subject``'s desk, as ``user`` may see it.
 
@@ -957,7 +1051,8 @@ def build_calendar(
     ``params`` is the request's query; ``query_for(changes)`` returns the page's
     address with those calendar parameters set (``None`` drops one), so every
     link keeps ``kuni`` and ``vaade`` exactly as they were. ``items`` — the
-    page's own work model, when it has read one (see `work_events`).
+    page's own work model, when it has read one (see `work_events`). ``workers`` — the
+    page's one read of the department's workers, for the department calendar's names.
     """
     view = requested_view(params)
     anchor = anchor_from(view, params.get(PERIOD_PARAM), today)
@@ -981,6 +1076,8 @@ def build_calendar(
         + commencement_events(user, subject, start, end, today)
         + estimate_events(user, subject, start, end, today)
     )
+    if subject is None:
+        events = _department_names(events, workers)
 
     by_day: dict[date, list[CalendarEvent]] = {}
     approximate: list[CalendarEvent] = []

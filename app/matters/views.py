@@ -159,6 +159,7 @@ from app.matters.forms import (
     CompactWorkVictoryForm,
     CompleteCurrentActionForm,
     CompletePlannedActionForm,
+    DatedEntryEditForm,
     DevelopmentEvidenceForm,
     EngagementEvidenceForm,
     EngagementFeedbackForm,
@@ -1184,25 +1185,55 @@ LEGACY_ARCHIVE_STATUS = "arhiiv"
 LEGACY_ARCHIVE_CHIP = ("Kirje liik", "Arhiiv (avatud ja suletud)")
 
 
-def _segment_counts(user: Any) -> dict[str, int]:
+def _narrows_beyond_status(params: Any) -> bool:
+    """Whether the address names a search word or a filter, not only a status."""
+    return any(
+        value
+        for name in ("q", *FILTER_LABELS)
+        for value in (params.getlist(name) if hasattr(params, "getlist") else [params.get(name)])
+    )
+
+
+def _segment_counts(user: Any, params: Any = None, searched: Any = None) -> dict[str, int]:
     """Every segment's count in one statement, scoped before anything is counted.
 
     One filtered `COUNT(DISTINCT id)` per segment over the reader's own
     population, each segment's condition being `register_filters.status_q` —
     the one the list it opens is filtered by. Distinct, because the scope joins
     the collaborators table (`app.core.authorization.scoped_count`).
+
+    Each segment links to the current address with only `olek` changed, so
+    when that address searches or filters, the count is of *that* population:
+    «Suletud · 1» opens one row (QA-02, QA01-N4). Still one statement — the
+    search and the filters narrow the population as a subquery, the same
+    pipeline the list itself runs (`register_selection`), with every status.
+
+    ``searched`` is the list's own population after the search and before the
+    status (`before_status`): its matched ids were read once, so the counts
+    narrow by them rather than searching again (QRY-06).
     """
+    population = Matter.objects.visible_to(user)
+    if params is not None and _narrows_beyond_status(params):
+        every_status = params.copy()
+        every_status["olek"] = "koik"
+        every_status.pop("leht", None)
+        selection = register_selection.selection_from(user, every_status)
+        base = searched if searched is not None else selection.searched(population)
+        narrowed, _echo = selection.filtered(base)
+        population = population.filter(pk__in=narrowed.values("pk"))
     counts = {
         key: Count("id", distinct=True, filter=register_filters.status_q(key))
         for key, _label in STATUS_SEGMENTS
         if key != "koik"
     }
-    return Matter.objects.visible_to(user).aggregate(koik=Count("id", distinct=True), **counts)
+    return population.aggregate(koik=Count("id", distinct=True), **counts)
 
 
-def _status_options(request: HttpRequest, params: Any) -> list[dict[str, Any]]:
+def _status_options(
+    request: HttpRequest, params: Any, searched: Any = None
+) -> list[dict[str, Any]]:
     current = params.get("olek", "avatud")
-    counts = _segment_counts(request.user)
+    counts = _segment_counts(request.user, params, searched)
     options = []
     for key, label in STATUS_SEGMENTS:
         query = params.copy()
@@ -2181,7 +2212,7 @@ def matter_list(request: HttpRequest) -> HttpResponse:
             if page_size_key == PAGE_SIZE_ALL and paginator.count > per_page
             else None
         ),
-        "status_options": _status_options(request, status_params),
+        "status_options": _status_options(request, status_params, before_status),
         # `None` unless the page is empty *and* a status filter is narrowing —
         # the one case where the register knows something useful it was not
         # asked. One extra `COUNT(*)`, never on a page with rows.
@@ -2287,6 +2318,10 @@ def matter_list(request: HttpRequest) -> HttpResponse:
         # must not pay for a list of organisations nobody is going to see
         # (brief 14). The three the column headings share are above, because
         # the headings *are* in this fragment.
+        # The status segments and «Täpsem otsing»'s own search word sit outside
+        # the swapped region; they come along out of band, so a tab or
+        # «Filtreeri» pressed after typing keeps the word typed (QA01-N4).
+        context["register_oob"] = True
         return render(request, "matters/partials/register_results.html", context)
 
     # Only on the full page, so after the fragment has returned. The chips sit
@@ -7779,14 +7814,21 @@ def _entry_edit_form(entry: Entry, data: Any = None) -> EntryEditForm:
     `app/matters/forms.py` names the same defect, on the same page).
     """
     auto_id = f"id_sissekanne_{entry.pk}_%s"
-    # A `Muu` entry corrects its link with its description; every other kind
-    # keeps the body-only form (docs/adr/0097, amendment of 2026-10-15).
-    form_class = OtherEntryEditForm if entry.kind == EntryKind.OTHER else EntryEditForm
+    # A `Muu` entry corrects its link with its description (docs/adr/0097,
+    # amendment of 2026-10-15); `Muu` and `Kohtumine` also their day (QA-04,
+    # R4-01); every other kind keeps the body-only form.
+    form_class: type[EntryEditForm] = EntryEditForm
+    if entry.kind == EntryKind.OTHER:
+        form_class = OtherEntryEditForm
+    elif entry.kind == EntryKind.MEETING:
+        form_class = DatedEntryEditForm
     if data is not None:
         return form_class(data, auto_id=auto_id)
-    initial = {"body": entry.body, "revision": entry_revision_token(entry)}
+    initial: dict[str, Any] = {"body": entry.body, "revision": entry_revision_token(entry)}
     if form_class is OtherEntryEditForm:
         initial["url"] = entry.url
+    if issubclass(form_class, DatedEntryEditForm):
+        initial["occurred_on"] = timezone.localdate(entry.occurred_at)
     return form_class(initial=initial, auto_id=auto_id)
 
 
@@ -7900,6 +7942,7 @@ def edit_entry_view(request: HttpRequest, pk: Any, entry_id: Any) -> HttpRespons
         # box — and the entry is untouched, so nothing was lost either way.
         return _entry_row(request, matter, entry, form=form, status=400)
 
+    day_before = entry.occurred_at
     try:
         edit_entry(
             entry=entry,
@@ -7909,6 +7952,9 @@ def edit_entry_view(request: HttpRequest, pk: Any, entry_id: Any) -> HttpRespons
             # Only the `Muu` form has a link box; for every other kind `None`
             # leaves the column exactly as it is.
             url=form.cleaned_data["url"] if isinstance(form, OtherEntryEditForm) else None,
+            occurred_on=(
+                form.cleaned_data["occurred_on"] if isinstance(form, DatedEntryEditForm) else None
+            ),
         )
     except EntryEditConflict as conflict:
         # 409, and nothing was written. The form stays open holding this
@@ -7930,7 +7976,13 @@ def edit_entry_view(request: HttpRequest, pk: Any, entry_id: Any) -> HttpRespons
         return _entry_row(request, matter, entry, form=form, error=str(error), status=400)
 
     entry.refresh_from_db()
-    return _entry_row(request, matter, entry)
+    response = _entry_row(request, matter, entry)
+    if entry.occurred_at != day_before:
+        # A corrected day moves the row in `Tegevused` (QA-04, R4-01): the row's
+        # own date and place are outside this fragment, so the page is drawn
+        # again with the row where its day now puts it.
+        response["HX-Refresh"] = "true"
+    return response
 
 
 # ---------------------------------------------------------------------------
@@ -10171,7 +10223,41 @@ def _timeline_steps_form(
         added=added,
         positions=[(step.key, f"{step.label} {step.display_date}".strip()) for step in drawn],
         placed_after=placed_after,
+        records=_phase_records(matter, request.user),
     )
+
+
+def _phase_records(matter: Matter, user: Any) -> dict[str, list[dict[str, str]]]:
+    """QA-04: the recorded commencements on `Jõustumine`, for `Muuda kulgu`.
+
+    Active, dated `MatterEffectiveDate` rows the reader may see — the records
+    that anchor the phase (`legal_process.anchored_phase_keys`). Each carries its
+    own editor's address unless Lovable owns it (`source_ownership`).
+    """
+    from app.intelligence.enums import EffectiveDateKind, FactStatus
+    from app.intelligence.models import MatterEffectiveDate
+    from app.matters.process_phases import PHASE_JOUSTUMINE
+    from app.matters.source_ownership import lovable_commencement_ids
+
+    owned = {str(pk) for pk in lovable_commencement_ids(matter)}
+    rows = []
+    for record in MatterEffectiveDate.objects.visible_to(user).filter(
+        matter=matter, status=FactStatus.ACTIVE, kind=EffectiveDateKind.KNOWN_DATE
+    ):
+        rows.append(
+            {
+                "display": record.display_date,
+                "description": record.description,
+                "edit_url": ""
+                if str(record.pk) in owned
+                else reverse(
+                    "intelligence:edit_effective_date",
+                    kwargs={"matter_id": matter.pk, "pk": record.pk},
+                ),
+                "lovable": str(record.pk) in owned,
+            }
+        )
+    return {PHASE_JOUSTUMINE: rows} if rows else {}
 
 
 @login_required

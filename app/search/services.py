@@ -609,6 +609,53 @@ PRESENTATION_RELATIONS = (
 )
 
 
+#: A Riigikogu proceeding mark — `837 SE`, `21 OE`, `5 AE`, `3 RKE` — the
+#: types `app.riigikogu.bills.BILL_MARK` reads. Typed without the space
+#: (`837SE`) it is one token to PostgreSQL's parser (`837se`) and reached
+#: nothing that stores the mark spaced, which is how titles carry it (QA-01
+#: F-01). Deliberately narrow: one to four digits directly followed by one of
+#: these four types, as a whole word; nothing else is rewritten.
+BILL_TYPES = ("SE", "OE", "AE", "RKE")
+#: Not after a minus: ``-837SE`` excludes what it always excluded.
+_COMPACT_BILL_MARK = re.compile(r"(?<![-\w])(\d{1,4})(SE|OE|AE|RKE)\b", re.IGNORECASE)
+_BILL_MARK_ONLY = re.compile(r"^(\d{1,4})[ -](SE|OE|AE|RKE)$", re.IGNORECASE)
+
+
+def bill_marks_spaced(term: str) -> str:
+    """``837SE`` → ``837 SE``; every other character of the term as it was."""
+    return _COMPACT_BILL_MARK.sub(r"\1 \2", term)
+
+
+def _bill_mark_build(term: str, number: str, kind: str) -> tuple[Q, Combinable, Combinable]:
+    """A query that is nothing but a bill mark, answered as that mark and nothing else.
+
+    The mark itself, in the `simple` vector: the number immediately followed by
+    the type (``837 <-> se``, which is how «837 SE» and «837-SE» are stored), or
+    the one token a text that wrote it compact carries (``837se``). Not the
+    number and the type anywhere in the row — «837 lehekülge … SE» is not bill
+    837 — and not a substring: «1837 SE» holds «837 SE» as characters but is
+    another bill, which is why the `ILIKE` arms of the other tiers are not
+    used here. Like a reference, answered exactly or not at all: no prefix, no
+    fuzzy neighbour (QA-02 review A1).
+    """
+    lexeme = kind.casefold()
+    mark_query = tsquery_of(f"{number} <-> {lexeme} | {number}{lexeme}", config="simple")
+    mark = Q(search_simple=mark_query)
+    is_matter = Q(source_kind=SearchSourceKind.MATTER)
+    exactly_titled = Matter.all_objects.filter(title__iexact=term).values("pk")
+    title_exact = is_matter & Q(title__iexact=term) | is_matter & Q(matter__in=exactly_titled)
+    title_mark = is_matter & Q(
+        search_title=SearchQuery(term, config="estonian", search_type="phrase")
+    )
+    tier = Case(
+        When(title_exact, then=Value(TIER_TITLE_EXACT)),
+        When(title_mark, then=Value(TIER_TITLE_PHRASE)),
+        default=Value(TIER_SIMPLE),
+        output_field=FloatField(),
+    )
+    return title_exact | mark, tier, SearchRank(F("search_simple"), mark_query)
+
+
 def _reference_condition(term: str) -> Q | None:
     """``2026_184``, ``2026-184`` and ``2026 184`` all mean the same file.
 
@@ -692,6 +739,14 @@ def _build(term: str) -> tuple[Q, Combinable, Combinable]:
     What each arm *means* is unchanged, and `tests/test_search_differential.py`
     holds that against the query as it stood before, row for row and in order.
     """
+    # `837SE` is `837 SE` (F-01) everywhere in a query, so a mark among other
+    # words, in a quoted phrase or beside an exclusion means exactly what the
+    # spaced spelling always meant. A query that is nothing but a bill mark
+    # names one proceeding and is answered as that mark (`_bill_mark_build`).
+    term = bill_marks_spaced(term)
+    mark_only = _BILL_MARK_ONLY.match(term)
+    if mark_only is not None:
+        return _bill_mark_build(term, mark_only.group(1), mark_only.group(2))
     normalized = normalize_for_matching(term)
     estonian = SearchQuery(term, config="estonian", search_type="websearch")
     simple = SearchQuery(term, config="simple", search_type="websearch")
@@ -878,6 +933,10 @@ def search_documents(
     term = clean_query(query)
     if not term:
         return visible_documents(user).none()
+    # The fuzzy tier's similarity reads the same word as the tiers (`_build`):
+    # `837SE` is `837 SE` here too, or a compact mark among other words would
+    # reach a different set of near matches than its spaced spelling.
+    term = bill_marks_spaced(term)
 
     narrowed = visible_documents(user)
     if source_kinds is not None:

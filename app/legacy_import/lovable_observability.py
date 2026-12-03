@@ -210,6 +210,10 @@ class SyncStatus(_AsDict):
     pending_review: int
     #: Estonian sentences: what is red and why. Empty does not mean «ready».
     warnings: list[str] = field(default_factory=list)
+    #: QA-03 (1.12.2026): optional parts switched off by the owner's decision (the wider
+    #: observation, the change-history read that was never authorised). Said as switched off,
+    #: never as a failure: they do not make the synchronisation «need attention».
+    disabled: list[str] = field(default_factory=list)
     indicators: list[Indicator] = field(default_factory=list)
     #: `observation_health`: the same verdict `production_status` reports in its
     #: ``lovable_observation`` row (codes only).
@@ -1715,6 +1719,7 @@ def status(user: Any, *, now: dt.datetime | None = None) -> SyncStatus:
     pending_historical = sum(1 for item in pending_items if _historical(item))
 
     warnings: list[str] = []
+    disabled: list[str] = []
     if cut_over:
         warnings.append("Lõplik üleminek on tehtud: sünkroonimine ei käivitu enam.")
     elif mode == SyncMode.OFF:
@@ -1757,7 +1762,8 @@ def status(user: Any, *, now: dt.datetime | None = None) -> SyncStatus:
                 f"{held_by_cohort.get(key, 0)}, mitte {wanted}."
             )
     if not observe:
-        warnings.append("Laiem vaatlus (kõik Lovable'i teemad) on välja lülitatud.")
+        # Switched off with a recorded reason (`lovable_sync control --observe off`), not broken.
+        disabled.append("Laiem vaatlus (kõik Lovable'i teemad) on välja lülitatud.")
     elif last_observation is None:
         warnings.append(NO_OBSERVATION)
     else:
@@ -1767,7 +1773,11 @@ def status(user: Any, *, now: dt.datetime | None = None) -> SyncStatus:
             )
         if _freshness(observation_at, moment) != FRESH:
             warnings.append("Õnnestunud laiem lugemine on vanem kui 26 tundi või puudub.")
-    if not audit.available:
+    if audit.access == AuditAccess.DISABLED:
+        # Never authorised by the owner: an absent option, not a fault. A read that is switched
+        # on and fails (UNAVAILABLE) stays a warning.
+        disabled.append(audit.message)
+    elif not audit.available:
         warnings.append(audit.message)
     health = observation_health(now=moment)
     if (
@@ -1843,6 +1853,7 @@ def status(user: Any, *, now: dt.datetime | None = None) -> SyncStatus:
         pending_review=pending,
         pending_review_historical=pending_historical,
         warnings=warnings,
+        disabled=disabled,
         indicators=indicators,
         observation_health_ok=health.ok,
         observation_health_detail=health.detail,

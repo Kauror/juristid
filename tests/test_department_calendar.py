@@ -244,7 +244,8 @@ def test_a_restricted_matter_and_a_restricted_child_contribute_nothing(
     # A business reader sees them all (docs/adr/0181) …
     everything = build(specialist)
     assert len(day_events(everything, date(2026, 10, 28))) == 4
-    assert "Piiratud vastutaja" in [p.name for p in everything.people]
+    # Osakond names colleagues by first name, as its table does (QA-04, 1.12.2026).
+    assert "Piiratud" in [p.name for p in everything.people]
 
     # … the NORMAL-only reader sees none of them, anywhere.
     narrowed_to_normal(monkeypatch, narrowed_reader)

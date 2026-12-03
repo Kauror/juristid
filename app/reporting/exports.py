@@ -233,6 +233,16 @@ def sent_opinions_csv(context: ReportingContext) -> CsvExport:
     from app.reporting.selectors import sent_opinions
 
     facts = sent_opinions.in_period(context)
+    # QA-03 / R15-05: the full name, as `teemad.csv` writes it. The page's
+    # short, disambiguated label («Marko») is for a screen read beside its
+    # colleagues; a file is read alone. A former owner keeps the stored name.
+    from app.accounts.models import User
+
+    full_names = dict(
+        User.objects.filter(
+            pk__in={fact.matter.owner_id for fact in facts if fact.matter.owner_id}
+        ).values_list("pk", "display_name")
+    )
 
     def rows() -> Iterator[list[Any]]:
         yield ["saadetud", "teema_viide", "teema", "vastutaja", "tahtaeg", "allikas"]
@@ -241,7 +251,7 @@ def sent_opinions_csv(context: ReportingContext) -> CsvExport:
                 fact.sent_on.isoformat(),
                 fact.matter.reference,
                 fact.matter.title,
-                fact.matter.owner,
+                full_names.get(fact.matter.owner_id, fact.matter.owner),
                 fact.deadline.isoformat() if fact.deadline else "",
                 fact.source_label,
             ]

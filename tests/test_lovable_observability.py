@@ -176,8 +176,10 @@ def test_a_failed_run_and_a_stale_snapshot_are_warned(pilot, reader):
     text = " ".join(status.warnings)
     assert "ebaõnnestus: HTTP_401" in text
     assert "26 tunni" in text
-    assert "Laiem vaatlus" in text  # observe off
-    assert "muutmisajalugu pole kättesaadav" in text
+    # QA-03 (1.12.2026): switched off by decision is said as such, never as a warning.
+    off = " ".join(status.disabled)
+    assert "Laiem vaatlus" in off and "Laiem vaatlus" not in text  # observe off
+    assert "muutmisajalugu pole kättesaadav" in off  # never authorised
 
 
 def test_status_reads_observation_counts_and_audit_access(pilot, reader):

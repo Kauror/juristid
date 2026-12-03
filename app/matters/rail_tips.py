@@ -52,6 +52,14 @@ class TipFact:
     notes: tuple[str, ...] = ()
     owned_by_lovable: bool = False
     source: TipSource | None = None
+    #: QA-04: where a recorded commencement is corrected and cancelled — the
+    #: existing `intelligence` editor, at the record's own precision. Empty for a
+    #: record Lovable owns (corrected in Lovable) and for anything not a
+    #: commencement record.
+    edit_url: str = ""
+    cancel_url: str = ""
+    #: QA-04: this line is the roadmap's estimate, not a recorded commencement.
+    is_estimate: bool = False
 
 
 @dataclass(frozen=True)
@@ -127,6 +135,49 @@ def _record_text(record: Any) -> tuple[str, tuple[str, ...]]:
     return description.strip(), tuple(text.strip() for text in notes if text.strip())
 
 
+#: What the roadmap's own date reads as once a record dates the phase (QA-04).
+ROADMAP_ESTIMATE_NOTE = (
+    "Menetluse kulus märgitud eeldatav kuupäev — ei ole jõustumise kirje. "
+    "Muudetakse või eemaldatakse menetluse kulu «Muuda» kaudu."
+)
+
+
+def _commencement_urls(record: Any, owned: bool) -> tuple[str, str]:
+    """(edit, cancel) for a local, active `MatterEffectiveDate`; else empty."""
+    from django.urls import reverse
+
+    from app.intelligence.enums import FactStatus
+    from app.intelligence.models import MatterEffectiveDate
+
+    if owned or not isinstance(record, MatterEffectiveDate):
+        return "", ""
+    if record.status != FactStatus.ACTIVE:
+        return "", ""
+    kwargs = {"matter_id": record.matter_id, "pk": record.pk}
+    return (
+        reverse("intelligence:edit_effective_date", kwargs=kwargs),
+        reverse("intelligence:cancel_effective_date", kwargs=kwargs),
+    )
+
+
+def _estimate_matches(estimate: tuple[str, Any, Any], records: tuple[Any, ...]) -> bool:
+    """Whether some record states exactly the roadmap's date, at its precision.
+
+    Compared as written (`format_at_precision`), so a period matches only the
+    same period at the same precision. Overlap is not enough (QA-04 review,
+    A2): «III kvartal 2027» on the roadmap and a recorded 1.8.2027 say
+    different things — one is an expectation for a quarter, the other a day —
+    and the estimate stays visible beside the record.
+    """
+    display = estimate[0]
+    if not display:
+        return True
+    return any(
+        record is not None and getattr(record, "display_date", None) == display
+        for record in records
+    )
+
+
 def tip_for(step: Any, lovable_ids: frozenset[str] | None = None) -> RailTip:
     """What `step` prints under its name and holds in its popover."""
     owned_ids = frozenset(lovable_ids or ())
@@ -151,6 +202,7 @@ def tip_for(step: Any, lovable_ids: frozenset[str] | None = None) -> RailTip:
                 fact_lines.append(f"{display} · {description}")
             else:
                 fact_lines.append(line)
+            edit_url, cancel_url = _commencement_urls(record, owned)
             facts.append(
                 TipFact(
                     date=display if isinstance(display, str) else "",
@@ -158,7 +210,17 @@ def tip_for(step: Any, lovable_ids: frozenset[str] | None = None) -> RailTip:
                     notes=notes,
                     owned_by_lovable=owned,
                     source=source,
+                    edit_url=edit_url,
+                    cancel_url=cancel_url,
                 )
+            )
+        estimate = getattr(step, "roadmap_estimate", None)
+        if estimate is not None and not _estimate_matches(estimate, records):
+            # Never concealed (QA-04, R10-04): the roadmap's date stays on the
+            # rail, said to be an estimate, beside the record that dates the phase.
+            fact_lines.append(f"eeldatav {estimate[0]}")
+            facts.append(
+                TipFact(date=estimate[0], description=ROADMAP_ESTIMATE_NOTE, is_estimate=True)
             )
         return RailTip(lines=tuple(fact_lines), facts=tuple(facts))
 
@@ -187,4 +249,11 @@ def tip_for(step: Any, lovable_ids: frozenset[str] | None = None) -> RailTip:
     return RailTip(lines=lines, facts=detail_facts)
 
 
-__all__ = ["LOVABLE_OWNED_NOTE", "RailTip", "TipFact", "TipSource", "tip_for"]
+__all__ = [
+    "LOVABLE_OWNED_NOTE",
+    "ROADMAP_ESTIMATE_NOTE",
+    "RailTip",
+    "TipFact",
+    "TipSource",
+    "tip_for",
+]

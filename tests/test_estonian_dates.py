@@ -152,9 +152,12 @@ def test_the_field_refuses_an_impossible_date_in_estonian():
 
     with pytest.raises(ValidationError) as refusal:
         EstonianDateField(required=False).clean("31.02.2026")
-    assert refusal.value.messages == [ESTONIAN_DATE_ERROR]
-    # The message says what to type rather than what was wrong with what was
-    # typed: "Sisesta korrektne kuupäev" leaves the reader no wiser.
+    # QA-03 / F-05: «31.02.2026» is already in the asked-for form, so the
+    # refusal says why the day does not exist instead of the format again.
+    assert refusal.value.messages == ["Sellist kuupäeva ei ole: veebruaris on 28 päeva."]
+    with pytest.raises(ValidationError) as malformed:
+        EstonianDateField(required=False).clean("31/02")
+    assert malformed.value.messages == [ESTONIAN_DATE_ERROR]
     assert "7.9.2026" in ESTONIAN_DATE_ERROR
 
 

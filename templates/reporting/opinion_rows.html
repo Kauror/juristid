@@ -15,7 +15,7 @@ reader can tell a letter on file from a historical statement (r101, FUNB-02).
 <div class="page statdash">
   <div class="pagehead">
     <h1 class="pagehead__title">Välja saadetud arvamused</h1>
-    <span class="pagehead__context">{{ period.span }}{% if jurist %} · {{ jurist }}{% endif %}{% if liik %} · {{ liik }}{% endif %} · {{ rows|length }}</span>
+    <span class="pagehead__context">{{ period.span }}{% if jurist %} · {{ jurist_label }}{% endif %}{% if liik %} · {{ liik }}{% endif %} · {{ rows|length }}</span>
     <div class="pagehead__actions statspage__actions">
       <a class="button button--quiet" href="{{ back_url }}">← Statistika</a>
     </div>
@@ -24,6 +24,10 @@ reader can tell a letter on file from a historical statement (r101, FUNB-02).
   {% if period_refusal %}
     {# A period the URL named but this list cannot show is said, not swapped silently (DATA-13). #}
     <p class="notice notice--warning" role="status">{{ period_refusal }}</p>
+  {% endif %}
+  {% if jurist_notice %}
+    {# An older link's name that is not exactly one person is said, never guessed (QA01-N1). #}
+    <p class="notice notice--warning" role="status">{{ jurist_notice }}</p>
   {% endif %}
 
   {% if rows %}

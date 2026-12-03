@@ -261,6 +261,16 @@ _MILESTONE_LABELS: dict[str, str] = {
     ChangeEventType.MATTER_CREATED.value: "Teema loodud",
 }
 
+#: QA-03 / F-04: the creation row of a record brought over from the register or
+#: from OneNote. Its day is the import's — true, and audit — so it says
+#: «imported», never «loodud»: «Teema loodud 10.11.2026» beside «Saabus
+#: 21.1.2011» read as if the 2011 file were opened last month. The words are
+#: `MatterOrigin`'s own; the origin is the one the creation event recorded.
+_IMPORTED_ORIGIN_LABELS: dict[str, str] = {
+    "LEGACY_IMPORT": "Imporditud registrist",
+    "LEGACY_ONENOTE": "Imporditud OneNote'ist",
+}
+
 #: **Imported historical files read on the day they were added to OneNote**
 #: (docs/adr/0092 §6, amendment of 2026-10-20; supersedes the import-day row
 #: of 2026-10-19).
@@ -393,6 +403,12 @@ class TimelineNextStep:
     text: str
     date_label: str
     date_value: str
+    #: What became of the step since (QA-03 / R9-03): `ActionStatus`'s own word —
+    #: «Kehtiv», «Planeeritud», «Tehtud», «Tühistatud», «Asendatud» — and its key
+    #: for the style. A planned row and the later row that completed it read as
+    #: one activity; a step that was replaced is not mistaken for a live one.
+    state: str = ""
+    state_key: str = ""
 
     @property
     def date_line(self) -> str:
@@ -972,6 +988,26 @@ class TimelineItem:
         )
 
     @property
+    def event_line(self) -> str:
+        """A lone event row's words: its type, and for an assignment its new owner.
+
+        QA-03 / F-07: «Marko · Teema määratud» read as «assigned to Marko» — the
+        actor — with the new owner only inside the expanded row. The names are
+        the event's own, as recorded (`services.assign_matter`).
+        """
+        event = self.event
+        if event is None:
+            return ""
+        if event.event_type == ChangeEventType.MATTER_ASSIGNED:
+            payload = event.payload or {}
+            to_name = str(payload.get("to_name") or event.summary or "").strip()
+            if to_name:
+                return f"Teema määratud: {to_name}"
+            if "to_name" in payload:
+                return "Vastutaja eemaldatud"
+        return str(event.get_event_type_display())
+
+    @property
     def summary_sentence(self) -> str:
         """ "lisas märkuse ja määras järgmise sammu", or an empty string.
 
@@ -1169,6 +1205,9 @@ def _milestone_for_event(event: ChangeEvent) -> ChronologyMilestone:
         sub = ""
     else:
         what = _MILESTONE_LABELS.get(event.event_type, str(event.get_event_type_display()))
+        if event.event_type == ChangeEventType.MATTER_CREATED:
+            origin = str((event.payload or {}).get("origin") or "")
+            what = _IMPORTED_ORIGIN_LABELS.get(origin, what)
         # The summary of a created Matter is its own title, which is the <h1>
         # forty pixels up the page. Every other milestone's summary says
         # something the headline does not.
@@ -2067,6 +2106,10 @@ WORK_VICTORY_DATE_UNKNOWN = "Kuupäev teadmata"
 #: the two surfaces name it alike rather than inventing a second vocabulary.
 UPCOMING_DATE_LABEL = "Eesolev tähtaeg"
 
+#: The same for a recorded commencement ahead (QA-04): `Eesolev`, and never
+#: «tähtaeg» — a commencement is nobody's deadline (docs/adr/0158).
+UPCOMING_COMMENCEMENT_LABEL = "Eesolev jõustumine"
+
 #: What the chronology calls a confirmed advocacy win.
 WORK_VICTORY_MILESTONE = "Töövõit"
 
@@ -2378,9 +2421,25 @@ def projected_milestones(
         # 2026» said «Jõustus» from 2 October.
         #
         # Still placed on its anchor like every other event in this list
-        # (`engagement_chronology_day`), and still not drawn before its period
-        # begins: a commencement ahead is on the strip, not in what happened.
+        # (`engagement_chronology_day`).
+        #
+        # **A commencement ahead reads here too, and says so** (QA-04, R4-12,
+        # R10-02): it used to be left to the strip, so a `+ Lisa → Jõustumine`
+        # saved and then appeared nowhere in `Tegevused` — the gap QA-001 closed
+        # for `Oluline tähtaeg`. It is marked `ahead` with the department's
+        # `Eesolev`, never merged into what happened and never a deadline:
+        # nobody is late for a commencement (docs/adr/0158).
         if period_starts_after(record.date_value, record.date_precision, day=day):
+            add(
+                record,
+                _end_of_day(record.date_value),
+                ChronologyMilestone(
+                    what="Jõustub",
+                    display_date=format_at_precision(record.date_value, record.date_precision),
+                    sub=record.description or UPCOMING_COMMENCEMENT_LABEL,
+                    ahead=True,
+                ),
+            )
             continue
         in_force = is_past_period(record.date_value, record.date_precision, day)
         add(
@@ -3671,6 +3730,8 @@ def _with_next_steps(page: list[TimelineItem], user: Any) -> list[TimelineItem]:
             text=action.text,
             date_label=action.date_label,
             date_value=action.display_date if action.target_date else "",
+            state=str(action.get_status_display()),
+            state_key=str(action.status).lower(),
         )
         for pk, action in actions.items()
     }

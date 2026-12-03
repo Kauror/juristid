@@ -428,9 +428,10 @@
             nothing it would refuse once sent (docs/adr/0125).
           {% endcomment %}
           <input class="visually-hidden" type="file" name="files" id="id_files" multiple
-                 accept="{% upload_accept %}">
+                 accept="{% upload_accept %}" {% intake_file_cap %}>
           <label class="dropzone__choose" for="id_files">Vali failid</label>
           <span class="dropzone__hint">või lohista need siia</span>
+          <span class="dropzone__hint uploadlimits">{% upload_limits multiple=True intake=True %}</span>
           {% comment %}
             Two lists, and they cannot be one.
 
@@ -701,7 +702,8 @@
     {% endif %}
 
     <div class="createform__actions createform__actions--end">
-      <a class="button button--quiet" href="{% url 'matters:matter_list' %}">Loobu</a>
+      {# QA-03 / R2-07: a Teema started from «Uued eelnõud» is given up back there. #}
+      <a class="button button--quiet" href="{% if from_candidate %}{% url 'register_watch:candidates' %}{% else %}{% url 'matters:matter_list' %}{% endif %}">Loobu</a>
       <button type="submit" class="button button--primary" data-needs="id_title">Salvesta</button>
       {% if recent_duplicate %}
         <button type="submit" class="button button--quiet" name="{{ recent_duplicate_confirm_field }}" value="1">Loo siiski uus</button>

@@ -673,6 +673,8 @@ class LovablePanel:
     #: The historical register's numbers, apart from the operational ones above
     #: (None when the run did not check it and nothing of it is pending).
     historical: HistoricalPanel | None = None
+    #: Optional parts switched off by decision (QA-03): shown as such, never as attention.
+    disabled: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -776,6 +778,7 @@ def lovable_panel(user: Any, *, now: dt.datetime | None = None) -> LovablePanel:
         cut_over=bool(ctl and ctl.cut_over),
         ok=not status.warnings,
         warnings=list(status.warnings),
+        disabled=list(status.disabled),
         last_observation_at=status.snapshot_taken_at,
         last_apply=last_apply,
         last_failure=last_failure,
