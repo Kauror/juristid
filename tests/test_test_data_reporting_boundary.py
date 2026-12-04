@@ -242,6 +242,37 @@ def test_a_closed_test_record_moves_no_closure_figure(world):
     assert test.pk not in {f.matter.matter_id for f in opinions.opinion_facts(world["head"])}
 
 
+def test_osakond_aruandlus_rail_counts_no_test_record(world):
+    """TQ-A-02: Osakond «Aruandlus <aasta>» is a reporting block. «Saadetud
+    arvamusi» in it was real data only while «Suletud teemasid» and «Teemasid
+    töövõiduga» counted the register's default, real and TEST together — the
+    disagreement Statistika's copy of the same rows had and lost
+    (`overview_strip._scoped`). Each row's link opens the list it counted."""
+    from urllib.parse import parse_qs, urlparse
+
+    from app.matters import department_dashboard as dd
+
+    def rail() -> dict[str, tuple[int, str]]:
+        return {row.label: (row.count, row.url) for row in dd.reporting_rail(world["head"])}
+
+    test = _add_test_record(world)
+    before = rail()
+    close_matter(
+        matter=test,
+        disposition=Disposition.COMPLETED,
+        actor=world["head"],
+        follow_ups_confirmed=True,
+    )
+    after = rail()
+    assert after == before
+    for label in ("Suletud teemasid", "Teemasid töövõiduga"):
+        assert parse_qs(urlparse(after[label][1]).query)["andmed"] == ["paris"], label
+
+    # Sensitivity: the same closed record as REAL is counted.
+    set_matter_data_class(matter=test, data_class=MatterDataClass.REAL, actor=world["head"])
+    assert rail()["Suletud teemasid"][0] == before["Suletud teemasid"][0] + 1
+
+
 def test_test_records_are_still_operational_work(world):
     """The deliberate other half: a tester can find and work a TEST Teema."""
     from app.notifications import deadlines

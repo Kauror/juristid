@@ -1688,10 +1688,23 @@ def reporting_rail(
     today = today or timezone.localdate()
     year = today.year
     start, end = reporting_year(today)
-    closed_params = {"olek": "suletud", "liik": RecordMode.FULL.value, "suletud": str(year)}
+    # **Real data only** (docs/adr/0024 «reporting must opt in»), as «Saadetud
+    # arvamusi» above them and Statistika's own copy of these rows
+    # (`overview_strip._scoped`): the register's default is real and TEST
+    # together, so without ``andmed`` a closed TEST Teema counted here and not in
+    # Tehtud's «suletud» or Statistika (TQ-A-02). The scope goes into the params,
+    # so the figure and its link cannot be scoped apart.
+    from app.reporting.selectors.base import REGISTER_DATA_SCOPE
+
+    closed_params = {
+        "olek": "suletud",
+        "liik": RecordMode.FULL.value,
+        "suletud": str(year),
+        "andmed": REGISTER_DATA_SCOPE,
+    }
     # `?olek=koik`: a work victory does not stop being one when the file closes,
     # and the register's default would hide most of them.
-    victory_params = {VICTORY_PARAM: str(year), "olek": "koik"}
+    victory_params = {VICTORY_PARAM: str(year), "olek": "koik", "andmed": REGISTER_DATA_SCOPE}
     return [
         RailRow(
             "Saadetud arvamusi",
