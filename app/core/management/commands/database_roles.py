@@ -17,8 +17,11 @@
 * **--apply-runtime-grants** re-asserts the runtime role's grants as the
   connected role, which must own the tables — the migrator after
   ``SET ROLE juristid_owner``. Run after every ``migrate``: idempotent, and
-  catalogue-driven, so a new table is covered and a new append-only table
-  loses UPDATE/DELETE for the runtime.
+  catalogue-driven, so a new table is covered. It then verifies the result
+  and exits 1, rolling the grants back, if a relation in public is not owned
+  by the owner (a GRANT on it would only have warned) or the runtime lacks
+  its privileges somewhere. Append-only tables keep UPDATE/DELETE: their
+  triggers refuse the rows (app/core/db_roles.py).
 * **--check** lists what is wrong with the connected role as a runtime role
   and exits 1 if anything is. It reads the catalogue only.
 """
@@ -114,6 +117,19 @@ class Command(BaseCommand):
             with transaction.atomic(), connection.cursor() as cursor:
                 for statement in statements:
                     cursor.execute(statement)
+                problems = db_roles.runtime_grant_problems(
+                    cursor, owner=names["owner"], runtime=names["runtime"]
+                )
+                if problems:
+                    raise _Unverified(problems)
+        except _Unverified as unverified:
+            for problem in unverified.problems:
+                self.stdout.write(f"PROBLEM {problem}")
+            raise CommandError(
+                "The runtime grants did not cover every relation; nothing was changed. "
+                f"Move the relations to {names['owner']} (database_roles "
+                "--print-bootstrap-sql --previous-owner <role>) and run this again."
+            ) from None
         except DatabaseError as error:
             raise CommandError(
                 f"PostgreSQL refused the runtime grants ({type(error).__name__}: {error}); "
@@ -140,3 +156,9 @@ class Command(BaseCommand):
             except ValueError as error:
                 raise CommandError(f"{role}: {error}") from None
         return verifiers
+
+
+class _Unverified(Exception):
+    def __init__(self, problems: list[str]) -> None:
+        super().__init__("; ".join(problems))
+        self.problems = problems

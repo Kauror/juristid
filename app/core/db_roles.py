@@ -26,7 +26,7 @@ This module is the least-privilege split proposed in
   Django's delete collector issues `DELETE … WHERE fk IN (…)` on them even
   when no row matches (r107 Teema deletion), and a privilege refusal fails
   that empty statement where the row trigger never fires (TQ-B prototype,
-  2026-12-04: 54 test failures from the revoke).
+  2026-12-04: 65 test failures from the revoke).
 * ``juristid_backup`` — LOGIN, a member of ``pg_read_all_data`` only: what
   `pg_dump` needs and nothing it does not.
 
@@ -104,8 +104,8 @@ def append_only_tables(cursor: Any, *, enabled_only: bool = True) -> list[Append
     """The tables in schema public a `core_reject_mutation` trigger guards.
 
     With ``enabled_only=False`` the triggers that are switched off (``D``) or
-    fire only in replica sessions (``R``) count too: `runtime_privilege_problems`
-    reports those.
+    fire only in replica sessions (``R``) are listed instead.
+    (`runtime_privilege_problems` checks every trigger in public, not only these.)
     """
     states = ["O", "A"] if enabled_only else ["D", "R"]
     cursor.execute(
@@ -359,10 +359,79 @@ def runtime_privilege_problems(cursor: Any) -> list[str]:
         problems.append(
             f"role {name} may SET session_replication_role and so skip every append-only trigger"
         )
-    switched_off = [guarded.table for guarded in append_only_tables(cursor, enabled_only=False)]
+    # Owning a guard *function* is as good as owning the table: CREATE OR
+    # REPLACE turns core_reject_mutation() (or any evidence/identity guard)
+    # into a no-op without switching a trigger off (verify-B N-1).
+    cursor.execute(
+        "SELECT 'function ' || p.proname FROM pg_proc p "
+        "JOIN pg_namespace n ON n.oid = p.pronamespace "
+        "WHERE p.proowner = (SELECT oid FROM pg_roles WHERE rolname = current_user) "
+        "AND n.nspname NOT IN ('pg_catalog', 'information_schema') "
+        "UNION ALL SELECT 'schema ' || n.nspname FROM pg_namespace n "
+        "WHERE n.nspowner = (SELECT oid FROM pg_roles WHERE rolname = current_user) "
+        "UNION ALL SELECT 'type ' || t.typname FROM pg_type t "
+        "JOIN pg_namespace n ON n.oid = t.typnamespace "
+        "WHERE t.typowner = (SELECT oid FROM pg_roles WHERE rolname = current_user) "
+        "AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND t.typrelid = 0 "
+        "ORDER BY 1"
+    )
+    other = [r[0] for r in cursor.fetchall()]
+    if other:
+        problems.append(
+            f"role {name} owns {len(other)} function(s), schema(s) or type(s) and could "
+            f"replace a guard: {', '.join(other[:3])}{' …' if len(other) > 3 else ''}"
+        )
+    # Every non-internal trigger in public, not only core_reject_mutation's:
+    # the evidence, identity and raw-provenance guards too (verify-B N-2).
+    cursor.execute(
+        "SELECT c.relname || '.' || t.tgname FROM pg_trigger t "
+        "JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace "
+        "WHERE NOT t.tgisinternal AND n.nspname = 'public' AND t.tgenabled IN ('D', 'R') "
+        "ORDER BY 1"
+    )
+    switched_off = [r[0] for r in cursor.fetchall()]
     if switched_off:
         problems.append(
-            f"the append-only trigger is switched off on {len(switched_off)} table(s): "
+            f"{len(switched_off)} trigger(s) in public are switched off: "
             f"{', '.join(switched_off[:3])}{' …' if len(switched_off) > 3 else ''}"
+        )
+    return problems
+
+
+def runtime_grant_problems(cursor: Any, *, owner: str, runtime: str) -> list[str]:
+    """What `--apply-runtime-grants` failed to achieve, or [] (verify-B N-3).
+
+    `GRANT … ON ALL TABLES` only *warns* for a relation the owner does not own
+    (one a superuser created by hand), so the command checks its result: every
+    relation in public that is not an extension's belongs to ``owner``, and
+    ``runtime`` holds DML on every table and view and USAGE on every sequence.
+    """
+    cursor.execute(
+        "SELECT c.relname, pg_get_userbyid(c.relowner), c.relkind, "
+        "CASE WHEN c.relkind = 'S' THEN has_sequence_privilege(%s, c.oid, 'USAGE') "
+        "ELSE has_table_privilege(%s, c.oid, 'SELECT,INSERT,UPDATE,DELETE') END "
+        "FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+        "LEFT JOIN pg_depend d ON d.objid = c.oid AND d.deptype = 'e' "
+        "WHERE n.nspname = 'public' AND c.relkind IN ('r','p','v','m','S') "
+        "AND d.objid IS NULL ORDER BY 1",
+        [runtime, runtime],
+    )
+    foreign: list[str] = []
+    missing: list[str] = []
+    for relname, relowner, _kind, granted in cursor.fetchall():
+        if relowner != owner:
+            foreign.append(f"{relname} ({relowner})")
+        elif not granted:
+            missing.append(relname)
+    problems = []
+    if foreign:
+        problems.append(
+            f"{len(foreign)} relation(s) in public are not owned by {owner}, so the runtime "
+            f"was not granted them: {', '.join(foreign[:5])}{' …' if len(foreign) > 5 else ''}"
+        )
+    if missing:
+        problems.append(
+            f"{runtime} lacks its privileges on {len(missing)} relation(s): "
+            f"{', '.join(missing[:5])}{' …' if len(missing) > 5 else ''}"
         )
     return problems
