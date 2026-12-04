@@ -95,6 +95,7 @@ def test_the_owner_fails_the_runtime_check() -> None:
             pytest.skip("connected as a role that owns nothing (the role-split suite run)")
         problems = db_roles.runtime_privilege_problems(cursor)
     assert any("owns" in problem for problem in problems), problems
+    assert any("function" in problem for problem in problems), problems
 
 
 def test_the_runtime_role_reads_and_writes_ordinary_tables(runtime_role: str) -> None:
@@ -244,3 +245,83 @@ def test_rollback_sql_moves_ownership_back_and_empties_the_runtime() -> None:
     assert 'REVOKE ALL ON ALL TABLES IN SCHEMA public FROM "juristid_app"' in text
     assert 'ALTER DATABASE "juristid" OWNER TO "juristid"' in text
     assert "pg_get_userbyid(c.relowner) = 'juristid_owner'" in text
+
+
+# -- verify-B (independent review) N-1..N-4, without creating a role ------------
+
+
+def test_owning_a_guard_function_is_a_problem() -> None:
+    """N-1: CREATE OR REPLACE on core_reject_mutation() would neuter every trigger."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT pg_get_userbyid(p.proowner) = current_user FROM pg_proc p "
+            "WHERE p.proname = 'core_reject_mutation'"
+        )
+        if not cursor.fetchone()[0]:
+            pytest.skip("connected as a role that owns no function (the role-split suite run)")
+        problems = db_roles.runtime_privilege_problems(cursor)
+    assert any("function core_reject_mutation" in problem for problem in problems), problems
+
+
+def test_any_switched_off_trigger_is_reported_not_only_core_reject_mutation() -> None:
+    """N-2: the evidence guard on submissions is not a core_reject_mutation trigger."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT pg_get_userbyid(relowner) = current_user FROM pg_class "
+            "WHERE relname = 'submissions_submission'"
+        )
+        if not cursor.fetchone()[0]:
+            pytest.skip("connected as a role that owns nothing (the role-split suite run)")
+        with transaction.atomic():
+            cursor.execute(
+                "ALTER TABLE submissions_submission "
+                "DISABLE TRIGGER submissions_final_evidence_integrity"
+            )
+            problems = db_roles.runtime_privilege_problems(cursor)
+            transaction.set_rollback(True)
+    assert any(
+        "submissions_submission.submissions_final_evidence_integrity" in problem
+        for problem in problems
+    ), problems
+
+
+def test_the_grant_verification_names_foreign_owners_and_missing_privileges() -> None:
+    """N-3: built-in pg_monitor stands in for a runtime with no grants and a wrong owner."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT current_user")
+        (me,) = cursor.fetchone()
+        cursor.execute(
+            "SELECT bool_and(pg_get_userbyid(relowner) = current_user) FROM pg_class "
+            "WHERE relnamespace = 'public'::regnamespace AND relname LIKE 'matters%'"
+        )
+        if not cursor.fetchone()[0]:
+            pytest.skip("connected as a role that owns nothing (the role-split suite run)")
+        missing = db_roles.runtime_grant_problems(cursor, owner=me, runtime="pg_monitor")
+        foreign = db_roles.runtime_grant_problems(cursor, owner="pg_monitor", runtime=me)
+    assert any("pg_monitor lacks its privileges" in problem for problem in missing), missing
+    assert any("not owned by pg_monitor" in problem for problem in foreign), foreign
+
+
+def test_w059_judges_the_migration_process_by_its_login_not_the_owner(settings) -> None:
+    """N-4: after SET ROLE to the owner, `migrate` must not fail the runtime rules."""
+    from app.core.checks import check_application_database_role
+
+    settings.REAL_DATA_ALLOWED = True
+    settings.JURISTID_PROCESS_ROLE = ""
+    options = connection.settings_dict.setdefault("OPTIONS", {})
+    options["assume_role"] = "juristid_owner"
+    try:
+        warnings = check_application_database_role(databases=["default"])
+    finally:
+        options.pop("assume_role", None)
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT rolsuper OR rolcreaterole FROM pg_roles WHERE rolname = session_user"
+        )
+        privileged_login = cursor.fetchone()[0]
+    assert all("least-privilege runtime role" not in w.msg for w in warnings)
+    if privileged_login:
+        assert [w.id for w in warnings] == ["juristid.W059"]
+        assert "migration process" in warnings[0].msg
+    else:
+        assert warnings == []
