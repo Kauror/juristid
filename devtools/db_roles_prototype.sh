@@ -292,7 +292,8 @@ PGPASSWORD=$BAK_PW pg_dump -h postgres -U juristid_backup -d $DB --format=custom
 pg_restore --list /tmp/backup.dump >"$OUT/E-toc.txt" 2>&1 && note E PASS "pg_restore --list: $(grep -c '^[0-9]' "$OUT/E-toc.txt") entries" || note E FAIL "pg_restore --list"
 pg_restore --file=/dev/null /tmp/backup.dump 2>"$OUT/E-read.err" && note E PASS "pg_restore reads the data to the end (verify level 2)" || note E FAIL "pg_restore full read"
 PGPASSWORD=$SUPERPW pg_dump -h postgres -U $SUPER -d $DB --format=custom -f /tmp/backup-su.dump 2>/dev/null
-pg_restore --list /tmp/backup.dump | sed 's/^[0-9]*; [0-9]* [0-9]* //' | sort >/tmp/toc-b; pg_restore --list /tmp/backup-su.dump | sed 's/^[0-9]*; [0-9]* [0-9]* //' | sort >/tmp/toc-s
+# the header (";" lines) carries the archive time, which always differs
+pg_restore --list /tmp/backup.dump | grep -v '^;' | sed 's/^[0-9]*; [0-9]* [0-9]* //' | sort >/tmp/toc-b; pg_restore --list /tmp/backup-su.dump | grep -v '^;' | sed 's/^[0-9]*; [0-9]* [0-9]* //' | sort >/tmp/toc-s
 diff /tmp/toc-s /tmp/toc-b >"$OUT/E-toc-diff.txt" && note E PASS "backup-role dump has the superuser dump's table of contents" || note E FAIL "TOC differs from the superuser dump (E-toc-diff.txt)"
 pg_restore --schema-only --file=- /tmp/backup.dump >/tmp/schema.sql 2>/dev/null
 bash -c '. scripts/deploy/lib.sh && dump_roles' </tmp/schema.sql >"$OUT/E-dump-roles.txt" 2>&1; note E INFO "roles the dump needs: $(tr '\n' ' ' <"$OUT/E-dump-roles.txt")"
