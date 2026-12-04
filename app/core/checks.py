@@ -1163,13 +1163,13 @@ def check_application_database_role(
         return []
     from django.db import connection
 
+    from app.core.db_roles import runtime_privilege_problems
+
     try:
         with connection.cursor() as cursor:
-            cursor.execute(
-                "SELECT rolname, rolsuper, rolcreaterole, rolbypassrls, rolreplication "
-                "FROM pg_roles WHERE rolname = current_user"
-            )
-            row = cursor.fetchone()
+            cursor.execute("SELECT current_user")
+            (name,) = cursor.fetchone()
+            problems = runtime_privilege_problems(cursor)
     except Exception as error:  # pragma: no cover - the database is down: W059 cannot tell
         return [
             Warning(
@@ -1177,32 +1177,27 @@ def check_application_database_role(
                 id="juristid.W059",
             )
         ]
-    if row is None:  # pragma: no cover - current_user always has a pg_roles row
+    if not problems:
         return []
-    name, superuser, createrole, bypassrls, replication = row
-    held = [
-        label
-        for flag, label in (
-            (superuser, "SUPERUSER"),
-            (createrole, "CREATEROLE"),
-            (bypassrls, "BYPASSRLS"),
-            (replication, "REPLICATION"),
-        )
-        if flag
-    ]
-    if not held:
-        return []
+    # Since TQ-B (r108 review): not only the superuser attributes. A role that
+    # merely *owns* the tables — what the old hint led to — can still ALTER,
+    # DROP and DISABLE TRIGGER, so ownership and DDL privileges count too.
     return [
         Warning(
-            f"The application is connected to PostgreSQL as role {name}, which holds "
-            + ", ".join(held)
-            + ". A SQL mistake in a request would then reach the server's files and "
-            "shell, not only the application's tables.",
+            f"The application is connected to PostgreSQL as role {name}, which is not a "
+            "least-privilege runtime role: "
+            + "; ".join(problems)
+            + ". A SQL mistake in a request would then reach more than the application's "
+            "rows: the server's files and shell for a superuser, the schema and the "
+            "append-only triggers for an owner.",
             hint=(
-                "Create a LOGIN role with none of these attributes, make it the owner "
-                "of the application's objects (REASSIGN OWNED BY), point POSTGRES_USER "
-                "and POSTGRES_PASSWORD in juristid.env at it, and keep the superuser "
-                "for backups and `mcp_db_role` only (deploy/unraid-main/README.md)."
+                "Split the roles as app/core/db_roles.py describes: a NOLOGIN owner "
+                "(juristid_owner) that the objects move to (REASSIGN OWNED BY is refused "
+                "for the bootstrap superuser, so `manage.py database_roles "
+                "--print-bootstrap-sql --previous-owner <role>` moves them one by one), a "
+                "migration login that only SET ROLEs to it, and a runtime login "
+                "(juristid_app) with DML only; point POSTGRES_USER and POSTGRES_PASSWORD "
+                "in juristid.env at the runtime login (deploy/unraid-main/README.md)."
             ),
             id="juristid.W059",
         )

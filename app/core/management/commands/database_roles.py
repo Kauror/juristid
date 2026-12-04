@@ -1,0 +1,147 @@
+"""The application's least-privilege PostgreSQL roles (juristid.W059, app/core/db_roles.py).
+
+    manage.py database_roles --print-bootstrap-sql [--previous-owner juristid] [--passwords-stdin]
+    manage.py database_roles --apply-runtime-grants      # as the migrator (POSTGRES_ASSUME_ROLE)
+    manage.py database_roles --print-runtime-grants
+    manage.py database_roles --check                     # as the runtime role
+    manage.py database_roles --print-rollback-sql --previous-owner juristid
+
+* **--print-bootstrap-sql** prints what a *superuser* runs: the owner,
+  migrator, runtime and backup roles, their memberships, the database's owner
+  and, with ``--previous-owner``, every object in schema public moved from
+  that role to the owner. Nothing is executed: the output is piped to `psql`
+  in the `db` container, where the bootstrap superuser connects over the local
+  socket and no application container ever holds its password. With
+  ``--passwords-stdin`` it reads ``<role> <password>`` lines and prints each
+  password only as its SCRAM-SHA-256 verifier.
+* **--apply-runtime-grants** re-asserts the runtime role's grants as the
+  connected role, which must own the tables — the migrator after
+  ``SET ROLE juristid_owner``. Run after every ``migrate``: idempotent, and
+  catalogue-driven, so a new table is covered and a new append-only table
+  loses UPDATE/DELETE for the runtime.
+* **--check** lists what is wrong with the connected role as a runtime role
+  and exits 1 if anything is. It reads the catalogue only.
+"""
+
+from __future__ import annotations
+
+import sys
+from typing import Any
+
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
+from django.db import DatabaseError, connection, transaction
+
+from app.core import db_roles
+from app.mcp_server.db_role import scram_verifier, valid_identifier
+
+
+class Command(BaseCommand):
+    help = "Print or apply the application's least-privilege database role statements."
+
+    stealth_options = ("stdin",)
+
+    def add_arguments(self, parser: Any) -> None:
+        mode = parser.add_mutually_exclusive_group(required=True)
+        mode.add_argument("--print-bootstrap-sql", action="store_true")
+        mode.add_argument("--print-runtime-grants", action="store_true")
+        mode.add_argument("--print-rollback-sql", action="store_true")
+        mode.add_argument("--apply-runtime-grants", action="store_true")
+        mode.add_argument("--check", action="store_true")
+        parser.add_argument("--previous-owner", default="")
+        parser.add_argument("--passwords-stdin", action="store_true")
+        parser.add_argument("--owner", default=db_roles.OWNER_ROLE)
+        parser.add_argument("--migrator", default=db_roles.MIGRATOR_ROLE)
+        parser.add_argument("--runtime", default=db_roles.RUNTIME_ROLE)
+        parser.add_argument("--backup", default=db_roles.BACKUP_ROLE)
+
+    def handle(self, *args: Any, **options: Any) -> None:
+        names = {
+            key: (options[key] or "").strip() for key in ("owner", "migrator", "runtime", "backup")
+        }
+        previous = (options["previous_owner"] or "").strip()
+        database = str(settings.DATABASES["default"]["NAME"])
+        for label, value in [*names.items(), ("database", database)]:
+            if not valid_identifier(value):
+                raise CommandError(f"{label} is not a plain lower-case identifier.")
+        if previous and not valid_identifier(previous):
+            raise CommandError("--previous-owner is not a plain lower-case identifier.")
+        if len(set(names.values())) != len(names) or previous in names.values():
+            raise CommandError("The owner, migrator, runtime and backup roles must all differ.")
+
+        if options["print_bootstrap_sql"]:
+            verifiers = self._verifiers(options, names) if options["passwords_stdin"] else None
+            for statement in db_roles.bootstrap_sql(
+                database=database,
+                previous_owner=previous or None,
+                verifiers=verifiers,
+                **names,
+            ):
+                self.stdout.write(f"{statement};")
+            return
+        if options["passwords_stdin"]:
+            raise CommandError("--passwords-stdin goes with --print-bootstrap-sql only.")
+        if options["print_rollback_sql"]:
+            if not previous:
+                raise CommandError("--print-rollback-sql needs --previous-owner.")
+            for statement in db_roles.rollback_sql(
+                database=database,
+                previous_owner=previous,
+                owner=names["owner"],
+                runtime=names["runtime"],
+            ):
+                self.stdout.write(f"{statement};")
+            return
+
+        if options["check"]:
+            with connection.cursor() as cursor:
+                problems = db_roles.runtime_privilege_problems(cursor)
+                cursor.execute("SELECT current_user")
+                (who,) = cursor.fetchone()
+            for problem in problems:
+                self.stdout.write(f"PROBLEM {problem}")
+            if problems:
+                raise CommandError(f"{len(problems)} problem(s) with runtime role {who}.")
+            self.stdout.write(f"OK role {who} is a least-privilege runtime role.")
+            return
+
+        with connection.cursor() as cursor:
+            statements = db_roles.runtime_grants_sql(
+                append_only=db_roles.append_only_tables(cursor),
+                owner=names["owner"],
+                runtime=names["runtime"],
+            )
+        if options["print_runtime_grants"]:
+            for statement in statements:
+                self.stdout.write(f"{statement};")
+            return
+        try:
+            with transaction.atomic(), connection.cursor() as cursor:
+                for statement in statements:
+                    cursor.execute(statement)
+        except DatabaseError as error:
+            raise CommandError(
+                f"PostgreSQL refused the runtime grants ({type(error).__name__}: {error}); "
+                "nothing was changed. Run this as the migrator with POSTGRES_ASSUME_ROLE set "
+                "to the owner."
+            ) from None
+        self.stdout.write(
+            f"Runtime role {names['runtime']}: {len(statements)} statement(s) applied "
+            f"as owner {names['owner']}."
+        )
+
+    def _verifiers(self, options: dict[str, Any], names: dict[str, str]) -> dict[str, str]:
+        stream = options.get("stdin") or sys.stdin
+        allowed = {names["migrator"], names["runtime"], names["backup"]}
+        verifiers: dict[str, str] = {}
+        for line in stream.read().splitlines():
+            if not line.strip():
+                continue
+            role, _, password = line.strip().partition(" ")
+            if role not in allowed:
+                raise CommandError("--passwords-stdin names a role that does not log in here.")
+            try:
+                verifiers[role] = scram_verifier(password.strip())
+            except ValueError as error:
+                raise CommandError(f"{role}: {error}") from None
+        return verifiers

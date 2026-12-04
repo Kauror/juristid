@@ -10,7 +10,10 @@ import pytest
 from pytest_django.plugin import DjangoDbBlocker
 
 from app.legacy_import import lovable_sync as _lovable_sync
-from tests import factories, reference_baseline
+from tests import factories, reference_baseline, role_harness
+
+# Off unless the W059 prototype job asks for it (tests/role_harness.py).
+role_harness.install()
 
 #: The real backup-proof check, bound when the suite starts, before any test
 #: could have stubbed it (`lovable_backup_proof_accepted`).
