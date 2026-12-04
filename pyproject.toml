@@ -106,6 +106,10 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S101"]          # assert is the point of a test
 "e2e/*" = ["S101"]
+# The release kit's host-side scripts (ops/kit/README.md): streamed into `manage.py shell` or run
+# with plain python on the host, written to the kit's own 130-column shell style; assert is how a
+# streamed acceptance script stops.
+"ops/kit/**" = ["E501", "S101", "RUF005"]
 "config/settings.py" = ["S105"]
 "config/typecheck_settings.py" = ["F403"]
 # E402: the safety guard has to run before `from config.settings import *`,
