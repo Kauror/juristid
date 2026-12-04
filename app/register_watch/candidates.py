@@ -744,7 +744,7 @@ def sweep_health(now: dt.datetime | None = None) -> Any:
     register. With no run yet it is green until the first scheduled run after
     the release was due, then red ``never run`` (as ADR 0217 §9).
     """
-    from app.register_watch.watch import Health
+    from app.register_watch.watch import Health, run_summary
 
     if not enabled() or not getattr(settings, "REGISTER_WATCH_FETCH", False):
         return Health(True, "off")
@@ -770,12 +770,7 @@ def sweep_health(now: dt.datetime | None = None) -> Any:
             f"last run read no source ({len(finished.errors)} errors)",
             "Viimane otsing ei saanud lugeda ühtki registrit.",
         )
-    parts = []
-    if finished.errors:
-        parts.append(f"{len(finished.errors)} errors")
-    if finished.ai_failures:
-        parts.append(f"{finished.ai_failures} AI failures")
-    return Health(True, ", ".join(parts))
+    return Health(True, run_summary(list(finished.errors or []), int(finished.ai_failures or 0)))
 
 
 def run_problem(run: SweepRun | None, now: dt.datetime | None = None) -> str:

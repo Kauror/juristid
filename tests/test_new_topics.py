@@ -596,6 +596,33 @@ def test_a_stopped_or_missing_sweep_is_red(registers):
     assert candidates.sweep_health().detail == "last run stopped before its end"
 
 
+@override_settings(REGISTER_SWEEP=True, REGISTER_WATCH_FETCH=True)
+def test_a_partly_read_source_is_named_as_such_on_the_green_row(registers):
+    """The 4.12 night (TQ-D1-02): the row stays green, and says «partly read», not «errors»;
+    the nightly cycle's row is the one that turns red for the PARTIAL night."""
+    from django.utils import timezone
+
+    from app.core import nightly_outcome
+
+    partly = {"allikas": "Kliima", "viga": "loeti 50 uusimat …", "osaline": True}
+    run = SweepRun.objects.create(
+        started_at=timezone.now(), finished_at=timezone.now(), sources_read=9, errors=[partly]
+    )
+    health = candidates.sweep_health()
+    assert (health.ok, health.detail) == (True, "1 source partly read")
+    verdict = nightly_outcome._ledger(
+        "register-sweep", run, 0, read=9, new=0, other_running=False
+    ).outcome
+    assert verdict == nightly_outcome.PARTIAL
+
+    run.errors = [partly, partly, {"allikas": "SoM", "viga": "x"}, {"viga": "t", "ajapiir": True}]
+    run.ai_failures = 1
+    run.save()
+    assert candidates.sweep_health().detail == (
+        "1 error, 2 sources partly read, stopped at its time limit, 1 AI failure"
+    )
+
+
 def test_a_switched_off_sweep_is_green():
     assert candidates.sweep_health().detail == "off"
 
