@@ -29,18 +29,25 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 VERIFY="$SCRIPT_DIR/../../scripts/deploy/juristid-verify-backup.sh"
+# shellcheck source=../../scripts/deploy/lib.sh
+. "$SCRIPT_DIR/../../scripts/deploy/lib.sh"   # set_fingerprint_name
 HOST_TAG="kocorp-juristid-main"
 
 usage() {
   cat <<'USAGE'
 Usage:
   offhost-backup.sh --set DIR --project NAME --compose-file PATH [--backup-root DIR]
+                    [--fingerprint NAME]
 
   --set           the backup set to copy (<backup-root>/sets/<stamp>)
   --project       the Compose project whose db container runs level 2
   --compose-file  that project's Compose file
   --backup-root   where sets/, evidence/ and legacy-source/ live.
                   Defaults to the grandparent of --set.
+  --fingerprint   the file in <backup-root>/fingerprints taken right after this
+                  set (a release kit's fp-before-release-<next sha>.json for
+                  its pre-release set). Without it only fp-at-set-<set>-*.json
+                  is used, and with neither the record names no fingerprint.
 
 Required environment (no defaults, see deploy/unraid-main/OFFHOST-BACKUP.md):
   JURISTID_OFFHOST_ENV_FILE       mode 600; RESTIC_REPOSITORY=... and the push credential
@@ -58,6 +65,7 @@ SET_DIR=""
 PROJECT=""
 COMPOSE_FILE=""
 BACKUP_ROOT=""
+FINGERPRINT=""
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -65,6 +73,7 @@ while [ "$#" -gt 0 ]; do
     --project) PROJECT="${2:-}"; shift 2 ;;
     --compose-file) COMPOSE_FILE="${2:-}"; shift 2 ;;
     --backup-root) BACKUP_ROOT="${2:-}"; shift 2 ;;
+    --fingerprint) FINGERPRINT="${2:-}"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; die "unknown argument: $1" ;;
   esac
@@ -141,12 +150,23 @@ if [ "$REVISION" != "unknown" ]; then
   IMAGE_ID="$(docker image inspect --format '{{.Id}}' "juristid-main-web:${REVISION:0:12}" 2>/dev/null || echo unknown)"
 fi
 
+# The fingerprint taken at this set, never one picked by revision
+# (lib.sh set_fingerprint_name, TQ-D2-01).
 FP_NAME=""
 FP_SHA=""
-if [ "$REVISION" != "unknown" ] && [ -f "$BACKUP_ROOT/fingerprints/fp-before-release-${REVISION:0:12}.json" ]; then
-  FP_NAME="fp-before-release-${REVISION:0:12}.json"
+if [ -n "$FINGERPRINT" ]; then
+  case "$FINGERPRINT" in */*) die "--fingerprint takes a file name in $BACKUP_ROOT/fingerprints, not a path." ;; esac
+  [ -f "$BACKUP_ROOT/fingerprints/$FINGERPRINT" ] && [ ! -L "$BACKUP_ROOT/fingerprints/$FINGERPRINT" ] ||
+    die "$BACKUP_ROOT/fingerprints/$FINGERPRINT is not a regular file. Nothing was copied."
+  FP_NAME="$FINGERPRINT"
+else
+  FP_NAME="$(set_fingerprint_name "$BACKUP_ROOT" "$SET_ID" || true)"
+fi
+if [ -n "$FP_NAME" ]; then
   FP_SHA="$(sha256sum "$BACKUP_ROOT/fingerprints/$FP_NAME")"
   FP_SHA="${FP_SHA%% *}"
+else
+  echo "no fingerprint was taken at $SET_ID: the record names none, and a restore from it is proved structurally consistent only"
 fi
 
 MANIFEST_DIR="$BACKUP_ROOT/offhost-manifests"
