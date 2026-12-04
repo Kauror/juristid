@@ -161,10 +161,21 @@ def _workbook_text(client: Client, name: str) -> str:
         for sheet in book.worksheets
         for row in sheet.iter_rows()
     )
-    # The file says when it was made («… 13:15, koostaja …»); two reads a minute
-    # apart must not look like a TEST record leaking into it. Only that clock time
-    # is dropped — every date and value is still compared.
-    return re.sub(r"\b\d{1,2}:\d{2}(?=, koostaj)", "HH:MM", text)
+    # The file says when it was made — «Koostatud 3. detsember 2026 13:15, koostaja …»
+    # (Teemad export) or «Koostatud: 03.12.2026 13:15 (Eesti aeg)» (old-format
+    # workbook). Two reads a minute (or a midnight) apart must not look like a TEST
+    # record leaking into it. Only that generated-at stamp is dropped, exactly once
+    # per file — every record date and value is still compared. (r106 FULL run
+    # 46607682375 attempt 1 failed on the old-format stamp: «10:40» vs «10:41».)
+    text, stamps = _GENERATED_AT.subn(r"\g<1><koostamise aeg>", text)
+    assert stamps == 1, (name, stamps)
+    return text
+
+
+_GENERATED_AT = re.compile(
+    r"(Koostatud:? )(?:\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}(?= \(Eesti aeg\))"
+    r"|[^\n|,]*? \d{1,2}:\d{2}(?=, koostaja))"
+)
 
 
 def _figures(world: dict[str, Any]) -> dict[str, Any]:
@@ -223,6 +234,37 @@ def test_test_records_and_their_activity_never_enter_official_reporting(world):
         "matters:export_full",
         "matters:my_statistics",
     } <= changed
+
+
+def test_a_workbook_read_a_minute_or_a_midnight_later_compares_equal(world, monkeypatch):
+    """The comparison above must not depend on the wall clock: both workbooks read
+    at 23:59 and again at 00:00 the next day (Tallinn) normalise to the same text,
+    while the raw stamps did differ and a real record change still shows."""
+    from datetime import datetime, timedelta
+    from types import SimpleNamespace
+    from zoneinfo import ZoneInfo
+
+    from app.matters import register_export
+    from app.reporting import legacy_workbook
+
+    clock = {"now": datetime(2026, 12, 3, 23, 59, 30, tzinfo=ZoneInfo("Europe/Tallinn"))}
+    shim = SimpleNamespace(now=lambda: clock["now"], localtime=timezone.localtime)
+    monkeypatch.setattr(legacy_workbook, "timezone", shim)
+    monkeypatch.setattr(register_export, "timezone", shim)
+    head = _client(world["head"])
+
+    for name in ("matters:export_full", "reporting:export_legacy_xlsx"):
+        clock["now"] = datetime(2026, 12, 3, 23, 59, 30, tzinfo=ZoneInfo("Europe/Tallinn"))
+        first = _workbook_text(head, name)
+        clock["now"] += timedelta(minutes=1)
+        second = _workbook_text(head, name)
+        assert "23:59" not in first and "00:00" not in second, name
+        assert first == second, name
+
+    # The negative control: the same read after a real change is NOT equal.
+    before = _workbook_text(head, "matters:export_full")
+    Matter.objects.filter(pk=world["real"].pk).update(title="Muudetud pealkiri")
+    assert _workbook_text(head, "matters:export_full") != before
 
 
 def test_a_closed_test_record_moves_no_closure_figure(world):
