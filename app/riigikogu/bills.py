@@ -42,8 +42,6 @@ from app.riigikogu.models import Bill
 
 #: «1082 SE», «(1082 SE)», «1082SE», «1093 OE»: a bill's number and type.
 BILL_MARK = re.compile(r"\b(\d{1,4})\s?(SE|OE|AE|RKE)\b")
-#: «1-1/15-1082»: a document's register reference ends in the bill's number.
-_REFERENCE = re.compile(r"^\d+-\d+/(\d+)-(\d+)")
 
 NOT_A_BILL = "Riigikogust sellist eelnõu ei leitud."
 #: What a person is told when a parliamentary action is tried while it is off.
@@ -66,12 +64,6 @@ def switched_on() -> bool:
 def mark_of(text: str) -> tuple[int, str] | None:
     match = BILL_MARK.search(text or "")
     return (int(match.group(1)), match.group(2)) if match else None
-
-
-def mark_from_reference(reference: str) -> tuple[int, int] | None:
-    """``1-1/15-1082`` → (membership 15, number 1082)."""
-    match = _REFERENCE.match(reference or "")
-    return (int(match.group(1)), int(match.group(2))) if match else None
 
 
 def _parse_day(value: Any) -> dt.date | None:

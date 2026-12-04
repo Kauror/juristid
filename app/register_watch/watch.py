@@ -639,15 +639,6 @@ def dismiss(finding: WatchFinding, *, actor: Any) -> WatchFinding:
 PHRASE_MAX = 80
 
 
-def phrase_targets(matter: Any) -> list[WatchTarget]:
-    """The Teema's searches by words, the active one first in each register."""
-    return list(
-        WatchTarget.objects.filter(matter=matter, origin__in=PHRASE_ORIGINS).order_by(
-            "source", "-active", "-updated_at"
-        )
-    )
-
-
 @transaction.atomic
 def set_phrase(matter: Any, *, source: str, text: str) -> WatchTarget | None:
     """A lawyer's words for one register, or none at all (the search off).

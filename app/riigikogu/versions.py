@@ -15,7 +15,6 @@ Where the cutting is unreliable (no § found in either text) the comparison says
 
 from __future__ import annotations
 
-import difflib
 import re
 from dataclasses import dataclass
 from typing import Any
@@ -104,20 +103,6 @@ def compare(old: str, new: str) -> Comparison:
 def _formatting_only(one: str, other: str) -> bool:
     strip = re.compile(r"[\s„“”\"«»]")
     return strip.sub("", one) == strip.sub("", other)
-
-
-def word_diff(before: str, after: str) -> list[tuple[str, str]]:
-    """``[(op, words)]`` with op ``=``, ``-`` or ``+``: what a reader sees highlighted."""
-    a, b = before.split(), after.split()
-    out: list[tuple[str, str]] = []
-    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(a=a, b=b, autojunk=False).get_opcodes():
-        if op == "equal":
-            out.append(("=", " ".join(a[i1:i2])))
-        if op in ("delete", "replace"):
-            out.append(("-", " ".join(a[i1:i2])))
-        if op in ("insert", "replace"):
-            out.append(("+", " ".join(b[j1:j2])))
-    return out
 
 
 def explain(*, bill: Any, old: Any, new: Any, model: Any = None) -> Any:

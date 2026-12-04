@@ -965,15 +965,6 @@ def store_run(ledger: Ledger, *, trigger: str = InventoryTrigger.LEDGER) -> Lova
     )
 
 
-def store_failure(code: str, message: str, *, trigger: str) -> LovableInventoryRun:
-    return LovableInventoryRun.objects.create(
-        trigger=trigger,
-        status=InventoryRunStatus.FAILED,
-        reader_version=INVENTORY_VERSION,
-        error=f"{code}: {message}"[:300],
-    )
-
-
 CSV_COLUMNS = (
     "source_id",
     "reference",

@@ -695,10 +695,6 @@ def ministry_name(candidate: TopicCandidate) -> str:
     return SOURCE_MINISTRY.get(WatchSource(item.source), "") if item is not None else ""
 
 
-def at_riigikogu(candidate: TopicCandidate) -> bool:
-    return candidate.items.filter(source=WatchSource.RIIGIKOGU).exists()
-
-
 # -- is it working ------------------------------------------------------------------
 
 #: The sweep is a step of the nightly cycle (ADR 0229), after the register watch;
