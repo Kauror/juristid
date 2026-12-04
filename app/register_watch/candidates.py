@@ -189,7 +189,7 @@ def _sources(since: dt.date) -> Iterator[tuple[WatchSource, Any]]:
     ):
         yield (
             source,
-            lambda r=pdr_register: [pdr.search(r, word) for word in SWEEP_WORDS],
+            lambda r=pdr_register: [pdr.search_all(r, word, since=since) for word in SWEEP_WORDS],
         )
     for source, adr_register in (
         (WatchSource.ADR_JDM, adr.JDM),
@@ -214,7 +214,8 @@ def shortfalls(source: WatchSource, answers: list[Any], *, since: dt.date) -> li
     when even its oldest row is inside the window.
     """
     unread = undated = 0
-    beyond: list[tuple[int, int]] = []
+    beyond: list[str] = []
+    every_match_ever = source in (WatchSource.HTM_REGISTER, WatchSource.KLIM_REGISTER)
     for answer in answers:
         if not isinstance(answer, Found):
             continue
@@ -223,16 +224,25 @@ def shortfalls(source: WatchSource, answers: list[Any], *, since: dt.date) -> li
         if not answer.short:
             continue
         reaches_back = answer.oldest is not None and answer.oldest < since
-        if source in (WatchSource.HTM_REGISTER, WatchSource.KLIM_REGISTER) and reaches_back:
+        if every_match_ever and reaches_back:
             continue
-        beyond.append((answer.rows, answer.reported or 0))
+        if every_match_ever:
+            # The count is every match ever, not the window's: say what is known
+            # — the newest rows read did not reach back to the window's start.
+            beyond.append(
+                f"loeti {answer.rows} uusimat dokumenti, mis ei ulatunud tagasi "
+                f"{since:%d.%m.%Y}-ni; vanemad jäid lugemata"
+            )
+        else:
+            beyond.append(
+                f"loeti {answer.rows} dokumenti {answer.reported or 0}-st, ülejäänud jäid lugemata"
+            )
     lines = []
     if unread:
         lines.append(f"{unread} rida vastuses ei olnud loetav")
     if undated:
         lines.append(f"{undated} real ei olnud loetavat kuupäeva")
-    for rows, reported in beyond:
-        lines.append(f"loeti {rows} dokumenti {reported}-st, ülejäänud jäid lugemata")
+    lines.extend(beyond)
     return lines
 
 

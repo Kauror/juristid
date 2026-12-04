@@ -18,6 +18,8 @@ from __future__ import annotations
 import datetime as dt
 import json
 import types
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from django.test import Client
@@ -95,6 +97,104 @@ def test_pdr_keeps_the_count_it_reports_beyond_one_page(door):
     found = pdr.search(pdr.HTM, "eelnõu")
     assert len(found) == pdr.PAGE
     assert (found.reported, found.rows, found.short) == (180, pdr.PAGE, 130)
+
+
+# -- PDR pages: the Kliima «eelnõu» answer of 2026-12-04 (TQ-D1-01) ----------------------
+#
+# The fixtures keep the real answer's day distribution (50 rows from 3.12 back to
+# only 30.11, then 50 more back to 25.11) with synthetic ids and titles.
+
+FIXTURES = Path(__file__).parent / "fixtures" / "pdr"
+KLIIMA_NIGHT = dt.date(2026, 12, 4)
+KLIIMA_SINCE = KLIIMA_NIGHT - dt.timedelta(days=candidates.SWEEP_DAYS)
+
+
+class _Pages:
+    """An opener that answers each ``offset`` with its own page (empty beyond them)."""
+
+    def __init__(self, pages: list[bytes]):
+        self.pages = pages
+        self.offsets: list[int] = []
+
+    def open(self, request, timeout=None):
+        query = parse_qs(urlsplit(request.full_url).query)
+        offset = int(query["offset"][0])
+        self.offsets.append(offset)
+        index = offset // pdr.PAGE
+        if index < len(self.pages):
+            return _Response(self.pages[index])
+        return _json({"recordsFiltered": 52226, "data": []})
+
+
+def _kliima_pages() -> list[bytes]:
+    return [(FIXTURES / f"kliima-eelnou-2026-12-04-{n}.json").read_bytes() for n in ("p0", "p1")]
+
+
+@pytest.fixture
+def pages(door, monkeypatch):
+    def use(bodies: list[bytes]) -> _Pages:
+        opener = _Pages(bodies)
+        monkeypatch.setattr(http, "_OPENER", opener)
+        return opener
+
+    return use
+
+
+def test_kliima_first_page_alone_ends_inside_the_window():
+    """The production night of 4.12: one page of 50 reached back only to 30.11."""
+    page = json.loads(_kliima_pages()[0])
+    days = {row["regDate"][:10] for row in page["data"]}
+    assert min(days) == KLIIMA_SINCE.isoformat()
+
+
+def test_pdr_sweep_reads_the_next_page_until_one_reaches_back_past_the_window(pages):
+    opener = pages(_kliima_pages())
+    found = pdr.search_all(pdr.KLIM, "eelnõu", since=KLIIMA_SINCE)
+    assert opener.offsets == [0, pdr.PAGE]
+    assert len(found) == 2 * pdr.PAGE and found.rows == 2 * pdr.PAGE
+    assert found.reported == 52226 and found.oldest == dt.date(2026, 11, 25)
+    assert candidates.shortfalls(WatchSource.KLIM_REGISTER, [found], since=KLIIMA_SINCE) == []
+
+
+def test_pdr_sweep_stops_at_a_page_that_already_reaches_back(pages):
+    opener = pages(
+        [_json({"recordsFiltered": 900, "data": _pdr_rows(pdr.PAGE, "2026-11-01")}).body]
+    )
+    found = pdr.search_all(pdr.KLIM, "eelnõu", since=KLIIMA_SINCE)
+    assert opener.offsets == [0] and len(found) == pdr.PAGE
+
+
+def test_pdr_sweep_stops_at_a_short_page(pages):
+    opener = pages([_json({"recordsFiltered": 7, "data": _pdr_rows(7, "2026-12-03")}).body])
+    found = pdr.search_all(pdr.KLIM, "eelnõu", since=KLIIMA_SINCE)
+    assert opener.offsets == [0] and (len(found), found.short) == (7, 0)
+
+
+def test_pdr_sweep_stops_at_its_page_budget_and_says_so(pages):
+    """Three full pages still inside the window: read no further, and the night is PARTIAL."""
+    full = _json({"recordsFiltered": 52226, "data": _pdr_rows(pdr.PAGE, "2026-12-02")}).body
+    opener = pages([full] * (pdr.MAX_PAGES + 2))
+    found = pdr.search_all(pdr.KLIM, "eelnõu", since=KLIIMA_SINCE)
+    assert opener.offsets == [n * pdr.PAGE for n in range(pdr.MAX_PAGES)]
+    [line] = candidates.shortfalls(WatchSource.KLIM_REGISTER, [found], since=KLIIMA_SINCE)
+    assert line == (
+        f"loeti {pdr.MAX_PAGES * pdr.PAGE} uusimat dokumenti, mis ei ulatunud tagasi "
+        "30.11.2026-ni; vanemad jäid lugemata"
+    )
+
+
+@pytest.mark.django_db
+def test_the_kliima_night_of_4_december_is_whole_with_the_second_page(pages, settings):
+    """Regression for the 4.12 PARTIAL: the same answer, read to the window's start."""
+    settings.REGISTER_SWEEP = True
+    pages(_kliima_pages())
+    found = pdr.search_all(pdr.KLIM, "eelnõu", since=KLIIMA_SINCE)
+    inside = [item for item in found if item.occurred_on >= KLIIMA_SINCE]
+    assert len(inside) == 50 + 7  # the 4 rows of 30.11 on page one, 7 more on page two
+    new, _listed = candidates.store(
+        WatchSource.KLIM_REGISTER, list(found), since=KLIIMA_SINCE, marks=set()
+    )
+    assert new == len(inside)
 
 
 # -- ADR (RIK, six ministries) ---------------------------------------------------------
@@ -241,7 +341,7 @@ def _sweep_with(monkeypatch, settings, *, rk_answer, pdr_answer=None, adr_answer
     settings.REGISTER_SWEEP = True
     settings.REGISTER_WATCH_FETCH = True
     monkeypatch.setattr(riigikogu, "recent_drafts", lambda since: rk_answer)
-    monkeypatch.setattr(pdr, "search", lambda register, text: pdr_answer or Found())
+    monkeypatch.setattr(pdr, "search_all", lambda register, text, since: pdr_answer or Found())
     monkeypatch.setattr(adr, "search_all", lambda register, words, since: adr_answer or Found())
     return candidates.sweep(use_ai=False, today=TODAY)
 
@@ -304,7 +404,7 @@ def test_sweep_with_a_changed_riigikogu_answer_is_not_a_clean_night(monkeypatch,
     settings.REGISTER_SWEEP = True
     settings.REGISTER_WATCH_FETCH = True
     rk["next"] = {}
-    monkeypatch.setattr(pdr, "search", lambda register, text: Found())
+    monkeypatch.setattr(pdr, "search_all", lambda register, text, since: Found())
     monkeypatch.setattr(adr, "search_all", lambda register, words, since: Found())
     run = candidates.sweep(use_ai=False, today=TODAY)
     assert run.sources_read == 8
