@@ -32,8 +32,14 @@ SET_ID = "20261203T204501Z"
 
 def _name(root: Path) -> subprocess.CompletedProcess[str]:
     return subprocess.run(  # noqa: S603 - a fixed interpreter and a repository path
-        [BASH, "-c", f'set -euo pipefail; . "{LIB.as_posix()}"; set_fingerprint_name "$1" "$2"', "_",
-         root.as_posix(), SET_ID],
+        [
+            BASH,
+            "-c",
+            f'set -euo pipefail; . "{LIB.as_posix()}"; set_fingerprint_name "$1" "$2"',
+            "_",
+            root.as_posix(),
+            SET_ID,
+        ],
         capture_output=True,
         text=True,
         check=False,
