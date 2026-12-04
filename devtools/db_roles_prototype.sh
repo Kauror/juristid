@@ -383,7 +383,13 @@ DB=juristid   # F (the suite) runs on the restored cluster's roles from here
 if [ "${ROLES_SKIP_SUITE:-0}" != 1 ]; then
   # No pytest-xdist in this repository: the CI partition (--shard-count/--shard-index,
   # whole files) run as N processes, each on its own test database.
-  N=${ROLES_SHARDS:-7}; P=${ROLES_PARALLEL:-3}   # 7 shards at once was OOM-killed at 8 GB (shard 2, 4.12)
+  # 7 shards at once was OOM-killed at 8 GB (shard 2, 4.12): about 1.1 GB per
+  # shard, so as many at a time as the job's memory limit holds with 2.5 GB spare.
+  N=${ROLES_SHARDS:-7}
+  memmax=$(cat /sys/fs/cgroup/memory.max 2>/dev/null || echo max)
+  if [ "$memmax" = max ]; then P=${ROLES_PARALLEL:-3}; else P=$(( (memmax / 1048576 - 2560) / 1300 )); fi
+  [ "$P" -lt 1 ] && P=1; [ "$P" -gt "$N" ] && P=$N
+  note F INFO "memory limit ${memmax}, shards at a time: $P"
   log "F: $N test databases cloned from one migrated by the migrator"
   su_psql postgres -c "DROP DATABASE IF EXISTS test_juristid_tmpl" -c "CREATE DATABASE test_juristid_tmpl OWNER juristid_owner" >/dev/null
   DJ_DB=test_juristid_tmpl dj juristid_migrator "$MIG_PW" juristid_owner migrate --noinput >"$OUT/F-migrate.log" 2>&1 && note F PASS "test template migrated by the migrator" || note F FAIL "test db migrate"
