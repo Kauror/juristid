@@ -44,9 +44,9 @@ Usage:
   --compose-file  that project's Compose file
   --backup-root   where sets/, evidence/ and legacy-source/ live.
                   Defaults to the grandparent of --set.
-  --fingerprint   the file in <backup-root>/fingerprints taken right after this
-                  set (a release kit's fp-before-release-<next sha>.json for
-                  its pre-release set). Without it only fp-at-set-<set>-*.json
+  --fingerprint   the file in <backup-root>/fingerprints that describes this
+                  set's database (a release kit's fp-before-release-<next
+                  sha>.json, taken immediately before its pre-release set). Without it only fp-at-set-<set>-*.json
                   is used, and with neither the record names no fingerprint.
 
 Required environment (no defaults, see deploy/unraid-main/OFFHOST-BACKUP.md):
