@@ -87,6 +87,12 @@ def test_the_runtime_role_passes_its_own_check(runtime_role: str) -> None:
 
 def test_the_owner_fails_the_runtime_check() -> None:
     with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT pg_get_userbyid(relowner) = current_user FROM pg_class "
+            "WHERE relname = 'matters_matter'"
+        )
+        if not cursor.fetchone()[0]:
+            pytest.skip("connected as a role that owns nothing (the role-split suite run)")
         problems = db_roles.runtime_privilege_problems(cursor)
     assert any("owns" in problem for problem in problems), problems
 
