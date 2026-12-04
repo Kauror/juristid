@@ -624,9 +624,9 @@ check_db_roles() {
     report db-roles CRIT "database-role drift:$drift deploy/unraid-main/DATABASE-ROLE-CUTOVER.md"
   elif [ -n "$unread" ]; then
     report db-roles WARN "database roles could not be read in:$unread"
-  elif printf '%s\n' $states | grep -qx split && printf '%s\n' $states | grep -qx pre-cutover; then
+  elif [[ " $states " == *" split "* && " $states " == *" pre-cutover "* ]]; then
     report db-roles WARN "database roles are mixed: some processes are juristid_app, some still the superuser (stage 2 incomplete)"
-  elif printf '%s\n' $states | grep -qx split; then
+  elif [[ " $states " == *" split "* ]]; then
     report db-roles ok "every application process is exactly juristid_app with exactly its grants"
   else
     report db-roles ok "pre-cutover: the application connects as the bootstrap superuser (known, owner-tracked W059)"

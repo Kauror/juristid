@@ -29,7 +29,7 @@
 # verifiers only (--passwords-stdin / --password-stdin), and the staging
 # directory is mode 700, its files 600, deleted by `cleanup` at the end of the
 # stage. Nothing here prints a statement, a verifier or a password.
-set -uo pipefail
+set -euo pipefail
 
 MARKER='-- juristid-sql: complete'
 SU_DEFAULT='docker exec -i juristid-main-db psql -X -q -v ON_ERROR_STOP=1 -U juristid -d juristid'
@@ -51,11 +51,10 @@ cmd_generate() {
   shift 2
   [ "$#" -gt 0 ] || die "generate: no command"
   [ ! -e "$out" ] || die "generate: $out exists already; a stage's file is generated once (cleanup first)"
-  local dir rc
+  local dir rc=0
   dir="$(dirname -- "$out")"
   [ -d "$dir" ] || die "generate: the staging directory $dir does not exist (mkdir -m 700 it)"
-  (umask 077 && "$@" > "$out.partial")
-  rc=$?
+  (umask 077 && "$@" > "$out.partial") || rc=$?
   if [ "$rc" != 0 ]; then
     rm -f -- "$out.partial"
     die "generate: the generator exited $rc; nothing was kept, nothing can be applied"
