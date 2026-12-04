@@ -506,10 +506,7 @@ def test_notes_and_document_rows_render_side_by_side_with_distinct_ids():
 
 
 def test_the_doubles_have_exactly_the_contract_fields():
-    try:
-        module = importlib.import_module("app.legacy_import.historical_notes")
-    except ImportError:
-        pytest.skip("agent B's module is not in this tree yet")
+    module = importlib.import_module("app.legacy_import.historical_notes")
     for double in (HistoricalFile, HistoricalNoteRow):
         real = getattr(module, double.__name__)
         fields = dataclasses.fields(real)

@@ -176,14 +176,6 @@ def shown(queryset: QuerySet[Analysis]) -> QuerySet[Analysis]:
     return queryset
 
 
-def _quote_schema() -> dict[str, Any]:
-    return {
-        "type": "object",
-        "properties": {"quote": {"type": "string"}, "document": {"type": "string"}},
-        "required": ["quote", "document"],
-    }
-
-
 SCHEMAS: dict[str, dict[str, Any]] = {
     AnalysisType.POSITIONS: {
         "type": "object",

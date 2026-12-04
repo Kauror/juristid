@@ -345,13 +345,14 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/ocr-debs
-          key: ocr-debs-${{ steps.runner-image.outputs.key }}-v1
+          key: ocr-debs-${{ steps.runner-image.outputs.key }}-v2
 
       - name: Install the OCR runtime
         if: steps.choose.outputs.services == 'true'
         run: |
           set -euo pipefail
-          packages="tesseract-ocr tesseract-ocr-est tesseract-ocr-eng"
+          # gawk: scripts/deploy/juristid-retention-dryrun.sh (tests/test_retention_dryrun.py)
+          packages="tesseract-ocr tesseract-ocr-est tesseract-ocr-eng gawk"
           cache="$HOME/ocr-debs"
           if compgen -G "$cache/*.deb" > /dev/null && sudo dpkg -i "$cache"/*.deb > /dev/null; then
             echo "installed from the cached packages"
@@ -470,12 +471,13 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/ocr-debs
-          key: ocr-debs-${{ steps.runner-image.outputs.key }}-v1
+          key: ocr-debs-${{ steps.runner-image.outputs.key }}-v2
 
       - name: Install the OCR runtime
         run: |
           set -euo pipefail
-          packages="tesseract-ocr tesseract-ocr-est tesseract-ocr-eng"
+          # gawk: scripts/deploy/juristid-retention-dryrun.sh (tests/test_retention_dryrun.py)
+          packages="tesseract-ocr tesseract-ocr-est tesseract-ocr-eng gawk"
           cache="$HOME/ocr-debs"
           if compgen -G "$cache/*.deb" > /dev/null && sudo dpkg -i "$cache"/*.deb > /dev/null; then
             echo "installed from the cached packages"
@@ -702,12 +704,13 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/ocr-debs
-          key: ocr-debs-${{ steps.runner-image.outputs.key }}-v1
+          key: ocr-debs-${{ steps.runner-image.outputs.key }}-v2
 
       - name: Install the OCR runtime
         run: |
           set -euo pipefail
-          packages="tesseract-ocr tesseract-ocr-est tesseract-ocr-eng"
+          # gawk: scripts/deploy/juristid-retention-dryrun.sh (tests/test_retention_dryrun.py)
+          packages="tesseract-ocr tesseract-ocr-est tesseract-ocr-eng gawk"
           cache="$HOME/ocr-debs"
           if compgen -G "$cache/*.deb" > /dev/null && sudo dpkg -i "$cache"/*.deb > /dev/null; then
             echo "installed from the cached packages"

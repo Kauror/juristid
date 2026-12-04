@@ -7,6 +7,20 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
+# r109 — hooldusväljalase MP-1 (tehnilise kvaliteedi ülevaade r108): TQ-A-01/02/08/09/10, TQ-C-01/02,
+# TQ-D1-01/02/04, TQ-D2, TQ-E, INV-01. Andmebaasi muudatusi ei ole. KAVANDATUD kuupäev: nihuta see enne
+# paigaldust tegelikule paigalduspäevale (leht näitab kirjet kohe, kui pilt töötab).
+[[day]]
+date = 2026-12-05
+basis = "deployment"
+changes = [
+  "Ekslikult registreeritud arvamus («Registreeriti ekslikult») ei ole enam teema viimane tegevus: teemade nimekirja «Viimane tegevus», teema leht, Minu asjade «Viimased tegevused» ja Osakonna «Teemades muudatusi» ei näita seda saadetud arvamusena.",
+  "Osakond: «Aruandlus» ja «Tehtud» loevad ainult päris andmeid. Testteemade (TEST) sulgemised, töövõidud ja sissekanded ei suurenda neid arve ega ole nende all loetletud. Sama kehtib Minu asjade statistika (sel kuul, sel aastal) kohta. Testteemad on töönimekirjades alles nagu varem.",
+  "Teema jäädava kustutamise kinnitus ütleb nüüd «lõpliku failiga arvamust», mitte «välja saadetud arvamust», sest ekslikult registreeritud arvamust ei saadetud. Arv on sama mis varem.",
+  "Minu jõustumised ja Halduse ülevaade avanevad suure andmemahu korral kiiremini.",
+  "Monitooring: «Uued eelnõud» loeb Kliimaministeeriumi ja Haridus- ja Teadusministeeriumi eelnõude registrist vajaduse korral mitu lehekülge, et kogu otsinguperiood oleks loetud. Kui mõni lehekülg jääb lugemata, on öö «osaliselt loetud» ja juba loetud leiud jäävad alles. Registrite oleku real on osaliselt loetud allikas nimetatud nii, mitte veana.",
+]
+
 # QA-02 — valideeritud funktsionaalsete vigade parandused (QA01-N1, F-01, QA01-N4, QA01-N2, QA01-N3, R28-01).
 # QA-03 kasutatavus; QA-04 kuupäevad (jõustumine, kohtumise/Muu kuupäeva parandus, perioodi silt, Lovable'i võrdluse
 # ajakohasus). Andmebaasi muudatus (lisav): matters 0055 (EntryRevision.occurred_at). Otsinguindeksit ei ehitata ümber.

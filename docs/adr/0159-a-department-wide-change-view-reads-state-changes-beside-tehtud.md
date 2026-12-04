@@ -356,7 +356,11 @@ model.
   one; both read «määras järgmise tegevuse» (system-made ones excepted, §2
   amendment 2026-10-14). One act that moved the stage and
   set a step counts once in each category; `operation_id` grouping is not used.
-- Like *Tehtud*, populations are not narrowed to `real_data()`.
+- The change populations here are not narrowed to `real_data()`: Muudatused is a log of
+  acts, and an act on a TEST Teema is an act (ADR 0024, operational). *Tehtud*'s figures
+  differ on purpose: since r109 (TQ-A-08, owner rule 4.12.2026) completed-work figures
+  are real data only — «arvamust välja», «suletud», «töövõitu» and «sissekannet», and the
+  rows listed under them — so the «Tehtud samal perioodil» rail here is real-only too.
 
 ## Reversibility
 

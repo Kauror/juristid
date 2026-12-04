@@ -400,10 +400,3 @@ def _choose(candidates: list[FoundDate], kind: str) -> FoundDate | None:
             best = next((c for c in found if c.time is not None), best)
         return best
     return mine[0]
-
-
-def format_due(day: dt.date | None, time: dt.time | None) -> str:
-    if day is None:
-        return ""
-    text = day.strftime("%d.%m.%Y")
-    return f"{text} kell {time.strftime('%H.%M')}" if time else text

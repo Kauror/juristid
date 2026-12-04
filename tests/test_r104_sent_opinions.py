@@ -384,6 +384,38 @@ def test_a_mistaken_registration_leaves_every_count_and_stays_in_history(special
     )
 
 
+def test_a_mistaken_registration_is_no_activity_either(specialist):
+    """TQ-A-01: the corrected send also leaves the activity readers.
+
+    «Viimane tegevus» (register column and Teema page), Minu asjad «Viimased
+    tegevused» and Osakond «Teemades muudatusi» read `work_sources`; a send
+    that never went must not read there as «Arvamus saadetud» on its day.
+    """
+    from app.matters.activity import (
+        ActivityBasis,
+        activity_for_matter,
+        work_activity_between,
+    )
+    from app.matters.models import Matter
+    from app.matters.recent_activity import build_recent_activity
+
+    matter = factories.MatterFactory(owner=specialist, reference_year=2026, received_date=None)
+    mistaken = _send(matter, specialist, on=_day(-2))
+    fact = activity_for_matter(matter, specialist)
+    assert fact is not None and fact.basis == ActivityBasis.SUBMISSION
+
+    void_mistaken_registration(submission=mistaken, actor=specialist, reason="Kirja ei saadetud.")
+
+    fact = activity_for_matter(matter, specialist)
+    assert fact is None or fact.basis != ActivityBasis.SUBMISSION
+    rows = build_recent_activity(specialist, specialist).rows
+    assert not [row for row in rows if row.matter.pk == matter.pk and "Arvamus" in row.label]
+    active = work_activity_between(
+        Matter.objects.filter(pk=matter.pk), specialist, _day(-3), _day(-1)
+    )
+    assert not active.exists()
+
+
 def test_a_withdrawal_is_not_a_correction(specialist):
     """A withdrawn letter went out and stays counted (ADR 0214 §6); only the
     explicit correction removes one."""

@@ -882,7 +882,7 @@ def test_the_health_of_the_watch_for_production_status():
     _switched(migrated=timezone.now())
     assert watch.watch_health() == watch.Health(True, "not run yet")
     _ran(started_hours_ago=10, targets_checked=300, errors=[{"viga": "x"}], ai_failures=2)
-    assert watch.watch_health() == watch.Health(True, "1 errors, 2 AI failures")
+    assert watch.watch_health() == watch.Health(True, "1 error, 2 AI failures")
     row = status_module._register_watch()
     assert (row.key, row.label, row.ok) == ("register_watch", "Register watch", True)
 

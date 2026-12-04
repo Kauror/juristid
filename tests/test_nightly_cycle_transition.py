@@ -27,9 +27,12 @@ SCRIPT = ROOT / "deploy" / "unraid-main" / "cron" / "juristid-nightly-transition
 NIGHTLY_CRON = ROOT / "deploy" / "unraid-main" / "cron" / "juristid-nightly.cron"
 FIXTURE = ROOT / "tests" / "fixtures" / "nightly_cycle" / "dynamix"
 BASH = shutil.which("bash") or "bash"
+#: The cycle line as installed since r93's Riigikogu activation (ADR 0229 §10; INV-01,
+#: r109): the repository's file now carries the same line, so a transition or a
+#: reinstall from the repository keeps Riigikogu on.
 CYCLE_LINE = (
     "0 21,22 * * * bash /mnt/user/appdata/juristid-main/repo/scripts/deploy/"
-    "juristid-nightly-cycle.sh &> /dev/null"
+    "juristid-nightly-cycle.sh --with-riigikogu &> /dev/null"
 )
 SYNC = "juristid-lovable-sync.cron"
 WATCH = "juristid-register-watch.cron"
