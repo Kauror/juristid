@@ -479,7 +479,8 @@ log "E: recovery"
 sudo --preserve-env scripts/deploy/juristid-backup.sh --project juristid-main --compose-file "$COMPOSE_FILE" --data-root "$DATA" --backup-root "$BACKUPS" \
   --minimum-free-mib 64 --allow-empty evidence --allow-empty legacy-source > "$OUT/E-backup.log" 2>&1 \
   && ok E "juristid-backup.sh after the split (superuser over the local socket, unchanged)" || bad E "backup (E-backup.log)"
-SET="$(find "$BACKUPS/sets" -mindepth 1 -maxdepth 1 -type d ! -name '*.partial' | sort | tail -n 1)"
+SET="$(sudo find "$BACKUPS/sets" -mindepth 1 -maxdepth 1 -type d ! -name '*.partial' | sort | tail -n 1)"
+[ -n "$SET" ] && ok E "the new backup set found: $SET" || { bad E "no finished backup set under $BACKUPS/sets"; exit 1; }
 # shellcheck disable=SC2086
 $C stop $ALL_SERVICES db > /dev/null 2>&1; $C rm -f db > /dev/null 2>&1
 sudo mv "$DATA/postgres" "$W/postgres-lost"; sudo install -d -m 755 "$DATA/postgres"
