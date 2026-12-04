@@ -234,7 +234,7 @@ def test_print_sql_with_the_owner_role_prints_grants_as_the_owner(command):
     assert f'"{db_roles.OWNER_ROLE}"' in out.getvalue() or db_roles.OWNER_ROLE in out.getvalue()
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
 @pytest.mark.parametrize("command", ["mcp_db_role", "mcp_writer_db_role"])
 def test_apply_on_a_non_superuser_connection_refuses_by_name_and_changes_nothing(command):
     """What `exec -T web … --apply` does once web connects as juristid_app."""
