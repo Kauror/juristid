@@ -314,20 +314,40 @@ def _original_bytes(version) -> bytes:
 @linux_only
 @pytest.mark.django_db
 def test_a_file_the_real_service_stopped_keeps_its_original_and_the_teema_is_created(
-    service, signed_in, settings
+    service, signed_in, settings, monkeypatch
 ):
     """Through the real client and the real service: the hung file is FAILED once
     with the sentence that says the original is kept, the next file is read, the
     Teema is created, and the stored original is byte for byte what was uploaded."""
     from django.core.files.uploadedfile import SimpleUploadedFile
 
+    from app.documents.extraction import orchestrator
     from app.documents.models import DocumentVersion
     from app.matters import intake_extraction
     from app.matters.staging import MatterIntakeFile
     from tests import synthetic_corpus as corpus
     from tests.test_intake_reader import stage
 
-    settings.DOCUMENT_PARSER_INTAKE_WALL_SECONDS = 3
+    # Only the hung file gets the short deadline. The form's intake budget stays
+    # the production setting (clamped to the service's 30 s ceiling), so the
+    # normal file is not racing a 3-second wall clock on a loaded runner — that
+    # race is what failed FULL run 47027535103 attempt 1 (the normal file was
+    # stopped at 3.00 s having used 0.38 s of CPU). The per-file narrowing is the
+    # production path a caller with less time uses (`parse_isolated(wall_seconds=)`).
+    hung_deadline = 3.0
+    narrowed: list[str] = []
+    real_parse_isolated = orchestrator.parse_isolated
+
+    def parse_with_a_short_deadline_for_the_hung_file(parser, source, **kwargs):
+        if source.filename.startswith(HOOK):
+            narrowed.append(source.filename)
+            kwargs["wall_seconds"] = hung_deadline
+        return real_parse_isolated(parser, source, **kwargs)
+
+    monkeypatch.setattr(
+        orchestrator, "parse_isolated", parse_with_a_short_deadline_for_the_hung_file
+    )
+    assert settings.DOCUMENT_PARSER_INTAKE_WALL_SECONDS > 10 * hung_deadline
     poisoned = corpus.text_pdf(["Rikutud fail"])
     normal = corpus.text_pdf(["Korras fail"])
     session = stage(
@@ -337,6 +357,7 @@ def test_a_file_the_real_service_stopped_keeps_its_original_and_the_teema_is_cre
     )
     reports = intake_extraction.drain(limit=10)
 
+    assert narrowed == [f"{HOOK}hang.pdf"]
     assert sorted(report.error_code for report in reports) == ["", isolation.TIMEOUT]
     hung = MatterIntakeFile.objects.get(session=session, original_filename=f"{HOOK}hang.pdf")
     assert hung.extraction_state == ExtractionState.FAILED
