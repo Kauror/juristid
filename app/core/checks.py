@@ -1135,6 +1135,35 @@ def check_mcp_writer_database_role(app_configs: Any = None, **kwargs: Any) -> li
     ]
 
 
+def _migration_login_problems(connection: Any) -> list[Error | Warning]:
+    """W059 for a process that SET ROLEs at connect: the login itself is not privileged."""
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT session_user, rolsuper OR rolcreaterole OR rolbypassrls OR rolreplication "
+                "FROM pg_roles WHERE rolname = session_user"
+            )
+            login, privileged = cursor.fetchone()
+    except Exception as error:  # pragma: no cover - the database is down
+        return [
+            Warning(
+                f"The migration login could not be read ({type(error).__name__}).",
+                id="juristid.W059",
+            )
+        ]
+    if not privileged:
+        return []
+    return [
+        Warning(
+            f"The migration process logs in to PostgreSQL as role {login}, which holds "
+            "SUPERUSER, CREATEROLE, BYPASSRLS or REPLICATION; it should hold nothing "
+            "but its SET ROLE membership of the owner.",
+            hint="See app/core/db_roles.py (juristid_migrator).",
+            id="juristid.W059",
+        )
+    ]
+
+
 @register(Tags.database)
 def check_application_database_role(
     app_configs: Any = None, **kwargs: Any
@@ -1164,6 +1193,13 @@ def check_application_database_role(
     from django.db import connection
 
     from app.core.db_roles import runtime_privilege_problems
+
+    if connection.settings_dict.get("OPTIONS", {}).get("assume_role"):
+        # The migration process (POSTGRES_ASSUME_ROLE): `migrate` runs the
+        # database checks after SET ROLE to the owner, which is meant to own
+        # everything, so the runtime rules do not apply to it (verify-B N-4).
+        # Its *login* must still hold nothing of its own.
+        return _migration_login_problems(connection)
 
     try:
         with connection.cursor() as cursor:
