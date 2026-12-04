@@ -50,7 +50,9 @@ def test_an_outsider_finds_no_restricted_teema_by_its_bill_mark(
 
 
 @pytest.mark.parametrize(("query", "key"), [("4711SE", "marked"), ("4712 SE", "exact")])
-def test_the_owner_and_a_reader_still_find_it(secrets_world, specialist, reader, query, key) -> None:
+def test_the_owner_and_a_reader_still_find_it(
+    secrets_world, specialist, reader, query, key
+) -> None:
     wanted = secrets_world[key].pk
     assert wanted in _ids(query, specialist)
     assert wanted in _ids(query, reader)

@@ -20,7 +20,10 @@ import pytest
 from django.db import DatabaseError, connection, transaction
 
 from app.core import db_roles
+from app.matters.models import EntryRevision
+from app.matters.services import edit_entry
 from app.mcp_server.db_role import scram_verifier
+from tests.factories import EntryFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -37,14 +40,12 @@ def _can_create_roles() -> bool:
 def runtime_role() -> Iterator[str]:
     if not _can_create_roles():
         pytest.skip("INTEGRATION: the test database's role cannot create roles")
-    name = f"juristid_app_t{secrets.token_hex(4)}"
+    name = f"tq_b_app_{secrets.token_hex(4)}"
     with connection.cursor() as cursor:
         cursor.execute("SELECT current_user")
         (owner,) = cursor.fetchone()
         cursor.execute(f'CREATE ROLE "{name}" NOLOGIN')
-        for statement in db_roles.runtime_grants_sql(
-            append_only=db_roles.append_only_tables(cursor), owner=owner, runtime=name
-        ):
+        for statement in db_roles.runtime_grants_sql(owner=owner, runtime=name):
             cursor.execute(statement)
     yield name
 
@@ -71,7 +72,7 @@ def test_the_append_only_tables_are_found_from_the_catalogue() -> None:
     with connection.cursor() as cursor:
         found = {guarded.table: guarded for guarded in db_roles.append_only_tables(cursor)}
     for table in ("matters_entryrevision", "audit_changeevent", "audit_securityauditevent"):
-        assert found[table].revoked == ("UPDATE", "DELETE"), table
+        assert found[table].refused == ("UPDATE", "DELETE"), table
     # DELETE stays the trigger's own business here (docs: migration 0028).
     assert found["legacy_import_onenotepagerevision"].refuses_update
 
@@ -102,17 +103,39 @@ def test_the_runtime_role_reads_and_writes_ordinary_tables(runtime_role: str) ->
 @pytest.mark.parametrize(
     "sql",
     [
-        "UPDATE matters_entryrevision SET id = id WHERE false",
+        # What Django's delete collector sends for a Teema with no corrected
+        # entry (r107): it must not fail on privileges when no row matches.
         "DELETE FROM matters_entryrevision WHERE false",
         "DELETE FROM audit_changeevent WHERE false",
         "UPDATE audit_securityauditevent SET id = id WHERE false",
-        "TRUNCATE audit_changeevent",
-        "TRUNCATE matters_matter",
     ],
 )
-def test_the_runtime_role_cannot_change_append_only_rows_or_truncate(
-    runtime_role: str, sql: str
-) -> None:
+def test_an_empty_statement_on_an_append_only_table_is_allowed(runtime_role: str, sql: str) -> None:
+    with pytest.raises(_Allowed):
+        _as(runtime_role, sql)
+
+
+def test_the_trigger_refuses_the_runtime_role_on_a_real_revision(runtime_role: str) -> None:
+    """The append-only guard is the trigger, and the runtime cannot get around it."""
+    entry = EntryFactory()
+    edit_entry(entry=entry, body="<p>Parandatud sissekanne.</p>")
+    assert EntryRevision.objects.filter(entry=entry).exists()
+    # The pk is a UUID the factory made, not input.
+    where = f"WHERE entry_id = '{entry.pk}'"
+    _refused(
+        runtime_role,
+        "DELETE FROM matters_entryrevision " + where,  # noqa: S608
+        "Append-only table",
+    )
+    _refused(
+        runtime_role,
+        "UPDATE matters_entryrevision SET id = id " + where,  # noqa: S608
+        "Append-only table",
+    )
+
+
+@pytest.mark.parametrize("sql", ["TRUNCATE audit_changeevent", "TRUNCATE matters_matter"])
+def test_the_runtime_role_cannot_truncate(runtime_role: str, sql: str) -> None:
     _refused(runtime_role, sql, "permission denied")
 
 
@@ -131,17 +154,35 @@ def test_the_runtime_role_cannot_change_append_only_rows_or_truncate(
         ("CREATE FUNCTION tq_probe() RETURNS int LANGUAGE sql AS 'SELECT 1'", "permission denied"),
         ("CREATE ROLE tq_runtime_probe_role", "permission denied"),
         ("ALTER ROLE CURRENT_USER SUPERUSER", "permission denied"),
-        ("GRANT SELECT ON matters_matter TO PUBLIC", "permission denied|no privileges"),
         ("CREATE EXTENSION IF NOT EXISTS pg_stat_statements", "permission denied"),
         ("COPY (SELECT 1) TO PROGRAM 'true'", "permission denied|must be superuser"),
         ("COPY (SELECT 1) TO '/tmp/tq_probe'", "permission denied|must be superuser"),
         ("SELECT pg_read_file('postgresql.conf')", "permission denied"),
         ("SELECT rolpassword FROM pg_authid", "permission denied"),
-        ("ALTER SYSTEM SET log_statement = 'none'", "permission denied|must be superuser"),
     ],
 )
 def test_the_runtime_role_cannot_administer(runtime_role: str, sql: str, match: str) -> None:
     _refused(runtime_role, sql, match)
+
+
+def test_a_grant_by_the_runtime_role_grants_nothing(runtime_role: str) -> None:
+    """Not its tables: PostgreSQL warns «no privileges were granted» and changes no ACL."""
+    with pytest.raises(_Allowed):
+        _as(runtime_role, "GRANT SELECT ON matters_matter TO PUBLIC")
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT has_table_privilege('public', 'matters_matter', 'SELECT')")
+        assert cursor.fetchone()[0] is False
+
+
+def test_alter_system_is_not_the_runtime_roles(runtime_role: str) -> None:
+    """ALTER SYSTEM refuses any transaction block, so ask the catalogue instead."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT has_parameter_privilege(%s, 'log_statement', 'ALTER SYSTEM'), "
+            "has_parameter_privilege(%s, 'session_replication_role', 'SET')",
+            [runtime_role, runtime_role],
+        )
+        assert cursor.fetchone() == (False, False)
 
 
 def test_alter_database_is_refused(runtime_role: str) -> None:

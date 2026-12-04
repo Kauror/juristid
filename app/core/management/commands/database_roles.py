@@ -105,12 +105,7 @@ class Command(BaseCommand):
             self.stdout.write(f"OK role {who} is a least-privilege runtime role.")
             return
 
-        with connection.cursor() as cursor:
-            statements = db_roles.runtime_grants_sql(
-                append_only=db_roles.append_only_tables(cursor),
-                owner=names["owner"],
-                runtime=names["runtime"],
-            )
+        statements = db_roles.runtime_grants_sql(owner=names["owner"], runtime=names["runtime"])
         if options["print_runtime_grants"]:
             for statement in statements:
                 self.stdout.write(f"{statement};")

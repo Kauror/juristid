@@ -37,6 +37,7 @@ import re
 from pathlib import Path
 
 CHECKS = Path(__file__).resolve().parents[1] / "app" / "core" / "checks.py"
+DB_ROLES = CHECKS.with_name("db_roles.py")
 
 
 def _check_functions(source: str) -> dict[str, str]:
@@ -57,8 +58,14 @@ def test_the_application_connection_is_checked_not_to_be_a_superuser() -> None:
     # The two MCP roles are checked; the test asks for the same of web/workers.
     mcp_checks = {name for name in checks if "mcp" in name}
     assert mcp_checks, "expected the MCP role checks to exist (the model for this one)"
+    # Since TQ-B (r108): W059 reads the attributes through
+    # `app.core.db_roles.runtime_privilege_problems`, which must still read rolsuper.
+    delegated = "rolsuper" in DB_ROLES.read_text(encoding="utf-8")
     application_checks = [
-        name for name, body in checks.items() if "mcp" not in name and "rolsuper" in body
+        name
+        for name, body in checks.items()
+        if "mcp" not in name
+        and ("rolsuper" in body or (delegated and "runtime_privilege_problems" in body))
     ]
     assert application_checks, (
         "no system check reads `rolsuper` for the application's own database role: "

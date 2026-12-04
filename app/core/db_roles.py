@@ -19,10 +19,14 @@ This module is the least-privilege split proposed in
 * ``juristid_app`` — LOGIN, the runtime role of every application process.
   SELECT/INSERT/UPDATE/DELETE on the application's tables and USAGE/SELECT on
   its sequences, and nothing else: it owns nothing, so it cannot ALTER, DROP
-  or DISABLE TRIGGER; it holds no TRUNCATE, REFERENCES or TRIGGER; it cannot
-  UPDATE or DELETE a table the shared append-only trigger guards
-  (`core_reject_mutation`), so those refusals happen at the privilege check
-  before the trigger is even asked; it is a member of no role.
+  or DISABLE TRIGGER; it holds no TRUNCATE, REFERENCES or TRIGGER and may not
+  `SET session_replication_role`, so the shared append-only trigger
+  (`core_reject_mutation`) is always asked and always refuses; it is a member
+  of no role. It keeps UPDATE/DELETE on the append-only tables on purpose:
+  Django's delete collector issues `DELETE … WHERE fk IN (…)` on them even
+  when no row matches (r107 Teema deletion), and a privilege refusal fails
+  that empty statement where the row trigger never fires (TQ-B prototype,
+  2026-12-04: 54 test failures from the revoke).
 * ``juristid_backup`` — LOGIN, a member of ``pg_read_all_data`` only: what
   `pg_dump` needs and nothing it does not.
 
@@ -39,14 +43,13 @@ Two halves, as in `app.mcp_server.db_role`:
   the `db` container; nothing here runs it from Python.
 * `runtime_grants_sql` — what the *owner* runs (through the migrator) after
   every `migrate`: idempotent, catalogue-driven, so a table a release adds is
-  covered and an append-only table it adds loses UPDATE/DELETE for the runtime.
+  covered and a privilege added by hand is gone.
 * `runtime_privilege_problems` — what a runtime process checks about the role
   it is connected as (juristid.W059).
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -64,14 +67,14 @@ RUNTIME_CONNECTION_LIMIT = 64
 MIGRATOR_CONNECTION_LIMIT = 4
 BACKUP_CONNECTION_LIMIT = 2
 
-#: The privileges the runtime holds on every application table (less the
-#: append-only ones below) and on every sequence.
+#: The privileges the runtime holds on every application table and sequence.
 RUNTIME_TABLE_PRIVILEGES = ("SELECT", "INSERT", "UPDATE", "DELETE")
 RUNTIME_SEQUENCE_PRIVILEGES = ("USAGE", "SELECT")
 
 #: The shared append-only trigger function (core.0001). A table whose BEFORE
 #: UPDATE (or DELETE) row trigger calls it can never be updated (or deleted
-#: from) by anybody, so the runtime is not given the privilege at all.
+#: from) by anybody whose session fires triggers — which the runtime cannot
+#: change, as it neither owns the table nor may set session_replication_role.
 APPEND_ONLY_FUNCTION = "core_reject_mutation"
 
 #: pg_trigger.tgtype bits (src/include/catalog/pg_trigger.h).
@@ -86,7 +89,7 @@ class AppendOnly:
     refuses_delete: bool
 
     @property
-    def revoked(self) -> tuple[str, ...]:
+    def refused(self) -> tuple[str, ...]:
         return tuple(
             privilege
             for privilege, refused in (
@@ -97,17 +100,23 @@ class AppendOnly:
         )
 
 
-def append_only_tables(cursor: Any) -> list[AppendOnly]:
-    """The tables in schema public an enabled `core_reject_mutation` trigger guards."""
+def append_only_tables(cursor: Any, *, enabled_only: bool = True) -> list[AppendOnly]:
+    """The tables in schema public a `core_reject_mutation` trigger guards.
+
+    With ``enabled_only=False`` the triggers that are switched off (``D``) or
+    fire only in replica sessions (``R``) count too: `runtime_privilege_problems`
+    reports those.
+    """
+    states = ["O", "A"] if enabled_only else ["D", "R"]
     cursor.execute(
         "SELECT c.relname, bool_or((t.tgtype & %s) <> 0), bool_or((t.tgtype & %s) <> 0) "
         "FROM pg_trigger t "
         "JOIN pg_class c ON c.oid = t.tgrelid "
         "JOIN pg_namespace n ON n.oid = c.relnamespace "
         "JOIN pg_proc p ON p.oid = t.tgfoid "
-        "WHERE NOT t.tgisinternal AND t.tgenabled <> 'D' AND n.nspname = 'public' "
+        "WHERE NOT t.tgisinternal AND t.tgenabled::text = ANY(%s) AND n.nspname = 'public' "
         "AND p.proname = %s GROUP BY c.relname ORDER BY c.relname",
-        [_TG_UPDATE, _TG_DELETE, APPEND_ONLY_FUNCTION],
+        [_TG_UPDATE, _TG_DELETE, states, APPEND_ONLY_FUNCTION],
     )
     return [AppendOnly(name, bool(upd), bool(dele)) for name, upd, dele in cursor.fetchall()]
 
@@ -248,16 +257,15 @@ def rollback_sql(
 
 def runtime_grants_sql(
     *,
-    append_only: Sequence[AppendOnly],
     owner: str = OWNER_ROLE,
     runtime: str = RUNTIME_ROLE,
 ) -> list[str]:
     """What the owner runs after every migrate: the runtime's grants, re-asserted.
 
     Everything is revoked first and given back, so a privilege somebody added
-    by hand (TRUNCATE, TRIGGER, a write on an append-only table) is gone after
-    the next release. Runs as the owner, not a superuser: an owner may grant
-    and revoke on its own objects.
+    by hand (TRUNCATE, TRIGGER, REFERENCES) is gone after the next release.
+    Runs as the owner, not a superuser: an owner may grant and revoke on its
+    own objects.
     """
     o, a = quote_identifier(owner), quote_identifier(runtime)
     tables = ", ".join(RUNTIME_TABLE_PRIVILEGES)
@@ -273,12 +281,6 @@ def runtime_grants_sql(
         f"ALTER DEFAULT PRIVILEGES FOR ROLE {o} IN SCHEMA public "
         f"GRANT {sequences} ON SEQUENCES TO {a}",
     ]
-    for guarded in append_only:
-        if guarded.revoked:
-            statements.append(
-                f"REVOKE {', '.join(guarded.revoked)} ON TABLE "
-                f"{quote_identifier(guarded.table)} FROM {a}"
-            )
     return statements
 
 
@@ -349,23 +351,18 @@ def runtime_privilege_problems(cursor: Any) -> list[str]:
         problems.append(
             f"role {name} may TRUNCATE, REFERENCE or add triggers to {len(ddlish)} table(s)"
         )
-    for guarded in append_only_tables(cursor):
-        held = [
-            privilege
-            for privilege in guarded.revoked
-            if _has_table_privilege(cursor, guarded.table, privilege)
-        ]
-        if held:
-            problems.append(f"role {name} holds {'/'.join(held)} on append-only {guarded.table}")
-    return problems
-
-
-def _has_table_privilege(cursor: Any, table: str, privilege: str) -> bool:
     cursor.execute(
-        "SELECT has_table_privilege(current_user, c.oid, %s) FROM pg_class c "
-        "JOIN pg_namespace n ON n.oid = c.relnamespace "
-        "WHERE n.nspname = 'public' AND c.relname = %s",
-        [privilege, table],
+        "SELECT has_parameter_privilege(current_user, 'session_replication_role', 'SET')"
     )
-    row = cursor.fetchone()
-    return bool(row and row[0])
+    (replication_role,) = cursor.fetchone()
+    if replication_role:
+        problems.append(
+            f"role {name} may SET session_replication_role and so skip every append-only trigger"
+        )
+    switched_off = [guarded.table for guarded in append_only_tables(cursor, enabled_only=False)]
+    if switched_off:
+        problems.append(
+            f"the append-only trigger is switched off on {len(switched_off)} table(s): "
+            f"{', '.join(switched_off[:3])}{' …' if len(switched_off) > 3 else ''}"
+        )
+    return problems

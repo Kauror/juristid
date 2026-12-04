@@ -308,47 +308,6 @@ services:
     networks:
       - internal
 
-  # The migration process, once the database roles are split (juristid.W059,
-  # app/core/db_roles.py, DATABASE-ROLE-HARDENING-PLAN.md). PROPOSED, inactive
-  # until the cutover: behind the `ops` profile it is never started by `up`,
-  # and its second env file does not exist on the host before the cutover.
-  #
-  # `juristid.env` then names the runtime login (`juristid_app`: rows only, no
-  # DDL), so `run --rm web python manage.py migrate` fails closed with «must be
-  # owner». A release migrates here instead:
-  #
-  #   docker compose -p juristid-main -f compose.yml run --rm migrate python manage.py migrate
-  #   docker compose -p juristid-main -f compose.yml run --rm migrate python manage.py database_roles --apply-runtime-grants
-  #
-  # `juristid-migrate.env` (mode 600, never in Git) overrides exactly three
-  # values: POSTGRES_USER=juristid_migrator, its POSTGRES_PASSWORD, and
-  # POSTGRES_ASSUME_ROLE=juristid_owner (Django's `assume_role`: SET ROLE at
-  # connect, so every object it creates is owned by the NOLOGIN owner). No
-  # mounts: a migration reads and writes PostgreSQL only.
-  migrate:
-    image: juristid-main-web:${JURISTID_IMAGE_TAG:-local}
-    profiles: ["ops"]
-    restart: "no"
-    logging: *bounded-logs
-    command: ["python", "manage.py", "migration_plan"]
-    env_file:
-      - ${JURISTID_ENV_FILE:-/mnt/user/appdata/juristid-main/config/juristid.env}
-      - ${JURISTID_MIGRATE_ENV_FILE:-/mnt/user/appdata/juristid-main/config/juristid-migrate.env}
-    environment:
-      <<: *db-env
-      SEED_DEV_DATA: "0"
-      JURISTID_RUNTIME: deployed
-    depends_on:
-      db:
-        condition: service_healthy
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    pids_limit: 64
-    networks:
-      - internal
-
   # The `Uus teema` intake reader. The only queue consumer this stack runs.
   #
   # It reads the files somebody has just chosen on `Uus teema`, so that the

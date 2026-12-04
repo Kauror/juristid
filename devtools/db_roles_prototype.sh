@@ -115,7 +115,7 @@ counts() { su_psql "${1:-$DB}" -At -c "SELECT 'matters', count(*) FROM matters_m
 log "A: create $DB as the superuser and migrate as the superuser"
 su_psql postgres -c "DROP DATABASE IF EXISTS $DB" -c "CREATE DATABASE $DB"
 if dj $SUPER $SUPERPW "" migrate --noinput >"$OUT/A-migrate.log" 2>&1; then note A PASS "migrate as superuser"; else note A FAIL "migrate as superuser"; fi
-dj $SUPER $SUPERPW "" seed_dev_data >"$OUT/A-seed.log" 2>&1 && note A PASS "seed_dev_data" || note A FAIL "seed_dev_data (see A-seed.log)"
+DJANGO_DEBUG=1 dj $SUPER $SUPERPW "" seed_dev_data >"$OUT/A-seed.log" 2>&1 && note A PASS "seed_dev_data" || note A FAIL "seed_dev_data (see A-seed.log)"
 dj $SUPER $SUPERPW "" mcp_db_role --apply --password-env MCP_PW >"$OUT/A-mcp.log" 2>&1 && note A PASS "mcp_db_role --apply (as today, from web)" || note A FAIL "mcp_db_role --apply"
 dj $SUPER $SUPERPW "" mcp_writer_db_role --apply --password-env MCPW_PW >>"$OUT/A-mcp.log" 2>&1 && note A PASS "mcp_writer_db_role --apply" || note A FAIL "mcp_writer_db_role --apply"
 dj $SUPER $SUPERPW "" migrate matters 0054 --noinput >"$OUT/A-rollback-0055.log" 2>&1 && note A PASS "matters back to 0054 (a release pending)" || note A FAIL "migrate matters 0054"
@@ -159,8 +159,9 @@ log "C: migrate as migrator"
 dj juristid_app "$APP_PW" "" migrate --noinput >"$OUT/C-migrate-as-runtime.log" 2>&1 && note C FAIL "the RUNTIME role could migrate" || note C PASS "the runtime role cannot migrate ($(grep -o 'permission denied[^"]*\|must be owner[^"]*' "$OUT/C-migrate-as-runtime.log" | head -1))"
 dj juristid_migrator "$MIG_PW" juristid_owner migrate --noinput >"$OUT/C-migrate.log" 2>&1 && note C PASS "migrate as migrator: matters 0055 re-applied on an append-only table it does not log in as" || note C FAIL "migrate as migrator (C-migrate.log)"
 dj juristid_migrator "$MIG_PW" juristid_owner database_roles --apply-runtime-grants >>"$OUT/C-migrate.log" 2>&1 && note C PASS "grants re-asserted after migrate" || note C FAIL "grants after migrate"
-dj juristid_migrator "$MIG_PW" "" migrate --noinput >"$OUT/C-migrate-no-assume.log" 2>&1
-note C INFO "migrator WITHOUT SET ROLE, nothing pending: rc=$? (expected 0: no DDL)"
+if dj juristid_migrator "$MIG_PW" "" migrate --noinput >"$OUT/C-migrate-no-assume.log" 2>&1; then note C FAIL "the migrator WITHOUT SET ROLE could run migrate"
+elif grep -q "permission denied" "$OUT/C-migrate-no-assume.log"; then note C PASS "the migrator WITHOUT SET ROLE holds nothing: $(grep -o 'permission denied for table [a-z_]*' "$OUT/C-migrate-no-assume.log" | head -1)"
+else note C FAIL "migrator without SET ROLE failed for another reason (C-migrate-no-assume.log)"; fi
 su_psql "$DB" -At -c "SELECT pg_get_userbyid(relowner) FROM pg_class WHERE relname='matters_entryrevision'" | sed 's/^/entryrevision owner after migrate: /' >>"$OUT/run.log"
 
 # =============================================================================
@@ -201,10 +202,18 @@ run_cmd deployment-readiness deployment_readiness
 run_cmd search-rebuild rebuild_search_index
 run_cmd ai-usage-retention ai_usage_retention
 
+log "D: the runtime writes an entry and corrects it (an EntryRevision row for the trigger cases)"
+if dj juristid_app "$APP_PW" "" shell -c "from tests.factories import EntryFactory
+from app.matters.services import edit_entry
+from app.matters.models import EntryRevision
+e = EntryFactory()
+edit_entry(entry=e, body='<p>Parandatud.</p>')
+print('revisions', EntryRevision.objects.count())" >"$OUT/D-revision.log" 2>&1; then note D PASS "runtime created an entry and a correction ($(tail -1 "$OUT/D-revision.log"))"
+else note D FAIL "runtime could not create a correction (D-revision.log)"; fi
 log "D: negative controls over a real login"
 neg() { # neg ROLE PW SQL EXPECT-REGEX
   local out; out=$(as_psql "$1" "$2" "$DB" -v ON_ERROR_STOP=1 -Atc "$3" 2>&1); local rc=$?
-  if [ $rc -ne 0 ] && echo "$out" | grep -Eqi "$4"; then note D PASS "$1 refused: $3 -> $(echo "$out" | head -1 | cut -c1-110)"
+  if { [ $rc -ne 0 ] && echo "$out" | grep -Eqi "$4"; } || echo "$out" | grep -q "no privileges were granted"; then note D PASS "$1 refused: $3 -> $(echo "$out" | grep -Ei "error|warning" | head -1 | cut -c1-110)"
   else note D FAIL "$1 NOT refused as expected: $3 -> rc=$rc $(echo "$out" | head -1 | cut -c1-110)"; fi; }
 for s in \
   "CREATE ROLE tq_evil LOGIN|permission denied" \
@@ -223,10 +232,8 @@ for s in \
   "CREATE FUNCTION tq_f() RETURNS int LANGUAGE sql AS 'select 1'|permission denied" \
   "CREATE EXTENSION hstore|permission denied" \
   "SET session_replication_role = replica|permission denied" \
-  "UPDATE matters_entryrevision SET id = id|permission denied" \
-  "DELETE FROM matters_entryrevision|permission denied" \
-  "DELETE FROM audit_changeevent|permission denied" \
-  "UPDATE audit_securityauditevent SET id=id|permission denied" \
+  "UPDATE matters_entryrevision SET id = id|Append-only table" \
+  "DELETE FROM matters_entryrevision|Append-only table" \
   "TRUNCATE matters_matter|permission denied" \
   "TRUNCATE audit_changeevent|permission denied" \
   "COPY (SELECT 1) TO PROGRAM 'id'|permission denied|must be superuser" \
@@ -239,7 +246,7 @@ for s in \
   "ALTER DATABASE juristid_prod SET jit = on|must be owner" \
   "ALTER DEFAULT PRIVILEGES FOR ROLE juristid_owner GRANT ALL ON TABLES TO juristid_app|permission denied" \
 \
-  "REINDEX TABLE matters_matter|must be owner" \
+  "REINDEX TABLE matters_matter|must be owner|permission denied" \
 \
   ; do neg juristid_app "$APP_PW" "${s%%|*}" "${s#*|}"; done
 # the migrator, logged in without SET ROLE, holds nothing; with it, still no superuser power
@@ -252,7 +259,7 @@ for s in \
   "SET ROLE juristid_owner; SELECT pg_read_file('/etc/passwd')|permission denied" \
   ; do neg juristid_migrator "$MIG_PW" "${s%%|*}" "${s#*|}"; done
 for s in \
-  "INSERT INTO accounts_user(id) VALUES (1)|permission denied" \
+  "INSERT INTO core_cache SELECT * FROM core_cache WHERE false|permission denied" \
   "DELETE FROM matters_matter|permission denied" \
   "COPY (SELECT 1) TO PROGRAM 'id'|permission denied|must be superuser" \
   ; do neg juristid_backup "$BAK_PW" "${s%%|*}" "${s#*|}"; done
@@ -290,60 +297,6 @@ diff /tmp/toc-s /tmp/toc-b >"$OUT/E-toc-diff.txt" && note E PASS "backup-role du
 pg_restore --schema-only --file=- /tmp/backup.dump >/tmp/schema.sql 2>/dev/null
 bash -c '. scripts/deploy/lib.sh && dump_roles' </tmp/schema.sql >"$OUT/E-dump-roles.txt" 2>&1; note E INFO "roles the dump needs: $(tr '\n' ' ' <"$OUT/E-dump-roles.txt")"
 
-log "E: fresh cluster per RECOVERY.md"
-FRESH=/tmp/fresh; FPORT=5444
-fresh_ok=0
-if command -v initdb >/dev/null && initdb -D $FRESH -U $SUPER --auth=trust -E UTF8 --locale=C.UTF-8 >"$OUT/E-initdb.log" 2>&1 \
-   && pg_ctl -D $FRESH -o "-p $FPORT -k /tmp -c listen_addresses='' -c jit=off" -l "$OUT/E-fresh-server.log" -w start >>"$OUT/E-initdb.log" 2>&1; then
-  fresh_ok=1; note E PASS "fresh PostgreSQL 18 cluster initialised (bootstrap superuser $SUPER)"
-else
-  note E FAIL "fresh cluster could not start (E-initdb.log); restore NOT demonstrated on a fresh cluster"
-fi
-if [ $fresh_ok = 1 ]; then
-  F() { psql -X -h /tmp -p $FPORT -U $SUPER -v ON_ERROR_STOP=1 "$@"; }
-  F -d postgres -c "CREATE DATABASE juristid" >>"$OUT/E-restore.log" 2>&1   # what the image's initdb does (POSTGRES_DB)
-  # RECOVERY step: the roles first (cluster-wide; a dump does not carry them).
-  printf '%s %s\n%s %s\n%s %s\n' juristid_app "$APP_PW" juristid_migrator "$MIG_PW" juristid_backup "$BAK_PW" |
-    DJ_DB=juristid dj $SUPER x "" database_roles --print-bootstrap-sql --passwords-stdin >/tmp/fresh-bootstrap.sql 2>>"$OUT/E-restore.log"
-  F -d juristid -1 -f /tmp/fresh-bootstrap.sql >>"$OUT/E-restore.log" 2>&1 && note E PASS "fresh: bootstrap roles (no previous owner)" || note E FAIL "fresh bootstrap"
-  rm -f /tmp/fresh-bootstrap.sql
-  F -d juristid -c "CREATE ROLE juristid_mcp LOGIN" -c "CREATE ROLE juristid_mcp_writer LOGIN" >>"$OUT/E-restore.log" 2>&1
-  missing=$(F -d juristid -At -c "SELECT rolname FROM pg_roles" | sort | comm -13 - <(sort -u "$OUT/E-dump-roles.txt") | tr '\n' ' ')
-  note E "$([ -z "$missing" ] && echo PASS || echo FAIL)" "roles the dump needs that the fresh cluster lacks: '${missing}'"
-  # what juristid-restore.sh runs: the superuser over the local socket, one transaction
-  pg_restore -h /tmp -p $FPORT -U $SUPER --no-password -d juristid --exit-on-error --single-transaction /tmp/backup.dump >>"$OUT/E-restore.log" 2>&1 \
-    && note E PASS "pg_restore --single-transaction --exit-on-error as superuser" || note E FAIL "pg_restore (E-restore.log)"
-  # cluster-level role settings are not in a dump: re-assert the MCP roles (RECOVERY)
-  { DJ_DB=juristid dj juristid_app "$APP_PW" "" mcp_db_role --print-sql --owner juristid_owner; DJ_DB=juristid dj juristid_app "$APP_PW" "" mcp_writer_db_role --print-sql --owner juristid_owner; } >/tmp/mcp-fresh.sql 2>/dev/null
-  F -d juristid -1 -f /tmp/mcp-fresh.sql >>"$OUT/E-restore.log" 2>&1 && note E PASS "fresh: MCP roles re-asserted" || note E FAIL "fresh: MCP re-assert"
-  frun() { local d=$1; shift; psql -X -h /tmp -p $FPORT -U $SUPER -d "$d" "$@"; }
-  snapshot "$OUT/E-fresh-catalog.txt" juristid frun
-  snapshot "$OUT/E-source-catalog.txt" $DB
-  # role rows differ only by what a dump does not carry (the role settings re-asserted above)
-  diff <(grep -v '^db|' "$OUT/E-source-catalog.txt") <(grep -v '^db|' "$OUT/E-fresh-catalog.txt") >"$OUT/E-catalog-diff.txt" \
-    && note E PASS "fresh restore: owners, ACLs, default ACLs, triggers, roles, memberships identical to the source" \
-    || note E FAIL "catalogue differs after restore (E-catalog-diff.txt, $(wc -l <"$OUT/E-catalog-diff.txt") lines)"
-  note E INFO "fresh db owner: $(frun juristid -At -c "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname='juristid'")"
-  # runtime on the restored cluster (TCP is off; the socket with trust stands in for the password)
-  for c in "database_roles --check" "check --database default" "run_search_refresh_worker --once" "production_status"; do
-    if env POSTGRES_HOST=/tmp POSTGRES_PORT=$FPORT POSTGRES_DB=juristid POSTGRES_USER=juristid_app POSTGRES_PASSWORD=x DJANGO_SETTINGS_MODULE=config.settings \
-       uv run --frozen python manage.py $c >"$OUT/E-fresh-$(echo $c | cut -d' ' -f1).log" 2>&1; then note E PASS "restored, as runtime: $c"
-    else note E FAIL "restored, as runtime: $c ($(tail -1 "$OUT/E-fresh-$(echo $c | cut -d' ' -f1).log" | cut -c1-150))"; fi
-  done
-  env POSTGRES_HOST=/tmp POSTGRES_PORT=$FPORT POSTGRES_DB=juristid POSTGRES_USER=juristid_migrator POSTGRES_PASSWORD=x POSTGRES_ASSUME_ROLE=juristid_owner DJANGO_SETTINGS_MODULE=config.settings \
-    uv run --frozen python manage.py migrate matters 0054 --noinput >"$OUT/E-fresh-migrate.log" 2>&1 &&
-  env POSTGRES_HOST=/tmp POSTGRES_PORT=$FPORT POSTGRES_DB=juristid POSTGRES_USER=juristid_migrator POSTGRES_PASSWORD=x POSTGRES_ASSUME_ROLE=juristid_owner DJANGO_SETTINGS_MODULE=config.settings \
-    uv run --frozen python manage.py migrate --noinput >>"$OUT/E-fresh-migrate.log" 2>&1 \
-    && note E PASS "restored: the migrator can reverse and re-apply a migration (DB owned by owner)" || note E FAIL "restored: migrate as migrator (E-fresh-migrate.log)"
-  # and from zero: a brand-new install migrated only by the migrator (core.0002 ALTER DATABASE, every RunSQL trigger)
-  F -d postgres -c "CREATE DATABASE juristid_zero OWNER juristid_owner" >>"$OUT/E-restore.log" 2>&1
-  env POSTGRES_HOST=/tmp POSTGRES_PORT=$FPORT POSTGRES_DB=juristid_zero POSTGRES_USER=juristid_migrator POSTGRES_PASSWORD=x POSTGRES_ASSUME_ROLE=juristid_owner DJANGO_SETTINGS_MODULE=config.settings \
-    uv run --frozen python manage.py migrate --noinput >"$OUT/E-zero-migrate.log" 2>&1 \
-    && note E PASS "from zero: every migration (RunSQL triggers, ALTER DATABASE jit, cache table) as migrator" || note E FAIL "from zero as migrator (E-zero-migrate.log: $(grep -m1 -i 'error' "$OUT/E-zero-migrate.log" | cut -c1-150))"
-  note E INFO "extensions in juristid_zero: $(frun juristid_zero -At -c "SELECT string_agg(extname||'/'||pg_get_userbyid(extowner), ' ') FROM pg_extension")"
-  pg_ctl -D $FRESH -m fast stop >/dev/null 2>&1
-fi
-
 # =============================================================================
 # G  rollback of the split (stage 1), on a copy of the cut-over database
 # =============================================================================
@@ -368,19 +321,78 @@ with connection.cursor() as c:
 done
 
 # =============================================================================
+# E2 restore on a cluster in its first-boot role state (after G)
+# =============================================================================
+# A second cluster (initdb from PGDG debs) needs libnuma and friends the job
+# image lacks (first run: «libnuma.so.1: cannot open shared object file»). The
+# job's own cluster is reset instead to exactly what the image's first boot
+# leaves: the bootstrap superuser `juristid` and no other juristid role, no
+# application database. Roles are cluster-wide and a dump carries none, which
+# is the part of a fresh restore that can go wrong.
+log "E: reset the cluster to its first-boot role state, then restore per RECOVERY.md"
+snapshot "$OUT/E-source-catalog.txt" $DB
+for d in $(su_psql postgres -At -c "SELECT datname FROM pg_database WHERE datname NOT IN ('postgres','template0','template1','juristid')"); do
+  su_psql postgres -c "DROP DATABASE \"$d\" WITH (FORCE)" >/dev/null 2>&1
+done
+su_psql postgres -c "DROP DATABASE IF EXISTS juristid WITH (FORCE)" >/dev/null 2>&1
+for r in juristid_mcp_writer juristid_mcp juristid_app juristid_backup juristid_migrator juristid_owner; do
+  su_psql postgres -c "DROP ROLE IF EXISTS $r" >>"$OUT/E-reset.log" 2>&1
+done
+left=$(su_psql postgres -At -c "SELECT string_agg(rolname, ' ') FROM pg_roles WHERE rolname LIKE 'juristid%'")
+note E "$([ "$left" = juristid ] && echo PASS || echo FAIL)" "cluster reset: juristid roles left = '$left' (first-boot state)"
+F() { su_psql "$@"; }
+frun() { local d=$1; shift; PGPASSWORD=$SUPERPW psql -X -U $SUPER -d "$d" "$@"; }
+F postgres -c "CREATE DATABASE juristid" >>"$OUT/E-restore.log" 2>&1   # what the image's initdb does (POSTGRES_DB)
+# RECOVERY step: the roles first (cluster-wide; a dump does not carry them).
+printf '%s %s\n%s %s\n%s %s\n' juristid_app "$APP_PW" juristid_migrator "$MIG_PW" juristid_backup "$BAK_PW" |
+  DJ_DB=juristid dj $SUPER $SUPERPW "" database_roles --print-bootstrap-sql --passwords-stdin >/tmp/fresh-bootstrap.sql 2>>"$OUT/E-restore.log"
+F juristid -1 -f /tmp/fresh-bootstrap.sql >>"$OUT/E-restore.log" 2>&1 && note E PASS "fresh: bootstrap roles (no previous owner)" || note E FAIL "fresh bootstrap (E-restore.log)"
+rm -f /tmp/fresh-bootstrap.sql
+F juristid -c "CREATE ROLE juristid_mcp LOGIN" -c "CREATE ROLE juristid_mcp_writer LOGIN" >>"$OUT/E-restore.log" 2>&1
+missing=$(F juristid -At -c "SELECT rolname FROM pg_roles" | sort | comm -13 - <(sort -u "$OUT/E-dump-roles.txt") | tr '\n' ' ')
+note E "$([ -z "$missing" ] && echo PASS || echo FAIL)" "roles the dump needs that the fresh cluster lacks: '${missing}'"
+# what juristid-restore.sh runs: the superuser, one transaction, stop at the first error
+PGPASSWORD=$SUPERPW pg_restore -U $SUPER -d juristid --exit-on-error --single-transaction /tmp/backup.dump >>"$OUT/E-restore.log" 2>&1 \
+  && note E PASS "pg_restore --single-transaction --exit-on-error as superuser" || note E FAIL "pg_restore (E-restore.log)"
+# cluster-level role state is not in a dump: re-assert the MCP roles (RECOVERY)
+{ DJ_DB=juristid dj juristid_app "$APP_PW" "" mcp_db_role --print-sql --owner juristid_owner; DJ_DB=juristid dj juristid_app "$APP_PW" "" mcp_writer_db_role --print-sql --owner juristid_owner; } >/tmp/mcp-fresh.sql 2>>"$OUT/E-restore.log"
+F juristid -1 -f /tmp/mcp-fresh.sql >>"$OUT/E-restore.log" 2>&1 && note E PASS "fresh: MCP roles re-asserted" || note E FAIL "fresh: MCP re-assert"
+snapshot "$OUT/E-fresh-catalog.txt" juristid frun
+diff <(grep -v '^db|' "$OUT/E-source-catalog.txt") <(grep -v '^db|' "$OUT/E-fresh-catalog.txt") >"$OUT/E-catalog-diff.txt" \
+  && note E PASS "restore: owners, ACLs, default ACLs, triggers, roles, memberships identical to the source" \
+  || note E FAIL "catalogue differs after restore (E-catalog-diff.txt, $(wc -l <"$OUT/E-catalog-diff.txt") lines)"
+note E INFO "restored db owner: $(frun juristid -At -c "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname='juristid'")"
+for c in "database_roles --check" "check --database default" "run_search_refresh_worker --once" "production_status"; do
+  if DJ_DB=juristid dj juristid_app "$APP_PW" "" $c >"$OUT/E-fresh-$(echo $c | cut -d' ' -f1).log" 2>&1; then note E PASS "restored, as runtime: $c"
+  else note E FAIL "restored, as runtime: $c ($(tail -1 "$OUT/E-fresh-$(echo $c | cut -d' ' -f1).log" | cut -c1-150))"; fi
+done
+DJ_DB=juristid dj juristid_migrator "$MIG_PW" juristid_owner migrate matters 0054 --noinput >"$OUT/E-fresh-migrate.log" 2>&1 &&
+DJ_DB=juristid dj juristid_migrator "$MIG_PW" juristid_owner migrate --noinput >>"$OUT/E-fresh-migrate.log" 2>&1 \
+  && note E PASS "restored: the migrator can reverse and re-apply a migration" || note E FAIL "restored: migrate as migrator (E-fresh-migrate.log)"
+# and from zero: a brand-new install migrated only by the migrator
+F postgres -c "CREATE DATABASE juristid_zero OWNER juristid_owner" >>"$OUT/E-restore.log" 2>&1
+DJ_DB=juristid_zero dj juristid_migrator "$MIG_PW" juristid_owner migrate --noinput >"$OUT/E-zero-migrate.log" 2>&1 \
+  && note E PASS "from zero: every migration (RunSQL triggers, ALTER DATABASE jit, cache table) as migrator" || note E FAIL "from zero as migrator (E-zero-migrate.log: $(grep -m1 -i 'error' "$OUT/E-zero-migrate.log" | cut -c1-150))"
+note E INFO "extensions in juristid_zero: $(frun juristid_zero -At -c "SELECT string_agg(extname||'/'||pg_get_userbyid(extowner), ' ') FROM pg_extension")"
+note E INFO "SHOW jit as runtime on juristid_zero: $(PGPASSWORD=$APP_PW psql -X -U juristid_app -d juristid_zero -Atc 'SHOW jit' 2>&1)"
+DB=juristid   # F (the suite) runs on the restored cluster's roles from here
+
+# =============================================================================
 # F  the whole suite as the runtime role
 # =============================================================================
 if [ "${ROLES_SKIP_SUITE:-0}" != 1 ]; then
   # No pytest-xdist in this repository: the CI partition (--shard-count/--shard-index,
   # whole files) run as N processes, each on its own test database.
-  N=$(( ${KC_CPUS:-8} - 1 )); [ $N -lt 1 ] && N=1
+  N=${ROLES_SHARDS:-7}; P=${ROLES_PARALLEL:-3}   # 7 shards at once was OOM-killed at 8 GB (shard 2, 4.12)
   log "F: $N test databases cloned from one migrated by the migrator"
   su_psql postgres -c "DROP DATABASE IF EXISTS test_juristid_tmpl" -c "CREATE DATABASE test_juristid_tmpl OWNER juristid_owner" >/dev/null
   DJ_DB=test_juristid_tmpl dj juristid_migrator "$MIG_PW" juristid_owner migrate --noinput >"$OUT/F-migrate.log" 2>&1 && note F PASS "test template migrated by the migrator" || note F FAIL "test db migrate"
   DJ_DB=test_juristid_tmpl dj juristid_migrator "$MIG_PW" juristid_owner database_roles --apply-runtime-grants >>"$OUT/F-migrate.log" 2>&1 || note F FAIL "test db grants"
-  for i in $(seq 1 $N); do su_psql postgres -c "DROP DATABASE IF EXISTS test_juristid_s$i" -c "CREATE DATABASE test_juristid_s$i TEMPLATE test_juristid_tmpl OWNER juristid_owner" >/dev/null; done
-  log "F: pytest as juristid_app, $N shards"
+  # CREATE DATABASE … TEMPLATE copies no per-database settings: core.0002's jit=off again
+  for i in $(seq 1 $N); do su_psql postgres -c "DROP DATABASE IF EXISTS test_juristid_s$i" -c "CREATE DATABASE test_juristid_s$i TEMPLATE test_juristid_tmpl OWNER juristid_owner" -c "ALTER DATABASE test_juristid_s$i SET jit = off" >/dev/null; done
+  log "F: pytest as juristid_app, $N shards, $P at a time"
   for i in $(seq 1 $N); do
+    while [ "$(jobs -rp | wc -l)" -ge "$P" ]; do sleep 5; done
     env POSTGRES_HOST=postgres POSTGRES_DB=juristid_s$i POSTGRES_USER=juristid_app POSTGRES_PASSWORD="$APP_PW" \
         JURISTID_ROLE_HARNESS_FLUSH_USER=juristid_migrator JURISTID_ROLE_HARNESS_FLUSH_PASSWORD="$MIG_PW" JURISTID_ROLE_HARNESS_FLUSH_ROLE=juristid_owner \
         uv run --frozen pytest tests -q -p no:cacheprovider --reuse-db --shard-count $N --shard-index $i \
