@@ -12,6 +12,13 @@ KIT_STATE_REVISION=c4beea3a3c2327714eed06e41a4fcb13ee3c1a27
 KIT_READER_ROLE=juristid_mcp
 KIT_WRITER_ROLE=juristid_mcp_writer
 
+# The database roles (deploy/unraid-main/DATABASE-ROLE-CUTOVER.md; ops/kit/d2-migrate.sh). Production at r108: every process is
+# the bootstrap superuser `juristid`, which owns the database; no juristid-migrate.env on the host. A release after the owner's
+# cutover declares `split` here (a reviewed change to THIS file), and KIT_VERIFIER_ROLE=juristid_verify once the verifier exists.
+# d2-migrate.sh refuses to migrate when the catalogue or the host disagrees with the declaration.
+KIT_DB_ROLE_STAGE=superuser
+KIT_VERIFIER_ROLE=""
+
 # The reader: SELECT on every public table except exactly these 13; no other privilege anywhere; plus the view.
 KIT_READER_WITHHELD="accounts_accountcredentialtoken accounts_authenticationthrottle accounts_recoverycode accounts_sharedgatethrottle accounts_totpdevice accounts_trustedsigninsource accounts_user core_cache django_session mcp_access_mcpauthenticator mcp_access_mcpauthorizationcode mcp_access_mcpauthorizethrottle mcp_access_mcpenrolmentlink"
 KIT_PUBLIC_TABLES=180

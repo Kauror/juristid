@@ -314,18 +314,24 @@ in this shell.
 ### 5. Start
 
 ```bash
-docker compose -p juristid-main -f deploy/unraid-main/compose.yml --env-file /mnt/user/appdata/juristid-main/config/juristid.env up -d db
+docker compose -p juristid-main -f deploy/unraid-main/compose.yml --env-file /mnt/user/appdata/juristid-main/config/juristid-db-init.env up -d db
 docker compose -p juristid-main -f deploy/unraid-main/compose.yml run --rm web python manage.py migrate
 docker compose -p juristid-main -f deploy/unraid-main/compose.yml up -d --no-build
 ```
 
 `--env-file` on this one command, and only here (ADR 0179). The database no
-longer reads the application's environment file: it is given `POSTGRES_DB`,
-`POSTGRES_USER` and `POSTGRES_PASSWORD` by interpolation, and the password is
-needed only while an empty cluster is initialised. `--env-file` lends the
+longer reads the application's environment file: `POSTGRES_DB` and
+`POSTGRES_USER` are the literal `juristid` in `compose.yml`, and its
+`POSTGRES_PASSWORD` is interpolated from `JURISTID_DB_BOOTSTRAP_PASSWORD`, which
+only [`juristid-db-init.env`](juristid-db-init.env.example) holds (mode 600:
+before the database-role cutover the same password as `juristid.env`'s
+`POSTGRES_PASSWORD`, after stage 3 the rotated superuser password). The password
+is needed only while an empty cluster is initialised. `--env-file` lends the
 file's values to that interpolation without passing the file into any
-container. Leave it out and the image refuses to initialise («superuser
-password is not specified») — run the line again with it. The next command
+container. Leave it out, or pass `juristid.env` by mistake, and the image
+refuses to initialise («superuser password is not specified»): no application
+env file can name the bootstrap superuser's password (PR #792 review, P2-02).
+Run the line again with `juristid-db-init.env`. The next command
 that starts `db` without `--env-file` recreates it once with the password
 empty, which is the day-to-day shape and harmless: the cluster already holds
 the password, and the data is on the bind mount.

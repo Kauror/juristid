@@ -302,29 +302,27 @@ def test_the_grant_verification_names_foreign_owners_and_missing_privileges() ->
     assert any("not owned by pg_monitor" in problem for problem in foreign), foreign
 
 
-def test_w059_judges_the_migration_process_by_its_login_not_the_owner(settings) -> None:
-    """N-4: after SET ROLE to the owner, `migrate` must not fail the runtime rules."""
+def test_a_migration_marker_on_a_privileged_login_is_refused_at_once(settings) -> None:
+    """P2-01: JURISTID_PROCESS_ROLE=migrate does not exempt a login that is not the migrator.
+
+    The test database's login is not `juristid_migrator`, so even unenforced the
+    finding is the error E059: the migration process exists only after the
+    split, and a migration that is not exactly the designed one must not run.
+    """
     from app.core.checks import check_application_database_role
 
     settings.REAL_DATA_ALLOWED = True
-    settings.JURISTID_PROCESS_ROLE = ""
+    settings.JURISTID_PROCESS_ROLE = "migrate"
+    settings.JURISTID_DB_ROLE_ENFORCE = False
     options = connection.settings_dict.setdefault("OPTIONS", {})
     options["assume_role"] = "juristid_owner"
     try:
-        warnings = check_application_database_role(databases=["default"])
+        messages = check_application_database_role(databases=["default"])
     finally:
         options.pop("assume_role", None)
-    with connection.cursor() as cursor:
-        cursor.execute(
-            "SELECT rolsuper OR rolcreaterole FROM pg_roles WHERE rolname = session_user"
-        )
-        privileged_login = cursor.fetchone()[0]
-    assert all("least-privilege runtime role" not in w.msg for w in warnings)
-    if privileged_login:
-        assert [w.id for w in warnings] == ["juristid.W059"]
-        assert "migration process" in warnings[0].msg
-    else:
-        assert warnings == []
+    assert [(type(m).__name__, m.id) for m in messages] == [("Error", "juristid.E059")]
+    assert "migration process" in messages[0].msg
+    assert "designed juristid_migrator" in messages[0].msg
 
 
 # -- C3: the migration ledger is read-only, and the grant check is exact ------------------
@@ -434,25 +432,26 @@ def test_the_startup_check_reports_until_enforced_then_refuses(settings) -> None
     assert refused[0].msg == reported[0].msg
 
 
-def test_the_enforced_check_passes_the_runtime_role(settings, runtime_role: str) -> None:
+def test_set_role_into_the_runtime_is_not_the_runtime(settings, runtime_role: str) -> None:
+    """P2-01: the runtime is a login, not a SET ROLE from somebody else's session.
+
+    The real-login positive and negative controls are in
+    tests/test_db_role_identity.py.
+    """
     with transaction.atomic(), connection.cursor() as cursor:
         cursor.execute(f'SET ROLE "{runtime_role}"')
         try:
             messages = _w059_for(settings, enforce=True)
         finally:
             cursor.execute("RESET ROLE")
-    assert messages == []
+    assert [(type(m).__name__, m.id) for m in messages] == [("Error", "juristid.E059")]
+    assert f"acts as {runtime_role} after SET ROLE" in messages[0].msg
 
 
-def test_the_enforced_check_never_refuses_an_authorised_migration_process(settings) -> None:
-    """A login that SET ROLEs to the owner is judged by its login, enforced or not."""
-    with connection.cursor() as cursor:
-        cursor.execute(
-            "SELECT rolsuper OR rolcreaterole OR rolbypassrls OR rolreplication "
-            "FROM pg_roles WHERE rolname = session_user"
-        )
-        privileged_login = cursor.fetchone()[0]
-    messages = _w059_for(settings, enforce=True, assume_role="juristid_owner")
-    assert all("least-privilege runtime role" not in m.msg for m in messages)
-    if not privileged_login:
-        assert messages == []
+def test_postgres_assume_role_alone_exempts_no_runtime_process(settings) -> None:
+    """P2-01: a web or worker process with POSTGRES_ASSUME_ROLE is a finding, not a migration."""
+    messages = _w059_for(settings, enforce=False, assume_role="juristid_owner")
+    assert [m.id for m in messages] == ["juristid.W059"]
+    assert "a runtime process has POSTGRES_ASSUME_ROLE=juristid_owner" in messages[0].msg
+    enforced = _w059_for(settings, enforce=True, assume_role="juristid_owner")
+    assert [(type(m).__name__, m.id) for m in enforced] == [("Error", "juristid.E059")]

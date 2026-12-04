@@ -2415,9 +2415,13 @@ jobs:
           sed -e 's/^      POSTGRES_DB: juristid$/      POSTGRES_DB: ${POSTGRES_DB:-juristid}/' \
               -e 's/^      POSTGRES_USER: juristid$/      POSTGRES_USER: ${POSTGRES_USER:-juristid}/' \
               -e 's/"pg_isready -U juristid -d juristid"/"pg_isready -U ${POSTGRES_USER:-juristid} -d ${POSTGRES_DB:-juristid}"/' \
+              -e 's/^      POSTGRES_PASSWORD: ${JURISTID_DB_BOOTSTRAP_PASSWORD:-}$/      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}/' \
               deploy/unraid-main/compose.yml > "$interpolated"
           test "$(grep -c 'POSTGRES_USER:-juristid' "$interpolated")" = 2
-          unset POSTGRES_DB POSTGRES_USER
+          test "$(grep -c 'POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}' "$interpolated")" = 1
+          # Day to day neither variable is set: the bootstrap password is read
+          # only at a cluster's first initialisation (PR #792 review, P2-02).
+          unset POSTGRES_DB POSTGRES_USER POSTGRES_PASSWORD JURISTID_DB_BOOTSTRAP_PASSWORD
           now="$(docker compose -p juristid-main -f deploy/unraid-main/compose.yml config --hash db)"
           before="$(docker compose -p juristid-main -f "$interpolated" config --hash db)"
           rm -f "$interpolated"

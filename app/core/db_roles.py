@@ -110,6 +110,12 @@ class AppendOnly:
 # and point at the path that works (deploy/unraid-main/DATABASE-ROLE-CUTOVER.md,
 # «Administrative commands after the split»).
 
+#: The last line every role-SQL generator prints (database_roles --print-*,
+#: mcp_db_role / mcp_writer_db_role --print-sql). scripts/deploy/juristid-role-sql.sh
+#: runs a generated file only when it ends with this line, so an interrupted
+#: generator's prefix is never executed as if it were the whole (PR #792, P3-01).
+SQL_COMPLETE_MARKER = "-- juristid-sql: complete"
+
 AFTER_SPLIT_DOC = (
     "deploy/unraid-main/DATABASE-ROLE-CUTOVER.md, «Administrative commands after the split»"
 )
@@ -535,3 +541,215 @@ def runtime_grant_problems(cursor: Any, *, owner: str, runtime: str) -> list[str
             f"{', '.join(excess[:5])}{' …' if len(excess) > 5 else ''}"
         )
     return problems
+
+
+# -- who is connected, and is that the design (P2-01) -------------------------------
+#
+# Two kinds of process connect to the application's database, and the design
+# holds each to an exact identity, not merely to an absence of danger:
+#
+# * a **runtime** process (web, every worker, the nightly steps, the monitor):
+#   session_user = current_user = `juristid_app`, no SET ROLE, exactly the
+#   runtime's grants (`runtime_grant_problems`: none missing, none extra, a
+#   sequence's UPDATE included) and none of the dangers
+#   `runtime_privilege_problems` names;
+# * the **migration** process: the `migrate` service only, which compose marks
+#   with JURISTID_PROCESS_ROLE=migrate in its own `environment:` (an env file
+#   cannot override that key, and every application service sets its own):
+#   session_user = `juristid_migrator`, current_user = `juristid_owner` after
+#   the SET ROLE, the migrator and the owner in exactly their designed shape.
+#
+# POSTGRES_ASSUME_ROLE alone exempts nothing: a runtime process that has it is
+# a finding, not a migration.
+#
+# Before the cutover the application connects as the bootstrap superuser; that
+# is the known, owner-tracked state («pre-cutover»), reported as itself and not
+# as drift, so nothing alerts on it until the owner splits the roles.
+
+#: What `role_state` calls each situation (database_roles --status, the monitor).
+STATE_PRE_CUTOVER = "pre-cutover"
+STATE_SPLIT = "split"
+STATE_DRIFT = "drift"
+STATE_MIGRATION = "migration"
+STATE_MIGRATION_DRIFT = "migration-drift"
+
+MIGRATION_PROCESS_ROLE = "migrate"
+
+#: The roles of the design; none of them may ever be a superuser.
+DESIGNED_ROLES = frozenset({OWNER_ROLE, MIGRATOR_ROLE, RUNTIME_ROLE, BACKUP_ROLE})
+
+
+@dataclass(frozen=True)
+class RoleState:
+    state: str
+    session_user: str
+    current_user: str
+    problems: tuple[str, ...]
+
+    @property
+    def drifted(self) -> bool:
+        """Genuine drift: not the known pre-cutover state, not the designed shape."""
+        return self.state in (STATE_DRIFT, STATE_MIGRATION_DRIFT)
+
+
+def _identity(cursor: Any) -> tuple[str, str, bool, str]:
+    cursor.execute(
+        "SELECT session_user, current_user, "
+        "(SELECT rolsuper FROM pg_roles WHERE rolname = session_user), "
+        "pg_get_userbyid((SELECT datdba FROM pg_database WHERE datname = current_database()))"
+    )
+    session, current, superuser, db_owner = cursor.fetchone()
+    return str(session), str(current), bool(superuser), str(db_owner)
+
+
+_PRIVILEGED_ATTRIBUTES = (
+    ("rolsuper", "SUPERUSER"),
+    ("rolcreaterole", "CREATEROLE"),
+    ("rolcreatedb", "CREATEDB"),
+    ("rolbypassrls", "BYPASSRLS"),
+    ("rolreplication", "REPLICATION"),
+)
+
+
+def _role_row(cursor: Any, name: str) -> dict[str, Any] | None:
+    cursor.execute(
+        "SELECT rolcanlogin, rolsuper, rolcreaterole, rolcreatedb, rolbypassrls, "
+        "rolreplication, rolinherit, rolconnlimit FROM pg_roles WHERE rolname = %s",
+        [name],
+    )
+    row = cursor.fetchone()
+    if row is None:
+        return None
+    keys = (
+        "rolcanlogin",
+        "rolsuper",
+        "rolcreaterole",
+        "rolcreatedb",
+        "rolbypassrls",
+        "rolreplication",
+        "rolinherit",
+        "rolconnlimit",
+    )
+    return dict(zip(keys, row, strict=True))
+
+
+def _memberships(cursor: Any, name: str) -> list[tuple[str, bool, bool, bool]]:
+    """(parent, inherit, set, admin) for every role ``name`` is a member of (PostgreSQL 16+)."""
+    cursor.execute(
+        "SELECT g.rolname, m.inherit_option, m.set_option, m.admin_option "
+        "FROM pg_auth_members m JOIN pg_roles g ON g.oid = m.roleid "
+        "JOIN pg_roles u ON u.oid = m.member WHERE u.rolname = %s ORDER BY 1",
+        [name],
+    )
+    return [(str(p), bool(i), bool(s), bool(a)) for p, i, s, a in cursor.fetchall()]
+
+
+def _attribute_problems(name: str, row: dict[str, Any]) -> list[str]:
+    return [f"role {name} has {label}" for key, label in _PRIVILEGED_ATTRIBUTES if row[key]]
+
+
+def migration_shape_problems(
+    cursor: Any, *, migrator: str = MIGRATOR_ROLE, owner: str = OWNER_ROLE
+) -> list[str]:
+    """Why the migrator or the owner is not exactly its designed shape, or []."""
+    problems: list[str] = []
+    row = _role_row(cursor, migrator)
+    if row is None:
+        return [f"role {migrator} does not exist"]
+    problems += _attribute_problems(migrator, row)
+    if not row["rolcanlogin"]:
+        problems.append(f"role {migrator} cannot log in")
+    if row["rolinherit"]:
+        problems.append(f"role {migrator} is INHERIT (designed NOINHERIT)")
+    if row["rolconnlimit"] != MIGRATOR_CONNECTION_LIMIT:
+        problems.append(
+            f"role {migrator} has CONNECTION LIMIT {row['rolconnlimit']} "
+            f"(designed {MIGRATOR_CONNECTION_LIMIT})"
+        )
+    memberships = _memberships(cursor, migrator)
+    if memberships != [(owner, False, True, False)]:
+        shown = ", ".join(
+            f"{p} (inherit {'on' if i else 'off'}, set {'on' if s else 'off'}, "
+            f"admin {'on' if a else 'off'})"
+            for p, i, s, a in memberships
+        )
+        problems.append(
+            f"role {migrator}'s memberships are [{shown or 'none'}], designed exactly "
+            f"{owner} (inherit off, set on, admin off)"
+        )
+    owner_row = _role_row(cursor, owner)
+    if owner_row is None:
+        problems.append(f"role {owner} does not exist")
+    else:
+        problems += _attribute_problems(owner, owner_row)
+        if owner_row["rolcanlogin"]:
+            problems.append(f"role {owner} can log in (designed NOLOGIN)")
+        if _memberships(cursor, owner):
+            problems.append(f"role {owner} is a member of another role")
+    return problems
+
+
+def runtime_shape_problems(
+    cursor: Any, *, runtime: str = RUNTIME_ROLE, owner: str = OWNER_ROLE
+) -> list[str]:
+    """Why the connected runtime session is not exactly the designed runtime, or []."""
+    session, current, _superuser, _db_owner = _identity(cursor)
+    problems: list[str] = []
+    if session != runtime:
+        problems.append(f"the session logs in as {session}, designed {runtime}")
+    if current != session:
+        problems.append(
+            f"the session acts as {current} after SET ROLE; a runtime process assumes no role"
+        )
+    problems += runtime_privilege_problems(cursor)
+    row = _role_row(cursor, current)
+    if row is not None and current == runtime:
+        if row["rolinherit"]:
+            problems.append(f"role {runtime} is INHERIT (designed NOINHERIT)")
+        if row["rolconnlimit"] != RUNTIME_CONNECTION_LIMIT:
+            problems.append(
+                f"role {runtime} has CONNECTION LIMIT {row['rolconnlimit']} "
+                f"(designed {RUNTIME_CONNECTION_LIMIT})"
+            )
+    problems += runtime_grant_problems(cursor, owner=owner, runtime=current)
+    return problems
+
+
+def role_state(cursor: Any, *, process_role: str, assume_role: str) -> RoleState:
+    """Classify this process's connection (catalogue reads only).
+
+    ``process_role`` is JURISTID_PROCESS_ROLE; ``assume_role`` the configured
+    POSTGRES_ASSUME_ROLE (empty: none).
+    """
+    session, current, superuser, _db_owner = _identity(cursor)
+    if process_role == MIGRATION_PROCESS_ROLE:
+        problems: list[str] = []
+        if not assume_role:
+            problems.append(
+                "the migration process has no POSTGRES_ASSUME_ROLE: it would create objects "
+                "as its login, not as the owner"
+            )
+        if session != MIGRATOR_ROLE:
+            problems.append(f"the migration process logs in as {session}, designed {MIGRATOR_ROLE}")
+        if current != OWNER_ROLE:
+            problems.append(f"the migration process acts as {current}, designed {OWNER_ROLE}")
+        problems += migration_shape_problems(cursor)
+        state = STATE_MIGRATION_DRIFT if problems else STATE_MIGRATION
+        return RoleState(state, session, current, tuple(problems))
+    if assume_role:
+        # The migration exception is the migrate service's alone (compose marks it).
+        problems = [
+            f"a runtime process has POSTGRES_ASSUME_ROLE={assume_role}: only the migrate "
+            "service (JURISTID_PROCESS_ROLE=migrate) may SET ROLE"
+        ]
+        problems += runtime_shape_problems(cursor)
+        return RoleState(STATE_DRIFT, session, current, tuple(problems))
+    if superuser and session == current and session not in DESIGNED_ROLES:
+        # The bootstrap superuser: before the split, or after stage 1 and before
+        # stage 2 (the roles exist, web not yet switched). Known and owner-tracked
+        # (W059). A *designed* role that is a superuser is drift, below.
+        return RoleState(
+            STATE_PRE_CUTOVER, session, current, tuple(runtime_privilege_problems(cursor))
+        )
+    problems = runtime_shape_problems(cursor)
+    return RoleState(STATE_DRIFT if problems else STATE_SPLIT, session, current, tuple(problems))

@@ -3,10 +3,13 @@
 What changes on the host when the roles are split, held here without Docker:
 
 * `scripts/migrate-guard.sh`, the `migrate` service's entrypoint, refuses to run
-  anything unless the migrator's env file supplied POSTGRES_ASSUME_ROLE and a
-  login that is neither the runtime role, the bootstrap superuser nor the owner;
+  anything unless the process is the migrate service (JURISTID_PROCESS_ROLE=migrate),
+  the login is exactly juristid_migrator, POSTGRES_ASSUME_ROLE exactly
+  juristid_owner, and the database confirms that identity (`database_roles
+  --check`; the real-login half is tests/test_db_role_identity.py);
 * the release plan (`scripts/deploy/lib.sh` `deployment_plan`) is today's plan
-  until `juristid-migrate.env` exists, and the migrator's plan after;
+  while the database is the superuser's and no migrator file exists, the
+  migrator's plan when both say split, and a STOP when they disagree;
 * the administrative commands written for a superuser `web` (`mcp_db_role` and
   `mcp_writer_db_role --apply`) refuse by name on a non-superuser connection and
   refuse the runtime role as the grantor, instead of failing half-way;
@@ -48,8 +51,38 @@ needs_sh = pytest.mark.skipif(SH is None or BASH is None, reason="a POSIX shell 
 # -- the migrate service's guard -------------------------------------------------------
 
 
-def _guard(env: dict[str, str], *command: str) -> subprocess.CompletedProcess[str]:
-    clean = {key: value for key, value in os.environ.items() if not key.startswith("POSTGRES_")}
+MIGRATION_ENV = {
+    "JURISTID_PROCESS_ROLE": "migrate",
+    "POSTGRES_USER": "juristid_migrator",
+    "POSTGRES_ASSUME_ROLE": "juristid_owner",
+}
+
+
+def _fake_python(tmp_path: Path, *, exit_code: int) -> str:
+    """A `python` that stands in for `manage.py database_roles --check`: the guard's
+    own logic is tested here, the database's answer in tests/test_db_role_identity.py."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    fake = bin_dir / "python"
+    fake.write_text(
+        f'#!/bin/sh\necho "CHECKED $*"\necho "PROBLEM fake verdict" >&2\nexit {exit_code}\n',
+        encoding="utf-8",
+        newline="\n",
+    )
+    fake.chmod(0o755)
+    return bin_dir.as_posix()
+
+
+def _guard(
+    env: dict[str, str], *command: str, path: str | None = None
+) -> subprocess.CompletedProcess[str]:
+    clean = {
+        key: value
+        for key, value in os.environ.items()
+        if not key.startswith("POSTGRES_") and key != "JURISTID_PROCESS_ROLE"
+    }
+    if path:
+        clean["PATH"] = f"{path}{os.pathsep}{clean.get('PATH', '')}"
     return subprocess.run(  # noqa: S603 - the repository's own script, fixed arguments
         [SH, GUARD.as_posix(), *command],
         env={**clean, **env},
@@ -64,9 +97,13 @@ def _guard(env: dict[str, str], *command: str) -> subprocess.CompletedProcess[st
 @pytest.mark.parametrize(
     "env",
     [
-        {},
-        {"POSTGRES_USER": "juristid_migrator"},
-        {"POSTGRES_USER": "juristid_migrator", "POSTGRES_ASSUME_ROLE": ""},
+        {"JURISTID_PROCESS_ROLE": "migrate"},
+        {"JURISTID_PROCESS_ROLE": "migrate", "POSTGRES_USER": "juristid_migrator"},
+        {
+            "JURISTID_PROCESS_ROLE": "migrate",
+            "POSTGRES_USER": "juristid_migrator",
+            "POSTGRES_ASSUME_ROLE": "",
+        },
     ],
     ids=["nothing", "no-assume-role", "empty-assume-role"],
 )
@@ -79,27 +116,58 @@ def test_the_guard_refuses_without_the_migrators_env_file(env):
 
 
 @needs_sh
-@pytest.mark.parametrize("login", ["", "juristid", "juristid_app", "juristid_owner"])
-def test_the_guard_refuses_any_login_but_the_migrator(login):
+@pytest.mark.parametrize(
+    "login",
+    ["", "juristid", "juristid_app", "juristid_owner", "juristid_migrator2", "Juristid_migrator"],
+)
+def test_the_guard_accepts_the_migrator_login_by_exact_name_only(login, tmp_path):
     result = _guard(
-        {"POSTGRES_USER": login, "POSTGRES_ASSUME_ROLE": "juristid_owner"}, "echo", "RAN"
+        {**MIGRATION_ENV, "POSTGRES_USER": login},
+        "echo",
+        "RAN",
+        path=_fake_python(tmp_path, exit_code=0),
     )
     assert result.returncode == 2, result.stdout
-    assert "RAN" not in result.stdout
-    assert "must be the migrator login" in result.stderr
+    assert "RAN" not in result.stdout and "CHECKED" not in result.stdout
+    assert "POSTGRES_USER must be exactly juristid_migrator" in result.stderr
 
 
 @needs_sh
-def test_the_guard_runs_the_command_as_the_migrator_and_prints_no_value():
-    secret = secrets.token_urlsafe(16)
+@pytest.mark.parametrize("assume", ["juristid", "juristid_app", "juristid_owner2", "postgres"])
+def test_the_guard_accepts_the_owner_by_exact_name_only(assume, tmp_path):
     result = _guard(
-        {
-            "POSTGRES_USER": "juristid_migrator",
-            "POSTGRES_PASSWORD": secret,
-            "POSTGRES_ASSUME_ROLE": "juristid_owner",
-        },
+        {**MIGRATION_ENV, "POSTGRES_ASSUME_ROLE": assume},
         "echo",
         "RAN",
+        path=_fake_python(tmp_path, exit_code=0),
+    )
+    assert result.returncode == 2
+    assert "POSTGRES_ASSUME_ROLE must be exactly juristid_owner" in result.stderr
+
+
+@needs_sh
+@pytest.mark.parametrize("process_role", ["", "web", "worker", "mcp", "migrate "])
+def test_the_guard_belongs_to_the_migrate_service_only(process_role, tmp_path):
+    """Negative control 7: an unauthorised process cannot use the migration path."""
+    result = _guard(
+        {**MIGRATION_ENV, "JURISTID_PROCESS_ROLE": process_role},
+        "echo",
+        "RAN",
+        path=_fake_python(tmp_path, exit_code=0),
+    )
+    assert result.returncode == 2
+    assert "RAN" not in result.stdout
+    assert "JURISTID_PROCESS_ROLE is not 'migrate'" in result.stderr
+
+
+@needs_sh
+def test_the_guard_runs_the_command_only_after_the_database_confirms(tmp_path):
+    secret = secrets.token_urlsafe(16)
+    result = _guard(
+        {**MIGRATION_ENV, "POSTGRES_PASSWORD": secret},
+        "echo",
+        "RAN",
+        path=_fake_python(tmp_path, exit_code=0),
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "RAN"
@@ -107,10 +175,18 @@ def test_the_guard_runs_the_command_as_the_migrator_and_prints_no_value():
 
 
 @needs_sh
-def test_the_guard_refuses_an_empty_command():
-    result = _guard(
-        {"POSTGRES_USER": "juristid_migrator", "POSTGRES_ASSUME_ROLE": "juristid_owner"}
-    )
+def test_the_guard_stops_when_the_database_does_not_confirm(tmp_path):
+    result = _guard(MIGRATION_ENV, "echo", "RAN", path=_fake_python(tmp_path, exit_code=1))
+    assert result.returncode == 2
+    assert "RAN" not in result.stdout
+    assert "CHECKED manage.py database_roles --check" in result.stderr
+    assert "  PROBLEM fake verdict" in result.stderr
+    assert "does not confirm the designed migration identity" in result.stderr
+
+
+@needs_sh
+def test_the_guard_refuses_an_empty_command(tmp_path):
+    result = _guard(MIGRATION_ENV, path=_fake_python(tmp_path, exit_code=0))
     assert result.returncode == 2
     assert "nothing to run" in result.stderr
 
@@ -171,11 +247,66 @@ def test_after_the_split_the_migrator_migrates_and_reasserts_the_runtime_grants(
 
 
 @needs_sh
-def test_the_switch_is_the_migrators_env_file(tmp_path):
-    lib = LIB.as_posix()
-    assert _bash(f'. "{lib}"; migrate_env_state "{tmp_path.as_posix()}"').strip() == "single"
-    (tmp_path / "juristid-migrate.env").write_text("POSTGRES_USER=x\n", encoding="utf-8")
-    assert _bash(f'. "{lib}"; migrate_env_state "{tmp_path.as_posix()}"').strip() == "split"
+@pytest.mark.parametrize(
+    ("owner", "env", "expected"),
+    [
+        ("juristid", None, "single"),
+        (
+            "juristid_owner",
+            "POSTGRES_USER=juristid_migrator\nPOSTGRES_PASSWORD=x\nPOSTGRES_ASSUME_ROLE=juristid_owner\n",
+            "split",
+        ),
+        ("juristid_owner", None, "inconsistent:the database is owned by juristid_owner"),
+        (
+            "juristid",
+            "POSTGRES_USER=juristid_migrator\nPOSTGRES_PASSWORD=x\nPOSTGRES_ASSUME_ROLE=juristid_owner\n",
+            "inconsistent:juristid-migrate.env exists but the database is still owned by juristid",
+        ),
+        (
+            "juristid_owner",
+            "POSTGRES_USER=juristid_migrator\nPOSTGRES_PASSWORD=x\n",
+            "inconsistent:juristid-migrate.env is incomplete",
+        ),
+        (
+            "juristid_owner",
+            "POSTGRES_USER=juristid_app\nPOSTGRES_PASSWORD=x\nPOSTGRES_ASSUME_ROLE=juristid_owner\n",
+            "inconsistent:juristid-migrate.env is incomplete",
+        ),
+        (
+            "juristid_owner",
+            "POSTGRES_USER=juristid_migrator\nPOSTGRES_PASSWORD=\nPOSTGRES_ASSUME_ROLE=juristid_owner\n",
+            "inconsistent:juristid-migrate.env is incomplete",
+        ),
+        ("", None, "inconsistent:the database owner could not be read"),
+        ("postgres", None, "inconsistent:the database owner could not be read"),
+    ],
+    ids=[
+        "stage-0",
+        "split",
+        "owner-without-file",
+        "stale-file",
+        "no-assume-role",
+        "wrong-login",
+        "empty-password",
+        "owner-unreadable",
+        "foreign-owner",
+    ],
+)
+def test_the_cutover_state_needs_the_database_and_the_file_to_agree(tmp_path, owner, env, expected):
+    """P2-03: the file's presence alone never decides the migration path."""
+    if env is not None:
+        (tmp_path / "juristid-migrate.env").write_text(env, encoding="utf-8", newline="\n")
+    out = _bash(f'. "{LIB.as_posix()}"; db_role_cutover_state "{tmp_path.as_posix()}" "{owner}"')
+    assert out.strip().startswith(expected), out
+    assert "=x" not in out
+
+
+@needs_sh
+def test_an_inconsistent_state_plans_no_migration_at_all():
+    lines = _plan("absent", "absent", "inconsistent:the database owner could not be read")
+    stops = [line for line in lines if line.startswith("# STOP: no migration path is safe here")]
+    assert stops, lines
+    assert not any(line.endswith("manage.py migrate") for line in _commands(lines))
 
 
 def test_the_preflight_passes_the_state_and_checks_names_only() -> None:
@@ -183,7 +314,11 @@ def test_the_preflight_passes_the_state_and_checks_names_only() -> None:
         encoding="utf-8"
     )
     assert '"$migrate_state"' in preflight
-    assert "migrate_env_state" in preflight
+    assert "db_role_cutover_state" in preflight
+    assert "database_owner_now" in preflight
+    # The process marker and the bootstrap password never belong in the runtime file.
+    for key in ("JURISTID_PROCESS_ROLE", "POSTGRES_ASSUME_ROLE", "JURISTID_DB_BOOTSTRAP_PASSWORD"):
+        assert key in preflight
     # Names, never values: the check is a grep for KEY=.+, nothing is sourced or echoed.
     assert 'source "$migrate_env"' not in preflight and '. "$migrate_env"' not in preflight
     for key in ("POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_ASSUME_ROLE"):
@@ -210,11 +345,32 @@ def test_the_migrator_template_names_the_migrator_and_the_owner():
     assert set(keys) == {"POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_ASSUME_ROLE"}
 
 
-def test_the_db_init_template_holds_the_superusers_password_only():
-    """No user name: the first-boot guard is compose.yml's literal `juristid`, not a file."""
+def test_the_db_init_template_holds_the_bootstrap_only_password():
+    """P2-02: a key no other file names, so the runtime's juristid.env cannot initialise a
+    cluster; no user name: the first-boot guard is compose.yml's literal `juristid`."""
     keys = _keys(DEPLOY / "juristid-db-init.env.example")
-    assert set(keys) == {"POSTGRES_PASSWORD"}
-    assert keys["POSTGRES_PASSWORD"].startswith("<")
+    assert set(keys) == {"JURISTID_DB_BOOTSTRAP_PASSWORD"}
+    assert keys["JURISTID_DB_BOOTSTRAP_PASSWORD"].startswith("<")
+    for other in (".env.example", "juristid-migrate.env.example"):
+        assert "JURISTID_DB_BOOTSTRAP_PASSWORD" not in _keys(DEPLOY / other)
+
+
+def test_db_takes_its_password_from_the_bootstrap_only_variable():
+    import yaml
+
+    compose = yaml.safe_load((DEPLOY / "compose.yml").read_text(encoding="utf-8"))
+    db = compose["services"]["db"]
+    assert db["environment"]["POSTGRES_PASSWORD"] == "${JURISTID_DB_BOOTSTRAP_PASSWORD:-}"  # noqa: S105
+    assert "env_file" not in db
+    roles = {
+        name: (service.get("environment") or {}).get("JURISTID_PROCESS_ROLE")
+        for name, service in compose["services"].items()
+        if "juristid-main-web" in str(service.get("image", ""))
+    }
+    assert roles["web"] == "web"
+    assert roles["migrate"] == "migrate"
+    for worker in ("intake-reader", "searchindex", "intake-sweeper", "notifications"):
+        assert roles[worker] == "worker", worker
 
 
 # -- administrative commands after the split ---------------------------------------------

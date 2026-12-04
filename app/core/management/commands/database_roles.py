@@ -3,7 +3,8 @@
     manage.py database_roles --print-bootstrap-sql [--previous-owner juristid] [--passwords-stdin]
     manage.py database_roles --apply-runtime-grants      # as the migrator (POSTGRES_ASSUME_ROLE)
     manage.py database_roles --print-runtime-grants
-    manage.py database_roles --check                     # as the runtime role
+    manage.py database_roles --check                     # as the runtime role, or in migrate
+    manage.py database_roles --status                    # the monitor: exit 1 on drift only
     manage.py database_roles --print-rollback-sql --previous-owner juristid
 
 * **--print-bootstrap-sql** prints what a *superuser* runs: the owner,
@@ -22,8 +23,13 @@
   by the owner (a GRANT on it would only have warned) or the runtime lacks
   its privileges somewhere. Append-only tables keep UPDATE/DELETE: their
   triggers refuse the rows (app/core/db_roles.py).
-* **--check** lists what is wrong with the connected role as a runtime role
-  and exits 1 if anything is. It reads the catalogue only.
+* **--check** classifies this process's connection (`db_roles.role_state`):
+  a runtime process must be exactly `juristid_app` with exactly its grants, the
+  `migrate` service (JURISTID_PROCESS_ROLE=migrate) exactly
+  `juristid_migrator` acting as `juristid_owner`. It exits 1 unless it is, the
+  known pre-cutover superuser included. It reads the catalogue only.
+* **--status** prints the same and exits 1 only on drift: the pre-cutover
+  superuser is the known, owner-tracked state, not an alert (the monitor).
 """
 
 from __future__ import annotations
@@ -51,6 +57,7 @@ class Command(BaseCommand):
         mode.add_argument("--print-rollback-sql", action="store_true")
         mode.add_argument("--apply-runtime-grants", action="store_true")
         mode.add_argument("--check", action="store_true")
+        mode.add_argument("--status", action="store_true")
         parser.add_argument("--previous-owner", default="")
         parser.add_argument("--passwords-stdin", action="store_true")
         parser.add_argument("--owner", default=db_roles.OWNER_ROLE)
@@ -81,6 +88,7 @@ class Command(BaseCommand):
                 **names,
             ):
                 self.stdout.write(f"{statement};")
+            self.stdout.write(db_roles.SQL_COMPLETE_MARKER)
             return
         if options["passwords_stdin"]:
             raise CommandError("--passwords-stdin goes with --print-bootstrap-sql only.")
@@ -94,24 +102,51 @@ class Command(BaseCommand):
                 runtime=names["runtime"],
             ):
                 self.stdout.write(f"{statement};")
+            self.stdout.write(db_roles.SQL_COMPLETE_MARKER)
             return
 
-        if options["check"]:
+        if options["check"] or options["status"]:
+            assume = str(connection.settings_dict.get("OPTIONS", {}).get("assume_role") or "")
+            process = (getattr(settings, "JURISTID_PROCESS_ROLE", "") or "").strip().lower()
             with connection.cursor() as cursor:
-                problems = db_roles.runtime_privilege_problems(cursor)
-                cursor.execute("SELECT current_user")
-                (who,) = cursor.fetchone()
-            for problem in problems:
+                state = db_roles.role_state(cursor, process_role=process, assume_role=assume)
+            self.stdout.write(
+                f"STATE {state.state} login={state.session_user} acting={state.current_user} "
+                f"process={process or 'web'}"
+            )
+            for problem in state.problems:
                 self.stdout.write(f"PROBLEM {problem}")
-            if problems:
-                raise CommandError(f"{len(problems)} problem(s) with runtime role {who}.")
-            self.stdout.write(f"OK role {who} is a least-privilege runtime role.")
+            if options["status"]:
+                # The monitor's question: is this drift? The known pre-cutover state
+                # (the bootstrap superuser, owner-tracked) is not an alert.
+                if state.drifted:
+                    raise CommandError(
+                        f"database-role drift: {len(state.problems)} problem(s) "
+                        f"(login {state.session_user}, acting as {state.current_user})."
+                    )
+                return
+            if state.state == db_roles.STATE_MIGRATION:
+                self.stdout.write(
+                    f"OK the migration process logs in as {state.session_user} and acts as "
+                    f"{state.current_user}, both in their designed shape."
+                )
+                return
+            if state.state != db_roles.STATE_SPLIT:
+                raise CommandError(
+                    f"{len(state.problems)} problem(s) with runtime role {state.current_user} "
+                    f"({state.state})."
+                )
+            self.stdout.write(
+                f"OK role {state.current_user} is a least-privilege runtime role "
+                "with exactly its grants."
+            )
             return
 
         statements = db_roles.runtime_grants_sql(owner=names["owner"], runtime=names["runtime"])
         if options["print_runtime_grants"]:
             for statement in statements:
                 self.stdout.write(f"{statement};")
+            self.stdout.write(db_roles.SQL_COMPLETE_MARKER)
             return
         try:
             with transaction.atomic(), connection.cursor() as cursor:

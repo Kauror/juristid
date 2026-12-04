@@ -102,8 +102,8 @@ class Command(BaseCommand):
         if options["print_sql"]:
             # With --password-stdin (after the database-role cutover, when `web` can no
             # longer --apply), the password is printed only as its SCRAM-SHA-256
-            # verifier, like `database_roles --print-bootstrap-sql --passwords-stdin`:
-            # piped straight into psql as the superuser, never into a file.
+            # verifier, like `database_roles --print-bootstrap-sql --passwords-stdin`.
+            # The last line is the completion marker juristid-role-sql.sh requires.
             password = self._password(options)
             verifier = db_role.scram_verifier(password) if password is not None else None
             for statement in db_role.role_sql(
@@ -121,6 +121,7 @@ class Command(BaseCommand):
                 "`--print-sql --password-stdin` after the database-role cutover), "
                 "never printed here."
             )
+            self.stdout.write(db_roles.SQL_COMPLETE_MARKER)
             return
 
         with connection.cursor() as cursor:
