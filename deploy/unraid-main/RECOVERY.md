@@ -999,6 +999,18 @@ that starts `db` without `--env-file` recreates it once with the password
 empty, which is the day-to-day shape and harmless: the cluster already holds
 the password, and the data is on the bind mount.
 
+**After the database-role cutover** ([`DATABASE-ROLE-CUTOVER.md`](DATABASE-ROLE-CUTOVER.md),
+«Backup and restore after the split»): `juristid.env` names the runtime login
+`juristid_app` and holds *its* password, so the line above would give the new
+superuser the runtime's password. Initialise with
+`--env-file /mnt/user/appdata/juristid-main/config/juristid-db-init.env`
+instead (the superuser's password only). The superuser's name cannot go wrong
+either way: `compose.yml` writes it as the literal `juristid` (the first-boot
+guard). Then create the four application roles with `database_roles
+--print-bootstrap-sql --passwords-stdin` before the restore, as that section
+says, and run `database_roles --apply-runtime-grants` with the `migrate`
+service after it.
+
 **On a fresh cluster, create the AI-access roles first.** Roles belong to the
 cluster, not the database, so a dump does not bring them back — but a dump
 taken after AI access was set up grants to `juristid_mcp` (and, after Phase 2,
@@ -1016,7 +1028,11 @@ Their passwords are set after the restore, from the restored environment
 files, by `mcp_db_role` / `mcp_writer_db_role --apply --password-stdin`
 ([`docs/mcp/OPERATIONS.md`](../../docs/mcp/OPERATIONS.md)), and only if AI access
 is started again. A cluster that was kept (the database alone dropped and
-recreated) still has them.
+recreated) still has them. After the database-role cutover `web` can no
+longer `--apply` (it refuses by name): pipe `--print-sql --owner
+juristid_owner --password-stdin` into psql as the superuser instead
+([`DATABASE-ROLE-CUTOVER.md`](DATABASE-ROLE-CUTOVER.md), «Administrative
+commands after the split»).
 
 ```bash
 scripts/deploy/juristid-restore.sh --project juristid-main --compose-file deploy/unraid-main/compose.yml --set /mnt/user/backups/juristid-main/sets/20260822T190000Z --backup-root /mnt/user/backups/juristid-main --data-root /mnt/user/appdata/juristid-main

@@ -278,3 +278,39 @@ def test_apply_refusal_is_silent_for_a_superuser():
         if not cursor.fetchone()[0]:
             pytest.skip("the test database login is not a superuser here")
         assert db_roles.apply_refusal(cursor, command="mcp_db_role") is None
+
+
+@pytest.mark.parametrize("command", ["mcp_db_role", "mcp_writer_db_role"])
+def test_print_sql_with_a_password_prints_only_its_verifier(command):
+    """After the split the MCP passwords are set through psql: never in clear text."""
+    password = secrets.token_urlsafe(24)
+    out = io.StringIO()
+    call_command(
+        command,
+        "--print-sql",
+        "--owner",
+        db_roles.OWNER_ROLE,
+        "--password-stdin",
+        stdout=out,
+        stdin=io.StringIO(password + "\n"),
+    )
+    printed = out.getvalue()
+    assert password not in printed
+    assert "SCRAM-SHA-256$" in printed
+    assert "only as its SCRAM-SHA-256 verifier" in printed
+
+
+@pytest.mark.parametrize("command", ["mcp_db_role", "mcp_writer_db_role"])
+@pytest.mark.parametrize("bad", ["short", "replace-me-with-something-long"])
+def test_print_sql_refuses_a_short_or_placeholder_password(command, bad):
+    """--print-sql used to refuse any password; it now takes one, under the --apply rules."""
+    with pytest.raises(CommandError, match="Nothing was changed"):
+        call_command(
+            command,
+            "--print-sql",
+            "--owner",
+            db_roles.OWNER_ROLE,
+            "--password-stdin",
+            stdout=io.StringIO(),
+            stdin=io.StringIO(bad + "\n"),
+        )

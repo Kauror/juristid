@@ -530,7 +530,6 @@ def test_print_sql_changes_nothing_and_names_no_password():
 @pytest.mark.parametrize(
     "args",
     [
-        ["--print-sql", "--password-stdin"],
         ["--print-sql", "--role", "Bad-Name"],
         ["--print-sql", "--role", "juristid_mcp"],
         ["--print-sql", "--role", "juristid", "--owner", "juristid"],

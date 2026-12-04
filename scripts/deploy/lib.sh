@@ -347,17 +347,7 @@ juristid_compose() {
 deployment_plan() {
   local project="$1" compose_file="$2" repo="$3" target="$4" mcp_state="${5:-absent}"
   local writer_state="${6:-absent}" migrate_state="${7:-single}"
-  local tag="${target:0:12}" migrate_lines
-  case "$migrate_state" in
-    split)
-      migrate_lines="  # Database roles are split (juristid-migrate.env): the migrator migrates, never web.
-  docker compose -p $project -f $compose_file run --rm migrate python manage.py migrate
-  docker compose -p $project -f $compose_file run --rm migrate python manage.py database_roles --apply-runtime-grants"
-      ;;
-    *)
-      migrate_lines="  docker compose -p $project -f $compose_file run --rm web python manage.py migrate"
-      ;;
-  esac
+  local tag="${target:0:12}"
 
   # One command per line. A printed backslash continuation is consumed by the
   # heredoc itself rather than reaching the terminal, so it produced a joined
@@ -376,7 +366,22 @@ deployment_plan() {
   # the same run --rm shape, for the same reason — the new release's check,
   # against the schema it has not migrated yet. Stop on a finding.
   scripts/deploy/juristid-backup.sh --project $project --compose-file $compose_file ...
-$migrate_lines
+PLAN
+  case "$migrate_state" in
+    split)
+      cat <<PLAN
+  # Database roles are split (juristid-migrate.env): the migrator migrates, never web.
+  docker compose -p $project -f $compose_file run --rm migrate python manage.py migrate
+  docker compose -p $project -f $compose_file run --rm migrate python manage.py database_roles --apply-runtime-grants
+PLAN
+      ;;
+    *)
+      cat <<PLAN
+  docker compose -p $project -f $compose_file run --rm web python manage.py migrate
+PLAN
+      ;;
+  esac
+  cat <<PLAN
   docker compose -p $project -f $compose_file up -d --no-build
 PLAN
   case "$mcp_state" in

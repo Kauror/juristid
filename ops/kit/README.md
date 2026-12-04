@@ -81,7 +81,7 @@ That gives SELECT on the public tables except the 13 withheld ones, no privilege
 - Once the session default is off, the verifier can create TEMP tables (TEMPORARY stays with PUBLIC, as `app/mcp_server/db_role.py` explains) and large objects (`lo_create`). Neither touches business data.
 - Checks that read a withheld table (e.g. a persona resolved from `accounts_user`) cannot run as the verifier. They stay on the session-read-only path, or must be rewritten to read `accounts_user_mcp`.
 
-**Activation is the owner's decision.** Creating `juristid_verify` in production belongs in the DB-role cutover window of `DATABASE-ROLE-HARDENING-PLAN.md`, together with the application role changes. This PR creates no role anywhere but the test database.
+**Activation is the owner's decision.** Creating `juristid_verify` in production belongs in the DB-role cutover window, together with the application role changes: [`deploy/unraid-main/DATABASE-ROLE-CUTOVER.md`](../../deploy/unraid-main/DATABASE-ROLE-CUTOVER.md) stage 1 step 5 creates it with `--owner juristid_owner` (after the split `web` cannot `--apply`), and its rollback re-asserts it. The role prototype (`devtools/db_roles_prototype.sh`, step V) rehearses both. Nothing creates it in production by itself.
 
 ## Deferred
 

@@ -108,15 +108,27 @@ class Command(BaseCommand):
             raise CommandError("--statement-timeout-seconds must be at least 1.")
 
         if options["print_sql"]:
-            if options["password_stdin"] or options["password_env"]:
-                raise CommandError("--print-sql never takes a password; --apply sets it.")
+            # With --password-stdin (after the database-role cutover, when `web` can no
+            # longer --apply), the password is printed only as its SCRAM-SHA-256
+            # verifier, piped straight into psql as the superuser, never into a file.
+            password = self._password(options)
+            verifier = db_role.scram_verifier(password) if password is not None else None
             for statement in db_role.role_sql(
-                role=role, owner=owner, database=database, statement_timeout_seconds=timeout
+                role=role,
+                owner=owner,
+                database=database,
+                password_verifier=verifier,
+                statement_timeout_seconds=timeout,
             ):
                 self.stdout.write(f"{statement};")
             self.stdout.write(
-                "-- --apply grants only the allow-listed tables that exist; the password is "
-                "set by `mcp_writer_db_role --apply --password-stdin`, never printed here."
+                "-- --apply grants only the allow-listed tables that exist; "
+                + (
+                    "the password is above only as its SCRAM-SHA-256 verifier."
+                    if verifier
+                    else "the password is set by `mcp_writer_db_role --apply --password-stdin` "
+                    "(or `--print-sql --password-stdin` after the cutover), never printed here."
+                )
             )
             return
 

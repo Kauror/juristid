@@ -1641,6 +1641,15 @@ that step 6 read the plan from.
 docker compose -p juristid-main -f deploy/unraid-main/compose.yml run --rm web python manage.py migrate
 ```
 
+**Once the database roles are split** (`config/juristid-migrate.env` exists;
+[`DATABASE-ROLE-CUTOVER.md`](DATABASE-ROLE-CUTOVER.md)) `web` can no longer
+migrate («must be owner»), and the preflight prints these two lines instead:
+the migration as the migrator, then the runtime's grants re-asserted so a table
+the release added is reachable before `up` starts anything on it: `run --rm
+migrate python manage.py migrate`, then `run --rm migrate python manage.py
+database_roles --apply-runtime-grants` (copy them from the preflight's printed
+plan, which is `scripts/deploy/lib.sh` `deployment_plan`).
+
 Before replacing anything, ask Compose what the replacement would do. Read-only:
 
 ```bash

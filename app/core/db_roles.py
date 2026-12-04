@@ -143,8 +143,9 @@ def apply_refusal(cursor: Any, *, command: str) -> str | None:
         f"{command} --apply creates or narrows a role and sets temp_file_limit, which only a "
         f"superuser can do; this connection is {row[0]}, not a superuser. After the "
         f"database-role cutover web connects as {RUNTIME_ROLE}: pipe `{command} --print-sql "
-        f"--owner {OWNER_ROLE}` into psql as the bootstrap superuser over the db container's "
-        f"local socket, and set a password with psql's \password ({AFTER_SPLIT_DOC}). "
+        f"--owner {OWNER_ROLE} [--password-stdin]` into psql as the bootstrap superuser over "
+        "the db container's local socket (with --password-stdin the password is printed only "
+        f"as its SCRAM-SHA-256 verifier; psql's \\password works too) ({AFTER_SPLIT_DOC}). "
         "Nothing was changed."
     )
 
