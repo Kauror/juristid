@@ -331,11 +331,33 @@ juristid_compose() {
 #            starts it, and AI access somebody stopped stays stopped;
 #   absent   (the default) nothing: AI access is not set up here.
 #
+# The seventh argument is the database-role cutover's (deploy/unraid-main/
+# DATABASE-ROLE-CUTOVER.md), what `migrate_env_state` found:
+#
+#   single   (the default) today's plan: `run --rm web … migrate`, as the one
+#            login `juristid.env` names. Stage 0 of the cutover changes nothing.
+#   split    `juristid-migrate.env` is on the host, so the runtime login can no
+#            longer migrate: the plan migrates with `run --rm migrate …` (the
+#            migrator login, SET ROLE juristid_owner, refused by
+#            migrate-guard.sh without it) and then re-asserts the runtime grants,
+#            so a table the release added is reachable by `juristid_app` before
+#            `up` starts anything on it.
+#
 # Printed, never run. This function emits text; the operator runs it.
 deployment_plan() {
   local project="$1" compose_file="$2" repo="$3" target="$4" mcp_state="${5:-absent}"
-  local writer_state="${6:-absent}"
-  local tag="${target:0:12}"
+  local writer_state="${6:-absent}" migrate_state="${7:-single}"
+  local tag="${target:0:12}" migrate_lines
+  case "$migrate_state" in
+    split)
+      migrate_lines="  # Database roles are split (juristid-migrate.env): the migrator migrates, never web.
+  docker compose -p $project -f $compose_file run --rm migrate python manage.py migrate
+  docker compose -p $project -f $compose_file run --rm migrate python manage.py database_roles --apply-runtime-grants"
+      ;;
+    *)
+      migrate_lines="  docker compose -p $project -f $compose_file run --rm web python manage.py migrate"
+      ;;
+  esac
 
   # One command per line. A printed backslash continuation is consumed by the
   # heredoc itself rather than reaching the terminal, so it produced a joined
@@ -354,7 +376,7 @@ deployment_plan() {
   # the same run --rm shape, for the same reason — the new release's check,
   # against the schema it has not migrated yet. Stop on a finding.
   scripts/deploy/juristid-backup.sh --project $project --compose-file $compose_file ...
-  docker compose -p $project -f $compose_file run --rm web python manage.py migrate
+$migrate_lines
   docker compose -p $project -f $compose_file up -d --no-build
 PLAN
   case "$mcp_state" in
@@ -398,6 +420,19 @@ PLAN
   docker compose -p $project -f $compose_file exec -T web python manage.py deployment_readiness
   curl -s https://juristid.orgusaar.ee/healthz   # revision must equal $target
 PLAN
+}
+
+# What `deployment_plan` is told about the database roles: `split` when the
+# migrator's env file is in the config directory, `single` otherwise. The file's
+# presence is the switch (stage 1 of deploy/unraid-main/DATABASE-ROLE-CUTOVER.md
+# creates it); nothing of its content is read or printed here.
+migrate_env_state() {
+  local config_dir="$1"
+  if [ -f "$config_dir/juristid-migrate.env" ]; then
+    echo split
+  else
+    echo single
+  fi
 }
 
 # What `deployment_plan` is told about AI access: running, stopped or absent.

@@ -1135,6 +1135,22 @@ def check_mcp_writer_database_role(app_configs: Any = None, **kwargs: Any) -> li
     ]
 
 
+def _w059(msg: str, hint: str | None = None) -> Error | Warning:
+    """juristid.W059, or juristid.E059 once the cutover is enforced.
+
+    A warning until stage 4 of the database-role cutover
+    (deploy/unraid-main/DATABASE-ROLE-CUTOVER.md): JURISTID_DB_ROLE_ENFORCE=1 in
+    juristid.env then makes it an error, so `web` (whose start runs
+    `check --database default`, scripts/serve-after-checks.sh) refuses to serve
+    as anything but a least-privilege runtime role, and `migrate` refuses a
+    privileged migration login. An authorised migration process (a login that
+    holds nothing of its own and SET ROLEs to the owner) is never refused.
+    """
+    if getattr(settings, "JURISTID_DB_ROLE_ENFORCE", False):
+        return Error(msg, hint=hint, id="juristid.E059")
+    return Warning(msg, hint=hint, id="juristid.W059")
+
+
 def _migration_login_problems(connection: Any) -> list[Error | Warning]:
     """W059 for a process that SET ROLEs at connect: the login itself is not privileged."""
     try:
@@ -1146,20 +1162,18 @@ def _migration_login_problems(connection: Any) -> list[Error | Warning]:
             login, privileged = cursor.fetchone()
     except Exception as error:  # pragma: no cover - the database is down
         return [
-            Warning(
+            _w059(
                 f"The migration login could not be read ({type(error).__name__}).",
-                id="juristid.W059",
             )
         ]
     if not privileged:
         return []
     return [
-        Warning(
+        _w059(
             f"The migration process logs in to PostgreSQL as role {login}, which holds "
             "SUPERUSER, CREATEROLE, BYPASSRLS or REPLICATION; it should hold nothing "
             "but its SET ROLE membership of the owner.",
             hint="See app/core/db_roles.py (juristid_migrator).",
-            id="juristid.W059",
         )
     ]
 
@@ -1208,9 +1222,8 @@ def check_application_database_role(
             problems = runtime_privilege_problems(cursor)
     except Exception as error:  # pragma: no cover - the database is down: W059 cannot tell
         return [
-            Warning(
+            _w059(
                 f"The application's database role could not be read ({type(error).__name__}).",
-                id="juristid.W059",
             )
         ]
     if not problems:
@@ -1219,7 +1232,7 @@ def check_application_database_role(
     # merely *owns* the tables — what the old hint led to — can still ALTER,
     # DROP and DISABLE TRIGGER, so ownership and DDL privileges count too.
     return [
-        Warning(
+        _w059(
             f"The application is connected to PostgreSQL as role {name}, which is not a "
             "least-privilege runtime role: "
             + "; ".join(problems)
@@ -1235,6 +1248,5 @@ def check_application_database_role(
                 "(juristid_app) with DML only; point POSTGRES_USER and POSTGRES_PASSWORD "
                 "in juristid.env at the runtime login (deploy/unraid-main/README.md)."
             ),
-            id="juristid.W059",
         )
     ]

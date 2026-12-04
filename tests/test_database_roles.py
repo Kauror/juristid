@@ -325,3 +325,134 @@ def test_w059_judges_the_migration_process_by_its_login_not_the_owner(settings) 
         assert "migration process" in warnings[0].msg
     else:
         assert warnings == []
+
+
+# -- C3: the migration ledger is read-only, and the grant check is exact ------------------
+
+
+def test_the_runtime_reads_the_migration_ledger_but_cannot_write_it(runtime_role: str) -> None:
+    """A runtime that could write django_migrations could mark a migration applied or not."""
+    with pytest.raises(_Allowed):
+        _as(runtime_role, "SELECT count(*) FROM django_migrations")
+    for sql in (
+        "INSERT INTO django_migrations (app, name, applied) VALUES ('x', 'y', now())",
+        "UPDATE django_migrations SET name = name WHERE false",
+        "DELETE FROM django_migrations WHERE false",
+    ):
+        _refused(runtime_role, sql, "permission denied")
+
+
+def _owns_every_public_relation() -> str | None:
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT current_user")
+        (me,) = cursor.fetchone()
+        cursor.execute(
+            "SELECT bool_and(pg_get_userbyid(c.relowner) = current_user) FROM pg_class c "
+            "LEFT JOIN pg_depend d ON d.objid = c.oid AND d.deptype = 'e' "
+            "WHERE c.relnamespace = 'public'::regnamespace "
+            "AND c.relkind IN ('r','p','v','m','S') AND d.objid IS NULL"
+        )
+        return me if cursor.fetchone()[0] else None
+
+
+def test_the_grants_pass_their_own_exact_verification(runtime_role: str) -> None:
+    owner = _owns_every_public_relation()
+    if owner is None:
+        pytest.skip("connected as a role that owns nothing (the role-split suite run)")
+    with connection.cursor() as cursor:
+        assert db_roles.runtime_grant_problems(cursor, owner=owner, runtime=runtime_role) == []
+
+
+def test_the_grant_verification_is_exact_not_any(runtime_role: str) -> None:
+    """The old check passed a table on ANY one of the four privileges; one missing is a gap.
+
+    And one privilege too many (TRUNCATE, a writable ledger) is reported as well.
+    """
+    owner = _owns_every_public_relation()
+    if owner is None:
+        pytest.skip("connected as a role that owns nothing (the role-split suite run)")
+    with connection.cursor() as cursor:
+        cursor.execute(f'REVOKE DELETE ON matters_matter FROM "{runtime_role}"')
+        cursor.execute(f'GRANT TRUNCATE ON matters_entry TO "{runtime_role}"')
+        cursor.execute(f'GRANT INSERT ON django_migrations TO "{runtime_role}"')
+        problems = db_roles.runtime_grant_problems(cursor, owner=owner, runtime=runtime_role)
+    joined = " | ".join(problems)
+    assert "matters_matter (DELETE)" in joined, problems
+    assert "matters_entry (TRUNCATE)" in joined, problems
+    assert "django_migrations (INSERT)" in joined, problems
+    assert any("holds more than its privileges" in problem for problem in problems)
+
+
+def test_a_writable_ledger_fails_the_runtime_check(runtime_role: str) -> None:
+    with connection.cursor() as cursor:
+        cursor.execute(f'GRANT INSERT ON django_migrations TO "{runtime_role}"')
+    with transaction.atomic(), connection.cursor() as cursor:
+        cursor.execute(f'SET ROLE "{runtime_role}"')
+        problems = db_roles.runtime_privilege_problems(cursor)
+        cursor.execute("RESET ROLE")
+    assert any("may write django_migrations" in problem for problem in problems), problems
+
+
+def test_the_expected_privileges_are_the_declared_ones() -> None:
+    assert db_roles.expected_runtime_privileges("matters_matter", "r") == frozenset(
+        db_roles.RUNTIME_TABLE_PRIVILEGES
+    )
+    assert db_roles.expected_runtime_privileges("django_migrations", "r") == {"SELECT"}
+    assert db_roles.expected_runtime_privileges("any_seq", "S") == frozenset(
+        db_roles.RUNTIME_SEQUENCE_PRIVILEGES
+    )
+
+
+# -- C3: the startup privilege check, report then enforce ---------------------------------
+
+
+def _w059_for(settings, *, enforce: bool, assume_role: str = "") -> list:
+    from app.core.checks import check_application_database_role
+
+    settings.REAL_DATA_ALLOWED = True
+    settings.JURISTID_PROCESS_ROLE = ""
+    settings.JURISTID_DB_ROLE_ENFORCE = enforce
+    options = connection.settings_dict.setdefault("OPTIONS", {})
+    if assume_role:
+        options["assume_role"] = assume_role
+    try:
+        return check_application_database_role(databases=["default"])
+    finally:
+        options.pop("assume_role", None)
+
+
+def test_the_startup_check_reports_until_enforced_then_refuses(settings) -> None:
+    """Stage 0..3: a warning web prints and serves; stage 4: an error that stops it."""
+    with connection.cursor() as cursor:
+        problems = db_roles.runtime_privilege_problems(cursor)
+    if not problems:
+        pytest.skip("connected as a least-privilege runtime role (the role-split suite run)")
+    reported = _w059_for(settings, enforce=False)
+    assert [(type(m).__name__, m.id) for m in reported] == [("Warning", "juristid.W059")]
+    refused = _w059_for(settings, enforce=True)
+    assert [(type(m).__name__, m.id) for m in refused] == [("Error", "juristid.E059")]
+    assert refused[0].msg == reported[0].msg
+
+
+def test_the_enforced_check_passes_the_runtime_role(settings, runtime_role: str) -> None:
+    with transaction.atomic(), connection.cursor() as cursor:
+        cursor.execute(f'SET ROLE "{runtime_role}"')
+        try:
+            messages = _w059_for(settings, enforce=True)
+        finally:
+            cursor.execute("RESET ROLE")
+    assert messages == []
+
+
+def test_the_enforced_check_never_refuses_an_authorised_migration_process(settings) -> None:
+    """A login that SET ROLEs to the owner is judged by its login, enforced or not."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT rolsuper OR rolcreaterole OR rolbypassrls OR rolreplication "
+            "FROM pg_roles WHERE rolname = session_user"
+        )
+        privileged_login = cursor.fetchone()[0]
+    messages = _w059_for(settings, enforce=True, assume_role="juristid_owner")
+    assert all("least-privilege runtime role" not in m.msg for m in messages)
+    if not privileged_login:
+        assert messages == []

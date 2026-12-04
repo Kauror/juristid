@@ -256,6 +256,26 @@ mcp_env_problems() {
   done
 }
 
+# The database-role cutover (deploy/unraid-main/DATABASE-ROLE-CUTOVER.md): once
+# juristid-migrate.env exists the plan migrates as the migrator. Key names only
+# are read from it, never values; mode 600 like every credential file.
+migrate_state=single
+if [ -n "$ENV_FILE" ]; then
+  migrate_env="$(dirname -- "$ENV_FILE")/juristid-migrate.env"
+  migrate_state="$(migrate_env_state "$(dirname -- "$ENV_FILE")")"
+  if [ "$migrate_state" = split ]; then
+    mode="$(stat -c '%a' "$migrate_env" 2>/dev/null || stat -f '%Lp' "$migrate_env" 2>/dev/null || echo '')"
+    [ "$mode" = 600 ] || fail "$migrate_env is mode ${mode:-unknown}, not 600. It holds the migrator's password."
+    for key in POSTGRES_USER POSTGRES_PASSWORD POSTGRES_ASSUME_ROLE; do
+      grep -Eq "^${key}=.+" "$migrate_env" ||
+        fail "$migrate_env does not set $key. The migrate service refuses to run without it (scripts/migrate-guard.sh)."
+    done
+    pass "database roles are split: the plan migrates with the migrate service, as the migrator"
+  else
+    note "  database roles are not split here ($migrate_env absent): the plan migrates with web, as before"
+  fi
+fi
+
 if [ -n "$ENV_FILE" ]; then
   config_dir="$(dirname -- "$ENV_FILE")"
   MCP_ENV="$config_dir/juristid-mcp.env"
@@ -382,7 +402,8 @@ NEXT
 
 deployment_plan "$JURISTID_PROJECT" "$JURISTID_COMPOSE_FILE" "$REPO" "$TARGET" \
   "$(mcp_container_state "$JURISTID_PROJECT")" \
-  "$(mcp_container_state "$JURISTID_PROJECT" juristid-main-mcp-writer)"
+  "$(mcp_container_state "$JURISTID_PROJECT" juristid-main-mcp-writer)" \
+  "$migrate_state"
 
 cat <<'NEXT'
 

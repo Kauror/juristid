@@ -100,6 +100,55 @@ class AppendOnly:
         )
 
 
+# -- administrative commands after the split -----------------------------------------
+#
+# `mcp_db_role --apply` and `mcp_writer_db_role --apply` were written for a `web`
+# that connects as the bootstrap superuser: they create or narrow a role and set
+# `temp_file_limit`, both superuser work. After stage 2 of the cutover `web`
+# connects as `juristid_app`, and the same command line would fail half-way
+# through PostgreSQL with a generic refusal. These two say so first, by name,
+# and point at the path that works (deploy/unraid-main/DATABASE-ROLE-CUTOVER.md,
+# «Administrative commands after the split»).
+
+AFTER_SPLIT_DOC = (
+    "deploy/unraid-main/DATABASE-ROLE-CUTOVER.md, «Administrative commands after the split»"
+)
+
+
+def owner_refusal(owner: str) -> str | None:
+    """Why `owner` cannot be the MCP roles' grantor, or None.
+
+    Without `--owner`, the commands take the connected login as the owner; after
+    the split that is the runtime role, which owns nothing, so every GRANT would
+    be a no-op warning and the printed SQL would be wrong. Refused by name.
+    """
+    if owner in (RUNTIME_ROLE, MIGRATOR_ROLE, BACKUP_ROLE):
+        return (
+            f"{owner} owns no table after the database-role split, so it cannot be the "
+            f"owner these grants are made as. Pass --owner {OWNER_ROLE} ({AFTER_SPLIT_DOC})."
+        )
+    return None
+
+
+def apply_refusal(cursor: Any, *, command: str) -> str | None:
+    """Why `<command> --apply` cannot run on this connection, or None.
+
+    Asked before anything is executed, so a refusal changes nothing.
+    """
+    cursor.execute("SELECT current_user, rolsuper FROM pg_roles WHERE rolname = current_user")
+    row = cursor.fetchone()
+    if row is None or row[1]:
+        return None
+    return (
+        f"{command} --apply creates or narrows a role and sets temp_file_limit, which only a "
+        f"superuser can do; this connection is {row[0]}, not a superuser. After the "
+        f"database-role cutover web connects as {RUNTIME_ROLE}: pipe `{command} --print-sql "
+        f"--owner {OWNER_ROLE}` into psql as the bootstrap superuser over the db container's "
+        f"local socket, and set a password with psql's \password ({AFTER_SPLIT_DOC}). "
+        "Nothing was changed."
+    )
+
+
 def append_only_tables(cursor: Any, *, enabled_only: bool = True) -> list[AppendOnly]:
     """The tables in schema public a `core_reject_mutation` trigger guards.
 
@@ -280,8 +329,28 @@ def runtime_grants_sql(
         f"ALTER DEFAULT PRIVILEGES FOR ROLE {o} IN SCHEMA public GRANT {tables} ON TABLES TO {a}",
         f"ALTER DEFAULT PRIVILEGES FOR ROLE {o} IN SCHEMA public "
         f"GRANT {sequences} ON SEQUENCES TO {a}",
+        # The migration ledger is the migrator's alone: the runtime may read it
+        # (migration_plan, readiness) but not write a row that says a migration
+        # ran when it did not, or delete one so it runs again (TQ-B C3).
+        "DO $$ BEGIN IF to_regclass('public.django_migrations') IS NOT NULL THEN "
+        f"EXECUTE 'REVOKE INSERT, UPDATE, DELETE ON TABLE public.django_migrations FROM {a}'; "
+        "END IF; END $$",
     ]
     return statements
+
+
+#: Relations whose runtime privileges are not RUNTIME_TABLE_PRIVILEGES: the
+#: runtime reads them and nothing more.
+RUNTIME_READ_ONLY_TABLES = frozenset({"django_migrations"})
+
+
+def expected_runtime_privileges(relname: str, relkind: str) -> frozenset[str]:
+    """The exact privileges the runtime holds on one relation after the grants."""
+    if relkind == "S":
+        return frozenset(RUNTIME_SEQUENCE_PRIVILEGES)
+    if relname in RUNTIME_READ_ONLY_TABLES:
+        return frozenset({"SELECT"})
+    return frozenset(RUNTIME_TABLE_PRIVILEGES)
 
 
 # -- what a runtime process checks about itself ------------------------------------
@@ -359,6 +428,16 @@ def runtime_privilege_problems(cursor: Any) -> list[str]:
         problems.append(
             f"role {name} may SET session_replication_role and so skip every append-only trigger"
         )
+    cursor.execute(
+        "SELECT has_table_privilege(current_user, c.oid, 'INSERT,UPDATE,DELETE') "
+        "FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+        "WHERE n.nspname = 'public' AND c.relname = 'django_migrations'"
+    )
+    ledger = cursor.fetchone()
+    if ledger is not None and ledger[0]:
+        problems.append(
+            f"role {name} may write django_migrations and so mark a migration applied or unapplied"
+        )
     # Owning a guard *function* is as good as owning the table: CREATE OR
     # REPLACE turns core_reject_mutation() (or any evidence/identity guard)
     # into a no-op without switching a trigger off (verify-B N-1).
@@ -404,25 +483,40 @@ def runtime_grant_problems(cursor: Any, *, owner: str, runtime: str) -> list[str
     `GRANT … ON ALL TABLES` only *warns* for a relation the owner does not own
     (one a superuser created by hand), so the command checks its result: every
     relation in public that is not an extension's belongs to ``owner``, and
-    ``runtime`` holds DML on every table and view and USAGE on every sequence.
+    ``runtime`` holds EXACTLY `expected_runtime_privileges` on each: every one of
+    SELECT, INSERT, UPDATE and DELETE on a table or view (not any one of them),
+    USAGE and SELECT on a sequence, SELECT alone on django_migrations, and
+    nothing else (no TRUNCATE, REFERENCES, TRIGGER, sequence UPDATE).
     """
+    checked = ("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER")
+    table_columns = ", ".join(f"has_table_privilege(%s, c.oid, '{p}')" for p in checked)
     cursor.execute(
-        "SELECT c.relname, pg_get_userbyid(c.relowner), c.relkind, "
-        "CASE WHEN c.relkind = 'S' THEN has_sequence_privilege(%s, c.oid, 'USAGE') "
-        "ELSE has_table_privilege(%s, c.oid, 'SELECT,INSERT,UPDATE,DELETE') END "
+        "SELECT c.relname, pg_get_userbyid(c.relowner), c.relkind, "  # noqa: S608 - fixed privilege names
+        "CASE WHEN c.relkind = 'S' THEN ARRAY["
+        "has_sequence_privilege(%s, c.oid, 'USAGE'), "
+        "has_sequence_privilege(%s, c.oid, 'SELECT'), "
+        "has_sequence_privilege(%s, c.oid, 'UPDATE')] "
+        f"ELSE ARRAY[{table_columns}] END "
         "FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
         "LEFT JOIN pg_depend d ON d.objid = c.oid AND d.deptype = 'e' "
         "WHERE n.nspname = 'public' AND c.relkind IN ('r','p','v','m','S') "
         "AND d.objid IS NULL ORDER BY 1",
-        [runtime, runtime],
+        [runtime] * (3 + len(checked)),
     )
     foreign: list[str] = []
     missing: list[str] = []
-    for relname, relowner, _kind, granted in cursor.fetchall():
+    excess: list[str] = []
+    for relname, relowner, kind, flags in cursor.fetchall():
         if relowner != owner:
             foreign.append(f"{relname} ({relowner})")
-        elif not granted:
-            missing.append(relname)
+            continue
+        names = ("USAGE", "SELECT", "UPDATE") if kind == "S" else checked
+        held = {privilege for privilege, flag in zip(names, flags, strict=False) if flag}
+        expected = expected_runtime_privileges(relname, kind)
+        if expected - held:
+            missing.append(f"{relname} ({', '.join(sorted(expected - held))})")
+        if held - expected:
+            excess.append(f"{relname} ({', '.join(sorted(held - expected))})")
     problems = []
     if foreign:
         problems.append(
@@ -433,5 +527,10 @@ def runtime_grant_problems(cursor: Any, *, owner: str, runtime: str) -> list[str
         problems.append(
             f"{runtime} lacks its privileges on {len(missing)} relation(s): "
             f"{', '.join(missing[:5])}{' …' if len(missing) > 5 else ''}"
+        )
+    if excess:
+        problems.append(
+            f"{runtime} holds more than its privileges on {len(excess)} relation(s): "
+            f"{', '.join(excess[:5])}{' …' if len(excess) > 5 else ''}"
         )
     return problems

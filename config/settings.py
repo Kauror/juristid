@@ -198,6 +198,11 @@ _assume_role = env("POSTGRES_ASSUME_ROLE", "").strip()
 if _assume_role:
     _database["OPTIONS"]["assume_role"] = _assume_role  # type: ignore[index]
 
+# Stage 4 of the database-role cutover (deploy/unraid-main/DATABASE-ROLE-CUTOVER.md):
+# juristid.W059 becomes the error juristid.E059, so `web` refuses to start as a
+# role that is not least-privilege. Off until the owner switches it on.
+JURISTID_DB_ROLE_ENFORCE = env_bool("JURISTID_DB_ROLE_ENFORCE", default=False)
+
 # -- process role: the read-only MCP server (docs/adr/0185 §1) ---------------
 #
 # Which kind of process this is. Empty — the default, and what every service

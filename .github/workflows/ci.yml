@@ -2347,7 +2347,7 @@ jobs:
           export JURISTID_ENV_FILE JURISTID_MCP_ENV_FILE JURISTID_MCP_TUNNEL_ENV_FILE
           export JURISTID_MCP_WRITER_ENV_FILE
           echo "POSTGRES_PASSWORD=x" > "$JURISTID_ENV_FILE"
-          resolve() { docker compose -p juristid-main -f deploy/unraid-main/compose.yml --profile mcp config --format json; }
+          resolve() { docker compose -p juristid-main -f deploy/unraid-main/compose.yml --profile mcp --profile ops config --format json; }
 
           export JURISTID_GIT_SHA="$SHA"
           export JURISTID_IMAGE_TAG="${SHA:0:12}"
@@ -2390,6 +2390,46 @@ jobs:
           resolve --env-file "$SENTINELS" > initialising.json
           python3 scripts/ci/assert_service_env_isolation.py --mcp "$MCP_SENTINELS" --mcp-tunnel "$TUNNEL_SENTINELS" --mcp-writer "$WRITER_SENTINELS" initialising.json "$SENTINELS" --initialising
           rm -f routine.json initialising.json "$SENTINELS" "$MCP_SENTINELS" "$TUNNEL_SENTINELS" "$WRITER_SENTINELS"
+
+      # The database-role cutover (deploy/unraid-main/DATABASE-ROLE-CUTOVER.md).
+      #
+      # 1. The first-boot guard writes `db`'s POSTGRES_DB/POSTGRES_USER and its
+      #    healthcheck as the literal `juristid` instead of `${…:-juristid}`. What
+      #    decides whether `up` recreates a container is the hash of the RESOLVED
+      #    definition, so this rebuilds the interpolated form from this file and
+      #    asks Compose itself for both hashes: equal, or a release would recreate
+      #    the database. (tests/test_service_secret_isolation.py pins the text.)
+      # 2. `migrate` is invisible to a routine `config`/`up` (profile `ops`), and
+      #    with `--profile ops` it resolves with the migrator's env file absent:
+      #    `required: false`, so an ordinary start never needs that file.
+      - name: The database's resolved definition is unchanged, and migrate stays inactive
+        run: |
+          set -euo pipefail
+          JURISTID_ENV_FILE="$(mktemp)"
+          JURISTID_MCP_ENV_FILE="$(mktemp)"
+          JURISTID_MCP_TUNNEL_ENV_FILE="$(mktemp)"
+          JURISTID_MCP_WRITER_ENV_FILE="$(mktemp)"
+          export JURISTID_ENV_FILE JURISTID_MCP_ENV_FILE JURISTID_MCP_TUNNEL_ENV_FILE JURISTID_MCP_WRITER_ENV_FILE
+          export JURISTID_MIGRATE_ENV_FILE=/nonexistent/juristid-migrate.env
+          interpolated="$(mktemp -p deploy/unraid-main compose.XXXXXX.yml)"
+          sed -e 's/^      POSTGRES_DB: juristid$/      POSTGRES_DB: ${POSTGRES_DB:-juristid}/' \
+              -e 's/^      POSTGRES_USER: juristid$/      POSTGRES_USER: ${POSTGRES_USER:-juristid}/' \
+              -e 's/"pg_isready -U juristid -d juristid"/"pg_isready -U ${POSTGRES_USER:-juristid} -d ${POSTGRES_DB:-juristid}"/' \
+              deploy/unraid-main/compose.yml > "$interpolated"
+          test "$(grep -c 'POSTGRES_USER:-juristid' "$interpolated")" = 2
+          unset POSTGRES_DB POSTGRES_USER
+          now="$(docker compose -p juristid-main -f deploy/unraid-main/compose.yml config --hash db)"
+          before="$(docker compose -p juristid-main -f "$interpolated" config --hash db)"
+          rm -f "$interpolated"
+          echo "db hash, literal:      $now"
+          echo "db hash, interpolated: $before"
+          test "$now" = "$before"
+          docker compose -p juristid-main -f deploy/unraid-main/compose.yml config --services > routine.txt
+          if grep -qx migrate routine.txt; then echo "migrate resolves without --profile ops"; exit 1; fi
+          docker compose -p juristid-main -f deploy/unraid-main/compose.yml --profile ops config --services > ops.txt
+          grep -qx migrate ops.txt
+          rm -f routine.txt ops.txt
+          echo "db is not recreated by the guard; migrate resolves only under --profile ops, without its env file"
 
       # The two ADR 0185 services under their own hardening, started by
       # Compose from the production file so `read_only`, `tmpfs`, `user` and

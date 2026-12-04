@@ -699,9 +699,19 @@ def test_the_check_does_not_pass_over_the_writer(
 #
 # Last moved 2026-11-20 (#594, package J): postgres 18.7 and cloudflared 2026.11.1
 # pins; deploy/unraid-main maintenance plan, not a code release.
+#
+# db's TEXT moved 2026-12-04 (database-role cutover, first-boot guard): POSTGRES_DB
+# and POSTGRES_USER are written `juristid` instead of `${…:-juristid}`, and the
+# healthcheck likewise. What Compose hashes is the RESOLVED definition, and with
+# neither variable set on the host (they never were: the stack is started without
+# --env-file) both resolve to `juristid` exactly as before, so no container is
+# recreated. The CI compose job proves that with Docker Compose itself:
+# `config --hash db` of this file equals that of the base revision's file
+# ("The database's resolved definition is unchanged"). If that job ever fails,
+# this is a maintenance step after all.
 
 PINNED_DEFINITIONS = {
-    "db": "075c3c7fb9488f60a65d4f843ded04bf249a4bb4ff93500feea1dfdfbfce2379",
+    "db": "3cb734b24a8ae08ca02cdabd8ab4c38850e17cfe55c94e5c3130793c8d31b961",
     "tunnel": "4cd9433dd540da3b31081d0f06d372423558df14df2678a3fad0aca06475d81d",
 }
 

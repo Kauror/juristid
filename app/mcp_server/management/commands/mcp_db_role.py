@@ -42,6 +42,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import DatabaseError, connection, transaction
 
+from app.core import db_roles
 from app.mcp_server import db_role
 
 
@@ -83,6 +84,9 @@ class Command(BaseCommand):
             raise CommandError("--role must be a plain lower-case identifier, e.g. juristid_mcp.")
         database = str(settings.DATABASES["default"]["NAME"])
         owner = (options["owner"] or "").strip() or self._connected_role(options)
+        refusal = db_roles.owner_refusal(owner)
+        if refusal:
+            raise CommandError(refusal)
         if role == owner:
             raise CommandError("The MCP role cannot be the role that owns the tables.")
         for name, value in (("--owner", owner), ("the database name", database)):
@@ -108,6 +112,10 @@ class Command(BaseCommand):
             )
             return
 
+        with connection.cursor() as cursor:
+            refusal = db_roles.apply_refusal(cursor, command="mcp_db_role")
+        if refusal:
+            raise CommandError(refusal)
         password = self._password(options)
         verifier = db_role.scram_verifier(password) if password is not None else None
         try:

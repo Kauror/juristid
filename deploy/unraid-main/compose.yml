@@ -157,8 +157,17 @@ services:
     # dump) for no benefit. The database is given exactly the three variables
     # its image reads, and tests/test_service_secret_isolation.py holds it there.
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-juristid}
-      POSTGRES_USER: ${POSTGRES_USER:-juristid}
+      # Fixed, not interpolated (database-role cutover,
+      # deploy/unraid-main/DATABASE-ROLE-CUTOVER.md): the image reads these two only when it
+      # initialises an EMPTY cluster, and the user it is given then becomes the
+      # cluster's bootstrap SUPERUSER. After the cutover `juristid.env` names the
+      # runtime login `juristid_app`; were this `${POSTGRES_USER}`, a recovery
+      # that passed `--env-file juristid.env` would initialise a new cluster with
+      # the runtime as its superuser. Fixed here, no env file can do that. On an
+      # existing cluster both are ignored, and with nothing interpolated they
+      # resolve exactly as before, so `db`'s configuration is unchanged.
+      POSTGRES_DB: juristid
+      POSTGRES_USER: juristid
       # Read by the image ONCE, when it initialises an empty cluster; on every
       # later start the password already lives in the cluster and this value is
       # ignored. So day to day it is empty — Compose interpolates it, and no
@@ -179,7 +188,7 @@ services:
     networks:
       - internal
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-juristid} -d ${POSTGRES_DB:-juristid}"]
+      test: ["CMD-SHELL", "pg_isready -U juristid -d juristid"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -637,6 +646,50 @@ services:
     cap_drop:
       - ALL
     pids_limit: 128
+    networks:
+      - internal
+
+  # The migration process once the database roles are split (juristid.W059,
+  # app/core/db_roles.py, deploy/unraid-main/DATABASE-ROLE-CUTOVER.md).
+  #
+  # Inactive until the cutover: behind the `ops` profile `up` never starts it,
+  # and an ordinary start never reads its credentials (the second env file is
+  # `required: false`, so its absence is not an error anywhere). After stage 1
+  # of the cutover `juristid-migrate.env` (mode 600, never in Git) names the
+  # migrator login and POSTGRES_ASSUME_ROLE=juristid_owner, and a release
+  # migrates here — `scripts/deploy/lib.sh` `deployment_plan` chooses this
+  # service when that file exists on the host:
+  #
+  #   docker compose -p juristid-main -f compose.yml run --rm migrate python manage.py migrate
+  #   docker compose -p juristid-main -f compose.yml run --rm migrate python manage.py database_roles --apply-runtime-grants
+  #
+  # `scripts/migrate-guard.sh` refuses to run anything without
+  # POSTGRES_ASSUME_ROLE, so this service can never quietly migrate as whatever
+  # `juristid.env` names. No mounts: a migration reads and writes PostgreSQL only.
+  migrate:
+    image: juristid-main-web:${JURISTID_IMAGE_TAG:-local}
+    container_name: juristid-main-migrate
+    profiles: ["ops"]
+    restart: "no"
+    logging: *bounded-logs
+    entrypoint: ["sh", "/app/scripts/migrate-guard.sh"]
+    command: ["python", "manage.py", "migration_plan"]
+    env_file:
+      - path: ${JURISTID_ENV_FILE:-/mnt/user/appdata/juristid-main/config/juristid.env}
+      - path: ${JURISTID_MIGRATE_ENV_FILE:-/mnt/user/appdata/juristid-main/config/juristid-migrate.env}
+        required: false
+    environment:
+      <<: *db-env
+      SEED_DEV_DATA: "0"
+      JURISTID_RUNTIME: deployed
+    depends_on:
+      db:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 64
     networks:
       - internal
 

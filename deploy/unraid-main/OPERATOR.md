@@ -262,6 +262,16 @@ release may start it. All three are switched on, off and diagnosed by
 [`../../docs/mcp/OPERATIONS.md`](../../docs/mcp/OPERATIONS.md), never as a side
 effect of anything here.
 
+**`migrate` is never started by a release's `up`.** It runs the release image
+behind its own `ops` profile with `restart: "no"`, so the unqualified
+replacement leaves it alone and there is never a container to replace. It exists
+for the database-role cutover
+([`DATABASE-ROLE-CUTOVER.md`](DATABASE-ROLE-CUTOVER.md)): once
+`juristid-migrate.env` is on the host, step 9 migrates with `run --rm migrate …`
+instead of `run --rm web …`, as the migrator login, and `scripts/deploy/lib.sh`
+`deployment_plan` prints whichever of the two applies. Before the cutover the
+file is absent and nothing about a release changes.
+
 ## What must not reach the transcript
 
 Deployments are recorded — in a terminal buffer, in an agent transcript, in a
