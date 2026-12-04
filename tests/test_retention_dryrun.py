@@ -25,7 +25,11 @@ ROOT = Path(settings.BASE_DIR)
 SCRIPT = ROOT / "scripts" / "deploy" / "juristid-retention-dryrun.sh"
 BASH = shutil.which("bash") or "bash"
 
-pytestmark = pytest.mark.skipif(shutil.which("gawk") is None, reason="needs gawk")
+# CI installs gawk with the OCR packages and refuses unlisted skips, so in CI a missing
+# gawk fails loudly (the script dies); only a developer machine without it skips.
+pytestmark = pytest.mark.skipif(
+    shutil.which("gawk") is None and not os.environ.get("GITHUB_ACTIONS"), reason="needs gawk"
+)
 
 
 def _set(root: Path, stamp: str, revision: str, evidence: list[str], dump: bytes) -> None:
