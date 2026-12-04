@@ -431,6 +431,11 @@ NEW_DATA="$NEW/appdata"
 install -d -m 700 "$NEW_DATA/config"
 mkdir -p "$NEW_DATA/evidence" "$NEW_DATA/legacy-source" "$NEW_DATA/derivatives"
 sql "CREATE DATABASE dr_new OWNER juristid" >/dev/null
+# Production's db service starts with `-c jit=off` (compose.yml); the job's
+# shared cluster cannot be restarted, so the same answer is given per database.
+# (core 0002's ALTER DATABASE is not in a pg_dump archive: a restored database
+# relies on the compose command line, exactly as production does.)
+sql "ALTER DATABASE dr_new SET jit = off" >/dev/null
 restore() {
   (cd "$NEW_REPO" && scripts/deploy/juristid-restore.sh --project "$PROJECT" --compose-file "$COMPOSE_REL" --db-name "$1" \
     --set "$STAGING/sets/$SET_ID" --backup-root "$STAGING" --data-root "$2")
@@ -578,9 +583,9 @@ end_phase "see negatives.tsv"
 
 echo ""
 echo "==================== summary ===================="
-column -t -s $'\t' "$TIMINGS"
+cat "$TIMINGS"
 echo ""
-column -t -s $'\t' "$NEGATIVES"
+cut -f1-4 "$NEGATIVES"
 echo ""
 echo "docker operations the production scripts asked for (stood in by the shim):"
 cut -f2 "$DR_SHIM_LOG" | awk '{print $1, $2, $3}' | sort | uniq -c
