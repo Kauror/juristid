@@ -114,7 +114,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 from django.db.models import (
     BooleanField,
@@ -148,7 +148,7 @@ from app.matters.models import (
     MatterProceduralDevelopment,
     MatterWebsiteOverview,
 )
-from app.submissions.models import Submission
+from app.submissions.models import Submission, SubmissionQuerySet
 from app.workflow.dates import format_at_precision, is_approximate
 from app.workflow.enums import DatePrecision
 from app.workflow.lateness import APPROXIMATE_PRECISIONS, period_end_for, period_start_for
@@ -378,10 +378,12 @@ def work_sources(user: Any, today: date | None = None) -> WorkSources:
     actions = _readable(NextAction, scope)
     return WorkSources(
         entries=_readable(Entry, scope),
-        # Any submission that carries a send date. A submission later withdrawn
-        # or superseded was still genuinely sent on that day, and the withdrawal
-        # does not un-happen the work.
-        submissions=_readable(Submission, scope).filter(sent_at__isnull=False),
+        # Every submission that was actually sent (`historically_sent`): one
+        # later withdrawn or superseded was still genuinely sent on that day, and
+        # the withdrawal does not un-happen the work. One corrected as
+        # «Registreeriti ekslikult» never went (J-05), so it is no activity —
+        # as it is no opinion in the one reader (TQ-A-01).
+        submissions=cast(SubmissionQuerySet, _readable(Submission, scope)).historically_sent(),
         # A step counts only when a person set or ended it: `created_by` is what
         # tells a lawyer's choice from an importer's timestamp (brief 55, 64).
         actions_set=actions.filter(created_by__isnull=False),
