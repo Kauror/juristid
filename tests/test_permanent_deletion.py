@@ -268,12 +268,31 @@ def test_the_dialog_names_what_goes_and_the_two_answers(client, doomed, head):
     assert ">Loobu</a>" in page
     assert ">Kustuta jäädavalt</button>" in page
     assert "1 arvamust" in page
-    assert "neist 1 välja saadetud arvamust" in page
+    assert "neist 1 lõpliku failiga arvamust" in page
     assert "dokumenti" in page
-    assert "ka välja saadetud arvamuste ja nende lõplike failidega" in page
+    assert "ka lõpliku failiga arvamustega" in page
     assert f'name="confirm_digest" value="{_digest(doomed)}"' in page
     # It does not claim the backups disappear.
     assert "varukoop" not in page.lower()
+
+
+def test_a_registration_in_error_is_not_called_sent_but_still_counted(client, doomed, head):
+    """TQ-A-09: «Registreeriti ekslikult» says the letter never went. The dialog
+    warns about the final file it deletes without calling it a sent opinion, and
+    the count (and the audit row's key) stays what it was."""
+    from app.submissions.models import Submission
+    from app.submissions.services import void_mistaken_registration
+
+    before = plan_matter_deletion(doomed).sent_opinions
+    submission = Submission.objects.get(matter=doomed)
+    void_mistaken_registration(submission=submission, actor=head, reason="Topeltregistreering")
+    client.force_login(head)
+
+    page = client.get(delete_url(doomed)).content.decode()
+
+    assert plan_matter_deletion(doomed).sent_opinions == before == 1
+    assert "neist 1 lõpliku failiga arvamust" in page
+    assert "välja saadetud" not in page
 
 
 def test_cancelling_writes_nothing(client, doomed, head):
