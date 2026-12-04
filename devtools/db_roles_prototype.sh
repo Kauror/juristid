@@ -297,11 +297,14 @@ for s in \
   "DELETE FROM django_migrations WHERE app = 'matters'|permission denied" \
   ; do neg juristid_app "$APP_PW" "${s%%|*}" "${s#*|}"; done
 pos juristid_app "$APP_PW" "SELECT count(*) FROM django_migrations"
+# A SET inside a one-command psql -c runs in a transaction that already began
+# read-only, so the read-only switch-off goes in at connection start instead:
+# what must refuse the write is the missing privilege, not read-only mode.
 for s in \
-  "SET default_transaction_read_only = off; UPDATE core_nightlysteprecord SET rc = rc WHERE false|permission denied" \
-  "SET default_transaction_read_only = off; INSERT INTO core_cache (cache_key, value, expires) VALUES ('k','v',now())|permission denied" \
-  "SELECT count(*) FROM accounts_user|permission denied" \
-  ; do neg juristid_verify "$VER_PW" "${s%%|*}" "${s#*|}"; done
+  "UPDATE core_nightlysteprecord SET rc = rc WHERE false|permission denied" \
+  "INSERT INTO core_cache (cache_key, value, expires) VALUES ('k','v',now())|permission denied" \
+  ; do PGOPTIONS='-c default_transaction_read_only=off' neg juristid_verify "$VER_PW" "${s%%|*}" "${s#*|}"; done
+neg juristid_verify "$VER_PW" "SELECT count(*) FROM accounts_user" "permission denied"
 # the migrator, logged in without SET ROLE, holds nothing; with it, still no superuser power
 for s in \
   "SELECT count(*) FROM matters_matter|permission denied" \
