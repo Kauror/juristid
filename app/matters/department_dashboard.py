@@ -1473,9 +1473,14 @@ def build_digest(
     # vocabulary, so the filter matched nothing and the row read «0
     # töövõitu» however many the department had confirmed
     # (app/intelligence/enums.py, brief §23).
+    # Real data only, like the two figures above (TQ-A-08, owner rule 4.12.2026:
+    # completed-work figures are real-only, operational lists may show TEST). The
+    # rows are these populations capped, so the list under each number is the
+    # population it counted.
     victory_population = MatterWorkVictory.objects.visible_to(user).filter(
         local_day_range("confirmed_at", period.start, period.end),
         status=WorkVictoryStatus.CONFIRMED,
+        matter__data_class=MatterDataClass.REAL,
     )
     victories = list(
         victory_population.select_related("matter__owner", "confirmed_by").order_by(
@@ -1483,7 +1488,8 @@ def build_digest(
         )[:DIGEST_LIMIT]
     )
     entry_population = Entry.objects.visible_to(user).filter(
-        local_day_range("occurred_at", period.start, period.end)
+        local_day_range("occurred_at", period.start, period.end),
+        matter__data_class=MatterDataClass.REAL,
     )
     entries = list(
         entry_population.select_related("matter", "author").order_by("-occurred_at")[:DIGEST_LIMIT]

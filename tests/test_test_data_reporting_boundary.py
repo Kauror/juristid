@@ -10,11 +10,12 @@ REAL and the surfaces must change: that proves each surface would have shown the
 record, so «identical» is not a surface that shows nothing at all.
 
 What is deliberately *not* narrowed (ADR 0024 «no operational queryset filters
-TEST out», ADR 0159 «Like Tehtud, populations are not narrowed to real_data()»):
-the register (its «Andmeklass» filter defaults to Kõik), Minu asjad, Osakond's
-work lists, and the in-app notifications. Those are operational, and a tester
-must be able to work a TEST Teema; that half is asserted here too, so a later
-change to either rule is a visible decision.
+TEST out»; ADR 0159, Muudatused is a log of acts): the register (its «Andmeklass»
+filter defaults to Kõik), Minu asjad's work lists, Osakond's work lists, Muudatused,
+and the in-app notifications. Those are operational, and a tester must be able to
+work a TEST Teema; that half is asserted here too, so a later change to either rule
+is a visible decision. Completed-work figures — Osakond «Tehtud» and the Minu asjad
+statistics foldout — are real-only throughout since r109 (TQ-A-08).
 """
 
 from __future__ import annotations
@@ -197,7 +198,7 @@ def _figures(world: dict[str, Any]) -> dict[str, Any]:
         "report_builder": sorted(
             str(pk) for pk in readable_matters(head).values_list("pk", flat=True)
         ),
-        # Osakond «Tehtud» is operational by ADR 0159 — recorded, not narrowed.
+        # Osakond «Tehtud» counts completed work: real data only (r103 PK-01, TQ-A-08).
         "osakond_tehtud_sent": sent_submissions(head, since=day(-30), until=day(0)).count(),
     }
 
@@ -403,3 +404,64 @@ def test_minu_statistika_counts_no_test_activity(world):
         assert test.pk not in {record.matter_id for record in series.records}, key
     assert test.pk not in {pk for pk, _day in created_since(owner, day(-30))}
     assert reliable_since(owner, recording_since()) == before_reliable
+
+
+def test_completed_work_figures_count_no_test_record(world):
+    """TQ-A-08 (owner rule 4.12.2026): completed-work figures are real-only. Osakond
+    «Tehtud» counted «arvamust välja» and «suletud» real-only but «töövõitu» and
+    «sissekannet» real and TEST together, and so did the rows under them; the Minu
+    asjad statistics foldout counted «sissekandeid» and «lõpetatud teemasid» with
+    TEST. A TEST Teema with a confirmed work victory, an entry and a closure now
+    moves none of those figures or rows; the same record as REAL moves each one."""
+    from app.intelligence.enums import WorkVictoryStatus
+    from app.matters import department_dashboard as dd
+    from app.matters.my_work import person_stats
+
+    head, owner = world["head"], world["owner"]
+    period = dd.period_from({"periood": "30"}, today=timezone.localdate())
+
+    def figures() -> tuple[Any, ...]:
+        digest = dd.build_digest(head, period)
+        stats = person_stats(owner, owner, timezone.localdate())
+        return (
+            (digest.sent, digest.closed, digest.victories, digest.entries),
+            sorted((row.kind, row.text) for row in digest.rows),
+            [(row.label, row.value) for row in stats.month + stats.year],
+        )
+
+    def victory(matter: Matter) -> None:
+        factories.WorkVictoryFactory(
+            matter=matter,
+            title=f"Töövõit {matter.title}",
+            status=WorkVictoryStatus.CONFIRMED,
+            confirmed_at=timezone.now(),
+            confirmed_by=owner,
+        )
+
+    victory(world["real"])
+    factories.EntryFactory(matter=world["real"], author=owner)
+    before = figures()
+    assert before[0][2] == 1 and before[0][3] >= 1  # the real victory and entry count
+
+    test = _add_test_record(world)
+    victory(test)
+    factories.EntryFactory(matter=test, author=owner)
+    close_matter(
+        matter=test,
+        disposition=Disposition.COMPLETED,
+        actor=owner,
+        follow_ups_confirmed=True,
+    )
+    assert figures() == before
+    assert TEST_TITLE not in str(figures()[1])
+
+    # Sensitivity: the same record as REAL moves every completed-work figure.
+    set_matter_data_class(matter=test, data_class=MatterDataClass.REAL, actor=head)
+    after = figures()
+    assert after[0][1] == before[0][1] + 1  # suletud
+    assert after[0][2] == before[0][2] + 1  # töövõitu
+    assert after[0][3] > before[0][3]  # sissekannet
+    assert any(text == TEST_TITLE for _, text in after[1])
+    month_before, month_after = dict(before[2][:3]), dict(after[2][:3])
+    assert month_after["sissekandeid"] > month_before["sissekandeid"]
+    assert month_after["lõpetatud teemasid"] == month_before["lõpetatud teemasid"] + 1
