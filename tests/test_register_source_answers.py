@@ -195,6 +195,52 @@ def test_pdr_sweep_keeps_page_one_when_a_later_page_fails(pages):
     assert "vanemad jäid lugemata" in line
 
 
+def test_a_failed_later_page_names_its_error_in_the_log(pages, caplog):
+    """r109 review: the swallowed later-page error is logged with the page number, so a
+    page 2 that fails every night does not read like a merely busy register."""
+    first = _kliima_pages()[0]
+    broken = _json({"recordsFiltered": 52226, "data": []}).body
+    pages([first, broken])
+    with caplog.at_level("WARNING", logger="app.register_watch"):
+        pdr.search_all(pdr.KLIM, "eelnõu", since=KLIIMA_SINCE)
+    [record] = [r for r in caplog.records if r.name == "app.register_watch"]
+    assert "lehekülg 2 jäi lugemata" in record.getMessage()
+    assert "loendas" in record.getMessage()
+
+
+def test_every_later_page_is_spaced_and_bounded(pages, monkeypatch):
+    """r109 review: each page goes through the source's spacing — three pages, two
+    waits — so paging does not bypass the request pacing."""
+    clock = [1000.0]
+    sleeps: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        clock[0] += seconds
+
+    monkeypatch.setattr(http.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(http.time, "sleep", sleep)
+    full = _json({"recordsFiltered": 52226, "data": _pdr_rows(pdr.PAGE, "2026-12-02")}).body
+    opener = pages([full, full, full])
+    pdr.search_all(pdr.KLIM, "eelnõu", since=KLIIMA_SINCE)
+    assert opener.offsets == [0, pdr.PAGE, 2 * pdr.PAGE]
+    assert len(sleeps) == pdr.MAX_PAGES - 1 and all(s > 0 for s in sleeps)
+
+
+def test_a_run_deadline_stops_later_pages_and_the_night_is_partial(pages, monkeypatch):
+    """r109 review: the run's time limit ends paging before the next wait; page one is
+    kept and the window's uncovered start makes the night PARTIAL."""
+    clock = [1000.0]
+    monkeypatch.setattr(http.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(http.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s))
+    full = _json({"recordsFiltered": 52226, "data": _pdr_rows(pdr.PAGE, "2026-12-02")}).body
+    opener = pages([full, full, full])
+    with http.run_deadline(until=1000.5):
+        found = pdr.search_all(pdr.KLIM, "eelnõu", since=KLIIMA_SINCE)
+    assert opener.offsets == [0] and len(found) == pdr.PAGE
+    assert len(candidates.shortfalls(WatchSource.KLIM_REGISTER, [found], since=KLIIMA_SINCE)) == 1
+
+
 def test_pdr_sweep_first_page_failure_is_still_a_failure(pages):
     pages([_json({"recordsFiltered": 52226, "data": []}).body])
     with pytest.raises(FetchError, match="loendas"):

@@ -18,10 +18,13 @@ new» (audit INTB-01/02).
 from __future__ import annotations
 
 import datetime as dt
+import logging
 from dataclasses import dataclass
 
 from app.register_watch.sources.http import FetchError, get_json
 from app.register_watch.sources.items import Found, Item, oldest_day, parse_day, reported_count
+
+logger = logging.getLogger("app.register_watch")
 
 PAGE = 50
 
@@ -125,12 +128,22 @@ def search_all(
     for number in range(max_pages):
         try:
             page = search(register, text, offset=number * PAGE)
-        except FetchError:
+        except FetchError as error:
             if not pages:
                 raise
             # A later page failed: keep what was read. Its oldest row is still inside
             # the window, so `candidates.shortfalls` reports the night PARTIAL, as r108
-            # did with its one page, instead of losing page one with the error.
+            # did with its one page, instead of losing page one with the error. The
+            # error itself goes to the log, so a page that fails every night is told
+            # apart from a register that is merely busy (independent review, r109).
+            logger.warning(
+                "%s «%s»: lehekülg %d jäi lugemata, loetud lehekülgi %d: %s",
+                register.host,
+                text,
+                number + 1,
+                len(pages),
+                error,
+            )
             break
         pages.append(page)
         if page.rows < PAGE or (page.oldest is not None and page.oldest < since):
