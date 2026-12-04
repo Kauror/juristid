@@ -146,7 +146,7 @@ def _reporting(world: dict[str, Any]) -> dict[str, str]:
     return surfaces
 
 
-def _workbook_text(client: Client, name: str) -> str:
+def _workbook_text(client: Client, name: str, stamps_seen: list[str] | None = None) -> str:
     from io import BytesIO
 
     from openpyxl import load_workbook
@@ -167,6 +167,8 @@ def _workbook_text(client: Client, name: str) -> str:
     # record leaking into it. Only that generated-at stamp is dropped, exactly once
     # per file — every record date and value is still compared. (r106 FULL run
     # 46607682375 attempt 1 failed on the old-format stamp: «10:40» vs «10:41».)
+    if stamps_seen is not None:
+        stamps_seen.extend(match.group(0) for match in _GENERATED_AT.finditer(text))
     text, stamps = _GENERATED_AT.subn(r"\g<1><koostamise aeg>", text)
     assert stamps == 1, (name, stamps)
     return text
@@ -241,24 +243,22 @@ def test_a_workbook_read_a_minute_or_a_midnight_later_compares_equal(world, monk
     at 23:59 and again at 00:00 the next day (Tallinn) normalise to the same text,
     while the raw stamps did differ and a real record change still shows."""
     from datetime import datetime, timedelta
-    from types import SimpleNamespace
     from zoneinfo import ZoneInfo
 
-    from app.matters import register_export
-    from app.reporting import legacy_workbook
-
     clock = {"now": datetime(2026, 12, 3, 23, 59, 30, tzinfo=ZoneInfo("Europe/Tallinn"))}
-    shim = SimpleNamespace(now=lambda: clock["now"], localtime=timezone.localtime)
-    monkeypatch.setattr(legacy_workbook, "timezone", shim)
-    monkeypatch.setattr(register_export, "timezone", shim)
+    # Django's own clock: every timezone.now() / localtime() / localdate() the
+    # exports make reads the same frozen instant.
+    monkeypatch.setattr(timezone, "now", lambda: clock["now"])
     head = _client(world["head"])
 
     for name in ("matters:export_full", "reporting:export_legacy_xlsx"):
         clock["now"] = datetime(2026, 12, 3, 23, 59, 30, tzinfo=ZoneInfo("Europe/Tallinn"))
-        first = _workbook_text(head, name)
+        seen: list[str] = []
+        first = _workbook_text(head, name, seen)
         clock["now"] += timedelta(minutes=1)
-        second = _workbook_text(head, name)
-        assert "23:59" not in first and "00:00" not in second, name
+        second = _workbook_text(head, name, seen)
+        # The frozen clock reached the stamp, and the two reads straddle midnight.
+        assert len(seen) == 2 and "23:59" in seen[0] and "00:00" in seen[1], (name, seen)
         assert first == second, name
 
     # The negative control: the same read after a real change is NOT equal.
