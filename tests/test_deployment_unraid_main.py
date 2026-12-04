@@ -587,9 +587,9 @@ def test_the_database_publishes_nothing_and_has_no_password_in_the_file(
     database = compose["services"]["db"]
     assert "ports" not in database
     # Named, since ADR 0179, but only as an interpolation the operator fills from
-    # the environment file when a cluster is initialised — never a value.
-    assert database.get("environment", {}).get("POSTGRES_PASSWORD", "${POSTGRES_PASSWORD:-}") == (
-        "${POSTGRES_PASSWORD:-}"
+    # juristid-db-init.env when a cluster is initialised (PR #792, P2-02) — never a value.
+    assert database.get("environment", {}).get("POSTGRES_PASSWORD") == (
+        "${JURISTID_DB_BOOTSTRAP_PASSWORD:-}"
     )
 
 

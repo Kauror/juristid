@@ -270,7 +270,7 @@ kit_host_lock_guard() {
 # kit_priv_rows ROLE — one line per public relation: name|relkind|select(t/f)|other privileges (comma list, column-level included)
 kit_priv_rows() {
   local r="$1"
-  $SQ -c "select c.relname || '|' || c.relkind || '|' || case when has_any_column_privilege('$r', c.oid, 'SELECT') then 't' else 'f' end || '|' ||
+  $SQ -c "select c.relname || '|' || c.relkind::text || '|' || case when has_any_column_privilege('$r', c.oid, 'SELECT') then 't' else 'f' end || '|' ||
   concat_ws(',', case when has_any_column_privilege('$r', c.oid, 'INSERT') then 'INSERT' end,
                  case when has_any_column_privilege('$r', c.oid, 'UPDATE') then 'UPDATE' end,
                  case when has_table_privilege('$r', c.oid, 'DELETE') then 'DELETE' end,

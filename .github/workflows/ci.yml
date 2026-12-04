@@ -2387,9 +2387,16 @@ jobs:
           resolve() { docker compose "$@" --profile mcp -p juristid-main -f deploy/unraid-main/compose.yml config --format json; }
           resolve > routine.json
           python3 scripts/ci/assert_service_env_isolation.py --mcp "$MCP_SENTINELS" --mcp-tunnel "$TUNNEL_SENTINELS" --mcp-writer "$WRITER_SENTINELS" routine.json "$SENTINELS"
-          resolve --env-file "$SENTINELS" > initialising.json
-          python3 scripts/ci/assert_service_env_isolation.py --mcp "$MCP_SENTINELS" --mcp-tunnel "$TUNNEL_SENTINELS" --mcp-writer "$WRITER_SENTINELS" initialising.json "$SENTINELS" --initialising
-          rm -f routine.json initialising.json "$SENTINELS" "$MCP_SENTINELS" "$TUNNEL_SENTINELS" "$WRITER_SENTINELS"
+          # PR #792 review, P2-02: the application's file as --env-file is the
+          # routine shape (db's password empty: it cannot initialise a cluster);
+          # only juristid-db-init.env's bootstrap-only key initialises one.
+          resolve --env-file "$SENTINELS" > runtime-env-file.json
+          python3 scripts/ci/assert_service_env_isolation.py --mcp "$MCP_SENTINELS" --mcp-tunnel "$TUNNEL_SENTINELS" --mcp-writer "$WRITER_SENTINELS" runtime-env-file.json "$SENTINELS"
+          DB_INIT="$(mktemp)"
+          printf 'JURISTID_DB_BOOTSTRAP_PASSWORD=sentinel-db-init-%s\n' "$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')" > "$DB_INIT"
+          resolve --env-file "$DB_INIT" > initialising.json
+          python3 scripts/ci/assert_service_env_isolation.py --mcp "$MCP_SENTINELS" --mcp-tunnel "$TUNNEL_SENTINELS" --mcp-writer "$WRITER_SENTINELS" initialising.json "$SENTINELS" --initialising --db-init "$DB_INIT"
+          rm -f routine.json runtime-env-file.json initialising.json "$SENTINELS" "$MCP_SENTINELS" "$TUNNEL_SENTINELS" "$WRITER_SENTINELS" "$DB_INIT"
 
       # The database-role cutover (deploy/unraid-main/DATABASE-ROLE-CUTOVER.md).
       #

@@ -319,10 +319,16 @@ def test_the_preflight_passes_the_state_and_checks_names_only() -> None:
     # The process marker and the bootstrap password never belong in the runtime file.
     for key in ("JURISTID_PROCESS_ROLE", "POSTGRES_ASSUME_ROLE", "JURISTID_DB_BOOTSTRAP_PASSWORD"):
         assert key in preflight
-    # Names, never values: the check is a grep for KEY=.+, nothing is sourced or echoed.
+    # Names, never values: the migrator file is grepped (lib.sh db_role_cutover_state),
+    # nothing is sourced or echoed.
     assert 'source "$migrate_env"' not in preflight and '. "$migrate_env"' not in preflight
-    for key in ("POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_ASSUME_ROLE"):
-        assert key in preflight
+    lib = LIB.read_text(encoding="utf-8")
+    state = lib[lib.index("db_role_cutover_state() {") :]
+    state = state[: state.index("\n}\n")]
+    for line in ("POSTGRES_USER=juristid_migrator", "POSTGRES_ASSUME_ROLE=juristid_owner"):
+        assert line in state
+    assert "^POSTGRES_PASSWORD=.+" in state
+    assert "source " not in state and 'echo "$(' not in state
 
 
 # -- the env-file templates -----------------------------------------------------------------

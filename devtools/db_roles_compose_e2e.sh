@@ -57,6 +57,7 @@ DATA="$W/data"; CFG="$W/config"; STAGE="$W/stage"; BACKUPS="$W/backups"
 chmod 700 "$STAGE" "$CFG"
 sudo install -d -o 10001 -g 10001 -m 750 "$DATA/evidence" "$DATA/derivatives" "$DATA/legacy-source"
 sudo install -d -m 755 "$DATA/postgres"
+chmod 700 "$BACKUPS"
 pw() { openssl rand -base64 33 | tr -d '/+=\n' | cut -c1-40; }
 SUPER_PW="$(pw)"; SUPER_PW2="$(pw)"; APP_PW="$(pw)"; MIG_PW="$(pw)"; BAK_PW="$(pw)"; VER_PW="$(pw)"; MCP_PW="$(pw)"; MCPW_PW="$(pw)"
 printf '%s\n' "$SUPER_PW" "$SUPER_PW2" "$APP_PW" "$MIG_PW" "$BAK_PW" "$VER_PW" "$MCP_PW" "$MCPW_PW" > "$W/all-passwords.txt"
@@ -91,6 +92,9 @@ SU="docker exec -i juristid-main-db psql -X -q -v ON_ERROR_STOP=1 -U juristid -d
 SQ() { docker exec -i juristid-main-db psql -X -At -v ON_ERROR_STOP=1 -U juristid -d juristid -c "$1" < /dev/null; }
 ROLESQL="$ROOT/scripts/deploy/juristid-role-sql.sh"
 APP_SERVICES="web searchindex notifications"
+# The two workers with a long start period (and the parser they need): started, waited for as running, asked too.
+WORKERS="intake-reader intake-sweeper"
+ALL_SERVICES="$APP_SERVICES $WORKERS"
 cleanup() { $C --profile ops down -v --remove-orphans > /dev/null 2>&1 || true; }
 trap cleanup EXIT
 
@@ -104,8 +108,19 @@ wait_healthy() { # wait_healthy CONTAINER [SECONDS]
   done
   return 1
 }
+up_app() { # the three health-checked services, then the workers (with their parser; db unchanged)
+  # shellcheck disable=SC2086
+  $C up -d --no-build --no-deps $APP_SERVICES && $C up -d --no-build $WORKERS && wait_running $WORKERS
+}
+wait_running() {
+  local c
+  sleep 15
+  for c in "$@"; do [ "$(docker inspect -f '{{.State.Status}}' "juristid-main-$c" 2> /dev/null)" = running ] || return 1; done
+}
 web_run() { $C run --rm --no-deps -T web "$@" < /dev/null; }
 status_of() { docker exec "juristid-main-$1" python manage.py database_roles --status 2>&1 < /dev/null; }
+# status_has SERVICE PATTERN — the status output matches (whatever its exit code: drift exits 1)
+status_has() { local o; o="$(status_of "$1")"; grep -q -- "$2" <<< "$o"; }
 fingerprint() { # business and revision evidence: counts and an md5 over the revision rows
   SQ "SELECT (SELECT count(*) FROM matters_matter) || '|' || (SELECT count(*) FROM matters_entry) || '|' ||
       (SELECT count(*) FROM matters_entryrevision) || '|' || coalesce((SELECT md5(string_agg(id::text || '/' || entry_id::text
@@ -206,13 +221,13 @@ web_run python manage.py migrate --no-input > "$OUT/S0-migrate.log" 2>&1 && ok S
 $C run --rm --no-deps -T -e REAL_DATA_ALLOWED=0 -e DJANGO_DEBUG=1 web python manage.py seed_dev_data < /dev/null > "$OUT/S0-seed.log" 2>&1 \
   && ok S0 "synthetic data (seed_dev_data)" || bad S0 "seed_dev_data (S0-seed.log)"
 # shellcheck disable=SC2086
-$C up -d --no-build --no-deps $APP_SERVICES > "$OUT/S0-up.log" 2>&1
+up_app > "$OUT/S0-up.log" 2>&1
 for s in $APP_SERVICES; do wait_healthy "juristid-main-$s" 240 || bad S0 "$s not healthy"; done
 docker logs juristid-main-web > "$OUT/S0-web-start.log" 2>&1
 grep -q "juristid.W059" "$OUT/S0-web-start.log" && grep -q "connected to PostgreSQL as role juristid" "$OUT/S0-web-start.log" \
   && ok S0 "web serves with the declared pre-cutover W059" || bad S0 "web's start log has no pre-cutover W059 (S0-web-start.log)"
 revise s0 > "$OUT/S0-revise.log" 2>&1 && ok S0 "an entry corrected (revision evidence) as the superuser" || bad S0 "revise (S0-revise.log)"
-for s in $APP_SERVICES; do
+for s in $ALL_SERVICES; do
   status_of "$s" > "$OUT/S0-status-$s.txt"; rc=$?
   [ "$rc" = 0 ] && grep -q '^STATE pre-cutover login=juristid ' "$OUT/S0-status-$s.txt" \
     && ok S0 "$s: database_roles --status pre-cutover, exit 0 (no alert)" || bad S0 "$s status (S0-status-$s.txt)"
@@ -259,7 +274,8 @@ FP0="$(fingerprint)"; note S0 INFO "business|revision fingerprint $FP0"
 
 # -- S1: stage 1 -------------------------------------------------------------------------------------------------------------
 log "S1: stage 1"
-scripts/deploy/juristid-backup.sh --project juristid-main --compose-file "$COMPOSE_FILE" --data-root "$DATA" --backup-root "$BACKUPS" \
+# shellcheck disable=SC2024 # the log is the runner's, written by the runner
+sudo --preserve-env scripts/deploy/juristid-backup.sh --project juristid-main --compose-file "$COMPOSE_FILE" --data-root "$DATA" --backup-root "$BACKUPS" \
   --minimum-free-mib 64 --allow-empty evidence --allow-empty legacy-source > "$OUT/S1-backup.log" 2>&1 \
   && ok S1 "juristid-backup.sh before the bootstrap" || bad S1 "backup (S1-backup.log)"
 envfile "$CFG/juristid-migrate.env" "POSTGRES_USER=juristid_migrator" "POSTGRES_PASSWORD=$MIG_PW" "POSTGRES_ASSUME_ROLE=juristid_owner"
@@ -357,11 +373,11 @@ log "S2: stage 2"
 cp -p "$CFG/juristid.env" "$CFG/juristid.env.bak-w059"
 (umask 077 && sed -e "s|^POSTGRES_USER=.*|POSTGRES_USER=juristid_app|" -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$APP_PW|" "$CFG/juristid.env.bak-w059" > "$CFG/juristid.env")
 # shellcheck disable=SC2086
-$C up -d --no-build --no-deps $APP_SERVICES > "$OUT/S2-up.log" 2>&1
+up_app > "$OUT/S2-up.log" 2>&1
 for s in $APP_SERVICES; do wait_healthy "juristid-main-$s" 240 && ok S2 "$s healthy as juristid_app" || bad S2 "$s not healthy"; done
 docker logs juristid-main-web > "$OUT/S2-web-start.log" 2>&1
 ! grep -q "juristid.[EW]059" "$OUT/S2-web-start.log" && ok S2 "web's start: no W059" || bad S2 "W059 at web start after the switch (S2-web-start.log)"
-for s in $APP_SERVICES; do
+for s in $ALL_SERVICES; do
   status_of "$s" > "$OUT/S2-status-$s.txt" && grep -q "^STATE split login=juristid_app acting=juristid_app" "$OUT/S2-status-$s.txt" \
     && ok S2 "$s: split, exactly the runtime" || bad S2 "$s status (S2-status-$s.txt)"
 done
@@ -372,10 +388,9 @@ monitor_db_roles > "$OUT/S2-monitor-drift.txt" 2>&1
 grep -q '^db-roles CRIT database-role drift: web:' "$OUT/S2-monitor-drift.txt" && ok S2 "monitor: genuine drift (an extra TRUNCATE) is CRIT, naming the process" || bad S2 "monitor drift (S2-monitor-drift.txt)"
 SQ "REVOKE TRUNCATE ON matters_entry FROM juristid_app" > /dev/null
 revise s2 > "$OUT/S2-revise.log" 2>&1 && ok S2 "the runtime corrects an entry (revision evidence)" || bad S2 "revise as runtime (S2-revise.log)"
-refused S2 "web cannot migrate after the split (run --rm web … migrate)" web_run python manage.py migrate --no-input
 echo "JURISTID_DB_ROLE_ENFORCE=1" >> "$CFG/juristid.env"
 # shellcheck disable=SC2086
-$C up -d --no-build --no-deps $APP_SERVICES > /dev/null 2>&1
+up_app > /dev/null 2>&1
 for s in $APP_SERVICES; do wait_healthy "juristid-main-$s" 240 || bad S2 "$s not healthy with enforcement"; done
 ok S2 "stage 4: JURISTID_DB_ROLE_ENFORCE=1, web and the workers serve"
 FP2="$(fingerprint)"; note S2 INFO "fingerprint $FP2"
@@ -392,7 +407,7 @@ docker run --rm --network juristid-main-internal --env-file "$CFG/juristid.env.b
 grep -qiE "password authentication failed|rejects connection|pg_hba.conf rejects" "$OUT/S3-old-env.txt" \
   && ok S3 "the pre-switch juristid.env no longer logs in (rotated + pg_hba reject)" || bad S3 "old env (S3-old-env.txt)"
 check S3 "the superuser is still reachable over the local socket" bash -c "$SU -c 'select 1' < /dev/null"
-for s in $APP_SERVICES; do status_of "$s" | grep -q '^STATE split' || bad S3 "$s left split"; done
+for s in $ALL_SERVICES; do status_has "$s" '^STATE split' || bad S3 "$s left split"; done
 ok S3 "the runtime keeps serving through the rotation"
 
 # -- R: an ordinary release with an additive migration, through the kit -----------------------------------------------------
@@ -411,6 +426,9 @@ grep -q "core.0999_e2e_additive_probe" "$OUT/R-kit-plan.txt" && ! grep -q "juris
 web_image() { docker inspect -f '{{.Config.Image}}' juristid-main-web; }
 migrations_n() { SQ "select count(*) from django_migrations"; }
 n0="$(migrations_n)"
+JURISTID_IMAGE_TAG="$TAG_B" $C run --rm --no-deps -T web python manage.py migrate --no-input < /dev/null > "$OUT/R-web-migrate.txt" 2>&1
+[ "$(migrations_n)" = "$n0" ] && grep -qi "must be owner\|permission denied" "$OUT/R-web-migrate.txt" \
+  && ok R "after the split web (the runtime) cannot migrate B's migration: refused by PostgreSQL, nothing applied" || bad R "web migrate after the split (R-web-migrate.txt)"
 mv "$CFG/juristid-migrate.env" "$W/juristid-migrate.env.aside"
 refused R "d2-migrate, declared split, juristid-migrate.env missing" d2
 check R "… nothing migrated, A still serving" bash -c "[ \"$(migrations_n)\" = $n0 ] && [ \"\$(docker inspect -f '{{.Config.Image}}' juristid-main-web)\" = juristid-main-web:$TAG_A ]"
@@ -424,14 +442,18 @@ d2 > "$OUT/R-d2-grant-fail.txt" 2>&1; rc=$?
 [ "$rc" = 2 ] && grep -q "the runtime grants were not applied or not exact" "$OUT/R-d2-grant-fail.txt" && grep -q "A migration WAS applied before this STOP" "$OUT/R-d2-grant-fail.txt" \
   && ok R "d2-migrate: grant verification fails (a foreign-owned table) → STOP before the swap; the additive migration stays" || bad R "grant failure (R-d2-grant-fail.txt)"
 check R "… A still serving after the grant STOP" test "$(web_image)" = "juristid-main-web:$TAG_A"
-for s in $APP_SERVICES; do status_of "$s" | grep -q '^STATE' || bad R "$s unreadable after the grant STOP"; done
+for s in $ALL_SERVICES; do
+  status_of "$s" > "$OUT/R-status-after-stop-$s.txt"
+  grep -q '^STATE drift login=juristid_app' "$OUT/R-status-after-stop-$s.txt" && grep -q 'e2e_foreign_owned' "$OUT/R-status-after-stop-$s.txt" \
+    && ok R "$s after the grant STOP: drift naming the unowned table (the monitor would be CRIT), still serving A" || bad R "$s status after the grant STOP"
+done
 SQ "DROP TABLE public.e2e_foreign_owned" > /dev/null
 d2 > "$OUT/R-d2.txt" 2>&1 && grep -q "PASS db roles: declared split" "$OUT/R-d2.txt" && grep -q "STATE split login=juristid_app acting=juristid_app" "$OUT/R-d2.txt" \
   && grep -q "PASS reader:" "$OUT/R-d2.txt" && grep -q "PASS sequences juristid_verify" "$OUT/R-d2.txt" \
   && ok R "d2-migrate re-run, declared split: migrate service, grants exact, runtime exact, verifier shape PASS" || bad R "d2 split (R-d2.txt)"
 export JURISTID_IMAGE_TAG="$TAG_B"
 # shellcheck disable=SC2086
-$C up -d --no-build --no-deps $APP_SERVICES > "$OUT/R-swap.log" 2>&1
+up_app > "$OUT/R-swap.log" 2>&1
 for s in $APP_SERVICES; do wait_healthy "juristid-main-$s" 240 && ok R "swap: $s healthy on B" || bad R "swap: $s"; done
 $C exec -T web python manage.py shell -c "from django.db import connection
 c = connection.cursor(); c.execute(\"INSERT INTO core_e2eadditiveprobe (note) VALUES ('runtime') RETURNING id\"); print('probe', c.fetchone()[0])" < /dev/null > "$OUT/R-probe.txt" 2>&1 \
@@ -443,22 +465,23 @@ revise r > /dev/null 2>&1 && FPR="$(fingerprint)" && ok R "a correction recorded
 log "C: code rollback"
 export JURISTID_IMAGE_TAG="$TAG_A"
 # shellcheck disable=SC2086
-$C up -d --no-build --no-deps $APP_SERVICES > "$OUT/C-up.log" 2>&1
+up_app > "$OUT/C-up.log" 2>&1
 for s in $APP_SERVICES; do wait_healthy "juristid-main-$s" 240 && ok C "$s healthy on A (code rollback, no migration reversed)" || bad C "$s"; done
 check C "core.0999_e2e_additive_probe is still applied and its table still there" bash -c "[ \"\$(docker exec -i juristid-main-db psql -X -At -U juristid -d juristid -c \"select count(*) from django_migrations where app = 'core' and name = '0999_e2e_additive_probe'\" < /dev/null)\" = 1 ] && docker exec -i juristid-main-db psql -X -At -U juristid -d juristid -c 'select count(*) from core_e2eadditiveprobe' < /dev/null"
 check C "business and revision evidence preserved by the code rollback" test "$(fingerprint)" = "$FPR"
-for s in $APP_SERVICES; do status_of "$s" | grep -q "^STATE split login=juristid_app" && ok C "$s on A: split, exact (the extra table's grants included)" || bad C "$s status on A"; done
+for s in $ALL_SERVICES; do status_has "$s" "^STATE split login=juristid_app" && ok C "$s on A: split, exact (the extra table's grants included)" || bad C "$s status on A"; done
 revise c > /dev/null 2>&1 && ok C "a correction recorded on A after the rollback"
 FPC="$(fingerprint)"
 
 # -- E: recovery onto a new cluster after the split ---------------------------------------------------------------------------
 log "E: recovery"
-scripts/deploy/juristid-backup.sh --project juristid-main --compose-file "$COMPOSE_FILE" --data-root "$DATA" --backup-root "$BACKUPS" \
+# shellcheck disable=SC2024 # the log is the runner's, written by the runner
+sudo --preserve-env scripts/deploy/juristid-backup.sh --project juristid-main --compose-file "$COMPOSE_FILE" --data-root "$DATA" --backup-root "$BACKUPS" \
   --minimum-free-mib 64 --allow-empty evidence --allow-empty legacy-source > "$OUT/E-backup.log" 2>&1 \
   && ok E "juristid-backup.sh after the split (superuser over the local socket, unchanged)" || bad E "backup (E-backup.log)"
-SET="$(ls -d "$BACKUPS"/sets/* | sort | tail -n 1)"
+SET="$(find "$BACKUPS/sets" -mindepth 1 -maxdepth 1 -type d ! -name '*.partial' | sort | tail -n 1)"
 # shellcheck disable=SC2086
-$C stop $APP_SERVICES db > /dev/null 2>&1; $C rm -f db > /dev/null 2>&1
+$C stop $ALL_SERVICES db > /dev/null 2>&1; $C rm -f db > /dev/null 2>&1
 sudo mv "$DATA/postgres" "$W/postgres-lost"; sudo install -d -m 755 "$DATA/postgres"
 $C --env-file "$CFG/juristid.env" up -d db > /dev/null 2>&1; sleep 8
 docker logs juristid-main-db > "$OUT/E-init-runtime-env.log" 2>&1
@@ -474,7 +497,8 @@ rm -f "$STAGE"/*.sql
   < "$STAGE/cutover-stage.pw" > /dev/null 2>&1
 { printf 'CREATE ROLE juristid_mcp LOGIN;\nCREATE ROLE juristid_mcp_writer LOGIN;\nCREATE ROLE juristid_verify LOGIN;\n-- juristid-sql: complete\n'; } > "$STAGE/recover-mcp.sql"; chmod 600 "$STAGE/recover-mcp.sql"
 "$ROLESQL" apply "$STAGE/recover-roles.sql" "$STAGE/recover-mcp.sql" > "$OUT/E-roles.log" 2>&1 && ok E "roles before the restore (generate-then-apply)" || bad E "roles (E-roles.log)"
-scripts/deploy/juristid-restore.sh --project juristid-main --compose-file "$COMPOSE_FILE" --set "$SET" --backup-root "$BACKUPS" \
+# shellcheck disable=SC2024 # the log is the runner's, written by the runner
+sudo --preserve-env scripts/deploy/juristid-restore.sh --project juristid-main --compose-file "$COMPOSE_FILE" --set "$SET" --backup-root "$BACKUPS" \
   --data-root "$DATA" --database-only > "$OUT/E-restore.log" 2>&1 && ok E "juristid-restore.sh (one transaction)" || bad E "restore (E-restore.log)"
 for k in mcp:juristid-mcp.env:mcp_db_role:juristid_mcp writer:juristid-mcp-writer.env:mcp_writer_db_role:juristid_mcp_writer verify:juristid-verify.env:mcp_db_role:juristid_verify; do
   IFS=: read -r name f cmd role <<< "$k"
@@ -485,9 +509,9 @@ done
 $C --profile ops run --rm --no-deps -T migrate python manage.py database_roles --apply-runtime-grants < /dev/null > "$OUT/E-grants.log" 2>&1 \
   && ok E "runtime grants as the migrator on the recovered database" || bad E "grants (E-grants.log)"
 # shellcheck disable=SC2086
-$C up -d --no-build --no-deps $APP_SERVICES > /dev/null 2>&1
+up_app > /dev/null 2>&1
 for s in $APP_SERVICES; do wait_healthy "juristid-main-$s" 240 || bad E "$s not healthy after recovery"; done
-for s in $APP_SERVICES; do status_of "$s" | grep -q "^STATE split login=juristid_app acting=juristid_app" && ok E "$s: unprivileged identity juristid_app, exact" || bad E "$s after recovery"; done
+for s in $ALL_SERVICES; do status_has "$s" "^STATE split login=juristid_app acting=juristid_app" && ok E "$s: unprivileged identity juristid_app, exact" || bad E "$s after recovery"; done
 check E "the recovered database is owned by juristid_owner; juristid_app is no superuser" test "$(db_owner)/$(SQ "select rolsuper from pg_roles where rolname = 'juristid_app'")" = "juristid_owner/f"
 check E "business and revision evidence identical after the recovery" test "$(fingerprint)" = "$FPC"
 $C --profile ops run --rm --no-deps -T --entrypoint python migrate manage.py database_roles --check < /dev/null > "$OUT/E-mig.txt" 2>&1
@@ -508,9 +532,9 @@ rm -f "$STAGE"/*.sql
 (umask 077 && sed -e "s|^POSTGRES_USER=.*|POSTGRES_USER=juristid|" -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$SUPER_PW2|" -e '/^JURISTID_DB_ROLE_ENFORCE=/d' "$CFG/juristid.env" > "$CFG/juristid.env.new") && mv "$CFG/juristid.env.new" "$CFG/juristid.env"
 rm -f "$CFG/juristid-migrate.env"
 # shellcheck disable=SC2086
-$C up -d --no-build --no-deps $APP_SERVICES > /dev/null 2>&1
+up_app > /dev/null 2>&1
 for s in $APP_SERVICES; do wait_healthy "juristid-main-$s" 240 && ok RB "$s healthy as the superuser with the ROTATED password" || bad RB "$s"; done
-for s in $APP_SERVICES; do status_of "$s" | grep -q "^STATE pre-cutover login=juristid " && ok RB "$s: pre-cutover again" || bad RB "$s status after rollback"; done
+for s in $ALL_SERVICES; do status_has "$s" "^STATE pre-cutover login=juristid " && ok RB "$s: pre-cutover again" || bad RB "$s status after rollback"; done
 check RB "the database is owned by juristid again; the runtime holds nothing" test "$(db_owner)/$(SQ "select count(*) from information_schema.role_table_grants where grantee = 'juristid_app'")" = "juristid/0"
 check RB "business and revision evidence preserved by the role rollback" test "$(fingerprint)" = "$FPC"
 kit_release "$TAG_A" ops/kit/expected-state/r108.state
