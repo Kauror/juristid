@@ -51,3 +51,12 @@ decisions.
 Recipient: Unraid's `notify` reaches a person only through a configured
 notification agent (Settings → Notifications). Without one, every message here
 ends in the WebGUI bell.
+
+What was sent: every notification the monitor hands to `notify` is one line in
+`monitor-state/sent.log` (UTC time, severity, key, `notify_rc=N` or
+`notify_missing`; never the message; the newest 500–1000 lines are kept). Cron
+discards the monitor's own output, so this file is the only record on the host
+of what went out and when. **`notify_rc=0` means Unraid stored the message, not
+that a person received it**: `notify` runs its agents (Telegram) and ignores
+their result, and the agent keeps no log of Telegram's answer. Delivery is
+proven only on the phone (TQ-D1-04, tech-quality review r108).
