@@ -183,6 +183,24 @@ def test_pdr_sweep_stops_at_its_page_budget_and_says_so(pages):
     )
 
 
+def test_pdr_sweep_keeps_page_one_when_a_later_page_fails(pages):
+    """A failing second page must not lose the first: the night is PARTIAL, not an error."""
+    first = _kliima_pages()[0]
+    broken = _json({"recordsFiltered": 52226, "data": []}).body  # counts but lists none
+    opener = pages([first, broken])
+    found = pdr.search_all(pdr.KLIM, "eelnõu", since=KLIIMA_SINCE)
+    assert opener.offsets == [0, pdr.PAGE]
+    assert len(found) == pdr.PAGE and found.reported == 52226
+    [line] = candidates.shortfalls(WatchSource.KLIM_REGISTER, [found], since=KLIIMA_SINCE)
+    assert "vanemad jäid lugemata" in line
+
+
+def test_pdr_sweep_first_page_failure_is_still_a_failure(pages):
+    pages([_json({"recordsFiltered": 52226, "data": []}).body])
+    with pytest.raises(FetchError, match="loendas"):
+        pdr.search_all(pdr.KLIM, "eelnõu", since=KLIIMA_SINCE)
+
+
 @pytest.mark.django_db
 def test_the_kliima_night_of_4_december_is_whole_with_the_second_page(pages, settings):
     """Regression for the 4.12 PARTIAL: the same answer, read to the window's start."""

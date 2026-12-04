@@ -115,13 +115,23 @@ def search_all(
 
     Stops at the first page whose oldest row is before ``since`` (the newest-first
     order then covers the whole window), or that is short, or after ``max_pages``.
+    A failure on the first page is a `FetchError`; on a later page the pages already
+    read are kept and the window's uncovered start makes the night PARTIAL.
     The result keeps the first page's ``recordsFiltered``; its ``oldest`` is the
     oldest of every page, so `candidates.shortfalls` can still tell a window the
     pages did not reach back across (the run is PARTIAL, never quietly whole).
     """
     pages: list[Found] = []
     for number in range(max_pages):
-        page = search(register, text, offset=number * PAGE)
+        try:
+            page = search(register, text, offset=number * PAGE)
+        except FetchError:
+            if not pages:
+                raise
+            # A later page failed: keep what was read. Its oldest row is still inside
+            # the window, so `candidates.shortfalls` reports the night PARTIAL, as r108
+            # did with its one page, instead of losing page one with the error.
+            break
         pages.append(page)
         if page.rows < PAGE or (page.oldest is not None and page.oldest < since):
             break
