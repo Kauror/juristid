@@ -65,8 +65,8 @@ def _lovable(request: HttpRequest) -> Signal:
 def _onenote(request: HttpRequest) -> Signal:
     from app.legacy_import import onenote_coverage
 
-    _items, _hidden, counts = onenote_coverage.held_items(viewer=request.user)
-    waiting = sum(counts.values())
+    # Counts only: the overview names no item and no Teema (TQ-C-02).
+    waiting = sum(onenote_coverage.open_counts().values())
     if waiting:
         return Signal(
             "OneNote",

@@ -2,20 +2,29 @@
 
 The Ministry of Education and Research (`dok.hm.ee`) and the Ministry of Climate
 (`adr.envir.ee`) publish their registers through the same JSON search:
-``/api/v1/documents.json?title=…&sortBy=regDate&sortDir=desc``. The date filter
-the form offers is ignored by the API, so only the newest page is read: what
-lies beyond it is not read on a later night either. The answer says how many
-match (``recordsFiltered``, every match ever), so a caller can tell when the
-page did not reach back far enough (`Found`), and a page whose rows cannot be
-read is a `FetchError`, never «nothing new» (audit INTB-01/02).
+``/api/v1/documents.json?title=…&sortBy=regDate&sortDir=desc``. ``title`` matches
+anywhere in the title, so «eelnõu» also finds «eelnõule», «eelnõude»: about a dozen
+Kliima documents a working day, every match ever counted in ``recordsFiltered``
+(52 226 on 2026-12-04). The date filter the form offers is ignored by the API, so
+`search_all` reads page after page (``offset``), newest first, until a page reaches
+back past the window or comes back short, at most ``max_pages``: what lies beyond
+the window's start is never read on a later night either, because the next night's
+window starts later still (tech-quality review r108, TQ-D1-01). The answer says how
+many match, so a caller can tell when the pages did not reach back far enough
+(`Found`), and a page whose rows cannot be read is a `FetchError`, never «nothing
+new» (audit INTB-01/02).
 """
 
 from __future__ import annotations
 
+import datetime as dt
+import logging
 from dataclasses import dataclass
 
 from app.register_watch.sources.http import FetchError, get_json
 from app.register_watch.sources.items import Found, Item, oldest_day, parse_day, reported_count
+
+logger = logging.getLogger("app.register_watch")
 
 PAGE = 50
 
@@ -32,8 +41,8 @@ HTM = Register(host="dok.hm.ee")
 KLIM = Register(host="adr.envir.ee")
 
 
-def search(register: Register, text: str) -> Found:
-    """The newest documents whose title contains ``text``.
+def search(register: Register, text: str, *, offset: int = 0) -> Found:
+    """The newest documents whose title contains ``text`` (from the ``offset``-th on).
 
     An answer whose rows are all unreadable, or that counts matches but lists
     none, is a `FetchError`; a few unreadable rows are counted in ``unread``.
@@ -43,7 +52,7 @@ def search(register: Register, text: str) -> Found:
         "/api/v1/documents.json",
         {
             "title": text,
-            "offset": 0,
+            "offset": offset,
             "limit": PAGE,
             "sortBy": "regDate",
             "sortDir": "desc",
@@ -95,3 +104,50 @@ def search(register: Register, text: str) -> Found:
         undated=undated,
         oldest=oldest_day(items),
     )
+
+
+#: Pages the nightly sweep reads per word at most: 150 Kliima «eelnõu» rows reach
+#: back about two working weeks, three times the sweep's window (ADR 0218 §1).
+MAX_PAGES = 3
+
+
+def search_all(
+    register: Register, text: str, *, since: dt.date, max_pages: int = MAX_PAGES
+) -> Found:
+    """`search`, page after page while pages come back full and still inside the window.
+
+    Stops at the first page whose oldest row is before ``since`` (the newest-first
+    order then covers the whole window), or that is short, or after ``max_pages``.
+    A failure on the first page is a `FetchError`; on a later page the pages already
+    read are kept and the window's uncovered start makes the night PARTIAL.
+    The result keeps the first page's ``recordsFiltered``; its ``oldest`` is the
+    oldest of every page, so `candidates.shortfalls` can still tell a window the
+    pages did not reach back across (the run is PARTIAL, never quietly whole).
+    """
+    pages: list[Found] = []
+    for number in range(max_pages):
+        try:
+            page = search(register, text, offset=number * PAGE)
+        except FetchError as error:
+            if not pages:
+                raise
+            # A later page failed: keep what was read. Its oldest row is still inside
+            # the window, so `candidates.shortfalls` reports the night PARTIAL, as r108
+            # did with its one page, instead of losing page one with the error. The
+            # error itself goes to the log, so a page that fails every night is told
+            # apart from a register that is merely busy (independent review, r109).
+            logger.warning(
+                "%s «%s»: lehekülg %d jäi lugemata, loetud lehekülgi %d: %s",
+                register.host,
+                text,
+                number + 1,
+                len(pages),
+                error,
+            )
+            break
+        pages.append(page)
+        if page.rows < PAGE or (page.oldest is not None and page.oldest < since):
+            break
+    whole = Found.joined(pages)
+    whole.reported = pages[0].reported
+    return whole

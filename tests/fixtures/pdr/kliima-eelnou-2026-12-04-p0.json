@@ -1,0 +1,306 @@
+{
+ "recordsFiltered": 52226,
+ "recordsReturned": 50,
+ "data": [
+  {
+   "id": "00000000-0000-4000-8000-000000000001",
+   "regCode": "1-1/26/1",
+   "regDate": "2026-12-03T00:00:00",
+   "title": "Sünteetilise määruse 1 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000002",
+   "regCode": "1-1/26/2",
+   "regDate": "2026-12-03T00:00:00",
+   "title": "Sünteetilise määruse 2 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000003",
+   "regCode": "1-1/26/3",
+   "regDate": "2026-12-03T00:00:00",
+   "title": "Sünteetilise määruse 3 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000004",
+   "regCode": "1-1/26/4",
+   "regDate": "2026-12-03T00:00:00",
+   "title": "Sünteetilise määruse 4 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000005",
+   "regCode": "1-1/26/5",
+   "regDate": "2026-12-03T00:00:00",
+   "title": "Sünteetilise määruse 5 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000006",
+   "regCode": "1-1/26/6",
+   "regDate": "2026-12-03T00:00:00",
+   "title": "Sünteetilise määruse 6 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000007",
+   "regCode": "1-1/26/7",
+   "regDate": "2026-12-03T00:00:00",
+   "title": "Sünteetilise määruse 7 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000008",
+   "regCode": "1-1/26/8",
+   "regDate": "2026-12-03T00:00:00",
+   "title": "Sünteetilise määruse 8 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000009",
+   "regCode": "1-1/26/9",
+   "regDate": "2026-12-03T00:00:00",
+   "title": "Sünteetilise määruse 9 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000010",
+   "regCode": "1-1/26/10",
+   "regDate": "2026-12-03T00:00:00",
+   "title": "Sünteetilise määruse 10 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000011",
+   "regCode": "1-1/26/11",
+   "regDate": "2026-12-03T00:00:00",
+   "title": "Sünteetilise määruse 11 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000012",
+   "regCode": "1-1/26/12",
+   "regDate": "2026-12-03T00:00:00",
+   "title": "Sünteetilise määruse 12 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000013",
+   "regCode": "1-1/26/13",
+   "regDate": "2026-12-03T00:00:00",
+   "title": "Sünteetilise määruse 13 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000014",
+   "regCode": "1-1/26/14",
+   "regDate": "2026-12-02T00:00:00",
+   "title": "Sünteetilise määruse 14 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000015",
+   "regCode": "1-1/26/15",
+   "regDate": "2026-12-02T00:00:00",
+   "title": "Sünteetilise määruse 15 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000016",
+   "regCode": "1-1/26/16",
+   "regDate": "2026-12-02T00:00:00",
+   "title": "Sünteetilise määruse 16 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000017",
+   "regCode": "1-1/26/17",
+   "regDate": "2026-12-02T00:00:00",
+   "title": "Sünteetilise määruse 17 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000018",
+   "regCode": "1-1/26/18",
+   "regDate": "2026-12-02T00:00:00",
+   "title": "Sünteetilise määruse 18 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000019",
+   "regCode": "1-1/26/19",
+   "regDate": "2026-12-02T00:00:00",
+   "title": "Sünteetilise määruse 19 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000020",
+   "regCode": "1-1/26/20",
+   "regDate": "2026-12-02T00:00:00",
+   "title": "Sünteetilise määruse 20 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000021",
+   "regCode": "1-1/26/21",
+   "regDate": "2026-12-02T00:00:00",
+   "title": "Sünteetilise määruse 21 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000022",
+   "regCode": "1-1/26/22",
+   "regDate": "2026-12-01T00:00:00",
+   "title": "Sünteetilise määruse 22 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000023",
+   "regCode": "1-1/26/23",
+   "regDate": "2026-12-01T00:00:00",
+   "title": "Sünteetilise määruse 23 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000024",
+   "regCode": "1-1/26/24",
+   "regDate": "2026-12-01T00:00:00",
+   "title": "Sünteetilise määruse 24 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000025",
+   "regCode": "1-1/26/25",
+   "regDate": "2026-12-01T00:00:00",
+   "title": "Sünteetilise määruse 25 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000026",
+   "regCode": "1-1/26/26",
+   "regDate": "2026-12-01T00:00:00",
+   "title": "Sünteetilise määruse 26 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000027",
+   "regCode": "1-1/26/27",
+   "regDate": "2026-12-01T00:00:00",
+   "title": "Sünteetilise määruse 27 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000028",
+   "regCode": "1-1/26/28",
+   "regDate": "2026-12-01T00:00:00",
+   "title": "Sünteetilise määruse 28 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000029",
+   "regCode": "1-1/26/29",
+   "regDate": "2026-12-01T00:00:00",
+   "title": "Sünteetilise määruse 29 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000030",
+   "regCode": "1-1/26/30",
+   "regDate": "2026-12-01T00:00:00",
+   "title": "Sünteetilise määruse 30 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000031",
+   "regCode": "1-1/26/31",
+   "regDate": "2026-12-01T00:00:00",
+   "title": "Sünteetilise määruse 31 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000032",
+   "regCode": "1-1/26/32",
+   "regDate": "2026-12-01T00:00:00",
+   "title": "Sünteetilise määruse 32 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000033",
+   "regCode": "1-1/26/33",
+   "regDate": "2026-12-01T00:00:00",
+   "title": "Sünteetilise määruse 33 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000034",
+   "regCode": "1-1/26/34",
+   "regDate": "2026-12-01T00:00:00",
+   "title": "Sünteetilise määruse 34 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000035",
+   "regCode": "1-1/26/35",
+   "regDate": "2026-12-01T00:00:00",
+   "title": "Sünteetilise määruse 35 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000036",
+   "regCode": "1-1/26/36",
+   "regDate": "2026-12-01T00:00:00",
+   "title": "Sünteetilise määruse 36 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000037",
+   "regCode": "1-1/26/37",
+   "regDate": "2026-12-01T00:00:00",
+   "title": "Sünteetilise määruse 37 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000038",
+   "regCode": "1-1/26/38",
+   "regDate": "2026-12-01T00:00:00",
+   "title": "Sünteetilise määruse 38 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000039",
+   "regCode": "1-1/26/39",
+   "regDate": "2026-12-01T00:00:00",
+   "title": "Sünteetilise määruse 39 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000040",
+   "regCode": "1-1/26/40",
+   "regDate": "2026-12-01T00:00:00",
+   "title": "Sünteetilise määruse 40 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000041",
+   "regCode": "1-1/26/41",
+   "regDate": "2026-12-01T00:00:00",
+   "title": "Sünteetilise määruse 41 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000042",
+   "regCode": "1-1/26/42",
+   "regDate": "2026-12-01T00:00:00",
+   "title": "Sünteetilise määruse 42 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000043",
+   "regCode": "1-1/26/43",
+   "regDate": "2026-12-01T00:00:00",
+   "title": "Sünteetilise määruse 43 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000044",
+   "regCode": "1-1/26/44",
+   "regDate": "2026-12-01T00:00:00",
+   "title": "Sünteetilise määruse 44 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000045",
+   "regCode": "1-1/26/45",
+   "regDate": "2026-12-01T00:00:00",
+   "title": "Sünteetilise määruse 45 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000046",
+   "regCode": "1-1/26/46",
+   "regDate": "2026-12-01T00:00:00",
+   "title": "Sünteetilise määruse 46 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000047",
+   "regCode": "1-1/26/47",
+   "regDate": "2026-11-30T00:00:00",
+   "title": "Sünteetilise määruse 47 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000048",
+   "regCode": "1-1/26/48",
+   "regDate": "2026-11-30T00:00:00",
+   "title": "Sünteetilise määruse 48 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000049",
+   "regCode": "1-1/26/49",
+   "regDate": "2026-11-30T00:00:00",
+   "title": "Sünteetilise määruse 49 eelnõu kooskõlastamine"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000050",
+   "regCode": "1-1/26/50",
+   "regDate": "2026-11-30T00:00:00",
+   "title": "Sünteetilise määruse 50 eelnõu kooskõlastamine"
+  }
+ ]
+}

@@ -1473,9 +1473,14 @@ def build_digest(
     # vocabulary, so the filter matched nothing and the row read «0
     # töövõitu» however many the department had confirmed
     # (app/intelligence/enums.py, brief §23).
+    # Real data only, like the two figures above (TQ-A-08, owner rule 4.12.2026:
+    # completed-work figures are real-only, operational lists may show TEST). The
+    # rows are these populations capped, so the list under each number is the
+    # population it counted.
     victory_population = MatterWorkVictory.objects.visible_to(user).filter(
         local_day_range("confirmed_at", period.start, period.end),
         status=WorkVictoryStatus.CONFIRMED,
+        matter__data_class=MatterDataClass.REAL,
     )
     victories = list(
         victory_population.select_related("matter__owner", "confirmed_by").order_by(
@@ -1483,7 +1488,8 @@ def build_digest(
         )[:DIGEST_LIMIT]
     )
     entry_population = Entry.objects.visible_to(user).filter(
-        local_day_range("occurred_at", period.start, period.end)
+        local_day_range("occurred_at", period.start, period.end),
+        matter__data_class=MatterDataClass.REAL,
     )
     entries = list(
         entry_population.select_related("matter", "author").order_by("-occurred_at")[:DIGEST_LIMIT]
@@ -1688,10 +1694,23 @@ def reporting_rail(
     today = today or timezone.localdate()
     year = today.year
     start, end = reporting_year(today)
-    closed_params = {"olek": "suletud", "liik": RecordMode.FULL.value, "suletud": str(year)}
+    # **Real data only** (docs/adr/0024 «reporting must opt in»), as «Saadetud
+    # arvamusi» above them and Statistika's own copy of these rows
+    # (`overview_strip._scoped`): the register's default is real and TEST
+    # together, so without ``andmed`` a closed TEST Teema counted here and not in
+    # Tehtud's «suletud» or Statistika (TQ-A-02). The scope goes into the params,
+    # so the figure and its link cannot be scoped apart.
+    from app.reporting.selectors.base import REGISTER_DATA_SCOPE
+
+    closed_params = {
+        "olek": "suletud",
+        "liik": RecordMode.FULL.value,
+        "suletud": str(year),
+        "andmed": REGISTER_DATA_SCOPE,
+    }
     # `?olek=koik`: a work victory does not stop being one when the file closes,
     # and the register's default would hide most of them.
-    victory_params = {VICTORY_PARAM: str(year), "olek": "koik"}
+    victory_params = {VICTORY_PARAM: str(year), "olek": "koik", "andmed": REGISTER_DATA_SCOPE}
     return [
         RailRow(
             "Saadetud arvamusi",

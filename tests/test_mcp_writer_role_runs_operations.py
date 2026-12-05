@@ -60,10 +60,9 @@ def collect_into(namespace: dict[str, Any], *suites: str) -> list[str]:
     """Copy the suites' tests (renamed) and their fixtures and helpers into ``namespace``."""
     loaded = []
     for name in suites:
-        try:
-            module = importlib.import_module(name)
-        except ImportError:
-            continue
+        # No ImportError guard: a suite that stops importing must fail collection,
+        # not vanish together with its re-run tests.
+        module = importlib.import_module(name)
         loaded.append(name)
         short = name.rsplit(".", 1)[1].removeprefix("test_")
         for attr, value in vars(module).items():
@@ -206,6 +205,11 @@ def _as_writer_role(as_writer_role: None) -> None:
 
 
 def test_zz_the_operations_really_ran_as_the_writer_role() -> None:
-    if not LOADED:
-        pytest.skip("INTEGRATION: agent B's operation suites are not on this branch")
+    # Every suite above is on main now: one that stops importing is a lost proof, not a skip.
+    assert LOADED == [
+        "tests.test_mcp_write_operations_actions",
+        "tests.test_mcp_write_operations_dates",
+        "tests.test_mcp_write_operations_entries",
+        "tests.test_mcp_write_operations_matters",
+    ], LOADED
     assert calls(__name__, "state") > 0 and calls(__name__, "prepare") > 0, CALLS

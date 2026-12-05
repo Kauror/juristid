@@ -406,8 +406,12 @@ def test_department_records_equal_what_the_head_may_see(
     _world(specialist, other_specialist)
     ctx = ctx_of(specialist, timezone.localdate(), wo.DEPARTMENT, department_head)
     visible = NextAction.objects.visible_to(department_head).values_list("matter_id", flat=True)
-    for rec in wo.records(ctx, wo.DONE, ctx.week.counted):
+    records = wo.records(ctx, wo.DONE, ctx.week.counted)
+    for rec in records:
         assert rec.matter is not None and rec.matter.pk in set(visible)
+    # Not vacuous: the world completes «D1» on the week's first day, so the
+    # department's DONE list is never empty here (an empty list passes the loop).
+    assert "D1" in {rec.matter.title for rec in records if rec.matter is not None}
 
 
 def test_a_garbage_preset_falls_back_instead_of_failing(client, specialist) -> None:

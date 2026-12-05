@@ -211,9 +211,9 @@ catch-up; an authorised manual run remains possible.
     for rollback, and a supervised `watch_riigikogu --stage …` first.
     `JURISTID_RIIGIKOGU_DOCUMENT_AI` stays off under ADR 0227.
     **Installed:** the host's `juristid-nightly.cron` has carried `--with-riigikogu` since the
-    r93 release (25.11.2026), and the Riigikogu step runs every night. The repository's copy
-    of that file still shows the line without the flag and the header «PREPARED, NOT
-    INSTALLED»; reconciling it is a host-file change for a release kit, not done here.
+    r93 release (25.11.2026), and the Riigikogu step runs every night. Since r109 the
+    repository's copy carries the same line (INV-01), so a cron file reinstalled from the
+    repository keeps Riigikogu on; the host file itself is unchanged.
 
 **The kit-side change** (the generator lives outside the repository and is not edited
 here; for the next authorised kit): in the kit library's `acquire_lock`, before it takes

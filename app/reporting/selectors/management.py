@@ -157,11 +157,6 @@ def metric_list_url(
     return f"{reverse('reporting:metric_rows')}?{urlencode(params)}"
 
 
-def _submission_list_url(context: ReportingContext, **extra: str) -> str:
-    params = {**context.query_params(), **{k: v for k, v in extra.items() if v}}
-    return f"{reverse('reporting:submissions')}?{urlencode(params)}"
-
-
 def _real_matters(queryset: QuerySet[Matter]) -> QuerySet[Matter]:
     """The same population through a primary-key subquery.
 

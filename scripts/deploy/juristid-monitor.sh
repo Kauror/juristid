@@ -224,17 +224,40 @@ importance_of() {
   esac
 }
 
+#: One line per notification, kept in the state directory (TQ-D1-04): cron
+#: discards this script's output, so without it nothing on the host says what
+#: was sent, when, or that `notify` refused it. Severity, key and the notifier's
+#: exit status only, never the message. Unraid's `notify` exits 0 once it has
+#: stored the message, whatever its agents (Telegram) then did: `notify_rc=0`
+#: proves the hand-over to Unraid, not delivery to a person (docs/alerts.md).
+SENT_LOG_KEEP=500
+record_sent() {
+  local severity="$1" key="$2" outcome="$3" log="$STATE_DIR/sent.log" lines
+  printf '%s %s %s %s\n' "$(date -u +%FT%TZ)" "$severity" "$key" "$outcome" >>"$log" 2>/dev/null || return 0
+  lines="$(wc -l <"$log" 2>/dev/null || printf '0')"
+  if [ "${lines:-0}" -gt $((SENT_LOG_KEEP * 2)) ]; then
+    if tail -n "$SENT_LOG_KEEP" "$log" >"$log.tmp" 2>/dev/null; then
+      mv -f "$log.tmp" "$log" 2>/dev/null || rm -f "$log.tmp"
+    else
+      rm -f "$log.tmp"
+    fi
+  fi
+}
+
 send() {
-  local severity="$1" key="$2" message="$3"
+  local severity="$1" key="$2" message="$3" rc
   if [ "$DRY_RUN" = 1 ]; then
     note "DRY-RUN notify [$severity] $key: $message"
     return 0
   fi
   if [ -x "$MONITOR_NOTIFY" ]; then
-    "$MONITOR_NOTIFY" -e "Juristid monitor" -s "$severity $key" -d "$message" -i "$(importance_of "$severity")" >/dev/null 2>&1 ||
-      note "WARNING: notify failed for $key"
+    rc=0
+    "$MONITOR_NOTIFY" -e "Juristid monitor" -s "$severity $key" -d "$message" -i "$(importance_of "$severity")" >/dev/null 2>&1 || rc=$?
+    [ "$rc" = 0 ] || note "WARNING: notify failed for $key"
+    record_sent "$severity" "$key" "notify_rc=$rc"
   else
     note "WARNING: $MONITOR_NOTIFY is not executable; would have sent [$severity] $key: $message"
+    record_sent "$severity" "$key" "notify_missing"
   fi
 }
 

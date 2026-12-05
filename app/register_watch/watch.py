@@ -405,6 +405,35 @@ class Health:
     problem: str = ""
 
 
+def _plural(number: int, one: str, many: str) -> str:
+    return f"{number} {one if number == 1 else many}"
+
+
+def run_summary(errors: list[Any], ai_failures: int) -> str:
+    """A finished run's problems for a green `production_status` row, by kind.
+
+    A partly read source (``osaline``), a stop at the step's time limit
+    (``ajapiir``) and a source that could not be read at all are different
+    things: the row stays green for each (the run finished and read something),
+    and the nightly cycle's row says whether the night was PARTIAL. Before
+    TQ-D1-02 all of them were «N errors», so a partly read Kliima register read
+    as a source failure on a green row beside a red nightly row.
+    """
+    partial = sum(1 for e in errors if isinstance(e, dict) and e.get("osaline"))
+    out_of_time = any(isinstance(e, dict) and e.get("ajapiir") for e in errors)
+    failed = len(errors) - partial - int(out_of_time)
+    parts = []
+    if failed:
+        parts.append(_plural(failed, "error", "errors"))
+    if partial:
+        parts.append(_plural(partial, "source partly read", "sources partly read"))
+    if out_of_time:
+        parts.append("stopped at its time limit")
+    if ai_failures:
+        parts.append(_plural(ai_failures, "AI failure", "AI failures"))
+    return ", ".join(parts)
+
+
 #: The watch is a step of the nightly cycle (ADR 0229, `app.core.nightly_schedule`):
 #: the first run is due in the first cycle at or after the moment the watch was
 #: switched on, and missed once that cycle's finish-by for the watch has passed.
@@ -503,12 +532,7 @@ def watch_health(now: dt.datetime | None = None) -> Health:
             f"last run read no source ({len(finished.errors)} errors)",
             "Viimane kontroll ei saanud lugeda ühtki registrit.",
         )
-    parts = []
-    if finished.errors:
-        parts.append(f"{len(finished.errors)} errors")
-    if finished.ai_failures:
-        parts.append(f"{finished.ai_failures} AI failures")
-    return Health(True, ", ".join(parts))
+    return Health(True, run_summary(list(finished.errors or []), int(finished.ai_failures or 0)))
 
 
 # -- the lawyer's side -------------------------------------------------------------
@@ -637,15 +661,6 @@ def dismiss(finding: WatchFinding, *, actor: Any) -> WatchFinding:
 # -- the search phrase -------------------------------------------------------------
 
 PHRASE_MAX = 80
-
-
-def phrase_targets(matter: Any) -> list[WatchTarget]:
-    """The Teema's searches by words, the active one first in each register."""
-    return list(
-        WatchTarget.objects.filter(matter=matter, origin__in=PHRASE_ORIGINS).order_by(
-            "source", "-active", "-updated_at"
-        )
-    )
 
 
 @transaction.atomic

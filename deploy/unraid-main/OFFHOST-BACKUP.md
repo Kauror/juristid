@@ -183,7 +183,7 @@ install -d -m 700 /mnt/user/backups/juristid-main/offhost-manifests
 | `set_sha256sums_sha256` | SHA-256 of the set's own `SHA256SUMS` — one hash that pins the dump, the manifest and both inventories |
 | `application_revision` | the set's `manifest.json` — the **git SHA** whose image a restore installs |
 | `image_id` | `docker image inspect juristid-main-web:<first 12 of that SHA>` — the release image's digest, or `unknown` if it is no longer on the host |
-| `fingerprint_file`, `fingerprint_sha256` | the release fingerprint taken with that set, `fingerprints/fp-before-release-<sha12>.json`, if one exists |
+| `fingerprint_file`, `fingerprint_sha256` | the fingerprint that describes that set's database: `--fingerprint <name>` when the operator names it (a release kit's `fp-before-release-<next sha12>.json`, taken immediately before its pre-release set with nothing written in between), else the one `fingerprints/fp-at-set-<SET_ID>-*.json`, else none. **Never** `fp-before-release-<the set's own revision>`: that file is taken before the set's revision was deployed, so it describes an earlier database (TQ-D2-01) |
 | `created_at`, `restic_image` | when, and with which pinned image |
 
 The fingerprint is listed as the closest comparison available, **not** as a

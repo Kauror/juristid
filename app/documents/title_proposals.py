@@ -168,11 +168,6 @@ def _read(path: Path) -> bytes:
         raise TitlePlanError(f"{PLAN_UNREADABLE}: {error}") from error
 
 
-def load_plan(path: Path) -> list[PlanRow]:
-    """Read a JSON Lines plan. Refuses the whole file on any malformed row."""
-    return parse_plan(_read(path))
-
-
 def parse_plan(data: bytes) -> list[PlanRow]:
     """The rows of a JSON Lines plan's bytes. Refuses the whole plan on any malformed row."""
     try:

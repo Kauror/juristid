@@ -42,6 +42,7 @@ from app.intelligence.enums import FactStatus
 from app.matters import work_items as wi
 from app.matters.activity import activity_of, annotate_last_activity, annotated_slice
 from app.matters.dashboard import drafting_matters
+from app.matters.enums import MatterDataClass
 from app.matters.models import Entry, Matter
 from app.matters.next_step import milestone_is_upcoming, milestone_order
 from app.matters.recent_activity import RecentActivity, build_recent_activity
@@ -597,7 +598,10 @@ def person_stats(user: Any, subject: Any, today: date) -> PersonStats:
 
     month_start = today.replace(day=1)
     year_start = today.replace(month=1, day=1)
-    owned = Matter.objects.visible_to(user).filter(owner=subject)
+    # Completed-work figures count real data only (TQ-A-08, owner rule 4.12.2026),
+    # as «arvamusi välja» already did through the one reader and as Minu statistika
+    # has since r103: a TEST Teema's closure or entry is practice, not output.
+    owned = Matter.objects.visible_to(user).real_data().filter(owner=subject)
     # Sent opinions from the one reader (docs/adr/0214 §6), on the person's Teemad.
     facts = opinions.opinion_facts(user)
 
@@ -614,7 +618,11 @@ def person_stats(user: Any, subject: Any, today: date) -> PersonStats:
 
     entries = (
         Entry.objects.visible_to(user)
-        .filter(local_day_range("occurred_at", month_start), author=subject)
+        .filter(
+            local_day_range("occurred_at", month_start),
+            author=subject,
+            matter__data_class=MatterDataClass.REAL,
+        )
         .count()
     )
     return PersonStats(

@@ -193,7 +193,10 @@ def test_every_personal_chip_opens_exactly_the_rows_it_counted(client, specialis
         saved_views.save_view(user=specialist, name=name, params=QueryDict(query))
 
     client.force_login(specialist)
-    for view in saved_views.personal_views(specialist, QueryDict()):
+    views = saved_views.personal_views(specialist, QueryDict())
+    # Not vacuous: every saved definition comes back as a chip to check.
+    assert sorted(view.name for view in views) == sorted(definitions)
+    for view in views:
         assert _total(client, view.query) == view.count, (
             f"«{view.name}» promises what it cannot show"
         )

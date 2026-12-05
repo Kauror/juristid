@@ -598,11 +598,6 @@ def count_together(*populations: QuerySet[Any]) -> int:
     return int(row[0]) if row else 0
 
 
-def shows_escalation_preference(user: Any) -> bool:
-    """Whether the settings page offers the management escalation switch."""
-    return may_view_department_management(user)
-
-
 __all__ = [
     "ESCALATION_KEY",
     "InboxItem",
