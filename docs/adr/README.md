@@ -249,6 +249,7 @@ consequences and reversibility.
 | [0239](0239-document-processing-and-onenote-coverage-are-shown-as-separate-states-with-their-limits.md) | Document processing and OneNote coverage are shown as separate states with their limits (Dokumentide töötlus page; no migration; implemented in the r98 candidate) | Implemented |
 | [0240](0240-backup-assurance-keeps-integrity-confidentiality-recoverability-and-off-host-apart-and-the-off-host-options-are-compared.md) | Backup assurance keeps integrity, confidentiality, recoverability and off-host availability apart; the off-host options are compared (read-only assessment script; remediation additions; options A–D; proposed, owner decisions pending) | Proposed |
 | [0241](0241-while-lovable-numbers-the-teemad-a-new-teema-is-created-in-lovable.md) | While Lovable numbers the Teemad, a new Teema is created in Lovable (r100 guard superseded 2026-11-30: native creation restored, numbered «J-YYYY-NNN» in Juristid's own namespace while Lovable numbers the register; Lovable keeps `YYYY_N`; migration matters 0053; r102) | Amended (owner 2026-11-30; the 29.11 creation restriction superseded) |
+| [0242](0242-updates-are-watched-weekly-and-reported-never-applied.md) | Updates are watched weekly and reported, never applied; the monitor sends one weekly report (update-watch workflow and rolling issue; monitor `updates` key and extended digest; no migration) | Proposed |
 
 **Numbers with no record on this branch.** `tests/test_architecture_decisions.py`
 requires every gap in the numbering to be named here:

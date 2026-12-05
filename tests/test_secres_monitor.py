@@ -60,7 +60,11 @@ CURL_STUB = r"""#!/usr/bin/env bash
 # `-o FILE -w '%{http_code}'`: write the body, print the code.
 out=""; code="${STUB_HTTP_CODE:-200}"
 while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2 ;; *) shift ;; esac; done
-[ -n "$out" ] && printf '{"status": "%s"}' "${STUB_HTTP_STATUS:-ok}" > "$out"
+# STUB_CURL_BODY, when set, is the body instead (the update watch's issue list).
+if [ -n "$out" ]; then
+  if [ -n "${STUB_CURL_BODY:-}" ]; then printf '%s' "$STUB_CURL_BODY" > "$out"
+  else printf '{"status": "%s"}' "${STUB_HTTP_STATUS:-ok}" > "$out"; fi
+fi
 printf '%s' "$code"
 """
 

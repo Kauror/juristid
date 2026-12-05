@@ -1,0 +1,74 @@
+name: Update watch
+
+# Once a week, which updates exist for what Juristid runs and which advisories
+# name it (docs/adr/0242): the locked Python packages against PyPI and pip-audit,
+# every digest-pinned image against its registry. It only reports: the result
+# is the run's summary and the one open issue labelled `update-watch`, whose
+# title the host monitor reads. Nothing is bumped, no pull request is opened,
+# nothing is deployed. Dependabot (`.github/dependabot.yml`) still proposes the
+# uv and Actions bumps; this is the one place that also sees the images and
+# says it all in one line.
+#
+# A known advisory makes the run red, so GitHub mails the failure at once.
+#
+# Monday 02:30 UTC: before the host monitor's weekly digest (Monday 05:00
+# Tallinn) reads the issue, and before the weekly full CI run (03:00 UTC).
+
+on:
+  schedule:
+    - cron: "30 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # The rolling report issue. Nothing else is written.
+  issues: write
+
+concurrency:
+  group: update-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    name: Check for updates and advisories
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PIP_AUDIT: pip-audit==2.9.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+
+      - name: Export the locked dependency sets
+        run: |
+          uv export --frozen --no-dev --no-emit-project --no-hashes --format requirements-txt -o requirements.txt
+          uv export --frozen --all-groups --no-emit-project --no-hashes --format requirements-txt -o requirements-all-groups.txt
+
+      # pip-audit exits non-zero when it finds an advisory; the report is what
+      # matters here, and the watch below turns it into the run's verdict. A
+      # report that was not written is named in the summary as «Could not check».
+      - name: Audit both sets
+        run: |
+          uvx --from "$PIP_AUDIT" pip-audit --no-deps --requirement requirements.txt --format json --output audit-runtime.json || true
+          uvx --from "$PIP_AUDIT" pip-audit --no-deps --requirement requirements-all-groups.txt --format json --output audit-dev.json || true
+
+      - name: Report
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: >-
+          python3 tools/update_watch.py --root .
+          --audit audit-runtime.json --audit audit-dev.json
+          --summary "$GITHUB_STEP_SUMMARY" --json update-watch.json
+          --publish-issue
+
+      - name: Keep the findings
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: update-watch
+          path: update-watch.json
+          if-no-files-found: ignore
+          retention-days: 90
