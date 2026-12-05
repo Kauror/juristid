@@ -132,8 +132,9 @@ services:
     # every Debian rebuild, so an unrelated pull on this host could change the
     # server under the register with nobody deciding to. The digest is the
     # multi-platform index docker.io/library/postgres:18 resolved to on
-    # 2026-11-20: PostgreSQL 18.7 (`PG_VERSION=18.7-1.pgdg13+5`), Debian 13,
-    # built 2026-11-20 — a minor release (2026-11-12, security fixes) over the
+    # 2026-12-03: PostgreSQL 18.7 (`PG_VERSION=18.7-1.pgdg13+5`), Debian 13,
+    # built 2026-11-24 (a Debian rebuild of the 2026-11-20 pin eb63372c…, same
+    # server package) — a minor release (2026-11-12, security fixes) over the
     # 18.6 production ran from 2026-08-13 (sha256:06cad38a…): same on-disk
     # format, no dump/restore; its notes ask to REINDEX a few index kinds (btree
     # on unconstrained bpchar, GIN, gist_trgm_ops), which the maintenance step
@@ -141,7 +142,7 @@ services:
     # new tag's index digest from the registry, replace it here and in the other
     # Compose files and CI services (tests/test_supply_chain_pinning.py keeps
     # them equal), and recreate `db` as an announced maintenance step.
-    image: postgres:18@sha256:eb63372c1e05c755f55fa30cbd07aecc443676fc6c0fa90b9002d01537841e1a
+    image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     container_name: juristid-main-db
     # JIT off for this OLTP workload (AUD-039, docs/adr/0153): it fires on the
     # planner's estimated cost and spent 150-350 ms compiling statements that
@@ -665,16 +666,17 @@ services:
     #
     # The version tag so the next person can see what they are moving from and
     # to; the digest because a tag is only a name the publisher can re-push
-    # (ADR 0179). It is what docker.io/cloudflare/cloudflared:2026.11.1
-    # resolved to on 2026-11-20 (built 2026-11-17): its amd64 image carries
-    # `CI_GIT_COMMIT=518d7f79…`. It replaced 2026.8.2 (sha256:0aa26e28…), via
-    # 2026.10.7 in #594's first pass; RELEASE_NOTES 2026.8.3–2026.11.1 name no
-    # change to a locally managed named tunnel's `tunnel --config … run`.
+    # (ADR 0179). It is what docker.io/cloudflare/cloudflared:2026.11.2
+    # resolved to on 2026-12-03 (built 2026-11-23). It replaced 2026.11.1
+    # (sha256:e613aadb…, 2026-11-20), before that 2026.8.2 (sha256:0aa26e28…);
+    # RELEASE_NOTES 2026.8.3–2026.11.2 name no change to a locally managed
+    # named tunnel's `tunnel --config … run` (2026.11.2: x/net + x/crypto bumps,
+    # distroless digests, whole stream protocol version read).
     #
     # No `env_file:` and no `environment:`: the tunnel's credential is the
     # locally managed one in the volume below, and it needs nothing of the
     # application's (tests/test_service_secret_isolation.py).
-    image: cloudflare/cloudflared:2026.11.1@sha256:e613aadbc2d9511785d2e67a86b0c8ac18dd63a3f9af0d06faf04cbfdcb35f2d
+    image: cloudflare/cloudflared:2026.11.2@sha256:55c7e3e8d89d5e8d20b75a82f3602cbf98e06db406e73e282073cfdc5a9a3af6
     container_name: juristid-main-tunnel
     restart: unless-stopped
     logging: *bounded-logs
@@ -912,16 +914,17 @@ services:
   # bypass Cloudflare), not `tunnel`, not a worker. `mcp_edge` is an ordinary
   # bridge (not `internal: true`), which is what lets it reach api.openai.com.
   mcp-tunnel:
-    # Tag for the reader, digest for Docker (ADR 0179). v0.0.21 is the
-    # multi-platform OCI index ghcr.io/openai/tunnel-client:v0.0.21 resolved to
-    # on 2026-11-20 (anonymous registry read; image revision 714f2d67…, built
-    # 2026-11-14; v0.0.20/21 add opt-in options only — OAuth forward origins,
-    # residency, discovery opt-out). Entrypoint `/usr/bin/tunnel-client run`, as v0.0.17's was
+    # Tag for the reader, digest for Docker (ADR 0179). v0.0.22 is the
+    # multi-platform OCI index ghcr.io/openai/tunnel-client:v0.0.22 resolved to
+    # on 2026-12-03 (image revision a6b18209…, built 2026-12-02; v0.0.22: upgrade
+    # guidance is logged, polling continues by default; the MCP startup wait
+    # retries DNS «no such host» — the post-reboot «startup catalog failed»;
+    # v0.0.20/21 added opt-in options only). Entrypoint `/usr/bin/tunnel-client run`, as v0.0.17's was
     # (index sha256:67b473b4…, which v0.0.17 still resolves to: it was never
     # re-published). Moving it: read the release notes at
     # https://github.com/openai/tunnel-client/releases, resolve the new tag's
     # index digest, replace both here, and recreate only this service.
-    image: ghcr.io/openai/tunnel-client:v0.0.21@sha256:983df88cd56d49ae3863ae52b751d106c95aba8a03783c87ac2304b4e0cd154a
+    image: ghcr.io/openai/tunnel-client:v0.0.22@sha256:0a7c53089d4e098c0739ad2ea379130d447a4109d8b8f3124c9efbc8ab59dfb9
     container_name: juristid-main-mcp-tunnel
     profiles: ["mcp"]
     restart: unless-stopped
