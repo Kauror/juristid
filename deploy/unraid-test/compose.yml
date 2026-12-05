@@ -347,7 +347,7 @@ services:
   tunnel:
     # Pinned like production's (ADR 0179): the same release and digest, not
     # `latest`, so a pull for something else cannot change this stack's tunnel.
-    image: cloudflare/cloudflared:2026.11.2@sha256:55c7e3e8d89d5e8d20b75a82f3602cbf98e06db406e73e282073cfdc5a9a3af6
+    image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
     container_name: juristid-test-tunnel
     restart: unless-stopped
     logging: *bounded-logs

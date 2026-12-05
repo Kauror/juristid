@@ -41,6 +41,12 @@ beyond 2026-11-20's); `cloudflare/cloudflared` → `2026.11.2@sha256:55c7e3e8…
 the MCP tunnel client → `ghcr.io/openai/tunnel-client:v0.0.22@sha256:0a7c5308…dfb9` (revision a6b18209…;
 upgrade guidance, MCP startup wait retries DNS «no such host»).
 
+**Moved again 2026-12-05** (update watch, issue #796): `cloudflare/cloudflared` →
+`2026.12.0@sha256:cfe98613…e0254` (`CI_GIT_COMMIT=735442ba…`; rate-limit error, supervisor and bootstrap
+reconnect changes, websocket library bumps); the Dockerfile bases moved to their rebuilt index digests:
+`python:3.13-slim-trixie` → `sha256:168d3a5d…e82a7` (Python 3.13.16 → 3.13.18) and
+`ghcr.io/astral-sh/uv:python3.13-trixie-slim` → `sha256:9e39bc63…49e00`.
+
 The same name has the same digest in every file, so CI, the rehearsals and
 production run one PostgreSQL. `aquasec/trivy` and both Dockerfile bases were
 already pinned this way and are unchanged.

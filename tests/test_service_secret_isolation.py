@@ -697,13 +697,14 @@ def test_the_check_does_not_pass_over_the_writer(
 # a change here is a deliberate, announced maintenance step — update the digest
 # in the same commit and say so in the release note.
 #
-# Last moved 2026-12-03 (update day): postgres:18 rebuild 64c8b0d3 (still 18.7) and
-# cloudflared 2026.11.2 pins; deploy/unraid-main maintenance step, not a code release.
+# Last moved 2026-12-05 (update watch #796): cloudflared 2026.12.0 pin; before that
+# 2026-12-03 (update day): postgres:18 rebuild 64c8b0d3 (still 18.7) and cloudflared
+# 2026.11.2 pins. deploy/unraid-main maintenance step, not a code release.
 # Before: 2026-11-20 (#594, package J).
 
 PINNED_DEFINITIONS = {
     "db": "a30f3b4a32bb2a36528e63a6d98ef8119a31930fe0a151d781fb56570776a6cf",
-    "tunnel": "a8b93c3a956ccf6474f4d497e0d763ea0dd4db3c4aea32c2468aac035fdedb16",
+    "tunnel": "1a31fb755b03717ef945bb670b57c8e33a77809e2f5f7a3962652af676eab371",
 }
 
 

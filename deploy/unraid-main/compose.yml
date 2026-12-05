@@ -666,17 +666,20 @@ services:
     #
     # The version tag so the next person can see what they are moving from and
     # to; the digest because a tag is only a name the publisher can re-push
-    # (ADR 0179). It is what docker.io/cloudflare/cloudflared:2026.11.2
-    # resolved to on 2026-12-03 (built 2026-11-23). It replaced 2026.11.1
+    # (ADR 0179). It is what docker.io/cloudflare/cloudflared:2026.12.0
+    # resolved to on 2026-12-05 (built 2026-12-03, CI_GIT_COMMIT 735442ba…). It
+    # replaced 2026.11.2 (sha256:55c7e3e8…, 2026-12-03), 2026.11.1
     # (sha256:e613aadb…, 2026-11-20), before that 2026.8.2 (sha256:0aa26e28…);
-    # RELEASE_NOTES 2026.8.3–2026.11.2 name no change to a locally managed
-    # named tunnel's `tunnel --config … run` (2026.11.2: x/net + x/crypto bumps,
-    # distroless digests, whole stream protocol version read).
+    # RELEASE_NOTES 2026.8.3–2026.12.0 name no change to a locally managed
+    # named tunnel's `tunnel --config … run` (2026.12.0: rate-limit error,
+    # supervisor error handling flattened, bootstrap refreshed before
+    # reconnecting after a region change, websocket library bumps, distroless
+    # digests).
     #
     # No `env_file:` and no `environment:`: the tunnel's credential is the
     # locally managed one in the volume below, and it needs nothing of the
     # application's (tests/test_service_secret_isolation.py).
-    image: cloudflare/cloudflared:2026.11.2@sha256:55c7e3e8d89d5e8d20b75a82f3602cbf98e06db406e73e282073cfdc5a9a3af6
+    image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
     container_name: juristid-main-tunnel
     restart: unless-stopped
     logging: *bounded-logs
