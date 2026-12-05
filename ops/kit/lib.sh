@@ -159,7 +159,7 @@ kit_d1_layout_guard() {
 # ---------------------------------------------------------------------------------------------------------------------------
 # Deployment phase journal and the instruction for an interrupted deployment
 # ---------------------------------------------------------------------------------------------------------------------------
-KIT_PHASES="d1-start d1-checkout-moved d1-pass d2-start d2-backup-verified d2-migrated d2-swapped d2-pass accept-pass"
+KIT_PHASES="d1-start d1-checkout-moved d1-pass d2-start d2-backup-verified d2-migrated d2-grants-verified d2-swapped d2-pass accept-pass"
 # kit_state_mark PHASE — append «UTC PHASE pid» to $REL/STATE (append-only; never rewritten)
 kit_state_mark() {
   local p="$1" ok=0
@@ -190,6 +190,8 @@ kit_resume_advice() {
               echo "NEXT: run d2 again (it takes and verifies a new set) — or stop here: nothing to undo.";;
     d2-migrated) echo "DONE: the TARGET migration is applied; the PREVIOUS image still serves on the expanded schema. NOT DONE: the swap."
               echo "NEXT: NEVER migrate back. Either run d2 again (it recognises the applied migration and continues at the swap) or leave PREVIOUS serving; Kaur decides.";;
+    d2-grants-verified) echo "DONE: the TARGET migration is applied and the runtime's grants are re-asserted and verified as the runtime itself; PREVIOUS still serves. NOT DONE: the swap."
+              echo "NEXT: NEVER migrate back. Run d2 again (it continues at the swap) or leave PREVIOUS serving; Kaur decides.";;
     d2-swapped) echo "DONE: TARGET serves. NOT DONE: d2's after-swap gates did not all pass."
               echo "NEXT: run the read-only acceptance; if it fails, rollback-code-only.sh is Kaur's decision (the migration stays).";;
     d2-pass) echo "DONE: d2 passed. NEXT: the read-only acceptance.";;
@@ -454,7 +456,8 @@ kit_state_show() {
   n="$( [ -f "$REL/STATE" ] && sed '/^$/d' "$REL/STATE" | wc -l || echo 0)"
   case "$last" in
     none) next=run-d1;; d1-start|d1-checkout-moved) next=rerun-d1;; d1-pass) next=run-d2;;
-    d2-start|d2-backup-verified) next=rerun-d2;; d2-migrated) next=owner-decides; migrated=yes;;
+    d2-start|d2-backup-verified) next=rerun-d2;;
+    d2-migrated|d2-grants-verified) next="owner-decides"; migrated=yes;;
     d2-swapped) next=accept; migrated=yes; serving=target;; d2-pass) next=accept; migrated=yes; serving=target;;
     accept-pass) next=night-check; migrated=yes; serving=target;;
   esac
@@ -484,4 +487,84 @@ kit_verdict_summary() {
     echo "NOT ACCEPTED: $pass passed, $fail failed, $ro SKIPPED-READONLY (see the lines above)"
   fi
   return "$rc"
+}
+
+# ---------------------------------------------------------------------------------------------------------------------------
+# The database roles: declared stage, the real compose commands, migration (PR #792 review, P2-03)
+# ---------------------------------------------------------------------------------------------------------------------------
+# What the next real release runs is these functions, not a printed plan:
+#   d1-gates.sh step 6  kit_default_migrate_plan   `migrate --plan` in the TARGET image through the production compose file
+#   d2-migrate.sh       kit_db_role_stage_check, then the migration through `web` (stage superuser) or the `migrate` service
+#                       (stage split), the runtime grants re-asserted and verified as the runtime itself, the verifier's shape.
+# The stage is DECLARED by the release (KIT_DB_ROLE_STAGE in expected-state/*.state: superuser | split) and must agree with
+# BOTH the catalogue (who owns the database) and the host's migrator env file. A credential file's presence alone never selects a
+# path: a missing, stale or incomplete file STOPs before anything is migrated.
+#
+#   KIT_CONFIG_DIR   the host's config directory (default /mnt/user/appdata/juristid-main/config)
+#   KIT_PROJECT      the compose project (default juristid-main); REPO the checkout whose compose.yml is used
+#   KIT_COMPOSE_ENV  extra `VAR=value` words for compose's environment (the e2e rehearsal's data root and env-file paths)
+KIT_CONFIG_DIR="${KIT_CONFIG_DIR:-/mnt/user/appdata/juristid-main/config}"
+KIT_PROJECT="${KIT_PROJECT:-juristid-main}"
+KIT_DB_OWNER_ROLE="${KIT_DB_OWNER_ROLE:-juristid_owner}"
+KIT_DB_BOOTSTRAP_ROLE="${KIT_DB_BOOTSTRAP_ROLE:-juristid}"
+KIT_RUNTIME_ROLE="${KIT_RUNTIME_ROLE:-juristid_app}"
+KIT_MIGRATOR_ROLE="${KIT_MIGRATOR_ROLE:-juristid_migrator}"
+
+# kit_compose ARGS… — `docker compose` on the production project with the TARGET image (tag from KIT_TARGET_IMAGE), never a build
+kit_compose() {
+  local tag="${KIT_TARGET_IMAGE##*:}"
+  # shellcheck disable=SC2086 # KIT_COMPOSE_ENV is a list of VAR=value words by design
+  env JURISTID_IMAGE_TAG="$tag" JURISTID_GIT_SHA="${KIT_TARGET_SHA:-}" ${KIT_COMPOSE_ENV:-} \
+    "${KIT_DOCKER:-docker}" compose -p "$KIT_PROJECT" -f "$REPO/deploy/unraid-main/compose.yml" "$@"
+}
+
+# kit_default_migrate_plan — `migrate --plan` in the TARGET image, as the runtime `web` would run it: through the production
+# compose file (its network juristid-main-internal, its env file $KIT_CONFIG_DIR/juristid.env via JURISTID_ENV_FILE, POSTGRES_HOST
+# from the db-env block). The r108 kit's `docker run --network juristid-main_default --env-file $REPO/deploy/unraid-main/
+# juristid.env` named a network and a file that do not exist on the host, and no POSTGRES_HOST at all.
+kit_default_migrate_plan() {
+  KIT_COMPOSE_ENV="JURISTID_ENV_FILE=$KIT_CONFIG_DIR/juristid.env ${KIT_COMPOSE_ENV:-}" \
+    kit_compose run --rm --no-deps -T web python manage.py migrate --plan 2>&1 < /dev/null
+}
+
+# kit_db_owner_now — the database's owner as the catalogue says it (one name, or nothing)
+kit_db_owner_now() {
+  $SQ -c "select pg_get_userbyid(datdba) from pg_database where datname = current_database()" < /dev/null 2> /dev/null
+}
+
+# kit_migrate_env_problems — why $KIT_CONFIG_DIR/juristid-migrate.env cannot run the migrate service, or nothing. Names and the
+# two role names only; the password line's value is never read.
+kit_migrate_env_problems() {
+  local f="$KIT_CONFIG_DIR/juristid-migrate.env" mode
+  [ -f "$f" ] || { echo "juristid-migrate.env is missing"; return 0; }
+  mode="$(stat -c '%a' "$f" 2> /dev/null || echo '')"
+  [ "$mode" = 600 ] || echo "juristid-migrate.env is mode ${mode:-unknown}, not 600"
+  grep -qx "POSTGRES_USER=$KIT_MIGRATOR_ROLE" "$f" || echo "juristid-migrate.env does not say POSTGRES_USER=$KIT_MIGRATOR_ROLE"
+  grep -qx "POSTGRES_ASSUME_ROLE=$KIT_DB_OWNER_ROLE" "$f" || echo "juristid-migrate.env does not say POSTGRES_ASSUME_ROLE=$KIT_DB_OWNER_ROLE"
+  grep -Eq '^POSTGRES_PASSWORD=.+' "$f" || echo "juristid-migrate.env has no POSTGRES_PASSWORD line"
+  if grep -Eq '^(JURISTID_PROCESS_ROLE|JURISTID_DB_BOOTSTRAP_PASSWORD)=' "$f"; then
+    echo "juristid-migrate.env names JURISTID_PROCESS_ROLE or JURISTID_DB_BOOTSTRAP_PASSWORD, which belong to compose.yml / juristid-db-init.env"
+  fi
+  return 0
+}
+
+# kit_db_role_stage_check — the declared KIT_DB_ROLE_STAGE agrees with the catalogue and the migrator env file. Prints PASS or
+# FAIL lines; returns 1 on any disagreement (nothing has been run).
+kit_db_role_stage_check() {
+  local owner env_problems bad=0
+  case "${KIT_DB_ROLE_STAGE:-}" in
+    superuser | split) ;;
+    *) echo "FAIL db roles: KIT_DB_ROLE_STAGE [${KIT_DB_ROLE_STAGE:-}] is not declared superuser or split (expected-state)"; return 1;;
+  esac
+  owner="$(kit_db_owner_now)" || owner=""
+  env_problems="$(kit_migrate_env_problems)"
+  if [ "$KIT_DB_ROLE_STAGE" = superuser ]; then
+    [ "$owner" = "$KIT_DB_BOOTSTRAP_ROLE" ] || { echo "FAIL db roles: declared superuser, but the database is owned by [${owner:-unreadable}], not $KIT_DB_BOOTSTRAP_ROLE — the cutover has begun; the release must declare split"; bad=1; }
+    [ ! -e "$KIT_CONFIG_DIR/juristid-migrate.env" ] || { echo "FAIL db roles: declared superuser, but $KIT_CONFIG_DIR/juristid-migrate.env exists — a stale file from a rolled-back cutover, or a cutover in progress; Kaur decides"; bad=1; }
+  else
+    [ "$owner" = "$KIT_DB_OWNER_ROLE" ] || { echo "FAIL db roles: declared split, but the database is owned by [${owner:-unreadable}], not $KIT_DB_OWNER_ROLE"; bad=1; }
+    [ -z "$env_problems" ] || { echo "FAIL db roles: declared split, but $(tr '\n' ';' <<<"$env_problems")"; bad=1; }
+  fi
+  [ "$bad" = 0 ] && echo "PASS db roles: declared $KIT_DB_ROLE_STAGE; the database owner [$owner] and the migrator env file agree"
+  return "$bad"
 }

@@ -5,7 +5,7 @@
 #   bash ops/kit/build.sh --release r109 --state r108 --release-env PATH/release.env --out DIR
 #     -> DIR/kit-r109/ (the kit, as it is copied to $REL on the host) and DIR/kit-r109.tar.gz + DIR/kit-r109.SHA256SUMS
 #
-# The kit:  lib.sh  d1-gates.sh  host-lock-check.sh  expected-state.env (= expected-state/<state>.state)  release.env (given)
+# The kit:  lib.sh  d1-gates.sh  d2-migrate.sh  host-lock-check.sh  expected-state.env (= expected-state/<state>.state)  release.env (given)
 #           acceptance/*  VERSION (kit name, source revision, target revision and image id, then the sha256 of every file)
 # release.env must declare REL, REPO, PREVIOUS, KIT_TARGET_SHA (40 hex), KIT_TARGET_IMAGE, KIT_TARGET_IMAGE_ID (sha256:…) and
 # KIT_EXPECTED_PLAN; build.sh refuses one that does not, so a kit can never be built for «main» or a short sha.
@@ -45,7 +45,7 @@ SRC_REV="${KIT_SOURCE_REV:-$(git -C "$HERE" rev-parse HEAD 2> /dev/null || echo 
 EPOCH="${KIT_SOURCE_EPOCH:-$(git -C "$HERE" log -1 --format=%ct 2> /dev/null || echo 0)}"
 NAME="kit-$REL_NAME"; K="$OUT/$NAME"
 rm -rf "$K"; mkdir -p "$K/acceptance"
-cp "$HERE/lib.sh" "$HERE/d1-gates.sh" "$HERE/host-lock-check.sh" "$K/"
+cp "$HERE/lib.sh" "$HERE/d1-gates.sh" "$HERE/d2-migrate.sh" "$HERE/host-lock-check.sh" "$K/"
 cp "$HERE/expected-state/$STATE.state" "$K/expected-state.env"
 tr -d '\r' < "$RENV" > "$K/release.env"
 cp "$HERE"/acceptance/* "$K/acceptance/"

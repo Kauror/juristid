@@ -52,6 +52,8 @@ report #1 showed (1,065 of its 1,067 mismatches):
 * **Commencements on a Teema closed before and after the reading are not written by contract**
   (docs/adr/0213 §10.6 and §15): such a difference is `NOT_WRITTEN_CLOSED`, a permitted
   non-write — never MATCH (nothing was verified) and never DIFFERENT.
+  r109 QA (5.12.2026): the same holds for the **stage** of such a Teema (docs/adr/0213
+  §10.13; `CLOSED_NOT_WRITTEN`).
 
 **Corrections r101 (30.11.2026, ADR 0238 «r101», audit r99 J-15)**:
 
@@ -125,8 +127,14 @@ NOT_COMPARED = "NOT_COMPARED"
 NOT_WRITTEN_CLOSED = "NOT_WRITTEN_CLOSED"
 #: The compared fields that contract leaves unwritten on such a Teema. Restated, not imported
 #: (the engine's list also names the step and the request, which the oracle already expects
-#: empty on a closed Teema).
-CLOSED_NOT_WRITTEN = ("commencements",)
+#: empty on a closed Teema). The stage too (r109 QA, 5.12.2026): a closed Teema stays in the
+#: period it was closed in and no night moves it afterwards (docs/adr/0213 §10.13 «the stage
+#: moves to Lovable's as an import … no night could move it afterwards»; the engine's
+#: `_lifecycle_matches` does not compare a closed Teema's stage). Live case 2026_162: closed as
+#: SUPERSEDED at «kooskõlastusringil», its successor came into force and Lovable moved the
+#: predecessor to «jõustunud» too; the night rightly left it, and the r108 oracle called it a
+#: MISMATCH. A Teema closed or reopened tonight is still compared.
+CLOSED_NOT_WRITTEN = ("commencements", "stage")
 
 #: Where the oracle deliberately does not decide, because the approved contract
 #: does not state the rule and the engine's choice is its own. These values are

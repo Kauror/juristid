@@ -12,6 +12,7 @@ Nothing here runs on the host by itself. A kit is generated with `build.sh`, cop
 |---|---|
 | `lib.sh` | The shared gates. Every function prints one line per finding and returns non-zero; the caller decides to STOP. |
 | `d1-gates.sh` | The release-independent core of d1, in order: layout, window, host lock, checkout, write-once baseline, checkout move, exact identity, `migrate --plan`, MCP privilege shapes. A release's own payload pins run after it. |
+| `d2-migrate.sh` | The release-independent migration core of d2 (PR #792): migrates by the **declared** database-role stage (`KIT_DB_ROLE_STAGE`: `superuser` through `web`, `split` through the `migrate` service), only after the catalogue and the host's `juristid-migrate.env` agree; in `split` re-asserts and verifies the runtime grants, confirms the runtime by its own login and the verifier's shape (`KIT_VERIFIER_ROLE`). Exit 2 on any STOP, so the release's swap never runs and the previous image keeps serving. |
 | `host-lock-check.sh` | Read-only report on who holds `/tmp/juristid-host-lock`, and the owner-verified removal of a provably stale lock. |
 | `expected-state/rNNN.state` | Shell-sourced; `build.sh` installs it as the kit's `expected-state.env` (the repository ignores `*.env` as secrets, and this file holds none). The **declared** production state a release expects: the MCP role shapes (sequences included), the declared `migrate --plan` preamble, the declared read-only skips and the timing table. `tests/test_ops_kit.py` holds it to the code. |
 | `acceptance/` | `run_in_web.sh` streams a read-only check into the web container. It can use the verifier role (below). It also holds the r104 re-pinned checks and the persona prelude. |
@@ -81,9 +82,9 @@ That gives SELECT on the public tables except the 13 withheld ones, no privilege
 - Once the session default is off, the verifier can create TEMP tables (TEMPORARY stays with PUBLIC, as `app/mcp_server/db_role.py` explains) and large objects (`lo_create`). Neither touches business data.
 - Checks that read a withheld table (e.g. a persona resolved from `accounts_user`) cannot run as the verifier. They stay on the session-read-only path, or must be rewritten to read `accounts_user_mcp`.
 
-**Activation is the owner's decision.** Creating `juristid_verify` in production belongs in the DB-role cutover window of `DATABASE-ROLE-HARDENING-PLAN.md`, together with the application role changes. This PR creates no role anywhere but the test database.
+**Activation is the owner's decision.** Creating `juristid_verify` in production belongs in the DB-role cutover window, together with the application role changes: [`deploy/unraid-main/DATABASE-ROLE-CUTOVER.md`](../../deploy/unraid-main/DATABASE-ROLE-CUTOVER.md) stage 1 step 5 creates it with `--owner juristid_owner` (after the split `web` cannot `--apply`), and its rollback re-asserts it. The role prototype (`devtools/db_roles_prototype.sh`, step V) rehearses both. Nothing creates it in production by itself.
 
 ## Deferred
 
 - **SBOM.** Generating and verifying a runtime SBOM in the kit is deferred. The review produced one by hand (`sbom-runtime-c4beea3a.cdx.json`).
-- **Porting the release-specific d1/d2 gates** (the payload pins, schema proofs, preflight and backup/swap) onto `lib.sh` is deferred. Until that is done, a release's `mk`-generated scripts call these functions after `d1-gates.sh`.
+- **Porting the release-specific d1/d2 gates** (the payload pins, schema proofs, preflight and backup/swap) onto `lib.sh` is deferred. Until that is done, a release's `mk`-generated scripts call these functions after `d1-gates.sh`, and its d2 calls `d2-migrate.sh` after its verified backup and before its swap, in place of its own `migrate` line.

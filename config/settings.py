@@ -189,6 +189,19 @@ _database["CONN_MAX_AGE"] = env_int("DJANGO_DB_CONN_MAX_AGE", 60)
 # cursor wrapper (so no query budget counts it) and is one local round trip.
 _database["CONN_HEALTH_CHECKS"] = True
 _database["OPTIONS"] = {"sslmode": env("POSTGRES_SSLMODE", "prefer")}
+# The role a session switches to right after it connects (Django's
+# `assume_role`, a `SET ROLE`). Set only for the migration process: it logs in
+# as `juristid_migrator`, which holds nothing of its own, and creates and alters
+# objects as the NOLOGIN owner `juristid_owner` (app/core/db_roles.py, W059).
+# Empty — every long-running process — means no SET ROLE.
+_assume_role = env("POSTGRES_ASSUME_ROLE", "").strip()
+if _assume_role:
+    _database["OPTIONS"]["assume_role"] = _assume_role  # type: ignore[index]
+
+# Stage 4 of the database-role cutover (deploy/unraid-main/DATABASE-ROLE-CUTOVER.md):
+# juristid.W059 becomes the error juristid.E059, so `web` refuses to start as a
+# role that is not least-privilege. Off until the owner switches it on.
+JURISTID_DB_ROLE_ENFORCE = env_bool("JURISTID_DB_ROLE_ENFORCE", default=False)
 
 # -- process role: the read-only MCP server (docs/adr/0185 §1) ---------------
 #

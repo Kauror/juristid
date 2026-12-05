@@ -157,18 +157,36 @@ services:
     # dump) for no benefit. The database is given exactly the three variables
     # its image reads, and tests/test_service_secret_isolation.py holds it there.
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-juristid}
-      POSTGRES_USER: ${POSTGRES_USER:-juristid}
+      # Fixed, not interpolated (database-role cutover,
+      # deploy/unraid-main/DATABASE-ROLE-CUTOVER.md): the image reads these two only when it
+      # initialises an EMPTY cluster, and the user it is given then becomes the
+      # cluster's bootstrap SUPERUSER. After the cutover `juristid.env` names the
+      # runtime login `juristid_app`; were this `${POSTGRES_USER}`, a recovery
+      # that passed `--env-file juristid.env` would initialise a new cluster with
+      # the runtime as its superuser. Fixed here, no env file can do that. On an
+      # existing cluster both are ignored, and with nothing interpolated they
+      # resolve exactly as before, so `db`'s configuration is unchanged.
+      POSTGRES_DB: juristid
+      POSTGRES_USER: juristid
       # Read by the image ONCE, when it initialises an empty cluster; on every
       # later start the password already lives in the cluster and this value is
       # ignored. So day to day it is empty — Compose interpolates it, and no
       # file beside this one supplies it (the preflight refuses a `.env` here).
-      # Initialising a new cluster (disaster recovery onto an empty `postgres/`)
-      # is the one time it is needed, and the runbook passes it then with
-      # `--env-file <the environment file>`, which feeds interpolation only and
-      # sends nothing else into a container (RECOVERY.md). Forgetting it fails
-      # closed: the image refuses to initialise without a password.
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      # Initialising a new cluster (first install, or disaster recovery onto an
+      # empty `postgres/`) is the one time it is needed, and the runbook passes
+      # it then with `--env-file juristid-db-init.env`, which feeds
+      # interpolation only and sends nothing else into a container.
+      #
+      # A variable of its own, JURISTID_DB_BOOTSTRAP_PASSWORD, never
+      # POSTGRES_PASSWORD (PR #792 review, P2-02): after the cutover
+      # juristid.env's POSTGRES_PASSWORD is the RUNTIME's, and a recovery that
+      # passed `--env-file juristid.env` would have given the new superuser that
+      # password. No application env file holds this name (the preflight
+      # refuses it in juristid.env), so `--env-file juristid.env` now leaves it
+      # empty and the image refuses to initialise («superuser password is not
+      # specified»): it fails closed. Unset, it resolves to the same empty
+      # value as before, so `db`'s configuration is unchanged.
+      POSTGRES_PASSWORD: ${JURISTID_DB_BOOTSTRAP_PASSWORD:-}
     volumes:
       # PostgreSQL 18 keeps its cluster in a major-version subdirectory
       # (/var/lib/postgresql/18/docker), so the persistent mount belongs one
@@ -179,7 +197,7 @@ services:
     networks:
       - internal
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-juristid} -d ${POSTGRES_DB:-juristid}"]
+      test: ["CMD-SHELL", "pg_isready -U juristid -d juristid"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -259,6 +277,12 @@ services:
       # inherits a service's environment, so a test process started here sees it
       # and stops. The application itself never reads it.
       JURISTID_RUNTIME: deployed
+      # The process role, set here and not in juristid.env: a service's own
+      # `environment:` wins over its env file, so no edit of juristid.env can make
+      # this process the migration process, which alone may SET ROLE to the owner
+      # (app/core/db_roles.py role_state, juristid.W059/E059). Every application
+      # service names its own; `migrate` alone says `migrate`.
+      JURISTID_PROCESS_ROLE: web
     depends_on:
       db:
         condition: service_healthy
@@ -391,6 +415,8 @@ services:
       # inherits a service's environment, so a test process started here sees it
       # and stops. The application itself never reads it.
       JURISTID_RUNTIME: deployed
+      # As on `web`: the process role is the service's, not juristid.env's.
+      JURISTID_PROCESS_ROLE: worker
     depends_on:
       db:
         condition: service_healthy
@@ -508,6 +534,8 @@ services:
       # As on every other service in this file: `config/test_safety.py` refuses
       # to run the test suite in a process that inherits this marker.
       JURISTID_RUNTIME: deployed
+      # As on `web`: the process role is the service's, not juristid.env's.
+      JURISTID_PROCESS_ROLE: worker
     depends_on:
       db:
         condition: service_healthy
@@ -576,6 +604,8 @@ services:
       # As on every other service in this file: `config/test_safety.py` refuses
       # to run the test suite in a process that inherits this marker.
       JURISTID_RUNTIME: deployed
+      # As on `web`: the process role is the service's, not juristid.env's.
+      JURISTID_PROCESS_ROLE: worker
     depends_on:
       db:
         condition: service_healthy
@@ -624,6 +654,8 @@ services:
       # As on every other service in this file: `config/test_safety.py` refuses
       # to run the test suite in a process that inherits this marker.
       JURISTID_RUNTIME: deployed
+      # As on `web`: the process role is the service's, not juristid.env's.
+      JURISTID_PROCESS_ROLE: worker
     depends_on:
       db:
         condition: service_healthy
@@ -637,6 +669,53 @@ services:
     cap_drop:
       - ALL
     pids_limit: 128
+    networks:
+      - internal
+
+  # The migration process once the database roles are split (juristid.W059,
+  # app/core/db_roles.py, deploy/unraid-main/DATABASE-ROLE-CUTOVER.md).
+  #
+  # Inactive until the cutover: behind the `ops` profile `up` never starts it,
+  # and an ordinary start never reads its credentials (the second env file is
+  # `required: false`, so its absence is not an error anywhere). After stage 1
+  # of the cutover `juristid-migrate.env` (mode 600, never in Git) names the
+  # migrator login and POSTGRES_ASSUME_ROLE=juristid_owner, and a release
+  # migrates here — `scripts/deploy/lib.sh` `deployment_plan` chooses this
+  # service when that file exists on the host:
+  #
+  #   docker compose -p juristid-main -f compose.yml run --rm migrate python manage.py migrate
+  #   docker compose -p juristid-main -f compose.yml run --rm migrate python manage.py database_roles --apply-runtime-grants
+  #
+  # `scripts/migrate-guard.sh` refuses to run anything without
+  # POSTGRES_ASSUME_ROLE, so this service can never quietly migrate as whatever
+  # `juristid.env` names. No mounts: a migration reads and writes PostgreSQL only.
+  migrate:
+    image: juristid-main-web:${JURISTID_IMAGE_TAG:-local}
+    container_name: juristid-main-migrate
+    profiles: ["ops"]
+    restart: "no"
+    logging: *bounded-logs
+    entrypoint: ["sh", "/app/scripts/migrate-guard.sh"]
+    command: ["python", "manage.py", "migration_plan"]
+    env_file:
+      - path: ${JURISTID_ENV_FILE:-/mnt/user/appdata/juristid-main/config/juristid.env}
+      - path: ${JURISTID_MIGRATE_ENV_FILE:-/mnt/user/appdata/juristid-main/config/juristid-migrate.env}
+        required: false
+    environment:
+      <<: *db-env
+      SEED_DEV_DATA: "0"
+      JURISTID_RUNTIME: deployed
+      # The one process that may SET ROLE to the owner (scripts/migrate-guard.sh,
+      # app/core/db_roles.py role_state). Set here, where no env file can.
+      JURISTID_PROCESS_ROLE: migrate
+    depends_on:
+      db:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 64
     networks:
       - internal
 

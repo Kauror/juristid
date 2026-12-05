@@ -33,6 +33,7 @@ APPLICATION_SERVICES = (
     "notifications",
     "mcp",
     "mcp-writer",
+    "migrate",
 )
 
 

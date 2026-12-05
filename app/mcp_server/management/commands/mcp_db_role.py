@@ -42,6 +42,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import DatabaseError, connection, transaction
 
+from app.core import db_roles
 from app.mcp_server import db_role
 
 
@@ -83,6 +84,9 @@ class Command(BaseCommand):
             raise CommandError("--role must be a plain lower-case identifier, e.g. juristid_mcp.")
         database = str(settings.DATABASES["default"]["NAME"])
         owner = (options["owner"] or "").strip() or self._connected_role(options)
+        refusal = db_roles.owner_refusal(owner)
+        if refusal:
+            raise CommandError(refusal)
         if role == owner:
             raise CommandError("The MCP role cannot be the role that owns the tables.")
         for name, value in (("--owner", owner), ("the database name", database)):
@@ -96,18 +100,34 @@ class Command(BaseCommand):
             raise CommandError("--statement-timeout-seconds must be at least 1.")
 
         if options["print_sql"]:
-            if options["password_stdin"] or options["password_env"]:
-                raise CommandError("--print-sql never takes a password; --apply sets it.")
+            # With --password-stdin (after the database-role cutover, when `web` can no
+            # longer --apply), the password is printed only as its SCRAM-SHA-256
+            # verifier, like `database_roles --print-bootstrap-sql --passwords-stdin`.
+            # The last line is the completion marker juristid-role-sql.sh requires.
+            password = self._password(options)
+            verifier = db_role.scram_verifier(password) if password is not None else None
             for statement in db_role.role_sql(
-                role=role, owner=owner, database=database, statement_timeout_seconds=timeout
+                role=role,
+                owner=owner,
+                database=database,
+                password_verifier=verifier,
+                statement_timeout_seconds=timeout,
             ):
                 self.stdout.write(f"{statement};")
             self.stdout.write(
-                "-- The password is set by `mcp_db_role --apply --password-stdin`, "
+                "-- The password is above only as its SCRAM-SHA-256 verifier."
+                if verifier
+                else "-- The password is set by `mcp_db_role --apply --password-stdin` (or "
+                "`--print-sql --password-stdin` after the database-role cutover), "
                 "never printed here."
             )
+            self.stdout.write(db_roles.SQL_COMPLETE_MARKER)
             return
 
+        with connection.cursor() as cursor:
+            refusal = db_roles.apply_refusal(cursor, command="mcp_db_role")
+        if refusal:
+            raise CommandError(refusal)
         password = self._password(options)
         verifier = db_role.scram_verifier(password) if password is not None else None
         try:

@@ -35,10 +35,16 @@ whose every value is a unique sentinel:
         `POSTGRES_PASSWORD` resolves empty (the cluster already holds it).
 
     assert_service_env_isolation.py [--mcp M --mcp-tunnel T] initialising.json sentinels.env \
-        --initialising
-        the disaster-recovery shape: `--env-file sentinels.env` feeds
-        interpolation, so the database's password is the file's — and still no
-        other value of the file reaches it.
+        --initialising --db-init db-init.env
+        the disaster-recovery shape: `--env-file db-init.env` feeds
+        interpolation, so the database's password is that file's
+        JURISTID_DB_BOOTSTRAP_PASSWORD — and no value of it reaches any other
+        service (PR #792 review, P2-02).
+
+    Passing the APPLICATION's file as `--env-file` (what recovery did before
+    P2-02) is the routine shape: the database's password stays empty, so the
+    runtime's file can never initialise a cluster. And in every shape the
+    database never takes the application file's POSTGRES_PASSWORD.
 
 Either way `web` must hold the main file's `DJANGO_SECRET_KEY` sentinel, `mcp`
 its own file's and `mcp-tunnel` its own tunnel id: that proves each sentinel
@@ -73,6 +79,10 @@ DB_ALLOWED = frozenset({"POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD"})
 
 #: The tunnel is locally managed: its credential is a file in its own volume.
 TUNNEL_ALLOWED: frozenset[str] = frozenset()
+
+#: The one key of juristid-db-init.env: the bootstrap superuser's password,
+#: read by `db` only when a cluster is initialised (PR #792 review, P2-02).
+BOOTSTRAP_KEY = "JURISTID_DB_BOOTSTRAP_PASSWORD"
 
 #: The services that take no environment file at all.
 ALLOWED = {"db": DB_ALLOWED, "tunnel": TUNNEL_ALLOWED}
@@ -350,9 +360,15 @@ def violations(
     mcp_tunnel_sentinels: dict[str, str] | None = None,
     main_file: str | None = None,
     mcp_writer_sentinels: dict[str, str] | None = None,
+    bootstrap_sentinels: dict[str, str] | None = None,
 ) -> list[str]:
     """Every way the resolution breaks the rule, by key and service name only."""
     found: list[str] = []
+    for name, service in services.items():
+        if name != "db":
+            found.extend(
+                _leaks(name, service, bootstrap_sentinels or {}, source="juristid-db-init.env")
+            )
     for name, allowed in ALLOWED.items():
         if name not in services:
             found.append(f"{name}: not in the resolved model — is this the production file?")
@@ -373,10 +389,16 @@ def violations(
 
     database = _environment(services.get("db", {}))
     password = database.get("POSTGRES_PASSWORD")
-    expected = sentinels.get("POSTGRES_PASSWORD", "") if initialising else ""
+    expected = (bootstrap_sentinels or {}).get(BOOTSTRAP_KEY, "") if initialising else ""
     if password != expected:
-        shape = "the environment file's" if initialising else "empty"
+        shape = f"juristid-db-init.env's {BOOTSTRAP_KEY}" if initialising else "empty"
         found.append(f"db: POSTGRES_PASSWORD is not {shape} in this shape of invocation")
+    runtime_password = sentinels.get("POSTGRES_PASSWORD")
+    if runtime_password and password == runtime_password:
+        found.append(
+            "db: takes the application environment file's POSTGRES_PASSWORD: the runtime's "
+            "file could initialise a cluster"
+        )
 
     web = _environment(services.get("web", {}))
     if CONTROL_KEY in sentinels and web.get(CONTROL_KEY) != sentinels[CONTROL_KEY]:
@@ -539,7 +561,7 @@ def main(argv: list[str]) -> int:
     if initialising:
         arguments.remove("--initialising")
     options: dict[str, str] = {}
-    for flag in ("--mcp", "--mcp-tunnel", "--mcp-writer"):
+    for flag in ("--mcp", "--mcp-tunnel", "--mcp-writer", "--db-init"):
         if flag in arguments:
             index = arguments.index(flag)
             if index + 1 >= len(arguments):
@@ -555,6 +577,13 @@ def main(argv: list[str]) -> int:
     mcp = read_env_file(Path(options["--mcp"])) if "--mcp" in options else None
     tunnel = read_env_file(Path(options["--mcp-tunnel"])) if "--mcp-tunnel" in options else None
     writer = read_env_file(Path(options["--mcp-writer"])) if "--mcp-writer" in options else None
+    bootstrap = read_env_file(Path(options["--db-init"])) if "--db-init" in options else None
+    if initialising and not bootstrap:
+        print(
+            "--initialising needs --db-init (juristid-db-init.env's synthetic copy)",
+            file=sys.stderr,
+        )
+        return 2
     found = violations(
         services,
         sentinels,
@@ -563,6 +592,7 @@ def main(argv: list[str]) -> int:
         mcp_tunnel_sentinels=tunnel,
         main_file=arguments[1],
         mcp_writer_sentinels=writer,
+        bootstrap_sentinels=bootstrap,
     )
     for line in found:
         print(f"::error::{line}")

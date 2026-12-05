@@ -295,10 +295,12 @@ def test_the_start_script_runs_the_checks_and_only_then_the_command() -> None:
     `set -eu` is what makes a refused check stop the script; `--fail-level
     ERROR` is what makes `check` exit non-zero on an Error and not on a Warning;
     `exec` keeps the served process as PID 1. No `migrate`, no `|| true`.
+    `--database default` is the database-role cutover's startup privilege check
+    (juristid.W059, an error E059 once JURISTID_DB_ROLE_ENFORCE=1).
     """
     assert _script_commands(SERVE_AFTER_CHECKS_SCRIPT) == [
         "set -eu",
-        "python manage.py check --deploy --fail-level ERROR",
+        "python manage.py check --deploy --database default --fail-level ERROR",
         'exec "$@"',
     ]
 
@@ -372,6 +374,30 @@ PARSER_SERVICES = {
     "unraid-test": set(),
 }
 
+#: The database-role cutover's `migrate` (deploy/unraid-main/DATABASE-ROLE-CUTOVER.md)
+#: runs the release image too but is not a worker: profile `ops`, `restart: "no"`,
+#: started only by an explicit `run --rm migrate python manage.py …`, so it serves
+#: nothing and has no healthcheck. Its command is a `manage.py` command, so a
+#: refused configuration still stops it; `migrate-guard.sh` refuses first without
+#: POSTGRES_ASSUME_ROLE (tests/test_db_role_cutover.py).
+ONE_OFF_SERVICES = {
+    "unraid-main": {"migrate"},
+    "unraid-test": set(),
+}
+
+
+def test_the_one_off_services_run_checked_manage_py_commands() -> None:
+    compose = yaml.safe_load(
+        (Path(settings.BASE_DIR) / "deploy" / "unraid-main" / "compose.yml").read_text(
+            encoding="utf-8"
+        )
+    )
+    for name in ONE_OFF_SERVICES["unraid-main"]:
+        service = compose["services"][name]
+        assert service["restart"] == "no", name
+        assert "healthcheck" not in service, name
+        assert service["command"][:2] == ["python", "manage.py"], name
+
 
 @pytest.mark.parametrize("stack", sorted(APPLICATION_WORKERS))
 def test_the_workers_and_their_healthchecks_already_refuse(stack: str) -> None:
@@ -393,6 +419,7 @@ def test_the_workers_and_their_healthchecks_already_refuse(stack: str) -> None:
         if name != "web"
         and service.get("image") == application
         and name not in PARSER_SERVICES[stack]
+        and name not in ONE_OFF_SERVICES[stack]
     }
     assert set(workers) == APPLICATION_WORKERS[stack], sorted(workers)
     for name, service in workers.items():
