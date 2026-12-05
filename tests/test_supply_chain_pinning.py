@@ -190,11 +190,11 @@ def test_production_postgres_is_the_digest_production_runs() -> None:
     """
     compose = yaml.safe_load((ROOT / "deploy/unraid-main/compose.yml").read_text("utf-8"))
     assert compose["services"]["db"]["image"] == (
-        "postgres:18@sha256:eb63372c1e05c755f55fa30cbd07aecc443676fc6c0fa90b9002d01537841e1a"
+        "postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     )
     assert compose["services"]["tunnel"]["image"] == (
-        "cloudflare/cloudflared:2026.11.1"
-        "@sha256:e613aadbc2d9511785d2e67a86b0c8ac18dd63a3f9af0d06faf04cbfdcb35f2d"
+        "cloudflare/cloudflared:2026.12.0"
+        "@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254"
     )
 
 

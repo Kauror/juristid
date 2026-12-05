@@ -1039,10 +1039,10 @@ MCP_WRITER_ENV_EXAMPLE = DEPLOY / "juristid-mcp-writer.env.example"
 MCP_TUNNEL_ENV_EXAMPLE = DEPLOY / "juristid-mcp-tunnel.env.example"
 
 #: The tunnel client, by tag and by digest: the multi-platform index
-#: ghcr.io/openai/tunnel-client:v0.0.21 resolved to on 2026-11-20.
+#: ghcr.io/openai/tunnel-client:v0.0.22 resolved to on 2026-12-03.
 TUNNEL_CLIENT_IMAGE = (
-    "ghcr.io/openai/tunnel-client:v0.0.21"
-    "@sha256:983df88cd56d49ae3863ae52b751d106c95aba8a03783c87ac2304b4e0cd154a"
+    "ghcr.io/openai/tunnel-client:v0.0.22"
+    "@sha256:0a7c53089d4e098c0739ad2ea379130d447a4109d8b8f3124c9efbc8ab59dfb9"
 )
 
 

@@ -290,7 +290,7 @@ jobs:
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft }}
     services:
       postgres:
-        image: postgres:18@sha256:eb63372c1e05c755f55fa30cbd07aecc443676fc6c0fa90b9002d01537841e1a
+        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
         env:
           POSTGRES_DB: juristid
           POSTGRES_USER: juristid
@@ -425,7 +425,7 @@ jobs:
     # the `tests` job, with their reasoning intact.
     services:
       postgres:
-        image: postgres:18@sha256:eb63372c1e05c755f55fa30cbd07aecc443676fc6c0fa90b9002d01537841e1a
+        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
         env:
           POSTGRES_DB: juristid
           POSTGRES_USER: juristid
@@ -657,7 +657,7 @@ jobs:
     # job and the recovery rehearsal keep a disk.
     services:
       postgres:
-        image: postgres:18@sha256:eb63372c1e05c755f55fa30cbd07aecc443676fc6c0fa90b9002d01537841e1a
+        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
         env:
           POSTGRES_DB: juristid
           POSTGRES_USER: juristid
@@ -943,7 +943,7 @@ jobs:
     # same server, same configuration, same semantics.
     services:
       postgres:
-        image: postgres:18@sha256:eb63372c1e05c755f55fa30cbd07aecc443676fc6c0fa90b9002d01537841e1a
+        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
         env:
           POSTGRES_DB: juristid
           POSTGRES_USER: juristid
@@ -1137,7 +1137,7 @@ jobs:
     # only thing that changed is what ran before the first screenshot: nothing.
     services:
       postgres:
-        image: postgres:18@sha256:eb63372c1e05c755f55fa30cbd07aecc443676fc6c0fa90b9002d01537841e1a
+        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
         env:
           POSTGRES_DB: juristid
           POSTGRES_USER: juristid
@@ -2503,7 +2503,7 @@ jobs:
 
           echo "--- mcp-tunnel: the pinned version, as nobody, with wget"
           compose run --rm --no-deps --entrypoint /usr/bin/tunnel-client mcp-tunnel --version | tee tunnel-version.txt
-          grep -q '0\.0\.21' tunnel-version.txt
+          grep -q '0\.0\.22' tunnel-version.txt
           compose run --rm --no-deps --entrypoint /bin/sh mcp-tunnel -c '
             set -e
             test "$(id -u)" = 65534

@@ -183,7 +183,21 @@ h_init="$($C --env-file "$CFG/juristid-db-init.env" config --hash db 2> /dev/nul
 [ "$h_init" != "$h_new" ] && ok P "juristid-db-init.env (and only it) changes db's definition: it supplies the bootstrap password" || bad P "juristid-db-init.env does not change db's definition"
 if [ -s "$W/compose-main.yml" ]; then
   h_main="$(docker compose -p juristid-main -f "$W/compose-main.yml" config --hash db 2> /dev/null | awk '{print $2}')"
-  [ "$h_main" = "$h_new" ] && ok P "db's resolved definition equals production's (origin/main compose.yml): $h_new" || bad P "db's definition differs from origin/main ($h_main vs $h_new): the release would recreate db"
+  # An announced db image move (ADR 0179; PINNED_DEFINITIONS in tests/test_service_secret_isolation.py) is the one
+  # deliberate change: compare with origin/main's definition given this release's image, so everything else still has to
+  # be identical, and expect the recreate below.
+  img_new="$($C config --images db 2> /dev/null | head -n 1)"
+  printf 'services:\n  db:\n    image: "%s"\n' "$img_new" > "$W/compose-main-db-image.yml"
+  h_main_img="$(docker compose -p juristid-main -f "$W/compose-main.yml" -f "$W/compose-main-db-image.yml" config --hash db 2> /dev/null | awk '{print $2}')"
+  DB_IMAGE_MOVES=0
+  if [ "$h_main" = "$h_new" ]; then
+    ok P "db's resolved definition equals production's (origin/main compose.yml): $h_new"
+  elif [ -n "$img_new" ] && [ "$h_main_img" = "$h_new" ]; then
+    DB_IMAGE_MOVES=1
+    ok P "db's definition equals production's except its image ($img_new): an announced maintenance step (ADR 0179)"
+  else
+    bad P "db's definition differs from origin/main ($h_main vs $h_new): the release would recreate db"
+  fi
 else
   note P INFO "origin/main not fetched: the production-definition comparison is the CI container job's"
 fi
@@ -198,14 +212,24 @@ fi
 $C down > /dev/null 2>&1; sudo rm -rf "$DATA/postgres"; sudo install -d -m 755 "$DATA/postgres"
 if [ -s "$W/compose-main.yml" ]; then
   # Start db with PRODUCTION's compose file, as the host has it today, then let this release's file take over.
-  docker compose -p juristid-main -f "$W/compose-main.yml" --env-file "$CFG/juristid.env" up -d db > "$OUT/P-init-main.log" 2>&1
+  # Both files: an r108-shaped compose file reads POSTGRES_PASSWORD (juristid.env), one with the P2-02 change reads
+  # JURISTID_DB_BOOTSTRAP_PASSWORD (juristid-db-init.env); each ignores the other's variable. origin/main is whichever
+  # of the two production runs once this branch's base is merged.
+  docker compose -p juristid-main -f "$W/compose-main.yml" --env-file "$CFG/juristid.env" --env-file "$CFG/juristid-db-init.env" \
+    up -d db > "$OUT/P-init-main.log" 2>&1
   wait_healthy juristid-main-db 90 || bad P "db did not start with production's compose file (initialised the r108 way)"
   docker compose -p juristid-main -f "$W/compose-main.yml" up -d db > /dev/null 2>&1   # the day-to-day shape (password empty)
   wait_healthy juristid-main-db 90
   id_before="$(docker inspect -f '{{.Id}}' juristid-main-db)"
-  $C up -d --no-build db > "$OUT/P-up-new.log" 2>&1; wait_healthy juristid-main-db 90
+  $C up -d --no-build db > "$OUT/P-up-new.log" 2>&1; wait_healthy juristid-main-db 90; up_rc=$?
   id_after="$(docker inspect -f '{{.Id}}' juristid-main-db)"
-  [ "$id_before" = "$id_after" ] && ok P "an existing cluster's db container is NOT recreated by this release's compose file" || bad P "this release's compose file recreated db (P-up-new.log)"
+  if [ "$DB_IMAGE_MOVES" = 1 ]; then
+    [ "$up_rc" = 0 ] && [ "$id_before" != "$id_after" ] && sudo test -e "$DATA/postgres/18/docker/PG_VERSION" \
+      && ok P "db recreated onto the moved image (maintenance step) and healthy on the existing cluster" \
+      || bad P "db did not come up on the moved image over the existing cluster (P-up-new.log)"
+  else
+    [ "$id_before" = "$id_after" ] && ok P "an existing cluster's db container is NOT recreated by this release's compose file" || bad P "this release's compose file recreated db (P-up-new.log)"
+  fi
   $C down > /dev/null 2>&1; sudo rm -rf "$DATA/postgres"; sudo install -d -m 755 "$DATA/postgres"
 fi
 $C --env-file "$CFG/juristid-db-init.env" up -d db > "$OUT/P-init.log" 2>&1

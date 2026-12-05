@@ -33,7 +33,7 @@ x-logging: &bounded-logs
 services:
   db:
     # Same digest as deploy/unraid-main/compose.yml (ADR 0179; PostgreSQL 18.6).
-    image: postgres:18@sha256:eb63372c1e05c755f55fa30cbd07aecc443676fc6c0fa90b9002d01537841e1a
+    image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     container_name: juristid-test-db
     # JIT off for this OLTP workload (AUD-039, docs/adr/0153): it fires on the
     # planner's estimated cost and spent 150-350 ms compiling statements that
@@ -347,7 +347,7 @@ services:
   tunnel:
     # Pinned like production's (ADR 0179): the same release and digest, not
     # `latest`, so a pull for something else cannot change this stack's tunnel.
-    image: cloudflare/cloudflared:2026.11.1@sha256:e613aadbc2d9511785d2e67a86b0c8ac18dd63a3f9af0d06faf04cbfdcb35f2d
+    image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
     container_name: juristid-test-tunnel
     restart: unless-stopped
     logging: *bounded-logs

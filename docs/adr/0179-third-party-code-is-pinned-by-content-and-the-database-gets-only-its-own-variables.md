@@ -35,6 +35,18 @@ same on-disk format, its notes ask for REINDEX of btree-on-bpchar, GIN and `gist
 affected); `cloudflare/cloudflared` → `2026.11.1@sha256:e613aadb…b35f2d` (`CI_GIT_COMMIT=518d7f79…`); the MCP
 tunnel client → `ghcr.io/openai/tunnel-client:v0.0.21@sha256:983df88c…0cd154a` (revision 714f2d67…).
 
+**Moved again 2026-12-03** (KOCORP update day): `postgres:18` → `sha256:64c8b0d3…ef9328`, still PostgreSQL
+**18.7** (`PG_VERSION=18.7-1.pgdg13+5`, a Debian rebuild of 2026-11-24, same server package, so no REINDEX
+beyond 2026-11-20's); `cloudflare/cloudflared` → `2026.11.2@sha256:55c7e3e8…9a3af6` (dependency bumps only);
+the MCP tunnel client → `ghcr.io/openai/tunnel-client:v0.0.22@sha256:0a7c5308…dfb9` (revision a6b18209…;
+upgrade guidance, MCP startup wait retries DNS «no such host»).
+
+**Moved again 2026-12-05** (update watch, issue #796): `cloudflare/cloudflared` →
+`2026.12.0@sha256:cfe98613…e0254` (`CI_GIT_COMMIT=735442ba…`; rate-limit error, supervisor and bootstrap
+reconnect changes, websocket library bumps); the Dockerfile bases moved to their rebuilt index digests:
+`python:3.13-slim-trixie` → `sha256:168d3a5d…e82a7` (Python 3.13.16 → 3.13.18) and
+`ghcr.io/astral-sh/uv:python3.13-trixie-slim` → `sha256:9e39bc63…49e00`.
+
 The same name has the same digest in every file, so CI, the rehearsals and
 production run one PostgreSQL. `aquasec/trivy` and both Dockerfile bases were
 already pinned this way and are unchanged.

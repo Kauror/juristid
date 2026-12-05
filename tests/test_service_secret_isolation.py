@@ -757,8 +757,10 @@ def test_the_check_does_not_pass_over_the_writer(
 # a change here is a deliberate, announced maintenance step — update the digest
 # in the same commit and say so in the release note.
 #
-# Last moved 2026-11-20 (#594, package J): postgres 18.7 and cloudflared 2026.11.1
-# pins; deploy/unraid-main maintenance plan, not a code release.
+# Last moved 2026-12-05 (update watch #796): cloudflared 2026.12.0 pin; before that
+# 2026-12-03 (update day): postgres:18 rebuild 64c8b0d3 (still 18.7) and cloudflared
+# 2026.11.2 pins. deploy/unraid-main maintenance step, not a code release.
+# Before: 2026-11-20 (#594, package J).
 #
 # db's TEXT moved 2026-12-04 (database-role cutover, first-boot guard): POSTGRES_DB
 # and POSTGRES_USER are written `juristid` instead of `${…:-juristid}`, and the
@@ -776,8 +778,8 @@ def test_the_check_does_not_pass_over_the_writer(
 # as before; the same CI step reconstructs the r108 spelling and compares the hashes.
 
 PINNED_DEFINITIONS = {
-    "db": "3b4a47d0a6933ce254d18b030e26a17c0ab084826afe635a4e0fb0ce68e7e85a",
-    "tunnel": "4cd9433dd540da3b31081d0f06d372423558df14df2678a3fad0aca06475d81d",
+    "db": "49b1c63c58bf111c07c8b436a8a8d61c395b619df6add612d59b3f4d1573ffaa",
+    "tunnel": "1a31fb755b03717ef945bb670b57c8e33a77809e2f5f7a3962652af676eab371",
 }
 
 
