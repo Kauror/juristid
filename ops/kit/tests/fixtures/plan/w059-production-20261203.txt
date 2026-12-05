@@ -1,0 +1,8 @@
+System check identified some issues:
+
+WARNINGS:
+?: (juristid.W059) The application is connected to PostgreSQL as role juristid, which holds SUPERUSER, CREATEROLE, BYPASSRLS, REPLICATION. A SQL mistake in a request would then reach the server's files and shell, not only the application's tables.
+	HINT: Create a LOGIN role with none of these attributes, make it the owner of the application's objects (REASSIGN OWNED BY), point POSTGRES_USER and POSTGRES_PASSWORD in juristid.env at it, and keep the superuser for backups and `mcp_db_role` only (deploy/unraid-main/README.md).
+Planned operations:
+matters.0055_entry_revision_occurred_at
+    Add field occurred_at to entryrevision

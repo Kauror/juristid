@@ -298,6 +298,7 @@ UPLOAD_TARGET = "/app/pending-uploads"
 #: `extractor`, which drained the corpus queue too; that service is gone from
 #: both stacks so `up -d` cannot restart the workload that saturated the array.
 READER = "intake-reader"
+MIGRATE = "migrate"
 
 
 def _upload_mounts(compose: dict[str, Any], service: str) -> list[str]:
@@ -586,9 +587,9 @@ def test_the_database_publishes_nothing_and_has_no_password_in_the_file(
     database = compose["services"]["db"]
     assert "ports" not in database
     # Named, since ADR 0179, but only as an interpolation the operator fills from
-    # the environment file when a cluster is initialised — never a value.
-    assert database.get("environment", {}).get("POSTGRES_PASSWORD", "${POSTGRES_PASSWORD:-}") == (
-        "${POSTGRES_PASSWORD:-}"
+    # juristid-db-init.env when a cluster is initialised (PR #792, P2-02) — never a value.
+    assert database.get("environment", {}).get("POSTGRES_PASSWORD") == (
+        "${JURISTID_DB_BOOTSTRAP_PASSWORD:-}"
     )
 
 
@@ -607,8 +608,15 @@ def test_nothing_starts_by_running_migrations_or_importing(compose: dict[str, An
     On boot they would run on every restart, and one of them writes 10,916
     files.
     """
-    for service in compose["services"].values():
+    for name, service in compose["services"].items():
         rendered = str(service.get("command", "")) + str(service.get("entrypoint", ""))
+        if name == MIGRATE:
+            # The one place a migration runs after the database-role cutover, by an
+            # explicit `run --rm migrate …` only: never started by `up`, never
+            # restarted, and left to its default it prints the plan, it does not
+            # apply it (test_the_migrate_service_is_an_explicit_one_off).
+            assert service["command"] == ["python", "manage.py", "migration_plan"]
+            rendered = str(service["command"])
         assert "migrate" not in rendered
         assert "historical_import" not in rendered
 
@@ -639,8 +647,38 @@ def test_nothing_seeds_synthetic_data(compose: dict[str, Any]) -> None:
 
 
 def test_containers_restart_unless_stopped(compose: dict[str, Any]) -> None:
-    for service in compose["services"].values():
-        assert service["restart"] == "unless-stopped"
+    for name, service in compose["services"].items():
+        if name == MIGRATE:
+            assert service["restart"] == "no", "a migration must never re-run by itself"
+            continue
+        assert service["restart"] == "unless-stopped", name
+
+
+def test_the_migrate_service_is_an_explicit_one_off(compose: dict[str, Any]) -> None:
+    """The migrator's service (database-role cutover, deploy/unraid-main/DATABASE-ROLE-CUTOVER.md).
+
+    Inactive until stage 1: behind its own `ops` profile, so `up`, `up -d
+    --no-build`, a restore's `up -d tunnel` and `--profile mcp` all leave it alone;
+    the migrator's env file is optional, so an ordinary start never needs it; and
+    the guard entrypoint refuses to run anything without POSTGRES_ASSUME_ROLE, so it
+    can never quietly migrate as whatever `juristid.env` names.
+    """
+    service = compose["services"][MIGRATE]
+    assert service["image"] == compose["services"]["web"]["image"]
+    assert service["profiles"] == ["ops"]
+    assert service["entrypoint"] == ["sh", "/app/scripts/migrate-guard.sh"]
+    assert "ports" not in service and "volumes" not in service
+    files = service["env_file"]
+    assert files[0] == {
+        "path": "${JURISTID_ENV_FILE:-/mnt/user/appdata/juristid-main/config/juristid.env}"
+    }
+    assert files[1] == {
+        "path": "${JURISTID_MIGRATE_ENV_FILE:-"
+        "/mnt/user/appdata/juristid-main/config/juristid-migrate.env}",
+        "required": False,
+    }
+    assert service["networks"] == ["internal"]
+    assert service["cap_drop"] == ["ALL"]
 
 
 # -- the environment template ---------------------------------------------
@@ -1025,8 +1063,15 @@ def test_ai_access_starts_only_when_it_is_named(compose: dict[str, Any]) -> None
     scripts leave a profiled service alone; naming it starts it. One profile
     for both, so `--profile mcp` brings up the pair and nothing more.
     """
-    gated = {name for name, service in compose["services"].items() if service.get("profiles")}
+    gated = {
+        name
+        for name, service in compose["services"].items()
+        if service.get("profiles") and name != MIGRATE
+    }
     assert gated == {MCP, MCP_TUNNEL, MCP_WRITER}
+    # The migrator's one-off is gated too, by a profile of its own, so
+    # `--profile mcp` never starts it (test_the_migrate_service_is_an_explicit_one_off).
+    assert compose["services"][MIGRATE]["profiles"] == ["ops"]
     for name in gated:
         assert compose["services"][name]["profiles"] == ["mcp"], name
 

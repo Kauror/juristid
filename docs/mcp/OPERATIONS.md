@@ -318,6 +318,20 @@ ADR 0188), `--no-deps` so neither `db` nor `tunnel` moves,
 docker compose -p juristid-main -f deploy/unraid-main/compose.yml up -d --no-build --no-deps web intake-reader searchindex intake-sweeper notifications
 ```
 
+> **After the database-role cutover** ([`deploy/unraid-main/DATABASE-ROLE-CUTOVER.md`](../../deploy/unraid-main/DATABASE-ROLE-CUTOVER.md)):
+> `web` connects as `juristid_app`, which owns nothing and cannot create roles, so every
+> `exec -T web … mcp_db_role --apply` / `mcp_writer_db_role --apply` below refuses by name before
+> any SQL («… not a superuser … Nothing was changed»). The same work is then done by printing the
+> statements with the owner named and piping them to the superuser over the `db` container's
+> local socket; the password reaches the SQL only as its SCRAM-SHA-256 verifier:
+>
+> ```bash
+> sed -n 's/^POSTGRES_PASSWORD=//p' /mnt/user/appdata/juristid-main/config/juristid-mcp.env | docker compose -p juristid-main -f deploy/unraid-main/compose.yml run --rm --no-deps -T web python manage.py mcp_db_role --print-sql --owner juristid_owner --password-stdin | docker exec -i juristid-main-db psql -X -v ON_ERROR_STOP=1 -1 -U juristid -d juristid
+> ```
+>
+> `mcp_writer_db_role` the same, with `juristid-mcp-writer.env`. Without `--password-stdin` the
+> role keeps its password. Before the cutover everything below is unchanged.
+
 **Create the MCP server's database role before it ever starts** (MCPSEC-03).
 `web` runs it, because `web`'s role owns the tables; the password goes from
 `juristid-mcp.env` to the command's stdin and is printed nowhere — not by

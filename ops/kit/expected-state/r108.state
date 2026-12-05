@@ -1,0 +1,61 @@
+# shellcheck shell=bash disable=SC2034
+# DECLARED expected production state after r108 (c4beea3a); r109 adds no migration, so its kit declares the same state. Every value here is derived from the code at c4beea3a and the r106/r108
+# release decisions — NOT read from production. A check that compares production with this file fails when production differs;
+# the fix is a reviewed change to THIS file (with the release that changes the code), never «take what production has».
+#
+# Sources:
+#   app/mcp_server/db_role.py WITHHELD_TABLES (13 since r106 #785: SEC-08's 11 + django_session + accounts_user)
+#   app/mcp_writes/db_role.py READABLE (20, incl. the view accounts_user_mcp) and WRITE_ALLOWLIST (4 tables)
+#   accounts 0008 (r106): the view accounts_user_mcp, readable by both MCP roles
+#   catalogue at r108: 180 public tables (relkind r/p) + 1 view (relkind v) the MCP roles read; 0055 added a column, no table
+KIT_STATE_REVISION=c4beea3a3c2327714eed06e41a4fcb13ee3c1a27
+KIT_READER_ROLE=juristid_mcp
+KIT_WRITER_ROLE=juristid_mcp_writer
+
+# The database roles (deploy/unraid-main/DATABASE-ROLE-CUTOVER.md; ops/kit/d2-migrate.sh). Production at r108: every process is
+# the bootstrap superuser `juristid`, which owns the database; no juristid-migrate.env on the host. A release after the owner's
+# cutover declares `split` here (a reviewed change to THIS file), and KIT_VERIFIER_ROLE=juristid_verify once the verifier exists.
+# d2-migrate.sh refuses to migrate when the catalogue or the host disagrees with the declaration.
+KIT_DB_ROLE_STAGE=superuser
+KIT_VERIFIER_ROLE=""
+
+# The reader: SELECT on every public table except exactly these 13; no other privilege anywhere; plus the view.
+KIT_READER_WITHHELD="accounts_accountcredentialtoken accounts_authenticationthrottle accounts_recoverycode accounts_sharedgatethrottle accounts_totpdevice accounts_trustedsigninsource accounts_user core_cache django_session mcp_access_mcpauthenticator mcp_access_mcpauthorizationcode mcp_access_mcpauthorizethrottle mcp_access_mcpenrolmentlink"
+KIT_PUBLIC_TABLES=180
+KIT_READER_READABLE_TABLES=167
+KIT_READER_VIEWS="accounts_user_mcp"
+# The same figures the r104 catalogue query (relkind r,p,v,m) prints: readable|total = (167 + 1)|(180 + 1)
+KIT_READER_RELATIONS="168|181"
+
+# The writer: SELECT on exactly these 20 relations (the view included), INSERT/UPDATE exactly as below, nothing else.
+KIT_WRITER_READABLE="accounts_breakglassgrant accounts_user_mcp audit_securityauditevent legacy_import_currentregisterstate legacy_import_lovablesynccohort legacy_import_lovablesynccontrol legacy_import_lovablesyncstate matters_matter matters_matterprocedurallink matters_matterresponsedeadline mcp_access_mcpaccessgrant mcp_access_mcptoken mcp_writes_mcpwriteapproval mcp_writes_mcpwritecounter mcp_writes_mcpwriteevent mcp_writes_mcpwriteproposal organisations_organisation submissions_submission workflow_nextaction workflow_stagevocabulary"
+# table:PRIVILEGE, one per granted write privilege
+KIT_WRITER_WRITES="audit_securityauditevent:INSERT mcp_writes_mcpwritecounter:INSERT mcp_writes_mcpwritecounter:UPDATE mcp_writes_mcpwriteevent:INSERT mcp_writes_mcpwriteproposal:INSERT"
+
+# Sequences: neither MCP role holds any privilege on a public sequence («sequence:PRIVILEGE» words; empty = none) and neither
+# owns any public relation. Both role_sql()s REVOKE ALL ON ALL SEQUENCES and revoke the default privileges on future ones; the
+# writer's inserts need none (identity columns / UUID keys).
+KIT_READER_SEQUENCE_PRIVS=""
+KIT_WRITER_SEQUENCE_PRIVS=""
+
+# migrate --plan: the system-check preamble production prints BEFORE «Planned operations:» (W059: the application role holds
+# SUPERUSER; owner-tracked). Only these check ids may appear, each as «?: (ID) PREFIX…» followed by exactly one HINT line.
+KIT_PLAN_ALLOWED_CHECKS="juristid.W059"
+KIT_PLAN_CHECK_PREFIX_juristid_W059="The application is connected to PostgreSQL as role "
+
+# Write-needing read-only checks: the exact set that MAY be reported SKIPPED-READONLY (the r108 night: 5). Anything else skipped
+# is a FAIL (a check that silently stopped running); one of these NOT skipped is also a FAIL (a write went through, or the
+# read-only shim is not in force).
+KIT_EXPECTED_READONLY_SKIPS="/teemad/uus/ for a lawyer|/teemad/eksport/koik.xlsx for the head|fresh sign-in: no Set-Cookie for __Host-sessionid|fresh sign-in: no Set-Cookie for __Host-csrftoken|fresh sign-in sets only the two __Host- cookies"
+
+# Timing (UTC minutes). One table for every kit script: the host's own jobs and the latest starts derived from them.
+KIT_BACKUP_AT=$((20 * 60 + 45))        # juristid-backup (cron)
+KIT_CYCLE_AT=$((22 * 60))              # the nightly cycle (cron), ends by ~23:20
+KIT_QUIET_FROM=$((20 * 60 + 30))       # no kit runs from here …
+KIT_QUIET_UNTIL=$((23 * 60 + 30))      # … to here
+KIT_END_MARGIN=25                      # every kit run must END this many minutes before KIT_BACKUP_AT
+# Durations (r103, the last migration release before r108: d1 2.5, d2 11, acceptance ~15–20; r108: d1 2, d2 7.5, acceptance 3).
+# The latest start of a step = backup − margin − 2 × (its own and every later step's duration): d1 19:10, d2 19:20, accept 19:44.
+KIT_D1_MINUTES=5
+KIT_D2_MINUTES=12
+KIT_ACCEPT_MINUTES=18

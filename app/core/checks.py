@@ -16,8 +16,9 @@ from django.core.checks import Error, Tags, Warning, register
 #: browser application and its workers; `web` and `worker` say the same thing
 #: explicitly; `mcp` is the read-only MCP server (docs/adr/0185); `mcp_writer`
 #: is the MCP write gateway (docs/adr/0189), the one process that executes an
-#: approved MCP proposal.
-KNOWN_PROCESS_ROLES = frozenset({"", "web", "worker", "mcp", "mcp_writer"})
+#: approved MCP proposal; `migrate` is the compose `migrate` service, the one
+#: process that may SET ROLE to the owner (database-role cutover, juristid.E059).
+KNOWN_PROCESS_ROLES = frozenset({"", "web", "worker", "mcp", "mcp_writer", "migrate"})
 
 #: The two processes that answer bearer tokens and serve no browser.
 MCP_PROCESS_ROLES = frozenset({"mcp", "mcp_writer"})
@@ -770,7 +771,8 @@ def _process_role_problems() -> list[Error | Warning]:
                 f"JURISTID_PROCESS_ROLE={role!r} is not a role this application has.",
                 hint=(
                     "Leave it empty for the browser application and its workers, or set mcp "
-                    "(the MCP server) or mcp_writer (the MCP write gateway)."
+                    "(the MCP server), mcp_writer (the MCP write gateway) or migrate (the "
+                    "compose migrate service)."
                 ),
                 id="juristid.E040",
             )
@@ -1135,11 +1137,39 @@ def check_mcp_writer_database_role(app_configs: Any = None, **kwargs: Any) -> li
     ]
 
 
+def _w059(msg: str, hint: str | None = None, *, always_error: bool = False) -> Error | Warning:
+    """juristid.W059, or juristid.E059 once the cutover is enforced.
+
+    A warning until stage 4 of the database-role cutover
+    (deploy/unraid-main/DATABASE-ROLE-CUTOVER.md): JURISTID_DB_ROLE_ENFORCE=1 in
+    juristid.env then makes it an error, so `web` (whose start runs
+    `check --database default`, scripts/serve-after-checks.sh) refuses to serve
+    as anything but the designed runtime role. A finding about the migration
+    process is an error from the start (``always_error``): that process exists
+    only after the split, and a migration that is not exactly the designed one
+    must not run.
+    """
+    if always_error or getattr(settings, "JURISTID_DB_ROLE_ENFORCE", False):
+        return Error(msg, hint=hint, id="juristid.E059")
+    return Warning(msg, hint=hint, id="juristid.W059")
+
+
+_SPLIT_HINT = (
+    "Split the roles as app/core/db_roles.py describes: a NOLOGIN owner "
+    "(juristid_owner) that the objects move to (REASSIGN OWNED BY is refused "
+    "for the bootstrap superuser, so `manage.py database_roles "
+    "--print-bootstrap-sql --previous-owner <role>` moves them one by one), a "
+    "migration login that only SET ROLEs to it, and a runtime login "
+    "(juristid_app) with DML only; point POSTGRES_USER and POSTGRES_PASSWORD "
+    "in juristid.env at the runtime login (deploy/unraid-main/README.md)."
+)
+
+
 @register(Tags.database)
 def check_application_database_role(
     app_configs: Any = None, **kwargs: Any
 ) -> list[Error | Warning]:
-    """juristid.W059: on real data, web and the workers are not connected as a superuser.
+    """juristid.W059/E059: each application process is connected as its designed identity.
 
     The MCP roles are held to least privilege at start-up (E047, E050). The
     application's own connection — the process that parses every upload and
@@ -1150,11 +1180,23 @@ def check_application_database_role(
     mistake in the request path is one step from the database container's
     shell; a least-privilege owner role keeps it to the application's tables.
 
-    A warning rather than an error, deliberately: splitting the role on the
-    live cluster is the owner's maintenance step (a new LOGIN role, `REASSIGN
-    OWNED`, new credentials in juristid.env), and until it is done every
-    production start would otherwise refuse. It becomes an error with that
-    step. Only with REAL_DATA_ALLOWED — the local and CI databases are owned by
+    `app.core.db_roles.role_state` classifies the connection (PR #792 review,
+    P2-01):
+
+    * **pre-cutover** — the bootstrap superuser, the known state until the
+      owner splits the roles: one W059 whose message is the one the release
+      kit declares (ops/kit/expected-state);
+    * **split** — exactly the runtime: nothing;
+    * **drift** — anything else for a runtime process (web, a worker, a
+      nightly step): a login or SET ROLE other than `juristid_app`, a missing
+      or an extra grant, a dangerous privilege, or POSTGRES_ASSUME_ROLE on a
+      process that is not the migration process;
+    * **migration** — the `migrate` service (JURISTID_PROCESS_ROLE=migrate,
+      set in its own compose `environment:`): exactly `juristid_migrator`
+      acting as `juristid_owner`, both in their designed shape; anything else
+      is E059 at once.
+
+    Only with REAL_DATA_ALLOWED — the local and CI databases are owned by
     whatever role the developer has — and only in the application processes:
     the MCP processes have their own checks. The catalogue is read, nothing
     else.
@@ -1163,47 +1205,60 @@ def check_application_database_role(
         return []
     from django.db import connection
 
+    from app.core import db_roles
+
+    assume = str(connection.settings_dict.get("OPTIONS", {}).get("assume_role") or "")
     try:
         with connection.cursor() as cursor:
-            cursor.execute(
-                "SELECT rolname, rolsuper, rolcreaterole, rolbypassrls, rolreplication "
-                "FROM pg_roles WHERE rolname = current_user"
-            )
-            row = cursor.fetchone()
+            state = db_roles.role_state(cursor, process_role=_process_role(), assume_role=assume)
     except Exception as error:  # pragma: no cover - the database is down: W059 cannot tell
         return [
-            Warning(
+            _w059(
                 f"The application's database role could not be read ({type(error).__name__}).",
-                id="juristid.W059",
             )
         ]
-    if row is None:  # pragma: no cover - current_user always has a pg_roles row
+    if state.state in (db_roles.STATE_SPLIT, db_roles.STATE_MIGRATION):
         return []
-    name, superuser, createrole, bypassrls, replication = row
-    held = [
-        label
-        for flag, label in (
-            (superuser, "SUPERUSER"),
-            (createrole, "CREATEROLE"),
-            (bypassrls, "BYPASSRLS"),
-            (replication, "REPLICATION"),
-        )
-        if flag
-    ]
-    if not held:
-        return []
+    if state.state == db_roles.STATE_MIGRATION_DRIFT:
+        return [
+            _w059(
+                f"The migration process (login {state.session_user}, acting as "
+                f"{state.current_user}) is not the designed migration identity: "
+                + "; ".join(state.problems)
+                + ".",
+                hint="See app/core/db_roles.py (juristid_migrator, juristid_owner) and "
+                "deploy/unraid-main/DATABASE-ROLE-CUTOVER.md.",
+                always_error=True,
+            )
+        ]
+    if state.state == db_roles.STATE_PRE_CUTOVER:
+        # Since TQ-B (r108 review): not only the superuser attributes. A role that
+        # merely *owns* the tables — what the old hint led to — can still ALTER,
+        # DROP and DISABLE TRIGGER, so ownership and DDL privileges count too.
+        # The message's opening words are declared by the release kit: keep them.
+        return [
+            _w059(
+                f"The application is connected to PostgreSQL as role {state.current_user}, "
+                "which is not a least-privilege runtime role: "
+                + "; ".join(state.problems)
+                + ". A SQL mistake in a request would then reach more than the application's "
+                "rows: the server's files and shell for a superuser, the schema and the "
+                "append-only triggers for an owner.",
+                hint=_SPLIT_HINT,
+            )
+        ]
     return [
-        Warning(
-            f"The application is connected to PostgreSQL as role {name}, which holds "
-            + ", ".join(held)
-            + ". A SQL mistake in a request would then reach the server's files and "
-            "shell, not only the application's tables.",
+        _w059(
+            f"The application's database identity has drifted from the role design (login "
+            f"{state.session_user}, acting as {state.current_user}): "
+            + "; ".join(state.problems)
+            + ".",
             hint=(
-                "Create a LOGIN role with none of these attributes, make it the owner "
-                "of the application's objects (REASSIGN OWNED BY), point POSTGRES_USER "
-                "and POSTGRES_PASSWORD in juristid.env at it, and keep the superuser "
-                "for backups and `mcp_db_role` only (deploy/unraid-main/README.md)."
+                "A runtime process (web, the workers, the nightly steps) logs in as "
+                "juristid_app, assumes no role and holds exactly the runtime grants; only "
+                "the migrate service SET ROLEs. Re-assert the grants with `run --rm migrate "
+                "python manage.py database_roles --apply-runtime-grants` and correct "
+                "juristid.env (deploy/unraid-main/DATABASE-ROLE-CUTOVER.md)."
             ),
-            id="juristid.W059",
         )
     ]

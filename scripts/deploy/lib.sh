@@ -331,10 +331,24 @@ juristid_compose() {
 #            starts it, and AI access somebody stopped stays stopped;
 #   absent   (the default) nothing: AI access is not set up here.
 #
+# The seventh argument is the database-role cutover's (deploy/unraid-main/
+# DATABASE-ROLE-CUTOVER.md), what `db_role_cutover_state` found:
+#
+#   single   (the default) today's plan: `run --rm web … migrate`, as the one
+#            login `juristid.env` names. Stage 0 of the cutover changes nothing.
+#   split    the database is owned by juristid_owner and a complete
+#            `juristid-migrate.env` is on the host, so the runtime login can no
+#            longer migrate: the plan migrates with `run --rm migrate …` (the
+#            migrator login, SET ROLE juristid_owner, refused by
+#            migrate-guard.sh without it) and then re-asserts the runtime grants,
+#            so a table the release added is reachable by `juristid_app` before
+#            `up` starts anything on it.
+#   inconsistent:<why>  a STOP line instead of any migration command.
+#
 # Printed, never run. This function emits text; the operator runs it.
 deployment_plan() {
   local project="$1" compose_file="$2" repo="$3" target="$4" mcp_state="${5:-absent}"
-  local writer_state="${6:-absent}"
+  local writer_state="${6:-absent}" migrate_state="${7:-single}"
   local tag="${target:0:12}"
 
   # One command per line. A printed backslash continuation is consumed by the
@@ -354,7 +368,28 @@ deployment_plan() {
   # the same run --rm shape, for the same reason — the new release's check,
   # against the schema it has not migrated yet. Stop on a finding.
   scripts/deploy/juristid-backup.sh --project $project --compose-file $compose_file ...
+PLAN
+  case "$migrate_state" in
+    split)
+      cat <<PLAN
+  # Database roles are split (juristid-migrate.env): the migrator migrates, never web.
+  docker compose -p $project -f $compose_file run --rm migrate python manage.py migrate
+  docker compose -p $project -f $compose_file run --rm migrate python manage.py database_roles --apply-runtime-grants
+PLAN
+      ;;
+    single)
+      cat <<PLAN
   docker compose -p $project -f $compose_file run --rm web python manage.py migrate
+PLAN
+      ;;
+    *)
+      cat <<PLAN
+  # STOP: no migration path is safe here: ${migrate_state#inconsistent:}.
+  # Do not migrate. Settle it first (deploy/unraid-main/DATABASE-ROLE-CUTOVER.md); Kaur decides.
+PLAN
+      ;;
+  esac
+  cat <<PLAN
   docker compose -p $project -f $compose_file up -d --no-build
 PLAN
   case "$mcp_state" in
@@ -398,6 +433,51 @@ PLAN
   docker compose -p $project -f $compose_file exec -T web python manage.py deployment_readiness
   curl -s https://juristid.orgusaar.ee/healthz   # revision must equal $target
 PLAN
+}
+
+# What `deployment_plan` is told about the database roles (PR #792 review,
+# P2-03): `single`, `split`, or `inconsistent:<why>`. Never the env file's
+# presence alone: the catalogue's answer to «who owns the database» (the second
+# argument, `database_owner_now`) and the migrator's env file must agree.
+#
+#   owner juristid,       no juristid-migrate.env            single (today)
+#   owner juristid_owner, a complete juristid-migrate.env    split
+#   anything else                                             inconsistent: a
+#     stale file from a rolled-back cutover, a cutover in progress, a missing or
+#     incomplete file after it, or an owner that could not be read. The plan then
+#     prints a STOP instead of a migration, and the preflight fails.
+#
+# From the env file only the two role names are compared (POSTGRES_USER,
+# POSTGRES_ASSUME_ROLE) and the password line's presence; no value is printed.
+db_role_cutover_state() {
+  local config_dir="$1" owner="$2" file has=0
+  file="$config_dir/juristid-migrate.env"
+  [ -f "$file" ] && has=1
+  case "$owner:$has" in
+    juristid:0) echo single ;;
+    juristid_owner:1)
+      if grep -qx 'POSTGRES_USER=juristid_migrator' "$file" &&
+        grep -qx 'POSTGRES_ASSUME_ROLE=juristid_owner' "$file" &&
+        grep -Eq '^POSTGRES_PASSWORD=.+' "$file"; then
+        echo split
+      else
+        echo "inconsistent:juristid-migrate.env is incomplete: it must say POSTGRES_USER=juristid_migrator, POSTGRES_ASSUME_ROLE=juristid_owner and hold a POSTGRES_PASSWORD line"
+      fi
+      ;;
+    juristid:1) echo "inconsistent:juristid-migrate.env exists but the database is still owned by juristid: stage 1 is not done, or it was rolled back without removing the file" ;;
+    juristid_owner:0) echo "inconsistent:the database is owned by juristid_owner but juristid-migrate.env is missing: web cannot migrate after the split and the migrate service has no login" ;;
+    *) echo "inconsistent:the database owner could not be read or is not juristid / juristid_owner (${owner:-nothing})" ;;
+  esac
+}
+
+# The database's owner, from the catalogue, through the db container's local
+# socket as the bootstrap superuser (the same path as the backup). One name, or
+# nothing when the container is not running.
+database_owner_now() {
+  local container="${1:-juristid-main-db}"
+  docker exec "$container" psql -X -U juristid -d juristid -At \
+    -c "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = current_database()" \
+    </dev/null 2>/dev/null
 }
 
 # What `deployment_plan` is told about AI access: running, stopped or absent.

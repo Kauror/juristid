@@ -143,8 +143,18 @@ def _routine(compose: dict[str, Any], env_file: Path) -> dict[str, Any]:
 def _initialising(
     compose: dict[str, Any], env_file: Path, values: dict[str, str]
 ) -> dict[str, Any]:
-    """`… --env-file <the environment file> up -d db`, RECOVERY.md's empty-cluster step."""
+    """`… --env-file <the APPLICATION's environment file> up -d db`: what RECOVERY.md said
+    before PR #792 (P2-02). The file feeds interpolation, and db names nothing in it now."""
     return resolve(compose, {**values, "JURISTID_ENV_FILE": str(env_file)})
+
+
+#: A synthetic juristid-db-init.env: its one key, a value that occurs nowhere else.
+BOOTSTRAP = {"JURISTID_DB_BOOTSTRAP_PASSWORD": "sentinel-db-init-bootstrap-only-password-x"}
+
+
+def _bootstrapping(compose: dict[str, Any], env_file: Path) -> dict[str, Any]:
+    """`… --env-file juristid-db-init.env up -d db`, RECOVERY.md's empty-cluster step."""
+    return resolve(compose, {**BOOTSTRAP, "JURISTID_ENV_FILE": str(env_file)})
 
 
 class McpFiles(NamedTuple):
@@ -207,6 +217,7 @@ def _mcp_violations(
         mcp_tunnel_sentinels=files.tunnel,
         main_file=str(main_file) if main_file else None,
         mcp_writer_sentinels=files.writer,
+        bootstrap_sentinels=BOOTSTRAP if initialising else None,
     )
 
 
@@ -268,12 +279,53 @@ def test_no_application_secret_reaches_the_database_or_the_tunnel_day_to_day(
 def test_initialising_a_cluster_passes_the_password_and_nothing_else(
     compose: dict[str, Any], sentinels: tuple[Path, dict[str, str]]
 ) -> None:
-    """`--env-file` feeds interpolation only: the database takes the one value it names."""
+    """`--env-file juristid-db-init.env` feeds interpolation only: the database takes the
+    one value it names, and nothing else receives it."""
+    path, values = sentinels
+    services = _bootstrapping(compose, path)
+    bootstrap = BOOTSTRAP["JURISTID_DB_BOOTSTRAP_PASSWORD"]
+    assert services["db"]["environment"]["POSTGRES_PASSWORD"] == bootstrap
+    assert (
+        checker.violations(services, values, initialising=True, bootstrap_sentinels=BOOTSTRAP) == []
+    )
+    for name in ("tunnel", "web"):
+        assert bootstrap not in repr(services[name]), name
+
+
+def test_the_runtime_environment_file_cannot_initialise_a_cluster(
+    compose: dict[str, Any], sentinels: tuple[Path, dict[str, str]]
+) -> None:
+    """P2-02: `--env-file juristid.env` (after the cutover, the RUNTIME's password) leaves
+    db's password empty, so the official image refuses to initialise a cluster with it."""
     path, values = sentinels
     services = _initialising(compose, path, values)
-    assert services["db"]["environment"]["POSTGRES_PASSWORD"] == values["POSTGRES_PASSWORD"]
-    assert checker.violations(services, values, initialising=True) == []
-    assert values["POSTGRES_PASSWORD"] not in repr(services["tunnel"])
+    assert services["db"]["environment"]["POSTGRES_PASSWORD"] == ""
+    assert checker.violations(services, values, initialising=False) == []
+
+
+def test_the_check_refuses_a_database_that_takes_the_runtime_password(
+    compose: dict[str, Any], sentinels: tuple[Path, dict[str, str]]
+) -> None:
+    path, values = sentinels
+    leaky = copy.deepcopy(compose)
+    leaky["services"]["db"]["environment"]["POSTGRES_PASSWORD"] = "${POSTGRES_PASSWORD:-}"  # noqa: S105
+    found = checker.violations(_initialising(leaky, path, values), values, initialising=False)
+    assert any("takes the application environment file's POSTGRES_PASSWORD" in f for f in found)
+
+
+def test_the_check_refuses_the_bootstrap_password_anywhere_but_the_database(
+    compose: dict[str, Any], sentinels: tuple[Path, dict[str, str]]
+) -> None:
+    path, values = sentinels
+    leaky = copy.deepcopy(compose)
+    leaky["services"]["tunnel"]["environment"] = {"X": "${JURISTID_DB_BOOTSTRAP_PASSWORD:-}"}
+    found = checker.violations(
+        _bootstrapping(leaky, path), values, initialising=True, bootstrap_sentinels=BOOTSTRAP
+    )
+    assert (
+        "tunnel: the value of JURISTID_DB_BOOTSTRAP_PASSWORD from juristid-db-init.env reaches it"
+        in found
+    )
 
 
 def test_the_database_and_the_tunnel_declare_no_env_file(compose: dict[str, Any]) -> None:
@@ -287,7 +339,7 @@ def test_the_database_password_is_an_interpolation_never_a_literal(
     compose: dict[str, Any],
 ) -> None:
     """The file is public; the value comes from the operator's environment file, once."""
-    reference = "${POSTGRES_PASSWORD:-}"
+    reference = "${JURISTID_DB_BOOTSTRAP_PASSWORD:-}"
     assert compose["services"]["db"]["environment"]["POSTGRES_PASSWORD"] == reference
 
 
@@ -346,9 +398,12 @@ def test_the_check_refuses_a_password_that_does_not_match_the_shape(
     compose: dict[str, Any], sentinels: tuple[Path, dict[str, str]]
 ) -> None:
     path, values = sentinels
-    found = checker.violations(_routine(compose, path), values, initialising=True)
+    found = checker.violations(
+        _routine(compose, path), values, initialising=True, bootstrap_sentinels=BOOTSTRAP
+    )
     assert (
-        "db: POSTGRES_PASSWORD is not the environment file's in this shape of invocation" in found
+        "db: POSTGRES_PASSWORD is not juristid-db-init.env's JURISTID_DB_BOOTSTRAP_PASSWORD "
+        "in this shape of invocation" in found
     )
 
 
@@ -371,9 +426,9 @@ def test_the_mcp_services_read_only_their_own_files_day_to_day(
 def test_initialising_a_cluster_hands_the_mcp_services_nothing_either(
     compose: dict[str, Any], sentinels: tuple[Path, dict[str, str]], mcp_files: McpFiles
 ) -> None:
-    """`--env-file juristid.env` feeds interpolation; neither new service interpolates from it."""
+    """`--env-file juristid-db-init.env` feeds interpolation; no MCP service takes from it."""
     path, values = sentinels
-    services = _with_mcp(compose, path, mcp_files, values)
+    services = _with_mcp(compose, path, mcp_files, BOOTSTRAP)
     assert _mcp_violations(services, values, mcp_files, initialising=True, main_file=path) == []
 
 
@@ -530,7 +585,8 @@ def test_the_check_does_not_pass_over_services_it_was_not_told_about(
 
 
 def test_recovery_initialises_the_cluster_with_the_environment_file() -> None:
-    """The one command that starts `db` on an empty `postgres/` must pass the password."""
+    """The one command that starts `db` on an empty `postgres/` must pass the password,
+    from the bootstrap-only file (PR #792 review, P2-02), never the application's."""
     text = RECOVERY.read_text(encoding="utf-8")
     starts = [
         line
@@ -539,7 +595,10 @@ def test_recovery_initialises_the_cluster_with_the_environment_file() -> None:
     ]
     assert starts, "RECOVERY.md no longer starts the database on its own"
     for line in starts:
-        assert "--env-file /mnt/user/appdata/juristid-main/config/juristid.env" in line, line
+        assert "--env-file /mnt/user/appdata/juristid-main/config/juristid-db-init.env" in line, (
+            line
+        )
+        assert "config/juristid.env " not in line, line
 
 
 def test_ci_resolves_both_shapes_with_compose_itself() -> None:
@@ -600,9 +659,10 @@ def test_initialising_a_cluster_hands_the_writer_nothing_either(
     compose: dict[str, Any], sentinels: tuple[Path, dict[str, str]], mcp_files: McpFiles
 ) -> None:
     path, values = sentinels
-    services = _with_mcp(compose, path, mcp_files, values)
+    services = _with_mcp(compose, path, mcp_files, BOOTSTRAP)
     assert _mcp_violations(services, values, mcp_files, initialising=True, main_file=path) == []
     assert values["POSTGRES_PASSWORD"] not in repr(services["mcp-writer"])
+    assert BOOTSTRAP["JURISTID_DB_BOOTSTRAP_PASSWORD"] not in repr(services["mcp-writer"])
 
 
 def test_mcp_holds_no_writer_database_credential(
@@ -701,9 +761,24 @@ def test_the_check_does_not_pass_over_the_writer(
 # 2026-12-03 (update day): postgres:18 rebuild 64c8b0d3 (still 18.7) and cloudflared
 # 2026.11.2 pins. deploy/unraid-main maintenance step, not a code release.
 # Before: 2026-11-20 (#594, package J).
+#
+# db's TEXT moved 2026-12-04 (database-role cutover, first-boot guard): POSTGRES_DB
+# and POSTGRES_USER are written `juristid` instead of `${…:-juristid}`, and the
+# healthcheck likewise. What Compose hashes is the RESOLVED definition, and with
+# neither variable set on the host (they never were: the stack is started without
+# --env-file) both resolve to `juristid` exactly as before, so no container is
+# recreated. The CI compose job proves that with Docker Compose itself:
+# `config --hash db` of this file equals that of the base revision's file
+# ("The database's resolved definition is unchanged"). If that job ever fails,
+# this is a maintenance step after all.
+#
+# db's TEXT moved again 2026-12-04 (PR #792 review, P2-02): POSTGRES_PASSWORD reads
+# ${JURISTID_DB_BOOTSTRAP_PASSWORD:-}, which only juristid-db-init.env sets, instead of
+# ${POSTGRES_PASSWORD:-}. Neither is set day to day, so both resolve to an empty value
+# as before; the same CI step reconstructs the r108 spelling and compares the hashes.
 
 PINNED_DEFINITIONS = {
-    "db": "a30f3b4a32bb2a36528e63a6d98ef8119a31930fe0a151d781fb56570776a6cf",
+    "db": "49b1c63c58bf111c07c8b436a8a8d61c395b619df6add612d59b3f4d1573ffaa",
     "tunnel": "1a31fb755b03717ef945bb670b57c8e33a77809e2f5f7a3962652af676eab371",
 }
 

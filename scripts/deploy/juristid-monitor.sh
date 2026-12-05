@@ -26,9 +26,11 @@
 #   --tier daily    once a day: backup age against the RPO, unfinished
 #                   backup runs, the nightly dump's age, the Lovable sync's
 #                   last scheduled night, the nightly cycle's last night
-#                   (docs/adr/0229 §6), production_status, log error
-#                   counts, authentication failure counts, and the update
-#                   watch's verdict (docs/adr/0242) when it is configured
+#                   (docs/adr/0229 §6), production_status, the database
+#                   roles of web and every worker (drift, not the known
+#                   pre-cutover state), log error counts, authentication
+#                   failure counts, and the update watch's verdict
+#                   (docs/adr/0242) when it is configured
 #   --tier weekly   once a week: evidence integrity (structural), a level-2
 #                   verification of the newest set, and an INFO digest: the
 #                   week's nights, backup freshness, the checks still
@@ -618,6 +620,48 @@ check_status() {
   fi
 }
 
+#: The database roles of every ordinary application process (PR #792 review,
+#: P3-02; app/core/db_roles.py role_state). Each container is asked about its
+#: OWN connection (`database_roles --status` under `docker exec`, so with the
+#: service's own environment and process role), web and the four workers alike:
+#:
+#:   pre-cutover   the bootstrap superuser: the known state the owner tracks
+#:                 (juristid.W059) until the roles are split — ok, no alert;
+#:   split         exactly juristid_app with exactly its grants — ok;
+#:   drift         anything else after the split (another login, a SET ROLE,
+#:                 a missing or an extra grant) — CRIT, the first problem named;
+#:   mixed         some processes split, some still the superuser (stage 2 left
+#:                 half done) — WARN.
+#:
+#: A container that cannot answer is a WARN (check_containers reports it down).
+#: Names, counts and the problem text only (roles and tables, never a value).
+check_db_roles() {
+  local service output status state states="" drift="" unread=""
+  for service in web intake-reader searchindex intake-sweeper notifications; do
+    output="$(docker exec "$(container_name "$service")" python manage.py database_roles --status 2>&1 </dev/null)" && status=0 || status=$?
+    state="$(printf '%s\n' "$output" | sed -n 's/^STATE \([a-z-]*\) .*/\1/p' | head -n 1)"
+    if [ -z "$state" ]; then
+      unread="$unread $service"
+      continue
+    fi
+    states="$states $state"
+    if [ "$status" != 0 ]; then
+      drift="$drift $service: $(printf '%s\n' "$output" | sed -n 's/^PROBLEM //p' | head -n 1 | cut -c1-160);"
+    fi
+  done
+  if [ -n "$drift" ]; then
+    report db-roles CRIT "database-role drift:$drift deploy/unraid-main/DATABASE-ROLE-CUTOVER.md"
+  elif [ -n "$unread" ]; then
+    report db-roles WARN "database roles could not be read in:$unread"
+  elif [[ " $states " == *" split "* && " $states " == *" pre-cutover "* ]]; then
+    report db-roles WARN "database roles are mixed: some processes are juristid_app, some still the superuser (stage 2 incomplete)"
+  elif [[ " $states " == *" split "* ]]; then
+    report db-roles ok "every application process is exactly juristid_app with exactly its grants"
+  else
+    report db-roles ok "pre-cutover: the application connects as the bootstrap superuser (known, owner-tracked W059)"
+  fi
+}
+
 #: Error lines of one service in the last 24 hours: from the kept logs
 #: (`collect_logs`; they survive a release), or — before the first collection —
 #: from the container's own log, which starts at its last recreate.
@@ -862,6 +906,7 @@ case "$TIER" in
     check_lovable
     check_nightly
     check_status
+    check_db_roles
     check_errors
     check_auth
     check_appdata_backup

@@ -21,17 +21,16 @@ from django.db import connection
 from django.test import override_settings
 
 from app.core.checks import check_application_database_role
+from app.core.db_roles import runtime_privilege_problems
 
 pytestmark = pytest.mark.django_db
 
 
 def _connected_as_a_privileged_role() -> bool:
+    # Since TQ-B: owning the tables counts too (it allows ALTER, DROP and
+    # DISABLE TRIGGER), so the role that migrated the test database always does.
     with connection.cursor() as cursor:
-        cursor.execute(
-            "SELECT rolsuper OR rolcreaterole OR rolbypassrls OR rolreplication "
-            "FROM pg_roles WHERE rolname = current_user"
-        )
-        return bool(cursor.fetchone()[0])
+        return bool(runtime_privilege_problems(cursor))
 
 
 def test_silent_without_real_data() -> None:
@@ -63,6 +62,6 @@ def test_warns_on_real_data_while_the_role_is_privileged() -> None:
     (problem,) = problems
     assert problem.is_serious() is False, "a warning until the owner splits the role"
     assert "connected to PostgreSQL as role" in problem.msg
-    assert any(word in problem.msg for word in ("SUPERUSER", "CREATEROLE", "BYPASSRLS"))
+    assert any(word in problem.msg for word in ("SUPERUSER", "CREATEROLE", "BYPASSRLS", "owns"))
     assert "REASSIGN OWNED BY" in (problem.hint or "")
     assert "password" not in problem.msg.lower(), "names only, never a value"

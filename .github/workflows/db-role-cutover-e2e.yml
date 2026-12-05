@@ -1,0 +1,73 @@
+name: Database-role cutover rehearsal
+
+# The database-role cutover, end to end, on a disposable runner: the production
+# compose file, the release image, the `migrate` service, the release kit's d1
+# plan and d2-migrate, generate-then-apply role SQL, an ordinary release with an
+# additive migration, a code rollback, a recovery onto a new cluster and a role
+# rollback (devtools/db_roles_compose_e2e.sh; PR #792 review, item 7).
+#
+# Synthetic data only (seed_dev_data). Every credential is generated on the
+# runner and never printed; the evidence is scanned for them before upload.
+# Runs when a file the rehearsal exercises changes, or by hand.
+
+on:
+  pull_request:
+    paths:
+      - "app/core/db_roles.py"
+      - "app/core/checks.py"
+      - "app/core/management/commands/database_roles.py"
+      - "app/mcp_server/management/commands/mcp_db_role.py"
+      - "app/mcp_writes/management/commands/mcp_writer_db_role.py"
+      - "deploy/unraid-main/compose.yml"
+      - "scripts/migrate-guard.sh"
+      - "scripts/deploy/**"
+      - "ops/kit/**"
+      - "devtools/db_roles_compose_e2e.sh"
+      - ".github/workflows/db-role-cutover-e2e.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-role-cutover-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rehearsal:
+    name: Cutover, release, rollback and recovery with the real compose file
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      # Full history: the rehearsal compares db's resolved definition with
+      # origin/main's compose file (no recreation of an existing cluster).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Rehearse
+        run: bash devtools/db_roles_compose_e2e.sh "$RUNNER_TEMP/role-e2e"
+
+      # Also when the rehearsal stopped early: no file that holds a generated
+      # password is uploaded (the rehearsal's own scan runs only at its end).
+      - name: No generated credential leaves the runner
+        if: always()
+        run: |
+          pw=/tmp/juristid-role-e2e/all-passwords.txt
+          out="$RUNNER_TEMP/role-e2e"
+          [ -s "$pw" ] && [ -d "$out" ] || exit 0
+          hits="$(grep -rlF -f "$pw" "$out" || true)"
+          if [ -n "$hits" ]; then
+            printf '%s\n' "$hits" | xargs rm -f
+            echo "::error::removed $(printf '%s\n' "$hits" | wc -l) evidence file(s) holding a generated credential"
+            exit 1
+          fi
+
+      - name: Evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: db-role-cutover-e2e
+          path: ${{ runner.temp }}/role-e2e
+          retention-days: 30
