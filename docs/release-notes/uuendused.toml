@@ -7,6 +7,16 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
+# r109 QA parandus Q-01 (fix/r109-qa-parity-closed-stage): Lovable'i võrdlus ei loe suletud teema hetkeseisu
+# erinevust veaks (sünkroonimine seda ei kirjuta). Andmebaasi muudatusi ei ole. KAVANDATUD kuupäev: nihuta see enne
+# paigaldust tegelikule paigalduspäevale.
+[[day]]
+date = 2026-12-08
+basis = "deployment"
+changes = [
+  "Haldus, Lovable: kui Lovable muudab juba suletud teema hetkeseisu (nt eelmise teema, mille töö jätkub järgmises, märgitakse hiljem «jõustunud»), ei näita võrdlus seda enam erinevusena, vaid «Lepingu järgi kirjutamata» all — suletud teema jääb sellesse etappi, milles ta suleti, nagu jõustumistegagi. Teema, mis suleti või avati võrdluse ööl, ja avatud teema hetkeseisu võrreldakse edasi.",
+]
+
 # r109 — hooldusväljalase MP-1 (tehnilise kvaliteedi ülevaade r108): TQ-A-01/02/08/09/10, TQ-C-01/02,
 # TQ-D1-01/02/04, TQ-D2, TQ-E, INV-01. Andmebaasi muudatusi ei ole. KAVANDATUD kuupäev: nihuta see enne
 # paigaldust tegelikule paigalduspäevale (leht näitab kirjet kohe, kui pilt töötab).
