@@ -1,0 +1,6 @@
+SKIPPED-READONLY  e_r105_readonly.py: /teemad/uus/ for a lawyer: SKIPPED-READONLY; the creation form is drawn, no explanation instead — GET /teemad/uus/ needs a database write; this session is read-only (not a PASS)
+SKIPPED-READONLY  e_r105_readonly.py: /teemad/eksport/koik.xlsx for the head: streamed, starts PK\x03\x04, «private, no-store» + nosniff — the whole-register export (its EXPORT_GENERATED row) needs a database write; this session is read-only (not a PASS)
+SKIPPED-READONLY  e_r105_readonly.py: fresh sign-in: no Set-Cookie for __Host-sessionid (cookies set: []) — a fresh sign-in (its session row and last_login) needs a database write; this session is read-only (not a PASS)
+SKIPPED-READONLY  e_r105_readonly.py: fresh sign-in: no Set-Cookie for __Host-csrftoken (cookies set: []) — a fresh sign-in (its session row and last_login) needs a database write; this session is read-only (not a PASS)
+SKIPPED-READONLY  e_r105_readonly.py: fresh sign-in sets only the two __Host- cookies ([]) — a fresh sign-in (its session row and last_login) needs a database write; this session is read-only (not a PASS)
+SKIPPED-READONLY: 5 check(s) need a write and were not run (listed above; never counted as PASS)
