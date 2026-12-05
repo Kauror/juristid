@@ -189,7 +189,7 @@ def _sources(since: dt.date) -> Iterator[tuple[WatchSource, Any]]:
     ):
         yield (
             source,
-            lambda r=pdr_register: [pdr.search(r, word) for word in SWEEP_WORDS],
+            lambda r=pdr_register: [pdr.search_all(r, word, since=since) for word in SWEEP_WORDS],
         )
     for source, adr_register in (
         (WatchSource.ADR_JDM, adr.JDM),
@@ -214,7 +214,8 @@ def shortfalls(source: WatchSource, answers: list[Any], *, since: dt.date) -> li
     when even its oldest row is inside the window.
     """
     unread = undated = 0
-    beyond: list[tuple[int, int]] = []
+    beyond: list[str] = []
+    every_match_ever = source in (WatchSource.HTM_REGISTER, WatchSource.KLIM_REGISTER)
     for answer in answers:
         if not isinstance(answer, Found):
             continue
@@ -223,16 +224,25 @@ def shortfalls(source: WatchSource, answers: list[Any], *, since: dt.date) -> li
         if not answer.short:
             continue
         reaches_back = answer.oldest is not None and answer.oldest < since
-        if source in (WatchSource.HTM_REGISTER, WatchSource.KLIM_REGISTER) and reaches_back:
+        if every_match_ever and reaches_back:
             continue
-        beyond.append((answer.rows, answer.reported or 0))
+        if every_match_ever:
+            # The count is every match ever, not the window's: say what is known
+            # — the newest rows read did not reach back to the window's start.
+            beyond.append(
+                f"loeti {answer.rows} uusimat dokumenti, mis ei ulatunud tagasi "
+                f"{since:%d.%m.%Y}-ni; vanemad jäid lugemata"
+            )
+        else:
+            beyond.append(
+                f"loeti {answer.rows} dokumenti {answer.reported or 0}-st, ülejäänud jäid lugemata"
+            )
     lines = []
     if unread:
         lines.append(f"{unread} rida vastuses ei olnud loetav")
     if undated:
         lines.append(f"{undated} real ei olnud loetavat kuupäeva")
-    for rows, reported in beyond:
-        lines.append(f"loeti {rows} dokumenti {reported}-st, ülejäänud jäid lugemata")
+    lines.extend(beyond)
     return lines
 
 
@@ -695,10 +705,6 @@ def ministry_name(candidate: TopicCandidate) -> str:
     return SOURCE_MINISTRY.get(WatchSource(item.source), "") if item is not None else ""
 
 
-def at_riigikogu(candidate: TopicCandidate) -> bool:
-    return candidate.items.filter(source=WatchSource.RIIGIKOGU).exists()
-
-
 # -- is it working ------------------------------------------------------------------
 
 #: The sweep is a step of the nightly cycle (ADR 0229), after the register watch;
@@ -738,7 +744,7 @@ def sweep_health(now: dt.datetime | None = None) -> Any:
     register. With no run yet it is green until the first scheduled run after
     the release was due, then red ``never run`` (as ADR 0217 §9).
     """
-    from app.register_watch.watch import Health
+    from app.register_watch.watch import Health, run_summary
 
     if not enabled() or not getattr(settings, "REGISTER_WATCH_FETCH", False):
         return Health(True, "off")
@@ -764,12 +770,7 @@ def sweep_health(now: dt.datetime | None = None) -> Any:
             f"last run read no source ({len(finished.errors)} errors)",
             "Viimane otsing ei saanud lugeda ühtki registrit.",
         )
-    parts = []
-    if finished.errors:
-        parts.append(f"{len(finished.errors)} errors")
-    if finished.ai_failures:
-        parts.append(f"{finished.ai_failures} AI failures")
-    return Health(True, ", ".join(parts))
+    return Health(True, run_summary(list(finished.errors or []), int(finished.ai_failures or 0)))
 
 
 def run_problem(run: SweepRun | None, now: dt.datetime | None = None) -> str:

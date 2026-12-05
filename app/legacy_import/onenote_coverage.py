@@ -58,6 +58,7 @@ __all__ = [
     "item_token",
     "mark_pages",
     "mark_section",
+    "open_counts",
     "page_states",
     "record_capture_marks",
     "register_page_map",
@@ -1195,6 +1196,47 @@ def held_counts() -> dict[str, Any]:
             Counter(str(i.final.decision) for i in items if i.final is not None)
         ),
     }
+
+
+def open_counts() -> dict[str, int]:
+    """Open items per category, exactly as `held_items` counts them, without the items.
+
+    The Haldus overview needs only this number (TQ-C-02). `held_items` builds
+    every held item first — each held row with its page, link, Teema and batch,
+    every decision, then a visibility read — which on the production OneNote
+    corpus is ~5,800 rows, ~1.2 s and ~60 MB per view. Here the same item keys
+    are formed from bare ids (`_shared_key`, so a shared file reopened for a
+    later Teema is its own open item) and an item is open when no final
+    decision names its key.
+    """
+    from types import SimpleNamespace
+
+    rows, revisions = _hold_querysets()
+    keyed: dict[str, str] = {}
+    held = list(rows.values_list("pk", "resource_id", "error_code"))
+    settled = _shared_decisions({resource for _pk, resource, code in held if code == _SHARED})
+    for pk, resource_id, code in held:
+        if code == _SHARED:
+            row = SimpleNamespace(pk=pk, resource_id=resource_id)
+            keyed.setdefault(_shared_key(row, settled), code)
+        else:
+            keyed[f"import:{pk}"] = code
+    for pk, reason in revisions.values_list("pk", "reason"):
+        keyed[f"revision:{pk}"] = reason
+    if not keyed:
+        return {}
+    final = set(
+        OneNoteHoldDecision.objects.filter(final=True, item_key__in=list(keyed)).values_list(
+            "item_key", flat=True
+        )
+    )
+    return dict(
+        Counter(
+            _HOLD_CATEGORY.get(reason, HOLD_CATEGORY_OTHER)
+            for item_key, reason in keyed.items()
+            if item_key not in final
+        )
+    )
 
 
 def held_items(

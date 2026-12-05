@@ -31,6 +31,7 @@ rather than by one module's code:
 from __future__ import annotations
 
 import ast
+import importlib
 import json
 import logging
 import secrets
@@ -262,8 +263,7 @@ def _registry() -> dict[str, Any]:
 
 def test_every_operation_forbids_extra_fields_bounds_text_and_names_no_principal():
     registry = _registry()
-    if not registry:
-        pytest.skip("INTEGRATION: no operation is registered on this branch (agent B)")
+    assert registry, "no write operation is registered: nothing below would be checked"
     for name, operation in registry.items():
         model = operation.arguments
         assert model.model_config.get("extra") == "forbid", name
@@ -312,8 +312,7 @@ def test_prompt_injection_cannot_manufacture_an_approval_under_the_writer_role()
     UPDATE on the approvals as the writer role (in this test's transaction, so
     the role never exists outside it).
     """
-    if not _table_exists("mcp_writes_mcpwriteapproval"):
-        pytest.skip("INTEGRATION: mcp_writes_mcpwriteapproval is agent C's migration")
+    assert _table_exists("mcp_writes_mcpwriteapproval"), "the approvals table is gone"
     from django.db.utils import ProgrammingError
 
     role = f"juristid_mcp_writer_t{secrets.token_hex(4)}"
@@ -416,12 +415,9 @@ transactional = pytest.mark.django_db(transaction=True, serialized_rollback=True
 
 @pytest.fixture
 def gateway_chain(settings: Any, monkeypatch: Any) -> dict[str, Any]:
-    gateway_tests = pytest.importorskip(
-        "tests.test_mcp_write_gateway", reason="INTEGRATION: agent C's gateway tests are not here"
-    )
-    support = pytest.importorskip("tests.test_mcp_write_proposals_support")
-    if "add_matter_note" not in _registry():
-        pytest.skip("INTEGRATION: agent B's add_matter_note is not registered on this branch")
+    gateway_tests = importlib.import_module("tests.test_mcp_write_gateway")
+    support = importlib.import_module("tests.test_mcp_write_proposals_support")
+    assert "add_matter_note" in _registry(), "the injection chain below needs add_matter_note"
     support.enable(settings)
     settings.MCP_WRITE_LISTEN_PORT = 8002
     support.install_access(monkeypatch)

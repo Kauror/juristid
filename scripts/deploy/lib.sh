@@ -968,3 +968,29 @@ dump_roles() {
     grep -vix 'public' |
     LC_ALL=C sort -u || true
 }
+
+# Which recovery fingerprint describes a backup set, for the off-host identity
+# record (deploy/unraid-main/offhost-backup.sh). Prints the file name, relative
+# to <backup-root>/fingerprints, or nothing and returns 1 when there is none.
+#
+# Only a fingerprint taken AT the set is the set's: `fp-at-set-<set id>-*.json`,
+# exactly one, a regular file. The draft wrapper used to pick
+# `fp-before-release-<the set's application_revision>`, and that file is never
+# the set's: the release kit names a fingerprint after the release it is ABOUT
+# to deploy and takes it while the previous revision is still running, so a set
+# whose manifest says revision X is always taken after X's own release — after
+# its migrations — and paired with the state from before them (TQ-D2-01, read on
+# the host 4.12.2026: 122 such files, every one older than the first set of its
+# revision). A restorer comparing against it is told the restore is wrong.
+# No guess is better than that one: without a fingerprint the record says so,
+# and the restore is reported as structurally consistent (RECOVERY.md).
+set_fingerprint_name() {
+  local root="$1" set_id="$2" candidate found="" count=0
+  for candidate in "$root/fingerprints/fp-at-set-$set_id-"*.json; do
+    [ -f "$candidate" ] && [ ! -L "$candidate" ] || continue
+    found="${candidate##*/}"
+    count=$((count + 1))
+  done
+  [ "$count" -eq 1 ] || return 1
+  printf '%s\n' "$found"
+}

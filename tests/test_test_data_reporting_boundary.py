@@ -10,11 +10,12 @@ REAL and the surfaces must change: that proves each surface would have shown the
 record, so «identical» is not a surface that shows nothing at all.
 
 What is deliberately *not* narrowed (ADR 0024 «no operational queryset filters
-TEST out», ADR 0159 «Like Tehtud, populations are not narrowed to real_data()»):
-the register (its «Andmeklass» filter defaults to Kõik), Minu asjad, Osakond's
-work lists, and the in-app notifications. Those are operational, and a tester
-must be able to work a TEST Teema; that half is asserted here too, so a later
-change to either rule is a visible decision.
+TEST out»; ADR 0159, Muudatused is a log of acts): the register (its «Andmeklass»
+filter defaults to Kõik), Minu asjad's work lists, Osakond's work lists, Muudatused,
+and the in-app notifications. Those are operational, and a tester must be able to
+work a TEST Teema; that half is asserted here too, so a later change to either rule
+is a visible decision. Completed-work figures — Osakond «Tehtud» and the Minu asjad
+statistics foldout — are real-only throughout since r109 (TQ-A-08).
 """
 
 from __future__ import annotations
@@ -146,7 +147,7 @@ def _reporting(world: dict[str, Any]) -> dict[str, str]:
     return surfaces
 
 
-def _workbook_text(client: Client, name: str) -> str:
+def _workbook_text(client: Client, name: str, stamps_seen: list[str] | None = None) -> str:
     from io import BytesIO
 
     from openpyxl import load_workbook
@@ -161,10 +162,23 @@ def _workbook_text(client: Client, name: str) -> str:
         for sheet in book.worksheets
         for row in sheet.iter_rows()
     )
-    # The file says when it was made («… 13:15, koostaja …»); two reads a minute
-    # apart must not look like a TEST record leaking into it. Only that clock time
-    # is dropped — every date and value is still compared.
-    return re.sub(r"\b\d{1,2}:\d{2}(?=, koostaj)", "HH:MM", text)
+    # The file says when it was made — «Koostatud 3. detsember 2026 13:15, koostaja …»
+    # (Teemad export) or «Koostatud: 03.12.2026 13:15 (Eesti aeg)» (old-format
+    # workbook). Two reads a minute (or a midnight) apart must not look like a TEST
+    # record leaking into it. Only that generated-at stamp is dropped, exactly once
+    # per file — every record date and value is still compared. (r106 FULL run
+    # 46607682375 attempt 1 failed on the old-format stamp: «10:40» vs «10:41».)
+    if stamps_seen is not None:
+        stamps_seen.extend(match.group(0) for match in _GENERATED_AT.finditer(text))
+    text, stamps = _GENERATED_AT.subn(r"\g<1><koostamise aeg>", text)
+    assert stamps == 1, (name, stamps)
+    return text
+
+
+_GENERATED_AT = re.compile(
+    r"(Koostatud:? )(?:\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}(?= \(Eesti aeg\))"
+    r"|[^\n|,]*? \d{1,2}:\d{2}(?=, koostaja))"
+)
 
 
 def _figures(world: dict[str, Any]) -> dict[str, Any]:
@@ -184,7 +198,7 @@ def _figures(world: dict[str, Any]) -> dict[str, Any]:
         "report_builder": sorted(
             str(pk) for pk in readable_matters(head).values_list("pk", flat=True)
         ),
-        # Osakond «Tehtud» is operational by ADR 0159 — recorded, not narrowed.
+        # Osakond «Tehtud» counts completed work: real data only (r103 PK-01, TQ-A-08).
         "osakond_tehtud_sent": sent_submissions(head, since=day(-30), until=day(0)).count(),
     }
 
@@ -225,6 +239,35 @@ def test_test_records_and_their_activity_never_enter_official_reporting(world):
     } <= changed
 
 
+def test_a_workbook_read_a_minute_or_a_midnight_later_compares_equal(world, monkeypatch):
+    """The comparison above must not depend on the wall clock: both workbooks read
+    at 23:59 and again at 00:00 the next day (Tallinn) normalise to the same text,
+    while the raw stamps did differ and a real record change still shows."""
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+
+    clock = {"now": datetime(2026, 12, 3, 23, 59, 30, tzinfo=ZoneInfo("Europe/Tallinn"))}
+    # Django's own clock: every timezone.now() / localtime() / localdate() the
+    # exports make reads the same frozen instant.
+    monkeypatch.setattr(timezone, "now", lambda: clock["now"])
+    head = _client(world["head"])
+
+    for name in ("matters:export_full", "reporting:export_legacy_xlsx"):
+        clock["now"] = datetime(2026, 12, 3, 23, 59, 30, tzinfo=ZoneInfo("Europe/Tallinn"))
+        seen: list[str] = []
+        first = _workbook_text(head, name, seen)
+        clock["now"] += timedelta(minutes=1)
+        second = _workbook_text(head, name, seen)
+        # The frozen clock reached the stamp, and the two reads straddle midnight.
+        assert len(seen) == 2 and "23:59" in seen[0] and "00:00" in seen[1], (name, seen)
+        assert first == second, name
+
+    # The negative control: the same read after a real change is NOT equal.
+    before = _workbook_text(head, "matters:export_full")
+    Matter.objects.filter(pk=world["real"].pk).update(title="Muudetud pealkiri")
+    assert _workbook_text(head, "matters:export_full") != before
+
+
 def test_a_closed_test_record_moves_no_closure_figure(world):
     from app.reporting import opinions
 
@@ -240,6 +283,37 @@ def test_a_closed_test_record_moves_no_closure_figure(world):
     for surface, text in after.items():
         assert text == before[surface], surface
     assert test.pk not in {f.matter.matter_id for f in opinions.opinion_facts(world["head"])}
+
+
+def test_osakond_aruandlus_rail_counts_no_test_record(world):
+    """TQ-A-02: Osakond «Aruandlus <aasta>» is a reporting block. «Saadetud
+    arvamusi» in it was real data only while «Suletud teemasid» and «Teemasid
+    töövõiduga» counted the register's default, real and TEST together — the
+    disagreement Statistika's copy of the same rows had and lost
+    (`overview_strip._scoped`). Each row's link opens the list it counted."""
+    from urllib.parse import parse_qs, urlparse
+
+    from app.matters import department_dashboard as dd
+
+    def rail() -> dict[str, tuple[int, str]]:
+        return {row.label: (row.count, row.url) for row in dd.reporting_rail(world["head"])}
+
+    test = _add_test_record(world)
+    before = rail()
+    close_matter(
+        matter=test,
+        disposition=Disposition.COMPLETED,
+        actor=world["head"],
+        follow_ups_confirmed=True,
+    )
+    after = rail()
+    assert after == before
+    for label in ("Suletud teemasid", "Teemasid töövõiduga"):
+        assert parse_qs(urlparse(after[label][1]).query)["andmed"] == ["paris"], label
+
+    # Sensitivity: the same closed record as REAL is counted.
+    set_matter_data_class(matter=test, data_class=MatterDataClass.REAL, actor=world["head"])
+    assert rail()["Suletud teemasid"][0] == before["Suletud teemasid"][0] + 1
 
 
 def test_test_records_are_still_operational_work(world):
@@ -330,3 +404,64 @@ def test_minu_statistika_counts_no_test_activity(world):
         assert test.pk not in {record.matter_id for record in series.records}, key
     assert test.pk not in {pk for pk, _day in created_since(owner, day(-30))}
     assert reliable_since(owner, recording_since()) == before_reliable
+
+
+def test_completed_work_figures_count_no_test_record(world):
+    """TQ-A-08 (owner rule 4.12.2026): completed-work figures are real-only. Osakond
+    «Tehtud» counted «arvamust välja» and «suletud» real-only but «töövõitu» and
+    «sissekannet» real and TEST together, and so did the rows under them; the Minu
+    asjad statistics foldout counted «sissekandeid» and «lõpetatud teemasid» with
+    TEST. A TEST Teema with a confirmed work victory, an entry and a closure now
+    moves none of those figures or rows; the same record as REAL moves each one."""
+    from app.intelligence.enums import WorkVictoryStatus
+    from app.matters import department_dashboard as dd
+    from app.matters.my_work import person_stats
+
+    head, owner = world["head"], world["owner"]
+    period = dd.period_from({"periood": "30"}, today=timezone.localdate())
+
+    def figures() -> tuple[Any, ...]:
+        digest = dd.build_digest(head, period)
+        stats = person_stats(owner, owner, timezone.localdate())
+        return (
+            (digest.sent, digest.closed, digest.victories, digest.entries),
+            sorted((row.kind, row.text) for row in digest.rows),
+            [(row.label, row.value) for row in stats.month + stats.year],
+        )
+
+    def victory(matter: Matter) -> None:
+        factories.WorkVictoryFactory(
+            matter=matter,
+            title=f"Töövõit {matter.title}",
+            status=WorkVictoryStatus.CONFIRMED,
+            confirmed_at=timezone.now(),
+            confirmed_by=owner,
+        )
+
+    victory(world["real"])
+    factories.EntryFactory(matter=world["real"], author=owner)
+    before = figures()
+    assert before[0][2] == 1 and before[0][3] >= 1  # the real victory and entry count
+
+    test = _add_test_record(world)
+    victory(test)
+    factories.EntryFactory(matter=test, author=owner)
+    close_matter(
+        matter=test,
+        disposition=Disposition.COMPLETED,
+        actor=owner,
+        follow_ups_confirmed=True,
+    )
+    assert figures() == before
+    assert TEST_TITLE not in str(figures()[1])
+
+    # Sensitivity: the same record as REAL moves every completed-work figure.
+    set_matter_data_class(matter=test, data_class=MatterDataClass.REAL, actor=head)
+    after = figures()
+    assert after[0][1] == before[0][1] + 1  # suletud
+    assert after[0][2] == before[0][2] + 1  # töövõitu
+    assert after[0][3] > before[0][3]  # sissekannet
+    assert any(text == TEST_TITLE for _, text in after[1])
+    month_before, month_after = dict(before[2][:3]), dict(after[2][:3])
+    assert month_after["sissekandeid"] > month_before["sissekandeid"]
+    assert month_after["lõpetatud teemasid"] == month_before["lõpetatud teemasid"] + 1

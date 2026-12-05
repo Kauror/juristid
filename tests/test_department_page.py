@@ -1310,6 +1310,7 @@ def test_every_upcoming_group_opens_the_matters_it_counted(
             actor=specialist,
         )
 
+    opened = set()
     for group in dd.upcoming_groups(department_head, today):
         if not group.count:
             continue
@@ -1318,6 +1319,12 @@ def test_every_upcoming_group_opens_the_matters_it_counted(
         shown = {matter.pk for matter in response.context["page"].object_list}
         assert shown == {item.matter_id for item in group.items}, group.key
         assert response.context["total"] == group.matter_count, group.key
+        opened |= shown
+    # Not vacuous: the five deadlines above are each counted in some window and
+    # opened from it (an empty partition would pass the loop untouched).
+    created = set(Matter.objects.filter(title__startswith="Tähtaeg +").values_list("pk", flat=True))
+    assert len(created) == 5
+    assert opened == created
 
 
 # =========================================================================

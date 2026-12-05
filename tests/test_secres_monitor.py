@@ -76,6 +76,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 printf '%s | %s | %s\n' "$importance" "$subject" "$description" >> "$STUB_NOTIFY_LOG"
+exit "${STUB_NOTIFY_RC:-0}"
 """
 
 
@@ -217,6 +218,32 @@ def test_a_healthy_stack_sends_nothing_and_records_ok(world: dict) -> None:
     for key in ("containers", "healthz", "db", "space"):
         state = world["state"] / key
         assert not state.exists() or state.read_text(encoding="utf-8").strip() == "ok"
+
+
+def _sent_log(world: dict) -> list[str]:
+    log: Path = world["state"] / "sent.log"
+    return log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+
+
+def test_every_notification_is_recorded_with_the_notifiers_exit_status(world: dict) -> None:
+    """TQ-D1-04: cron discards the output, so the state directory says what was sent."""
+    assert _run(world, "--tier", "fast").returncode == 0
+    assert _sent_log(world) == []  # a healthy run sends nothing and records nothing
+
+    assert _run(world, "--tier", "fast", STUB_DOWN="notifications").returncode == 0
+    assert _run(world, "--tier", "fast", STUB_NOTIFY_RC="3").returncode == 0
+    lines = _sent_log(world)
+    assert [line.split(" ", 1)[1] for line in lines] == [
+        "CRIT containers notify_rc=0",
+        "recovered containers notify_rc=3",
+    ]
+    assert all(line[:4].isdigit() and line[19] == "Z" for line in lines)
+    assert "notifications(exited" not in "".join(lines)  # never the message itself
+
+
+def test_a_dry_run_records_no_notification(world: dict) -> None:
+    assert _run(world, "--tier", "fast", "--dry-run", STUB_DOWN="notifications").returncode == 0
+    assert _sent_log(world) == []
 
 
 def test_a_dead_container_is_sent_once_and_its_recovery_once(world: dict) -> None:
