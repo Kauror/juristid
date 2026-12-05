@@ -33,7 +33,7 @@ KIT_INFRA_HASH="${KIT_INFRA_HASH:-kit_default_infra_hash}"
 SQ="${SQ:-docker exec -i juristid-main-db psql -U juristid -d juristid -At -v ON_ERROR_STOP=1}"
 LOCK_TOKEN="d1-$$-$(date -u +%s)"; LOCK_HELD=0
 
-kit_default_migrate_plan() { "${KIT_DOCKER:-docker}" run --rm --network juristid-main_default --env-file "$REPO/deploy/unraid-main/juristid.env" "$KIT_TARGET_IMAGE_ID" python manage.py migrate --plan 2>&1; }
+# kit_default_migrate_plan is lib.sh's: the production compose file, its network and $KIT_CONFIG_DIR/juristid.env (PR #792, P2-03).
 kit_default_infra_hash() { "${KIT_DOCKER:-docker}" ps --filter label=com.docker.compose.project=juristid-main --format '{{.Names}} {{.Image}}' | LC_ALL=C sort; }
 
 release_lock() {

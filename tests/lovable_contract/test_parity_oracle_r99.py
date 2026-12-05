@@ -364,3 +364,50 @@ def test_the_link_is_trimmed_never_collapsed():
     want = oracle.expected(row, commencements=[], successor_ids=[], today=dt.date(2099, 1, 1))
     assert want["onenote_link"] == LINK_INNER
     assert "  " in want["onenote_link"]
+
+
+# -- r109 QA: the stage of a Teema closed before and after the reading ------------------------
+
+
+def _superseded_predecessor(*, closed_at: dt.datetime | None) -> tuple[Any, verifier.SourceView]:
+    """2099_1 closed as SUPERSEDED by 2099_2 at «kooskõlastusringil» in Juristid, while Lovable
+    has since moved it to «jõustunud» with its successor (the live case of 5.12.2026)."""
+    from app.workflow.models import StageVocabulary
+
+    world = build_world(2, closed=(1, 2))
+    _set(
+        1,
+        disposition="SUPERSEDED",
+        superseded_by=_matter(2),
+        stage=StageVocabulary.objects.get(key="consultation"),
+        closed_at=closed_at,
+    )
+    document = _document(world)
+    _link_in_both(document, 1, 2)
+    return world, verifier.view_from_snapshot(document, TAKEN)
+
+
+def test_a_closed_teemas_stage_lovable_moved_later_is_not_written_by_contract(db, pilot_on):
+    world, view = _superseded_predecessor(closed_at=TAKEN - dt.timedelta(days=30))
+    verdicts = _verdicts(view, world.today)
+    assert verdicts[(ref(1), "stage")] == oracle.NOT_WRITTEN_CLOSED
+    assert verdicts[(ref(1), "lifecycle")] == oracle.MATCH  # SUPERSEDED under 2099_2
+
+
+def test_a_teema_closed_since_its_import_keeps_its_stage_unwritten_too(db, pilot_on):
+    world, view = _superseded_predecessor(closed_at=None)
+    assert _verdicts(view, world.today)[(ref(1), "stage")] == oracle.NOT_WRITTEN_CLOSED
+
+
+def test_a_stage_on_a_teema_closed_tonight_is_still_compared(db, pilot_on):
+    world, view = _superseded_predecessor(closed_at=TAKEN + dt.timedelta(hours=1))
+    assert _verdicts(view, world.today)[(ref(1), "stage")] == oracle.DIFFERENT
+
+
+def test_a_stage_on_an_open_teema_is_still_compared(db, pilot_on):
+    from app.workflow.models import StageVocabulary
+
+    world = build_world(1)
+    _set(1, stage=StageVocabulary.objects.get(key="consultation"))
+    view = verifier.view_from_snapshot(_document(world), TAKEN)
+    assert _verdicts(view, world.today)[(ref(1), "stage")] == oracle.DIFFERENT

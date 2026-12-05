@@ -256,6 +256,50 @@ mcp_env_problems() {
   done
 }
 
+# The database-role cutover (deploy/unraid-main/DATABASE-ROLE-CUTOVER.md, PR #792
+# review P2-03): the migration path is chosen from the catalogue AND the
+# migrator's env file, never from the file's presence alone
+# (lib.sh db_role_cutover_state); any disagreement fails here, before a plan is
+# printed with a migration in it. From juristid-migrate.env only the two role
+# names and the password line's presence are read; mode 600 like every
+# credential file.
+migrate_state=single
+if [ -n "$ENV_FILE" ]; then
+  config_dir="$(dirname -- "$ENV_FILE")"
+  migrate_env="$config_dir/juristid-migrate.env"
+  # Keys that belong to compose.yml or juristid-db-init.env, never to the
+  # application's env file: a process role there could make web the migration
+  # process, an assumed role there would SET ROLE every runtime process, and the
+  # bootstrap password there would let `--env-file juristid.env` initialise a
+  # cluster (P2-01, P2-02).
+  for key in JURISTID_PROCESS_ROLE POSTGRES_ASSUME_ROLE JURISTID_DB_BOOTSTRAP_PASSWORD; do
+    if grep -qE "^[[:space:]]*${key}=" "$ENV_FILE"; then
+      fail "juristid.env names $key, which it must not hold (deploy/unraid-main/DATABASE-ROLE-CUTOVER.md)."
+    fi
+  done
+  db_owner="$(database_owner_now)"
+  if [ -z "$db_owner" ] && [ ! -e "$migrate_env" ]; then
+    # No running database to ask (a first install before `up -d db`): nothing
+    # can be migrated now, and without the migrator's file there is only one path.
+    migrate_state=single
+  else
+    migrate_state="$(db_role_cutover_state "$config_dir" "$db_owner")"
+  fi
+  case "$migrate_state" in
+    split)
+      mode="$(stat -c '%a' "$migrate_env" 2>/dev/null || stat -f '%Lp' "$migrate_env" 2>/dev/null || echo '')"
+      [ "$mode" = 600 ] || fail "$migrate_env is mode ${mode:-unknown}, not 600. It holds the migrator's password."
+      pass "database roles are split (the database is owned by juristid_owner, juristid-migrate.env complete): the plan migrates with the migrate service, as the migrator"
+      ;;
+    single)
+      note "  database roles are not split here (owner juristid, no $migrate_env): the plan migrates with web, as before"
+      ;;
+    *)
+      fail "database roles: ${migrate_state#inconsistent:}. No migration path is safe; settle it first (deploy/unraid-main/DATABASE-ROLE-CUTOVER.md)."
+      ;;
+  esac
+fi
+
 if [ -n "$ENV_FILE" ]; then
   config_dir="$(dirname -- "$ENV_FILE")"
   MCP_ENV="$config_dir/juristid-mcp.env"
@@ -382,7 +426,8 @@ NEXT
 
 deployment_plan "$JURISTID_PROJECT" "$JURISTID_COMPOSE_FILE" "$REPO" "$TARGET" \
   "$(mcp_container_state "$JURISTID_PROJECT")" \
-  "$(mcp_container_state "$JURISTID_PROJECT" juristid-main-mcp-writer)"
+  "$(mcp_container_state "$JURISTID_PROJECT" juristid-main-mcp-writer)" \
+  "$migrate_state"
 
 cat <<'NEXT'
 

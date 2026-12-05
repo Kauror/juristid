@@ -94,7 +94,10 @@ def test_nothing_in_the_compose_file_acts_on_an_unhealthy_container(
     for name, service in compose["services"].items():
         labels = service.get("labels") or {}
         assert not any("autoheal" in str(label).lower() for label in labels), name
-        assert service.get("restart") == "unless-stopped", name
+        # `migrate` is the database-role cutover's one-off: it is never restarted
+        # at all, healthy or not, and has no healthcheck to act on.
+        expected = "no" if name == "migrate" else "unless-stopped"
+        assert service.get("restart") == expected, name
 
 
 # -- 2. What an external probe sees ------------------------------------------

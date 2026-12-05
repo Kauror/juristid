@@ -636,6 +636,9 @@ def test_the_identity_guard_derives_exactly_this_stacks_application_services() -
     # `mcp-writer` (docs/adr/0189) runs the release image too.
     # `intake-parser` and `batch-parser` (docs/adr/0230) run the release image
     # with no network and no secrets; a release replaces them like any worker.
+    # `migrate` (the database-role cutover's one-off, profile `ops`) runs the
+    # release image: a release must migrate with the image it ships, so it is
+    # held to the same identity. CI resolves with `--profile ops` for that.
     assert guard.application_services(compose["services"]) == [
         "batch-parser",
         "intake-parser",
@@ -643,6 +646,7 @@ def test_the_identity_guard_derives_exactly_this_stacks_application_services() -
         "intake-sweeper",
         "mcp",
         "mcp-writer",
+        "migrate",
         "notifications",
         "searchindex",
         "web",

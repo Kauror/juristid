@@ -985,19 +985,36 @@ image is root's and not writable by it. Do not answer a permissions problem with
 of the ownership is that a process which should only read cannot write.
 
 ```bash
-docker compose -p juristid-main -f deploy/unraid-main/compose.yml --env-file /mnt/user/appdata/juristid-main/config/juristid.env up -d db
+docker compose -p juristid-main -f deploy/unraid-main/compose.yml --env-file /mnt/user/appdata/juristid-main/config/juristid-db-init.env up -d db
 ```
 
 `--env-file` on this one command, and only here (ADR 0179). The database no
-longer reads the application's environment file: it is given `POSTGRES_DB`,
-`POSTGRES_USER` and `POSTGRES_PASSWORD` by interpolation, and the password is
-needed only while an empty cluster is initialised. `--env-file` lends the
+longer reads the application's environment file: `POSTGRES_DB` and
+`POSTGRES_USER` are the literal `juristid` in `compose.yml`, and its
+`POSTGRES_PASSWORD` is interpolated from `JURISTID_DB_BOOTSTRAP_PASSWORD`, which
+only [`juristid-db-init.env`](juristid-db-init.env.example) holds (mode 600:
+before the database-role cutover the same password as `juristid.env`'s
+`POSTGRES_PASSWORD`, after stage 3 the rotated superuser password). The password
+is needed only while an empty cluster is initialised. `--env-file` lends the
 file's values to that interpolation without passing the file into any
-container. Leave it out and the image refuses to initialise («superuser
-password is not specified») — run the line again with it. The next command
+container. Leave it out, or pass `juristid.env` by mistake, and the image
+refuses to initialise («superuser password is not specified»): no application
+env file can name the bootstrap superuser's password (PR #792 review, P2-02).
+Run the line again with `juristid-db-init.env`. The next command
 that starts `db` without `--env-file` recreates it once with the password
 empty, which is the day-to-day shape and harmless: the cluster already holds
 the password, and the data is on the bind mount.
+
+**After the database-role cutover** ([`DATABASE-ROLE-CUTOVER.md`](DATABASE-ROLE-CUTOVER.md),
+«Backup and restore after the split»): `juristid.env` names the runtime login
+`juristid_app` and holds *its* password; it cannot initialise the cluster (it
+does not hold `JURISTID_DB_BOOTSTRAP_PASSWORD`), so only `juristid-db-init.env`
+with the rotated superuser password does. The superuser's name cannot go wrong
+either: `compose.yml` writes it as the literal `juristid` (the first-boot
+guard). Then create the four application roles with `database_roles
+--print-bootstrap-sql --passwords-stdin` before the restore, as that section
+says, and run `database_roles --apply-runtime-grants` with the `migrate`
+service after it.
 
 **On a fresh cluster, create the AI-access roles first.** Roles belong to the
 cluster, not the database, so a dump does not bring them back — but a dump
@@ -1016,7 +1033,11 @@ Their passwords are set after the restore, from the restored environment
 files, by `mcp_db_role` / `mcp_writer_db_role --apply --password-stdin`
 ([`docs/mcp/OPERATIONS.md`](../../docs/mcp/OPERATIONS.md)), and only if AI access
 is started again. A cluster that was kept (the database alone dropped and
-recreated) still has them.
+recreated) still has them. After the database-role cutover `web` can no
+longer `--apply` (it refuses by name): pipe `--print-sql --owner
+juristid_owner --password-stdin` into psql as the superuser instead
+([`DATABASE-ROLE-CUTOVER.md`](DATABASE-ROLE-CUTOVER.md), «Administrative
+commands after the split»).
 
 ```bash
 scripts/deploy/juristid-restore.sh --project juristid-main --compose-file deploy/unraid-main/compose.yml --set /mnt/user/backups/juristid-main/sets/20260822T190000Z --backup-root /mnt/user/backups/juristid-main --data-root /mnt/user/appdata/juristid-main
