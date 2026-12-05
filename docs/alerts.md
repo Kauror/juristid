@@ -28,7 +28,8 @@ working day. **INFO** — a digest; read it.
 | `appdata_backup` | daily | WARN | the last Unraid Appdata Backup run is flagged failed | the plugin's log; its retention cleanup did not run |
 | `evidence` | weekly | WARN | `check_evidence_integrity` found a problem | RECOVERY.md Scenario C |
 | `verify_newest` | weekly | WARN | the newest set fails level-2 verification | RECOVERY.md "Checking a backup" |
-| `digest` | weekly | INFO | sizes, set count, free space | read it; growth is the trend the 90 % cliff cannot show |
+| `updates` | daily | WARN | only when `MONITOR_UPDATE_WATCH_URL` is set (docs/adr/0242): the weekly update watch lists a security advisory, has not run for more than 8 days, or its issue could not be read | the GitHub issue labelled `update-watch` (the run's summary has the table); a bump is a reviewed pull request, an image only in a maintenance window. Nothing updates itself |
+| `digest` | weekly | INFO | the week in one message: nights clean out of 7 and the others by date, the newest backup set's age, set count and sizes, free space, the checks still WARN/CRIT, the update watch's counts, the host's Unraid and Docker versions | read it; growth is the trend the 90 % cliff cannot show; a host version older than Unraid's own update notice is the owner's maintenance window |
 | `restarted` | fast | INFO | `mcp-tunnel` or `tunnel` was unhealthy for two checks in a row and the monitor restarted it (at most once in six hours each) | if it stays unhealthy, docs/mcp/OPERATIONS.md; the restart itself needs nothing |
 | `monitor` | any | CRIT | the monitor could not start: its environment file is missing or open, or a required setting is absent (at most once in six hours) | fix `config/monitor.env` (root, 600); until then no other alert is sent |
 
@@ -48,6 +49,24 @@ and a dead-man's-switch ping from the fast tier (`MONITOR_HEARTBEAT_URL`, a
 UUID and the host's address leave the host, nothing else). Both are owner
 decisions.
 
+Updates: `.github/workflows/update-watch.yml` checks every Monday 02:30 UTC
+which Python packages, advisories and pinned images have moved (docs/adr/0242),
+and keeps the result in one open GitHub issue labelled `update-watch`. A known
+advisory makes that run red, so GitHub mails it the same morning; the issue
+gets a comment whenever the findings change. The host reads only the issue's
+title (`MONITOR_UPDATE_WATCH_URL`). The host's own Unraid and Docker Engine are
+outside it: turn on Unraid's update notification (Settings → Notifications).
+Nothing here installs an update.
+
 Recipient: Unraid's `notify` reaches a person only through a configured
 notification agent (Settings → Notifications). Without one, every message here
 ends in the WebGUI bell.
+
+What was sent: every notification the monitor hands to `notify` is one line in
+`monitor-state/sent.log` (UTC time, severity, key, `notify_rc=N` or
+`notify_missing`; never the message; the newest 500–1000 lines are kept). Cron
+discards the monitor's own output, so this file is the only record on the host
+of what went out and when. **`notify_rc=0` means Unraid stored the message, not
+that a person received it**: `notify` runs its agents (Telegram) and ignores
+their result, and the agent keeps no log of Telegram's answer. Delivery is
+proven only on the phone (TQ-D1-04, tech-quality review r108).

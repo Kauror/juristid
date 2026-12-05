@@ -159,15 +159,26 @@ def test_overview_names_the_failed_riigikogu_stage_once_the_cycle_is_on():
 def test_the_riigikogu_cycle_has_no_schedule_of_its_own():
     """One coordinated nightly cycle (owner, 25.11.2026; ADR 0229): no cron file or
     example installs `watch_riigikogu` beside it, and the cycle script runs it only
-    behind its opt-in `--with-riigikogu`, which no cron line passes."""
+    behind its opt-in `--with-riigikogu`. The one cycle line passes that flag, as the
+    host's installed line has since r93 (INV-01): a cron file reinstalled from the
+    repository must not silently switch Riigikogu off."""
     cron = ROOT / "deploy" / "unraid-main" / "cron"
+    flagged = []
     for path in cron.glob("*"):
         if path.is_file():
             for line in path.read_text(encoding="utf-8").splitlines():
                 if line.lstrip().startswith("#"):
                     continue
                 assert "watch_riigikogu" not in line, f"{path.name}: {line}"
-                assert "--with-riigikogu" not in line, f"{path.name}: {line}"
+                if "--with-riigikogu" in line:
+                    flagged.append((path.name, line))
+    assert flagged == [
+        (
+            "juristid-nightly.cron",
+            "0 21,22 * * * bash /mnt/user/appdata/juristid-main/repo/scripts/deploy/"
+            "juristid-nightly-cycle.sh --with-riigikogu &> /dev/null",
+        )
+    ]
     script = (ROOT / "scripts" / "deploy" / "juristid-nightly-cycle.sh").read_text(encoding="utf-8")
     assert "WITH_RIIGIKOGU=0" in script
 

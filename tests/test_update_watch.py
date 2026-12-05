@@ -1,0 +1,268 @@
+"""`tools/update_watch.py` and its workflow (docs/adr/0242): it reads, compares and
+reports; it never changes a pin. The network is replaced by fakes here."""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import re
+from pathlib import Path
+
+import pytest
+import yaml
+
+from tools import update_watch as uw
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOW = ROOT / ".github" / "workflows" / "update-watch.yml"
+TODAY = dt.date(2026, 12, 7)
+DIGEST_A = "sha256:" + "a" * 64
+DIGEST_B = "sha256:" + "b" * 64
+
+
+# -- versions ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("current", "newest", "kind"),
+    [
+        ("5.2.19", "5.2.20", "minor"),
+        ("5.2.19", "6.1.4", "major"),
+        ("0.3.7", "0.3.8", "minor"),
+        ("2.0", "2.0", None),
+        ("2.1", "2.0", None),
+        ("1.0", "1.1rc1", None),  # a pre-release is not an update
+        ("1.0", "", None),
+    ],
+)
+def test_classify(current: str, newest: str, kind: str | None) -> None:
+    assert uw.classify(current, newest) == kind
+
+
+def test_a_newer_tag_must_have_the_same_shape() -> None:
+    tags = ["2026.11.1", "2026.12.0", "2026.12.0-arm64", "latest", "2027.1", "v2026.12.5"]
+    assert uw.newest_version_tag("2026.11.1", tags) == "2026.12.0"
+    assert uw.newest_version_tag("v0.0.21", ["v0.0.21", "v0.0.22", "0.0.30", "v0.1"]) == "v0.0.22"
+    assert uw.newest_version_tag("2026.12.0", tags) is None
+    assert uw.newest_version_tag("18", ["19", "18.1"]) is None  # a major line is not a version tag
+
+
+# -- what is pinned ------------------------------------------------------------
+
+
+def test_direct_dependencies_cover_every_group() -> None:
+    pyproject = {
+        "project": {"dependencies": ["Django>=5.2,<5.3", "psycopg[binary]>=3"]},
+        "dependency-groups": {"dev": ["pytest>=8", {"include-group": "lint"}], "lint": ["ruff"]},
+    }
+    assert uw.direct_dependencies(pyproject) == {"django", "psycopg", "pytest", "ruff"}
+
+
+def test_the_repository_pins_are_found() -> None:
+    pins = {pin.reference: pin for pin in uw.image_pins(ROOT)}
+    assert any(name.startswith("postgres:") for name in pins)
+    assert any("cloudflared" in name for name in pins)
+    assert any(name.startswith("python:") for name in pins)
+    postgres = next(pin for name, pin in pins.items() if name.startswith("postgres:"))
+    assert postgres.registry == "registry-1.docker.io"
+    assert postgres.repository == "library/postgres"
+    assert "docker-compose.yml" in postgres.where
+
+
+def test_a_pin_names_its_registry_repository_and_tag() -> None:
+    pin = uw.Pin("ghcr.io/astral-sh/uv:python3.13-trixie-slim", DIGEST_A, ("Dockerfile",))
+    assert (pin.registry, pin.repository, pin.tag) == (
+        "ghcr.io",
+        "astral-sh/uv",
+        "python3.13-trixie-slim",
+    )
+    hub = uw.Pin("cloudflare/cloudflared:2026.11.1", DIGEST_A, ("compose.yml",))
+    assert (hub.registry, hub.repository, hub.tag) == (
+        "registry-1.docker.io",
+        "cloudflare/cloudflared",
+        "2026.11.1",
+    )
+
+
+# -- findings ------------------------------------------------------------------
+
+
+class FakeRegistry(uw.Registry):
+    def __init__(
+        self, digests: dict[str, str], tags: dict[str, list[str]], broken: set[str] = frozenset()
+    ) -> None:
+        super().__init__()
+        self._digests, self._tags, self._broken = digests, tags, broken
+
+    def digest(self, pin: uw.Pin) -> str | None:
+        if pin.reference in self._broken:
+            raise OSError("down")
+        return self._digests.get(pin.reference, pin.digest)
+
+    def tags(self, pin: uw.Pin, pages: int = 20) -> list[str]:
+        return self._tags.get(pin.reference, [])
+
+
+def _world(tmp_path: Path) -> Path:
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nname = "x"\ndependencies = ["django>=5.2", "nh3"]\n'
+        '[dependency-groups]\ndev = ["pytest"]\n',
+        encoding="utf-8",
+    )
+    registry = 'source = { registry = "https://pypi.org/simple" }'
+    packages = [("django", "5.2.19"), ("nh3", "0.3.8"), ("pytest", "9.1.1"), ("asgiref", "3.0")]
+    lock = "version = 1\n" + "".join(
+        f'[[package]]\nname = "{name}"\nversion = "{version}"\n{registry}\n'
+        for name, version in packages
+    )
+    lock += '[[package]]\nname = "x"\nversion = "0.1"\nsource = { editable = "." }\n'
+    (tmp_path / "uv.lock").write_text(lock, encoding="utf-8")
+    (tmp_path / "Dockerfile").write_text(
+        f"FROM python:3.13-slim-trixie@{DIGEST_A} AS runtime\n", encoding="utf-8"
+    )
+    (tmp_path / "deploy" / "main").mkdir(parents=True)
+    (tmp_path / "deploy" / "main" / "compose.yml").write_text(
+        f"services:\n  db:\n    image: postgres:18@{DIGEST_A}\n"
+        f"  tunnel:\n    image: cloudflare/cloudflared:2026.11.1@{DIGEST_A}\n"
+        "  web:\n    image: juristid-main-web:${TAG:-local}\n",
+        encoding="utf-8",
+    )
+    audit = {
+        "dependencies": [
+            {
+                "name": "django",
+                "version": "5.2.19",
+                "vulns": [{"id": "PYSEC-1", "fix_versions": ["5.2.20"]}],
+            },
+            {"name": "nh3", "version": "0.3.8", "vulns": []},
+        ]
+    }
+    (tmp_path / "audit-runtime.json").write_text(json.dumps(audit), encoding="utf-8")
+    (tmp_path / "audit-dev.json").write_text(json.dumps(audit), encoding="utf-8")
+    return tmp_path
+
+
+def _collect(root: Path, registry: uw.Registry | None = None) -> uw.Findings:
+    newest = {"django": "6.1.4", "nh3": "0.3.8", "pytest": "9.2.0", "asgiref": "9.9"}
+    return uw.collect(
+        root,
+        [root / "audit-runtime.json", root / "audit-dev.json"],
+        newest_of=newest.get,
+        registry=registry
+        or FakeRegistry(
+            {"postgres:18": DIGEST_B}, {"cloudflare/cloudflared:2026.11.1": ["2026.12.0"]}
+        ),
+    )
+
+
+def test_collect_finds_advisories_updates_and_images(tmp_path: Path) -> None:
+    findings = _collect(_world(tmp_path))
+    assert findings.advisories == [
+        {"package": "django", "version": "5.2.19", "id": "PYSEC-1", "fixed": "5.2.20"}
+    ]
+    assert findings.packages == [
+        {"package": "django", "current": "5.2.19", "newest": "6.1.4", "kind": "major"},
+        {"package": "pytest", "current": "9.1.1", "newest": "9.2.0", "kind": "minor"},
+    ]  # asgiref is transitive: not listed; nh3 is current
+    assert [(i["image"], i["kind"]) for i in findings.images] == [
+        ("cloudflare/cloudflared:2026.11.1", "newer tag"),
+        ("postgres:18", "rebuilt"),
+    ]
+    assert findings.errors == []
+    assert findings.title(TODAY) == "Update watch: 1 security, 4 updates (2026-12-07)"
+
+
+def test_a_lookup_that_fails_is_reported_not_hidden(tmp_path: Path) -> None:
+    root = _world(tmp_path)
+    (root / "audit-dev.json").unlink()
+    findings = _collect(root, FakeRegistry({}, {}, broken={"postgres:18"}))
+    assert "registry lookup for postgres:18 failed: OSError" in findings.errors
+    assert "audit report audit-dev.json unreadable: FileNotFoundError" in findings.errors
+    assert "## Could not check" in uw.render(findings, TODAY)
+
+
+def test_the_title_is_what_the_host_monitor_reads() -> None:
+    findings = uw.Findings()
+    assert uw.TITLE_RE.match(findings.title(TODAY))
+    findings.packages.append({"package": "x", "current": "1", "newest": "2", "kind": "major"})
+    assert findings.title(TODAY) == "Update watch: 0 security, 1 update (2026-12-07)"
+    monitor = (ROOT / "scripts" / "deploy" / "juristid-monitor.sh").read_text(encoding="utf-8")
+    assert "Update watch: ([0-9]+) security, ([0-9]+) updates? " in monitor
+
+
+def test_the_report_carries_only_names_and_versions(tmp_path: Path) -> None:
+    report = uw.render(_collect(_world(tmp_path)), TODAY)
+    assert "PYSEC-1" in report and "6.1.4" in report and "2026.12.0" in report
+    assert "nothing here is updated automatically" in report
+    assert str(tmp_path) not in report
+
+
+# -- the issue -----------------------------------------------------------------
+
+
+class FakeGitHub(uw.GitHub):
+    def __init__(self, issues: list[dict]) -> None:
+        super().__init__("example/juristid", "token")
+        self.issues = issues
+        self.calls: list[tuple[str, str, dict | None]] = []
+
+    def call(self, method: str, path: str, body: dict | None = None) -> object:
+        self.calls.append((method, path, body))
+        return self.issues if method == "GET" else {}
+
+
+def test_the_first_run_creates_the_issue(tmp_path: Path) -> None:
+    findings = _collect(_world(tmp_path))
+    github = FakeGitHub([])
+    assert uw.publish(github, findings, uw.render(findings, TODAY), TODAY) == "created"
+    method, path, body = github.calls[-1]
+    assert (method, path, body["labels"]) == ("POST", "/issues", ["update-watch"])
+
+
+def test_a_changed_week_comments_and_an_unchanged_one_only_edits(tmp_path: Path) -> None:
+    findings = _collect(_world(tmp_path))
+    report = uw.render(findings, TODAY)
+    changed = FakeGitHub([{"number": 7, "body": "<!-- update-watch-fingerprint: 0000 -->"}])
+    assert uw.publish(changed, findings, report, TODAY) == "changed"
+    assert [c[0] for c in changed.calls] == ["GET", "PATCH", "POST"]
+    same = FakeGitHub([{"number": 7, "body": report}])
+    assert uw.publish(same, findings, report, TODAY) == "unchanged"
+    assert [c[0] for c in same.calls] == ["GET", "PATCH"]
+
+
+def test_an_open_advisory_fails_the_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = _world(tmp_path)
+    findings = _collect(root)
+    monkeypatch.setattr(uw, "collect", lambda *_: findings)
+    assert uw.main(["--root", str(root)]) == 1
+    monkeypatch.setattr(uw, "collect", lambda *_: uw.Findings())
+    assert uw.main(["--root", str(root)]) == 0
+
+
+# -- the workflow --------------------------------------------------------------
+
+
+def _workflow() -> dict:
+    return yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+
+
+def test_it_runs_weekly_and_on_demand_only() -> None:
+    on = _workflow().get(True) or _workflow().get("on")
+    assert set(on) == {"schedule", "workflow_dispatch"}
+    assert on["schedule"] == [{"cron": "30 2 * * 1"}]
+
+
+def test_it_may_read_the_code_and_write_issues_only() -> None:
+    workflow = _workflow()
+    assert workflow["permissions"] == {"contents": "read", "issues": "write"}
+    assert all("permissions" not in job for job in workflow["jobs"].values())
+
+
+def test_it_never_changes_the_repository() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+    for forbidden in ("git push", "git commit", "pulls", "uv lock", "gh pr", "contents: write"):
+        assert forbidden not in text
+    (job,) = _workflow()["jobs"].values()
+    run = "\n".join(step.get("run", "") for step in job["steps"])
+    assert re.search(r"tools/update_watch\.py", run)
+    assert "pip-audit==2.9.0" in job["env"]["PIP_AUDIT"]

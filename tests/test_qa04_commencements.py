@@ -347,7 +347,10 @@ def test_a_lovable_record_offers_no_correction_here(signed_in, specialist, monke
         def locks(self, key):
             return key == "commencement"
 
-    monkeypatch.setattr("app.matters.source_ownership.ownership", lambda matter: _Locked())
+    monkeypatch.setattr(
+        "app.matters.source_ownership.ownership_by_matter",
+        lambda matters: {m.pk: _Locked() for m in matters},
+    )
     (row,) = my_dates.effective_rows(specialist, date(2026, 12, 2))
     assert row.source_owned and row.edit_url == ""
 

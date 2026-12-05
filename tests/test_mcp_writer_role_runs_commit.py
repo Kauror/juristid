@@ -18,8 +18,8 @@ def _as_writer_role(as_writer_role: None) -> None:
 
 
 def test_zz_mcp_write_commit_really_ran_as_the_writer_role() -> None:
-    if not LOADED:
-        pytest.skip("INTEGRATION: tests/test_mcp_write_commit.py is not on this branch")
+    # Every suite this module re-runs is on main now: a missing one is a lost proof, not a skip.
+    assert LOADED == ["tests.test_mcp_write_commit"], LOADED
     assert calls(__name__, "gateway.commit") > 0, (
         __name__,
         calls(__name__, "gateway.prepare"),

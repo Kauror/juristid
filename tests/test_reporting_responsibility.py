@@ -98,6 +98,10 @@ def test_the_active_stage_segments_open_only_the_active_population(
     """Each bar links into the register with the same narrowing it counted."""
     client.force_login(world.martin)
     result = compute(keys.ACTIVE_FULL_MATTERS_BY_STAGE, reporting_context(world.martin))
+    # Not vacuous: the active population has bars (six Teemad, see above).
+    assert result.segments and sum(segment.value for segment in result.segments) == 6
+    # …and both kinds of bar are among them: a staged one and the «no stage» one.
+    assert {segment.is_unknown for segment in result.segments} == {False, True}
     for segment in result.segments:
         assert "olek=avatud" in segment.url
         assert "liik=FULL" in segment.url
