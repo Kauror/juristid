@@ -920,16 +920,6 @@ def _arrivals() -> tuple[Counter[str], Counter[str]]:
     return joined, out
 
 
-def joined_members() -> Counter[str]:
-    """How many members each cohort gained (`_arrivals`). Reads only."""
-    return _arrivals()[0]
-
-
-def moved_out_members() -> Counter[str]:
-    """How many members each cohort lost to a move (`_arrivals`). Reads only."""
-    return _arrivals()[1]
-
-
 def retired_members() -> Counter[str]:
     """How many members each cohort lost to a permanent deletion. Reads only."""
     return Counter(

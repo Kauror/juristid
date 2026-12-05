@@ -234,6 +234,57 @@ def ownership(matter: Any) -> Ownership:
     return Ownership(active=True, held=held)
 
 
+def ownership_by_matter(matters: Any) -> dict[Any, Ownership]:
+    """`ownership` for several Teemad at once, keyed by pk: the same answer for each,
+    in two reads whatever their number instead of one or two per Teema. For a list
+    that draws one row per record (Minu jõustumised), where the per-row call was the
+    page's whole cost (TQ-C-01)."""
+    owned: dict[Any, Ownership] = {}
+    pks = {
+        m.pk
+        for m in matters
+        if getattr(m, "pk", None) is not None and getattr(m, "deleted_at", None) is None
+    }
+    if not pks:
+        return owned
+    from django.db.models import Exists
+
+    from app.legacy_import.lovable_sync_models import (
+        LovableSyncCohort,
+        LovableSyncControl,
+        LovableSyncDecision,
+        LovableSyncState,
+        SyncOutcome,
+    )
+
+    retired = LovableSyncCohort.objects.filter(retired_at__isnull=False).values("key")
+    following = LovableSyncControl.objects.filter(pk=1, mode__in=FOLLOWING_MODES, cut_over=False)
+    states = list(
+        LovableSyncState.objects.filter(Exists(following), matter_id__in=pks)
+        .exclude(cohort__in=retired)
+        .values("pk", "matter_id", "observed_run_id")
+    )
+    observed = {s["pk"]: s["observed_run_id"] for s in states if s["observed_run_id"] is not None}
+    fields: dict[Any, set[str]] = {}
+    if observed:
+        from app.legacy_import.lovable_sync import TECHNICAL_HOLDS
+
+        for state_id, run_id, field in LovableSyncDecision.objects.filter(
+            state_id__in=list(observed),
+            outcome=SyncOutcome.REVIEW_REQUIRED,
+            reason__in=list(TECHNICAL_HOLDS),
+        ).values_list("state_id", "run_id", "field"):
+            if observed[state_id] == run_id:
+                fields.setdefault(state_id, set()).add(field)
+    for s in states:
+        held = fields.get(s["pk"], set())
+        owned[s["matter_id"]] = Ownership(
+            active=True,
+            held=frozenset(key for key, names in HOLD_FIELDS.items() if held & set(names)),
+        )
+    return owned
+
+
 def is_source_owned(matter: Any) -> bool:
     """Whether Lovable owns this Teema's source fields now (`ownership`)."""
     return ownership(matter).active
@@ -283,6 +334,38 @@ def is_lovable_commencement(record: Any) -> bool:
         record_kind__in=(T_EFFECTIVE_DATE, T_IMPORTANT_DATE),
         target_id=record.pk,
     ).exists()
+
+
+def lovable_commencement_records(records: Any) -> set[Any]:
+    """The pks of those ``records`` that `is_lovable_commencement` says came from
+    Lovable, in one read whatever their number (TQ-C-01)."""
+    from app.intelligence.models import MatterImportantDate
+    from app.legacy_import.lovable_pilot import COHORTS, T_EFFECTIVE_DATE, T_IMPORTANT_DATE
+    from app.legacy_import.lovable_sync import (
+        COMMENCEMENT_IMPORTANT_KINDS,
+        LOVABLE_COMMENCEMENT_MARK,
+    )
+    from app.legacy_import.models import EvidencePilotRecord
+
+    found: set[Any] = set()
+    asked: dict[Any, Any] = {}
+    for record in records:
+        if type(record) is MatterImportantDate and record.kind not in COMMENCEMENT_IMPORTANT_KINDS:
+            continue
+        if getattr(record, "source_text", "") == LOVABLE_COMMENCEMENT_MARK:
+            found.add(record.pk)
+        else:
+            asked[record.pk] = record.matter_id
+    if asked:
+        for matter_id, target_id in EvidencePilotRecord.objects.filter(
+            matter_id__in=set(asked.values()),
+            pilot__in=COHORTS,
+            record_kind__in=(T_EFFECTIVE_DATE, T_IMPORTANT_DATE),
+            target_id__in=list(asked),
+        ).values_list("matter_id", "target_id"):
+            if target_id in asked and asked[target_id] == matter_id:
+                found.add(target_id)
+    return found
 
 
 def refuse_lovable_commencement_change(record: Any, *, actor: Any) -> None:

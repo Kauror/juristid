@@ -29,9 +29,12 @@
 #                   (docs/adr/0229 §6), production_status, the database
 #                   roles of web and every worker (drift, not the known
 #                   pre-cutover state), log error counts, authentication
-#                   failure counts
+#                   failure counts, and the update watch's verdict
+#                   (docs/adr/0242) when it is configured
 #   --tier weekly   once a week: evidence integrity (structural), a level-2
-#                   verification of the newest set, and an INFO digest
+#                   verification of the newest set, and an INFO digest: the
+#                   week's nights, backup freshness, the checks still
+#                   failing, the update watch and the host's versions
 #   --tier logs     only keep the application logs: a release runs it before
 #                   it recreates the containers (their logs die with them)
 #
@@ -94,6 +97,8 @@ The environment file (root, mode 600) names the deployment and the thresholds:
                              started is reported)
   MONITOR_APPDATA_BACKUP_DIR the Unraid Appdata Backup tree (optional)
   MONITOR_HEARTBEAT_URL      a dead-man's-switch URL to ping after a fast run (optional)
+  MONITOR_UPDATE_WATCH_URL   the GitHub API URL of the open `update-watch` issue list
+                             (optional; docs/adr/0242 — read-only, public, nothing is sent)
   MONITOR_APP_LOG_DIR        where the application logs are kept (default: MONITOR_DATA_ROOT/app-logs, 30 days)
   MONITOR_MCP_PROFILE_ON     1 while the mcp profile is meant to be running (default 0)
   MONITOR_RPO_HOURS          the backup age limit — required for --tier daily, no default
@@ -172,6 +177,7 @@ MONITOR_SYNC_LOG_DIR="$(monitor_setting MONITOR_SYNC_LOG_DIR)"
 MONITOR_NIGHTLY_DIR="$(monitor_setting MONITOR_NIGHTLY_DIR)"
 MONITOR_APPDATA_BACKUP_DIR="$(monitor_setting MONITOR_APPDATA_BACKUP_DIR)"
 MONITOR_HEARTBEAT_URL="$(monitor_setting MONITOR_HEARTBEAT_URL)"
+MONITOR_UPDATE_WATCH_URL="$(monitor_setting MONITOR_UPDATE_WATCH_URL)"
 MONITOR_MCP_PROFILE_ON="$(monitor_setting MONITOR_MCP_PROFILE_ON)"
 MONITOR_RPO_HOURS="$(monitor_setting MONITOR_RPO_HOURS)"
 MONITOR_FREE_GIB_WARN="$(monitor_setting MONITOR_FREE_GIB_WARN)"
@@ -220,17 +226,40 @@ importance_of() {
   esac
 }
 
+#: One line per notification, kept in the state directory (TQ-D1-04): cron
+#: discards this script's output, so without it nothing on the host says what
+#: was sent, when, or that `notify` refused it. Severity, key and the notifier's
+#: exit status only, never the message. Unraid's `notify` exits 0 once it has
+#: stored the message, whatever its agents (Telegram) then did: `notify_rc=0`
+#: proves the hand-over to Unraid, not delivery to a person (docs/alerts.md).
+SENT_LOG_KEEP=500
+record_sent() {
+  local severity="$1" key="$2" outcome="$3" log="$STATE_DIR/sent.log" lines
+  printf '%s %s %s %s\n' "$(date -u +%FT%TZ)" "$severity" "$key" "$outcome" >>"$log" 2>/dev/null || return 0
+  lines="$(wc -l <"$log" 2>/dev/null || printf '0')"
+  if [ "${lines:-0}" -gt $((SENT_LOG_KEEP * 2)) ]; then
+    if tail -n "$SENT_LOG_KEEP" "$log" >"$log.tmp" 2>/dev/null; then
+      mv -f "$log.tmp" "$log" 2>/dev/null || rm -f "$log.tmp"
+    else
+      rm -f "$log.tmp"
+    fi
+  fi
+}
+
 send() {
-  local severity="$1" key="$2" message="$3"
+  local severity="$1" key="$2" message="$3" rc
   if [ "$DRY_RUN" = 1 ]; then
     note "DRY-RUN notify [$severity] $key: $message"
     return 0
   fi
   if [ -x "$MONITOR_NOTIFY" ]; then
-    "$MONITOR_NOTIFY" -e "Juristid monitor" -s "$severity $key" -d "$message" -i "$(importance_of "$severity")" >/dev/null 2>&1 ||
-      note "WARNING: notify failed for $key"
+    rc=0
+    "$MONITOR_NOTIFY" -e "Juristid monitor" -s "$severity $key" -d "$message" -i "$(importance_of "$severity")" >/dev/null 2>&1 || rc=$?
+    [ "$rc" = 0 ] || note "WARNING: notify failed for $key"
+    record_sent "$severity" "$key" "notify_rc=$rc"
   else
     note "WARNING: $MONITOR_NOTIFY is not executable; would have sent [$severity] $key: $message"
+    record_sent "$severity" "$key" "notify_missing"
   fi
 }
 
@@ -730,12 +759,128 @@ check_newest_set() {
   fi
 }
 
+#: The update watch (docs/adr/0242) is a scheduled GitHub workflow; its verdict
+#: is the title of the one open issue labelled `update-watch`:
+#: «Update watch: N security, M updates (YYYY-MM-DD)». The host only reads that
+#: public title (a GET to api.github.com; nothing about the host is sent). Prints
+#: «N M YYYY-MM-DD», or nothing when it cannot be read.
+UPDATE_WATCH_STALE_DAYS=8
+update_watch_reading() {
+  local body code title
+  body="$(mktemp)"
+  code="$(curl -s -o "$body" -w '%{http_code}' --max-time 20 -H 'Accept: application/vnd.github+json' "$MONITOR_UPDATE_WATCH_URL" 2>/dev/null || printf '000')"
+  if [ "$code" = 200 ]; then
+    # The issue's own title is the first "title" in the list (a milestone's
+    # comes later); the shape check below refuses anything else.
+    title="$(grep -m 1 -oE '"title": *"[^"]*"' "$body" | sed -E 's/^"title": *"(.*)"$/\1/' || true)"
+  fi
+  rm -f -- "$body"
+  printf '%s' "${title:-}" | sed -nE 's/^Update watch: ([0-9]+) security, ([0-9]+) updates? \(([0-9]{4}-[0-9]{2}-[0-9]{2})\)$/\1 \2 \3/p'
+}
+
+#: Daily: an advisory, a stale watch or an unreadable one is a WARN, once per
+#: transition like every other check. Plain updates are not a failure; they are
+#: in the weekly digest.
+check_updates() {
+  [ -n "$MONITOR_UPDATE_WATCH_URL" ] || return 0
+  local reading security updates day now age
+  reading="$(update_watch_reading)"
+  if [ -z "$reading" ]; then
+    report updates WARN "the update watch could not be read (no open update-watch issue, GitHub unreachable, or an unexpected title)."
+    return 0
+  fi
+  read -r security updates day <<<"$reading"
+  now="${JURISTID_MONITOR_NOW:-$(date -u +%s)}"
+  age=$(( (now - $(date -u -d "$day" +%s)) / 86400 ))
+  if [ "$security" -gt 0 ]; then
+    report updates WARN "the update watch of $day lists $security security advisories and $updates updates. GitHub issue «update-watch»; docs/adr/0242."
+  elif [ "$age" -gt "$UPDATE_WATCH_STALE_DAYS" ]; then
+    report updates WARN "the update watch last ran $day (${age} days ago); its weekly workflow has stopped. GitHub Actions → Update watch."
+  else
+    report updates ok "update watch $day: no advisory, $updates updates available."
+  fi
+}
+
+#: The week's nights in one phrase: how many completed clean, and the others by
+#: night and verdict (the daily check already warned about each one).
+nightly_week() {
+  [ -n "$MONITOR_NIGHTLY_DIR" ] || return 0
+  local now i night state clean=0 others="" verdict file
+  now="${JURISTID_MONITOR_NOW:-$(date -u +%s)}"
+  state="$MONITOR_NIGHTLY_DIR/state"
+  for i in 0 1 2 3 4 5 6; do
+    read -r night _ _ <<<"$(tallinn_clock "$((now - NIGHTLY_COMPLETE_HOURS * 3600 - i * 86400))")"
+    verdict=""
+    if [ -f "$state/$night.recovered" ] || [ -f "$state/$night.completed" ]; then
+      file="$state/$night.recovered"
+      [ -f "$file" ] || file="$state/$night.completed"
+      if awk '$2 ~ /^(PARTIAL|FAILED|INTERRUPTED|SKIPPED_UNEXPECTED)$/ { bad = 1 } END { exit !bad }' "$file"; then
+        verdict="problem"
+      elif [ -f "$state/$night.recovered" ]; then
+        verdict="recovered"
+      fi
+    elif [ -f "$state/$night.refused" ]; then
+      verdict="refused"
+    elif [ -f "$state/$night.started" ]; then
+      verdict="unfinished"
+    else
+      verdict="never started"
+    fi
+    if [ -z "$verdict" ]; then
+      clean=$((clean + 1))
+    else
+      others="$others, ${night#*-} $verdict"
+    fi
+  done
+  printf 'nights %s/7 clean%s' "$clean" "$others"
+}
+
+#: The checks whose last verdict is still WARN or CRIT (their state files).
+open_warnings() {
+  local file key list=""
+  for file in "$STATE_DIR"/*; do
+    [ -f "$file" ] || continue
+    key="$(basename -- "$file")"
+    case "$(head -n 1 "$file" 2>/dev/null)" in
+      WARN | CRIT) list="$list${list:+, }$key $(head -n 1 "$file")" ;;
+    esac
+  done
+  printf '%s' "${list:-none}"
+}
+
+#: Installed host versions, for comparison with Unraid's own update notice.
+host_versions() {
+  local unraid docker_version
+  unraid="$(sed -nE 's/^version="?([^"]*)"?$/\1/p' /etc/unraid-version 2>/dev/null || true)"
+  docker_version="$(docker version --format '{{.Server.Version}}' 2>/dev/null || true)"
+  printf 'Unraid %s, Docker %s' "${unraid:-?}" "${docker_version:-?}"
+}
+
+#: The weekly report: one INFO message, counts and ages only (docs/alerts.md).
 digest() {
-  local sets evidence pool
+  local sets evidence pool newest taken newest_age="none" nights updates reading security count day
   sets="$(find "$MONITOR_BACKUP_ROOT/sets" -maxdepth 1 -mindepth 1 -type d -name '[0-9]*Z' 2>/dev/null | wc -l | tr -d ' ')"
+  newest="$(find "$MONITOR_BACKUP_ROOT/sets" -maxdepth 1 -mindepth 1 -type d -name '[0-9]*Z' 2>/dev/null | sort | tail -n 1 || true)"
+  # The set's name is the UTC time it was taken (20261203T053615Z).
+  if [ -n "$newest" ]; then
+    taken="$(basename -- "$newest" | sed -E 's/^([0-9]{4})([0-9]{2})([0-9]{2})T([0-9]{2})([0-9]{2})([0-9]{2})Z$/\1-\2-\3T\4:\5:\6Z/')"
+    taken="$(date -u -d "$taken" +%s 2>/dev/null || stat -c %Y "$newest")"
+    newest_age="$(( ($(date +%s) - taken) / 3600 ))h old"
+  fi
   evidence="$(du -sh "$MONITOR_DATA_ROOT/evidence" 2>/dev/null | cut -f1 || printf '?')"
   pool="$(du -sh "$MONITOR_BACKUP_ROOT" 2>/dev/null | cut -f1 || printf '?')"
-  inform digest "weekly: $sets backup sets, backup root $pool, evidence $evidence, free $(free_gib_at "$MONITOR_DATA_ROOT") GiB."
+  nights="$(nightly_week)"
+  updates="not configured"
+  if [ -n "$MONITOR_UPDATE_WATCH_URL" ]; then
+    reading="$(update_watch_reading)"
+    if [ -n "$reading" ]; then
+      read -r security count day <<<"$reading"
+      updates="$security security, $count available ($day)"
+    else
+      updates="unreadable"
+    fi
+  fi
+  inform digest "weekly: ${nights:+$nights; }newest backup set $newest_age, $sets backup sets, backup root $pool, evidence $evidence, free $(free_gib_at "$MONITOR_DATA_ROOT") GiB; still failing: $(open_warnings); updates: $updates; host $(host_versions)."
 }
 
 # -- run -----------------------------------------------------------------------
@@ -765,6 +910,7 @@ case "$TIER" in
     check_errors
     check_auth
     check_appdata_backup
+    check_updates
     ;;
   weekly)
     check_evidence

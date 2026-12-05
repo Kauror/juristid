@@ -92,9 +92,10 @@ the same reason:
   comparison — luck, not design. What remains open is **how often** such a
   rehearsal is run; nothing schedules one.
 * **The weekly Unraid *Appdata Backup*.** A host plugin (cron `00 01 * * 1`,
-  Monday 01:00 UTC, 03:00 in Tallinn in winter). It stops five Juristid
-  containers — `db`, `web`, `tunnel`, `batch-parser`, `intake-parser` — because
-  none of them has its own entry in the plugin's settings: on 30.11.2026 `db`
+  Monday 01:00 UTC, 03:00 in Tallinn in winter). Until 30.11.2026 it stopped
+  five Juristid containers — `db`, `web`, `tunnel`, `batch-parser`,
+  `intake-parser` — because none of them had its own entry in the plugin's
+  settings: on 30.11.2026 `db`
   for 26 s and `web` for 76 s (the 41 minutes recorded here before was the
   31.08.2026 measurement), followed by 2.5 hours of `intake-sweeper` errors and
   a Monday `WARN errors` from the daily monitor (23.11 and 30.11). Everything it
@@ -102,9 +103,12 @@ the same reason:
   nightly USB snapshot; it never archived `config/*.env` (only the tunnel
   credential, which the USB snapshot also holds), so it is not the copy of the
   configuration this note once called it. Its only unique product is a weekly
-  stopped-PGDATA tar that nothing restores from. **Open:** the 30.11
-  investigation recommends `skip: yes` for the five containers (or skipping all
-  but `db`); the owner has not decided and the plugin is unchanged.
+  stopped-PGDATA tar that nothing restores from. **Decided and applied
+  30.11.2026:** the investigation's recommendation, `skip: yes` for the five
+  containers, is set in the plugin (previous settings kept as
+  `config.json.bak-20261130-juristid`), so the plugin no longer stops or
+  archives them. To confirm on the host after Monday 07.12.2026 01:00 UTC: no
+  «Stopping juristid-main» line in that run's log.
   `deploy/unraid-main/RECOVERY.md` ("Host-level copies") carries the detail.
 
 Four more were measured by the 03.09.2026 real-set restore rehearsal. They are

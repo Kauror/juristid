@@ -740,17 +740,28 @@ def my_effective_records(user: Any, *, owner: Any = _OWN) -> Any:
     )
 
 
-def _source_owned(record: MatterEffectiveDate) -> bool:
-    from app.matters.source_ownership import is_lovable_commencement, ownership
+def _source_owned(records: list[MatterEffectiveDate]) -> set[Any]:
+    """The pks of ``records`` Lovable owns: `ownership(...).locks("commencement")` and
+    `is_lovable_commencement`, asked for the whole list at once — three reads, not up
+    to three per row (TQ-C-01)."""
+    from app.matters.source_ownership import (
+        NOT_OWNED,
+        lovable_commencement_records,
+        ownership_by_matter,
+    )
 
-    return ownership(record.matter).locks("commencement") and is_lovable_commencement(record)
+    owners = ownership_by_matter({r.matter_id: r.matter for r in records}.values())
+    locked = [r for r in records if owners.get(r.matter_id, NOT_OWNED).locks("commencement")]
+    return lovable_commencement_records(locked) if locked else set()
 
 
 def effective_rows(user: Any, today: date, *, owner: Any = _OWN) -> list[EffectiveRow]:
     rows = []
-    for record in my_effective_records(user, owner=owner):
+    records = list(my_effective_records(user, owner=owner))
+    source_owned = _source_owned(records)
+    for record in records:
         start, end = record.date_value, record.period_end
-        owned = _source_owned(record)
+        owned = record.pk in source_owned
         rows.append(
             EffectiveRow(
                 record=record,

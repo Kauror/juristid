@@ -1494,7 +1494,7 @@ mistake worth naming.
 | | What it is | What it holds | When |
 | --- | --- | --- | --- |
 | **The Juristid backup set** | `juristid-backup.sh` — the thing this file is about | `database.dump` + the evidence and page-XML mirrors, with a manifest and checksums | daily at 20:45 UTC (host `juristid.cron`, since 04.11.2026), before every release and before every Lovable APPLY |
-| **Unraid *Appdata Backup*** | a host plugin, unrelated to this repository | tar archives of the containers' appdata volumes, taken with the containers **stopped**; for Juristid: the raw PostgreSQL data directory, web's `evidence/`, `legacy-source/` and `derivatives/`, and the tunnel credential (`cloudflared/`) — never `config/*.env` | weekly, Monday 01:00 UTC |
+| **Unraid *Appdata Backup*** | a host plugin, unrelated to this repository | tar archives of the containers' appdata volumes, taken with the containers **stopped**; for Juristid: the raw PostgreSQL data directory, web's `evidence/`, `legacy-source/` and `derivatives/`, and the tunnel credential (`cloudflared/`) — never `config/*.env` | weekly, Monday 01:00 UTC; **the five Juristid containers are skipped since 30.11.2026** (below) |
 | **The host's nightly database dump** | a host job outside this repository (`/mnt/user/appdata/kocorp-backup/dump_databases.sh`) | a plain `pg_dump --clean --if-exists \| gzip` of the `juristid` database into `/mnt/user/backups/databases/juristid-main-db/`, gzip and completion-marker checked, roles dumped beside it, **30-day retention** — database only, no evidence membership, not a set | nightly, 23:00 UTC |
 | **The KOCORP nightly USB snapshot** | a host job outside this repository (`/mnt/user/appdata/kocorp-backup/run_backup.sh` → `backup_to_usb.sh`) | hardlinked rsync snapshots (`--link-dest`, old snapshots kept) of `appdata/` — `config/*.env` and `cloudflared/` **in plaintext** — `backups/` (every set, pool and dump) and `juristid-main/source`, onto one USB disk in the same host, mounted only for the run; live PostgreSQL data directories excluded | nightly, 23:30 UTC |
 | **The historical source corpus** | the read-only import material | the Excel register, the OneNote export, the migration audit | copied once; since then also in the USB snapshot |
@@ -1590,11 +1590,18 @@ the repository); re-read them before deciding.
   restores and which has never been rehearsed. Its runs of 19.10 and
   26.10.2026 were flagged failed by an unrelated container, which skipped
   their retention cleanup.
-* **Recommended, not applied.** The investigation recommends setting
+* **Applied on the host on 30.11.2026.** The investigation recommended
   `skip: yes` for the five Juristid containers (all five also in
-  `containerOrder`), with the procedure, verification and reversal in its §5;
-  a middle option keeps `db` and skips the other four. Neither is applied: the
-  plugin's settings are unchanged until the owner decides. The two real gaps
+  `containerOrder`), and that is what the owner had applied on 30.11.2026:
+  the plugin now neither stops nor archives `juristid-main-db`, `-web`,
+  `-tunnel`, `-batch-parser` or `-intake-parser`, so the weekly
+  stopped-PGDATA tar described above is no longer produced. The plugin's
+  previous settings are kept beside it as `config.json.bak-20261130-juristid`;
+  the change and its reversal are recorded outside this repository (the
+  r104 backup-dr `PLUGIN-CHANGE.md`). The first run to confirm it is Monday
+  07.12.2026 01:00 UTC: its log must hold no «Stopping juristid-main» line.
+  This is a host setting, not something this repository enforces — re-read
+  the plugin's settings before relying on this paragraph. The two real gaps
   that remain either way are unrelated to the plugin: no off-host copy (DR0)
   and no secrets escrow (DR1-C).
 
@@ -1789,12 +1796,13 @@ These are operations decisions, recorded rather than invented
   describes the previous release. Restoring it into the running image is safe
   only while the release in between carried no migration — see
   [What is not yet fixed](#what-is-not-yet-fixed);
-* whether the weekly Appdata Backup's stop of the five Juristid containers
+* ~~whether the weekly Appdata Backup's stop of the five Juristid containers
   (26 s for `db` and 76 s for `web` on 30.11.2026, with a 2.5-hour tail of
   sweeper errors; 41 minutes on 31.08.2026) is a price worth paying weekly for
-  a stopped-PGDATA tar nothing restores from. The recommendation to skip them
-  ([above](#host-level-copies-this-repository-does-not-own-read-on-2026-10-29))
-  waits for the owner; it is not applied.
+  a stopped-PGDATA tar nothing restores from~~ — **decided 30.11.2026**: the
+  plugin skips them
+  ([above](#host-level-copies-this-repository-does-not-own-read-on-2026-10-29));
+  first confirming run Monday 07.12.2026.
 
 Nothing in this repository encodes an answer to any of them, on purpose. A
 retention period invented by an engineer and written into a script becomes

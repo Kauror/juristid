@@ -825,10 +825,14 @@ def _scrub_entry_anchors(ids: Iterable[Any], when: Any, actor: Any) -> None:
 
 
 def _sent_opinions(owned: _Owned) -> int:
-    """How many of the owned opinions went out — the ones with final evidence.
+    """How many of the owned opinions carry final evidence — a recorded send.
 
     Withdrawn and superseded opinions were sent too, and their evidence goes
-    with the Teema just the same, so they count; a draft does not.
+    with the Teema just the same, so they count; a draft does not. A
+    registration later marked «Registreeriti ekslikult» keeps its file and so
+    counts here as well, which is why the dialog says «lõpliku failiga
+    arvamust» rather than «välja saadetud» (TQ-A-09): that letter never went.
+    The number and the audit row's ``sent_opinions`` key are unchanged.
     """
     from app.submissions.enums import SubmissionStatus
     from app.submissions.models import Submission

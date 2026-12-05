@@ -86,7 +86,7 @@
     {% else %}
       <div id="kustuta-hoiatus">
         <p class="dangerzone__help">
-          Teema kustutatakse koos kogu sisuga{% if sent_opinions %}, ka välja saadetud arvamuste ja nende lõplike failidega{% endif %}.
+          Teema kustutatakse koos kogu sisuga{% if sent_opinions %}, ka lõpliku failiga arvamustega{% endif %}.
         </p>
         {% if summary or evidence_objects %}
           <ul class="dangerzone__list" aria-label="Kustutatakse">
@@ -94,7 +94,7 @@
               <li>{{ count }} {{ label }}</li>
             {% endfor %}
             {% if sent_opinions %}
-              <li>neist {{ sent_opinions }} välja saadetud arvamust</li>
+              <li>neist {{ sent_opinions }} lõpliku failiga arvamust</li>
             {% endif %}
             {% if evidence_objects %}
               <li>{{ evidence_objects }} salvestatud faili</li>

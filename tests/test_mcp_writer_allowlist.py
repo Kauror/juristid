@@ -26,6 +26,7 @@ Synthetic data only, one database transaction per test, no committed role.
 from __future__ import annotations
 
 import datetime as dt
+import importlib
 import re
 import secrets
 from collections.abc import Callable, Iterator
@@ -420,10 +421,7 @@ PROVEN_BY_THE_OPERATION_SUITES: dict[str, tuple[str, ...]] = {
 
 
 def test_the_tables_proven_elsewhere_are_recorded_by_the_operation_suites():
-    support = pytest.importorskip(
-        "tests.test_mcp_write_operations_support",
-        reason="INTEGRATION: agent B's operation suites are not on this branch",
-    )
+    support = importlib.import_module("tests.test_mcp_write_operations_support")
     recorded = set().union(*support.WRITE_TABLES.values())
     assert set(PROVEN_BY_THE_OPERATION_SUITES) <= recorded
     assert recorded <= set(db_role.FORMER_BUSINESS_WRITES), sorted(

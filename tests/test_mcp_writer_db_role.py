@@ -258,7 +258,7 @@ def test_the_writer_cannot_touch_accounts_tokens_grants_approvals_or_sessions(
     writer_role, table, statement
 ):
     if not _table_exists(table):
-        pytest.skip(f"{table} is not migrated on this branch (agent C's model; integration)")
+        pytest.fail(f"{table} does not exist: a renamed table would leave this refusal unproven")
     role, password = writer_role
     with _connect(role, password) as conn, conn.cursor() as cursor:
         with pytest.raises(pg_errors.InsufficientPrivilege):
@@ -463,7 +463,7 @@ NEVER_READ = (
 @pytest.mark.parametrize("table", NEVER_READ)
 def test_the_writer_cannot_read_a_credential_or_unneeded_table(writer_role, table):
     if not _table_exists(table):
-        pytest.skip(f"{table} is not migrated on this branch")
+        pytest.fail(f"{table} does not exist: a renamed table would leave this refusal unproven")
     role, password = writer_role
     with _connect(role, password) as conn, conn.cursor() as cursor:
         with pytest.raises(pg_errors.InsufficientPrivilege):
