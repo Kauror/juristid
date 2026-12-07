@@ -133,6 +133,7 @@ CANNED: dict[str, dict[str, Any]] = {
     "draft_candidates": {"candidates": [], "summary": {"total": 0}, "total": 0},
     "opinion_statistics": {"figures": {}, "by_lawyer": []},
     "data_freshness": {"sources": [], "needs_attention": []},
+    "search_everything": {"results": [], "total": 0, "page": 1, "query": "x"},
     "recent_activity": {"activities": [], "scope": "mine", "total": 0, "page": 1},
     "draft_candidate": {"id": "5b0b8a4e-6a55-4f0e-9d7b-1f3c1ad0f001", "documents": []},
     # The Lovable synchronisation readers (docs/adr/0201 §9).

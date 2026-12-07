@@ -127,6 +127,62 @@ SearchRecordsArguments: type[StrictArguments] = create_model(
 )
 
 
+def _everything_kinds_type() -> Any:
+    # The index's own kinds, plus the Monitooring draft candidates (head-aware).
+    values = (*(str(value) for value in SearchSourceKind.values), "DRAFT_CANDIDATE")
+    return list.__class_getitem__(Literal.__getitem__(values)) | None
+
+
+_search_everything_fields: dict[str, Any] = {
+    "query": (Query, ...),
+    "kinds": (
+        _everything_kinds_type(),
+        Field(
+            None,
+            max_length=len(SearchSourceKind.values) + 1,
+            description=(
+                "Only these kinds of record, e.g. SUBMISSION (sent opinions), DOCUMENT_FRAGMENT "
+                "(text inside documents), IMPORTANT_DATE, WORK_VICTORY, or DRAFT_CANDIDATE "
+                "(Monitooring «Uued eelnõud»; only when the caller may see that page). Omit for "
+                "every kind."
+            ),
+        ),
+    ),
+    "since": (
+        Annotated[
+            IsoDate | None,
+            Field(description="Only records dated on or after this day, YYYY-MM-DD."),
+        ],
+        None,
+    ),
+    "until": (
+        Annotated[
+            IsoDate | None,
+            Field(description="Only records dated on or before this day, YYYY-MM-DD."),
+        ],
+        None,
+    ),
+    "sort": (
+        Annotated[
+            Literal["relevance", "date"] | None,
+            Field(description="relevance (default) or date (newest first, undated last)."),
+        ],
+        "relevance",
+    ),
+    "page": (
+        Annotated[
+            int,
+            Field(strict=True, ge=1, le=5, description="Page number, 1 to 5 (20 per page)."),
+        ]
+        | None,
+        1,
+    ),
+}
+SearchEverythingArguments: type[StrictArguments] = create_model(
+    "SearchEverythingArguments", __base__=StrictArguments, **_search_everything_fields
+)
+
+
 class GetMatterArguments(StrictArguments):
     matter: MatterRef
 
@@ -456,6 +512,11 @@ class _ReaderAnswer(BaseModel):
 
 class SearchRecordsOutput(_ReaderAnswer):
     """One page of ranked records with their full rows (20 per page), and whether more follow."""
+
+
+class SearchEverythingOutput(_ReaderAnswer):
+    """One page (20) of the best-matching records of every kind, with their full rows, filtered
+    by kind and date; and whether more follow."""
 
 
 class MatterOutput(_ReaderAnswer):

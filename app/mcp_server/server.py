@@ -268,6 +268,37 @@ def tool_specs() -> list[ToolSpec]:
             count=_length_of("results"),
         ),
         ToolSpec(
+            name="search_everything",
+            title="Search everything in Juristid",
+            description=(
+                "THE DEFAULT for an open question («what do we have on X?», «who wrote about "
+                "Y?», «anything on the hankeseadus since March?»). One search across every kind "
+                "of record the caller may see: matters, notes, sent opinions, document text, "
+                "consultations, developments, deadlines, work victories, old OneNote pages and, "
+                "for a caller the Monitooring page is open to, draft candidates (kind "
+                "DRAFT_CANDIDATE). Each row has the kind, the matter's reference (like "
+                "2026_225), title, an Estonian snippet, the record's own date, rank, URL and an "
+                "id for `fetch`. Filter by kinds and by since/until; sort by relevance or by "
+                "date. The 100 best matches are read, 20 per page, pages 1 to 5. For one kind "
+                "or one matter, or the full ranked list, use search_records instead. For "
+                "counts and groupings use query_data. Read-only."
+            ),
+            arguments=schemas.SearchEverythingArguments,
+            output=schemas.SearchEverythingOutput,
+            invoking="Searching everything…",
+            invoked="Searched everything",
+            read=lambda readers, user, a: readers.search_everything(
+                user,
+                a["query"],
+                kinds=list(a["kinds"]) if a.get("kinds") else None,
+                since=a.get("since"),
+                until=a.get("until"),
+                sort=a.get("sort") or "relevance",
+                page=_page(a),
+            ),
+            count=_length_of("results"),
+        ),
+        ToolSpec(
             name="get_matter",
             title="Get a Juristid matter",
             description=(

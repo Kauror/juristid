@@ -543,6 +543,11 @@ def _every_answer(world: w.EvalWorld, mcp: w.Mcp) -> list[tuple[str, dict[str, A
         ("get_upcoming_deadlines", {}),
         ("get_upcoming_deadlines", {"from": _days(world, -60), "to": _days(world, 60)}),
         ("get_data_freshness", {}),
+        ("search_everything", {"query": "arvamus"}),
+        (
+            "search_everything",
+            {"query": "arvamus", "sort": "date", "kinds": ["SUBMISSION", "ENTRY"]},
+        ),
         ("get_recent_activity", {}),
         ("get_recent_activity", {"days": 7, "kinds": ["ENTRY", "NEXT_ACTION"]}),
         ("get_opinion_statistics", {}),

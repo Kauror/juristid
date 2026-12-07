@@ -762,6 +762,20 @@ def search_records(
     # `Paginator.get_page` reads a number past the end as the last page. A tool
     # asking for page 4 of 2 is told it is empty rather than handed page 2 again.
     results = found.results if found.page.number == number else []
+    rows = _record_rows(user, results)
+    return {
+        "query": term,
+        "page": number,
+        "per_page": RECORDS_PER_PAGE,
+        "total": total,
+        "has_more": number * RECORDS_PER_PAGE < total and number < MAX_RECORD_PAGES,
+        "results": rows,
+    }
+
+
+def _record_rows(user: Any, results: list[SearchResult]) -> list[dict[str, Any]]:
+    """Each authorized search result as `search_records`' whole row (shared with
+    `search_everything`, so the two tools describe a record in the same words)."""
     facts = row_facts(results, user)
     dates = _source_dates(results, user, facts)
     rows = []
@@ -801,13 +815,182 @@ def search_records(
                 "url": links.result_url(result),
             }
         )
+    return rows
+
+
+# ---------------------------------------------------------------------------
+# search_everything — one question across every kind of record (docs/adr/0247)
+# ---------------------------------------------------------------------------
+
+EVERYTHING_PER_PAGE = 20
+MAX_EVERYTHING_PAGES = 5
+#: Ranked hits read before the date filter and the date sort. One statement, bounded.
+EVERYTHING_POOL = 100
+CANDIDATE_KIND = "DRAFT_CANDIDATE"
+EVERYTHING_SORTS = ("relevance", "date")
+EVERYTHING_RULE = (
+    "The ranked search (the same index and the same visibility rule as search_records), "
+    "plus the draft candidates Monitooring «Uued eelnõud» shows, but only for a caller who "
+    "may see that page (the head, or everybody once the head opened it). The newest "
+    f"{EVERYTHING_POOL} best matches are read; since, until and sort=date apply to those. "
+    "A record with no date of its own is left out when since or until is given."
+)
+
+
+def _candidate_words(term: str) -> list[str]:
+    return [word for word in re.split(r"\s+", term) if len(word) >= 2][:8]
+
+
+def _candidate_hits(user: Any, term: str) -> list[dict[str, Any]]:
+    """Draft candidates whose title holds every word, in the page's own audience."""
+    from app.register_watch import candidate_notices
+    from app.register_watch.models import TopicCandidate
+
+    words = _candidate_words(term)
+    if not words or not candidate_notices.may_see(user):
+        return []
+    queryset = TopicCandidate.objects.all()
+    for word in words:
+        queryset = queryset.filter(title__icontains=word)
+    rows = list(
+        queryset.prefetch_related("items")
+        .select_related("related_matter")
+        .order_by("-listed_at")[:EVERYTHING_POOL]
+    )
+    related = {
+        row.related_matter_id: _candidate_matter(user, row.related_matter_id)
+        for row in rows
+        if row.related_matter_id
+    }
+    hits = []
+    for row in rows:
+        items = list(row.items.all())
+        days = [item.occurred_on for item in items if item.occurred_on is not None]
+        listed = _local_date(row.listed_at)
+        day = max(days) if days else listed
+        hits.append(
+            {
+                "id": str(row.pk),
+                "source_kind": CANDIDATE_KIND,
+                "source_label": "Uus eelnõu (Monitooring)",
+                "matter": related.get(row.related_matter_id) if row.related_matter_id else None,
+                "title": _clip(row.title, TITLE_CHARS),
+                "snippet": f"{row.get_status_display()}; {len(items)} dokumenti registrites",
+                "locator": None,
+                "source_date": (
+                    {**_dated(day, "EXACT", CONFIRMED), "basis": "latest_document"}
+                    if days
+                    else (
+                        {**_dated(day, "EXACT", CONFIRMED), "basis": "listed"}
+                        if day is not None
+                        else None
+                    )
+                ),
+                "rank": 0.0,
+                "match_kind": "TITLE_WORDS",
+                "match_label": "Pealkirjas on kõik sõnad",
+                "url": links.absolute(reverse("register_watch:candidates")),
+                "model_assessment": _candidate_assessment(row),
+            }
+        )
+    return hits
+
+
+def search_everything(
+    user: Any,
+    query: str,
+    *,
+    kinds: Sequence[str] | None = None,
+    since: str | None = None,
+    until: str | None = None,
+    sort: str = "relevance",
+    page: int = 1,
+) -> dict[str, Any]:
+    """`search_everything`: one question across every kind of record the caller may see.
+
+    The ranked index (`search_page`, authorized in its own queryset) and, for a caller the
+    Monitooring page is open to, its draft candidates. Every row is `search_records`' row.
+    """
+    _require_reader(user)
+    term = _clean(query)
+    number = _page_number(page, maximum=MAX_EVERYTHING_PAGES)
+    if sort not in EVERYTHING_SORTS:
+        raise InvalidArgument("sort must be relevance or date.")
+    first_day = _parse_iso_date(since, "since")
+    last_day = _parse_iso_date(until, "until")
+    if first_day is not None and last_day is not None and last_day < first_day:
+        raise InvalidArgument("until must not be before since.")
+    wanted: list[str] | None = None
+    if kinds is not None:
+        if isinstance(kinds, str) or not isinstance(kinds, Sequence) or not kinds:
+            raise InvalidArgument("kinds must be a non-empty list of record kinds, or omitted.")
+        wanted = []
+        for value in kinds:
+            kind = value.strip().upper() if isinstance(value, str) else ""
+            if kind != CANDIDATE_KIND and kind not in SearchSourceKind.values:
+                raise InvalidArgument(
+                    "Unknown kind. Allowed: "
+                    + ", ".join(sorted([*SearchSourceKind.values, CANDIDATE_KIND]))
+                    + "."
+                )
+            if kind not in wanted:
+                wanted.append(kind)
+    index_kinds = None if wanted is None else [k for k in wanted if k != CANDIDATE_KIND]
+    want_candidates = wanted is None or CANDIDATE_KIND in wanted
+
+    rows: list[dict[str, Any]] = []
+    pool_total = 0
+    if index_kinds is None or index_kinds:
+        found = search_page(
+            query=term,
+            user=user,
+            page_number=1,
+            per_page=EVERYTHING_POOL,
+            source_kinds=index_kinds,
+        )
+        pool_total = found.total
+        rows = _record_rows(user, found.results)
+    if want_candidates:
+        rows.extend(_candidate_hits(user, term))
+
+    def day_of(row: dict[str, Any]) -> str | None:
+        value = row.get("source_date")
+        return value.get("date") if isinstance(value, dict) else None
+
+    if first_day is not None:
+        rows = [r for r in rows if (d := day_of(r)) is not None and d >= first_day.isoformat()]
+    if last_day is not None:
+        rows = [r for r in rows if (d := day_of(r)) is not None and d <= last_day.isoformat()]
+    if sort == "date":
+        dated = sorted(
+            (r for r in rows if day_of(r) is not None), key=lambda r: str(day_of(r)), reverse=True
+        )
+        rows = dated + [r for r in rows if day_of(r) is None]
+    offset = (number - 1) * EVERYTHING_PER_PAGE
+    shown = rows[offset : offset + EVERYTHING_PER_PAGE]
+    limited = pool_total > EVERYTHING_POOL
     return {
         "query": term,
+        "rule": EVERYTHING_RULE,
+        "filters": {
+            "kinds": wanted,
+            "since": first_day.isoformat() if first_day else None,
+            "until": last_day.isoformat() if last_day else None,
+            "sort": sort,
+        },
         "page": number,
-        "per_page": RECORDS_PER_PAGE,
-        "total": total,
-        "has_more": number * RECORDS_PER_PAGE < total and number < MAX_RECORD_PAGES,
-        "results": rows,
+        "per_page": EVERYTHING_PER_PAGE,
+        "total": len(rows),
+        "has_more": offset + EVERYTHING_PER_PAGE < len(rows),
+        "pool_limit_reached": limited,
+        "pool_limit_note": (
+            f"{pool_total} records match; the {EVERYTHING_POOL} best were read. A date filter or "
+            "date sort covers those only: narrow with kinds or a more specific query, or use "
+            "search_records for the full ranked list."
+            if limited
+            else None
+        ),
+        "results": shown,
     }
 
 
