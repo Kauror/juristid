@@ -1085,6 +1085,10 @@ REGISTER_WATCH_AI_MODEL = env("JURISTID_REGISTER_WATCH_AI_MODEL", "claude-opus-5
 # What a register held this many days before a Teema's first check is kept as
 # seen and never offered.
 REGISTER_WATCH_BASELINE_DAYS = 45
+# The nightly watch adding a Teema's `Menetluse link`s on an exact tähis match
+# (app/register_watch/auto_links.py, docs/adr/0244). Off until the owner has seen
+# a dry run (`manage.py auto_link_registers`) and says so.
+REGISTER_AUTO_LINKS = env_bool("JURISTID_REGISTER_AUTO_LINKS", default=False)
 # The sweep for new drafts (app/register_watch/candidates.py, docs/adr/0218):
 # the nightly `sweep_registers` reads the same fenced registers for drafts that
 # are not a Teema yet. On wherever the register watch reads (production), off

@@ -1109,3 +1109,34 @@ def test_apply_refuses_an_unwritable_digest_path_before_writing(world, pilot_on,
             str(tmp_path / "puudub" / "preserved.json"),
         )
     assert Matter.all_objects.count() == 0
+
+
+def test_a_procedural_link_added_by_the_register_run_survives_a_sync_untouched(existing):
+    """`Menetluse link` is Juristid's own record: a Lovable sync never writes,
+    drops or reorders it, whoever added it, a lawyer or the nightly register
+    run (docs/adr/0089, the auto-fill in docs/adr/0244)."""
+    from app.matters.enums import ProceduralLinkKind
+    from app.matters.models import MatterProceduralLink
+    from app.matters.services import record_procedural_link
+
+    native = existing["native"]
+    record_procedural_link(
+        matter=native,
+        kind=ProceduralLinkKind.RIIGIKOGU,
+        url="https://www.riigikogu.ee/tegevus/eelnoud/eelnou/00000000-0000-0000-0000-000000000837/",
+        label="837 SE",
+        actor=None,
+    )
+    before = preserved_digests()
+    rows_before = list(
+        MatterProceduralLink.objects.filter(matter=native).values_list("pk", "url", "label")
+    )
+
+    report = _apply(_active_package())
+
+    assert report.preserved_before == before
+    assert {pk: preserved_digests()[pk] for pk in before} == before
+    assert (
+        list(MatterProceduralLink.objects.filter(matter=native).values_list("pk", "url", "label"))
+        == rows_before
+    )

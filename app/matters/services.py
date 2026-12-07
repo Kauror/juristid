@@ -4120,6 +4120,7 @@ def record_procedural_link(
     url: Any,
     label: str = "",
     actor: Any = None,
+    automatic: bool = False,
 ) -> MatterProceduralLink:
     """Record where the official proceeding on this Matter lives.
 
@@ -4221,6 +4222,7 @@ def record_procedural_link(
             # carrying credentials.
             "url": link.url,
             "label": link.label,
+            **({"automatic": True} if automatic else {}),
         },
     )
     return link
