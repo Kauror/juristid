@@ -8610,38 +8610,6 @@ button.opinionmenu__item {
   flex: 1;
 }
 
-/* ---- Ülevaade scope tabs: links, never a client-side tab strip ------ */
-
-.ovtabs {
-  display: flex;
-  gap: var(--spacing-1);
-}
-
-/* Regular at rest: Barlow Medium at 13px drops the dot off every «i» under
-   Windows font rendering («Valdkonniti» reads «Valdkonnitl»). The active tab
-   keeps its semibold, so the two states stay two weights apart. */
-.ovtabs__tab {
-  font-size: var(--typography-size-base);
-  font-weight: var(--typography-weight-regular);
-  color: var(--text-secondary);
-  text-decoration: none;
-  padding: 5px var(--spacing-3);
-  border-radius: var(--radius-md);
-  border: 1px solid transparent;
-}
-
-.ovtabs__tab:hover {
-  background: var(--surface-hover);
-  color: var(--text-primary);
-}
-
-.ovtabs__tab.is-active {
-  background: var(--accent-soft);
-  border-color: var(--accent-border);
-  color: var(--text-primary);
-  font-weight: var(--typography-weight-semibold);
-}
-
 /* ---- the Seis strip: numbers on one line, not tiles ---------------- */
 
 .seis {
