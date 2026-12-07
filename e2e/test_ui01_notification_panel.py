@@ -24,10 +24,10 @@ import pytest
 from playwright.sync_api import expect
 
 from e2e.conftest import (
-    click_outside,
     MARTIN,
     REPOSITORY_ROOT,
     SANDRA,
+    click_outside,
     create_matter,
     open_add_panel,
     sign_in,

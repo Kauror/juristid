@@ -39,10 +39,10 @@ from playwright.sync_api import expect
 
 from app.core.management.commands.seed_e2e_data import OPEN_TITLE
 from e2e.conftest import (
-    click_outside,
     HEAD,
     SANDRA,
     choose_organisation,
+    click_outside,
     create_matter,
     document_overflows,
     open_add_panel,

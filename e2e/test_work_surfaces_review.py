@@ -153,9 +153,7 @@ def test_the_range_control_is_in_the_url(page, base_url):
     _shoot(page, "minu-too-koik-tahtajad")
 
 
-def test_the_activity_foldout_and_the_statistics_block_are_readable_without_a_click(
-    page, base_url
-):
+def test_the_activity_foldout_and_the_statistics_block_are_readable_without_a_click(page, base_url):
     """«Viimased tegevused» starts open; «Minu statistika» is no foldout any more
     (owner, 2026-12-07) and is always drawn.
 
