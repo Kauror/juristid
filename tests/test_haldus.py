@@ -211,7 +211,9 @@ def test_haldus_main_takes_the_whole_row_without_a_sidebar() -> None:
     """A reader with under two Haldus items has no sidebar; the page must not fall into the 13.5rem column (7.12 Uuendused)."""
     from pathlib import Path
 
-    css = (Path(__file__).resolve().parent.parent / "static" / "css" / "app.css").read_text(encoding="utf-8")
+    css = (Path(__file__).resolve().parent.parent / "static" / "css" / "app.css").read_text(
+        encoding="utf-8"
+    )
     assert ".haldus__layout > .haldus__main:only-child" in css
     rule = css.split(".haldus__layout > .haldus__main:only-child", 1)[1].split("}", 1)[0]
     assert "grid-column: 1 / -1" in rule
