@@ -1,16 +1,18 @@
 """Read the questionnaires' response counts from LimeSurvey (docs/adr/0246).
 
-    manage.py fetch_survey_stats [--dry-run] [--pause 1.0]
+    manage.py fetch_survey_stats [--dry-run] [--pause 1.0] [--outcome-json]
 
 For every live `Kaasamine` whose `Küsimustiku link` is a koda LimeSurvey address,
 asks LimeSurvey how many responses the survey has and keeps the answer beside the
 round. Does nothing, and says so, while the host secrets
 `JURISTID_LIMESURVEY_USER` / `JURISTID_LIMESURVEY_PASSWORD` are unset.
 ``--dry-run`` lists the surveys it would ask about and asks nothing.
+``--outcome-json`` ends with one machine line the nightly cycle reads (ADR 0246 amendment).
 """
 
 from __future__ import annotations
 
+import json
 import time
 from typing import Any
 
@@ -29,10 +31,12 @@ class Command(BaseCommand):
     def add_arguments(self, parser: Any) -> None:
         parser.add_argument("--dry-run", action="store_true")
         parser.add_argument("--pause", type=float, default=1.0, help="seconds between surveys")
+        parser.add_argument("--outcome-json", action="store_true")
 
     def handle(self, *args: Any, **options: Any) -> None:
         if not limesurvey.configured():
             self.stdout.write("LimeSurvey ei ole seadistatud: midagi ei küsita.")
+            self._outcome(options, "OFF", 0, 0)
             return
         wanted: dict[tuple[str, int], list[MatterEngagement]] = {}
         rows = (
@@ -53,6 +57,10 @@ class Command(BaseCommand):
                 )
             self.stdout.write(f"Kuivjooks: {len(refs)} küsimustikku, midagi ei küsitud.")
             return
+        if not refs:
+            self.stdout.write("Küsimustikke ei ole: midagi ei küsitud.")
+            self._outcome(options, "NONE", 0, 0)
+            return
         read = failed = 0
         for number, (host, survey_id) in enumerate(refs):
             if number:
@@ -66,6 +74,14 @@ class Command(BaseCommand):
             read += 1
             self._store(wanted[(host, survey_id)], survey_id, counts, "")
         self.stdout.write(f"Loetud {read}, ebaõnnestus {failed}.")
+        status = "OK" if not failed else ("FAILED" if not read else "PARTIAL")
+        self._outcome(options, status, read, failed)
+
+    def _outcome(self, options: dict[str, Any], status: str, read: int, failed: int) -> None:
+        """The machine line the cycle's outcome reader takes (like fetch_ecb_rates)."""
+        if options.get("outcome_json"):
+            line = {"status": status, "read": read, "failed": failed}
+            self.stdout.write("OUTCOME-JSON " + json.dumps(line))
 
     @staticmethod
     def _store(

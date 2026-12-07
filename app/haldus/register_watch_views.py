@@ -146,6 +146,7 @@ NIGHTLY_STEP_LABELS = {
     "register-sweep": "Uute eelnõude otsing",
     "government-agenda": "Valitsuse päevakord",
     "ecb-fx": "EKP vahetuskurss (AI kasutus)",
+    "survey-stats": "Küsimustike vastuste arvud (LimeSurvey)",
 }
 NIGHTLY_OUTCOME_LABELS = {
     "SUCCEEDED": "Õnnestus",

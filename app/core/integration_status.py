@@ -37,6 +37,7 @@ STEP_LABELS = {
     "riigikogu": "Riigikogu kontroll",
     "register-sweep": "Uute eelnõude otsing",
     "ecb-fx": "EKP vahetuskurss (AI kasutus)",
+    "survey-stats": "Küsimustike vastuste arvud (LimeSurvey)",
 }
 
 

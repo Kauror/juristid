@@ -63,10 +63,11 @@ STEPS = (
     "register-sweep",
     "government-agenda",
     "ecb-fx",
+    "survey-stats",
 )
 #: Steps a host-script kit installs after the release that added them (ADR 0236 amendment):
 #: a night before the step's first record does not count it as missing.
-NEW_STEPS = frozenset({"ecb-fx"})
+NEW_STEPS = frozenset({"ecb-fx", "survey-stats"})
 #: An unfinished run older than this was stopped from outside (as `WatchRun.aborted`).
 ABANDONED_AFTER = dt.timedelta(hours=3)
 #: The machine line's prefix, for the host script.
@@ -127,6 +128,8 @@ def classify(
         found = _riigikogu(since, rc)
     elif step == "ecb-fx":
         found = _ecb_fx(rc, reported)
+    elif step == "survey-stats":
+        found = _survey_stats(rc, reported)
     else:
         raise ValueError(f"unknown step: {step}")
     return _supervised(found, rc)
@@ -523,6 +526,34 @@ def _ecb_fx(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
         return StepOutcome(step, SUCCEEDED, where.strip(" ()"), counts)
     if status == ecb.NO_NEW:
         return StepOutcome(step, SUCCEEDED_NO_NEW, f"no new ECB publication{where}", counts)
+    return StepOutcome(step, FAILED, f"unknown status {status[:20]!r}", counts)
+
+
+def _survey_stats(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
+    """The questionnaires' response counts from LimeSurvey (ADR 0246 amendment): the
+    command's own machine line; with no LimeSurvey user on the host the step is a
+    deliberate skip, never a failure."""
+    step = "survey-stats"
+    if reported is None:
+        if rc != 0:
+            return StepOutcome(step, FAILED, f"exit {rc} with no outcome line")
+        return StepOutcome(step, SKIPPED_UNEXPECTED, "no outcome line")
+    counts = {k: int(reported.get(k) or 0) for k in ("read", "failed")}
+    status = str(reported.get("status") or "")
+    if status == "OFF":
+        return StepOutcome(step, SKIPPED_DELIBERATE, "LimeSurvey is not configured on the host")
+    if rc != 0:
+        return StepOutcome(step, FAILED, f"exit {rc}", counts)
+    if status == "NONE":
+        return StepOutcome(step, SUCCEEDED_NO_NEW, "no questionnaire links to read", counts)
+    if status == "OK":
+        return StepOutcome(step, SUCCEEDED, f"{counts['read']} questionnaires read", counts)
+    if status == "PARTIAL":
+        return StepOutcome(
+            step, PARTIAL, f"{counts['failed']} of {counts['read'] + counts['failed']} not read", counts
+        )
+    if status == "FAILED":
+        return StepOutcome(step, FAILED, "LimeSurvey answered none of the questionnaires", counts)
     return StepOutcome(step, FAILED, f"unknown status {status[:20]!r}", counts)
 
 
