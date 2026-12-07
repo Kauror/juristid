@@ -416,6 +416,37 @@ def tool_specs() -> list[ToolSpec]:
             count=_length_of("deadlines", "overdue", "external"),
         ),
         ToolSpec(
+            name="get_recent_activity",
+            title="Recent activity",
+            description=(
+                "What happened lately on the caller's matters: Minu asjad «Viimased tegevused», "
+                "from the same list and rules. Newest first, one row per act: the matter, the "
+                "date, what happened (Saabus, Märge, Arvamus saadetud, Sissekanne lisatud, "
+                "Järgmine tegevus muudetud, OneNote'i lehte muudetud, Teema suleti and so on), "
+                "its kind code and who did it when it was somebody else. By default your own "
+                "desk (matters you own, whoever worked on them, and entries you wrote elsewhere); "
+                "scope department lists every matter you may see and is the head of department's "
+                "only. Filter by since/until or the last N days, and by kind. An administrative "
+                "or machine change is not an activity. Only matters get_matter would open for "
+                "you. 20 per page, pages 1 to 5. Read-only."
+            ),
+            arguments=schemas.GetRecentActivityArguments,
+            output=schemas.RecentActivityOutput,
+            invoking="Reading recent activity…",
+            invoked="Read recent activity",
+            read=lambda readers, user, a: readers.recent_activity(
+                user,
+                scope=a.get("scope") or "mine",
+                since=a.get("since"),
+                until=a.get("until"),
+                days=a.get("days"),
+                kinds=a.get("kinds"),
+                include_test_data=bool(a.get("include_test_data", False)),
+                page=_page(a),
+            ),
+            count=_length_of("activities"),
+        ),
+        ToolSpec(
             name="list_draft_candidates",
             title="New drafts in the registers",
             description=(

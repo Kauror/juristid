@@ -278,6 +278,73 @@ class GetUpcomingDeadlinesArguments(StrictArguments):
     page: Page | None = 1
 
 
+class GetRecentActivityArguments(StrictArguments):
+    scope: Annotated[
+        Literal["mine", "department"] | None,
+        Field(
+            description=(
+                "mine (default): your own desk, as Minu asjad «Viimased tegevused» shows it. "
+                "department: every matter you may see - the head of department only."
+            )
+        ),
+    ] = "mine"
+    since: Annotated[
+        IsoDate | None,
+        Field(description="Only activity on or after this day, YYYY-MM-DD. Not with days."),
+    ] = None
+    until: Annotated[
+        IsoDate | None,
+        Field(description="Only activity on or before this day, YYYY-MM-DD."),
+    ] = None
+    days: Annotated[
+        int | None,
+        Field(
+            strict=True,
+            ge=1,
+            le=400,
+            description="The last N days including today (7 = this week so far). Not with since.",
+        ),
+    ] = None
+    kinds: Annotated[
+        list[
+            Literal[
+                "ENTRY",
+                "SUBMISSION",
+                "NEXT_ACTION",
+                "ENGAGEMENT",
+                "DEVELOPMENT",
+                "WEBSITE_OVERVIEW",
+                "EXTERNAL_POSITION",
+                "CLOSURE",
+                "RECEIVED",
+                "ONENOTE_MODIFIED",
+                "ONENOTE_CREATED",
+            ]
+        ]
+        | None,
+        Field(
+            max_length=11,
+            description=(
+                "Only these kinds of activity: ENTRY (sissekanne), SUBMISSION (arvamus saadetud), "
+                "NEXT_ACTION (järgmine tegevus), ENGAGEMENT (kaasamine), DEVELOPMENT (märge), "
+                "WEBSITE_OVERVIEW, EXTERNAL_POSITION, CLOSURE (teema suleti), RECEIVED (saabus), "
+                "ONENOTE_MODIFIED, ONENOTE_CREATED."
+            ),
+        ),
+    ] = None
+    include_test_data: Annotated[
+        bool,
+        Field(description="false (default): real matters only. true also lists TEST matters."),
+    ] = False
+    page: (
+        Annotated[
+            int,
+            Field(strict=True, ge=1, le=5, description="Page number, 1 to 5 (20 per page)."),
+        ]
+        | None
+    ) = 1
+
+
 class ListDraftCandidatesArguments(StrictArguments):
     status: Annotated[
         Literal["waiting", "added", "attached", "dismissed", "all"] | None,
@@ -416,6 +483,11 @@ class UpcomingCommencementsOutput(_ReaderAnswer):
 class UpcomingDeadlinesOutput(_ReaderAnswer):
     """The deadlines Koda owes in a window (opinion deadlines, important deadlines, DO steps
     with a deadline), overdue ones separately, and parliamentary dates as external facts."""
+
+
+class RecentActivityOutput(_ReaderAnswer):
+    """One page (20) of Minu asjad «Viimased tegevused»: what happened lately on the caller's
+    matters, newest first - matter, date, what happened and who did it, with a link."""
 
 
 class ListDraftCandidatesOutput(_ReaderAnswer):

@@ -2272,6 +2272,167 @@ def upcoming_deadlines(
 
 
 # ---------------------------------------------------------------------------
+# recent activity — Minu asjad «Viimased tegevused» (docs/adr/0245)
+# ---------------------------------------------------------------------------
+
+FEED_PER_PAGE = 20
+MAX_FEED_PAGES = 5
+#: Rows read per source before grouping and filtering — twice the page's own fifty, so a
+#: window of a few weeks is not cut off by the page's «latest 50».
+ACTIVITY_READ_LIMIT = 100
+MAX_ACTIVITY_DAYS = 400
+ACTIVITY_SCOPES = ("mine", "department")
+
+ACTIVITY_RULE = (
+    "The rows Minu asjad «Viimased tegevused» shows, from the same list and the same rules "
+    "(app.matters.recent_activity): substantive work on the Teemad the caller owns, whoever did "
+    "it, and entries the caller wrote on other Teemad. An administrative or machine write is not "
+    "an activity. Only Teemad the caller may open (the same rule as get_matter). "
+    "`actor` is the person when it was somebody else than the caller (department scope: always "
+    "when known); imported records name none."
+)
+
+
+def recent_activity(
+    user: Any,
+    *,
+    scope: str = "mine",
+    since: str | None = None,
+    until: str | None = None,
+    days: int | None = None,
+    kinds: Sequence[str] | None = None,
+    include_test_data: bool = False,
+    page: int = 1,
+) -> dict[str, Any]:
+    """`get_recent_activity`: what happened lately on the caller's Teemad (Minu asjad).
+
+    The page's own list (`app.matters.recent_activity.build_recent_activity`), not a second
+    reading of the audit log: one act is one row, an administrative or machine write is not an
+    activity, and every Teema passed `visible_to` — the rule `get_matter` applies — before a row
+    was built. This reader asks the same Matter manager once more for the rows it is about to
+    return, so a row can never name a Teema `get_matter` would refuse.
+
+    ``scope="mine"`` is the caller's desk. ``scope="department"`` is every Teema the caller may
+    see and is the head of department's only (Osakond reads the same way); anyone else is told
+    so, which discloses nothing.
+    """
+    from app.matters.activity import ActivityBasis
+    from app.matters.recent_activity import build_recent_activity
+    from app.register_watch.candidate_notices import is_head
+
+    _require_reader(user)
+    number = _page_number(page, maximum=MAX_FEED_PAGES)
+    if scope not in ACTIVITY_SCOPES:
+        raise InvalidArgument("scope must be mine or department.")
+    if scope == "department" and not is_head(user):
+        raise InvalidArgument("scope=department is for the head of department only.")
+    if not isinstance(include_test_data, bool):
+        raise InvalidArgument("include_test_data must be true or false.")
+    today = _today()
+    first_day = _parse_iso_date(since, "since")
+    last_day = _parse_iso_date(until, "until")
+    if days is not None:
+        if first_day is not None:
+            raise InvalidArgument("give since or days, not both.")
+        if (
+            isinstance(days, bool)
+            or not isinstance(days, int)
+            or not 1 <= days <= MAX_ACTIVITY_DAYS
+        ):
+            raise InvalidArgument(f"days must be a whole number from 1 to {MAX_ACTIVITY_DAYS}.")
+        first_day = today - timedelta(days=days - 1)
+    if first_day is not None and last_day is not None and last_day < first_day:
+        raise InvalidArgument("until must not be before since.")
+    wanted_kinds: set[str] | None = None
+    if kinds:
+        known = {
+            ActivityBasis.ENTRY,
+            ActivityBasis.SUBMISSION,
+            ActivityBasis.NEXT_ACTION,
+            ActivityBasis.ENGAGEMENT,
+            ActivityBasis.DEVELOPMENT,
+            ActivityBasis.WEBSITE_OVERVIEW,
+            ActivityBasis.EXTERNAL_POSITION,
+            ActivityBasis.CLOSURE,
+            ActivityBasis.RECEIVED,
+            ActivityBasis.ONENOTE_MODIFIED,
+            ActivityBasis.ONENOTE_CREATED,
+        }
+        wanted_kinds = set(kinds)
+        if not wanted_kinds <= known:
+            raise InvalidArgument("kinds must be among: " + ", ".join(sorted(known)) + ".")
+
+    feed = build_recent_activity(
+        user,
+        user,
+        today,
+        limit=ACTIVITY_READ_LIMIT,
+        department=scope == "department",
+    )
+    rows = feed.rows
+    # Belt and braces: the very manager `get_matter` reads through, asked once for the lot.
+    allowed = set(
+        _visible_matters(user)
+        .filter(pk__in={row.matter.pk for row in rows})
+        .values_list("pk", flat=True)
+    )
+    rows = [row for row in rows if row.matter.pk in allowed]
+    if not include_test_data:
+        rows = [row for row in rows if not row.matter.is_test_data]
+    if first_day is not None:
+        rows = [row for row in rows if row.day >= first_day]
+    if last_day is not None:
+        rows = [row for row in rows if row.day <= last_day]
+    if wanted_kinds is not None:
+        rows = [row for row in rows if wanted_kinds.intersection(row.kinds)]
+
+    offset = (number - 1) * FEED_PER_PAGE
+    shown = rows[offset : offset + FEED_PER_PAGE]
+    return {
+        "as_of": today.isoformat(),
+        "scope": scope,
+        "filters": {
+            "since": first_day.isoformat() if first_day else None,
+            "until": last_day.isoformat() if last_day else None,
+            "kinds": sorted(wanted_kinds) if wanted_kinds else None,
+            "include_test_data": include_test_data,
+        },
+        "rule": ACTIVITY_RULE,
+        "page": number,
+        "per_page": FEED_PER_PAGE,
+        "total": len(rows),
+        "has_more": offset + FEED_PER_PAGE < len(rows),
+        "read_limit_reached": feed.at_cap,
+        "read_limit_note": (
+            f"The newest {ACTIVITY_READ_LIMIT} activities were read; older ones exist but are not "
+            "listed."
+            + (
+                " The since, until and kinds filters apply to those rows only, so older rows "
+                "that match them may be missing."
+                if first_day is not None or last_day is not None or wanted_kinds is not None
+                else ""
+            )
+            + " Open the Teema (get_matter_activity) for its full history."
+            if feed.at_cap
+            else None
+        ),
+        "activities": [
+            {
+                "matter": _matter_ref(row.matter),
+                "owner": _person(row.matter.owner),
+                "date": row.day.isoformat(),
+                "when": row.when,
+                "event": row.label,
+                "kinds": list(row.kinds),
+                "actor": _person(row.actor),
+                "url": links.matter_url(row.matter.pk),
+            }
+            for row in shown
+        ],
+    }
+
+
+# ---------------------------------------------------------------------------
 # draft candidates — Monitooring «Uued eelnõud» (docs/adr/0243 §4)
 # ---------------------------------------------------------------------------
 
