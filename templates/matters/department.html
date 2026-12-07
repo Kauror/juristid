@@ -27,26 +27,26 @@ nothing to hide (app/matters/department.py).
 
 {% block content %}
 <div class="page page--overview">
-  <div class="ovhead">
-    <h1 class="ovhead__title">Osakond</h1>
-    <span class="ovhead__date">
-      <time datetime="{{ today|date:'Y-m-d' }}">{{ today|date:"l, j. F Y" }}</time>
-    </span>
-    <span class="ovhead__spacer"></span>
-    {% comment %}
-      What the department is carrying, and nothing about how many people carry
-      it. A count of colleagues is not a fact about the work, and the team table
-      below lists them by name for the one reader that question is for.
-    {% endcomment %}
-    <span class="ovhead__date">{{ page.open_matters|counted:"avatud teema,avatud teemat" }}{% if page.open_test_matters %}<span class="countnote" data-counts-test>, neist {{ page.open_test_matters }} {% if page.open_test_matters == 1 %}testteema{% else %}testteemat{% endif %} (<span class="badge badge--test">TEST</span>) — päris aruandlusse ja statistikasse {% if page.open_test_matters == 1 %}see ei lähe{% else %}need ei lähe{% endif %}</span>{% endif %}</span>
-    <nav class="ovtabs" aria-label="Ülevaate ulatus">
+  {% comment %}
+    The header band, as on every top-level page (`topband`): the two scopes are
+    the sub-menu, and what the department is carrying sits at the far end. No
+    heading and no date — the main bar already says «Osakond» (owner, 2026-12-07).
+
+    What the department is carrying, and nothing about how many people carry
+    it. A count of colleagues is not a fact about the work, and the team table
+    below lists them by name for the one reader that question is for.
+  {% endcomment %}
+  <div class="topband">
+    <nav class="tabs" aria-label="Ülevaate ulatus">
       {% for key, label in scopes %}
-        <a class="ovtabs__tab{% if key == scope %} is-active{% endif %}"
+        <a class="tabs__tab{% if key == scope %} is-active{% endif %}"
            {% if key == scope %}aria-current="page"{% endif %}
            href="?vaade={{ key }}">{{ label }}</a>
       {% endfor %}
     </nav>
+    <span class="topband__aside">{{ page.open_matters|counted:"avatud teema,avatud teemat" }}{% if page.open_test_matters %}<span class="countnote" data-counts-test>, neist {{ page.open_test_matters }} {% if page.open_test_matters == 1 %}testteema{% else %}testteemat{% endif %} (<span class="badge badge--test">TEST</span>) — päris aruandlusse ja statistikasse {% if page.open_test_matters == 1 %}see ei lähe{% else %}need ei lähe{% endif %}</span>{% endif %}</span>
   </div>
+  <h1 class="visually-hidden">Osakond</h1>
 
   {% comment %}
     Seis — five risks, then two informational figures (sent this week, being

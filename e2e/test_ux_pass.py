@@ -352,7 +352,7 @@ def test_a_saved_view_chip_is_a_shareable_link_that_narrows_the_register(page, b
     page.wait_for_load_state("networkidle")
 
     assert "vastutaja=puudub" in page.url
-    expect(page.locator(".pagehead__context")).to_have_text(f"{counted} teemat")
+    expect(page.locator(".topband__context")).to_have_text(f"{counted} teemat")
 
 
 def test_saving_the_current_view_hands_over_its_address(page, base_url):

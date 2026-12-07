@@ -110,7 +110,7 @@ def test_a_chart_segment_opens_the_records_behind_it(page, base_url, screenshots
     page.wait_for_load_state("networkidle")
 
     expect(page.get_by_role("heading", name="Teemad")).to_be_visible()
-    expect(page.locator(".pagehead__context")).to_contain_text(f"{expected} teemat")
+    expect(page.locator(".topband__context")).to_contain_text(f"{expected} teemat")
     screenshots(page, "statistika-drillthrough")
 
 
@@ -246,7 +246,7 @@ def test_the_headline_agrees_with_the_register_for_each_persona(page, base_url):
 
         page.goto(f"{base_url}/teemad/?olek=koik&andmed=paris")
         page.wait_for_load_state("networkidle")
-        register = page.locator(".pagehead__context").inner_text()
+        register = page.locator(".topband__context").inner_text()
         assert register.startswith(f"{totals[persona.upn]} "), (
             f"{persona.upn}: Statistika says {totals[persona.upn]}, register says {register}"
         )

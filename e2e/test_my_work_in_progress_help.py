@@ -20,7 +20,7 @@ from __future__ import annotations
 import pytest
 from playwright.sync_api import expect
 
-from e2e.conftest import MARTIN, sign_in
+from e2e.conftest import MARTIN, sign_in, tap_outside
 
 pytestmark = pytest.mark.e2e
 
@@ -141,7 +141,7 @@ def test_a_tap_opens_it_inside_a_phone_screen(browser, base_url):
         )
         assert overflow <= 1, f"the open explanation scrolls the page sideways by {overflow}px"
 
-        page.locator("h1").first.tap()
+        tap_outside(page)
         expect(tip).to_be_hidden()
         expect(page.locator(INFO)).to_have_attribute("aria-expanded", "false")
     finally:

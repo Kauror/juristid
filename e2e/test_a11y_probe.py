@@ -42,6 +42,7 @@ from e2e.conftest import (
     HEAD,
     SANDRA,
     choose_organisation,
+    click_outside,
     create_matter,
     document_overflows,
     open_add_panel,
@@ -306,7 +307,7 @@ def test_escape_hides_a_seis_bubble_the_pointer_opened(page, base_url):
     page.goto(f"{base_url}/minu-asjad/")
     item = page.locator("[data-seishelp]").first
     tip = item.locator(".seis__tip")
-    page.locator("h1").first.click()
+    click_outside(page)
     item.hover()
     expect(tip).to_be_visible()
     page.keyboard.press("Escape")

@@ -86,6 +86,22 @@ def _url(name: str, **params: str) -> str:
     return reverse(name) + (f"?{query}" if query else "")
 
 
+def _jurist_choices(found: Any) -> list[tuple[str, str, bool, bool]]:
+    """The picker's rows as ``(key, label, former, starts_former)``.
+
+    Everybody first, then the people who still work here, then — set off by a
+    rule on the first of them — those who no longer do (`opinions.owner_choices`
+    already orders them that way).
+    """
+    rows: list[tuple[str, str, bool, bool]] = [("", "Kõik juristid", False, False)]
+    seen_former = False
+    for key, label in found.owners:
+        former = key in found.former_owners
+        rows.append((key, label, former, former and not seen_former))
+        seen_former = seen_former or former
+    return rows
+
+
 @dataclass(frozen=True)
 class Loaded:
     """The reader's facts, narrowed to one person when the URL names exactly one."""
@@ -95,6 +111,8 @@ class Loaded:
     deadlines: dict[Any, date]
     #: Every person the figures can count for, as ``(owner key, label)``.
     owners: list[tuple[str, str]]
+    #: The owner keys among ``owners`` who no longer work here.
+    former_owners: frozenset[str]
     #: The owner key the URL resolved to, "" for everybody (QA01-N1).
     jurist: str
     jurist_label: str
@@ -110,6 +128,7 @@ def _load_for(user: Any, params: Any) -> Loaded:
     """The reader's facts, narrowed to one person — by owner key, never by first name."""
     known = opinions.matter_facts(user)
     owners = opinions.owner_choices(known.values())
+    former_owners = opinions.former_owner_keys(known.values())
     jurist, label, notice = opinions.resolve_jurist(
         str(params.get("jurist", "") or ""), known.values()
     )
@@ -121,6 +140,7 @@ def _load_for(user: Any, params: Any) -> Loaded:
         known=known,
         deadlines=opinions.matter_deadlines(user, known),
         owners=owners,
+        former_owners=former_owners,
         jurist=jurist,
         jurist_label=label,
         jurist_notice=notice,
@@ -142,6 +162,7 @@ class Figures:
     jurist_label: str
     jurist_notice: str
     owners: list[tuple[str, str]]
+    former_owners: frozenset[str]
     trend_key: str
     first_year: int
     last_year: int
@@ -204,6 +225,7 @@ def figures_for(user: Any, params: Any) -> Figures:
         jurist_label=loaded.jurist_label,
         jurist_notice=loaded.jurist_notice,
         owners=loaded.owners,
+        former_owners=loaded.former_owners,
         trend_key=trend_key,
         first_year=first_year,
         last_year=last_year,
@@ -387,6 +409,8 @@ def dashboard(request: HttpRequest) -> HttpResponse:
                 {
                     "label": label,
                     "active": jurist == key,
+                    "former": former,
+                    "starts_former": starts_former,
                     "url": _url(
                         "reporting:dashboard",
                         **_period_query(period),
@@ -394,7 +418,7 @@ def dashboard(request: HttpRequest) -> HttpResponse:
                         **trend_carried,
                     ),
                 }
-                for key, label in [("", "Kõik juristid"), *found.owners]
+                for key, label, former, starts_former in _jurist_choices(found)
             ],
             "jurist": jurist,
             "jurist_label": found.jurist_label,

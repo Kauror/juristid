@@ -1,8 +1,8 @@
 """``{% disclosure "key" %}`` — the attributes of a remembered block's ``<details>``.
 
-    <details class="foldout" {% disclosure "my_work.statistics" %}>
+    <details class="foldout" {% disclosure "my_work.recent_activity" %}>
 
-renders ``data-disclosure="my_work.statistics" data-disclosure-saved="1" open``
+renders ``data-disclosure="my_work.recent_activity" data-disclosure-saved="1" open``
 (``open`` only when the block is open for this person). The state is decided on
 the server, so the block is drawn the right way round before any script runs,
 and with no script at all it is an ordinary ``<details>`` that still opens and

@@ -17,10 +17,10 @@ from e2e.conftest import SANDRA, sign_in
 pytestmark = pytest.mark.e2e
 
 
-def test_the_foldout_leads_to_ones_own_statistics_for_a_period(page, base_url):
+def test_the_statistics_heading_leads_to_ones_own_statistics_for_a_period(page, base_url):
     sign_in(page, base_url, SANDRA)
 
-    page.get_by_role("link", name="Kõik minu statistika →").click()
+    page.locator("#pw-stats-title").get_by_role("link", name="Minu statistika").click()
     page.wait_for_url(f"{base_url}/minu-asjad/statistika/")
     expect(page.get_by_role("heading", name="Minu statistika")).to_be_visible()
     expect(page.locator(".mystats__periodlabel")).to_have_text("See nädal")

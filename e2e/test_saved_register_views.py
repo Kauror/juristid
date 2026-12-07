@@ -55,7 +55,7 @@ def test_a_named_view_is_saved_opened_renamed_and_removed(page, base_url):
     chip = page.locator(f"{STRIP} a.uxchip--mine", has_text=name)
     expect(chip).to_have_attribute("aria-current", "true")
     count = int(chip.inner_text().rsplit("·", 1)[1])
-    expect(page.locator(".pagehead__context")).to_contain_text(str(count))
+    expect(page.locator(".topband__context")).to_contain_text(str(count))
 
     # Elsewhere in the register, the chip brings the view back.
     page.goto(f"{base_url}/teemad/")
