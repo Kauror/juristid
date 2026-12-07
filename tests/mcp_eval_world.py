@@ -102,6 +102,7 @@ LATER_TOOL_NAMES = frozenset(
         "get_draft_candidate",
         "get_data_freshness",
         "get_opinion_statistics",
+        "get_recent_activity",
     }
 )
 #: Every tool the server lists with writes off.

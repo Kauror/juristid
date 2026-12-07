@@ -251,6 +251,7 @@ consequences and reversibility.
 | [0241](0241-while-lovable-numbers-the-teemad-a-new-teema-is-created-in-lovable.md) | While Lovable numbers the Teemad, a new Teema is created in Lovable (r100 guard superseded 2026-11-30: native creation restored, numbered «J-YYYY-NNN» in Juristid's own namespace while Lovable numbers the register; Lovable keeps `YYYY_N`; migration matters 0053; r102) | Amended (owner 2026-11-30; the 29.11 creation restriction superseded) |
 | [0242](0242-updates-are-watched-weekly-and-reported-never-applied.md) | Updates are watched weekly and reported, never applied; the monitor sends one weekly report (update-watch workflow and rolling issue; monitor `updates` key and extended digest; no migration) | Proposed |
 | [0243](0243-the-mcp-read-set-grows-by-five-questions-the-set-could-not-answer.md) | The MCP read set grows by questions it could not answer: `get_upcoming_deadlines` first, then register findings in `get_matter`, draft candidates, data freshness and opinion statistics (read-only; no migration, no role change) | Proposed |
+| [0244](0244-get-recent-activity-reads-the-recent-activity-page.md) | `get_recent_activity` reads the «Viimased tegevused» page, not a second feed (read-only; own topics by default, head-only department scope, re-checked with `visible_to`) | Proposed |
 
 **Numbers with no record on this branch.** `tests/test_architecture_decisions.py`
 requires every gap in the numbering to be named here:

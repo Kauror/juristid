@@ -146,6 +146,18 @@ ACTION_DONE_LABEL = "Järgmine tegevus tehtud"
 ACTION_CANCELLED_LABEL = "Järgmine tegevus tühistatud"
 ENTRY_LABEL = "Sissekanne lisatud"
 
+#: Which `ActivityBasis` each label this list prints stands for. Total over every label a
+#: fact can carry; the five step and entry words above are the list's own, the rest are
+#: `BASIS_LABELS`'. Used to say what kind of act a row was (`ActivityRow.kinds`).
+KIND_OF_LABEL: dict[str, str] = {
+    **{label: basis for basis, label in BASIS_LABELS.items()},
+    ENTRY_LABEL: ActivityBasis.ENTRY,
+    ACTION_SET_LABEL: ActivityBasis.NEXT_ACTION,
+    ACTION_REPLACED_LABEL: ActivityBasis.NEXT_ACTION,
+    ACTION_DONE_LABEL: ActivityBasis.NEXT_ACTION,
+    ACTION_CANCELLED_LABEL: ActivityBasis.NEXT_ACTION,
+}
+
 
 @dataclass(frozen=True)
 class _Fact:
@@ -185,6 +197,10 @@ class ActivityRow:
     actor: Any | None = None
     #: The first of its records' own words (`_Fact.detail`); ``""`` when none has any.
     detail: str = ""
+    #: What kinds of record the act was, as `ActivityBasis` codes (`KIND_OF_LABEL`), in the
+    #: order the row names them. A reader that filters by kind (the MCP tool) asks this;
+    #: the page prints the label.
+    kinds: tuple[str, ...] = ()
 
 
 @dataclass
@@ -275,6 +291,7 @@ def _facts(
     *,
     matter: Matter | None = None,
     limit: int = FEED_LIMIT,
+    department: bool = False,
 ) -> list[_Fact]:
     """Every source, each capped and newest first. One query per source.
 
@@ -284,11 +301,19 @@ def _facts(
     through `visible_to`; it is narrowed through it again here all the same, so
     this function never trusts a caller about visibility. Its own two facts —
     closure and arrival — are read off the instance rather than asked again.
+
+    ``department`` reads every Matter ``user`` may see instead of one person's
+    desk: the same sources, scoping and rules, with no owner narrowing (the MCP
+    tool's head-only «whole department», app/mcp_server/readers.py). ``subject``
+    is then ignored and every actor is named.
     """
     sources = work_sources(user, today)
     visible = wi.full_matters(user)
     if matter is not None:
         owned = visible.filter(pk=matter.pk).values("pk")
+        own_entries = Q(matter__in=owned)
+    elif department:
+        owned = visible.values("pk")
         own_entries = Q(matter__in=owned)
     else:
         owned = visible.filter(owner=subject).values("pk")
@@ -492,7 +517,7 @@ def _facts(
     own_facts = (
         Matter.objects.none()
         if matter is not None
-        else visible.filter(owner=subject)
+        else (visible if department else visible.filter(owner=subject))
         .filter(closed | received)
         .annotate(
             counted_closed=Case(When(closed, then=TruncDate("closed_at")), default=None),
@@ -623,11 +648,27 @@ def _joined(labels: list[str]) -> str:
     return ", ".join([head, *rest])
 
 
-def build_recent_activity(user: Any, subject: Any, today: date | None = None) -> RecentActivity:
-    """*Viimased tegevused* for ``subject``'s desk, as ``user`` may see it."""
+def build_recent_activity(
+    user: Any,
+    subject: Any,
+    today: date | None = None,
+    *,
+    limit: int = FEED_LIMIT,
+    department: bool = False,
+) -> RecentActivity:
+    """*Viimased tegevused* for ``subject``'s desk, as ``user`` may see it.
+
+    ``limit`` and ``department`` are for the MCP tool (``get_recent_activity``): a deeper read
+    than the page's fifty, and every Matter ``user`` may see rather than one desk. The page
+    passes neither.
+    """
     today = today or timezone.localdate()
-    rows = _rows(_facts(user, subject, today), subject=subject, today=today)
-    return RecentActivity(rows=rows[:FEED_LIMIT], at_cap=len(rows) >= FEED_LIMIT)
+    rows = _rows(
+        _facts(user, subject, today, limit=limit, department=department),
+        subject=None if department else subject,
+        today=today,
+    )
+    return RecentActivity(rows=rows[:limit], at_cap=len(rows) >= limit)
 
 
 def matter_recent_activity(
@@ -697,6 +738,7 @@ def _rows(facts: list[_Fact], *, subject: Any, today: date) -> list[ActivityRow]
                 label=_joined([fact.label for fact in members]),
                 actor=actor,
                 detail=next((fact.detail for fact in members if fact.detail), ""),
+                kinds=tuple(dict.fromkeys(KIND_OF_LABEL[fact.label] for fact in members)),
             )
         )
 

@@ -7,6 +7,15 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
+# r114 — ChatGPT ühenduse tööriist «viimased tegevused» (ADR 0244). Ainult lugemine; andmebaasi muudatusi ei ole.
+# KAVANDATUD kuupäev: nihuta see enne paigaldust tegelikule paigalduspäevale (leht näitab kirjet kohe, kui pilt töötab).
+[[day]]
+date = 2026-12-08
+basis = "deployment"
+changes = [
+  "ChatGPT ühendus oskab öelda, mis sinu teemades viimati juhtus, samade ridadega nagu Minu asjade «Viimased tegevused»: teema, kuupäev ja sündmus. Osakonnajuhataja võib küsida kogu osakonna kohta; teema, mida sa ise avada ei saa, ei ilmu ka siin.",
+]
+
 # r112 — ChatGPT ühenduse uued lugemistööriistad (ADR 0243): tähtajad, teema registrileiud, uued eelnõud, andmete värskus,
 # arvamuste statistika. Ainult lugemine; andmebaasi muudatusi ega rollimuudatusi ei ole. KAVANDATUD kuupäev: nihuta see
 # enne paigaldust tegelikule paigalduspäevale (leht näitab kirjet kohe, kui pilt töötab).

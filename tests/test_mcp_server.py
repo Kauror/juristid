@@ -45,6 +45,8 @@ TOOL_NAMES = {
     "get_draft_candidate",
     "get_data_freshness",
     "get_opinion_statistics",
+    # Deliberately (docs/adr/0244): Minu asjad «Viimased tegevused» for an AI client.
+    "get_recent_activity",
 }
 
 
@@ -180,6 +182,15 @@ def test_every_input_schema_is_strict_and_names_no_identity(fakes):
         "get_draft_candidate": {"candidate"},
         "get_data_freshness": set(),
         "get_opinion_statistics": {"period", "year", "from", "to", "lawyer"},
+        "get_recent_activity": {
+            "scope",
+            "since",
+            "until",
+            "days",
+            "kinds",
+            "include_test_data",
+            "page",
+        },
         "get_upcoming_deadlines": {
             "from",
             "to",
@@ -350,6 +361,21 @@ def test_fetch_returns_the_company_knowledge_shape_twice(fakes):
             {},
         ),
         ("get_data_freshness", {}, "data_freshness", (), {}),
+        (
+            "get_recent_activity",
+            {"days": 7, "kinds": ["ENTRY"]},
+            "recent_activity",
+            (),
+            {
+                "scope": "mine",
+                "since": None,
+                "until": None,
+                "days": 7,
+                "kinds": ["ENTRY"],
+                "include_test_data": False,
+                "page": 1,
+            },
+        ),
         (
             "get_opinion_statistics",
             {"period": "6m", "lawyer": "Marko"},
