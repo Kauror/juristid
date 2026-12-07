@@ -1,4 +1,4 @@
-"""LimeSurvey response counts for a `Kaasamine`'s questionnaire (docs/adr/0245).
+"""LimeSurvey response counts for a `Kaasamine`'s questionnaire (docs/adr/0246).
 
 A lawyer pastes the questionnaire's address in `Küsimustiku link`; this reads the
 number of responses back from koda's LimeSurvey and keeps it beside the round,

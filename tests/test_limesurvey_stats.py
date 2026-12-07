@@ -1,4 +1,4 @@
-"""LimeSurvey response counts beside a `Kaasamine` (docs/adr/0245).
+"""LimeSurvey response counts beside a `Kaasamine` (docs/adr/0246).
 
 The rules held here: only koda's own LimeSurvey is ever addressed and only the
 survey id leaves the application; the session key is always released; unset

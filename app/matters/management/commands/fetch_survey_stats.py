@@ -1,4 +1,4 @@
-"""Read the questionnaires' response counts from LimeSurvey (docs/adr/0245).
+"""Read the questionnaires' response counts from LimeSurvey (docs/adr/0246).
 
     manage.py fetch_survey_stats [--dry-run] [--pause 1.0]
 

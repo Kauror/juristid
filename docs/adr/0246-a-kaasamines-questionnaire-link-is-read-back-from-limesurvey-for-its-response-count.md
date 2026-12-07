@@ -1,4 +1,4 @@
-# 0245 — A Kaasamine's questionnaire link is read back from LimeSurvey for its response count
+# 0246 — A Kaasamine's questionnaire link is read back from LimeSurvey for its response count
 
 Date: 2026-12-07 · Status: **Proposed** (owner's request of 7.12.2026; the owner chose «another user» for the
 credentials: a dedicated LimeSurvey user with statistics rights only). One additive migration (a table and a label).

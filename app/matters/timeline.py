@@ -1804,7 +1804,7 @@ def engagement_milestone(engagement: MatterEngagement) -> ChronologyMilestone:
     if engagement.response_count is not None:
         parts.append(f"Vastuseid {engagement.response_count}")
     # What the questionnaire's own tool reports, kept apart from the figure a
-    # person wrote: «N vastust, seisuga …» (docs/adr/0245).
+    # person wrote: «N vastust, seisuga …» (docs/adr/0246).
     survey_line = _survey_line(engagement)
     if survey_line:
         parts.append(survey_line)

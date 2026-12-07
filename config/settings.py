@@ -1090,7 +1090,7 @@ REGISTER_WATCH_BASELINE_DAYS = 45
 # a dry run (`manage.py auto_link_registers`) and says so.
 REGISTER_AUTO_LINKS = env_bool("JURISTID_REGISTER_AUTO_LINKS", default=False)
 # LimeSurvey response counts for a Kaasamine's questionnaire (app/matters/limesurvey.py,
-# docs/adr/0245). A stats-only LimeSurvey user, from the host's environment only:
+# docs/adr/0246). A stats-only LimeSurvey user, from the host's environment only:
 # unset means off and nothing is requested. Never in the repository or a log.
 LIMESURVEY_USER = env("JURISTID_LIMESURVEY_USER", "")
 LIMESURVEY_PASSWORD = env("JURISTID_LIMESURVEY_PASSWORD", "")

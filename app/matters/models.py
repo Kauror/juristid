@@ -3147,7 +3147,7 @@ class MatterTimelineStep(VisibilityInheritingModel):
 
 
 class EngagementSurveyStat(BaseModel):
-    """What the questionnaire's LimeSurvey last said about a `Kaasamine` (docs/adr/0245).
+    """What the questionnaire's LimeSurvey last said about a `Kaasamine` (docs/adr/0246).
 
     Kept apart from `MatterEngagement.response_count`, which is what a person
     counted: this is what the survey tool reported and when. One row per
