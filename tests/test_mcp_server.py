@@ -47,6 +47,8 @@ TOOL_NAMES = {
     "get_opinion_statistics",
     # Deliberately (docs/adr/0245): Minu asjad «Viimased tegevused» for an AI client.
     "get_recent_activity",
+    # Deliberately (docs/adr/0249): one Statistika figure by key, from the page's own selectors.
+    "get_metric",
 }
 
 
@@ -128,10 +130,10 @@ def _tools(fakes) -> list[dict[str, Any]]:
     return tools
 
 
-def test_exactly_the_nineteen_read_only_tools_are_listed(fakes):
+def test_exactly_the_twenty_read_only_tools_are_listed(fakes):
     tools = _tools(fakes)
     assert {tool["name"] for tool in tools} == TOOL_NAMES
-    assert len(tools) == 19
+    assert len(tools) == 20
     for tool in tools:
         annotations = tool["annotations"]
         assert annotations["readOnlyHint"] is True, tool["name"]
@@ -182,6 +184,15 @@ def test_every_input_schema_is_strict_and_names_no_identity(fakes):
         "get_draft_candidate": {"candidate"},
         "get_data_freshness": set(),
         "get_opinion_statistics": {"period", "year", "from", "to", "lawyer"},
+        "get_metric": {
+            "metric",
+            "period",
+            "record_mode",
+            "origin",
+            "track",
+            "stage",
+            "valdkond",
+        },
         "get_recent_activity": {
             "scope",
             "since",
@@ -361,6 +372,21 @@ def test_fetch_returns_the_company_knowledge_shape_twice(fakes):
             {},
         ),
         ("get_data_freshness", {}, "data_freshness", (), {}),
+        (
+            "get_metric",
+            {"metric": "MATTERS_TOTAL", "period": "2025"},
+            "metric",
+            (),
+            {
+                "metric": "MATTERS_TOTAL",
+                "period": "2025",
+                "record_mode": None,
+                "origin": None,
+                "track": None,
+                "stage": None,
+                "valdkond": None,
+            },
+        ),
         (
             "get_recent_activity",
             {"days": 7, "kinds": ["ENTRY"]},

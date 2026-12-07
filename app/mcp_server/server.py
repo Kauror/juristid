@@ -545,6 +545,37 @@ def tool_specs() -> list[ToolSpec]:
             ),
             count=_one,
         ),
+        ToolSpec(
+            name="get_metric",
+            title="Statistika metric",
+            description=(
+                "One Statistika figure by its key, computed by the page's own functions (never "
+                "recomputed here): the value with its status, the records in scope and counted, "
+                "coverage, the breakdown by group, year-by-month matrix, distribution or "
+                "comparison with the earlier period where the page has one, and the notes. Use "
+                "it for «how many teemad are open?», «share of opinions sent on time», "
+                "«teemad per Valdkond». Leave the metric out to list every metric with what it "
+                "counts and which date it is read against. Narrow by period (current, previous, "
+                "last5, all, a year or 2023-2025), record mode, origin, track, stage or "
+                "Valdkond. A metric the page grades INSUFFICIENT_DATA has no value. For a "
+                "grouping the page has no metric for, use query_data. Read-only."
+            ),
+            arguments=schemas.GetMetricArguments,
+            output=schemas.MetricOutput,
+            invoking="Reading the Statistika figure…",
+            invoked="Read the Statistika figure",
+            read=lambda readers, user, a: readers.metric(
+                user,
+                metric=a.get("metric"),
+                period=a.get("period"),
+                record_mode=a.get("record_mode"),
+                origin=a.get("origin"),
+                track=a.get("track"),
+                stage=a.get("stage"),
+                valdkond=a.get("valdkond"),
+            ),
+            count=_one,
+        ),
         *_lovable_tool_specs(schemas),
     ]
 
