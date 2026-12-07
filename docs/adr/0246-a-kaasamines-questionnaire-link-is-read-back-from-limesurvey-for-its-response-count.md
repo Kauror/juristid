@@ -29,6 +29,12 @@ renamed **«Küsimustiku link»**, and the chronology link reads «Küsimustik»
 A dedicated LimeSurvey user with **statistics rights on the surveys only**, so a stolen copy can read counts and
 nothing else, and can be revoked on its own. The username and password live only in the host's environment
 (`JURISTID_LIMESURVEY_USER`, `JURISTID_LIMESURVEY_PASSWORD`): not in the repository, the database, a log or a chat.
+Within the host the two lines go in **`config/register-watch.env`** (root, mode 0600, in the 0700 config directory),
+the file the nightly cycle hands only to its own `docker exec` steps, and **not** in `juristid.env`, which every
+long-running container (web, the MCP services, the parsers) receives. The command's output, its outcome line and
+the stored error are fixed Estonian sentences, never an exception's own text or LimeSurvey's answer, so neither
+the user name nor the password can reach `survey-stats.log` (tests pin this for a network error carrying the
+request body, an error answer echoing the credentials and an unreadable answer).
 Unset means the feature is off and nothing is requested. The owner's own LimeSurvey login is not used.
 
 ## 4. Where the figure lives

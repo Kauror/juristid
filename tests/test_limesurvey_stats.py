@@ -250,3 +250,64 @@ def test_the_nightly_step_is_classified_from_the_commands_own_line(rc, reported,
     assert result.outcome == verdict
     assert "survey-stats" in nightly_outcome.STEPS
     assert "survey-stats" in nightly_outcome.NEW_STEPS
+
+
+# -- the password never reaches a log, an outcome line or a stored error ------------------------
+
+PASSWORD = "not-a-real-password"  # noqa: S105  (the `secret` fixture's value)
+
+
+class _Answer:
+    def __init__(self, body: bytes) -> None:
+        self._body = body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def read(self, limit: int = -1) -> bytes:
+        return self._body
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        # a network error whose own text carries the request body (and so the password)
+        lambda request: (_ for _ in ()).throw(
+            __import__("urllib.error").error.URLError(f"failed sending {request.data!r}")
+        ),
+        lambda request: (_ for _ in ()).throw(TimeoutError(f"timeout {request.data!r}")),
+        # LimeSurvey echoing the credentials back in an error object
+        lambda request: _Answer(
+            b'{"error": "bad login stats-only / ' + PASSWORD.encode() + b'", "id": 1}'
+        ),
+        # an answer that is not JSON but contains the credentials
+        lambda request: _Answer(b"<html>stats-only " + PASSWORD.encode() + b"</html>"),
+    ],
+)
+def test_no_failure_puts_the_password_in_the_outcome_line_the_log_or_the_stored_error(
+    secret, monkeypatch, caplog, failure
+):
+    _engagement()
+    monkeypatch.setattr("urllib.request.urlopen", lambda request, timeout=None: failure(request))
+    out = io.StringIO()
+    with caplog.at_level("DEBUG"):
+        call_command("fetch_survey_stats", "--pause", "0", "--outcome-json", stdout=out)
+
+    assert _outcome_line(out)["status"] == "FAILED"
+    stat = EngagementSurveyStat.objects.get()
+    everything = out.getvalue() + stat.error + caplog.text
+    assert PASSWORD not in everything
+    assert "stats-only" not in everything
+
+
+def test_a_successful_run_does_not_print_the_password_either(secret, monkeypatch, caplog):
+    _engagement()
+    monkeypatch.setattr(limesurvey, "_call", _transport([]))
+    out = io.StringIO()
+    with caplog.at_level("DEBUG"):
+        call_command("fetch_survey_stats", "--pause", "0", "--outcome-json", stdout=out)
+    assert PASSWORD not in out.getvalue() + caplog.text
+    assert "stats-only" not in out.getvalue() + caplog.text
