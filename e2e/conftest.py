@@ -293,7 +293,14 @@ def empty_spot(page):
         """() => {
           const free = (x, y) => {
             const el = document.elementFromPoint(x, y);
-            return el && !el.closest('a, button, input, select, textarea, summary, [tabindex]');
+            const live = 'a, button, input, select, textarea, summary, label, [role=button]';
+            const open = '[role=tooltip], [role=dialog], dialog, .seis__tip';
+            return (
+              el &&
+              !el.closest(live) &&
+              !el.closest(open) &&
+              !el.closest('[tabindex]:not([tabindex="-1"])')
+            );
           };
           const band = document.querySelector('.topband');
           if (band) {
@@ -306,6 +313,11 @@ def empty_spot(page):
             const seen = r.width >= 8 && r.height >= 8 && r.top >= 0 && r.bottom <= innerHeight;
             if (seen && free(r.left + 2, r.top + r.height / 2)) {
               return [r.left + 2, r.top + r.height / 2];
+            }
+          }
+          for (let y = 24; y < innerHeight; y += 24) {
+            for (let x = innerWidth - 6; x > 0; x -= 24) {
+              if (free(x, y)) return [x, y];
             }
           }
           return null;
