@@ -47,6 +47,11 @@ Tools:
   where their text was extracted.
 - get_upcoming_commencements(from?, to?, page?): what enters into force in a window
   (default today to 30 days ahead).
+- get_upcoming_deadlines(from?, to?, responsible?, include_overdue?, page?): what Koda
+  owes in a window (default today to the end of this week) - unanswered opinion
+  deadlines, important deadlines and DO steps with a deadline; overdue ones apart;
+  parliamentary dates apart as external facts. A WAIT or MONITOR review date is not a
+  deadline. Use it for «what is due this week?».
 - list_matters(responsible?, organisation?, next_action_kind?, open?, record_mode?,
   page?): the register's matters filtered - use it for «what is Marko responsible
   for?» (responsible), «what are we waiting for from the ministry?» (organisation with

@@ -7,6 +7,16 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
+# r112 — ChatGPT ühenduse uued lugemistööriistad (ADR 0243): tähtajad, teema registrileiud, uued eelnõud, andmete värskus,
+# arvamuste statistika. Ainult lugemine; andmebaasi muudatusi ega rollimuudatusi ei ole. KAVANDATUD kuupäev: nihuta see
+# enne paigaldust tegelikule paigalduspäevale (leht näitab kirjet kohe, kui pilt töötab).
+[[day]]
+date = 2026-12-07
+basis = "deployment"
+changes = [
+  "ChatGPT ühendus oskab vastata küsimusele «mis on sel nädalal tähtajaga?»: ta näitab koja tähtaegu valitud ajavahemikus (vaikimisi tänasest nädala lõpuni) — vastamata arvamuse tähtaja, olulised tähtajad ja «Teen» sammud tähtajaga —, hilinenud tähtajad eraldi ning Riigikogu kuupäevad, mille jurist on teemale võtnud, eraldi välise kuupäevana. «Ootan» ja «Jälgin» kuupäevi tähtajana ei loeta. Ta näeb ainult seda, mida teema lehel näeks sama inimene.",
+]
+
 # r109 + r110 — r110 (samal päeval): r109 QA parandus Q-01 (#795), uuenduste jälgimine (#793, hooldus), väljalaskekomplekt (#791)
 # ja andmebaasirollide kood välja lülitatuna (#792). r109 — hooldusväljalase MP-1 (tehnilise kvaliteedi ülevaade r108): TQ-A-01/02/08/09/10, TQ-C-01/02,
 # TQ-D1-01/02/04, TQ-D2, TQ-E, INV-01. Andmebaasi muudatusi ei ole. KAVANDATUD kuupäev: nihuta see enne

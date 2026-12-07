@@ -1,4 +1,4 @@
-"""The MCP server: thirteen read-only tools over Juristid, and the ASGI application around them.
+"""The MCP server: fourteen read-only tools over Juristid, and the ASGI application around them.
 
 `build_server()` is the `MCPServer` (the official SDK, `mcp` 2.x) with the
 eight tools of docs/adr/0185 §2, the five Lovable synchronisation tools of docs/adr/0201 §9
@@ -383,6 +383,37 @@ def tool_specs() -> list[ToolSpec]:
                 user, start=a.get("from"), end=a.get("to"), page=_page(a)
             ),
             count=_length_of("commencements", "informational"),
+        ),
+        ToolSpec(
+            name="get_upcoming_deadlines",
+            title="Upcoming deadlines",
+            description=(
+                "What Koda owes in a date window — «what is due this week?», «which opinions "
+                "are due by Friday?»: a matter's opinion deadline (Arvamuse tähtaeg) not yet "
+                "answered, an important deadline (Oluline tähtaeg) and a DO step with a "
+                "deadline, each with its date and how exact it is, the responsible lawyer, "
+                "the matter's reference (like 2026_225) and the Juristid URL. Overdue ones "
+                "are listed apart; parliamentary dates a lawyer took onto a matter are "
+                "listed apart as external facts, not Koda's deadlines. A WAIT or MONITOR "
+                "review date is not a deadline and is not listed. `from` and `to` are ISO "
+                "dates (YYYY-MM-DD); the default is today to the end of this week, at most "
+                "400 days. Optionally only one lawyer's matters (responsible). 25 per page, "
+                "pages 1 to 10. Read-only."
+            ),
+            arguments=schemas.GetUpcomingDeadlinesArguments,
+            output=schemas.UpcomingDeadlinesOutput,
+            invoking="Checking upcoming deadlines…",
+            invoked="Checked upcoming deadlines",
+            read=lambda readers, user, a: readers.upcoming_deadlines(
+                user,
+                start=a.get("from"),
+                end=a.get("to"),
+                responsible=a.get("responsible"),
+                include_overdue=a.get("include_overdue", True),
+                include_test_data=bool(a.get("include_test_data", False)),
+                page=_page(a),
+            ),
+            count=_length_of("deadlines", "overdue", "external"),
         ),
         *_lovable_tool_specs(schemas),
     ]

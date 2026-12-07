@@ -39,6 +39,8 @@ TOOL_NAMES = {
     "get_lovable_sync_matter_changes",
     "get_lovable_observed_changes",
     "get_lovable_sync_readiness",
+    # Deliberately (docs/adr/0243): «what is due this week?» had no tool.
+    "get_upcoming_deadlines",
 }
 
 
@@ -120,10 +122,10 @@ def _tools(fakes) -> list[dict[str, Any]]:
     return tools
 
 
-def test_exactly_the_thirteen_read_only_tools_are_listed(fakes):
+def test_exactly_the_fourteen_read_only_tools_are_listed(fakes):
     tools = _tools(fakes)
     assert {tool["name"] for tool in tools} == TOOL_NAMES
-    assert len(tools) == 13
+    assert len(tools) == 14
     for tool in tools:
         annotations = tool["annotations"]
         assert annotations["readOnlyHint"] is True, tool["name"]
@@ -170,6 +172,14 @@ def test_every_input_schema_is_strict_and_names_no_identity(fakes):
             "page",
         },
         "get_lovable_sync_readiness": set(),
+        "get_upcoming_deadlines": {
+            "from",
+            "to",
+            "responsible",
+            "include_overdue",
+            "include_test_data",
+            "page",
+        },
     }
     assert set(expected) == set(tools)
     for name, properties in expected.items():
@@ -295,6 +305,20 @@ def test_fetch_returns_the_company_knowledge_shape_twice(fakes):
             "upcoming_commencements",
             (),
             {"start": None, "end": None, "page": 1},
+        ),
+        (
+            "get_upcoming_deadlines",
+            {"from": "2026-12-07", "to": "2026-12-11", "responsible": "Marko"},
+            "upcoming_deadlines",
+            (),
+            {
+                "start": "2026-12-07",
+                "end": "2026-12-11",
+                "responsible": "Marko",
+                "include_overdue": True,
+                "include_test_data": False,
+                "page": 1,
+            },
         ),
         (
             "list_matters",

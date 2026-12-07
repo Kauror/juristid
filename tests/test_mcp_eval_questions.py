@@ -540,6 +540,8 @@ def _every_answer(world: w.EvalWorld, mcp: w.Mcp) -> list[tuple[str, dict[str, A
         ("search_records", {"query": "pakend", "source_kinds": ["DOCUMENT_FRAGMENT"]}),
         ("get_upcoming_commencements", {}),
         ("get_upcoming_commencements", {"from": _days(world, -60), "to": _days(world, 60)}),
+        ("get_upcoming_deadlines", {}),
+        ("get_upcoming_deadlines", {"from": _days(world, -60), "to": _days(world, 60)}),
         ("list_matters", {}),
         ("list_matters", {"responsible": "Marko", "next_action_kind": "WAIT"}),
         (
