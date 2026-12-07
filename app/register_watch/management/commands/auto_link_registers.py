@@ -8,10 +8,12 @@ the nightly watch has already stored. It opens no register and calls no model.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 
 from django.core.management.base import BaseCommand, CommandError
 
+from app.matters.models import Matter
 from app.register_watch import auto_links, watch
 
 
@@ -23,7 +25,7 @@ class Command(BaseCommand):
         parser.add_argument("--apply", action="store_true", help="write them; default is a dry run")
 
     def handle(self, *args: Any, **options: Any) -> None:
-        matters = watch.watched_matters()
+        matters: Iterable[Matter] = watch.watched_matters()
         if options["teema"]:
             refs = []
             for ref in options["teema"]:
