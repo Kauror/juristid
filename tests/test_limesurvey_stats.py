@@ -51,7 +51,7 @@ def test_the_survey_id_is_read_from_koda_limesurvey_addresses_only(url, expected
 @pytest.fixture
 def secret(settings):
     settings.LIMESURVEY_USER = "stats-only"
-    settings.LIMESURVEY_PASSWORD = "not-a-real-password"
+    settings.LIMESURVEY_PASSWORD = "not-a-real-password"  # noqa: S105
     settings.LIMESURVEY_HOSTS = ("koda.limesurvey.net",)
 
 
