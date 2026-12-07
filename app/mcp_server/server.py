@@ -159,6 +159,16 @@ def _length_of(*keys: str) -> Callable[[dict[str, Any]], int | None]:
     return count
 
 
+def _plain(items: Any) -> list[dict[str, Any]] | None:
+    """Nested argument models as plain dicts, or None when none were given."""
+    if not items:
+        return None
+    return [
+        item.model_dump(exclude_unset=True) if hasattr(item, "model_dump") else dict(item)
+        for item in items
+    ]
+
+
 def _one(answer: dict[str, Any]) -> int | None:
     return 1
 
@@ -266,6 +276,73 @@ def tool_specs() -> list[ToolSpec]:
                 page=_page(a),
             ),
             count=_length_of("results"),
+        ),
+        ToolSpec(
+            name="search_everything",
+            title="Search everything in Juristid",
+            description=(
+                "THE DEFAULT for an open question («what do we have on X?», «who wrote about "
+                "Y?», «anything on the hankeseadus since March?»). One search across every kind "
+                "of record the caller may see: matters, notes, sent opinions, document text, "
+                "consultations, developments, deadlines, work victories, old OneNote pages and, "
+                "for a caller the Monitooring pages are open to, draft candidates and Riigikogu "
+                "invitations (kinds DRAFT_CANDIDATE, RIIGIKOGU_INVITATION), and pending register "
+                "findings on matters the caller may open (kind REGISTER_FINDING, not facts about "
+                "the matter). Each row has the kind, the matter's reference (like "
+                "2026_225), title, an Estonian snippet, the record's own date, rank, URL and an "
+                "id for `fetch` (not for the Monitooring and finding rows). Filter by kinds and "
+                "by since/until; sort by relevance or by date; the range and the date order are "
+                "applied before the 100 best matches are taken, 20 per page, pages 1 to 5. For one "
+                "kind "
+                "or one matter, or the full ranked list, use search_records instead. For "
+                "counts and groupings use query_data. Read-only."
+            ),
+            arguments=schemas.SearchEverythingArguments,
+            output=schemas.SearchEverythingOutput,
+            invoking="Searching everything…",
+            invoked="Searched everything",
+            read=lambda readers, user, a: readers.search_everything(
+                user,
+                a["query"],
+                kinds=list(a["kinds"]) if a.get("kinds") else None,
+                since=a.get("since"),
+                until=a.get("until"),
+                sort=a.get("sort") or "relevance",
+                page=_page(a),
+            ),
+            count=_length_of("results"),
+        ),
+        ToolSpec(
+            name="query_data",
+            title="Count and group Juristid data",
+            description=(
+                "Counts and groupings, for «how many…», «per lawyer / year / month / valdkond», "
+                "«which matters are past…», trends and comparisons. Not SQL: pick an entity "
+                "(matters, opinions, important_dates, engagements, draft_candidates, "
+                "register_findings), give filters (field, op, value), group by up to two fields "
+                "(dates by :year, :month or :day) and choose metrics (count, count_distinct, "
+                "min, max, sum, avg). Call it with no entity first to get the catalogue: every "
+                "entity's fields, operators and allowed values. Returns numbers by group, never "
+                "record text; to read records use search_everything, list_matters or get_matter. "
+                "Counts records as stored, only those the caller may open; the official Statistika "
+                "figures come from get_opinion_statistics and get_metric. At most 100 groups; "
+                "every query is logged. Read-only."
+            ),
+            arguments=schemas.QueryDataArguments,
+            output=schemas.QueryDataOutput,
+            invoking="Counting…",
+            invoked="Counted",
+            read=lambda readers, user, a: readers.query_data(
+                user,
+                entity=a.get("entity"),
+                filters=_plain(a.get("filters")),
+                group_by=list(a["group_by"]) if a.get("group_by") else None,
+                metrics=_plain(a.get("metrics")),
+                order_by=_plain(a.get("order_by")),
+                limit=a.get("limit", 50),
+                include_test_data=bool(a.get("include_test_data", False)),
+            ),
+            count=_length_of("rows", "entities"),
         ),
         ToolSpec(
             name="get_matter",
@@ -542,6 +619,64 @@ def tool_specs() -> list[ToolSpec]:
                 start=a.get("from"),
                 end=a.get("to"),
                 lawyer=a.get("lawyer"),
+            ),
+            count=_one,
+        ),
+        ToolSpec(
+            name="get_metric",
+            title="Statistika metric",
+            description=(
+                "One Statistika figure by its key, computed by the page's own functions (never "
+                "recomputed here): the value with its status, the records in scope and counted, "
+                "coverage, the breakdown by group, year-by-month matrix, distribution or "
+                "comparison with the earlier period where the page has one, and the notes. Use "
+                "it for «how many teemad are open?», «share of opinions sent on time», "
+                "«teemad per Valdkond». Leave the metric out to list every metric with what it "
+                "counts and which date it is read against. Narrow by period (current, previous, "
+                "last5, all, a year or 2023-2025), record mode, origin, track, stage or "
+                "Valdkond. A metric the page grades INSUFFICIENT_DATA has no value. For a "
+                "grouping the page has no metric for, use query_data. Read-only."
+            ),
+            arguments=schemas.GetMetricArguments,
+            output=schemas.MetricOutput,
+            invoking="Reading the Statistika figure…",
+            invoked="Read the Statistika figure",
+            read=lambda readers, user, a: readers.metric(
+                user,
+                metric=a.get("metric"),
+                period=a.get("period"),
+                record_mode=a.get("record_mode"),
+                origin=a.get("origin"),
+                track=a.get("track"),
+                stage=a.get("stage"),
+                valdkond=a.get("valdkond"),
+            ),
+            count=_one,
+        ),
+        ToolSpec(
+            name="get_department",
+            title="Osakond, the head's sections",
+            description=(
+                "Osakond's two department-head sections, built by the page's own functions: "
+                "Meeskond (per colleague: open matters, over deadline, due this week, without an "
+                "action, opinion in drafting, matters changed and opinions sent last week and "
+                "this year) and Tehtud (what the department finished in a window: opinions sent, "
+                "matters closed, work victories, entries, with the rows). Only for the "
+                "department head; anyone else gets not found. A count per colleague is "
+                "inventory, not a ranking and not workload. Window: 7d (default), 14d, 30d, 13w, "
+                "year, or since and until. Read-only."
+            ),
+            arguments=schemas.GetDepartmentArguments,
+            output=schemas.DepartmentOutput,
+            invoking="Reading Osakond…",
+            invoked="Read Osakond",
+            read=lambda readers, user, a: readers.department(
+                user,
+                section=a.get("section"),
+                period=a.get("period"),
+                since=a.get("since"),
+                until=a.get("until"),
+                kind=a.get("kind"),
             ),
             count=_one,
         ),

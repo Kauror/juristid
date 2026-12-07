@@ -253,10 +253,16 @@ consequences and reversibility.
 | [0243](0243-the-mcp-read-set-grows-by-five-questions-the-set-could-not-answer.md) | The MCP read set grows by questions it could not answer: `get_upcoming_deadlines` first, then register findings in `get_matter`, draft candidates, data freshness and opinion statistics (read-only; no migration, no role change) | Proposed |
 | [0244](0244-the-nightly-register-watch-adds-menetluse-links-on-an-exact-tahis-match.md) | The nightly register watch adds `Menetluse link`s on an exact tähis match: add-only, removal respected, labelled «lisatud automaatselt», reads stored findings only, off until the owner says (no migration) | Proposed |
 | [0245](0245-get-recent-activity-reads-the-recent-activity-page.md) | `get_recent_activity` reads the «Viimased tegevused» page, not a second feed (read-only; own topics by default, head-only department scope, re-checked with `visible_to`) | Proposed |
+| [0247](0247-search-everything-is-the-default-search-for-an-open-question.md) | `search_everything` is the default search for an open question (date range and sort, Monitooring draft candidates for callers the page is open to; read-only; no migration) | Proposed |
+| [0248](0248-query-data-is-a-catalogue-of-counts-not-a-query-language.md) | `query_data` is a catalogue of counts, not a query language (six vetted entities, filters, groupings and metrics, rows scoped through the app's own `visible_to`, aggregates only, bounded and logged; read-only; no migration) | Proposed |
+| [0249](0249-get-metric-serves-statistikas-own-figures-by-key.md) | `get_metric` serves Statistika's own figures by key (the page's `compute` for the caller's context, no value where the page prints none, the page's filters checked, short catalogue; read-only; no migration) | Proposed |
+| [0250](0250-get-department-serves-the-heads-osakond-sections.md) | `get_department` serves the department head's Osakond sections (Meeskond and Tehtud from the page's own builder, behind `department.view_management`, never a ranking; read-only; no migration) | Proposed |
 
 **Numbers with no record on this branch.** `tests/test_architecture_decisions.py`
 requires every gap in the numbering to be named here:
 
+- 0246 — reserved for «LimeSurvey», PR 813 (not yet merged; waiting on the owner). The record lands
+  with that PR, which then removes this line.
 - 0157 — reserved for «Lovable data is mirrored for comparison, never canonical».
   It is on `feature/lovable-mirror` (PR #429, still open), and the owner accepted
   the architecture only on 2026-10-13, with activation not approved. The record

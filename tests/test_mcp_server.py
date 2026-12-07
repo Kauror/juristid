@@ -47,6 +47,14 @@ TOOL_NAMES = {
     "get_opinion_statistics",
     # Deliberately (docs/adr/0245): Minu asjad «Viimased tegevused» for an AI client.
     "get_recent_activity",
+    # Deliberately (docs/adr/0247): one search across every kind of record.
+    "search_everything",
+    # Deliberately (docs/adr/0248): counts and groupings over a fixed catalogue.
+    "query_data",
+    # Deliberately (docs/adr/0249): one Statistika figure by key, from the page's own selectors.
+    "get_metric",
+    # Deliberately (docs/adr/0250): Osakond's head-only sections for an AI client.
+    "get_department",
 }
 
 
@@ -128,10 +136,10 @@ def _tools(fakes) -> list[dict[str, Any]]:
     return tools
 
 
-def test_exactly_the_nineteen_read_only_tools_are_listed(fakes):
+def test_exactly_the_twenty_three_read_only_tools_are_listed(fakes):
     tools = _tools(fakes)
     assert {tool["name"] for tool in tools} == TOOL_NAMES
-    assert len(tools) == 19
+    assert len(tools) == 23
     for tool in tools:
         annotations = tool["annotations"]
         assert annotations["readOnlyHint"] is True, tool["name"]
@@ -182,6 +190,26 @@ def test_every_input_schema_is_strict_and_names_no_identity(fakes):
         "get_draft_candidate": {"candidate"},
         "get_data_freshness": set(),
         "get_opinion_statistics": {"period", "year", "from", "to", "lawyer"},
+        "search_everything": {"query", "kinds", "since", "until", "sort", "page"},
+        "query_data": {
+            "entity",
+            "filters",
+            "group_by",
+            "metrics",
+            "order_by",
+            "limit",
+            "include_test_data",
+        },
+        "get_metric": {
+            "metric",
+            "period",
+            "record_mode",
+            "origin",
+            "track",
+            "stage",
+            "valdkond",
+        },
+        "get_department": {"section", "period", "since", "until", "kind"},
         "get_recent_activity": {
             "scope",
             "since",
@@ -361,6 +389,54 @@ def test_fetch_returns_the_company_knowledge_shape_twice(fakes):
             {},
         ),
         ("get_data_freshness", {}, "data_freshness", (), {}),
+        (
+            "search_everything",
+            {"query": "hankeseadus", "kinds": ["SUBMISSION"], "sort": "date"},
+            "search_everything",
+            ("hankeseadus",),
+            {"kinds": ["SUBMISSION"], "since": None, "until": None, "sort": "date", "page": 1},
+        ),
+        (
+            "query_data",
+            {
+                "entity": "matters",
+                "filters": [{"field": "year", "op": "gte", "value": 2025}],
+                "group_by": ["owner"],
+            },
+            "query_data",
+            (),
+            {
+                "entity": "matters",
+                "filters": [{"field": "year", "op": "gte", "value": 2025}],
+                "group_by": ["owner"],
+                "metrics": None,
+                "order_by": None,
+                "limit": 50,
+                "include_test_data": False,
+            },
+        ),
+        (
+            "get_metric",
+            {"metric": "MATTERS_TOTAL", "period": "2025"},
+            "metric",
+            (),
+            {
+                "metric": "MATTERS_TOTAL",
+                "period": "2025",
+                "record_mode": None,
+                "origin": None,
+                "track": None,
+                "stage": None,
+                "valdkond": None,
+            },
+        ),
+        (
+            "get_department",
+            {"section": "done", "period": "30d"},
+            "department",
+            (),
+            {"section": "done", "period": "30d", "since": None, "until": None, "kind": None},
+        ),
         (
             "get_recent_activity",
             {"days": 7, "kinds": ["ENTRY"]},
