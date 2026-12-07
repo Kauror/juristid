@@ -2272,7 +2272,7 @@ def upcoming_deadlines(
 
 
 # ---------------------------------------------------------------------------
-# recent activity — Minu asjad «Viimased tegevused» (docs/adr/0244)
+# recent activity — Minu asjad «Viimased tegevused» (docs/adr/0245)
 # ---------------------------------------------------------------------------
 
 FEED_PER_PAGE = 20

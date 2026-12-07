@@ -7,7 +7,7 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
-# r114 — ChatGPT ühenduse tööriist «viimased tegevused» (ADR 0244). Ainult lugemine; andmebaasi muudatusi ei ole.
+# r114 — ChatGPT ühenduse tööriist «viimased tegevused» (ADR 0245). Ainult lugemine; andmebaasi muudatusi ei ole.
 # KAVANDATUD kuupäev: nihuta see enne paigaldust tegelikule paigalduspäevale (leht näitab kirjet kohe, kui pilt töötab).
 [[day]]
 date = 2026-12-08

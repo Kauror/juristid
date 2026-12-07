@@ -1,4 +1,4 @@
-"""`get_recent_activity`: Minu asjad «Viimased tegevused» for an AI client (docs/adr/0244).
+"""`get_recent_activity`: Minu asjad «Viimased tegevused» for an AI client (docs/adr/0245).
 
 The reader is the page's own list (`app.matters.recent_activity.build_recent_activity`), so these
 tests hold the three things a client relies on: the rows are the page's rows, a row never names a

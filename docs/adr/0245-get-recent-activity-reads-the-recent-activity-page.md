@@ -1,4 +1,4 @@
-# 0244 — `get_recent_activity` reads the «Viimased tegevused» page, not a second feed
+# 0245 — `get_recent_activity` reads the «Viimased tegevused» page, not a second feed
 
 Date: 2026-12-07 · Status: **Proposed** (owner's request of 7.12.2026: a sixth MCP read tool that uses the same
 data source and logic as «Viimased tegevused» on Minu asjad). Read-only: no migration, no database-role change.

@@ -45,7 +45,7 @@ TOOL_NAMES = {
     "get_draft_candidate",
     "get_data_freshness",
     "get_opinion_statistics",
-    # Deliberately (docs/adr/0244): Minu asjad «Viimased tegevused» for an AI client.
+    # Deliberately (docs/adr/0245): Minu asjad «Viimased tegevused» for an AI client.
     "get_recent_activity",
 }
 
