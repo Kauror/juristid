@@ -208,7 +208,7 @@ def test_the_account_list_sits_inside_the_shell(client):
 
 
 def test_haldus_main_takes_the_whole_row_without_a_sidebar() -> None:
-    """A reader with under two Haldus items has no sidebar; the page must not fall into the 13.5rem column (7.12 Uuendused)."""
+    """No sidebar (under two Haldus items): the page must not fall into the 13.5rem column."""
     from pathlib import Path
 
     css = (Path(__file__).resolve().parent.parent / "static" / "css" / "app.css").read_text(
