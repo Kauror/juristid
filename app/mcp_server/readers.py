@@ -3773,6 +3773,60 @@ def lovable_sync_readiness(user: Any) -> dict[str, Any]:
     return _fit(answer, [("simulation_rows", answer.get("simulation_rows") or [])])
 
 
+#: The sources whose freshness this tool reports: the ones the tools' own data comes
+#: from. The backup row (a host fact) and the Government agenda (no tool reads it) stay
+#: on the Haldus page.
+FRESHNESS_SOURCE_KEYS = ("lovable", "register-watch", "register-sweep")
+FRESHNESS_NOTE = (
+    "Freshness is Juristid's own record of its nightly steps (ADR 0237), not a fresh "
+    "check of the sources: nothing was fetched to answer this. «attention» means no "
+    "successful run in 36 hours or the last run was partial; «unknown» means no run is "
+    "recorded yet, which is not the same as fresh."
+)
+
+
+def data_freshness(user: Any) -> dict[str, Any]:
+    """`get_data_freshness`: how current the data behind the other tools is.
+
+    One row per source, read from the same `integration_status.sources()` the
+    Haldus «Allikate värskus» page uses, so the two never disagree: the state
+    by the source's own rule, the last attempt, the last run that finished with
+    no source error, the last run that finished at all, and the newest
+    publication where a source records one. Dates and states only: no error
+    text, host, step log or count of waiting items leaves here (the waiting
+    counts would tell a reader of «Uued eelnõud» that the page has content).
+    """
+    from app.core import integration_status
+
+    _require_reader(user)
+    now = timezone.now()
+    rows: list[dict[str, Any]] = []
+    for source in integration_status.sources(now):
+        key = source.key
+        if key not in FRESHNESS_SOURCE_KEYS and not key.startswith("riigikogu"):
+            continue
+        rows.append(
+            {
+                "source": key,
+                "label": source.label,
+                "cadence": source.cadence,
+                "state": source.state,
+                "last_attempt_at": source.last_attempt.isoformat() if source.last_attempt else None,
+                "last_success_at": source.last_success.isoformat() if source.last_success else None,
+                "last_completed_at": (
+                    source.last_completed.isoformat() if source.last_completed else None
+                ),
+            }
+        )
+    needing = [r["source"] for r in rows if r["state"] in {"attention", "unknown"}]
+    return {
+        "as_of": now.isoformat(),
+        "sources": rows,
+        "needs_attention": needing,
+        "note": FRESHNESS_NOTE,
+    }
+
+
 __all__ = [
     "CONFIRMED",
     "ESTIMATED",

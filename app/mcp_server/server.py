@@ -1,4 +1,4 @@
-"""The MCP server: sixteen read-only tools over Juristid, and the ASGI application around them.
+"""The MCP server: seventeen read-only tools over Juristid, and the ASGI application around them.
 
 `build_server()` is the `MCPServer` (the official SDK, `mcp` 2.x) with the
 eight tools of docs/adr/0185 §2, the five Lovable synchronisation tools of docs/adr/0201 §9
@@ -466,6 +466,26 @@ def tool_specs() -> list[ToolSpec]:
             invoked="Opened the draft",
             read=lambda readers, user, a: readers.draft_candidate(user, a["candidate"]),
             count=_one,
+        ),
+        ToolSpec(
+            name="get_data_freshness",
+            title="How current the data is",
+            description=(
+                "How current the data behind the other tools is, read from Juristid's own "
+                "record of its nightly steps (nothing is fetched from any source): per "
+                "source (the Lovable synchronisation, the register watch behind register "
+                "findings, the new-draft sweep, the Riigikogu stages) its state by its own "
+                "rule (ok, attention, unknown = nothing recorded yet, disabled), its "
+                "cadence, and the dates of its last attempt, last error-free run and last "
+                "finished run. Dates and states only: no error text, host or step log. "
+                "Use it for «is this data current?». Read-only."
+            ),
+            arguments=schemas.GetDataFreshnessArguments,
+            output=schemas.DataFreshnessOutput,
+            invoking="Checking data freshness…",
+            invoked="Checked data freshness",
+            read=lambda readers, user, a: readers.data_freshness(user),
+            count=_length_of("sources"),
         ),
         *_lovable_tool_specs(schemas),
     ]

@@ -125,9 +125,28 @@ deciding, and making a Teema from a candidate, is done on the page. (The plan as
 is the source»; ADR 0241 as amended on 30.11.2026 restored native creation, so that premise no longer holds and
 nothing here relies on it: no tool suggests any action either way.)
 
+## 5. `get_data_freshness`: «is this data current?»
+
+**What it reads.** `app.core.integration_status.sources()`, the function behind Haldus «Allikate värskus» (ADR
+0237), so the tool and the page cannot disagree. It reads ledgers only: **nothing is fetched** from any source,
+and the answer says so.
+
+**Which sources.** The ones the tools' own data comes from: the Lovable synchronisation, the register watch
+(behind `register_findings`) and the new-draft sweep (behind the draft candidates), and the Riigikogu stages. The
+backup row is a fact of the host and the Government agenda is read by no tool: both stay on the Haldus page.
+
+**What a row holds.** The source, its label and cadence, its state by its own rule (`ok`, `attention`, `unknown`,
+`disabled`), the last attempt, the last run that finished with no source error and the last run that finished at
+all. **Unknown is not fresh**: a source with no recorded run is listed under `needs_attention`.
+
+**What never leaves.** Dates and states only: no error text, host name, step log or token count, and none of the
+page's «waiting» counts. A waiting count of the new-draft sweep would tell a reader the head has not opened
+«Uued eelnõud» to that there is something on it, so the audience rule of §4 would be bypassed. Any business-read
+user may call it (the same gate as the other readers); an administrator without a business role gets `NotFound`.
+
 ## Consequences
 
-* The read tools are sixteen with these tools. `tests/test_mcp_server_write_tools.py` still pins the first eight
+* The read tools are seventeen with these tools. `tests/test_mcp_server_write_tools.py` still pins the first eight
   tools' `tools/list` entries byte for byte (ADR 0185 §2): ChatGPT keeps a frozen snapshot of them.
 * Operations: an `mcp` image release only. Connectors must refresh their tool list once (docs/mcp/OPERATIONS.md).
 

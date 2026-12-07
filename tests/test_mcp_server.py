@@ -43,6 +43,7 @@ TOOL_NAMES = {
     "get_upcoming_deadlines",
     "list_draft_candidates",
     "get_draft_candidate",
+    "get_data_freshness",
 }
 
 
@@ -124,10 +125,10 @@ def _tools(fakes) -> list[dict[str, Any]]:
     return tools
 
 
-def test_exactly_the_sixteen_read_only_tools_are_listed(fakes):
+def test_exactly_the_seventeen_read_only_tools_are_listed(fakes):
     tools = _tools(fakes)
     assert {tool["name"] for tool in tools} == TOOL_NAMES
-    assert len(tools) == 16
+    assert len(tools) == 17
     for tool in tools:
         annotations = tool["annotations"]
         assert annotations["readOnlyHint"] is True, tool["name"]
@@ -176,6 +177,7 @@ def test_every_input_schema_is_strict_and_names_no_identity(fakes):
         "get_lovable_sync_readiness": set(),
         "list_draft_candidates": {"status", "strength", "source", "since", "until", "page"},
         "get_draft_candidate": {"candidate"},
+        "get_data_freshness": set(),
         "get_upcoming_deadlines": {
             "from",
             "to",
@@ -345,6 +347,7 @@ def test_fetch_returns_the_company_knowledge_shape_twice(fakes):
             ("5b0b8a4e-6a55-4f0e-9d7b-1f3c1ad0f001",),
             {},
         ),
+        ("get_data_freshness", {}, "data_freshness", (), {}),
         (
             "list_matters",
             {"responsible": "Marko", "next_action_kind": "WAIT"},

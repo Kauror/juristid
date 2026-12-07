@@ -131,6 +131,7 @@ CANNED: dict[str, dict[str, Any]] = {
     "list_matters": {"matters": [{"reference": "2026_225", "owner": "Marko"}], "total": 1},
     "upcoming_deadlines": {"deadlines": [], "overdue": [], "external": [], "total": 0},
     "draft_candidates": {"candidates": [], "summary": {"total": 0}, "total": 0},
+    "data_freshness": {"sources": [], "needs_attention": []},
     "draft_candidate": {"id": "5b0b8a4e-6a55-4f0e-9d7b-1f3c1ad0f001", "documents": []},
     # The Lovable synchronisation readers (docs/adr/0201 §9).
     "lovable_sync_status": {"mode": "COMPARE", "pending_review": 2, "warnings": []},

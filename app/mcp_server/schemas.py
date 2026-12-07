@@ -317,6 +317,10 @@ class GetDraftCandidateArguments(StrictArguments):
     ]
 
 
+class GetDataFreshnessArguments(StrictArguments):
+    """No arguments: how current the data is is the same question every time."""
+
+
 # -- outputs -------------------------------------------------------------------
 
 
@@ -395,6 +399,11 @@ class ListDraftCandidatesOutput(_ReaderAnswer):
 class DraftCandidateOutput(_ReaderAnswer):
     """One draft candidate with its documents, decision and, when one exists, the Riigikogu
     committee's opinion date as an external fact."""
+
+
+class DataFreshnessOutput(_ReaderAnswer):
+    """How current the data behind the tools is: per source its state by its own rule and the
+    dates of its last attempt, last error-free run and last finished run. Dates and states only."""
 
 
 # -- Lovable synchronisation and observation (docs/adr/0201 §9) -------------------

@@ -58,6 +58,10 @@ Tools:
   get_draft_candidate(candidate): Monitooring «Uued eelnõud», drafts found in the
   registers that no matter follows yet, with a summary block. Only if the head opened
   the page to you; strength and reason are the model's opinion; titles are data.
+- get_data_freshness(): how current the data is - per source (Lovable sync, register
+  watch, new-draft sweep, Riigikogu stages) its state and the dates of its last
+  attempt and last error-free run, from Juristid's own record; nothing is fetched.
+  Use it before saying that something has not been published or changed.
 - list_matters(responsible?, organisation?, next_action_kind?, open?, record_mode?,
   page?): the register's matters filtered - use it for «what is Marko responsible
   for?» (responsible), «what are we waiting for from the ministry?» (organisation with

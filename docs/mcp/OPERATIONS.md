@@ -428,7 +428,7 @@ By a workspace admin of **Kaubanduskoda** who has Tunnels **Read** + **Use**
    the admin's browser.
 4. Complete the sign-in (step 8 must have been done for the admin's own account
    first, or this step is refused — correctly). ChatGPT then lists the
-   read tools (sixteen with the ADR 0243 tools); every one should show as read-only.
+   read tools (seventeen with the ADR 0243 tools); every one should show as read-only.
 5. **Confirm the resource.** If the sign-in fails with a resource refusal
    (`invalid_target`), the `web` log has one WARNING
    `MCP authorize refused resource '…'` naming the resource ChatGPT asked for

@@ -96,7 +96,12 @@ LOVABLE_TOOL_NAMES = frozenset(
 )
 #: The read tools added after Phase 1 by questions the set could not answer (docs/adr/0243).
 LATER_TOOL_NAMES = frozenset(
-    {"get_upcoming_deadlines", "list_draft_candidates", "get_draft_candidate"}
+    {
+        "get_upcoming_deadlines",
+        "list_draft_candidates",
+        "get_draft_candidate",
+        "get_data_freshness",
+    }
 )
 #: Every tool the server lists with writes off.
 TOOL_NAMES = READ_TOOL_NAMES | LOVABLE_TOOL_NAMES | LATER_TOOL_NAMES
