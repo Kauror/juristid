@@ -198,3 +198,9 @@ def test_the_nightly_run_adds_links_only_when_switched_on(settings):
     watch._add_links(record, matter)
     assert _urls(matter) == {PAGE}
     assert record.errors == []
+
+
+def test_only_the_bills_own_page_is_offered_never_a_search_or_listing_address():
+    matter = _teema()
+    _riigikogu(matter, url="https://www.riigikogu.ee/tegevus/eelnoud/?q=837+SE")
+    assert auto_links.proposals_for(matter) == []
