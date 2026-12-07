@@ -196,9 +196,7 @@ def test_fetch_of_the_matter_names_the_findings_as_not_facts(marko):
     assert "Uus kiri registris" in text
 
 
-def test_a_deleted_matter_and_a_caller_with_no_business_read_get_no_findings(
-    marko, administrator
-):
+def test_a_deleted_matter_and_a_caller_with_no_business_read_get_no_findings(marko, administrator):
     """Business content is all or nothing for a caller (docs/adr/0181): without a business role
     or break-glass grant the matter is not found, and a deleted Teema's findings are in no
     answer for anyone."""
