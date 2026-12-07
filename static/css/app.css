@@ -18901,6 +18901,13 @@ a.statpanel__note {
   align-items: start;
 }
 
+/* A reader with fewer than two Haldus items gets no sidebar (haldus_sidebar draws
+   nothing), so the page is the only child of the grid and would be squeezed into
+   the 13.5rem sidebar column: let it take the whole row then. */
+.haldus__layout > .haldus__main:only-child {
+  grid-column: 1 / -1;
+}
+
 .haldus__main {
   min-width: 0;
   display: flex;
