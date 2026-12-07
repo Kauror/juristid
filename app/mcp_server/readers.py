@@ -2275,8 +2275,8 @@ def upcoming_deadlines(
 # recent activity — Minu asjad «Viimased tegevused» (docs/adr/0244)
 # ---------------------------------------------------------------------------
 
-ACTIVITY_PER_PAGE = 20
-MAX_ACTIVITY_PAGES = 5
+FEED_PER_PAGE = 20
+MAX_FEED_PAGES = 5
 #: Rows read per source before grouping and filtering — twice the page's own fifty, so a
 #: window of a few weeks is not cut off by the page's «latest 50».
 ACTIVITY_READ_LIMIT = 100
@@ -2321,7 +2321,7 @@ def recent_activity(
     from app.register_watch.candidate_notices import is_head
 
     _require_reader(user)
-    number = _page_number(page, maximum=MAX_ACTIVITY_PAGES)
+    number = _page_number(page, maximum=MAX_FEED_PAGES)
     if scope not in ACTIVITY_SCOPES:
         raise InvalidArgument("scope must be mine or department.")
     if scope == "department" and not is_head(user):
@@ -2386,8 +2386,8 @@ def recent_activity(
     if wanted_kinds is not None:
         rows = [row for row in rows if wanted_kinds.intersection(row.kinds)]
 
-    offset = (number - 1) * ACTIVITY_PER_PAGE
-    shown = rows[offset : offset + ACTIVITY_PER_PAGE]
+    offset = (number - 1) * FEED_PER_PAGE
+    shown = rows[offset : offset + FEED_PER_PAGE]
     return {
         "as_of": today.isoformat(),
         "scope": scope,
@@ -2399,9 +2399,9 @@ def recent_activity(
         },
         "rule": ACTIVITY_RULE,
         "page": number,
-        "per_page": ACTIVITY_PER_PAGE,
+        "per_page": FEED_PER_PAGE,
         "total": len(rows),
-        "has_more": offset + ACTIVITY_PER_PAGE < len(rows),
+        "has_more": offset + FEED_PER_PAGE < len(rows),
         "read_limit_reached": feed.at_cap,
         "read_limit_note": (
             f"The newest {ACTIVITY_READ_LIMIT} activities were read; older ones exist but are not "
