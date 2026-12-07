@@ -41,9 +41,14 @@ Nothing here is edited by a person and nothing is derived from it (no rate).
 ## 5. How it runs
 
 `manage.py fetch_survey_stats` (a dry run with `--dry-run`: it lists the surveys and asks nothing). It is
-bounded (200 surveys, one second apart) and does nothing while the secrets are unset. **Scheduling it in the nightly cycle is a separate step** (ADR 0229: a new step also
-touches the cycle script, the schedule, the monitor and the freshness read), taken once the owner has the user
-and has seen a manual run.
+bounded (200 surveys, one second apart) and does nothing while the secrets are unset. It runs in the nightly cycle as its own step, **`survey-stats`**, after `ecb-fx` in the same lane
+(`fetch_survey_stats --outcome-json`; budget 18 minutes, finish by 03:00 Tallinn plus the lane's start). The
+command ends with one machine line (`OFF` when the host has no LimeSurvey user, `NONE` with no questionnaire link,
+`OK`, `PARTIAL`, `FAILED`); the cycle reads that line, not the exit code, so an unconfigured host is a deliberate
+skip and never a red night, a LimeSurvey outage is its own FAILED step and stops nothing else, and the step is a
+`NEW_STEPS` member (a night before its first record does not count it missing). The host script is a host file:
+the kit that ships this installs it and the host's cron is untouched. Pause one night with
+`touch $APPDATA/nightly/PAUSED-survey-stats`; its log is `$APPDATA/survey-stats.log`.
 
 ## 6. Considered and not done
 

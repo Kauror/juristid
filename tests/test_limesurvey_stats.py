@@ -176,3 +176,77 @@ def test_a_round_without_a_read_shows_no_survey_line():
 
 def test_the_field_is_called_kusimustiku_link():
     assert EngagementForm.base_fields["alchemer_url"].label == "Küsimustiku link"
+
+
+# -- the nightly step (ADR 0246 amendment) ----------------------------------------------------
+
+
+def _outcome_line(out: io.StringIO) -> dict:
+    import json
+
+    lines = [x for x in out.getvalue().splitlines() if x.startswith("OUTCOME-JSON ")]
+    assert len(lines) == 1, out.getvalue()
+    return json.loads(lines[0].removeprefix("OUTCOME-JSON "))
+
+
+def test_the_outcome_line_says_off_when_the_host_has_no_limesurvey_user(settings):
+    settings.LIMESURVEY_USER = ""
+    settings.LIMESURVEY_PASSWORD = ""
+    out = io.StringIO()
+    call_command("fetch_survey_stats", "--outcome-json", stdout=out)
+    assert _outcome_line(out) == {"status": "OFF", "read": 0, "failed": 0}
+
+
+def test_the_outcome_line_says_none_when_no_round_has_a_questionnaire_link(secret):
+    out = io.StringIO()
+    call_command("fetch_survey_stats", "--outcome-json", stdout=out)
+    assert _outcome_line(out) == {"status": "NONE", "read": 0, "failed": 0}
+
+
+def test_the_outcome_line_counts_what_was_read_and_what_was_not(secret, monkeypatch):
+    _engagement()
+    monkeypatch.setattr(limesurvey, "_call", _transport([]))
+    out = io.StringIO()
+    call_command("fetch_survey_stats", "--pause", "0", "--outcome-json", stdout=out)
+    assert _outcome_line(out) == {"status": "OK", "read": 1, "failed": 0}
+
+    def broken(host, method, params):
+        raise limesurvey.SurveyError("LimeSurvey ei vastanud")
+
+    monkeypatch.setattr(limesurvey, "_call", broken)
+    out = io.StringIO()
+    call_command("fetch_survey_stats", "--pause", "0", "--outcome-json", stdout=out)
+    assert _outcome_line(out) == {"status": "FAILED", "read": 0, "failed": 1}
+
+
+def test_the_outcome_line_is_not_printed_unless_asked_for(secret):
+    out = io.StringIO()
+    call_command("fetch_survey_stats", stdout=out)
+    assert "OUTCOME-JSON" not in out.getvalue()
+
+
+@pytest.mark.parametrize(
+    "rc, reported, verdict",
+    [
+        (0, {"status": "OFF"}, "SKIPPED_DELIBERATE"),
+        (0, {"status": "NONE"}, "SUCCEEDED_NO_NEW"),
+        (0, {"status": "OK", "read": 3, "failed": 0}, "SUCCEEDED"),
+        (0, {"status": "PARTIAL", "read": 2, "failed": 1}, "PARTIAL"),
+        (0, {"status": "FAILED", "read": 0, "failed": 4}, "FAILED"),
+        (1, {"status": "OK", "read": 3, "failed": 0}, "FAILED"),
+        (1, None, "FAILED"),
+        (0, None, "SKIPPED_UNEXPECTED"),
+        (0, {"status": "???"}, "FAILED"),
+    ],
+)
+def test_the_nightly_step_is_classified_from_the_commands_own_line(rc, reported, verdict):
+    import datetime as dt
+
+    from app.core import nightly_outcome
+
+    result = nightly_outcome.classify(
+        "survey-stats", since=dt.datetime(2026, 12, 8, tzinfo=dt.UTC), rc=rc, reported=reported
+    )
+    assert result.outcome == verdict
+    assert "survey-stats" in nightly_outcome.STEPS
+    assert "survey-stats" in nightly_outcome.NEW_STEPS

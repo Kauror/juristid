@@ -392,6 +392,7 @@ def test_a_night_runs_every_step_in_order_and_records_it(host) -> None:
         "sweep_registers",
         "watch_government_agenda",
         "fetch_ecb_rates",
+        "fetch_survey_stats",
     }
     assert order.index("watch_registers") < order.index("sweep_registers")
     steps = outcomes(host)
@@ -410,12 +411,14 @@ def test_a_night_runs_every_step_in_order_and_records_it(host) -> None:
         "lovable",
         "register-sweep",
         "register-watch",
+        "survey-stats",
     ]
     # The commands still write to their own logs, as their cron lines did.
     assert "ran watch_registers" in (host["appdata"] / "register-watch.log").read_text()
     assert "ran sweep_registers" in (host["appdata"] / "register-sweep.log").read_text()
     assert "OUTCOME-JSON" in (host["appdata"] / "government-agenda.log").read_text()
     assert "ran fetch_ecb_rates" in (host["appdata"] / "ecb-fx.log").read_text()
+    assert "ran fetch_survey_stats" in (host["appdata"] / "survey-stats.log").read_text()
 
 
 def test_a_duplicate_firing_of_the_same_night_runs_nothing(host) -> None:
@@ -729,6 +732,7 @@ def test_a_provably_stale_host_lock_is_taken_over_and_the_night_runs(host, owner
         "sweep_registers",
         "watch_government_agenda",
         "fetch_ecb_rates",
+        "fetch_survey_stats",
     }
     assert verdict(host) == "verdict ok"
     assert not host["lock"].exists(), "the stale lock is gone, not left for the next night"
@@ -1243,6 +1247,7 @@ def test_the_plan_writes_nothing_and_runs_nothing(host) -> None:
         "register-sweep",
         "government-agenda",
         "ecb-fx",
+        "survey-stats",
     ]
     assert "Decision: DUE" in result.stdout
     assert "register-watch.env" in result.stdout and "REGISTER=x" not in result.stdout
@@ -1363,6 +1368,7 @@ def test_every_container_step_runs_under_its_budget_and_is_checked_gone(host) ->
         "register-sweep": 2280,
         "government-agenda": 2280,
         "ecb-fx": 480,
+        "survey-stats": 1080,
     }
     for step, seconds in budgets.items():
         line = runs[step]

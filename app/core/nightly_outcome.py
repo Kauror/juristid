@@ -550,7 +550,10 @@ def _survey_stats(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
         return StepOutcome(step, SUCCEEDED, f"{counts['read']} questionnaires read", counts)
     if status == "PARTIAL":
         return StepOutcome(
-            step, PARTIAL, f"{counts['failed']} of {counts['read'] + counts['failed']} not read", counts
+            step,
+            PARTIAL,
+            f"{counts['failed']} of {counts['read'] + counts['failed']} not read",
+            counts,
         )
     if status == "FAILED":
         return StepOutcome(step, FAILED, "LimeSurvey answered none of the questionnaires", counts)
