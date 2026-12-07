@@ -119,8 +119,11 @@ committee's opinion date only when an invitation to koda exists (`riigikogu_invi
 **external fact** with `verified` (read from the letter with confidence or needing a check), plus document dates.
 The invitations tool and the Riigikogu list are not opened.
 
-**No operational data.** `SweepRun` (token counts, model, errors) and the judging attempts stay out; nightly
-freshness is a later tool. **No create hint**: the tools only read; deciding is the head's, on the page.
+**No operational data.** `SweepRun` (token counts, model, errors) and the judging attempts stay out; how current
+the sweep is is answered by `get_data_freshness` (§5), as dates and states only. **No action hint**: the tools only read;
+deciding, and making a Teema from a candidate, is done on the page. (The plan assumed «no create hint while Lovable
+is the source»; ADR 0241 as amended on 30.11.2026 restored native creation, so that premise no longer holds and
+nothing here relies on it: no tool suggests any action either way.)
 
 ## Consequences
 
