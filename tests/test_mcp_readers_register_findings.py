@@ -196,21 +196,22 @@ def test_fetch_of_the_matter_names_the_findings_as_not_facts(marko):
     assert "Uus kiri registris" in text
 
 
-def test_a_restricted_matter_the_caller_does_not_take_part_in_shows_no_findings(
+def test_a_deleted_matter_and_a_caller_with_no_business_read_get_no_findings(
     marko, administrator
 ):
-    """A break-glass operator reads NORMAL content only: a RESTRICTED Teema they are no part of
-    is not found, and its findings are in no other answer either (docs/adr/0181, 0243 §3)."""
-    from app.core.enums import Visibility
-    from tests.break_glass import grant_to
+    """Business content is all or nothing for a caller (docs/adr/0181): without a business role
+    or break-glass grant the matter is not found, and a deleted Teema's findings are in no
+    answer for anyone."""
+    from app.matters.models import Matter
 
-    matter = factories.MatterFactory(owner=marko, visibility=Visibility.RESTRICTED)
-    _finding(matter, "adr:1", title="Salajane leid")
-    operator = grant_to(administrator)
+    matter = factories.MatterFactory(owner=marko)
+    _finding(matter, "adr:1", title="Leid")
+    reference = matter.display_reference
 
+    assert readers.matter_snapshot(marko, reference)["register_findings"]["pending_total"] == 1
     with pytest.raises(readers.NotFound):
-        readers.matter_snapshot(operator, matter.display_reference)
+        readers.matter_snapshot(administrator, reference)
 
-    # The participant still sees it, so the refusal is the visibility rule and not the data.
-    own = readers.matter_snapshot(marko, matter.display_reference)
-    assert own["register_findings"]["pending_total"] == 1
+    Matter.all_objects.filter(pk=matter.pk).update(deleted_at=timezone.now())
+    with pytest.raises(readers.NotFound):
+        readers.matter_snapshot(marko, reference)
