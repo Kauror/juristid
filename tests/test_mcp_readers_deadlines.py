@@ -282,3 +282,29 @@ def test_paging_holds_the_window_total(marko):
 def test_an_administrator_without_a_business_role_reads_nothing(administrator):
     with pytest.raises(NotFound, match="No such record"):
         readers.upcoming_deadlines(administrator)
+
+
+def test_a_restricted_matter_the_caller_does_not_take_part_in_lists_no_deadline(
+    marko, administrator
+):
+    """A break-glass operator reads NORMAL content only (docs/adr/0181): the RESTRICTED Teema's
+    deadline is in neither the rows, the overdue list nor the total; its participant sees it."""
+    from app.core.enums import Visibility
+    from tests.break_glass import grant_to
+
+    secret = factories.MatterFactory(
+        owner=marko,
+        title="Salajane teema",
+        visibility=Visibility.RESTRICTED,
+        response_deadline=_day(3),
+        response_requested_at=timezone.now() - timedelta(days=20),
+    )
+    _owed(marko, "Tavaline teema", 4)
+    operator = grant_to(administrator)
+
+    seen = _window(operator)
+    assert _titles(seen["deadlines"]) == ["Tavaline teema"]
+    assert secret.title not in str(seen)
+
+    own = _window(marko)
+    assert _titles(own["deadlines"]) == ["Salajane teema", "Tavaline teema"]
