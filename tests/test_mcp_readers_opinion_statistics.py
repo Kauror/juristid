@@ -144,3 +144,25 @@ def test_the_tool_changes_nothing(specialist, department_head):
 
     assert Matter.objects.count() == before
     assert timezone.localdate() == TODAY
+
+
+def test_every_business_reader_gets_the_pages_figures_and_a_stranger_gets_nothing(
+    specialist, reader, department_head, administrator
+):
+    """The page shows every authorized internal user the same figures (docs/adr/0181, 0214): the
+    per-lawyer counts are the same for a head, a specialist, a read-only colleague and a
+    break-glass operator, equal to the page's own; an anonymous caller gets NotFound."""
+    from tests.break_glass import grant_to
+
+    _sent(specialist)
+    _sent(department_head)
+    operator = grant_to(administrator)
+    expected = [(row.owner, row.count) for row in figures_for(specialist, {}).summary.owners]
+    assert expected
+
+    for user in (department_head, specialist, reader, operator):
+        answer = readers.opinion_statistics(user)
+        assert [(row["lawyer"], row["sent"]) for row in answer["by_lawyer"]] == expected
+
+    with pytest.raises(NotFound):
+        readers.opinion_statistics(None)
