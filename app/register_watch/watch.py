@@ -323,6 +323,22 @@ def _watch_matter(
         record.errors.append({"teema": matter.display_reference, "viga": _error_text(error)})
 
 
+def _add_links(record: WatchRun, matter: Matter) -> None:
+    """The exact-match `Menetluse link`s the night found (ADR 0244); off unless switched on.
+
+    Nothing here may fail the night: whatever goes wrong is written in the run's log.
+    """
+    from app.register_watch import auto_links
+
+    if not auto_links.enabled() or not outbound.may_send(matter):
+        return
+    try:
+        auto_links.apply(auto_links.proposals_for(matter))
+    except Exception as error:
+        logger.exception("register watch: links of %s", matter.display_reference)
+        record.errors.append({"teema": matter.display_reference, "viga": _error_text(error)})
+
+
 def run(
     matters: Iterable[Matter] | None = None,
     *,
@@ -358,6 +374,7 @@ def run(
                 _watch_matter(
                     record, matter, use_ai=use_ai, ai_client=ai_client, usage=usage, today=today
                 )
+                _add_links(record, matter)
         except BaseException as error:
             record.errors.append({"viga": f"Kontroll katkes: {_error_text(error)}", "katkes": True})
             _close(record, usage)
