@@ -3649,7 +3649,7 @@ class EngagementForm(forms.Form):
     #: emptied box clears the column, like every other link here.
     url = engagement_website_field()
     smaily_url = provider_link_field("Smaily link", "https://sendsmaily.net/…")
-    alchemer_url = provider_link_field("Alchemer link", "https://survey.alchemer.eu/…")
+    alchemer_url = provider_link_field("Küsimustiku link", "https://koda.limesurvey.net/…")
     #: `Märkus`, into `note` (docs/adr/0127 §2). An emptied box clears it.
     note = engagement_note_field()
     #: `Kaasamise kuupäev`, as an exact day — the one precision the simplified
@@ -4644,7 +4644,7 @@ class CompactEngagementForm(forms.Form):
     #: the Matter does not have it yet. A news address is refused.
     website_url = engagement_website_field()
     smaily_url = provider_link_field("Smaily link", "https://sendsmaily.net/…")
-    alchemer_url = provider_link_field("Alchemer link", "https://survey.alchemer.eu/…")
+    alchemer_url = provider_link_field("Küsimustiku link", "https://koda.limesurvey.net/…")
     engagement_note = engagement_note_field()
     #: **The date the panel never asked for**, and now an exact day.
     #:

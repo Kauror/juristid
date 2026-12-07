@@ -1756,6 +1756,23 @@ def engagement_chronology_day(engagement: MatterEngagement) -> date:
     return engagement.occurred_on or _local_day(engagement.created_at)
 
 
+def _survey_line(engagement: MatterEngagement) -> str:
+    """«Küsimustikus 14 vastust, seisuga 07.12.2026 02:10», or nothing.
+
+    Looked up only for a round that has a questionnaire address, so a round with
+    none costs no query. A failed last read still shows the last good count.
+    """
+    if not engagement.alchemer_url:
+        return ""
+    from app.matters.models import EngagementSurveyStat
+
+    stat = EngagementSurveyStat.objects.filter(engagement=engagement).first()
+    if stat is None or stat.completed is None or stat.read_at is None:
+        return ""
+    read = timezone.localtime(stat.read_at).strftime("%d.%m.%Y %H:%M")
+    return f"Küsimustikus {stat.completed} vastust, seisuga {read}"
+
+
 def engagement_milestone(engagement: MatterEngagement) -> ChronologyMilestone:
     """One `Kaasamine` as the chronology row a reader sees.
 
@@ -1786,6 +1803,11 @@ def engagement_milestone(engagement: MatterEngagement) -> ChronologyMilestone:
     # says nothing about responses at all (docs/adr/0074 §5).
     if engagement.response_count is not None:
         parts.append(f"Vastuseid {engagement.response_count}")
+    # What the questionnaire's own tool reports, kept apart from the figure a
+    # person wrote: «N vastust, seisuga …» (docs/adr/0245).
+    survey_line = _survey_line(engagement)
+    if survey_line:
+        parts.append(survey_line)
     # **The reply-by date is deliberately not here.**
     #
     # docs/adr/0078 §3 put it in this string, after the kind and the response
@@ -1810,7 +1832,7 @@ def engagement_milestone(engagement: MatterEngagement) -> ChronologyMilestone:
         for label, url in (
             (engagement_url_label(engagement), engagement.url),
             ("Smaily", engagement.smaily_url),
-            ("Alchemer", engagement.alchemer_url),
+            ("Küsimustik", engagement.alchemer_url),
         )
         if url
     )

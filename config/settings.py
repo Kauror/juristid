@@ -1089,6 +1089,16 @@ REGISTER_WATCH_BASELINE_DAYS = 45
 # (app/register_watch/auto_links.py, docs/adr/0244). Off until the owner has seen
 # a dry run (`manage.py auto_link_registers`) and says so.
 REGISTER_AUTO_LINKS = env_bool("JURISTID_REGISTER_AUTO_LINKS", default=False)
+# LimeSurvey response counts for a Kaasamine's questionnaire (app/matters/limesurvey.py,
+# docs/adr/0245). A stats-only LimeSurvey user, from the host's environment only:
+# unset means off and nothing is requested. Never in the repository or a log.
+LIMESURVEY_USER = env("JURISTID_LIMESURVEY_USER", "")
+LIMESURVEY_PASSWORD = env("JURISTID_LIMESURVEY_PASSWORD", "")
+LIMESURVEY_HOSTS = tuple(
+    h.strip().casefold()
+    for h in env("JURISTID_LIMESURVEY_HOSTS", "koda.limesurvey.net").split(",")
+    if h.strip()
+)
 # The sweep for new drafts (app/register_watch/candidates.py, docs/adr/0218):
 # the nightly `sweep_registers` reads the same fenced registers for drafts that
 # are not a Teema yet. On wherever the register watch reads (production), off

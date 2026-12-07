@@ -1,0 +1,86 @@
+"""Read the questionnaires' response counts from LimeSurvey (docs/adr/0245).
+
+    manage.py fetch_survey_stats [--dry-run] [--pause 1.0]
+
+For every live `Kaasamine` whose `Küsimustiku link` is a koda LimeSurvey address,
+asks LimeSurvey how many responses the survey has and keeps the answer beside the
+round. Does nothing, and says so, while the host secrets
+`JURISTID_LIMESURVEY_USER` / `JURISTID_LIMESURVEY_PASSWORD` are unset.
+``--dry-run`` lists the surveys it would ask about and asks nothing.
+"""
+
+from __future__ import annotations
+
+import time
+from typing import Any
+
+from django.core.management.base import BaseCommand
+from django.utils import timezone
+
+from app.matters import limesurvey
+from app.matters.models import EngagementSurveyStat, MatterEngagement
+
+MAX_SURVEYS = 200
+
+
+class Command(BaseCommand):
+    help = "Loeb küsimustike vastuste arvud LimeSurve'ist."
+
+    def add_arguments(self, parser: Any) -> None:
+        parser.add_argument("--dry-run", action="store_true")
+        parser.add_argument("--pause", type=float, default=1.0, help="seconds between surveys")
+
+    def handle(self, *args: Any, **options: Any) -> None:
+        if not limesurvey.configured():
+            self.stdout.write("LimeSurvey ei ole seadistatud: midagi ei küsita.")
+            return
+        wanted: dict[tuple[str, int], list[MatterEngagement]] = {}
+        rows = (
+            MatterEngagement.objects.live()
+            .filter(matter__deleted_at__isnull=True)
+            .exclude(alchemer_url="")
+            .order_by("pk")
+        )
+        for engagement in rows:
+            ref = limesurvey.survey_ref(engagement.alchemer_url)
+            if ref is not None:
+                wanted.setdefault(ref, []).append(engagement)
+        refs = list(wanted)[:MAX_SURVEYS]
+        if options["dry_run"]:
+            for host, survey_id in refs:
+                self.stdout.write(f"{host} {survey_id} ({len(wanted[(host, survey_id)])} kaasamist)")
+            self.stdout.write(f"Kuivjooks: {len(refs)} küsimustikku, midagi ei küsitud.")
+            return
+        read = failed = 0
+        for number, (host, survey_id) in enumerate(refs):
+            if number:
+                time.sleep(max(options["pause"], 0))
+            try:
+                counts = limesurvey.fetch(host, survey_id)
+            except limesurvey.SurveyError as error:
+                failed += 1
+                self._store(wanted[(host, survey_id)], survey_id, None, str(error))
+                continue
+            read += 1
+            self._store(wanted[(host, survey_id)], survey_id, counts, "")
+        self.stdout.write(f"Loetud {read}, ebaõnnestus {failed}.")
+
+    @staticmethod
+    def _store(
+        engagements: list[MatterEngagement],
+        survey_id: int,
+        counts: limesurvey.Counts | None,
+        error: str,
+    ) -> None:
+        for engagement in engagements:
+            stat, _ = EngagementSurveyStat.objects.get_or_create(
+                engagement=engagement, defaults={"survey_id": survey_id}
+            )
+            stat.survey_id = survey_id
+            stat.error = error[:200]
+            fields = ["survey_id", "error", "updated_at"]
+            if counts is not None:
+                stat.completed, stat.incomplete = counts.completed, counts.incomplete
+                stat.read_at = timezone.now()
+                fields += ["completed", "incomplete", "read_at"]
+            stat.save(update_fields=fields)

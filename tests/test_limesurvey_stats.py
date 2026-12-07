@@ -1,0 +1,178 @@
+"""LimeSurvey response counts beside a `Kaasamine` (docs/adr/0245).
+
+The rules held here: only koda's own LimeSurvey is ever addressed and only the
+survey id leaves the application; the session key is always released; unset
+credentials mean nothing is requested; a failed read keeps the last good count
+and never overwrites a person's own `Vastuseid`; the label says «Küsimustiku
+link».
+"""
+
+from __future__ import annotations
+
+import io
+
+import pytest
+from django.core.management import call_command
+
+from app.matters import limesurvey
+from app.matters.forms import EngagementForm
+from app.matters.enums import EngagementKind
+from app.matters.models import EngagementSurveyStat, MatterEngagement
+from app.matters.timeline import engagement_milestone
+from tests import factories
+
+pytestmark = pytest.mark.django_db
+
+URL = "https://koda.limesurvey.net/383166?newtest=Y"
+
+
+@pytest.mark.parametrize(
+    "url, expected",
+    [
+        (URL, ("koda.limesurvey.net", 383166)),
+        ("https://koda.limesurvey.net/index.php/383166", ("koda.limesurvey.net", 383166)),
+        (
+            "https://koda.limesurvey.net/index.php/survey/index/sid/383166/lang/et",
+            ("koda.limesurvey.net", 383166),
+        ),
+        ("https://koda.limesurvey.net/index.php?sid=383166", ("koda.limesurvey.net", 383166)),
+        ("https://other.limesurvey.net/383166", None),
+        ("http://koda.limesurvey.net/383166", None),
+        ("https://user:pw@koda.limesurvey.net/383166", None),
+        ("https://koda.limesurvey.net/abc", None),
+        ("https://survey.alchemer.eu/naidis", None),
+        ("", None),
+    ],
+)
+def test_the_survey_id_is_read_from_koda_limesurvey_addresses_only(url, expected):
+    assert limesurvey.survey_ref(url) == expected
+
+
+@pytest.fixture
+def secret(settings):
+    settings.LIMESURVEY_USER = "stats-only"
+    settings.LIMESURVEY_PASSWORD = "not-a-real-password"
+    settings.LIMESURVEY_HOSTS = ("koda.limesurvey.net",)
+
+
+def _transport(calls, *, key="session-key", completed="12", incomplete="3"):
+    def call(host, method, params):
+        calls.append((host, method))
+        if method == "get_session_key":
+            return key
+        if method == "release_session_key":
+            return "OK"
+        return completed if params[2] == "completed_responses" else incomplete
+
+    return call
+
+
+def test_fetch_reads_both_counts_and_always_releases_the_session(secret):
+    calls: list = []
+    counts = limesurvey.fetch("koda.limesurvey.net", 383166, call=_transport(calls))
+    assert (counts.completed, counts.incomplete) == (12, 3)
+    assert calls[-1] == ("koda.limesurvey.net", "release_session_key")
+
+
+def test_a_refused_sign_in_is_an_error_and_no_count_is_asked_for(secret):
+    calls: list = []
+    with pytest.raises(limesurvey.SurveyError):
+        limesurvey.fetch(
+            "koda.limesurvey.net", 383166, call=_transport(calls, key={"status": "Invalid user"})
+        )
+    assert [m for _, m in calls] == ["get_session_key"]
+
+
+def test_the_session_is_released_when_a_count_fails(secret):
+    calls: list = []
+    with pytest.raises(limesurvey.SurveyError):
+        limesurvey.fetch("koda.limesurvey.net", 383166, call=_transport(calls, completed="x"))
+    assert calls[-1][1] == "release_session_key"
+
+
+def test_nothing_is_requested_without_credentials(settings):
+    settings.LIMESURVEY_USER = ""
+    settings.LIMESURVEY_PASSWORD = ""
+    with pytest.raises(limesurvey.SurveyError):
+        limesurvey.fetch("koda.limesurvey.net", 383166, call=_transport([]))
+    out = io.StringIO()
+    call_command("fetch_survey_stats", stdout=out)
+    assert "ei ole seadistatud" in out.getvalue()
+    assert not EngagementSurveyStat.objects.exists()
+
+
+def _engagement(url=URL, **extra):
+    return MatterEngagement.objects.create(
+        matter=factories.MatterFactory(),
+        kind=EngagementKind.OTHER,
+        title="Kaasamine",
+        alchemer_url=url,
+        **extra,
+    )
+
+
+def test_the_command_stores_counts_and_leaves_the_persons_own_figure_alone(secret, monkeypatch):
+    engagement = _engagement(response_count=40)
+    monkeypatch.setattr(limesurvey, "_call", _transport([]))
+    out = io.StringIO()
+
+    call_command("fetch_survey_stats", "--pause", "0", stdout=out)
+
+    stat = EngagementSurveyStat.objects.get(engagement=engagement)
+    assert (stat.survey_id, stat.completed, stat.incomplete, stat.error) == (383166, 12, 3, "")
+    assert stat.read_at is not None
+    engagement.refresh_from_db()
+    assert engagement.response_count == 40
+
+
+def test_a_failed_read_keeps_the_last_good_count_and_says_it_failed(secret, monkeypatch):
+    engagement = _engagement()
+    monkeypatch.setattr(limesurvey, "_call", _transport([]))
+    call_command("fetch_survey_stats", "--pause", "0", stdout=io.StringIO())
+
+    def broken(host, method, params):
+        raise limesurvey.SurveyError("LimeSurvey ei vastanud")
+
+    monkeypatch.setattr(limesurvey, "_call", broken)
+    call_command("fetch_survey_stats", "--pause", "0", stdout=io.StringIO())
+
+    stat = EngagementSurveyStat.objects.get(engagement=engagement)
+    assert stat.completed == 12
+    assert stat.error == "LimeSurvey ei vastanud"
+
+
+def test_the_dry_run_asks_nothing_and_writes_nothing(secret, monkeypatch):
+    _engagement()
+    monkeypatch.setattr(limesurvey, "_call", lambda *a: pytest.fail("a dry run must not call out"))
+    out = io.StringIO()
+    call_command("fetch_survey_stats", "--dry-run", stdout=out)
+    assert "Kuivjooks: 1 küsimustikku" in out.getvalue()
+    assert not EngagementSurveyStat.objects.exists()
+
+
+def test_an_address_that_is_not_koda_limesurvey_is_never_contacted(secret, monkeypatch):
+    _engagement("https://survey.alchemer.eu/naidis")
+    monkeypatch.setattr(limesurvey, "_call", lambda *a: pytest.fail("no call expected"))
+    call_command("fetch_survey_stats", "--pause", "0", stdout=io.StringIO())
+    assert not EngagementSurveyStat.objects.exists()
+
+
+def test_the_round_reads_the_count_with_its_time_and_the_persons_figure_separately(
+    secret, monkeypatch
+):
+    engagement = _engagement(response_count=40)
+    monkeypatch.setattr(limesurvey, "_call", _transport([]))
+    call_command("fetch_survey_stats", "--pause", "0", stdout=io.StringIO())
+
+    sub = engagement_milestone(engagement).sub
+
+    assert "Vastuseid 40" in sub
+    assert "Küsimustikus 12 vastust, seisuga " in sub
+
+
+def test_a_round_without_a_read_shows_no_survey_line():
+    assert "Küsimustikus" not in engagement_milestone(_engagement()).sub
+
+
+def test_the_field_is_called_kusimustiku_link():
+    assert EngagementForm.base_fields["alchemer_url"].label == "Küsimustiku link"

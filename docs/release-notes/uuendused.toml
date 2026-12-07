@@ -7,6 +7,15 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
+# LimeSurvey: «Küsimustiku link» ja vastuste arv. KAVANDATUD kuupäev: nihuta see enne paigaldust tegelikule
+# paigalduspäevale. Vastuste arv ilmub alles siis, kui server on LimeSurve'iga ühendatud.
+[[day]]
+date = 2026-12-08
+basis = "deployment"
+changes = [
+  "Kaasamise vormil on «Alchemer link» asemel «Küsimustiku link»; sinna võib panna ka LimeSurvey küsimustiku aadressi.",
+]
+
 # r112 — ChatGPT ühenduse uued lugemistööriistad (ADR 0243): tähtajad, teema registrileiud, uued eelnõud, andmete värskus,
 # arvamuste statistika. Ainult lugemine; andmebaasi muudatusi ega rollimuudatusi ei ole. KAVANDATUD kuupäev: nihuta see
 # enne paigaldust tegelikule paigalduspäevale (leht näitab kirjet kohe, kui pilt töötab).
