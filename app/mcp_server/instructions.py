@@ -40,7 +40,9 @@ Tools:
   whole row - kind, matter, snippet, locator, date - 20 per page.
 - get_matter(matter): where a matter stands - stage, work status, responsible
   lawyer, next action and its kind (DO, WAIT or MONITOR), deadlines, important
-  dates, commencements, submissions and replies.
+  dates, commencements, submissions and replies and `register_findings`:
+  documents the registers showed that no lawyer has added yet - NOT facts about the
+  matter, and `model_assessment` is the model's opinion.
 - get_matter_activity(matter, since?, until?, kind?, page?): the matter's history,
   newest first by the date things happened.
 - get_matter_documents(matter, page?): the matter's documents, with a fetch id

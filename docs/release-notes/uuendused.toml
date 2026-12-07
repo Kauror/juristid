@@ -15,6 +15,7 @@ date = 2026-12-07
 basis = "deployment"
 changes = [
   "ChatGPT ühendus oskab vastata küsimusele «mis on sel nädalal tähtajaga?»: ta näitab koja tähtaegu valitud ajavahemikus (vaikimisi tänasest nädala lõpuni) — vastamata arvamuse tähtaja, olulised tähtajad ja «Teen» sammud tähtajaga —, hilinenud tähtajad eraldi ning Riigikogu kuupäevad, mille jurist on teemale võtnud, eraldi välise kuupäevana. «Ootan» ja «Jälgin» kuupäevi tähtajana ei loeta. Ta näeb ainult seda, mida teema lehel näeks sama inimene.",
+  "ChatGPT ühendus näitab teema kohta ka seda, mis registrites on uut: ministeeriumide ja Riigikogu registrist leitud dokumendid, mida jurist ei ole veel teemasse lisanud. Need on märgitud kui «veel mitte fakt», mudeli hinnang on märgitud mudeli arvamusena ja iga allika juures on kirjas, millal seda viimati loeti. «Registritest» sakk näitab sama.",
 ]
 
 # r109 + r110 — r110 (samal päeval): r109 QA parandus Q-01 (#795), uuenduste jälgimine (#793, hooldus), väljalaskekomplekt (#791)

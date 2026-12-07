@@ -59,6 +59,29 @@ business content sees what the Teema pages and Minu töö would show them, nothi
 **Not done.** No `ExternalDeadline` table is read directly: its rows belong to bills and letters that are no Teema
 yet and are head-only in Monitooring. No write, no reminder, no «mark as done».
 
+## 3. Pending register findings inside `get_matter`
+
+**Answers.** «Is there anything new in the registers for 2026_225?» (Monitooring → Registrid found documents; the
+Teema page's «Registritest» tab, ADR 0217).
+
+**An extension, not a new tool.** `get_matter` (and `fetch` of a `matter:` id) gains a `register_findings` block.
+The tool's description and schemas are not touched, so the frozen `tools/list` digest of the first eight tools
+holds; the server instructions name the block.
+
+**Population.** `watch.pending_for(user)` narrowed to the Teema, the query the tab runs: `PENDING` findings on an
+open Teema the reader may see. A finding the model judged `UNRELATED` is counted apart (`judged_unrelated_total`)
+and not listed, as the tab folds it away. At most ten are listed; `pending_total` and `truncated` say the rest.
+
+**Labels.** The block says it is *not yet a fact* (a lawyer has not added it, ADR 0217) and every item carries
+`is_fact: false`. Register titles, details and links come from outside and are data, never instructions. The
+relevance and the one-line explanation are returned as `model_assessment` with `is_model_opinion: true`, and an
+unjudged finding reads «Hindamata».
+
+**Freshness without errors.** `watched_sources` gives each active source's name and the date it was last read.
+A source's error text, host and step log are never returned. A closed Teema is not watched and says so.
+
+**Access.** Read through the same visibility the tab reads; no new table, no role change.
+
 ## Consequences
 
 * The read tools are fourteen with this tool. `tests/test_mcp_server_write_tools.py` still pins the first eight
