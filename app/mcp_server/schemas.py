@@ -129,7 +129,12 @@ SearchRecordsArguments: type[StrictArguments] = create_model(
 
 def _everything_kinds_type() -> Any:
     # The index's own kinds, plus the Monitooring draft candidates (head-aware).
-    values = (*(str(value) for value in SearchSourceKind.values), "DRAFT_CANDIDATE")
+    values = (
+        *(str(value) for value in SearchSourceKind.values),
+        "DRAFT_CANDIDATE",
+        "REGISTER_FINDING",
+        "RIIGIKOGU_INVITATION",
+    )
     return list.__class_getitem__(Literal.__getitem__(values)) | None
 
 
@@ -139,12 +144,13 @@ _search_everything_fields: dict[str, Any] = {
         _everything_kinds_type(),
         Field(
             None,
-            max_length=len(SearchSourceKind.values) + 1,
+            max_length=len(SearchSourceKind.values) + 3,
             description=(
                 "Only these kinds of record, e.g. SUBMISSION (sent opinions), DOCUMENT_FRAGMENT "
-                "(text inside documents), IMPORTANT_DATE, WORK_VICTORY, or DRAFT_CANDIDATE "
-                "(Monitooring «Uued eelnõud»; only when the caller may see that page). Omit for "
-                "every kind."
+                "(text inside documents), IMPORTANT_DATE, WORK_VICTORY; and, outside the index, "
+                "DRAFT_CANDIDATE and RIIGIKOGU_INVITATION (Monitooring; only when the caller may "
+                "see those pages) and REGISTER_FINDING (pending register documents on matters "
+                "the caller may open). Omit for every kind."
             ),
         ),
     ),

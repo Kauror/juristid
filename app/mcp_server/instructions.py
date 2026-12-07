@@ -39,7 +39,8 @@ Tools:
   in parts: metadata.truncated is true and metadata.next_id names the next part.
 - search_everything(query, kinds?, since?, until?, sort?, page?): the default for an
   open question. One search across every kind of record, with date filters and a date
-  sort; includes Monitooring draft candidates where the caller may see them.
+  sort, applied before the cut; also Monitooring draft candidates and Riigikogu
+  invitations, and pending register findings, where the caller may see them.
 - search_records(query, source_kinds?, matter?, page?): the same search with the
   whole row - kind, matter, snippet, locator, date - 20 per page.
 - get_matter(matter): where a matter stands - stage, work status, responsible

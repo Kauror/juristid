@@ -50,7 +50,8 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 from django.conf import settings
-from django.db.models import Count, Exists, OuterRef, Q, QuerySet
+from django.db.models import Count, DateField, Exists, F, Max, OuterRef, Q, QuerySet
+from django.db.models.functions import Coalesce, TruncDate
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import strip_tags
@@ -824,38 +825,67 @@ def _record_rows(user: Any, results: list[SearchResult]) -> list[dict[str, Any]]
 
 EVERYTHING_PER_PAGE = 20
 MAX_EVERYTHING_PAGES = 5
-#: Ranked hits read before the date filter and the date sort. One statement, bounded.
+#: Best matches read per source *after* the date range, so a range or the date order never
+#: loses a record to a relevance cut made before it.
 EVERYTHING_POOL = 100
 CANDIDATE_KIND = "DRAFT_CANDIDATE"
+FINDING_KIND = "REGISTER_FINDING"
+INVITATION_KIND = "RIIGIKOGU_INVITATION"
+EXTRA_KINDS = (CANDIDATE_KIND, FINDING_KIND, INVITATION_KIND)
 EVERYTHING_SORTS = ("relevance", "date")
 EVERYTHING_RULE = (
-    "The ranked search (the same index and the same visibility rule as search_records), "
-    "plus the draft candidates Monitooring «Uued eelnõud» shows, but only for a caller who "
-    "may see that page (the head, or everybody once the head opened it). The newest "
-    f"{EVERYTHING_POOL} best matches are read; since, until and sort=date apply to those. "
-    "A record with no date of its own is left out when since or until is given."
+    "The ranked search (the same index and the same visibility rule as search_records), plus "
+    "three kinds the index does not hold, each with the page's own audience: DRAFT_CANDIDATE and "
+    "RIIGIKOGU_INVITATION (Monitooring «Uued eelnõud» and «Riigikogu»: the head, or everybody "
+    "once the head opened the page) and REGISTER_FINDING (pending register documents on a Teema "
+    "the caller may open, as get_matter lists them; not facts about the matter). since, until "
+    f"and sort=date apply before the best {EVERYTHING_POOL} per source are taken. A record with "
+    "no date of its own is left out when since or until is given and sorts last by date."
 )
 
 
-def _candidate_words(term: str) -> list[str]:
+def _words(term: str) -> list[str]:
     return [word for word in re.split(r"\s+", term) if len(word) >= 2][:8]
 
 
-def _candidate_hits(user: Any, term: str) -> list[dict[str, Any]]:
-    """Draft candidates whose title holds every word, in the page's own audience."""
+def _extra_day(
+    queryset: Any, field: Any, first_day: date | None, last_day: date | None, newest: bool
+) -> Any:
+    """The shared date range and order of an extra source, applied in SQL before its cap."""
+    queryset = queryset.annotate(record_day=field)
+    if first_day is not None:
+        queryset = queryset.filter(record_day__gte=first_day)
+    if last_day is not None:
+        queryset = queryset.filter(record_day__lte=last_day)
+    if newest:
+        return queryset.order_by(F("record_day").desc(nulls_last=True), "pk")
+    return queryset
+
+
+def _extra_date(day: date | None, basis: str) -> dict[str, Any] | None:
+    if day is None:
+        return None
+    return {**_dated(day, "EXACT", CONFIRMED), "basis": basis}
+
+
+def _candidate_hits(
+    user: Any, words: list[str], first_day: date | None, last_day: date | None, newest: bool
+) -> list[dict[str, Any]]:
+    """Draft candidates whose title holds every word, in the Monitooring page's own audience."""
     from app.register_watch import candidate_notices
     from app.register_watch.models import TopicCandidate
 
-    words = _candidate_words(term)
     if not words or not candidate_notices.may_see(user):
         return []
     queryset = TopicCandidate.objects.all()
     for word in words:
         queryset = queryset.filter(title__icontains=word)
+    day = Coalesce(Max("items__occurred_on"), TruncDate("listed_at"), output_field=DateField())
+    queryset = _extra_day(queryset, day, first_day, last_day, newest)
+    if not newest:
+        queryset = queryset.order_by("-listed_at", "pk")
     rows = list(
-        queryset.prefetch_related("items")
-        .select_related("related_matter")
-        .order_by("-listed_at")[:EVERYTHING_POOL]
+        queryset.prefetch_related("items").select_related("related_matter")[:EVERYTHING_POOL]
     )
     related = {
         row.related_matter_id: _candidate_matter(user, row.related_matter_id)
@@ -865,9 +895,7 @@ def _candidate_hits(user: Any, term: str) -> list[dict[str, Any]]:
     hits = []
     for row in rows:
         items = list(row.items.all())
-        days = [item.occurred_on for item in items if item.occurred_on is not None]
-        listed = _local_date(row.listed_at)
-        day = max(days) if days else listed
+        has_document = any(item.occurred_on is not None for item in items)
         hits.append(
             {
                 "id": str(row.pk),
@@ -877,20 +905,98 @@ def _candidate_hits(user: Any, term: str) -> list[dict[str, Any]]:
                 "title": _clip(row.title, TITLE_CHARS),
                 "snippet": f"{row.get_status_display()}; {len(items)} dokumenti registrites",
                 "locator": None,
-                "source_date": (
-                    {**_dated(day, "EXACT", CONFIRMED), "basis": "latest_document"}
-                    if days
-                    else (
-                        {**_dated(day, "EXACT", CONFIRMED), "basis": "listed"}
-                        if day is not None
-                        else None
-                    )
+                "source_date": _extra_date(
+                    row.record_day, "latest_document" if has_document else "listed"
                 ),
                 "rank": 0.0,
                 "match_kind": "TITLE_WORDS",
                 "match_label": "Pealkirjas on kõik sõnad",
                 "url": links.absolute(reverse("register_watch:candidates")),
                 "model_assessment": _candidate_assessment(row),
+            }
+        )
+    return hits
+
+
+def _finding_hits(
+    user: Any, words: list[str], first_day: date | None, last_day: date | None, newest: bool
+) -> list[dict[str, Any]]:
+    """Pending register findings on Teemad the caller may open: `get_matter`'s own population."""
+    from app.register_watch import watch
+    from app.register_watch.models import Relevance
+
+    if not words:
+        return []
+    queryset = watch.pending_for(user).exclude(relevance=Relevance.UNRELATED)
+    for word in words:
+        queryset = queryset.filter(title__icontains=word)
+    queryset = _extra_day(queryset, F("occurred_on"), first_day, last_day, newest)
+    hits = []
+    for row in queryset[:EVERYTHING_POOL]:
+        hits.append(
+            {
+                "id": str(row.pk),
+                "source_kind": FINDING_KIND,
+                "source_label": "Registrileid (ootel)",
+                "matter": _matter_ref(row.matter),
+                "title": _clip(row.shown_title, TITLE_CHARS),
+                "snippet": _clip(row.detail, 300) or "Pole veel teemasse lisatud",
+                "locator": None,
+                "source_date": _extra_date(row.occurred_on, "register_document"),
+                "rank": 0.0,
+                "match_kind": "TITLE_WORDS",
+                "match_label": "Pealkirjas on kõik sõnad",
+                "url": links.matter_url(row.matter_id),
+                "register_url": row.url if row.url.startswith("https://") else None,
+                "is_fact": False,
+                "model_assessment": {
+                    "is_model_opinion": True,
+                    "relevance": str(row.get_relevance_display()),
+                },
+            }
+        )
+    return hits
+
+
+def _invitation_hits(
+    user: Any, words: list[str], first_day: date | None, last_day: date | None, newest: bool
+) -> list[dict[str, Any]]:
+    """Riigikogu invitations to comment, in the Monitooring «Riigikogu» page's own audience."""
+    from app.register_watch import candidate_notices
+    from app.riigikogu.models import Invitation
+
+    if not words or not candidate_notices.may_see(user):
+        return []
+    queryset = Invitation.objects.select_related("document", "document__bill")
+    for word in words:
+        queryset = queryset.filter(
+            Q(document__title__icontains=word) | Q(document__bill__title__icontains=word)
+        )
+    day = Coalesce("document__registered_on", "hearing_on", output_field=DateField())
+    queryset = _extra_day(queryset, day, first_day, last_day, newest)
+    if not newest:
+        queryset = queryset.order_by("-document__registered_on", "pk")
+    hits = []
+    for row in queryset[:EVERYTHING_POOL]:
+        bill = row.document.bill
+        url = (bill.url if bill and bill.url else row.document.url) or ""
+        hearing = f"; arutelu {row.hearing_on.isoformat()}" if row.hearing_on else ""
+        hits.append(
+            {
+                "id": str(row.pk),
+                "source_kind": INVITATION_KIND,
+                "source_label": "Riigikogu kutse (Monitooring)",
+                "matter": None,
+                "title": _clip(row.document.title, TITLE_CHARS),
+                "snippet": _clip(f"{row.committee}{hearing}".strip("; "), 300) or "",
+                "locator": None,
+                "source_date": _extra_date(row.record_day, "registered"),
+                "rank": 0.0,
+                "match_kind": "TITLE_WORDS",
+                "match_label": "Pealkirjas on kõik sõnad",
+                "url": url
+                if url.startswith("https://")
+                else links.absolute(reverse("register_watch:riigikogu")),
             }
         )
     return hits
@@ -908,9 +1014,12 @@ def search_everything(
 ) -> dict[str, Any]:
     """`search_everything`: one question across every kind of record the caller may see.
 
-    The ranked index (`search_page`, authorized in its own queryset) and, for a caller the
-    Monitooring page is open to, its draft candidates. Every row is `search_records`' row.
+    The ranked index (`search_pool`, authorized in its own queryset, range and order applied
+    before the cut) and three kinds the index does not hold, each in its page's own audience.
+    Every indexed row is `search_records`' row.
     """
+    from app.search.services import search_pool
+
     _require_reader(user)
     term = _clean(query)
     number = _page_number(page, maximum=MAX_EVERYTHING_PAGES)
@@ -927,48 +1036,54 @@ def search_everything(
         wanted = []
         for value in kinds:
             kind = value.strip().upper() if isinstance(value, str) else ""
-            if kind != CANDIDATE_KIND and kind not in SearchSourceKind.values:
+            if kind not in EXTRA_KINDS and kind not in SearchSourceKind.values:
                 raise InvalidArgument(
                     "Unknown kind. Allowed: "
-                    + ", ".join(sorted([*SearchSourceKind.values, CANDIDATE_KIND]))
+                    + ", ".join(sorted([*SearchSourceKind.values, *EXTRA_KINDS]))
                     + "."
                 )
             if kind not in wanted:
                 wanted.append(kind)
-    index_kinds = None if wanted is None else [k for k in wanted if k != CANDIDATE_KIND]
-    want_candidates = wanted is None or CANDIDATE_KIND in wanted
+    index_kinds = None if wanted is None else [k for k in wanted if k not in EXTRA_KINDS]
+    newest = sort == "date"
 
-    rows: list[dict[str, Any]] = []
-    pool_total = 0
+    ranked_rows: list[dict[str, Any]] = []
+    index_total = 0
     if index_kinds is None or index_kinds:
-        found = search_page(
+        results, index_total = search_pool(
             query=term,
             user=user,
-            page_number=1,
-            per_page=EVERYTHING_POOL,
+            limit=EVERYTHING_POOL,
             source_kinds=index_kinds,
+            since=first_day,
+            until=last_day,
+            newest_first=newest,
         )
-        pool_total = found.total
-        rows = _record_rows(user, found.results)
-    if want_candidates:
-        rows.extend(_candidate_hits(user, term))
+        ranked_rows = _record_rows(user, results)
+    extras: list[dict[str, Any]] = []
+    words = _words(term)
+    for kind, build in (
+        (CANDIDATE_KIND, _candidate_hits),
+        (FINDING_KIND, _finding_hits),
+        (INVITATION_KIND, _invitation_hits),
+    ):
+        if wanted is None or kind in wanted:
+            extras.extend(build(user, words, first_day, last_day, newest))
 
-    def day_of(row: dict[str, Any]) -> str | None:
+    def day_of(row: dict[str, Any]) -> str:
         value = row.get("source_date")
-        return value.get("date") if isinstance(value, dict) else None
+        return str(value.get("date")) if isinstance(value, dict) and value.get("date") else ""
 
-    if first_day is not None:
-        rows = [r for r in rows if (d := day_of(r)) is not None and d >= first_day.isoformat()]
-    if last_day is not None:
-        rows = [r for r in rows if (d := day_of(r)) is not None and d <= last_day.isoformat()]
-    if sort == "date":
-        dated = sorted(
-            (r for r in rows if day_of(r) is not None), key=lambda r: str(day_of(r)), reverse=True
-        )
-        rows = dated + [r for r in rows if day_of(r) is None]
+    if newest:
+        merged = [*ranked_rows, *extras]
+        rows = sorted((r for r in merged if day_of(r)), key=day_of, reverse=True) + [
+            r for r in merged if not day_of(r)
+        ]
+    else:
+        rows = [*ranked_rows, *sorted(extras, key=day_of, reverse=True)]
     offset = (number - 1) * EVERYTHING_PER_PAGE
     shown = rows[offset : offset + EVERYTHING_PER_PAGE]
-    limited = pool_total > EVERYTHING_POOL
+    limited = index_total > EVERYTHING_POOL or len(extras) >= EVERYTHING_POOL
     return {
         "query": term,
         "rule": EVERYTHING_RULE,
@@ -984,9 +1099,9 @@ def search_everything(
         "has_more": offset + EVERYTHING_PER_PAGE < len(rows),
         "pool_limit_reached": limited,
         "pool_limit_note": (
-            f"{pool_total} records match; the {EVERYTHING_POOL} best were read. A date filter or "
-            "date sort covers those only: narrow with kinds or a more specific query, or use "
-            "search_records for the full ranked list."
+            f"More than {EVERYTHING_POOL} records match in a source; the best {EVERYTHING_POOL} "
+            "of each were read (after any date range). Narrow with kinds, a date range or a "
+            "more specific query, or use search_records for the full ranked list."
             if limited
             else None
         ),

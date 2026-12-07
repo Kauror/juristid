@@ -18,15 +18,20 @@ its own.
 
 * **Same rows as `search_records`.** One shared row builder (`_record_rows`), so a record is described in the same
   words by both tools.
-* **Ranked pool.** The 100 best matches are read in one statement; `since`, `until` and `sort=date` act on those,
-  20 a page, five pages. When more than 100 records match, `pool_limit_reached` and a note say so, and name the
-  way out (`kinds`, a more specific query, or `search_records` for the full ranked list).
+* **Range and order before the cut.** The date range and the date order are SQL conditions on the authorized
+  ranked queryset (`search_pool`, `record_day_expression`), so the best 100 are taken *after* them: «everything
+  about X since October» cannot lose a newer, less relevant record, and `sort=date` is truly newest first. Pages
+  are 20, five of them. When more than 100 match in a source, `pool_limit_reached` and a note say so and name the
+  way out (`kinds`, a narrower range or query, `search_records` for the full ranked list).
 * **Dates are the record's own** (`_source_dates`): an entry's day, a sent opinion's send date, a document's
   acquisition, an engagement's day, and so on. A record with no date of its own is left out when a date filter is
   given and sorts last under `sort=date`.
-* **Draft candidates** (`kinds` includes `DRAFT_CANDIDATE`, or `kinds` omitted) are found by title words, only for
-  a caller `candidate_notices.may_see` allows (the head, or everybody once the head opened the page). Anyone else
-  gets none and is not told any exist. The model's judgement on a candidate is labelled `model_assessment`.
+* **Three kinds the index does not hold**, each found by title words, each in its page's own audience, each with
+  the same range and order in SQL: `DRAFT_CANDIDATE` and `RIIGIKOGU_INVITATION` (Monitooring «Uued eelnõud» and
+  «Riigikogu»; `candidate_notices.may_see`: the head, or everybody once the head opened the pages) and
+  `REGISTER_FINDING` (pending findings on open Teemad the caller may open: `watch.pending_for`, the population
+  `get_matter` lists, labelled `is_fact: false`; ones the model judged unrelated are left out). Anyone outside the
+  audience gets none and is not told any exist. The model's judgement is labelled `model_assessment`.
 * **Access.** `_require_reader` first (an administrator gets NotFound). Every indexed hit passes the index's
   authorization; nothing here widens it.
 
