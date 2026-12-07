@@ -7,12 +7,21 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
+# r114 — päisejoone ühtlustamine ja kitsendused (Minu asjad, Osakond, Teemad, Statistika, Monitooring). Andmebaasi
+# muudatusi ei ole. KAVANDATUD kuupäev: nihuta see enne paigaldust tegelikule paigalduspäevale.
 # r114 — ChatGPT ühenduse tööriist «viimased tegevused» (ADR 0245). Ainult lugemine; andmebaasi muudatusi ei ole.
 # KAVANDATUD kuupäev: nihuta see enne paigaldust tegelikule paigalduspäevale (leht näitab kirjet kohe, kui pilt töötab).
 [[day]]
 date = 2026-12-08
 basis = "deployment"
 changes = [
+  "Menüü all on igal lehel sama riba, samas kohtas: Minu asjad, Minu tähtajad, Minu jõustumised ja Minu statistika enam ei hüppa lehti vahetades üles-alla. Osakonnal, Statistikal ja Monitooringul on sama riba oma alammenüüga, Teemadel pealkirjaga.",
+  "Minu lehtedelt on ära suured pealkirjad ja nende alaread; aktiivne alammenüü punkt näitab, kus oled.",
+  "Minu asjade paremas veerus on «Minu statistika» alati avatud, selle pealkiri viib Minu statistika lehele ning ülejäänud tekst ja lingid on ära.",
+  "Osakonna «Eesolev»: «kõik N» ei näita enam lahtise perioodi juures, sest kõik read on juba nähtaval; kinniseks tehtud perioodi juures on see alles.",
+  "Osakonna meeskonna tabeli all olev «ARVAMUSI VÄLJA» märkus on ära.",
+  "Statistika juristide valikus on esimesena praegused juristid ja seejärel endised.",
+  "Teema menetluse kulu väikeste tegevuspunktide kuupäev ja nimi ilmuvad kohe, kui hiirega punkti peale minna või sinna klaviatuuriga jõuda.",
   "ChatGPT ühendus oskab öelda, mis sinu teemades viimati juhtus, samade ridadega nagu Minu asjade «Viimased tegevused»: teema, kuupäev ja sündmus. Osakonnajuhataja võib küsida kogu osakonna kohta; teema, mida sa ise avada ei saa, ei ilmu ka siin.",
 ]
 

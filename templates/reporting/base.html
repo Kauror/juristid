@@ -18,11 +18,17 @@ item rather than another tab on the dashboard (Stage-2E brief 6).
 {% load haldus %}
 <div class="page">
   {% if in_haldus %}<div class="haldus__layout">{% haldus_sidebar %}<div class="haldus__main">{% endif %}
+  {# The tab strip is the header band, directly under the main bar (owner, 2026-12-07); inside Haldus it stays under the page head. #}
+  {% if not in_haldus %}{% include "reporting/_tabs.html" with band=1 %}{% endif %}
   <div class="pagehead">
+    {% if in_haldus %}
     <h1 class="pagehead__title">Statistika</h1>
     <span class="pagehead__context">
       {% if reporting.period.is_all %}Kõik aastad{% else %}{{ reporting.period.label }}{% endif %}
     </span>
+    {% else %}
+    <h1 class="visually-hidden">Statistika · {% if reporting.period.is_all %}Kõik aastad{% else %}{{ reporting.period.label }}{% endif %}</h1>
+    {% endif %}
     {% comment %}
       Definitsioonid moved onto the tab strip with the other four destinations,
       so what is left here is the page's own action — the export, where there is
@@ -33,20 +39,7 @@ item rather than another tab on the dashboard (Stage-2E brief 6).
     </div>
   </div>
 
-  {# The tab strip sits right under the heading on every Statistika page, as on Ülevaade (owner, 2026-11-17); the page's own period and filter controls follow it. #}
-  <nav class="tabs" aria-label="Statistika vaated">
-    {% for tab in tab_links %}
-      {% comment %}
-        The tab carries the whole filter state, not only the period. Changing
-        tab while silently dropping the owner filter would show a different
-        population under an unchanged chip strip. Ülevaade gets the same
-        period in its own words (`views.tab_links`, UX-15).
-      {% endcomment %}
-      <a class="tabs__tab {% if tab.active %}is-active{% endif %}"
-         {% if tab.active %}aria-current="page"{% endif %}
-         href="{{ tab.url }}">{{ tab.label }}</a>
-    {% endfor %}
-  </nav>
+  {% if in_haldus %}{% include "reporting/_tabs.html" %}{% endif %}
 
   <div class="filters">
     <nav class="segmented" aria-label="Periood">

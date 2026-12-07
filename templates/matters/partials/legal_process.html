@@ -142,10 +142,16 @@ nothing at all.
             What happened in this phase, from `Tegevused` (owner, 2026-11-23): a
             small dot per act on the segment after the phase, date and name in
             its tooltip; «N tegevust» below opens them.
+
+            The tooltip is ours, not the browser's `title`: that one waits about
+            a second before it shows, which is long enough to make a reader think
+            the dot does nothing (owner, 2026-12-07). `data-instant-tip` shows it
+            on hover and on keyboard focus at once (static/js/ux.js), so each dot
+            is a focusable image with its date and name as its label.
           {% endcomment %}
           {% if step.acts %}
-            <span class="tl-step__acts" aria-hidden="true">
-              {% for when, what in step.acts %}<span class="tl-step__act" title="{{ when }} — {{ what }}"></span>{% endfor %}
+            <span class="tl-step__acts">
+              {% for when, what in step.acts %}<span class="tl-step__act" tabindex="0" role="img" aria-label="{{ when }} — {{ what }}" data-instant-tip="{{ when }} — {{ what }}"></span>{% endfor %}
             </span>
           {% endif %}
           {% if step.is_event and step.type_label %}

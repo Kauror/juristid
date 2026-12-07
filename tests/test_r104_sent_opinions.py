@@ -478,11 +478,11 @@ def test_each_attribution_is_labelled_where_it_is_shown(client, specialist, depa
 
     client.force_login(department_head)
     osakond = client.get(reverse("matters:department")).content.decode()
-    assert "ARVAMUSI VÄLJA: teema praeguse vastutaja järgi" in osakond
+    assert "ARVAMUSI VÄLJA: teema praeguse vastutaja järgi" not in osakond
 
     client.force_login(specialist)
     minu_asjad = client.get(reverse("matters:my_work")).content.decode()
-    assert "Teema praeguse vastutaja järgi. Saatja järgi loeb «Minu statistika»." in minu_asjad
+    assert "Saatja järgi loeb «Minu statistika»" not in minu_asjad
 
     (sent,) = [figure for figure in OWN if figure.key == "saadetud"]
     assert "Teema hilisem üleandmine seda ei muuda" in sent.help

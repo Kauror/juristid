@@ -13,11 +13,7 @@ it confirms the act came into force.
 <link rel="stylesheet" href="{% static 'css/my-dates.css' %}">
 <div class="page mydates">
   {% include "matters/_my_tabs.html" %}
-
-  <div class="pagehead">
-    <h1 class="pagehead__title">Minu jõustumised</h1>
-    <span class="pagehead__context">sinu teemade jõustumised, ka suletud teemadel</span>
-  </div>
+  <h1 class="visually-hidden">Minu jõustumised</h1>
 
   <p class="mydates__headline">
     <a href="{{ page.next_30_url }}">Järgmise 30 päeva jooksul <b>{{ page.next_30_count }}</b> {{ page.next_30_label }}</a>

@@ -21,7 +21,7 @@ pytestmark = pytest.mark.django_db
 
 SAVE = "accounts:save_disclosure"
 RESET = "accounts:reset_disclosures"
-OPEN_BY_DEFAULT = "my_work.statistics"
+OPEN_BY_DEFAULT = "my_work.recent_activity"
 CLOSED_BY_DEFAULT = "document.data"
 
 
@@ -47,7 +47,7 @@ def test_a_choice_is_saved_for_the_sender_and_the_last_write_wins(client):
     assert _rows(person) == {OPEN_BY_DEFAULT: True}
 
 
-@pytest.mark.parametrize("key", ["", "accordion-3", "matter.1234", "my_work.statistics "])
+@pytest.mark.parametrize("key", ["", "accordion-3", "matter.1234", "my_work.recent_activity "])
 def test_an_unregistered_key_is_a_400_and_writes_nothing(client, key):
     person = _signed_in(client)
     assert client.post(reverse(SAVE), {"key": key, "open": "1"}).status_code == 400
@@ -185,3 +185,25 @@ def test_several_blocks_on_a_page_cost_one_query(django_assert_num_queries):
 
     with django_assert_num_queries(1):
         _render(person, *keys)
+
+
+# -- a retired key ------------------------------------------------------------------
+
+
+def test_a_stored_choice_for_a_retired_key_is_ignored_everywhere(client):
+    """`my_work.statistics` was removed (2026-12-07): rows people saved under it
+    stay in the table, must not break reading or saving other choices, and are
+    cleared by a reset."""
+    person = _signed_in(client)
+    DisclosurePreference.objects.create(user=person, key="my_work.statistics", is_open=False)
+
+    request = RequestFactory().get("/")
+    request.user = person
+    assert disclosures.is_open(request, "my_work.statistics") is False
+    assert disclosures.is_open(request, OPEN_BY_DEFAULT) is True
+
+    assert client.post(reverse(SAVE), {"key": OPEN_BY_DEFAULT, "open": "0"}).status_code == 204
+    assert _rows(person)[OPEN_BY_DEFAULT] is False
+    assert client.post(reverse(SAVE), {"key": "my_work.statistics", "open": "1"}).status_code == 400
+    assert client.post(reverse(RESET)).status_code in (200, 204, 302)
+    assert _rows(person) == {}

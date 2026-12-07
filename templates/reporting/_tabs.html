@@ -1,0 +1,17 @@
+{% comment %}
+The Statistika tab strip. `band` makes it the page's header band (`topband`), as on every
+top-level page; inside Haldus it stays a plain strip under the page head.
+{% endcomment %}
+  <nav class="tabs{% if band %} topband{% endif %}" aria-label="Statistika vaated">
+    {% for tab in tab_links %}
+      {% comment %}
+        The tab carries the whole filter state, not only the period. Changing
+        tab while silently dropping the owner filter would show a different
+        population under an unchanged chip strip. Ülevaade gets the same
+        period in its own words (`views.tab_links`, UX-15).
+      {% endcomment %}
+      <a class="tabs__tab {% if tab.active %}is-active{% endif %}"
+         {% if tab.active %}aria-current="page"{% endif %}
+         href="{{ tab.url }}">{{ tab.label }}</a>
+    {% endfor %}
+  </nav>

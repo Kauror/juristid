@@ -23,10 +23,7 @@ A value that is not the period's whole count reads «≥ N» or «—» with an
 {% with period=stats.period %}
 <div class="page mystats">
   {% include "matters/_my_tabs.html" with my_tab="statistika" %}
-
-  <div class="pagehead">
-    <h1 class="pagehead__title">Minu statistika</h1>
-  </div>
+  <h1 class="visually-hidden">Minu statistika</h1>
 
   <section class="mystats__bar" aria-label="Periood">
     <div class="mystats__kinds">

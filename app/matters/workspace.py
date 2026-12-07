@@ -2678,6 +2678,7 @@ def add_matter_procedural_link(
     kind: Any,
     url: Any,
     label: str = "",
+    automatic: bool = False,
 ) -> WorkspaceResult:
     """`+ Menetluse link` — where the official proceeding on this file lives.
 
@@ -2705,6 +2706,7 @@ def add_matter_procedural_link(
             url=url,
             label=label,
             actor=author,
+            automatic=automatic,
         )
         return result
 

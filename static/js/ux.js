@@ -2948,7 +2948,93 @@
     }
   });
 
+  /* ---- A tooltip that does not wait -------------------------------------
+   * The browser's own `title` shows after about a second, which on a small dot
+   * reads as «this does nothing». An element with `data-instant-tip="text"`
+   * shows that text at once, on pointer hover and on keyboard focus, in one
+   * element appended to <body> so no scroll box or overflow clips it. Escape,
+   * leaving the element, scrolling and an HTMX swap put it away. Nothing else
+   * depends on it: the element carries its own accessible name.
+   *
+   * Delegated on `document`, so elements arriving by an HTMX swap work without
+   * a re-bind. */
+  var instantTip = null;
+  var instantTipOwner = null;
+
+  function hideInstantTip() {
+    if (instantTip && instantTip.parentNode) {
+      instantTip.parentNode.removeChild(instantTip);
+    }
+    instantTip = null;
+    instantTipOwner = null;
+  }
+
+  function showInstantTip(owner) {
+    var text = owner.getAttribute("data-instant-tip");
+    if (!text) {
+      return;
+    }
+    if (instantTipOwner === owner && instantTip) {
+      return;
+    }
+    hideInstantTip();
+    var tip = document.createElement("div");
+    tip.className = "instanttip";
+    tip.setAttribute("role", "tooltip");
+    tip.textContent = text;
+    document.body.appendChild(tip);
+    var box = owner.getBoundingClientRect();
+    var width = tip.offsetWidth;
+    var height = tip.offsetHeight;
+    var left = box.left + box.width / 2 - width / 2;
+    left = Math.max(8, Math.min(left, document.documentElement.clientWidth - width - 8));
+    /* Above the element, or below it when there is no room above. */
+    var top = box.top - height - 8;
+    if (top < 8) {
+      top = box.bottom + 8;
+    }
+    tip.style.left = left + "px";
+    tip.style.top = top + "px";
+    instantTip = tip;
+    instantTipOwner = owner;
+  }
+
+  function instantTipOwnerOf(target) {
+    return target && target.closest ? target.closest("[data-instant-tip]") : null;
+  }
+
+  document.addEventListener("mouseover", function (event) {
+    var owner = instantTipOwnerOf(event.target);
+    if (owner) {
+      showInstantTip(owner);
+    }
+  });
+  document.addEventListener("mouseout", function (event) {
+    var owner = instantTipOwnerOf(event.target);
+    if (owner && !owner.contains(event.relatedTarget)) {
+      hideInstantTip();
+    }
+  });
+  document.addEventListener("focusin", function (event) {
+    var owner = instantTipOwnerOf(event.target);
+    if (owner) {
+      showInstantTip(owner);
+    }
+  });
+  document.addEventListener("focusout", function (event) {
+    if (instantTipOwnerOf(event.target)) {
+      hideInstantTip();
+    }
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") {
+      hideInstantTip();
+    }
+  });
+  window.addEventListener("scroll", hideInstantTip, true);
+
   document.body.addEventListener("htmx:afterSwap", function (event) {
+    hideInstantTip();
     bindAll(event.target);
     focusFirstRefusal(event.target);
   });

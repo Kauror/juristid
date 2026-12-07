@@ -29,8 +29,8 @@ from e2e.conftest import MARTIN, close_disclosure, sign_in
 
 pytestmark = pytest.mark.e2e
 
-#: Minu asjad's own statistics: open by default (app/accounts/disclosures.py).
-STATISTICS = 'details[data-disclosure="my_work.statistics"]'
+#: Minu asjad's Viimased tegevused: open by default (app/accounts/disclosures.py).
+STATISTICS = 'details[data-disclosure="my_work.recent_activity"]'
 
 
 def _statistics(page):
