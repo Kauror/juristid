@@ -28,12 +28,12 @@ DECLARED = {
             "mcp_access_mcpenrolmentlink",
         }
     ),
-    "public_tables": 180,
-    "readable_tables": 167,
+    "public_tables": 181,
+    "readable_tables": 168,
     "readable_views": frozenset({"accounts_user_mcp"}),
     "relations": (
-        168,
-        181,
+        169,
+        182,
     ),  # (readable, total) over relkind r, p, v, m — what the r104 query prints
 }
 
