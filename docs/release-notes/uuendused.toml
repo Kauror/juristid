@@ -7,6 +7,15 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
+# r118 — ChatGPT ühenduse Osakonna juhataja vaated (ADR 0250). Ainult lugemine; andmebaasi muudatusi ei ole.
+# KAVANDATUD kuupäev: nihuta see enne paigaldust tegelikule paigalduspäevale (leht näitab kirjet kohe, kui pilt töötab).
+[[day]]
+date = 2026-12-09
+basis = "deployment"
+changes = [
+  "Osakonna juhataja saab ChatGPT-lt küsida Osakonna lehe «Meeskond» ja «Tehtud» jaotust: samad numbrid, mis on lehel. Teistele neid ei näidata; arvud kolleegi kohta on ülevaade, mitte pingerida.",
+]
+
 # r112 — ChatGPT ühenduse uued lugemistööriistad (ADR 0243): tähtajad, teema registrileiud, uued eelnõud, andmete värskus,
 # arvamuste statistika. Ainult lugemine; andmebaasi muudatusi ega rollimuudatusi ei ole. KAVANDATUD kuupäev: nihuta see
 # enne paigaldust tegelikule paigalduspäevale (leht näitab kirjet kohe, kui pilt töötab).

@@ -411,6 +411,27 @@ class GetOpinionStatisticsArguments(StrictArguments):
     ] = None
 
 
+class GetDepartmentArguments(StrictArguments):
+    section: Annotated[
+        Literal["team", "done"] | None,
+        Field(description="team (Meeskond) or done (Tehtud); leave out for both."),
+    ] = None
+    period: Annotated[
+        Literal["7d", "14d", "30d", "13w", "year"] | None,
+        Field(description="The window for done: 7d (default), 14d, 30d, 13w or year."),
+    ] = None
+    since: Annotated[
+        IsoDate | None, Field(description="Custom window start, YYYY-MM-DD; give with until.")
+    ] = None
+    until: Annotated[
+        IsoDate | None, Field(description="Custom window end, YYYY-MM-DD; give with since.")
+    ] = None
+    kind: Annotated[
+        Literal["all", "opinions", "victories", "closed", "entries"] | None,
+        Field(description="Narrow the rows of done to one kind (the summary stays whole)."),
+    ] = None
+
+
 class GetDataFreshnessArguments(StrictArguments):
     """No arguments: how current the data is is the same question every time."""
 
@@ -503,6 +524,11 @@ class DraftCandidateOutput(_ReaderAnswer):
 class OpinionStatisticsOutput(_ReaderAnswer):
     """Statistika «Arvamused» for a period: the four figures beside the comparison period's, by
     lawyer, month, act type, Valdkond and sender, the long-term trends and the records."""
+
+
+class DepartmentOutput(_ReaderAnswer):
+    """Osakond's Meeskond (a count per colleague, alphabetical, not a ranking) and Tehtud (what the
+    department finished in a window), for the department head only."""
 
 
 class DataFreshnessOutput(_ReaderAnswer):

@@ -71,6 +71,9 @@ Tools:
   Statistika «Arvamused» shows them - sent and received beside the comparison period,
   on-time share, days given, per lawyer / month / act type / Valdkond / sender, trends
   since 2011, records. The page's own figures, not recomputed; not Minu statistika.
+- get_department(section?, period?, since?, until?, kind?): Osakond's head-only
+  sections - the team table (a count per colleague, never a ranking) and what the
+  department finished (Tehtud). Department head only; others get not found.
 - list_matters(responsible?, organisation?, next_action_kind?, open?, record_mode?,
   page?): the register's matters filtered - use it for «what is Marko responsible
   for?» (responsible), «what are we waiting for from the ministry?» (organisation with

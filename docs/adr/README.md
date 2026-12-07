@@ -253,6 +253,7 @@ consequences and reversibility.
 | [0243](0243-the-mcp-read-set-grows-by-five-questions-the-set-could-not-answer.md) | The MCP read set grows by questions it could not answer: `get_upcoming_deadlines` first, then register findings in `get_matter`, draft candidates, data freshness and opinion statistics (read-only; no migration, no role change) | Proposed |
 | [0244](0244-the-nightly-register-watch-adds-menetluse-links-on-an-exact-tahis-match.md) | The nightly register watch adds `Menetluse link`s on an exact tähis match: add-only, removal respected, labelled «lisatud automaatselt», reads stored findings only, off until the owner says (no migration) | Proposed |
 | [0245](0245-get-recent-activity-reads-the-recent-activity-page.md) | `get_recent_activity` reads the «Viimased tegevused» page, not a second feed (read-only; own topics by default, head-only department scope, re-checked with `visible_to`) | Proposed |
+| [0250](0250-get-department-serves-the-heads-osakond-sections.md) | `get_department` serves the department head's Osakond sections (Meeskond and Tehtud from the page's own builder, behind `department.view_management`, never a ranking; read-only; no migration) | Proposed |
 
 **Numbers with no record on this branch.** `tests/test_architecture_decisions.py`
 requires every gap in the numbering to be named here:

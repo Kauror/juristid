@@ -545,6 +545,33 @@ def tool_specs() -> list[ToolSpec]:
             ),
             count=_one,
         ),
+        ToolSpec(
+            name="get_department",
+            title="Osakond, the head's sections",
+            description=(
+                "Osakond's two department-head sections, built by the page's own functions: "
+                "Meeskond (per colleague: open matters, over deadline, due this week, without an "
+                "action, opinion in drafting, matters changed and opinions sent last week and "
+                "this year) and Tehtud (what the department finished in a window: opinions sent, "
+                "matters closed, work victories, entries, with the rows). Only for the "
+                "department head; anyone else gets not found. A count per colleague is "
+                "inventory, not a ranking and not workload. Window: 7d (default), 14d, 30d, 13w, "
+                "year, or since and until. Read-only."
+            ),
+            arguments=schemas.GetDepartmentArguments,
+            output=schemas.DepartmentOutput,
+            invoking="Reading Osakond…",
+            invoked="Read Osakond",
+            read=lambda readers, user, a: readers.department(
+                user,
+                section=a.get("section"),
+                period=a.get("period"),
+                since=a.get("since"),
+                until=a.get("until"),
+                kind=a.get("kind"),
+            ),
+            count=_one,
+        ),
         *_lovable_tool_specs(schemas),
     ]
 

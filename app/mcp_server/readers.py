@@ -4116,6 +4116,34 @@ def _statistics_group(row: Any) -> dict[str, Any]:
     }
 
 
+def department(
+    user: Any,
+    *,
+    section: str | None = None,
+    period: str | None = None,
+    since: str | None = None,
+    until: str | None = None,
+    kind: str | None = None,
+) -> dict[str, Any]:
+    """`get_department`: Osakond's head-only sections (docs/adr/0250).
+
+    The page's own builder, for the callers who hold `department.view_management` (the department
+    head by default); everybody else is answered as for an unknown record, before anything is read.
+    """
+    from app.core.authorization import may_view_department_management
+    from app.mcp_server import department as sections
+
+    _require_reader(user)
+    if not may_view_department_management(user):
+        raise NotFound()
+    try:
+        return sections.answer(
+            user, section=section, period=period, since=since, until=until, kind=kind
+        )
+    except sections.DepartmentError as exc:
+        raise InvalidArgument(str(exc)) from exc
+
+
 __all__ = [
     "CONFIRMED",
     "ESTIMATED",
@@ -4125,6 +4153,7 @@ __all__ = [
     "InvalidArgument",
     "NotFound",
     "ReaderError",
+    "department",
     "fetch_source",
     "list_matters",
     "lovable_observed_changes",
