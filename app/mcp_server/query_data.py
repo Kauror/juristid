@@ -34,7 +34,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
-from django.db import OperationalError, transaction
+from django.db import OperationalError
 from django.db.models import (
     Avg,
     BooleanField,
@@ -53,6 +53,8 @@ from django.db.models import (
 )
 from django.db.models.functions import TruncDate, TruncMonth, TruncYear
 
+from app.mcp_server.db_role import bounded_statement_timeout
+
 query_log = logging.getLogger("app.mcp_server.queries")
 
 MAX_FILTERS = 8
@@ -62,6 +64,8 @@ MAX_GROUPS = 100
 DEFAULT_GROUPS = 50
 MAX_TEXT_VALUE = 200
 MAX_IN_VALUES = 50
+#: A query is cut off after this long (`bounded_statement_timeout`), tighter than the role's 60 s.
+STATEMENT_TIMEOUT_MS = 8000
 
 #: The operators each field kind accepts.
 OPERATORS: dict[str, tuple[str, ...]] = {
@@ -635,7 +639,7 @@ def run(user: Any, spec: Mapping[str, Any]) -> dict[str, Any]:
 
     started_db = time.monotonic()
     try:
-        with transaction.atomic():
+        with bounded_statement_timeout(STATEMENT_TIMEOUT_MS):
             matching = queryset.values("pk").distinct().count()
             if groups:
                 keys = {f"g{index}": _group_expression(g) for index, g in enumerate(groups)}

@@ -341,3 +341,36 @@ def test_a_group_key_never_comes_from_a_matter_the_caller_cannot_see(specialist)
         assert answer["rows"] == [] and answer["matching_records"] == 0, group
     seen = engine.run(AnonymousUser(), {"entity": "matters"})
     assert seen["rows"] == [{"count": 0}]
+
+
+def test_a_slow_query_is_cut_off_and_the_bound_does_not_outlive_the_block():
+    from django.db import OperationalError, connection
+
+    from app.mcp_server.db_role import bounded_statement_timeout
+
+    def current():
+        with connection.cursor() as cursor:
+            cursor.execute("SHOW statement_timeout")
+            return cursor.fetchone()[0]
+
+    before = current()
+    with bounded_statement_timeout(50):
+        assert current() == "50ms"
+    assert current() == before
+
+    with pytest.raises(OperationalError), bounded_statement_timeout(50):
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_sleep(2)")
+
+
+def test_a_cut_off_query_is_refused_with_a_hint(specialist, monkeypatch):
+    from django.db import OperationalError
+
+    from app.mcp_server import query_data as engine
+
+    def cut_off(*args, **kwargs):
+        raise OperationalError("canceling statement due to statement timeout")
+
+    monkeypatch.setattr(engine, "_aggregate", cut_off)
+    with pytest.raises(InvalidArgument, match="too long"):
+        readers.query_data(specialist, entity="matters", group_by=["owner"])
