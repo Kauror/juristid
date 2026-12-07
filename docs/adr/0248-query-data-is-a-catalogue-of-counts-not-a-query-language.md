@@ -36,9 +36,10 @@ only on a field marked as a quantity (today: an engagement's response count).
 * **Aggregates only.** The answer is group values and numbers; it holds no titles, notes or document text. A
   text field can be filtered by a word (`contains`, two characters or more) but is not returned, and `title` cannot
   be grouped. For rows use `search_everything`, `list_matters` or `get_matter`.
-* **Bounded.** At most 8 filters, 2 group-by fields, 4 metrics, 50 values in an `in`, 100 groups, and an 8-second
-  database statement timeout (`SET LOCAL statement_timeout` inside the call's transaction). A timed-out query is
-  refused with a hint to narrow it. The transport's read budget and call timeout still apply.
+* **Bounded.** At most 8 filters, 2 group-by fields, 4 metrics, 50 values in an `in`, 100 groups. The time a query may
+  take is bounded by the `mcp` database role's own `statement_timeout` (60 s, set on the role's connections) and
+  the transport's call timeout; no SQL is spoken from this module (the guard `test_no_raw_sql_outside_the_database_role_modules`).
+  A cancelled query is refused with a hint to narrow it. The transport's read budget still applies.
 * **Logged.** Every call writes one structured line to the `app.mcp_server.queries` logger (user id, entity, the
   filters with their values, grouping, metrics, matching records, groups returned, database and total time). The
   transport already logs the tool call itself (`app.mcp_server.calls`). No new table, so no migration; the line

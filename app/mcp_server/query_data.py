@@ -13,8 +13,8 @@ Four rules keep it from being a second way into the data:
   count can never include a record `get_matter` would refuse the caller.
 * **Aggregates only.** The tool returns numbers by group; it returns no record text, no titles,
   no notes. A row-level question goes to `list_matters`, `search_everything` or `get_matter`.
-* **Bounded.** At most 8 filters, 2 group-by fields, 4 metrics and 100 groups, under a database
-  statement timeout; a query that is too expensive is refused with a hint, not left running.
+* **Bounded.** At most 8 filters, 2 group-by fields, 4 metrics and 100 groups, and the
+  `mcp` role's own statement timeout; a query that is too expensive is refused with a hint.
 * **Logged.** Every call writes one line to the ``app.mcp_server.queries`` logger: who, which
   entity, the filters, the grouping, how many groups, how long. (The transport already logs the
   tool call itself, `app.mcp_server.calls`.)
@@ -34,7 +34,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
-from django.db import OperationalError, connection, transaction
+from django.db import OperationalError, transaction
 from django.db.models import (
     Avg,
     BooleanField,
@@ -60,7 +60,6 @@ MAX_GROUP_BY = 2
 MAX_METRICS = 4
 MAX_GROUPS = 100
 DEFAULT_GROUPS = 50
-STATEMENT_TIMEOUT_MS = 8000
 MAX_TEXT_VALUE = 200
 MAX_IN_VALUES = 50
 
@@ -637,8 +636,6 @@ def run(user: Any, spec: Mapping[str, Any]) -> dict[str, Any]:
     started_db = time.monotonic()
     try:
         with transaction.atomic():
-            with connection.cursor() as cursor:
-                cursor.execute(f"SET LOCAL statement_timeout = {int(STATEMENT_TIMEOUT_MS)}")
             matching = queryset.values("pk").distinct().count()
             if groups:
                 keys = {f"g{index}": _group_expression(g) for index, g in enumerate(groups)}
