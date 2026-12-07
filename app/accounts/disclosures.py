@@ -67,7 +67,6 @@ DISCLOSURES: dict[str, Disclosure] = {
         Disclosure("department.upcoming.rest_month", False, "Osakond · Eesolev · Ülejäänud kuu"),
         Disclosure("department.upcoming.far", False, "Osakond · Eesolev · Kaugemal"),
         # Minu asjad.
-        Disclosure("my_work.statistics", True, "Minu asjad · Minu statistika"),
         Disclosure("my_work.recent_activity", True, "Minu asjad · Viimased tegevused"),
         # Teavitused: the history below the inbox, closed until the reader opens it.
         Disclosure("notifications.history", False, "Teavitused · Varasemad"),

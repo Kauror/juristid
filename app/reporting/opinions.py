@@ -110,6 +110,10 @@ class MatterFacts:
     #: The owner's full name now (or the former owner's recorded name): what an
     #: older name-based link is matched against, never what is counted.
     owner_name: str = ""
+    #: Whether the owner is somebody who still works here: an account that is
+    #: switched on. A former owner's name and a Teema with no owner are not.
+    #: Hand-built facts read as active, which keeps them in name order.
+    owner_active: bool = True
 
     @property
     def person(self) -> str:
@@ -276,6 +280,7 @@ def matter_facts(user: Any, only: Any = None) -> dict[Any, MatterFacts]:
             "owner_id",
             "owner__display_name",
             "owner__upn",
+            "owner__is_active",
         )
     )
     owner_labels = _owner_labels(matters)
@@ -315,6 +320,7 @@ def matter_facts(user: Any, only: Any = None) -> dict[Any, MatterFacts]:
             senders=tuple(sorted(senders.get(m.pk, []))),
             owner_id=m.owner_id,
             owner_key=_owner_key(m.owner_id, m.former_owner_name),
+            owner_active=bool(m.owner is not None and m.owner.is_active),
             owner_name=(
                 (m.owner.display_name or m.owner.upn)
                 if m.owner is not None
@@ -325,9 +331,34 @@ def matter_facts(user: Any, only: Any = None) -> dict[Any, MatterFacts]:
 
 
 def owner_choices(matters: Any) -> list[tuple[str, str]]:
-    """Every person a per-lawyer figure can count for, as ``(key, label)`` by label."""
-    found = {m.owner_key: m.owner for m in matters}
-    return sorted(found.items(), key=lambda item: (item[1].casefold(), item[0]))
+    """Every person a per-lawyer figure can count for, as ``(key, label)``.
+
+    People who still work here come first and the rest after them — a former
+    owner's name, then «Määramata» — each group by label (owner, 2026-12-07).
+    """
+    found: dict[str, tuple[str, bool]] = {}
+    for m in matters:
+        found[m.owner_key] = (m.owner, m.owner_active)
+
+    def rank(key: str, active: bool) -> int:
+        return 0 if active else (2 if key == NO_OWNER_KEY else 1)
+
+    return [
+        (key, label)
+        for key, (label, active) in sorted(
+            found.items(),
+            key=lambda item: (
+                rank(item[0], item[1][1]),
+                item[1][0].casefold(),
+                item[0],
+            ),
+        )
+    ]
+
+
+def former_owner_keys(matters: Any) -> frozenset[str]:
+    """The owner keys of people who no longer work here, for the Statistika picker."""
+    return frozenset(m.owner_key for m in matters if not m.owner_active)
 
 
 def _absent_key_label(value: str) -> str:

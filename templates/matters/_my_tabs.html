@@ -1,9 +1,12 @@
 {% comment %}
 The personal pages' tab row: Minu asjad · Minu tähtajad · Minu jõustumised ·
-Minu statistika. `my_tab` names the active one ("asjad", "tahtajad",
+Minu statistika. The row is the page's header band (`topband`), directly under
+the main bar and identical on all four pages so it never jumps when a tab is
+chosen; the pages carry no big heading of their own — the active tab says where
+the reader is. `my_tab` names the active one ("asjad", "tahtajad",
 "joustumised", "statistika"); it carries `aria-current="page"`.
 {% endcomment %}
-<nav class="tabs mytabs" aria-label="Minu lehed">
+<nav class="tabs topband" aria-label="Minu lehed">
   <a class="tabs__tab{% if my_tab == 'asjad' %} is-active{% endif %}" href="{% url 'matters:my_work' %}"{% if my_tab == 'asjad' %} aria-current="page"{% endif %}>Minu asjad</a>
   <a class="tabs__tab{% if my_tab == 'tahtajad' %} is-active{% endif %}" href="{% url 'matters:my_deadlines' %}"{% if my_tab == 'tahtajad' %} aria-current="page"{% endif %}>Minu tähtajad</a>
   <a class="tabs__tab{% if my_tab == 'joustumised' %} is-active{% endif %}" href="{% url 'matters:my_effective_dates' %}"{% if my_tab == 'joustumised' %} aria-current="page"{% endif %}>Minu jõustumised</a>

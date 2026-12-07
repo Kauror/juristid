@@ -21,7 +21,7 @@ pytestmark = pytest.mark.django_db
 
 SAVE = "accounts:save_disclosure"
 RESET = "accounts:reset_disclosures"
-OPEN_BY_DEFAULT = "my_work.statistics"
+OPEN_BY_DEFAULT = "my_work.recent_activity"
 CLOSED_BY_DEFAULT = "document.data"
 
 
@@ -47,7 +47,7 @@ def test_a_choice_is_saved_for_the_sender_and_the_last_write_wins(client):
     assert _rows(person) == {OPEN_BY_DEFAULT: True}
 
 
-@pytest.mark.parametrize("key", ["", "accordion-3", "matter.1234", "my_work.statistics "])
+@pytest.mark.parametrize("key", ["", "accordion-3", "matter.1234", "my_work.recent_activity "])
 def test_an_unregistered_key_is_a_400_and_writes_nothing(client, key):
     person = _signed_in(client)
     assert client.post(reverse(SAVE), {"key": key, "open": "1"}).status_code == 400

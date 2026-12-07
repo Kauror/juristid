@@ -513,24 +513,34 @@ def test_the_activity_foldout_starts_open_on_a_colleagues_desk_too(
     assert "open" in _foldout_tag(body, "Viimased tegevused")
 
 
-def test_minu_statistika_starts_open(client, specialist):
-    """The reversal. It was collapsed in one's own view on the reasoning that a
-    person already knows their own numbers; what a person knows is roughly, and
-    the block was being opened every morning to find out exactly."""
+def test_minu_statistika_is_always_open_and_its_heading_is_the_way_to_the_page(
+    client, specialist
+):
+    """No foldout any more (owner, 2026-12-07): the block is always drawn and its
+    heading is a link to Minu statistika. The explanatory note and the three
+    links under the figures are gone."""
     client.force_login(specialist)
     body = client.get(reverse("matters:my_work")).content.decode()
 
-    assert "open" in _foldout_tag(body, "Minu statistika")
+    assert 'class="foldout__label">Minu statistika<' not in body
+    assert (
+        f'<a href="{reverse("matters:my_statistics")}">Minu statistika</a>' in body
+    )
+    assert 'class="pw-stats"' in body
+    assert "Saatja järgi loeb" not in body
+    assert "Kõik minu statistika" not in body
 
 
-def test_the_statistics_foldout_stays_open_on_a_colleagues_desk(
+def test_the_statistics_block_on_a_colleagues_desk_is_a_plain_heading(
     client, specialist, department_head
 ):
-    """The half that was already open is untouched by the reversal."""
+    """Minu statistika shows nobody's figures but the signed-in person's, so a
+    colleague's desk must not link to it."""
     client.force_login(department_head)
     body = client.get(_person_url(specialist)).content.decode()
 
-    assert "open" in _foldout_tag(body, "Statistika")
+    assert 'class="pw-stats"' in body
+    assert reverse("matters:my_statistics") not in body.split('id="pw-stats-title"', 1)[1][:200]
 
 
 def test_opening_the_two_foldouts_changed_nothing_inside_them(client, specialist, today):
@@ -550,7 +560,7 @@ def test_opening_the_two_foldouts_changed_nothing_inside_them(client, specialist
     body = client.get(reverse("matters:my_work")).content.decode()
 
     assert 'class="foldout__label">Viimased tegevused<' in body
-    assert 'class="foldout__label">Minu statistika<' in body
+    assert 'id="pw-stats-title"' in body
     assert 'class="pw-stats"' in body
 
 

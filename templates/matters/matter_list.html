@@ -17,9 +17,10 @@ localStorage (Stage-2E.1 brief 12).
 
 {% block content %}
 <div class="page">
-  <div class="pagehead">
-    <h1 class="pagehead__title">Teemad</h1>
-    <span class="pagehead__context">{{ total|counted:"teema,teemat" }}</span>
+  {# The header band, as on every top-level page; Teemad has no sub-menu, so the band carries its title. #}
+  <div class="topband">
+    <h1 class="topband__title">Teemad</h1>
+    <span class="topband__context">{{ total|counted:"teema,teemat" }}</span>
   </div>
 
   {% comment %}

@@ -308,7 +308,6 @@ DISCLOSURE_RESET_PATH = "/konto/plokid/taasta/"
 #: `app.accounts.disclosures.DISCLOSURES` and to `templates/matters/my_work.html`.
 LANDING_DISCLOSURE_DEFAULTS: dict[str, bool] = {
     "my_work.recent_activity": True,
-    "my_work.statistics": True,
 }
 
 

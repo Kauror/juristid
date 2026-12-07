@@ -49,7 +49,6 @@ def test_statistika_has_four_tabs_right_under_the_heading(client, specialist, ro
 
     assert _tab_labels(body) == ["Ülevaade", "Seis", "Teemad", "Tegevus"]
     tabs = body.index('aria-label="Statistika vaated"')
-    assert body.index('class="pagehead__title"') < tabs
     if 'class="filters"' in body:
         assert tabs < body.index('class="filters"')
 

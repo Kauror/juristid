@@ -99,17 +99,17 @@ def test_a_personal_note_autosave_cannot_touch_a_colleagues_note(client, two_peo
 
 def test_a_remembered_block_is_the_senders_own(client, two_people):
     a, b, _ = two_people
-    DisclosurePreference.objects.create(user=a, key="my_work.statistics", is_open=False)
+    DisclosurePreference.objects.create(user=a, key="my_work.recent_activity", is_open=False)
     client.force_login(b)
 
     assert (
         client.post(
-            reverse("accounts:save_disclosure"), {"key": "my_work.statistics", "open": "1"}
+            reverse("accounts:save_disclosure"), {"key": "my_work.recent_activity", "open": "1"}
         ).status_code
         == 204
     )
-    assert DisclosurePreference.objects.get(user=a, key="my_work.statistics").is_open is False
-    assert DisclosurePreference.objects.get(user=b, key="my_work.statistics").is_open is True
+    assert DisclosurePreference.objects.get(user=a, key="my_work.recent_activity").is_open is False
+    assert DisclosurePreference.objects.get(user=b, key="my_work.recent_activity").is_open is True
 
     # No person parameter is read, and an unregistered key writes nothing.
     before = DisclosurePreference.objects.count()
