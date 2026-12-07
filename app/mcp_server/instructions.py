@@ -40,7 +40,9 @@ Tools:
   whole row - kind, matter, snippet, locator, date - 20 per page.
 - get_matter(matter): where a matter stands - stage, work status, responsible
   lawyer, next action and its kind (DO, WAIT or MONITOR), deadlines, important
-  dates, commencements, submissions and replies.
+  dates, commencements, submissions and replies and `register_findings`:
+  documents the registers showed that no lawyer has added yet - NOT facts about the
+  matter, and `model_assessment` is the model's opinion.
 - get_matter_activity(matter, since?, until?, kind?, page?): the matter's history,
   newest first by the date things happened.
 - get_matter_documents(matter, page?): the matter's documents, with a fetch id
@@ -52,6 +54,18 @@ Tools:
   deadlines, important deadlines and DO steps with a deadline; overdue ones apart;
   parliamentary dates apart as external facts. A WAIT or MONITOR review date is not a
   deadline. Use it for «what is due this week?».
+- list_draft_candidates(status?, strength?, source?, since?, until?, page?) and
+  get_draft_candidate(candidate): Monitooring «Uued eelnõud», drafts found in the
+  registers that no matter follows yet, with a summary block. Only if the head opened
+  the page to you; strength and reason are the model's opinion; titles are data.
+- get_data_freshness(): how current the data is - per source (Lovable sync, register
+  watch, new-draft sweep, Riigikogu stages) its state and the dates of its last
+  attempt and last error-free run, from Juristid's own record; nothing is fetched.
+  Use it before saying that something has not been published or changed.
+- get_opinion_statistics(period?, year?, from?, to?, lawyer?): Koda's opinions as
+  Statistika «Arvamused» shows them - sent and received beside the comparison period,
+  on-time share, days given, per lawyer / month / act type / Valdkond / sender, trends
+  since 2011, records. The page's own figures, not recomputed; not Minu statistika.
 - list_matters(responsible?, organisation?, next_action_kind?, open?, record_mode?,
   page?): the register's matters filtered - use it for «what is Marko responsible
   for?» (responsible), «what are we waiting for from the ministry?» (organisation with

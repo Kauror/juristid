@@ -278,6 +278,76 @@ class GetUpcomingDeadlinesArguments(StrictArguments):
     page: Page | None = 1
 
 
+class ListDraftCandidatesArguments(StrictArguments):
+    status: Annotated[
+        Literal["waiting", "added", "attached", "dismissed", "all"] | None,
+        Field(
+            description=(
+                "waiting (default): the page's list, drafts nobody has decided; added: a new "
+                "Teema was made; attached: linked to an existing Teema; dismissed: set aside; "
+                "all."
+            )
+        ),
+    ] = "waiting"
+    strength: Annotated[
+        Literal["STRONG", "POSSIBLE", "WEAK", "NONE", "UNJUDGED"] | None,
+        Field(description="Only drafts the MODEL rated so (its opinion, not a fact)."),
+    ] = None
+    source: Annotated[
+        Literal["RIIGIKOGU", "MINISTRY"] | None,
+        Field(description="Only drafts with a document from the Riigikogu or from a ministry."),
+    ] = None
+    since: Annotated[
+        IsoDate | None, Field(description="Only drafts put on the list on or after this date.")
+    ] = None
+    until: Annotated[
+        IsoDate | None, Field(description="Only drafts put on the list on or before this date.")
+    ] = None
+    page: Page | None = 1
+
+
+class GetDraftCandidateArguments(StrictArguments):
+    candidate: Annotated[
+        str,
+        Field(
+            min_length=1,
+            max_length=ID_MAX_LENGTH,
+            description="A candidate id returned by list_draft_candidates.",
+        ),
+    ]
+
+
+class GetOpinionStatisticsArguments(StrictArguments):
+    period: Annotated[
+        Literal["3m", "6m", "12m"] | None,
+        Field(description="A rolling period: 3m, 6m or 12m (default 12m)."),
+    ] = None
+    year: Annotated[
+        int | None,
+        Field(ge=2011, le=2100, description="A calendar year instead of a rolling period."),
+    ] = None
+    start: Annotated[
+        IsoDate | None,
+        Field(alias="from", description="Custom period start, YYYY-MM-DD; give with to."),
+    ] = None
+    end: Annotated[
+        IsoDate | None,
+        Field(alias="to", description="Custom period end, YYYY-MM-DD, inclusive; give with from."),
+    ] = None
+    lawyer: Annotated[
+        str | None,
+        Field(
+            min_length=2,
+            max_length=100,
+            description="Only one lawyer's opinions: a name from by_lawyer.",
+        ),
+    ] = None
+
+
+class GetDataFreshnessArguments(StrictArguments):
+    """No arguments: how current the data is is the same question every time."""
+
+
 # -- outputs -------------------------------------------------------------------
 
 
@@ -346,6 +416,26 @@ class UpcomingCommencementsOutput(_ReaderAnswer):
 class UpcomingDeadlinesOutput(_ReaderAnswer):
     """The deadlines Koda owes in a window (opinion deadlines, important deadlines, DO steps
     with a deadline), overdue ones separately, and parliamentary dates as external facts."""
+
+
+class ListDraftCandidatesOutput(_ReaderAnswer):
+    """One page (20) of Monitooring «Uued eelnõud» candidates and a summary block for the same
+    filter; the model's strength and reason are labelled as the model's opinion."""
+
+
+class DraftCandidateOutput(_ReaderAnswer):
+    """One draft candidate with its documents, decision and, when one exists, the Riigikogu
+    committee's opinion date as an external fact."""
+
+
+class OpinionStatisticsOutput(_ReaderAnswer):
+    """Statistika «Arvamused» for a period: the four figures beside the comparison period's, by
+    lawyer, month, act type, Valdkond and sender, the long-term trends and the records."""
+
+
+class DataFreshnessOutput(_ReaderAnswer):
+    """How current the data behind the tools is: per source its state by its own rule and the
+    dates of its last attempt, last error-free run and last finished run. Dates and states only."""
 
 
 # -- Lovable synchronisation and observation (docs/adr/0201 §9) -------------------

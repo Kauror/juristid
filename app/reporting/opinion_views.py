@@ -103,19 +103,23 @@ class Loaded:
 
 
 def _load(request: HttpRequest) -> Loaded:
+    return _load_for(request.user, request.GET)
+
+
+def _load_for(user: Any, params: Any) -> Loaded:
     """The reader's facts, narrowed to one person — by owner key, never by first name."""
-    known = opinions.matter_facts(request.user)
+    known = opinions.matter_facts(user)
     owners = opinions.owner_choices(known.values())
     jurist, label, notice = opinions.resolve_jurist(
-        str(request.GET.get("jurist", "") or ""), known.values()
+        str(params.get("jurist", "") or ""), known.values()
     )
     if jurist:
         known = {key: matter for key, matter in known.items() if matter.owner_key == jurist}
-    facts = opinions.opinion_facts(request.user, known)
+    facts = opinions.opinion_facts(user, known)
     return Loaded(
         facts=facts,
         known=known,
-        deadlines=opinions.matter_deadlines(request.user, known),
+        deadlines=opinions.matter_deadlines(user, known),
         owners=owners,
         jurist=jurist,
         jurist_label=label,
@@ -169,12 +173,20 @@ class Figures:
 
 def figures(request: HttpRequest) -> Figures:
     """The page's results for this request: the reader's Teemad, the URL's period and lawyer."""
+    return figures_for(request.user, request.GET)
+
+
+def figures_for(user: Any, params: Any) -> Figures:
+    """The same results for a reader and the page's own URL parameters (the MCP tool, ADR 0243 §6).
+
+    Nothing here counts anything the page does not: the page and the tool read one function.
+    """
     today = timezone.localdate()
-    period = stats.parse_period(request.GET, today)
-    loaded = _load(request)
+    period = stats.parse_period(params, today)
+    loaded = _load_for(user, params)
     facts, known, deadlines = loaded.facts, loaded.known, loaded.deadlines
     matters = list(known.values())
-    trend_key = str(request.GET.get("trend", "") or "")
+    trend_key = str(params.get("trend", "") or "")
     trend_key = trend_key if trend_key in TREND_SPANS else DEFAULT_TREND
     last_year = today.year
     first_year = {
@@ -184,7 +196,7 @@ def figures(request: HttpRequest) -> Figures:
     }[trend_key]
     bars, bar_owners = stats.monthly(facts, period)
     found = stats.trends(facts, matters, deadlines, first=first_year, last=last_year, today=today)
-    declined = opinions.declined_facts(request.user, known)
+    declined = opinions.declined_facts(user, known)
     return Figures(
         today=today,
         period=period,

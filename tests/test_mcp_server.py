@@ -41,6 +41,10 @@ TOOL_NAMES = {
     "get_lovable_sync_readiness",
     # Deliberately (docs/adr/0243): «what is due this week?» had no tool.
     "get_upcoming_deadlines",
+    "list_draft_candidates",
+    "get_draft_candidate",
+    "get_data_freshness",
+    "get_opinion_statistics",
 }
 
 
@@ -122,10 +126,10 @@ def _tools(fakes) -> list[dict[str, Any]]:
     return tools
 
 
-def test_exactly_the_fourteen_read_only_tools_are_listed(fakes):
+def test_exactly_the_eighteen_read_only_tools_are_listed(fakes):
     tools = _tools(fakes)
     assert {tool["name"] for tool in tools} == TOOL_NAMES
-    assert len(tools) == 14
+    assert len(tools) == 18
     for tool in tools:
         annotations = tool["annotations"]
         assert annotations["readOnlyHint"] is True, tool["name"]
@@ -172,6 +176,10 @@ def test_every_input_schema_is_strict_and_names_no_identity(fakes):
             "page",
         },
         "get_lovable_sync_readiness": set(),
+        "list_draft_candidates": {"status", "strength", "source", "since", "until", "page"},
+        "get_draft_candidate": {"candidate"},
+        "get_data_freshness": set(),
+        "get_opinion_statistics": {"period", "year", "from", "to", "lawyer"},
         "get_upcoming_deadlines": {
             "from",
             "to",
@@ -319,6 +327,35 @@ def test_fetch_returns_the_company_knowledge_shape_twice(fakes):
                 "include_test_data": False,
                 "page": 1,
             },
+        ),
+        (
+            "list_draft_candidates",
+            {"strength": "STRONG", "source": "RIIGIKOGU", "since": "2026-12-01"},
+            "draft_candidates",
+            (),
+            {
+                "status": "waiting",
+                "strength": "STRONG",
+                "source": "RIIGIKOGU",
+                "since": "2026-12-01",
+                "until": None,
+                "page": 1,
+            },
+        ),
+        (
+            "get_draft_candidate",
+            {"candidate": "5b0b8a4e-6a55-4f0e-9d7b-1f3c1ad0f001"},
+            "draft_candidate",
+            ("5b0b8a4e-6a55-4f0e-9d7b-1f3c1ad0f001",),
+            {},
+        ),
+        ("get_data_freshness", {}, "data_freshness", (), {}),
+        (
+            "get_opinion_statistics",
+            {"period": "6m", "lawyer": "Marko"},
+            "opinion_statistics",
+            (),
+            {"period": "6m", "year": None, "start": None, "end": None, "lawyer": "Marko"},
         ),
         (
             "list_matters",

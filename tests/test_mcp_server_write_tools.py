@@ -53,7 +53,13 @@ LOVABLE_TOOL_NAMES = {
 }
 
 #: Read tools added after Phase 1 (docs/adr/0243): listed writes on or off, and not in the digest.
-LATER_TOOL_NAMES = {"get_upcoming_deadlines"}
+LATER_TOOL_NAMES = {
+    "get_upcoming_deadlines",
+    "list_draft_candidates",
+    "get_draft_candidate",
+    "get_data_freshness",
+    "get_opinion_statistics",
+}
 
 #: sha256 of the eight read tools' `tools/list` entries (sorted by name, canonical
 #: JSON) as Phase 1 published them (f01af05a). Writes on or off, they must not move:
