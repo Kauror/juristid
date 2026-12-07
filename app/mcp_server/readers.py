@@ -4459,6 +4459,45 @@ def _statistics_group(row: Any) -> dict[str, Any]:
     }
 
 
+#: The Statistika metrics, by name (docs/adr/0249).
+def metric(
+    user: Any,
+    *,
+    metric: str | None = None,
+    period: str | None = None,
+    record_mode: str | None = None,
+    origin: str | None = None,
+    track: str | None = None,
+    stage: str | None = None,
+    valdkond: str | None = None,
+) -> dict[str, Any]:
+    """`get_metric`: one Statistika figure, or the list of them when none is named.
+
+    The figure is `app.reporting.services.compute` for the page's own `ReportingContext`; nothing
+    is counted here. A reader the page withholds the metric from gets NotFound, like every
+    other tool.
+    """
+    from app.mcp_server import metrics
+
+    _require_reader(user)
+    if not metric:
+        return metrics.catalogue()
+    filters = metrics.Filters(
+        period=period or "current",
+        record_mode=record_mode or "",
+        origin=origin or "",
+        track=track or "",
+        stage=stage or "",
+        valdkond=valdkond or "",
+    )
+    try:
+        return metrics.answer(user, metric, filters)
+    except metrics.MetricError as exc:
+        raise InvalidArgument(str(exc)) from exc
+    except LookupError as exc:
+        raise NotFound() from exc
+
+
 __all__ = [
     "CONFIRMED",
     "ESTIMATED",
@@ -4478,6 +4517,7 @@ __all__ = [
     "matter_activity",
     "matter_documents",
     "matter_snapshot",
+    "metric",
     "resolve_matter",
     "search_records",
     "search_results",

@@ -105,6 +105,7 @@ LATER_TOOL_NAMES = frozenset(
         "get_recent_activity",
         "search_everything",
         "query_data",
+        "get_metric",
     }
 )
 #: Every tool the server lists with writes off.

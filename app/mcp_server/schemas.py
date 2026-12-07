@@ -558,6 +558,44 @@ class GetOpinionStatisticsArguments(StrictArguments):
     ] = None
 
 
+class GetMetricArguments(StrictArguments):
+    metric: Annotated[
+        str | None,
+        Field(
+            min_length=3,
+            max_length=80,
+            description="A metric key such as MATTERS_BY_OWNER; leave out to list the metrics.",
+        ),
+    ] = None
+    period: Annotated[
+        str | None,
+        Field(
+            max_length=9,
+            description=(
+                "current (default), previous, last5, all, a year such as 2025 or a range "
+                "such as 2023-2025."
+            ),
+        ),
+    ] = None
+    record_mode: Annotated[
+        Literal["FULL", "ARCHIVE"] | None,
+        Field(description="Only full records or only archive records."),
+    ] = None
+    origin: Annotated[
+        Literal["NATIVE", "LEGACY_IMPORT", "LEGACY_ONENOTE", "PROMOTED_LEGACY", "OTHER"] | None,
+        Field(description="Only records of this origin."),
+    ] = None
+    track: Annotated[
+        str | None, Field(max_length=40, description="Only this procedure track (as the page).")
+    ] = None
+    stage: Annotated[
+        str | None, Field(max_length=80, description="Only this stage key (as the page).")
+    ] = None
+    valdkond: Annotated[
+        str | None, Field(max_length=80, description="Only this Valdkond key (as the page).")
+    ] = None
+
+
 class GetDataFreshnessArguments(StrictArguments):
     """No arguments: how current the data is is the same question every time."""
 
@@ -659,6 +697,11 @@ class DraftCandidateOutput(_ReaderAnswer):
 class OpinionStatisticsOutput(_ReaderAnswer):
     """Statistika «Arvamused» for a period: the four figures beside the comparison period's, by
     lawyer, month, act type, Valdkond and sender, the long-term trends and the records."""
+
+
+class MetricOutput(_ReaderAnswer):
+    """One Statistika figure with its status, population, coverage and breakdown, or, with no
+    metric named, the list of metrics with what each counts and over which clock."""
 
 
 class DataFreshnessOutput(_ReaderAnswer):

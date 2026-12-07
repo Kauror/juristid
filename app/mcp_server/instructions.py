@@ -79,6 +79,9 @@ Tools:
   Statistika «Arvamused» shows them - sent and received beside the comparison period,
   on-time share, days given, per lawyer / month / act type / Valdkond / sender, trends
   since 2011, records. The page's own figures, not recomputed; not Minu statistika.
+- get_metric(metric?, period?, record_mode?, origin?, track?, stage?, valdkond?): one
+  Statistika figure by key, the page's own number with its status, coverage and
+  breakdown; no metric lists them all. Use it before computing a total yourself.
 - list_matters(responsible?, organisation?, next_action_kind?, open?, record_mode?,
   page?): the register's matters filtered - use it for «what is Marko responsible
   for?» (responsible), «what are we waiting for from the ministry?» (organisation with

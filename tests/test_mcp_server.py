@@ -51,6 +51,8 @@ TOOL_NAMES = {
     "search_everything",
     # Deliberately (docs/adr/0248): counts and groupings over a fixed catalogue.
     "query_data",
+    # Deliberately (docs/adr/0249): one Statistika figure by key, from the page's own selectors.
+    "get_metric",
 }
 
 
@@ -195,6 +197,14 @@ def test_every_input_schema_is_strict_and_names_no_identity(fakes):
             "order_by",
             "limit",
             "include_test_data",
+        "get_metric": {
+            "metric",
+            "period",
+            "record_mode",
+            "origin",
+            "track",
+            "stage",
+            "valdkond",
         },
         "get_recent_activity": {
             "scope",
@@ -397,6 +407,18 @@ def test_fetch_returns_the_company_knowledge_shape_twice(fakes):
                 "order_by": None,
                 "limit": 50,
                 "include_test_data": False,
+            "get_metric",
+            {"metric": "MATTERS_TOTAL", "period": "2025"},
+            "metric",
+            (),
+            {
+                "metric": "MATTERS_TOTAL",
+                "period": "2025",
+                "record_mode": None,
+                "origin": None,
+                "track": None,
+                "stage": None,
+                "valdkond": None,
             },
         ),
         (
