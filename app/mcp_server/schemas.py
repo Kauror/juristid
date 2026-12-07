@@ -232,6 +232,52 @@ class GetUpcomingCommencementsArguments(StrictArguments):
     page: Page | None = 1
 
 
+class GetUpcomingDeadlinesArguments(StrictArguments):
+    start: Annotated[
+        IsoDate | None,
+        Field(
+            alias="from",
+            description="Window start, YYYY-MM-DD. Default: today.",
+        ),
+    ] = None
+    end: Annotated[
+        IsoDate | None,
+        Field(
+            alias="to",
+            description=(
+                "Window end, YYYY-MM-DD, inclusive. Default: the end of the start's calendar "
+                "week (Sunday) when the start is omitted, else 6 days after the start; "
+                "at most 400 days."
+            ),
+        ),
+    ] = None
+    responsible: Annotated[
+        str | None,
+        Field(
+            min_length=2,
+            max_length=100,
+            description=(
+                "Only deadlines of matters this person is responsible for (Vastutaja): their "
+                "name or part of it, at least 2 characters."
+            ),
+        ),
+    ] = None
+    include_overdue: Annotated[
+        bool,
+        Field(
+            description=(
+                "true (default): also list deadlines already past and still owed, in a "
+                "separate block. false: only the window."
+            )
+        ),
+    ] = True
+    include_test_data: Annotated[
+        bool,
+        Field(description="false (default): real matters only. true also lists TEST matters."),
+    ] = False
+    page: Page | None = 1
+
+
 # -- outputs -------------------------------------------------------------------
 
 
@@ -295,6 +341,11 @@ class ListMattersOutput(_ReaderAnswer):
 
 class UpcomingCommencementsOutput(_ReaderAnswer):
     """What enters into force in the window, and separately the planned or estimated dates."""
+
+
+class UpcomingDeadlinesOutput(_ReaderAnswer):
+    """The deadlines Koda owes in a window (opinion deadlines, important deadlines, DO steps
+    with a deadline), overdue ones separately, and parliamentary dates as external facts."""
 
 
 # -- Lovable synchronisation and observation (docs/adr/0201 §9) -------------------

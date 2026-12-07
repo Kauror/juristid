@@ -1993,6 +1993,202 @@ def upcoming_commencements(
 
 
 # ---------------------------------------------------------------------------
+# upcoming deadlines
+# ---------------------------------------------------------------------------
+
+DEADLINES_PER_PAGE = 25
+MAX_DEADLINE_PAGES = 10
+MAX_DEADLINE_SPAN_DAYS = 400
+#: The overdue block is a pointer to what is late, not a second list to page through.
+OVERDUE_SHOWN = 25
+EXTERNAL_SHOWN = 25
+
+_DEADLINE_KINDS = {
+    "RESPONSE_DEADLINE": ("opinion_deadline", "Arvamuse tähtaeg"),
+    "IMPORTANT_DEADLINE": ("important_deadline", "Oluline tähtaeg"),
+    "NEXT_ACTION": ("action_deadline", "Sammu tähtaeg"),
+}
+
+
+def _deadline_row(item: Any) -> dict[str, Any]:
+    """One work-model deadline as a row: what is owed, by when, how sure, by whom."""
+    from app.matters.work_items import SOURCE_NEXT_ACTION
+
+    kind, label = _DEADLINE_KINDS[item.source_type]
+    if item.is_approximate:
+        certainty = ESTIMATED
+    elif item.source_type == SOURCE_NEXT_ACTION:
+        # A step's own target day is the plan's, not a promise made to anybody.
+        certainty = PLANNED
+    else:
+        certainty = CONFIRMED
+    return {
+        "kind": kind,
+        "kind_label": label,
+        "what": _clip(item.text, SUMMARY_CHARS) or None,
+        "date": _dated(
+            item.when,
+            item.date_precision,
+            certainty,
+            period_end=item.period_end,
+            display=item.display_date,
+        ),
+        "is_overdue": bool(item.is_overdue),
+        "days_late": item.days_late,
+        "responsible": _person(item.responsible),
+        "matter": {
+            **_matter_ref(item.matter),
+            "title": _clip(item.matter.title, TITLE_CHARS),
+        },
+        "url": links.matter_url(item.matter_id),
+    }
+
+
+def upcoming_deadlines(
+    user: Any,
+    *,
+    start: str | None = None,
+    end: str | None = None,
+    responsible: str | None = None,
+    include_overdue: bool = True,
+    include_test_data: bool = False,
+    page: int = 1,
+) -> dict[str, Any]:
+    """`get_upcoming_deadlines`: what Koda owes in a window — «what is due this week?».
+
+    The work model's own answer (`app.matters.work_items.work_items`, read by
+    Minu töö and Ülevaade) narrowed by its own definition of a deadline
+    (`real_deadlines`): a Matter's `Arvamuse tähtaeg` still outstanding, an
+    `Oluline tähtaeg` and a DO step that has a deadline. A WAIT's expected date
+    and a MONITOR's review date are not deadlines and are not here; neither is
+    a consultation round's reply-by date. The window rule is the register's
+    (`WorkItem.in_window`): a day by its day, a period never in a window bounded
+    in days. Every row passed `visible_to` before it was built.
+
+    Default window: today to Sunday of this calendar week. `from` alone gives
+    that day and six more. Parliamentary dates a lawyer took onto a Teema
+    (`RK_*` important dates) are listed apart as **external** facts: they are
+    what the Riigikogu asks or schedules, never Koda's obligation (ADR 0225).
+    """
+    from app.intelligence.enums import PARLIAMENTARY_IMPORTANT_DATE_KINDS, FactStatus
+    from app.intelligence.models import MatterImportantDate
+    from app.matters.work_items import end_of_iso_week, real_deadlines, work_items
+
+    _require_reader(user)
+    number = _page_number(page, maximum=MAX_DEADLINE_PAGES)
+    today = _today()
+    first_day = _parse_iso_date(start, "from") or today
+    last_day = _parse_iso_date(end, "to")
+    if last_day is None:
+        try:
+            last_day = end_of_iso_week(today) if start is None else first_day + timedelta(days=6)
+        except OverflowError:
+            raise InvalidArgument(
+                "from is too late for a default window; give to as well."
+            ) from None
+    if last_day < first_day:
+        raise InvalidArgument("to must not be before from.")
+    if (last_day - first_day).days > MAX_DEADLINE_SPAN_DAYS:
+        raise InvalidArgument(f"The window may span at most {MAX_DEADLINE_SPAN_DAYS} days.")
+    if not isinstance(include_overdue, bool) or not isinstance(include_test_data, bool):
+        raise InvalidArgument("include_overdue and include_test_data must be true or false.")
+    person = _fragment(responsible, "responsible", limit=100)
+    if person is not None and len(person) < MIN_PERSON_FRAGMENT:
+        raise InvalidArgument(f"responsible must be at least {MIN_PERSON_FRAGMENT} characters.")
+
+    filters: dict[str, Any] = {}
+    people_ids: set[Any] | None = None
+    if person is not None:
+        people = _people_named(user, person)
+        filters["responsible"] = {
+            "query": person,
+            "people_matched": [_person(row) for row in people[:MAX_NAME_MATCHES]],
+            "too_many_matches": len(people) > MAX_NAME_MATCHES,
+        }
+        people_ids = {row.pk for row in people[:MAX_NAME_MATCHES]}
+
+    def wanted(item: Any) -> bool:
+        if not include_test_data and item.matter.is_test_data:
+            return False
+        return people_ids is None or (
+            item.responsible is not None and item.responsible.pk in people_ids
+        )
+
+    deadlines = [
+        item
+        for item in real_deadlines(work_items(user, today=today, latest=last_day))
+        if wanted(item)
+    ]
+    in_window = [item for item in deadlines if item.in_window(first_day, last_day)]
+    offset = (number - 1) * DEADLINES_PER_PAGE
+    shown = in_window[offset : offset + DEADLINES_PER_PAGE]
+
+    overdue_rows: list[Any] = []
+    if include_overdue:
+        overdue_rows = [item for item in deadlines if item.is_overdue]
+
+    external_qs = (
+        MatterImportantDate.objects.visible_to(user)
+        .filter(
+            status=FactStatus.ACTIVE,
+            kind__in=sorted(PARLIAMENTARY_IMPORTANT_DATE_KINDS),
+            matter__in=_visible_matters(user).order_by().values("pk"),
+            date_value__gte=first_day,
+            period_end__lte=last_day,
+        )
+        .select_related("matter", "matter__owner")
+        .order_by("date_value", "period_end", "pk")
+    )
+    if not include_test_data:
+        external_qs = external_qs.exclude(matter__data_class="TEST")
+    if people_ids is not None:
+        external_qs = external_qs.filter(matter__owner__in=people_ids)
+    external_total = external_qs.count()
+
+    return {
+        "from": first_day.isoformat(),
+        "to": last_day.isoformat(),
+        "as_of": today.isoformat(),
+        "filters": {
+            **filters,
+            "include_overdue": include_overdue,
+            "include_test_data": include_test_data,
+        },
+        "rule": (
+            "Deadlines Koda owes: an opinion deadline (Arvamuse tähtaeg) not yet answered, an "
+            "important deadline (Oluline tähtaeg) and a DO step with a deadline, listed when "
+            "the whole date lies inside the window. A WAIT or MONITOR review date and a "
+            "consultation's reply-by date are not deadlines and are not listed."
+        ),
+        "page": number,
+        "per_page": DEADLINES_PER_PAGE,
+        "total": len(in_window),
+        "has_more": offset + DEADLINES_PER_PAGE < len(in_window),
+        "deadlines": [_deadline_row(item) for item in shown],
+        "overdue_total": len(overdue_rows) if include_overdue else None,
+        "overdue_note": (
+            "Still owed and already past, oldest first; at most "
+            f"{OVERDUE_SHOWN} are listed. Not limited to the window."
+        ),
+        "overdue": [_deadline_row(item) for item in overdue_rows[:OVERDUE_SHOWN]],
+        "external_total": external_total,
+        "external_note": (
+            "Parliamentary dates a lawyer took onto a Teema. They are what the Riigikogu asks "
+            "or schedules, external facts and never Koda's own deadline."
+        ),
+        "external": [
+            {
+                **_important_date(record, today),
+                "matter": _matter_ref(record.matter),
+                "owner": _person(record.matter.owner),
+                "url": links.matter_url(record.matter_id),
+            }
+            for record in external_qs[:EXTERNAL_SHOWN]
+        ],
+    }
+
+
+# ---------------------------------------------------------------------------
 # fetch
 # ---------------------------------------------------------------------------
 

@@ -307,6 +307,12 @@ real-data flag can no longer start a write-capable reader with only a warning.
 No CI job or local workflow runs the `mcp` role against the owner role. The
 dead helper `app.mcp_access.services.link_for` was removed (no caller anywhere).
 
+## Amendment 2026-12-07 — more read tools
+
+Further read tools are added by ADR 0243, one question at a time, under this record's §2 rule. The first is
+`get_upcoming_deadlines` («what is due this week?»). The eight tools above, and their `tools/list` entries, are
+unchanged.
+
 ## Amendment 2026-11-30 (r104) — a read budget per connection
 
 ### 7. A read budget per connection (J-16, INTB-08)

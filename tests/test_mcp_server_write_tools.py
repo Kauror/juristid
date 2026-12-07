@@ -52,6 +52,9 @@ LOVABLE_TOOL_NAMES = {
     "get_lovable_sync_readiness",
 }
 
+#: Read tools added after Phase 1 (docs/adr/0243): listed writes on or off, and not in the digest.
+LATER_TOOL_NAMES = {"get_upcoming_deadlines"}
+
 #: sha256 of the eight read tools' `tools/list` entries (sorted by name, canonical
 #: JSON) as Phase 1 published them (f01af05a). Writes on or off, they must not move:
 #: ChatGPT keeps a frozen snapshot and the read contract is docs/adr/0185 §2.
@@ -261,7 +264,7 @@ NOTE = {"matter": "2026_225", "text": "Ministeerium saatis eelnõu", "happened_o
 
 def test_with_writes_off_the_list_is_exactly_the_read_tools_as_before(writes_off):
     tools = _tools()
-    assert set(tools) == READ_TOOL_NAMES | LOVABLE_TOOL_NAMES
+    assert set(tools) == READ_TOOL_NAMES | LOVABLE_TOOL_NAMES | LATER_TOOL_NAMES
     assert _read_tools_digest(tools) == READ_TOOLS_SHA256
 
 
@@ -289,7 +292,7 @@ def test_with_writes_off_a_write_tool_name_is_an_unknown_tool(writes_off, gatewa
 
 def test_with_writes_on_the_read_tools_are_unchanged_and_the_write_tools_are_added(writes_on):
     tools = _tools()
-    assert set(tools) == READ_TOOL_NAMES | LOVABLE_TOOL_NAMES | {
+    assert set(tools) == READ_TOOL_NAMES | LOVABLE_TOOL_NAMES | LATER_TOOL_NAMES | {
         "prepare_add_matter_note",
         "prepare_response_deadline",
         "commit_prepared_action",
@@ -832,7 +835,7 @@ def test_the_real_tools_are_listed_with_writes_on(settings, monkeypatch, gateway
     _configure(settings, writes=True)
     _install(monkeypatch)
     tools = _tools()
-    assert set(tools) == READ_TOOL_NAMES | LOVABLE_TOOL_NAMES | {
+    assert set(tools) == READ_TOOL_NAMES | LOVABLE_TOOL_NAMES | LATER_TOOL_NAMES | {
         f"prepare_{name}" for name in REGISTRY
     } | {write_tools.COMMIT_TOOL_NAME}
     assert _read_tools_digest(tools) == READ_TOOLS_SHA256

@@ -1,0 +1,70 @@
+# 0243 — The MCP read set grows by questions it could not answer: deadlines first
+
+Date: 2026-12-07 · Status: **Proposed** (owner's request of 7.12.2026: open five more areas to the read-only MCP,
+from the recommendation «Juristid MCP: what to open next»). Read-only: no grant gets write scope, no migration,
+no database-role change (the `juristid_mcp` role already reads these tables). Each tool below is its own
+pull request and its own image release step; this record grows by one section per tool.
+
+Builds on 0185 §2 («a tool is added only when an evaluation shows a question the set cannot answer»), 0181
+(every business user reads the same register), 0120/0122 (the work model's definition of a deadline and of a
+window) and 0225 (parliamentary dates are external facts).
+
+## 1. What was missing, and the rule each tool keeps
+
+0185's tool table ends at `list_matters`, `get_upcoming_commencements` and the five Lovable tools. Five questions
+of the department's own had no tool that answers them:
+
+| Question | Tool (section) |
+|---|---|
+| «What is due this week?», «what opinions do we owe by Friday?» | `get_upcoming_deadlines` (§2) |
+| «Is there anything new in the registers for 2026_225?» | pending register findings inside `get_matter` (later section) |
+| «What new drafts did the registers show; what happened to X?» | `list_draft_candidates`, `get_draft_candidate` (later section) |
+| «How current is this?» | `get_data_freshness` (later section) |
+| «How many opinions did we send this year?» | `get_opinion_statistics` (later section) |
+
+Every tool keeps the same three rules, so none needs a reviewer to find a new class of risk:
+
+* **The page's own population and rule.** A tool reads the selector or read model the page reads and never
+  recomputes it, so a figure and its list cannot disagree (master specification 18.9).
+* **Authorization in the reader, before arithmetic.** The `mcp` database role can read all of `public` except the
+  withheld credential and session tables, so the database does not enforce who may see what. The reader does:
+  `visible_to(user)` for matter-bound rows, and the page's own audience rule for head-only areas.
+* **Dates keep their kind.** Koda's obligations, plans, estimates and other bodies' dates are labelled as such
+  (`confirmed`, `planned`, `estimated`), and a model's judgement is labelled as the model's.
+
+## 2. `get_upcoming_deadlines` — what Koda owes in a window
+
+**Answers.** «What is due this week?», «which opinions are due by Friday?», «what is Marko behind on?».
+
+**Population.** `app.matters.work_items.work_items(user)` narrowed by its own `real_deadlines`: a Matter's
+`Arvamuse tähtaeg` not yet answered, an `Oluline tähtaeg`, and a DO step with a deadline (the three things the
+Tähtajad panel of Ülevaade names; ADR 0046, 0086 §3). A WAIT's expected date, a MONITOR's review date and a
+consultation round's reply-by date are **not** deadlines and are not listed. The window rule is the register's
+(`WorkItem.in_window`, ADR 0122 §2): a day by its day, a period never in a window bounded in days. Default window
+today … Sunday of this week; `from` alone gives that day and six more; at most 400 days. Real matters only unless
+`include_test_data` (as `list_matters`, NEW-03). Optionally one person's matters (`responsible`, resolved as
+`list_matters` resolves it).
+
+**Overdue** deadlines that are still owed are listed in a separate block (at most 25, oldest first, with their
+total), not mixed into the window.
+
+**Parliamentary dates are external.** `Oluline tähtaeg` rows of the `RK_*` kinds that a lawyer took onto a Teema
+(ADR 0225) are listed apart as `external`, read through `MatterImportantDate.visible_to`, and are never Koda's
+deadline. The Riigikogu invitations themselves (Monitooring → Riigikogu, head-only) and the Government agenda are
+**not** opened here; they are a later decision.
+
+**Access.** Every row passes `visible_to` inside the work model; no new table is read. A person who may read
+business content sees what the Teema pages and Minu töö would show them, nothing more.
+
+**Not done.** No `ExternalDeadline` table is read directly: its rows belong to bills and letters that are no Teema
+yet and are head-only in Monitooring. No write, no reminder, no «mark as done».
+
+## Consequences
+
+* The read tools are fourteen with this tool. `tests/test_mcp_server_write_tools.py` still pins the first eight
+  tools' `tools/list` entries byte for byte (ADR 0185 §2): ChatGPT keeps a frozen snapshot of them.
+* Operations: an `mcp` image release only. Connectors must refresh their tool list once (docs/mcp/OPERATIONS.md).
+
+## Reversibility
+
+Remove the tool's `ToolSpec` and reader. No data changes.
