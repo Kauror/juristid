@@ -128,10 +128,10 @@ def _tools(fakes) -> list[dict[str, Any]]:
     return tools
 
 
-def test_exactly_the_eighteen_read_only_tools_are_listed(fakes):
+def test_exactly_the_nineteen_read_only_tools_are_listed(fakes):
     tools = _tools(fakes)
     assert {tool["name"] for tool in tools} == TOOL_NAMES
-    assert len(tools) == 18
+    assert len(tools) == 19
     for tool in tools:
         annotations = tool["annotations"]
         assert annotations["readOnlyHint"] is True, tool["name"]

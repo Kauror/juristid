@@ -653,7 +653,7 @@ def build_recent_activity(
     subject: Any,
     today: date | None = None,
     *,
-    limit: int = FEED_LIMIT,
+    limit: int | None = None,
     department: bool = False,
 ) -> RecentActivity:
     """*Viimased tegevused* for ``subject``'s desk, as ``user`` may see it.
@@ -663,12 +663,14 @@ def build_recent_activity(
     passes neither.
     """
     today = today or timezone.localdate()
-    rows = _rows(
-        _facts(user, subject, today, limit=limit, department=department),
-        subject=None if department else subject,
-        today=today,
+    facts = (
+        _facts(user, subject, today, department=department)
+        if limit is None
+        else _facts(user, subject, today, limit=limit, department=department)
     )
-    return RecentActivity(rows=rows[:limit], at_cap=len(rows) >= limit)
+    rows = _rows(facts, subject=None if department else subject, today=today)
+    shown = FEED_LIMIT if limit is None else limit
+    return RecentActivity(rows=rows[:shown], at_cap=len(rows) >= shown)
 
 
 def matter_recent_activity(

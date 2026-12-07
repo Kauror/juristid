@@ -123,34 +123,27 @@ def test_only_the_head_may_ask_for_the_department(request, who, other_specialist
 # -- never a Teema get_matter would refuse --------------------------------------------------------
 
 
-def test_a_restricted_teema_is_absent_for_a_caller_outside_it(specialist, outsider):
-    visible = _matter(specialist, title="Tavaline")
-    add_entry(matter=visible, body="<p>Näha</p>", author=specialist)
-    secret = _matter(specialist, title="Salajane", visibility=Visibility.RESTRICTED)
-    add_entry(matter=secret, body="<p>Peidus</p>", author=specialist)
-
-    assert {t for t, _ in _events(readers.recent_activity(specialist))} == {"Tavaline", "Salajane"}
-    assert [t for t, _ in _events(readers.recent_activity(outsider))] == []
-    # The outsider's own desk is empty; the same Teema is no more reachable through get_matter.
-    with pytest.raises(NotFound):
-        readers.resolve_matter(outsider, secret.pk)
-
-
-def test_authorship_is_not_authorization(specialist, other_specialist):
+def test_a_restricted_teema_follows_get_matters_rule_for_every_reader(
+    specialist, other_specialist, reader
+):
+    # docs/adr/0181: every internal business reader reads RESTRICTED records too, so the tool
+    # shows exactly what `get_matter` opens: no more (no row whose Teema it refuses) and no less.
     secret = _matter(other_specialist, title="Salajane", visibility=Visibility.RESTRICTED)
-    secret.collaborators.add(specialist)
     add_entry(matter=secret, body="<p>Minu oma</p>", author=specialist)
+    add_entry(matter=secret, body="<p>Tema oma</p>", author=other_specialist)
+
+    for caller in (specialist, other_specialist):
+        answer = readers.recent_activity(caller, days=30)
+        assert {t for t, _ in _events(answer)} <= {"Salajane"}
+        _may_open(caller, answer)
     assert [t for t, _ in _events(readers.recent_activity(specialist))] == ["Salajane"]
-
-    secret.collaborators.remove(specialist)
-
-    assert readers.recent_activity(specialist)["activities"] == []
+    assert readers.recent_activity(reader)["activities"] == []
 
 
 def test_every_row_the_head_gets_opens_through_get_matter(
-    department_head, specialist, other_specialist, outsider
+    department_head, specialist, other_specialist
 ):
-    for owner in (specialist, other_specialist, outsider):
+    for owner in (specialist, other_specialist):
         add_entry(matter=_matter(owner), body="<p>x</p>", author=owner)
     add_entry(
         matter=_matter(specialist, visibility=Visibility.RESTRICTED),
@@ -160,8 +153,8 @@ def test_every_row_the_head_gets_opens_through_get_matter(
 
     answer = readers.recent_activity(department_head, scope="department")
 
+    assert answer["total"] == len(answer["activities"]) == 3
     _may_open(department_head, answer)
-    assert answer["total"] == len(answer["activities"])
 
 
 def test_a_user_who_reads_no_business_content_is_told_nothing(administrator, specialist):
