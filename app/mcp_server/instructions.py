@@ -41,6 +41,9 @@ Tools:
   open question. One search across every kind of record, with date filters and a date
   sort, applied before the cut; also Monitooring draft candidates and Riigikogu
   invitations, and pending register findings, where the caller may see them.
+- query_data(entity?, filters?, group_by?, metrics?, order_by?, limit?): counts and
+  groupings over a fixed catalogue («how many opinions per lawyer in 2026?»). Call it
+  with no entity first to get the catalogue. Numbers by group, never record text.
 - search_records(query, source_kinds?, matter?, page?): the same search with the
   whole row - kind, matter, snippet, locator, date - 20 per page.
 - get_matter(matter): where a matter stands - stage, work status, responsible

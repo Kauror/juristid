@@ -548,6 +548,8 @@ def _every_answer(world: w.EvalWorld, mcp: w.Mcp) -> list[tuple[str, dict[str, A
             "search_everything",
             {"query": "arvamus", "sort": "date", "kinds": ["SUBMISSION", "ENTRY"]},
         ),
+        ("query_data", {}),
+        ("query_data", {"entity": "matters", "group_by": ["owner"]}),
         ("get_recent_activity", {}),
         ("get_recent_activity", {"days": 7, "kinds": ["ENTRY", "NEXT_ACTION"]}),
         ("get_opinion_statistics", {}),

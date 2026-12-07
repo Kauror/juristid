@@ -49,6 +49,8 @@ TOOL_NAMES = {
     "get_recent_activity",
     # Deliberately (docs/adr/0247): one search across every kind of record.
     "search_everything",
+    # Deliberately (docs/adr/0248): counts and groupings over a fixed catalogue.
+    "query_data",
 }
 
 
@@ -185,6 +187,15 @@ def test_every_input_schema_is_strict_and_names_no_identity(fakes):
         "get_data_freshness": set(),
         "get_opinion_statistics": {"period", "year", "from", "to", "lawyer"},
         "search_everything": {"query", "kinds", "since", "until", "sort", "page"},
+        "query_data": {
+            "entity",
+            "filters",
+            "group_by",
+            "metrics",
+            "order_by",
+            "limit",
+            "include_test_data",
+        },
         "get_recent_activity": {
             "scope",
             "since",
@@ -370,6 +381,23 @@ def test_fetch_returns_the_company_knowledge_shape_twice(fakes):
             "search_everything",
             ("hankeseadus",),
             {"kinds": ["SUBMISSION"], "since": None, "until": None, "sort": "date", "page": 1},
+            "query_data",
+            {
+                "entity": "matters",
+                "filters": [{"field": "year", "op": "gte", "value": 2025}],
+                "group_by": ["owner"],
+            },
+            "query_data",
+            (),
+            {
+                "entity": "matters",
+                "filters": [{"field": "year", "op": "gte", "value": 2025}],
+                "group_by": ["owner"],
+                "metrics": None,
+                "order_by": None,
+                "limit": 50,
+                "include_test_data": False,
+            },
         ),
         (
             "get_recent_activity",

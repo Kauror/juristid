@@ -159,6 +159,16 @@ def _length_of(*keys: str) -> Callable[[dict[str, Any]], int | None]:
     return count
 
 
+def _plain(items: Any) -> list[dict[str, Any]] | None:
+    """Nested argument models as plain dicts, or None when none were given."""
+    if not items:
+        return None
+    return [
+        item.model_dump(exclude_unset=True) if hasattr(item, "model_dump") else dict(item)
+        for item in items
+    ]
+
+
 def _one(answer: dict[str, Any]) -> int | None:
     return 1
 
@@ -301,6 +311,36 @@ def tool_specs() -> list[ToolSpec]:
                 page=_page(a),
             ),
             count=_length_of("results"),
+            name="query_data",
+            title="Count and group Juristid data",
+            description=(
+                "Counts and groupings, for «how many…», «per lawyer / year / month / valdkond», "
+                "«which matters are past…», trends and comparisons. Not SQL: pick an entity "
+                "(matters, opinions, important_dates, engagements, draft_candidates, "
+                "register_findings), give filters (field, op, value), group by up to two fields "
+                "(dates by :year, :month or :day) and choose metrics (count, count_distinct, "
+                "min, max, sum, avg). Call it with no entity first to get the catalogue: every "
+                "entity's fields, operators and allowed values. Returns numbers by group, never "
+                "record text; to read records use search_everything, list_matters or get_matter. "
+                "Counts records as stored, only those the caller may open; the official Statistika "
+                "figures come from get_opinion_statistics and get_metric. At most 100 groups; "
+                "every query is logged. Read-only."
+            ),
+            arguments=schemas.QueryDataArguments,
+            output=schemas.QueryDataOutput,
+            invoking="Counting…",
+            invoked="Counted",
+            read=lambda readers, user, a: readers.query_data(
+                user,
+                entity=a.get("entity"),
+                filters=_plain(a.get("filters")),
+                group_by=list(a["group_by"]) if a.get("group_by") else None,
+                metrics=_plain(a.get("metrics")),
+                order_by=_plain(a.get("order_by")),
+                limit=a.get("limit", 50),
+                include_test_data=bool(a.get("include_test_data", False)),
+            ),
+            count=_length_of("rows", "entities"),
         ),
         ToolSpec(
             name="get_matter",
