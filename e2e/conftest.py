@@ -301,9 +301,9 @@ def empty_spot(page):
             const x = r.right - 6, y = r.top + r.height / 2;
             if (r.height > 0 && free(x, y)) return [x, y];
           }
-          for (const h of document.querySelectorAll('main h2, main h3')) {
+          for (const h of document.querySelectorAll('main h2, main h3, main p, main dt')) {
             const r = h.getBoundingClientRect();
-            if (r.width > 0 && r.height > 0 && free(r.left + 2, r.top + r.height / 2)) {
+            if (r.width >= 8 && r.height >= 8 && r.top >= 0 && r.bottom <= innerHeight && free(r.left + 2, r.top + r.height / 2)) {
               return [r.left + 2, r.top + r.height / 2];
             }
           }
