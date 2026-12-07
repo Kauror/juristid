@@ -239,3 +239,15 @@ def test_paging_is_twenty_a_page(specialist):
 def test_malformed_arguments_are_refused(specialist, kwargs):
     with pytest.raises(InvalidArgument):
         readers.recent_activity(specialist, **kwargs)
+
+
+def test_a_filter_past_the_read_limit_says_older_matches_may_be_missing(specialist, monkeypatch):
+    monkeypatch.setattr(readers, "ACTIVITY_READ_LIMIT", 3)
+    for n in range(5):
+        add_entry(matter=_matter(specialist, title=f"T{n}"), body="<p>x</p>", author=specialist)
+
+    plain = readers.recent_activity(specialist)
+    filtered = readers.recent_activity(specialist, kinds=["ENTRY"])
+
+    assert plain["read_limit_reached"] and "may be missing" not in plain["read_limit_note"]
+    assert filtered["read_limit_reached"] and "may be missing" in filtered["read_limit_note"]

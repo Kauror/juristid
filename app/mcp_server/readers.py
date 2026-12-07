@@ -2405,7 +2405,14 @@ def recent_activity(
         "read_limit_reached": feed.at_cap,
         "read_limit_note": (
             f"The newest {ACTIVITY_READ_LIMIT} activities were read; older ones exist but are not "
-            "listed. Narrow with since or kinds, or open the Teema (get_matter_activity)."
+            "listed."
+            + (
+                " The since, until and kinds filters apply to those rows only, so older rows "
+                "that match them may be missing."
+                if first_day is not None or last_day is not None or wanted_kinds is not None
+                else ""
+            )
+            + " Open the Teema (get_matter_activity) for its full history."
             if feed.at_cap
             else None
         ),
