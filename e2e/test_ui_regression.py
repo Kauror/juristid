@@ -840,7 +840,25 @@ STATISTIKA_MONTH_TABLE: tuple[tuple[str, str], ...] = (
     (f"{STATISTIKA_MONTHS} details.pw-more > summary", "Näita veel 3 ▾"),
 )
 
+#: The register's one overdue row (`Tähtaja ületanud sünteetiline teema`): its date is written
+#: `j.n.Y`
+#: and the seeded deadline is «the Friday before this week», so it moves with the calendar
+#: *and changes length*: «27.11.2026» on the 2nd of December, «4.12.2026» on Monday the 7th. The
+#: masked `.dateline` covers the glyphs but not the box, and the unmasked « · üle tähtaja» after
+#: it slides left by the missing character: ~370 differing pixels on the six register captures,
+#: from the first week of any month whose Friday is a single digit (and every January–September
+#: Friday, in the month). So the text is held at the value the committed baselines hold
+#: (adopted on 2.12.2026, whose «Friday before this week» was 27.11) rather than covered more
+#: widely. Only the overdue date is named: the other `.dateline`s on the page hold «—» or sit
+#: under their own mask.
+REGISTER_OVERDUE_DATE: tuple[tuple[str, str], ...] = ((".dateline--overdue", "27.11.2026"),)
+REGISTER_OVERDUE_SELECTOR = tuple(selector for selector, _ in REGISTER_OVERDUE_DATE)
+
 SCENARIO_NORMALISED_TEXT: dict[str, tuple[tuple[str, str], ...]] = {
+    "teemad-1280": REGISTER_OVERDUE_DATE,
+    "teemad-1440": REGISTER_OVERDUE_DATE,
+    "teemad-3440": REGISTER_OVERDUE_DATE,
+    "teemad-filter": REGISTER_OVERDUE_DATE,
     # The closed Matter: created and closed by the run, so both classes hold a
     # run-day value in every slot and the bare class is the correct scope.
     "teema-suletud": tuple((selector, CANONICAL_RUN_DAY) for selector in CLOSED_MATTER_DAYS),
@@ -923,10 +941,10 @@ REQUIRED_NORMALISATIONS: dict[str, tuple[str, ...]] = {
     "statistika-3440": tuple(selector for selector, _ in STATISTIKA_MONTH_TABLE),
     "minu-too": HORIZON_LABEL,
     "minu-too-3440": HORIZON_LABEL,
-    "teemad-1280": (*OPINION_SENT, *MONTH_VIEW_CHIP),
-    "teemad-1440": (*OPINION_SENT, *MONTH_VIEW_CHIP),
-    "teemad-3440": (*OPINION_SENT, *MONTH_VIEW_CHIP),
-    "teemad-filter": (*OPINION_SENT, *MONTH_VIEW_CHIP),
+    "teemad-1280": (*OPINION_SENT, *MONTH_VIEW_CHIP, *REGISTER_OVERDUE_SELECTOR),
+    "teemad-1440": (*OPINION_SENT, *MONTH_VIEW_CHIP, *REGISTER_OVERDUE_SELECTOR),
+    "teemad-3440": (*OPINION_SENT, *MONTH_VIEW_CHIP, *REGISTER_OVERDUE_SELECTOR),
+    "teemad-filter": (*OPINION_SENT, *MONTH_VIEW_CHIP, *REGISTER_OVERDUE_SELECTOR),
     # The seeded closed Matter is closed with an entry, so the banner date is on
     # this page every run. It is not required anywhere else: the banner belongs
     # to a closed Matter, and requiring an element that can legitimately be
