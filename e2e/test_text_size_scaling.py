@@ -85,7 +85,7 @@ SURFACES: list[tuple[Persona, str, list[tuple[str, str, str]]]] = [
         [
             ("timeline kind label", ".uxtl__kind", "10px"),
             ("row status meaning", ".interrow__meaning", "10.5px"),
-            ("section tab", ".ovtabs__tab", "13px"),
+            ("section tab", ".topband .tabs__tab", "13px"),
             ("feed filter", ".feedfilter__item", "12px"),
         ],
     ),
