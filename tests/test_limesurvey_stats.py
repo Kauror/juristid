@@ -15,8 +15,8 @@ import pytest
 from django.core.management import call_command
 
 from app.matters import limesurvey
-from app.matters.forms import EngagementForm
 from app.matters.enums import EngagementKind
+from app.matters.forms import EngagementForm
 from app.matters.models import EngagementSurveyStat, MatterEngagement
 from app.matters.timeline import engagement_milestone
 from tests import factories

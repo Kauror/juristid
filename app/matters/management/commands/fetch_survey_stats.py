@@ -48,7 +48,9 @@ class Command(BaseCommand):
         refs = list(wanted)[:MAX_SURVEYS]
         if options["dry_run"]:
             for host, survey_id in refs:
-                self.stdout.write(f"{host} {survey_id} ({len(wanted[(host, survey_id)])} kaasamist)")
+                self.stdout.write(
+                    f"{host} {survey_id} ({len(wanted[(host, survey_id)])} kaasamist)"
+                )
             self.stdout.write(f"Kuivjooks: {len(refs)} küsimustikku, midagi ei küsitud.")
             return
         read = failed = 0
