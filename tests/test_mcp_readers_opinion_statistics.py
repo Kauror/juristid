@@ -1,0 +1,146 @@
+"""`get_opinion_statistics`: Statistika «Arvamused» for a period (docs/adr/0243 §6).
+
+The arithmetic is settled by `test_opinion_stats` and `test_statistika_dashboard`. Held here: the
+tool returns the page's own figures (the same function), takes the period as the page does,
+refuses a period or a lawyer it cannot read instead of guessing, counts only what the reader may
+see, never counts TEST data, and is not a ranking.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+
+import pytest
+from django.utils import timezone
+
+from app.legacy_import.lovable_sync_models import OpinionOutcome
+from app.mcp_server import readers
+from app.mcp_server.readers import InvalidArgument, NotFound
+from app.reporting import opinion_stats as stats
+from app.reporting.opinion_views import figures_for
+from tests import factories
+from tests.test_statistika_dashboard import (  # noqa: F401
+    INSIDE,
+    OUTSIDE,
+    TODAY,
+    _imported,
+    frozen_today,
+)
+
+pytestmark = pytest.mark.django_db
+
+
+def _sent(owner, day=INSIDE, **kwargs):
+    matter = factories.MatterFactory(owner=owner, **kwargs)
+    _imported(matter, OpinionOutcome.SENT, day)
+    return matter
+
+
+def test_the_figures_are_the_pages_own(specialist, department_head):
+    _sent(department_head)
+    _sent(specialist)
+    _sent(specialist, OUTSIDE)
+
+    answer = readers.opinion_statistics(specialist)
+    page = figures_for(specialist, {})
+
+    assert answer["figures"]["opinions_sent"] == page.summary.sent == 2
+    assert answer["figures"]["opinions_sent_before"] == page.summary.sent_before
+    assert answer["period"]["from"] == page.period.start.isoformat()
+    assert sum(row["sent"] for row in answer["by_lawyer"]) == 2
+    assert sum(row["sent"] for row in answer["by_month"]) == 2
+
+
+def test_the_default_period_is_the_last_twelve_months(specialist):
+    answer = readers.opinion_statistics(specialist)
+
+    assert answer["period"]["to"] == TODAY.isoformat()
+    assert answer["period"]["from"] == stats.rolling_period("12", TODAY).start.isoformat()
+
+
+def test_a_calendar_year_and_a_custom_range_are_read_as_the_page_reads_them(
+    specialist, department_head
+):
+    _sent(department_head, dt.date(2025, 3, 3))
+    _sent(department_head, dt.date(2026, 2, 2))
+
+    by_year = readers.opinion_statistics(specialist, year=2025)
+    custom = readers.opinion_statistics(specialist, start="2026-01-01", end="2026-03-31")
+
+    assert by_year["figures"]["opinions_sent"] == 1
+    assert by_year["period"]["from"] == "2025-01-01"
+    assert custom["figures"]["opinions_sent"] == 1
+    assert custom["period"]["to"] == "2026-03-31"
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"year": 2010},
+        {"year": 2099},
+        {"start": "2026-03-01"},
+        {"start": "2026-05-01", "end": "2026-04-01"},
+        {"start": "2026-01-01", "end": "2999-01-01"},
+        {"period": "9m"},
+    ],
+)
+def test_a_period_the_page_cannot_read_is_refused_not_turned_into_the_default(specialist, kwargs):
+    with pytest.raises(InvalidArgument):
+        readers.opinion_statistics(specialist, **kwargs)
+
+
+def test_one_lawyer_by_name_and_an_unknown_name_is_refused(specialist, department_head):
+    _sent(department_head)
+    _sent(specialist)
+    names = [row["lawyer"] for row in readers.opinion_statistics(specialist)["by_lawyer"]]
+    one = names[0]
+
+    narrowed = readers.opinion_statistics(specialist, lawyer=one)
+    assert narrowed["figures"]["opinions_sent"] == 1
+    assert narrowed["lawyer"] == one
+
+    with pytest.raises(InvalidArgument):
+        readers.opinion_statistics(specialist, lawyer="Olematu Inimene")
+
+
+def test_a_test_matter_is_never_counted(specialist):
+    from app.matters.enums import MatterDataClass
+
+    _sent(specialist)
+    _sent(specialist, data_class=MatterDataClass.TEST)
+
+    assert readers.opinion_statistics(specialist)["figures"]["opinions_sent"] == 1
+
+
+def test_it_says_what_it_is_and_is_not(specialist):
+    answer = readers.opinion_statistics(specialist)
+    note = answer["note"]
+
+    assert "not recomputed" in note
+    assert "not a ranking" in note
+    assert "Minu statistika" in note
+    assert set(answer) >= {"period", "figures", "by_lawyer", "by_month", "trends", "records"}
+
+
+def test_the_answer_serialises(specialist, department_head):
+    _sent(department_head)
+
+    json.dumps(readers.opinion_statistics(specialist))
+
+
+def test_an_administrator_without_a_business_role_reads_nothing(administrator):
+    with pytest.raises(NotFound):
+        readers.opinion_statistics(administrator)
+
+
+def test_the_tool_changes_nothing(specialist, department_head):
+    from app.matters.models import Matter
+
+    _sent(department_head)
+    before = Matter.objects.count()
+
+    readers.opinion_statistics(specialist)
+
+    assert Matter.objects.count() == before
+    assert timezone.localdate() == TODAY

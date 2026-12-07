@@ -62,6 +62,10 @@ Tools:
   watch, new-draft sweep, Riigikogu stages) its state and the dates of its last
   attempt and last error-free run, from Juristid's own record; nothing is fetched.
   Use it before saying that something has not been published or changed.
+- get_opinion_statistics(period?, year?, from?, to?, lawyer?): Koda's opinions as
+  Statistika «Arvamused» shows them - sent and received beside the comparison period,
+  on-time share, days given, per lawyer / month / act type / Valdkond / sender, trends
+  since 2011, records. The page's own figures, not recomputed; not Minu statistika.
 - list_matters(responsible?, organisation?, next_action_kind?, open?, record_mode?,
   page?): the register's matters filtered - use it for «what is Marko responsible
   for?» (responsible), «what are we waiting for from the ministry?» (organisation with

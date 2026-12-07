@@ -1,4 +1,4 @@
-"""The MCP server: seventeen read-only tools over Juristid, and the ASGI application around them.
+"""The MCP server: eighteen read-only tools over Juristid, and the ASGI application around them.
 
 `build_server()` is the `MCPServer` (the official SDK, `mcp` 2.x) with the
 eight tools of docs/adr/0185 §2, the five Lovable synchronisation tools of docs/adr/0201 §9
@@ -486,6 +486,33 @@ def tool_specs() -> list[ToolSpec]:
             invoked="Checked data freshness",
             read=lambda readers, user, a: readers.data_freshness(user),
             count=_length_of("sources"),
+        ),
+        ToolSpec(
+            name="get_opinion_statistics",
+            title="Koda's opinion statistics",
+            description=(
+                "Koda's opinions in a period, as Statistika «Arvamused» shows them (its own "
+                "figures, read through the page's functions, not recomputed): opinions sent "
+                "and topics received beside the comparison period's, share sent by the "
+                "deadline, median days given, a count per lawyer, per month, per act type, "
+                "per Valdkond and per sender, the long-term trends since 2011 and the "
+                "records. Period: 3m, 6m, 12m (default), a calendar year, or from and to; "
+                "optionally one lawyer. An opinion counts on the day it went out. The count "
+                "per lawyer is a count, not a ranking. Not Minu statistika. Read-only."
+            ),
+            arguments=schemas.GetOpinionStatisticsArguments,
+            output=schemas.OpinionStatisticsOutput,
+            invoking="Reading the opinion statistics…",
+            invoked="Read the opinion statistics",
+            read=lambda readers, user, a: readers.opinion_statistics(
+                user,
+                period=a.get("period"),
+                year=a.get("year"),
+                start=a.get("from"),
+                end=a.get("to"),
+                lawyer=a.get("lawyer"),
+            ),
+            count=_one,
         ),
         *_lovable_tool_specs(schemas),
     ]

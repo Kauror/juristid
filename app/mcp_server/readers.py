@@ -3827,6 +3827,134 @@ def data_freshness(user: Any) -> dict[str, Any]:
     }
 
 
+STATISTICS_PERIODS = {"3m": "3", "6m": "6", "12m": "12"}
+STATISTICS_NOTE = (
+    "These are the figures of Statistika «Arvamused» (ADR 0214, 0215), read through the page's "
+    "own functions and not recomputed: an opinion counts on the day it went out; «on time» and "
+    "«days given» are measured against the opinion deadline; the breakdown by lawyer is a count "
+    "in the page's order, not a ranking. Valdkond and sender are the confirmed fields only. "
+    "Minu statistika (one person's own figures) is not part of this."
+)
+
+
+def opinion_statistics(
+    user: Any,
+    *,
+    period: str | None = None,
+    year: int | None = None,
+    start: str | None = None,
+    end: str | None = None,
+    lawyer: str | None = None,
+) -> dict[str, Any]:
+    """`get_opinion_statistics`: Koda's opinions in a period, as Statistika shows them.
+
+    The page's own results (`opinion_views.figures_for`), for the Teemad this
+    reader may see (TEST data never counted): the four figures beside the
+    comparison period's, by lawyer, month by month, by act type, by Valdkond
+    and sender, the long-term trends since 2011 and the records. Nothing is
+    counted again here. Period: `3m`, `6m`, `12m` (default), a calendar `year`,
+    or `from` and `to` together.
+    """
+    from app.reporting import opinion_stats as stats
+    from app.reporting.opinion_views import figures_for
+
+    _require_reader(user)
+    params: dict[str, str] = {}
+    today = _today()
+    if start is not None or end is not None:
+        first = _parse_iso_date(start, "from")
+        last = _parse_iso_date(end, "to")
+        if first is None or last is None:
+            raise InvalidArgument("from and to must be given together.")
+        params.update({"periood": "vali", "alates": first.isoformat(), "kuni": last.isoformat()})
+    elif year is not None:
+        params.update({"periood": "aasta", "aasta": str(year)})
+    elif period:
+        if period not in STATISTICS_PERIODS:
+            raise InvalidArgument("period must be one of: 3m, 6m, 12m.")
+        params["periood"] = STATISTICS_PERIODS[period]
+    if params and stats.period_refusal(params, today):
+        raise InvalidArgument(
+            f"That period cannot be read: opinions are available from 01.01.{stats.FIRST_YEAR} "
+            "to today, and the first day may not be after the last."
+        )
+    if lawyer:
+        params["jurist"] = lawyer
+    found = figures_for(user, params)
+    if lawyer and (found.jurist_notice or not found.jurist):
+        raise InvalidArgument(
+            "No single lawyer answers to that name; use a name from `by_lawyer` of the "
+            "department-wide answer."
+        )
+
+    summary = found.summary
+    return {
+        "period": {
+            "label": found.period.label,
+            "from": found.period.start.isoformat(),
+            "to": found.period.end.isoformat(),
+            "compared_with": {
+                "label": found.period.comparison_label,
+                "from": found.period.previous_start.isoformat(),
+                "to": found.period.previous_end.isoformat(),
+            },
+        },
+        "lawyer": found.jurist_label or None,
+        "figures": {
+            "opinions_sent": summary.sent,
+            "opinions_sent_before": summary.sent_before,
+            "topics_received": summary.received,
+            "topics_received_before": summary.received_before,
+            "sent_on_time": summary.on_time,
+            "with_deadline": summary.with_deadline,
+            "on_time_share_percent": summary.on_time_share,
+            "on_time_share_percent_before": summary.on_time_share_before,
+            "median_days_given": summary.days_given,
+            "median_days_given_before": summary.days_given_before,
+        },
+        "by_lawyer": [
+            {"lawyer": row.owner, "sent": row.count, "sent_before": row.previous}
+            for row in summary.owners
+        ],
+        "by_month": [
+            {"month": bar.label, "from": bar.start.isoformat(), "sent": bar.total}
+            for bar in found.bars
+        ],
+        "by_act_type": [_statistics_group(row) for row in found.instruments],
+        "by_valdkond": [_statistics_group(row) for row in found.areas],
+        "by_sender": [_statistics_group(row) for row in found.senders],
+        "trends": [
+            {
+                "trend": trend.key,
+                "title": trend.title,
+                "note": trend.note or None,
+                "years": [
+                    {"year": bar.year, "value": bar.value, "unfinished_year": bar.partial}
+                    for bar in trend.bars
+                ],
+            }
+            for trend in found.trends
+            if trend.has_data
+        ],
+        "records": [
+            {"title": record.title, "value": record.value, "when": record.when}
+            for record in found.records
+        ],
+        "note": STATISTICS_NOTE,
+    }
+
+
+def _statistics_group(row: Any) -> dict[str, Any]:
+    return {
+        "label": row.label,
+        "sent": row.sent,
+        "share_percent": row.share,
+        "on_time_share_percent": row.on_time_share,
+        "median_days_given": row.days_given,
+        "topics_received": row.received,
+    }
+
+
 __all__ = [
     "CONFIRMED",
     "ESTIMATED",

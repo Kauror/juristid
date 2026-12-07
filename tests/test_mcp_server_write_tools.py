@@ -58,6 +58,7 @@ LATER_TOOL_NAMES = {
     "list_draft_candidates",
     "get_draft_candidate",
     "get_data_freshness",
+    "get_opinion_statistics",
 }
 
 #: sha256 of the eight read tools' `tools/list` entries (sorted by name, canonical

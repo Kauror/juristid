@@ -44,6 +44,7 @@ TOOL_NAMES = {
     "list_draft_candidates",
     "get_draft_candidate",
     "get_data_freshness",
+    "get_opinion_statistics",
 }
 
 
@@ -125,10 +126,10 @@ def _tools(fakes) -> list[dict[str, Any]]:
     return tools
 
 
-def test_exactly_the_seventeen_read_only_tools_are_listed(fakes):
+def test_exactly_the_eighteen_read_only_tools_are_listed(fakes):
     tools = _tools(fakes)
     assert {tool["name"] for tool in tools} == TOOL_NAMES
-    assert len(tools) == 17
+    assert len(tools) == 18
     for tool in tools:
         annotations = tool["annotations"]
         assert annotations["readOnlyHint"] is True, tool["name"]
@@ -178,6 +179,7 @@ def test_every_input_schema_is_strict_and_names_no_identity(fakes):
         "list_draft_candidates": {"status", "strength", "source", "since", "until", "page"},
         "get_draft_candidate": {"candidate"},
         "get_data_freshness": set(),
+        "get_opinion_statistics": {"period", "year", "from", "to", "lawyer"},
         "get_upcoming_deadlines": {
             "from",
             "to",
@@ -348,6 +350,13 @@ def test_fetch_returns_the_company_knowledge_shape_twice(fakes):
             {},
         ),
         ("get_data_freshness", {}, "data_freshness", (), {}),
+        (
+            "get_opinion_statistics",
+            {"period": "6m", "lawyer": "Marko"},
+            "opinion_statistics",
+            (),
+            {"period": "6m", "year": None, "start": None, "end": None, "lawyer": "Marko"},
+        ),
         (
             "list_matters",
             {"responsible": "Marko", "next_action_kind": "WAIT"},

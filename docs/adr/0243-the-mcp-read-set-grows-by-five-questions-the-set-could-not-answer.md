@@ -144,9 +144,31 @@ page's «waiting» counts. A waiting count of the new-draft sweep would tell a r
 «Uued eelnõud» to that there is something on it, so the audience rule of §4 would be bypassed. Any business-read
 user may call it (the same gate as the other readers); an administrator without a business role gets `NotFound`.
 
+## 6. `get_opinion_statistics` — Koda's opinions as Statistika shows them
+
+**One source.** The tool calls `app.reporting.opinion_views.figures_for(user, params)`, the function the page itself
+now calls (`figures(request)` delegates to it, nothing else changed), so a figure on the page and the same figure
+from the tool cannot differ (ADR 0214 §2, §4, §6; ADR 0215). Nothing is counted again in the MCP layer; the tool
+only names the fields.
+
+**Who sees what.** The page shows every authorized internal user the same figures, over the Teemad that user may
+see, TEST data never counted (ADR 0181; `opinions.matter_facts`). The tool takes the same gate as the other readers
+and the same population. An administrator without a business role gets `NotFound`.
+
+**Arguments.** `period` (`3m`, `6m`, `12m` default), `year`, or `from` + `to`, mapped to the page's own
+`periood`/`aasta`/`alates`/`kuni`; a period the page cannot read is refused in words instead of silently becoming
+the default. `lawyer` narrows to one person by the page's own name resolution; an ambiguous or unknown name is
+refused, never guessed.
+
+**Answer.** The period and its comparison span, the four figures beside the comparison period's, a count per lawyer
+(a count in the page's order, **not a ranking**, ADR 0214 §3), by month, by act type, by confirmed Valdkond and
+confirmed sender, the trends since 2011 (years with a value; the unfinished year marked) and the records.
+
+**Out of scope.** Minu statistika (one person's own figures) and the Government agenda. No export, no chart.
+
 ## Consequences
 
-* The read tools are seventeen with these tools. `tests/test_mcp_server_write_tools.py` still pins the first eight
+* The read tools are eighteen with these tools. `tests/test_mcp_server_write_tools.py` still pins the first eight
   tools' `tools/list` entries byte for byte (ADR 0185 §2): ChatGPT keeps a frozen snapshot of them.
 * Operations: an `mcp` image release only. Connectors must refresh their tool list once (docs/mcp/OPERATIONS.md).
 

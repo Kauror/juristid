@@ -317,6 +317,33 @@ class GetDraftCandidateArguments(StrictArguments):
     ]
 
 
+class GetOpinionStatisticsArguments(StrictArguments):
+    period: Annotated[
+        Literal["3m", "6m", "12m"] | None,
+        Field(description="A rolling period: 3m, 6m or 12m (default 12m)."),
+    ] = None
+    year: Annotated[
+        int | None,
+        Field(ge=2011, le=2100, description="A calendar year instead of a rolling period."),
+    ] = None
+    start: Annotated[
+        IsoDate | None,
+        Field(alias="from", description="Custom period start, YYYY-MM-DD; give with to."),
+    ] = None
+    end: Annotated[
+        IsoDate | None,
+        Field(alias="to", description="Custom period end, YYYY-MM-DD, inclusive; give with from."),
+    ] = None
+    lawyer: Annotated[
+        str | None,
+        Field(
+            min_length=2,
+            max_length=100,
+            description="Only one lawyer's opinions: a name from by_lawyer.",
+        ),
+    ] = None
+
+
 class GetDataFreshnessArguments(StrictArguments):
     """No arguments: how current the data is is the same question every time."""
 
@@ -399,6 +426,11 @@ class ListDraftCandidatesOutput(_ReaderAnswer):
 class DraftCandidateOutput(_ReaderAnswer):
     """One draft candidate with its documents, decision and, when one exists, the Riigikogu
     committee's opinion date as an external fact."""
+
+
+class OpinionStatisticsOutput(_ReaderAnswer):
+    """Statistika «Arvamused» for a period: the four figures beside the comparison period's, by
+    lawyer, month, act type, Valdkond and sender, the long-term trends and the records."""
 
 
 class DataFreshnessOutput(_ReaderAnswer):
