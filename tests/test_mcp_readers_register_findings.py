@@ -194,3 +194,23 @@ def test_fetch_of_the_matter_names_the_findings_as_not_facts(marko):
 
     assert "New in the registers, not yet added to the matter (NOT facts" in text
     assert "Uus kiri registris" in text
+
+
+def test_a_restricted_matter_the_caller_does_not_take_part_in_shows_no_findings(
+    marko, administrator
+):
+    """A break-glass operator reads NORMAL content only: a RESTRICTED Teema they are no part of
+    is not found, and its findings are in no other answer either (docs/adr/0181, 0243 §3)."""
+    from app.core.enums import Visibility
+    from tests.break_glass import grant_to
+
+    matter = factories.MatterFactory(owner=marko, visibility=Visibility.RESTRICTED)
+    _finding(matter, "adr:1", title="Salajane leid")
+    operator = grant_to(administrator)
+
+    with pytest.raises(readers.NotFound):
+        readers.matter_snapshot(operator, matter.display_reference)
+
+    # The participant still sees it, so the refusal is the visibility rule and not the data.
+    own = readers.matter_snapshot(marko, matter.display_reference)
+    assert own["register_findings"]["pending_total"] == 1
