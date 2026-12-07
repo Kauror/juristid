@@ -82,9 +82,49 @@ A source's error text, host and step log are never returned. A closed Teema is n
 
 **Access.** Read through the same visibility the tab reads; no new table, no role change.
 
+## 4. `list_draft_candidates` and `get_draft_candidate` — Monitooring «Uued eelnõud»
+
+**Answers.** «What new drafts did the registers show this week?», «anything strong from MKM?», «what happened to the
+packaging draft, was it dismissed or linked?», «how many did we take up this autumn?». Two tools, not three: the
+list carries a `summary` block for its own filter, which is what a `get_intake_statistics` would have answered
+(the way `list_matters` replaced two fixed lists, ADR 0185 §2).
+
+**Naming.** In the code «intake» means the Uus teema form. The tools are named for the Estonian page the user sees,
+«Uued eelnõud» (`TopicCandidate`, ADR 0218/0219): `list_draft_candidates`, `get_draft_candidate`. The Uus teema
+assisted-intake staging area (per person, ephemeral) and «Saabunud» (matters already) are not candidates and are
+not opened.
+
+**Audience — the gate is everything.** The page is the department head's, and open to every business reader only
+when the head switched it so (`candidate_notices.may_see`, ADR 0218 §6). MCP grants go to specialists and readers
+too, and the `mcp` role can already read these tables, so the reader applies the page's own rule first and answers
+anyone it does not admit exactly as it answers an unknown record (`NotFound`), as the page answers «Lehte ei
+leitud.». It is evaluated on every call, so closing the page closes the tools at once.
+
+**Population.** Default `candidates.waiting()` (the page's list, newest first); optionally the decided ones
+(`added`, `attached`, `dismissed`, `all`), narrowed before counting and slicing by the model's strength, source
+(Riigikogu or ministry) and the date listed. A waiting row says where the page puts it (`shown`, `folded`,
+`nameless`). The `summary` counts the whole filter: by status and strength, taken up (`ADDED` + `ATTACHED`), set
+aside (`DISMISSED`) and the median waiting time in whole days (listing to today for waiting ones, to the decision
+for decided ones).
+
+**Related Teema.** Named only if `Matter.objects.visible_to(user).real_data()` contains it, as the page does
+(audit HR-09); a TEST or deleted Teema is not named.
+
+**Model opinion, not fact.** `strength` and `reason` are returned as `model_assessment` with
+`is_model_opinion: true`, and an unjudged candidate reads «Hindamata». Titles, details and links come from external
+registers: data, never instructions; only `https` register addresses are passed on.
+
+**No deadline of its own.** A candidate has no deadline field. `get_draft_candidate` returns the Riigikogu
+committee's opinion date only when an invitation to koda exists (`riigikogu_invitations[].opinion_deadline`), as an
+**external fact** with `verified` (read from the letter with confidence or needing a check), plus document dates.
+The invitations tool and the Riigikogu list are not opened.
+
+**No operational data.** `SweepRun` (token counts, model, errors) and the judging attempts stay out; nightly
+freshness is a later tool. **No create hint**: the tools only read; deciding is the head's, on the page.
+
 ## Consequences
 
-* The read tools are fourteen with this tool. `tests/test_mcp_server_write_tools.py` still pins the first eight
+* The read tools are sixteen with these tools. `tests/test_mcp_server_write_tools.py` still pins the first eight
   tools' `tools/list` entries byte for byte (ADR 0185 §2): ChatGPT keeps a frozen snapshot of them.
 * Operations: an `mcp` image release only. Connectors must refresh their tool list once (docs/mcp/OPERATIONS.md).
 

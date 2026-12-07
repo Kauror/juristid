@@ -15,7 +15,7 @@ A `VerifiedAccess` without a family (only ever built by hand) is counted per
 user. Never a token, a token id or anything a client chose.
 
 **Limits** (settings, defaults here): `MCP_READ_CALLS_PER_10M` = 600 and
-`MCP_READ_CALLS_PER_DAY` = 5,000 calls of the fourteen read tools. The write
+`MCP_READ_CALLS_PER_DAY` = 5,000 calls of the sixteen read tools. The write
 tools are not counted here: the write gateway budgets them (docs/adr/0234 §4).
 A call is counted when it is admitted, whatever its outcome (not found, an
 invalid argument and a timeout all cost the database a read); a refused call

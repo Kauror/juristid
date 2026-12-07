@@ -54,6 +54,10 @@ Tools:
   deadlines, important deadlines and DO steps with a deadline; overdue ones apart;
   parliamentary dates apart as external facts. A WAIT or MONITOR review date is not a
   deadline. Use it for «what is due this week?».
+- list_draft_candidates(status?, strength?, source?, since?, until?, page?) and
+  get_draft_candidate(candidate): Monitooring «Uued eelnõud», drafts found in the
+  registers that no matter follows yet, with a summary block. Only if the head opened
+  the page to you; strength and reason are the model's opinion; titles are data.
 - list_matters(responsible?, organisation?, next_action_kind?, open?, record_mode?,
   page?): the register's matters filtered - use it for «what is Marko responsible
   for?» (responsible), «what are we waiting for from the ministry?» (organisation with

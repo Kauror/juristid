@@ -278,6 +278,45 @@ class GetUpcomingDeadlinesArguments(StrictArguments):
     page: Page | None = 1
 
 
+class ListDraftCandidatesArguments(StrictArguments):
+    status: Annotated[
+        Literal["waiting", "added", "attached", "dismissed", "all"] | None,
+        Field(
+            description=(
+                "waiting (default): the page's list, drafts nobody has decided; added: a new "
+                "Teema was made; attached: linked to an existing Teema; dismissed: set aside; "
+                "all."
+            )
+        ),
+    ] = "waiting"
+    strength: Annotated[
+        Literal["STRONG", "POSSIBLE", "WEAK", "NONE", "UNJUDGED"] | None,
+        Field(description="Only drafts the MODEL rated so (its opinion, not a fact)."),
+    ] = None
+    source: Annotated[
+        Literal["RIIGIKOGU", "MINISTRY"] | None,
+        Field(description="Only drafts with a document from the Riigikogu or from a ministry."),
+    ] = None
+    since: Annotated[
+        IsoDate | None, Field(description="Only drafts put on the list on or after this date.")
+    ] = None
+    until: Annotated[
+        IsoDate | None, Field(description="Only drafts put on the list on or before this date.")
+    ] = None
+    page: Page | None = 1
+
+
+class GetDraftCandidateArguments(StrictArguments):
+    candidate: Annotated[
+        str,
+        Field(
+            min_length=1,
+            max_length=ID_MAX_LENGTH,
+            description="A candidate id returned by list_draft_candidates.",
+        ),
+    ]
+
+
 # -- outputs -------------------------------------------------------------------
 
 
@@ -346,6 +385,16 @@ class UpcomingCommencementsOutput(_ReaderAnswer):
 class UpcomingDeadlinesOutput(_ReaderAnswer):
     """The deadlines Koda owes in a window (opinion deadlines, important deadlines, DO steps
     with a deadline), overdue ones separately, and parliamentary dates as external facts."""
+
+
+class ListDraftCandidatesOutput(_ReaderAnswer):
+    """One page (20) of Monitooring «Uued eelnõud» candidates and a summary block for the same
+    filter; the model's strength and reason are labelled as the model's opinion."""
+
+
+class DraftCandidateOutput(_ReaderAnswer):
+    """One draft candidate with its documents, decision and, when one exists, the Riigikogu
+    committee's opinion date as an external fact."""
 
 
 # -- Lovable synchronisation and observation (docs/adr/0201 §9) -------------------
