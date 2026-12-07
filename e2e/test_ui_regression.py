@@ -840,7 +840,8 @@ STATISTIKA_MONTH_TABLE: tuple[tuple[str, str], ...] = (
     (f"{STATISTIKA_MONTHS} details.pw-more > summary", "Näita veel 3 ▾"),
 )
 
-#: The register's one overdue row (`Tähtaja ületanud sünteetiline teema`): its date is written `j.n.Y`
+#: The register's one overdue row (`Tähtaja ületanud sünteetiline teema`): its date is written
+#: `j.n.Y`
 #: and the seeded deadline is «the Friday before this week», so it moves with the calendar
 #: *and changes length*: «27.11.2026» on the 2nd of December, «4.12.2026» on Monday the 7th. The
 #: masked `.dateline` covers the glyphs but not the box, and the unmasked « · üle tähtaja» after
