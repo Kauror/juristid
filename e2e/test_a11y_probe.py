@@ -39,6 +39,7 @@ from playwright.sync_api import expect
 
 from app.core.management.commands.seed_e2e_data import OPEN_TITLE
 from e2e.conftest import (
+    click_outside,
     HEAD,
     SANDRA,
     choose_organisation,
@@ -306,7 +307,7 @@ def test_escape_hides_a_seis_bubble_the_pointer_opened(page, base_url):
     page.goto(f"{base_url}/minu-asjad/")
     item = page.locator("[data-seishelp]").first
     tip = item.locator(".seis__tip")
-    page.locator("h1").first.click()
+    click_outside(page)
     item.hover()
     expect(tip).to_be_visible()
     page.keyboard.press("Escape")

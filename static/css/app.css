@@ -9479,7 +9479,7 @@ button.opinionmenu__item {
 }
 
 .railblock__label > a::after {
-  content: " 92";
+  content: " \2192";
 }
 
 .railblock__label > a:hover {

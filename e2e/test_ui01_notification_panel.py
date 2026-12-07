@@ -24,6 +24,7 @@ import pytest
 from playwright.sync_api import expect
 
 from e2e.conftest import (
+    click_outside,
     MARTIN,
     REPOSITORY_ROOT,
     SANDRA,
@@ -173,7 +174,7 @@ def test_the_panel_works_from_the_keyboard_and_closes_on_an_outside_click(page, 
     _settled(page)
 
     # A click outside closes it, and focus left on the page goes back to the bell.
-    page.locator("h1").first.click()
+    click_outside(page)
     expect(page.locator(PANEL)).to_be_hidden()
     expect(trigger).to_be_focused()
 

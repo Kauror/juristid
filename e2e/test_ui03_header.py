@@ -28,7 +28,7 @@ from itertools import pairwise
 import pytest
 from playwright.sync_api import expect
 
-from e2e.conftest import SANDRA, document_overflows, pass_the_gate, sign_in
+from e2e.conftest import SANDRA, click_outside, document_overflows, pass_the_gate, sign_in
 
 pytestmark = pytest.mark.e2e
 
@@ -240,7 +240,7 @@ def test_escape_closes_the_menu_and_gives_the_focus_back_to_the_trigger(page, ba
 def test_a_click_outside_closes_the_menu(page, base_url):
     sign_in(page, base_url, SANDRA)
     _open_menu(page)
-    page.locator("main h1").first.click()
+    click_outside(page)
     assert not _is_open(page)
     expect(_trigger(page)).to_be_focused()
 

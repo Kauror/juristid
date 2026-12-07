@@ -345,7 +345,7 @@ def test_work_with_nobody_on_it_is_counted_and_reachable(page, base_url):
     # only the partitive here made this assertion pass on a world where some
     # earlier file had already filed a second ownerless Matter, and fail on a
     # freshly seeded one, where «vastutajata» is 1.
-    expect(page.locator(".pagehead__context")).to_have_text(
+    expect(page.locator(".topband__context")).to_have_text(
         f"{counted} {'teema' if counted == 1 else 'teemat'}"
     )
 

@@ -22,7 +22,7 @@ from urllib.parse import unquote, urlparse
 import pytest
 from playwright.sync_api import expect
 
-from e2e.conftest import MARTIN, sign_in
+from e2e.conftest import MARTIN, click_outside, sign_in
 
 pytestmark = pytest.mark.e2e
 
@@ -203,7 +203,7 @@ def test_ctrl_k_still_focuses_the_search(page, base_url):
     """The shortcut the bar advertises, unchanged by any of this."""
     sign_in(page, base_url, MARTIN)
     # Somewhere that is definitely not the field, and definitely not a control.
-    page.locator("h1").first.click()
+    click_outside(page)
     page.keyboard.press("Control+k")
     expect(field(page)).to_be_focused()
 
@@ -230,7 +230,7 @@ def test_the_way_out_to_the_full_page_carries_the_query(page, base_url):
 
 def test_clicking_outside_closes_the_panel(page, base_url):
     open_suggestions(page, base_url)
-    page.locator("h1").first.click()
+    click_outside(page)
     expect(panel(page)).to_be_hidden()
 
 

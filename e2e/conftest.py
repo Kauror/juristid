@@ -280,6 +280,50 @@ def no_feature_fails_to_start(request):
     )
 
 
+def empty_spot(page):
+    """A point on the page that is visible and does nothing when clicked.
+
+    «Click somewhere outside» used to mean the page's big heading. Since the
+    2026-12-07 header polish the headings of the top-level pages are visually
+    hidden and the header band is the page's top, so this finds the band's far
+    right edge, or else the first visible sub-heading, and checks that nothing
+    interactive is under the point.
+    """
+    point = page.evaluate(
+        """() => {
+          const free = (x, y) => {
+            const el = document.elementFromPoint(x, y);
+            return el && !el.closest('a, button, input, select, textarea, summary, [tabindex]');
+          };
+          const band = document.querySelector('.topband');
+          if (band) {
+            const r = band.getBoundingClientRect();
+            const x = r.right - 6, y = r.top + r.height / 2;
+            if (r.height > 0 && free(x, y)) return [x, y];
+          }
+          for (const h of document.querySelectorAll('main h2, main h3')) {
+            const r = h.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0 && free(r.left + 2, r.top + r.height / 2)) {
+              return [r.left + 2, r.top + r.height / 2];
+            }
+          }
+          return null;
+        }"""
+    )
+    assert point, "no empty spot to click on this page"
+    return point
+
+
+def click_outside(page) -> None:
+    x, y = empty_spot(page)
+    page.mouse.click(x, y)
+
+
+def tap_outside(page) -> None:
+    x, y = empty_spot(page)
+    page.touchscreen.tap(x, y)
+
+
 def sign_in(page, base_url: str, persona: Persona) -> None:
     """Sign in through the development login page.
 
