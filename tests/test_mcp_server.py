@@ -136,10 +136,10 @@ def _tools(fakes) -> list[dict[str, Any]]:
     return tools
 
 
-def test_exactly_the_twenty_read_only_tools_are_listed(fakes):
+def test_exactly_the_twenty_three_read_only_tools_are_listed(fakes):
     tools = _tools(fakes)
     assert {tool["name"] for tool in tools} == TOOL_NAMES
-    assert len(tools) == 20
+    assert len(tools) == 23
     for tool in tools:
         annotations = tool["annotations"]
         assert annotations["readOnlyHint"] is True, tool["name"]
@@ -199,6 +199,7 @@ def test_every_input_schema_is_strict_and_names_no_identity(fakes):
             "order_by",
             "limit",
             "include_test_data",
+        },
         "get_metric": {
             "metric",
             "period",
@@ -394,6 +395,8 @@ def test_fetch_returns_the_company_knowledge_shape_twice(fakes):
             "search_everything",
             ("hankeseadus",),
             {"kinds": ["SUBMISSION"], "since": None, "until": None, "sort": "date", "page": 1},
+        ),
+        (
             "query_data",
             {
                 "entity": "matters",
@@ -410,6 +413,9 @@ def test_fetch_returns_the_company_knowledge_shape_twice(fakes):
                 "order_by": None,
                 "limit": 50,
                 "include_test_data": False,
+            },
+        ),
+        (
             "get_metric",
             {"metric": "MATTERS_TOTAL", "period": "2025"},
             "metric",
@@ -423,6 +429,8 @@ def test_fetch_returns_the_company_knowledge_shape_twice(fakes):
                 "stage": None,
                 "valdkond": None,
             },
+        ),
+        (
             "get_department",
             {"section": "done", "period": "30d"},
             "department",

@@ -311,6 +311,8 @@ def tool_specs() -> list[ToolSpec]:
                 page=_page(a),
             ),
             count=_length_of("results"),
+        ),
+        ToolSpec(
             name="query_data",
             title="Count and group Juristid data",
             description=(
@@ -648,6 +650,10 @@ def tool_specs() -> list[ToolSpec]:
                 track=a.get("track"),
                 stage=a.get("stage"),
                 valdkond=a.get("valdkond"),
+            ),
+            count=_one,
+        ),
+        ToolSpec(
             name="get_department",
             title="Osakond, the head's sections",
             description=(

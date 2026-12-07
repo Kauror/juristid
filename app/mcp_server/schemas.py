@@ -187,6 +187,8 @@ _search_everything_fields: dict[str, Any] = {
 SearchEverythingArguments: type[StrictArguments] = create_model(
     "SearchEverythingArguments", __base__=StrictArguments, **_search_everything_fields
 )
+
+
 class QueryFilter(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -593,6 +595,9 @@ class GetMetricArguments(StrictArguments):
     ] = None
     valdkond: Annotated[
         str | None, Field(max_length=80, description="Only this Valdkond key (as the page).")
+    ] = None
+
+
 class GetDepartmentArguments(StrictArguments):
     section: Annotated[
         Literal["team", "done"] | None,
@@ -664,6 +669,8 @@ class SearchRecordsOutput(_ReaderAnswer):
 class SearchEverythingOutput(_ReaderAnswer):
     """One page (20) of the best-matching records of every kind, with their full rows, filtered
     by kind and date; and whether more follow."""
+
+
 class QueryDataOutput(_ReaderAnswer):
     """Aggregates over a fixed catalogue: rows of group values and metrics, how many records
     matched, and the caveat that a count here is a count of records as stored. With no entity:
@@ -720,6 +727,8 @@ class OpinionStatisticsOutput(_ReaderAnswer):
 class MetricOutput(_ReaderAnswer):
     """One Statistika figure with its status, population, coverage and breakdown, or, with no
     metric named, the list of metrics with what each counts and over which clock."""
+
+
 class DepartmentOutput(_ReaderAnswer):
     """Osakond's Meeskond (a count per colleague, alphabetical, not a ranking) and Tehtud (what the
     department finished in a window), for the department head only."""

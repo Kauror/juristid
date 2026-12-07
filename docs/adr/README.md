@@ -261,6 +261,8 @@ consequences and reversibility.
 **Numbers with no record on this branch.** `tests/test_architecture_decisions.py`
 requires every gap in the numbering to be named here:
 
+- 0246 — reserved for «LimeSurvey», PR 813 (not yet merged; waiting on the owner). The record lands
+  with that PR, which then removes this line.
 - 0157 — reserved for «Lovable data is mirrored for comparison, never canonical».
   It is on `feature/lovable-mirror` (PR #429, still open), and the owner accepted
   the architecture only on 2026-10-13, with activation not approved. The record

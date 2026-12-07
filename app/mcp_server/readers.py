@@ -4496,6 +4496,8 @@ def metric(
         raise InvalidArgument(str(exc)) from exc
     except LookupError as exc:
         raise NotFound() from exc
+
+
 def department(
     user: Any,
     *,

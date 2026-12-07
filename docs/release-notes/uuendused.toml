@@ -7,13 +7,10 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
-# r115 — ChatGPT ühenduse üldotsing (ADR 0247). Ainult lugemine; andmebaasi muudatusi ei ole.
-# r116 — ChatGPT ühenduse loendamistööriist (ADR 0248). Ainult lugemine; andmebaasi muudatusi ei ole.
-# r117 — ChatGPT ühenduse Statistika arvud (ADR 0249). Ainult lugemine; andmebaasi muudatusi ei ole.
-# r118 — ChatGPT ühenduse Osakonna juhataja vaated (ADR 0250). Ainult lugemine; andmebaasi muudatusi ei ole.
-# KAVANDATUD kuupäev: nihuta see enne paigaldust tegelikule paigalduspäevale (leht näitab kirjet kohe, kui pilt töötab).
+# r115 — ChatGPT ühenduse neli uut lugemistööriista (ADR 0247–0250): üldotsing, loendamine, Statistika arvud, Osakonna juhataja vaated.
+# Ainult lugemine; andmebaasi muudatusi ei ole. KAVANDATUD kuupäev: nihuta see enne paigaldust tegelikule paigalduspäevale.
 [[day]]
-date = 2026-12-09
+date = 2026-12-08
 basis = "deployment"
 changes = [
   "ChatGPT ühendus otsib nüüd ühe küsimusega kõigist kirjetest korraga (teemad, märkmed, arvamused, dokumentide sisu, tähtajad) ja oskab piirata aega ning sorteerida uuemad ette. Osakonnajuhataja (või kõik, kui juhataja on Uute eelnõude lehe avanud) leiab otsinguga ka Monitooringu uusi eelnõusid.",
