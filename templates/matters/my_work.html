@@ -34,10 +34,16 @@ The rail holds only what has no honest place on a timeline.
     <p class="pw-crumb"><a href="{% url 'matters:department' %}">← Osakond</a></p>
   {% endif %}
 
+  {% comment %}
+    One's own desk has no heading band: the tab row above says where the reader
+    is, and the page starts at its figures. A colleague's desk keeps the head —
+    it is the only place that says whose desk it is.
+  {% endcomment %}
+  {% if is_self %}
+    <h1 class="visually-hidden">Minu asjad</h1>
+  {% else %}
   <div class="workhead">
-    <h1 class="workhead__title">
-      {% if is_self %}Minu asjad{% else %}{{ subject.display_name }} · asjad{% endif %}
-    </h1>
+    <h1 class="workhead__title">{{ subject.display_name }} · asjad</h1>
 
     {% if not is_self %}
       {% comment %}
@@ -90,6 +96,7 @@ The rail holds only what has no honest place on a timeline.
       <time datetime="{{ today|date:'Y-m-d' }}">{{ today|date:"l, j. F Y" }}</time>
     </span>
   </div>
+  {% endif %}
 
   {% comment %}
     Seis. The same component and the same order as Osakond, so a number never
@@ -518,41 +525,27 @@ The rail holds only what has no honest place on a timeline.
         Counts, never ratings. No rank, no percentage, no comparison with a
         colleague — the same refusal Osakond opens with.
 
-        Open by default in both views. It used to be collapsed on one's own
-        desk, on the reasoning that a person already knows their own numbers
-        (02-EKRAANID §A); live use reversed that. What a person knows is
-        roughly, and the block was being opened every morning to find out
-        exactly. `is_self` decides the label, never the state, and since
-        2026-10-28 the state is the reader's own: a remembered block
-        (`my_work.statistics`, app/accounts/disclosures.py), so somebody who
-        closes it finds it closed tomorrow.
+        Always open, and no longer a foldout (owner, 2026-12-07): a person knows
+        their own numbers roughly and wants them exactly, and a block that has to
+        be opened every morning to read them is a step for nothing. On one's own
+        desk the heading is the way to Minu statistika's page; on a colleague's
+        desk it is a plain heading, because that page shows nobody's figures but
+        the signed-in person's.
       {% endcomment %}
       <section class="railblock" aria-label="Statistika">
-        <details class="foldout" {% disclosure "my_work.statistics" %}>
-          <summary class="foldout__trigger">
-            <span class="foldout__label">{% if is_self %}Minu statistika{% else %}Statistika{% endif %}</span>
-          </summary>
-          <div class="foldout__body">
-            <div class="pw-stats">
-              <p class="pw-stats__grp">{{ work.stats.month_label }}</p>
-              {% for row in work.stats.month %}
-                <span>{{ row.label }} <b>{{ row.value }}</b></span>
-              {% endfor %}
-              <p class="pw-stats__grp">{{ work.stats.year_label }}</p>
-              {% for row in work.stats.year %}
-                <span>{{ row.label }} <b>{{ row.value }}</b></span>
-              {% endfor %}
-            </div>
-            {# Owner decision J-04 (r104): the foldout counts by the Teema's current owner; Minu statistika by the sender. #}
-            <p class="statpanel__note">Teema praeguse vastutaja järgi. Saatja järgi loeb «Minu statistika».</p>
-            {# Minu statistika's own page (docs/adr/0223): one's own desk only. #}
-            {% if is_self %}<p class="pw-stats__links">
-              <a class="quietlink pw-stats__more" href="{% url 'matters:my_statistics' %}">Kõik minu statistika →</a>
-              <a class="quietlink pw-stats__more" href="{% url 'matters:my_deadlines' %}">Minu tähtajad →</a>
-              <a class="quietlink pw-stats__more" href="{% url 'matters:my_effective_dates' %}">Minu jõustumised →</a>
-            </p>{% endif %}
-          </div>
-        </details>
+        <h2 class="railblock__label" id="pw-stats-title">
+          {% if is_self %}<a href="{% url 'matters:my_statistics' %}">Minu statistika</a>{% else %}Statistika{% endif %}
+        </h2>
+        <div class="pw-stats">
+          <p class="pw-stats__grp">{{ work.stats.month_label }}</p>
+          {% for row in work.stats.month %}
+            <span>{{ row.label }} <b>{{ row.value }}</b></span>
+          {% endfor %}
+          <p class="pw-stats__grp">{{ work.stats.year_label }}</p>
+          {% for row in work.stats.year %}
+            <span>{{ row.label }} <b>{{ row.value }}</b></span>
+          {% endfor %}
+        </div>
       </section>
 
     </aside>

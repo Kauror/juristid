@@ -449,23 +449,23 @@ def test_the_read_is_bounded_whatever_the_size_of_the_desk(specialist, other_spe
 # ---------------------------------------------------------------------------
 
 
-def test_minu_statistika_is_a_remembered_block(client, specialist):
+def test_viimased_tegevused_is_a_remembered_block(client, specialist):
     client.force_login(specialist)
     body = client.get(MY_WORK).content.decode()
-    at = body.index('class="foldout__label">Minu statistika<')
+    at = body.index('class="foldout__label">Viimased tegevused<')
     tag = body[body.rindex("<details", 0, at) : body.index(">", body.rindex("<details", 0, at))]
 
-    assert 'data-disclosure="my_work.statistics"' in tag
+    assert 'data-disclosure="my_work.recent_activity"' in tag
     assert " open" in tag
 
 
-def test_a_closed_statistics_block_stays_closed(client, specialist):
+def test_a_closed_activity_block_stays_closed(client, specialist):
     from app.accounts.disclosures import remember
 
-    remember(specialist, "my_work.statistics", opened=False)
+    remember(specialist, "my_work.recent_activity", opened=False)
     client.force_login(specialist)
     body = client.get(MY_WORK).content.decode()
-    at = body.index('class="foldout__label">Minu statistika<')
+    at = body.index('class="foldout__label">Viimased tegevused<')
     tag = body[body.rindex("<details", 0, at) : body.index(">", body.rindex("<details", 0, at))]
 
     assert " open" not in tag

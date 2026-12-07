@@ -20,13 +20,10 @@ The period, the lawyer and the trend range are links: the state is the URL.
 
 {% block content %}
 <div class="page statdash">
-  <div class="pagehead">
-    <h1 class="pagehead__title">Statistika</h1>
-    <span class="pagehead__context">{{ period.span }}</span>
-    {# «Majanduspoliitika ülevaade» moved to Osakond's column, under Aruandlus (owner, 2026-11-23). #}
-  </div>
+  {# The header band, as on every top-level page: the views are its sub-menu. «Majanduspoliitika ülevaade» moved to Osakond's column, under Aruandlus (owner, 2026-11-23). #}
+  <h1 class="visually-hidden">Statistika · {{ period.span }}</h1>
 
-  <nav class="tabs" aria-label="Statistika vaated">
+  <nav class="tabs topband" aria-label="Statistika vaated">
     {# Each tab carries the period in the words it reads (`opinion_views.tab_links`, UX-15). #}
     {% for tab in tab_links %}
       <a class="tabs__tab {% if tab.active %}is-active{% endif %}"
@@ -79,7 +76,7 @@ The period, the lawyer and the trend range are links: the state is the URL.
       <summary class="statchip{% if jurist %} is-active{% endif %}">{% if jurist %}{{ jurist_label }}{% else %}Kõik juristid{% endif %} ▾</summary>
       <div class="rangepicker__menu statdash__menu">
         {% for link in jurist_links %}
-          <a class="rangepicker__item{% if link.active %} is-active{% endif %}" href="{{ link.url }}">{{ link.label }}</a>
+          <a class="rangepicker__item{% if link.active %} is-active{% endif %}{% if link.former %} rangepicker__item--former{% endif %}{% if link.starts_former %} rangepicker__item--first-former{% endif %}" href="{{ link.url }}">{{ link.label }}</a>
         {% endfor %}
       </div>
     </details>

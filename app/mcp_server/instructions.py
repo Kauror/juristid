@@ -54,6 +54,11 @@ Tools:
   deadlines, important deadlines and DO steps with a deadline; overdue ones apart;
   parliamentary dates apart as external facts. A WAIT or MONITOR review date is not a
   deadline. Use it for «what is due this week?».
+- get_recent_activity(scope?, since?, until?, days?, kinds?, page?): what happened lately
+  on the caller's matters - Minu asjad «Viimased tegevused»: matter, date, event (Saabus,
+  Märge, Arvamus saadetud, Sissekanne lisatud ...) and who did it when somebody else.
+  Default your own desk; scope department (head only) is every matter you may see. Use it for
+  «what happened on my topics this week?» (days: 7).
 - list_draft_candidates(status?, strength?, source?, since?, until?, page?) and
   get_draft_candidate(candidate): Monitooring «Uued eelnõud», drafts found in the
   registers that no matter follows yet, with a summary block. Only if the head opened

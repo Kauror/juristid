@@ -12,11 +12,7 @@ that already edits the record on its Teema.
 <link rel="stylesheet" href="{% static 'css/my-dates.css' %}">
 <div class="page mydates">
   {% include "matters/_my_tabs.html" %}
-
-  <div class="pagehead">
-    <h1 class="pagehead__title">Minu tähtajad</h1>
-    <span class="pagehead__context">sinu avatud teemade tähtajad ja tegevuste kuupäevad</span>
-  </div>
+  <h1 class="visually-hidden">Minu tähtajad</h1>
 
   <nav class="mydates__cards" aria-label="Tähtajad aja järgi">
     {% for card in page.cards %}

@@ -153,8 +153,9 @@ def test_the_range_control_is_in_the_url(page, base_url):
     _shoot(page, "minu-too-koik-tahtajad")
 
 
-def test_both_foldouts_are_readable_without_a_click(page, base_url):
-    """«Viimased tegevused» and «Minu statistika» start open.
+def test_the_activity_foldout_and_the_statistics_block_are_readable_without_a_click(page, base_url):
+    """«Viimased tegevused» starts open; «Minu statistika» is no foldout any more
+    (owner, 2026-12-07) and is always drawn.
 
     Asserted on visibility rather than on the attribute: `open` in the markup
     and a body a person can actually read are two different claims, and it is
@@ -163,14 +164,15 @@ def test_both_foldouts_are_readable_without_a_click(page, base_url):
     _open(page, base_url, SANDRA, "/minu-asjad/", 1440)
 
     entries = page.locator(".workband--activity > details.foldout")
-    statistics = page.locator('.railblock[aria-label="Statistika"] details.foldout')
+    statistics = page.locator('.railblock[aria-label="Statistika"]')
 
-    for name, foldout in (("tegevused", entries), ("statistika", statistics)):
-        assert foldout.count() == 1, f"the {name} foldout is not on the page"
-        assert foldout.get_attribute("open") is not None, f"the {name} foldout starts closed"
-        assert foldout.locator(".foldout__body").is_visible(), (
-            f"the {name} foldout is marked open and shows nothing"
-        )
+    assert entries.count() == 1, "the activity foldout is not on the page"
+    assert entries.get_attribute("open") is not None, "the activity foldout starts closed"
+    assert entries.locator(".foldout__body").is_visible(), (
+        "the activity foldout is marked open and shows nothing"
+    )
+    assert statistics.locator("details").count() == 0, "the statistics block is a foldout again"
+    assert statistics.locator(".pw-stats").is_visible(), "the statistics block shows nothing"
 
     # The disclosure still works: this is a default, not a removal. It is a
     # remembered block (`my_work.recent_activity`), so the click is stored for

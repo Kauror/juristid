@@ -129,10 +129,11 @@
   color: var(--text-muted);
 }
 
-/* «kõik 2 ▾» — the disclosure's own affordance, in the place and the weight the
-   link it replaces had. The glyph is here rather than in the template so it
-   stays out of the accessible name, and it turns rather than disappearing:
-   unlike «Näita veel N», this control is how the window is shut again. */
+/* «kõik 2 ▾» — what a *shut* window holds, and the way to open it. The glyph is
+   here rather than in the template so it stays out of the accessible name.
+   An open window already shows every row it counts, so the label says nothing
+   there and is not drawn (owner, 2026-12-07: «hide them when all are shown»);
+   the heading is still the control that shuts it. */
 .uxdl__all {
   margin-left: auto;
   font: 600 var(--typography-size-meta-sm)/1 var(--typography-font-sans);
@@ -144,8 +145,8 @@
   color: var(--text-muted);
 }
 
-.uxdl[open] > .uxdl__head .uxdl__all::after {
-  content: " ▴";
+.uxdl[open] > .uxdl__head .uxdl__all {
+  display: none;
 }
 
 .uxdl__head:hover .uxdl__all {

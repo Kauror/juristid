@@ -3,10 +3,8 @@ Monitooring's head (docs/adr/0219): the title and the three sections as tabs, ea
 the count of what waits there. Whether the tab is open to everyone is set in Haldus →
 Osakonna töökorraldus (owner, 2026-11-22). Included by every Monitooring page.
 {% endcomment %}
-<div class="pagehead">
-  <h1 class="pagehead__title">Monitooring</h1>
-</div>
-<nav class="tabs" aria-label="Monitooringu osad">
+<h1 class="visually-hidden">Monitooring</h1>
+<nav class="tabs topband" aria-label="Monitooringu osad">
   {% for section in monitooring_sections %}
     <a class="tabs__tab {% if monitooring_active == section.key %}is-active{% endif %}"
        {% if monitooring_active == section.key %}aria-current="page"{% endif %}

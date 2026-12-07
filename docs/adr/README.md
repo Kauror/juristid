@@ -252,6 +252,7 @@ consequences and reversibility.
 | [0242](0242-updates-are-watched-weekly-and-reported-never-applied.md) | Updates are watched weekly and reported, never applied; the monitor sends one weekly report (update-watch workflow and rolling issue; monitor `updates` key and extended digest; no migration) | Proposed |
 | [0243](0243-the-mcp-read-set-grows-by-five-questions-the-set-could-not-answer.md) | The MCP read set grows by questions it could not answer: `get_upcoming_deadlines` first, then register findings in `get_matter`, draft candidates, data freshness and opinion statistics (read-only; no migration, no role change) | Proposed |
 | [0244](0244-the-nightly-register-watch-adds-menetluse-links-on-an-exact-tahis-match.md) | The nightly register watch adds `Menetluse link`s on an exact tähis match: add-only, removal respected, labelled «lisatud automaatselt», reads stored findings only, off until the owner says (no migration) | Proposed |
+| [0245](0245-get-recent-activity-reads-the-recent-activity-page.md) | `get_recent_activity` reads the «Viimased tegevused» page, not a second feed (read-only; own topics by default, head-only department scope, re-checked with `visible_to`) | Proposed |
 | [0246](0246-a-kaasamines-questionnaire-link-is-read-back-from-limesurvey-for-its-response-count.md) | A Kaasamine's questionnaire link («Küsimustiku link») is read back from LimeSurvey for its response count: a stats-only user from host secrets, survey id only leaves the application, kept apart from `Vastuseid`, off until the secrets are set (one additive migration) | Proposed |
 
 **Numbers with no record on this branch.** `tests/test_architecture_decisions.py`
@@ -266,8 +267,6 @@ requires every gap in the numbering to be named here:
 - 0216 — reserved for «Postipoiss letters are paired with Teemad by calibrated
   rule and by lawyers», on `feature/postipoiss-opinion-pairing` (not yet merged).
   The record lands with that branch, which then removes this line.
-- 0245 — reserved for the record of PR 811 (`get_recent_activity`, the MCP thread),
-  not yet merged. The record lands with that PR, which then removes this line.
 
 Naming: `NNNN-short-decision-title.md`.
 

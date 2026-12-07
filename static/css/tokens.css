@@ -126,6 +126,8 @@
      takes its `scroll-margin-top` from it too, so the clearance cannot drift
      away from the bar it is clearing (static/css/app.css). */
   --layout-topbar: 48px;
+  /* The header band under the main bar (`.topband`): one height for every page. */
+  --topband-height: 2.5rem;
   --layout-gutter: var(--spacing-8);
   --layout-workspace-max: 1600px;
   --layout-workspace-content: calc(var(--layout-workspace-max) - var(--layout-gutter) * 2);
