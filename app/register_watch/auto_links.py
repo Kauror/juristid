@@ -116,7 +116,9 @@ def proposals_for(matter: Matter) -> list[Proposal]:
     for target in WatchTarget.objects.filter(
         matter=matter, origin=TargetOrigin.TITLE, active=True, source=WatchSource.RIIGIKOGU
     ).order_by("pk"):
-        if target.url:
+        # Only the bill's own page: never a search or listing address, whatever a
+        # target row happens to hold.
+        if target.url and target.url == riigikogu.page_url(target.identifier):
             offer(ProceduralLinkKind.RIIGIKOGU, target.url, label)
     findings = (
         WatchFinding.objects.filter(matter=matter, target__origin=TargetOrigin.TITLE)
