@@ -395,10 +395,13 @@ def test_the_step_is_scheduled_in_its_own_lane_with_its_budget():
     assert nightly_schedule.EXECUTION_BUDGET["ecb-fx"] == dt.timedelta(minutes=8)
     assert nightly_schedule.FINISH_BY["ecb-fx"] <= nightly_schedule.CYCLE_COMPLETE_BY
     text = (settings.BASE_DIR / "scripts/deploy/juristid-nightly-cycle.sh").read_text("utf-8")
-    assert "(run_step ecb-fx - || true) &" in text
+    # ecb-fx still has its own lane; survey-stats follows it inside that lane (ADR 0246 amendment)
+    lane = "(\n  run_step ecb-fx - || true\n  run_step survey-stats - || true\n) &\necb_lane=$!"
+    assert lane in text
     assert "bounded ecb-fx fetch_ecb_rates --outcome-json" in text
     assert (
-        "BOUNDED_STEPS=(register-watch riigikogu register-sweep government-agenda ecb-fx)" in text
+        "BOUNDED_STEPS=(register-watch riigikogu register-sweep government-agenda ecb-fx survey-stats)"
+        in text
     )
 
 

@@ -1379,7 +1379,7 @@ def test_every_container_step_runs_under_its_budget_and_is_checked_gone(host) ->
         assert f"status {step}" in checked, step
     # Every verdict was kept for Haldus too.
     asks = (host["fake"] / "asks").read_text(encoding="utf-8")
-    assert asks.count("--record") == 5 and "--night 2026-01-15" in asks
+    assert asks.count("--record") == 6 and "--night 2026-01-15" in asks
 
 
 def test_a_step_stopped_at_its_budget_is_classified_with_the_timeout_code(host) -> None:
