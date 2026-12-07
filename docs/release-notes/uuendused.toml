@@ -14,11 +14,11 @@
 date = 2026-12-07
 basis = "deployment"
 changes = [
-  "ChatGPT ühendus oskab vastata küsimusele «mis on sel nädalal tähtajaga?»: ta näitab koja tähtaegu valitud ajavahemikus (vaikimisi tänasest nädala lõpuni) — vastamata arvamuse tähtaja, olulised tähtajad ja «Teen» sammud tähtajaga —, hilinenud tähtajad eraldi ning Riigikogu kuupäevad, mille jurist on teemale võtnud, eraldi välise kuupäevana. «Ootan» ja «Jälgin» kuupäevi tähtajana ei loeta. Ta näeb ainult seda, mida teema lehel näeks sama inimene.",
-  "ChatGPT ühendus näitab teema kohta ka seda, mis registrites on uut: ministeeriumide ja Riigikogu registrist leitud dokumendid, mida jurist ei ole veel teemasse lisanud. Need on märgitud kui «veel mitte fakt», mudeli hinnang on märgitud mudeli arvamusena ja iga allika juures on kirjas, millal seda viimati loeti. «Registritest» sakk näitab sama.",
-  "ChatGPT ühendus oskab vastata küsimustele koja arvamuste statistika kohta («mitu arvamust saatsime tänavu?», «kui suur osa oli tähtajaks?», «kui palju igaüks saatis?»): ta näitab Statistika lehe «Arvamused» enda numbreid valitud perioodi kohta (3, 6, 12 kuud, kalendriaasta või kuupäevad) võrdluse, kuude, õigusakti liikide, valdkondade, saatjate, 2011. aasta pikkade suundade ja rekorditega, ilma neid uuesti arvutamata. Arvud juristi kaupa on arvud, mitte pingerida. Minu statistikat see ei sisalda.",
-  "ChatGPT ühendus oskab öelda, kui värske andmestik on: iga allika (Lovable'i sünkroonimine, registrite kontroll, uute eelnõude otsing, Riigikogu etapid) seis ja viimase katse ning viimase veatu käivituse kuupäev Juristidi enda öiste sammude kirjete järgi. Midagi ei küsita allikatelt uuesti; vigade tekste, hosti nimesid ega ootel olevate asjade arve ei näidata. Kui allika kohta pole veel kirjet, on seis «teadmata», mitte «värske».",
-  "ChatGPT ühendus näeb Monitooringu «Uued eelnõud» lehte (kaks tööriista: nimekiri koondtabeliga ja üks eelnõu): milline eelnõu on ootel, mitu on teemaks võetud või kõrvale jäetud ja kui kaua ootamine on kestnud mediaanina. Seda näeb ainult see, kellele osakonnajuhataja on lehe avanud (juhataja ise alati) — samamoodi nagu lehel. Mudeli hinnang («Tugev», «Võimalik» jne) ja põhjendus on märgitud mudeli arvamusena, mitte faktina; seotud teema on nimetatud ainult siis, kui inimene seda ise näeks. Eelnõul endal tähtaega ei ole; Riigikogu komisjoni kuupäev on välja toodud ainult siis, kui kojale on kutse, ja välise kuupäevana.",
+  "ChatGPT ühendus oskab vastata küsimusele «mis on sel nädalal tähtajaga?»: ta näitab arvamuste ja sammude tähtaegu ning Riigikogu kuupäevi.",
+  "ChatGPT ühendus näitab teema juures ka seda, mis registrites on uut: leitud dokumente, mida jurist ei ole veel teemasse lisanud. Need on märgitud «veel mitte fakt».",
+  "ChatGPT ühendus oskab vastata arvamuste statistika küsimustele («mitu arvamust saatsime tänavu?»), samade numbritega, mis on Statistika lehel.",
+  "ChatGPT ühendus oskab öelda, kui värske andmestik on: Lovable'i sünkroonimine, registrite kontroll, eelnõude otsing ja Riigikogu etapid.",
+  "ChatGPT ühendus näeb Monitooringu «Uued eelnõud» lehte, aga ainult siis, kui osakonnajuhataja on lehe avanud.",
 ]
 
 # r109 + r110 — r110 (samal päeval): r109 QA parandus Q-01 (#795), uuenduste jälgimine (#793, hooldus), väljalaskekomplekt (#791)
