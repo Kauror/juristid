@@ -7,6 +7,15 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
+# r116 — ChatGPT ühenduse loendamistööriist (ADR 0248). Ainult lugemine; andmebaasi muudatusi ei ole.
+# KAVANDATUD kuupäev: nihuta see enne paigaldust tegelikule paigalduspäevale (leht näitab kirjet kohe, kui pilt töötab).
+[[day]]
+date = 2026-12-09
+basis = "deployment"
+changes = [
+  "ChatGPT ühendus oskab vastata «mitu» ja «kui palju» küsimustele: loendab teemasid, saadetud arvamusi, tähtaegu, kaasamisi ja registrileide ning rühmitab need näiteks vastutaja, aasta, kuu või valdkonna kaupa. Ta näeb ainult neid kirjeid, mida sina ka rakenduses näed, ja vastab arvudega, mitte kirjete tekstiga.",
+]
+
 # r112 — ChatGPT ühenduse uued lugemistööriistad (ADR 0243): tähtajad, teema registrileiud, uued eelnõud, andmete värskus,
 # arvamuste statistika. Ainult lugemine; andmebaasi muudatusi ega rollimuudatusi ei ole. KAVANDATUD kuupäev: nihuta see
 # enne paigaldust tegelikule paigalduspäevale (leht näitab kirjet kohe, kui pilt töötab).

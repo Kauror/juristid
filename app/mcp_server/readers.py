@@ -812,6 +812,51 @@ def search_records(
 
 
 # ---------------------------------------------------------------------------
+# query_data — structured counts and groupings over a fixed catalogue (docs/adr/0248)
+# ---------------------------------------------------------------------------
+
+
+def query_data(
+    user: Any,
+    *,
+    entity: str | None = None,
+    filters: Any = None,
+    group_by: Any = None,
+    metrics: Any = None,
+    order_by: Any = None,
+    limit: int = 50,
+    include_test_data: bool = False,
+) -> dict[str, Any]:
+    """`query_data`: aggregates over a vetted catalogue, scoped to what the caller may open.
+
+    No entity: the catalogue itself (entities, fields, operators, enum values, limits). The
+    catalogue, the validation and the query are `app.mcp_server.query_data`; this reader adds the
+    caller check and the error mapping. A caller an entity's page is not open to is answered as
+    for an unknown record.
+    """
+    from app.mcp_server import query_data as engine
+
+    _require_reader(user)
+    try:
+        return engine.run(
+            user,
+            {
+                "entity": entity,
+                "filters": filters,
+                "group_by": group_by,
+                "metrics": metrics,
+                "order_by": order_by,
+                "limit": limit,
+                "include_test_data": include_test_data,
+            },
+        )
+    except engine.QueryError as exc:
+        raise InvalidArgument(str(exc)) from exc
+    except LookupError:
+        raise NotFound() from None
+
+
+# ---------------------------------------------------------------------------
 # get_matter — the structured snapshot
 # ---------------------------------------------------------------------------
 

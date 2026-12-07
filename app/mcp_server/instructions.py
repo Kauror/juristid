@@ -36,6 +36,9 @@ Tools:
 - search(query): ranked sources for a question; returns ids, titles and URLs.
 - fetch(id): the full text of one source by the id search returned. Long text comes
   in parts: metadata.truncated is true and metadata.next_id names the next part.
+- query_data(entity?, filters?, group_by?, metrics?, order_by?, limit?): counts and
+  groupings over a fixed catalogue («how many opinions per lawyer in 2026?»). Call it
+  with no entity first to get the catalogue. Numbers by group, never record text.
 - search_records(query, source_kinds?, matter?, page?): the same search with the
   whole row - kind, matter, snippet, locator, date - 20 per page.
 - get_matter(matter): where a matter stands - stage, work status, responsible

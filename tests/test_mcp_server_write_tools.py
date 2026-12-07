@@ -60,6 +60,7 @@ LATER_TOOL_NAMES = {
     "get_data_freshness",
     "get_opinion_statistics",
     "get_recent_activity",
+    "query_data",
 }
 
 #: sha256 of the eight read tools' `tools/list` entries (sorted by name, canonical

@@ -127,6 +127,93 @@ SearchRecordsArguments: type[StrictArguments] = create_model(
 )
 
 
+class QueryFilter(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    field: Annotated[str, Field(min_length=1, max_length=40, description="A field of the entity.")]
+    op: Annotated[
+        Literal["eq", "ne", "in", "contains", "gt", "gte", "lt", "lte", "is_null"],
+        Field(
+            description="eq, ne, in (a list), contains (text, 2+ characters), gt/gte/lt/lte "
+            "(numbers and dates), is_null (true or false). Which a field takes is in the catalogue."
+        ),
+    ]
+    value: Annotated[
+        Any,
+        Field(
+            description=(
+                "The value: text, a whole number, a YYYY-MM-DD date, true/false, or a list for in."
+            )
+        ),
+    ] = None
+
+
+class QueryMetric(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    fn: Annotated[
+        Literal["count", "count_distinct", "min", "max", "sum", "avg"],
+        Field(description="count counts records (no field). sum and avg only on quantity fields."),
+    ]
+    field: Annotated[
+        str | None, Field(max_length=40, description="The field, except for count.")
+    ] = None
+
+
+class QueryOrder(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    key: Annotated[
+        str, Field(min_length=1, max_length=60, description="A group_by field or a metric name.")
+    ]
+    direction: Annotated[Literal["asc", "desc"] | None, Field(description="Default desc.")] = "desc"
+
+
+class QueryDataArguments(StrictArguments):
+    entity: Annotated[
+        str | None,
+        Field(
+            max_length=40,
+            description=(
+                "What to count: matters, opinions, important_dates, engagements, draft_candidates "
+                "or register_findings. Omit it to get the catalogue: every entity with its fields, "
+                "operators, allowed values and limits."
+            ),
+        ),
+    ] = None
+    filters: Annotated[
+        list[QueryFilter] | None,
+        Field(max_length=8, description="Up to 8 conditions, all of which must hold."),
+    ] = None
+    group_by: Annotated[
+        list[Annotated[str, Field(min_length=1, max_length=40)]] | None,
+        Field(
+            max_length=2,
+            description=(
+                "Up to 2 fields to group by. A date field may be cut: received:year, "
+                "received:month, received:day."
+            ),
+        ),
+    ] = None
+    metrics: Annotated[
+        list[QueryMetric] | None,
+        Field(
+            max_length=4, description="What to compute per group. Default: one count of records."
+        ),
+    ] = None
+    order_by: Annotated[
+        list[QueryOrder] | None,
+        Field(max_length=6, description="Default: the first metric, largest first."),
+    ] = None
+    limit: Annotated[
+        int,
+        Field(strict=True, ge=1, le=100, description="Groups returned, 1 to 100 (default 50)."),
+    ] = 50
+    include_test_data: Annotated[
+        bool, Field(description="false (default): real data only. true also counts TEST matters.")
+    ] = False
+
+
 class GetMatterArguments(StrictArguments):
     matter: MatterRef
 
@@ -456,6 +543,12 @@ class _ReaderAnswer(BaseModel):
 
 class SearchRecordsOutput(_ReaderAnswer):
     """One page of ranked records with their full rows (20 per page), and whether more follow."""
+
+
+class QueryDataOutput(_ReaderAnswer):
+    """Aggregates over a fixed catalogue: rows of group values and metrics, how many records
+    matched, and the caveat that a count here is a count of records as stored. With no entity:
+    the catalogue."""
 
 
 class MatterOutput(_ReaderAnswer):
