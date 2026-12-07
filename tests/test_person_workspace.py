@@ -513,9 +513,7 @@ def test_the_activity_foldout_starts_open_on_a_colleagues_desk_too(
     assert "open" in _foldout_tag(body, "Viimased tegevused")
 
 
-def test_minu_statistika_is_always_open_and_its_heading_is_the_way_to_the_page(
-    client, specialist
-):
+def test_minu_statistika_is_always_open_and_its_heading_is_the_way_to_the_page(client, specialist):
     """No foldout any more (owner, 2026-12-07): the block is always drawn and its
     heading is a link to Minu statistika. The explanatory note and the three
     links under the figures are gone."""
@@ -523,9 +521,7 @@ def test_minu_statistika_is_always_open_and_its_heading_is_the_way_to_the_page(
     body = client.get(reverse("matters:my_work")).content.decode()
 
     assert 'class="foldout__label">Minu statistika<' not in body
-    assert (
-        f'<a href="{reverse("matters:my_statistics")}">Minu statistika</a>' in body
-    )
+    assert f'<a href="{reverse("matters:my_statistics")}">Minu statistika</a>' in body
     assert 'class="pw-stats"' in body
     assert "Saatja järgi loeb" not in body
     assert "Kõik minu statistika" not in body
