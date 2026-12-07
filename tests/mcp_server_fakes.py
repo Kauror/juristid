@@ -136,6 +136,7 @@ CANNED: dict[str, dict[str, Any]] = {
     "search_everything": {"results": [], "total": 0, "page": 1, "query": "x"},
     "query_data": {"rows": [], "entity": "matters", "matching_records": 0},
     "metric": {"metric": "MATTERS_TOTAL", "value": 0, "status": "AVAILABLE", "segments": []},
+    "department": {"team": {"rows": []}, "done": {"rows": []}},
     "recent_activity": {"activities": [], "scope": "mine", "total": 0, "page": 1},
     "draft_candidate": {"id": "5b0b8a4e-6a55-4f0e-9d7b-1f3c1ad0f001", "documents": []},
     # The Lovable synchronisation readers (docs/adr/0201 §9).

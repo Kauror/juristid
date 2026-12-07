@@ -106,6 +106,7 @@ LATER_TOOL_NAMES = frozenset(
         "search_everything",
         "query_data",
         "get_metric",
+        "get_department",
     }
 )
 #: Every tool the server lists with writes off.

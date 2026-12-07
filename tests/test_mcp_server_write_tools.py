@@ -63,6 +63,7 @@ LATER_TOOL_NAMES = {
     "search_everything",
     "query_data",
     "get_metric",
+    "get_department",
 }
 
 #: sha256 of the eight read tools' `tools/list` entries (sorted by name, canonical

@@ -689,13 +689,15 @@ def test_the_whole_tool_set_runs_on_read_only_connections(world, mcp, read_only_
     # This world has no Lovable pilot: a Teema's synchronisation history is «not
     # found» (checked, read-only too, below), so it is not among the answers.
     # The two draft-candidate tools are refused here too: the page is the department head's
-    # and has not been opened to this colleague (docs/adr/0243 §4), checked read-only below.
-    audience_gated = {"list_draft_candidates", "get_draft_candidate"}
+    # and has not been opened to this colleague (docs/adr/0243 §4), checked read-only below;
+    # get_department is the head's by capability (docs/adr/0250).
+    audience_gated = {"list_draft_candidates", "get_draft_candidate", "get_department"}
     assert {name for name, _ in answers} == (
         w.TOOL_NAMES - {"get_lovable_sync_matter_changes"} - audience_gated
     )
     for name, arguments in (
         ("list_draft_candidates", {}),
+        ("get_department", {}),
         ("get_draft_candidate", {"candidate": "5b0b8a4e-6a55-4f0e-9d7b-1f3c1ad0f001"}),
     ):
         assert (

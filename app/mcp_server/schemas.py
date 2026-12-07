@@ -593,6 +593,24 @@ class GetMetricArguments(StrictArguments):
     ] = None
     valdkond: Annotated[
         str | None, Field(max_length=80, description="Only this Valdkond key (as the page).")
+class GetDepartmentArguments(StrictArguments):
+    section: Annotated[
+        Literal["team", "done"] | None,
+        Field(description="team (Meeskond) or done (Tehtud); leave out for both."),
+    ] = None
+    period: Annotated[
+        Literal["7d", "14d", "30d", "13w", "year"] | None,
+        Field(description="The window for done: 7d (default), 14d, 30d, 13w or year."),
+    ] = None
+    since: Annotated[
+        IsoDate | None, Field(description="Custom window start, YYYY-MM-DD; give with until.")
+    ] = None
+    until: Annotated[
+        IsoDate | None, Field(description="Custom window end, YYYY-MM-DD; give with since.")
+    ] = None
+    kind: Annotated[
+        Literal["all", "opinions", "victories", "closed", "entries"] | None,
+        Field(description="Narrow the rows of done to one kind (the summary stays whole)."),
     ] = None
 
 
@@ -702,6 +720,9 @@ class OpinionStatisticsOutput(_ReaderAnswer):
 class MetricOutput(_ReaderAnswer):
     """One Statistika figure with its status, population, coverage and breakdown, or, with no
     metric named, the list of metrics with what each counts and over which clock."""
+class DepartmentOutput(_ReaderAnswer):
+    """Osakond's Meeskond (a count per colleague, alphabetical, not a ranking) and Tehtud (what the
+    department finished in a window), for the department head only."""
 
 
 class DataFreshnessOutput(_ReaderAnswer):

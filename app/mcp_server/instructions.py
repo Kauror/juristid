@@ -82,6 +82,9 @@ Tools:
 - get_metric(metric?, period?, record_mode?, origin?, track?, stage?, valdkond?): one
   Statistika figure by key, the page's own number with its status, coverage and
   breakdown; no metric lists them all. Use it before computing a total yourself.
+- get_department(section?, period?, since?, until?, kind?): Osakond's head-only
+  sections - the team table (a count per colleague, never a ranking) and what the
+  department finished (Tehtud). Department head only; others get not found.
 - list_matters(responsible?, organisation?, next_action_kind?, open?, record_mode?,
   page?): the register's matters filtered - use it for «what is Marko responsible
   for?» (responsible), «what are we waiting for from the ministry?» (organisation with

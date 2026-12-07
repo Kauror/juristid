@@ -53,6 +53,8 @@ TOOL_NAMES = {
     "query_data",
     # Deliberately (docs/adr/0249): one Statistika figure by key, from the page's own selectors.
     "get_metric",
+    # Deliberately (docs/adr/0250): Osakond's head-only sections for an AI client.
+    "get_department",
 }
 
 
@@ -206,6 +208,7 @@ def test_every_input_schema_is_strict_and_names_no_identity(fakes):
             "stage",
             "valdkond",
         },
+        "get_department": {"section", "period", "since", "until", "kind"},
         "get_recent_activity": {
             "scope",
             "since",
@@ -420,6 +423,11 @@ def test_fetch_returns_the_company_knowledge_shape_twice(fakes):
                 "stage": None,
                 "valdkond": None,
             },
+            "get_department",
+            {"section": "done", "period": "30d"},
+            "department",
+            (),
+            {"section": "done", "period": "30d", "since": None, "until": None, "kind": None},
         ),
         (
             "get_recent_activity",
