@@ -322,3 +322,22 @@ def test_every_query_is_logged(specialist, caplog):
     assert line.startswith("mcp_query_data ")
     assert '"entity": "matters"' in line and '"group_by": ["owner"]' in line
     assert str(specialist.pk) in line
+
+
+def test_a_group_key_never_comes_from_a_matter_the_caller_cannot_see(specialist):
+    # Authorization is the queryset the groups are built from, not a filter on the answer: a
+    # caller the scope reads nothing for (no session, or an account that reads no business
+    # content) gets no group, so no owner or organisation name of a matter it cannot open.
+    from django.contrib.auth.models import AnonymousUser
+
+    from app.core.enums import Visibility
+    from app.mcp_server import query_data as engine
+
+    _matter(specialist, visibility=Visibility.RESTRICTED, title="Salajane")
+    _matter(specialist)
+
+    for group in ("owner", "addressee", "stage", "policy_area"):
+        answer = engine.run(AnonymousUser(), {"entity": "matters", "group_by": [group]})
+        assert answer["rows"] == [] and answer["matching_records"] == 0, group
+    seen = engine.run(AnonymousUser(), {"entity": "matters"})
+    assert seen["rows"] == [{"count": 0}]
