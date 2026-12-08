@@ -39,6 +39,7 @@ class Migration(migrations.Migration):
                     "arguments",
                     models.JSONField(blank=True, default=dict, verbose_name="argumendid"),
                 ),
+                ("anonymous", models.BooleanField(default=False, verbose_name="anonüümne")),
                 (
                     "correlation_id",
                     models.UUIDField(blank=True, null=True, verbose_name="päringu tunnus"),

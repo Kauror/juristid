@@ -323,7 +323,8 @@ def build_app(*, runtime: ReaderRuntime | None = None) -> Starlette:
             answer = refusal("invalid_argument", "The body must be one JSON object.")
             return done(_refused(answer), answer.code)
         raw_token = _bearer(request)
-        if not raw_token:
+        anonymous_record = path == RECORD_PATH and "anonymous" in payload
+        if not raw_token and not anonymous_record:
             return done(_refused(refusal("unauthorized")), "unauthorized")
 
         if path == RECORD_PATH:
@@ -337,6 +338,11 @@ def build_app(*, runtime: ReaderRuntime | None = None) -> Starlette:
                 return done(_refused(answer), answer.code)
 
             def record_it() -> tuple[dict[str, Any] | Refusal, Any]:
+                if fields["anonymous"]:
+                    # The no-sign-in endpoint (docs/adr/0253): the gateway key is the proof that
+                    # the caller is `mcp`; the row names no user and any bearer is ignored.
+                    call_rows.record(user_id=None, correlation_id=correlation, fields=fields)
+                    return {"status": "recorded"}, None
                 verified = write_access.verify_access_token(raw_token)
                 if verified is None:
                     return refusal("unauthorized"), None

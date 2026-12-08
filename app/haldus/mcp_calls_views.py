@@ -128,8 +128,15 @@ def mcp_calls(request: HttpRequest) -> HttpResponse:
         .order_by("-n")
     )
     by_user = [
-        (row["user__display_name"] or "(tundmatu)", row["n"])
-        for row in calls.values("user__display_name").annotate(n=Count("pk")).order_by("-n")[:30]
+        (
+            "Anonüümne (ilma sisselogimiseta)"
+            if row["anonymous"]
+            else row["user__display_name"] or "(tundmatu)",
+            row["n"],
+        )
+        for row in calls.values("user__display_name", "anonymous")
+        .annotate(n=Count("pk"))
+        .order_by("-n")[:30]
     ]
     searches: Counter[str] = Counter()
     for (arguments,) in calls.filter(
@@ -142,7 +149,9 @@ def mcp_calls(request: HttpRequest) -> HttpResponse:
     rows = [
         {
             "call": call,
-            "who": call.user.get_full_name() if call.user else "—",
+            "who": "Anonüümne"
+            if call.anonymous
+            else (call.user.get_full_name() if call.user else "—"),
             "words": _words(call.arguments),
             "filters": _filters(call.arguments),
             "empty": _empty(call),

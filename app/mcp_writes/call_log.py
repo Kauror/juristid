@@ -87,7 +87,14 @@ def sanitise_arguments(arguments: Any) -> dict[str, Any]:
 
 def parse(payload: dict[str, Any]) -> dict[str, Any]:
     """Validate one record request body; raises `InvalidRecord` with a fixed sentence."""
-    unexpected = set(payload) - {"tool", "outcome", "result_count", "duration_ms", "arguments"}
+    unexpected = set(payload) - {
+        "tool",
+        "outcome",
+        "result_count",
+        "duration_ms",
+        "arguments",
+        "anonymous",
+    }
     if unexpected:
         raise InvalidRecord("Unexpected fields in the request.")
     tool = payload.get("tool")
@@ -106,7 +113,11 @@ def parse(payload: dict[str, Any]) -> dict[str, Any]:
         or not 0 <= duration <= MAX_DURATION_MS
     ):
         raise InvalidRecord("duration_ms must be a whole number of milliseconds.")
+    anonymous = payload.get("anonymous", False)
+    if not isinstance(anonymous, bool):
+        raise InvalidRecord("anonymous must be true or false.")
     return {
+        "anonymous": anonymous,
         "tool": tool,
         "outcome": outcome,
         "result_count": min(count, 2_000_000_000) if count is not None else None,

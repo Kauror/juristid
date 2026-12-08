@@ -878,9 +878,12 @@ class JuristidTool(Tool):
             ) from cause
 
 
-def _make_tool(spec: ToolSpec, runtime: ReaderRuntime) -> Tool:
+def _make_tool(spec: ToolSpec, runtime: ReaderRuntime, call: Any = None) -> Tool:
+    """The SDK tool for ``spec``; ``call`` is `call_tool`, or the no-sign-in twin (ADR 0253)."""
+    run_call = call or call_tool
+
     async def handler(ctx: Context, **arguments: Any) -> CallToolResult:
-        return await call_tool(spec, runtime, ctx, arguments)
+        return await run_call(spec, runtime, ctx, arguments)
 
     handler.__name__ = spec.name
     return JuristidTool(
@@ -960,6 +963,7 @@ def _record_call(
     duration_ms: int,
     count: int | None,
     arguments: Mapping[str, Any],
+    anonymous: bool = False,
 ) -> None:
     """Append this call to the call log (docs/adr/0252) without ever delaying or failing it.
 
@@ -967,11 +971,12 @@ def _record_call(
     token and takes the user from it, never from here) to insert one row. Off when writes are not
     configured; a refusal, a timeout or any error is a log line and nothing else.
     """
-    if request is None or access is None:
+    if request is None or (access is None and not anonymous):
         return
-    authorization = request.headers.get("authorization") or ""
+    # A call on the no-sign-in endpoint carries no bearer: the row is marked, names no user.
+    authorization = "" if anonymous else request.headers.get("authorization") or ""
     if (
-        not authorization
+        (not authorization and not anonymous)
         or not settings.MCP_WRITE_GATEWAY_KEY
         or not settings.MCP_WRITE_GATEWAY_URL
     ):
@@ -984,6 +989,7 @@ def _record_call(
         "result_count": count,
         "duration_ms": duration_ms,
         "arguments": rows.sanitise_arguments(dict(arguments)),
+        "anonymous": anonymous,
     }
 
     async def send() -> None:
@@ -1405,14 +1411,29 @@ def build_app(*, runtime: ReaderRuntime | None = None) -> Starlette:
     )
     session_manager = server.session_manager
 
+    # The read-only endpoint without sign-in (ADR 0253): nothing at all unless its switch is on.
+    from app.mcp_server import anonymous
+
+    anonymous_routes, anonymous_manager, _ = anonymous.mount(
+        runtime,
+        transport=transport_security(),
+        max_bytes=int(settings.MCP_MAX_REQUEST_BYTES),
+        listen_host=str(settings.MCP_LISTEN_HOST),
+    )
+
     @asynccontextmanager
     async def lifespan(app: Starlette) -> AsyncIterator[None]:
         async with session_manager.run():
-            yield
+            if anonymous_manager is None:
+                yield
+            else:
+                async with anonymous_manager.run():
+                    yield
 
     routes = [
         Route(HEALTH_PATH, healthz, methods=["GET"]),
         *protected_resource_routes(),
+        *anonymous_routes,
         # POST only. Stateless, the server has nothing to push, so the
         # standalone GET stream would hold a connection open for ever, and
         # there is no session for a DELETE to end: both are 405.
