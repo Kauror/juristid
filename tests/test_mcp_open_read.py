@@ -120,3 +120,120 @@ def test_the_switch_changes_no_scope_and_grants_no_write_tool(settings):
 
     assert on == off
     assert not any(name.startswith(("prepare_", "commit_")) for name in on[1])
+
+
+# -- the actor and the dates are applied before each source's row cap (ADR 0251 §4) ----------------
+
+
+def test_a_colleagues_older_work_is_not_pushed_out_by_newer_rows_of_others(
+    monkeypatch, department_head, specialist, other_specialist
+):
+    import datetime as dt
+
+    from django.utils import timezone
+
+    monkeypatch.setattr(readers, "ACTIVITY_READ_LIMIT", 3)
+    old = _matter(specialist, title="Vana")
+    entry = add_entry(matter=old, body="<p>x</p>", author=specialist)
+    entry.occurred_at = timezone.now() - dt.timedelta(days=20)
+    entry.save(update_fields=["occurred_at"])
+    for n in range(5):
+        add_entry(
+            matter=_matter(other_specialist, title=f"Uus {n}"),
+            body="<p>y</p>",
+            author=other_specialist,
+        )
+
+    everyone = readers.recent_activity(department_head, scope="department")
+    assert "Vana" not in [r["matter"]["title"] for r in everyone["activities"]]
+    mine = readers.recent_activity(
+        department_head, scope="department", actor=specialist.display_name
+    )
+    assert [r["matter"]["title"] for r in mine["activities"]] == ["Vana"]
+    assert "exact" in (mine["read_limit_note"] or "exact")
+    dated = readers.recent_activity(
+        department_head,
+        scope="department",
+        since=(timezone.localdate() - dt.timedelta(days=25)).isoformat(),
+        until=(timezone.localdate() - dt.timedelta(days=15)).isoformat(),
+    )
+    assert [r["matter"]["title"] for r in dated["activities"]] == ["Vana"]
+
+
+def test_a_closure_nobody_is_recorded_for_is_the_owners_and_a_recorded_closer_wins(
+    department_head, specialist, other_specialist
+):
+    import datetime as dt
+
+    from django.utils import timezone
+
+    when = timezone.now() - dt.timedelta(days=3)
+    imported = _matter(
+        specialist,
+        title="Imporditud sulgemine",
+        closed_at=when,
+        closed_by=None,
+        is_open=False,
+        disposition="COMPLETED",
+    )
+    _matter(
+        specialist,
+        title="Teise sulgetud",
+        closed_at=when,
+        closed_by=other_specialist,
+        is_open=False,
+        disposition="COMPLETED",
+    )
+
+    mine = readers.recent_activity(
+        department_head, scope="department", actor=specialist.display_name
+    )
+    assert [r["matter"]["title"] for r in mine["activities"]] == ["Imporditud sulgemine"]
+    row = mine["activities"][0]
+    assert row["actor"] == specialist.display_name and "suleti" in row["event"].lower()
+    theirs = readers.recent_activity(
+        department_head, scope="department", actor=other_specialist.display_name
+    )
+    assert [r["matter"]["title"] for r in theirs["activities"]] == ["Teise sulgetud"]
+    assert imported.closed_by is None
+
+
+def test_an_actor_filter_leaves_out_what_no_person_is_behind(department_head, specialist):
+    import datetime as dt
+
+    from django.utils import timezone
+
+    _matter(specialist, title="Saabunud", received_date=timezone.localdate() - dt.timedelta(days=1))
+    answer = readers.recent_activity(
+        department_head, scope="department", actor=specialist.display_name
+    )
+    assert answer["activities"] == []
+
+
+def test_kinds_narrow_each_source_before_its_cap_too(
+    monkeypatch, department_head, specialist, other_specialist
+):
+    import datetime as dt
+
+    from django.utils import timezone
+
+    monkeypatch.setattr(readers, "ACTIVITY_READ_LIMIT", 3)
+    when = timezone.now() - dt.timedelta(days=9)
+    _matter(
+        specialist,
+        title="Vana sulgemine",
+        closed_at=when,
+        closed_by=None,
+        is_open=False,
+        disposition="COMPLETED",
+    )
+    for n in range(5):
+        add_entry(
+            matter=_matter(other_specialist, title=f"Uus {n}"),
+            body="<p>y</p>",
+            author=other_specialist,
+        )
+
+    answer = readers.recent_activity(department_head, scope="department", kinds=["CLOSURE"])
+
+    assert [r["matter"]["title"] for r in answer["activities"]] == ["Vana sulgemine"]

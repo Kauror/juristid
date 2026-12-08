@@ -284,6 +284,51 @@ def _clip(text: str, length: int = DETAIL_LENGTH) -> str:
     return text if len(text) <= length else text[: length - 1].rstrip() + "…"
 
 
+@dataclass(frozen=True)
+class Narrowing:
+    """What the MCP tool asks for, applied in each source's own query *before* its row cap.
+
+    ``since`` and ``until`` are local days, inclusive. ``actor_ids`` are the accounts whose acts
+    are wanted (an empty set matches nobody); a fact no person is behind (an arrival date, a
+    OneNote page) is then left out. ``closer_is_owner`` names the Teema's owner as the actor of a
+    closure nobody is recorded for (an imported closure): the department report counts it as
+    the owner's, and the filter must agree with it.
+    """
+
+    since: date | None = None
+    until: date | None = None
+    actor_ids: frozenset[Any] | None = None
+    closer_is_owner: bool = False
+    #: The kinds (`ActivityBasis`) wanted; a source of another kind is not read at all.
+    kinds: frozenset[str] | None = None
+
+    def wants(self, basis: str) -> bool:
+        return self.kinds is None or basis in self.kinds
+
+    def only(self, basis: str) -> Q:
+        """Matches nothing when a source of this kind is not wanted."""
+        return Q() if self.wants(basis) else Q(pk__in=[])
+
+    def moment_range(self, field: str) -> Q:
+        q = Q()
+        if self.since is not None:
+            q &= Q(**{f"{field}__gte": start_of_local_day(self.since)})
+        if self.until is not None:
+            q &= Q(**{f"{field}__lt": start_of_local_day(self.until + timedelta(days=1))})
+        return q
+
+    def day_range(self, field: str) -> Q:
+        q = Q()
+        if self.since is not None:
+            q &= Q(**{f"{field}__gte": self.since})
+        if self.until is not None:
+            q &= Q(**{f"{field}__lte": self.until})
+        return q
+
+    def by(self, field: str) -> Q:
+        return Q() if self.actor_ids is None else Q(**{f"{field}__in": self.actor_ids})
+
+
 def _facts(
     user: Any,
     subject: Any,
@@ -292,6 +337,7 @@ def _facts(
     matter: Matter | None = None,
     limit: int = FEED_LIMIT,
     department: bool = False,
+    narrow: Narrowing | None = None,
 ) -> list[_Fact]:
     """Every source, each capped and newest first. One query per source.
 
@@ -309,6 +355,7 @@ def _facts(
     """
     sources = work_sources(user, today)
     visible = wi.full_matters(user)
+    narrow = narrow or Narrowing()
     if matter is not None:
         owned = visible.filter(pk=matter.pk).values("pk")
         own_entries = Q(matter__in=owned)
@@ -325,6 +372,11 @@ def _facts(
     # Matter this reader may open. One query, so one entry is one fact.
     entries = (
         sources.entries.filter(own_entries, occurred_at__lt=tomorrow)
+        .filter(
+            narrow.moment_range("occurred_at"),
+            narrow.by("author"),
+            narrow.only(ActivityBasis.ENTRY),
+        )
         .select_related("matter", "author")
         .order_by("-occurred_at", "-pk")[:limit]
     )
@@ -358,6 +410,11 @@ def _facts(
 
     for submission in (
         sources.submissions.filter(matter__in=owned, sent_at__lt=tomorrow)
+        .filter(
+            narrow.moment_range("sent_at"),
+            narrow.by("sent_by"),
+            narrow.only(ActivityBasis.SUBMISSION),
+        )
         .select_related("matter", "sent_by")
         .order_by("-sent_at", "-pk")[:limit]
     ):
@@ -378,16 +435,23 @@ def _facts(
     # fifty of either are in it. A superseded step ended because its
     # replacement was set, and that set is the act («Järgmine tegevus
     # muudetud»); its end is not a second one.
-    set_counts = Q(created_by__isnull=False, created_at__lt=tomorrow)
+    set_counts = (
+        Q(created_by__isnull=False, created_at__lt=tomorrow)
+        & narrow.moment_range("created_at")
+        & narrow.by("created_by")
+    )
     end_counts = (
         Q(ended_by__isnull=False, ended_at__lt=tomorrow)
         & ~Q(status=ActionStatus.SUPERSEDED)
         & ~Q(ended_at=None)
+        & narrow.moment_range("ended_at")
+        & narrow.by("ended_by")
     )
     actions = (
         (sources.actions_set | sources.actions_ended)
         .filter(matter__in=owned)
         .filter(set_counts | end_counts)
+        .filter(narrow.only(ActivityBasis.NEXT_ACTION))
         .annotate(
             counted_set=Case(When(set_counts, then=F("created_at")), default=None),
             counted_end=Case(When(end_counts, then=F("ended_at")), default=None),
@@ -430,6 +494,11 @@ def _facts(
     # actor is the person who recorded it.
     for engagement in (
         sources.engagements.filter(matter__in=owned)
+        .filter(
+            narrow.day_range("occurred_on"),
+            narrow.by("created_by"),
+            narrow.only(ActivityBasis.ENGAGEMENT),
+        )
         .select_related("matter", "created_by")
         .order_by("-occurred_on", "-created_at")[:limit]
     ):
@@ -446,6 +515,11 @@ def _facts(
         )
     for development in (
         sources.developments.filter(matter__in=owned)
+        .filter(
+            narrow.day_range("occurred_on"),
+            narrow.by("created_by"),
+            narrow.only(ActivityBasis.DEVELOPMENT),
+        )
         .select_related("matter", "created_by")
         .order_by("-occurred_on", "-created_at")[:limit]
     ):
@@ -462,6 +536,11 @@ def _facts(
         )
     for position in (
         sources.positions.filter(matter__in=owned)
+        .filter(
+            narrow.day_range("stated_on"),
+            narrow.by("created_by"),
+            narrow.only(ActivityBasis.EXTERNAL_POSITION),
+        )
         .select_related("matter", "created_by")
         .order_by("-stated_on", "-created_at")[:limit]
     ):
@@ -478,6 +557,11 @@ def _facts(
         )
     for overview in (
         sources.overviews.filter(matter__in=owned)
+        .filter(
+            narrow.day_range("published_on"),
+            narrow.by("published_by"),
+            narrow.only(ActivityBasis.WEBSITE_OVERVIEW),
+        )
         .select_related("matter", "published_by")
         .order_by("-published_on", "-created_at")[:limit]
     ):
@@ -495,8 +579,20 @@ def _facts(
     # The Matter's own two facts. A closure names who closed it, when anybody
     # did; an arrival date is the source's and has no person behind it.
     # One read for both, ordered on the later of the two.
-    closed = Q(closed_at__isnull=False, closed_at__lt=tomorrow)
-    received = Q(received_date__isnull=False, received_date__lte=today)
+    closed = Q(closed_at__isnull=False, closed_at__lt=tomorrow) & narrow.moment_range("closed_at")
+    received = Q(received_date__isnull=False, received_date__lte=today) & narrow.day_range(
+        "received_date"
+    )
+    if narrow.actor_ids is not None:
+        closer = narrow.by("closed_by")
+        if narrow.closer_is_owner:
+            closer |= Q(closed_by__isnull=True) & narrow.by("owner")
+        closed &= closer
+        received = Q(pk__in=[])  # an arrival date has no person behind it
+    if not narrow.wants(ActivityBasis.CLOSURE):
+        closed = Q(pk__in=[])
+    if not narrow.wants(ActivityBasis.RECEIVED):
+        received = Q(pk__in=[])
     if matter is not None:
         # One Teema: its two facts are on the instance already read.
         if matter.closed_at is not None and matter.closed_at < tomorrow:
@@ -523,7 +619,7 @@ def _facts(
             counted_closed=Case(When(closed, then=TruncDate("closed_at")), default=None),
             counted_received=Case(When(received, then=F("received_date")), default=None),
         )
-        .select_related("closed_by")
+        .select_related("closed_by", "owner")
         .order_by(Greatest("counted_closed", "counted_received").desc(nulls_last=True), "-pk")[
             :limit
         ]
@@ -535,7 +631,7 @@ def _facts(
                     own,
                     own.closed_at,
                     BASIS_LABELS[ActivityBasis.CLOSURE],
-                    actor=own.closed_by,
+                    actor=own.closed_by or (own.owner if narrow.closer_is_owner else None),
                     family=_CLOSURE,
                     object_id=own.pk,
                 )
@@ -548,6 +644,10 @@ def _facts(
     # own only on a different day.
     pages = (
         sources.pages.filter(matter__in=owned)
+        .filter(Q(pk__in=[]) if narrow.actor_ids is not None else Q())
+        .filter(
+            narrow.only(ActivityBasis.ONENOTE_MODIFIED) | narrow.only(ActivityBasis.ONENOTE_CREATED)
+        )
         .filter(
             Q(source_page__source_modified_at__lt=tomorrow)
             | Q(source_page__source_created_at__lt=tomorrow)
@@ -655,6 +755,7 @@ def build_recent_activity(
     *,
     limit: int | None = None,
     department: bool = False,
+    narrow: Narrowing | None = None,
 ) -> RecentActivity:
     """*Viimased tegevused* for ``subject``'s desk, as ``user`` may see it.
 
@@ -666,7 +767,7 @@ def build_recent_activity(
     facts = (
         _facts(user, subject, today, department=department)
         if limit is None
-        else _facts(user, subject, today, limit=limit, department=department)
+        else _facts(user, subject, today, limit=limit, department=department, narrow=narrow)
     )
     rows = _rows(facts, subject=None if department else subject, today=today)
     shown = FEED_LIMIT if limit is None else limit

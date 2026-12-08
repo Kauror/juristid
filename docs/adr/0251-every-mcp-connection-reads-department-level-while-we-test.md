@@ -42,8 +42,17 @@ restarting `mcp`; the code keeps the page's own rules as the default.
 
 `get_recent_activity(actor=…)`: part of a colleague's name, at least two characters, every word must be in the
 display name, case and accents ignored. It narrows the page's own rows by the person the record names
-(an entry's author, a step's creator …); a row with no actor (an arrival date) never matches. It applies after
-the 400-row read cap, as `kinds` and the dates do, and the answer already says so.
+(an entry's author, a step's creator, a closure's closer …).
+
+*Amendment 8.12.2026 (the first real question, "what did Marko do?", found two faults).* The tool reads each
+source (entries, steps, submissions …) capped at 100 rows, and the first version applied `actor`, `since` and
+`until` to those newest 100 rows afterwards, so a colleague's older work was pushed out by everybody's newer
+rows (this text said 400; it was always 100). Now `since`, `until` and `actor` narrow each source's own query
+*before* its cap (`app.matters.recent_activity.Narrowing`), and so does `kinds` (a source of a kind not asked for is not read), so they are exact. Second: every imported closure («Teema suleti») has no recorded closer
+(52 of 52 at the time of writing), so the actor filter never found them. In the department scope a closure
+nobody is recorded for is attributed to the Teema's owner (the responsible lawyer), the way the department
+report counts it; a recorded closer still wins. An arrival date or a OneNote page, which have no person behind
+them, are left out when `actor` is given.
 
 ## 5. Risk, and how it ends
 
