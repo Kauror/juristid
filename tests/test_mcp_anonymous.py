@@ -189,3 +189,41 @@ def test_the_account_must_be_an_active_reader_and_nothing_stronger(settings, rol
     settings.MCP_ANON_USER_UPN = "chatgpt-lugeja@example.test"
     factories.UserFactory(upn="chatgpt-lugeja@example.test", role=role.value, is_active=active)
     assert (anonymous.reading_account() is not None) is found
+
+
+def test_the_secret_is_in_no_log_and_not_in_what_the_call_log_receives(fakes, settings, caplog):
+    import logging
+
+    from app.mcp_server import write_client
+
+    sent: list[dict] = []
+
+    async def record_call(**kwargs: Any) -> dict:
+        sent.append(kwargs)
+        return {"status": "recorded"}
+
+    settings.MCP_WRITE_GATEWAY_KEY = "k" * 40
+    settings.MCP_WRITE_GATEWAY_URL = "http://gateway.invalid"
+    caplog.set_level(logging.DEBUG)
+    fakes.readers  # noqa: B018  (the fake readers are installed)
+    import pytest as _pytest
+
+    with _pytest.MonkeyPatch.context() as mp:
+        mp.setattr(write_client, "record_call", record_call)
+        call = {"name": "search", "arguments": {"query": "pakend"}}
+        _many(
+            mcp_server.build_app(),
+            [
+                (_url(), "tools/call", call, None),
+                (_url("x" * 48), "tools/call", call, None),  # a wrong secret, too
+                (_url(), "tools/list", None, {"CF-Connecting-IP": "192.0.2.1"}),
+            ],
+        )
+    assert sent and all(item["payload"]["anonymous"] is True for item in sent)
+    # the test's own HTTP client (httpx2) logs the URL it dials; the application's loggers must not
+    ours = " | ".join(
+        r.getMessage() for r in caplog.records if r.name not in {"httpx2", "httpcore"}
+    )
+    assert ours, "the application logged nothing at all: the test is not looking"
+    assert SECRET not in ours and "x" * 48 not in ours
+    assert SECRET not in json.dumps(sent, default=str)

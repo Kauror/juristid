@@ -28,8 +28,9 @@ route, the OAuth server, the web login, existing grants and the private Juristid
 
 1. **An unguessable path segment** (≥ 32 URL-safe characters, constant-time compare; any other path under `/a/`
    is a bare 404). The URL is the secret: it goes into the ChatGPT workspace app settings and nowhere else.
-   The `mcp` process keeps no access log (`access_log=False`); Cloudflare's own logs show the URL path to
-   those who read them. Rotate by changing the variable and the workspace app URL. The server refuses to
+   The `mcp` process keeps no access log (`access_log=False`), no application log line or call-log row
+   carries the path (`test_the_secret_is_in_no_log_…`); Cloudflare's own logs show the URL path to those who
+   read them. Rotate by changing the variable and the workspace app URL. The server refuses to
    start with a short secret or no account (`AnonymousConfigError`).
 2. **Source addresses.** `MCP_ANON_ALLOWED_CIDRS` (empty = no check) is matched against Cloudflare's
    `CF-Connecting-IP`; outside it, 403. The preferred form is the same list as a Cloudflare WAF/Access rule
@@ -51,6 +52,7 @@ beyond the source address in Cloudflare. No personal data beyond what business r
 ## 5. Deploy
 
 Migration `0004`; the writer's grant on `mcp_writes_mcptoolcall` is unchanged (INSERT). Create the READER
-account (a dedicated address such as `chatgpt-lugeja@…`, no password), set the four variables in the `mcp`
+account by hand in Haldus → Kasutajad (role Lugeja, a dedicated address such as `chatgpt-lugeja@…`; it is
+created inactive and the one-time activation link makes it active — no migration or command creates it), set the four variables in the `mcp`
 environment, recreate `mcp`, run the workspace app against the new URL. Nothing starts until
 `MCP_ANON_ENABLED` is set.
