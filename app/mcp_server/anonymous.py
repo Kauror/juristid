@@ -105,11 +105,11 @@ def reading_account() -> Any | None:
     """The READER account the reads run as, or None. Called in a worker thread, every call."""
     from app.accounts.enums import UserRole
     from app.accounts.models import User
-    from app.core.authorization import may_read_business_content
+    from app.core.authorization import acting_role, may_read_business_content
 
     upn = str(settings.MCP_ANON_USER_UPN or "").strip().lower()
     user = User.objects.filter(upn=upn).first() if upn else None
-    if user is None or not user.is_active or user.role != UserRole.READER.value:
+    if user is None or acting_role(user) != UserRole.READER.value:
         return None
     return user if may_read_business_content(user) else None
 
