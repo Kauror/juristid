@@ -2,7 +2,7 @@
 
 Date: 2026-12-08 · Status: **Proposed** (owner's decision of 8.12.2026, option A: «no sign in at all. Anonymous
 calls are fine … the safety for us is people being signed into the ChatGPT workspace, and that's the filter»).
-One migration (`mcp_writes 0004_mcptoolcall_anonymous`, one boolean column). Builds on 0185, 0251 and 0252.
+No migration of its own: the boolean column `anonymous` is part of ADR 0252's `mcp_writes 0003_mcptoolcall` (one purely additive migration for both). Builds on 0185, 0251 and 0252.
 
 ## 1. Decision
 
@@ -51,7 +51,7 @@ beyond the source address in Cloudflare. No personal data beyond what business r
 
 ## 5. Deploy
 
-Migration `0004`; the writer's grant on `mcp_writes_mcptoolcall` is unchanged (INSERT). Create the READER
+Migration `0003` (call log, with the `anonymous` column); the writer's grant on `mcp_writes_mcptoolcall` is unchanged (INSERT). Create the READER
 account by hand in Haldus → Kasutajad (role Lugeja, a dedicated address such as `chatgpt-lugeja@…`; it is
 created inactive and the one-time activation link makes it active — no migration or command creates it), set the four variables in the `mcp`
 environment, recreate `mcp`, run the workspace app against the new URL. Nothing starts until
