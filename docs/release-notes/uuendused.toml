@@ -24,6 +24,14 @@ changes = [
   "ChatGPT töörühma jaoks tuleb eraldi, ainult lugemiseks mõeldud ühendus, mis ei nõua Juristidi kontot ega sisselogimist: see on vaikimisi väljas ja töötab ainult salajase aadressi kaudu. Kirjutada sellega ei saa; muutmiseks jääb alles praegune sisselogimisega ühendus. Päringud kuvatakse Haldus → MCP päringud all anonüümsetena.",
 ]
 
+# Laia ekraani peamenüü joondus.
+[[day]]
+date = 2026-12-08
+basis = "deployment"
+changes = [
+  "Laial ekraanil on peamenüü (logo, Minu asjad, Osakond, otsing, Uus teema ja kasutaja) samas joones lehe sisuga, mitte vaateakna äärtes.",
+]
+
 # r112 — ChatGPT ühenduse uued lugemistööriistad (ADR 0243): tähtajad, teema registrileiud, uued eelnõud, andmete värskus,
 # arvamuste statistika. Ainult lugemine; andmebaasi muudatusi ega rollimuudatusi ei ole. KAVANDATUD kuupäev: nihuta see
 # enne paigaldust tegelikule paigalduspäevale (leht näitab kirjet kohe, kui pilt töötab).

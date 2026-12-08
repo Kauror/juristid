@@ -44,7 +44,15 @@
   display: flex;
   align-items: center;
   gap: var(--spacing-6);
-  padding: 0 var(--spacing-5);
+  /* The bar's background spans the viewport, but what is on it lines up with
+     the workspace below: past `--layout-workspace-max` the side padding grows
+     by the space `.app__main` centres away, so the emblem starts where the
+     page's band starts and the identity block ends where it ends. */
+  padding-block: 0;
+  padding-inline: max(
+    var(--spacing-5),
+    calc((100% - var(--layout-workspace-max)) / 2 + var(--spacing-5))
+  );
   position: sticky;
   top: 0;
   z-index: 30;
