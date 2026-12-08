@@ -3,6 +3,7 @@
     GET  /healthz       {"status": "ok"} — no key, no token, no database
     POST /v1/prepare    {"operation": str, "arguments": {...}}
     POST /v1/commit     {"proposal_id": str}
+    POST /v1/record-call {"tool", "outcome", "result_count", "duration_ms", "arguments"} (0252)
 
 Served by `manage.py run_mcp_write_gateway` on the internal `mcp_write`
 network only. Every request, outermost first:
@@ -64,6 +65,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.mcp_server.runtime import CallTimedOut, ReaderRuntime
 from app.mcp_writes import access as write_access
+from app.mcp_writes import call_log as call_rows
 from app.mcp_writes import commit as commits
 from app.mcp_writes import operations, proposals
 from app.mcp_writes.refusals import Refusal, refusal
@@ -74,6 +76,7 @@ call_log = logging.getLogger("app.mcp_writes.gateway.calls")
 HEALTH_PATH = "/healthz"
 PREPARE_PATH = "/v1/prepare"
 COMMIT_PATH = "/v1/commit"
+RECORD_PATH = "/v1/record-call"
 KEY_HEADER = "x-juristid-gateway-key"
 #: The shortest gateway key the process accepts at all.
 MIN_KEY_LENGTH = 32
@@ -323,6 +326,36 @@ def build_app(*, runtime: ReaderRuntime | None = None) -> Starlette:
         if not raw_token:
             return done(_refused(refusal("unauthorized")), "unauthorized")
 
+        if path == RECORD_PATH:
+            # The call log (docs/adr/0252): the `mcp` process holds a read-only role, so it asks
+            # this process to append one row. The token is verified here, whatever its scope: the
+            # user on the row is the token's, never the body's; nothing else is read or written.
+            try:
+                fields = call_rows.parse(payload)
+            except call_rows.InvalidRecord as error:
+                answer = refusal("invalid_argument", str(error))
+                return done(_refused(answer), answer.code)
+
+            def record_it() -> tuple[dict[str, Any] | Refusal, Any]:
+                verified = write_access.verify_access_token(raw_token)
+                if verified is None:
+                    return refusal("unauthorized"), None
+                call_rows.record(
+                    user_id=verified.user_id, correlation_id=correlation, fields=fields
+                )
+                return {"status": "recorded"}, verified.user_id
+
+            try:
+                result, user_id = await runtime.run(record_it)
+            except CallTimedOut:
+                return done(_refused(refusal("timeout")), "timeout")
+            except Exception as error:
+                logger.error("MCP call log insert failed: %s", type(error).__name__)
+                return done(_refused(refusal("internal_error")), "internal_error")
+            if isinstance(result, Refusal):
+                return done(_refused(result), result.code)
+            return done(_answer(result), "recorded")
+
         if path == PREPARE_PATH:
             name = payload.get("operation")
             if isinstance(name, str) and operations.get(name) is not None:
@@ -369,6 +402,9 @@ def build_app(*, runtime: ReaderRuntime | None = None) -> Starlette:
     async def commit_endpoint(request: Request) -> Response:
         return await handle(request, COMMIT_PATH)
 
+    async def record_endpoint(request: Request) -> Response:
+        return await handle(request, RECORD_PATH)
+
     async def not_found(request: Request, exc: Exception) -> Response:
         return _refused(refusal("not_found", "No such endpoint."))
 
@@ -379,6 +415,7 @@ def build_app(*, runtime: ReaderRuntime | None = None) -> Starlette:
         Route(HEALTH_PATH, healthz, methods=["GET"]),
         Route(PREPARE_PATH, prepare_endpoint, methods=["POST"]),
         Route(COMMIT_PATH, commit_endpoint, methods=["POST"]),
+        Route(RECORD_PATH, record_endpoint, methods=["POST"]),
     ]
     app = Starlette(
         debug=False,

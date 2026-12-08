@@ -1,0 +1,192 @@
+"""The MCP call log (docs/adr/0252): what is kept, who may write it, who may read it, how long.
+
+The gateway appends one row per tool call for the `mcp` process (which holds a read-only role),
+the user on the row is the bearer token's, the model's own words are kept clipped and nothing
+else, and the Haldus page is for a verified technical administrator only.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+
+import pytest
+from django.urls import reverse
+from django.utils import timezone
+
+from app.mcp_writes import call_log, db_role
+from app.mcp_writes.models import McpToolCall
+from tests import factories
+from tests import test_mcp_write_gateway as gw
+from tests import test_mcp_write_proposals_support as support
+from tests.admin_session import apply_admin_gate, full_admin, technical_admin, verified
+
+transactional = gw.transactional
+writes_on = gw.writes_on
+
+
+@pytest.fixture(autouse=True)
+def _gate(settings):
+    return apply_admin_gate(settings)
+
+
+def test_the_gateway_may_only_insert_into_the_call_log():
+    assert db_role.GATEWAY_WRITES["mcp_writes_mcptoolcall"] == ("INSERT",)
+    assert "mcp_writes_mcptoolcall" in db_role.READABLE
+    assert not db_role.is_denied("mcp_writes_mcptoolcall")
+
+
+def test_the_read_role_does_not_read_the_call_log():
+    from app.mcp_server import db_role as read_role
+
+    assert "mcp_writes_mcptoolcall" in read_role.WITHHELD_TABLES
+
+
+def test_arguments_keep_the_models_words_clipped_and_nothing_nested():
+    kept = call_log.sanitise_arguments(
+        {
+            "query": "  hankeseadus   muudatus " + "x" * 500,
+            "limit": 10,
+            "kinds": ["CLOSURE", {"deep": 1}, "ENTRY"],
+            "nested": {"a": 1},
+            "flag": True,
+        }
+    )
+    assert kept["query"].startswith("hankeseadus muudatus x") and len(kept["query"]) == 300
+    assert kept["limit"] == 10 and kept["flag"] is True
+    assert kept["kinds"] == ["CLOSURE", "ENTRY"]
+    assert "nested" not in kept
+    assert call_log.sanitise_arguments("not a dict") == {}
+    huge = {f"k{n}": "y" * 300 for n in range(30)}
+    assert call_log.sanitise_arguments(huge) == {"_truncated": True}
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"tool": "Search", "outcome": "ok"},
+        {"tool": "search_everything", "outcome": "weird"},
+        {"tool": "search_everything", "outcome": "ok", "result_count": -1},
+        {"tool": "search_everything", "outcome": "ok", "duration_ms": "fast"},
+        {"tool": "search_everything", "outcome": "ok", "user_id": "someone-else"},
+    ],
+)
+def test_a_record_that_is_not_one_is_refused(payload):
+    with pytest.raises(call_log.InvalidRecord):
+        call_log.parse(payload)
+
+
+@pytest.fixture
+def chain(monkeypatch):
+    support.install_access(monkeypatch)
+    user = factories.UserFactory()
+    grant = support.active_grant(user)
+    return {"user": user, "token": support.token_for(user, grant, scopes="juristid.read")}
+
+
+@transactional
+def test_the_gateway_records_a_call_as_the_tokens_user_even_with_the_read_scope(chain):
+    body = {
+        "tool": "search_everything",
+        "outcome": "ok",
+        "result_count": 0,
+        "duration_ms": 42,
+        "arguments": {"query": "hankeseadus"},
+    }
+    response = gw.call("POST", "/v1/record-call", body=body, token=chain["token"])
+
+    assert response.status_code == 200 and response.json()["status"] == "recorded"
+    row = McpToolCall.objects.get()
+    assert row.user_id == chain["user"].pk
+    assert (row.tool, row.outcome, row.result_count, row.duration_ms) == (
+        "search_everything",
+        "ok",
+        0,
+        42,
+    )
+    assert row.arguments == {"query": "hankeseadus"}
+
+
+@transactional
+def test_a_body_cannot_name_another_user_and_a_bad_token_records_nothing(chain):
+    other = factories.UserFactory()
+    gw.refused(
+        gw.call(
+            "POST",
+            "/v1/record-call",
+            body={"tool": "get_matter", "outcome": "ok", "user_id": str(other.pk)},
+            token=chain["token"],
+        ),
+        400,
+        "invalid_argument",
+    )
+    gw.refused(
+        gw.call(
+            "POST",
+            "/v1/record-call",
+            body={"tool": "get_matter", "outcome": "ok"},
+            token="y" * 43,
+        ),
+        401,
+        "unauthorized",
+    )
+    assert McpToolCall.objects.count() == 0
+
+
+@transactional
+def test_the_record_needs_the_gateway_key(chain):
+    gw.refused(
+        gw.call(
+            "POST",
+            "/v1/record-call",
+            body={"tool": "get_matter", "outcome": "ok"},
+            token=chain["token"],
+            key=None,
+        ),
+        401,
+        "unauthorized",
+    )
+
+
+@pytest.mark.django_db
+def test_the_retention_deletes_only_what_is_older_than_ninety_days():
+    new = McpToolCall.objects.create(tool="get_matter", outcome="ok")
+    old = McpToolCall.objects.create(tool="get_matter", outcome="ok")
+    McpToolCall.objects.filter(pk=old.pk).update(
+        created_at=timezone.now() - dt.timedelta(days=call_log.RETENTION_DAYS + 1)
+    )
+
+    assert call_log.purge_expired() == 1
+    assert list(McpToolCall.objects.values_list("pk", flat=True)) == [new.pk]
+
+
+@pytest.mark.django_db
+def test_the_page_lists_the_calls_and_what_found_nothing(client):
+    tech, secret = technical_admin()
+    full_admin()
+    verified(client, tech, secret)
+    user = factories.UserFactory(display_name="Marko Näidis")
+    McpToolCall.objects.create(
+        tool="search_everything",
+        user=user,
+        outcome="ok",
+        result_count=0,
+        arguments={"query": "kliimaseadus"},
+    )
+    McpToolCall.objects.create(
+        tool="get_department", user=user, outcome="ok", result_count=3, arguments={}
+    )
+    McpToolCall.objects.create(tool="get_matter", user=user, outcome="not_found", arguments={})
+
+    page = client.get(reverse("haldus:mcp_calls"))
+
+    assert page.status_code == 200
+    html = page.content.decode()
+    assert "kliimaseadus" in html and "Marko Näidis" in html
+    assert "Mida ei leitud" in html and "get_department" in html
+    only_empty = client.get(reverse("haldus:mcp_calls") + "?naita=tuhjad")
+    assert "get_department" not in only_empty.content.decode().split("Saabunud kutsed")[1]
+
+
+@pytest.mark.django_db
+def test_the_page_is_not_for_an_ordinary_visitor(client):
+    assert client.get(reverse("haldus:mcp_calls")).status_code in (302, 404)
