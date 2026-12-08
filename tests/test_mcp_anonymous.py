@@ -90,6 +90,9 @@ def test_the_right_secret_lists_the_read_tools_without_a_token_and_no_write_tool
     assert not any(
         name.startswith(("prepare_", "propose_", "create_", "update_")) for name in names
     )
+    # no tool asks the client for OAuth: ChatGPT would otherwise ask to connect an account
+    for tool in response.json()["result"]["tools"]:
+        assert tool["_meta"]["securitySchemes"] == [{"type": "noauth"}], tool["name"]
 
 
 def test_a_call_reads_as_the_reader_account_and_nothing_else(fakes):

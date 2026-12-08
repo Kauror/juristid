@@ -841,9 +841,12 @@ def tool_annotations(title: str) -> ToolAnnotations:
     )
 
 
-def tool_meta(spec: ToolSpec) -> dict[str, Any]:
+def tool_meta(spec: ToolSpec, *, anonymous: bool = False) -> dict[str, Any]:
+    # The no-sign-in endpoint (ADR 0253) says so: a tool that advertised OAuth made ChatGPT ask
+    # the person to connect an account that cannot be connected.
+    scheme = {"type": "noauth"} if anonymous else {"type": "oauth2", "scopes": [settings.MCP_SCOPE]}
     return {
-        "securitySchemes": [{"type": "oauth2", "scopes": [settings.MCP_SCOPE]}],
+        "securitySchemes": [scheme],
         "openai/toolInvocation/invoking": spec.invoking,
         "openai/toolInvocation/invoked": spec.invoked,
     }
@@ -878,7 +881,9 @@ class JuristidTool(Tool):
             ) from cause
 
 
-def _make_tool(spec: ToolSpec, runtime: ReaderRuntime, call: Any = None) -> Tool:
+def _make_tool(
+    spec: ToolSpec, runtime: ReaderRuntime, call: Any = None, *, anonymous: bool = False
+) -> Tool:
     """The SDK tool for ``spec``; ``call`` is `call_tool`, or the no-sign-in twin (ADR 0253)."""
     run_call = call or call_tool
 
@@ -896,7 +901,7 @@ def _make_tool(spec: ToolSpec, runtime: ReaderRuntime, call: Any = None) -> Tool
         is_async=True,
         context_kwarg="ctx",
         annotations=tool_annotations(spec.title),
-        meta=tool_meta(spec),
+        meta=tool_meta(spec, anonymous=anonymous),
     )
 
 
