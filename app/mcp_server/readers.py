@@ -2658,6 +2658,18 @@ def _is_actor(row: Any, words: list[str]) -> bool:
     return bool(name) and all(normalize_for_matching(word) in folded for word in words)
 
 
+def _actor_ids(words: list[str]) -> frozenset[Any]:
+    """The accounts whose display name has every word (the same rule as `_is_actor`)."""
+    from app.accounts.models import User
+
+    found = set()
+    for person in User.objects.all():
+        folded = normalize_for_matching(str(person.display_name or ""))
+        if all(normalize_for_matching(word) in folded for word in words):
+            found.add(person.pk)
+    return frozenset(found)
+
+
 def recent_activity(
     user: Any,
     *,
@@ -2683,7 +2695,7 @@ def recent_activity(
     so, which discloses nothing.
     """
     from app.matters.activity import ActivityBasis
-    from app.matters.recent_activity import build_recent_activity
+    from app.matters.recent_activity import Narrowing, build_recent_activity
 
     _require_reader(user)
     number = _page_number(page, maximum=MAX_FEED_PAGES)
@@ -2734,6 +2746,15 @@ def recent_activity(
         today,
         limit=ACTIVITY_READ_LIMIT,
         department=scope == "department",
+        # The dates and the actor narrow each source's own read *before* its row cap, so a
+        # colleague's older work is not pushed out by newer rows of others. A closure nobody
+        # is recorded for (an imported one) is the Teema owner's, as the department report has it.
+        narrow=Narrowing(
+            since=first_day,
+            until=last_day,
+            actor_ids=_actor_ids(who) if who else None,
+            closer_is_owner=scope == "department",
+        ),
     )
     rows = feed.rows
     # Belt and braces: the very manager `get_matter` reads through, asked once for the lot.
@@ -2776,10 +2797,10 @@ def recent_activity(
             f"The newest {ACTIVITY_READ_LIMIT} activities were read; older ones exist but are not "
             "listed."
             + (
-                " The since, until and kinds filters apply to those rows only, so older rows "
-                "that match them may be missing."
-                if first_day is not None or last_day is not None or wanted_kinds is not None
-                else ""
+                " The kinds filter applies to those rows only, so older rows of that kind may be "
+                "missing; since, until and actor were applied before the cut and are exact."
+                if wanted_kinds is not None
+                else " since, until and actor were applied before the cut and are exact."
             )
             + " Open the Teema (get_matter_activity) for its full history."
             if feed.at_cap
