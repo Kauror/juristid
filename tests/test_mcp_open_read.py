@@ -208,3 +208,32 @@ def test_an_actor_filter_leaves_out_what_no_person_is_behind(department_head, sp
         department_head, scope="department", actor=specialist.display_name
     )
     assert answer["activities"] == []
+
+
+def test_kinds_narrow_each_source_before_its_cap_too(
+    monkeypatch, department_head, specialist, other_specialist
+):
+    import datetime as dt
+
+    from django.utils import timezone
+
+    monkeypatch.setattr(readers, "ACTIVITY_READ_LIMIT", 3)
+    when = timezone.now() - dt.timedelta(days=9)
+    _matter(
+        specialist,
+        title="Vana sulgemine",
+        closed_at=when,
+        closed_by=None,
+        is_open=False,
+        disposition="COMPLETED",
+    )
+    for n in range(5):
+        add_entry(
+            matter=_matter(other_specialist, title=f"Uus {n}"),
+            body="<p>y</p>",
+            author=other_specialist,
+        )
+
+    answer = readers.recent_activity(department_head, scope="department", kinds=["CLOSURE"])
+
+    assert [r["matter"]["title"] for r in answer["activities"]] == ["Vana sulgemine"]

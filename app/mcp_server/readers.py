@@ -2754,6 +2754,7 @@ def recent_activity(
             until=last_day,
             actor_ids=_actor_ids(who) if who else None,
             closer_is_owner=scope == "department",
+            kinds=frozenset(wanted_kinds) if wanted_kinds is not None else None,
         ),
     )
     rows = feed.rows
@@ -2797,10 +2798,9 @@ def recent_activity(
             f"The newest {ACTIVITY_READ_LIMIT} activities were read; older ones exist but are not "
             "listed."
             + (
-                " The kinds filter applies to those rows only, so older rows of that kind may be "
-                "missing; since, until and actor were applied before the cut and are exact."
-                if wanted_kinds is not None
-                else " since, until and actor were applied before the cut and are exact."
+                " since, until, actor and kinds were applied before the cut and are exact."
+                if first_day is not None or last_day is not None or wanted_kinds is not None or who
+                else ""
             )
             + " Open the Teema (get_matter_activity) for its full history."
             if feed.at_cap
