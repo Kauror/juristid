@@ -60,7 +60,7 @@ sed '/^?: (juristid/d' "$W059" > "$WORK/hint-only.txt"
 if r108_plan_block "$WORK/hint-only.txt" > /dev/null && ! kit_plan_block "$WORK/hint-only.txt" > /dev/null 2>&1; then ok "difference shown: r108_plan_block accepts a bare HINT preamble, kit_plan_block refuses it"; else bad "the r108/next difference on a bare HINT did not reproduce"; fi
 
 echo "== 2. MCP privilege shapes (kit_reader_shape / kit_writer_shape), r106 shape from the declared state"
-# a synthetic catalogue: 167 ordinary tables, the 13 withheld, the view; the writer's 20; rows built per case
+# a synthetic catalogue: 167 ordinary tables, the 14 withheld, the view; the writer's 21; rows built per case
 mk_reader() { # extra sed to apply -> rows on stdout
   { for i in $(seq -w 1 167); do echo "t$i|r|t|"; done
     for t in $KIT_READER_WITHHELD; do echo "$t|r|f|"; done
@@ -70,25 +70,25 @@ mk_writer() {
   { for i in $(seq -w 1 167); do echo "t$i|r|f|"; done
     for t in $KIT_READER_WITHHELD; do echo "$t|r|f|"; done
     echo "accounts_user_mcp|v|t|"; } | LC_ALL=C sort > "$WORK/w0"
-  # the declared readable tables are named among the t-numbers' places: rename 19 of them
+  # the declared readable tables are named among the t-numbers' places: rename the rest of them
   local i=1 out; out="$(cat "$WORK/w0")"
   for t in $KIT_WRITER_READABLE; do
     [ "$t" = accounts_user_mcp ] && continue
     out="$(sed "s/^t$(printf '%03d' "$i")|r|f|/$t|r|t|/" <<<"$out")"; i=$((i + 1))
   done
   out="$(sed -e 's/^audit_securityauditevent|r|t|$/audit_securityauditevent|r|t|INSERT/' -e 's/^mcp_writes_mcpwritecounter|r|t|$/mcp_writes_mcpwritecounter|r|t|INSERT,UPDATE/' \
-    -e 's/^mcp_writes_mcpwriteevent|r|t|$/mcp_writes_mcpwriteevent|r|t|INSERT/' -e 's/^mcp_writes_mcpwriteproposal|r|t|$/mcp_writes_mcpwriteproposal|r|t|INSERT/' <<<"$out")"
+    -e 's/^mcp_writes_mcpwriteevent|r|t|$/mcp_writes_mcpwriteevent|r|t|INSERT/' -e 's/^mcp_writes_mcpwriteproposal|r|t|$/mcp_writes_mcpwriteproposal|r|t|INSERT/' -e 's/^mcp_writes_mcptoolcall|r|t|$/mcp_writes_mcptoolcall|r|t|INSERT/' <<<"$out")"
   LC_ALL=C sort <<<"$out" | sed "${1:-}"
 }
 SQ=fake_psql
 fake_psql() { cat "$WORK/catalogue"; }
 reader_case() { mk_reader "$2" > "$WORK/catalogue"; expect_rc "$1" "reader: $3" kit_reader_shape; }
 writer_case() { mk_writer "$2" > "$WORK/catalogue"; expect_rc "$1" "writer: $3" kit_writer_shape; }
-reader_case 0 "" "the r106/r108 shape (13 withheld incl. accounts_user, 167|180 + view = 168|181) passes"
-out_has "reader PASS names 168|181" "= 168|181"
+reader_case 0 "" "the r106/r108 shape (14 withheld incl. accounts_user, 167|181 + view = 168|182) passes"
+out_has "reader PASS names 168|182" "= 168|182"
 reader_case 1 's/^accounts_user|r|f|$/accounts_user|r|t|/' "accounts_user readable again (the r105 shape) fails"
 reader_case 1 's/^django_session|r|f|$/django_session|r|t|/' "a withheld table readable fails"
-reader_case 1 '$a zz_new_table|r|f|' "an undeclared new table (unreadable: no default privilege) fails — not «accept 181»"
+reader_case 1 '$a zz_new_table|r|f|' "an undeclared new table (unreadable: no default privilege) fails — not «accept 182»"
 reader_case 1 '$a zz_new_table|r|t|' "an undeclared new readable table fails"
 reader_case 1 's/^t001|r|t|$/t001|r|t|INSERT/' "an INSERT anywhere fails"
 reader_case 1 's/^t002|r|t|$/t002|r|t|TRUNCATE/' "a TRUNCATE anywhere fails"
@@ -99,8 +99,8 @@ reader_case 1 's/^t003|r|t|$/t003|r|f|/' "one ordinary table not readable fails 
 # the r104 frozen pins on the same correct catalogue: what the r108 night reported as 4 of its 5 FAILs
 mk_reader "" > "$WORK/catalogue"
 total=$(wc -l < "$WORK/catalogue"); readable=$(awk -F'|' '$3=="t"' "$WORK/catalogue" | wc -l)
-if [ "$readable|$total" = "168|181" ] && [ "$readable" != $((total - 12)) ]; then ok "the r104 pins on the correct shape: readable = total − 12 and 168|180 both FAIL (168|181) — the night's F-3, reproduced"; else bad "r104-pin reproduction: $readable|$total"; fi
-writer_case 0 "" "the r106 writer shape (20 readable incl. the view, 4 tables / 5 privileges) passes"
+if [ "$readable|$total" = "168|182" ] && [ "$readable" != $((total - 13)) ]; then ok "the r104 pins on the correct shape: readable = total − 13 and 168|181 both FAIL (168|182) — the night's F-3, reproduced"; else bad "r104-pin reproduction: $readable|$total"; fi
+writer_case 0 "" "the r106 writer shape (21 readable incl. the view, 5 tables / 6 privileges) passes"
 writer_case 1 's/^t100|r|f|$/t100|r|t|/' "the writer reading one more table fails"
 writer_case 1 's/^matters_matter|r|t|$/matters_matter|r|t|UPDATE/' "the writer updating a business table fails"
 writer_case 1 's/^mcp_writes_mcpwritecounter|r|t|INSERT,UPDATE$/mcp_writes_mcpwritecounter|r|t|INSERT/' "the writer missing UPDATE on its counter fails"
