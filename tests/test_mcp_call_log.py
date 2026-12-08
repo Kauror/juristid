@@ -218,3 +218,34 @@ def test_the_page_is_closed_to_the_shared_gate_persona_and_to_a_non_technical_ad
     other = full_admin()[0]
     choose(client, other)
     assert client.get(reverse("haldus:mcp_calls")).status_code in (302, 403, 404)
+
+
+@transactional
+def test_an_anonymous_record_needs_the_key_and_names_no_user(chain):
+    body = {"tool": "search", "outcome": "ok", "result_count": 3, "anonymous": True}
+    response = gw.call("POST", "/v1/record-call", body=body, token=None)
+    assert response.status_code == 200 and response.json()["status"] == "recorded"
+    row = McpToolCall.objects.get()
+    assert row.anonymous is True and row.user_id is None
+    # a bearer on an anonymous record is ignored: the row still names nobody
+    gw.call("POST", "/v1/record-call", body=body, token=chain["token"])
+    assert McpToolCall.objects.filter(user__isnull=False).count() == 0
+    gw.refused(
+        gw.call("POST", "/v1/record-call", body=body, token=None, key=None), 401, "unauthorized"
+    )
+    gw.refused(
+        gw.call("POST", "/v1/record-call", body={**body, "anonymous": "yes"}, token=None),
+        400,
+        "invalid_argument",
+    )
+    assert McpToolCall.objects.count() == 2
+
+
+@pytest.mark.django_db
+def test_the_page_names_anonymous_calls(client):
+    tech, secret = technical_admin()
+    full_admin()
+    verified(client, tech, secret)
+    McpToolCall.objects.create(tool="search", anonymous=True, outcome="ok", arguments={})
+    html = client.get(reverse("haldus:mcp_calls")).content.decode()
+    assert "Anonüümne" in html

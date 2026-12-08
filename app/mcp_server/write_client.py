@@ -277,7 +277,7 @@ async def commit(*, authorization: str, proposal_id: str, correlation_id: str) -
 
 
 async def record_call(
-    *, authorization: str, payload: dict[str, Any], correlation_id: str
+    *, authorization: str = "", payload: dict[str, Any], correlation_id: str
 ) -> dict[str, Any]:
     """Ask the writer to append one row of the call log (docs/adr/0252); best effort."""
     return await _post(

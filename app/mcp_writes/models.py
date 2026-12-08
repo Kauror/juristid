@@ -344,6 +344,8 @@ class McpToolCall(models.Model):
     result_count = models.IntegerField(null=True, blank=True, verbose_name="tulemuste arv")
     duration_ms = models.IntegerField(default=0, verbose_name="kestus (ms)")
     arguments = models.JSONField(default=dict, blank=True, verbose_name="argumendid")
+    #: True for a call on the no-sign-in endpoint (docs/adr/0253): no user, by design.
+    anonymous = models.BooleanField(default=False, verbose_name="anonüümne")
     correlation_id = models.UUIDField(null=True, blank=True, verbose_name="päringu tunnus")
 
     class Meta:
