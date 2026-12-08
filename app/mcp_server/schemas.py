@@ -433,7 +433,8 @@ class GetRecentActivityArguments(StrictArguments):
         Field(
             description=(
                 "mine (default): your own desk, as Minu asjad «Viimased tegevused» shows it. "
-                "department: every matter you may see - the head of department only."
+                "department: every matter you may see - the head of department's, and "
+                "everyone's while MCP read access is open (ADR 0251)."
             )
         ),
     ] = "mine"
@@ -452,6 +453,17 @@ class GetRecentActivityArguments(StrictArguments):
             ge=1,
             le=400,
             description="The last N days including today (7 = this week so far). Not with since.",
+        ),
+    ] = None
+    actor: Annotated[
+        str | None,
+        Field(
+            min_length=2,
+            max_length=80,
+            description=(
+                "Only what this colleague did: part of the name, such as Marko. Every word "
+                "must be in the name; accents and case are ignored."
+            ),
         ),
     ] = None
     kinds: Annotated[

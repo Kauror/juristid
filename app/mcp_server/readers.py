@@ -57,8 +57,8 @@ from django.utils import timezone
 from django.utils.html import strip_tags
 
 from app.core.authorization import may_read_business_content
-from app.core.text import folded_contains
-from app.mcp_server import ids, links
+from app.core.text import folded_contains, normalize_for_matching
+from app.mcp_server import access, ids, links
 from app.reporting.opinions import SOURCE_ANSWERED, SOURCE_IMPORTED, SOURCE_SUBMISSION
 from app.search.models import SearchSourceKind
 from app.search.services import (
@@ -872,10 +872,9 @@ def _candidate_hits(
     user: Any, words: list[str], first_day: date | None, last_day: date | None, newest: bool
 ) -> list[dict[str, Any]]:
     """Draft candidates whose title holds every word, in the Monitooring page's own audience."""
-    from app.register_watch import candidate_notices
     from app.register_watch.models import TopicCandidate
 
-    if not words or not candidate_notices.may_see(user):
+    if not words or not access.may_read_candidates(user):
         return []
     queryset = TopicCandidate.objects.all()
     for word in words:
@@ -962,10 +961,9 @@ def _invitation_hits(
     user: Any, words: list[str], first_day: date | None, last_day: date | None, newest: bool
 ) -> list[dict[str, Any]]:
     """Riigikogu invitations to comment, in the Monitooring «Riigikogu» page's own audience."""
-    from app.register_watch import candidate_notices
     from app.riigikogu.models import Invitation
 
-    if not words or not candidate_notices.may_see(user):
+    if not words or not access.may_read_candidates(user):
         return []
     queryset = Invitation.objects.select_related("document", "document__bill")
     for word in words:
@@ -2636,6 +2634,30 @@ ACTIVITY_RULE = (
 )
 
 
+def _actor_words(actor: str | None) -> list[str]:
+    """The words of an ``actor`` filter, folded; none when the filter is not given."""
+    if actor is None:
+        return []
+    if not isinstance(actor, str):
+        raise InvalidArgument("actor must be text: part of a colleague's name.")
+    words = actor.split()
+    if not words or sum(len(word) for word in words) < 2:
+        raise InvalidArgument("actor must be at least 2 characters of a colleague's name.")
+    return words
+
+
+def _is_actor(row: Any, words: list[str]) -> bool:
+    """Whether the row's actor (the person the record names) is the colleague asked for.
+
+    Every word must be in the display name, case and accents ignored; a row without an actor
+    (an arrival date, a OneNote page's own date) never matches.
+    """
+    person = getattr(row, "actor", None)
+    name = str(getattr(person, "display_name", "") or "")
+    folded = normalize_for_matching(name)
+    return bool(name) and all(normalize_for_matching(word) in folded for word in words)
+
+
 def recent_activity(
     user: Any,
     *,
@@ -2644,6 +2666,7 @@ def recent_activity(
     until: str | None = None,
     days: int | None = None,
     kinds: Sequence[str] | None = None,
+    actor: str | None = None,
     include_test_data: bool = False,
     page: int = 1,
 ) -> dict[str, Any]:
@@ -2661,14 +2684,14 @@ def recent_activity(
     """
     from app.matters.activity import ActivityBasis
     from app.matters.recent_activity import build_recent_activity
-    from app.register_watch.candidate_notices import is_head
 
     _require_reader(user)
     number = _page_number(page, maximum=MAX_FEED_PAGES)
     if scope not in ACTIVITY_SCOPES:
         raise InvalidArgument("scope must be mine or department.")
-    if scope == "department" and not is_head(user):
+    if scope == "department" and not access.may_read_department(user):
         raise InvalidArgument("scope=department is for the head of department only.")
+    who = _actor_words(actor)
     if not isinstance(include_test_data, bool):
         raise InvalidArgument("include_test_data must be true or false.")
     today = _today()
@@ -2728,6 +2751,8 @@ def recent_activity(
         rows = [row for row in rows if row.day <= last_day]
     if wanted_kinds is not None:
         rows = [row for row in rows if wanted_kinds.intersection(row.kinds)]
+    if who:
+        rows = [row for row in rows if _is_actor(row, who)]
 
     offset = (number - 1) * FEED_PER_PAGE
     shown = rows[offset : offset + FEED_PER_PAGE]
@@ -2738,6 +2763,7 @@ def recent_activity(
             "since": first_day.isoformat() if first_day else None,
             "until": last_day.isoformat() if last_day else None,
             "kinds": sorted(wanted_kinds) if wanted_kinds else None,
+            "actor": " ".join(who) if who else None,
             "include_test_data": include_test_data,
         },
         "rule": ACTIVITY_RULE,
@@ -2801,10 +2827,8 @@ def _require_candidate_audience(user: Any) -> None:
     a READER the head has not opened the page to learns nothing, not even that
     candidates exist.
     """
-    from app.register_watch import candidate_notices
-
     _require_reader(user)
-    if not candidate_notices.may_see(user):
+    if not access.may_read_candidates(user):
         raise NotFound()
 
 
@@ -4512,11 +4536,10 @@ def department(
     The page's own builder, for the callers who hold `department.view_management` (the department
     head by default); everybody else is answered as for an unknown record, before anything is read.
     """
-    from app.core.authorization import may_view_department_management
     from app.mcp_server import department as sections
 
     _require_reader(user)
-    if not may_view_department_management(user):
+    if not access.may_read_department(user):
         raise NotFound()
     try:
         return sections.answer(

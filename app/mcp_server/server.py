@@ -502,8 +502,10 @@ def tool_specs() -> list[ToolSpec]:
                 "Järgmine tegevus muudetud, OneNote'i lehte muudetud, Teema suleti and so on), "
                 "its kind code and who did it when it was somebody else. By default your own "
                 "desk (matters you own, whoever worked on them, and entries you wrote elsewhere); "
-                "scope department lists every matter you may see and is the head of department's "
-                "only. Filter by since/until or the last N days, and by kind. An administrative "
+                "scope department lists every matter you may see and is the head of department's, "
+                "and every connection's while ADR 0251's testing switch is on. Filter by "
+                "since/until or the last N days, by kind, and by actor (a colleague's name: "
+                "«what did Marko do last?»). An administrative "
                 "or machine change is not an activity. Only matters get_matter would open for "
                 "you. 20 per page, pages 1 to 5. Read-only."
             ),
@@ -518,6 +520,7 @@ def tool_specs() -> list[ToolSpec]:
                 until=a.get("until"),
                 days=a.get("days"),
                 kinds=a.get("kinds"),
+                actor=a.get("actor"),
                 include_test_data=bool(a.get("include_test_data", False)),
                 page=_page(a),
             ),
@@ -662,7 +665,8 @@ def tool_specs() -> list[ToolSpec]:
                 "action, opinion in drafting, matters changed and opinions sent last week and "
                 "this year) and Tehtud (what the department finished in a window: opinions sent, "
                 "matters closed, work victories, entries, with the rows). Only for the "
-                "department head; anyone else gets not found. A count per colleague is "
+                "department head, and for every connection while ADR 0251's testing switch is on; "
+                "otherwise not found. A count per colleague is "
                 "inventory, not a ranking and not workload. Window: 7d (default), 14d, 30d, 13w, "
                 "year, or since and until. Read-only."
             ),
