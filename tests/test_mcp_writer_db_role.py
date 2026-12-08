@@ -110,6 +110,7 @@ def test_the_allow_list_never_names_a_denied_table_and_says_why_for_each():
         "mcp_writes_mcpwriteevent": ("INSERT",),
         "mcp_writes_mcpwritecounter": ("INSERT", "UPDATE"),
         "audit_securityauditevent": ("INSERT",),
+        "mcp_writes_mcptoolcall": ("INSERT",),
     }
 
 

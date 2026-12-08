@@ -477,6 +477,13 @@ GROUPS: tuple[Group, ...] = (
                 also=("haldus:ai_usage_csv",),
             ),
             Item(
+                "mcp_paringud",
+                "MCP päringud",
+                "haldus:mcp_calls",
+                may_open_system,
+                "ChatGPT ja teiste AI-de tööriistakutsed: kes, mida otsis, mis jäi leidmata.",
+            ),
+            Item(
                 "registrid",
                 "Registrite jälgimine",
                 "haldus:register_watch",

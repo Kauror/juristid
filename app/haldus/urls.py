@@ -15,6 +15,7 @@ from app.haldus import (
     ai_usage_views,
     data_sync_views,
     letters_views,
+    mcp_calls_views,
     onenote_holds,
     register_watch_views,
     status_views,
@@ -42,6 +43,8 @@ urlpatterns = [
     path("dokumentide-tootlus/", status_views.processing, name="processing"),
     path("ai-kasutus/", ai_usage_views.ai_usage, name="ai_usage"),
     path("ai-kasutus/csv/", ai_usage_views.ai_usage_csv, name="ai_usage_csv"),
+    # -- MCP päringud: the AI clients' tool calls (docs/adr/0252) --
+    path("mcp-paringud/", mcp_calls_views.mcp_calls, name="mcp_calls"),
     # -- Andmete sünkroonimine (LS-C): Lovable and OneNote, requests for the host --
     path("andmete-sunkroonimine/", data_sync_views.overview, name="data_sync"),
     path("andmete-sunkroonimine/kontrolli/", data_sync_views.check, name="data_sync_check"),

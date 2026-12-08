@@ -242,7 +242,9 @@ def test_this_code_refuses_to_start_on_the_grants_r103_made():
         assert named == set(SEC08_TABLES), problems
         # Since r106 also the people table itself (the view replaces it).
         assert any(" accounts_user," in p for p in problems), problems
-        assert len(problems) == len(SEC08_TABLES) + 1
+        # Since the call log (docs/adr/0252) also what colleagues asked ChatGPT.
+        assert any(" mcp_writes_mcptoolcall," in p for p in problems), problems
+        assert len(problems) == len(SEC08_TABLES) + 2
     finally:
         _drop(role)
 

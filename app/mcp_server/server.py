@@ -36,11 +36,14 @@ argument.
 
 **Logging.** One line per call (`app.mcp_server.calls`): tool, user id,
 outcome, duration and result count. Never the query, an id, a snippet or a
-token.
+token. Separately, the call log (docs/adr/0252) keeps the arguments the model chose
+(its search words and filters) for the operator's Haldus page, appended through the
+write gateway in the background.
 """
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import decimal
 import importlib
@@ -88,6 +91,7 @@ from starlette.responses import JSONResponse, PlainTextResponse, Response
 from starlette.routing import Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from app.mcp_server import write_client
 from app.mcp_server.auth import (
     JuristidTokenVerifier,
     RequireBearer,
@@ -941,6 +945,68 @@ def _safe_message(exc: Exception, fallback: str) -> str:
     return text[:MAX_ERROR_TEXT] if text else fallback
 
 
+#: How long the call log's request may take; a slower one is given up, never waited for.
+CALL_LOG_TIMEOUT_SECONDS = 4
+
+#: The background tasks that append to the call log, kept so none is collected mid-flight.
+_call_log_tasks: set[asyncio.Task[None]] = set()
+
+
+def _record_call(
+    request: Request | None,
+    access: Any,
+    tool: str,
+    outcome: str,
+    duration_ms: int,
+    count: int | None,
+    arguments: Mapping[str, Any],
+) -> None:
+    """Append this call to the call log (docs/adr/0252) without ever delaying or failing it.
+
+    The `mcp` process writes nothing itself: it asks `mcp-writer` (which verifies the same bearer
+    token and takes the user from it, never from here) to insert one row. Off when writes are not
+    configured; a refusal, a timeout or any error is a log line and nothing else.
+    """
+    if request is None or access is None:
+        return
+    authorization = request.headers.get("authorization") or ""
+    if (
+        not authorization
+        or not settings.MCP_WRITE_GATEWAY_KEY
+        or not settings.MCP_WRITE_GATEWAY_URL
+    ):
+        return
+    from app.mcp_writes import call_log as rows
+
+    payload = {
+        "tool": tool,
+        "outcome": outcome,
+        "result_count": count,
+        "duration_ms": duration_ms,
+        "arguments": rows.sanitise_arguments(dict(arguments)),
+    }
+
+    async def send() -> None:
+        try:
+            await asyncio.wait_for(
+                write_client.record_call(
+                    authorization=authorization,
+                    payload=payload,
+                    correlation_id=str(uuid.uuid4()),
+                ),
+                CALL_LOG_TIMEOUT_SECONDS,
+            )
+        except Exception as exc:
+            logger.warning("MCP call log: not recorded (%s)", type(exc).__name__)
+
+    try:
+        task = asyncio.get_running_loop().create_task(send())
+    except RuntimeError:
+        return
+    _call_log_tasks.add(task)
+    task.add_done_callback(_call_log_tasks.discard)
+
+
 async def call_tool(
     spec: ToolSpec, runtime: ReaderRuntime, ctx: Context, arguments: Mapping[str, Any]
 ) -> CallToolResult:
@@ -1014,6 +1080,15 @@ async def call_tool(
         outcome = "error"
         return _error(FAILED_TEXT)
     finally:
+        _record_call(
+            request,
+            access,
+            spec.name,
+            outcome,
+            round((time.monotonic() - started) * 1000),
+            count,
+            arguments,
+        )
         call_log.info(
             "mcp_tool_call %s",
             json.dumps(
