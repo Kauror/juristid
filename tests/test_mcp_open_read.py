@@ -106,3 +106,17 @@ def test_the_write_tools_never_read_the_switch():
     for path in (root / "mcp_writes").rglob("*.py"):
         text = path.read_text(encoding="utf-8")
         assert "MCP_OPEN_READ" not in text and "access.open_read" not in text
+
+
+def test_the_switch_changes_no_scope_and_grants_no_write_tool(settings):
+    from app.mcp_server.auth import scopes_supported
+    from app.mcp_server.server import tool_specs
+
+    settings.MCP_WRITES_ENABLED = False
+    settings.MCP_OPEN_READ = False
+    off = (scopes_supported(), [spec.name for spec in tool_specs()])
+    settings.MCP_OPEN_READ = True
+    on = (scopes_supported(), [spec.name for spec in tool_specs()])
+
+    assert on == off
+    assert not any(name.startswith(("prepare_", "commit_")) for name in on[1])
