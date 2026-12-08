@@ -39,6 +39,7 @@ RECLASSIFIED = {
     "accounts.SharedGateThrottle": deployment.OPERATIONAL_MODELS,
     "matters.MatterIntakeSession": deployment.OPERATIONAL_MODELS,
     "matters.MatterIntakeFile": deployment.OPERATIONAL_MODELS,
+    "mcp_writes.McpToolCall": deployment.OPERATIONAL_MODELS,
 }
 
 
