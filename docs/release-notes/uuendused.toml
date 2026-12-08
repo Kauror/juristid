@@ -16,7 +16,9 @@ changes = [
   "ChatGPT ühendus otsib nüüd ühe küsimusega kõigist kirjetest korraga (teemad, märkmed, arvamused, dokumentide sisu, tähtajad) ja oskab piirata aega ning sorteerida uuemad ette. Osakonnajuhataja (või kõik, kui juhataja on Uute eelnõude lehe avanud) leiab otsinguga ka Monitooringu uusi eelnõusid.",
   "ChatGPT ühendus oskab vastata «mitu» ja «kui palju» küsimustele: loendab teemasid, saadetud arvamusi, tähtaegu, kaasamisi ja registrileide ning rühmitab need näiteks vastutaja, aasta, kuu või valdkonna kaupa. Ta näeb ainult neid kirjeid, mida sina ka rakenduses näed, ja vastab arvudega, mitte kirjete tekstiga.",
   "ChatGPT ühendus oskab öelda Statistika lehe arve nimepidi, näiteks «mitu teemat on aktiivsed» või «teemad valdkonna kaupa»: samad numbrid, mis on lehel, koos katvuse ja märkustega. Kui leht mingit arvu ei näita, ei näita ka ChatGPT.",
-  "Osakonna juhataja saab ChatGPT-lt küsida Osakonna lehe «Meeskond» ja «Tehtud» jaotust: samad numbrid, mis on lehel. Teistele neid ei näidata; arvud kolleegi kohta on ülevaade, mitte pingerida.",
+  "Igaüks, kellel on ChatGPT ühendus, saab küsida Osakonna lehe «Meeskond» ja «Tehtud» jaotust (näiteks «mida osakond eelmisel nädalal tegi?»): samad numbrid, mis on lehel. Arvud kolleegi kohta on ülevaade, mitte pingerida.",
+  "ChatGPT ühendus näitab nüüd kogu osakonna viimaseid tegevusi, mitte ainult sinu laua omasid, ja oskab neid kolleegi nime järgi piirata («mida tegi Marko viimati?»). Testimise ajal on see kõigil ühendustel; kirjutada ja ülesandeid määrata saavad endiselt ainult need, kellele see on eraldi lubatud.",
+  "ChatGPT ühendus otsib ja loendab nüüd ka Monitooringu uusi eelnõusid ja Riigikogu kutseid, kui leht on avatud või testimise lüliti on sees. Kõigil ühendustel on see testimise ajal lubatud.",
 ]
 
 # r112 — ChatGPT ühenduse uued lugemistööriistad (ADR 0243): tähtajad, teema registrileiud, uued eelnõud, andmete värskus,

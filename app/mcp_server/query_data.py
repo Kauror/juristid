@@ -187,9 +187,9 @@ def _findings(user: Any, include_test: bool) -> QuerySet[Any]:
 
 
 def _candidate_gate(user: Any) -> None:
-    from app.register_watch import candidate_notices
+    from app.mcp_server import access
 
-    if not candidate_notices.may_see(user):
+    if not access.may_read_candidates(user):
         raise LookupError  # the reader answers as an unknown record
 
 

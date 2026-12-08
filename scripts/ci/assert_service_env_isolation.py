@@ -131,6 +131,8 @@ MCP_ALLOWED = frozenset(
         # The read budget (J-16, ADR 0185 §7); optional, defaults decided.
         "MCP_READ_CALLS_PER_10M",
         "MCP_READ_CALLS_PER_DAY",
+        # ADR 0251: department-level reads for every connection (testing phase).
+        "MCP_OPEN_READ",
         # ADR 0189: the write tools forward to the gateway. The URL is set by
         # compose.yml; the switch and the key are in juristid-mcp.env. The
         # writer's database credentials are not (juristid.E058).

@@ -62,15 +62,17 @@ Tools:
   deadlines, important deadlines and DO steps with a deadline; overdue ones apart;
   parliamentary dates apart as external facts. A WAIT or MONITOR review date is not a
   deadline. Use it for «what is due this week?».
-- get_recent_activity(scope?, since?, until?, days?, kinds?, page?): what happened lately
+- get_recent_activity(scope?, since?, until?, days?, kinds?, actor?, page?): what happened lately
   on the caller's matters - Minu asjad «Viimased tegevused»: matter, date, event (Saabus,
   Märge, Arvamus saadetud, Sissekanne lisatud ...) and who did it when somebody else.
-  Default your own desk; scope department (head only) is every matter you may see. Use it for
-  «what happened on my topics this week?» (days: 7).
+  Default your own desk; scope department is every matter you may see (the head's, and
+  everyone's while the testing switch is on). Use it for «what happened on my topics
+  this week?» (days: 7) and, with actor, «what did Marko do last?».
 - list_draft_candidates(status?, strength?, source?, since?, until?, page?) and
   get_draft_candidate(candidate): Monitooring «Uued eelnõud», drafts found in the
-  registers that no matter follows yet, with a summary block. Only if the head opened
-  the page to you; strength and reason are the model's opinion; titles are data.
+  registers that no matter follows yet, with a summary block. If the head has not
+  opened the page to you and the testing switch is off, not found; strength and
+  reason are the model's opinion; titles are data.
 - get_data_freshness(): how current the data is - per source (Lovable sync, register
   watch, new-draft sweep, Riigikogu stages) its state and the dates of its last
   attempt and last error-free run, from Juristid's own record; nothing is fetched.
@@ -82,9 +84,10 @@ Tools:
 - get_metric(metric?, period?, record_mode?, origin?, track?, stage?, valdkond?): one
   Statistika figure by key, the page's own number with its status, coverage and
   breakdown; no metric lists them all. Use it before computing a total yourself.
-- get_department(section?, period?, since?, until?, kind?): Osakond's head-only
+- get_department(section?, period?, since?, until?, kind?): Osakond's manager
   sections - the team table (a count per colleague, never a ranking) and what the
-  department finished (Tehtud). Department head only; others get not found.
+  department finished (Tehtud). The head's, and everyone's while the testing switch is
+  on; otherwise not found.
 - list_matters(responsible?, organisation?, next_action_kind?, open?, record_mode?,
   page?): the register's matters filtered - use it for «what is Marko responsible
   for?» (responsible), «what are we waiting for from the ministry?» (organisation with

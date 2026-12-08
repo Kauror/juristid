@@ -1355,6 +1355,13 @@ MCP_READ_CALLS_PER_DAY = env_int("MCP_READ_CALLS_PER_DAY", 5000)
 # granted, the approval page answers 404 and the gateway refuses every call.
 # Reading is unaffected either way.
 MCP_WRITES_ENABLED = env_bool("MCP_WRITES_ENABLED", False)
+# -- MCP reads: department-level reads for every connection (docs/adr/0251) -----
+#
+# Off by default: the department-head reads (get_department, scope=department on
+# get_recent_activity) and the Monitooring candidates follow the page's own
+# audience rules. On, every connected reader gets them, for the testing phase.
+# Writes are not affected: they stay behind the write scope and a grant.
+MCP_OPEN_READ = env_bool("MCP_OPEN_READ", False)
 MCP_WRITE_SCOPE = "juristid.write"
 # Where the `mcp` process reaches the write gateway (`mcp-writer`), over the
 # internal `mcp_write` network only, and the key that proves to the gateway

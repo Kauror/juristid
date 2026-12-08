@@ -257,6 +257,7 @@ consequences and reversibility.
 | [0248](0248-query-data-is-a-catalogue-of-counts-not-a-query-language.md) | `query_data` is a catalogue of counts, not a query language (six vetted entities, filters, groupings and metrics, rows scoped through the app's own `visible_to`, aggregates only, bounded and logged; read-only; no migration) | Proposed |
 | [0249](0249-get-metric-serves-statistikas-own-figures-by-key.md) | `get_metric` serves Statistika's own figures by key (the page's `compute` for the caller's context, no value where the page prints none, the page's filters checked, short catalogue; read-only; no migration) | Proposed |
 | [0250](0250-get-department-serves-the-heads-osakond-sections.md) | `get_department` serves the department head's Osakond sections (Meeskond and Tehtud from the page's own builder, behind `department.view_management`, never a ranking; read-only; no migration) | Proposed |
+| [0251](0251-every-mcp-connection-reads-department-level-while-we-test.md) | Every MCP connection gets the department-level reads while we test: `MCP_OPEN_READ` opens `get_department`, department-wide activity (with an actor filter) and the Monitooring candidates to every reader; writes untouched, default off |
 
 **Numbers with no record on this branch.** `tests/test_architecture_decisions.py`
 requires every gap in the numbering to be named here:
