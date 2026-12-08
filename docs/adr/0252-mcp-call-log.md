@@ -31,7 +31,7 @@ failed.
   `manage.py mcp_writer_db_role --apply`. The gateway grant stays insert-only.
 - `juristid_mcp` (reader) has the table in `WITHHELD_TABLES`; ChatGPT cannot read its own log.
 - Retention is **90 days** (`call_log.RETENTION_DAYS`). The gateway may not delete, so `web` purges expired rows
-  when the page is opened (`purge_expired()`).
+  when the page is opened (`purge_expired()`) and by `manage.py purge_mcp_calls` (`--dry-run` counts). Wiring that command into the nightly cycle needs its own step (schedule, outcome record, cycle script, kit) and is a separate change.
 
 ## 5. Consequences
 

@@ -190,3 +190,31 @@ def test_the_page_lists_the_calls_and_what_found_nothing(client):
 @pytest.mark.django_db
 def test_the_page_is_not_for_an_ordinary_visitor(client):
     assert client.get(reverse("haldus:mcp_calls")).status_code in (302, 404)
+
+
+@pytest.mark.django_db
+def test_purge_command_deletes_only_the_expired(capsys):
+    from django.core.management import call_command
+
+    old = McpToolCall.objects.create(tool="a", outcome="ok", arguments={})
+    McpToolCall.objects.filter(pk=old.pk).update(
+        created_at=timezone.now() - dt.timedelta(days=call_log.RETENTION_DAYS + 1)
+    )
+    McpToolCall.objects.create(tool="b", outcome="ok", arguments={})
+    call_command("purge_mcp_calls", "--dry-run")
+    assert McpToolCall.objects.count() == 2
+    call_command("purge_mcp_calls")
+    assert list(McpToolCall.objects.values_list("tool", flat=True)) == ["b"]
+
+
+@pytest.mark.django_db
+def test_the_page_is_closed_to_the_shared_gate_persona_and_to_a_non_technical_admin(client):
+    from tests.admin_session import choose, pass_gate
+
+    persona = factories.UserFactory()
+    pass_gate(client)
+    choose(client, persona)
+    assert client.get(reverse("haldus:mcp_calls")).status_code in (302, 403, 404)
+    other = full_admin()[0]
+    choose(client, other)
+    assert client.get(reverse("haldus:mcp_calls")).status_code in (302, 403, 404)
