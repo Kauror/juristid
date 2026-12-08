@@ -170,7 +170,7 @@ def mcp_calls(request: HttpRequest) -> HttpResponse:
             periods=PERIODS,
             period=key,
             tool=tool,
-            only=only,
+            shown=only,
             tools=list(
                 McpToolCall.objects.values_list("tool", flat=True).distinct().order_by("tool")
             ),

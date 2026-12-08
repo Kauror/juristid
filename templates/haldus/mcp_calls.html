@@ -20,10 +20,10 @@
       </label>
       <label>Näita
         <select name="naita">
-          <option value=""{% if not only %} selected{% endif %}>Kõiki päringuid</option>
-          <option value="probleemid"{% if only == "probleemid" %} selected{% endif %}>Tühje ja ebaõnnestunuid</option>
-          <option value="tuhjad"{% if only == "tuhjad" %} selected{% endif %}>Ainult tühje (ei leidnud midagi)</option>
-          <option value="vead"{% if only == "vead" %} selected{% endif %}>Ainult ebaõnnestunuid</option>
+          <option value=""{% if not shown %} selected{% endif %}>Kõiki päringuid</option>
+          <option value="probleemid"{% if shown == "probleemid" %} selected{% endif %}>Tühje ja ebaõnnestunuid</option>
+          <option value="tuhjad"{% if shown == "tuhjad" %} selected{% endif %}>Ainult tühje (ei leidnud midagi)</option>
+          <option value="vead"{% if shown == "vead" %} selected{% endif %}>Ainult ebaõnnestunuid</option>
         </select>
       </label>
       <button type="submit" class="button button--secondary">Näita</button>
