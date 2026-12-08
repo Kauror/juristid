@@ -205,7 +205,9 @@ async def call_tool(
 
 def build_server(runtime: ReaderRuntime) -> MCPServer:
     """The anonymous server: the read tools only, no token verifier, no authorization settings."""
-    tools = [core._make_tool(spec, runtime, call_tool) for spec in core.tool_specs()]
+    tools = [
+        core._make_tool(spec, runtime, call_tool, anonymous=True) for spec in core.tool_specs()
+    ]
     server = core.JuristidMCPServer(
         name=core.SERVER_NAME,
         title=SERVER_TITLE,
