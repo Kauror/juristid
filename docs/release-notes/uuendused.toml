@@ -22,13 +22,6 @@ changes = [
   "Kolleegi nime ja kuupäevade järgi piiramine leiab nüüd kogu tema töö, mitte ainult uusimad sajad kirjed: näiteks «mida tegi Marko viimase kuu jooksul?» ei jäta vanemaid tegevusi välja. Imporditud sulgemised, millel sulgejat ei ole, loetakse teema vastutaja omaks.",
   "Haldus → Integratsioonid → «MCP päringud» näitab, mida ChatGPT ühenduse kaudu on küsitud: aeg, kasutaja, tööriist, otsisõnad ja filtrid, mitu vastust tuli ning kas päring ebaõnnestus. Juures on statistika (päevade, kasutajate ja tööriistade kaupa, enim otsitu ning päringud, millele vastust ei leitud). Näha saab ainult administraator; küsimuste täisteksti Juristid ei näe, ainult tööriistakutseid. Kirjed kustuvad 90 päeva pärast.",
   "ChatGPT töörühma jaoks tuleb eraldi, ainult lugemiseks mõeldud ühendus, mis ei nõua Juristidi kontot ega sisselogimist: see on vaikimisi väljas ja töötab ainult salajase aadressi kaudu. Kirjutada sellega ei saa; muutmiseks jääb alles praegune sisselogimisega ühendus. Päringud kuvatakse Haldus → MCP päringud all anonüümsetena.",
-]
-
-# Laia ekraani peamenüü joondus.
-[[day]]
-date = 2026-12-08
-basis = "deployment"
-changes = [
   "Laial ekraanil on peamenüü (logo, Minu asjad, Osakond, otsing, Uus teema ja kasutaja) samas joones lehe sisuga, mitte vaateakna äärtes.",
 ]
 
