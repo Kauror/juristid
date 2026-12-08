@@ -533,6 +533,11 @@ OPERATIONAL_MODELS = frozenset(
         # Wrong-code counters per gate session and client address on the
         # consent page: a lockout clock, like the shared gate's own.
         "mcp_access.McpAuthorizeThrottle",
+        # The MCP call log (docs/adr/0252): one row per tool call, written by the
+        # gateway on every call, purged after 90 days. It grows while a release is
+        # swapped and while a backup is verified, so it is restored and reported
+        # but never compared; a restore that lost it would lose a log, not a record.
+        "mcp_writes.McpToolCall",
     }
 )
 
