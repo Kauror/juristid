@@ -8,13 +8,17 @@
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
 # Dokumentide import 9.12 (Postipoiss, OneNote): imporditud kiri seotakse Lovable'i saatmisega; arhiivikirjade
-# pealkirjad Postipoisist. Andmebaasi muudatusi ei ole. KAVANDATUD kuupäev: nihuta see enne paigaldust tegelikule päevale.
+# pealkirjad Postipoisist. + fix/archive-letter-text: arhiivikirja tekst otsingusse, MCP ARCHIVE_LETTER; dokumentide
+# sisu lugemine käivitati 9.12 serveris (operatsioon, mitte kood) — kui see haru läheb välja hiljem, tõsta 3 viimast punkti uuele päevale. Andmebaasi muudatusi ei ole. KAVANDATUD kuupäev: nihuta see enne paigaldust tegelikule päevale.
 [[day]]
 date = 2026-12-09
 basis = "deployment"
 changes = [
   "Kui teemal on Lovable'i järgi arvamus saadetud, aga dokumenti veel ei olnud, seotakse hiljem imporditud või lisatud kiri selle saatmisega: teemal on üks «Arvamus saadetud», mitte kaks eraldi sündmust. «+ Koja arvamus» vormis saab kirja ise sellise vastatud tähtajaga siduda.",
   "Arvamuste «Arhiivikirjad» näitavad Postipoisist tulnud kirjade pealkirja, kuupäeva ja saajat (enne oli «Pealkirjata kiri»), ning kirja saab otsida ka Postipoisi kirja ID järgi.",
+  "Arvamuste arhiivist saab otsida ka kirja teksti järgi: näiteks «Rein Lang» leiab kirjad, mille pöördumises tema nimi on. Tekst on see, mille Postipoiss kirja juurde hoiab.",
+  "Teemade dokumentide (ka OneNote'ist imporditud failide ja e-kirjade) sisu loetakse sisse, nii et otsing leiab dokumendi ka selle teksti järgi, mitte ainult failinime järgi.",
+  "ChatGPT ühenduse üldotsing leiab nüüd ka arvamuste arhiivi kirjad koos nende tekstiga (neile, kes arhiivi näevad) ja dokumentide sisu.",
 ]
 
 # r115 — ChatGPT ühenduse neli uut lugemistööriista (ADR 0247–0250): üldotsing, loendamine, Statistika arvud, Osakonna juhataja vaated.

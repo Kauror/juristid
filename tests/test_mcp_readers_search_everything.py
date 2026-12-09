@@ -250,3 +250,67 @@ def test_riigikogu_invitations_follow_the_page_audience(department_head, special
     candidate_notices.set_everyone(True)
     opened = readers.search_everything(specialist, "pakendiseaduse", kinds=["RIIGIKOGU_INVITATION"])
     assert len(opened["results"]) == 1
+
+
+def _archive_letter(kirja_id, *, title, body):
+    """A Postipoiss letter with its file in the opinions archive (the projection follows
+    through `opinion_search_signals`)."""
+    import datetime
+    import hashlib
+
+    from app.legacy_import.opinion_binary import OpinionArchiveBinary
+    from app.legacy_import.postipoiss_models import PostipoissLetter, PostipoissLetterFile
+
+    sha = hashlib.sha256(kirja_id.encode()).hexdigest()
+    binary = OpinionArchiveBinary.objects.create(
+        sha256=sha,
+        size_bytes=1024,
+        mime_type="application/pdf",
+        storage_key=f"opinion-archive/{sha[:2]}/{sha[2:4]}/{sha}",
+        source_archive_sha256="a" * 64,
+        materialized_at=timezone.now(),
+    )
+    letter = PostipoissLetter.objects.create(
+        kirja_id=kirja_id,
+        year=2009,
+        register_row=int(kirja_id[-4:]),
+        letter_date=datetime.date(2009, 10, 14),
+        title=title,
+        recipient="Justiitsministeerium",
+        body=body,
+        package_sha256="b" * 64,
+    )
+    PostipoissLetterFile.objects.create(
+        letter=letter, binary=binary, filename="kiri.pdf", ordinal=1
+    )
+    return binary
+
+
+def test_archive_letters_are_found_by_their_text_for_those_who_read_the_archive(
+    specialist, administrator
+):
+    """9.12: «Rein Lang» stood in the salutation of the 2009-2011 letters to the Ministry
+    of Justice; neither the archive page nor search_everything could find it."""
+    binary = _archive_letter(
+        "V2009-0101",
+        title="Arvamus võlaõigusseaduse muutmise eelnõule",
+        body="Lugupeetud härra Rein Lang. Eesti Kaubandus-Tööstuskoda esitab arvamuse.",
+    )
+
+    answer = readers.search_everything(specialist, "Rein Lang")
+    rows = [row for row in answer["results"] if row["source_kind"] == "ARCHIVE_LETTER"]
+    assert [row["id"] for row in rows] == [str(binary.pk)]
+    assert rows[0]["title"] == "Arvamus võlaõigusseaduse muutmise eelnõule"
+    assert "Rein Lang" in rows[0]["snippet"] and rows[0]["snippet"].startswith("Saaja:")
+    assert rows[0]["source_date"]["date"] == "2009-10-14"
+    assert rows[0]["url"].endswith(f"/haldus/arvamuste-arhiiv/{binary.pk}/")
+
+    only = readers.search_everything(specialist, "Rein Lang", kinds=["ARCHIVE_LETTER"])
+    assert [row["source_kind"] for row in only["results"]] == ["ARCHIVE_LETTER"]
+    assert readers.search_everything(specialist, "Rein Lang", until="2009-01-01")["results"] == []
+
+
+def test_a_caller_who_may_not_read_the_archive_gets_no_archive_letters(administrator):
+    _archive_letter("V2009-0102", title="Arvamus", body="Lugupeetud härra Rein Lang.")
+    with pytest.raises(NotFound):
+        readers.search_everything(administrator, "Rein Lang", kinds=["ARCHIVE_LETTER"])
