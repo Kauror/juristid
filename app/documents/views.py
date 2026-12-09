@@ -52,6 +52,7 @@ from app.core.errors import DomainError
 from app.core.http import content_disposition, head_response, is_head
 from app.core.middleware import NO_STORE
 from app.documents import inline
+from app.documents.containers import is_signed_container_version
 from app.documents.email_intake import attachments_of, parent_email_of
 from app.documents.enums import DerivativeKind, DerivativeStatus, DocumentRole
 from app.documents.extraction.orchestrator import derivative_storage
@@ -616,6 +617,9 @@ def document_detail(request: HttpRequest, pk: Any) -> HttpResponse:
     can_correct = may_write_business_content(request.user) and document.matter.is_open
     statuses = opinion_evidence_statuses(document) if can_correct else set()
     manage = request.GET.get(MANAGE_PARAM, "")
+    parent_email = (
+        parent_email_of(version, viewer=viewer_for(request)) if version is not None else None
+    )
 
     return render(
         request,
@@ -642,14 +646,17 @@ def document_detail(request: HttpRequest, pk: Any) -> HttpResponse:
             "preview": build_preview(version) if version is not None else None,
             # Provenance in both directions: what this file arrived inside, and
             # what arrived inside it.
-            "parent_email": (
-                parent_email_of(version, viewer=viewer_for(request))
-                if version is not None
-                else None
+            "parent_email": parent_email,
+            "parent_is_container": (
+                parent_email is not None
+                and is_signed_container_version(parent_email.parent_version)
             ),
             "attachments": (
                 attachments_of(version, viewer=viewer_for(request)) if version is not None else []
             ),
+            # A signed container's files read as its contents, not as a message's
+            # attachments; the same rows, other words (KO 9.12.2026).
+            "is_signed_container": (version is not None and is_signed_container_version(version)),
             # When the source says the file was added to OneNote — a fact of
             # its own, apart from the day of whatever event it supports
             # (docs/adr/0092 §6). ``None`` for a file no import brought.

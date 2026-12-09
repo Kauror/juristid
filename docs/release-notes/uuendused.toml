@@ -7,6 +7,16 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
+# feat/signed-container-contents: .asice/.bdoc avatakse, sisu failid dokumentideks ümbriku alla; olemasolevad 362
+# ümbrikku ja 82 .doc faili pannakse järjekorda (queue_newly_readable_files). Andmebaasi muudatusi ei ole. KAVANDATUD kuupäev: nihuta see enne paigaldust tegelikule päevale.
+[[day]]
+date = 2026-12-10
+basis = "deployment"
+changes = [
+  "Digiallkirjastatud ümbrikud (.asice, .bdoc) avatakse: iga ümbriku sees olev fail on nüüd teemal oma dokumendina ümbriku all näha («Ümbriku sisu») ja otsing leiab selle teksti järgi. Ümbrik ise jääb alles nagu oli; ümbriku lehel on näha, kelle nimel allkiri on, kuid allkirja kehtivust Juristid ei kontrolli.",
+  "Vanad Wordi dokumendid (.doc) loetakse nüüd samuti sisse, nii et otsing leiab need teksti järgi.",
+]
+
 # Dokumentide import 9.12 (Postipoiss, OneNote): imporditud kiri seotakse Lovable'i saatmisega; arhiivikirjade
 # pealkirjad Postipoisist. + fix/archive-letter-text: arhiivikirja tekst otsingusse, MCP ARCHIVE_LETTER; dokumentide
 # sisu lugemine käivitati 9.12 serveris (operatsioon, mitte kood) — kui see haru läheb välja hiljem, tõsta 3 viimast punkti uuele päevale. Andmebaasi muudatusi ei ole. KAVANDATUD kuupäev: nihuta see enne paigaldust tegelikule päevale.
