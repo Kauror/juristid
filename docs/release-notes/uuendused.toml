@@ -23,6 +23,8 @@ changes = [
   # Arhiivikirja leht (KO 9.12, PR feat/archive-letter-detail). Kui see läheb välja hiljem kui 9.12, tõsta need kaks rida selle päeva kirjesse.
   "Arhiivikirja lehel on nüüd kirja andmed eraldi ridadena: kuupäev, saaja, Postipoisi kirja ID, registreerimise kuupäev ja osakond. Kirja tekst on näha lehel (algus kohe, kogu tekst lahti klõpsates) ning «Soovitatud teemad» pakub teemasid, kuhu kiri võiks kuuluda; ühe klõpsuga saab kirja soovitatud teemaga siduda.",
   "Sinine «Ava kiri» ja teised samasugused nupud ei muutu enam hiirega peale minnes tühjaks.",
+  # Mitte-õiguslike Postipoisi kirjade kustutamine (KO 9.12, PR feat/postipoiss-remove-nonlegal). Tõsta paigalduspäeva kirjesse, kui see on hiljem.
+  "Postipoisist on kustutatud 59 kirja, mis ei ole juristide töö: kinnituskirjad, liikmelisuse tõendid ja ATA kirjad, projekti- ja toetuslepingud, koostöö- ja sponsorluspakkumised, koja enda halduskirjad ning esindajate nimetamised. Ükski neist ei olnud teemaga seotud. Uued kinnituskirjad, liikmelisuse tõendid ja ATA kirjad Juristidesse enam ei tule.",
 ]
 
 # r115 — ChatGPT ühenduse neli uut lugemistööriista (ADR 0247–0250): üldotsing, loendamine, Statistika arvud, Osakonna juhataja vaated.
