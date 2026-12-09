@@ -2769,9 +2769,14 @@ fieldset.field > legend {
   font-weight: var(--typography-weight-bold);
 }
 
+/* The colour is restated on hover because `a:hover` (base.css) outranks
+   `.button--primary` and paints the label in --accent-hover, the same colour as
+   the hovered background: an <a class="button button--primary"> went blank
+   under the pointer (archive letter «Ava kiri», KO 9.12). */
 .button--primary:hover {
   background: var(--accent-hover);
   border-color: var(--accent-hover);
+  color: var(--text-inverse);
 }
 
 .button--quiet {
@@ -19213,4 +19218,30 @@ a.statpanel__note {
   line-height: 1.35;
   box-shadow: var(--shadow-popover);
   pointer-events: none;
+}
+
+
+/* One archive letter's text (Arhiivikirjad → kiri). The excerpt is what a
+   lawyer reads to decide whether to open the file; the full text sits behind a
+   disclosure so a ten-page letter does not push the Teema section off screen. */
+.archiveletter__excerpt {
+  margin: var(--spacing-2) 0;
+  color: var(--text-primary);
+  line-height: 1.5;
+  max-width: 90ch;
+}
+
+.archiveletter__full > summary {
+  cursor: pointer;
+  color: var(--accent-link);
+  font-size: var(--typography-size-sm);
+}
+
+.archiveletter__text {
+  margin-top: var(--spacing-2);
+  max-width: 90ch;
+  max-height: 60vh;
+  overflow-y: auto;
+  line-height: 1.5;
+  color: var(--text-primary);
 }
