@@ -124,6 +124,10 @@ class LoadReport:
     package_sha256: str = ""
     letters_created: int = 0
     letters_already: int = 0
+    #: Files for a letter loaded earlier without one (Postipoiss gained the
+    #: attachment later, e.g. V2026-0164 on 30.11). Its own pairing is not
+    #: touched here; `complete_applied` finishes an applied one.
+    files_added_later: int = 0
     files_created: int = 0
     binaries_created: int = 0
     binaries_reused: int = 0
@@ -139,6 +143,7 @@ class LoadReport:
         lines = [
             f"pakett {self.package_sha256}",
             f"kirjad: uued {self.letters_created}, juba olemas {self.letters_already}",
+            f"failid varem failita kirjadele: {self.files_added_later}",
             f"failid: uued {self.files_created}; baidid uued {self.binaries_created}, "
             f"taaskasutatud {self.binaries_reused}",
             f"ettepanekud: teema leitud {self.proposals_resolved}, "
@@ -159,6 +164,50 @@ def _date(value: Any) -> datetime.date | None:
         return None
 
 
+def _store_files(
+    letter: PostipoissLetter,
+    files: list[tuple[dict[str, Any], str, bytes]],
+    package: Package,
+    storage: Any,
+    report: LoadReport,
+    touched: set[Any],
+) -> None:
+    """File a letter's bytes as archive binaries, bytes before rows."""
+    from app.legacy_import.opinion_materialize import storage_key_for
+
+    for ordinal, (spec, sha, data) in enumerate(files):
+        binary = OpinionArchiveBinary.objects.filter(sha256=sha).first()
+        if binary is None:
+            key = storage_key_for(sha)
+            if not storage.exists(key):
+                # Bytes before the row, as the archive does it.
+                storage.save(key, ContentFile(data))
+            filename = str(spec.get("filename") or sha)[:255]
+            binary = OpinionArchiveBinary.objects.create(
+                sha256=sha,
+                size_bytes=len(data),
+                mime_type=_MIME_BY_SUFFIX.get(
+                    Path(filename).suffix.lower(), "application/octet-stream"
+                ),
+                storage_key=key,
+                source_archive_sha256=package.sha256,
+                materialized_at=timezone.now(),
+            )
+            report.binaries_created += 1
+        else:
+            report.binaries_reused += 1
+        touched.add(binary.pk)
+        PostipoissLetterFile.objects.get_or_create(
+            letter=letter,
+            binary=binary,
+            defaults={
+                "filename": str(spec.get("filename") or sha)[:255],
+                "ordinal": ordinal,
+            },
+        )
+        report.files_created += 1
+
+
 def load(package: Package, *, write: bool) -> LoadReport:
     """Store the package's letters, files and proposals. Idempotent; decides nothing.
 
@@ -177,7 +226,6 @@ def load(package: Package, *, write: bool) -> LoadReport:
 
 def _load(package: Package, *, write: bool) -> LoadReport:
     from app.documents.services import evidence_storage
-    from app.legacy_import.opinion_materialize import storage_key_for
 
     report = LoadReport(package_sha256=package.sha256)
     existing = set(
@@ -216,9 +264,6 @@ def _load(package: Package, *, write: bool) -> LoadReport:
                 report.proposals_unresolved += 1
             else:
                 report.proposals_resolved += 1
-        if kirja_id in existing:
-            report.letters_already += 1
-            continue
         files = []
         for spec in row.get("files") or []:
             sha = str(spec.get("sha256") or "").lower()
@@ -231,6 +276,15 @@ def _load(package: Package, *, write: bool) -> LoadReport:
                 report.problems.append(f"{kirja_id}: fail {sha[:12]}… ei vasta räsile")
                 continue
             files.append((spec, sha, data))
+        if kirja_id in existing:
+            report.letters_already += 1
+            earlier = PostipoissLetter.objects.get(kirja_id=kirja_id)
+            if files and not earlier.files.exists():
+                if write:
+                    with transaction.atomic():
+                        _store_files(earlier, files, package, storage, report, touched)
+                report.files_added_later += len(files)
+            continue
         if not write:
             report.letters_created += 1
             report.files_created += len(files)
@@ -249,37 +303,7 @@ def _load(package: Package, *, write: bool) -> LoadReport:
                 body=str(row.get("body") or ""),
                 package_sha256=package.sha256,
             )
-            for ordinal, (spec, sha, data) in enumerate(files):
-                binary = OpinionArchiveBinary.objects.filter(sha256=sha).first()
-                if binary is None:
-                    key = storage_key_for(sha)
-                    if not storage.exists(key):
-                        # Bytes before the row, as the archive does it.
-                        storage.save(key, ContentFile(data))
-                    filename = str(spec.get("filename") or sha)[:255]
-                    binary = OpinionArchiveBinary.objects.create(
-                        sha256=sha,
-                        size_bytes=len(data),
-                        mime_type=_MIME_BY_SUFFIX.get(
-                            Path(filename).suffix.lower(), "application/octet-stream"
-                        ),
-                        storage_key=key,
-                        source_archive_sha256=package.sha256,
-                        materialized_at=timezone.now(),
-                    )
-                    report.binaries_created += 1
-                else:
-                    report.binaries_reused += 1
-                touched.add(binary.pk)
-                PostipoissLetterFile.objects.get_or_create(
-                    letter=letter,
-                    binary=binary,
-                    defaults={
-                        "filename": str(spec.get("filename") or sha)[:255],
-                        "ordinal": ordinal,
-                    },
-                )
-                report.files_created += 1
+            _store_files(letter, files, package, storage, report, touched)
             PostipoissPairing.objects.create(
                 letter=letter,
                 tier=tier,
@@ -431,14 +455,21 @@ def _provenance(letter: PostipoissLetter, pairing: PostipoissPairing, basis: str
     )
 
 
-def _apply(pairing: PostipoissPairing, matter: Any, *, actor: Any, basis: str) -> ApplyOutcome:
+def _apply(
+    pairing: PostipoissPairing,
+    matter: Any,
+    *,
+    actor: Any,
+    basis: str,
+    completing: bool = False,
+) -> ApplyOutcome:
     from app.matters.enums import MatterDataClass
     from app.matters.locks import lock_matter_for_evidence_integrity
     from app.matters.models import Matter
     from app.submissions.enums import SentAtPrecision, SubmissionKind, SubmissionStatus
     from app.submissions.models import Submission
 
-    if pairing.state == PairingState.APPLIED:
+    if pairing.state == PairingState.APPLIED and not (completing and pairing.submission_id is None):
         raise DomainError("See kiri on juba teemaga seotud.")
     try:
         matter = lock_matter_for_evidence_integrity(matter.pk)
@@ -577,6 +608,81 @@ def auto_apply(*, write: bool) -> AutoReport:
             report.joined_existing += int(outcome.joined_existing)
             report.answers_linked += int(outcome.answer_linked)
         report.background = _background_unmatched()
+        if write:
+            transaction.savepoint_commit(sid)
+        else:
+            written_keys = list(
+                DocumentVersion.objects.filter(
+                    source_identifier__startswith=f"{SOURCE_PREFIX}:", created_at__gte=started
+                ).values_list("storage_key", flat=True)
+            )
+            transaction.savepoint_rollback(sid)
+    if written_keys:
+        _discard_rehearsal_bytes(written_keys)
+    return report
+
+
+@dataclass
+class CompleteReport:
+    completed: int = 0
+    submissions_created: int = 0
+    joined_existing: int = 0
+    answers_linked: int = 0
+    skipped: list[str] = field(default_factory=list)
+
+    def as_text(self) -> str:
+        lines = [
+            f"failita seotud kirjad, mis said nüüd faili: {self.completed}",
+            f"uusi väljasaadetud arvamusi: {self.submissions_created}",
+            f"liidetud olemasoleva arvamusega (±{SAME_ACT_DAYS} päeva): {self.joined_existing}",
+            f"seotud Lovable'i saatmise või vastatud tähtajaga: {self.answers_linked}",
+            f"vahele jäetud: {len(self.skipped)}",
+        ]
+        return "\n".join(lines + [f"  {s}" for s in self.skipped[:50]])
+
+
+def complete_applied(*, write: bool) -> CompleteReport:
+    """Finish letters applied without a file once Postipoiss has the file.
+
+    18.11 and 23.11 applied some letters to their Teema with no attachment
+    («seotud ilma arvamuseta»); a later package files the attachment
+    (`load`, `files_added_later`). The letter then becomes the opinion it is,
+    on the Teema it was already applied to, through the same `_apply`. Without
+    ``write`` it rolls back, bytes included.
+    """
+    from app.documents.models import DocumentVersion
+
+    report = CompleteReport()
+    started = timezone.now()
+    written_keys: list[str] = []
+    with transaction.atomic():
+        sid = transaction.savepoint()
+        rows = (
+            PostipoissPairing.objects.filter(
+                state=PairingState.APPLIED, submission__isnull=True, matter__isnull=False
+            )
+            .filter(letter__files__isnull=False)
+            .distinct()
+            .select_related("letter", "matter")
+            .order_by("letter__year", "letter__register_row")
+        )
+        for pairing in rows:
+            try:
+                with transaction.atomic():
+                    outcome = _apply(
+                        pairing,
+                        pairing.matter,
+                        actor=pairing.decided_by,
+                        basis=pairing.basis or PairingBasis.AUTOMATIC,
+                        completing=True,
+                    )
+            except DomainError as refusal:
+                report.skipped.append(f"{pairing.letter.kirja_id}: {refusal}")
+                continue
+            report.completed += 1
+            report.submissions_created += int(outcome.submission_created)
+            report.joined_existing += int(outcome.joined_existing)
+            report.answers_linked += int(outcome.answer_linked)
         if write:
             transaction.savepoint_commit(sid)
         else:

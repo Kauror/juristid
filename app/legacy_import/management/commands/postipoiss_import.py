@@ -12,6 +12,8 @@ Phases, in this order:
   suggested Teema for each listed letter (one Kirja ID per line), as the named
   person would on the Postipoiss page: the owner round's reviewed batch
   (owner decision 9.12). ``--dry-run`` runs the real code and rolls back.
+* ``complete-applied [--dry-run]`` — a letter applied earlier without a file
+  whose file a later package brought becomes the opinion it is.
 * ``attach-earlier [--dry-run]`` — tie opinions imported before 9.12 to the
   Lovable send the synchronisation ended a request with (owner decision 9.12).
 * ``status`` — counts.
@@ -39,7 +41,15 @@ class Command(BaseCommand):
     def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument(
             "phase",
-            choices=["plan", "load", "auto-apply", "accept-list", "attach-earlier", "status"],
+            choices=[
+                "plan",
+                "load",
+                "auto-apply",
+                "accept-list",
+                "complete-applied",
+                "attach-earlier",
+                "status",
+            ],
         )
         parser.add_argument("--package", default="")
         parser.add_argument("--expect-package-sha256", default="")
@@ -55,6 +65,12 @@ class Command(BaseCommand):
             elif phase == "plan":
                 package = postipoiss.read_package(self._package(options))
                 self.stdout.write(postipoiss.load(package, write=False).as_text())
+            elif phase == "complete-applied":
+                if not options["dry_run"]:
+                    self._require_gate()
+                completed = postipoiss.complete_applied(write=not options["dry_run"])
+                prefix = "PROOVIJOOKS, midagi ei salvestatud\n" if options["dry_run"] else ""
+                self.stdout.write(prefix + completed.as_text())
             elif phase == "attach-earlier":
                 if not options["dry_run"]:
                     self._require_gate()
