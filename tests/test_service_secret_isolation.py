@@ -470,7 +470,7 @@ def test_the_allowlists_are_what_the_templates_name_and_no_more() -> None:
     """The templates cannot quietly widen what a service receives.
 
     Every key the MCP template names is on the MCP allowlist, and none of the
-    browser's; the tunnel template is exactly three keys. The allowlists are
+    browser's; the tunnel template is exactly four keys. The allowlists are
     literal in the checker, so this is where a new key is noticed.
     """
     assert not checker.MCP_ALLOWED & checker.BROWSER_ONLY
@@ -481,6 +481,7 @@ def test_the_allowlists_are_what_the_templates_name_and_no_more() -> None:
         "CONTROL_PLANE_API_KEY",
         "CONTROL_PLANE_TUNNEL_ID",
         "MCP_OAUTH_TRUSTED_ORIGINS",
+        "MCP_SERVER_URL",
     }
     assert set(checker.template_keys(checker.MCP_TUNNEL_ENV_EXAMPLE)) <= (
         checker.MCP_TUNNEL_ALLOWED

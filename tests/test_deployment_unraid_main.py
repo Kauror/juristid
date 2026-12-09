@@ -1038,6 +1038,17 @@ MCP_ENV_EXAMPLE = DEPLOY / "juristid-mcp.env.example"
 MCP_WRITER_ENV_EXAMPLE = DEPLOY / "juristid-mcp-writer.env.example"
 MCP_TUNNEL_ENV_EXAMPLE = DEPLOY / "juristid-mcp-tunnel.env.example"
 
+
+def _tunnel_example_url() -> str:
+    """The template's MCP_SERVER_URL: the endpoint lives in the environment file (ADR 0253)."""
+    [line] = [
+        line
+        for line in MCP_TUNNEL_ENV_EXAMPLE.read_text(encoding="utf-8").splitlines()
+        if line.startswith("MCP_SERVER_URL=")
+    ]
+    return line.partition("=")[2]
+
+
 #: The tunnel client, by tag and by digest: the multi-platform index
 #: ghcr.io/openai/tunnel-client:v0.0.22 resolved to on 2026-12-03.
 TUNNEL_CLIENT_IMAGE = (
@@ -1160,7 +1171,11 @@ def test_the_tunnel_client_reaches_the_server_on_the_edge_network_only(
     """Plain HTTP between two containers on one bridge, health on loopback."""
     client = compose["services"][MCP_TUNNEL]
     environment = client["environment"]
-    assert environment["MCP_SERVER_URL"] == "http://mcp:8001/mcp"
+    # The endpoint is in the environment file since ADR 0253 (its path is a
+    # secret); compose.yml only limits the client to the host `mcp`.
+    assert "MCP_SERVER_URL" not in environment
+    assert environment["HARPOON_HOSTS_INCLUDE_REGEX"] == "^mcp$"
+    assert _tunnel_example_url().startswith("http://mcp:8001/")
     assert environment["HEALTH_LISTEN_ADDR"].startswith("127.0.0.1:")
     assert "ALLOW_REMOTE_UI" not in environment
     assert "LOG_HTTP_RAW_UNSAFE" not in environment
@@ -1190,7 +1205,7 @@ def test_the_tunnel_client_waits_for_the_server_itself_not_only_through_compose(
     entrypoint = client["entrypoint"]
     assert entrypoint[:2] == ["/bin/sh", "-c"]
     [script] = entrypoint[2:]
-    origin = urlsplit(client["environment"]["MCP_SERVER_URL"])
+    origin = urlsplit(_tunnel_example_url())
     health = f"{origin.scheme}://{origin.netloc}/healthz"
     wait, _, start = script.partition("exec ")
     assert f"until wget -q -T 5 -O /dev/null {health}; do sleep 5; done" in wait
@@ -1219,7 +1234,7 @@ def test_the_server_answers_to_its_dialled_name_on_the_edge_network(
     from urllib.parse import urlsplit
 
     client = compose["services"][MCP_TUNNEL]
-    dialled = urlsplit(client["environment"]["MCP_SERVER_URL"]).hostname
+    dialled = urlsplit(_tunnel_example_url()).hostname
     [network] = client["networks"]
     assert network == "mcp_edge"
     server_networks = compose["services"][MCP]["networks"]

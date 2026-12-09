@@ -587,7 +587,7 @@ and — after any recreate of `mcp` — the check below.
 
 ### After recreating `mcp`: can the tunnel client still find it?
 
-The tunnel client dials `http://mcp:8001/mcp`, and Docker answers DNS **per
+The tunnel client dials `http://mcp:8001/…` (the path is in its environment file), and Docker answers DNS **per
 network**: `mcp` must carry the alias `mcp` on `mcp_edge`, the one network the
 tunnel client is on. `compose.yml` names that alias explicitly
 (`networks: mcp_edge: aliases: [mcp]`), so a recreate from the current file
@@ -645,6 +645,60 @@ was not enough on its own: it retries a refused connection but not a name that
 does not resolve yet. The wait cannot fix a *missing alias*, because `/healthz`
 is asked by the same name. A client stuck at `starting` after `mcp` is healthy
 is therefore the alias check above.
+
+## The tunnel client's endpoint (anonymous or signed-in)
+
+Since r119 (8.12.2026) the tunnel serves the anonymous read-only endpoint
+(docs/adr/0253), and the signed-in tunnel (OAuth app «juristid») was removed on
+the owner's decision. One service, `mcp-tunnel` (container
+`juristid-main-mcp-tunnel`), serves whichever endpoint its environment file
+names; `compose.yml` sets only the host limit (`HARPOON_HOSTS_INCLUDE_REGEX=^mcp$`).
+The monitor, the release gates and the first-night check all expect that one
+container.
+
+`config/juristid-mcp-tunnel.env` holds four lines: the tunnel's
+`CONTROL_PLANE_API_KEY` and `CONTROL_PLANE_TUNNEL_ID`,
+`MCP_OAUTH_TRUSTED_ORIGINS`, and
+
+- anonymous: `MCP_SERVER_URL=http://mcp:8001/a/<MCP_ANON_PATH_SECRET>/mcp`
+  (the secret from `juristid-mcp.env`; never paste it into a chat or a ticket);
+- signed-in: `MCP_SERVER_URL=http://mcp:8001/mcp`.
+
+The signed-in tunnel's own key and id are kept in
+`config/juristid-mcp-tunnel.signed-in.env` (root, 600). Switching is: put the
+other file's key, id and `MCP_SERVER_URL` in `juristid-mcp-tunnel.env`, then
+recreate only the client:
+
+```bash
+docker compose -p juristid-main -f deploy/unraid-main/compose.yml --profile mcp up -d --no-build --no-deps mcp-tunnel
+```
+
+Then *Health*, and in ChatGPT «Refresh tools» on the app and one call.
+
+### Moving the hand-started anonymous tunnel under Compose (once)
+
+Until this change the anonymous tunnel ran as a plain `docker run` container,
+`juristid-main-mcp-tunnel-anon`, from `config/juristid-mcp-tunnel-anon.env`;
+the monitor still expected the deleted `juristid-main-mcp-tunnel` and its
+container check stayed CRIT, so no further container alert could be sent.
+With the release that carries this `compose.yml` in the host checkout, and the
+owner's go:
+
+1. `cp -p config/juristid-mcp-tunnel.env config/juristid-mcp-tunnel.signed-in.env`
+   (keep the signed-in key and id).
+2. Write `config/juristid-mcp-tunnel.env` (root, 600) with an editor: the key and
+   id from `juristid-mcp-tunnel-anon.env`, `MCP_OAUTH_TRUSTED_ORIGINS` as before,
+   and the anonymous `MCP_SERVER_URL` — the value
+   `docker inspect juristid-main-mcp-tunnel-anon` shows today.
+3. `docker rm -f juristid-main-mcp-tunnel-anon`, then the `up` above.
+4. `docker inspect juristid-main-mcp-tunnel` turns `healthy`; one ChatGPT call
+   shows an «Anonüümne» row under Haldus → Integratsioonid → «MCP päringud»;
+   the monitor's next fast run sends «containers ok» (state file
+   `monitor-state/containers`).
+5. Keep `juristid-mcp-tunnel-anon.env` until a night has passed, then remove it.
+
+Back: `docker rm -f juristid-main-mcp-tunnel` and start the plain container
+again with the same flags as before (r119 README, «After the kit»).
 
 ## Diagnosing a failed search or a refused connection
 

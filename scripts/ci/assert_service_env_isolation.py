@@ -224,15 +224,16 @@ BROWSER_ONLY = frozenset(
 MCP_TUNNEL_ALLOWED = frozenset(
     {
         # compose.yml
-        "MCP_SERVER_URL",
         "HARPOON_ALLOW_PLAINTEXT_HTTP",
+        "HARPOON_HOSTS_INCLUDE_REGEX",
         "HEALTH_LISTEN_ADDR",
         "LOG_FORMAT",
         "LOG_LEVEL",
-        # juristid-mcp-tunnel.env
+        # juristid-mcp-tunnel.env (MCP_SERVER_URL since ADR 0253: its path is a secret)
         "CONTROL_PLANE_API_KEY",
         "CONTROL_PLANE_TUNNEL_ID",
         "MCP_OAUTH_TRUSTED_ORIGINS",
+        "MCP_SERVER_URL",
     }
 )
 
