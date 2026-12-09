@@ -226,7 +226,7 @@ def _row_values(binary: OpinionArchiveBinary) -> dict[str, Any]:
             candidates=candidates,
             letters=_postipoiss_rows(binary=binary),
         ),
-        **_text_values(text),
+        **_text_values(text, letter_body=_letter_body(binary=binary).get(binary.pk, "")),
         **_candidate_values(candidates),
         "is_linked": linked.exists(),
         "has_submission": has_submission,
@@ -450,7 +450,39 @@ def _occurrence_values(
     }
 
 
-def _text_values(text: Any) -> dict[str, Any]:
+def _letter_body(*, binary: Any = None) -> dict[Any, str]:
+    """Binary id -> the Postipoiss letter text that file was registered with.
+
+    Postipoiss holds the letter's own text (`PostipoissLetter.body`), read when
+    the package was built. Until 9.12.2026 the archive search never looked at
+    it: a letter whose file nobody had run `extract-text` on was findable by its
+    title, recipient and number only, so «Rein Lang» in the salutation of twelve
+    letters to the Ministry of Justice found nothing.
+
+    The first letter with any text, in `_postipoiss_rows`'s order, so one file
+    filed under two letters reads the same text for the builder and the drift
+    check. Bounded as an extracted body is (`MAX_BODY_CHARACTERS`).
+    """
+    from app.legacy_import.opinion_text import MAX_BODY_CHARACTERS
+    from app.legacy_import.postipoiss_models import PostipoissLetterFile
+
+    rows = (
+        PostipoissLetterFile.objects.filter(binary=binary)
+        if binary is not None
+        else PostipoissLetterFile.objects.all()
+    )
+    bodies: dict[Any, str] = {}
+    for binary_id, body in (
+        rows.exclude(letter__body="")
+        .order_by("letter__year", "letter__register_row", "letter__kirja_id", "pk")
+        .values_list("binary_id", "letter__body")
+        .iterator()
+    ):
+        bodies.setdefault(binary_id, body[:MAX_BODY_CHARACTERS])
+    return bodies
+
+
+def _text_values(text: Any, *, letter_body: str = "") -> dict[str, Any]:
     """The two columns a letter's extracted text decides.
 
     Extracted for the reason `_candidate_values` and `_occurrence_values` were:
@@ -470,11 +502,12 @@ def _text_values(text: Any) -> dict[str, Any]:
     `ArchiveTextState` question into the emptiness one — and both callers read
     it off an instance rather than re-deriving it, in Python or in SQL.
     """
-    has_body = bool(text is not None and text.has_body)
-    return {
-        "body_text": text.body if has_body else "",
-        "has_body_text": has_body,
-    }
+    if text is not None and text.has_body:
+        return {"body_text": text.body, "has_body_text": True}
+    # No extracted text: the letter's own text from Postipoiss, where there is
+    # one. Extracted text wins, being a reading of the very file the row is for.
+    letter_body = (letter_body or "").strip()
+    return {"body_text": letter_body, "has_body_text": bool(letter_body)}
 
 
 def _candidate_rows(*, binary: Any = None) -> list[dict[str, Any]]:
@@ -900,12 +933,16 @@ def _text_drift_findings() -> list[str]:
         for row in OpinionArchiveText.objects.only("binary", "state", "body").iterator()
     }
 
+    letter_bodies = _letter_body()
+
     body_drift = flag_drift = 0
     stored = OpinionArchiveSearchDocument.objects.values_list(
         "binary_id", "body_text", "has_body_text"
     )
     for binary_id, body_text, has_body_text in stored.iterator():
-        expected = _text_values(canonical.get(binary_id))
+        expected = _text_values(
+            canonical.get(binary_id), letter_body=letter_bodies.get(binary_id, "")
+        )
         body_drift += int(expected["body_text"] != body_text)
         flag_drift += int(expected["has_body_text"] != has_body_text)
 
