@@ -199,7 +199,12 @@ def test_archive_material_opens_through_the_archive_and_files_no_link(page, base
     page.goto(f"{base_url}{href}")
     page.wait_for_load_state("networkidle")
     expect(page.get_by_text(ARCHIVE_LETTER_TITLE).first).to_be_visible()
-    assert title_f not in page.content()
+    # F may be *suggested* (same act), but background material files nothing.
+    filed = page.locator("section.card").filter(
+        has=page.get_by_role("heading", name="Seotud teemad")
+    )
+    expect(filed).to_be_visible()
+    assert title_f not in filed.inner_html()
 
 
 def test_a_manual_link_to_a_restricted_matter_reads_the_same_for_a_reader(page, base_url):
