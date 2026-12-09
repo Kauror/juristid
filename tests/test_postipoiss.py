@@ -407,6 +407,56 @@ def test_an_archive_letter_is_described_by_its_postipoiss_entry(tmp_path, matter
     assert archive_index_findings() == []
 
 
+def test_an_archive_letter_is_found_by_its_postipoiss_text(tmp_path, matter):
+    """9.12: «Rein Lang» stood in the salutation of twelve letters to the Ministry of
+    Justice and the archive search found none. The letter's own text from Postipoiss
+    is the row's body until a reading of the file itself replaces it."""
+    from django.contrib.postgres.search import SearchQuery
+
+    from app.legacy_import.opinion_binary import ArchiveTextState, OpinionArchiveText
+    from app.legacy_import.opinion_search import archive_index_findings
+    from app.legacy_import.opinion_search_models import OpinionArchiveSearchDocument
+
+    letter = _letter("V2014-0130", reference="2014_85")
+    letter["body"] = "Lugupeetud härra Rein Lang. Eesti Kaubandus-Tööstuskoda esitab arvamuse"
+    postipoiss.load(_package(tmp_path, [letter]), write=True)
+
+    def found(word: str) -> int:
+        return OpinionArchiveSearchDocument.objects.filter(
+            search_simple=SearchQuery(word, config="simple")
+        ).count()
+
+    row = OpinionArchiveSearchDocument.objects.get()
+    assert row.has_body_text and "Rein Lang" in row.body_text
+    assert found("lang") == 1
+    assert archive_index_findings() == []
+
+    # A reading of the file itself wins over the register's text.
+    OpinionArchiveText.objects.create(
+        binary=row.binary,
+        state=ArchiveTextState.DONE,
+        body="Riigilõivuseaduse muutmise kohta.",
+        characters=33,
+        parser="test",
+        parser_version="1",
+    )
+    row.refresh_from_db()
+    assert row.body_text == "Riigilõivuseaduse muutmise kohta."
+    assert found("lang") == 0 and found("riigilõivuseaduse") == 1
+    assert archive_index_findings() == []
+
+
+def test_an_archive_letter_without_postipoiss_text_has_no_body(tmp_path, matter):
+    from app.legacy_import.opinion_search_models import OpinionArchiveSearchDocument
+
+    letter = _letter("V2014-0131", reference="2014_85")
+    letter["body"] = ""
+    postipoiss.load(_package(tmp_path, [letter]), write=True)
+
+    row = OpinionArchiveSearchDocument.objects.get()
+    assert not row.has_body_text and row.body_text == ""
+
+
 def test_a_file_postipoiss_gained_later_makes_the_applied_letter_an_opinion(tmp_path, matter):
     """9.12: V2026-0164 was applied on 18.11 without its attachment; the next
     package brings the file, and the letter becomes the opinion it is."""
