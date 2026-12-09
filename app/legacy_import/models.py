@@ -428,6 +428,7 @@ from app.legacy_import.postipoiss_models import (  # noqa: E402
     PostipoissLetter,
     PostipoissLetterFile,
     PostipoissPairing,
+    PostipoissRemovedLetter,
 )
 from app.legacy_import.source_pages import (  # noqa: E402
     CandidateClass,
@@ -814,6 +815,7 @@ __all__ = [
     "PostipoissLetter",
     "PostipoissLetterFile",
     "PostipoissPairing",
+    "PostipoissRemovedLetter",
     "ReconciliationStatus",
     "RegisterCurrency",
     "RegisterEngagementImport",
