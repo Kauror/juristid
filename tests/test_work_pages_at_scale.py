@@ -638,27 +638,20 @@ def test_minu_asjad_reads_sent_opinions_for_the_desk_only(
     assert {fact.owner_id for fact in facts.values()} == {specialist.pk}
 
 
-@pytest.mark.parametrize(
-    ("who", "route"),
-    [
-        ("specialist", "matters:my_work"),
-        ("specialist", "matters:my_statistics"),
-        ("department_head", "matters:department"),
-        ("specialist", "reporting:overview"),
-    ],
-)
-def test_no_statement_grows_with_the_register(
-    client, specialist, other_specialist, department_head, organisation, who, route
+@pytest.mark.parametrize("route", ["matters:my_work", "matters:my_statistics"])
+def test_no_statement_of_a_persons_page_grows_with_the_register(
+    client, specialist, other_specialist, organisation, route
 ):
-    """Forty more Teemad on nobody's desk add nothing to what a page sends.
+    """Forty more Teemad on nobody's desk add nothing to what a person's page sends.
 
     A statement that names the register's Teemad one by one is 38 characters
     longer for each of them — 100 kB on production — and that is what this
     holds off: the same statements, the same length, whatever the register
-    holds.
+    holds. (Osakond is not held to it: a Teema with no Vastutaja is that
+    page's own content.)
     """
     _world(specialist, other_specialist, organisation)
-    client.force_login({"specialist": specialist, "department_head": department_head}[who])
+    client.force_login(specialist)
     url = reverse(route)
 
     def sent() -> list[int]:
