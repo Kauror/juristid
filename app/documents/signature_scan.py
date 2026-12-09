@@ -51,7 +51,7 @@ def parent_html(version: DocumentVersion) -> str:
         if version.mime_type in MSG_MIME_TYPES or name.endswith(".msg"):
             import extract_msg
 
-            message = extract_msg.openMsg(io.BytesIO(content))
+            message: Any = extract_msg.openMsg(io.BytesIO(content))
             try:
                 html = message.htmlBody or b""
             finally:
@@ -77,6 +77,8 @@ def signature_images() -> Iterator[SignatureImage]:
     html_cache: dict[Any, str] = {}
     for document in documents:
         version = document.current_version
+        if version is None:
+            continue
         if not is_image(filename=version.original_filename, mime_type=version.mime_type):
             continue
         link = (
