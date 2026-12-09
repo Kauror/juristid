@@ -132,7 +132,7 @@ def test_any_other_file_is_refused(evidence_root, specialist) -> None:
     annex = _email_image(matter, "image001.pdf", content=b"%PDF-1.4", mime_type="application/pdf")
 
     for document in (photo, annex):
-        with pytest.raises(DomainError):
+        with pytest.raises(DomainError, match="ei ole e-kirja allkirjapilt"):
             remove_signature_image(document=document, actor=specialist)
         document.refresh_from_db()
         assert not document.is_removed
