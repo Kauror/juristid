@@ -1,0 +1,121 @@
+"""Finding the signature pictures already stored as Documents (KO 9.12.2026).
+
+The parser now leaves a message's own pictures out (`signature_images`); this
+finds the ones an earlier parse turned into Documents, for
+`remove_signature_images`. It reads the parent message again only to see whether
+its body draws the image by Content-ID; nothing here writes.
+"""
+
+from __future__ import annotations
+
+import email
+import email.policy
+import io
+import logging
+from collections.abc import Iterator
+from dataclasses import dataclass
+from typing import Any
+
+from app.documents.derivatives import EmailAttachmentLink
+from app.documents.enums import DocumentRole
+from app.documents.models import Document, DocumentVersion
+from app.documents.signature_images import is_image, is_signature_image, referenced_by_body
+
+logger = logging.getLogger(__name__)
+
+MSG_MIME_TYPES = frozenset({"application/vnd.ms-outlook"})
+EML_MIME_TYPES = frozenset({"message/rfc822"})
+
+
+@dataclass(frozen=True)
+class SignatureImage:
+    document: Document
+    version: DocumentVersion
+    matter_reference: str
+    matter_open: bool
+    drawn_by_body: bool
+
+
+def parent_html(version: DocumentVersion) -> str:
+    """The HTML body of the message stored as ``version``; "" when it has none or is unreadable."""
+    from app.documents.services import evidence_storage
+
+    try:
+        with evidence_storage().open(version.storage_key) as handle:
+            content = handle.read()
+    except Exception:
+        logger.warning("signature scan: message version=%s unreadable", version.pk)
+        return ""
+    try:
+        name = version.original_filename.lower()
+        if version.mime_type in MSG_MIME_TYPES or name.endswith(".msg"):
+            import extract_msg
+
+            message: Any = extract_msg.openMsg(io.BytesIO(content))
+            try:
+                html = message.htmlBody or b""
+            finally:
+                message.close()
+            return html.decode("utf-8", "replace") if isinstance(html, bytes) else str(html)
+        if version.mime_type in EML_MIME_TYPES or name.endswith(".eml"):
+            parsed = email.message_from_bytes(content, policy=email.policy.default)
+            body = parsed.get_body(preferencelist=("html",))
+            return body.get_content() if body is not None else ""
+    except Exception:
+        logger.warning("signature scan: message version=%s not parsed", version.pk)
+    return ""
+
+
+def signature_images() -> Iterator[SignatureImage]:
+    """Every live e-mail attachment that `is_signature_image` calls a picture of its message."""
+    documents = (
+        Document.objects.filter(role=DocumentRole.EMAIL_ATTACHMENT, removed_at__isnull=True)
+        .exclude(current_version=None)
+        .select_related("current_version", "matter")
+        .order_by("matter_id", "pk")
+    )
+    html_cache: dict[Any, str] = {}
+    for document in documents:
+        version = document.current_version
+        if version is None:
+            continue
+        if not is_image(filename=version.original_filename, mime_type=version.mime_type):
+            continue
+        link = (
+            EmailAttachmentLink.objects.select_related("parent_version")
+            .filter(attachment_version=version)
+            .first()
+        )
+        html = ""
+        if link is not None and link.content_id:
+            parent = link.parent_version
+            if parent.pk not in html_cache:
+                html_cache[parent.pk] = parent_html(parent)
+            html = html_cache[parent.pk]
+        content_id = link.content_id if link is not None else ""
+        if not is_signature_image(
+            filename=version.original_filename,
+            mime_type=version.mime_type,
+            size=version.size_bytes,
+            content_id=content_id,
+            html=html,
+        ):
+            continue
+        matter = document.matter
+        yield SignatureImage(
+            document=document,
+            version=version,
+            matter_reference=_reference(matter),
+            matter_open=bool(matter.is_open),
+            drawn_by_body=referenced_by_body(content_id, html),
+        )
+
+
+def _reference(matter: Any) -> str:
+    for attribute in ("display_reference", "reference"):
+        value = getattr(matter, attribute, None)
+        if value:
+            return str(value)
+    if getattr(matter, "reference_year", None):
+        return f"{matter.reference_year}_{matter.reference_number}"
+    return str(matter.pk)
