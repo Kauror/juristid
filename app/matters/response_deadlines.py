@@ -775,21 +775,45 @@ def linkable_answers(matter: Matter) -> list[MatterResponseDeadline]:
     """Requests on this Teema ended «Vastatud» without a document that a newly
     registered `Koja arvamus` may be named as (FUNB-03 alternative 3).
 
-    A person's ending with no opinion named, not an oral answer (that is no
-    written opinion, so a later letter is a letter of its own), and not the
-    synchronisation's own ending. Newest first. No visibility of their own:
-    read only for a Teema already found visible, like every ended deadline.
+    An ending with no opinion named, not an oral answer (that is no written
+    opinion, so a later letter is a letter of its own). The synchronisation's
+    own ending («Lovable'i järgi saadetud … Arvamuse dokument pole veel
+    saadaval») is one too since the document import of 9.12 (owner decision):
+    the letter registered later *is* that send, attached to it rather than
+    added beside it. Once it names the opinion it is Juristid's ending
+    (`lovable_sync.is_sync_ending` reads the submission). Newest first. No
+    visibility of their own: read only for a Teema already found visible,
+    like every ended deadline.
     """
-    from app.legacy_import.lovable_sync import is_sync_ending
-
     rows = MatterResponseDeadline.objects.filter(
         matter=matter, outcome=ResponseDeadlineOutcome.ANSWERED, submission__isnull=True
     ).exclude(answer_kind=ResponseAnswerKind.ORAL)
-    return [
+    return list(rows.order_by("-ended_at", "-created_at"))
+
+
+def claimable_answer(matter: Matter, submission: Any) -> MatterResponseDeadline | None:
+    """The one linkable ending an imported letter is the send of, or ``None``.
+
+    For the document import (Postipoiss, OneNote): a letter whose day lies
+    within `ANSWER_LINK_DAYS` of exactly one ending the reader would offer a
+    person. The nearest is not guessed between two: two candidates leave the
+    letter unlinked, for a person to name in the form.
+    """
+    from app.submissions.enums import NOT_AN_OPINION_KINDS, SubmissionStatus
+
+    if (
+        submission.status != SubmissionStatus.SENT
+        or submission.sent_at is None
+        or submission.kind in NOT_AN_OPINION_KINDS
+    ):
+        return None
+    sent_on = timezone.localdate(submission.sent_at)
+    near = [
         row
-        for row in rows.order_by("-ended_at", "-created_at")
-        if not is_sync_ending(ended_by_id=row.ended_by_id, note=row.note, submission_id=None)
+        for row in linkable_answers(matter)
+        if abs((sent_on - _answer_day(row)).days) <= ANSWER_LINK_DAYS
     ]
+    return near[0] if len(near) == 1 else None
 
 
 @transaction.atomic

@@ -1041,10 +1041,17 @@ services:
     # `juristid.env` or `juristid-mcp.env` (tests/test_service_secret_isolation.py).
     env_file:
       - ${JURISTID_MCP_TUNNEL_ENV_FILE:-/mnt/user/appdata/juristid-main/config/juristid-mcp-tunnel.env}
+    # Since 2026-12-09 this service serves the anonymous read-only endpoint
+    # (docs/adr/0253): MCP_SERVER_URL is http://mcp:8001/a/<secret>/mcp, and the
+    # path carries MCP_ANON_PATH_SECRET, so it lives in the environment file,
+    # not here (the repository is public). The signed-in endpoint
+    # (http://mcp:8001/mcp) is the same service with the other file: see
+    # docs/mcp/OPERATIONS.md, «The tunnel client's endpoint».
     environment:
-      # Plain HTTP, and only on `mcp_edge`: the bearer token in it never
-      # leaves this host's bridge between the two containers.
-      MCP_SERVER_URL: http://mcp:8001/mcp
+      # The client's targets are limited to the host `mcp` — the value the
+      # anonymous tunnel has run with since r119 (8.12.2026). Both endpoints
+      # live on `mcp`, so the signed-in one needs nothing else either.
+      HARPOON_HOSTS_INCLUDE_REGEX: "^mcp$"
       # At start the client reads the server's protected-resource metadata
       # (RFC 9728) from that same origin and registers it as a target, under
       # the HTTPS-only policy of its OAuth relay. The origin is plain HTTP on a

@@ -486,3 +486,156 @@ def test_each_attribution_is_labelled_where_it_is_shown(client, specialist, depa
 
     (sent,) = [figure for figure in OWN if figure.key == "saadetud"]
     assert "Teema hilisem üleandmine seda ei muuda" in sent.help
+
+
+# ---------------------------------------------------------------------------
+# Document import 9.12 — the imported letter attaches to the Lovable send
+# ---------------------------------------------------------------------------
+
+
+def _sync_answered(matter: Any, actor: Any, *, on: dt.date) -> MatterResponseDeadline:
+    """A request the nightly synchronisation ended from Lovable's `valja`."""
+    from app.legacy_import.lovable_sync import SYNC_ENDING_NOTE, is_sync_ending
+
+    row = _answered(matter, actor)
+    MatterResponseDeadline.objects.filter(pk=row.pk).update(
+        ended_by=None,
+        answered_on=on,
+        note=f"{SYNC_ENDING_NOTE} saadetud {on:%d.%m.%Y}. Arvamuse dokument pole veel saadaval.",
+    )
+    row.refresh_from_db()
+    assert is_sync_ending(ended_by_id=row.ended_by_id, note=row.note, submission_id=None)
+    return row
+
+
+def _reference(matter: Any) -> str:
+    return f"{matter.reference_year}_{matter.reference_number}"
+
+
+def test_the_sync_ending_is_offered_for_the_letter(specialist):
+    matter = _requested(specialist, _day(-3))
+    row = _sync_answered(matter, specialist, on=_day(-2))
+
+    assert linkable_answers(matter) == [row]
+
+
+def test_an_imported_letter_attaches_to_the_lovable_send(tmp_path, specialist):
+    """Before: the sync's «Vastatud» and the letter stood side by side, the
+    Teema showing a send with no document. After: the letter names that ending."""
+    from app.legacy_import.lovable_sync import is_sync_ending
+
+    matter = _requested(specialist, _day(-3))
+    row = _sync_answered(matter, specialist, on=_day(-2))
+    postipoiss.load(
+        _package(
+            tmp_path,
+            [
+                _letter(
+                    "V2026-0900", reference=_reference(matter), letter_date=str(_day(-1)), year=2026
+                )
+            ],
+            blobs=(LETTER_PDF,),
+        ),
+        write=True,
+    )
+
+    report = postipoiss.auto_apply(write=True)
+
+    assert report.submissions_created == 1 and report.answers_linked == 1
+    row.refresh_from_db()
+    assert row.submission == Submission.objects.get(matter=matter)
+    assert not is_sync_ending(
+        ended_by_id=row.ended_by_id, note=row.note, submission_id=row.submission_id
+    )
+    (fact,) = _facts(specialist, matter)
+    assert fact.source == SOURCE_SUBMISSION and fact.deadline == _day(-3)
+
+
+def test_an_imported_letter_schedules_no_follow_up(tmp_path, specialist):
+    from app.workflow.models import OpinionFollowUp
+
+    matter = _requested(specialist, _day(-3))
+    _sync_answered(matter, specialist, on=_day(-2))
+    postipoiss.load(
+        _package(
+            tmp_path,
+            [
+                _letter(
+                    "V2026-0901", reference=_reference(matter), letter_date=str(_day(-1)), year=2026
+                )
+            ],
+            blobs=(LETTER_PDF,),
+        ),
+        write=True,
+    )
+
+    postipoiss.auto_apply(write=True)
+
+    assert not OpinionFollowUp.objects.filter(submission__matter=matter).exists()
+
+
+def test_a_letter_far_from_the_lovable_send_is_not_attached(tmp_path, specialist):
+    matter = _requested(specialist, _day(-30))
+    row = _sync_answered(matter, specialist, on=_day(-30))
+    postipoiss.load(
+        _package(
+            tmp_path,
+            [
+                _letter(
+                    "V2026-0902", reference=_reference(matter), letter_date=str(_day(-1)), year=2026
+                )
+            ],
+            blobs=(LETTER_PDF,),
+        ),
+        write=True,
+    )
+
+    report = postipoiss.auto_apply(write=True)
+
+    assert report.submissions_created == 1 and report.answers_linked == 0
+    row.refresh_from_db()
+    assert row.submission_id is None
+
+
+def test_an_opinion_imported_before_attaches_to_the_lovable_send(tmp_path, specialist):
+    """Owner, 9.12: the earlier import's letters are tied to the Lovable send too."""
+    matter = _requested(specialist, _day(-3))
+    postipoiss.load(
+        _package(
+            tmp_path,
+            [
+                _letter(
+                    "V2026-0903",
+                    reference=_reference(matter),
+                    letter_date=str(_day(-1)),
+                    year=2026,
+                )
+            ],
+            blobs=(LETTER_PDF,),
+        ),
+        write=True,
+    )
+    postipoiss.auto_apply(write=True)  # before the sync ended the request
+    row = _sync_answered(matter, specialist, on=_day(-2))
+
+    assert postipoiss.attach_earlier(write=False).attached == 1
+    row.refresh_from_db()
+    assert row.submission_id is None  # the rehearsal rolled back
+
+    assert postipoiss.attach_earlier(write=True).attached == 1
+    row.refresh_from_db()
+    assert row.submission == Submission.objects.get(matter=matter)
+    assert postipoiss.attach_earlier(write=True).attached == 0  # nothing twice
+
+
+def test_two_earlier_opinions_near_the_send_are_left_for_a_person(specialist):
+    matter = _requested(specialist, _day(-4))
+    _send(matter, specialist, on=_day(-3))
+    _send(matter, specialist, on=_day(-1))
+    row = _sync_answered(matter, specialist, on=_day(-2))
+
+    report = postipoiss.attach_earlier(write=True)
+
+    assert report.attached == 0 and len(report.left) == 1
+    row.refresh_from_db()
+    assert row.submission_id is None

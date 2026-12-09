@@ -8,6 +8,14 @@ Phases, in this order:
   and proposals. Idempotent; decides nothing.
 * ``auto-apply [--dry-run]`` — apply every pending pairing in the calibrated
   tier. ``--dry-run`` runs the real code and rolls back.
+* ``accept-list --kirja-ids FILE --actor EMAIL [--dry-run]`` — accept the
+  suggested Teema for each listed letter (one Kirja ID per line), as the named
+  person would on the Postipoiss page: the owner round's reviewed batch
+  (owner decision 9.12). ``--dry-run`` runs the real code and rolls back.
+* ``complete-applied [--dry-run]`` — a letter applied earlier without a file
+  whose file a later package brought becomes the opinion it is.
+* ``attach-earlier [--dry-run]`` — tie opinions imported before 9.12 to the
+  Lovable send the synchronisation ended a request with (owner decision 9.12).
 * ``status`` — counts.
 
 The letters are real Koda correspondence: the write phases need
@@ -31,10 +39,23 @@ class Command(BaseCommand):
     help = "Postipoisi kirjad: plan, load, auto-apply, status."
 
     def add_arguments(self, parser: CommandParser) -> None:
-        parser.add_argument("phase", choices=["plan", "load", "auto-apply", "status"])
+        parser.add_argument(
+            "phase",
+            choices=[
+                "plan",
+                "load",
+                "auto-apply",
+                "accept-list",
+                "complete-applied",
+                "attach-earlier",
+                "status",
+            ],
+        )
         parser.add_argument("--package", default="")
         parser.add_argument("--expect-package-sha256", default="")
         parser.add_argument("--dry-run", action="store_true")
+        parser.add_argument("--kirja-ids", default="")
+        parser.add_argument("--actor", default="")
 
     def handle(self, *args: Any, **options: Any) -> None:
         phase = options["phase"]
@@ -44,6 +65,22 @@ class Command(BaseCommand):
             elif phase == "plan":
                 package = postipoiss.read_package(self._package(options))
                 self.stdout.write(postipoiss.load(package, write=False).as_text())
+            elif phase == "complete-applied":
+                if not options["dry_run"]:
+                    self._require_gate()
+                completed = postipoiss.complete_applied(write=not options["dry_run"])
+                prefix = "PROOVIJOOKS, midagi ei salvestatud\n" if options["dry_run"] else ""
+                self.stdout.write(prefix + completed.as_text())
+            elif phase == "attach-earlier":
+                if not options["dry_run"]:
+                    self._require_gate()
+                attached = postipoiss.attach_earlier(write=not options["dry_run"])
+                prefix = "PROOVIJOOKS, midagi ei salvestatud\n" if options["dry_run"] else ""
+                self.stdout.write(prefix + attached.as_text())
+            elif phase == "accept-list":
+                if not options["dry_run"]:
+                    self._require_gate()
+                self._accept_list(options)
             elif phase == "load":
                 self._require_gate()
                 if not options["expect_package_sha256"]:
@@ -60,6 +97,65 @@ class Command(BaseCommand):
                 self.stdout.write(prefix + report.as_text())
         except DomainError as error:
             raise CommandError(str(error)) from error
+
+    def _accept_list(self, options: dict[str, Any]) -> None:
+        from django.contrib.auth import get_user_model
+        from django.db import transaction
+
+        if not options["kirja_ids"] or not options["actor"]:
+            raise CommandError("accept-list vajab --kirja-ids FAIL ja --actor E-POST.")
+        actor = get_user_model().objects.filter(email__iexact=options["actor"]).first()
+        if actor is None:
+            raise CommandError(f"Kasutajat {options['actor']} ei ole.")
+        with open(options["kirja_ids"], encoding="utf-8-sig") as handle:
+            ids = [line.strip() for line in handle if line.strip()]
+        from django.utils import timezone
+
+        from app.documents.models import DocumentVersion
+
+        started = timezone.now()
+        written_keys: list[str] = []
+        counts = {"accepted": 0, "created": 0, "joined": 0, "linked": 0}
+        skipped: list[str] = []
+        with transaction.atomic():
+            sid = transaction.savepoint()
+            for kirja_id in ids:
+                pairing = PostipoissPairing.objects.filter(letter__kirja_id=kirja_id).first()
+                if pairing is None:
+                    skipped.append(f"{kirja_id}: kirja ei ole")
+                    continue
+                try:
+                    with transaction.atomic():
+                        outcome = postipoiss.accept(pairing, actor=actor)
+                except DomainError as refusal:
+                    skipped.append(f"{kirja_id}: {refusal}")
+                    continue
+                counts["accepted"] += 1
+                counts["created"] += int(outcome.submission_created)
+                counts["joined"] += int(outcome.joined_existing)
+                counts["linked"] += int(outcome.answer_linked)
+            if options["dry_run"]:
+                written_keys = list(
+                    DocumentVersion.objects.filter(
+                        source_identifier__startswith=f"{postipoiss.SOURCE_PREFIX}:",
+                        created_at__gte=started,
+                    ).values_list("storage_key", flat=True)
+                )
+                transaction.savepoint_rollback(sid)
+            else:
+                transaction.savepoint_commit(sid)
+        if written_keys:
+            # The evidence bytes are outside the transaction (QA26-BUG-07).
+            postipoiss._discard_rehearsal_bytes(written_keys)
+        lines = [
+            f"kinnitatud: {counts['accepted']}",
+            f"uusi väljasaadetud arvamusi: {counts['created']}",
+            f"liidetud olemasoleva arvamusega: {counts['joined']}",
+            f"seotud Lovable'i saatmise või vastatud tähtajaga: {counts['linked']}",
+            f"vahele jäetud: {len(skipped)}",
+        ] + [f"  {line}" for line in skipped]
+        prefix = "PROOVIJOOKS, midagi ei salvestatud\n" if options["dry_run"] else ""
+        self.stdout.write(prefix + "\n".join(lines))
 
     def _package(self, options: dict[str, Any]) -> str:
         if not options["package"]:
