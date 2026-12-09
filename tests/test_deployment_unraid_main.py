@@ -1296,8 +1296,11 @@ def test_the_mcp_templates_carry_placeholders_and_no_browser_secret() -> None:
         "CONTROL_PLANE_API_KEY",
         "CONTROL_PLANE_TUNNEL_ID",
         "MCP_OAUTH_TRUSTED_ORIGINS",
+        "MCP_SERVER_URL",
     }
     assert tunnel["CONTROL_PLANE_API_KEY"].startswith("replace-me")
+    # The anonymous endpoint's path is a secret: the template names a placeholder.
+    assert "replace-me" in tunnel["MCP_SERVER_URL"]
     for path in (MCP_ENV_EXAMPLE, MCP_TUNNEL_ENV_EXAMPLE):
         assert "orgusaar.ee" not in path.read_text(encoding="utf-8"), path.name
 
