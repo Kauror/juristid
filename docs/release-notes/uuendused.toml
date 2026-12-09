@@ -7,17 +7,6 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
-# Minu asjade ja Minu statistika kiirus (perf/minu-pages): saadetud arvamused loetakse Minu asjadel ainult oma teemade
-# kohta, kogu registri lugemine käib alampäringuna. Andmebaasi muudatusi ei ole. KAVANDATUD kuupäev: nihuta see enne
-# paigaldust tegelikule paigalduspäevale; kui sel päeval on juba kirje, tõsta punkt sinna.
-[[day]]
-date = 2026-12-10
-basis = "deployment"
-changes = [
-  "Minu asjad ja Minu statistika avanevad kiiremini. Arvud on samad mis enne.",
-  "Statistika lehed (Arvamused, Tegevus, Arvamused välja, Ülevaade), Osakond ja Minu nädal avanevad kiiremini. Arvud on samad mis enne.",
-]
-
 # Dokumentide import 9.12 (Postipoiss, OneNote): imporditud kiri seotakse Lovable'i saatmisega; arhiivikirjade
 # pealkirjad Postipoisist. + fix/archive-letter-text: arhiivikirja tekst otsingusse, MCP ARCHIVE_LETTER; dokumentide
 # sisu lugemine käivitati 9.12 serveris (operatsioon, mitte kood) — kui see haru läheb välja hiljem, tõsta 3 viimast punkti uuele päevale. Andmebaasi muudatusi ei ole. KAVANDATUD kuupäev: nihuta see enne paigaldust tegelikule päevale.
@@ -36,6 +25,8 @@ changes = [
   "Sinine «Ava kiri» ja teised samasugused nupud ei muutu enam hiirega peale minnes tühjaks.",
   # Mitte-õiguslike Postipoisi kirjade kustutamine (KO 9.12, PR feat/postipoiss-remove-nonlegal). Tõsta paigalduspäeva kirjesse, kui see on hiljem.
   "Postipoisist on kustutatud 59 kirja, mis ei ole juristide töö: kinnituskirjad, liikmelisuse tõendid ja ATA kirjad, projekti- ja toetuslepingud, koostöö- ja sponsorluspakkumised, koja enda halduskirjad ning esindajate nimetamised. Ükski neist ei olnud teemaga seotud. Uued kinnituskirjad, liikmelisuse tõendid ja ATA kirjad Juristidesse enam ei tule.",
+  # Lehtede kiirus (KO 9.12, PR-id perf/minu-pages, perf/whole-register-scope, perf/search-index-plan). Tõsta paigalduspäeva kirjesse, kui see on hiljem.
+  "Minu asjad, Minu statistika, Minu nädal, Osakond ja Statistika lehed avanevad kiiremini. Arvud on samad mis enne.",
 ]
 
 # r115 — ChatGPT ühenduse neli uut lugemistööriista (ADR 0247–0250): üldotsing, loendamine, Statistika arvud, Osakonna juhataja vaated.
