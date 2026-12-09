@@ -274,13 +274,28 @@ def test_a_legacy_office_file_is_stored_with_an_honest_reason(
     normal_matter, capture_evidence, extract
 ) -> None:
     version = capture_evidence(
-        normal_matter, b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1vana", "vana.doc", "application/msword"
+        normal_matter,
+        bytes.fromhex("d0cf11e0a1b11ae1") + b"vana",
+        "vana.xls",
+        "application/vnd.ms-excel",
     )
     report = extract(version)
 
     version.refresh_from_db()
     assert report.state == ExtractionState.NOT_APPLICABLE
     assert "originaal on alles" in version.extraction_note
+
+
+def test_a_broken_legacy_word_file_fails_in_words(normal_matter, capture_evidence, extract) -> None:
+    """`.doc` is read since 9.12.2026; bytes that only start like one are refused, saying why."""
+    version = capture_evidence(
+        normal_matter, bytes.fromhex("d0cf11e0a1b11ae1") + b"vana", "vana.doc", "application/msword"
+    )
+    report = extract(version)
+
+    version.refresh_from_db()
+    assert report.state == ExtractionState.FAILED
+    assert "Wordi" in version.extraction_note
 
 
 # -- claiming and stale recovery -------------------------------------------
