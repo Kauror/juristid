@@ -831,11 +831,14 @@ EVERYTHING_POOL = 100
 CANDIDATE_KIND = "DRAFT_CANDIDATE"
 FINDING_KIND = "REGISTER_FINDING"
 INVITATION_KIND = "RIIGIKOGU_INVITATION"
-EXTRA_KINDS = (CANDIDATE_KIND, FINDING_KIND, INVITATION_KIND)
+ARCHIVE_KIND = "ARCHIVE_LETTER"
+EXTRA_KINDS = (CANDIDATE_KIND, FINDING_KIND, INVITATION_KIND, ARCHIVE_KIND)
 EVERYTHING_SORTS = ("relevance", "date")
 EVERYTHING_RULE = (
     "The ranked search (the same index and the same visibility rule as search_records), plus "
-    "three kinds the index does not hold, each with the page's own audience: DRAFT_CANDIDATE and "
+    "four kinds the index does not hold, each with the page's own audience: ARCHIVE_LETTER (the "
+    "«Arvamuste arhiiv» of Koda's outgoing letters since 2009, by title, recipient, number and the "
+    "letter's text, for those who may read the archive), DRAFT_CANDIDATE and "
     "RIIGIKOGU_INVITATION (Monitooring «Uued eelnõud» and «Riigikogu»: the head, or everybody "
     "once the head opened the page) and REGISTER_FINDING (pending register documents on a Teema "
     "the caller may open, as get_matter lists them; not facts about the matter). since, until "
@@ -866,6 +869,66 @@ def _extra_date(day: date | None, basis: str) -> dict[str, Any] | None:
     if day is None:
         return None
     return {**_dated(day, "EXACT", CONFIRMED), "basis": basis}
+
+
+def _archive_hits(
+    user: Any, words: list[str], first_day: date | None, last_day: date | None, newest: bool
+) -> list[dict[str, Any]]:
+    """Archive letters (`Arvamuste arhiiv`) matching every word, in the archive's own audience.
+
+    `search_archive` applies `may_read_archive` before anything is matched, so a caller
+    who may not read the archive gets nothing here and no count. The letter's text is
+    searched too: the Postipoiss text, or the file's own reading where one exists.
+    """
+    from app.legacy_import.opinion_search import (
+        ArchiveFilters,
+        ArchiveQueryRefused,
+        search_archive,
+    )
+
+    if not words:
+        return []
+    try:
+        queryset = search_archive(user=user, filters=ArchiveFilters(query=" ".join(words)))
+    except ArchiveQueryRefused:
+        return []
+    queryset = _extra_day(queryset, F("document_date"), first_day, last_day, newest)
+    if not newest:
+        queryset = queryset.order_by(F("document_date").desc(nulls_last=True), "pk")
+    hits = []
+    for row in queryset[:EVERYTHING_POOL]:
+        hits.append(
+            {
+                "id": str(row.binary_id),
+                "source_kind": ARCHIVE_KIND,
+                "source_label": "Arvamuste arhiiv",
+                "matter": None,
+                "title": _clip(row.title or "Pealkirjata kiri", TITLE_CHARS),
+                "snippet": _archive_snippet(row, words),
+                "locator": None,
+                "source_date": _extra_date(row.document_date, "letter"),
+                "rank": 0.0,
+                "match_kind": "ARCHIVE_TEXT",
+                "match_label": "Arhiivikirja pealkirjas, saajas, numbris või tekstis",
+                "url": links.absolute(
+                    reverse("legacy_import:opinion_archive_detail", args=[row.binary_id])
+                ),
+            }
+        )
+    return hits
+
+
+def _archive_snippet(row: Any, words: list[str]) -> str:
+    """The recipient, then the letter's text around the first word it holds."""
+    head = f"Saaja: {row.recipient}" if row.recipient else ""
+    body = _one_line(row.body_text or "")
+    lowered = body.lower()
+    at = min((lowered.find(word.lower()) for word in words if word.lower() in lowered), default=-1)
+    if at < 0:
+        return _clip(head, SNIPPET_CHARS)
+    start = max(0, at - 150)
+    excerpt = ("…" if start else "") + body[start : start + SNIPPET_CHARS - len(head) - 4]
+    return _clip(f"{head} · {excerpt}" if head else excerpt, SNIPPET_CHARS)
 
 
 def _candidate_hits(
@@ -1013,7 +1076,7 @@ def search_everything(
     """`search_everything`: one question across every kind of record the caller may see.
 
     The ranked index (`search_pool`, authorized in its own queryset, range and order applied
-    before the cut) and three kinds the index does not hold, each in its page's own audience.
+    before the cut) and four kinds the index does not hold, each in its page's own audience.
     Every indexed row is `search_records`' row.
     """
     from app.search.services import search_pool
@@ -1064,6 +1127,7 @@ def search_everything(
         (CANDIDATE_KIND, _candidate_hits),
         (FINDING_KIND, _finding_hits),
         (INVITATION_KIND, _invitation_hits),
+        (ARCHIVE_KIND, _archive_hits),
     ):
         if wanted is None or kind in wanted:
             extras.extend(build(user, words, first_day, last_day, newest))

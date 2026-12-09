@@ -134,6 +134,7 @@ def _everything_kinds_type() -> Any:
         "DRAFT_CANDIDATE",
         "REGISTER_FINDING",
         "RIIGIKOGU_INVITATION",
+        "ARCHIVE_LETTER",
     )
     return list.__class_getitem__(Literal.__getitem__(values)) | None
 
@@ -144,13 +145,15 @@ _search_everything_fields: dict[str, Any] = {
         _everything_kinds_type(),
         Field(
             None,
-            max_length=len(SearchSourceKind.values) + 3,
+            max_length=len(SearchSourceKind.values) + 4,
             description=(
                 "Only these kinds of record, e.g. SUBMISSION (sent opinions), DOCUMENT_FRAGMENT "
                 "(text inside documents), IMPORTANT_DATE, WORK_VICTORY; and, outside the index, "
                 "DRAFT_CANDIDATE and RIIGIKOGU_INVITATION (Monitooring; only when the caller may "
                 "see those pages) and REGISTER_FINDING (pending register documents on matters "
-                "the caller may open). Omit for every kind."
+                "the caller may open), and ARCHIVE_LETTER (Koda's outgoing letters since 2009 "
+                "in the opinions archive, text included; only when the caller may read the "
+                "archive). Omit for every kind."
             ),
         ),
     ),
