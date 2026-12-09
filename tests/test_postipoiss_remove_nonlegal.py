@@ -21,8 +21,8 @@ from app.legacy_import.postipoiss_models import (
     PostipoissLetter,
     PostipoissLetterFile,
     PostipoissPairing,
-    PostipoissRemovedLetter,
 )
+from app.legacy_import.postipoiss_removed import REMOVED_KIRJA_IDS
 from tests import factories
 
 pytestmark = pytest.mark.django_db
@@ -80,12 +80,6 @@ def test_a_removed_letter_takes_its_file_bytes_and_search_row(storage):
     assert not OpinionArchiveBinary.objects.exists()
     assert not OpinionArchiveSearchDocument.objects.exists()
     assert not storage.exists(key)
-    removed = PostipoissRemovedLetter.objects.get()
-    assert (removed.kirja_id, removed.title, removed.files_removed) == (
-        "V2026-row0210",
-        "Kinnituskiri",
-        1,
-    )
 
 
 def test_a_dry_run_removes_nothing(storage):
@@ -97,13 +91,12 @@ def test_a_dry_run_removes_nothing(storage):
     assert len(report.letters_removed) == 1
     assert PostipoissLetter.objects.count() == 1
     assert OpinionArchiveBinary.objects.count() == 1
-    assert not PostipoissRemovedLetter.objects.exists()
     assert storage.exists(key)
 
 
 def test_a_letter_tied_to_a_teema_stops_the_whole_list():
     _letter("V2026-0209", "Kinnituskiri")
-    tied = _letter("V2026-0300", "Kinnituskiri", sha="b" * 64)
+    tied = _letter("V2026-0216", "Liikmelisuse tõend eng", sha="b" * 64)
     matter = factories.MatterFactory()
     OpinionArchiveMatterLink.objects.create(
         binary=tied.files.get().binary,
@@ -112,33 +105,41 @@ def test_a_letter_tied_to_a_teema_stops_the_whole_list():
         linked_at=timezone.now(),
     )
 
-    report = postipoiss.remove_letters(["V2026-0209", "V2026-0300"], write=True)
+    report = postipoiss.remove_letters(["V2026-0209", "V2026-0216"], write=True)
 
-    assert report.refused == ["V2026-0300: fail on teemaga seotud"]
+    assert report.refused == ["V2026-0216: fail on teemaga seotud"]
     assert report.letters_removed == []
     assert PostipoissLetter.objects.count() == 2
 
 
 def test_an_applied_letter_is_refused():
-    letter = _letter("V2026-0301", "Kinnituskiri")
+    letter = _letter("V2026-0214", "ATA järelpäring")
     matter = factories.MatterFactory()
     PostipoissPairing.objects.filter(letter=letter).update(
         state=PairingState.APPLIED, matter=matter
     )
 
-    report = postipoiss.remove_letters(["V2026-0301"], write=True)
+    report = postipoiss.remove_letters(["V2026-0214"], write=True)
 
-    assert report.refused == ["V2026-0301: kiri on teemaga seotud"]
+    assert report.refused == ["V2026-0214: kiri on teemaga seotud"]
     assert PostipoissLetter.objects.count() == 1
 
 
-def test_an_unknown_number_stops_the_list():
+def test_a_number_not_in_the_reviewed_list_stops_the_list():
+    """Removing an unlisted number would let the next package bring it back."""
     _letter("V2026-0209", "Kinnituskiri")
+    _letter("V2099-0001", "Kinnituskiri")
 
     report = postipoiss.remove_letters(["V2026-0209", "V2099-0001"], write=True)
 
-    assert report.missing == ["V2099-0001"]
-    assert PostipoissLetter.objects.count() == 1
+    assert report.not_listed == ["V2099-0001"]
+    assert PostipoissLetter.objects.count() == 2
+
+
+def test_the_reviewed_list_is_the_owners_59():
+    assert len(REMOVED_KIRJA_IDS) == 59
+    assert "V2015-0020" not in REMOVED_KIRJA_IDS  # an opinion that mentions ATA
+    assert {"V2026-row0210", "V2026-0209", "V2026-0216", "V2026-0214"} <= REMOVED_KIRJA_IDS
 
 
 def test_a_second_run_is_a_no_op():
@@ -189,9 +190,6 @@ def _package(tmp_path, letters):
 
 
 def test_a_later_package_skips_removed_numbers_and_new_service_letters(tmp_path):
-    PostipoissRemovedLetter.objects.create(
-        kirja_id="V2026-0209", title="Kinnituskiri", reason="test", removed_at=timezone.now()
-    )
     letters = [
         {"kirja_id": "V2026-0209", "title": "Kinnituskiri", "year": 2026},
         {"kirja_id": "V2026-0400", "title": "Kinnituskiri", "year": 2026},

@@ -47,8 +47,8 @@ from app.legacy_import.postipoiss_models import (
     PostipoissLetter,
     PostipoissLetterFile,
     PostipoissPairing,
-    PostipoissRemovedLetter,
 )
+from app.legacy_import.postipoiss_removed import REMOVED_KIRJA_IDS
 
 #: The same window Statistika uses to treat two records as one opinion.
 SAME_ACT_DAYS = 7
@@ -246,7 +246,7 @@ def _load(package: Package, *, write: bool) -> LoadReport:
         str((row.get("suggestion") or {}).get("reference") or "") for row in package.letters
     )
     storage = evidence_storage()
-    removed = set(PostipoissRemovedLetter.objects.values_list("kirja_id", flat=True))
+    removed = REMOVED_KIRJA_IDS
     seen_ids: set[str] = set()
     #: Every archive file this load stored or reused: their search rows are
     #: refreshed at the end (QA26-OPS-03 — 831 files once stayed unfindable).
@@ -347,7 +347,7 @@ def _load(package: Package, *, write: bool) -> LoadReport:
 #: carnet correspondence. Matched at the start of the title only, so an opinion
 #: that merely mentions a certificate is never caught. The other removed
 #: classes (grant contracts, sponsorship, Koda's own administration,
-#: nominations) are held by Kirja ID in `PostipoissRemovedLetter`, not by a
+#: nominations) are held by Kirja ID in `postipoiss_removed`, not by a
 #: title rule: their wording overlaps real opinions too much to guess.
 SERVICE_LETTER = re.compile(
     r"^\s*(kinnituskiri|letter of confirmation|confirmation letter|liikmelisuse tõend"
@@ -364,10 +364,6 @@ def is_service_letter(title: str) -> bool:
     return match.group(1).lower() != "ata" or match.group(1) == "ATA"
 
 
-#: Removal refuses a letter whose bytes or decision anything else holds on to.
-REMOVAL_REASON = "Ei ole juristide töö (omaniku otsus 9.12.2026)"
-
-
 @dataclass
 class RemoveReport:
     letters_removed: list[str] = field(default_factory=list)
@@ -376,18 +372,18 @@ class RemoveReport:
     bytes_removed: int = 0
     refused: list[str] = field(default_factory=list)
     already_removed: list[str] = field(default_factory=list)
-    missing: list[str] = field(default_factory=list)
+    not_listed: list[str] = field(default_factory=list)
 
     def as_text(self) -> str:
         lines = [
             f"kirju eemaldatud: {len(self.letters_removed)}",
             f"faile eemaldatud: {self.files_removed}; arhiivibaite {self.binaries_removed}, "
             f"salvestatud objekte {self.bytes_removed}",
-            f"juba eemaldatud: {len(self.already_removed)}; puudu: {len(self.missing)}",
+            f"juba eemaldatud: {len(self.already_removed)}",
         ]
         lines += [f"EEMALDATUD: {item}" for item in self.letters_removed]
         lines += [f"KEELDUTUD: {item}" for item in self.refused]
-        lines += [f"PUUDU: {item}" for item in self.missing]
+        lines += [f"EI OLE NIMEKIRJAS (postipoiss_removed): {item}" for item in self.not_listed]
         return "\n".join(lines)
 
 
@@ -426,11 +422,12 @@ def _removal_refusal(letter: PostipoissLetter) -> str:
     return ""
 
 
-def remove_letters(
-    kirja_ids: Iterable[str], *, write: bool, reason: str = REMOVAL_REASON
-) -> RemoveReport:
-    """Delete these letters, their files, archive bytes and search rows; remember the numbers.
+def remove_letters(kirja_ids: Iterable[str], *, write: bool) -> RemoveReport:
+    """Delete these letters, their files, archive bytes and search rows.
 
+    Only numbers in `REMOVED_KIRJA_IDS` may be removed: the list in code is what
+    keeps them out of every later load, so a number missing from it would come
+    back with the next package. A number already gone is reported, not an error.
     All or nothing: if any listed letter is refused, nothing is removed, so a
     list that turns out to hold a real opinion stops whole rather than half
     done. The stored objects are deleted only after the transaction commits,
@@ -440,10 +437,10 @@ def remove_letters(
     from app.legacy_import.opinion_search import suspend_archive_indexing
 
     with suspend_archive_indexing():
-        return _remove_letters(kirja_ids, write=write, reason=reason)
+        return _remove_letters(kirja_ids, write=write)
 
 
-def _remove_letters(kirja_ids: Iterable[str], *, write: bool, reason: str) -> RemoveReport:
+def _remove_letters(kirja_ids: Iterable[str], *, write: bool) -> RemoveReport:
     from app.documents.models import DocumentVersion
     from app.documents.services import _discard_stored_object, evidence_storage
     from app.legacy_import.opinion_binary import OpinionArchiveText
@@ -452,34 +449,30 @@ def _remove_letters(kirja_ids: Iterable[str], *, write: bool, reason: str) -> Re
     report = RemoveReport()
     keys: list[str] = []
     wanted = [kirja_id.strip() for kirja_id in kirja_ids if kirja_id.strip()]
+    report.not_listed = [kirja_id for kirja_id in wanted if kirja_id not in REMOVED_KIRJA_IDS]
+    if report.not_listed:
+        return report
     with transaction.atomic():
         sid = transaction.savepoint()
-        already = set(
-            PostipoissRemovedLetter.objects.filter(kirja_id__in=wanted).values_list(
-                "kirja_id", flat=True
-            )
-        )
         letters = {
             letter.kirja_id: letter
             for letter in PostipoissLetter.objects.select_for_update().filter(kirja_id__in=wanted)
         }
         for kirja_id in wanted:
-            if kirja_id in already:
-                report.already_removed.append(kirja_id)
-                continue
             letter = letters.get(kirja_id)
             if letter is None:
-                report.missing.append(kirja_id)
+                # Listed and absent: removed by an earlier run.
+                report.already_removed.append(kirja_id)
                 continue
             refusal = _removal_refusal(letter)
             if refusal:
                 report.refused.append(f"{kirja_id}: {refusal}")
-        if report.refused or report.missing:
+        if report.refused:
             transaction.savepoint_rollback(sid)
             return report
         for kirja_id in wanted:
             letter = letters.get(kirja_id)
-            if letter is None or kirja_id in already:
+            if letter is None:
                 continue
             binaries = list(
                 OpinionArchiveBinary.objects.filter(postipoiss_files__letter=letter).distinct()
@@ -492,13 +485,6 @@ def _remove_letters(kirja_ids: Iterable[str], *, write: bool, reason: str) -> Re
                 keys.append(binary.storage_key)
                 binary.delete()
             PostipoissPairing.objects.filter(letter=letter).delete()
-            PostipoissRemovedLetter.objects.create(
-                kirja_id=letter.kirja_id,
-                title=letter.title[:500],
-                reason=reason[:200],
-                removed_at=timezone.now(),
-                files_removed=files,
-            )
             letter.delete()
             report.letters_removed.append(f"{kirja_id} {letter.title[:70]}")
             report.files_removed += files

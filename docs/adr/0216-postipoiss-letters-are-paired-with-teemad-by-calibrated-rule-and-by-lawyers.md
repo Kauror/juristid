@@ -83,7 +83,9 @@ Teemad carry neither, and Postipoiss letters are not named that way.
    sponsorship and business offers, Koda's own administration and
    representative nominations — 59 letters, none tied to a Teema — are removed
    with `postipoiss_import remove-list`: letter, files, archive bytes and search
-   rows. `PostipoissRemovedLetter` keeps the Kirja ID, title and reason, and
+   rows. The numbers are a reviewed list in code
+   (`app/legacy_import/postipoiss_removed.py`; a decision, not data, so no
+   table and no migration), `remove-list` removes nothing outside it, and
    `load` skips those numbers, so a later package cannot bring them back. New
    service letters (title starting «Kinnituskiri», «Letter of Confirmation»,
    «Liikmelisuse tõend» or «ATA») are not loaded at all. Removal is all or

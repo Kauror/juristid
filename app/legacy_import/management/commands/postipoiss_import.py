@@ -17,9 +17,10 @@ Phases, in this order:
 * ``attach-earlier [--dry-run]`` — tie opinions imported before 9.12 to the
   Lovable send the synchronisation ended a request with (owner decision 9.12).
 * ``remove-list --kirja-ids FILE [--dry-run]`` — delete the listed letters,
-  their files, archive bytes and search rows, and remember the numbers so a
+  their files, archive bytes and search rows; the numbers stay in code so a
   later package does not bring them back (owner decision 9.12: letters that are
-  not legal work). All or nothing; refuses a letter tied to a Teema.
+  not legal work; only numbers in `postipoiss_removed`). All or nothing;
+  refuses a letter tied to a Teema.
 * ``status`` — counts.
 
 The letters are real Koda correspondence: the write phases need
@@ -92,7 +93,7 @@ class Command(BaseCommand):
                 removed = postipoiss.remove_letters(ids, write=not options["dry_run"])
                 prefix = "PROOVIJOOKS, midagi ei salvestatud\n" if options["dry_run"] else ""
                 self.stdout.write(prefix + removed.as_text())
-                if removed.refused or removed.missing:
+                if removed.refused or removed.not_listed:
                     raise CommandError(
                         "Midagi ei eemaldatud: nimekirjas on keeldutud või puuduvaid kirju."
                     )
@@ -189,10 +190,13 @@ class Command(BaseCommand):
             )
 
     def _status(self) -> None:
-        from app.legacy_import.postipoiss_models import PostipoissRemovedLetter
+        from app.legacy_import.postipoiss_removed import REMOVED_KIRJA_IDS
 
         self.stdout.write(f"kirju: {PostipoissLetter.objects.count()}")
-        self.stdout.write(f"eemaldatud kirju: {PostipoissRemovedLetter.objects.count()}")
+        still = PostipoissLetter.objects.filter(kirja_id__in=REMOVED_KIRJA_IDS).count()
+        self.stdout.write(
+            f"eemaldamiseks märgitud kirju: {len(REMOVED_KIRJA_IDS)}, neist veel alles {still}"
+        )
         for row in (
             PostipoissPairing.objects.values("state", "tier")
             .annotate(n=Count("id"))

@@ -179,29 +179,3 @@ class PostipoissPairing(BaseModel):
                 name="postipoiss_applied_has_matter",
             ),
         ]
-
-
-class PostipoissRemovedLetter(BaseModel):
-    """A Postipoiss letter the owner removed, kept as its number only.
-
-    Kinnituskirjad, sponsorship and grant contracts, Koda's own administration
-    and representative nominations are registered in Postipoiss like opinions
-    but are not the department's legal work; the owner had all 59 deleted
-    (9.12.2026). The letter, its files and its archive bytes are gone. This row
-    is what keeps them gone: a later top-up package still carries the same
-    Kirja ID, and `postipoiss.load` skips every number listed here.
-    """
-
-    kirja_id = models.CharField(max_length=80, unique=True, verbose_name="kirja ID")
-    title = models.CharField(max_length=500, verbose_name="pealkiri")
-    reason = models.CharField(max_length=200, verbose_name="põhjus")
-    removed_at = models.DateTimeField(verbose_name="eemaldatud")
-    files_removed = models.PositiveSmallIntegerField(default=0, verbose_name="eemaldatud faile")
-
-    class Meta:
-        verbose_name = "Eemaldatud Postipoisi kiri"
-        verbose_name_plural = "Eemaldatud Postipoisi kirjad"
-        ordering = ["kirja_id"]
-
-    def __str__(self) -> str:
-        return f"{self.kirja_id} {self.title[:60]}"
