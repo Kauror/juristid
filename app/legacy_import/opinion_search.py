@@ -224,6 +224,7 @@ def _row_values(binary: OpinionArchiveBinary) -> dict[str, Any]:
             occurrences=_occurrence_rows(binary=binary),
             metadata=_metadata_rows(binary=binary),
             candidates=candidates,
+            letters=_postipoiss_rows(binary=binary),
         ),
         **_text_values(text),
         **_candidate_values(candidates),
@@ -359,12 +360,47 @@ def _metadata_rows(*, binary: Any = None) -> list[dict[str, Any]]:
     return list(selected)
 
 
+def _postipoiss_rows(*, binary: Any = None) -> list[dict[str, Any]]:
+    """Postipoiss's register entry for the letters a binary was filed under.
+
+    A Postipoiss letter (docs/adr/0216) stores its file as an archive binary
+    but catalogues no `OpinionArchiveItem` and no KodaDash reading, so before
+    this every one of them was projected with no title, recipient or date and
+    showed as «Pealkirjata kiri». The register entry is the letter's own
+    description, immutable once loaded, and is read last: a filename or a
+    KodaDash reading, where one exists, still wins.
+
+    Ordered totally, for the reason `_occurrence_rows` is: one file attached to
+    two letters must read the same first letter for the builder and the drift
+    check.
+    """
+    from app.legacy_import.postipoiss_models import PostipoissLetterFile
+
+    rows = (
+        PostipoissLetterFile.objects.filter(binary=binary)
+        if binary is not None
+        else PostipoissLetterFile.objects.all()
+    )
+    selected: Any = rows.order_by(
+        "letter__year", "letter__register_row", "letter__kirja_id", "pk"
+    ).values(
+        "binary_id",
+        "letter__kirja_id",
+        "letter__title",
+        "letter__recipient",
+        "letter__letter_date",
+        "letter__registered_on",
+    )
+    return list(selected)
+
+
 def _occurrence_values(
     *,
     sha256: str,
     occurrences: Sequence[Mapping[str, Any]],
     metadata: Sequence[Mapping[str, Any]],
     candidates: Sequence[Mapping[str, Any]],
+    letters: Sequence[Mapping[str, Any]] = (),
 ) -> dict[str, Any]:
     """The columns a letter's live occurrences decide.
 
@@ -383,20 +419,24 @@ def _occurrence_values(
     title = _first(
         [occurrence["filename_title"] for occurrence in occurrences]
         + [row["title"] for row in metadata]
+        + [row["letter__title"] for row in letters]
     )
     recipient = _first(
         [occurrence["filename_recipient"] for occurrence in occurrences]
         + [row["recipient_raw"] for row in metadata]
+        + [row["letter__recipient"] for row in letters]
     )
     document_date = _first(
         [occurrence["filename_date"] for occurrence in occurrences]
         + [row["document_date"] for row in metadata]
+        + [row["letter__letter_date"] or row["letter__registered_on"] for row in letters]
     )
     identifiers = _unique(
         [sha256]
         + [occurrence["original_filename"] for occurrence in occurrences]
         + [row["external_id"] for row in metadata]
         + [candidate["excel_reference"] for candidate in candidates]
+        + [row["letter__kirja_id"] for row in letters]
     )
     paths = _unique(occurrence["archive_relative_path"] for occurrence in occurrences)
     return {
@@ -757,6 +797,7 @@ def _occurrence_drift_findings() -> list[str]:
     occurrences = _by_binary(_occurrence_rows(), "binary_id")
     metadata = _by_binary(_metadata_rows(), "item__binary_id")
     candidates = _by_binary(_candidate_rows(), "item__binary_id")
+    letters = _by_binary(_postipoiss_rows(), "binary_id")
 
     count_drift = path_drift = identifier_drift = heading_drift = 0
     stored = OpinionArchiveSearchDocument.objects.values_list(
@@ -786,6 +827,7 @@ def _occurrence_drift_findings() -> list[str]:
             occurrences=occurrences.get(binary_id, []),
             metadata=metadata.get(binary_id, []),
             candidates=candidates.get(binary_id, []),
+            letters=letters.get(binary_id, []),
         )
         count_drift += int(canonical["occurrence_count"] != stored_count)
         path_drift += int(canonical["occurrence_paths"] != stored_paths)

@@ -91,6 +91,7 @@ from app.legacy_import.opinion_binary import (
     OpinionArchiveText,
 )
 from app.legacy_import.opinion_search import archive_indexing_is_suspended, refresh_archive_binary
+from app.legacy_import.postipoiss_models import PostipoissLetter, PostipoissLetterFile
 
 
 def _started_here(origin: Any, model: type[Model]) -> bool:
@@ -589,3 +590,59 @@ def refresh_on_text_delete(
     """
     if _binary_survives(origin):
         refresh_archive_binary(instance.binary_id)
+
+
+# ---------------------------------------------------------------------------
+# Postipoiss: the register entry describes a letter with no catalogued filing
+# ---------------------------------------------------------------------------
+#
+# Since 9.12 a Postipoiss letter's title, recipient and date reach the row of
+# each file it carries (`opinion_search._postipoiss_rows`). The loader already
+# refreshes the binaries it touched; these keep any other writer honest.
+
+
+@receiver(
+    post_save, sender=PostipoissLetterFile, dispatch_uid="archive_refresh_postipoiss_file_saved"
+)
+def refresh_on_postipoiss_file_save(
+    sender: type[PostipoissLetterFile], instance: PostipoissLetterFile, **kwargs: Any
+) -> None:
+    refresh_archive_binary(instance.binary_id)
+
+
+@receiver(
+    post_delete, sender=PostipoissLetterFile, dispatch_uid="archive_refresh_postipoiss_file_removed"
+)
+def refresh_on_postipoiss_file_delete(
+    sender: type[PostipoissLetterFile],
+    instance: PostipoissLetterFile,
+    origin: Any = None,
+    **kwargs: Any,
+) -> None:
+    # Not narrowed by `_started_here`: a letter's delete cascades into its
+    # files first, and this is the moment the binary stops being described by
+    # that letter. A binary deleted with it is a safe no-op in the refresh.
+    refresh_archive_binary(instance.binary_id)
+
+
+@receiver(
+    post_save, sender=PostipoissLetter, dispatch_uid="archive_refresh_postipoiss_letter_saved"
+)
+def refresh_on_postipoiss_letter_save(
+    sender: type[PostipoissLetter], instance: PostipoissLetter, **kwargs: Any
+) -> None:
+    for binary_id in PostipoissLetterFile.objects.filter(letter=instance).values_list(
+        "binary_id", flat=True
+    ):
+        refresh_archive_binary(binary_id)
+
+
+@receiver(
+    post_delete, sender=PostipoissLetter, dispatch_uid="archive_refresh_postipoiss_letter_removed"
+)
+def refresh_on_postipoiss_letter_delete(
+    sender: type[PostipoissLetter], instance: PostipoissLetter, **kwargs: Any
+) -> None:
+    # Its files were deleted first (CASCADE) and each refreshed its binary in
+    # `refresh_on_postipoiss_file_delete`; nothing of the letter is left to read.
+    return None

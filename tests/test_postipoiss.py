@@ -389,3 +389,19 @@ def test_a_deleted_teema_leaves_its_letter_waiting_and_applies_the_rest(tmp_path
     assert (
         PostipoissPairing.objects.get(letter__kirja_id="V2014-0110").state == PairingState.PENDING
     )
+
+
+def test_an_archive_letter_is_described_by_its_postipoiss_entry(tmp_path, matter):
+    """«Pealkirjata kiri» (9.12): a Postipoiss file has no archive occurrence or
+    KodaDash reading, so its search row took no title, recipient or date."""
+    from app.legacy_import.opinion_search import archive_index_findings
+    from app.legacy_import.opinion_search_models import OpinionArchiveSearchDocument
+
+    postipoiss.load(_package(tmp_path, [_letter("V2014-0110", reference="2014_85")]), write=True)
+
+    row = OpinionArchiveSearchDocument.objects.get()
+    assert row.title == "Arvamus V2014-0110"
+    assert row.recipient == "Rahandusministeerium"
+    assert row.document_date == dt.date(2014, 3, 10) and row.source_year == 2014
+    assert "V2014-0110" in row.identifiers
+    assert archive_index_findings() == []

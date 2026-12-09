@@ -57,6 +57,7 @@ from app.legacy_import.opinion_search_models import (
     ARCHIVE_INDEX_VERSION,
     OpinionArchiveSearchDocument,
 )
+from app.legacy_import.postipoiss_models import PostipoissLetter, PostipoissLetterFile
 from tests.break_glass import grant_to
 
 pytestmark = pytest.mark.django_db
@@ -2496,6 +2497,8 @@ def test_every_relation_the_archive_row_reads_has_a_freshness_owner(held):
         OpinionSubmissionImport,
         OpinionArchiveMatterLink,
         OpinionArchiveText,
+        PostipoissLetter,
+        PostipoissLetterFile,
     }, sorted(model.__name__ for model in inputs)
 
     unowned = [
