@@ -257,9 +257,9 @@
           </div>
         {% endif %}
         {% if parent_email %}
-          <section class="docdata__part" aria-labelledby="parent-heading">
+          <section class="docdata__part" aria-labelledby="{% if parent_is_container %}container-heading{% else %}parent-heading{% endif %}">
             {% if parent_is_container %}
-              <h3 class="sectionlabel" id="parent-heading">Digiallkirjastatud ümbrikus</h3>
+              <h3 class="sectionlabel" id="container-heading">Digiallkirjastatud ümbrikus</h3>
               <p class="cardnote">
                 See fail on ümbriku
                 <a href="{% url 'documents:document_detail' pk=parent_email.parent_version.document_id %}">{{ parent_email.parent_version.original_filename }}</a>

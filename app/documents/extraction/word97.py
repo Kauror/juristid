@@ -37,6 +37,8 @@ from app.documents.extraction.errors import ExtractionFailed
 from app.documents.extraction.limits import current_limits, guard_character_budget
 
 PARAGRAPHS_PER_FRAGMENT = 40
+#: A ZIP's local file header: a DOCX saved under a `.doc` name starts with it.
+ZIP_MAGIC = bytes.fromhex("504b0304")
 
 #: Word's own paragraph, cell and row ends, page and section breaks, and line breaks.
 _BREAKS = {"\r": "\n", "\x07": "\n", "\x0c": "\n", "\x0b": "\n", "\x0e": "\n"}
@@ -53,7 +55,7 @@ class Word97Parser:
     mime_types = frozenset({"application/msword"})
 
     def parse(self, source: SourceFile) -> ParseResult:
-        if source.content.startswith(b"PK"):
+        if source.content.startswith(ZIP_MAGIC):
             # A DOCX saved under a `.doc` name — five of the 82 on production.
             # The bytes decide: it is read by the DOCX parser, with its limits.
             from app.documents.extraction.office import DocxParser
