@@ -29,6 +29,14 @@ changes = [
   "Arvamuste arhiivist saab otsida ka kirja teksti järgi: näiteks «Rein Lang» leiab kirjad, mille pöördumises tema nimi on. Tekst on see, mille Postipoiss kirja juurde hoiab.",
   "Teemade dokumentide (ka OneNote'ist imporditud failide ja e-kirjade) sisu loetakse sisse, nii et otsing leiab dokumendi ka selle teksti järgi, mitte ainult failinime järgi.",
   "ChatGPT ühenduse üldotsing leiab nüüd ka arvamuste arhiivi kirjad koos nende tekstiga (neile, kes arhiivi näevad) ja dokumentide sisu.",
+  "E-kirja allkirjas olevad pildid (logod, bännerid, Wordi täitepildid) ei muutu enam teema eraldi dokumentideks. Varem lisandunud allkirjapildid on teemade dokumentidest eemaldatud; e-kiri ise on alles ja näitab neid nagu varem.",
+  # Arhiivikirja leht (KO 9.12, PR feat/archive-letter-detail). Kui see läheb välja hiljem kui 9.12, tõsta need kaks rida selle päeva kirjesse.
+  "Arhiivikirja lehel on nüüd kirja andmed eraldi ridadena: kuupäev, saaja, Postipoisi kirja ID, registreerimise kuupäev ja osakond. Kirja tekst on näha lehel (algus kohe, kogu tekst lahti klõpsates) ning «Soovitatud teemad» pakub teemasid, kuhu kiri võiks kuuluda; ühe klõpsuga saab kirja soovitatud teemaga siduda.",
+  "Sinine «Ava kiri» ja teised samasugused nupud ei muutu enam hiirega peale minnes tühjaks.",
+  # Mitte-õiguslike Postipoisi kirjade kustutamine (KO 9.12, PR feat/postipoiss-remove-nonlegal). Tõsta paigalduspäeva kirjesse, kui see on hiljem.
+  "Postipoisist on kustutatud 59 kirja, mis ei ole juristide töö: kinnituskirjad, liikmelisuse tõendid ja ATA kirjad, projekti- ja toetuslepingud, koostöö- ja sponsorluspakkumised, koja enda halduskirjad ning esindajate nimetamised. Ükski neist ei olnud teemaga seotud. Uued kinnituskirjad, liikmelisuse tõendid ja ATA kirjad Juristidesse enam ei tule.",
+  # Lehtede kiirus (KO 9.12, PR-id perf/minu-pages, perf/whole-register-scope, perf/search-index-plan). Tõsta paigalduspäeva kirjesse, kui see on hiljem.
+  "Minu asjad, Minu statistika, Minu nädal, Osakond ja Statistika lehed avanevad kiiremini. Arvud on samad mis enne.",
 ]
 
 # r115 — ChatGPT ühenduse neli uut lugemistööriista (ADR 0247–0250): üldotsing, loendamine, Statistika arvud, Osakonna juhataja vaated.

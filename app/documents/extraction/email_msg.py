@@ -35,6 +35,7 @@ from app.documents.extraction.email_common import (
 )
 from app.documents.extraction.errors import ExtractionFailed
 from app.documents.extraction.limits import CharacterBudget, Limits, current_limits
+from app.documents.signature_images import is_signature_image
 
 logger = logging.getLogger(__name__)
 
@@ -103,7 +104,7 @@ class MsgParser:
                 parsed.body_was_html = True
         budget.charge(parsed.body_text)
 
-        attachments, export_notes = _attachments(message)
+        attachments, export_notes = _attachments(message, html=_text(message, "htmlBody"))
         parsed.notes.extend(export_notes)
         parsed.attachments, notes = split_attachments(attachments, limits.max_email_attachments)
         parsed.notes.extend(notes)
@@ -154,8 +155,11 @@ def _sent_at(message: object) -> str:
     return ""
 
 
-def _attachments(message: object) -> tuple[list[ParsedAttachment], list[str]]:
-    """The message's attachments, and a note for each one that could not be kept."""
+def _attachments(message: object, *, html: str = "") -> tuple[list[ParsedAttachment], list[str]]:
+    """The message's attachments, and a note for each one that could not be kept.
+
+    ``html`` is the message's HTML body, read only to tell which images it draws.
+    """
     found: list[ParsedAttachment] = []
     lost = 0
     for index, attachment in enumerate(getattr(message, "attachments", []) or []):
@@ -211,7 +215,17 @@ def _attachments(message: object) -> tuple[list[ParsedAttachment], list[str]]:
                 filename=normalise(name),
                 mime_type=mime_type,
                 content_id=content_id,
-                inline=_is_inline(attachment, content_id),
+                inline=_is_inline(attachment, content_id)
+                or (
+                    not embedded
+                    and is_signature_image(
+                        filename=name,
+                        mime_type=mime_type,
+                        size=len(data),
+                        content_id=content_id,
+                        html=html,
+                    )
+                ),
             )
         )
     notes = []
@@ -229,6 +243,9 @@ def _is_inline(attachment: object, content_id: str) -> bool:
     hides from the attachment list — which is what it does with images the body
     references — and that carries a Content-ID is taken as inline. Erring the
     other way costs a logo stored as a Document; erring this way cost evidence.
+
+    Outlook does not hide every picture its body draws, so the caller also asks
+    `is_signature_image` (small, and drawn by the body or Outlook-named).
     """
     if not content_id:
         return False

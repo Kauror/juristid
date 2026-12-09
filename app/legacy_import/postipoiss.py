@@ -26,6 +26,7 @@ from __future__ import annotations
 import datetime
 import hashlib
 import json
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -47,6 +48,7 @@ from app.legacy_import.postipoiss_models import (
     PostipoissLetterFile,
     PostipoissPairing,
 )
+from app.legacy_import.postipoiss_removed import REMOVED_KIRJA_IDS
 
 #: The same window Statistika uses to treat two records as one opinion.
 SAME_ACT_DAYS = 7
@@ -137,6 +139,10 @@ class LoadReport:
     problems: list[str] = field(default_factory=list)
     #: Archive search rows the load wrote for its files (docs/adr/0041).
     search_rows_written: int = 0
+    #: Letters not loaded: the owner removed them, or they are service letters
+    #: (kinnituskiri, liikmelisuse tõend, ATA), which are not legal work (9.12).
+    skipped_removed: int = 0
+    skipped_service: list[str] = field(default_factory=list)
 
     def as_text(self) -> str:
         tiers = ", ".join(f"{k}={v}" for k, v in sorted(self.by_tier.items()))
@@ -150,7 +156,10 @@ class LoadReport:
             f"teemat pole {self.proposals_unresolved}",
             f"arhiiviotsingu read: {self.search_rows_written}",
             f"kindlus: {tiers}",
+            f"vahele jäetud: eemaldatud {self.skipped_removed}, "
+            f"teenuskirjad {len(self.skipped_service)}",
         ]
+        lines += [f"teenuskiri, ei laeta: {item}" for item in self.skipped_service]
         lines += [f"PROBLEEM: {problem}" for problem in self.problems]
         return "\n".join(lines)
 
@@ -237,6 +246,7 @@ def _load(package: Package, *, write: bool) -> LoadReport:
         str((row.get("suggestion") or {}).get("reference") or "") for row in package.letters
     )
     storage = evidence_storage()
+    removed = REMOVED_KIRJA_IDS
     seen_ids: set[str] = set()
     #: Every archive file this load stored or reused: their search rows are
     #: refreshed at the end (QA26-OPS-03 — 831 files once stayed unfindable).
@@ -251,6 +261,12 @@ def _load(package: Package, *, write: bool) -> LoadReport:
             report.problems.append(f"{kirja_id}: paketis kaks korda")
             continue
         seen_ids.add(kirja_id)
+        if kirja_id in removed:
+            report.skipped_removed += 1
+            continue
+        if kirja_id not in existing and is_service_letter(title):
+            report.skipped_service.append(f"{kirja_id} {title[:60]}")
+            continue
         suggestion = row.get("suggestion") or {}
         tier = str(suggestion.get("tier") or "F")
         if tier not in PairingTier.values:
@@ -319,6 +335,171 @@ def _load(package: Package, *, write: bool) -> LoadReport:
         from app.legacy_import.opinion_search import refresh_archive_binaries
 
         report.search_rows_written = refresh_archive_binaries(touched)
+    return report
+
+
+# ---------------------------------------------------------------------------
+# Letters that are not legal work (owner, 9.12.2026)
+# ---------------------------------------------------------------------------
+
+#: Service letters the Chamber registers in Postipoiss beside its opinions:
+#: confirmations for embassies and customs, membership certificates, ATA
+#: carnet correspondence. Matched at the start of the title only, so an opinion
+#: that merely mentions a certificate is never caught. The other removed
+#: classes (grant contracts, sponsorship, Koda's own administration,
+#: nominations) are held by Kirja ID in `postipoiss_removed`, not by a
+#: title rule: their wording overlaps real opinions too much to guess.
+SERVICE_LETTER = re.compile(
+    r"^\s*(kinnituskiri|letter of confirmation|confirmation letter|liikmelisuse tõend"
+    r"|membership certificate|ATA\b)",
+    re.IGNORECASE,
+)
+
+
+def is_service_letter(title: str) -> bool:
+    match = SERVICE_LETTER.match(title or "")
+    if match is None:
+        return False
+    # «ATA» is an acronym and is matched in capitals only.
+    return match.group(1).lower() != "ata" or match.group(1) == "ATA"
+
+
+@dataclass
+class RemoveReport:
+    letters_removed: list[str] = field(default_factory=list)
+    files_removed: int = 0
+    binaries_removed: int = 0
+    bytes_removed: int = 0
+    refused: list[str] = field(default_factory=list)
+    already_removed: list[str] = field(default_factory=list)
+    not_listed: list[str] = field(default_factory=list)
+
+    def as_text(self) -> str:
+        lines = [
+            f"kirju eemaldatud: {len(self.letters_removed)}",
+            f"faile eemaldatud: {self.files_removed}; arhiivibaite {self.binaries_removed}, "
+            f"salvestatud objekte {self.bytes_removed}",
+            f"juba eemaldatud: {len(self.already_removed)}",
+        ]
+        lines += [f"EEMALDATUD: {item}" for item in self.letters_removed]
+        lines += [f"KEELDUTUD: {item}" for item in self.refused]
+        lines += [f"EI OLE NIMEKIRJAS (postipoiss_removed): {item}" for item in self.not_listed]
+        return "\n".join(lines)
+
+
+def _removal_refusal(letter: PostipoissLetter) -> str:
+    """Why this letter may not be removed, or "" when nothing else holds it."""
+    from app.legacy_import.opinion_archive import OpinionArchiveItem
+    from app.related_materials.models import (
+        MatterBackgroundMaterial,
+        RelatedSuggestionDismissal,
+    )
+
+    pairing = PostipoissPairing.objects.filter(letter=letter).first()
+    if pairing is not None and (
+        pairing.state == PairingState.APPLIED
+        or pairing.matter_id is not None
+        or pairing.submission_id is not None
+    ):
+        return "kiri on teemaga seotud"
+    binary_ids = list(letter.files.values_list("binary_id", flat=True))
+    if (
+        PostipoissLetterFile.objects.filter(binary_id__in=binary_ids)
+        .exclude(letter=letter)
+        .exists()
+    ):
+        return "sama fail on ka teise kirja juures"
+    if OpinionArchiveItem.objects.filter(binary_id__in=binary_ids).exists():
+        return "fail on ka arvamuste arhiivis"
+    if OpinionArchiveMatterLink.objects.filter(binary_id__in=binary_ids).exists():
+        return "fail on teemaga seotud"
+    if MatterBackgroundMaterial.objects.filter(archive_binary_id__in=binary_ids).exists():
+        return "fail on teema taustamaterjal"
+    if RelatedSuggestionDismissal.objects.filter(
+        candidate_archive_binary_id__in=binary_ids
+    ).exists():
+        return "failil on soovituse tagasilükkamine"
+    return ""
+
+
+def remove_letters(kirja_ids: Iterable[str], *, write: bool) -> RemoveReport:
+    """Delete these letters, their files, archive bytes and search rows.
+
+    Only numbers in `REMOVED_KIRJA_IDS` may be removed: the list in code is what
+    keeps them out of every later load, so a number missing from it would come
+    back with the next package. A number already gone is reported, not an error.
+    All or nothing: if any listed letter is refused, nothing is removed, so a
+    list that turns out to hold a real opinion stops whole rather than half
+    done. The stored objects are deleted only after the transaction commits,
+    because bytes cannot be rolled back. ``write=False`` runs every check and
+    the deletes, then rolls back and keeps the bytes.
+    """
+    from app.legacy_import.opinion_search import suspend_archive_indexing
+
+    with suspend_archive_indexing():
+        return _remove_letters(kirja_ids, write=write)
+
+
+def _remove_letters(kirja_ids: Iterable[str], *, write: bool) -> RemoveReport:
+    from app.documents.models import DocumentVersion
+    from app.documents.services import _discard_stored_object, evidence_storage
+    from app.legacy_import.opinion_binary import OpinionArchiveText
+    from app.legacy_import.opinion_search_models import OpinionArchiveSearchDocument
+
+    report = RemoveReport()
+    keys: list[str] = []
+    wanted = [kirja_id.strip() for kirja_id in kirja_ids if kirja_id.strip()]
+    report.not_listed = [kirja_id for kirja_id in wanted if kirja_id not in REMOVED_KIRJA_IDS]
+    if report.not_listed:
+        return report
+    with transaction.atomic():
+        sid = transaction.savepoint()
+        letters = {
+            letter.kirja_id: letter
+            for letter in PostipoissLetter.objects.select_for_update().filter(kirja_id__in=wanted)
+        }
+        for kirja_id in wanted:
+            letter = letters.get(kirja_id)
+            if letter is None:
+                # Listed and absent: removed by an earlier run.
+                report.already_removed.append(kirja_id)
+                continue
+            refusal = _removal_refusal(letter)
+            if refusal:
+                report.refused.append(f"{kirja_id}: {refusal}")
+        if report.refused:
+            transaction.savepoint_rollback(sid)
+            return report
+        for kirja_id in wanted:
+            letter = letters.get(kirja_id)
+            if letter is None:
+                continue
+            binaries = list(
+                OpinionArchiveBinary.objects.filter(postipoiss_files__letter=letter).distinct()
+            )
+            files = letter.files.count()
+            letter.files.all().delete()
+            for binary in binaries:
+                OpinionArchiveSearchDocument.objects.filter(binary=binary).delete()
+                OpinionArchiveText.objects.filter(binary=binary).delete()
+                keys.append(binary.storage_key)
+                binary.delete()
+            PostipoissPairing.objects.filter(letter=letter).delete()
+            letter.delete()
+            report.letters_removed.append(f"{kirja_id} {letter.title[:70]}")
+            report.files_removed += files
+            report.binaries_removed += len(binaries)
+        if not write:
+            transaction.savepoint_rollback(sid)
+            return report
+    storage = evidence_storage()
+    for key in keys:
+        if (
+            not OpinionArchiveBinary.objects.filter(storage_key=key).exists()
+            and not DocumentVersion.objects.filter(storage_key=key).exists()
+        ):
+            _discard_stored_object(storage, key)
+            report.bytes_removed += 1
     return report
 
 
