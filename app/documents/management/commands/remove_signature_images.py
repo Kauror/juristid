@@ -3,6 +3,8 @@
     python manage.py remove_signature_images                       # the list and its digest
     python manage.py remove_signature_images --apply --actor UPN --expect-sha256 DIGEST
 
+`--actor` names who asked for the cleanup (recorded as the remover); an
+operator action on that person's instruction, so a READER account is accepted.
 `--apply` removes exactly the reviewed list: the digest of the dry run's ids
 must match, so a list that changed in between (a new message, a different rule)
 stops before anything is written. Each removal is `remove_signature_image` — the
@@ -15,13 +17,13 @@ import hashlib
 from collections import Counter
 from typing import Any
 
+from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.db import transaction
 
 from app.core.errors import DomainError
 from app.documents.services import remove_signature_image
 from app.documents.signature_scan import signature_images
-from app.documents.title_proposals import resolve_actor
 
 
 class Command(BaseCommand):
@@ -60,7 +62,7 @@ class Command(BaseCommand):
             return
         if options["expect_sha256"] != digest:
             raise CommandError("--expect-sha256 ei vasta nimekirjale; vaata proovijooks üle.")
-        actor = resolve_actor(options["actor"])
+        actor = _requested_by(options["actor"])
         removed = 0
         with transaction.atomic():
             for item in found:
@@ -70,3 +72,12 @@ class Command(BaseCommand):
                     raise CommandError(f"{item.document.pk}: {error}") from error
                 removed += 1
         self.stdout.write(f"eemaldatud                   {removed}")
+
+
+def _requested_by(identifier: str) -> Any:
+    users = get_user_model()
+    name = (identifier or "").strip()
+    actor = users._default_manager.filter(**{users.USERNAME_FIELD: name}).first() if name else None
+    if actor is None or not actor.is_active:
+        raise CommandError("--actor: aktiivset kasutajat ei leitud.")
+    return actor
