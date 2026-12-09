@@ -602,8 +602,11 @@ def person_stats(user: Any, subject: Any, today: date) -> PersonStats:
     # as «arvamusi välja» already did through the one reader and as Minu statistika
     # has since r103: a TEST Teema's closure or entry is practice, not output.
     owned = Matter.objects.visible_to(user).real_data().filter(owner=subject)
-    # Sent opinions from the one reader (docs/adr/0214 §6), on the person's Teemad.
-    facts = opinions.opinion_facts(user)
+    # Sent opinions from the one reader (docs/adr/0214 §6), on the person's Teemad
+    # — and read for those Teemad only. The figure never counted anybody else's
+    # (`sent_between(owner_id=…)` below), so the department's opinions, which
+    # this page used to load in order to discard, are not read at all.
+    facts = opinions.opinion_facts(user, opinions.matter_facts(user, only=owned.values("pk")))
 
     def sent(since: date) -> int:
         return len(opinions.sent_between(facts, since, today, owner_id=subject.pk))
