@@ -740,3 +740,36 @@ def test_a_colleagues_desk_reads_the_workers_once(
     statements = _statements(client, department_head, url)
 
     assert _repeated(statements, 'FROM "accounts_user"', '"accounts_user"."is_staff"') == {}
+
+
+@pytest.mark.parametrize("who", ["specialist", "reader", "department_head"])
+@pytest.mark.parametrize("narrowed", [False, True])
+def test_a_large_set_asked_by_subquery_reads_the_facts_its_ids_did(
+    specialist, other_specialist, reader, department_head, organisation, monkeypatch, who, narrowed
+):
+    """Statistika's whole register, or one lawyer's part of it, both ways (2026-12-09).
+
+    Above `opinions.SCOPE_BY_ID_LIMIT` Teemad the reads ask for the reader's
+    register as a subquery and skip what the caller did not bring. With the
+    limit at zero every set goes that way; with it past the world every set is
+    named by its ids, as before. Sent, declined and deadlines must not differ.
+    """
+    viewer = {"specialist": specialist, "reader": reader, "department_head": department_head}[who]
+    _world(specialist, other_specialist, organisation)
+    known = opinions.matter_facts(viewer)
+    if narrowed:
+        known = {k: m for k, m in known.items() if m.owner_id == other_specialist.pk}
+
+    def read() -> tuple[Any, ...]:
+        return (
+            opinions.opinion_facts(viewer, known),
+            opinions.declined_facts(viewer, known),
+            opinions.matter_deadlines(viewer, known),
+        )
+
+    monkeypatch.setattr(opinions, "SCOPE_BY_ID_LIMIT", 0)
+    by_subquery = read()
+    monkeypatch.setattr(opinions, "SCOPE_BY_ID_LIMIT", 10_000)
+    by_ids = read()
+    assert by_subquery == by_ids
+    assert known and (by_ids[0] or by_ids[2])
