@@ -9,6 +9,8 @@
 
 # Lehtede kiirus (KO 9.12; perf/minu-pages, perf/whole-register-scope, perf/search-index-plan). Andmebaasi muudatusi ei ole.
 # KAVANDATUD kuupäev 10.12: nihuta see enne paigaldust tegelikule paigalduspäevale.
+# feat/signed-container-contents: .asice/.bdoc avatakse, sisu failid dokumentideks ümbriku alla; olemasolevad 362
+# ümbrikku ja 82 .doc faili pannakse järjekorda (queue_newly_readable_files). Andmebaasi muudatusi ei ole. KAVANDATUD kuupäev: nihuta see enne paigaldust tegelikule päevale.
 [[day]]
 date = 2026-12-10
 basis = "deployment"
@@ -26,6 +28,8 @@ changes = [
   "Statistika lehed mahuvad telefoni ekraanile: laiad tabelid kerivad oma kastis, leht ise ei kerki küljele.",
   "Brauseri vahekaardil on nüüd lehe nimi ees ja «Õigusloome» lõpus; igal Statistika lehel on oma nimi.",
   "Haldus → MCP päringud loeb küsijaid konto järgi: kaks sama nimega kolleegi on eraldi ridadel.",
+  "Digiallkirjastatud ümbrikud (.asice, .bdoc) avatakse: iga ümbriku sees olev fail on nüüd teemal oma dokumendina ümbriku all näha («Ümbriku sisu») ja otsing leiab selle teksti järgi. Ümbrik ise jääb alles nagu oli; ümbriku lehel on näha, kelle nimel allkiri on, kuid allkirja kehtivust Juristid ei kontrolli.",
+  "Vanad Wordi dokumendid (.doc) loetakse nüüd samuti sisse, nii et otsing leiab need teksti järgi.",
 ]
 
 # Dokumentide import 9.12 (Postipoiss, OneNote): imporditud kiri seotakse Lovable'i saatmisega; arhiivikirjade

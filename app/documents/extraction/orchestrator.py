@@ -48,6 +48,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from app.documents.containers import parsing_mime_type
 from app.documents.enums import (
     DerivativeKind,
     DerivativeStatus,
@@ -384,7 +385,9 @@ def _run(version: DocumentVersion, *, fence: Any, started: float) -> ExtractionR
     try:
         outcome = parse_source(
             filename=version.original_filename,
-            mime_type=version.mime_type,
+            # The column, except for the eight pre-0125 containers stored untyped
+            # (`app.documents.containers`).
+            mime_type=parsing_mime_type(version),
             load=lambda: _read_evidence(version),
             reference=f"version {version.pk}",
         )
