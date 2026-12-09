@@ -7,6 +7,16 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
+# Otsingu kiirus (perf/search-index-plan): otsingupäringud kasutavad otsinguindekseid, mitte kogu tabeli lugemist. Andmebaasi
+# muudatusi ei ole. KAVANDATUD kuupäev: nihuta see enne paigaldust tegelikule paigalduspäevale; kui sel päeval on juba kirje
+# (nt Minu asjade kiirus, perf/minu-pages), tõsta punkt sinna.
+[[day]]
+date = 2026-12-10
+basis = "deployment"
+changes = [
+  "Otsing ja teemade nimekirja otsing on kiiremad: tavalise sõna (näiteks «kliima» või «tähtaeg») tulemused tulevad kolme sekundi asemel umbes kümnendikuga sellest ajast. Tulemused ja nende järjekord on samad mis enne.",
+]
+
 # Dokumentide import 9.12 (Postipoiss, OneNote): imporditud kiri seotakse Lovable'i saatmisega; arhiivikirjade
 # pealkirjad Postipoisist. + fix/archive-letter-text: arhiivikirja tekst otsingusse, MCP ARCHIVE_LETTER; dokumentide
 # sisu lugemine käivitati 9.12 serveris (operatsioon, mitte kood) — kui see haru läheb välja hiljem, tõsta 3 viimast punkti uuele päevale. Andmebaasi muudatusi ei ole. KAVANDATUD kuupäev: nihuta see enne paigaldust tegelikule päevale.
