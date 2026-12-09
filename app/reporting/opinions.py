@@ -337,19 +337,27 @@ def matter_facts(user: Any, only: Any = None) -> dict[Any, MatterFacts]:
     return facts
 
 
+#: Up to this many Teemad, a record read names them; above it, it asks for the
+#: reader's register as a subquery and skips what the caller did not bring.
+#: A statement carrying a few thousand ids costs more to write, send and plan
+#: than the rows it saves (2026-12-09: Statistika, Statistika → Tegevus).
+SCOPE_BY_ID_LIMIT = 200
+
+
 def _scope(user: Any, matters: dict[Any, MatterFacts] | None, known: dict[Any, MatterFacts]) -> Any:
     """What a record's ``matter_id__in`` is asked with.
 
-    A caller that brought its own Teemad gets exactly those ids. A read of the
-    whole register (``matters`` is ``None``) asks for it as the subquery
-    `matter_facts` read it by, so no statement carries a few thousand ids. A
-    Teema created between that read and this one is then in the answer and not
-    in ``known``: such a row is skipped by the reader, as if it had come a
-    moment later.
+    A caller that brought a few Teemad — one desk, one Teema — gets exactly
+    those ids. The whole register (``matters`` is ``None``), or a caller's set
+    too large to write into a statement, is asked for as the subquery
+    `matter_facts` reads by: the reader's own visible register, which every
+    Teema in ``known`` came from. Every reader skips a row whose Teema is not
+    in ``known``, so the answer is the caller's set either way; a Teema created
+    between the reads is skipped too, as if it had come a moment later.
     """
     from app.matters.models import Matter
 
-    if matters is not None:
+    if matters is not None and len(known) <= SCOPE_BY_ID_LIMIT:
         return list(known)
     return Matter.objects.visible_to(user).real_data().values("pk")
 
@@ -635,26 +643,28 @@ def matter_deadlines(user: Any, matters: dict[Any, MatterFacts]) -> dict[Any, da
 
     if not matters:
         return {}
+    scope = _scope(user, matters, matters)
     out: dict[Any, date] = {}
     for matter_id, deadline in (
-        LovableOpinionOutcome.objects.filter(matter_id__in=matters, request_deadline__isnull=False)
+        LovableOpinionOutcome.objects.filter(matter_id__in=scope, request_deadline__isnull=False)
         .order_by("matter_id", "recorded_at", "created_at")
         .values_list("matter_id", "request_deadline")
     ):
-        if deadline is not None:
+        if deadline is not None and matter_id in matters:
             out[matter_id] = deadline
     for matter_id, deadline in (
-        MatterResponseDeadline.objects.filter(matter_id__in=matters)
+        MatterResponseDeadline.objects.filter(matter_id__in=scope)
         .order_by("matter_id", "ended_at")
         .values_list("matter_id", "deadline")
     ):
-        out[matter_id] = deadline
+        if matter_id in matters:
+            out[matter_id] = deadline
     for matter_id, deadline in (
         Matter.objects.visible_to(user)
-        .filter(pk__in=matters, response_deadline__isnull=False)
+        .filter(pk__in=scope, response_deadline__isnull=False)
         .values_list("pk", "response_deadline")
     ):
-        if deadline is not None:
+        if deadline is not None and matter_id in matters:
             out[matter_id] = deadline
     return out
 

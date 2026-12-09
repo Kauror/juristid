@@ -15,6 +15,7 @@ date = 2026-12-10
 basis = "deployment"
 changes = [
   "Minu asjad ja Minu statistika avanevad kiiremini. Arvud on samad mis enne.",
+  "Statistika lehed (Arvamused, Tegevus, Arvamused välja, Ülevaade), Osakond ja Minu nädal avanevad kiiremini. Arvud on samad mis enne.",
 ]
 
 # Dokumentide import 9.12 (Postipoiss, OneNote): imporditud kiri seotakse Lovable'i saatmisega; arhiivikirjade
