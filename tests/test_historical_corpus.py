@@ -342,14 +342,16 @@ def test_a_shared_page_materialises_into_both_matters(applied, archive, register
     assert len({copy.document_version.sha256 for copy in copies}) == 1
 
 
-def test_a_signed_container_is_stored_and_never_parsed(applied, archive):
-    """ASiC-E keeps its own bytes. Nothing unpacks it (Stage-2D brief 24)."""
+def test_a_signed_container_is_stored_as_itself_and_queued_for_reading(applied, archive):
+    """ASiC-E keeps its own bytes (Stage-2D brief 24). Since 9.12.2026 it is
+    queued like any readable file: reading it files its contents under it and
+    leaves the container as it was (`test_signed_container_contents`)."""
     materialise_resources(archive=archive, batch=applied[1])
     record = LegacySourceResourceImport.objects.get(resource__resource_key="r-signed-1")
     version = record.document_version
     assert version.mime_type == "application/vnd.etsi.asic-e+zip"
-    assert version.extraction_state == ExtractionState.NOT_APPLICABLE
-    assert version.extraction_note
+    assert version.extraction_state == ExtractionState.PENDING
+    assert not version.extraction_note
 
 
 def test_materialising_resumes_rather_than_restarts(applied, archive):
