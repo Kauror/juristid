@@ -181,13 +181,14 @@ class RegisterSelection:
             return base.none()
         if not self.query:
             return base
-        matched = {
-            matter_id
-            for matter_id in search_services.matching_matter_ids(
-                query=self.query, user=self.user
-            ).values_list("matter_id", flat=True)
-            if matter_id is not None
-        }
+        with search_services.index_first():
+            matched = {
+                matter_id
+                for matter_id in search_services.matching_matter_ids(
+                    query=self.query, user=self.user
+                ).values_list("matter_id", flat=True)
+                if matter_id is not None
+            }
         return base.filter(pk__in=matched)
 
     def filtered(

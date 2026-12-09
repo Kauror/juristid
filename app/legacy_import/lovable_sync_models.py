@@ -719,12 +719,26 @@ class LovableOpinionOutcome(BaseModel):
         return False
 
 
-def current_opinion_outcomes(matter_ids: Any = None) -> dict[Any, LovableOpinionOutcome]:
+def current_opinion_outcomes(
+    matter_ids: Any = None, *, fields: tuple[str, ...] = ()
+) -> dict[Any, LovableOpinionOutcome]:
     """Matter id → its current `LovableOpinionOutcome` (the newest row, unless
-    that row is ``CLEARED``). One query; ``matter_ids`` narrows it."""
+    that row is ``CLEARED``). One query; ``matter_ids`` narrows it.
+
+    ``matter_ids`` may be a queryset of Teema ids, which is then asked as a
+    subquery instead of being written out id by id. ``fields`` is for a reader
+    that counts over the whole register: only those columns (and the outcome)
+    are loaded, so any other attribute of a returned row is a query of its own.
+    """
     rows = LovableOpinionOutcome.objects.order_by("matter_id", "-recorded_at", "-created_at")
     if matter_ids is not None:
-        rows = rows.filter(matter_id__in=list(matter_ids))
+        rows = rows.filter(
+            matter_id__in=matter_ids
+            if isinstance(matter_ids, models.QuerySet)
+            else list(matter_ids)
+        )
+    if fields:
+        rows = rows.only("matter_id", "outcome", *fields)
     out: dict[Any, LovableOpinionOutcome] = {}
     for row in rows.distinct("matter_id"):
         if row.outcome != OpinionOutcome.CLEARED:

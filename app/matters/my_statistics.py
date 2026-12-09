@@ -424,10 +424,9 @@ def load_ownership(
     from app.audit.models import ChangeEvent
     from app.matters.models import Matter
 
+    population = Matter.objects.visible_to(user).real_data()
     rows = list(
-        Matter.objects.visible_to(user)
-        .real_data()
-        .values(
+        population.values(
             "pk",
             "owner_id",
             "created_at",
@@ -442,7 +441,10 @@ def load_ownership(
     events: list[dict[str, Any]] = [
         dict(event)
         for event in ChangeEvent.objects.filter(
-            matter_id__in=[row["pk"] for row in rows],
+            # The register as a subquery, not as its ids written out one by
+            # one. An event of a Teema created since `rows` was read belongs to
+            # no row and `build_ownership` never looks it up.
+            matter_id__in=population.values("pk"),
             event_type__in=[ChangeEventType.MATTER_ASSIGNED, *STATE_EVENTS],
         )
         .order_by("matter_id", "occurred_at", "pk")

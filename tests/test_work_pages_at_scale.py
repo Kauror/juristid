@@ -16,6 +16,11 @@ this file holds:
   (`start_of_local_day`), as do Osakond's *Tehtud* and `sent_submissions` (`local_day_range`);
 * **Statistika** reads the work model only up to the end of the one window its
   two work figures can reach;
+* **sent opinions** (2026-12-09, measured on production): Minu asjad's «arvamusi
+  välja» reads the one reader for the desk's own Teemad instead of loading the
+  department's 2,400 to count one person's, and a read of the whole register —
+  Minu statistika, Osakond, Statistika — asks for it as a subquery rather than
+  writing every Teema's id into six statements (`opinions._scope`);
 * **render caps**: Minu asjad's portfolio and each Osakond *Eesolev* window
   draw at most a fixed number of rows, keep counting all of them, and open the
   rest in the register.
@@ -52,7 +57,7 @@ from app.matters import work_items as wi
 from app.matters.enums import MatterDataClass
 from app.matters.models import Entry
 from app.matters.services import add_entry
-from app.reporting import overview_strip
+from app.reporting import opinions, overview_strip
 from app.workflow.enums import DatePrecision, Disposition
 from app.workflow.models import NextAction
 from tests import factories
@@ -252,6 +257,11 @@ def _old_behaviour(monkeypatch) -> None:
     )
     monkeypatch.setattr(my_work, "PORTFOLIO_LIMIT", 10**9)
     monkeypatch.setattr(dd, "UPCOMING_LIMIT", 10**9)
+    # Sent opinions as they were read until 2026-12-09: always the whole
+    # register, and every Teema's id written into each statement.
+    whole_register = opinions.matter_facts
+    monkeypatch.setattr(opinions, "matter_facts", lambda user, only=None: whole_register(user))
+    monkeypatch.setattr(opinions, "_scope", lambda user, matters, known: list(known))
 
 
 PAGES = [
@@ -262,6 +272,9 @@ PAGES = [
     ("specialist", "matters:my_work", None),
     ("other_specialist", "matters:my_work", {"vaade": "jargmiseta"}),
     ("department_head", "matters:person_work", "specialist"),
+    ("specialist", "matters:my_statistics", None),
+    ("other_specialist", "matters:my_statistics", {"periood": "aasta", "naitaja": "saadetud"}),
+    ("department_head", "matters:my_statistics", {"periood": "kuu"}),
     ("specialist", "reporting:overview", None),
     ("department_head", "reporting:overview", {"periood": "koik"}),
 ]
@@ -565,6 +578,99 @@ def test_each_page_stays_within_its_query_budget(
 
 
 # ---------------------------------------------------------------------------
+# Sent opinions: the desk's own, and the register never written out (2026-12-09)
+# ---------------------------------------------------------------------------
+#
+# Measured on production with 2,386 Teemad: Minu asjad spent 0.3 s of its 0.7 s
+# building every Teema's opinion facts to count one person's, and each of the
+# six statements behind a department-wide read carried 100 kB of ids.
+
+
+@pytest.mark.parametrize("who", ["specialist", "other_specialist", "reader", "department_head"])
+def test_a_desks_sent_opinions_are_the_registers_count_for_that_person(
+    specialist, other_specialist, reader, department_head, organisation, monkeypatch, who
+):
+    """«arvamusi välja» for every desk a reader may open, new against old.
+
+    The world sends one opinion on a restricted Teema of one specialist and one
+    on an ordinary Teema of the other, so a reader who may not see the first
+    and one who may are both counted.
+    """
+    viewer = {
+        "specialist": specialist,
+        "other_specialist": other_specialist,
+        "reader": reader,
+        "department_head": department_head,
+    }[who]
+    _world(specialist, other_specialist, organisation)
+    today = timezone.localdate()
+
+    counted = set()
+    for subject in (specialist, other_specialist, reader):
+        new = my_work.person_stats(viewer, subject, today)
+        with monkeypatch.context() as old:
+            _old_behaviour(old)
+            before = my_work.person_stats(viewer, subject, today)
+        assert new == before
+        counted.add(new.year[0].value)
+    # Not a comparison of zeroes: somebody's desk has a sent opinion.
+    assert counted - {0}
+
+
+def test_minu_asjad_reads_sent_opinions_for_the_desk_only(
+    client, specialist, other_specialist, organisation, monkeypatch
+):
+    _world(specialist, other_specialist, organisation)
+    read = []
+    reader = opinions.matter_facts
+
+    def recorded(user, only=None):
+        facts = reader(user, only)
+        read.append(facts)
+        return facts
+
+    monkeypatch.setattr(opinions, "matter_facts", recorded)
+    client.force_login(specialist)
+    assert client.get(reverse("matters:my_work")).status_code == 200
+
+    (facts,) = read
+    assert facts
+    assert {fact.owner_id for fact in facts.values()} == {specialist.pk}
+
+
+@pytest.mark.parametrize("route", ["matters:my_work", "matters:my_statistics"])
+def test_no_statement_of_a_persons_page_grows_with_the_register(
+    client, specialist, other_specialist, organisation, route
+):
+    """Forty more Teemad on nobody's desk add nothing to what a person's page sends.
+
+    A statement that names the register's Teemad one by one is 38 characters
+    longer for each of them — 100 kB on production — and that is what this
+    holds off: the same statements, the same length, whatever the register
+    holds. (Osakond is not held to it: a Teema with no Vastutaja is that
+    page's own content.)
+    """
+    _world(specialist, other_specialist, organisation)
+    client.force_login(specialist)
+    url = reverse(route)
+
+    def sent() -> list[int]:
+        with CaptureQueriesContext(connection) as captured:
+            assert client.get(url).status_code == 200
+        return [len(query["sql"]) for query in captured.captured_queries]
+
+    before = sent()
+    for index in range(40):
+        factories.MatterFactory(
+            owner=None,
+            title=f"Kellegi teise eelnõu {index:02d}",
+            received_date=timezone.localdate() - datetime.timedelta(days=200),
+            source_organisations=[organisation],
+        )
+    assert sent() == before
+
+
+# ---------------------------------------------------------------------------
 # The statements the 2026-10-28 audit found sent twice (D-02, D-03, D-04)
 # ---------------------------------------------------------------------------
 #
@@ -634,3 +740,36 @@ def test_a_colleagues_desk_reads_the_workers_once(
     statements = _statements(client, department_head, url)
 
     assert _repeated(statements, 'FROM "accounts_user"', '"accounts_user"."is_staff"') == {}
+
+
+@pytest.mark.parametrize("who", ["specialist", "reader", "department_head"])
+@pytest.mark.parametrize("narrowed", [False, True])
+def test_a_large_set_asked_by_subquery_reads_the_facts_its_ids_did(
+    specialist, other_specialist, reader, department_head, organisation, monkeypatch, who, narrowed
+):
+    """Statistika's whole register, or one lawyer's part of it, both ways (2026-12-09).
+
+    Above `opinions.SCOPE_BY_ID_LIMIT` Teemad the reads ask for the reader's
+    register as a subquery and skip what the caller did not bring. With the
+    limit at zero every set goes that way; with it past the world every set is
+    named by its ids, as before. Sent, declined and deadlines must not differ.
+    """
+    viewer = {"specialist": specialist, "reader": reader, "department_head": department_head}[who]
+    _world(specialist, other_specialist, organisation)
+    known = opinions.matter_facts(viewer)
+    if narrowed:
+        known = {k: m for k, m in known.items() if m.owner_id == other_specialist.pk}
+
+    def read() -> tuple[Any, ...]:
+        return (
+            opinions.opinion_facts(viewer, known),
+            opinions.declined_facts(viewer, known),
+            opinions.matter_deadlines(viewer, known),
+        )
+
+    monkeypatch.setattr(opinions, "SCOPE_BY_ID_LIMIT", 0)
+    by_subquery = read()
+    monkeypatch.setattr(opinions, "SCOPE_BY_ID_LIMIT", 10_000)
+    by_ids = read()
+    assert by_subquery == by_ids
+    assert known and (by_ids[0] or by_ids[2])

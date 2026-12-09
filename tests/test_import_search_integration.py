@@ -12,6 +12,8 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from app.core.enums import Visibility
 from app.legacy_import.apply import apply_plan
@@ -24,6 +26,7 @@ from app.search.indexing import rebuild_all
 from app.search.models import SearchDocument
 from app.search.services import result_count, search_matters
 from tests import factories
+from tests.search_statements import reads
 from tests.synthetic_register import Row, Sheet, write_workbook
 
 pytestmark = pytest.mark.django_db
@@ -199,13 +202,12 @@ def test_a_search_is_a_bounded_number_of_queries(
         search_matters(query="Sünteetiline", user=specialist)
 
 
-def test_counting_results_is_a_bounded_number_of_queries(
-    imported, specialist, django_assert_max_num_queries
-) -> None:
+def test_counting_results_is_a_bounded_number_of_queries(imported, specialist) -> None:
     # Was 3, measured at 1. Counting results is one statement and has to stay
     # one; 2 leaves room for a second without leaving room for a per-tier query.
-    with django_assert_max_num_queries(2):
+    with CaptureQueriesContext(connection) as captured:
         result_count(query="Sünteetiline", user=specialist)
+    assert len(reads(captured)) <= 2
 
 
 def test_planning_an_import_does_not_query_once_per_row(
