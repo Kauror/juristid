@@ -15,6 +15,9 @@ basis = "deployment"
 changes = [
   "Kui teemal on Lovable'i järgi arvamus saadetud, aga dokumenti veel ei olnud, seotakse hiljem imporditud või lisatud kiri selle saatmisega: teemal on üks «Arvamus saadetud», mitte kaks eraldi sündmust. «+ Koja arvamus» vormis saab kirja ise sellise vastatud tähtajaga siduda.",
   "Arvamuste «Arhiivikirjad» näitavad Postipoisist tulnud kirjade pealkirja, kuupäeva ja saajat (enne oli «Pealkirjata kiri»), ning kirja saab otsida ka Postipoisi kirja ID järgi.",
+  # Arhiivikirja leht (KO 9.12, PR feat/archive-letter-detail). Kui see läheb välja hiljem kui 9.12, tõsta need kaks rida selle päeva kirjesse.
+  "Arhiivikirja lehel on nüüd kirja andmed eraldi ridadena: kuupäev, saaja, Postipoisi kirja ID, registreerimise kuupäev ja osakond. Kirja tekst on näha lehel (algus kohe, kogu tekst lahti klõpsates) ning «Soovitatud teemad» pakub teemasid, kuhu kiri võiks kuuluda; ühe klõpsuga saab kirja soovitatud teemaga siduda.",
+  "Sinine «Ava kiri» ja teised samasugused nupud ei muutu enam hiirega peale minnes tühjaks.",
 ]
 
 # r115 — ChatGPT ühenduse neli uut lugemistööriista (ADR 0247–0250): üldotsing, loendamine, Statistika arvud, Osakonna juhataja vaated.
