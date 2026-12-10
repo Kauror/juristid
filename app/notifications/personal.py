@@ -54,13 +54,17 @@ def own(user: Any) -> QuerySet[PersonalReminder]:
 
 
 def due_unread(user: Any, today: date) -> QuerySet[PersonalReminder]:
-    """Awaiting the person now: the day has come and they have not read it."""
-    return own(user).filter(remind_on__lte=today, read_at__isnull=True)
+    """Awaiting the person now: the day has come and they have not read it.
+
+    Only on a Teema still open: closing it ended the work the reminder was
+    about (live user test L-276). The row stays, in the history once read.
+    """
+    return own(user).filter(remind_on__lte=today, read_at__isnull=True, matter__is_open=True)
 
 
 def upcoming(user: Any, today: date) -> QuerySet[PersonalReminder]:
-    """Set for a later day, soonest first."""
-    return own(user).filter(remind_on__gt=today).order_by("remind_on", "id")
+    """Set for a later day, soonest first; on open Teemad only (L-276)."""
+    return own(user).filter(remind_on__gt=today, matter__is_open=True).order_by("remind_on", "id")
 
 
 def history(user: Any, unread: set[Any]) -> QuerySet[PersonalReminder]:

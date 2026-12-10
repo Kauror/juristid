@@ -25,9 +25,10 @@ finished one — is deliberately outside it and keeps the full `Muuda` only.
 **How.** One server-side operation for every entry point. Under the Matter's
 lock it re-reads the named action, checks it is the one the person reviewed
 (same row, still eligible, same day), computes the new day from the *stored*
-one and hands it to the canonical edit with every other value read off the
-locked row: `workspace.change_current_action` for the current step (it
-supersedes the row and carries the plan step and the restriction) and
+one — or from today when the stored day has passed (L-219) — and hands it to
+the canonical edit with every other value read off the locked row:
+`workspace.change_current_action` for the current step (it supersedes the row
+and carries the plan step and the restriction) and
 `workflow.services.change_planned_action` for a planned one. The audit trail is
 theirs: a `NEXT_ACTION_SET` naming the row it replaced, which still holds the
 old day.
@@ -44,6 +45,7 @@ from datetime import date, timedelta
 from typing import Any
 
 from django.db import transaction
+from django.utils import timezone
 
 from app.accounts.selectors import is_assignable_business_user
 from app.core.dates import add_months, format_estonian_date
@@ -70,10 +72,22 @@ SHIFT_NOT_ELIGIBLE = "Selle kirje kuupäeva siit nihutada ei saa. Kasuta «Muuda
 SHIFT_UNKNOWN = "Tundmatu nihe."
 
 
-def shifted(day: date, key: str) -> date:
+#: The same three moves for a day already past, counted from today (live user
+#: test L-219): «+1 päev» on a step eight days late left it seven days late.
+OVERDUE_LABELS = {"paev": "Homme", "nadal": "Nädala pärast", "kuu": "Kuu pärast"}
+
+
+def _base(day: date, today: date | None) -> date:
+    """A passed day moves from today; a coming one from itself."""
+    if today is not None and day < today:
+        return today
+    return day
+
+
+def shifted(day: date, key: str, today: date | None = None) -> date:
     for name, _label, move in SHIFTS:
         if name == key:
-            return move(day)
+            return move(_base(day, today))
     raise DomainError(SHIFT_UNKNOWN)
 
 
@@ -106,9 +120,16 @@ class ShiftChoice:
         return format_estonian_date(self.day)
 
 
-def choices(day: date) -> list[ShiftChoice]:
-    """The three proposals for a stored day, each computed here, never in the browser."""
-    return [ShiftChoice(key, label, move(day)) for key, label, move in SHIFTS]
+def choices(day: date, today: date | None = None) -> list[ShiftChoice]:
+    """The three proposals for a stored day, each computed here, never in the browser.
+
+    A passed day is moved from ``today`` and the labels say so («Homme»).
+    """
+    late = today is not None and day < today
+    return [
+        ShiftChoice(key, OVERDUE_LABELS[key] if late else label, move(_base(day, today)))
+        for key, label, move in SHIFTS
+    ]
 
 
 @dataclass(frozen=True)
@@ -168,7 +189,7 @@ def shift_action_date(
     if not is_shiftable(action):
         raise DomainError(SHIFT_NOT_ELIGIBLE)
     old = source_date
-    new = shifted(old, shift)
+    new = shifted(old, shift, timezone.localdate())
     if proposed_date is not None and proposed_date != new:
         raise DomainError(SHIFT_STALE)
 
