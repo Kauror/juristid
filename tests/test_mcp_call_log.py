@@ -249,3 +249,47 @@ def test_the_page_names_anonymous_calls(client):
     McpToolCall.objects.create(tool="search", anonymous=True, outcome="ok", arguments={})
     html = client.get(reverse("haldus:mcp_calls")).content.decode()
     assert "Anonüümne" in html
+
+
+@pytest.mark.django_db
+def test_callers_are_grouped_by_account_not_by_the_name_shown(client):
+    """Audit A-23: two people with one display name, a renamed person, an anonymous call and a
+    call whose account was deleted each stay their own row; the totals add up."""
+    from app.haldus.mcp_calls_views import ANONYMOUS_CALLER, UNKNOWN_CALLER, _by_user
+
+    tech, secret = technical_admin()
+    full_admin()
+    verified(client, tech, secret)
+    first = factories.UserFactory(display_name="Mari Maasikas", upn="mari.1@example.test")
+    second = factories.UserFactory(display_name="Mari Maasikas", upn="mari.2@example.test")
+    renamed = factories.UserFactory(display_name="Jüri Vana", upn="juri@example.test")
+    gone = factories.UserFactory(display_name="Lahkunu", upn="lahkunu@example.test")
+
+    def calls(user, n, **extra):
+        for _ in range(n):
+            McpToolCall.objects.create(tool="search", user=user, outcome="ok", **extra)
+
+    calls(first, 3)
+    calls(second, 2)
+    calls(renamed, 1)
+    renamed.display_name = "Jüri Uus"
+    renamed.save(update_fields=["display_name"])
+    calls(renamed, 1)
+    calls(gone, 1)
+    gone.delete()
+    calls(None, 1)  # a row recorded with no account
+    calls(None, 4, anonymous=True)
+
+    rows = dict(_by_user(McpToolCall.objects.all()))
+
+    assert rows == {
+        "Mari Maasikas (mari.1@example.test)": 3,
+        "Mari Maasikas (mari.2@example.test)": 2,
+        "Jüri Uus": 2,
+        UNKNOWN_CALLER: 2,
+        ANONYMOUS_CALLER: 4,
+    }
+    html = client.get(reverse("haldus:mcp_calls") + "?periood=all").content.decode()
+    users = html.split('id="mcpcalls-users"')[1].split("</section>")[0]
+    assert "mari.1@example.test" in users and "mari.2@example.test" in users
+    assert users.count(UNKNOWN_CALLER) == 1 and users.count(ANONYMOUS_CALLER) == 1
