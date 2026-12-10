@@ -639,3 +639,23 @@ def test_two_earlier_opinions_near_the_send_are_left_for_a_person(specialist):
     assert report.attached == 0 and len(report.left) == 1
     row.refresh_from_db()
     assert row.submission_id is None
+
+
+def test_the_answer_window_drives_both_the_choice_and_its_explanation(specialist, monkeypatch):
+    """A-22: the report said «7 päeva» whatever `ANSWER_LINK_DAYS` was."""
+    matter = _requested(specialist, _day(-4))
+    _send(matter, specialist, on=_day(-3))
+    _send(matter, specialist, on=_day(-1))
+    row = _sync_answered(matter, specialist, on=_day(-2))
+
+    monkeypatch.setattr("app.matters.response_deadlines.ANSWER_LINK_DAYS", 0)
+    narrow = postipoiss.attach_earlier(write=False)
+    assert (narrow.attached, narrow.left) == (0, [])  # neither send is the same day
+
+    monkeypatch.setattr("app.matters.response_deadlines.ANSWER_LINK_DAYS", 2)
+    wide = postipoiss.attach_earlier(write=False)
+    assert wide.attached == 0
+    assert len(wide.left) == 1
+    assert wide.left[0].endswith(": 2 arvamust 2 päeva sees")
+    row.refresh_from_db()
+    assert row.submission_id is None
