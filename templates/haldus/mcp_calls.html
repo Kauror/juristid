@@ -11,7 +11,7 @@
 {% block haldus_content %}
   <section class="panel" aria-labelledby="mcpcalls-filter">
     <h2 class="acctsection__title" id="mcpcalls-filter">Periood ja filtrid</h2>
-    <form method="get" class="inlineform">
+    <form method="get" class="filterbar">
       <label>Periood
         <select name="periood">{% for key, label in periods %}<option value="{{ key }}"{% if key == period %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
       </label>
@@ -31,6 +31,13 @@
     <p class="regwatch__meta">Siin on tööriistakutsed, mille ChatGPT (või mõni muu ühendatud AI) Juristidile tegi; inimese enda küsimust Juristid ei näe. Kutseid hoitakse {{ retention }} päeva{% if oldest %}, vanim on {{ oldest|date:"j.n.Y" }}{% endif %}; vanemad kustutatakse igaöises hoolduses.</p>
   </section>
 
+  {% if not total %}
+  {# One empty state, not six panels each saying «… pole» (audit A-31). #}
+  <section class="panel" aria-labelledby="mcpcalls-none">
+    <h2 class="acctsection__title" id="mcpcalls-none">Kutseid pole</h2>
+    <p class="regwatch__meta">{% if tool or shown %}Valitud perioodil ja filtritega ei tulnud ühtegi MCP kutset.{% else %}Valitud perioodil ei teinud ükski ühendatud AI Juristidile ühtegi kutset.{% endif %}</p>
+  </section>
+  {% else %}
   <section class="panel" aria-labelledby="mcpcalls-totals">
     <h2 class="acctsection__title" id="mcpcalls-totals">Kokku</h2>
     <dl class="detailgrid">
@@ -109,4 +116,5 @@
       </nav>
     {% else %}<p class="regwatch__meta">Valitud filtritele vastavaid kutseid pole.</p>{% endif %}
   </section>
+  {% endif %}
 {% endblock %}
