@@ -81,7 +81,8 @@ pytestmark = pytest.mark.django_db
 #: size of the department — the 36- and 72-Teema worlds cost the same.
 #: −20 since r100 (owner's decision of 2026-11-29): the pre-r97 Osakond is restored and
 #: «Selle nädala ülevaade» is not built on it any more — measured 49–51.
-OSAKOND_BUDGET = 52
+# +1 since L-158 (live user test 10.12): the shared work model reads withdrawn-answer reviews.
+OSAKOND_BUDGET = 53
 #: Minu asjad +1 since the rail's Kalender (docs/adr/0158, amendment of
 #: 2026-10-26): its commencements, read once; its work is the page's own list.
 #: +1 since docs/adr/0120's amendment of 2026-10-27: planned and estimated
@@ -115,7 +116,7 @@ OSAKOND_BUDGET = 52
 #: −30 since r100 (owner's decision of 2026-11-29, audit PERF-01): the pre-r97 Minu
 #: asjad is restored and the band — with its second department-wide read of the sent
 #: opinions inside `load_series` — is not built on it any more. Measured 54.
-MINU_ASJAD_BUDGET = 55
+MINU_ASJAD_BUDGET = 56  # L-158 +1
 #: Statistika +1 since the UX package of 2026-10-28: «Mida need arvud
 #: tähendavad» is a remembered block, and the reader's saved block states are
 #: read once per request (app/accounts/disclosures.py).
@@ -124,7 +125,7 @@ MINU_ASJAD_BUDGET = 55
 #: +6 since Seis counts sent opinions from the one reader (docs/adr/0214 §6): one
 #: read for the page's period and one for the rail's calendar year.
 #: +1 for «Monitooring» on the bar (docs/adr/0219), as Minu asjad.
-STATISTIKA_BUDGET = 40
+STATISTIKA_BUDGET = 41  # L-158 +1
 #: Teemad (the register) on the same world. Its per-row flatness is
 #: `tests/test_matter_workflow.py::test_the_register_does_not_query_per_row`;
 #: this is the page's whole count, measured at 27 after D-04 (one organisation

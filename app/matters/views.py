@@ -45,6 +45,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.functional import cached_property
+from django.utils.text import Truncator
 from django.views.decorators.http import require_GET, require_http_methods, require_safe
 
 from app.accounts.models import User
@@ -2196,7 +2197,7 @@ def matter_list(request: HttpRequest) -> HttpResponse:
     # register it bought nothing and cost every row's subqueries before the
     # page limit — and, in the production image, JIT compilation besides.
     paginator = _RegisterPaginator(distinct_if_fans_out(queryset), per_page)
-    page = paginator.get_page(params.get("leht"))
+    page = paginator.get_page(_page_number(params.get("leht")))
 
     query_without_page = params.copy()
     query_without_page.pop("leht", None)
@@ -2957,15 +2958,16 @@ def matter_create(request: HttpRequest) -> HttpResponse:
         if form.cleaned_data.get("koda_sent"):
             messages.success(
                 request,
-                f"Teema „{matter.title}” on loodud ja saadetud Koja arvamus on salvestatud.",
+                f"Teema „{Truncator(matter.title).chars(160)}” on loodud ja saadetud "
+                "Koja arvamus on salvestatud.",
             )
         elif count:
             messages.success(
                 request,
-                f"Teema „{matter.title}” on loodud koos {count} failiga.",
+                f"Teema „{Truncator(matter.title).chars(160)}” on loodud koos {count} failiga.",
             )
         else:
-            messages.success(request, f"Teema „{matter.title}” on loodud.")
+            messages.success(request, f"Teema „{Truncator(matter.title).chars(160)}” on loodud.")
         # Straight into the file: creation is the start of work, not the end.
         return redirect("matters:matter_detail", pk=matter.pk)
 
@@ -6867,6 +6869,7 @@ def _delete_context(matter: Matter, plan: Any, error: str = "") -> dict[str, Any
         "plan": plan,
         "summary": labelled,
         "sent_opinions": plan.sent_opinions,
+        "withdrawn_opinions": plan.withdrawn_opinions,
         "anchored_entries": plan.anchored_entries,
         "evidence_objects": len(plan.evidence_keys),
         "delete_error": error,
@@ -11229,3 +11232,15 @@ def add_opinion_working_documents_view(
         )
 
     return _render_overview(request, matter)
+
+
+def _page_number(raw: Any) -> Any:
+    """``?leht=0`` or a negative page is the first page, not the last (L-177).
+
+    Django's `get_page` answers any page below 1 with the last one.
+    """
+    try:
+        number = int(str(raw))
+    except (TypeError, ValueError):
+        return raw
+    return max(number, 1)

@@ -154,7 +154,7 @@ def test_one_teema_through_the_whole_round(page, base_url):
     form.locator("input[name=upload]").set_input_files([_file("int-koja-arvamus.pdf")])
     form.locator("[name=sent_on]").fill(_et(today - timedelta(days=2)))
     form.locator("[name=summary]").fill("Integratsiooni Koja arvamus.")
-    form.locator('label[for="id_koja_arvamus_vastab"]').click()
+    # Ticked when the form is drawn (L-142): the answer is the person's to untick.
     expect(form.locator("#id_koja_arvamus_vastab")).to_be_checked()
     assert _save(page, form, "/lisa/koja-arvamus/") == 200
 

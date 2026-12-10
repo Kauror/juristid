@@ -33,4 +33,7 @@ The title is not a link here: following it would leave a half-filled form.
   {% else %}
     <p class="muted relatedmaterials__nohit">Sellise pealkirja, viite või märksõnaga nähtavat teemat ei leitud.</p>
   {% endif %}
+  {% if picker_test_hits %}
+    <p class="muted relatedmaterials__nohit" data-picker-test-hits>Leiti ka {{ picker_test_hits }} {% if picker_test_hits == 1 %}testteema{% else %}testteemat{% endif %} (<span class="badge badge--test">TEST</span>): uut päris teemat testteemaga siduda ei saa.</p>
+  {% endif %}
 {% endif %}

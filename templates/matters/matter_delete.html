@@ -94,7 +94,7 @@
               <li>{{ count }} {{ label }}</li>
             {% endfor %}
             {% if sent_opinions %}
-              <li>neist {{ sent_opinions }} lõpliku failiga arvamust</li>
+              <li>neist {{ sent_opinions }} lõpliku failiga arvamust{% if withdrawn_opinions %} ({% if withdrawn_opinions == sent_opinions %}kõik{% else %}{{ withdrawn_opinions }}{% endif %} tagasi võetud või ekslikult registreeritud){% endif %}</li>
             {% endif %}
             {% if evidence_objects %}
               <li>{{ evidence_objects }} salvestatud faili</li>

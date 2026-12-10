@@ -39,7 +39,7 @@ from app.core.xlsx_safety import Column as SheetColumn
 from app.core.xlsx_safety import SheetWriter, info_sheet, new_workbook
 from app.matters import register_columns, register_selection, selectors
 from app.matters.enums import REGISTER_YEAR_ORIGINS, MatterOrigin, RecordMode
-from app.matters.models import Matter
+from app.matters.models import Matter, MatterDataClass
 
 #: Rows read and written per round. Each chunk costs the same fixed number of
 #: statements, so memory stays flat however large the register is.
@@ -117,6 +117,13 @@ def table_workbook(
     rows, keys, notice = table_selection(user, params)
     ids = list(rows.values_list("pk", flat=True))
     cells = register_columns.xlsx_cells(keys)
+    # A TEST Teema in the selection gets a marked first column, as every list
+    # marks it on screen; «Kõik andmed» leaves TEST out (live user test L-146).
+    tests = rows.filter(data_class=MatterDataClass.TEST).count() if ids else 0
+    leading: tuple[Any, ...] = ()
+    if tests:
+        cells = [register_columns.Cell("Testandmed", lambda m, f: "", 11), *cells]
+        leading = (lambda m: "TEST" if m.is_test_data else "",)
     workbook = new_workbook()
     info_sheet(
         workbook,
@@ -135,13 +142,24 @@ def table_workbook(
             "Tingimused: " + ("; ".join(conditions) if conditions else "filtreid ei ole."),
             "Veerud: " + ", ".join(column.heading for column in register_columns.columns_for(keys)),
             *([notice] if notice else []),
+            *(
+                [
+                    f"Neist {tests} on testteemad (veerus «Testandmed» TEST); päris "
+                    "aruandlusse ja statistikasse need ei lähe ning «Kõik andmed» neid ei sisalda."
+                ]
+                if tests
+                else []
+            ),
             "Kuupäev on kuupäevalahtris ainult siis, kui see on täpne päev; kuu, kvartal "
             "või aasta on kirjas sõnadega. Tühi lahter tähendab, et väärtust ei ole kirjas.",
             "Ainult teemad ja andmed, mida sul on õigus näha.",
         ],
     )
     writer = SheetWriter(workbook, "Teemad", _sheet_columns(cells))
-    _write(writer, user, ids, keys, cells, today=today)
+    if leading:
+        _write(writer, user, ids, keys, cells[1:], leading=leading, today=today)
+    else:
+        _write(writer, user, ids, keys, cells, today=today)
     return workbook, len(ids)
 
 

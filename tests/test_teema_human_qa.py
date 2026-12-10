@@ -427,7 +427,7 @@ def test_a_passed_review_is_never_worded_as_late(signed_in, specialist):
     # «N p», and nothing calls it a missed deadline (03-BACKEND §1).
     assert "Sel nädalal" in body
     assert "VAATAN ÜLE" in body
-    assert "4 p" in body
+    assert "4 p tagasi" in body
     assert "4 p üle" not in body
     assert "Üle tähtaja" not in body
     assert "workrow2--overdue" not in body

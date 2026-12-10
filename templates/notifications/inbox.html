@@ -127,7 +127,8 @@ something (`notificationsPageStale`), so the page never contradicts the panel.
     </section>
   {% endif %}
 
-  {% if shows_unowned %}
+  {# L-223 (live user test 10.12): no heading over an empty section. #}
+  {% if shows_unowned and unowned_items %}
     <section class="notifsection" id="vastutajata" aria-labelledby="notif-unowned-heading">
       <h2 class="sectionlabel" id="notif-unowned-heading">Vastutaja puudub</h2>
       {% if unowned_items %}

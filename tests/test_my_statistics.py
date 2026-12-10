@@ -513,6 +513,24 @@ def test_a_hand_over_to_me_is_an_arrival_and_a_back_fill_is_not():
     assert ms.arrivals_series(built, [], B, SINCE).cell(month(2026, 3)).value == 0
 
 
+def test_a_closed_teema_handed_over_is_not_new_work():
+    """L-226 (live user test 10.12): a bulk hand-over of closed files counted «≥ 796»."""
+    built = build(
+        [
+            row(1, A, dt.date(2026, 1, 1), is_open=False, closed=dt.date(2026, 2, 1)),
+            row(2, A, dt.date(2026, 1, 1)),
+        ],
+        [
+            handed(1, dt.date(2026, 3, 15), "Bert", "Ann"),
+            handed(2, dt.date(2026, 3, 15), "Bert", "Ann"),
+        ],
+    )
+
+    found = ms.arrivals_series(built, [], A, SINCE)
+
+    assert [r.matter_id for r in found.records] == [2]
+
+
 def test_a_teema_created_here_with_me_as_owner_is_mine_once_per_day():
     built = build(
         [row(1, A, dt.date(2026, 4, 2)), row(2, B, dt.date(2026, 4, 2))],

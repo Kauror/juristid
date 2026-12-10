@@ -44,7 +44,7 @@ nothing to hide (app/matters/department.py).
            href="?vaade={{ key }}">{{ label }}</a>
       {% endfor %}
     </nav>
-    <span class="topband__aside"><a href="{{ page.open_matters_url }}" title="Töös olevad teemad, arhiivikirjeteta">{{ page.open_matters|counted:"avatud teema,avatud teemat" }}</a>{% if page.open_test_matters %}<span class="countnote" data-counts-test>, neist {{ page.open_test_matters }} {% if page.open_test_matters == 1 %}testteema{% else %}testteemat{% endif %} (<span class="badge badge--test">TEST</span>) — päris aruandlusse ja statistikasse {% if page.open_test_matters == 1 %}see ei lähe{% else %}need ei lähe{% endif %}</span>{% endif %}</span>
+    <span class="topband__aside"><a href="{{ page.open_matters_url }}" title="Töös olevad teemad, arhiivikirjeteta">{{ page.open_matters|counted:"avatud teema,avatud teemat" }}</a>{% if page.open_test_matters %}<span class="countnote" data-counts-test>, neist {{ page.open_test_matters }} {% if page.open_test_matters == 1 %}testteema{% else %}testteemat{% endif %} (<span class="badge badge--test">TEST</span>) — selle lehe arvudes {% if page.open_test_matters == 1 %}on see{% else %}on need{% endif %} sees, päris aruandlusse ja statistikasse ei lähe</span>{% endif %}</span>
   </div>
   <h1 class="visually-hidden">Osakond</h1>
 

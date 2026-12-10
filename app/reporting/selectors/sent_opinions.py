@@ -10,7 +10,7 @@ had two answers under one label (2026: 227 and 96).
 
 What stays on `Submission` is what only a `Submission` has: its recipients, its
 kind, its file and the `/statistika/arvamused/` register with its CSV. Those
-lists say «Juristidis registreeritud arvamused» and are not this count.
+lists say «Juristides registreeritud arvamused» and are not this count.
 
 Each count links to `reporting:opinion_rows`, the list of exactly the facts it
 counted. That list narrows by period and owner only, so a figure computed

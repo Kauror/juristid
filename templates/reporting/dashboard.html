@@ -103,7 +103,8 @@ The period, the lawyer and the trend range are links: the state is the URL.
       <span class="stattile__label">Tähtajaks esitatud</span>
       <span class="stattile__value">{% if summary.on_time_share is not None %}{{ summary.on_time_share }}%{% else %}—{% endif %}</span>
       <span class="stattile__delta" title="{{ summary.on_time }}/{{ summary.with_deadline }} tähtajaga arvamusest">
-        {% if summary.on_time_share_before is not None %}enne {{ summary.on_time_share_before }}%{% else %}enne —{% endif %}
+        {# L-182 (live user test 10.12): the base is on the tile, not only on hover. #}
+        {{ summary.on_time }}/{{ summary.with_deadline }} tähtajaga · {% if summary.on_time_share_before is not None %}enne {{ summary.on_time_share_before }}%{% else %}enne —{% endif %}
       </span>
     </div>
     <div class="stattile">

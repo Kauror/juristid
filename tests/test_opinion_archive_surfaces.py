@@ -448,7 +448,7 @@ def test_the_era_note_names_the_real_coverage_rather_than_denying_measurement(
     note = result.definition.source_era_limitations_et
     assert "2011" in note
     assert "registri ajaloost" in note
-    assert "Saaja, liik ja fail on ainult Juristidis registreeritud arvamusel" in note
+    assert "Saaja, liik ja fail on ainult Juristides registreeritud arvamusel" in note
 
 
 # ---------------------------------------------------------------------------

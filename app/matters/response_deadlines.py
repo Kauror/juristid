@@ -672,6 +672,13 @@ class EndedDeadline:
     #: the person's own to stand on: the answer needs looking at again.
     needs_review: bool
     ended_at: Any
+    #: How many days after the deadline the answer went (live user test L-142):
+    #: «9 p hiljem» beside «vastatud». 0 when on time, not answered, or when the
+    #: answering opinion is not this reader's to see.
+    late_by: int = 0
+    #: The answering opinion no longer stands (withdrawn or registered in error),
+    #: whether or not the answer still needs review (L-257).
+    answer_withdrawn: bool = False
 
 
 #: How the history names an answer given without a document (FUNB-01, r104):
@@ -722,6 +729,14 @@ def ended_deadlines(matter: Matter, user: Any) -> list[EndedDeadline]:
     ended: list[EndedDeadline] = []
     for row in rows:
         withdrawn = row.submission_id is not None and row.submission_id not in standing
+        late_by = 0
+        if row.outcome == ResponseDeadlineOutcome.ANSWERED and not withdrawn:
+            shown = visible.get(row.submission_id) if row.submission_id else None
+            answered = row.answered_on or (
+                timezone.localdate(shown.sent_at) if shown is not None and shown.sent_at else None
+            )
+            if answered is not None and answered > row.deadline:
+                late_by = (answered - row.deadline).days
         ended.append(
             EndedDeadline(
                 deadline=row.deadline,
@@ -733,8 +748,14 @@ def ended_deadlines(matter: Matter, user: Any) -> list[EndedDeadline]:
                 submission=visible.get(row.submission_id) if row.submission_id else None,
                 # Told only to a reader who may see the opinion: to anybody
                 # else a withdrawal would disclose that it existed.
-                needs_review=withdrawn and not row.note and row.submission_id in visible,
+                # Not on a closed Teema: closing it ended the work (L-167).
+                needs_review=withdrawn
+                and not row.note
+                and row.submission_id in visible
+                and bool(matter.is_open),
                 ended_at=row.ended_at,
+                late_by=late_by,
+                answer_withdrawn=withdrawn and row.submission_id in visible,
             )
         )
     return ended

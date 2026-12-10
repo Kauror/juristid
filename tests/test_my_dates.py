@@ -558,3 +558,36 @@ def test_a_retired_date_page_lands_on_the_persons_own_page(client, specialist, p
     assert response.status_code == 302
     assert response["Location"] == reverse(route)
     assert client.get(response["Location"]).status_code == 200
+
+
+# ---------------------------------------------------------------------------
+# Live user test 10.12.2026 (L-224)
+# ---------------------------------------------------------------------------
+
+
+def test_an_opinion_deadline_a_step_outranks_is_still_a_date(specialist):
+    """A step dated 9.12 hid the 14.12 `Arvamuse tähtaeg` from Minu tähtajad.
+    The work lists keep ADR 0050's precedence; the dates page lists both."""
+    today = timezone.localdate()
+    matter = factories.MatterFactory(owner=specialist, response_deadline=today + dt.timedelta(5))
+    _step(matter, specialist, today - dt.timedelta(1))
+
+    page = my_dates.build_my_deadlines(specialist, _q(liik="arvamus"), DEADLINES, today)
+
+    assert [row.due for row in page.rows] == [today + dt.timedelta(5)]
+
+
+def test_the_count_cards_follow_the_kind_filter(specialist):
+    today = timezone.localdate()
+    matter = factories.MatterFactory(owner=specialist, response_deadline=today + dt.timedelta(40))
+    _step(factories.MatterFactory(owner=specialist), specialist, today - dt.timedelta(2))
+
+    everything = my_dates.build_my_deadlines(specialist, _q(), DEADLINES, today)
+    opinions = my_dates.build_my_deadlines(specialist, _q(liik="arvamus"), DEADLINES, today)
+
+    counts = {card.key: card.count for card in everything.cards}
+    assert counts[BUCKET_PAST] == 1
+    counts = {card.key: card.count for card in opinions.cards}
+    assert counts[BUCKET_PAST] == 0
+    assert sum(counts.values()) == 1
+    assert matter.response_deadline == today + dt.timedelta(40)

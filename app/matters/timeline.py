@@ -2209,15 +2209,25 @@ def submission_milestone(submission: Any, addressees: Sequence[str] = ()) -> Chr
     both would make «who did Koda actually write to» unanswerable — the
     distinction `RecipientRole` exists for.
     """
-    from app.submissions.enums import SubmissionKind
+    from app.submissions.enums import SubmissionKind, SubmissionStatus
 
     parts: list[str] = []
+    # A send stays in the history after a withdrawal (docs/adr/0092 §3), but it
+    # says so first, so it is not read as standing (live user test L-257).
+    if submission.status == SubmissionStatus.WITHDRAWN:
+        parts.append("hiljem tagasi võetud")
+    elif submission.status == SubmissionStatus.REGISTERED_IN_ERROR:
+        parts.append("registreeriti ekslikult")
     if submission.summary:
         parts.append(submission.summary)
     if submission.kind != SubmissionKind.FORMAL_OPINION:
         parts.append(str(submission.get_kind_display()))
     if addressees:
         parts.append(", ".join(addressees))
+    # Who registered it (live user test L-145, R22-01).
+    registrar = getattr(submission, "sent_by", None)
+    if registrar is not None:
+        parts.append(f"registreeris {registrar.display_name}")
     from app.submissions.enums import NOT_AN_OPINION_KINDS
 
     return ChronologyMilestone(
@@ -2541,7 +2551,7 @@ def projected_milestones(
     sent = Submission.objects.filter(matter=matter).visible_to(user).historically_sent()
     if start is not None:
         sent = sent.filter(sent_at__gte=start)
-    for submission in sent.prefetch_related(
+    for submission in sent.select_related("sent_by").prefetch_related(
         models.Prefetch(
             "recipient_rows",
             queryset=SubmissionRecipient.objects.filter(

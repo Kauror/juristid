@@ -33,7 +33,11 @@ from app.documents.uploads import UPLOAD_ACCEPT
 from app.matters.date_order import (
     CONFIRM_LABEL,
     DEADLINE_BEFORE_RECEIVED,
+    DEADLINE_TOO_FAR,
+    RECEIVED_IN_FUTURE,
     deadline_precedes_received,
+    deadline_too_far,
+    received_in_future,
 )
 from app.matters.enums import (
     ExternalPositionProvenance,
@@ -1362,6 +1366,52 @@ def organisation_alias_terms() -> dict[str, str]:
     return {key: "|".join(sorted(set(values))) for key, values in terms.items()}
 
 
+def clean_date_sanity(form: Any, cleaned: dict[str, Any], *, matter: Any = None) -> None:
+    """A received date still to come, or an opinion deadline years away: refused.
+
+    Given ``matter`` (Muuda teemat), only a value that differs from the stored
+    one is judged, so a stored oddity never blocks an unrelated correction.
+    """
+    today = timezone.localdate()
+    received = cleaned.get("received_date")
+    deadline = cleaned.get("response_deadline")
+    received_changed = matter is None or received != matter.received_date
+    deadline_changed = matter is None or deadline != matter.response_deadline
+    if received_changed and received_in_future(received, today):
+        form.add_error("received_date", RECEIVED_IN_FUTURE)
+    if deadline_changed and deadline_too_far(deadline, today):
+        form.add_error("response_deadline", DEADLINE_TOO_FAR)
+
+
+#: Characters that reorder or hide text: the bidirectional controls (U+202A–E,
+#: U+2066–9), the marks (U+200E–F, U+061C) and zero-width ones. A title holding
+#: U+202E reads backwards on every page and can disguise a file name (L-191).
+_INVISIBLE_CONTROLS = dict.fromkeys(
+    [
+        *range(0x202A, 0x202F),
+        *range(0x2066, 0x206A),
+        0x200E,
+        0x200F,
+        0x061C,
+        0x200B,
+        0x200C,
+        0x200D,
+        0x2060,
+        0xFEFF,
+    ]
+)
+
+
+def strip_invisible_controls(value: str) -> str:
+    """``value`` without direction or zero-width control characters."""
+    return value.translate(_INVISIBLE_CONTROLS)
+
+
+def clean_title_text(value: str) -> str:
+    """A title as stored: controls removed, then trimmed (L-191)."""
+    return strip_invisible_controls(value).strip()
+
+
 class MatterCreateForm(
     PolicyAreaChoicesMixin, LegalInstrumentChoicesMixin, OrganisationPickerChoicesMixin, forms.Form
 ):
@@ -1417,6 +1467,11 @@ class MatterCreateForm(
     notes = forms.CharField(
         label="Märkmed",
         required=False,
+        # Where it lands, said on the box (live user test L-010, L-131).
+        help_text=(
+            "Kui vastutaja on keegi teine, saab sellest teema märge, mida näevad vastutaja ja "
+            "kolleegid. Kui vastutaja oled sina, jääb see sinu isiklikuks märkmeks."
+        ),
         widget=forms.Textarea(
             attrs={"class": "railnote__area railnote__area--create", "rows": "3"}
         ),
@@ -1732,9 +1787,17 @@ class MatterCreateForm(
         ) and not cleaned.get("kinnita_kuupaevad"):
             self.date_order_warning = True
             self.add_error("response_deadline", DEADLINE_BEFORE_RECEIVED)
+        clean_date_sanity(self, cleaned)
 
         clean_sent_proposal(self, cleaned, initiative=initiative)
         return cleaned
+
+    def clean_title(self) -> str:
+        """Direction and zero-width controls removed (live user test L-191)."""
+        value = clean_title_text(self.cleaned_data.get("title") or "")
+        if not value:
+            raise forms.ValidationError("See lahter on nõutav.")
+        return value
 
     def clean_sent_recipient_name(self) -> str:
         """Collapse the typed name. Resolve nothing, create nothing — the
@@ -2295,10 +2358,33 @@ class MatterEditForm(
                 chosen=list(cleaned.get("legal_instruments") or []),
             )
         clean_initiative_dates(self, cleaned)
+        # The checks `Uus teema` and the header editors make, here too (live
+        # user test L-274): a future arrival, a deadline years away, and a
+        # deadline before the arrival — the last a warning confirmed once.
+        if matter is not None:
+            clean_date_sanity(self, cleaned, matter=matter)
+            moved = (cleaned.get("received_date"), cleaned.get("response_deadline")) != (
+                matter.received_date,
+                matter.response_deadline,
+            )
+            if (
+                moved
+                and deadline_precedes_received(
+                    received=cleaned.get("received_date"),
+                    deadline=cleaned.get("response_deadline"),
+                )
+                and not cleaned.get("kinnita_kuupaevad")
+            ):
+                self.date_order_warning = True
+                self.add_error("response_deadline", DEADLINE_BEFORE_RECEIVED)
         return cleaned
 
+    #: «Kuupäevad on õiged, salvesta siiski», as on `Uus teema` (docs/adr/0166 §4).
+    kinnita_kuupaevad = forms.BooleanField(label=CONFIRM_LABEL, required=False)
+    date_order_warning = False
+
     def clean_title(self) -> str:
-        value = (self.cleaned_data.get("title") or "").strip()
+        value = clean_title_text(self.cleaned_data.get("title") or "")
         if not value:
             raise forms.ValidationError("Teemal peab olema pealkiri.")
         return value
@@ -3944,6 +4030,11 @@ class IncomingIntakeForm(OrganisationPickerChoicesMixin, forms.Form):
             }
         ),
     )
+
+    def clean_title(self) -> str:
+        """Direction and zero-width controls removed (live user test L-191)."""
+        return clean_title_text(self.cleaned_data.get("title") or "")
+
     brief_summary = forms.CharField(
         label="Lühikokkuvõte",
         required=False,

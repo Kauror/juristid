@@ -101,7 +101,7 @@ rather than read.
   </div>
 
   <h1 class="matterhead__title">
-    {{ matter.title }}
+    <span class="matterhead__titletext" title="{{ matter.title }}">{{ matter.title }}</span>
     {% comment %}
       Hetkeseis, beside the title rather than up in the crumb row.
 
@@ -631,7 +631,7 @@ rather than read.
         {% if last %}
           <span class="metaline__item">
             <span class="metaline__label">Arvamuse tähtaeg</span>
-            <span class="metaline__value metaline__value--settled">{{ last.display }} · {% if last.needs_review %}vajab ülevaatamist{% else %}{{ last.outcome_label|lower }}{% endif %}</span>
+            <span class="metaline__value metaline__value--settled">{{ last.display }} · {% if last.needs_review %}vajab ülevaatamist{% else %}{{ last.outcome_label|lower }}{% if last.late_by %} · {{ last.late_by }} p hiljem{% endif %}{% endif %}</span>
           </span>
         {% endif %}
       {% endwith %}

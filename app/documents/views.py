@@ -221,10 +221,17 @@ def upload_evidence(request: HttpRequest, matter_id: Any) -> HttpResponse:
             # here on the page that already lists the first one.
             once_token=once_token,
         )
-        messages.success(request, "Tõend on salvestatud.")
+        # «Dokument», not «Tõend»: most uploads here are plain documents (L-164).
+        messages.success(request, "Dokument on salvestatud.")
         twin = same_file_on_matter(saved, reader=request.user)
         if twin is not None:
             messages.warning(request, same_file_notice(twin))
+        elif (namesake := same_name_on_matter(saved, reader=request.user)) is not None:
+            messages.warning(
+                request,
+                f"Sellel teemal on juba sama nimega dokument: «{namesake.title}». "
+                "Kui see on uus versioon, lisa see olemasoleva dokumendi juurde.",
+            )
     except DocumentFormAlreadySaved as replay:
         messages.info(request, str(replay))
     except DomainError as error:
@@ -269,6 +276,17 @@ def same_file_on_matter(document: Document, *, reader: Any) -> Document | None:
         .exclude(pk=document.pk)
         .order_by("created_at")
         .distinct()
+        .first()
+    )
+
+
+def same_name_on_matter(document: Document, *, reader: Any) -> Document | None:
+    """Another visible document on the Teema with the same title (L-271)."""
+    return (
+        Document.objects.visible_to(reader)
+        .filter(matter_id=document.matter_id, title__iexact=document.title)
+        .exclude(pk=document.pk)
+        .order_by("created_at")
         .first()
     )
 
