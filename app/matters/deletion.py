@@ -230,6 +230,10 @@ class DeletionPlan:
     #: loud on the confirmation, because they are the records whose final
     #: evidence is otherwise immutable (docs/adr/0165 §3).
     sent_opinions: int = 0
+    #: Of those, how many no longer stand (withdrawn or registered in error):
+    #: the confirmation says so, so a withdrawn letter is not read as a live
+    #: opinion being deleted (live user test L-170). Not part of the digest.
+    withdrawn_opinions: int = 0
     #: Corrected entries that stay as scrubbed, removed anchors under the
     #: tombstone, because their revisions are append-only (`ENTRY_ANCHOR_BODY`).
     anchored_entries: int = 0
@@ -781,6 +785,7 @@ def plan_matter_deletion(
         derivative_keys=derivative_keys,
         blockers=tuple(sorted(blockers)),
         sent_opinions=_sent_opinions(owned),
+        withdrawn_opinions=_sent_opinions(owned, standing=False),
         anchored_entries=len(_anchored_entry_ids(owned)),
         digest=_plan_digest(matter, owned, evidence_keys),
     )
@@ -824,7 +829,7 @@ def _scrub_entry_anchors(ids: Iterable[Any], when: Any, actor: Any) -> None:
         )
 
 
-def _sent_opinions(owned: _Owned) -> int:
+def _sent_opinions(owned: _Owned, *, standing: bool | None = None) -> int:
     """How many of the owned opinions carry final evidence — a recorded send.
 
     Withdrawn and superseded opinions were sent too, and their evidence goes
@@ -833,18 +838,22 @@ def _sent_opinions(owned: _Owned) -> int:
     counts here as well, which is why the dialog says «lõpliku failiga
     arvamust» rather than «välja saadetud» (TQ-A-09): that letter never went.
     The number and the audit row's ``sent_opinions`` key are unchanged.
+
+    ``standing=False`` counts only those withdrawn or registered in error.
     """
     from app.submissions.enums import SubmissionStatus
     from app.submissions.models import Submission
 
     ids = sorted(owned.ids.get(Submission._meta.label, set()), key=str)
+    gone = (SubmissionStatus.WITHDRAWN, SubmissionStatus.REGISTERED_IN_ERROR)
     sent = 0
     for chunk in _chunked(ids):
-        sent += (
-            Submission._base_manager.filter(pk__in=chunk, sent_at__isnull=False)
-            .exclude(status=SubmissionStatus.DRAFT)
-            .count()
+        rows = Submission._base_manager.filter(pk__in=chunk, sent_at__isnull=False).exclude(
+            status=SubmissionStatus.DRAFT
         )
+        if standing is False:
+            rows = rows.filter(status__in=gone)
+        sent += rows.count()
     return sent
 
 

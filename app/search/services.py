@@ -1438,7 +1438,19 @@ def _source_title(document: SearchDocument) -> str:
     Read from the projection row, which the reader was just authorized to see —
     the same row, and the same visibility, as the excerpt beside it.
     """
-    return document.title if document.source_kind in _OWN_TITLE_KINDS else ""
+    if document.source_kind not in _OWN_TITLE_KINDS:
+        return ""
+    # A withdrawn or voided opinion stays findable — the letter went, or the
+    # record exists — but says so, not as a standing «Arvamus» (L-155, L-039).
+    submission = document.submission if document.submission_id else None
+    if submission is not None:
+        from app.submissions.enums import SubmissionStatus
+
+        if submission.status == SubmissionStatus.WITHDRAWN:
+            return f"{document.title} · tagasi võetud"
+        if submission.status == SubmissionStatus.REGISTERED_IN_ERROR:
+            return f"{document.title} · registreeriti ekslikult"
+    return str(document.title)
 
 
 class TsQueryOr(Func):

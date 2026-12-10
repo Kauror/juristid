@@ -6867,6 +6867,7 @@ def _delete_context(matter: Matter, plan: Any, error: str = "") -> dict[str, Any
         "plan": plan,
         "summary": labelled,
         "sent_opinions": plan.sent_opinions,
+        "withdrawn_opinions": plan.withdrawn_opinions,
         "anchored_entries": plan.anchored_entries,
         "evidence_objects": len(plan.evidence_keys),
         "delete_error": error,
