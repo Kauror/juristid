@@ -133,6 +133,16 @@ MCP_ALLOWED = frozenset(
         "MCP_READ_CALLS_PER_DAY",
         # ADR 0251: department-level reads for every connection (testing phase).
         "MCP_OPEN_READ",
+        # ADR 0253: the read-only endpoint without sign-in, served by this
+        # process (the tunnel client only knows the path). Off unless enabled.
+        "MCP_ANON_ENABLED",
+        "MCP_ANON_PATH_SECRET",
+        "MCP_ANON_USER_UPN",
+        "MCP_ANON_TRUSTED_PROXY_CIDRS",
+        "MCP_ANON_ALLOWED_CIDRS",
+        "MCP_ANON_CALLS_PER_10M",
+        "MCP_ANON_CALLS_PER_DAY",
+        "MCP_ANON_IP_REQUESTS_PER_10M",
         # ADR 0189: the write tools forward to the gateway. The URL is set by
         # compose.yml; the switch and the key are in juristid-mcp.env. The
         # writer's database credentials are not (juristid.E058).
