@@ -1014,7 +1014,6 @@ def my_statistics(
     selected = selected if selected in FIGURES else DEFAULT_FIGURE
     counted, compared = period.counted, period.comparison
     first = min(period.start, compared.start)
-    timezone.make_aware(datetime(first.year, first.month, first.day))
 
     data = load_series(person, today, first, period.until)
     recording, reliable, ownership, series = (
