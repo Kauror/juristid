@@ -60,7 +60,7 @@ def test_the_wording_names_the_population_the_authorization_actually_uses():
     assert ROLES_WITH_BUSINESS_READ == frozenset(
         {UserRole.SPECIALIST.value, UserRole.DEPARTMENT_HEAD.value, UserRole.READER.value}
     )
-    assert "kõik Juristidi lugemisõigusega kasutajad" in RESTRICTED_VISIBILITY_HELP
+    assert "kõik rakenduse lugemisõigusega kasutajad" in RESTRICTED_VISIBILITY_HELP
     # `Piiratud` is a label, and the sentence says so …
     assert "mitte ligipääsupiirang" in RESTRICTED_VISIBILITY_HELP
     # … and never the claim that put the pilot wrong.

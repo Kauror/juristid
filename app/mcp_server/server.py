@@ -155,12 +155,20 @@ def read_labelled(spec: ToolSpec, readers: Any, user: Any, arguments: Mapping[st
     """The reader's answer with every record it names labelled for sensitivity (audit A-27).
 
     Here, before the projection, so a label reaches the wire whatever the tool: `search` keeps the
-    mark in its title, `fetch` the fields in its metadata (`app.mcp_server.sensitivity`). Readers
-    without a labeller (the test fakes) answer unlabelled.
+    mark in its title, `fetch` the fields in its metadata (`app.mcp_server.sensitivity`).
+
+    A readers module without a labeller is refused, not answered unlabelled: an answer that could
+    carry restricted records must never leave without its marks because an import went missing.
+    Only a stand-in that says so (`ANSWERS_UNLABELLED = True`, the transport's test fakes) is
+    answered as it is.
     """
     answer = spec.read(readers, user, arguments)
     labeller = getattr(readers, "label_answer", None)
-    return labeller(answer) if labeller is not None else answer
+    if labeller is not None:
+        return labeller(answer)
+    if getattr(readers, "ANSWERS_UNLABELLED", False) is True:
+        return answer
+    raise RuntimeError(f"{spec.name}: the readers module has no sensitivity labeller")
 
 
 def _length_of(*keys: str) -> Callable[[dict[str, Any]], int | None]:

@@ -45,7 +45,7 @@ from __future__ import annotations
 #: Nothing about how any of it is enforced.
 RESTRICTED_VISIBILITY_HELP = (
     "Piiratud on tundliku sisu märge, mitte ligipääsupiirang: teemat ja selle "
-    "sissekandeid, arvamusi ja tõendeid saavad lugeda kõik Juristidi "
-    "lugemisõigusega kasutajad ja koja ChatGPT tööruumi kasutajad Juristidi "
+    "sissekandeid, arvamusi ja tõendeid saavad lugeda kõik rakenduse "
+    "lugemisõigusega kasutajad ja koja ChatGPT tööruumi kasutajad rakenduse "
     "ühenduse kaudu. ChatGPT-sse jõuab see piiratuks märgituna."
 )

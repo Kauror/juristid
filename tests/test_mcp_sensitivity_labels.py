@@ -14,7 +14,9 @@ Held here:
 * labelling adds fields and a title mark only: the same records, in the same order, before and
   after;
 * labelling reads one statement per record family, not one per row;
-* a reader without a labeller (the transport's test fakes) is answered unlabelled.
+* only a stand-in that says so (the transport's test fakes) is answered unlabelled; a readers
+  module that lost its labeller is refused, and the call answers an error;
+* through the real `server.call_tool` and `anonymous.call_tool`, the marks are on the wire.
 """
 
 from __future__ import annotations
@@ -184,8 +186,10 @@ def test_labelling_reads_per_family_not_per_row(world, django_assert_max_num_que
         sensitivity.label_answer(answer)
 
 
-def test_a_reader_without_a_labeller_is_answered_as_it_is(world):
+def test_a_stand_in_that_says_so_is_answered_as_it_is(world):
     class Bare:
+        ANSWERS_UNLABELLED = True
+
         @staticmethod
         def matter_snapshot(user: Any, matter: str) -> dict[str, Any]:
             return {"id": f"matter:{world['restricted'].pk}", "title": "x"}
@@ -194,3 +198,95 @@ def test_a_reader_without_a_labeller_is_answered_as_it_is(world):
     answer = server.read_labelled(spec, Bare, world["user"], {"matter": "x"})
 
     assert answer == {"id": f"matter:{world['restricted'].pk}", "title": "x"}
+
+
+def test_a_readers_module_without_a_labeller_is_refused(world):
+    class Unlabelled:
+        @staticmethod
+        def matter_snapshot(user: Any, matter: str) -> dict[str, Any]:
+            return {"id": f"matter:{world['restricted'].pk}", "title": "x"}
+
+    spec = next(spec for spec in server.tool_specs() if spec.name == "get_matter")
+    with pytest.raises(RuntimeError, match="no sensitivity labeller"):
+        server.read_labelled(spec, Unlabelled, world["user"], {"matter": "x"})
+
+
+# -- through the real call paths ---------------------------------------------------------------
+#
+# The two `call_tool`s are what ChatGPT reaches; the tests above call `read_labelled` themselves,
+# so on their own they would stay green if a call site went back to `spec.read`. These run the
+# real coroutine with the real readers module. Only what decides *who* reads is pinned (the
+# verified access, the anonymous account and budgets) and the runtime runs the read inline, in
+# this thread and context, so the test's own transaction holds the world.
+
+
+class _InlineRuntime:
+    class read_budget:
+        @staticmethod
+        def admit(key: Any) -> None:
+            return None
+
+    async def run(self, function: Any) -> Any:
+        return function()
+
+
+def _call(call_tool: Any, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    """Drive the coroutine by hand: with the inline runtime it never suspends, and without an
+    event loop the read keeps this test's database connection (and its transaction)."""
+    spec = next(spec for spec in server.tool_specs() if spec.name == name)
+    coroutine = call_tool(spec, _InlineRuntime(), None, arguments)
+    try:
+        coroutine.send(None)
+    except StopIteration as finished:
+        result = finished.value
+    else:  # pragma: no cover - only if a real await crept into the path
+        coroutine.close()
+        raise AssertionError(f"{name}: call_tool suspended")
+    assert result.is_error is not True, result.content
+    return result.structured_content
+
+
+@pytest.fixture
+def signed_in(world, monkeypatch):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(server, "verified_access", lambda request: SimpleNamespace(user_id="test"))
+    monkeypatch.setattr(server, "budget_key", lambda access: "test")
+    monkeypatch.setattr(
+        server,
+        "verification_module",
+        lambda: SimpleNamespace(reader_for=lambda access: world["user"]),
+    )
+    return lambda name, arguments: _call(server.call_tool, name, arguments)
+
+
+@pytest.fixture
+def anonymous_caller(world, monkeypatch, settings):
+    from types import SimpleNamespace
+
+    from app.mcp_server import anonymous
+
+    settings.MCP_ANON_ENABLED = True
+    open_budget = SimpleNamespace(admit=lambda key: None)
+    monkeypatch.setattr(anonymous, "_current_budgets", SimpleNamespace(overall=open_budget))
+    monkeypatch.setattr(anonymous, "reading_account", lambda: world["user"])
+    return lambda name, arguments: _call(anonymous.call_tool, name, arguments)
+
+
+@pytest.mark.parametrize("caller", ["signed_in", "anonymous_caller"])
+def test_the_real_call_paths_put_the_marks_on_the_wire(world, caller, request):
+    call = request.getfixturevalue(caller)
+
+    found = call("search", {"query": WORD})
+    titles = {row["id"]: row["title"] for row in found["results"]}
+    assert titles[_sid("entry", world["secret"])].startswith("[Piiratud] ")
+    assert titles[_sid("entry", world["inside"])].startswith("[Piiratud] ")
+    assert not titles[_sid("entry", world["plain"])].startswith("[Piiratud]")
+
+    fetched = call("fetch", {"id": _sid("entry", world["secret"])})
+    assert fetched["title"].startswith("[Piiratud] ")
+    assert fetched["metadata"]["sensitivity"] == "RESTRICTED"
+    assert fetched["metadata"]["sensitivity_label"] == "Piiratud"
+    assert call("fetch", {"id": _sid("entry", world["plain"])})["metadata"]["sensitivity"] == (
+        "NORMAL"
+    )
