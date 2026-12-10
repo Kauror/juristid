@@ -4122,10 +4122,19 @@ a.metric__value:hover {
 
 .chart__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--spacing-3);
   margin-bottom: var(--spacing-1);
+}
+
+/* A-13: a metric's key («reporting.…_…») has no space to break at, so on a
+   phone it pushed Definitsioonid 47 px past the screen. It may break anywhere. */
+.chart__head code,
+.notyet code {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .chart__title {
