@@ -151,6 +151,18 @@ class ToolSpec:
     count: Callable[[dict[str, Any]], int | None] = lambda answer: None
 
 
+def read_labelled(spec: ToolSpec, readers: Any, user: Any, arguments: Mapping[str, Any]) -> Any:
+    """The reader's answer with every record it names labelled for sensitivity (audit A-27).
+
+    Here, before the projection, so a label reaches the wire whatever the tool: `search` keeps the
+    mark in its title, `fetch` the fields in its metadata (`app.mcp_server.sensitivity`). Readers
+    without a labeller (the test fakes) answer unlabelled.
+    """
+    answer = spec.read(readers, user, arguments)
+    labeller = getattr(readers, "label_answer", None)
+    return labeller(answer) if labeller is not None else answer
+
+
 def _length_of(*keys: str) -> Callable[[dict[str, Any]], int | None]:
     """The summed length of the named lists in an answer."""
 
@@ -1058,7 +1070,7 @@ async def call_tool(
             user = verification.reader_for(access)
             if user is None:
                 raise _NoReader()
-            return spec.read(readers, user, arguments)
+            return read_labelled(spec, readers, user, arguments)
 
         try:
             answer = await runtime.run(read_as_the_reader)

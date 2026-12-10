@@ -60,15 +60,20 @@ def test_the_wording_names_the_population_the_authorization_actually_uses():
     assert ROLES_WITH_BUSINESS_READ == frozenset(
         {UserRole.SPECIALIST.value, UserRole.DEPARTMENT_HEAD.value, UserRole.READER.value}
     )
-    assert "kõik rakenduse kasutajad" in RESTRICTED_VISIBILITY_HELP
+    assert "kõik Juristidi lugemisõigusega kasutajad" in RESTRICTED_VISIBILITY_HELP
     # `Piiratud` is a label, and the sentence says so …
     assert "mitte ligipääsupiirang" in RESTRICTED_VISIBILITY_HELP
     # … and never the claim that put the pilot wrong.
     assert "ainult" not in RESTRICTED_VISIBILITY_HELP
 
 
-def test_the_wording_still_says_where_the_boundary_is():
-    assert "Väljapoole rakendust" in RESTRICTED_VISIBILITY_HELP
+def test_the_wording_names_the_chatgpt_workspace_and_promises_no_outside_boundary():
+    """Owner decision 10.12.2026 (audit A-27): restricted content reaches the Koda ChatGPT
+    workspace through the connector, so the help says so and no longer promises that nothing
+    leaves the application."""
+    assert "koja ChatGPT tööruumi kasutajad" in RESTRICTED_VISIBILITY_HELP
+    assert "piiratuks märgituna" in RESTRICTED_VISIBILITY_HELP
+    assert "Väljapoole rakendust" not in RESTRICTED_VISIBILITY_HELP
 
 
 @pytest.mark.parametrize(
