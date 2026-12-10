@@ -259,6 +259,94 @@ consequences and reversibility.
 | [0250](0250-get-department-serves-the-heads-osakond-sections.md) | `get_department` serves the department head's Osakond sections (Meeskond and Tehtud from the page's own builder, behind `department.view_management`, never a ranking; read-only; no migration) | Proposed |
 | [0251](0251-every-mcp-connection-reads-department-level-while-we-test.md) | Every MCP connection gets the department-level reads while we test: `MCP_OPEN_READ` opens `get_department`, department-wide activity (with an actor filter) and the Monitooring candidates to every reader; writes untouched, default off |
 
+## Status register (audit A-10, 10.12.2026)
+
+The status column above is the **decision** as each record states it, and it is left exactly as written:
+a record's dated status and amendments are its history. Three different facts used to be read from that
+one word, so they are kept apart here:
+
+- **Decision** — `Proposed` (written, the owner has not said «accepted»), `Accepted` (the owner accepted
+  it, or a later amendment records that), `Superseded` (replaced; the record names by what). An
+  `Implemented…` or `Amended…` status line says something about the code or a later change, not about the
+  decision: it reads as *Proposed* until the owner accepts it. New records use only the three words.
+- **Implemented** — the code is on `main`: the pull request that merged the record (it lands with its code).
+- **In production** — that merge is an ancestor of the deployed release (r123, `9fcf9193`, deployed
+  9.12.2026). A record that depends on a switch is *in production* but **active** only when the switch is
+  on; the switch is named, and its value on the host is not read here (the release records say which are
+  on).
+
+Merging and deploying is not by itself acceptance, so nothing below was changed to `Accepted` in bulk.
+Every record not `Accepted` or `Superseded` on 10.12.2026, with the evidence:
+
+| ADR | Decision as written | Implemented (merged in) | In production (r123) | Active only with |
+| --- | --- | --- | --- | --- |
+| ADR [0008](0008-production-deployment-candidate.md) | Proposed, deliberately reversible | #51 | yes | — |
+| ADR [0042](0042-department-wide-lawyer-access.md) | no status line (older record) | #83 | yes | — |
+| ADR [0077](0077-a-personal-note-autosave-cannot-overwrite-a-newer-one.md) | no status line (older record) | #200 | yes | — |
+| ADR [0078](0078-lisa-teemale-is-a-stable-choice-bar-and-kaasamine-asks-for-its-dates.md) | no status line (older record) | #207 | yes | — |
+| ADR [0081](0081-kodulehe-ulevaade-is-a-dedicated-matter-activity.md) | no status line (older record) | #217 | yes | — |
+| ADR [0084](0084-a-valine-seisukoht-is-a-dedicated-matter-activity.md) | no status line (older record) | #221 | yes | — |
+| ADR [0171](0171-the-browser-layer-is-one-delegated-script-and-a-feature-that-fails-to-start-stops-only-itself.md) | proposed — the start-up isolation | #487 | yes | — |
+| ADR [0173](0173-the-evidence-pilot-imports-reconstructed-history-from-a-reviewed-package.md) | proposed | #501 | yes | `JURISTID_EVIDENCE_PILOT` (one run) |
+| ADR [0174](0174-an-official-no-comments-answer-is-a-send-not-an-opinion.md) | Proposed | #503 | yes | — |
+| ADR [0175](0175-archive-statistics-follow-the-archive-reader-rule-and-import-summaries-are-allowlisted.md) | Proposed | #514 | yes | — |
+| ADR [0176](0176-document-extraction-charges-the-walk-not-only-the-output.md) | Proposed | #514 | yes | — |
+| ADR [0177](0177-intake-staging-is-bounded-and-swept-on-a-timer.md) | Proposed | #514 | yes | — |
+| ADR [0178](0178-historical-source-readers-stay-inside-their-corpus-and-within-budget.md) | Proposed | #514 | yes | — |
+| ADR [0179](0179-third-party-code-is-pinned-by-content-and-the-database-gets-only-its-own-variables.md) | proposed | #514 | yes | — |
+| ADR [0180](0180-audit-rows-record-how-their-actor-arrived.md) | Proposed | #514 | yes | — |
+| ADR [0181](0181-one-internal-read-policy-for-all-business-content.md) | Proposed | #519 | yes | — |
+| ADR [0182](0182-uploads-are-bounded-at-the-request-and-parsers-before-they-allocate.md) | Proposed | #519 | yes | — |
+| ADR [0183](0183-credential-changes-end-the-sessions-they-opened.md) | Proposed | #519 | yes | — |
+| ADR [0184](0184-import-approvals-bind-bytes-and-decisions-and-historical-inputs-are-bounded.md) | Proposed | #519 | yes | — |
+| ADR [0185](0185-a-read-only-mcp-server-for-ai-clients.md) | Proposed | #521 | yes | `MCP_ENABLED` |
+| ADR [0186](0186-privileged-administrator-sessions-under-the-shared-gate.md) | Proposed | #522 | yes | — |
+| ADR [0187](0187-reference-data-is-managed-in-haldus-behind-reference-manage.md) | Proposed | #522 | yes | — |
+| ADR [0188](0188-a-recorded-commencement-date-asks-its-vastutaja-to-check-it.md) | Proposed | #522 | yes | — |
+| ADR [0189](0189-mcp-writes-are-prepared-approved-in-juristid-and-committed-by-a-separate-gateway.md) | Proposed | #523 | yes | `MCP_WRITES_ENABLED` |
+| ADR [0190](0190-back-to-results-a-row-link-and-the-saved-row.md) | Proposed | #546 | yes | — |
+| ADR [0191](0191-the-lovable-pilot-adds-reviewed-current-teemad-beside-existing-ones.md) | proposed | #557 | yes | `JURISTID_LOVABLE_PILOT` (one run) |
+| ADR [0192](0192-the-lovable-pilot-teemad-follow-lovable-nightly-one-way.md) | Proposed | #559 | yes | `JURISTID_LOVABLE_SYNC` |
+| ADR [0193](0193-ci-runs-fast-for-drafts-and-full-for-merge-readiness.md) | Proposed | #561 | yes | — |
+| ADR [0194](0194-informational-blocks-remember-their-reader.md) | Proposed | #563 | yes | — |
+| ADR [0195](0195-a-review-that-has-come-round-is-this-weeks-work.md) | Proposed | #564 | yes | — |
+| ADR [0196](0196-scheduled-operations-share-the-host-lock-and-checks-become-notifications.md) | Proposed | #565 | yes | — |
+| ADR [0197](0197-a-date-on-a-weekend-or-public-holiday-is-pointed-out-never-refused.md) | Proposed | #573 | yes | — |
+| ADR [0198](0198-personal-deadline-notifications-and-one-inbox.md) | Proposed | #575 | yes | per person (notification settings) |
+| ADR [0199](0199-the-majanduspoliitika-report-is-composed-from-recorded-events.md) | Proposed | #585 | yes | — |
+| ADR [0200](0200-teemad-selection-columns-and-excel-exports.md) | Proposed | #585 | yes | — |
+| ADR [0201](0201-lovable-is-observed-wider-than-the-pilot-read-only.md) | Proposed | #586 | yes | `JURISTID_LOVABLE_AUDIT` |
+| ADR [0202](0202-the-lovable-operational-register-is-rebuilt-from-one-snapshot-in-place.md) | Proposed | #589 | yes | — |
+| ADR [0203](0203-lovable-is-the-whole-register-source-authoritative-replacement.md) | Proposed | #591 | yes | — |
+| ADR [0218](0218-new-drafts-in-the-registers-are-proposed-to-the-department-head-as-new-teemad.md) | proposed | #665 | yes | `JURISTID_REGISTER_SWEEP`, `…_SWEEP_AI` |
+| ADR [0219](0219-monitooring-gathers-new-drafts-the-government-agenda-and-the-registers-list.md) | proposed | #667 | yes | `JURISTID_REGISTER_SWEEP_AI` |
+| ADR [0230](0230-untrusted-files-are-parsed-in-a-no-network-no-secret-container.md) | Implemented in the r96 candidate | #737 | yes | — |
+| ADR [0231](0231-every-nightly-call-and-step-has-a-deadline-and-the-cycle-lock-outlives-the-work.md) | Implemented in the r96 candidate | #737 | yes | — |
+| ADR [0232](0232-credential-links-rotate-the-session-access-reuses-only-its-own-sessions-and-backups-are-written-private.md) | Implemented in the r96 candidate | #737 | yes | — |
+| ADR [0233](0233-a-multipart-body-is-parsed-only-for-a-signed-in-session.md) | Implemented in the r96 candidate | #737 | yes | — |
+| ADR [0234](0234-mcp-changes-are-approved-and-saved-on-juristids-own-page-and-the-gateway-is-budgeted.md) | Implemented | #737 | yes | — |
+| ADR [0235](0235-the-week-overview-counts-recorded-outcomes-and-a-postponement-is-not-a-completion.md) | Implemented in the r97 candidate | #740 | yes | — |
+| ADR [0236](0236-model-requests-are-recorded-as-operational-metadata-and-priced-from-a-dated-catalogue.md) | Implemented in the r98 candidate | #741 | yes | `JURISTID_AI_*` |
+| ADR [0237](0237-the-nightly-cycle-leaves-a-durable-record-per-step-and-every-source-says-how-fresh-it-is-by-its-own-rule.md) | Implemented in the r98 candidate | #741 | yes | — |
+| ADR [0238](0238-lovable-parity-is-checked-by-the-independent-oracle-over-the-stored-reading-and-never-writes.md) | Implemented | #741 | yes | — |
+| ADR [0239](0239-document-processing-and-onenote-coverage-are-shown-as-separate-states-with-their-limits.md) | Implemented | #741 | yes | — |
+| ADR [0240](0240-backup-assurance-keeps-integrity-confidentiality-recoverability-and-off-host-apart-and-the-off-host-options-are-compared.md) | Proposed for the owner's decisions bel | #741 | yes | `JURISTID_BACKUP_REQUIRE_PRIVATE` |
+| ADR [0241](0241-while-lovable-numbers-the-teemad-a-new-teema-is-created-in-lovable.md) | Amended by the owner on 2026-11-30 — t | #744 | yes | `JURISTID_NATIVE_CREATION_WHILE_LOVABLE_IS_SOURCE` |
+| ADR [0242](0242-updates-are-watched-weekly-and-reported-never-applied.md) | Proposed | #793 | yes | `MONITOR_UPDATE_WATCH_URL` (host monitor) |
+| ADR [0243](0243-the-mcp-read-set-grows-by-five-questions-the-set-could-not-answer.md) | Proposed | #803 | yes | — |
+| ADR [0244](0244-the-nightly-register-watch-adds-menetluse-links-on-an-exact-tahis-match.md) | Proposed | #811 | yes | `JURISTID_REGISTER_AUTO_LINKS` |
+| ADR [0245](0245-get-recent-activity-reads-the-recent-activity-page.md) | Proposed | #811 | yes | — |
+| ADR [0247](0247-search-everything-is-the-default-search-for-an-open-question.md) | Proposed | #819 | yes | — |
+| ADR [0248](0248-query-data-is-a-catalogue-of-counts-not-a-query-language.md) | Proposed | #819 | yes | — |
+| ADR [0249](0249-get-metric-serves-statistikas-own-figures-by-key.md) | Proposed | #819 | yes | — |
+| ADR [0250](0250-get-department-serves-the-heads-osakond-sections.md) | Proposed | #819 | yes | — |
+| ADR [0251](0251-every-mcp-connection-reads-department-level-while-we-test.md) | Proposed | #821 | yes | `MCP_OPEN_READ` |
+| ADR [0252](0252-mcp-call-log.md) | Proposed | #823 | yes | — |
+| ADR [0253](0253-read-only-mcp-endpoint-without-sign-in.md) | Proposed | #824 | yes | `MCP_ANON_ENABLED` |
+
+Owner decisions this register asks for, none taken here: accept (or not) each `Proposed` record that is in
+production; and for the five records with no status line, add one when the record is next amended.
+
 **Numbers with no record on this branch.** `tests/test_architecture_decisions.py`
 requires every gap in the numbering to be named here:
 
