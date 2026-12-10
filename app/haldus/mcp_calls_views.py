@@ -138,17 +138,7 @@ def mcp_calls(request: HttpRequest) -> HttpResponse:
         )
         .order_by("-n")
     )
-    by_user = [
-        (
-            "Anonüümne (ilma sisselogimiseta)"
-            if row["anonymous"]
-            else row["user__display_name"] or "(tundmatu)",
-            row["n"],
-        )
-        for row in calls.values("user__display_name", "anonymous")
-        .annotate(n=Count("pk"))
-        .order_by("-n")[:30]
-    ]
+    by_user = _by_user(calls)
     searches: Counter[str] = Counter()
     for (arguments,) in calls.filter(
         tool__in=("search_everything", "query_data", "get_metric")
@@ -201,6 +191,46 @@ def mcp_calls(request: HttpRequest) -> HttpResponse:
             .first(),
         ),
     )
+
+
+ANONYMOUS_CALLER = "Anonüümne (ilma sisselogimiseta)"
+UNKNOWN_CALLER = "Tundmatu või kustutatud kasutaja"
+
+
+def _by_user(calls: Any) -> list[tuple[str, int]]:
+    """Calls per caller, grouped by the user's id and never by the name shown (audit A-23).
+
+    Two people may share a display name, and a renamed person is still one person, so the group
+    is the account and the name is only its label. Where two shown rows would read the same, the
+    sign-in name (UPN) tells them apart. Anonymous calls and calls whose account is gone (or was
+    never known) are their own rows, never folded into a person or into each other.
+    """
+    rows = list(
+        calls.values("user", "user__display_name", "user__upn", "anonymous")
+        .annotate(n=Count("pk"))
+        .order_by("-n", "user")[:30]
+    )
+
+    def name(row: dict[str, Any]) -> str:
+        if row["anonymous"]:
+            return ANONYMOUS_CALLER
+        if row["user"] is None:
+            return UNKNOWN_CALLER
+        return row["user__display_name"] or row["user__upn"] or UNKNOWN_CALLER
+
+    shown = Counter(name(row) for row in rows if row["user"] is not None and not row["anonymous"])
+    out: list[tuple[str, int]] = []
+    for row in rows:
+        label = name(row)
+        if (
+            row["user"] is not None
+            and not row["anonymous"]
+            and shown[label] > 1
+            and row["user__upn"]
+        ):
+            label = f"{label} ({row['user__upn']})"
+        out.append((label, row["n"]))
+    return out
 
 
 def _empty_searches(calls: Any) -> list[tuple[str, str, int]]:
