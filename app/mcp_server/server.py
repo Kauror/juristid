@@ -91,7 +91,7 @@ from starlette.responses import JSONResponse, PlainTextResponse, Response
 from starlette.routing import Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from app.mcp_server import write_client
+from app.mcp_server import listen, write_client
 from app.mcp_server.auth import (
     JuristidTokenVerifier,
     RequireBearer,
@@ -1390,7 +1390,7 @@ async def healthz(request: Request) -> Response:
 def transport_security() -> TransportSecuritySettings:
     return TransportSecuritySettings(
         enable_dns_rebinding_protection=True,
-        allowed_hosts=list(settings.MCP_ALLOWED_HOSTS),
+        allowed_hosts=listen.allowed_hosts(),
         allowed_origins=list(settings.MCP_ALLOWED_ORIGINS),
     )
 
@@ -1451,7 +1451,7 @@ def build_app(*, runtime: ReaderRuntime | None = None) -> Starlette:
         ),
     ]
     middleware = [
-        Middleware(AllowedHostsMiddleware, allowed=list(settings.MCP_ALLOWED_HOSTS)),
+        Middleware(AllowedHostsMiddleware, allowed=listen.allowed_hosts()),
         Middleware(RequestBodyLimitMiddleware, max_body_size=int(settings.MCP_MAX_REQUEST_BYTES)),
         Middleware(AuthenticationMiddleware, backend=BearerAuthBackend(verifier)),
         Middleware(AuthContextMiddleware),

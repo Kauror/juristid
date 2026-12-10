@@ -149,3 +149,48 @@ def test_the_healthcheck_passes_against_the_real_application(settings, monkeypat
     finally:
         server.should_exit = True
         thread.join(10)
+
+
+def test_the_healthcheck_asks_a_specific_bind_where_it_listens(settings, monkeypatch):
+    """Audit A-04: bound to one address (as on `mcp_edge`), the server is not on loopback.
+
+    The real app under uvicorn on 127.0.0.2 — another address than the one the
+    old probe asked — with an operator's MCP_ALLOWED_HOSTS that does not name it.
+    The command asks that address, and the address is an allowed Host.
+    """
+    import time
+
+    import uvicorn
+
+    from app.mcp_server.server import build_app
+
+    address = "127.0.0.2"
+    fx.configure(settings)
+    fx.install(monkeypatch)
+    with socket.socket() as probe:
+        try:
+            probe.bind((address, 0))
+        except OSError:  # pragma: no cover - a host without the whole loopback range
+            pytest.skip(f"{address} cannot be bound here")
+        port = probe.getsockname()[1]
+    settings.MCP_LISTEN_HOST = address
+    settings.MCP_LISTEN_PORT = port
+    settings.MCP_ALLOWED_HOSTS = ["mcp", "mcp:8001"]
+    server = uvicorn.Server(
+        uvicorn.Config(build_app(), host=address, port=port, log_config=None, lifespan="on")
+    )
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    try:
+        deadline = time.monotonic() + 15
+        while not server.started and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert server.started
+        call_command("check_mcp_server", "--quiet")
+        # Nothing answers on loopback, which is what the probe used to ask.
+        with socket.socket() as loopback:
+            loopback.settimeout(2)
+            assert loopback.connect_ex(("127.0.0.1", port)) != 0
+    finally:
+        server.should_exit = True
+        thread.join(10)
