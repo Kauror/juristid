@@ -106,8 +106,8 @@ PHASES: tuple[ProcessPhase, ...] = (
     ProcessPhase(PHASE_RIIGIKOGU, "Riigikogus"),
     ProcessPhase(PHASE_JOUSTUMINE, "Jõustumine"),
     ProcessPhase(PHASE_ELI_KONSULTATSIOON, "ELi konsultatsioon"),
-    ProcessPhase(PHASE_ELI_MENETLUS, "ELi menetlus"),
     ProcessPhase(PHASE_EESTI_SEISUKOHT, "Eesti seisukoht"),
+    ProcessPhase(PHASE_ELI_MENETLUS, "ELi menetlus"),
     ProcessPhase(PHASE_ULEVOTMINE, "Ülevõtmine"),
 )
 

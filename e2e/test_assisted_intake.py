@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import expect
 
-from e2e.conftest import SANDRA, sign_in
+from e2e.conftest import SANDRA, save_edit_confirming_dates, sign_in
 from e2e.test_document_content import run_worker
 
 pytestmark = pytest.mark.e2e
@@ -144,8 +144,7 @@ def test_the_review_pre_fills_what_it_is_sure_of_and_saves_what_the_person_confi
     page.locator('button[data-suggest-for="title"]').first.click()
     expect(page.locator("#id_title")).to_have_value("Pakendiseaduse muutmise seaduse eelnõu")
     page.fill("#id_response_deadline", "19.9.2026")
-    page.get_by_role("button", name="Salvesta").click()
-    page.wait_for_url(re.compile(r"/teemad/[0-9a-f-]{36}/$"))
+    save_edit_confirming_dates(page)
     expect(
         page.get_by_role("heading", name="Pakendiseaduse muutmise seaduse eelnõu")
     ).to_be_visible()
@@ -195,16 +194,14 @@ def test_a_medium_suggestion_is_saved_only_when_chosen_and_a_typed_title_stays(
     expect(partner_box).not_to_be_checked()
 
     # Save without choosing the title suggestion: the typed title survives.
-    page.get_by_role("button", name="Salvesta").click()
-    page.wait_for_url(re.compile(r"/teemad/[0-9a-f-]{36}/$"))
+    save_edit_confirming_dates(page)
     expect(page.get_by_role("heading", name=TYPED_TITLE)).to_be_visible()
 
     # Now choose it with «Kasuta» and save: the chosen value is what is stored.
     page.goto(review_url(matter_url))
     page.locator('button[data-suggest-for="title"]').first.click()
     expect(page.locator("#id_title")).to_have_value("Pakendiseaduse muutmise seaduse eelnõu")
-    page.get_by_role("button", name="Salvesta").click()
-    page.wait_for_url(re.compile(r"/teemad/[0-9a-f-]{36}/$"))
+    save_edit_confirming_dates(page)
     expect(
         page.get_by_role("heading", name="Pakendiseaduse muutmise seaduse eelnõu")
     ).to_be_visible()
