@@ -69,7 +69,25 @@ HISTORICAL_EXTENSION_MIME_TYPES: dict[str, str] = {
 #: honest NOT_APPLICABLE rather than left PENDING for a worker that will never
 #: succeed at it.
 EXTRACTABLE_EXTENSIONS = frozenset(
-    {".pdf", ".docx", ".xlsx", ".pptx", ".txt", ".csv", ".eml", ".msg", ".png", ".jpg", ".jpeg"}
+    {
+        ".pdf",
+        ".docx",
+        ".xlsx",
+        ".pptx",
+        ".txt",
+        ".csv",
+        ".eml",
+        ".msg",
+        ".png",
+        ".jpg",
+        ".jpeg",
+        # Opened since 9.12.2026: the files inside become Documents of their own
+        # (`app.documents.extraction.asic`). `.ddoc`, the older XML format, is not.
+        ".asice",
+        ".bdoc",
+        # Word 97-2003, read from its piece table (`app.documents.extraction.word97`).
+        ".doc",
+    }
 )
 
 #: Containers whose whole purpose is to attest to what is inside them.
@@ -120,7 +138,7 @@ def extraction_note_for(filename: str) -> str:
     """What to tell an operator about a file nothing will parse."""
     if is_signed_container(filename):
         return (
-            "Digiallkirjastatud ümbrik. Sisu ei pakita lahti ega kontrollita — "
-            "originaal on alles ja allalaaditav."
+            "Digiallkirjastatud ümbrik (DDOC). Seda vormingut lahti ei pakita ega "
+            "kontrollita — originaal on alles ja allalaaditav."
         )
     return "Ajalooline materjal. Selle vormingu sisu ei eraldata; originaal on alles."

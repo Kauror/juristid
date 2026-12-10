@@ -89,9 +89,8 @@ class MatterRelation(BaseModel):
                 name="related_one_relation_per_pair",
             ),
         ]
-        indexes = [
-            models.Index(fields=["matter_b"], name="related_relation_by_second"),
-        ]
+        # Lookups from the second Teema use `matter_b`'s own foreign-key index;
+        # `related_relation_by_second` was the same index twice and is dropped (audit A-28).
 
     def __str__(self) -> str:
         return f"{self.matter_a_id} ↔ {self.matter_b_id}"

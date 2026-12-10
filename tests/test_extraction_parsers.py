@@ -76,15 +76,17 @@ def test_every_required_format_has_a_parser() -> None:
 
 
 def test_formats_we_store_but_do_not_extract_have_no_parser() -> None:
-    """ZIP and the legacy binary Office formats are stored, never opened.
+    """ZIP and the legacy binary Excel format are stored, never opened.
 
     Asserted so that adding a parser for one of them is a deliberate act with a
     failing test attached, rather than something that happens because a library
-    turned out to accept it (Stage-2B brief 20, 21).
+    turned out to accept it (Stage-2B brief 20, 21). Word 97-2003 (`.doc`) was
+    such a deliberate act on 9.12.2026: `app.documents.extraction.word97` reads
+    its text from the piece table and executes nothing (`tests/test_word97.py`).
     """
+    assert loaded_registry.for_mime_type("application/msword") is not None
     for mime_type in (
         "application/zip",
-        "application/msword",
         "application/vnd.ms-excel",
     ):
         assert loaded_registry.for_mime_type(mime_type) is None

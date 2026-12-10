@@ -11,11 +11,13 @@ supported-format list and there is nowhere else for the two to disagree.
 from __future__ import annotations
 
 from app.documents.extraction import (  # noqa: F401
+    asic,
     email_eml,
     email_msg,
     office,
     pdf,
     text,
+    word97,
 )
 from app.documents.extraction.base import registry
 

@@ -9,10 +9,13 @@
 
 # Lehtede kiirus (KO 9.12; perf/minu-pages, perf/whole-register-scope, perf/search-index-plan). Andmebaasi muudatusi ei ole.
 # KAVANDATUD kuupäev 10.12: nihuta see enne paigaldust tegelikule paigalduspäevale.
+# feat/signed-container-contents (+ fix/a07-email-signature-resources, A-07): .asice/.bdoc avatakse, sisu failid dokumentideks ümbriku alla; olemasolevad 362
+# ümbrikku ja 82 .doc faili pannakse järjekorda (queue_newly_readable_files). Andmebaasi muudatusi ei ole. KAVANDATUD kuupäev: nihuta see enne paigaldust tegelikule päevale.
 [[day]]
 date = 2026-12-10
 basis = "deployment"
 changes = [
+  "Saadetud arvamuste loendis on viimane veerg nüüd «Fail» (link failile). Oleku valikus on ainult Saadetud, Koostamisel ja Kõik olekud.",
   "Minu asjad, Minu statistika, Minu nädal, Osakond ja Statistika lehed avanevad kiiremini. Arvud on samad mis enne.",
   "Otsing ja teemade nimekirja otsing on kiiremad: tavalise sõna (näiteks «kliima» või «tähtaeg») tulemused tulevad kolme sekundi asemel umbes kümnendikuga sellest ajast. Tulemused ja nende järjekord on samad mis enne.",
   # Auditi 10.12 parandused, väljalase 1 (#837 #838 #839 #840 #842 #844 #847 #849 #850 #852 #853). Andmebaasi muudatusi ei ole.
@@ -26,6 +29,9 @@ changes = [
   "Statistika lehed mahuvad telefoni ekraanile: laiad tabelid kerivad oma kastis, leht ise ei kerki küljele.",
   "Brauseri vahekaardil on nüüd lehe nimi ees ja «Õigusloome» lõpus; igal Statistika lehel on oma nimi.",
   "Haldus → MCP päringud loeb küsijaid konto järgi: kaks sama nimega kolleegi on eraldi ridadel.",
+  "Digiallkirjastatud ümbrikud (.asice, .bdoc) avatakse: iga ümbriku sees olev fail on nüüd teemal oma dokumendina ümbriku all näha («Ümbriku sisu») ja otsing leiab selle teksti järgi. Ümbrik ise jääb alles nagu oli; ümbriku lehel on näha, kelle nimel allkiri on, kuid allkirja kehtivust Juristid ei kontrolli.",
+  "Vanad Wordi dokumendid (.doc) loetakse nüüd samuti sisse, nii et otsing leiab need teksti järgi.",
+  "E-kirja sisse kleebitud pilt, millel on oma nimi (näiteks kuvatõmmis), salvestatakse nüüd dokumendina nii Outlooki (.msg) kui ka .eml kirjadest ühtemoodi. Allkirjapildid jäävad nagu enne dokumentide hulgast välja, kuid kirja juures on nüüd kirjas, millised pildid need olid; need on originaalkirjas alles.",
   # Auditi 10.12 parandused, väljalase 2 (#843 #851). Andmebaasi muudatusi ei ole.
   "ChatGPT päringute logi vanad read ja aegunud sisselogimised puhastatakse nüüd igal ööl automaatselt. Haldus → MCP päringud lehe avamine ei kustuta enam midagi.",
   "Haldus → MCP päringud mahub telefoni ekraanile: filtrid murduvad uuele reale ja kui päringuid ei ole, näed ühte selget teadet.",

@@ -53,23 +53,30 @@ def test_the_rule(filename, mime_type, size, content_id, html, expected) -> None
 
 
 def test_the_msg_parser_leaves_out_the_pictures_its_body_draws() -> None:
+    """Audit A-07 narrowed this: only an Outlook-named picture the body draws, a hidden one,
+    or Word's spacer is left out; a drawn picture with a name somebody gave it, or an
+    Outlook name the body never draws, stays a Document (tests/test_email_resource_policy.py)."""
     message = SimpleNamespace(
         attachments=[
             SimpleNamespace(data=b"%PDF-1.4 lisa", longFilename="lisa-1.pdf", cid="lisa@x"),
-            SimpleNamespace(data=PNG, longFilename="logo.png", cid="logo@x", hidden=False),
+            SimpleNamespace(data=PNG, longFilename="image001.png", cid="logo@x", hidden=False),
+            SimpleNamespace(data=PNG, longFilename="logo.png", cid="nimi@x", hidden=False),
             SimpleNamespace(data=PNG, longFilename="image007.png", cid="", hidden=False),
+            SimpleNamespace(data=PNG, longFilename="~WRD0000.jpg", cid="", hidden=False),
             SimpleNamespace(data=PNG, longFilename="kaart.png", cid="kaart@x", hidden=False),
         ]
     )
 
     found, _notes = email_msg._attachments(
-        message, html='<p>Tere</p><img src="cid:logo@x"><p>Lisa 1</p>'
+        message, html='<p>Tere</p><img src="cid:logo@x"><img src="cid:nimi@x"><p>Lisa 1</p>'
     )
 
     assert [(part.filename, part.inline) for part in found] == [
         ("lisa-1.pdf", False),
-        ("logo.png", True),
-        ("image007.png", True),
+        ("image001.png", True),
+        ("logo.png", False),
+        ("image007.png", False),
+        ("~WRD0000.jpg", True),
         ("kaart.png", False),
     ]
 

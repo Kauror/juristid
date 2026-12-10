@@ -41,6 +41,7 @@ from typing import Any
 from django.conf import settings
 
 from app.audit.operations import separate_operation
+from app.documents.containers import is_signed_container_version
 from app.documents.derivatives import AttachmentDisposition, EmailAttachmentLink
 from app.documents.enums import DocumentRole
 from app.documents.extraction.base import ParsedAttachment
@@ -106,6 +107,11 @@ def register_email_attachments(
         )
     )
     matter = parent_version.document.matter
+    # A signed container's files are what the container *is* — the signed
+    # letter and its annexes — not something that arrived with a message, so
+    # they are not called e-mail attachments (KO 9.12.2026). Their business
+    # role is as unknowable from the wrapper as an attachment's is, so `OTHER`.
+    from_container = is_signed_container_version(parent_version)
     depth = _nesting_depth(parent_version)
     at_depth_limit = depth >= settings.EXTRACTION_MAX_EMAIL_DEPTH
     created = 0
@@ -172,11 +178,14 @@ def register_email_attachments(
             document = create_document(
                 matter=matter,
                 title=filename or f"Manus {ordinal}",
-                role=DocumentRole.EMAIL_ATTACHMENT,
+                role=DocumentRole.OTHER if from_container else DocumentRole.EMAIL_ATTACHMENT,
                 created_by=parent_version.uploaded_by,
                 visibility_override=parent_version.document.visibility_override,
                 provenance_note=(
-                    f"Manus e-kirjast {parent_version.original_filename} (#{ordinal})."
+                    f"Fail digiallkirjastatud ümbrikust {parent_version.original_filename} "
+                    f"(#{ordinal})."
+                    if from_container
+                    else f"Manus e-kirjast {parent_version.original_filename} (#{ordinal})."
                 ),
             )
             version = add_evidence_version(
