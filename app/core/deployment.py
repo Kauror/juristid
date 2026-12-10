@@ -275,6 +275,11 @@ def _changes_the_column(before: Field, after: Field) -> bool:
     _, after_path, after_args, after_kwargs = after.deconstruct()
     if before_kwargs.get("db_column") != after_kwargs.get("db_column"):
         return True
+    # An index is not the column: `db_index` adds or drops one (and its `_like`
+    # companion), which is what `AddIndex`/`RemoveIndex` do, additive above. A
+    # `unique` change is a constraint and is still compared (audit A-28).
+    before_kwargs.pop("db_index", None)
+    after_kwargs.pop("db_index", None)
     for attr in before.non_db_attrs:
         before_kwargs.pop(attr, None)
     for attr in after.non_db_attrs:

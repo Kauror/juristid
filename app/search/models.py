@@ -532,8 +532,9 @@ class SearchDocument(BaseModel):
             ),
             models.Index(fields=["matter", "source_kind"], name="search_matter_kind"),
             # Refreshing one document's projection deletes its rows first, and
-            # at fragment scale that lookup must not be a scan.
-            models.Index(fields=["document_version"], name="search_by_version"),
+            # at fragment scale that lookup must not be a scan: `document_version`'s
+            # own foreign-key index serves it (`search_by_version` was the same
+            # index twice, dropped by audit A-28).
             # The F-008 foreign keys, over the rows that have one (see the
             # fields for why partial).
             models.Index(

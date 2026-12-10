@@ -168,9 +168,8 @@ class DocumentTextFragment(BaseModel):
                 name="documents_unique_fragment_ordinal",
             ),
         ]
-        indexes = [
-            models.Index(fields=["derivative", "ordinal"], name="documents_fragment_order"),
-        ]
+        # No separate (derivative, ordinal) index: the unique constraint above is
+        # that index, column for column (audit A-28 dropped `documents_fragment_order`).
 
     def __str__(self) -> str:
         return self.locator_label or f"#{self.ordinal}"

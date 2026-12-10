@@ -161,7 +161,8 @@ class OpinionArchiveItem(BaseModel):
             ),
         ]
         indexes = [
-            models.Index(fields=["sha256"], name="opinion_item_sha"),
+            # `sha256` is indexed by its field (db_index); `opinion_item_sha` was the
+            # same index twice and is dropped (audit A-28).
             models.Index(fields=["filename_date"], name="opinion_item_file_date"),
         ]
 
