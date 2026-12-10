@@ -30,28 +30,87 @@
     <h1 class="pagehead__title">{{ row.title|default:"Pealkirjata kiri" }}</h1>
     <span class="pagehead__context">
       {% if row.document_date %}<time datetime="{{ row.document_date|date:'Y-m-d' }}">{{ row.document_date|date:"d.m.Y" }}</time> · {% endif %}
-      {{ row.recipient|default:"saajata" }} · {{ binary.size_bytes|filesizeformat }}
-      · SHA-256 {{ binary.sha256|slice:":16" }}…
+      {{ row.recipient|default:"saaja teadmata" }}
     </span>
   </div>
 
-  <div class="card">
+  <section class="card" aria-labelledby="kirja-andmed">
+    <h2 class="sectionlabel" id="kirja-andmed">Kirja andmed</h2>
+    {% comment %}
+      The letter's own facts first, as rows rather than a grey line under the
+      title: date, recipient and the Postipoiss number are what a lawyer looks
+      for, and the hash is for whoever audits the bytes (KO 9.12).
+    {% endcomment %}
+    <ul class="factlist">
+      <li class="factrow">
+        <span class="factrow__date">Kuupäev</span>
+        <span class="factrow__body">
+          {% if row.document_date %}<time datetime="{{ row.document_date|date:'Y-m-d' }}">{{ row.document_date|date:"d.m.Y" }}</time>{% else %}<span class="factrow__date--undated">teadmata</span>{% endif %}
+        </span>
+      </li>
+      <li class="factrow">
+        <span class="factrow__date">Saaja</span>
+        <span class="factrow__body">{% if row.recipient %}{{ row.recipient }}{% else %}<span class="factrow__date--undated">teadmata</span>{% endif %}</span>
+      </li>
+      {% for record in letter_records %}
+        <li class="factrow">
+          <span class="factrow__date">Postipoisi kirja ID</span>
+          <span class="factrow__body">
+            <strong>{{ record.letter.kirja_id }}</strong>
+            {% if record.letter.registered_on %}<span class="linklist__meta">registreeritud {{ record.letter.registered_on|date:"d.m.Y" }}</span>{% endif %}
+            {% if record.letter.department %}<span class="linklist__meta">{{ record.letter.department }}</span>{% endif %}
+          </span>
+        </li>
+        {% if record.pairing %}
+          <li class="factrow">
+            <span class="factrow__date">Postipoisi sidumine</span>
+            <span class="factrow__body">
+              <span class="badge">{{ record.pairing.get_state_display }}</span>
+              {% if record.paired.visible %}
+                <a href="{% url 'matters:matter_detail' pk=record.paired.matter.pk %}">{{ record.paired.matter.title|truncatechars:90 }}</a>
+              {% elif record.pairing.matter_id %}
+                <span class="linklist__meta">teemaga, mida selles kasutajavaates ei kuvata</span>
+              {% endif %}
+            </span>
+          </li>
+        {% endif %}
+      {% endfor %}
+      <li class="factrow">
+        <span class="factrow__date">Fail</span>
+        <span class="factrow__body">
+          <span>{{ binary.size_bytes|filesizeformat }}</span>
+          <span class="linklist__meta">SHA-256 {{ binary.sha256|slice:":16" }}…</span>
+        </span>
+      </li>
+    </ul>
     <div class="countrow">
       <a class="button button--primary" href="{% url 'legacy_import:opinion_archive_file' pk=binary.pk %}">Ava kiri</a>
       <a class="button" href="{% url 'legacy_import:opinion_archive_file' pk=binary.pk %}?laadi=alla">Laadi alla</a>
     </div>
-    <p class="cardnote">
-      {% if text %}
-        Sisu: {{ text.get_state_display }}
-        {% if text.page_count %}· {{ text.page_count }} lk{% endif %}
-        {% if text.characters %}· {{ text.characters }} tähemärki otsingus{% endif %}
-        {% if text.note %}· {{ text.note }}{% endif %}
-      {% else %}
-        Sisu ei ole veel loetud.
-      {% endif %}
-    </p>
-  </div>
+  </section>
 
+  <section class="card" aria-labelledby="kirja-sisu">
+    <h2 class="sectionlabel" id="kirja-sisu">Sisu</h2>
+    {% if letter_body %}
+      <p class="archiveletter__excerpt">{{ letter_excerpt }}</p>
+      {% if letter_body_is_long %}
+        <details class="archiveletter__full">
+          <summary>Näita kogu teksti</summary>
+          <div class="archiveletter__text">{{ letter_body|linebreaksbr }}</div>
+        </details>
+      {% endif %}
+      <p class="cardnote">
+        {% if text and text.has_body %}Tekst arhiivi tekstituvastusest.{% else %}Tekst Postipoisist, loetud kirja failist paketi koostamisel.{% endif %}
+      </p>
+    {% else %}
+      <p class="cardnote">
+        Selle kirja teksti ei ole Juristidesse loetud. Sisu näed, kui avad kirja.
+        {% if text %}Tekstituvastus: {{ text.get_state_display }}{% if text.note %} · {{ text.note }}{% endif %}.{% endif %}
+      </p>
+    {% endif %}
+  </section>
+
+  {% if occurrences %}
   <section class="card">
     <h2 class="sectionlabel">Esinemised arhiivis</h2>
     {% comment %}
@@ -85,6 +144,7 @@
       </table>
     </div>
   </section>
+  {% endif %}
 
   <section class="card">
     <h2 class="sectionlabel">Seotud teemad</h2>
@@ -148,7 +208,7 @@
         <div class="formgrid">
           <label class="field">
             <span class="field__label">Teema viide</span>
-            <input class="field__input" type="text" name="viide" placeholder="2025_44" maxlength="20" required>
+            <input class="field__input" type="text" name="viide" placeholder="aaaa_nr" maxlength="20" required>
             <span class="field__help">
               Ainult olemasolev teema, mille sa ise avada saad. Uut teemat siit ei teki.
             </span>
@@ -171,6 +231,39 @@
         Seos ütleb, et see tõend puudutab teemat. See ei loo arvamust ega väida, et Koda selle
         välja saatis. Selles kasutajavaates saab arhiivi lugeda, kuid seoseid mitte muuta.
       </p>
+    {% endif %}
+  </section>
+
+  <section class="card" aria-labelledby="soovitatud-teemad">
+    <h2 class="sectionlabel" id="soovitatud-teemad">Soovitatud teemad</h2>
+    {% comment %}
+      Suggestions, not links. The Postipoiss proposal comes first, then the
+      same engine `Uus teema` asks, fed the letter's title and text. Nothing
+      here is filed until somebody presses the button, and a Teema the reader
+      may not open is never in the list (app/related_materials/engine.py).
+    {% endcomment %}
+    {% if suggestion_rows %}
+      <ul class="linklist">
+        {% for suggestion in suggestion_rows %}
+          <li class="linklist__item">
+            <a href="{% url 'matters:matter_detail' pk=suggestion.view.matter.pk %}">
+              {% if suggestion.view.matter.display_reference %}{{ suggestion.view.matter.display_reference }} · {% endif %}{{ suggestion.view.matter.title|truncatechars:90 }}
+            </a>
+            {% for reason in suggestion.reasons %}<span class="linklist__meta">{{ reason }}</span>{% endfor %}
+            {% if suggestion.may_link %}
+              <form class="linklist__action" method="post"
+                    action="{% url 'legacy_import:opinion_archive_link' pk=binary.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="teema" value="{{ suggestion.view.matter.pk }}">
+                <input type="hidden" name="markus" value="Soovitatud teemast üle vaadatud.">
+                <button type="submit" class="button button--quiet" name="action" value="link">Seo selle teemaga</button>
+              </form>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="empty">Sarnast teemat ei leitud.</p>
     {% endif %}
   </section>
 

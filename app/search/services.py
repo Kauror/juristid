@@ -53,14 +53,16 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Collection
+from collections.abc import Collection, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 
 from django.contrib.postgres.search import SearchQuery, SearchRank
 from django.core.exceptions import EmptyResultSet
 from django.core.paginator import Page, Paginator
-from django.db import connection
+from django.db import DatabaseError, connection, transaction
 from django.db.models import (
     Case,
     Count,
@@ -526,6 +528,66 @@ class SearchResult:
     @property
     def is_matter(self) -> bool:
         return self.source_kind == SearchSourceKind.MATTER
+
+
+#: Whether the statements being planned run under `index_first`.
+_index_first: ContextVar[bool] = ContextVar("search_index_first", default=False)
+
+
+@contextmanager
+def index_first() -> Iterator[None]:
+    """Run the search statements inside with the projection's indexes preferred.
+
+    The planner costs a sequential scan of `search_searchdocument` by its 60 MB
+    of rows and does not see the 900 MB of vectors behind them, which every
+    `@@` of that scan detoasts. So for an ordinary word — «kliima», «tähtaeg»,
+    a few thousand matches of 55,000 rows — it chose to read every row's
+    vectors, twice (the total and the ranking): 2.5 to 3 seconds on production
+    (2026-12-09), where the GIN and trigram indexes the predicate was built for
+    (`_build`) answer the same statement in 0.1 to 0.4 seconds.
+
+    Only the plan changes: the same rows, the same order, the same total.
+    Nothing outside the block is planned differently:
+
+    * **Outside a transaction** (a request), the block is its own transaction
+      and the setting is local to it: one statement, gone at the commit.
+    * **Inside one** (a test, a caller's `atomic`), the setting is put back when
+      the block ends, by an error too. Where the error was the database's, the
+      transaction is already failed and refuses the statement; the rollback
+      that follows undoes the setting with everything else.
+    """
+    if _index_first.get():
+        yield
+        return
+    token = _index_first.set(True)
+    try:
+        if not connection.in_atomic_block:
+            with transaction.atomic():
+                _seqscan_off()
+                yield
+            return
+        before = _seqscan_off()
+        try:
+            yield
+        finally:
+            try:
+                with connection.cursor() as cursor:
+                    cursor.execute("SELECT set_config('enable_seqscan', %s, true)", [before])
+            except DatabaseError:
+                # The transaction failed inside the block; its rollback takes
+                # the setting with it, and the error is the one that matters.
+                pass
+    finally:
+        _index_first.reset(token)
+
+
+def _seqscan_off() -> str:
+    """Turn sequential scans off for this transaction; the setting it had."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT current_setting('enable_seqscan'), set_config('enable_seqscan', 'off', true)"
+        )
+        return str(cursor.fetchone()[0])
 
 
 def visible_documents(user: Any) -> QuerySet[SearchDocument]:
@@ -995,7 +1057,8 @@ def result_count(*, query: str, user: Any) -> int:
     nothing else: no ranking, no sort, no presentation joins. It used to be a
     second copy of the whole ranked search wrapped in a count (ENG-010).
     """
-    return search_documents(query=query, user=user).count()
+    with index_first():
+        return search_documents(query=query, user=user).count()
 
 
 def matching_matter_ids(*, query: str, user: Any) -> QuerySet[SearchDocument, Any]:
@@ -1178,6 +1241,19 @@ def _counted_page(
         number = int(page_number)
     except (TypeError, ValueError):
         number = 1
+    with index_first():
+        return _counted_page_of(term, user, number, per_page, source_kinds, matter_id)
+
+
+def _counted_page_of(
+    term: str,
+    user: Any,
+    number: int,
+    per_page: int,
+    source_kinds: Collection[str] | None,
+    matter_id: Any,
+) -> Page:
+    """`_counted_page` once the page number is read; run under `index_first`."""
     ranked = _ranked(term, user, source_kinds=source_kinds, matter_id=matter_id)
     # A page number no corpus reaches — `?leht=99999999999999999999999` — is past
     # the end by definition, and its offset would not fit the database's integer.
@@ -1254,9 +1330,10 @@ def search_pool(
             ranked = ranked.filter(record_day__lte=until)
         if newest_first:
             ranked = ranked.order_by(F("record_day").desc(nulls_last=True), *RESULT_ORDER)
-    total = ranked.count()
-    # `match_tier` and `relevance` are annotations django-stubs cannot see, as in `_ranked`.
-    rows = list(ranked.values_list("pk", "match_tier", "relevance")[:limit])  # type: ignore[misc]
+    with index_first():
+        total = ranked.count()
+        # `match_tier` and `relevance` are annotations django-stubs cannot see, as in `_ranked`.
+        rows = list(ranked.values_list("pk", "match_tier", "relevance")[:limit])  # type: ignore[misc]
     return _present(rows, term=term, user=user), total
 
 
@@ -1267,7 +1344,9 @@ def search(*, query: str, user: Any, limit: int = RESULTS_PER_PAGE) -> list[Sear
     reach the rest.
     """
     term = clean_query(query)
-    return _present(list(_ranked(term, user)[:limit]), term=term, user=user)
+    with index_first():
+        rows = list(_ranked(term, user)[:limit])
+    return _present(rows, term=term, user=user)
 
 
 def _ranked(

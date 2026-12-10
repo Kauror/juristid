@@ -128,6 +128,132 @@ class CandidateRow:
     may_link: bool
 
 
+@dataclass(frozen=True)
+class LetterRecord:
+    """Postipoiss's register entry for this file, as this reader may see it.
+
+    Every archive letter in production is a Postipoiss letter with no archive
+    occurrence, so this — not the occurrence table — is where the letter's own
+    date, recipient, number and text live (docs/adr/0216). The pairing's Teema is
+    a Matter like any other and goes through `MatterView`.
+    """
+
+    letter: Any
+    pairing: Any
+    paired: MatterView
+
+
+@dataclass(frozen=True)
+class SuggestionRow:
+    """A Teema this letter may belong to, with why. Never filed by itself."""
+
+    view: MatterView
+    reasons: tuple[str, ...]
+    may_link: bool
+
+
+#: How much of a letter's text the page shows before the reader opens it all.
+EXCERPT_CHARS = 700
+
+
+def _letter_records(binary: Any) -> list[Any]:
+    """The Postipoiss letters this file was filed under, oldest number first."""
+    from app.legacy_import.postipoiss_models import PostipoissLetter
+
+    return list(
+        PostipoissLetter.objects.filter(files__binary=binary)
+        .select_related("pairing", "pairing__matter", "pairing__suggested_matter")
+        .order_by("year", "register_row", "kirja_id")
+        .distinct()
+    )
+
+
+def _letter_text(letters: Any, text: Any) -> str:
+    """The words of the letter, from whichever source holds them.
+
+    Postipoiss read the file when the package was built, so its text is there
+    even though the archive's own extraction never ran on these files. The
+    archive's text wins where it exists: it is the one the search indexes.
+    """
+    if text is not None and text.has_body:
+        return str(text.body)
+    for letter in letters:
+        if letter.body.strip():
+            return str(letter.body)
+    return ""
+
+
+def _excerpt(body: str) -> str:
+    collapsed = " ".join(body.split())
+    if len(collapsed) <= EXCERPT_CHARS:
+        return collapsed
+    return collapsed[:EXCERPT_CHARS].rsplit(" ", 1)[0] + " …"
+
+
+def _pairing_of(letter: Any) -> Any:
+    from app.legacy_import.postipoiss_models import PostipoissPairing
+
+    try:
+        return letter.pairing
+    except PostipoissPairing.DoesNotExist:
+        return None
+
+
+def _suggestions(
+    user: Any,
+    *,
+    title: str,
+    body: str,
+    pairings: list[Any],
+    taken: set[Any],
+    can_manage_links: bool,
+) -> list[SuggestionRow]:
+    """Teemad this letter resembles: the Postipoiss proposal first, then the engine.
+
+    The engine is the one `Uus teema` asks (`suggestions_for_draft`): the same
+    weights, threshold and reasons, and a pool that starts from the reader's
+    own visibility, so nothing here can name a Teema the reader may not open.
+    The Postipoiss proposal is resolved against the same visibility query as
+    every other Matter on the page. Teemad the letter is already filed under
+    are not suggested again.
+    """
+    from app.related_materials import engine
+
+    rows: list[SuggestionRow] = []
+    seen = set(taken)
+    proposed = [
+        pairing
+        for pairing in pairings
+        if pairing.suggested_matter_id is not None and pairing.suggested_matter_id not in seen
+    ]
+    visible = _visible_matter_ids(user, [pairing.suggested_matter_id for pairing in proposed])
+    for pairing in proposed:
+        if pairing.suggested_matter_id not in visible or pairing.suggested_matter_id in seen:
+            continue
+        seen.add(pairing.suggested_matter_id)
+        rows.append(
+            SuggestionRow(
+                view=MatterView(pairing.suggested_matter),
+                reasons=(f"Postipoisi võrdlus pakkus: {pairing.get_tier_display().lower()}",),
+                may_link=can_manage_links,
+            )
+        )
+
+    profile = engine.build_draft_profile(title=title, summary=body[:2000])
+    for suggestion in engine.suggestions_for_draft(profile, user):
+        if suggestion.matter.pk in seen:
+            continue
+        seen.add(suggestion.matter.pk)
+        rows.append(
+            SuggestionRow(
+                view=MatterView(suggestion.matter),
+                reasons=suggestion.reasons,
+                may_link=can_manage_links,
+            )
+        )
+    return rows
+
+
 def _visible_matter_ids(user: Any, matter_ids: Any) -> set[Any]:
     """Which of these Matters this reader may read. One query, never one per row.
 
@@ -285,13 +411,45 @@ def archive_detail(request: HttpRequest, pk: Any) -> HttpResponse:
         for candidate in live_candidates
     ]
 
+    text = getattr(binary, "text", None)
+    row = getattr(binary, "search_document", None)
+    letters = _letter_records(binary)
+    pairings = [pairing for pairing in map(_pairing_of, letters) if pairing is not None]
+    paired_visible = _visible_matter_ids(request.user, [pairing.matter_id for pairing in pairings])
+    letter_records = [
+        LetterRecord(
+            letter=letter,
+            pairing=pairing,
+            paired=MatterView(
+                pairing.matter
+                if pairing is not None and pairing.matter_id in paired_visible
+                else None
+            ),
+        )
+        for letter, pairing in ((letter, _pairing_of(letter)) for letter in letters)
+    ]
+    body = _letter_text(letters, text)
+    title = (row.title if row is not None else "") or next((letter.title for letter in letters), "")
+
     return render(
         request,
         "legacy_import/opinion_archive_detail.html",
         {
             "binary": binary,
-            "text": getattr(binary, "text", None),
-            "row": getattr(binary, "search_document", None),
+            "text": text,
+            "row": row,
+            "letter_records": letter_records,
+            "letter_body": body,
+            "letter_excerpt": _excerpt(body),
+            "letter_body_is_long": len(" ".join(body.split())) > EXCERPT_CHARS,
+            "suggestion_rows": _suggestions(
+                request.user,
+                title=title,
+                body=body,
+                pairings=pairings,
+                taken=linked_matter_ids | {candidate.matter_id for candidate in live_candidates},
+                can_manage_links=can_manage_links,
+            ),
             "occurrences": opinion_links.occurrences_for(binary),
             "link_rows": link_rows,
             # How many relationships exist that this reader may not be told
