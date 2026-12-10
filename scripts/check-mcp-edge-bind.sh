@@ -91,7 +91,8 @@ compose() {
 }
 cleanup() {
   compose down -v --remove-orphans >/dev/null 2>&1 || true
-  rm -rf "$work"
+  # The database files belong to PostgreSQL's uid inside its container.
+  rm -rf "$work" 2>/dev/null || sudo -n rm -rf "$work" || true
 }
 trap cleanup EXIT
 
