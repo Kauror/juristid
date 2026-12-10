@@ -11,6 +11,7 @@ from __future__ import annotations
 import datetime as dt
 import io
 import json
+from typing import Any
 
 import pytest
 from django.contrib.sessions.backends.db import SessionStore
@@ -142,11 +143,23 @@ def test_the_verdict_is_never_a_success_it_cannot_show(rc, reported, expected):
     )
 
 
+def _maintenance_ran() -> None:
+    from app.core.models import NightlyStepRecord
+
+    NightlyStepRecord.objects.create(
+        cycle_start=timezone.now() - dt.timedelta(days=1),
+        step="maintenance",
+        outcome="SUCCEEDED",
+        recorded_at=timezone.now(),
+    )
+
+
 def test_opening_the_haldus_page_deletes_nothing(client, settings):
     apply_admin_gate(settings)
     tech, secret = technical_admin()
     full_admin()
     verified(client, tech, secret)
+    _maintenance_ran()
     old = _call(timezone.now() - dt.timedelta(days=call_log.RETENTION_DAYS + 5))
 
     page = client.get(reverse("haldus:mcp_calls") + "?periood=all")
@@ -162,3 +175,42 @@ def test_the_step_is_scheduled_like_every_bounded_step():
     assert "maintenance" in nightly_outcome.STEPS and "maintenance" in nightly_outcome.NEW_STEPS
     assert nightly_schedule.EXECUTION_BUDGET["maintenance"] == dt.timedelta(minutes=8)
     assert nightly_schedule.FINISH_BY["maintenance"] <= nightly_schedule.CYCLE_COMPLETE_BY
+
+
+def test_until_the_step_has_run_once_the_page_still_purges(client, settings):
+    """Review of A-05: a release without the new host script must not stop the retention."""
+    apply_admin_gate(settings)
+    tech, secret = technical_admin()
+    full_admin()
+    verified(client, tech, secret)
+    old = _call(timezone.now() - dt.timedelta(days=call_log.RETENTION_DAYS + 5))
+    recent = _call(timezone.now() - dt.timedelta(days=1))
+
+    assert client.get(reverse("haldus:mcp_calls")).status_code == 200
+
+    assert not McpToolCall.objects.filter(pk=old.pk).exists()
+    assert McpToolCall.objects.filter(pk=recent.pk).exists()
+
+
+def test_the_missing_step_is_reported_after_its_grace_date():
+    """Never run and past the grace date: the night shows `maintenance` as missing."""
+    from app.core import integration_status
+    from app.core.models import NightlyStepRecord
+
+    grace = nightly_outcome.NEW_STEP_GRACE_UNTIL["maintenance"]
+    assert grace <= dt.date(2027, 1, 31)  # long before the 90-day promise could break (8.3.2027)
+
+    from app.core import nightly_schedule
+
+    def night(day: dt.date) -> Any:
+        start = nightly_schedule.cycle_start_on(day)
+        NightlyStepRecord.objects.create(
+            cycle_start=start, step="lovable", outcome="SUCCEEDED", recorded_at=start
+        )
+        later = start + dt.timedelta(hours=20)
+        [found] = integration_status.history(nights=1, now=later).nights
+        [step] = [s for s in found.steps if s.step == "maintenance"]
+        return step
+
+    assert night(grace).expected is False
+    assert night(grace + dt.timedelta(days=1)).expected is True

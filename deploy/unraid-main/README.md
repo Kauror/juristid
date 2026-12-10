@@ -635,8 +635,16 @@ missing.
 log `$APPDATA/maintenance.log`): it deletes MCP call-log rows older than 90 days (docs/adr/0252)
 and Django sessions whose expiry has passed; a live session is never touched. Nothing is fetched.
 Either part failing makes the step FAILED (exit 1) and the other part still runs; a night with
-nothing past its time reads «SUCCEEDED_NO_NEW». Opening Haldus → «MCP päringud» no longer deletes
-anything. With this release's cycle script on the host, `--plan` lists `maintenance` last. Pause one
+nothing past its time reads «SUCCEEDED_NO_NEW».
+
+**Kit prerequisite:** the release that carries this step installs this release's
+`scripts/deploy/juristid-nightly-cycle.sh` on the host in the same deploy, and the kit refuses to
+call the deploy done unless `juristid-nightly-cycle.sh --plan` lists `maintenance` last. Two
+fallbacks keep a missed install from going quiet: until the step's first scheduled record exists,
+opening Haldus → «MCP päringud» still deletes calls past 90 days, as before; and from 1 January 2027
+(`nightly_outcome.NEW_STEP_GRACE_UNTIL`) a night without a `maintenance` record shows the step as
+missing on «Ööde ajalugu» and in the daily monitor, even if it never ran. After the first record
+the page deletes nothing. Pause one
 night with `touch $APPDATA/nightly/PAUSED-maintenance`; count without deleting with
 `... exec -T web python manage.py nightly_maintenance --dry-run`.
 

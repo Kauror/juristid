@@ -71,6 +71,11 @@ STEPS = (
 #: Steps a host-script kit installs after the release that added them (ADR 0236 amendment):
 #: a night before the step's first record does not count it as missing.
 NEW_STEPS = frozenset({"ecb-fx", "maintenance"})
+#: How long that exemption may last for a step whose absence would go unnoticed (review of
+#: audit A-05): from the day after this date a missing record counts as missing even if the
+#: step has never run, so a release whose host script was never installed shows up as a
+#: missing step on «Ööde ajalugu» and in the daily monitor instead of staying quiet.
+NEW_STEP_GRACE_UNTIL: dict[str, dt.date] = {"maintenance": dt.date(2026, 12, 31)}
 #: An unfinished run older than this was stopped from outside (as `WatchRun.aborted`).
 ABANDONED_AFTER = dt.timedelta(hours=3)
 #: The machine line's prefix, for the host script.
