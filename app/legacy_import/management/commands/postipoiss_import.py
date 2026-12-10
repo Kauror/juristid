@@ -12,6 +12,13 @@ Phases, in this order:
   suggested Teema for each listed letter (one Kirja ID per line), as the named
   person would on the Postipoiss page: the owner round's reviewed batch
   (owner decision 9.12). ``--dry-run`` runs the real code and rolls back.
+* ``choose-list --pairs FILE --actor EMAIL [--dry-run]`` — put each listed
+  letter on the named Teema (one ``KIRJA_ID;aaaa_nr`` per line), as the named
+  person would with «Vali teema»: the files review of 10.12 (owner decision
+  10.12). Waiting and background letters only. All or nothing.
+* ``background-list --kirja-ids FILE --actor EMAIL --note TEXT [--dry-run]`` —
+  leave each listed waiting letter as background with the note, as the named
+  person would with «Jäta taustaks». All or nothing.
 * ``complete-applied [--dry-run]`` — a letter applied earlier without a file
   whose file a later package brought becomes the opinion it is.
 * ``attach-earlier [--dry-run]`` — tie opinions imported before 9.12 to the
@@ -51,6 +58,8 @@ class Command(BaseCommand):
                 "load",
                 "auto-apply",
                 "accept-list",
+                "choose-list",
+                "background-list",
                 "complete-applied",
                 "attach-earlier",
                 "remove-list",
@@ -62,6 +71,8 @@ class Command(BaseCommand):
         parser.add_argument("--dry-run", action="store_true")
         parser.add_argument("--kirja-ids", default="")
         parser.add_argument("--actor", default="")
+        parser.add_argument("--pairs", default="")
+        parser.add_argument("--note", default="")
 
     def handle(self, *args: Any, **options: Any) -> None:
         phase = options["phase"]
@@ -101,6 +112,10 @@ class Command(BaseCommand):
                 if not options["dry_run"]:
                     self._require_gate()
                 self._accept_list(options)
+            elif phase in ("choose-list", "background-list"):
+                if not options["dry_run"]:
+                    self._require_gate()
+                self._decide_list(phase, options)
             elif phase == "load":
                 self._require_gate()
                 if not options["expect_package_sha256"]:
@@ -177,6 +192,87 @@ class Command(BaseCommand):
         prefix = "PROOVIJOOKS, midagi ei salvestatud\n" if options["dry_run"] else ""
         self.stdout.write(prefix + "\n".join(lines))
 
+    def _decide_list(self, phase: str, options: dict[str, Any]) -> None:
+        """`choose-list` / `background-list`: a reviewed list, decided as one act.
+
+        Unlike `accept-list`, a refusal stops the whole list: these rows were
+        checked one by one, so a letter that no longer fits means the list is
+        stale, and nothing of it is written.
+        """
+        from django.contrib.auth import get_user_model
+        from django.db import transaction
+        from django.db.models import Q
+        from django.utils import timezone
+
+        from app.documents.models import DocumentVersion
+
+        given = options["actor"] or "-"
+        actor = (
+            get_user_model().objects.filter(Q(upn__iexact=given) | Q(email__iexact=given)).first()
+        )
+        if actor is None:
+            raise CommandError(f"{phase} vajab --actor E-POST (olemasolev kasutaja).")
+        if phase == "choose-list":
+            if not options["pairs"]:
+                raise CommandError("choose-list vajab --pairs FAIL (KIRJA_ID;aaaa_nr real).")
+            rows = _list_rows(options["pairs"], pairs=True)
+        else:
+            if not options["kirja_ids"] or not options["note"].strip():
+                raise CommandError("background-list vajab --kirja-ids FAIL ja --note TEKST.")
+            rows = [(kirja_id, "") for kirja_id, _ in _list_rows(options["kirja_ids"], pairs=False)]
+        started = timezone.now()
+        written_keys: list[str] = []
+        counts = {"decided": 0, "created": 0, "joined": 0, "linked": 0}
+        refused: list[str] = []
+        with transaction.atomic():
+            sid = transaction.savepoint()
+            for kirja_id, reference in rows:
+                pairing = PostipoissPairing.objects.filter(letter__kirja_id=kirja_id).first()
+                if pairing is None:
+                    refused.append(f"{kirja_id}: kirja ei ole")
+                    continue
+                try:
+                    with transaction.atomic():
+                        if phase == "choose-list":
+                            outcome = postipoiss.choose(pairing, actor=actor, reference=reference)
+                            counts["created"] += int(outcome.submission_created)
+                            counts["joined"] += int(outcome.joined_existing)
+                            counts["linked"] += int(outcome.answer_linked)
+                        else:
+                            postipoiss.leave_as_background(
+                                pairing, actor=actor, note=options["note"].strip()
+                            )
+                except DomainError as refusal:
+                    refused.append(f"{kirja_id}: {refusal}")
+                    continue
+                counts["decided"] += 1
+            rollback = options["dry_run"] or bool(refused)
+            if rollback:
+                written_keys = list(
+                    DocumentVersion.objects.filter(
+                        source_identifier__startswith=f"{postipoiss.SOURCE_PREFIX}:",
+                        created_at__gte=started,
+                    ).values_list("storage_key", flat=True)
+                )
+                transaction.savepoint_rollback(sid)
+            else:
+                transaction.savepoint_commit(sid)
+        if written_keys:
+            # The evidence bytes are outside the transaction (QA26-BUG-07).
+            postipoiss._discard_rehearsal_bytes(written_keys)
+        lines = [
+            f"nimekirjas: {len(rows)}",
+            f"otsustatud: {counts['decided']}",
+            f"uusi väljasaadetud arvamusi: {counts['created']}",
+            f"liidetud olemasoleva arvamusega: {counts['joined']}",
+            f"seotud Lovable'i saatmise või vastatud tähtajaga: {counts['linked']}",
+            f"keeldutud: {len(refused)}",
+        ] + [f"  {line}" for line in refused]
+        prefix = "PROOVIJOOKS, midagi ei salvestatud\n" if options["dry_run"] else ""
+        self.stdout.write(prefix + "\n".join(lines))
+        if refused and not options["dry_run"]:
+            raise CommandError("Midagi ei salvestatud: nimekirjas on keeldutud kirju.")
+
     def _package(self, options: dict[str, Any]) -> str:
         if not options["package"]:
             raise CommandError("--package on kohustuslik.")
@@ -203,3 +299,25 @@ class Command(BaseCommand):
             .order_by("state", "tier")
         ):
             self.stdout.write(f"  {row['state']:<10} {row['tier']}  {row['n']}")
+
+
+def _list_rows(path: str, *, pairs: bool) -> list[tuple[str, str]]:
+    """One letter per line; with ``pairs``, ``KIRJA_ID;aaaa_nr``. Blank lines and
+    ``#`` comments are skipped; a repeated letter is refused (one decision each)."""
+    rows: list[tuple[str, str]] = []
+    with open(path, encoding="utf-8-sig") as handle:
+        for raw in handle:
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            if pairs:
+                kirja_id, sep, reference = line.rpartition(";")
+                if not sep or not kirja_id.strip() or not reference.strip():
+                    raise CommandError(f"Rida pole kujul KIRJA_ID;aaaa_nr: {line!r}")
+                rows.append((kirja_id.strip(), reference.strip()))
+            else:
+                rows.append((line, ""))
+    seen = [kirja_id for kirja_id, _ in rows]
+    if len(seen) != len(set(seen)):
+        raise CommandError("Nimekirjas on sama kiri mitu korda.")
+    return rows
