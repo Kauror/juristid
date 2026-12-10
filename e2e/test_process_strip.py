@@ -323,6 +323,11 @@ def register_a_send(page, matter_url: str, *, filename: str, sent_on: str) -> No
     form.locator("[name=sent_on]").fill(sent_on)
     # Any seeded institution makes this a real send. Which one it is belongs to
     # the intake tests.
+    # «vastab tähtajale» is ticked by default since L-142; these sends are
+    # recorded beside a deadline they do not answer.
+    answers = form.locator("input[name=vastab_tahtajale]")
+    if answers.count():
+        answers.uncheck()
     choose_organisation(page, "koja-adressaat")
     with page.expect_response(
         lambda response: "/lisa/koja-arvamus/" in response.url and response.request.method == "POST"
