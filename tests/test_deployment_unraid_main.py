@@ -1118,7 +1118,8 @@ def test_the_mcp_server_has_its_own_minimal_environment(compose: dict[str, Any])
     assert environment["SEED_DEV_DATA"] == "0"
     assert environment["POSTGRES_HOST"] == "db"
     assert environment["POSTGRES_SSLMODE"] == "disable"
-    assert environment["MCP_LISTEN_HOST"] == "0.0.0.0"  # noqa: S104 - the container network
+    # Its fixed `mcp_edge` address, not the wildcard (audit A-04).
+    assert environment["MCP_LISTEN_HOST"] == SERVER_EDGE_ADDRESS
     assert str(environment["MCP_LISTEN_PORT"]) == "8001"
     assert server["depends_on"] == {"db": {"condition": "service_healthy"}}
 
@@ -1449,3 +1450,48 @@ def test_the_gateway_answers_its_healthcheck_and_mcp_at_its_listen_address(setti
     settings.MCP_WRITE_LISTEN_HOST = "0.0.0.0"  # noqa: S104 - the wildcard case
     assert gateway.probe_host() == "127.0.0.1"
     assert not any(host.startswith("0.0.0.0") for host in gateway.allowed_hosts())  # noqa: S104
+
+
+#: `mcp`'s one fixed address, on `mcp_edge` only (audit A-04).
+SERVER_EDGE_ADDRESS = "10.213.251.10"
+
+
+def test_the_mcp_server_listens_only_on_its_fixed_edge_address(compose: dict[str, Any]) -> None:
+    """Not 0.0.0.0: web, the workers, the Cloudflare tunnel and the gateway share a network with it.
+
+    The same plan as the gateway's on `mcp_write`: a fixed subnet outside
+    Docker's default pools, the container pinned to one address in it, the
+    server bound to exactly that address, and the tunnel client still dialling
+    the alias `mcp`, which Docker answers on `mcp_edge` with that address.
+    """
+    import ipaddress
+
+    server = compose["services"][MCP]
+    listen = server["environment"]["MCP_LISTEN_HOST"]
+    assert listen == SERVER_EDGE_ADDRESS
+    assert server["networks"]["mcp_edge"]["ipv4_address"] == listen
+    assert "mcp" in server["networks"]["mcp_edge"]["aliases"]
+    for other in ("internal", "mcp_write"):
+        assert not (server["networks"][other] or {}).get("ipv4_address"), other
+    [config] = compose["networks"]["mcp_edge"]["ipam"]["config"]
+    subnet = ipaddress.ip_network(config["subnet"])
+    address = ipaddress.ip_address(listen)
+    assert address in subnet and address not in (subnet.network_address, subnet.broadcast_address)
+    assert subnet.is_private and subnet.prefixlen >= 28
+    for pool in ("172.16.0.0/12", "192.168.0.0/16"):
+        assert not subnet.overlaps(ipaddress.ip_network(pool)), pool
+    for name, network in compose["networks"].items():
+        if name == "mcp_edge":
+            continue
+        for other in (network.get("ipam") or {}).get("config", []):
+            assert not subnet.overlaps(ipaddress.ip_network(other["subnet"])), name
+    # Still a bridge that reaches the internet: the tunnel client dials out.
+    assert compose["networks"]["mcp_edge"].get("internal") is not True
+    # The healthcheck is the management command, which asks the listen address.
+    assert server["healthcheck"]["test"] == [
+        "CMD",
+        "python",
+        "manage.py",
+        "check_mcp_server",
+        "--quiet",
+    ]

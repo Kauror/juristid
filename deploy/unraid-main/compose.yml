@@ -843,9 +843,14 @@ services:
       # As on every other service in this file: `config/test_safety.py` refuses
       # to run the test suite in a process that inherits this marker.
       JURISTID_RUNTIME: deployed
-      # The container-network address, so `mcp-tunnel` can reach it as
-      # http://mcp:8001/mcp over `mcp_edge`. Still no host port.
-      MCP_LISTEN_HOST: 0.0.0.0
+      # Its fixed address on `mcp_edge` and nothing else (audit A-04): port
+      # 8001 is served on that network only, so `mcp-tunnel` reaches it as
+      # http://mcp:8001/mcp (the alias below resolves to this address there),
+      # and the services it shares `internal` with (web, the workers, the
+      # Cloudflare tunnel) and `mcp-writer` on `mcp_write` cannot even
+      # connect. The healthcheck asks the same address, which is always an
+      # allowed Host (app/mcp_server/listen.py). Still no host port.
+      MCP_LISTEN_HOST: 10.213.251.10
       MCP_LISTEN_PORT: "8001"
       SEED_DEV_DATA: "0"
       # Where the write tools forward a prepare or a commit (docs/adr/0189):
@@ -878,10 +883,13 @@ services:
     # every recreate attaches it (tests/test_deployment_unraid_main.py).
     # `mcp_write` needs none: `mcp` dials the gateway by its fixed address and
     # the gateway never calls back. `internal` needs none: nothing there
-    # calls `mcp`.
+    # calls `mcp` — and since A-04 nothing there can, because the server
+    # listens on its fixed `mcp_edge` address only. `internal` and `mcp_write`
+    # remain for the connections `mcp` itself opens (db, the gateway).
     networks:
       internal: {}
       mcp_edge:
+        ipv4_address: 10.213.251.10
         aliases:
           - mcp
       mcp_write: {}
@@ -1106,9 +1114,18 @@ networks:
   # `mcp` and `mcp-tunnel`, and nothing else (MCPSEC-02, docs/adr/0185 §6) —
   # both behind the `mcp` profile. A bridge that reaches the internet, because
   # the tunnel client dials out to api.openai.com.
+  # A fixed subnet since audit A-04, so `mcp` can listen on one fixed address
+  # (10.213.251.10) like the gateway on `mcp_write`: next to that network's
+  # 10.213.250.0/28, outside Docker's default pools, and a /28 is all two
+  # containers need. Still an ordinary bridge (not `internal: true`). Changing
+  # the address plan of an existing network needs the network recreated:
+  # docs/mcp/OPERATIONS.md, «Binding mcp to its mcp_edge address».
   mcp_edge:
     name: juristid-main-mcp-edge
     driver: bridge
+    ipam:
+      config:
+        - subnet: 10.213.251.0/28
   # `mcp` and `mcp-writer`, and nothing else (docs/adr/0189). `internal: true`:
   # this network itself has no route off the host (the gateway still has one
   # through `internal`, which it needs for `db`). The tunnel client is not on
