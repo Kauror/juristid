@@ -12,6 +12,18 @@
 # feat/signed-container-contents (+ fix/a07-email-signature-resources, A-07): .asice/.bdoc avatakse, sisu failid dokumentideks ümbriku alla; olemasolevad 362
 # ümbrikku ja 82 .doc faili pannakse järjekorda (queue_newly_readable_files). Andmebaasi muudatusi ei ole. KAVANDATUD kuupäev: nihuta see enne paigaldust tegelikule päevale.
 [[day]]
+date = 2026-12-11
+basis = "deployment"
+changes = [
+  # Kasutajatesti 10.12 parandused, PR 3 (testteemad ja arvud).
+  "Testteemade märge ütleb nüüd selgelt, et testteemad on Osakonna ja Arvamuste lehe arvudes sees, aga päris aruandlusse ja statistikasse ei lähe. Osakonna «Muudatustes» on testteema rida märgitud TEST ning Teemade «tabelis kuvatud» Excelis on testteemade jaoks veerg «Testandmed».",
+  "Osakonna «Tehtud» plokk ütleb, kui arvamuste arv on suurem kui all olev nimekiri (arvus on ka registriajaloo ja Lovable'i järgi saadetud arvamused), ja «Näita kõiki» loeb ridu, mitte sissekandeid. «Muudatused» ütleb, et seal loetakse inimeste tehtud muudatusi ja mitu Lovable'i sünkroonimise muudatust jäi välja.",
+  "Statistikas on «Tähtajaks esitatud» protsendi all näha, mitmest tähtajaga arvamusest see on arvutatud. «Uusi teemasid perioodil» on nüüd «Juristides loodud uusi teemasid perioodil», et seda ei loetaks Ülevaate «Sisse tulnud teemade» kõrval valesti. «Klassifitseerimata» juures on öeldud, et valdkond on kinnitamata ja kinnitada saab Liigitamise lehel. Graafikute Excelis on periood kirjas üks kord.",
+  "Saadetud arvamuste lehel on öeldud, et seal on Juristidesse dokumendina registreeritud arvamused ja miks Statistika arv on suurem.",
+  "Minu statistikas ei loeta suletud teema üleandmist enam «Uute teemade» hulka, ja lehe ülaosas on lahti seletatud, mida tähendavad «≥ 8» ja «—».",
+]
+
+[[day]]
 date = 2026-12-10
 basis = "deployment"
 changes = [

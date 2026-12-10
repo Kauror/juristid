@@ -299,3 +299,28 @@ def test_export_two_query_count_does_not_grow_per_row(specialist):
         register_export.full_workbook(specialist)
 
     assert len(many) == len(few)
+
+
+def test_export_one_marks_a_test_teema(signed_in, specialist):
+    """L-146 (live user test 10.12): tabel.xlsx says which rows are TEST."""
+    from app.matters.models import MatterDataClass
+
+    factories.MatterFactory(title="Päris rida")
+    factories.MatterFactory(title="Proovi rida", data_class=MatterDataClass.TEST)
+
+    book = _book(signed_in.get(f"{TABLE}?jarjestus=title&veerud=viide"))
+    sheet = book["Teemad"]
+
+    assert [cell.value for cell in sheet[1]][:2] == ["Testandmed", "Pealkiri"]
+    marks = {row[1]: row[0] for row in _rows(sheet)}
+    assert marks["Proovi rida"] == "TEST"
+    assert not marks["Päris rida"]
+    assert any("testteemad" in (cell.value or "") for cell in book["Teave"]["A"])
+
+
+def test_export_one_without_test_rows_has_no_mark_column(signed_in, specialist):
+    factories.MatterFactory(title="Päris rida")
+
+    sheet = _book(signed_in.get(f"{TABLE}?jarjestus=title&veerud=viide"))["Teemad"]
+
+    assert sheet[1][0].value == "Pealkiri"

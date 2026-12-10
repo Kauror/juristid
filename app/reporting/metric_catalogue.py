@@ -574,8 +574,11 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
     ),
     _matter(
         NEW_NATIVE_FULL_MATTERS,
-        "Uusi teemasid perioodil",
-        "Süsteemis loodud täielikud teemad, mille saabumise kuupäev on perioodis.",
+        # L-181 (live user test 10.12): named for what it counts, so it is not
+        # read beside Ülevaade's «Sisse tulnud teemad» (which counts imports).
+        "Juristides loodud uusi teemasid perioodil",
+        "Juristides endas loodud täielikud teemad, mille saabumise kuupäev on perioodis. "
+        "Lovable'ist ja registrist tulnud teemad on Ülevaate näitajas «Sisse tulnud teemad».",
         population="Nähtavad teemad, kirje liik FULL, päritolu NATIVE",
         time_basis=TimeBasis.RECEIVED_DATE,
         eligible_record_modes=(RecordMode.FULL.value,),
@@ -590,10 +593,11 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
     ),
     _matter(
         NEW_NATIVE_FULL_MATTERS_BY_MONTH,
-        "Uued teemad kuude kaupa",
+        "Juristides loodud uued teemad kuude kaupa",
         (
-            "Süsteemis loodud täielikud teemad saabumise kuu järgi. Sama "
-            "populatsioon ja sama kell nagu näitajal „Uusi teemasid perioodil“."
+            "Juristides endas loodud täielikud teemad saabumise kuu järgi. Sama "
+            "populatsioon ja sama kell nagu näitajal „Juristides loodud uusi teemasid "
+            "perioodil“."
         ),
         population="Nähtavad teemad, kirje liik FULL, päritolu NATIVE, saabumise kuupäev teada",
         time_basis=TimeBasis.RECEIVED_DATE,

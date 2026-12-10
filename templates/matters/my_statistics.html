@@ -60,6 +60,9 @@ A value that is not the period's whole count reads «≥ N» or «—» with an
     </div>
   </section>
 
+  {# L-200 / L-226 (live user test 10.12): what «≥» and «—» mean, in words, once. #}
+  <p class="cardnote muted" data-mystats-legend>«≥ 8» tähendab «vähemalt 8»: Juristides on kirjas 8, aga osa selle perioodi tööst tehti enne, kui Juristid seda salvestama hakkas (näiteks Lovable'is). «—» tähendab, et Juristides selle perioodi kohta kirjeid ei ole, mitte nulli.</p>
+
   {% for group in stats.groups %}
     <section class="mystats__group" aria-labelledby="mystats-{{ group.key }}">
       <h2 class="mystats__grouptitle" id="mystats-{{ group.key }}">{{ group.title }}</h2>
