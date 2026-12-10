@@ -108,7 +108,7 @@ _RECENT_SALT = "app.mcp_writes.approval_views.recent_verification"
 
 GENERIC_REFUSAL = (
     "Seda muudatust ei saa siin kinnitada. Ava link uuesti oma ChatGPT vestlusest ja "
-    "kontrolli, et tegutsed Juristidis iseendana."
+    "kontrolli, et tegutsed Juristides iseendana."
 )
 BAD_CODE = (
     "Kood ei sobi või sellel kasutajal pole muudatuste kinnitamise õigust. Sisesta "

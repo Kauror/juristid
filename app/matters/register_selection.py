@@ -38,7 +38,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from django.db.models import F, QuerySet
-from django.db.models.functions import Coalesce
+from django.db.models.functions import Coalesce, Collate, Lower
 
 from app.core.authorization import distinct_if_fans_out
 from app.intelligence import commencements
@@ -69,7 +69,10 @@ SORT_FIELDS: dict[str, tuple[Any, ...]] = {
         F("native_reference_number").desc(nulls_last=True),
         F("reference_number").desc(nulls_last=True),
     ),
-    "title": ("title",),
+    # Estonian alphabetical order, case set aside: «Ä» after «Z»-less «A…»
+    # titles, «Ü» after «T», a lowercase «v» among the «V»s (live user test
+    # L-228). `et-x-icu` is one of PostgreSQL's built-in ICU collations.
+    "title": (Collate(Lower("title"), "et-x-icu"),),
     "updated": ("-updated_at",),
     "deadline": ("response_deadline",),
 }

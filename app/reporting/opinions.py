@@ -63,7 +63,7 @@ SOURCE_IMPORTED = "imported"
 #: What each record is called where a list shows which one a sent opinion is
 #: read from (r101, audit FUNB-02): the three records of docs/adr/0214 §2.
 SOURCE_LABELS = {
-    SOURCE_SUBMISSION: "Juristidis registreeritud",
+    SOURCE_SUBMISSION: "Juristides registreeritud",
     SOURCE_ANSWERED: "Vastatud ilma dokumendita",
     SOURCE_IMPORTED: "Registri ajalugu (imporditud)",
 }

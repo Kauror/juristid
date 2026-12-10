@@ -948,7 +948,9 @@ def test_each_summary_names_its_window_and_counts_the_deadlines_it_opens(
     for group, summary in zip(populated, summaries, strict=True):
         assert group.label.upper() in summary, group.key
         assert group.range_label in summary, group.key
-        assert f"kõik {group.count}" in summary, group.key
+        # L-199: one row reads «1 tähtaeg», not «kõik 1 tähtaega».
+        shown = "1" if group.count == 1 else f"kõik {group.count}"
+        assert shown in summary, group.key
         # The chevron is a `::after` in the stylesheet. In the markup it would
         # be in the accessible name, read out as a word.
         assert "▾" not in summary and "▴" not in summary
@@ -1097,7 +1099,7 @@ def test_a_review_date_still_never_reaches_a_window(client, department_head, fou
 
     week = next(g for g in dd.upcoming_groups(department_head, today) if g.key == "nadal")
     assert week.count == 1
-    assert "kõik 1" in panel
+    assert '>1<span class="visually-hidden"> tähtaeg</span>' in panel
 
 
 def test_a_restricted_deadline_is_disclosed_to_every_reader_and_not_to_an_outsider(
@@ -1136,7 +1138,7 @@ def test_a_restricted_deadline_is_disclosed_to_every_reader_and_not_to_an_outsid
         assert ("Piiratud tähtajaga teema" in panel) is may_see, person
         group = next(g for g in dd.upcoming_groups(person, today) if g.key == "tana")
         assert group.count == (1 if may_see else 0)
-        assert ("kõik 1" in panel) is may_see, person
+        assert ('>1<span class="visually-hidden"> tähtaeg</span>' in panel) is may_see, person
 
 
 # =========================================================================

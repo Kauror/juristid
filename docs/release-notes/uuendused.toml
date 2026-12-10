@@ -46,6 +46,11 @@ changes = [
   "ELi teemade menetluse kulg on õiges järjekorras: «ELi menetlus» enne «Eesti seisukohta».",
   "«Seo olemasoleva teemaga» ütleb, kui otsing leidis ka testteemasid, mida päris teemaga siduda ei saa.",
   "Dokumendi üleslaadimise teade on «Dokument on salvestatud», ja kui teemal on juba sama nimega dokument, öeldakse seda.",
+  # Kasutajatesti 10.12 parandused, PR 5 (sõnad, järjestus, navigeerimine).
+  "Teemade järjestus pealkirja järgi on nüüd eesti tähestiku järgi ning suur- ja väiketähte eristamata: «Ä» ja «Ü» on tähestiku lõpus, väikse algustähega pealkiri on teiste sama tähega pealkirjade seas.",
+  "Ühe tähega otsingut ei tehta enam (see oli aeglane ja leidis peaaegu kõik); leht palub kirjutada vähemalt kaks tähemärki.",
+  "Lehe number 0 või väiksem avab esimese lehe, mitte viimase.",
+  "Rakenduse nimi on igal pool kirjas ühtemoodi («Juristides»). Osakonna «Eesolevas» on ühe tähtaja juures «1», mitte «kõik 1 tähtaega», ja ühe teema korral «Ava teema». Tööloendi filter «Tähtaeg ees» on nüüd «Tähtaeg tulemas». Teavituste lehel ei ole enam tühja «Vastutaja puudub» pealkirja.",
 ]
 
 [[day]]
