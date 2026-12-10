@@ -73,10 +73,10 @@ READ_ONLY_DESCRIPTION = "Ainult lugemine: otsing ja teemade, dokumentide ning aj
 #: without the write permission is given read alone (docs/mcp/OAUTH-SCOPES.md).
 READ_WRITE_DESCRIPTION = (
     "Lugemine ja muudatuste ettevalmistamine: otsing ja teemade, dokumentide ning ajaloo "
-    "lugemine ning muudatuste ettepanekud — iga muudatus vajab eraldi kinnitust Juristidis"
+    "lugemine ning muudatuste ettepanekud — iga muudatus vajab eraldi kinnitust Juristides"
 )
 READ_WRITE_NOTE = (
-    "Ükski muudatus ei jõustu ilma, et kinnitaksid selle ise Juristidis oma autentija koodiga. "
+    "Ükski muudatus ei jõustu ilma, et kinnitaksid selle ise Juristides oma autentija koodiga. "
     "Kui sinu ligipääsul muudatuste ettevalmistamise luba ei ole, antakse ainult lugemine."
 )
 

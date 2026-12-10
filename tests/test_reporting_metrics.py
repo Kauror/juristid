@@ -250,7 +250,7 @@ def test_matters_are_bucketed_by_how_many_submissions_they_produced(world, repor
     composition = segments(world.martin, keys.MATTERS_BY_SUBMISSION_COUNT, reporting_context)
     assert composition == {
         # r101, audit DATA-05: the bucket counts registered documents and says so.
-        "Juristidis registreeritud arvamust ei ole": 4,
+        "Juristides registreeritud arvamust ei ole": 4,
         "Üks arvamus": 2,
         "Kaks või rohkem": 1,
     }

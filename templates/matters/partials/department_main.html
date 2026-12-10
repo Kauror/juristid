@@ -100,7 +100,7 @@ Matters.
     <h2 class="ovsection__title">Vajab sekkumist</h2>
     <span class="ovsection__meta">{{ page.intervention_total }} rida</span>
     <span class="ovsection__spacer"></span>
-    <a class="ovsection__link" href="{{ page.intervention_url }}">Ava kõik {{ page.intervention_matters }} teemat →</a>
+    <a class="ovsection__link" href="{{ page.intervention_url }}">{% if page.intervention_matters == 1 %}Ava teema →{% else %}Ava kõik {{ page.intervention_matters }} teemat →{% endif %}</a>
   </div>
 
   <div class="ovsection__rows">
@@ -199,7 +199,7 @@ control that promised one of them would be lying about what it does
             beside it already says what the window holds, and read out the name
             would otherwise stop at a bare number.
           {% endcomment %}
-          <span class="uxdl__all">kõik {{ group.count }}<span class="visually-hidden"> tähtaega</span></span>
+          <span class="uxdl__all">{% if group.count == 1 %}1<span class="visually-hidden"> tähtaeg</span>{% else %}kõik {{ group.count }}<span class="visually-hidden"> tähtaega</span>{% endif %}</span>
         </summary>
         {% comment %}
           Every row in the window, in the order the read model put them.

@@ -2196,7 +2196,7 @@ def matter_list(request: HttpRequest) -> HttpResponse:
     # register it bought nothing and cost every row's subqueries before the
     # page limit — and, in the production image, JIT compilation besides.
     paginator = _RegisterPaginator(distinct_if_fans_out(queryset), per_page)
-    page = paginator.get_page(params.get("leht"))
+    page = paginator.get_page(_page_number(params.get("leht")))
 
     query_without_page = params.copy()
     query_without_page.pop("leht", None)
@@ -11229,3 +11229,15 @@ def add_opinion_working_documents_view(
         )
 
     return _render_overview(request, matter)
+
+
+def _page_number(raw: Any) -> Any:
+    """``?leht=0`` or a negative page is the first page, not the last (L-177).
+
+    Django's `get_page` answers any page below 1 with the last one.
+    """
+    try:
+        number = int(str(raw))
+    except (TypeError, ValueError):
+        return raw
+    return max(number, 1)

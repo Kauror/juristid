@@ -1950,7 +1950,7 @@ WORK_POPULATION_LABELS: dict[str, str] = {
     WORK_DEADLINE_NEXT_WEEK: "Tähtaeg järgmisel nädalal",
     WORK_DEADLINE_30_DAYS: "Tähtaeg 30 päeva jooksul",
     WORK_DEADLINE_BEYOND: "Tähtaeg kaugemal",
-    WORK_DEADLINE_WINDOW: "Tähtaeg ees",
+    WORK_DEADLINE_WINDOW: "Tähtaeg tulemas",  # L-199: «ees» read as a typo
     WORK_NEEDS_ATTENTION: "Vajab sekkumist",
     WORK_QUIET_30: f"Muutusteta {QUIET_DAYS} p",
     WORK_UNDATED: "Kuupäevata",

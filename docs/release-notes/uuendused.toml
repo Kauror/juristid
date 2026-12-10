@@ -12,6 +12,17 @@
 # feat/signed-container-contents (+ fix/a07-email-signature-resources, A-07): .asice/.bdoc avatakse, sisu failid dokumentideks ümbriku alla; olemasolevad 362
 # ümbrikku ja 82 .doc faili pannakse järjekorda (queue_newly_readable_files). Andmebaasi muudatusi ei ole. KAVANDATUD kuupäev: nihuta see enne paigaldust tegelikule päevale.
 [[day]]
+date = 2026-12-11
+basis = "deployment"
+changes = [
+  # Kasutajatesti 10.12 parandused, PR 5 (sõnad, järjestus, navigeerimine).
+  "Teemade järjestus pealkirja järgi on nüüd eesti tähestiku järgi ning suur- ja väiketähte eristamata: «Ä» ja «Ü» on tähestiku lõpus, väikse algustähega pealkiri on teiste sama tähega pealkirjade seas.",
+  "Ühe tähega otsingut ei tehta enam (see oli aeglane ja leidis peaaegu kõik); leht palub kirjutada vähemalt kaks tähemärki.",
+  "Lehe number 0 või väiksem avab esimese lehe, mitte viimase.",
+  "Rakenduse nimi on igal pool kirjas ühtemoodi («Juristides»). Osakonna «Eesolevas» on ühe tähtaja juures «1», mitte «kõik 1 tähtaega», ja ühe teema korral «Ava teema». Tööloendi filter «Tähtaeg ees» on nüüd «Tähtaeg tulemas». Teavituste lehel ei ole enam tühja «Vastutaja puudub» pealkirja.",
+]
+
+[[day]]
 date = 2026-12-10
 basis = "deployment"
 changes = [

@@ -59,7 +59,7 @@ from app.submissions.models import Submission, addressed_to, addressee_prefetch
 #: Under every figure that still counts `Submission`s — recipients, kind, files
 #: per Teema: what only a document registered in Juristid has (docs/adr/0214 §6).
 _ERA_NOTE = (
-    "Ainult Juristidis failiga registreeritud arvamused: saaja, liik ja fail on "
+    "Ainult Juristides failiga registreeritud arvamused: saaja, liik ja fail on "
     "olemas ainult neil. Kõigi saadetud arvamuste arv on «Saadetud arvamusi»."
 )
 
@@ -163,7 +163,7 @@ def _submission_url(context: ReportingContext, **extra: str) -> str:
 
 #: What «arvamusi välja» counts, said under every count that reads the one reader.
 SENT_NOTE = (
-    "Loeb kõik saadetud arvamused: Juristidis registreeritud «Koja arvamus», "
+    "Loeb kõik saadetud arvamused: Juristides registreeritud «Koja arvamus», "
     "vastatud tähtaeg ilma dokumendita ja registri ajaloo «välja saadetud» "
     "(üks arvamus loetakse üks kord)."
 )
@@ -327,7 +327,7 @@ def visible_sent_count(context: ReportingContext) -> Coalesce:
 
 
 #: The «0» bucket of «Teemad arvamuste arvu järgi»: registered documents, not every sent opinion.
-ZERO_REGISTERED = "Juristidis registreeritud arvamust ei ole"
+ZERO_REGISTERED = "Juristides registreeritud arvamust ei ole"
 
 
 def matters_by_submission_count(context: ReportingContext) -> MetricResult:

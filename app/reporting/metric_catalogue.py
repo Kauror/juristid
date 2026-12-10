@@ -57,10 +57,10 @@ _ERA_SUBMISSION = (
 #: What every «saadetud arvamused» count reads since the owner's decision of
 #: 2026-11-19 (docs/adr/0214 §6): the one reader `reporting.opinions.opinion_facts`.
 _SENT_OPINIONS_DESCRIPTION = (
-    "Kõik Koja saadetud arvamused ühest lugejast: Juristidis saadetud «Koja "
+    "Kõik Koja saadetud arvamused ühest lugejast: Juristides saadetud «Koja "
     "arvamus», tähtaeg, millele vastati ilma dokumendita, ja registri ajaloo "
     "«välja saadetud». Registri kirje ja Juristidi kirje samal teemal seitsme päeva "
-    "jooksul on üks arvamus; kaks Juristidis registreeritud arvamust on kaks."
+    "jooksul on üks arvamus; kaks Juristides registreeritud arvamust on kaks."
 )
 _SENT_OPINIONS_POPULATION = "Nähtavad päris teemad; saadetud arvamused kolmest kirjest"
 _SENT_OPINIONS_EXCLUSIONS = (
@@ -69,7 +69,7 @@ _SENT_OPINIONS_EXCLUSIONS = (
 _ERA_SENT_OPINIONS = (
     "Aastad 2011–2026 tulevad registri ajaloost («välja saadetud», ilma failita) ja "
     "Juristidi kirjetest; Postipoisi kirjad on lisatud aastatest 2008–2026, kui teema "
-    "oli teada. Saaja, liik ja fail on ainult Juristidis registreeritud arvamusel."
+    "oli teada. Saaja, liik ja fail on ainult Juristides registreeritud arvamusel."
 )
 
 #: The first year the opinions archive holds anything at all. Measured, not
@@ -553,7 +553,7 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
     _matter(
         MATTERS_BY_SUBMISSION_COUNT,
         "Teemad arvamuste arvu järgi",
-        "Mitu Juristidis registreeritud arvamust ühel teemal on: 0, 1 või 2 ja rohkem.",
+        "Mitu Juristides registreeritud arvamust ühel teemal on: 0, 1 või 2 ja rohkem.",
         population="Nähtavad täielikud teemad",
         version=2,
         eligible_record_modes=(RecordMode.FULL.value,),
