@@ -13,7 +13,7 @@ from __future__ import annotations
 import pytest
 from django.urls import reverse
 
-from app.matters.models import RecordMode
+from app.matters.models import MatterDataClass, RecordMode
 from tests import factories
 
 pytestmark = pytest.mark.django_db
@@ -67,6 +67,29 @@ def test_the_split_follows_a_search(signed_in, world):
     assert split is not None
     assert (split["full"], split["archive"]) == (0, 1)
     assert "q=Arhiiviteema" in split["archive_query"]
+    # A zero part is said, not offered as a link to an empty list.
+    body = response.content.decode()
+    assert "0 töös" in body
+    assert split["full_query"].replace("&", "&amp;") not in body
+
+
+def test_the_split_follows_a_non_status_filter(signed_in, world):
+    area = factories.PolicyAreaFactory()
+    world["work"][0].policy_areas.add(area)
+    world["archive"].policy_areas.add(area)
+
+    response = signed_in.get(REGISTER, {"valdkond": area.key})
+
+    assert response.context["total"] == 2
+    split = response.context["open_archive_split"]
+    assert (split["full"], split["archive"]) == (1, 1)
+    for query, expected in (
+        (split["full_query"], world["work"][0]),
+        (split["archive_query"], world["archive"]),
+    ):
+        assert f"valdkond={area.key}" in query
+        rows = _follow(signed_in, query)
+        assert [m.pk for m in rows.context["page"].object_list] == [expected.pk]
 
 
 @pytest.mark.parametrize(
@@ -83,14 +106,19 @@ def test_no_split_when_nothing_open_is_an_archive_record(signed_in, db):
     assert signed_in.get(REGISTER).context["open_archive_split"] is None
 
 
-def test_osakonds_figure_opens_exactly_the_rows_it_counts(client, world):
-    head = factories.DepartmentHeadFactory()
-    client.force_login(head)
+@pytest.mark.parametrize("viewer", ["head", "specialist"])
+def test_osakonds_figure_opens_exactly_the_rows_it_counts(client, world, viewer):
+    # A TEST Teema is open work Osakond counts (QA-03 / F-09): the link must
+    # open it too, not only the REAL rows.
+    factories.MatterFactory(title="Testteema", data_class=MatterDataClass.TEST)
+    user = factories.DepartmentHeadFactory() if viewer == "head" else factories.UserFactory()
+    client.force_login(user)
 
     page = client.get(OSAKOND)
     assert page.status_code == 200
     department = page.context["page"]
-    assert department.open_matters == 2
+    assert department.open_matters == 3
+    assert department.open_test_matters == 1
     link = department.open_matters_url.replace("&", "&amp;")
     assert f'href="{link}"' in page.content.decode()
 
