@@ -346,8 +346,9 @@ instrumentation was not removed from pull requests to buy time — sharding pays
 for it instead.
 
 **The combined report has a floor since 10.12.2026 (audit A-30).** The
-`Coverage across the whole suite` step runs `coverage report --fail-under`
-with `COVERAGE_FLOOR` (93) set on that step alone, after the completeness step
+`Coverage across the whole suite` step runs `coverage report --precision=2
+--fail-under` with `COVERAGE_FLOOR` (93) set on that step alone (at the default
+precision 0 the total is rounded first, so 92.5 % would pass a floor of 93), after the completeness step
 proved all 14 fragments arrived, so the floor is always measured against the
 whole suite:
 

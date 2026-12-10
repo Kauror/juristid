@@ -883,7 +883,9 @@ jobs:
         run: |
           find fragments -name '.coverage.shard-*' -exec cp {} . \;
           uv run coverage combine
-          uv run coverage report --show-missing --fail-under="$COVERAGE_FLOOR"
+          # --precision=2: at the default 0 the total is rounded before the
+          # comparison, so 92.5 % would read as 93 and pass a floor of 93.
+          uv run coverage report --show-missing --precision=2 --fail-under="$COVERAGE_FLOOR"
 
       - name: Upload the combined coverage
         if: always()

@@ -78,6 +78,7 @@ def test_the_floor_is_on_the_combined_report_only() -> None:
     floor = float(step["env"]["COVERAGE_FLOOR"])
     assert floor >= 93, "the floor was justified at 93 from a 94.2 % baseline; do not lower it"
     assert '--fail-under="$COVERAGE_FLOOR"' in step["run"]
+    assert "--precision=2" in step["run"], "rounded to whole percent, 92.5 % would pass 93"
     assert step["run"].index("coverage combine") < step["run"].index("--fail-under")
     names = list(_gate_steps())
     assert names.index("Every shard reported, and nothing else did") < names.index(
@@ -113,10 +114,10 @@ def _fragment(folder: pathlib.Path, shard: int, calls: str) -> None:
     shutil.move(folder / f".coverage.shard-{shard}", target / f".coverage.shard-{shard}")
 
 
-def _library(folder: pathlib.Path) -> None:
+def _library(folder: pathlib.Path, functions: int = 25) -> None:
     # 1 + 25 + 25 = 51 statements: the import runs 1 + 25 (each def line), the
     # bodies are the rest.
-    body = "".join(f"def f{i}():\n    return {i}\n" for i in range(25))
+    body = "".join(f"def f{i}():\n    return {i}\n" for i in range(functions))
     (folder / "lib.py").write_text("X = 1\n" + body, encoding="utf-8")
 
 
@@ -140,7 +141,7 @@ def test_an_aggregate_at_the_floor_passes_and_is_combined_across_shards(
     _fragment(tmp_path, 2, "\n".join(f"lib.f{i}()" for i in range(13, 25)))
     result = _run(_floor_step(), tmp_path, {})
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "100%" in result.stdout
+    assert "100.00%" in result.stdout
 
 
 # -- a missing shard still fails -----------------------------------------------
@@ -170,3 +171,13 @@ def test_every_shard_present_passes_the_completeness_step(tmp_path: pathlib.Path
     _reports(tmp_path, list(range(1, int(step["env"]["SHARD_COUNT"]) + 1)))
     result = _run(step, tmp_path, {})
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+@needs_bash
+def test_a_total_that_rounds_up_to_the_floor_still_fails(tmp_path: pathlib.Path) -> None:
+    """186 of 201 statements is 92.54 %: whole-percent rounding would call it 93 and pass."""
+    _library(tmp_path, functions=100)
+    _fragment(tmp_path, 1, "\n".join(f"lib.f{i}()" for i in range(85)))
+    result = _run(_floor_step(), tmp_path, {})
+    assert result.returncode != 0, result.stdout + result.stderr
+    assert "92.54" in result.stdout + result.stderr
