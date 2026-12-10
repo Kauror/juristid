@@ -1021,7 +1021,8 @@ def test_osakond_costs_the_same_whatever_the_department_holds(
     # +12 for «Selle nädala ülevaade» (r97, docs/adr/0235), +8 for its incoming monitoring: fixed
     # reads, the same at 3-60. −20 since r100: the band is not built on Osakond any
     # more (owner's decision of 2026-11-29); measured 46.
-    with django_assert_max_num_queries(47):
+    # +1 since L-158 (live user test 10.12): the shared work model reads withdrawn-answer reviews.
+    with django_assert_max_num_queries(48):
         response = client.get(reverse("matters:department"))
     assert response.status_code == 200
 

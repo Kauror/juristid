@@ -789,7 +789,8 @@ def test_the_department_overview_prefetches_its_senders(
     # the head opened that page to everyone is read once, for its link.
     # +1 (QA-04, R14-01): the calendar's roadmap `Jõustumine` estimates, one read
     # with the viewer's visible records as its subquery, whatever the senders.
-    with django_assert_max_num_queries(35):
+    # +1 since L-158 (live user test 10.12): the shared work model reads withdrawn-answer reviews.
+    with django_assert_max_num_queries(36):
         response = signed_in.get(reverse("matters:department"))
         response.content.decode()
 

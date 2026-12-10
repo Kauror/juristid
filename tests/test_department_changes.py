@@ -601,7 +601,8 @@ def test_more_changes_cost_no_more_queries(department_head, specialist, other_sp
     # 37 measured since r101 (audit DATA-01/CODE-02): «Välja saadetud arvamused»
     # reads the one reader of sent opinions — its seven reads, once, shared with
     # Tehtud's digest — instead of two `Submission` counts. Still flat.
-    assert few <= 37
+    # +1 since L-158 (live user test 10.12): the shared work model reads withdrawn-answer reviews.
+    assert few <= 38
 
 
 # =========================================================================

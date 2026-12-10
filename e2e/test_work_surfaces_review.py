@@ -126,7 +126,7 @@ def test_minu_too_states_what_every_date_means(page, base_url):
         shown = (row.locator(".workrow2__date").text_content() or "").strip()
         under = row.locator(".workrow2__meaning")
         if under.count():
-            assert shown.endswith(" p üle") or shown.endswith(" p"), (shown, cell)
+            assert shown.endswith((" p üle", " p tagasi", " p")), (shown, cell)
             assert (under.text_content() or "").strip(), "a late row lost its original date"
 
 
