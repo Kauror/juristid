@@ -17,6 +17,10 @@ WHAT IT LOOKS AT
   `python:3.13-slim-trixie` that is how a PostgreSQL or Python minor/patch
   release or a Debian security rebuild arrives). For a tag that is a version
   number (`2026.11.1`, `v0.0.21`) a newer version tag is listed too.
+* Vendored browser files (audit A-29): every entry in `tools/vendored.toml`
+  (today htmx in `static/vendor/`). The committed file must still have the
+  recorded sha256, and the npm registry is asked for the newest release: in
+  the same major line (the supported upgrade) and overall (a new major).
 
 What it cannot see: the host (Unraid, Docker Engine). The host monitor's weekly
 digest names their installed versions; Unraid's own update notification says
@@ -33,7 +37,11 @@ A Markdown report (the run's summary) and one rolling GitHub issue labelled
 «Update watch: N security, M updates (YYYY-MM-DD)». A comment is added when the
 findings change, so a new finding reaches the owner's GitHub notifications; an
 unchanged week edits the body quietly. The process exits 1 when an advisory is
-open, so the scheduled run is red and GitHub mails its failure.
+open, so the scheduled run is red and GitHub mails its failure. A lookup that
+failed (PyPI, a registry, npm, an unreadable audit report, a vendored file that
+no longer matches its hash) is listed under «Could not check» and exits 2, so an
+upstream that stops answering also turns the run red instead of reading as
+«nothing new».
 
 Standard library only (the runner's Python): no install before it runs.
 """
@@ -59,6 +67,7 @@ from typing import Any
 TIMEOUT = 20
 USER_AGENT = "juristid-update-watch"
 LABEL = "update-watch"
+VENDORED = Path("tools") / "vendored.toml"
 TITLE_RE = re.compile(r"^Update watch: (\d+) security, (\d+) updates? \((\d{4}-\d{2}-\d{2})\)$")
 FINGERPRINT_RE = re.compile(r"<!-- update-watch-fingerprint: ([0-9a-f]*) -->")
 IMAGE_RE = re.compile(
@@ -156,6 +165,25 @@ def image_pins(root: Path) -> list[Pin]:
     ]
 
 
+@dataclass(frozen=True)
+class Vendored:
+    name: str
+    path: str
+    version: str
+    sha256: str
+    npm_package: str
+
+
+def vendored_files(root: Path) -> list[Vendored]:
+    manifest = root / VENDORED
+    if not manifest.is_file():
+        return []
+    entries = tomllib.loads(manifest.read_text(encoding="utf-8")).get("file", [])
+    return [
+        Vendored(e["name"], e["path"], e["version"], e["sha256"], e["npm_package"]) for e in entries
+    ]
+
+
 # -- versions ------------------------------------------------------------------
 
 
@@ -201,11 +229,12 @@ class Findings:
     advisories: list[dict] = field(default_factory=list)  # package, version, id, fixed
     packages: list[dict] = field(default_factory=list)  # package, current, newest, kind
     images: list[dict] = field(default_factory=list)  # image, kind, detail, where
+    vendored: list[dict] = field(default_factory=list)  # name, path, current, newest, kind
     errors: list[str] = field(default_factory=list)
 
     @property
     def update_count(self) -> int:
-        return len(self.packages) + len(self.images)
+        return len(self.packages) + len(self.images) + len(self.vendored)
 
     def fingerprint(self) -> str:
         """What changed week to week: the findings, not the date or a lookup failure."""
@@ -213,6 +242,7 @@ class Findings:
             [f"adv:{a['package']}:{a['id']}" for a in self.advisories]
             + [f"pkg:{p['package']}:{p['newest']}" for p in self.packages]
             + [f"img:{i['image']}:{i['kind']}:{i['detail']}" for i in self.images]
+            + [f"ven:{v['name']}:{v['newest']}" for v in self.vendored]
         )
         return hashlib.sha256("\n".join(keys).encode()).hexdigest()[:16] if keys else ""
 
@@ -288,6 +318,54 @@ def check_images(pins: list[Pin], registry: Registry, findings: Findings) -> Non
             findings.errors.append(f"registry lookup for {pin.reference} failed: {_why(error)}")
 
 
+def check_vendored(
+    root: Path,
+    files: list[Vendored],
+    releases_of: Callable[[str], list[str]],
+    findings: Findings,
+) -> None:
+    """The committed file still has its recorded hash; newer npm releases are listed."""
+    for item in files:
+        try:
+            digest = hashlib.sha256((root / item.path).read_bytes()).hexdigest()
+        except OSError as error:
+            findings.errors.append(f"vendored {item.name} unreadable: {_why(error)}")
+            continue
+        if digest != item.sha256:
+            findings.errors.append(
+                f"vendored {item.name} ({item.path}) no longer matches the sha256 recorded in "
+                f"{VENDORED.as_posix()}: record the new version and hash with the file"
+            )
+        try:
+            releases = releases_of(item.npm_package)
+        except (OSError, ValueError, KeyError) as error:
+            findings.errors.append(f"npm lookup for {item.npm_package} failed: {_why(error)}")
+            continue
+        current = version_key(item.version)
+        stable = [r for r in releases if VERSION_TAG_RE.match(r) and version_key(r)]
+        if current is None or not stable:
+            findings.errors.append(f"npm lookup for {item.npm_package} gave no usable release")
+            continue
+        newest = max(stable, key=lambda r: version_key(r) or ())
+        same_line = max(
+            (r for r in stable if (version_key(r) or ())[:1] == current[:1]),
+            key=lambda r: version_key(r) or (),
+            default=item.version,
+        )
+        for candidate in dict.fromkeys([same_line, newest]):
+            kind = classify(item.version, candidate)
+            if kind:
+                findings.vendored.append(
+                    {
+                        "name": item.name,
+                        "path": item.path,
+                        "current": item.version,
+                        "newest": candidate,
+                        "kind": kind,
+                    }
+                )
+
+
 def _why(error: Exception) -> str:
     code = getattr(error, "code", None)
     return f"HTTP {code}" if code else type(error).__name__
@@ -305,6 +383,22 @@ def pypi_newest(name: str) -> str | None:
     request = urllib.request.Request(f"https://pypi.org/pypi/{urllib.parse.quote(name)}/json")
     with _open(request) as response:
         return json.load(response)["info"]["version"]
+
+
+def npm_releases(name: str) -> list[str]:
+    """Published versions of an npm package up to its `latest` dist-tag.
+
+    A version published under another tag (htmx 4.x is `next`) is not a release the
+    project calls stable, so it is not offered as an update.
+    """
+    request = urllib.request.Request(f"https://registry.npmjs.org/{urllib.parse.quote(name)}")
+    request.add_header("Accept", "application/vnd.npm.install-v1+json")
+    with _open(request) as response:
+        document = json.load(response)
+    ceiling = version_key(document["dist-tags"]["latest"])
+    if ceiling is None:
+        raise ValueError("the latest dist-tag is not a plain release")
+    return [v for v in document["versions"] if (version_key(v) or ceiling) <= ceiling]
 
 
 class Registry:
@@ -397,6 +491,15 @@ def render(findings: Findings, today: dt.date) -> str:
         ]
     else:
         lines += ["", "Every pinned image is still its tag's current build."]
+    lines += ["", "## Vendored browser files"]
+    if findings.vendored:
+        lines += ["", "| File | Committed | Newest | Kind |", "| --- | --- | --- | --- |"]
+        lines += [
+            f"| {v['name']} ({v['path']}) | {v['current']} | {v['newest']} | {v['kind']} |"
+            for v in findings.vendored
+        ]
+    else:
+        lines += ["", "Every vendored file is its package's newest release."]
     if findings.errors:
         lines += ["", "## Could not check", ""]
         lines += [f"- {error}" for error in findings.errors]
@@ -461,6 +564,7 @@ def collect(
     audits: list[Path],
     newest_of: Callable[[str], str | None] = pypi_newest,
     registry: Registry | None = None,
+    releases_of: Callable[[str], list[str]] = npm_releases,
 ) -> Findings:
     findings = Findings()
     for path in audits:
@@ -476,6 +580,7 @@ def collect(
     lock = tomllib.loads((root / "uv.lock").read_text(encoding="utf-8"))
     check_packages(direct_dependencies(pyproject), locked_versions(lock), newest_of, findings)
     check_images(image_pins(root), registry or Registry(), findings)
+    check_vendored(root, vendored_files(root), releases_of, findings)
     return findings
 
 
@@ -511,9 +616,15 @@ def main(argv: list[str] | None = None) -> int:
             today,
         )
         print(f"issue: {outcome}")
+    # Visible, not silent: a check that could not run is not «nothing new».
+    for error in findings.errors:
+        print(f"::error title=Update watch could not check::{error}")
     if findings.advisories:
         print(f"{len(findings.advisories)} security advisories are open.", file=sys.stderr)
         return 1
+    if findings.errors:
+        print(f"{len(findings.errors)} checks could not run.", file=sys.stderr)
+        return 2
     return 0
 
 
