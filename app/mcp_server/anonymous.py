@@ -10,9 +10,22 @@ call and refused unless it is active, a READER (never a lawyer, head or administ
 read business content. What it may see is therefore what any connected reader may see.
 
 What stands in the way of a stranger who is not in the workspace: the secret path segment
-(unguessable, compared in constant time, anything else is 404), an optional list of source
-networks (``MCP_ANON_ALLOWED_CIDRS``, matched against Cloudflare's ``CF-Connecting-IP``), a
-per-address and a global rate limit, and the call log, which marks every call anonymous.
+(unguessable, compared in constant time, anything else is 404), a transport limit per source,
+a global tool-call limit, and the call log, which marks every call anonymous.
+
+**The source is the transport peer, not a header (audit A-01, 10.12.2026).** Production reaches
+this endpoint through the OpenAI tunnel client (`mcp-tunnel`), not through Cloudflare: the peer
+is that container, and a ``CF-Connecting-IP`` header is whatever the request carried. Trusting it
+let a caller pick its own rate-limit bucket and pass an address list with a forged value. So the
+header is read only from a peer in ``MCP_ANON_TRUSTED_PROXY_CIDRS`` (empty by default: never),
+for a deployment that really puts a Cloudflare connector in front. Through the tunnel every
+workspace member therefore shares one source and one transport budget
+(``MCP_ANON_IP_REQUESTS_PER_10M`` HTTP requests per 10 minutes), next to the overall tool-call
+budget; neither is a per-person limit, and the connection identifies no member.
+
+``MCP_ANON_ALLOWED_CIDRS`` only means something behind a trusted proxy. Set without one it would
+be matched against the tunnel client's own address, so the server refuses to start rather than
+serve a list that silently checks nothing (or everything).
 """
 
 from __future__ import annotations
@@ -71,8 +84,32 @@ def check_configuration() -> None:
         )
     if not str(getattr(settings, "MCP_ANON_USER_UPN", "") or "").strip():
         raise AnonymousConfigError("MCP_ANON_USER_UPN names the READER account the reads run as.")
-    for network in settings.MCP_ANON_ALLOWED_CIDRS:
-        ipaddress.ip_network(str(network).strip(), strict=False)
+    for network in [
+        *_networks("MCP_ANON_ALLOWED_CIDRS"),
+        *_networks("MCP_ANON_TRUSTED_PROXY_CIDRS"),
+    ]:
+        try:
+            ipaddress.ip_network(network, strict=False)
+        except ValueError as exc:
+            raise AnonymousConfigError(f"Not a network: {network!r}.") from exc
+    if _networks("MCP_ANON_ALLOWED_CIDRS") and not _networks("MCP_ANON_TRUSTED_PROXY_CIDRS"):
+        raise AnonymousConfigError(
+            "MCP_ANON_ALLOWED_CIDRS needs MCP_ANON_TRUSTED_PROXY_CIDRS: without a trusted proxy "
+            "the source is the tunnel client itself, so an address list cannot hold. Leave it "
+            "empty for the OpenAI tunnel (docs/adr/0253)."
+        )
+
+
+def _networks(name: str) -> list[str]:
+    return [str(n).strip() for n in getattr(settings, name, ()) or () if str(n).strip()]
+
+
+def _in(address: str, networks: list[str]) -> bool:
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return False
+    return any(ip in ipaddress.ip_network(net, strict=False) for net in networks)
 
 
 def secret_matches(candidate: str) -> bool:
@@ -81,24 +118,26 @@ def secret_matches(candidate: str) -> bool:
 
 
 def source_address(scope: Scope) -> str:
-    """The caller's address: Cloudflare's header (the tunnel is the only way in), else the peer."""
-    headers = Headers(scope=scope)
-    forwarded = (headers.get("cf-connecting-ip") or "").strip()
-    if forwarded:
-        return forwarded
+    """The transport peer; ``CF-Connecting-IP`` only when that peer is a trusted proxy (A-01).
+
+    A header from any other peer is ignored, never an error: the OpenAI tunnel client may pass a
+    caller's headers through, and the answer must not depend on them.
+    """
     client = scope.get("client")
-    return str(client[0]) if client else ""
+    peer = str(client[0]) if client else ""
+    trusted = _networks("MCP_ANON_TRUSTED_PROXY_CIDRS")
+    if trusted and _in(peer, trusted):
+        forwarded = (Headers(scope=scope).get("cf-connecting-ip") or "").strip()
+        try:
+            return str(ipaddress.ip_address(forwarded))
+        except ValueError:
+            return peer
+    return peer
 
 
 def address_allowed(address: str) -> bool:
-    networks = [str(n).strip() for n in settings.MCP_ANON_ALLOWED_CIDRS if str(n).strip()]
-    if not networks:
-        return True
-    try:
-        ip = ipaddress.ip_address(address)
-    except ValueError:
-        return False
-    return any(ip in ipaddress.ip_network(net, strict=False) for net in networks)
+    networks = _networks("MCP_ANON_ALLOWED_CIDRS")
+    return not networks or _in(address, networks)
 
 
 def reading_account() -> Any | None:
@@ -119,7 +158,12 @@ _current_budgets: AnonymousBudgets | None = None
 
 
 class AnonymousBudgets:
-    """The limits of one application: per source address (requests) and overall (tool calls)."""
+    """The limits of one application: per transport source (HTTP requests) and overall (tool calls).
+
+    Both are shared. Through the OpenAI tunnel there is one source, so ``per_address`` is one
+    budget for the whole workspace, exactly as it was in effect before A-01; only behind a trusted
+    proxy does it split by the forwarded address.
+    """
 
     def __init__(self) -> None:
         per_ip = int(settings.MCP_ANON_IP_REQUESTS_PER_10M)
@@ -266,6 +310,16 @@ def mount(
     if not is_enabled():
         return [], None, budgets
     check_configuration()
+    logger.info(
+        "MCP anonymous endpoint on: shared limits %s requests/10 min per transport source (%s), "
+        "%s tool calls/10 min and %s/day overall",
+        settings.MCP_ANON_IP_REQUESTS_PER_10M,
+        "forwarded address behind a trusted proxy"
+        if _networks("MCP_ANON_TRUSTED_PROXY_CIDRS")
+        else "the tunnel peer; every workspace member shares it",
+        settings.MCP_ANON_CALLS_PER_10M,
+        settings.MCP_ANON_CALLS_PER_DAY,
+    )
     server = build_server(runtime)
     server.streamable_http_app(
         streamable_http_path="/mcp",

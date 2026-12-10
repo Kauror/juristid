@@ -1372,11 +1372,17 @@ MCP_OPEN_READ = env_bool("MCP_OPEN_READ", False)
 MCP_ANON_ENABLED = env_bool("MCP_ANON_ENABLED", False)
 MCP_ANON_PATH_SECRET = env("MCP_ANON_PATH_SECRET", "")
 MCP_ANON_USER_UPN = env("MCP_ANON_USER_UPN", "")
-#: Source addresses (CIDR) that may call it, taken from Cloudflare's CF-Connecting-IP header;
-#: empty = no address check at the application (Cloudflare may still restrict it).
+#: Peers (CIDR) whose CF-Connecting-IP header is believed: a Cloudflare connector put in front of
+#: `mcp`. Empty (the default, and right for the OpenAI tunnel): the source is the transport peer
+#: and the header is ignored (audit A-01).
+MCP_ANON_TRUSTED_PROXY_CIDRS = env_list("MCP_ANON_TRUSTED_PROXY_CIDRS")
+#: Source addresses (CIDR) that may call it, read through a trusted proxy only. Set without
+#: MCP_ANON_TRUSTED_PROXY_CIDRS the server refuses to start: behind the tunnel it cannot hold.
 MCP_ANON_ALLOWED_CIDRS = env_list("MCP_ANON_ALLOWED_CIDRS")
 MCP_ANON_CALLS_PER_10M = env_int("MCP_ANON_CALLS_PER_10M", 600)
 MCP_ANON_CALLS_PER_DAY = env_int("MCP_ANON_CALLS_PER_DAY", 5000)
+#: HTTP requests per 10 minutes per transport source. Through the tunnel there is one source, so
+#: this is one budget the whole workspace shares, not a per-person limit.
 MCP_ANON_IP_REQUESTS_PER_10M = env_int("MCP_ANON_IP_REQUESTS_PER_10M", 300)
 MCP_WRITE_SCOPE = "juristid.write"
 # Where the `mcp` process reaches the write gateway (`mcp-writer`), over the

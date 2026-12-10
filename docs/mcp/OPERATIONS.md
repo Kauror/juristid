@@ -675,6 +675,20 @@ docker compose -p juristid-main -f deploy/unraid-main/compose.yml --profile mcp 
 
 Then *Health*, and in ChatGPT «Refresh tools» on the app and one call.
 
+**What the anonymous endpoint sees of a caller** (audit A-01, 10.12.2026). The
+peer is this tunnel client, for every call. `mcp` ignores any
+`CF-Connecting-IP` unless the peer is in `MCP_ANON_TRUSTED_PROXY_CIDRS`
+(leave it empty here), so the per-source limit
+(`MCP_ANON_IP_REQUESTS_PER_10M`, 300 HTTP requests per 10 minutes) is one
+budget the whole workspace shares, next to the overall tool-call budget
+(`MCP_ANON_CALLS_PER_10M` 600, `MCP_ANON_CALLS_PER_DAY` 5000). A 429 at the
+tunnel therefore means the workspace together, not one person, hit it.
+`MCP_ANON_ALLOWED_CIDRS` must stay empty behind the tunnel: set without a
+trusted proxy, `mcp` refuses to start. Before deploying a release with this
+rule, check `juristid-mcp.env` holds no `MCP_ANON_ALLOWED_CIDRS` value.
+Review of the anonymous endpoint and `MCP_OPEN_READ` with K: **17 December
+2026** — a review date, not an expiry; nothing changes by itself.
+
 ### Moving the hand-started anonymous tunnel under Compose (once)
 
 Until this change the anonymous tunnel ran as a plain `docker run` container,

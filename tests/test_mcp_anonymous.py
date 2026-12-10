@@ -30,6 +30,7 @@ def fakes(settings, monkeypatch):
     settings.MCP_ANON_PATH_SECRET = SECRET
     settings.MCP_ANON_USER_UPN = "chatgpt-lugeja@example.test"
     settings.MCP_ANON_ALLOWED_CIDRS = []
+    settings.MCP_ANON_TRUSTED_PROXY_CIDRS = []
     settings.MCP_WRITE_GATEWAY_KEY = ""  # nothing is recorded in these tests
     monkeypatch.setattr(anonymous, "reading_account", lambda: fx.FakeUser(pk=fx.READER_USER_ID))
     return installed
@@ -135,7 +136,12 @@ def test_a_get_is_not_allowed_and_the_secret_is_never_echoed(fakes):
     assert anyio.run(scenario).status_code == 405
 
 
+#: The peer the in-process test client connects from: stands for a trusted Cloudflare connector.
+TEST_PEER = "127.0.0.1/32"
+
+
 def test_source_addresses_outside_the_list_are_refused(fakes, settings):
+    settings.MCP_ANON_TRUSTED_PROXY_CIDRS = [TEST_PEER]
     settings.MCP_ANON_ALLOWED_CIDRS = ["192.0.2.0/24", "2001:db8::/32"]
     ips = ["198.51.100.7", None, "192.0.2.9", "2001:db8::5"]
     responses = _many(
@@ -146,6 +152,7 @@ def test_source_addresses_outside_the_list_are_refused(fakes, settings):
 
 
 def test_one_address_is_rate_limited_with_retry_after(fakes, settings):
+    settings.MCP_ANON_TRUSTED_PROXY_CIDRS = [TEST_PEER]
     settings.MCP_ANON_IP_REQUESTS_PER_10M = 3
     mine = {"CF-Connecting-IP": "192.0.2.1"}
     responses = _many(
@@ -156,6 +163,53 @@ def test_one_address_is_rate_limited_with_retry_after(fakes, settings):
     codes = [r.status_code for r in responses]
     assert codes == [200, 200, 200, 429, 429, 200]
     assert int(responses[3].headers["retry-after"]) >= 1
+
+
+def test_a_forwarded_header_from_an_untrusted_peer_picks_no_bucket(fakes, settings):
+    """Audit A-01: through the OpenAI tunnel the peer is the tunnel client and a CF-Connecting-IP
+    is whatever the caller sent. Rotating it must not open a fresh budget: every request counts
+    against the one transport source, which is also how it behaves with no header at all."""
+    settings.MCP_ANON_IP_REQUESTS_PER_10M = 3
+    forged = [{"CF-Connecting-IP": f"198.51.100.{n}"} for n in range(4)] + [{}]
+    responses = _many(mcp_server.build_app(), [(_url(), "tools/list", None, h) for h in forged])
+    assert [r.status_code for r in responses] == [200, 200, 200, 429, 429]
+
+
+def test_the_shared_transport_budget_recovers_after_its_window(fakes, settings):
+    settings.MCP_ANON_IP_REQUESTS_PER_10M = 2
+    app = mcp_server.build_app()
+    budget = anonymous._current_budgets.per_address
+    now = [budget._clock()]
+    budget._clock = lambda: now[0]
+
+    first = _many(app, [(_url(), "tools/list", None, None)] * 3)
+    assert [r.status_code for r in first] == [200, 200, 429]
+    # The key the gate counted is the peer's; after the window it admits again.
+    assert budget.admit("ip:127.0.0.1") is not None
+    now[0] += 601
+    assert budget.admit("ip:127.0.0.1") is None
+
+
+def test_a_trusted_proxy_with_a_malformed_header_counts_as_the_proxy(fakes, settings):
+    settings.MCP_ANON_TRUSTED_PROXY_CIDRS = [TEST_PEER]
+    settings.MCP_ANON_IP_REQUESTS_PER_10M = 1
+    responses = _many(
+        mcp_server.build_app(),
+        [
+            (_url(), "tools/list", None, {"CF-Connecting-IP": "not-an-ip"}),
+            (_url(), "tools/list", None, None),
+        ],
+    )
+    assert [r.status_code for r in responses] == [200, 429]
+
+
+def test_an_address_list_without_a_trusted_proxy_stops_the_server(fakes, settings):
+    settings.MCP_ANON_ALLOWED_CIDRS = ["192.0.2.0/24"]
+    with pytest.raises(anonymous.AnonymousConfigError, match="MCP_ANON_TRUSTED_PROXY_CIDRS"):
+        mcp_server.build_app()
+    settings.MCP_ANON_TRUSTED_PROXY_CIDRS = ["not a network"]
+    with pytest.raises(anonymous.AnonymousConfigError, match="Not a network"):
+        mcp_server.build_app()
 
 
 def test_the_overall_budget_refuses_tool_calls(fakes, settings):
