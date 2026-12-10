@@ -294,6 +294,13 @@
         {% endif %}
       </label>
       {% if form.source_locked.opinion_deadline %}{% include "components/source_owned_tip.html" with field="opinion_deadline" %}{% endif %}
+      {% if form.date_order_warning %}
+        {# L-274 (live user test 10.12): the warning `Uus teema` gives, confirmed once. #}
+        <label class="checkline" id="kinnita-kuupaevad">
+          {{ form.kinnita_kuupaevad }}
+          <span>{{ form.kinnita_kuupaevad.label }}</span>
+        </label>
+      {% endif %}
       {% if matter.response_deadline and not form.source_locked.opinion_deadline %}
         {% include "matters/partials/response_deadline_fields.html" with prefix="muuda-tahtaeg" %}
       {% endif %}

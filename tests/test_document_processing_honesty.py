@@ -177,12 +177,12 @@ def _upload(client, matter, name: str, content: bytes, role: str = "INCOMING_AUT
 def test_the_same_file_twice_is_kept_and_announced(signed_in, specialist, evidence_root):
     matter = factories.MatterFactory(owner=specialist)
     assert _upload(signed_in, matter, "esimene.pdf", b"%PDF-1.4 samad baidid") == [
-        "Tõend on salvestatud."
+        "Dokument on salvestatud."
     ]
     said = _upload(signed_in, matter, "teine.pdf", b"%PDF-1.4 samad baidid")
     # The first upload's message is still in the store (no page read it yet).
     assert said[-2:] == [
-        "Tõend on salvestatud.",
+        "Dokument on salvestatud.",
         "Sama fail on sellel teemal juba olemas: «esimene.pdf». "
         "Salvestati teine koopia; vajadusel eemalda üks neist.",
     ]
@@ -193,7 +193,7 @@ def test_different_bytes_are_not_announced(signed_in, specialist, evidence_root)
     matter = factories.MatterFactory(owner=specialist)
     _upload(signed_in, matter, "esimene.pdf", b"%PDF-1.4 esimene")
     said = _upload(signed_in, matter, "teine.pdf", b"%PDF-1.4 teine")
-    assert said[-1] == "Tõend on salvestatud."
+    assert said[-1] == "Dokument on salvestatud."
     assert not any(line.startswith("Sama fail") for line in said)
 
 
@@ -202,7 +202,7 @@ def test_the_same_bytes_on_another_teema_are_not_announced(signed_in, specialist
     second = factories.MatterFactory(owner=specialist)
     _upload(signed_in, first, "kiri.pdf", b"%PDF-1.4 samad")
     said = _upload(signed_in, second, "kiri.pdf", b"%PDF-1.4 samad")
-    assert said[-1] == "Tõend on salvestatud."
+    assert said[-1] == "Dokument on salvestatud."
     assert not any(line.startswith("Sama fail") for line in said)
 
 
@@ -234,3 +234,11 @@ def test_a_broken_off_upload_names_the_interruption(signed_in, specialist):
 def test_a_missing_role_asks_for_the_role_only(signed_in, specialist, evidence_root):
     matter = factories.MatterFactory(owner=specialist)
     assert _upload(signed_in, matter, "kiri.pdf", b"%PDF-1.4 x", role="") == ["Vali roll."]
+
+
+def test_the_same_name_with_other_bytes_is_announced(signed_in, specialist, evidence_root):
+    """L-271 (live user test 10.12): a second file of the same name gets a hint."""
+    matter = factories.MatterFactory(owner=specialist)
+    _upload(signed_in, matter, "kiri.pdf", b"%PDF-1.4 esimene")
+    said = _upload(signed_in, matter, "kiri.pdf", b"%PDF-1.4 teine")
+    assert said[-1].startswith("Sellel teemal on juba sama nimega dokument: «kiri.pdf»")

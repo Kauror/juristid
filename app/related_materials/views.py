@@ -444,6 +444,19 @@ LINK_ON_CREATE_FIELD = "seo_teemaga"
 LINK_ON_CREATE_CHOSEN_FIELD = "seo_teemaga_valitud"
 
 
+def draft_picker_test_hits(user: Any, query: str) -> int:
+    """How many TEST Teemad the query found that the picker leaves out (L-082, L-156).
+
+    Said under the list, so a file somebody knows exists is not «not found».
+    """
+    from app.matters.enums import MatterDataClass
+
+    if len(query) < MIN_PICKER_CHARACTERS:
+        return 0
+    found = search_matters(query=query, user=user, limit=PICKER_LIMIT)
+    return sum(1 for result in found if result.matter.data_class == MatterDataClass.TEST)
+
+
 def draft_picker_results(user: Any, query: str, *, exclude: set[uuid.UUID]) -> list[Matter]:
     """Matters a person filing `Uus teema` may link by hand. Read only.
 
@@ -491,6 +504,7 @@ def draft_picker(request: HttpRequest) -> HttpResponse:
         {
             "picker_query": query,
             "picker_results": draft_picker_results(request.user, query, exclude=exclude),
+            "picker_test_hits": draft_picker_test_hits(request.user, query),
             "too_short": 0 < len(query) < MIN_PICKER_CHARACTERS,
         },
     )

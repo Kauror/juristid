@@ -385,6 +385,7 @@
       <label class="field">
         <span class="field__label">{% field_label form.notes %}</span>
         {{ form.notes }}
+        <span class="field__help">{{ form.notes.help_text }}</span>
         {% if form.notes.errors %}<span class="field__error" id="{{ form.notes.auto_id }}_error">{{ form.notes.errors|first }}</span>{% endif %}
       </label>
     </div>

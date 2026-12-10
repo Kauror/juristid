@@ -1729,6 +1729,18 @@ th[aria-sort="descending"] .colhead__mark::after {
    is about the file the heading names, and it used to be a row above it
    (02-EKRAANID §C). It never takes a line of its own, so a long title wraps
    and the badge follows the last word. */
+/* Clamped to four lines; the full title is on hover and in the edit form
+   (live user test L-190: a 1,000-character title filled the screen). */
+.matterhead__titletext {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .matterhead__title .badge {
   vertical-align: middle;
   margin-left: var(--spacing-2);

@@ -626,7 +626,14 @@ def create_from_form(
         # something was typed: an empty note would be a row recording that
         # somebody wrote nothing.
         note = (data.get("notes") or "").strip()
-        if note:
+        owner = data.get("owner")
+        if note and owner is not None and getattr(owner, "pk", None) != getattr(actor, "pk", None):
+            # Filed for somebody else: what was typed is for them, so it is a
+            # dated note on the Teema they and colleagues read — the same
+            # record «Märkmed vastutajale» makes on Saabunud (live user test
+            # L-010, L-025, L-093). A private note would reach nobody.
+            add_entry(matter=matter, body=note, author=actor, kind=EntryKind.NOTE)
+        elif note:
             save_personal_note(matter=matter, author=actor, body=note)
         # The similar Matters somebody ticked and the ones chosen by hand
         # (docs/adr/0150 §3): one list, through the one relation service, in

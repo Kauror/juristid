@@ -65,3 +65,28 @@ class DateOrderUnconfirmed(DomainError):
 
     def __init__(self) -> None:
         super().__init__(DEADLINE_BEFORE_RECEIVED)
+
+
+#: How far ahead an opinion deadline may be. A deadline years away is a typing
+#: slip (31.12.2100 was saved silently, live user test L-265).
+DEADLINE_HORIZON_YEARS = 5
+DEADLINE_TOO_FAR = (
+    f"Arvamuse tähtaeg on rohkem kui {DEADLINE_HORIZON_YEARS} aasta pärast. Kontrolli kuupäeva."
+)
+#: A letter cannot have arrived on a day still to come (L-195, L-274).
+RECEIVED_IN_FUTURE = "Saabumise kuupäev ei saa olla tulevikus."
+
+
+def deadline_too_far(deadline: date | None, today: date) -> bool:
+    """Whether ``deadline`` lies beyond the horizon from ``today``."""
+    if deadline is None:
+        return False
+    try:
+        horizon = today.replace(year=today.year + DEADLINE_HORIZON_YEARS)
+    except ValueError:  # 29 February
+        horizon = today.replace(year=today.year + DEADLINE_HORIZON_YEARS, day=28)
+    return deadline > horizon
+
+
+def received_in_future(received: date | None, today: date) -> bool:
+    return received is not None and received > today

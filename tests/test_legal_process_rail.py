@@ -207,8 +207,9 @@ def test_an_eu_file_on_the_estonian_position(specialist):
     assert rail.pattern.key == PATTERN_EU
     assert _states(rail) == {
         "eli-konsultatsioon": STATE_UNKNOWN,
+        # L-114: the EU procedure precedes the Estonian position.
+        "eli-menetlus": STATE_UNKNOWN,
         "eesti-seisukoht": STATE_CURRENT,
-        "eli-menetlus": STATE_POSSIBLE,
         "joustumine": STATE_POSSIBLE,
         "ulevotmine": STATE_POSSIBLE,
     }

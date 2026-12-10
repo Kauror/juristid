@@ -106,8 +106,8 @@ PHASES: tuple[ProcessPhase, ...] = (
     ProcessPhase(PHASE_RIIGIKOGU, "Riigikogus"),
     ProcessPhase(PHASE_JOUSTUMINE, "Jõustumine"),
     ProcessPhase(PHASE_ELI_KONSULTATSIOON, "ELi konsultatsioon"),
-    ProcessPhase(PHASE_EESTI_SEISUKOHT, "Eesti seisukoht"),
     ProcessPhase(PHASE_ELI_MENETLUS, "ELi menetlus"),
+    ProcessPhase(PHASE_EESTI_SEISUKOHT, "Eesti seisukoht"),
     ProcessPhase(PHASE_ULEVOTMINE, "Ülevõtmine"),
 )
 
@@ -316,8 +316,11 @@ EU_PATTERN = ProcessPattern(
     "ELi menetlus",
     (
         PatternNode(PHASE_ELI_KONSULTATSIOON, _IDEA | _CONSULTATION),
-        PatternNode(PHASE_EESTI_SEISUKOHT, _EU_POSITION),
+        # The Commission's proposal opens the EU procedure, and Estonia's
+        # position is formed inside it: «ELi menetlus» comes first (live user
+        # test L-114, L-061, L-266 — the old order forced impossible dates).
         PatternNode(PHASE_ELI_MENETLUS, _EU_PROCEDURE),
+        PatternNode(PHASE_EESTI_SEISUKOHT, _EU_POSITION),
         PatternNode(PHASE_JOUSTUMINE, _IN_FORCE),
         PatternNode(PHASE_ULEVOTMINE, _TRANSPOSITION, conditional=True),
     ),
@@ -349,8 +352,11 @@ DIRECTIVE_PATTERN = ProcessPattern(
     "Direktiivi menetlus",
     (
         PatternNode(PHASE_ELI_KONSULTATSIOON, _IDEA | _CONSULTATION),
-        PatternNode(PHASE_EESTI_SEISUKOHT, _EU_POSITION),
+        # The Commission's proposal opens the EU procedure, and Estonia's
+        # position is formed inside it: «ELi menetlus» comes first (live user
+        # test L-114, L-061, L-266 — the old order forced impossible dates).
         PatternNode(PHASE_ELI_MENETLUS, _EU_PROCEDURE),
+        PatternNode(PHASE_EESTI_SEISUKOHT, _EU_POSITION),
         PatternNode(PHASE_JOUSTUMINE, _IN_FORCE),
         PatternNode(PHASE_ULEVOTMINE, _TRANSPOSITION),
     ),
@@ -373,8 +379,11 @@ EU_REGULATION_PATTERN = ProcessPattern(
     "ELi määruse menetlus",
     (
         PatternNode(PHASE_ELI_KONSULTATSIOON, _IDEA | _CONSULTATION),
-        PatternNode(PHASE_EESTI_SEISUKOHT, _EU_POSITION),
+        # The Commission's proposal opens the EU procedure, and Estonia's
+        # position is formed inside it: «ELi menetlus» comes first (live user
+        # test L-114, L-061, L-266 — the old order forced impossible dates).
         PatternNode(PHASE_ELI_MENETLUS, _EU_PROCEDURE),
+        PatternNode(PHASE_EESTI_SEISUKOHT, _EU_POSITION),
         PatternNode(PHASE_JOUSTUMINE, _IN_FORCE),
     ),
 )
