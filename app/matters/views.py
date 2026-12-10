@@ -45,6 +45,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.functional import cached_property
+from django.utils.text import Truncator
 from django.views.decorators.http import require_GET, require_http_methods, require_safe
 
 from app.accounts.models import User
@@ -2957,15 +2958,16 @@ def matter_create(request: HttpRequest) -> HttpResponse:
         if form.cleaned_data.get("koda_sent"):
             messages.success(
                 request,
-                f"Teema „{matter.title}” on loodud ja saadetud Koja arvamus on salvestatud.",
+                f"Teema „{Truncator(matter.title).chars(160)}” on loodud ja saadetud "
+                "Koja arvamus on salvestatud.",
             )
         elif count:
             messages.success(
                 request,
-                f"Teema „{matter.title}” on loodud koos {count} failiga.",
+                f"Teema „{Truncator(matter.title).chars(160)}” on loodud koos {count} failiga.",
             )
         else:
-            messages.success(request, f"Teema „{matter.title}” on loodud.")
+            messages.success(request, f"Teema „{Truncator(matter.title).chars(160)}” on loodud.")
         # Straight into the file: creation is the start of work, not the end.
         return redirect("matters:matter_detail", pk=matter.pk)
 

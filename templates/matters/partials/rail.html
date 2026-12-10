@@ -443,7 +443,7 @@ whose addressee nobody recorded should look short, not incomplete.
   {% endcomment %}
   {% if can_write %}
     <div class="railcard railcard--note">
-      <span class="railcard__label">Märkmed</span>
+      <span class="railcard__label">Isiklikud märkmed <span class="muted" data-note-private>· näed ainult sina</span></span>
       <form class="railnote" id="teema-markmed" data-draft-host
             data-autosave data-autosave-status="teema-markme-seis"
             hx-post="{% url 'matters:save_note' pk=matter.pk %}"

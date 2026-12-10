@@ -56,6 +56,7 @@ from e2e.conftest import (
     open_hetkeseis,
     open_kaik_row,
     record_marge,
+    save_edit_confirming_dates,
     sign_in,
     unique_title,
 )
@@ -153,8 +154,7 @@ def a_new_matter_with_a_date(page, base_url: str) -> str:
     page.goto(f"{url}muuda/")
     page.wait_for_load_state("networkidle")
     page.fill("#id_response_deadline", "15.11.2026")
-    page.get_by_role("button", name="Salvesta").click()
-    page.wait_for_url(re.compile(r"/teemad/[0-9a-f-]{36}/$"))
+    save_edit_confirming_dates(page)
     return url
 
 
@@ -526,7 +526,8 @@ def test_an_eu_rail_makes_no_domestic_claim(page, base_url):
     sign_in(page, base_url, SANDRA)
     _matter_with_instrument(page, base_url, "ELi direktiiv", stage="Eesti seisukoht koostamisel")
 
-    expect(rail(page)).to_contain_text("ELi menetlus")
+    # «ELi menetlus» precedes «Eesti seisukoht» since L-114, so a file entered
+    # at the position starts its strip there (the leading-unused rule).
     expect(rail(page)).to_contain_text("Eesti seisukoht")
     expect(rail(page)).to_contain_text("Ülevõtmine")
     expect(rail(page)).to_contain_text("Jõustumine")
