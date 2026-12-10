@@ -1262,3 +1262,32 @@ def check_application_database_role(
             ),
         )
     ]
+
+
+@register()
+def check_mcp_anonymous_configuration(app_configs: Any = None, **kwargs: Any) -> list[Error]:
+    """juristid.E060: the anonymous MCP endpoint is configured so that it can hold (audit A-01).
+
+    The same rule `build_app` enforces when the server starts
+    (`app.mcp_server.anonymous.check_configuration`): a usable path secret and reader account,
+    networks that parse, and no `MCP_ANON_ALLOWED_CIDRS` without `MCP_ANON_TRUSTED_PROXY_CIDRS`
+    (behind the OpenAI tunnel an address list would be matched against the tunnel client). As a
+    system check it also refuses `manage.py check` in the `mcp` role, so a release kit can run the
+    NEW image against the host's environment file before it replaces `mcp` and learn there,
+    not from a restart loop, that the file needs changing first. Only when the endpoint is on.
+    """
+    if _process_role() != "mcp" or not getattr(settings, "MCP_ANON_ENABLED", False):
+        return []
+    from app.mcp_server.anonymous import AnonymousConfigError, check_configuration
+
+    try:
+        check_configuration()
+    except AnonymousConfigError as error:
+        return [
+            Error(
+                f"The anonymous MCP endpoint cannot be served as configured: {error}",
+                hint="Fix juristid-mcp.env before replacing `mcp` (docs/mcp/OPERATIONS.md).",
+                id="juristid.E060",
+            )
+        ]
+    return []
