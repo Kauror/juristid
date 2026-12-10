@@ -17,12 +17,21 @@ image somebody attached on purpose had a name of its own.
 also referenced by `cid:`, and can be the very thing the e-mail was about. Above
 `MAX_SIGNATURE_IMAGE_BYTES` an image stays a Document whatever its name; the
 largest signature image seen was 53 KB.
+
+**At parse time both parsers ask `body_resource_reason` (audit A-07, 10.12.2026)**,
+narrower than the rule above: the `.eml` parser had none of it, and the `.msg`
+rule also left out a drawn picture under a name somebody gave it, an Outlook
+name the body never drew, and (by the `hidden` flag) a non-image or an image over
+the cap. A left-out part is listed on the message (`inline_resources`: name,
+type, size, SHA-256) and named in its extraction note; its bytes are in the
+original message. Files already stored are not touched by this rule.
 """
 
 from __future__ import annotations
 
 import posixpath
 import re
+from typing import Literal
 
 #: The largest image still treated as a signature picture. Above it, an image is
 #: kept as a Document even when the body draws it (a pasted screenshot).
@@ -30,6 +39,8 @@ MAX_SIGNATURE_IMAGE_BYTES = 100_000
 
 IMAGE_EXTENSIONS = frozenset({".png", ".jpg", ".jpeg", ".gif", ".bmp"})
 OUTLOOK_PICTURE_NAME = re.compile(r"^(image\d{3}|~WRD\d{4})\.(png|jpe?g|gif|bmp)$", re.IGNORECASE)
+#: Word's spacer picture: a name no person gives a file.
+WORD_SPACER_NAME = re.compile(r"^~WRD\d{4}\.(png|jpe?g|gif|bmp)$", re.IGNORECASE)
 
 
 def is_image(*, filename: str, mime_type: str) -> bool:
@@ -49,7 +60,12 @@ def referenced_by_body(content_id: str, html: str) -> bool:
 def is_signature_image(
     *, filename: str, mime_type: str, size: int, content_id: str = "", html: str = ""
 ) -> bool:
-    """A small image the message's body draws: a logo, banner or spacer, not an annex."""
+    """A small image the message's body draws: a logo, banner or spacer, not an annex.
+
+    The rule `remove_signature_images` found the stored ones by (KO 9.12.2026). The
+    parsers ask the narrower `body_resource_reason` instead (audit A-07), so a
+    picture somebody pasted under a name of their own stays a Document.
+    """
     if not is_image(filename=filename, mime_type=mime_type):
         return False
     if size > MAX_SIGNATURE_IMAGE_BYTES:
@@ -57,3 +73,57 @@ def is_signature_image(
     if referenced_by_body(content_id, html):
         return True
     return bool(OUTLOOK_PICTURE_NAME.match((filename or "").strip()))
+
+
+#: Why a part was left out of the document list as part of how its message draws itself.
+ResourceReason = Literal["", "marked", "drawn", "spacer"]
+
+
+def body_resource_reason(
+    *,
+    filename: str,
+    mime_type: str,
+    size: int,
+    content_id: str = "",
+    html: str = "",
+    marked_inline: bool = False,
+    explicit_attachment: bool = False,
+    nested_message: bool = False,
+) -> ResourceReason:
+    """Whether a part of an e-mail is part of how the message draws itself (audit A-07).
+
+    The one rule both the `.msg` and the `.eml` parser ask, at parse time, so the
+    same message gives the same Documents whichever format it was saved in. A part
+    it names is not a Document; it stays in the original message, and the
+    message's metadata lists it by name, size and digest (`email_common`).
+    Anything this rule does not name becomes a Document, so the rule only names
+    what is clear:
+
+    * never a non-image, a nested message, or an image over
+      `MAX_SIGNATURE_IMAGE_BYTES` (the existing cap; no new threshold), and never
+      a part the sender explicitly attached (`.eml` `Content-Disposition:
+      attachment`; AUD-047);
+    * ``"marked"`` — the mail client said it is part of the body: `.eml`
+      `Content-Disposition: inline`, or a `.msg` attachment Outlook hides
+      (``hidden``) that carries a Content-ID;
+    * ``"drawn"`` — the HTML body draws it by `cid:` *and* it has no name of its
+      own (Outlook's `image001.png`, or none). A picture the body draws under a
+      name somebody gave it (`kuvatõmmis.png`, `kaart.png`) is ambiguous, so it
+      is kept;
+    * ``"spacer"`` — Word's `~WRD0000.jpg`.
+
+    A picture with only an Outlook name and nothing else (not hidden, not drawn)
+    is kept: without the body drawing it nothing says it is not something sent.
+    """
+    if nested_message or explicit_attachment:
+        return ""
+    if not is_image(filename=filename, mime_type=mime_type) or size > MAX_SIGNATURE_IMAGE_BYTES:
+        return ""
+    name = (filename or "").strip()
+    if marked_inline:
+        return "marked"
+    if WORD_SPACER_NAME.match(name):
+        return "spacer"
+    if referenced_by_body(content_id, html) and (not name or OUTLOOK_PICTURE_NAME.match(name)):
+        return "drawn"
+    return ""

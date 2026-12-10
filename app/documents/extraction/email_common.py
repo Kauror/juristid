@@ -18,6 +18,7 @@ display as text rather than to resolve (Stage-2B brief 23).
 from __future__ import annotations
 
 import bisect
+import hashlib
 import re
 from dataclasses import dataclass, field
 from email.header import decode_header, make_header
@@ -90,6 +91,12 @@ class ParsedEmail:
                 record[key] = values
         record["attachment_count"] = sum(1 for a in self.attachments if not a.inline)
         record["inline_resource_count"] = sum(1 for a in self.attachments if a.inline)
+        resources = inline_resources(self.attachments)
+        if resources:
+            # Which parts, not only how many (audit A-07): a picture left out of
+            # the document list stays findable by name and digest, and its bytes
+            # are in the original message, which is kept unchanged.
+            record["inline_resources"] = resources
         if self.notes:
             record["notes"] = self.notes
         return record
@@ -294,7 +301,42 @@ def split_attachments(
             f"Kirjas on {len(real)} manust, lubatud on {limit}.",
         )
     notes: list[str] = []
-    inline = len(parts) - len(real)
+    inline = [part for part in parts if part.inline]
     if inline:
-        notes.append(f"{inline} sisest ressurssi (allkirjapildid vms) ei salvestatud dokumendina.")
+        shown = ", ".join(
+            f"{part.filename} ({_kilobytes(len(part.content))})"
+            for part in inline[:NAMED_RESOURCES_IN_NOTE]
+        )
+        more = len(inline) - NAMED_RESOURCES_IN_NOTE
+        if more > 0:
+            shown += f" ja veel {more}"
+        notes.append(
+            f"{len(inline)} sisest ressurssi (allkirjapildid vms) ei salvestatud dokumendina: "
+            f"{shown}. Need on originaalkirjas alles."
+        )
     return parts, notes
+
+
+#: How many left-out parts the extraction note names; the metadata lists all of them.
+NAMED_RESOURCES_IN_NOTE = 10
+#: A bound on the metadata list, far above any real message (parts are capped anyway).
+LISTED_RESOURCES = 200
+
+
+def inline_resources(parts: list[ParsedAttachment]) -> list[dict[str, object]]:
+    """The parts left out of the document list, each by name, type, size and SHA-256."""
+    return [
+        {
+            "filename": part.filename,
+            "mime_type": part.mime_type,
+            "size": len(part.content),
+            "sha256": hashlib.sha256(part.content).hexdigest(),
+            **({"content_id": part.content_id} if part.content_id else {}),
+        }
+        for part in parts
+        if part.inline
+    ][:LISTED_RESOURCES]
+
+
+def _kilobytes(size: int) -> str:
+    return f"{max(1, round(size / 1024))} kB"
