@@ -134,7 +134,7 @@ class Command(BaseCommand):
                 services.grant_write(user=self._user(options), provenance=provenance)
                 self.stdout.write(
                     "Muudatuste ettevalmistamine lubatud. Iga muudatus vajab isiku enda kinnitust "
-                    "Juristides; kehtib ühendustele, mis luuakse pärast seda."
+                    "Juristidis; kehtib ühendustele, mis luuakse pärast seda."
                 )
                 if not bool(getattr(settings, "MCP_WRITES_ENABLED", False)):
                     self.stdout.write(
