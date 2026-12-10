@@ -249,3 +249,32 @@ def test_the_page_names_anonymous_calls(client):
     McpToolCall.objects.create(tool="search", anonymous=True, outcome="ok", arguments={})
     html = client.get(reverse("haldus:mcp_calls")).content.decode()
     assert "Anonüümne" in html
+
+
+@pytest.mark.django_db
+def test_an_empty_period_is_one_empty_state_not_six_panels(client):
+    """Audit A-31: with no calls the page drew six panels, each with its own «… pole» line."""
+    tech, secret = technical_admin()
+    full_admin()
+    verified(client, tech, secret)
+    html = client.get(reverse("haldus:mcp_calls")).content.decode()
+    assert html.count('class="panel"') == 2  # the filters, and one empty state
+    assert "Kutseid pole" in html
+    for heading in ("Kokku", "Enim otsitu", "Tööriistade kaupa", "Saabunud kutsed"):
+        assert f">{heading}</h2>" not in html
+    filtered = client.get(reverse("haldus:mcp_calls") + "?naita=vead").content.decode()
+    assert "ja filtritega ei tulnud" in filtered
+
+
+@pytest.mark.django_db
+def test_the_filters_sit_in_the_wrapping_filter_row(client):
+    """Audit A-31: the three selects and the button in a non-wrapping row ran 88 px past
+    a 390 px screen. They use the filter row AI kasutus uses, which wraps."""
+    tech, secret = technical_admin()
+    full_admin()
+    verified(client, tech, secret)
+    McpToolCall.objects.create(tool="get_upcoming_commencements", outcome="ok", arguments={})
+    html = client.get(reverse("haldus:mcp_calls")).content.decode()
+    form = html.split('name="periood"')[0].rsplit("<form", 1)[1]
+    assert 'class="filterbar"' in form
+    assert ">Kokku</h2>" in html and "Kutseid pole" not in html
