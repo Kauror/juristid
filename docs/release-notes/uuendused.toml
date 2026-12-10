@@ -12,6 +12,17 @@
 # feat/signed-container-contents (+ fix/a07-email-signature-resources, A-07): .asice/.bdoc avatakse, sisu failid dokumentideks ümbriku alla; olemasolevad 362
 # ümbrikku ja 82 .doc faili pannakse järjekorda (queue_newly_readable_files). Andmebaasi muudatusi ei ole. KAVANDATUD kuupäev: nihuta see enne paigaldust tegelikule päevale.
 [[day]]
+date = 2026-12-11
+basis = "deployment"
+changes = [
+  # Kasutajatesti 10.12 parandused, PR 1 (arvamuse olek).
+  "Hiljem kui tähtajal saadetud arvamuse juures on nüüd kirjas, mitu päeva hiljem see läks («· 9 p hiljem»). «Koja arvamus» vormis on «vastab tähtajale» linnuke vaikimisi sees.",
+  "Teema «Tegevustes» on arvamuse juures kirjas, kes selle registreeris. Tagasi võetud arvamus on kirjas «hiljem tagasi võetud» nii «Tegevustes», Minu asjade «Viimastes tegevustes», teema külgpaneelis kui ka otsingutulemustes.",
+  "Teema kustutamise leht ütleb, mitu lõpliku failiga arvamust on tagasi võetud või ekslikult registreeritud.",
+  "Teemade tabeli veerg «Viimati saadetud» näitab nüüd ka Lovable'i ja registri järgi saadetud arvamuse kuupäeva, mitte ainult Juristidesse dokumendina lisatud arvamust.",
+]
+
+[[day]]
 date = 2026-12-10
 basis = "deployment"
 changes = [

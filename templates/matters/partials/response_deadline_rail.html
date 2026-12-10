@@ -25,10 +25,12 @@ an empty card would be noise.
         </div>
       {% endif %}
       {% for ended in history %}
-        <div class="railcard__row">
-          <span class="railcard__opinion"><time datetime="{{ ended.deadline|date:'Y-m-d' }}">{{ ended.display }}</time> · {% if ended.needs_review %}vajab ülevaatamist{% else %}{{ ended.outcome_label|lower }}{% endif %}{% if ended.next_display %} → {{ ended.next_display }}{% endif %}</span>
+        {% comment %}Stacked: three cells side by side squeezed into narrow columns (L-165).{% endcomment %}
+        <div class="railcard__row railcard__row--stacked">
+          <span class="railcard__opinion"><time datetime="{{ ended.deadline|date:'Y-m-d' }}">{{ ended.display }}</time> · {% if ended.needs_review %}vajab ülevaatamist{% else %}{{ ended.outcome_label|lower }}{% if ended.late_by %} · {{ ended.late_by }} p hiljem{% endif %}{% endif %}{% if ended.next_display %} → {{ ended.next_display }}{% endif %}</span>
           {% if ended.submission %}
-            <span class="railcard__file">arvamusega {{ ended.submission.sent_at|date:"j.n.Y" }}{% if ended.submission.title %} · {{ ended.submission.title|truncatechars:60 }}{% endif %}</span>
+            {% comment %}A withdrawn answer is not «vastatud arvamusega» (L-257).{% endcomment %}
+            <span class="railcard__file{% if ended.answer_withdrawn %} muted{% endif %}">{% if ended.answer_withdrawn %}tagasi võetud arvamus{% else %}arvamusega{% endif %} {{ ended.submission.sent_at|date:"j.n.Y" }}{% if ended.submission.title %} · {{ ended.submission.title|truncatechars:60 }}{% endif %}</span>
           {% endif %}
           {% if ended.needs_review %}
             <span class="railcard__file muted">Seotud arvamus võeti tagasi.</span>

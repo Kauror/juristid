@@ -159,6 +159,11 @@ def load_facts(
             .values("matter_id")
             .annotate(last=Max("sent_at"))
         }
+        # «Arvamus: Saadetud» also reads Lovable's current sending and the
+        # register's VÄLJA date, and a request answered in writing without a
+        # document is a sent opinion on its day (docs/adr/0214 §2–3). The cell
+        # read only documents, so 61 «Saadetud» rows said «—» (L-230).
+        _later_sends(facts.last_sent, ids)
     if _needs(columns, "joustumine"):
         from app.intelligence.enums import FactStatus
         from app.intelligence.models import MatterEffectiveDate
@@ -339,6 +344,38 @@ def _deadline(matter: Matter, facts: Facts) -> Any:
 
 def _opinion(matter: Matter, facts: Facts) -> str:
     return facts.opinion.get(matter.pk, "")
+
+
+def _later_sends(last_sent: dict[Any, date], ids: Any) -> None:
+    """Merge the sending days that are not documents into ``last_sent``."""
+    from app.legacy_import.current_state import CurrentRegisterState, RegisterCurrency
+    from app.legacy_import.lovable_sync_models import LovableOpinionOutcome, OpinionOutcome
+    from app.matters.enums import ResponseAnswerKind, ResponseDeadlineOutcome
+    from app.matters.models import MatterResponseDeadline
+
+    days: list[tuple[Any, date | None]] = [
+        *LovableOpinionOutcome.objects.filter(
+            matter_id__in=ids,
+            superseded_by__isnull=True,
+            outcome=OpinionOutcome.SENT,
+            sent_on__isnull=False,
+        ).values_list("matter_id", "sent_on"),
+        *CurrentRegisterState.objects.filter(
+            matter_id__in=ids,
+            currency=RegisterCurrency.CURRENT,
+            opinion_sent_date__isnull=False,
+        ).values_list("matter_id", "opinion_sent_date"),
+        *MatterResponseDeadline.objects.filter(
+            matter_id__in=ids,
+            outcome=ResponseDeadlineOutcome.ANSWERED,
+            submission__isnull=True,
+            answer_kind=ResponseAnswerKind.WRITTEN,
+            answered_on__isnull=False,
+        ).values_list("matter_id", "answered_on"),
+    ]
+    for matter_id, day in days:
+        if day is not None and (matter_id not in last_sent or day > last_sent[matter_id]):
+            last_sent[matter_id] = day
 
 
 def _sent(matter: Matter, facts: Facts) -> Any:

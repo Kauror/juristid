@@ -426,7 +426,7 @@ def _facts(
                 actor=submission.sent_by,
                 family=_SUBMISSION,
                 object_id=submission.pk,
-                detail=_clip(submission.title),
+                detail=_clip(_submission_detail(submission)),
             )
         )
 
@@ -847,3 +847,18 @@ def _rows(facts: list[_Fact], *, subject: Any, today: date) -> list[ActivityRow]
 
     rows.sort(key=lambda row: (row.moment, row.matter.title), reverse=True)
     return rows
+
+
+def _submission_detail(submission: Any) -> str:
+    """The title, marked when the opinion no longer stands (live user test L-257).
+
+    The send stays a fact of the history (docs/adr/0092 §3); the mark keeps it
+    from reading as an opinion that still stands.
+    """
+    from app.submissions.enums import SubmissionStatus
+
+    if submission.status == SubmissionStatus.WITHDRAWN:
+        return f"{submission.title} (tagasi võetud)"
+    if submission.status == SubmissionStatus.REGISTERED_IN_ERROR:
+        return f"{submission.title} (registreeriti ekslikult)"
+    return str(submission.title)
