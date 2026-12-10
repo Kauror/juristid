@@ -7,6 +7,19 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
+# Elava kasutajatesti 10.12 parandused, PR 2 (fix/lut-deadlines): tähtajad ja ülevaatamine. Andmebaasi muudatusi ei ole.
+# KAVANDATUD kuupäev 11.12: nihuta see enne paigaldust tegelikule paigalduspäevale.
+[[day]]
+date = 2026-12-11
+basis = "deployment"
+changes = [
+  "Minu asjades ütleb möödunud ülevaatamise kuupäev nüüd «2 p tagasi», mitte lihtsalt «2 p», mida võis lugeda kui «2 päeva jäänud».",
+  "Kui arvamus, mis vastas arvamuse tähtajale, võetakse tagasi või märgitakse ekslikuks, tuleb see tähtaeg vastutaja töönimekirja tagasi ülevaatamiseks (Minu asjad, Minu tähtajad, Teemad «Ülevaatamiseks», Osakond). Varem ütles seda ainult teema päis.",
+  "Minu tähtajad näitab nüüd iga arvamuse tähtaega ka siis, kui teemal on teise kuupäevaga järgmine tegevus. Ülemised loendurid arvestavad valitud liiki ja otsingut, nii et arv ja nimekiri klapivad.",
+  "«Nihuta kuupäeva» juba möödunud tegevusel pakub nüüd «Homme», «Nädala pärast» ja «Kuu pärast» tänasest päevast, nii et tegevus ei jää pärast nihutamist ikka üle tähtaja.",
+  "Suletud teema päis ei palu enam arvamuse tähtaega üle vaadata, ja isiklik meeldetuletus suletud teemal ei oota enam teavitustes.",
+]
+
 # Lehtede kiirus (KO 9.12; perf/minu-pages, perf/whole-register-scope, perf/search-index-plan). Andmebaasi muudatusi ei ole.
 # KAVANDATUD kuupäev 10.12: nihuta see enne paigaldust tegelikule paigalduspäevale.
 # feat/signed-container-contents (+ fix/a07-email-signature-resources, A-07): .asice/.bdoc avatakse, sisu failid dokumentideks ümbriku alla; olemasolevad 362

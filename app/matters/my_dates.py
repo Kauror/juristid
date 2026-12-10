@@ -474,9 +474,13 @@ def deadline_rows(
     read the page already made, so the overview does not read the model again.
     """
     if items is None:
-        items = wi.work_items(
-            user, today=today, responsible=user if responsible is _OWN else responsible
-        )
+        owner = user if responsible is _OWN else responsible
+        items = wi.work_items(user, today=today, responsible=owner)
+        # A dates page lists every date, so an `Arvamuse tähtaeg` an open step
+        # outranks on the work lists (docs/adr/0050) is still listed here: a
+        # lawyer must not miss a deadline because a step carries another day
+        # (live user test L-224). The work lists and their counts are unchanged.
+        items = wi.sort_items([*items, *wi.outranked_response_deadline_items(user, today, owner)])
     steps = _current_steps(user, {item.matter_id for item in items if item.when is not None})
     rows = []
     for item in items:
@@ -563,8 +567,25 @@ def build_my_deadlines(user: Any, params: QueryDict, path: str, today: date) -> 
     search = (params.get(SEARCH_PARAM) or "").strip()
     latest_first = params.get(SORT_PARAM) == SORT_LATEST_FIRST
 
+    def narrowed(candidates: list[DeadlineRow]) -> list[DeadlineRow]:
+        """The rows the kind and search filters leave. The count cards read
+        this too, so a card counts what pressing it would show (L-224)."""
+        if category:
+            candidates = [row for row in candidates if row.category == category]
+        if search:
+            needle = search.casefold()
+            candidates = [
+                row
+                for row in candidates
+                if _matches(str(row.matter.title), needle)
+                or _matches(row.item.text, needle)
+                or _matches(row.matter.display_reference, needle)
+                or _matches(row.current_step, needle)
+            ]
+        return candidates
+
     counts = {key: 0 for key, _ in BUCKETS}
-    for row in rows:
+    for row in narrowed(rows):
         counts[row.bucket] += 1
     cards = [
         CountCard(
@@ -579,21 +600,9 @@ def build_my_deadlines(user: Any, params: QueryDict, path: str, today: date) -> 
         for key, label in BUCKETS
     ]
 
-    shown = rows
+    shown = narrowed(rows)
     if bucket:
         shown = [row for row in shown if row.bucket == bucket]
-    if category:
-        shown = [row for row in shown if row.category == category]
-    if search:
-        needle = search.casefold()
-        shown = [
-            row
-            for row in shown
-            if _matches(str(row.matter.title), needle)
-            or _matches(row.item.text, needle)
-            or _matches(row.matter.display_reference, needle)
-            or _matches(row.current_step, needle)
-        ]
     shown = sorted(shown, key=lambda row: (row.due, row.start), reverse=latest_first)
 
     month = month_from(params.get(MONTH_PARAM), today)

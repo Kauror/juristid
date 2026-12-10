@@ -382,7 +382,8 @@ def test_the_team_table_does_not_query_once_per_lawyer(
     # +5 since the sent columns count from the one reader of sent opinions
     # (docs/adr/0214 §6): one read of its Teemad and sent records, for both
     # windows, whatever the headcount.
-    with django_assert_max_num_queries(19):
+    # +1 since L-158 (live user test 10.12): the shared work model reads withdrawn-answer reviews.
+    with django_assert_max_num_queries(20):
         list(team_rows(portfolio.people.head))
 
 

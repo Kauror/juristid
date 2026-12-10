@@ -733,7 +733,11 @@ def ended_deadlines(matter: Matter, user: Any) -> list[EndedDeadline]:
                 submission=visible.get(row.submission_id) if row.submission_id else None,
                 # Told only to a reader who may see the opinion: to anybody
                 # else a withdrawal would disclose that it existed.
-                needs_review=withdrawn and not row.note and row.submission_id in visible,
+                # Not on a closed Teema: closing it ended the work (L-167).
+                needs_review=withdrawn
+                and not row.note
+                and row.submission_id in visible
+                and bool(matter.is_open),
                 ended_at=row.ended_at,
             )
         )

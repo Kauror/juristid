@@ -662,7 +662,8 @@ def test_more_changes_cost_no_more_queries_with_filters(
     # Measured 38 unfiltered, 39 filtered since r101 (audit DATA-01/CODE-02): the
     # one reader of sent opinions (seven reads, once per request) replaces two
     # `Submission` counts, and the filter narrows its Teemad in one more. Flat.
-    assert few <= 39
+    # +1 since L-158 (live user test 10.12): the shared work model reads withdrawn-answer reviews.
+    assert few <= 40
 
 
 # =========================================================================

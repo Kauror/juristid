@@ -317,12 +317,12 @@ PAGE_BUDGETS = [
     # commencements, the previews — fixed whatever the department holds.
     # −20 since r100: the pre-r97 Osakond is restored and the band is not built
     # (owner's decision of 2026-11-29).
-    ("/osakond/", 52),
+    ("/osakond/", 53),  # L-158 +1
     # +4: the Aruandlus rail counts sent opinions from one read of the one reader
     # (docs/adr/0214 §6) — fixed, whatever the areas hold.
     # +1 (QA-04, R14-01): the calendar's roadmap `Jõustumine` estimates, one read
     # with the viewer's visible records as its subquery — fixed, whatever the rows.
-    ("/osakond/?vaade=valdkonniti", 35),
+    ("/osakond/?vaade=valdkonniti", 36),  # L-158 +1
     # PK-09 / PERF-07: the extraction cards read one grouped count of the
     # visible versions (was one COUNT per card) and the file-type bars one
     # conditional aggregate (was a COUNT and a SUM per type). Measured 37 / 38
