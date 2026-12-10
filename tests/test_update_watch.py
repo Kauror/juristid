@@ -4,6 +4,8 @@ reports; it never changes a pin. The network is replaced by fakes here."""
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
+import io
 import json
 import re
 from pathlib import Path
@@ -195,6 +197,96 @@ def test_the_report_carries_only_names_and_versions(tmp_path: Path) -> None:
     assert "PYSEC-1" in report and "6.1.4" in report and "2026.12.0" in report
     assert "nothing here is updated automatically" in report
     assert str(tmp_path) not in report
+
+
+# -- vendored browser files (audit A-29) ---------------------------------------
+
+
+def test_the_committed_htmx_is_the_one_recorded() -> None:
+    (htmx,) = [f for f in uw.vendored_files(ROOT) if f.name == "htmx"]
+    assert htmx.path == "static/vendor/htmx.min.js"
+    assert hashlib.sha256((ROOT / htmx.path).read_bytes()).hexdigest() == htmx.sha256
+    assert f'version:"{htmx.version}"' in (ROOT / htmx.path).read_text(encoding="utf-8")
+
+
+def _vendored_world(tmp_path: Path, content: bytes = b"htmx 2.0.4") -> Path:
+    root = _world(tmp_path)
+    (root / "static" / "vendor").mkdir(parents=True)
+    (root / "static" / "vendor" / "htmx.min.js").write_bytes(content)
+    (root / "tools").mkdir()
+    (root / "tools" / "vendored.toml").write_text(
+        '[[file]]\nname = "htmx"\npath = "static/vendor/htmx.min.js"\nversion = "2.0.4"\n'
+        f'sha256 = "{hashlib.sha256(b"htmx 2.0.4").hexdigest()}"\nnpm_package = "htmx.org"\n',
+        encoding="utf-8",
+    )
+    return root
+
+
+def _collect_vendored(root: Path, releases_of: object) -> uw.Findings:
+    return uw.collect(
+        root,
+        [],  # no advisory: the exit code below is the lookup's alone
+        newest_of={}.get,
+        registry=FakeRegistry({}, {}),
+        releases_of=releases_of,  # type: ignore[arg-type]
+    )
+
+
+def test_a_newer_supported_release_is_listed_as_an_update(tmp_path: Path) -> None:
+    findings = _collect_vendored(
+        _vendored_world(tmp_path), lambda _: ["2.0.3", "2.0.4", "2.0.11", "2.1.0-beta1"]
+    )
+    assert findings.vendored == [
+        {
+            "name": "htmx",
+            "path": "static/vendor/htmx.min.js",
+            "current": "2.0.4",
+            "newest": "2.0.11",
+            "kind": "minor",
+        }
+    ]
+    assert findings.errors == []
+    assert "| htmx (static/vendor/htmx.min.js) | 2.0.4 | 2.0.11 | minor |" in uw.render(
+        findings, TODAY
+    )
+
+
+def test_a_new_major_is_listed_beside_the_same_line_update(tmp_path: Path) -> None:
+    findings = _collect_vendored(_vendored_world(tmp_path), lambda _: ["2.0.11", "3.0.0"])
+    assert [(v["newest"], v["kind"]) for v in findings.vendored] == [
+        ("2.0.11", "minor"),
+        ("3.0.0", "major"),
+    ]
+
+
+def test_npm_offers_nothing_above_the_latest_dist_tag(monkeypatch: pytest.MonkeyPatch) -> None:
+    document = {"dist-tags": {"latest": "2.0.11", "next": "4.0.2"}}
+    document["versions"] = {v: {} for v in ("2.0.4", "2.0.11", "4.0.0-beta1", "4.0.2")}
+
+    monkeypatch.setattr(uw, "_open", lambda _request: io.BytesIO(json.dumps(document).encode()))
+    assert uw.npm_releases("htmx.org") == ["2.0.4", "2.0.11", "4.0.0-beta1"]
+
+
+def test_a_vendored_file_that_changed_without_its_record_is_not_hidden(tmp_path: Path) -> None:
+    findings = _collect_vendored(
+        _vendored_world(tmp_path, content=b"edited by hand"), lambda _: ["2.0.4"]
+    )
+    assert any("no longer matches the sha256" in e for e in findings.errors)
+
+
+def test_an_upstream_that_does_not_answer_turns_the_run_red(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def down(_name: str) -> list[str]:
+        raise OSError("down")
+
+    root = _vendored_world(tmp_path)
+    findings = _collect_vendored(root, down)
+    assert findings.errors == ["npm lookup for htmx.org failed: OSError"]
+    assert "## Could not check" in uw.render(findings, TODAY)
+    monkeypatch.setattr(uw, "collect", lambda *_: findings)
+    assert uw.main(["--root", str(root)]) == 2
+    assert "::error title=Update watch could not check::npm lookup" in capsys.readouterr().out
 
 
 # -- the issue -----------------------------------------------------------------

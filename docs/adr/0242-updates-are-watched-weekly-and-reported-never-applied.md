@@ -68,3 +68,26 @@ also arrive by GitHub e-mail. No account is created.
 2. On the host, at the next release: set `MONITOR_UPDATE_WATCH_URL` in `config/monitor.env` (the example line is
    in `deploy/unraid-main/cron/juristid-monitor.env.example`). The cron lines are unchanged.
 3. Optional: Unraid → Settings → Notifications → turn on the OS/Docker update notice.
+
+## Amendment, 10.12.2026: vendored browser files, and a failed lookup turns the run red (audit A-29)
+
+**What was missing.** htmx is committed as `static/vendor/htmx.min.js` and runs in every browser, yet neither
+Dependabot nor this watch looked at it. A lookup that failed was listed under «Could not check» but the run stayed
+green, so an upstream that stopped answering read as «nothing new».
+
+**Decision.**
+
+* `tools/vendored.toml` records each vendored file: name, path, version, sha256, the npm package and upstream
+  file, homepage and licence. htmx 2.0.4's recorded hash equals the upstream `htmx.org@2.0.4/dist/htmx.min.js`
+  (checked 10.12.2026); its licence is 0BSD.
+* Every week the watch checks that the committed file still has that hash (a mismatch is listed: the file was
+  changed without its record) and asks the npm registry for releases up to the `latest` dist-tag. A newer
+  release in the same major line is listed as a minor update, a newer major separately. A version only under
+  another dist-tag (htmx 4.x is `next`) is not offered. The findings count in the issue title like any update,
+  so the host monitor's title format is unchanged.
+* Any check that could not run (PyPI, a registry, npm, an unreadable audit report, a hash mismatch) is still
+  listed under «Could not check», is now also a workflow error annotation, and makes the run exit 2, so the run
+  is red and GitHub mails it. An open advisory still exits 1.
+
+**Not done here.** No version bump. Moving to a newer 2.x is a separate reviewed pull request that replaces the
+file and its `tools/vendored.toml` entry together, with the browser and visual suites as the check.
