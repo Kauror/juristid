@@ -151,6 +151,26 @@ class ToolSpec:
     count: Callable[[dict[str, Any]], int | None] = lambda answer: None
 
 
+def read_labelled(spec: ToolSpec, readers: Any, user: Any, arguments: Mapping[str, Any]) -> Any:
+    """The reader's answer with every record it names labelled for sensitivity (audit A-27).
+
+    Here, before the projection, so a label reaches the wire whatever the tool: `search` keeps the
+    mark in its title, `fetch` the fields in its metadata (`app.mcp_server.sensitivity`).
+
+    A readers module without a labeller is refused, not answered unlabelled: an answer that could
+    carry restricted records must never leave without its marks because an import went missing.
+    Only a stand-in that says so (`ANSWERS_UNLABELLED = True`, the transport's test fakes) is
+    answered as it is.
+    """
+    answer = spec.read(readers, user, arguments)
+    labeller = getattr(readers, "label_answer", None)
+    if labeller is not None:
+        return labeller(answer)
+    if getattr(readers, "ANSWERS_UNLABELLED", False) is True:
+        return answer
+    raise RuntimeError(f"{spec.name}: the readers module has no sensitivity labeller")
+
+
 def _length_of(*keys: str) -> Callable[[dict[str, Any]], int | None]:
     """The summed length of the named lists in an answer."""
 
@@ -1058,7 +1078,7 @@ async def call_tool(
             user = verification.reader_for(access)
             if user is None:
                 raise _NoReader()
-            return spec.read(readers, user, arguments)
+            return read_labelled(spec, readers, user, arguments)
 
         try:
             answer = await runtime.run(read_as_the_reader)

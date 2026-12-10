@@ -59,6 +59,9 @@ from django.utils.html import strip_tags
 from app.core.authorization import may_read_business_content
 from app.core.text import folded_contains, normalize_for_matching
 from app.mcp_server import access, ids, links
+from app.mcp_server.sensitivity import (
+    label_answer as label_answer,
+)  # server labels each answer (A-27)
 from app.reporting.opinions import SOURCE_ANSWERED, SOURCE_IMPORTED, SOURCE_SUBMISSION
 from app.search.models import SearchSourceKind
 from app.search.services import (
