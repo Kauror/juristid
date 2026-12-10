@@ -1194,6 +1194,39 @@ def _narrows_beyond_status(params: Any) -> bool:
     )
 
 
+#: The extra figure `_segment_counts` reads beside the segments (A-08).
+OPEN_ARCHIVE_COUNT = "avatud_arhiiv"
+
+
+def _open_archive_split(params: Any, counts: dict[str, int]) -> dict[str, Any] | None:
+    """«Avatud» split into open work and open archive records, each a link (A-08).
+
+    Only on the open view with no record-mode filter of its own, and only when
+    the population holds an open archive record: otherwise «Avatud» already is
+    the open work Osakond counts. Each link is the current address with `liik`
+    set, so it opens exactly the rows its number counts.
+    """
+    if params.get("olek", "avatud") != "avatud" or params.getlist("liik"):
+        return None
+    archive = counts.get(OPEN_ARCHIVE_COUNT, 0)
+    if not archive:
+        return None
+
+    def narrowed(mode: str) -> str:
+        query = params.copy()
+        query["olek"] = "avatud"
+        query["liik"] = mode
+        query.pop("leht", None)
+        return query.urlencode()
+
+    return {
+        "full": counts["avatud"] - archive,
+        "full_query": narrowed(RecordMode.FULL.value),
+        "archive": archive,
+        "archive_query": narrowed(RecordMode.ARCHIVE.value),
+    }
+
+
 def _segment_counts(user: Any, params: Any = None, searched: Any = None) -> dict[str, int]:
     """Every segment's count in one statement, scoped before anything is counted.
 
@@ -1226,14 +1259,26 @@ def _segment_counts(user: Any, params: Any = None, searched: Any = None) -> dict
         for key, _label in STATUS_SEGMENTS
         if key != "koik"
     }
+    # A-08: «Avatud» holds open ARCHIVE records as well as open work, while
+    # Osakond and every work surface count open FULL only. The split is read in
+    # the same statement, so the page can say what the number holds.
+    counts[OPEN_ARCHIVE_COUNT] = Count(
+        "id",
+        distinct=True,
+        filter=register_filters.status_q("avatud") & Q(record_mode=RecordMode.ARCHIVE),
+    )
     return population.aggregate(koik=Count("id", distinct=True), **counts)
 
 
 def _status_options(
-    request: HttpRequest, params: Any, searched: Any = None
+    request: HttpRequest,
+    params: Any,
+    searched: Any = None,
+    counts: dict[str, int] | None = None,
 ) -> list[dict[str, Any]]:
     current = params.get("olek", "avatud")
-    counts = _segment_counts(request.user, params, searched)
+    if counts is None:
+        counts = _segment_counts(request.user, params, searched)
     options = []
     for key, label in STATUS_SEGMENTS:
         query = params.copy()
@@ -2138,6 +2183,7 @@ def matter_list(request: HttpRequest) -> HttpResponse:
     # another status» (`_matches_elsewhere`, QA-019). Nothing is evaluated here.
     before_status = selection.searched(selectors.matter_list_queryset(request.user))
     queryset, date_echo = selection.filtered(before_status)
+    segment_counts = _segment_counts(request.user, status_params, before_status)
 
     # The database orders, and it orders before the page boundary is drawn. A
     # sort applied to `page.object_list` would order the twenty-five rows that
@@ -2212,7 +2258,10 @@ def matter_list(request: HttpRequest) -> HttpResponse:
             if page_size_key == PAGE_SIZE_ALL and paginator.count > per_page
             else None
         ),
-        "status_options": _status_options(request, status_params, before_status),
+        "status_options": _status_options(
+            request, status_params, before_status, counts=segment_counts
+        ),
+        "open_archive_split": _open_archive_split(status_params, segment_counts),
         # `None` unless the page is empty *and* a status filter is narrowing —
         # the one case where the register knows something useful it was not
         # asked. One extra `COUNT(*)`, never on a page with rows.
