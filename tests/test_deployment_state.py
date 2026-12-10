@@ -728,13 +728,10 @@ SETTLED_LEAVES = {
     # the `NextAction` it photographed, and the next release carries it into
     # a database that already has 0001, so CI steps the app back and applies
     # it forwards from exactly that state (docs/adr/0068).
-    # A brand-new app's initial migration has no earlier state to step back
-    # to: `migrate related_materials <the one before it>` names nothing, and
-    # the step's own grammar cannot say `zero`. A deployment applies it from
-    # nothing, which is exactly what the plain `migrate` at the end of that
-    # step does — so there is nothing this app could add to it. Recorded here
-    # for the same reason `intelligence` above is (docs/adr/0062).
-    "related_materials": "0001_initial",
+    # `related_materials` is not here any more: 0002 drops a duplicate index
+    # (audit A-28), and the next release carries it into a database that
+    # already has 0001, so CI steps the app back and applies it forwards from
+    # exactly that state.
     # `notifications` is not here any more: 0002 adds the personal deadline
     # notifications and their preferences (docs/adr/0198), and the next release
     # carries it into a database that already has 0001 — with commencement
@@ -866,3 +863,47 @@ def test_settled_leaves_names_no_app_that_has_gone_away() -> None:
         assert app_label in available, (
             f"SETTLED_LEAVES records {app_label}, which ships no migrations; remove the line"
         )
+
+
+def test_the_a28_index_migrations_are_additive() -> None:
+    """Audit A-28: dropping a duplicate index, or a foreign key's own index where a unique
+    constraint already is one, leaves every column as it was."""
+    for app_label, name in (
+        ("documents", "0016_drop_duplicate_indexes"),
+        ("legacy_import", "0036_drop_duplicate_indexes"),
+        ("related_materials", "0002_drop_duplicate_indexes"),
+        ("search", "0015_drop_duplicate_indexes"),
+    ):
+        loader, before = _state_before(app_label, name)
+        migration = loader.get_migration(app_label, name)
+        assert deployment.consequential_operations(migration, state=before) == {}, name
+
+
+def test_a_foreign_keys_index_change_is_flagged_for_its_lock() -> None:
+    """0037 changes no column, but `db_index` on a foreign key drops and re-adds the constraint,
+    which locks the referenced table (matters_matter) while it validates: an operator decides."""
+    loader, before = _state_before(
+        "legacy_import", "0037_foreign_keys_covered_by_their_unique_constraint"
+    )
+    migration = loader.get_migration(
+        "legacy_import", "0037_foreign_keys_covered_by_their_unique_constraint"
+    )
+    planned = deployment.consequential_operations(migration, state=before)
+    assert list(planned) == ["AlterField"]
+    assert "SHARE ROW EXCLUSIVE" in planned["AlterField"]
+    assert "excelpilotimport.matter" in planned["AlterField"]
+
+
+def test_a_unique_change_is_still_flagged_where_a_db_index_change_is_not() -> None:
+    _loader, before = _state_before(
+        "legacy_import", "0037_foreign_keys_covered_by_their_unique_constraint"
+    )
+    unique = migrations.AlterField(
+        "excelpilotimport",
+        "matter",
+        models.OneToOneField("matters.Matter", on_delete=models.CASCADE, related_name="+"),
+    )
+    planned = deployment.consequential_operations(
+        _migration_in("legacy_import", unique), state=before
+    )
+    assert list(planned) == ["AlterField"]

@@ -257,7 +257,8 @@ class MatterSourceReference(BaseModel):
         verbose_name_plural = "teema allikaviited"
         ordering = ["source_system", "source_sheet", "source_row_number"]
         indexes = [
-            models.Index(fields=["matter"], name="legacy_source_matter"),
+            # `matter` is indexed by its foreign key; `legacy_source_matter` was the
+            # same index twice and is dropped (audit A-28).
             models.Index(fields=["onenote_page_id"], name="legacy_source_onenote"),
         ]
         constraints = [
@@ -589,6 +590,9 @@ class ExcelPilotImport(BaseModel):
         on_delete=models.CASCADE,
         related_name="pilot_imports",
         verbose_name="teema",
+        # The unique constraint `legacy_import_pilot_one_per_matter` is already an
+        # index on exactly `matter_id`, so the foreign key needs no second one (A-28).
+        db_index=False,
     )
     source_reference = models.OneToOneField(
         MatterSourceReference,

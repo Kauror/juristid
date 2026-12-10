@@ -412,7 +412,12 @@ class LovableSyncRetirement(BaseModel):
 
     cohort = models.CharField(max_length=64)
     matter = models.ForeignKey(
-        "matters.Matter", on_delete=models.PROTECT, related_name="lovable_sync_retirements"
+        "matters.Matter",
+        on_delete=models.PROTECT,
+        related_name="lovable_sync_retirements",
+        # `lovable_sync_retired_once` (unique on exactly `matter_id`) is already the
+        # index this foreign key needs, so it keeps no second one (A-28).
+        db_index=False,
     )
     #: The deletion's `MATTER_DELETED` event: who deleted it, when, and how much went.
     deletion_event = models.ForeignKey(

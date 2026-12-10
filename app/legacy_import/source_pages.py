@@ -226,7 +226,8 @@ class LegacySourcePage(BaseModel):
         ]
         indexes = [
             models.Index(fields=["source_section", "page_order"], name="legacy_page_section_order"),
-            models.Index(fields=["page_role"], name="legacy_page_role"),
+            # `page_role` is indexed by its field (db_index); `legacy_page_role` was the
+            # same index twice and is dropped (audit A-28).
         ]
 
     def __str__(self) -> str:
