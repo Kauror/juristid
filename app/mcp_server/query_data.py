@@ -41,10 +41,12 @@ from django.db.models import (
     Case,
     Count,
     DateField,
+    Exists,
     Expression,
     F,
     Max,
     Min,
+    OuterRef,
     Q,
     QuerySet,
     Sum,
@@ -81,6 +83,12 @@ METRICS = ("count", "count_distinct", "min", "max", "sum", "avg")
 CAVEAT = (
     "A count of records as stored, scoped to what the caller may open. Statistika applies its own "
     "population rules: for official figures use get_opinion_statistics or get_metric."
+)
+#: How a filter on a multi-valued field reads (A-14); the entities that have one repeat it.
+MULTI_FILTER_NOTE = (
+    "A filter on a multi-valued field tests the whole record: eq, in and contains match a record "
+    "with at least one such value; ne keeps only records with no such value; is_null true means "
+    "no values at all. Grouping by that field still shows all of a matching record's values."
 )
 
 
@@ -244,7 +252,8 @@ def _catalogue() -> dict[str, Entity]:
             ),
             _matters,
             note="Group by a multi-valued field (sender, policy_area, tag) and a matter counts "
-            "once in each of its groups: the groups can add up to more than the matching records.",
+            "once in each of its groups: the groups can add up to more than the matching records. "
+            + MULTI_FILTER_NOTE,
         ),
         Entity(
             "opinions",
@@ -280,7 +289,8 @@ def _catalogue() -> dict[str, Entity]:
                 ),
             ),
             _opinions,
-            note="Raw records. For the official figures of Statistika use get_opinion_statistics.",
+            note="Raw records. For the official figures of Statistika use get_opinion_statistics. "
+            + MULTI_FILTER_NOTE,
         ),
         Entity(
             "important_dates",
@@ -575,6 +585,31 @@ def _condition(alias: str, flt: _Filter) -> Q:
     return Q(**{f"{alias}__{lookup[op]}": value})
 
 
+def _record_condition(model: Any, flt: _Filter) -> Q:
+    """A filter on a multi-valued field, tested on the record as a whole (A-14).
+
+    Annotating the relation and filtering the joined rows tests one value at a time: a matter
+    tagged X and Y survives «tag ne X» through its Y row, and «tag eq X» with «tag eq Y» can
+    never both hold on one row. Here each filter asks its own question of the record instead:
+
+    * ``eq`` / ``in`` / ``contains``: at least one of its values matches;
+    * ``ne``: none of its values equals the value (a record with no values passes, as a
+      single-valued ``ne`` passes an empty field);
+    * ``is_null``: true, it has no values; false, it has at least one.
+
+    The subquery only narrows the outer queryset, which is already scoped to what the caller may
+    open, so it reaches no record the caller could not count anyway.
+    """
+    path, op, value = flt.field.path, flt.op, flt.value
+    related = model._base_manager.filter(pk=OuterRef("pk"))
+    if op == "is_null":
+        has_any = Exists(related.filter(**{f"{path}__isnull": False}))
+        return ~Q(has_any) if value else Q(has_any)
+    lookup = {"eq": "exact", "ne": "exact", "in": "in", "contains": "icontains"}[op]
+    matches = Exists(related.filter(**{f"{path}__{lookup}": value}))
+    return ~Q(matches) if op == "ne" else Q(matches)
+
+
 def _group_expression(group: _Group) -> Any:
     base = F(_alias(group.field))
     if group.granularity == "year":
@@ -632,10 +667,17 @@ def run(user: Any, spec: Mapping[str, Any]) -> dict[str, Any]:
 
     order = _parse_order(spec.get("order_by"), groups, metrics)
 
+    # A multi-valued field is joined only where its values are grouped or measured; a filter on
+    # one is a question about the whole record (`_record_condition`), not about a joined row.
+    joined = {g.field for g in groups} | {m.field for m in metrics if m.field is not None}
+    joined |= {flt.field for flt in filters if not flt.field.multi}
     queryset = entity.base(user, include_test)
-    queryset = queryset.annotate(**{_alias(f): _expression(f) for f in used})
+    queryset = queryset.annotate(**{_alias(f): _expression(f) for f in joined})
     for flt in filters:
-        queryset = queryset.filter(_condition(_alias(flt.field), flt))
+        if flt.field.multi:
+            queryset = queryset.filter(_record_condition(queryset.model, flt))
+        else:
+            queryset = queryset.filter(_condition(_alias(flt.field), flt))
 
     started_db = time.monotonic()
     try:

@@ -52,6 +52,12 @@ only on a field marked as a quantity (today: an engagement's response count).
 * **Many-to-many fields are honest.** Grouping by a multi-valued field (sender, valdkond, silt, recipient) counts
   a record once in each of its groups; the answer says the groups can add up to more than `matching_records`.
   `sum`/`avg` are refused together with such a field.
+* **A filter on a many-to-many field tests the record** (amended 10.12.2026, audit A-14). `eq`, `in` and
+  `contains` keep a record with at least one matching value; `ne` keeps a record with no such value (one
+  with no values at all included); `is_null` true keeps a record with no values. Each filter is its own
+  `EXISTS`/`NOT EXISTS` over the already-scoped record, so two filters on one field mean «has X and has Y»,
+  and a record tagged X and Y no longer survives «not X» through its Y row. Grouping by the field still shows
+  every value of a kept record.
 
 ## 4. Not in this tool
 
