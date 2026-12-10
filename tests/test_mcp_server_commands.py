@@ -194,3 +194,20 @@ def test_the_healthcheck_asks_a_specific_bind_where_it_listens(settings, monkeyp
     finally:
         server.should_exit = True
         thread.join(10)
+
+
+def test_the_probe_and_the_hosts_follow_a_specific_bind(settings):
+    """`app.mcp_server.listen`: the healthcheck asks the listen address, and that address is a
+    Host the server accepts even when the operator's MCP_ALLOWED_HOSTS leaves it out. A wildcard
+    or loopback bind changes nothing (today's 0.0.0.0 on the real-data stack)."""
+    from app.mcp_server import listen
+
+    settings.MCP_LISTEN_HOST = "10.213.251.10"
+    settings.MCP_LISTEN_PORT = 8001
+    settings.MCP_ALLOWED_HOSTS = ["mcp", "mcp:8001"]
+    assert listen.probe_host() == "10.213.251.10"
+    assert listen.allowed_hosts() == ["mcp", "mcp:8001", "10.213.251.10", "10.213.251.10:8001"]
+    for wildcard_or_loopback in ("0.0.0.0", "127.0.0.1"):  # noqa: S104 - names, not a bind
+        settings.MCP_LISTEN_HOST = wildcard_or_loopback
+        assert listen.probe_host() == "127.0.0.1"
+        assert listen.allowed_hosts() == ["mcp", "mcp:8001"]

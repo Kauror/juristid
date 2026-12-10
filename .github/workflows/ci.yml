@@ -2537,15 +2537,6 @@ jobs:
       - name: The tunnel client finds mcp after a recreate, and never mcp-writer
         run: bash scripts/check-mcp-edge-alias.sh juristid:ci
 
-      # Audit A-04: `mcp` listens on its fixed `mcp_edge` address only. The
-      # release image runs the real server against a migrated PostgreSQL as
-      # `juristid_mcp`; the tunnel client reaches it, `web` and `mcp-writer`
-      # cannot connect, it still reaches the database and the gateway, and a
-      # restart or a recreate brings it back healthy. A wildcard-bound control
-      # run shows the checks can fail.
-      - name: The MCP server listens only on its mcp_edge address, and works
-        run: bash scripts/check-mcp-edge-bind.sh juristid:ci
-
       # Two containers, one set of bytes — the property `Uus teema` staging
       # actually needs, proved by crossing the boundary rather than by reading
       # the Compose file (which `tests/test_deployment_unraid_main.py` does).

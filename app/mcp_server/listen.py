@@ -1,10 +1,13 @@
 """Where the MCP server listens, where its healthcheck asks, and which Host that adds.
 
-On the real-data stack `mcp` binds to its one fixed address on `mcp_edge`
-(audit A-04, deploy/unraid-main/compose.yml), the way `mcp-writer` binds to its
-fixed `mcp_write` address (`app.mcp_writes.gateway`): `web`, the workers and the
-Cloudflare `tunnel`, which share `internal` with it, then cannot open a
-connection to port 8001 at all, and neither can `mcp-writer` over `mcp_write`.
+Audit A-04 binds `mcp` to one fixed address on `mcp_edge` instead of 0.0.0.0,
+the way `mcp-writer` binds to its fixed `mcp_write` address
+(`app.mcp_writes.gateway`): `web`, the workers and the Cloudflare `tunnel`,
+which share `internal` with it, then cannot open a connection to port 8001 at
+all, and neither can `mcp-writer` over `mcp_write`. This module ships first and
+changes nothing for today's wildcard bind; the Compose and network change that
+uses it is a separate step with a one-time network recreation
+(docs/mcp/OPERATIONS.md once it lands).
 
 A specific bind has two consequences, both handled here so they cannot drift:
 
