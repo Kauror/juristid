@@ -230,14 +230,14 @@ def test_the_consent_page_says_read_only_for_a_read_request(client, moment):
     user, _, _ = _person(moment)
     body = _page(client, user, READ).content.decode()
     assert views.READ_ONLY_DESCRIPTION in body
-    assert "vajab eraldi kinnitust Juristides" not in body
+    assert "vajab eraldi kinnitust Juristidis" not in body
 
 
 def test_the_consent_page_names_preparing_changes_for_a_write_request(client, moment):
     user, _, _ = _person(moment)
     body = _page(client, user, BOTH).content.decode()
     assert "Lugemine ja muudatuste ettevalmistamine" in body
-    assert "iga muudatus vajab eraldi kinnitust Juristides" in body
+    assert "iga muudatus vajab eraldi kinnitust Juristidis" in body
 
 
 def test_the_write_consent_page_is_the_same_for_a_persona_without_write(client, moment):
