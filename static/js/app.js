@@ -3184,13 +3184,13 @@
     if (!document.getElementById(DATE_FORMAT_ID)) {
       var hint = document.createElement("span");
       hint.id = DATE_FORMAT_ID;
-      hint.className = "visually-hidden";
       hint.textContent = "Kuupäev kujul pp.kk.aaaa";
-      /* Fixed, so the one-pixel box at the end of `<body>` never adds a row
-         to the page's scroll height: a full-page capture stays the same size. */
-      hint.style.position = "fixed";
-      hint.style.top = "0";
-      hint.style.left = "0";
+      /* `hidden`, not visually hidden (A-20): a description is read from its
+         `aria-describedby` target even when that target is hidden, so every
+         date box still says the format, while the sentence itself is no
+         longer loose page content outside every landmark, nor read a second
+         time at the end of the page. It also adds nothing to the layout. */
+      hint.hidden = true;
       document.body.appendChild(hint);
     }
     boxes.forEach(function (box) {
