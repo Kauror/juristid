@@ -37,3 +37,9 @@ failed.
 
 Deploy order: migrate, then `mcp_writer_db_role --apply`, then restart `mcp` and `mcp-writer`. Kit gates that
 count the writer's tables (four → five) and the reader's withheld tables (+1) change with it.
+
+*Amendment 10.12.2026 (audit A-05).* The retention ran only when somebody opened the Haldus page, so it
+depended on a visit and a GET deleted data. It is now the nightly cycle's `maintenance` step
+(`manage.py nightly_maintenance --outcome-json`, its own lane, budget 8 min, ADR 0229/0231), which also clears
+expired Django sessions (never a live one). A part that fails makes the step FAILED; the page only reads.
+`manage.py purge_mcp_calls` stays for a manual run.

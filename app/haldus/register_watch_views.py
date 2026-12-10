@@ -146,6 +146,7 @@ NIGHTLY_STEP_LABELS = {
     "register-sweep": "Uute eelnõude otsing",
     "government-agenda": "Valitsuse päevakord",
     "ecb-fx": "EKP vahetuskurss (AI kasutus)",
+    "maintenance": "Hooldus (MCP kutsete ja aegunud seansside kustutamine)",
 }
 NIGHTLY_OUTCOME_LABELS = {
     "SUCCEEDED": "Õnnestus",
