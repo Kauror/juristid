@@ -59,3 +59,8 @@ them, are left out when `actor` is given.
 Every connected account can now read colleagues' counts and activity. That is the owner's decision for the
 testing phase, taken knowing the connections are the owner's own colleagues'. The follow-up is role tiers:
 the switch is replaced by a per-grant level before the connector is offered beyond the testing group.
+
+*Amendment 10.12.2026 (audit A-02).* The owner keeps the switch on for the current workspace-wide test and
+reviews it with K on **17 December 2026**. It is a review date, not an end date: passing it changes no
+runtime behaviour and nothing turns the switch off by itself. The anonymous endpoint (ADR 0253) is reviewed
+on the same day.

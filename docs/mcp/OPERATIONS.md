@@ -440,7 +440,10 @@ By a workspace admin of **Kaubanduskoda** who has Tunnels **Read** + **Use**
    the admin's browser.
 4. Complete the sign-in (step 8 must have been done for the admin's own account
    first, or this step is refused — correctly). ChatGPT then lists the
-   read tools (eighteen with the ADR 0243 tools); every one should show as read-only.
+   read tools; every one should show as read-only. Which tools, and how many, is not
+   written here (a number in prose goes stale: audit A-33): the list is
+   `tool_specs()` in `app/mcp_server/server.py`, exactly what the server registers.
+   Compare ChatGPT's list with it.
 5. **Confirm the resource.** If the sign-in fails with a resource refusal
    (`invalid_target`), the `web` log has one WARNING
    `MCP authorize refused resource '…'` naming the resource ChatGPT asked for
@@ -686,6 +689,28 @@ docker compose -p juristid-main -f deploy/unraid-main/compose.yml --profile mcp 
 ```
 
 Then *Health*, and in ChatGPT «Refresh tools» on the app and one call.
+
+**What the anonymous endpoint sees of a caller** (audit A-01, 10.12.2026). The
+peer is this tunnel client, for every call. `mcp` ignores any
+`CF-Connecting-IP` unless the peer is in `MCP_ANON_TRUSTED_PROXY_CIDRS`
+(leave it empty here), so the per-source limit
+(`MCP_ANON_IP_REQUESTS_PER_10M`, 300 HTTP requests per 10 minutes) is one
+budget the whole workspace shares, next to the overall tool-call budget
+(`MCP_ANON_CALLS_PER_10M` 600, `MCP_ANON_CALLS_PER_DAY` 5000). A 429 at the
+tunnel therefore means the workspace together, not one person, hit it.
+`MCP_ANON_ALLOWED_CIDRS` must stay empty behind the tunnel: set without a
+trusted proxy, `mcp` refuses to start (`juristid.E060`). **Kit prerequisite**
+for the release that carries this rule: before replacing `mcp`, run the NEW
+image's checks against the host's file, and stop if it names E060:
+
+```bash
+docker compose -p juristid-main -f deploy/unraid-main/compose.yml --profile mcp run --rm --no-deps mcp python manage.py check --fail-level ERROR
+```
+
+(with `JURISTID_IMAGE_TAG` set to the new release). The fix is to empty
+`MCP_ANON_ALLOWED_CIDRS` in `juristid-mcp.env` behind the tunnel.
+Review of the anonymous endpoint and `MCP_OPEN_READ` with K: **17 December
+2026** — a review date, not an expiry; nothing changes by itself.
 
 ### Moving the hand-started anonymous tunnel under Compose (once)
 

@@ -392,6 +392,7 @@ def test_a_night_runs_every_step_in_order_and_records_it(host) -> None:
         "sweep_registers",
         "watch_government_agenda",
         "fetch_ecb_rates",
+        "nightly_maintenance",
     }
     assert order.index("watch_registers") < order.index("sweep_registers")
     steps = outcomes(host)
@@ -408,6 +409,7 @@ def test_a_night_runs_every_step_in_order_and_records_it(host) -> None:
         "ecb-fx",
         "government-agenda",
         "lovable",
+        "maintenance",
         "register-sweep",
         "register-watch",
     ]
@@ -729,6 +731,7 @@ def test_a_provably_stale_host_lock_is_taken_over_and_the_night_runs(host, owner
         "sweep_registers",
         "watch_government_agenda",
         "fetch_ecb_rates",
+        "nightly_maintenance",
     }
     assert verdict(host) == "verdict ok"
     assert not host["lock"].exists(), "the stale lock is gone, not left for the next night"
@@ -1243,6 +1246,7 @@ def test_the_plan_writes_nothing_and_runs_nothing(host) -> None:
         "register-sweep",
         "government-agenda",
         "ecb-fx",
+        "maintenance",
     ]
     assert "Decision: DUE" in result.stdout
     assert "register-watch.env" in result.stdout and "REGISTER=x" not in result.stdout
@@ -1363,6 +1367,7 @@ def test_every_container_step_runs_under_its_budget_and_is_checked_gone(host) ->
         "register-sweep": 2280,
         "government-agenda": 2280,
         "ecb-fx": 480,
+        "maintenance": 480,
     }
     for step, seconds in budgets.items():
         line = runs[step]
@@ -1373,7 +1378,7 @@ def test_every_container_step_runs_under_its_budget_and_is_checked_gone(host) ->
         assert f"status {step}" in checked, step
     # Every verdict was kept for Haldus too.
     asks = (host["fake"] / "asks").read_text(encoding="utf-8")
-    assert asks.count("--record") == 5 and "--night 2026-01-15" in asks
+    assert asks.count("--record") == 6 and "--night 2026-01-15" in asks
 
 
 def test_a_step_stopped_at_its_budget_is_classified_with_the_timeout_code(host) -> None:
@@ -1512,6 +1517,7 @@ def test_real_flock_the_lock_is_held_until_the_steps_work_is_gone(host, tmp_path
     (host["nightly"] / "PAUSED-register-sweep").write_text("")
     # One sleeping step at a time writes the marker (the ECB lane would run beside it).
     (host["nightly"] / "PAUSED-ecb-fx").write_text("")
+    (host["nightly"] / "PAUSED-maintenance").write_text("")
     cycle = subprocess.Popen(  # noqa: S603
         [BASH, str(copy)],
         cwd=ROOT,

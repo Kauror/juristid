@@ -1,0 +1,22 @@
+# Third-party files committed into the repository rather than installed by a
+# package manager (audit A-29, docs/adr/0242). `tools/update_watch.py` checks
+# each one every week: the file must still have the recorded hash, and the npm
+# registry is asked for newer releases. Nothing is bumped automatically: a new
+# version is a reviewed pull request that replaces the file AND this entry,
+# with the browser suite as the check.
+#
+# Provenance: the sha256 below equals `package/dist/htmx.min.js` in the npm
+# tarball https://registry.npmjs.org/htmx.org/-/htmx.org-2.0.11.tgz, whose
+# sha512 matched the registry's `dist.integrity`, and the same file on
+# jsDelivr (checked 10.12.2026; 2.0.11 is `latest`, the only newer tag is
+# `next` 4.0.x).
+
+[[file]]
+name = "htmx"
+path = "static/vendor/htmx.min.js"
+version = "2.0.11"
+sha256 = "d6fdc75f204e6bdefa99b69bf1e6d4ac69b8a364f77929f45c13476b4000f717"
+npm_package = "htmx.org"
+upstream_file = "dist/htmx.min.js"
+homepage = "https://htmx.org"
+license = "0BSD"

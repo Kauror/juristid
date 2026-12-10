@@ -31,6 +31,9 @@ changes = [
   "Digiallkirjastatud ümbrikud (.asice, .bdoc) avatakse: iga ümbriku sees olev fail on nüüd teemal oma dokumendina ümbriku all näha («Ümbriku sisu») ja otsing leiab selle teksti järgi. Ümbrik ise jääb alles nagu oli; ümbriku lehel on näha, kelle nimel allkiri on, kuid allkirja kehtivust Juristid ei kontrolli.",
   "Vanad Wordi dokumendid (.doc) loetakse nüüd samuti sisse, nii et otsing leiab need teksti järgi.",
   "E-kirja sisse kleebitud pilt, millel on oma nimi (näiteks kuvatõmmis), salvestatakse nüüd dokumendina nii Outlooki (.msg) kui ka .eml kirjadest ühtemoodi. Allkirjapildid jäävad nagu enne dokumentide hulgast välja, kuid kirja juures on nüüd kirjas, millised pildid need olid; need on originaalkirjas alles.",
+  # Auditi 10.12 parandused, väljalase 2 (#843 #851). Andmebaasi muudatusi ei ole.
+  "ChatGPT päringute logi vanad read ja aegunud sisselogimised puhastatakse nüüd igal ööl automaatselt. Haldus → MCP päringud lehe avamine ei kustuta enam midagi.",
+  "Haldus → MCP päringud mahub telefoni ekraanile: filtrid murduvad uuele reale ja kui päringuid ei ole, näed ühte selget teadet.",
 ]
 
 # Dokumentide import 9.12 (Postipoiss, OneNote): imporditud kiri seotakse Lovable'i saatmisega; arhiivikirjade
