@@ -1052,7 +1052,7 @@ TRUST_CF_CONNECTING_IP = BEHIND_TLS_PROXY
 # Application metadata and logging
 # --------------------------------------------------------------------------
 
-APPLICATION_NAME = "Koda Õigusloome"
+APPLICATION_NAME = "Õigusloome"
 # Shown in the footer and returned by /healthz. The default is what an
 # unconfigured process claims about itself, so it has to be the truth: it sat at
 # "Stage 2A" through five merged stages, telling every reader of the rehearsal
