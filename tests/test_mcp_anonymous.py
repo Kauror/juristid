@@ -284,3 +284,36 @@ def test_the_secret_is_in_no_log_and_not_in_what_the_call_log_receives(fakes, se
     assert ours, "the application logged nothing at all: the test is not looking"
     assert SECRET not in ours and "x" * 48 not in ours
     assert SECRET not in json.dumps(sent, default=str)
+
+
+def test_a_forged_in_range_header_from_an_untrusted_peer_is_refused(fakes, settings):
+    """A trusted proxy and an address list, and a caller that is NOT the trusted proxy but sends
+    a CF-Connecting-IP inside the list: the header is not believed, the source is the peer, and
+    the peer is outside the list."""
+    settings.MCP_ANON_TRUSTED_PROXY_CIDRS = ["10.99.0.0/16"]  # the test client is 127.0.0.1
+    settings.MCP_ANON_ALLOWED_CIDRS = ["192.0.2.0/24"]
+    responses = _many(
+        mcp_server.build_app(),
+        [
+            (_url(), "tools/list", None, {"CF-Connecting-IP": "192.0.2.9"}),
+            (_url(), "tools/list", None, {}),
+        ],
+    )
+    assert [r.status_code for r in responses] == [403, 403]
+
+
+def test_the_system_check_refuses_the_same_configuration_in_the_mcp_role(fakes, settings):
+    """juristid.E060: a kit runs `manage.py check` with the new image before replacing `mcp`."""
+    from app.core.checks import check_mcp_anonymous_configuration
+
+    settings.JURISTID_PROCESS_ROLE = "mcp"
+    assert check_mcp_anonymous_configuration() == []
+    settings.MCP_ANON_ALLOWED_CIDRS = ["192.0.2.0/24"]
+    [error] = check_mcp_anonymous_configuration()
+    assert error.id == "juristid.E060"
+    assert "MCP_ANON_TRUSTED_PROXY_CIDRS" in error.msg
+    settings.MCP_ANON_ENABLED = False
+    assert check_mcp_anonymous_configuration() == []
+    settings.MCP_ANON_ENABLED = True
+    settings.JURISTID_PROCESS_ROLE = "web"
+    assert check_mcp_anonymous_configuration() == []

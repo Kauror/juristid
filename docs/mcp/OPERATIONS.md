@@ -684,8 +684,16 @@ budget the whole workspace shares, next to the overall tool-call budget
 (`MCP_ANON_CALLS_PER_10M` 600, `MCP_ANON_CALLS_PER_DAY` 5000). A 429 at the
 tunnel therefore means the workspace together, not one person, hit it.
 `MCP_ANON_ALLOWED_CIDRS` must stay empty behind the tunnel: set without a
-trusted proxy, `mcp` refuses to start. Before deploying a release with this
-rule, check `juristid-mcp.env` holds no `MCP_ANON_ALLOWED_CIDRS` value.
+trusted proxy, `mcp` refuses to start (`juristid.E060`). **Kit prerequisite**
+for the release that carries this rule: before replacing `mcp`, run the NEW
+image's checks against the host's file, and stop if it names E060:
+
+```bash
+docker compose -p juristid-main -f deploy/unraid-main/compose.yml --profile mcp run --rm --no-deps mcp python manage.py check --fail-level ERROR
+```
+
+(with `JURISTID_IMAGE_TAG` set to the new release). The fix is to empty
+`MCP_ANON_ALLOWED_CIDRS` in `juristid-mcp.env` behind the tunnel.
 Review of the anonymous endpoint and `MCP_OPEN_READ` with K: **17 December
 2026** — a review date, not an expiry; nothing changes by itself.
 
