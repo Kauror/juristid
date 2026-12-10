@@ -13,6 +13,7 @@
 date = 2026-12-10
 basis = "deployment"
 changes = [
+  "Saadetud arvamuste loendis on viimane veerg nüüd «Fail» (link failile). Oleku valikus on ainult Saadetud, Koostamisel ja Kõik olekud.",
   "Minu asjad, Minu statistika, Minu nädal, Osakond ja Statistika lehed avanevad kiiremini. Arvud on samad mis enne.",
   "Otsing ja teemade nimekirja otsing on kiiremad: tavalise sõna (näiteks «kliima» või «tähtaeg») tulemused tulevad kolme sekundi asemel umbes kümnendikuga sellest ajast. Tulemused ja nende järjekord on samad mis enne.",
   # Auditi 10.12 parandused, väljalase 1 (#837 #838 #839 #840 #842 #844 #847 #849 #850 #852 #853). Andmebaasi muudatusi ei ole.
