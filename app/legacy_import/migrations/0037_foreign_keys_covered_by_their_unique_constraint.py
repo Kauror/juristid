@@ -7,8 +7,8 @@ index on `matter_id`, so the foreign key's automatic non-unique index on the
 same column (`..._matter_id_796159e2`, `..._matter_id_551ed9a1`) was the same
 index twice, proved on the catalogue like 0036. `db_index=False` drops only that
 copy: the constraint, its index and the foreign key itself are unchanged, and
-the column is not altered (the release gate reads a `db_index`-only change as
-additive, `app.core.deployment`).
+the column is not altered. The release gate still flags it
+(`app.core.deployment`), for the lock below, so the kit records a decision.
 
 **Locks.** Django applies a `db_index` change on a foreign key by dropping and
 re-adding the FK constraint around the index (`sqlmigrate` shows it): ACCESS

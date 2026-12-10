@@ -871,13 +871,27 @@ def test_the_a28_index_migrations_are_additive() -> None:
     for app_label, name in (
         ("documents", "0016_drop_duplicate_indexes"),
         ("legacy_import", "0036_drop_duplicate_indexes"),
-        ("legacy_import", "0037_foreign_keys_covered_by_their_unique_constraint"),
         ("related_materials", "0002_drop_duplicate_indexes"),
         ("search", "0015_drop_duplicate_indexes"),
     ):
         loader, before = _state_before(app_label, name)
         migration = loader.get_migration(app_label, name)
         assert deployment.consequential_operations(migration, state=before) == {}, name
+
+
+def test_a_foreign_keys_index_change_is_flagged_for_its_lock() -> None:
+    """0037 changes no column, but `db_index` on a foreign key drops and re-adds the constraint,
+    which locks the referenced table (matters_matter) while it validates: an operator decides."""
+    loader, before = _state_before(
+        "legacy_import", "0037_foreign_keys_covered_by_their_unique_constraint"
+    )
+    migration = loader.get_migration(
+        "legacy_import", "0037_foreign_keys_covered_by_their_unique_constraint"
+    )
+    planned = deployment.consequential_operations(migration, state=before)
+    assert list(planned) == ["AlterField"]
+    assert "SHARE ROW EXCLUSIVE" in planned["AlterField"]
+    assert "excelpilotimport.matter" in planned["AlterField"]
 
 
 def test_a_unique_change_is_still_flagged_where_a_db_index_change_is_not() -> None:
