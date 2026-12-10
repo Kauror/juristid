@@ -33,6 +33,12 @@ changes = [
   "Teema «Tegevustes» on arvamuse juures kirjas, kes selle registreeris. Tagasi võetud arvamus on kirjas «hiljem tagasi võetud» nii «Tegevustes», Minu asjade «Viimastes tegevustes», teema külgpaneelis kui ka otsingutulemustes.",
   "Teema kustutamise leht ütleb, mitu lõpliku failiga arvamust on tagasi võetud või ekslikult registreeritud.",
   "Teemade tabeli veerg «Viimati saadetud» näitab nüüd ka Lovable'i ja registri järgi saadetud arvamuse kuupäeva, mitte ainult Juristidesse dokumendina lisatud arvamust.",
+  # Kasutajatesti 10.12 parandused, PR 3 (testteemad ja arvud).
+  "Testteemade märge ütleb nüüd selgelt, et testteemad on Osakonna ja Arvamuste lehe arvudes sees, aga päris aruandlusse ja statistikasse ei lähe. Osakonna «Muudatustes» on testteema rida märgitud TEST ning Teemade «tabelis kuvatud» Excelis on testteemade jaoks veerg «Testandmed».",
+  "Osakonna «Tehtud» plokk ütleb, kui arvamuste arv on suurem kui all olev nimekiri (arvus on ka registriajaloo ja Lovable'i järgi saadetud arvamused), ja «Näita kõiki» loeb ridu, mitte sissekandeid. «Muudatused» ütleb, et seal loetakse inimeste tehtud muudatusi ja mitu Lovable'i sünkroonimise muudatust jäi välja.",
+  "Statistikas on «Tähtajaks esitatud» protsendi all näha, mitmest tähtajaga arvamusest see on arvutatud. «Uusi teemasid perioodil» on nüüd «Juristides loodud uusi teemasid perioodil», et seda ei loetaks Ülevaate «Sisse tulnud teemade» kõrval valesti. «Klassifitseerimata» juures on öeldud, et valdkond on kinnitamata ja kinnitada saab Liigitamise lehel. Graafikute Excelis on periood kirjas üks kord.",
+  "Saadetud arvamuste lehel on öeldud, et seal on Juristidesse dokumendina registreeritud arvamused ja miks Statistika arv on suurem.",
+  "Minu statistikas ei loeta suletud teema üleandmist enam «Uute teemade» hulka, ja lehe ülaosas on lahti seletatud, mida tähendavad «≥ 8» ja «—».",
 ]
 
 [[day]]

@@ -243,6 +243,8 @@ class ChangeRow:
     #: the table says in its heading («Praegune vastutaja»).
     matter_reference: str = ""
     owner_name: str = ""
+    #: The Teema is a TEST record: the row says so (live user test L-160).
+    is_test: bool = False
 
     @property
     def when(self) -> date:
@@ -993,6 +995,7 @@ def _row(event: ChangeEvent) -> ChangeRow:
         initials=actor.initials if actor is not None else "··",
         matter_title=matter.title if matter is not None else "",
         url=reverse("matters:matter_detail", kwargs={"pk": matter.pk}) if matter else "",
+        is_test=matter is not None and matter.is_test_data,
         auth_method=event.auth_method,
         category_key=category.key if category is not None else "",
         category_label=category.label if category is not None else "",

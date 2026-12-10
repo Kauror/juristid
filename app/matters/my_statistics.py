@@ -603,6 +603,10 @@ def arrivals_series(
     out = Series(since=since)
     seen: set[tuple[Any, date]] = set()
     for matter_id, day, holder in sorted(ownership.arrivals, key=lambda item: item[1]):
+        # A closed Teema handed over (a bulk hand-over of old files) is not new
+        # work: only one open that day arrives (live user test L-226: «≥ 796»).
+        if ownership.open_at(matter_id, day) is False:
+            continue
         if holder == UNKNOWN:
             out.uncertain.append(day)
         elif holder == person and (matter_id, day) not in seen:
@@ -653,8 +657,8 @@ OWN: tuple[FigureDef, ...] = (
     FigureDef(
         "uued",
         "Uued teemad",
-        "Teemad, mis said perioodil sinu vastutusele: sulle üle antud või Juristides loodud "
-        "sinuga vastutajana.",
+        "Avatud teemad, mis said perioodil sinu vastutusele: sulle üle antud või Juristides "
+        "loodud sinuga vastutajana. Suletud teema üleandmist ei loeta.",
         coverage="trail",
     ),
     FigureDef(

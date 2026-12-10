@@ -1389,6 +1389,9 @@ class Digest:
     closed: int = 0
     victories: int = 0
     entries: int = 0
+    #: How many of the «Arvamus välja» rows the list holds, before the kind
+    #: filter: where it differs from ``sent`` the page says why (L-227).
+    sent_listed: int = 0
 
     @property
     def total(self) -> int:
@@ -1589,6 +1592,7 @@ def build_digest(
         # Counted before the filter, and deliberately: the four numbers are the
         # period's output, not the visible list's length.
         sent=sent_count,
+        sent_listed=len(sent),
         closed=_uncapped(closed, closed_population),
         victories=_uncapped(victories, victory_population),
         entries=_uncapped(entries, entry_population),
