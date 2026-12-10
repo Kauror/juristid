@@ -522,7 +522,7 @@ def sign_out(page, base_url: str) -> None:
 
 #: The class HTMX puts on the element it is posting for, and takes off only
 #: once the response has been swapped in (`htmx.config.requestClass`, htmx
-#: 2.0.4). Its absence is the one honest "the page is the page the server just
+#: 2.0.x). Its absence is the one honest "the page is the page the server just
 #: sent" signal a test has.
 HTMX_REQUEST_CLASS = "htmx-request"
 

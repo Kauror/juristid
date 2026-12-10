@@ -78,8 +78,9 @@ green, so an upstream that stopped answering read as «nothing new».
 **Decision.**
 
 * `tools/vendored.toml` records each vendored file: name, path, version, sha256, the npm package and upstream
-  file, homepage and licence. htmx 2.0.4's recorded hash equals the upstream `htmx.org@2.0.4/dist/htmx.min.js`
-  (checked 10.12.2026); its licence is 0BSD.
+  file, homepage and licence. htmx 2.0.4's recorded hash equalled the upstream `htmx.org@2.0.4/dist/htmx.min.js`
+  (checked 10.12.2026); its licence is 0BSD. Bumped to 2.0.11 the same way: the npm tarball's sha512 matched the
+  registry's integrity and its `dist/htmx.min.js` is the recorded hash (10.12.2026).
 * Every week the watch checks that the committed file still has that hash (a mismatch is listed: the file was
   changed without its record) and asks the npm registry for releases up to the `latest` dist-tag. A newer
   release in the same major line is listed as a minor update, a newer major separately. A version only under
