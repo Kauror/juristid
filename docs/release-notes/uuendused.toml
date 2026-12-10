@@ -7,27 +7,17 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
-# Elava kasutajatesti 10.12 parandused, PR 2 (fix/lut-deadlines): tähtajad ja ülevaatamine. Andmebaasi muudatusi ei ole.
-# KAVANDATUD kuupäev 11.12: nihuta see enne paigaldust tegelikule paigalduspäevale.
+# r128 (11.12): kasutajatesti 10.12 parandused, PR #865–#869.
 [[day]]
 date = 2026-12-11
 basis = "deployment"
 changes = [
+  # Kasutajatesti 10.12 parandused, PR 2 (tähtajad).
   "Minu asjades ütleb möödunud ülevaatamise kuupäev nüüd «2 p tagasi», mitte lihtsalt «2 p», mida võis lugeda kui «2 päeva jäänud».",
   "Kui arvamus, mis vastas arvamuse tähtajale, võetakse tagasi või märgitakse ekslikuks, tuleb see tähtaeg vastutaja töönimekirja tagasi ülevaatamiseks (Minu asjad, Minu tähtajad, Teemad «Ülevaatamiseks», Osakond). Varem ütles seda ainult teema päis.",
   "Minu tähtajad näitab nüüd iga arvamuse tähtaega ka siis, kui teemal on teise kuupäevaga järgmine tegevus. Ülemised loendurid arvestavad valitud liiki ja otsingut, nii et arv ja nimekiri klapivad.",
   "«Nihuta kuupäeva» juba möödunud tegevusel pakub nüüd «Homme», «Nädala pärast» ja «Kuu pärast» tänasest päevast, nii et tegevus ei jää pärast nihutamist ikka üle tähtaja.",
   "Suletud teema päis ei palu enam arvamuse tähtaega üle vaadata, ja isiklik meeldetuletus suletud teemal ei oota enam teavitustes.",
-]
-
-# Lehtede kiirus (KO 9.12; perf/minu-pages, perf/whole-register-scope, perf/search-index-plan). Andmebaasi muudatusi ei ole.
-# KAVANDATUD kuupäev 10.12: nihuta see enne paigaldust tegelikule paigalduspäevale.
-# feat/signed-container-contents (+ fix/a07-email-signature-resources, A-07): .asice/.bdoc avatakse, sisu failid dokumentideks ümbriku alla; olemasolevad 362
-# ümbrikku ja 82 .doc faili pannakse järjekorda (queue_newly_readable_files). Andmebaasi muudatusi ei ole. KAVANDATUD kuupäev: nihuta see enne paigaldust tegelikule päevale.
-[[day]]
-date = 2026-12-11
-basis = "deployment"
-changes = [
   # Kasutajatesti 10.12 parandused, PR 1 (arvamuse olek).
   "Hiljem kui tähtajal saadetud arvamuse juures on nüüd kirjas, mitu päeva hiljem see läks («· 9 p hiljem»). «Koja arvamus» vormis on «vastab tähtajale» linnuke vaikimisi sees.",
   "Teema «Tegevustes» on arvamuse juures kirjas, kes selle registreeris. Tagasi võetud arvamus on kirjas «hiljem tagasi võetud» nii «Tegevustes», Minu asjade «Viimastes tegevustes», teema külgpaneelis kui ka otsingutulemustes.",
@@ -53,6 +43,10 @@ changes = [
   "Rakenduse nimi on igal pool kirjas ühtemoodi («Juristides»). Osakonna «Eesolevas» on ühe tähtaja juures «1», mitte «kõik 1 tähtaega», ja ühe teema korral «Ava teema». Tööloendi filter «Tähtaeg ees» on nüüd «Tähtaeg tulemas». Teavituste lehel ei ole enam tühja «Vastutaja puudub» pealkirja.",
 ]
 
+# Lehtede kiirus (KO 9.12; perf/minu-pages, perf/whole-register-scope, perf/search-index-plan). Andmebaasi muudatusi ei ole.
+# KAVANDATUD kuupäev 10.12: nihuta see enne paigaldust tegelikule paigalduspäevale.
+# feat/signed-container-contents (+ fix/a07-email-signature-resources, A-07): .asice/.bdoc avatakse, sisu failid dokumentideks ümbriku alla; olemasolevad 362
+# ümbrikku ja 82 .doc faili pannakse järjekorda (queue_newly_readable_files). Andmebaasi muudatusi ei ole. KAVANDATUD kuupäev: nihuta see enne paigaldust tegelikule päevale.
 [[day]]
 date = 2026-12-10
 basis = "deployment"
