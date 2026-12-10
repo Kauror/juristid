@@ -341,9 +341,31 @@ The combination is exact rather than approximately exact. The unsharded baseline
 reported `24408 statements, 2174 missing, 91%`; five shards combined report
 `24408 / 2174 / 91%` — the same three numbers, which is the whole claim.
 
-There is no `fail_under` and there never was; coverage here is informational.
-Nothing about that changed, and the instrumentation was not removed from pull
-requests to buy time — sharding pays for it instead.
+Until 10.12.2026 there was no `fail_under`; coverage was informational, and the
+instrumentation was not removed from pull requests to buy time — sharding pays
+for it instead.
+
+**The combined report has a floor since 10.12.2026 (audit A-30).** The
+`Coverage across the whole suite` step runs `coverage report --fail-under`
+with `COVERAGE_FLOOR` (93) set on that step alone, after the completeness step
+proved all 14 fragments arrived, so the floor is always measured against the
+whole suite:
+
+- *Why 93.* The 20 FULL runs of 8.–9.12.2026 combined 94.17–94.27 % line
+  coverage (for example 101,173 statements, 5,874 missed: 94.19 %). 93 leaves
+  about 1,200 statements of room for ordinary churn and still refuses a real
+  drop. Raise it with evidence; do not lower it, or widen `omit`, to make one
+  change pass.
+- *Where it is not.* Not as `fail_under` in `pyproject.toml`: every shard and
+  every focused or FAST pytest-cov run reads that against its own partial
+  number. FAST (drafts) does not run the gate at all; FULL does.
+- *Line coverage only.* `branch = true` changes the denominator, so 93 % of
+  lines is not 93 % of lines and branches, and the `sysmon` core below cannot
+  measure branches on Python 3.13: coverage silently falls back to the slower
+  tracer. Branch coverage is a separate trial with its own baseline.
+- *Proved.* `tests/test_ci_coverage_floor.py` runs the gate's own shell steps:
+  an aggregate under the floor fails, one at the floor passes, and a missing
+  shard fails before anything is combined.
 
 `COVERAGE_CORE=sysmon` — the PEP 669 core, which on 3.13 is close to free where
 the default tracer roughly doubles a run — was measured and **rejected** at
