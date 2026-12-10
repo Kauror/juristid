@@ -135,7 +135,7 @@ def sent(request: HttpRequest) -> HttpResponse:
             "years": workspace.sent_years(viewer),
             "recipients": workspace.recipient_options(viewer),
             "kinds": SubmissionKind.choices,
-            "statuses": SubmissionStatus.choices,
+            "statuses": status_options(filters.status),
         },
     )
 
@@ -252,3 +252,18 @@ def _archive_years(viewer: Any) -> list[int]:
         .distinct()
     )
     return sorted((year for year in values if year is not None), reverse=True)
+
+
+#: The states the «Saadetud arvamused» Olek filter offers (KO 10.12.2026): Saadetud first,
+#: the default, then Koostamisel. Tagasi võetud, Asendatud and Registreeriti ekslikult do
+#: not happen in practice, so they are not offered; the statuses and their rows are
+#: unchanged, and a link that already names one still filters by it.
+OFFERED_STATUSES = (SubmissionStatus.SENT, SubmissionStatus.DRAFT)
+
+
+def status_options(current: str | None) -> list[tuple[str, str]]:
+    offered = [(status.value, status.label) for status in OFFERED_STATUSES]
+    chosen = (current or "").strip().upper()
+    if chosen in SubmissionStatus.values and chosen not in {v for v, _ in offered}:
+        offered.append((chosen, SubmissionStatus(chosen).label))
+    return offered
