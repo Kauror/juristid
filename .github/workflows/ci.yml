@@ -866,11 +866,26 @@ jobs:
       # One report for the whole suite, as before the split. Combining rather
       # than reporting per shard is what keeps this comparable to the number CI
       # printed when the suite ran in one process.
+      #
+      # The floor (audit A-30) is held here and only here: on the combined
+      # line coverage of all 14 shards, after the step above proved every
+      # fragment arrived. It is not `fail_under` in pyproject.toml, which every
+      # shard and every focused/FAST pytest-cov run would read against its own
+      # partial number. Line coverage only (no branch=true, see
+      # docs/ci-architecture.md). Justified from the measured baseline: 20
+      # FULL runs 8.–9.12.2026 combined 94.17–94.27 % (e.g. 101,173
+      # statements, 5,874 missed = 94.19 %); 93 leaves about 1,200 statements
+      # of room for ordinary churn and still refuses a real drop. Raise it
+      # with evidence; never lower it to make a change pass.
       - name: Coverage across the whole suite
+        env:
+          COVERAGE_FLOOR: "93"
         run: |
           find fragments -name '.coverage.shard-*' -exec cp {} . \;
           uv run coverage combine
-          uv run coverage report --show-missing
+          # --precision=2: at the default 0 the total is rounded before the
+          # comparison, so 92.5 % would read as 93 and pass a floor of 93.
+          uv run coverage report --show-missing --precision=2 --fail-under="$COVERAGE_FLOOR"
 
       - name: Upload the combined coverage
         if: always()

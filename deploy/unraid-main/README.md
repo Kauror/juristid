@@ -630,6 +630,24 @@ release is installed on the host (the cycle runs the repository copy under
 `ecb-fx`. Until then nothing fetches automatically and the application does not count the step as
 missing.
 
+**Nightly maintenance (audit A-05, 10.12.2026).** The cycle's `maintenance` step runs
+`manage.py nightly_maintenance --outcome-json` in `juristid-main-web` (its own lane, budget 8 min,
+log `$APPDATA/maintenance.log`): it deletes MCP call-log rows older than 90 days (docs/adr/0252)
+and Django sessions whose expiry has passed; a live session is never touched. Nothing is fetched.
+Either part failing makes the step FAILED (exit 1) and the other part still runs; a night with
+nothing past its time reads «SUCCEEDED_NO_NEW».
+
+**Kit prerequisite:** the release that carries this step installs this release's
+`scripts/deploy/juristid-nightly-cycle.sh` on the host in the same deploy, and the kit refuses to
+call the deploy done unless `juristid-nightly-cycle.sh --plan` lists `maintenance` last. Two
+fallbacks keep a missed install from going quiet: until the step's first scheduled record exists,
+opening Haldus → «MCP päringud» still deletes calls past 90 days, as before; and from 1 January 2027
+(`nightly_outcome.NEW_STEP_GRACE_UNTIL`) a night without a `maintenance` record shows the step as
+missing on «Ööde ajalugu» and in the daily monitor, even if it never ran. After the first record
+the page deletes nothing. Pause one
+night with `touch $APPDATA/nightly/PAUSED-maintenance`; count without deleting with
+`... exec -T web python manage.py nightly_maintenance --dry-run`.
+
 **By hand.** The same retrieval, any time (prints what it stored or why not; exit 1 if nothing
 could be read):
 

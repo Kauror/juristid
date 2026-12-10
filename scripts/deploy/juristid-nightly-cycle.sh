@@ -28,10 +28,14 @@
 #                      reference rate for the AI usage estimates; ADR 0236
 #                      amendment 30.11.2026, owner decision J-12 option C — the one
 #                      approved scheduled outbound exception; insert-only)
+#   maintenance        manage.py nightly_maintenance --outcome-json (audit A-05:
+#                      the MCP call log's 90-day retention and expired sessions;
+#                      no outbound call; a part that failed is FAILED)
 #
 # Order (ADR 0229 §3): lovable first and alone; then the registers lane
-# (register-watch → riigikogu → register-sweep, in order) beside the agenda lane
-# and the ECB-rate lane (its own lane: it never waits for, or holds up, another).
+# (register-watch → riigikogu → register-sweep, in order) beside the agenda lane,
+# the ECB-rate lane and the maintenance lane (each its own lane: it never waits
+# for, or holds up, another).
 # `set -e` guards only the setup: every step runs as `run_step … || true`, its exit
 # code is captured, and one failing step never stops another. One hard need:
 # register-sweep needs register-watch to have finished (SUCCEEDED,
@@ -168,6 +172,7 @@ STEPS=(
   "register-sweep|registers|register-watch|after riigikogu|docker exec --env-file $WATCH_ENV $WEB python -m app.core.nightly_bounded run --step register-sweep --seconds 2280 -- sweep_registers >> $APPDATA/register-sweep.log"
   "government-agenda|agenda|-|after lovable|docker exec --env-file $WATCH_ENV $WEB python -m app.core.nightly_bounded run --step government-agenda --seconds 2280 -- watch_government_agenda --outcome-json >> $APPDATA/government-agenda.log"
   "ecb-fx|ecb|-|after lovable|docker exec --env-file $WATCH_ENV $WEB python -m app.core.nightly_bounded run --step ecb-fx --seconds 480 -- fetch_ecb_rates --outcome-json >> $APPDATA/ecb-fx.log"
+  "maintenance|maintenance|-|after lovable|docker exec --env-file $WATCH_ENV $WEB python -m app.core.nightly_bounded run --step maintenance --seconds 480 -- nightly_maintenance --outcome-json >> $APPDATA/maintenance.log"
 )
 
 # The step's execution budget in seconds (ADR 0231; app.core.nightly_schedule.EXECUTION_BUDGET).
@@ -179,6 +184,7 @@ step_budget() {
     register-sweep) seconds=2280 ;;
     government-agenda) seconds=2280 ;;
     ecb-fx) seconds=480 ;;
+    maintenance) seconds=480 ;;
     *) seconds=0 ;;
   esac
   echo $((seconds / BUDGET_SCALE))
@@ -220,7 +226,7 @@ if [ "$PLAN" = 1 ]; then
     printf '  %-18s %-10s needs %-15s %-21s %s%s\n' "$name" "$lane" "$need" "$order" "$command" "$note"
   done
   echo "Lanes after lovable run side by side, not before 01:00 Tallinn (a --manual"
-  echo "recovery does not wait): registers (in order) || agenda || ecb-fx."
+  echo "recovery does not wait): registers (in order) || agenda || ecb-fx || maintenance."
   exit 0
 fi
 
@@ -485,6 +491,14 @@ run_step() {
       cat "$tmp" >>"$APPDATA/ecb-fx.log"
       reported="$(grep '^OUTCOME-JSON ' "$tmp" | tail -n 1 | cut -d' ' -f2- || true)"
       ;;
+    maintenance)
+      # The MCP call log's retention and expired sessions (audit A-05): its own lane and
+      # its own verdict; a part that failed is FAILED, never a quiet success.
+      tmp="$STATUS_DIR/maintenance.out"
+      bounded maintenance nightly_maintenance --outcome-json >"$tmp" 2>&1 || rc=$?
+      cat "$tmp" >>"$APPDATA/maintenance.log"
+      reported="$(grep '^OUTCOME-JSON ' "$tmp" | tail -n 1 | cut -d' ' -f2- || true)"
+      ;;
   esac
   if [ "$name" != lovable ]; then
     ensure_gone "$name"
@@ -524,22 +538,23 @@ fi
 # Stopped from outside (TERM, INT, HUP): nothing of a step may go on in the
 # container once the cycle's lock is gone, so every step is stopped and verified
 # gone first (ADR 0231). The lanes' subshells end with the cycle.
-BOUNDED_STEPS=(register-watch riigikogu register-sweep government-agenda ecb-fx)
+BOUNDED_STEPS=(register-watch riigikogu register-sweep government-agenda ecb-fx maintenance)
 registers_lane=""
 agenda_lane=""
 ecb_lane=""
+maintenance_lane=""
 on_stop() {
   trap - TERM INT HUP
   say "STOPPED from outside: stopping every step in the container before the lock is released"
   # The lanes first, so no further step starts; then whatever they had started.
-  for lane in $registers_lane $agenda_lane $ecb_lane; do kill "$lane" 2>/dev/null || true; done
+  for lane in $registers_lane $agenda_lane $ecb_lane $maintenance_lane; do kill "$lane" 2>/dev/null || true; done
   sleep 1
   for step in "${BOUNDED_STEPS[@]}"; do ensure_gone "$step"; done
   exit 143
 }
 trap on_stop TERM INT HUP
 
-# The three lanes, side by side; each step inside a lane in order.
+# The four lanes, side by side; each step inside a lane in order.
 (
   run_step register-watch - || true
   run_step riigikogu - || true
@@ -550,9 +565,12 @@ registers_lane=$!
 agenda_lane=$!
 (run_step ecb-fx - || true) &
 ecb_lane=$!
+(run_step maintenance - || true) &
+maintenance_lane=$!
 wait "$registers_lane" || true
 wait "$agenda_lane" || true
 wait "$ecb_lane" || true
+wait "$maintenance_lane" || true
 # A lane that died before its own check leaves nothing running either (ADR 0231):
 # the cycle's lock is released only after this.
 for step in "${BOUNDED_STEPS[@]}"; do ensure_gone "$step"; done

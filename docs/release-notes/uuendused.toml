@@ -26,6 +26,9 @@ changes = [
   "Statistika lehed mahuvad telefoni ekraanile: laiad tabelid kerivad oma kastis, leht ise ei kerki küljele.",
   "Brauseri vahekaardil on nüüd lehe nimi ees ja «Õigusloome» lõpus; igal Statistika lehel on oma nimi.",
   "Haldus → MCP päringud loeb küsijaid konto järgi: kaks sama nimega kolleegi on eraldi ridadel.",
+  # Auditi 10.12 parandused, väljalase 2 (#843 #851). Andmebaasi muudatusi ei ole.
+  "ChatGPT päringute logi vanad read ja aegunud sisselogimised puhastatakse nüüd igal ööl automaatselt. Haldus → MCP päringud lehe avamine ei kustuta enam midagi.",
+  "Haldus → MCP päringud mahub telefoni ekraanile: filtrid murduvad uuele reale ja kui päringuid ei ole, näed ühte selget teadet.",
 ]
 
 # Dokumentide import 9.12 (Postipoiss, OneNote): imporditud kiri seotakse Lovable'i saatmisega; arhiivikirjade

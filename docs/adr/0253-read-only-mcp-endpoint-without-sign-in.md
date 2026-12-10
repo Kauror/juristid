@@ -32,22 +32,35 @@ route, the OAuth server, the web login, existing grants and the private Juristid
    carries the path (`test_the_secret_is_in_no_log_…`); Cloudflare's own logs show the URL path to those who
    read them. Rotate by changing the variable and the workspace app URL. The server refuses to
    start with a short secret or no account (`AnonymousConfigError`).
-2. **Source addresses.** `MCP_ANON_ALLOWED_CIDRS` (empty = no check) is matched against Cloudflare's
-   `CF-Connecting-IP`; outside it, 403. The preferred form is the same list as a Cloudflare WAF/Access rule
-   in front of the path, using OpenAI's published connector egress ranges, kept current by the operator. We
-   do not copy the ranges into the code: they change.
-3. **Limits.** Per source address, 300 requests per 10 minutes (`MCP_ANON_IP_REQUESTS_PER_10M`, 429 with
-   `Retry-After`), and overall 600 tool calls per 10 minutes and 5000 per day (`MCP_ANON_CALLS_PER_10M`,
+2. **Source addresses.** *Amended 10.12.2026 (audit A-01).* The first version matched `MCP_ANON_ALLOWED_CIDRS`
+   against Cloudflare's `CF-Connecting-IP`. Production does not come through Cloudflare: the OpenAI tunnel
+   client (`mcp-tunnel`) is the transport peer and any `CF-Connecting-IP` is whatever the request carried, so
+   a caller could pick its own rate-limit bucket and pass the list with a forged value. Now the source is the
+   transport peer; the header is believed only from a peer in `MCP_ANON_TRUSTED_PROXY_CIDRS` (empty by
+   default: never), for a deployment that really puts a Cloudflare connector in front. `MCP_ANON_ALLOWED_CIDRS`
+   set without a trusted proxy refuses to start (`AnonymousConfigError`): behind the tunnel it could only
+   check the tunnel client's own address. A workspace or network restriction belongs in front of the tunnel
+   (the ChatGPT workspace app's own settings), not in this list.
+3. **Limits, all shared.** Per transport source, 300 HTTP requests per 10 minutes (`MCP_ANON_IP_REQUESTS_PER_10M`,
+   429 with `Retry-After`), and overall 600 tool calls per 10 minutes and 5000 per day (`MCP_ANON_CALLS_PER_10M`,
    `_PER_DAY`), in addition to the per-call worker pool, timeout and result caps every tool already has.
+   Through the tunnel there is one source, so the first is one budget the whole workspace shares, as it already
+   was in effect; neither is a per-person limit. The 10.12.2026 change raised no limit. The server logs the
+   limits and which source model applies when the endpoint starts.
 4. **The call log (ADR 0252)** records every anonymous call with `anonymous = true` and no user; the Haldus page
    shows them as «Anonüümne».
 5. **The one switch**, as above.
 
 ## 4. What it does not give
 
-It is not authentication: whoever holds the URL, from an allowed address, reads what the READER account reads.
-The workspace boundary is the owner's accepted filter. It identifies nobody, so «who asked» is not in the log
-beyond the source address in Cloudflare. No personal data beyond what business reads already hold is added.
+It is not authentication: whoever holds the URL reads what the READER account reads. The workspace boundary is
+the owner's accepted filter. It identifies nobody: «who asked» is not in the log, and through the tunnel not even
+a source address is, because every call comes from the tunnel client.
+
+**Review, 17 December 2026 (owner decision 10.12.2026).** This endpoint and `MCP_OPEN_READ` (ADR 0251) stay on
+for the workspace-wide test. The owner reviews them with K on 17 December 2026. That is a review date, not an
+expiry: nothing in the code or the configuration changes on or after it, and no automatic shutdown exists.
+Switching off stays the operator's one step (`MCP_ANON_ENABLED`, docs/mcp/OPERATIONS.md). No personal data beyond what business reads already hold is added.
 
 ### Amendment 10.12.2026 — restricted content is labelled (audit A-27)
 

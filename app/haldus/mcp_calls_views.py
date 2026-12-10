@@ -3,8 +3,11 @@
 Read-only for a verified technical administrator (the same predicate as AI kasutus): which tools
 the connected AI clients called, who called them, with which search words and filters, and which
 calls found nothing or failed. Juristid never sees a person's question, only the tool calls the
-model made of it, so this is a usage log, not a transcript. The only write is the retention:
-opening the page deletes calls older than `call_log.RETENTION_DAYS`.
+model made of it, so this is a usage log, not a transcript. The retention
+(`call_log.RETENTION_DAYS`) is the nightly cycle's ``maintenance`` step (audit A-05), so it holds
+whether or not anybody opens the page. Until that step has left its first scheduled record the page
+still purges on opening, as before: a release whose host script was not installed yet must not
+stop the retention altogether (review of A-05). After the first record the page writes nothing.
 """
 
 from __future__ import annotations
@@ -83,11 +86,19 @@ def _empty(call: McpToolCall) -> bool:
     return call.outcome == "ok" and call.result_count == 0
 
 
+def _maintenance_has_run() -> bool:
+    """Whether the nightly ``maintenance`` step has left a scheduled record yet."""
+    from app.core.models import NightlyStepRecord
+
+    return NightlyStepRecord.objects.filter(step="maintenance", manual=False).exists()
+
+
 @never_cache
 @require_http_methods(["GET"])
 def mcp_calls(request: HttpRequest) -> HttpResponse:
     _require(request, "mcp_paringud")
-    purged = call_log.purge_expired()
+    if not _maintenance_has_run():
+        call_log.purge_expired()
     key = _period(request)
     tool = request.GET.get("tool", "")[:64]
     only = request.GET.get("naita", "")
@@ -175,7 +186,6 @@ def mcp_calls(request: HttpRequest) -> HttpResponse:
             rows=rows,
             query=query.urlencode(),
             retention=call_log.RETENTION_DAYS,
-            purged=purged,
             oldest=McpToolCall.objects.order_by("created_at")
             .values_list("created_at", flat=True)
             .first(),

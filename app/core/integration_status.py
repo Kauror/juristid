@@ -37,6 +37,7 @@ STEP_LABELS = {
     "riigikogu": "Riigikogu kontroll",
     "register-sweep": "Uute eelnõude otsing",
     "ecb-fx": "EKP vahetuskurss (AI kasutus)",
+    "maintenance": "Hooldus (MCP kutsete ja aegunud seansside kustutamine)",
 }
 
 
@@ -200,8 +201,11 @@ def history(nights: int = 30, now: dt.datetime | None = None) -> History:
         for step in nightly_outcome.STEPS:
             due = nightly_schedule.after_start(start, nightly_schedule.FINISH_BY[step])
             record = rows.get(step)
-            expected = step not in nightly_outcome.NEW_STEPS or (
-                step in first_seen and first_seen[step] <= day
+            grace = nightly_outcome.NEW_STEP_GRACE_UNTIL.get(step)
+            expected = (
+                step not in nightly_outcome.NEW_STEPS
+                or (step in first_seen and first_seen[step] <= day)
+                or (grace is not None and day > grace)
             )
             steps.append(
                 NightStep(
