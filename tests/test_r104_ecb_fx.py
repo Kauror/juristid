@@ -397,9 +397,9 @@ def test_the_step_is_scheduled_in_its_own_lane_with_its_budget():
     text = (settings.BASE_DIR / "scripts/deploy/juristid-nightly-cycle.sh").read_text("utf-8")
     assert "(run_step ecb-fx - || true) &" in text
     assert "bounded ecb-fx fetch_ecb_rates --outcome-json" in text
-    assert (
-        "BOUNDED_STEPS=(register-watch riigikogu register-sweep government-agenda ecb-fx)" in text
-    )
+    # ecb-fx is a bounded step; `maintenance` (audit A-05) follows it in the same list.
+    [line] = [row for row in text.splitlines() if row.startswith("BOUNDED_STEPS=(")]
+    assert "ecb-fx" in line.removeprefix("BOUNDED_STEPS=(").removesuffix(")").split()
 
 
 def test_a_night_before_the_kit_installs_the_step_is_not_partial_for_it():
