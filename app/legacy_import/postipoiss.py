@@ -933,7 +933,9 @@ def attach_earlier(*, write: bool) -> AttachReport:
                 continue
             reference = f"{row.matter.reference_year}_{row.matter.reference_number}"
             if len(candidates) > 1:
-                report.left.append(f"{reference}: {len(candidates)} arvamust 7 päeva sees")
+                report.left.append(
+                    f"{reference}: {len(candidates)} arvamust {ANSWER_LINK_DAYS} päeva sees"
+                )
                 continue
             matter = lock_matter_for_evidence_integrity(row.matter_id)
             link_answer_to_opinion(
