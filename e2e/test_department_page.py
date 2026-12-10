@@ -642,7 +642,10 @@ def test_an_upcoming_window_opens_its_own_rows_on_the_page(page, base_url):
 
     for index in range(windows.count()):
         window = windows.nth(index)
-        promised = int(window.locator("summary.uxdl__head .uxdl__all").inner_text().split()[1])
+        # «kõik N», or «1» for one row since L-199: the first number is N.
+        promised = int(
+            re.search(r"\d+", window.locator("summary.uxdl__head .uxdl__all").inner_text()).group()
+        )
         rows = window.locator(".uxdl__row")
 
         # As remembered on arrival — which, since every sign-in resets the
