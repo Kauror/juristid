@@ -31,6 +31,8 @@ reader can tell a letter on file from a historical statement (r101, FUNB-02).
   {% endif %}
 
   {% if rows %}
+    {# A-13: the shared horizontal scroller, so a phone scrolls the table, not the page. #}
+    <div class="tablewrap">
     <table class="table statrows">
       <thead>
         <tr>
@@ -59,6 +61,7 @@ reader can tell a letter on file from a historical statement (r101, FUNB-02).
         {% endfor %}
       </tbody>
     </table>
+    </div>
   {% else %}
     <p class="statpanel__empty">Sel perioodil ei ole välja saadetud arvamusi.</p>
   {% endif %}
