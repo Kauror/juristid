@@ -164,6 +164,8 @@ def install(monkeypatch: Any) -> Fakes:
         pass
 
     readers.ReaderError = ReaderError  # type: ignore[attr-defined]
+    # Canned answers name no real record: nothing to label (server.read_labelled).
+    readers.ANSWERS_UNLABELLED = True  # type: ignore[attr-defined]
     readers.NotFound = NotFound  # type: ignore[attr-defined]
     readers.InvalidArgument = InvalidArgument  # type: ignore[attr-defined]
 

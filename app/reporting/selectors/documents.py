@@ -49,6 +49,7 @@ from app.reporting import metric_catalogue as keys
 from app.reporting.context import ReportingContext
 from app.reporting.metric_catalogue import definition
 from app.reporting.metric_types import MetricResult, Segment
+from app.reporting.rounding import percent as half_up_percent
 from app.reporting.selectors.base import simple_result, visible_matters
 
 
@@ -238,7 +239,7 @@ def searchable_document_coverage(context: ReportingContext) -> MetricResult:
             f"{INTAKE_DELIBERATE_NOTE}"
         )
 
-    percentage = round(100.0 * extracted / open_count) if open_count else 0
+    percentage = half_up_percent(extracted, open_count) if open_count else 0
     return simple_result(
         spec,
         context=context,

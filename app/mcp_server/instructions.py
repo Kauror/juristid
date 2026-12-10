@@ -28,6 +28,12 @@ ESSENTIALS = (
 #: Everything a careful client also wants to know, after the essentials.
 DETAILS = """
 
+Sensitivity: every record carries `sensitivity` (NORMAL or RESTRICTED, «Piiratud»), in
+fetch under metadata, and a restricted record's title starts with «[Piiratud] ». It is a
+label, not a filter: sensitive material that this workspace may read. Treat it with care
+and say it is «Piiratud» when you use it. A NORMAL matter with `holds_restricted_records`
+holds a restricted note, opinion or file. Counts and statistics include restricted records.
+
 Content is in Estonian: matter titles, notes, stage names (Hetkeseis), document text.
 Search in Estonian for the best results; English words still match references and
 names. A matter (teema) is identified by its reference, written like 2026_225, or by

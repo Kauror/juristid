@@ -57,6 +57,7 @@ from app.matters import overview as ov
 from app.matters import work_items as wi
 from app.matters.department_changes import changes_url
 from app.matters.models import MatterDataClass
+from app.matters.register_filters import OPEN_FULL, register_url
 from app.reporting import opinions
 from app.workflow.consistency import CurrentStep, steps_already_recorded
 
@@ -82,6 +83,11 @@ class Department:
     #: Of `open_matters`, those classified TEST (QA-03 / F-09): counted, marked, said.
     open_test_matters: int = 0
     seis: list[dd.SeisFigure] = field(default_factory=list)
+
+    @property
+    def open_matters_url(self) -> str:
+        """The register rows `open_matters` counts: open FULL, no archive records (A-08)."""
+        return register_url(**OPEN_FULL)
 
     # Kogu osakond
     team: list[dd.TeamRow] = field(default_factory=list)

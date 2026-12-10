@@ -49,6 +49,16 @@ It is not authentication: whoever holds the URL, from an allowed address, reads 
 The workspace boundary is the owner's accepted filter. It identifies nobody, so «who asked» is not in the log
 beyond the source address in Cloudflare. No personal data beyond what business reads already hold is added.
 
+### Amendment 10.12.2026 — restricted content is labelled (audit A-27)
+
+The READER account reads `Piiratud` content like every business reader (ADR 0181), so the workspace does too.
+The owner confirmed on 10 December 2026 that this stays: restricted content is a kept feature, readable to the
+Koda ChatGPT workspace, and is not filtered out of this endpoint. What changed is that it arrives labelled: every
+record an answer names carries its effective `sensitivity`, a restricted title starts with «[Piiratud] », and the
+server instructions say what the label means (`app.mcp_server.sensitivity`, docs/mcp/OPERATIONS.md). The
+`Piiratud` help in the application no longer says the content never leaves the application
+(`app.core.visibility_help`). This endpoint still identifies no workspace member.
+
 ## 5. Deploy
 
 Migration `0003` (call log, with the `anonymous` column); the writer's grant on `mcp_writes_mcptoolcall` is unchanged (INSERT). Create the READER

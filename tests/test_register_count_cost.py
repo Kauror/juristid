@@ -84,6 +84,6 @@ def test_the_three_status_chips_are_one_statement(specialist):
     factories.MatterFactory(owner=specialist)
     with CaptureQueriesContext(connection) as captured:
         counts = _segment_counts(specialist)
-    assert set(counts) == {"avatud", "suletud", "koik"}
+    assert set(counts) == {"avatud", "suletud", "koik", "avatud_arhiiv"}
     # One aggregate, after the reader's scope (which may itself cost a lookup).
     assert len([q for q in captured if "COUNT(" in q["sql"].upper()]) == 1

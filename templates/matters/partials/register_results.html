@@ -23,6 +23,14 @@ somebody is typing into would move the caret on every keystroke.
     {% else %}
       <strong>{{ total }}</strong> teema{{ total|pluralize:",t" }}
     {% endif %}
+    {% if open_archive_split %}
+      {% comment %}
+        A-08: «Avatud» counts open archive records too; Osakond and the work
+        pages count open work only. Both parts, each opening exactly its rows;
+        a zero part is plain text, not a link to an empty list.
+      {% endcomment %}
+      <span class="registercount__note" data-open-archive-split>· neist {% if open_archive_split.full %}<a href="?{{ open_archive_split.full_query }}#tulemused">{{ open_archive_split.full }} töös</a>{% else %}0 töös{% endif %} ja {% if open_archive_split.archive %}<a href="?{{ open_archive_split.archive_query }}#tulemused">{{ open_archive_split.archive }} arhiivikirje{{ open_archive_split.archive|pluralize:",t" }}</a>{% else %}0 arhiivikirjet{% endif %}</span>
+    {% endif %}
     {% if commencement_view %}
       {% comment %}
         The commencement presentation lists every row of the narrowed register

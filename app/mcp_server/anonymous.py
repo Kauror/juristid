@@ -153,7 +153,7 @@ async def call_tool(
             user = reading_account()
             if user is None:
                 raise core._NoReader()
-            return spec.read(readers, user, arguments)
+            return core.read_labelled(spec, readers, user, arguments)
 
         try:
             answer = await runtime.run(read_as_the_reader)

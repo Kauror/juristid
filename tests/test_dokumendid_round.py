@@ -98,11 +98,26 @@ def test_the_upload_button_says_lae_ules(signed_in, normal_matter, pdf):
     assert "Lae dokument" not in html
 
 
-def test_the_empty_list_offers_lae_ules_too(signed_in, normal_matter):
+def test_the_empty_list_offers_lae_ules_once_on_its_card(signed_in, normal_matter):
+    """A-19: with no documents there is nothing to filter; the card carries the upload."""
     html = _list(signed_in, normal_matter)
 
-    assert html.count("↑ Lae üles") == 2  # the toolbar and the empty card
+    assert html.count("↑ Lae üles") == 1
+    assert 'class="docempty__actions"' in html
+    assert 'class="doctoolbar"' not in html
+    assert 'name="otsi"' not in html
     assert "Lae dokument" not in html
+
+
+def test_a_filter_that_empties_the_list_keeps_the_toolbar(signed_in, normal_matter, pdf):
+    response = signed_in.get(
+        reverse("matters:matter_documents", kwargs={"pk": normal_matter.pk}),
+        {"otsi": "ei-leidu-midagi"},
+    )
+    html = response.content.decode()
+
+    assert "Ükski dokument ei vasta valitud filtritele." in html
+    assert 'class="doctoolbar"' in html
 
 
 def test_ava_download_and_the_menu_sit_together_in_the_rows_last_cell(

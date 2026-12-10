@@ -15,6 +15,17 @@ basis = "deployment"
 changes = [
   "Minu asjad, Minu statistika, Minu nädal, Osakond ja Statistika lehed avanevad kiiremini. Arvud on samad mis enne.",
   "Otsing ja teemade nimekirja otsing on kiiremad: tavalise sõna (näiteks «kliima» või «tähtaeg») tulemused tulevad kolme sekundi asemel umbes kümnendikuga sellest ajast. Tulemused ja nende järjekord on samad mis enne.",
+  # Auditi 10.12 parandused, väljalase 1 (#837 #838 #839 #840 #842 #844 #847 #849 #850 #852 #853). Andmebaasi muudatusi ei ole.
+  "Statistika ümardab nüüd kõikjal ühtemoodi: 18,5 päeva on nii ülemises kastis kui ka tabelites 19 p ning 12,5% on 13%. ChatGPT ühendus annab samad arvud.",
+  "ChatGPT ühendus loendab siltide, valdkondade, saatjate ja adressaatide järgi õigesti: «ilma sildita X» ei loe enam teemat, millel on X ja lisaks mõni muu silt.",
+  "ChatGPT päringutes: kui rühmitad välja järgi, mille järgi oled ka filtreerinud, näed nüüd kirje kõiki selle välja väärtusi, mitte ainult filtrisse sobinud väärtust.",
+  "Piiratud teemad, märked ja failid jõuavad ChatGPT ühendusse märgisega «[Piiratud]», et lugeja teaks neid hoolikalt kasutada. Sisu ei peideta; märk ainult ütleb, et see on tundlik.",
+  "Teemade «Avatud» loend ütleb nüüd, mitu avatud rida on töös ja mitu on vanad arhiivikirjed; mõlemad on lingid. Osakonna lehe avatud teemade arv avab täpselt need teemad.",
+  "Minu asjade otsingukastid ütlevad nüüd, mida nad otsivad: üks otsib tegevustest, teine sinu aktiivsetest teemadest.",
+  "Kui teemal dokumente veel ei ole, on Dokumentide vahelehel üks «Lae üles» nupp ja tühja nimekirja filtririda ei näidata.",
+  "Statistika lehed mahuvad telefoni ekraanile: laiad tabelid kerivad oma kastis, leht ise ei kerki küljele.",
+  "Brauseri vahekaardil on nüüd lehe nimi ees ja «Õigusloome» lõpus; igal Statistika lehel on oma nimi.",
+  "Haldus → MCP päringud loeb küsijaid konto järgi: kaks sama nimega kolleegi on eraldi ridadel.",
 ]
 
 # Dokumentide import 9.12 (Postipoiss, OneNote): imporditud kiri seotakse Lovable'i saatmisega; arhiivikirjade

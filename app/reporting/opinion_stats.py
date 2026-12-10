@@ -33,6 +33,7 @@ from statistics import mean, median
 from typing import Any
 
 from app.reporting.opinions import DeclinedFact, MatterFacts, OpinionFact
+from app.reporting.rounding import one_decimal, percent, whole
 
 #: The first year of the long-term trends: the register's first year.
 FIRST_YEAR = 2011
@@ -259,13 +260,13 @@ class Summary:
 
     @property
     def on_time_share(self) -> int | None:
-        return round(100 * self.on_time / self.with_deadline) if self.with_deadline else None
+        return percent(self.on_time, self.with_deadline) if self.with_deadline else None
 
     @property
     def on_time_share_before(self) -> int | None:
         if not self.with_deadline_before:
             return None
-        return round(100 * self.on_time_before / self.with_deadline_before)
+        return percent(self.on_time_before, self.with_deadline_before)
 
     @property
     def on_time_diff(self) -> int | None:
@@ -493,13 +494,11 @@ def by_group(
                 label=label,
                 sent=len(own),
                 width=round(100 * len(own) / top, 2) if top else 0.0,
-                share=round(100 * len(own) / len(now)) if now else 0,
+                share=percent(len(own), len(now)) if now else 0,
                 on_time_share=(
-                    round(100 * sum(1 for fact in dated if fact.on_time) / len(dated))
-                    if dated
-                    else None
+                    percent(sum(1 for fact in dated if fact.on_time), len(dated)) if dated else None
                 ),
-                days_given=round(median(days)) if days else None,
+                days_given=whole(median(days)) if days else None,
                 received=len(own_arrived),
             )
         )
@@ -586,7 +585,7 @@ def pressure(matters: list[MatterFacts], deadlines: dict[Any, date], period: Per
             PressureBand(
                 label,
                 counts[index],
-                round(100 * counts[index] / total) if total else 0,
+                percent(counts[index], total) if total else 0,
                 round(100 * counts[index] / total, 2) if total else 0.0,
                 index,
             )
@@ -610,7 +609,7 @@ class Decisions:
 
     @property
     def sent_share(self) -> int | None:
-        return round(100 * self.sent / self.total) if self.total else None
+        return percent(self.sent, self.total) if self.total else None
 
     @property
     def sent_width(self) -> float:
@@ -732,9 +731,9 @@ def trends(
         days = _days_given(topics, deadlines)
         if days:
             given_values[year] = median(days)
-            given_texts[year] = str(round(median(days)))
+            given_texts[year] = str(whole(median(days)))
             given_titles[year] = (
-                f"{year}: mediaan {round(median(days))} päeva, keskmine {round(mean(days))} päeva"
+                f"{year}: mediaan {whole(median(days))} päeva, keskmine {whole(mean(days))} päeva"
                 f" · {_plural(len(days), 'teema', 'teemat')}"
             )
         else:
@@ -743,9 +742,9 @@ def trends(
         if dated:
             on_time = sum(1 for fact in dated if fact.on_time)
             on_time_values[year] = 100 * on_time / len(dated)
-            on_time_texts[year] = f"{round(on_time_values[year] or 0)}%"
+            on_time_texts[year] = f"{percent(on_time, len(dated))}%"
             on_time_titles[year] = (
-                f"{year}: tähtaegselt {round(on_time_values[year] or 0)}%"
+                f"{year}: tähtaegselt {percent(on_time, len(dated))}%"
                 f" · {on_time}/{len(dated)} arvamusest"
             )
         else:
@@ -753,16 +752,15 @@ def trends(
         if topics:
             eu = sum(1 for matter in topics if matter.is_eu)
             eu_values[year] = 100 * eu / len(topics)
-            eu_texts[year] = f"{round(eu_values[year] or 0)}%"
+            eu_texts[year] = f"{percent(eu, len(topics))}%"
             eu_titles[year] = (
-                f"{year}: ELiga seotud {round(eu_values[year] or 0)}%"
-                f" · {eu} / {len(topics)} teemast"
+                f"{year}: ELiga seotud {percent(eu, len(topics))}% · {eu} / {len(topics)} teemast"
             )
             koda = sum(1 for matter in topics if matter.koda_initiative)
             koda_values[year] = koda
             koda_titles[year] = (
                 f"{year}: Koja omaalgatused {koda}"
-                f" · {round(100 * koda / len(topics))}% kõigist teemadest ({koda} / {len(topics)})"
+                f" · {percent(koda, len(topics))}% kõigist teemadest ({koda} / {len(topics)})"
             )
         else:
             eu_values[year] = None
@@ -934,7 +932,7 @@ def records(facts: list[OpinionFact], found: list[Trend], today: date) -> list[R
         out.append(
             Record(
                 "Suurima tähtaegselt esitatud arvamuste osakaaluga aasta",
-                f"{best[0]:.1f}%".replace(".", ","),
+                f"{one_decimal(best[0])}%".replace(".", ","),
                 _when(best[1]),
                 "ontime",
                 _years(best[1]),
@@ -945,7 +943,7 @@ def records(facts: list[OpinionFact], found: list[Trend], today: date) -> list[R
         out.append(
             Record(
                 "Lühima arvamuse esitamiseks antud tähtajaga aasta",
-                f"{round(best[0])} päeva",
+                f"{whole(best[0])} päeva",
                 _when(best[1]),
                 "days",
                 _years(best[1]),
@@ -967,7 +965,7 @@ def records(facts: list[OpinionFact], found: list[Trend], today: date) -> list[R
         out.append(
             Record(
                 "ELiga otseselt seotud teemade rekordaasta",
-                f"{round(best[0])}%",
+                f"{whole(best[0])}%",
                 _when(best[1]),
                 "eu",
                 _years(best[1]),

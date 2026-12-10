@@ -44,6 +44,18 @@ Every call runs **as the person who connected**, through the same visibility
 rules as the browser (ADR 0181): nothing they could not open in Juristid comes
 back, and an unknown id and a forbidden one look the same.
 
+**Restricted content is labelled, not withheld** (owner decision 10.12.2026, audit A-27).
+`Piiratud` is a label inside Juristid (ADR 0181), and the owner decided that the Koda ChatGPT
+workspace reads restricted content through the connector too. Every record an answer names
+carries `sensitivity` (`NORMAL`/`RESTRICTED`, «Tavaline»/«Piiratud») — its effective value: the
+Teema's, raised by the record's own override and, for a reply or file derived from a restricted
+`Kaasamine` round, by the round's (ADR 0162). `search`'s bare `{id, title, url}` keeps it as a
+«[Piiratud] » title mark; `fetch` carries it in `metadata`; a NORMAL Teema says
+`holds_restricted_records`. Counts and statistics include restricted records. The anonymous
+connection (ADR 0253) does not tell which workspace member asked. Labelling is
+`app.mcp_server.sensitivity`, applied in `server.read_labelled` before each tool's projection;
+it never changes which records come back.
+
 **It cannot** write anything — there is no write tool (Phase 1; AI *writes*,
 each one approved by the person on Juristid's own page, are the separate
 gateway in *Phase 2: AI writes* below, off unless switched on), the process connects

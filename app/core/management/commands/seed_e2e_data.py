@@ -292,8 +292,10 @@ class Command(BaseCommand):
             self.stdout.write("E2E world already present.")
             return
 
-        # A restricted Matter Sandra owns. Martin must never reach it, and the
-        # administrator must not reach it either.
+        # A restricted Matter Sandra owns. «Piiratud» is a label, not an access
+        # boundary (docs/adr/0181): Martin reads it like any reader with business
+        # access, marked as restricted. Who reads business content is decided by
+        # role, never by this mark.
         restricted = create_matter(
             title=RESTRICTED_TITLE,
             actor=sandra,
