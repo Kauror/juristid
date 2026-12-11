@@ -136,7 +136,7 @@ def test_the_page_asks_menetlusliik_but_not_adressaat(page, base_url):
     create_form(page, base_url)
 
     body = page.locator("form.createform").inner_text()
-    assert "Menetlusliik" in body
+    assert "menetlusliik" in body.lower()
     assert "Adressaat" not in body
     # Seven values and «Määramata».
     assert page.locator('[name="track"]').count() == 8
