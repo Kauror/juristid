@@ -12,6 +12,10 @@
 date = 2026-12-11
 basis = "deployment"
 changes = [
+  # PR #873 (öine failide lugemine).
+  "Teemadele lisatud ja imporditud failid loetakse nüüd igal ööl läbi, nii et nende tekst on järgmisel hommikul otsingus ja ChatGPT-ühenduses leitav. Varem jäid pärast 9. detsembrit lisatud failid otsingust välja.",
+  # PR #875 (ChatGPT otsing terve küsimusega).
+  "ChatGPT leiab Juristidest varasemad koja seisukohad nüüd ka siis, kui küsimus on kirjutatud terve lausena («Mida koda arvas pakendiaktsiisi kohta?»). Kui ükski kirje ei sisalda kõiki küsimuse sõnu, otsitakse sisusõnade järgi ja ChatGPT-le öeldakse, et tulemused vastavad osale sõnadest.",
   # Kasutajatesti 10.12 parandused, PR 2 (tähtajad).
   "Minu asjades ütleb möödunud ülevaatamise kuupäev nüüd «2 p tagasi», mitte lihtsalt «2 p», mida võis lugeda kui «2 päeva jäänud».",
   "Kui arvamus, mis vastas arvamuse tähtajale, võetakse tagasi või märgitakse ekslikuks, tuleb see tähtaeg vastutaja töönimekirja tagasi ülevaatamiseks (Minu asjad, Minu tähtajad, Teemad «Ülevaatamiseks», Osakond). Varem ütles seda ainult teema päis.",
@@ -42,7 +46,9 @@ changes = [
   "Lehe number 0 või väiksem avab esimese lehe, mitte viimase.",
   "Rakenduse nimi on tööloendites ja Statistikas kirjas ühtemoodi («Juristides»). Osakonna «Eesolevas» on ühe tähtaja juures «1», mitte «kõik 1 tähtaega», ja ühe teema korral «Ava teema». Tööloendi filter «Tähtaeg ees» on nüüd «Tähtaeg tulemas». Teavituste lehel ei ole enam tühja «Vastutaja puudub» pealkirja.",
   # Menetlusliik (KO 11.12, ADR 0254).
-  "«Uus teema» ja «Muuda teemat» küsivad jälle «Menetlusliiki» (riigisisene, ELi algatus, ELi õiguse ülevõtmine, strateegia või arengukava, Koja algatus, rakendamine või järelevalve, muu või määramata). Õigusakt «Koja ettepanek või pöördumine» teeb teemast endiselt Koja algatuse."
+  "«Uus teema» ja «Muuda teemat» küsivad jälle «Menetlusliiki» (riigisisene, ELi algatus, ELi õiguse ülevõtmine, strateegia või arengukava, Koja algatus, rakendamine või järelevalve, muu või määramata). Õigusakt «Koja ettepanek või pöördumine» teeb teemast endiselt Koja algatuse.",
+  # Märkmete selgitus (KO 11.12).
+  "«Uus teema» lehel ei ole «Märkmete» kasti all enam selgitavat teksti."
 ]
 
 # Lehtede kiirus (KO 9.12; perf/minu-pages, perf/whole-register-scope, perf/search-index-plan). Andmebaasi muudatusi ei ole.

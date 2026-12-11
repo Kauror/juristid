@@ -321,7 +321,10 @@ def tool_specs() -> list[ToolSpec]:
                 "applied before the 100 best matches are taken, 20 per page, pages 1 to 5. For one "
                 "kind "
                 "or one matter, or the full ranked list, use search_records instead. For "
-                "counts and groupings use query_data. Read-only."
+                "counts and groupings use query_data. Every word of the query must match: use "
+                "one to three Estonian keywords, not a whole question. When nothing matches "
+                "every word, the answer holds records matching any of the content words and "
+                "says so in relaxed_from and relaxed_note. Read-only."
             ),
             arguments=schemas.SearchEverythingArguments,
             output=schemas.SearchEverythingOutput,
