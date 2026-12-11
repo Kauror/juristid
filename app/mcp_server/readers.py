@@ -439,6 +439,40 @@ def _clean(query: Any) -> str:
     return term
 
 
+#: Words a question to an assistant carries and a Teema's text does not decide:
+#: «Mida koda arvas X kohta?». Every word of a query must match (`search_page`),
+#: so a whole question found nothing in 8 of ChatGPT's 25 searches in its first
+#: week (11.12.2026). Dropped only for the retry below, never from the first ask.
+QUESTION_WORDS = frozenset(
+    "mida mis mille kas kes kus millal kuidas miks oli olid on ole oleks koda koja kojal "
+    "kojale seisukoht seisukoha seisukohal seisukohta arvamus arvamuse arvamust arvas "
+    "arvanud ütles öelnud võtnud kommenteerinud kommenteeris kohta osas suhtes ja ning "
+    "või ka see seda selle eest about did does what which koda's chamber say said "
+    "opinion position the of on".split()
+)
+
+
+def relaxed_term(term: str) -> str | None:
+    """The retry for a query nothing matched in full: its content words, any of them.
+
+    ``None`` when there is nothing to relax: a query already in search syntax
+    (quotes, ``or``, ``-word``), or fewer than two content words, where any-word
+    would ask the same question again. The ``or`` form is the search's own
+    websearch syntax, ranked as usual, so a row holding more of the words ranks
+    higher.
+    """
+    if '"' in term or re.search(r"(?:^|\s)(?:-\w|or(?:\s|$))", term, re.IGNORECASE):
+        return None
+    words = [
+        w
+        for w in dict.fromkeys(re.findall(r"\w+", term.lower()))
+        if len(w) >= 3 and w not in QUESTION_WORDS
+    ]
+    if len(words) < 2:
+        return words[0] if words and words[0] != term.lower() else None
+    return " or ".join(words)
+
+
 def result_source_id(result: SearchResult) -> str:
     """The `fetch` id of one search result — the record the row projects."""
     prefix = ids.SEARCH_KIND_PREFIXES.get(result.source_kind)
@@ -582,6 +616,9 @@ def search_results(user: Any, query: str, *, limit: int = SEARCH_RESULT_LIMIT) -
         raise InvalidArgument("limit must be a positive whole number.")
     limit = min(limit, SEARCH_RESULT_LIMIT)
     found = search_page(query=term, user=user, page_number=1, per_page=limit)
+    relaxed = relaxed_term(term) if not found.results else None
+    if relaxed:
+        found = search_page(query=relaxed, user=user, page_number=1, per_page=limit)
     facts = row_facts(found.results, user)
     results: list[dict[str, str]] = []
     seen: set[str] = set()
@@ -1067,6 +1104,41 @@ def _invitation_hits(
 
 
 def search_everything(
+    user: Any,
+    query: str,
+    *,
+    kinds: Sequence[str] | None = None,
+    since: str | None = None,
+    until: str | None = None,
+    sort: str = "relevance",
+    page: int = 1,
+) -> dict[str, Any]:
+    """`search_everything`, retried on the content words when nothing matched them all.
+
+    The answer then says so (``relaxed_from``, ``relaxed_note``): the rows match
+    some of the words, not the question as asked.
+    """
+
+    def ask(term: str) -> dict[str, Any]:
+        return _search_everything(
+            user, term, kinds=kinds, since=since, until=until, sort=sort, page=page
+        )
+
+    answer = ask(query)
+    relaxed = relaxed_term(answer["query"]) if answer["total"] == 0 else None
+    if not relaxed:
+        return answer
+    retry = ask(relaxed)
+    retry["relaxed_from"] = answer["query"]
+    retry["relaxed_note"] = (
+        "No record matched every word of the query, so these match any of its content words "
+        "and are ranked by how many they match. For a better answer search again with one to "
+        "three Estonian keywords."
+    )
+    return retry
+
+
+def _search_everything(
     user: Any,
     query: str,
     *,

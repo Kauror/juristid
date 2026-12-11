@@ -47,6 +47,8 @@ Tools:
   open question. One search across every kind of record, with date filters and a date
   sort, applied before the cut; also Monitooring draft candidates and Riigikogu
   invitations, and pending register findings, where the caller may see them.
+  Every word of a query must match: search with one to three Estonian keywords
+  («pakendiaktsiis»), not the user's whole question.
 - query_data(entity?, filters?, group_by?, metrics?, order_by?, limit?): counts and
   groupings over a fixed catalogue («how many opinions per lawyer in 2026?»). Call it
   with no entity first to get the catalogue. Numbers by group, never record text.

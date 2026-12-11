@@ -244,7 +244,10 @@ def tool_specs() -> list[ToolSpec]:
                 "document text, historical OneNote pages, dates and commencements. Content is in "
                 "Estonian; matter references look like 2026_225. Returns at most 20 results, each "
                 "with an id for `fetch`, a title and a Juristid URL to cite. Ranking uses "
-                "Estonian stemming, reference matching, aliases and similarity. Read-only."
+                "Estonian stemming, reference matching, aliases and similarity. Every word must "
+                "match, so send one to three Estonian keywords (e.g. «pakendiaktsiis», "
+                "«maamaks»), not a whole question; when nothing matches every word, records "
+                "matching any of the content words are returned. Read-only."
             ),
             arguments=schemas.SearchArguments,
             output=schemas.SearchOutput,
@@ -321,7 +324,10 @@ def tool_specs() -> list[ToolSpec]:
                 "applied before the 100 best matches are taken, 20 per page, pages 1 to 5. For one "
                 "kind "
                 "or one matter, or the full ranked list, use search_records instead. For "
-                "counts and groupings use query_data. Read-only."
+                "counts and groupings use query_data. Every word of the query must match: send "
+                "one to three Estonian keywords, not a whole question. When nothing matches "
+                "every word, the answer holds records matching any of the content words and "
+                "says so in relaxed_from and relaxed_note. Read-only."
             ),
             arguments=schemas.SearchEverythingArguments,
             output=schemas.SearchEverythingOutput,
