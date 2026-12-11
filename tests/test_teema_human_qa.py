@@ -164,7 +164,8 @@ def test_the_edit_page_offers_every_editable_fact(signed_in, specialist):
         assert f'name="{field}"' in body, field
     # And the three this page stopped asking about, which are stored facts with
     # no ordinary control anywhere (docs/adr/0097 §2–§4).
-    for withdrawn in ("track", "addressee_organisation", "tags"):
+    assert 'name="track"' in body  # `Menetlusliik` is asked again (docs/adr/0254)
+    for withdrawn in ("addressee_organisation", "tags"):
         assert f'name="{withdrawn}"' not in body, withdrawn
     # And `Nähtavus`, which the page deliberately does not offer any more: the
     # ordinary Teema UI does not ask who may see a Matter (docs/adr/0096 §3).

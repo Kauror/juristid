@@ -51,6 +51,7 @@ from app.matters.enums import (
 from app.matters.initiative import (
     initiative_after_edit,
     initiative_on_create,
+    names_koda_proposal,
 )
 from app.matters.models import (
     DEVELOPMENT_TITLE_MAX_LENGTH,
@@ -95,6 +96,7 @@ from app.workflow.enums import (
     DateSemantics,
     Disposition,
     FollowUpOutcome,
+    Track,
 )
 from app.workflow.models import StageVocabulary
 from app.workflow.selectors import selectable_stages, stage_help_texts, stages_including
@@ -587,6 +589,39 @@ class SingleLegalInstrumentField(forms.ModelMultipleChoiceField):
 def held_legal_instruments_label(held: Sequence[LegalInstrumentType]) -> str:
     """«Jäta alles: VTK + Seadus» — the held choice, in the vocabulary's words."""
     return "Jäta alles: " + " + ".join(item.label_et for item in held)
+
+
+def track_field() -> forms.ChoiceField:
+    """`Menetlusliik` — one of seven, as chips, or «Määramata» (docs/adr/0254).
+
+    On `Uus teema` and `Muuda teemat` alike, from this one definition. Optional:
+    an empty answer is «Määramata», a real chip, so an answer can be taken back.
+    The form resolves it against `Õigusakt` «Koja ettepanek või pöördumine»
+    (:func:`resolve_track`) and hands the view the final value as ``track``.
+    """
+    return forms.ChoiceField(
+        label="Menetlusliik",
+        choices=[("", "Määramata"), *Track.choices],
+        required=False,
+        widget=forms.RadioSelect(attrs={"class": "chip__input"}),
+    )
+
+
+def resolve_track(*, chosen: str, initiative_rule: bool | None) -> str:
+    """The `Menetlusliik` a save writes (docs/adr/0254 §2).
+
+    ``initiative_rule`` is what `Õigusakt` alone says about `Koja algatus`:
+    ``True`` or ``False`` when the instrument moved it in this save, ``None``
+    when it did not. The instrument wins when it moved: choosing «Koja
+    ettepanek või pöördumine» is a Chamber initiative whatever chip is ticked,
+    and changing away from it ends one. Otherwise the person's chip is the
+    answer.
+    """
+    if initiative_rule is True:
+        return Track.KODA_INITIATIVE
+    if initiative_rule is False and chosen == Track.KODA_INITIATIVE:
+        return ""
+    return chosen or ""
 
 
 def legal_instruments_field() -> SingleLegalInstrumentField:
@@ -1543,8 +1578,13 @@ class MatterCreateForm(
         # (app/workflow/selectors.py, Uus teema redesign §8).
         widget=StageRadioSelect(attrs={"class": "chip__input"}),
     )
-    #: `Menetlusliik` is deliberately absent from this form, and deliberately
-    #: not derived either.
+    #: `Menetlusliik`, asked again (owner's decision of 2026-12-11,
+    #: docs/adr/0254, superseding docs/adr/0090 §4 on this point). The text
+    #: below is why it was taken off; it stays as the record of that reasoning.
+    #: It is still never *derived* from the instrument, apart from `Koja
+    #: algatus` (`resolve_track`).
+    track = track_field()
+    #:
     #:
     #: It asked the lawyer to classify the same file a second time. The reviewed
     #: `Õigusakt` vocabulary names *siseriiklik* or *ELi* in the label, so the
@@ -1764,7 +1804,14 @@ class MatterCreateForm(
         # (docs/adr/0151, amendment of 2026-10-12): derived here, once, and
         # handed to the view as `koda_initiative` — the stored fact is still
         # `Matter.track` «Koja algatus» and nothing else.
-        initiative = initiative_on_create(cleaned.get("legal_instruments"))
+        # `Menetlusliik` is asked again (docs/adr/0254): the instrument still
+        # makes the Teema `Koja algatus`, and a lawyer may answer it directly.
+        names_proposal = initiative_on_create(cleaned.get("legal_instruments"))
+        cleaned["track"] = resolve_track(
+            chosen=cleaned.get("track") or "",
+            initiative_rule=True if names_proposal else None,
+        )
+        initiative = cleaned["track"] == Track.KODA_INITIATIVE
         cleaned["koda_initiative"] = initiative
 
         # **A Chamber initiative records no `Saabus`** (docs/adr/0151 §2). Not
@@ -2068,7 +2115,11 @@ class MatterEditForm(
     )
     #: `Sulge teema ja lõpeta ka järelkontroll`, drawn after a refused closure (docs/adr/0146 §8).
     confirm_follow_up_closure = follow_up_closure_field()
-    #: `Menetlusliik` is deliberately absent, as it is from `MatterCreateForm`.
+    #: `Menetlusliik`, asked again here as on `Uus teema` (owner's decision of
+    #: 2026-12-11, docs/adr/0254, superseding docs/adr/0097 §3 on this point).
+    #: The reasoning below is the record of why it had been taken off.
+    track = track_field()
+    #:
     #:
     #: `Uus teema` is the master and `Uus teema` never asked it, so this page
     #: asking it was the drift itself: a lawyer files a Teema without ever
@@ -2352,11 +2403,26 @@ class MatterEditForm(
         clean_legal_instrument_answer(self, cleaned)
         matter = getattr(self, "matter", None)
         if matter is not None:
-            cleaned["koda_initiative"] = initiative_after_edit(
-                matter=matter,
-                held=list(matter.legal_instruments.all()),
-                chosen=list(cleaned.get("legal_instruments") or []),
-            )
+            held = list(matter.legal_instruments.all())
+            chosen = list(cleaned.get("legal_instruments") or [])
+            was, now = names_koda_proposal(held), names_koda_proposal(chosen)
+            # The instrument moves `Koja algatus` only when it changed to or
+            # from «Koja ettepanek või pöördumine» in this save; otherwise the
+            # `Menetlusliik` chip is the answer (docs/adr/0254 §2).
+            rule = True if now and not was else (False if was and not now else None)
+            if "track" in self.fields:
+                # A POST without the field at all (a page opened before the
+                # control existed) leaves the stored answer as it is; only a
+                # posted «Määramata» clears it.
+                chosen_track = (
+                    cleaned.get("track") or "" if "track" in self.data else matter.track or ""
+                )
+                cleaned["track"] = resolve_track(chosen=chosen_track, initiative_rule=rule)
+                cleaned["koda_initiative"] = cleaned["track"] == Track.KODA_INITIATIVE
+            else:
+                cleaned["koda_initiative"] = initiative_after_edit(
+                    matter=matter, held=held, chosen=chosen
+                )
         clean_initiative_dates(self, cleaned)
         # The checks `Uus teema` and the header editors make, here too (live
         # user test L-274): a future arrival, a deadline years away, and a
@@ -2418,6 +2484,7 @@ def edit_initial(matter: Matter) -> dict[str, Any]:
         "title": matter.title,
         "brief_summary": matter.brief_summary,
         "owner": matter.owner_id,
+        "track": matter.track or "",
         "stage": matter.stage_id,
         "policy_areas": [area.pk for area in matter.policy_areas.all()],
         # The chip renders ticked whenever this Matter holds a free-text area,

@@ -327,8 +327,8 @@ def test_changing_one_leaves_the_other_alone(signed_in, specialist):
         legal_instruments=[instrument("el-maarus")],
     )
 
-    # `Õigusakt` changes; `Menetlusliik` does not, because nothing on this page
-    # asks about it and a crafted value reaches no field (docs/adr/0097 §3).
+    # `Õigusakt` and `Menetlusliik` are separate answers on this page
+    # (docs/adr/0254): each is saved as posted, neither derived from the other.
     signed_in.post(
         edit_url(matter),
         edit_payload(
@@ -338,7 +338,7 @@ def test_changing_one_leaves_the_other_alone(signed_in, specialist):
         ),
     )
     matter.refresh_from_db()
-    assert matter.track == Track.EU_INITIATIVE
+    assert matter.track == Track.DOMESTIC
     assert [item.key for item in matter.legal_instruments.all()] == ["maarus"]
 
 

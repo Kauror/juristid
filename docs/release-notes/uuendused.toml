@@ -41,6 +41,8 @@ changes = [
   "Ühe tähega otsingut ei tehta enam (see oli aeglane ja leidis peaaegu kõik); leht palub kirjutada vähemalt kaks tähemärki.",
   "Lehe number 0 või väiksem avab esimese lehe, mitte viimase.",
   "Rakenduse nimi on tööloendites ja Statistikas kirjas ühtemoodi («Juristides»). Osakonna «Eesolevas» on ühe tähtaja juures «1», mitte «kõik 1 tähtaega», ja ühe teema korral «Ava teema». Tööloendi filter «Tähtaeg ees» on nüüd «Tähtaeg tulemas». Teavituste lehel ei ole enam tühja «Vastutaja puudub» pealkirja.",
+  # Menetlusliik (KO 11.12, ADR 0254).
+  "«Uus teema» ja «Muuda teemat» küsivad jälle «Menetlusliiki» (riigisisene, ELi algatus, ELi õiguse ülevõtmine, strateegia või arengukava, Koja algatus, rakendamine või järelevalve, muu või määramata). Õigusakt «Koja ettepanek või pöördumine» teeb teemast endiselt Koja algatuse."
 ]
 
 # Lehtede kiirus (KO 9.12; perf/minu-pages, perf/whole-register-scope, perf/search-index-plan). Andmebaasi muudatusi ei ole.
