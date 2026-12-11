@@ -648,10 +648,10 @@ def create_from_form(
         # (docs/adr/0130 §2).
         brief_summary="",
         stage=data.get("stage"),
-        # Derived in one case only: `Õigusakt` «Koja ettepanek või pöördumine»
-        # is a Teema the Chamber started, `Koja algatus` (docs/adr/0151
-        # amendment of 2026-10-12, `initiative_on_create`).
-        track=Track.KODA_INITIATIVE if data.get("koda_initiative") else "",
+        # `Menetlusliik` as `MatterCreateForm` resolved it (docs/adr/0254):
+        # the lawyer's chip, or `Koja algatus` when `Õigusakt` is «Koja
+        # ettepanek või pöördumine» (docs/adr/0151 amendment of 2026-10-12).
+        track=data.get("track") or (Track.KODA_INITIATIVE if data.get("koda_initiative") else ""),
         # Only the sender side: `Uus teema` no longer asks Adressaat
         # (docs/adr/0090 §5).
         source_organisations=data.get("source_organisations"),

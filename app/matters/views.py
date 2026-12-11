@@ -6578,10 +6578,12 @@ def matter_edit(request: HttpRequest, pk: Any) -> HttpResponse:
             title=data["title"],
             brief_summary=data.get("brief_summary") or "",
             owner=data.get("owner"),
-            # No `track`, tags or visibility: `Menetlusliik`, `Sildid` and
-            # `Nähtavus` are off this page and `MatterEditForm`, so a crafted
-            # value in this POST changes nothing (docs/adr/0096 §3,
-            # docs/adr/0097 §2, §3). Nor `addressee_organisation`: the use case
+            track=data.get("track", None),
+            # `Menetlusliik` is on this page again (docs/adr/0254), resolved
+            # against `Õigusakt` by the form. No tags or visibility: `Sildid`
+            # and `Nähtavus` are off this page and `MatterEditForm`, so a
+            # crafted value in this POST changes nothing (docs/adr/0096 §3,
+            # docs/adr/0097 §2). Nor `addressee_organisation`: the use case
             # leaves it alone, so a register addressee survives (docs/adr/0097
             # §4).
             source_organisations=data.get("source_organisations"),
