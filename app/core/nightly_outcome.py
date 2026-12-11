@@ -26,7 +26,11 @@ The sources are the steps' own ledgers:
   rewritten); no new publication (weekend, holiday) = SUCCEEDED_NO_NEW;
 * ``maintenance`` — the MCP call log's 90-day retention and expired sessions (audit A-05,
   `manage.py nightly_maintenance --outcome-json`): no run ledger; its machine line. A part that
-  failed, a non-zero exit or no line at all = FAILED; nothing past its time = SUCCEEDED_NO_NEW.
+  failed, a non-zero exit or no line at all = FAILED; nothing past its time = SUCCEEDED_NO_NEW;
+* ``documents`` — the files added since the last night read into search (`manage.py
+  nightly_read_documents --outcome-json`): no run ledger; its machine line. The file reader
+  unavailable, an error, a non-zero exit or no line = FAILED; nothing waiting =
+  SUCCEEDED_NO_NEW; an unreadable file is counted, never the step's failure.
 
 Outcomes: SUCCEEDED, SUCCEEDED_NO_NEW, PARTIAL (ran, with source errors, model
 failures or held writes), SKIPPED_DELIBERATE (off, paused or already done by
@@ -67,15 +71,19 @@ STEPS = (
     "government-agenda",
     "ecb-fx",
     "maintenance",
+    "documents",
 )
 #: Steps a host-script kit installs after the release that added them (ADR 0236 amendment):
 #: a night before the step's first record does not count it as missing.
-NEW_STEPS = frozenset({"ecb-fx", "maintenance"})
+NEW_STEPS = frozenset({"ecb-fx", "maintenance", "documents"})
 #: How long that exemption may last for a step whose absence would go unnoticed (review of
 #: audit A-05): from the day after this date a missing record counts as missing even if the
 #: step has never run, so a release whose host script was never installed shows up as a
 #: missing step on «Ööde ajalugu» and in the daily monitor instead of staying quiet.
-NEW_STEP_GRACE_UNTIL: dict[str, dt.date] = {"maintenance": dt.date(2026, 12, 31)}
+NEW_STEP_GRACE_UNTIL: dict[str, dt.date] = {
+    "maintenance": dt.date(2026, 12, 31),
+    "documents": dt.date(2027, 1, 15),
+}
 #: An unfinished run older than this was stopped from outside (as `WatchRun.aborted`).
 ABANDONED_AFTER = dt.timedelta(hours=3)
 #: The machine line's prefix, for the host script.
@@ -138,6 +146,8 @@ def classify(
         found = _ecb_fx(rc, reported)
     elif step == "maintenance":
         found = _maintenance(rc, reported)
+    elif step == "documents":
+        found = _documents(rc, reported)
     else:
         raise ValueError(f"unknown step: {step}")
     return _supervised(found, rc)
@@ -551,6 +561,28 @@ def _maintenance(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
     if not any(counts.values()):
         return StepOutcome(step, SUCCEEDED_NO_NEW, "nothing past its time", counts)
     return StepOutcome(step, SUCCEEDED, "", counts)
+
+
+def _documents(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
+    """The nightly reading of new files, from its own machine line.
+
+    A file the parsers cannot read is that file's state (``failed_files``), not the step's
+    failure; the reader being unavailable or the loop stopping on an error is FAILED. Files
+    left for the next night after the limit or the deadline are a normal night."""
+    step = "documents"
+    if reported is None:
+        return StepOutcome(step, FAILED, f"exit {rc} with no outcome line")
+    keys = ("read", "done", "not_applicable", "failed_files", "pending_left")
+    counts = {k: int(reported.get(k) or 0) for k in keys}
+    stopped = str(reported.get("stopped") or "")[:20]
+    if reported.get("status") != "ok":
+        return StepOutcome(step, FAILED, f"stopped: {stopped or 'unknown'}", counts)
+    if rc != 0:
+        return StepOutcome(step, FAILED, f"exit {rc}", counts)
+    if not counts["read"]:
+        return StepOutcome(step, SUCCEEDED_NO_NEW, "no new files", counts)
+    note = f"{counts['pending_left']} left for the next night" if counts["pending_left"] else ""
+    return StepOutcome(step, SUCCEEDED, note, counts)
 
 
 # -- what Haldus shows ------------------------------------------------------------------
