@@ -1200,6 +1200,72 @@ def remove_signature_image(*, document: Document, actor: Any = None) -> Document
     return locked
 
 
+NOT_A_DUPLICATE_COPY = "Samas teemas pole sama sisuga teist faili; eemalda see «Eemalda» kaudu."
+DUPLICATE_COPY_IS_LINKED = "Fail on seotud teema käigu või arvamusega; eemalda see käsitsi."
+
+
+@transaction.atomic
+def remove_duplicate_copy(*, document: Document, actor: Any = None) -> Document:
+    """Take a second copy of a file off its Matter — open or closed (KO 10.12.2026).
+
+    The same soft removal as `remove_document` (`removed_at`, `removed_by`, a
+    `DOCUMENT_REMOVED` event, versions and bytes kept) for one kind of file
+    only: a loose `LEGACY_MATERIAL` copy, one version, whose bytes another live
+    document on the same Matter holds byte for byte (same SHA-256) — the
+    e-mail attachment the 9.12 reading split out, the sent opinion, or the
+    earlier of two identical OneNote files. Nothing the Matter says changes,
+    which is why it takes the integrity lock rather than the open-Matter lock,
+    like `remove_signature_image`. A copy any `DocumentLink` points at is
+    refused: the link would stop reading.
+    """
+    from app.documents.links import DocumentLink
+    from app.matters.locks import lock_matter_for_evidence_integrity
+
+    matter = lock_matter_for_evidence_integrity(document.matter_id)
+    locked = _locked_document(document)
+    if locked.is_removed:
+        return locked
+    version = locked.current_version
+    if locked.role != DocumentRole.LEGACY_MATERIAL or version is None:
+        raise DomainError(NOT_A_DUPLICATE_COPY)
+    if locked.versions.count() != 1:
+        raise DomainError(NOT_A_DUPLICATE_COPY)
+    twin = (
+        Document.objects.filter(
+            matter_id=locked.matter_id,
+            removed_at__isnull=True,
+            current_version__sha256=version.sha256,
+        )
+        .exclude(pk=locked.pk)
+        .first()
+    )
+    if twin is None:
+        raise DomainError(NOT_A_DUPLICATE_COPY)
+    if DocumentLink.objects.filter(document=locked).exists():
+        raise DomainError(DUPLICATE_COPY_IS_LINKED)
+    refusal = removal_refusal(locked)
+    if refusal:
+        raise DomainError(refusal)
+    locked.removed_at = timezone.now()
+    locked.removed_by = actor if getattr(actor, "pk", None) is not None else None
+    locked.save(update_fields=["removed_at", "removed_by", "updated_at"])
+    record_change_event(
+        event_type=ChangeEventType.DOCUMENT_REMOVED,
+        matter=matter,
+        actor=actor,
+        obj=locked,
+        summary=locked.title[:200],
+        payload={
+            "role": locked.role,
+            "reason": "duplicate_copy",
+            "kept_document": str(twin.pk),
+            "versions": 1,
+            "current_sha256": version.sha256,
+        },
+    )
+    return locked
+
+
 def _drawn_by_its_message(version: DocumentVersion) -> bool:
     """Whether the message this image came out of draws it by Content-ID (a small image)."""
     from app.documents.derivatives import EmailAttachmentLink
