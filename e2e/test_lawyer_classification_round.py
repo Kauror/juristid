@@ -130,14 +130,16 @@ def file_it(page, title: str) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_the_page_asks_neither_menetlusliik_nor_adressaat(page, base_url):
-    """Gone from the page, not merely from the label (docs/adr/0090 §4, §5)."""
+def test_the_page_asks_menetlusliik_but_not_adressaat(page, base_url):
+    """`Adressaat` is gone from the page (docs/adr/0090 §5); `Menetlusliik` is
+    asked again (docs/adr/0254, which superseded docs/adr/0090 §4)."""
     create_form(page, base_url)
 
     body = page.locator("form.createform").inner_text()
-    assert "Menetlusliik" not in body
+    assert "Menetlusliik" in body
     assert "Adressaat" not in body
-    assert page.locator('[name="track"]').count() == 0
+    # Seven values and «Määramata».
+    assert page.locator('[name="track"]').count() == 8
     assert page.locator('[name="addressee_organisation"]').count() == 0
     assert page.locator('[name="addressee_name"]').count() == 0
     assert page.locator("[data-addressee-disclosure]").count() == 0

@@ -291,7 +291,8 @@ def test_the_edit_page_states_no_questions_of_its_own(signed_in, specialist):
     page = signed_in.get(edit_url(matter)).content.decode()
 
     assert "Ainult olemasoleva teema kohta" not in page
-    for name in ("track", "addressee_organisation", "addressee_name", "tags"):
+    # `Menetlusliik` is a question of the record again (docs/adr/0254).
+    for name in ("addressee_organisation", "addressee_name", "tags"):
         assert f'name="{name}"' not in page
 
 
