@@ -7,6 +7,14 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
+# ChatGPT otsing terve küsimusega (11.12 test: 25 küsimust). Kuupäev = paigalduspäev.
+[[day]]
+date = 2026-12-12
+basis = "deployment"
+changes = [
+  "ChatGPT leiab Juristidest varasemad koja seisukohad nüüd ka siis, kui küsimus on kirjutatud terve lausena («Mida koda arvas pakendiaktsiisi kohta?»). Kui ükski kirje ei sisalda kõiki küsimuse sõnu, otsitakse sisusõnade järgi ja ChatGPT-le öeldakse, et tulemused vastavad osale sõnadest.",
+]
+
 # r128 (11.12): kasutajatesti 10.12 parandused, PR #865–#869.
 [[day]]
 date = 2026-12-11
