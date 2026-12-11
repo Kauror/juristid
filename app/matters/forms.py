@@ -1502,11 +1502,8 @@ class MatterCreateForm(
     notes = forms.CharField(
         label="Märkmed",
         required=False,
-        # Where it lands, said on the box (live user test L-010, L-131).
-        help_text=(
-            "Kui vastutaja on keegi teine, saab sellest teema märge, mida näevad vastutaja ja "
-            "kolleegid. Kui vastutaja oled sina, jääb see sinu isiklikuks märkmeks."
-        ),
+        # No help line under the box: the owner removed it (2026-12-11). Where the
+        # note lands (L-010) is decided in intake.py, not explained on the page.
         widget=forms.Textarea(
             attrs={"class": "railnote__area railnote__area--create", "rows": "3"}
         ),
