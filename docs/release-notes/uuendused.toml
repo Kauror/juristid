@@ -7,6 +7,14 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
+# Öine failide lugemine (nightly `documents` step). Kuupäev = väljalaske päev, kontrolli enne väljalaset.
+[[day]]
+date = 2026-12-12
+basis = "deployment"
+changes = [
+  "Teemadele lisatud ja imporditud failid loetakse nüüd igal ööl läbi, nii et nende tekst on järgmisel hommikul otsingus ja ChatGPT-ühenduses leitav. Varem jäid pärast 9. detsembrit lisatud failid otsingust välja.",
+]
+
 # r128 (11.12): kasutajatesti 10.12 parandused, PR #865–#869.
 [[day]]
 date = 2026-12-11

@@ -826,6 +826,9 @@ EXTRACTION_STALE_CLAIM_MINUTES = env_int("EXTRACTION_STALE_CLAIM_MINUTES", 30)
 # FAILED instead of taking it again past this number (AUD-045).
 EXTRACTION_MAX_ATTEMPTS = env_int("EXTRACTION_MAX_ATTEMPTS", 3)
 EXTRACTION_WORKER_IDLE_SECONDS = env_int("EXTRACTION_WORKER_IDLE_SECONDS", 10)
+# The nightly `documents` step (manage.py nightly_read_documents): at most this many files a
+# night; the rest wait for the next night. Its time is bounded by the step's budget as well.
+NIGHTLY_DOCUMENTS_LIMIT = env_int("JURISTID_NIGHTLY_DOCUMENTS_LIMIT", 400)
 
 # Where the worker marks that its loop turned, so a container healthcheck can
 # tell a wedged worker from a busy one. Inside the container and per-container
