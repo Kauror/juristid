@@ -143,6 +143,30 @@ def test_the_reader_unavailable_stops_the_step_as_failed(waiting, monkeypatch) -
     assert reported["read"] == 0
 
 
+def test_a_file_another_reader_holds_is_skipped_not_retried_forever(waiting, monkeypatch) -> None:
+    """No deadline (a run by hand) and every claim refused: the run still ends."""
+    waiting(2)
+    monkeypatch.delenv("JURISTID_STEP_DEADLINE", raising=False)
+    monkeypatch.setattr(orchestrator, "claim_version", lambda pk: None)
+    reported, code = _run()
+    assert code == 0
+    assert (reported["stopped"], reported["read"], reported["skipped"]) == (step.EMPTY, 0, 2)
+    assert reported["pending_left"] == 2
+
+
+def test_a_claim_lost_mid_read_is_skipped_not_retried_forever(waiting, monkeypatch) -> None:
+    waiting(2)
+    monkeypatch.delenv("JURISTID_STEP_DEADLINE", raising=False)
+
+    def lost(claimed):
+        return orchestrator.ExtractionReport(claimed.pk, orchestrator.CLAIM_LOST, 0, 0, 0, 0.0)
+
+    monkeypatch.setattr(orchestrator, "extract_document_version", lost)
+    reported, code = _run()
+    assert code == 0
+    assert (reported["stopped"], reported["read"], reported["skipped"]) == (step.EMPTY, 0, 2)
+
+
 def test_an_error_stops_the_step_as_failed_without_its_message(
     waiting, monkeypatch, caplog
 ) -> None:

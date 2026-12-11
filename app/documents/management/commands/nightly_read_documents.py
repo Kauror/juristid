@@ -94,6 +94,11 @@ def run(*, limit: int, dry_run: bool = False) -> dict[str, Any]:
         return counts
 
     deadline = _deadline()
+    # A row another reader holds, or lost mid-read, is not ours tonight. Without
+    # this, `pending_versions()` can hand the same row back on every pass and a
+    # run with no deadline (by hand) would never end.
+    skipped: set[Any] = set()
+    counts["skipped"] = 0
     try:
         while True:
             if limit and counts["read"] >= limit:
@@ -102,18 +107,22 @@ def run(*, limit: int, dry_run: bool = False) -> dict[str, Any]:
             if deadline is not None and time.time() > deadline - MARGIN_SECONDS:
                 stopped = DEADLINE
                 break
-            candidate = pending_versions().first()
+            candidate = pending_versions().exclude(pk__in=skipped).first()
             if candidate is None:
                 stopped = EMPTY
                 break
             claimed = claim_version(candidate.pk)
-            if claimed is None:
-                continue  # another reader took it between the read and the claim
+            if claimed is None:  # another reader took it between the read and the claim
+                skipped.add(candidate.pk)
+                counts["skipped"] += 1
+                continue
             report = extract_document_version(claimed)
             if report.state == PARSER_UNAVAILABLE:
                 stopped = PARSER
                 break
             if report.state == CLAIM_LOST:
+                skipped.add(candidate.pk)
+                counts["skipped"] += 1
                 continue
             counts["read"] += 1
             if report.state == ExtractionState.DONE:
