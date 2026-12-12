@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
@@ -37,3 +38,46 @@ class WatchReading(models.Model):
 
     def __str__(self) -> str:
         return f"{self.read_at:%Y-%m-%d %H:%M} {self.security}/{self.updates}"
+
+
+class AssessmentSetting(models.Model):
+    """The one switch for the model assessment (docs/adr/0256 amendment): off until a verified
+    technical administrator turns it on. One row, pk 1, created off by migration 0002."""
+
+    enabled = models.BooleanField(default=False)
+    changed_at = models.DateTimeField(null=True, blank=True)
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    #: Set by «Küsi uus hinnang»; the next run assesses even an unchanged reading.
+    requested_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "uuenduste hinnangu lüliti"
+
+    def __str__(self) -> str:
+        return "sees" if self.enabled else "väljas"
+
+
+class Assessment(models.Model):
+    """One answer of the model about one reading: advice, labelled as such, never acted on."""
+
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+    reading = models.ForeignKey(
+        WatchReading, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    #: The judged findings' fingerprint: a new one makes the next run due.
+    fingerprint = models.CharField(max_length=32, blank=True)
+    model = models.CharField(max_length=80, blank=True)
+    succeeded = models.BooleanField(default=False)
+    problem = models.CharField(max_length=200, blank=True)
+    #: [{component, verdict, why, changes, risk}], cleaned (`assess.clean_item`).
+    items = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+        verbose_name = "uuenduste hinnang"
+        verbose_name_plural = "uuenduste hinnangud"
+
+    def __str__(self) -> str:
+        return f"{self.created_at:%Y-%m-%d %H:%M} {'ok' if self.succeeded else 'failed'}"

@@ -527,6 +527,7 @@ GROUPS: tuple[Group, ...] = (
                 "haldus:software",
                 may_open_system,
                 "Iga komponendi versioon, uusim väljalase, turvateated ja ootel uuendused.",
+                also=("haldus:software_assessment", "haldus:software_assessment_request"),
             ),
             Item(
                 "arendus",

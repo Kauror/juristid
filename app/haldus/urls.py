@@ -31,6 +31,12 @@ urlpatterns = [
     path("susteem/", views.susteem, name="susteem"),
     # -- Tarkvara versioonid: components, versions, advisories (docs/adr/0256) --
     path("tarkvara/", software_views.software, name="software"),
+    path("tarkvara/hinnang/", software_views.assessment_switch, name="software_assessment"),
+    path(
+        "tarkvara/hinnang/uus/",
+        software_views.assessment_request,
+        name="software_assessment_request",
+    ),
     path("lovable/", views.lovable, name="lovable"),
     # -- Ajaloolised kirjad: Postipoiss letters and their Teemad (docs/adr/0216) --
     path("ajaloolised-kirjad/", letters_views.letters, name="letters"),

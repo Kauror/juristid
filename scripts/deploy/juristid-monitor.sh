@@ -98,6 +98,7 @@ The environment file (root, mode 600) names the deployment and the thresholds:
   MONITOR_APPDATA_BACKUP_DIR the Unraid Appdata Backup tree (optional)
   MONITOR_HEARTBEAT_URL      a dead-man's-switch URL to ping after a fast run (optional)
   MONITOR_UPDATE_WATCH_URL   the GitHub API URL of the open `update-watch` issue list
+  MONITOR_AI_ENV_FILE        optional: the env file with the model key, for the update assessment
                              (optional; docs/adr/0242 — read-only, public, nothing is sent)
   MONITOR_APP_LOG_DIR        where the application logs are kept (default: MONITOR_DATA_ROOT/app-logs, 30 days)
   MONITOR_MCP_PROFILE_ON     1 while the mcp profile is meant to be running (default 0)
@@ -178,6 +179,7 @@ MONITOR_NIGHTLY_DIR="$(monitor_setting MONITOR_NIGHTLY_DIR)"
 MONITOR_APPDATA_BACKUP_DIR="$(monitor_setting MONITOR_APPDATA_BACKUP_DIR)"
 MONITOR_HEARTBEAT_URL="$(monitor_setting MONITOR_HEARTBEAT_URL)"
 MONITOR_UPDATE_WATCH_URL="$(monitor_setting MONITOR_UPDATE_WATCH_URL)"
+MONITOR_AI_ENV_FILE="$(monitor_setting MONITOR_AI_ENV_FILE)"
 MONITOR_MCP_PROFILE_ON="$(monitor_setting MONITOR_MCP_PROFILE_ON)"
 MONITOR_RPO_HOURS="$(monitor_setting MONITOR_RPO_HOURS)"
 MONITOR_FREE_GIB_WARN="$(monitor_setting MONITOR_FREE_GIB_WARN)"
@@ -823,6 +825,7 @@ check_updates() {
   age=$(( (now - $(date -u -d "$day" +%s)) / 86400 ))
   announce_updates "$security" "$updates" "$day"
   update_watch_done
+  assess_updates
   if [ "$security" -gt 0 ]; then
     report updates WARN "the update watch of $day lists $security security advisories and $updates updates. GitHub issue «update-watch»; docs/adr/0242."
   elif [ "$age" -gt "$UPDATE_WATCH_STALE_DAYS" ]; then
@@ -846,6 +849,29 @@ hand_over_update_watch() {
       --unraid "${unraid:-}" --docker "${docker_version:-}" <"$UPDATE_WATCH_BODY" >/dev/null 2>&1; then
     note "WARNING: the update watch could not be handed to $(container_name web)"
   fi
+}
+
+#: The optional model assessment (docs/adr/0256 amendment). Runs only with
+#: MONITOR_AI_ENV_FILE set (the environment file that holds the model's key,
+#: today config/register-watch.env); the command itself does nothing while the
+#: Haldus switch is off or nothing new is to be judged. A new assessment is sent
+#: as one INFO `update_assessment`: which updates to take now and next.
+assess_updates() {
+  [ -n "$MONITOR_AI_ENV_FILE" ] || return 0
+  if [ "$DRY_RUN" = 1 ]; then
+    note "DRY-RUN assess the waiting updates in $(container_name web)"
+    return 0
+  fi
+  local output line
+  output="$(timeout 300 docker exec --env-file "$MONITOR_AI_ENV_FILE" "$(container_name web)" \
+    python manage.py assess_software_updates 2>/dev/null </dev/null || true)"
+  line="$(printf '%s\n' "$output" | grep -E '^ASSESSMENT: ' | tail -n 1 | tr -cd '\040-\176' | cut -c 1-500)"
+  case "$line" in
+    "ASSESSMENT: done: "*)
+      inform update_assessment "Claude's view of the waiting updates: ${line#ASSESSMENT: done: }. Advice only; Haldus → Tarkvara versioonid has the reasons." ;;
+    "ASSESSMENT: failed: "*) note "WARNING: the update assessment failed: ${line#ASSESSMENT: failed: }" ;;
+    "") note "WARNING: the update assessment gave no answer line" ;;
+  esac
 }
 
 #: Once per change of the findings: what is available now, by name.

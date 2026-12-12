@@ -64,6 +64,7 @@ class Service(models.TextChoices):
     CANDIDATES = "candidates", "Uute eelnõude otsing"
     GOVERNMENT_AGENDA = "government_agenda", "Valitsuse päevakord"
     RIIGIKOGU_DOCUMENTS = "riigikogu_documents", "Riigikogu dokumendianalüüs"
+    SOFTWARE_ASSESSMENT = "software_assessment", "Tarkvara uuenduste hinnang"
 
 
 class AiOperation(models.Model):

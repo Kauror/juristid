@@ -42,6 +42,15 @@ case "$1 $2" in
         exit "${STUB_HANDOVER_RC:-0}" ;;
     esac
     exit 0 ;;
+  "exec --env-file")
+    # The update assessment (docs/adr/0256 amendment): its answer line.
+    case "$*" in
+      *assess_software_updates*)
+        printf '%s\n' "${STUB_ASSESSMENT:-}"
+        printf '%s\n' "$*" >> "${STUB_ASSESSMENT_ARGS:-/dev/null}"
+        exit 0 ;;
+    esac
+    exit 0 ;;
   "exec "*) exit "${STUB_PG_ISREADY:-0}" ;;
   "logs "*) printf '%s\n' "${STUB_LOG_LINES:-}"; exit 0 ;;
   "compose "*)
