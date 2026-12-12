@@ -127,6 +127,14 @@ NOT_MATTER_DATA = {
     # One nightly register run: counts and errors of the whole watch; the
     # documents on it are read through `visible_to` (ADR 0217 §8).
     "haldus:register_watch_run": "register watch run",
+    # AI abilised (docs/adr/0255): <helper> names one of the helpers' switches, not
+    # a record; the page is the technical administrator's (may_open_system, 404
+    # for everybody else; tests/test_ai_helpers_switches.py).
+    "haldus:ai_helpers_save": "AI helper switch",
+    "haldus:ai_helpers_run": "AI helper switch",
+    # A helper's proposal names its Teema; the page lists only sendable (never
+    # «Piiratud») Teemad and is the technical administrator's alone (ADR 0255 §4).
+    "haldus:ai_helpers_valdkond_decide": "AI helper proposal",
     # A new-topic candidate: a draft in a public register that is no Teema yet;
     # a Teema it names is shown only through `visible_to` (ADR 0218).
     "register_watch:candidate_decide": "new-topic candidate",
