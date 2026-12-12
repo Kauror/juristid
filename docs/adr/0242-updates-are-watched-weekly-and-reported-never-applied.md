@@ -92,3 +92,37 @@ green, so an upstream that stopped answering read as «nothing new».
 
 **Not done here.** No version bump. Moving to a newer 2.x is a separate reviewed pull request that replaces the
 file and its `tools/vendored.toml` entry together, with the browser and visual suites as the check.
+
+## Amendment, 12.12.2026: why the owner heard nothing, and what changes (daily, by name, held lines)
+
+**What went wrong.** The owner (12.12.2026): «I haven't heard back from any of the workers who tell me when to
+update, what to update.» The watch ran and the monitor read it, but:
+
+1. **A fix in the locked line was hidden.** Each package was compared with PyPI's newest release only. Django
+   5.2.20 (a security release of the 5.2 LTS, Dependabot #802 on 7.12) never appeared: the watch said «django
+   5.2.19 → 6.1.4, major», a move the owner had already decided against (stay on 5.2 LTS, 5.12.2026).
+2. **Plain updates were never a message.** They were one clause, «updates: 0 security, 3 available», inside the
+   weekly digest's single line, with no names. A notice of what to update never reached Telegram.
+3. **The Monday run came late.** GitHub started the 02:30 UTC schedule of 7.12 at 11:50 UTC, after the monitor's
+   Monday 05:00 digest had read the previous week's issue.
+
+**Decision.**
+
+* **Three candidates per package** (`candidates`): the newest release in the locked line (same major.minor,
+  reported as `patch`), the newest in the same major (`minor`) and the newest overall (`major`), each only when
+  newer. Yanked releases are not offered.
+* **Decisions are written down.** `tools/update_policy.toml` lists the lines the project stays on (today: Django
+  on 5.2 until 6.2, both LTS). A release between them is listed under «Held by decision» with the reason and is
+  not counted; a fix in the held line, and the next LTS, count as usual.
+* **Daily, 02:30 UTC.** A comment is still added only when the findings change, so the issue is no louder; the
+  monitor's «stopped» threshold becomes 3 days.
+* **The issue carries two machine lines**, both HTML comments that render as nothing: `update-watch-summary` (one
+  ASCII line of names and versions, at most 600 characters) and `update-watch-data` (the whole result as JSON,
+  with `>` escaped, including an `inventory` of everything checked, current or not). The title is unchanged.
+* **The monitor names what is new.** The daily tier sends one INFO `update_watch_new`, «the update watch of DATE:
+  N security, M updates: django 5.2.19->5.2.20; …», once per change of the findings' fingerprint (state file
+  `update-watch-announced`), through the same `notify` → Telegram channel. The weekly digest repeats the
+  summary while anything is waiting: that is the reminder.
+
+Still nothing updates itself. What leaves the runner and the host is unchanged: package and image names and
+versions, already public in this repository.

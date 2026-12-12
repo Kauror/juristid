@@ -28,7 +28,8 @@ working day. **INFO** — a digest; read it.
 | `appdata_backup` | daily | WARN | the last Unraid Appdata Backup run is flagged failed | the plugin's log; its retention cleanup did not run |
 | `evidence` | weekly | WARN | `check_evidence_integrity` found a problem | RECOVERY.md Scenario C |
 | `verify_newest` | weekly | WARN | the newest set fails level-2 verification | RECOVERY.md "Checking a backup" |
-| `updates` | daily | WARN | only when `MONITOR_UPDATE_WATCH_URL` is set (docs/adr/0242): the weekly update watch lists a security advisory, has not run for more than 8 days, or its issue could not be read | the GitHub issue labelled `update-watch` (the run's summary has the table); a bump is a reviewed pull request, an image only in a maintenance window. Nothing updates itself |
+| `updates` | daily | WARN | only when `MONITOR_UPDATE_WATCH_URL` is set (docs/adr/0242): the daily update watch lists a security advisory, has not run for more than 3 days, or its issue could not be read | the GitHub issue labelled `update-watch` (the run's summary has the table); a bump is a reviewed pull request, an image only in a maintenance window. Nothing updates itself |
+| `update_watch_new` | daily | INFO | only when `MONITOR_UPDATE_WATCH_URL` is set: the update watch's findings changed and something is available (docs/adr/0242, amendment 12.12.2026); names and versions only, from the issue's summary line | read it; decide which bumps to make (a reviewed pull request each). Sent once per change, repeated in the weekly digest while waiting |
 | `digest` | weekly | INFO | the week in one message: nights clean out of 7 and the others by date, the newest backup set's age, set count and sizes, free space, the checks still WARN/CRIT, the update watch's counts, the host's Unraid and Docker versions | read it; growth is the trend the 90 % cliff cannot show; a host version older than Unraid's own update notice is the owner's maintenance window |
 | `restarted` | fast | INFO | `mcp-tunnel` or `tunnel` was unhealthy for two checks in a row and the monitor restarted it (at most once in six hours each) | if it stays unhealthy, docs/mcp/OPERATIONS.md; the restart itself needs nothing |
 | `monitor` | any | CRIT | the monitor could not start: its environment file is missing or open, or a required setting is absent (at most once in six hours) | fix `config/monitor.env` (root, 600); until then no other alert is sent |
@@ -49,12 +50,13 @@ and a dead-man's-switch ping from the fast tier (`MONITOR_HEARTBEAT_URL`, a
 UUID and the host's address leave the host, nothing else). Both are owner
 decisions.
 
-Updates: `.github/workflows/update-watch.yml` checks every Monday 02:30 UTC
+Updates: `.github/workflows/update-watch.yml` checks every day at 02:30 UTC
 which Python packages, advisories and pinned images have moved (docs/adr/0242),
 and keeps the result in one open GitHub issue labelled `update-watch`. A known
 advisory makes that run red, so GitHub mails it the same morning; the issue
-gets a comment whenever the findings change. The host reads only the issue's
-title (`MONITOR_UPDATE_WATCH_URL`). The host's own Unraid and Docker Engine are
+gets a comment whenever the findings change. The host reads only that public
+issue (`MONITOR_UPDATE_WATCH_URL`): its title for the verdict, and its summary
+line for the `update_watch_new` message that names what is newly available. The host's own Unraid and Docker Engine are
 outside it: turn on Unraid's update notification (Settings → Notifications).
 Nothing here installs an update.
 
