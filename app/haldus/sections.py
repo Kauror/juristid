@@ -487,6 +487,7 @@ GROUPS: tuple[Group, ...] = (
                     "haldus:ai_helpers_run",
                     "haldus:ai_helpers_valdkond_decide",
                     "haldus:ai_helpers_koda_said_decide",
+                    "haldus:ai_helpers_survey_match_decide",
                 ),
             ),
             Item(

@@ -9,6 +9,7 @@ class Helper(models.TextChoices):
     VALDKOND = "VALDKOND", "Valdkonna ja menetlusliigi ettepanekud"
     KODA_SAID = "KODA_SAID", "Mida koda ütles"
     BILL_CHANGES = "BILL_CHANGES", "Mis eelnõus muutus"
+    SURVEY_MATCH = "SURVEY_MATCH", "Küsimustike sidumine kaasamisega"
 
 
 class ProposalStatus(models.TextChoices):

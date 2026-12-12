@@ -61,6 +61,18 @@ ABOUT: dict[str, dict[str, str]] = {
             "mitte juhised."
         ),
     },
+    Helper.SURVEY_MATCH: {
+        "does": (
+            "LimeSurveyst loetakse küsimustike numbrid, pealkirjad ja kuupäevad. Küsimustikule, "
+            "mida ükski kaasamine veel ei nimeta, pakub mudel samal ajal toimunud lingita "
+            "kaasamiste seast sobiva; kinnitades täidetakse selle «Küsimustiku link»."
+        ),
+        "sends": (
+            "Küsimustiku pealkiri ja kuupäevad ning lähedaste kaasamiste teema ja kaasamise "
+            "pealkirjad ja kuupäevad. Vastuseid ega vastajaid ei loeta. "
+            "Piiratud teemasid ei saadeta."
+        ),
+    },
 }
 
 
@@ -223,3 +235,28 @@ def decide_koda_said(request: HttpRequest, pk: Any) -> HttpResponse:
     except DomainError as refusal:
         messages.error(request, str(refusal))
     return _back(Helper.KODA_SAID)
+
+
+@require_http_methods(["POST"])
+def decide_survey_match(request: HttpRequest, pk: Any) -> HttpResponse:
+    """«Kinnita» (fills «Küsimustiku link») or «Jäta kõrvale» one survey match (ADR 0255 §3.4)."""
+    from app.ai_helpers import survey_match
+    from app.ai_helpers.models import SurveyMatch
+
+    _require(request, SECTION)
+    actor = _actor_user(request)
+    match = SurveyMatch.objects.filter(pk=pk).first()
+    if match is None:
+        raise Http404(NOT_HERE)
+    try:
+        if request.POST.get("otsus") == "kinnita":
+            survey_match.accept(match, actor=actor)
+            messages.success(request, f"Küsimustik {match.survey_id} seoti kaasamisega.")
+        elif request.POST.get("otsus") == "jata":
+            survey_match.dismiss(match, actor=actor)
+            messages.success(request, f"Küsimustiku {match.survey_id} ettepanek jäeti kõrvale.")
+        else:
+            raise DomainError("Tundmatu otsus.")
+    except DomainError as refusal:
+        messages.error(request, str(refusal))
+    return _back(Helper.SURVEY_MATCH)

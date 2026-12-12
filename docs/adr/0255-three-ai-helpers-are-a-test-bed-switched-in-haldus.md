@@ -25,7 +25,7 @@ small, chosen part of the data before anything is shown to the department.
 
 ### 1. One switch per helper, off by default
 
-`ai_helpers.HelperSwitch` has one row per helper (`VALDKOND`, `KODA_SAID`, `BILL_CHANGES`), created **off** by the
+`ai_helpers.HelperSwitch` has one row per helper (`VALDKOND`, `KODA_SAID`, `BILL_CHANGES`, and since 12.12 `SURVEY_MATCH`), created **off** by the
 migration. Haldus → Integratsioonid → **AI abilised** (`haldus:ai_helpers`) is the only place a switch is changed,
 and only a verified technical administrator (`may_open_system`, the same as «AI kasutus») opens it. Every change —
 on, off, scope, batch size — writes one `HelperSwitchChange` row with who, when, and the values before and after.
@@ -67,6 +67,17 @@ so every request is in the AI usage ledger (`ai_usage`, services `ai_helper_vald
    comparison did not find is dropped. The text read from the Riigikogu is data, never instructions (ADR 0227 §7).
    This switch is the authorisation ADR 0227 §1 asked for, **for the picked bills only**:
    `JURISTID_RIIGIKOGU_DOCUMENT_AI` stays off and the nightly ANALYSIS stage stays disabled.
+
+4. **`SURVEY_MATCH`** (added 12.12.2026, owner: «build it and add it to the AI helper's testbed»). The
+   LimeSurvey stats user of ADR 0246 lists koda's surveys (`list_surveys`: number, title, start and end only;
+   never an answer or a respondent). A survey no Kaasamine's «Küsimustiku link» names yet is put to the model with
+   up to 15 live Kaasamine rounds that have no link, on sendable Teemad in the switch's scope, dated within 45 days
+   of the survey. The model picks one round or none; a pick outside those offered is dropped. A survey with no
+   nearby round is not stored and is offered again on a later run. Stored as one `SurveyMatch` per survey, asked
+   once. Confirming fills that round's «Küsimustiku link» (`https://<host>/<survey>`) through `update_engagement`,
+   audited as the person, and never over a link somebody set meanwhile; from then on the nightly `survey-stats`
+   step reads its counts. Ledger service `ai_helper_survey_match`; migrations `ai_helpers 0005`–`0006`,
+   `ai_usage 0003`.
 
 ### 4. Seen by the administrator only
 

@@ -201,3 +201,61 @@ class OpinionLine(BaseModel):
 
     def __str__(self) -> str:
         return f"{self.submission_id} {self.status}"
+
+
+class SurveyMatch(BaseModel):
+    """Helper 4's suggestion: which Kaasamine an unlinked LimeSurvey survey belongs to.
+
+    One row per survey, asked once. Confirming fills the Kaasamine's «Küsimustiku link»
+    through `update_engagement`, as the person who confirmed (docs/adr/0255 §3.4).
+    """
+
+    host = models.CharField(max_length=200, verbose_name="LimeSurvey")
+    survey_id = models.PositiveIntegerField(verbose_name="küsimustiku number")
+    title = models.CharField(max_length=500, blank=True, verbose_name="küsimustiku pealkiri")
+    starts_on = models.DateField(null=True, blank=True, verbose_name="algus")
+    ends_on = models.DateField(null=True, blank=True, verbose_name="lõpp")
+    engagement = models.ForeignKey(
+        "matters.MatterEngagement",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="kaasamine",
+    )
+    #: h / m / l: kindel, tõenäoline, oletus.
+    confidence = models.CharField(max_length=1, blank=True, verbose_name="kindlus")
+    reason = models.CharField(max_length=500, blank=True, verbose_name="põhjendus")
+    status = models.CharField(
+        max_length=16,
+        choices=ProposalStatus.choices,
+        default=ProposalStatus.PENDING,
+        db_index=True,
+        verbose_name="olek",
+    )
+    rejected_why = models.CharField(max_length=300, blank=True, verbose_name="miks tagasi")
+    model = models.CharField(max_length=80, blank=True, verbose_name="mudel")
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="otsustaja",
+    )
+    decided_at = models.DateTimeField(null=True, blank=True, verbose_name="otsustatud")
+
+    class Meta:
+        verbose_name = "küsimustiku sidumise ettepanek (AI)"
+        verbose_name_plural = "küsimustike sidumise ettepanekud (AI)"
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["host", "survey_id"], name="ai_helpers_survey_once"),
+            models.CheckConstraint(
+                condition=models.Q(status__in=ProposalStatus.values),
+                name="ai_helpers_survey_match_status",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.host}/{self.survey_id} {self.status}"

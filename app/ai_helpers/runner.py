@@ -82,7 +82,7 @@ def _load() -> None:
     """Import the helpers' modules so their runners are registered."""
     import importlib
 
-    for name in ("valdkond", "koda_said", "bill_changes"):
+    for name in ("valdkond", "koda_said", "bill_changes", "survey_match"):
         try:
             importlib.import_module(f"app.ai_helpers.{name}")
         except ModuleNotFoundError as error:

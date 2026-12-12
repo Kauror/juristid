@@ -56,6 +56,11 @@ urlpatterns = [
         ai_helpers_views.decide_koda_said,
         name="ai_helpers_koda_said_decide",
     ),
+    path(
+        "ai-abilised/kusimustik/<uuid:pk>/",
+        ai_helpers_views.decide_survey_match,
+        name="ai_helpers_survey_match_decide",
+    ),
     path("ai-abilised/<str:helper>/", ai_helpers_views.save, name="ai_helpers_save"),
     path("ai-abilised/<str:helper>/kaivita/", ai_helpers_views.run_now, name="ai_helpers_run"),
     # -- MCP päringud: the AI clients' tool calls (docs/adr/0252) --
