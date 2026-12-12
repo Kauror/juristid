@@ -522,6 +522,13 @@ GROUPS: tuple[Group, ...] = (
                 "Versioon, otsinguindeksi värskus ning failitöötluse vead kokkuvõttes.",
             ),
             Item(
+                "tarkvara",
+                "Tarkvara versioonid",
+                "haldus:software",
+                may_open_system,
+                "Iga komponendi versioon, uusim väljalase, turvateated ja ootel uuendused.",
+            ),
+            Item(
                 "arendus",
                 "Arendusseis",
                 "core:development_status",

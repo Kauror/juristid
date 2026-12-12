@@ -344,6 +344,7 @@ Every record not `Accepted` or `Superseded` on 10.12.2026, with the evidence:
 | ADR [0252](0252-mcp-call-log.md) | Proposed | #823 | yes | — |
 | ADR [0253](0253-read-only-mcp-endpoint-without-sign-in.md) | Proposed | #824 | yes | `MCP_ANON_ENABLED` |
 | ADR [0254](0254-menetlusliik-asked-on-uus-teema-and-muuda-teemat.md) | Accepted | #871 | no | — |
+| ADR [0256](0256-every-component-and-its-updates-are-shown-in-haldus.md) | Proposed | — | yes | — (the host monitor hands the update watch over) |
 
 Owner decisions this register asks for, none taken here: accept (or not) each `Proposed` record that is in
 production; and for the five records with no status line, add one when the record is next amended.
@@ -351,6 +352,8 @@ production; and for the five records with no status line, add one when the recor
 **Numbers with no record on this branch.** `tests/test_architecture_decisions.py`
 requires every gap in the numbering to be named here:
 
+- 0255 — reserved for «AI helpers test bed», PR 877 (not yet merged). The record lands with that PR,
+  which then removes this line.
 - 0246 — reserved for «LimeSurvey», PR 813 (not yet merged; waiting on the owner). The record lands
   with that PR, which then removes this line.
 - 0157 — reserved for «Lovable data is mirrored for comparison, never canonical».
@@ -522,3 +525,4 @@ Naming: `NNNN-short-decision-title.md`.
 | [0252](0252-mcp-call-log.md) | Every MCP tool call is logged (`McpToolCall`, migration `mcp_writes 0003`) through the write gateway's insert-only grant and shown under Haldus «MCP päringud»; arguments clipped, no answers stored, reader role withheld, 90-day retention purged by `web`. |
 | [0253](0253-read-only-mcp-endpoint-without-sign-in.md) | A read-only MCP endpoint without sign-in for the workspace-only ChatGPT app (`MCP_ANON_ENABLED`, secret path, read tools only, one READER account, source-address list, rate limits, logged as anonymous). |
 | [0254](0254-menetlusliik-asked-on-uus-teema-and-muuda-teemat.md) | `Menetlusliik` is asked again on `Uus teema` and `Muuda teemat` (owner 2026-12-11; one optional radio row; `Õigusakt` «Koja ettepanek või pöördumine» still makes `Koja algatus`; no migration) | Accepted; supersedes 0090 §4 and 0097 §3 on `Menetlusliik` only |
+| [0256](0256-every-component-and-its-updates-are-shown-in-haldus.md) | Every component and its updates are shown in Haldus → Tarkvara versioonid (the host monitor hands the daily update watch to `record_update_watch`; the app fetches nothing; running vs pinned vs newest, advisories, held lines; an overview line reminds; migration software_updates 0001) | Proposed |

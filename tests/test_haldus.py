@@ -56,6 +56,7 @@ def test_the_registry_is_the_contracted_one():
         "registrid",
         "kasutajad",
         "susteem",
+        "tarkvara",
         "arendus",
         "halduri_seanss",
         "uuendused",

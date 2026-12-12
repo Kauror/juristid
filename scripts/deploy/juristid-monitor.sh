@@ -811,6 +811,7 @@ check_updates() {
   [ -n "$MONITOR_UPDATE_WATCH_URL" ] || return 0
   local reading security updates day now age
   update_watch_fetch
+  hand_over_update_watch
   reading="$(update_watch_reading)"
   if [ -z "$reading" ]; then
     update_watch_done
@@ -828,6 +829,22 @@ check_updates() {
     report updates WARN "the update watch last ran $day (${age} days ago); its daily workflow has stopped. GitHub Actions → Update watch."
   else
     report updates ok "update watch $day: no advisory, $updates updates available."
+  fi
+}
+
+#: Haldus → Tarkvara versioonid (docs/adr/0256) shows what the monitor read: the
+#: fetched issue (empty when GitHub did not answer) goes to the web container on
+#: standard input, with the host's versions. The application fetches nothing
+#: itself. A hand-over that fails is noted here and shows on that page as an old
+#: reading; it is not an alert of its own.
+hand_over_update_watch() {
+  [ "$DRY_RUN" = 1 ] && { note "DRY-RUN hand the update watch to $(container_name web)"; return 0; }
+  local unraid docker_version
+  unraid="$(sed -nE 's/^version="?([^"]*)"?$/\1/p' /etc/unraid-version 2>/dev/null || true)"
+  docker_version="$(docker version --format '{{.Server.Version}}' 2>/dev/null || true)"
+  if ! timeout 60 docker exec -i "$(container_name web)" python manage.py record_update_watch \
+      --unraid "${unraid:-}" --docker "${docker_version:-}" <"$UPDATE_WATCH_BODY" >/dev/null 2>&1; then
+    note "WARNING: the update watch could not be handed to $(container_name web)"
   fi
 }
 

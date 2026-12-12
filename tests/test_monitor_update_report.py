@@ -207,3 +207,50 @@ def test_a_dry_run_announces_without_remembering(watched: dict) -> None:
     result = _run(watched, "--tier", "daily", "--dry-run", **overrides)
     assert "DRY-RUN notify [INFO] update_watch_new" in result.stdout
     assert not (watched["state"] / "update-watch-announced").exists()
+
+
+# -- the hand-over to Haldus → Tarkvara versioonid (docs/adr/0256) -------------
+
+
+def test_the_issue_is_handed_to_the_web_container(watched: dict, tmp_path: Path) -> None:
+    body_file, args_file = tmp_path / "handover-body", tmp_path / "handover-args"
+    title = "Update watch: 0 security, 3 updates (2026-12-07)"
+    overrides = {
+        "JURISTID_MONITOR_NOW": str(int(NOW.timestamp())),
+        "STUB_CURL_BODY": _issue_list(title, _body("ab12", SUMMARY)),
+        "STUB_HANDOVER_BODY": str(body_file),
+        "STUB_HANDOVER_ARGS": str(args_file),
+    }
+    assert _run(watched, "--tier", "daily", **overrides).returncode == 0
+    assert json.loads(body_file.read_text(encoding="utf-8"))[0]["title"] == title
+    (args,) = args_file.read_text(encoding="utf-8").splitlines()
+    assert "exec -i juristid-main-web python manage.py record_update_watch" in args
+    assert "--unraid" in args and "--docker" in args
+
+
+def test_an_unanswered_watch_is_handed_over_empty(watched: dict, tmp_path: Path) -> None:
+    body_file = tmp_path / "handover-body"
+    _run(
+        watched,
+        "--tier",
+        "daily",
+        JURISTID_MONITOR_NOW=str(int(NOW.timestamp())),
+        STUB_HTTP_CODE="000",
+        STUB_HANDOVER_BODY=str(body_file),
+    )
+    assert body_file.read_bytes() == b""
+
+
+def test_a_failed_hand_over_is_noted_not_alerted(watched: dict) -> None:
+    result = _daily(watched, "Update watch: 0 security, 0 updates (2026-12-07)")
+    assert "could not be handed" not in result.stdout
+    result = _run(
+        watched,
+        "--tier",
+        "daily",
+        JURISTID_MONITOR_NOW=str(int(NOW.timestamp())),
+        STUB_CURL_BODY=_issue_list("Update watch: 0 security, 0 updates (2026-12-07)"),
+        STUB_HANDOVER_RC="1",
+    )
+    assert "WARNING: the update watch could not be handed to juristid-main-web" in result.stdout
+    assert not [line for line in _sent(watched) if "handed" in line or "update_watch" in line]

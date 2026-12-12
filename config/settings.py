@@ -81,6 +81,7 @@ LOCAL_APPS = [
     "app.mcp_server",
     "app.mcp_writes",
     "app.notifications",
+    "app.software_updates",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + LOCAL_APPS
