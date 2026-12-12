@@ -1996,6 +1996,10 @@ CLASSIFIED_ELSEWHERE: dict[str, str] = {
     "haldus:onenote_holds": (
         "I: one held OneNote item's audited decision, may_open_system, visible only"
     ),
+    # docs/adr/0256 amendment: the Claude assessment switch and a fresh-run
+    # request; settings only, no business content (tests/test_software_assessment.py).
+    "haldus:software_assessment": "I: the update-assessment switch, may_open_system",
+    "haldus:software_assessment_request": "I: records an assessment request for the host",
 }
 
 

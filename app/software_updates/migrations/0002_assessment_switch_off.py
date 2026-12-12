@@ -6,13 +6,6 @@ from django.conf import settings
 from django.db import migrations, models
 
 
-def switch_off(apps, schema_editor):
-    # The one switch, created off (docs/adr/0256 amendment).
-    apps.get_model("software_updates", "AssessmentSetting").objects.get_or_create(
-        pk=1, defaults={"enabled": False}
-    )
-
-
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -52,5 +45,4 @@ class Migration(migrations.Migration):
                 'verbose_name': 'uuenduste hinnangu lüliti',
             },
         ),
-        migrations.RunPython(switch_off, migrations.RunPython.noop),
     ]

@@ -15,7 +15,7 @@ from django.utils import timezone
 
 from app.ai_usage.models import AiOperation
 from app.software_updates import assess, reading
-from app.software_updates.models import Assessment, AssessmentSetting
+from app.software_updates.models import Assessment
 from tests.admin_session import apply_admin_gate, full_admin, technical_admin, verified
 from tests.test_software_updates import DATA, _issue
 
@@ -70,7 +70,7 @@ def _reading(fingerprint: str = "ab12"):
 
 @pytest.mark.django_db
 def test_it_starts_off_and_an_off_switch_sends_nothing() -> None:
-    assert AssessmentSetting.objects.get(pk=1).enabled is False
+    assert assess.setting().enabled is False
     _reading()
     client = FakeClient()
     assert assess.run(client=client).state == "off"
@@ -100,7 +100,7 @@ def test_a_request_asks_again_for_an_unchanged_reading() -> None:
     assess.run(client=client)
     assess.request_new(None)
     assert assess.run(client=client).state == "done"
-    assert AssessmentSetting.objects.get(pk=1).requested_at is None
+    assert assess.setting().requested_at is None
     assert len(client.sent) == 2
 
 
@@ -166,11 +166,11 @@ def _gate(settings):
 def test_only_a_verified_technical_administrator_switches_it(client, _gate):
     url = reverse("haldus:software_assessment")
     assert client.post(url, {"sees": "1"}).status_code in (302, 403, 404)
-    assert AssessmentSetting.objects.get(pk=1).enabled is False
+    assert assess.setting().enabled is False
     admin, secret = full_admin()
     verified(client, admin, secret)
     client.post(url, {"sees": "1"})
-    assert AssessmentSetting.objects.get(pk=1).enabled is False
+    assert assess.setting().enabled is False
 
 
 @pytest.mark.django_db
@@ -181,10 +181,10 @@ def test_the_page_switches_requests_and_shows_the_advice(client, _gate):
     page = client.get(reverse("haldus:software")).content.decode()
     assert "Claude'i hinnang" in page and "Lülita sisse" in page
     client.post(reverse("haldus:software_assessment"), {"sees": "1"})
-    switch = AssessmentSetting.objects.get(pk=1)
+    switch = assess.setting()
     assert switch.enabled and switch.changed_by == tech
     client.post(reverse("haldus:software_assessment_request"))
-    assert AssessmentSetting.objects.get(pk=1).requested_at is not None
+    assert assess.setting().requested_at is not None
     stored = _reading()
     stored.read_at = timezone.now()
     stored.save()
