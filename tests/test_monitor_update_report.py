@@ -254,3 +254,42 @@ def test_a_failed_hand_over_is_noted_not_alerted(watched: dict) -> None:
     )
     assert "WARNING: the update watch could not be handed to juristid-main-web" in result.stdout
     assert not [line for line in _sent(watched) if "handed" in line or "update_watch" in line]
+
+
+# -- the optional model assessment (docs/adr/0256 amendment) --------------------
+
+
+def _assess(mon: dict, line: str, tmp_path: Path, env_file: bool = True) -> list[str]:
+    if env_file:
+        with mon["env_file"].open("a", encoding="utf-8", newline="\n") as env:
+            env.write(f"MONITOR_AI_ENV_FILE={tmp_path / 'register-watch.env'}\n")
+    _run(
+        mon,
+        "--tier",
+        "daily",
+        JURISTID_MONITOR_NOW=str(int(NOW.timestamp())),
+        STUB_CURL_BODY=_issue_list("Update watch: 0 security, 3 updates (2026-12-07)"),
+        STUB_ASSESSMENT=line,
+        STUB_ASSESSMENT_ARGS=str(tmp_path / "assess-args"),
+    )
+    return [entry for entry in _sent(mon) if " update_assessment | " in entry]
+
+
+def test_a_new_assessment_is_sent(watched: dict, tmp_path: Path) -> None:
+    (line,) = _assess(watched, "ASSESSMENT: done: now: django; next release: pypdf", tmp_path)
+    assert line.startswith("normal | INFO update_assessment | ")
+    assert "now: django; next release: pypdf. Advice only;" in line
+    args = (tmp_path / "assess-args").read_text(encoding="utf-8")
+    assert f"--env-file {tmp_path / 'register-watch.env'}" in args
+
+
+@pytest.mark.parametrize(
+    "answer", ["ASSESSMENT: off: switched off", "ASSESSMENT: nothing: nothing new", ""]
+)
+def test_no_assessment_no_message(watched: dict, tmp_path: Path, answer: str) -> None:
+    assert _assess(watched, answer, tmp_path) == []
+
+
+def test_without_the_env_file_the_model_is_never_asked(watched: dict, tmp_path: Path) -> None:
+    assert _assess(watched, "ASSESSMENT: done: now: x", tmp_path, env_file=False) == []
+    assert not (tmp_path / "assess-args").exists()
