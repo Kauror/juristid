@@ -31,6 +31,9 @@ release lock before every step, 20 for the Lovable runner's lock):
 * ``documents``: 2 h 30 — its own lane too: the files added since the last night are read
   into search (`manage.py nightly_read_documents`; at most 400 a night, ≈ 1–2 s each;
   32 min allowed).
+* ``survey-stats``: 3 h — the same lane, after the ECB rate (ADR 0246 amendment): its
+  own lock wait (20 min) and the LimeSurvey response counts (≤ 200 surveys, one call
+  a second; 20 min allowed).
 
 Each in-container step also has a hard **execution budget** (`EXECUTION_BUDGET`,
 ADR 0231), enforced inside the container by `app.core.nightly_bounded`: register
@@ -78,6 +81,7 @@ FINISH_BY: dict[str, dt.timedelta] = {
     "ecb-fx": dt.timedelta(hours=2),
     "maintenance": dt.timedelta(hours=2),
     "documents": dt.timedelta(hours=2, minutes=30),
+    "survey-stats": dt.timedelta(hours=3),
 }
 #: Each in-container step's hard execution budget (the cycle script's `step_budget`,
 #: ADR 0231), and the soft deadline's lead: every external call stops `GRACE`
@@ -90,6 +94,7 @@ EXECUTION_BUDGET: dict[str, dt.timedelta] = {
     "ecb-fx": dt.timedelta(minutes=8),
     "maintenance": dt.timedelta(minutes=8),
     "documents": dt.timedelta(minutes=30),
+    "survey-stats": dt.timedelta(minutes=18),
 }
 GRACE = dt.timedelta(minutes=5)
 #: SIGTERM → SIGKILL (30 s) and the SIGKILLed group's time to vanish (60 s).
@@ -104,6 +109,7 @@ STEP_ALLOWANCE: dict[str, dt.timedelta] = {
     "ecb-fx": dt.timedelta(minutes=10),
     "maintenance": dt.timedelta(minutes=10),
     "documents": dt.timedelta(minutes=32),
+    "survey-stats": dt.timedelta(minutes=20),
 }
 
 #: The whole cycle: a cycle started longer ago than this and not completed was

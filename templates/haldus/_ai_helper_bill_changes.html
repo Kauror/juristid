@@ -1,0 +1,29 @@
+{% comment %}
+  Helper 3's comparisons (docs/adr/0255 §3.3, ADR 0227 §4 and §8): which provisions changed between the
+  bill's two newest texts (found without a model) and the model's explanation of each, labelled as such.
+{% endcomment %}
+{% if not panel.bills %}
+<p class="statpanel__empty">Eelnõusid pole valitud.</p>
+{% endif %}
+{% for row in panel.bills %}{% with bill=row.bill a=row.analysis %}
+<h3 class="acctsection__title">{{ bill.mark }} {{ bill.type_code }} {{ bill.title }}{% if bill.url %} · <a href="{{ bill.url }}" rel="noopener" target="_blank">Riigikogus</a>{% endif %}</h3>
+{% if not a %}
+<p class="regwatch__meta">Veel võrdlemata.</p>
+{% elif a.status == "DONE" %}
+<p class="regwatch__meta">{{ a.result.from_label|default:"varasem tekst" }} → {{ a.result.to_label|default:"uuem tekst" }} · mudeli lugemine, mitte õiguslik järeldus{% if a.mocked %} · Näidis: mudeli vastus on simuleeritud{% endif %}{% if not a.result.reliable %} · {{ a.result.note }}{% endif %}</p>
+{% if a.result.changes %}
+<div class="accttable"><table class="data-table" aria-label="{{ bill.mark }} {{ bill.type_code }}: muudatused">
+  <thead><tr><th scope="col">Säte</th><th scope="col">Muutus</th><th scope="col">Mida see tähendab</th></tr></thead>
+  <tbody>{% for c in a.result.changes %}<tr>
+    <td>{{ c.provision }}</td>
+    <td>{% if c.kind == "added" %}lisatud{% elif c.kind == "removed" %}välja jäetud{% elif c.kind == "moved" %}ümber nummerdatud{% else %}muudetud{% endif %}</td>
+    <td>{{ c.explanation|default:"—" }}{% if c.relevance %} <span class="classify__meta">{{ c.relevance }}</span>{% endif %}{% if c.uncertain %} <span class="classify__meta">(ebakindel)</span>{% endif %}</td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+{% else %}
+<p class="regwatch__meta">Sisulisi muudatusi ei leitud.</p>
+{% endif %}
+{% else %}
+<p class="regwatch__meta">{{ a.get_status_display }}{% if a.error %}: {{ a.error }}{% endif %} (katseid {{ a.attempts }})</p>
+{% endif %}
+{% endwith %}{% endfor %}

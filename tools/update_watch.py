@@ -68,6 +68,12 @@ TIMEOUT = 20
 USER_AGENT = "juristid-update-watch"
 LABEL = "update-watch"
 VENDORED = Path("tools") / "vendored.toml"
+POLICY = Path("tools") / "update_policy.toml"
+#: One line the host monitor sends when the findings change, and the whole result for
+#: Haldus → Uuendused, both inside HTML comments of the issue body.
+SUMMARY_RE = re.compile(r"<!-- update-watch-summary: (.*?) -->")
+DATA_RE = re.compile(r"<!-- update-watch-data: (\{.*?\}) -->", re.S)
+SUMMARY_LIMIT = 600
 TITLE_RE = re.compile(r"^Update watch: (\d+) security, (\d+) updates? \((\d{4}-\d{2}-\d{2})\)$")
 FINGERPRINT_RE = re.compile(r"<!-- update-watch-fingerprint: ([0-9a-f]*) -->")
 IMAGE_RE = re.compile(
@@ -195,11 +201,60 @@ def version_key(version: str) -> tuple[int, ...] | None:
 
 
 def classify(current: str, newest: str) -> str | None:
-    """'major', 'minor' (minor or patch) or None when nothing newer is a plain release."""
+    """'major', 'minor', 'patch' (same major.minor line), or None when nothing newer is a
+    plain release."""
     have, want = version_key(current), version_key(newest)
     if want is None or have is None or want <= have:
         return None
-    return "major" if want[0] != have[0] else "minor"
+    if want[0] != have[0]:
+        return "major"
+    return "patch" if len(have) > 2 and want[:2] == have[:2] else "minor"
+
+
+def candidates(current: str, releases: Iterable[str]) -> list[str]:
+    """The releases worth naming against `current`: the newest in its own line (same
+    major.minor: how a security fix to a long-term line arrives), the newest in its major,
+    and the newest overall; newer than `current`, plain releases only, without repeats.
+
+    Comparing against the newest overall alone hid Django 5.2.20 behind 6.1.4 (7.12.2026)."""
+    have = version_key(current)
+    stable = [(key, r) for r in releases if (key := version_key(r)) is not None]
+    if have is None or not stable:
+        return []
+    picks = [
+        max((s for s in stable if s[0][:2] == have[:2]), default=None),
+        max((s for s in stable if s[0][:1] == have[:1]), default=None),
+        max(stable),
+    ]
+    return list(dict.fromkeys(r for pick in picks if pick and pick[0] > have for _, r in [pick]))
+
+
+@dataclass(frozen=True)
+class Hold:
+    """A decision to stay on a line (tools/update_policy.toml): releases above `stay_on` and
+    below `next` are listed as held, not as updates; `next` and above count again."""
+
+    package: str
+    stay_on: str
+    next: str
+    reason: str
+
+    def holds(self, version: str) -> bool:
+        key, line, until = version_key(version), version_key(self.stay_on), version_key(self.next)
+        if key is None or line is None or until is None:
+            return False
+        return key[: len(line)] > line and key < until
+
+
+def update_holds(root: Path) -> dict[str, Hold]:
+    policy = root / POLICY
+    if not policy.is_file():
+        return {}
+    entries = tomllib.loads(policy.read_text(encoding="utf-8")).get("hold", [])
+    return {
+        normalise(e["package"]): Hold(normalise(e["package"]), e["stay_on"], e["next"], e["reason"])
+        for e in entries
+    }
 
 
 def newest_version_tag(current: str, tags: Iterable[str]) -> str | None:
@@ -231,6 +286,26 @@ class Findings:
     images: list[dict] = field(default_factory=list)  # image, kind, detail, where
     vendored: list[dict] = field(default_factory=list)  # name, path, current, newest, kind
     errors: list[str] = field(default_factory=list)
+    #: Releases a decision keeps out (tools/update_policy.toml): named, not counted.
+    held: list[dict] = field(default_factory=list)  # package, current, newest, reason
+    #: Everything that was looked at, current or not (Haldus → Uuendused lists it all):
+    #: kind (python, image, vendored), name, current, newest (or ""), status.
+    inventory: list[dict] = field(default_factory=list)
+
+    def summary(self) -> str:
+        """One line for the host monitor's message: names and versions only."""
+        parts = [f"SECURITY {a['package']} {a['version']} {a['id']}" for a in self.advisories]
+        parts += [f"{p['package']} {p['current']}->{p['newest']}" for p in self.packages]
+        parts += [f"image {i['image']} {i['kind']}" for i in self.images]
+        parts += [f"{v['name']} {v['current']}->{v['newest']}" for v in self.vendored]
+        line = "; ".join(parts) or "nothing to update"
+        line = re.sub(r"[^\x20-\x7e]|-->", "", line)
+        return line if len(line) <= SUMMARY_LIMIT else line[: SUMMARY_LIMIT - 3] + "..."
+
+    def data(self, today: dt.date) -> str:
+        """The result as JSON for an HTML comment: `>` escaped, so it cannot end the comment."""
+        document = {"date": today.isoformat(), "fingerprint": self.fingerprint(), **self.__dict__}
+        return json.dumps(document, sort_keys=True, separators=(",", ":")).replace(">", "\\u003e")
 
     @property
     def update_count(self) -> int:
@@ -271,27 +346,53 @@ def advisories_from_audit(report: dict) -> list[dict]:
 def check_packages(
     direct: set[str],
     locked: dict[str, str],
-    newest_of: Callable[[str], str | None],
+    releases_of: Callable[[str], list[str]],
     findings: Findings,
+    holds: dict[str, Hold] | None = None,
 ) -> None:
+    """Each direct dependency against its releases: the newest in its line, in its major
+    and overall (`candidates`). A release a decision holds back is listed as held."""
+    holds = holds or {}
     for name in sorted(direct):
         current = locked.get(name)
         if current is None:
             continue
         try:
-            newest = newest_of(name)
+            releases = releases_of(name)
         except (OSError, ValueError, KeyError) as error:
             findings.errors.append(f"PyPI lookup for {name} failed: {_why(error)}")
+            findings.inventory.append(_entry("python", name, current, "", "unknown"))
             continue
-        kind = classify(current, newest or "")
-        if kind and newest:
-            findings.packages.append(
-                {"package": name, "current": current, "newest": newest, "kind": kind}
-            )
+        status, newest_listed = "current", ""
+        for candidate in candidates(current, releases):
+            kind = classify(current, candidate)
+            hold = holds.get(name)
+            if hold and hold.holds(candidate):
+                findings.held.append(
+                    {
+                        "package": name,
+                        "current": current,
+                        "newest": candidate,
+                        "reason": hold.reason,
+                    }
+                )
+                status = status if status == "update" else "held"
+            else:
+                findings.packages.append(
+                    {"package": name, "current": current, "newest": candidate, "kind": kind}
+                )
+                status = "update"
+            newest_listed = candidate
+        findings.inventory.append(_entry("python", name, current, newest_listed, status))
+
+
+def _entry(kind: str, name: str, current: str, newest: str, status: str) -> dict:
+    return {"kind": kind, "name": name, "current": current, "newest": newest, "status": status}
 
 
 def check_images(pins: list[Pin], registry: Registry, findings: Findings) -> None:
     for pin in pins:
+        before = len(findings.images)
         try:
             digest = registry.digest(pin)
             if digest and digest != pin.digest:
@@ -303,6 +404,7 @@ def check_images(pins: list[Pin], registry: Registry, findings: Findings) -> Non
                         "where": ", ".join(pin.where),
                     }
                 )
+            newer = None
             if VERSION_TAG_RE.match(pin.tag):
                 newer = newest_version_tag(pin.tag, registry.tags(pin))
                 if newer:
@@ -316,6 +418,18 @@ def check_images(pins: list[Pin], registry: Registry, findings: Findings) -> Non
                     )
         except (OSError, ValueError, KeyError) as error:
             findings.errors.append(f"registry lookup for {pin.reference} failed: {_why(error)}")
+            findings.inventory.append(_entry("image", pin.reference, pin.tag, "", "unknown"))
+            continue
+        changed = len(findings.images) > before
+        findings.inventory.append(
+            _entry(
+                "image",
+                pin.reference,
+                pin.tag,
+                newer or ("rebuilt" if changed else ""),
+                "update" if changed else "current",
+            )
+        )
 
 
 def check_vendored(
@@ -330,6 +444,7 @@ def check_vendored(
             digest = hashlib.sha256((root / item.path).read_bytes()).hexdigest()
         except OSError as error:
             findings.errors.append(f"vendored {item.name} unreadable: {_why(error)}")
+            findings.inventory.append(_entry("vendored", item.name, item.version, "", "unknown"))
             continue
         if digest != item.sha256:
             findings.errors.append(
@@ -340,11 +455,13 @@ def check_vendored(
             releases = releases_of(item.npm_package)
         except (OSError, ValueError, KeyError) as error:
             findings.errors.append(f"npm lookup for {item.npm_package} failed: {_why(error)}")
+            findings.inventory.append(_entry("vendored", item.name, item.version, "", "unknown"))
             continue
         current = version_key(item.version)
         stable = [r for r in releases if VERSION_TAG_RE.match(r) and version_key(r)]
         if current is None or not stable:
             findings.errors.append(f"npm lookup for {item.npm_package} gave no usable release")
+            findings.inventory.append(_entry("vendored", item.name, item.version, "", "unknown"))
             continue
         newest = max(stable, key=lambda r: version_key(r) or ())
         same_line = max(
@@ -352,9 +469,11 @@ def check_vendored(
             key=lambda r: version_key(r) or (),
             default=item.version,
         )
+        listed = ""
         for candidate in dict.fromkeys([same_line, newest]):
             kind = classify(item.version, candidate)
             if kind:
+                listed = candidate
                 findings.vendored.append(
                     {
                         "name": item.name,
@@ -364,6 +483,9 @@ def check_vendored(
                         "kind": kind,
                     }
                 )
+        findings.inventory.append(
+            _entry("vendored", item.name, item.version, listed, "update" if listed else "current")
+        )
 
 
 def _why(error: Exception) -> str:
@@ -379,10 +501,16 @@ def _open(request: urllib.request.Request) -> Any:
     return urllib.request.urlopen(request, timeout=TIMEOUT)  # noqa: S310 - fixed https endpoints
 
 
-def pypi_newest(name: str) -> str | None:
+def pypi_releases(name: str) -> list[str]:
+    """A package's releases on PyPI that still have a file not yanked."""
     request = urllib.request.Request(f"https://pypi.org/pypi/{urllib.parse.quote(name)}/json")
     with _open(request) as response:
-        return json.load(response)["info"]["version"]
+        releases = json.load(response)["releases"]
+    return [
+        version
+        for version, files in releases.items()
+        if files and not all(item.get("yanked") for item in files)
+    ]
 
 
 def npm_releases(name: str) -> list[str]:
@@ -500,6 +628,13 @@ def render(findings: Findings, today: dt.date) -> str:
         ]
     else:
         lines += ["", "Every vendored file is its package's newest release."]
+    if findings.held:
+        lines += ["", "## Held by decision (tools/update_policy.toml)", ""]
+        lines += ["| Package | Locked | Released | Why not |", "| --- | --- | --- | --- |"]
+        lines += [
+            f"| {h['package']} | {h['current']} | {h['newest']} | {h['reason']} |"
+            for h in findings.held
+        ]
     if findings.errors:
         lines += ["", "## Could not check", ""]
         lines += [f"- {error}" for error in findings.errors]
@@ -510,6 +645,8 @@ def render(findings: Findings, today: dt.date) -> str:
         "versions; Unraid's own update notification says when a new one exists).",
         "",
         f"<!-- update-watch-fingerprint: {findings.fingerprint()} -->",
+        f"<!-- update-watch-summary: {findings.summary()} -->",
+        f"<!-- update-watch-data: {findings.data(today)} -->",
     ]
     return "\n".join(lines) + "\n"
 
@@ -562,7 +699,7 @@ def publish(github: GitHub, findings: Findings, report: str, today: dt.date) -> 
 def collect(
     root: Path,
     audits: list[Path],
-    newest_of: Callable[[str], str | None] = pypi_newest,
+    pypi_releases_of: Callable[[str], list[str]] = pypi_releases,
     registry: Registry | None = None,
     releases_of: Callable[[str], list[str]] = npm_releases,
 ) -> Findings:
@@ -578,9 +715,19 @@ def collect(
     findings.advisories = [unique[key] for key in sorted(unique)]
     pyproject = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
     lock = tomllib.loads((root / "uv.lock").read_text(encoding="utf-8"))
-    check_packages(direct_dependencies(pyproject), locked_versions(lock), newest_of, findings)
+    check_packages(
+        direct_dependencies(pyproject),
+        locked_versions(lock),
+        pypi_releases_of,
+        findings,
+        update_holds(root),
+    )
     check_images(image_pins(root), registry or Registry(), findings)
     check_vendored(root, vendored_files(root), releases_of, findings)
+    advised = {normalise(a["package"]) for a in findings.advisories}
+    for entry in findings.inventory:
+        if entry["kind"] == "python" and entry["name"] in advised:
+            entry["status"] = "advisory"
     return findings
 
 

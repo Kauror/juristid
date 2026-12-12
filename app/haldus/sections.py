@@ -477,6 +477,20 @@ GROUPS: tuple[Group, ...] = (
                 also=("haldus:ai_usage_csv",),
             ),
             Item(
+                "ai_abilised",
+                "AI abilised",
+                "haldus:ai_helpers",
+                may_open_system,
+                "Kolme AI abilise katsepink: lülitid, ulatus ja mida nad on ette valmistanud.",
+                also=(
+                    "haldus:ai_helpers_save",
+                    "haldus:ai_helpers_run",
+                    "haldus:ai_helpers_valdkond_decide",
+                    "haldus:ai_helpers_koda_said_decide",
+                    "haldus:ai_helpers_survey_match_decide",
+                ),
+            ),
+            Item(
                 "mcp_paringud",
                 "MCP päringud",
                 "haldus:mcp_calls",
@@ -520,6 +534,14 @@ GROUPS: tuple[Group, ...] = (
                 "haldus:susteem",
                 may_open_system,
                 "Versioon, otsinguindeksi värskus ning failitöötluse vead kokkuvõttes.",
+            ),
+            Item(
+                "tarkvara",
+                "Tarkvara versioonid",
+                "haldus:software",
+                may_open_system,
+                "Iga komponendi versioon, uusim väljalase, turvateated ja ootel uuendused.",
+                also=("haldus:software_assessment", "haldus:software_assessment_request"),
             ),
             Item(
                 "arendus",

@@ -1,0 +1,50 @@
+"""`manage.py run_ai_helpers`: run every AI helper that is switched on (docs/adr/0255 §6).
+
+``--helper`` runs one; ``--limit`` takes at most that many items (never more than
+the switch's partii); ``--dry-run`` counts what would be sent and sends nothing;
+``--outcome-json`` ends with one machine line of counts, never row content.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from django.core.management.base import BaseCommand, CommandError
+
+from app.ai_helpers import runner
+from app.ai_helpers.enums import Helper
+
+OUTCOME_PREFIX = "OUTCOME-JSON "
+
+
+class Command(BaseCommand):
+    help = "Run the AI helpers that are switched on in Haldus → AI abilised."
+
+    def add_arguments(self, parser: Any) -> None:
+        parser.add_argument("--helper", choices=Helper.values)
+        parser.add_argument("--limit", type=int)
+        parser.add_argument("--dry-run", action="store_true")
+        parser.add_argument("--outcome-json", action="store_true")
+
+    def handle(self, *args: Any, **options: Any) -> None:
+        if options.get("limit") is not None and options["limit"] < 1:
+            raise CommandError("--limit must be at least 1")
+        results = runner.run(
+            options.get("helper"), limit=options.get("limit"), dry_run=options["dry_run"]
+        )
+        for result in results:
+            self.stdout.write(
+                f"{result.helper}: {result.state}; vaadatud {result.considered}, "
+                f"saadetud {result.sent}, ettepanekuid {result.kept}, "
+                f"tagasi lükatud {result.rejected}, ebaõnnestus {result.failed}"
+            )
+        if options["outcome_json"]:
+            payload = {
+                "dry_run": options["dry_run"],
+                "helpers": [r.as_dict() for r in results],
+                "failed": [r.helper for r in results if r.state == runner.FAILED],
+            }
+            self.stdout.write(OUTCOME_PREFIX + json.dumps(payload, sort_keys=True))
+        if any(r.state == runner.FAILED for r in results):
+            raise SystemExit(1)

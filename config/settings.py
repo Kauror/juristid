@@ -76,11 +76,13 @@ LOCAL_APPS = [
     "app.related_materials",
     "app.register_watch",
     "app.ai_usage",
+    "app.ai_helpers",
     "app.riigikogu",
     "app.mcp_access",
     "app.mcp_server",
     "app.mcp_writes",
     "app.notifications",
+    "app.software_updates",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + LOCAL_APPS
@@ -1092,6 +1094,16 @@ REGISTER_WATCH_BASELINE_DAYS = 45
 # (app/register_watch/auto_links.py, docs/adr/0244). Off until the owner has seen
 # a dry run (`manage.py auto_link_registers`) and says so.
 REGISTER_AUTO_LINKS = env_bool("JURISTID_REGISTER_AUTO_LINKS", default=False)
+# LimeSurvey response counts for a Kaasamine's questionnaire (app/matters/limesurvey.py,
+# docs/adr/0246). A stats-only LimeSurvey user, from the host's environment only:
+# unset means off and nothing is requested. Never in the repository or a log.
+LIMESURVEY_USER = env("JURISTID_LIMESURVEY_USER", "")
+LIMESURVEY_PASSWORD = env("JURISTID_LIMESURVEY_PASSWORD", "")
+LIMESURVEY_HOSTS = tuple(
+    h.strip().casefold()
+    for h in env("JURISTID_LIMESURVEY_HOSTS", "koda.limesurvey.net").split(",")
+    if h.strip()
+)
 # The sweep for new drafts (app/register_watch/candidates.py, docs/adr/0218):
 # the nightly `sweep_registers` reads the same fenced registers for drafts that
 # are not a Teema yet. On wherever the register watch reads (production), off
@@ -1117,6 +1129,8 @@ RIIGIKOGU_MONITORING = env_bool("JURISTID_RIIGIKOGU_MONITORING", default=False)
 # separately authorised. The analysis code runs against a mocked model in tests.
 RIIGIKOGU_DOCUMENT_AI = env_bool("JURISTID_RIIGIKOGU_DOCUMENT_AI", default=False)
 RIIGIKOGU_DOCUMENT_AI_MODEL = env("JURISTID_RIIGIKOGU_DOCUMENT_AI_MODEL", "claude-opus-5-5")
+#: The AI helpers test bed (docs/adr/0255): the model each helper asks. Switched in Haldus.
+AI_HELPERS_MODEL = env("JURISTID_AI_HELPERS_MODEL", "claude-opus-5-5")
 
 
 # The ECB's USD reference rate for the AI usage estimates (app/ai_usage/ecb.py, ADR 0236

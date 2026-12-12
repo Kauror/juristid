@@ -1,0 +1,75 @@
+{% extends "haldus/base.html" %}
+{% block title %}AI abilised · Haldus · {{ application_name }}{% endblock %}
+
+{% comment %}
+  Haldus → AI abilised (docs/adr/0255): the three AI helpers' test bed. Each helper is off until it
+  is switched on here, runs only over its scope, and what it prepares is shown on this page only.
+  AI prepares, a person decides; no lawyer gets a task from it.
+{% endcomment %}
+
+{% block haldus_content %}
+  <section class="panel" aria-labelledby="aihelpers-rule">
+    <h2 class="acctsection__title" id="aihelpers-rule">Katsepink</h2>
+    <p class="regwatch__meta">AI valmistab ette, inimene otsustab. Abilised on vaikimisi väljas ja nende tulemusi näed ainult sina sellel lehel: teema lehele, nimekirjadesse, statistikasse, teavitustesse ega MCP vastustesse ei jõua neist midagi. Iga päring läheb lehele <a href="{% url 'haldus:ai_usage' %}">AI kasutus</a> koos hinnangulise maksumusega.</p>
+  </section>
+
+  {% for card in cards %}
+  <section class="panel" id="abiline-{{ card.key|lower }}" aria-labelledby="aihelper-{{ card.key|lower }}">
+    <h2 class="acctsection__title" id="aihelper-{{ card.key|lower }}">{{ card.label }} · {% if card.switch.enabled %}sees{% else %}väljas{% endif %}</h2>
+    <p class="regwatch__meta">{{ card.about.does }}</p>
+    <p class="regwatch__meta">Mudelile saadetakse: {{ card.about.sends }}</p>
+    {% if not card.built %}<p class="regwatch__meta">See abiline pole veel valmis: lüliti salvestub, aga käivitamisel ei tehta midagi.</p>{% endif %}
+
+    <form class="form" method="post" action="{% url 'haldus:ai_helpers_save' helper=card.key %}">
+      {% csrf_token %}
+      <div class="field">
+        <label class="field__label field__label--plain"><input type="checkbox" name="sees" value="1"{% if card.switch.enabled %} checked{% endif %}> Abiline on sees</label>
+      </div>
+      {% if card.key == bill_helper %}
+      <div class="field">
+        <label class="field__label" for="eelnoud-{{ card.key|lower }}">Eelnõud (kuni {{ bills_max }})</label>
+        <input class="field__input" id="eelnoud-{{ card.key|lower }}" type="text" name="eelnoud" value="{{ card.bills }}" placeholder="892 SE, 655 SE">
+        <p class="field__help">Eelnõu number ja liik. Ilma eelnõudeta see abiline midagi ei tee.</p>
+      </div>
+      {% else %}
+      <div class="field">
+        <label class="field__label" for="teemad-{{ card.key|lower }}">Ainult need teemad</label>
+        <input class="field__input" id="teemad-{{ card.key|lower }}" type="text" name="teemad" value="{{ card.matters }}" placeholder="2026_13 J-2026-004">
+        <p class="field__help">Tühi tähendab kõiki sobivaid teemasid.</p>
+      </div>
+      <div class="field">
+        <label class="field__label" for="vastutajad-{{ card.key|lower }}">Ainult nende vastutajate teemad</label>
+        <select class="field__input" id="vastutajad-{{ card.key|lower }}" name="vastutajad" multiple size="4">
+          {% for person in card.owners %}<option value="{{ person.pk }}"{% if person.pk|stringformat:"s" in card.owner_ids %} selected{% endif %}>{{ person.display_name }}</option>{% endfor %}
+        </select>
+        <p class="field__help">Valimata tähendab kõigi vastutajate teemasid.</p>
+      </div>
+      {% endif %}
+      <div class="field">
+        <label class="field__label" for="partii-{{ card.key|lower }}">Partii: korraga kuni</label>
+        <input class="field__input field__input--compact" id="partii-{{ card.key|lower }}" type="number" name="partii" min="1" max="{{ batch_max }}" value="{{ card.switch.batch_size }}">
+      </div>
+      <div class="form__actions">
+        <button type="submit" class="button button--primary button--tiny">Salvesta</button>
+      </div>
+    </form>
+    {% if card.switch.enabled and card.built %}
+    <form class="form" method="post" action="{% url 'haldus:ai_helpers_run' helper=card.key %}">
+      {% csrf_token %}
+      <div class="form__actions">
+        <button type="submit" class="button button--secondary button--tiny">Käivita kohe (kuni {{ now_limit }})</button>
+      </div>
+    </form>
+    {% endif %}
+
+    {% if card.panel %}{% include card.panel.template with panel=card.panel %}{% endif %}
+
+    {% if card.changes %}
+    <div class="accttable"><table class="data-table" aria-label="{{ card.label }}: viimased muudatused">
+      <thead><tr><th scope="col">Millal</th><th scope="col">Kes</th><th scope="col">Muutus</th></tr></thead>
+      <tbody>{% for change in card.changes %}<tr><td>{{ change.created_at|date:"j.n.Y H:i" }}</td><td>{{ change.actor.display_name|default:"—" }}</td><td>{% if change.before.enabled != change.after.enabled %}{% if change.after.enabled %}sisse{% else %}välja{% endif %}{% else %}ulatus või partii{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+  </section>
+  {% endfor %}
+{% endblock %}

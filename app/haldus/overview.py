@@ -289,6 +289,19 @@ def _system(request: HttpRequest) -> Signal:
     return Signal("Süsteemi seis", OK, "Korras", url)
 
 
+def _software(request: HttpRequest) -> Signal:
+    """Tarkvara versioonid: an advisory or a waiting update needs attention (docs/adr/0256)."""
+    from app.software_updates import reading
+
+    state, text = reading.signal_text()
+    return Signal(
+        "Tarkvara versioonid",
+        {"ok": OK, "problem": PROBLEM}.get(state, UNKNOWN),
+        text,
+        reverse("haldus:software"),
+    )
+
+
 #: Item key → its line's label and reader. Asked in this order, only for visible items.
 READERS: tuple[tuple[str, str, Callable[[HttpRequest], Signal | None]], ...] = (
     ("lovable", "Lovable", _lovable),
@@ -302,6 +315,7 @@ READERS: tuple[tuple[str, str, Callable[[HttpRequest], Signal | None]], ...] = (
     ("osakond", "Töövõidud", _department),
     ("vastutajata", "Töö ilma vastutajata", _without_owner),
     ("susteem", "Süsteemi seis", _system),
+    ("tarkvara", "Tarkvara versioonid", _software),
 )
 
 

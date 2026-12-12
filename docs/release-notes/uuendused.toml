@@ -7,7 +7,18 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
-# r128 (11.12): kasutajatesti 10.12 parandused, PR #865–#869.
+# r131 — LimeSurvey «Küsimustiku link» ja vastuste arv (ADR 0246, matters 0056), Tarkvara versioonid (ADR 0256), AI abilised (ADR 0255), Django 5.2.20. KAVANDATUD kuupäev: nihuta see enne
+# paigaldust tegelikule paigalduspäevale. Vastuste arv ilmub alles siis, kui server on LimeSurvey'ga ühendatud.
+[[day]]
+date = 2026-12-12
+basis = "deployment"
+changes = [
+  "Kaasamise vormil on «Alchemer link» asemel «Küsimustiku link»; sinna võib panna ka koja LimeSurvey küsimustiku aadressi.",
+  "Kui kaasamisel on LimeSurvey küsimustiku link, loeb Juristid igal ööl küsimustiku vastuste arvu ja näitab seda teema «Tegevustes» («Küsimustikus 12 vastust, seisuga …»). Vastuseid ega vastajaid Juristid ei loe, ainult arvu.",
+  "Haldus → Integratsioonid → «AI abilised»: neli AI abilist, mida administraator saab proovimiseks ükshaaval sisse lülitada (vaikimisi kõik väljas) ja piirata valitud teemade, vastutajate või eelnõudega. Abilised pakuvad teemale valdkonda ja menetlusliiki, saadetud arvamusele lühikest «mida koda ütles» rida, valitud eelnõule «mis eelnõus muutus» kokkuvõtet ja LimeSurvey küsimustikule kaasamist. Ettepanekuid näeb ainult administraator ning midagi ei muutu enne, kui inimene ettepaneku kinnitab; juristidele ülesandeid ei teki.",
+  "Haldus → «Tarkvara versioonid» näitab iga Juristidi komponendi kasutusel olevat, lukustatud ja uusimat versiooni, turvateateid ning ootel uuendusi; ülevaatel on meeldetuletus, kui midagi ootab. Soovi korral võib lasta Claude'il ootel uuendusi hinnata (vaikimisi väljas).",
+]
+
 [[day]]
 date = 2026-12-11
 basis = "deployment"

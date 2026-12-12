@@ -39,6 +39,22 @@ FROM_ZERO = "A fresh database migrates from zero"
 #: RunPython migrations the step-back does not reach, and the populated test that
 #: proves each one. `(app, migration) -> "path::test"`.
 POPULATED_PROOFS: dict[tuple[str, str], str] = {
+    # ADR 0256: a new app, stepped back to zero (which this list cannot read); the
+    # assessment switch's migration over readings and an assessment.
+    ("software_updates", "0002_assessment_switch_off"): (
+        "tests/test_software_assessment.py::"
+        "test_the_assessment_migration_reverses_and_reapplies_over_readings_and_an_assessment"
+    ),
+    # ADR 0255: a new app, stepped back to zero (which this list cannot read); the
+    # switches migration over a switched-on, scoped helper and a missing one.
+    ("ai_helpers", "0002_the_three_switches"): (
+        "tests/test_ai_helpers_switches.py::"
+        "test_the_switch_migration_reverses_and_reapplies_over_a_switched_on_helper"
+    ),
+    ("ai_helpers", "0006_the_survey_switch"): (
+        "tests/test_ai_helper_survey_match.py::"
+        "test_the_survey_switch_migration_reverses_and_reapplies_over_switched_on_helpers"
+    ),
     # SEC-009 (docs/adr/0234): upgrade from the r94 schema over r94-shaped rows —
     # outstanding format-1 proposals retired, executed history kept.
     ("mcp_writes", "0002_trusted_approval_and_budgets"): (

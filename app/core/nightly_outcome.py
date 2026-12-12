@@ -72,10 +72,11 @@ STEPS = (
     "ecb-fx",
     "maintenance",
     "documents",
+    "survey-stats",
 )
 #: Steps a host-script kit installs after the release that added them (ADR 0236 amendment):
 #: a night before the step's first record does not count it as missing.
-NEW_STEPS = frozenset({"ecb-fx", "maintenance", "documents"})
+NEW_STEPS = frozenset({"ecb-fx", "maintenance", "documents", "survey-stats"})
 #: How long that exemption may last for a step whose absence would go unnoticed (review of
 #: audit A-05): from the day after this date a missing record counts as missing even if the
 #: step has never run, so a release whose host script was never installed shows up as a
@@ -83,6 +84,7 @@ NEW_STEPS = frozenset({"ecb-fx", "maintenance", "documents"})
 NEW_STEP_GRACE_UNTIL: dict[str, dt.date] = {
     "maintenance": dt.date(2026, 12, 31),
     "documents": dt.date(2027, 1, 15),
+    "survey-stats": dt.date(2027, 1, 31),
 }
 #: An unfinished run older than this was stopped from outside (as `WatchRun.aborted`).
 ABANDONED_AFTER = dt.timedelta(hours=3)
@@ -148,6 +150,8 @@ def classify(
         found = _maintenance(rc, reported)
     elif step == "documents":
         found = _documents(rc, reported)
+    elif step == "survey-stats":
+        found = _survey_stats(rc, reported)
     else:
         raise ValueError(f"unknown step: {step}")
     return _supervised(found, rc)
@@ -584,6 +588,56 @@ def _documents(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
     note = f"{counts['pending_left']} left for the next night" if counts["pending_left"] else ""
     return StepOutcome(step, SUCCEEDED, note, counts)
 
+
+# -- what Haldus shows ------------------------------------------------------------------
+
+#: One cache entry per step (the database cache, `core_cache`): the host's cycle
+#: records each verdict as it is given, so Haldus shows a timed-out, busy or stuck
+#: step that left no run record of its own (ADR 0231). The host's state files stay
+#: the cycle's own ledger; this is the application's view of the last night.
+CACHE_KEY = "nightly-step:{step}"
+REMEMBER_SECONDS = 14 * 24 * 3600
+
+
+def _survey_stats(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
+    """The questionnaires' response counts from LimeSurvey (ADR 0246 amendment): the
+    command's own machine line; with no LimeSurvey user on the host the step is a
+    deliberate skip, never a failure."""
+    step = "survey-stats"
+    if reported is None:
+        if rc != 0:
+            return StepOutcome(step, FAILED, f"exit {rc} with no outcome line")
+        return StepOutcome(step, SKIPPED_UNEXPECTED, "no outcome line")
+    counts = {k: int(reported.get(k) or 0) for k in ("read", "failed")}
+    status = str(reported.get("status") or "")
+    if status == "OFF":
+        return StepOutcome(step, SKIPPED_DELIBERATE, "LimeSurvey is not configured on the host")
+    if rc != 0:
+        return StepOutcome(step, FAILED, f"exit {rc}", counts)
+    if status == "NONE":
+        return StepOutcome(step, SUCCEEDED_NO_NEW, "no questionnaire links to read", counts)
+    if status == "OK":
+        return StepOutcome(step, SUCCEEDED, f"{counts['read']} questionnaires read", counts)
+    if status == "PARTIAL":
+        return StepOutcome(
+            step,
+            PARTIAL,
+            f"{counts['failed']} of {counts['read'] + counts['failed']} not read",
+            counts,
+        )
+    if status == "FAILED":
+        return StepOutcome(step, FAILED, "LimeSurvey answered none of the questionnaires", counts)
+    return StepOutcome(step, FAILED, f"unknown status {status[:20]!r}", counts)
+
+
+# -- what Haldus shows ------------------------------------------------------------------
+
+#: One cache entry per step (the database cache, `core_cache`): the host's cycle
+#: records each verdict as it is given, so Haldus shows a timed-out, busy or stuck
+#: step that left no run record of its own (ADR 0231). The host's state files stay
+#: the cycle's own ledger; this is the application's view of the last night.
+CACHE_KEY = "nightly-step:{step}"
+REMEMBER_SECONDS = 14 * 24 * 3600
 
 # -- what Haldus shows ------------------------------------------------------------------
 

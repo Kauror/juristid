@@ -98,6 +98,7 @@ The environment file (root, mode 600) names the deployment and the thresholds:
   MONITOR_APPDATA_BACKUP_DIR the Unraid Appdata Backup tree (optional)
   MONITOR_HEARTBEAT_URL      a dead-man's-switch URL to ping after a fast run (optional)
   MONITOR_UPDATE_WATCH_URL   the GitHub API URL of the open `update-watch` issue list
+  MONITOR_AI_ENV_FILE        optional: the env file with the model key, for the update assessment
                              (optional; docs/adr/0242 — read-only, public, nothing is sent)
   MONITOR_APP_LOG_DIR        where the application logs are kept (default: MONITOR_DATA_ROOT/app-logs, 30 days)
   MONITOR_MCP_PROFILE_ON     1 while the mcp profile is meant to be running (default 0)
@@ -178,6 +179,7 @@ MONITOR_NIGHTLY_DIR="$(monitor_setting MONITOR_NIGHTLY_DIR)"
 MONITOR_APPDATA_BACKUP_DIR="$(monitor_setting MONITOR_APPDATA_BACKUP_DIR)"
 MONITOR_HEARTBEAT_URL="$(monitor_setting MONITOR_HEARTBEAT_URL)"
 MONITOR_UPDATE_WATCH_URL="$(monitor_setting MONITOR_UPDATE_WATCH_URL)"
+MONITOR_AI_ENV_FILE="$(monitor_setting MONITOR_AI_ENV_FILE)"
 MONITOR_MCP_PROFILE_ON="$(monitor_setting MONITOR_MCP_PROFILE_ON)"
 MONITOR_RPO_HOURS="$(monitor_setting MONITOR_RPO_HOURS)"
 MONITOR_FREE_GIB_WARN="$(monitor_setting MONITOR_FREE_GIB_WARN)"
@@ -762,43 +764,128 @@ check_newest_set() {
 #: The update watch (docs/adr/0242) is a scheduled GitHub workflow; its verdict
 #: is the title of the one open issue labelled `update-watch`:
 #: «Update watch: N security, M updates (YYYY-MM-DD)». The host only reads that
-#: public title (a GET to api.github.com; nothing about the host is sent). Prints
-#: «N M YYYY-MM-DD», or nothing when it cannot be read.
-UPDATE_WATCH_STALE_DAYS=8
+#: public issue (a GET to api.github.com; nothing about the host is sent).
+#: Daily since 12.12.2026, so 3 days without a run is already a stopped watch.
+UPDATE_WATCH_STALE_DAYS=3
+UPDATE_WATCH_BODY=""
+
+#: Fetch the open issue once into a temporary file (`UPDATE_WATCH_BODY`); empty
+#: when GitHub did not answer 200. Call it directly, not in `$(…)`.
+update_watch_fetch() {
+  local code
+  UPDATE_WATCH_BODY="$(mktemp)"
+  code="$(curl -s -o "$UPDATE_WATCH_BODY" -w '%{http_code}' --max-time 20 -H 'Accept: application/vnd.github+json' "$MONITOR_UPDATE_WATCH_URL" 2>/dev/null || printf '000')"
+  [ "$code" = 200 ] || : > "$UPDATE_WATCH_BODY"
+}
+
+update_watch_done() {
+  [ -z "$UPDATE_WATCH_BODY" ] || rm -f -- "$UPDATE_WATCH_BODY"
+  UPDATE_WATCH_BODY=""
+}
+
+#: «N M YYYY-MM-DD», or nothing when the issue cannot be read.
 update_watch_reading() {
-  local body code title
-  body="$(mktemp)"
-  code="$(curl -s -o "$body" -w '%{http_code}' --max-time 20 -H 'Accept: application/vnd.github+json' "$MONITOR_UPDATE_WATCH_URL" 2>/dev/null || printf '000')"
-  if [ "$code" = 200 ]; then
-    # The issue's own title is the first "title" in the list (a milestone's
-    # comes later); the shape check below refuses anything else.
-    title="$(grep -m 1 -oE '"title": *"[^"]*"' "$body" | sed -E 's/^"title": *"(.*)"$/\1/' || true)"
-  fi
-  rm -f -- "$body"
+  local title
+  # The issue's own title is the first "title" in the list (a milestone's
+  # comes later); the shape check below refuses anything else.
+  title="$(grep -m 1 -oE '"title": *"[^"]*"' "$UPDATE_WATCH_BODY" 2>/dev/null | sed -E 's/^"title": *"(.*)"$/\1/' || true)"
   printf '%s' "${title:-}" | sed -nE 's/^Update watch: ([0-9]+) security, ([0-9]+) updates? \(([0-9]{4}-[0-9]{2}-[0-9]{2})\)$/\1 \2 \3/p'
 }
 
+#: The findings' fingerprint and their one-line summary (names and versions,
+#: written by tools/update_watch.py inside HTML comments of the body); empty
+#: when the issue predates them.
+update_watch_fingerprint() {
+  grep -m 1 -oE 'update-watch-fingerprint: [0-9a-f]*' "$UPDATE_WATCH_BODY" 2>/dev/null | sed -E 's/^update-watch-fingerprint: //' || true
+}
+
+update_watch_summary() {
+  grep -m 1 -oE 'update-watch-summary: ([^-]|-[^-]|--[^>])* -->' "$UPDATE_WATCH_BODY" 2>/dev/null \
+    | sed -E 's/^update-watch-summary: (.*) -->$/\1/' | tr -cd '\040-\176' | cut -c 1-600 || true
+}
+
 #: Daily: an advisory, a stale watch or an unreadable one is a WARN, once per
-#: transition like every other check. Plain updates are not a failure; they are
-#: in the weekly digest.
+#: transition like every other check. Plain updates are not a failure, but
+#: since 12.12.2026 a change in them is news: one INFO `update_watch_new` names
+#: what is newly available, once per change of the findings (the owner had
+#: heard nothing: the counts alone sat in one clause of the weekly digest).
 check_updates() {
   [ -n "$MONITOR_UPDATE_WATCH_URL" ] || return 0
   local reading security updates day now age
+  update_watch_fetch
+  hand_over_update_watch
   reading="$(update_watch_reading)"
   if [ -z "$reading" ]; then
+    update_watch_done
     report updates WARN "the update watch could not be read (no open update-watch issue, GitHub unreachable, or an unexpected title)."
     return 0
   fi
   read -r security updates day <<<"$reading"
   now="${JURISTID_MONITOR_NOW:-$(date -u +%s)}"
   age=$(( (now - $(date -u -d "$day" +%s)) / 86400 ))
+  announce_updates "$security" "$updates" "$day"
+  update_watch_done
+  assess_updates
   if [ "$security" -gt 0 ]; then
     report updates WARN "the update watch of $day lists $security security advisories and $updates updates. GitHub issue «update-watch»; docs/adr/0242."
   elif [ "$age" -gt "$UPDATE_WATCH_STALE_DAYS" ]; then
-    report updates WARN "the update watch last ran $day (${age} days ago); its weekly workflow has stopped. GitHub Actions → Update watch."
+    report updates WARN "the update watch last ran $day (${age} days ago); its daily workflow has stopped. GitHub Actions → Update watch."
   else
     report updates ok "update watch $day: no advisory, $updates updates available."
   fi
+}
+
+#: Haldus → Tarkvara versioonid (docs/adr/0256) shows what the monitor read: the
+#: fetched issue (empty when GitHub did not answer) goes to the web container on
+#: standard input, with the host's versions. The application fetches nothing
+#: itself. A hand-over that fails is noted here and shows on that page as an old
+#: reading; it is not an alert of its own.
+hand_over_update_watch() {
+  [ "$DRY_RUN" = 1 ] && { note "DRY-RUN hand the update watch to $(container_name web)"; return 0; }
+  local unraid docker_version
+  unraid="$(sed -nE 's/^version="?([^"]*)"?$/\1/p' /etc/unraid-version 2>/dev/null || true)"
+  docker_version="$(docker version --format '{{.Server.Version}}' 2>/dev/null || true)"
+  if ! timeout 60 docker exec -i "$(container_name web)" python manage.py record_update_watch \
+      --unraid "${unraid:-}" --docker "${docker_version:-}" <"$UPDATE_WATCH_BODY" >/dev/null 2>&1; then
+    note "WARNING: the update watch could not be handed to $(container_name web)"
+  fi
+}
+
+#: The optional model assessment (docs/adr/0256 amendment). Runs only with
+#: MONITOR_AI_ENV_FILE set (the environment file that holds the model's key,
+#: today config/register-watch.env); the command itself does nothing while the
+#: Haldus switch is off or nothing new is to be judged. A new assessment is sent
+#: as one INFO `update_assessment`: which updates to take now and next.
+assess_updates() {
+  [ -n "$MONITOR_AI_ENV_FILE" ] || return 0
+  if [ "$DRY_RUN" = 1 ]; then
+    note "DRY-RUN assess the waiting updates in $(container_name web)"
+    return 0
+  fi
+  local output line
+  output="$(timeout 300 docker exec --env-file "$MONITOR_AI_ENV_FILE" "$(container_name web)" \
+    python manage.py assess_software_updates 2>/dev/null </dev/null || true)"
+  line="$(printf '%s\n' "$output" | grep -E '^ASSESSMENT: ' | tail -n 1 | tr -cd '\040-\176' | cut -c 1-500)"
+  case "$line" in
+    "ASSESSMENT: done: "*)
+      inform update_assessment "Claude's view of the waiting updates: ${line#ASSESSMENT: done: }. Advice only; Haldus → Tarkvara versioonid has the reasons." ;;
+    "ASSESSMENT: failed: "*) note "WARNING: the update assessment failed: ${line#ASSESSMENT: failed: }" ;;
+    "") note "WARNING: the update assessment gave no answer line" ;;
+  esac
+}
+
+#: Once per change of the findings: what is available now, by name.
+announce_updates() {
+  local security="$1" updates="$2" day="$3" fingerprint seen state summary
+  fingerprint="$(update_watch_fingerprint)"
+  state="$STATE_DIR/update-watch-announced"
+  seen="$(cat "$state" 2>/dev/null || true)"
+  [ "$fingerprint" != "$seen" ] || return 0
+  if [ -n "$fingerprint" ] && [ $((security + updates)) -gt 0 ]; then
+    summary="$(update_watch_summary)"
+    inform update_watch_new "the update watch of $day: $security security, $updates updates: ${summary:-see the issue}. GitHub issue «update-watch». Nothing is updated by itself."
+  fi
+  [ "$DRY_RUN" = 1 ] || printf '%s\n' "$fingerprint" > "$state"
 }
 
 #: The week's nights in one phrase: how many completed clean, and the others by
@@ -858,7 +945,7 @@ host_versions() {
 
 #: The weekly report: one INFO message, counts and ages only (docs/alerts.md).
 digest() {
-  local sets evidence pool newest taken newest_age="none" nights updates reading security count day
+  local sets evidence pool newest taken newest_age="none" nights updates reading security count day summary
   sets="$(find "$MONITOR_BACKUP_ROOT/sets" -maxdepth 1 -mindepth 1 -type d -name '[0-9]*Z' 2>/dev/null | wc -l | tr -d ' ')"
   newest="$(find "$MONITOR_BACKUP_ROOT/sets" -maxdepth 1 -mindepth 1 -type d -name '[0-9]*Z' 2>/dev/null | sort | tail -n 1 || true)"
   # The set's name is the UTC time it was taken (20261203T053615Z).
@@ -872,13 +959,18 @@ digest() {
   nights="$(nightly_week)"
   updates="not configured"
   if [ -n "$MONITOR_UPDATE_WATCH_URL" ]; then
+    update_watch_fetch
     reading="$(update_watch_reading)"
     if [ -n "$reading" ]; then
       read -r security count day <<<"$reading"
       updates="$security security, $count available ($day)"
+      # The reminder: what is still waiting, by name, every week.
+      summary="$(update_watch_summary)"
+      [ -z "$summary" ] || [ "$((security + count))" = 0 ] || updates="$updates: $summary"
     else
       updates="unreadable"
     fi
+    update_watch_done
   fi
   inform digest "weekly: ${nights:+$nights; }newest backup set $newest_age, $sets backup sets, backup root $pool, evidence $evidence, free $(free_gib_at "$MONITOR_DATA_ROOT") GiB; still failing: $(open_warnings); updates: $updates; host $(host_versions)."
 }

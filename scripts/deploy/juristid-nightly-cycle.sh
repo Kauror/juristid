@@ -24,6 +24,7 @@
 #                      --with-riigikogu, once that code is on main)
 #   register-sweep     manage.py sweep_registers   (its own advisory lock)
 #   government-agenda  manage.py watch_government_agenda --outcome-json
+#   survey-stats       manage.py fetch_survey_stats --outcome-json (after ecb-fx, same lane)
 #   ecb-fx             manage.py fetch_ecb_rates --outcome-json (the ECB USD
 #                      reference rate for the AI usage estimates; ADR 0236
 #                      amendment 30.11.2026, owner decision J-12 option C — the one
@@ -177,6 +178,7 @@ STEPS=(
   "ecb-fx|ecb|-|after lovable|docker exec --env-file $WATCH_ENV $WEB python -m app.core.nightly_bounded run --step ecb-fx --seconds 480 -- fetch_ecb_rates --outcome-json >> $APPDATA/ecb-fx.log"
   "maintenance|maintenance|-|after lovable|docker exec --env-file $WATCH_ENV $WEB python -m app.core.nightly_bounded run --step maintenance --seconds 480 -- nightly_maintenance --outcome-json >> $APPDATA/maintenance.log"
   "documents|documents|-|after lovable|docker exec --env-file $WATCH_ENV $WEB python -m app.core.nightly_bounded run --step documents --seconds 1800 -- nightly_read_documents --outcome-json >> $APPDATA/documents.log"
+  "survey-stats|ecb|-|after ecb-fx|docker exec --env-file $WATCH_ENV $WEB python -m app.core.nightly_bounded run --step survey-stats --seconds 1080 -- fetch_survey_stats --outcome-json >> $APPDATA/survey-stats.log"
 )
 
 # The step's execution budget in seconds (ADR 0231; app.core.nightly_schedule.EXECUTION_BUDGET).
@@ -190,6 +192,7 @@ step_budget() {
     ecb-fx) seconds=480 ;;
     maintenance) seconds=480 ;;
     documents) seconds=1800 ;;
+    survey-stats) seconds=1080 ;;
     *) seconds=0 ;;
   esac
   echo $((seconds / BUDGET_SCALE))
@@ -231,7 +234,7 @@ if [ "$PLAN" = 1 ]; then
     printf '  %-18s %-10s needs %-15s %-21s %s%s\n' "$name" "$lane" "$need" "$order" "$command" "$note"
   done
   echo "Lanes after lovable run side by side, not before 01:00 Tallinn (a --manual"
-  echo "recovery does not wait): registers (in order) || agenda || ecb-fx || maintenance || documents."
+  echo "recovery does not wait): registers (in order) || agenda || ecb-fx then survey-stats || maintenance || documents."
   exit 0
 fi
 
@@ -512,6 +515,14 @@ run_step() {
       cat "$tmp" >>"$APPDATA/documents.log"
       reported="$(grep '^OUTCOME-JSON ' "$tmp" | tail -n 1 | cut -d' ' -f2- || true)"
       ;;
+    survey-stats)
+      # The questionnaires' response counts (ADR 0246 amendment): after the ECB rate,
+      # in the same lane; with no LimeSurvey user on the host it is a deliberate skip.
+      tmp="$STATUS_DIR/survey-stats.out"
+      bounded survey-stats fetch_survey_stats --outcome-json >"$tmp" 2>&1 || rc=$?
+      cat "$tmp" >>"$APPDATA/survey-stats.log"
+      reported="$(grep '^OUTCOME-JSON ' "$tmp" | tail -n 1 | cut -d' ' -f2- || true)"
+      ;;
   esac
   if [ "$name" != lovable ]; then
     ensure_gone "$name"
@@ -551,7 +562,7 @@ fi
 # Stopped from outside (TERM, INT, HUP): nothing of a step may go on in the
 # container once the cycle's lock is gone, so every step is stopped and verified
 # gone first (ADR 0231). The lanes' subshells end with the cycle.
-BOUNDED_STEPS=(register-watch riigikogu register-sweep government-agenda ecb-fx maintenance documents)
+BOUNDED_STEPS=(register-watch riigikogu register-sweep government-agenda ecb-fx survey-stats maintenance documents)
 registers_lane=""
 agenda_lane=""
 ecb_lane=""
@@ -577,7 +588,10 @@ trap on_stop TERM INT HUP
 registers_lane=$!
 (run_step government-agenda - || true) &
 agenda_lane=$!
-(run_step ecb-fx - || true) &
+(
+  run_step ecb-fx - || true
+  run_step survey-stats - || true
+) &
 ecb_lane=$!
 (run_step maintenance - || true) &
 maintenance_lane=$!

@@ -33,6 +33,24 @@ case "$1 $2" in
       *" ${name#juristid-main-} "*) printf 'exited none\n'; exit 0 ;;
     esac
     printf 'running healthy\n'; exit 0 ;;
+  "exec -i")
+    # The update watch's hand-over (docs/adr/0256): keep what came on stdin.
+    case "$*" in
+      *record_update_watch*)
+        cat > "${STUB_HANDOVER_BODY:-/dev/null}"
+        printf '%s\n' "$*" >> "${STUB_HANDOVER_ARGS:-/dev/null}"
+        exit "${STUB_HANDOVER_RC:-0}" ;;
+    esac
+    exit 0 ;;
+  "exec --env-file")
+    # The update assessment (docs/adr/0256 amendment): its answer line.
+    case "$*" in
+      *assess_software_updates*)
+        printf '%s\n' "${STUB_ASSESSMENT:-}"
+        printf '%s\n' "$*" >> "${STUB_ASSESSMENT_ARGS:-/dev/null}"
+        exit 0 ;;
+    esac
+    exit 0 ;;
   "exec "*) exit "${STUB_PG_ISREADY:-0}" ;;
   "logs "*) printf '%s\n' "${STUB_LOG_LINES:-}"; exit 0 ;;
   "compose "*)
