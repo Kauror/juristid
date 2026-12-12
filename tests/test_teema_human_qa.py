@@ -164,7 +164,8 @@ def test_the_edit_page_offers_every_editable_fact(signed_in, specialist):
         assert f'name="{field}"' in body, field
     # And the three this page stopped asking about, which are stored facts with
     # no ordinary control anywhere (docs/adr/0097 §2–§4).
-    for withdrawn in ("track", "addressee_organisation", "tags"):
+    assert 'name="track"' in body  # `Menetlusliik` is asked again (docs/adr/0254)
+    for withdrawn in ("addressee_organisation", "tags"):
         assert f'name="{withdrawn}"' not in body, withdrawn
     # And `Nähtavus`, which the page deliberately does not offer any more: the
     # ordinary Teema UI does not ask who may see a Matter (docs/adr/0096 §3).
@@ -427,7 +428,7 @@ def test_a_passed_review_is_never_worded_as_late(signed_in, specialist):
     # «N p», and nothing calls it a missed deadline (03-BACKEND §1).
     assert "Sel nädalal" in body
     assert "VAATAN ÜLE" in body
-    assert "4 p" in body
+    assert "4 p tagasi" in body
     assert "4 p üle" not in body
     assert "Üle tähtaja" not in body
     assert "workrow2--overdue" not in body

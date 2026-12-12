@@ -176,7 +176,7 @@ DEPT_SENT_HELP = FigureHelp(
     slug="osakond-arvamus-saadetud",
     title="Arvamused saadetud sel nädalal",
     paragraphs=(
-        "Loeb saadetud arvamusi esmaspäevast tänaseni: Juristis salvestatud Koja "
+        "Loeb saadetud arvamusi esmaspäevast tänaseni: Juristides salvestatud Koja "
         "arvamused, ilma dokumendita vastatud tähtajad ja registri ajaloos «välja saadetud» "
         "märgitud arvamused. Sama arv on Statistikas.",
     ),

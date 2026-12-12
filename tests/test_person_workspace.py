@@ -163,7 +163,7 @@ def test_wait_is_never_late_on_the_page(client, specialist, today):
 
     assert "Ootan ministeeriumi vastust" in body
     assert "9 p üle" not in body
-    assert "9 p" in body
+    assert "9 p tagasi" in body
     assert "Üle tähtaja" not in body
 
     work = build_my_work(specialist, today=today)

@@ -326,6 +326,21 @@ def test_every_page_holds_together_at_phone_width(page, world):
     expect(page.get_by_role("button", name="Näita")).to_be_visible()
 
 
+def test_mcp_calls_fits_a_phone_with_its_filters(page, world):
+    """Audit A-31: «MCP päringud»'s three selects and button ran 88 px past a 390 px screen.
+    Measured in the browser, not by class: nothing overflows and the form ends inside main."""
+    page.set_viewport_size({"width": 390, "height": 844})
+    _open(page, world, "/haldus/mcp-paringud/")
+    assert not document_overflows(page)
+    form = page.locator("form.filterbar").bounding_box()
+    main = page.locator("main").bounding_box()
+    assert form is not None and main is not None
+    assert form["x"] + form["width"] <= main["x"] + main["width"] + 1
+    for name in ("periood", "tool", "naita"):
+        box = page.locator(f"select[name={name}]").bounding_box()
+        assert box is not None and box["x"] + box["width"] <= 391, name
+
+
 @pytest.mark.parametrize("theme", ["dark", "light"])
 @pytest.mark.parametrize("size", SIZES)
 def test_every_page_holds_in_both_themes_at_all_four_text_sizes(page, world, theme, size):

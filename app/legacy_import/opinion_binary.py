@@ -220,9 +220,8 @@ class OpinionArchiveMatterLink(BaseModel):
                 name="opinion_one_archive_link_per_binary_matter",
             ),
         ]
-        indexes = [
-            models.Index(fields=["matter"], name="opinion_link_matter"),
-        ]
+        # `matter` is indexed by its foreign key; `opinion_link_matter` was the same
+        # index twice and is dropped (audit A-28).
 
     def __str__(self) -> str:
         return f"{self.binary_id} → {self.matter_id}"

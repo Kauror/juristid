@@ -424,10 +424,9 @@ def load_ownership(
     from app.audit.models import ChangeEvent
     from app.matters.models import Matter
 
+    population = Matter.objects.visible_to(user).real_data()
     rows = list(
-        Matter.objects.visible_to(user)
-        .real_data()
-        .values(
+        population.values(
             "pk",
             "owner_id",
             "created_at",
@@ -442,7 +441,10 @@ def load_ownership(
     events: list[dict[str, Any]] = [
         dict(event)
         for event in ChangeEvent.objects.filter(
-            matter_id__in=[row["pk"] for row in rows],
+            # The register as a subquery, not as its ids written out one by
+            # one. An event of a Teema created since `rows` was read belongs to
+            # no row and `build_ownership` never looks it up.
+            matter_id__in=population.values("pk"),
             event_type__in=[ChangeEventType.MATTER_ASSIGNED, *STATE_EVENTS],
         )
         .order_by("matter_id", "occurred_at", "pk")
@@ -601,6 +603,10 @@ def arrivals_series(
     out = Series(since=since)
     seen: set[tuple[Any, date]] = set()
     for matter_id, day, holder in sorted(ownership.arrivals, key=lambda item: item[1]):
+        # A closed Teema handed over (a bulk hand-over of old files) is not new
+        # work: only one open that day arrives (live user test L-226: «≥ 796»).
+        if ownership.open_at(matter_id, day) is False:
+            continue
         if holder == UNKNOWN:
             out.uncertain.append(day)
         elif holder == person and (matter_id, day) not in seen:
@@ -651,8 +657,8 @@ OWN: tuple[FigureDef, ...] = (
     FigureDef(
         "uued",
         "Uued teemad",
-        "Teemad, mis said perioodil sinu vastutusele: sulle üle antud või Juristides loodud "
-        "sinuga vastutajana.",
+        "Avatud teemad, mis said perioodil sinu vastutusele: sulle üle antud või Juristides "
+        "loodud sinuga vastutajana. Suletud teema üleandmist ei loeta.",
         coverage="trail",
     ),
     FigureDef(
@@ -1012,7 +1018,6 @@ def my_statistics(
     selected = selected if selected in FIGURES else DEFAULT_FIGURE
     counted, compared = period.counted, period.comparison
     first = min(period.start, compared.start)
-    timezone.make_aware(datetime(first.year, first.month, first.day))
 
     data = load_series(person, today, first, period.until)
     recording, reliable, ownership, series = (

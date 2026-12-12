@@ -39,6 +39,8 @@ printed them (UX-004, 2026-11-26). Everything is computed by
       <section class="ovsection" aria-label="Periood">
         <div class="ovsection__head">
           <h2 class="ovsection__title">{% if page.unrecorded %}Muudatuste arv teadmata{% else %}{{ page.total|counted:"muudatus,muudatust" }}{% endif %}</h2>
+          {# L-238 (live user test 10.12): say what is counted, so a quiet year is not read as no work. #}
+          <span class="cardnote muted" data-changes-scope>Inimeste tehtud muudatused Juristides{% if page.coverage.system_events %}; lisaks {{ page.coverage.system_events }} Lovable'i sünkroonimise või süsteemi muudatust, mida siin ei loeta{% endif %}.</span>
           <span class="ovsection__spacer"></span>
           <span class="uxperiods">
             {% for option in page.period_options %}
@@ -245,7 +247,7 @@ printed them (UX-004, 2026-11-26). Everything is computed by
                 {% for row in page.detail.rows %}
                   <tr data-row="{{ row.category_key }}">
                     <td class="table__date">{{ row.when|date:page.row_date_format }}</td>
-                    <td class="chtable__topic"><a class="table__titlelink" href="{{ row.url }}">{% if row.matter_reference %}<span class="muted">{{ row.matter_reference }}</span> {% endif %}{{ row.matter_title }}</a></td>
+                    <td class="chtable__topic">{% if row.is_test %}<span class="badge badge--test">TEST</span> {% endif %}<a class="table__titlelink" href="{{ row.url }}">{% if row.matter_reference %}<span class="muted">{{ row.matter_reference }}</span> {% endif %}{{ row.matter_title }}</a></td>
                     <td>{{ row.owner_name|default:"vastutajata" }}</td>
                     <td><span class="uxtl__kind uxtl__kind--closed">{{ row.badge }}</span></td>
                     <td data-change>{{ row.change }}</td>

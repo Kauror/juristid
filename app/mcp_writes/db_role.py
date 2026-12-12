@@ -110,6 +110,9 @@ GATEWAY_WRITES: dict[str, tuple[str, ...]] = {
     # The gateway's security audit rows (a refused token, a refused commit),
     # append-only like the change history: INSERT alone.
     "audit_securityauditevent": ("INSERT",),
+    # The call log (docs/adr/0252): the `mcp` process holds a read-only role, so the gateway
+    # appends one row per tool call for it. INSERT alone: only `web` deletes, after the retention.
+    "mcp_writes_mcptoolcall": ("INSERT",),
 }
 
 #: Table → the write privileges the role holds on it, and nothing else: the
@@ -183,6 +186,7 @@ READABLE = (
     "mcp_writes_mcpwriteevent",
     "mcp_writes_mcpwritecounter",
     "audit_securityauditevent",
+    "mcp_writes_mcptoolcall",
     # Operations' prepare/state: the Teema, its step, deadline, addressee, submission.
     "matters_matter",
     "matters_matterprocedurallink",

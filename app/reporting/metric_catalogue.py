@@ -57,10 +57,10 @@ _ERA_SUBMISSION = (
 #: What every «saadetud arvamused» count reads since the owner's decision of
 #: 2026-11-19 (docs/adr/0214 §6): the one reader `reporting.opinions.opinion_facts`.
 _SENT_OPINIONS_DESCRIPTION = (
-    "Kõik Koja saadetud arvamused ühest lugejast: Juristidis saadetud «Koja "
+    "Kõik Koja saadetud arvamused ühest lugejast: Juristides saadetud «Koja "
     "arvamus», tähtaeg, millele vastati ilma dokumendita, ja registri ajaloo "
     "«välja saadetud». Registri kirje ja Juristidi kirje samal teemal seitsme päeva "
-    "jooksul on üks arvamus; kaks Juristidis registreeritud arvamust on kaks."
+    "jooksul on üks arvamus; kaks Juristides registreeritud arvamust on kaks."
 )
 _SENT_OPINIONS_POPULATION = "Nähtavad päris teemad; saadetud arvamused kolmest kirjest"
 _SENT_OPINIONS_EXCLUSIONS = (
@@ -69,7 +69,7 @@ _SENT_OPINIONS_EXCLUSIONS = (
 _ERA_SENT_OPINIONS = (
     "Aastad 2011–2026 tulevad registri ajaloost («välja saadetud», ilma failita) ja "
     "Juristidi kirjetest; Postipoisi kirjad on lisatud aastatest 2008–2026, kui teema "
-    "oli teada. Saaja, liik ja fail on ainult Juristidis registreeritud arvamusel."
+    "oli teada. Saaja, liik ja fail on ainult Juristides registreeritud arvamusel."
 )
 
 #: The first year the opinions archive holds anything at all. Measured, not
@@ -553,7 +553,7 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
     _matter(
         MATTERS_BY_SUBMISSION_COUNT,
         "Teemad arvamuste arvu järgi",
-        "Mitu Juristidis registreeritud arvamust ühel teemal on: 0, 1 või 2 ja rohkem.",
+        "Mitu Juristides registreeritud arvamust ühel teemal on: 0, 1 või 2 ja rohkem.",
         population="Nähtavad täielikud teemad",
         version=2,
         eligible_record_modes=(RecordMode.FULL.value,),
@@ -574,8 +574,11 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
     ),
     _matter(
         NEW_NATIVE_FULL_MATTERS,
-        "Uusi teemasid perioodil",
-        "Süsteemis loodud täielikud teemad, mille saabumise kuupäev on perioodis.",
+        # L-181 (live user test 10.12): named for what it counts, so it is not
+        # read beside Ülevaade's «Sisse tulnud teemad» (which counts imports).
+        "Juristides loodud uusi teemasid perioodil",
+        "Juristides endas loodud täielikud teemad, mille saabumise kuupäev on perioodis. "
+        "Lovable'ist ja registrist tulnud teemad on Ülevaate näitajas «Sisse tulnud teemad».",
         population="Nähtavad teemad, kirje liik FULL, päritolu NATIVE",
         time_basis=TimeBasis.RECEIVED_DATE,
         eligible_record_modes=(RecordMode.FULL.value,),
@@ -590,10 +593,11 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
     ),
     _matter(
         NEW_NATIVE_FULL_MATTERS_BY_MONTH,
-        "Uued teemad kuude kaupa",
+        "Juristides loodud uued teemad kuude kaupa",
         (
-            "Süsteemis loodud täielikud teemad saabumise kuu järgi. Sama "
-            "populatsioon ja sama kell nagu näitajal „Uusi teemasid perioodil“."
+            "Juristides endas loodud täielikud teemad saabumise kuu järgi. Sama "
+            "populatsioon ja sama kell nagu näitajal „Juristides loodud uusi teemasid "
+            "perioodil“."
         ),
         population="Nähtavad teemad, kirje liik FULL, päritolu NATIVE, saabumise kuupäev teada",
         time_basis=TimeBasis.RECEIVED_DATE,

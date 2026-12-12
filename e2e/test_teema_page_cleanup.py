@@ -97,6 +97,11 @@ def record_koja_arvamus(page, *, sent_on: str) -> None:
         {"name": f"arvamus-{sent_on}.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4"}
     )
     form.locator("[name=sent_on]").fill(sent_on)
+    # «vastab tähtajale» is ticked by default since L-142; these sends are
+    # recorded beside a deadline they do not answer.
+    answers = form.locator("input[name=vastab_tahtajale]")
+    if answers.count():
+        answers.uncheck()
     choose_organisation(page, "koja-adressaat")
     form.get_by_role("button", name="Salvesta", exact=True).click()
     page.wait_for_load_state("networkidle")

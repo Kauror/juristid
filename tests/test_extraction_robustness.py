@@ -428,14 +428,27 @@ def test_an_attachment_with_a_content_id_still_becomes_a_document(
     assert "logo.png" not in filenames
 
 
-def test_a_part_with_no_disposition_and_a_content_id_is_still_inline() -> None:
-    """The case the Content-ID rule exists for: an image the HTML body draws."""
+@pytest.mark.parametrize(
+    ("body", "inline"),
+    [
+        # The case the Content-ID rule exists for: a nameless image the HTML body draws.
+        (
+            b'Content-Type: text/html; charset=utf-8\r\n\r\n<img src="cid:logo@naidis.invalid">',
+            True,
+        ),
+        # No body draws it: a Content-ID alone no longer hides a part (audit A-07).
+        (b"Content-Type: text/plain; charset=utf-8\r\n\r\nSisu", False),
+    ],
+)
+def test_a_part_with_no_disposition_and_a_content_id_is_inline_when_the_body_draws_it(
+    body, inline
+) -> None:
     raw = (
         b"MIME-Version: 1.0\r\n"
         b"Subject: Logo\r\n"
         b"From: keegi@naidis.invalid\r\n"
         b'Content-Type: multipart/mixed; boundary="b"\r\n\r\n'
-        b"--b\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nSisu\r\n"
+        b"--b\r\n" + body + b"\r\n"
         b"--b\r\nContent-Type: image/png\r\nContent-ID: <logo@naidis.invalid>\r\n"
         b"Content-Transfer-Encoding: base64\r\n\r\niVBORw0KGgo=\r\n"
         b"--b--\r\n"
@@ -444,7 +457,7 @@ def test_a_part_with_no_disposition_and_a_content_id_is_still_inline() -> None:
     result = EmlParser().parse(SourceFile(content=raw, filename="kiri.eml", mime_type=EML))
 
     [part] = result.attachments
-    assert part.inline is True
+    assert part.inline is inline
 
 
 def test_an_outlook_attachment_with_a_content_id_is_inline_only_when_hidden() -> None:

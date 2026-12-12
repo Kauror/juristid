@@ -490,6 +490,12 @@ def _target(matter, *, checked: dt.datetime | None) -> WatchTarget:
     )
 
 
+def _ten_days_before_today() -> dt.datetime:
+    # The suite's TODAY is fixed; a real-clock offset made the answers drift with the calendar.
+    noon = dt.datetime.combine(TODAY, dt.time(12, 0))
+    return timezone.make_aware(noon) - dt.timedelta(days=10)
+
+
 def _adr_found(days: list[dt.date], *, reported: int) -> Found:
     items = [
         Item(external_id=f"adr:jm:{n}", title=f"Toote nõuetele vastavus {n}", occurred_on=day)
@@ -503,7 +509,7 @@ def test_watch_page_that_skipped_documents_since_the_last_check_is_partial(
     normal_matter, monkeypatch, settings
 ):
     settings.REGISTER_WATCH_FETCH = True
-    checked = timezone.now() - dt.timedelta(days=10)
+    checked = _ten_days_before_today()
     target = _target(normal_matter, checked=checked)
     answer = _adr_found([TODAY - dt.timedelta(days=n) for n in range(3)], reported=40)
     monkeypatch.setattr(adr, "search", lambda register, words, since: answer)
@@ -539,7 +545,7 @@ def test_watch_page_overlapping_what_was_found_before_is_whole(
     normal_matter, monkeypatch, settings
 ):
     settings.REGISTER_WATCH_FETCH = True
-    target = _target(normal_matter, checked=timezone.now() - dt.timedelta(days=10))
+    target = _target(normal_matter, checked=_ten_days_before_today())
     answer = _adr_found([TODAY, TODAY], reported=40)
     target.findings.create(
         matter=normal_matter, external_id="adr:jm:1", title="Varasem", occurred_on=TODAY

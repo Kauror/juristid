@@ -626,7 +626,14 @@ def create_from_form(
         # something was typed: an empty note would be a row recording that
         # somebody wrote nothing.
         note = (data.get("notes") or "").strip()
-        if note:
+        owner = data.get("owner")
+        if note and owner is not None and getattr(owner, "pk", None) != getattr(actor, "pk", None):
+            # Filed for somebody else: what was typed is for them, so it is a
+            # dated note on the Teema they and colleagues read — the same
+            # record «Märkmed vastutajale» makes on Saabunud (live user test
+            # L-010, L-025, L-093). A private note would reach nobody.
+            add_entry(matter=matter, body=note, author=actor, kind=EntryKind.NOTE)
+        elif note:
             save_personal_note(matter=matter, author=actor, body=note)
         # The similar Matters somebody ticked and the ones chosen by hand
         # (docs/adr/0150 §3): one list, through the one relation service, in
@@ -641,10 +648,10 @@ def create_from_form(
         # (docs/adr/0130 §2).
         brief_summary="",
         stage=data.get("stage"),
-        # Derived in one case only: `Õigusakt` «Koja ettepanek või pöördumine»
-        # is a Teema the Chamber started, `Koja algatus` (docs/adr/0151
-        # amendment of 2026-10-12, `initiative_on_create`).
-        track=Track.KODA_INITIATIVE if data.get("koda_initiative") else "",
+        # `Menetlusliik` as `MatterCreateForm` resolved it (docs/adr/0254):
+        # the lawyer's chip, or `Koja algatus` when `Õigusakt` is «Koja
+        # ettepanek või pöördumine» (docs/adr/0151 amendment of 2026-10-12).
+        track=data.get("track") or (Track.KODA_INITIATIVE if data.get("koda_initiative") else ""),
         # Only the sender side: `Uus teema` no longer asks Adressaat
         # (docs/adr/0090 §5).
         source_organisations=data.get("source_organisations"),

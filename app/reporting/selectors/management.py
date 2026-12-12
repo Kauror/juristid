@@ -94,6 +94,7 @@ from app.reporting.metric_types import (
     Segment,
     distribution_from,
 )
+from app.reporting.rounding import percent as half_up_percent
 from app.reporting.selectors import sent_opinions
 from app.reporting.selectors.base import (
     count,
@@ -632,7 +633,7 @@ def opinions_on_time(context: ReportingContext) -> MetricResult:
     if initiatives:
         notes.append(INITIATIVE_NOTE.format(count=initiatives))
 
-    percent = round(100 * by_group[ON_TIME] / verifiable) if verifiable else 0
+    percent = half_up_percent(by_group[ON_TIME], verifiable) if verifiable else 0
     return simple_result(
         spec,
         context=context,

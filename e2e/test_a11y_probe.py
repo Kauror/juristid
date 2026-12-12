@@ -28,7 +28,7 @@ is how each of them reached production:
 
 **The restored Minu asjad and Osakond layout is not moved by any of this.**
 The fixes are accessible names, ARIA state, focus and key handling there; the
-one placeholder those pages paint empty — Minu asjad's own «Otsi oma asjadest»
+one placeholder those pages paint empty — Minu asjad's own «Otsi tegevustest»
 — keeps its colour, and `PLACEHOLDER_KEPT` says why.
 """
 
@@ -197,7 +197,7 @@ PLACEHOLDERS = r"""
 }
 """
 
-#: Minu asjad's «Otsi oma asjadest» is drawn empty on the restored layout,
+#: Minu asjad's «Otsi tegevustest» is drawn empty on the restored layout,
 #: which its visual baselines hold pixel for pixel. Its placeholder keeps the
 #: colour it has until the owner reopens that layout (A11Y-03, deferred for
 #: this one field; decisions/PK-05).

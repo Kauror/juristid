@@ -389,3 +389,94 @@ def test_a_deleted_teema_leaves_its_letter_waiting_and_applies_the_rest(tmp_path
     assert (
         PostipoissPairing.objects.get(letter__kirja_id="V2014-0110").state == PairingState.PENDING
     )
+
+
+def test_an_archive_letter_is_described_by_its_postipoiss_entry(tmp_path, matter):
+    """«Pealkirjata kiri» (9.12): a Postipoiss file has no archive occurrence or
+    KodaDash reading, so its search row took no title, recipient or date."""
+    from app.legacy_import.opinion_search import archive_index_findings
+    from app.legacy_import.opinion_search_models import OpinionArchiveSearchDocument
+
+    postipoiss.load(_package(tmp_path, [_letter("V2014-0110", reference="2014_85")]), write=True)
+
+    row = OpinionArchiveSearchDocument.objects.get()
+    assert row.title == "Arvamus V2014-0110"
+    assert row.recipient == "Rahandusministeerium"
+    assert row.document_date == dt.date(2014, 3, 10) and row.source_year == 2014
+    assert "V2014-0110" in row.identifiers
+    assert archive_index_findings() == []
+
+
+def test_an_archive_letter_is_found_by_its_postipoiss_text(tmp_path, matter):
+    """9.12: «Rein Lang» stood in the salutation of twelve letters to the Ministry of
+    Justice and the archive search found none. The letter's own text from Postipoiss
+    is the row's body until a reading of the file itself replaces it."""
+    from django.contrib.postgres.search import SearchQuery
+
+    from app.legacy_import.opinion_binary import ArchiveTextState, OpinionArchiveText
+    from app.legacy_import.opinion_search import archive_index_findings
+    from app.legacy_import.opinion_search_models import OpinionArchiveSearchDocument
+
+    letter = _letter("V2014-0130", reference="2014_85")
+    letter["body"] = "Lugupeetud härra Rein Lang. Eesti Kaubandus-Tööstuskoda esitab arvamuse"
+    postipoiss.load(_package(tmp_path, [letter]), write=True)
+
+    def found(word: str) -> int:
+        return OpinionArchiveSearchDocument.objects.filter(
+            search_simple=SearchQuery(word, config="simple")
+        ).count()
+
+    row = OpinionArchiveSearchDocument.objects.get()
+    assert row.has_body_text and "Rein Lang" in row.body_text
+    assert found("lang") == 1
+    assert archive_index_findings() == []
+
+    # A reading of the file itself wins over the register's text.
+    OpinionArchiveText.objects.create(
+        binary=row.binary,
+        state=ArchiveTextState.DONE,
+        body="Riigilõivuseaduse muutmise kohta.",
+        characters=33,
+        parser="test",
+        parser_version="1",
+    )
+    row.refresh_from_db()
+    assert row.body_text == "Riigilõivuseaduse muutmise kohta."
+    assert found("lang") == 0 and found("riigilõivuseaduse") == 1
+    assert archive_index_findings() == []
+
+
+def test_an_archive_letter_without_postipoiss_text_has_no_body(tmp_path, matter):
+    from app.legacy_import.opinion_search_models import OpinionArchiveSearchDocument
+
+    letter = _letter("V2014-0131", reference="2014_85")
+    letter["body"] = ""
+    postipoiss.load(_package(tmp_path, [letter]), write=True)
+
+    row = OpinionArchiveSearchDocument.objects.get()
+    assert not row.has_body_text and row.body_text == ""
+
+
+def test_a_file_postipoiss_gained_later_makes_the_applied_letter_an_opinion(tmp_path, matter):
+    """9.12: V2026-0164 was applied on 18.11 without its attachment; the next
+    package brings the file, and the letter becomes the opinion it is."""
+    postipoiss.load(
+        _package(tmp_path, [_letter("V2014-0120", reference="2014_85", files=())]), write=True
+    )
+    pairing = PostipoissPairing.objects.get(letter__kirja_id="V2014-0120")
+    postipoiss._apply(pairing, matter, actor=None, basis=PairingBasis.AUTOMATIC)
+    assert not Submission.objects.exists()
+
+    report = postipoiss.load(
+        _package(tmp_path / "later", [_letter("V2014-0120", reference="2014_85")]), write=True
+    )
+    assert report.letters_already == 1 and report.files_added_later == 1
+
+    assert postipoiss.complete_applied(write=False).completed == 1
+    assert not Submission.objects.exists()
+    done = postipoiss.complete_applied(write=True)
+
+    assert done.completed == 1 and done.submissions_created == 1
+    submission = Submission.objects.get()
+    assert submission.matter == matter and submission.reference == "V2014-0120"
+    assert postipoiss.complete_applied(write=True).completed == 0

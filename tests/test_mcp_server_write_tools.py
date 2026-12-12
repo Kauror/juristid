@@ -60,6 +60,10 @@ LATER_TOOL_NAMES = {
     "get_data_freshness",
     "get_opinion_statistics",
     "get_recent_activity",
+    "search_everything",
+    "query_data",
+    "get_metric",
+    "get_department",
 }
 
 #: sha256 of the eight read tools' `tools/list` entries (sorted by name, canonical
@@ -778,7 +782,8 @@ def test_read_tools_still_answer_with_a_write_token(writes_on, gateway):
     result = _call("search", {"query": "pakend"})
     assert result.get("isError") is not True
     assert len(result["structuredContent"]["results"]) == 20
-    assert gateway.requests == []
+    # a read prepares and commits nothing; it only appends to the call log (ADR 0252)
+    assert {r.url.path for r in gateway.requests} <= {"/v1/record-call"}
 
 
 # -- the registry's contract -------------------------------------------------------------

@@ -60,6 +60,7 @@ from app.reporting.metric_types import (
     MetricStatus,
     Segment,
 )
+from app.reporting.rounding import percent as half_up_percent
 from app.reporting.selectors import responsibility
 from app.reporting.selectors.base import simple_result, visible_matters
 from app.reporting.selectors.portfolio import month_label, months_between, same_day_last_year
@@ -387,7 +388,7 @@ def opinion_archive_link_coverage(context: ReportingContext) -> MetricResult:
 
     archive_shas = set(OpinionArchiveItem.objects.values_list("sha256", flat=True))
     linked = len(archive_shas & _linked_shas(context))
-    percent = round(linked / total * 100) if total else 0
+    percent = half_up_percent(linked, total) if total else 0
 
     return simple_result(
         spec,

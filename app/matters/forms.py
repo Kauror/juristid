@@ -33,7 +33,11 @@ from app.documents.uploads import UPLOAD_ACCEPT
 from app.matters.date_order import (
     CONFIRM_LABEL,
     DEADLINE_BEFORE_RECEIVED,
+    DEADLINE_TOO_FAR,
+    RECEIVED_IN_FUTURE,
     deadline_precedes_received,
+    deadline_too_far,
+    received_in_future,
 )
 from app.matters.enums import (
     ExternalPositionProvenance,
@@ -47,6 +51,7 @@ from app.matters.enums import (
 from app.matters.initiative import (
     initiative_after_edit,
     initiative_on_create,
+    names_koda_proposal,
 )
 from app.matters.models import (
     DEVELOPMENT_TITLE_MAX_LENGTH,
@@ -91,6 +96,7 @@ from app.workflow.enums import (
     DateSemantics,
     Disposition,
     FollowUpOutcome,
+    Track,
 )
 from app.workflow.models import StageVocabulary
 from app.workflow.selectors import selectable_stages, stage_help_texts, stages_including
@@ -583,6 +589,39 @@ class SingleLegalInstrumentField(forms.ModelMultipleChoiceField):
 def held_legal_instruments_label(held: Sequence[LegalInstrumentType]) -> str:
     """«Jäta alles: VTK + Seadus» — the held choice, in the vocabulary's words."""
     return "Jäta alles: " + " + ".join(item.label_et for item in held)
+
+
+def track_field() -> forms.ChoiceField:
+    """`Menetlusliik` — one of seven, as chips, or «Määramata» (docs/adr/0254).
+
+    On `Uus teema` and `Muuda teemat` alike, from this one definition. Optional:
+    an empty answer is «Määramata», a real chip, so an answer can be taken back.
+    The form resolves it against `Õigusakt` «Koja ettepanek või pöördumine»
+    (:func:`resolve_track`) and hands the view the final value as ``track``.
+    """
+    return forms.ChoiceField(
+        label="Menetlusliik",
+        choices=[("", "Määramata"), *Track.choices],
+        required=False,
+        widget=forms.RadioSelect(attrs={"class": "chip__input"}),
+    )
+
+
+def resolve_track(*, chosen: str, initiative_rule: bool | None) -> str:
+    """The `Menetlusliik` a save writes (docs/adr/0254 §2).
+
+    ``initiative_rule`` is what `Õigusakt` alone says about `Koja algatus`:
+    ``True`` or ``False`` when the instrument moved it in this save, ``None``
+    when it did not. The instrument wins when it moved: choosing «Koja
+    ettepanek või pöördumine» is a Chamber initiative whatever chip is ticked,
+    and changing away from it ends one. Otherwise the person's chip is the
+    answer.
+    """
+    if initiative_rule is True:
+        return Track.KODA_INITIATIVE
+    if initiative_rule is False and chosen == Track.KODA_INITIATIVE:
+        return ""
+    return chosen or ""
 
 
 def legal_instruments_field() -> SingleLegalInstrumentField:
@@ -1362,6 +1401,52 @@ def organisation_alias_terms() -> dict[str, str]:
     return {key: "|".join(sorted(set(values))) for key, values in terms.items()}
 
 
+def clean_date_sanity(form: Any, cleaned: dict[str, Any], *, matter: Any = None) -> None:
+    """A received date still to come, or an opinion deadline years away: refused.
+
+    Given ``matter`` (Muuda teemat), only a value that differs from the stored
+    one is judged, so a stored oddity never blocks an unrelated correction.
+    """
+    today = timezone.localdate()
+    received = cleaned.get("received_date")
+    deadline = cleaned.get("response_deadline")
+    received_changed = matter is None or received != matter.received_date
+    deadline_changed = matter is None or deadline != matter.response_deadline
+    if received_changed and received_in_future(received, today):
+        form.add_error("received_date", RECEIVED_IN_FUTURE)
+    if deadline_changed and deadline_too_far(deadline, today):
+        form.add_error("response_deadline", DEADLINE_TOO_FAR)
+
+
+#: Characters that reorder or hide text: the bidirectional controls (U+202A–E,
+#: U+2066–9), the marks (U+200E–F, U+061C) and zero-width ones. A title holding
+#: U+202E reads backwards on every page and can disguise a file name (L-191).
+_INVISIBLE_CONTROLS = dict.fromkeys(
+    [
+        *range(0x202A, 0x202F),
+        *range(0x2066, 0x206A),
+        0x200E,
+        0x200F,
+        0x061C,
+        0x200B,
+        0x200C,
+        0x200D,
+        0x2060,
+        0xFEFF,
+    ]
+)
+
+
+def strip_invisible_controls(value: str) -> str:
+    """``value`` without direction or zero-width control characters."""
+    return value.translate(_INVISIBLE_CONTROLS)
+
+
+def clean_title_text(value: str) -> str:
+    """A title as stored: controls removed, then trimmed (L-191)."""
+    return strip_invisible_controls(value).strip()
+
+
 class MatterCreateForm(
     PolicyAreaChoicesMixin, LegalInstrumentChoicesMixin, OrganisationPickerChoicesMixin, forms.Form
 ):
@@ -1417,6 +1502,8 @@ class MatterCreateForm(
     notes = forms.CharField(
         label="Märkmed",
         required=False,
+        # No help line under the box: the owner removed it (2026-12-11). Where the
+        # note lands (L-010) is decided in intake.py, not explained on the page.
         widget=forms.Textarea(
             attrs={"class": "railnote__area railnote__area--create", "rows": "3"}
         ),
@@ -1488,8 +1575,13 @@ class MatterCreateForm(
         # (app/workflow/selectors.py, Uus teema redesign §8).
         widget=StageRadioSelect(attrs={"class": "chip__input"}),
     )
-    #: `Menetlusliik` is deliberately absent from this form, and deliberately
-    #: not derived either.
+    #: `Menetlusliik`, asked again (owner's decision of 2026-12-11,
+    #: docs/adr/0254, superseding docs/adr/0090 §4 on this point). The text
+    #: below is why it was taken off; it stays as the record of that reasoning.
+    #: It is still never *derived* from the instrument, apart from `Koja
+    #: algatus` (`resolve_track`).
+    track = track_field()
+    #:
     #:
     #: It asked the lawyer to classify the same file a second time. The reviewed
     #: `Õigusakt` vocabulary names *siseriiklik* or *ELi* in the label, so the
@@ -1709,7 +1801,14 @@ class MatterCreateForm(
         # (docs/adr/0151, amendment of 2026-10-12): derived here, once, and
         # handed to the view as `koda_initiative` — the stored fact is still
         # `Matter.track` «Koja algatus» and nothing else.
-        initiative = initiative_on_create(cleaned.get("legal_instruments"))
+        # `Menetlusliik` is asked again (docs/adr/0254): the instrument still
+        # makes the Teema `Koja algatus`, and a lawyer may answer it directly.
+        names_proposal = initiative_on_create(cleaned.get("legal_instruments"))
+        cleaned["track"] = resolve_track(
+            chosen=cleaned.get("track") or "",
+            initiative_rule=True if names_proposal else None,
+        )
+        initiative = cleaned["track"] == Track.KODA_INITIATIVE
         cleaned["koda_initiative"] = initiative
 
         # **A Chamber initiative records no `Saabus`** (docs/adr/0151 §2). Not
@@ -1732,9 +1831,17 @@ class MatterCreateForm(
         ) and not cleaned.get("kinnita_kuupaevad"):
             self.date_order_warning = True
             self.add_error("response_deadline", DEADLINE_BEFORE_RECEIVED)
+        clean_date_sanity(self, cleaned)
 
         clean_sent_proposal(self, cleaned, initiative=initiative)
         return cleaned
+
+    def clean_title(self) -> str:
+        """Direction and zero-width controls removed (live user test L-191)."""
+        value = clean_title_text(self.cleaned_data.get("title") or "")
+        if not value:
+            raise forms.ValidationError("See lahter on nõutav.")
+        return value
 
     def clean_sent_recipient_name(self) -> str:
         """Collapse the typed name. Resolve nothing, create nothing — the
@@ -2005,7 +2112,11 @@ class MatterEditForm(
     )
     #: `Sulge teema ja lõpeta ka järelkontroll`, drawn after a refused closure (docs/adr/0146 §8).
     confirm_follow_up_closure = follow_up_closure_field()
-    #: `Menetlusliik` is deliberately absent, as it is from `MatterCreateForm`.
+    #: `Menetlusliik`, asked again here as on `Uus teema` (owner's decision of
+    #: 2026-12-11, docs/adr/0254, superseding docs/adr/0097 §3 on this point).
+    #: The reasoning below is the record of why it had been taken off.
+    track = track_field()
+    #:
     #:
     #: `Uus teema` is the master and `Uus teema` never asked it, so this page
     #: asking it was the drift itself: a lawyer files a Teema without ever
@@ -2289,16 +2400,54 @@ class MatterEditForm(
         clean_legal_instrument_answer(self, cleaned)
         matter = getattr(self, "matter", None)
         if matter is not None:
-            cleaned["koda_initiative"] = initiative_after_edit(
-                matter=matter,
-                held=list(matter.legal_instruments.all()),
-                chosen=list(cleaned.get("legal_instruments") or []),
-            )
+            held = list(matter.legal_instruments.all())
+            chosen = list(cleaned.get("legal_instruments") or [])
+            was, now = names_koda_proposal(held), names_koda_proposal(chosen)
+            # The instrument moves `Koja algatus` only when it changed to or
+            # from «Koja ettepanek või pöördumine» in this save; otherwise the
+            # `Menetlusliik` chip is the answer (docs/adr/0254 §2).
+            rule = True if now and not was else (False if was and not now else None)
+            if "track" in self.fields:
+                # A POST without the field at all (a page opened before the
+                # control existed) leaves the stored answer as it is; only a
+                # posted «Määramata» clears it.
+                chosen_track = (
+                    cleaned.get("track") or "" if "track" in self.data else matter.track or ""
+                )
+                cleaned["track"] = resolve_track(chosen=chosen_track, initiative_rule=rule)
+                cleaned["koda_initiative"] = cleaned["track"] == Track.KODA_INITIATIVE
+            else:
+                cleaned["koda_initiative"] = initiative_after_edit(
+                    matter=matter, held=held, chosen=chosen
+                )
         clean_initiative_dates(self, cleaned)
+        # The checks `Uus teema` and the header editors make, here too (live
+        # user test L-274): a future arrival, a deadline years away, and a
+        # deadline before the arrival — the last a warning confirmed once.
+        if matter is not None:
+            clean_date_sanity(self, cleaned, matter=matter)
+            moved = (cleaned.get("received_date"), cleaned.get("response_deadline")) != (
+                matter.received_date,
+                matter.response_deadline,
+            )
+            if (
+                moved
+                and deadline_precedes_received(
+                    received=cleaned.get("received_date"),
+                    deadline=cleaned.get("response_deadline"),
+                )
+                and not cleaned.get("kinnita_kuupaevad")
+            ):
+                self.date_order_warning = True
+                self.add_error("response_deadline", DEADLINE_BEFORE_RECEIVED)
         return cleaned
 
+    #: «Kuupäevad on õiged, salvesta siiski», as on `Uus teema` (docs/adr/0166 §4).
+    kinnita_kuupaevad = forms.BooleanField(label=CONFIRM_LABEL, required=False)
+    date_order_warning = False
+
     def clean_title(self) -> str:
-        value = (self.cleaned_data.get("title") or "").strip()
+        value = clean_title_text(self.cleaned_data.get("title") or "")
         if not value:
             raise forms.ValidationError("Teemal peab olema pealkiri.")
         return value
@@ -2332,6 +2481,7 @@ def edit_initial(matter: Matter) -> dict[str, Any]:
         "title": matter.title,
         "brief_summary": matter.brief_summary,
         "owner": matter.owner_id,
+        "track": matter.track or "",
         "stage": matter.stage_id,
         "policy_areas": [area.pk for area in matter.policy_areas.all()],
         # The chip renders ticked whenever this Matter holds a free-text area,
@@ -3944,6 +4094,11 @@ class IncomingIntakeForm(OrganisationPickerChoicesMixin, forms.Form):
             }
         ),
     )
+
+    def clean_title(self) -> str:
+        """Direction and zero-width controls removed (live user test L-191)."""
+        return clean_title_text(self.cleaned_data.get("title") or "")
+
     brief_summary = forms.CharField(
         label="Lühikokkuvõte",
         required=False,

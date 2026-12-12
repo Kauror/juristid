@@ -1,5 +1,7 @@
 {% comment %}
-**What else this opinion finishes** — each named by the person, each unticked.
+**What else this opinion finishes** — each named by the person. The current
+deadline's box is ticked when the form is first drawn (live user test L-142: a late
+answer went unrecorded because nobody noticed the box); every other box is unticked.
 
 * `Vastab arvamuse küsimisele` — records this opinion as the answer to the
   current `Arvamuse tähtaeg` and ends it. It carries the deadline's token as the
@@ -25,7 +27,7 @@ drawn form is refused rather than recorded as a second opinion.
     </p>
   {% elif matter.response_deadline %}
     <label class="cx-check cx-check--action" for="id_koja_arvamus_vastab">
-      <input type="checkbox" name="vastab_tahtajale" id="id_koja_arvamus_vastab" value="{{ deadline_revision }}"{% if refused_choices.answers_deadline %} checked{% endif %}>
+      <input type="checkbox" name="vastab_tahtajale" id="id_koja_arvamus_vastab" value="{{ deadline_revision }}"{% if refused_choices %}{% if refused_choices.answers_deadline %} checked{% endif %}{% else %} checked{% endif %}>
       <span>Vastab arvamuse küsimisele: <span class="cx-check__task">tähtaeg {{ matter.response_deadline|date:"j.n.Y" }}</span></span>
     </label>
   {% endif %}

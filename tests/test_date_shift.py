@@ -115,8 +115,29 @@ def test_the_three_choices_are_offered_in_order():
     ]
 
 
+def test_a_passed_day_moves_from_today_and_says_so():
+    """L-219: «+1 päev» on a step eight days late used to leave it seven days late."""
+    today = date(2026, 12, 10)
+    assert [(c.label, c.display) for c in date_shift.choices(date(2026, 12, 2), today)] == [
+        ("Homme", "11.12.2026"),
+        ("Nädala pärast", "17.12.2026"),
+        ("Kuu pärast", "10.1.2027"),
+    ]
+    assert date_shift.shifted(date(2026, 12, 2), "paev", today) == date(2026, 12, 11)
+    assert date_shift.shifted(date(2026, 12, 20), "paev", today) == date(2026, 12, 21)
+
+
+def test_an_overdue_step_is_moved_past_today(specialist, normal_matter):
+    today = timezone.localdate()
+    action = current(normal_matter, today - timedelta(days=8))
+
+    result = shift(action, "paev", proposed=today + timedelta(days=1))
+
+    assert result.new_date == today + timedelta(days=1)
+
+
 def test_an_unknown_move_is_refused(specialist, normal_matter):
-    action = current(normal_matter, date(2026, 11, 5))
+    action = current(normal_matter, date(2027, 11, 5))
 
     with refused(date_shift.SHIFT_UNKNOWN):
         shift(action, "aasta")
@@ -134,7 +155,7 @@ def test_a_current_step_moves_through_the_canonical_edit_and_keeps_everything_el
     step = MatterPlanStep.objects.create(matter=matter, title="Tutvu materjaliga", position=0)
     action = current(
         matter,
-        date(2026, 11, 5),
+        date(2027, 11, 5),
         responsible=other_specialist,
         plan_step=step,
         source_text="Registrist: saada arvamus",
@@ -146,9 +167,9 @@ def test_a_current_step_moves_through_the_canonical_edit_and_keeps_everything_el
 
     action.refresh_from_db()
     new = result.action
-    assert (result.old_date, result.new_date) == (date(2026, 11, 5), date(2026, 11, 12))
+    assert (result.old_date, result.new_date) == (date(2027, 11, 5), date(2027, 11, 12))
     assert result.message == "Kuupäev muudetud: 5.11 → 12.11."
-    assert new.status == ActionStatus.OPEN and new.target_date == date(2026, 11, 12)
+    assert new.status == ActionStatus.OPEN and new.target_date == date(2027, 11, 12)
     assert new.date_precision == DatePrecision.EXACT
     assert (new.text, new.kind, new.date_semantics) == (
         "Saadan arvamuse",
@@ -163,16 +184,16 @@ def test_a_current_step_moves_through_the_canonical_edit_and_keeps_everything_el
     assert new.matter_id == matter.pk
     assert action.status == ActionStatus.SUPERSEDED
     assert action.replaced_by_id == new.pk
-    assert action.target_date == date(2026, 11, 5)
+    assert action.target_date == date(2027, 11, 5)
     event = ChangeEvent.objects.filter(event_type=ChangeEventType.NEXT_ACTION_SET).latest("pk")
     assert event.payload["replaced"] == str(action.pk)
-    assert event.payload["target_date"] == "2026-11-12"
+    assert event.payload["target_date"] == "2027-11-12"
     assert event.actor == specialist
 
 
 def test_a_planned_step_moves_and_the_current_one_is_untouched(specialist, normal_matter):
-    now = current(normal_matter, date(2026, 11, 3), text="Praegune")
-    later = planned(normal_matter, date(2026, 11, 20), text="Planeeritud")
+    now = current(normal_matter, date(2027, 11, 3), text="Praegune")
+    later = planned(normal_matter, date(2027, 11, 20), text="Planeeritud")
     step = MatterPlanStep.objects.create(matter=normal_matter, title="Samm", position=0)
     NextAction.objects.filter(pk=later.pk).update(
         plan_step=step, visibility_override=Visibility.RESTRICTED
@@ -184,20 +205,20 @@ def test_a_planned_step_moves_and_the_current_one_is_untouched(specialist, norma
     later.refresh_from_db()
     now.refresh_from_db()
     new = result.action
-    assert new.status == ActionStatus.PLANNED and new.target_date == date(2026, 12, 20)
+    assert new.status == ActionStatus.PLANNED and new.target_date == date(2027, 12, 20)
     assert new.text == "Planeeritud" and new.responsible == later.responsible
     assert new.plan_step_id == step.pk
     assert new.visibility_override == Visibility.RESTRICTED
     assert later.status == ActionStatus.SUPERSEDED and later.replaced_by_id == new.pk
-    assert now.status == ActionStatus.OPEN and now.target_date == date(2026, 11, 3)
+    assert now.status == ActionStatus.OPEN and now.target_date == date(2027, 11, 3)
 
 
 def test_moving_writes_nothing_but_the_step(specialist):
     """No meeting, note, stage move, closure or other date changes."""
-    matter = factories.MatterFactory(owner=specialist, response_deadline=date(2026, 11, 30))
+    matter = factories.MatterFactory(owner=specialist, response_deadline=date(2027, 11, 30))
     effective = factories.EffectiveDateFactory(matter=matter, date_value=date(2027, 1, 1))
     important = factories.ImportantDateFactory(matter=matter)
-    action = current(matter, date(2026, 11, 5))
+    action = current(matter, date(2027, 11, 5))
     before = set(ChangeEvent.objects.values_list("pk", flat=True))
     stage = matter.stage_id
 
@@ -207,7 +228,7 @@ def test_moving_writes_nothing_but_the_step(specialist):
     effective.refresh_from_db()
     important_before = (important.date_value, important.status)
     important.refresh_from_db()
-    assert matter.response_deadline == date(2026, 11, 30)
+    assert matter.response_deadline == date(2027, 11, 30)
     assert matter.is_open and matter.stage_id == stage
     assert effective.date_value == date(2027, 1, 1)
     assert (important.date_value, important.status) == important_before
@@ -225,37 +246,37 @@ def test_moving_writes_nothing_but_the_step(specialist):
 
 
 def test_a_second_press_does_not_move_twice(specialist, normal_matter):
-    action = current(normal_matter, date(2026, 11, 5))
+    action = current(normal_matter, date(2027, 11, 5))
     shift(action, "nadal")
 
     with refused(date_shift.SHIFT_STALE):
-        shift(action, "nadal", source=date(2026, 11, 5))
+        shift(action, "nadal", source=date(2027, 11, 5))
 
     assert NextAction.objects.get(matter=normal_matter, status=ActionStatus.OPEN).target_date == (
-        date(2026, 11, 12)
+        date(2027, 11, 12)
     )
 
 
 def test_a_day_changed_in_another_tab_is_refused(specialist, normal_matter):
-    action = current(normal_matter, date(2026, 11, 5))
-    NextAction.objects.filter(pk=action.pk).update(target_date=date(2026, 11, 7))
+    action = current(normal_matter, date(2027, 11, 5))
+    NextAction.objects.filter(pk=action.pk).update(target_date=date(2027, 11, 7))
     count = NextAction.objects.count()
 
     with refused(date_shift.SHIFT_STALE):
-        shift(action, "paev", source=date(2026, 11, 5))
+        shift(action, "paev", source=date(2027, 11, 5))
 
     assert NextAction.objects.count() == count
 
 
 def test_a_proposed_day_that_disagrees_with_the_server_is_refused(specialist, normal_matter):
-    action = current(normal_matter, date(2026, 11, 5))
+    action = current(normal_matter, date(2027, 11, 5))
 
     with refused(date_shift.SHIFT_STALE):
-        shift(action, "paev", proposed=date(2026, 11, 8))
+        shift(action, "paev", proposed=date(2027, 11, 8))
 
 
 def test_a_finished_step_is_refused(specialist, normal_matter):
-    action = current(normal_matter, date(2026, 11, 5))
+    action = current(normal_matter, date(2027, 11, 5))
     NextAction.objects.filter(pk=action.pk).update(
         status=ActionStatus.COMPLETED, ended_at=timezone.now()
     )
@@ -265,7 +286,7 @@ def test_a_finished_step_is_refused(specialist, normal_matter):
 
 
 def test_a_closed_matter_is_refused(specialist, normal_matter):
-    action = current(normal_matter, date(2026, 11, 5))
+    action = current(normal_matter, date(2027, 11, 5))
     type(normal_matter).objects.filter(pk=normal_matter.pk).update(
         is_open=False, disposition=Disposition.COMPLETED, closed_at=timezone.now()
     )
@@ -282,7 +303,7 @@ def test_a_closed_matter_is_refused(specialist, normal_matter):
     ],
 )
 def test_a_review_date_is_not_moved_here(specialist, normal_matter, kind, semantics):
-    action = current(normal_matter, date(2026, 11, 5), kind=kind, date_semantics=semantics)
+    action = current(normal_matter, date(2027, 11, 5), kind=kind, date_semantics=semantics)
 
     with refused(date_shift.SHIFT_NOT_ELIGIBLE):
         shift(action, "paev")
@@ -290,7 +311,7 @@ def test_a_review_date_is_not_moved_here(specialist, normal_matter, kind, semant
 
 def test_an_approximate_step_is_not_moved_here(specialist, normal_matter):
     action = current(
-        normal_matter, date(2026, 11, 1), date_precision=DatePrecision.MONTH, text="Novembris"
+        normal_matter, date(2027, 11, 1), date_precision=DatePrecision.MONTH, text="Novembris"
     )
 
     with refused(date_shift.SHIFT_NOT_ELIGIBLE):
@@ -298,7 +319,7 @@ def test_an_approximate_step_is_not_moved_here(specialist, normal_matter):
 
 
 def test_a_step_with_nobody_responsible_is_not_moved_here(specialist, normal_matter):
-    action = current(normal_matter, date(2026, 11, 5))
+    action = current(normal_matter, date(2027, 11, 5))
     NextAction.objects.filter(pk=action.pk).update(responsible=None)
 
     with refused(date_shift.SHIFT_NOT_ELIGIBLE):
@@ -311,17 +332,17 @@ def test_a_step_whose_responsible_person_has_left_is_not_offered_or_moved(
 ):
     """Review of #551: offered, then refused with «Valitud vastutaja…» on the
     current path and moved on the planned one — now neither."""
-    current(normal_matter, date(2026, 11, 3), text="Praegune")
+    current(normal_matter, date(2027, 11, 3), text="Praegune")
     step = (
-        current(normal_matter, date(2026, 11, 5), responsible=other_specialist)
+        current(normal_matter, date(2027, 11, 5), responsible=other_specialist)
         if which == "current"
-        else planned(normal_matter, date(2026, 11, 20))
+        else planned(normal_matter, date(2027, 11, 20))
     )
     NextAction.objects.filter(pk=step.pk).update(responsible=other_specialist)
     type(other_specialist).objects.filter(pk=other_specialist.pk).update(is_active=False)
     step.refresh_from_db()
     assert not date_shift.is_shiftable(step)
-    items = wi.work_items(specialist, today=date(2026, 11, 1), responsible=other_specialist)
+    items = wi.work_items(specialist, today=date(2027, 11, 1), responsible=other_specialist)
     assert all(not item.is_date_shiftable for item in items if item.object_id == step.pk)
 
     with refused(date_shift.SHIFT_NOT_ELIGIBLE):
@@ -347,16 +368,16 @@ def test_an_opinion_follow_up_check_is_not_moved_here(specialist, normal_matter)
 
 
 def test_the_route_moves_and_returns_to_the_same_desk_and_period(client, specialist, normal_matter):
-    action = current(normal_matter, date(2026, 11, 5))
+    action = current(normal_matter, date(2027, 11, 5))
     client.force_login(specialist)
-    back = f"{MY_WORK}?kuni=koik&kalender=kuu&kalendri_aeg=2026-11"
+    back = f"{MY_WORK}?kuni=koik&kalender=kuu&kalendri_aeg=2027-11"
 
-    response = post(client, action, "nadal", back=back, proposed=date(2026, 11, 12))
+    response = post(client, action, "nadal", back=back, proposed=date(2027, 11, 12))
 
     assert response.status_code == 302
     assert response["Location"] == back
     new = NextAction.objects.get(matter=normal_matter, status=ActionStatus.OPEN)
-    assert new.target_date == date(2026, 11, 12)
+    assert new.target_date == date(2027, 11, 12)
     page = client.get(back).content.decode()
     assert "Kuupäev muudetud: 5.11 → 12.11." in page
 
@@ -366,7 +387,7 @@ def test_the_route_moves_and_returns_to_the_same_desk_and_period(client, special
     ["https://example.com/minu-asjad/", "//example.com/", "/teemad/", "minu-asjad", ""],
 )
 def test_the_return_address_is_only_ever_a_desk(client, specialist, normal_matter, back):
-    action = current(normal_matter, date(2026, 11, 5))
+    action = current(normal_matter, date(2027, 11, 5))
     client.force_login(specialist)
 
     response = post(client, action, "paev", back=back)
@@ -375,7 +396,7 @@ def test_the_return_address_is_only_ever_a_desk(client, specialist, normal_matte
 
 
 def test_a_colleagues_desk_is_a_valid_return(client, department_head, specialist, normal_matter):
-    action = current(normal_matter, date(2026, 11, 5))
+    action = current(normal_matter, date(2027, 11, 5))
     client.force_login(department_head)
     back = reverse("matters:person_work", kwargs={"pk": specialist.pk})
 
@@ -388,34 +409,34 @@ def test_a_colleagues_desk_is_a_valid_return(client, department_head, specialist
 
 
 def test_a_refusal_says_why_and_moves_nothing(client, specialist, normal_matter):
-    action = current(normal_matter, date(2026, 11, 5))
+    action = current(normal_matter, date(2027, 11, 5))
     client.force_login(specialist)
 
-    response = post(client, action, "paev", source=date(2026, 11, 4))
+    response = post(client, action, "paev", source=date(2027, 11, 4))
 
     assert response.status_code == 302
     page = client.get(MY_WORK).content.decode()
     assert "Kuupäeva ei muudetud" in page
-    assert NextAction.objects.get(pk=action.pk).target_date == date(2026, 11, 5)
+    assert NextAction.objects.get(pk=action.pk).target_date == date(2027, 11, 5)
 
 
 @pytest.mark.parametrize("who", ["reader", "administrator"])
 def test_a_reader_or_an_administrator_cannot_move_a_date(client, request, normal_matter, who):
-    action = current(normal_matter, date(2026, 11, 5))
+    action = current(normal_matter, date(2027, 11, 5))
     client.force_login(request.getfixturevalue(who))
 
     assert post(client, action, "paev").status_code == 404
-    assert NextAction.objects.get(pk=action.pk).target_date == date(2026, 11, 5)
+    assert NextAction.objects.get(pk=action.pk).target_date == date(2027, 11, 5)
 
 
 def test_an_action_of_another_matter_is_not_found(client, specialist, normal_matter):
-    action = current(normal_matter, date(2026, 11, 5))
+    action = current(normal_matter, date(2027, 11, 5))
     other = factories.MatterFactory(owner=specialist)
     client.force_login(specialist)
 
     response = client.post(
         reverse("matters:shift_action_date", kwargs={"pk": other.pk, "action_id": action.pk}),
-        {"nihe": "paev", "kuupaev": "2026-11-05", "tagasi": MY_WORK},
+        {"nihe": "paev", "kuupaev": "2027-11-05", "tagasi": MY_WORK},
     )
 
     assert response.status_code == 404
@@ -423,7 +444,7 @@ def test_an_action_of_another_matter_is_not_found(client, specialist, normal_mat
 
 
 def test_get_is_not_allowed(client, specialist, normal_matter):
-    action = current(normal_matter, date(2026, 11, 5))
+    action = current(normal_matter, date(2027, 11, 5))
     client.force_login(specialist)
 
     response = client.get(
@@ -480,8 +501,8 @@ def test_minu_asjad_offers_it_only_on_eligible_rows(client, specialist):
 
 
 def test_the_work_item_rule_matches_the_service(specialist, normal_matter):
-    action = current(normal_matter, date(2026, 11, 5))
-    items = wi.work_items(specialist, today=date(2026, 11, 1), responsible=specialist)
+    action = current(normal_matter, date(2027, 11, 5))
+    items = wi.work_items(specialist, today=date(2027, 11, 1), responsible=specialist)
 
     (item,) = [i for i in items if i.object_id == action.pk]
     assert item.is_date_shiftable

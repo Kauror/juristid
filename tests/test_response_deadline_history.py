@@ -444,6 +444,63 @@ def test_a_withdrawn_answer_needs_review_and_reopens_nothing(specialist, send):
     assert matter.response_deadline is None
 
 
+def test_a_withdrawn_answer_is_a_ripe_review_on_the_work_lists(specialist, send):
+    """L-158: the header says «vajab ülevaatamist», and every work list reading
+    the shared model now carries the same date as a review — never as «üle»."""
+    matter = _requested(specialist, _days(-10))
+    opinion = send(matter)
+    resolve_response_deadline(
+        matter=matter,
+        outcome=ResponseDeadlineOutcome.ANSWERED,
+        actor=specialist,
+        submission=opinion,
+    )
+    assert not [i for i in wi.work_items(specialist, responsible=specialist) if i.matter == matter]
+
+    withdraw_submission(submission=opinion, reason="Sünteetiline tagasivõtmine", actor=specialist)
+
+    (item,) = [i for i in wi.work_items(specialist, responsible=specialist) if i.matter == matter]
+    assert item.when == _days(-10)
+    assert item.is_review_ripe and not item.is_overdue
+    assert item.text == wi.WITHDRAWN_ANSWER_TEXT
+    assert item.short_date == "10 p tagasi"
+    assert matter.pk in wi.work_population_ids(specialist, wi.WORK_RIPE)
+
+
+def test_a_closed_teema_no_longer_asks_to_review_its_withdrawn_answer(specialist, send):
+    """L-167: «vajab ülevaatamist» stayed on a Teema closed as Jõustunud."""
+    matter = _requested(specialist, _days(-3))
+    opinion = send(matter)
+    resolve_response_deadline(
+        matter=matter,
+        outcome=ResponseDeadlineOutcome.ANSWERED,
+        actor=specialist,
+        submission=opinion,
+    )
+    withdraw_submission(submission=opinion, reason="Sünteetiline tagasivõtmine", actor=specialist)
+    matter.is_open = False
+
+    (ended,) = ended_deadlines(matter, specialist)
+    assert not ended.needs_review
+
+
+def test_a_withdrawn_answer_with_a_note_or_a_new_deadline_is_not_listed(specialist, send):
+    matter = _requested(specialist, _days(-3))
+    opinion = send(matter)
+    resolve_response_deadline(
+        matter=matter,
+        outcome=ResponseDeadlineOutcome.ANSWERED,
+        actor=specialist,
+        submission=opinion,
+    )
+    withdraw_submission(submission=opinion, reason="Sünteetiline tagasivõtmine", actor=specialist)
+    change_response_deadline(matter=matter, deadline=_days(20), actor=specialist)
+
+    rows = [i for i in wi.work_items(specialist, responsible=specialist) if i.matter == matter]
+    assert [i.text for i in rows] == [""]
+    assert rows[0].when == _days(20)
+
+
 def test_the_answering_opinion_is_named_only_to_a_reader_who_may_see_it(
     specialist, reader, administrator, send
 ):

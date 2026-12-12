@@ -2784,6 +2784,7 @@ def edit_matter(
     save_procedural_link: Callable[[], None] = _no_procedural_link,
     previous_answer_kind: str | None = None,
     previous_answered_on: Any = None,
+    track: str | None = None,
 ) -> None:
     """`Muuda teemat` — the whole record, corrected in one save (JARCH-001).
 
@@ -2845,6 +2846,7 @@ def edit_matter(
     from app.matters.services import (
         assign_matter,
         change_stage,
+        change_track,
         guard_matter_revision,
         resolve_source_organisations,
         set_brief_summary,
@@ -2884,12 +2886,19 @@ def edit_matter(
             ),
             actor=actor,
         )
-        apply_initiative_after_edit(
-            matter=matter,
-            held=held_instruments,
-            chosen=list(legal_instruments),
-            actor=actor,
-        )
+        if track is None:
+            apply_initiative_after_edit(
+                matter=matter,
+                held=held_instruments,
+                chosen=list(legal_instruments),
+                actor=actor,
+            )
+        else:
+            # `Menetlusliik` as the form resolved it against `Õigusakt`
+            # (docs/adr/0254 §2): the chip, or `Koja algatus` where the
+            # instrument moved it. Written where the initiative was, so the
+            # dates below are judged on the track this save gives.
+            change_track(matter=matter, track=track, actor=actor)
         set_matter_dates(matter=matter, received_date=received_date, actor=actor)
         change_response_deadline(
             matter=matter,

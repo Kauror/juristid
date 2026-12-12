@@ -99,14 +99,14 @@ def test_a_passed_review_date_is_ripe_and_never_overdue(specialist, today, kind,
     # dated work, not a category of their own. What did not change, and is the
     # whole point of this test, is that a passed review is never late: it is not
     # in the red band, it is not counted as overdue, and its row prints a
-    # neutral «N p» rather than «N p üle» (design handoff 03 §1).
+    # neutral «N p tagasi» rather than «N p üle» (design handoff 03 §1; L-186).
     assert "Ootan ministeeriumi vastust" in _texts(bands.get(wi.BAND_WEEK))
     assert wi.BAND_OVERDUE not in bands
     item = next(
         row for row in bands[wi.BAND_WEEK].items if row.text == "Ootan ministeeriumi vastust"
     )
     assert item.is_review_ripe and not item.is_overdue
-    assert item.short_date == "30 p"
+    assert item.short_date == "30 p tagasi"
     work = build_my_work(specialist, today=today)
     assert work.overdue == 0
 

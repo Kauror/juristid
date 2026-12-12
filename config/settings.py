@@ -826,6 +826,9 @@ EXTRACTION_STALE_CLAIM_MINUTES = env_int("EXTRACTION_STALE_CLAIM_MINUTES", 30)
 # FAILED instead of taking it again past this number (AUD-045).
 EXTRACTION_MAX_ATTEMPTS = env_int("EXTRACTION_MAX_ATTEMPTS", 3)
 EXTRACTION_WORKER_IDLE_SECONDS = env_int("EXTRACTION_WORKER_IDLE_SECONDS", 10)
+# The nightly `documents` step (manage.py nightly_read_documents): at most this many files a
+# night; the rest wait for the next night. Its time is bounded by the step's budget as well.
+NIGHTLY_DOCUMENTS_LIMIT = env_int("JURISTID_NIGHTLY_DOCUMENTS_LIMIT", 400)
 
 # Where the worker marks that its loop turned, so a container healthcheck can
 # tell a wedged worker from a busy one. Inside the container and per-container
@@ -1052,7 +1055,7 @@ TRUST_CF_CONNECTING_IP = BEHIND_TLS_PROXY
 # Application metadata and logging
 # --------------------------------------------------------------------------
 
-APPLICATION_NAME = "Koda Õigusloome"
+APPLICATION_NAME = "Õigusloome"
 # Shown in the footer and returned by /healthz. The default is what an
 # unconfigured process claims about itself, so it has to be the truth: it sat at
 # "Stage 2A" through five merged stages, telling every reader of the rehearsal
@@ -1365,6 +1368,35 @@ MCP_READ_CALLS_PER_DAY = env_int("MCP_READ_CALLS_PER_DAY", 5000)
 # granted, the approval page answers 404 and the gateway refuses every call.
 # Reading is unaffected either way.
 MCP_WRITES_ENABLED = env_bool("MCP_WRITES_ENABLED", False)
+# -- MCP reads: department-level reads for every connection (docs/adr/0251) -----
+#
+# Off by default: the department-head reads (get_department, scope=department on
+# get_recent_activity) and the Monitooring candidates follow the page's own
+# audience rules. On, every connected reader gets them, for the testing phase.
+# Writes are not affected: they stay behind the write scope and a grant.
+MCP_OPEN_READ = env_bool("MCP_OPEN_READ", False)
+# -- MCP without sign-in: a read-only endpoint for the workspace-only ChatGPT app (ADR 0253) --
+#
+# Off by default and the one switch: MCP_ANON_ENABLED. On, the `mcp` process also answers
+# POST /a/<MCP_ANON_PATH_SECRET>/mcp, with no OAuth, the read tools only (the write tools are not
+# built into that server at all), reading as one READER account (MCP_ANON_USER_UPN). The safety is
+# the secret path, the ChatGPT workspace that holds the URL, the optional source-address list and
+# the limits below; every call is logged as anonymous.
+MCP_ANON_ENABLED = env_bool("MCP_ANON_ENABLED", False)
+MCP_ANON_PATH_SECRET = env("MCP_ANON_PATH_SECRET", "")
+MCP_ANON_USER_UPN = env("MCP_ANON_USER_UPN", "")
+#: Peers (CIDR) whose CF-Connecting-IP header is believed: a Cloudflare connector put in front of
+#: `mcp`. Empty (the default, and right for the OpenAI tunnel): the source is the transport peer
+#: and the header is ignored (audit A-01).
+MCP_ANON_TRUSTED_PROXY_CIDRS = env_list("MCP_ANON_TRUSTED_PROXY_CIDRS")
+#: Source addresses (CIDR) that may call it, read through a trusted proxy only. Set without
+#: MCP_ANON_TRUSTED_PROXY_CIDRS the server refuses to start: behind the tunnel it cannot hold.
+MCP_ANON_ALLOWED_CIDRS = env_list("MCP_ANON_ALLOWED_CIDRS")
+MCP_ANON_CALLS_PER_10M = env_int("MCP_ANON_CALLS_PER_10M", 600)
+MCP_ANON_CALLS_PER_DAY = env_int("MCP_ANON_CALLS_PER_DAY", 5000)
+#: HTTP requests per 10 minutes per transport source. Through the tunnel there is one source, so
+#: this is one budget the whole workspace shares, not a per-person limit.
+MCP_ANON_IP_REQUESTS_PER_10M = env_int("MCP_ANON_IP_REQUESTS_PER_10M", 300)
 MCP_WRITE_SCOPE = "juristid.write"
 # Where the `mcp` process reaches the write gateway (`mcp-writer`), over the
 # internal `mcp_write` network only, and the key that proves to the gateway

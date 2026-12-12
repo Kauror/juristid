@@ -50,14 +50,18 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 from django.conf import settings
-from django.db.models import Count, Exists, OuterRef, Q, QuerySet
+from django.db.models import Count, DateField, Exists, F, Max, OuterRef, Q, QuerySet
+from django.db.models.functions import Coalesce, TruncDate
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import strip_tags
 
 from app.core.authorization import may_read_business_content
-from app.core.text import folded_contains
-from app.mcp_server import ids, links
+from app.core.text import folded_contains, normalize_for_matching
+from app.mcp_server import access, ids, links
+from app.mcp_server.sensitivity import (
+    label_answer as label_answer,
+)  # server labels each answer (A-27)
 from app.reporting.opinions import SOURCE_ANSWERED, SOURCE_IMPORTED, SOURCE_SUBMISSION
 from app.search.models import SearchSourceKind
 from app.search.services import (
@@ -435,6 +439,40 @@ def _clean(query: Any) -> str:
     return term
 
 
+#: Words a question to an assistant carries and a Teema's text does not decide:
+#: «Mida koda arvas X kohta?». Every word of a query must match (`search_page`),
+#: so a whole question found nothing in 8 of ChatGPT's 25 searches in its first
+#: week (11.12.2026). Dropped only for the retry below, never from the first ask.
+QUESTION_WORDS = frozenset(
+    "mida mis mille kas kes kus millal kuidas miks oli olid on ole oleks koda koja kojal "
+    "kojale seisukoht seisukoha seisukohal seisukohta arvamus arvamuse arvamust arvas "
+    "arvanud ütles öelnud võtnud kommenteerinud kommenteeris kohta osas suhtes ja ning "
+    "või ka see seda selle eest about did does what which koda's chamber say said "
+    "opinion position the of on".split()
+)
+
+
+def relaxed_term(term: str) -> str | None:
+    """The retry for a query nothing matched in full: its content words, any of them.
+
+    ``None`` when there is nothing to relax: a query already in search syntax
+    (quotes, ``or``, ``-word``), or fewer than two content words, where any-word
+    would ask the same question again. The ``or`` form is the search's own
+    websearch syntax, ranked as usual, so a row holding more of the words ranks
+    higher.
+    """
+    if '"' in term or re.search(r"(?:^|\s)(?:-\w|or(?:\s|$))", term, re.IGNORECASE):
+        return None
+    words = [
+        w
+        for w in dict.fromkeys(re.findall(r"\w+", term.lower()))
+        if len(w) >= 3 and w not in QUESTION_WORDS
+    ]
+    if len(words) < 2:
+        return words[0] if words and words[0] != term.lower() else None
+    return " or ".join(words)
+
+
 def result_source_id(result: SearchResult) -> str:
     """The `fetch` id of one search result — the record the row projects."""
     prefix = ids.SEARCH_KIND_PREFIXES.get(result.source_kind)
@@ -578,6 +616,9 @@ def search_results(user: Any, query: str, *, limit: int = SEARCH_RESULT_LIMIT) -
         raise InvalidArgument("limit must be a positive whole number.")
     limit = min(limit, SEARCH_RESULT_LIMIT)
     found = search_page(query=term, user=user, page_number=1, per_page=limit)
+    relaxed = relaxed_term(term) if not found.results else None
+    if relaxed:
+        found = search_page(query=relaxed, user=user, page_number=1, per_page=limit)
     facts = row_facts(found.results, user)
     results: list[dict[str, str]] = []
     seen: set[str] = set()
@@ -762,6 +803,20 @@ def search_records(
     # `Paginator.get_page` reads a number past the end as the last page. A tool
     # asking for page 4 of 2 is told it is empty rather than handed page 2 again.
     results = found.results if found.page.number == number else []
+    rows = _record_rows(user, results)
+    return {
+        "query": term,
+        "page": number,
+        "per_page": RECORDS_PER_PAGE,
+        "total": total,
+        "has_more": number * RECORDS_PER_PAGE < total and number < MAX_RECORD_PAGES,
+        "results": rows,
+    }
+
+
+def _record_rows(user: Any, results: list[SearchResult]) -> list[dict[str, Any]]:
+    """Each authorized search result as `search_records`' whole row (shared with
+    `search_everything`, so the two tools describe a record in the same words)."""
     facts = row_facts(results, user)
     dates = _source_dates(results, user, facts)
     rows = []
@@ -801,14 +856,439 @@ def search_records(
                 "url": links.result_url(result),
             }
         )
+    return rows
+
+
+# ---------------------------------------------------------------------------
+# search_everything — one question across every kind of record (docs/adr/0247)
+# ---------------------------------------------------------------------------
+
+EVERYTHING_PER_PAGE = 20
+MAX_EVERYTHING_PAGES = 5
+#: Best matches read per source *after* the date range, so a range or the date order never
+#: loses a record to a relevance cut made before it.
+EVERYTHING_POOL = 100
+CANDIDATE_KIND = "DRAFT_CANDIDATE"
+FINDING_KIND = "REGISTER_FINDING"
+INVITATION_KIND = "RIIGIKOGU_INVITATION"
+ARCHIVE_KIND = "ARCHIVE_LETTER"
+EXTRA_KINDS = (CANDIDATE_KIND, FINDING_KIND, INVITATION_KIND, ARCHIVE_KIND)
+EVERYTHING_SORTS = ("relevance", "date")
+EVERYTHING_RULE = (
+    "The ranked search (the same index and the same visibility rule as search_records), plus "
+    "four kinds the index does not hold, each with the page's own audience: ARCHIVE_LETTER (the "
+    "«Arvamuste arhiiv» of Koda's outgoing letters since 2009, by title, recipient, number and the "
+    "letter's text, for those who may read the archive), DRAFT_CANDIDATE and "
+    "RIIGIKOGU_INVITATION (Monitooring «Uued eelnõud» and «Riigikogu»: the head, or everybody "
+    "once the head opened the page) and REGISTER_FINDING (pending register documents on a Teema "
+    "the caller may open, as get_matter lists them; not facts about the matter). since, until "
+    f"and sort=date apply before the best {EVERYTHING_POOL} per source are taken. A record with "
+    "no date of its own is left out when since or until is given and sorts last by date."
+)
+
+
+def _words(term: str) -> list[str]:
+    return [word for word in re.split(r"\s+", term) if len(word) >= 2][:8]
+
+
+def _extra_day(
+    queryset: Any, field: Any, first_day: date | None, last_day: date | None, newest: bool
+) -> Any:
+    """The shared date range and order of an extra source, applied in SQL before its cap."""
+    queryset = queryset.annotate(record_day=field)
+    if first_day is not None:
+        queryset = queryset.filter(record_day__gte=first_day)
+    if last_day is not None:
+        queryset = queryset.filter(record_day__lte=last_day)
+    if newest:
+        return queryset.order_by(F("record_day").desc(nulls_last=True), "pk")
+    return queryset
+
+
+def _extra_date(day: date | None, basis: str) -> dict[str, Any] | None:
+    if day is None:
+        return None
+    return {**_dated(day, "EXACT", CONFIRMED), "basis": basis}
+
+
+def _archive_hits(
+    user: Any, words: list[str], first_day: date | None, last_day: date | None, newest: bool
+) -> list[dict[str, Any]]:
+    """Archive letters (`Arvamuste arhiiv`) matching every word, in the archive's own audience.
+
+    `search_archive` applies `may_read_archive` before anything is matched, so a caller
+    who may not read the archive gets nothing here and no count. The letter's text is
+    searched too: the Postipoiss text, or the file's own reading where one exists.
+    """
+    from app.legacy_import.opinion_search import (
+        ArchiveFilters,
+        ArchiveQueryRefused,
+        search_archive,
+    )
+
+    if not words:
+        return []
+    try:
+        queryset = search_archive(user=user, filters=ArchiveFilters(query=" ".join(words)))
+    except ArchiveQueryRefused:
+        return []
+    queryset = _extra_day(queryset, F("document_date"), first_day, last_day, newest)
+    if not newest:
+        queryset = queryset.order_by(F("document_date").desc(nulls_last=True), "pk")
+    hits = []
+    for row in queryset[:EVERYTHING_POOL]:
+        hits.append(
+            {
+                "id": str(row.binary_id),
+                "source_kind": ARCHIVE_KIND,
+                "source_label": "Arvamuste arhiiv",
+                "matter": None,
+                "title": _clip(row.title or "Pealkirjata kiri", TITLE_CHARS),
+                "snippet": _archive_snippet(row, words),
+                "locator": None,
+                "source_date": _extra_date(row.document_date, "letter"),
+                "rank": 0.0,
+                "match_kind": "ARCHIVE_TEXT",
+                "match_label": "Arhiivikirja pealkirjas, saajas, numbris või tekstis",
+                "url": links.absolute(
+                    reverse("legacy_import:opinion_archive_detail", args=[row.binary_id])
+                ),
+            }
+        )
+    return hits
+
+
+def _archive_snippet(row: Any, words: list[str]) -> str:
+    """The recipient, then the letter's text around the first word it holds."""
+    head = f"Saaja: {row.recipient}" if row.recipient else ""
+    body = _one_line(row.body_text or "")
+    lowered = body.lower()
+    at = min((lowered.find(word.lower()) for word in words if word.lower() in lowered), default=-1)
+    if at < 0:
+        return _clip(head, SNIPPET_CHARS)
+    start = max(0, at - 150)
+    excerpt = ("…" if start else "") + body[start : start + SNIPPET_CHARS - len(head) - 4]
+    return _clip(f"{head} · {excerpt}" if head else excerpt, SNIPPET_CHARS)
+
+
+def _candidate_hits(
+    user: Any, words: list[str], first_day: date | None, last_day: date | None, newest: bool
+) -> list[dict[str, Any]]:
+    """Draft candidates whose title holds every word, in the Monitooring page's own audience."""
+    from app.register_watch.models import TopicCandidate
+
+    if not words or not access.may_read_candidates(user):
+        return []
+    queryset = TopicCandidate.objects.all()
+    for word in words:
+        queryset = queryset.filter(title__icontains=word)
+    day = Coalesce(Max("items__occurred_on"), TruncDate("listed_at"), output_field=DateField())
+    queryset = _extra_day(queryset, day, first_day, last_day, newest)
+    if not newest:
+        queryset = queryset.order_by("-listed_at", "pk")
+    rows = list(
+        queryset.prefetch_related("items").select_related("related_matter")[:EVERYTHING_POOL]
+    )
+    related = {
+        row.related_matter_id: _candidate_matter(user, row.related_matter_id)
+        for row in rows
+        if row.related_matter_id
+    }
+    hits = []
+    for row in rows:
+        items = list(row.items.all())
+        has_document = any(item.occurred_on is not None for item in items)
+        hits.append(
+            {
+                "id": str(row.pk),
+                "source_kind": CANDIDATE_KIND,
+                "source_label": "Uus eelnõu (Monitooring)",
+                "matter": related.get(row.related_matter_id) if row.related_matter_id else None,
+                "title": _clip(row.title, TITLE_CHARS),
+                "snippet": f"{row.get_status_display()}; {len(items)} dokumenti registrites",
+                "locator": None,
+                "source_date": _extra_date(
+                    row.record_day, "latest_document" if has_document else "listed"
+                ),
+                "rank": 0.0,
+                "match_kind": "TITLE_WORDS",
+                "match_label": "Pealkirjas on kõik sõnad",
+                "url": links.absolute(reverse("register_watch:candidates")),
+                "model_assessment": _candidate_assessment(row),
+            }
+        )
+    return hits
+
+
+def _finding_hits(
+    user: Any, words: list[str], first_day: date | None, last_day: date | None, newest: bool
+) -> list[dict[str, Any]]:
+    """Pending register findings on Teemad the caller may open: `get_matter`'s own population."""
+    from app.register_watch import watch
+    from app.register_watch.models import Relevance
+
+    if not words:
+        return []
+    queryset = watch.pending_for(user).exclude(relevance=Relevance.UNRELATED)
+    for word in words:
+        queryset = queryset.filter(title__icontains=word)
+    queryset = _extra_day(queryset, F("occurred_on"), first_day, last_day, newest)
+    hits = []
+    for row in queryset[:EVERYTHING_POOL]:
+        hits.append(
+            {
+                "id": str(row.pk),
+                "source_kind": FINDING_KIND,
+                "source_label": "Registrileid (ootel)",
+                "matter": _matter_ref(row.matter),
+                "title": _clip(row.shown_title, TITLE_CHARS),
+                "snippet": _clip(row.detail, 300) or "Pole veel teemasse lisatud",
+                "locator": None,
+                "source_date": _extra_date(row.occurred_on, "register_document"),
+                "rank": 0.0,
+                "match_kind": "TITLE_WORDS",
+                "match_label": "Pealkirjas on kõik sõnad",
+                "url": links.matter_url(row.matter_id),
+                "register_url": row.url if row.url.startswith("https://") else None,
+                "is_fact": False,
+                "model_assessment": {
+                    "is_model_opinion": True,
+                    "relevance": str(row.get_relevance_display()),
+                },
+            }
+        )
+    return hits
+
+
+def _invitation_hits(
+    user: Any, words: list[str], first_day: date | None, last_day: date | None, newest: bool
+) -> list[dict[str, Any]]:
+    """Riigikogu invitations to comment, in the Monitooring «Riigikogu» page's own audience."""
+    from app.riigikogu.models import Invitation
+
+    if not words or not access.may_read_candidates(user):
+        return []
+    queryset = Invitation.objects.select_related("document", "document__bill")
+    for word in words:
+        queryset = queryset.filter(
+            Q(document__title__icontains=word) | Q(document__bill__title__icontains=word)
+        )
+    day = Coalesce("document__registered_on", "hearing_on", output_field=DateField())
+    queryset = _extra_day(queryset, day, first_day, last_day, newest)
+    if not newest:
+        queryset = queryset.order_by("-document__registered_on", "pk")
+    hits = []
+    for row in queryset[:EVERYTHING_POOL]:
+        bill = row.document.bill
+        url = (bill.url if bill and bill.url else row.document.url) or ""
+        hearing = f"; arutelu {row.hearing_on.isoformat()}" if row.hearing_on else ""
+        hits.append(
+            {
+                "id": str(row.pk),
+                "source_kind": INVITATION_KIND,
+                "source_label": "Riigikogu kutse (Monitooring)",
+                "matter": None,
+                "title": _clip(row.document.title, TITLE_CHARS),
+                "snippet": _clip(f"{row.committee}{hearing}".strip("; "), 300) or "",
+                "locator": None,
+                "source_date": _extra_date(row.record_day, "registered"),
+                "rank": 0.0,
+                "match_kind": "TITLE_WORDS",
+                "match_label": "Pealkirjas on kõik sõnad",
+                "url": url
+                if url.startswith("https://")
+                else links.absolute(reverse("register_watch:riigikogu")),
+            }
+        )
+    return hits
+
+
+def search_everything(
+    user: Any,
+    query: str,
+    *,
+    kinds: Sequence[str] | None = None,
+    since: str | None = None,
+    until: str | None = None,
+    sort: str = "relevance",
+    page: int = 1,
+) -> dict[str, Any]:
+    """`search_everything`, retried on the content words when nothing matched them all.
+
+    The answer then says so (``relaxed_from``, ``relaxed_note``): the rows match
+    some of the words, not the question as asked.
+    """
+
+    def ask(term: str) -> dict[str, Any]:
+        return _search_everything(
+            user, term, kinds=kinds, since=since, until=until, sort=sort, page=page
+        )
+
+    answer = ask(query)
+    relaxed = relaxed_term(answer["query"]) if answer["total"] == 0 else None
+    if not relaxed:
+        return answer
+    retry = ask(relaxed)
+    retry["relaxed_from"] = answer["query"]
+    retry["relaxed_note"] = (
+        "No record matched every word of the query, so these match any of its content words "
+        "and are ranked by how many they match. For a better answer search again with one to "
+        "three Estonian keywords."
+    )
+    return retry
+
+
+def _search_everything(
+    user: Any,
+    query: str,
+    *,
+    kinds: Sequence[str] | None = None,
+    since: str | None = None,
+    until: str | None = None,
+    sort: str = "relevance",
+    page: int = 1,
+) -> dict[str, Any]:
+    """`search_everything`: one question across every kind of record the caller may see.
+
+    The ranked index (`search_pool`, authorized in its own queryset, range and order applied
+    before the cut) and four kinds the index does not hold, each in its page's own audience.
+    Every indexed row is `search_records`' row.
+    """
+    from app.search.services import search_pool
+
+    _require_reader(user)
+    term = _clean(query)
+    number = _page_number(page, maximum=MAX_EVERYTHING_PAGES)
+    if sort not in EVERYTHING_SORTS:
+        raise InvalidArgument("sort must be relevance or date.")
+    first_day = _parse_iso_date(since, "since")
+    last_day = _parse_iso_date(until, "until")
+    if first_day is not None and last_day is not None and last_day < first_day:
+        raise InvalidArgument("until must not be before since.")
+    wanted: list[str] | None = None
+    if kinds is not None:
+        if isinstance(kinds, str) or not isinstance(kinds, Sequence) or not kinds:
+            raise InvalidArgument("kinds must be a non-empty list of record kinds, or omitted.")
+        wanted = []
+        for value in kinds:
+            kind = value.strip().upper() if isinstance(value, str) else ""
+            if kind not in EXTRA_KINDS and kind not in SearchSourceKind.values:
+                raise InvalidArgument(
+                    "Unknown kind. Allowed: "
+                    + ", ".join(sorted([*SearchSourceKind.values, *EXTRA_KINDS]))
+                    + "."
+                )
+            if kind not in wanted:
+                wanted.append(kind)
+    index_kinds = None if wanted is None else [k for k in wanted if k not in EXTRA_KINDS]
+    newest = sort == "date"
+
+    ranked_rows: list[dict[str, Any]] = []
+    index_total = 0
+    if index_kinds is None or index_kinds:
+        results, index_total = search_pool(
+            query=term,
+            user=user,
+            limit=EVERYTHING_POOL,
+            source_kinds=index_kinds,
+            since=first_day,
+            until=last_day,
+            newest_first=newest,
+        )
+        ranked_rows = _record_rows(user, results)
+    extras: list[dict[str, Any]] = []
+    words = _words(term)
+    for kind, build in (
+        (CANDIDATE_KIND, _candidate_hits),
+        (FINDING_KIND, _finding_hits),
+        (INVITATION_KIND, _invitation_hits),
+        (ARCHIVE_KIND, _archive_hits),
+    ):
+        if wanted is None or kind in wanted:
+            extras.extend(build(user, words, first_day, last_day, newest))
+
+    def day_of(row: dict[str, Any]) -> str:
+        value = row.get("source_date")
+        return str(value.get("date")) if isinstance(value, dict) and value.get("date") else ""
+
+    if newest:
+        merged = [*ranked_rows, *extras]
+        rows = sorted((r for r in merged if day_of(r)), key=day_of, reverse=True) + [
+            r for r in merged if not day_of(r)
+        ]
+    else:
+        rows = [*ranked_rows, *sorted(extras, key=day_of, reverse=True)]
+    offset = (number - 1) * EVERYTHING_PER_PAGE
+    shown = rows[offset : offset + EVERYTHING_PER_PAGE]
+    limited = index_total > EVERYTHING_POOL or len(extras) >= EVERYTHING_POOL
     return {
         "query": term,
+        "rule": EVERYTHING_RULE,
+        "filters": {
+            "kinds": wanted,
+            "since": first_day.isoformat() if first_day else None,
+            "until": last_day.isoformat() if last_day else None,
+            "sort": sort,
+        },
         "page": number,
-        "per_page": RECORDS_PER_PAGE,
-        "total": total,
-        "has_more": number * RECORDS_PER_PAGE < total and number < MAX_RECORD_PAGES,
-        "results": rows,
+        "per_page": EVERYTHING_PER_PAGE,
+        "total": len(rows),
+        "has_more": offset + EVERYTHING_PER_PAGE < len(rows),
+        "pool_limit_reached": limited,
+        "pool_limit_note": (
+            f"More than {EVERYTHING_POOL} records match in a source; the best {EVERYTHING_POOL} "
+            "of each were read (after any date range). Narrow with kinds, a date range or a "
+            "more specific query, or use search_records for the full ranked list."
+            if limited
+            else None
+        ),
+        "results": shown,
     }
+
+
+# ---------------------------------------------------------------------------
+# query_data — structured counts and groupings over a fixed catalogue (docs/adr/0248)
+# ---------------------------------------------------------------------------
+
+
+def query_data(
+    user: Any,
+    *,
+    entity: str | None = None,
+    filters: Any = None,
+    group_by: Any = None,
+    metrics: Any = None,
+    order_by: Any = None,
+    limit: int = 50,
+    include_test_data: bool = False,
+) -> dict[str, Any]:
+    """`query_data`: aggregates over a vetted catalogue, scoped to what the caller may open.
+
+    No entity: the catalogue itself (entities, fields, operators, enum values, limits). The
+    catalogue, the validation and the query are `app.mcp_server.query_data`; this reader adds the
+    caller check and the error mapping. A caller an entity's page is not open to is answered as
+    for an unknown record.
+    """
+    from app.mcp_server import query_data as engine
+
+    _require_reader(user)
+    try:
+        return engine.run(
+            user,
+            {
+                "entity": entity,
+                "filters": filters,
+                "group_by": group_by,
+                "metrics": metrics,
+                "order_by": order_by,
+                "limit": limit,
+                "include_test_data": include_test_data,
+            },
+        )
+    except engine.QueryError as exc:
+        raise InvalidArgument(str(exc)) from exc
+    except LookupError:
+        raise NotFound() from None
 
 
 # ---------------------------------------------------------------------------
@@ -2293,6 +2773,42 @@ ACTIVITY_RULE = (
 )
 
 
+def _actor_words(actor: str | None) -> list[str]:
+    """The words of an ``actor`` filter, folded; none when the filter is not given."""
+    if actor is None:
+        return []
+    if not isinstance(actor, str):
+        raise InvalidArgument("actor must be text: part of a colleague's name.")
+    words = actor.split()
+    if not words or sum(len(word) for word in words) < 2:
+        raise InvalidArgument("actor must be at least 2 characters of a colleague's name.")
+    return words
+
+
+def _is_actor(row: Any, words: list[str]) -> bool:
+    """Whether the row's actor (the person the record names) is the colleague asked for.
+
+    Every word must be in the display name, case and accents ignored; a row without an actor
+    (an arrival date, a OneNote page's own date) never matches.
+    """
+    person = getattr(row, "actor", None)
+    name = str(getattr(person, "display_name", "") or "")
+    folded = normalize_for_matching(name)
+    return bool(name) and all(normalize_for_matching(word) in folded for word in words)
+
+
+def _actor_ids(words: list[str]) -> frozenset[Any]:
+    """The accounts whose display name has every word (the same rule as `_is_actor`)."""
+    from app.accounts.models import User
+
+    found = set()
+    for person in User.objects.all():
+        folded = normalize_for_matching(str(person.display_name or ""))
+        if all(normalize_for_matching(word) in folded for word in words):
+            found.add(person.pk)
+    return frozenset(found)
+
+
 def recent_activity(
     user: Any,
     *,
@@ -2301,6 +2817,7 @@ def recent_activity(
     until: str | None = None,
     days: int | None = None,
     kinds: Sequence[str] | None = None,
+    actor: str | None = None,
     include_test_data: bool = False,
     page: int = 1,
 ) -> dict[str, Any]:
@@ -2317,15 +2834,15 @@ def recent_activity(
     so, which discloses nothing.
     """
     from app.matters.activity import ActivityBasis
-    from app.matters.recent_activity import build_recent_activity
-    from app.register_watch.candidate_notices import is_head
+    from app.matters.recent_activity import Narrowing, build_recent_activity
 
     _require_reader(user)
     number = _page_number(page, maximum=MAX_FEED_PAGES)
     if scope not in ACTIVITY_SCOPES:
         raise InvalidArgument("scope must be mine or department.")
-    if scope == "department" and not is_head(user):
+    if scope == "department" and not access.may_read_department(user):
         raise InvalidArgument("scope=department is for the head of department only.")
+    who = _actor_words(actor)
     if not isinstance(include_test_data, bool):
         raise InvalidArgument("include_test_data must be true or false.")
     today = _today()
@@ -2368,6 +2885,16 @@ def recent_activity(
         today,
         limit=ACTIVITY_READ_LIMIT,
         department=scope == "department",
+        # The dates and the actor narrow each source's own read *before* its row cap, so a
+        # colleague's older work is not pushed out by newer rows of others. A closure nobody
+        # is recorded for (an imported one) is the Teema owner's, as the department report has it.
+        narrow=Narrowing(
+            since=first_day,
+            until=last_day,
+            actor_ids=_actor_ids(who) if who else None,
+            closer_is_owner=scope == "department",
+            kinds=frozenset(wanted_kinds) if wanted_kinds is not None else None,
+        ),
     )
     rows = feed.rows
     # Belt and braces: the very manager `get_matter` reads through, asked once for the lot.
@@ -2385,6 +2912,8 @@ def recent_activity(
         rows = [row for row in rows if row.day <= last_day]
     if wanted_kinds is not None:
         rows = [row for row in rows if wanted_kinds.intersection(row.kinds)]
+    if who:
+        rows = [row for row in rows if _is_actor(row, who)]
 
     offset = (number - 1) * FEED_PER_PAGE
     shown = rows[offset : offset + FEED_PER_PAGE]
@@ -2395,6 +2924,7 @@ def recent_activity(
             "since": first_day.isoformat() if first_day else None,
             "until": last_day.isoformat() if last_day else None,
             "kinds": sorted(wanted_kinds) if wanted_kinds else None,
+            "actor": " ".join(who) if who else None,
             "include_test_data": include_test_data,
         },
         "rule": ACTIVITY_RULE,
@@ -2407,9 +2937,8 @@ def recent_activity(
             f"The newest {ACTIVITY_READ_LIMIT} activities were read; older ones exist but are not "
             "listed."
             + (
-                " The since, until and kinds filters apply to those rows only, so older rows "
-                "that match them may be missing."
-                if first_day is not None or last_day is not None or wanted_kinds is not None
+                " since, until, actor and kinds were applied before the cut and are exact."
+                if first_day is not None or last_day is not None or wanted_kinds is not None or who
                 else ""
             )
             + " Open the Teema (get_matter_activity) for its full history."
@@ -2458,10 +2987,8 @@ def _require_candidate_audience(user: Any) -> None:
     a READER the head has not opened the page to learns nothing, not even that
     candidates exist.
     """
-    from app.register_watch import candidate_notices
-
     _require_reader(user)
-    if not candidate_notices.may_see(user):
+    if not access.may_read_candidates(user):
         raise NotFound()
 
 
@@ -4116,6 +4643,72 @@ def _statistics_group(row: Any) -> dict[str, Any]:
     }
 
 
+#: The Statistika metrics, by name (docs/adr/0249).
+def metric(
+    user: Any,
+    *,
+    metric: str | None = None,
+    period: str | None = None,
+    record_mode: str | None = None,
+    origin: str | None = None,
+    track: str | None = None,
+    stage: str | None = None,
+    valdkond: str | None = None,
+) -> dict[str, Any]:
+    """`get_metric`: one Statistika figure, or the list of them when none is named.
+
+    The figure is `app.reporting.services.compute` for the page's own `ReportingContext`; nothing
+    is counted here. A reader the page withholds the metric from gets NotFound, like every
+    other tool.
+    """
+    from app.mcp_server import metrics
+
+    _require_reader(user)
+    if not metric:
+        return metrics.catalogue()
+    filters = metrics.Filters(
+        period=period or "current",
+        record_mode=record_mode or "",
+        origin=origin or "",
+        track=track or "",
+        stage=stage or "",
+        valdkond=valdkond or "",
+    )
+    try:
+        return metrics.answer(user, metric, filters)
+    except metrics.MetricError as exc:
+        raise InvalidArgument(str(exc)) from exc
+    except LookupError as exc:
+        raise NotFound() from exc
+
+
+def department(
+    user: Any,
+    *,
+    section: str | None = None,
+    period: str | None = None,
+    since: str | None = None,
+    until: str | None = None,
+    kind: str | None = None,
+) -> dict[str, Any]:
+    """`get_department`: Osakond's head-only sections (docs/adr/0250).
+
+    The page's own builder, for the callers who hold `department.view_management` (the department
+    head by default); everybody else is answered as for an unknown record, before anything is read.
+    """
+    from app.mcp_server import department as sections
+
+    _require_reader(user)
+    if not access.may_read_department(user):
+        raise NotFound()
+    try:
+        return sections.answer(
+            user, section=section, period=period, since=since, until=until, kind=kind
+        )
+    except sections.DepartmentError as exc:
+        raise InvalidArgument(str(exc)) from exc
+
+
 __all__ = [
     "CONFIRMED",
     "ESTIMATED",
@@ -4125,6 +4718,7 @@ __all__ = [
     "InvalidArgument",
     "NotFound",
     "ReaderError",
+    "department",
     "fetch_source",
     "list_matters",
     "lovable_observed_changes",
@@ -4135,6 +4729,7 @@ __all__ = [
     "matter_activity",
     "matter_documents",
     "matter_snapshot",
+    "metric",
     "resolve_matter",
     "search_records",
     "search_results",

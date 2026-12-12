@@ -56,8 +56,11 @@ import hashlib
 import hmac
 import re
 import secrets
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from typing import Any
+
+from django.db import connection, transaction
 
 #: The role name the deployment uses unless told otherwise.
 DEFAULT_ROLE = "juristid_mcp"
@@ -85,6 +88,9 @@ WITHHELD_TABLES = (
     "mcp_access_mcpauthorizationcode",
     "mcp_access_mcpenrolmentlink",
     "mcp_access_mcpauthorizethrottle",
+    # The call log (docs/adr/0252): what colleagues asked ChatGPT; written through the gateway and
+    # read on Haldus by `web`. The `mcp` process writes none of it and needs none of it.
+    "mcp_writes_mcptoolcall",
     # Django's database cache (OAuth replay keys among others); `mcp` uses no cache.
     "core_cache",
     # People, with the PBKDF2 hash of a personal password (SEC-FOLLOWUPS C(1),
@@ -387,3 +393,24 @@ def _readability_problems(
         if not must_read and any_column:
             problems.append(f"role {name} may SELECT {table}, which it never needs")
     return problems
+
+
+@contextmanager
+def bounded_statement_timeout(milliseconds: int) -> Iterator[None]:
+    """Run the block in a transaction whose statements are cut off after ``milliseconds``.
+
+    The role's own `statement_timeout` (`MCP_CALL_TIMEOUT_SECONDS`) bounds every call; a tool a
+    client can call in a loop on a shared database wants a tighter one. This is the only place in
+    the server package that speaks SQL for it (the guard in `test_mcp_writes_adversarial` allows
+    this module): one fixed statement with a bound value, local to the transaction, so it can
+    never outlive the block. A statement that exceeds it raises `OperationalError`, which aborts
+    the transaction, and the setting goes with it.
+    """
+    limit = f"{max(1, int(milliseconds))}ms"
+    with transaction.atomic(), connection.cursor() as cursor:
+        cursor.execute("SELECT current_setting('statement_timeout')")
+        previous = cursor.fetchone()[0]
+        cursor.execute("SELECT set_config('statement_timeout', %s, true)", [limit])
+        yield
+        # Only reached when the block did not fail: an aborted transaction restores itself.
+        cursor.execute("SELECT set_config('statement_timeout', %s, true)", [previous])

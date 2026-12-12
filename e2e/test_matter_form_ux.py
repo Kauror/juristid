@@ -658,13 +658,19 @@ def test_the_whole_form_is_reachable_without_opening_anything(page, base_url, wi
         "policy_area_other_selected",
     ):
         expect(page.locator(f'[name="{name}"]')).to_have_count(1)
-    for group in ("owner", "source_organisations", "policy_areas", "stage", "legal_instruments"):
-        expect(page.locator(f'[name="{group}"]').first).to_be_attached()
-    # And the questions this page stopped asking: `Menetlusliik` and `Adressaat`
-    # (docs/adr/0090 §4, §5), `Järgmiseks` and the procedural link's source
-    # (docs/adr/0094 §3, §6).
-    for gone in (
+    for group in (
+        "owner",
+        "source_organisations",
+        "policy_areas",
+        "stage",
+        "legal_instruments",
         "track",
+    ):
+        expect(page.locator(f'[name="{group}"]').first).to_be_attached()
+    # And the questions this page stopped asking: `Adressaat` (docs/adr/0090
+    # §5; `Menetlusliik` is asked again, docs/adr/0254), `Järgmiseks` and the
+    # procedural link's source (docs/adr/0094 §3, §6).
+    for gone in (
         "addressee_organisation",
         "addressee_name",
         "addressee_is_manual",

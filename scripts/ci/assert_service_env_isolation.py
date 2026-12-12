@@ -131,6 +131,18 @@ MCP_ALLOWED = frozenset(
         # The read budget (J-16, ADR 0185 §7); optional, defaults decided.
         "MCP_READ_CALLS_PER_10M",
         "MCP_READ_CALLS_PER_DAY",
+        # ADR 0251: department-level reads for every connection (testing phase).
+        "MCP_OPEN_READ",
+        # ADR 0253: the read-only endpoint without sign-in, served by this
+        # process (the tunnel client only knows the path). Off unless enabled.
+        "MCP_ANON_ENABLED",
+        "MCP_ANON_PATH_SECRET",
+        "MCP_ANON_USER_UPN",
+        "MCP_ANON_TRUSTED_PROXY_CIDRS",
+        "MCP_ANON_ALLOWED_CIDRS",
+        "MCP_ANON_CALLS_PER_10M",
+        "MCP_ANON_CALLS_PER_DAY",
+        "MCP_ANON_IP_REQUESTS_PER_10M",
         # ADR 0189: the write tools forward to the gateway. The URL is set by
         # compose.yml; the switch and the key are in juristid-mcp.env. The
         # writer's database credentials are not (juristid.E058).
@@ -222,15 +234,16 @@ BROWSER_ONLY = frozenset(
 MCP_TUNNEL_ALLOWED = frozenset(
     {
         # compose.yml
-        "MCP_SERVER_URL",
         "HARPOON_ALLOW_PLAINTEXT_HTTP",
+        "HARPOON_HOSTS_INCLUDE_REGEX",
         "HEALTH_LISTEN_ADDR",
         "LOG_FORMAT",
         "LOG_LEVEL",
-        # juristid-mcp-tunnel.env
+        # juristid-mcp-tunnel.env (MCP_SERVER_URL since ADR 0253: its path is a secret)
         "CONTROL_PLANE_API_KEY",
         "CONTROL_PLANE_TUNNEL_ID",
         "MCP_OAUTH_TRUSTED_ORIGINS",
+        "MCP_SERVER_URL",
     }
 )
 

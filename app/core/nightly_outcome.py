@@ -23,7 +23,14 @@ The sources are the steps' own ledgers:
   30.11.2026): no run ledger either; `fetch_ecb_rates --outcome-json` ends with one
   machine line (``reported``). Source unavailable or answer refused = FAILED (nothing
   stored); a stored rate that differs from the ECB's = PARTIAL (refused, never
-  rewritten); no new publication (weekend, holiday) = SUCCEEDED_NO_NEW.
+  rewritten); no new publication (weekend, holiday) = SUCCEEDED_NO_NEW;
+* ``maintenance`` — the MCP call log's 90-day retention and expired sessions (audit A-05,
+  `manage.py nightly_maintenance --outcome-json`): no run ledger; its machine line. A part that
+  failed, a non-zero exit or no line at all = FAILED; nothing past its time = SUCCEEDED_NO_NEW;
+* ``documents`` — the files added since the last night read into search (`manage.py
+  nightly_read_documents --outcome-json`): no run ledger; its machine line. The file reader
+  unavailable, an error, a non-zero exit or no line = FAILED; nothing waiting =
+  SUCCEEDED_NO_NEW; an unreadable file is counted, never the step's failure.
 
 Outcomes: SUCCEEDED, SUCCEEDED_NO_NEW, PARTIAL (ran, with source errors, model
 failures or held writes), SKIPPED_DELIBERATE (off, paused or already done by
@@ -63,11 +70,22 @@ STEPS = (
     "register-sweep",
     "government-agenda",
     "ecb-fx",
+    "maintenance",
+    "documents",
     "survey-stats",
 )
 #: Steps a host-script kit installs after the release that added them (ADR 0236 amendment):
 #: a night before the step's first record does not count it as missing.
-NEW_STEPS = frozenset({"ecb-fx", "survey-stats"})
+NEW_STEPS = frozenset({"ecb-fx", "maintenance", "documents", "survey-stats"})
+#: How long that exemption may last for a step whose absence would go unnoticed (review of
+#: audit A-05): from the day after this date a missing record counts as missing even if the
+#: step has never run, so a release whose host script was never installed shows up as a
+#: missing step on «Ööde ajalugu» and in the daily monitor instead of staying quiet.
+NEW_STEP_GRACE_UNTIL: dict[str, dt.date] = {
+    "maintenance": dt.date(2026, 12, 31),
+    "documents": dt.date(2027, 1, 15),
+    "survey-stats": dt.date(2027, 1, 31),
+}
 #: An unfinished run older than this was stopped from outside (as `WatchRun.aborted`).
 ABANDONED_AFTER = dt.timedelta(hours=3)
 #: The machine line's prefix, for the host script.
@@ -128,6 +146,10 @@ def classify(
         found = _riigikogu(since, rc)
     elif step == "ecb-fx":
         found = _ecb_fx(rc, reported)
+    elif step == "maintenance":
+        found = _maintenance(rc, reported)
+    elif step == "documents":
+        found = _documents(rc, reported)
     elif step == "survey-stats":
         found = _survey_stats(rc, reported)
     else:
@@ -529,6 +551,54 @@ def _ecb_fx(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
     return StepOutcome(step, FAILED, f"unknown status {status[:20]!r}", counts)
 
 
+def _maintenance(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
+    """The retention step from its own machine line; never a success it cannot show."""
+    step = "maintenance"
+    if reported is None:
+        return StepOutcome(step, FAILED, f"exit {rc} with no outcome line")
+    counts = {k: int(reported.get(k) or 0) for k in ("mcp_calls_deleted", "sessions_deleted")}
+    failed = [str(name)[:20] for name in reported.get("failed") or []]
+    if failed or reported.get("status") != "ok":
+        return StepOutcome(step, FAILED, "failed: " + (", ".join(failed) or "unknown"), counts)
+    if rc != 0:
+        return StepOutcome(step, FAILED, f"exit {rc}", counts)
+    if not any(counts.values()):
+        return StepOutcome(step, SUCCEEDED_NO_NEW, "nothing past its time", counts)
+    return StepOutcome(step, SUCCEEDED, "", counts)
+
+
+def _documents(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
+    """The nightly reading of new files, from its own machine line.
+
+    A file the parsers cannot read is that file's state (``failed_files``), not the step's
+    failure; the reader being unavailable or the loop stopping on an error is FAILED. Files
+    left for the next night after the limit or the deadline are a normal night."""
+    step = "documents"
+    if reported is None:
+        return StepOutcome(step, FAILED, f"exit {rc} with no outcome line")
+    keys = ("read", "done", "not_applicable", "failed_files", "pending_left")
+    counts = {k: int(reported.get(k) or 0) for k in keys}
+    stopped = str(reported.get("stopped") or "")[:20]
+    if reported.get("status") != "ok":
+        return StepOutcome(step, FAILED, f"stopped: {stopped or 'unknown'}", counts)
+    if rc != 0:
+        return StepOutcome(step, FAILED, f"exit {rc}", counts)
+    if not counts["read"]:
+        return StepOutcome(step, SUCCEEDED_NO_NEW, "no new files", counts)
+    note = f"{counts['pending_left']} left for the next night" if counts["pending_left"] else ""
+    return StepOutcome(step, SUCCEEDED, note, counts)
+
+
+# -- what Haldus shows ------------------------------------------------------------------
+
+#: One cache entry per step (the database cache, `core_cache`): the host's cycle
+#: records each verdict as it is given, so Haldus shows a timed-out, busy or stuck
+#: step that left no run record of its own (ADR 0231). The host's state files stay
+#: the cycle's own ledger; this is the application's view of the last night.
+CACHE_KEY = "nightly-step:{step}"
+REMEMBER_SECONDS = 14 * 24 * 3600
+
+
 def _survey_stats(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
     """The questionnaires' response counts from LimeSurvey (ADR 0246 amendment): the
     command's own machine line; with no LimeSurvey user on the host the step is a
@@ -559,6 +629,15 @@ def _survey_stats(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
         return StepOutcome(step, FAILED, "LimeSurvey answered none of the questionnaires", counts)
     return StepOutcome(step, FAILED, f"unknown status {status[:20]!r}", counts)
 
+
+# -- what Haldus shows ------------------------------------------------------------------
+
+#: One cache entry per step (the database cache, `core_cache`): the host's cycle
+#: records each verdict as it is given, so Haldus shows a timed-out, busy or stuck
+#: step that left no run record of its own (ADR 0231). The host's state files stay
+#: the cycle's own ledger; this is the application's view of the last night.
+CACHE_KEY = "nightly-step:{step}"
+REMEMBER_SECONDS = 14 * 24 * 3600
 
 # -- what Haldus shows ------------------------------------------------------------------
 

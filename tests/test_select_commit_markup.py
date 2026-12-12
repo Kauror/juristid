@@ -17,6 +17,8 @@ import pytest
 from django.conf import settings
 from django.urls import reverse
 
+from tests import factories
+
 pytestmark = pytest.mark.django_db
 
 
@@ -53,6 +55,8 @@ def test_hetkeseis_is_a_menu_of_buttons_not_a_select(signed_in, normal_matter):
 
 
 def test_the_document_filters_still_submit_themselves(signed_in, normal_matter):
+    # A-19: a Teema with no documents shows no filter row, so give it one.
+    factories.DocumentFactory(matter=normal_matter)
     html = signed_in.get(
         reverse("matters:matter_documents", kwargs={"pk": normal_matter.pk})
     ).content.decode()

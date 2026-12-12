@@ -726,8 +726,9 @@ def _build_piiratud(w: World) -> None:
         target_date=t + dt.timedelta(days=14),
         actor=owner,
     )
-    # A relation from a restricted file to a normal one: the normal page must
-    # not leak the restricted side to readers outside the legal team.
+    # A relation from a restricted file to a normal one. Since docs/adr/0181 every
+    # business reader (READER included) opens both; `Piiratud` labels the restricted
+    # side, it does not hide it (audit A-32).
     kutse = Matter.objects.filter(title=TITLE_KUTSE, data_class=MatterDataClass.TEST).first()
     if kutse is not None:
         link_related_matters(

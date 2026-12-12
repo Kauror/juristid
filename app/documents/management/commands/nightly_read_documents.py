@@ -1,0 +1,180 @@
+"""The nightly cycle's ``documents`` step: read the files added since last night.
+
+`manage.py nightly_read_documents --outcome-json`
+
+Until now a file uploaded to a Teema, or brought in by an import, stayed PENDING until
+somebody ran `run_extraction_worker` by hand (docs/adr/0072), so it was missing from search
+and from what ChatGPT could read. The backlog was read once on 9.12.2026 (5,502 files) and
+nothing has read the new ones since. This step reads them every night, **bounded**:
+
+* at most ``--limit`` files a night (default `settings.NIGHTLY_DOCUMENTS_LIMIT`, 400);
+* it starts no new file once less than `MARGIN_SECONDS` remain before the step's soft
+  deadline (``JURISTID_STEP_DEADLINE``, set by `app.core.nightly_bounded`), so a night with a
+  large import finishes the rest on the following nights instead of running into the hard
+  budget;
+* one file at a time, oldest first, through the worker's own claim and publish
+  (`extraction.orchestrator`): one bad file ends FAILED and the step goes on; a killed step
+  loses nothing (its claim goes stale and is taken again).
+
+The 2026-09-10 incident that demoted the worker (a 16,000-file drain saturating a USB array)
+does not repeat here: the database is on the NVMe disk since 4.12, the 9.12 drain of 5,502
+files showed no slow fsync, and a night reads hundreds at most.
+
+A file the parsers cannot read (a scan, a damaged file) is the file's state, not the step's
+failure: it is counted as ``failed_files``. The step itself is FAILED only when the file reader
+is unavailable (``PARSER_UNAVAILABLE``: the file goes back to the queue untouched and the step
+stops) or something unexpected stops the loop. ``--dry-run`` counts the queue and reads nothing.
+``--outcome-json`` ends with one machine line for `app.core.nightly_outcome`; no file name or
+content is ever in it.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import time
+from typing import Any
+
+from django.conf import settings
+from django.core.management.base import BaseCommand
+
+logger = logging.getLogger(__name__)
+
+OUTCOME_PREFIX = "OUTCOME-JSON "
+OK = "ok"
+FAILED = "failed"
+#: No new file is started with less than this left before the soft deadline: one large file
+#: (a 200-page PDF, a container with annexes) takes a minute or two.
+MARGIN_SECONDS = 180.0
+STEP_DEADLINE_ENV = "JURISTID_STEP_DEADLINE"  # = app.core.nightly_bounded.STEP_DEADLINE_ENV
+
+#: Why the loop stopped.
+EMPTY = "empty"
+LIMIT = "limit"
+DEADLINE = "deadline"
+PARSER = "parser_unavailable"
+ERROR = "error"
+
+
+def _deadline() -> float | None:
+    """The step's soft deadline as a wall-clock epoch, or None outside the nightly cycle.
+
+    Unreadable is spent, never unbounded (as `app.register_watch.sources.http`)."""
+    raw = os.environ.get(STEP_DEADLINE_ENV, "")
+    if not raw:
+        return None
+    try:
+        return float(raw)
+    except ValueError:
+        return 0.0
+
+
+def run(*, limit: int, dry_run: bool = False) -> dict[str, Any]:
+    from app.documents.enums import ExtractionState
+    from app.documents.extraction.orchestrator import (
+        CLAIM_LOST,
+        PARSER_UNAVAILABLE,
+        claim_version,
+        extract_document_version,
+        pending_versions,
+    )
+
+    counts: dict[str, Any] = {
+        "dry_run": dry_run,
+        "read": 0,
+        "done": 0,
+        "not_applicable": 0,
+        "failed_files": 0,
+        "pending_before": pending_versions().count(),
+    }
+    stopped = EMPTY
+    if dry_run:
+        counts.update(pending_left=counts["pending_before"], stopped=stopped, status=OK)
+        return counts
+
+    deadline = _deadline()
+    # A row another reader holds, or lost mid-read, is not ours tonight. Without
+    # this, `pending_versions()` can hand the same row back on every pass and a
+    # run with no deadline (by hand) would never end.
+    skipped: set[Any] = set()
+    counts["skipped"] = 0
+    try:
+        while True:
+            if limit and counts["read"] >= limit:
+                stopped = LIMIT
+                break
+            if deadline is not None and time.time() > deadline - MARGIN_SECONDS:
+                stopped = DEADLINE
+                break
+            candidate = pending_versions().exclude(pk__in=skipped).first()
+            if candidate is None:
+                stopped = EMPTY
+                break
+            claimed = claim_version(candidate.pk)
+            if claimed is None:  # another reader took it between the read and the claim
+                skipped.add(candidate.pk)
+                counts["skipped"] += 1
+                continue
+            report = extract_document_version(claimed)
+            if report.state == PARSER_UNAVAILABLE:
+                stopped = PARSER
+                break
+            if report.state == CLAIM_LOST:
+                skipped.add(candidate.pk)
+                counts["skipped"] += 1
+                continue
+            counts["read"] += 1
+            if report.state == ExtractionState.DONE:
+                counts["done"] += 1
+            elif report.state == ExtractionState.NOT_APPLICABLE:
+                counts["not_applicable"] += 1
+            else:
+                counts["failed_files"] += 1
+    except Exception as exc:  # by type only, never a message: it may quote a file
+        logger.error("nightly documents: stopped by %s", type(exc).__name__)
+        stopped = ERROR
+    counts["pending_left"] = pending_versions().count()
+    counts["stopped"] = stopped
+    counts["status"] = FAILED if stopped in (PARSER, ERROR) else OK
+    return counts
+
+
+class Command(BaseCommand):
+    help = "Read the files added since the last night into search (bounded, nightly)."
+
+    def add_arguments(self, parser: Any) -> None:
+        parser.add_argument(
+            "--limit",
+            type=int,
+            default=None,
+            help="At most this many files (default: settings.NIGHTLY_DOCUMENTS_LIMIT).",
+        )
+        parser.add_argument("--dry-run", action="store_true", help="Count the queue, read nothing.")
+        parser.add_argument(
+            "--outcome-json",
+            action="store_true",
+            help="end with one OUTCOME-JSON line for the nightly cycle",
+        )
+
+    def handle(self, *args: Any, **options: Any) -> None:
+        limit = options["limit"]
+        if limit is None:
+            limit = int(getattr(settings, "NIGHTLY_DOCUMENTS_LIMIT", 400))
+        counts = run(limit=max(0, limit), dry_run=options["dry_run"])
+        if options["dry_run"]:
+            self.stdout.write(
+                f"Would read up to {limit} of {counts['pending_before']} waiting file(s)."
+            )
+        else:
+            self.stdout.write(
+                f"Read {counts['read']} file(s): {counts['done']} done, "
+                f"{counts['not_applicable']} not applicable, {counts['failed_files']} unreadable; "
+                f"{counts['pending_left']} left ({counts['stopped']})."
+            )
+        if counts["status"] != OK:
+            self.stderr.write(f"FAILED: {counts['stopped']}")
+        if options["outcome_json"]:
+            self.stdout.write(OUTCOME_PREFIX + json.dumps(counts, sort_keys=True))
+        if counts["status"] != OK:
+            raise SystemExit(1)

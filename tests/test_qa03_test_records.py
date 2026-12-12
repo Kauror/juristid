@@ -42,6 +42,7 @@ def test_the_sent_register_marks_the_test_opinion_and_says_so(client, specialist
 
     assert "2 vastet" in html
     assert "neist 1 testteema arvamus" in html
+    assert "see on selles arvus sees" in html  # L-015
     assert "badge--test" in _row_of(html, "Proovi ehitusseadustik")
     assert "badge--test" not in _row_of(html, "Päris pakendiseadus")
 
@@ -74,4 +75,5 @@ def test_osakond_says_how_many_open_teemad_are_test(client, department_head, spe
     html = client.get(reverse("matters:department")).content.decode()
 
     assert "neist 1 testteema" in html
-    assert "päris aruandlusse ja statistikasse see ei lähe" in html
+    # L-024 (live user test 10.12): the note says the figures include it.
+    assert "selle lehe arvudes on see sees, päris aruandlusse ja statistikasse ei lähe" in html

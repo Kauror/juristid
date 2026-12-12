@@ -491,7 +491,7 @@ def submissions_list(request: HttpRequest) -> HttpResponse:
     selection = _submission_selection(request)
     rows = submission_selectors.list_rows(context, **selection)
     paginator = Paginator(rows, PAGE_SIZE)
-    page = paginator.get_page(request.GET.get("leht"))
+    page = paginator.get_page(_page_number(request.GET.get("leht")))
 
     query = request.GET.copy()
     query.pop("leht", None)
@@ -573,7 +573,7 @@ def metric_rows(request: HttpRequest) -> HttpResponse:
     year = request.GET.get(management.PARAM_YEAR, "").strip()
     listing = management.metric_rows(context, key, group, year)
     paginator = Paginator(listing.rows, PAGE_SIZE)
-    page = paginator.get_page(request.GET.get("leht"))
+    page = paginator.get_page(_page_number(request.GET.get("leht")))
 
     query = request.GET.copy()
     query.pop("leht", None)
@@ -633,7 +633,7 @@ def materials_list(request: HttpRequest) -> HttpResponse:
 
     rows = historical.list_rows(context, **selection)
     paginator = Paginator(rows, PAGE_SIZE)
-    page = paginator.get_page(request.GET.get("leht"))
+    page = paginator.get_page(_page_number(request.GET.get("leht")))
 
     query = request.GET.copy()
     query.pop("leht", None)
@@ -764,3 +764,11 @@ def _export_csv(request: HttpRequest, slug: str) -> exports.CsvExport:
     if slug == "andmekvaliteet":
         return exports.quality_csv(context)
     raise Http404("Tundmatu eksport.")
+
+
+def _page_number(raw: Any) -> Any:
+    """A page below 1 is the first page, not the last (live user test L-177)."""
+    try:
+        return max(int(str(raw)), 1)
+    except (TypeError, ValueError):
+        return raw

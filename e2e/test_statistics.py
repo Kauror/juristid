@@ -421,7 +421,7 @@ def test_the_landing_page_answers_its_questions_in_order(page, base_url, screens
     headings = page.locator(".ovbody__main h2.ovsection__title")
     rendered = [headings.nth(i).inner_text().strip().lower() for i in range(headings.count())]
     assert rendered == [
-        "uued teemad kuude kaupa",
+        "juristides loodud uued teemad kuude kaupa",
         "teemad valdkondade järgi",
         "teemad menetlusliigi järgi",
     ]

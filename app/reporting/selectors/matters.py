@@ -345,7 +345,8 @@ def matters_by_policy_area(context: ReportingContext) -> MetricResult:
                 label=UNCLASSIFIED_LABEL,
                 value=unclassified,
                 url=register_url(context, valdkond=MISSING),
-                note="Sageli vanemad arhiivikirjed",
+                # L-184 (live user test 10.12): the honest reason, and where to fix it.
+                note="Valdkond on kinnitamata: kinnita Liigitamise lehel",
                 is_unknown=True,
             )
         )

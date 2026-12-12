@@ -62,16 +62,15 @@ def test_the_single_value_fields_stay_single_value(specialist):
     assert widget.allow_multiple_selected is False
 
 
-def test_neither_form_renders_menetlusliik(specialist):
-    """It was the edit page's own control; the page stopped asking.
-
-    This asserted the widget was a single-value `RadioSelect`, which was the
-    right claim while `Muuda teemat` drew it. `Matter.track` is still one value
-    and still stored; what is gone is any form that binds it (docs/adr/0097
-    §3).
-    """
-    assert "track" not in MatterEditForm(matter=factories.MatterFactory(owner=specialist)).fields
-    assert "track" not in MatterCreateForm(viewer=specialist).fields
+def test_both_forms_ask_menetlusliik_as_one_value(specialist):
+    """`Matter.track` is one value, so its control is a single-value radio row
+    on both pages (docs/adr/0254, which superseded docs/adr/0097 §3 here)."""
+    # Both forms ask it again, as one radio row (docs/adr/0254).
+    for form in (
+        MatterEditForm(matter=factories.MatterFactory(owner=specialist)),
+        MatterCreateForm(viewer=specialist),
+    ):
+        assert form.fields["track"].widget.allow_multiple_selected is False
 
 
 @pytest.mark.parametrize(
@@ -99,12 +98,11 @@ def test_the_chip_rows_are_rendered_as_radios(signed_in, specialist):
     assert 'type="radio" name="stage"' in body
     # And not as the select it replaced.
     assert '<select name="stage"' not in body
-    # `Menetlusliik` is not on this page at all (docs/adr/0090 §4).
-    assert 'name="track"' not in body
+    # `Menetlusliik` is a radio row on both pages (docs/adr/0254).
+    assert 'type="radio" name="track"' in body
 
-    # Nor on the edit page any more, in either shape (docs/adr/0097 §3).
     edit = signed_in.get(reverse("matters:matter_edit", kwargs={"pk": matter.pk})).content.decode()
-    assert 'name="track"' not in edit
+    assert 'type="radio" name="track"' in edit
     assert 'type="radio" name="stage"' in edit
 
 
