@@ -76,6 +76,7 @@ LOCAL_APPS = [
     "app.related_materials",
     "app.register_watch",
     "app.ai_usage",
+    "app.ai_helpers",
     "app.riigikogu",
     "app.mcp_access",
     "app.mcp_server",
@@ -1128,6 +1129,8 @@ RIIGIKOGU_MONITORING = env_bool("JURISTID_RIIGIKOGU_MONITORING", default=False)
 # separately authorised. The analysis code runs against a mocked model in tests.
 RIIGIKOGU_DOCUMENT_AI = env_bool("JURISTID_RIIGIKOGU_DOCUMENT_AI", default=False)
 RIIGIKOGU_DOCUMENT_AI_MODEL = env("JURISTID_RIIGIKOGU_DOCUMENT_AI_MODEL", "claude-opus-5-5")
+#: The AI helpers test bed (docs/adr/0255): the model each helper asks. Switched in Haldus.
+AI_HELPERS_MODEL = env("JURISTID_AI_HELPERS_MODEL", "claude-opus-5-5")
 
 
 # The ECB's USD reference rate for the AI usage estimates (app/ai_usage/ecb.py, ADR 0236

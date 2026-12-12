@@ -12,6 +12,7 @@ from django.urls import path
 
 from app.accounts import admin_session_views
 from app.haldus import (
+    ai_helpers_views,
     ai_usage_views,
     data_sync_views,
     letters_views,
@@ -52,6 +53,25 @@ urlpatterns = [
     path("dokumentide-tootlus/", status_views.processing, name="processing"),
     path("ai-kasutus/", ai_usage_views.ai_usage, name="ai_usage"),
     path("ai-kasutus/csv/", ai_usage_views.ai_usage_csv, name="ai_usage_csv"),
+    # -- AI abilised: the three helpers' test bed (docs/adr/0255) --
+    path("ai-abilised/", ai_helpers_views.ai_helpers, name="ai_helpers"),
+    path(
+        "ai-abilised/valdkond/<uuid:pk>/",
+        ai_helpers_views.decide_valdkond,
+        name="ai_helpers_valdkond_decide",
+    ),
+    path(
+        "ai-abilised/koda-utles/<uuid:pk>/",
+        ai_helpers_views.decide_koda_said,
+        name="ai_helpers_koda_said_decide",
+    ),
+    path(
+        "ai-abilised/kusimustik/<uuid:pk>/",
+        ai_helpers_views.decide_survey_match,
+        name="ai_helpers_survey_match_decide",
+    ),
+    path("ai-abilised/<str:helper>/", ai_helpers_views.save, name="ai_helpers_save"),
+    path("ai-abilised/<str:helper>/kaivita/", ai_helpers_views.run_now, name="ai_helpers_run"),
     # -- MCP päringud: the AI clients' tool calls (docs/adr/0252) --
     path("mcp-paringud/", mcp_calls_views.mcp_calls, name="mcp_calls"),
     # -- Andmete sünkroonimine (LS-C): Lovable and OneNote, requests for the host --

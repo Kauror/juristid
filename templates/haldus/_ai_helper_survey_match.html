@@ -1,0 +1,33 @@
+{% comment %}
+  Helper 4's matches (docs/adr/0255 §3.4): a LimeSurvey survey no Kaasamine names yet, and the round
+  the model picked for it. «Kinnita» fills that round's «Küsimustiku link»; nothing is written before.
+{% endcomment %}
+{% if not panel.configured %}<p class="regwatch__meta">LimeSurvey ühendus ei ole seadistatud: see abiline ei saa küsimustikke lugeda.</p>{% endif %}
+<p class="regwatch__meta">Ootab otsust {{ panel.counts.pending }} · seotud {{ panel.counts.accepted }} · kõrvale jäetud {{ panel.counts.dismissed }} · sobivat ei leitud {{ panel.counts.rejected }}</p>
+{% if panel.pending %}
+<ul class="classify">
+  {% for row in panel.pending %}{% with m=row.match %}
+  <li class="classify__row">
+    <div class="classify__topic">
+      <a href="{{ row.url }}" rel="noopener" target="_blank">{{ m.survey_id }} {{ m.title }}</a>
+      <span class="classify__meta">{{ m.starts_on|date:"j.n.Y"|default:"—" }} – {{ m.ends_on|date:"j.n.Y"|default:"—" }}</span>
+      <span class="classify__meta">Kaasamine: <a href="{% url 'matters:matter_detail' pk=m.engagement.matter.pk %}">{{ m.engagement.matter.display_reference }} {{ m.engagement.matter.title }}</a> · {{ m.engagement.title }} · {{ m.engagement.occurred_on|date:"j.n.Y"|default:"kuupäev puudub" }} · kindlus {{ row.confidence }}</span>
+      {% if m.reason %}<span class="classify__meta">{{ m.reason }}</span>{% endif %}
+    </div>
+    <form class="classify__form" method="post" action="{% url 'haldus:ai_helpers_survey_match_decide' pk=m.pk %}">
+      {% csrf_token %}
+      <button type="submit" name="otsus" value="kinnita" class="button button--primary button--tiny">Kinnita</button>
+      <button type="submit" name="otsus" value="jata" class="button button--quiet button--tiny">Jäta kõrvale</button>
+    </form>
+  </li>
+  {% endwith %}{% endfor %}
+</ul>
+{% else %}
+<p class="statpanel__empty">Ettepanekuid, mis ootaksid otsust, ei ole.</p>
+{% endif %}
+{% if panel.unmatched %}
+<div class="accttable"><table class="data-table" aria-label="Küsimustikud, millele sobivat kaasamist ei leitud">
+  <thead><tr><th scope="col">Küsimustik</th><th scope="col">Kuupäevad</th><th scope="col">Miks</th></tr></thead>
+  <tbody>{% for m in panel.unmatched %}<tr><td>{{ m.survey_id }} {{ m.title }}</td><td>{{ m.starts_on|date:"j.n.Y"|default:"—" }} – {{ m.ends_on|date:"j.n.Y"|default:"—" }}</td><td>{{ m.rejected_why }}{% if m.reason %} · {{ m.reason }}{% endif %}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}

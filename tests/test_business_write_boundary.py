@@ -1996,6 +1996,23 @@ CLASSIFIED_ELSEWHERE: dict[str, str] = {
     "haldus:onenote_holds": (
         "I: one held OneNote item's audited decision, may_open_system, visible only"
     ),
+    # I — AI abilised (docs/adr/0255): the helpers' switches and «Käivita kohe», behind
+    # `may_open_system` and a verified administrator actor (404 for everybody else), each
+    # switch change logged; neither writes a Teema (tests/test_ai_helpers_switches.py).
+    "haldus:ai_helpers_save": "I: one AI helper's switch and scope, may_open_system, logged",
+    "haldus:ai_helpers_run": "I: runs one switched-on helper now (≤5), may_open_system",
+    "haldus:ai_helpers_survey_match_decide": (
+        "I: confirms one AI survey match: fills a Kaasamine's «Küsimustiku link» through"
+        "update_engagement, audited as the person, never over a set link; may_open_system"
+    ),
+    "haldus:ai_helpers_koda_said_decide": (
+        "I: confirms or dismisses one AI «mida koda ütles» line on its own table;"
+        "writes no Teema, may_open_system"
+    ),
+    "haldus:ai_helpers_valdkond_decide": (
+        "I: confirms one AI Valdkond proposal through set_policy_areas/change_track, "
+        "audited, may_open_system"
+    ),
 }
 
 

@@ -1,0 +1,32 @@
+{% comment %}
+  Helper 2's lines (docs/adr/0255 §3.2): one line per sent opinion with the passage it rests on.
+  The administrator accepts it as written in the box (edited or not) or dismisses it.
+{% endcomment %}
+<p class="regwatch__meta">Ootab otsust {{ panel.counts.pending }} · kinnitatud {{ panel.counts.accepted }} · kõrvale jäetud {{ panel.counts.dismissed }} · kontrolli ei läbinud {{ panel.counts.rejected }}</p>
+{% if panel.pending %}
+<ul class="classify">
+  {% for row in panel.pending %}
+  <li class="classify__row">
+    <div class="classify__topic">
+      <a href="{% url 'matters:matter_detail' pk=row.submission.matter.pk %}">{{ row.submission.matter.display_reference }} {{ row.submission.title }}</a>
+      <span class="classify__meta">Saadetud {{ row.submission.sent_at|date:"j.n.Y"|default:"—" }}</span>
+      <span class="classify__meta">Tsitaat arvamusest: «{{ row.quote|truncatechars:400 }}»</span>
+    </div>
+    <form class="classify__form" method="post" action="{% url 'haldus:ai_helpers_koda_said_decide' pk=row.pk %}">
+      {% csrf_token %}
+      <textarea class="field__input field__input--prose" name="rida" rows="3" maxlength="{{ panel.line_max }}" aria-label="Mida koda ütles">{{ row.line }}</textarea>
+      <button type="submit" name="otsus" value="kinnita" class="button button--primary button--tiny">Kinnita</button>
+      <button type="submit" name="otsus" value="jata" class="button button--quiet button--tiny">Jäta kõrvale</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="statpanel__empty">Ridu, mis ootaksid otsust, ei ole.</p>
+{% endif %}
+{% if panel.accepted %}
+<div class="accttable"><table class="data-table" aria-label="Kinnitatud read">
+  <thead><tr><th scope="col">Teema</th><th scope="col">Mida koda ütles</th><th scope="col">Kinnitas</th></tr></thead>
+  <tbody>{% for row in panel.accepted %}<tr><td>{{ row.submission.matter.display_reference }}</td><td>{{ row.line }}{% if row.proposed_line and row.proposed_line != row.line %} <span class="classify__meta">(muudetud)</span>{% endif %}</td><td>{{ row.decided_by.display_name|default:"—" }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}

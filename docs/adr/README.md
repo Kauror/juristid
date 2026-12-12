@@ -345,6 +345,7 @@ Every record not `Accepted` or `Superseded` on 10.12.2026, with the evidence:
 | ADR [0252](0252-mcp-call-log.md) | Proposed | #823 | yes | — |
 | ADR [0253](0253-read-only-mcp-endpoint-without-sign-in.md) | Proposed | #824 | yes | `MCP_ANON_ENABLED` |
 | ADR [0254](0254-menetlusliik-asked-on-uus-teema-and-muuda-teemat.md) | Accepted | #871 | no | — |
+| ADR [0255](0255-three-ai-helpers-are-a-test-bed-switched-in-haldus.md) | Proposed | — | no | Haldus → AI abilised (one switch per helper) |
 | ADR [0256](0256-every-component-and-its-updates-are-shown-in-haldus.md) | Proposed | — | yes | — (the host monitor hands the update watch over) |
 
 Owner decisions this register asks for, none taken here: accept (or not) each `Proposed` record that is in
@@ -526,4 +527,5 @@ Naming: `NNNN-short-decision-title.md`.
 | [0252](0252-mcp-call-log.md) | Every MCP tool call is logged (`McpToolCall`, migration `mcp_writes 0003`) through the write gateway's insert-only grant and shown under Haldus «MCP päringud»; arguments clipped, no answers stored, reader role withheld, 90-day retention purged by `web`. |
 | [0253](0253-read-only-mcp-endpoint-without-sign-in.md) | A read-only MCP endpoint without sign-in for the workspace-only ChatGPT app (`MCP_ANON_ENABLED`, secret path, read tools only, one READER account, source-address list, rate limits, logged as anonymous). |
 | [0254](0254-menetlusliik-asked-on-uus-teema-and-muuda-teemat.md) | `Menetlusliik` is asked again on `Uus teema` and `Muuda teemat` (owner 2026-12-11; one optional radio row; `Õigusakt` «Koja ettepanek või pöördumine» still makes `Koja algatus`; no migration) | Accepted; supersedes 0090 §4 and 0097 §3 on `Menetlusliik` only |
+| [0255](0255-three-ai-helpers-are-a-test-bed-switched-in-haldus.md) | Four AI helpers (Valdkond and Menetlusliik proposals, «mida koda ütles», «mis eelnõus muutus», LimeSurvey survey matching) are a test bed: one switch each in Haldus → AI abilised, off by default, scoped by Teema, vastutaja and up to five bills; results for the technical administrator only; a person confirms everything; helper 3 reads public Riigikogu bill texts for the picked bills only | Proposed |
 | [0256](0256-every-component-and-its-updates-are-shown-in-haldus.md) | Every component and its updates are shown in Haldus → Tarkvara versioonid (the host monitor hands the daily update watch to `record_update_watch`; the app fetches nothing; running vs pinned vs newest, advisories, held lines; an overview line reminds; migration software_updates 0001; amended 12.12.2026: an optional model assessment, off by default, asked by the host once per change, software_updates 0002 + ai_usage 0002) | Proposed |
