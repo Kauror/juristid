@@ -90,6 +90,48 @@ def test_the_session_is_released_when_a_count_fails(secret):
     assert calls[-1][1] == "release_session_key"
 
 
+@pytest.mark.parametrize(
+    "status, message",
+    [
+        ("No permission", "lugemise õigust"),
+        ("Invalid surveyid", "Sellist küsimustikku"),
+        ("Invalid session key", "ei lubanud sisse"),
+        ("Something new", "ei olnud arvu"),
+    ],
+)
+def test_a_refused_summary_says_why_in_words_and_releases_the_session(secret, status, message):
+    calls: list = []
+    with pytest.raises(limesurvey.SurveyError, match=message) as raised:
+        limesurvey.fetch(
+            "koda.limesurvey.net", 383166, call=_transport(calls, completed={"status": status})
+        )
+    assert not isinstance(raised.value, limesurvey.SurveyNotActive)
+    assert calls[-1][1] == "release_session_key"
+
+
+def test_a_survey_that_is_not_active_is_not_a_failed_read(secret, monkeypatch):
+    """LimeSurvey has no responses table for an inactive survey («No available data»).
+    The night is still OK, a never-active survey shows no count, and a survey that
+    had a count keeps it."""
+    never = _engagement()
+    had = _engagement(url="https://koda.limesurvey.net/574241")
+    EngagementSurveyStat.objects.create(
+        engagement=had, survey_id=574241, completed=7, incomplete=1, read_at="2026-12-01T02:00Z"
+    )
+    monkeypatch.setattr(
+        limesurvey,
+        "_call",
+        _transport([], completed={"status": "No available data"}),
+    )
+    out = io.StringIO()
+    call_command("fetch_survey_stats", "--pause", "0", stdout=out)
+
+    assert "Loetud 2 (neist mitteaktiivseid 2), ebaõnnestus 0." in out.getvalue()
+    assert engagement_milestone(never).sub.find("Küsimustikus") == -1
+    stat = EngagementSurveyStat.objects.get(engagement=had)
+    assert (stat.completed, stat.error) == (7, "Küsimustik ei ole LimeSurveys aktiivne")
+
+
 def test_nothing_is_requested_without_credentials(settings):
     settings.LIMESURVEY_USER = ""
     settings.LIMESURVEY_PASSWORD = ""

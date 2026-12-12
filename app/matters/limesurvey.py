@@ -18,7 +18,9 @@ as «N vastust, seisuga …». Three rules keep it small and safe:
 
 The interface is LimeSurvey's RemoteControl 2 (JSON-RPC): `get_session_key`,
 `get_summary`, `release_session_key`. It must be switched on in LimeSurvey's
-global settings, and the user needs statistics rights on the survey.
+global settings (Interfaces → JSON-RPC), and the user needs read rights on the survey
+(LimeSurvey checks the survey's own «read» permission for `get_summary`). A survey
+that is not active has no responses table; that is said, not counted as a failure.
 """
 
 from __future__ import annotations
@@ -45,6 +47,22 @@ _PATH_SID = re.compile(r"/sid/(\d{4,9})(?:/|$)")
 
 class SurveyError(Exception):
     """A read that did not work; the message is safe to show and never holds a secret."""
+
+
+class SurveyNotActive(SurveyError):
+    """The survey has no responses table: never activated, or deactivated since.
+
+    Not a failure of the read. The last good count stays, and a survey that was
+    never active has no count to show. LimeSurvey answers ``No available data``.
+    """
+
+
+#: LimeSurvey answers a refused `get_summary` with ``{"status": …}`` instead of a number.
+_STATUS_MESSAGES = {
+    "invalid session key": "LimeSurvey ei lubanud sisse",
+    "invalid surveyid": "Sellist küsimustikku LimeSurveys ei ole",
+    "no permission": "LimeSurvey kasutajal ei ole selle küsimustiku lugemise õigust",
+}
 
 
 @dataclass(frozen=True)
@@ -110,6 +128,11 @@ def _call(host: str, method: str, params: list[Any]) -> Any:
 
 
 def _count(value: Any) -> int:
+    if isinstance(value, dict):
+        status = str(value.get("status") or "").strip().casefold()
+        if status == "no available data":
+            raise SurveyNotActive("Küsimustik ei ole LimeSurveys aktiivne")
+        raise SurveyError(_STATUS_MESSAGES.get(status, "LimeSurvey vastuses ei olnud arvu"))
     try:
         number = int(str(value))
     except ValueError as error:
