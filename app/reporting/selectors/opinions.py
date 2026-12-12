@@ -35,6 +35,7 @@ from app.reporting.archive_access import reads_opinion_archive
 from app.reporting.context import ReportingContext
 from app.reporting.metric_catalogue import definition
 from app.reporting.metric_types import MetricResult
+from app.reporting.rounding import percent as half_up_percent
 from app.reporting.selectors.base import count, reporting_population, simple_result
 from app.submissions.enums import RecipientRole, SubmissionStatus
 from app.submissions.models import Submission
@@ -161,7 +162,7 @@ def opinion_archive_matter_coverage(context: ReportingContext) -> MetricResult:
         state__in=(OpinionCandidateState.APPLIED, OpinionCandidateState.LINKED),
     )
     settled = count(OpinionArchiveItem.objects.filter(pk__in=settled_candidates.values("item_id")))
-    percent = round(settled / total * 100) if total else 0
+    percent = half_up_percent(settled, total) if total else 0
     return simple_result(
         spec,
         context=context,
@@ -210,7 +211,7 @@ def historical_submission_coverage(context: ReportingContext) -> MetricResult:
         .distinct()
         .count()
     )
-    percent = round(reconstructed / total * 100) if total else 0
+    percent = half_up_percent(reconstructed, total) if total else 0
     return simple_result(
         spec,
         context=context,
@@ -234,7 +235,7 @@ def submission_recipient_coverage(context: ReportingContext) -> MetricResult:
     sent = _sent_submissions(context)
     total = count(sent)
     with_addressee = count(sent.filter(recipient_rows__role=RecipientRole.ADDRESSEE))
-    percent = round(with_addressee / total * 100) if total else 0
+    percent = half_up_percent(with_addressee, total) if total else 0
     return simple_result(
         spec,
         context=context,

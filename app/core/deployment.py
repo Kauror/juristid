@@ -255,10 +255,23 @@ def _why_alter_field(
             "the state before it"
         )
     if not _changes_the_column(before, operation.field):
+        if before.is_relation and _index_changes(before, operation.field):
+            return (
+                f"changes the index of foreign key {column}: Django drops and re-adds the "
+                "foreign-key constraint to do it, which validates every row while holding "
+                "SHARE ROW EXCLUSIVE on the referenced table (writes there wait); decide when "
+                "the table is large"
+            )
         return ""
     return (
         f"alters the {column} column; the release still serving may write what the "
         "new definition refuses"
+    )
+
+
+def _index_changes(before: Field, after: Field) -> bool:
+    return bool(before.deconstruct()[3].get("db_index", True)) != bool(
+        after.deconstruct()[3].get("db_index", True)
     )
 
 
@@ -275,6 +288,12 @@ def _changes_the_column(before: Field, after: Field) -> bool:
     _, after_path, after_args, after_kwargs = after.deconstruct()
     if before_kwargs.get("db_column") != after_kwargs.get("db_column"):
         return True
+    # An index is not the column: `db_index` adds or drops one (and its `_like`
+    # companion), which is what `AddIndex`/`RemoveIndex` do, additive above. A
+    # `unique` change is a constraint and is still compared (audit A-28). On a
+    # foreign key the lock is another matter: `_why_alter_field` flags it.
+    before_kwargs.pop("db_index", None)
+    after_kwargs.pop("db_index", None)
     for attr in before.non_db_attrs:
         before_kwargs.pop(attr, None)
     for attr in after.non_db_attrs:
@@ -533,6 +552,11 @@ OPERATIONAL_MODELS = frozenset(
         # Wrong-code counters per gate session and client address on the
         # consent page: a lockout clock, like the shared gate's own.
         "mcp_access.McpAuthorizeThrottle",
+        # The MCP call log (docs/adr/0252): one row per tool call, written by the
+        # gateway on every call, purged after 90 days. It grows while a release is
+        # swapped and while a backup is verified, so it is restored and reported
+        # but never compared; a restore that lost it would lose a log, not a record.
+        "mcp_writes.McpToolCall",
     }
 )
 

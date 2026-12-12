@@ -26,6 +26,11 @@ release lock before every step, 20 for the Lovable runner's lock):
 * ``ecb-fx``: 2 h — its own lane beside the other two (ADR 0236 amendment
   30.11.2026): after the later of 01:00 and Lovable's end (at most 1 h 30), one lock
   wait (20 min) and the ECB rate (two small files, ≈ seconds; 10 min allowed);
+* ``maintenance``: 2 h — its own lane too (audit A-05): the MCP call log's 90-day retention
+  and expired sessions, two bounded deletes (≈ seconds; 10 min allowed);
+* ``documents``: 2 h 30 — its own lane too: the files added since the last night are read
+  into search (`manage.py nightly_read_documents`; at most 400 a night, ≈ 1–2 s each;
+  32 min allowed).
 * ``survey-stats``: 3 h — the same lane, after the ECB rate (ADR 0246 amendment): its
   own lock wait (20 min) and the LimeSurvey response counts (≤ 200 surveys, one call
   a second; 20 min allowed).
@@ -33,11 +38,12 @@ release lock before every step, 20 for the Lovable runner's lock):
 Each in-container step also has a hard **execution budget** (`EXECUTION_BUDGET`,
 ADR 0231), enforced inside the container by `app.core.nightly_bounded`: register
 watch 68 min, Riigikogu 98 min (its own 90-minute limit inside), the sweep and the
-agenda 38 min each, the ECB rate 8 min. At the budget less `GRACE` every register call and model
-request stops (the run closes as partial); at the budget the step's process group
-is terminated and verified gone. A budget plus the termination's own bound
-(`TERMINATION`: 30 s to SIGKILL, up to 60 s to vanish) fits inside the step's
-allowance above, so a step stopped at its budget still finishes by its finish-by.
+agenda 38 min each, the ECB rate and maintenance 8 min, the documents 30 min. At
+the budget less `GRACE` every register call and model request stops (the run closes
+as partial); at the budget the step's process group is terminated and verified gone.
+A budget plus the termination's own bound (`TERMINATION`: 30 s to SIGKILL, up to
+60 s to vanish) fits inside the step's allowance above, so a step stopped at its
+budget still finishes by its finish-by.
 
 These hold whether or not the Riigikogu step is installed: without it the sweep
 simply finishes early. The cycle is complete by the last of them, 6 h after it
@@ -73,6 +79,8 @@ FINISH_BY: dict[str, dt.timedelta] = {
     "riigikogu": dt.timedelta(hours=5),
     "register-sweep": dt.timedelta(hours=6),
     "ecb-fx": dt.timedelta(hours=2),
+    "maintenance": dt.timedelta(hours=2),
+    "documents": dt.timedelta(hours=2, minutes=30),
     "survey-stats": dt.timedelta(hours=3),
 }
 #: Each in-container step's hard execution budget (the cycle script's `step_budget`,
@@ -84,6 +92,8 @@ EXECUTION_BUDGET: dict[str, dt.timedelta] = {
     "register-sweep": dt.timedelta(minutes=38),
     "government-agenda": dt.timedelta(minutes=38),
     "ecb-fx": dt.timedelta(minutes=8),
+    "maintenance": dt.timedelta(minutes=8),
+    "documents": dt.timedelta(minutes=30),
     "survey-stats": dt.timedelta(minutes=18),
 }
 GRACE = dt.timedelta(minutes=5)
@@ -97,6 +107,8 @@ STEP_ALLOWANCE: dict[str, dt.timedelta] = {
     "register-sweep": dt.timedelta(minutes=40),
     "government-agenda": dt.timedelta(minutes=40),
     "ecb-fx": dt.timedelta(minutes=10),
+    "maintenance": dt.timedelta(minutes=10),
+    "documents": dt.timedelta(minutes=32),
     "survey-stats": dt.timedelta(minutes=20),
 }
 

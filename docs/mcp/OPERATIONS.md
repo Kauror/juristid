@@ -44,6 +44,18 @@ Every call runs **as the person who connected**, through the same visibility
 rules as the browser (ADR 0181): nothing they could not open in Juristid comes
 back, and an unknown id and a forbidden one look the same.
 
+**Restricted content is labelled, not withheld** (owner decision 10.12.2026, audit A-27).
+`Piiratud` is a label inside Juristid (ADR 0181), and the owner decided that the Koda ChatGPT
+workspace reads restricted content through the connector too. Every record an answer names
+carries `sensitivity` (`NORMAL`/`RESTRICTED`, «Tavaline»/«Piiratud») — its effective value: the
+Teema's, raised by the record's own override and, for a reply or file derived from a restricted
+`Kaasamine` round, by the round's (ADR 0162). `search`'s bare `{id, title, url}` keeps it as a
+«[Piiratud] » title mark; `fetch` carries it in `metadata`; a NORMAL Teema says
+`holds_restricted_records`. Counts and statistics include restricted records. The anonymous
+connection (ADR 0253) does not tell which workspace member asked. Labelling is
+`app.mcp_server.sensitivity`, applied in `server.read_labelled` before each tool's projection;
+it never changes which records come back.
+
 **It cannot** write anything — there is no write tool (Phase 1; AI *writes*,
 each one approved by the person on Juristid's own page, are the separate
 gateway in *Phase 2: AI writes* below, off unless switched on), the process connects
@@ -428,7 +440,10 @@ By a workspace admin of **Kaubanduskoda** who has Tunnels **Read** + **Use**
    the admin's browser.
 4. Complete the sign-in (step 8 must have been done for the admin's own account
    first, or this step is refused — correctly). ChatGPT then lists the
-   read tools (eighteen with the ADR 0243 tools); every one should show as read-only.
+   read tools; every one should show as read-only. Which tools, and how many, is not
+   written here (a number in prose goes stale: audit A-33): the list is
+   `tool_specs()` in `app/mcp_server/server.py`, exactly what the server registers.
+   Compare ChatGPT's list with it.
 5. **Confirm the resource.** If the sign-in fails with a resource refusal
    (`invalid_target`), the `web` log has one WARNING
    `MCP authorize refused resource '…'` naming the resource ChatGPT asked for
@@ -587,7 +602,7 @@ and — after any recreate of `mcp` — the check below.
 
 ### After recreating `mcp`: can the tunnel client still find it?
 
-The tunnel client dials `http://mcp:8001/mcp`, and Docker answers DNS **per
+The tunnel client dials `http://mcp:8001/…` (the path is in its environment file), and Docker answers DNS **per
 network**: `mcp` must carry the alias `mcp` on `mcp_edge`, the one network the
 tunnel client is on. `compose.yml` names that alias explicitly
 (`networks: mcp_edge: aliases: [mcp]`), so a recreate from the current file
@@ -645,6 +660,82 @@ was not enough on its own: it retries a refused connection but not a name that
 does not resolve yet. The wait cannot fix a *missing alias*, because `/healthz`
 is asked by the same name. A client stuck at `starting` after `mcp` is healthy
 is therefore the alias check above.
+
+## The tunnel client's endpoint (anonymous or signed-in)
+
+Since r119 (8.12.2026) the tunnel serves the anonymous read-only endpoint
+(docs/adr/0253), and the signed-in tunnel (OAuth app «juristid») was removed on
+the owner's decision. One service, `mcp-tunnel` (container
+`juristid-main-mcp-tunnel`), serves whichever endpoint its environment file
+names; `compose.yml` sets only the host limit (`HARPOON_HOSTS_INCLUDE_REGEX=^mcp$`).
+The monitor, the release gates and the first-night check all expect that one
+container.
+
+`config/juristid-mcp-tunnel.env` holds four lines: the tunnel's
+`CONTROL_PLANE_API_KEY` and `CONTROL_PLANE_TUNNEL_ID`,
+`MCP_OAUTH_TRUSTED_ORIGINS`, and
+
+- anonymous: `MCP_SERVER_URL=http://mcp:8001/a/<MCP_ANON_PATH_SECRET>/mcp`
+  (the secret from `juristid-mcp.env`; never paste it into a chat or a ticket);
+- signed-in: `MCP_SERVER_URL=http://mcp:8001/mcp`.
+
+The signed-in tunnel's own key and id are kept in
+`config/juristid-mcp-tunnel.signed-in.env` (root, 600). Switching is: put the
+other file's key, id and `MCP_SERVER_URL` in `juristid-mcp-tunnel.env`, then
+recreate only the client:
+
+```bash
+docker compose -p juristid-main -f deploy/unraid-main/compose.yml --profile mcp up -d --no-build --no-deps mcp-tunnel
+```
+
+Then *Health*, and in ChatGPT «Refresh tools» on the app and one call.
+
+**What the anonymous endpoint sees of a caller** (audit A-01, 10.12.2026). The
+peer is this tunnel client, for every call. `mcp` ignores any
+`CF-Connecting-IP` unless the peer is in `MCP_ANON_TRUSTED_PROXY_CIDRS`
+(leave it empty here), so the per-source limit
+(`MCP_ANON_IP_REQUESTS_PER_10M`, 300 HTTP requests per 10 minutes) is one
+budget the whole workspace shares, next to the overall tool-call budget
+(`MCP_ANON_CALLS_PER_10M` 600, `MCP_ANON_CALLS_PER_DAY` 5000). A 429 at the
+tunnel therefore means the workspace together, not one person, hit it.
+`MCP_ANON_ALLOWED_CIDRS` must stay empty behind the tunnel: set without a
+trusted proxy, `mcp` refuses to start (`juristid.E060`). **Kit prerequisite**
+for the release that carries this rule: before replacing `mcp`, run the NEW
+image's checks against the host's file, and stop if it names E060:
+
+```bash
+docker compose -p juristid-main -f deploy/unraid-main/compose.yml --profile mcp run --rm --no-deps mcp python manage.py check --fail-level ERROR
+```
+
+(with `JURISTID_IMAGE_TAG` set to the new release). The fix is to empty
+`MCP_ANON_ALLOWED_CIDRS` in `juristid-mcp.env` behind the tunnel.
+Review of the anonymous endpoint and `MCP_OPEN_READ` with K: **17 December
+2026** — a review date, not an expiry; nothing changes by itself.
+
+### Moving the hand-started anonymous tunnel under Compose (once)
+
+Until this change the anonymous tunnel ran as a plain `docker run` container,
+`juristid-main-mcp-tunnel-anon`, from `config/juristid-mcp-tunnel-anon.env`;
+the monitor still expected the deleted `juristid-main-mcp-tunnel` and its
+container check stayed CRIT, so no further container alert could be sent.
+With the release that carries this `compose.yml` in the host checkout, and the
+owner's go:
+
+1. `cp -p config/juristid-mcp-tunnel.env config/juristid-mcp-tunnel.signed-in.env`
+   (keep the signed-in key and id).
+2. Write `config/juristid-mcp-tunnel.env` (root, 600) with an editor: the key and
+   id from `juristid-mcp-tunnel-anon.env`, `MCP_OAUTH_TRUSTED_ORIGINS` as before,
+   and the anonymous `MCP_SERVER_URL` — the value
+   `docker inspect juristid-main-mcp-tunnel-anon` shows today.
+3. `docker rm -f juristid-main-mcp-tunnel-anon`, then the `up` above.
+4. `docker inspect juristid-main-mcp-tunnel` turns `healthy`; one ChatGPT call
+   shows an «Anonüümne» row under Haldus → Integratsioonid → «MCP päringud»;
+   the monitor's next fast run sends «containers ok» (state file
+   `monitor-state/containers`).
+5. Keep `juristid-mcp-tunnel-anon.env` until a night has passed, then remove it.
+
+Back: `docker rm -f juristid-main-mcp-tunnel` and start the plain container
+again with the same flags as before (r119 README, «After the kit»).
 
 ## Diagnosing a failed search or a refused connection
 

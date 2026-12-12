@@ -45,6 +45,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.functional import cached_property
+from django.utils.text import Truncator
 from django.views.decorators.http import require_GET, require_http_methods, require_safe
 
 from app.accounts.models import User
@@ -1194,6 +1195,39 @@ def _narrows_beyond_status(params: Any) -> bool:
     )
 
 
+#: The extra figure `_segment_counts` reads beside the segments (A-08).
+OPEN_ARCHIVE_COUNT = "avatud_arhiiv"
+
+
+def _open_archive_split(params: Any, counts: dict[str, int]) -> dict[str, Any] | None:
+    """«Avatud» split into open work and open archive records, each a link (A-08).
+
+    Only on the open view with no record-mode filter of its own, and only when
+    the population holds an open archive record: otherwise «Avatud» already is
+    the open work Osakond counts. Each link is the current address with `liik`
+    set, so it opens exactly the rows its number counts.
+    """
+    if params.get("olek", "avatud") != "avatud" or params.getlist("liik"):
+        return None
+    archive = counts.get(OPEN_ARCHIVE_COUNT, 0)
+    if not archive:
+        return None
+
+    def narrowed(mode: str) -> str:
+        query = params.copy()
+        query["olek"] = "avatud"
+        query["liik"] = mode
+        query.pop("leht", None)
+        return query.urlencode()
+
+    return {
+        "full": counts["avatud"] - archive,
+        "full_query": narrowed(RecordMode.FULL.value),
+        "archive": archive,
+        "archive_query": narrowed(RecordMode.ARCHIVE.value),
+    }
+
+
 def _segment_counts(user: Any, params: Any = None, searched: Any = None) -> dict[str, int]:
     """Every segment's count in one statement, scoped before anything is counted.
 
@@ -1226,14 +1260,26 @@ def _segment_counts(user: Any, params: Any = None, searched: Any = None) -> dict
         for key, _label in STATUS_SEGMENTS
         if key != "koik"
     }
+    # A-08: «Avatud» holds open ARCHIVE records as well as open work, while
+    # Osakond and every work surface count open FULL only. The split is read in
+    # the same statement, so the page can say what the number holds.
+    counts[OPEN_ARCHIVE_COUNT] = Count(
+        "id",
+        distinct=True,
+        filter=register_filters.status_q("avatud") & Q(record_mode=RecordMode.ARCHIVE),
+    )
     return population.aggregate(koik=Count("id", distinct=True), **counts)
 
 
 def _status_options(
-    request: HttpRequest, params: Any, searched: Any = None
+    request: HttpRequest,
+    params: Any,
+    searched: Any = None,
+    counts: dict[str, int] | None = None,
 ) -> list[dict[str, Any]]:
     current = params.get("olek", "avatud")
-    counts = _segment_counts(request.user, params, searched)
+    if counts is None:
+        counts = _segment_counts(request.user, params, searched)
     options = []
     for key, label in STATUS_SEGMENTS:
         query = params.copy()
@@ -2138,6 +2184,7 @@ def matter_list(request: HttpRequest) -> HttpResponse:
     # another status» (`_matches_elsewhere`, QA-019). Nothing is evaluated here.
     before_status = selection.searched(selectors.matter_list_queryset(request.user))
     queryset, date_echo = selection.filtered(before_status)
+    segment_counts = _segment_counts(request.user, status_params, before_status)
 
     # The database orders, and it orders before the page boundary is drawn. A
     # sort applied to `page.object_list` would order the twenty-five rows that
@@ -2150,7 +2197,7 @@ def matter_list(request: HttpRequest) -> HttpResponse:
     # register it bought nothing and cost every row's subqueries before the
     # page limit — and, in the production image, JIT compilation besides.
     paginator = _RegisterPaginator(distinct_if_fans_out(queryset), per_page)
-    page = paginator.get_page(params.get("leht"))
+    page = paginator.get_page(_page_number(params.get("leht")))
 
     query_without_page = params.copy()
     query_without_page.pop("leht", None)
@@ -2212,7 +2259,10 @@ def matter_list(request: HttpRequest) -> HttpResponse:
             if page_size_key == PAGE_SIZE_ALL and paginator.count > per_page
             else None
         ),
-        "status_options": _status_options(request, status_params, before_status),
+        "status_options": _status_options(
+            request, status_params, before_status, counts=segment_counts
+        ),
+        "open_archive_split": _open_archive_split(status_params, segment_counts),
         # `None` unless the page is empty *and* a status filter is narrowing —
         # the one case where the register knows something useful it was not
         # asked. One extra `COUNT(*)`, never on a page with rows.
@@ -2908,15 +2958,16 @@ def matter_create(request: HttpRequest) -> HttpResponse:
         if form.cleaned_data.get("koda_sent"):
             messages.success(
                 request,
-                f"Teema „{matter.title}” on loodud ja saadetud Koja arvamus on salvestatud.",
+                f"Teema „{Truncator(matter.title).chars(160)}” on loodud ja saadetud "
+                "Koja arvamus on salvestatud.",
             )
         elif count:
             messages.success(
                 request,
-                f"Teema „{matter.title}” on loodud koos {count} failiga.",
+                f"Teema „{Truncator(matter.title).chars(160)}” on loodud koos {count} failiga.",
             )
         else:
-            messages.success(request, f"Teema „{matter.title}” on loodud.")
+            messages.success(request, f"Teema „{Truncator(matter.title).chars(160)}” on loodud.")
         # Straight into the file: creation is the start of work, not the end.
         return redirect("matters:matter_detail", pk=matter.pk)
 
@@ -6527,10 +6578,12 @@ def matter_edit(request: HttpRequest, pk: Any) -> HttpResponse:
             title=data["title"],
             brief_summary=data.get("brief_summary") or "",
             owner=data.get("owner"),
-            # No `track`, tags or visibility: `Menetlusliik`, `Sildid` and
-            # `Nähtavus` are off this page and `MatterEditForm`, so a crafted
-            # value in this POST changes nothing (docs/adr/0096 §3,
-            # docs/adr/0097 §2, §3). Nor `addressee_organisation`: the use case
+            track=data.get("track", None),
+            # `Menetlusliik` is on this page again (docs/adr/0254), resolved
+            # against `Õigusakt` by the form. No tags or visibility: `Sildid`
+            # and `Nähtavus` are off this page and `MatterEditForm`, so a
+            # crafted value in this POST changes nothing (docs/adr/0096 §3,
+            # docs/adr/0097 §2). Nor `addressee_organisation`: the use case
             # leaves it alone, so a register addressee survives (docs/adr/0097
             # §4).
             source_organisations=data.get("source_organisations"),
@@ -6818,6 +6871,7 @@ def _delete_context(matter: Matter, plan: Any, error: str = "") -> dict[str, Any
         "plan": plan,
         "summary": labelled,
         "sent_opinions": plan.sent_opinions,
+        "withdrawn_opinions": plan.withdrawn_opinions,
         "anchored_entries": plan.anchored_entries,
         "evidence_objects": len(plan.evidence_keys),
         "delete_error": error,
@@ -11180,3 +11234,15 @@ def add_opinion_working_documents_view(
         )
 
     return _render_overview(request, matter)
+
+
+def _page_number(raw: Any) -> Any:
+    """``?leht=0`` or a negative page is the first page, not the last (L-177).
+
+    Django's `get_page` answers any page below 1 with the last one.
+    """
+    try:
+        number = int(str(raw))
+    except (TypeError, ValueError):
+        return raw
+    return max(number, 1)

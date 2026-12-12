@@ -33,6 +33,7 @@ from app.documents.extraction.email_common import (
 )
 from app.documents.extraction.errors import ExtractionFailed
 from app.documents.extraction.limits import CharacterBudget, Limits, current_limits
+from app.documents.signature_images import body_resource_reason
 
 
 def parse_bounded_message(content: bytes, limits: Limits) -> EmailMessage:
@@ -107,7 +108,7 @@ class EmlParser:
 
         parsed.body_text, parsed.body_was_html = _body(message, limits)
         budget.charge(parsed.body_text)
-        attachments = _attachments(message, limits.max_email_depth)
+        attachments = _attachments(message, limits.max_email_depth, html=_html(message))
         parsed.attachments, notes = split_attachments(attachments, limits.max_email_attachments)
         parsed.notes.extend(notes)
 
@@ -162,7 +163,18 @@ def _content(part: object) -> str:
     return str(content)
 
 
-def _attachments(message: EmailMessage, max_depth: int) -> list[ParsedAttachment]:
+def _html(message: EmailMessage) -> str:
+    """The HTML body, read only to tell which parts it draws by `cid:` (as the `.msg` path)."""
+    try:
+        html = message.get_body(preferencelist=("html",))
+    except Exception:
+        return ""
+    return _content(html) if html is not None else ""
+
+
+def _attachments(
+    message: EmailMessage, max_depth: int, *, html: str = ""
+) -> list[ParsedAttachment]:
     """Every part somebody attached, plus the inline ones, marked apart.
 
     Nested messages are preserved whole — a forwarded `.eml` becomes one
@@ -171,41 +183,35 @@ def _attachments(message: EmailMessage, max_depth: int) -> list[ParsedAttachment
     (Stage-2B brief 28).
     """
     found: list[ParsedAttachment] = []
-    _walk(message, found, depth=0, max_depth=max_depth)
+    _walk(message, found, depth=0, max_depth=max_depth, html=html)
     return found
 
 
 def _walk(
-    message: EmailMessage, found: list[ParsedAttachment], *, depth: int, max_depth: int
+    message: EmailMessage,
+    found: list[ParsedAttachment],
+    *,
+    depth: int,
+    max_depth: int,
+    html: str = "",
 ) -> None:
     if depth > max_depth:
         raise ExtractionFailed(
             "nesting_limit",
             f"E-kirjade pesastus ületab lubatud {max_depth} taset.",
         )
-    for part in message.iter_attachments():
+    listed = list(message.iter_attachments())
+    # Appended after the attachments, never between them, so a message parsed
+    # again keeps every ordinal it had (the intake skips ordinals it has stored).
+    for part in [*listed, *_related_resources(message, listed)]:
         content_type = part.get_content_type()
         filename = decode_mime_header(part.get_filename()) or _fallback_name(
             content_type, len(found)
         )
         content_id = (part.get("Content-ID") or "").strip().strip("<>")
-        # Inline means the message draws with it: a signature logo, a bullet
-        # image, a tracking pixel. It is recorded and deliberately not promoted
-        # to a Document (Stage-2B brief 27).
-        #
-        # The sender's explicit disposition wins. Mail clients put a Content-ID
-        # on ordinary attachments too, and reading every one of those as a logo
-        # meant a real annex never became evidence (AUD-047). Only a part that
-        # says nothing either way falls back to the Content-ID, which is what an
-        # image referenced from an HTML body usually looks like. The parsed
-        # disposition type, not a substring: `filename="inline.pdf"` is not one.
+        # The parsed disposition type, not a substring: `filename="inline.pdf"`
+        # is not one. An explicit `attachment` always wins (AUD-047).
         disposition = part.get_content_disposition()
-        if disposition == "attachment":
-            inline = False
-        elif disposition == "inline":
-            inline = True
-        else:
-            inline = bool(content_id)
 
         try:
             payload = part.get_content()
@@ -218,15 +224,54 @@ def _walk(
         if not payload:
             continue
 
+        # Inline means the message draws with it: a signature logo, a spacer.
+        # It is listed on the message and not promoted to a Document (Stage-2B
+        # brief 27). The rule is the one the `.msg` parser asks (audit A-07).
+        reason = body_resource_reason(
+            filename=decode_mime_header(part.get_filename()),
+            mime_type=content_type,
+            size=len(payload),
+            content_id=content_id,
+            html=html,
+            marked_inline=disposition == "inline",
+            explicit_attachment=disposition == "attachment",
+            nested_message=content_type == "message/rfc822",
+        )
         found.append(
             ParsedAttachment(
                 content=bytes(payload),
                 filename=filename,
                 mime_type=content_type,
                 content_id=content_id,
-                inline=inline,
+                inline=bool(reason),
             )
         )
+
+
+def _related_resources(message: EmailMessage, listed: list[Any]) -> list[Any]:
+    """The pictures an HTML body carries inside a nested `multipart/related`.
+
+    `iter_attachments` does not descend into the body's own containers, so in the
+    common `mixed > alternative > related(html, image…)` shape the body's pictures
+    were never seen at all, while the same message saved as `.msg` lists them like
+    any attachment. Collected here so both formats judge the same parts. Nested
+    messages are not entered: they are preserved whole.
+    """
+    seen = {id(part) for part in listed}
+    found: list[Any] = []
+
+    def visit(container: Any) -> None:
+        for sub in container.iter_parts():
+            if sub.get_content_type() == "message/rfc822":
+                continue
+            if sub.is_multipart():
+                if sub.get_content_type() == "multipart/related":
+                    found.extend(part for part in sub.iter_attachments() if id(part) not in seen)
+                visit(sub)
+
+    if message.is_multipart() and message.get_content_type() != "multipart/related":
+        visit(message)
+    return found
 
 
 def _fallback_name(content_type: str, index: int) -> str:

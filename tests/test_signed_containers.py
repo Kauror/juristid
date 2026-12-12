@@ -319,12 +319,13 @@ def test_uus_teema_files_a_bdoc_chosen_with_the_form(signed_in, ministry):
     assert version.document.role == DocumentRole.INCOMING_AUTHORITY
 
 
-def test_uus_teema_stages_reads_and_files_a_container_without_opening_it(signed_in, ministry):
+def test_uus_teema_stages_reads_and_files_a_container_unopened_until_read(signed_in, ministry):
     """The page with scripting: staged on choice, read, promoted on `Loo teema`.
 
     The refusal the QA screenshot shows came from this route. Now nothing is
-    refused, the reader settles the container as a format nothing opens rather
-    than a failure, and the version promoted is the staged bytes.
+    refused, the reader reads the container (its file list) on the form, and
+    the version promoted is the staged bytes, owed a reading of its own — which
+    is when its files become Documents (`test_signed_container_contents`).
     """
     content = signed_container(deflated_mimetype=True)
     kaaskiri = b"%PDF-1.4 kaaskiri"
@@ -342,7 +343,7 @@ def test_uus_teema_stages_reads_and_files_a_container_without_opening_it(signed_
 
     intake_extraction.drain(limit=10)
     staged.refresh_from_db()
-    assert staged.extraction_state == ExtractionState.NOT_APPLICABLE
+    assert staged.extraction_state == ExtractionState.DONE
 
     signed_in.post(
         reverse("matters:matter_create"), {"title": "VTK pakett", "intake": str(session.pk)}
@@ -353,7 +354,7 @@ def test_uus_teema_stages_reads_and_files_a_container_without_opening_it(signed_
         document__matter=matter, original_filename="vtk_package.bdoc"
     )
     assert_is_the_file(version, name="vtk_package.bdoc", content=content)
-    assert version.extraction_state == ExtractionState.NOT_APPLICABLE
+    assert version.extraction_state == ExtractionState.PENDING
     assert Document.objects.filter(matter=matter).count() == 2
     assert_nothing_unpacked(matter)
 
@@ -412,7 +413,8 @@ def test_an_emails_signed_attachment_is_kept_as_itself(
 ):
     """The same allowlist decides an e-mail's attachments, so the container a
     ministry attached is stored beside its message rather than skipped as an
-    unknown type. Nothing inside it is opened."""
+    unknown type. Nothing inside it is opened until the container itself is
+    read (`test_signed_container_contents`)."""
     content = signed_container()
     message = EmailMessage()
     message["Subject"] = "Allkirjastatud vastus"

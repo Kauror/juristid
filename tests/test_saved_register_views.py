@@ -12,8 +12,9 @@ from datetime import timedelta
 from urllib.parse import parse_qsl
 
 import pytest
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.http import QueryDict
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -21,6 +22,7 @@ from app.core.errors import DomainError
 from app.matters import saved_views
 from app.matters.models import SavedRegisterView
 from tests import factories
+from tests.search_statements import reads
 
 pytestmark = pytest.mark.django_db
 
@@ -202,9 +204,7 @@ def test_every_personal_chip_opens_exactly_the_rows_it_counted(client, specialis
         )
 
 
-def test_several_free_text_views_count_what_their_search_finds(
-    client, specialist, django_assert_max_num_queries
-):
+def test_several_free_text_views_count_what_their_search_finds(client, specialist):
     """Free text, with Estonian letters, a phrase and a filter beside it: each
     count is the rows its link opens, and each search adds its own two reads
     (the words' normalisation and the search index), nothing more."""
@@ -222,8 +222,9 @@ def test_several_free_text_views_count_what_their_search_finds(
     for name, query in definitions.items():
         saved_views.save_view(user=specialist, name=name, params=QueryDict(query))
 
-    with django_assert_max_num_queries(2 + 2 * len(definitions)):
+    with CaptureQueriesContext(connection) as captured:
         views = saved_views.personal_views(specialist, QueryDict())
+    assert len(reads(captured)) <= 2 + 2 * len(definitions)
     client.force_login(specialist)
     counts = {view.name: view.count for view in views}
     for view in views:

@@ -99,14 +99,14 @@ consequences and reversibility.
 | [0087](0087-the-similar-matter-finder-extends-one-engine.md) | The similar-Matter finder extends one engine, and reaches `Uus teema` | Accepted; §4's GET amended to POST by 0108, the rest stands; note 2026-10-09: 0150 §3 adds a hand-picked related Teema beside the suggestions |
 | [0088](0088-uus-teema-is-manual-first.md) | `Uus teema` is manual-first: the reading is withdrawn, Saatja starts empty, Valdkond folds away | Accepted |
 | [0089](0089-menetluse-link-is-a-reference-and-a-publication-date-is-optional.md) | `Menetluse link` is a reference, and a publication date is optional | Accepted; «no scheme upgraded» narrowed by 0121 (a missing scheme is supplied); the optional name narrowed by 0130 (not asked for new links; stored names shown); amended 2026-10-07: §4 has one fenced exception, a koda.ee-only title read before an `Ülevaade / uudis` save |
-| [0090](0090-one-question-per-classification-on-uus-teema.md) | One question per classification: the reviewed Hetkeseis and Õigusakt vocabularies, and the three questions `Uus teema` asks | Accepted; §7's order amended by 0130 (Õigusakt first); its upholding of «stage is not disposition» for «Rohkem ei tegele» superseded by 0131 §9; §4's «derived from nothing» superseded in part on 2026-10-12 by 0151's amendment (`Õigusakt` «Koja ettepanek või pöördumine» establishes `Koja algatus`); for reporting only, the retired «EL teatis» counts as EU-related (amended 2026-10-13 by 0160; it stays retired for capture) |
+| [0090](0090-one-question-per-classification-on-uus-teema.md) | One question per classification: the reviewed Hetkeseis and Õigusakt vocabularies, and the three questions `Uus teema` asks | Accepted; §7's order amended by 0130 (Õigusakt first); its upholding of «stage is not disposition» for «Rohkem ei tegele» superseded by 0131 §9; §4's «derived from nothing» superseded in part on 2026-10-12 by 0151's amendment (`Õigusakt` «Koja ettepanek või pöördumine» establishes `Koja algatus`); §4 superseded on 2026-12-11 by 0254 (`Menetlusliik` asked again); for reporting only, the retired «EL teatis» counts as EU-related (amended 2026-10-13 by 0160; it stays retired for capture) |
 | [0091](0091-one-lawyer-workflow-from-teema-to-the-next-arvamus.md) | One lawyer workflow, from `Teema` to the next `Koja arvamus` | Accepted, amended 2026-09-26 (§2: the engagement date-order rule is the services', read against the whole period); §1.2's reasoning cites a constraint 0106 dropped — the rule it protects is unchanged and enforced by the service alone; «`+ Kaasamine` does not ask about a wait at all» (§2) and the §5.5 continuation sentence superseded by 0120; §2 narrowed by 0132 (a new round is open, and `Ootan tagasisidet` takes an optional date); §3.5 amended 2026-10-15 by 0170 (one `Lisa tagasiside` form states the provenance with an explicit radio) |
 | [0092](0092-substantive-matter-history-and-evidence-safe-process-timeline.md) | Substantive Matter history, and an evidence-safe process timeline | Accepted; the phase grouping of `Teema käik` is retired by 0105 §1, §2's placement of `Menetluse kulg` stands; §6's fold extended by 0126 (a step a send or a finished round completed); §13 narrowed by 0128 (a phase dated on a day that has come is evidence; a confirmed `Märge` day may date a phase); §6 amended 2026-10-20 (imported historical files read as one row per Tallinn day they were added to OneNote — `LegacySourceResource.source_added_at` from the source's own `creationTime`, migration `legacy_import/0018` — and one honest «lisamise kuupäev teadmata» row; supersedes the import-day row of 2026-10-19) |
 | [0093](0093-an-opinion-carries-its-own-marksonad-and-its-own-ulevaade-links.md) | A `Koja arvamus` carries its own `Märksõnad` and its own `Ülevaade / uudis` links | Accepted |
 | [0094](0094-uus-teema-answers-with-menus-and-one-date.md) | `Uus teema` answers with menus, and asks for one date | Accepted; §4 narrowed by 0130 (address only, no `Nimetus`); §5's placement amended by 0130 (the arrival row), its meaning stands; §5's `Koostan arvamuse` step retired for new Teemas by 0133 §8 (the deadline is the obligation only) |
 | [0095](0095-simpler-opinion-and-feedback-capture.md) | Simpler opinion and feedback capture on the Teema page | Accepted; §4–§5 amended 2026-10-15 by 0170 (`Liige` and `Seotud kaasamine` asked on `Lisa tagasiside`) |
 | [0096](0096-uus-teema-is-the-master-and-a-teema-can-be-deleted.md) | `Uus teema` is the master, and a Teema can be deleted | Accepted; §4.5's «everybody who may edit may delete» narrowed by 0165 (department head, or an explicit grant); §1's three edit-only fields and the launcher's twelve chips are superseded by 0097; the deletion protocol stands unchanged; §4.6 amended by 0111; «`Kustuta` offered unconditionally» superseded by 0120; §1 narrowed by 0130 (`brief_summary` edit-only; the edit page keeps its order) |
-| [0097](0097-teema-andmed-lisa-teemale-teema-toimingud.md) | `Teema andmed`, `Lisa teemale`, `Teema toimingud` | Accepted; §8.2's «exactly one ordinary way» narrowed by 0126 (`+ Määra järgmine tegevus` with no open step); `Lõpeta teema` retired by 0131 §11 (a terminal `Hetkeseis` closes the Matter); amended 2026-10-15: `+ Lisa · Muu` creates one `Entry(kind=OTHER)` dated by its required `Millal?`, with an optional `Entry.url` allowed on `OTHER` only (`matters/0049`); amended 2026-10-17: the opinion family becomes `+ Koja arvamus / kohtumine` and `Kohtumine / arutelu` creates one `Entry(kind=MEETING)` dated by its required `Kuupäev` (participants in the summary; no organisation field; date not correctable — owner decision open); amended 2026-10-17: each `LISA TEEMALE` form saves once (0167, D3) |
+| [0097](0097-teema-andmed-lisa-teemale-teema-toimingud.md) | `Teema andmed`, `Lisa teemale`, `Teema toimingud` | Accepted; §3's removal of `Menetlusliik` superseded on 2026-12-11 by 0254; §8.2's «exactly one ordinary way» narrowed by 0126 (`+ Määra järgmine tegevus` with no open step); `Lõpeta teema` retired by 0131 §11 (a terminal `Hetkeseis` closes the Matter); amended 2026-10-15: `+ Lisa · Muu` creates one `Entry(kind=OTHER)` dated by its required `Millal?`, with an optional `Entry.url` allowed on `OTHER` only (`matters/0049`); amended 2026-10-17: the opinion family becomes `+ Koja arvamus / kohtumine` and `Kohtumine / arutelu` creates one `Entry(kind=MEETING)` dated by its required `Kuupäev` (participants in the summary; no organisation field; date not correctable — owner decision open); amended 2026-10-17: each `LISA TEEMALE` form saves once (0167, D3) |
 | [0098](0098-a-file-reads-in-phases-and-the-road-ahead-is-conditional.md) | A file reads in phases, and the road ahead is conditional | Accepted; succeeds 0092 §13–§17 and reverses its «replacing the dated strip» rejection narrowly; the history's own phase headings are retired by 0105 §1, the rail's are not; «Proposed visibly, never guessed invisibly» (`+ Märge`'s `Etapp`) superseded by 0105's 2026-09-27 amendment |
 | [0099](0099-one-rail-and-the-lawyer-tailors-it.md) | One rail, and the lawyer tailors it | Accepted; amends 0098, reverses 0097 §9 and 0092 §13's stage-on-the-node amendment; amended 2026-09-21 (deadline placement, `Lisa fail`, unplaced copy); §4's single writer of a phase date extended by 0128 (a confirmed stage move) |
 | [0100](0100-the-rail-is-the-road-ahead-and-teema-kaik-is-the-record.md) | `Menetluse kulg` is where the file is going; `Teema käik` is what happened | Accepted; succeeds 0099 and amends 0098 §8 and 0074 §12.1; amended 2026-09-27 (nothing reads before the beginning); amendment rule 1 made true across the current node by 0128 §4; amended 2026-10-26 (second): the step date editor opens on today (Tallinn) or on its recorded date, «Eesolev tähtaeg» no longer written above an upcoming deadline on the rail |
@@ -254,10 +254,106 @@ consequences and reversibility.
 | [0244](0244-the-nightly-register-watch-adds-menetluse-links-on-an-exact-tahis-match.md) | The nightly register watch adds `Menetluse link`s on an exact tähis match: add-only, removal respected, labelled «lisatud automaatselt», reads stored findings only, off until the owner says (no migration) | Proposed |
 | [0245](0245-get-recent-activity-reads-the-recent-activity-page.md) | `get_recent_activity` reads the «Viimased tegevused» page, not a second feed (read-only; own topics by default, head-only department scope, re-checked with `visible_to`) | Proposed |
 | [0246](0246-a-kaasamines-questionnaire-link-is-read-back-from-limesurvey-for-its-response-count.md) | A Kaasamine's questionnaire link («Küsimustiku link») is read back from LimeSurvey for its response count: a stats-only user from host secrets, survey id only leaves the application, kept apart from `Vastuseid`, off until the secrets are set (one additive migration) | Proposed |
+| [0247](0247-search-everything-is-the-default-search-for-an-open-question.md) | `search_everything` is the default search for an open question (date range and sort, Monitooring draft candidates for callers the page is open to; read-only; no migration) | Proposed |
+| [0248](0248-query-data-is-a-catalogue-of-counts-not-a-query-language.md) | `query_data` is a catalogue of counts, not a query language (six vetted entities, filters, groupings and metrics, rows scoped through the app's own `visible_to`, aggregates only, bounded and logged; read-only; no migration) | Proposed |
+| [0249](0249-get-metric-serves-statistikas-own-figures-by-key.md) | `get_metric` serves Statistika's own figures by key (the page's `compute` for the caller's context, no value where the page prints none, the page's filters checked, short catalogue; read-only; no migration) | Proposed |
+| [0250](0250-get-department-serves-the-heads-osakond-sections.md) | `get_department` serves the department head's Osakond sections (Meeskond and Tehtud from the page's own builder, behind `department.view_management`, never a ranking; read-only; no migration) | Proposed |
+| [0251](0251-every-mcp-connection-reads-department-level-while-we-test.md) | Every MCP connection gets the department-level reads while we test: `MCP_OPEN_READ` opens `get_department`, department-wide activity (with an actor filter) and the Monitooring candidates to every reader; writes untouched, default off |
+
+## Status register (audit A-10, 10.12.2026)
+
+The status column above is the **decision** as each record states it, and it is left exactly as written:
+a record's dated status and amendments are its history. Three different facts used to be read from that
+one word, so they are kept apart here:
+
+- **Decision** — `Proposed` (written, the owner has not said «accepted»), `Accepted` (the owner accepted
+  it, or a later amendment records that), `Superseded` (replaced; the record names by what). An
+  `Implemented…` or `Amended…` status line says something about the code or a later change, not about the
+  decision: it reads as *Proposed* until the owner accepts it. New records use only the three words.
+- **Implemented** — the code is on `main`: the pull request that merged the record (it lands with its code).
+- **In production** — that merge is an ancestor of the deployed release (r123, `9fcf9193`, deployed
+  9.12.2026). A record that depends on a switch is *in production* but **active** only when the switch is
+  on; the switch is named, and its value on the host is not read here (the release records say which are
+  on).
+
+Merging and deploying is not by itself acceptance, so nothing below was changed to `Accepted` in bulk.
+Every record not `Accepted` or `Superseded` on 10.12.2026, with the evidence:
+
+| ADR | Decision as written | Implemented (merged in) | In production (r123) | Active only with |
+| --- | --- | --- | --- | --- |
+| ADR [0008](0008-production-deployment-candidate.md) | Proposed, deliberately reversible | #51 | yes | — |
+| ADR [0042](0042-department-wide-lawyer-access.md) | no status line (older record) | #83 | yes | — |
+| ADR [0077](0077-a-personal-note-autosave-cannot-overwrite-a-newer-one.md) | no status line (older record) | #200 | yes | — |
+| ADR [0078](0078-lisa-teemale-is-a-stable-choice-bar-and-kaasamine-asks-for-its-dates.md) | no status line (older record) | #207 | yes | — |
+| ADR [0081](0081-kodulehe-ulevaade-is-a-dedicated-matter-activity.md) | no status line (older record) | #217 | yes | — |
+| ADR [0084](0084-a-valine-seisukoht-is-a-dedicated-matter-activity.md) | no status line (older record) | #221 | yes | — |
+| ADR [0171](0171-the-browser-layer-is-one-delegated-script-and-a-feature-that-fails-to-start-stops-only-itself.md) | proposed — the start-up isolation | #487 | yes | — |
+| ADR [0173](0173-the-evidence-pilot-imports-reconstructed-history-from-a-reviewed-package.md) | proposed | #501 | yes | `JURISTID_EVIDENCE_PILOT` (one run) |
+| ADR [0174](0174-an-official-no-comments-answer-is-a-send-not-an-opinion.md) | Proposed | #503 | yes | — |
+| ADR [0175](0175-archive-statistics-follow-the-archive-reader-rule-and-import-summaries-are-allowlisted.md) | Proposed | #514 | yes | — |
+| ADR [0176](0176-document-extraction-charges-the-walk-not-only-the-output.md) | Proposed | #514 | yes | — |
+| ADR [0177](0177-intake-staging-is-bounded-and-swept-on-a-timer.md) | Proposed | #514 | yes | — |
+| ADR [0178](0178-historical-source-readers-stay-inside-their-corpus-and-within-budget.md) | Proposed | #514 | yes | — |
+| ADR [0179](0179-third-party-code-is-pinned-by-content-and-the-database-gets-only-its-own-variables.md) | proposed | #514 | yes | — |
+| ADR [0180](0180-audit-rows-record-how-their-actor-arrived.md) | Proposed | #514 | yes | — |
+| ADR [0181](0181-one-internal-read-policy-for-all-business-content.md) | Proposed | #519 | yes | — |
+| ADR [0182](0182-uploads-are-bounded-at-the-request-and-parsers-before-they-allocate.md) | Proposed | #519 | yes | — |
+| ADR [0183](0183-credential-changes-end-the-sessions-they-opened.md) | Proposed | #519 | yes | — |
+| ADR [0184](0184-import-approvals-bind-bytes-and-decisions-and-historical-inputs-are-bounded.md) | Proposed | #519 | yes | — |
+| ADR [0185](0185-a-read-only-mcp-server-for-ai-clients.md) | Proposed | #521 | yes | `MCP_ENABLED` |
+| ADR [0186](0186-privileged-administrator-sessions-under-the-shared-gate.md) | Proposed | #522 | yes | — |
+| ADR [0187](0187-reference-data-is-managed-in-haldus-behind-reference-manage.md) | Proposed | #522 | yes | — |
+| ADR [0188](0188-a-recorded-commencement-date-asks-its-vastutaja-to-check-it.md) | Proposed | #522 | yes | — |
+| ADR [0189](0189-mcp-writes-are-prepared-approved-in-juristid-and-committed-by-a-separate-gateway.md) | Proposed | #523 | yes | `MCP_WRITES_ENABLED` |
+| ADR [0190](0190-back-to-results-a-row-link-and-the-saved-row.md) | Proposed | #546 | yes | — |
+| ADR [0191](0191-the-lovable-pilot-adds-reviewed-current-teemad-beside-existing-ones.md) | proposed | #557 | yes | `JURISTID_LOVABLE_PILOT` (one run) |
+| ADR [0192](0192-the-lovable-pilot-teemad-follow-lovable-nightly-one-way.md) | Proposed | #559 | yes | `JURISTID_LOVABLE_SYNC` |
+| ADR [0193](0193-ci-runs-fast-for-drafts-and-full-for-merge-readiness.md) | Proposed | #561 | yes | — |
+| ADR [0194](0194-informational-blocks-remember-their-reader.md) | Proposed | #563 | yes | — |
+| ADR [0195](0195-a-review-that-has-come-round-is-this-weeks-work.md) | Proposed | #564 | yes | — |
+| ADR [0196](0196-scheduled-operations-share-the-host-lock-and-checks-become-notifications.md) | Proposed | #565 | yes | — |
+| ADR [0197](0197-a-date-on-a-weekend-or-public-holiday-is-pointed-out-never-refused.md) | Proposed | #573 | yes | — |
+| ADR [0198](0198-personal-deadline-notifications-and-one-inbox.md) | Proposed | #575 | yes | per person (notification settings) |
+| ADR [0199](0199-the-majanduspoliitika-report-is-composed-from-recorded-events.md) | Proposed | #585 | yes | — |
+| ADR [0200](0200-teemad-selection-columns-and-excel-exports.md) | Proposed | #585 | yes | — |
+| ADR [0201](0201-lovable-is-observed-wider-than-the-pilot-read-only.md) | Proposed | #586 | yes | `JURISTID_LOVABLE_AUDIT` |
+| ADR [0202](0202-the-lovable-operational-register-is-rebuilt-from-one-snapshot-in-place.md) | Proposed | #589 | yes | — |
+| ADR [0203](0203-lovable-is-the-whole-register-source-authoritative-replacement.md) | Proposed | #591 | yes | — |
+| ADR [0218](0218-new-drafts-in-the-registers-are-proposed-to-the-department-head-as-new-teemad.md) | proposed | #665 | yes | `JURISTID_REGISTER_SWEEP`, `…_SWEEP_AI` |
+| ADR [0219](0219-monitooring-gathers-new-drafts-the-government-agenda-and-the-registers-list.md) | proposed | #667 | yes | `JURISTID_REGISTER_SWEEP_AI` |
+| ADR [0230](0230-untrusted-files-are-parsed-in-a-no-network-no-secret-container.md) | Implemented in the r96 candidate | #737 | yes | — |
+| ADR [0231](0231-every-nightly-call-and-step-has-a-deadline-and-the-cycle-lock-outlives-the-work.md) | Implemented in the r96 candidate | #737 | yes | — |
+| ADR [0232](0232-credential-links-rotate-the-session-access-reuses-only-its-own-sessions-and-backups-are-written-private.md) | Implemented in the r96 candidate | #737 | yes | — |
+| ADR [0233](0233-a-multipart-body-is-parsed-only-for-a-signed-in-session.md) | Implemented in the r96 candidate | #737 | yes | — |
+| ADR [0234](0234-mcp-changes-are-approved-and-saved-on-juristids-own-page-and-the-gateway-is-budgeted.md) | Implemented | #737 | yes | — |
+| ADR [0235](0235-the-week-overview-counts-recorded-outcomes-and-a-postponement-is-not-a-completion.md) | Implemented in the r97 candidate | #740 | yes | — |
+| ADR [0236](0236-model-requests-are-recorded-as-operational-metadata-and-priced-from-a-dated-catalogue.md) | Implemented in the r98 candidate | #741 | yes | `JURISTID_AI_*` |
+| ADR [0237](0237-the-nightly-cycle-leaves-a-durable-record-per-step-and-every-source-says-how-fresh-it-is-by-its-own-rule.md) | Implemented in the r98 candidate | #741 | yes | — |
+| ADR [0238](0238-lovable-parity-is-checked-by-the-independent-oracle-over-the-stored-reading-and-never-writes.md) | Implemented | #741 | yes | — |
+| ADR [0239](0239-document-processing-and-onenote-coverage-are-shown-as-separate-states-with-their-limits.md) | Implemented | #741 | yes | — |
+| ADR [0240](0240-backup-assurance-keeps-integrity-confidentiality-recoverability-and-off-host-apart-and-the-off-host-options-are-compared.md) | Proposed for the owner's decisions bel | #741 | yes | `JURISTID_BACKUP_REQUIRE_PRIVATE` |
+| ADR [0241](0241-while-lovable-numbers-the-teemad-a-new-teema-is-created-in-lovable.md) | Amended by the owner on 2026-11-30 — t | #744 | yes | `JURISTID_NATIVE_CREATION_WHILE_LOVABLE_IS_SOURCE` |
+| ADR [0242](0242-updates-are-watched-weekly-and-reported-never-applied.md) | Proposed | #793 | yes | `MONITOR_UPDATE_WATCH_URL` (host monitor) |
+| ADR [0243](0243-the-mcp-read-set-grows-by-five-questions-the-set-could-not-answer.md) | Proposed | #803 | yes | — |
+| ADR [0244](0244-the-nightly-register-watch-adds-menetluse-links-on-an-exact-tahis-match.md) | Proposed | #811 | yes | `JURISTID_REGISTER_AUTO_LINKS` |
+| ADR [0245](0245-get-recent-activity-reads-the-recent-activity-page.md) | Proposed | #811 | yes | — |
+| ADR [0247](0247-search-everything-is-the-default-search-for-an-open-question.md) | Proposed | #819 | yes | — |
+| ADR [0248](0248-query-data-is-a-catalogue-of-counts-not-a-query-language.md) | Proposed | #819 | yes | — |
+| ADR [0249](0249-get-metric-serves-statistikas-own-figures-by-key.md) | Proposed | #819 | yes | — |
+| ADR [0250](0250-get-department-serves-the-heads-osakond-sections.md) | Proposed | #819 | yes | — |
+| ADR [0251](0251-every-mcp-connection-reads-department-level-while-we-test.md) | Proposed | #821 | yes | `MCP_OPEN_READ` |
+| ADR [0252](0252-mcp-call-log.md) | Proposed | #823 | yes | — |
+| ADR [0253](0253-read-only-mcp-endpoint-without-sign-in.md) | Proposed | #824 | yes | `MCP_ANON_ENABLED` |
+| ADR [0254](0254-menetlusliik-asked-on-uus-teema-and-muuda-teemat.md) | Accepted | #871 | no | — |
+
+Owner decisions this register asks for, none taken here: accept (or not) each `Proposed` record that is in
+production; and for the five records with no status line, add one when the record is next amended.
 
 **Numbers with no record on this branch.** `tests/test_architecture_decisions.py`
 requires every gap in the numbering to be named here:
 
+- 0246 — reserved for «LimeSurvey», PR 813 (not yet merged; waiting on the owner). The record lands
+  with that PR, which then removes this line.
 - 0157 — reserved for «Lovable data is mirrored for comparison, never canonical».
   It is on `feature/lovable-mirror` (PR #429, still open), and the owner accepted
   the architecture only on 2026-10-13, with activation not approved. The record
@@ -424,3 +520,6 @@ Naming: `NNNN-short-decision-title.md`.
 - 0156 — `Hetkeseis` is changed directly from the Teema header (owner's decision of 2026-10-12; **no migrations**): the header's value opens a menu of stage buttons, each a save through `update_field` → `change_stage` (lock, period, `MATTER_STAGE_CHANGED`, `Teema käik`, rail, search as any stage change), with no `Entry`; `stage` is a guarded inline field (`revision`, 409 when stale or missing); a terminal stage with live work still asks first (0152) and the confirming button carries the revision; a closed Matter and a reader get no menu; the header's inline editors are anchored on `.metaline__item` again (they had opened one viewport height off screen).
 - 0158 — Jõustumised is a presentation of the Teemad register, not a destination (owner's decision of 2026-10-13; **no migrations**): ADR 0071 stands — the «Jõustuvad aktid» page stays retired and redirects, no bar item, the filters and containment unchanged; under `?joustumine=on` or a `joustub_*` window the register offers *Teemad · Jõustumiste loend · Jõustumiste kalender* (`?vaade=`, `?kuu=`, `?joustumiste_jarjestus=`, all in the URL, cleared by `Tühjenda kõik`); the rows are `MatterEffectiveDate.objects.visible_to(user)`, ACTIVE, on the register's own filtered Matters and narrowed by the same `commencement_window_q`; buckets «Järgmise 30 päeva jooksul» (containment), «Hiljem», «Kuupäev teadmata», «Möödunud» (by `period_end`); the calendar puts only days on cells, a month's own rows above it and overlapping wider periods beside it, labelled; a day links to the register narrowed to that day; a coverage note counts the files with no record and parses nothing out of prose.
 - 0160 — management statistics (accepted, owner's decision 2026-10-13, **no migrations**): `RESPONSE_PREPARATION_TIME` (Saabus → first known deadline, median and buckets, no-deadline and deadline-before-arrival shown apart), `OPINIONS_ON_TIME` (answers that name a sent opinion, judged against the deadline in force at sending; a deadline changed or recorded after the send, a pre-history deadline or a withdrawn answer is *not verifiable* and counted apart), `SUBMISSIONS_SENT_YOY_CHANGE` (same calendar day both years, Tallinn), `EU_RELATED_MATTERS_BY_YEAR` (two bases — `Õigusakt` first, then «ELi algatus»/«ELi õiguse ülevõtmine»; the retired «EL teatis» counts as EU for statistics only and is shown as its own subset; not a measure of every EU-influenced domestic matter), `KODA_INITIATIVES_BY_YEAR` (stored track, share per year), `SUBMISSIONS_SENT_BY_MONTH_AND_YEAR`; Chamber initiatives are never an incoming request; every group opens its rows (register, submission list `kuu`/`kuni`, or `/statistika/loend/`).
+| [0252](0252-mcp-call-log.md) | Every MCP tool call is logged (`McpToolCall`, migration `mcp_writes 0003`) through the write gateway's insert-only grant and shown under Haldus «MCP päringud»; arguments clipped, no answers stored, reader role withheld, 90-day retention purged by `web`. |
+| [0253](0253-read-only-mcp-endpoint-without-sign-in.md) | A read-only MCP endpoint without sign-in for the workspace-only ChatGPT app (`MCP_ANON_ENABLED`, secret path, read tools only, one READER account, source-address list, rate limits, logged as anonymous). |
+| [0254](0254-menetlusliik-asked-on-uus-teema-and-muuda-teemat.md) | `Menetlusliik` is asked again on `Uus teema` and `Muuda teemat` (owner 2026-12-11; one optional radio row; `Õigusakt` «Koja ettepanek või pöördumine» still makes `Koja algatus`; no migration) | Accepted; supersedes 0090 §4 and 0097 §3 on `Menetlusliik` only |

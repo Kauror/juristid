@@ -446,3 +446,19 @@ def test_a_colleagues_desk_has_no_marker_and_no_reminder_menu(
     assert "rownotice" not in html
     assert "Lisa meeldetuletus" not in html
     assert _create_url(matter) not in html
+
+
+def test_a_reminder_on_a_closed_teema_leaves_the_waiting_lists(specialist, today):
+    """L-276: a reminder outlived its Teema's closing and stayed on Teavitused."""
+    matter = factories.MatterFactory(owner=specialist)
+    due = _reminder(specialist, matter, today)
+    later = _reminder(specialist, matter, today + timedelta(days=3))
+    assert set(personal.due_unread(specialist, today)) == {due}
+    assert set(personal.upcoming(specialist, today)) == {later}
+
+    Matter.objects.filter(pk=matter.pk).update(
+        is_open=False, closed_at=timezone.now(), disposition="COMPLETED"
+    )
+
+    assert not personal.due_unread(specialist, today).exists()
+    assert not personal.upcoming(specialist, today).exists()

@@ -39,6 +39,9 @@ from app.search.services import (
     search_page,
 )
 
+#: The shortest query the results page runs (L-280).
+MIN_SEARCH_CHARACTERS = 2
+
 
 @require_safe
 @login_required
@@ -51,6 +54,11 @@ def search_view(request: HttpRequest) -> HttpResponse:
     # search exists to prevent.
     query = clean_query(raw)
     refused = bool(raw.strip()) and not query
+    # One character matches most of the corpus, ranked by nothing typed, and
+    # took 3–4 s on production (live user test L-280): not run, and said so.
+    too_short = 0 < len(query) < MIN_SEARCH_CHARACTERS
+    if too_short:
+        query = ""
 
     found = search_page(query=query, user=request.user, page_number=request.GET.get("leht"))
     results = found.results
@@ -103,6 +111,7 @@ def search_view(request: HttpRequest) -> HttpResponse:
             "page": found.page,
             "query_string": urlencode({"q": query}),
             "query_was_refused": refused,
+            "query_too_short": too_short,
             "max_query_characters": MAX_QUERY_CHARACTERS,
             "nav_active": "otsing",
         },

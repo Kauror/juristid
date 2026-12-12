@@ -311,3 +311,48 @@ class McpWriteCounter(models.Model):
 
     def __str__(self) -> str:
         return f"{self.principal} {self.bucket} {self.period}@{self.period_start:%Y-%m-%d %H:%M}"
+
+
+class McpToolCall(models.Model):
+    """One tool call a connected AI client made, recorded for the operator (docs/adr/0252).
+
+    Written by the write gateway (`mcp-writer`, INSERT only) on behalf of the `mcp` process,
+    which holds a read-only database role and writes nothing itself; deleted only by `web`
+    (`app.mcp_writes.call_log.purge_expired`, the retention). It is the operator's usage
+    log, not an audit trail, and not a record of what ChatGPT's user *typed*: Juristid only
+    ever sees the tool name and the arguments the model chose.
+
+    ``arguments`` keeps the model's own search words and filters (short texts clipped, never
+    a token, a key or an answer); ``result_count`` is what the tool counted in its answer
+    (None when the call did not get one); ``outcome`` is the call's own outcome word
+    (``ok``, ``not_found``, ``invalid_argument``, ``rate_limited``, ``timeout`` …).
+    """
+
+    #: A uuid, not a serial: the gateway's role is granted no sequence.
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    tool = models.CharField(max_length=64, verbose_name="tööriist")
+    user = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="kasutaja",
+    )
+    outcome = models.CharField(max_length=32, verbose_name="tulemus")
+    result_count = models.IntegerField(null=True, blank=True, verbose_name="tulemuste arv")
+    duration_ms = models.IntegerField(default=0, verbose_name="kestus (ms)")
+    arguments = models.JSONField(default=dict, blank=True, verbose_name="argumendid")
+    #: True for a call on the no-sign-in endpoint (docs/adr/0253): no user, by design.
+    anonymous = models.BooleanField(default=False, verbose_name="anonüümne")
+    correlation_id = models.UUIDField(null=True, blank=True, verbose_name="päringu tunnus")
+
+    class Meta:
+        verbose_name = "MCP tööriista kutse"
+        verbose_name_plural = "MCP tööriistade kutsed"
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["tool", "-created_at"], name="mcp_toolcall_tool_idx")]
+
+    def __str__(self) -> str:
+        return f"{self.tool} {self.outcome} {self.created_at:%Y-%m-%d %H:%M}"

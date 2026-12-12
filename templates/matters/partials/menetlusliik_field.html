@@ -1,0 +1,20 @@
+{% load form_labels %}
+{% comment %}
+  `Menetlusliik` — which procedure the file is on, on both pages that classify
+  a Teema (owner's decision of 2026-12-11, docs/adr/0254). Radios, one answer;
+  «Määramata» is a real chip, as on `Hetkeseis` and `Õigusakt`, so an answer
+  can be taken back. `Õigusakt` «Koja ettepanek või pöördumine» still makes the
+  Teema `Koja algatus` whatever is ticked here (docs/adr/0151, `resolve_track`).
+{% endcomment %}
+<fieldset class="field" id="menetlusliik">
+  <legend class="field__label">{% field_label form.track %}</legend>
+  <div class="chiprow">
+    {% for choice in form.track %}
+      <label class="chip">
+        {{ choice.tag }}
+        <span class="chip__name">{{ choice.choice_label }}</span>
+      </label>
+    {% endfor %}
+  </div>
+  {% if form.track.errors %}<span class="field__error" id="{{ form.track.auto_id }}_error">{{ form.track.errors|first }}</span>{% endif %}
+</fieldset>

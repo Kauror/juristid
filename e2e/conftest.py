@@ -522,7 +522,7 @@ def sign_out(page, base_url: str) -> None:
 
 #: The class HTMX puts on the element it is posting for, and takes off only
 #: once the response has been swapped in (`htmx.config.requestClass`, htmx
-#: 2.0.4). Its absence is the one honest "the page is the page the server just
+#: 2.0.x). Its absence is the one honest "the page is the page the server just
 #: sent" signal a test has.
 HTMX_REQUEST_CLASS = "htmx-request"
 
@@ -1456,3 +1456,19 @@ def accept_leave_prompts(page) -> None:
     `page.on("dialog", lambda d: d.accept())`, named.
     """
     page.on("dialog", lambda dialog: dialog.accept())
+
+
+def save_edit_confirming_dates(page) -> None:
+    """Press «Salvesta» on Muuda teemat and land on the Teema page.
+
+    Since L-195 the edit form, like Uus teema, warns once when a changed opinion
+    deadline falls before the arrival date and asks «Kuupäevad on õiged». The
+    browser checks that set an old deadline on a Teema received today answer it.
+    """
+    page.get_by_role("button", name="Salvesta").click()
+    page.wait_for_load_state("domcontentloaded")
+    confirm = page.locator('input[name="kinnita_kuupaevad"]')
+    if "/muuda/" in page.url and confirm.count():
+        confirm.check()
+        page.get_by_role("button", name="Salvesta").click()
+    page.wait_for_url(re.compile(r"/teemad/[0-9a-f-]{36}/$"))

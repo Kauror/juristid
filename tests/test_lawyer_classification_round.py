@@ -89,15 +89,11 @@ def edit_payload(matter: Matter, **overrides: object) -> dict:
 # ---------------------------------------------------------------------------
 
 
-def test_the_create_form_has_no_menetlusliik_and_no_adressaat_field():
-    """Gone from the form, not hidden on the page.
-
-    A field that still binds is a field a forged POST can still set, and
-    `track=NATIONAL_TRANSPOSITION` is precisely the value this round refuses to
-    let anything but a person write.
-    """
+def test_the_create_form_asks_menetlusliik_but_has_no_adressaat_field():
+    """`Adressaat` is gone from the form, not hidden on the page; `Menetlusliik`
+    is asked again, by a person (docs/adr/0254)."""
     fields = MatterCreateForm().fields
-    assert "track" not in fields
+    assert "track" in fields
     assert "addressee_organisation" not in fields
     assert "addressee_name" not in fields
     assert "addressee_is_manual" not in fields
@@ -105,17 +101,18 @@ def test_the_create_form_has_no_menetlusliik_and_no_adressaat_field():
     assert {"stage", "legal_instruments", "source_organisations", "policy_areas"} <= set(fields)
 
 
-def test_neither_question_is_drawn_on_the_page(signed_in):
+def test_adressaat_is_not_drawn_on_the_page(signed_in):
     page = signed_in.get(CREATE).content.decode()
 
-    assert "Menetlusliik" not in page
+    # `Menetlusliik` is a question again (docs/adr/0254).
+    assert "Menetlusliik" in page
     # The Matter's `Adressaat` is not asked. The only «Adressaat» on the page
     # since 2026-10-12 is the *sent proposal's* addressee — a different fact,
     # `SubmissionRecipient`, inside «Märgi saadetud Koja arvamuseks»
     # (docs/adr/0151 amendment of 2026-10-12).
     outside = page.split('id="saadetud-koja-arvamus"', 1)[0]
     assert "Adressaat" not in outside
-    assert 'name="track"' not in page
+    assert 'name="track"' in page
     assert 'name="addressee_organisation"' not in page
     assert "addressee_is_manual" not in page
     assert "data-addressee-disclosure" not in page
@@ -139,8 +136,8 @@ def test_the_classification_rows_are_in_the_reviewed_order(signed_in):
     assert positions == sorted(positions)
 
 
-def test_a_forged_track_is_not_part_of_the_request(signed_in, ministry):
-    """The form has no such field to bind, so the parameter is simply not read."""
+def test_a_posted_track_is_the_persons_answer(signed_in, ministry):
+    """`Menetlusliik` is a field again (docs/adr/0254): a posted value is saved."""
     signed_in.post(
         CREATE,
         {
@@ -150,7 +147,7 @@ def test_a_forged_track_is_not_part_of_the_request(signed_in, ministry):
         },
     )
     matter = Matter.objects.get(title="Võltsitud menetlusliik")
-    assert matter.track == ""
+    assert matter.track == Track.NATIONAL_TRANSPOSITION
 
 
 def test_a_forged_addressee_is_not_part_of_the_request(signed_in, ministry):
@@ -303,8 +300,9 @@ def test_nothing_anywhere_infers_a_track_from_an_instrument(signed_in):
         assert matter.track == expected, f"{item.key} wrote {matter.track!r}"
 
 
-def test_a_forged_menetlusliik_is_still_not_part_of_the_request(signed_in):
-    """Two ways to write the column, and the form is neither of them."""
+def test_menetlusliik_is_answered_beside_the_instrument_not_derived_from_it(signed_in):
+    """A `Seadus` on an `ELi õiguse ülevõtmine` track: the two answers are
+    independent, and the chip is what is stored (docs/adr/0254 §3)."""
     signed_in.post(
         CREATE,
         {
@@ -313,7 +311,10 @@ def test_a_forged_menetlusliik_is_still_not_part_of_the_request(signed_in):
             "legal_instruments": [str(instrument("seadus").pk)],
         },
     )
-    assert Matter.objects.get(title="Seadus ja võltsitud menetlusliik").track == ""
+    assert (
+        Matter.objects.get(title="Seadus ja võltsitud menetlusliik").track
+        == Track.NATIONAL_TRANSPOSITION
+    )
 
 
 def test_menetlusliik_is_stored_and_no_longer_asked(signed_in, specialist):
@@ -341,7 +342,9 @@ def test_menetlusliik_is_stored_and_no_longer_asked(signed_in, specialist):
     matter.refresh_from_db()
     assert matter.track == Track.NATIONAL_TRANSPOSITION
     assert [item.key for item in matter.legal_instruments.all()] == ["seadus"]
-    assert "track" not in MatterEditForm(matter=matter).fields
+    # It is asked on `Muuda teemat` again (docs/adr/0254); the rail's inline
+    # endpoint stays gone.
+    assert "track" in MatterEditForm(matter=matter).fields
     # The vocabulary itself is untouched, which is what the register still
     # filters on and what the importers still write.
     assert set(Track.values)
@@ -419,7 +422,7 @@ def test_a_historical_matter_keeps_its_menetlusliik_and_its_adressaat(historical
     save of this page does not clear it either (docs/adr/0097 §3, §4).
     """
     fields = MatterEditForm(matter=historical).fields
-    assert "track" not in fields
+    assert "track" in fields  # asked again (docs/adr/0254); the stored value is kept
     assert "addressee_organisation" not in fields
     assert "addressee_name" not in fields
 

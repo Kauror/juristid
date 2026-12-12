@@ -1145,6 +1145,149 @@ def rename_document(*, document: Document, title: str, actor: Any = None) -> Doc
     return locked
 
 
+NOT_A_SIGNATURE_IMAGE = "See fail ei ole e-kirja allkirjapilt; eemalda see «Eemalda» kaudu."
+
+
+@transaction.atomic
+def remove_signature_image(*, document: Document, actor: Any = None) -> Document:
+    """Take an e-mail signature picture off its Matter — open or closed (KO 9.12.2026).
+
+    The same removal as `remove_document` — `removed_at`, `removed_by`, a
+    `DOCUMENT_REMOVED` event, nothing destroyed, the bytes and the message they
+    came from kept — for one kind of file only: an `EMAIL_ATTACHMENT` image that
+    `is_signature_image` calls a picture the message draws. Such a file was
+    never content somebody sent, so taking it off a closed Teema does not change
+    what the closed file says; that is why this path takes the integrity lock
+    instead of the open-Matter lock, and why it refuses every other file.
+    `removal_refusal` still applies (an opinion standing on it, a legal hold).
+    """
+    from app.documents.signature_images import is_signature_image
+    from app.matters.locks import lock_matter_for_evidence_integrity
+
+    matter = lock_matter_for_evidence_integrity(document.matter_id)
+    locked = _locked_document(document)
+    if locked.is_removed:
+        return locked
+    version = locked.current_version
+    named = version is not None and is_signature_image(
+        filename=version.original_filename,
+        mime_type=version.mime_type,
+        size=version.size_bytes,
+    )
+    if locked.role != DocumentRole.EMAIL_ATTACHMENT or version is None:
+        raise DomainError(NOT_A_SIGNATURE_IMAGE)
+    if not named and not _drawn_by_its_message(version):
+        raise DomainError(NOT_A_SIGNATURE_IMAGE)
+    refusal = removal_refusal(locked)
+    if refusal:
+        raise DomainError(refusal)
+    locked.removed_at = timezone.now()
+    locked.removed_by = actor if getattr(actor, "pk", None) is not None else None
+    locked.save(update_fields=["removed_at", "removed_by", "updated_at"])
+    record_change_event(
+        event_type=ChangeEventType.DOCUMENT_REMOVED,
+        matter=matter,
+        actor=actor,
+        obj=locked,
+        summary=locked.title[:200],
+        payload={
+            "role": locked.role,
+            "reason": "signature_image",
+            "versions": locked.versions.count(),
+            "current_sha256": version.sha256,
+        },
+    )
+    return locked
+
+
+NOT_A_DUPLICATE_COPY = "Samas teemas pole sama sisuga teist faili; eemalda see «Eemalda» kaudu."
+DUPLICATE_COPY_IS_LINKED = "Fail on seotud teema käigu või arvamusega; eemalda see käsitsi."
+
+
+@transaction.atomic
+def remove_duplicate_copy(*, document: Document, actor: Any = None) -> Document:
+    """Take a second copy of a file off its Matter — open or closed (KO 10.12.2026).
+
+    The same soft removal as `remove_document` (`removed_at`, `removed_by`, a
+    `DOCUMENT_REMOVED` event, versions and bytes kept) for one kind of file
+    only: a loose `LEGACY_MATERIAL` copy, one version, whose bytes another live
+    document on the same Matter holds byte for byte (same SHA-256) — the
+    e-mail attachment the 9.12 reading split out, the sent opinion, or the
+    earlier of two identical OneNote files. Nothing the Matter says changes,
+    which is why it takes the integrity lock rather than the open-Matter lock,
+    like `remove_signature_image`. A copy any `DocumentLink` points at is
+    refused: the link would stop reading.
+    """
+    from app.documents.links import DocumentLink
+    from app.matters.locks import lock_matter_for_evidence_integrity
+
+    matter = lock_matter_for_evidence_integrity(document.matter_id)
+    locked = _locked_document(document)
+    if locked.is_removed:
+        return locked
+    version = locked.current_version
+    if locked.role != DocumentRole.LEGACY_MATERIAL or version is None:
+        raise DomainError(NOT_A_DUPLICATE_COPY)
+    if locked.versions.count() != 1:
+        raise DomainError(NOT_A_DUPLICATE_COPY)
+    twin = (
+        Document.objects.filter(
+            matter_id=locked.matter_id,
+            removed_at__isnull=True,
+            current_version__sha256=version.sha256,
+        )
+        .exclude(pk=locked.pk)
+        .first()
+    )
+    if twin is None:
+        raise DomainError(NOT_A_DUPLICATE_COPY)
+    if DocumentLink.objects.filter(document=locked).exists():
+        raise DomainError(DUPLICATE_COPY_IS_LINKED)
+    refusal = removal_refusal(locked)
+    if refusal:
+        raise DomainError(refusal)
+    locked.removed_at = timezone.now()
+    locked.removed_by = actor if getattr(actor, "pk", None) is not None else None
+    locked.save(update_fields=["removed_at", "removed_by", "updated_at"])
+    record_change_event(
+        event_type=ChangeEventType.DOCUMENT_REMOVED,
+        matter=matter,
+        actor=actor,
+        obj=locked,
+        summary=locked.title[:200],
+        payload={
+            "role": locked.role,
+            "reason": "duplicate_copy",
+            "kept_document": str(twin.pk),
+            "versions": 1,
+            "current_sha256": version.sha256,
+        },
+    )
+    return locked
+
+
+def _drawn_by_its_message(version: DocumentVersion) -> bool:
+    """Whether the message this image came out of draws it by Content-ID (a small image)."""
+    from app.documents.derivatives import EmailAttachmentLink
+    from app.documents.signature_images import is_signature_image
+    from app.documents.signature_scan import parent_html
+
+    link = (
+        EmailAttachmentLink.objects.select_related("parent_version")
+        .filter(attachment_version=version)
+        .first()
+    )
+    if link is None or not link.content_id:
+        return False
+    return is_signature_image(
+        filename=version.original_filename,
+        mime_type=version.mime_type,
+        size=version.size_bytes,
+        content_id=link.content_id,
+        html=parent_html(link.parent_version),
+    )
+
+
 @transaction.atomic
 def remove_document(*, document: Document, actor: Any = None) -> Document:
     """`Eemalda dokument` — a mistaken upload comes off the Matter (docs/adr/0120).

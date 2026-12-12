@@ -1,4 +1,4 @@
-"""«Otsi minu asjadest» finds what is on the page, wherever on the page it is.
+"""«Otsi teemadest» (Aktiivsed teemad) finds what is on the page, wherever on the page it is.
 
 The box on Minu asjad narrows the open files already rendered under «Aktiivsed
 teemad» (static/js/ux.js `bindRowFilter`). Three ways it used to fail (E-05):

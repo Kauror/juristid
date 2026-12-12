@@ -38,7 +38,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from django.db.models import F, QuerySet
-from django.db.models.functions import Coalesce
+from django.db.models.functions import Coalesce, Collate, Lower
 
 from app.core.authorization import distinct_if_fans_out
 from app.intelligence import commencements
@@ -69,7 +69,10 @@ SORT_FIELDS: dict[str, tuple[Any, ...]] = {
         F("native_reference_number").desc(nulls_last=True),
         F("reference_number").desc(nulls_last=True),
     ),
-    "title": ("title",),
+    # Estonian alphabetical order, case set aside: «Ä» after «Z»-less «A…»
+    # titles, «Ü» after «T», a lowercase «v» among the «V»s (live user test
+    # L-228). `et-x-icu` is one of PostgreSQL's built-in ICU collations.
+    "title": (Collate(Lower("title"), "et-x-icu"),),
     "updated": ("-updated_at",),
     "deadline": ("response_deadline",),
 }
@@ -181,13 +184,14 @@ class RegisterSelection:
             return base.none()
         if not self.query:
             return base
-        matched = {
-            matter_id
-            for matter_id in search_services.matching_matter_ids(
-                query=self.query, user=self.user
-            ).values_list("matter_id", flat=True)
-            if matter_id is not None
-        }
+        with search_services.index_first():
+            matched = {
+                matter_id
+                for matter_id in search_services.matching_matter_ids(
+                    query=self.query, user=self.user
+                ).values_list("matter_id", flat=True)
+                if matter_id is not None
+            }
         return base.filter(pk__in=matched)
 
     def filtered(

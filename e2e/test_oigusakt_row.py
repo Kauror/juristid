@@ -79,9 +79,11 @@ def test_the_row_is_the_first_classification(page, base_url):
     assert instruments["y"] + instruments["height"] <= stage["y"] + 2, (
         "Õigusakt does not come before Hetkeseis"
     )
-    # And the two questions that used to sit either side of it are gone.
-    assert page.locator('[name="track"]').count() == 0
+    # `Adressaat` stays gone; `Menetlusliik` is asked again, directly below
+    # `Õigusakt` (docs/adr/0254).
     assert page.locator('[name="addressee_organisation"]').count() == 0
+    track = _box(page, "#menetlusliik")
+    assert instruments["y"] + instruments["height"] <= track["y"] + 2
 
 
 def test_no_existing_row_was_rearranged_to_make_room(page, base_url):

@@ -20,6 +20,8 @@ import math
 from datetime import date
 from xml.sax.saxutils import escape, quoteattr
 
+from django.utils import timezone
+
 from app.reporting import chart_spec as cs
 
 WIDTH = 1200
@@ -271,7 +273,9 @@ def render(spec: cs.ChartSpec, *, transparent: bool = False, generated: date | N
             y += 18
             body.append(_text(MARGIN, y, line, size=12, fill=SECONDARY))
     y += 28
-    made = generated or date.today()
+    # Tallinn's day, not the container's (UTC): the download route always hands
+    # one in; a caller that does not still gets the date a reader would (A-35).
+    made = generated or timezone.localdate()
     body.append(
         _text(
             MARGIN,

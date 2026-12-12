@@ -52,6 +52,7 @@ def test_the_registry_is_the_contracted_one():
         "varskus",
         "toodeldud",
         "ai_kasutus",
+        "mcp_paringud",
         "registrid",
         "kasutajad",
         "susteem",

@@ -28,7 +28,9 @@ reaches the page as HTML (app/search/services.py, Stage-2B brief 42, 70).
     {% endif %}
   </div>
 
-  {% if query_was_refused %}
+  {% if query_too_short %}
+    <p class="empty" data-query-too-short>Kirjuta vähemalt kaks tähemärki. Ühe tähega otsingut ei tehtud.</p>
+  {% elif query_was_refused %}
     {% comment %}
       Deliberately not "vasteid ei leitud". The query was never run, and saying
       it found nothing would let a reader conclude the corpus holds nothing —

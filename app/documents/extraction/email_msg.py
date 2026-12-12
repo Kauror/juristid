@@ -35,6 +35,7 @@ from app.documents.extraction.email_common import (
 )
 from app.documents.extraction.errors import ExtractionFailed
 from app.documents.extraction.limits import CharacterBudget, Limits, current_limits
+from app.documents.signature_images import body_resource_reason
 
 logger = logging.getLogger(__name__)
 
@@ -103,7 +104,7 @@ class MsgParser:
                 parsed.body_was_html = True
         budget.charge(parsed.body_text)
 
-        attachments, export_notes = _attachments(message)
+        attachments, export_notes = _attachments(message, html=_text(message, "htmlBody"))
         parsed.notes.extend(export_notes)
         parsed.attachments, notes = split_attachments(attachments, limits.max_email_attachments)
         parsed.notes.extend(notes)
@@ -154,8 +155,11 @@ def _sent_at(message: object) -> str:
     return ""
 
 
-def _attachments(message: object) -> tuple[list[ParsedAttachment], list[str]]:
-    """The message's attachments, and a note for each one that could not be kept."""
+def _attachments(message: object, *, html: str = "") -> tuple[list[ParsedAttachment], list[str]]:
+    """The message's attachments, and a note for each one that could not be kept.
+
+    ``html`` is the message's HTML body, read only to tell which images it draws.
+    """
     found: list[ParsedAttachment] = []
     lost = 0
     for index, attachment in enumerate(getattr(message, "attachments", []) or []):
@@ -194,6 +198,7 @@ def _attachments(message: object) -> tuple[list[ParsedAttachment], list[str]]:
             embedded = True
 
         name = _text(attachment, "longFilename") or _text(attachment, "shortFilename")
+        given_name = name  # before any fallback: "no name" is evidence for the rule
         mime_type = _text(attachment, "mimetype") or "application/octet-stream"
         if embedded:
             # Outlook names an attached message after its subject, with no
@@ -211,7 +216,17 @@ def _attachments(message: object) -> tuple[list[ParsedAttachment], list[str]]:
                 filename=normalise(name),
                 mime_type=mime_type,
                 content_id=content_id,
-                inline=_is_inline(attachment, content_id),
+                inline=bool(
+                    body_resource_reason(
+                        filename=given_name,
+                        mime_type=mime_type,
+                        size=len(data),
+                        content_id=content_id,
+                        html=html,
+                        marked_inline=_is_hidden(attachment, content_id),
+                        nested_message=embedded,
+                    )
+                ),
             )
         )
     notes = []
@@ -220,15 +235,16 @@ def _attachments(message: object) -> tuple[list[ParsedAttachment], list[str]]:
     return found, notes
 
 
-def _is_inline(attachment: object, content_id: str) -> bool:
-    """Whether an attachment is part of how the message draws itself.
+def _is_hidden(attachment: object, content_id: str) -> bool:
+    """Whether Outlook hides this attachment from the list and gives it a Content-ID.
 
-    A Content-ID alone does not say so: Outlook gives one to ordinary attached
-    files too, and treating every such file as a signature logo meant a real
-    annex never became a Document (AUD-047). Only an attachment Outlook itself
-    hides from the attachment list — which is what it does with images the body
-    references — and that carries a Content-ID is taken as inline. Erring the
-    other way costs a logo stored as a Document; erring this way cost evidence.
+    That is what Outlook does with the pictures its body draws, and it is the
+    `.msg` counterpart of an `.eml` part marked `Content-Disposition: inline`. A
+    Content-ID alone does not say so: Outlook gives one to ordinary attached files
+    too, and reading every such file as a logo meant a real annex never became a
+    Document (AUD-047). The decision itself is `body_resource_reason`, the one
+    rule both parsers ask (audit A-07): a hidden non-image or a hidden image over
+    its size cap is still a Document.
     """
     if not content_id:
         return False

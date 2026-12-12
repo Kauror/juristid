@@ -91,6 +91,7 @@ def test_the_groups_are_the_contracted_seven_in_order():
         "varskus",
         "toodeldud",
         "ai_kasutus",
+        "mcp_paringud",
         "registrid",
     ]
 

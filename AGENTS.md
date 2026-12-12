@@ -72,7 +72,7 @@ Do not introduce without measured need and explicit approval:
 - Use migrations for every schema change.
 - Preserve immutable import provenance.
 - Enforce authorization centrally, including search, exports, counts and statistics.
-- Restricted child records may be more restrictive than their Matter, never less restrictive.
+- «Piiratud» is a sensitivity label, not an access boundary (docs/adr/0181): a child record may be marked more sensitive than its Matter, never less, and every reader with business access still reads it, labelled (also through the MCP connector, audit A-27).
 - Technical administration does not imply unrestricted business-content access.
 
 ## Engineering quality

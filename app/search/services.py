@@ -53,17 +53,20 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Collection
+from collections.abc import Collection, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 
 from django.contrib.postgres.search import SearchQuery, SearchRank
 from django.core.exceptions import EmptyResultSet
 from django.core.paginator import Page, Paginator
-from django.db import connection
+from django.db import DatabaseError, connection, transaction
 from django.db.models import (
     Case,
     Count,
+    DateField,
     F,
     Field,
     FloatField,
@@ -78,7 +81,7 @@ from django.db.models import (
     Window,
 )
 from django.db.models.expressions import Combinable, RawSQL
-from django.db.models.functions import Greatest
+from django.db.models.functions import Coalesce, Greatest, TruncDate
 
 from app.core.authorization import projected_visibility_q, scope_for_user
 from app.core.derived_visibility import projected_derivation_q
@@ -525,6 +528,66 @@ class SearchResult:
     @property
     def is_matter(self) -> bool:
         return self.source_kind == SearchSourceKind.MATTER
+
+
+#: Whether the statements being planned run under `index_first`.
+_index_first: ContextVar[bool] = ContextVar("search_index_first", default=False)
+
+
+@contextmanager
+def index_first() -> Iterator[None]:
+    """Run the search statements inside with the projection's indexes preferred.
+
+    The planner costs a sequential scan of `search_searchdocument` by its 60 MB
+    of rows and does not see the 900 MB of vectors behind them, which every
+    `@@` of that scan detoasts. So for an ordinary word — «kliima», «tähtaeg»,
+    a few thousand matches of 55,000 rows — it chose to read every row's
+    vectors, twice (the total and the ranking): 2.5 to 3 seconds on production
+    (2026-12-09), where the GIN and trigram indexes the predicate was built for
+    (`_build`) answer the same statement in 0.1 to 0.4 seconds.
+
+    Only the plan changes: the same rows, the same order, the same total.
+    Nothing outside the block is planned differently:
+
+    * **Outside a transaction** (a request), the block is its own transaction
+      and the setting is local to it: one statement, gone at the commit.
+    * **Inside one** (a test, a caller's `atomic`), the setting is put back when
+      the block ends, by an error too. Where the error was the database's, the
+      transaction is already failed and refuses the statement; the rollback
+      that follows undoes the setting with everything else.
+    """
+    if _index_first.get():
+        yield
+        return
+    token = _index_first.set(True)
+    try:
+        if not connection.in_atomic_block:
+            with transaction.atomic():
+                _seqscan_off()
+                yield
+            return
+        before = _seqscan_off()
+        try:
+            yield
+        finally:
+            try:
+                with connection.cursor() as cursor:
+                    cursor.execute("SELECT set_config('enable_seqscan', %s, true)", [before])
+            except DatabaseError:
+                # The transaction failed inside the block; its rollback takes
+                # the setting with it, and the error is the one that matters.
+                pass
+    finally:
+        _index_first.reset(token)
+
+
+def _seqscan_off() -> str:
+    """Turn sequential scans off for this transaction; the setting it had."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT current_setting('enable_seqscan'), set_config('enable_seqscan', 'off', true)"
+        )
+        return str(cursor.fetchone()[0])
 
 
 def visible_documents(user: Any) -> QuerySet[SearchDocument]:
@@ -994,7 +1057,8 @@ def result_count(*, query: str, user: Any) -> int:
     nothing else: no ranking, no sort, no presentation joins. It used to be a
     second copy of the whole ranked search wrapped in a count (ENG-010).
     """
-    return search_documents(query=query, user=user).count()
+    with index_first():
+        return search_documents(query=query, user=user).count()
 
 
 def matching_matter_ids(*, query: str, user: Any) -> QuerySet[SearchDocument, Any]:
@@ -1177,6 +1241,19 @@ def _counted_page(
         number = int(page_number)
     except (TypeError, ValueError):
         number = 1
+    with index_first():
+        return _counted_page_of(term, user, number, per_page, source_kinds, matter_id)
+
+
+def _counted_page_of(
+    term: str,
+    user: Any,
+    number: int,
+    per_page: int,
+    source_kinds: Collection[str] | None,
+    matter_id: Any,
+) -> Page:
+    """`_counted_page` once the page number is read; run under `index_first`."""
     ranked = _ranked(term, user, source_kinds=source_kinds, matter_id=matter_id)
     # A page number no corpus reaches — `?leht=99999999999999999999999` — is past
     # the end by definition, and its offset would not fit the database's integer.
@@ -1191,6 +1268,75 @@ def _counted_page(
     return Paginator(ranked, per_page).get_page(number)
 
 
+def record_day_expression() -> Coalesce:
+    """The day a projected record belongs to, as SQL: its own date, kind by kind.
+
+    The same days the MCP rows report (`app.mcp_server.readers._source_dates`): an entry's day,
+    a sent opinion's send, a document's acquisition, an engagement's, development's, position's,
+    overview's, deadline's and work victory's own date, an old OneNote page's creation, and a
+    Teema's arrival. A record with none is NULL. Read by `search_pool`, so a date range and a
+    date order are applied *before* the page of results is cut, not after.
+    """
+    from app.submissions.enums import SubmissionStatus
+
+    sent = [SubmissionStatus.SENT, SubmissionStatus.WITHDRAWN, SubmissionStatus.SUPERSEDED]
+    return Coalesce(
+        TruncDate("entry__occurred_at"),
+        Case(
+            When(submission__status__in=sent, then=TruncDate("submission__sent_at")),
+            output_field=DateField(),
+        ),
+        TruncDate("document__current_version__acquired_at"),
+        "engagement__occurred_on",
+        "development__occurred_on",
+        "external_position__stated_on",
+        "website_overview__published_on",
+        "important_date__date_value",
+        "work_victory__period_date",
+        TruncDate("matter_source_page__source_page__source_created_at"),
+        Case(
+            When(source_kind=SearchSourceKind.MATTER, then="matter__received_date"),
+            output_field=DateField(),
+        ),
+        output_field=DateField(),
+    )
+
+
+def search_pool(
+    *,
+    query: str,
+    user: Any,
+    limit: int,
+    source_kinds: Collection[str] | None = None,
+    since: Any = None,
+    until: Any = None,
+    newest_first: bool = False,
+) -> tuple[list[SearchResult], int]:
+    """The best ``limit`` results *after* a date range, in rank order or newest first.
+
+    ``(results, total)``: ``total`` counts every authorized match inside the range. Authorization
+    is `search_documents`' own; the range and the order are further conditions on it. A record
+    with no date of its own is outside a given range and last under ``newest_first``.
+    """
+    term = clean_query(query)
+    if not term:
+        return [], 0
+    ranked = search_documents(query=term, user=user, source_kinds=source_kinds)
+    if since is not None or until is not None or newest_first:
+        ranked = ranked.annotate(record_day=record_day_expression())
+        if since is not None:
+            ranked = ranked.filter(record_day__gte=since)
+        if until is not None:
+            ranked = ranked.filter(record_day__lte=until)
+        if newest_first:
+            ranked = ranked.order_by(F("record_day").desc(nulls_last=True), *RESULT_ORDER)
+    with index_first():
+        total = ranked.count()
+        # `match_tier` and `relevance` are annotations django-stubs cannot see, as in `_ranked`.
+        rows = list(ranked.values_list("pk", "match_tier", "relevance")[:limit])  # type: ignore[misc]
+    return _present(rows, term=term, user=user), total
+
+
 def search(*, query: str, user: Any, limit: int = RESULTS_PER_PAGE) -> list[SearchResult]:
     """Find things. Authorization first, deterministic tiers, then relevance.
 
@@ -1198,7 +1344,9 @@ def search(*, query: str, user: Any, limit: int = RESULTS_PER_PAGE) -> list[Sear
     reach the rest.
     """
     term = clean_query(query)
-    return _present(list(_ranked(term, user)[:limit]), term=term, user=user)
+    with index_first():
+        rows = list(_ranked(term, user)[:limit])
+    return _present(rows, term=term, user=user)
 
 
 def _ranked(
@@ -1290,7 +1438,19 @@ def _source_title(document: SearchDocument) -> str:
     Read from the projection row, which the reader was just authorized to see —
     the same row, and the same visibility, as the excerpt beside it.
     """
-    return document.title if document.source_kind in _OWN_TITLE_KINDS else ""
+    if document.source_kind not in _OWN_TITLE_KINDS:
+        return ""
+    # A withdrawn or voided opinion stays findable — the letter went, or the
+    # record exists — but says so, not as a standing «Arvamus» (L-155, L-039).
+    submission = document.submission if document.submission_id else None
+    if submission is not None:
+        from app.submissions.enums import SubmissionStatus
+
+        if submission.status == SubmissionStatus.WITHDRAWN:
+            return f"{document.title} · tagasi võetud"
+        if submission.status == SubmissionStatus.REGISTERED_IN_ERROR:
+            return f"{document.title} · registreeriti ekslikult"
+    return str(document.title)
 
 
 class TsQueryOr(Func):

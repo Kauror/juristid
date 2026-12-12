@@ -60,7 +60,8 @@ def info_lines(spec: cs.ChartSpec, generated: datetime) -> list[str]:
     lines = [
         spec.title,
         f"Periood: {spec.period}",
-        *(f"{label}: {value}" for label, value in spec.filters),
+        # The filters carry the period too; printed once (live user test L-232).
+        *(f"{label}: {value}" for label, value in spec.filters if label != "Periood"),
         *spec.notes,
         BLANK,
         SCOPE,

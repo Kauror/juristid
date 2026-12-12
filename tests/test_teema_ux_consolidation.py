@@ -148,8 +148,8 @@ def test_menetluse_link_is_not_in_the_launcher(signed_in, specialist, stage):
 
 @pytest.mark.parametrize(
     "absent",
-    ["Sildid", "Nähtavus", "Menetlusliik", "Kellele"],
-    ids=["sildid", "nahtavus", "menetlusliik", "adressaat"],
+    ["Sildid", "Nähtavus", "Kellele"],
+    ids=["sildid", "nahtavus", "adressaat"],
 )
 def test_the_ordinary_edit_form_no_longer_asks(signed_in, specialist, absent):
     """None of the four is a control on `Muuda teemat` any more."""
@@ -161,7 +161,7 @@ def test_the_ordinary_edit_form_no_longer_asks(signed_in, specialist, absent):
 
 
 @pytest.mark.parametrize(
-    "field", ["tags", "visibility", "track", "addressee_organisation", "addressee_name"]
+    "field", ["tags", "visibility", "addressee_organisation", "addressee_name"]
 )
 def test_the_edit_form_does_not_bind_the_withdrawn_fields(field):
     """Deleted, not hidden — which is the claim the crafted POSTs below rest on.
@@ -203,7 +203,11 @@ def test_a_crafted_edit_post_cannot_change_tags(signed_in, specialist):
 
 
 def test_a_crafted_edit_post_cannot_change_track_or_addressee(signed_in, specialist):
-    """Both keep their stored value through an unrelated correction."""
+    """The addressee keeps its stored value through an unrelated correction.
+
+    `Menetlusliik` is a question on this page again (docs/adr/0254), so a
+    posted track is an answer: it is saved (and `Koja algatus` chosen
+    directly is an initiative)."""
     body = Organisation.objects.create(name="Rahandusministeerium")
     matter = factories.MatterFactory(
         owner=specialist,
@@ -223,7 +227,7 @@ def test_a_crafted_edit_post_cannot_change_track_or_addressee(signed_in, special
 
     assert response.status_code == 302
     matter.refresh_from_db()
-    assert matter.track == Track.NATIONAL_TRANSPOSITION
+    assert matter.track == Track.KODA_INITIATIVE
     assert matter.addressee_organisation_id == body.pk
 
 

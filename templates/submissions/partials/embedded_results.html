@@ -42,7 +42,7 @@ register and is resolved on the detail page instead (docs/adr/0028).
         <strong>{{ opinion_total }}</strong> vaste{{ opinion_total|pluralize:",t" }} otsingule „{{ opinion_query }}”
       {% else %}
         <strong>{{ opinion_total }}</strong> vaste{{ opinion_total|pluralize:",t" }}
-      {% endif %}{% if opinion_test_total %}<span class="countnote" data-counts-test>, neist {{ opinion_test_total }} {% if opinion_test_total == 1 %}testteema arvamus{% else %}testteemade arvamust{% endif %} (<span class="badge badge--test">TEST</span>) — päris aruandlusse ja statistikasse {% if opinion_test_total == 1 %}see ei lähe{% else %}need ei lähe{% endif %}</span>{% endif %}
+      {% endif %}{% if opinion_test_total %}<span class="countnote" data-counts-test>, neist {{ opinion_test_total }} {% if opinion_test_total == 1 %}testteema arvamus{% else %}testteemade arvamust{% endif %} (<span class="badge badge--test">TEST</span>) — {% if opinion_test_total == 1 %}see on{% else %}need on{% endif %} selles arvus sees, päris aruandlusse ja statistikasse ei lähe</span>{% endif %}
     </p>
   {% endif %}
 

@@ -229,11 +229,11 @@ The rail holds only what has no honest place on a timeline.
           {% endcomment %}
           <div class="pw-search">
             <label class="visually-hidden" for="pw-search">
-              {% if is_self %}Otsi minu asjadest{% else %}Otsi {{ subject|name_among:colleagues }} asjadest{% endif %}
+              {% if is_self %}Otsi minu aktiivsetest teemadest{% else %}Otsi {{ subject|name_among:colleagues }} aktiivsetest teemadest{% endif %}
             </label>
             <input id="pw-search" type="search" autocomplete="off"
                    data-filter-rows=".pw-matters" data-filter-empty="pw-search-empty"
-                   placeholder="{% if is_self %}Otsi minu asjadest…{% else %}Otsi asjadest…{% endif %}">
+                   placeholder="Otsi teemadest…">
           </div>
         </div>
 

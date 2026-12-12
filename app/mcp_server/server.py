@@ -36,11 +36,14 @@ argument.
 
 **Logging.** One line per call (`app.mcp_server.calls`): tool, user id,
 outcome, duration and result count. Never the query, an id, a snippet or a
-token.
+token. Separately, the call log (docs/adr/0252) keeps the arguments the model chose
+(its search words and filters) for the operator's Haldus page, appended through the
+write gateway in the background.
 """
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import decimal
 import importlib
@@ -88,6 +91,7 @@ from starlette.responses import JSONResponse, PlainTextResponse, Response
 from starlette.routing import Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from app.mcp_server import listen, write_client
 from app.mcp_server.auth import (
     JuristidTokenVerifier,
     RequireBearer,
@@ -147,6 +151,26 @@ class ToolSpec:
     count: Callable[[dict[str, Any]], int | None] = lambda answer: None
 
 
+def read_labelled(spec: ToolSpec, readers: Any, user: Any, arguments: Mapping[str, Any]) -> Any:
+    """The reader's answer with every record it names labelled for sensitivity (audit A-27).
+
+    Here, before the projection, so a label reaches the wire whatever the tool: `search` keeps the
+    mark in its title, `fetch` the fields in its metadata (`app.mcp_server.sensitivity`).
+
+    A readers module without a labeller is refused, not answered unlabelled: an answer that could
+    carry restricted records must never leave without its marks because an import went missing.
+    Only a stand-in that says so (`ANSWERS_UNLABELLED = True`, the transport's test fakes) is
+    answered as it is.
+    """
+    answer = spec.read(readers, user, arguments)
+    labeller = getattr(readers, "label_answer", None)
+    if labeller is not None:
+        return labeller(answer)
+    if getattr(readers, "ANSWERS_UNLABELLED", False) is True:
+        return answer
+    raise RuntimeError(f"{spec.name}: the readers module has no sensitivity labeller")
+
+
 def _length_of(*keys: str) -> Callable[[dict[str, Any]], int | None]:
     """The summed length of the named lists in an answer."""
 
@@ -157,6 +181,16 @@ def _length_of(*keys: str) -> Callable[[dict[str, Any]], int | None]:
         return sum(len(value) for value in values if isinstance(value, list))
 
     return count
+
+
+def _plain(items: Any) -> list[dict[str, Any]] | None:
+    """Nested argument models as plain dicts, or None when none were given."""
+    if not items:
+        return None
+    return [
+        item.model_dump(exclude_unset=True) if hasattr(item, "model_dump") else dict(item)
+        for item in items
+    ]
 
 
 def _one(answer: dict[str, Any]) -> int | None:
@@ -266,6 +300,78 @@ def tool_specs() -> list[ToolSpec]:
                 page=_page(a),
             ),
             count=_length_of("results"),
+        ),
+        ToolSpec(
+            name="search_everything",
+            title="Search everything in Juristid",
+            description=(
+                "THE DEFAULT for an open question («what do we have on X?», «who wrote about "
+                "Y?», «anything on the hankeseadus since March?»). One search across every kind "
+                "of record the caller may see: matters, notes, sent opinions, document text, "
+                "consultations, developments, deadlines, work victories, old OneNote pages and, "
+                "for a caller the Monitooring pages are open to, draft candidates and Riigikogu "
+                "invitations (kinds DRAFT_CANDIDATE, RIIGIKOGU_INVITATION), and pending register "
+                "findings on matters the caller may open (kind REGISTER_FINDING, not facts about "
+                "the matter), and, for a caller who may read the archive, Koda's outgoing letters "
+                "since 2009 with their text (kind ARCHIVE_LETTER). Each row has the kind, the "
+                "matter's reference (like 2026_225), title, an Estonian snippet, the record's "
+                "own date, rank, URL and an "
+                "id for `fetch` (not for the Monitooring and finding rows). Filter by kinds and "
+                "by since/until; sort by relevance or by date; the range and the date order are "
+                "applied before the 100 best matches are taken, 20 per page, pages 1 to 5. For one "
+                "kind "
+                "or one matter, or the full ranked list, use search_records instead. For "
+                "counts and groupings use query_data. Every word of the query must match: use "
+                "one to three Estonian keywords, not a whole question. When nothing matches "
+                "every word, the answer holds records matching any of the content words and "
+                "says so in relaxed_from and relaxed_note. Read-only."
+            ),
+            arguments=schemas.SearchEverythingArguments,
+            output=schemas.SearchEverythingOutput,
+            invoking="Searching everything…",
+            invoked="Searched everything",
+            read=lambda readers, user, a: readers.search_everything(
+                user,
+                a["query"],
+                kinds=list(a["kinds"]) if a.get("kinds") else None,
+                since=a.get("since"),
+                until=a.get("until"),
+                sort=a.get("sort") or "relevance",
+                page=_page(a),
+            ),
+            count=_length_of("results"),
+        ),
+        ToolSpec(
+            name="query_data",
+            title="Count and group Juristid data",
+            description=(
+                "Counts and groupings, for «how many…», «per lawyer / year / month / valdkond», "
+                "«which matters are past…», trends and comparisons. Not SQL: pick an entity "
+                "(matters, opinions, important_dates, engagements, draft_candidates, "
+                "register_findings), give filters (field, op, value), group by up to two fields "
+                "(dates by :year, :month or :day) and choose metrics (count, count_distinct, "
+                "min, max, sum, avg). Call it with no entity first to get the catalogue: every "
+                "entity's fields, operators and allowed values. Returns numbers by group, never "
+                "record text; to read records use search_everything, list_matters or get_matter. "
+                "Counts records as stored, only those the caller may open; the official Statistika "
+                "figures come from get_opinion_statistics and get_metric. At most 100 groups; "
+                "every query is logged. Read-only."
+            ),
+            arguments=schemas.QueryDataArguments,
+            output=schemas.QueryDataOutput,
+            invoking="Counting…",
+            invoked="Counted",
+            read=lambda readers, user, a: readers.query_data(
+                user,
+                entity=a.get("entity"),
+                filters=_plain(a.get("filters")),
+                group_by=list(a["group_by"]) if a.get("group_by") else None,
+                metrics=_plain(a.get("metrics")),
+                order_by=_plain(a.get("order_by")),
+                limit=a.get("limit", 50),
+                include_test_data=bool(a.get("include_test_data", False)),
+            ),
+            count=_length_of("rows", "entities"),
         ),
         ToolSpec(
             name="get_matter",
@@ -425,8 +531,10 @@ def tool_specs() -> list[ToolSpec]:
                 "Järgmine tegevus muudetud, OneNote'i lehte muudetud, Teema suleti and so on), "
                 "its kind code and who did it when it was somebody else. By default your own "
                 "desk (matters you own, whoever worked on them, and entries you wrote elsewhere); "
-                "scope department lists every matter you may see and is the head of department's "
-                "only. Filter by since/until or the last N days, and by kind. An administrative "
+                "scope department lists every matter you may see and is the head of department's, "
+                "and every connection's while ADR 0251's testing switch is on. Filter by "
+                "since/until or the last N days, by kind, and by actor (a colleague's name: "
+                "«what did Marko do last?»). An administrative "
                 "or machine change is not an activity. Only matters get_matter would open for "
                 "you. 20 per page, pages 1 to 5. Read-only."
             ),
@@ -441,6 +549,7 @@ def tool_specs() -> list[ToolSpec]:
                 until=a.get("until"),
                 days=a.get("days"),
                 kinds=a.get("kinds"),
+                actor=a.get("actor"),
                 include_test_data=bool(a.get("include_test_data", False)),
                 page=_page(a),
             ),
@@ -542,6 +651,65 @@ def tool_specs() -> list[ToolSpec]:
                 start=a.get("from"),
                 end=a.get("to"),
                 lawyer=a.get("lawyer"),
+            ),
+            count=_one,
+        ),
+        ToolSpec(
+            name="get_metric",
+            title="Statistika metric",
+            description=(
+                "One Statistika figure by its key, computed by the page's own functions (never "
+                "recomputed here): the value with its status, the records in scope and counted, "
+                "coverage, the breakdown by group, year-by-month matrix, distribution or "
+                "comparison with the earlier period where the page has one, and the notes. Use "
+                "it for «how many teemad are open?», «share of opinions sent on time», "
+                "«teemad per Valdkond». Leave the metric out to list every metric with what it "
+                "counts and which date it is read against. Narrow by period (current, previous, "
+                "last5, all, a year or 2023-2025), record mode, origin, track, stage or "
+                "Valdkond. A metric the page grades INSUFFICIENT_DATA has no value. For a "
+                "grouping the page has no metric for, use query_data. Read-only."
+            ),
+            arguments=schemas.GetMetricArguments,
+            output=schemas.MetricOutput,
+            invoking="Reading the Statistika figure…",
+            invoked="Read the Statistika figure",
+            read=lambda readers, user, a: readers.metric(
+                user,
+                metric=a.get("metric"),
+                period=a.get("period"),
+                record_mode=a.get("record_mode"),
+                origin=a.get("origin"),
+                track=a.get("track"),
+                stage=a.get("stage"),
+                valdkond=a.get("valdkond"),
+            ),
+            count=_one,
+        ),
+        ToolSpec(
+            name="get_department",
+            title="Osakond, the head's sections",
+            description=(
+                "Osakond's two department-head sections, built by the page's own functions: "
+                "Meeskond (per colleague: open matters, over deadline, due this week, without an "
+                "action, opinion in drafting, matters changed and opinions sent last week and "
+                "this year) and Tehtud (what the department finished in a window: opinions sent, "
+                "matters closed, work victories, entries, with the rows). Only for the "
+                "department head, and for every connection while ADR 0251's testing switch is on; "
+                "otherwise not found. A count per colleague is "
+                "inventory, not a ranking and not workload. Window: 7d (default), 14d, 30d, 13w, "
+                "year, or since and until. Read-only."
+            ),
+            arguments=schemas.GetDepartmentArguments,
+            output=schemas.DepartmentOutput,
+            invoking="Reading Osakond…",
+            invoked="Read Osakond",
+            read=lambda readers, user, a: readers.department(
+                user,
+                section=a.get("section"),
+                period=a.get("period"),
+                since=a.get("since"),
+                until=a.get("until"),
+                kind=a.get("kind"),
             ),
             count=_one,
         ),
@@ -698,9 +866,12 @@ def tool_annotations(title: str) -> ToolAnnotations:
     )
 
 
-def tool_meta(spec: ToolSpec) -> dict[str, Any]:
+def tool_meta(spec: ToolSpec, *, anonymous: bool = False) -> dict[str, Any]:
+    # The no-sign-in endpoint (ADR 0253) says so: a tool that advertised OAuth made ChatGPT ask
+    # the person to connect an account that cannot be connected.
+    scheme = {"type": "noauth"} if anonymous else {"type": "oauth2", "scopes": [settings.MCP_SCOPE]}
     return {
-        "securitySchemes": [{"type": "oauth2", "scopes": [settings.MCP_SCOPE]}],
+        "securitySchemes": [scheme],
         "openai/toolInvocation/invoking": spec.invoking,
         "openai/toolInvocation/invoked": spec.invoked,
     }
@@ -735,9 +906,14 @@ class JuristidTool(Tool):
             ) from cause
 
 
-def _make_tool(spec: ToolSpec, runtime: ReaderRuntime) -> Tool:
+def _make_tool(
+    spec: ToolSpec, runtime: ReaderRuntime, call: Any = None, *, anonymous: bool = False
+) -> Tool:
+    """The SDK tool for ``spec``; ``call`` is `call_tool`, or the no-sign-in twin (ADR 0253)."""
+    run_call = call or call_tool
+
     async def handler(ctx: Context, **arguments: Any) -> CallToolResult:
-        return await call_tool(spec, runtime, ctx, arguments)
+        return await run_call(spec, runtime, ctx, arguments)
 
     handler.__name__ = spec.name
     return JuristidTool(
@@ -750,7 +926,7 @@ def _make_tool(spec: ToolSpec, runtime: ReaderRuntime) -> Tool:
         is_async=True,
         context_kwarg="ctx",
         annotations=tool_annotations(spec.title),
-        meta=tool_meta(spec),
+        meta=tool_meta(spec, anonymous=anonymous),
     )
 
 
@@ -802,6 +978,71 @@ def _safe_message(exc: Exception, fallback: str) -> str:
     return text[:MAX_ERROR_TEXT] if text else fallback
 
 
+#: How long the call log's request may take; a slower one is given up, never waited for.
+CALL_LOG_TIMEOUT_SECONDS = 4
+
+#: The background tasks that append to the call log, kept so none is collected mid-flight.
+_call_log_tasks: set[asyncio.Task[None]] = set()
+
+
+def _record_call(
+    request: Request | None,
+    access: Any,
+    tool: str,
+    outcome: str,
+    duration_ms: int,
+    count: int | None,
+    arguments: Mapping[str, Any],
+    anonymous: bool = False,
+) -> None:
+    """Append this call to the call log (docs/adr/0252) without ever delaying or failing it.
+
+    The `mcp` process writes nothing itself: it asks `mcp-writer` (which verifies the same bearer
+    token and takes the user from it, never from here) to insert one row. Off when writes are not
+    configured; a refusal, a timeout or any error is a log line and nothing else.
+    """
+    if request is None or (access is None and not anonymous):
+        return
+    # A call on the no-sign-in endpoint carries no bearer: the row is marked, names no user.
+    authorization = "" if anonymous else request.headers.get("authorization") or ""
+    if (
+        (not authorization and not anonymous)
+        or not settings.MCP_WRITE_GATEWAY_KEY
+        or not settings.MCP_WRITE_GATEWAY_URL
+    ):
+        return
+    from app.mcp_writes import call_log as rows
+
+    payload = {
+        "tool": tool,
+        "outcome": outcome,
+        "result_count": count,
+        "duration_ms": duration_ms,
+        "arguments": rows.sanitise_arguments(dict(arguments)),
+        "anonymous": anonymous,
+    }
+
+    async def send() -> None:
+        try:
+            await asyncio.wait_for(
+                write_client.record_call(
+                    authorization=authorization,
+                    payload=payload,
+                    correlation_id=str(uuid.uuid4()),
+                ),
+                CALL_LOG_TIMEOUT_SECONDS,
+            )
+        except Exception as exc:
+            logger.warning("MCP call log: not recorded (%s)", type(exc).__name__)
+
+    try:
+        task = asyncio.get_running_loop().create_task(send())
+    except RuntimeError:
+        return
+    _call_log_tasks.add(task)
+    task.add_done_callback(_call_log_tasks.discard)
+
+
 async def call_tool(
     spec: ToolSpec, runtime: ReaderRuntime, ctx: Context, arguments: Mapping[str, Any]
 ) -> CallToolResult:
@@ -840,7 +1081,7 @@ async def call_tool(
             user = verification.reader_for(access)
             if user is None:
                 raise _NoReader()
-            return spec.read(readers, user, arguments)
+            return read_labelled(spec, readers, user, arguments)
 
         try:
             answer = await runtime.run(read_as_the_reader)
@@ -875,6 +1116,15 @@ async def call_tool(
         outcome = "error"
         return _error(FAILED_TEXT)
     finally:
+        _record_call(
+            request,
+            access,
+            spec.name,
+            outcome,
+            round((time.monotonic() - started) * 1000),
+            count,
+            arguments,
+        )
         call_log.info(
             "mcp_tool_call %s",
             json.dumps(
@@ -1163,7 +1413,7 @@ async def healthz(request: Request) -> Response:
 def transport_security() -> TransportSecuritySettings:
     return TransportSecuritySettings(
         enable_dns_rebinding_protection=True,
-        allowed_hosts=list(settings.MCP_ALLOWED_HOSTS),
+        allowed_hosts=listen.allowed_hosts(),
         allowed_origins=list(settings.MCP_ALLOWED_ORIGINS),
     )
 
@@ -1191,14 +1441,29 @@ def build_app(*, runtime: ReaderRuntime | None = None) -> Starlette:
     )
     session_manager = server.session_manager
 
+    # The read-only endpoint without sign-in (ADR 0253): nothing at all unless its switch is on.
+    from app.mcp_server import anonymous
+
+    anonymous_routes, anonymous_manager, _ = anonymous.mount(
+        runtime,
+        transport=transport_security(),
+        max_bytes=int(settings.MCP_MAX_REQUEST_BYTES),
+        listen_host=str(settings.MCP_LISTEN_HOST),
+    )
+
     @asynccontextmanager
     async def lifespan(app: Starlette) -> AsyncIterator[None]:
         async with session_manager.run():
-            yield
+            if anonymous_manager is None:
+                yield
+            else:
+                async with anonymous_manager.run():
+                    yield
 
     routes = [
         Route(HEALTH_PATH, healthz, methods=["GET"]),
         *protected_resource_routes(),
+        *anonymous_routes,
         # POST only. Stateless, the server has nothing to push, so the
         # standalone GET stream would hold a connection open for ever, and
         # there is no session for a DELETE to end: both are 405.
@@ -1209,7 +1474,7 @@ def build_app(*, runtime: ReaderRuntime | None = None) -> Starlette:
         ),
     ]
     middleware = [
-        Middleware(AllowedHostsMiddleware, allowed=list(settings.MCP_ALLOWED_HOSTS)),
+        Middleware(AllowedHostsMiddleware, allowed=listen.allowed_hosts()),
         Middleware(RequestBodyLimitMiddleware, max_body_size=int(settings.MCP_MAX_REQUEST_BYTES)),
         Middleware(AuthenticationMiddleware, backend=BearerAuthBackend(verifier)),
         Middleware(AuthContextMiddleware),

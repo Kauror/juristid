@@ -122,9 +122,9 @@ from app.intelligence.enums import (
 from app.intelligence.models import MatterImportantDate
 from app.legacy_import.current_state import CurrentRegisterState, RegisterCurrency
 from app.legacy_import.register_semantics import OPINION_WORK_COMPLETE_STATES
-from app.matters.enums import RecordMode
+from app.matters.enums import RecordMode, ResponseDeadlineOutcome
 from app.matters.follow_up_display import follow_up_subjects
-from app.matters.models import Matter, MatterEngagement
+from app.matters.models import Matter, MatterEngagement, MatterResponseDeadline
 from app.matters.register_dates import RESPONSE_DEADLINE_LABEL
 from app.submissions.enums import SubmissionStatus
 from app.submissions.models import Submission
@@ -428,7 +428,7 @@ class WorkItem:
         """The three proposed days, computed on the server from the stored one."""
         from app.matters.date_shift import choices
 
-        return choices(self.when) if self.when is not None else []
+        return choices(self.when, self.today) if self.when is not None else []
 
     @property
     def shift_form_url(self) -> str:
@@ -503,7 +503,7 @@ class WorkItem:
     def short_date(self) -> str:
         """The value the date cell prints — the honest one, not always a day.
 
-        ``10 p üle`` for something genuinely late, a bare ``9 p`` for a review
+        ``10 p üle`` for something genuinely late, ``9 p tagasi`` for a review
         that has merely come round, ``täna`` for today, ``26.08`` for an exact
         date this year, and the stored period in words — «oktoober 2026»,
         «IV kvartal 2026», «2026» — for anything recorded to a month or wider.
@@ -527,7 +527,10 @@ class WorkItem:
             return "—"
         late = self.days_late
         if late:
-            return f"{late} p üle" if self.is_overdue else f"{late} p"
+            # A review whose day has come and gone reads «2 p tagasi», never a
+            # bare «2 p»: on its own that reads as two days *left* (live user
+            # test L-186). Still not «üle» — a passed review date is a reminder.
+            return f"{late} p üle" if self.is_overdue else f"{late} p tagasi"
         if self.display_date and self.is_approximate:
             return self.display_date
         if self.when == self.today:
@@ -889,6 +892,82 @@ def _response_deadline_item(matter: Matter, today: date) -> WorkItem:
         is_review_ripe=False,
         today=today,
     )
+
+
+#: The row's text when the opinion that answered an `Arvamuse tähtaeg` was later
+#: withdrawn or corrected away: the Teema header says «vajab ülevaatamist», and the
+#: work lists now say the same instead of losing the date (live user test L-158).
+WITHDRAWN_ANSWER_TEXT = "Vastuseks olnud arvamus võeti tagasi: vaata tähtaeg üle"
+
+
+def _withdrawn_answer_item(matter: Matter, row: MatterResponseDeadline, today: date) -> WorkItem:
+    """An ended `Arvamuse tähtaeg` whose answering opinion no longer stands.
+
+    A withdrawal leaves the deadline's history untouched (docs/adr/0214 §6): the
+    letter went, so nothing reopens the request. What the Teema header has always
+    said is that the answer *needs looking at again* (`ended_deadlines`), and this
+    row is that sentence on the work lists — a review, never «üle»: the department
+    did answer once, and deciding whether that still stands is the work.
+
+    ``object_id`` is the Matter's key, as for the current deadline. The two never
+    meet: this row is built only for a Matter with no current deadline.
+    """
+    return WorkItem(
+        source_type=SOURCE_RESPONSE_DEADLINE,
+        object_id=matter.pk,
+        matter=matter,
+        responsible=matter.owner,
+        action_kind="",
+        date_semantics=DateSemantics.REVIEW_ON.value,
+        when=row.deadline,
+        period_end=row.deadline,
+        date_precision=DatePrecision.EXACT,
+        display_date=format_estonian_date(row.deadline),
+        meaning=MEANING_RESPONSE,
+        text=WITHDRAWN_ANSWER_TEXT,
+        is_overdue=False,
+        is_review_ripe=row.deadline <= today,
+        today=today,
+    )
+
+
+def withdrawn_answer_reviews(
+    user: Any, *, owner: Any = None
+) -> list[tuple[Matter, MatterResponseDeadline]]:
+    """Open Matters whose newest ended deadline was answered by a withdrawn opinion.
+
+    The Teema header's «vajab ülevaatamist» (`response_deadlines.ended_deadlines`),
+    asked for a population: the newest ended row is `ANSWERED`, names an opinion
+    that is no longer `SENT`, carries no words of the person's own, and the Matter
+    has no current deadline. Told only to a reader who may see the opinion, as the
+    header tells it. Two queries for the whole page.
+    """
+    matters = full_matters(user).filter(is_open=True, response_deadline__isnull=True)
+    if owner is not None:
+        matters = matters.filter(owner=owner)
+    newest = MatterResponseDeadline.objects.filter(matter=OuterRef("matter")).order_by(
+        "-ended_at", "-created_at"
+    )
+    rows = list(
+        MatterResponseDeadline.objects.filter(
+            matter__in=matters,
+            outcome=ResponseDeadlineOutcome.ANSWERED,
+            submission__isnull=False,
+            note="",
+        )
+        .exclude(submission__status=SubmissionStatus.SENT)
+        .annotate(newest_pk=newest.values("pk")[:1])
+        .select_related("matter")
+    )
+    rows = [row for row in rows if row.newest_pk == row.pk]
+    if not rows:
+        return []
+    visible = set(
+        Submission.objects.visible_to(user)
+        .filter(pk__in=[row.submission_id for row in rows])
+        .values_list("pk", flat=True)
+    )
+    return [(row.matter, row) for row in rows if row.submission_id in visible]
 
 
 def feedback_wait_item(engagement: MatterEngagement, today: date) -> WorkItem:
@@ -1508,6 +1587,22 @@ def outstanding_response_deadlines(user: Any, *, owner: Any = None) -> QuerySet[
     )
 
 
+def outranked_response_deadline_items(user: Any, today: date, owner: Any = None) -> list[WorkItem]:
+    """The `Arvamuse tähtaeg` rows an open step outranks on the work lists.
+
+    :func:`response_obligations` minus :func:`outstanding_response_deadlines`:
+    still owed, but a `Järgmiseks` is the current instruction, so Minu asjad does
+    not list the date (docs/adr/0050). A *dates* page lists it anyway (L-224);
+    no work list reads this.
+    """
+    live = outstanding_response_deadlines(user, owner=owner).values("pk")
+    matters = list(
+        response_obligations(user, owner=owner).exclude(pk__in=live).select_related(None)
+    )
+    _attach_people_and_stages(matters, [])
+    return [_response_deadline_item(matter, today) for matter in matters]
+
+
 def response_deadline_is_outstanding(matter: Matter, user: Any) -> bool:
     """Whether this one Matter's ``Arvamuse tähtaeg`` is still operational work.
 
@@ -1620,6 +1715,12 @@ def work_items(
     action_rows = list(actions.select_related(None).select_related("matter"))
     deadline_rows = list(deadlines.select_related(None).select_related("matter"))
     response_rows = list(responses.select_related(None))
+    reviews = [
+        (matter, row)
+        for matter, row in withdrawn_answer_reviews(user, owner=responsible)
+        if (latest is None or row.deadline <= latest)
+        and (earliest is None or row.deadline >= earliest)
+    ]
     # A wait's item reads four things of its round — the key, the title, the
     # reply-by day and the Matter — and keeps none of the round itself, so only
     # those are read (`feedback_wait_item`). The Matter comes whole.
@@ -1633,6 +1734,7 @@ def work_items(
             *(action.matter for action in action_rows),
             *(record.matter for record in deadline_rows),
             *response_rows,
+            *(matter for matter, _row in reviews),
             *(engagement.matter for engagement in wait_rows),
         ],
         action_rows,
@@ -1646,6 +1748,7 @@ def work_items(
     ]
     items += [_deadline_item(record, today) for record in deadline_rows]
     items += [_response_deadline_item(matter, today) for matter in response_rows]
+    items += [_withdrawn_answer_item(matter, row, today) for matter, row in reviews]
     items += [feedback_wait_item(engagement, today) for engagement in wait_rows]
     return sort_items(items)
 
@@ -1950,7 +2053,7 @@ WORK_POPULATION_LABELS: dict[str, str] = {
     WORK_DEADLINE_NEXT_WEEK: "Tähtaeg järgmisel nädalal",
     WORK_DEADLINE_30_DAYS: "Tähtaeg 30 päeva jooksul",
     WORK_DEADLINE_BEYOND: "Tähtaeg kaugemal",
-    WORK_DEADLINE_WINDOW: "Tähtaeg ees",
+    WORK_DEADLINE_WINDOW: "Tähtaeg tulemas",  # L-199: «ees» read as a typo
     WORK_NEEDS_ATTENTION: "Vajab sekkumist",
     WORK_QUIET_30: f"Muutusteta {QUIET_DAYS} p",
     WORK_UNDATED: "Kuupäevata",

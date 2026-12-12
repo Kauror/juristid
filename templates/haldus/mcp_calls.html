@@ -1,0 +1,120 @@
+{% extends "haldus/base.html" %}
+{% block title %}MCP päringud · Haldus · {{ application_name }}{% endblock %}
+
+{% comment %}
+  Haldus → MCP päringud (docs/adr/0252): the tool calls ChatGPT and other connected AI clients made of
+  Juristid, for the operator. Not the people's questions (Juristid never sees them): the tool, the
+  words and filters the model chose, who it asked as, and whether it found anything. Kept
+  {{ retention }} days.
+{% endcomment %}
+
+{% block haldus_content %}
+  <section class="panel" aria-labelledby="mcpcalls-filter">
+    <h2 class="acctsection__title" id="mcpcalls-filter">Periood ja filtrid</h2>
+    <form method="get" class="filterbar">
+      <label>Periood
+        <select name="periood">{% for key, label in periods %}<option value="{{ key }}"{% if key == period %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      </label>
+      <label>Tööriist
+        <select name="tool"><option value="">Kõik</option>{% for t in tools %}<option value="{{ t }}"{% if t == tool %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+      </label>
+      <label>Näita
+        <select name="naita">
+          <option value=""{% if not shown %} selected{% endif %}>Kõiki päringuid</option>
+          <option value="probleemid"{% if shown == "probleemid" %} selected{% endif %}>Tühje ja ebaõnnestunuid</option>
+          <option value="tuhjad"{% if shown == "tuhjad" %} selected{% endif %}>Ainult tühje (ei leidnud midagi)</option>
+          <option value="vead"{% if shown == "vead" %} selected{% endif %}>Ainult ebaõnnestunuid</option>
+        </select>
+      </label>
+      <button type="submit" class="button button--secondary">Näita</button>
+    </form>
+    <p class="regwatch__meta">Siin on tööriistakutsed, mille ChatGPT (või mõni muu ühendatud AI) Juristidile tegi; inimese enda küsimust Juristid ei näe. Kutseid hoitakse {{ retention }} päeva{% if oldest %}, vanim on {{ oldest|date:"j.n.Y" }}{% endif %}; vanemad kustutatakse igaöises hoolduses.</p>
+  </section>
+
+  {% if not total %}
+  {# One empty state, not six panels each saying «… pole» (audit A-31). #}
+  <section class="panel" aria-labelledby="mcpcalls-none">
+    <h2 class="acctsection__title" id="mcpcalls-none">Kutseid pole</h2>
+    <p class="regwatch__meta">{% if tool or shown %}Valitud perioodil ja filtritega ei tulnud ühtegi MCP kutset.{% else %}Valitud perioodil ei teinud ükski ühendatud AI Juristidile ühtegi kutset.{% endif %}</p>
+  </section>
+  {% else %}
+  <section class="panel" aria-labelledby="mcpcalls-totals">
+    <h2 class="acctsection__title" id="mcpcalls-totals">Kokku</h2>
+    <dl class="detailgrid">
+      <div><dt>Kutseid</dt><dd>{{ total }}</dd></div>
+      <div><dt>Tühje või ebaõnnestunuid</dt><dd>{{ problems }}</dd></div>
+      <div><dt>Kasutajaid</dt><dd>{{ by_user|length }}</dd></div>
+    </dl>
+  </section>
+
+  <section class="panel" aria-labelledby="mcpcalls-gaps">
+    <h2 class="acctsection__title" id="mcpcalls-gaps">Mida ei leitud või mis ebaõnnestus</h2>
+    {% if empty_searches %}
+      <div class="accttable"><table class="data-table" aria-labelledby="mcpcalls-gaps">
+        <thead><tr><th scope="col">Tööriist</th><th scope="col">Küsimus ja tulemus</th><th scope="col">Korda</th></tr></thead>
+        <tbody>{% for t, text, n in empty_searches %}<tr><td class="mono">{{ t }}</td><td>{{ text }}</td><td>{{ n }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+      <p class="regwatch__meta">Siit paistab, mida ChatGPT küsis ja Juristid ei osanud vastata: seda tasub tööriistades parandada.</p>
+    {% else %}<p class="regwatch__meta">Sellel perioodil pole tühje ega ebaõnnestunud kutseid.</p>{% endif %}
+  </section>
+
+  <section class="panel" aria-labelledby="mcpcalls-top">
+    <h2 class="acctsection__title" id="mcpcalls-top">Enim otsitu</h2>
+    {% if top_searches %}
+      <div class="accttable"><table class="data-table" aria-labelledby="mcpcalls-top">
+        <thead><tr><th scope="col">Otsingusõnad</th><th scope="col">Korda</th></tr></thead>
+        <tbody>{% for words, n in top_searches %}<tr><td>{{ words }}</td><td>{{ n }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    {% else %}<p class="regwatch__meta">Otsinguid pole.</p>{% endif %}
+  </section>
+
+  <section class="panel" aria-labelledby="mcpcalls-tools">
+    <h2 class="acctsection__title" id="mcpcalls-tools">Tööriistade kaupa</h2>
+    {% if by_tool %}
+      <div class="accttable"><table class="data-table" aria-labelledby="mcpcalls-tools">
+        <thead><tr><th scope="col">Tööriist</th><th scope="col">Kutseid</th><th scope="col">Tühje</th><th scope="col">Ebaõnnestunuid</th><th scope="col">Keskmine kestus</th></tr></thead>
+        <tbody>{% for row in by_tool %}<tr><td class="mono">{{ row.tool }}</td><td>{{ row.n }}</td><td>{{ row.empty }}</td><td>{{ row.failed }}</td><td>{{ row.ms|floatformat:0 }} ms</td></tr>{% endfor %}</tbody>
+      </table></div>
+    {% else %}<p class="regwatch__meta">Kutseid pole.</p>{% endif %}
+  </section>
+
+  <section class="panel" aria-labelledby="mcpcalls-users">
+    <h2 class="acctsection__title" id="mcpcalls-users">Kasutajate kaupa</h2>
+    {% if by_user %}
+      <div class="accttable"><table class="data-table" aria-labelledby="mcpcalls-users">
+        <thead><tr><th scope="col">Kasutaja</th><th scope="col">Kutseid</th></tr></thead>
+        <tbody>{% for name, n in by_user %}<tr><td>{{ name }}</td><td>{{ n }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    {% else %}<p class="regwatch__meta">Kutseid pole.</p>{% endif %}
+  </section>
+
+  <section class="panel" aria-labelledby="mcpcalls-days">
+    <h2 class="acctsection__title" id="mcpcalls-days">Päevade kaupa</h2>
+    {% if by_day %}
+      <div class="accttable"><table class="data-table" aria-labelledby="mcpcalls-days">
+        <thead><tr><th scope="col">Päev</th><th scope="col">Kutseid</th><th scope="col">Kasutajaid</th></tr></thead>
+        <tbody>{% for day, n, people in by_day %}<tr><td class="regwatchlog__nowrap">{{ day|date:"j.n.Y" }}</td><td>{{ n }}</td><td>{{ people }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    {% else %}<p class="regwatch__meta">Kutseid pole.</p>{% endif %}
+  </section>
+
+  <section class="panel" aria-labelledby="mcpcalls-list">
+    <h2 class="acctsection__title" id="mcpcalls-list">Saabunud kutsed</h2>
+    {% if rows %}
+      <div class="accttable"><table class="data-table" aria-labelledby="mcpcalls-list">
+        <thead><tr><th scope="col">Aeg</th><th scope="col">Kasutaja</th><th scope="col">Tööriist</th><th scope="col">Otsingusõnad</th><th scope="col">Muud argumendid</th><th scope="col">Tulemus</th><th scope="col">Tulemusi</th><th scope="col">Kestus</th></tr></thead>
+        <tbody>{% for r in rows %}
+          <tr><td class="regwatchlog__nowrap">{{ r.call.created_at|date:"j.n.Y H:i:s" }}</td><td>{{ r.who }}</td><td class="mono">{{ r.call.tool }}</td><td>{{ r.words }}</td><td>{{ r.filters }}</td>
+            <td>{% if r.call.outcome == "ok" and not r.empty %}{{ r.label }}{% else %}<span class="statechip statechip--problem">{% if r.empty %}Tühi{% else %}{{ r.label }}{% endif %}</span>{% endif %}</td>
+            <td>{% if r.call.result_count is not None %}{{ r.call.result_count }}{% else %}—{% endif %}</td><td>{{ r.call.duration_ms }} ms</td></tr>
+        {% endfor %}</tbody>
+      </table></div>
+      <nav class="pager" aria-label="Lehed">
+        {% if page.has_previous %}<a href="?{{ query }}&leht={{ page.previous_page_number }}">Eelmine</a>{% endif %}
+        <span>Leht {{ page.number }} / {{ page.paginator.num_pages }}</span>
+        {% if page.has_next %}<a href="?{{ query }}&leht={{ page.next_page_number }}">Järgmine</a>{% endif %}
+      </nav>
+    {% else %}<p class="regwatch__meta">Valitud filtritele vastavaid kutseid pole.</p>{% endif %}
+  </section>
+  {% endif %}
+{% endblock %}

@@ -71,7 +71,13 @@ finds again (§23.5).
       {% comment %}
         Filters live in the query string, like the register's: a filtered view
         is a link somebody can send. `GET` with no scripting required.
+
+        A-19: not drawn on a Teema with no documents at all. There is nothing to
+        narrow, and the empty card below carries «↑ Lae üles» and «SharePointi
+        viide» itself, so the row only added a second upload button. With a
+        filter in the address it stays, so a narrowing can still be undone.
       {% endcomment %}
+      {% if evidence_documents or working_documents or document_filters_active %}
       <form class="doctoolbar" method="get" action="{% url 'matters:matter_documents' pk=matter.pk %}">
         <label class="field field--inline">
           <span class="visually-hidden">Otsi failinime järgi</span>
@@ -116,6 +122,7 @@ finds again (§23.5).
           </button>
         {% endif %}
       </form>
+      {% endif %}
 
       {% if can_write %}
         {% comment %}

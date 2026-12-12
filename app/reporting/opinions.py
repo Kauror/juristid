@@ -63,7 +63,7 @@ SOURCE_IMPORTED = "imported"
 #: What each record is called where a list shows which one a sent opinion is
 #: read from (r101, audit FUNB-02): the three records of docs/adr/0214 §2.
 SOURCE_LABELS = {
-    SOURCE_SUBMISSION: "Juristidis registreeritud",
+    SOURCE_SUBMISSION: "Juristides registreeritud",
     SOURCE_ANSWERED: "Vastatud ilma dokumendita",
     SOURCE_IMPORTED: "Registri ajalugu (imporditud)",
 }
@@ -256,16 +256,18 @@ def matter_facts(user: Any, only: Any = None) -> dict[Any, MatterFacts]:
 
     Real data only, as every published statistic (`Matter.real_data`,
     `reporting.selectors.base.visible_matters`): a TEST Teema is never counted.
-    ``only`` (Teema ids) narrows the read to those Teemad — one Teema's facts
-    without reading the department's — and never widens it past what the
-    reader may see.
+    ``only`` (Teema ids, or a queryset of them) narrows the read to those
+    Teemad — one Teema's facts, or one desk's, without reading the
+    department's — and never widens it past what the reader may see.
     """
+    from django.db.models import QuerySet
+
     from app.matters.models import Matter, MatterSourceOrganisation
     from app.workflow.enums import Track
 
     population = Matter.objects.visible_to(user).real_data()
     if only is not None:
-        population = population.filter(pk__in=list(only))
+        population = population.filter(pk__in=only if isinstance(only, QuerySet) else list(only))
     matters = list(
         population.select_related("owner").only(
             "id",
@@ -284,24 +286,29 @@ def matter_facts(user: Any, only: Any = None) -> dict[Any, MatterFacts]:
         )
     )
     owner_labels = _owner_labels(matters)
+    # The whole register is asked for as a subquery, not as a few thousand ids
+    # written into each statement; a narrowed read names its few Teemad.
+    scope: Any = population.values("pk") if only is None else [m.pk for m in matters]
     instruments: dict[Any, list[tuple[str, str]]] = {}
     through = Matter.legal_instruments.through
-    for matter_id, key, label in through.objects.filter(
-        matter_id__in=[m.pk for m in matters]
-    ).values_list("matter_id", "legalinstrumenttype__key", "legalinstrumenttype__label_et"):
+    for matter_id, key, label in through.objects.filter(matter_id__in=scope).values_list(
+        "matter_id", "legalinstrumenttype__key", "legalinstrumenttype__label_et"
+    ):
         instruments.setdefault(matter_id, []).append((key, label))
     areas: dict[Any, list[tuple[str, str]]] = {}
     for matter_id, key, label in Matter.policy_areas.through.objects.filter(
-        matter_id__in=[m.pk for m in matters]
+        matter_id__in=scope
     ).values_list("matter_id", "policyarea__key", "policyarea__name_et"):
         areas.setdefault(matter_id, []).append((key, label))
     senders: dict[Any, list[tuple[str, str]]] = {}
     for matter_id, org_id, name in MatterSourceOrganisation.objects.filter(
-        matter_id__in=[m.pk for m in matters]
+        matter_id__in=scope
     ).values_list("matter_id", "organisation_id", "organisation__name"):
         senders.setdefault(matter_id, []).append((str(org_id), name))
     facts: dict[Any, MatterFacts] = {}
     for m in matters:
+        # A Teema created between the statements has rows in `scope` and none
+        # in `matters`; those rows are simply never looked up.
         own = sorted(instruments.get(m.pk, []))
         # «2026_241» or Juristid's own «J-2026-001» (docs/adr/0241).
         reference = m.display_reference
@@ -328,6 +335,31 @@ def matter_facts(user: Any, only: Any = None) -> dict[Any, MatterFacts]:
             ),
         )
     return facts
+
+
+#: Up to this many Teemad, a record read names them; above it, it asks for the
+#: reader's register as a subquery and skips what the caller did not bring.
+#: A statement carrying a few thousand ids costs more to write, send and plan
+#: than the rows it saves (2026-12-09: Statistika, Statistika → Tegevus).
+SCOPE_BY_ID_LIMIT = 200
+
+
+def _scope(user: Any, matters: dict[Any, MatterFacts] | None, known: dict[Any, MatterFacts]) -> Any:
+    """What a record's ``matter_id__in`` is asked with.
+
+    A caller that brought a few Teemad — one desk, one Teema — gets exactly
+    those ids. The whole register (``matters`` is ``None``), or a caller's set
+    too large to write into a statement, is asked for as the subquery
+    `matter_facts` reads by: the reader's own visible register, which every
+    Teema in ``known`` came from. Every reader skips a row whose Teema is not
+    in ``known``, so the answer is the caller's set either way; a Teema created
+    between the reads is skipped too, as if it had come a moment later.
+    """
+    from app.matters.models import Matter
+
+    if matters is not None and len(known) <= SCOPE_BY_ID_LIMIT:
+        return list(known)
+    return Matter.objects.visible_to(user).real_data().values("pk")
 
 
 def owner_choices(matters: Any) -> list[tuple[str, str]]:
@@ -442,13 +474,15 @@ def opinion_facts(user: Any, matters: dict[Any, MatterFacts] | None = None) -> l
     known = matters if matters is not None else matter_facts(user)
     if not known:
         return []
+    scope = _scope(user, matters, known)
     facts: list[OpinionFact] = []
 
     # 1. Juristid's own sent opinions.
     answered_by_submission: dict[Any, date] = {}
-    ended = list(
-        MatterResponseDeadline.objects.filter(
-            matter_id__in=known, outcome=ResponseDeadlineOutcome.ANSWERED
+    ended = [
+        row
+        for row in MatterResponseDeadline.objects.filter(
+            matter_id__in=scope, outcome=ResponseDeadlineOutcome.ANSWERED
         ).values(
             "id",
             "matter_id",
@@ -460,20 +494,23 @@ def opinion_facts(user: Any, matters: dict[Any, MatterFacts] | None = None) -> l
             "answered_on",
             "answer_kind",
         )
-    )
+        if row["matter_id"] in known
+    ]
     for row in ended:
         if row["submission_id"]:
             answered_by_submission[row["submission_id"]] = row["deadline"]
     for submission in (
         Submission.objects.visible_to(user)
         .historically_sent()
-        .filter(matter_id__in=known)
+        .filter(matter_id__in=scope)
         # An official «no comments» answer is a send, not an opinion: it is
         # counted on its own (docs/adr/0174 §4). A withdrawn opinion still went
         # out on its day (docs/adr/0092 §3) and stays counted.
         .exclude(kind__in=NOT_AN_OPINION_KINDS)
         .values("id", "matter_id", "sent_at", "sent_by_id", "channel")
     ):
+        if submission["matter_id"] not in known:
+            continue
         facts.append(
             OpinionFact(
                 matter=known[submission["matter_id"]],
@@ -515,8 +552,12 @@ def opinion_facts(user: Any, matters: dict[Any, MatterFacts] | None = None) -> l
     native: dict[Any, list[int]] = {}
     for index, fact in enumerate(facts):
         native.setdefault(fact.matter.matter_id, []).append(index)
-    for matter_id, outcome in current_opinion_outcomes(list(known)).items():
+    for matter_id, outcome in current_opinion_outcomes(
+        scope, fields=("sent_on", "request_deadline")
+    ).items():
         if outcome.outcome != OpinionOutcome.SENT or outcome.sent_on is None:
+            continue
+        if matter_id not in known:
             continue
         sent_on: date = outcome.sent_on
         same = [
@@ -566,19 +607,20 @@ def declined_facts(user: Any, matters: dict[Any, MatterFacts] | None = None) -> 
     known = matters if matters is not None else matter_facts(user)
     if not known:
         return []
+    scope = _scope(user, matters, known)
     facts: list[DeclinedFact] = []
     seen: set[tuple[Any, date | None]] = set()
     for row in MatterResponseDeadline.objects.filter(
-        matter_id__in=known, outcome=ResponseDeadlineOutcome.NOT_ANSWERING
+        matter_id__in=scope, outcome=ResponseDeadlineOutcome.NOT_ANSWERING
     ).values("matter_id", "deadline", "submission_id", "ended_by_id", "note"):
-        if is_sync_ending(
+        if row["matter_id"] not in known or is_sync_ending(
             ended_by_id=row["ended_by_id"], note=row["note"], submission_id=row["submission_id"]
         ):
             continue
         seen.add((row["matter_id"], row["deadline"]))
         facts.append(DeclinedFact(known[row["matter_id"]], row["deadline"], SOURCE_ANSWERED))
-    for matter_id, outcome in current_opinion_outcomes(list(known)).items():
-        if outcome.outcome != OpinionOutcome.NOT_SENT:
+    for matter_id, outcome in current_opinion_outcomes(scope, fields=("request_deadline",)).items():
+        if outcome.outcome != OpinionOutcome.NOT_SENT or matter_id not in known:
             continue
         when = outcome.request_deadline or known[matter_id].received
         if (matter_id, when) in seen:
@@ -601,26 +643,28 @@ def matter_deadlines(user: Any, matters: dict[Any, MatterFacts]) -> dict[Any, da
 
     if not matters:
         return {}
+    scope = _scope(user, matters, matters)
     out: dict[Any, date] = {}
     for matter_id, deadline in (
-        LovableOpinionOutcome.objects.filter(matter_id__in=matters, request_deadline__isnull=False)
+        LovableOpinionOutcome.objects.filter(matter_id__in=scope, request_deadline__isnull=False)
         .order_by("matter_id", "recorded_at", "created_at")
         .values_list("matter_id", "request_deadline")
     ):
-        if deadline is not None:
+        if deadline is not None and matter_id in matters:
             out[matter_id] = deadline
     for matter_id, deadline in (
-        MatterResponseDeadline.objects.filter(matter_id__in=matters)
+        MatterResponseDeadline.objects.filter(matter_id__in=scope)
         .order_by("matter_id", "ended_at")
         .values_list("matter_id", "deadline")
     ):
-        out[matter_id] = deadline
+        if matter_id in matters:
+            out[matter_id] = deadline
     for matter_id, deadline in (
         Matter.objects.visible_to(user)
-        .filter(pk__in=matters, response_deadline__isnull=False)
+        .filter(pk__in=scope, response_deadline__isnull=False)
         .values_list("pk", "response_deadline")
     ):
-        if deadline is not None:
+        if deadline is not None and matter_id in matters:
             out[matter_id] = deadline
     return out
 

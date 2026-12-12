@@ -31,11 +31,13 @@ from django.urls import reverse
 
 from app.search import services
 from tests import search_corpus
+from tests.search_statements import reads
 
 pytestmark = pytest.mark.django_db
 
 #: PERFORMANCE-AUDIT.md §10: word search ≤ 10 queries.
 SEARCH_QUERY_BUDGET = 10
+
 
 QUERIES = ("seadus", "seaduse eelnõu", "tähtaja", "xylofonimängija")
 PAGE_NUMBERS = (None, 1, 2, 3, "2", 99, 0, -1, "abc", 1.5, 2.0, "", "99999999999999999999999")
@@ -147,7 +149,7 @@ def test_the_query_count_does_not_depend_on_the_plan(client, corpus, monkeypatch
     client.force_login(corpus.specialist)
     with CaptureQueriesContext(connection) as captured:
         assert client.get(reverse("search:search"), {"q": "seadus"}).status_code == 200
-    assert len(captured.captured_queries) <= SEARCH_QUERY_BUDGET
+    assert len(reads(captured)) <= SEARCH_QUERY_BUDGET
     counts = [q for q in captured.captured_queries if q["sql"].startswith("SELECT COUNT(*)")]
     assert not counts
 
@@ -157,7 +159,7 @@ def test_the_search_view_stays_within_its_query_budget(client, corpus):
     with CaptureQueriesContext(connection) as captured:
         response = client.get(reverse("search:search"), {"q": "seadus"})
     assert response.status_code == 200
-    assert len(captured.captured_queries) <= SEARCH_QUERY_BUDGET
+    assert len(reads(captured)) <= SEARCH_QUERY_BUDGET
 
 
 def test_the_broad_test_reads_the_planners_scan_of_the_projection():

@@ -1526,10 +1526,10 @@ def test_high_confidence_suggestions_prefill_the_empty_unsaved_form(
     # takes its strong suggestion (see the title-provenance tests below).
     assert 'data-suggest-value="Pakendiseaduse muutmise seaduse eelnõu"' in body
     assert _control_value(body, "id_response_deadline") == "18.9.2026"
-    # No `Menetlusliik` control and therefore nothing prefilled into one:
-    # `MatterEditForm` stopped declaring the field (docs/adr/0097 §3), so the
-    # analysis's track suggestion reaches no box on this page.
-    assert 'name="track"' not in body
+    # `Menetlusliik` is on the page again (docs/adr/0254), but the analysis's
+    # track suggestion still fills nothing: «Määramata» stays ticked.
+    assert _checked(body, "track", "")
+    assert not any(_checked(body, "track", value) for value in Track.values)
     keskkond = PolicyArea.objects.get(key="keskkond")
     assert _checked(body, "policy_areas", str(keskkond.pk))
     assert _checked(body, "source_organisations", str(ministry.pk))
@@ -1558,7 +1558,7 @@ def test_an_existing_canonical_value_is_never_overwritten_by_a_suggestion(
     body = response.content.decode()
     assert _control_value(body, "id_title") == "Minu enda pealkiri"
     assert _control_value(body, "id_response_deadline") == "1.12.2026"
-    assert 'name="track"' not in body
+    assert _checked(body, "track", Track.STRATEGY)
     assert _checked(body, "source_organisations", str(other.pk))
     assert not _checked(body, "source_organisations", str(ministry.pk))
     # The document's answers are still on the page — as «Kasuta» offers.
@@ -1599,7 +1599,9 @@ def test_the_posted_value_wins_over_every_suggestion(
     intake_matter.refresh_from_db()
     assert intake_matter.response_deadline == date(2026, 9, 19)
     assert intake_matter.title == "Pakendiseaduse muutmise seaduse eelnõu"
-    assert intake_matter.track == ""
+    # `Menetlusliik` is asked on this page again (docs/adr/0254): what the
+    # person posted is stored.
+    assert intake_matter.track == Track.DOMESTIC
     # The medium sender suggestion was not chosen, so it was not saved; the
     # audit trail names the person, not a classifier.
     assert not intake_matter.source_organisations.exists()
@@ -1611,12 +1613,11 @@ def test_the_posted_value_wins_over_every_suggestion(
         ),
     )
     assert saved.count() == 2
-    # And no `MATTER_TRACK_CHANGED`, because this page writes no track: the
-    # field is gone from the form and the service is never called
-    # (docs/adr/0097 §3).
-    assert not ChangeEvent.objects.filter(
+    # One `MATTER_TRACK_CHANGED`, by the person (docs/adr/0254).
+    track_events = ChangeEvent.objects.filter(
         matter=intake_matter, event_type=ChangeEventType.MATTER_TRACK_CHANGED
-    ).exists()
+    )
+    assert [event.actor_id for event in track_events] == [specialist.pk]
     assert all(event.actor_id == specialist.pk for event in saved)
     assert not ChangeEvent.objects.filter(
         matter=intake_matter, event_type=ChangeEventType.MATTER_POLICY_AREAS_CHANGED

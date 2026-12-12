@@ -347,8 +347,9 @@ def test_menetlusliik_still_offers_the_words_the_area_gave_up(signed_in, special
 
     assert "ELi õiguse ülevõtmine" in dict(Track.choices).values()
     assert "ELi õiguse ülevõtmine" not in valdkond_block(create)
-    assert "ELi õiguse ülevõtmine" not in create
-    assert "ELi õiguse ülevõtmine" not in edit
+    # …and is offered where it belongs, as a `Menetlusliik` chip (docs/adr/0254).
+    assert "ELi õiguse ülevõtmine" in create
+    assert "ELi õiguse ülevõtmine" in edit
 
 
 @pytest.mark.parametrize("key", WITHDRAWN)

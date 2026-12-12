@@ -44,7 +44,15 @@
   display: flex;
   align-items: center;
   gap: var(--spacing-6);
-  padding: 0 var(--spacing-5);
+  /* The bar's background spans the viewport, but what is on it lines up with
+     the workspace below: past `--layout-workspace-max` the side padding grows
+     by the space `.app__main` centres away, so the emblem starts where the
+     page's band starts and the identity block ends where it ends. */
+  padding-block: 0;
+  padding-inline: max(
+    var(--spacing-5),
+    calc((100% - var(--layout-workspace-max)) / 2 + var(--spacing-5))
+  );
   position: sticky;
   top: 0;
   z-index: 30;
@@ -1721,6 +1729,18 @@ th[aria-sort="descending"] .colhead__mark::after {
    is about the file the heading names, and it used to be a row above it
    (02-EKRAANID §C). It never takes a line of its own, so a long title wraps
    and the badge follows the last word. */
+/* Clamped to four lines; the full title is on hover and in the edit form
+   (live user test L-190: a 1,000-character title filled the screen). */
+.matterhead__titletext {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .matterhead__title .badge {
   vertical-align: middle;
   margin-left: var(--spacing-2);
@@ -2761,9 +2781,14 @@ fieldset.field > legend {
   font-weight: var(--typography-weight-bold);
 }
 
+/* The colour is restated on hover because `a:hover` (base.css) outranks
+   `.button--primary` and paints the label in --accent-hover, the same colour as
+   the hovered background: an <a class="button button--primary"> went blank
+   under the pointer (archive letter «Ava kiri», KO 9.12). */
 .button--primary:hover {
   background: var(--accent-hover);
   border-color: var(--accent-hover);
+  color: var(--text-inverse);
 }
 
 .button--quiet {
@@ -4109,10 +4134,19 @@ a.metric__value:hover {
 
 .chart__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--spacing-3);
   margin-bottom: var(--spacing-1);
+}
+
+/* A-13: a metric's key («reporting.…_…») has no space to break at, so on a
+   phone it pushed Definitsioonid 47 px past the screen. It may break anywhere. */
+.chart__head code,
+.notyet code {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .chart__title {
@@ -19205,4 +19239,30 @@ a.statpanel__note {
   line-height: 1.35;
   box-shadow: var(--shadow-popover);
   pointer-events: none;
+}
+
+
+/* One archive letter's text (Arhiivikirjad → kiri). The excerpt is what a
+   lawyer reads to decide whether to open the file; the full text sits behind a
+   disclosure so a ten-page letter does not push the Teema section off screen. */
+.archiveletter__excerpt {
+  margin: var(--spacing-2) 0;
+  color: var(--text-primary);
+  line-height: 1.5;
+  max-width: 90ch;
+}
+
+.archiveletter__full > summary {
+  cursor: pointer;
+  color: var(--accent-link);
+  font-size: var(--typography-size-sm);
+}
+
+.archiveletter__text {
+  margin-top: var(--spacing-2);
+  max-width: 90ch;
+  max-height: 60vh;
+  overflow-y: auto;
+  line-height: 1.5;
+  color: var(--text-primary);
 }

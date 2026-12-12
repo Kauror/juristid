@@ -55,6 +55,7 @@ logger = logging.getLogger(__name__)
 
 PREPARE_PATH = "/v1/prepare"
 COMMIT_PATH = "/v1/commit"
+RECORD_PATH = "/v1/record-call"
 
 GATEWAY_KEY_HEADER = "X-Juristid-Gateway-Key"
 CORRELATION_HEADER = "X-Correlation-Id"
@@ -112,6 +113,7 @@ UNKNOWN_OUTCOME_CODES = frozenset({"timeout", "internal_error"})
 
 PREPARE = "prepare"
 COMMIT = "commit"
+RECORD = "record"
 
 NOT_CONFIGURED_TEXT = "Changes through ChatGPT are not configured on this Juristid server."
 #: Only for a request that never reached the gateway, where it is certain.
@@ -269,6 +271,19 @@ async def commit(*, authorization: str, proposal_id: str, correlation_id: str) -
         COMMIT_PATH,
         {"proposal_id": proposal_id},
         action=COMMIT,
+        authorization=authorization,
+        correlation_id=correlation_id,
+    )
+
+
+async def record_call(
+    *, authorization: str = "", payload: dict[str, Any], correlation_id: str
+) -> dict[str, Any]:
+    """Ask the writer to append one row of the call log (docs/adr/0252); best effort."""
+    return await _post(
+        RECORD_PATH,
+        payload,
+        action=RECORD,
         authorization=authorization,
         correlation_id=correlation_id,
     )

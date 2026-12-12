@@ -127,6 +127,158 @@ SearchRecordsArguments: type[StrictArguments] = create_model(
 )
 
 
+def _everything_kinds_type() -> Any:
+    # The index's own kinds, plus the Monitooring draft candidates (head-aware).
+    values = (
+        *(str(value) for value in SearchSourceKind.values),
+        "DRAFT_CANDIDATE",
+        "REGISTER_FINDING",
+        "RIIGIKOGU_INVITATION",
+        "ARCHIVE_LETTER",
+    )
+    return list.__class_getitem__(Literal.__getitem__(values)) | None
+
+
+_search_everything_fields: dict[str, Any] = {
+    "query": (Query, ...),
+    "kinds": (
+        _everything_kinds_type(),
+        Field(
+            None,
+            max_length=len(SearchSourceKind.values) + 4,
+            description=(
+                "Only these kinds of record, e.g. SUBMISSION (sent opinions), DOCUMENT_FRAGMENT "
+                "(text inside documents), IMPORTANT_DATE, WORK_VICTORY; and, outside the index, "
+                "DRAFT_CANDIDATE and RIIGIKOGU_INVITATION (Monitooring; only when the caller may "
+                "see those pages) and REGISTER_FINDING (pending register documents on matters "
+                "the caller may open), and ARCHIVE_LETTER (Koda's outgoing letters since 2009 "
+                "in the opinions archive, text included; only when the caller may read the "
+                "archive). Omit for every kind."
+            ),
+        ),
+    ),
+    "since": (
+        Annotated[
+            IsoDate | None,
+            Field(description="Only records dated on or after this day, YYYY-MM-DD."),
+        ],
+        None,
+    ),
+    "until": (
+        Annotated[
+            IsoDate | None,
+            Field(description="Only records dated on or before this day, YYYY-MM-DD."),
+        ],
+        None,
+    ),
+    "sort": (
+        Annotated[
+            Literal["relevance", "date"] | None,
+            Field(description="relevance (default) or date (newest first, undated last)."),
+        ],
+        "relevance",
+    ),
+    "page": (
+        Annotated[
+            int,
+            Field(strict=True, ge=1, le=5, description="Page number, 1 to 5 (20 per page)."),
+        ]
+        | None,
+        1,
+    ),
+}
+SearchEverythingArguments: type[StrictArguments] = create_model(
+    "SearchEverythingArguments", __base__=StrictArguments, **_search_everything_fields
+)
+
+
+class QueryFilter(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    field: Annotated[str, Field(min_length=1, max_length=40, description="A field of the entity.")]
+    op: Annotated[
+        Literal["eq", "ne", "in", "contains", "gt", "gte", "lt", "lte", "is_null"],
+        Field(
+            description="eq, ne, in (a list), contains (text, 2+ characters), gt/gte/lt/lte "
+            "(numbers and dates), is_null (true or false). Which a field takes is in the catalogue."
+        ),
+    ]
+    value: Annotated[
+        Any,
+        Field(
+            description=(
+                "The value: text, a whole number, a YYYY-MM-DD date, true/false, or a list for in."
+            )
+        ),
+    ] = None
+
+
+class QueryMetric(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    fn: Annotated[
+        Literal["count", "count_distinct", "min", "max", "sum", "avg"],
+        Field(description="count counts records (no field). sum and avg only on quantity fields."),
+    ]
+    field: Annotated[
+        str | None, Field(max_length=40, description="The field, except for count.")
+    ] = None
+
+
+class QueryOrder(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    key: Annotated[
+        str, Field(min_length=1, max_length=60, description="A group_by field or a metric name.")
+    ]
+    direction: Annotated[Literal["asc", "desc"] | None, Field(description="Default desc.")] = "desc"
+
+
+class QueryDataArguments(StrictArguments):
+    entity: Annotated[
+        str | None,
+        Field(
+            max_length=40,
+            description=(
+                "What to count: matters, opinions, important_dates, engagements, draft_candidates "
+                "or register_findings. Omit it to get the catalogue: every entity with its fields, "
+                "operators, allowed values and limits."
+            ),
+        ),
+    ] = None
+    filters: Annotated[
+        list[QueryFilter] | None,
+        Field(max_length=8, description="Up to 8 conditions, all of which must hold."),
+    ] = None
+    group_by: Annotated[
+        list[Annotated[str, Field(min_length=1, max_length=40)]] | None,
+        Field(
+            max_length=2,
+            description=(
+                "Up to 2 fields to group by. A date field may be cut: received:year, "
+                "received:month, received:day."
+            ),
+        ),
+    ] = None
+    metrics: Annotated[
+        list[QueryMetric] | None,
+        Field(
+            max_length=4, description="What to compute per group. Default: one count of records."
+        ),
+    ] = None
+    order_by: Annotated[
+        list[QueryOrder] | None,
+        Field(max_length=6, description="Default: the first metric, largest first."),
+    ] = None
+    limit: Annotated[
+        int,
+        Field(strict=True, ge=1, le=100, description="Groups returned, 1 to 100 (default 50)."),
+    ] = 50
+    include_test_data: Annotated[
+        bool, Field(description="false (default): real data only. true also counts TEST matters.")
+    ] = False
+
+
 class GetMatterArguments(StrictArguments):
     matter: MatterRef
 
@@ -284,7 +436,8 @@ class GetRecentActivityArguments(StrictArguments):
         Field(
             description=(
                 "mine (default): your own desk, as Minu asjad «Viimased tegevused» shows it. "
-                "department: every matter you may see - the head of department only."
+                "department: every matter you may see - the head of department's, and "
+                "everyone's while MCP read access is open (ADR 0251)."
             )
         ),
     ] = "mine"
@@ -303,6 +456,17 @@ class GetRecentActivityArguments(StrictArguments):
             ge=1,
             le=400,
             description="The last N days including today (7 = this week so far). Not with since.",
+        ),
+    ] = None
+    actor: Annotated[
+        str | None,
+        Field(
+            min_length=2,
+            max_length=80,
+            description=(
+                "Only what this colleague did: part of the name, such as Marko. Every word "
+                "must be in the name; accents and case are ignored."
+            ),
         ),
     ] = None
     kinds: Annotated[
@@ -411,6 +575,65 @@ class GetOpinionStatisticsArguments(StrictArguments):
     ] = None
 
 
+class GetMetricArguments(StrictArguments):
+    metric: Annotated[
+        str | None,
+        Field(
+            min_length=3,
+            max_length=80,
+            description="A metric key such as MATTERS_BY_OWNER; leave out to list the metrics.",
+        ),
+    ] = None
+    period: Annotated[
+        str | None,
+        Field(
+            max_length=9,
+            description=(
+                "current (default), previous, last5, all, a year such as 2025 or a range "
+                "such as 2023-2025."
+            ),
+        ),
+    ] = None
+    record_mode: Annotated[
+        Literal["FULL", "ARCHIVE"] | None,
+        Field(description="Only full records or only archive records."),
+    ] = None
+    origin: Annotated[
+        Literal["NATIVE", "LEGACY_IMPORT", "LEGACY_ONENOTE", "PROMOTED_LEGACY", "OTHER"] | None,
+        Field(description="Only records of this origin."),
+    ] = None
+    track: Annotated[
+        str | None, Field(max_length=40, description="Only this procedure track (as the page).")
+    ] = None
+    stage: Annotated[
+        str | None, Field(max_length=80, description="Only this stage key (as the page).")
+    ] = None
+    valdkond: Annotated[
+        str | None, Field(max_length=80, description="Only this Valdkond key (as the page).")
+    ] = None
+
+
+class GetDepartmentArguments(StrictArguments):
+    section: Annotated[
+        Literal["team", "done"] | None,
+        Field(description="team (Meeskond) or done (Tehtud); leave out for both."),
+    ] = None
+    period: Annotated[
+        Literal["7d", "14d", "30d", "13w", "year"] | None,
+        Field(description="The window for done: 7d (default), 14d, 30d, 13w or year."),
+    ] = None
+    since: Annotated[
+        IsoDate | None, Field(description="Custom window start, YYYY-MM-DD; give with until.")
+    ] = None
+    until: Annotated[
+        IsoDate | None, Field(description="Custom window end, YYYY-MM-DD; give with since.")
+    ] = None
+    kind: Annotated[
+        Literal["all", "opinions", "victories", "closed", "entries"] | None,
+        Field(description="Narrow the rows of done to one kind (the summary stays whole)."),
+    ] = None
+
+
 class GetDataFreshnessArguments(StrictArguments):
     """No arguments: how current the data is is the same question every time."""
 
@@ -458,6 +681,17 @@ class SearchRecordsOutput(_ReaderAnswer):
     """One page of ranked records with their full rows (20 per page), and whether more follow."""
 
 
+class SearchEverythingOutput(_ReaderAnswer):
+    """One page (20) of the best-matching records of every kind, with their full rows, filtered
+    by kind and date; and whether more follow."""
+
+
+class QueryDataOutput(_ReaderAnswer):
+    """Aggregates over a fixed catalogue: rows of group values and metrics, how many records
+    matched, and the caveat that a count here is a count of records as stored. With no entity:
+    the catalogue."""
+
+
 class MatterOutput(_ReaderAnswer):
     """One matter's state. Each value is labelled confirmed, planned, estimated, previous or
     missing where the register distinguishes them; links point into Juristid."""
@@ -503,6 +737,16 @@ class DraftCandidateOutput(_ReaderAnswer):
 class OpinionStatisticsOutput(_ReaderAnswer):
     """Statistika «Arvamused» for a period: the four figures beside the comparison period's, by
     lawyer, month, act type, Valdkond and sender, the long-term trends and the records."""
+
+
+class MetricOutput(_ReaderAnswer):
+    """One Statistika figure with its status, population, coverage and breakdown, or, with no
+    metric named, the list of metrics with what each counts and over which clock."""
+
+
+class DepartmentOutput(_ReaderAnswer):
+    """Osakond's Meeskond (a count per colleague, alphabetical, not a ranking) and Tehtud (what the
+    department finished in a window), for the department head only."""
 
 
 class DataFreshnessOutput(_ReaderAnswer):

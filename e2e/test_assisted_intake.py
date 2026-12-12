@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import expect
 
-from e2e.conftest import SANDRA, sign_in
+from e2e.conftest import SANDRA, save_edit_confirming_dates, sign_in
 from e2e.test_document_content import run_worker
 
 pytestmark = pytest.mark.e2e
@@ -116,19 +116,12 @@ def test_the_review_pre_fills_what_it_is_sure_of_and_saves_what_the_person_confi
     ).to_be_visible()
     expect(page.get_by_text("kirja päis").first).to_be_visible()
     expect(page.locator("#id_response_deadline")).to_have_value("18.9.2026")
-    # **No `Menetlusliik`, pre-filled or otherwise.** The extractor still reads
-    # the track out of the letter and the corpus-quality floor is still scored
-    # on what it found — nothing about the analysis changed — but this review is
-    # `MatterEditForm`, and that form stopped asking the question
-    # (docs/adr/0097 §3). A prefill for a field the form never declares is a
-    # value that reaches a widget nobody draws, so the prefill went with it.
-    expect(page.locator('input[name="track"]')).to_have_count(0)
-    # And the panel does not *offer* one either. This caught the real defect:
-    # the analyser still finds the track, `FORM_FIELDS` still listed it, and the
-    # panel printed «Menetlusliik» with a `Kasuta` button pointing at a box that
-    # is not on the page — a suggestion a reader cannot accept, which is worse
-    # than one that was never made (`intake_suggestions/types.py`).
-    expect(page.get_by_text("Menetlusliik", exact=True)).to_have_count(0)
+    # **`Menetlusliik` is asked again (docs/adr/0254), but never pre-filled.**
+    # The extractor still reads the track out of the letter; the review leaves
+    # «Määramata» ticked and the person answers it.
+    expect(page.locator('input[name="track"][value=""]')).to_be_checked()
+    # And the panel does not *offer* one either (`intake_suggestions/types.py`).
+    expect(page.locator('button[data-suggest-for="track"]')).to_have_count(0)
     expect(page.get_by_text("vormil eeltäidetud").first).to_be_visible()
     # The title is never written into the box, even here, where the Matter
     # still carries intake's mechanical filename: nothing in the record
@@ -144,8 +137,7 @@ def test_the_review_pre_fills_what_it_is_sure_of_and_saves_what_the_person_confi
     page.locator('button[data-suggest-for="title"]').first.click()
     expect(page.locator("#id_title")).to_have_value("Pakendiseaduse muutmise seaduse eelnõu")
     page.fill("#id_response_deadline", "19.9.2026")
-    page.get_by_role("button", name="Salvesta").click()
-    page.wait_for_url(re.compile(r"/teemad/[0-9a-f-]{36}/$"))
+    save_edit_confirming_dates(page)
     expect(
         page.get_by_role("heading", name="Pakendiseaduse muutmise seaduse eelnõu")
     ).to_be_visible()
@@ -195,16 +187,14 @@ def test_a_medium_suggestion_is_saved_only_when_chosen_and_a_typed_title_stays(
     expect(partner_box).not_to_be_checked()
 
     # Save without choosing the title suggestion: the typed title survives.
-    page.get_by_role("button", name="Salvesta").click()
-    page.wait_for_url(re.compile(r"/teemad/[0-9a-f-]{36}/$"))
+    save_edit_confirming_dates(page)
     expect(page.get_by_role("heading", name=TYPED_TITLE)).to_be_visible()
 
     # Now choose it with «Kasuta» and save: the chosen value is what is stored.
     page.goto(review_url(matter_url))
     page.locator('button[data-suggest-for="title"]').first.click()
     expect(page.locator("#id_title")).to_have_value("Pakendiseaduse muutmise seaduse eelnõu")
-    page.get_by_role("button", name="Salvesta").click()
-    page.wait_for_url(re.compile(r"/teemad/[0-9a-f-]{36}/$"))
+    save_edit_confirming_dates(page)
     expect(
         page.get_by_role("heading", name="Pakendiseaduse muutmise seaduse eelnõu")
     ).to_be_visible()

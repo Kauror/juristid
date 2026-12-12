@@ -77,6 +77,19 @@ Teemad carry neither, and Postipoiss letters are not named that way.
    later package.
 8. **The archive serves a file under the suffix of its recorded type.** The
    opinions archive was PDFs only; a Word letter served as `.pdf` opened broken.
+9. **Letters that are not legal work are deleted, and their numbers kept**
+   (owner, 2026-12-09, amending 7 for these letters only). Kinnituskirjad,
+   membership certificates and ATA correspondence, grant and project contracts,
+   sponsorship and business offers, Koda's own administration and
+   representative nominations — 59 letters, none tied to a Teema — are removed
+   with `postipoiss_import remove-list`: letter, files, archive bytes and search
+   rows. The numbers are a reviewed list in code
+   (`app/legacy_import/postipoiss_removed.py`; a decision, not data, so no
+   table and no migration), `remove-list` removes nothing outside it, and
+   `load` skips those numbers, so a later package cannot bring them back. New
+   service letters (title starting «Kinnituskiri», «Letter of Confirmation»,
+   «Liikmelisuse tõend» or «ATA») are not loaded at all. Removal is all or
+   nothing and refuses a letter whose decision or bytes anything else holds.
 
 ## Consequences
 

@@ -112,7 +112,7 @@ def problem_for(start: date, end: date) -> str:
         )
     if start.year not in PLANS:
         return (
-            f"{start.year}. aasta tegevuskava pole Juristidis seadistatud, seega selle "
+            f"{start.year}. aasta tegevuskava pole Juristides seadistatud, seega selle "
             "perioodi Wordi ülevaadet ei koostata. Valitud teemad ja tekstid jäävad alles."
         )
     return ""
