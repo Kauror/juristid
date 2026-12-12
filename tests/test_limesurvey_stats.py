@@ -353,3 +353,13 @@ def test_a_successful_run_does_not_print_the_password_either(secret, monkeypatch
         call_command("fetch_survey_stats", "--pause", "0", "--outcome-json", stdout=out)
     assert PASSWORD not in out.getvalue() + caplog.text
     assert "stats-only" not in out.getvalue() + caplog.text
+
+
+def test_a_night_with_only_inactive_surveys_is_ok(secret, monkeypatch):
+    _engagement()
+    monkeypatch.setattr(
+        limesurvey, "_call", _transport([], completed={"status": "No available data"})
+    )
+    out = io.StringIO()
+    call_command("fetch_survey_stats", "--pause", "0", "--outcome-json", stdout=out)
+    assert _outcome_line(out) == {"status": "OK", "read": 1, "failed": 0}
