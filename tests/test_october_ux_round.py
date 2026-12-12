@@ -629,7 +629,7 @@ def test_k_the_wait_row_is_operational(client, specialist, normal_matter):
     line = row.group(1)
     assert "Tööstusettevõtted" not in line
     assert 'href="https://sendsmaily.net/naidis"' in line and ">Smaily<" in line
-    assert 'href="https://survey.alchemer.eu/naidis"' in line and ">Alchemer<" in line
+    assert 'href="https://survey.alchemer.eu/naidis"' in line and ">Küsimustik<" in line
     assert f'data-open-feedback="{engagement.pk}"' in line and ">Tehtud<" in line
 
 
@@ -640,7 +640,7 @@ def test_k_absent_links_draw_no_dead_labels(client, specialist, normal_matter):
     zone = _zone(_detail(client, normal_matter))
     row = re.search(r'<p class="curact__owed curact__owed--wait"[^>]*>(.*?)</p>', zone, re.S)
 
-    assert row and "Smaily" not in row.group(1) and "Alchemer" not in row.group(1)
+    assert row and "Smaily" not in row.group(1) and "Küsimustik" not in row.group(1)
 
 
 # ---------------------------------------------------------------------------

@@ -1270,7 +1270,7 @@ class MatterEngagement(VisibilityInheritingModel, RemovableRecord):
         max_length=ENGAGEMENT_URL_MAX_LENGTH, blank=True, verbose_name="Smaily link"
     )
     alchemer_url = models.URLField(
-        max_length=ENGAGEMENT_URL_MAX_LENGTH, blank=True, verbose_name="Alchemer link"
+        max_length=ENGAGEMENT_URL_MAX_LENGTH, blank=True, verbose_name="Küsimustiku link"
     )
     #: `Vastuseid` — how many responses this engagement actually drew.
     #:
@@ -3144,6 +3144,37 @@ class MatterTimelineStep(VisibilityInheritingModel):
         if self.occurs_on is None:
             return ""
         return format_at_precision(self.occurs_on, self.occurs_on_precision)
+
+
+class EngagementSurveyStat(BaseModel):
+    """What the questionnaire's LimeSurvey last said about a `Kaasamine` (docs/adr/0246).
+
+    Kept apart from `MatterEngagement.response_count`, which is what a person
+    counted: this is what the survey tool reported and when. One row per
+    engagement; a failed read keeps the last good counts and records only that
+    it failed. Nothing here is edited by a person.
+    """
+
+    engagement = models.OneToOneField(
+        MatterEngagement,
+        on_delete=models.CASCADE,
+        related_name="survey_stat",
+        verbose_name="kaasamine",
+    )
+    survey_id = models.PositiveIntegerField(verbose_name="küsimustiku number")
+    completed = models.PositiveIntegerField(null=True, blank=True, verbose_name="täidetud")
+    incomplete = models.PositiveIntegerField(null=True, blank=True, verbose_name="pooleli")
+    #: When the counts above were last read successfully.
+    read_at = models.DateTimeField(null=True, blank=True, verbose_name="loetud")
+    #: A safe sentence when the last attempt failed; empty when it worked.
+    error = models.CharField(max_length=200, blank=True, verbose_name="viga")
+
+    class Meta:
+        verbose_name = "küsimustiku vastuste arv"
+        verbose_name_plural = "küsimustike vastuste arvud"
+
+    def __str__(self) -> str:
+        return f"{self.engagement_id}: {self.completed}"
 
 
 class MatterProceduralLinkQuerySet(RemovableQuerySet):

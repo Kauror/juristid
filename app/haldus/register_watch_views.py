@@ -148,6 +148,7 @@ NIGHTLY_STEP_LABELS = {
     "ecb-fx": "EKP vahetuskurss (AI kasutus)",
     "maintenance": "Hooldus (MCP kutsete ja aegunud seansside kustutamine)",
     "documents": "Uute failide lugemine otsingu jaoks",
+    "survey-stats": "Küsimustike vastuste arvud (LimeSurvey)",
 }
 NIGHTLY_OUTCOME_LABELS = {
     "SUCCEEDED": "Õnnestus",

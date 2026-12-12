@@ -435,7 +435,7 @@ def test_the_row_prints_veebileht_as_a_link_and_markus_under_its_label(
     assert f'href="{KODA_PAGE}"' in body
     assert ">Veebileht<span" in body
     # Three links, three names, never one address standing in for another.
-    assert ">Smaily<span" in body and ">Alchemer<span" in body
+    assert ">Smaily<span" in body and ">Küsimustik<span" in body
     assert '<span class="uxtl__msnotelabel">Märkus</span>' in body
     assert CAVEAT in body
 
@@ -452,7 +452,7 @@ def test_the_three_links_keep_their_order_and_names(normal_matter, specialist):
     )
 
     labels = [link.label for link in engagement_milestone(engagement).links]
-    assert labels == ["Veebileht", "Smaily", "Alchemer"]
+    assert labels == ["Veebileht", "Smaily", "Küsimustik"]
 
 
 def test_an_imported_mailings_address_is_not_called_a_web_page(normal_matter, specialist):

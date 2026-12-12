@@ -1,0 +1,53 @@
+# 0246 — A Kaasamine's questionnaire link is read back from LimeSurvey for its response count
+
+Date: 2026-12-07 · Status: **Proposed** (owner's request of 7.12.2026; the owner chose «another user» for the
+credentials: a dedicated LimeSurvey user with statistics rights only). One additive migration (a table and a label).
+No database-role change. The feature is **off until the host secrets are set**; the owner sets them, never in chat.
+
+Builds on 0027 (vendors are not in the schema; the `Smaily` and `Alchemer` links are pointers), 0074 §5 (`Vastuseid`
+is what a person counted) and 0127.
+
+## 1. What the owner asked
+
+Koda moved its questionnaires to LimeSurvey. A lawyer pastes the questionnaire's address in the `Kaasamine`
+form; the application should read how many have answered, and keep the direct link. The field «Alchemer link» is
+renamed **«Küsimustiku link»**, and the chronology link reads «Küsimustik». The column keeps its name
+(`alchemer_url`): the rename is the label only, so no data moves.
+
+## 2. What is read, and from where
+
+* The survey id is read from the address (`https://koda.limesurvey.net/383166?newtest=Y`, `…/index.php/383166`,
+  `…/sid/383166`). An address on any other host, `http`, or with embedded credentials is not read.
+* LimeSurvey's RemoteControl 2 (JSON-RPC) is called as `get_session_key`, `get_summary` (completed and incomplete
+  responses) and `release_session_key`, in one session that is always released. The interface must be switched
+  on in LimeSurvey's global settings. It signs in with a username and password; LimeSurvey has no API key for it.
+* **Only the survey id leaves the application.** No Teema text, title, person or other data is sent. The host
+  must be on `LIMESURVEY_HOSTS` (default `koda.limesurvey.net`).
+
+## 3. The credentials
+
+A dedicated LimeSurvey user with **statistics rights on the surveys only**, so a stolen copy can read counts and
+nothing else, and can be revoked on its own. The username and password live only in the host's environment
+(`JURISTID_LIMESURVEY_USER`, `JURISTID_LIMESURVEY_PASSWORD`): not in the repository, the database, a log or a chat.
+Unset means the feature is off and nothing is requested. The owner's own LimeSurvey login is not used.
+
+## 4. Where the figure lives
+
+`EngagementSurveyStat`, one row per `Kaasamine`: survey id, completed, incomplete, when it was read, and a safe
+one-line error. It is **kept apart from `Vastuseid`**, which stays what a person counted; the chronology says
+«Küsimustikus N vastust, seisuga …» beside it. A failed read keeps the last good count and records that it failed.
+Nothing here is edited by a person and nothing is derived from it (no rate).
+
+## 5. How it runs
+
+`manage.py fetch_survey_stats` (a dry run with `--dry-run`: it lists the surveys and asks nothing). It is
+bounded (200 surveys, one second apart) and does nothing while the secrets are unset. **Scheduling it in the nightly cycle is a separate step** (ADR 0229: a new step also
+touches the cycle script, the schedule, the monitor and the freshness read), taken once the owner has the user
+and has seen a manual run.
+
+## 6. Considered and not done
+
+* **The owner's own admin credentials.** Works, but the host would then hold a login that can change or delete
+  every survey and response, and a password change would silently break the stats.
+* **Per-survey API keys.** LimeSurvey's RemoteControl has none.
+* **Writing the count into `Vastuseid`.** It would overwrite what a person wrote and blur «counted» with «reported».
