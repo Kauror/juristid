@@ -149,3 +149,55 @@ class ValdkondProposal(BaseModel):
 
     def __str__(self) -> str:
         return f"{self.matter_id} {self.status}"
+
+
+class OpinionLine(BaseModel):
+    """Helper 2's one line of what Koda said in a sent opinion (docs/adr/0255 §3.2).
+
+    ``quote`` is the opinion's own passage the line rests on; it was found word
+    for word in the opinion's text, or the row is REJECTED and never offered.
+    Accepted lines stay on Haldus → AI abilised while ADR 0255 stands.
+    """
+
+    submission = models.OneToOneField(
+        "submissions.Submission",
+        on_delete=models.CASCADE,
+        related_name="+",
+        verbose_name="arvamus",
+    )
+    line = models.CharField(max_length=300, verbose_name="mida koda ütles")
+    quote = models.TextField(blank=True, verbose_name="tsitaat arvamusest")
+    #: The model's own line, kept when a person edits ``line`` before accepting.
+    proposed_line = models.CharField(max_length=300, blank=True, verbose_name="mudeli rida")
+    status = models.CharField(
+        max_length=16,
+        choices=ProposalStatus.choices,
+        default=ProposalStatus.PENDING,
+        db_index=True,
+        verbose_name="olek",
+    )
+    rejected_why = models.CharField(max_length=300, blank=True, verbose_name="miks tagasi")
+    model = models.CharField(max_length=80, blank=True, verbose_name="mudel")
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="otsustaja",
+    )
+    decided_at = models.DateTimeField(null=True, blank=True, verbose_name="otsustatud")
+
+    class Meta:
+        verbose_name = "arvamuse rida (AI)"
+        verbose_name_plural = "arvamuste read (AI)"
+        ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(status__in=ProposalStatus.values),
+                name="ai_helpers_opinion_line_status",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.submission_id} {self.status}"

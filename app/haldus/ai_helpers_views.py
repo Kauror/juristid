@@ -197,3 +197,29 @@ def decide_valdkond(request: HttpRequest, pk: Any) -> HttpResponse:
     except DomainError as refusal:
         messages.error(request, str(refusal))
     return _back(Helper.VALDKOND)
+
+
+@require_http_methods(["POST"])
+def decide_koda_said(request: HttpRequest, pk: Any) -> HttpResponse:
+    """«Kinnita» (as written in the box) or «Jäta kõrvale» one opinion line (ADR 0255 §3.2)."""
+    from app.ai_helpers import koda_said
+    from app.ai_helpers.models import OpinionLine
+
+    _require(request, SECTION)
+    actor = _actor_user(request)
+    line = OpinionLine.objects.select_related("submission__matter").filter(pk=pk).first()
+    if line is None:
+        raise Http404(NOT_HERE)
+    reference = line.submission.matter.display_reference or "arvamus"
+    try:
+        if request.POST.get("otsus") == "kinnita":
+            koda_said.accept(line, actor=actor, text=str(request.POST.get("rida", line.line)))
+            messages.success(request, f"{reference}: rida kinnitati.")
+        elif request.POST.get("otsus") == "jata":
+            koda_said.dismiss(line, actor=actor)
+            messages.success(request, f"{reference}: rida jäeti kõrvale.")
+        else:
+            raise DomainError("Tundmatu otsus.")
+    except DomainError as refusal:
+        messages.error(request, str(refusal))
+    return _back(Helper.KODA_SAID)
