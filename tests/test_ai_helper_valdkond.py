@@ -67,7 +67,7 @@ def _on(**scope):
 @pytest.mark.django_db
 def test_a_restricted_or_filed_teema_is_never_sent():
     open_one = factories.MatterFactory(title="Maksuseaduse muudatus")
-    secret = factories.MatterFactory(title="Salajane teema", visibility=Visibility.RESTRICTED)
+    factories.MatterFactory(title="Salajane teema", visibility=Visibility.RESTRICTED)
     filed = factories.MatterFactory(title="Valmis teema", track=Track.DOMESTIC)
     filed.policy_areas.set([selectable_policy_areas().first()])
     client = _answer([open_one])
