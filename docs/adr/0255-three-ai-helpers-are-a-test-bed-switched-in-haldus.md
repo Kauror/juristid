@@ -84,7 +84,8 @@ so every request is in the AI usage ledger (`ai_usage`, services `ai_helper_vald
 While this ADR stands, results are shown **only** on the AI abilised page. Nothing reaches a Teema page, a list, the
 register, Statistika, notifications, «Minu asjad», the MCP readers or an export, and no row is ever a task. Showing a
 helper's accepted results to the department — on the Teema, to chosen people, or in the MCP answers — is the «full
-launch» and needs its own decision and record. No MCP reader reads the helpers' tables.
+launch» and needs its own decision and record. No MCP tool reads the helpers' tables. The database's MCP reader role
+may, like any ordinary table (they hold no secret; `ops/kit/expected-state`).
 
 ### 5. Data that goes to the model
 

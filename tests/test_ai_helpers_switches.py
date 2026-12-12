@@ -206,3 +206,36 @@ def test_the_command_reports_each_helper_and_sends_nothing_while_off(capsys):
     states = {h["helper"]: h["state"] for h in payload["helpers"]}
     assert states == dict.fromkeys(Helper.values, runner.OFF)
     assert payload["failed"] == []
+
+
+def _migrate_switches_to(target: tuple[str, str]) -> None:
+    from django.db import connection
+    from django.db.migrations.executor import MigrationExecutor
+
+    with connection.cursor() as cursor:
+        cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+    executor = MigrationExecutor(connection)
+    executor.loader.build_graph()
+    executor.migrate([target])
+
+
+@pytest.mark.django_db
+def test_the_switch_migration_reverses_and_reapplies_over_a_switched_on_helper():
+    """`ai_helpers/0002` over rows: a switch somebody turned on stays on, and scoped.
+
+    Reversed, it leaves the rows (they go with the table); applied again over them,
+    it adds only the switches that are missing and never turns one off.
+    """
+    matter = factories.MatterFactory()
+    on = switches.update(
+        Helper.VALDKOND, enabled=True, matters=[matter], owners=[], batch_size=7, actor=None
+    )
+    HelperSwitch.objects.filter(helper=Helper.KODA_SAID).delete()
+    try:
+        _migrate_switches_to(("ai_helpers", "0001_initial"))
+        _migrate_switches_to(("ai_helpers", "0002_the_three_switches"))
+    finally:
+        _migrate_switches_to(("ai_helpers", "0002_the_three_switches"))
+    on.refresh_from_db()
+    assert on.enabled is True and on.batch_size == 7 and list(on.matters.all()) == [matter]
+    assert HelperSwitch.objects.get(helper=Helper.KODA_SAID).enabled is False
