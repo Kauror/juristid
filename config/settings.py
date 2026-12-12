@@ -76,6 +76,7 @@ LOCAL_APPS = [
     "app.related_materials",
     "app.register_watch",
     "app.ai_usage",
+    "app.ai_helpers",
     "app.riigikogu",
     "app.mcp_access",
     "app.mcp_server",

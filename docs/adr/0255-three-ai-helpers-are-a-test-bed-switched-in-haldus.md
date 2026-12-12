@@ -1,0 +1,106 @@
+# 0255 — Three AI helpers are a test bed, each switched on and scoped in Haldus
+
+Date: 2026-12-12 · Status: **Proposed** (owner's request of 12.12.2026: «build the 3 small AI helpers, but leave them in
+Haldus so I can turn them on and off as a sort of a test bed … selectively … and improve it before full launch»).
+Migrations: the new app `ai_helpers` (`0001_initial`, `0002_the_three_switches`; each helper's own table follows in
+its pull request) and `ai_usage 0002` (three service names, choices only). Off everywhere until a technical
+administrator switches a helper on.
+
+## Context
+
+The review of 11.12.2026 suggested three uses of the model that follow one rule: **AI prepares, a person decides, and
+no lawyer gets a new task from it.** The owner asked for all three to be built now, kept in Haldus, off, and tried on a
+small, chosen part of the data before anything is shown to the department.
+
+1. **Valdkond and Menetlusliik proposals.** Many Teemad still have no Valdkond or no Menetlusliik (live user test
+   10.12, L-176 and L-241). ADR 0215's one-time title review left 959 unconfirmed proposals in a lawyers' queue
+   nobody works.
+2. **«Mida koda ütles».** A sent `Koja arvamus` has its text in the extracted document, but no one-line statement of
+   what Koda said, so lists and the MCP readers can only repeat titles.
+3. **«Mis eelnõus muutus».** ADR 0227 built a deterministic comparison of two bill texts with a model's explanation of
+   each change found, and left it off pending the owner's decision on reading public Riigikogu documents. On
+   12.12.2026 the owner said the app's AI should be able to read them.
+
+## Decision
+
+### 1. One switch per helper, off by default
+
+`ai_helpers.HelperSwitch` has one row per helper (`VALDKOND`, `KODA_SAID`, `BILL_CHANGES`), created **off** by the
+migration. Haldus → Integratsioonid → **AI abilised** (`haldus:ai_helpers`) is the only place a switch is changed,
+and only a verified technical administrator (`may_open_system`, the same as «AI kasutus») opens it. Every change —
+on, off, scope, batch size — writes one `HelperSwitchChange` row with who, when, and the values before and after.
+
+### 2. Selective from the start
+
+Each switch carries its own scope, so a helper can be tried on a handful of records first:
+
+- **Teemad** — a list of Teema references. Empty means every Teema the helper would otherwise consider.
+- **Vastutajad** — a list of people. When set, only Teemad whose vastutaja is one of them.
+- **Eelnõud** (`BILL_CHANGES` only) — one to five bills, by their Riigikogu mark (`892 SE`). Empty means nothing
+  runs: this helper never ranges over all bills.
+- **Partii** — at most this many items per run (1–200, default 20).
+
+Who *sees* the results is not a scope yet: see §4.
+
+### 3. What each helper does
+
+All three call the model through the register watch's transport (`register_watch.ai_call`) or ADR 0227's pipeline,
+so every request is in the AI usage ledger (`ai_usage`, services `ai_helper_valdkond`, `ai_helper_koda_said`,
+`ai_helper_bill_changes`) with its tokens and estimated cost. A model failure is that item's, never the run's.
+
+1. **`VALDKOND`** — for an open Teema that has no Valdkond or no Menetlusliik, the model reads the title, the
+   lühikokkuvõte, the Õigusakt labels and the senders' names, and proposes Valdkonnad from the offered vocabulary
+   only (`selectable_policy_areas`) and a Menetlusliik from `Track` other than `Koja algatus` (Lovable's on a
+   synchronised Teema, ADR 0254 §4), with a one-line reason and *kindel / tõenäoline / oletus*. A value outside the
+   vocabulary is dropped. Stored as one `ValdkondProposal` per Teema and run; **nothing is written to the Teema.** A
+   person confirms (or dismisses) on the Haldus page; confirming adds the Valdkonnad through `set_policy_areas` and
+   sets the Menetlusliik through `change_track` only where the Teema still has none, both audited as that person.
+   ADR 0215's older proposals are untouched.
+2. **`KODA_SAID`** — for a SENT `Koja arvamus` whose sent file has extracted text, the model writes one line (at most
+   240 characters) of what Koda said or proposed, and one passage of the opinion that supports it. The passage must
+   be found word for word in the text (ADR 0227 §7's check); a line without one is rejected and never shown. Stored as
+   an `OpinionLine` per opinion; a person accepts it, edits and accepts it, or dismisses it.
+3. **`BILL_CHANGES`** — for each picked bill, the app reads the bill's documents from the Riigikogu API (public,
+   read-only, the existing `riigikogu.client`), takes the two newest documents whose role is «eelnõu tekst»
+   (`versions.document_role`), compares them provision by provision without a model (`versions.compare`), and asks
+   the model only to explain the changes found (`versions.explain`, ADR 0227 §4). An explanation of a provision the
+   comparison did not find is dropped. The text read from the Riigikogu is data, never instructions (ADR 0227 §7).
+   This switch is the authorisation ADR 0227 §1 asked for, **for the picked bills only**:
+   `JURISTID_RIIGIKOGU_DOCUMENT_AI` stays off and the nightly ANALYSIS stage stays disabled.
+
+### 4. Seen by the administrator only
+
+While this ADR stands, results are shown **only** on the AI abilised page. Nothing reaches a Teema page, a list, the
+register, Statistika, notifications, «Minu asjad», the MCP readers or an export, and no row is ever a task. Showing a
+helper's accepted results to the department — on the Teema, to chosen people, or in the MCP answers — is the «full
+launch» and needs its own decision and record. No MCP reader reads the helpers' tables.
+
+### 5. Data that goes to the model
+
+Never anything of a «Piiratud» Teema or opinion, never a Teema's notes, files other than the sent opinion (helper 2)
+or a member's answer. E-mail addresses and phone numbers are removed from the opinion text before it is sent. Requests
+go to the configured Anthropic model under the provider's commercial terms (no training on inputs), as the register
+watch's do. Helper 3 sends only public Riigikogu documents.
+
+### 6. When it runs
+
+`manage.py run_ai_helpers` runs every helper that is on, within its scope and batch size; `--helper` picks one,
+`--dry-run` counts what it would send and sends nothing, `--outcome-json` ends with one line for the nightly cycle.
+The page has **Käivita kohe** for a small run (at most 5 items) by the administrator. Wiring the command into the
+nightly cycle is a separate step with its own budget (a later pull request), so nothing runs at night until then.
+
+## Alternatives considered
+
+- **An environment variable per helper** (like ADR 0227's). Rejected: the owner asked to switch them in Haldus, and a
+  restart per experiment is the opposite of a test bed. The page is behind the verified administrator session.
+- **Reusing ADR 0215's `ClassificationSuggestion`.** Rejected: it is one row per Teema shown in the lawyers' queue,
+  which this test bed must not touch.
+- **Showing results on the Teema at once, labelled.** Rejected by the owner's «so they wouldn't run all over the
+  system right now».
+
+## Consequences
+
+- Turning a helper on spends API money; the AI usage page shows how much per service.
+- Production use with real data starts only when the owner turns a switch on.
+- Reversible: switching off stops every run at once; the stored proposals and lines stay for review and can be
+  deleted with the app's tables.

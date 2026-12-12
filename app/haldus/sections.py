@@ -477,6 +477,14 @@ GROUPS: tuple[Group, ...] = (
                 also=("haldus:ai_usage_csv",),
             ),
             Item(
+                "ai_abilised",
+                "AI abilised",
+                "haldus:ai_helpers",
+                may_open_system,
+                "Kolme AI abilise katsepink: lülitid, ulatus ja mida nad on ette valmistanud.",
+                also=("haldus:ai_helpers_save", "haldus:ai_helpers_run"),
+            ),
+            Item(
                 "mcp_paringud",
                 "MCP päringud",
                 "haldus:mcp_calls",
