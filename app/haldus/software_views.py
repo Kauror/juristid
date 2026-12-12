@@ -28,7 +28,7 @@ def software(request: HttpRequest) -> HttpResponse:
     _require(request, SECTION)
     found = reading.overview()
     switch = assess.setting()
-    latest = assess.latest_for(found.reading)
+    latest = assess.latest()
     return render(
         request,
         "haldus/software.html",
