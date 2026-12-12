@@ -61,19 +61,28 @@ class Command(BaseCommand):
             self.stdout.write("Küsimustikke ei ole: midagi ei küsitud.")
             self._outcome(options, "NONE", 0, 0)
             return
-        read = failed = 0
+        read = failed = inactive = 0
         for number, (host, survey_id) in enumerate(refs):
             if number:
                 time.sleep(max(options["pause"], 0))
             try:
                 counts = limesurvey.fetch(host, survey_id)
+            except limesurvey.SurveyNotActive as error:
+                # Asked and answered: the survey is not open. Not a failed read; the
+                # last good count (if any) stays and the stat says why it is old.
+                read += 1
+                inactive += 1
+                self._store(wanted[(host, survey_id)], survey_id, None, str(error))
+                continue
             except limesurvey.SurveyError as error:
                 failed += 1
                 self._store(wanted[(host, survey_id)], survey_id, None, str(error))
                 continue
             read += 1
             self._store(wanted[(host, survey_id)], survey_id, counts, "")
-        self.stdout.write(f"Loetud {read}, ebaõnnestus {failed}.")
+        self.stdout.write(
+            f"Loetud {read} (neist mitteaktiivseid {inactive}), ebaõnnestus {failed}."
+        )
         status = "OK" if not failed else ("FAILED" if not read else "PARTIAL")
         self._outcome(options, status, read, failed)
 
