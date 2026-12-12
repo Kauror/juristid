@@ -18,6 +18,7 @@ from app.haldus import (
     mcp_calls_views,
     onenote_holds,
     register_watch_views,
+    software_views,
     status_views,
     views,
 )
@@ -28,6 +29,8 @@ urlpatterns = [
     path("seaded/", views.settings_page, name="settings"),
     path("osakond/", views.osakond, name="osakond"),
     path("susteem/", views.susteem, name="susteem"),
+    # -- Tarkvara versioonid: components, versions, advisories (docs/adr/0256) --
+    path("tarkvara/", software_views.software, name="software"),
     path("lovable/", views.lovable, name="lovable"),
     # -- Ajaloolised kirjad: Postipoiss letters and their Teemad (docs/adr/0216) --
     path("ajaloolised-kirjad/", letters_views.letters, name="letters"),

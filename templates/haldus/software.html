@@ -1,0 +1,78 @@
+{% extends "haldus/base.html" %}
+{% block title %}Tarkvara versioonid · Haldus · {{ application_name }}{% endblock %}
+
+{% comment %}
+  docs/adr/0256: every component Juristid runs, the version running here, the version the
+  repository pins, the newest release and the advisories, from the daily update watch (ADR 0242)
+  that the host monitor hands over. Nothing on this page updates anything; a bump is a reviewed
+  pull request and an image changes only in a maintenance window.
+{% endcomment %}
+
+{% block haldus_content %}
+  <section class="panel" aria-labelledby="sw-title">
+    <h2 class="acctsection__title" id="sw-title">Tarkvara versioonid</h2>
+    <p class="regwatch__meta">Mis töötab, mis on uusim ja mida tuleks uuendada. Allikas: igapäevane uuenduste jälgija (GitHub) ja see server ise. Siit midagi ei uuendata: iga uuendus on eraldi üle vaadatud muudatus.</p>
+    {% if overview.problem %}
+      <p><span class="statechip statechip--problem">{{ overview.problem }}</span></p>
+    {% elif overview.reading %}
+      <p>
+        {% if overview.reading.security %}<span class="statechip statechip--problem">Turvateateid {{ overview.reading.security }}</span>{% endif %}
+        {% if overview.reading.updates %}<span class="statechip statechip--problem">Uuendusi saadaval {{ overview.reading.updates }}</span>{% else %}<span class="statechip statechip--ok">Kõik on uusimad</span>{% endif %}
+        <span class="regwatch__meta">Jälgija käivitus {{ overview.reading.watch_date|date:"j.n.Y" }}, üle antud {{ overview.reading.read_at|date:"j.n.Y H:i" }}.</span>
+      </p>
+      {% if overview.reading.problem %}<p class="regwatch__meta">{{ overview.reading.problem|capfirst }}.</p>{% endif %}
+    {% endif %}
+  </section>
+
+  {% if overview.advisories %}
+  <section class="panel" aria-labelledby="sw-adv">
+    <h3 class="acctsection__title" id="sw-adv">Turvateated</h3>
+    <div class="accttable"><table class="data-table">
+      <thead><tr><th scope="col">Pakett</th><th scope="col">Lukustatud</th><th scope="col">Teade</th><th scope="col">Parandatud versioonis</th></tr></thead>
+      <tbody>{% for a in overview.advisories %}<tr><td>{{ a.package }}</td><td>{{ a.version }}</td><td>{{ a.id }}</td><td>{{ a.fixed }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  {% endif %}
+
+  {% if overview.updates %}
+  <section class="panel" aria-labelledby="sw-upd">
+    <h3 class="acctsection__title" id="sw-upd">Saadaval uuendused</h3>
+    <p class="regwatch__meta">«Paik» on parandus samas versiooniliinis (näiteks Django 5.2.x), «väike» uus versioon sama peaversiooni sees, «suur» uus peaversioon.</p>
+    <div class="accttable"><table class="data-table">
+      <thead><tr><th scope="col">Komponent</th><th scope="col">Praegu</th><th scope="col">Uusim</th><th scope="col">Liik</th></tr></thead>
+      <tbody>{% for u in overview.updates %}<tr><td>{{ u.package }}</td><td>{{ u.current }}</td><td>{{ u.newest }}</td><td>{% if u.kind == "patch" %}paik{% elif u.kind == "minor" %}väike{% elif u.kind == "major" %}suur{% else %}{{ u.kind }}{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  {% endif %}
+
+  {% if overview.held %}
+  <section class="panel" aria-labelledby="sw-held">
+    <h3 class="acctsection__title" id="sw-held">Hoitud otsusega</h3>
+    <div class="accttable"><table class="data-table">
+      <thead><tr><th scope="col">Pakett</th><th scope="col">Praegu</th><th scope="col">Ilmunud</th><th scope="col">Miks mitte</th></tr></thead>
+      <tbody>{% for h in overview.held %}<tr><td>{{ h.package }}</td><td>{{ h.current }}</td><td>{{ h.newest }}</td><td>{{ h.reason }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  {% endif %}
+
+  <section class="panel" aria-labelledby="sw-all">
+    <h3 class="acctsection__title" id="sw-all">Kõik komponendid</h3>
+    <div class="accttable"><table class="data-table">
+      <thead><tr><th scope="col">Komponent</th><th scope="col">Liik</th><th scope="col">Töötab siin</th><th scope="col">Koodis</th><th scope="col">Uusim</th><th scope="col">Seis</th></tr></thead>
+      <tbody>{% for r in overview.rows %}
+        <tr>
+          <td>{{ r.name }}{% if r.note %}<br><span class="regwatch__meta">{{ r.note }}</span>{% endif %}</td>
+          <td>{{ r.kind_label }}</td>
+          <td>{{ r.running|default:"—" }}</td>
+          <td>{{ r.pinned|default:"—" }}{% if r.not_deployed %}<br><span class="regwatch__meta">koodis teine versioon, paigaldamata</span>{% endif %}</td>
+          <td>{{ r.newest|default:"—" }}</td>
+          <td>{% if r.status == "advisory" or r.status == "update" %}<span class="statechip statechip--problem">{{ r.status_label }}</span>{% elif r.status == "current" %}<span class="statechip statechip--ok">{{ r.status_label }}</span>{% else %}<span class="statechip">{{ r.status_label }}</span>{% endif %}</td>
+        </tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% if overview.errors %}
+      <h4 class="acctsection__title">Ei õnnestunud kontrollida</h4>
+      <ul>{% for e in overview.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+    {% endif %}
+  </section>
+{% endblock %}
