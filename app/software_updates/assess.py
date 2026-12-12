@@ -213,6 +213,6 @@ def switch(enabled: bool, actor: Any) -> None:
     found.save(update_fields=["enabled", "changed_at", "changed_by"])
 
 
-def latest_for(watch: WatchReading | None) -> Assessment | None:
-    """The newest assessment, and whether it judged the reading now shown."""
+def latest() -> Assessment | None:
+    """The newest assessment; the page says whether it judged the reading now shown."""
     return Assessment.objects.order_by("-created_at").first()
