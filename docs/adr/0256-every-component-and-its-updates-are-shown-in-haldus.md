@@ -33,3 +33,24 @@ remind me»). Builds on 0242 (the update watch) and its amendment of the same da
 
 Nothing is updated from the page. The latest Unraid and Docker versions are not looked up: Unraid's own update
 notice says that. The optional model assessment of whether an update is needed is a separate decision.
+
+## Amendment, 12.12.2026: an optional model assessment, off by default
+
+The owner: «the internal API Claude could actually analyze if we need changes or if we need those updates».
+
+* **One switch, off.** `AssessmentSetting` (migration `software_updates 0002`, one row created **off**), switched
+  on the same page by a verified technical administrator; the change and its actor are kept. «Küsi uus
+  hinnang» asks again for an unchanged reading.
+* **Where the model is asked.** Not from the page: the model's key lives only in `config/register-watch.env`.
+  The monitor's daily tier, with `MONITOR_AI_ENV_FILE` set to that file, runs
+  `docker exec --env-file … <web> python manage.py assess_software_updates` right after the hand-over. The
+  command does nothing while the switch is off, when nothing is waiting, or when the newest findings were
+  already assessed and no new assessment was asked for. So at most one request per change of the findings.
+* **What is sent.** Component names, versions, update kinds, advisory ids, the held lines with their reasons and
+  the project's standing rules (Django 5.2 LTS until 6.2; images only in a maintenance window; development
+  tools never reach production). No business data, no host detail, no secret. The request is recorded in the AI
+  usage ledger as service `software_assessment` (migration `ai_usage 0002`, choices only).
+* **What comes back** is one item per update and a «Kokkuvõte»: verdict (now / next release / can wait / do not),
+  why, what it would change, risk. It is stored with the reading it judged, shown on the page as Claude's
+  advice with its date and model, and one INFO `update_assessment` names what to take now and next. Nothing is
+  updated because of it. An unusable answer is kept as a failure and the next run tries again.
