@@ -300,7 +300,7 @@ def test_both_provider_links_are_saved_and_read_back_by_their_provider_name(page
     open_kaik_row(row)
 
     smaily = row.get_by_role("link", name="Smaily")
-    alchemer = row.get_by_role("link", name="Alchemer")
+    alchemer = row.get_by_role("link", name="Küsimustik")
     expect(smaily).to_have_attribute("href", SMAILY_URL)
     expect(alchemer).to_have_attribute("href", ALCHEMER_URL)
     expect(smaily).to_have_attribute("rel", "noopener noreferrer")

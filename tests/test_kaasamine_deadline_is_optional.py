@@ -308,7 +308,7 @@ def test_6_provider_links_and_counts_work_with_no_deadline(signed_in, specialist
 
     row = _row(signed_in, matter, engagement)
     assert "Smaily" in row
-    assert "Alchemer" in row
+    assert "Küsimustik" in row
 
     # And the count is given and corrected on the open round.
     correct_engagement(

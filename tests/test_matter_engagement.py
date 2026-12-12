@@ -1141,7 +1141,7 @@ def test_the_chronology_names_the_provider_and_never_the_address(signed_in, spec
     assert f'href="{SMAILY_URL}"' in body
     assert f'href="{ALCHEMER_URL}"' in body
     assert ">Smaily<" in body
-    assert ">Alchemer<" in body
+    assert ">Küsimustik<" in body
     assert 'rel="noopener noreferrer"' in body
     # The address is never printed as copy.
     assert ">" + SMAILY_URL not in body
@@ -1571,7 +1571,7 @@ def test_nothing_a_reader_is_shown_prints_the_credentials(signed_in, credentiale
     assert "SECRET-TWO" not in visible
     # The provider is named, and that is the whole label.
     assert "Smaily" in visible
-    assert "Alchemer" in visible
+    assert "Küsimustik" in visible
 
 
 def test_the_rendered_host_label_carries_no_credentials(credentialed_engagement):

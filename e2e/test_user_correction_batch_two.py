@@ -58,7 +58,7 @@ def test_a_kaasamine_edits_what_it_asked_and_its_links_read_as_names(page, base_
     expect(links).to_have_count(2)
     expect(links.nth(0)).to_have_attribute("href", "https://www.sendsmaily.net/kampaania")
     assert links.nth(0).evaluate("node => node.firstChild.textContent.trim()") == "Smaily"
-    assert links.nth(1).evaluate("node => node.firstChild.textContent.trim()") == "Alchemer"
+    assert links.nth(1).evaluate("node => node.firstChild.textContent.trim()") == "Küsimustik"
     # Nothing is drawn after a label.
     assert links.nth(0).evaluate("node => getComputedStyle(node, '::after').content") in (
         "none",

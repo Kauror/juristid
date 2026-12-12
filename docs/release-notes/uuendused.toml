@@ -7,102 +7,16 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
-# r128 (11.12): kasutajatesti 10.12 parandused, PR #865–#869.
+# LimeSurvey: «Küsimustiku link» ja vastuste arv (ADR 0246, migratsioon 0056). KAVANDATUD kuupäev: nihuta see enne
+# paigaldust tegelikule paigalduspäevale. Vastuste arv ilmub alles siis, kui server on LimeSurvey'ga ühendatud.
 [[day]]
-date = 2026-12-11
+date = 2026-12-12
 basis = "deployment"
 changes = [
-  # PR #873 (öine failide lugemine).
-  "Teemadele lisatud ja imporditud failid loetakse nüüd igal ööl läbi, nii et nende tekst on järgmisel hommikul otsingus ja ChatGPT-ühenduses leitav. Varem jäid pärast 9. detsembrit lisatud failid otsingust välja.",
-  # PR #875 (ChatGPT otsing terve küsimusega).
-  "ChatGPT leiab Juristidest varasemad koja seisukohad nüüd ka siis, kui küsimus on kirjutatud terve lausena («Mida koda arvas pakendiaktsiisi kohta?»). Kui ükski kirje ei sisalda kõiki küsimuse sõnu, otsitakse sisusõnade järgi ja ChatGPT-le öeldakse, et tulemused vastavad osale sõnadest.",
-  # Kasutajatesti 10.12 parandused, PR 2 (tähtajad).
-  "Minu asjades ütleb möödunud ülevaatamise kuupäev nüüd «2 p tagasi», mitte lihtsalt «2 p», mida võis lugeda kui «2 päeva jäänud».",
-  "Kui arvamus, mis vastas arvamuse tähtajale, võetakse tagasi või märgitakse ekslikuks, tuleb see tähtaeg vastutaja töönimekirja tagasi ülevaatamiseks (Minu asjad, Minu tähtajad, Teemad «Ülevaatamiseks», Osakond). Varem ütles seda ainult teema päis.",
-  "Minu tähtajad näitab nüüd iga arvamuse tähtaega ka siis, kui teemal on teise kuupäevaga järgmine tegevus. Ülemised loendurid arvestavad valitud liiki ja otsingut, nii et arv ja nimekiri klapivad.",
-  "«Nihuta kuupäeva» juba möödunud tegevusel pakub nüüd «Homme», «Nädala pärast» ja «Kuu pärast» tänasest päevast, nii et tegevus ei jää pärast nihutamist ikka üle tähtaja.",
-  "Suletud teema päis ei palu enam arvamuse tähtaega üle vaadata, ja isiklik meeldetuletus suletud teemal ei oota enam teavitustes.",
-  # Kasutajatesti 10.12 parandused, PR 1 (arvamuse olek).
-  "Hiljem kui tähtajal saadetud arvamuse juures on nüüd kirjas, mitu päeva hiljem see läks («· 9 p hiljem»). «Koja arvamus» vormis on «vastab tähtajale» linnuke vaikimisi sees.",
-  "Teema «Tegevustes» on arvamuse juures kirjas, kes selle registreeris. Tagasi võetud arvamus on kirjas «hiljem tagasi võetud» nii «Tegevustes», Minu asjade «Viimastes tegevustes», teema külgpaneelis kui ka otsingutulemustes.",
-  "Teema kustutamise leht ütleb, mitu lõpliku failiga arvamust on tagasi võetud või ekslikult registreeritud.",
-  "Teemade tabeli veerg «Viimati saadetud» näitab nüüd ka Lovable'i ja registri järgi saadetud arvamuse kuupäeva, mitte ainult Juristidesse dokumendina lisatud arvamust.",
-  # Kasutajatesti 10.12 parandused, PR 3 (testteemad ja arvud).
-  "Testteemade märge ütleb nüüd selgelt, et testteemad on Osakonna ja Arvamuste lehe arvudes sees, aga päris aruandlusse ja statistikasse ei lähe. Osakonna «Muudatustes» on testteema rida märgitud TEST ning Teemade «tabelis kuvatud» Excelis on testteemade jaoks veerg «Testandmed».",
-  "Osakonna «Tehtud» plokk ütleb, kui arvamuste arv on suurem kui all olev nimekiri (arvus on ka registriajaloo ja Lovable'i järgi saadetud arvamused), ja «Näita kõiki» loeb ridu, mitte sissekandeid. «Muudatused» ütleb, et seal loetakse inimeste tehtud muudatusi ja mitu Lovable'i sünkroonimise muudatust jäi välja.",
-  "Statistikas on «Tähtajaks esitatud» protsendi all näha, mitmest tähtajaga arvamusest see on arvutatud. «Uusi teemasid perioodil» on nüüd «Juristides loodud uusi teemasid perioodil», et seda ei loetaks Ülevaate «Sisse tulnud teemade» kõrval valesti. «Klassifitseerimata» juures on öeldud, et valdkond on kinnitamata ja kinnitada saab Liigitamise lehel. Graafikute Excelis on periood kirjas üks kord.",
-  "Saadetud arvamuste lehel on öeldud, et seal on Juristidesse dokumendina registreeritud arvamused ja miks Statistika arv on suurem.",
-  "Minu statistikas ei loeta suletud teema üleandmist enam «Uute teemade» hulka, ja lehe ülaosas on lahti seletatud, mida tähendavad «≥ 8» ja «—».",
-  # Kasutajatesti 10.12 parandused, PR 4 (Uus teema ja vormid).
-  "«Uus teema» vormi «Märkmed» jõuavad nüüd vastutajani: kui vastutaja on keegi teine, saab märkmest teema märge, mida näevad vastutaja ja kolleegid. Kui vastutaja oled sina, jääb see sinu isiklikuks märkmeks. Teema külgpaneelis on märkmete kast nüüd «Isiklikud märkmed · näed ainult sina».",
-  "Saabumise kuupäev ei saa olla tulevikus ja arvamuse tähtaeg ei saa olla rohkem kui viie aasta pärast. «Muuda teemat» hoiatab nüüd samuti, kui arvamuse tähtaeg on varasem kui saabumise kuupäev.",
-  "Pealkirjast eemaldatakse nähtamatud märgid, mis keeravad teksti tagurpidi. Väga pikk pealkiri on teema päises lühendatud nelja reani (terve pealkiri on näha hiirega peale minnes).",
-  "ELi teemade menetluse kulg on õiges järjekorras: «ELi menetlus» enne «Eesti seisukohta».",
-  "«Seo olemasoleva teemaga» ütleb, kui otsing leidis ka testteemasid, mida päris teemaga siduda ei saa.",
-  "Dokumendi üleslaadimise teade on «Dokument on salvestatud», ja kui teemal on juba sama nimega dokument, öeldakse seda.",
-  # Kasutajatesti 10.12 parandused, PR 5 (sõnad, järjestus, navigeerimine).
-  "Teemade järjestus pealkirja järgi on nüüd eesti tähestiku järgi ning suur- ja väiketähte eristamata: «Ä» ja «Ü» on tähestiku lõpus, väikse algustähega pealkiri on teiste sama tähega pealkirjade seas.",
-  "Ühe tähega otsingut ei tehta enam (see oli aeglane ja leidis peaaegu kõik); leht palub kirjutada vähemalt kaks tähemärki.",
-  "Lehe number 0 või väiksem avab esimese lehe, mitte viimase.",
-  "Rakenduse nimi on tööloendites ja Statistikas kirjas ühtemoodi («Juristides»). Osakonna «Eesolevas» on ühe tähtaja juures «1», mitte «kõik 1 tähtaega», ja ühe teema korral «Ava teema». Tööloendi filter «Tähtaeg ees» on nüüd «Tähtaeg tulemas». Teavituste lehel ei ole enam tühja «Vastutaja puudub» pealkirja.",
-  # Menetlusliik (KO 11.12, ADR 0254).
-  "«Uus teema» ja «Muuda teemat» küsivad jälle «Menetlusliiki» (riigisisene, ELi algatus, ELi õiguse ülevõtmine, strateegia või arengukava, Koja algatus, rakendamine või järelevalve, muu või määramata). Õigusakt «Koja ettepanek või pöördumine» teeb teemast endiselt Koja algatuse.",
-  # Märkmete selgitus (KO 11.12).
-  "«Uus teema» lehel ei ole «Märkmete» kasti all enam selgitavat teksti."
+  "Kaasamise vormil on «Alchemer link» asemel «Küsimustiku link»; sinna võib panna ka koja LimeSurvey küsimustiku aadressi.",
+  "Kui kaasamisel on LimeSurvey küsimustiku link, loeb Juristid igal ööl küsimustiku vastuste arvu ja näitab seda teema «Tegevustes» («Küsimustikus 12 vastust, seisuga …»). Vastuseid ega vastajaid Juristid ei loe, ainult arvu.",
 ]
 
-# Lehtede kiirus (KO 9.12; perf/minu-pages, perf/whole-register-scope, perf/search-index-plan). Andmebaasi muudatusi ei ole.
-# KAVANDATUD kuupäev 10.12: nihuta see enne paigaldust tegelikule paigalduspäevale.
-# feat/signed-container-contents (+ fix/a07-email-signature-resources, A-07): .asice/.bdoc avatakse, sisu failid dokumentideks ümbriku alla; olemasolevad 362
-# ümbrikku ja 82 .doc faili pannakse järjekorda (queue_newly_readable_files). Andmebaasi muudatusi ei ole. KAVANDATUD kuupäev: nihuta see enne paigaldust tegelikule päevale.
-[[day]]
-date = 2026-12-10
-basis = "deployment"
-changes = [
-  "Saadetud arvamuste loendis on viimane veerg nüüd «Fail» (link failile). Oleku valikus on ainult Saadetud, Koostamisel ja Kõik olekud.",
-  "Minu asjad, Minu statistika, Minu nädal, Osakond ja Statistika lehed avanevad kiiremini. Arvud on samad mis enne.",
-  "Otsing ja teemade nimekirja otsing on kiiremad: tavalise sõna (näiteks «kliima» või «tähtaeg») tulemused tulevad kolme sekundi asemel umbes kümnendikuga sellest ajast. Tulemused ja nende järjekord on samad mis enne.",
-  # Auditi 10.12 parandused, väljalase 1 (#837 #838 #839 #840 #842 #844 #847 #849 #850 #852 #853). Andmebaasi muudatusi ei ole.
-  "Statistika ümardab nüüd kõikjal ühtemoodi: 18,5 päeva on nii ülemises kastis kui ka tabelites 19 p ning 12,5% on 13%. ChatGPT ühendus annab samad arvud.",
-  "ChatGPT ühendus loendab siltide, valdkondade, saatjate ja adressaatide järgi õigesti: «ilma sildita X» ei loe enam teemat, millel on X ja lisaks mõni muu silt.",
-  "ChatGPT päringutes: kui rühmitad välja järgi, mille järgi oled ka filtreerinud, näed nüüd kirje kõiki selle välja väärtusi, mitte ainult filtrisse sobinud väärtust.",
-  "Piiratud teemad, märked ja failid jõuavad ChatGPT ühendusse märgisega «[Piiratud]», et lugeja teaks neid hoolikalt kasutada. Sisu ei peideta; märk ainult ütleb, et see on tundlik.",
-  "Teemade «Avatud» loend ütleb nüüd, mitu avatud rida on töös ja mitu on vanad arhiivikirjed; mõlemad on lingid. Osakonna lehe avatud teemade arv avab täpselt need teemad.",
-  "Minu asjade otsingukastid ütlevad nüüd, mida nad otsivad: üks otsib tegevustest, teine sinu aktiivsetest teemadest.",
-  "Kui teemal dokumente veel ei ole, on Dokumentide vahelehel üks «Lae üles» nupp ja tühja nimekirja filtririda ei näidata.",
-  "Statistika lehed mahuvad telefoni ekraanile: laiad tabelid kerivad oma kastis, leht ise ei kerki küljele.",
-  "Brauseri vahekaardil on nüüd lehe nimi ees ja «Õigusloome» lõpus; igal Statistika lehel on oma nimi.",
-  "Haldus → MCP päringud loeb küsijaid konto järgi: kaks sama nimega kolleegi on eraldi ridadel.",
-  "Digiallkirjastatud ümbrikud (.asice, .bdoc) avatakse: iga ümbriku sees olev fail on nüüd teemal oma dokumendina ümbriku all näha («Ümbriku sisu») ja otsing leiab selle teksti järgi. Ümbrik ise jääb alles nagu oli; ümbriku lehel on näha, kelle nimel allkiri on, kuid allkirja kehtivust Juristid ei kontrolli.",
-  "Vanad Wordi dokumendid (.doc) loetakse nüüd samuti sisse, nii et otsing leiab need teksti järgi.",
-  "E-kirja sisse kleebitud pilt, millel on oma nimi (näiteks kuvatõmmis), salvestatakse nüüd dokumendina nii Outlooki (.msg) kui ka .eml kirjadest ühtemoodi. Allkirjapildid jäävad nagu enne dokumentide hulgast välja, kuid kirja juures on nüüd kirjas, millised pildid need olid; need on originaalkirjas alles.",
-  # Auditi 10.12 parandused, väljalase 2 (#843 #851). Andmebaasi muudatusi ei ole.
-  "ChatGPT päringute logi vanad read ja aegunud sisselogimised puhastatakse nüüd igal ööl automaatselt. Haldus → MCP päringud lehe avamine ei kustuta enam midagi.",
-  "Haldus → MCP päringud mahub telefoni ekraanile: filtrid murduvad uuele reale ja kui päringuid ei ole, näed ühte selget teadet.",
-]
-
-# Dokumentide import 9.12 (Postipoiss, OneNote): imporditud kiri seotakse Lovable'i saatmisega; arhiivikirjade
-# pealkirjad Postipoisist. + fix/archive-letter-text: arhiivikirja tekst otsingusse, MCP ARCHIVE_LETTER; dokumentide
-# sisu lugemine käivitati 9.12 serveris (operatsioon, mitte kood) — kui see haru läheb välja hiljem, tõsta 3 viimast punkti uuele päevale. Andmebaasi muudatusi ei ole. KAVANDATUD kuupäev: nihuta see enne paigaldust tegelikule päevale.
-[[day]]
-date = 2026-12-09
-basis = "deployment"
-changes = [
-  "Kui teemal on Lovable'i järgi arvamus saadetud, aga dokumenti veel ei olnud, seotakse hiljem imporditud või lisatud kiri selle saatmisega: teemal on üks «Arvamus saadetud», mitte kaks eraldi sündmust. «+ Koja arvamus» vormis saab kirja ise sellise vastatud tähtajaga siduda.",
-  "Arvamuste «Arhiivikirjad» näitavad Postipoisist tulnud kirjade pealkirja, kuupäeva ja saajat (enne oli «Pealkirjata kiri»), ning kirja saab otsida ka Postipoisi kirja ID järgi.",
-  "Arvamuste arhiivist saab otsida ka kirja teksti järgi: näiteks «Rein Lang» leiab kirjad, mille pöördumises tema nimi on. Tekst on see, mille Postipoiss kirja juurde hoiab.",
-  "Teemade dokumentide (ka OneNote'ist imporditud failide ja e-kirjade) sisu loetakse sisse, nii et otsing leiab dokumendi ka selle teksti järgi, mitte ainult failinime järgi.",
-  "ChatGPT ühenduse üldotsing leiab nüüd ka arvamuste arhiivi kirjad koos nende tekstiga (neile, kes arhiivi näevad) ja dokumentide sisu.",
-  "E-kirja allkirjas olevad pildid (logod, bännerid, Wordi täitepildid) ei muutu enam teema eraldi dokumentideks. Varem lisandunud allkirjapildid on teemade dokumentidest eemaldatud; e-kiri ise on alles ja näitab neid nagu varem.",
-  # Arhiivikirja leht (KO 9.12, PR feat/archive-letter-detail). Kui see läheb välja hiljem kui 9.12, tõsta need kaks rida selle päeva kirjesse.
-  "Arhiivikirja lehel on nüüd kirja andmed eraldi ridadena: kuupäev, saaja, Postipoisi kirja ID, registreerimise kuupäev ja osakond. Kirja tekst on näha lehel (algus kohe, kogu tekst lahti klõpsates) ning «Soovitatud teemad» pakub teemasid, kuhu kiri võiks kuuluda; ühe klõpsuga saab kirja soovitatud teemaga siduda.",
-  "Sinine «Ava kiri» ja teised samasugused nupud ei muutu enam hiirega peale minnes tühjaks.",
-  # Mitte-õiguslike Postipoisi kirjade kustutamine (KO 9.12, PR feat/postipoiss-remove-nonlegal). Tõsta paigalduspäeva kirjesse, kui see on hiljem.
-  "Postipoisist on kustutatud 59 kirja, mis ei ole juristide töö: kinnituskirjad, liikmelisuse tõendid ja ATA kirjad, projekti- ja toetuslepingud, koostöö- ja sponsorluspakkumised, koja enda halduskirjad ning esindajate nimetamised. Ükski neist ei olnud teemaga seotud. Uued kinnituskirjad, liikmelisuse tõendid ja ATA kirjad Juristidesse enam ei tule.",
-]
-
-# r115 — ChatGPT ühenduse neli uut lugemistööriista (ADR 0247–0250): üldotsing, loendamine, Statistika arvud, Osakonna juhataja vaated.
-# Ainult lugemine; andmebaasi muudatusi ei ole. KAVANDATUD kuupäev: nihuta see enne paigaldust tegelikule paigalduspäevale.
 [[day]]
 date = 2026-12-08
 basis = "deployment"

@@ -534,7 +534,7 @@ def test_a_kaasamine_row_names_its_links_and_nothing_else(signed_in, specialist)
         re.sub(r'<span\s+class="visually-hidden">.*?</span>', "", text, flags=re.S).strip()
         for text in links
     ]
-    assert visible == ["Smaily", "Alchemer"]
+    assert visible == ["Smaily", "Küsimustik"]
 
 
 def test_an_overview_row_names_its_link_and_keeps_the_address_behind_it(signed_in, specialist):
