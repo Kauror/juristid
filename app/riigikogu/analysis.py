@@ -99,10 +99,13 @@ class MockModel:
 class AnthropicModel:
     """The production adapter, through the register watch's transport; refused while disabled."""
 
-    def __init__(self) -> None:
-        if not enabled():
+    def __init__(self, *, service: str = "riigikogu_documents", authorised: bool = False) -> None:
+        # ``authorised``: the AI helpers' «Mis eelnõus muutus» switch, for its picked bills
+        # only (ADR 0255 §3.3); the global switch stays what it is.
+        if not (enabled() or authorised):
             raise RuntimeError(DISABLED)
         self.name = str(getattr(settings, "RIIGIKOGU_DOCUMENT_AI_MODEL", "claude-opus-5-5"))
+        self.service = service
 
     def answer(
         self, *, system: str, prompt: str, schema: dict[str, Any]
@@ -113,7 +116,7 @@ class AnthropicModel:
 
         # Disabled in production (ADR 0227); when an owner turns it on, its requests
         # are in the ledger like the others'.
-        rec = recorder.Recorder("riigikogu_documents", self.name)
+        rec = recorder.Recorder(self.service, self.name)
         client = ai_call.make_client(ai_call.SWEEP_TIMEOUT, rec)
         rec.begin()
         try:
@@ -353,17 +356,19 @@ def run(
     context: str = "",
     model: Model | None = None,
     extra: dict[str, Any] | None = None,
+    authorised: bool = False,
 ) -> Analysis:
     """Analyse once, cache, validate, verify. Returns the row (DONE, REJECTED or FAILED).
 
     Refused (``RuntimeError``) while document AI is off, before any row is written —
     with a `MockModel` too, so nothing simulated is ever stored by a switched-off
-    installation."""
-    if not enabled():
+    installation. ``authorised`` is the AI helpers' bill switch (ADR 0255 §3.3): the
+    caller has checked it, for one picked bill."""
+    if not (enabled() or authorised):
         raise RuntimeError(DISABLED)
     mocked = isinstance(model, MockModel)
     if model is None:
-        model = AnthropicModel()  # raises while disabled
+        model = AnthropicModel(authorised=authorised)  # raises while disabled
     key = source_key(analysis_type, sources)
     try:
         with transaction.atomic():

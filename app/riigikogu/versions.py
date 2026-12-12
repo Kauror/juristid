@@ -105,7 +105,7 @@ def _formatting_only(one: str, other: str) -> bool:
     return strip.sub("", one) == strip.sub("", other)
 
 
-def explain(*, bill: Any, old: Any, new: Any, model: Any = None) -> Any:
+def explain(*, bill: Any, old: Any, new: Any, model: Any = None, authorised: bool = False) -> Any:
     """The deterministic comparison, with the model's explanations attached to it.
 
     The model is told which provisions changed and asked only to explain them; an
@@ -127,6 +127,7 @@ def explain(*, bill: Any, old: Any, new: Any, model: Any = None) -> Any:
             "changed in substance and why it may matter to businesses. Mark uncertainty.\n" + listed
         ),
         model=model,
+        authorised=authorised,
     )
     if row.status == "DONE" and "reliable" not in row.result:
         notes = {
