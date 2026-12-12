@@ -482,7 +482,11 @@ GROUPS: tuple[Group, ...] = (
                 "haldus:ai_helpers",
                 may_open_system,
                 "Kolme AI abilise katsepink: lülitid, ulatus ja mida nad on ette valmistanud.",
-                also=("haldus:ai_helpers_save", "haldus:ai_helpers_run"),
+                also=(
+                    "haldus:ai_helpers_save",
+                    "haldus:ai_helpers_run",
+                    "haldus:ai_helpers_valdkond_decide",
+                ),
             ),
             Item(
                 "mcp_paringud",

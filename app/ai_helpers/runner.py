@@ -65,6 +65,19 @@ def register(helper: str) -> Callable[[Runner], Runner]:
     return wrap
 
 
+#: ``helper → panel() -> dict``: what the Haldus page shows of its results (a ``template`` key
+#: names the partial).
+PANELS: dict[str, Callable[[], dict[str, Any]]] = {}
+
+
+def panel(helper: str) -> Callable[[Callable[[], dict[str, Any]]], Callable[[], dict[str, Any]]]:
+    def wrap(function: Callable[[], dict[str, Any]]) -> Callable[[], dict[str, Any]]:
+        PANELS[helper] = function
+        return function
+
+    return wrap
+
+
 def _load() -> None:
     """Import the helpers' modules so their runners are registered."""
     import importlib

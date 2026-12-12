@@ -46,6 +46,11 @@ urlpatterns = [
     path("ai-kasutus/csv/", ai_usage_views.ai_usage_csv, name="ai_usage_csv"),
     # -- AI abilised: the three helpers' test bed (docs/adr/0255) --
     path("ai-abilised/", ai_helpers_views.ai_helpers, name="ai_helpers"),
+    path(
+        "ai-abilised/valdkond/<uuid:pk>/",
+        ai_helpers_views.decide_valdkond,
+        name="ai_helpers_valdkond_decide",
+    ),
     path("ai-abilised/<str:helper>/", ai_helpers_views.save, name="ai_helpers_save"),
     path("ai-abilised/<str:helper>/kaivita/", ai_helpers_views.run_now, name="ai_helpers_run"),
     # -- MCP päringud: the AI clients' tool calls (docs/adr/0252) --

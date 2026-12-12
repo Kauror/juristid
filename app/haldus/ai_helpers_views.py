@@ -63,9 +63,6 @@ ABOUT: dict[str, dict[str, str]] = {
     },
 }
 
-#: Each helper's results, filled by its module: ``helper → callable() -> dict`` for the template.
-PANELS: dict[str, Any] = {}
-
 
 def _actor_user(request: HttpRequest) -> User:
     if admin_session.administrator_actor(request) is None:
@@ -79,7 +76,7 @@ def _actor_user(request: HttpRequest) -> User:
 def _card(helper: str, owners: list[User]) -> dict[str, Any]:
     switch = switches.switch_for(helper)
     saved = switch.pk is not None
-    panel = PANELS.get(helper)
+    panel = runner.PANELS.get(helper)
     return {
         "key": helper,
         "label": Helper(helper).label,
@@ -174,3 +171,29 @@ def run_now(request: HttpRequest, helper: str) -> HttpResponse:
     else:
         messages.error(request, f"«{Helper(helper).label}» ei käivitunud: {result.state}.")
     return _back(helper)
+
+
+@require_http_methods(["POST"])
+def decide_valdkond(request: HttpRequest, pk: Any) -> HttpResponse:
+    """«Kinnita» or «Jäta kõrvale» one Valdkond proposal (docs/adr/0255 §3.1)."""
+    from app.ai_helpers import valdkond
+    from app.ai_helpers.models import ValdkondProposal
+
+    _require(request, SECTION)
+    actor = _actor_user(request)
+    proposal = ValdkondProposal.objects.select_related("matter").filter(pk=pk).first()
+    if proposal is None:
+        raise Http404(NOT_HERE)
+    reference = proposal.matter.display_reference or "teema"
+    try:
+        if request.POST.get("otsus") == "kinnita":
+            valdkond.accept(proposal, actor=actor)
+            messages.success(request, f"{reference}: ettepanek kinnitati ja lisati teemale.")
+        elif request.POST.get("otsus") == "jata":
+            valdkond.dismiss(proposal, actor=actor)
+            messages.success(request, f"{reference}: ettepanek jäeti kõrvale.")
+        else:
+            raise DomainError("Tundmatu otsus.")
+    except DomainError as refusal:
+        messages.error(request, str(refusal))
+    return _back(Helper.VALDKOND)

@@ -5,7 +5,7 @@ from __future__ import annotations
 from django.conf import settings
 from django.db import models
 
-from app.ai_helpers.enums import Helper
+from app.ai_helpers.enums import Helper, ProposalStatus
 from app.core.models import BaseModel
 
 #: What one run may take at most, and what a new switch starts with.
@@ -89,3 +89,63 @@ class HelperSwitchChange(BaseModel):
 
     def __str__(self) -> str:
         return f"{self.switch_id} {self.created_at:%Y-%m-%d %H:%M}"
+
+
+class ValdkondProposal(BaseModel):
+    """Helper 1's proposal for one Teema: Valdkonnad and a Menetlusliik (docs/adr/0255 §3.1).
+
+    Nothing here is written to the Teema until a person confirms it on Haldus →
+    AI abilised. Keys rather than rows for the areas, so a retired area is
+    skipped at confirmation instead of failing it.
+    """
+
+    matter = models.ForeignKey(
+        "matters.Matter", on_delete=models.CASCADE, related_name="+", verbose_name="teema"
+    )
+    policy_area_keys = models.JSONField(default=list, blank=True, verbose_name="valdkonnad")
+    track = models.CharField(max_length=32, blank=True, verbose_name="menetlusliik")
+    #: h / m / l: kindel, tõenäoline, oletus.
+    confidence = models.CharField(max_length=1, verbose_name="kindlus")
+    reason = models.CharField(max_length=500, blank=True, verbose_name="põhjendus")
+    status = models.CharField(
+        max_length=16,
+        choices=ProposalStatus.choices,
+        default=ProposalStatus.PENDING,
+        db_index=True,
+        verbose_name="olek",
+    )
+    #: Why an answer failed its check (REJECTED), in the page's words.
+    rejected_why = models.CharField(max_length=300, blank=True, verbose_name="miks tagasi")
+    model = models.CharField(max_length=80, blank=True, verbose_name="mudel")
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="otsustaja",
+    )
+    decided_at = models.DateTimeField(null=True, blank=True, verbose_name="otsustatud")
+
+    class Meta:
+        verbose_name = "valdkonna ettepanek (AI)"
+        verbose_name_plural = "valdkonna ettepanekud (AI)"
+        ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(confidence__in=["h", "m", "l"]),
+                name="ai_helpers_valdkond_confidence",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=ProposalStatus.values),
+                name="ai_helpers_valdkond_status",
+            ),
+            models.UniqueConstraint(
+                fields=["matter"],
+                condition=models.Q(status="PENDING"),
+                name="ai_helpers_valdkond_one_pending",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.matter_id} {self.status}"

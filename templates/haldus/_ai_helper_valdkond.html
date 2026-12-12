@@ -1,0 +1,25 @@
+{% comment %}
+  Helper 1's proposals (docs/adr/0255 §3.1): one row per Teema, waiting for the administrator.
+  «Kinnita» adds the areas and sets the Menetlusliik where the Teema has none; nothing is written before.
+{% endcomment %}
+<p class="regwatch__meta">Ootab otsust {{ panel.counts.pending }} · kinnitatud {{ panel.counts.accepted }} · kõrvale jäetud {{ panel.counts.dismissed }} · kontrolli ei läbinud {{ panel.counts.rejected }}</p>
+{% if panel.rows %}
+<ul class="classify">
+  {% for row in panel.rows %}{% with p=row.proposal %}
+  <li class="classify__row">
+    <div class="classify__topic">
+      <a href="{% url 'matters:matter_detail' pk=p.matter.pk %}">{{ p.matter.display_reference }} {{ p.matter.title }}</a>
+      <span class="classify__meta">Valdkond: {{ row.areas|join:", "|default:"— (teemal juba olemas)" }} · Menetlusliik: {{ row.track|default:"— (teemal juba olemas või ebaselge)" }} · kindlus {{ row.confidence }}</span>
+      {% if p.reason %}<span class="classify__meta">{{ p.reason }}</span>{% endif %}
+    </div>
+    <form class="classify__form" method="post" action="{% url 'haldus:ai_helpers_valdkond_decide' pk=p.pk %}">
+      {% csrf_token %}
+      <button type="submit" name="otsus" value="kinnita" class="button button--primary button--tiny">Kinnita</button>
+      <button type="submit" name="otsus" value="jata" class="button button--quiet button--tiny">Jäta kõrvale</button>
+    </form>
+  </li>
+  {% endwith %}{% endfor %}
+</ul>
+{% else %}
+<p class="statpanel__empty">Ettepanekuid, mis ootaksid otsust, ei ole.</p>
+{% endif %}
