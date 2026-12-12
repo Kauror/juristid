@@ -577,5 +577,6 @@ def test_the_haldus_index_reads_reference_data_and_riigikogu_health_once_each(cl
 
 
 #: Measured 99 for a verified technical administrator (176 before PK-09 on the
-#: same world; the audit's 181). The rest is outside PK-09's files.
-HALDUS_INDEX_BUDGET = 99
+#: same world; the audit's 181). The rest is outside PK-09's files. 100 since
+#: ADR 0256: the «Tarkvara versioonid» line reads the newest hand-over once.
+HALDUS_INDEX_BUDGET = 100
