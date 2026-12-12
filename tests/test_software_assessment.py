@@ -191,3 +191,32 @@ def test_the_page_switches_requests_and_shows_the_advice(client, _gate):
     assess.run(client=FakeClient())
     page = client.get(reverse("haldus:software")).content.decode()
     assert "Uuenda kohe" in page and "turvaparandus" in page and "Lülita välja" in page
+
+
+@pytest.mark.django_db
+def test_the_assessment_migration_reverses_and_reapplies_over_readings_and_an_assessment():
+    """`software_updates/0002` over rows: readings stay; reversed, the switch and the
+    assessments go with their tables; applied again, the switch comes back off."""
+    from django.db import connection
+    from django.db.migrations.executor import MigrationExecutor
+
+    from app.software_updates.models import WatchReading
+
+    def migrate_to(name: str) -> None:
+        with connection.cursor() as cursor:
+            cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        executor = MigrationExecutor(connection)
+        executor.loader.build_graph()
+        executor.migrate([("software_updates", name)])
+
+    one = _reading()
+    Assessment.objects.create(reading=one, fingerprint="ab12", succeeded=True)
+    AssessmentSetting.objects.update_or_create(pk=1, defaults={"enabled": True})
+    try:
+        migrate_to("0001_initial")
+        migrate_to("0002_assessment_switch_off")
+    finally:
+        migrate_to("0002_assessment_switch_off")
+    assert WatchReading.objects.filter(pk=one.pk).exists()
+    assert not Assessment.objects.exists()
+    assert AssessmentSetting.objects.get(pk=1).enabled is False

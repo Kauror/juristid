@@ -2001,6 +2001,12 @@ CLASSIFIED_ELSEWHERE: dict[str, str] = {
     # switch change logged; neither writes a Teema (tests/test_ai_helpers_switches.py).
     "haldus:ai_helpers_save": "I: one AI helper's switch and scope, may_open_system, logged",
     "haldus:ai_helpers_run": "I: runs one switched-on helper now (≤5), may_open_system",
+    # I — Tarkvara versioonid (docs/adr/0256): the assessment's one switch and a request
+    # for a fresh assessment, which the host runs; behind `may_open_system` and a
+    # verified administrator actor (404 for everybody else); neither writes a Teema
+    # (tests/test_software_assessment.py).
+    "haldus:software_assessment": "I: the software assessment's switch, may_open_system",
+    "haldus:software_assessment_request": "I: records an assessment request for the host",
     "haldus:ai_helpers_survey_match_decide": (
         "I: confirms one AI survey match: fills a Kaasamine's «Küsimustiku link» through"
         "update_engagement, audited as the person, never over a set link; may_open_system"
