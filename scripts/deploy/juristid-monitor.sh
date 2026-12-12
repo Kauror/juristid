@@ -762,43 +762,87 @@ check_newest_set() {
 #: The update watch (docs/adr/0242) is a scheduled GitHub workflow; its verdict
 #: is the title of the one open issue labelled `update-watch`:
 #: «Update watch: N security, M updates (YYYY-MM-DD)». The host only reads that
-#: public title (a GET to api.github.com; nothing about the host is sent). Prints
-#: «N M YYYY-MM-DD», or nothing when it cannot be read.
-UPDATE_WATCH_STALE_DAYS=8
+#: public issue (a GET to api.github.com; nothing about the host is sent).
+#: Daily since 12.12.2026, so 3 days without a run is already a stopped watch.
+UPDATE_WATCH_STALE_DAYS=3
+UPDATE_WATCH_BODY=""
+
+#: Fetch the open issue once into a temporary file (`UPDATE_WATCH_BODY`); empty
+#: when GitHub did not answer 200. Call it directly, not in `$(…)`.
+update_watch_fetch() {
+  local code
+  UPDATE_WATCH_BODY="$(mktemp)"
+  code="$(curl -s -o "$UPDATE_WATCH_BODY" -w '%{http_code}' --max-time 20 -H 'Accept: application/vnd.github+json' "$MONITOR_UPDATE_WATCH_URL" 2>/dev/null || printf '000')"
+  [ "$code" = 200 ] || : > "$UPDATE_WATCH_BODY"
+}
+
+update_watch_done() {
+  [ -z "$UPDATE_WATCH_BODY" ] || rm -f -- "$UPDATE_WATCH_BODY"
+  UPDATE_WATCH_BODY=""
+}
+
+#: «N M YYYY-MM-DD», or nothing when the issue cannot be read.
 update_watch_reading() {
-  local body code title
-  body="$(mktemp)"
-  code="$(curl -s -o "$body" -w '%{http_code}' --max-time 20 -H 'Accept: application/vnd.github+json' "$MONITOR_UPDATE_WATCH_URL" 2>/dev/null || printf '000')"
-  if [ "$code" = 200 ]; then
-    # The issue's own title is the first "title" in the list (a milestone's
-    # comes later); the shape check below refuses anything else.
-    title="$(grep -m 1 -oE '"title": *"[^"]*"' "$body" | sed -E 's/^"title": *"(.*)"$/\1/' || true)"
-  fi
-  rm -f -- "$body"
+  local title
+  # The issue's own title is the first "title" in the list (a milestone's
+  # comes later); the shape check below refuses anything else.
+  title="$(grep -m 1 -oE '"title": *"[^"]*"' "$UPDATE_WATCH_BODY" 2>/dev/null | sed -E 's/^"title": *"(.*)"$/\1/' || true)"
   printf '%s' "${title:-}" | sed -nE 's/^Update watch: ([0-9]+) security, ([0-9]+) updates? \(([0-9]{4}-[0-9]{2}-[0-9]{2})\)$/\1 \2 \3/p'
 }
 
+#: The findings' fingerprint and their one-line summary (names and versions,
+#: written by tools/update_watch.py inside HTML comments of the body); empty
+#: when the issue predates them.
+update_watch_fingerprint() {
+  grep -m 1 -oE 'update-watch-fingerprint: [0-9a-f]*' "$UPDATE_WATCH_BODY" 2>/dev/null | sed -E 's/^update-watch-fingerprint: //' || true
+}
+
+update_watch_summary() {
+  grep -m 1 -oE 'update-watch-summary: ([^-]|-[^-]|--[^>])* -->' "$UPDATE_WATCH_BODY" 2>/dev/null \
+    | sed -E 's/^update-watch-summary: (.*) -->$/\1/' | tr -cd '\040-\176' | cut -c 1-600 || true
+}
+
 #: Daily: an advisory, a stale watch or an unreadable one is a WARN, once per
-#: transition like every other check. Plain updates are not a failure; they are
-#: in the weekly digest.
+#: transition like every other check. Plain updates are not a failure, but
+#: since 12.12.2026 a change in them is news: one INFO `update_watch_new` names
+#: what is newly available, once per change of the findings (the owner had
+#: heard nothing: the counts alone sat in one clause of the weekly digest).
 check_updates() {
   [ -n "$MONITOR_UPDATE_WATCH_URL" ] || return 0
   local reading security updates day now age
+  update_watch_fetch
   reading="$(update_watch_reading)"
   if [ -z "$reading" ]; then
+    update_watch_done
     report updates WARN "the update watch could not be read (no open update-watch issue, GitHub unreachable, or an unexpected title)."
     return 0
   fi
   read -r security updates day <<<"$reading"
   now="${JURISTID_MONITOR_NOW:-$(date -u +%s)}"
   age=$(( (now - $(date -u -d "$day" +%s)) / 86400 ))
+  announce_updates "$security" "$updates" "$day"
+  update_watch_done
   if [ "$security" -gt 0 ]; then
     report updates WARN "the update watch of $day lists $security security advisories and $updates updates. GitHub issue «update-watch»; docs/adr/0242."
   elif [ "$age" -gt "$UPDATE_WATCH_STALE_DAYS" ]; then
-    report updates WARN "the update watch last ran $day (${age} days ago); its weekly workflow has stopped. GitHub Actions → Update watch."
+    report updates WARN "the update watch last ran $day (${age} days ago); its daily workflow has stopped. GitHub Actions → Update watch."
   else
     report updates ok "update watch $day: no advisory, $updates updates available."
   fi
+}
+
+#: Once per change of the findings: what is available now, by name.
+announce_updates() {
+  local security="$1" updates="$2" day="$3" fingerprint seen state summary
+  fingerprint="$(update_watch_fingerprint)"
+  state="$STATE_DIR/update-watch-announced"
+  seen="$(cat "$state" 2>/dev/null || true)"
+  [ "$fingerprint" != "$seen" ] || return 0
+  if [ -n "$fingerprint" ] && [ $((security + updates)) -gt 0 ]; then
+    summary="$(update_watch_summary)"
+    inform update_watch_new "the update watch of $day: $security security, $updates updates: ${summary:-see the issue}. GitHub issue «update-watch». Nothing is updated by itself."
+  fi
+  [ "$DRY_RUN" = 1 ] || printf '%s\n' "$fingerprint" > "$state"
 }
 
 #: The week's nights in one phrase: how many completed clean, and the others by
@@ -858,7 +902,7 @@ host_versions() {
 
 #: The weekly report: one INFO message, counts and ages only (docs/alerts.md).
 digest() {
-  local sets evidence pool newest taken newest_age="none" nights updates reading security count day
+  local sets evidence pool newest taken newest_age="none" nights updates reading security count day summary
   sets="$(find "$MONITOR_BACKUP_ROOT/sets" -maxdepth 1 -mindepth 1 -type d -name '[0-9]*Z' 2>/dev/null | wc -l | tr -d ' ')"
   newest="$(find "$MONITOR_BACKUP_ROOT/sets" -maxdepth 1 -mindepth 1 -type d -name '[0-9]*Z' 2>/dev/null | sort | tail -n 1 || true)"
   # The set's name is the UTC time it was taken (20261203T053615Z).
@@ -872,13 +916,18 @@ digest() {
   nights="$(nightly_week)"
   updates="not configured"
   if [ -n "$MONITOR_UPDATE_WATCH_URL" ]; then
+    update_watch_fetch
     reading="$(update_watch_reading)"
     if [ -n "$reading" ]; then
       read -r security count day <<<"$reading"
       updates="$security security, $count available ($day)"
+      # The reminder: what is still waiting, by name, every week.
+      summary="$(update_watch_summary)"
+      [ -z "$summary" ] || [ "$((security + count))" = 0 ] || updates="$updates: $summary"
     else
       updates="unreadable"
     fi
+    update_watch_done
   fi
   inform digest "weekly: ${nights:+$nights; }newest backup set $newest_age, $sets backup sets, backup root $pool, evidence $evidence, free $(free_gib_at "$MONITOR_DATA_ROOT") GiB; still failing: $(open_warnings); updates: $updates; host $(host_versions)."
 }

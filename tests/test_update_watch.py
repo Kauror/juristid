@@ -28,9 +28,11 @@ DIGEST_B = "sha256:" + "b" * 64
 @pytest.mark.parametrize(
     ("current", "newest", "kind"),
     [
-        ("5.2.19", "5.2.20", "minor"),
+        ("5.2.19", "5.2.20", "patch"),
         ("5.2.19", "6.1.4", "major"),
-        ("0.3.7", "0.3.8", "minor"),
+        ("0.3.7", "0.3.8", "patch"),
+        ("0.3.7", "0.4.0", "minor"),
+        ("2.0", "2.1", "minor"),
         ("2.0", "2.0", None),
         ("2.1", "2.0", None),
         ("1.0", "1.1rc1", None),  # a pre-release is not an update
@@ -149,7 +151,7 @@ def _collect(root: Path, registry: uw.Registry | None = None) -> uw.Findings:
     return uw.collect(
         root,
         [root / "audit-runtime.json", root / "audit-dev.json"],
-        newest_of=newest.get,
+        pypi_releases_of=lambda name: [newest[name]],
         registry=registry
         or FakeRegistry(
             {"postgres:18": DIGEST_B}, {"cloudflare/cloudflared:2026.11.1": ["2026.12.0"]}
@@ -226,7 +228,7 @@ def _collect_vendored(root: Path, releases_of: object) -> uw.Findings:
     return uw.collect(
         root,
         [],  # no advisory: the exit code below is the lookup's alone
-        newest_of={}.get,
+        pypi_releases_of=lambda _name: [],
         registry=FakeRegistry({}, {}),
         releases_of=releases_of,  # type: ignore[arg-type]
     )
@@ -242,11 +244,11 @@ def test_a_newer_supported_release_is_listed_as_an_update(tmp_path: Path) -> Non
             "path": "static/vendor/htmx.min.js",
             "current": "2.0.4",
             "newest": "2.0.11",
-            "kind": "minor",
+            "kind": "patch",
         }
     ]
     assert findings.errors == []
-    assert "| htmx (static/vendor/htmx.min.js) | 2.0.4 | 2.0.11 | minor |" in uw.render(
+    assert "| htmx (static/vendor/htmx.min.js) | 2.0.4 | 2.0.11 | patch |" in uw.render(
         findings, TODAY
     )
 
@@ -254,7 +256,7 @@ def test_a_newer_supported_release_is_listed_as_an_update(tmp_path: Path) -> Non
 def test_a_new_major_is_listed_beside_the_same_line_update(tmp_path: Path) -> None:
     findings = _collect_vendored(_vendored_world(tmp_path), lambda _: ["2.0.11", "3.0.0"])
     assert [(v["newest"], v["kind"]) for v in findings.vendored] == [
-        ("2.0.11", "minor"),
+        ("2.0.11", "patch"),
         ("3.0.0", "major"),
     ]
 
@@ -338,10 +340,10 @@ def _workflow() -> dict:
     return yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
 
 
-def test_it_runs_weekly_and_on_demand_only() -> None:
+def test_it_runs_daily_and_on_demand_only() -> None:
     on = _workflow().get(True) or _workflow().get("on")
     assert set(on) == {"schedule", "workflow_dispatch"}
-    assert on["schedule"] == [{"cron": "30 2 * * 1"}]
+    assert on["schedule"] == [{"cron": "30 2 * * *"}]
 
 
 def test_it_may_read_the_code_and_write_issues_only() -> None:
@@ -358,3 +360,111 @@ def test_it_never_changes_the_repository() -> None:
     run = "\n".join(step.get("run", "") for step in job["steps"])
     assert re.search(r"tools/update_watch\.py", run)
     assert "pip-audit==2.9.0" in job["env"]["PIP_AUDIT"]
+
+
+# -- the release line, decisions, and what the others read (12.12.2026) --------
+
+
+def test_a_fix_in_the_locked_line_is_not_hidden_by_a_newer_major() -> None:
+    # 7.12.2026: the watch compared 5.2.19 with PyPI's newest (6.1.4) only, and the
+    # 5.2.20 security release never appeared.
+    releases = ["5.2.18", "5.2.19", "5.2.20", "6.0.3", "6.1.4", "6.2a1"]
+    assert uw.candidates("5.2.19", releases) == ["5.2.20", "6.1.4"]
+    assert uw.candidates("6.1.4", releases) == []
+    assert uw.candidates("1.4.2", ["1.4.3", "1.5.0", "1.5.2"]) == ["1.4.3", "1.5.2"]
+
+
+def _with_policy(root: Path) -> Path:
+    (root / "tools").mkdir(exist_ok=True)
+    (root / "tools" / "update_policy.toml").write_text(
+        '[[hold]]\npackage = "Django"\nstay_on = "5.2"\nnext = "6.2"\nreason = "LTS only"\n',
+        encoding="utf-8",
+    )
+    return root
+
+
+def _collect_releases(root: Path, releases: dict[str, list[str]]) -> uw.Findings:
+    return uw.collect(
+        root,
+        [],
+        pypi_releases_of=lambda name: releases.get(name, []),
+        registry=FakeRegistry({}, {}),
+    )
+
+
+def test_a_held_major_is_named_not_counted(tmp_path: Path) -> None:
+    root = _with_policy(_world(tmp_path))
+    findings = _collect_releases(root, {"django": ["5.2.19", "5.2.20", "6.1.4"]})
+    assert findings.packages == [
+        {"package": "django", "current": "5.2.19", "newest": "5.2.20", "kind": "patch"}
+    ]
+    assert findings.held == [
+        {"package": "django", "current": "5.2.19", "newest": "6.1.4", "reason": "LTS only"}
+    ]
+    assert findings.title(TODAY) == "Update watch: 0 security, 1 update (2026-12-07)"
+    assert "## Held by decision" in uw.render(findings, TODAY)
+    # The next LTS counts again.
+    later = _collect_releases(root, {"django": ["5.2.19", "6.2.1"]})
+    assert [p["newest"] for p in later.packages] == ["6.2.1"] and later.held == []
+
+
+def test_the_shipped_policy_holds_django_on_its_lts() -> None:
+    hold = uw.update_holds(ROOT)["django"]
+    assert hold.holds("6.1.4") and hold.holds("6.0.1")
+    assert not hold.holds("5.2.20") and not hold.holds("6.2.0")
+
+
+def test_the_inventory_lists_everything_looked_at(tmp_path: Path) -> None:
+    findings = _collect(_world(tmp_path))
+    by_name = {(e["kind"], e["name"]): e for e in findings.inventory}
+    assert by_name[("python", "django")]["status"] == "advisory"
+    assert by_name[("python", "nh3")] == {
+        "kind": "python",
+        "name": "nh3",
+        "current": "0.3.8",
+        "newest": "",
+        "status": "current",
+    }
+    assert by_name[("python", "pytest")]["status"] == "update"
+    assert by_name[("image", "postgres:18")]["status"] == "update"
+    assert by_name[("image", "python:3.13-slim-trixie")]["status"] == "current"
+    assert ("python", "asgiref") not in by_name  # transitive
+
+
+def test_the_issue_carries_a_summary_line_and_the_data(tmp_path: Path) -> None:
+    findings = _collect(_world(tmp_path))
+    report = uw.render(findings, TODAY)
+    (summary,) = uw.SUMMARY_RE.findall(report)
+    assert summary.startswith("SECURITY django 5.2.19 PYSEC-1; django 5.2.19->6.1.4")
+    assert "image postgres:18 rebuilt" in summary
+    (data,) = uw.DATA_RE.findall(report)
+    assert ">" not in data  # escaped: it cannot end the comment
+    document = json.loads(data)
+    assert document["date"] == "2026-12-07"
+    assert document["fingerprint"] == findings.fingerprint()
+    assert {e["name"] for e in document["inventory"]} >= {"django", "postgres:18"}
+    assert uw.Findings().summary() == "nothing to update"
+
+
+def test_a_long_summary_is_cut_and_stays_one_safe_line() -> None:
+    findings = uw.Findings()
+    findings.packages = [
+        {"package": f"p{n}-->x", "current": "1.0", "newest": "1.1", "kind": "minor"}
+        for n in range(100)
+    ]
+    line = findings.summary()
+    assert len(line) <= uw.SUMMARY_LIMIT and line.endswith("...")
+    assert "-->" not in line and "\n" not in line
+
+
+def test_pypi_releases_skip_fully_yanked_ones(monkeypatch: pytest.MonkeyPatch) -> None:
+    document = {
+        "releases": {
+            "1.0": [{"yanked": False}],
+            "1.1": [{"yanked": True}],
+            "1.2": [],
+            "1.3": [{"yanked": True}, {"yanked": False}],
+        }
+    }
+    monkeypatch.setattr(uw, "_open", lambda _request: io.BytesIO(json.dumps(document).encode()))
+    assert uw.pypi_releases("x") == ["1.0", "1.3"]

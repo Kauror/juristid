@@ -1,26 +1,28 @@
 name: Update watch
 
-# Once a week, which updates exist for what Juristid runs and which advisories
+# Every day, which updates exist for what Juristid runs and which advisories
 # name it (docs/adr/0242): the locked Python packages against PyPI and pip-audit,
 # every digest-pinned image against its registry, and the vendored browser files
 # in tools/vendored.toml (htmx) against npm. It only reports: the result
 # is the run's summary and the one open issue labelled `update-watch`, whose
-# title the host monitor reads. Nothing is bumped, no pull request is opened,
-# nothing is deployed. Dependabot (`.github/dependabot.yml`) still proposes the
-# uv and Actions bumps; this is the one place that also sees the images and
-# says it all in one line.
+# title, one-line summary and data the host monitor and Haldus → Uuendused read.
+# Nothing is bumped, no pull request is opened, nothing is deployed. Dependabot
+# (`.github/dependabot.yml`) still proposes the uv and Actions bumps; this is the
+# one place that also sees the images and says it all in one line.
 #
 # A known advisory makes the run red, so GitHub mails the failure at once. So
 # does a check that could not run (an upstream that did not answer, a vendored
 # file that no longer matches its recorded hash): «Could not check» is not
 # «nothing new».
 #
-# Monday 02:30 UTC: before the host monitor's weekly digest (Monday 05:00
-# Tallinn) reads the issue, and before the weekly full CI run (03:00 UTC).
+# Daily 02:30 UTC since 12.12.2026 (was Monday only): GitHub started the
+# Monday run of 7.12 at 11:50 UTC, after the monitor's Monday digest had read
+# the week-old issue. A comment is added only when the findings change, so a
+# daily run is no louder than a weekly one.
 
 on:
   schedule:
-    - cron: "30 2 * * 1"
+    - cron: "30 2 * * *"
   workflow_dispatch:
 
 permissions:

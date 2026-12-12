@@ -30,12 +30,13 @@ URL = (
 )
 
 
-def _issue_list(title: str) -> str:
+def _issue_list(title: str, body: str = "") -> str:
     return json.dumps(
         [
             {
                 "number": 7,
                 "title": title,
+                "body": body,
                 "user": {"login": "github-actions[bot]"},
                 "milestone": None,
             }
@@ -52,10 +53,12 @@ def watched(world: dict) -> dict:  # noqa: F811
     return world
 
 
-def _daily(mon: dict, title: str | None, code: str = "200") -> subprocess.CompletedProcess[str]:
+def _daily(
+    mon: dict, title: str | None, code: str = "200", body: str = ""
+) -> subprocess.CompletedProcess[str]:
     overrides = {"JURISTID_MONITOR_NOW": str(int(NOW.timestamp())), "STUB_HTTP_CODE": code}
     if title is not None:
-        overrides["STUB_CURL_BODY"] = _issue_list(title)
+        overrides["STUB_CURL_BODY"] = _issue_list(title, body)
     return _run(mon, "--tier", "daily", **overrides)
 
 
@@ -130,14 +133,16 @@ def test_the_weekly_digest_says_the_week_in_one_message(watched: dict, tmp_path:
         "--tier",
         "weekly",
         JURISTID_MONITOR_NOW=str(int(NOW.timestamp())),
-        STUB_CURL_BODY=_issue_list("Update watch: 0 security, 4 updates (2026-12-07)"),
+        STUB_CURL_BODY=_issue_list(
+            "Update watch: 0 security, 4 updates (2026-12-07)", _body("ab12", SUMMARY)
+        ),
     )
     assert result.returncode == 0, result.stderr
     (digest,) = [line for line in _sent(watched) if " INFO digest | " in line]
     assert "nights 5/7 clean, 12-05 problem, 12-03 never started" in digest
     assert "newest backup set 1h old, 1 backup sets" in digest
     assert "still failing: errors WARN, verify_newest WARN;" in digest  # a fake set fails level 2
-    assert "updates: 0 security, 4 available (2026-12-07)" in digest
+    assert "updates: 0 security, 4 available (2026-12-07): django 5.2.19->5.2.20;" in digest
     assert "host Unraid ?, Docker ?" in digest
 
 
@@ -148,3 +153,57 @@ def test_the_digest_says_when_the_watch_is_not_configured(world: dict) -> None: 
     (digest,) = [line for line in _sent(world) if " INFO digest | " in line]
     assert "updates: not configured" in digest
     assert "still failing: verify_newest WARN;" in digest  # the weekly check just before it
+
+
+# -- what is new, by name (12.12.2026) -----------------------------------------
+
+SUMMARY = "django 5.2.19->5.2.20; pypdf 7.2.0->7.3.1; image postgres:18 rebuilt"
+
+
+def _body(fingerprint: str, summary: str) -> str:
+    return (
+        "# Update watch\n\n| django | 5.2.19 | 5.2.20 | patch |\n\n"
+        f"<!-- update-watch-fingerprint: {fingerprint} -->\n"
+        f"<!-- update-watch-summary: {summary} -->\n"
+        '<!-- update-watch-data: {"date":"2026-12-07"} -->\n'
+    )
+
+
+def _news(mon: dict) -> list[str]:
+    return [line for line in _sent(mon) if " INFO update_watch_new | " in line]
+
+
+def test_new_findings_are_named_once_per_change(watched: dict) -> None:
+    title = "Update watch: 0 security, 3 updates (2026-12-07)"
+    _daily(watched, title, body=_body("ab12", SUMMARY))
+    _daily(watched, title, body=_body("ab12", SUMMARY))
+    (first,) = _news(watched)
+    assert first.startswith("normal | INFO update_watch_new | ")
+    assert "0 security, 3 updates: " + SUMMARY in first
+    assert "Nothing is updated by itself." in first
+    _daily(watched, title, body=_body("cd34", "pypdf 7.2.0->7.3.1"))
+    assert len(_news(watched)) == 2
+    assert not _updates(watched)  # plain updates are still not a warning
+
+
+def test_nothing_to_update_is_not_news(watched: dict) -> None:
+    _daily(watched, "Update watch: 0 security, 0 updates (2026-12-07)", body=_body("", ""))
+    assert not _news(watched)
+
+
+def test_an_issue_without_a_summary_still_announces_its_counts(watched: dict) -> None:
+    body = "<!-- update-watch-fingerprint: ab12 -->"
+    _daily(watched, "Update watch: 1 security, 2 updates (2026-12-07)", body=body)
+    (line,) = _news(watched)
+    assert "1 security, 2 updates: see the issue" in line
+
+
+def test_a_dry_run_announces_without_remembering(watched: dict) -> None:
+    title = "Update watch: 0 security, 3 updates (2026-12-07)"
+    overrides = {
+        "JURISTID_MONITOR_NOW": str(int(NOW.timestamp())),
+        "STUB_CURL_BODY": _issue_list(title, _body("ab12", SUMMARY)),
+    }
+    result = _run(watched, "--tier", "daily", "--dry-run", **overrides)
+    assert "DRY-RUN notify [INFO] update_watch_new" in result.stdout
+    assert not (watched["state"] / "update-watch-announced").exists()

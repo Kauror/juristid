@@ -1,0 +1,12 @@
+# Lines the project has decided to stay on (docs/adr/0242, amendment 12.12.2026).
+# `tools/update_watch.py` lists a release above `stay_on` and below `next` as
+# held, with the reason, and does not count it as an update. A release in the
+# `stay_on` line itself (a security fix) and `next` or later still count.
+# Changing a line here is a reviewed decision like any other.
+
+[[hold]]
+package = "django"
+stay_on = "5.2"
+next = "6.2"
+reason = "stay on the 5.2 LTS until the 6.2 LTS (owner, 5.12.2026); 6.0 and 6.1 are not LTS"
+
