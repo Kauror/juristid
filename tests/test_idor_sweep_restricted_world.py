@@ -135,6 +135,7 @@ NOT_MATTER_DATA = {
     # A helper's proposal names its Teema; the page lists only sendable (never
     # «Piiratud») Teemad and is the technical administrator's alone (ADR 0255 §4).
     "haldus:ai_helpers_valdkond_decide": "AI helper proposal",
+    "haldus:ai_helpers_survey_match_decide": "AI helper proposal",
     "haldus:ai_helpers_koda_said_decide": "AI helper proposal",
     # A new-topic candidate: a draft in a public register that is no Teema yet;
     # a Teema it names is shown only through `visible_to` (ADR 0218).

@@ -238,3 +238,24 @@ def test_the_switch_starts_off_and_the_runner_finds_the_helper():
     assert switches.switch_for(Helper.SURVEY_MATCH).enabled is False
     runner._load()
     assert Helper.SURVEY_MATCH in runner.RUNNERS and Helper.SURVEY_MATCH in runner.PANELS
+
+
+def test_the_survey_switch_migration_reverses_and_reapplies_over_switched_on_helpers():
+    """`ai_helpers/0006` over rows: reversed, it takes only its own switch (with its log);
+    applied again, that switch comes back off and the others are untouched."""
+    from tests.test_ai_helpers_switches import _migrate_switches_to
+
+    other = switches.update(
+        Helper.VALDKOND, enabled=True, matters=[], owners=[], batch_size=9, actor=None
+    )
+    _on()
+    try:
+        _migrate_switches_to(("ai_helpers", "0005_survey_match"))
+        _migrate_switches_to(("ai_helpers", "0006_the_survey_switch"))
+    finally:
+        _migrate_switches_to(("ai_helpers", "0006_the_survey_switch"))
+    from app.ai_helpers.models import HelperSwitch
+
+    assert HelperSwitch.objects.get(helper=Helper.SURVEY_MATCH).enabled is False
+    other.refresh_from_db()
+    assert other.enabled is True and other.batch_size == 9
