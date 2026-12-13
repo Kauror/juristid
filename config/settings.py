@@ -1477,6 +1477,10 @@ MCP_ALLOWED_ORIGINS = env_list("MCP_ALLOWED_ORIGINS") or [
     "https://chatgpt.com",
 ]
 
+# PostgreSQL's own connection log (security audit H-03, docs/adr/0257): the directory `db` writes
+# JSON lines into and `web` mounts read-only. Empty (laptops, CI): Haldus says the log is off.
+JURISTID_DB_LOG_DIR = env("JURISTID_DB_LOG_DIR", "")
+
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,

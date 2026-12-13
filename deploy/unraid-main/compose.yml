@@ -148,7 +148,44 @@ services:
     # planner's estimated cost and spent 150-350 ms compiling statements that
     # run in 15-70 ms. `core/0002` sets the same per database, so a restore
     # into a server started without this line still answers `jit = off`.
-    command: ["postgres", "-c", "jit=off"]
+    #
+    # Its own connection log (security audit H-03, docs/adr/0257). Every session leaves one line
+    # when it starts (`log_connections=authorization`) and one when it ends; a refused sign-in is
+    # a FATAL line PostgreSQL writes anyway. The collector writes JSON lines (and the plain
+    # stderr text beside them) into /var/log/juristid-db, one file per weekday, truncated when
+    # the weekday comes round again: never more than seven days, a few MB each. `web` mounts the
+    # directory read-only for Haldus → «Andmebaasi ühendused». After this, `docker logs` on `db`
+    # shows only start-up; the rest is in `db-log/postgresql-<Day>.log`.
+    #
+    # The host directory MUST exist, owned by the image's postgres (999:999, mode 0750), before
+    # `db` starts with these settings: a collector that cannot open its file stops the server
+    # (deploy/unraid-main/OPERATOR.md, «Database connection log»).
+    command:
+      - postgres
+      - -c
+      - jit=off
+      - -c
+      - logging_collector=on
+      - -c
+      - log_destination=stderr,jsonlog
+      - -c
+      - log_directory=/var/log/juristid-db
+      - -c
+      - log_filename=postgresql-%a.log
+      - -c
+      - log_file_mode=0640
+      - -c
+      - log_rotation_age=1d
+      - -c
+      - log_rotation_size=0
+      - -c
+      - log_truncate_on_rotation=on
+      - -c
+      - log_timezone=UTC
+      - -c
+      - log_connections=authorization
+      - -c
+      - log_disconnections=on
     restart: unless-stopped
     logging: *bounded-logs
     # No `env_file:`, deliberately (ADR 0179). The application's environment
@@ -195,6 +232,8 @@ services:
       # every PostgreSQL image up to 17 — produces a container that starts
       # cleanly and stores nothing durable.
       - ${JURISTID_DATA_ROOT:-/mnt/user/appdata/juristid-main}/postgres:/var/lib/postgresql
+      # The connection log (above). Outside PGDATA, so `web` can read it without seeing the cluster.
+      - ${JURISTID_DATA_ROOT:-/mnt/user/appdata/juristid-main}/db-log:/var/log/juristid-db
     networks:
       - internal
     healthcheck:
@@ -284,6 +323,12 @@ services:
       # (app/core/db_roles.py role_state, juristid.W059/E059). Every application
       # service names its own; `migrate` alone says `migrate`.
       JURISTID_PROCESS_ROLE: web
+      # PostgreSQL's connection log, read-only below (docs/adr/0257).
+      JURISTID_DB_LOG_DIR: /var/log/juristid-db
+    # The connection log's files are postgres:postgres 0640: this group, and nothing else of the
+    # database, is what lets `web` read them (docs/adr/0257).
+    group_add:
+      - "999"
     depends_on:
       db:
         condition: service_healthy
@@ -298,6 +343,8 @@ services:
       - ${JURISTID_DATA_ROOT:-/mnt/user/appdata/juristid-main}/derivatives:/app/derivatives
       # The batch parser's socket, and only its socket (docs/adr/0230).
       - parser_batch_socket:/run/juristid-parser
+      # PostgreSQL's connection log, read-only (docs/adr/0257).
+      - ${JURISTID_DATA_ROOT:-/mnt/user/appdata/juristid-main}/db-log:/var/log/juristid-db:ro
       # OneNote page XML, kept as source evidence beside the register.
       - ${JURISTID_DATA_ROOT:-/mnt/user/appdata/juristid-main}/legacy-source:/app/legacy-source
       # The historical corpus, READ-ONLY. The importer reads it and never

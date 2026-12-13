@@ -240,7 +240,9 @@ def test_every_bind_mount_stays_inside_the_juristid_main_subtree(
     # (docs/adr/0072). The shared pending-uploads volume is not a bind and is
     # counted by
     # `test_the_shared_upload_volume_is_a_named_volume_and_not_an_appdata_bind`.
-    assert seen == 6
+    # Eight since ADR 0257: PostgreSQL's connection log, written by `db` and read by
+    # `web` (read-only), is one more bind on each.
+    assert seen == 8
 
 
 def test_every_non_bind_volume_is_a_declared_named_volume(compose: dict[str, Any]) -> None:
@@ -273,9 +275,14 @@ def test_the_historical_source_is_mounted_read_only(compose: dict[str, Any]) -> 
     for name in ("web",):
         mounts = [_resolved(volume) for volume in compose["services"][name]["volumes"]]
         binds = [m for m in mounts if m.startswith(("/", "."))]
-        historical = [m for m in binds if m.endswith(":ro")]
-        assert len(historical) == 1, f"{name}: expected exactly one read-only bind mount"
-        assert "/srv/historical-source:ro" in historical[0]
+        read_only = [m for m in binds if m.endswith(":ro")]
+        historical = [m for m in read_only if "/srv/historical-source:ro" in m]
+        assert len(historical) == 1, f"{name}: expected exactly one historical source mount"
+        # The only other read-only bind is PostgreSQL's connection log (docs/adr/0257).
+        assert sorted(m.rsplit(":", 2)[-2] for m in read_only) == [
+            "/srv/historical-source",
+            "/var/log/juristid-db",
+        ]
 
 
 # -- the shared upload volume ----------------------------------------------

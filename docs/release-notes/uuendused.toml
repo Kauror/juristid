@@ -7,6 +7,15 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
+# ADR 0257 (turvaaudit H-03) — andmebaasi ühenduste logi. KAVANDATUD kuupäev: nihuta see enne paigaldust
+# tegelikule paigalduspäevale (paigaldus vajab hooldusakent, sest `db` taaskäivitub).
+[[day]]
+date = 2026-12-14
+basis = "deployment"
+changes = [
+  "Haldus → «Andmebaasi ühendused» näitab tehnilisele administraatorile, kes on praegu andmebaasiga ühendatud, ning viimase nädala ühendusi ja keeldutud sisselogimisi. Päringuid ega paroole seal ei näidata; logi hoitakse seitse päeva.",
+]
+
 # r131 — LimeSurvey «Küsimustiku link» ja vastuste arv (ADR 0246, matters 0056), Tarkvara versioonid (ADR 0256), AI abilised (ADR 0255), Django 5.2.20. KAVANDATUD kuupäev: nihuta see enne
 # paigaldust tegelikule paigalduspäevale. Vastuste arv ilmub alles siis, kui server on LimeSurvey'ga ühendatud.
 [[day]]

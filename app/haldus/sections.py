@@ -544,6 +544,13 @@ GROUPS: tuple[Group, ...] = (
                 also=("haldus:software_assessment", "haldus:software_assessment_request"),
             ),
             Item(
+                "andmebaasi_uhendused",
+                "Andmebaasi ühendused",
+                "haldus:db_connections",
+                may_open_system,
+                "Praegused andmebaasi ühendused ning nädala ühendused ja keeldutud sisselogimised.",
+            ),
+            Item(
                 "arendus",
                 "Arendusseis",
                 "core:development_status",
