@@ -189,14 +189,16 @@ if [ -s "$W/compose-main.yml" ]; then
   img_new="$($C config --images db 2> /dev/null | head -n 1)"
   printf 'services:\n  db:\n    image: "%s"\n' "$img_new" > "$W/compose-main-db-image.yml"
   h_main_img="$(docker compose -p juristid-main -f "$W/compose-main.yml" -f "$W/compose-main-db-image.yml" config --hash db 2> /dev/null | awk '{print $2}')"
-  # The other announced kind: db's server settings and mounts (ADR 0257, the connection log). Production's definition
-  # given this release's image, command and volumes must equal this release's, so the environment, health check,
-  # limits and everything else are still held identical; the pin in PINNED_DEFINITIONS is what announces it.
+  # The other announced kind: db's server settings, mounts and container hardening (ADR 0257 connection log, ADR 0258
+  # H-02). Production's definition given this release's image, command, volumes and hardening keys must equal this
+  # release's, so the environment, health check and everything else are still held identical; the pin in
+  # PINNED_DEFINITIONS is what announces it.
   $C config --format json > "$W/compose-new.json" 2> /dev/null
   python3 - "$W/compose-new.json" > "$W/compose-main-db-settings.json" <<'PY'
 import json, sys
 db = json.load(open(sys.argv[1]))["services"]["db"]
-print(json.dumps({"services": {"db": {k: db[k] for k in ("image", "command", "volumes") if k in db}}}))
+print(json.dumps({"services": {"db": {k: db[k] for k in ("image", "command", "volumes", "cap_drop", "cap_add",
+                                                "security_opt", "pids_limit", "mem_limit", "memswap_limit", "read_only", "tmpfs") if k in db}}}))
 PY
   h_main_set="$(docker compose -p juristid-main -f "$W/compose-main.yml" -f "$W/compose-main-db-settings.json" config --hash db 2> /dev/null | awk '{print $2}')"
   DB_IMAGE_MOVES=0
@@ -207,7 +209,7 @@ PY
     ok P "db's definition equals production's except its image ($img_new): an announced maintenance step (ADR 0179)"
   elif [ -n "$h_main_set" ] && [ "$h_main_set" = "$h_new" ]; then
     DB_IMAGE_MOVES=1
-    ok P "db's definition equals production's except its image, command and mounts: an announced maintenance step (ADR 0257)"
+    ok P "db's definition equals production's except its image, command, mounts and hardening: an announced maintenance step (ADR 0257, 0258)"
   else
     bad P "db's definition differs from origin/main ($h_main vs $h_new): the release would recreate db"
   fi

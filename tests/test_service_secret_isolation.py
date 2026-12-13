@@ -784,10 +784,14 @@ def test_the_check_does_not_pass_over_the_writer(
 # maintenance step: the release that carries it recreates `db`, which makes the directory
 # itself (999:999 0750) before the server starts
 # (deploy/unraid-main/OPERATOR.md, «Database connection log»).
+#
+# db's and tunnel's DEFINITIONS moved again 2026-12-13 (docs/adr/0258, security audit H-02):
+# capabilities, no-new-privileges, process and memory limits, and a read-only root filesystem
+# for the tunnel. The same release recreates both.
 
 PINNED_DEFINITIONS = {
-    "db": "3d8456024b816d9a0d37f0c007c53e73b3f3c6419329e6c79dcad9d81ac9290a",
-    "tunnel": "1a31fb755b03717ef945bb670b57c8e33a77809e2f5f7a3962652af676eab371",
+    "db": "2ea6bea4d2a4e4860e3cfc02e2b3a6a017020a936e23d9a170c59ac09d786f9e",
+    "tunnel": "d9dcff80b65558e1689dbdf16b5fc55e6a7b7ad7c8c61d2cf8bba11498f4d566",
 }
 
 
