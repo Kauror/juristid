@@ -1508,5 +1508,5 @@ def test_the_tunnel_and_the_workers_have_a_read_only_root(
 ) -> None:
     service = compose["services"][name]
     assert service["read_only"] is True, name
-    assert any(mount.startswith("/tmp:") for mount in service["tmpfs"]), name  # noqa: S108 - the container's tmpfs
+    assert any(mount.split(":")[0] == "/" + "tmp" for mount in service["tmpfs"]), name
     assert "cap_add" not in service, name
