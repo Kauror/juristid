@@ -26,6 +26,7 @@ from django.utils import timezone
 from app.ai_helpers import runner, switches
 from app.ai_helpers.enums import Helper, ProposalStatus
 from app.ai_helpers.models import HelperSwitch, SurveyMatch
+from app.core import prompt_data
 from app.core.enums import Visibility
 from app.core.errors import DomainError
 from app.matters import limesurvey
@@ -165,15 +166,15 @@ def candidates(switch: HelperSwitch, survey: Survey) -> QuerySet[MatterEngagemen
 def _prompt(survey: Survey, rounds: list[MatterEngagement]) -> str:
     lines = [
         f'<survey id="{survey.survey_id}">',
-        f"Pealkiri: {survey.title}",
+        f"Pealkiri: {prompt_data.data(survey.title)}",
         f"Algus: {survey.starts_on or '—'} · Lõpp: {survey.ends_on or '—'}",
         "</survey>",
     ]
     for one in rounds:
         lines += [
             f'<round id="{one.pk}">',
-            f"Teema: {one.matter.title}",
-            f"Kaasamine: {one.title}",
+            f"Teema: {prompt_data.data(one.matter.title)}",
+            f"Kaasamine: {prompt_data.data(one.title)}",
             f"Kuupäev: {one.occurred_on or '—'} · Tagasiside kuni: {one.feedback_deadline or '—'}",
             "</round>",
         ]

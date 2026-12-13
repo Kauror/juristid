@@ -41,6 +41,7 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import QuerySet
 
+from app.core import prompt_data
 from app.riigikogu.enums import AnalysisStatus, AnalysisType
 from app.riigikogu.models import Analysis, Bill
 
@@ -291,8 +292,11 @@ def _prompt(analysis_type: str, sources: list[Source], context: str) -> str:
     for one in sources:
         text = one.text[: max(0, budget)]
         budget -= len(text)
-        blocks.append(f'<source document="{one.document}" label="{one.label}">\n{text}\n</source>')
-    return f"Task: {analysis_type}\n{context}\n\n" + "\n\n".join(blocks)
+        blocks.append(
+            f'<source document="{prompt_data.attribute(one.document)}" '
+            f'label="{prompt_data.attribute(one.label)}">\n{prompt_data.data(text)}\n</source>'
+        )
+    return f"Task: {analysis_type}\n{prompt_data.data(context)}\n\n" + "\n\n".join(blocks)
 
 
 def _validate(analysis_type: str, answer: Any) -> bool:

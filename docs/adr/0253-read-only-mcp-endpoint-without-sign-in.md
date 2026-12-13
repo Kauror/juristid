@@ -62,6 +62,18 @@ for the workspace-wide test. The owner reviews them with K on 17 December 2026. 
 expiry: nothing in the code or the configuration changes on or after it, and no automatic shutdown exists.
 Switching off stays the operator's one step (`MCP_ANON_ENABLED`, docs/mcp/OPERATIONS.md). No personal data beyond what business reads already hold is added.
 
+**Quarterly review (owner decision 13.12.2026, security audit S-04).** A bearer URL with no end date needs a
+standing review, so after the 17 December 2026 meeting the endpoint is reviewed every quarter: on 13 March,
+13 June, 13 September and 13 December, the first on **13 March 2027**. Each review decides whether the endpoint
+stays on, rotates `MCP_ANON_PATH_SECRET` if anybody has left the Koda ChatGPT workspace since the last one,
+looks at the anonymous calls in Haldus → «MCP päringud», and confirms the READER account is still only a Lugeja
+(the checklist is in docs/mcp/OPERATIONS.md). The answer is recorded here, one line per review:
+
+| Review | Decision | Secret rotated |
+|---|---|---|
+| 17.12.2026 (with K) | — | — |
+| 13.03.2027 | — | — |
+
 ### Amendment 10.12.2026 — restricted content is labelled (audit A-27)
 
 The READER account reads `Piiratud` content like every business reader (ADR 0181), so the workspace does too.
