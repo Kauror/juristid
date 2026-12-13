@@ -24,6 +24,7 @@ from django.utils import timezone
 from app.ai_helpers import runner, switches
 from app.ai_helpers.enums import Helper, ProposalStatus
 from app.ai_helpers.models import HelperSwitch, OpinionLine
+from app.core import prompt_data
 from app.core.enums import Visibility
 from app.core.errors import DomainError
 from app.register_watch import ai_call, outbound
@@ -138,8 +139,8 @@ def opinion_text(submission: Submission) -> str:
 
 def _prompt(submission: Submission, text: str) -> str:
     return (
-        f"Opinion title: {submission.title}\n"
-        f'<opinion id="{submission.pk}">\n{text[:TEXT_MAX]}\n</opinion>'
+        f"Opinion title: {prompt_data.data(submission.title)}\n"
+        f'<opinion id="{submission.pk}">\n{prompt_data.data(text[:TEXT_MAX])}\n</opinion>'
     )
 
 

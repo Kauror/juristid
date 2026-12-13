@@ -24,6 +24,7 @@ from django.utils import timezone
 from app.ai_helpers import runner, switches
 from app.ai_helpers.enums import Helper, ProposalStatus
 from app.ai_helpers.models import HelperSwitch, ValdkondProposal
+from app.core import prompt_data
 from app.core.errors import DomainError
 from app.matters.models import Matter
 from app.matters.services import change_track, set_policy_areas
@@ -93,10 +94,10 @@ def _topic(matter: Matter) -> str:
     senders = ", ".join(o.name for o in matter.source_organisations.all())
     lines = [
         f'<topic id="{matter.pk}">',
-        f"Pealkiri: {matter.title}",
-        f"Lühikokkuvõte: {matter.brief_summary}" if matter.brief_summary else "",
-        f"Õigusakt: {instruments}" if instruments else "",
-        f"Saatja: {senders}" if senders else "",
+        f"Pealkiri: {prompt_data.data(matter.title)}",
+        f"Lühikokkuvõte: {prompt_data.data(matter.brief_summary)}" if matter.brief_summary else "",
+        f"Õigusakt: {prompt_data.data(instruments)}" if instruments else "",
+        f"Saatja: {prompt_data.data(senders)}" if senders else "",
         "</topic>",
     ]
     return "\n".join(line for line in lines if line)

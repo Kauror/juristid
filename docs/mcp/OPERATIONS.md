@@ -712,6 +712,24 @@ docker compose -p juristid-main -f deploy/unraid-main/compose.yml --profile mcp 
 Review of the anonymous endpoint and `MCP_OPEN_READ` with K: **17 December
 2026** — a review date, not an expiry; nothing changes by itself.
 
+**Quarterly review of the anonymous endpoint** (owner decision 13.12.2026,
+security audit S-04; ADR 0253 §4). On **13 March, 13 June, 13 September and
+13 December** each year, the first on **13 March 2027**, the owner answers four
+questions and records the answer in ADR 0253:
+
+1. Is the endpoint still wanted? If not, switch it off (`MCP_ANON_ENABLED=0`,
+   «Switching AI access off» above).
+2. Has anybody left the Koda ChatGPT workspace since the last review? If so,
+   rotate `MCP_ANON_PATH_SECRET` in `juristid-mcp.env` (at least 32 URL-safe
+   characters), recreate `mcp` and the anonymous tunnel client, and point the
+   workspace app at the new URL. The old URL then answers 404.
+3. Does Haldus → «MCP päringud» show anything unexpected for «Anonüümne» calls:
+   volumes, tools, searches, rate-limit refusals?
+4. Is the READER account (`MCP_ANON_USER_UPN`) still a Lugeja and nothing more?
+
+Like the 17 December date, these are review dates, not expiries: nothing in the
+code or the configuration changes by itself.
+
 ### Moving the hand-started anonymous tunnel under Compose (once)
 
 Until this change the anonymous tunnel ran as a plain `docker run` container,
