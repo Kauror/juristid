@@ -240,7 +240,9 @@ def test_every_bind_mount_stays_inside_the_juristid_main_subtree(
     # (docs/adr/0072). The shared pending-uploads volume is not a bind and is
     # counted by
     # `test_the_shared_upload_volume_is_a_named_volume_and_not_an_appdata_bind`.
-    assert seen == 6
+    # Eight since ADR 0257: PostgreSQL's connection log, written by `db` and read by
+    # `web` (read-only), is one more bind on each.
+    assert seen == 8
 
 
 def test_every_non_bind_volume_is_a_declared_named_volume(compose: dict[str, Any]) -> None:
@@ -273,9 +275,14 @@ def test_the_historical_source_is_mounted_read_only(compose: dict[str, Any]) -> 
     for name in ("web",):
         mounts = [_resolved(volume) for volume in compose["services"][name]["volumes"]]
         binds = [m for m in mounts if m.startswith(("/", "."))]
-        historical = [m for m in binds if m.endswith(":ro")]
-        assert len(historical) == 1, f"{name}: expected exactly one read-only bind mount"
-        assert "/srv/historical-source:ro" in historical[0]
+        read_only = [m for m in binds if m.endswith(":ro")]
+        historical = [m for m in read_only if "/srv/historical-source:ro" in m]
+        assert len(historical) == 1, f"{name}: expected exactly one historical source mount"
+        # The only other read-only bind is PostgreSQL's connection log (docs/adr/0257).
+        assert sorted(m.rsplit(":", 2)[-2] for m in read_only) == [
+            "/srv/historical-source",
+            "/var/log/juristid-db",
+        ]
 
 
 # -- the shared upload volume ----------------------------------------------
@@ -885,7 +892,13 @@ def test_no_service_asks_for_root_or_extra_privilege(compose: dict[str, Any]) ->
     for name, service in compose["services"].items():
         assert service.get("user") not in {"root", "0", "0:0"}, name
         assert service.get("privileged") is not True, name
-        assert not service.get("cap_add"), name
+        if name == "db":
+            # Only what the postgres entrypoint needs after `cap_drop: [ALL]` (docs/adr/0258).
+            assert service["cap_drop"] == ["ALL"], name
+            needed = {"CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"}
+            assert set(service["cap_add"]) == needed
+        else:
+            assert not service.get("cap_add"), name
 
 
 def test_nothing_starts_through_the_development_entrypoint() -> None:
@@ -1449,3 +1462,51 @@ def test_the_gateway_answers_its_healthcheck_and_mcp_at_its_listen_address(setti
     settings.MCP_WRITE_LISTEN_HOST = "0.0.0.0"  # noqa: S104 - the wildcard case
     assert gateway.probe_host() == "127.0.0.1"
     assert not any(host.startswith("0.0.0.0") for host in gateway.allowed_hosts())  # noqa: S104
+
+
+# -- container hardening (security audit H-02, docs/adr/0258) ------------------------------
+
+LONG_RUNNING = (
+    "db",
+    "web",
+    "intake-reader",
+    "intake-parser",
+    "batch-parser",
+    "searchindex",
+    "intake-sweeper",
+    "notifications",
+    "tunnel",
+    "mcp",
+    "mcp-tunnel",
+)
+
+
+@pytest.mark.parametrize("name", LONG_RUNNING)
+def test_every_long_running_service_is_hardened(compose: dict[str, Any], name: str) -> None:
+    service = compose["services"][name]
+    assert service["cap_drop"] == ["ALL"], name
+    assert "no-new-privileges:true" in service["security_opt"], name
+    assert 0 < int(service["pids_limit"]) <= 512, name
+    assert service["mem_limit"] and service["memswap_limit"] == service["mem_limit"], name
+
+
+def test_db_gets_back_only_what_its_entrypoint_needs(compose: dict[str, Any]) -> None:
+    assert sorted(compose["services"]["db"]["cap_add"]) == [
+        "CHOWN",
+        "DAC_OVERRIDE",
+        "FOWNER",
+        "SETGID",
+        "SETUID",
+    ]
+
+
+@pytest.mark.parametrize(
+    "name", ["tunnel", "searchindex", "notifications", "intake-reader", "intake-sweeper"]
+)
+def test_the_tunnel_and_the_workers_have_a_read_only_root(
+    compose: dict[str, Any], name: str
+) -> None:
+    service = compose["services"][name]
+    assert service["read_only"] is True, name
+    assert any(mount.split(":")[0] == "/" + "tmp" for mount in service["tmpfs"]), name
+    assert "cap_add" not in service, name

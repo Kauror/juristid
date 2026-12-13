@@ -148,9 +148,50 @@ services:
     # planner's estimated cost and spent 150-350 ms compiling statements that
     # run in 15-70 ms. `core/0002` sets the same per database, so a restore
     # into a server started without this line still answers `jit = off`.
-    command: ["postgres", "-c", "jit=off"]
+    #
+    # Its own connection log (security audit H-03, docs/adr/0257). Every session leaves one line
+    # when it starts (`log_connections=authorization`) and one when it ends; a refused sign-in is
+    # a FATAL line PostgreSQL writes anyway. The collector writes JSON lines (and the plain
+    # stderr text beside them) into /var/log/juristid-db, one file per weekday, truncated when
+    # the weekday comes round again: never more than seven days, a few MB each. `web` mounts the
+    # directory read-only for Haldus → «Andmebaasi ühendused». After this, `docker logs` on `db`
+    # shows only start-up; the rest is in `db-log/postgresql-<Day>.log`.
+    #
+    # `db` makes that directory itself on every start: the image's entrypoint runs a command that
+    # is not `postgres` as root, so `install -d` gives /var/log/juristid-db to postgres (0750, also
+    # when Docker has just created the bind directory as root), then hands over to the image's own
+    # entrypoint, which initialises or starts the cluster as postgres exactly as before. Nothing
+    # has to exist on the host first (deploy/unraid-main/OPERATOR.md, «Database connection log»).
+    command:
+      - sh
+      - -c
+      - >-
+        install -d -o postgres -g postgres -m 0750 /var/log/juristid-db
+        && exec docker-entrypoint.sh postgres
+        -c jit=off
+        -c logging_collector=on
+        -c log_destination=stderr,jsonlog
+        -c log_directory=/var/log/juristid-db
+        -c log_filename=postgresql-%a.log
+        -c log_file_mode=0640
+        -c log_rotation_age=1d
+        -c log_rotation_size=0
+        -c log_truncate_on_rotation=on
+        -c log_timezone=UTC
+        -c log_connections=authorization
+        -c log_disconnections=on
     restart: unless-stopped
     logging: *bounded-logs
+    # Hardened (security audit H-02, docs/adr/0258). The entrypoint starts as root only to give
+    # the data and log directories to postgres and step down with gosu: these five capabilities
+    # are exactly that, and nothing can gain privileges after it. The memory ceiling is about
+    # ten times what the server uses (≈230 MB), so one runaway query cannot take the host.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 512
+    mem_limit: 4g
+    memswap_limit: 4g
     # No `env_file:`, deliberately (ADR 0179). The application's environment
     # file holds the Django signing key, the shared-gate password and the
     # mail/MFA settings; PostgreSQL reads none of them, and a container that is
@@ -195,6 +236,8 @@ services:
       # every PostgreSQL image up to 17 — produces a container that starts
       # cleanly and stores nothing durable.
       - ${JURISTID_DATA_ROOT:-/mnt/user/appdata/juristid-main}/postgres:/var/lib/postgresql
+      # The connection log (above). Outside PGDATA, so `web` can read it without seeing the cluster.
+      - ${JURISTID_DATA_ROOT:-/mnt/user/appdata/juristid-main}/db-log:/var/log/juristid-db
     networks:
       - internal
     healthcheck:
@@ -228,6 +271,11 @@ services:
     container_name: juristid-main-web
     restart: unless-stopped
     logging: *bounded-logs
+    # A memory ceiling (security audit H-02, docs/adr/0258): ≈370 MB used; the room is for
+    # exports, uploads and the nightly jobs run in this container. Its root filesystem stays
+    # writable for now: exports and large uploads go through /tmp, which needs sizing first.
+    mem_limit: 3g
+    memswap_limit: 3g
     command:
       # The system checks first, and gunicorn only if they pass (JOPS-004,
       # scripts/serve-after-checks.sh): a configuration `juristid.E0xx`
@@ -284,6 +332,12 @@ services:
       # (app/core/db_roles.py role_state, juristid.W059/E059). Every application
       # service names its own; `migrate` alone says `migrate`.
       JURISTID_PROCESS_ROLE: web
+      # PostgreSQL's connection log, read-only below (docs/adr/0257).
+      JURISTID_DB_LOG_DIR: /var/log/juristid-db
+    # The connection log's files are postgres:postgres 0640: this group, and nothing else of the
+    # database, is what lets `web` read them (docs/adr/0257).
+    group_add:
+      - "999"
     depends_on:
       db:
         condition: service_healthy
@@ -298,6 +352,8 @@ services:
       - ${JURISTID_DATA_ROOT:-/mnt/user/appdata/juristid-main}/derivatives:/app/derivatives
       # The batch parser's socket, and only its socket (docs/adr/0230).
       - parser_batch_socket:/run/juristid-parser
+      # PostgreSQL's connection log, read-only (docs/adr/0257).
+      - ${JURISTID_DATA_ROOT:-/mnt/user/appdata/juristid-main}/db-log:/var/log/juristid-db:ro
       # OneNote page XML, kept as source evidence beside the register.
       - ${JURISTID_DATA_ROOT:-/mnt/user/appdata/juristid-main}/legacy-source:/app/legacy-source
       # The historical corpus, READ-ONLY. The importer reads it and never
@@ -366,6 +422,13 @@ services:
     container_name: juristid-main-intake-reader
     restart: unless-stopped
     logging: *bounded-logs
+    # Read-only root filesystem (security audit H-02, docs/adr/0258): it writes only its heartbeat
+    # and Python's temporary files, both under /tmp.
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    mem_limit: 768m
+    memswap_limit: 768m
     # The image's HEALTHCHECK asks an HTTP port this container does not have, so
     # inherited it can only ever be red — and a container that is always red
     # makes a container that *becomes* unhealthy indistinguishable.
@@ -511,6 +574,13 @@ services:
     container_name: juristid-main-searchindex
     restart: unless-stopped
     logging: *bounded-logs
+    # Read-only root filesystem (security audit H-02, docs/adr/0258): it writes only its heartbeat
+    # and Python's temporary files, both under /tmp.
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    mem_limit: 768m
+    memswap_limit: 768m
     # Convergence, not liveness: the probe asks whether anything has been owed
     # too long, which is the failure that reaches a reader. A stopped worker
     # with nothing owed is green here and correctly so — the index is complete —
@@ -585,6 +655,13 @@ services:
     container_name: juristid-main-intake-sweeper
     restart: unless-stopped
     logging: *bounded-logs
+    # Read-only root filesystem (security audit H-02, docs/adr/0258): it writes only its heartbeat
+    # and Python's temporary files, both under /tmp.
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    mem_limit: 768m
+    memswap_limit: 768m
     healthcheck:
       test: ["CMD", "python", "manage.py", "check_intake_staging", "--quiet"]
       interval: 6h
@@ -635,6 +712,13 @@ services:
     container_name: juristid-main-notifications
     restart: unless-stopped
     logging: *bounded-logs
+    # Read-only root filesystem (security audit H-02, docs/adr/0258): it writes only its heartbeat
+    # and Python's temporary files, both under /tmp.
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    mem_limit: 768m
+    memswap_limit: 768m
     healthcheck:
       test: ["CMD", "python", "manage.py", "generate_commencement_reminders", "--check", "--quiet"]
       interval: 6h
@@ -696,6 +780,9 @@ services:
     profiles: ["ops"]
     restart: "no"
     logging: *bounded-logs
+    # A memory ceiling (security audit H-02, docs/adr/0258).
+    mem_limit: 2g
+    memswap_limit: 2g
     entrypoint: ["sh", "/app/scripts/migrate-guard.sh"]
     command: ["python", "manage.py", "migration_plan"]
     env_file:
@@ -762,6 +849,16 @@ services:
     container_name: juristid-main-tunnel
     restart: unless-stopped
     logging: *bounded-logs
+    # Hardened like `mcp-tunnel` (security audit H-02, docs/adr/0258): the image's nonroot user,
+    # no capabilities, a read-only root filesystem, bounded processes and memory (≈25 MB used).
+    read_only: true
+    tmpfs:
+      - /tmp:size=8m,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 256m
+    memswap_limit: 256m
     command:
       - tunnel
       - --config
@@ -899,6 +996,7 @@ services:
     # Bounded so a runaway answer cannot starve `web` and `db` on the same
     # host. MCP_MAX_CONCURRENT_CALLS (4) bounded threads, one Django process.
     mem_limit: 768m
+    memswap_limit: 768m
     cpus: 1.0
     pids_limit: 128
 
@@ -1096,6 +1194,7 @@ services:
     cap_drop:
       - ALL
     mem_limit: 256m
+    memswap_limit: 256m
     cpus: 0.5
     pids_limit: 64
 

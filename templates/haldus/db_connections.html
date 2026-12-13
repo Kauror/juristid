@@ -1,0 +1,70 @@
+{% extends "haldus/base.html" %}
+{% block title %}Andmebaasi ühendused · Haldus · {{ application_name }}{% endblock %}
+
+{% comment %}
+  docs/adr/0257 (security audit H-03): the sessions open now, from pg_stat_activity, and the last
+  week's connections, disconnections and refused sign-ins from PostgreSQL's own log. Read-only;
+  never a query, a statement or a password.
+{% endcomment %}
+
+{% block haldus_content %}
+  <section class="panel" aria-labelledby="db-title">
+    <h2 class="acctsection__title" id="db-title">Andmebaasi ühendused</h2>
+    <p class="regwatch__meta">Kes andmebaasiga ühendub ja kellel see ei õnnestunud. Allikas: andmebaasi enda logi, mis hoiab seitse päeva. Siin ei näidata päringuid ega paroole.</p>
+    {% if not overview.enabled %}
+      <p><span class="statechip statechip--problem">Andmebaasi ühenduste logi ei ole selles paigalduses sisse lülitatud.</span></p>
+    {% elif overview.problem %}
+      <p><span class="statechip statechip--problem">{{ overview.problem }}</span></p>
+    {% else %}
+      <p>
+        {% if overview.refused_day %}<span class="statechip statechip--problem">Keelduti 24 tunni jooksul {{ overview.refused_day }}</span>{% else %}<span class="statechip statechip--ok">24 tunni jooksul keeldumisi pole</span>{% endif %}
+        <span class="regwatch__meta">Keelduti 7 päeva jooksul {{ overview.refused_week }} · ühendusi 24 tunni jooksul {{ overview.connected_day }}.</span>
+      </p>
+    {% endif %}
+  </section>
+
+  <section class="panel" aria-labelledby="db-now">
+    <h3 class="acctsection__title" id="db-now">Praegu avatud ({{ sessions|length }})</h3>
+    {% if sessions %}
+    <div class="accttable"><table class="data-table">
+      <thead><tr><th scope="col">Kasutaja</th><th scope="col">Rakendus</th><th scope="col">Aadress</th><th scope="col">Alates</th><th scope="col">Olek</th></tr></thead>
+      <tbody>{% for s in sessions %}<tr><td>{{ s.user|default:"—" }}</td><td>{{ s.application|default:"—" }}</td><td>{{ s.client|default:"kohalik" }}</td><td>{{ s.started|date:"j.n.Y H:i" }}</td><td>{{ s.state|default:"—" }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}
+      <p class="regwatch__meta">Avatud ühendusi ei leitud.</p>
+    {% endif %}
+  </section>
+
+  {% if overview.refused_by_login %}
+  <section class="panel" aria-labelledby="db-refused">
+    <h3 class="acctsection__title" id="db-refused">Keeldutud sisselogimised 7 päeva jooksul</h3>
+    <div class="accttable"><table class="data-table">
+      <thead><tr><th scope="col">Kasutaja</th><th scope="col">Kordi</th></tr></thead>
+      <tbody>{% for login, count in overview.refused_by_login %}<tr><td>{{ login }}</td><td>{{ count }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  {% endif %}
+
+  {% if overview.enabled and not overview.problem %}
+  <section class="panel" aria-labelledby="db-log">
+    <h3 class="acctsection__title" id="db-log">Viimased sündmused</h3>
+    <p class="regwatch__meta">Uuemad eespool, kuni {{ max_events }} sündmust.</p>
+    {% if overview.events %}
+    <div class="accttable"><table class="data-table">
+      <thead><tr><th scope="col">Aeg</th><th scope="col">Sündmus</th><th scope="col">Kasutaja</th><th scope="col">Andmebaas</th><th scope="col">Aadress</th><th scope="col">Rakendus</th><th scope="col">Märkus</th></tr></thead>
+      <tbody>{% for e in overview.events %}<tr>
+        <td>{{ e.at|date:"j.n.Y H:i:s"|default:"—" }}</td>
+        <td>{% if e.kind == "refused" %}<span class="statechip statechip--problem">{{ e.label }}</span>{% else %}{{ e.label }}{% endif %}</td>
+        <td>{{ e.user|default:"—" }}</td>
+        <td>{{ e.database|default:"—" }}</td>
+        <td>{{ e.client|default:"kohalik" }}</td>
+        <td>{{ e.application|default:"—" }}</td>
+        <td>{% if e.reason %}{{ e.reason }}{% elif e.duration %}kestis {{ e.duration }}{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}
+      <p class="regwatch__meta">Logis pole veel ühtegi ühendust.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+{% endblock %}

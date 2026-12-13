@@ -272,6 +272,24 @@ instead of `run --rm web …`, as the migrator login, and `scripts/deploy/lib.sh
 `deployment_plan` prints whichever of the two applies. Before the cutover the
 file is absent and nothing about a release changes.
 
+## Database connection log (docs/adr/0257)
+
+The release that brings ADR 0257 **changes `db`'s definition** (its `command:` and a second volume), so the
+step-9 dry run shows `db` being recreated. That is expected for this one release and only then, and it is a
+maintenance step: announce it and take the backup first. `db` creates its log directory itself on every start
+(`install -d` as root, before the image's entrypoint hands over to postgres), so nothing has to be prepared on the
+host; Docker creates `db-log` if it is missing and `db` gives it to 999:999, mode 0750.
+
+Recreate `db` alone (`up -d --no-deps db`), wait for it to be healthy, check
+`docker exec juristid-main-db psql -U juristid -d juristid -Atc "show log_connections; show logging_collector"`
+answers `authorization` and `on` and that
+`stat -c '%u:%g %a' "${JURISTID_DATA_ROOT:-/mnt/user/appdata/juristid-main}/db-log"` says `999:999 750`, and only then replace the application services (`web` gains the read-only
+mount and the group). From then on `docker logs juristid-main-db` shows start-up only; the server's messages
+are in `db-log/postgresql-<Day>.log`, and Haldus → «Andmebaasi ühendused» shows the sessions.
+
+Rollback: the previous release's `compose.yml` recreates `db` without the log settings; the directory stays and
+can be deleted by hand.
+
 ## What must not reach the transcript
 
 Deployments are recorded — in a terminal buffer, in an agent transcript, in a

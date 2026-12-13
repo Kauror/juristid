@@ -15,6 +15,7 @@ from app.haldus import (
     ai_helpers_views,
     ai_usage_views,
     data_sync_views,
+    db_connections_views,
     letters_views,
     mcp_calls_views,
     onenote_holds,
@@ -37,6 +38,12 @@ urlpatterns = [
         "tarkvara/hinnang/uus/",
         software_views.assessment_request,
         name="software_assessment_request",
+    ),
+    # -- Andmebaasi ühendused: PostgreSQL's connection log (docs/adr/0257) --
+    path(
+        "andmebaasi-uhendused/",
+        db_connections_views.db_connections_page,
+        name="db_connections",
     ),
     path("lovable/", views.lovable, name="lovable"),
     # -- Ajaloolised kirjad: Postipoiss letters and their Teemad (docs/adr/0216) --
