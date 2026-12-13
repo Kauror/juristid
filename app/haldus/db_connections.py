@@ -211,6 +211,7 @@ def current_sessions() -> list[Session]:
         cursor.execute(
             "SELECT usename, application_name, client_addr::text, backend_start, state "
             "FROM pg_stat_activity WHERE backend_type = 'client backend' "
+            "AND datname = current_database() "
             "ORDER BY backend_start"
         )
         rows = cursor.fetchall()

@@ -416,7 +416,10 @@ def test_lisa_tahtajana_adds_the_date_read_from_the_letter(client, world):
 
 def test_lisa_tahtajana_with_a_date_chosen_from_the_calendar(client, world):
     invitation = _open_invitation(1201)
-    chosen = dt.date(2026, 12, 18)
+    read = invitation.document.deadlines.get(kind="OPINION_REQUEST", state="ACTIVE")
+    # Never the date the letter says: the demo's letter is dated relative to today, so a
+    # fixed date once fell on it (13.12.2026) and nothing was superseded.
+    chosen = read.due_on + dt.timedelta(days=3)
     client.force_login(world["lawyer"])
     client.post(
         reverse("register_watch:riigikogu_decide", kwargs={"pk": invitation.pk}),
