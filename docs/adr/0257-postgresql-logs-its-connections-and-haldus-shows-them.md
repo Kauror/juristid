@@ -27,9 +27,13 @@ for the technical administrator) and the database-role cutover (DATABASE-ROLE-CU
 
 ## Consequences
 
-* **The host directory must exist before `db` restarts**, owned 999:999 and mode 0750: a collector that cannot
-  open its file stops the server. Deploy step: `install -d -o 999 -g 999 -m 0750 "$JURISTID_DATA_ROOT/db-log"`,
-  then recreate `db` (a maintenance step, like any change of `db`'s command) and `web`.
+* **`db` prepares its own log directory on every start.** A collector that cannot open its file stops the server,
+  so `db`'s command first runs `install -d -o postgres -g postgres -m 0750 /var/log/juristid-db` as root (the
+  image's entrypoint runs any command other than `postgres` as root) and then `exec`s the image's entrypoint with
+  the server settings, which initialises or starts the cluster as postgres exactly as before. A missing or
+  root-owned host directory therefore cannot keep the database down. The release recreates `db` (a maintenance
+  step, like any change of `db`'s definition) and `web`; the compose rehearsal accepts that change only when
+  production's definition with this release's image, command and volumes equals this release's.
 * `docker logs juristid-main-db` shows only start-up from then on; the server's messages are in
   `db-log/postgresql-<Day>.log`.
 * After the database-role cutover the runtime login is no longer superuser and sees only its own sessions in

@@ -157,35 +157,29 @@ services:
     # directory read-only for Haldus → «Andmebaasi ühendused». After this, `docker logs` on `db`
     # shows only start-up; the rest is in `db-log/postgresql-<Day>.log`.
     #
-    # The host directory MUST exist, owned by the image's postgres (999:999, mode 0750), before
-    # `db` starts with these settings: a collector that cannot open its file stops the server
-    # (deploy/unraid-main/OPERATOR.md, «Database connection log»).
+    # `db` makes that directory itself on every start: the image's entrypoint runs a command that
+    # is not `postgres` as root, so `install -d` gives /var/log/juristid-db to postgres (0750, also
+    # when Docker has just created the bind directory as root), then hands over to the image's own
+    # entrypoint, which initialises or starts the cluster as postgres exactly as before. Nothing
+    # has to exist on the host first (deploy/unraid-main/OPERATOR.md, «Database connection log»).
     command:
-      - postgres
+      - sh
       - -c
-      - jit=off
-      - -c
-      - logging_collector=on
-      - -c
-      - log_destination=stderr,jsonlog
-      - -c
-      - log_directory=/var/log/juristid-db
-      - -c
-      - log_filename=postgresql-%a.log
-      - -c
-      - log_file_mode=0640
-      - -c
-      - log_rotation_age=1d
-      - -c
-      - log_rotation_size=0
-      - -c
-      - log_truncate_on_rotation=on
-      - -c
-      - log_timezone=UTC
-      - -c
-      - log_connections=authorization
-      - -c
-      - log_disconnections=on
+      - >-
+        install -d -o postgres -g postgres -m 0750 /var/log/juristid-db
+        && exec docker-entrypoint.sh postgres
+        -c jit=off
+        -c logging_collector=on
+        -c log_destination=stderr,jsonlog
+        -c log_directory=/var/log/juristid-db
+        -c log_filename=postgresql-%a.log
+        -c log_file_mode=0640
+        -c log_rotation_age=1d
+        -c log_rotation_size=0
+        -c log_truncate_on_rotation=on
+        -c log_timezone=UTC
+        -c log_connections=authorization
+        -c log_disconnections=on
     restart: unless-stopped
     logging: *bounded-logs
     # No `env_file:`, deliberately (ADR 0179). The application's environment
