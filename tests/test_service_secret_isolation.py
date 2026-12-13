@@ -782,7 +782,8 @@ def test_the_check_does_not_pass_over_the_writer(
 # db's DEFINITION moved 2026-12-13 (docs/adr/0257, security audit H-03): PostgreSQL logs its
 # connections into a week-bounded directory (`command:` and a second volume). This one IS a
 # maintenance step: the release that carries it recreates `db`, which makes the directory
-# itself (999:999 0750) before the server starts (deploy/unraid-main/OPERATOR.md, «Database connection log»).
+# itself (999:999 0750) before the server starts
+# (deploy/unraid-main/OPERATOR.md, «Database connection log»).
 
 PINNED_DEFINITIONS = {
     "db": "3d8456024b816d9a0d37f0c007c53e73b3f3c6419329e6c79dcad9d81ac9290a",
