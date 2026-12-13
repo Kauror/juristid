@@ -7,10 +7,10 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
-# ADR 0257 (turvaaudit H-03) — andmebaasi ühenduste logi. KAVANDATUD kuupäev: nihuta see enne paigaldust
-# tegelikule paigalduspäevale (paigaldus vajab hooldusakent, sest `db` taaskäivitub).
+# r132 — ADR 0257 (turvaaudit H-03) andmebaasi ühenduste logi; samas väljalaskes ADR 0258 konteinerite karmistus
+# ja AI abiliste viiba eraldajad (#888). Paigaldus taaskäivitab `db`.
 [[day]]
-date = 2026-12-14
+date = 2026-12-13
 basis = "deployment"
 changes = [
   "Haldus → «Andmebaasi ühendused» näitab tehnilisele administraatorile, kes on praegu andmebaasiga ühendatud, ning viimase nädala ühendusi ja keeldutud sisselogimisi. Päringuid ega paroole seal ei näidata; logi hoitakse seitse päeva.",
