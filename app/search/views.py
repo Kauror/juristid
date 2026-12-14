@@ -21,6 +21,7 @@ from django.db.models import prefetch_related_objects
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_safe
 
 from app.core.decorators import viewer_for
@@ -28,6 +29,7 @@ from app.matters.continuation_lines import continuation_lines
 from app.matters.models import Matter
 from app.matters.selectors import current_action_of, open_action_prefetch
 from app.search import destinations
+from app.search.filters import KIND_GROUPS, STATE_CHOICES, SearchFilters
 from app.search.links import target_path
 from app.search.models import SearchSourceKind
 from app.search.services import (
@@ -38,6 +40,9 @@ from app.search.services import (
     search_matters,
     search_page,
 )
+
+#: The oldest reporting year the search page offers as a filter.
+FIRST_FILTER_YEAR = 2000
 
 #: The shortest query the results page runs (L-280).
 MIN_SEARCH_CHARACTERS = 2
@@ -60,15 +65,31 @@ def search_view(request: HttpRequest) -> HttpResponse:
     if too_short:
         query = ""
 
-    found = search_page(query=query, user=request.user, page_number=request.GET.get("leht"))
+    # Narrowing by kind, Teema state, year and owner (QoL 14.12). Each is a
+    # further condition on the authorized results, applied before ranking, so
+    # the count and the pages are of the narrowed set (app/search/filters.py).
+    filters = SearchFilters.from_query(request.GET)
+    found = search_page(
+        query=query,
+        user=request.user,
+        page_number=request.GET.get("leht"),
+        source_kinds=filters.source_kinds(),
+        narrowing=filters.narrowing(request.user),
+    )
     results = found.results
     # Counted with the same authorized queryset that produced the rows, so the
     # number can never describe a result set the user is not allowed to have.
     total = found.total if query else 0
 
     # A reference that resolves to exactly one Matter is a navigation, not a
-    # search: typing 2026_184 means "open that file".
-    if total == 1 and len(results) == 1 and results[0].match_kind == MATCH_REFERENCE:
+    # search: typing 2026_184 means "open that file". Not once the reader has
+    # narrowed the results: they are on this page on purpose.
+    if (
+        not filters.active
+        and total == 1
+        and len(results) == 1
+        and results[0].match_kind == MATCH_REFERENCE
+    ):
         return redirect("matters:matter_detail", pk=results[0].matter.pk)
 
     # One query for the whole page instead of one per Matter row. The results
@@ -109,7 +130,12 @@ def search_view(request: HttpRequest) -> HttpResponse:
             # the shared pagination component carries the query to the next one
             # (ENG-048). `leht` is the register's page parameter too.
             "page": found.page,
-            "query_string": urlencode({"q": query}),
+            "query_string": urlencode({"q": query, **filters.params()}),
+            "filters": filters,
+            "kind_links": _kind_links(query, filters),
+            "state_choices": STATE_CHOICES,
+            "year_choices": _year_choices() if query else (),
+            "clear_filters_url": f"{reverse('search:search')}?{urlencode({'q': query})}",
             "query_was_refused": refused,
             "query_too_short": too_short,
             "max_query_characters": MAX_QUERY_CHARACTERS,
@@ -140,6 +166,30 @@ SUGGESTION_LIMIT = 5
 #: typed, so the dropdown would open full of noise on the first keypress. The
 #: browser does not ask below this either; this is the boundary, not a hint.
 MIN_SUGGESTION_CHARACTERS = 2
+
+
+def _kind_links(query: str, filters: SearchFilters) -> list[dict[str, Any]]:
+    """The kind chips: «Kõik» and one per group, each keeping the other filters."""
+    base = reverse("search:search")
+    return [
+        {
+            "label": label,
+            "active": filters.kind == key,
+            "href": f"{base}?{urlencode({'q': query, **filters.with_kind(key).params()})}",
+        }
+        for key, label in (("", "Kõik"), *((key, label) for key, label, _ in KIND_GROUPS))
+    ]
+
+
+def _year_choices() -> list[int]:
+    """Reporting years, newest first, without asking the database.
+
+    A fixed span rather than the years Teemad have: the search page's query
+    budget (PERFORMANCE-AUDIT.md §10, ≤ 10 statements) has no room for one more,
+    and a year nothing was filed in only narrows to «Nende filtritega vasteid
+    ei leitud».
+    """
+    return list(range(timezone.localdate().year + 1, FIRST_FILTER_YEAR - 1, -1))
 
 
 @require_safe

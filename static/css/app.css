@@ -19313,6 +19313,32 @@ a.statpanel__note {
   color: var(--text-primary);
 }
 
+/* Search filters (templates/search/results.html, QoL 2026-12-14): the kind
+   chips, then the Teema filters, on one line that wraps on a narrow screen. */
+.searchfilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2) var(--spacing-3);
+  margin-block-end: var(--spacing-3);
+}
+
+.searchfilters__field select {
+  font-size: var(--typography-size-meta);
+}
+
+.searchfilters__check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-15);
+  font-size: var(--typography-size-meta);
+  color: var(--text-secondary);
+}
+
+.searchfilters__clear {
+  font-size: var(--typography-size-meta);
+}
+
 /* «Anna teemad üle» (templates/matters/bulk_handover.html, owner 2026-12-14):
    the recipient and the button on one line above the list of ticked Teemad. */
 .handover__form {

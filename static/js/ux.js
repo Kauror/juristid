@@ -3004,6 +3004,20 @@
     updateHandoverCount(form);
   });
 
+  /* ---- Search filters apply as they change ------------------------------
+   * templates/search/results.html: the selects and the «Ainult minu teemad»
+   * box submit the filter form at once; «Näita» stays for anyone without this. */
+  document.addEventListener("change", function (event) {
+    var form = event.target && event.target.closest ? event.target.closest("[data-search-filters]") : null;
+    if (form && (event.target.tagName === "SELECT" || event.target.type === "checkbox")) {
+      if (typeof form.requestSubmit === "function") {
+        form.requestSubmit();
+      } else {
+        form.submit();
+      }
+    }
+  });
+
   /* ---- A tooltip that does not wait -------------------------------------
    * The browser's own `title` shows after about a second, which on a small dot
    * reads as «this does nothing». An element with `data-instant-tip="text"`
