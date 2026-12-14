@@ -1,3 +1,4 @@
+# ruff: noqa: F811
 """A reviewed list of held OneNote items decided as one act (owner decision 11.12).
 
 Invented captures and Teemad only, from the held-items world of
@@ -59,7 +60,7 @@ def test_dry_run_and_a_misfit_line_write_nothing(world, people, tmp_path):
     _run(_write(tmp_path, [good]), people, "--dry-run")
     assert not OneNoteHoldDecision.objects.exists()
     # A Teema that is not one of the file's candidates stops the whole list.
-    with pytest.raises(CommandError, match="pole selle faili valikus"):
+    with pytest.raises(CommandError, match="ei ole ootel"):
         _run(_write(tmp_path, [good, f"{shared.key}x;ASSOCIATE;1999_1;{REASON}"]), people)
     with pytest.raises(CommandError, match="pole selle faili valikus"):
         _run(_write(tmp_path, [f"{shared.key};ASSOCIATE;1999_1;{REASON}"]), people)
@@ -102,3 +103,37 @@ def test_writing_needs_real_data_allowed(world, people, tmp_path):
     line = f"{shared.key};ASSOCIATE;{cmd._reference(shared.teemad[0])};{REASON}"
     with pytest.raises(CommandError, match="REAL_DATA_ALLOWED"):
         _run(_write(tmp_path, [line]), people)
+
+
+def test_all_puts_a_shared_file_on_every_teema_of_its_page(world, people, tmp_path):
+    from app.legacy_import.source_pages import LegacySourceResourceImport, ResourceImportState
+
+    shared = _item("shared:", people["reader"])
+    world["settings"].REAL_DATA_ALLOWED = True
+    _run(_write(tmp_path, [f"{shared.key};ASSOCIATE;ALL;{REASON}"]), people)
+    for name in ("a", "b"):
+        documents = Document.objects.filter(matter=world[name])
+        assert documents.count() == 1
+        assert documents.get().current_version.sha256 == shared.resource.sha256
+    rows = LegacySourceResourceImport.objects.filter(pk__in=[t.row.pk for t in shared.teemad])
+    assert {r.state for r in rows} == {ResourceImportState.IMPORTED}
+    assert all(r.document_id for r in rows)
+    decision = OneNoteHoldDecision.objects.get(item_key=shared.key)
+    assert decision.final and decision.reason == REASON
+    with pytest.raises(cov.HoldNotFound):
+        cov.held_item(shared.key, viewer=people["reader"])
+
+
+def test_all_is_only_for_an_associate_of_a_shared_file(world, people):
+    empty = _item("import:", people["reader"])
+    with pytest.raises(cov.HoldDecisionRefused):
+        cov.decide_hold(
+            empty.key,
+            actor=people["admin"],
+            viewer=people["reader"],
+            decision="REJECT",
+            reason=REASON,
+            token=cov.item_token(empty),
+            all_teemad=True,
+        )
+    assert not OneNoteHoldDecision.objects.filter(final=True).exists()

@@ -3,7 +3,8 @@
 Each line of ``--list`` is ``KEY;DECISION;TEEMA;REASON``:
 
 * ``shared:…;ASSOCIATE;2026_42;reason`` puts a shared page's file on that one
-  of its Teemad, exactly as the Haldus page does.
+  of its Teemad, exactly as the Haldus page does. ``ALL`` in place of the Teema
+  puts it on every Teema the page is linked to (owner decision 14.12).
 * ``import:…;REJECT;;reason`` rejects a held copy. It is refused unless the
   same bytes are already on a live document in Juristid, or will be after an
   ASSOCIATE earlier in the same list. A copy is never the only one dropped.
@@ -33,6 +34,8 @@ from app.legacy_import import onenote_coverage as cov
 from app.legacy_import.onenote_coverage_models import HoldDecisionKind, HoldScope
 
 DECISIONS = (HoldDecisionKind.ASSOCIATE, HoldDecisionKind.REJECT)
+#: In the Teema field of an ASSOCIATE line: every Teema the shared page is linked to.
+ALL = "ALL"
 
 
 def read_list(path: str) -> list[tuple[str, str, str, str]]:
@@ -99,15 +102,17 @@ def plan(rows: list[tuple[str, str, str, str]], *, viewer: Any) -> list[dict[str
             problems.append(f"{key}: otsust {decision} ei pakuta")
             continue
         link_id = ""
+        every = reference == ALL
         if decision == HoldDecisionKind.ASSOCIATE:
             if item.scope != HoldScope.SHARED_FILE:
                 problems.append(f"{key}: ASSOCIATE ainult jagatud lehe failile")
                 continue
-            found = [t for t in item.teemad if _reference(t) == reference]
-            if len(found) != 1:
-                problems.append(f"{key}: teema {reference} pole selle faili valikus")
-                continue
-            link_id = found[0].link_id
+            if not every:
+                found = [t for t in item.teemad if _reference(t) == reference]
+                if len(found) != 1:
+                    problems.append(f"{key}: teema {reference} pole selle faili valikus")
+                    continue
+                link_id = found[0].link_id
             _content, note = cov._sealed_bytes(item, read=False)
             if note:
                 problems.append(f"{key}: algse faili baite ei ole ({note})")
@@ -121,7 +126,16 @@ def plan(rows: list[tuple[str, str, str, str]], *, viewer: Any) -> list[dict[str
             if sha not in associated and not _bytes_on_a_document(sha):
                 problems.append(f"{key}: samu baite pole Juristis ega selles nimekirjas varem")
                 continue
-        out.append({"key": key, "decision": decision, "link_id": link_id, "reason": reason})
+        out.append(
+            {
+                "key": key,
+                "decision": decision,
+                "link_id": link_id,
+                "all": every,
+                "teemad": len(item.teemad) if every else 1,
+                "reason": reason,
+            }
+        )
     if problems:
         shown = "\n".join(problems[:40])
         more = f"\n… ja veel {len(problems) - 40}" if len(problems) > 40 else ""
@@ -149,10 +163,11 @@ class Command(BaseCommand):
         viewer = _user(options["viewer"], "--viewer")
         planned = plan(rows, viewer=viewer)
         tally = Counter(p["decision"] for p in planned)
+        on_teemad = sum(p["teemad"] for p in planned if p["decision"] == HoldDecisionKind.ASSOCIATE)
         if options["dry_run"]:
             self.stdout.write(
                 f"PROOVIJOOKS, midagi ei salvestatud: {len(planned)} rida sobib "
-                f"({dict(sorted(tally.items()))})"
+                f"({dict(sorted(tally.items()))}); teemadele: {on_teemad}"
             )
             return
         if not getattr(settings, "REAL_DATA_ALLOWED", False):
@@ -176,6 +191,7 @@ class Command(BaseCommand):
                     reason=p["reason"],
                     token=cov.item_token(item),
                     link_id=p["link_id"],
+                    all_teemad=p["all"],
                     client={"user_agent": "manage.py onenote_hold_list"},
                 )
             except (DomainError, cov.HoldNotFound) as error:
@@ -185,6 +201,8 @@ class Command(BaseCommand):
                     f"Enne seda tehtud: {dict(sorted(done.items()))}"
                 ) from error
             done[p["decision"]] += 1
+            if p["decision"] == HoldDecisionKind.ASSOCIATE:
+                done["teemadele"] += p["teemad"]
             if n % 200 == 0:
                 self.stdout.write(f"{n}/{len(planned)}")
         self.stdout.write(f"Tehtud: {dict(sorted(done.items()))}")

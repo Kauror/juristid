@@ -826,7 +826,9 @@ def capture_request(items: list[WorkItem]) -> dict[str, Any]:
 #   mandatory). The file becomes that Teema's Document through the import path
 #   (``create_document`` + ``add_evidence_version``, no actor, so the chronology files
 #   it on its OneNote day), and that Teema's held row now names it; the other Teemad
-#   keep theirs, settled by the same decision. Never every Teema.
+#   keep theirs, settled by the same decision. ``all_teemad`` puts it on every
+#   Teema the page is linked to instead (owner decision 14.12: a file on a shared
+#   page belongs to all of its Teemad), one Document per Teema, one decision row.
 # * ``ACCEPT_REVISION`` — a held later reading with other bytes becomes the next
 #   DocumentVersion of the Document the Teema already has; the earlier version, its
 #   bytes and hash are never touched.
@@ -1485,6 +1487,7 @@ def decide_hold(
     token: str,
     link_id: str = "",
     client: dict[str, Any] | None = None,
+    all_teemad: bool = False,
 ) -> Any:
     """Record one administrator's decision on one held item. Returns the decision row.
 
@@ -1499,6 +1502,7 @@ def decide_hold(
     user = getattr(actor, "user", actor)
     reason = (reason or "").strip()
     document = version = None
+    stored: list[Any] = []
     try:
         if len(reason) < _MIN_REASON:
             raise HoldDecisionRefused("REASON_REQUIRED", HOLD_REASON_REQUIRED)
@@ -1523,7 +1527,11 @@ def decide_hold(
             if decision not in item.options:
                 raise HoldDecisionRefused("NOT_OFFERED", HOLD_NOT_OFFERED)
             teema = item.teemad[0]
-            if decision == HoldDecisionKind.ASSOCIATE:
+            if all_teemad and (
+                decision != HoldDecisionKind.ASSOCIATE or item.scope != HoldScope.SHARED_FILE
+            ):
+                raise HoldDecisionRefused("NOT_OFFERED", HOLD_NOT_OFFERED)
+            if decision == HoldDecisionKind.ASSOCIATE and not all_teemad:
                 found = [t for t in item.teemad if t.link_id == link_id]
                 if len(found) != 1:
                     raise HoldDecisionRefused("NOT_A_CANDIDATE", HOLD_NOT_A_CANDIDATE)
@@ -1542,25 +1550,33 @@ def decide_hold(
                 item.bytes_available = content is not None
                 if content is None:
                     raise HoldDecisionRefused("BYTES_UNAVAILABLE:" + note, HOLD_BYTES_UNAVAILABLE)
-                document, version = _promote(item, teema=teema, reason=reason, content=content)
+                targets = item.teemad if all_teemad else [teema]
+                placed = []
+                for target in targets:
+                    made = _promote(item, teema=target, reason=reason, content=content)
+                    stored.append(made[1])
+                    placed.append((target, *made))
+                document, version = placed[0][1], placed[0][2]
             else:
                 item.bytes_available = None
+                placed = []
             row = teema.row
             if decision == HoldDecisionKind.ASSOCIATE:
                 # Juristid's association, not the capture: the chosen Teema's held row
                 # now names its Document (what the chronology, the page view and the
                 # verifier read). The row as it was is kept verbatim in ``observed``.
-                moved = LegacySourceResourceImport.objects.filter(
-                    pk=row.pk, state=ResourceImportState.SKIPPED, document__isnull=True
-                ).update(
-                    state=ResourceImportState.IMPORTED,
-                    document=document,
-                    document_version=version,
-                    error_code="",
-                    error_detail="",
-                )
-                if moved != 1:
-                    raise HoldDecisionRefused("STALE_ITEM", HOLD_STALE)
+                for target, target_document, target_version in placed:
+                    moved = LegacySourceResourceImport.objects.filter(
+                        pk=target.row.pk, state=ResourceImportState.SKIPPED, document__isnull=True
+                    ).update(
+                        state=ResourceImportState.IMPORTED,
+                        document=target_document,
+                        document_version=target_version,
+                        error_code="",
+                        error_detail="",
+                    )
+                    if moved != 1:
+                        raise HoldDecisionRefused("STALE_ITEM", HOLD_STALE)
             final = decision in FINAL_HOLD_DECISIONS
             try:
                 with transaction.atomic():
@@ -1592,12 +1608,13 @@ def decide_hold(
             if final:
                 _mark_page_if_settled(item.page, user)
     except BaseException as failure:
-        if version is not None:
+        if stored:
             # Every refusal comes before the bytes are stored; anything failing after
-            # rolls the version row back, so its stored object must go too.
+            # rolls the version rows back, so their stored objects must go too.
             from app.documents.services import _discard_stored_object, evidence_storage
 
-            _discard_stored_object(evidence_storage(), version.storage_key)
+            for made in stored:
+                _discard_stored_object(evidence_storage(), made.storage_key)
         if isinstance(failure, HoldDecisionRefused):
             _audit_hold(user, key, decision, client, succeeded=False, code=failure.code)
         raise
