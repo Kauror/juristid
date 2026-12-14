@@ -978,6 +978,7 @@ def search_documents(
     user: Any,
     source_kinds: Collection[str] | None = None,
     matter_id: Any = None,
+    narrowing: Q | None = None,
 ) -> QuerySet[SearchDocument]:
     """The ranked, authorized queryset. Countable and sliceable as it stands.
 
@@ -1006,6 +1007,10 @@ def search_documents(
         narrowed = narrowed.filter(source_kind__in=list(source_kinds))
     if matter_id is not None:
         narrowed = narrowed.filter(matter_id=matter_id)
+    if narrowing is not None:
+        # The search page's own filters (app/search/filters.py): conditions on
+        # the result's Teema, and like the two above, only ever narrower.
+        narrowed = narrowed.filter(narrowing)
     scoped = narrowed.annotate(
         # Computed only for Matter rows. PostgreSQL's CASE short-circuits, so
         # `word_similarity` is never called on a document fragment — which
@@ -1107,6 +1112,7 @@ def search_page(
     per_page: int = RESULTS_PER_PAGE,
     source_kinds: Collection[str] | None = None,
     matter_id: Any = None,
+    narrowing: Q | None = None,
 ) -> SearchPage:
     """A numbered page of the ranked results, every one of them reachable.
 
@@ -1141,7 +1147,13 @@ def search_page(
     """
     term = clean_query(query)
     page = _counted_page(
-        term, user, page_number, per_page, source_kinds=source_kinds, matter_id=matter_id
+        term,
+        user,
+        page_number,
+        per_page,
+        source_kinds=source_kinds,
+        matter_id=matter_id,
+        narrowing=narrowing,
     )
     results = _present(list(page.object_list), term=term, user=user)
     page.object_list = results
@@ -1225,6 +1237,7 @@ def _counted_page(
     *,
     source_kinds: Collection[str] | None = None,
     matter_id: Any = None,
+    narrowing: Q | None = None,
 ) -> Page:
     """`Paginator(_ranked(...), per_page).get_page(page_number)`, in one statement.
 
@@ -1242,7 +1255,7 @@ def _counted_page(
     except (TypeError, ValueError):
         number = 1
     with index_first():
-        return _counted_page_of(term, user, number, per_page, source_kinds, matter_id)
+        return _counted_page_of(term, user, number, per_page, source_kinds, matter_id, narrowing)
 
 
 def _counted_page_of(
@@ -1252,9 +1265,12 @@ def _counted_page_of(
     per_page: int,
     source_kinds: Collection[str] | None,
     matter_id: Any,
+    narrowing: Q | None = None,
 ) -> Page:
     """`_counted_page` once the page number is read; run under `index_first`."""
-    ranked = _ranked(term, user, source_kinds=source_kinds, matter_id=matter_id)
+    ranked = _ranked(
+        term, user, source_kinds=source_kinds, matter_id=matter_id, narrowing=narrowing
+    )
     # A page number no corpus reaches — `?leht=99999999999999999999999` — is past
     # the end by definition, and its offset would not fit the database's integer.
     if 1 <= number <= _DIRECT_PAGE_LIMIT:
@@ -1355,6 +1371,7 @@ def _ranked(
     *,
     source_kinds: Collection[str] | None = None,
     matter_id: Any = None,
+    narrowing: Q | None = None,
 ) -> Any:
     """``(pk, tier, relevance)`` in rank order — the slim ranking statement.
 
@@ -1365,7 +1382,11 @@ def _ranked(
         return []
     # The two annotations are invisible to django-stubs, not to Django.
     return search_documents(  # type: ignore[misc]
-        query=term, user=user, source_kinds=source_kinds, matter_id=matter_id
+        query=term,
+        user=user,
+        source_kinds=source_kinds,
+        matter_id=matter_id,
+        narrowing=narrowing,
     ).values_list("pk", "match_tier", "relevance")
 
 
@@ -1461,6 +1482,22 @@ class TsQueryOr(Func):
     output_field = TextField()
 
 
+#: How the Postipoiss import begins the note it leaves on an imported letter
+#: (app/legacy_import/postipoiss.py `_provenance`).
+_IMPORT_NOTE = re.compile(r"\APostipoiss \S+\.\s*Teema alus: ")
+
+
+def is_import_note(body: str) -> bool:
+    """Whether a body is only the import's own bookkeeping about a letter.
+
+    «Postipoiss V2019-0276. Teema alus: Automaatne…» says how the letter was
+    paired, not what it says, and as a hit's excerpt it crowded out the title
+    that does (live user test L-174). The row still matches and still shows its
+    title and source; only the excerpt is left out.
+    """
+    return bool(_IMPORT_NOTE.match(body))
+
+
 def _snippets_for(
     documents: list[SearchDocument], *, term: str, user: Any
 ) -> dict[Any, tuple[SnippetRun, ...]]:
@@ -1477,7 +1514,11 @@ def _snippets_for(
     is exactly the assumption that stops being true when somebody later reuses
     this function.
     """
-    with_body = [document.pk for document in documents if document.body_text]
+    with_body = [
+        document.pk
+        for document in documents
+        if document.body_text and not is_import_note(document.body_text)
+    ]
     if not with_body:
         return {}
 

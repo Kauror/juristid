@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% load people %}
+{% block title %}Anna teemad üle · {{ application_name }}{% endblock %}
+{% comment %}
+«Anna üle» (owner, 2026-12-14; app/matters/handover_views.py): the Teemad the
+register showed for this address, each ticked, and one choice of colleague.
+Untick what stays; «Anna üle» hands the rest over through the one assignment
+service, each Teema on its own. A Teema whose Vastutaja Lovable holds is listed
+unticked and disabled with the reason, so the count on the button is what will
+really move. Works without script; `static/js/ux.js` only keeps the button's
+count in step with the ticks and offers «Vali kõik / Tühjenda».
+{% endcomment %}
+{% block content %}
+<div class="page page--create">
+  <nav class="crumbs" aria-label="Asukoht">
+    <a href="{{ register_url }}">← Teemad</a>
+  </nav>
+  <div class="pagehead">
+    <h1 class="pagehead__title">Anna teemad üle</h1>
+  </div>
+
+  {% if not rows %}
+    <p class="workempty">Selles vaates ei ole ühtegi teemat. <a href="{{ register_url }}">Tagasi teemade juurde</a>.</p>
+  {% else %}
+    <form class="handover__form" method="post" action="{% url 'matters:bulk_handover' %}" data-handover>
+      {% csrf_token %}
+      <input type="hidden" name="tagasi" value="{{ back_query }}">
+
+      <div class="handover__bar">
+        <div class="field">
+          <label class="field__label" for="handover-owner">Uus vastutaja</label>
+          <select class="field__input" id="handover-owner" name="owner" required>
+            <option value="">Vali…</option>
+            {% for person in people %}
+              <option value="{{ person.pk }}">{{ person|name_among:people }}{% if person.pk == user.pk %} (mina){% endif %}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button class="button button--primary" type="submit">Anna üle <span data-handover-count>{{ movable }}</span> teema{{ movable|pluralize:",t" }}</button>
+        <a class="button button--quiet" href="{{ register_url }}">Loobu</a>
+      </div>
+
+      <p class="cardnote">
+        Iga valitud teema saab uue vastutaja nagu teema päises: tema avatud tegevus liigub kaasa ja uus vastutaja saab teavituse «Uus asi».
+        {% if total > shown %}Siin on {{ shown }} esimest {{ total }}-st; ülejäänud saab üle anda pärast neid.{% endif %}
+      </p>
+
+      <fieldset class="handover__list">
+        <legend class="field__label">Teemad ({{ shown }})
+          <button class="button button--quiet button--tiny" type="button" data-handover-all="1">Vali kõik</button>
+          <button class="button button--quiet button--tiny" type="button" data-handover-all="0">Tühjenda</button>
+        </legend>
+        {% for row in rows %}
+          <label class="checkline handover__row{% if row.locked %} handover__row--locked{% endif %}">
+            <input type="checkbox" name="teemad" value="{{ row.matter.pk }}"{% if row.locked %} disabled{% else %} checked{% endif %}>
+            <span class="handover__title">{{ row.matter.title }}</span>
+            <span class="muted handover__meta">
+              {% if row.matter.display_reference %}{{ row.matter.display_reference }} · {% endif %}{% if row.matter.owner %}{{ row.matter.owner|name_among:people }}{% else %}vastutajata{% endif %}{% if not row.matter.is_open %} · suletud{% endif %}{% if row.locked %} · vastutajat muudetakse Lovable'is{% endif %}
+            </span>
+          </label>
+        {% endfor %}
+      </fieldset>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

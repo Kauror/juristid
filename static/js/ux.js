@@ -2948,6 +2948,76 @@
     }
   });
 
+  /* ---- Monitooring «Seo»: Enter means «Seo» ------------------------------
+   * The field sits in a form whose first button is «Uus teema», so a plain
+   * Enter in it would open Uus teema instead of linking the draft. Enter clicks
+   * the field's own «Seo»; Escape closes the list of matching Teemad
+   * (templates/register_watch/_candidate.html). */
+  document.addEventListener("keydown", function (event) {
+    var field = event.target;
+    if (!field || !field.classList || !field.classList.contains("regwatch__teema-input")) {
+      return;
+    }
+    if (event.key === "Enter") {
+      var attach = field.closest(".regwatch__attach");
+      var link = attach ? attach.querySelector('button[value="seo"]') : null;
+      if (link) {
+        event.preventDefault();
+        link.click();
+      }
+    } else if (event.key === "Escape") {
+      var list = document.getElementById(field.getAttribute("aria-controls") || "");
+      if (list) {
+        list.innerHTML = "";
+      }
+    }
+  });
+
+  /* ---- «Anna teemad üle»: the count follows the ticks ---------------------
+   * templates/matters/bulk_handover.html works without this: every Teema that
+   * can move is ticked and the button says how many. This keeps that number
+   * true as ticks change, and gives «Vali kõik» and «Tühjenda» something to do.
+   * A disabled row (Lovable holds its Vastutaja) is never ticked. */
+  function updateHandoverCount(form) {
+    var count = form.querySelectorAll('input[name="teemad"]:checked:not(:disabled)').length;
+    var label = form.querySelector("[data-handover-count]");
+    if (label) {
+      label.textContent = String(count);
+    }
+  }
+  document.addEventListener("change", function (event) {
+    var form = event.target && event.target.closest ? event.target.closest("[data-handover]") : null;
+    if (form && event.target.name === "teemad") {
+      updateHandoverCount(form);
+    }
+  });
+  document.addEventListener("click", function (event) {
+    var button = event.target && event.target.closest ? event.target.closest("[data-handover-all]") : null;
+    if (!button) {
+      return;
+    }
+    var form = button.closest("[data-handover]");
+    var on = button.getAttribute("data-handover-all") === "1";
+    form.querySelectorAll('input[name="teemad"]:not(:disabled)').forEach(function (box) {
+      box.checked = on;
+    });
+    updateHandoverCount(form);
+  });
+
+  /* ---- Search filters apply as they change ------------------------------
+   * templates/search/results.html: the selects and the «Ainult minu teemad»
+   * box submit the filter form at once; «Näita» stays for anyone without this. */
+  document.addEventListener("change", function (event) {
+    var form = event.target && event.target.closest ? event.target.closest("[data-search-filters]") : null;
+    if (form && (event.target.tagName === "SELECT" || event.target.type === "checkbox")) {
+      if (typeof form.requestSubmit === "function") {
+        form.requestSubmit();
+      } else {
+        form.submit();
+      }
+    }
+  });
+
   /* ---- A tooltip that does not wait -------------------------------------
    * The browser's own `title` shows after about a second, which on a small dot
    * reads as «this does nothing». An element with `data-instant-tip="text"`
@@ -2969,8 +3039,8 @@
     instantTipOwner = null;
   }
 
-  function showInstantTip(owner) {
-    var text = owner.getAttribute("data-instant-tip");
+  function showInstantTip(owner, fullText) {
+    var text = fullText || owner.getAttribute("data-instant-tip");
     if (!text) {
       return;
     }
@@ -3003,15 +3073,63 @@
     return target && target.closest ? target.closest("[data-instant-tip]") : null;
   }
 
+  /* ---- A shortened text shows in full on hover ----------------------------
+   * Row texts across the app are cut to one line with «…» (or to a few lines
+   * with a line clamp) so a list stays scannable: the step on Minu asjad, the
+   * Teema title on Osakond, «Järgmiseks» on Teemad. The owner, 2026-12-14:
+   * pointing at a cut text should show all of it. The same tip as above, with
+   * the element's own text, and **only when the text really is cut** — a text
+   * that fits needs no second copy of itself. Decided by the CSS that cuts it
+   * (`text-overflow: ellipsis` or a line clamp), so a new list gets this
+   * without a template change. An element with its own `title` keeps it.
+   *
+   * Pointer only. The cut is visual: a screen reader reads the whole text
+   * already, and a keyboard row opens to the Teema, where the text is whole. */
+  var CLIP_SEARCH_DEPTH = 3;
+
+  function isClipped(element) {
+    var style = window.getComputedStyle(element);
+    var clamp = style.webkitLineClamp || style.getPropertyValue("-webkit-line-clamp");
+    if (clamp && clamp !== "none") {
+      return element.scrollHeight > element.clientHeight + 1;
+    }
+    if (style.textOverflow === "ellipsis") {
+      return element.scrollWidth > element.clientWidth + 1;
+    }
+    return false;
+  }
+
+  function clippedTextOf(target) {
+    var element = target && target.nodeType === 1 ? target : null;
+    for (var depth = 0; element && depth < CLIP_SEARCH_DEPTH; depth += 1) {
+      if (element === document.body) {
+        return null;
+      }
+      if (element.hasAttribute("title")) {
+        return null;
+      }
+      if (isClipped(element)) {
+        var text = (element.textContent || "").replace(/\s+/g, " ").trim();
+        return text ? { owner: element, text: text } : null;
+      }
+      element = element.parentElement;
+    }
+    return null;
+  }
+
   document.addEventListener("mouseover", function (event) {
     var owner = instantTipOwnerOf(event.target);
     if (owner) {
       showInstantTip(owner);
+      return;
+    }
+    var clipped = clippedTextOf(event.target);
+    if (clipped) {
+      showInstantTip(clipped.owner, clipped.text);
     }
   });
   document.addEventListener("mouseout", function (event) {
-    var owner = instantTipOwnerOf(event.target);
-    if (owner && !owner.contains(event.relatedTarget)) {
+    if (instantTipOwner && !instantTipOwner.contains(event.relatedTarget)) {
       hideInstantTip();
     }
   });

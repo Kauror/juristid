@@ -268,6 +268,40 @@ class Strength(models.TextChoices):
     NONE = "NONE", "Ei puutu"
 
 
+#: What each grade means, shown on hover beside it (the owner, 2026-12-14: «Tugev»
+#: and «Võimalik» said nothing about who decided them or what they mean). The
+#: words follow the questions the model is asked — a new draft is judged by its
+#: effect on businesses (app/register_watch/candidates_ai.py), a Government agenda
+#: item by its tie to the Chamber's work (app/register_watch/agenda.py) — so the
+#: two pages get their own sentence for the same grade.
+_JUDGED_BY = "Tehisaru hinnang pealkirjade ja registrikirjete põhjal; otsustab inimene."
+CANDIDATE_STRENGTH_TIPS: dict[str, str] = {
+    Strength.UNJUDGED: "Seda eelnõud pole veel hinnatud.",
+    Strength.STRONG: (
+        f"Muudab tõenäoliselt otseselt ettevõtete või tööandjate tingimusi. {_JUDGED_BY}"
+    ),
+    Strength.POSSIBLE: (
+        f"Võib mõjutada mõnda sektorit või ettevõtteid kaudselt; tasub vaadata. {_JUDGED_BY}"
+    ),
+    Strength.WEAK: f"Eelnõu, kuid mõju ettevõtetele on ebatõenäoline. {_JUDGED_BY}",
+    Strength.NONE: f"Ei ole õigusakti ega poliitikadokumendi eelnõu. {_JUDGED_BY}",
+}
+_AGENDA_JUDGED_BY = "Tehisaru hinnang valitsuse enda teksti põhjal; otsustab inimene."
+AGENDA_STRENGTH_TIPS: dict[str, str] = {
+    Strength.UNJUDGED: "Seda päevakorrapunkti pole veel hinnatud.",
+    Strength.STRONG: (
+        f"Puudutab selgelt ettevõtteid või koja käimasolevat tööd; vajab "
+        f"tõenäoliselt koja tähelepanu. {_AGENDA_JUDGED_BY}"
+    ),
+    Strength.POSSIBLE: (
+        f"Tõenäoliselt oluline ettevõtetele või liikmetele, kuid otsest seost "
+        f"koja praeguse tööga ei paista. {_AGENDA_JUDGED_BY}"
+    ),
+    Strength.WEAK: f"Kaudne või ebakindel seos, tasub käsitsi üle vaadata. {_AGENDA_JUDGED_BY}",
+    Strength.NONE: f"Ei puuduta koda. {_AGENDA_JUDGED_BY}",
+}
+
+
 class TopicCandidate(BaseModel):
     """A draft the registers show that is not a Teema yet (ADR 0218).
 
@@ -363,6 +397,11 @@ class TopicCandidate(BaseModel):
 
     def __str__(self) -> str:
         return self.title
+
+    @property
+    def strength_tip(self) -> str:
+        """What the grade beside this draft means, for the hover beside it."""
+        return CANDIDATE_STRENGTH_TIPS.get(self.strength, "")
 
 
 class CandidateItem(BaseModel):
@@ -614,6 +653,11 @@ class AgendaItem(BaseModel):
 
     def __str__(self) -> str:
         return f"{self.number}. {self.title}"
+
+    @property
+    def strength_tip(self) -> str:
+        """What the grade beside this agenda item means, for the hover beside it."""
+        return AGENDA_STRENGTH_TIPS.get(self.strength, "")
 
     @property
     def text_paragraphs(self) -> list[str]:

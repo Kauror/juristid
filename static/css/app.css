@@ -18844,7 +18844,52 @@ a.statpanel__note {
 }
 
 .regwatch__teema-input {
-  width: 7rem;
+  width: 10rem;
+}
+
+/* «Seo» by title (owner, 2026-12-14): the matching open Teemad drop under the
+   field, wider than the narrow column of answers so a title can be read. */
+.regwatch__choicelist {
+  position: relative;
+}
+
+.regwatch__choices {
+  position: absolute;
+  top: var(--spacing-1);
+  right: 0;
+  z-index: 20;
+  width: min(24rem, calc(100vw - 32px));
+  margin: 0;
+  padding: var(--spacing-1);
+  list-style: none;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--surface-elevated);
+  box-shadow: var(--shadow-popover);
+}
+
+.regwatch__choice {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: var(--spacing-1) var(--spacing-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.regwatch__choice:hover,
+.regwatch__choice:focus-visible {
+  background: var(--surface-hover);
+}
+
+.regwatch__choicetitle {
+  font-weight: 600;
 }
 
 .createform__candidate {
@@ -19238,6 +19283,7 @@ a.statpanel__note {
   font-size: var(--typography-size-meta);
   line-height: 1.35;
   box-shadow: var(--shadow-popover);
+  overflow-wrap: anywhere;
   pointer-events: none;
 }
 
@@ -19265,4 +19311,79 @@ a.statpanel__note {
   overflow-y: auto;
   line-height: 1.5;
   color: var(--text-primary);
+}
+
+/* Search filters (templates/search/results.html, QoL 2026-12-14): the kind
+   chips, then the Teema filters, on one line that wraps on a narrow screen. */
+.searchfilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2) var(--spacing-3);
+  margin-block-end: var(--spacing-3);
+}
+
+.searchfilters__field select {
+  font-size: var(--typography-size-meta);
+}
+
+.searchfilters__check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-15);
+  font-size: var(--typography-size-meta);
+  color: var(--text-secondary);
+}
+
+.searchfilters__clear {
+  font-size: var(--typography-size-meta);
+}
+
+/* «Anna teemad üle» (templates/matters/bulk_handover.html, owner 2026-12-14):
+   the recipient and the button on one line above the list of ticked Teemad. */
+.handover__form {
+  max-width: 64rem;
+}
+
+.handover__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--spacing-2);
+  margin-bottom: var(--spacing-2);
+}
+
+.handover__list {
+  display: grid;
+  gap: var(--spacing-1);
+  margin: var(--spacing-3) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.handover__list legend {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  margin-bottom: var(--spacing-1);
+}
+
+.handover__row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--spacing-2);
+  align-items: baseline;
+}
+
+.handover__title {
+  font-weight: var(--typography-weight-medium);
+}
+
+.handover__meta {
+  grid-column: 2;
+  font-size: var(--typography-size-meta);
+}
+
+.handover__row--locked .handover__title {
+  color: var(--text-muted);
 }
