@@ -7,13 +7,14 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
-# «Uus teema» lahkumiskaitse (Lovable'i lisamislehe eeskujul, KO 14.12). KAVANDATUD kuupäev: nihuta see enne
+# «Uus teema» lahkumiskaitse (Lovable'i lisamislehe eeskujul, KO 14.12); 15 imporditud arvamuse kinnitatud saatjad (ADR 0259). KAVANDATUD kuupäev: nihuta see enne
 # paigaldust tegelikule paigalduspäevale.
 [[day]]
 date = 2026-12-14
 basis = "deployment"
 changes = [
   "«Uus teema» küsib nüüd enne lehelt lahkumist üle, kui vormi on midagi kirjutatud, valitud või faile lisatud ning teemat pole veel loodud. Nii ei lähe pooleli jäänud teema kogemata menüüst, «Loobu» või brauseri tagasinupuga kaotsi. «Salvesta» vajutamine ei küsi midagi.",
+  "Statistikas ja Minu statistikas on 15 Lovable'ist imporditud vanemat arvamust nüüd selle juristi nimel, kes need tegelikult saatis (Kaspar, Ann, Martin, Mari-Lii ja Ireen), mitte teema praeguse vastutaja nimel.",
 ]
 
 # r132 — ADR 0257 (turvaaudit H-03) andmebaasi ühenduste logi; samas väljalaskes ADR 0258 konteinerite karmistus
