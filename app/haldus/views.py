@@ -235,16 +235,17 @@ def _readiness() -> dict[str, Any] | None:
 
 
 def _processing_errors() -> dict[str, Any]:
-    """Failed text extraction and failed OneNote content, as counts only."""
-    from app.documents.enums import ExtractionState
-    from app.documents.models import DocumentVersion
+    """Failed text extraction and failed OneNote content, as counts only.
+
+    Extraction counts the reader's real failures only, the same number as the
+    «Dokumentide töötlus» row: a file that simply held no text is not an error
+    (audit FUNB-06; 14.12.2026 the two rows disagreed)."""
+    from app.documents import processing_health
     from app.legacy_import.enums import OneNoteContentStatus
     from app.legacy_import.models import MatterSourceReference
 
     return {
-        "extraction_failed": _safely(
-            lambda: DocumentVersion.objects.filter(extraction_state=ExtractionState.FAILED).count()
-        ),
+        "extraction_failed": _safely(processing_health.real_failure_count),
         "onenote_failed": _safely(
             lambda: MatterSourceReference.objects.filter(
                 onenote_content_status=OneNoteContentStatus.FAILED
