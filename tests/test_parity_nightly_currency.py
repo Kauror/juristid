@@ -150,3 +150,20 @@ def test_a_finding_newer_than_the_clean_comparison_still_shows():
         changed_since_sync=[["2026_272", "step"]],
     )
     assert _overview_signal().state != "ok"
+
+
+def test_the_nightly_comparison_runs_after_the_lovable_sync_never_beside_it():
+    """The maintenance step records tonight's reading only if it starts once the sync
+    has ended (coordinator review, 14.12.2026): `lovable` is the cycle's first step
+    and every lane, maintenance included, is ordered after it."""
+    from pathlib import Path
+
+    script = Path("scripts/deploy/juristid-nightly-cycle.sh").read_text(encoding="utf-8")
+    steps = {
+        fields[0]: fields
+        for line in script.splitlines()
+        if line.strip().startswith('"') and line.count("|") >= 4
+        for fields in [line.strip().strip('"').split("|")]
+    }
+    assert steps["lovable"][1] == "first"
+    assert steps["maintenance"][3] == "after lovable"
