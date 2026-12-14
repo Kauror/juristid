@@ -7,6 +7,16 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
+# Lovable'i võrdlus igal ööl (owner 13.12) ja pildid ilma tekstita pole töötlusvead (owner 14.12). KAVANDATUD kuupäev:
+# nihuta see enne paigaldust tegelikule paigalduspäevale.
+[[day]]
+date = 2026-12-15
+basis = "deployment"
+changes = [
+  "Haldus → «Lovable'i võrdlus» on nüüd roheline, kui ööne võrdlus Lovable'iga oli kooskõlas, ja kollane ainult siis, kui võrdlus on vanem kui üks öö või leidis erinevusi. Võrdlus tehakse igal ööl pärast Lovable'i sünkroonimist ise.",
+  "Haldus: pilte, millelt tekstituvastus ühtegi sõna ei leidnud (fotod, ekraanipildid), ei loeta enam failitöötluse vigadeks. «Dokumentide töötlus» ja «Süsteemi seis» näitavad nüüd sama arvu ning ainult päris vigu.",
+]
+
 # r132 — ADR 0257 (turvaaudit H-03) andmebaasi ühenduste logi; samas väljalaskes ADR 0258 konteinerite karmistus
 # ja AI abiliste viiba eraldajad (#888). Paigaldus taaskäivitab `db`.
 [[day]]

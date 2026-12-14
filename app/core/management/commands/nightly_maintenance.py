@@ -1,12 +1,17 @@
 """The nightly cycle's ``maintenance`` step (audit A-05): `manage.py nightly_maintenance`.
 
-Two deletions that each had no schedule of their own:
+Two deletions that each had no schedule of their own, and one record:
 
 * **MCP call log** (docs/adr/0252): rows older than `call_log.RETENTION_DAYS` (90). Until now they
   went only when somebody opened Haldus → «MCP päringud», so the retention depended on a page
   visit and a GET deleted data. The page now only reads.
 * **Expired sign-in sessions**: Django's `clearsessions`, which removes only sessions whose
   ``expire_date`` has passed. A live session is never touched.
+* **Lovable comparison** (13.12.2026): one full stored-reading comparison
+  (`manage.py lovable_parity --record`) after the night's synchronisation, so Haldus →
+  «Lovable'i võrdlus» always has one from the last night. Read-only towards Lovable and the
+  Teemad; it adds one report row (``lovable_parity_recorded``). Its findings are shown on
+  that Haldus row, not here; this step fails only if the comparison could not be made.
 
 Each part runs on its own: one that fails does not stop the other, and the step is FAILED if
 either failed (exit 1), never reported as success. ``--outcome-json`` ends with one machine line
@@ -52,18 +57,34 @@ def clear_expired_sessions(*, dry_run: bool = False, now: dt.datetime | None = N
     return int(deleted)
 
 
-PARTS = (("mcp_calls", purge_mcp_calls), ("sessions", clear_expired_sessions))
+def record_lovable_parity(*, dry_run: bool = False, now: dt.datetime | None = None) -> int:
+    """One recorded full comparison of the newest stored reading; 0 rows when dry or none."""
+    from app.legacy_import.management.commands.lovable_parity import NoReading, snapshot_report
+
+    try:
+        snapshot_report(record=not dry_run, now=now)
+    except NoReading:
+        return 0
+    return 0 if dry_run else 1
+
+
+PARTS = (
+    ("mcp_calls_deleted", purge_mcp_calls),
+    ("sessions_deleted", clear_expired_sessions),
+    ("lovable_parity_recorded", record_lovable_parity),
+)
 
 
 def run(*, dry_run: bool = False, now: dt.datetime | None = None) -> dict[str, Any]:
-    """Both parts, each on its own; the counts and which part failed (by name, never a message)."""
+    """Every part, each on its own; the counts and which part failed (by name, never a message)."""
     counts: dict[str, Any] = {"dry_run": dry_run, "failed": []}
-    for name, part in PARTS:
+    for key, part in PARTS:
+        name = key.rsplit("_", 1)[0]
         try:
-            counts[f"{name}_deleted"] = part(dry_run=dry_run, now=now)
+            counts[key] = part(dry_run=dry_run, now=now)
         except Exception as exc:  # recorded by name and type; the step is FAILED, never silent
             logger.error("nightly maintenance: %s failed: %s", name, type(exc).__name__)
-            counts[f"{name}_deleted"] = 0
+            counts[key] = 0
             counts["failed"].append(name)
     counts["status"] = FAILED if counts["failed"] else OK
     return counts
@@ -84,8 +105,9 @@ class Command(BaseCommand):
         counts = run(dry_run=options["dry_run"])
         verb = "Would delete" if options["dry_run"] else "Deleted"
         self.stdout.write(
-            f"{verb} {counts['mcp_calls_deleted']} MCP call row(s) past retention and "
-            f"{counts['sessions_deleted']} expired session(s)."
+            f"{verb} {counts.get('mcp_calls_deleted', 0)} MCP call row(s) past retention and "
+            f"{counts.get('sessions_deleted', 0)} expired session(s); recorded "
+            f"{counts.get('lovable_parity_recorded', 0)} Lovable comparison(s)."
         )
         if counts["failed"]:
             self.stderr.write("FAILED: " + ", ".join(counts["failed"]))
