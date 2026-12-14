@@ -90,6 +90,11 @@ CORRECTIONS_ALLOWED_WHEN_CLOSED: dict[tuple[str, str], str] = {
     ("haldus:letters_decide", "Ajaloolise kirja otsus"): (
         "docs/adr/0216 §6: a historical letter is paired with a closed Teema by design"
     ),
+    # «Anna üle…» (owner, 2026-12-14) hands each Teema over through the same
+    # `assign_matter` as the Teema header, one Teema at a time.
+    ("matters:bulk_handover", "Teemade üleandmine korraga"): (
+        "app/matters/services.py `assign_matter`: «A closed Matter may still change hands»"
+    ),
 }
 
 
