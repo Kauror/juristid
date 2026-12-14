@@ -2,7 +2,7 @@
   Helper 4's matches (docs/adr/0255 §3.4): a LimeSurvey survey no Kaasamine names yet, and the round
   the model picked for it. «Kinnita» fills that round's «Küsimustiku link»; nothing is written before.
 {% endcomment %}
-{% if not panel.configured %}<p class="regwatch__meta">LimeSurvey ühendus ei ole seadistatud: see abiline ei saa küsimustikke lugeda.</p>{% endif %}
+{% if not panel.configured %}<p class="regwatch__meta">LimeSurvey ühendus ei ole seadistatud: see abiline ei saa küsimustikke lugeda.</p>{% elif not panel.runs_here %}<p class="regwatch__meta">LimeSurvey ühendus on öise töö käes: abiline käib igal ööl koos küsimustike vastuste arvudega. «Käivita kohe» siin ei tööta.</p>{% endif %}
 <p class="regwatch__meta">Ootab otsust {{ panel.counts.pending }} · seotud {{ panel.counts.accepted }} · kõrvale jäetud {{ panel.counts.dismissed }} · sobivat ei leitud {{ panel.counts.rejected }}</p>
 {% if panel.pending %}
 <ul class="classify">

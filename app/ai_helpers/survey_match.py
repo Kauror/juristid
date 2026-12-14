@@ -46,6 +46,12 @@ ALREADY = "See ettepanek on juba otsustatud."
 TAKEN = "Sellel kaasamisel on küsimustiku link juba olemas."
 NO_ROUND = "Ettepanekus pole kaasamist."
 NOT_CONFIGURED = "LimeSurvey ühendus ei ole seadistatud"
+AT_NIGHT = (
+    "LimeSurvey kasutaja on ainult öise töö käes: see abiline käib igal ööl koos "
+    "küsimustike vastuste arvudega."
+)
+#: The nightly `survey-stats` step's last record counts as «the host has the login» this long.
+HOST_RECORD_DAYS = 3
 
 SYSTEM = """You help the legal department of the Estonian Chamber of Commerce and Industry \
 match its LimeSurvey questionnaires to the consultation rounds (Kaasamine) they were sent for. \
@@ -285,13 +291,35 @@ def dismiss(match: SurveyMatch, *, actor: Any) -> SurveyMatch:
     return locked
 
 
+def host_has_login() -> bool:
+    """Whether the nightly jobs can read LimeSurvey, as their last `survey-stats` record says.
+
+    The login is in the nightly jobs' environment only (`register-watch.env`), so the web
+    application cannot see it itself: a recent record that is not «not configured»
+    (`SKIPPED_DELIBERATE`, the command's OFF) means the host has it.
+    """
+    from app.core import nightly_outcome
+    from app.core.models import NightlyStepRecord
+
+    since = timezone.now() - dt.timedelta(days=HOST_RECORD_DAYS)
+    last = (
+        NightlyStepRecord.objects.filter(step="survey-stats", cycle_start__gte=since)
+        .order_by("-cycle_start", "-recorded_at")
+        .values_list("outcome", flat=True)
+        .first()
+    )
+    return last is not None and last != nightly_outcome.SKIPPED_DELIBERATE
+
+
 @runner.panel(Helper.SURVEY_MATCH)
 def panel() -> dict[str, Any]:
     rows = SurveyMatch.objects.select_related("engagement__matter")
     counts = dict(SurveyMatch.objects.values_list("status").annotate(n=Count("pk")).order_by())
     return {
         "template": "haldus/_ai_helper_survey_match.html",
-        "configured": limesurvey.configured(),
+        # Here (a nightly run or a shell with the login) or on the host's nightly jobs.
+        "configured": limesurvey.configured() or host_has_login(),
+        "runs_here": limesurvey.configured(),
         "pending": [
             {"match": m, "url": survey_url(m), "confidence": CONFIDENCE.get(m.confidence, "")}
             for m in rows.filter(status=ProposalStatus.PENDING)[:50]
