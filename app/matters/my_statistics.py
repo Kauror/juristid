@@ -507,9 +507,12 @@ def owned_at(ownership: Ownership, person_id: Any, day: date) -> Cell:
 
 
 def credit_opinion(fact: Any, ownership: Ownership) -> Any:
-    """Who a sent opinion is credited to: the recorded actor, else the owner that day."""
+    """Who a sent opinion is credited to: the recorded actor, else a confirmed former
+    sender (never anybody's account, docs/adr/0259), else the owner that day."""
     if fact.actor_id is not None:
         return _id(fact.actor_id)
+    if getattr(fact, "credited_to", ""):
+        return fact.credited_to
     return ownership.owner_at(fact.matter.matter_id, fact.sent_on)
 
 

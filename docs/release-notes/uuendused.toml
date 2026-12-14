@@ -9,7 +9,8 @@
 
 # r133 (14.12.2026, KO «build everything, merge them, and deploy them on your own»): #894 LimeSurvey abiline öise sammuga
 # (ADR 0255 muudatus), #895 Lovable'i võrdlus igal ööl + pildid ilma tekstita, #896 PDF-i tekst, #897 OneNote'i jagatud lehed
-# (käsk, kasutajale nähtav alles pärast andmesammu), #898 «Uus teema» lahkumiskaitse. Andmebaasi muudatusi ei ole.
+# (käsk, kasutajale nähtav alles pärast andmesammu), #898 «Uus teema» lahkumiskaitse,
+# #900 imporditud arvamuste kinnitatud saatjad (ADR 0259; migratsioon legacy_import 0038, andmesamm pärast paigaldust).
 [[day]]
 date = 2026-12-14
 basis = "deployment"
@@ -19,6 +20,7 @@ changes = [
   "Haldus: pilte, millelt tekstituvastus ühtegi sõna ei leidnud (fotod, ekraanipildid), ei loeta enam failitöötluse vigadeks. «Dokumentide töötlus» ja «Süsteemi seis» näitavad nüüd sama arvu ning ainult päris vigu.",
   "Mõne PDF-i tekst jäi seni lugemata, sest selles oli märke, mida ei saa salvestada. Need märgid jäetakse nüüd vahele ja ülejäänud tekst loetakse ning on otsingus leitav.",
   "Haldus → AI abilised: küsimustike sidumise abiline ei ütle enam «LimeSurvey ühendus ei ole seadistatud», kui ühendus on olemas. LimeSurvey kasutaja on ainult öise töö käes, nii et abiline käib igal ööl koos küsimustike vastuste arvudega; «Käivita kohe» ütleb seda, mitte ei proovi.",
+  "Statistikas ja Minu statistikas on 15 Lovable'ist imporditud vanemat arvamust nüüd selle juristi nimel, kes need tegelikult saatis (Kaspar, Ann, Martin, Mari-Lii ja Ireen), mitte teema praeguse vastutaja nimel.",
 ]
 
 # r132 — ADR 0257 (turvaaudit H-03) andmebaasi ühenduste logi; samas väljalaskes ADR 0258 konteinerite karmistus
