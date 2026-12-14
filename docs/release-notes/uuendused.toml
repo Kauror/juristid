@@ -7,6 +7,15 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
+# PDF-ide tekst: NUL ja üksikud asendusmärgid (owner 14.12). KAVANDATUD kuupäev: nihuta enne paigaldust
+# tegelikule päevale; kui sama päeva kirje on juba olemas (Lovable'i võrdluse PR), liida rida sinna.
+[[day]]
+date = 2026-12-15
+basis = "deployment"
+changes = [
+  "Mõne PDF-i tekst jäi seni lugemata, sest selles oli märke, mida ei saa salvestada. Need märgid jäetakse nüüd vahele ja ülejäänud tekst loetakse ning on otsingus leitav.",
+]
+
 # r132 — ADR 0257 (turvaaudit H-03) andmebaasi ühenduste logi; samas väljalaskes ADR 0258 konteinerite karmistus
 # ja AI abiliste viiba eraldajad (#888). Paigaldus taaskäivitab `db`.
 [[day]]
