@@ -19,6 +19,7 @@ outcome is its own line; it never changes this step's verdict.
 from __future__ import annotations
 
 import json
+import logging
 import time
 from typing import Any
 
@@ -27,6 +28,8 @@ from django.utils import timezone
 
 from app.matters import limesurvey
 from app.matters.models import EngagementSurveyStat, MatterEngagement
+
+logger = logging.getLogger(__name__)
 
 MAX_SURVEYS = 200
 
@@ -100,7 +103,12 @@ class Command(BaseCommand):
         from app.ai_helpers import runner
         from app.ai_helpers.enums import Helper
 
-        result = runner.run_one(Helper.SURVEY_MATCH)
+        try:
+            result = runner.run_one(Helper.SURVEY_MATCH)
+        except Exception:  # the helper's failure is never this step's (ADR 0255 amendment)
+            logger.exception("survey-stats: AI helper 4 failed")
+            self.stdout.write("Küsimustike sidumine: ebaõnnestus (vt logi)")
+            return
         notes = f" ({'; '.join(result.notes)})" if result.notes else ""
         self.stdout.write(
             f"Küsimustike sidumine: {result.state}; vaadatud {result.considered}, "

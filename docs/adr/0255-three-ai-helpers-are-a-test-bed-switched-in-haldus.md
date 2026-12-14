@@ -124,4 +124,8 @@ never in `juristid.env`, so the web application cannot read LimeSurvey. Helper 4
 `survey-stats` step (`fetch_survey_stats`, after the counts, only while its switch is on, at most its partii; its
 result is its own line and never changes the step's verdict). The Haldus panel says the host has the login when the
 step's last record within three days is anything but «not configured» (`SKIPPED_DELIBERATE`); «Käivita kohe» for
-this helper says it runs at night and runs nothing. No new secret location, no migration, no host-script change.
+this helper says it runs at night and runs nothing. A helper that raises is logged and printed as one line;
+the step still ends with its own outcome line. The model key: `docker exec --env-file register-watch.env` keeps the
+web container's own environment (juristid.env: `JURISTID_AI_BUDGET_*` and the usage ledger settings) and adds that
+file, which holds `ANTHROPIC_API_KEY` (checked on the host 14.12.2026; the web container alone has no model key). No
+new secret location, no migration, no host-script change.

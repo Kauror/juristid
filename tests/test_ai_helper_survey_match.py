@@ -372,3 +372,19 @@ def test_the_nightly_step_without_a_login_runs_no_helper(settings, monkeypatch):
     monkeypatch.setattr(runner, "run_one", lambda helper, **k: asked.append(helper))
     call_command("fetch_survey_stats", "--outcome-json", stdout=io.StringIO())
     assert asked == []
+
+
+def test_a_helper_that_raises_never_changes_the_steps_verdict(secret, monkeypatch):
+    import io
+
+    from django.core.management import call_command
+
+    def run_one(helper, **kwargs):
+        raise RuntimeError("database gone")
+
+    monkeypatch.setattr(runner, "run_one", run_one)
+    out = io.StringIO()
+    call_command("fetch_survey_stats", "--pause", "0", "--outcome-json", stdout=out)
+    lines = out.getvalue().rstrip().splitlines()
+    assert "Küsimustike sidumine: ebaõnnestus (vt logi)" in lines
+    assert lines[-1] == 'OUTCOME-JSON {"status": "NONE", "read": 0, "failed": 0}'
