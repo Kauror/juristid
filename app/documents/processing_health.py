@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from django.conf import settings
-from django.db.models import Count, Min, OuterRef, Subquery
+from django.db.models import Count, Min, OuterRef, Q, Subquery
 from django.utils import timezone
 
 from app.documents.enums import DerivativeStatus, ExtractionState
@@ -130,7 +130,9 @@ def real_failure_count() -> int:
     return (
         DocumentVersion.objects.filter(extraction_state=ExtractionState.FAILED)
         .annotate(code=Subquery(newest_failure_code))
-        .exclude(code__in=NO_TEXT_CODES | OCR_UNAVAILABLE_CODES)
+        # A FAILED version with no failed derivative row has code NULL and counts,
+        # as in collect(); `NOT (NULL IN (...))` alone would drop it.
+        .filter(Q(code__isnull=True) | ~Q(code__in=NO_TEXT_CODES | OCR_UNAVAILABLE_CODES))
         .count()
     )
 

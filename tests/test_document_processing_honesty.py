@@ -272,4 +272,8 @@ def test_the_one_statement_count_matches_the_full_reading(
         "publish_failed",
     ):
         _failed(capture_evidence(matter, uuid.uuid4().bytes, f"{uuid.uuid4()}.pdf", PDF), code)
-    assert processing_health.real_failure_count() == processing_health.collect().real_failures == 2
+    # A FAILED version with no failed derivative row at all still counts (coordinator review).
+    bare = capture_evidence(matter, uuid.uuid4().bytes, f"{uuid.uuid4()}.pdf", PDF)
+    bare.extraction_state = ExtractionState.FAILED
+    bare.save(update_fields=["extraction_state"])
+    assert processing_health.real_failure_count() == processing_health.collect().real_failures == 3
