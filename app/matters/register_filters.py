@@ -1323,7 +1323,7 @@ def saved_views(user: Any, params: Any, *, today: date | None = None) -> list[Sa
     # Resolved once for all four. `visible_to` asks the database about
     # break-glass grants, and four chips are not four different readers.
     population = Matter.objects.visible_to(user)
-    return [
+    views = [
         SavedView(
             key=key,
             label=label,
@@ -1336,3 +1336,8 @@ def saved_views(user: Any, params: Any, *, today: date | None = None) -> list[Sa
         )
         for key, label, view_params, warn in saved_view_definitions(today)
     ]
+    # A warning view at zero is a warning about nothing (01-EHITUSJUHIS §3.3:
+    # never a zero), so «Vastutajata · 0» is left out rather than shown — the
+    # owner, 2026-12-14. Kept while it is the view being read, so the chip that
+    # names the current list never vanishes from under it.
+    return [view for view in views if not (view.warn and view.count == 0 and not view.active)]

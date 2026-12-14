@@ -6,44 +6,49 @@ exclusions, era limits. No table names, no field paths, no enum values. The
 audience for this panel is somebody deciding whether to quote the number in a
 board paper, and what they need to know is what it counted and what it could
 not (Stage-2E brief 48).
+
+The headings are questions a reader would ask, not statistics terms (the owner,
+2026-12-14): «Populatsioon», «Ajavaade», «Lugeja», «Nimetaja» and «Katvus» were
+words of the trade, and the definition's version number is a developer's fact
+— it stays on Definitsioonid, beside the catalogue key, and leaves this panel.
 {% endcomment %}
 
 <dl>
-  <dt>Mida see mõõdab</dt>
+  <dt>Mida see näitab</dt>
   <dd>{{ definition.description_et }}</dd>
 
-  <dt>Populatsioon</dt>
+  <dt>Mida loetakse</dt>
   <dd>{{ definition.source_population_et }}</dd>
 
   {% if definition.numerator_et %}
-    <dt>Lugeja</dt>
+    <dt>Loetakse kokku</dt>
     <dd>{{ definition.numerator_et }}</dd>
   {% endif %}
 
   {% if definition.denominator_et %}
-    <dt>Nimetaja</dt>
+    <dt>Kõigist, mille hulgast</dt>
     <dd>{{ definition.denominator_et }}</dd>
   {% endif %}
 
-  <dt>Ajavaade</dt>
+  <dt>Mis kuupäeva järgi</dt>
   <dd>
     {{ definition.time_basis.label|default:"—" }} —
     {% if definition.respects_period %}
-      piiratud valitud perioodiga
+      loetakse valitud perioodi sees
     {% else %}
-      periood ei piira seda näitajat
+      näitab praegust seisu, valitud periood seda ei muuda
     {% endif %}
   </dd>
 
   {% if result and result.coverage_denominator %}
-    <dt>Katvus</dt>
+    <dt>Kui paljudel on andmed olemas</dt>
     <dd>
       {{ result.coverage_count }} / {{ result.coverage_denominator }}
       ({{ result.coverage_percentage|floatformat:1 }}%)
       {% if definition.coverage_description_et %} — {{ definition.coverage_description_et }}{% endif %}
     </dd>
   {% elif definition.coverage_description_et %}
-    <dt>Katvus</dt>
+    <dt>Kui paljudel on andmed olemas</dt>
     <dd>{{ definition.coverage_description_et }}</dd>
   {% endif %}
 
@@ -53,12 +58,12 @@ not (Stage-2E brief 48).
   {% endif %}
 
   {% if definition.earliest_reliable_period %}
-    <dt>Varaseim usaldusväärne aasta</dt>
+    <dt>Usaldusväärne alates aastast</dt>
     <dd>{{ definition.earliest_reliable_period }}</dd>
   {% endif %}
 
   {% if definition.source_era_limitations_et %}
-    <dt>Allika piirangud</dt>
+    <dt>Mida andmed ei kata</dt>
     <dd>{{ definition.source_era_limitations_et }}</dd>
   {% endif %}
 
@@ -68,15 +73,8 @@ not (Stage-2E brief 48).
   {% endif %}
 
   {% if definition.drillthrough_et %}
-    <dt>Kust kirjed avanevad</dt>
+    <dt>Mis avaneb numbrile klõpsates</dt>
     <dd>{{ definition.drillthrough_et }}</dd>
   {% endif %}
 
-  {% comment %}
-    The version as a number. The catalogue key is not a lawyer's word: it is
-    shown, muted, only beside the Estonian name on the Definitsioonid page
-    (UX-06).
-  {% endcomment %}
-  <dt>Definitsiooni versioon</dt>
-  <dd>{{ definition.version }}</dd>
 </dl>

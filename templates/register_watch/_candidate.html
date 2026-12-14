@@ -1,5 +1,5 @@
 <li class="regwatch__row">
-  <span class="regwatch__strength regwatch__strength--{{ candidate.strength|default:'unjudged'|lower }}">{{ candidate.get_strength_display }}</span>
+  <span class="regwatch__strength regwatch__strength--{{ candidate.strength|default:'unjudged'|lower }}" data-instant-tip="{{ candidate.strength_tip }}">{{ candidate.get_strength_display }}</span>
   <div class="regwatch__body">
     <span class="regwatch__title">{{ candidate.title }}</span>
     {% if candidate.reason %}<span class="regwatch__note">{{ candidate.reason }}</span>{% endif %}
@@ -16,11 +16,24 @@
     <form class="regwatch__actions regwatch__actions--stack" method="post" action="{% url 'register_watch:candidate_decide' pk=candidate.pk %}">
       {% csrf_token %}
       <button type="submit" name="otsus" value="lisa" class="button button--primary button--tiny">Uus teema</button>
+      {% comment %}
+        «Seo»: a Teema number as before, or a few letters of its title, which
+        lists the matching open Teemad under the field — each one links the
+        draft at a click (owner, 2026-12-14). Enter in the field means «Seo»,
+        not the form's first button «Uus teema» (static/js/ux.js).
+      {% endcomment %}
       <span class="regwatch__attach">
-        <label class="visually-hidden" for="seo-{{ candidate.pk }}">Teema number</label>
-        <input id="seo-{{ candidate.pk }}" name="teema" class="field__input regwatch__teema-input" type="text" inputmode="numeric" placeholder="Teema nr" value="{{ candidate.related_shown.display_reference|default:'' }}">
+        <label class="visually-hidden" for="seo-{{ candidate.pk }}">Teema nimi või number</label>
+        <input id="seo-{{ candidate.pk }}" name="teema" class="field__input regwatch__teema-input" type="search" autocomplete="off" spellcheck="false"
+               placeholder="Teema nimi või nr" value="{{ candidate.related_shown.display_reference|default:'' }}"
+               aria-controls="seo-{{ candidate.pk }}-valikud"
+               hx-get="{% url 'register_watch:candidate_teema_choices' %}"
+               hx-trigger="input changed delay:300ms, search"
+               hx-target="#seo-{{ candidate.pk }}-valikud"
+               hx-swap="innerHTML">
         <button type="submit" name="otsus" value="seo" class="button button--secondary button--tiny">Seo</button>
       </span>
+      <div class="regwatch__choicelist" id="seo-{{ candidate.pk }}-valikud" aria-live="polite"></div>
       <button type="submit" name="otsus" value="jata" class="button button--quiet button--tiny">Märgi loetuks</button>
       {% if candidate.judging_exhausted and not candidate.ai_retry_at %}<button type="submit" name="otsus" value="hinda" class="button button--quiet button--tiny">Hinda uuesti</button>{% endif %}
     </form>

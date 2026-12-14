@@ -281,7 +281,8 @@ def test_the_page_says_which_items_are_unjudged():
     html = client.get(reverse("register_watch:agendas")).content.decode()
 
     assert "2 punkti hindamata" in html
-    assert html.count('<span class="regwatch__strength">Hindamata</span>') == 2
+    assert html.count('<span class="regwatch__strength" data-instant-tip=') == 2
+    assert html.count("Seda päevakorrapunkti pole veel hinnatud.") == 2
 
 
 # -- who is told ----------------------------------------------------------------------
@@ -342,4 +343,4 @@ def test_with_the_model_off_no_item_is_marked_but_the_agenda_is():
     html = client.get(reverse("register_watch:agendas")).content.decode()
 
     assert " · hindamata" in html
-    assert '<span class="regwatch__strength">Hindamata</span>' not in html
+    assert ">Hindamata</span>" not in html

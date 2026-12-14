@@ -12,6 +12,7 @@ urlpatterns = [
     path("", RedirectView.as_view(pattern_name="register_watch:candidates"), name="home"),
     path("eelnoud/", candidate_views.candidate_list, name="candidates"),
     path("eelnoud/<uuid:pk>/", candidate_views.decide, name="candidate_decide"),
+    path("eelnoud/teemad/", candidate_views.teema_choices, name="candidate_teema_choices"),
     path("nahtavus/", candidate_views.audience, name="candidate_audience"),
     path("valitsus/", candidate_views.agenda_list, name="agendas"),
     path("valitsus/<uuid:pk>/", candidate_views.agenda_decide, name="agenda_decide"),

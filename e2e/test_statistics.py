@@ -286,8 +286,8 @@ def test_a_definition_is_available_beside_every_number(page, base_url, screensho
     # A remembered block (docs/adr/0194): asked for open, not toggled.
     expect(disclosure.locator(":scope > summary")).to_contain_text("Kuidas arvutatakse?")
     open_disclosure(disclosure)
-    expect(disclosure).to_contain_text("Populatsioon")
-    expect(disclosure).to_contain_text("Ajavaade")
+    expect(disclosure).to_contain_text("Mida loetakse")
+    expect(disclosure).to_contain_text("Mis kuupäeva järgi")
     screenshots(page, "statistika-definitsioon")
 
 

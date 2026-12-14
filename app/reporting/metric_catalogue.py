@@ -250,7 +250,7 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
         ACTIVE_FULL_MATTERS,
         "Aktiivseid teemasid",
         "Avatud täielikud teemad praegu. Arhiivikirjed ei ole aktiivne töö.",
-        population="Avatud teemad, kirje liik FULL",
+        population="Avatud teemad (arhiivikirjed välja arvatud)",
         time_basis=TimeBasis.POINT_IN_TIME,
         eligible_record_modes=(RecordMode.FULL.value,),
         required_fields=("is_open", "record_mode"),
@@ -350,7 +350,7 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
             "Kus praegu avatud täielike teemade väline menetlus seisab. "
             "Arhiivikirjed ei ole aktiivne töö ega kuulu siia."
         ),
-        population="Avatud teemad, kirje liik FULL",
+        population="Avatud teemad (arhiivikirjed välja arvatud)",
         time_basis=TimeBasis.POINT_IN_TIME,
         eligible_record_modes=(RecordMode.FULL.value,),
         required_fields=("is_open", "record_mode"),
@@ -363,7 +363,9 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
             "perioodi ja sisaldab ka arhiivikirjeid, millel hetkeseisu "
             "õigustatult ei ole."
         ),
-        drillthrough_et="Teemade register: avatud, kirje liik FULL, valitud hetkeseis",
+        drillthrough_et=(
+            "Teemade register: avatud teemad valitud hetkeseisuga, arhiivikirjed välja arvatud"
+        ),
     ),
     _matter(
         ACTIVE_FULL_MATTERS_BY_RESPONSIBILITY,
@@ -372,7 +374,7 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
             "Praegune portfell vastutajate kaupa, allika nimetuse järgi. "
             "Hetkeseisu inventuur, mitte töökoormus ega tulemuslikkus."
         ),
-        population="Avatud teemad, kirje liik FULL",
+        population="Avatud teemad (arhiivikirjed välja arvatud)",
         time_basis=TimeBasis.POINT_IN_TIME,
         eligible_record_modes=(RecordMode.FULL.value,),
         respects_period=False,
@@ -579,7 +581,10 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
         "Juristides loodud uusi teemasid perioodil",
         "Juristides endas loodud täielikud teemad, mille saabumise kuupäev on perioodis. "
         "Lovable'ist ja registrist tulnud teemad on Ülevaate näitajas «Sisse tulnud teemad».",
-        population="Nähtavad teemad, kirje liik FULL, päritolu NATIVE",
+        population=(
+            "Juristides loodud teemad (registrist ja OneNote'ist "
+            "tulnud ning arhiivikirjed välja arvatud)"
+        ),
         time_basis=TimeBasis.RECEIVED_DATE,
         eligible_record_modes=(RecordMode.FULL.value,),
         eligible_origins=(MatterOrigin.NATIVE.value,),
@@ -587,8 +592,7 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
         coverage_description_et="Teemad, millel on saabumise kuupäev",
         minimum_coverage=0.0,
         drillthrough_et=(
-            "Teemade register: kirje liik FULL, päritolu NATIVE, saabumise "
-            "kuupäev mõõdetud vahemikus."
+            "Teemade register: Juristides loodud teemad, saabumise kuupäev mõõdetud vahemikus."
         ),
     ),
     _matter(
@@ -599,7 +603,10 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
             "populatsioon ja sama kell nagu näitajal „Juristides loodud uusi teemasid "
             "perioodil“."
         ),
-        population="Nähtavad teemad, kirje liik FULL, päritolu NATIVE, saabumise kuupäev teada",
+        population=(
+            "Juristides loodud teemad, mille saabumise kuupäev on teada (registrist "
+            "ja OneNote'ist tulnud ning arhiivikirjed välja arvatud)"
+        ),
         time_basis=TimeBasis.RECEIVED_DATE,
         eligible_record_modes=(RecordMode.FULL.value,),
         eligible_origins=(MatterOrigin.NATIVE.value,),
@@ -613,8 +620,8 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
             "tühi kuu on mõõdetud null; akna taha tulpa ei joonistata."
         ),
         drillthrough_et=(
-            "Teemade register: kirje liik FULL, päritolu NATIVE, saabumise "
-            "kuupäev tulba kuus (perioodi piires). Pealkiri avab kogu mõõdetud "
+            "Teemade register: Juristides loodud teemad, saabumise kuupäev tulba "
+            "kuus (perioodi piires). Pealkiri avab kogu mõõdetud "
             "vahemiku."
         ),
     ),
@@ -625,7 +632,10 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
             "Kes sai millisel kuul uusi teemasid. Saabunud töö jaotus, mitte "
             "tehtud töö maht ega juristide võrdlus."
         ),
-        population="Nähtavad teemad, kirje liik FULL, päritolu NATIVE, saabumise kuupäev teada",
+        population=(
+            "Juristides loodud teemad, mille saabumise kuupäev on teada (registrist "
+            "ja OneNote'ist tulnud ning arhiivikirjed välja arvatud)"
+        ),
         time_basis=TimeBasis.RECEIVED_DATE,
         eligible_record_modes=(RecordMode.FULL.value,),
         eligible_origins=(MatterOrigin.NATIVE.value,),
@@ -644,7 +654,10 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
             "Käesolev aasta tänase kuupäevani, võrrelduna eelmise aasta sama "
             "ajavahemikuga. Mahu muutus, mitte tulemuslikkus."
         ),
-        population="Nähtavad teemad, kirje liik FULL, päritolu NATIVE, saabumise kuupäev teada",
+        population=(
+            "Juristides loodud teemad, mille saabumise kuupäev on teada (registrist "
+            "ja OneNote'ist tulnud ning arhiivikirjed välja arvatud)"
+        ),
         time_basis=TimeBasis.RECEIVED_DATE,
         eligible_record_modes=(RecordMode.FULL.value,),
         eligible_origins=(MatterOrigin.NATIVE.value,),
@@ -666,7 +679,7 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
         ACTIVE_WITHOUT_NEXT_ACTION,
         "Aktiivseid ilma järgmise tegevuseta",
         "Avatud täielikud teemad, millel ei ole ühtki kehtivat järgmist tegevust.",
-        population="Avatud teemad, kirje liik FULL",
+        population="Avatud teemad (arhiivikirjed välja arvatud)",
         time_basis=TimeBasis.POINT_IN_TIME,
         eligible_record_modes=(RecordMode.FULL.value,),
         exclusions_et="Arhiivikirjed — neil ei peagi järgmist tegevust olema",
@@ -676,7 +689,7 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
         ACTIVE_WITHOUT_OWNER,
         "Aktiivseid ilma vastutajata",
         "Avatud täielikud teemad, millel ei ole vastutajat.",
-        population="Avatud teemad, kirje liik FULL",
+        population="Avatud teemad (arhiivikirjed välja arvatud)",
         time_basis=TimeBasis.POINT_IN_TIME,
         eligible_record_modes=(RecordMode.FULL.value,),
         respects_period=False,
@@ -685,7 +698,7 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
         ACTIVE_WITHOUT_STAGE,
         "Aktiivseid ilma hetkeseisuta",
         "Avatud täielikud teemad, millel ei ole menetlusetappi määratud.",
-        population="Avatud teemad, kirje liik FULL",
+        population="Avatud teemad (arhiivikirjed välja arvatud)",
         time_basis=TimeBasis.POINT_IN_TIME,
         eligible_record_modes=(RecordMode.FULL.value,),
         respects_period=False,
@@ -735,7 +748,9 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
         "Arvamuse tähtaegu ees",
         "Avatud täielikud teemad, mille arvamuse tähtaeg on veel tulemas ja "
         "millele Koda ei ole veel vastanud.",
-        population="Avatud teemad, kirje liik FULL, vastamata arvamuse tähtajaga",
+        population=(
+            "Avatud teemad, millel on vastamata arvamuse tähtaeg (arhiivikirjed välja arvatud)"
+        ),
         time_basis=TimeBasis.POINT_IN_TIME,
         # 2: an answered deadline is no longer counted — the one definition of
         # an outstanding `Arvamuse tähtaeg` (`work_items.response_obligation_

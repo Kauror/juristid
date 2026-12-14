@@ -18844,7 +18844,52 @@ a.statpanel__note {
 }
 
 .regwatch__teema-input {
-  width: 7rem;
+  width: 10rem;
+}
+
+/* «Seo» by title (owner, 2026-12-14): the matching open Teemad drop under the
+   field, wider than the narrow column of answers so a title can be read. */
+.regwatch__choicelist {
+  position: relative;
+}
+
+.regwatch__choices {
+  position: absolute;
+  top: var(--spacing-1);
+  right: 0;
+  z-index: 20;
+  width: min(24rem, calc(100vw - 32px));
+  margin: 0;
+  padding: var(--spacing-1);
+  list-style: none;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--surface-elevated);
+  box-shadow: var(--shadow-popover);
+}
+
+.regwatch__choice {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: var(--spacing-1) var(--spacing-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.regwatch__choice:hover,
+.regwatch__choice:focus-visible {
+  background: var(--surface-hover);
+}
+
+.regwatch__choicetitle {
+  font-weight: 600;
 }
 
 .createform__candidate {
@@ -19238,6 +19283,7 @@ a.statpanel__note {
   font-size: var(--typography-size-meta);
   line-height: 1.35;
   box-shadow: var(--shadow-popover);
+  overflow-wrap: anywhere;
   pointer-events: none;
 }
 
