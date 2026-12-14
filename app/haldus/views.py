@@ -245,7 +245,7 @@ def _processing_errors() -> dict[str, Any]:
     from app.legacy_import.models import MatterSourceReference
 
     return {
-        "extraction_failed": _safely(lambda: processing_health.collect().real_failures),
+        "extraction_failed": _safely(processing_health.real_failure_count),
         "onenote_failed": _safely(
             lambda: MatterSourceReference.objects.filter(
                 onenote_content_status=OneNoteContentStatus.FAILED

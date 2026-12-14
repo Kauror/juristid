@@ -258,3 +258,18 @@ def test_the_same_name_with_other_bytes_is_announced(signed_in, specialist, evid
     _upload(signed_in, matter, "kiri.pdf", b"%PDF-1.4 esimene")
     said = _upload(signed_in, matter, "kiri.pdf", b"%PDF-1.4 teine")
     assert said[-1].startswith("Sellel teemal on juba sama nimega dokument: «kiri.pdf»")
+
+
+def test_the_one_statement_count_matches_the_full_reading(
+    specialist, capture_evidence, worker_mark
+):
+    matter = factories.MatterFactory(owner=specialist)
+    for code in (
+        "no_recognisable_text",
+        "no_text",
+        "ocr_unavailable",
+        "parser_crashed",
+        "publish_failed",
+    ):
+        _failed(capture_evidence(matter, uuid.uuid4().bytes, f"{uuid.uuid4()}.pdf", PDF), code)
+    assert processing_health.real_failure_count() == processing_health.collect().real_failures == 2

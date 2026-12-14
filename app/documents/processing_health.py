@@ -119,6 +119,22 @@ def _parser_socket(name: str) -> ServiceMark:
     return ServiceMark(label, "ok", "Pesa vastab")
 
 
+def real_failure_count() -> int:
+    """`Health.real_failures` in one statement, for a page that needs only the number
+    (Süsteemi seis; the /haldus/ query budget)."""
+    newest_failure_code = (
+        DocumentDerivative.objects.filter(version=OuterRef("pk"), status=DerivativeStatus.FAILED)
+        .order_by("-built_at")
+        .values("error_code")[:1]
+    )
+    return (
+        DocumentVersion.objects.filter(extraction_state=ExtractionState.FAILED)
+        .annotate(code=Subquery(newest_failure_code))
+        .exclude(code__in=NO_TEXT_CODES | OCR_UNAVAILABLE_CODES)
+        .count()
+    )
+
+
 def collect(now: dt.datetime | None = None) -> Health:
     now = now or timezone.now()
     states = {
