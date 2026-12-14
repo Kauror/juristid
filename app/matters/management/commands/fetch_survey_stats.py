@@ -8,6 +8,12 @@ round. Does nothing, and says so, while the host secrets
 `JURISTID_LIMESURVEY_USER` / `JURISTID_LIMESURVEY_PASSWORD` are unset.
 ``--dry-run`` lists the surveys it would ask about and asks nothing.
 ``--outcome-json`` ends with one machine line the nightly cycle reads (ADR 0246 amendment).
+
+After the counts, the same run lets AI helper 4 (survey matching, docs/adr/0255 §3.4)
+look for surveys no Kaasamine names yet, when its switch is on in Haldus. The
+LimeSurvey login lives only in the nightly jobs' environment (`register-watch.env`),
+never in the web application's, so this is where helper 4 can read LimeSurvey. Its
+outcome is its own line; it never changes this step's verdict.
 """
 
 from __future__ import annotations
@@ -59,6 +65,7 @@ class Command(BaseCommand):
             return
         if not refs:
             self.stdout.write("Küsimustikke ei ole: midagi ei küsitud.")
+            self._match_surveys()
             self._outcome(options, "NONE", 0, 0)
             return
         read = failed = inactive = 0
@@ -84,7 +91,21 @@ class Command(BaseCommand):
             f"Loetud {read} (neist mitteaktiivseid {inactive}), ebaõnnestus {failed}."
         )
         status = "OK" if not failed else ("FAILED" if not read else "PARTIAL")
+        self._match_surveys()
         self._outcome(options, status, read, failed)
+
+    def _match_surveys(self) -> None:
+        """AI helper 4 with the host's LimeSurvey login (docs/adr/0255 §3.4): only while
+        its switch is on, at most its own partii; a failure is logged, never this step's."""
+        from app.ai_helpers import runner
+        from app.ai_helpers.enums import Helper
+
+        result = runner.run_one(Helper.SURVEY_MATCH)
+        notes = f" ({'; '.join(result.notes)})" if result.notes else ""
+        self.stdout.write(
+            f"Küsimustike sidumine: {result.state}; vaadatud {result.considered}, "
+            f"ettepanekuid {result.kept}, ebaõnnestus {result.failed}{notes}"
+        )
 
     def _outcome(self, options: dict[str, Any], status: str, read: int, failed: int) -> None:
         """The machine line the cycle's outcome reader takes (like fetch_ecb_rates)."""

@@ -116,3 +116,12 @@ nightly cycle is a separate step with its own budget (a later pull request), so 
 - Production use with real data starts only when the owner turns a switch on.
 - Reversible: switching off stops every run at once; the stored proposals and lines stay for review and can be
   deleted with the app's tables.
+
+## Amendment 14.12.2026: helper 4 runs with the nightly LimeSurvey step
+
+The LimeSurvey stats user's login is in the nightly jobs' environment only (`config/register-watch.env`, ADR 0246),
+never in `juristid.env`, so the web application cannot read LimeSurvey. Helper 4 therefore runs inside the nightly
+`survey-stats` step (`fetch_survey_stats`, after the counts, only while its switch is on, at most its partii; its
+result is its own line and never changes the step's verdict). The Haldus panel says the host has the login when the
+step's last record within three days is anything but «not configured» (`SKIPPED_DELIBERATE`); «Käivita kohe» for
+this helper says it runs at night and runs nothing. No new secret location, no migration, no host-script change.

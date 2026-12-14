@@ -259,3 +259,116 @@ def test_the_survey_switch_migration_reverses_and_reapplies_over_switched_on_hel
     assert HelperSwitch.objects.get(helper=Helper.SURVEY_MATCH).enabled is False
     other.refresh_from_db()
     assert other.enabled is True and other.batch_size == 9
+
+
+# The LimeSurvey login is the nightly jobs' only (register-watch.env), never the web
+# application's (14.12.2026): helper 4 runs with the nightly `survey-stats` step, and the
+# page reads that step's last record to say whether the host has the login.
+
+
+def _night(outcome, days_ago=0):
+    from django.utils import timezone
+
+    from app.core.models import NightlyStepRecord
+
+    when = timezone.now() - dt.timedelta(days=days_ago)
+    return NightlyStepRecord.objects.create(
+        cycle_start=when, step="survey-stats", outcome=outcome, recorded_at=when
+    )
+
+
+@pytest.mark.parametrize(
+    "outcome, days_ago, expected",
+    [
+        ("SUCCEEDED_NO_NEW", 0, True),
+        ("SUCCEEDED", 1, True),
+        ("FAILED", 0, True),
+        ("SKIPPED_DELIBERATE", 0, False),
+        ("SUCCEEDED", survey_match.HOST_RECORD_DAYS + 1, False),
+        (None, 0, False),
+    ],
+)
+def test_the_page_knows_the_host_has_the_login_from_the_nightly_record(
+    settings, outcome, days_ago, expected
+):
+    settings.LIMESURVEY_USER = ""
+    settings.LIMESURVEY_PASSWORD = ""
+    if outcome:
+        _night(outcome, days_ago)
+    panel = survey_match.panel()
+    assert panel["configured"] is expected
+    assert panel["runs_here"] is False
+
+
+def test_the_page_says_the_helper_runs_at_night_when_only_the_host_has_the_login(client, settings):
+    settings.LIMESURVEY_USER = ""
+    settings.LIMESURVEY_PASSWORD = ""
+    tech, code = technical_admin()
+    full_admin()
+    verified(client, tech, code)
+    _night("SUCCEEDED_NO_NEW")
+    html = client.get(reverse("haldus:ai_helpers")).content.decode()
+    assert "ei ole seadistatud" not in html
+    assert "on öise töö käes" in html
+
+
+def test_run_now_without_the_login_here_runs_nothing_and_says_when_it_runs(
+    client, settings, monkeypatch
+):
+    settings.LIMESURVEY_USER = ""
+    settings.LIMESURVEY_PASSWORD = ""
+    tech, code = technical_admin()
+    full_admin()
+    verified(client, tech, code)
+    _on()
+    ran: list = []
+    monkeypatch.setattr(runner, "run_one", lambda *a, **k: ran.append(a))
+    response = client.post(
+        reverse("haldus:ai_helpers_run", kwargs={"helper": Helper.SURVEY_MATCH}), follow=True
+    )
+    assert ran == []
+    assert survey_match.AT_NIGHT in response.content.decode()
+
+
+@pytest.mark.parametrize("with_link", [False, True])
+def test_the_nightly_step_runs_helper_four_with_the_hosts_login(secret, monkeypatch, with_link):
+    import io
+
+    from django.core.management import call_command
+
+    if with_link:
+        _round(url=f"https://{HOST}/383166")
+    monkeypatch.setattr(
+        limesurvey,
+        "_call",
+        lambda host, method, params: (
+            "session-key"
+            if method == "get_session_key"
+            else ("3" if method == "get_summary" else "OK")
+        ),
+    )
+    asked: list = []
+
+    def run_one(helper, **kwargs):
+        asked.append(helper)
+        return runner.Result(helper, state=runner.OFF)
+
+    monkeypatch.setattr(runner, "run_one", run_one)
+    out = io.StringIO()
+    call_command("fetch_survey_stats", "--pause", "0", "--outcome-json", stdout=out)
+    assert asked == [Helper.SURVEY_MATCH]
+    assert "Küsimustike sidumine: väljas" in out.getvalue()
+    assert out.getvalue().rstrip().splitlines()[-1].startswith("OUTCOME-JSON ")
+
+
+def test_the_nightly_step_without_a_login_runs_no_helper(settings, monkeypatch):
+    import io
+
+    from django.core.management import call_command
+
+    settings.LIMESURVEY_USER = ""
+    settings.LIMESURVEY_PASSWORD = ""
+    asked: list = []
+    monkeypatch.setattr(runner, "run_one", lambda helper, **k: asked.append(helper))
+    call_command("fetch_survey_stats", "--outcome-json", stdout=io.StringIO())
+    assert asked == []
