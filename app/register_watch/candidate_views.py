@@ -7,6 +7,7 @@ a Teema that already exists, «Märgi loetuks» only records the decision.
 
 from __future__ import annotations
 
+import uuid
 from typing import Any, cast
 
 from django.contrib import messages
@@ -22,6 +23,7 @@ from app.core.decorators import business_write_required
 from app.core.errors import DomainError
 from app.register_watch import candidate_notices, candidates
 from app.register_watch.models import GovernmentAgenda, Strength, SweepRun
+from app.search.services import clean_query, search_matters
 
 NOT_HERE = "Lehte ei leitud."
 NO_TEEMA = "Sellist avatud teemat ei leitud."
@@ -40,6 +42,72 @@ def _visible_open_teema(user: Any, reference: str) -> Any:
         Matter.objects.visible_to(user)
         .filter(condition, is_open=True, deleted_at__isnull=True)
         .first()
+    )
+
+
+def _visible_open_teema_by_pk(user: Any, raw_pk: str) -> Any:
+    """The Teema a person picked from «Seo»'s list, if they may still link it.
+
+    The list was drawn for them a moment ago, but nothing in a posted value is
+    trusted: the same visibility and openness `_visible_open_teema` asks of a
+    typed number is asked again here.
+    """
+    from app.matters.models import Matter
+
+    try:
+        pk = uuid.UUID(raw_pk)
+    except (TypeError, ValueError):
+        return None
+    return (
+        Matter.objects.visible_to(user).filter(pk=pk, is_open=True, deleted_at__isnull=True).first()
+    )
+
+
+#: How many Teemad «Seo» offers for what was typed, and from how many letters.
+TEEMA_CHOICE_LIMIT = 6
+TEEMA_CHOICE_MIN_CHARACTERS = 3
+
+
+def teema_choices_for(user: Any, query: str) -> list[Any]:
+    """Open Teemad matching what was typed into «Seo», best first. Read only.
+
+    The header search's own ranking and boundary (`search_matters`), so a Teema
+    this person may not open is never offered, by title, reference or keyword
+    (docs/adr/0038). Open ones only, as the link itself requires.
+    """
+    query = clean_query(query)
+    if len(query) < TEEMA_CHOICE_MIN_CHARACTERS:
+        return []
+    found = search_matters(query=query, user=user, limit=TEEMA_CHOICE_LIMIT * 3)
+    open_matters = [
+        result.matter
+        for result in found
+        if result.matter.is_open and result.matter.deleted_at is None
+    ]
+    return open_matters[:TEEMA_CHOICE_LIMIT]
+
+
+@login_required
+@business_write_required
+@require_http_methods(["GET"])
+def teema_choices(request: HttpRequest) -> HttpResponse:
+    """«Seo» on a new draft: the Teemad that match what was typed (owner, 2026-12-14).
+
+    A number alone was the only way in, and nobody carries `2026_280` in their
+    head. Typing a few letters of the title now lists the open Teemad that match,
+    each a button that links the draft to it at once. Writes nothing itself;
+    the choice posts to `decide`, which checks it again.
+    """
+    if not candidate_notices.may_decide(request.user):
+        raise Http404(NOT_HERE)
+    query = str(request.GET.get("teema", ""))
+    return render(
+        request,
+        "register_watch/_teema_choices.html",
+        {
+            "choices": teema_choices_for(request.user, query),
+            "asked": len(clean_query(query)) >= TEEMA_CHOICE_MIN_CHARACTERS,
+        },
     )
 
 
@@ -241,7 +309,9 @@ def decide(request: HttpRequest, pk: Any) -> HttpResponse:
     if candidate is None:
         messages.error(request, candidates.ALREADY_DECIDED)
         return _back()
-    decision = request.POST.get("otsus")
+    # A Teema picked from «Seo»'s list is its own submit button, so it carries
+    # the Teema rather than `otsus` — and means «Seo».
+    decision = "seo" if request.POST.get("seo_teema") else request.POST.get("otsus")
     if decision == "lisa":
         return HttpResponseRedirect(f"{reverse('matters:matter_create')}?kandidaat={candidate.pk}")
     try:
@@ -251,7 +321,12 @@ def decide(request: HttpRequest, pk: Any) -> HttpResponse:
             messages.success(request, RETRY_DONE)
             return _back()
         if decision == "seo":
-            matter = _visible_open_teema(request.user, str(request.POST.get("teema", "")))
+            picked = request.POST.get("seo_teema")
+            matter = (
+                _visible_open_teema_by_pk(request.user, str(picked))
+                if picked
+                else _visible_open_teema(request.user, str(request.POST.get("teema", "")))
+            )
             if matter is None:
                 messages.error(request, NO_TEEMA)
                 return _back()

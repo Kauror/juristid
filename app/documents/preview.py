@@ -67,7 +67,9 @@ STATE_TONES: dict[str, str] = {
 #: Failures that are not failures of the reader (audit FUNB-06, docs/adr/0239 §1):
 #: the file held no text to read, or the text was on an image and recognition is
 #: not installed. Told by the code the failed derivative row carries.
-NO_TEXT_CODES = frozenset({"no_text", "no_text_layer"})
+#: «no_recognisable_text» (14.12.2026): recognition ran on an image and found no
+#: words in it — a photo or a picture, not a reader failure.
+NO_TEXT_CODES = frozenset({"no_text", "no_text_layer", "no_recognisable_text"})
 OCR_UNAVAILABLE_CODES = frozenset({"ocr_unavailable"})
 
 #: A file waiting while no corpus worker runs (docs/adr/0072 §3: corpus-wide

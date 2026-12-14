@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from django.conf import settings
-from django.db.models import Count, Min, OuterRef, Subquery
+from django.db.models import Count, Min, OuterRef, Q, Subquery
 from django.utils import timezone
 
 from app.documents.enums import DerivativeStatus, ExtractionState
@@ -117,6 +117,24 @@ def _parser_socket(name: str) -> ServiceMark:
     finally:
         probe.close()
     return ServiceMark(label, "ok", "Pesa vastab")
+
+
+def real_failure_count() -> int:
+    """`Health.real_failures` in one statement, for a page that needs only the number
+    (Süsteemi seis; the /haldus/ query budget)."""
+    newest_failure_code = (
+        DocumentDerivative.objects.filter(version=OuterRef("pk"), status=DerivativeStatus.FAILED)
+        .order_by("-built_at")
+        .values("error_code")[:1]
+    )
+    return (
+        DocumentVersion.objects.filter(extraction_state=ExtractionState.FAILED)
+        .annotate(code=Subquery(newest_failure_code))
+        # A FAILED version with no failed derivative row has code NULL and counts,
+        # as in collect(); `NOT (NULL IN (...))` alone would drop it.
+        .filter(Q(code__isnull=True) | ~Q(code__in=NO_TEXT_CODES | OCR_UNAVAILABLE_CODES))
+        .count()
+    )
 
 
 def collect(now: dt.datetime | None = None) -> Health:

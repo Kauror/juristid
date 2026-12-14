@@ -102,6 +102,15 @@ somebody is typing into would move the caret on every keystroke.
         </form>
       </details>
       {% include "matters/partials/register_exports.html" %}
+      {% if can_assign_owner and total %}
+        {% comment %}
+          «Anna üle…» (owner, 2026-12-14): every Teema of this narrowing, ticked,
+          to one colleague — for a person who leaves or goes on holiday. A link,
+          because it only opens the list; the hand-over is the POST on that page
+          (app/matters/handover_views.py).
+        {% endcomment %}
+        <a class="columnbar__trigger" href="{% url 'matters:bulk_handover' %}?{{ query_string }}">Anna üle…</a>
+      {% endif %}
     </div>
     {% if sort_notice %}<p class="registernotice" role="status">{{ sort_notice }}</p>{% endif %}
   {% endif %}

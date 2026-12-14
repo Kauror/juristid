@@ -72,7 +72,9 @@
     <h1 class="pagehead__title">Uus teema</h1>
   </div>
 
+  {# Leaving with something filed in, ticked or staged asks first (`holdsUnsavedPage`, static/js/app.js). A bound form here is always a refused save: a saved one redirects. #}
   <form class="form createform" method="post" data-counterparty-form
+        data-leave-guard{% if form.is_bound %} data-draft-refused{% endif %}
         action="{% url 'matters:matter_create' %}"
         enctype="multipart/form-data">
     {% csrf_token %}

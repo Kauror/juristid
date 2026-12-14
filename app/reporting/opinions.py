@@ -157,6 +157,11 @@ class OpinionFact:
     record_id: str = ""
     #: `Submission.channel` of a registered opinion; "" for the other sources.
     channel: str = ""
+    #: The owner key (``u:…`` / ``n:…``) an imported opinion is credited to by a
+    #: confirmed sender (`ImportedOpinionCredit`, docs/adr/0259); "" otherwise.
+    #: `matter` then carries that person as its owner, so every count by owner
+    #: agrees; the Teema itself is unchanged.
+    credited_to: str = ""
 
     @property
     def source_label(self) -> str:
@@ -549,11 +554,12 @@ def opinion_facts(user: Any, matters: dict[Any, MatterFacts] | None = None) -> l
         )
 
     # 3. The imported register's «välja saadetud».
+    labels = {m.owner_key: m.owner for m in known.values()}
     native: dict[Any, list[int]] = {}
     for index, fact in enumerate(facts):
         native.setdefault(fact.matter.matter_id, []).append(index)
     for matter_id, outcome in current_opinion_outcomes(
-        scope, fields=("sent_on", "request_deadline")
+        scope, fields=("sent_on", "request_deadline"), with_credit=True
     ).items():
         if outcome.outcome != OpinionOutcome.SENT or outcome.sent_on is None:
             continue
@@ -576,18 +582,82 @@ def opinion_facts(user: Any, matters: dict[Any, MatterFacts] | None = None) -> l
             index = min(same, key=lambda i: abs((facts[i].sent_on - sent_on).days))
             if facts[index].deadline is None and outcome.request_deadline is not None:
                 facts[index] = replace(facts[index], deadline=outcome.request_deadline)
+            # A confirmed sender of this act also credits the native record of it
+            # where that names nobody — a historical Postipoiss letter (ADR 0259).
+            credit = _credit_of(outcome)
+            if credit is not None and facts[index].actor_id is None:
+                facts[index] = _credited(facts[index], credit, labels)
             continue
-        facts.append(
-            OpinionFact(
-                matter=known[matter_id],
-                sent_on=outcome.sent_on,
-                deadline=outcome.request_deadline,
-                source=SOURCE_IMPORTED,
-                record_id=f"outcome:{outcome.pk}",
-            )
+        fact = OpinionFact(
+            matter=known[matter_id],
+            sent_on=outcome.sent_on,
+            deadline=outcome.request_deadline,
+            source=SOURCE_IMPORTED,
+            record_id=f"outcome:{outcome.pk}",
         )
+        credit = _credit_of(outcome)
+        facts.append(fact if credit is None else _credited(fact, credit, labels))
     facts.sort(key=lambda fact: (fact.sent_on, fact.matter.reference, str(fact.matter.matter_id)))
     return facts
+
+
+@dataclass(frozen=True)
+class _Credit:
+    """A confirmed sender, as `current_opinion_outcomes(with_credit=True)` reads it."""
+
+    owner_id: Any
+    owner_name: str
+    owner_active: bool
+    former_owner_name: str
+
+
+def _credit_of(outcome: Any) -> _Credit | None:
+    owner_id = getattr(outcome, "credit_owner_id", None)
+    former = getattr(outcome, "credit_former_owner_name", None) or ""
+    if owner_id is None and not former.strip():
+        return None
+    return _Credit(
+        owner_id=owner_id,
+        owner_name=getattr(outcome, "credit_owner_name", "")
+        or getattr(outcome, "credit_owner_upn", "")
+        or "",
+        owner_active=bool(getattr(outcome, "credit_owner_active", False)),
+        former_owner_name=former,
+    )
+
+
+def _credited(fact: OpinionFact, credit: _Credit, labels: dict[str, str]) -> OpinionFact:
+    """``fact`` credited to the confirmed sender ``credit`` (docs/adr/0259).
+
+    The Teema's facts are copied with that person as the owner, so Statistika,
+    Osakond and the exports count the opinion for them without each knowing about
+    credits; an account is also the fact's actor, which Minu statistika reads.
+    The label is the one the population already uses for that person, so a former
+    colleague stays one row.
+    """
+    if credit.owner_id is not None:
+        name = credit.owner_name
+        key = _owner_key(credit.owner_id, "")
+        matter = replace(
+            fact.matter,
+            owner=labels.get(key) or name,
+            owner_id=credit.owner_id,
+            owner_key=key,
+            owner_name=name,
+            owner_active=credit.owner_active,
+        )
+        return replace(fact, matter=matter, actor_id=credit.owner_id, credited_to=key)
+    name = " ".join(credit.former_owner_name.split())
+    key = _owner_key(None, name)
+    matter = replace(
+        fact.matter,
+        owner=labels.get(key) or name.split()[0],
+        owner_id=None,
+        owner_key=key,
+        owner_name=name,
+        owner_active=False,
+    )
+    return replace(fact, matter=matter, credited_to=key)
 
 
 def declined_facts(user: Any, matters: dict[Any, MatterFacts] | None = None) -> list[DeclinedFact]:

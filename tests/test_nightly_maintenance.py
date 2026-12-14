@@ -65,6 +65,7 @@ def test_the_cutoff_keeps_the_last_second_of_retention_and_deletes_the_one_befor
         "failed": [],
         "mcp_calls_deleted": 1,
         "sessions_deleted": 1,
+        "lovable_parity_recorded": 0,  # no stored Lovable reading in this test
         "status": "ok",
     }
     assert set(McpToolCall.objects.values_list("pk", flat=True)) == {kept_at.pk, kept_after.pk}
@@ -106,7 +107,10 @@ def test_a_failing_part_fails_the_step_and_the_other_part_still_runs(monkeypatch
     monkeypatch.setattr(
         nightly_maintenance,
         "PARTS",
-        (("mcp_calls", broken), ("sessions", nightly_maintenance.clear_expired_sessions)),
+        (
+            ("mcp_calls_deleted", broken),
+            ("sessions_deleted", nightly_maintenance.clear_expired_sessions),
+        ),
     )
     _session(timezone.now() - dt.timedelta(days=1))
     out, err = io.StringIO(), io.StringIO()

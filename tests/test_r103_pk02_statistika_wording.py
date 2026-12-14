@@ -115,12 +115,19 @@ def test_definitsioonid_shows_no_raw_key_outside_a_code(client, world):
 
 @pytest.mark.django_db
 def test_a_cards_definition_panel_names_no_key(client, world):
-    """«Kuidas arvutatakse?» on a card: the version is a number, the basis a word."""
+    """«Kuidas arvutatakse?» on a card: plain questions, the basis a word.
+
+    The version number left the card's panel (owner, 2026-12-14): it is a
+    developer's fact, and Definitsioonid still shows it beside the key.
+    """
     client.force_login(world.martin)
 
     body = client.get(reverse("reporting:matters"), {"periood": "koik"}).content.decode()
 
-    assert "Definitsiooni versioon" in body
+    assert "Mida loetakse" in body
+    assert "Definitsiooni versioon" not in body
+    for jargon in ("Populatsioon", "kirje liik", "päritolu NATIVE"):
+        assert jargon not in body, jargon
     assert not re.search(r"[A-Z_]{6,}@\d", body)
     for value in ("REPORTING_YEAR", "RECEIVED_DATE", "POINT_IN_TIME", "WHOLE_CORPUS"):
         assert value not in _without_code(_main(body)), value

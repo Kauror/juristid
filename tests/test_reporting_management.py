@@ -767,7 +767,8 @@ def test_the_tabs_render_the_new_sections(mgmt, client):
     assert "ELiga seotud teemad aastate kaupa" in matters
     assert "Koja algatused aastate kaupa" in matters
     definitions = client.get("/statistika/definitsioonid/").content.decode()
-    assert "Lugeja" in definitions and "Nimetaja" in definitions
+    # The numerator and denominator, in plain words since 14.12.2026.
+    assert "Loetakse kokku" in definitions and "Kõigist, mille hulgast" in definitions
 
 
 # ---------------------------------------------------------------------------

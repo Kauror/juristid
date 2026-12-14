@@ -366,6 +366,9 @@ INTENTIONAL_SLEEPS: dict[str, int] = {
     "e2e/test_theme_contrast.py": 1,
     "e2e/test_undated_next_actions.py": 1,
     "e2e/test_uus_teema_files.py": 3,
+    # reviewed: after «stay» on the leave prompt, a short wait proves the page did
+    # NOT navigate away — an absence (same pattern as test_navigation_qol).
+    "e2e/test_uus_teema_leave_guard.py": 2,
     "e2e/test_uus_teema_manual_first.py": 1,
     "e2e/test_uus_teema_menus.py": 2,
     "e2e/test_uus_teema_reading.py": 2,

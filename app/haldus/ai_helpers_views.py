@@ -172,6 +172,14 @@ def run_now(request: HttpRequest, helper: str) -> HttpResponse:
     if helper not in Helper.values:
         raise Http404(NOT_HERE)
     _actor_user(request)
+    if helper == Helper.SURVEY_MATCH:
+        from app.ai_helpers import survey_match
+        from app.matters import limesurvey
+
+        if not limesurvey.configured():
+            # The LimeSurvey login is the nightly jobs' only (register-watch.env).
+            messages.info(request, survey_match.AT_NIGHT)
+            return _back(helper)
     result = runner.run_one(helper, limit=runner.NOW_LIMIT)
     if result.state == runner.DONE:
         messages.success(

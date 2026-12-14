@@ -37,6 +37,75 @@ from app.legacy_import.lovable_sync_models import (
 from app.legacy_import.parity import verifier
 
 
+class NoReading(Exception):
+    """No synchronisation has stored a reading the comparison may use."""
+
+
+def snapshot_report(
+    *, sample: int = 0, seed: str = "juristid", record: bool = False, now: Any = None
+) -> verifier.Report:
+    """The stored-reading comparison, optionally recorded for Haldus (`--record`).
+
+    Shared by this command and the nightly cycle's ``maintenance`` step, which records one
+    full comparison after each night's synchronisation (13.12.2026) so the Haldus status always
+    has a comparison from the last night. No request to Lovable; writes only the report row."""
+    from app.legacy_import.lovable_sync_models import BASELINE_STATUSES
+
+    # The newest eligible comparison baseline (QA-04): a run the engine itself measures
+    # from (`BASELINE_STATUSES`), never a failed or unfinished run's reading.
+    run = (
+        LovableSyncRun.objects.filter(
+            trigger__in=SYNC_TRIGGERS, snapshot__isnull=False, status__in=BASELINE_STATUSES
+        )
+        .order_by("-started_at")
+        .first()
+    )
+    snapshot = LovableSyncSnapshot.objects.filter(run=run).first() if run else None
+    if snapshot is None or run is None:
+        raise NoReading
+    view = verifier.view_from_snapshot(snapshot.document, snapshot.taken_at, snapshot.sha256)
+    references = None
+    mode = "full"
+    # The population a full comparison covers (INTA-10): every operational topic in the
+    # reading AND every Teema a synchronisation state names — the oracle's own `wanted`,
+    # and the definition the fresh mode records (`parity_fresh._population`).
+    population = sorted(
+        {str(r["nr"]) for r in view.rows.values() if r.get("operatiivne_ulatus")}
+        | {str(ref) for ref in LovableSyncState.objects.values_list("reference", flat=True)}
+    )
+    if sample:
+        references = verifier.sample_of(population, sample, seed)
+        mode = "sample"
+    now = now or timezone.now()
+    report = verifier.verify(
+        view,
+        today=now.astimezone(ZoneInfo("Europe/Tallinn")).date(),
+        references=references,
+        mode=mode,
+    )
+    report.eligible = len(population)
+    report.sample_size = sample or None
+    report.seed = seed if sample else ""
+    if record:
+        LovableParityReport.objects.create(
+            at=now,
+            mode=mode,
+            source="snapshot",
+            snapshot_taken_at=report.taken_at,
+            snapshot_sha256=report.sha256,
+            run_key=run.run_key,
+            teemad=report.teemad,
+            sample_size=report.sample_size,
+            eligible=report.eligible,
+            seed=report.seed,
+            counts=report.counts,
+            mismatches=[list(p) for p in report.mismatches],
+            held=[list(p) for p in report.held],
+            unverified=[list(p) for p in report.unverified],
+        )
+    return report
+
+
 class Command(BaseCommand):
     help = "Independent, read-only parity check against Lovable (stored reading, or --fresh)."
 
@@ -55,62 +124,14 @@ class Command(BaseCommand):
         if options["fresh"]:
             self._fresh(options)
             return
-        from app.legacy_import.lovable_sync_models import BASELINE_STATUSES
-
-        # The newest eligible comparison baseline (QA-04): a run the engine itself measures
-        # from (`BASELINE_STATUSES`), never a failed or unfinished run's reading.
-        run = (
-            LovableSyncRun.objects.filter(
-                trigger__in=SYNC_TRIGGERS, snapshot__isnull=False, status__in=BASELINE_STATUSES
+        try:
+            report = snapshot_report(
+                sample=options["sample"], seed=options["seed"], record=options["record"]
             )
-            .order_by("-started_at")
-            .first()
-        )
-        snapshot = LovableSyncSnapshot.objects.filter(run=run).first() if run else None
-        if snapshot is None or run is None:
+        except NoReading:
             self.stderr.write("no stored reading to compare")
-            raise SystemExit(2)
-        view = verifier.view_from_snapshot(snapshot.document, snapshot.taken_at, snapshot.sha256)
-        references = None
-        mode = "full"
-        # The population a full comparison covers (INTA-10): every operational topic in the
-        # reading AND every Teema a synchronisation state names — the oracle's own `wanted`,
-        # and the definition the fresh mode records (`parity_fresh._population`).
-        population = sorted(
-            {str(r["nr"]) for r in view.rows.values() if r.get("operatiivne_ulatus")}
-            | {str(ref) for ref in LovableSyncState.objects.values_list("reference", flat=True)}
-        )
-        if options["sample"]:
-            references = verifier.sample_of(population, options["sample"], options["seed"])
-            mode = "sample"
-        now = timezone.now()
-        report = verifier.verify(
-            view,
-            today=now.astimezone(ZoneInfo("Europe/Tallinn")).date(),
-            references=references,
-            mode=mode,
-        )
-        report.eligible = len(population)
-        report.sample_size = options["sample"] or None
-        report.seed = options["seed"] if options["sample"] else ""
+            raise SystemExit(2) from None
         self._print(report)
-        if options["record"]:
-            LovableParityReport.objects.create(
-                at=now,
-                mode=mode,
-                source="snapshot",
-                snapshot_taken_at=report.taken_at,
-                snapshot_sha256=report.sha256,
-                run_key=run.run_key,
-                teemad=report.teemad,
-                sample_size=report.sample_size,
-                eligible=report.eligible,
-                seed=report.seed,
-                counts=report.counts,
-                mismatches=[list(p) for p in report.mismatches],
-                held=[list(p) for p in report.held],
-                unverified=[list(p) for p in report.unverified],
-            )
         raise SystemExit(0 if report.clean else 1)
 
     def _fresh(self, options: dict[str, Any]) -> None:

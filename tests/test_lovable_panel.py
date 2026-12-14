@@ -150,10 +150,11 @@ def test_a_comparison_older_than_the_latest_reading_is_outdated_not_current():
     assert view.currency == diagnostics.OUTDATED and view.status == diagnostics.STALE_CLEAN
 
 
-def test_a_fresh_comparison_goes_outdated_after_a_sync_or_36_hours():
+def test_a_fresh_comparison_goes_outdated_after_36_hours_not_after_a_sync():
     _run("k1", hours=1)
     _report(source="fresh", at=NOW - dt.timedelta(hours=3))
-    assert _view().currency == diagnostics.OUTDATED  # the sync finished after it
+    # Owner 13.12.2026: a later successful sync alone no longer makes a clean one outdated.
+    assert _view().currency == diagnostics.CURRENT
     LovableParityReport.objects.all().delete()
     LovableSyncRun.objects.all().delete()
     _run("k0", hours=80)

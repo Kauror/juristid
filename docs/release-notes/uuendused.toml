@@ -7,6 +7,31 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
+# r133 (14.12.2026, KO «build everything, merge them, and deploy them on your own»): #894 LimeSurvey abiline öise sammuga
+# (ADR 0255 muudatus), #895 Lovable'i võrdlus igal ööl + pildid ilma tekstita, #896 PDF-i tekst, #897 OneNote'i jagatud lehed
+# (käsk, kasutajale nähtav alles pärast andmesammu), #898 «Uus teema» lahkumiskaitse,
+# #900 imporditud arvamuste kinnitatud saatjad (ADR 0259; migratsioon legacy_import 0038, andmesamm pärast paigaldust),
+# #901 liidese väikesed parandused, #902 teemade üleandmine korraga, #903 otsingu kitsendused.
+[[day]]
+date = 2026-12-14
+basis = "deployment"
+changes = [
+  "«Uus teema» küsib nüüd enne lehelt lahkumist üle, kui vormi on midagi kirjutatud, valitud või faile lisatud ning teemat pole veel loodud. Nii ei lähe pooleli jäänud teema kogemata menüüst, «Loobu» või brauseri tagasinupuga kaotsi. «Salvesta» vajutamine ei küsi midagi.",
+  "Haldus → «Lovable'i võrdlus» on nüüd roheline, kui ööne võrdlus Lovable'iga oli kooskõlas, ja kollane ainult siis, kui võrdlus on vanem kui üks öö või leidis erinevusi. Võrdlus tehakse igal ööl pärast Lovable'i sünkroonimist ise.",
+  "Haldus: pilte, millelt tekstituvastus ühtegi sõna ei leidnud (fotod, ekraanipildid), ei loeta enam failitöötluse vigadeks. «Dokumentide töötlus» ja «Süsteemi seis» näitavad nüüd sama arvu ning ainult päris vigu.",
+  "Mõne PDF-i tekst jäi seni lugemata, sest selles oli märke, mida ei saa salvestada. Need märgid jäetakse nüüd vahele ja ülejäänud tekst loetakse ning on otsingus leitav.",
+  "Haldus → AI abilised: küsimustike sidumise abiline ei ütle enam «LimeSurvey ühendus ei ole seadistatud», kui ühendus on olemas. LimeSurvey kasutaja on ainult öise töö käes, nii et abiline käib igal ööl koos küsimustike vastuste arvudega; «Käivita kohe» ütleb seda, mitte ei proovi.",
+  "Statistikas ja Minu statistikas on 15 Lovable'ist imporditud vanemat arvamust nüüd selle juristi nimel, kes need tegelikult saatis (Kaspar, Ann, Martin, Mari-Lii ja Ireen), mitte teema praeguse vastutaja nimel.",
+  "Kui rea tekst on lühendatud «…»-ga (näiteks tegevus Minu asjades või pealkiri Osakonnas), näitab hiirega selle peale minek kohe kogu teksti.",
+  "Teemade lehe kiirvaade «Vastutajata» on peidus, kui vastutajata teemasid pole.",
+  "Teema «Tegevustes» on olulise tähtaja juures «Tühista» asemel «Tühista tähtaeg» ja selle selgitus: tühistatud tähtaeg jääb «Tegevustesse» alles, ✕ kustutab kirje.",
+  "Monitooringu «Uued eelnõud» juures saab «Seo» väljale kirjutada ka teema nime: sobivad avatud teemad ilmuvad välja alla ja ühe klõpsuga seotakse eelnõu valitud teemaga. Enter väljal tähendab nüüd «Seo», mitte «Uus teema».",
+  "Monitooringus näitab hinnang («Tugev», «Võimalik», «Nõrk», «Hindamata») hiirega peale minnes, mida see tähendab ja et selle andis tehisaru.",
+  "Statistika «Kuidas arvutatakse?» on lihtsamas keeles: pealkirjad on küsimused («Mida loetakse», «Mis kuupäeva järgi», «Kui paljudel on andmed olemas»), tehnilised sõnad nagu «kirje liik FULL» on asendatud ja definitsiooni versioon on ainult Definitsioonide lehel.",
+  "Teemade lehel on «Anna üle…»: see avab praeguse vaate teemad (näiteks «Vastutaja: Marko, avatud») linnukestega nimekirjana. Vali uus vastutaja, võta linnuke ära teemadelt, mis jäävad, ja «Anna üle» annab ülejäänud korraga üle — iga teema samamoodi nagu teema päises, koos avatud tegevuse ja «Uus asi» teavitusega. Teemad, mille vastutajat hoiab Lovable, on nimekirjas näha, kuid neid saab üle anda Lovable'is.",
+  "Otsingu tulemusi saab kitsendada: vali liik («Teemad», «Arvamused», «Dokumendid», «OneNote», «Märkmed ja muu»), avatud või suletud teemad, aruandlusaasta või «Ainult minu teemad». Arv ja lehed on kitsendatud tulemuste kohta. Postipoisist imporditud kirjade sisemärkust («Postipoiss V2019-0276. Teema alus: …») vaste väljavõttena enam ei näidata.",
+]
+
 # r132 — ADR 0257 (turvaaudit H-03) andmebaasi ühenduste logi; samas väljalaskes ADR 0258 konteinerite karmistus
 # ja AI abiliste viiba eraldajad (#888). Paigaldus taaskäivitab `db`.
 [[day]]

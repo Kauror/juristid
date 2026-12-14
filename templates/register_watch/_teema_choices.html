@@ -1,0 +1,22 @@
+{% comment %}
+«Seo» on a new draft: the open Teemad matching what was typed (owner,
+2026-12-14), from `candidate_views.teema_choices`. Drawn inside the draft's own
+form, so each Teema is a submit button of that form: one click links the draft
+to it. `seo_teema` carries the Teema and means «Seo»; `decide` checks again that
+this person may still link it. Nothing at all before three letters — nothing
+was asked yet — and one quiet line when nothing matched.
+{% endcomment %}
+{% if choices %}
+  <ul class="regwatch__choices" aria-label="Sobivad avatud teemad">
+    {% for matter in choices %}
+      <li>
+        <button type="submit" name="seo_teema" value="{{ matter.pk }}" class="regwatch__choice">
+          <span class="visually-hidden">Seo teemaga: </span><span class="regwatch__choicetitle">{{ matter.title }}</span>
+          {% if matter.display_reference or matter.owner %}<span class="regwatch__meta">{{ matter.display_reference }}{% if matter.display_reference and matter.owner %} · {% endif %}{% if matter.owner %}{{ matter.owner.display_name }}{% endif %}</span>{% endif %}
+        </button>
+      </li>
+    {% endfor %}
+  </ul>
+{% elif asked %}
+  <p class="regwatch__meta" role="status">Sellist avatud teemat ei leitud.</p>
+{% endif %}

@@ -28,6 +28,48 @@ reaches the page as HTML (app/search/services.py, Stage-2B brief 42, 70).
     {% endif %}
   </div>
 
+  {% if query %}
+    {% comment %}
+      Narrowing (QoL 14.12): what kind of record, and which Teemad. Each
+      choice keeps the others and starts again from page 1; the kind chips are
+      links, the rest submit on change (static/js/ux.js) or with «Näita».
+    {% endcomment %}
+    <form class="searchfilters" method="get" action="{% url 'search:search' %}" data-search-filters>
+      <input type="hidden" name="q" value="{{ query }}">
+      {% if filters.kind %}<input type="hidden" name="liik" value="{{ filters.kind }}">{% endif %}
+      <nav class="segmented" aria-label="Vaste liik">
+        {% for link in kind_links %}
+          <a class="segmented__option{% if link.active %} is-active{% endif %}" href="{{ link.href }}"{% if link.active %} aria-current="true"{% endif %}>{{ link.label }}</a>
+        {% endfor %}
+      </nav>
+      <label class="searchfilters__field">
+        <span class="visually-hidden">Teema olek</span>
+        <select name="olek">
+          {% for value, label in state_choices %}
+            <option value="{{ value }}"{% if filters.state == value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="searchfilters__field">
+        <span class="visually-hidden">Aruandlusaasta</span>
+        <select name="aasta">
+          <option value="">Kõik aastad</option>
+          {% for year in year_choices %}
+            <option value="{{ year }}"{% if filters.year == year %} selected{% endif %}>{{ year }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="searchfilters__check">
+        <input type="checkbox" name="minu" value="1"{% if filters.mine %} checked{% endif %}>
+        Ainult minu teemad
+      </label>
+      <button type="submit" class="button button--quiet button--tiny">Näita</button>
+      {% if filters.active %}
+        <a class="searchfilters__clear" href="{{ clear_filters_url }}">Tühjenda filtrid</a>
+      {% endif %}
+    </form>
+  {% endif %}
+
   {% if query_too_short %}
     <p class="empty" data-query-too-short>Kirjuta vähemalt kaks tähemärki. Ühe tähega otsingut ei tehtud.</p>
   {% elif query_was_refused %}
@@ -41,9 +83,16 @@ reaches the page as HTML (app/search/services.py, Stage-2B brief 42, 70).
       Päringut ei tehtud. Proovi kuni {{ max_query_characters }} tähemärgiga otsingut.
     </p>
   {% elif query and not rows %}
-    <p class="empty">
-      Vasteid ei leitud. Proovi lühemat sõna või teistsugust kirjapilti.
-    </p>
+    {% if filters.active %}
+      <p class="empty" data-filtered-empty>
+        Nende filtritega vasteid ei leitud.
+        <a href="{{ clear_filters_url }}">Otsi ilma filtriteta</a>.
+      </p>
+    {% else %}
+      <p class="empty">
+        Vasteid ei leitud. Proovi lühemat sõna või teistsugust kirjapilti.
+      </p>
+    {% endif %}
   {% endif %}
 
   {% if rows %}

@@ -121,6 +121,7 @@ def test_haldus_says_processing_is_paused_and_counts_what_is_not_searchable(
     [
         ("no_text", preview.NO_TEXT_LABEL),
         ("no_text_layer", preview.NO_TEXT_LABEL),
+        ("no_recognisable_text", preview.NO_TEXT_LABEL),
         ("ocr_unavailable", preview.OCR_UNAVAILABLE_LABEL),
     ],
 )
@@ -161,6 +162,21 @@ def test_haldus_signal_is_quiet_when_files_only_lack_text(
     matter = factories.MatterFactory(owner=specialist)
     _failed(capture_evidence(matter, b"%PDF-1.4 x", "tühi.pdf", PDF), "no_text")
     assert overview._processing(rf.get("/")).text == "Korras"
+
+
+def test_an_image_without_words_is_not_counted_as_an_error_on_either_row(
+    specialist, capture_evidence, worker_mark, rf
+):
+    """14.12.2026 (owner): «Dokumentide töötlus» and «Süsteemi seis» named the same
+    86 files, 39 of them photos in which recognition found no words."""
+    from app.haldus.views import _processing_errors
+
+    matter = factories.MatterFactory(owner=specialist)
+    for code in ("no_recognisable_text", "no_recognisable_text", "parser_crashed"):
+        _failed(capture_evidence(matter, uuid.uuid4().bytes, f"{uuid.uuid4()}.pdf", PDF), code)
+    assert processing_health.collect().real_failures == 1
+    assert overview._processing(rf.get("/")).text == "1 ebaõnnestunud."
+    assert _processing_errors()["extraction_failed"] == 1
 
 
 # -- FUNB-09: the same bytes twice -----------------------------------------------------------
@@ -242,3 +258,22 @@ def test_the_same_name_with_other_bytes_is_announced(signed_in, specialist, evid
     _upload(signed_in, matter, "kiri.pdf", b"%PDF-1.4 esimene")
     said = _upload(signed_in, matter, "kiri.pdf", b"%PDF-1.4 teine")
     assert said[-1].startswith("Sellel teemal on juba sama nimega dokument: «kiri.pdf»")
+
+
+def test_the_one_statement_count_matches_the_full_reading(
+    specialist, capture_evidence, worker_mark
+):
+    matter = factories.MatterFactory(owner=specialist)
+    for code in (
+        "no_recognisable_text",
+        "no_text",
+        "ocr_unavailable",
+        "parser_crashed",
+        "publish_failed",
+    ):
+        _failed(capture_evidence(matter, uuid.uuid4().bytes, f"{uuid.uuid4()}.pdf", PDF), code)
+    # A FAILED version with no failed derivative row at all still counts (coordinator review).
+    bare = capture_evidence(matter, uuid.uuid4().bytes, f"{uuid.uuid4()}.pdf", PDF)
+    bare.extraction_state = ExtractionState.FAILED
+    bare.save(update_fields=["extraction_state"])
+    assert processing_health.real_failure_count() == processing_health.collect().real_failures == 3

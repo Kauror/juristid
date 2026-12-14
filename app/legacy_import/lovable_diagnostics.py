@@ -234,14 +234,18 @@ def _view(
                 applied and applied.snapshot_taken_at and applied.snapshot_taken_at > taken
             )
             unverified_newer = not superseded and bool(newest_reading and newest_reading > taken)
-            outdated = superseded or unverified_newer or (now - taken > SNAPSHOT_STALE_AFTER)
+            # 13.12.2026 (owner): a clean comparison stays current for one night by its age
+            # alone. A later *successful* synchronisation no longer makes it outdated (it
+            # still turns its findings into history, below); a later run that brought nothing
+            # in line still does, because agreement after it is unknown.
+            outdated = unverified_newer or (now - taken > SNAPSHOT_STALE_AFTER)
         else:  # a report that names no reading time is at least as old as itself
             outdated = now - report.at > SNAPSHOT_STALE_AFTER
     else:
         superseded = bool(applied and applied.finished_at and applied.finished_at > report.at)
-        outdated = superseded or now - report.at > FRESH_STALE_AFTER
+        outdated = now - report.at > FRESH_STALE_AFTER
     currency = INCOMPLETE if incomplete else (OUTDATED if outdated else CURRENT)
-    if superseded:
+    if superseded and outdated:
         reasons.append(
             "hilisem sünkroonimine on selle lugemise asendanud: võrdlus näitab varasemat seisu "
             "ja jääb alles tõendina, praegust seisu see ei kirjelda"
@@ -479,6 +483,17 @@ def overview_signal(now: dt.datetime | None = None) -> tuple[str, str]:
     views = collect(now).parity
     if not views:
         return "none", "Sõltumatut võrdlust pole veel tehtud."
+    proven = [v.report.at for v in views if v.status == VERIFIED and v.currency == CURRENT]
+    if proven:
+        # 13.12.2026 (owner): a current, clean, full comparison decides the line. An older one
+        # that is outdated-but-clean, or whose findings a later synchronisation already made
+        # history (QA-02), no longer turns it yellow: the newer clean comparison shows the
+        # state after them. A current finding, or one newer than the clean comparison, still
+        # does.
+        newest = max(proven)
+        views = [
+            v for v in views if not (v.status in (STALE_CLEAN, HISTORICAL) and v.report.at < newest)
+        ]
     worst = max(
         views,
         key=lambda v: 2 if v.status in _RED else 1 if v.status in _AMBER else 0,
@@ -488,13 +503,13 @@ def overview_signal(now: dt.datetime | None = None) -> tuple[str, str]:
 
     def part(v: ParityView) -> str:
         name = short.get(v.report.source, v.report.source)
-        if v.superseded:
+        if v.superseded and v.currency != CURRENT:
             return f"varasem {name}: {v.headline}"
         return f"{name}: {v.headline}"
 
     parts = [part(v) for v in views]
-    if all(v.superseded for v in views):
-        parts.insert(0, "Ajakohast võrdlust pärast viimast sünkroonimist pole")
+    if not any(v.currency == CURRENT for v in views):
+        parts.insert(0, "Ajakohast võrdlust pole (viimane on vanem kui üks öö)")
     if level == "ok" and worst.currency != CURRENT:
         level = "waiting"
     return level, "; ".join(parts) + "."

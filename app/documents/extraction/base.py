@@ -14,10 +14,42 @@ nothing has been written yet, because parsers cannot write.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Protocol, runtime_checkable
 
 from app.documents.enums import DerivativeKind, LocatorKind, TextSource
+
+#: A UTF-16 surrogate code point that is not part of a valid pair. Some PDFs map
+#: glyphs to them; Python holds them in a str, but they cannot be written as
+#: UTF-8, so the parser child died writing its answer (14.12.2026: 6 files).
+_LONE_SURROGATE = re.compile("[\ud800-\udfff]")
+
+
+def storable_text(text: str) -> str:
+    """Text a parser found, made storable: NUL dropped, lone surrogates replaced.
+
+    PostgreSQL refuses NUL in text and JSON (the «publish_failed (DataError)»
+    files, 14.12.2026), and a lone surrogate cannot be encoded as UTF-8. Neither
+    carries meaning a reader could use; every other character is kept as found.
+    """
+    if not text:
+        return text
+    if "\x00" in text:
+        text = text.replace("\x00", "")
+    return _LONE_SURROGATE.sub("\ufffd", text)
+
+
+def _storable(value: object) -> object:
+    if isinstance(value, str):
+        return storable_text(value)
+    if isinstance(value, dict):
+        return {
+            (storable_text(k) if isinstance(k, str) else k): _storable(v) for k, v in value.items()
+        }
+    if isinstance(value, (list, tuple)):
+        return type(value)(_storable(v) for v in value)
+    return value
 
 
 @dataclass(frozen=True)
@@ -43,6 +75,11 @@ class Fragment:
     locator: dict[str, object] = field(default_factory=dict)
     locator_label: str = ""
     text_source: str = TextSource.NATIVE
+
+    def __post_init__(self) -> None:
+        # Made storable once, here, so every parser and every isolation mode gets it.
+        object.__setattr__(self, "text", storable_text(self.text))
+        object.__setattr__(self, "locator_label", storable_text(self.locator_label))
 
 
 @dataclass(frozen=True)
@@ -77,6 +114,10 @@ class DerivativePayload:
     binary: bytes | None = None
     binary_extension: str = ""
     binary_mime_type: str = ""
+
+    def __post_init__(self) -> None:
+        # Metadata is stored as JSON, which refuses NUL the same way (see storable_text).
+        object.__setattr__(self, "metadata", _storable(self.metadata))
 
 
 @dataclass(frozen=True)

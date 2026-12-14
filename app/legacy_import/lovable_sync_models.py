@@ -725,7 +725,7 @@ class LovableOpinionOutcome(BaseModel):
 
 
 def current_opinion_outcomes(
-    matter_ids: Any = None, *, fields: tuple[str, ...] = ()
+    matter_ids: Any = None, *, fields: tuple[str, ...] = (), with_credit: bool = False
 ) -> dict[Any, LovableOpinionOutcome]:
     """Matter id → its current `LovableOpinionOutcome` (the newest row, unless
     that row is ``CLEARED``). One query; ``matter_ids`` narrows it.
@@ -734,6 +734,11 @@ def current_opinion_outcomes(
     subquery instead of being written out id by id. ``fields`` is for a reader
     that counts over the whole register: only those columns (and the outcome)
     are loaded, so any other attribute of a returned row is a query of its own.
+    ``with_credit`` adds the confirmed sender of the statement's day
+    (`ImportedOpinionCredit`, docs/adr/0259) as ``credit_owner_id``,
+    ``credit_owner_name``, ``credit_owner_upn``, ``credit_owner_active`` and
+    ``credit_former_owner_name`` — in the same query, so a page that counts
+    opinions spends nothing more on it.
     """
     rows = LovableOpinionOutcome.objects.order_by("matter_id", "-recorded_at", "-created_at")
     if matter_ids is not None:
@@ -744,11 +749,83 @@ def current_opinion_outcomes(
         )
     if fields:
         rows = rows.only("matter_id", "outcome", *fields)
+    if with_credit:
+        credit = ImportedOpinionCredit.objects.filter(
+            matter_id=models.OuterRef("matter_id"), sent_on=models.OuterRef("sent_on")
+        )
+        rows = rows.annotate(
+            **{
+                f"credit_{name}": models.Subquery(credit.values(column)[:1])
+                for name, column in (
+                    ("owner_id", "owner_id"),
+                    ("owner_name", "owner__display_name"),
+                    ("owner_upn", "owner__upn"),
+                    ("owner_active", "owner__is_active"),
+                    ("former_owner_name", "former_owner_name"),
+                )
+            }
+        )
     out: dict[Any, LovableOpinionOutcome] = {}
     for row in rows.distinct("matter_id"):
         if row.outcome != OpinionOutcome.CLEARED:
             out[row.matter_id] = row
     return out
+
+
+class ImportedOpinionCredit(BaseModel):
+    """Who sent an imported «välja saadetud» opinion, where that was confirmed by hand
+    (docs/adr/0259).
+
+    An imported statement (`LovableOpinionOutcome`, ``SENT``) names nobody, so every
+    figure credits it to the Teema's owner — today's owner. For a Teema that changed
+    hands after the opinion went, that is the wrong lawyer. Where a person has
+    confirmed who sent it (the owner, 2026-12-14: the 15 opinions Lovable lists in
+    its own exceptions), the opinion of that Teema and that day is credited here
+    instead: to an account (``owner``), or to a former colleague's name
+    (``former_owner_name``), spelled as the Teemad they owned already carry it
+    (`Matter.former_owner_name`), so they are one row in Statistika.
+
+    Only the imported fact of exactly this Teema and ``sent_on`` is affected. The
+    Teema's own owner does not change. Written only by
+    ``manage.py credit_imported_opinions``."""
+
+    matter = models.ForeignKey(
+        "matters.Matter",
+        on_delete=models.CASCADE,
+        related_name="imported_opinion_credits",
+        # Covered by the unique (matter, sent_on), as in legacy_import 0037.
+        db_index=False,
+    )
+    sent_on = models.DateField()
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    former_owner_name = models.CharField(max_length=255, blank=True, default="")
+    #: Where the confirmation comes from, in a sentence.
+    basis = models.CharField(max_length=500)
+
+    class Meta:
+        verbose_name = "Imporditud arvamuse saatja"
+        ordering = ["matter", "sent_on"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["matter", "sent_on"], name="imported_opinion_credit_one_per_day"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(owner__isnull=False, former_owner_name="")
+                    | (models.Q(owner__isnull=True) & ~models.Q(former_owner_name=""))
+                ),
+                name="imported_opinion_credit_one_person",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.matter_id} {self.sent_on}"
 
 
 class LovableOwnerAlias(BaseModel):
