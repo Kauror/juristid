@@ -16,7 +16,7 @@ basis = "deployment"
 changes = [
   "Kui rea tekst on lühendatud «…»-ga (näiteks tegevus Minu asjades või pealkiri Osakonnas), näitab hiirega selle peale minek kohe kogu teksti.",
   "Teemade lehe kiirvaade «Vastutajata» on peidus, kui vastutajata teemasid pole.",
-  "Teema «Tegevustes» on olulise tähtaja juures «Tühista» asemel «Tühista tähtaeg» ja selle selgitus: tühistatud tähtaeg jääb teema käiku alles, ✕ kustutab kirje.",
+  "Teema «Tegevustes» on olulise tähtaja juures «Tühista» asemel «Tühista tähtaeg» ja selle selgitus: tühistatud tähtaeg jääb «Tegevustesse» alles, ✕ kustutab kirje.",
   "Monitooringu «Uued eelnõud» juures saab «Seo» väljale kirjutada ka teema nime: sobivad avatud teemad ilmuvad välja alla ja ühe klõpsuga seotakse eelnõu valitud teemaga. Enter väljal tähendab nüüd «Seo», mitte «Uus teema».",
   "Monitooringus näitab hinnang («Tugev», «Võimalik», «Nõrk», «Hindamata») hiirega peale minnes, mida see tähendab ja et selle andis tehisaru.",
   "Statistika «Kuidas arvutatakse?» on lihtsamas keeles: pealkirjad on küsimused («Mida loetakse», «Mis kuupäeva järgi», «Kui paljudel on andmed olemas»), tehnilised sõnad nagu «kirje liik FULL» on asendatud ja definitsiooni versioon on ainult Definitsioonide lehel.",

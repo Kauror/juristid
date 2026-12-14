@@ -287,7 +287,7 @@ record, not professional chronology (master specification 16.5).
                 {% endcomment %}
                 {% if item.removable == "tahtaeg" and item.record.status == "ACTIVE" %}
                   <a class="uxtl__edit" href="{% url 'intelligence:cancel_important_date' matter_id=matter.pk pk=item.record.pk %}"
-                     data-instant-tip="Märgib tähtaja tühistatuks: see jääb teema käiku alles ja saad lisada põhjuse. ✕ kustutab kirje teema käigust."
+                     data-instant-tip="Märgib tähtaja tühistatuks: see jääb «Tegevustesse» alles ja saad lisada põhjuse. ✕ kustutab kirje «Tegevustest»."
                      aria-label="Tühista oluline tähtaeg: {{ item.record.title }}">Tühista tähtaeg</a>
                 {% endif %}
             {% endif %}

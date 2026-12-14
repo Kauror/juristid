@@ -91,7 +91,7 @@ def test_cancelling_a_milestone_is_named_apart_from_deleting_it() -> None:
     ).read_text(encoding="utf-8")
     assert ">Tühista tähtaeg</a>" in template
     assert ">Tühista</a>" not in template
-    assert "jääb teema käiku alles" in template and "✕ kustutab kirje" in template
+    assert "jääb «Tegevustesse» alles" in template and "✕ kustutab kirje" in template
 
 
 # -- Monitooring «Seo» by title --------------------------------------------------------
