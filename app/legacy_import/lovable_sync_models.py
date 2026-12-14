@@ -725,7 +725,7 @@ class LovableOpinionOutcome(BaseModel):
 
 
 def current_opinion_outcomes(
-    matter_ids: Any = None, *, fields: tuple[str, ...] = ()
+    matter_ids: Any = None, *, fields: tuple[str, ...] = (), with_credit: bool = False
 ) -> dict[Any, LovableOpinionOutcome]:
     """Matter id → its current `LovableOpinionOutcome` (the newest row, unless
     that row is ``CLEARED``). One query; ``matter_ids`` narrows it.
@@ -734,6 +734,11 @@ def current_opinion_outcomes(
     subquery instead of being written out id by id. ``fields`` is for a reader
     that counts over the whole register: only those columns (and the outcome)
     are loaded, so any other attribute of a returned row is a query of its own.
+    ``with_credit`` adds the confirmed sender of the statement's day
+    (`ImportedOpinionCredit`, docs/adr/0259) as ``credit_owner_id``,
+    ``credit_owner_name``, ``credit_owner_upn``, ``credit_owner_active`` and
+    ``credit_former_owner_name`` — in the same query, so a page that counts
+    opinions spends nothing more on it.
     """
     rows = LovableOpinionOutcome.objects.order_by("matter_id", "-recorded_at", "-created_at")
     if matter_ids is not None:
@@ -744,6 +749,22 @@ def current_opinion_outcomes(
         )
     if fields:
         rows = rows.only("matter_id", "outcome", *fields)
+    if with_credit:
+        credit = ImportedOpinionCredit.objects.filter(
+            matter_id=models.OuterRef("matter_id"), sent_on=models.OuterRef("sent_on")
+        )
+        rows = rows.annotate(
+            **{
+                f"credit_{name}": models.Subquery(credit.values(column)[:1])
+                for name, column in (
+                    ("owner_id", "owner_id"),
+                    ("owner_name", "owner__display_name"),
+                    ("owner_upn", "owner__upn"),
+                    ("owner_active", "owner__is_active"),
+                    ("former_owner_name", "former_owner_name"),
+                )
+            }
+        )
     out: dict[Any, LovableOpinionOutcome] = {}
     for row in rows.distinct("matter_id"):
         if row.outcome != OpinionOutcome.CLEARED:
