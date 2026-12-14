@@ -19312,3 +19312,52 @@ a.statpanel__note {
   line-height: 1.5;
   color: var(--text-primary);
 }
+
+/* «Anna teemad üle» (templates/matters/bulk_handover.html, owner 2026-12-14):
+   the recipient and the button on one line above the list of ticked Teemad. */
+.handover__form {
+  max-width: 64rem;
+}
+
+.handover__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--spacing-2);
+  margin-bottom: var(--spacing-2);
+}
+
+.handover__list {
+  display: grid;
+  gap: var(--spacing-1);
+  margin: var(--spacing-3) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.handover__list legend {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  margin-bottom: var(--spacing-1);
+}
+
+.handover__row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--spacing-2);
+  align-items: baseline;
+}
+
+.handover__title {
+  font-weight: var(--typography-weight-medium);
+}
+
+.handover__meta {
+  grid-column: 2;
+  font-size: var(--typography-size-meta);
+}
+
+.handover__row--locked .handover__title {
+  color: var(--text-muted);
+}

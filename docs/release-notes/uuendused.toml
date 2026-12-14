@@ -10,6 +10,7 @@
 # Liidese väikesed parandused (KO valik 14.12): täistekst hiirega, «Vastutajata · 0», «Tühista tähtaeg», Monitooringu
 # «Seo» pealkirja järgi, hinnangute selgitus, Statistika «Kuidas arvutatakse?» lihtsas keeles. KAVANDATUD kuupäev:
 # nihuta see enne paigaldust tegelikule paigalduspäevale; sama päeva teiste muudatustega üks kirje.
+# Samas kirjes teemade üleandmine korraga («Anna üle…»).
 [[day]]
 date = 2026-12-14
 basis = "deployment"
@@ -20,6 +21,7 @@ changes = [
   "Monitooringu «Uued eelnõud» juures saab «Seo» väljale kirjutada ka teema nime: sobivad avatud teemad ilmuvad välja alla ja ühe klõpsuga seotakse eelnõu valitud teemaga. Enter väljal tähendab nüüd «Seo», mitte «Uus teema».",
   "Monitooringus näitab hinnang («Tugev», «Võimalik», «Nõrk», «Hindamata») hiirega peale minnes, mida see tähendab ja et selle andis tehisaru.",
   "Statistika «Kuidas arvutatakse?» on lihtsamas keeles: pealkirjad on küsimused («Mida loetakse», «Mis kuupäeva järgi», «Kui paljudel on andmed olemas»), tehnilised sõnad nagu «kirje liik FULL» on asendatud ja definitsiooni versioon on ainult Definitsioonide lehel.",
+  "Teemade lehel on «Anna üle…»: see avab praeguse vaate teemad (näiteks «Vastutaja: Marko, avatud») linnukestega nimekirjana. Vali uus vastutaja, võta linnuke ära teemadelt, mis jäävad, ja «Anna üle» annab ülejäänud korraga üle — iga teema samamoodi nagu teema päises, koos avatud tegevuse ja «Uus asi» teavitusega. Teemad, mille vastutajat hoiab Lovable, on nimekirjas näha, kuid neid saab üle anda Lovable'is.",
 ]
 
 # r132 — ADR 0257 (turvaaudit H-03) andmebaasi ühenduste logi; samas väljalaskes ADR 0258 konteinerite karmistus

@@ -2973,6 +2973,37 @@
     }
   });
 
+  /* ---- «Anna teemad üle»: the count follows the ticks ---------------------
+   * templates/matters/bulk_handover.html works without this: every Teema that
+   * can move is ticked and the button says how many. This keeps that number
+   * true as ticks change, and gives «Vali kõik» and «Tühjenda» something to do.
+   * A disabled row (Lovable holds its Vastutaja) is never ticked. */
+  function updateHandoverCount(form) {
+    var count = form.querySelectorAll('input[name="teemad"]:checked:not(:disabled)').length;
+    var label = form.querySelector("[data-handover-count]");
+    if (label) {
+      label.textContent = String(count);
+    }
+  }
+  document.addEventListener("change", function (event) {
+    var form = event.target && event.target.closest ? event.target.closest("[data-handover]") : null;
+    if (form && event.target.name === "teemad") {
+      updateHandoverCount(form);
+    }
+  });
+  document.addEventListener("click", function (event) {
+    var button = event.target && event.target.closest ? event.target.closest("[data-handover-all]") : null;
+    if (!button) {
+      return;
+    }
+    var form = button.closest("[data-handover]");
+    var on = button.getAttribute("data-handover-all") === "1";
+    form.querySelectorAll('input[name="teemad"]:not(:disabled)').forEach(function (box) {
+      box.checked = on;
+    });
+    updateHandoverCount(form);
+  });
+
   /* ---- A tooltip that does not wait -------------------------------------
    * The browser's own `title` shows after about a second, which on a small dot
    * reads as «this does nothing». An element with `data-instant-tip="text"`

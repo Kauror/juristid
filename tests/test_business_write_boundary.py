@@ -253,6 +253,19 @@ WRITE_ROUTES: tuple[WriteRoute, ...] = (
         ),
     ),
     WriteRoute(
+        name="matters:bulk_handover",
+        label="Teemade üleandmine korraga",
+        request=lambda w: (
+            {},
+            {"owner": str(w["author"].pk), "teemad": [str(w["unowned"].pk)]},
+        ),
+        probe=lambda w: (
+            w["unowned"]
+            .__class__.objects.values_list("owner_id", flat=True)
+            .get(pk=w["unowned"].pk)
+        ),
+    ),
+    WriteRoute(
         name="matters:assign_owner",
         label="Vastutaja määramine registrist",
         request=lambda w: ({"pk": w["unowned"].pk}, {"owner": str(w["author"].pk)}),
