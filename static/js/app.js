@@ -1209,12 +1209,41 @@
     return false;
   }
 
+  /* «Uus teema» (`data-leave-guard`): the whole page is one unsaved draft until
+     `Loo teema` succeeds, and nothing else keeps it. It is not a draft host:
+     it is never inside a swap, so there is nothing to carry. It asks when
+     - a control differs from how the server drew it (typed, ticked, chosen);
+     - a file is staged into it (`#intake-failid`): the file has reached the
+       server, but no Teema holds it until the form is saved;
+     - the server refused the save (`data-draft-refused` on the form) and text
+       is still there: the refusal re-rendered every answer as the default,
+       so the first test sees nothing, yet none of it was saved.
+     Not on its own native submit, which is the person saving it. */
+  function holdsUnsavedPage() {
+    var recent = Date.now() - submittedNatively.at < 2000 ? submittedNatively.form : null;
+    var forms = document.querySelectorAll("form[data-leave-guard]");
+    for (var i = 0; i < forms.length; i += 1) {
+      var form = forms[i];
+      if (form === recent) {
+        continue;
+      }
+      if (
+        holdsUnsavedInput(form) ||
+        form.querySelector("#intake-failid .dropzone__file") ||
+        (form.hasAttribute("data-draft-refused") && holdsRefusedText(form))
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /* Asked from the page's one `beforeunload` listener, below the note's flush. */
   function askBeforeLeaving(event) {
     /* A download click excuses the one unload it starts, and only that one. */
     var downloading = Date.now() - downloadClickedAt < 2000;
     downloadClickedAt = 0;
-    if (downloading || (!holdsTextNobodySaved() && !holdsUnsavedReport())) {
+    if (downloading || (!holdsTextNobodySaved() && !holdsUnsavedReport() && !holdsUnsavedPage())) {
       return;
     }
     event.preventDefault();
