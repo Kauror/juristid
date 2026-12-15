@@ -338,7 +338,7 @@ services:
       # (docs/adr/0260 §4, owner 15.12): only its ANTHROPIC_API_KEY line, on each
       # question, and only while JURISTID_STATS_CHAT is on. The file stays out of
       # juristid.env; it must be readable by gid 10001 (chgrp 10001, chmod 0640).
-      JURISTID_STATS_CHAT_KEY_FILE: /run/juristid-config/register-watch.env
+      JURISTID_STATS_CHAT_KEY_FILE: ${JURISTID_STATS_CHAT_KEY_FILE:-/run/juristid-config/register-watch.env}
     # The connection log's files are postgres:postgres 0640: this group, and nothing else of the
     # database, is what lets `web` read them (docs/adr/0257).
     group_add:
