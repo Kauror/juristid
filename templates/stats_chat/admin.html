@@ -1,0 +1,72 @@
+{% extends "haldus/base.html" %}
+{% block title %}Küsi andmetelt · Haldus · {{ application_name }}{% endblock %}
+
+{% comment %}
+  Haldus → «Küsi andmetelt» (docs/adr/0260): who may ask on Statistika, the limits, this month's
+  spend against the cap, and the questions asked. Shown only while the module is on.
+{% endcomment %}
+
+{% block haldus_content %}
+  <section class="panel" aria-labelledby="kusi-rule">
+    <h2 class="acctsection__title" id="kusi-rule">Kuidas see töötab</h2>
+    <p class="regwatch__meta">Statistika vahelehel «Küsi» saab küsida andmete kohta tavalise lausega. Mudel vastab samade lugemistööriistadega, mida kasutab ChatGPT ühendus, küsija enda õigustega; tabelid ja joonised võetakse tööriistade tulemustest, mudel neid arve ei kirjuta. Iga päring läheb lehele <a href="{% url 'haldus:ai_usage' %}">AI kasutus</a>.</p>
+    <p class="regwatch__meta">Mudeli võti: {% if key_set %}seadistatud{% else %}<strong>puudub</strong> — ühtegi küsimust ei saadeta enne, kui võti on veebikonteineri seadetes{% endif %}. Selle kuu kulu: {{ spend.known_eur|floatformat:2 }} € / {{ settings.monthly_cap_eur }} €{% if spend.unpriced %} · hind puudub mudelil {{ spend.unpriced|join:", " }}{% endif %}.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="kusi-settings">
+    <h2 class="acctsection__title" id="kusi-settings">Kes küsib ja kui palju</h2>
+    <form class="form" method="post" action="{% url 'stats_chat:admin_save' %}">
+      {% csrf_token %}
+      <fieldset class="field">
+        <legend class="field__label">Kes küsib</legend>
+        {% for value, label in audiences %}
+          <label class="field__label field__label--plain"><input type="radio" name="kes" value="{{ value }}"{% if settings.audience == value %} checked{% endif %}> {{ label }}</label>
+        {% endfor %}
+      </fieldset>
+      <div class="field">
+        <label class="field__label" for="kusi-inimesed">Valitud inimesed</label>
+        <select class="field__input" id="kusi-inimesed" name="inimesed" multiple size="6">
+          {% for person in users %}<option value="{{ person.pk }}"{% if person.pk|stringformat:"s" in people_ids %} selected{% endif %}>{{ person.display_name }}</option>{% endfor %}
+        </select>
+        <p class="field__help">Kehtib valikute «Ainult valitud inimesed» ja «Osakonna juhataja ja valitud inimesed» korral.</p>
+      </div>
+      <div class="field">
+        <label class="field__label" for="kusi-paevas">Küsimusi päevas inimese kohta</label>
+        <input class="field__input field__input--compact" id="kusi-paevas" type="number" name="paevas" min="1" max="{{ daily_max }}" value="{{ settings.daily_limit }}">
+      </div>
+      <div class="field">
+        <label class="field__label" for="kusi-kulupiir">Kuu kulupiir (€)</label>
+        <input class="field__input field__input--compact" id="kusi-kulupiir" type="text" inputmode="decimal" name="kulupiir" value="{{ settings.monthly_cap_eur }}">
+        <p class="field__help">Kui selle kuu kulu jõuab piirini, ei võeta enne järgmist kuud ühtegi küsimust vastu.</p>
+      </div>
+      <div class="form__actions">
+        <button type="submit" class="button button--primary button--tiny">Salvesta</button>
+      </div>
+    </form>
+    {% if changes %}
+    <div class="accttable"><table class="data-table" aria-label="Viimased muudatused">
+      <thead><tr><th scope="col">Millal</th><th scope="col">Kes</th><th scope="col">Kes küsib pärast</th></tr></thead>
+      <tbody>{% for change in changes %}<tr><td>{{ change.created_at|date:"j.n.Y H:i" }}</td><td>{{ change.actor.display_name|default:"—" }}</td><td>{{ change.after.audience }} · {{ change.after.daily_limit }} päevas · {{ change.after.monthly_cap_eur }} €</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+  </section>
+
+  <section class="panel" aria-labelledby="kusi-questions">
+    <h2 class="acctsection__title" id="kusi-questions">Küsitud küsimused</h2>
+    <p class="regwatch__meta">Kokku {{ total }}, neist vastatud {{ answered }}. Tagasiside: kasulik {{ useful }}, vale {{ wrong }}. Küsimusi hoitakse 90 päeva.</p>
+    {% if questions %}
+    <div class="accttable"><table class="data-table" aria-label="Viimased 50 küsimust">
+      <thead><tr><th scope="col">Millal</th><th scope="col">Kes</th><th scope="col">Küsimus</th><th scope="col">Olek</th><th scope="col">Päringuid</th><th scope="col">Kontrollimata arve</th><th scope="col">Tagasiside</th></tr></thead>
+      <tbody>{% for q in questions %}<tr>
+        <td>{{ q.created_at|date:"j.n.Y H:i" }}</td>
+        <td>{{ q.user.display_name }}</td>
+        <td>{{ q.text }}</td>
+        <td>{{ q.get_status_display }}{% if q.reason %} · {{ q.reason }}{% endif %}</td>
+        <td>{{ q.rounds }}</td>
+        <td>{{ q.unverified|length }}</td>
+        <td>{{ q.get_feedback_display|default:"—" }}{% if q.feedback_note %} · {{ q.feedback_note }}{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+  </section>
+{% endblock %}

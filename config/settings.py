@@ -83,6 +83,9 @@ LOCAL_APPS = [
     "app.mcp_writes",
     "app.notifications",
     "app.software_updates",
+    # «Küsi andmetelt» (docs/adr/0260): an add-on that nothing else imports; off unless
+    # JURISTID_STATS_CHAT is set, and removable by the list in that ADR's §7.
+    "app.stats_chat",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + LOCAL_APPS
@@ -1137,6 +1140,16 @@ AI_HELPERS_MODEL = env("JURISTID_AI_HELPERS_MODEL", "claude-opus-5-5")
 #: limit that holds while a price or a rate is unknown). The rest waits for the next night.
 AI_HELPERS_NIGHT_EUR = env("JURISTID_AI_HELPERS_NIGHT_EUR", "3")
 AI_HELPERS_NIGHT_REQUESTS = env_int("JURISTID_AI_HELPERS_NIGHT_REQUESTS", 60)
+#: «Küsi andmetelt» on Statistika (docs/adr/0260). Off: every route of the module is a 404, no
+#: menu entry is drawn and nothing reaches the model. Who may ask is set in Haldus while on.
+STATS_CHAT_ENABLED = env_bool("JURISTID_STATS_CHAT", default=False)
+STATS_CHAT_MODEL = env("JURISTID_STATS_CHAT_MODEL", "claude-opus-5-5")
+STATS_CHAT_EFFORT = env("JURISTID_STATS_CHAT_EFFORT", "medium")
+#: A file the web container can read that holds the existing Claude key (ADR 0260 §4, owner
+#: 15.12: no key of the module's own): either the key alone or a KEY=VALUE file whose
+#: ANTHROPIC_API_KEY line is read and nothing else. Blank: the process's ANTHROPIC_API_KEY,
+#: which the web container does not have, so nothing is sent.
+STATS_CHAT_KEY_FILE = env("JURISTID_STATS_CHAT_KEY_FILE", "")
 
 
 # The ECB's USD reference rate for the AI usage estimates (app/ai_usage/ecb.py, ADR 0236

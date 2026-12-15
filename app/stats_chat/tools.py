@@ -1,0 +1,196 @@
+"""The read tools the model may call, run here in-process as the person asking (docs/adr/0260 §2).
+
+The tools are the MCP server's own (`app.mcp_server.server.tool_specs`): the same names,
+descriptions, argument models and readers, so the chat cannot know or show more than
+ChatGPT's connector does for the same person. Each call:
+
+* validates the model's arguments with the tool's own argument model (an invalid one is
+  answered with the field names at fault, never the value);
+* runs the reader as the signed-in person, inside a transaction whose statements stop
+  after `STATEMENT_TIMEOUT_MS`, and labels the answer for sensitivity (`read_labelled`);
+* returns the answer as plain JSON, or a short refusal the model may read.
+
+Only `ALLOWED` tools are offered. None of them writes; there are no write tools here.
+"""
+
+from __future__ import annotations
+
+import copy
+import datetime as dt
+import decimal
+import importlib
+import json
+import logging
+import time
+import uuid
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from pydantic import ValidationError
+
+logger = logging.getLogger(__name__)
+
+#: The v1 set (ADR 0260 §2). `get_department` answers «not found» to anybody but the head,
+#: as it does over MCP, so it is offered to everybody and refused by its own reader.
+ALLOWED: tuple[str, ...] = (
+    "get_metric",
+    "get_opinion_statistics",
+    "query_data",
+    "list_matters",
+    "search_everything",
+    "get_upcoming_deadlines",
+    "get_recent_activity",
+    "get_data_freshness",
+    "get_department",
+)
+READERS_MODULE = "app.mcp_server.readers"
+#: Tighter than the web role's own limit: a question may call several tools.
+STATEMENT_TIMEOUT_MS = 10_000
+#: What one tool result may take of the model's context; the rest is cut and said so.
+RESULT_MAX_CHARS = 12_000
+
+NOT_FOUND = "Nothing with this id or reference is available to this person in Juristid."
+FAILED = "Juristid could not answer this call. Try other arguments."
+UNKNOWN_TOOL = "Unknown tool."
+
+
+@dataclass
+class ToolRun:
+    """One call as the module keeps it: what was asked, what came back, how long it took."""
+
+    name: str
+    arguments: dict[str, Any]
+    outcome: str  # ok | invalid_argument | not_found | reader_error | error | unknown_tool
+    result: dict[str, Any] | None
+    error: str
+    duration_ms: int
+
+    def for_model(self) -> str:
+        """What the model reads back: the JSON result, cut to `RESULT_MAX_CHARS`, or the refusal."""
+        if self.result is None:
+            return self.error
+        text = json.dumps(self.result, ensure_ascii=False, separators=(",", ":"))
+        if len(text) <= RESULT_MAX_CHARS:
+            return text
+        return (
+            text[:RESULT_MAX_CHARS]
+            + f"\n[cut: the result is {len(text)} characters; "
+            + "ask for fewer rows or a narrower filter]"
+        )
+
+    def as_step(self) -> dict[str, Any]:
+        return {
+            "tool": self.name,
+            "arguments": self.arguments,
+            "outcome": self.outcome,
+            "error": self.error,
+            "duration_ms": self.duration_ms,
+            "result": self.result,
+        }
+
+
+def _specs() -> dict[str, Any]:
+    from app.mcp_server.server import tool_specs
+
+    return {spec.name: spec for spec in tool_specs() if spec.name in ALLOWED}
+
+
+def _inline(schema: dict[str, Any]) -> dict[str, Any]:
+    """The schema with its ``$defs`` written in place, and no titles: what the API is given."""
+    defs = schema.get("$defs", {})
+
+    def walk(node: Any) -> Any:
+        if isinstance(node, dict):
+            ref = node.get("$ref")
+            if isinstance(ref, str) and ref.startswith("#/$defs/"):
+                target = copy.deepcopy(defs[ref.removeprefix("#/$defs/")])
+                rest = {k: v for k, v in node.items() if k != "$ref"}
+                return walk({**target, **rest})
+            return {k: walk(v) for k, v in node.items() if k not in ("$defs", "title")}
+        if isinstance(node, list):
+            return [walk(item) for item in node]
+        return node
+
+    return walk(schema)
+
+
+def definitions() -> list[dict[str, Any]]:
+    """The tools as the Messages API takes them, in `ALLOWED` order."""
+    specs = _specs()
+    out: list[dict[str, Any]] = []
+    for name in ALLOWED:
+        spec = specs.get(name)
+        if spec is None:
+            continue
+        out.append(
+            {
+                "name": spec.name,
+                "description": spec.description,
+                "input_schema": _inline(spec.arguments.model_json_schema(by_alias=True)),
+            }
+        )
+    return out
+
+
+def _jsonable(value: Any) -> Any:
+    def default(item: Any) -> Any:
+        if isinstance(item, dt.datetime | dt.date | dt.time):
+            return item.isoformat()
+        if isinstance(item, uuid.UUID | decimal.Decimal):
+            return str(item)
+        if isinstance(item, set | frozenset | tuple):
+            return list(item)
+        raise TypeError(f"not JSON-serializable: {type(item).__name__}")
+
+    return json.loads(json.dumps(value, default=default))
+
+
+def _problems(error: ValidationError) -> str:
+    fields = sorted(
+        {".".join(str(p) for p in item["loc"]) or "arguments" for item in error.errors()}
+    )
+    return "Invalid arguments: " + ", ".join(fields) + ". See the tool's input schema."
+
+
+def run(user: Any, name: str, raw: Any) -> ToolRun:
+    """Call one tool as ``user`` with the model's ``raw`` arguments."""
+    from app.mcp_server.db_role import bounded_statement_timeout
+    from app.mcp_server.server import read_labelled
+
+    started = time.monotonic()
+    arguments = dict(raw) if isinstance(raw, Mapping) else {}
+
+    def done(outcome: str, result: Any = None, error: str = "") -> ToolRun:
+        return ToolRun(
+            name,
+            arguments,
+            outcome,
+            result,
+            error,
+            round((time.monotonic() - started) * 1000),
+        )
+
+    spec = _specs().get(name)
+    if spec is None:
+        return done("unknown_tool", error=UNKNOWN_TOOL)
+    try:
+        validated = spec.arguments.model_validate(arguments).model_dump_one_level()
+    except ValidationError as exc:
+        return done("invalid_argument", error=_problems(exc))
+    readers = importlib.import_module(READERS_MODULE)
+    try:
+        with bounded_statement_timeout(STATEMENT_TIMEOUT_MS):
+            answer = read_labelled(spec, readers, user, validated)
+    except readers.NotFound:
+        return done("not_found", error=NOT_FOUND)
+    except readers.InvalidArgument as exc:
+        return done("invalid_argument", error=" ".join(str(exc).split())[:300] or FAILED)
+    except readers.ReaderError as exc:
+        return done("reader_error", error=" ".join(str(exc).split())[:300] or FAILED)
+    except Exception as exc:  # the exception's text can carry data; its type cannot
+        logger.error("stats chat tool %s failed: %s", name, type(exc).__name__)
+        return done("error", error=FAILED)
+    if not isinstance(answer, Mapping):
+        return done("error", error=FAILED)
+    return done("ok", result=spec.project(_jsonable(dict(answer))))

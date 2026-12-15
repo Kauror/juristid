@@ -2032,6 +2032,12 @@ CLASSIFIED_ELSEWHERE: dict[str, str] = {
         "I: confirms one AI Valdkond proposal through set_policy_areas/change_track, "
         "audited, may_open_system"
     ),
+    # I — «Küsi andmetelt» (docs/adr/0260): a question and the answer card on the module's
+    # own table; the tools it calls only read. 404 while the module is off or the person is
+    # outside the audience set in Haldus (tests/test_stats_chat.py).
+    "stats_chat:ask_post": "I: stores a question and its answer on its own table; reads only",
+    "stats_chat:feedback": "I: the asker's useful/wrong mark on their own question",
+    "stats_chat:admin_save": "I: who may ask and the limits, may_open_system, logged",
 }
 
 

@@ -92,6 +92,8 @@ def test_the_groups_are_the_contracted_seven_in_order():
         "toodeldud",
         "ai_kasutus",
         "ai_abilised",
+        # The Statistika «Küsi» add-on's settings (docs/adr/0260), drawn only while it is on.
+        "kusi_andmetelt",
         "mcp_paringud",
         "registrid",
     ]

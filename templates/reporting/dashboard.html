@@ -30,6 +30,7 @@ The period, the lawyer and the trend range are links: the state is the URL.
          {% if tab.active %}aria-current="page"{% endif %}
          href="{{ tab.url }}">{{ tab.label }}</a>
     {% endfor %}
+    {% include "reporting/_extra_tabs.html" %}
   </nav>
 
   {% if period_refusal %}

@@ -14,4 +14,6 @@ top-level page; inside Haldus it stays a plain strip under the page head.
          {% if tab.active %}aria-current="page"{% endif %}
          href="{{ tab.url }}">{{ tab.label }}</a>
     {% endfor %}
+    {% comment %}Only on the top-level strip: inside Haldus it lists the data pages.{% endcomment %}
+    {% if band %}{% include "reporting/_extra_tabs.html" %}{% endif %}
   </nav>

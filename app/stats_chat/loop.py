@@ -1,0 +1,272 @@
+"""One question to the model and back: the tool loop (docs/adr/0260 §2–§4).
+
+The model sees the MCP server's rules (`app.mcp_server.instructions`), this module's
+rules for the answer card, today's date, and the conversation's earlier questions with
+their answers' sentences. It may call the `tools.ALLOWED` tools for at most `MAX_ROUNDS`
+requests and `MAX_CALLS` calls; the last request is made without tools, so it must
+answer. The whole question has `DEADLINE_SECONDS`: the web worker that runs it is held
+until it ends.
+
+Each request is one operation in the AI usage ledger (service ``stats_chat``), all of a
+question's under its id as the run reference. The ledger stores no prompt and no answer.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any
+
+from django.conf import settings
+from django.utils import timezone
+
+from app.stats_chat import access, answer, tools
+
+logger = logging.getLogger(__name__)
+
+SERVICE = "stats_chat"
+DEFAULT_MODEL = "claude-opus-5-5"
+MAX_ROUNDS = 6
+MAX_CALLS = 12
+MAX_TOKENS = 4000
+DEADLINE_SECONDS = 90.0
+REQUEST_TIMEOUT = 60.0
+#: Earlier turns of the conversation the model sees (question and the answer's sentence).
+HISTORY_TURNS = 4
+
+UNREADABLE = "vastus ei olnud loetav"
+OUT_OF_TIME = "aeg sai otsa"
+REQUEST_FAILED = "mudelipäring ebaõnnestus"
+STOPPED = "mudel peatus enne vastust"
+
+RULES = """
+
+You answer questions about the register's figures for Koda's legal department, inside
+Juristid's Statistika page. The person asking is signed in; every tool runs as them and
+shows only what they may open.
+
+How to work:
+- Prefer the official figures: get_metric (call it with no metric to list them) and
+  get_opinion_statistics. Use query_data for counts and groupings the official figures do
+  not have, and say that its count is «records as stored», not a Statistika figure.
+- Call query_data with no entity first when you do not know the catalogue.
+- Use as few calls as you need. Never invent a figure, a field or a metric key.
+- If the data cannot answer the question, say so (status «cannot») and suggest the
+  nearest question it can answer. Never guess. A forecast is a guess.
+
+The answer (your last message) is JSON with:
+- status: «answered» or «cannot».
+- answer: one to three sentences in the language of the question (Estonian by default),
+  the direct answer first. Write a number only as it appears in a tool result.
+- definition: one or two sentences: what each figure counts, over which period, and
+  whether it is an official Statistika figure or a count of records as stored; mention
+  data freshness when it matters.
+- suggestion: for «cannot», a question the data can answer; otherwise "".
+- tables: at most two. Each points INTO one tool result; the application copies the rows
+  from it, so you never type a table's numbers. «call» is the call's number (1 for your
+  first tool call, 2 for the second, counting across the whole question); «path» is the
+  dotted path in that call's JSON result to a list of objects (or one object), e.g.
+  «rows» or «by_lawyer»; «columns» are keys of those objects (a dotted key reaches inside
+  a row) with an Estonian label each. «chart» is «bar» for one measure across groups,
+  «line» for a measure over months or years, else «none»; «chart_x» is the column key of
+  the categories and «chart_y» the keys of up to four numeric columns ("" and [] for
+  none). Give a table whenever the answer rests on more than one number.
+"""
+
+
+@dataclass
+class Outcome:
+    status: str  # answered | cannot | failed
+    card: dict[str, Any] = field(default_factory=dict)
+    steps: list[dict[str, Any]] = field(default_factory=list)
+    rounds: int = 0
+    model: str = ""
+    reason: str = ""
+    unverified: list[str] = field(default_factory=list)
+
+
+def system_prompt(today: str) -> str:
+    from app.mcp_server.instructions import INSTRUCTIONS
+
+    return INSTRUCTIONS + RULES + f"\nToday is {today} (Europe/Tallinn).\n"
+
+
+def _make_client(timeout: float, recorder: Any) -> Any:
+    import anthropic  # imported here: nothing loads it while the module is off
+
+    hooked = getattr(anthropic, "DefaultHttpxClient", None)
+    key = access.model_key()
+    if hooked is None:
+        recorder.hooked = False
+        return anthropic.Anthropic(api_key=key, timeout=timeout, max_retries=1)
+    http_client = hooked(
+        timeout=timeout,
+        event_hooks={"request": [recorder.on_request], "response": [recorder.on_response]},
+    )
+    recorder.hooked = True
+    return anthropic.Anthropic(api_key=key, timeout=timeout, max_retries=1, http_client=http_client)
+
+
+def _blocks(response: Any) -> list[dict[str, Any]]:
+    """The response's content as plain blocks, to send back as the assistant's turn."""
+    out: list[dict[str, Any]] = []
+    for block in response.content:
+        kind = getattr(block, "type", "")
+        if kind == "text":
+            out.append({"type": "text", "text": block.text})
+        elif kind == "tool_use":
+            out.append(
+                {"type": "tool_use", "id": block.id, "name": block.name, "input": block.input}
+            )
+    return out
+
+
+def history_messages(earlier: list[tuple[str, str]]) -> list[dict[str, Any]]:
+    """Earlier turns as plain messages: the question, then the answer's sentence."""
+    messages: list[dict[str, Any]] = []
+    for question, said in earlier[-HISTORY_TURNS:]:
+        messages.append({"role": "user", "content": question})
+        messages.append({"role": "assistant", "content": said or "(vastust ei olnud)"})
+    return messages
+
+
+def ask(
+    user: Any,
+    question: str,
+    *,
+    run_ref: str,
+    earlier: list[tuple[str, str]] | None = None,
+    client_factory: Callable[[float, Any], Any] | None = None,
+    clock: Callable[[], float] = time.monotonic,
+) -> Outcome:
+    """Answer ``question`` as ``user``. Never raises for the model's or a tool's failure."""
+    from app.ai_usage import recorder as ledger
+    from app.ai_usage.models import Outcome as LedgerOutcome
+
+    model = str(getattr(settings, "STATS_CHAT_MODEL", "") or DEFAULT_MODEL)
+    effort = str(getattr(settings, "STATS_CHAT_EFFORT", "") or "medium")
+    today = timezone.localdate().isoformat()
+    # No cache_control: the price catalogue leaves cache-creation tokens unpriced, and the
+    # monthly cap must be read from fully priced requests (ADR 0260 §4).
+    system = system_prompt(today)
+    definitions = tools.definitions()
+    messages: list[dict[str, Any]] = [
+        *history_messages(earlier or []),
+        {"role": "user", "content": question},
+    ]
+    started = clock()
+    found = Outcome(status="failed", model=model)
+    runs: list[tools.ToolRun] = []
+    factory = client_factory or _make_client
+
+    with ledger.run_context(run_ref):
+        for round_no in range(1, MAX_ROUNDS + 1):
+            left = DEADLINE_SECONDS - (clock() - started)
+            if left <= 5:
+                found.reason = OUT_OF_TIME
+                break
+            last = round_no == MAX_ROUNDS or len(runs) >= MAX_CALLS
+            rec = ledger.Recorder(SERVICE, model, None)
+            rec.may_run_seconds = DEADLINE_SECONDS + 60
+            rec.begin()
+            request: dict[str, Any] = {
+                "model": model,
+                "max_tokens": MAX_TOKENS,
+                "system": system,
+                "messages": messages,
+                "tools": definitions,
+                "output_config": {
+                    "effort": effort,
+                    "format": {"type": "json_schema", "schema": answer.SCHEMA},
+                },
+            }
+            if last:
+                request["tool_choice"] = {"type": "none"}
+            try:
+                client = factory(min(REQUEST_TIMEOUT, left), rec)
+                response = client.beta.messages.create(**request)
+            except BaseException as error:
+                if not isinstance(error, Exception):
+                    rec.finish(error=error, outcome=LedgerOutcome.INTERRUPTED)
+                    raise
+                rec.finish(error=error, outcome=LedgerOutcome.FAILED)
+                found.reason = REQUEST_FAILED
+                logger.warning("stats chat: request failed (%s)", type(error).__name__)
+                break
+            found.rounds = round_no
+            found.model = str(getattr(response, "model", "") or model)
+            stop = getattr(response, "stop_reason", "")
+            if stop == "tool_use":
+                rec.finish(response=response, outcome=LedgerOutcome.SUCCEEDED)
+                messages.append({"role": "assistant", "content": _blocks(response)})
+                results: list[dict[str, Any]] = []
+                for block in response.content:
+                    if getattr(block, "type", "") != "tool_use":
+                        continue
+                    if len(runs) >= MAX_CALLS:
+                        results.append(
+                            {
+                                "type": "tool_result",
+                                "tool_use_id": block.id,
+                                "content": "Call limit reached: answer with what you have.",
+                                "is_error": True,
+                            }
+                        )
+                        continue
+                    run = tools.run(user, block.name, block.input)
+                    runs.append(run)
+                    results.append(
+                        {
+                            "type": "tool_result",
+                            "tool_use_id": block.id,
+                            "content": f"[call {len(runs)}] " + run.for_model(),
+                            "is_error": run.result is None,
+                        }
+                    )
+                messages.append({"role": "user", "content": results})
+                continue
+            if stop != "end_turn":
+                rec.finish(response=response, outcome=LedgerOutcome.INCOMPLETE)
+                found.reason = STOPPED
+                break
+            text = next((b.text for b in response.content if getattr(b, "type", "") == "text"), "")
+            try:
+                said = json.loads(text)
+                if not isinstance(said, dict):
+                    raise ValueError
+            except ValueError:
+                rec.finish(response=response, outcome=LedgerOutcome.UNREADABLE)
+                found.reason = UNREADABLE
+                break
+            rec.finish(response=response, outcome=LedgerOutcome.SUCCEEDED)
+            found.steps = [run.as_step() for run in runs]
+            return _finish(found, said, question, today)
+
+    found.steps = [run.as_step() for run in runs]
+    return found
+
+
+def _finish(found: Outcome, said: dict[str, Any], question: str, today: str) -> Outcome:
+    tables: list[dict[str, Any]] = []
+    dropped: list[str] = []
+    for spec in (said.get("tables") or [])[: answer.MAX_TABLES]:
+        table, why = answer.build_table(spec if isinstance(spec, dict) else {}, found.steps)
+        if table is None:
+            dropped.append(why)
+        else:
+            tables.append(table.as_dict())
+    sentence = str(said.get("answer") or "").strip()[:2000]
+    known = answer.known_numbers([s.get("result") for s in found.steps], question, today)
+    found.unverified = answer.unverified_numbers(sentence, known)
+    found.status = "cannot" if said.get("status") == "cannot" else "answered"
+    found.card = {
+        "answer": sentence,
+        "definition": str(said.get("definition") or "").strip()[:1000],
+        "suggestion": str(said.get("suggestion") or "").strip()[:500],
+        "tables": tables,
+        "dropped": dropped,
+    }
+    return found
