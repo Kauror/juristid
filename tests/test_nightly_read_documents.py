@@ -222,7 +222,8 @@ def test_the_step_is_wired_like_the_other_in_container_steps() -> None:
     text = (Path(settings.BASE_DIR) / "scripts" / "deploy" / "juristid-nightly-cycle.sh").read_text(
         encoding="utf-8"
     )
-    assert "(run_step documents - || true) &" in text
+    # The AI helpers follow the documents inside their lane (ADR 0255 amendment 15.12.2026).
+    assert "(\n  run_step documents - || true\n  run_step ai-helpers - || true\n) &" in text
     assert "bounded documents nightly_read_documents --outcome-json" in text
     assert "documents) seconds=1800 ;;" in text
     line = next(x for x in text.splitlines() if x.startswith("BOUNDED_STEPS=("))
