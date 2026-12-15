@@ -21,6 +21,10 @@ urlpatterns = [
         "",
         include(("app.legacy_import.urls", "legacy_import"), namespace="legacy_import"),
     ),
+    # «Küsi andmetelt» (docs/adr/0260): an add-on module; every route is a 404 while it is off.
+    path(
+        "statistika/kusi/", include(("app.stats_chat.urls", "stats_chat"), namespace="stats_chat")
+    ),
     path(
         "statistika/",
         include(("app.reporting.urls", "reporting"), namespace="reporting"),

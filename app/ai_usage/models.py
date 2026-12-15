@@ -70,6 +70,8 @@ class Service(models.TextChoices):
     AI_HELPER_KODA_SAID = "ai_helper_koda_said", "AI abiline: mida koda ütles"
     AI_HELPER_BILL_CHANGES = "ai_helper_bill_changes", "AI abiline: mis eelnõus muutus"
     AI_HELPER_SURVEY_MATCH = "ai_helper_survey_match", "AI abiline: küsimustike sidumine"
+    #: «Küsi andmetelt» on Statistika (docs/adr/0260).
+    STATS_CHAT = "stats_chat", "Küsi andmetelt (Statistika)"
 
 
 class AiOperation(models.Model):

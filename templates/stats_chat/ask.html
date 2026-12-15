@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Küsi · Statistika · {{ application_name }}{% endblock %}
+
+{% comment %}
+«Küsi andmetelt» (docs/adr/0260): a question in plain language, answered from the same
+read tools the MCP server offers, run as the person asking. Every table on this page is
+copied from a tool's result; the model writes only the sentence and the definition.
+{% endcomment %}
+
+{% block content %}
+<div class="page">
+  {% include "reporting/_tabs.html" with band=1 %}
+  <div class="pagehead">
+    <h1 class="pagehead__title">Küsi andmetelt</h1>
+    <span class="pagehead__context">Vastus tuleb Juristide andmetest; iga arv on tabelis tööriista enda tulemusest.</span>
+  </div>
+
+  {% for turn in turns %}
+    <section class="card" id="k-{{ turn.pk }}" aria-label="Küsimus ja vastus">
+      <p><strong>{{ turn.text }}</strong></p>
+      {% if turn.status == "REFUSED" or turn.status == "FAILED" %}
+        <p class="notice notice--warning" role="status">{{ turn.reason|default:"Vastust ei õnnestunud koostada." }}</p>
+      {% else %}
+        <p>{{ turn.card.answer }}</p>
+        {% if turn.unverified %}
+          <p class="notice notice--warning" role="status">Neid arve ei leidu tööriistade tulemustes, kontrolli tabelist: {{ turn.unverified|join:", " }}</p>
+        {% endif %}
+        {% if turn.card.suggestion %}<p class="muted">Võid küsida näiteks: {{ turn.card.suggestion }}</p>{% endif %}
+        {% for table in turn.card.tables %}
+          <div class="tablewrap">
+            <table class="table">
+              {% if table.title %}<caption>{{ table.title }}</caption>{% endif %}
+              <thead><tr>{% for header in table.headers %}<th scope="col">{{ header }}</th>{% endfor %}</tr></thead>
+              <tbody>
+                {% for row in table.rows %}
+                  <tr>{% for cell in row %}<td>{% if cell is None %}—{% else %}{{ cell }}{% endif %}</td>{% endfor %}</tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% endfor %}
+        {% if turn.card.definition %}<p class="muted">{{ turn.card.definition }}</p>{% endif %}
+      {% endif %}
+    </section>
+  {% endfor %}
+
+  <form class="card card--form" method="post" action="{% url 'stats_chat:ask_post' %}">
+    {% csrf_token %}
+    {% if conversation %}<input type="hidden" name="vestlus" value="{{ conversation }}">{% endif %}
+    <div class="field">
+      <label class="field__label" for="kysimus">{% if turns %}Täpsusta või küsi edasi{% else %}Mida soovid andmetest teada?{% endif %}</label>
+      <textarea id="kysimus" class="field__input field__input--prose" name="kysimus" rows="3" maxlength="{{ question_max }}" required
+                placeholder="Nt: Mitu arvamust saatis koda 2026. aastal ja kui suur osa tähtajaks?"></textarea>
+    </div>
+    <button type="submit" class="button button--primary">Küsi</button>
+    {% if turns %}<a class="button button--quiet" href="{% url 'stats_chat:ask' %}">Uus vestlus</a>{% endif %}
+  </form>
+</div>
+{% endblock %}

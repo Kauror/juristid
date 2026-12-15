@@ -83,6 +83,9 @@ LOCAL_APPS = [
     "app.mcp_writes",
     "app.notifications",
     "app.software_updates",
+    # «Küsi andmetelt» (docs/adr/0260): an add-on that nothing else imports; off unless
+    # JURISTID_STATS_CHAT is set, and removable by the list in that ADR's §7.
+    "app.stats_chat",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + LOCAL_APPS
@@ -1131,6 +1134,14 @@ RIIGIKOGU_DOCUMENT_AI = env_bool("JURISTID_RIIGIKOGU_DOCUMENT_AI", default=False
 RIIGIKOGU_DOCUMENT_AI_MODEL = env("JURISTID_RIIGIKOGU_DOCUMENT_AI_MODEL", "claude-opus-5-5")
 #: The AI helpers test bed (docs/adr/0255): the model each helper asks. Switched in Haldus.
 AI_HELPERS_MODEL = env("JURISTID_AI_HELPERS_MODEL", "claude-opus-5-5")
+#: «Küsi andmetelt» on Statistika (docs/adr/0260). Off: every route of the module is a 404, no
+#: menu entry is drawn and nothing reaches the model. Who may ask is set in Haldus while on.
+STATS_CHAT_ENABLED = env_bool("JURISTID_STATS_CHAT", default=False)
+STATS_CHAT_MODEL = env("JURISTID_STATS_CHAT_MODEL", "claude-opus-5-5")
+STATS_CHAT_EFFORT = env("JURISTID_STATS_CHAT_EFFORT", "medium")
+#: The module's own model key, so it can be limited and revoked alone (ADR 0260 §4); blank
+#: falls back to the process's ANTHROPIC_API_KEY, which the web container does not have.
+STATS_CHAT_API_KEY = env("JURISTID_STATS_CHAT_API_KEY", "")
 
 
 # The ECB's USD reference rate for the AI usage estimates (app/ai_usage/ecb.py, ADR 0236

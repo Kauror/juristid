@@ -1,0 +1,99 @@
+# 0260 — «Küsi andmetelt»: questions to the data on Statistika, as an add-on that can be switched off and removed
+
+Date: 2026-12-15 · Status: **Proposed** (owner's request of 15.12.2026: «a statistics dash with chat as input … the
+user could ask for statistics/data and it would create it»; «plan it as a block that can be removed, turned off so we
+would not make the whole app too heavy»; plan approved 15.12 with a 30 € monthly cap, history kept 90 days and
+«Piiratud» records handled as over MCP). Migrations: the new app `stats_chat` (`0001_initial`, `0002_the_settings_row`)
+and `ai_usage 0004` (the module's ledger service, choices only). Off everywhere until `JURISTID_STATS_CHAT` is set and
+a technical administrator chooses who may ask.
+
+## Context
+
+Statistika answers the questions someone built a panel for. A new question («how many opinions did we send to the
+Climate Ministry since 2020, by year?») means a download and a spreadsheet. The read tools built for ChatGPT and Claude
+(ADR 0185, 0247–0250) already answer such questions safely: they run as the person, see only what the person may open,
+and `query_data` returns counts by group over a fixed catalogue, never SQL. What is missing is a box on Statistika that
+puts those tools in front of the department without an outside AI client.
+
+The owner wants it as a block the core does not depend on, so it can be switched off or taken out without touching the
+rest.
+
+## Decision
+
+### §1 An add-on module
+
+`app/stats_chat` holds everything: three tables, the routes under `/statistika/kusi/`, its templates, its settings and
+its tests. Nothing outside it imports it (`tests/test_stats_chat_boundary.py`). The core names it only by string: the
+installed app, the URL include, the Haldus item and the Statistika tab hook (§7).
+
+### §2 Who may ask, and with which tools
+
+- `JURISTID_STATS_CHAT` (default off): while off every route of the module is a 404, no menu entry is drawn and nothing
+  reaches the model. The tables stay, empty or as they were.
+- While on, a technical administrator chooses the audience in Haldus: nobody (the migration's choice), listed people,
+  the department head and listed people, or everybody. Every change is a `ChatSettingsChange` row.
+- The model is offered nine of the MCP server's read tools: `get_metric`, `get_opinion_statistics`, `query_data`,
+  `list_matters`, `search_everything`, `get_upcoming_deadlines`, `get_recent_activity`, `get_data_freshness` and
+  `get_department` (which answers «not found» to anybody but the head, as over MCP). They are the server's own
+  `ToolSpec`s: the same descriptions, argument models, readers and sensitivity labels, run in the web process as the
+  signed-in person, each inside a 10-second statement timeout. No write tool, no web access.
+- «Piiratud» records are treated as over MCP (owner 15.12): the tools label them and the rules say to name them.
+
+### §3 The answer card
+
+The model's last message is JSON: a status (answered or cannot), one to three sentences, a definition of what the
+figures count, a suggestion when the data cannot answer, and up to two tables. A table is a **pointer** into one tool
+result (the call's number, a path, the keys to show, a chart type); the module copies the rows from the stored result.
+A pointer that does not resolve drops that table and the card says so; it is never filled in. The sentence is the only
+place the model writes a number: a number that is in no tool result, the question or today's date is listed on the card
+as «kontrolli tabelist».
+
+### §4 Cost and load
+
+- Every request is an operation in the AI usage ledger (ADR 0236) under the service `stats_chat`, a question's requests
+  under its id as the run reference. The ledger stores no prompt and no answer.
+- Per question: at most 6 model requests and 12 tool calls, 90 seconds in all, the last request without tools.
+- Before a question: the module's month spend from the ledger is below the cap (30 €, set in Haldus; a model without a
+  price refuses every question, since the cap could not be checked), the person is below their daily number (30), they
+  have no question running, and fewer than two questions run at once (each holds a web worker).
+- The system prompt and the tool definitions are cached between requests.
+- The model key: `JURISTID_STATS_CHAT_API_KEY`, a key for this module alone so it can carry its own spend limit at the
+  provider and be revoked alone. The web container has no model key today (ADR 0255 amendment); adding this one is a
+  deployment step for the owner. Without it every question is refused before anything is sent.
+
+### §5 What is kept
+
+A `Question` row holds the question, the tool calls with their arguments and results, the card, the feedback and the
+reason for a refusal or failure (a fixed vocabulary, never a provider's message). Rows older than 90 days are deleted
+before each new question. A person sees only their own questions; the technical administrator sees all on the Haldus
+page.
+
+### §6 Rollout
+
+Off on production until the 30-question test set scores at least 27 correct with no invented number. Then the owner for
+a week, then the department head, then a decision on everybody: each step a Haldus choice, not a release.
+
+### §7 Removing the module
+
+1. Set `JURISTID_STATS_CHAT=0` (or leave it unset).
+2. Delete `app/stats_chat/`, `templates/stats_chat/`, `tests/test_stats_chat*.py`.
+3. Remove `"app.stats_chat"` from `LOCAL_APPS`, the `statistika/kusi/` include from `config/urls.py`, the module's
+   lines in `tests/test_business_write_boundary.py`, the Haldus item and the Statistika tab registration.
+4. Drop the three tables with `migrate stats_chat zero` *before* step 2, or leave them: nothing reads them.
+5. The `stats_chat` ledger service stays as a choice so past ledger rows keep their name.
+
+## Alternatives considered
+
+- **Free text-to-SQL.** Rejected: the catalogue and scoping of `query_data` exist so that no generated query reaches the
+  database, and nobody could check a number.
+- **Model-written tables.** Rejected: a typed figure looks as official as a copied one. The pointer costs the model a
+  little more care and makes every table the tool's own.
+- **Built into `app.reporting`.** Rejected by the owner's «a block that can be removed».
+- **A queue and a worker.** Not now: two people at first, and the 90-second bound fits the web worker's 120 s. Revisit
+  before everybody may ask.
+
+## Consequences
+
+- Questions spend API money, visible per service on Haldus → AI kasutus and capped per month.
+- Answers stay as good as the tools: a question the catalogue cannot express is answered «cannot», with a suggestion.
+- Removable as in §7; the boundary test keeps it so.
