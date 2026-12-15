@@ -218,6 +218,17 @@ def may_open_system(request: HttpRequest) -> bool:
     return admin_session.is_technical_administrator(request)
 
 
+def may_open_stats_chat(request: HttpRequest) -> bool:
+    """The add-on's settings (docs/adr/0260): a technical administrator, while the module is on."""
+    from django.conf import settings
+
+    return (
+        bool(getattr(settings, "STATS_CHAT_ENABLED", False))
+        and _route_exists("stats_chat:admin")
+        and may_open_system(request)
+    )
+
+
 def may_open_register_watch(request: HttpRequest) -> bool:
     """Registrite jälgimine: whoever reads business content, like the review page (ADR 0217 §8)."""
     return may_read_business_content(_persona(request))
@@ -489,6 +500,16 @@ GROUPS: tuple[Group, ...] = (
                     "haldus:ai_helpers_koda_said_decide",
                     "haldus:ai_helpers_survey_match_decide",
                 ),
+            ),
+            # «Küsi andmetelt» (docs/adr/0260): an add-on; named by its route only, and shown
+            # only while the module is on and its routes exist.
+            Item(
+                "kusi_andmetelt",
+                "Küsi andmetelt",
+                "stats_chat:admin",
+                may_open_stats_chat,
+                "Statistika küsimuste kast: kes küsib, piirid, kulu ja küsitud küsimused.",
+                also=("stats_chat:admin_save",),
             ),
             Item(
                 "mcp_paringud",

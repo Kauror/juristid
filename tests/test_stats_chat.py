@@ -152,7 +152,7 @@ def test_only_the_v1_read_tools_are_offered_and_their_schemas_have_no_references
     offered = tools.definitions()
     assert [t["name"] for t in offered] == list(tools.ALLOWED)
     assert "$ref" not in json.dumps(offered)
-    assert offered[-1]["cache_control"] == {"type": "ephemeral"}
+    assert "cache_control" not in json.dumps(offered)
 
 
 @pytest.mark.django_db
@@ -368,13 +368,12 @@ def test_the_daily_limit_counts_asked_questions_not_refused_ones(on):
 
 
 @pytest.mark.django_db
-def test_one_running_question_per_person_and_two_in_all(on):
-    a, b, c = factories.UserFactory(), factories.UserFactory(), factories.UserFactory()
-    _allow(a, b, c)
+def test_one_running_question_at_a_time(on):
+    a, c = factories.UserFactory(), factories.UserFactory()
+    _allow(a, c)
     conv = "00000000-0000-0000-0000-000000000001"
     Question.objects.create(user=a, conversation=conv, text="x")
     assert _ask(a, "Küsimus", _script()).reason == limits.ALREADY_RUNNING
-    Question.objects.create(user=b, conversation=conv, text="y")
     assert _ask(c, "Küsimus", _script()).reason == limits.BUSY
 
 

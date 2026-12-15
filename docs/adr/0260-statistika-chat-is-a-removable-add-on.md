@@ -55,8 +55,13 @@ as «kontrolli tabelist».
 - Per question: at most 6 model requests and 12 tool calls, 90 seconds in all, the last request without tools.
 - Before a question: the module's month spend from the ledger is below the cap (30 €, set in Haldus; a model without a
   price refuses every question, since the cap could not be checked), the person is below their daily number (30), they
-  have no question running, and fewer than two questions run at once (each holds a web worker).
-- The system prompt and the tool definitions are cached between requests.
+  have no question running, and no other question is running (each holds one of the web container's three
+  gunicorn workers for up to 90 s, so one at a time leaves two for everybody else).
+- No prompt caching: the price catalogue leaves cache-creation tokens unpriced, and the cap must be read from fully
+  priced requests. A tool result sent back to the model is cut at 12 000 characters.
+- The default model is `claude-opus-5-5`, the only model with a verified price in the catalogue (a model without one
+  refuses every question). Estimate: a typical question of three requests is about 45 000 input and 2 500 output
+  tokens, roughly 0.25 €, so 30 € is about 120 questions a month. A cheaper model needs its price added first.
 - The model key is the existing Claude key (owner 15.12: no key of the module's own). The web container has none in
   its environment (ADR 0255 amendment) and `juristid.env` does not get one; the deployment gives `web` a file named by
   `JURISTID_STATS_CHAT_KEY_FILE`, from which only the `ANTHROPIC_API_KEY` line (or a bare key) is read, on each
@@ -80,12 +85,17 @@ the `mcp` process never needs it. The release that brings the module re-applies 
 Off on production until the 30-question test set scores at least 27 correct with no invented number. Then the owner for
 a week, then the department head, then a decision on everybody: each step a Haldus choice, not a release.
 
+No «Uuendused» entry while only the owner can ask: the entry comes with the day the department head (or everybody)
+is added, since that is the day the change becomes visible to its readers.
+
 ### §7 Removing the module
 
 1. Set `JURISTID_STATS_CHAT=0` (or leave it unset).
 2. Delete `app/stats_chat/`, `templates/stats_chat/`, `tests/test_stats_chat*.py`.
 3. Remove `"app.stats_chat"` from `LOCAL_APPS`, the `statistika/kusi/` include from `config/urls.py`, the module's
-   lines in `tests/test_business_write_boundary.py`, the Haldus item and the Statistika tab registration.
+   lines in `tests/test_business_write_boundary.py` and the Haldus item (`app/haldus/sections.py`,
+   `kusi_andmetelt`). The Statistika tab hook (`app/core/extensions.py`, `reporting/_extra_tabs.html`) may stay: with
+   nothing registered it draws nothing.
 4. Drop the three tables with `migrate stats_chat zero` *before* step 2, or leave them: nothing reads them.
 5. The `stats_chat` ledger service stays as a choice so past ledger rows keep their name.
 

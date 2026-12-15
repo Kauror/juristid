@@ -3,8 +3,9 @@
 
 {% comment %}
 «Küsi andmetelt» (docs/adr/0260): a question in plain language, answered from the same
-read tools the MCP server offers, run as the person asking. Every table on this page is
-copied from a tool's result; the model writes only the sentence and the definition.
+read tools the MCP server offers, run as the person asking. Every table and picture on this
+page is copied from a tool's result; the model writes only the sentence and the definition.
+«Kuidas see arvutati» is open, so the working is in front of the reader, not behind a click.
 {% endcomment %}
 
 {% block content %}
@@ -12,24 +13,28 @@ copied from a tool's result; the model writes only the sentence and the definiti
   {% include "reporting/_tabs.html" with band=1 %}
   <div class="pagehead">
     <h1 class="pagehead__title">Küsi andmetelt</h1>
-    <span class="pagehead__context">Vastus tuleb Juristide andmetest; iga arv on tabelis tööriista enda tulemusest.</span>
+    <span class="pagehead__context">Vastus tuleb Juristide andmetest sinu õigustega. Tabelid ja joonised on tööriistade endi tulemused.</span>
+    {% if turns %}<div class="pagehead__actions"><a class="button button--quiet" href="{% url 'stats_chat:ask' %}">Uus vestlus</a></div>{% endif %}
   </div>
 
   {% for turn in turns %}
-    <section class="card" id="k-{{ turn.pk }}" aria-label="Küsimus ja vastus">
-      <p><strong>{{ turn.text }}</strong></p>
-      {% if turn.status == "REFUSED" or turn.status == "FAILED" %}
-        <p class="notice notice--warning" role="status">{{ turn.reason|default:"Vastust ei õnnestunud koostada." }}</p>
+    {% with q=turn.question card=turn.card %}
+    <section class="card" id="k-{{ q.pk }}" aria-label="Küsimus ja vastus">
+      <p><strong>{{ q.text }}</strong></p>
+      {% if q.status == "REFUSED" or q.status == "FAILED" %}
+        <p class="notice notice--warning" role="status">{% if q.status == "FAILED" %}Vastust ei õnnestunud koostada ({{ q.reason|default:"tundmatu põhjus" }}). Proovi uuesti või sõnasta küsimus teisiti.{% else %}{{ q.reason }}{% endif %}</p>
       {% else %}
-        <p>{{ turn.card.answer }}</p>
-        {% if turn.unverified %}
-          <p class="notice notice--warning" role="status">Neid arve ei leidu tööriistade tulemustes, kontrolli tabelist: {{ turn.unverified|join:", " }}</p>
+        <p>{{ card.answer }}</p>
+        {% if q.unverified %}
+          <p class="notice notice--warning" role="status">Neid arve ei leidu tööriistade tulemustes, kontrolli tabelist: {{ q.unverified|join:", " }}</p>
         {% endif %}
-        {% if turn.card.suggestion %}<p class="muted">Võid küsida näiteks: {{ turn.card.suggestion }}</p>{% endif %}
-        {% for table in turn.card.tables %}
+        {% if card.suggestion %}<p class="muted">Võid küsida näiteks: {{ card.suggestion }}</p>{% endif %}
+
+        {% for table in turn.tables %}
+          {% if table.svg %}<figure aria-label="{{ table.title|default:'Joonis' }}">{{ table.svg }}</figure>{% endif %}
           <div class="tablewrap">
             <table class="table">
-              {% if table.title %}<caption>{{ table.title }}</caption>{% endif %}
+              {% if table.title %}<caption>{{ table.title }}{% if table.truncated %} (esimesed 200 rida){% endif %}</caption>{% endif %}
               <thead><tr>{% for header in table.headers %}<th scope="col">{{ header }}</th>{% endfor %}</tr></thead>
               <tbody>
                 {% for row in table.rows %}
@@ -38,10 +43,40 @@ copied from a tool's result; the model writes only the sentence and the definiti
               </tbody>
             </table>
           </div>
+          <p><a class="button button--quiet button--tiny" href="{% url 'stats_chat:table_csv' pk=q.pk index=table.index %}">Laadi tabel CSV-na</a></p>
         {% endfor %}
-        {% if turn.card.definition %}<p class="muted">{{ turn.card.definition }}</p>{% endif %}
+        {% for why in card.dropped %}<p class="muted">Üks tabel jäi näitamata: {{ why }}.</p>{% endfor %}
+
+        <details open>
+          <summary>Kuidas see arvutati</summary>
+          {% if card.definition %}<p>{{ card.definition }}</p>{% endif %}
+          {% if turn.steps %}
+            <ol>
+              {% for step in turn.steps %}
+                <li><code>{{ step.tool }}</code>{% if step.arguments %} ({{ step.arguments }}){% endif %} — {% if step.outcome == "ok" %}vastas{% else %}ei vastanud: {{ step.error }}{% endif %}, {{ step.duration_ms }} ms</li>
+              {% endfor %}
+            </ol>
+          {% else %}
+            <p class="muted">Tööriistu ei kasutatud.</p>
+          {% endif %}
+          <p class="muted">Mudel {{ q.model|default:"—" }}, päringuid {{ q.rounds }}.</p>
+        </details>
+
+        <form class="form" method="post" action="{% url 'stats_chat:feedback' pk=q.pk %}">
+          {% csrf_token %}
+          {% if q.feedback %}<p class="muted">Sinu hinnang: {{ q.get_feedback_display }}{% if q.feedback_note %} · {{ q.feedback_note }}{% endif %}</p>{% endif %}
+          <div class="field">
+            <label class="field__label" for="markus-{{ q.pk }}">Märkus (valikuline)</label>
+            <input class="field__input" id="markus-{{ q.pk }}" type="text" name="markus" maxlength="{{ note_max }}" value="{{ q.feedback_note }}">
+          </div>
+          <div class="form__actions">
+            <button type="submit" name="hinnang" value="{{ feedback.USEFUL }}" class="button button--secondary button--tiny">Oli kasulik</button>
+            <button type="submit" name="hinnang" value="{{ feedback.WRONG }}" class="button button--secondary button--tiny">Vale vastus</button>
+          </div>
+        </form>
       {% endif %}
     </section>
+    {% endwith %}
   {% endfor %}
 
   <form class="card card--form" method="post" action="{% url 'stats_chat:ask_post' %}">
@@ -51,9 +86,23 @@ copied from a tool's result; the model writes only the sentence and the definiti
       <label class="field__label" for="kysimus">{% if turns %}Täpsusta või küsi edasi{% else %}Mida soovid andmetest teada?{% endif %}</label>
       <textarea id="kysimus" class="field__input field__input--prose" name="kysimus" rows="3" maxlength="{{ question_max }}" required
                 placeholder="Nt: Mitu arvamust saatis koda 2026. aastal ja kui suur osa tähtajaks?"></textarea>
+      <p class="field__help">Vastamine võtab kuni poolteist minutit. Ära sulge lehte.</p>
     </div>
-    <button type="submit" class="button button--primary">Küsi</button>
-    {% if turns %}<a class="button button--quiet" href="{% url 'stats_chat:ask' %}">Uus vestlus</a>{% endif %}
+    <div class="form__actions">
+      <button type="submit" class="button button--primary">Küsi</button>
+    </div>
   </form>
+
+  {% if history %}
+  <section class="card" aria-labelledby="kusi-history">
+    <h2 id="kusi-history">Sinu varasemad vestlused</h2>
+    <ul>
+      {% for first in history %}
+        <li><a href="{% url 'stats_chat:ask' %}?vestlus={{ first.conversation }}">{{ first.text|truncatechars:120 }}</a> <span class="muted">{{ first.created_at|date:"j.n.Y H:i" }}</span></li>
+      {% endfor %}
+    </ul>
+    <p class="muted">Küsimusi hoitakse 90 päeva.</p>
+  </section>
+  {% endif %}
 </div>
 {% endblock %}

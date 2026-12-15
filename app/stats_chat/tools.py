@@ -48,7 +48,7 @@ READERS_MODULE = "app.mcp_server.readers"
 #: Tighter than the web role's own limit: a question may call several tools.
 STATEMENT_TIMEOUT_MS = 10_000
 #: What one tool result may take of the model's context; the rest is cut and said so.
-RESULT_MAX_CHARS = 24_000
+RESULT_MAX_CHARS = 12_000
 
 NOT_FOUND = "Nothing with this id or reference is available to this person in Juristid."
 FAILED = "Juristid could not answer this call. Try other arguments."
@@ -116,7 +116,7 @@ def _inline(schema: dict[str, Any]) -> dict[str, Any]:
 
 
 def definitions() -> list[dict[str, Any]]:
-    """The tools as the Messages API takes them, in `ALLOWED` order; the last one is cached."""
+    """The tools as the Messages API takes them, in `ALLOWED` order."""
     specs = _specs()
     out: list[dict[str, Any]] = []
     for name in ALLOWED:
@@ -130,8 +130,6 @@ def definitions() -> list[dict[str, Any]]:
                 "input_schema": _inline(spec.arguments.model_json_schema(by_alias=True)),
             }
         )
-    if out:
-        out[-1]["cache_control"] = {"type": "ephemeral"}
     return out
 
 

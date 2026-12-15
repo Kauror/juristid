@@ -149,9 +149,9 @@ def ask(
     model = str(getattr(settings, "STATS_CHAT_MODEL", "") or DEFAULT_MODEL)
     effort = str(getattr(settings, "STATS_CHAT_EFFORT", "") or "medium")
     today = timezone.localdate().isoformat()
-    system = [
-        {"type": "text", "text": system_prompt(today), "cache_control": {"type": "ephemeral"}}
-    ]
+    # No cache_control: the price catalogue leaves cache-creation tokens unpriced, and the
+    # monthly cap must be read from fully priced requests (ADR 0260 §4).
+    system = system_prompt(today)
     definitions = tools.definitions()
     messages: list[dict[str, Any]] = [
         *history_messages(earlier or []),

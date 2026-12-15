@@ -19,8 +19,9 @@ from app.stats_chat import access
 from app.stats_chat.enums import QuestionStatus
 
 SERVICE = "stats_chat"
-#: Questions running at once, all people together: each holds a web worker while it runs.
-RUNNING_AT_ONCE = 2
+#: Questions running at once, all people together: each holds one of the web container's
+#: three gunicorn workers for up to 90 s, so one at a time leaves two for everybody else.
+RUNNING_AT_ONCE = 1
 #: A question still RUNNING after this long is treated as finished (its process died).
 RUNNING_STALE = dt.timedelta(minutes=5)
 
