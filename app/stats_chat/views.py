@@ -62,7 +62,8 @@ def _turn(question: Question) -> dict[str, Any]:
             {
                 **table,
                 "index": index,
-                # The renderer escapes every text it prints; its numbers are the table's.
+                # chart_svg escapes every text and attribute it prints (tested with hostile
+                # titles, headers and categories); its numbers are the table's.
                 "svg": mark_safe(chart.svg(table)),  # noqa: S308
             }
         )

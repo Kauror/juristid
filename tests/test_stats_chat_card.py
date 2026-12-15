@@ -116,6 +116,26 @@ def test_the_picture_is_drawn_only_from_numbers():
     assert chart.svg({**TABLE, "rows": many}) == ""
 
 
+def test_model_and_record_text_in_the_picture_is_escaped():
+    """The picture is inlined with mark_safe: every text the model or a record wrote
+    (title, headers, categories) must reach it as text, never as markup."""
+    from xml.etree import ElementTree
+
+    hostile = '<script>alert(1)</script>"&<>'
+    drawn = chart.svg(
+        {
+            **TABLE,
+            "title": hostile,
+            "headers": [hostile, hostile],
+            "rows": [[hostile, 1], ["x</text><script>", 2]],
+            "chart_x": "year",
+        }
+    )
+    assert drawn.startswith("<svg")
+    assert "<script" not in drawn and "</text><script>" not in drawn
+    ElementTree.fromstring(drawn)  # well-formed: nothing broke out of a text node
+
+
 @pytest.mark.django_db
 def test_a_card_table_downloads_as_csv_for_its_asker_only_and_is_audited(client, on):
     user, other = factories.UserFactory(), factories.UserFactory()
