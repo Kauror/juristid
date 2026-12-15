@@ -135,7 +135,8 @@ def reminder_list(request: HttpRequest) -> HttpResponse:
     # The boundary first: anything committed after it is either not drawn
     # or, if drawn, left unread by «Märgi kõik loetuks» — never the reverse.
     boundary = acknowledgement.boundary()
-    items = inbox.inbox_for(user)
+    today = timezone.localdate()
+    items = inbox.inbox_for(user, today)
     cursor = feed.Cursor.decode(request.GET.get("varasemad", ""))
     context = {
         "items": items,
@@ -147,7 +148,9 @@ def reminder_list(request: HttpRequest) -> HttpResponse:
             personal.upcoming(user, timezone.localdate()).select_related("matter")
         ),
         "shows_unowned": may_view_department_management(user),
-        "history": feed.history_page(user, cursor=cursor, with_total=True),
+        "history": feed.history_page(
+            user, cursor=cursor, today=today, with_total=True, inbox_items=items
+        ),
         "history_continued": cursor is not None,
         "boundary": acknowledgement.encode_boundary(boundary),
         "tagasi": "teavitused",
