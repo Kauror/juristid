@@ -222,12 +222,12 @@ def known_numbers(*sources: Any) -> set[Decimal]:
     return out
 
 
-def with_year_span(known: set[Decimal], question: str, today_year: int) -> set[Decimal]:
-    """``known`` and every calendar year from the earliest one the question names to today's.
+def year_span(question: str, today_year: int) -> set[Decimal]:
+    """Every calendar year from the earliest one the question names to today's.
 
-    «Alates 2020. aastast» makes 2022 a year of the asked span, not a figure the model made
-    up (r134 eval, 15.12.2026). Only the question's own years open a span, so a count in a
-    tool result never does.
+    «Alates 2020. aastast» makes 2022 a year of the asked span (r134 eval, 15.12.2026). Only
+    the question's own years open a span, so a count in a tool result never does, and
+    `unverified_numbers` lets such a year pass only where the sentence writes it as a year.
     """
     years = [
         int(found)
@@ -235,19 +235,38 @@ def with_year_span(known: set[Decimal], question: str, today_year: int) -> set[D
         if found is not None and found == found.to_integral_value() and 1990 <= found <= today_year
     ]
     if not years:
-        return known
-    return known | {Decimal(year) for year in range(min(years), today_year + 1)}
+        return set()
+    return {Decimal(year) for year in range(min(years), today_year + 1)}
 
 
-def unverified_numbers(sentence: str, known: set[Decimal]) -> list[str]:
-    """The numbers in ``sentence`` that no source holds, as written; none repeated."""
+#: Around a number, what makes it a year: «2022. aastal», «2020–2022», «alates 2021», «a 2022».
+_YEAR_AFTER = re.compile(r"^(?:\.)?\s*(?:a\.|aasta|[–-]\s*\d)", re.IGNORECASE)
+_YEAR_BEFORE = re.compile(r"(?:\d\s*[–-]|aasta\w*|alates|kuni|enne|pärast)\s*$", re.IGNORECASE)
+
+
+def _written_as_year(sentence: str, start: int, end: int) -> bool:
+    return bool(_YEAR_AFTER.match(sentence[end:]) or _YEAR_BEFORE.search(sentence[:start]))
+
+
+def unverified_numbers(
+    sentence: str, known: set[Decimal], years: set[Decimal] | None = None
+) -> list[str]:
+    """The numbers in ``sentence`` that no source holds, as written; none repeated.
+
+    A number in ``years`` (`year_span`) passes only where the sentence writes it as a year,
+    so «2021 arvamust» stays flagged while «2020–2022» and «2022. aastal» do not.
+    """
     missing: list[str] = []
-    for match in _NUMBER.findall(sentence or ""):
+    text = sentence or ""
+    for found in _NUMBER.finditer(text):
+        match = found.group(0)
         value = _decimal(match)
         if value is None:
             continue
         candidates = {value, value.quantize(Decimal("0.1")), value.quantize(Decimal("1"))}
         if candidates & known:
+            continue
+        if years and value in years and _written_as_year(text, found.start(), found.end()):
             continue
         written = match.strip()
         if written not in missing:
