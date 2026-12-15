@@ -288,6 +288,11 @@ services:
       - 0.0.0.0:8000
       - --workers
       - "3"
+      - --worker-class
+      - gthread
+      - --threads
+      - "4"
+      - --preload
       - --timeout
       - "120"
       - --access-logfile
