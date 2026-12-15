@@ -66,7 +66,7 @@ page is copied from a tool's result; the model writes only the sentence and the 
           {% csrf_token %}
           {% if q.feedback %}<p class="muted">Sinu hinnang: {{ q.get_feedback_display }}{% if q.feedback_note %} · {{ q.feedback_note }}{% endif %}</p>{% endif %}
           <div class="field">
-            <label class="field__label" for="markus-{{ q.pk }}">Märkus (valikuline)</label>
+            <label class="field__label" for="markus-{{ q.pk }}">Märkus</label>
             <input class="field__input" id="markus-{{ q.pk }}" type="text" name="markus" maxlength="{{ note_max }}" value="{{ q.feedback_note }}">
           </div>
           <div class="form__actions">
