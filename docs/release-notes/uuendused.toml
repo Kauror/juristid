@@ -8,6 +8,7 @@
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
 # r134 (15.12.2026): #904 AI abilised igal ööl (KO «Lets build the nightly»; ADR 0255 muudatus), #907 «Küsi andmetelt» (ADR 0260), #908 Teavitused kiiremaks.
+# r135 (15.12.2026, KO «make a plan and then start fixing them one by one»): #909 otsingu loendus, #910 PostgreSQLi mälu, #911 gunicorn lõimed, #912 arvamuste faktide vahemälu.
 # Kuupäev = paigalduse päev; paranda, kui paigaldus jääb hilisemaks.
 [[day]]
 date = 2026-12-15
@@ -16,6 +17,7 @@ changes = [
   "Haldus → AI abilised: sisse lülitatud abilised (valdkond ja menetlusliik, «mida koda ütles», mis eelnõus muutus) töötavad nüüd igal ööl ise, pärast uute failide lugemist, igaüks kuni oma partii. Öine kulu on piiratud: kui abiliste päringud on 24 tunni jooksul maksnud 3 € või neid on olnud 60, jääb ülejäänu järgmisse öösse. Ettepanekud ootavad sind hommikul samal lehel ja öö tulemus on näha «Öised tsüklid» lehel.",
   "Statistika: uus vahekaart «Küsi», kus saab andmetelt tavakeeles küsida (näiteks «mitu arvamust saatsime sel aastal valdkondade kaupa?»). Vastus tuleb numbrite, tabeli ja joonisega, tabeli saab alla laadida CSV-na ja vastusele saab anda hinnangu. Esialgu näevad vahekaarti ainult need, kelle tehniline administraator on lisanud lehel Haldus → «Küsi andmetelt»; seal on ka päevane küsimuste piir ja kuu kulupiir.",
   "Teavitused avaneb kiiremini.",
+  "Otsing, Osakond, Minu nädal, Minu statistika ja Statistika avanevad kiiremini, eriti laia otsingusõna puhul (näiteks «seadus»).",
 ]
 
 # r133 (14.12.2026, KO «build everything, merge them, and deploy them on your own»): #894 LimeSurvey abiline öise sammuga
