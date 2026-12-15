@@ -12,7 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from app.ai_helpers import switches
+from app.ai_helpers import spend, switches
 from app.ai_helpers.enums import Helper
 from app.ai_helpers.models import HelperSwitch
 
@@ -20,6 +20,10 @@ logger = logging.getLogger(__name__)
 
 #: What «Käivita kohe» on the Haldus page may take at most: a request has 120 s.
 NOW_LIMIT = 5
+#: The helpers the nightly `ai-helpers` step runs: the LimeSurvey matching is not one of
+#: them, it runs inside the `survey-stats` step, which has the LimeSurvey login (ADR 0255
+#: amendment 14.12.2026).
+NIGHTLY = (Helper.VALDKOND, Helper.KODA_SAID, Helper.BILL_CHANGES)
 
 OFF = "väljas"
 NOT_BUILT = "pole veel ehitatud"
@@ -39,6 +43,8 @@ class Result:
     rejected: int = 0
     failed: int = 0
     notes: list[str] = field(default_factory=list)
+    #: The night's spending limit stopped this helper before it had asked about everything.
+    stopped: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -49,6 +55,7 @@ class Result:
             "kept": self.kept,
             "rejected": self.rejected,
             "failed": self.failed,
+            "stopped": self.stopped,
         }
 
 
@@ -76,6 +83,20 @@ def panel(helper: str) -> Callable[[Callable[[], dict[str, Any]]], Callable[[], 
         return function
 
     return wrap
+
+
+#: The spending limit of the run going on (`spend.Gate` at night, else no limit).
+_gate: spend.Gate | spend.Open = spend.Open()
+
+
+def may_ask(result: Result) -> bool:
+    """Whether ``result``'s helper may send its next request; marks it stopped if not."""
+    if _gate.allows():
+        return True
+    if not result.stopped:
+        result.stopped = True
+        result.notes.append(spend.STOPPED)
+    return False
 
 
 def _load() -> None:
@@ -109,7 +130,22 @@ def run_one(
 
 
 def run(
-    helper: str | None = None, *, limit: int | None = None, dry_run: bool = False
+    helper: str | None = None,
+    *,
+    limit: int | None = None,
+    dry_run: bool = False,
+    nightly: bool = False,
 ) -> list[Result]:
-    helpers = [helper] if helper else list(Helper.values)
-    return [run_one(h, limit=limit, dry_run=dry_run) for h in helpers]
+    """Every helper that is on (or ``helper``). ``nightly``: the nightly step's helpers
+    only (`NIGHTLY`), under the night's spending limit (`spend.Gate`)."""
+    global _gate
+    helpers: list[str]
+    if nightly:
+        helpers = [str(h) for h in NIGHTLY if not helper or h == helper]
+    else:
+        helpers = [helper] if helper else list(Helper.values)
+    previous, _gate = _gate, (spend.Gate() if nightly else spend.Open())
+    try:
+        return [run_one(h, limit=limit, dry_run=dry_run) for h in helpers]
+    finally:
+        _gate = previous

@@ -2,7 +2,9 @@
 
 ``--helper`` runs one; ``--limit`` takes at most that many items (never more than
 the switch's partii); ``--dry-run`` counts what would be sent and sends nothing;
-``--outcome-json`` ends with one machine line of counts, never row content.
+``--outcome-json`` ends with one machine line of counts, never row content;
+``--nightly`` is the nightly cycle's `ai-helpers` step (ADR 0255 amendment 15.12.2026):
+the helpers that run there only, under the night's spending limit (`spend.Gate`).
 """
 
 from __future__ import annotations
@@ -26,12 +28,16 @@ class Command(BaseCommand):
         parser.add_argument("--limit", type=int)
         parser.add_argument("--dry-run", action="store_true")
         parser.add_argument("--outcome-json", action="store_true")
+        parser.add_argument("--nightly", action="store_true")
 
     def handle(self, *args: Any, **options: Any) -> None:
         if options.get("limit") is not None and options["limit"] < 1:
             raise CommandError("--limit must be at least 1")
         results = runner.run(
-            options.get("helper"), limit=options.get("limit"), dry_run=options["dry_run"]
+            options.get("helper"),
+            limit=options.get("limit"),
+            dry_run=options["dry_run"],
+            nightly=options.get("nightly", False),
         )
         for result in results:
             self.stdout.write(
@@ -39,11 +45,14 @@ class Command(BaseCommand):
                 f"saadetud {result.sent}, ettepanekuid {result.kept}, "
                 f"tagasi lükatud {result.rejected}, ebaõnnestus {result.failed}"
             )
+            for note in result.notes:
+                self.stdout.write(f"  {note}")
         if options["outcome_json"]:
             payload = {
                 "dry_run": options["dry_run"],
                 "helpers": [r.as_dict() for r in results],
                 "failed": [r.helper for r in results if r.state == runner.FAILED],
+                "stopped": [r.helper for r in results if r.stopped],
             }
             self.stdout.write(OUTCOME_PREFIX + json.dumps(payload, sort_keys=True))
         if any(r.state == runner.FAILED for r in results):

@@ -19,7 +19,7 @@ from django.views.decorators.http import require_http_methods
 
 from app.accounts import admin_session
 from app.accounts.models import User
-from app.ai_helpers import runner, switches
+from app.ai_helpers import runner, spend, switches
 from app.ai_helpers.enums import Helper
 from app.ai_helpers.models import BATCH_MAX, BILLS_MAX, HelperSwitchChange
 from app.core.errors import DomainError
@@ -122,6 +122,8 @@ def ai_helpers(request: HttpRequest) -> HttpResponse:
             batch_max=BATCH_MAX,
             bills_max=BILLS_MAX,
             now_limit=runner.NOW_LIMIT,
+            night_eur=spend.ceiling_eur(),
+            night_requests=spend.ceiling_requests(),
             bill_helper=Helper.BILL_CHANGES.value,
             changes_total=HelperSwitchChange.objects.count(),
         ),

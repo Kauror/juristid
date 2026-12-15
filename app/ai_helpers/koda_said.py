@@ -162,6 +162,8 @@ def run(switch: HelperSwitch, limit: int, dry_run: bool, client: Any = None) -> 
         result.considered += 1
         if dry_run:
             continue
+        if not runner.may_ask(result):
+            break  # the night's spending limit: the rest are asked on a later night
         usage = ai_call.Usage()
         answers = ai_call.call_items(
             setting="AI_HELPERS_MODEL",
