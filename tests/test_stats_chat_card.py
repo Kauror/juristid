@@ -133,7 +133,7 @@ def test_model_and_record_text_in_the_picture_is_escaped():
     )
     assert drawn.startswith("<svg")
     assert "<script" not in drawn and "</text><script>" not in drawn
-    ElementTree.fromstring(drawn)  # well-formed: nothing broke out of a text node
+    ElementTree.fromstring(drawn)  # noqa: S314 - our own output; well-formed means nothing escaped a node
 
 
 @pytest.mark.django_db
