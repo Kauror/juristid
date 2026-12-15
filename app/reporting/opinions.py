@@ -257,6 +257,19 @@ def _owner_labels(matters: list[Any]) -> dict[str, str]:
 
 
 def matter_facts(user: Any, only: Any = None) -> dict[Any, MatterFacts]:
+    """Every real Teema the reader may see, as :class:`MatterFacts`; see `_matter_facts`.
+
+    The whole register (``only`` not given) is kept between requests while none
+    of the tables it reads has changed (`app.reporting.facts_cache`).
+    """
+    if only is not None:
+        return _matter_facts(user, only)
+    from app.reporting import facts_cache
+
+    return facts_cache.kept("matter_facts", user, lambda: _matter_facts(user), dict)
+
+
+def _matter_facts(user: Any, only: Any = None) -> dict[Any, MatterFacts]:
     """Every real Teema the reader may see, as :class:`MatterFacts`. Four queries.
 
     Real data only, as every published statistic (`Matter.real_data`,
@@ -468,7 +481,21 @@ def resolve_jurist(value: str, matters: Any) -> tuple[str, str, str]:
 
 
 def opinion_facts(user: Any, matters: dict[Any, MatterFacts] | None = None) -> list[OpinionFact]:
-    """Every opinion Koda sent on a Teema the reader may see, oldest first."""
+    """Every opinion Koda sent on a Teema the reader may see, oldest first.
+
+    For the whole register (``matters`` not given) the answer is kept between
+    requests while none of the tables it reads has changed
+    (`app.reporting.facts_cache`). Given ``matters``, it is read for those.
+    """
+    if matters is not None:
+        return _opinion_facts(user, matters)
+    from app.reporting import facts_cache
+
+    return facts_cache.kept("opinion_facts", user, lambda: _opinion_facts(user), list)
+
+
+def _opinion_facts(user: Any, matters: dict[Any, MatterFacts] | None = None) -> list[OpinionFact]:
+    """`opinion_facts`, read from the database."""
     from app.legacy_import.lovable_sync import is_sync_ending
     from app.legacy_import.lovable_sync_models import OpinionOutcome, current_opinion_outcomes
     from app.matters.enums import ResponseAnswerKind, ResponseDeadlineOutcome
