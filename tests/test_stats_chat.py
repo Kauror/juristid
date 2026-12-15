@@ -440,3 +440,12 @@ def test_asking_on_the_page_redirects_to_the_conversation(client, on, monkeypatc
     assert reply.status_code == 302
     page = client.get(reply["Location"])
     assert "Vastus lehel." in page.content.decode()
+
+
+def test_the_prompt_sends_kellele_to_the_addressee_not_the_teemas_sender():
+    """r134 eval case 7: «Kellele saatis koda arvamusi» was answered by the Teema's sender."""
+    from app.stats_chat.loop import system_prompt
+
+    prompt = system_prompt("2026-12-15")
+    rule = prompt[prompt.index("«kellele»") :][:400]
+    assert "«recipient»" in rule and "«by_sender»" in rule and "«kellelt»" in rule
