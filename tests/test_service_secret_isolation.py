@@ -788,9 +788,14 @@ def test_the_check_does_not_pass_over_the_writer(
 # db's and tunnel's DEFINITIONS moved again 2026-12-13 (docs/adr/0258, security audit H-02):
 # capabilities, no-new-privileges, process and memory limits, and a read-only root filesystem
 # for the tunnel. The same release recreates both.
+#
+# db's DEFINITION moved 2026-12-15 (speed review, _worklogs/speed-2026-12-15): memory settings
+# sized to the container (shared_buffers 1GB, effective_cache_size 3GB, work_mem 16MB, …) in
+# `command:` and `shm_size: 256m`. A maintenance step: the release that carries it (r135)
+# recreates `db` right after its backup.
 
 PINNED_DEFINITIONS = {
-    "db": "2ea6bea4d2a4e4860e3cfc02e2b3a6a017020a936e23d9a170c59ac09d786f9e",
+    "db": "ee8a27e6be4f404c7cbc0ca01391991ad56b8e0c31f092691683a8be486439a2",
     "tunnel": "d9dcff80b65558e1689dbdf16b5fc55e6a7b7ad7c8c61d2cf8bba11498f4d566",
 }
 
