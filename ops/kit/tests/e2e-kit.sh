@@ -63,9 +63,9 @@ chmod +x "$B"/*
 # ---- catalogue rows in the declared r108 shape (same construction as run-tests.sh section 2) ----
 # shellcheck source=/dev/null
 source "$KIT_SRC/expected-state/r108.state"
-{ for i in $(seq -w 1 183); do echo "t$i|r|t|"; done; for t in $KIT_READER_WITHHELD; do echo "$t|r|f|"; done
+{ for i in $(seq -w 1 185); do echo "t$i|r|t|"; done; for t in $KIT_READER_WITHHELD; do echo "$t|r|f|"; done
   echo "accounts_user_mcp|v|t|"; } | LC_ALL=C sort > "$W/cat-reader.ok"
-out="$( { for i in $(seq -w 1 183); do echo "t$i|r|f|"; done; for t in $KIT_READER_WITHHELD; do echo "$t|r|f|"; done; echo "accounts_user_mcp|v|t|"; } | LC_ALL=C sort)"
+out="$( { for i in $(seq -w 1 185); do echo "t$i|r|f|"; done; for t in $KIT_READER_WITHHELD; do echo "$t|r|f|"; done; echo "accounts_user_mcp|v|t|"; } | LC_ALL=C sort)"
 i=1; for t in $KIT_WRITER_READABLE; do [ "$t" = accounts_user_mcp ] && continue; out="$(sed "s/^t$(printf '%03d' "$i")|r|f|/$t|r|t|/" <<<"$out")"; i=$((i + 1)); done
 sed -e 's/^audit_securityauditevent|r|t|$/audit_securityauditevent|r|t|INSERT/' -e 's/^mcp_writes_mcpwritecounter|r|t|$/mcp_writes_mcpwritecounter|r|t|INSERT,UPDATE/' \
   -e 's/^mcp_writes_mcpwriteevent|r|t|$/mcp_writes_mcpwriteevent|r|t|INSERT/' -e 's/^mcp_writes_mcpwriteproposal|r|t|$/mcp_writes_mcpwriteproposal|r|t|INSERT/' -e 's/^mcp_writes_mcptoolcall|r|t|$/mcp_writes_mcptoolcall|r|t|INSERT/' <<<"$out" | LC_ALL=C sort > "$W/cat-writer.ok"
