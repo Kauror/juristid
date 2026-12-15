@@ -183,6 +183,14 @@ HEALTHCHECK --interval=6h --timeout=5s --start-period=300s --start-interval=5s -
 # healthcheck (JOPS-004). The check reads settings only; it neither migrates nor
 # touches the database.
 #
+# Three workers of four threads each (speed review 2026-12-15): a sync worker held
+# by a slow page — a broad search, a large export, an upload over the tunnel —
+# made every other click wait for one of the remaining two, and each page also
+# asks the bell after it loads. Threads share a worker's memory, so twelve
+# requests in flight cost what three did. `--preload` imports the application
+# once before forking, so the first click after a start no longer pays the
+# imports (1.5–2.1 s in the access log after r133's deploy).
+#
 # Three workers and a 120-second timeout for six users. Not tuned for
 # throughput: the longest request this application serves is an evidence upload
 # of up to MAX_EVIDENCE_UPLOAD_BYTES over a tunnel, and a worker killed
@@ -191,4 +199,4 @@ HEALTHCHECK --interval=6h --timeout=5s --start-period=300s --start-interval=5s -
 # because it also turns access logging on, and a command that overrides one
 # thing overrides all of them — a test keeps the two from drifting apart
 # (tests/test_deployment_image.py).
-CMD ["sh", "/app/scripts/serve-after-checks.sh", "gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--timeout", "120"]
+CMD ["sh", "/app/scripts/serve-after-checks.sh", "gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--worker-class", "gthread", "--threads", "4", "--preload", "--timeout", "120"]

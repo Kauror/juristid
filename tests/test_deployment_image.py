@@ -585,8 +585,9 @@ def test_the_production_command_matches_the_image_default(
     image = served(json.loads(_last(instructions, "CMD")))
 
     assert production[0] == image[0] == "gunicorn"
-    for flag in ("--workers", "--timeout", "--bind"):
+    for flag in ("--workers", "--worker-class", "--threads", "--timeout", "--bind"):
         assert _gunicorn_flag(production, flag) == _gunicorn_flag(image, flag), flag
+    assert ("--preload" in production) == ("--preload" in image)
 
     # What production adds, and the only thing it should be adding.
     assert "--access-logfile" in production
@@ -741,3 +742,13 @@ def test_the_code_the_image_runs_is_in_the_build_context() -> None:
             assert not _excluded_from_the_build_context(relative, patterns), relative
     for single in ("manage.py", "pyproject.toml", "uv.lock"):
         assert not _excluded_from_the_build_context(single, patterns), single
+
+
+def test_the_application_serves_with_threads_and_preloads(
+    instructions: list[tuple[str, str]],
+) -> None:
+    """A slow page holds one thread, not one of three processes (speed review 2026-12-15)."""
+    image = served(json.loads(_last(instructions, "CMD")))
+    assert _gunicorn_flag(image, "--worker-class") == "gthread"
+    assert int(_gunicorn_flag(image, "--threads")) >= 2
+    assert "--preload" in image
