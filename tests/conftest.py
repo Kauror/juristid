@@ -559,3 +559,17 @@ def _pillow_bomb_limit_restored() -> Generator[None]:
     before = Image.MAX_IMAGE_PIXELS
     yield
     Image.MAX_IMAGE_PIXELS = before
+
+
+@pytest.fixture(autouse=True)
+def _reporting_facts_cache_cleared() -> Generator[None]:
+    """Start and end every test with no kept opinion facts (app/reporting/facts_cache.py).
+
+    A test's rows are rolled back, but the process keeps what it cached; the
+    version would differ for any test that wrote, and this makes it certain.
+    """
+    from app.reporting import facts_cache
+
+    facts_cache.clear()
+    yield
+    facts_cache.clear()
