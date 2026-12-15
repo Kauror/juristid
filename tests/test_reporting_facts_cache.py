@@ -177,3 +177,35 @@ def test_the_break_glass_check_asks_the_authorization_rule(monkeypatch):
     assert facts_cache._under_break_glass(corpus.specialist)
     monkeypatch.setattr(authorization, "active_break_glass_grant_id", lambda user: None)
     assert not facts_cache._under_break_glass(corpus.specialist)
+
+
+def test_requests_run_in_autocommit_under_the_production_settings():
+    """The cache stands aside inside an atomic block: a request wrapped in one would never hit."""
+    from django.conf import settings
+
+    from config import settings as production
+
+    for alias, database in production.DATABASES.items():
+        assert not database.get("ATOMIC_REQUESTS"), alias
+    for alias, database in settings.DATABASES.items():
+        assert not database.get("ATOMIC_REQUESTS"), alias
+
+
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
+def test_osakond_reads_the_opinion_facts_once_for_two_requests(client, monkeypatch):
+    """A second GET of Osakond is answered from the cache: no GET writes a table the facts read."""
+    corpus = search_corpus.build()
+    head = search_corpus.personas(corpus)["department_head"]
+    client.force_login(head)
+    reads = []
+    real = opinions._matter_facts
+
+    def counted(user, only=None):
+        reads.append(only)
+        return real(user, only)
+
+    monkeypatch.setattr(opinions, "_matter_facts", counted)
+    first = client.get("/osakond/")
+    second = client.get("/osakond/")
+    assert first.status_code == second.status_code == 200
+    assert reads.count(None) == 1, reads
