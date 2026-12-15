@@ -85,6 +85,13 @@ the `mcp` process never needs it. The release that brings the module re-applies 
 Off on production until the 30-question test set scores at least 27 correct with no invented number. Then the owner for
 a week, then the department head, then a decision on everybody: each step a Haldus choice, not a release.
 
+The set is `app/stats_chat/evaluation.py`, run by `manage.py stats_chat_eval --as <person>`: without `--send` it
+lists the cases and each reference call's numbers on that database and sends nothing; with `--send` it asks the live
+model as that person under the module's key, price and monthly cap, needs the module neither switched on nor the
+person in the audience, and stores no question. A figure case is right when every number its reference call returns
+(the module's own tool, run just before the question) is on the card; the expected answers are therefore read from
+the data of the day, never typed into the set. Running it with `--send` spends money: the owner's go each time.
+
 No «Uuendused» entry while only the owner can ask: the entry comes with the day the department head (or everybody)
 is added, since that is the day the change becomes visible to its readers.
 

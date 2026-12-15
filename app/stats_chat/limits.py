@@ -73,8 +73,9 @@ def _running() -> Any:
     )
 
 
-def refusal(user: Any, chat_settings: Any) -> str:
-    """Why this question may not be asked now; "" when it may."""
+def money_refusal(chat_settings: Any) -> str:
+    """The key, the price and the monthly cap: what holds for every request of the module,
+    the test set's included; "" when a request may be sent."""
     if not access.model_key():
         return NO_KEY
     spend = month_spend()
@@ -82,6 +83,14 @@ def refusal(user: Any, chat_settings: Any) -> str:
         return NO_PRICE
     if spend.known_eur >= chat_settings.monthly_cap_eur:
         return CAP_REACHED.format(cap=chat_settings.monthly_cap_eur)
+    return ""
+
+
+def refusal(user: Any, chat_settings: Any) -> str:
+    """Why this question may not be asked now; "" when it may."""
+    money = money_refusal(chat_settings)
+    if money:
+        return money
     if asked_today(user) >= chat_settings.daily_limit:
         return DAILY_REACHED.format(limit=chat_settings.daily_limit)
     running = _running()
