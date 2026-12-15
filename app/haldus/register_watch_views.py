@@ -149,6 +149,7 @@ NIGHTLY_STEP_LABELS = {
     "maintenance": "Hooldus (MCP kutsete ja aegunud seansside kustutamine)",
     "documents": "Uute failide lugemine otsingu jaoks",
     "survey-stats": "Küsimustike vastuste arvud (LimeSurvey)",
+    "ai-helpers": "AI abilised (Haldus → AI abilised)",
 }
 NIGHTLY_OUTCOME_LABELS = {
     "SUCCEEDED": "Õnnestus",

@@ -107,6 +107,8 @@ def run(switch: HelperSwitch, limit: int, dry_run: bool, model: Any = None) -> r
     if model is None:
         model = analysis.AnthropicModel(service=SERVICE, authorised=True)
     for bill in picked:
+        if not runner.may_ask(result):
+            break  # the night's spending limit: the rest are read on a later night
         try:
             _one(bill, model, result)
         except client.FetchError as error:

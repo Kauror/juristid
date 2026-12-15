@@ -156,6 +156,8 @@ def run(switch: HelperSwitch, limit: int, dry_run: bool, client: Any = None) -> 
         return result
     areas = {a.key: a.name_et for a in selectable_policy_areas()}
     for start in range(0, len(matters), PER_REQUEST):
+        if not runner.may_ask(result):
+            break  # the night's spending limit: the rest are asked on a later night
         batch = matters[start : start + PER_REQUEST]
         usage = ai_call.Usage()
         answers = ai_call.call_items(

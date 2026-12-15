@@ -395,8 +395,11 @@ def test_a_night_runs_every_step_in_order_and_records_it(host) -> None:
         "nightly_maintenance",
         "nightly_read_documents",
         "fetch_survey_stats",
+        "run_ai_helpers",
     }
     assert order.index("watch_registers") < order.index("sweep_registers")
+    # The AI helpers follow the documents in their lane (ADR 0255 amendment 15.12.2026).
+    assert order.index("nightly_read_documents") < order.index("run_ai_helpers")
     steps = outcomes(host)
     assert all(steps[name].startswith("SUCCEEDED") for name in steps if name != "riigikogu")
     assert (
@@ -408,6 +411,7 @@ def test_a_night_runs_every_step_in_order_and_records_it(host) -> None:
     # Every step was classified from its record, not from its exit code.
     asked = [line.removeprefix("ask ") for line in calls(host) if line.startswith("ask ")]
     assert sorted(asked) == [
+        "ai-helpers",
         "documents",
         "ecb-fx",
         "government-agenda",
@@ -423,6 +427,7 @@ def test_a_night_runs_every_step_in_order_and_records_it(host) -> None:
     assert "OUTCOME-JSON" in (host["appdata"] / "government-agenda.log").read_text()
     assert "ran fetch_ecb_rates" in (host["appdata"] / "ecb-fx.log").read_text()
     assert "ran fetch_survey_stats" in (host["appdata"] / "survey-stats.log").read_text()
+    assert "ran run_ai_helpers" in (host["appdata"] / "ai-helpers.log").read_text()
 
 
 def test_a_duplicate_firing_of_the_same_night_runs_nothing(host) -> None:
@@ -739,6 +744,7 @@ def test_a_provably_stale_host_lock_is_taken_over_and_the_night_runs(host, owner
         "nightly_maintenance",
         "nightly_read_documents",
         "fetch_survey_stats",
+        "run_ai_helpers",
     }
     assert verdict(host) == "verdict ok"
     assert not host["lock"].exists(), "the stale lock is gone, not left for the next night"
@@ -1256,6 +1262,7 @@ def test_the_plan_writes_nothing_and_runs_nothing(host) -> None:
         "maintenance",
         "documents",
         "survey-stats",
+        "ai-helpers",
     ]
     assert "Decision: DUE" in result.stdout
     assert "register-watch.env" in result.stdout and "REGISTER=x" not in result.stdout
@@ -1379,6 +1386,7 @@ def test_every_container_step_runs_under_its_budget_and_is_checked_gone(host) ->
         "maintenance": 480,
         "documents": 1800,
         "survey-stats": 1080,
+        "ai-helpers": 1500,
     }
     for step, seconds in budgets.items():
         line = runs[step]
@@ -1389,7 +1397,7 @@ def test_every_container_step_runs_under_its_budget_and_is_checked_gone(host) ->
         assert f"status {step}" in checked, step
     # Every verdict was kept for Haldus too.
     asks = (host["fake"] / "asks").read_text(encoding="utf-8")
-    assert asks.count("--record") == 8 and "--night 2026-01-15" in asks
+    assert asks.count("--record") == 9 and "--night 2026-01-15" in asks
 
 
 def test_a_step_stopped_at_its_budget_is_classified_with_the_timeout_code(host) -> None:
