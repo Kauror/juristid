@@ -160,6 +160,22 @@ def test_every_declared_model_constraint_exists_in_the_database() -> None:
 #: not "which name do I add" but "what does this fire on every write to that
 #: table, and who has agreed to it".
 EXPECTED_TRIGGERS: dict[str, str] = {
+    # The opinion-facts cache's change log (reporting 0006, speed review 2026-12-15):
+    # every write to a table the facts read moves the cache's version, so a kept
+    # answer is never served after the data under it changed.
+    "accounts_breakglassgrant_facts_changed": "accounts_breakglassgrant",
+    "accounts_user_facts_changed": "accounts_user",
+    "legacy_import_importedopinioncredit_facts_changed": "legacy_import_importedopinioncredit",
+    "legacy_import_lovableopinionoutcome_facts_changed": "legacy_import_lovableopinionoutcome",
+    "matters_matter_facts_changed": "matters_matter",
+    "matters_matter_legal_instruments_facts_changed": "matters_matter_legal_instruments",
+    "matters_matter_policy_areas_facts_changed": "matters_matter_policy_areas",
+    "matters_matterresponsedeadline_facts_changed": "matters_matterresponsedeadline",
+    "matters_mattersourceorganisation_facts_changed": "matters_mattersourceorganisation",
+    "organisations_organisation_facts_changed": "organisations_organisation",
+    "submissions_submission_facts_changed": "submissions_submission",
+    "taxonomy_legalinstrumenttype_facts_changed": "taxonomy_legalinstrumenttype",
+    "taxonomy_policyarea_facts_changed": "taxonomy_policyarea",
     # Identity may not be rewritten. An Entra object id is how a person is
     # recognised across sessions, so changing one silently reassigns their work.
     "accounts_user_entra_object_id_immutable": "accounts_user",

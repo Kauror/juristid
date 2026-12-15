@@ -58,7 +58,7 @@ def test_every_table_the_facts_read_moves_the_version():
     assert not missing, f"tables the opinion facts read without the change trigger: {missing}"
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_a_kept_answer_is_the_databases_and_a_write_is_seen_next():
     corpus = search_corpus.build()
     user = corpus.specialist
@@ -83,7 +83,7 @@ def test_a_kept_answer_is_the_databases_and_a_write_is_seen_next():
     assert opinions.matter_facts(user)[matter.matter_id].title == "Uus pealkiri vahemälu testiks"
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_the_opinions_follow_every_write():
     corpus = search_corpus.build()
     user = corpus.specialist
@@ -95,7 +95,7 @@ def test_the_opinions_follow_every_write():
     assert opinions.opinion_facts(user) == opinions._opinion_facts(user)
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_what_a_caller_changes_is_not_kept():
     corpus = search_corpus.build()
     user = corpus.specialist
@@ -118,7 +118,7 @@ def test_a_transaction_that_has_written_reads_the_database():
     assert not facts_cache._entries
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_rolled_back_writes_never_become_anybody_elses_key():
     corpus = search_corpus.build()
     user = corpus.specialist
@@ -133,7 +133,7 @@ def test_rolled_back_writes_never_become_anybody_elses_key():
     assert "Tagasi võetud" not in {m.title for m in opinions.matter_facts(user).values()}
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_switched_off_it_reads_every_time(settings):
     settings.REPORTING_FACTS_CACHE = False
     corpus = search_corpus.build()
@@ -145,7 +145,7 @@ def test_switched_off_it_reads_every_time(settings):
     assert not facts_cache._entries
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_a_reader_is_never_given_another_readers_facts():
     corpus = search_corpus.build()
     people = search_corpus.personas(corpus)
@@ -155,7 +155,7 @@ def test_a_reader_is_never_given_another_readers_facts():
         assert opinions.matter_facts(user) == opinions._matter_facts(user)
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_a_reader_under_break_glass_is_never_served_from_the_cache(monkeypatch):
     """A grant is time-bounded and every read it lets through is audited (ADR 0181)."""
     corpus = search_corpus.build()
