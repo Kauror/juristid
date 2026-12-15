@@ -51,7 +51,6 @@ that hides the neglected ones.
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Collection, Iterator
 from contextlib import contextmanager
@@ -60,27 +59,23 @@ from dataclasses import dataclass
 from typing import Any
 
 from django.contrib.postgres.search import SearchQuery, SearchRank
-from django.core.exceptions import EmptyResultSet
 from django.core.paginator import Page, Paginator
 from django.db import DatabaseError, connection, transaction
 from django.db.models import (
     Case,
-    Count,
     DateField,
     F,
     Field,
     FloatField,
     Func,
-    IntegerField,
     Lookup,
     Q,
     QuerySet,
     TextField,
     Value,
     When,
-    Window,
 )
-from django.db.models.expressions import Combinable, RawSQL
+from django.db.models.expressions import Combinable
 from django.db.models.functions import Coalesce, Greatest, TruncDate
 
 from app.core.authorization import projected_visibility_q, scope_for_user
@@ -1166,59 +1161,26 @@ def search_page(
 _DIRECT_PAGE_LIMIT = 1_000_000
 
 
-def _total(ranked: Any) -> Any:
-    """The page's total, as an expression the ranking statement carries.
+def _count(ranked: Any) -> int:
+    """How many rows `ranked` matches: a ``COUNT(*)`` of its keys alone.
 
-    Where an index answers the term, ``COUNT(*) OVER ()``: one pass over the
-    matches yields the page and the total. Where the planner would read the
-    whole projection instead (`_broad`), the old ``COUNT(*)`` of the same
-    queryset as an uncorrelated scalar subquery — evaluated once, as its own
-    scan that may run in parallel, because a window over a sequential scan of
-    every row runs in one process and measured slower than two parallel scans
-    (EVIDENCE/fix-perf/e2). Either way it is one statement and the same number.
+    Its own statement, after the page's rows. Until 2026-12-15 the total rode in
+    the ranking statement — a ``COUNT(*) OVER ()``, or a scalar subquery where
+    the planner scanned everything (JPERF-006). That paid while both were
+    sequential scans of every row. Since `index_first` both are index scans,
+    and carrying the window made PostgreSQL rank and keep every match before it
+    could cut the page: measured on production (_worklogs/speed-2026-12-15),
+    «eelnõu» (36,553 matches) took 2.43 s as one statement and 1.21 s + 0.85 s
+    as two; «maks» 2.23 s against 1.09 s + 0.61 s; a rare word costs the same
+    either way. Counting keys only also skips every rank and tier expression.
+
+    The SQL is Django's own compilation of the authorized queryset, with every
+    value still a bound parameter; nothing typed reaches the string.
     """
-    if not _broad(ranked):
-        return Window(Count("pk"))
-    # The SQL is Django's own compilation of the authorized queryset, with every
-    # value still a bound parameter; nothing typed reaches the string.
     sql, params = ranked.order_by().values("pk").query.sql_with_params()
-    statement = f"SELECT COUNT(*) FROM ({sql}) AS matched"  # noqa: S608
-    return RawSQL(statement, params, output_field=IntegerField())  # noqa: S611
-
-
-def _broad(ranked: Any) -> bool:
-    """Whether the planner would read the whole projection for this term — a plan, not a scan.
-
-    Both forms of `_total` give the same number; what differs is the plan.
-    Where an index answers the term, one pass over its matches beats two.
-    Where the term is common enough that PostgreSQL reads the whole projection
-    instead, a window over that scan runs in one process — measured slower on
-    the synthetic corpus, where one word is in 15 % of all rows, than the two
-    parallel scans it replaced (EVIDENCE/fix-perf/e2). So the question asked is
-    the planner's own: does its plan for this predicate scan
-    `search_searchdocument` sequentially?
-
-    ``EXPLAIN`` without ``ANALYZE`` reads nothing but the statistics, so the
-    answer costs a planning round and never a row.
-    """
-    try:
-        sql, params = ranked.order_by().values("pk").query.sql_with_params()
-    except EmptyResultSet:
-        # A term Django already knows can match nothing — a reference whose
-        # number no column can hold — has no statement to plan.
-        return False
     with connection.cursor() as cursor:
-        cursor.execute("EXPLAIN (FORMAT JSON) " + sql, params)
-        plan = cursor.fetchone()[0]
-    if isinstance(plan, str):
-        plan = json.loads(plan)
-    return _scans_sequentially(plan[0]["Plan"], SearchDocument._meta.db_table)
-
-
-def _scans_sequentially(node: dict[str, Any], table: str) -> bool:
-    if node.get("Node Type") == "Seq Scan" and node.get("Relation Name") == table:
-        return True
-    return any(_scans_sequentially(child, table) for child in node.get("Plans", ()))
+        cursor.execute(f"SELECT COUNT(*) FROM ({sql}) AS matched", params)  # noqa: S608
+        return int(cursor.fetchone()[0])
 
 
 class _CountedPaginator(Paginator):
@@ -1239,7 +1201,7 @@ def _counted_page(
     matter_id: Any = None,
     narrowing: Q | None = None,
 ) -> Page:
-    """`Paginator(_ranked(...), per_page).get_page(page_number)`, in one statement.
+    """`Paginator(_ranked(...), per_page).get_page(page_number)`, with the total counted after.
 
     The same page for every input `get_page` accepts: anything that is not a
     whole number is page 1, and a number below 1 or past the end is the last
@@ -1275,10 +1237,12 @@ def _counted_page_of(
     # the end by definition, and its offset would not fit the database's integer.
     if 1 <= number <= _DIRECT_PAGE_LIMIT:
         bottom = (number - 1) * per_page
-        rows = list(ranked.annotate(total=_total(ranked))[bottom : bottom + per_page])
+        rows = list(ranked[bottom : bottom + per_page])
         if rows:
-            paginator = _CountedPaginator(rows[0][3], per_page)
-            return Page([row[:3] for row in rows], number, paginator)
+            # A page that is not full is the last one, so its rows give the
+            # total and nothing needs counting; a full page is counted apart.
+            total = bottom + len(rows) if len(rows) < per_page else _count(ranked)
+            return Page(rows, number, _CountedPaginator(total, per_page))
         if number == 1:
             return Page([], 1, _CountedPaginator(0, per_page))
     return Paginator(ranked, per_page).get_page(number)

@@ -1,29 +1,29 @@
-"""The search page reads its total beside its rows, in one pass over the matches (JPERF-006).
+"""The search page's rows and total, read the cheapest way (JPERF-006, revised 2026-12-15).
 
 The 2026-10-17 audit found word search scanning the whole projection twice for a
-common word: a `COUNT(*)` for the total, then the ranking statement for the
-page — both a parallel sequential scan of every search row, because a word in
-15 % of the corpus is past where any index helps. `search_page` now asks the
-ranking statement for ``COUNT(*) OVER ()`` as well, so one scan answers both.
+common word, and folded the total into the ranking statement. Since
+`index_first` (2026-12-09) both statements are index scans, and the folded total
+made PostgreSQL rank every match before cutting the page: on production
+«eelnõu» took 2.43 s as one statement against 1.21 s + 0.85 s as two
+(_worklogs/speed-2026-12-15). So the page now reads its rows, then counts keys
+only, and only when the page is full; a page that is not full is the last one
+and its rows already give the total.
 
 Held here:
 
-* **The same page, for every persona and every page number.** The oracle is the
-  code this replaced — `Paginator(_ranked(...)).get_page(...)` — run in the same
-  test on the search suite's own corpus, which has restricted Matters, restricted
-  children and every persona the authorization rules distinguish. Rows, order,
-  tiers, relevance, the total, the page number and the page links must agree,
+* **The same page, for every persona and every page number.** The oracle is
+  `Paginator(_ranked(...)).get_page(...)`, run in the same test on the search
+  suite's own corpus, which has restricted Matters, restricted children and
+  every persona the authorization rules distinguish. Rows, order, tiers,
+  relevance, the total, the page number and the page links must agree,
   including for malformed and out-of-range page numbers.
-* **One statement fewer.** The page issues no separate `COUNT(*)` over the
-  projection when it has rows to carry the total — a window where an index
-  answers the term, a scalar subquery where the planner reads everything — and
-  stays within the audit's budget of 10 queries for the whole search view.
+* **No total inside the ranking statement, at most one count after it,** and
+  the audit's budget of 10 queries for the whole search view.
 """
 
 from __future__ import annotations
 
 import pytest
-from django.core.exceptions import EmptyResultSet
 from django.core.paginator import Paginator
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -65,20 +65,8 @@ def _shape(page):
     )
 
 
-@pytest.mark.parametrize("broad", [False, True])
-def test_every_page_is_the_page_the_old_paging_drew(corpus, monkeypatch, broad):
-    """Both branches: the single pass, and the two scans a broad term keeps."""
+def test_every_page_is_the_page_the_old_paging_drew(corpus):
 
-    def forced(ranked):
-        # `_broad`'s own guard, kept: since docs/adr/0181 an outsider's queryset
-        # is Django's known-empty one, which has no statement to plan or count.
-        try:
-            ranked.order_by().values("pk").query.sql_with_params()
-        except EmptyResultSet:
-            return False
-        return broad
-
-    monkeypatch.setattr(services, "_broad", forced)
     # Since docs/adr/0181 the administrator and the persona-less gate viewer read
     # nothing, so their pages are compared but are always empty; the
     # non-vacuity bound is taken over the personas that read.
@@ -113,45 +101,33 @@ def test_the_rendered_results_are_the_same_for_a_reader_and_a_specialist(corpus)
             assert new.total == old.paginator.count
 
 
-def test_a_page_with_rows_issues_no_separate_count(corpus, monkeypatch):
-    # The corpus is small enough that the planner may scan it whole; the branch
-    # under test is the index-answered one.
-    monkeypatch.setattr(services, "_scans_sequentially", lambda node, table: False)
-    with CaptureQueriesContext(connection) as captured:
-        page = services.search_page(query="seadus", user=corpus.specialist, page_number=1)
-    assert page.total > 0
-    counts = [
-        q["sql"]
-        for q in captured.captured_queries
-        if q["sql"].startswith("SELECT COUNT(*)") and "search_searchdocument" in q["sql"]
-    ]
-    assert not counts, counts
-    assert any("COUNT(" in q["sql"] and "OVER ()" in q["sql"] for q in captured.captured_queries)
+def _searches(captured):
+    return [q["sql"] for q in captured.captured_queries if "search_searchdocument" in q["sql"]]
 
 
-def test_a_term_the_planner_reads_the_whole_projection_for_keeps_its_count(corpus, monkeypatch):
-    """A plan that scans everything keeps the `COUNT(*)`, inside the one ranking statement."""
-    monkeypatch.setattr(services, "_scans_sequentially", lambda node, table: True)
+def test_a_full_page_counts_its_total_apart_after_the_rows(corpus):
     with CaptureQueriesContext(connection) as captured:
-        page = services.search_page(query="seadus", user=corpus.specialist, page_number=1)
-    assert page.total > 0
-    sql = [q["sql"] for q in captured.captured_queries]
-    assert any(q.startswith("EXPLAIN (FORMAT JSON)") for q in sql)
-    assert any("(SELECT COUNT(*) FROM (" in q for q in sql)
-    assert not any(q.startswith("SELECT COUNT(*)") for q in sql)
+        page = services.search_page(
+            query="seadus", user=corpus.specialist, page_number=1, per_page=2
+        )
+    assert page.total > 2
+    sql = _searches(captured)
+    counts = [q for q in sql if q.startswith("SELECT COUNT(*) FROM (")]
+    assert len(counts) == 1, sql
     assert not any("OVER ()" in q for q in sql)
+    assert not any(q.startswith("EXPLAIN") for q in sql)
+    ranking = next(i for i, q in enumerate(sql) if "match_tier" in q or "relevance" in q)
+    assert ranking < sql.index(counts[0])
 
 
-@pytest.mark.parametrize("broad", [False, True])
-def test_the_query_count_does_not_depend_on_the_plan(client, corpus, monkeypatch, broad):
-    """Both branches issue the same statements, so a budget holds whichever the planner picks."""
-    monkeypatch.setattr(services, "_scans_sequentially", lambda node, table: broad)
-    client.force_login(corpus.specialist)
+def test_a_page_that_is_not_full_is_not_counted(corpus):
     with CaptureQueriesContext(connection) as captured:
-        assert client.get(reverse("search:search"), {"q": "seadus"}).status_code == 200
-    assert len(reads(captured)) <= SEARCH_QUERY_BUDGET
-    counts = [q for q in captured.captured_queries if q["sql"].startswith("SELECT COUNT(*)")]
-    assert not counts
+        page = services.search_page(
+            query="seadus", user=corpus.specialist, page_number=1, per_page=1000
+        )
+    assert 0 < page.total < 1000
+    assert page.total == len(page.results)
+    assert not any("COUNT(" in q for q in _searches(captured))
 
 
 def test_the_search_view_stays_within_its_query_budget(client, corpus):
@@ -160,21 +136,3 @@ def test_the_search_view_stays_within_its_query_budget(client, corpus):
         response = client.get(reverse("search:search"), {"q": "seadus"})
     assert response.status_code == 200
     assert len(reads(captured)) <= SEARCH_QUERY_BUDGET
-
-
-def test_the_broad_test_reads_the_planners_scan_of_the_projection():
-    """A sequential scan of the projection anywhere in the plan is broad; an index plan is not."""
-    table = "search_searchdocument"
-    parallel = {
-        "Node Type": "Gather",
-        "Plans": [{"Node Type": "Seq Scan", "Relation Name": table, "Parallel Aware": True}],
-    }
-    indexed = {
-        "Node Type": "Hash Join",
-        "Plans": [
-            {"Node Type": "Bitmap Heap Scan", "Relation Name": table, "Plans": []},
-            {"Node Type": "Seq Scan", "Relation Name": "matters_matter"},
-        ],
-    }
-    assert services._scans_sequentially(parallel, table)
-    assert not services._scans_sequentially(indexed, table)
