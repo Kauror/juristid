@@ -73,10 +73,11 @@ STEPS = (
     "maintenance",
     "documents",
     "survey-stats",
+    "ai-helpers",
 )
 #: Steps a host-script kit installs after the release that added them (ADR 0236 amendment):
 #: a night before the step's first record does not count it as missing.
-NEW_STEPS = frozenset({"ecb-fx", "maintenance", "documents", "survey-stats"})
+NEW_STEPS = frozenset({"ecb-fx", "maintenance", "documents", "survey-stats", "ai-helpers"})
 #: How long that exemption may last for a step whose absence would go unnoticed (review of
 #: audit A-05): from the day after this date a missing record counts as missing even if the
 #: step has never run, so a release whose host script was never installed shows up as a
@@ -85,6 +86,7 @@ NEW_STEP_GRACE_UNTIL: dict[str, dt.date] = {
     "maintenance": dt.date(2026, 12, 31),
     "documents": dt.date(2027, 1, 15),
     "survey-stats": dt.date(2027, 1, 31),
+    "ai-helpers": dt.date(2027, 1, 31),
 }
 #: An unfinished run older than this was stopped from outside (as `WatchRun.aborted`).
 ABANDONED_AFTER = dt.timedelta(hours=3)
@@ -152,6 +154,8 @@ def classify(
         found = _documents(rc, reported)
     elif step == "survey-stats":
         found = _survey_stats(rc, reported)
+    elif step == "ai-helpers":
+        found = _ai_helpers(rc, reported)
     else:
         raise ValueError(f"unknown step: {step}")
     return _supervised(found, rc)
@@ -628,6 +632,44 @@ def _survey_stats(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
     if status == "FAILED":
         return StepOutcome(step, FAILED, "LimeSurvey answered none of the questionnaires", counts)
     return StepOutcome(step, FAILED, f"unknown status {status[:20]!r}", counts)
+
+
+def _ai_helpers(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
+    """The AI helpers that are switched on in Haldus (ADR 0255 amendment 15.12.2026): the
+    command's own machine line. Every helper off is a deliberate skip; a helper that
+    raised, or a model that answered none of the requests sent, is a failure; the night's
+    spending limit stopping them is a good night (the rest waits for the next)."""
+    step = "ai-helpers"
+    if reported is None:
+        if rc != 0:
+            return StepOutcome(step, FAILED, f"exit {rc} with no outcome line")
+        return StepOutcome(step, SKIPPED_UNEXPECTED, "no outcome line")
+    helpers = [h for h in reported.get("helpers") or [] if isinstance(h, dict)]
+    counts = {
+        k: sum(int(h.get(k) or 0) for h in helpers)
+        for k in ("considered", "sent", "kept", "rejected", "failed")
+    }
+    on = [h for h in helpers if h.get("state") != "väljas"]
+    if not on:
+        return StepOutcome(step, SKIPPED_DELIBERATE, "every helper is switched off", counts)
+    broken = [str(name) for name in reported.get("failed") or []]
+    stopped = " (spending limit reached; the rest next night)" if reported.get("stopped") else ""
+    if broken:
+        outcome = PARTIAL if len(broken) < len(on) else FAILED
+        return StepOutcome(step, outcome, f"failed: {', '.join(broken)[:120]}", counts)
+    if rc != 0:
+        return StepOutcome(step, FAILED, f"exit {rc}", counts)
+    if counts["sent"] and counts["failed"] >= counts["sent"]:
+        return StepOutcome(step, FAILED, "the model answered none of the requests", counts)
+    if counts["failed"]:
+        return StepOutcome(
+            step, PARTIAL, f"{counts['failed']} of {counts['sent']} not answered{stopped}", counts
+        )
+    if not counts["sent"]:
+        return StepOutcome(step, SUCCEEDED_NO_NEW, f"nothing new to ask about{stopped}", counts)
+    return StepOutcome(
+        step, SUCCEEDED, f"{counts['sent']} asked, {counts['kept']} proposals{stopped}", counts
+    )
 
 
 # -- what Haldus shows ------------------------------------------------------------------

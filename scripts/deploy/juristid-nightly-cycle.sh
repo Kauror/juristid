@@ -35,6 +35,10 @@
 #   documents          manage.py nightly_read_documents --outcome-json (the files
 #                      added since the last night read into search; at most 400 a
 #                      night, the rest on the next; no outbound call)
+#   ai-helpers         manage.py run_ai_helpers --nightly --outcome-json (after documents,
+#                      same lane; the AI helpers switched on in Haldus, each at most its
+#                      partii, all under the night's spending limit; ADR 0255 amendment
+#                      15.12.2026; all off = a deliberate skip)
 #
 # Order (ADR 0229 §3): lovable first and alone; then the registers lane
 # (register-watch → riigikogu → register-sweep, in order) beside the agenda lane,
@@ -179,6 +183,7 @@ STEPS=(
   "maintenance|maintenance|-|after lovable|docker exec --env-file $WATCH_ENV $WEB python -m app.core.nightly_bounded run --step maintenance --seconds 480 -- nightly_maintenance --outcome-json >> $APPDATA/maintenance.log"
   "documents|documents|-|after lovable|docker exec --env-file $WATCH_ENV $WEB python -m app.core.nightly_bounded run --step documents --seconds 1800 -- nightly_read_documents --outcome-json >> $APPDATA/documents.log"
   "survey-stats|ecb|-|after ecb-fx|docker exec --env-file $WATCH_ENV $WEB python -m app.core.nightly_bounded run --step survey-stats --seconds 1080 -- fetch_survey_stats --outcome-json >> $APPDATA/survey-stats.log"
+  "ai-helpers|documents|-|after documents|docker exec --env-file $WATCH_ENV $WEB python -m app.core.nightly_bounded run --step ai-helpers --seconds 1500 -- run_ai_helpers --nightly --outcome-json >> $APPDATA/ai-helpers.log"
 )
 
 # The step's execution budget in seconds (ADR 0231; app.core.nightly_schedule.EXECUTION_BUDGET).
@@ -193,6 +198,7 @@ step_budget() {
     maintenance) seconds=480 ;;
     documents) seconds=1800 ;;
     survey-stats) seconds=1080 ;;
+    ai-helpers) seconds=1500 ;;
     *) seconds=0 ;;
   esac
   echo $((seconds / BUDGET_SCALE))
@@ -234,7 +240,7 @@ if [ "$PLAN" = 1 ]; then
     printf '  %-18s %-10s needs %-15s %-21s %s%s\n' "$name" "$lane" "$need" "$order" "$command" "$note"
   done
   echo "Lanes after lovable run side by side, not before 01:00 Tallinn (a --manual"
-  echo "recovery does not wait): registers (in order) || agenda || ecb-fx then survey-stats || maintenance || documents."
+  echo "recovery does not wait): registers (in order) || agenda || ecb-fx then survey-stats || maintenance || documents then ai-helpers."
   exit 0
 fi
 
@@ -523,6 +529,15 @@ run_step() {
       cat "$tmp" >>"$APPDATA/survey-stats.log"
       reported="$(grep '^OUTCOME-JSON ' "$tmp" | tail -n 1 | cut -d' ' -f2- || true)"
       ;;
+    ai-helpers)
+      # The AI helpers switched on in Haldus (ADR 0255 amendment 15.12.2026): after the
+      # files are read, in the same lane. The model key comes from register-watch.env, as
+      # the register watch's does; every helper off is a deliberate skip.
+      tmp="$STATUS_DIR/ai-helpers.out"
+      bounded ai-helpers run_ai_helpers --nightly --outcome-json >"$tmp" 2>&1 || rc=$?
+      cat "$tmp" >>"$APPDATA/ai-helpers.log"
+      reported="$(grep '^OUTCOME-JSON ' "$tmp" | tail -n 1 | cut -d' ' -f2- || true)"
+      ;;
   esac
   if [ "$name" != lovable ]; then
     ensure_gone "$name"
@@ -562,7 +577,7 @@ fi
 # Stopped from outside (TERM, INT, HUP): nothing of a step may go on in the
 # container once the cycle's lock is gone, so every step is stopped and verified
 # gone first (ADR 0231). The lanes' subshells end with the cycle.
-BOUNDED_STEPS=(register-watch riigikogu register-sweep government-agenda ecb-fx survey-stats maintenance documents)
+BOUNDED_STEPS=(register-watch riigikogu register-sweep government-agenda ecb-fx survey-stats maintenance documents ai-helpers)
 registers_lane=""
 agenda_lane=""
 ecb_lane=""
@@ -595,7 +610,10 @@ agenda_lane=$!
 ecb_lane=$!
 (run_step maintenance - || true) &
 maintenance_lane=$!
-(run_step documents - || true) &
+(
+  run_step documents - || true
+  run_step ai-helpers - || true
+) &
 documents_lane=$!
 wait "$registers_lane" || true
 wait "$agenda_lane" || true

@@ -129,3 +129,30 @@ the step still ends with its own outcome line. The model key: `docker exec --env
 web container's own environment (juristid.env: `JURISTID_AI_BUDGET_*` and the usage ledger settings) and adds that
 file, which holds `ANTHROPIC_API_KEY` (checked on the host 14.12.2026; the web container alone has no model key). No
 new secret location, no migration, no host-script change.
+
+## Amendment 15.12.2026: the helpers run every night
+
+The owner, 15.12.2026: «Lets build the nightly, its important for them to be active, they are most useful that
+way». §6's later step is taken: the nightly cycle (ADR 0229) has an **`ai-helpers`** step,
+`manage.py run_ai_helpers --nightly --outcome-json`, in the documents lane right after the night's files are read
+(an opinion is asked about once its text is there), under the release lock like every step.
+
+- **What runs.** The three helpers of §3.1–§3.3 that are switched on, each over its scope and at most its partii,
+  each item asked about once (a proposal or line is never asked for again; a bill's comparison is cached by its
+  sources, ADR 0227). The LimeSurvey matching (§3.4) stays in the `survey-stats` step (amendment 14.12.2026).
+- **Time.** Execution budget 25 minutes (ADR 0231: every model request stops 5 minutes before it, the process
+  group at it); allowance 27 minutes; finished by 3 h 20 after midnight, inside the cycle's 6 hours.
+- **Money.** Before each request the step reads the AI usage ledger (ADR 0236): once the helpers' requests of the
+  last 24 hours — the nightly runs, «Käivita kohe» and the LimeSurvey matching alike — have cost
+  `JURISTID_AI_HELPERS_NIGHT_EUR` (default 3 €, the ledger's own estimate) or numbered
+  `JURISTID_AI_HELPERS_NIGHT_REQUESTS` (default 60, the limit that holds while a price or rate is unknown), the
+  helpers stop and the rest waits for the next night. A limit that cannot be read allows nothing. «Käivita kohe»
+  (at most 5 items) has no such limit. The Haldus page states both figures.
+- **Verdict.** Every helper off is SKIPPED_DELIBERATE; nothing new is SUCCEEDED_NO_NEW; the spending limit
+  reached is a good night (its reason says so); some requests unanswered is PARTIAL; a helper that raised, or a
+  model that answered none, is FAILED. A night before the host script is installed is «not installed» until
+  31.1.2027 (`NEW_STEP_GRACE_UNTIL`).
+- **Secrets.** As the register watch's: the model key is in `register-watch.env`, passed with
+  `docker exec --env-file`; no new secret location, no migration.
+
+§4 is unchanged: what the helpers prepare is still shown on the AI abilised page only.

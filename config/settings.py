@@ -1134,6 +1134,12 @@ RIIGIKOGU_DOCUMENT_AI = env_bool("JURISTID_RIIGIKOGU_DOCUMENT_AI", default=False
 RIIGIKOGU_DOCUMENT_AI_MODEL = env("JURISTID_RIIGIKOGU_DOCUMENT_AI_MODEL", "claude-opus-5-5")
 #: The AI helpers test bed (docs/adr/0255): the model each helper asks. Switched in Haldus.
 AI_HELPERS_MODEL = env("JURISTID_AI_HELPERS_MODEL", "claude-opus-5-5")
+#: The nightly `ai-helpers` step's spending limit (docs/adr/0255 amendment 15.12.2026): the
+#: helpers stop asking the model once their requests of the last 24 hours have cost this many
+#: euros (the AI usage ledger's own estimate), or once they have made this many requests (the
+#: limit that holds while a price or a rate is unknown). The rest waits for the next night.
+AI_HELPERS_NIGHT_EUR = env("JURISTID_AI_HELPERS_NIGHT_EUR", "3")
+AI_HELPERS_NIGHT_REQUESTS = env_int("JURISTID_AI_HELPERS_NIGHT_REQUESTS", 60)
 #: «Küsi andmetelt» on Statistika (docs/adr/0260). Off: every route of the module is a 404, no
 #: menu entry is drawn and nothing reaches the model. Who may ask is set in Haldus while on.
 STATS_CHAT_ENABLED = env_bool("JURISTID_STATS_CHAT", default=False)
