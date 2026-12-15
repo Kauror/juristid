@@ -305,3 +305,36 @@ def test_the_tag_draws_force_open_only_for_a_closed_block(specialist):
     assert " open" not in closed and "data-disclosure-shown" not in closed
     assert ' data-disclosure-shown="1" open' in forced and 'data-disclosure-saved="0"' in forced
     assert " open" in stored_open and "data-disclosure-shown" not in stored_open
+
+
+def test_the_page_builds_the_inbox_once(client, specialist, other_specialist, monkeypatch):
+    """`/teavitused/` hands its inbox to the history rather than building it again (2026-12-15).
+
+    The inbox is the page's most expensive part; the history only needs to know
+    which items are unread, which is the same inbox for the same day.
+    """
+    _read_history(specialist, other_specialist, 3)
+    built = []
+    real = inbox.inbox_for
+
+    def counted(user, today=None):
+        built.append(today)
+        return real(user, today)
+
+    monkeypatch.setattr(inbox, "inbox_for", counted)
+    client.force_login(specialist)
+    response = client.get(NOTIFICATIONS)
+    assert response.status_code == 200
+    assert len(built) == 1, built
+    assert response.context["history"].total == 3
+
+
+def test_a_history_given_the_inbox_is_the_history_built_without_it(specialist, other_specialist):
+    _read_history(specialist, other_specialist, 3)
+    day = timezone.localdate()
+    given = feed.history_page(
+        specialist, today=day, with_total=True, inbox_items=inbox.inbox_for(specialist, day)
+    )
+    built = feed.history_page(specialist, today=day, with_total=True)
+    assert [(i.type, i.pk) for i in given.items] == [(i.type, i.pk) for i in built.items]
+    assert given.total == built.total == 3
