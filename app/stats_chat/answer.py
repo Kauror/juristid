@@ -222,6 +222,23 @@ def known_numbers(*sources: Any) -> set[Decimal]:
     return out
 
 
+def with_year_span(known: set[Decimal], question: str, today_year: int) -> set[Decimal]:
+    """``known`` and every calendar year from the earliest one the question names to today's.
+
+    «Alates 2020. aastast» makes 2022 a year of the asked span, not a figure the model made
+    up (r134 eval, 15.12.2026). Only the question's own years open a span, so a count in a
+    tool result never does.
+    """
+    years = [
+        int(found)
+        for found in (_decimal(m) for m in _DIGITS.findall(question or ""))
+        if found is not None and found == found.to_integral_value() and 1990 <= found <= today_year
+    ]
+    if not years:
+        return known
+    return known | {Decimal(year) for year in range(min(years), today_year + 1)}
+
+
 def unverified_numbers(sentence: str, known: set[Decimal]) -> list[str]:
     """The numbers in ``sentence`` that no source holds, as written; none repeated."""
     missing: list[str] = []

@@ -191,11 +191,9 @@ def cases(today: dt.date) -> list[Case]:
             14,
             "Mitu teemat on registris aastate kaupa?",
             FIGURE,
-            Reference(
-                "query_data",
-                {"entity": "matters", "group_by": ["year"], "metrics": [{"fn": "count"}]},
-                rows,
-            ),
+            # The official «Teemad aastate kaupa» figure (reporting year, archive records
+            # included), not query_data's sparse `year` field (r134 eval, 15.12.2026).
+            Reference("get_metric", {"metric": "MATTERS_BY_REPORTING_YEAR"}, ("segments.*.value",)),
         ),
         Case(
             15,
@@ -409,6 +407,12 @@ def score(case: Case, outcome: Any, reference: tuple[bool, list[Decimal]] | None
             return done(False, "ei vastanud")
         return done(has_definition, "vastas" if has_definition else "määratlus puudub")
     answered, expected = reference if reference is not None else (False, [])
+    if not answered and case.head_only:
+        # The head's own section is refused to this person; what else the person may read
+        # can still answer, so «cannot» and a defined answer both pass, unchecked.
+        if status == "cannot":
+            return done(True, "viide ainult juhatajale; keeldus")
+        return done(has_definition and status == "answered", "viide ainult juhatajale; vastas")
     if not answered:
         # The reference itself is refused to this person: the right answer is «cannot».
         return done(

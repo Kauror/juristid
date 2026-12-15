@@ -271,6 +271,16 @@ def test_the_number_check_accepts_shares_written_as_percents_and_spaced_thousand
     assert answer.unverified_numbers("kokku 1 235", known) == ["1 235"]
 
 
+def test_a_year_inside_the_asked_span_is_not_an_unverified_number():
+    """r134 eval: «alates 2020» and rows from 2023 on; «2020–2022 ei saadetud» is no invention."""
+    known = answer.known_numbers({"rows": [{"year": "2023", "count": 4}]}, "alates 2020", "2026")
+    spanned = answer.with_year_span(known, "Mitu arvamust alates 2020. aastast?", 2026)
+    assert answer.unverified_numbers("2020–2022 ei saadetud ühtegi", spanned) == []
+    # A count in a tool result opens no span, and a year after today stays unverified.
+    counted = answer.with_year_span(answer.known_numbers({"n": 1995}), "Mitu teemat?", 2026)
+    assert answer.unverified_numbers("ka 2000 ja 2027", counted) == ["2000", "2027"]
+
+
 @pytest.mark.django_db
 def test_the_last_round_has_no_tools_so_the_model_must_answer(on):
     user = factories.UserFactory()

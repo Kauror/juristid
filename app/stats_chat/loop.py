@@ -260,6 +260,7 @@ def _finish(found: Outcome, said: dict[str, Any], question: str, today: str) -> 
             tables.append(table.as_dict())
     sentence = str(said.get("answer") or "").strip()[:2000]
     known = answer.known_numbers([s.get("result") for s in found.steps], question, today)
+    known = answer.with_year_span(known, question, int(today[:4]) if today[:4].isdigit() else 0)
     found.unverified = answer.unverified_numbers(sentence, known)
     found.status = "cannot" if said.get("status") == "cannot" else "answered"
     found.card = {
