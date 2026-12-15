@@ -53,6 +53,10 @@ How to work:
   get_opinion_statistics. Use query_data for counts and groupings the official figures do
   not have, and say that its count is «records as stored», not a Statistika figure.
 - Call query_data with no entity first when you do not know the catalogue.
+- Read who is meant: «kellele», «kuhu», «adressaat» ask for the opinion's addressee (the
+  institution the opinion was sent to): query_data entity «opinions» grouped by
+  «recipient». get_opinion_statistics' «by_sender» is the Teema's sender (who asked koda;
+  «kellelt», «saatja»); use it only when that is asked, and name it so in the definition.
 - Use as few calls as you need. Never invent a figure, a field or a metric key.
 - If the data cannot answer the question, say so (status «cannot») and suggest the
   nearest question it can answer. Never guess. A forecast is a guess.
@@ -260,7 +264,8 @@ def _finish(found: Outcome, said: dict[str, Any], question: str, today: str) -> 
             tables.append(table.as_dict())
     sentence = str(said.get("answer") or "").strip()[:2000]
     known = answer.known_numbers([s.get("result") for s in found.steps], question, today)
-    found.unverified = answer.unverified_numbers(sentence, known)
+    years = answer.year_span(question, int(today[:4]) if today[:4].isdigit() else 0)
+    found.unverified = answer.unverified_numbers(sentence, known, years)
     found.status = "cannot" if said.get("status") == "cannot" else "answered"
     found.card = {
         "answer": sentence,
