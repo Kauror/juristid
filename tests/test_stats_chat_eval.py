@@ -90,9 +90,26 @@ def test_a_figure_is_right_only_when_every_reference_number_is_on_the_card():
 
 
 def test_a_refused_reference_makes_cannot_the_right_answer():
+    case = next(c for c in evaluation.cases(TODAY) if not c.head_only and c.reference)
+    assert evaluation.score(case, _outcome("cannot"), (False, [])).correct
+    assert not evaluation.score(case, _outcome(), (False, [])).correct
+
+
+def test_a_head_only_reference_refused_lets_cannot_or_a_defined_answer_pass():
+    """r134 eval: the head's team table is refused to others, who may still read deadlines."""
     head_case = next(c for c in evaluation.cases(TODAY) if c.head_only and c.reference)
     assert evaluation.score(head_case, _outcome("cannot"), (False, [])).correct
-    assert not evaluation.score(head_case, _outcome(), (False, [])).correct
+    assert evaluation.score(head_case, _outcome(), (False, [])).correct
+    assert not evaluation.score(head_case, _outcome(definition=""), (False, [])).correct
+
+
+def test_matters_by_year_is_checked_against_the_official_figure():
+    case = next(c for c in evaluation.cases(TODAY) if c.number == 14)
+    assert case.reference is not None
+    assert (case.reference.tool, case.reference.arguments) == (
+        "get_metric",
+        {"metric": "MATTERS_BY_REPORTING_YEAR"},
+    )
 
 
 def test_refusal_and_answered_cases():

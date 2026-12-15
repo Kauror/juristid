@@ -149,6 +149,15 @@ services:
     # run in 15-70 ms. `core/0002` sets the same per database, so a restore
     # into a server started without this line still answers `jit = off`.
     #
+    # Memory and planner settings sized to this container, not to the host (speed review
+    # 2026-12-15, _worklogs/speed-2026-12-15): the server ran on PostgreSQL's defaults —
+    # 128 MB of shared buffers for a 1.9 GB database (91 % hit rate), 4 MB of work memory (the
+    # broad search sorted 27 MB on disk) and the spinning-disk page cost. A quarter of the 4 GB
+    # `mem_limit` for buffers, three quarters as the planner's idea of the cache, 16 MB per sort
+    # (≈20 connections × a few sorts stays far below the limit), and the SSD page cost every
+    # host this runs on has. `shm_size` gives parallel queries room for their shared hash
+    # tables beside the 16 MB; Docker's 64 MB default is too tight for that.
+    #
     # Its own connection log (security audit H-03, docs/adr/0257). Every session leaves one line
     # when it starts (`log_connections=authorization`) and one when it ends; a refused sign-in is
     # a FATAL line PostgreSQL writes anyway. The collector writes JSON lines (and the plain
@@ -169,6 +178,12 @@ services:
         install -d -o postgres -g postgres -m 0750 /var/log/juristid-db
         && exec docker-entrypoint.sh postgres
         -c jit=off
+        -c shared_buffers=1GB
+        -c effective_cache_size=3GB
+        -c work_mem=16MB
+        -c maintenance_work_mem=256MB
+        -c random_page_cost=1.1
+        -c effective_io_concurrency=200
         -c logging_collector=on
         -c log_destination=stderr,jsonlog
         -c log_directory=/var/log/juristid-db
@@ -192,6 +207,7 @@ services:
     pids_limit: 512
     mem_limit: 4g
     memswap_limit: 4g
+    shm_size: 256m
     # No `env_file:`, deliberately (ADR 0179). The application's environment
     # file holds the Django signing key, the shared-gate password and the
     # mail/MFA settings; PostgreSQL reads none of them, and a container that is
@@ -288,6 +304,11 @@ services:
       - 0.0.0.0:8000
       - --workers
       - "3"
+      - --worker-class
+      - gthread
+      - --threads
+      - "4"
+      - --preload
       - --timeout
       - "120"
       - --access-logfile

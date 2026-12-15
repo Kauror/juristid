@@ -208,6 +208,12 @@ if _assume_role:
 # role that is not least-privilege. Off until the owner switches it on.
 JURISTID_DB_ROLE_ENFORCE = env_bool("JURISTID_DB_ROLE_ENFORCE", default=False)
 
+# The whole-register opinion facts are kept between requests while nothing they
+# read has changed (app/reporting/facts_cache.py, speed review 2026-12-15).
+# `REPORTING_FACTS_CACHE=0` and a restart of `web` turn that off without a
+# deploy: every request then reads the database as before.
+REPORTING_FACTS_CACHE = env_bool("REPORTING_FACTS_CACHE", default=True)
+
 # -- process role: the read-only MCP server (docs/adr/0185 §1) ---------------
 #
 # Which kind of process this is. Empty — the default, and what every service

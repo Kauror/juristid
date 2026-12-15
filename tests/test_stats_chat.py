@@ -271,6 +271,19 @@ def test_the_number_check_accepts_shares_written_as_percents_and_spaced_thousand
     assert answer.unverified_numbers("kokku 1 235", known) == ["1 235"]
 
 
+def test_a_year_inside_the_asked_span_is_not_an_unverified_number():
+    """r134 eval: «alates 2020» and rows from 2023 on; «2020–2022 ei saadetud» is no invention."""
+    known = answer.known_numbers({"rows": [{"year": "2023", "count": 4}]}, "alates 2020", "2026")
+    years = answer.year_span("Mitu arvamust alates 2020. aastast?", 2026)
+    assert answer.unverified_numbers("2020–2022 ei saadetud ühtegi", known, years) == []
+    assert answer.unverified_numbers("2022. aastal mitte ühtegi", known, years) == []
+    # The same value written as a count stays flagged, and so does a year after today.
+    assert answer.unverified_numbers("kokku 2021 arvamust", known, years) == ["2021"]
+    assert answer.unverified_numbers("2027. aastal", known, years) == ["2027"]
+    # A count in a tool result opens no span.
+    assert answer.year_span("Mitu teemat?", 2026) == set()
+
+
 @pytest.mark.django_db
 def test_the_last_round_has_no_tools_so_the_model_must_answer(on):
     user = factories.UserFactory()
@@ -430,3 +443,12 @@ def test_asking_on_the_page_redirects_to_the_conversation(client, on, monkeypatc
     assert reply.status_code == 302
     page = client.get(reply["Location"])
     assert "Vastus lehel." in page.content.decode()
+
+
+def test_the_prompt_sends_kellele_to_the_addressee_not_the_teemas_sender():
+    """r134 eval case 7: «Kellele saatis koda arvamusi» was answered by the Teema's sender."""
+    from app.stats_chat.loop import system_prompt
+
+    prompt = system_prompt("2026-12-15")
+    rule = prompt[prompt.index("«kellele»") :][:400]
+    assert "«recipient»" in rule and "«by_sender»" in rule and "«kellelt»" in rule
