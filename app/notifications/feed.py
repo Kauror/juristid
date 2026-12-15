@@ -458,18 +458,25 @@ def history_page(
     today: date | None = None,
     limit: int = PAGE_SIZE,
     with_total: bool = False,
+    inbox_items: list[InboxItem] | None = None,
 ) -> Page:
     """One page of the history alone, for `/teavitused/` below its inbox sections.
 
     ``with_total`` adds how many items the history holds on all its pages
     («Varasemad (N)», UX-004): six counts, whatever the history's size.
+    ``inbox_items`` is `inbox.inbox_for(user, today)` where the caller has
+    already built it for the same day, as `/teavitused/` has: the inbox is the
+    page's most expensive part (~0.2 s on production, 2026-12-15) and was built
+    twice.
     """
     if not _signed_in_reader(user):
         return Page([], None, 0 if with_total else None)
     day = today or timezone.localdate()
     if cursor is not None and cursor.group != GROUP_HISTORY:
         cursor = None
-    unread = _unread_ids(inbox.inbox_for(user, day))
+    if inbox_items is None:
+        inbox_items = inbox.inbox_for(user, day)
+    unread = _unread_ids(inbox_items)
     history, more = _history(user, day, unread, cursor, limit)
     total = _history_total(user, unread) if with_total else None
     if more and history:
