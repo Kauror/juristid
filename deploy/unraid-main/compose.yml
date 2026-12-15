@@ -334,6 +334,11 @@ services:
       JURISTID_PROCESS_ROLE: web
       # PostgreSQL's connection log, read-only below (docs/adr/0257).
       JURISTID_DB_LOG_DIR: /var/log/juristid-db
+      # Statistika «Küsi» reads the existing Claude key from the nightly jobs' file
+      # (docs/adr/0260 §4, owner 15.12): only its ANTHROPIC_API_KEY line, on each
+      # question, and only while JURISTID_STATS_CHAT is on. The file stays out of
+      # juristid.env; it must be readable by gid 10001 (chgrp 10001, chmod 0640).
+      JURISTID_STATS_CHAT_KEY_FILE: /run/juristid-config/register-watch.env
     # The connection log's files are postgres:postgres 0640: this group, and nothing else of the
     # database, is what lets `web` read them (docs/adr/0257).
     group_add:
@@ -376,6 +381,9 @@ services:
       # another directory in the backup's field of view, and it must not become
       # another path inside the appdata SMB share.
       - pending_uploads:/app/pending-uploads
+      # The key file named above, read-only (docs/adr/0260 §4). Were it missing, the
+      # module reads no key there and refuses every question before anything is sent.
+      - ${JURISTID_DATA_ROOT:-/mnt/user/appdata/juristid-main}/config/register-watch.env:/run/juristid-config/register-watch.env:ro
     # The hardening the MCP services already run with (security review
     # 2026-10-29, D-01): no capability, no privilege gain through a setuid
     # binary, a bounded process table. The same image already runs this way as

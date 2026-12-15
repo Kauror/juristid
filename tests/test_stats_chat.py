@@ -33,9 +33,11 @@ COUNT_BY_YEAR = {
 
 
 @pytest.fixture
-def on(settings, monkeypatch):
+def on(settings, monkeypatch, tmp_path):
     settings.STATS_CHAT_ENABLED = True
-    settings.STATS_CHAT_API_KEY = "test-key-not-real"
+    key_file = tmp_path / "register-watch.env"
+    key_file.write_text("OTHER_SECRET=not-for-this-module\nANTHROPIC_API_KEY=test-key-not-real\n")
+    settings.STATS_CHAT_KEY_FILE = str(key_file)
     # The test database has no price rows, so a measured request would read as unpriced:
     # the spend is set here, and its own tests set it again.
     monkeypatch.setattr(limits, "month_spend", lambda today=None: limits.Spend(Decimal("0"), ()))
@@ -81,6 +83,32 @@ def test_the_settings_row_starts_with_nobody_allowed_and_the_owners_limits():
     assert row.audience == Audience.NOBODY
     assert row.daily_limit == 30
     assert row.monthly_cap_eur == Decimal("30.00")
+
+
+def _migrate_to(target: tuple[str, str]) -> None:
+    from django.db import connection
+    from django.db.migrations.executor import MigrationExecutor
+
+    with connection.cursor() as cursor:
+        cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+    executor = MigrationExecutor(connection)
+    executor.loader.build_graph()
+    executor.migrate([target])
+
+
+@pytest.mark.django_db
+def test_the_settings_migration_reverses_and_reapplies_over_a_changed_row():
+    """`stats_chat/0002` over a row: reversed it leaves the row; applied again it adds none
+    and never puts back «nobody» over the administrator's choice."""
+    row = _allow(factories.UserFactory(), audience=Audience.EVERYONE)
+    try:
+        _migrate_to(("stats_chat", "0001_initial"))
+        _migrate_to(("stats_chat", "0002_the_settings_row"))
+    finally:
+        _migrate_to(("stats_chat", "0002_the_settings_row"))
+    assert ChatSettings.objects.count() == 1
+    row.refresh_from_db()
+    assert row.audience == Audience.EVERYONE
 
 
 @pytest.mark.django_db
@@ -292,8 +320,18 @@ def test_somebody_elses_conversation_starts_a_new_one(on):
 
 
 @pytest.mark.django_db
+def test_the_key_file_gives_the_key_line_and_nothing_else(on, tmp_path):
+    assert access.model_key() == "test-key-not-real"
+    assert access.key_from_text("# comment\nsk-bare-key\n") == "sk-bare-key"
+    assert access.key_from_text('export ANTHROPIC_API_KEY="sk-quoted"\nX=1\n') == "sk-quoted"
+    assert access.key_from_text("LIMESURVEY_PASSWORD=secret\n") == ""
+    on.STATS_CHAT_KEY_FILE = str(tmp_path / "missing.env")
+    assert access.model_key() == ""
+
+
+@pytest.mark.django_db
 def test_without_a_model_key_nothing_is_sent(on, monkeypatch):
-    on.STATS_CHAT_API_KEY = ""
+    on.STATS_CHAT_KEY_FILE = ""
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     user = factories.UserFactory()
     _allow(user)

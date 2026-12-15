@@ -53,15 +53,43 @@ def require_ask(user: Any) -> None:
         raise Http404(NOT_HERE)
 
 
-def model_key() -> str:
-    """The key for the model: the module's own, else the process's; "" when neither is set.
+KEY_NAME = "ANTHROPIC_API_KEY"
 
-    The web container has no model key of its own (ADR 0255 amendment); the deployment adds
-    ``JURISTID_STATS_CHAT_API_KEY``, a key used by this module only, so it can be limited and
-    revoked on its own (ADR 0260 §4).
+
+def key_from_text(text: str) -> str:
+    """The key in a key file: its ``ANTHROPIC_API_KEY=`` line, else the file's one bare line.
+
+    Nothing else in a KEY=VALUE file is read or kept, so a file that also holds other
+    settings gives this module the key and only the key.
+    """
+    bare: list[str] = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        name, sep, value = line.partition("=")
+        if sep:
+            if name.strip().removeprefix("export ").strip() == KEY_NAME:
+                return value.strip().strip('"').strip("'")
+            continue
+        bare.append(line)
+    return bare[0] if len(bare) == 1 else ""
+
+
+def model_key() -> str:
+    """The existing Claude key (owner 15.12), read when a question is asked; "" when absent.
+
+    The web container has no model key in its environment (ADR 0255 amendment); the
+    deployment gives it a file, ``JURISTID_STATS_CHAT_KEY_FILE`` (ADR 0260 §4). Read on each
+    question, so a key changed in that file is used without a restart.
     """
     import os
+    from pathlib import Path
 
-    return str(getattr(settings, "STATS_CHAT_API_KEY", "") or "") or os.environ.get(
-        "ANTHROPIC_API_KEY", ""
-    )
+    path = str(getattr(settings, "STATS_CHAT_KEY_FILE", "") or "")
+    if not path:
+        return os.environ.get(KEY_NAME, "")
+    try:
+        return key_from_text(Path(path).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError):
+        return ""

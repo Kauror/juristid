@@ -241,8 +241,9 @@ def test_every_bind_mount_stays_inside_the_juristid_main_subtree(
     # counted by
     # `test_the_shared_upload_volume_is_a_named_volume_and_not_an_appdata_bind`.
     # Eight since ADR 0257: PostgreSQL's connection log, written by `db` and read by
-    # `web` (read-only), is one more bind on each.
-    assert seen == 8
+    # `web` (read-only), is one more bind on each. Nine since ADR 0260: `web` reads the
+    # Claude key line of config/register-watch.env (read-only, owner 15.12).
+    assert seen == 9
 
 
 def test_every_non_bind_volume_is_a_declared_named_volume(compose: dict[str, Any]) -> None:
@@ -278,8 +279,10 @@ def test_the_historical_source_is_mounted_read_only(compose: dict[str, Any]) -> 
         read_only = [m for m in binds if m.endswith(":ro")]
         historical = [m for m in read_only if "/srv/historical-source:ro" in m]
         assert len(historical) == 1, f"{name}: expected exactly one historical source mount"
-        # The only other read-only bind is PostgreSQL's connection log (docs/adr/0257).
+        # The other read-only binds: PostgreSQL's connection log (docs/adr/0257) and the
+        # nightly jobs' file, for its Claude key line only (docs/adr/0260 §4).
         assert sorted(m.rsplit(":", 2)[-2] for m in read_only) == [
+            "/run/juristid-config/register-watch.env",
             "/srv/historical-source",
             "/var/log/juristid-db",
         ]

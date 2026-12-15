@@ -91,6 +91,9 @@ WITHHELD_TABLES = (
     # The call log (docs/adr/0252): what colleagues asked ChatGPT; written through the gateway and
     # read on Haldus by `web`. The `mcp` process writes none of it and needs none of it.
     "mcp_writes_mcptoolcall",
+    # Statistika «Küsi» (docs/adr/0260 §5): what colleagues asked the data box, with the
+    # answers; written and read by `web` alone, like the call log above.
+    "stats_chat_question",
     # Django's database cache (OAuth replay keys among others); `mcp` uses no cache.
     "core_cache",
     # People, with the PBKDF2 hash of a personal password (SEC-FOLLOWUPS C(1),

@@ -57,9 +57,13 @@ as «kontrolli tabelist».
   price refuses every question, since the cap could not be checked), the person is below their daily number (30), they
   have no question running, and fewer than two questions run at once (each holds a web worker).
 - The system prompt and the tool definitions are cached between requests.
-- The model key: `JURISTID_STATS_CHAT_API_KEY`, a key for this module alone so it can carry its own spend limit at the
-  provider and be revoked alone. The web container has no model key today (ADR 0255 amendment); adding this one is a
-  deployment step for the owner. Without it every question is refused before anything is sent.
+- The model key is the existing Claude key (owner 15.12: no key of the module's own). The web container has none in
+  its environment (ADR 0255 amendment) and `juristid.env` does not get one; the deployment gives `web` a file named by
+  `JURISTID_STATS_CHAT_KEY_FILE`, from which only the `ANTHROPIC_API_KEY` line (or a bare key) is read, on each
+  question. That file is the nightly jobs' `config/register-watch.env`, mounted read-only into `web` (owner 15.12:
+  the simpler of two ways, accepting that its other lines, the LimeSurvey login among them, are then inside `web`
+  too; the module reads none of them). One host step at release: `chgrp 10001` and `chmod 0640` on that file, so
+  `web`'s user can read it. Without it every question is refused before anything is sent.
 
 ### §5 What is kept
 
@@ -67,6 +71,9 @@ A `Question` row holds the question, the tool calls with their arguments and res
 reason for a refusal or failure (a fixed vocabulary, never a provider's message). Rows older than 90 days are deleted
 before each new question. A person sees only their own questions; the technical administrator sees all on the Haldus
 page.
+
+The question table is withheld from the MCP reader role like the MCP call log (ADR 0252): `web` writes and reads it,
+the `mcp` process never needs it. The release that brings the module re-applies the reader role's grants.
 
 ### §6 Rollout
 

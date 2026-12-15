@@ -244,7 +244,9 @@ def test_this_code_refuses_to_start_on_the_grants_r103_made():
         assert any(" accounts_user," in p for p in problems), problems
         # Since the call log (docs/adr/0252) also what colleagues asked ChatGPT.
         assert any(" mcp_writes_mcptoolcall," in p for p in problems), problems
-        assert len(problems) == len(SEC08_TABLES) + 2
+        # Since Statistika «Küsi» (docs/adr/0260 §5) also what colleagues asked the data box.
+        assert any(" stats_chat_question," in p for p in problems), problems
+        assert len(problems) == len(SEC08_TABLES) + 3
     finally:
         _drop(role)
 

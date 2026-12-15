@@ -1139,9 +1139,11 @@ AI_HELPERS_MODEL = env("JURISTID_AI_HELPERS_MODEL", "claude-opus-5-5")
 STATS_CHAT_ENABLED = env_bool("JURISTID_STATS_CHAT", default=False)
 STATS_CHAT_MODEL = env("JURISTID_STATS_CHAT_MODEL", "claude-opus-5-5")
 STATS_CHAT_EFFORT = env("JURISTID_STATS_CHAT_EFFORT", "medium")
-#: The module's own model key, so it can be limited and revoked alone (ADR 0260 §4); blank
-#: falls back to the process's ANTHROPIC_API_KEY, which the web container does not have.
-STATS_CHAT_API_KEY = env("JURISTID_STATS_CHAT_API_KEY", "")
+#: A file the web container can read that holds the existing Claude key (ADR 0260 §4, owner
+#: 15.12: no key of the module's own): either the key alone or a KEY=VALUE file whose
+#: ANTHROPIC_API_KEY line is read and nothing else. Blank: the process's ANTHROPIC_API_KEY,
+#: which the web container does not have, so nothing is sent.
+STATS_CHAT_KEY_FILE = env("JURISTID_STATS_CHAT_KEY_FILE", "")
 
 
 # The ECB's USD reference rate for the AI usage estimates (app/ai_usage/ecb.py, ADR 0236

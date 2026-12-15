@@ -45,6 +45,12 @@ POPULATED_PROOFS: dict[tuple[str, str], str] = {
         "tests/test_software_assessment.py::"
         "test_the_assessment_migration_reverses_and_reapplies_over_readings_and_an_assessment"
     ),
+    # ADR 0260: a new app, stepped back to zero (which this list cannot read); the settings
+    # row's migration over a row the administrator already changed.
+    ("stats_chat", "0002_the_settings_row"): (
+        "tests/test_stats_chat.py::"
+        "test_the_settings_migration_reverses_and_reapplies_over_a_changed_row"
+    ),
     # ADR 0255: a new app, stepped back to zero (which this list cannot read); the
     # switches migration over a switched-on, scoped helper and a missing one.
     ("ai_helpers", "0002_the_three_switches"): (
