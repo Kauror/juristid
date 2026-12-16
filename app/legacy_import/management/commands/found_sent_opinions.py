@@ -114,6 +114,10 @@ def place(row: dict[str, Any], content: bytes, *, actor: Any) -> str:
     matter = lock_matter_for_evidence_integrity(matter_by_reference(actor, row["ref"]).pk)
     if _same_act(matter, row["sent_on"]) is not None:
         raise DomainError(f"{row['ref']}: teemal on selle kuupäeva lähedal juba saadetud arvamus.")
+    if Submission.objects.filter(matter=matter, final_version__sha256=row["sha256"]).exists():
+        # A «no comments» answer is not an opinion, so the date check above lets
+        # it through; the same file already sent on this Teema is the repeat.
+        raise DomainError(f"{row['ref']}: see fail on teemal juba saadetuna kirjas.")
     version = (
         DocumentVersion.objects.filter(document__matter=matter, sha256=row["sha256"])
         .order_by("version_number")

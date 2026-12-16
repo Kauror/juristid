@@ -131,3 +131,13 @@ def test_an_unknown_kind_is_refused(tmp_path, actor):
     factories.MatterFactory(reference_year=2021, reference_number=100)
     with pytest.raises(CommandError, match="tundmatu liik"):
         _run(tmp_path, [_line("2021_100", "a.docx", DOCX) + "\tMUU"], files={"a.docx": DOCX})
+
+
+def test_a_no_comments_answer_run_twice_is_refused_the_second_time(tmp_path, actor):
+    matter = factories.MatterFactory(reference_year=2025, reference_number=99)
+    line = _line("2025_99", "a.txt", DOCX, sent_on="2025-06-19") + "\tNO_OBJECTION_RESPONSE"
+    _run(tmp_path, [line], files={"a.txt": DOCX}, expect=1)
+
+    with pytest.raises(CommandError):
+        _run(tmp_path, [line], files={"a.txt": DOCX}, expect=1)
+    assert Submission.objects.filter(matter=matter).count() == 1
