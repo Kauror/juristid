@@ -1,5 +1,9 @@
 """«Eelvaade» in a browser (UX-006): a Teema beside the list, and the list untouched.
 
+The drawer lives on «Saabunud». The Teemad register has none since the UI
+cleanup of 2026-12-16 (owner: it showed what the row already shows); the last
+test here holds that.
+
 * The row's icon opens the drawer with that Teema; the address does not change,
   and nothing about the list — its filters, its page, its scroll — moves.
 * Focus goes into the drawer and Tab stays there; Escape, ✕ and the backdrop
@@ -29,10 +33,11 @@ from e2e.conftest import SANDRA, document_overflows, sign_in
 
 pytestmark = pytest.mark.e2e
 
-#: Every state, so the seeded world fills more than a screen.
-LIST = "/teemad/?olek=koik&kaupa=50"
+LIST = "/saabunud/"
+REGISTER = "/teemad/?olek=koik&kaupa=50"
 DRAWER = "[data-mpreview-panel]"
-TRIGGER = "[data-mpreview-open]"
+#: Rows behind «Näita veel N ▾» carry a trigger too, closed until opened.
+TRIGGER = "[data-mpreview-open]:visible"
 
 
 def _open_list(page, base_url):
@@ -41,20 +46,19 @@ def _open_list(page, base_url):
     expect(page.locator(TRIGGER).first).to_be_visible()
 
 
-def _a_row_below_the_fold(page):
+def _the_last_row(page):
     triggers = page.locator(TRIGGER)
     count = triggers.count()
-    assert count >= 6, "the seeded register should hold more than a handful of rows"
+    assert count >= 5, "the seeded inbox should hold more than a handful of rows"
     trigger = triggers.nth(count - 1)
     page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
     trigger.scroll_into_view_if_needed()
-    assert page.evaluate("window.scrollY") > 0, "the row is below the first screen"
     return trigger
 
 
 def test_the_drawer_opens_beside_the_list_and_leaves_it_where_it_was(page, base_url):
     _open_list(page, base_url)
-    trigger = _a_row_below_the_fold(page)
+    trigger = _the_last_row(page)
     title = trigger.locator("xpath=ancestor::tr").locator(".table__titlelink").inner_text().strip()
     url_before = page.url
     scroll_before = page.evaluate("window.scrollY")
@@ -144,15 +148,20 @@ def test_back_to_the_results_by_the_link_brings_the_teema_row_into_view(page, ba
     """The ordinary way back, without the drawer: Back restores the scroll by
     itself; «← Tagasi tulemustesse» reloads the list at its top, so the row of
     the Teema it came from is brought into view and marked."""
-    _open_list(page, base_url)
-    trigger = _a_row_below_the_fold(page)
-    row = trigger.locator("xpath=ancestor::tr")
+    sign_in(page, base_url, SANDRA)
+    page.goto(base_url + REGISTER)
+    rows = page.locator("tr[data-matter-row]")
+    assert rows.count() >= 6, "the seeded register should hold more than a handful of rows"
+    row = rows.nth(rows.count() - 1)
+    page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+    row.scroll_into_view_if_needed()
+    assert page.evaluate("window.scrollY") > 0, "the row is below the first screen"
     matter_id = row.get_attribute("data-matter-row")
     row.locator(".table__titlelink").click()
     page.wait_for_url(re.compile(f"/teemad/{matter_id}/$"))
 
     page.get_by_role("link", name="← Tagasi tulemustesse").click()
-    page.wait_for_url(re.compile(re.escape(LIST) + "$"))
+    page.wait_for_url(re.compile(re.escape(REGISTER) + "$"))
 
     marked = page.locator(f'tr[data-matter-row="{matter_id}"]')
     expect(marked).to_have_class("is-lastviewed")
@@ -161,12 +170,6 @@ def test_back_to_the_results_by_the_link_brings_the_teema_row_into_view(page, ba
 
 def _title_of(trigger) -> str:
     return trigger.locator("xpath=ancestor::tr").locator(".table__titlelink").inner_text().strip()
-
-
-def _row_ids(page) -> list[str]:
-    return page.locator("tr[data-matter-row]").evaluate_all(
-        "rows => rows.map(row => row.getAttribute('data-matter-row'))"
-    )
 
 
 def test_opening_and_closing_are_immediate_and_the_teema_arrives_quickly(page, base_url):
@@ -209,30 +212,12 @@ def test_opening_and_closing_are_immediate_and_the_teema_arrives_quickly(page, b
     assert max(timings) < 3000, "a preview that takes seconds is not a quick look"
 
 
-def test_filters_order_page_and_scroll_survive_the_preview(page, base_url):
-    """A narrowed, re-ordered second page, scrolled: the drawer moves none of it."""
+def test_the_register_has_no_preview(page, base_url):
     sign_in(page, base_url, SANDRA)
-    address = "/teemad/?olek=koik&jarjestus=title&kaupa=12&leht=2"
-    page.goto(base_url + address)
-    expect(page.locator(TRIGGER).first).to_be_visible()
-    rows_before = _row_ids(page)
-    assert rows_before, "the second page holds rows"
-    url_before = page.url
-    trigger = page.locator(TRIGGER).nth(len(rows_before) - 1)
-    trigger.scroll_into_view_if_needed()
-    scroll_before = page.evaluate("window.scrollY")
-
-    for _ in range(2):
-        trigger.click()
-        expect(page.locator("#mpreview-title")).to_have_text(_title_of(trigger))
-        page.get_by_role("button", name="Sulge eelvaade").click()
-        expect(page.locator(DRAWER)).to_be_hidden()
-
-    assert page.url == url_before
-    assert "jarjestus=title" in page.url and "leht=2" in page.url
-    assert _row_ids(page) == rows_before, "the same rows, in the same order"
-    assert page.evaluate("window.scrollY") == scroll_before
-    expect(trigger).to_be_focused()
+    page.goto(base_url + REGISTER)
+    expect(page.locator("tr[data-matter-row]").first).to_be_visible()
+    expect(page.locator("[data-mpreview-open]")).to_have_count(0)
+    expect(page.locator(DRAWER)).to_have_count(0)
 
 
 def test_previews_in_quick_succession_show_only_the_last_one_asked_for(page, base_url):

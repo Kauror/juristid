@@ -216,12 +216,47 @@ def test_export_one_types_its_cells(signed_in):
     assert row["Viimati saadetud"].value.date() == date(2026, 11, 2)
 
 
-def test_export_one_is_private_and_reads_nothing_on_a_post(signed_in):
+def test_export_one_is_private(signed_in):
     response = signed_in.get(TABLE)
 
     assert response["Cache-Control"] == "private, no-store"
     assert ".xlsx" in response["Content-Disposition"]
-    assert signed_in.post(TABLE).status_code == 405
+
+
+def test_export_one_by_post_holds_only_the_ticked_rows(signed_in):
+    """The selection bar's «Laadi Excel» (UI cleanup item 16): the address in
+    `paring`, the ticked ids in `teemad`; nothing else of the address is in it."""
+    ticked = factories.MatterFactory(title="Valitud teema")
+    factories.MatterFactory(title="Valimata teema")
+
+    response = signed_in.post(TABLE, {"paring": "olek=koik", "teemad": [str(ticked.pk), "x"]})
+
+    assert response["Cache-Control"] == "private, no-store"
+    book = openpyxl.load_workbook(io.BytesIO(response.content))
+    titles = [row[0] for row in book["Teemad"].iter_rows(min_row=2, values_only=True)]
+    assert titles == ["Valitud teema"]
+
+
+def test_export_one_by_post_with_everything_chosen_holds_the_narrowing(signed_in):
+    factories.MatterFactory(title="Esimene teema")
+    factories.MatterFactory(title="Teine teema")
+
+    response = signed_in.post(TABLE, {"paring": "olek=koik", "koik": "1"})
+
+    book = openpyxl.load_workbook(io.BytesIO(response.content))
+    titles = {row[0] for row in book["Teemad"].iter_rows(min_row=2, values_only=True)}
+    assert {"Esimene teema", "Teine teema"} <= titles
+
+
+def test_export_one_by_post_never_holds_a_teema_the_reader_may_not_see(client):
+    hidden = factories.MatterFactory(title="Nähtamatu")
+    client.force_login(factories.AdministratorFactory())
+
+    response = client.post(TABLE, {"paring": "olek=koik", "teemad": [str(hidden.pk)]})
+
+    book = openpyxl.load_workbook(io.BytesIO(response.content))
+    titles = [row[0] for row in book["Teemad"].iter_rows(min_row=2, values_only=True)]
+    assert "Nähtamatu" not in titles
 
 
 def test_an_administrator_without_a_business_role_exports_nothing(client):

@@ -109,12 +109,25 @@ def table_selection(user: Any, params: Any) -> tuple[Any, tuple[str, ...], str]:
 
 
 def table_workbook(
-    user: Any, params: Any, *, conditions: Sequence[str], now: Any = None
+    user: Any,
+    params: Any,
+    *,
+    conditions: Sequence[str],
+    now: Any = None,
+    only: Sequence[Any] | None = None,
 ) -> tuple[Workbook, int]:
-    """«Laadi Excel tabelis kuvatud infoga»: every selected row, the shown columns."""
+    """«Laadi Excel tabelis kuvatud infoga»: every selected row, the shown columns.
+
+    `only` is the register's ticked rows (UI cleanup item 16): the same address,
+    the same columns and order, narrowed to those ids. They are a filter on the
+    address's own rows, so an id the reader may not see, or one outside the
+    narrowing, is simply not in the file.
+    """
     now = now or timezone.now()
     today = timezone.localtime(now).date()
     rows, keys, notice = table_selection(user, params)
+    if only is not None:
+        rows = rows.filter(pk__in=list(only))
     ids = list(rows.values_list("pk", flat=True))
     cells = register_columns.xlsx_cells(keys)
     # A TEST Teema in the selection gets a marked first column, as every list
@@ -133,7 +146,9 @@ def table_workbook(
             f"Koostatud {format_estonian_date(today)} {timezone.localtime(now):%H:%M}, "
             f"koostaja {getattr(user, 'display_name', '')}.",
             (
-                f"Ridu: {len(ids)} — kõik praegusele otsingule ja filtritele vastavad teemad, "
+                f"Ridu: {len(ids)} — tabelis valitud teemad."
+                if only is not None
+                else f"Ridu: {len(ids)} — kõik praegusele otsingule ja filtritele vastavad teemad, "
                 "mitte ainult ekraanil olev lehekülg."
                 if ids
                 else "Ridu: 0 — praegusele otsingule ja filtritele ei vasta ühtegi teemat. "

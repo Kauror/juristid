@@ -45,6 +45,11 @@ name. The sort columns get one too, for a quieter reason: their link is called
 and a terrible one to hear repeated in front of every cell in the column.
 {% endcomment %}
 <tr>
+  {% comment %}
+    Ticks every row on this page; the bar above the table then offers «Vali
+    kõik N» for the whole narrowing (static/js/ux.js, «Teemad: selection»).
+  {% endcomment %}
+  <th scope="col" class="table__tick" aria-label="Vali"><input type="checkbox" data-regselect-page aria-label="Vali kõik selle lehe teemad"></th>
   <th scope="col" class="table__title">Pealkiri</th>
 
   {% for name, column in column_filters.items %}
@@ -132,4 +137,16 @@ and a terrible one to hear repeated in front of every cell in the column.
       {% endif %}
     </th>
   {% endfor %}
+
+  {% comment %}
+    The table's two tools, at the right end of its head (UI cleanup item 16,
+    KO 16.12.2026): ⤓ the three downloads and 🔧 the column chooser, each a
+    small panel under its icon rather than a block that pushed the table down.
+    Popovers like the column menus beside them, so they escape `.tablewrap`'s
+    scroll clip (`data-uxfloat`). Hidden while rows are ticked, when the
+    selection bar above the table has the downloads.
+  {% endcomment %}
+  <th scope="col" class="table__tools" aria-label="Tabel">
+    {% include "matters/partials/register_tools.html" %}
+  </th>
 </tr>

@@ -17,13 +17,14 @@ row count and the filter names, never a title or the search text
 from __future__ import annotations
 
 import tempfile
+import uuid
 from typing import Any
 
 from django.contrib.auth.decorators import login_required
-from django.http import FileResponse, HttpRequest, HttpResponse
+from django.http import FileResponse, HttpRequest, HttpResponse, QueryDict
 from django.http.response import HttpResponseBase
 from django.utils import timezone
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_http_methods
 
 from app.audit.access import record_export
 from app.core.http import content_disposition
@@ -45,24 +46,36 @@ def table_filters() -> frozenset[str]:
     return frozenset((*REGISTER_PARAMS, COLUMNS_PARAM))
 
 
-def _conditions(request: HttpRequest) -> list[str]:
+def _conditions(params: Any, request: HttpRequest) -> list[str]:
     """The applied search and filters, in the chip words the page shows."""
     from app.matters.views import _active_filters
 
     words = []
-    query = (request.GET.get("q") or "").strip()
+    query = (params.get("q") or "").strip()
     if query:
         words.append(f"Otsing: {query}")
-    words += [f"{chip['label']}: {chip['value']}" for chip in _active_filters(request, request.GET)]
+    words += [f"{chip['label']}: {chip['value']}" for chip in _active_filters(request, params)]
     return words
 
 
 @login_required
-@require_GET
+@require_http_methods(["GET", "POST"])
 def export_table(request: HttpRequest) -> HttpResponse:
-    """«Laadi Excel tabelis kuvatud infoga» — the current address, every page of it."""
+    """«Laadi Excel tabelis kuvatud infoga» — the current address, every page of it.
+
+    A POST is the register's selection bar (UI cleanup item 16): the address
+    comes back in `paring`, and the ticked ids in `teemad` narrow the file to
+    them — unless `koik` says the whole narrowing was chosen. Still a read: it
+    changes nothing, and the POST only carries a list too long for a URL.
+    """
+    params: Any = request.GET
+    only: list[str] | None = None
+    if request.method == "POST":
+        params = QueryDict(str(request.POST.get("paring", "")))
+        if not request.POST.get("koik"):
+            only = [value for value in request.POST.getlist("teemad") if _is_uuid(value)]
     workbook, rows = register_export.table_workbook(
-        request.user, request.GET, conditions=_conditions(request)
+        request.user, params, conditions=_conditions(params, request), only=only
     )
     response = workbook_response(workbook, register_export.table_filename(timezone.localdate()))
     record_export(
@@ -70,10 +83,18 @@ def export_table(request: HttpRequest) -> HttpResponse:
         export="matters.register_table",
         file_format="xlsx",
         rows=rows,
-        params=request.GET,
+        params=params,
         honoured=table_filters(),
     )
     return response
+
+
+def _is_uuid(value: str) -> bool:
+    try:
+        uuid.UUID(str(value))
+    except (TypeError, ValueError):
+        return False
+    return True
 
 
 def streamed_workbook_response(workbook: Any, filename: str) -> FileResponse:

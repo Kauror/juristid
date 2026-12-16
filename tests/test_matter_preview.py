@@ -299,20 +299,17 @@ def test_a_stopped_teema_stands_where_the_teema_page_rail_puts_it(specialist):
     ]
 
 
-def test_every_register_row_offers_the_preview_without_prefetching_it(client, specialist):
-    """One quiet icon per row naming its Teema; no fragment is loaded with the list."""
-    first = factories.MatterFactory(owner=specialist, title="Esimene näidisteema")
-    second = factories.MatterFactory(owner=specialist, title="Teine näidisteema")
+def test_the_register_offers_no_preview(client, specialist):
+    """KO 16.12.2026: the panel repeated the table's own columns, so Teemad no
+    longer draws the icon or the drawer; «Uued eelnõud» keeps both (below)."""
+    matter = factories.MatterFactory(owner=specialist, title="Esimene näidisteema")
     client.force_login(specialist)
 
     body = client.get(reverse("matters:matter_list")).content.decode()
 
-    for matter in (first, second):
-        assert f'data-mpreview-open="{_url(matter)}"' in body
-        assert f'aria-label="Eelvaade: {matter.title}"' in body
-        assert f'data-matter-row="{matter.pk}"' in body
-    assert "data-mpreview-body" not in body, "nothing is prefetched"
-    assert "data-mpreview " in body or "data-mpreview hidden" in body, "the drawer shell"
+    assert f'data-matter-row="{matter.pk}"' in body
+    assert "data-mpreview-open" not in body
+    assert "data-mpreview " not in body and "data-mpreview hidden" not in body
 
 
 def test_saabunud_rows_offer_the_preview_too(client, specialist):

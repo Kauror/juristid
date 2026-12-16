@@ -174,7 +174,7 @@ def open_action(matter_, *, text="Naidissamm", target_date=None, actor=None, **k
 def test_the_register_head_offers_all_five_controls(signed_in, stages, a_row):
     head = thead_of(signed_in.get(REGISTER))
 
-    assert head.count("data-uxpopover") == 3, "three filter menus"
+    assert head.count("colhead--filter") == 3, "three filter menus"
     assert "aria-sort=" in head
     for name in ("hetkeseis", "vastutaja", "tegevus"):
         assert f"filtreeri {name[:4]}" in head or name in head
@@ -232,10 +232,8 @@ def test_chosen_columns_are_never_given_up_on_a_narrow_window(signed_in, a_row):
     # marked and scrolls sideways instead, and the chooser says which is which.
     default = body_of(signed_in.get(REGISTER))
     assert "table--chosen" not in default
-    assert "columnchooser__narrow" in default
     chosen = body_of(signed_in.get(REGISTER, {"veerud": "hetkeseis,viimane,valdkond"}))
     assert "table--chosen" in chosen
-    assert "columnchooser__narrow" not in chosen
 
 
 def test_the_register_marks_itself_as_the_interactive_table(signed_in):

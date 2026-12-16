@@ -2973,35 +2973,123 @@
     }
   });
 
-  /* ---- «Anna teemad üle»: the count follows the ticks ---------------------
-   * templates/matters/bulk_handover.html works without this: every Teema that
-   * can move is ticked and the button says how many. This keeps that number
-   * true as ticks change, and gives «Vali kõik» and «Tühjenda» something to do.
-   * A disabled row (Lovable holds its Vastutaja) is never ticked. */
-  function updateHandoverCount(form) {
-    var count = form.querySelectorAll('input[name="teemad"]:checked:not(:disabled)').length;
-    var label = form.querySelector("[data-handover-count]");
-    if (label) {
+  /* ---- Teemad: selection ----------------------------------------------
+   * The register's ticks (UI cleanup item 16, KO 16.12.2026;
+   * templates/matters/partials/register_results.html). Every row tick belongs
+   * to `form#regselect`; this keeps the count, the bar and the page tick in
+   * step with them:
+   *
+   *  - anything ticked: the bar replaces the count row and the head's ⤓/🔧
+   *    step aside (`.is-selecting`);
+   *  - the whole page ticked and more rows in the narrowing: «Vali kõik N»;
+   *    choosing it sends `koik` instead of the ids, and unticking any row
+   *    takes it back;
+   *  - «Anna üle…» opens «Kellele» in place; «Tühista valik» clears it all.
+   *
+   * The live search swaps the whole fragment, so a new answer starts with
+   * nothing ticked. */
+  function regselectRoot(node) {
+    return node && node.closest ? node.closest("[data-regselect]") : null;
+  }
+
+  function regselectSync(root) {
+    var rows = root.querySelectorAll("input[data-regselect-row]");
+    var ticked = root.querySelectorAll("input[data-regselect-row]:checked").length;
+    var flag = root.querySelector("[data-regselect-all-flag]");
+    var all = flag && flag.value === "1";
+    var count = all ? Number(root.getAttribute("data-total")) || ticked : ticked;
+    var bar = root.querySelector("[data-regselect-bar]");
+    var kellele = root.querySelector("#regselect-kellele");
+    var opener = root.querySelector("[data-regselect-handover]");
+    root.classList.toggle("is-selecting", count > 0);
+    if (bar) {
+      bar.hidden = count === 0;
+    }
+    if (count === 0 && kellele) {
+      kellele.hidden = true;
+      if (opener) {
+        opener.setAttribute("aria-expanded", "false");
+      }
+    }
+    root.querySelectorAll("[data-regselect-count]").forEach(function (label) {
       label.textContent = String(count);
+    });
+    root.querySelectorAll("[data-regselect-noun]").forEach(function (label) {
+      label.textContent = count === 1 ? "teema" : "teemat";
+    });
+    var page = root.querySelector("input[data-regselect-page]");
+    if (page) {
+      page.checked = rows.length > 0 && ticked === rows.length;
+      page.indeterminate = ticked > 0 && ticked < rows.length;
+    }
+    var more = root.querySelector("[data-regselect-all]");
+    if (more) {
+      more.hidden = all || rows.length === 0 || ticked !== rows.length;
     }
   }
+
   document.addEventListener("change", function (event) {
-    var form = event.target && event.target.closest ? event.target.closest("[data-handover]") : null;
-    if (form && event.target.name === "teemad") {
-      updateHandoverCount(form);
-    }
-  });
-  document.addEventListener("click", function (event) {
-    var button = event.target && event.target.closest ? event.target.closest("[data-handover-all]") : null;
-    if (!button) {
+    var box = event.target;
+    var root = regselectRoot(box);
+    if (!root) {
       return;
     }
-    var form = button.closest("[data-handover]");
-    var on = button.getAttribute("data-handover-all") === "1";
-    form.querySelectorAll('input[name="teemad"]:not(:disabled)').forEach(function (box) {
-      box.checked = on;
-    });
-    updateHandoverCount(form);
+    var flag = root.querySelector("[data-regselect-all-flag]");
+    if (box.hasAttribute("data-regselect-page")) {
+      root.querySelectorAll("input[data-regselect-row]").forEach(function (row) {
+        row.checked = box.checked;
+      });
+      if (!box.checked && flag) {
+        flag.value = "";
+      }
+    } else if (box.hasAttribute("data-regselect-row")) {
+      if (!box.checked && flag) {
+        flag.value = "";
+      }
+    } else {
+      return;
+    }
+    regselectSync(root);
+  });
+
+  document.addEventListener("click", function (event) {
+    var target = event.target && event.target.closest ? event.target : null;
+    var root = regselectRoot(target);
+    if (!root) {
+      return;
+    }
+    var flag = root.querySelector("[data-regselect-all-flag]");
+    var kellele = root.querySelector("#regselect-kellele");
+    var opener = root.querySelector("[data-regselect-handover]");
+    if (target.closest("[data-regselect-all]")) {
+      if (flag) {
+        flag.value = "1";
+      }
+      regselectSync(root);
+    } else if (target.closest("[data-regselect-clear]")) {
+      root.querySelectorAll("input[data-regselect-row]").forEach(function (row) {
+        row.checked = false;
+      });
+      if (flag) {
+        flag.value = "";
+      }
+      regselectSync(root);
+    } else if (target.closest("[data-regselect-handover]") && kellele) {
+      kellele.hidden = !kellele.hidden;
+      opener.setAttribute("aria-expanded", kellele.hidden ? "false" : "true");
+      if (!kellele.hidden) {
+        var select = kellele.querySelector("select");
+        if (select) {
+          select.focus();
+        }
+      }
+    } else if (target.closest("[data-regselect-handover-cancel]") && kellele) {
+      kellele.hidden = true;
+      if (opener) {
+        opener.setAttribute("aria-expanded", "false");
+        opener.focus();
+      }
+    }
   });
 
   /* ---- Search filters apply as they change ------------------------------
