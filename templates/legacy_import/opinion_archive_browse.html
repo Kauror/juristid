@@ -35,19 +35,15 @@
 {% block haldus_content %}
 
   {% comment %}
-    One sentence about what this workspace is, and one about what a link here
-    does not mean. Both matter more than they look: the letters are real
-    outgoing correspondence, and a reviewer who thinks tying one to a teema has
-    recorded a sent opinion has been misled by the interface rather than by
-    themselves (docs/adr/0028).
-
-    Said once at the top rather than repeated on every row. The auth mode is
+    What this workspace is. The sentence about what a link does not mean went
+    with KO's no-helper-text rule (UI cleanup item 14, 16.12.2026); a link
+    still creates no opinion (docs/adr/0028), and the page says so by what it
+    offers rather than in prose. The auth mode is
     named only where it changes what a record means — under the shared gate the
     name on a link is the selected kasutajavaade, not a verified person.
   {% endcomment %}
   <p class="cardnote">
-    Arenduse arhiivitööruum. Seos ütleb, et kiri puudutab teemat — see ei ole
-    arvamus ega väide, et Koda selle välja saatis.
+    Arenduse arhiivitööruum.
     {% if shared_gate_mode %}
       Jagatud parooli režiimis jääb seose juurde valitud kasutajavaade, mitte tuvastatud isik.
     {% endif %}
