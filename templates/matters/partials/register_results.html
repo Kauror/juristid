@@ -1,4 +1,4 @@
-{% comment %}
+{% load people %}{% comment %}
 Everything the register's answer consists of: how many rows, which filters
 produced them, the rows themselves and the pager.
 
@@ -10,7 +10,7 @@ the rows underneath it (app/matters/views.py opens with this convention).
 Swapped by the live search box, which sits *outside* it — replacing the input
 somebody is typing into would move the caret on every keystroke.
 {% endcomment %}
-<div id="teemad-tulemused">
+<div id="teemad-tulemused" class="regselect" data-regselect data-total="{{ total }}">
   {% comment %}
     Assistive technology hears the count change without the focus leaving the
     search box. `polite` rather than `assertive`: an interruption on every
@@ -39,79 +39,60 @@ somebody is typing into would move the caret on every keystroke.
         (docs/adr/0158).
       {% endcomment %}
       <span class="registercount__note">· <b>{{ commencement_total }}</b> jõustumist</span>
-    {% else %}
-    {% comment %}
-      How many rows are on this page, and how many a reader may ask for
-      instead. In the URL like every other choice here, so a size somebody
-      picked survives a refresh and travels in a pasted link
-      (02-EKRAANID §C).
-    {% endcomment %}
-    <span class="registercount__note">
-      · näita korraga
-      {% for option in page_size_options %}{% if option.active %}<b>{{ option.label }}</b>{% else %}<a href="?{{ option.query }}#tulemused">{{ option.label }}</a>{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}
-    </span>
-    {% if page_size_bound %}
-      {% comment %}
-        «kõik» is bounded, and above the bound it says so: the first N of the
-        total, and the download that holds every row of this address (PERF-05).
-      {% endcomment %}
-      <span class="registercount__note">
-        · Näidatakse esimesed {{ page_size_bound.shown }} / {{ page_size_bound.total }}.
-        Kõik read on <a href="{% url 'matters:export_table' %}?{{ query_string }}">Exceli failis</a>.
-      </span>
-    {% endif %}
     {% endif %}
   </p>
+  {% if register_interactive and not commencement_view and not page.object_list %}
+    <div class="registertools">{% include "matters/partials/register_tools.html" %}</div>
+  {% endif %}
 
   {% if register_interactive and not commencement_view %}
     {% comment %}
-      «Vali veerud» (owner's brief of 2026-11-02; app/matters/register_columns.py).
-      A GET form carrying the whole current address except the columns, so a
-      column change keeps every filter, the search, the sort and the page size —
-      and a filter change keeps the columns (the panel carries `veerud`).
-      Nothing changes until «Rakenda»; «Vaikimisi veerud» drops only `veerud`.
+      The selection (UI cleanup item 16, KO 16.12.2026): tick rows, then act.
+      While anything is ticked this bar takes the count row's place; with
+      nothing ticked it is not drawn and the table head's ⤓ and 🔧 are the
+      tools (register_headers.html). Every tick in the table belongs to this
+      form through `form="regselect"`.
 
-      Drawn whatever the row count. An answer of zero rows still has columns a
-      reader may want to set before widening the filter, the filtered download
-      is then a valid file that says it holds 0 rows, and the other two
-      downloads ignore the table's narrowing altogether — hiding them behind an
-      empty filter hid every visible Teema with it (review of PR #585, P3).
+      Two actions, one form: «Laadi Excel» posts the ticked ids to the table
+      export, «Anna üle…» opens «Kellele» in place and posts them to the
+      hand-over (app/matters/handover_views.py). «Vali kõik N» sends `koik`
+      instead of ids, and the server reads the whole narrowing from `paring`
+      again, through `visible_to`. The script keeps the count, the bar and the
+      page tick in step (static/js/ux.js); the ids themselves are what is sent.
     {% endcomment %}
-    <div class="columnbar">
-      <details class="columnchooser" data-column-chooser>
-        <summary class="columnbar__trigger">Vali veerud{% if not columns_are_default %} · muudetud{% endif %}</summary>
-        <form class="columnchooser__body" method="get" action="#tulemused">
-          {% for name, value in chooser_carried %}
-            <input type="hidden" name="{{ name }}" value="{{ value }}">
-          {% endfor %}
-          <fieldset class="columnchooser__options">
-            <legend class="field__label">Tabeli veerud</legend>
-            <span class="checkline checkline--fixed">Pealkiri <span class="muted">(alati)</span></span>
-            {% for option in column_chooser %}
-              <label class="checkline"{% if option.help %} title="{{ option.help }}"{% endif %}>
-                <input type="checkbox" name="veerud" value="{{ option.key }}" {% if option.checked %}checked{% endif %}>
-                {{ option.heading }}
-              </label>
-            {% endfor %}
-          </fieldset>
-          {% if columns_are_default %}<p class="columnchooser__narrow muted">Kitsas aknas jätab vaikimisi tabel «Viimane tegevus» ja «Hetkeseis» veeru välja. Kui valid veerud ise, näidatakse kõiki valituid.</p>{% endif %}
-          <div class="filterpanel__actions">
-            <button class="button button--primary" type="submit" name="veerud" value="pealkiri">Rakenda</button>
-            {% if not columns_are_default %}<a class="button button--quiet" href="?{{ columns_reset_query }}#tulemused">Vaikimisi veerud</a>{% endif %}
-          </div>
-        </form>
-      </details>
-      {% include "matters/partials/register_exports.html" %}
-      {% if can_assign_owner and total %}
-        {% comment %}
-          «Anna üle…» (owner, 2026-12-14): every Teema of this narrowing, ticked,
-          to one colleague — for a person who leaves or goes on holiday. A link,
-          because it only opens the list; the hand-over is the POST on that page
-          (app/matters/handover_views.py).
-        {% endcomment %}
-        <a class="columnbar__trigger" href="{% url 'matters:bulk_handover' %}?{{ query_string }}">Anna üle…</a>
+    {% if page.object_list %}
+    <form class="regselect__form" id="regselect" method="post" action="{% url 'matters:export_table' %}" data-regselect-form>
+      {% csrf_token %}
+      <input type="hidden" name="paring" value="{{ query_string }}">
+      <input type="hidden" name="koik" value="" data-regselect-all-flag>
+      <div class="regselect__bar" data-regselect-bar hidden>
+        <span class="regselect__count"><strong data-regselect-count>0</strong> valitud</span>
+        {% if total > page.object_list|length %}
+          <button type="button" class="regselect__link" data-regselect-all hidden>Vali kõik {{ total }}</button>
+        {% endif %}
+        <button type="submit" class="button button--tiny" formnovalidate>Laadi Excel</button>
+        {% if can_assign_owner %}
+          <button type="button" class="button button--tiny" data-regselect-handover aria-expanded="false" aria-controls="regselect-kellele">Anna üle…</button>
+        {% endif %}
+        <button type="button" class="regselect__link regselect__clear" data-regselect-clear>Tühista valik</button>
+      </div>
+      {% if can_assign_owner %}
+        <div class="regselect__bar regselect__handover" id="regselect-kellele" hidden>
+          <label class="regselect__who">
+            <span>Kellele</span>
+            <select class="field__input field__input--compact" name="owner" required>
+              <option value="">Vali…</option>
+              {% for person in assignable_people %}
+                <option value="{{ person.pk }}">{{ person|name_among:assignable_people }}{% if person.pk == user.pk %} (mina){% endif %}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <button type="submit" class="button button--primary button--tiny" formaction="{% url 'matters:bulk_handover' %}"><span>Anna üle <span data-regselect-count>0</span> <span data-regselect-noun>teemat</span></span></button>
+          <button type="button" class="button button--quiet button--tiny" data-regselect-handover-cancel>Tühista</button>
+        </div>
       {% endif %}
-    </div>
+    </form>
+    {% endif %}
     {% if sort_notice %}<p class="registernotice" role="status">{{ sort_notice }}</p>{% endif %}
   {% endif %}
 
@@ -167,7 +148,35 @@ somebody is typing into would move the caret on every keystroke.
       embedded by Saabunud, which must keep its static headings (brief 23).
     {% endcomment %}
     {% include "matters/partials/matter_table.html" with matters=page.object_list register_interactive=register_interactive %}
-    {% include "components/pagination.html" with page=page query_string=query_string %}
+    {% comment %}
+      The page numbers and «näita korraga» on one row under the table (KO
+      16.12.2026): both say how this list is paged.
+    {% endcomment %}
+    <div class="registerfoot">
+      {% include "components/pagination.html" with page=page query_string=query_string %}
+      <p class="registerfoot__size">
+        {% comment %}
+          How many rows are on this page, and how many a reader may ask for
+          instead. In the URL like every other choice here, so a size somebody
+          picked survives a refresh and travels in a pasted link
+          (02-EKRAANID §C).
+        {% endcomment %}
+        <span class="registercount__note">
+          näita korraga
+          {% for option in page_size_options %}{% if option.active %}<b>{{ option.label }}</b>{% else %}<a href="?{{ option.query }}#tulemused">{{ option.label }}</a>{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}
+        </span>
+        {% if page_size_bound %}
+          {% comment %}
+            «kõik» is bounded, and above the bound it says so: the first N of the
+            total, and the download that holds every row of this address (PERF-05).
+          {% endcomment %}
+          <span class="registercount__note">
+            · Näidatakse esimesed {{ page_size_bound.shown }} / {{ page_size_bound.total }}.
+            Kõik read on <a href="{% url 'matters:export_table' %}?{{ query_string }}">Exceli failis</a>.
+          </span>
+        {% endif %}
+      </p>
+    </div>
   {% elif query_was_refused %}
     {% comment %}
       Not «ei andnud tulemusi»: the query was never run, and the sentence is

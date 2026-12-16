@@ -417,9 +417,8 @@
  *
  * Closed, the line is date · tag · preview. Open, the note's full first
  * paragraph takes the preview's place on that same line, and the rest of the
- * note follows once below (`timeline_historical_note.html`). Then one line of
- * source access: «OneNote'i koopia», its copy icon right after it, and the
- * shared-page indicator.
+ * note follows once below (`timeline_historical_note.html`). The source is one
+ * OneNote icon at the line's end (owner, 2026-12-16).
  * ==================================================================== */
 
 #teema-vaade-wrap .uxtl__hist--inplace[open] > .uxtl__histline > .uxtl__histpreview,
@@ -434,25 +433,10 @@
   overflow-wrap: anywhere;
 }
 
-#teema-vaade-wrap .uxtl__histsource {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--spacing-1) var(--spacing-3);
-  margin-top: var(--spacing-15);
-}
-
-/* The link and the icon that copies it: one unit, never split by a wrap. */
-#teema-vaade-wrap .uxtl__histcopy {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-1);
-  white-space: nowrap;
-}
-
-#teema-vaade-wrap .uxtl__histshared {
-  font-size: var(--typography-size-meta);
-  color: var(--text-muted);
+/* The OneNote icon at the line's end: the copy view at this note's block. It
+   sits after the headline (which takes the free width), before the chevron. */
+#teema-vaade-wrap .uxtl__histline > .uxtl__histonenote {
+  align-self: center;
 }
 
 /* ====================================================================

@@ -236,3 +236,12 @@ vocabulary is JUR-CASE-11's.
 ## Amendment of 2026-10-08 — several sent files, and no working box in the panel
 
 §1's «exactly one file» is now «one or more»: `final_version` stays the first, and `SubmissionSentFile` holds the rest of what went out with it, under the same evidence rules and triggers (docs/adr/0144 §5). The `+ Koja arvamus` panel no longer has the `Töödokumendid` box; working documents are added on the sent opinion's row (§7), and §5's line between evidence and working documents is unchanged.
+
+## Amendment of 2026-12-16 — no «+ Lisa töödokument» on the row
+
+Owner, 16.12.2026: Koda collects only the files that were sent, not drafts.
+The sent opinion's «+ Lisa töödokument» button (§7), its route
+`matters:add_opinion_working_documents`, its view and `OpinionWorkingDocumentsForm`
+are removed. Working documents already filed stay exactly as they are and are
+still read under their opinion; `workspace.add_opinion_working_documents` stays
+as the operation those records and their visibility checks are built on.

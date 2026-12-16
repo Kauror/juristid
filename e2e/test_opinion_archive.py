@@ -180,13 +180,13 @@ def test_the_link_form_is_not_offered_to_a_reader_who_may_not_file(page, base_ur
     Outside the shared gate the reviewer is the administrator, who since
     docs/adr/0181 needs a break-glass grant to read the letter at all; the
     department head reads it and is the reviewer only behind the shared gate.
-    The form's own wording is asserted where a reviewer reaches it
+    The form itself is asserted where a reviewer reaches it
     (`tests/test_opinion_archive_workspace.py`).
     """
     sign_in(page, base_url, HEAD)
     open_letter(page, base_url, UNLINKED_TITLE)
 
-    expect(page.locator(".form__hint").filter(has_text="ei loo arvamust")).to_have_count(0)
+    expect(page.locator(".archletter__linkform")).to_have_count(0)
 
 
 def test_the_letter_opens_in_the_browser(page, base_url):
@@ -422,8 +422,9 @@ def test_the_administrative_archive_url_still_opens(page, base_url):
 # -- what the workspace promises ----------------------------------------------
 
 
-def test_the_workspace_says_a_link_is_not_a_sent_opinion(page, base_url):
-    """Load-bearing copy. Filing a letter is not filing an opinion."""
+def test_the_workspace_names_itself(page, base_url):
+    """The sentence about what a link does not mean went with KO's
+    no-helper-text rule (UI cleanup item 14, 16.12.2026); the name stays."""
     sign_in(page, base_url, HEAD)
     open_archive(page, base_url)
     expect(page.get_by_text("Arenduse arhiivitööruum")).to_be_visible()

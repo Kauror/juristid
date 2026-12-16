@@ -325,15 +325,16 @@ def test_an_opinions_menu_floats_and_scrolls_inside_itself(page, base_url):
     _same_layout(before, page.evaluate(LAYOUT), "opinion menu")
     _on_screen(panel.evaluate(PANEL), "opinion menu")
 
-    # `Võta tagasi`'s confirmation is a click inside: the menu stays, and
-    # `Loobu` folds the confirmation without sending anything.
-    withdraw = panel.locator("details[data-withdraw]")
+    # The confirmation is a click inside: the menu stays, and
+    # «Tühista» folds the confirmation without sending anything (the menu's
+    # «Kustuta» since 2026-12-16, in place of «Võta tagasi»).
+    withdraw = panel.locator("details[data-void-registration]")
     _toggle_placed(page, withdraw, withdraw.locator("summary"))
-    expect(withdraw.get_by_role("button", name="Kinnita tagasivõtmine")).to_be_visible()
+    expect(withdraw.get_by_role("button", name="Kustuta", exact=True)).to_be_visible()
     assert _is_open(menu)
     _same_layout(before, page.evaluate(LAYOUT), "opinion menu, withdrawal open")
     _on_screen(panel.evaluate(PANEL), "opinion menu, withdrawal open")
-    withdraw.get_by_role("button", name="Loobu").click()
+    withdraw.get_by_role("button", name="Tühista", exact=True).click()
     assert _is_open(menu)
     page.keyboard.press("Escape")
     assert not _is_open(menu)

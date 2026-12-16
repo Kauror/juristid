@@ -1006,8 +1006,7 @@ p.formnote {
   min-width: 0;
 }
 
-.filterpanel__trigger,
-.columnbar__trigger {
+.filterpanel__trigger {
   display: inline-flex;
   align-items: center;
   gap: var(--spacing-1);
@@ -1023,20 +1022,16 @@ p.formnote {
   list-style: none;
 }
 
-.filterpanel__trigger::-webkit-details-marker,
-.columnbar__trigger::-webkit-details-marker {
+.filterpanel__trigger::-webkit-details-marker {
   display: none;
 }
 
-.filterpanel__trigger:hover,
-.columnbar__trigger:hover {
+.filterpanel__trigger:hover {
   color: var(--text-primary);
   border-color: var(--text-secondary);
 }
 
-.filterpanel[open] > .filterpanel__trigger,
-.columnchooser[open] > .columnbar__trigger,
-.exportmenu[open] > .columnbar__trigger {
+.filterpanel[open] > .filterpanel__trigger {
   color: var(--text-primary);
   border-style: solid;
   border-color: var(--accent-border);
@@ -1572,7 +1567,8 @@ th[aria-sort="descending"] .colhead__mark::after {
  * through the first option of the owner menu. Raising the cell for exactly as
  * long as the menu is open is what a `z-index` on the menu was trying and
  * failing to do; nothing moves when it is shut. */
-.table--register thead th:has(.colhead--filter[open]) {
+.table--register thead th:has(.colhead--filter[open]),
+.table--register thead th:has(.regtools__item[open]) {
   z-index: 40;
 }
 
@@ -2267,87 +2263,84 @@ th[aria-sort="descending"] .colhead__mark::after {
  * Submissions and documents
  * ==================================================================== */
 
-/* Two lines: what the letter is, and the four facts about it. The v2 design
-   made this the shared shape — the Matter's own Arvamused page and the section
-   under the register draw the same card — so the density is set here rather
-   than overridden per surface (01-EHITUSJUHIS §5, 02-EKRAANID §C). */
-.submission {
-  background: var(--surface-raised);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  padding: var(--spacing-2) var(--spacing-3);
+/* The Arvamused section's sent list (owner, 2026-12-16: «extremely blue … should
+   be in 2 rows»). One row per letter on a rule, not a box: the Teema in text
+   colour, «date · addressee» muted under it, and the sent file as a small
+   button at the right end that says its type. The only accent on the row is
+   the file button's hover. */
+.sentlist {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  border-top: 1px solid var(--border-subtle);
 }
 
-
-.submission__head {
-  display: flex;
+/* Positioned (QA-03 / F-14): the row's visually hidden labels are absolutely
+   positioned, and with no positioned box between them and the page a long
+   line widened Teemad at 375 px. */
+.submission {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--spacing-3);
   align-items: center;
-  gap: var(--spacing-2);
-  flex-wrap: wrap;
+  padding: var(--spacing-2) var(--spacing-1);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .submission__title {
+  grid-column: 1;
   margin: 0;
+  min-width: 0;
   font-size: var(--typography-size-row);
   font-weight: var(--typography-weight-semibold);
-}
-
-
-/* The file, on its own line under the Teema it belongs to and against the same
-   left edge. It used to be the last item on the meta line, pushed there with
-   `margin-left: auto`, which put a filename and its own heading at opposite
-   ends of the row. */
-/* QA-03 / F-14: positioned, so the line clips its own overflow. Its link ends
-   in a visually hidden «avaneb uues aknas» note, absolutely positioned; with no
-   positioned box between it and the page, that note sat at the end of an
-   unclipped 700 px filename and widened Teemad at 375 px to 627–793 px. */
-.submission__file {
-  position: relative;
-  min-width: 0;
-  margin: 0;
-  font-size: var(--typography-size-meta);
-  color: var(--text-body);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* One line, not a grid of cards. Two facts of very different lengths, each
-   label beside its value rather than above it. */
-.submission__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px var(--spacing-4);
+.submission__title a {
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.submission__title a:hover,
+.submission__title a:focus-visible {
+  text-decoration: underline;
+}
+
+.submission__line {
+  grid-column: 1;
   margin: 0;
-  font-size: var(--typography-size-meta);
-}
-
-.submission__meta > div {
-  display: flex;
-  align-items: baseline;
-  gap: 5px;
   min-width: 0;
-}
-
-.submission__meta dt {
-  font-size: var(--typography-size-chip);
-  font-weight: var(--typography-weight-bold);
-  letter-spacing: var(--typography-tracking-chip);
+  font-size: var(--typography-size-meta);
   color: var(--text-muted);
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.submission__meta dd {
-  margin: 0;
-  color: var(--text-body);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The sent file: its type in lowercase («pdf», «asice»), the
+   full name in the tooltip and the accessible name. Spans both lines. */
+.submission__filebtn {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px var(--spacing-2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: var(--typography-size-chip);
+  font-weight: var(--typography-weight-semibold);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.submission__filebtn:hover,
+.submission__filebtn:focus-visible {
+  border-color: var(--accent-border);
+  color: var(--text-primary);
 }
 
 
@@ -2955,18 +2948,9 @@ fieldset.field > legend {
    illegibility (UI_DESIGN_SPEC §viewports). Only the default set does: columns
    a reader ticked in «Vali veerud» (`.table--chosen`) stay, and the table
    scrolls sideways inside its wrapper instead. */
-/* The chooser says so only where it happens. */
-.columnchooser__narrow {
-  display: none;
-}
-
 @media (max-width: 1200px) {
   .table:not(.table--chosen) .table__lastactivity {
     display: none;
-  }
-
-  .columnchooser__narrow {
-    display: block;
   }
 }
 
@@ -4050,7 +4034,6 @@ a.metric__value:hover {
 }
 
 .metric__basis,
-.metric__coverage,
 .metric__note {
   font-size: var(--typography-size-meta);
   color: var(--text-muted);
@@ -4061,37 +4044,85 @@ a.metric__value:hover {
   max-width: none;
 }
 
-.metric__coverage strong {
-  color: var(--text-secondary);
-  font-variant-numeric: tabular-nums;
+/* The ⓘ after a statistics card's title, and its popover: the reviewed
+   definition, the coverage and the metric's notes (owner, 2026-12-16: it
+   replaced «Kuidas arvutatakse?» under every card). The panel is fixed and
+   placed by the popover contract in ux.js (`data-uxpopover`, `data-uxfloat`). */
+.statinfo__row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  min-width: 0;
 }
 
-.coveragebar {
-  height: 4px;
-  border-radius: 2px;
-  background: var(--surface-hover);
-  overflow: hidden;
+.statinfo {
+  display: inline-flex;
+  flex: none;
 }
 
-.coveragebar__fill {
-  display: block;
-  height: 100%;
-  background: var(--accent-primary);
-}
-
-.definition {
-  margin-top: var(--spacing-1);
-}
-
-.definition__summary {
-  font-size: var(--typography-size-meta);
-  font-weight: var(--typography-weight-semibold);
-  color: var(--text-secondary);
+.statinfo__trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
   cursor: pointer;
+  list-style: none;
 }
 
-.definition__summary:hover {
+.statinfo__trigger::-webkit-details-marker {
+  display: none;
+}
+
+.statinfo__trigger:hover,
+.statinfo[open] > .statinfo__trigger {
   color: var(--text-primary);
+  background: var(--surface-hover);
+}
+
+.statinfo__body {
+  position: fixed;
+  z-index: 30;
+  width: 340px;
+  max-width: calc(100vw - 16px);
+  max-height: min(32rem, calc(100vh - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--spacing-2) var(--spacing-3);
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-menu);
+  font-size: var(--typography-size-meta);
+  font-weight: var(--typography-weight-regular);
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--text-secondary);
+  white-space: normal;
+}
+
+.statinfo__body dl {
+  margin: 0;
+}
+
+.statinfo__body dt {
+  font-weight: var(--typography-weight-semibold);
+  color: var(--text-muted);
+  margin-top: var(--spacing-15);
+}
+
+.statinfo__body dt:first-child {
+  margin-top: 0;
+}
+
+.statinfo__body dd {
+  margin: 0;
+}
+
+.statinfo__note {
+  margin: 0 0 var(--spacing-2);
 }
 
 .definition__body {
@@ -4347,11 +4378,41 @@ a.barchart__row:hover {
   font-weight: var(--typography-weight-semibold);
 }
 
+/* The year row: the years on the left, the page's own actions («Laadi CSV», a
+   list link) at its right end as bold text links (owner, 2026-12-16: «It just
+   needs to be a bold text link»). */
+.statspage__yearrow {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--spacing-2) var(--spacing-4);
+}
+
 .statspage__actions {
   display: flex;
-  gap: var(--spacing-2);
-  align-items: center;
+  gap: var(--spacing-4);
+  align-items: baseline;
   flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.statspage__link {
+  font-size: var(--typography-size-meta);
+  font-weight: var(--typography-weight-bold);
+  color: var(--text-primary);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.statspage__link:hover,
+.statspage__link:focus-visible {
+  text-decoration: underline;
+}
+
+/* Seis: the CSV at the foot of the right-hand column. */
+.statspage__railaction {
+  margin: 0;
+  border-bottom: 0;
 }
 
 /* -- «Majanduspoliitika ülevaade» (docs/adr/0199) ------------------------- *
@@ -4780,43 +4841,106 @@ a.barchart__row:hover {
   margin-bottom: var(--spacing-3);
 }
 
-/* «Vali veerud» and «Laadi Excel» above the Teemad table (owner's brief of
-   2026-11-02). Both open in the flow, under their trigger, rather than as
-   floating menus: the chooser holds twenty boxes and the export menu three
-   explanations, and neither should be clipped by the table's scroll box or a
-   phone's width. */
-.columnbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--spacing-2);
-  margin-bottom: var(--spacing-2);
+/* Teemad's table tools (UI cleanup item 16, KO 16.12.2026): ⤓ and 🔧 at the
+   right end of the table head, each opening a small popover panel
+   (`.colhead__menu`'s fixed placement through `data-uxfloat`, so the table's
+   scroll box does not clip it). They step aside while rows are ticked. */
+.regtools {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--spacing-05);
+  width: 100%;
 }
 
-.columnchooser,
-.exportmenu {
-  min-width: 0;
-  max-width: 100%;
+.regselect.is-selecting .regtools {
+  visibility: hidden;
 }
 
-.columnchooser[open],
-.exportmenu[open] {
-  flex: 1 1 100%;
+.regtools__trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-control);
+  color: var(--text-secondary);
+  cursor: pointer;
+  list-style: none;
 }
 
-.columnchooser__body,
-.exportmenu__body {
-  margin-top: var(--spacing-2);
-  padding: var(--spacing-3);
-  background: var(--surface-raised);
+.regtools__trigger::-webkit-details-marker {
+  display: none;
+}
+
+.regtools__trigger:hover,
+.regtools__item[open] > .regtools__trigger {
+  color: var(--text-primary);
+  background: var(--surface-hover);
+}
+
+/* «muudetud»: the chosen columns differ from the default. */
+.regtools__dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-circle);
+  background: var(--accent-primary);
+}
+
+.regtools__panel {
+  position: fixed;
+  z-index: 30;
+  overflow-y: auto;
+  background: var(--surface-elevated);
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-card);
-  max-width: 62rem;
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-menu);
+  text-align: left;
+  letter-spacing: normal;
+  text-transform: none;
+  font: var(--typography-weight-regular) var(--typography-size-base) / 1.3
+    var(--typography-font-sans);
+  color: var(--text-body);
+  white-space: normal;
+}
+
+/* The two holders: no box of their own, the trigger and the panel are it. */
+.exportmenu,
+.columnchooser,
+.regselect__form {
+  margin: 0;
+}
+
+.exportmenu__body {
+  display: flex;
+  flex-direction: column;
+  min-width: 11rem;
+  padding: var(--spacing-05);
+}
+
+.exportmenu__option {
+  padding: var(--spacing-1) var(--spacing-2);
+  border-radius: var(--radius-sm);
+  color: var(--text-body);
+  text-decoration: none;
+}
+
+.exportmenu__option:hover {
+  background: var(--surface-overlay-hover);
+}
+
+.columnchooser__body {
+  width: min(34rem, calc(100vw - 16px));
+  padding: var(--spacing-3);
 }
 
 .columnchooser__options {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
   gap: var(--spacing-1) var(--spacing-3);
   border: 0;
   margin: 0;
@@ -4832,33 +4956,105 @@ a.barchart__row:hover {
   cursor: default;
 }
 
-.exportmenu__body {
+/* With no rows there is no table head, so the tools sit under the count. */
+.registertools {
   display: flex;
-  flex-direction: column;
+  margin: 0 0 var(--spacing-2);
+}
+
+.registertools .regtools {
+  width: auto;
+}
+
+/* The selection bar, in the count row's place while rows are ticked. */
+.regselect__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2) var(--spacing-3);
+  margin: 0 0 var(--spacing-2);
+  padding: var(--spacing-15) var(--spacing-3);
+  background: var(--surface-selected);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-control);
+  font-size: var(--typography-size-meta);
+  color: var(--text-secondary);
+}
+
+.regselect__bar[hidden] {
+  display: none;
+}
+
+.regselect__handover {
+  background: var(--surface-raised);
+  border-color: var(--border-default);
+}
+
+.regselect__count strong {
+  color: var(--text-primary);
+}
+
+.regselect__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-link);
+  font: inherit;
+  cursor: pointer;
+}
+
+.regselect__link:hover {
+  text-decoration: underline;
+}
+
+.regselect__link[hidden] {
+  display: none;
+}
+
+.regselect__clear {
+  margin-left: auto;
+}
+
+.regselect__who {
+  display: inline-flex;
+  align-items: center;
   gap: var(--spacing-2);
 }
 
-.exportmenu__option {
+.regselect.is-selecting .registercount {
+  display: none;
+}
+
+/* The tick column and the tools column of the register table. */
+.table--register .table__tick {
+  width: 36px;
+  padding-right: 0;
+}
+
+.table--register .table__tick input {
+  display: block;
+  margin: 0;
+}
+
+.table--register .table__tools {
+  width: 68px;
+  padding-left: var(--spacing-1);
+  padding-right: var(--spacing-2);
+}
+
+/* The pager and «näita korraga» on one row under the table. */
+.registerfoot {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: var(--spacing-2);
-  border-radius: var(--radius-control);
-  text-decoration: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-2) var(--spacing-4);
 }
 
-.exportmenu__option:hover {
-  background: var(--surface-hover);
-}
-
-.exportmenu__label {
-  color: var(--accent-link);
-  font-weight: var(--typography-weight-semibold);
-}
-
-.exportmenu__help {
+.registerfoot__size {
+  margin: 0 0 0 auto;
+  padding: var(--spacing-2) var(--spacing-1);
   font-size: var(--typography-size-meta);
-  color: var(--text-secondary);
 }
 
 .registernotice {
@@ -7746,6 +7942,26 @@ button.accordion__action:focus-visible {
    secondary metadata about the row above it rather than a second heading. It
    renders only when the title and the filename differ, so a file uploaded
    without a title of its own still shows one line (QA-05). */
+/* The ⓘ after a document's title on Dokumendid: its document page (the title
+   opens the file, owner 2026-12-16). */
+.doctable__info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: -4px 0;
+  vertical-align: middle;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+}
+
+.doctable__info:hover,
+.doctable__info:focus-visible {
+  color: var(--text-primary);
+  background: var(--surface-hover);
+}
+
 .doctable__filename {
   display: block;
   margin-top: var(--spacing-1);
@@ -12789,7 +13005,7 @@ section:has(.pw-more[open]) tbody.uxextra {
   border: 1.5px solid var(--accent-link);
   background: var(--surface-base);
   box-sizing: border-box;
-  cursor: help;
+  cursor: pointer;
 }
 
 #teema-vaade-wrap .tl-step__act:hover,
@@ -15841,14 +16057,18 @@ a.jcal__daynum {
 .wcal__grid {
   display: grid;
   grid-template-columns: 1.6rem repeat(7, minmax(0, 1fr));
-  gap: 2px;
+  gap: 0;
 }
 
+/* Ruled like a calendar (owner, 2026-12-16): a line under the weekdays and a
+   border round every day, the neighbours' borders overlapping into one. */
 .wcal__head {
   font-size: var(--typography-size-chip);
   color: var(--text-muted);
   text-align: center;
   letter-spacing: var(--typography-tracking-chip);
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--border-default);
 }
 
 .wcal__weeknum,
@@ -15897,11 +16117,12 @@ a.jcal__daynum {
   justify-content: flex-start;
   gap: 2px;
   min-height: 34px;
+  margin: -1px 0 0 -1px;
   padding: 3px 1px 2px;
   font-size: var(--typography-size-meta-sm);
   color: var(--text-body);
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0;
 }
 
 .wcal__daybtn {
@@ -15914,12 +16135,14 @@ a.jcal__daynum {
   color: var(--text-muted);
 }
 
-.wcal__day--empty.is-outside {
+.wcal__day--empty.is-outside > .wcal__num {
   visibility: hidden;
 }
 
 .wcal__day.is-today > .wcal__daybtn,
 .wcal__day--empty.is-today {
+  position: relative;
+  z-index: 1;
   border-color: var(--accent-border);
   box-shadow: inset 0 0 0 1px var(--accent-halo);
   color: var(--text-primary);
@@ -17307,7 +17530,8 @@ a.jcal__daynum {
 /* The closed-state rule of the accordion hides every child of a closed row's
  * body except the line; here the `<details>` *is* the line, and it hides its
  * own panel. Same specificity, later in the file, so it wins. */
-#teema-vaade-wrap .uxtl__item--historical:not(.uxtl__item--open) .uxtl__body > .uxtl__hist {
+#teema-vaade-wrap .uxtl__item--historical:not(.uxtl__item--open) .uxtl__body > .uxtl__hist,
+#teema-vaade-wrap .uxtl__item--historical:not(.uxtl__item--open) .uxtl__body > .uxtl__histline--plain {
   display: block;
 }
 
@@ -17342,6 +17566,14 @@ a.jcal__daynum {
 
 #teema-vaade-wrap .uxtl__histline::-webkit-details-marker {
   display: none;
+}
+
+/* A note with nothing more to show (owner, 2026-12-16): the same line, as text
+   rather than a disclosure — no pointer, no chevron, no hover. */
+#teema-vaade-wrap .uxtl__histline--plain {
+  display: flex;
+  margin: 0;
+  cursor: default;
 }
 
 #teema-vaade-wrap .uxtl__histline > .uxtl__mswhat {
@@ -17461,9 +17693,10 @@ a.jcal__daynum {
   color: var(--text-secondary);
 }
 
-#teema-vaade-wrap .uxtl__histopen {
-  margin-right: 0;
-  font-size: inherit;
+/* The ⓘ after a file's title: its document page (the title opens the file). */
+#teema-vaade-wrap .uxtl__histinfo {
+  margin: -6px 0;
+  vertical-align: middle;
 }
 
 #teema-vaade-wrap .uxtl__histcomment {
@@ -19295,14 +19528,172 @@ a.statpanel__note {
 }
 
 
-/* One archive letter's text (Arhiivikirjad → kiri). The excerpt is what a
-   lawyer reads to decide whether to open the file; the full text sits behind a
-   disclosure so a ten-page letter does not push the Teema section off screen. */
+/* One archive letter (Arhiivikirjad → kiri), in the Teema page's shape
+   (UI cleanup item 14, KO 16.12.2026): the text and its topics in the main
+   column, the letter's facts in a 300px rail. Sections are separated by
+   space, not boxes; every row has its own inner padding. Below 1100px the rail
+   drops under the main column, as on Teema. */
+.archletter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: var(--spacing-8);
+  align-items: start;
+}
+
+.archletter__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-7);
+  min-width: 0;
+}
+
+.archletter__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  min-width: 0;
+}
+
+.archletter__label {
+  margin: 0;
+  padding: 0;
+}
+
+.archletter__empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--typography-size-meta);
+}
+
+.archletter__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.archletter__row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--spacing-1) var(--spacing-3);
+  padding: var(--spacing-25) var(--spacing-1);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.archletter__topic {
+  min-width: 0;
+}
+
+.archletter__meta {
+  font-size: var(--typography-size-meta);
+  color: var(--text-muted);
+}
+
+.archletter__action {
+  display: inline;
+  margin-left: auto;
+}
+
+.archletter__seo {
+  min-width: 3.25rem;
+}
+
+/* The link form on one row: a narrow reference, a wide note, the button. */
+.archletter__linkform {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-2);
+}
+
+.archletter__field {
+  display: block;
+  margin: 0;
+}
+
+.archletter__field--ref {
+  flex: 0 0 9rem;
+}
+
+.archletter__field--note {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.archletter__linkform .button {
+  flex: none;
+  align-self: stretch;
+}
+
+.archletter__rail {
+  min-width: 0;
+}
+
+.archletter__facts {
+  gap: var(--spacing-3);
+  padding: var(--spacing-4) var(--spacing-45);
+}
+
+.archletter__dl {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-25);
+}
+
+.archletter__fact dt {
+  font-size: var(--typography-size-meta);
+  color: var(--text-muted);
+}
+
+.archletter__fact dd {
+  margin: 2px 0 0;
+  font-size: var(--typography-size-meta);
+  color: var(--text-body);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.archletter__sub {
+  display: block;
+  margin-top: 2px;
+}
+
+.archletter__open {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.archletter__download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-control);
+  color: var(--text-secondary);
+}
+
+.archletter__download:hover,
+.archletter__download:focus-visible {
+  color: var(--accent-link);
+  border-color: var(--accent-link);
+}
+
+/* The excerpt: four lines in a readable measure, then «Näita kogu teksti». */
 .archiveletter__excerpt {
-  margin: var(--spacing-2) 0;
+  margin: 0;
   color: var(--text-primary);
-  line-height: 1.5;
-  max-width: 90ch;
+  line-height: 1.55;
+  max-width: 80ch;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  overflow: hidden;
 }
 
 .archiveletter__full > summary {
@@ -19313,11 +19704,29 @@ a.statpanel__note {
 
 .archiveletter__text {
   margin-top: var(--spacing-2);
-  max-width: 90ch;
+  max-width: 80ch;
   max-height: 60vh;
   overflow-y: auto;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--text-primary);
+}
+
+@media (max-width: 1100px) {
+  .archletter {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--spacing-6);
+  }
+}
+
+@media (max-width: 640px) {
+  .archletter__linkform {
+    flex-wrap: wrap;
+  }
+
+  .archletter__field--ref,
+  .archletter__field--note {
+    flex: 1 1 100%;
+  }
 }
 
 /* Search filters (templates/search/results.html, QoL 2026-12-14): the kind
@@ -19344,55 +19753,6 @@ a.statpanel__note {
 
 .searchfilters__clear {
   font-size: var(--typography-size-meta);
-}
-
-/* «Anna teemad üle» (templates/matters/bulk_handover.html, owner 2026-12-14):
-   the recipient and the button on one line above the list of ticked Teemad. */
-.handover__form {
-  max-width: 64rem;
-}
-
-.handover__bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--spacing-2);
-  margin-bottom: var(--spacing-2);
-}
-
-.handover__list {
-  display: grid;
-  gap: var(--spacing-1);
-  margin: var(--spacing-3) 0 0;
-  padding: 0;
-  border: 0;
-}
-
-.handover__list legend {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-2);
-  margin-bottom: var(--spacing-1);
-}
-
-.handover__row {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  column-gap: var(--spacing-2);
-  align-items: baseline;
-}
-
-.handover__title {
-  font-weight: var(--typography-weight-medium);
-}
-
-.handover__meta {
-  grid-column: 2;
-  font-size: var(--typography-size-meta);
-}
-
-.handover__row--locked .handover__title {
-  color: var(--text-muted);
 }
 
 /* -- Statistika → «Küsi» answer card (owner, 16.12.2026: readable, plain) -- */

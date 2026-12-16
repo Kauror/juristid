@@ -7,6 +7,34 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
+# UI-puhastus (16.12.2026, KO «make me a plan of how we're going to solve those» + mustandid kinnitatud 13:43): PR D — Minu jõustumised, kalendrid, Arhiivikirjad.
+# UI-puhastus (16.12.2026, KO «extremely blue… should be in 2 rows», mustand kinnitatud 13:43): PR G — Teemad → Arvamused, saadetud loend.
+# UI-puhastus (16.12.2026, KO «remove all the Kuidas arvutatakse … info icon» + «bold text link», mustand kinnitatud 13:43): PR C — Statistika.
+# UI-puhastus (16.12.2026, KO «click on the dot … take me to the entry», «the first link opens the file», mustandid kinnitatud 13:43): PR A — Tegevused ja Dokumendid.
+# UI-puhastus (16.12.2026, KO «tick box … Vali veerud as a wrench», mustand kinnitatud 13:43): PR F — Teemade register linnukestega.
+# UI-puhastus (16.12.2026, KO «Take back is not needed, just delete. Just have an X as an icon» + mustandid kinnitatud 13:43): PR B — arvamuse rea toimingud (ADR 0120, 0129 muudatus).
+# Kuupäev = paigalduse päev; paranda, kui paigaldus jääb hilisemaks. Kui sama päeva kirje on juba olemas, lisa rida sinna.
+[[day]]
+date = 2026-12-17
+basis = "deployment"
+changes = [
+  "Minu jõustumised: rohelist «Teadaolev kuupäev» märki enam ei ole. Kui kuupäev on teada, on näha ainult kuupäev; kui ei ole, on kuupäeva kohal «Jõustub üldises korras» või «Kuupäev täpsustamisel». Tabelis ei ole eraldi «Olek» veergu ega Lovable'i märget.",
+  "Minu jõustumised: «Eeldatavad jõustumised» all ei korrata ridadel enam sõnu «Eeldatav jõustumine» ja selgitusrida on ära.",
+  "Minu jõustumiste, Minu tähtaegade, Minu asjade ja Osakonna kalendris on päevadel jooned ümber, nii et kuu loeb nagu tavaline kalender.",
+  "Arvamused → Arhiivikirjad: loendis ei ole enam «Seisund» veergu; seotud ja sidumata kirjad on vahekaartidel.",
+  "Teemad → Arvamused, Saadetud: iga arvamus on kahel real ilma kastita. Üleval teema pealkiri tavalises tekstivärvis (avab teema), all kuupäev ja adressaat. Saadetud fail on rea lõpus väikese nupuna, millel on faili tüüp («pdf», «asice»); täisnimi on näha, kui hiir on nupul.",
+  "Statistika: kaartide all ei ole enam «Kuidas arvutatakse?» volti. Kaardi pealkirja järel on ⓘ, mis avab sama selgituse väikeses aknas; seal on ka andmete katvus ja kaardi märkused. Seisu lehel on «Mida need arvud tähendavad» nüüd ⓘ «Praegu» järel.",
+  "Statistika: «Laadi CSV» ja loendi lingid ei ole enam eraldi ribal lehe ülaosas. Teemad, Tegevus ja teised vahekaardid näitavad neid aastate rea paremas otsas paksus kirjas lingina; Seisu lehel on «Laadi CSV» parema veeru all.",
+  "Teema «Menetluse kulg»: etapi all olevale täpile klõpsates avaneb Tegevustes just see kirje.",
+  "Tegevused, OneNote'i failid: faili pealkiri avab nüüd faili enda; väike ⓘ selle järel avab dokumendi lehe. «Ava või laadi alla» ja «lisatud OneNote'i …» kuupäev on ära.",
+  "Tegevused, OneNote'i märkmed: allikas on üks OneNote'i ikoon rea lõpus. Avatud märkmest on ära «OneNote'i koopia» koos kopeerimisnupuga, «ühine leht», «Sama OneNote'i lehe failid», failide pealkirjad ja rea lingi kopeerimisnupp. Märge, mille all pole rohkem midagi näidata, on lihtsalt rida, mida ei saa lahti teha.",
+  "Teema Dokumendid: dokumendi pealkiri avab faili enda; väike ⓘ pealkirja järel avab dokumendi lehe.",
+  "Saadetud koja arvamuse real Tegevustes on nüüd ainult kopeeri, muuda ja ×. × kustutab arvamuse pärast küsimust «Kustuta see arvamus?»; põhjust enam ei küsita. Sama «Kustuta» on Dokumentide arvamuse ⋯ menüüs.",
+  "«Võta tagasi», «Registreeriti ekslikult» ja «+ Lisa töödokument» ei ole enam arvamuse real ega menüüs.",
+  "Teemad: iga rea ees on linnuke. Kui midagi on valitud, on loendi kohal «N valitud · Laadi Excel · Anna üle… · Tühista valik»; «Vali kõik» valib kõik praeguse vaate teemad. «Anna üle…» küsib uue vastutaja samal lehel.",
+  "Teemad: Exceli allalaadimine ja veergude valik on tabeli päises kahe väikese ikoonina; lehel kuvatavate ridade arv on lehtede vahetaja kõrval. Teema pealkirja juures ei ole enam eelvaate ikooni (Saabunud loendis on see alles).",
+]
+
 # r137 (16.12.2026, KO «let's make a new tab … AI … Let's remove that text»): teema vahekaart «AI» (ADR 0255 muudatus), «Teemad» teekonnarida teema lehelt ära.
 # r138 (16.12.2026, KO «The design really needs help … Excel export»): «Küsi» kaart ja Exceli eksport (ADR 0260 muudatus).
 # r139 (16.12.2026, KO «pre-filled for the summary on the opinion side … no accept or not accept»): «Mida koda ütles» täidab arvamuse kokkuvõtte (ADR 0255, 0095 muudatus).
@@ -21,6 +49,7 @@ changes = [
   "Statistika «Küsi»: joonis ja selle tabel on laial ekraanil kõrvuti, aastate joonis on madalam ja vastuse tekst suurem.",
   "Teemad, Statistika ja Monitooring: alammenüü riba on sama lai kui lehe sisu ega ulatu enam sellest üle.",
   "AI abiline «Mis eelnõus muutus» töötab: teema «AI» vahekaardil on valitud eelnõu viimase kahe teksti muudatused koos selgitusega.",
+  "Arhiivikirja leht on uue kujuga, nagu teema leht: vasakul kirja sisu, seotud ja soovitatud teemad, paremal kirja andmed koos nuppudega «Ava kiri» ja allalaadimine. Teemaga sidumine on ühel real ja soovitatud teema juures on lühike «Seo» nupp. Faili kontrollkoodi ja selgitavaid lisaridu lehel enam ei ole.",
 ]
 
 # r134 (15.12.2026): #904 AI abilised igal ööl (KO «Lets build the nightly»; ADR 0255 muudatus), #907 «Küsi andmetelt» (ADR 0260), #908 Teavitused kiiremaks.

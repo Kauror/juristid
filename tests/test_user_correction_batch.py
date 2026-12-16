@@ -9,7 +9,8 @@ fixtures that make them true and each section says which finding it holds:
 4. `Minu asjad` bands a period by when it is due, prints it in words, and each
    figure counts its own section (UQ-09);
 5. a document can be re-versioned, reclassified and removed (UQ-12);
-6. `Võta tagasi` is on the opinion's own row, behind a confirmation (UQ-11);
+6. × (Kustuta) is on the opinion's own row, behind a confirmation (UQ-11;
+   «Võta tagasi» until 2026-12-16);
 7. `Kustuta` is offered only where the deletion plan has no blocker (UQ-13);
 
 and, across them, the rule that a date is valid input whether it is past, today
@@ -709,7 +710,7 @@ def test_a_sent_opinions_letter_cannot_be_removed_until_it_is_withdrawn(
     )
     document = submission.final_version.document
 
-    with pytest.raises(DomainError, match=r"võta arvamus\s+kõigepealt tagasi"):
+    with pytest.raises(DomainError, match=r"kustuta\s+arvamus\s+kõigepealt"):
         remove_document(document=document, actor=specialist)
     with pytest.raises(DomainError, match="saadetud Koja arvamuse tõend"):
         add_version_on_open_matter(
@@ -813,7 +814,7 @@ def test_the_page_offers_the_three_corrections_and_explains_a_refusal(
     body = signed_in.get(
         reverse("documents:document_detail", kwargs={"pk": letter.pk})
     ).content.decode()
-    assert "võta arvamus" in body and "Võta tagasi" in body
+    assert "kustuta \narvamus" in body or "kustuta arvamus" in body
     assert reverse("documents:remove", kwargs={"pk": letter.pk}) not in body
     assert reverse("documents:add_version", kwargs={"pk": letter.pk}) not in body
 
@@ -831,11 +832,11 @@ def test_a_reader_is_offered_no_correction(client, reader, plain_document):
 
 
 # ---------------------------------------------------------------------------
-# 6 — Võta tagasi on the opinion
+# 6 — × (Kustuta) on the opinion, since 2026-12-16 in place of Võta tagasi
 # ---------------------------------------------------------------------------
 
 
-def test_the_opinion_row_offers_withdrawal_behind_a_confirmation(
+def test_the_opinion_row_offers_deletion_behind_a_confirmation(
     signed_in, specialist, organisation, capture_evidence
 ):
     matter = factories.MatterFactory(owner=specialist)
@@ -845,27 +846,46 @@ def test_the_opinion_row_offers_withdrawal_behind_a_confirmation(
     row = body[body.index(f'id="koja-arvamus-{submission.pk}-sisu"') :]
     row = row[: row.index("</article>")] if "</article>" in row else row
 
-    assert f'id="arvamus-{submission.pk}-tagasi"' in row
-    assert "Võta tagasi" in row
-    assert "Kinnita tagasivõtmine" in row
-    assert "midagi ei kustutata" in row
-    assert f'action="{reverse("submissions:withdraw", kwargs={"pk": submission.pk})}"' in row
+    assert f'id="arvamus-{submission.pk}-kustuta"' in row
+    assert "Võta tagasi" not in row
+    assert "Kustuta see arvamus?" in row
+    assert "<textarea" not in row[row.index(f'id="arvamus-{submission.pk}-kustuta"') :]
+    action = reverse("submissions:void_registration", kwargs={"pk": submission.pk})
+    assert f'action="{action}"' in row
+    assert reverse("submissions:withdraw", kwargs={"pk": submission.pk}) not in row
     assert 'name="tagasi" value="teema"' in row
 
 
-def test_both_ways_in_post_to_the_one_withdrawal(
+def test_both_ways_in_post_to_the_one_deletion(
     signed_in, specialist, organisation, capture_evidence
 ):
     matter = factories.MatterFactory(owner=specialist)
     submission = _sent_opinion(matter, specialist, organisation, capture_evidence)
-    action = f'action="{reverse("submissions:withdraw", kwargs={"pk": submission.pk})}"'
+    action = f'action="{reverse("submissions:void_registration", kwargs={"pk": submission.pk})}"'
 
     documents = signed_in.get(
         reverse("matters:matter_documents", kwargs={"pk": matter.pk})
     ).content.decode()
     assert action in documents
-    assert "Kinnita tagasivõtmine" in documents
+    assert "Kustuta see arvamus?" in documents
     assert action in _matter_page(signed_in, matter)
+
+
+def test_deleting_without_a_reason_leaves_every_count(
+    signed_in, specialist, organisation, capture_evidence
+):
+    matter = factories.MatterFactory(owner=specialist)
+    submission = _sent_opinion(matter, specialist, organisation, capture_evidence)
+
+    response = signed_in.post(
+        reverse("submissions:void_registration", kwargs={"pk": submission.pk}),
+        {"tagasi": "teema"},
+    )
+
+    assert response.status_code == 302
+    submission.refresh_from_db()
+    assert submission.status == SubmissionStatus.REGISTERED_IN_ERROR
+    assert not Submission.objects.historically_sent().filter(pk=submission.pk).exists()
 
 
 def test_withdrawing_from_the_teema_page_uses_the_withdrawal_service(

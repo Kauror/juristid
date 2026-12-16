@@ -34,63 +34,19 @@
     </span>
   </div>
 
-  <section class="card" aria-labelledby="kirja-andmed">
-    <h2 class="sectionlabel" id="kirja-andmed">Kirja andmed</h2>
-    {% comment %}
-      The letter's own facts first, as rows rather than a grey line under the
-      title: date, recipient and the Postipoiss number are what a lawyer looks
-      for, and the hash is for whoever audits the bytes (KO 9.12).
-    {% endcomment %}
-    <ul class="factlist">
-      <li class="factrow">
-        <span class="factrow__date">Kuupäev</span>
-        <span class="factrow__body">
-          {% if row.document_date %}<time datetime="{{ row.document_date|date:'Y-m-d' }}">{{ row.document_date|date:"d.m.Y" }}</time>{% else %}<span class="factrow__date--undated">teadmata</span>{% endif %}
-        </span>
-      </li>
-      <li class="factrow">
-        <span class="factrow__date">Saaja</span>
-        <span class="factrow__body">{% if row.recipient %}{{ row.recipient }}{% else %}<span class="factrow__date--undated">teadmata</span>{% endif %}</span>
-      </li>
-      {% for record in letter_records %}
-        <li class="factrow">
-          <span class="factrow__date">Postipoisi kirja ID</span>
-          <span class="factrow__body">
-            <strong>{{ record.letter.kirja_id }}</strong>
-            {% if record.letter.registered_on %}<span class="linklist__meta">registreeritud {{ record.letter.registered_on|date:"d.m.Y" }}</span>{% endif %}
-            {% if record.letter.department %}<span class="linklist__meta">{{ record.letter.department }}</span>{% endif %}
-          </span>
-        </li>
-        {% if record.pairing %}
-          <li class="factrow">
-            <span class="factrow__date">Postipoisi sidumine</span>
-            <span class="factrow__body">
-              <span class="badge">{{ record.pairing.get_state_display }}</span>
-              {% if record.paired.visible %}
-                <a href="{% url 'matters:matter_detail' pk=record.paired.matter.pk %}">{{ record.paired.matter.title|truncatechars:90 }}</a>
-              {% elif record.pairing.matter_id %}
-                <span class="linklist__meta">teemaga, mida selles kasutajavaates ei kuvata</span>
-              {% endif %}
-            </span>
-          </li>
-        {% endif %}
-      {% endfor %}
-      <li class="factrow">
-        <span class="factrow__date">Fail</span>
-        <span class="factrow__body">
-          <span>{{ binary.size_bytes|filesizeformat }}</span>
-          <span class="linklist__meta">SHA-256 {{ binary.sha256|slice:":16" }}…</span>
-        </span>
-      </li>
-    </ul>
-    <div class="countrow">
-      <a class="button button--primary" href="{% url 'legacy_import:opinion_archive_file' pk=binary.pk %}">Ava kiri</a>
-      <a class="button" href="{% url 'legacy_import:opinion_archive_file' pk=binary.pk %}?laadi=alla">Laadi alla</a>
-    </div>
-  </section>
+  {% comment %}
+    The Teema page's shape (UI cleanup item 14, KO 16.12): what the letter says
+    and what it is tied to in the main column, the letter's own facts in a rail
+    on the right. The rail is last in the DOM, so on a narrow screen it drops
+    under the content without changing the reading order. The date is in the
+    head and is not repeated in the facts; the SHA-256 is for whoever audits
+    the bytes, and the download's file name still carries it.
+  {% endcomment %}
+  <div class="archletter">
+  <div class="archletter__main">
 
-  <section class="card" aria-labelledby="kirja-sisu">
-    <h2 class="sectionlabel" id="kirja-sisu">Sisu</h2>
+  <section class="archletter__section" aria-labelledby="kirja-sisu">
+    <h2 class="sectionlabel archletter__label" id="kirja-sisu">Sisu</h2>
     {% if letter_body %}
       <p class="archiveletter__excerpt">{{ letter_excerpt }}</p>
       {% if letter_body_is_long %}
@@ -99,20 +55,171 @@
           <div class="archiveletter__text">{{ letter_body|linebreaksbr }}</div>
         </details>
       {% endif %}
-      <p class="cardnote">
-        {% if text and text.has_body %}Tekst arhiivi tekstituvastusest.{% else %}Tekst Postipoisist, loetud kirja failist paketi koostamisel.{% endif %}
-      </p>
     {% else %}
-      <p class="cardnote">
+      <p class="archletter__empty">
         Selle kirja teksti ei ole Juristidesse loetud. Sisu näed, kui avad kirja.
         {% if text %}Tekstituvastus: {{ text.get_state_display }}{% if text.note %} · {{ text.note }}{% endif %}.{% endif %}
       </p>
     {% endif %}
   </section>
 
+  <section class="archletter__section" aria-labelledby="seotud-teemad">
+    <h2 class="sectionlabel archletter__label" id="seotud-teemad">Seotud teemad</h2>
+    {% if link_rows %}
+      <ul class="archletter__list">
+        {% for link_row in link_rows %}
+          <li class="archletter__row">
+            {% if link_row.view.visible %}
+              <a class="archletter__topic" href="{% url 'matters:matter_detail' pk=link_row.link.matter_id %}">
+                {{ link_row.view.matter.title|truncatechars:90 }}
+              </a>
+            {% else %}
+              {% comment %}
+                Neutral on purpose, and neither an error nor an apology. The
+                archive-side facts — that a relationship exists, and on what
+                basis it was recorded — say nothing about the register entry;
+                its title, reference, owner and stage do, so none of them are
+                here and there is no link to follow.
+              {% endcomment %}
+              <span class="archletter__meta">
+                Seos on olemas teemaga, mida selles kasutajavaates ei kuvata.
+              </span>
+            {% endif %}
+            <span class="badge">{{ link_row.link.get_basis_display }}</span>
+            {% if link_row.link.linked_by %}<span class="archletter__meta">{{ link_row.link.linked_by.display_name }}</span>{% endif %}
+            {% if link_row.link.linked_at %}<span class="archletter__meta">{{ link_row.link.linked_at|date:"d.m.Y" }}</span>{% endif %}
+            {% if link_row.may_withdraw %}
+              <form class="archletter__action" method="post"
+                    action="{% url 'legacy_import:opinion_archive_link' pk=binary.pk %}">
+                {% csrf_token %}
+                {% comment %}
+                  The id rather than the reference: an archive Matter may have
+                  no reference, and its link must still be removable.
+                {% endcomment %}
+                <input type="hidden" name="teema" value="{{ link_row.link.matter_id }}">
+                <button type="submit" class="button button--quiet button--tiny" name="action" value="unlink">Eemalda</button>
+              </form>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+      {% if hidden_link_count %}
+        <p class="archletter__empty">
+          {{ hidden_link_count }} seost ei kuvata, sest teema ei ole selles kasutajavaates loetav.
+        </p>
+      {% endif %}
+    {% else %}
+      <p class="archletter__empty">Ükski teema ei ole selle kirjaga seotud.</p>
+    {% endif %}
+
+    {% if can_manage_links %}
+      {% comment %}
+        Offered only to somebody who may record the judgement. Under the shared
+        gate that is the department head and not the administrator: filing a
+        letter onto a teema is a claim about what the Chamber's correspondence
+        concerns, and technical administration is not business authorship
+        (app/legacy_import/opinion_access.py). One row: the reference, the
+        note, the button. The labels stay for a screen reader and are hidden
+        from sight, because the placeholders already say the same words.
+      {% endcomment %}
+      <form class="archletter__linkform" method="post" action="{% url 'legacy_import:opinion_archive_link' pk=binary.pk %}">
+        {% csrf_token %}
+        <label class="archletter__field archletter__field--ref">
+          <span class="visually-hidden">Teema viide</span>
+          <input class="field__input" type="text" name="viide" placeholder="aaaa_nr" maxlength="20" required>
+        </label>
+        <label class="archletter__field archletter__field--note">
+          <span class="visually-hidden">Märkus</span>
+          <input class="field__input" type="text" name="markus" maxlength="2000" placeholder="Märkus">
+        </label>
+        <button type="submit" class="button" name="action" value="link">Seo teemaga</button>
+      </form>
+    {% endif %}
+  </section>
+
+  <section class="archletter__section" aria-labelledby="soovitatud-teemad">
+    <h2 class="sectionlabel archletter__label" id="soovitatud-teemad">Soovitatud teemad</h2>
+    {% comment %}
+      Suggestions, not links. The Postipoiss proposal comes first, then the
+      same engine `Uus teema` asks, fed the letter's title and text. Nothing
+      here is filed until somebody presses the button, and a Teema the reader
+      may not open is never in the list (app/related_materials/engine.py).
+    {% endcomment %}
+    {% if suggestion_rows %}
+      <ul class="archletter__list">
+        {% for suggestion in suggestion_rows %}
+          <li class="archletter__row">
+            <a class="archletter__topic" href="{% url 'matters:matter_detail' pk=suggestion.view.matter.pk %}">
+              {% if suggestion.view.matter.display_reference %}{{ suggestion.view.matter.display_reference }} · {% endif %}{{ suggestion.view.matter.title|truncatechars:90 }}
+            </a>
+            {% if suggestion.reasons %}<span class="archletter__meta">{{ suggestion.reasons|join:" · " }}</span>{% endif %}
+            {% if suggestion.may_link %}
+              <form class="archletter__action" method="post"
+                    action="{% url 'legacy_import:opinion_archive_link' pk=binary.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="teema" value="{{ suggestion.view.matter.pk }}">
+                <input type="hidden" name="markus" value="Soovitatud teemast üle vaadatud.">
+                <button type="submit" class="button button--tiny archletter__seo" name="action" value="link" aria-label="Seo teemaga: {{ suggestion.view.matter.title|truncatechars:90 }}">Seo</button>
+              </form>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="archletter__empty">Sarnast teemat ei leitud.</p>
+    {% endif %}
+  </section>
+
+  {% if candidate_rows %}
+    <section class="archletter__section" aria-labelledby="vordluse-ettepanekud">
+      <h2 class="sectionlabel archletter__label" id="vordluse-ettepanekud">Võrdluse ettepanekud</h2>
+      {% comment %}
+        Proposals, not decisions. Accepting one here files the letter and
+        nothing else: the candidate keeps its own state, and confirming that
+        Koda actually sent the letter stays in /haldus/arvamuste-ulevaatus/,
+        where it belongs to a different surface and a different role.
+      {% endcomment %}
+      <ul class="archletter__list">
+        {% for candidate_row in candidate_rows %}
+          <li class="archletter__row">
+            <span class="reviewstate reviewstate--{{ candidate_row.candidate.state|lower }}">{{ candidate_row.candidate.get_state_display }}</span>
+            <span class="badge">{{ candidate_row.candidate.get_match_class_display }}</span>
+            {% if candidate_row.view.visible %}
+              <a class="archletter__topic" href="{% url 'matters:matter_detail' pk=candidate_row.candidate.matter_id %}">
+                {{ candidate_row.view.matter.title|truncatechars:80 }}
+              </a>
+            {% elif candidate_row.candidate.matter_id %}
+              <span class="archletter__meta">
+                Ettepanek osutab teemale, mida selles kasutajavaates ei kuvata.
+              </span>
+            {% else %}
+              <span class="archletter__meta">Teemat ei ole pakutud</span>
+            {% endif %}
+            {% if candidate_row.candidate.explanation %}<span class="archletter__meta">{{ candidate_row.candidate.explanation|truncatechars:120 }}</span>{% endif %}
+            {% if candidate_row.may_link %}
+              <form class="archletter__action" method="post"
+                    action="{% url 'legacy_import:opinion_archive_link' pk=binary.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="teema" value="{{ candidate_row.candidate.matter_id }}">
+                <input type="hidden" name="markus" value="Võrdluse ettepanekust üle vaadatud.">
+                <button type="submit" class="button button--tiny archletter__seo" name="action" value="link" aria-label="Seo teemaga: {{ candidate_row.view.matter.title|truncatechars:80 }}">Seo</button>
+              </form>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+      {% if hidden_candidate_count %}
+        <p class="archletter__empty">
+          {{ hidden_candidate_count }} ettepaneku teemat ei kuvata, sest see ei ole selles
+          kasutajavaates loetav.
+        </p>
+      {% endif %}
+    </section>
+  {% endif %}
+
   {% if occurrences %}
-  <section class="card">
-    <h2 class="sectionlabel">Esinemised arhiivis</h2>
+  <section class="archletter__section" aria-labelledby="esinemised">
+    <h2 class="sectionlabel archletter__label" id="esinemised">Esinemised arhiivis</h2>
     {% comment %}
       Plural on purpose. Identical bytes at several paths are one letter, and
       the paths are provenance: which folder, which batch, what the file was
@@ -146,201 +253,77 @@
   </section>
   {% endif %}
 
-  <section class="card">
-    <h2 class="sectionlabel">Seotud teemad</h2>
-    {% if link_rows %}
-      <ul class="linklist">
-        {% for link_row in link_rows %}
-          <li class="linklist__item">
-            {% if link_row.view.visible %}
-              <a href="{% url 'matters:matter_detail' pk=link_row.link.matter_id %}">
-                {{ link_row.view.matter.title|truncatechars:90 }}
-              </a>
-            {% else %}
-              {% comment %}
-                Neutral on purpose, and neither an error nor an apology. The
-                archive-side facts — that a relationship exists, and on what
-                basis it was recorded — say nothing about the register entry;
-                its title, reference, owner and stage do, so none of them are
-                here and there is no link to follow.
-              {% endcomment %}
-              <span class="linklist__meta">
-                Seos on olemas teemaga, mida selles kasutajavaates ei kuvata.
-              </span>
-            {% endif %}
-            <span class="badge">{{ link_row.link.get_basis_display }}</span>
-            {% if link_row.link.linked_by %}<span class="linklist__meta">{{ link_row.link.linked_by.display_name }}</span>{% endif %}
-            {% if link_row.link.linked_at %}<span class="linklist__meta">{{ link_row.link.linked_at|date:"d.m.Y" }}</span>{% endif %}
-            {% if link_row.may_withdraw %}
-              <form class="linklist__action" method="post"
-                    action="{% url 'legacy_import:opinion_archive_link' pk=binary.pk %}">
-                {% csrf_token %}
-                {% comment %}
-                  The id rather than the reference: an archive Matter may have
-                  no reference, and its link must still be removable.
-                {% endcomment %}
-                <input type="hidden" name="teema" value="{{ link_row.link.matter_id }}">
-                <button type="submit" class="button button--quiet" name="action" value="unlink">Eemalda</button>
-              </form>
-            {% endif %}
-          </li>
-        {% endfor %}
-      </ul>
-      {% if hidden_link_count %}
-        <p class="cardnote">
-          {{ hidden_link_count }} seost ei kuvata, sest teema ei ole selles kasutajavaates loetav.
-        </p>
-      {% endif %}
-    {% else %}
-      <p class="empty">Ükski teema ei ole selle kirjaga seotud.</p>
-    {% endif %}
-
-    {% if can_manage_links %}
-      {% comment %}
-        Offered only to somebody who may record the judgement. Under the shared
-        gate that is the department head and not the administrator: filing a
-        letter onto a teema is a claim about what the Chamber's correspondence
-        concerns, and technical administration is not business authorship
-        (app/legacy_import/opinion_access.py).
-      {% endcomment %}
-      <form class="form" method="post" action="{% url 'legacy_import:opinion_archive_link' pk=binary.pk %}">
-        {% csrf_token %}
-        <div class="formgrid">
-          <label class="field">
-            <span class="field__label">Teema viide</span>
-            <input class="field__input" type="text" name="viide" placeholder="aaaa_nr" maxlength="20" required>
-            <span class="field__help">
-              Ainult olemasolev teema, mille sa ise avada saad. Uut teemat siit ei teki.
-            </span>
-          </label>
-          <label class="field field--wide">
-            <span class="field__label">Märkus</span>
-            <input class="field__input" type="text" name="markus" maxlength="2000"
-                   placeholder="Miks see kiri sellesse teemasse kuulub">
-          </label>
-        </div>
-        <div class="form__actions">
-          <button type="submit" class="button" name="action" value="link">Seo teemaga</button>
-          <span class="form__hint">
-            Seos ütleb, et see tõend puudutab teemat. See ei loo arvamust ega väida, et Koda selle välja saatis.
-          </span>
-        </div>
-      </form>
-    {% else %}
-      <p class="cardnote">
-        Seos ütleb, et see tõend puudutab teemat. See ei loo arvamust ega väida, et Koda selle
-        välja saatis. Selles kasutajavaates saab arhiivi lugeda, kuid seoseid mitte muuta.
-      </p>
-    {% endif %}
-  </section>
-
-  <section class="card" aria-labelledby="soovitatud-teemad">
-    <h2 class="sectionlabel" id="soovitatud-teemad">Soovitatud teemad</h2>
-    {% comment %}
-      Suggestions, not links. The Postipoiss proposal comes first, then the
-      same engine `Uus teema` asks, fed the letter's title and text. Nothing
-      here is filed until somebody presses the button, and a Teema the reader
-      may not open is never in the list (app/related_materials/engine.py).
-    {% endcomment %}
-    {% if suggestion_rows %}
-      <ul class="linklist">
-        {% for suggestion in suggestion_rows %}
-          <li class="linklist__item">
-            <a href="{% url 'matters:matter_detail' pk=suggestion.view.matter.pk %}">
-              {% if suggestion.view.matter.display_reference %}{{ suggestion.view.matter.display_reference }} · {% endif %}{{ suggestion.view.matter.title|truncatechars:90 }}
-            </a>
-            {% for reason in suggestion.reasons %}<span class="linklist__meta">{{ reason }}</span>{% endfor %}
-            {% if suggestion.may_link %}
-              <form class="linklist__action" method="post"
-                    action="{% url 'legacy_import:opinion_archive_link' pk=binary.pk %}">
-                {% csrf_token %}
-                <input type="hidden" name="teema" value="{{ suggestion.view.matter.pk }}">
-                <input type="hidden" name="markus" value="Soovitatud teemast üle vaadatud.">
-                <button type="submit" class="button button--quiet" name="action" value="link">Seo selle teemaga</button>
-              </form>
-            {% endif %}
-          </li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p class="empty">Sarnast teemat ei leitud.</p>
-    {% endif %}
-  </section>
-
-  {% if candidate_rows %}
-    <section class="card">
-      <h2 class="sectionlabel">Võrdluse ettepanekud</h2>
-      {% comment %}
-        Proposals, not decisions. Accepting one here files the letter and
-        nothing else: the candidate keeps its own state, and confirming that
-        Koda actually sent the letter stays in /haldus/arvamuste-ulevaatus/,
-        where it belongs to a different surface and a different role.
-      {% endcomment %}
-      <ul class="linklist">
-        {% for candidate_row in candidate_rows %}
-          <li class="linklist__item">
-            <span class="reviewstate reviewstate--{{ candidate_row.candidate.state|lower }}">{{ candidate_row.candidate.get_state_display }}</span>
-            <span class="badge">{{ candidate_row.candidate.get_match_class_display }}</span>
-            {% if candidate_row.view.visible %}
-              <a href="{% url 'matters:matter_detail' pk=candidate_row.candidate.matter_id %}">
-                {{ candidate_row.view.matter.title|truncatechars:80 }}
-              </a>
-            {% elif candidate_row.candidate.matter_id %}
-              <span class="linklist__meta">
-                Ettepanek osutab teemale, mida selles kasutajavaates ei kuvata.
-              </span>
-            {% else %}
-              <span class="linklist__meta">Teemat ei ole pakutud</span>
-            {% endif %}
-            {% if candidate_row.candidate.explanation %}<span class="linklist__meta">{{ candidate_row.candidate.explanation|truncatechars:120 }}</span>{% endif %}
-            {% if candidate_row.may_link %}
-              <form class="linklist__action" method="post"
-                    action="{% url 'legacy_import:opinion_archive_link' pk=binary.pk %}">
-                {% csrf_token %}
-                <input type="hidden" name="teema" value="{{ candidate_row.candidate.matter_id }}">
-                <input type="hidden" name="markus" value="Võrdluse ettepanekust üle vaadatud.">
-                <button type="submit" class="button button--quiet" name="action" value="link">Seo selle teemaga</button>
-              </form>
-            {% endif %}
-          </li>
-        {% endfor %}
-      </ul>
-      {% if hidden_candidate_count %}
-        <p class="cardnote">
-          {{ hidden_candidate_count }} ettepaneku teemat ei kuvata, sest see ei ole selles
-          kasutajavaates loetav.
-        </p>
-      {% endif %}
-    </section>
-  {% endif %}
-
   {% if superseded %}
-    <section class="card">
-      <h2 class="sectionlabel">Asendatud ettepanekud</h2>
-      <p class="cardnote">
+    <section class="archletter__section" aria-labelledby="asendatud">
+      <h2 class="sectionlabel archletter__label" id="asendatud">Asendatud ettepanekud</h2>
+      <p class="archletter__empty">
         Need ettepanekud jäid alles, kuid hilisem võrdlusjooks liigitas sama kirje ümber.
         Ükski neist ei loonud arvamust.
       </p>
-      <ul class="linklist">
+      <ul class="archletter__list">
         {% for candidate in superseded %}
-          <li class="linklist__item">
+          <li class="archletter__row">
             <span class="reviewstate reviewstate--superseded">{{ candidate.get_state_display }}</span>
             <span class="badge">{{ candidate.get_match_class_display }}</span>
             {% if candidate.superseded_by %}
-              <span class="linklist__meta">
+              <span class="archletter__meta">
                 asendas: {{ candidate.superseded_by.get_match_class_display }}
               </span>
             {% endif %}
             {% if candidate.supersession_reason %}
-              <span class="linklist__meta">{{ candidate.supersession_reason|truncatechars:140 }}</span>
+              <span class="archletter__meta">{{ candidate.supersession_reason|truncatechars:140 }}</span>
             {% endif %}
             {% if candidate.superseded_at %}
-              <span class="linklist__meta">{{ candidate.superseded_at|date:"d.m.Y" }}</span>
+              <span class="archletter__meta">{{ candidate.superseded_at|date:"d.m.Y" }}</span>
             {% endif %}
           </li>
         {% endfor %}
       </ul>
     </section>
   {% endif %}
+  </div>
+
+  <aside class="archletter__rail" aria-labelledby="kirja-andmed">
+    <div class="railcard archletter__facts">
+      <h2 class="railcard__label" id="kirja-andmed">Kirja andmed</h2>
+      <dl class="archletter__dl">
+        <div class="archletter__fact">
+          <dt>Saaja</dt>
+          <dd>{% if row.recipient %}{{ row.recipient }}{% else %}<span class="archletter__meta">teadmata</span>{% endif %}</dd>
+        </div>
+        {% for record in letter_records %}
+          <div class="archletter__fact">
+            <dt>Postipoisi kiri</dt>
+            <dd>
+              {{ record.letter.kirja_id }}{% if record.letter.registered_on %} <span class="archletter__meta">· {{ record.letter.registered_on|date:"d.m.Y" }}</span>{% endif %}
+              {% if record.letter.department %}<span class="archletter__sub">{{ record.letter.department }}</span>{% endif %}
+            </dd>
+          </div>
+          {% if record.pairing %}
+            <div class="archletter__fact">
+              <dt>Postipoisi sidumine</dt>
+              <dd>
+                <span class="badge">{{ record.pairing.get_state_display }}</span>
+                {% if record.paired.visible %}
+                  <a class="archletter__sub" href="{% url 'matters:matter_detail' pk=record.paired.matter.pk %}">{{ record.paired.matter.title|truncatechars:90 }}</a>
+                {% elif record.pairing.matter_id %}
+                  <span class="archletter__sub archletter__meta">teemaga, mida selles kasutajavaates ei kuvata</span>
+                {% endif %}
+              </dd>
+            </div>
+          {% endif %}
+        {% endfor %}
+        <div class="archletter__fact">
+          <dt>Fail</dt>
+          <dd>{{ binary.size_bytes|filesizeformat }}</dd>
+        </div>
+      </dl>
+      <div class="archletter__open">
+        <a class="button button--primary" href="{% url 'legacy_import:opinion_archive_file' pk=binary.pk %}">Ava kiri</a>
+        <a class="archletter__download" href="{% url 'legacy_import:opinion_archive_file' pk=binary.pk %}?laadi=alla" title="Laadi alla" aria-label="Laadi alla"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+      </div>
+    </div>
+  </aside>
+  </div>
 </div>
 {% endblock %}

@@ -80,17 +80,16 @@ def test_the_route_refuses_an_empty_reason_and_says_why(signed_in, specialist, o
     assert WITHDRAWAL_NEEDS_A_REASON in response.content.decode()
 
 
-def test_the_confirmation_asks_for_the_reason(signed_in, specialist, organisation):
+def test_the_row_offers_no_withdrawal_any_more(signed_in, specialist, organisation):
+    """«Võta tagasi» left the opinion's row on 2026-12-16 (owner: «just delete»);
+    the service still needs a reason for anyone who calls it."""
     matter, sent = _sent_opinion(specialist, organisation)
 
-    page = signed_in.get(reverse("matters:matter_detail", kwargs={"pk": matter.pk})).content
-    body = page.decode()
-    field = f'id="arvamus-{sent.pk}-tagasi-pohjus"'
-    assert field in body
-    tag = body[body.index("<textarea", body.index(field) - 200) : body.index(field) + 200]
-    assert 'name="reason"' in tag
-    assert "required" in tag
-    assert f'for="arvamus-{sent.pk}-tagasi-pohjus">Põhjus</label>' in body
+    body = signed_in.get(
+        reverse("matters:matter_detail", kwargs={"pk": matter.pk})
+    ).content.decode()
+    assert f'id="arvamus-{sent.pk}-tagasi-pohjus"' not in body
+    assert reverse("submissions:withdraw", kwargs={"pk": sent.pk}) not in body
 
 
 def test_a_sent_opinion_on_a_closed_teema_is_withdrawn_and_nothing_else_moves(

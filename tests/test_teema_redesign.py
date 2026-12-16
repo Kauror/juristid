@@ -1207,11 +1207,11 @@ def test_extraction_state_still_reaches_the_readers_who_need_it(signed_in, speci
     assert STATE_LABELS[ExtractionState.NOT_APPLICABLE] == "Teksti eraldamine ei kohaldu"
 
 
-def test_the_title_is_the_one_way_to_the_document_page(signed_in, specialist):
+def test_the_title_is_the_one_way_to_the_file(signed_in, specialist):
     """No «Vaata sisu» beside it, extracted or not (Dokumendid round, 2026-10-26).
 
-    It led to the same page as the title, so a file with text showed one
-    destination twice. The title still leads there, and no state chip returns.
+    Since 2026-12-16 the title opens the file itself, and the document page is
+    «Dokumendi leht» in the row's ⋯ menu. No state chip returns.
     """
     matter = factories.MatterFactory(owner=specialist)
     version = _evidence(matter, specialist)
@@ -1228,8 +1228,12 @@ def test_the_title_is_the_one_way_to_the_document_page(signed_in, specialist):
     assert "Vaata sisu" not in table
     title = table[table.index('class="table__title"') :]
     title = title[: title.index("</td>")]
-    assert reverse("documents:document_detail", kwargs={"pk": version.document.pk}) in title
-    assert title.count("<a ") == 1
+    assert reverse("documents:open", kwargs={"pk": version.pk}) in title or (
+        reverse("documents:download", kwargs={"pk": version.pk}) in title
+    )
+    # The title and its ⓘ (the document page).
+    assert title.count("<a ") == 2
+    assert 'class="doctable__info"' in title
     # And still no chip beside it.
     assert "statechip" not in table
 

@@ -52,7 +52,6 @@ from app.reporting.opinions import (
 from app.submissions.enums import SentAtPrecision, SubmissionKind, SubmissionStatus
 from app.submissions.models import Submission
 from app.submissions.services import (
-    VOID_NEEDS_A_REASON,
     VOID_ONLY_A_RECORDED_SEND,
     attach_final_evidence,
     create_submission,
@@ -431,13 +430,13 @@ def test_a_withdrawal_is_not_a_correction(specialist):
     assert _facts(specialist, matter) == []
 
 
-def test_a_correction_needs_a_reason_and_a_recorded_send(specialist):
+def test_a_correction_needs_a_recorded_send_and_no_reason(specialist):
+    """The reason is optional since 2026-12-16: the row's × asks only «Kustuta
+    see arvamus?» (docs/adr/0120 amendment)."""
     matter = factories.MatterFactory(owner=specialist, reference_year=2026)
     opinion = _send(matter, specialist, on=_day(-1))
 
-    with refused(VOID_NEEDS_A_REASON):
-        void_mistaken_registration(submission=opinion, actor=specialist, reason="  ")
-    void_mistaken_registration(submission=opinion, actor=specialist, reason="Ei saadetud.")
+    void_mistaken_registration(submission=opinion, actor=specialist, reason="  ")
     with refused(VOID_ONLY_A_RECORDED_SEND):
         void_mistaken_registration(submission=opinion, actor=specialist, reason="Uuesti.")
 

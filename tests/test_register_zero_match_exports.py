@@ -1,4 +1,4 @@
-"""«Vali veerud» and «Laadi Excel» above a register answer of zero rows (review of PR #585, P3).
+"""«Vali veerud» and «Laadi Excel» with a register answer of zero rows (review of PR #585, P3).
 
 The chooser and the three downloads used to be drawn only above rows, so a
 filter that matched nothing took away the two downloads that ignore the table's
@@ -28,11 +28,8 @@ TABLE = reverse("matters:export_table")
 FULL = reverse("matters:export_full")
 LEGACY = reverse("reporting:export_legacy_xlsx")
 
-LINKS = (
-    "Laadi Excel tabelis kuvatud infoga",
-    "Laadi Excel kõikide andmetega",
-    "Laadi Excel vana Exceli formaadis",
-)
+#: The short names since UI cleanup item 16 (KO 16.12.2026).
+LINKS = ("Tabelis kuvatud", "Kõik andmed", "Vana formaat")
 
 
 def _book(response):
@@ -47,7 +44,9 @@ def _rows(sheet):
 
 
 def _assert_controls(body: str) -> None:
-    assert 'class="columnbar"' in body
+    # With no rows there is no table head; the ⤓ and 🔧 sit under the count.
+    assert 'class="registertools"' in body
+    assert 'aria-label="Laadi Excel"' in body
     assert "Vali veerud" in body
     assert 'name="veerud"' in body
     for label in LINKS:
@@ -113,15 +112,13 @@ def test_filters_and_columns_survive_in_the_links_and_the_chooser(signed_in, spe
     assert carried.get("veerud") == "viide"
     # The chooser re-submits every filter and only the columns it shows.
     chooser = body[
-        body.index('class="columnchooser__body"') : body.index(
-            "</form>", body.index('class="columnchooser__body"')
-        )
+        body.index("columnchooser__body") : body.index("</form>", body.index("columnchooser__body"))
     ]
     assert f'<input type="hidden" name="hetkeseis" value="{stage.key}">' in chooser
     assert f'<input type="hidden" name="vastutaja" value="{specialist.pk}">' in chooser
     assert '<input type="hidden" name="veerud"' not in chooser
     assert re.search(r'name="veerud" value="viide"[^>]*checked', chooser)
-    assert "Vali veerud · muudetud" in body
+    assert 'aria-label="Vali veerud (muudetud)"' in body
     reset = QueryDict(html.unescape(response.context["columns_reset_query"]))
     assert reset.get("hetkeseis") == stage.key and "veerud" not in reset
 

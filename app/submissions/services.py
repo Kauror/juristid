@@ -712,7 +712,6 @@ def withdraw_submission(
     return submission
 
 
-VOID_NEEDS_A_REASON = "Kirjuta, miks see arvamus registreeriti ekslikult."
 VOID_ONLY_A_RECORDED_SEND = "Ekslikuks saab märkida ainult saadetuks registreeritud arvamuse."
 
 
@@ -733,7 +732,9 @@ def void_mistaken_registration(
 
     **What stays:** the `SUBMISSION_SENT` row, the file and its evidence, and
     the new `SUBMISSION_REGISTRATION_VOIDED` row with the actor, the time and
-    the required reason, read back as its own line in `Teema käik`. A request
+    the reason when one was given, read back as its own line in `Teema käik`.
+    The reason is optional since the owner's UI review of 2026-12-16: the
+    row's × asks only «Kustuta see arvamus?». A request
     the opinion answered reads «vajab ülevaatamist» afterwards, as after a
     withdrawal (`response_deadlines.ended_deadlines`).
 
@@ -748,8 +749,6 @@ def void_mistaken_registration(
     a mistaken correction is re-registered, which is a send of its own.
     """
     reason = (reason or "").strip()
-    if not reason:
-        raise DomainError(VOID_NEEDS_A_REASON)
     matter = lock_matter_for_evidence_integrity(submission.matter_id)
     submission = lock_submission_for_evidence_integrity(submission.pk)
     if submission.status not in {SubmissionStatus.SENT, SubmissionStatus.WITHDRAWN}:

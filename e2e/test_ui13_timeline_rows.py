@@ -142,46 +142,30 @@ def test_the_first_paragraph_replaces_the_preview_in_place(page, width):
     expect(preview).to_be_visible()
 
 
-def test_a_note_that_fits_its_preview_reads_once_open(page):
+def test_a_note_that_fits_its_preview_is_a_plain_line(page):
+    """Nothing more to show, so nothing to open (owner, 2026-12-16)."""
     _open(page, 1440)
     row = _row(page, "onenote-note:b")
-    row.locator("summary").click()
+    expect(row.locator("details")).to_have_count(0)
     expect(row.get_by_text(SHORT, exact=True)).to_have_count(1)
-    expect(row.locator(".uxtl__histtext")).to_have_count(0)
-    expect(row.get_by_role("link", name="OneNote'i koopia")).to_be_visible()
+    expect(row.locator(".uxtl__histline--plain")).to_be_visible()
+    expect(row.locator("a.uxtl__histonenote")).to_have_attribute("href", f"{PAGE_URL}#plokk-5")
 
 
 @pytest.mark.parametrize("width", [1440, 390])
-def test_the_copy_icon_sits_right_after_its_link_and_copies_the_anchor(page, width):
+def test_the_onenote_icon_ends_the_line_and_opens_the_block(page, width):
     _open(page, width)
     row = _row(page, "onenote-note:a")
-    row.locator("summary").click()
-    link = row.get_by_role("link", name="OneNote'i koopia")
-    button = row.get_by_role(
-        "button", name="Kopeeri OneNote'i koopia link: Näidisseaduse muutmine 2026"
-    )
-    expect(link).to_have_attribute("href", f"{PAGE_URL}#plokk-0")
-    link_box, button_box = link.bounding_box(), button.bounding_box()
-    assert link_box is not None and button_box is not None
-    # Same line, immediately after.
-    assert (
-        abs((link_box["y"] + link_box["height"] / 2) - (button_box["y"] + button_box["height"] / 2))
-        < 6
-    )
-    assert 0 <= button_box["x"] - (link_box["x"] + link_box["width"]) < 24
-    assert row.locator(".uxtl__histcopy > *").evaluate_all("els => els.map(e => e.tagName)") == [
-        "A",
-        "BUTTON",
-    ]
-    assert "ühine leht" in row.locator(".uxtl__histsource").inner_text()
-
-    button.click()
-    page.wait_for_function("() => window.__copied !== undefined")
-    assert page.evaluate("() => window.__copied") == f"{ORIGIN}{PAGE_URL}#plokk-0"
-    # The entry's permalink copies the entry, not the source.
-    row.locator(".uxtl__permalink button").click()
-    page.wait_for_function("() => window.__copied.includes('kirje=')")
-    assert "#kaik-onenote-note:a-rida" in page.evaluate("() => window.__copied")
+    summary = row.locator("summary")
+    icon = summary.locator("a.uxtl__histonenote")
+    expect(icon).to_be_visible()
+    expect(icon).to_have_attribute("href", f"{PAGE_URL}#plokk-0")
+    expect(icon).to_have_attribute("title", "OneNote'i koopia")
+    # Opened, the panel offers no second way to the source and no copy button.
+    summary.click()
+    expect(row.locator("details")).to_have_attribute("open", "")
+    expect(row.get_by_role("button")).to_have_count(0)
+    expect(row.get_by_text("ühine leht")).to_have_count(0)
     assert not document_overflows(page)
 
 

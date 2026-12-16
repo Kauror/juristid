@@ -118,7 +118,7 @@ import pathlib
 import pytest
 from playwright.sync_api import expect
 
-from app.core.management.commands.seed_e2e_data import ARCHIVE_TITLE, OPEN_TITLE
+from app.core.management.commands.seed_e2e_data import ARCHIVE_LETTERS, ARCHIVE_TITLE, OPEN_TITLE
 from app.matters.seis_help import counted
 from e2e.conftest import (
     DESKTOP_VIEWPORT,
@@ -366,10 +366,9 @@ CLOCK_DEPENDENT = [
     # pixel wider and shifts the rest of the line, so the four register
     # baselines drifted 0.34% between two runs of the *same commit* — above the
     # 0.2% limit, which means a baseline taken from one run was red on the
-    # next. Reached through the `<dt>` rather than by position, so the label
-    # «Saadetud» and the three other facts stay in the baseline and a reordered
-    # meta line does not silently unmask anything.
-    '.submission__meta div:has(dt:text-is("Saadetud")) dd',
+    # next. Only the `<time>` is masked, so the addressee on the same line
+    # stays in the baseline (the row lost its «Saadetud» label on 2026-12-16).
+    ".submission__line time",
     # Minu asjad's portfolio rows. `.pw-matter__when` is the whole cell because
     # the whole cell is the value — «vaikus 4 p» counts from `today` and
     # «muutus 29.8» is a date the seeded world places relative to it. There is
@@ -455,7 +454,7 @@ OSAKOND_WEEK_HELD: tuple[tuple[str, str], ...] = (
 #: renders only for a row whose next step carries a date, the second only when
 #: something happened on the desk; absent, each paints nothing, and requiring
 #: either would turn a quiet week into a visual failure.
-OPINION_SENT = ('.submission__meta div:has(dt:text-is("Saadetud")) dd',)
+OPINION_SENT = (".submission__line time",)
 PORTFOLIO_WHEN = (".pw-matter__when",)
 
 #: The Dokumendid row's «Saadetud <date> · <ministeerium>».
@@ -854,6 +853,11 @@ STATISTIKA_MONTH_TABLE: tuple[tuple[str, str], ...] = (
 REGISTER_OVERDUE_DATE: tuple[tuple[str, str], ...] = ((".dateline--overdue", "27.11.2026"),)
 REGISTER_OVERDUE_SELECTOR = tuple(selector for selector, _ in REGISTER_OVERDUE_DATE)
 
+#: The unlinked seeded letter's one archive occurrence (`ARCHIVE_LETTERS[1]`).
+ARCHIVE_OCCURRENCE_DATE: tuple[tuple[str, str], ...] = (
+    (".tablewrap--evidence time", "01.09.2023"),
+)
+
 SCENARIO_NORMALISED_TEXT: dict[str, tuple[tuple[str, str], ...]] = {
     "teemad-1280": REGISTER_OVERDUE_DATE,
     "teemad-1440": REGISTER_OVERDUE_DATE,
@@ -898,6 +902,11 @@ SCENARIO_NORMALISED_TEXT: dict[str, tuple[tuple[str, str], ...]] = {
     # the entry.
     "teema-arhiiv": ((IMPORTED_RUN_DAY, CANONICAL_RUN_DAY),),
     "statistika-3440": STATISTIKA_MONTH_TABLE,
+    # The archive letter's «Esinemised arhiivis» date is the letter's own, not
+    # the run's, but every `time` is masked and this one sizes a column of an
+    # auto-layout table — so it is held at the value it always has.
+    "arhiivikiri": ARCHIVE_OCCURRENCE_DATE,
+    "arhiivikiri-1024": ARCHIVE_OCCURRENCE_DATE,
     # Osakond's week figure (`OSAKOND_WEEK_FIGURE`). Scoped to the two dark
     # captures and, through `rules`, `hele-osakond`: the same caption is not on
     # any other surface.
@@ -939,6 +948,8 @@ REQUIRED_NORMALISATIONS: dict[str, tuple[str, ...]] = {
     # The seeded world always receives work this year, so the month table and
     # its «Näita veel» are on this page on every run (`STATISTIKA_MONTH_TABLE`).
     "statistika-3440": tuple(selector for selector, _ in STATISTIKA_MONTH_TABLE),
+    "arhiivikiri": tuple(selector for selector, _ in ARCHIVE_OCCURRENCE_DATE),
+    "arhiivikiri-1024": tuple(selector for selector, _ in ARCHIVE_OCCURRENCE_DATE),
     "minu-too": HORIZON_LABEL,
     "minu-too-3440": HORIZON_LABEL,
     "teemad-1280": (*OPINION_SENT, *MONTH_VIEW_CHIP, *REGISTER_OVERDUE_SELECTOR),
@@ -2083,6 +2094,30 @@ def test_persona_popover_active_row_follows_the_selection(page, gate_base_url):
         "persona-popover-aktiivne",
         capture(page, "persona-popover-aktiivne", full_page=False),
     )
+
+
+#: The seeded letter nobody has filed: its only dates are its own, so nothing on
+#: the page moves with the run's clock (the filed one prints the day it was
+#: linked, which is the seeding day).
+UNLINKED_LETTER_TITLE = ARCHIVE_LETTERS[1][0]
+
+
+@pytest.mark.parametrize(("name", "width"), (("arhiivikiri", 1440), ("arhiivikiri-1024", 1024)))
+def test_archive_letter_page(page, gate_base_url, name, width):
+    """Arhiivikirjad → one letter, in the Teema page's shape (UI cleanup item
+    14, KO 16.12.2026): text and topics on the left, the facts rail on the
+    right, and under the main column at 1024. Behind the gate as the department
+    head, so the one-row link form is on it."""
+    _behind_the_gate(page, gate_base_url)
+    page.locator("button.personarow", has_text=HEAD_NAME).first.click()
+    page.wait_for_load_state("networkidle")
+    page.set_viewport_size({"width": width, "height": 900})
+    page.goto(f"{gate_base_url}/haldus/arvamuste-arhiiv/")
+    href = page.get_by_role("link", name=UNLINKED_LETTER_TITLE).first.get_attribute("href")
+    page.goto(f"{gate_base_url}{href}")
+    page.wait_for_load_state("networkidle")
+    expect(page.locator(".archletter__linkform")).to_be_visible()
+    compare(name, capture(page, name))
 
 
 def test_persona_popover_with_nobody_selected(page, gate_base_url):

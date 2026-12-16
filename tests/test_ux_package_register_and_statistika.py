@@ -259,49 +259,38 @@ def test_the_sort_is_unchanged(signed_in, specialist):
 # ===========================================================================
 
 
-def test_the_overview_definitions_foldout_is_remembered_and_closed_by_default(
-    client, department_head
-):
+def test_the_overview_definitions_are_an_info_popover_after_praegu(client, department_head):
+    """«Mida need arvud tähendavad» is an ⓘ after «Praegu» (owner, 2026-12-16)."""
     client.force_login(department_head)
 
     body = client.get(reverse("reporting:overview")).content.decode()
 
-    tag = re.search(r'<details class="foldout"[^>]*>', body)
-    assert tag, "the definitions foldout is on the page"
-    assert 'data-disclosure="reporting.overview.definitions"' in tag.group(0)
-    assert 'data-disclosure-saved="0"' in tag.group(0)
-    assert not re.search(r"\sopen(\s|>|$)", tag.group(0))
+    assert '<details class="foldout"' not in body
+    row = re.search(r'<div class="statinfo__row">(.*?)</details>', body, re.S)
+    assert row, "the first rail block carries the ⓘ"
+    assert "Praegu" in row.group(1)
+    assert "data-uxpopover" in row.group(1)
+    assert "Avatud teema — teema, mis ei ole lõpetatud ega arhiveeritud." in row.group(1)
 
 
-def test_every_reporting_definition_and_chart_table_carries_its_key():
+def test_every_reporting_card_has_an_info_popover_and_no_definition_fold():
     """Read off the templates: every one of them, not one page's sample."""
     from pathlib import Path
 
     root = Path(__file__).resolve().parent.parent / "templates" / "reporting"
-    keys = {"definition": "reporting.definition", "chart__fallback": "reporting.chart_table"}
-    seen = dict.fromkeys(keys, 0)
+    fallbacks = 0
+    infos = 0
     for template in root.glob("*.html"):
         text = template.read_text(encoding="utf-8")
-        for cls, key in keys.items():
-            for tag in re.findall(rf'<details class="{cls}"[^>]*>', text):
-                seen[cls] += 1
-                assert f'{{% disclosure "{key}" %}}' in tag, (template.name, tag)
-                assert " open" not in tag.replace("{% disclosure", ""), (template.name, tag)
-                assert "{% load disclosures %}" in text, template.name
-    assert seen["definition"] >= 7
-    assert seen["chart__fallback"] >= 3
-    for key in ("reporting.overview.definitions", "reporting.definition", "reporting.chart_table"):
-        assert disclosures.DISCLOSURES[key].default_open is False
-
-
-def test_a_remembered_open_definition_is_drawn_open(client, department_head):
-    client.force_login(department_head)
-    response = client.post(
-        reverse("accounts:save_disclosure"),
-        {"key": "reporting.overview.definitions", "open": "1"},
-    )
-    assert response.status_code in (200, 204)
-
-    body = client.get(reverse("reporting:overview")).content.decode()
-    tag = re.search(r'<details class="foldout"[^>]*>', body)
-    assert tag and 'data-disclosure-saved="1"' in tag.group(0) and " open" in tag.group(0)
+        assert '<details class="definition"' not in text, template.name
+        assert "Kuidas arvutatakse?</summary>" not in text, template.name
+        infos += text.count('{% include "reporting/_info.html"')
+        for tag in re.findall(r'<details class="chart__fallback"[^>]*>', text):
+            fallbacks += 1
+            assert '{% disclosure "reporting.chart_table" %}' in tag, (template.name, tag)
+            assert "{% load disclosures %}" in text, template.name
+    assert infos >= 7
+    assert fallbacks >= 3
+    assert disclosures.DISCLOSURES["reporting.chart_table"].default_open is False
+    for retired in ("reporting.overview.definitions", "reporting.definition"):
+        assert retired not in disclosures.DISCLOSURES

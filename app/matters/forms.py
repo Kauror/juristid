@@ -7851,18 +7851,6 @@ class EngagementEvidenceForm(RecordEvidenceForm):
     slug = "kaasamine"
 
 
-class OpinionWorkingDocumentsForm(RecordEvidenceForm):
-    """`+ Lisa töödokument` on a sent `Koja arvamus` (docs/adr/0129 §7).
-
-    The opinion's editable working file, filed after the letter was registered.
-    Files and nothing else, for `RecordEvidenceForm`'s reason: the send itself —
-    its date, addressees, `Kokkuvõte` and the letter that went — is not in
-    question here, and the surface that corrects it is `Muuda`.
-    """
-
-    slug = "koja_arvamus"
-
-
 #: The longest `Selgitus` a closure takes: a short account, not a document.
 CLOSURE_EXPLANATION_MAX_LENGTH = 2000
 

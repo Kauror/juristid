@@ -102,91 +102,52 @@ register and is resolved on the detail page instead (docs/adr/0028).
       </div>
       {% else %}
         {% comment %}
-          Two lines per letter, in the `submission` component the Matter's own
-          Arvamused page uses. Not a table: the meta line is three facts of very
-          different lengths, and a table gave the shortest of them a fifth of
-          the width (02-EKRAANID §C).
+          Two lines per letter, and one blue thing per row (owner, 2026-12-16:
+          «extremely blue»): the Teema as the heading, in text colour, then when
+          it went and who it went to, muted, on one line. The sent file is a
+          small button at the row's end that says its type («pdf», «asice») and
+          carries its full name as tooltip and accessible name.
 
-          Four things per row and no fifth: the Teema as the heading, the file
-          under it, when it went and who it went to. No «Saadetud» badge and no
-          kind chip — everything in this tab is sent by construction, the tab
-          strip above says so, and a badge repeating the tab on every row is a
-          word a reader steps over N times. No version number and no byte size
-          either; they are facts about the evidence, and the Teema's own page is
-          where evidence is stated.
+          No «Saadetud» or «Adressaat» labels: the tab says everything here was
+          sent, and a date and a ministry are read as what they are. No version
+          number or byte size: facts about the evidence, stated on the Teema.
 
-          The file is a line of its own directly under the heading, against the
-          same left edge. It used to sit at the far end of the meta line, which
-          put the filename and the Teema it belongs to at opposite ends of the
-          row and left the reader pairing them across the gap.
-
-          Named only for a reader who may open it: the download route already
-          refuses the bytes, but naming the file is itself a disclosure
-          (AUTH-003 §21).
+          The file is named only for a reader who may open it: the download
+          route already refuses the bytes, but naming the file is itself a
+          disclosure (AUTH-003 §21).
         {% endcomment %}
+        <div class="sentlist">
         {% for submission in opinion_rows %}
           <article class="submission">
-            <div class="submission__head">
-              {% comment %}
-                The Teema is the row's identity, so it is the headline. An
-                arvamus's own title is a near-copy of the Teema it came out of —
-                printed above a «TEEMA …» line it gave every row two headings
-                saying the same thing, and the reader had to read both to learn
-                which one named the work.
-
-                The destination is the Teema, unchanged: the label moved into
-                the heading, the link did not move with the heading it replaced.
-              {% endcomment %}
-              <h3 class="submission__title">
-                {# QA-03 / F-13: a TEST Teema's arvamus stays in the register, unmistakably. #}
-                {% if submission.matter.is_test_data %}<span class="badge badge--test">TEST</span> {% endif %}<a href="{% url 'matters:matter_detail' pk=submission.matter_id %}">{{ submission.matter.title }}</a>
-              </h3>
-            </div>
-            <p class="submission__file">
-              <span class="visually-hidden">Fail</span>
-              {% if submission.final_version and submission.final_version_readable %}
+            {% comment %}
+              The Teema is the row's identity, so it is the headline. An
+              arvamus's own title is a near-copy of the Teema it came out of.
+            {% endcomment %}
+            <h3 class="submission__title">
+              {# QA-03 / F-13: a TEST Teema's arvamus stays in the register, unmistakably. #}
+              {% if submission.matter.is_test_data %}<span class="badge badge--test">TEST</span> {% endif %}<a href="{% url 'matters:matter_detail' pk=submission.matter_id %}">{{ submission.matter.title }}</a>
+            </h3>
+            <p class="submission__line">
+              {% if submission.sent_at %}
                 {% comment %}
-                  The filename and nothing after it. The version number and the
-                  byte size were true and neither answered a question a reader
-                  of this list asks: there is one final file per sent arvamus,
-                  and «v1 · 224,8 kB» is two facts about it that only matter on
-                  the Teema's own page, where the evidence block states them
-                  properly.
+                  The register supplies a date and this system a timestamp, and
+                  the difference is rendered rather than flattened: "00:00"
+                  beside a reconstructed date says the letter went out at
+                  midnight, which no source ever said (Stage-2H brief 20).
                 {% endcomment %}
-                {% with link=submission.final_version|file_link %}<a href="{{ link.href }}"{% new_tab_attrs link.opens_inline %}>{{ submission.final_version.original_filename }}{% new_tab_note link.opens_inline %}</a>{% endwith %}
-              {% else %}
-                <span class="muted">Fail puudub</span>
-              {% endif %}
+                <span class="visually-hidden">Saadetud </span><time datetime="{{ submission.sent_at|date:'Y-m-d' }}">{% if submission.sent_at_precision == "DATE" %}{{ submission.sent_at|date:"j.n.Y" }}{% else %}{{ submission.sent_at|date:"j.n.Y H:i" }}{% endif %}</time>
+              {% else %}—{% endif %}
+              · <span class="visually-hidden">adressaat </span>{% for organisation in submission.addressee_list %}{{ organisation.name }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}
             </p>
-            <dl class="submission__meta">
-              <div>
-                <dt>Saadetud</dt>
-                <dd>
-                  {% if submission.sent_at %}
-                    {% comment %}
-                      The register supplies a date and this system supplies a
-                      timestamp, and the difference is rendered rather than
-                      flattened — printing "00:00" beside a reconstructed date
-                      tells a lawyer the letter went out at midnight, which no
-                      source ever said (Stage-2H brief 20).
-                    {% endcomment %}
-                    {% if submission.sent_at_precision == "DATE" %}
-                      {{ submission.sent_at|date:"j.n.Y" }}
-                    {% else %}
-                      {{ submission.sent_at|date:"j.n.Y H:i" }}
-                    {% endif %}
-                  {% else %}—{% endif %}
-                </dd>
-              </div>
-              <div>
-                <dt>Adressaat</dt>
-                <dd>
-                  {% for organisation in submission.addressee_list %}{{ organisation.name }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}
-                </dd>
-              </div>
-            </dl>
+            {% if submission.final_version and submission.final_version_readable %}
+              {% with link=submission.final_version|file_link name=submission.final_version.original_filename %}
+                <a class="submission__filebtn" href="{{ link.href }}"{% new_tab_attrs link.opens_inline %} title="{{ name }}"
+                   aria-label="Fail: {{ name }}{% if link.opens_inline %} — avaneb uues aknas{% endif %}">{% include "matters/partials/action_icon.html" with name="file" %}<span aria-hidden="true">{{ name|file_kind }}</span></a>
+              {% endwith %}
+            {% endif %}
           </article>
         {% endfor %}
+        </div>
     {% endif %}
   {% elif opinion_refusal %}
   {% elif opinion_query %}
