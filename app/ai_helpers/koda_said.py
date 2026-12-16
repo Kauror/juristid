@@ -90,7 +90,7 @@ SCHEMA: dict[str, Any] = {
 
 
 def eligible(switch: HelperSwitch) -> QuerySet[Submission]:
-    """Sent opinions of sendable Teemad in scope, neither restricted, never asked before."""
+    """Sent opinions of sendable Teemad in scope, neither restricted, never asked, no Kokkuvõte."""
     matters = switches.scoped_matters(switch, outbound.sendable_matters())
     return (
         Submission.objects.filter(
@@ -102,6 +102,9 @@ def eligible(switch: HelperSwitch) -> QuerySet[Submission]:
         .exclude(visibility_override=Visibility.RESTRICTED)
         .exclude(final_version__document__visibility_override=Visibility.RESTRICTED)
         .exclude(pk__in=OpinionLine.objects.values("submission_id"))
+        # Only an empty Kokkuvõte can use the line (owner, 16.12.2026): never paid for one
+        # a person has already written.
+        .exclude(summary__regex=r"\S")
         .select_related("matter", "final_version")
         .order_by("-sent_at", "-created_at")
     )

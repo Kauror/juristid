@@ -106,6 +106,15 @@ def test_a_summary_a_person_wrote_is_never_replaced():
 
 
 @pytest.mark.django_db
+def test_an_opinion_with_a_summary_is_not_sent_to_the_model():
+    submission = _sent()
+    _clear(submission, "Koda ei toeta eelnõud.")
+    assert not koda_said.eligible(_on()).filter(pk=submission.pk).exists()
+    _clear(submission, "  ")
+    assert koda_said.eligible(_on()).filter(pk=submission.pk).exists()
+
+
+@pytest.mark.django_db
 def test_a_persons_edit_of_the_ai_summary_drops_the_mark():
     submission = _sent()
     _clear(submission)
