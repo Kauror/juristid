@@ -7,6 +7,15 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
+# UI-puhastus (16.12.2026, KO «extremely blue… should be in 2 rows», mustand kinnitatud 13:43): PR G — Teemad → Arvamused, saadetud loend.
+# Kuupäev = paigalduse päev; paranda, kui paigaldus jääb hilisemaks. Kui sama päeva kirje on juba olemas, lisa rida sinna.
+[[day]]
+date = 2026-12-17
+basis = "deployment"
+changes = [
+  "Teemad → Arvamused, Saadetud: iga arvamus on kahel real ilma kastita. Üleval teema pealkiri tavalises tekstivärvis (avab teema), all kuupäev ja adressaat. Saadetud fail on rea lõpus väikese nupuna, millel on faili tüüp («pdf», «asice»); täisnimi on näha, kui hiir on nupul.",
+]
+
 # r137 (16.12.2026, KO «let's make a new tab … AI … Let's remove that text»): teema vahekaart «AI» (ADR 0255 muudatus), «Teemad» teekonnarida teema lehelt ära.
 # r138 (16.12.2026, KO «The design really needs help … Excel export»): «Küsi» kaart ja Exceli eksport (ADR 0260 muudatus).
 # r139 (16.12.2026, KO «pre-filled for the summary on the opinion side … no accept or not accept»): «Mida koda ütles» täidab arvamuse kokkuvõtte (ADR 0255, 0095 muudatus).

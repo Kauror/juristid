@@ -545,3 +545,28 @@ def test_a_follow_up_letter_links_by_the_same_rule():
     assert opened.letter_opens_inline
     assert saved.letter_url == reverse("documents:download", kwargs={"pk": docx.pk})
     assert not saved.letter_opens_inline
+
+
+# ---------------------------------------------------------------------------
+# `file_kind`: the type a file button says (sent list, owner 2026-12-16)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("filename", "kind"),
+    [
+        ("Koja_arvamus.pdf", "pdf"),
+        ("arvamus.ASICE", "asice"),
+        ("kiri.final.docx", "docx"),
+        ("ilma_laiendita", "fail"),
+        (".peidetud", "fail"),
+        ("nimi.liigapikk", "fail"),
+        ("nimi.p f", "fail"),
+        ("", "fail"),
+        (None, "fail"),
+    ],
+)
+def test_file_kind_is_the_short_extension_or_fail(filename, kind) -> None:
+    from app.documents.templatetags.document_files import file_kind
+
+    assert file_kind(filename) == kind

@@ -2267,87 +2267,80 @@ th[aria-sort="descending"] .colhead__mark::after {
  * Submissions and documents
  * ==================================================================== */
 
-/* Two lines: what the letter is, and the four facts about it. The v2 design
-   made this the shared shape — the Matter's own Arvamused page and the section
-   under the register draw the same card — so the density is set here rather
-   than overridden per surface (01-EHITUSJUHIS §5, 02-EKRAANID §C). */
-.submission {
-  background: var(--surface-raised);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  padding: var(--spacing-2) var(--spacing-3);
+/* The Arvamused section's sent list (owner, 2026-12-16: «extremely blue … should
+   be in 2 rows»). One row per letter on a rule, not a box: the Teema in text
+   colour, «date · addressee» muted under it, and the sent file as a small
+   button at the right end that says its type. The only accent on the row is
+   the file button's hover. */
+.sentlist {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  border-top: 1px solid var(--border-subtle);
 }
 
-
-.submission__head {
-  display: flex;
+.submission {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--spacing-3);
   align-items: center;
-  gap: var(--spacing-2);
-  flex-wrap: wrap;
+  padding: var(--spacing-2) var(--spacing-1);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .submission__title {
+  grid-column: 1;
   margin: 0;
+  min-width: 0;
   font-size: var(--typography-size-row);
   font-weight: var(--typography-weight-semibold);
-}
-
-
-/* The file, on its own line under the Teema it belongs to and against the same
-   left edge. It used to be the last item on the meta line, pushed there with
-   `margin-left: auto`, which put a filename and its own heading at opposite
-   ends of the row. */
-/* QA-03 / F-14: positioned, so the line clips its own overflow. Its link ends
-   in a visually hidden «avaneb uues aknas» note, absolutely positioned; with no
-   positioned box between it and the page, that note sat at the end of an
-   unclipped 700 px filename and widened Teemad at 375 px to 627–793 px. */
-.submission__file {
-  position: relative;
-  min-width: 0;
-  margin: 0;
-  font-size: var(--typography-size-meta);
-  color: var(--text-body);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* One line, not a grid of cards. Two facts of very different lengths, each
-   label beside its value rather than above it. */
-.submission__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px var(--spacing-4);
+.submission__title a {
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.submission__title a:hover,
+.submission__title a:focus-visible {
+  text-decoration: underline;
+}
+
+.submission__line {
+  grid-column: 1;
   margin: 0;
-  font-size: var(--typography-size-meta);
-}
-
-.submission__meta > div {
-  display: flex;
-  align-items: baseline;
-  gap: 5px;
   min-width: 0;
-}
-
-.submission__meta dt {
-  font-size: var(--typography-size-chip);
-  font-weight: var(--typography-weight-bold);
-  letter-spacing: var(--typography-tracking-chip);
+  font-size: var(--typography-size-meta);
   color: var(--text-muted);
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.submission__meta dd {
-  margin: 0;
-  color: var(--text-body);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The sent file: its type in lowercase («pdf», «asice»), the
+   full name in the tooltip and the accessible name. Spans both lines. */
+.submission__filebtn {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px var(--spacing-2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: var(--typography-size-chip);
+  font-weight: var(--typography-weight-semibold);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.submission__filebtn:hover,
+.submission__filebtn:focus-visible {
+  border-color: var(--accent-border);
+  color: var(--text-primary);
 }
 
 
