@@ -8,6 +8,8 @@
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
 # UI-puhastus (16.12.2026, KO «make me a plan of how we're going to solve those» + mustandid kinnitatud 13:43): PR D — Minu jõustumised, kalendrid, Arhiivikirjad.
+# UI-puhastus (16.12.2026, KO «extremely blue… should be in 2 rows», mustand kinnitatud 13:43): PR G — Teemad → Arvamused, saadetud loend.
+# Kuupäev = paigalduse päev; paranda, kui paigaldus jääb hilisemaks. Kui sama päeva kirje on juba olemas, lisa rida sinna.
 # Kuupäev = paigalduse päev; paranda, kui paigaldus jääb hilisemaks.
 [[day]]
 date = 2026-12-17
@@ -17,6 +19,7 @@ changes = [
   "Minu jõustumised: «Eeldatavad jõustumised» all ei korrata ridadel enam sõnu «Eeldatav jõustumine» ja selgitusrida on ära.",
   "Minu jõustumiste, Minu tähtaegade, Minu asjade ja Osakonna kalendris on päevadel jooned ümber, nii et kuu loeb nagu tavaline kalender.",
   "Arvamused → Arhiivikirjad: loendis ei ole enam «Seisund» veergu; seotud ja sidumata kirjad on vahekaartidel.",
+  "Teemad → Arvamused, Saadetud: iga arvamus on kahel real ilma kastita. Üleval teema pealkiri tavalises tekstivärvis (avab teema), all kuupäev ja adressaat. Saadetud fail on rea lõpus väikese nupuna, millel on faili tüüp («pdf», «asice»); täisnimi on näha, kui hiir on nupul.",
 ]
 
 # r137 (16.12.2026, KO «let's make a new tab … AI … Let's remove that text»): teema vahekaart «AI» (ADR 0255 muudatus), «Teemad» teekonnarida teema lehelt ära.

@@ -52,3 +52,29 @@ def new_tab_attrs(opens_inline: Any) -> SafeString:
 def new_tab_note(opens_inline: Any) -> SafeString:
     """The hidden «avaneb uues aknas» at the end of the link's text, when it does."""
     return mark_safe(NEW_TAB_NOTE if opens_inline else "")  # noqa: S308 - constant
+
+
+#: The longest extension a file button shows; anything longer reads as «fail».
+FILE_KIND_MAX = 5
+
+
+@register.filter
+def file_kind(filename: Any) -> str:
+    """The file's type as its button says it — «pdf», «asice», «docx».
+
+    The extension, lower-cased, from the stored original filename. A name with
+    no extension, or one longer than a real one, is just «fail»; the full name
+    is still the button's tooltip and accessible name.
+    """
+    name = str(filename or "")
+    stem, dot, extension = name.rpartition(".")
+    extension = extension.strip().lower()
+    if (
+        not dot
+        or not stem
+        or not extension
+        or len(extension) > FILE_KIND_MAX
+        or not extension.isalnum()
+    ):
+        return "fail"
+    return extension

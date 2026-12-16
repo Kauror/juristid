@@ -366,10 +366,9 @@ CLOCK_DEPENDENT = [
     # pixel wider and shifts the rest of the line, so the four register
     # baselines drifted 0.34% between two runs of the *same commit* — above the
     # 0.2% limit, which means a baseline taken from one run was red on the
-    # next. Reached through the `<dt>` rather than by position, so the label
-    # «Saadetud» and the three other facts stay in the baseline and a reordered
-    # meta line does not silently unmask anything.
-    '.submission__meta div:has(dt:text-is("Saadetud")) dd',
+    # next. Only the `<time>` is masked, so the addressee on the same line
+    # stays in the baseline (the row lost its «Saadetud» label on 2026-12-16).
+    ".submission__line time",
     # Minu asjad's portfolio rows. `.pw-matter__when` is the whole cell because
     # the whole cell is the value — «vaikus 4 p» counts from `today` and
     # «muutus 29.8» is a date the seeded world places relative to it. There is
@@ -455,7 +454,7 @@ OSAKOND_WEEK_HELD: tuple[tuple[str, str], ...] = (
 #: renders only for a row whose next step carries a date, the second only when
 #: something happened on the desk; absent, each paints nothing, and requiring
 #: either would turn a quiet week into a visual failure.
-OPINION_SENT = ('.submission__meta div:has(dt:text-is("Saadetud")) dd',)
+OPINION_SENT = (".submission__line time",)
 PORTFOLIO_WHEN = (".pw-matter__when",)
 
 #: The Dokumendid row's «Saadetud <date> · <ministeerium>».
