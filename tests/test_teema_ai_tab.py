@@ -1,7 +1,8 @@
 """The Teema's «AI» tab (owner, 16.12.2026; docs/adr/0255, amendment 16.12.2026).
 
 A switched-on helper's findings are shown on the Teema they are about, with the
-same «Kinnita» / «Jäta kõrvale» as Haldus → AI abilised. No tab while every helper
+same «Kinnita» / «Jäta kõrvale» as Haldus → AI abilised; «Mida koda ütles» is not
+among them and fills the opinion's Kokkuvõte instead. No tab while every helper
 is off or has nothing for the Teema; a reader sees the findings and decides none;
 a finding of another Teema, or of a switched-off helper, is 404. The «Teemad»
 crumb above the title is gone. No external model is called.
@@ -121,19 +122,60 @@ def test_a_reader_sees_the_findings_and_decides_none(client, reader):
     assert proposal.status == ProposalStatus.PENDING
 
 
-def test_an_opinion_line_is_accepted_on_its_teema_as_edited(client, specialist):
+def test_an_opinion_line_is_not_on_the_tab_but_in_the_opinions_summary(client, specialist):
+    """Owner, 16.12.2026: the line fills the Kokkuvõte; nothing waits on the tab."""
+    from app.matters.timeline import submission_milestone
+
     submission = _sent(owner=specialist)
+    type(submission).objects.filter(pk=submission.pk).update(summary="")
     koda_said.run(_on(Helper.KODA_SAID), 5, False, _line_answer(submission))
     line = OpinionLine.objects.get()
     matter = submission.matter
     client.force_login(specialist)
-    assert "Koda tegi ettepaneku jätta § 3 välja." in client.get(_tab(matter)).content.decode()
-    client.post(
-        _decide(matter, "rida", line), {"otsus": "kinnita", "rida": "Koda soovib § 3 välja jätta."}
-    )
-    line.refresh_from_db()
-    assert line.status == ProposalStatus.ACCEPTED and line.line == "Koda soovib § 3 välja jätta."
-    assert line.decided_by == specialist
+    assert client.get(_tab(matter)).status_code == 404
+    assert client.post(_decide(matter, "rida", line), {"otsus": "jata"}).status_code == 404
+    submission.refresh_from_db()
+    sub = submission_milestone(submission).sub
+    assert f"Koda tegi ettepaneku jätta § 3 välja. {koda_said.AI_MARK}" in sub
+    listed = client.get(reverse("submissions:sent")).content.decode()
+    assert koda_said.AI_MARK in listed
+
+
+def test_the_opinion_form_says_ai_writes_an_empty_summary_when_told(specialist):
+    from app.matters.forms import KodaOpinionForm
+
+    matter = factories.MatterFactory(owner=specialist)
+
+    def placeholder(on):
+        form = KodaOpinionForm(matter=matter, viewer=specialist, ai_will_write=on)
+        return form.fields["summary"].widget.attrs["placeholder"]
+
+    assert koda_said.AI_WILL_WRITE not in placeholder(False)
+    assert placeholder(True).endswith(f" {koda_said.AI_WILL_WRITE}")
+
+
+def test_the_teema_page_says_so_only_while_the_helper_is_on(client, specialist):
+    matter = factories.MatterFactory(owner=specialist)
+    client.force_login(specialist)
+    page = reverse("matters:matter_detail", kwargs={"pk": matter.pk})
+    assert koda_said.AI_WILL_WRITE not in client.get(page).content.decode()
+    _on(Helper.KODA_SAID)
+    assert koda_said.AI_WILL_WRITE in client.get(page).content.decode()
+
+
+def test_chatgpt_gets_the_ai_note_and_the_opinion_file(specialist, settings):
+    from app.mcp_server import readers
+
+    settings.JURISTID_PUBLIC_ORIGIN = "https://juristid.example"
+
+    submission = _sent(owner=specialist)
+    type(submission).objects.filter(pk=submission.pk).update(summary="")
+    koda_said.run(_on(Helper.KODA_SAID), 5, False, _line_answer(submission))
+    submission.refresh_from_db()
+    facts = readers._submission(submission, summary_by_ai=bool(koda_said.ai_written([submission])))
+    assert facts["summary_written_by_ai"] is True
+    assert facts["summary_note"] == readers.AI_SUMMARY_NOTE
+    assert facts["opinion_file"]["url"].endswith(str(submission.final_version.document_id) + "/")
 
 
 def test_a_decided_finding_says_so_instead_of_failing(client, specialist):

@@ -116,6 +116,12 @@ def sent(request: HttpRequest) -> HttpResponse:
     # A Submission this reader may see can point at final evidence restricted
     # below it; the row then offers no link and names nothing (ENG-047).
     mark_final_version_readable(list(page.object_list), viewer)
+    # A Kokkuvõte the AI helper wrote says so (owner, 16.12.2026).
+    from app.ai_helpers import koda_said
+
+    by_ai = koda_said.ai_written(page.object_list)
+    for row in page.object_list:
+        row.summary_by_ai = row.pk in by_ai
 
     query = request.GET.copy()
     query.pop("leht", None)
@@ -125,6 +131,7 @@ def sent(request: HttpRequest) -> HttpResponse:
         "submissions/sent.html",
         {
             **_shell(request, viewer, "saadetud"),
+            "ai_mark": koda_said.AI_MARK,
             "filters": filters,
             "refusal": refusal,
             "page": page,

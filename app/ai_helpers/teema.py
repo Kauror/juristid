@@ -5,9 +5,12 @@ Owner, 16.12.2026: a helper's findings belong on the Teema they are about, next 
 Haldus → AI abilised (which stays as it is). The tab is drawn only while at least one
 helper is switched on and has something for this Teema.
 
+«Mida koda ütles» is not here (owner, 16.12.2026): its line goes straight into the
+opinion's own Kokkuvõte, where opinions are read, and has nothing to decide.
+
 Everybody who may open the Teema reads the tab; only a business writer is offered the
 decisions, and accepting writes as that person through the same services an edit by
-hand uses (`valdkond.accept`, `koda_said.accept`, `survey_match.accept`), so every
+hand uses (`valdkond.accept`, `survey_match.accept`), so every
 permission and source-ownership rule those services hold still applies.
 
 Cost on an ordinary Teema page: one query (which helpers are on). The counts are asked
@@ -19,25 +22,26 @@ from __future__ import annotations
 from typing import Any
 
 from app.ai_helpers.enums import Helper, ProposalStatus
-from app.ai_helpers.models import HelperSwitch, OpinionLine, SurveyMatch, ValdkondProposal
+from app.ai_helpers.models import HelperSwitch, SurveyMatch, ValdkondProposal
 
 #: The helpers with something to show on a Teema, in the tab's order.
-ON_TEEMA = (Helper.VALDKOND, Helper.KODA_SAID, Helper.BILL_CHANGES, Helper.SURVEY_MATCH)
+ON_TEEMA = (Helper.VALDKOND, Helper.BILL_CHANGES, Helper.SURVEY_MATCH)
 
 
-def switched_on() -> list[str]:
-    """The helpers switched on now, one query."""
-    return list(
-        HelperSwitch.objects.filter(enabled=True, helper__in=ON_TEEMA).values_list(
-            "helper", flat=True
-        )
-    )
+def helpers_on(request: Any = None) -> list[str]:
+    """Every helper switched on now: one query, asked once per ``request``."""
+    held = getattr(request, "_ai_helpers_on", None)
+    if held is not None:
+        return list(held)
+    on = list(HelperSwitch.objects.filter(enabled=True).values_list("helper", flat=True))
+    if request is not None:
+        request._ai_helpers_on = on
+    return on
 
 
-def _opinions(user: Any, matter: Any) -> Any:
-    from app.submissions.models import Submission
-
-    return Submission.objects.visible_to(user).filter(matter=matter)
+def switched_on(request: Any = None) -> list[str]:
+    """The helpers with a section on the tab that are switched on now."""
+    return [h for h in helpers_on(request) if h in ON_TEEMA]
 
 
 def _engagements(user: Any, matter: Any) -> Any:
@@ -74,12 +78,6 @@ def tab_badge(user: Any, matter: Any, on: list[str] | None = None) -> int | None
     rows: Any
     if Helper.VALDKOND in helpers:
         rows = ValdkondProposal.objects.filter(matter=matter).exclude(
-            status=ProposalStatus.REJECTED
-        )
-        waiting += rows.filter(status=ProposalStatus.PENDING).count()
-        anything = anything or rows.exists()
-    if Helper.KODA_SAID in helpers:
-        rows = OpinionLine.objects.filter(submission__in=_opinions(user, matter)).exclude(
             status=ProposalStatus.REJECTED
         )
         waiting += rows.filter(status=ProposalStatus.PENDING).count()
@@ -125,23 +123,6 @@ def panels(user: Any, matter: Any) -> list[dict[str, Any]]:
                         status__in=[ProposalStatus.ACCEPTED, ProposalStatus.DISMISSED]
                     ).order_by("-decided_at")[:5]
                 ),
-            }
-        )
-    if Helper.KODA_SAID in on:
-        from app.ai_helpers.koda_said import LINE_MAX
-
-        rows = OpinionLine.objects.filter(submission__in=_opinions(user, matter)).select_related(
-            "submission", "decided_by"
-        )
-        out.append(
-            {
-                "key": Helper.KODA_SAID,
-                "label": Helper(Helper.KODA_SAID).label,
-                "pending": list(rows.filter(status=ProposalStatus.PENDING)),
-                "decided": list(
-                    rows.filter(status=ProposalStatus.ACCEPTED).order_by("-decided_at")[:20]
-                ),
-                "line_max": LINE_MAX,
             }
         )
     if Helper.BILL_CHANGES in on:

@@ -184,7 +184,7 @@
                   title, the file or anywhere else.
                 {% endcomment %}
                 {% if submission.summary %}
-                  <span class="table__sub">{{ submission.summary }}</span>
+                  <span class="table__sub">{{ submission.summary }}{% if submission.summary_by_ai %} {{ ai_mark }}{% endif %}</span>
                 {% endif %}
               </td>
               <td>

@@ -6871,11 +6871,23 @@ class KodaOpinionForm(forms.Form):
         viewer: Any = None,
         choices: OrganisationChoices | None = None,
         next_stages: list[Any] | None = None,
+        ai_will_write: bool = False,
         **kwargs: Any,
     ) -> None:
         kwargs.setdefault("auto_id", "id_koja_arvamus_%s")
         super().__init__(*args, **kwargs)
         self.matter = matter
+        # While «Mida koda ütles» is on, a Kokkuvõte left empty is written by AI
+        # once the opinion is sent and read (owner, 16.12.2026). The caller knows
+        # which helpers are on, so the form asks nothing.
+        if ai_will_write:
+            from app.ai_helpers import koda_said
+
+            widget = self.fields["summary"].widget
+            widget.attrs = {
+                **widget.attrs,
+                "placeholder": f"{widget.attrs['placeholder']} {koda_said.AI_WILL_WRITE}",
+            }
         set_choices(self, "stage", active_stages())
         cast(NextStageChoiceField, self.fields["stage"]).offer(next_stages)
         # Validation against the whole catalogue; the rendered order is the
