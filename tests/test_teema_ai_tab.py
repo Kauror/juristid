@@ -15,6 +15,7 @@ from django.urls import reverse
 from app.ai_helpers import koda_said, switches, valdkond
 from app.ai_helpers.enums import Helper, ProposalStatus
 from app.ai_helpers.models import OpinionLine, ValdkondProposal
+from app.core.enums import Visibility
 from app.workflow.enums import Track
 from tests import factories
 from tests.test_ai_helper_koda_said import _answer as _line_answer
@@ -142,3 +143,15 @@ def test_a_decided_finding_says_so_instead_of_failing(client, specialist):
     client.post(_decide(matter, "valdkond", proposal), {"otsus": "jata"})
     again = client.post(_decide(matter, "valdkond", proposal), {"otsus": "kinnita"}, follow=True)
     assert valdkond.ALREADY in again.content.decode()
+
+
+def test_a_restricted_teemas_tab_is_hidden_from_who_may_not_see_it(client, specialist):
+    """Helpers never propose for «Piiratud»; were a finding there, the Teema still decides."""
+    matter = factories.MatterFactory(owner=specialist, visibility=Visibility.RESTRICTED)
+    proposal = ValdkondProposal.objects.create(matter=matter, confidence="h", reason="x")
+    _on(Helper.VALDKOND)
+    client.force_login(factories.AdministratorFactory())
+    assert client.get(_tab(matter)).status_code == 404
+    assert client.post(_decide(matter, "valdkond", proposal), {"otsus": "jata"}).status_code == 404
+    client.force_login(specialist)
+    assert client.get(_tab(matter)).status_code == 200

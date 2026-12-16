@@ -140,8 +140,12 @@ NOT_MATTER_DATA = {
     # The same decision on the Teema's «AI» tab (ADR 0255, amendment 16.12.2026):
     # <helper> names a helper, not a record; the Teema in the path is read with
     # `get_visible_matter` first and the finding must be that Teema's, else 404
-    # (tests/test_teema_ai_tab.py). The tab itself (`matters:matter_ai`) is swept.
+    # (tests/test_teema_ai_tab.py).
     "matters:matter_ai_decide": "AI helper proposal",
+    # The «AI» tab answers 404 unless a switched-on helper has a finding for the
+    # Teema, so the world's owner cannot reach it; its visibility (the Teema read
+    # with `get_visible_matter` first) is tested in tests/test_teema_ai_tab.py.
+    "matters:matter_ai": "AI helper findings, drawn only while a helper is on",
     # «Küsi andmetelt» (docs/adr/0260): a question is its asker's own row; feedback
     # on anybody else's is refused (tests/test_stats_chat_card.py), and the chat
     # is off unless JURISTID_STATS_CHAT is set.
