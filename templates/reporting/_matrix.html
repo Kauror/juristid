@@ -1,4 +1,3 @@
-{% load disclosures %}
 {% comment %}
 A two-dimensional count — year × responsibility, month × responsibility — as a
 real HTML table.
@@ -19,9 +18,12 @@ matrix must never push the page sideways.
 
 <section class="chart chart--wide" aria-labelledby="matrix-{{ item.result.key }}-heading">
   <div class="chart__head">
-    <h3 class="chart__title" id="matrix-{{ item.result.key }}-heading">
-      {{ item.result.definition.label_et }}
-    </h3>
+    <div class="statinfo__row">
+      <h3 class="chart__title" id="matrix-{{ item.result.key }}-heading">
+        {{ item.result.definition.label_et }}
+      </h3>
+      {% include "reporting/_info.html" with result=item.result definition=item.result.definition %}
+    </div>
     <span class="muted">
       {% if item.result.definition.respects_period %}{{ reporting.period.label }}{% else %}Kogu korpus{% endif %}
     </span>
@@ -93,14 +95,5 @@ matrix must never push the page sideways.
     </p>
   {% endif %}
 
-  {% for note in item.result.notes %}
-    <p class="metric__note">{{ note }}</p>
-  {% endfor %}
 
-  <details class="definition" {% disclosure "reporting.definition" %}>
-    <summary class="definition__summary">Kuidas arvutatakse?</summary>
-    <div class="definition__body">
-      {% include "reporting/_definition.html" with definition=item.result.definition result=item.result %}
-    </div>
-  </details>
 </section>

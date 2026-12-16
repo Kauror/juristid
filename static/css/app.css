@@ -4047,7 +4047,6 @@ a.metric__value:hover {
 }
 
 .metric__basis,
-.metric__coverage,
 .metric__note {
   font-size: var(--typography-size-meta);
   color: var(--text-muted);
@@ -4058,37 +4057,85 @@ a.metric__value:hover {
   max-width: none;
 }
 
-.metric__coverage strong {
-  color: var(--text-secondary);
-  font-variant-numeric: tabular-nums;
+/* The ⓘ after a statistics card's title, and its popover: the reviewed
+   definition, the coverage and the metric's notes (owner, 2026-12-16: it
+   replaced «Kuidas arvutatakse?» under every card). The panel is fixed and
+   placed by the popover contract in ux.js (`data-uxpopover`, `data-uxfloat`). */
+.statinfo__row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  min-width: 0;
 }
 
-.coveragebar {
-  height: 4px;
-  border-radius: 2px;
-  background: var(--surface-hover);
-  overflow: hidden;
+.statinfo {
+  display: inline-flex;
+  flex: none;
 }
 
-.coveragebar__fill {
-  display: block;
-  height: 100%;
-  background: var(--accent-primary);
-}
-
-.definition {
-  margin-top: var(--spacing-1);
-}
-
-.definition__summary {
-  font-size: var(--typography-size-meta);
-  font-weight: var(--typography-weight-semibold);
-  color: var(--text-secondary);
+.statinfo__trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
   cursor: pointer;
+  list-style: none;
 }
 
-.definition__summary:hover {
+.statinfo__trigger::-webkit-details-marker {
+  display: none;
+}
+
+.statinfo__trigger:hover,
+.statinfo[open] > .statinfo__trigger {
   color: var(--text-primary);
+  background: var(--surface-hover);
+}
+
+.statinfo__body {
+  position: fixed;
+  z-index: 30;
+  width: 340px;
+  max-width: calc(100vw - 16px);
+  max-height: min(32rem, calc(100vh - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--spacing-2) var(--spacing-3);
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-menu);
+  font-size: var(--typography-size-meta);
+  font-weight: var(--typography-weight-regular);
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--text-secondary);
+  white-space: normal;
+}
+
+.statinfo__body dl {
+  margin: 0;
+}
+
+.statinfo__body dt {
+  font-weight: var(--typography-weight-semibold);
+  color: var(--text-muted);
+  margin-top: var(--spacing-15);
+}
+
+.statinfo__body dt:first-child {
+  margin-top: 0;
+}
+
+.statinfo__body dd {
+  margin: 0;
+}
+
+.statinfo__note {
+  margin: 0 0 var(--spacing-2);
 }
 
 .definition__body {
@@ -4344,11 +4391,41 @@ a.barchart__row:hover {
   font-weight: var(--typography-weight-semibold);
 }
 
+/* The year row: the years on the left, the page's own actions («Laadi CSV», a
+   list link) at its right end as bold text links (owner, 2026-12-16: «It just
+   needs to be a bold text link»). */
+.statspage__yearrow {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--spacing-2) var(--spacing-4);
+}
+
 .statspage__actions {
   display: flex;
-  gap: var(--spacing-2);
-  align-items: center;
+  gap: var(--spacing-4);
+  align-items: baseline;
   flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.statspage__link {
+  font-size: var(--typography-size-meta);
+  font-weight: var(--typography-weight-bold);
+  color: var(--text-primary);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.statspage__link:hover,
+.statspage__link:focus-visible {
+  text-decoration: underline;
+}
+
+/* Seis: the CSV at the foot of the right-hand column. */
+.statspage__railaction {
+  margin: 0;
+  border-bottom: 0;
 }
 
 /* -- «Majanduspoliitika ülevaade» (docs/adr/0199) ------------------------- *

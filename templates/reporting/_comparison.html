@@ -1,4 +1,3 @@
-{% load disclosures %}
 {% comment %}
 One period measured against a comparable earlier one (docs/adr/0160).
 
@@ -10,7 +9,10 @@ are more letters (brief 34).
 {% endcomment %}
 
 <div class="metric">
-  <span class="metric__label" id="comparison-{{ result.key }}-label">{{ result.definition.label_et }}</span>
+  <div class="statinfo__row">
+    <span class="metric__label" id="comparison-{{ result.key }}-label">{{ result.definition.label_et }}</span>
+    {% include "reporting/_info.html" with result=result definition=result.definition %}
+  </div>
 
   {% if result.has_value and result.comparison %}
     {% with comparison=result.comparison %}
@@ -37,14 +39,5 @@ are more letters (brief 34).
     <span class="metric__unavailable">Ebapiisavad andmed</span>
   {% endif %}
 
-  {% for note in result.notes %}
-    <p class="metric__note">{{ note }}</p>
-  {% endfor %}
 
-  <details class="definition" {% disclosure "reporting.definition" %}>
-    <summary class="definition__summary">Kuidas arvutatakse?</summary>
-    <div class="definition__body">
-      {% include "reporting/_definition.html" with definition=result.definition result=result %}
-    </div>
-  </details>
 </div>
