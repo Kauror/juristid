@@ -3982,14 +3982,13 @@ def matter_ai_decide(request: HttpRequest, pk: Any, helper: str, finding: Any) -
     through the ordinary services (`set_policy_areas`, `change_track`,
     `update_engagement`) and refuses a decided or stale finding.
     """
-    from app.ai_helpers import koda_said, survey_match, switches, valdkond
+    from app.ai_helpers import survey_match, switches, valdkond
     from app.ai_helpers.enums import Helper
-    from app.ai_helpers.models import OpinionLine, SurveyMatch, ValdkondProposal
+    from app.ai_helpers.models import SurveyMatch, ValdkondProposal
 
     matter = get_visible_matter(request, pk)
     chosen = {
         "valdkond": Helper.VALDKOND,
-        "rida": Helper.KODA_SAID,
         "kusimustik": Helper.SURVEY_MATCH,
     }.get(helper)
     if chosen is None or not switches.is_on(chosen):
@@ -4006,22 +4005,6 @@ def matter_ai_decide(request: HttpRequest, pk: Any, helper: str, finding: Any) -
             elif decision == "jata":
                 valdkond.dismiss(proposal, actor=request.user)
                 messages.success(request, "Ettepanek jäeti kõrvale.")
-            else:
-                raise DomainError("Tundmatu otsus.")
-        elif chosen == Helper.KODA_SAID:
-            line = OpinionLine.objects.filter(
-                pk=finding, submission__in=ai_teema._opinions(request.user, matter)
-            ).first()
-            if line is None:
-                raise Http404(AI_NOT_HERE)
-            if decision == "kinnita":
-                koda_said.accept(
-                    line, actor=request.user, text=str(request.POST.get("rida", line.line))
-                )
-                messages.success(request, "Rida kinnitati.")
-            elif decision == "jata":
-                koda_said.dismiss(line, actor=request.user)
-                messages.success(request, "Rida jäeti kõrvale.")
             else:
                 raise DomainError("Tundmatu otsus.")
         else:

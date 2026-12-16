@@ -6876,6 +6876,22 @@ class KodaOpinionForm(forms.Form):
         kwargs.setdefault("auto_id", "id_koja_arvamus_%s")
         super().__init__(*args, **kwargs)
         self.matter = matter
+        # While «Mida koda ütles» is on, a Kokkuvõte left empty is written by AI
+        # once the opinion is sent and read (owner, 16.12.2026).
+        from app.ai_helpers import koda_said, switches
+        from app.ai_helpers.enums import Helper
+
+        helper = switches.switch_for(Helper.KODA_SAID)
+        if (
+            helper.enabled
+            and matter is not None
+            and switches.scoped_matters(helper, type(matter).objects.filter(pk=matter.pk)).exists()
+        ):
+            widget = self.fields["summary"].widget
+            widget.attrs = {
+                **widget.attrs,
+                "placeholder": f"{widget.attrs['placeholder']} {koda_said.AI_WILL_WRITE}",
+            }
         set_choices(self, "stage", active_stages())
         cast(NextStageChoiceField, self.fields["stage"]).offer(next_stages)
         # Validation against the whole catalogue; the rendered order is the

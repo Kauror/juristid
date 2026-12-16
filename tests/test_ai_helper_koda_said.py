@@ -1,9 +1,9 @@
 """Helper 2: «mida koda ütles», one line per sent opinion (docs/adr/0255 §3.2, §5).
 
 The line must rest on a passage found word for word in the opinion; restricted
-opinions never leave; contact details are removed before the text is sent; a
-person accepts (as written, or edited) or dismisses. Every request goes to a
-fake client.
+opinions never leave; contact details are removed before the text is sent; the
+line is accepted at once and fills an empty Kokkuvõte, never a person's (owner,
+16.12.2026). Every request goes to a fake client.
 """
 
 from __future__ import annotations
@@ -68,13 +68,70 @@ def _on():
 
 
 @pytest.mark.django_db
-def test_a_line_resting_on_a_real_passage_waits_for_a_person():
+def _waiting():
+    """A line as the helper left it before the owner's 16.12.2026 change."""
+    line = OpinionLine.objects.get()
+    line.status = ProposalStatus.PENDING
+    line.decided_at = None
+    line.save()
+    return line
+
+
+def _clear(submission, summary=""):
+    type(submission).objects.filter(pk=submission.pk).update(summary=summary)
+
+
+@pytest.mark.django_db
+def test_a_line_resting_on_a_real_passage_fills_an_empty_summary_without_a_person():
     submission = _sent()
-    client = _answer(submission)
-    result = koda_said.run(_on(), 5, False, client)
+    _clear(submission)
+    result = koda_said.run(_on(), 5, False, _answer(submission))
     assert (result.sent, result.kept) == (1, 1)
     line = OpinionLine.objects.get()
-    assert line.status == ProposalStatus.PENDING and line.submission == submission
+    assert line.status == ProposalStatus.ACCEPTED and line.decided_by is None
+    assert line.decided_at is not None
+    submission.refresh_from_db()
+    assert submission.summary == "Koda tegi ettepaneku jätta § 3 välja."
+    assert koda_said.ai_written([submission]) == {submission.pk}
+
+
+@pytest.mark.django_db
+def test_a_summary_a_person_wrote_is_never_replaced():
+    submission = _sent()
+    _clear(submission, "Koda ei toeta eelnõud.")
+    koda_said.run(_on(), 5, False, _answer(submission))
+    submission.refresh_from_db()
+    assert submission.summary == "Koda ei toeta eelnõud."
+    assert koda_said.ai_written([submission]) == set()
+
+
+@pytest.mark.django_db
+def test_a_persons_edit_of_the_ai_summary_drops_the_mark():
+    submission = _sent()
+    _clear(submission)
+    koda_said.run(_on(), 5, False, _answer(submission))
+    _clear(submission, "Koda tegi ettepaneku jätta § 3 välja ja lühendada tähtaega.")
+    submission.refresh_from_db()
+    assert koda_said.ai_written([submission]) == set()
+
+
+@pytest.mark.django_db
+def test_the_one_off_step_accepts_waiting_lines_and_fills_empty_summaries():
+    from io import StringIO
+
+    from django.core.management import call_command
+
+    submission = _sent()
+    _clear(submission)
+    koda_said.run(_on(), 5, False, _answer(submission))
+    _clear(submission)
+    _waiting()
+    out = StringIO()
+    call_command("fill_opinion_summaries", stdout=out)
+    assert json.loads(out.getvalue()) == {"accepted": 1, "filled": 1}
+    submission.refresh_from_db()
+    assert submission.summary == "Koda tegi ettepaneku jätta § 3 välja."
+    assert OpinionLine.objects.get().status == ProposalStatus.ACCEPTED
 
 
 @pytest.mark.django_db
@@ -124,7 +181,7 @@ def test_accepting_an_edited_line_keeps_the_models_own():
     person = factories.UserFactory()
     submission = _sent()
     koda_said.run(_on(), 5, False, _answer(submission))
-    line = OpinionLine.objects.get()
+    line = _waiting()
     koda_said.accept(line, actor=person, text="Koda soovib § 3 välja jätta.")
     line.refresh_from_db()
     assert line.line == "Koda soovib § 3 välja jätta." and line.proposed_line.startswith(
@@ -139,7 +196,7 @@ def test_accepting_an_edited_line_keeps_the_models_own():
 def test_an_empty_or_long_edit_is_refused():
     submission = _sent()
     koda_said.run(_on(), 5, False, _answer(submission))
-    line = OpinionLine.objects.get()
+    line = _waiting()
     with refused(koda_said.EMPTY_LINE):
         koda_said.accept(line, actor=None, text="   ")
     with refused(koda_said.TOO_LONG):
@@ -161,6 +218,7 @@ def test_the_administrator_accepts_on_the_page(client):
     verified(client, tech, secret)
     submission = _sent()
     koda_said.run(_on(), 5, False, _answer(submission))
+    _waiting()
     html = client.get(reverse("haldus:ai_helpers")).content.decode()
     assert "Koda tegi ettepaneku jätta § 3 välja." in html
     line = OpinionLine.objects.get()

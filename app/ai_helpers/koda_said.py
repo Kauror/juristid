@@ -5,8 +5,13 @@ For a SENT `Koja arvamus` of a sendable Teema, neither itself nor its sent file
 what Koda said or proposed and quotes the passage it rests on. The quote must be
 in the text word for word (ADR 0227 §7's check, `riigikogu.analysis.quote_in`);
 a line without one is REJECTED and never offered. E-mail addresses and phone
-numbers are removed before the text is sent. A person accepts the line (as it
-is or edited) or dismisses it; nothing is shown outside Haldus.
+numbers are removed before the text is sent.
+
+Owner, 16.12.2026: there is no accept step. A line that passes the quote check is
+accepted at once and written into the opinion's own «Kokkuvõte» when that is empty;
+a Kokkuvõte a person wrote is never touched, and a person's edit replaces the line.
+A Kokkuvõte that is still the helper's line, unchanged, is marked as made by AI
+wherever it is shown (`ai_written`), and ChatGPT gets it with the opinion's file.
 """
 
 from __future__ import annotations
@@ -41,6 +46,10 @@ MAX_TOKENS = 1500
 ALREADY = "See rida on juba otsustatud."
 EMPTY_LINE = "Rida ei saa olla tühi."
 TOO_LONG = f"Rida võib olla kuni {LINE_MAX} märki."
+#: After a Kokkuvõte the helper wrote (owner, 16.12.2026).
+AI_MARK = "(kokkuvõtte koostas AI)"
+#: After the Kokkuvõte box's example while the helper is on (owner, 16.12.2026).
+AI_WILL_WRITE = "(tühjaks jättes koostab kokkuvõtte AI)"
 
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 #: A phone number: one after «+372» or «tel», or 7–8 digits in a row starting 5–7. Not a
@@ -186,16 +195,18 @@ def run(switch: HelperSwitch, limit: int, dry_run: bool, client: Any = None) -> 
         line = ai_call.clean_line(row.get("line"))[:LINE_MAX]
         quote = str(row.get("quote") or "").strip()
         ok = bool(line) and _quote_found(quote, text)
-        OpinionLine.objects.create(
+        created = OpinionLine.objects.create(
             submission=submission,
             line=line or "—",
             proposed_line=line,
             quote=quote[:2000],
-            status=ProposalStatus.PENDING if ok else ProposalStatus.REJECTED,
+            status=ProposalStatus.ACCEPTED if ok else ProposalStatus.REJECTED,
             rejected_why="" if ok else "tsitaati arvamuse tekstist ei leitud",
             model=usage.model,
+            decided_at=timezone.now() if ok else None,
         )
         if ok:
+            fill_summary(created)
             result.kept += 1
         else:
             result.rejected += 1
@@ -219,7 +230,57 @@ def accept(line: OpinionLine, *, actor: Any, text: str | None = None) -> Opinion
     locked.decided_by = actor
     locked.decided_at = timezone.now()
     locked.save(update_fields=["line", "status", "decided_by", "decided_at", "updated_at"])
+    fill_summary(locked)
     return locked
+
+
+@transaction.atomic
+def fill_summary(line: OpinionLine) -> bool:
+    """Write an accepted line into its opinion's empty Kokkuvõte; never over a person's text.
+
+    Saved through the model, so search and the opinion facts refresh as after an
+    edit by hand. True when the Kokkuvõte was written.
+    """
+    if line.status != ProposalStatus.ACCEPTED or not line.line.strip() or line.line == "—":
+        return False
+    submission = Submission.objects.select_for_update().get(pk=line.submission_id)
+    if submission.summary.strip():
+        return False
+    submission.summary = line.line
+    submission.save(update_fields=["summary", "updated_at"])
+    return True
+
+
+def apply_waiting() -> dict[str, int]:
+    """Once, at the change to no accept step: every waiting line is accepted and filled.
+
+    A line accepted earlier fills an empty Kokkuvõte too. Returns the counts.
+    """
+    accepted = filled = 0
+    for line in OpinionLine.objects.filter(
+        status__in=[ProposalStatus.PENDING, ProposalStatus.ACCEPTED]
+    ).order_by("created_at"):
+        if line.status == ProposalStatus.PENDING:
+            line.status = ProposalStatus.ACCEPTED
+            line.decided_at = timezone.now()
+            line.save(update_fields=["status", "decided_at", "updated_at"])
+            accepted += 1
+        filled += fill_summary(line)
+    return {"accepted": accepted, "filled": filled}
+
+
+def ai_written(submissions: Any) -> set[Any]:
+    """The pks among ``submissions`` whose Kokkuvõte is still the helper's line, unchanged."""
+    summaries = {s.pk: s.summary.strip() for s in submissions if (s.summary or "").strip()}
+    if not summaries:
+        return set()
+    return {
+        pk
+        for pk, line in OpinionLine.objects.filter(
+            submission_id__in=list(summaries), status=ProposalStatus.ACCEPTED
+        ).values_list("submission_id", "line")
+        if summaries[pk] == line.strip()
+    }
 
 
 @transaction.atomic

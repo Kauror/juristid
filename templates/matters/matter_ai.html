@@ -46,38 +46,6 @@ The same wrapper, header and rail as `Registritest` (`matter_registers.html`).
             <p class="regwatch__meta">{% if p.status == "ACCEPTED" %}Kinnitas{% else %}Kõrvale jättis{% endif %} {{ p.decided_by.display_name|default:"—" }} {{ p.decided_at|date:"j.n.Y" }}</p>
             {% endfor %}
 
-          {% elif section.key == "KODA_SAID" %}
-            {% if section.pending %}
-            <ul class="classify">
-              {% for row in section.pending %}
-              <li class="classify__row">
-                <div class="classify__topic">
-                  <span>{{ row.submission.title }}</span>
-                  <span class="classify__meta">Saadetud {{ row.submission.sent_at|date:"j.n.Y"|default:"—" }}</span>
-                  <span class="classify__meta">Tsitaat arvamusest: «{{ row.quote|truncatechars:400 }}»</span>
-                  {% if not ai_may_decide %}<span>{{ row.line }}</span>{% endif %}
-                </div>
-                {% if ai_may_decide %}
-                <form class="classify__form" method="post" action="{% url 'matters:matter_ai_decide' pk=matter.pk helper='rida' finding=row.pk %}">
-                  {% csrf_token %}
-                  <textarea class="field__input field__input--prose" name="rida" rows="3" maxlength="{{ section.line_max }}" aria-label="Mida koda ütles">{{ row.line }}</textarea>
-                  <button type="submit" name="otsus" value="kinnita" class="button button--primary button--tiny">Kinnita</button>
-                  <button type="submit" name="otsus" value="jata" class="button button--quiet button--tiny">Jäta kõrvale</button>
-                </form>
-                {% endif %}
-              </li>
-              {% endfor %}
-            </ul>
-            {% else %}
-            <p class="statpanel__empty">Ridu, mis ootaksid otsust, ei ole.</p>
-            {% endif %}
-            {% if section.decided %}
-            <div class="accttable"><table class="data-table" aria-label="Kinnitatud read">
-              <thead><tr><th scope="col">Arvamus</th><th scope="col">Mida koda ütles</th><th scope="col">Kinnitas</th></tr></thead>
-              <tbody>{% for row in section.decided %}<tr><td>{{ row.submission.title }}</td><td>{{ row.line }}{% if row.proposed_line and row.proposed_line != row.line %} <span class="classify__meta">(muudetud)</span>{% endif %}</td><td>{{ row.decided_by.display_name|default:"—" }}</td></tr>{% endfor %}</tbody>
-            </table></div>
-            {% endif %}
-
           {% elif section.key == "BILL_CHANGES" %}
             {% if not section.bills %}
             <p class="statpanel__empty">Selle teema eelnõu ei ole võrdlemiseks valitud.</p>

@@ -1429,10 +1429,32 @@ def _effective_date(record: Any, today: date) -> dict[str, Any]:
     }
 
 
-def _submission(submission: Any) -> dict[str, Any]:
+#: Said with a Kokkuvõte the AI helper wrote (owner, 16.12.2026).
+AI_SUMMARY_NOTE = (
+    "This summary was written by AI from the opinion's file. It may not give the full picture: "
+    "read the opinion file before relying on it."
+)
+
+
+def _opinion_file(submission: Any) -> dict[str, Any] | None:
+    """The sent file, so a summary can always be checked against it; never a restricted one."""
+    from app.core.enums import Visibility
+
+    version = getattr(submission, "final_version", None)
+    document = getattr(version, "document", None) if version is not None else None
+    if document is None or document.visibility_override == Visibility.RESTRICTED:
+        return None
+    return {
+        "id": ids.format_source_id(ids.DOCUMENT, document.pk),
+        "url": links.document_url(document.pk),
+    }
+
+
+def _submission(submission: Any, *, summary_by_ai: bool = False) -> dict[str, Any]:
     from app.submissions.enums import NOT_AN_OPINION_KINDS, SubmissionStatus
 
     is_opinion = submission.kind not in NOT_AN_OPINION_KINDS
+    summary_by_ai = summary_by_ai and bool(submission.summary)
     return {
         "id": ids.format_source_id(ids.SUBMISSION, submission.pk),
         "kind": submission.kind,
@@ -1457,6 +1479,9 @@ def _submission(submission: Any) -> dict[str, Any]:
         "channel": submission.channel or None,
         "reference": submission.reference or None,
         "summary": _clip(submission.summary, SUMMARY_CHARS) or None,
+        "summary_written_by_ai": summary_by_ai,
+        "summary_note": AI_SUMMARY_NOTE if summary_by_ai else None,
+        "opinion_file": _opinion_file(submission),
     }
 
 
@@ -1499,7 +1524,9 @@ def _snapshot(user: Any, matter: Any, today: date) -> dict[str, Any]:
     facts = matter_intelligence(matter, user, today)
     sent_rows = Submission.objects.filter(matter=matter).visible_to(user).historically_sent()
     sent = list(
-        sent_rows.prefetch_related("recipients").order_by("-sent_at", "-pk")[: LIST_LIMIT * 2]
+        sent_rows.select_related("final_version__document")
+        .prefetch_related("recipients")
+        .order_by("-sent_at", "-pk")[: LIST_LIMIT * 2]
     )
     # Counted in the database, never from the list above, which is cut
     # (MCPSEC-05): a Matter with 25 sends has sent 25.
@@ -1671,6 +1698,9 @@ def _snapshot_body(
     work_status: Any,
     victories: list[Any],
 ) -> dict[str, Any]:
+    from app.ai_helpers.koda_said import ai_written
+
+    sent_by_ai = ai_written(sent)
     from app.documents.models import Document
     from app.legacy_import.historical_views import visible_links
     from app.matters.models import Entry
@@ -1736,7 +1766,10 @@ def _snapshot_body(
         "commencements": [_effective_date(record, today) for record in facts.effective_dates][
             :LIST_LIMIT
         ],
-        "submissions_sent": [_submission(submission) for submission in sent],
+        "submissions_sent": [
+            _submission(submission, summary_by_ai=submission.pk in sent_by_ai)
+            for submission in sent
+        ],
         "open_feedback_waits": [
             {
                 "id": ids.format_source_id(ids.ENGAGEMENT, wait.pk),
@@ -3417,14 +3450,16 @@ def _fetch_submission(user: Any, source: ids.SourceId) -> dict[str, Any]:
 
     submission = (
         _live(Submission.objects.visible_to(user))
-        .select_related("matter")
+        .select_related("matter", "final_version__document")
         .prefetch_related("recipients")
         .filter(pk=source.pk)
         .first()
     )
     if submission is None:
         raise NotFound()
-    facts = _submission(submission)
+    from app.ai_helpers.koda_said import ai_written
+
+    facts = _submission(submission, summary_by_ai=bool(ai_written([submission])))
     if submission.sent_at is None:
         facts["sent"] = {**_dated(None, "EXACT", MISSING), "time_recorded": False}
     body = _lines(
@@ -3443,6 +3478,8 @@ def _fetch_submission(user: Any, source: ids.SourceId) -> dict[str, Any]:
         ("Channel", submission.channel),
         ("Reference", submission.reference),
         ("Summary", submission.summary),
+        ("Summary note", facts["summary_note"]),
+        ("Opinion file", facts["opinion_file"]["url"] if facts["opinion_file"] else None),
         ("Notes", submission.notes),
     )
     return _answer(
