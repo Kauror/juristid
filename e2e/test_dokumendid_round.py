@@ -26,7 +26,7 @@ LONG = "Valitsuse_kommenteeritud_ettepanek_" + "pikk_failinimi_" * 6 + "lopp.pdf
 
 def _detail_of(page, base_url, title):
     row = page.locator(".doctable tbody tr", has_text=title)
-    href = row.locator(".table__title a").first.get_attribute("href")
+    href = row.locator(".table__title a.doctable__info").get_attribute("href")
     page.goto(f"{base_url}{href}")
     page.wait_for_load_state("networkidle")
 
@@ -179,8 +179,8 @@ def test_a_long_filename_wraps_and_nothing_scrolls_sideways(page, base_url, file
 def test_a_reader_gets_the_file_and_no_correction_area(page, base_url, filed):
     detail_href = (
         page.locator(".doctable tbody tr", has_text="Ministeeriumi kiri")
-        .locator(".table__title a")
-        .first.get_attribute("href")
+        .locator(".table__title a.doctable__info")
+        .get_attribute("href")
     )
     sign_out(page, base_url)
     sign_in(page, base_url, READER)

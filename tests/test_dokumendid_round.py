@@ -78,17 +78,21 @@ def docx(signed_in, normal_matter, evidence_root):
 # ---------------------------------------------------------------------------
 
 
-def test_the_list_has_no_vaata_sisu_and_the_title_opens_the_document_page(
-    signed_in, normal_matter, pdf
-):
+def test_the_list_has_no_vaata_sisu_and_the_title_opens_the_file(signed_in, normal_matter, pdf):
+    """The title opens the file itself (owner, 2026-12-16); the page is in ⋯."""
     DocumentVersion.objects.filter(pk=pdf.pk).update(extraction_state=ExtractionState.DONE)
 
     row = _row(_list(signed_in, normal_matter), pdf.document_id)
 
     assert "Vaata sisu" not in row
     title = _between(row, 'class="table__title"', "</td>")
-    assert title.count("<a ") == 1
-    assert reverse("documents:document_detail", kwargs={"pk": pdf.document_id}) in title
+    # The title, and the ⓘ after it that opens the document page.
+    assert title.count("<a ") == 2
+    page = reverse("documents:document_detail", kwargs={"pk": pdf.document_id})
+    assert f'<a class="doctable__info" href="{page}" title="Dokumendi leht">' in title
+    assert reverse("documents:open", kwargs={"pk": pdf.pk}) in title or (
+        reverse("documents:download", kwargs={"pk": pdf.pk}) in title
+    )
 
 
 def test_the_upload_button_says_lae_ules(signed_in, normal_matter, pdf):

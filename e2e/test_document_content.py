@@ -142,7 +142,7 @@ def test_a_pdf_uploaded_through_saabunud_becomes_searchable_by_its_contents(
 
     # The state is still recorded and still reported, on the surface that
     # exists to answer questions about one file.
-    detail_url = row.locator(".table__title a").first.get_attribute("href")
+    detail_url = row.locator(".table__title a.doctable__info").get_attribute("href")
     page.goto(f"{base_url}{detail_url}")
     # Under «Dokumendi andmed» since the owner's review of 2026-10-26.
     open_disclosure(page.locator("#dokumendi-andmed"))
@@ -175,7 +175,7 @@ def test_a_pdf_uploaded_through_saabunud_becomes_searchable_by_its_contents(
     # (02-EKRAANID §G, docs/design-v2-compatibility.md DS-10). The extraction is
     # untouched — the fragment this test is really about is asserted below,
     # through the search that reads the same derivative.
-    title_link = row.locator(".table__title a").first
+    title_link = row.locator(".table__title a.doctable__info")
     expect(title_link).to_be_visible()
     page.goto(f"{base_url}{title_link.get_attribute('href')}")
     expect(page.get_by_role("heading", name="Originaal")).to_be_visible()
@@ -304,7 +304,9 @@ def test_an_email_shows_its_sender_and_its_attachments(
     # The message specifically, not `.first`: the documents table is newest
     # first, so the attachments extracted from this message sort above it.
     message_row = page.locator("tr", has_text="kooskolastus.eml").first
-    page.goto(f"{base_url}{message_row.locator('.table__title a').first.get_attribute('href')}")
+    page.goto(
+        f"{base_url}{message_row.locator('.table__title a.doctable__info').get_attribute('href')}"
+    )
 
     # The «Tuletatud eelvaade» block is gone from this page with the v2 design,
     # and with it the rendered parsed headers (02-EKRAANID §G,

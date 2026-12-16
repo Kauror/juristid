@@ -341,9 +341,11 @@ def test_the_source_page_link_is_there_and_the_generated_rows_are_not():
     assert row.all(cls="uxtl__mssub") == []
     assert "Allikas" not in row.words() and "capture näidis-01" not in row.words()
     assert row.all(cls="uxtl__histref") == []
-    links = {a.words(): a.attrs["href"] for a in row.all("a", "uxtl__link")}
-    assert links["OneNote'i koopia"] == PAGE_URL + "#plokk-0"
-    assert links["Sama OneNote'i lehe failid (3)"] == PAGE_URL + "#sisu-heading"
+    # The source is one icon at the line's end (owner, 2026-12-16), and the
+    # page's other files are not offered from the row.
+    assert row.one("summary").one("a", "uxtl__histonenote").attrs["href"] == PAGE_URL + "#plokk-0"
+    assert row.all("a", "uxtl__link") == []
+    assert "Sama OneNote'i lehe failid" not in row.words()
     assert "Ava OneNote'i leht Juristides" not in row.words()
 
 
@@ -362,17 +364,23 @@ def test_direct_files_each_carry_title_filename_day_comment_and_bytes():
     entries = row.all("li", "uxtl__histfile")
     assert len(entries) == 2
     first, second = entries
-    assert first.one("a", "uxtl__file").attrs["href"] == "/dokumendid/1/"
+    # The title opens the file; the ⓘ after it opens the document page
+    # (owner, 2026-12-16).
+    assert first.one("a", "uxtl__file").attrs["href"] == "/dokumendid/1/ava/"
     assert first.one("a", "uxtl__file").words() == "Näidiseelnõu lisa 1"
-    assert "NAIDIS_LISA_1.pdf · lisatud OneNote'i 29.07.2026" in first.words()
+    info = first.one("a", "uxtl__histinfo")
+    assert info.attrs["href"] == "/dokumendid/1/"
+    assert info.attrs["title"] == "Dokumendi leht"
+    assert first.one(cls="uxtl__histfilename").words() == "NAIDIS_LISA_1.pdf"
+    assert "lisatud OneNote'i" not in first.words()
     assert first.one(cls="uxtl__histcomment").words() == (
         "Märkus OneNote'is: näidiskiri ministeeriumile"
     )
-    assert first.one("a", "uxtl__histopen").attrs["href"] == "/dokumendid/1/ava/"
-    assert first.one("a", "uxtl__histopen").words() == "Ava või laadi alla — NAIDIS_LISA_1.pdf"
-    # An unknown day is said as the source says it, with no «lisatud OneNote'i».
-    assert "lisamise kuupäev teadmata · lisatud enne praeguse lehe loomist" in second.words()
-    assert "lisatud OneNote'i lisamise" not in second.words()
+    assert first.all(cls="uxtl__histopen") == []
+    assert "Ava või laadi alla" not in row.words()
+    # The day is the row's, not each file's.
+    assert "lisamise kuupäev teadmata" not in second.words()
+    assert "NAIDIS_LISA_2.pdf · lisatud enne praeguse lehe loomist" in second.words()
     assert "lisatud enne praeguse lehe loomist" not in first.words()
 
 
@@ -397,10 +405,9 @@ def test_a_next_actions_note_is_labelled_history_and_offers_no_control():
     assert [p.words() for p in row.one(cls="uxtl__histtext").all("p")] == [
         "küsida ministeeriumilt uut versiooni"
     ]
-    # History, not a task: no form, no checkbox, no button but the copy icon.
+    # History, not a task: no form, no checkbox, and no button at all.
     assert row.all("input") == [] and row.all("form") == [] and row.all("select") == []
-    # History, not a task: the only buttons are the two copy icons.
-    assert [b.attrs.get("class") for b in row.all("button")] == ["uxtl__icon uxtl__icon--copy"] * 2
+    assert row.all("button") == []
     assert not row.all(cls="uxtl__next") and not row.all(cls="uxtl__nextlabel")
 
 

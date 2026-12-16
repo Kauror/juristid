@@ -53,6 +53,7 @@ def _item(**given):
         "is_entry": False,
         "entry_gist": "",
         "occurred_at": timezone.now() - dt.timedelta(days=3),
+        "row_key": "00000000-0000-4000-8000-000000000001",
     }
     base.update(given)
     return SimpleNamespace(**base)
@@ -87,7 +88,11 @@ def test_only_what_happened_is_an_act_of_the_phase():
     acts = acts_by_phase(_timeline(sitting, estimate, ahead, later), _PATTERN)
 
     assert acts["riigikogus"].count == 1
-    assert [what for _, what in acts["riigikogus"].dots] == ["Õiguskomisjoni istung"]
+    assert [what for _, what, _key in acts["riigikogus"].dots] == ["Õiguskomisjoni istung"]
+    # The dot links to its own row in Tegevused (owner, 2026-12-16).
+    assert [key for _, _what, key in acts["riigikogus"].dots] == [
+        "00000000-0000-4000-8000-000000000001"
+    ]
 
 
 def test_a_phase_with_only_expectations_draws_no_acts():

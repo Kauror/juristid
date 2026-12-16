@@ -140,15 +140,17 @@ def test_a_historical_row_opens_and_closes_by_keyboard(page, width):
     expect(summary).to_have_text(
         re.compile(r"^\s*27\.07\.2026\s+4 dokumenti\s+Näidisamet saatis kooskõlastusringile")
     )
-    expect(note.get_by_text("OneNote'i koopia")).to_be_hidden()
+    expect(note.locator(".uxtl__histpanel")).to_be_hidden()
+    # The source is one icon on the line, there whether open or not.
+    expect(summary.locator("a.uxtl__histonenote")).to_be_visible()
     _shot(page, f"collapsed-{width}")
 
     summary.focus()
     expect(summary).to_be_focused()
     page.keyboard.press("Enter")
     expect(details).to_have_attribute("open", "")
-    expect(note.get_by_role("link", name="OneNote'i koopia")).to_be_visible()
-    expect(note.get_by_role("link", name="Sama OneNote'i lehe failid (4)")).to_be_visible()
+    expect(note.locator(".uxtl__histpanel")).to_be_visible()
+    expect(note.get_by_role("link", name=re.compile("Sama OneNote'i lehe failid"))).to_have_count(0)
     expect(note.locator("li.uxtl__histfile")).to_have_count(4)
     expect(note.get_by_text("lisatud enne praeguse lehe loomist")).to_be_visible()
     # Focus stays on the line, and the focus ring is drawn.
@@ -160,7 +162,7 @@ def test_a_historical_row_opens_and_closes_by_keyboard(page, width):
 
     page.keyboard.press("Space")
     expect(details).not_to_have_attribute("open", re.compile(".*"))
-    expect(note.get_by_text("OneNote'i koopia")).to_be_hidden()
+    expect(note.locator(".uxtl__histpanel")).to_be_hidden()
 
 
 def test_the_accessible_name_is_the_line_and_the_tag_is_read_as_words(page):
@@ -202,7 +204,9 @@ def test_the_document_row_lists_every_file_and_stands_beside_the_button_rows(pag
     )
     files.locator("summary").click()
     expect(files.locator("li.uxtl__histfile")).to_have_count(3)
-    expect(files.get_by_role("link", name="Ava või laadi alla — EELNÕU.pdf")).to_be_visible()
+    # The title opens the file; the ⓘ after it is the document page.
+    expect(files.get_by_role("link", name="EELNÕU.pdf", exact=True)).to_be_visible()
+    expect(files.get_by_role("link", name="Dokumendi leht — EELNÕU.pdf")).to_be_visible()
 
     # A row of the older kind keeps its button; opening it (app.js, one open at
     # a time) leaves the disclosure as the reader left it.
@@ -232,10 +236,10 @@ def test_the_row_works_with_no_script_at_all(browser):
         page = context.new_page()
         _open_page(page, width=375, with_script=False)
         note = _row(page, "onenote-note:a")
-        expect(note.get_by_text("OneNote'i koopia")).to_be_hidden()
+        expect(note.locator(".uxtl__histpanel")).to_be_hidden()
         note.locator("summary").click()
         expect(note.locator("details")).to_have_attribute("open", "")
-        expect(note.get_by_role("link", name="OneNote'i koopia")).to_be_visible()
+        expect(note.locator(".uxtl__histpanel")).to_be_visible()
         assert not document_overflows(page)
         _shot(page, "no-script-375")
     finally:

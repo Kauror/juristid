@@ -191,7 +191,11 @@ def test_a_phase_carries_its_acts_and_the_year_is_written_where_it_changes():
         RailStep("riigikogus", "Riigikogu", KIND_PHASE, "current", sort_on=dt.date(2026, 9, 14)),
         RailStep("x", "Tähtaeg", KIND_MILESTONE, "future", sort_on=dt.date(2026, 12, 1)),
     ]
-    acts = {"riigikogus": PhaseActs("etapp-7", 3, (("20.10.2026", "Komisjon"),))}
+    acts = {
+        "riigikogus": PhaseActs(
+            "etapp-7", 3, (("20.10.2026", "Komisjon", "onenote:day:2026-10-20"),)
+        )
+    }
 
     drawn = with_acts_and_years(steps, acts)
 

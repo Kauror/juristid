@@ -7,6 +7,18 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
+# UI-puhastus (16.12.2026, KO «click on the dot … take me to the entry», «the first link opens the file», mustandid kinnitatud 13:43): PR A — Tegevused ja Dokumendid.
+# Kuupäev = paigalduse päev; paranda, kui paigaldus jääb hilisemaks. Kui sama päeva kirje on juba olemas, lisa read sinna.
+[[day]]
+date = 2026-12-17
+basis = "deployment"
+changes = [
+  "Teema «Menetluse kulg»: etapi all olevale täpile klõpsates avaneb Tegevustes just see kirje.",
+  "Tegevused, OneNote'i failid: faili pealkiri avab nüüd faili enda; väike ⓘ selle järel avab dokumendi lehe. «Ava või laadi alla» ja «lisatud OneNote'i …» kuupäev on ära.",
+  "Tegevused, OneNote'i märkmed: allikas on üks OneNote'i ikoon rea lõpus. Avatud märkmest on ära «OneNote'i koopia» koos kopeerimisnupuga, «ühine leht», «Sama OneNote'i lehe failid», failide pealkirjad ja rea lingi kopeerimisnupp. Märge, mille all pole rohkem midagi näidata, on lihtsalt rida, mida ei saa lahti teha.",
+  "Teema Dokumendid: dokumendi pealkiri avab faili enda; väike ⓘ pealkirja järel avab dokumendi lehe.",
+]
+
 # r137 (16.12.2026, KO «let's make a new tab … AI … Let's remove that text»): teema vahekaart «AI» (ADR 0255 muudatus), «Teemad» teekonnarida teema lehelt ära.
 # r138 (16.12.2026, KO «The design really needs help … Excel export»): «Küsi» kaart ja Exceli eksport (ADR 0260 muudatus).
 # r139 (16.12.2026, KO «pre-filled for the summary on the opinion side … no accept or not accept»): «Mida koda ütles» täidab arvamuse kokkuvõtte (ADR 0255, 0095 muudatus).
