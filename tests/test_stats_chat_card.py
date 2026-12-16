@@ -15,7 +15,7 @@ from django.urls import reverse
 
 from app.audit.enums import SecurityEventType
 from app.audit.models import SecurityAuditEvent
-from app.stats_chat import access, chart, limits
+from app.stats_chat import access, limits, present
 from app.stats_chat.enums import Audience, Feedback, QuestionStatus
 from app.stats_chat.models import ChatSettings, ChatSettingsChange, Question
 from tests import factories
@@ -89,7 +89,7 @@ def _answered(user: Any, **extra: Any) -> Question:
 
 
 @pytest.mark.django_db
-def test_the_card_shows_the_tools_table_its_picture_and_how_it_was_worked_out(client, on):
+def test_the_card_shows_the_answer_its_table_and_bars_without_the_technical_working(client, on):
     user = factories.UserFactory()
     _allow(user)
     client.force_login(user)
@@ -98,42 +98,126 @@ def test_the_card_shows_the_tools_table_its_picture_and_how_it_was_worked_out(cl
         reverse("stats_chat:ask") + f"?vestlus={question.conversation}"
     ).content.decode()
     assert "2025. aastal oli teemasid kõige rohkem." in html
-    assert "Teemad aastate kaupa" in html and "<td>30</td>" in html
-    assert "<svg" in html
-    assert "Kuidas see arvutati" in html and "<code>query_data</code>" in html
-    assert "Teema loetakse aasta järgi" in html
+    assert "Teemad aastate kaupa" in html and '<td class="kusi__num">30</td>' in html
+    assert 'class="kusibars"' in html and "--share: 100.0%" in html
+    assert "Kuidas see arvutati" in html and "Teema loetakse aasta järgi" in html
+    # Owner, 16.12.2026: no tool names, arguments, timings or model for the user.
+    assert "query_data" not in html and "claude-opus" not in html and " ms<" not in html
     assert "kontrolli tabelist: 45" in html
+    assert reverse("stats_chat:table_xlsx", kwargs={"pk": question.pk, "index": 1}) in html
+    assert reverse("stats_chat:answer_xlsx", kwargs={"pk": question.pk}) in html
     assert reverse("stats_chat:table_csv", kwargs={"pk": question.pk, "index": 1}) in html
 
 
-def test_the_picture_is_drawn_only_from_numbers():
-    assert chart.svg(TABLE).startswith("<svg")
-    assert 'width="100%"' in chart.svg(TABLE)
-    assert chart.svg({**TABLE, "chart": "none"}) == ""
-    assert chart.svg({**TABLE, "rows": [[2024, "palju"], [2025, 3]]}) == ""
-    assert chart.svg({**TABLE, "chart_y": ["missing"]}) == ""
-    many = [[year, 1] for year in range(1900, 1900 + chart.MAX_CATEGORIES + 1)]
-    assert chart.svg({**TABLE, "rows": many}) == ""
+@pytest.mark.django_db
+def test_a_technical_administrator_also_sees_the_tool_steps(client, on, monkeypatch):
+    """The steps follow `may_open_system` (a verified technical administrator)."""
+    from app.haldus import sections
+
+    user = factories.UserFactory()
+    _allow(user)
+    client.force_login(user)
+    question = _answered(user)
+    monkeypatch.setattr(sections, "may_open_system", lambda request: True)
+    html = client.get(
+        reverse("stats_chat:ask") + f"?vestlus={question.conversation}"
+    ).content.decode()
+    assert "<code>query_data</code>" in html and "claude-opus-5-5" in html
 
 
-def test_model_and_record_text_in_the_picture_is_escaped():
-    """The picture is inlined with mark_safe: every text the model or a record wrote
-    (title, headers, categories) must reach it as text, never as markup."""
-    from xml.etree import ElementTree
+def test_cells_read_as_a_person_reads_them():
+    table = {
+        "keys": ["year", "share", "partial", "area", "sent"],
+        "headers": ["Aasta", "Osakaal, %", "Aasta pooleli", "Valdkond", "Saadetud"],
+        "rows": [
+            ["2025-01-01", 54.27135678391960, False, "Maksud ja toll", "2025-03-05"],
+            ["2026-01-01", 65.19823788546256, True, None, "2026-11-30"],
+        ],
+    }
+    view = present.table_view(table, 1)
+    assert [[c["text"] for c in row] for row in view["rows"]] == [
+        ["2025", "54,3", "Ei", "Maksud ja toll", "5.3.2025"],
+        ["2026", "65,2", "Jah", "Määramata", "30.11.2026"],
+    ]
+    assert [h["numeric"] for h in view["headers"]] == [False, True, False, False, False]
+    assert present.number_text(12345) == "12\u00a0345"
+    assert present.cell_text(None, present.NUMBER) == "—"
+    assert present.cell_text("2026-03-01", present.MONTH) == "03.2026"
 
-    hostile = '<script>alert(1)</script>"&<>'
-    drawn = chart.svg(
-        {
-            **TABLE,
-            "title": hostile,
-            "headers": [hostile, hostile],
-            "rows": [[hostile, 1], ["x</text><script>", 2]],
-            "chart_x": "year",
-        }
+
+def test_bars_are_drawn_only_from_numbers():
+    kinds = present.kinds(TABLE)
+    drawn = present.bars(TABLE, kinds)
+    assert drawn is not None and drawn["time"] is False  # integer years read as numbers
+    assert [i["share_css"] for i in drawn["items"]] == ["40.0", "100.0", "23.3"]
+    assert present.bars({**TABLE, "chart": "none"}, kinds) is None
+    assert present.bars({**TABLE, "rows": [[2024, "palju"], [2025, 3]]}, kinds) is None
+    assert present.bars({**TABLE, "chart_y": ["missing"]}, kinds) is None
+    many = [[year, 1] for year in range(1900, 1900 + present.MAX_BARS + 1)]
+    assert present.bars({**TABLE, "rows": many}, kinds) is None
+    years = {**TABLE, "rows": [["2024-01-01", 12], [None, 3]]}
+    timed = present.bars(years, present.kinds(years))
+    assert timed["time"] is True and timed["items"][1]["label"] == "Määramata"
+    assert timed["items"][1]["unset"] is True
+
+
+@pytest.mark.django_db
+def test_record_text_in_the_card_is_escaped(client, on):
+    """No mark_safe any more: titles, headers and categories reach the page as text."""
+    user = factories.UserFactory()
+    _allow(user)
+    client.force_login(user)
+    hostile = "<script>alert(1)</script>"
+    table = {**TABLE, "title": hostile, "headers": [hostile, hostile], "rows": [[hostile, 1]]}
+    question = _answered(user, card={"answer": "x", "tables": [table]})
+    html = client.get(
+        reverse("stats_chat:ask") + f"?vestlus={question.conversation}"
+    ).content.decode()
+    assert "<script>alert(1)" not in html and "&lt;script&gt;alert(1)" in html
+
+
+@pytest.mark.django_db
+def test_a_table_and_the_whole_answer_download_as_excel_for_the_asker_only(client, on):
+    import io
+
+    from openpyxl import load_workbook
+
+    user, other = factories.UserFactory(), factories.UserFactory()
+    _allow(user, other)
+    table = {
+        **TABLE,
+        "keys": ["year", "share", "partial"],
+        "headers": ["Aasta", "Osakaal, %", "Aasta pooleli"],
+        "rows": [["2025-01-01", 54.271356, False], ["2026-01-01", 65.19823, True]],
+    }
+    question = _answered(user, card={"answer": "Vastus.", "definition": "Nii.", "tables": [table]})
+    one = reverse("stats_chat:table_xlsx", kwargs={"pk": question.pk, "index": 1})
+    whole = reverse("stats_chat:answer_xlsx", kwargs={"pk": question.pk})
+
+    client.force_login(other)
+    assert client.get(one).status_code == 404 and client.get(whole).status_code == 404
+    client.force_login(user)
+    assert (
+        client.get(
+            reverse("stats_chat:table_xlsx", kwargs={"pk": question.pk, "index": 2})
+        ).status_code
+        == 404
     )
-    assert drawn.startswith("<svg")
-    assert "<script" not in drawn and "</text><script>" not in drawn
-    ElementTree.fromstring(drawn)  # noqa: S314 - our own output; well-formed means nothing escaped a node
+
+    sheet = load_workbook(io.BytesIO(client.get(one).content)).worksheets[0]
+    assert [list(r) for r in sheet.iter_rows(values_only=True)] == [
+        ["Aasta", "Osakaal, %", "Aasta pooleli"],
+        [2025, 54.27, "Ei"],
+        [2026, 65.2, "Jah"],
+    ]
+    book = load_workbook(io.BytesIO(client.get(whole).content))
+    assert book.sheetnames[0] == "Vastus" and len(book.sheetnames) == 2
+    first = [r[0] for r in book["Vastus"].iter_rows(values_only=True)]
+    assert "Küsimus: Mitu teemat oli igal aastal?" in first and "Vastus: Vastus." in first
+    assert (
+        SecurityAuditEvent.objects.filter(event_type=SecurityEventType.EXPORT_GENERATED).count()
+        == 2
+    )
 
 
 @pytest.mark.django_db
@@ -258,3 +342,27 @@ def test_a_refused_setting_changes_nothing(client, settings, gate):
     row = ChatSettings.objects.get()
     assert row.audience == Audience.NOBODY
     assert not ChatSettingsChange.objects.exists()
+
+
+@pytest.mark.django_db
+def test_a_long_or_odd_table_title_still_makes_a_valid_sheet_name(client, on):
+    import io
+
+    from openpyxl import load_workbook
+
+    user = factories.UserFactory()
+    _allow(user)
+    client.force_login(user)
+    long_title = "Rahandusministeeriumile saadetud arvamused [2022/2026]: valdkonnad*? \\ kaupa"
+    question = _answered(
+        user,
+        card={
+            "answer": "x",
+            "tables": [{**TABLE, "title": long_title}, {**TABLE, "title": long_title}],
+        },
+    )
+    reply = client.get(reverse("stats_chat:answer_xlsx", kwargs={"pk": question.pk}))
+    names = load_workbook(io.BytesIO(reply.content)).sheetnames
+    assert names[0] == "Vastus" and len(names) == 3 and len(set(names)) == 3
+    for name in names:
+        assert len(name) <= 31 and not set(name) & set("[]:*?/\\")

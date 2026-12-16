@@ -20,13 +20,12 @@ from django.contrib.auth.decorators import login_required
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import render
 from django.urls import reverse
-from django.utils.safestring import mark_safe
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from app.core.errors import DomainError
-from app.stats_chat import access, admin, chart, services
-from app.stats_chat.enums import Audience, Feedback
+from app.stats_chat import access, admin, present, services
+from app.stats_chat.enums import Audience, Feedback, QuestionStatus
 from app.stats_chat.models import DAILY_LIMIT_MAX, NOTE_MAX, QUESTION_MAX, Question
 
 PARAM_CONVERSATION = "vestlus"
@@ -53,20 +52,17 @@ def _asker(request: HttpRequest) -> Any:
     return request.user
 
 
-def _turn(question: Question) -> dict[str, Any]:
-    """One question as the page draws it: the card, each table's picture, the steps."""
+def _turn(question: Question, *, technical: bool = False) -> dict[str, Any]:
+    """One question as the page draws it: the card, each table as read, and — for a
+    technical administrator only — the tool steps (owner, 16.12.2026: the user does not
+    need the technical working)."""
     card = dict(question.card or {})
-    tables = []
-    for index, table in enumerate(card.get("tables") or [], start=1):
-        tables.append(
-            {
-                **table,
-                "index": index,
-                # chart_svg escapes every text and attribute it prints (tested with hostile
-                # titles, headers and categories); its numbers are the table's.
-                "svg": mark_safe(chart.svg(table)),  # noqa: S308
-            }
-        )
+    tables = [
+        present.table_view(table, index)
+        for index, table in enumerate(card.get("tables") or [], start=1)
+    ]
+    if not technical:
+        return {"question": question, "card": card, "tables": tables, "steps": None}
     steps = [
         {
             "number": number,
@@ -89,7 +85,10 @@ def _turn(question: Question) -> dict[str, Any]:
 @login_required
 @require_GET
 def ask_page(request: HttpRequest) -> HttpResponse:
+    from app.haldus.sections import may_open_system
+
     access.require_ask(request.user)
+    technical = may_open_system(request)
     turns = services.conversation_of(request.user, request.GET.get(PARAM_CONVERSATION))
     history = list(
         Question.objects.filter(user=_asker(request), turn=1)
@@ -100,7 +99,8 @@ def ask_page(request: HttpRequest) -> HttpResponse:
         request,
         "stats_chat/ask.html",
         {
-            "turns": [_turn(q) for q in turns],
+            "turns": [_turn(q, technical=technical) for q in turns],
+            "technical": technical,
             "conversation": turns[0].conversation if turns else "",
             "history": history,
             "question_max": QUESTION_MAX,
@@ -144,6 +144,22 @@ def feedback(request: HttpRequest, pk: Any) -> HttpResponse:
     return HttpResponseRedirect(_conversation_url(question.conversation) + f"#k-{question.pk}")
 
 
+def _own_answer(request: HttpRequest, pk: Any) -> tuple[Question, list[dict[str, Any]]]:
+    """The asker's own answered question and its tables, or 404."""
+    access.require_ask(request.user)
+    question = Question.objects.filter(pk=pk, user=_asker(request)).first()
+    if question is None:
+        raise Http404(access.NOT_HERE)
+    return question, list((question.card or {}).get("tables") or [])
+
+
+def _own_table(request: HttpRequest, pk: Any, index: int) -> dict[str, Any]:
+    _, tables = _own_answer(request, pk)
+    if not 1 <= index <= len(tables):
+        raise Http404(access.NOT_HERE)
+    return tables[index - 1]
+
+
 @never_cache
 @login_required
 @require_GET
@@ -153,12 +169,7 @@ def table_csv(request: HttpRequest, pk: Any, index: int) -> HttpResponse:
     from app.core.csv_safety import csv_safe_row
     from app.core.http import content_disposition
 
-    access.require_ask(request.user)
-    question = Question.objects.filter(pk=pk, user=_asker(request)).first()
-    tables = list((question.card or {}).get("tables") or []) if question else []
-    if not 1 <= index <= len(tables):
-        raise Http404(access.NOT_HERE)
-    table = tables[index - 1]
+    table = _own_table(request, pk, index)
     response = HttpResponse(content_type="text/csv; charset=utf-8")
     response.write("﻿")
     writer = csv.writer(response, delimiter=";")
@@ -174,6 +185,85 @@ def table_csv(request: HttpRequest, pk: Any, index: int) -> HttpResponse:
         params=None,
     )
     return response
+
+
+@never_cache
+@login_required
+@require_GET
+def table_xlsx(request: HttpRequest, pk: Any, index: int) -> HttpResponse:
+    """One card table as an Excel workbook, read as the page reads it (`present`)."""
+    from app.audit.access import record_export
+    from app.core import xlsx_safety as xs
+
+    table = _own_table(request, pk, index)
+    book = xs.new_workbook()
+    rows = _table_sheet(book, table, "Tabel")
+    response = xs.workbook_response(book, f"kusi-tabel-{index}.xlsx")
+    record_export(request, export="stats_chat.table", file_format="xlsx", rows=rows, params=None)
+    return response
+
+
+@never_cache
+@login_required
+@require_GET
+def answer_xlsx(request: HttpRequest, pk: Any) -> HttpResponse:
+    """The whole answer as one workbook: «Vastus» (question, answer, how it was counted),
+    then one sheet per table."""
+    from django.utils import timezone
+
+    from app.audit.access import record_export
+    from app.core import xlsx_safety as xs
+
+    question, tables = _own_answer(request, pk)
+    if question.status != QuestionStatus.ANSWERED:
+        raise Http404(access.NOT_HERE)
+    card = dict(question.card or {})
+    book = xs.new_workbook()
+    asked = timezone.localtime(question.created_at).strftime("%d.%m.%Y %H:%M")
+    xs.info_sheet(
+        book,
+        "Vastus",
+        [
+            f"Küsimus: {question.text}",
+            f"Vastus: {card.get('answer') or ''}",
+            *([f"Kuidas arvutati: {card['definition']}"] if card.get("definition") else []),
+            f"Küsitud {asked}. Allikas: Juristid, Eesti Kaubandus-Tööstuskoda.",
+        ],
+    )
+    rows = 0
+    for index, table in enumerate(tables, start=1):
+        rows += _table_sheet(book, table, f"{index} {table.get('title') or 'Tabel'}")
+    response = xs.workbook_response(book, "kusi-vastus.xlsx")
+    record_export(request, export="stats_chat.answer", file_format="xlsx", rows=rows, params=None)
+    return response
+
+
+def _table_sheet(book: Any, table: dict[str, Any], title: str) -> int:
+    from app.core import xlsx_safety as xs
+
+    kinds = present.kinds(table)
+    headers = list(table.get("headers") or [])
+    writer = xs.SheetWriter(
+        book,
+        title,
+        [
+            xs.Column(
+                h,
+                width=14 if i < len(kinds) and kinds[i] != present.TEXT else 40,
+                wrap=i < len(kinds) and kinds[i] == present.TEXT,
+            )
+            for i, h in enumerate(headers)
+        ],
+    )
+    for row in table.get("rows") or []:
+        writer.append(
+            [
+                present.cell_value(c, kinds[i] if i < len(kinds) else present.TEXT)
+                for i, c in enumerate(row)
+            ]
+        )
+    writer.finish()
+    return writer.rows
 
 
 # -- Haldus ------------------------------------------------------------------------------

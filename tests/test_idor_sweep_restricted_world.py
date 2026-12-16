@@ -151,6 +151,8 @@ NOT_MATTER_DATA = {
     # is off unless JURISTID_STATS_CHAT is set.
     "stats_chat:feedback": "the asker's own question",
     "stats_chat:table_csv": "the asker's own question",
+    "stats_chat:table_xlsx": "the asker's own question",
+    "stats_chat:answer_xlsx": "the asker's own question",
     # A new-topic candidate: a draft in a public register that is no Teema yet;
     # a Teema it names is shown only through `visible_to` (ADR 0218).
     "register_watch:candidate_decide": "new-topic candidate",
