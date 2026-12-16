@@ -591,3 +591,55 @@ def test_the_count_cards_follow_the_kind_filter(specialist):
     assert counts[BUCKET_PAST] == 0
     assert sum(counts.values()) == 1
     assert matter.response_deadline == today + dt.timedelta(40)
+
+
+# ---------------------------------------------------------------------------
+# «Eeldatavad jõustumised» says its kind once (owner, 2026-12-16)
+# ---------------------------------------------------------------------------
+
+
+def _estimate(meaning: str, what: str) -> my_dates.EstimateRow:
+    day = dt.date(2027, 1, 1)
+    return my_dates.EstimateRow(
+        matter=None,  # type: ignore[arg-type]
+        meaning=meaning,
+        what=what,
+        display_date="1.1.2027",
+        start=day,
+        end=day,
+        is_past=False,
+        matter_url="/",
+    )
+
+
+def test_the_heading_kind_is_the_models_own_label() -> None:
+    assert my_dates.ESTIMATE_HEADING_MEANING == str(ImportantDateKind.ESTIMATED_COMMENCEMENT.label)
+
+
+def test_a_plain_estimate_repeats_neither_its_badge_nor_its_title() -> None:
+    row = _estimate(my_dates.ESTIMATE_HEADING_MEANING, my_dates.ESTIMATE_HEADING_MEANING)
+    assert (row.shown_meaning, row.shown_what) == ("", "")
+
+
+def test_a_planned_commencement_keeps_where_its_date_comes_from() -> None:
+    planned = str(ImportantDateKind.PLANNED_COMMENCEMENT.label)
+    row = _estimate(planned, "§ 3 jõustub hiljem")
+    assert (row.shown_meaning, row.shown_what) == (planned, "§ 3 jõustub hiljem")
+    assert _estimate(planned, planned).shown_what == ""
+
+
+def test_a_known_date_is_only_the_date_and_an_undated_row_its_state(client, specialist):
+    """The green «Teadaolev kuupäev» is gone (owner, 2026-12-16): the time column
+    says the date when there is one, and the state only when there is none."""
+    matter = factories.MatterFactory(owner=specialist, title="Jõustuv teema")
+    _commence(matter, timezone.localdate() + dt.timedelta(days=7), description="kuupäevaga")
+    _commence(matter, None, kind=EffectiveDateKind.GENERAL_ORDER, description="üldises korras")
+    client.force_login(specialist)
+
+    body = client.get(EFFECTIVE).content.decode()
+    assert "Teadaolev kuupäev</span>" not in body
+    assert "mydates__badge--taps" not in body
+    assert "kuupäev puudub" not in body
+    assert '<th scope="col">Olek</th>' not in body
+    assert "mydates__badge--uldine" in body
+    assert "muudetakse Lovable" not in body
