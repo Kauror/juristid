@@ -141,18 +141,26 @@ def test_an_opinion_line_is_not_on_the_tab_but_in_the_opinions_summary(client, s
     assert koda_said.AI_MARK in listed
 
 
-def test_the_opinion_form_says_ai_writes_an_empty_summary_only_while_on(specialist):
+def test_the_opinion_form_says_ai_writes_an_empty_summary_when_told(specialist):
     from app.matters.forms import KodaOpinionForm
 
     matter = factories.MatterFactory(owner=specialist)
 
-    def placeholder():
-        form = KodaOpinionForm(matter=matter, viewer=specialist)
+    def placeholder(on):
+        form = KodaOpinionForm(matter=matter, viewer=specialist, ai_will_write=on)
         return form.fields["summary"].widget.attrs["placeholder"]
 
-    assert koda_said.AI_WILL_WRITE not in placeholder()
+    assert koda_said.AI_WILL_WRITE not in placeholder(False)
+    assert placeholder(True).endswith(f" {koda_said.AI_WILL_WRITE}")
+
+
+def test_the_teema_page_says_so_only_while_the_helper_is_on(client, specialist):
+    matter = factories.MatterFactory(owner=specialist)
+    client.force_login(specialist)
+    page = reverse("matters:matter_detail", kwargs={"pk": matter.pk})
+    assert koda_said.AI_WILL_WRITE not in client.get(page).content.decode()
     _on(Helper.KODA_SAID)
-    assert placeholder().endswith(f" {koda_said.AI_WILL_WRITE}")
+    assert koda_said.AI_WILL_WRITE in client.get(page).content.decode()
 
 
 def test_chatgpt_gets_the_ai_note_and_the_opinion_file(specialist, settings):

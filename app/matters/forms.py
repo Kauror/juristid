@@ -6871,22 +6871,18 @@ class KodaOpinionForm(forms.Form):
         viewer: Any = None,
         choices: OrganisationChoices | None = None,
         next_stages: list[Any] | None = None,
+        ai_will_write: bool = False,
         **kwargs: Any,
     ) -> None:
         kwargs.setdefault("auto_id", "id_koja_arvamus_%s")
         super().__init__(*args, **kwargs)
         self.matter = matter
         # While «Mida koda ütles» is on, a Kokkuvõte left empty is written by AI
-        # once the opinion is sent and read (owner, 16.12.2026).
-        from app.ai_helpers import koda_said, switches
-        from app.ai_helpers.enums import Helper
+        # once the opinion is sent and read (owner, 16.12.2026). The caller knows
+        # which helpers are on, so the form asks nothing.
+        if ai_will_write:
+            from app.ai_helpers import koda_said
 
-        helper = switches.switch_for(Helper.KODA_SAID)
-        if (
-            helper.enabled
-            and matter is not None
-            and switches.scoped_matters(helper, type(matter).objects.filter(pk=matter.pk)).exists()
-        ):
             widget = self.fields["summary"].widget
             widget.attrs = {
                 **widget.attrs,

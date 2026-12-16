@@ -28,13 +28,20 @@ from app.ai_helpers.models import HelperSwitch, SurveyMatch, ValdkondProposal
 ON_TEEMA = (Helper.VALDKOND, Helper.BILL_CHANGES, Helper.SURVEY_MATCH)
 
 
-def switched_on() -> list[str]:
-    """The helpers switched on now, one query."""
-    return list(
-        HelperSwitch.objects.filter(enabled=True, helper__in=ON_TEEMA).values_list(
-            "helper", flat=True
-        )
-    )
+def helpers_on(request: Any = None) -> list[str]:
+    """Every helper switched on now: one query, asked once per ``request``."""
+    held = getattr(request, "_ai_helpers_on", None)
+    if held is not None:
+        return list(held)
+    on = list(HelperSwitch.objects.filter(enabled=True).values_list("helper", flat=True))
+    if request is not None:
+        request._ai_helpers_on = on
+    return on
+
+
+def switched_on(request: Any = None) -> list[str]:
+    """The helpers with a section on the tab that are switched on now."""
+    return [h for h in helpers_on(request) if h in ON_TEEMA]
 
 
 def _engagements(user: Any, matter: Any) -> Any:
