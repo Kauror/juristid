@@ -50,6 +50,7 @@ changes = [
   "Teemad, Statistika ja Monitooring: alammenüü riba on sama lai kui lehe sisu ega ulatu enam sellest üle.",
   "AI abiline «Mis eelnõus muutus» töötab: teema «AI» vahekaardil on valitud eelnõu viimase kahe teksti muudatused koos selgitusega.",
   "Arhiivikirja leht on uue kujuga, nagu teema leht: vasakul kirja sisu, seotud ja soovitatud teemad, paremal kirja andmed koos nuppudega «Ava kiri» ja allalaadimine. Teemaga sidumine on ühel real ja soovitatud teema juures on lühike «Seo» nupp. Faili kontrollkoodi ja selgitavaid lisaridu lehel enam ei ole.",
+  "Statistika «Küsi»: arvud on vastuses täpsed ja numbritena. «Umbes» või sõnadega kirjutatud arv märgitakse kontrollimata arvuks. ChatGPT tööriist «viimased tegevused» ütleb nüüd ka, mitmel eri teemal tegevusi oli.",
 ]
 
 # r134 (15.12.2026): #904 AI abilised igal ööl (KO «Lets build the nightly»; ADR 0255 muudatus), #907 «Küsi andmetelt» (ADR 0260), #908 Teavitused kiiremaks.

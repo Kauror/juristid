@@ -2964,6 +2964,10 @@ def recent_activity(
         "page": number,
         "per_page": FEED_PER_PAGE,
         "total": len(rows),
+        # How many different Teemad those activities are on, over every page: a count the
+        # caller would otherwise tally from the rows (owner, 16.12.2026: «umbes
+        # kolmekümnel teemal» for 28).
+        "matters_total": len({row.matter.pk for row in rows}),
         "has_more": offset + FEED_PER_PAGE < len(rows),
         "read_limit_reached": feed.at_cap,
         "read_limit_note": (
