@@ -14,7 +14,6 @@ it was counted, and the tool steps are for a technical administrator only (owner
   {% include "reporting/_tabs.html" with band=1 %}
   <div class="pagehead">
     <h1 class="pagehead__title">Küsi andmetelt</h1>
-    <span class="pagehead__context">Küsi tavakeeles. Vastus tuleb Juristide andmetest ja näitab ainult seda, mida sul on õigus näha.</span>
     {% if turns %}<div class="pagehead__actions"><a class="button button--quiet" href="{% url 'stats_chat:ask' %}">Uus vestlus</a></div>{% endif %}
   </div>
 
@@ -32,7 +31,7 @@ it was counted, and the tool steps are for a technical administrator only (owner
       {% else %}
         <div class="kusi__answer"><p>{{ card.answer }}</p></div>
         {% if q.unverified %}
-          <p class="notice notice--warning" role="status">Kontrolli neid arve tabelist: {{ q.unverified|join:", " }}</p>
+          <p class="notice notice--warning" role="status">Neid arve ei leidu tööriistade tulemustes, kontrolli tabelist: {{ q.unverified|join:", " }}</p>
         {% endif %}
         {% if card.suggestion %}<p class="kusi__hint">Võid küsida näiteks: {{ card.suggestion }}</p>{% endif %}
 
@@ -68,7 +67,7 @@ it was counted, and the tool steps are for a technical administrator only (owner
             </div>
           </figure>
         {% endfor %}
-        {% if card.dropped %}<p class="kusi__hint">Mõni tabel jäi näitamata, sest selle andmed ei olnud usaldusväärsed.</p>{% endif %}
+        {% for why in card.dropped %}<p class="kusi__hint">Üks tabel jäi näitamata: {{ why }}.</p>{% endfor %}
 
         {% if card.definition or turn.steps is not None %}
         <details class="kusi__how">
@@ -76,7 +75,6 @@ it was counted, and the tool steps are for a technical administrator only (owner
           {% if card.definition %}<p>{{ card.definition }}</p>{% endif %}
           {% if turn.steps is not None %}
             <div class="kusi__trace">
-              <p class="kusi__hint">Tehniline käik (näeb ainult tehniline administraator)</p>
               {% if turn.steps %}
                 <ol>
                   {% for step in turn.steps %}
@@ -94,9 +92,9 @@ it was counted, and the tool steps are for a technical administrator only (owner
 
         <form class="kusi__feedback" method="post" action="{% url 'stats_chat:feedback' pk=q.pk %}">
           {% csrf_token %}
-          <span class="kusi__hint">{% if q.feedback %}Sinu hinnang: {{ q.get_feedback_display }}{% if q.feedback_note %} · {{ q.feedback_note }}{% endif %}{% else %}Kas vastus aitas?{% endif %}</span>
-          <label class="visually-hidden" for="markus-{{ q.pk }}">Märkus</label>
-          <input class="field__input kusi__note" id="markus-{{ q.pk }}" type="text" name="markus" maxlength="{{ note_max }}" value="{{ q.feedback_note }}" placeholder="Märkus (soovi korral)">
+          {% if q.feedback %}<span class="kusi__hint">Sinu hinnang: {{ q.get_feedback_display }}{% if q.feedback_note %} · {{ q.feedback_note }}{% endif %}</span>{% endif %}
+          <label class="kusi__hint" for="markus-{{ q.pk }}">Märkus</label>
+          <input class="field__input kusi__note" id="markus-{{ q.pk }}" type="text" name="markus" maxlength="{{ note_max }}" value="{{ q.feedback_note }}">
           <button type="submit" name="hinnang" value="{{ feedback.USEFUL }}" class="button button--secondary button--tiny">Oli kasulik</button>
           <button type="submit" name="hinnang" value="{{ feedback.WRONG }}" class="button button--secondary button--tiny">Vale vastus</button>
         </form>

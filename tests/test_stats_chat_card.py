@@ -103,7 +103,7 @@ def test_the_card_shows_the_answer_its_table_and_bars_without_the_technical_work
     assert "Kuidas see arvutati" in html and "Teema loetakse aasta järgi" in html
     # Owner, 16.12.2026: no tool names, arguments, timings or model for the user.
     assert "query_data" not in html and "claude-opus" not in html and " ms<" not in html
-    assert "Kontrolli neid arve tabelist: 45" in html
+    assert "kontrolli tabelist: 45" in html
     assert reverse("stats_chat:table_xlsx", kwargs={"pk": question.pk, "index": 1}) in html
     assert reverse("stats_chat:answer_xlsx", kwargs={"pk": question.pk}) in html
     assert reverse("stats_chat:table_csv", kwargs={"pk": question.pk, "index": 1}) in html
