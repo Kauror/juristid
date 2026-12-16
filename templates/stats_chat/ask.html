@@ -5,7 +5,8 @@
 «Küsi andmetelt» (docs/adr/0260): a question in plain language, answered from the same
 read tools the MCP server offers, run as the person asking. Every table and picture on this
 page is copied from a tool's result; the model writes only the sentence and the definition.
-«Kuidas see arvutati» is open, so the working is in front of the reader, not behind a click.
+How each cell reads is `app.stats_chat.present`; «Kuidas see arvutati» says in a sentence how
+it was counted, and the tool steps are for a technical administrator only (owner, 16.12.2026).
 {% endcomment %}
 
 {% block content %}
@@ -13,66 +14,91 @@ page is copied from a tool's result; the model writes only the sentence and the 
   {% include "reporting/_tabs.html" with band=1 %}
   <div class="pagehead">
     <h1 class="pagehead__title">Küsi andmetelt</h1>
-    <span class="pagehead__context">Vastus tuleb Juristide andmetest sinu õigustega. Tabelid ja joonised on tööriistade endi tulemused.</span>
+    <span class="pagehead__context">Küsi tavakeeles. Vastus tuleb Juristide andmetest ja näitab ainult seda, mida sul on õigus näha.</span>
     {% if turns %}<div class="pagehead__actions"><a class="button button--quiet" href="{% url 'stats_chat:ask' %}">Uus vestlus</a></div>{% endif %}
   </div>
 
   {% for turn in turns %}
     {% with q=turn.question card=turn.card %}
-    <section class="card" id="k-{{ q.pk }}" aria-label="Küsimus ja vastus">
-      <p><strong>{{ q.text }}</strong></p>
-      {% if q.status == "REFUSED" or q.status == "FAILED" %}
-        <p class="notice notice--warning" role="status">{% if q.status == "FAILED" %}Vastust ei õnnestunud koostada ({{ q.reason|default:"tundmatu põhjus" }}). Proovi uuesti või sõnasta küsimus teisiti.{% else %}{{ q.reason }}{% endif %}</p>
-      {% else %}
-        <p>{{ card.answer }}</p>
-        {% if q.unverified %}
-          <p class="notice notice--warning" role="status">Neid arve ei leidu tööriistade tulemustes, kontrolli tabelist: {{ q.unverified|join:", " }}</p>
+    <section class="card kusi" id="k-{{ q.pk }}" aria-labelledby="k-{{ q.pk }}-kysimus">
+      <div class="kusi__head">
+        <h2 class="kusi__question" id="k-{{ q.pk }}-kysimus">{{ q.text }}</h2>
+        {% if q.status == "ANSWERED" and turn.tables %}
+          <a class="button button--secondary button--tiny" href="{% url 'stats_chat:answer_xlsx' pk=q.pk %}">Laadi vastus Excelisse</a>
         {% endif %}
-        {% if card.suggestion %}<p class="muted">Võid küsida näiteks: {{ card.suggestion }}</p>{% endif %}
+      </div>
+      {% if q.status == "REFUSED" or q.status == "FAILED" %}
+        <p class="notice notice--warning" role="status">{% if q.status == "FAILED" %}Vastust ei õnnestunud koostada. Proovi uuesti või sõnasta küsimus teisiti.{% else %}{{ q.reason }}{% endif %}</p>
+      {% else %}
+        <div class="kusi__answer"><p>{{ card.answer }}</p></div>
+        {% if q.unverified %}
+          <p class="notice notice--warning" role="status">Kontrolli neid arve tabelist: {{ q.unverified|join:", " }}</p>
+        {% endif %}
+        {% if card.suggestion %}<p class="kusi__hint">Võid küsida näiteks: {{ card.suggestion }}</p>{% endif %}
 
         {% for table in turn.tables %}
-          {% if table.svg %}<figure aria-label="{{ table.title|default:'Joonis' }}">{{ table.svg }}</figure>{% endif %}
-          <div class="tablewrap">
-            <table class="table">
-              {% if table.title %}<caption>{{ table.title }}{% if table.truncated %} (esimesed 200 rida){% endif %}</caption>{% endif %}
-              <thead><tr>{% for header in table.headers %}<th scope="col">{{ header }}</th>{% endfor %}</tr></thead>
-              <tbody>
-                {% for row in table.rows %}
-                  <tr>{% for cell in row %}<td>{% if cell is None %}—{% else %}{{ cell }}{% endif %}</td>{% endfor %}</tr>
+          <figure class="chart kusi__table" aria-labelledby="k-{{ q.pk }}-t{{ table.index }}">
+            <div class="chart__head">
+              <h3 class="chart__title" id="k-{{ q.pk }}-t{{ table.index }}">{{ table.title|default:"Tabel" }}{% if table.truncated %} <span class="kusi__hint">(esimesed 200 rida)</span>{% endif %}</h3>
+              <span class="kusi__downloads">
+                <a class="button button--quiet button--tiny" href="{% url 'stats_chat:table_xlsx' pk=q.pk index=table.index %}">Excel</a>
+                <a class="button button--quiet button--tiny" href="{% url 'stats_chat:table_csv' pk=q.pk index=table.index %}">CSV</a>
+              </span>
+            </div>
+            {% if table.bars %}
+              <div class="kusibars{% if table.bars.time %} kusibars--time{% endif %}" role="img" aria-label="Joonis: {{ table.bars.measure }}. Täpsed arvud on tabelis.">
+                {% for item in table.bars.items %}
+                  <div class="kusibars__item{% if item.unset %} kusibars__item--unset{% endif %}">
+                    <span class="kusibars__label">{{ item.label }}</span>
+                    <span class="kusibars__track"><span class="kusibars__fill" style="--share: {{ item.share }}%" data-value="{{ item.value }}"></span></span>
+                    <span class="kusibars__value">{{ item.value }}</span>
+                  </div>
                 {% endfor %}
-              </tbody>
-            </table>
-          </div>
-          <p><a class="button button--quiet button--tiny" href="{% url 'stats_chat:table_csv' pk=q.pk index=table.index %}">Laadi tabel CSV-na</a></p>
+              </div>
+            {% endif %}
+            <div class="tablewrap">
+              <table class="table kusi__data">
+                <thead><tr>{% for header in table.headers %}<th scope="col"{% if header.numeric %} class="kusi__num"{% endif %}>{{ header.text }}</th>{% endfor %}</tr></thead>
+                <tbody>
+                  {% for row in table.rows %}
+                    <tr>{% for cell in row %}<td{% if cell.numeric %} class="kusi__num"{% endif %}>{{ cell.text }}</td>{% endfor %}</tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </figure>
         {% endfor %}
-        {% for why in card.dropped %}<p class="muted">Üks tabel jäi näitamata: {{ why }}.</p>{% endfor %}
+        {% if card.dropped %}<p class="kusi__hint">Mõni tabel jäi näitamata, sest selle andmed ei olnud usaldusväärsed.</p>{% endif %}
 
-        <details open>
+        {% if card.definition or turn.steps is not None %}
+        <details class="kusi__how">
           <summary>Kuidas see arvutati</summary>
           {% if card.definition %}<p>{{ card.definition }}</p>{% endif %}
-          {% if turn.steps %}
-            <ol>
-              {% for step in turn.steps %}
-                <li><code>{{ step.tool }}</code>{% if step.arguments %} ({{ step.arguments }}){% endif %} — {% if step.outcome == "ok" %}vastas{% else %}ei vastanud: {{ step.error }}{% endif %}, {{ step.duration_ms }} ms</li>
-              {% endfor %}
-            </ol>
-          {% else %}
-            <p class="muted">Tööriistu ei kasutatud.</p>
+          {% if turn.steps is not None %}
+            <div class="kusi__trace">
+              <p class="kusi__hint">Tehniline käik (näeb ainult tehniline administraator)</p>
+              {% if turn.steps %}
+                <ol>
+                  {% for step in turn.steps %}
+                    <li><code>{{ step.tool }}</code>{% if step.arguments %} ({{ step.arguments }}){% endif %} — {% if step.outcome == "ok" %}vastas{% else %}ei vastanud: {{ step.error }}{% endif %}, {{ step.duration_ms }} ms</li>
+                  {% endfor %}
+                </ol>
+              {% else %}
+                <p class="kusi__hint">Tööriistu ei kasutatud.</p>
+              {% endif %}
+              <p class="kusi__hint">Mudel {{ q.model|default:"—" }}, päringuid {{ q.rounds }}.{% if q.status == "FAILED" and q.reason %} Viga: {{ q.reason }}{% endif %}</p>
+            </div>
           {% endif %}
-          <p class="muted">Mudel {{ q.model|default:"—" }}, päringuid {{ q.rounds }}.</p>
         </details>
+        {% endif %}
 
-        <form class="form" method="post" action="{% url 'stats_chat:feedback' pk=q.pk %}">
+        <form class="kusi__feedback" method="post" action="{% url 'stats_chat:feedback' pk=q.pk %}">
           {% csrf_token %}
-          {% if q.feedback %}<p class="muted">Sinu hinnang: {{ q.get_feedback_display }}{% if q.feedback_note %} · {{ q.feedback_note }}{% endif %}</p>{% endif %}
-          <div class="field">
-            <label class="field__label" for="markus-{{ q.pk }}">Märkus</label>
-            <input class="field__input" id="markus-{{ q.pk }}" type="text" name="markus" maxlength="{{ note_max }}" value="{{ q.feedback_note }}">
-          </div>
-          <div class="form__actions">
-            <button type="submit" name="hinnang" value="{{ feedback.USEFUL }}" class="button button--secondary button--tiny">Oli kasulik</button>
-            <button type="submit" name="hinnang" value="{{ feedback.WRONG }}" class="button button--secondary button--tiny">Vale vastus</button>
-          </div>
+          <span class="kusi__hint">{% if q.feedback %}Sinu hinnang: {{ q.get_feedback_display }}{% if q.feedback_note %} · {{ q.feedback_note }}{% endif %}{% else %}Kas vastus aitas?{% endif %}</span>
+          <label class="visually-hidden" for="markus-{{ q.pk }}">Märkus</label>
+          <input class="field__input kusi__note" id="markus-{{ q.pk }}" type="text" name="markus" maxlength="{{ note_max }}" value="{{ q.feedback_note }}" placeholder="Märkus (soovi korral)">
+          <button type="submit" name="hinnang" value="{{ feedback.USEFUL }}" class="button button--secondary button--tiny">Oli kasulik</button>
+          <button type="submit" name="hinnang" value="{{ feedback.WRONG }}" class="button button--secondary button--tiny">Vale vastus</button>
         </form>
       {% endif %}
     </section>

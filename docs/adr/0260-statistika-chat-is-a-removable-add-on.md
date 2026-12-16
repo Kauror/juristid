@@ -121,3 +121,21 @@ is added, since that is the day the change becomes visible to its readers.
 - Questions spend API money, visible per service on Haldus → AI kasutus and capped per month.
 - Answers stay as good as the tools: a question the catalogue cannot express is answered «cannot», with a suggestion.
 - Removable as in §7; the boundary test keeps it so.
+
+## Amendment 16.12.2026: a card a person can read, and Excel
+
+The owner, 16.12.2026: «The text is illegible. The structure is quite bad. Also, there's some technical
+information in there which the user does not need to see. … we need to add Excel export».
+
+- **Cells as a person reads them** (`app.stats_chat.present`). The card still stores the tool's own cells; only
+  the showing changes, read per column: a year's first day is the year, other dates `d.m.yyyy`, true/false
+  «Jah»/«Ei», numbers at most one decimal with a comma, an empty category «Määramata», an empty number «—».
+- **The picture** is drawn in the page's own colours (bars as HTML, columns for a time axis where there is room),
+  so it reads in both themes; the export SVG renderer is no longer used here and `stats_chat.chart` is removed.
+  With it goes the card's one `mark_safe`: every text reaches the page through the template's escaping.
+- **The working.** «Kuidas see arvutati» keeps the model's one-paragraph definition. Tool names, arguments,
+  timings, the model and the number of requests are shown to a technical administrator only (`may_open_system`).
+- **Excel.** Each table downloads as `.xlsx` (`stats_chat:table_xlsx`) and the whole answer as one workbook
+  (`stats_chat:answer_xlsx`: «Vastus» with the question, the answer and how it was counted, then a sheet per
+  table), through `app.core.xlsx_safety` (typed cells, never a formula), the asker's own question only, each
+  download audited like the CSV, which stays.

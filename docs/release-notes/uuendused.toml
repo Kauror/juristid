@@ -8,12 +8,14 @@
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
 # r137 (16.12.2026, KO «let's make a new tab … AI … Let's remove that text»): teema vahekaart «AI» (ADR 0255 muudatus), «Teemad» teekonnarida teema lehelt ära.
+# r138 (16.12.2026, KO «The design really needs help … Excel export»): «Küsi» kaart ja Exceli eksport (ADR 0260 muudatus).
 [[day]]
 date = 2026-12-16
 basis = "deployment"
 changes = [
   "Teema lehel on uus vahekaart «AI», kui mõni AI abiline on sisse lülitatud ja on sellele teemale midagi leidnud: valdkonna ja menetlusliigi ettepanek, «mida koda ütles» arvamuse kohta, mis eelnõus muutus ja millise kaasamisega küsimustik seotud on. Ettepanekuid saab seal kinnitada või kõrvale jätta, nagu Haldus → AI abilised lehel; kinnitamine lisab muudatuse teemale sinu nimel. Vahekaardil olev number näitab, mitu ettepanekut ootab otsust.",
   "Teema lehe vasakus ülanurgas pealkirja kohal ei ole enam üleliigset «Teemad» linki; teemade loendisse viib ülemine menüü.",
+  "Statistika «Küsi»: vastus on loetavam. Joonised on lehe enda värvides ja arvud on tulpade juures näha, aastad on kirjas aastatena, protsendid ühe komakohaga, jah/ei sõnadena ja määramata valdkond on «Määramata». Tehnilisi üksikasju (päringud, ajad, mudel) vastuses enam ei näidata. Iga tabeli ja kogu vastuse saab alla laadida Exceli failina.",
 ]
 
 # r134 (15.12.2026): #904 AI abilised igal ööl (KO «Lets build the nightly»; ADR 0255 muudatus), #907 «Küsi andmetelt» (ADR 0260), #908 Teavitused kiiremaks.
