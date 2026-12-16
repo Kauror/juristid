@@ -16,9 +16,12 @@ definition and no computed result).
 <details class="statinfo" data-uxpopover>
   <summary class="statinfo__trigger" title="Kuidas arvutatakse?">{% include "matters/partials/action_icon.html" with name="info" %}<span class="visually-hidden">Kuidas arvutatakse: {{ definition.label_et }}</span></summary>
   <div class="statinfo__body" data-uxfloat="fit">
-    {% for note in result.notes %}
-      <p class="statinfo__note">{{ note }}</p>
-    {% endfor %}
+    {% if not hide_notes %}
+      {% comment %}A chart under a card that already says them passes `hide_notes`.{% endcomment %}
+      {% for note in result.notes %}
+        <p class="statinfo__note">{{ note }}</p>
+      {% endfor %}
+    {% endif %}
     {% include "reporting/_definition.html" with definition=definition result=result %}
   </div>
 </details>
