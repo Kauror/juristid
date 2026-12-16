@@ -22,7 +22,7 @@ from app.accounts import admin_session
 from app.accounts.models import User
 from app.ai_helpers import runner, spend, switches
 from app.ai_helpers.enums import Helper
-from app.ai_helpers.models import BATCH_MAX, BILLS_MAX, HelperSwitchChange
+from app.ai_helpers.models import BATCH_MAX, HelperSwitchChange
 from app.core.errors import DomainError
 from app.haldus.views import NOT_HERE, _context, _require
 
@@ -54,7 +54,7 @@ ABOUT: dict[str, dict[str, str]] = {
     },
     Helper.BILL_CHANGES: {
         "does": (
-            "Valitud eelnõudel (kuni viis) loetakse Riigikogust kaks uusimat eelnõu teksti, "
+            "Avatud teemade Riigikogu eelnõudel loetakse kaks uusimat eelnõu teksti, "
             "võrreldakse neid sätte kaupa ilma mudelita ja mudel selgitab ainult leitud muudatusi."
         ),
         "sends": (
@@ -99,7 +99,6 @@ def _card(helper: str, owners: list[User]) -> dict[str, Any]:
         "owner_ids": {str(pk) for pk in switch.owners.values_list("pk", flat=True)}
         if saved
         else set(),
-        "bills": " ".join(switches._bill_label(b) for b in switch.bills.all()) if saved else "",
         "changes": list(switch.changes.select_related("actor")[:5]) if saved else [],
         "built": helper in runner.RUNNERS,
         "panel": panel() if panel is not None else None,
@@ -121,7 +120,6 @@ def ai_helpers(request: HttpRequest) -> HttpResponse:
             SECTION,
             cards=[_card(h, owners) for h in Helper.values],
             batch_max=BATCH_MAX,
-            bills_max=BILLS_MAX,
             now_limit=runner.NOW_LIMIT,
             night_eur=spend.ceiling_eur(),
             night_requests=spend.ceiling_requests(),
@@ -156,9 +154,6 @@ def save(request: HttpRequest, helper: str) -> HttpResponse:
             enabled=request.POST.get("sees") == "1",
             matters=switches.resolve_matters(request.POST.get("teemad", "")),
             owners=owners,
-            bills=switches.resolve_bills(request.POST.get("eelnoud", ""))
-            if helper == Helper.BILL_CHANGES
-            else [],
             batch_size=batch,
             actor=actor,
         )

@@ -26,7 +26,6 @@ from app.ai_helpers.models import (
 from app.core.errors import DomainError
 
 _SPLIT = re.compile(r"[\s,;]+")
-_BILL = re.compile(r"(\d{1,4})\s*(SE|OE|AE|RKE)\b", re.IGNORECASE)
 
 
 def switch_for(helper: str) -> HelperSwitch:
@@ -93,35 +92,6 @@ def resolve_matters(text: str) -> list[Any]:
             found.append(matter)
     if unknown:
         raise DomainError("Neid teemasid ei leitud: " + ", ".join(unknown) + ".")
-    return found
-
-
-def resolve_bills(text: str) -> list[Any]:
-    """The bills typed marks («892 SE») name, newest membership first; an unknown is refused."""
-    from app.riigikogu.models import Bill
-
-    found: list[Any] = []
-    unknown: list[str] = []
-    for mark, code in _BILL.findall(text or ""):
-        bill = (
-            Bill.objects.filter(mark=int(mark), type_code=code.upper())
-            .order_by("-membership", "-initiated_on")
-            .first()
-        )
-        if bill is None:
-            unknown.append(f"{mark} {code.upper()}")
-        elif bill not in found:
-            found.append(bill)
-    leftover = _BILL.sub("", text or "")
-    unknown.extend(w for w in _SPLIT.split(leftover) if w)
-    if unknown:
-        raise DomainError(
-            "Neid eelnõusid ei leitud: "
-            + ", ".join(unknown)
-            + ". Eelnõu peab olema Juristides juba loetud (seotud mõne teemaga)."
-        )
-    if len(found) > BILLS_MAX:
-        raise DomainError(f"Korraga võib valida kuni {BILLS_MAX} eelnõu.")
     return found
 
 

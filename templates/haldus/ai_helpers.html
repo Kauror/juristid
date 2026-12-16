@@ -27,11 +27,6 @@
         <label class="field__label field__label--plain"><input type="checkbox" name="sees" value="1"{% if card.switch.enabled %} checked{% endif %}> Abiline on sees</label>
       </div>
       {% if card.key == bill_helper %}
-      <div class="field">
-        <label class="field__label" for="eelnoud-{{ card.key|lower }}">Eelnõud (kuni {{ bills_max }})</label>
-        <input class="field__input" id="eelnoud-{{ card.key|lower }}" type="text" name="eelnoud" value="{{ card.bills }}" placeholder="892 SE, 655 SE">
-        <p class="field__help">Eelnõu number ja liik. Ilma eelnõudeta see abiline midagi ei tee.</p>
-      </div>
       {% else %}
       <div class="field">
         <label class="field__label" for="teemad-{{ card.key|lower }}">Ainult need teemad</label>

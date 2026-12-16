@@ -111,30 +111,20 @@ def test_the_scope_narrows_to_listed_teemad_and_vastutajad():
 
 
 @pytest.mark.django_db
-def test_an_unknown_teema_or_bill_is_refused_by_name():
+def test_an_unknown_teema_is_refused_by_name():
     with refused("Neid teemasid ei leitud: 1999_999."):
         switches.resolve_matters("1999_999")
-    with refused(
-        "Neid eelnõusid ei leitud: 9 SE. Eelnõu peab olema Juristides juba loetud "
-        "(seotud mõne teemaga)."
-    ):
-        switches.resolve_bills("9 SE")
 
 
 @pytest.mark.django_db
-def test_the_bill_helper_takes_at_most_five_bills_and_the_others_take_none():
-    for mark in range(1, 7):
-        _bill(mark)
-    assert len(switches.resolve_bills("1 SE, 2 SE 3SE")) == 3
-    with refused("Korraga võib valida kuni 5 eelnõu."):
-        switches.resolve_bills("1 SE 2 SE 3 SE 4 SE 5 SE 6 SE")
+def test_only_the_bill_helper_takes_bills():
     with refused("Eelnõusid saab valida ainult abilisele «Mis eelnõus muutus»."):
         switches.update(
             Helper.VALDKOND,
             enabled=False,
             matters=[],
             owners=[],
-            bills=switches.resolve_bills("1 SE"),
+            bills=[_bill(1)],
             batch_size=5,
             actor=None,
         )

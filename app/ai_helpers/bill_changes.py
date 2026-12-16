@@ -1,6 +1,8 @@
-"""Helper 3: what changed in a picked bill (docs/adr/0255 §3.3).
+"""Helper 3: what changed in a bill a Teema follows (docs/adr/0255 §3.3).
 
-For each bill picked on the switch (at most five), the bill's detail is read from
+For every Riigikogu bill an open, sendable Teema is linked to (an active
+RIIGIKOGU watch target; at most `BILLS_MAX`, the never-compared first, then the
+longest unchecked), the bill's detail is read from
 the Riigikogu API (public, read-only, `riigikogu.client`), and of its texts whose
 role is «eelnõu tekst» (`versions.document_role`) the newest of each reading is
 taken; the last two are compared provision by provision without a model
@@ -9,7 +11,7 @@ taken; the last two are compared provision by provision without a model
 instructions (ADR 0227 §7). An unchanged pair is never sent twice: the analysis
 is cached by the documents' digests.
 
-This switch authorises ADR 0227's pipeline for the picked bills only; the global
+This switch authorises ADR 0227's pipeline for those bills only; the global
 ``RIIGIKOGU_DOCUMENT_AI`` stays off and the nightly ANALYSIS stage disabled.
 """
 
@@ -23,7 +25,7 @@ from django.conf import settings
 
 from app.ai_helpers import runner
 from app.ai_helpers.enums import Helper
-from app.ai_helpers.models import HelperSwitch
+from app.ai_helpers.models import BILLS_MAX, HelperSwitch
 from app.riigikogu import analysis, bills, client, documents, versions
 from app.riigikogu.enums import AnalysisStatus, AnalysisType, TextStatus
 from app.riigikogu.models import Analysis, Bill
@@ -97,29 +99,63 @@ def _source(candidate: Candidate, budget: client.Budget) -> analysis.Source | No
     )
 
 
+def linked_uuids() -> list[str]:
+    """The Riigikogu bills open, sendable Teemad follow, at most `BILLS_MAX`: the bills never
+    compared first, then the longest unchecked (a night's partii moves through all of them)."""
+    from app.register_watch import outbound
+    from app.register_watch.models import WatchSource, WatchTarget
+
+    followed = (
+        WatchTarget.objects.filter(
+            source=WatchSource.RIIGIKOGU, active=True, matter__in=outbound.sendable_topics()
+        )
+        .order_by("-linked_at", "-created_at")
+        .values_list("identifier", flat=True)
+    )
+    uuids = list(dict.fromkeys(str(i) for i in followed))
+    checked = {
+        str(bill_uuid): when
+        for bill_uuid, when in Analysis.objects.filter(
+            bill__uuid__in=uuids, analysis_type=AnalysisType.VERSION_CHANGES
+        )
+        .exclude(status=AnalysisStatus.SUPERSEDED)
+        .values_list("bill__uuid", "updated_at")
+    }
+    never = [u for u in uuids if u not in checked]
+    seen = sorted((u for u in uuids if u in checked), key=lambda u: checked[u])
+    return (never + seen)[:BILLS_MAX]
+
+
+def linked_bills() -> list[Bill]:
+    """`linked_uuids` that have a bill row already (read once by the first run)."""
+    uuids = linked_uuids()
+    rows = {str(b.uuid): b for b in Bill.objects.filter(uuid__in=uuids)}
+    return [rows[u] for u in uuids if u in rows]
+
+
 @runner.register(Helper.BILL_CHANGES)
 def run(switch: HelperSwitch, limit: int, dry_run: bool, model: Any = None) -> runner.Result:
     result = runner.Result(Helper.BILL_CHANGES)
-    picked = list(switch.bills.all()[:limit]) if switch.pk is not None else []
+    picked = linked_uuids()[:limit] if switch.pk is not None else []
     result.considered = len(picked)
     if dry_run or not picked:
         return result
     if model is None:
         model = analysis.AnthropicModel(service=SERVICE, authorised=True)
-    for bill in picked:
+    for bill_uuid in picked:
         if not runner.may_ask(result):
             break  # the night's spending limit: the rest are read on a later night
         try:
-            _one(bill, model, result)
+            _one(bill_uuid, model, result)
         except client.FetchError as error:
-            logger.warning("ai helper bill changes: %s: %s", bill.pk, type(error).__name__)
+            logger.warning("ai helper bill changes: %s: %s", bill_uuid, type(error).__name__)
             result.failed += 1
     return result
 
 
-def _one(bill: Bill, model: Any, result: runner.Result) -> None:
+def _one(bill_uuid: str, model: Any, result: runner.Result) -> None:
     budget = client.Budget(limit=REQUESTS_PER_BILL)
-    _, detail = bills.read(bill.uuid, budget=budget)
+    bill, detail = bills.read(bill_uuid, budget=budget)
     found = texts_of(detail)
     if len(found) < 2:
         result.notes.append(f"{bill.mark} {bill.type_code}: {FEWER_THAN_TWO}")
@@ -154,7 +190,7 @@ def panel() -> dict[str, Any]:
     from app.ai_helpers import switches
 
     switch = switches.switch_for(Helper.BILL_CHANGES)
-    picked = list(switch.bills.all()) if switch.pk is not None else []
+    picked = linked_bills() if switch.pk is not None else []
     return {
         "template": "haldus/_ai_helper_bill_changes.html",
         "bills": [{"bill": bill, "analysis": latest(bill)} for bill in picked],
