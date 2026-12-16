@@ -237,3 +237,32 @@ def test_the_administrator_accepts_on_the_page(client):
     )
     line.refresh_from_db()
     assert line.status == ProposalStatus.ACCEPTED and line.line == "Koda soovib § 3 välja jätta."
+
+
+@pytest.mark.django_db
+def test_the_one_off_ask_takes_open_teemad_only(monkeypatch):
+    from io import StringIO
+
+    from django.core.management import call_command
+
+    open_one = _sent()
+    closed = _sent()
+    from django.utils import timezone
+
+    type(closed.matter).objects.filter(pk=closed.matter_id).update(
+        is_open=False, closed_at=timezone.now(), disposition="COMPLETED"
+    )
+    for s in (open_one, closed):
+        _clear(s)
+    _on()
+    asked: list = []
+
+    def fake_run(switch, limit, dry_run, client=None, *, open_only=False):
+        asked.append(
+            set(koda_said.eligible(switch, open_only=open_only).values_list("pk", flat=True))
+        )
+        return koda_said.runner.Result(Helper.KODA_SAID)
+
+    monkeypatch.setattr(koda_said, "ask", fake_run)
+    call_command("fill_opinion_summaries", "--ask-open-teemad", "100", stdout=StringIO())
+    assert asked == [{open_one.pk}]

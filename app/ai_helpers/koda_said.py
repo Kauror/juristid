@@ -89,9 +89,11 @@ SCHEMA: dict[str, Any] = {
 }
 
 
-def eligible(switch: HelperSwitch) -> QuerySet[Submission]:
+def eligible(switch: HelperSwitch, *, open_only: bool = False) -> QuerySet[Submission]:
     """Sent opinions of sendable Teemad in scope, neither restricted, never asked, no Kokkuvõte."""
     matters = switches.scoped_matters(switch, outbound.sendable_matters())
+    if open_only:
+        matters = matters.filter(is_open=True, closed_at__isnull=True)
     return (
         Submission.objects.filter(
             status=SubmissionStatus.SENT,
@@ -164,8 +166,15 @@ def _quote_found(quote: str, text: str) -> bool:
 
 @runner.register(Helper.KODA_SAID)
 def run(switch: HelperSwitch, limit: int, dry_run: bool, client: Any = None) -> runner.Result:
+    return ask(switch, limit, dry_run, client)
+
+
+def ask(
+    switch: HelperSwitch, limit: int, dry_run: bool, client: Any = None, *, open_only: bool = False
+) -> runner.Result:
+    """The helper's run; ``open_only``: opinions of open Teemad only (the one-off ask)."""
     result = runner.Result(Helper.KODA_SAID)
-    for submission in eligible(switch)[: limit * 3]:
+    for submission in eligible(switch, open_only=open_only)[: limit * 3]:
         if result.considered >= limit:
             break
         text = scrub(opinion_text(submission))
