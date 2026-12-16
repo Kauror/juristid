@@ -108,7 +108,7 @@ def test_matters_by_year_is_checked_against_the_official_figure():
     assert case.reference is not None
     assert (case.reference.tool, case.reference.arguments) == (
         "get_metric",
-        {"metric": "MATTERS_BY_REPORTING_YEAR"},
+        {"metric": "MATTERS_BY_REPORTING_YEAR", "period": "all"},
     )
 
 

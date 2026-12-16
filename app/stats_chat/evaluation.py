@@ -193,7 +193,12 @@ def cases(today: dt.date) -> list[Case]:
             FIGURE,
             # The official «Teemad aastate kaupa» figure (reporting year, archive records
             # included), not query_data's sparse `year` field (r134 eval, 15.12.2026).
-            Reference("get_metric", {"metric": "MATTERS_BY_REPORTING_YEAR"}, ("segments.*.value",)),
+            # period «all»: without it the figure has the current year only (r135 re-run).
+            Reference(
+                "get_metric",
+                {"metric": "MATTERS_BY_REPORTING_YEAR", "period": "all"},
+                ("segments.*.value",),
+            ),
         ),
         Case(
             15,
