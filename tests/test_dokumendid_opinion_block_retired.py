@@ -343,7 +343,9 @@ def test_an_existing_sent_opinion_keeps_its_row_details_and_history(
     assert "Saatmise andmed" in body
     assert "EIS" in body
     assert reverse("submissions:metadata", kwargs={"pk": submission.pk}) in body
-    assert reverse("submissions:withdraw", kwargs={"pk": submission.pk}) in body
+    # «Kustuta» (the audited void) replaced «Võta tagasi» on 2026-12-16.
+    assert reverse("submissions:void_registration", kwargs={"pk": submission.pk}) in body
+    assert reverse("submissions:withdraw", kwargs={"pk": submission.pk}) not in body
     # The evidence page and the bytes.
     assert (
         signed_in.get(reverse("documents:document_detail", kwargs={"pk": document.pk})).status_code

@@ -552,7 +552,9 @@ def test_the_page_draws_each_day_once_and_counts_rows_not_files(
     assert "lisas dokumendi" not in html
     for name, _content in FILES:
         assert name in html
-    assert re.search(r'aria-labelledby="kaik-[^"]+-rida"', html)
+    # The row's own line is still addressable (its copy-link button, which
+    # named itself by it, left on 2026-12-16).
+    assert re.search(r'id="kaik-[^"]+-rida"', html)
     rows = html.count('class="uxtl__item ')
     count = re.search(r"·\s*</span>(\d+)\s+kirje", html) or re.search(r"(\d+)\s+kirje", html)
     assert count is not None and int(count.group(1)) == rows
