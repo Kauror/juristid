@@ -17,7 +17,7 @@ The same wrapper, header and rail as `Registritest` (`matter_registers.html`).
       <div class="teemamain teemamain--padded">
         <p class="regwatch__meta">AI abiliste ettepanekud sellele teemale. Mudeli lugemine, mitte õiguslik järeldus: teemale ei kirjutata midagi enne, kui keegi kinnitab.</p>
         {% for section in ai_panels %}
-        <section class="acctsection" id="ai-{{ section.key|lower }}" aria-labelledby="ai-{{ section.key|lower }}-pealkiri">
+        <section id="ai-{{ section.key|lower }}" aria-labelledby="ai-{{ section.key|lower }}-pealkiri">
           <h2 class="acctsection__title" id="ai-{{ section.key|lower }}-pealkiri">{{ section.label }}</h2>
 
           {% if section.key == "VALDKOND" %}
