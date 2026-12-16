@@ -342,3 +342,27 @@ def test_a_refused_setting_changes_nothing(client, settings, gate):
     row = ChatSettings.objects.get()
     assert row.audience == Audience.NOBODY
     assert not ChatSettingsChange.objects.exists()
+
+
+@pytest.mark.django_db
+def test_a_long_or_odd_table_title_still_makes_a_valid_sheet_name(client, on):
+    import io
+
+    from openpyxl import load_workbook
+
+    user = factories.UserFactory()
+    _allow(user)
+    client.force_login(user)
+    long_title = "Rahandusministeeriumile saadetud arvamused [2022/2026]: valdkonnad*? \\ kaupa"
+    question = _answered(
+        user,
+        card={
+            "answer": "x",
+            "tables": [{**TABLE, "title": long_title}, {**TABLE, "title": long_title}],
+        },
+    )
+    reply = client.get(reverse("stats_chat:answer_xlsx", kwargs={"pk": question.pk}))
+    names = load_workbook(io.BytesIO(reply.content)).sheetnames
+    assert names[0] == "Vastus" and len(names) == 3 and len(set(names)) == 3
+    for name in names:
+        assert len(name) <= 31 and not set(name) & set("[]:*?/\\")
