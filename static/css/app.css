@@ -8577,15 +8577,16 @@ button.opinionmenu__item {
  * is the one page where the band always sat in the same place, and the other
  * three personal pages jumped up and down between tabs (owner, 2026-12-07).
  *
- * It bleeds to the edges of `.app__main` the way `.page--work` does, so on an
- * ordinary `.page` it pulls itself out of the shell's padding; on a page that
- * is already full-bleed it needs no margin of its own. */
+ * It is exactly as wide as the page's content and starts where it starts (owner,
+ * 16.12.2026: a band wider than the content below it read as a mistake); only
+ * its top pulls up into the shell's padding. A full-bleed page's content is the
+ * whole shell, so there it spans the shell. */
 .topband {
   display: flex;
   align-items: center;
   gap: var(--spacing-6);
-  margin: calc(var(--spacing-6) * -1) calc(var(--layout-gutter) * -1) 0;
-  padding: 0 var(--spacing-8);
+  margin: calc(var(--spacing-6) * -1) 0 0;
+  padding: 0 var(--spacing-4);
   min-height: var(--topband-height);
   background: var(--surface-panel);
   border-bottom: 1px solid var(--border-default);
