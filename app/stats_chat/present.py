@@ -147,7 +147,7 @@ def bars(table: dict[str, Any], column_kinds: list[str]) -> dict[str, Any] | Non
             {
                 "label": cell_text(row[x_at] if x_at < len(row) else None, x_kind),
                 "value": cell_text(value, NUMBER),
-                "share": "0" if value is None else f"{100 * float(value) / top:.1f}",
+                "share_css": "0" if value is None else f"{100 * float(value) / top:.1f}",
                 "unset": (row[x_at] if x_at < len(row) else None) in (None, ""),
             }
             for row, value in zip(rows, values, strict=True)

@@ -49,7 +49,7 @@ it was counted, and the tool steps are for a technical administrator only (owner
                 {% for item in table.bars.items %}
                   <div class="kusibars__item{% if item.unset %} kusibars__item--unset{% endif %}">
                     <span class="kusibars__label">{{ item.label }}</span>
-                    <span class="kusibars__track"><span class="kusibars__fill" style="--share: {{ item.share }}%" data-value="{{ item.value }}"></span></span>
+                    <span class="kusibars__track"><span class="kusibars__fill" style="--share: {{ item.share_css }}%" data-value="{{ item.value }}"></span></span>
                     <span class="kusibars__value">{{ item.value }}</span>
                   </div>
                 {% endfor %}

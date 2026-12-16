@@ -149,7 +149,7 @@ def test_bars_are_drawn_only_from_numbers():
     kinds = present.kinds(TABLE)
     drawn = present.bars(TABLE, kinds)
     assert drawn is not None and drawn["time"] is False  # integer years read as numbers
-    assert [i["share"] for i in drawn["items"]] == ["40.0", "100.0", "23.3"]
+    assert [i["share_css"] for i in drawn["items"]] == ["40.0", "100.0", "23.3"]
     assert present.bars({**TABLE, "chart": "none"}, kinds) is None
     assert present.bars({**TABLE, "rows": [[2024, "palju"], [2025, 3]]}, kinds) is None
     assert present.bars({**TABLE, "chart_y": ["missing"]}, kinds) is None
