@@ -107,3 +107,37 @@ def test_wrong_count_is_refused_before_anything(tmp_path, actor):
     with pytest.raises(CommandError):
         _run(tmp_path, [_line("2021_100", "a.docx", DOCX)], files={"a.docx": DOCX}, expect=2)
     assert not Submission.objects.exists()
+
+
+def test_an_informal_opinion_keeps_its_kind(tmp_path, actor):
+    matter = factories.MatterFactory(reference_year=2026, reference_number=173)
+    line = _line("2026_173", "a.docx", DOCX, sent_on="2026-08-10", source="OneNote")
+    _run(tmp_path, [line + "\tINFORMAL_WRITTEN_RESPONSE"], files={"a.docx": DOCX}, expect=1)
+
+    submission = Submission.objects.get(matter=matter)
+    assert submission.kind == "INFORMAL_WRITTEN_RESPONSE"
+    assert submission.status == SubmissionStatus.SENT
+
+
+def test_a_line_without_kind_is_a_formal_opinion_from_any_listed_source(tmp_path, actor):
+    matter = factories.MatterFactory(reference_year=2013, reference_number=12)
+    line = _line("2013_12", "a.docx", DOCX, sent_on="2013-01-24", source="koda.orgusaar.ee")
+    _run(tmp_path, [line], files={"a.docx": DOCX}, expect=1)
+
+    assert Submission.objects.get(matter=matter).kind == "FORMAL_OPINION"
+
+
+def test_an_unknown_kind_is_refused(tmp_path, actor):
+    factories.MatterFactory(reference_year=2021, reference_number=100)
+    with pytest.raises(CommandError, match="tundmatu liik"):
+        _run(tmp_path, [_line("2021_100", "a.docx", DOCX) + "\tMUU"], files={"a.docx": DOCX})
+
+
+def test_a_no_comments_answer_run_twice_is_refused_the_second_time(tmp_path, actor):
+    matter = factories.MatterFactory(reference_year=2025, reference_number=99)
+    line = _line("2025_99", "a.txt", DOCX, sent_on="2025-06-19") + "\tNO_OBJECTION_RESPONSE"
+    _run(tmp_path, [line], files={"a.txt": DOCX}, expect=1)
+
+    with pytest.raises(CommandError):
+        _run(tmp_path, [line], files={"a.txt": DOCX}, expect=1)
+    assert Submission.objects.filter(matter=matter).count() == 1

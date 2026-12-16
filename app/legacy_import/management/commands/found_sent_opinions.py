@@ -8,7 +8,12 @@ final opinion document and a sent `Submission` dated on the Teema's send date.
 
 The list is a tab-separated manifest, one file per line:
 
-    REF  SENT_ON  SOURCE  FILENAME  SHA256  ORIGINAL_NAME  WHERE
+    REF  SENT_ON  SOURCE  FILENAME  SHA256  ORIGINAL_NAME  WHERE  [KIND]
+
+``KIND`` is optional and defaults to a formal opinion. An informal opinion (an
+e-mail or a OneNote note, no signature or letterhead) is recorded as
+``INFORMAL_WRITTEN_RESPONSE``; Koda's «no comments» answer as
+``NO_OBJECTION_RESPONSE``.
 
 ``FILENAME`` is under ``--files``; its bytes must hash to ``SHA256``. Every line
 is checked before anything is written, and a line that would not hold refuses
@@ -35,7 +40,15 @@ from django.utils import timezone
 from app.core.errors import DomainError
 
 SOURCE_PREFIX = "leitud-arvamus"
-SOURCES = {"OneNote", "SharePoint"}
+SOURCES = {"OneNote", "SharePoint", "Outlook", "koda.orgusaar.ee"}
+KINDS = {
+    "FORMAL_OPINION",
+    "INFORMAL_WRITTEN_RESPONSE",
+    "NO_OBJECTION_RESPONSE",
+    "JOINT_LETTER",
+    "KODA_PROPOSAL",
+    "PARLIAMENTARY_SUBMISSION",
+}
 EXTRA_TYPES = {
     ".msg": "application/vnd.ms-outlook",
     ".asice": "application/vnd.etsi.asic-e+zip",
@@ -57,9 +70,14 @@ def read_manifest(path: Path) -> list[dict[str, Any]]:
         if not line.strip():
             continue
         parts = line.split("\t")
-        if len(parts) != 7:
-            raise CommandError(f"rida {number}: oodati 7 tabeldusmärgiga välja, leiti {len(parts)}")
-        ref, sent_on, source, filename, sha, original, where = (p.strip() for p in parts)
+        if len(parts) not in (7, 8):
+            raise CommandError(
+                f"rida {number}: oodati 7 või 8 tabeldusmärgiga välja, leiti {len(parts)}"
+            )
+        ref, sent_on, source, filename, sha, original, where = (p.strip() for p in parts[:7])
+        kind = parts[7].strip() if len(parts) == 8 and parts[7].strip() else "FORMAL_OPINION"
+        if kind not in KINDS:
+            raise CommandError(f"rida {number}: tundmatu liik {kind!r}")
         if source not in SOURCES:
             raise CommandError(f"rida {number}: tundmatu allikas {source!r}")
         try:
@@ -75,6 +93,7 @@ def read_manifest(path: Path) -> list[dict[str, Any]]:
                 "sha256": sha.lower(),
                 "original": original or filename,
                 "where": where,
+                "kind": kind,
             }
         )
     return rows
@@ -95,6 +114,10 @@ def place(row: dict[str, Any], content: bytes, *, actor: Any) -> str:
     matter = lock_matter_for_evidence_integrity(matter_by_reference(actor, row["ref"]).pk)
     if _same_act(matter, row["sent_on"]) is not None:
         raise DomainError(f"{row['ref']}: teemal on selle kuupäeva lähedal juba saadetud arvamus.")
+    if Submission.objects.filter(matter=matter, final_version__sha256=row["sha256"]).exists():
+        # A «no comments» answer is not an opinion, so the date check above lets
+        # it through; the same file already sent on this Teema is the repeat.
+        raise DomainError(f"{row['ref']}: see fail on teemal juba saadetuna kirjas.")
     version = (
         DocumentVersion.objects.filter(document__matter=matter, sha256=row["sha256"])
         .order_by("version_number")
@@ -121,7 +144,7 @@ def place(row: dict[str, Any], content: bytes, *, actor: Any) -> str:
         )
     submission = Submission.objects.create(
         matter=matter,
-        kind=SubmissionKind.FORMAL_OPINION,
+        kind=SubmissionKind(row.get("kind", "FORMAL_OPINION")),
         title=title,
         status=SubmissionStatus.SENT,
         sent_at=timezone.make_aware(datetime.datetime.combine(row["sent_on"], datetime.time(0, 0))),
@@ -130,7 +153,7 @@ def place(row: dict[str, Any], content: bytes, *, actor: Any) -> str:
         created_by=actor,
         channel=row["source"],
         notes=(
-            f"Leitud {row['source']}ist ja teemaga käsitsi kokku viidud.\n"
+            f"Leitud allikast {row['source']} ja teemaga käsitsi kokku viidud.\n"
             f"Asukoht: {row['where']}\n"
             f"Kuupäev: teema saatmise kuupäev."
         ),
@@ -139,7 +162,7 @@ def place(row: dict[str, Any], content: bytes, *, actor: Any) -> str:
 
 
 class Command(BaseCommand):
-    help = "Place hand-matched sent opinions from OneNote or SharePoint on their Teemad."
+    help = "Place hand-matched sent opinions from OneNote, SharePoint, Outlook and more."
 
     def add_arguments(self, parser: Any) -> None:
         parser.add_argument("--manifest", required=True)
