@@ -36,7 +36,7 @@ it was counted, and the tool steps are for a technical administrator only (owner
         {% if card.suggestion %}<p class="kusi__hint">Võid küsida näiteks: {{ card.suggestion }}</p>{% endif %}
 
         {% for table in turn.tables %}
-          <figure class="chart kusi__table" aria-labelledby="k-{{ q.pk }}-t{{ table.index }}">
+          <figure class="chart kusi__table{% if table.bars %} kusi__table--drawn{% endif %}" aria-labelledby="k-{{ q.pk }}-t{{ table.index }}">
             <div class="chart__head">
               <h3 class="chart__title" id="k-{{ q.pk }}-t{{ table.index }}">{{ table.title|default:"Tabel" }}{% if table.truncated %} <span class="kusi__hint">(esimesed 200 rida)</span>{% endif %}</h3>
               <span class="kusi__downloads">
@@ -69,6 +69,7 @@ it was counted, and the tool steps are for a technical administrator only (owner
         {% endfor %}
         {% for why in card.dropped %}<p class="kusi__hint">Üks tabel jäi näitamata: {{ why }}.</p>{% endfor %}
 
+        <div class="kusi__foot">
         {% if card.definition or turn.steps is not None %}
         <details class="kusi__how">
           <summary>Kuidas see arvutati</summary>
@@ -98,6 +99,7 @@ it was counted, and the tool steps are for a technical administrator only (owner
           <button type="submit" name="hinnang" value="{{ feedback.USEFUL }}" class="button button--secondary button--tiny">Oli kasulik</button>
           <button type="submit" name="hinnang" value="{{ feedback.WRONG }}" class="button button--secondary button--tiny">Vale vastus</button>
         </form>
+        </div>
       {% endif %}
     </section>
     {% endwith %}
@@ -118,14 +120,14 @@ it was counted, and the tool steps are for a technical administrator only (owner
   </form>
 
   {% if history %}
-  <section class="card" aria-labelledby="kusi-history">
-    <h2 id="kusi-history">Sinu varasemad vestlused</h2>
-    <ul>
+  <section class="card kusi-history" aria-labelledby="kusi-history">
+    <h2 class="kusi-history__title" id="kusi-history">Sinu varasemad vestlused</h2>
+    <ul class="kusi-history__list">
       {% for first in history %}
-        <li><a href="{% url 'stats_chat:ask' %}?vestlus={{ first.conversation }}">{{ first.text|truncatechars:120 }}</a> <span class="muted">{{ first.created_at|date:"j.n.Y H:i" }}</span></li>
+        <li class="kusi-history__row"><a href="{% url 'stats_chat:ask' %}?vestlus={{ first.conversation }}">{{ first.text|truncatechars:120 }}</a> <span class="kusi-history__when">{{ first.created_at|date:"j.n.Y H:i" }}</span></li>
       {% endfor %}
     </ul>
-    <p class="muted">Küsimusi hoitakse 90 päeva.</p>
+    <p class="kusi__hint">Küsimusi hoitakse 90 päeva.</p>
   </section>
   {% endif %}
 </div>
