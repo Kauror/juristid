@@ -2278,7 +2278,11 @@ th[aria-sort="descending"] .colhead__mark::after {
   border-top: 1px solid var(--border-subtle);
 }
 
+/* Positioned (QA-03 / F-14): the row's visually hidden labels are absolutely
+   positioned, and with no positioned box between them and the page a long
+   line widened Teemad at 375 px. */
 .submission {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: var(--spacing-3);
