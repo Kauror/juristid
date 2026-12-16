@@ -1942,6 +1942,12 @@ CLASSIFIED_ELSEWHERE: dict[str, str] = {
     # `updated_at`) and 404 for anybody `may_read_business_content` refuses.
     "reporting:report_preview": "F: a read sent by POST; recomposes the posted draft",
     "reporting:report_export": "F: a read sent by POST; writes the DOCX, nothing stored",
+    # F — the Teemad selection bar's «Laadi Excel» (UI cleanup item 16, KO
+    # 16.12.2026): the ticked ids travel by POST because a long list does not
+    # fit an address. The same table export as its GET, narrowed to those ids
+    # and scoped by `visible_to`; it writes only its `EXPORT_GENERATED` audit
+    # row, exactly as the GET does.
+    "matters:export_table": "F: a read sent by POST; the ticked rows' table file",
     # D — personal sign-in and the signed-in person's own credentials
     # (docs/adr/0145). Not business content; every one of them 404s outside
     # `AUTH_MODE=local_password`, and the ones behind sign-in act only on

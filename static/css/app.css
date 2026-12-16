@@ -1006,8 +1006,7 @@ p.formnote {
   min-width: 0;
 }
 
-.filterpanel__trigger,
-.columnbar__trigger {
+.filterpanel__trigger {
   display: inline-flex;
   align-items: center;
   gap: var(--spacing-1);
@@ -1023,20 +1022,16 @@ p.formnote {
   list-style: none;
 }
 
-.filterpanel__trigger::-webkit-details-marker,
-.columnbar__trigger::-webkit-details-marker {
+.filterpanel__trigger::-webkit-details-marker {
   display: none;
 }
 
-.filterpanel__trigger:hover,
-.columnbar__trigger:hover {
+.filterpanel__trigger:hover {
   color: var(--text-primary);
   border-color: var(--text-secondary);
 }
 
-.filterpanel[open] > .filterpanel__trigger,
-.columnchooser[open] > .columnbar__trigger,
-.exportmenu[open] > .columnbar__trigger {
+.filterpanel[open] > .filterpanel__trigger {
   color: var(--text-primary);
   border-style: solid;
   border-color: var(--accent-border);
@@ -1572,7 +1567,8 @@ th[aria-sort="descending"] .colhead__mark::after {
  * through the first option of the owner menu. Raising the cell for exactly as
  * long as the menu is open is what a `z-index` on the menu was trying and
  * failing to do; nothing moves when it is shut. */
-.table--register thead th:has(.colhead--filter[open]) {
+.table--register thead th:has(.colhead--filter[open]),
+.table--register thead th:has(.regtools__item[open]) {
   z-index: 40;
 }
 
@@ -2955,18 +2951,9 @@ fieldset.field > legend {
    illegibility (UI_DESIGN_SPEC §viewports). Only the default set does: columns
    a reader ticked in «Vali veerud» (`.table--chosen`) stay, and the table
    scrolls sideways inside its wrapper instead. */
-/* The chooser says so only where it happens. */
-.columnchooser__narrow {
-  display: none;
-}
-
 @media (max-width: 1200px) {
   .table:not(.table--chosen) .table__lastactivity {
     display: none;
-  }
-
-  .columnchooser__narrow {
-    display: block;
   }
 }
 
@@ -4780,43 +4767,106 @@ a.barchart__row:hover {
   margin-bottom: var(--spacing-3);
 }
 
-/* «Vali veerud» and «Laadi Excel» above the Teemad table (owner's brief of
-   2026-11-02). Both open in the flow, under their trigger, rather than as
-   floating menus: the chooser holds twenty boxes and the export menu three
-   explanations, and neither should be clipped by the table's scroll box or a
-   phone's width. */
-.columnbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--spacing-2);
-  margin-bottom: var(--spacing-2);
+/* Teemad's table tools (UI cleanup item 16, KO 16.12.2026): ⤓ and 🔧 at the
+   right end of the table head, each opening a small popover panel
+   (`.colhead__menu`'s fixed placement through `data-uxfloat`, so the table's
+   scroll box does not clip it). They step aside while rows are ticked. */
+.regtools {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--spacing-05);
+  width: 100%;
 }
 
-.columnchooser,
-.exportmenu {
-  min-width: 0;
-  max-width: 100%;
+.regselect.is-selecting .regtools {
+  visibility: hidden;
 }
 
-.columnchooser[open],
-.exportmenu[open] {
-  flex: 1 1 100%;
+.regtools__trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-control);
+  color: var(--text-secondary);
+  cursor: pointer;
+  list-style: none;
 }
 
-.columnchooser__body,
-.exportmenu__body {
-  margin-top: var(--spacing-2);
-  padding: var(--spacing-3);
-  background: var(--surface-raised);
+.regtools__trigger::-webkit-details-marker {
+  display: none;
+}
+
+.regtools__trigger:hover,
+.regtools__item[open] > .regtools__trigger {
+  color: var(--text-primary);
+  background: var(--surface-hover);
+}
+
+/* «muudetud»: the chosen columns differ from the default. */
+.regtools__dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-circle);
+  background: var(--accent-primary);
+}
+
+.regtools__panel {
+  position: fixed;
+  z-index: 30;
+  overflow-y: auto;
+  background: var(--surface-elevated);
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-card);
-  max-width: 62rem;
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-menu);
+  text-align: left;
+  letter-spacing: normal;
+  text-transform: none;
+  font: var(--typography-weight-regular) var(--typography-size-base) / 1.3
+    var(--typography-font-sans);
+  color: var(--text-body);
+  white-space: normal;
+}
+
+/* The two holders: no box of their own, the trigger and the panel are it. */
+.exportmenu,
+.columnchooser,
+.regselect__form {
+  margin: 0;
+}
+
+.exportmenu__body {
+  display: flex;
+  flex-direction: column;
+  min-width: 11rem;
+  padding: var(--spacing-05);
+}
+
+.exportmenu__option {
+  padding: var(--spacing-1) var(--spacing-2);
+  border-radius: var(--radius-sm);
+  color: var(--text-body);
+  text-decoration: none;
+}
+
+.exportmenu__option:hover {
+  background: var(--surface-overlay-hover);
+}
+
+.columnchooser__body {
+  width: min(34rem, calc(100vw - 16px));
+  padding: var(--spacing-3);
 }
 
 .columnchooser__options {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
   gap: var(--spacing-1) var(--spacing-3);
   border: 0;
   margin: 0;
@@ -4832,33 +4882,105 @@ a.barchart__row:hover {
   cursor: default;
 }
 
-.exportmenu__body {
+/* With no rows there is no table head, so the tools sit under the count. */
+.registertools {
   display: flex;
-  flex-direction: column;
+  margin: 0 0 var(--spacing-2);
+}
+
+.registertools .regtools {
+  width: auto;
+}
+
+/* The selection bar, in the count row's place while rows are ticked. */
+.regselect__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2) var(--spacing-3);
+  margin: 0 0 var(--spacing-2);
+  padding: var(--spacing-15) var(--spacing-3);
+  background: var(--surface-selected);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-control);
+  font-size: var(--typography-size-meta);
+  color: var(--text-secondary);
+}
+
+.regselect__bar[hidden] {
+  display: none;
+}
+
+.regselect__handover {
+  background: var(--surface-raised);
+  border-color: var(--border-default);
+}
+
+.regselect__count strong {
+  color: var(--text-primary);
+}
+
+.regselect__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-link);
+  font: inherit;
+  cursor: pointer;
+}
+
+.regselect__link:hover {
+  text-decoration: underline;
+}
+
+.regselect__link[hidden] {
+  display: none;
+}
+
+.regselect__clear {
+  margin-left: auto;
+}
+
+.regselect__who {
+  display: inline-flex;
+  align-items: center;
   gap: var(--spacing-2);
 }
 
-.exportmenu__option {
+.regselect.is-selecting .registercount {
+  display: none;
+}
+
+/* The tick column and the tools column of the register table. */
+.table--register .table__tick {
+  width: 36px;
+  padding-right: 0;
+}
+
+.table--register .table__tick input {
+  display: block;
+  margin: 0;
+}
+
+.table--register .table__tools {
+  width: 68px;
+  padding-left: var(--spacing-1);
+  padding-right: var(--spacing-2);
+}
+
+/* The pager and «näita korraga» on one row under the table. */
+.registerfoot {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: var(--spacing-2);
-  border-radius: var(--radius-control);
-  text-decoration: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-2) var(--spacing-4);
 }
 
-.exportmenu__option:hover {
-  background: var(--surface-hover);
-}
-
-.exportmenu__label {
-  color: var(--accent-link);
-  font-weight: var(--typography-weight-semibold);
-}
-
-.exportmenu__help {
+.registerfoot__size {
+  margin: 0 0 0 auto;
+  padding: var(--spacing-2) var(--spacing-1);
   font-size: var(--typography-size-meta);
-  color: var(--text-secondary);
 }
 
 .registernotice {
@@ -19344,55 +19466,6 @@ a.statpanel__note {
 
 .searchfilters__clear {
   font-size: var(--typography-size-meta);
-}
-
-/* «Anna teemad üle» (templates/matters/bulk_handover.html, owner 2026-12-14):
-   the recipient and the button on one line above the list of ticked Teemad. */
-.handover__form {
-  max-width: 64rem;
-}
-
-.handover__bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--spacing-2);
-  margin-bottom: var(--spacing-2);
-}
-
-.handover__list {
-  display: grid;
-  gap: var(--spacing-1);
-  margin: var(--spacing-3) 0 0;
-  padding: 0;
-  border: 0;
-}
-
-.handover__list legend {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-2);
-  margin-bottom: var(--spacing-1);
-}
-
-.handover__row {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  column-gap: var(--spacing-2);
-  align-items: baseline;
-}
-
-.handover__title {
-  font-weight: var(--typography-weight-medium);
-}
-
-.handover__meta {
-  grid-column: 2;
-  font-size: var(--typography-size-meta);
-}
-
-.handover__row--locked .handover__title {
-  color: var(--text-muted);
 }
 
 /* -- Statistika → «Küsi» answer card (owner, 16.12.2026: readable, plain) -- */

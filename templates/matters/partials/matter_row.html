@@ -9,6 +9,16 @@ second `tbody` of the same table. Two copies of a row are two rows that drift.
 {% endcomment %}
 {% with action=matter.open_actions|first %}
 <tr data-matter-row="{{ matter.pk }}">
+  {% if register_interactive %}
+    {% comment %}
+      Teemad's tick (UI cleanup item 16, KO 16.12.2026): it belongs to the
+      selection form above the table (`form="regselect"`,
+      register_results.html), whose bar downloads the ticked rows or hands them
+      over. Only the register draws it; Minu töö and «Uued eelnõud» share this
+      row and have nothing to do with a selection.
+    {% endcomment %}
+    <td class="table__tick"><input type="checkbox" name="teemad" value="{{ matter.pk }}" form="regselect" data-regselect-row aria-label="Vali: {{ matter.title }}"></td>
+  {% endif %}
   {% comment %}
     The title truncates; the state badges beside it never do. A row that
     drops "Piiratud" to fit a long title has hidden the one thing about
@@ -61,7 +71,11 @@ second `tbody` of the same table. Two copies of a row are two rows that drift.
         it still opens the whole Teema. The drawer, its focus and its Escape
         are static/js/matter-preview.js's; the fragment is
         `matters:matter_preview`, read only when asked for.
+
+        Not on Teemad (KO 16.12.2026: the panel repeated the table's own
+        columns); «Uued eelnõud» keeps it.
       {% endcomment %}
+      {% if not register_interactive %}
       <button class="table__preview" type="button"
               data-mpreview-open="{% url 'matters:matter_preview' pk=matter.pk %}"
               aria-haspopup="dialog" title="Eelvaade"
@@ -71,6 +85,7 @@ second `tbody` of the same table. Two copies of a row are two rows that drift.
           <path d="M14.5 4.5v15M17 9h1.5M17 12h1.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
         </svg>
       </button>
+      {% endif %}
     </span>
     {% include "matters/partials/continuation_line.html" with line=continuation_lines|get_item:matter.pk %}
   </td>
@@ -325,5 +340,6 @@ second `tbody` of the same table. Two copies of a row are two rows that drift.
   {% for cell in matter.register_cells %}
     <td class="table__extra">{% if cell.text %}<span class="table__clip" title="{{ cell.text }}">{{ cell.text }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
   {% endfor %}
+  {% if register_interactive %}<td class="table__tools"></td>{% endif %}
 </tr>
 {% endwith %}
