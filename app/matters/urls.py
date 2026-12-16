@@ -128,6 +128,13 @@ urlpatterns = [
     path("teemad/<uuid:pk>/dokumendid/", views.matter_documents, name="matter_documents"),
     # «Registritest» (owner, 2026-11-21): the register watch on one Teema.
     path("teemad/<uuid:pk>/registrid/", views.matter_registers, name="matter_registers"),
+    # «AI» (owner, 16.12.2026): the switched-on AI helpers' findings on one Teema.
+    path("teemad/<uuid:pk>/ai/", views.matter_ai, name="matter_ai"),
+    path(
+        "teemad/<uuid:pk>/ai/<str:helper>/<uuid:finding>/",
+        views.matter_ai_decide,
+        name="matter_ai_decide",
+    ),
     # `Muuda teemat`. A full page rather than a fragment: it edits the whole
     # record in one transaction, so a partial swap would be describing something
     # the save does not do (app/matters/views.py, `matter_edit`).

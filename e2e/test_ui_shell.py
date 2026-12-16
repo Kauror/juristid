@@ -602,12 +602,13 @@ def test_no_ordinary_reading_surface_prints_a_matter_reference(page, base_url):
 
 
 def test_the_teema_crumb_is_one_level(page, base_url):
-    """*Teemad / 2026_10* became *Teemad*, and the title is the heading."""
+    """*Teemad / 2026_10* became *Teemad*, and then nothing (owner, 16.12.2026):
+    the top bar's «Teemad» leads to the list, and the title is the heading."""
     sign_in(page, base_url, SANDRA)
     open_first_matter(page, base_url)
 
     crumbs = page.locator(".matterhead__crumbs")
-    expect(crumbs.get_by_role("link", name="Teemad")).to_be_visible()
+    expect(crumbs.get_by_role("link", name="Teemad")).to_have_count(0)
     assert "/" not in crumbs.inner_text(), crumbs.inner_text()
     expect(page.locator(".matterhead__title")).to_contain_text(OPEN_TITLE[:40])
 

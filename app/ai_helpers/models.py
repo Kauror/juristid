@@ -156,7 +156,7 @@ class OpinionLine(BaseModel):
 
     ``quote`` is the opinion's own passage the line rests on; it was found word
     for word in the opinion's text, or the row is REJECTED and never offered.
-    Accepted lines stay on Haldus → AI abilised while ADR 0255 stands.
+    Accepted lines are shown on Haldus → AI abilised and on the Teema's «AI» tab.
     """
 
     submission = models.OneToOneField(

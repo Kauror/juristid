@@ -194,12 +194,12 @@ def test_the_whole_lawyer_workflow(page, base_url, screenshots):
 
     # The Matter opens immediately, named by its title.
     #
-    # The crumb is one level and stops at "Teemad". It used to end in the
+    # No crumb above the title (owner, 16.12.2026). It used to end in the
     # technical reference — `2026_10` — which named the record and not the
     # subject, and the subject is the <h1> directly beneath it (human QA §8).
     expect(page.get_by_role("heading", name=MATTER_TITLE)).to_be_visible()
     crumbs = page.locator(".matterhead__crumbs")
-    expect(crumbs.get_by_role("link", name="Teemad")).to_be_visible()
+    expect(crumbs.get_by_role("link", name="Teemad")).to_have_count(0)
     assert not re.search(r"\d{4}_\d+", crumbs.inner_text()), crumbs.inner_text()
 
     start_first_step(page)

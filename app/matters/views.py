@@ -57,6 +57,7 @@ from app.accounts.selectors import (
     named_owner_in,
     owner_filter_choices,
 )
+from app.ai_helpers import teema as ai_teema
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.audit.provenance import source_actor_label
@@ -3949,6 +3950,101 @@ def matter_registers(request: HttpRequest, pk: Any) -> HttpResponse:
     return render(request, "matters/matter_registers.html", context)
 
 
+@require_GET
+def matter_ai(request: HttpRequest, pk: Any) -> HttpResponse:
+    """«AI»: what the switched-on AI helpers prepared for this one Teema (ADR 0255).
+
+    Owner, 16.12.2026. The same wrapper, header and rail as `Registritest`. The
+    findings come from `app.ai_helpers.teema.panels`, which reads opinions and
+    Kaasamised through `visible_to` for this reader; a Teema with nothing to show
+    (or every helper off) answers 404, as a tab that is not drawn should.
+    """
+    matter = get_visible_matter(request, pk)
+    context = _overview_context(request, matter)
+    context.update(_header_context(request, matter))
+    if context["ai_waiting"] is None:
+        raise Http404(AI_NOT_HERE)
+    context["ai_panels"] = ai_teema.panels(request.user, matter)
+    context["ai_may_decide"] = may_write_business_content(request.user)
+    context["tab"] = "ai"
+    context["nav_active"] = "teemad"
+    return render(request, "matters/matter_ai.html", context)
+
+
+@business_write_required
+@require_http_methods(["POST"])
+def matter_ai_decide(request: HttpRequest, pk: Any, helper: str, finding: Any) -> HttpResponse:
+    """«Kinnita» or «Jäta kõrvale» one finding on the «AI» tab, as the signed-in writer.
+
+    The finding must belong to this Teema, its helper must be switched on, and the
+    reader must see the opinion or Kaasamine it rests on; anything else is 404.
+    The decision goes through the helper's own service, which writes the Teema
+    through the ordinary services (`set_policy_areas`, `change_track`,
+    `update_engagement`) and refuses a decided or stale finding.
+    """
+    from app.ai_helpers import koda_said, survey_match, switches, valdkond
+    from app.ai_helpers.enums import Helper
+    from app.ai_helpers.models import OpinionLine, SurveyMatch, ValdkondProposal
+
+    matter = get_visible_matter(request, pk)
+    chosen = {
+        "valdkond": Helper.VALDKOND,
+        "rida": Helper.KODA_SAID,
+        "kusimustik": Helper.SURVEY_MATCH,
+    }.get(helper)
+    if chosen is None or not switches.is_on(chosen):
+        raise Http404(AI_NOT_HERE)
+    decision = request.POST.get("otsus")
+    try:
+        if chosen == Helper.VALDKOND:
+            proposal = ValdkondProposal.objects.filter(pk=finding, matter=matter).first()
+            if proposal is None:
+                raise Http404(AI_NOT_HERE)
+            if decision == "kinnita":
+                valdkond.accept(proposal, actor=request.user)
+                messages.success(request, "Valdkond ja menetlusliik lisati teemale.")
+            elif decision == "jata":
+                valdkond.dismiss(proposal, actor=request.user)
+                messages.success(request, "Ettepanek jäeti kõrvale.")
+            else:
+                raise DomainError("Tundmatu otsus.")
+        elif chosen == Helper.KODA_SAID:
+            line = OpinionLine.objects.filter(
+                pk=finding, submission__in=ai_teema._opinions(request.user, matter)
+            ).first()
+            if line is None:
+                raise Http404(AI_NOT_HERE)
+            if decision == "kinnita":
+                koda_said.accept(
+                    line, actor=request.user, text=str(request.POST.get("rida", line.line))
+                )
+                messages.success(request, "Rida kinnitati.")
+            elif decision == "jata":
+                koda_said.dismiss(line, actor=request.user)
+                messages.success(request, "Rida jäeti kõrvale.")
+            else:
+                raise DomainError("Tundmatu otsus.")
+        else:
+            match = SurveyMatch.objects.filter(
+                pk=finding, engagement__in=ai_teema._engagements(request.user, matter)
+            ).first()
+            if match is None:
+                raise Http404(AI_NOT_HERE)
+            if decision == "kinnita":
+                survey_match.accept(match, actor=request.user)
+                messages.success(request, f"Küsimustik {match.survey_id} seoti kaasamisega.")
+            elif decision == "jata":
+                survey_match.dismiss(match, actor=request.user)
+                messages.success(request, f"Küsimustiku {match.survey_id} ettepanek jäeti kõrvale.")
+            else:
+                raise DomainError("Tundmatu otsus.")
+    except DomainError as refusal:
+        messages.error(request, str(refusal))
+    return HttpResponseRedirect(
+        reverse("matters:matter_ai", kwargs={"pk": matter.pk}) + f"#ai-{chosen.lower()}"
+    )
+
+
 def _legal_instrument_line(matter: Matter) -> list[str]:
     """`Õigusakt` as the rail reads it: the labels, with `Muu` carrying its text.
 
@@ -4031,9 +4127,21 @@ def _on_registers_tab(request: HttpRequest) -> bool:
     return REGISTERS_TAB_PATH in request.headers.get("HX-Current-URL", "")
 
 
+#: The «AI» tab's 404: a finding not on this Teema, or a helper switched off.
+AI_NOT_HERE = "Seda AI leidu siin ei ole."
+
+#: The «AI» tab's path (owner, 16.12.2026), read like `DOCUMENTS_TAB_PATH`.
+AI_TAB_PATH = "/ai/"
+
+
+def _on_ai_tab(request: HttpRequest) -> bool:
+    """Whether the page that sent this request is a Matter's «AI» tab."""
+    return request.headers.get("HX-Current-URL", "").rstrip("/").endswith(AI_TAB_PATH.rstrip("/"))
+
+
 def _without_column(request: HttpRequest) -> bool:
     """Whether the asking tab has no Teema column for a header save to redraw."""
-    return _on_documents_tab(request) or _on_registers_tab(request)
+    return _on_documents_tab(request) or _on_registers_tab(request) or _on_ai_tab(request)
 
 
 def register_waiting_count(user: Any, matter: Matter) -> int:
@@ -4046,6 +4154,8 @@ def register_waiting_count(user: Any, matter: Matter) -> int:
 def _open_tab(request: HttpRequest) -> str:
     if _on_documents_tab(request):
         return "dokumendid"
+    if _on_ai_tab(request):
+        return "ai"
     return "registrid" if _on_registers_tab(request) else "teema"
 
 
@@ -4208,6 +4318,9 @@ def _header_context(request: HttpRequest, matter: Matter) -> dict[str, Any]:
         # The `Registritest` tab's badge: documents the register watch found and
         # nobody has decided yet (docs/adr/0217). One count, none when closed.
         "register_waiting": register_waiting_count(request.user, matter),
+        # The «AI» tab (owner, 16.12.2026): None draws no tab; otherwise the
+        # number of findings waiting. One query while every helper is off.
+        "ai_waiting": ai_teema.tab_badge(request.user, matter),
         # The inline owner control. Current department workers plus this
         # Matter's own owner, so a file held by a departed colleague still says
         # who holds it and can still be handed to somebody who is here — the
@@ -4925,7 +5038,7 @@ def _render_overview(
     # service locked and wrote: a `+ Märge` that moved the stage wrote it on
     # `locked_matter`, and this one would render the stage it had before.
     matter.refresh_from_db(fields=["stage"])
-    if _on_registers_tab(request) or _on_documents_tab(request):
+    if _on_registers_tab(request) or _on_documents_tab(request) or _on_ai_tab(request):
         # A rail save on `Registritest` or `Dokumendid` (a `Menetluse link`,
         # say; the rail stands on both since 2026-11-22) answers into
         # `#teema-vaade`, which there holds the register column. Drawing the
