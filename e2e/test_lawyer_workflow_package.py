@@ -418,12 +418,12 @@ def _record_koda_opinion(page, base_url: str, *, sent_on: str, summary: str = ""
     form.get_by_role("button", name="Salvesta", exact=True).click()
 
 
-def test_a_sent_opinion_is_withdrawn_from_its_own_row_after_a_confirmation(page, base_url):
-    """UQ-11: `Võta tagasi` is on the opinion in `Teema käik` (docs/adr/0120 §6).
+def test_a_sent_opinion_is_deleted_from_its_own_row_after_a_confirmation(page, base_url):
+    """The opinion row's × (owner, 2026-12-16; UQ-11, docs/adr/0120 §6).
 
-    The chip opens a sentence saying what happens and a confirm button; `Loobu`
-    closes it again and writes nothing. Confirmed, the opinion stays on the file
-    as sent on its day, «Arvamus tagasi võetud» is added, and the chip is gone.
+    The × opens «Kustuta see arvamus?» with «Kustuta» and «Tühista»; «Tühista»
+    closes it and writes nothing. Confirmed, the opinion leaves the chronology
+    with no reason asked, and «Võta tagasi» is offered nowhere.
     """
     sign_in(page, base_url, SANDRA)
     a_new_matter(page, base_url)
@@ -431,29 +431,25 @@ def test_a_sent_opinion_is_withdrawn_from_its_own_row_after_a_confirmation(page,
 
     row = chronology(page).locator("article.uxtl__item").filter(has_text="Arvamus välja").first
     open_kaik_row(row)
-    chip = row.locator("summary", has_text="Võta tagasi")
+    expect(row.locator("summary", has_text="Võta tagasi")).to_have_count(0)
+    chip = row.locator("details[data-void-registration] > summary")
     expect(chip).to_be_visible()
     chip.click()
-    confirm = row.get_by_role("button", name="Kinnita tagasivõtmine")
+    confirm = row.get_by_role("button", name="Kustuta", exact=True)
     expect(confirm).to_be_visible()
-    expect(row).to_contain_text("midagi ei kustutata")
+    expect(row).to_contain_text("Kustuta see arvamus?")
+    expect(row.locator("details[data-void-registration] textarea")).to_have_count(0)
 
-    row.get_by_role("button", name="Loobu").click()
+    row.get_by_role("button", name="Tühista", exact=True).click()
     expect(confirm).to_be_hidden()
-    expect(chronology(page)).not_to_contain_text("Arvamus tagasi võetud")
 
     chip.click()
-    # A reason is required (owner decision D7): the browser refuses an empty one.
-    # The withdrawal's own form: since r104 J-05 (#776) the row also carries
-    # «Registreeriti ekslikult» with its own «Paranduse põhjus».
-    row.locator("details[data-withdraw]").get_by_label("Põhjus").fill("Saadeti vale versioon")
     confirm.click()
     page.wait_for_load_state("load")
 
-    expect(chronology(page)).to_contain_text("Arvamus tagasi võetud")
-    expect(chronology(page)).to_contain_text("Saadeti vale versioon")
-    expect(chronology(page)).to_contain_text("Arvamus välja")
-    expect(page.locator("summary", has_text="Võta tagasi")).to_have_count(0)
+    expect(
+        chronology(page).locator("article.uxtl__item").filter(has_text="Arvamus välja")
+    ).to_have_count(0)
 
 
 def test_the_koda_opinion_panel_records_a_sent_opinion_on_the_teema(page, base_url):

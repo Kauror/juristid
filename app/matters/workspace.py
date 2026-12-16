@@ -2061,7 +2061,11 @@ def add_opinion_working_documents(
     author: Any,
     uploads: Sequence[Any] = (),
 ) -> WorkspaceResult:
-    """`+ Lisa töödokument` — the DOCX an opinion was drafted in, filed after the send.
+    """The DOCX an opinion was drafted in, filed after the send.
+
+    The row's «+ Lisa töödokument» button and its route are gone since the
+    owner's UI review of 2026-12-16 (docs/adr/0129 amendment); the operation
+    stays for the record it maintains and the checks built on it.
 
     A lawyer registers the signed letter and only then thinks to keep the
     editable file beside it. This files it **under that exact opinion**: an

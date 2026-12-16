@@ -151,8 +151,8 @@ it — the title box, `Võta tagasi`'s own confirmation — keeps it open.
           it opens is `@business_write_required` in its own right, so this being
           behind `can_write` is courtesy rather than the boundary.
 
-          Above `Võta tagasi` and visually quieter by position only: correcting a
-          classification is the ordinary act and withdrawing a formal submission
+          Above «Kustuta» and visually quieter by position only: correcting a
+          classification is the ordinary act and deleting a formal submission
           is not, which is why the destructive one keeps the bottom of a menu
           nobody opens by accident (§13).
         {% endcomment %}
@@ -160,15 +160,12 @@ it — the title box, `Võta tagasi`'s own confirmation — keeps it open.
           Märksõnad ja seosed
         </a>
         {% comment %}
-          A POST with its own form and its own explicit label. Never a GET and
-          never a link: a withdrawal that a prefetcher or a crawler could
-          perform is not a withdrawal anybody decided on.
-
-          The same confirmation, the same route and the same service as `Võta
-          tagasi` on the opinion's row in `Teema käik` — one partial, so the two
-          ways in cannot drift apart (docs/adr/0120, UQ-11).
+          «Kustuta»: a POST with its own form and its own confirmation. Never
+          a GET and never a link. The same confirmation, route and service as
+          the × on the opinion's row in `Teema käik` — one partial, so the two
+          ways in cannot drift apart (docs/adr/0120, UQ-11). «Võta tagasi»
+          left both on 2026-12-16 (owner: «just delete»).
         {% endcomment %}
-        {% include "submissions/partials/withdraw_confirm.html" with submission=document.opinion_send withdraw_back="" %}
         {% include "submissions/partials/void_registration_confirm.html" with submission=document.opinion_send withdraw_back="" %}
       {% endif %}
     {% else %}

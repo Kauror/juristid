@@ -9,8 +9,9 @@ exact `Submission` by a `DocumentLink`. Asserted here, each where it is decided:
   opinion and never its evidence;
 * **the evidence invariant, both ways** — a working document cannot be bound as
   what was sent, and a letter that was sent cannot be filed as a working one;
-* **after the send** — `+ Lisa töödokument` adds to that exact opinion and moves
-  nothing about the send;
+* **after the send** — `add_opinion_working_documents` adds to that exact
+  opinion and moves nothing about the send (its row button is gone since
+  2026-12-16);
 * **versioning** — a working document versions like any file and keeps its
   opinion;
 * **the step and the transaction** — 0126's completion still lands, one row
@@ -331,7 +332,7 @@ def test_existing_opinions_are_untouched_and_read_as_before(
 
 
 # ---------------------------------------------------------------------------
-# B. After the send: `+ Lisa töödokument`
+# B. After the send: `add_opinion_working_documents`
 # ---------------------------------------------------------------------------
 
 
@@ -365,44 +366,12 @@ def test_a_working_document_can_be_added_to_a_sent_opinion(matter, specialist, o
     ).exists()
 
 
-def test_adding_through_the_row_answers_with_the_column(
-    signed_in, matter, specialist, organisation
-):
+def test_an_empty_save_is_refused_and_writes_nothing(matter, specialist, organisation):
     submission = _opinion(matter, specialist, organisation).record
-    url = reverse(
-        "matters:add_opinion_working_documents",
-        kwargs={"pk": matter.pk, "submission_id": submission.pk},
-    )
 
-    picker = signed_in.get(url, headers={"HX-Request": "true"})
-    assert picker.status_code == 200
-    assert ">Salvesta</button>" in picker.content.decode()
-
-    response = signed_in.post(
-        url, {"attachments": [_docx(), _docx(SECOND_DOCX, b"x")]}, headers={"HX-Request": "true"}
-    )
-
-    assert response.status_code == 200
-    assert _working_links(submission).count() == 2
-    body = response.content.decode()
-    assert 'id="teema-vaade"' in body
-    assert DOCX_NAME in body and SECOND_DOCX in body
-
-
-def test_an_empty_picker_is_refused_and_writes_nothing(signed_in, matter, specialist, organisation):
-    submission = _opinion(matter, specialist, organisation).record
-    url = reverse(
-        "matters:add_opinion_working_documents",
-        kwargs={"pk": matter.pk, "submission_id": submission.pk},
-    )
-
-    response = signed_in.post(url, {}, headers={"HX-Request": "true"})
-
-    assert response.status_code == 400
-    assert "Vali vähemalt üks fail." in response.content.decode()
-    assert not _working_links(submission).exists()
     with refused("Vali vähemalt üks fail."):
         add_opinion_working_documents(submission=submission, author=specialist, uploads=[])
+    assert not _working_links(submission).exists()
 
 
 def test_a_draft_is_refused(matter, specialist, organisation):
@@ -440,52 +409,14 @@ def test_a_closed_matter_refuses_a_new_working_document(matter, specialist, orga
     assert not _working_links(submission).exists()
 
 
-def test_an_opinion_on_another_matter_is_a_404(signed_in, matter, specialist, organisation):
-    other = factories.MatterFactory(owner=specialist, title="Teine teema")
-    submission = _opinion(other, specialist, organisation).record
-
-    response = signed_in.post(
-        reverse(
-            "matters:add_opinion_working_documents",
-            kwargs={"pk": matter.pk, "submission_id": submission.pk},
-        ),
-        {"attachments": [_docx()]},
-    )
-
-    assert response.status_code == 404
-    assert not _working_links(submission).exists()
-
-
-def test_a_reader_may_not_add_one(client, reader, matter, specialist, organisation):
+def test_the_row_offers_no_working_document_button(signed_in, matter, specialist, organisation):
+    """«+ Lisa töödokument» left the opinion's row (owner, 2026-12-16): Koda
+    collects only what was sent (docs/adr/0129 amendment)."""
     submission = _opinion(matter, specialist, organisation).record
-    client.force_login(reader)
+    page = _teema(signed_in, matter)
 
-    response = client.post(
-        reverse(
-            "matters:add_opinion_working_documents",
-            kwargs={"pk": matter.pk, "submission_id": submission.pk},
-        ),
-        {"attachments": [_docx()]},
-    )
-
-    assert response.status_code in (403, 404)
-    assert not _working_links(submission).exists()
-
-
-def test_the_row_offers_the_button_only_on_an_open_matter(
-    signed_in, matter, specialist, organisation
-):
-    submission = _opinion(matter, specialist, organisation).record
-    button = f'id="koja-arvamus-{submission.pk}-toodokument"'
-
-    assert button in _teema(signed_in, matter)
-
-    # The send left its `Arvamuse järelkontroll` planned; closing past it is a
-    # confirmed decision (docs/adr/0146 §8).
-    close_matter(
-        matter=matter, disposition=Disposition.OTHER, actor=specialist, follow_ups_confirmed=True
-    )
-    assert button not in _teema(signed_in, matter)
+    assert f'id="koja-arvamus-{submission.pk}-toodokument"' not in page
+    assert "Lisa töödokument" not in page
 
 
 # ---------------------------------------------------------------------------
@@ -641,8 +572,7 @@ def test_the_panel_takes_no_working_documents_any_more(signed_in, matter, specia
     """The `Töödokumendid` box left the panel (docs/adr/0144 §5).
 
     A working file posted to it anyway is not a field of the form: it is not
-    stored, not linked and not mistaken for a sent file. Working documents are
-    added on the sent opinion's own row (`+ Lisa töödokument`).
+    stored, not linked and not mistaken for a sent file.
     """
     step = _step(matter, specialist)
 
@@ -838,24 +768,17 @@ def test_a_restricted_matter_opens_for_a_reader_and_is_a_404_for_an_outsider(
     client, specialist, reader, administrator, organisation
 ):
     """Since docs/adr/0181 a READER reads the restricted Matter (and still writes
-    nothing: the add route stays a 404); an administrator without a grant gets
-    a 404 for both and no relation."""
+    nothing); an administrator without a grant gets a 404 and no relation."""
     restricted = factories.MatterFactory(owner=specialist, visibility=Visibility.RESTRICTED)
     submission = _opinion(restricted, specialist, organisation, working=[_docx()]).record
     detail = reverse("matters:matter_detail", kwargs={"pk": restricted.pk})
-    add = reverse(
-        "matters:add_opinion_working_documents",
-        kwargs={"pk": restricted.pk, "submission_id": submission.pk},
-    )
 
     client.force_login(administrator)
     assert client.get(detail).status_code == 404
-    assert client.get(add).status_code == 404
     assert not DocumentLink.objects.visible_to(administrator).filter(submission=submission).exists()
 
     client.force_login(reader)
     assert client.get(detail).status_code == 200
-    assert client.get(add).status_code == 404
     assert DocumentLink.objects.visible_to(reader).filter(submission=submission).exists()
 
 

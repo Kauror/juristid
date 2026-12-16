@@ -11,6 +11,7 @@
 # UI-puhastus (16.12.2026, KO «extremely blue… should be in 2 rows», mustand kinnitatud 13:43): PR G — Teemad → Arvamused, saadetud loend.
 # UI-puhastus (16.12.2026, KO «remove all the Kuidas arvutatakse … info icon» + «bold text link», mustand kinnitatud 13:43): PR C — Statistika.
 # UI-puhastus (16.12.2026, KO «click on the dot … take me to the entry», «the first link opens the file», mustandid kinnitatud 13:43): PR A — Tegevused ja Dokumendid.
+# UI-puhastus (16.12.2026, KO «Take back is not needed, just delete. Just have an X as an icon» + mustandid kinnitatud 13:43): PR B — arvamuse rea toimingud (ADR 0120, 0129 muudatus).
 # Kuupäev = paigalduse päev; paranda, kui paigaldus jääb hilisemaks. Kui sama päeva kirje on juba olemas, lisa rida sinna.
 [[day]]
 date = 2026-12-17
@@ -27,6 +28,8 @@ changes = [
   "Tegevused, OneNote'i failid: faili pealkiri avab nüüd faili enda; väike ⓘ selle järel avab dokumendi lehe. «Ava või laadi alla» ja «lisatud OneNote'i …» kuupäev on ära.",
   "Tegevused, OneNote'i märkmed: allikas on üks OneNote'i ikoon rea lõpus. Avatud märkmest on ära «OneNote'i koopia» koos kopeerimisnupuga, «ühine leht», «Sama OneNote'i lehe failid», failide pealkirjad ja rea lingi kopeerimisnupp. Märge, mille all pole rohkem midagi näidata, on lihtsalt rida, mida ei saa lahti teha.",
   "Teema Dokumendid: dokumendi pealkiri avab faili enda; väike ⓘ pealkirja järel avab dokumendi lehe.",
+  "Saadetud koja arvamuse real Tegevustes on nüüd ainult kopeeri, muuda ja ×. × kustutab arvamuse pärast küsimust «Kustuta see arvamus?»; põhjust enam ei küsita. Sama «Kustuta» on Dokumentide arvamuse ⋯ menüüs.",
+  "«Võta tagasi», «Registreeriti ekslikult» ja «+ Lisa töödokument» ei ole enam arvamuse real ega menüüs.",
 ]
 
 # r137 (16.12.2026, KO «let's make a new tab … AI … Let's remove that text»): teema vahekaart «AI» (ADR 0255 muudatus), «Teemad» teekonnarida teema lehelt ära.

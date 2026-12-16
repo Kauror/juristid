@@ -484,14 +484,12 @@ def test_the_koja_arvamus_row_can_be_corrected_like_every_other(page, base_url):
     assert "Toetame eelnõu pikema üleminekuajaga." in chronology
 
 
-def test_a_recorded_send_offers_no_kustuta(page, base_url):
-    """The one user-created row without one, and it is argued rather than omitted.
-
-    A sent opinion is a letter that left this office; taking it off the file
-    would be the record claiming it never went (docs/adr/0102 §4).
-    """
+def test_a_recorded_send_offers_its_x_behind_a_confirmation(page, base_url):
+    """The sent opinion's row has the × every row has since 2026-12-16 (owner:
+    «just delete … an X as an icon»): the audited «registered by mistake»
+    correction, behind «Kustuta see arvamus?» (docs/adr/0120 amendment)."""
     sign_in(page, base_url, SANDRA)
-    url = _registered_send(page, base_url, "QA arvamust ei kustuta")
+    url = _registered_send(page, base_url, "QA arvamuse ×")
 
     page.goto(url)
     page.wait_for_load_state("networkidle")
@@ -499,7 +497,7 @@ def test_a_recorded_send_offers_no_kustuta(page, base_url):
     open_kaik_row(row)
 
     assert row.locator(".uxtl__icon--edit").count() == 1
-    assert row.locator(".uxtl__icon--remove").count() == 0
+    assert row.locator(".uxtl__icon--remove").count() == 1
 
 
 def test_a_new_organisation_typed_into_the_picker_becomes_a_real_one(page, base_url):

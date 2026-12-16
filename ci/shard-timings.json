@@ -385,10 +385,6 @@
       "seconds": 25.989,
       "tests": 3
     },
-    "e2e/test_opinion_working_documents.py": {
-      "seconds": 36.912,
-      "tests": 5
-    },
     "e2e/test_organisation_after_swap.py": {
       "seconds": 20.582,
       "tests": 4
