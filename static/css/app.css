@@ -8586,7 +8586,7 @@ button.opinionmenu__item {
   align-items: center;
   gap: var(--spacing-6);
   margin: calc(var(--spacing-6) * -1) 0 0;
-  padding: 0 var(--spacing-4);
+  padding: 0 var(--spacing-8);
   min-height: var(--topband-height);
   background: var(--surface-panel);
   border-bottom: 1px solid var(--border-default);
@@ -8595,6 +8595,12 @@ button.opinionmenu__item {
 .page--work > .topband,
 .page--overview > .topband {
   margin: 0;
+}
+
+/* On an ordinary page the band's tabs start near the content's own edge. Kept at
+ * the band's own weight, so the narrow-screen paddings below still apply. */
+:where(.page:not(.page--work, .page--overview)) > .topband {
+  padding: 0 var(--spacing-4);
 }
 
 .topband__title {
