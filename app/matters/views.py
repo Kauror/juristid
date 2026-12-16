@@ -182,7 +182,6 @@ from app.matters.forms import (
     MatterFieldForm,
     MatterLinkForm,
     NextActionForm,
-    OpinionWorkingDocumentsForm,
     OtherEntryEditForm,
     PersonalNoteForm,
     PlannedActionForm,
@@ -11071,7 +11070,6 @@ def _sent_opinion_row(
     submission: Any,
     *,
     form: SentOpinionEditForm | None = None,
-    working_documents_form: OpinionWorkingDocumentsForm | None = None,
     error: str = "",
     conflict: Any = None,
     status: int = 200,
@@ -11082,11 +11080,6 @@ def _sent_opinion_row(
     `_external_position_row` and `_development_row` already use, and the reason
     a correction cannot move the row or turn into a second line in the
     chronology.
-
-    ``working_documents_form`` is the third thing the region can hold: the
-    `+ Lisa töödokument` picker. A separate argument rather than a mode, for
-    `_development_row`'s reason — correcting what the row says and adding the
-    file the letter was drafted in are two acts (docs/adr/0129 §7).
 
     The milestone is rebuilt through `submission_milestone`, the same function
     the chronology itself renders from, so a corrected row cannot come back
@@ -11111,7 +11104,6 @@ def _sent_opinion_row(
             "submission": submission,
             "milestone": milestone_of(submission),
             "sent_opinion_edit_form": form,
-            "opinion_working_documents_form": working_documents_form,
             "sent_opinion_edit_error": error,
             "sent_opinion_conflict_milestone": (
                 milestone_of(conflict) if conflict is not None else None
@@ -11276,67 +11268,6 @@ def _check_inputs_of(submission: Any) -> tuple[Any, ...]:
         submission.kind,
         frozenset(submission.recipients.values_list("pk", flat=True)),
     )
-
-
-@login_required
-@business_write_required
-@require_http_methods(["GET", "POST"])
-def add_opinion_working_documents_view(
-    request: HttpRequest, pk: Any, submission_id: Any
-) -> HttpResponse:
-    """`+ Lisa töödokument` — the file a sent opinion was drafted in, filed under it.
-
-    GET opens the picker in the opinion's row; POST captures what was chosen.
-    One route, the shape `add_development_evidence_view` has, and the picker
-    replaces the same region `Muuda` does, so a row cannot be correcting and
-    capturing at once.
-
-    **It adds, and it does not touch the send.** The letter that went out, its
-    date, its addressees and its status are left exactly as they were: this is
-    maintaining the opinion's record, not a second opinion and not a
-    correction (`add_opinion_working_documents`, docs/adr/0129 §7).
-
-    **The answer is the whole column**, for `add_development_evidence_view`'s
-    reason: the files are drawn by the chronology around the row, so the row
-    alone would come back looking as it did. A refusal reopens the picker on
-    this row only, through `_evidence_refusal`.
-
-    The opinion is resolved through its **own** `visible_to` and the rows the
-    chronology draws (`_sent_opinion_for_correction`), so a restricted letter
-    or a draft is a 404 rather than a picker. Every rule — a closed Matter, a
-    send that is not a send, a refused file — is the service's, under the
-    Matter's row lock.
-    """
-    matter = get_visible_matter(request, pk)
-    submission = _sent_opinion_for_correction(request, matter, submission_id)
-
-    if request.method == "GET":
-        # `Tühista` is a re-read, exactly as it is for `Muuda` beside it.
-        if request.GET.get(ENGAGEMENT_READ_PARAM) == ENGAGEMENT_READ_VALUE:
-            return _sent_opinion_row(request, matter, submission)
-        return _sent_opinion_row(
-            request,
-            matter,
-            submission,
-            working_documents_form=OpinionWorkingDocumentsForm(record=submission),
-        )
-
-    form = OpinionWorkingDocumentsForm(request.POST, request.FILES, record=submission)
-    if not form.is_valid():
-        return _evidence_refusal(request, matter, key="opinion_working_documents_form", form=form)
-
-    try:
-        workspace.add_opinion_working_documents(
-            submission=submission,
-            author=request.user,
-            uploads=form.cleaned_data["attachments"],
-        )
-    except DomainError as error:
-        return _evidence_refusal(
-            request, matter, key="opinion_working_documents_form", form=form, error=str(error)
-        )
-
-    return _render_overview(request, matter)
 
 
 def _page_number(raw: Any) -> Any:

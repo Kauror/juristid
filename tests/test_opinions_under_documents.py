@@ -503,7 +503,7 @@ def test_the_row_states_no_evidence_mechanics(signed_in, specialist):
 # ---------------------------------------------------------------------------
 
 
-def test_withdrawal_is_behind_the_rows_management_disclosure(signed_in, specialist, organisation):
+def test_deleting_is_behind_the_rows_management_disclosure(signed_in, specialist, organisation):
     matter = factories.MatterFactory(owner=specialist)
     document = _file(matter, name="Koja_arvamus.pdf", actor=specialist)
     submission = _send(matter, document, actor=specialist, recipients=[organisation])
@@ -513,12 +513,15 @@ def test_withdrawal_is_behind_the_rows_management_disclosure(signed_in, speciali
 
     assert "opinionmenu" in menu
     assert "Saatmise andmed" in menu
-    assert "Võta tagasi" in menu
-    # A POST with its own form, never a link: a withdrawal a prefetcher could
-    # perform is not a withdrawal anybody decided on.
-    action = reverse("submissions:withdraw", kwargs={"pk": submission.pk})
+    # «Võta tagasi» left the menu on 2026-12-16 (owner: «just delete»).
+    assert "Võta tagasi" not in menu
+    assert ">Kustuta</summary>" in menu
+    # A POST with its own form, never a link: a deletion a prefetcher could
+    # perform is not a deletion anybody decided on.
+    action = reverse("submissions:void_registration", kwargs={"pk": submission.pk})
     assert f'action="{action}"' in menu
     assert f'href="{action}"' not in menu
+    assert reverse("submissions:withdraw", kwargs={"pk": submission.pk}) not in menu
 
 
 def test_the_opinion_menu_floats_with_muuda_nime_first(signed_in, specialist, organisation):
@@ -542,7 +545,7 @@ def test_the_opinion_menu_floats_with_muuda_nime_first(signed_in, specialist, or
         menu.index(reverse("documents:rename", kwargs={"pk": document.pk})),
         menu.index("Saatmise andmed"),
         menu.index("Märksõnad ja seosed"),
-        menu.index("Võta tagasi"),
+        menu.index(">Kustuta</summary>"),
     ]
     assert order == sorted(order)
 
@@ -588,10 +591,10 @@ def test_a_reader_is_offered_no_write_control(client, reader, specialist, organi
     body = _page(client, matter)
 
     assert "Koja_arvamus.pdf" in body
-    assert "Võta tagasi" not in body
+    assert ">Kustuta</summary>" not in body
     assert "+ Uus arvamus" not in body
     assert "+ Registreeri saatmine" not in body
-    assert reverse("submissions:withdraw", kwargs={"pk": submission.pk}) not in body
+    assert reverse("submissions:void_registration", kwargs={"pk": submission.pk}) not in body
 
 
 def test_a_draft_is_shown_compactly_and_only_while_it_exists(signed_in, specialist):

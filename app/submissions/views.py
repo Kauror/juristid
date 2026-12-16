@@ -331,21 +331,20 @@ def withdraw(request: HttpRequest, pk: Any) -> HttpResponse:
 @business_write_required
 @require_http_methods(["POST"])
 def void_registration(request: HttpRequest, pk: Any) -> HttpResponse:
-    """«Registreeriti ekslikult» — beside `Võta tagasi`, the same two places.
+    """«Kustuta» — the opinion row's × and the Dokumendid ⋯ menu (2026-12-16).
 
     The audited correction of a send recorded by mistake (owner decision J-05,
     r104): `void_mistaken_registration` and nothing else — the status, the
-    required reason and its `SUBMISSION_REGISTRATION_VOIDED` row. The
-    opinion leaves every count and list; the correction stays in `Teema käik`.
+    reason if one was posted (none is asked since 2026-12-16) and its
+    `SUBMISSION_REGISTRATION_VOIDED` row. The opinion leaves every count and
+    list; the correction stays in the change log.
     """
     submission = _visible_submission(request, pk)
     try:
         void_mistaken_registration(
             submission=submission, actor=request.user, reason=request.POST.get("reason", "")
         )
-        messages.success(
-            request, "Arvamus on märgitud ekslikult registreerituks ega lähe enam arvesse."
-        )
+        messages.success(request, "Arvamus on kustutatud.")
     except DomainError as error:
         messages.error(request, str(error))
     if request.POST.get("tagasi") == "teema":

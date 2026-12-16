@@ -7,6 +7,16 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
+# UI-puhastus (16.12.2026, KO «Take back is not needed, just delete. Just have an X as an icon» + mustandid kinnitatud 13:43): PR B — arvamuse rea toimingud (ADR 0120, 0129 muudatus).
+# Kuupäev = paigalduse päev; paranda, kui paigaldus jääb hilisemaks.
+[[day]]
+date = 2026-12-17
+basis = "deployment"
+changes = [
+  "Saadetud koja arvamuse real Tegevustes on nüüd ainult kopeeri, muuda ja ×. × kustutab arvamuse pärast küsimust «Kustuta see arvamus?»; põhjust enam ei küsita. Sama «Kustuta» on Dokumentide arvamuse ⋯ menüüs.",
+  "«Võta tagasi», «Registreeriti ekslikult» ja «+ Lisa töödokument» ei ole enam arvamuse real ega menüüs.",
+]
+
 # r137 (16.12.2026, KO «let's make a new tab … AI … Let's remove that text»): teema vahekaart «AI» (ADR 0255 muudatus), «Teemad» teekonnarida teema lehelt ära.
 # r138 (16.12.2026, KO «The design really needs help … Excel export»): «Küsi» kaart ja Exceli eksport (ADR 0260 muudatus).
 # r139 (16.12.2026, KO «pre-filled for the summary on the opinion side … no accept or not accept»): «Mida koda ütles» täidab arvamuse kokkuvõtte (ADR 0255, 0095 muudatus).
