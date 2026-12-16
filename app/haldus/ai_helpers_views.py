@@ -2,8 +2,9 @@
 
 The three AI helpers' test bed, for a verified technical administrator only (the
 same predicate as «AI kasutus»): each helper's switch and scope, its last
-changes, «Käivita kohe» for a small run, and what it has prepared. Nothing a
-helper prepares is shown anywhere else while ADR 0255 stands.
+changes, «Käivita kohe» for a small run, and what it has prepared. A switched-on
+helper's findings are also shown on their own Teema, in its «AI» tab (ADR 0255,
+amendment 16.12.2026; `app.ai_helpers.teema`).
 """
 
 from __future__ import annotations

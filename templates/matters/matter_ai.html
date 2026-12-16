@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}AI · {{ matter.title|truncatechars:60 }} · {{ application_name }}{% endblock %}
+
+{% comment %}
+The Teema's «AI» tab (owner, 16.12.2026; docs/adr/0255): what each switched-on AI
+helper prepared for this Teema, with the same «Kinnita» / «Jäta kõrvale» as
+Haldus → AI abilised. A helper that is switched off has no section here. Accepting
+writes the Teema as the person who pressed it, through the ordinary services.
+
+The same wrapper, header and rail as `Registritest` (`matter_registers.html`).
+{% endcomment %}
+{% block content %}
+<div class="teema" id="teema-vaade-wrap">
+  {% include "matters/partials/header.html" %}
+  <div id="teema-tabsisu">
+    <div class="teemagrid" id="teema-vaade">
+      <div class="teemamain teemamain--padded">
+        <p class="regwatch__meta">AI abiliste ettepanekud sellele teemale. Mudeli lugemine, mitte õiguslik järeldus: teemale ei kirjutata midagi enne, kui keegi kinnitab.</p>
+        {% for section in ai_panels %}
+        <section class="acctsection" id="ai-{{ section.key|lower }}" aria-labelledby="ai-{{ section.key|lower }}-pealkiri">
+          <h2 class="acctsection__title" id="ai-{{ section.key|lower }}-pealkiri">{{ section.label }}</h2>
+
+          {% if section.key == "VALDKOND" %}
+            {% if section.pending %}
+            <ul class="classify">
+              {% for row in section.pending %}{% with p=row.proposal %}
+              <li class="classify__row">
+                <div class="classify__topic">
+                  <span>Valdkond: {{ row.areas|join:", "|default:"— (teemal juba olemas)" }}</span>
+                  <span class="classify__meta">Menetlusliik: {{ row.track|default:"— (teemal juba olemas või ebaselge)" }} · kindlus {{ row.confidence }}</span>
+                  {% if p.reason %}<span class="classify__meta">{{ p.reason }}</span>{% endif %}
+                </div>
+                {% if ai_may_decide %}
+                <form class="classify__form" method="post" action="{% url 'matters:matter_ai_decide' pk=matter.pk helper='valdkond' finding=p.pk %}">
+                  {% csrf_token %}
+                  <button type="submit" name="otsus" value="kinnita" class="button button--primary button--tiny">Kinnita</button>
+                  <button type="submit" name="otsus" value="jata" class="button button--quiet button--tiny">Jäta kõrvale</button>
+                </form>
+                {% endif %}
+              </li>
+              {% endwith %}{% endfor %}
+            </ul>
+            {% else %}
+            <p class="statpanel__empty">Ettepanekut, mis ootaks otsust, ei ole.</p>
+            {% endif %}
+            {% for p in section.decided %}
+            <p class="regwatch__meta">{% if p.status == "ACCEPTED" %}Kinnitas{% else %}Kõrvale jättis{% endif %} {{ p.decided_by.display_name|default:"—" }} {{ p.decided_at|date:"j.n.Y" }}</p>
+            {% endfor %}
+
+          {% elif section.key == "KODA_SAID" %}
+            {% if section.pending %}
+            <ul class="classify">
+              {% for row in section.pending %}
+              <li class="classify__row">
+                <div class="classify__topic">
+                  <span>{{ row.submission.title }}</span>
+                  <span class="classify__meta">Saadetud {{ row.submission.sent_at|date:"j.n.Y"|default:"—" }}</span>
+                  <span class="classify__meta">Tsitaat arvamusest: «{{ row.quote|truncatechars:400 }}»</span>
+                  {% if not ai_may_decide %}<span>{{ row.line }}</span>{% endif %}
+                </div>
+                {% if ai_may_decide %}
+                <form class="classify__form" method="post" action="{% url 'matters:matter_ai_decide' pk=matter.pk helper='rida' finding=row.pk %}">
+                  {% csrf_token %}
+                  <textarea class="field__input field__input--prose" name="rida" rows="3" maxlength="{{ section.line_max }}" aria-label="Mida koda ütles">{{ row.line }}</textarea>
+                  <button type="submit" name="otsus" value="kinnita" class="button button--primary button--tiny">Kinnita</button>
+                  <button type="submit" name="otsus" value="jata" class="button button--quiet button--tiny">Jäta kõrvale</button>
+                </form>
+                {% endif %}
+              </li>
+              {% endfor %}
+            </ul>
+            {% else %}
+            <p class="statpanel__empty">Ridu, mis ootaksid otsust, ei ole.</p>
+            {% endif %}
+            {% if section.decided %}
+            <div class="accttable"><table class="data-table" aria-label="Kinnitatud read">
+              <thead><tr><th scope="col">Arvamus</th><th scope="col">Mida koda ütles</th><th scope="col">Kinnitas</th></tr></thead>
+              <tbody>{% for row in section.decided %}<tr><td>{{ row.submission.title }}</td><td>{{ row.line }}{% if row.proposed_line and row.proposed_line != row.line %} <span class="classify__meta">(muudetud)</span>{% endif %}</td><td>{{ row.decided_by.display_name|default:"—" }}</td></tr>{% endfor %}</tbody>
+            </table></div>
+            {% endif %}
+
+          {% elif section.key == "BILL_CHANGES" %}
+            {% if not section.bills %}
+            <p class="statpanel__empty">Selle teema eelnõu ei ole võrdlemiseks valitud.</p>
+            {% endif %}
+            {% for row in section.bills %}{% with bill=row.bill a=row.analysis %}
+            <h3 class="acctsection__title">{{ bill.mark }} {{ bill.type_code }} {{ bill.title }}{% if bill.url %} · <a href="{{ bill.url }}" rel="noopener" target="_blank">Riigikogus</a>{% endif %}</h3>
+            {% if not a %}
+            <p class="regwatch__meta">Veel võrdlemata.</p>
+            {% elif a.status == "DONE" %}
+            <p class="regwatch__meta">{{ a.result.from_label|default:"varasem tekst" }} → {{ a.result.to_label|default:"uuem tekst" }} · mudeli lugemine, mitte õiguslik järeldus{% if a.mocked %} · Näidis: mudeli vastus on simuleeritud{% endif %}{% if not a.result.reliable %} · {{ a.result.note }}{% endif %}</p>
+            {% if a.result.changes %}
+            <div class="accttable"><table class="data-table" aria-label="{{ bill.mark }} {{ bill.type_code }}: muudatused">
+              <thead><tr><th scope="col">Säte</th><th scope="col">Muutus</th><th scope="col">Mida see tähendab</th></tr></thead>
+              <tbody>{% for c in a.result.changes %}<tr>
+                <td>{{ c.provision }}</td>
+                <td>{% if c.kind == "added" %}lisatud{% elif c.kind == "removed" %}välja jäetud{% elif c.kind == "moved" %}ümber nummerdatud{% else %}muudetud{% endif %}</td>
+                <td>{{ c.explanation|default:"—" }}{% if c.relevance %} <span class="classify__meta">{{ c.relevance }}</span>{% endif %}{% if c.uncertain %} <span class="classify__meta">(ebakindel)</span>{% endif %}</td>
+              </tr>{% endfor %}</tbody>
+            </table></div>
+            {% else %}
+            <p class="regwatch__meta">Sisulisi muudatusi ei leitud.</p>
+            {% endif %}
+            {% else %}
+            <p class="regwatch__meta">{{ a.get_status_display }}</p>
+            {% endif %}
+            {% endwith %}{% endfor %}
+
+          {% elif section.key == "SURVEY_MATCH" %}
+            {% if section.pending %}
+            <ul class="classify">
+              {% for row in section.pending %}{% with m=row.match %}
+              <li class="classify__row">
+                <div class="classify__topic">
+                  <a href="{{ row.url }}" rel="noopener" target="_blank">Küsimustik {{ m.survey_id }} {{ m.title }}</a>
+                  <span class="classify__meta">{{ m.starts_on|date:"j.n.Y"|default:"—" }} – {{ m.ends_on|date:"j.n.Y"|default:"—" }}</span>
+                  <span class="classify__meta">Kaasamine: {{ m.engagement.title }} · {{ m.engagement.occurred_on|date:"j.n.Y"|default:"kuupäev puudub" }} · kindlus {{ row.confidence }}</span>
+                  {% if m.reason %}<span class="classify__meta">{{ m.reason }}</span>{% endif %}
+                </div>
+                {% if ai_may_decide %}
+                <form class="classify__form" method="post" action="{% url 'matters:matter_ai_decide' pk=matter.pk helper='kusimustik' finding=m.pk %}">
+                  {% csrf_token %}
+                  <button type="submit" name="otsus" value="kinnita" class="button button--primary button--tiny">Kinnita</button>
+                  <button type="submit" name="otsus" value="jata" class="button button--quiet button--tiny">Jäta kõrvale</button>
+                </form>
+                {% endif %}
+              </li>
+              {% endwith %}{% endfor %}
+            </ul>
+            {% else %}
+            <p class="statpanel__empty">Ettepanekuid, mis ootaksid otsust, ei ole.</p>
+            {% endif %}
+            {% for m in section.decided %}
+            <p class="regwatch__meta">Küsimustik {{ m.survey_id }} seotud kaasamisega «{{ m.engagement.title }}» · {{ m.decided_by.display_name|default:"—" }} {{ m.decided_at|date:"j.n.Y" }}</p>
+            {% endfor %}
+          {% endif %}
+        </section>
+        {% endfor %}
+      </div>
+      {% include "matters/partials/rail.html" %}
+    </div>
+  </div>
+</div>
+{% endblock %}

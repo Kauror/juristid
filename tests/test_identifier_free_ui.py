@@ -184,7 +184,8 @@ def test_the_breadcrumb_stops_at_teemad(signed_in, marked_matter):
     body = _get(signed_in, "matters:matter_detail", pk=marked_matter.pk)
 
     crumbs = body.split('class="matterhead__crumbs"', 1)[1].split("</div>", 1)[0]
-    assert ">Teemad<" in crumbs
+    # No «Teemad» crumb either (owner, 16.12.2026): the top bar already leads there.
+    assert ">Teemad<" not in crumbs
     assert REFERENCE not in crumbs
     # The old no-reference branch went with it. An archive row used to read
     # *Teemad / viiteta*, which announced a missing value nobody wanted.

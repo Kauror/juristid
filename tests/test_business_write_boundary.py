@@ -1892,6 +1892,11 @@ CLASSIFIED_ELSEWHERE: dict[str, str] = {
     "register_watch:riigikogu_link": "A: gated; links a bill to a visible Teema",
     "register_watch:riigikogu_unlink": "A: gated; ends a bill link on a visible Teema",
     "register_watch:riigikogu_victory": "A: gated; proposes a work-victory candidate",
+    # The Teema's «AI» tab (ADR 0255, amendment 16.12.2026): «Kinnita» / «Jäta
+    # kõrvale» on a switched-on helper's finding of a visible Teema, gated by
+    # `business_write_required`; the Teema is written only through the helpers'
+    # own accept services, as the person (tests/test_teema_ai_tab.py).
+    "matters:matter_ai_decide": "A: gated; decides an AI finding of a visible Teema",
     # E — migration and reconciliation tooling, governed by their own explicit
     # administrator/reviewer checks rather than by business authorship.
     "legacy_import:opinion_archive_link": "E: archive reconciliation, reviewer-gated",

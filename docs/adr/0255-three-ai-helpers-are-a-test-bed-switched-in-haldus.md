@@ -156,3 +156,24 @@ way». §6's later step is taken: the nightly cycle (ADR 0229) has an **`ai-help
   `docker exec --env-file`; no new secret location, no migration.
 
 §4 is unchanged: what the helpers prepare is still shown on the AI abilised page only.
+
+## Amendment 16.12.2026: the findings are shown on their Teema
+
+The owner, 16.12.2026: «when I turn it on, it appears where it would normally appear in the actual app … let's
+make a new tab … AI … each topic has its own findings in there and the dialogue to accept, decline». §4 is
+amended: a helper that is **switched on** also shows its findings on the Teema they are about, in a fourth tab,
+**AI** (`matters:matter_ai`), beside Teema, Dokumendid and Registritest. The Haldus page stays as it is.
+
+- **When the tab is drawn.** Only while at least one helper is switched on *and* has a finding for this Teema
+  (waiting or decided; a REJECTED row is never shown): `app.ai_helpers.teema.tab_badge`. Its number is what waits
+  for a decision. With every helper off the Teema page pays one query and draws nothing; the route answers 404.
+- **What it shows.** Per switched-on helper: `VALDKOND` — this Teema's proposals; `KODA_SAID` — lines on this
+  Teema's sent opinions the reader may see (`Submission.objects.visible_to`); `BILL_CHANGES` — the comparison of
+  a picked bill this Teema follows in Riigikogu (an active RIIGIKOGU watch target); `SURVEY_MATCH` — matches to
+  this Teema's Kaasamised the reader may see. A switched-off helper has no section.
+- **Who decides.** Everybody who may open the Teema reads the tab. «Kinnita» and «Jäta kõrvale» are offered to,
+  and accepted from, a business writer only (`may_write_business_content`), at
+  `matters:matter_ai_decide` (POST), which checks that the finding belongs to this Teema and that its helper is on,
+  and then calls the helper's own `accept` / `dismiss` as that person — the same services the Haldus page calls,
+  so the Teema is written through `set_policy_areas`, `change_track` and `update_engagement` and audited as them.
+- **Restricted Teemad** stay out as before: the helpers never propose for them, so the tab has nothing to show.

@@ -137,6 +137,11 @@ NOT_MATTER_DATA = {
     "haldus:ai_helpers_valdkond_decide": "AI helper proposal",
     "haldus:ai_helpers_survey_match_decide": "AI helper proposal",
     "haldus:ai_helpers_koda_said_decide": "AI helper proposal",
+    # The same decision on the Teema's «AI» tab (ADR 0255, amendment 16.12.2026):
+    # <helper> names a helper, not a record; the Teema in the path is read with
+    # `get_visible_matter` first and the finding must be that Teema's, else 404
+    # (tests/test_teema_ai_tab.py). The tab itself (`matters:matter_ai`) is swept.
+    "matters:matter_ai_decide": "AI helper proposal",
     # «Küsi andmetelt» (docs/adr/0260): a question is its asker's own row; feedback
     # on anybody else's is refused (tests/test_stats_chat_card.py), and the chat
     # is off unless JURISTID_STATS_CHAT is set.
