@@ -1,4 +1,6 @@
-"""Helper 3: «mis eelnõus muutus» for picked bills (docs/adr/0255 §3.3, ADR 0227 §4 and §7).
+"""Helper 3: «mis eelnõus muutus» for the bills open Teemad follow.
+
+docs/adr/0255 §3.3, ADR 0227 §4 and §7.
 
 Only public «eelnõu tekst» files are read, one per reading, and the last two are
 compared without a model; the model only explains what the comparison found.
@@ -15,9 +17,11 @@ from django.urls import reverse
 
 from app.ai_helpers import bill_changes, runner, switches
 from app.ai_helpers.enums import Helper
+from app.register_watch.models import TargetOrigin, WatchSource, WatchTarget
 from app.riigikogu import analysis, bills, client, documents
 from app.riigikogu.enums import AnalysisStatus, TextStatus
 from app.riigikogu.models import Analysis, Bill
+from tests import factories
 from tests.admin_session import apply_admin_gate, full_admin, technical_admin, verified
 
 OLD = "§ 1. Seadust kohaldatakse ettevõtjatele.\n§ 2. Tähtaeg on 30 päeva.\n"
@@ -72,6 +76,7 @@ def bill(db):
 def riigikogu(monkeypatch, bill):
     fetched: list[str] = []
     monkeypatch.setattr(bills, "read", lambda uuid_, budget=None: (bill, DETAIL))
+    _follow(bill)
 
     def get_bytes(path, budget=None, max_bytes=0):
         fetched.append(path)
@@ -97,13 +102,23 @@ def _model():
     )
 
 
+def _follow(bill, *, closed=False):
+    matter = factories.ArchiveMatterFactory(is_open=False) if closed else factories.MatterFactory()
+    return WatchTarget.objects.create(
+        matter=matter,
+        source=WatchSource.RIIGIKOGU,
+        identifier=str(bill.uuid),
+        label=f"{bill.mark} {bill.type_code}",
+        origin=TargetOrigin.TITLE,
+    )
+
+
 def _pick(bill):
     return switches.update(
         Helper.BILL_CHANGES,
         enabled=True,
         matters=[],
         owners=[],
-        bills=[bill],
         batch_size=5,
         actor=None,
     )
@@ -162,7 +177,6 @@ def test_nothing_is_read_while_the_helper_is_off(bill, riigikogu):
         enabled=False,
         matters=[],
         owners=[],
-        bills=[bill],
         batch_size=5,
         actor=None,
     )
@@ -180,3 +194,32 @@ def test_the_administrator_sees_the_explanations(client, bill, riigikogu):
     assert "Tähtaeg lüheneb 30 päevalt 10 päevale." in html
     assert "mudeli lugemine, mitte õiguslik järeldus" in html
     assert "Näidis: mudeli vastus on simuleeritud" in html
+
+
+@pytest.mark.django_db
+def test_every_bill_an_open_teema_follows_is_taken_and_nothing_else(bill):
+    closed = Bill.objects.create(
+        uuid=uuid.uuid4(), mark=900, type_code="SE", membership=15, title="Suletud teema eelnõu"
+    )
+    _follow(bill)
+    _follow(bill)  # two Teemad, one bill: compared once
+    _follow(closed, closed=True)
+    assert bill_changes.linked_uuids() == [str(bill.uuid)]
+    assert bill_changes.linked_bills() == [bill]
+
+
+@pytest.mark.django_db
+def test_the_never_compared_bills_go_first(bill, riigikogu):
+    other = Bill.objects.create(
+        uuid=uuid.uuid4(), mark=901, type_code="SE", membership=15, title="Teine eelnõu"
+    )
+    bill_changes.run(_pick(bill), 1, False, _model())
+    _follow(other)
+    assert bill_changes.linked_uuids()[0] == str(other.uuid)
+
+
+@pytest.mark.django_db
+def test_the_limit_is_forty(bill):
+    from app.ai_helpers.models import BILLS_MAX
+
+    assert BILLS_MAX == 40

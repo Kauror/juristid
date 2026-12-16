@@ -33,6 +33,7 @@ changes = [
   "«Võta tagasi», «Registreeriti ekslikult» ja «+ Lisa töödokument» ei ole enam arvamuse real ega menüüs.",
   "Teemad: iga rea ees on linnuke. Kui midagi on valitud, on loendi kohal «N valitud · Laadi Excel · Anna üle… · Tühista valik»; «Vali kõik» valib kõik praeguse vaate teemad. «Anna üle…» küsib uue vastutaja samal lehel.",
   "Teemad: Exceli allalaadimine ja veergude valik on tabeli päises kahe väikese ikoonina; lehel kuvatavate ridade arv on lehtede vahetaja kõrval. Teema pealkirja juures ei ole enam eelvaate ikooni (Saabunud loendis on see alles).",
+  "AI abiline «Mis eelnõus muutus» võrdleb nüüd ise kõiki eelnõusid, millega mõni avatud teema on Riigikogus seotud (kuni 40); eelnõusid ei pea enam Halduses käsitsi valima.",
 ]
 
 # r137 (16.12.2026, KO «let's make a new tab … AI … Let's remove that text»): teema vahekaart «AI» (ADR 0255 muudatus), «Teemad» teekonnarida teema lehelt ära.

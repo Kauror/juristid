@@ -11,8 +11,9 @@ from app.core.models import BaseModel
 #: What one run may take at most, and what a new switch starts with.
 BATCH_DEFAULT = 20
 BATCH_MAX = 200
-#: Helper 3 ranges over picked bills only, and over few of them.
-BILLS_MAX = 5
+#: Helper 3: at most this many of the Riigikogu bills open Teemad follow (KO 16.12.2026: every
+#: linked bill, limit about 40; was five hand-picked bills).
+BILLS_MAX = 40
 
 
 class HelperSwitch(BaseModel):
@@ -34,7 +35,8 @@ class HelperSwitch(BaseModel):
     owners = models.ManyToManyField(
         settings.AUTH_USER_MODEL, blank=True, related_name="+", verbose_name="ainult nende teemad"
     )
-    #: `BILL_CHANGES` only: the picked bills (at most `BILLS_MAX`). Empty runs nothing.
+    #: Unused since 16.12.2026: `BILL_CHANGES` takes the bills open Teemad follow
+    #: (`bill_changes.linked_uuids`); kept so no migration is needed.
     bills = models.ManyToManyField(
         "riigikogu.Bill", blank=True, related_name="+", verbose_name="eelnõud"
     )

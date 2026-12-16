@@ -51,17 +51,14 @@ def _engagements(user: Any, matter: Any) -> Any:
 
 
 def _bills(matter: Any) -> list[Any]:
-    """The picked bills (BILL_CHANGES) this Teema follows in Riigikogu."""
-    from app.ai_helpers import switches
+    """The Riigikogu bills this Teema follows (BILL_CHANGES compares every one of them)."""
     from app.register_watch.models import WatchSource, WatchTarget
+    from app.riigikogu.models import Bill
 
-    switch = switches.switch_for(Helper.BILL_CHANGES)
-    if switch.pk is None:
-        return []
     followed = WatchTarget.objects.filter(
         matter=matter, source=WatchSource.RIIGIKOGU, active=True
     ).values_list("identifier", flat=True)
-    return list(switch.bills.filter(uuid__in=[str(i) for i in followed]))
+    return list(Bill.objects.filter(uuid__in=[str(i) for i in followed]))
 
 
 def tab_badge(user: Any, matter: Any, on: list[str] | None = None) -> int | None:
