@@ -547,7 +547,8 @@ def test_the_page_draws_each_day_once_and_counts_rows_not_files(
     # One row, named by its files (2026-11-05; it read «OneNote'i lisati 3 dokumenti»).
     assert html.count("Ministeeriumi kiri 2021.pdf ja 2 muud faili") == 1
     assert "OneNote&#x27;i lisati" not in html and "OneNote'i lisati" not in html
-    assert "3 faili · OneNote: Näidissektsioon → Näidisseaduse eelnõu" in html
+    # The «N faili · OneNote: …» source line left the row on 2026-12-16.
+    assert "3 faili · OneNote: Näidissektsioon → Näidisseaduse eelnõu" not in html
     assert "lisas dokumendi" not in html
     for name, _content in FILES:
         assert name in html
