@@ -177,3 +177,25 @@ amended: a helper that is **switched on** also shows its findings on the Teema t
   and then calls the helper's own `accept` / `dismiss` as that person — the same services the Haldus page calls,
   so the Teema is written through `set_policy_areas`, `change_track` and `update_engagement` and audited as them.
 - **Restricted Teemad** stay out as before: the helpers never propose for them, so the tab has nothing to show.
+
+## Amendment 16.12.2026 (later): «Mida koda ütles» fills the opinion's Kokkuvõte, with no accept step
+
+Owner, 16.12.2026: an accepted line that is shown only in the «AI» tab is no use. The
+helper's line now goes where opinions are read.
+
+- A line that passes the quote check is **ACCEPTED at once** (`decided_by` empty) and
+  written into the opinion's own `Submission.summary` **when that is empty**
+  (`koda_said.fill_summary`, saved through the model so search and the opinion facts
+  refresh). A Kokkuvõte a person wrote is never touched; a person's later edit
+  replaces the line. Nothing is offered for a decision, and «Mida koda ütles» has no
+  section on the Teema «AI» tab.
+- A Kokkuvõte that is still the helper's line, unchanged (`koda_said.ai_written`), is
+  followed by «(kokkuvõtte koostas AI)» in the Teema history and the Arvamused list.
+  While the helper is on for a Teema, the «Koja arvamus» Kokkuvõte example ends with
+  «(tühjaks jättes koostab kokkuvõtte AI)». Both texts are the owner's.
+- ChatGPT (MCP) gets `summary_written_by_ai`, a note that the summary may not give the
+  full picture, and `opinion_file` (the sent file's id and link) on every sent opinion,
+  so the summary can always be checked against the file.
+- `manage.py fill_opinion_summaries` ran once at the change: waiting lines accepted,
+  empty Kokkuvõtted filled.
+- This amends docs/adr/0095 §2 («nothing is generated») for this one helper.

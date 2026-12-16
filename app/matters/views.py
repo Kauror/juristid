@@ -58,6 +58,7 @@ from app.accounts.selectors import (
     owner_filter_choices,
 )
 from app.ai_helpers import teema as ai_teema
+from app.ai_helpers.enums import Helper
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.audit.provenance import source_actor_label
@@ -3764,6 +3765,7 @@ def _overview_context(request: HttpRequest, matter: Matter) -> dict[str, Any]:
             current_action,
             matter=matter,
             viewer=request.user,
+            ai_will_write=Helper.KODA_SAID in ai_teema.helpers_on(request),
             open_rounds=feedback_waits,
             recommendation=recommendation,
             phases=phases,
@@ -3982,14 +3984,12 @@ def matter_ai_decide(request: HttpRequest, pk: Any, helper: str, finding: Any) -
     through the ordinary services (`set_policy_areas`, `change_track`,
     `update_engagement`) and refuses a decided or stale finding.
     """
-    from app.ai_helpers import koda_said, survey_match, switches, valdkond
-    from app.ai_helpers.enums import Helper
-    from app.ai_helpers.models import OpinionLine, SurveyMatch, ValdkondProposal
+    from app.ai_helpers import survey_match, switches, valdkond
+    from app.ai_helpers.models import SurveyMatch, ValdkondProposal
 
     matter = get_visible_matter(request, pk)
     chosen = {
         "valdkond": Helper.VALDKOND,
-        "rida": Helper.KODA_SAID,
         "kusimustik": Helper.SURVEY_MATCH,
     }.get(helper)
     if chosen is None or not switches.is_on(chosen):
@@ -4006,22 +4006,6 @@ def matter_ai_decide(request: HttpRequest, pk: Any, helper: str, finding: Any) -
             elif decision == "jata":
                 valdkond.dismiss(proposal, actor=request.user)
                 messages.success(request, "Ettepanek jäeti kõrvale.")
-            else:
-                raise DomainError("Tundmatu otsus.")
-        elif chosen == Helper.KODA_SAID:
-            line = OpinionLine.objects.filter(
-                pk=finding, submission__in=ai_teema._opinions(request.user, matter)
-            ).first()
-            if line is None:
-                raise Http404(AI_NOT_HERE)
-            if decision == "kinnita":
-                koda_said.accept(
-                    line, actor=request.user, text=str(request.POST.get("rida", line.line))
-                )
-                messages.success(request, "Rida kinnitati.")
-            elif decision == "jata":
-                koda_said.dismiss(line, actor=request.user)
-                messages.success(request, "Rida jäeti kõrvale.")
             else:
                 raise DomainError("Tundmatu otsus.")
         else:
@@ -4320,7 +4304,7 @@ def _header_context(request: HttpRequest, matter: Matter) -> dict[str, Any]:
         "register_waiting": register_waiting_count(request.user, matter),
         # The «AI» tab (owner, 16.12.2026): None draws no tab; otherwise the
         # number of findings waiting. One query while every helper is off.
-        "ai_waiting": ai_teema.tab_badge(request.user, matter),
+        "ai_waiting": ai_teema.tab_badge(request.user, matter, ai_teema.switched_on(request)),
         # The inline owner control. Current department workers plus this
         # Matter's own owner, so a file held by a departed colleague still says
         # who holds it and can still be handed to somebody who is here — the
@@ -8714,6 +8698,7 @@ def workspace_forms(
     next_stages: Any = None,
     recommendation: Recommendation | None = None,
     open_rounds: list[Any] | None = None,
+    ai_will_write: bool = False,
 ) -> dict[str, Any]:
     """One unbound form per write intention, for an ordinary render.
 
@@ -8831,7 +8816,11 @@ def workspace_forms(
         # called a submission, and this is a second door onto it rather than a
         # second record of it (docs/adr/0091 §6).
         "koda_opinion_form": KodaOpinionForm(
-            matter=matter, viewer=viewer, choices=organisations, next_stages=next_stages
+            matter=matter,
+            viewer=viewer,
+            choices=organisations,
+            next_stages=next_stages,
+            ai_will_write=ai_will_write,
         ),
         # **No `closure_form`** (docs/adr/0131 §11). `+ Lõpeta teema` is gone:
         # a Matter ends when its `Hetkeseis` says so — «Jõustunud» or «Rohkem ei
@@ -10130,6 +10119,7 @@ def add_koda_opinion(request: HttpRequest, pk: Any) -> HttpResponse:
         matter=matter,
         viewer=request.user,
         next_stages=offered_next_stages(matter),
+        ai_will_write=Helper.KODA_SAID in ai_teema.helpers_on(request),
     )
     if not form.is_valid():
         return _workspace_refusal(request, matter, key=key, form=form)

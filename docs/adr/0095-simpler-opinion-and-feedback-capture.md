@@ -208,3 +208,9 @@ records which surface now asks the question.
 ## Amendment of 2026-10-15 — see docs/adr/0170
 
 `Liige` and `Seotud kaasamine` are asked on `+ Kaasamine · Lisa tagasiside`; the member flag's three layers (form, service, `CHECK`) stand (docs/adr/0170-lisa-tagasiside-is-the-one-door-for-every-position.md).
+
+## Amendment 16.12.2026
+
+An opinion's empty Kokkuvõte may be written by the «Mida koda ütles» AI helper and is
+then marked as such; a person's text is never replaced (docs/adr/0255, amendment
+16.12.2026 «fills the opinion's Kokkuvõte»).

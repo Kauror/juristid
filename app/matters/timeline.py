@@ -2195,7 +2195,9 @@ def submission_chronology_day(submission: Any) -> date:
     return _local_day(submission.sent_at)
 
 
-def submission_milestone(submission: Any, addressees: Sequence[str] = ()) -> ChronologyMilestone:
+def submission_milestone(
+    submission: Any, addressees: Sequence[str] = (), *, ai_summary: bool | None = None
+) -> ChronologyMilestone:
     """One sent `Koja arvamus` as the chronology row a reader sees.
 
     **Read off the record, never off the send event.** `SUBMISSION_SENT` said the
@@ -2230,7 +2232,13 @@ def submission_milestone(submission: Any, addressees: Sequence[str] = ()) -> Chr
     Only `ADDRESSEE` recipients. «Teadmiseks» is a copy, and a row that listed
     both would make «who did Koda actually write to» unanswerable — the
     distinction `RecipientRole` exists for.
+
+    **A Kokkuvõte the AI helper wrote says so** (owner, 16.12.2026, amending
+    docs/adr/0095 §2): «Mida koda ütles» fills an empty Kokkuvõte, and while it
+    is still the helper's line, unchanged, `koda_said.AI_MARK` follows it.
+    ``ai_summary`` is that answer when the caller asked it for many rows at once.
     """
+    from app.ai_helpers import koda_said
     from app.submissions.enums import SubmissionKind, SubmissionStatus
 
     parts: list[str] = []
@@ -2241,7 +2249,11 @@ def submission_milestone(submission: Any, addressees: Sequence[str] = ()) -> Chr
     elif submission.status == SubmissionStatus.REGISTERED_IN_ERROR:
         parts.append("registreeriti ekslikult")
     if submission.summary:
-        parts.append(submission.summary)
+        if ai_summary is None:
+            ai_summary = submission.pk in koda_said.ai_written([submission])
+        parts.append(
+            f"{submission.summary} {koda_said.AI_MARK}" if ai_summary else submission.summary
+        )
     if submission.kind != SubmissionKind.FORMAL_OPINION:
         parts.append(str(submission.get_kind_display()))
     if addressees:
@@ -2573,15 +2585,21 @@ def projected_milestones(
     sent = Submission.objects.filter(matter=matter).visible_to(user).historically_sent()
     if start is not None:
         sent = sent.filter(sent_at__gte=start)
-    for submission in sent.select_related("sent_by").prefetch_related(
-        models.Prefetch(
-            "recipient_rows",
-            queryset=SubmissionRecipient.objects.filter(
-                role=RecipientRole.ADDRESSEE
-            ).select_related("organisation"),
-            to_attr="chronology_addressees",
+    from app.ai_helpers.koda_said import ai_written
+
+    sent_rows = list(
+        sent.select_related("sent_by").prefetch_related(
+            models.Prefetch(
+                "recipient_rows",
+                queryset=SubmissionRecipient.objects.filter(
+                    role=RecipientRole.ADDRESSEE
+                ).select_related("organisation"),
+                to_attr="chronology_addressees",
+            )
         )
-    ):
+    )
+    by_ai = ai_written(sent_rows)
+    for submission in sent_rows:
         if submission.sent_at is None:  # pragma: no cover - refused by a CHECK constraint
             continue
         when = submission_chronology_day(submission)
@@ -2593,6 +2611,7 @@ def projected_milestones(
             submission_milestone(
                 submission,
                 [row.organisation.name for row in submission.chronology_addressees],
+                ai_summary=submission.pk in by_ai,
             ),
         )
 
