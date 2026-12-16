@@ -271,6 +271,20 @@ def test_the_number_check_accepts_shares_written_as_percents_and_spaced_thousand
     assert answer.unverified_numbers("kokku 1 235", known) == ["1 235"]
 
 
+def test_a_hedged_or_spelled_out_count_is_flagged_like_an_unknown_number():
+    """Owner, 16.12.2026: «umbes kolmekümnel teemal» where the data held 28."""
+    known = answer.known_numbers({"total": 39, "matters_total": 28})
+    assert answer.unverified_numbers("tegevust oli 28 teemal, kokku 39", known) == []
+    assert answer.unverified_numbers("umbes kolmekümnel teemal, kokku 39", known) == [
+        "umbes",
+        "kolmekümnel",
+    ]
+    assert answer.unverified_numbers("ligikaudu 28 teemal", known) == ["ligikaudu"]
+    assert answer.unverified_numbers("Kakskümmend kaheksa teemat", known) == ["Kakskümmend"]
+    # Ordinary words that only look alike pass.
+    assert answer.unverified_numbers("kümnendi teemad, ligipääs ja sajandi lõpp", known) == []
+
+
 def test_a_year_inside_the_asked_span_is_not_an_unverified_number():
     """r134 eval: «alates 2020» and rows from 2023 on; «2020–2022 ei saadetud» is no invention."""
     known = answer.known_numbers({"rows": [{"year": "2023", "count": 4}]}, "alates 2020", "2026")

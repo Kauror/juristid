@@ -220,6 +220,20 @@ def test_paging_is_twenty_a_page(specialist):
     )
 
 
+def test_matters_total_counts_the_different_teemad_over_every_page(specialist):
+    """Owner, 16.12.2026: «umbes kolmekümnel teemal» — the count is the tool's, not a tally."""
+    busy = _matter(specialist, title="Mitu korda")
+    for n in range(22):
+        add_entry(matter=busy, body=f"<p>{n}</p>", author=specialist)
+    add_entry(matter=_matter(specialist, title="Üks kord"), body="<p>x</p>", author=specialist)
+
+    first = readers.recent_activity(specialist)
+    second = readers.recent_activity(specialist, page=2)
+
+    assert (first["total"], first["matters_total"], first["has_more"]) == (23, 2, True)
+    assert second["matters_total"] == 2
+
+
 @pytest.mark.parametrize(
     "kwargs",
     [

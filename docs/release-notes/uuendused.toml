@@ -20,6 +20,7 @@ changes = [
   "AI abiline «Mida koda ütles» kirjutab saadetud koja arvamuse kokkuvõtte ise, kui see on tühi; kinnitada ei ole vaja. Kokkuvõtte järel on «(kokkuvõtte koostas AI)», kuni keegi seda muudab. Sinu kirjutatud kokkuvõtet AI ei muuda. ChatGPT näeb AI kokkuvõtte juures ka arvamuse faili.",
   "Statistika «Küsi»: joonis ja selle tabel on laial ekraanil kõrvuti, aastate joonis on madalam ja vastuse tekst suurem.",
   "Teemad, Statistika ja Monitooring: alammenüü riba on sama lai kui lehe sisu ega ulatu enam sellest üle.",
+  "Statistika «Küsi»: arvud on vastuses täpsed ja numbritena. «Umbes» või sõnadega kirjutatud arv märgitakse kontrollimata arvuks. ChatGPT tööriist «viimased tegevused» ütleb nüüd ka, mitmel eri teemal tegevusi oli.",
 ]
 
 # r134 (15.12.2026): #904 AI abilised igal ööl (KO «Lets build the nightly»; ADR 0255 muudatus), #907 «Küsi andmetelt» (ADR 0260), #908 Teavitused kiiremaks.
