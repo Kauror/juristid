@@ -75,9 +75,7 @@ def role_of(page, filename: str) -> str:
     Dokumendid no longer prints a role column (owner's round, 2026-10-07); the
     document's page still states it, and the row links there from `⋯`.
     """
-    href = (
-        document_row(page, filename).locator("a", has_text="Dokumendi leht").get_attribute("href")
-    )
+    href = document_row(page, filename).locator("a.doctable__info").get_attribute("href")
     assert href, f"no document page link on the {filename} row"
     body = page.context.new_page()
     try:

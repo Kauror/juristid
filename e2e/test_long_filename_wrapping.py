@@ -103,11 +103,9 @@ def test_a_long_filename_does_not_widen_the_teema_or_the_document_page(page, bas
 
     page.goto(f"{url}dokumendid/")
     page.wait_for_load_state("networkidle")
-    detail = page.locator("a[href*='/dokumendid/']").filter(has_text=NEEDLE_FILE).first
-    href = detail.get_attribute("href") if detail.count() else None
-    if href is None:
-        detail = page.locator(".doctable a[href^='/dokumendid/']").first
-        href = detail.get_attribute("href")
+    # The title opens the file since 2026-12-16; the ⓘ after it is the page.
+    detail = page.locator(".doctable a.doctable__info").first
+    href = detail.get_attribute("href")
     assert href, "no document detail link on Dokumendid"
     _holds(_readings(page, base_url + href, ".dochead__title", NEEDLE_FILE), LONG_FILE)
 

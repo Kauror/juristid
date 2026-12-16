@@ -377,7 +377,9 @@ finds again (§23.5).
                           (`file_link`), and a small ⓘ after it opens the
                           document's own page, for every reader (the ⋯ menu
                           is a writer's). A document with no stored version
-                          opens its page from the title and has no ⓘ.
+                          opens its page from the title and has no ⓘ. The
+                          title's name stays the document's name alone, as it
+                          was, so a reader's list of links is unchanged.
                         {% endcomment %}
                         {% with file=document.current_version|file_link %}
                           <a href="{% if file %}{{ file.href }}{% else %}{% url 'documents:document_detail' pk=document.pk %}{% endif %}"{% if file %}{% new_tab_attrs file.opens_inline %}{% endif %}>
@@ -385,7 +387,7 @@ finds again (§23.5).
                               {{ document.title }}
                             {% elif document.current_version %}
                               {{ document.current_version.original_filename }}
-                            {% endif %}{% if file %}{% new_tab_note file.opens_inline %}{% endif %}
+                            {% endif %}
                           </a>
                           {% if file %}<a class="doctable__info" href="{% url 'documents:document_detail' pk=document.pk %}" title="Dokumendi leht">{% include "matters/partials/action_icon.html" with name="info" %}<span class="visually-hidden">Dokumendi leht</span></a>{% endif %}
                         {% endwith %}
