@@ -396,11 +396,11 @@ def test_the_whole_lawyer_workflow(page, base_url, screenshots):
     expect(page.get_by_text("SHA-256")).to_have_count(0)
     screenshots(page, "06-arvamus-ja-kaasamine")
 
-    # The send's own details, and the withdrawal, are behind the row's `⋯`.
+    # The send's own details, and «Kustuta», are behind the row's `⋯`.
     row.locator(".opinionmenu__trigger").click()
     expect(row.get_by_text("Saatmise andmed")).to_be_visible()
-    # A disclosure since docs/adr/0120 §6: the withdrawal asks for a confirmation.
-    expect(row.locator("summary", has_text="Võta tagasi")).to_be_visible()
+    # A disclosure since docs/adr/0120 §6: deleting asks for a confirmation.
+    expect(row.locator("details[data-void-registration] > summary")).to_be_visible()
     row.locator(".opinionmenu__trigger").click()
 
     # A second opinion under the same Matter is ordinary, not a workaround: a

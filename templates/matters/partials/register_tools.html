@@ -1,0 +1,32 @@
+{% comment %}
+Teemad's two table tools, ⤓ (the three downloads) and 🔧 (the column chooser),
+each a small popover panel under its icon (UI cleanup item 16, KO 16.12.2026).
+Drawn at the right end of the table head (register_headers.html) and, when the
+narrowing has no rows and so no table, beside the count: an empty answer still
+has columns to set and three valid downloads (review of PR #585, P3).
+{% endcomment %}
+<span class="regtools">
+  {% include "matters/partials/register_exports.html" %}
+  <details class="regtools__item columnchooser" data-uxpopover data-column-chooser>
+    <summary class="regtools__trigger" title="Vali veerud" aria-label="Vali veerud{% if not columns_are_default %} (muudetud){% endif %}">{% include "matters/partials/action_icon.html" with name="wrench" %}{% if not columns_are_default %}<span class="regtools__dot" aria-hidden="true"></span>{% endif %}</summary>
+    <form class="regtools__panel columnchooser__body" data-uxfloat="fit" method="get" action="#tulemused">
+      {% for name, value in chooser_carried %}
+        <input type="hidden" name="{{ name }}" value="{{ value }}">
+      {% endfor %}
+      <fieldset class="columnchooser__options">
+        <legend class="field__label">Tabeli veerud</legend>
+        <span class="checkline checkline--fixed">Pealkiri <span class="muted">(alati)</span></span>
+        {% for option in column_chooser %}
+          <label class="checkline"{% if option.help %} title="{{ option.help }}"{% endif %}>
+            <input type="checkbox" name="veerud" value="{{ option.key }}" {% if option.checked %}checked{% endif %}>
+            {{ option.heading }}
+          </label>
+        {% endfor %}
+      </fieldset>
+      <div class="filterpanel__actions">
+        <button class="button button--primary" type="submit" name="veerud" value="pealkiri">Rakenda</button>
+        {% if not columns_are_default %}<a class="button button--quiet" href="?{{ columns_reset_query }}#tulemused">Vaikimisi veerud</a>{% endif %}
+      </div>
+    </form>
+  </details>
+</span>

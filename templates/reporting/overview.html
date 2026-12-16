@@ -1,5 +1,4 @@
 {% extends "reporting/base.html" %}
-{% load disclosures %}
 {% block title %}Seis · Statistika · {{ application_name }}{% endblock %}
 
 {% comment %}
@@ -19,11 +18,6 @@ design's month table draws three columns and only one of them has a monthly
 definition in the catalogue (docs/design-v2-compatibility.md, DS-19).
 {% endcomment %}
 
-{% block page_actions %}
-  {# «Majanduspoliitika ülevaade» lives in Osakond's column now (owner, 2026-11-23). #}
-  <a class="button button--quiet" href="{{ export_url }}">Laadi alla CSV</a>
-{% endblock %}
-
 {% block statistics %}
   {% comment %}
     The strip, in the same component and the same shape as every other surface.
@@ -42,7 +36,29 @@ definition in the catalogue (docs/design-v2-compatibility.md, DS-19).
     <aside class="ovbody__rail" aria-label="Faktid">
       {% for block in rail %}
         <section class="railblock" aria-label="{{ block.label }}">
-          <h2 class="railblock__label">{{ block.label }}</h2>
+          {% if forloop.first %}
+            {% comment %}
+              The four words this page is built out of, behind an ⓘ after the
+              first block's heading («Praegu»), where somebody reading a number
+              can reach them (owner, 2026-12-16; it was a «Mida need arvud
+              tähendavad» fold at the foot of this column). The full catalogue
+              is the Definitsioonid tab.
+            {% endcomment %}
+            <div class="statinfo__row">
+              <h2 class="railblock__label">{{ block.label }}</h2>
+              <details class="statinfo" data-uxpopover>
+                <summary class="statinfo__trigger" title="Mida need arvud tähendavad">{% include "matters/partials/action_icon.html" with name="info" %}<span class="visually-hidden">Mida need arvud tähendavad</span></summary>
+                <div class="statinfo__body" data-uxfloat="fit">
+                  <p class="cardnote">Avatud teema — teema, mis ei ole lõpetatud ega arhiveeritud.</p>
+                  <p class="cardnote">Arvamus välja — süsteemis saadetuks märgitud arvamus koos failiga.</p>
+                  <p class="cardnote">Töövõit — muudatus, mis on eelnõu või seletuskirja tekstis näha.</p>
+                  <p class="cardnote">Üle tähtaja — tähtajaks tehtav töö, mille tähtaeg on möödas. Ülevaatuse kuupäev ei ole tähtaeg ega loe siia.</p>
+                </div>
+              </details>
+            </div>
+          {% else %}
+            <h2 class="railblock__label">{{ block.label }}</h2>
+          {% endif %}
           {% for row in block.rows %}
             {% comment %}
               A row whose own narrowing contradicts a chip («vastutajata» under
@@ -96,25 +112,10 @@ definition in the catalogue (docs/design-v2-compatibility.md, DS-19).
         {% endfor %}
       </section>
 
-      {% comment %}
-        The four words this page is built out of, said once, where somebody
-        reading a number can reach them. The full catalogue — every definition,
-        its version and its population — is the Definitsioonid tab, which is on
-        the strip above.
-      {% endcomment %}
-      <section class="railblock" aria-label="Definitsioonid">
-        <details class="foldout" {% disclosure "reporting.overview.definitions" %}>
-          <summary class="foldout__trigger">
-            <span class="foldout__label">Mida need arvud tähendavad</span>
-          </summary>
-          <div class="foldout__body">
-            <p class="cardnote">Avatud teema — teema, mis ei ole lõpetatud ega arhiveeritud.</p>
-            <p class="cardnote">Arvamus välja — süsteemis saadetuks märgitud arvamus koos failiga.</p>
-            <p class="cardnote">Töövõit — muudatus, mis on eelnõu või seletuskirja tekstis näha.</p>
-            <p class="cardnote">Üle tähtaja — tähtajaks tehtav töö, mille tähtaeg on möödas. Ülevaatuse kuupäev ei ole tähtaeg ega loe siia.</p>
-          </div>
-        </details>
-      </section>
+      {# The page's CSV, at the foot of its right-hand column (owner, 2026-12-16). #}
+      <p class="railblock statspage__railaction">
+        <a class="statspage__link" href="{{ export_url }}">Laadi CSV</a>
+      </p>
     </aside>
   </div>
 {% endblock %}

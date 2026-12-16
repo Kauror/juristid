@@ -388,3 +388,24 @@ active rows on open, full-record Matters the person owns, through the reader's
 **Not changed.** A Matter whose only dated record is informational still has no
 next step and is still in «vajab sekkumist» for that reason. No data, migration,
 import or Lovable record changed.
+
+## Amendment of 2026-12-16 — a sent opinion is deleted with one ×
+
+Owner, 16.12.2026: «Take back is not needed, just delete. Just have an X as an
+icon. And registreeriti ekslikult … completely unnecessary.»
+
+**Changed.** The sent opinion's row in `Teema käik` carries copy, edit and ×,
+the shape every other user-created row has. The × opens «Kustuta see arvamus?»
+with «Kustuta» and «Tühista»; the Dokumendid ⋯ menu offers the same «Kustuta»
+in the same partial (`submissions/partials/void_registration_confirm.html`).
+«Võta tagasi» left both places (§6, UQ-11), and «Registreeriti ekslikult» is no
+longer a word on either.
+
+**What «Kustuta» does** is the audited correction of owner decision J-05
+(`void_mistaken_registration`, docs/adr/0214 amendment r104), unchanged except
+that the reason is now optional and not asked: the opinion leaves every count
+and list of registered opinions, the file and its evidence stay, and the
+correction — who and when — is its own change-log row. Nothing is erased.
+
+**Not changed.** `withdraw_submission`, its route and its audit event stay for
+the records already withdrawn and for MCP; the interface no longer offers them.

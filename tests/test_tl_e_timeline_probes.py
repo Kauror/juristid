@@ -105,8 +105,13 @@ def test_every_html_channel_shows_the_note_to_a_reader_and_the_same_once(client,
         _page_html(client, normal_matter, kaik="koik"),
         _fragment_html(client, normal_matter),
     ):
-        # Two notes, one dated NA line and one document row.
-        assert html.count('class="uxtl__histline"') == 4
+        # Two notes, one dated NA line and one document row; a note with
+        # nothing more to show is a plain line (owner, 2026-12-16).
+        assert (
+            html.count('class="uxtl__histline"')
+            + html.count('class="uxtl__histline uxtl__histline--plain"')
+            == 4
+        )
         assert html.count('data-kaik-rida="onenote-note:') == 3
         # Short enough to be its own headline: once, in the line — the opened
         # row does not repeat it (UI-13).

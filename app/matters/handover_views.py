@@ -1,9 +1,11 @@
 """«Anna üle»: hand many Teemad to one colleague at once (owner, 2026-12-14).
 
 When somebody leaves or goes on holiday, their open Teemad move to a colleague,
-and that was one header control per Teema. This takes the Teemad register's
-current narrowing — typically «Vastutaja: Marko, Avatud» — lists every Teema in
-it with a tick, and hands the ticked ones to the person chosen, in one POST.
+and that was one header control per Teema. Since UI cleanup item 16 (KO
+16.12.2026) the Teemad are ticked in the register itself and «Anna üle…» opens
+«Kellele» on the register's selection bar; this is the POST behind it. The
+separate page that listed every Teema with a tick is gone, and its address
+returns to the register with the same narrowing.
 
 **Nothing new is decided here.** Each Teema goes through `assign_matter`, the one
 service the header's «Vastutaja» and the register's «Määra ▾» use: the same
@@ -14,10 +16,9 @@ a synchronised Teema, one deleted meanwhile — is left as it is and named in th
 answer; the others are not rolled back because of it, since each hand-over is
 its own fact (one transaction per Teema).
 
-**The list is the register's own** (`register_population`), so the Teemad on
-this page are exactly the ones the register showed for the same address, and
-nothing a reader may not open is ever listed or accepted: the POST resolves
-every id again through `visible_to`.
+**Nothing a reader may not open is ever accepted.** The ticked ids are resolved
+again through `visible_to`; «Vali kõik N» (`koik`) sends no ids at all, and the
+whole narrowing is read again from the register address (`register_population`).
 """
 
 from __future__ import annotations
@@ -29,7 +30,6 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect, QueryDict
-from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
@@ -40,7 +40,7 @@ from app.core.errors import DomainError
 from app.matters.models import Matter
 from app.matters.register_filters import register_population
 from app.matters.services import assign_matter
-from app.matters.source_ownership import SourceOwnedRefusal, ownership_by_matter
+from app.matters.source_ownership import SourceOwnedRefusal
 
 #: How many Teemad one hand-over lists and accepts. A person's whole desk fits
 #: many times over; a register of every Teema does not belong on one form.
@@ -79,60 +79,31 @@ def _recipient(raw: str) -> Any:
 @business_write_required
 @require_http_methods(["GET", "POST"])
 def bulk_handover(request: HttpRequest) -> HttpResponse:
-    """GET: the register's current Teemad, ticked. POST: hand the ticked ones over."""
+    """POST: hand the ticked Teemad over. GET: back to the register, same narrowing."""
+    if request.method != "POST":
+        return HttpResponseRedirect(_register_url(request.GET.urlencode()))
     if not may_assign_work(request.user):
         raise Http404(NOT_PERMITTED)
-    if request.method == "POST":
-        return _hand_over(request)
-
-    narrowing = _narrowing(request.GET)
-    population = (
-        register_population(request.user, narrowing)
-        .filter(deleted_at__isnull=True)
-        .select_related("owner")
-        .order_by("title", "pk")
-    )
-    total = population.count()
-    matters = list(population[:HANDOVER_LIMIT])
-    owned = ownership_by_matter(matters)
-    rows = [
-        {
-            "matter": matter,
-            "locked": owned.get(matter.pk) is not None and owned[matter.pk].locks("owner"),
-        }
-        for matter in matters
-    ]
-    return render(
-        request,
-        "matters/bulk_handover.html",
-        {
-            "rows": rows,
-            "total": total,
-            "shown": len(rows),
-            "movable": sum(1 for row in rows if not row["locked"]),
-            "limit": HANDOVER_LIMIT,
-            "people": list(assignable_business_users()),
-            "back_query": narrowing.urlencode(),
-            "register_url": _register_url(request.GET.urlencode()),
-        },
-    )
+    return _hand_over(request)
 
 
 def _hand_over(request: HttpRequest) -> HttpResponse:
-    back_query = str(request.POST.get("tagasi", ""))
-    back = _register_url(_narrowing(QueryDict(back_query)).urlencode())
+    # The register address the selection was made on: the bar sends `paring`.
+    back_query = str(request.POST.get("paring", request.POST.get("tagasi", "")))
+    back = _register_url(back_query)
     recipient = _recipient(str(request.POST.get("owner", "")))
     if recipient is None:
         messages.error(request, NO_RECIPIENT)
-        return HttpResponseRedirect(
-            f"{reverse('matters:bulk_handover')}?{back_query}" if back_query else back
-        )
-    chosen = request.POST.getlist("teemad")[:HANDOVER_LIMIT]
-    matters = list(
-        Matter.objects.visible_to(request.user)
-        .filter(pk__in=[value for value in chosen if _is_uuid(value)], deleted_at__isnull=True)
-        .order_by("title", "pk")
-    )
+        return HttpResponseRedirect(back)
+    population = Matter.objects.visible_to(request.user)
+    if request.POST.get("koik"):
+        population = register_population(request.user, _narrowing(QueryDict(back_query)))
+    else:
+        chosen = request.POST.getlist("teemad")[:HANDOVER_LIMIT]
+        population = population.filter(pk__in=[value for value in chosen if _is_uuid(value)])
+    population = population.filter(deleted_at__isnull=True).order_by("title", "pk")
+    total = population.count()
+    matters = list(population[:HANDOVER_LIMIT])
     if not matters:
         messages.error(request, NOTHING_CHOSEN)
         return HttpResponseRedirect(back)
@@ -167,6 +138,9 @@ def _hand_over(request: HttpRequest) -> HttpResponse:
         listed = "; ".join(f"«{matter.title}» ({reason})" for matter, reason in refused[:10])
         more = f" ja veel {len(refused) - 10}" if len(refused) > 10 else ""
         messages.error(request, f"Üle ei antud {len(refused)}: {listed}{more}.")
+    if total > len(matters):
+        left = total - len(matters)
+        messages.info(request, f"Korraga antakse üle kuni {HANDOVER_LIMIT}; {left} jäi alles.")
     return HttpResponseRedirect(back)
 
 

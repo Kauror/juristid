@@ -206,16 +206,13 @@ def meta_labels_of(row: str) -> list[str]:
 
 
 def file_cell_of(row: str) -> str:
-    """The row's file line — under the heading, above the meta line.
+    """The row's file button, the one control at the right end of the row.
 
-    It used to be the last `<div>` of the meta line, pushed to the right edge
-    with `margin-left: auto`, which put a filename and the Teema heading it
-    belongs to at opposite ends of the row. It is its own element now, and this
-    helper is scoped to it for the same reason it always was: what most of the
-    assertions below check about the file is a *negative*.
+    Scoped to it because what most of the assertions below check about the file
+    is a *negative*: no version number, no byte size.
     """
-    start = row.index('<p class="submission__file">')
-    return row[start : row.index("</p>", start)]
+    start = row.index('<a class="submission__filebtn"')
+    return row[start : row.index("</a>", start) + len("</a>")]
 
 
 # ---------------------------------------------------------------------------
@@ -892,56 +889,50 @@ def test_the_submissions_own_title_is_not_printed_in_the_row(
     assert submission.title not in one_row(signed_in)
 
 
-def test_the_meta_line_carries_exactly_two_facts(signed_in, opinion_on_a_matter) -> None:
-    """Saadetud and Adressaat. No «Teema» label, no «Fail», and no third.
+def test_the_row_has_no_field_labels(signed_in, opinion_on_a_matter) -> None:
+    """Two lines and no «SAADETUD» / «ADRESSAAT» labels (owner, 2026-12-16).
 
-    Asserted as the whole ordered list rather than as separate `in` checks:
-    what this row has twice lost is a *field*, and only the complete list can
-    say that nothing was left behind or quietly added back. `Fail` left this
-    list by moving up the row rather than by being deleted — the file is
-    asserted below, on its own line.
-    """
-    assert meta_labels_of(one_row(signed_in)) == ["Saadetud", "Adressaat"]
-
-
-def test_the_file_is_left_aligned_under_its_teema(signed_in, opinion_on_a_matter) -> None:
-    """The point of the move: filename beside its Matter, not at the far edge.
-
-    Three claims, and each is one way the old contract could survive a
-    superficial edit. The file's own element comes *before* the meta line in
-    source order, so it reads under the heading rather than after the
-    addressee. It is not inside the meta line at all, so no flex rule on that
-    line can push it anywhere. And nothing on the row asks to be floated right.
+    A date and a ministry read as what they are; the tab says everything here
+    was sent. Screen readers still hear which value is which, from hidden text.
     """
     row = one_row(signed_in)
 
-    assert row.index('<p class="submission__file">') < row.index('<dl class="submission__meta">')
-    assert row.index('<h3 class="submission__title">') < row.index('<p class="submission__file">')
-    assert "submission__meta__file" not in row
-    assert "margin-left" not in row
+    assert meta_labels_of(row) == []
+    assert "<dl" not in row
+    assert '<span class="visually-hidden">Saadetud </span>' in row
+    assert '<span class="visually-hidden">adressaat </span>' in row
 
 
-def test_no_stylesheet_pushes_the_file_to_the_right_edge() -> None:
-    """The CSS half, because the template alone cannot prove this.
+def test_the_row_reads_teema_then_when_and_who_then_the_file(
+    signed_in, opinion_on_a_matter
+) -> None:
+    row = one_row(signed_in)
 
-    `margin-left: auto` on the file's own rule would put it back at the right
-    edge with the markup unchanged, and every assertion above would still pass.
-    Read from the stylesheet rather than from a rendered page: this is a rule
-    that exists or does not, and no fixture makes it more true.
+    assert (
+        row.index('<h3 class="submission__title">')
+        < row.index('<p class="submission__line">')
+        < row.index('<a class="submission__filebtn"')
+    )
+
+
+def test_the_teema_link_is_text_coloured_not_accent() -> None:
+    """«Extremely blue» (owner, 2026-12-16): the heading is in text colour.
+
+    Read from the stylesheet, because the template cannot say what colour a
+    link is, and a missing rule would put the accent back with markup unchanged.
     """
     from pathlib import Path
 
     from django.conf import settings
 
     css = (Path(settings.BASE_DIR) / "static" / "css" / "app.css").read_text(encoding="utf-8")
-    start = css.index(".submission__file {")
+    start = css.index(".submission__title a {")
     rule = css[start : css.index("}", start)]
 
-    assert "margin-left" not in rule
-    assert "float" not in rule
-    # And the class it replaced is gone rather than left behind as dead weight
-    # that a later edit could reattach.
-    assert ".submission__meta__file" not in css
+    assert "color: var(--text-primary)" in rule
+    assert "text-decoration: none" in rule
+    for retired in (".submission__meta", ".submission__file {", ".submission__head"):
+        assert retired not in css
 
 
 def test_the_row_still_says_when_it_was_sent(signed_in, opinion_on_a_matter) -> None:
@@ -950,7 +941,6 @@ def test_the_row_still_says_when_it_was_sent(signed_in, opinion_on_a_matter) -> 
 
     row = one_row(signed_in)
 
-    assert "<dt>Saadetud</dt>" in row
     assert f"{sent.day}.{sent.month}.{sent.year}" in row
 
 
@@ -982,7 +972,7 @@ def test_a_reconstructed_date_still_refuses_to_invent_a_time(
 
 
 def test_the_row_still_says_who_it_went_to(signed_in, specialist, capture_evidence) -> None:
-    """Adressaat keeps its label and its list semantics."""
+    """The addressees, comma-separated, after the date."""
     from app.submissions.enums import RecipientRole
 
     matter = factories.MatterFactory(owner=specialist, title="Adressaadiga teema")
@@ -996,7 +986,6 @@ def test_the_row_still_says_who_it_went_to(signed_in, specialist, capture_eviden
 
     row = one_row(signed_in)
 
-    assert "<dt>Adressaat</dt>" in row
     assert "Näidisministeerium, Teine näidisamet" in row
 
 
@@ -1007,21 +996,17 @@ def test_the_file_is_named_and_downloadable(signed_in, opinion_on_a_matter) -> N
     cell = file_cell_of(one_row(signed_in))
 
     assert submission.final_version.original_filename == "arvamus.pdf"
-    assert "arvamus.pdf" in cell
+    assert 'title="arvamus.pdf"' in cell
+    assert "Fail: arvamus.pdf" in cell
+    assert '<span aria-hidden="true">pdf</span>' in cell
     assert reverse("documents:download", kwargs={"pk": submission.final_version.pk}) in cell
 
 
 def test_the_file_carries_no_version_and_no_size(signed_in, opinion_on_a_matter) -> None:
-    """«v1 · 224,8 kB» is gone, and the line is the link and nothing else.
+    """«v1 · 224,8 kB» is gone: the button says the file's type and nothing else.
 
-    Matched as the whole rendered line rather than as `"v1" not in html`: the
-    page around it is full of ones and of «kB»-shaped strings, and a global
-    substring would either pass by accident or fail by accident. The one
-    assertion that cannot do either is "this line is exactly an anchor".
-
-    The visually-hidden `Fail` is dropped before matching. It is the label the
-    `<dt>` used to carry — a screen reader still hears which of the row's
-    values this is — and it is not something the eye reads on the line.
+    Matched as the button's whole visible text rather than as `"v1" not in html`:
+    the page around it is full of ones and of «kB»-shaped strings.
     """
     from django.template.defaultfilters import filesizeformat
 
@@ -1029,16 +1014,13 @@ def test_the_file_carries_no_version_and_no_size(signed_in, opinion_on_a_matter)
     version = submission.final_version
 
     cell = file_cell_of(one_row(signed_in))
-    rendered = cell.replace('<p class="submission__file">', "")
-    rendered = re.sub(r'<span class="visually-hidden">Fail</span>', "", rendered)
 
-    # A PDF opens in a new tab (app/documents/inline.py `file_link`); the
-    # line is still one anchor around the filename and nothing else.
-    assert re.fullmatch(
-        r'<a href="[^"]+" target="_blank" rel="noopener noreferrer">arvamus\.pdf'
-        r'<span class="visually-hidden"> — avaneb uues aknas</span></a>',
-        rendered.strip(),
-    ), rendered
+    # A PDF opens in a new tab (app/documents/inline.py `file_link`).
+    assert 'target="_blank" rel="noopener noreferrer"' in cell
+    assert "avaneb uues aknas" in cell
+    visible = re.sub(r"<svg.*?</svg>", "", cell, flags=re.S)
+    visible = re.sub(r"<[^>]+>", "", visible[visible.index(">") + 1 :])
+    assert visible.strip() == "pdf", visible
     assert f"v{version.version_number}" not in cell
     assert filesizeformat(version.size_bytes) not in cell
 

@@ -177,10 +177,12 @@
   background: var(--surface-hover);
 }
 
+/* A month that reads as a calendar (owner, 2026-12-16): ruled cells, a line
+   under the weekdays, the day's number in its corner and the mark in the
+   opposite one. Today is a quiet fill; the chosen day is outlined. */
 .mycal__grid {
   width: 100%;
-  border-collapse: separate;
-  border-spacing: 2px;
+  border-collapse: collapse;
   table-layout: fixed;
 }
 
@@ -188,26 +190,26 @@
   font-size: var(--typography-size-meta-sm);
   font-weight: var(--typography-weight-semibold);
   color: var(--text-muted);
-  padding: var(--spacing-1) 0;
+  padding: var(--spacing-1) 0 var(--spacing-15);
+  border-bottom: 1px solid var(--border-default);
 }
 
 .mycal__cell {
   padding: 0;
+  border: 1px solid var(--border-subtle);
+}
+
+.mycal__grid tbody tr:first-child .mycal__cell {
+  border-top-color: var(--border-default);
 }
 
 .mycal__day {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 2px;
-  min-height: 2.75rem;
-  padding: var(--spacing-1) 0;
-  border-radius: var(--radius-sm);
+  display: block;
+  min-height: 3.25rem;
+  padding: var(--spacing-1) var(--spacing-15);
   color: var(--text-secondary);
   text-decoration: none;
-  border: 1px solid transparent;
 }
 
 .mycal__day:hover {
@@ -222,17 +224,22 @@
 /* Quieter than the month's own days through the role alone. These are links,
    so they are text under WCAG 1.4.3: the 0.6 fade on top of `--text-muted`
    was 2.54:1 light and 2.86:1 dark (A11Y-02). */
+.mycal__cell--outside {
+  background: var(--surface-base);
+}
+
 .mycal__cell--outside .mycal__day {
   color: var(--text-muted);
 }
 
 .mycal__day--today {
-  border-color: var(--accent-primary);
+  background: var(--surface-selected);
+  color: var(--text-primary);
+  font-weight: var(--typography-weight-semibold);
 }
 
 .mycal__day--selected {
-  background: var(--surface-selected);
-  border-color: var(--accent-border);
+  box-shadow: inset 0 0 0 2px var(--accent-border);
 }
 
 .mycal__num {
@@ -240,6 +247,9 @@
 }
 
 .mycal__mark {
+  position: absolute;
+  right: var(--spacing-1);
+  bottom: var(--spacing-1);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -362,18 +372,6 @@
   white-space: nowrap;
 }
 
-.mydates__badge--taps {
-  color: var(--status-success);
-  background: var(--status-success-soft);
-  border-color: var(--status-success-border);
-}
-
-.mydates__badge--ligikaudne {
-  color: var(--status-warning);
-  background: var(--status-warning-soft);
-  border-color: var(--status-warning-border);
-}
-
 .mydates__badge--uldine {
   color: var(--status-info);
   background: var(--status-info-soft);
@@ -492,10 +490,6 @@
   color: var(--text-primary);
 }
 
-.mydates__date--none {
-  color: var(--text-muted);
-}
-
 .mydates__kind {
   font-size: var(--typography-size-meta-sm);
   color: var(--text-muted);
@@ -600,12 +594,6 @@
 }
 
 /* QA-04 (R14-01): expected commencements, apart from the recorded ones. */
-.mydates__estimatenote {
-  margin: 0 0 var(--spacing-2);
-  font-size: var(--typography-size-meta-sm);
-  color: var(--text-muted);
-}
-
 .mydates__estimates {
   display: grid;
   gap: var(--spacing-2);
@@ -625,7 +613,3 @@
   color: var(--text-muted);
 }
 
-.mydates__owned {
-  font-size: var(--typography-size-meta-sm);
-  color: var(--text-muted);
-}

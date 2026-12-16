@@ -1,4 +1,3 @@
-{% load disclosures %}
 {% comment %}
 One metric card: the number, what it was measured over, and how it was worked
 out.
@@ -10,14 +9,19 @@ Three things are always present and none of them is optional decoration.
 * The **coverage**, wherever the metric declares one. A percentage over a
   silently partial population is the failure this whole module exists to
   prevent (master specification 18.5).
-* **Kuidas arvutatakse?**, which opens the reviewed definition in place.
+* **ⓘ** after the label, which opens the reviewed definition in a popover
+  (`_info.html`); the coverage and the notes are stated there (owner,
+  2026-12-16).
 
 A metric that declined to answer prints the reason instead of a figure. A zero
 and a refusal must never look alike (Stage-2E brief 9, 48).
 {% endcomment %}
 
 <div class="metric">
-  <span class="metric__label" id="metric-{{ result.key }}-label">{{ result.definition.label_et }}</span>
+  <div class="statinfo__row">
+    <span class="metric__label" id="metric-{{ result.key }}-label">{{ result.definition.label_et }}</span>
+    {% include "reporting/_info.html" with result=result definition=result.definition %}
+  </div>
 
   {% if result.has_value %}
     {% if result.drillthrough_url %}
@@ -52,25 +56,6 @@ and a refusal must never look alike (Stage-2E brief 9, 48).
     </span>
   {% endif %}
 
-  {% if result.coverage_denominator %}
-    <span class="metric__coverage">
-      {{ result.definition.coverage_description_et|default:"Katvus" }}:
-      <strong>{{ result.coverage_count }} / {{ result.coverage_denominator }}</strong>
-      ({{ result.coverage_percentage|floatformat:1 }}%)
-    </span>
-    <span class="coveragebar" aria-hidden="true">
-      <span class="coveragebar__fill" style="width:{{ result.coverage_css }}%"></span>
-    </span>
-  {% endif %}
 
-  {% for note in result.notes %}
-    <p class="metric__note">{{ note }}</p>
-  {% endfor %}
 
-  <details class="definition" {% disclosure "reporting.definition" %}>
-    <summary class="definition__summary">Kuidas arvutatakse?</summary>
-    <div class="definition__body">
-      {% include "reporting/_definition.html" with definition=result.definition result=result %}
-    </div>
-  </details>
 </div>

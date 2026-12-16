@@ -23,10 +23,10 @@ says so (master specification 18.8).
 {% endcomment %}
 
 {% block page_actions %}
-  <a class="button button--quiet" href="{% url 'reporting:submissions' %}?{{ filter_query }}">
+  <a class="statspage__link" href="{% url 'reporting:submissions' %}?{{ filter_query }}">
     Arvamuste loend
   </a>
-  <a class="button button--quiet" href="{{ export_url }}">Laadi CSV</a>
+  <a class="statspage__link" href="{{ export_url }}">Laadi CSV</a>
 {% endblock %}
 
 {% block statistics %}

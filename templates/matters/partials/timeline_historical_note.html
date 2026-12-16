@@ -38,18 +38,18 @@ then only its files and source access.
 
 The date is the line's: no second «Kuupäev» row, and a month or a year says
 so to a screen reader. No «Allikas OneNote: …» row and no capture or block
-reference — those are the source page's technical provenance. One line of
-source access: «OneNote'i koopia» (the copy view at this note's block, where
-its anchor is stable, `HistoricalNoteRow.source_url`), its copy icon right
-after it — it copies exactly that address and is named by it — and, for a
-page several Teemad share, «ühine leht». Then the note's own links, its direct
-files, the way to the page's other files once, and last the row's own
-permalink, which stays the history entry's address and nothing else.
+reference — those are the source page's technical provenance.
 
-«Failid märkuse juures» (owner, 2026-11-21): the files that stand in the
-note's own run of lines on the page without being nested under it. They stay
-D9's page-level files — no tag on the line — but each opens or downloads from
-here, so the timeline is enough to reach the letter a note talks about.
+**One way to the source, on the line (owner, 2026-12-16).** A small OneNote
+icon at the line's end opens the copy view at this note's block
+(`HistoricalNoteRow.source_url`). Gone from the open panel: «OneNote'i
+koopia» and its copy button, «ühine leht», «Sama OneNote'i lehe failid», the
+file group headings and the row's own copy-link button. What stays is the
+note's text, its own links and its files, each opening the file itself.
+
+**A note with nothing more to show is a line, not a disclosure**: no further
+paragraph, no link and no file, and a first paragraph that is the headline.
+It still carries the row's anchor, so a link to it lands on it.
 {% endcomment %}
 <article class="uxtl__item uxtl__item--secondary uxtl__item--historical"
          data-kaik-rida="{{ item.row_key }}">
@@ -58,80 +58,50 @@ here, so the timeline is enough to reach the letter a note talks about.
     <span class="uxtl__line"></span>
   </span>
   <div class="uxtl__body">
-    <details class="uxtl__hist{% if note.paragraphs and note.paragraphs.0 != note.headline %} uxtl__hist--inplace{% endif %}">
-      <summary class="uxtl__histline" id="kaik-{{ item.row_key }}-rida">
-        {% if note.date_display and note.date_iso %}
-          <time class="uxtl__msdate" datetime="{{ note.date_iso }}">{{ note.date_display }}{% if note.precision == "MONTH" %}<span class="visually-hidden"> (kuu täpsusega)</span>{% elif note.precision == "YEAR" %}<span class="visually-hidden"> (aasta täpsusega)</span>{% endif %}</time>
-        {% elif note.date_display %}
-          <span class="uxtl__msdate">{{ note.date_display }}</span>
-        {% endif %}
-        {% if item.milestone.ahead %}<span class="uxtl__msahead">Eesolev</span>{% endif %}
-        {% if note.kind == "NEXT_ACTIONS" %}
-          <span class="uxtl__histtag uxtl__histtag--past">Ajalooline: Järgmised tegevused</span>
-        {% endif %}
-        {% with count=note.direct_files|length %}
-          {% if count == 1 %}
-            <span class="uxtl__histtag">Dokument</span>
-          {% elif count %}
-            <span class="uxtl__histtag">{{ count }} dokumenti</span>
+    {% if note.paragraphs|length > 1 or note.links or note.direct_files or note.beside_files or note.paragraphs and note.paragraphs.0 != note.headline %}
+      <details class="uxtl__hist{% if note.paragraphs and note.paragraphs.0 != note.headline %} uxtl__hist--inplace{% endif %}">
+        <summary class="uxtl__histline" id="kaik-{{ item.row_key }}-rida">
+          {% include "matters/partials/timeline_historical_noteline.html" %}
+          <span class="uxtl__chevron" aria-hidden="true"></span>
+        </summary>
+        <div class="uxtl__histpanel">
+          {% if note.paragraphs|length > 1 %}
+            <div class="uxtl__histtext {% if note.kind == 'NEXT_ACTIONS' %}uxtl__histtext--past{% endif %}">
+              {% for paragraph in note.paragraphs|slice:"1:" %}
+                <p class="uxtl__histpara">{{ paragraph|linebreaksbr }}</p>
+              {% endfor %}
+            </div>
           {% endif %}
-        {% endwith %}
-        <span class="uxtl__mswhat uxtl__histpreview">{{ note.headline }}</span>
-        {% if note.paragraphs and note.paragraphs.0 != note.headline %}
-          <span class="uxtl__histfirst">{{ note.paragraphs.0 }}</span>
-        {% endif %}
-        <span class="uxtl__chevron" aria-hidden="true"></span>
-      </summary>
-      <div class="uxtl__histpanel">
-        {% if note.paragraphs|length > 1 %}
-          <div class="uxtl__histtext {% if note.kind == 'NEXT_ACTIONS' %}uxtl__histtext--past{% endif %}">
-            {% for paragraph in note.paragraphs|slice:"1:" %}
-              <p class="uxtl__histpara">{{ paragraph|linebreaksbr }}</p>
-            {% endfor %}
-          </div>
-        {% endif %}
-        <span class="uxtl__histsource">
-          <span class="uxtl__histcopy">
-            <a class="uxtl__link" id="kaik-{{ item.row_key }}-koopia" href="{{ note.source_url }}">OneNote'i koopia</a>
-            <button type="button" class="uxtl__icon uxtl__icon--copy"
-                    data-copy-href="{{ note.source_url }}" data-copy-icon data-label-done="Link kopeeritud"
-                    title="Kopeeri OneNote'i koopia link"
-                    aria-label="Kopeeri OneNote'i koopia link{% if note.page_title %}: {{ note.page_title }}{% endif %}">{% include "matters/partials/action_icon.html" with name="copy" %}</button>
-          </span>
-          {% if note.shared_page %}<span class="uxtl__histshared">ühine leht</span>{% endif %}
-          {% if note.page_files_count > 0 %}
-            <a class="uxtl__link" href="{{ note.page_url }}#sisu-heading">Sama OneNote'i lehe failid ({{ note.page_files_count }})</a>
+          {% if note.links %}
+            {% comment %}
+              The note's own links, by the text the page gave them. Only a web or
+              mail address becomes a link: whatever else a OneNote page holds —
+              an `onenote:` address, a script scheme — is shown as its text and
+              never handed to the browser.
+            {% endcomment %}
+            <span class="uxtl__links">
+              {% for text, href in note.links %}
+                {% if href|lower|slice:":7" == "http://" or href|lower|slice:":8" == "https://" or href|lower|slice:":7" == "mailto:" %}
+                  <a class="uxtl__link" href="{{ href }}" target="_blank" rel="noopener noreferrer">{{ text|default:href }}<span
+                     class="visually-hidden"> — avaneb uues aknas</span></a>
+                {% elif text %}
+                  <span class="uxtl__histref">{{ text }}</span>
+                {% endif %}
+              {% endfor %}
+            </span>
           {% endif %}
-        </span>
-        {% if note.links %}
-          {% comment %}
-            The note's own links, by the text the page gave them. Only a web or
-            mail address becomes a link: whatever else a OneNote page holds —
-            an `onenote:` address, a script scheme — is shown as its text and
-            never handed to the browser.
-          {% endcomment %}
-          <span class="uxtl__links">
-            <span class="uxtl__filegrouplabel">Lingid</span>
-            {% for text, href in note.links %}
-              {% if href|lower|slice:":7" == "http://" or href|lower|slice:":8" == "https://" or href|lower|slice:":7" == "mailto:" %}
-                <a class="uxtl__link" href="{{ href }}" target="_blank" rel="noopener noreferrer">{{ text|default:href }}<span
-                   class="visually-hidden"> — avaneb uues aknas</span></a>
-              {% elif text %}
-                <span class="uxtl__histref">{{ text }}</span>
-              {% endif %}
-            {% endfor %}
-          </span>
-        {% endif %}
-        {% if note.direct_files %}
-          {% include "matters/partials/timeline_historical_files.html" with files=note.direct_files heading="Selle märkuse failid" %}
-        {% endif %}
-        {% if note.beside_files %}
-          {% include "matters/partials/timeline_historical_files.html" with files=note.beside_files heading="Failid märkuse juures" %}
-        {% endif %}
-        <div class="uxtl__permalink">
-          {% include "matters/partials/row_copy_link.html" with row_key=item.row_key %}
+          {% if note.direct_files %}
+            {% include "matters/partials/timeline_historical_files.html" with files=note.direct_files %}
+          {% endif %}
+          {% if note.beside_files %}
+            {% include "matters/partials/timeline_historical_files.html" with files=note.beside_files %}
+          {% endif %}
         </div>
-      </div>
-    </details>
+      </details>
+    {% else %}
+      <p class="uxtl__histline uxtl__histline--plain" id="kaik-{{ item.row_key }}-rida">
+        {% include "matters/partials/timeline_historical_noteline.html" %}
+      </p>
+    {% endif %}
   </div>
 </article>

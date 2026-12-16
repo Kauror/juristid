@@ -95,11 +95,12 @@ UPLOAD_ROLES_NOT_OFFERED: frozenset[str] = frozenset({DocumentRole.OUTCOME_EVIDE
 
 #: A sent opinion's letter. The standing opinion is what Koda said; its file is
 #: the proof of the exact words, and the way to undo a mistaken one is the
-#: domain's own — withdrawing it — which is named so the reader knows what to do.
+#: row's × (the audited «registered by mistake» correction since 2026-12-16),
+#: which is named so the reader knows what to do.
 SENT_OPINION_EVIDENCE = (
     "See fail on saadetud Koja arvamuse tõend: just see fail läks välja ja jääb "
-    "arvamuse juurde. Kui arvamus saadeti ekslikult või vale failiga, võta arvamus "
-    "kõigepealt tagasi (Tegevused → arvamuse rida → Võta tagasi); õige arvamus "
+    "arvamuse juurde. Kui arvamus registreeriti ekslikult või vale failiga, kustuta "
+    "arvamus kõigepealt (Tegevused → arvamuse rida → ×); õige arvamus "
     "registreeritakse uuena."
 )
 #: A superseded opinion's letter, or the chosen text of one still being prepared.

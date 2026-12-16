@@ -190,8 +190,9 @@ def test_layout_rules_are_in_the_stylesheet():
         encoding="utf-8"
     )
 
-    # F-16: label+value track pairs; F-14: the file line clips its hidden note.
+    # F-16: label+value track pairs; F-14: the sent row clips its hidden labels
+    # (the file line became the row's file button on 2026-12-16).
     assert "minmax(9rem, 0.6fr) minmax(12rem, 1fr)" in css
-    assert ".submission__file {\n  position: relative;" in css
+    assert ".submission {\n  position: relative;" in css
     # R6-04: the restarted follow-up block has the zone's gutter.
     assert "curact__planned--zone" in template and "curact__planned--zone" in css

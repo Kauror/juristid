@@ -200,7 +200,7 @@ def test_archive_material_opens_through_the_archive_and_files_no_link(page, base
     page.wait_for_load_state("networkidle")
     expect(page.get_by_text(ARCHIVE_LETTER_TITLE).first).to_be_visible()
     # F may be *suggested* (same act), but background material files nothing.
-    filed = page.locator("section.card").filter(
+    filed = page.locator("section.archletter__section").filter(
         has=page.get_by_role("heading", name="Seotud teemad")
     )
     expect(filed).to_be_visible()

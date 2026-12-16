@@ -75,13 +75,10 @@ DISCLOSURES: dict[str, Disclosure] = {
         Disclosure("matter_documents.archive", False, "Teema · Dokumendid · Seotud arhiivikirjad"),
         # Dokument.
         Disclosure("document.data", False, "Dokument · Dokumendi andmed"),
-        # Statistika. One key per *kind* of explanation rather than per chart:
-        # «show me the definitions» is the preference a reader has, and a key
-        # per metric would grow with the catalogue.
-        Disclosure(
-            "reporting.overview.definitions", False, "Statistika · Mida need arvud tähendavad"
-        ),
-        Disclosure("reporting.definition", False, "Statistika · Definitsioon (iga arvu all)"),
+        # Statistika. One key per *kind* of explanation rather than per chart.
+        # The definitions («Kuidas arvutatakse?», «Mida need arvud tähendavad»)
+        # left this list on 2026-12-16: they are ⓘ popovers now, closed on
+        # every visit, and a stored choice for either key is ignored.
         Disclosure("reporting.chart_table", False, "Statistika · Joonise andmed tabelina"),
         # Haldus → Integratsioonid → OneNote: the purely diagnostic counts
         # (pages per state, other pages, uncovered sections). Folded by default;

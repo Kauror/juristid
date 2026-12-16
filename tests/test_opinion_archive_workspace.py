@@ -790,7 +790,7 @@ def test_the_quick_link_beside_a_candidate_files_without_deciding_it(
     act_as(behind_the_gate, reader)
 
     body = behind_the_gate.get(detail_url(binary)).content.decode()
-    assert "Seo selle teemaga" in body
+    assert 'class="button button--tiny archletter__seo"' in body
 
     behind_the_gate.post(link_url(binary), {"action": "link", "teema": str(normal.pk)}, follow=True)
 
@@ -810,7 +810,7 @@ def test_the_quick_link_is_not_offered_once_the_letter_is_filed(
 
     act_as(behind_the_gate, reader)
     body = behind_the_gate.get(detail_url(binary)).content.decode()
-    assert "Seo selle teemaga" not in body
+    assert "archletter__seo" not in body
 
 
 def test_a_reviewed_link_can_be_withdrawn_and_withdrawing_it_twice_is_harmless(
@@ -1090,3 +1090,23 @@ def test_the_browse_page_does_not_grow_a_query_per_row(
 
     with django_assert_max_num_queries(14):
         assert behind_the_gate.get(browse_url()).status_code == 200
+
+
+def test_the_link_form_is_one_row_with_no_hint_lines(behind_the_gate, reader, binary):
+    """UI cleanup item 14 (KO 16.12.2026): reference, note and button on one
+    row, and none of the explanation lines the form used to carry."""
+    act_as(behind_the_gate, reader)
+    body = behind_the_gate.get(detail_url(binary)).content.decode()
+
+    form = body.split('<form class="archletter__linkform"', 1)[1].split("</form>", 1)[0]
+    assert 'name="viide"' in form
+    assert 'name="markus"' in form
+    assert ">Seo teemaga</button>" in form
+    assert '<span class="visually-hidden">Teema viide</span>' in form
+    for removed in (
+        "Ainult olemasolev teema",
+        "Seos ütleb",
+        "ei loo arvamust",
+        "Miks see kiri sellesse teemasse kuulub",
+    ):
+        assert removed not in body

@@ -11,8 +11,10 @@ projection gives (`milestone.what`). The undated row prints the projection's own
 «kuupäev teadmata» where the day would be, as plain text and not as a `<time>`:
 it states that no day is known, it does not name one.
 
-Open: where the files came from (`milestone.sub`) and every file, each with its
-title, filename, OneNote day, structural comment and exact bytes.
+Open: every file, its title opening the file and an ⓘ its document page
+(`timeline_historical_files.html`). No «Allikas» line and no copy-link button
+(owner, 2026-12-16): the count is the tag, and the row's link is the same one
+every row's «Kopeeri link» elsewhere gives.
 {% endcomment %}
 <article class="uxtl__item uxtl__item--secondary uxtl__item--historical"
          data-kaik-rida="{{ item.row_key }}">
@@ -39,16 +41,7 @@ title, filename, OneNote day, structural comment and exact bytes.
         <span class="uxtl__chevron" aria-hidden="true"></span>
       </summary>
       <div class="uxtl__histpanel">
-        {% if item.milestone.sub %}
-          <span class="uxtl__mssub">
-            <span class="uxtl__filegrouplabel">Allikas</span>
-            {{ item.milestone.sub }}
-          </span>
-        {% endif %}
         {% include "matters/partials/timeline_historical_files.html" with files=item.historical_files heading="" %}
-        <div class="uxtl__permalink">
-          {% include "matters/partials/row_copy_link.html" with row_key=item.row_key %}
-        </div>
       </div>
     </details>
   </div>

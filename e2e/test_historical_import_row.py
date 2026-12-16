@@ -21,7 +21,6 @@ from playwright.sync_api import expect
 from app.core.management.commands.seed_e2e_data import (
     HISTORICAL_FILENAME,
     HISTORICAL_INLINE_FILENAME,
-    HISTORICAL_PAGE_TITLE,
     OPEN_TITLE,
 )
 from e2e.conftest import KAIK_ROW, MARTIN, sign_in
@@ -47,17 +46,9 @@ def test_each_file_reads_on_its_onenote_day_and_opens_onto_it(page, base_url, wi
     expect(dated).to_contain_text("10.06.2019")
     # A historical row is a native disclosure (`<details>`): its summary opens it.
     dated.locator("summary").first.click()
-    # The seeded page was created when the world was seeded, after its 2019 file:
-    # the row says the file reached OneNote before the page it is on now.
-    expect(
-        dated.get_by_text(
-            re.compile(
-                r"1 fail · OneNote: .*"
-                + re.escape(HISTORICAL_PAGE_TITLE)
-                + r" · lisatud enne praeguse lehe loomist"
-            )
-        )
-    ).to_be_visible()
+    # The «N fail · OneNote: …» source line left the row on 2026-12-16 (owner:
+    # no duplicate links on historical rows); the file itself is the link.
+    expect(dated.get_by_text(re.compile(r"1 fail · OneNote: "))).to_have_count(0)
     expect(
         dated.get_by_role("link", name=re.compile(re.escape(HISTORICAL_FILENAME))).first
     ).to_be_visible()
