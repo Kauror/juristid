@@ -855,7 +855,9 @@ REGISTER_OVERDUE_DATE: tuple[tuple[str, str], ...] = ((".dateline--overdue", "27
 REGISTER_OVERDUE_SELECTOR = tuple(selector for selector, _ in REGISTER_OVERDUE_DATE)
 
 #: The unlinked seeded letter's one archive occurrence (`ARCHIVE_LETTERS[1]`).
-ARCHIVE_OCCURRENCE_DATE: tuple[tuple[str, str], ...] = ((".tablewrap--evidence time", "01.09.2023"),)
+ARCHIVE_OCCURRENCE_DATE: tuple[tuple[str, str], ...] = (
+    (".tablewrap--evidence time", "01.09.2023"),
+)
 
 SCENARIO_NORMALISED_TEXT: dict[str, tuple[tuple[str, str], ...]] = {
     "teemad-1280": REGISTER_OVERDUE_DATE,
