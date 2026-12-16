@@ -60,7 +60,9 @@ def test_the_opened_note_lists_beside_files_with_their_open_link_and_no_tag():
     _html, root = render(note_item(a_note(beside_files=(a_file(7),))))
     row = the_row(root)
     assert row.one("summary").all(cls="uxtl__histtag") == []
+    # No group heading and no «Ava või laadi alla» (owner, 2026-12-16): the
+    # file's title opens it.
     words = row.words()
-    assert "Failid märkuse juures" in words
-    assert "Ava või laadi alla" in words
-    assert 'href="/dokumendid/7/ava/"' in _html
+    assert "Failid märkuse juures" not in words
+    assert "Ava või laadi alla" not in words
+    assert row.one("a", "uxtl__file").attrs["href"] == "/dokumendid/7/ava/"

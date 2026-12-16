@@ -71,7 +71,9 @@ def _what(item: Any) -> str:
 class PhaseActs:
     anchor: str
     count: int
-    dots: tuple[tuple[str, str], ...]
+    #: ``(date, what, row key)``: the key makes the dot a link to its own row
+    #: in `Tegevused` (``?kirje=<key>#kaik-<key>-rida``, owner 2026-12-16).
+    dots: tuple[tuple[str, str, str], ...]
 
 
 def acts_by_phase(timeline: EpisodeTimeline | None, pattern: Any) -> dict[str, PhaseActs]:
@@ -79,7 +81,7 @@ def acts_by_phase(timeline: EpisodeTimeline | None, pattern: Any) -> dict[str, P
     if timeline is None or pattern is None:
         return {}
     now = timezone.now()
-    gathered: dict[str, list[tuple[Any, str]]] = {}
+    gathered: dict[str, list[tuple[Any, str, str]]] = {}
     anchors: dict[str, str] = {}
     for group in timeline.groups:
         episode = group.episode
@@ -99,13 +101,13 @@ def acts_by_phase(timeline: EpisodeTimeline | None, pattern: Any) -> dict[str, P
             what = _what(item)
             if not what:
                 continue
-            gathered.setdefault(phase, []).append((item.occurred_at, what))
+            gathered.setdefault(phase, []).append((item.occurred_at, what, item.row_key))
     result: dict[str, PhaseActs] = {}
     for phase, acts in gathered.items():
         acts.sort(key=lambda pair: pair[0])
         dots = tuple(
-            (f"{timezone.localtime(when):%d.%m.%Y}" if when else "", what)
-            for when, what in acts[-MAX_DOTS:]
+            (f"{timezone.localtime(when):%d.%m.%Y}" if when else "", what, key)
+            for when, what, key in acts[-MAX_DOTS:]
         )
         result[phase] = PhaseActs(anchor=anchors[phase], count=len(acts), dots=dots)
     return result

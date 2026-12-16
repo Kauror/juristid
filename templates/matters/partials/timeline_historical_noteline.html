@@ -1,0 +1,29 @@
+{% comment %}
+The line of a historical OneNote note (`timeline_historical_note.html`): date,
+«Eesolev», the tags, the headline (and, open, the first paragraph in its
+place), then the OneNote icon that opens the copy view at this note's block.
+Shared by the disclosure's `<summary>` and the plain line of a note that has
+nothing more to show. A link inside a `<summary>` follows the link and does
+not toggle the row.
+{% endcomment %}
+{% if note.date_display and note.date_iso %}
+  <time class="uxtl__msdate" datetime="{{ note.date_iso }}">{{ note.date_display }}{% if note.precision == "MONTH" %}<span class="visually-hidden"> (kuu täpsusega)</span>{% elif note.precision == "YEAR" %}<span class="visually-hidden"> (aasta täpsusega)</span>{% endif %}</time>
+{% elif note.date_display %}
+  <span class="uxtl__msdate">{{ note.date_display }}</span>
+{% endif %}
+{% if item.milestone.ahead %}<span class="uxtl__msahead">Eesolev</span>{% endif %}
+{% if note.kind == "NEXT_ACTIONS" %}
+  <span class="uxtl__histtag uxtl__histtag--past">Ajalooline: Järgmised tegevused</span>
+{% endif %}
+{% with count=note.direct_files|length %}
+  {% if count == 1 %}
+    <span class="uxtl__histtag">Dokument</span>
+  {% elif count %}
+    <span class="uxtl__histtag">{{ count }} dokumenti</span>
+  {% endif %}
+{% endwith %}
+<span class="uxtl__mswhat uxtl__histpreview">{{ note.headline }}</span>
+{% if note.paragraphs and note.paragraphs.0 != note.headline %}
+  <span class="uxtl__histfirst">{{ note.paragraphs.0 }}</span>
+{% endif %}
+{% if note.source_url %}<a class="uxtl__icon uxtl__histonenote" href="{{ note.source_url }}" title="OneNote'i koopia">{% include "matters/partials/action_icon.html" with name="onenote" %}<span class="visually-hidden">OneNote'i koopia{% if note.page_title %}: {{ note.page_title }}{% endif %}</span></a>{% endif %}

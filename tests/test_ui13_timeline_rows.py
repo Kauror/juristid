@@ -5,7 +5,7 @@ stays, the text is decoded once and escaped once) and the template's rule:
 the full first paragraph takes the preview's place on the line, the rest
 follows once, a note that fits its preview is shown once, no generated
 «Kuupäev» or «Allikas OneNote: …» row and no capture or block reference, and
-«OneNote'i koopia» with its copy icon right after it. The database half reads
+since 2026-12-16 one OneNote icon at the line's end for the copy view. The database half reads
 the synthetic world (`tests/test_ui12_world.py`): the shared-page indicator,
 and every row's anchor landing on an element of the source page.
 
@@ -97,19 +97,24 @@ def test_the_first_paragraph_replaces_the_preview_and_the_rest_follows_once():
     assert NOTE_FIRST not in panel.words()
 
 
-def test_a_note_that_fits_its_preview_is_shown_once():
+def test_a_note_that_fits_its_preview_is_a_plain_line():
+    """Nothing more to show, so no disclosure (owner, 2026-12-16)."""
     row = _row_of(a_note(headline=SHORT_NOTE, paragraphs=(SHORT_NOTE,)))
-    assert "uxtl__hist--inplace" not in row.one("details").classes()
+    assert row.all("details") == []
+    line = row.one("p", "uxtl__histline")
+    assert "uxtl__histline--plain" in line.classes()
+    assert line.attrs["id"] == f"kaik-{row.attrs['data-kaik-rida']}-rida"
     assert row.all(cls="uxtl__histfirst") == []
     assert row.all(cls="uxtl__histtext") == []
+    assert row.all(cls="uxtl__chevron") == []
     assert row.words().count(SHORT_NOTE) == 1
-    # Still its source access and its permalink.
-    assert [a.words() for a in row.all("a", "uxtl__link")] == ["OneNote'i koopia"]
+    # Still its source, as the one icon on the line.
+    assert line.one("a", "uxtl__histonenote").attrs["title"] == "OneNote'i koopia"
 
 
 def test_a_note_with_no_text_keeps_its_files_headline():
     row = _row_of(a_note(headline="EELNÕU.pdf ja 1 muu fail", paragraphs=()))
-    assert "uxtl__hist--inplace" not in row.one("details").classes()
+    assert row.all(cls="uxtl__hist--inplace") == []
     assert row.one(cls="uxtl__histpreview").words() == "EELNÕU.pdf ja 1 muu fail"
 
 
@@ -125,34 +130,25 @@ def test_no_technical_string_reaches_the_normal_flow():
     assert "Näidissektsioon" not in words  # the generated «OneNote: section → page» row
 
 
-def test_the_copy_icon_follows_its_link_copies_it_and_names_it():
+def test_the_onenote_icon_ends_the_line_and_names_its_page():
+    """One way to the source, on the line (owner, 2026-12-16)."""
     row = _row_of(a_note(anchor="plokk-7", page_title="Näidisseaduse muutmine 2026"))
-    (pair,) = row.all(cls="uxtl__histcopy")
-    elements = [child for child in pair.children if isinstance(child, Node)]
-    assert [element.tag for element in elements] == ["a", "button"]
-    link, button = elements
-    assert link.words() == "OneNote'i koopia"
-    assert link.attrs["href"].endswith("/#plokk-7")
-    assert button.attrs["data-copy-href"] == link.attrs["href"]
-    assert button.attrs["aria-label"] == (
-        "Kopeeri OneNote'i koopia link: Näidisseaduse muutmine 2026"
-    )
-    # The entry's own permalink is still there, and is a different address.
-    (permalink,) = row.all(cls="uxtl__permalink")
-    entry = permalink.one("button")
-    assert "?kirje=" in entry.attrs["data-copy-href"]
-    assert entry.attrs["data-copy-href"] != button.attrs["data-copy-href"]
+    summary = row.one("summary")
+    icon = summary.one("a", "uxtl__histonenote")
+    assert icon.attrs["href"].endswith("/#plokk-7")
+    assert icon.attrs["title"] == "OneNote'i koopia"
+    assert icon.words() == "OneNote'i koopia: Näidisseaduse muutmine 2026"
+    # Nothing else in the row copies or links the source or the row.
+    assert row.all("button") == []
+    assert row.all(cls="uxtl__permalink") == []
+    assert row.all(cls="uxtl__histcopy") == []
+    assert row.all(cls="uxtl__histshared") == []
 
 
-def test_without_a_stable_anchor_the_copy_is_the_page_itself():
+def test_without_a_stable_anchor_the_icon_opens_the_page_itself():
     row = _row_of(a_note(anchor=""))
-    link = row.one(cls="uxtl__histcopy").one("a")
-    assert "#" not in link.attrs["href"]
-
-
-def test_a_shared_page_note_says_so_compactly_and_only_then():
-    assert _row_of(a_note(shared_page=True)).one(cls="uxtl__histshared").words() == "ühine leht"
-    assert _row_of(a_note(shared_page=False)).all(cls="uxtl__histshared") == []
+    icon = row.one("a", "uxtl__histonenote")
+    assert "#" not in icon.attrs["href"]
 
 
 # -- against the synthetic world --------------------------------------------------------
@@ -207,7 +203,7 @@ def test_the_teema_page_reads_each_note_once_with_no_technical_reference(world, 
     client.force_login(specialist)
     html = client.get(reverse("matters:matter_detail", kwargs={"pk": second.pk})).content.decode()
     chronology = html.split('id="ajalugu-loend"', 1)[1]
-    assert "OneNote'i koopia" in chronology
+    assert 'class="uxtl__icon uxtl__histonenote"' in chronology
     assert "Ava OneNote'i leht Juristides" not in chronology
     assert not re.search(r"synthetic-capture · plok", chronology)
     # A short note that is its own preview: once.

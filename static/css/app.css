@@ -7820,6 +7820,26 @@ button.accordion__action:focus-visible {
    secondary metadata about the row above it rather than a second heading. It
    renders only when the title and the filename differ, so a file uploaded
    without a title of its own still shows one line (QA-05). */
+/* The ⓘ after a document's title on Dokumendid: its document page (the title
+   opens the file, owner 2026-12-16). */
+.doctable__info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: -4px 0;
+  vertical-align: middle;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+}
+
+.doctable__info:hover,
+.doctable__info:focus-visible {
+  color: var(--text-primary);
+  background: var(--surface-hover);
+}
+
 .doctable__filename {
   display: block;
   margin-top: var(--spacing-1);
@@ -12863,7 +12883,7 @@ section:has(.pw-more[open]) tbody.uxextra {
   border: 1.5px solid var(--accent-link);
   background: var(--surface-base);
   box-sizing: border-box;
-  cursor: help;
+  cursor: pointer;
 }
 
 #teema-vaade-wrap .tl-step__act:hover,
@@ -17388,7 +17408,8 @@ a.jcal__daynum {
 /* The closed-state rule of the accordion hides every child of a closed row's
  * body except the line; here the `<details>` *is* the line, and it hides its
  * own panel. Same specificity, later in the file, so it wins. */
-#teema-vaade-wrap .uxtl__item--historical:not(.uxtl__item--open) .uxtl__body > .uxtl__hist {
+#teema-vaade-wrap .uxtl__item--historical:not(.uxtl__item--open) .uxtl__body > .uxtl__hist,
+#teema-vaade-wrap .uxtl__item--historical:not(.uxtl__item--open) .uxtl__body > .uxtl__histline--plain {
   display: block;
 }
 
@@ -17423,6 +17444,14 @@ a.jcal__daynum {
 
 #teema-vaade-wrap .uxtl__histline::-webkit-details-marker {
   display: none;
+}
+
+/* A note with nothing more to show (owner, 2026-12-16): the same line, as text
+   rather than a disclosure — no pointer, no chevron, no hover. */
+#teema-vaade-wrap .uxtl__histline--plain {
+  display: flex;
+  margin: 0;
+  cursor: default;
 }
 
 #teema-vaade-wrap .uxtl__histline > .uxtl__mswhat {
@@ -17542,9 +17571,10 @@ a.jcal__daynum {
   color: var(--text-secondary);
 }
 
-#teema-vaade-wrap .uxtl__histopen {
-  margin-right: 0;
-  font-size: inherit;
+/* The ⓘ after a file's title: its document page (the title opens the file). */
+#teema-vaade-wrap .uxtl__histinfo {
+  margin: -6px 0;
+  vertical-align: middle;
 }
 
 #teema-vaade-wrap .uxtl__histcomment {
