@@ -18,7 +18,7 @@ changes = [
   "Teema lehe vasakus ülanurgas pealkirja kohal ei ole enam üleliigset «Teemad» linki; teemade loendisse viib ülemine menüü.",
   "Statistika «Küsi»: vastus on loetavam. Joonised on lehe enda värvides ja arvud on tulpade juures näha, aastad on kirjas aastatena, protsendid ühe komakohaga, jah/ei sõnadena ja määramata valdkond on «Määramata». Tehnilisi üksikasju (päringud, ajad, mudel) vastuses enam ei näidata. Iga tabeli ja kogu vastuse saab alla laadida Exceli failina.",
   "AI abiline «Mida koda ütles» kirjutab saadetud koja arvamuse kokkuvõtte ise, kui see on tühi; kinnitada ei ole vaja. Kokkuvõtte järel on «(kokkuvõtte koostas AI)», kuni keegi seda muudab. Sinu kirjutatud kokkuvõtet AI ei muuda. ChatGPT näeb AI kokkuvõtte juures ka arvamuse faili.",
-  "Statistika «Küsi»: joonis ja selle tabel on laial ekraanil kõrvuti, aastate joonis on madalam ja vastuse tekst suurem; varasemad vestlused on loetelus kuupäevaga.",
+  "Statistika «Küsi»: joonis ja selle tabel on laial ekraanil kõrvuti, aastate joonis on madalam ja vastuse tekst suurem.",
 ]
 
 # r134 (15.12.2026): #904 AI abilised igal ööl (KO «Lets build the nightly»; ADR 0255 muudatus), #907 «Küsi andmetelt» (ADR 0260), #908 Teavitused kiiremaks.
