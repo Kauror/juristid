@@ -1,0 +1,24 @@
+{% comment %}
+The ⓘ after a statistics card's title: the reviewed definition, in a popover.
+
+It replaces the «Kuidas arvutatakse?» disclosure at the foot of every card
+(owner, 2026-12-16: «remove all of those … add an info icon»). The content is
+the same `_definition.html`, which already states the coverage, plus the
+metric's own notes, which used to print under the figure on the card.
+
+A popover (`data-uxpopover`): one open at a time, Escape and a click outside
+close it, and `data-uxfloat="fit"` keeps it inside the window. In the DOM
+whether open or not, so print, search and a screen reader still reach it.
+
+`definition` is required; `result` is optional (a listing page has the
+definition and no computed result).
+{% endcomment %}
+<details class="statinfo" data-uxpopover>
+  <summary class="statinfo__trigger" title="Kuidas arvutatakse?">{% include "matters/partials/action_icon.html" with name="info" %}<span class="visually-hidden">Kuidas arvutatakse: {{ definition.label_et }}</span></summary>
+  <div class="statinfo__body" data-uxfloat="fit">
+    {% for note in result.notes %}
+      <p class="statinfo__note">{{ note }}</p>
+    {% endfor %}
+    {% include "reporting/_definition.html" with definition=definition result=result %}
+  </div>
+</details>

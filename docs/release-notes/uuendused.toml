@@ -7,6 +7,16 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
+# UI-puhastus (16.12.2026, KO «remove all the Kuidas arvutatakse … info icon» + «bold text link», mustand kinnitatud 13:43): PR C — Statistika.
+# Kuupäev = paigalduse päev; paranda, kui paigaldus jääb hilisemaks. Kui sama päeva kirje on juba olemas, lisa read sinna.
+[[day]]
+date = 2026-12-17
+basis = "deployment"
+changes = [
+  "Statistika: kaartide all ei ole enam «Kuidas arvutatakse?» volti. Kaardi pealkirja järel on ⓘ, mis avab sama selgituse väikeses aknas; seal on ka andmete katvus ja kaardi märkused. Seisu lehel on «Mida need arvud tähendavad» nüüd ⓘ «Praegu» järel.",
+  "Statistika: «Laadi CSV» ja loendi lingid ei ole enam eraldi ribal lehe ülaosas. Teemad, Tegevus ja teised vahekaardid näitavad neid aastate rea paremas otsas paksus kirjas lingina; Seisu lehel on «Laadi CSV» parema veeru all.",
+]
+
 # r137 (16.12.2026, KO «let's make a new tab … AI … Let's remove that text»): teema vahekaart «AI» (ADR 0255 muudatus), «Teemad» teekonnarida teema lehelt ära.
 # r138 (16.12.2026, KO «The design really needs help … Excel export»): «Küsi» kaart ja Exceli eksport (ADR 0260 muudatus).
 # r139 (16.12.2026, KO «pre-filled for the summary on the opinion side … no accept or not accept»): «Mida koda ütles» täidab arvamuse kokkuvõtte (ADR 0255, 0095 muudatus).

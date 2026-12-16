@@ -20,25 +20,16 @@ item rather than another tab on the dashboard (Stage-2E brief 6).
   {% if in_haldus %}<div class="haldus__layout">{% haldus_sidebar %}<div class="haldus__main">{% endif %}
   {# The tab strip is the header band, directly under the main bar (owner, 2026-12-07); inside Haldus it stays under the page head. #}
   {% if not in_haldus %}{% include "reporting/_tabs.html" with band=1 %}{% endif %}
+  {% if in_haldus %}
   <div class="pagehead">
-    {% if in_haldus %}
     <h1 class="pagehead__title">Statistika</h1>
     <span class="pagehead__context">
       {% if reporting.period.is_all %}Kõik aastad{% else %}{{ reporting.period.label }}{% endif %}
     </span>
-    {% else %}
-    <h1 class="visually-hidden">Statistika · {% if reporting.period.is_all %}Kõik aastad{% else %}{{ reporting.period.label }}{% endif %}</h1>
-    {% endif %}
-    {% comment %}
-      Definitsioonid moved onto the tab strip with the other four destinations,
-      so what is left here is the page's own action — the export, where there is
-      one (02-EKRAANID §E).
-    {% endcomment %}
-    <div class="pagehead__actions statspage__actions">
-      {% block page_actions %}{% endblock %}
-    </div>
   </div>
-
+  {% else %}
+  <h1 class="visually-hidden">Statistika · {% if reporting.period.is_all %}Kõik aastad{% else %}{{ reporting.period.label }}{% endif %}</h1>
+  {% endif %}
   {% if in_haldus %}{% include "reporting/_tabs.html" %}{% endif %}
 
   <div class="filters">
@@ -59,6 +50,13 @@ item rather than another tab on the dashboard (Stage-2E brief 6).
       scanning for a year finds it faster than they can open a dropdown
       (Stage-2E.1 brief 9).
     {% endcomment %}
+    {% comment %}
+      The page's own actions («Laadi CSV», a list link) sit at the right end of
+      the year row as bold text links, not in a strip of their own above the
+      tabs' content (owner, 2026-12-16). Seis has none here: its CSV is at the
+      foot of its right-hand column.
+    {% endcomment %}
+    <div class="statspage__yearrow">
     {% if available_years %}
       <nav class="yearpicker" aria-label="Aasta">
         <span class="yearpicker__label" id="aasta-label">Aasta</span>
@@ -73,6 +71,10 @@ item rather than another tab on the dashboard (Stage-2E brief 6).
         </ul>
       </nav>
     {% endif %}
+      <div class="statspage__actions">
+        {% block page_actions %}{% endblock %}
+      </div>
+    </div>
 
     <div class="filterbar">
       {% for chip in chips %}

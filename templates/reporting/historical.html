@@ -1,5 +1,4 @@
 {% extends "reporting/base.html" %}
-{% load disclosures %}
 {% block title %}Ajalooline materjal · Statistika · {{ application_name }}{% endblock %}
 
 {% comment %}
@@ -18,10 +17,10 @@ modern taxonomy is a separate reviewed decision and lives on the Teemad tab
 {% endcomment %}
 
 {% block page_actions %}
-  <a class="button button--quiet" href="{% url 'reporting:materials' %}?{{ filter_query }}">
+  <a class="statspage__link" href="{% url 'reporting:materials' %}?{{ filter_query }}">
     Materjalide loend
   </a>
-  <a class="button button--quiet" href="{{ export_url }}">Laadi CSV</a>
+  <a class="statspage__link" href="{{ export_url }}">Laadi CSV</a>
 {% endblock %}
 
 {% block statistics %}
@@ -66,9 +65,12 @@ modern taxonomy is a separate reviewed decision and lives on the Teemad tab
       {% for result in distributions %}
         <section class="chart" aria-labelledby="dist-{{ result.key }}-heading">
           <div class="chart__head">
-            <h3 class="chart__title" id="dist-{{ result.key }}-heading">
-              {{ result.definition.label_et }}
-            </h3>
+            <div class="statinfo__row">
+              <h3 class="chart__title" id="dist-{{ result.key }}-heading">
+                {{ result.definition.label_et }}
+              </h3>
+              {% include "reporting/_info.html" with result=result definition=result.definition %}
+            </div>
             <span class="muted">N = {{ result.distribution.n }}</span>
           </div>
           {% if result.distribution and not result.distribution.is_empty %}
@@ -101,12 +103,6 @@ modern taxonomy is a separate reviewed decision and lives on the Teemad tab
           {% else %}
             <p class="empty">Kirjeid ei ole.</p>
           {% endif %}
-          <details class="definition" {% disclosure "reporting.definition" %}>
-            <summary class="definition__summary">Kuidas arvutatakse?</summary>
-            <div class="definition__body">
-              {% include "reporting/_definition.html" with definition=result.definition result=result %}
-            </div>
-          </details>
         </section>
       {% endfor %}
     </div>

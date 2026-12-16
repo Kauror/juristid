@@ -272,23 +272,26 @@ def test_a_csv_export_respects_the_filter_that_was_on_screen(page, base_url):
 
 
 def test_a_definition_is_available_beside_every_number(page, base_url, screenshots):
-    """ "Kuidas arvutatakse?" opens the reviewed definition in place.
+    """The ⓘ after a card's title opens the reviewed definition in a popover.
 
-    On `Teemad` rather than on the overview: the v2 design replaced the
-    overview's metric cards with tables and moved the definitions to their own
-    tab, so the card this is about lives on the sub-tabs the redesign did not
-    touch (02-EKRAANID §E).
+    It replaced the «Kuidas arvutatakse?» fold under every card (owner,
+    2026-12-16). On `Teemad` rather than on the overview, whose cards are
+    tables.
     """
     sign_in(page, base_url, MARTIN)
     open_statistics(page, base_url, "teemad/")
 
-    disclosure = page.locator("details.definition").first
-    # A remembered block (docs/adr/0194): asked for open, not toggled.
-    expect(disclosure.locator(":scope > summary")).to_contain_text("Kuidas arvutatakse?")
-    open_disclosure(disclosure)
-    expect(disclosure).to_contain_text("Mida loetakse")
-    expect(disclosure).to_contain_text("Mis kuupäeva järgi")
+    info = page.locator("details.statinfo").first
+    trigger = info.locator(":scope > summary")
+    expect(trigger).to_have_attribute("title", "Kuidas arvutatakse?")
+    trigger.click()
+    panel = info.locator(".statinfo__body")
+    expect(panel).to_be_visible()
+    expect(panel).to_contain_text("Mida loetakse")
+    expect(panel).to_contain_text("Mis kuupäeva järgi")
     screenshots(page, "statistika-definitsioon")
+    page.keyboard.press("Escape")
+    expect(panel).to_be_hidden()
 
 
 def test_a_bar_is_as_long_as_its_number(page, base_url):
