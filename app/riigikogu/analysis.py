@@ -183,12 +183,14 @@ def shown(queryset: QuerySet[Analysis]) -> QuerySet[Analysis]:
 SCHEMAS: dict[str, dict[str, Any]] = {
     AnalysisType.POSITIONS: {
         "type": "object",
+        "additionalProperties": False,
         "required": ["issues"],
         "properties": {
             "issues": {
                 "type": "array",
                 "items": {
                     "type": "object",
+                    "additionalProperties": False,
                     "required": ["issue", "positions"],
                     "properties": {
                         "issue": {"type": "string"},
@@ -197,6 +199,7 @@ SCHEMAS: dict[str, dict[str, Any]] = {
                             "type": "array",
                             "items": {
                                 "type": "object",
+                                "additionalProperties": False,
                                 "required": [
                                     "organisation",
                                     "stance",
@@ -221,12 +224,14 @@ SCHEMAS: dict[str, dict[str, Any]] = {
     },
     AnalysisType.VERSION_CHANGES: {
         "type": "object",
+        "additionalProperties": False,
         "required": ["changes"],
         "properties": {
             "changes": {
                 "type": "array",
                 "items": {
                     "type": "object",
+                    "additionalProperties": False,
                     "required": ["provision", "explanation"],
                     "properties": {
                         "provision": {"type": "string"},
@@ -240,12 +245,14 @@ SCHEMAS: dict[str, dict[str, Any]] = {
     },
     AnalysisType.PROPOSAL_OUTCOMES: {
         "type": "object",
+        "additionalProperties": False,
         "required": ["proposals"],
         "properties": {
             "proposals": {
                 "type": "array",
                 "items": {
                     "type": "object",
+                    "additionalProperties": False,
                     "required": ["proposal", "outcome", "quote", "document"],
                     "properties": {
                         "proposal": {"type": "string"},

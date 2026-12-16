@@ -177,6 +177,15 @@ def build_table(spec: dict[str, Any], steps: list[dict[str, Any]]) -> tuple[Tabl
 #: A number as people write it in Estonian or English: 1 234, 1234, 12,5, 12.5, 81%.
 _NUMBER = re.compile(r"(?<![\w.,])\d{1,3}(?:[  ]\d{3})+(?:[.,]\d+)?|(?<![\w])\d+(?:[.,]\d+)?")
 _DIGITS = re.compile(r"\d+(?:[.,]\d+)?")
+#: A count written so that no tool result can vouch for it: hedged («umbes 30») or in
+#: words («kolmekümnel»). The data's counts are exact, so these are flagged like an
+#: unknown number (owner, 16.12.2026).
+_APPROXIMATE = re.compile(
+    r"(?<!\w)(?:umbes|ligikaudu|ligi|enam-vähem|paarkümmend|kümmekond|approximately|roughly"
+    r"|(?:kahe|kaks|kolme|kolm|nelja|neli|viie|viis|kuue|kuus|seitsme|seitse|kaheksa|üheksa)"
+    r"küm(?:mend|ne)\w*)(?!\w)",
+    re.IGNORECASE,
+)
 
 
 def _decimal(text: str) -> Decimal | None:
@@ -271,4 +280,7 @@ def unverified_numbers(
         written = match.strip()
         if written not in missing:
             missing.append(written)
+    for found in _APPROXIMATE.finditer(text):
+        if found.group(0) not in missing:
+            missing.append(found.group(0))
     return missing

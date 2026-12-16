@@ -40,3 +40,11 @@ says `read_limit_reached` so a model does not take the end of the list for the e
 
 Tool count 18 read → 19. The first eight tools' `tools/list` digest does not move. The release kit's read-count
 gates go from 18 to 19 when this ships.
+
+## Amendment 2026-12-16: `matters_total`
+
+The answer also says how many different Teemad the filtered activities are on, over every page
+(`matters_total`, next to `total`). The owner asked «Küsi» which Teemad were active in two weeks
+and got «umbes kolmekümnel teemal»: the tool gave 39 activities on two pages and no count of
+Teemad, so the model tallied rows and hedged. The data held 28. A count a client needs is the
+tool's to give.
