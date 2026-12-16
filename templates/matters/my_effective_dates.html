@@ -29,7 +29,7 @@ it confirms the act came into force.
             <span class="mydates__rel">{{ row.relative }}</span>
             <a class="mydates__nextmatter" href="{{ row.matter_url }}">{{ row.matter.title }}</a>
             <span class="mydates__what">{{ row.what }}</span>
-            <span class="mydates__badge mydates__badge--{{ row.certainty }}">{{ row.certainty_label }}</span>
+            {% if not row.is_dated %}<span class="mydates__badge mydates__badge--{{ row.certainty }}">{{ row.certainty_label }}</span>{% endif %}
           </li>
         {% endfor %}
       </ul>
@@ -102,7 +102,6 @@ it confirms the act came into force.
           <thead>
             <tr>
               <th scope="col">Jõustumise aeg</th>
-              <th scope="col">Olek</th>
               <th scope="col">Teema</th>
               <th scope="col">Selgitus</th>
               <th scope="col"><span class="visually-hidden">Muuda</span></th>
@@ -111,13 +110,19 @@ it confirms the act came into force.
           <tbody>
             {% for row in page.rows %}
               <tr class="{% if row.is_past %}is-past{% endif %}">
+                {% comment %}
+                  One cell says when (owner, 2026-12-16): a known date is the
+                  date and nothing else; an undated row is its state, as the
+                  badge — «Jõustub üldises korras» or «Kuupäev täpsustamisel».
+                {% endcomment %}
                 <td class="mydates__when" data-label="Jõustumise aeg">
-                  {% if row.relative %}<span class="mydates__rel">{{ row.relative }}</span>{% endif %}
-                  {% if row.is_dated %}<span class="mydates__date">{{ row.display_date }}</span>{% else %}<span class="mydates__date mydates__date--none">kuupäev puudub</span>{% endif %}
-                </td>
-                <td data-label="Olek">
-                  <span class="mydates__badge mydates__badge--{{ row.certainty }}">{{ row.certainty_label }}</span>
-                  {% if row.is_past %}<span class="mydates__passed">kirjas olev kuupäev on möödunud</span>{% endif %}
+                  {% if row.is_dated %}
+                    {% if row.relative %}<span class="mydates__rel">{{ row.relative }}</span>{% endif %}
+                    <span class="mydates__date">{{ row.display_date }}</span>
+                    {% if row.is_past %}<span class="mydates__passed">kirjas olev kuupäev on möödunud</span>{% endif %}
+                  {% else %}
+                    <span class="mydates__badge mydates__badge--{{ row.certainty }}">{{ row.certainty_label }}</span>
+                  {% endif %}
                 </td>
                 <td data-label="Teema">
                   <a href="{{ row.matter_url }}">{{ row.matter.title }}</a>{% if row.matter.display_reference %} <span class="mydates__ref">{{ row.matter.display_reference }}</span>{% endif %}{% if not row.matter.is_open %} <span class="mydates__closed">suletud</span>{% endif %}
@@ -127,9 +132,7 @@ it confirms the act came into force.
                   {% if row.record.source_url %}<a class="mydates__source" href="{{ row.record.source_url }}" rel="noopener noreferrer" target="_blank">akt</a>{% endif %}
                 </td>
                 <td class="mydates__actions">
-                  {% if row.source_owned %}
-                    <span class="mydates__owned">muudetakse Lovable'is</span>
-                  {% elif can_write_business_content %}
+                  {% if not row.source_owned and can_write_business_content %}
                     <a class="button button--tiny button--quiet" href="{{ row.edit_url }}" aria-label="Muuda: {{ row.matter.title }}">Muuda</a>
                   {% endif %}
                 </td>
@@ -149,13 +152,12 @@ it confirms the act came into force.
     {% endcomment %}
     <section class="mydates__tablesection" id="eeldatavad" aria-labelledby="mydates-estimates">
       <h2 class="mydates__tabletitle" id="mydates-estimates">Eeldatavad jõustumised</h2>
-      <p class="mydates__estimatenote">Need ei ole jõustumise kirjed: meeldetuletust ei tule ja hiljaks need ei jää.</p>
       <ul class="mydates__estimates">
         {% for row in page.estimates %}
           <li class="{% if row.is_past %}is-past{% endif %}">
             <span class="mydates__date">{{ row.display_date }}</span>
-            <span class="mydates__badge">{{ row.meaning }}</span>
-            <a href="{{ row.matter_url }}">{{ row.matter.title }}</a>{% if row.matter.display_reference %} <span class="mydates__ref">{{ row.matter.display_reference }}</span>{% endif %}{% if row.what %} · {{ row.what }}{% endif %}
+            {% if row.shown_meaning %}<span class="mydates__badge">{{ row.shown_meaning }}</span>{% endif %}
+            <a href="{{ row.matter_url }}">{{ row.matter.title }}</a>{% if row.matter.display_reference %} <span class="mydates__ref">{{ row.matter.display_reference }}</span>{% endif %}{% if row.shown_what %} · {{ row.shown_what }}{% endif %}
           </li>
         {% endfor %}
       </ul>

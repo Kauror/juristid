@@ -7,6 +7,18 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
+# UI-puhastus (16.12.2026, KO «make me a plan of how we're going to solve those» + mustandid kinnitatud 13:43): PR D — Minu jõustumised, kalendrid, Arhiivikirjad.
+# Kuupäev = paigalduse päev; paranda, kui paigaldus jääb hilisemaks.
+[[day]]
+date = 2026-12-17
+basis = "deployment"
+changes = [
+  "Minu jõustumised: rohelist «Teadaolev kuupäev» märki enam ei ole. Kui kuupäev on teada, on näha ainult kuupäev; kui ei ole, on kuupäeva kohal «Jõustub üldises korras» või «Kuupäev täpsustamisel». Tabelis ei ole eraldi «Olek» veergu ega Lovable'i märget.",
+  "Minu jõustumised: «Eeldatavad jõustumised» all ei korrata ridadel enam sõnu «Eeldatav jõustumine» ja selgitusrida on ära.",
+  "Minu jõustumiste, Minu tähtaegade, Minu asjade ja Osakonna kalendris on päevadel jooned ümber, nii et kuu loeb nagu tavaline kalender.",
+  "Arvamused → Arhiivikirjad: loendis ei ole enam «Seisund» veergu; seotud ja sidumata kirjad on vahekaartidel.",
+]
+
 # r137 (16.12.2026, KO «let's make a new tab … AI … Let's remove that text»): teema vahekaart «AI» (ADR 0255 muudatus), «Teemad» teekonnarida teema lehelt ära.
 # r138 (16.12.2026, KO «The design really needs help … Excel export»): «Küsi» kaart ja Exceli eksport (ADR 0260 muudatus).
 # r139 (16.12.2026, KO «pre-filled for the summary on the opinion side … no accept or not accept»): «Mida koda ütles» täidab arvamuse kokkuvõtte (ADR 0255, 0095 muudatus).

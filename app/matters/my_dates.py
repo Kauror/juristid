@@ -847,6 +847,27 @@ class EstimateRow:
     is_past: bool
     matter_url: str
 
+    @property
+    def shown_meaning(self) -> str:
+        """The row's badge, unless it only repeats the section's own heading.
+
+        Under «Eeldatavad jõustumised» a plain «Eeldatav jõustumine» says
+        nothing new (owner, 2026-12-16); «Eelnõus kavandatud jõustumine» and
+        the Menetluse kulg estimate still tell where the date comes from.
+        """
+        return "" if self.meaning == ESTIMATE_HEADING_MEANING else self.meaning
+
+    @property
+    def shown_what(self) -> str:
+        """The record's own title, unless it is the same words as its kind."""
+        if not self.what or self.what in {self.meaning, ESTIMATE_HEADING_MEANING}:
+            return ""
+        return self.what
+
+
+#: The kind the «Eeldatavad jõustumised» heading already names.
+ESTIMATE_HEADING_MEANING = "Eeldatav jõustumine"
+
 
 def estimate_rows(user: Any, today: date) -> list[EstimateRow]:
     """Expected commencements on Teemad the person owns, dated, oldest first."""
