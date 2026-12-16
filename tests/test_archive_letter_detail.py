@@ -148,3 +148,48 @@ def test_the_reference_field_has_no_value_like_placeholder(client, reader):
     page = _detail(client, reader, _postipoiss_letter(sha="e" * 64))
 
     assert 'placeholder="2025_44"' not in page
+
+
+# -- the layout (UI cleanup item 14, KO 16.12.2026) ---------------------------
+
+
+def test_the_facts_are_in_a_rail_after_the_main_column(client, reader):
+    """The Teema page's shape: content and topics first, the letter's facts in
+    a rail that comes last in the DOM, so a narrow screen keeps the order."""
+    page = _detail(client, reader, _postipoiss_letter(sha="e" * 64))
+
+    main = page.index('class="archletter__main"')
+    rail = page.index('class="archletter__rail"')
+    assert main < rail
+    facts = page[rail:]
+    for fact in ("Saaja", "Postipoisi kiri", "Postipoisi sidumine", "Fail", "V2021-0162"):
+        assert fact in facts
+    assert ">Ava kiri</a>" in facts
+    assert 'aria-label="Laadi alla"' in facts
+
+
+def test_the_facts_leave_out_the_hash_and_the_repeated_date(client, reader):
+    page = _detail(client, reader, _postipoiss_letter(sha="e" * 64))
+
+    assert "SHA-256" not in page
+    assert "e" * 16 not in page
+    rail = page[page.index('class="archletter__rail"') :]
+    assert "<dt>Kuupäev</dt>" not in rail
+    assert ">Laadi alla</a>" not in page
+
+
+def test_the_text_has_no_provenance_line(client, reader):
+    page = _detail(client, reader, _postipoiss_letter(sha="e" * 64))
+
+    assert "Tekst Postipoisist" not in page
+    assert "Tekst arhiivi tekstituvastusest" not in page
+
+
+def test_main_column_order_is_text_then_linked_then_suggested(client, reader):
+    teema = factories.MatterFactory(title="Käibemaksu ettepanekute teema")
+    page = _detail(client, reader, _postipoiss_letter(sha="e" * 64, suggested=teema))
+
+    sisu = page.index('id="kirja-sisu"')
+    seotud = page.index('id="seotud-teemad"')
+    soovitatud = page.index('id="soovitatud-teemad"')
+    assert sisu < seotud < soovitatud < page.index('class="archletter__rail"')

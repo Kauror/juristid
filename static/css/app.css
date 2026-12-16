@@ -19406,14 +19406,172 @@ a.statpanel__note {
 }
 
 
-/* One archive letter's text (Arhiivikirjad → kiri). The excerpt is what a
-   lawyer reads to decide whether to open the file; the full text sits behind a
-   disclosure so a ten-page letter does not push the Teema section off screen. */
+/* One archive letter (Arhiivikirjad → kiri), in the Teema page's shape
+   (UI cleanup item 14, KO 16.12.2026): the text and its topics in the main
+   column, the letter's facts in a 300px rail. Sections are separated by
+   space, not boxes; every row has its own inner padding. Below 1100px the rail
+   drops under the main column, as on Teema. */
+.archletter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: var(--spacing-8);
+  align-items: start;
+}
+
+.archletter__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-7);
+  min-width: 0;
+}
+
+.archletter__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  min-width: 0;
+}
+
+.archletter__label {
+  margin: 0;
+  padding: 0;
+}
+
+.archletter__empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--typography-size-meta);
+}
+
+.archletter__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.archletter__row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--spacing-1) var(--spacing-3);
+  padding: var(--spacing-25) var(--spacing-1);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.archletter__topic {
+  min-width: 0;
+}
+
+.archletter__meta {
+  font-size: var(--typography-size-meta);
+  color: var(--text-muted);
+}
+
+.archletter__action {
+  display: inline;
+  margin-left: auto;
+}
+
+.archletter__seo {
+  min-width: 3.25rem;
+}
+
+/* The link form on one row: a narrow reference, a wide note, the button. */
+.archletter__linkform {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-2);
+}
+
+.archletter__field {
+  display: block;
+  margin: 0;
+}
+
+.archletter__field--ref {
+  flex: 0 0 9rem;
+}
+
+.archletter__field--note {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.archletter__linkform .button {
+  flex: none;
+  align-self: stretch;
+}
+
+.archletter__rail {
+  min-width: 0;
+}
+
+.archletter__facts {
+  gap: var(--spacing-3);
+  padding: var(--spacing-4) var(--spacing-45);
+}
+
+.archletter__dl {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-25);
+}
+
+.archletter__fact dt {
+  font-size: var(--typography-size-meta);
+  color: var(--text-muted);
+}
+
+.archletter__fact dd {
+  margin: 2px 0 0;
+  font-size: var(--typography-size-meta);
+  color: var(--text-body);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.archletter__sub {
+  display: block;
+  margin-top: 2px;
+}
+
+.archletter__open {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.archletter__download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-control);
+  color: var(--text-secondary);
+}
+
+.archletter__download:hover,
+.archletter__download:focus-visible {
+  color: var(--accent-link);
+  border-color: var(--accent-link);
+}
+
+/* The excerpt: four lines in a readable measure, then «Näita kogu teksti». */
 .archiveletter__excerpt {
-  margin: var(--spacing-2) 0;
+  margin: 0;
   color: var(--text-primary);
-  line-height: 1.5;
-  max-width: 90ch;
+  line-height: 1.55;
+  max-width: 80ch;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  overflow: hidden;
 }
 
 .archiveletter__full > summary {
@@ -19424,11 +19582,29 @@ a.statpanel__note {
 
 .archiveletter__text {
   margin-top: var(--spacing-2);
-  max-width: 90ch;
+  max-width: 80ch;
   max-height: 60vh;
   overflow-y: auto;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--text-primary);
+}
+
+@media (max-width: 1100px) {
+  .archletter {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--spacing-6);
+  }
+}
+
+@media (max-width: 640px) {
+  .archletter__linkform {
+    flex-wrap: wrap;
+  }
+
+  .archletter__field--ref,
+  .archletter__field--note {
+    flex: 1 1 100%;
+  }
 }
 
 /* Search filters (templates/search/results.html, QoL 2026-12-14): the kind
