@@ -160,3 +160,18 @@ def test_it_runs_on_tuesday_and_thursday_nights_and_only_when_switched_on():
         assert not agenda_auto.enabled()
     with override_settings(REGISTER_SWEEP_AI=True, REGISTER_AGENDA_AUTO_ADD=True):
         assert agenda_auto.enabled()
+
+
+@override_settings(
+    REGISTER_SWEEP_AI=True, REGISTER_AGENDA_AUTO_ADD=True, AI_HELPERS_NIGHT_REQUESTS=0
+)
+def test_the_ai_nightly_spending_limit_holds_here_too():
+    teema = _teema("Pakendiseadus")
+    item = _item(1, "Pakendiseaduse muutmine", teema)
+    model = Model({item.title: (True, 99)})
+
+    outcome = agenda_auto.run(today=TONIGHT, client=model)
+
+    assert model.asked == [] and outcome.added == 0 and outcome.failures
+    item.refresh_from_db()
+    assert item.auto_checked_at is None, "asked on a later night"

@@ -188,8 +188,16 @@ def run(*, today: dt.date | None = None, client: Any = None) -> AutoOutcome:
 
     today = today or timezone.localdate()
     outcome = AutoOutcome()
+    from app.ai_helpers import spend
+
     items = candidates(today)
+    # The AI helpers' nightly spending limit holds here too (`AI_HELPERS_NIGHT_EUR`,
+    # `AI_HELPERS_NIGHT_REQUESTS`): once reached, the rest wait for the next of these nights.
+    gate = spend.Gate()
     for start in range(0, len(items), BATCH):
+        if not gate.allows():
+            outcome.failures.append(spend.STOPPED)
+            break
         batch = items[start : start + BATCH]
         answers = ai_call.call_items(
             setting="REGISTER_SWEEP_AI_MODEL",

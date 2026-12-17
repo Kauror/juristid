@@ -30,6 +30,9 @@ SERVICES = (
     "ai_helper_koda_said",
     "ai_helper_bill_changes",
     "ai_helper_survey_match",
+    # Not a helper, but a nightly AI step KO asked for beside them (17.12.2026):
+    # the Government agenda's «same Teema?» check counts against the same limit.
+    "government_agenda_auto",
 )
 STOPPED = "öö kululimiit täis, ülejäänu järgmisel ööl"
 

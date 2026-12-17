@@ -63,6 +63,8 @@ class Service(models.TextChoices):
     WATCH_FINDINGS = "watch_findings", "Registrite jälgimine: leiud"
     CANDIDATES = "candidates", "Uute eelnõude otsing"
     GOVERNMENT_AGENDA = "government_agenda", "Valitsuse päevakord"
+    #: The twice-weekly «same Teema?» check that adds sure items by itself (owner 17.12.2026).
+    GOVERNMENT_AGENDA_AUTO = "government_agenda_auto", "Valitsuse päevakord teemadele"
     RIIGIKOGU_DOCUMENTS = "riigikogu_documents", "Riigikogu dokumendianalüüs"
     SOFTWARE_ASSESSMENT = "software_assessment", "Tarkvara uuenduste hinnang"
     #: The AI helpers test bed (docs/adr/0255).
