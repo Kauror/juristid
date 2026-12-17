@@ -188,6 +188,10 @@ NOT_MATTER_DATA = {
     # (UX-005, docs/adr/0214 §8, tests/test_statistika_chart_downloads.py).
     "reporting:chart_svg": "chart",
     "reporting:chart_xlsx": "chart",
+    # A block's metric key, not an id: the same read as the tab that draws it,
+    # archive metrics withheld, audited (KO 17.12.2026,
+    # tests/test_statistika_block_views.py).
+    "reporting:block_csv": "metric",
     # Reference data: an institution, a tag or a vocabulary key — rows with no
     # visibility of their own, behind `reference.manage`, 404 for everybody
     # without it (docs/adr/0187, tests/test_reference_data_views.py).
