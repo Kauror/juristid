@@ -267,7 +267,7 @@ WRITE_ROUTES: tuple[WriteRoute, ...] = (
     ),
     WriteRoute(
         name="matters:bulk_review",
-        label="«Vaata üle» korraga",
+        label="«Saada vastutajale» korraga",
         request=lambda w: ({}, {"teemad": [str(w["matter"].pk)]}),
         probe=lambda w: w["matter"].personal_reminders.count(),
     ),

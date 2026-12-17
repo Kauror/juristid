@@ -50,7 +50,7 @@ HANDOVER_LIMIT = 300
 _PRESENTATION = ("leht", "kaupa", "veerud", "jarjestus")
 
 NOT_PERMITTED = "Sul ei ole õigust teemasid üle anda."
-REVIEW_NOT_PERMITTED = "Sul ei ole õigust «Vaata üle» saata."
+REVIEW_NOT_PERMITTED = "Sul ei ole õigust teemasid vastutajale saata."
 NO_RECIPIENT = "Vali, kellele teemad üle anda."
 NOTHING_CHOSEN = "Ühtegi teemat ei olnud valitud."
 SOURCE_OWNED = "vastutajat muudetakse Lovable'is"
@@ -157,7 +157,8 @@ def _hand_over(request: HttpRequest) -> HttpResponse:
 @business_write_required
 @require_http_methods(["GET", "POST"])
 def bulk_review(request: HttpRequest) -> HttpResponse:
-    """«Vaata üle» (owner, 17.12.2026): each ticked Teema's owner is asked to look at it.
+    """«Saada vastutajale» (owner, 17.12.2026; first «Vaata üle»): each ticked Teema's owner is
+    asked to look at it.
 
     The same people as «Anna üle» (`may_assign_work`: whoever hands out the
     work), the same selection rules. GET: back to the register.
@@ -179,11 +180,11 @@ def bulk_review(request: HttpRequest) -> HttpResponse:
         people = result.owners
         messages.success(
             request,
-            f"«Vaata üle» saadeti {len(result.sent)} teema "
+            f"Teavitus saadeti {len(result.sent)} teema "
             f"vastutaja{'le' if people == 1 else 'tele'}.",
         )
     skipped = [
-        (result.already, "vastutajal on «Vaata üle» juba ootel"),
+        (result.already, "vastutajal on see teavitus juba ootel"),
         (result.no_owner, "vastutajata"),
         (result.own, "sinu enda teema"),
         (result.closed, "suletud"),

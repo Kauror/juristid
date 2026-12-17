@@ -40,7 +40,7 @@ def test_each_owner_gets_it_in_their_inbox(client, specialist) -> None:
     )
 
     assert response.redirect_chain[-1][0] == f"{reverse('matters:matter_list')}?staatus=avatud"
-    assert "«Vaata üle» saadeti 2 teema vastutajatele." in response.content.decode()
+    assert "Teavitus saadeti 2 teema vastutajatele." in response.content.decode()
     (row,) = _requests(first)
     assert row.recipient == sandra and row.requested_by == specialist
     assert row.remind_on == timezone.localdate()
@@ -69,7 +69,7 @@ def test_skipped_ones_are_said_and_asking_twice_adds_nothing(client, specialist)
 
     assert _requests(asked).count() == 1
     assert not PersonalReminder.objects.filter(matter__in=[nobodys, mine, shut]).exists()
-    assert "Saatmata 1: vastutajal on «Vaata üle» juba ootel." in body
+    assert "Saatmata 1: vastutajal on see teavitus juba ootel." in body
     assert "Saatmata 1: vastutajata." in body
     assert "Saatmata 1: sinu enda teema." in body
     assert "Saatmata 1: suletud." in body
@@ -101,7 +101,8 @@ def test_the_bar_offers_it_with_its_explanation(client, specialist, reader) -> N
     factories.MatterFactory(owner=specialist)
     client.force_login(specialist)
     body = client.get(reverse("matters:matter_list")).content.decode()
-    assert f'formaction="{URL}" formnovalidate>Vaata üle</button>' in body
+    assert f'formaction="{URL}" formnovalidate>Saada vastutajale</button>' in body
     assert "Saadab valitud teemade vastutajatele teavituse" in body
     client.force_login(reader)
-    assert "Vaata üle</button>" not in client.get(reverse("matters:matter_list")).content.decode()
+    page = client.get(reverse("matters:matter_list")).content.decode()
+    assert "Saada vastutajale</button>" not in page
