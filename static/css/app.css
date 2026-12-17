@@ -19758,6 +19758,69 @@ a.statpanel__note {
   font-size: var(--typography-size-meta);
 }
 
+/* Search, KO 17.12.2026: labelled Vastutaja/Muudetud/Järjesta, «Järjesta» at
+   the end of the line, open Teemad marked and a «Suletud · N» divider. */
+.searchfilters__field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-15);
+}
+
+.searchfilters__label {
+  font-size: var(--typography-size-meta);
+  color: var(--text-secondary);
+}
+
+.searchfilters__order {
+  margin-inline-start: auto;
+}
+
+.resultrow--open,
+.searchtable__row--open > td {
+  background: var(--surface-selected);
+}
+
+.resultrow--open,
+.searchtable__row--open > td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent-primary);
+}
+
+.searchresults__divider,
+.searchtable__divider > td {
+  padding: var(--spacing-15) var(--spacing-3);
+  font-size: var(--typography-size-meta);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  border-block-end: 1px solid var(--border-subtle);
+}
+
+.searchtable {
+  width: 100%;
+}
+
+.searchtable thead a {
+  color: inherit;
+}
+
+.searchtable thead a[aria-current="true"] {
+  color: var(--accent-hover);
+}
+
+.searchtable__title {
+  font-weight: var(--typography-weight-semibold);
+}
+
+.searchtable__note {
+  display: block;
+  font-size: var(--typography-size-meta);
+  color: var(--text-secondary);
+}
+
+.searchtable__date {
+  white-space: nowrap;
+}
+
 /* -- Statistika → «Küsi» answer card (owner, 16.12.2026: readable, plain) -- */
 
 .kusi {

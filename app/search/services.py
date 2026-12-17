@@ -51,6 +51,7 @@ that hides the neglected ones.
 
 from __future__ import annotations
 
+import functools
 import re
 from collections.abc import Collection, Iterator
 from contextlib import contextmanager
@@ -63,6 +64,7 @@ from django.core.paginator import Page, Paginator
 from django.db import DatabaseError, connection, transaction
 from django.db.models import (
     Case,
+    Count,
     DateField,
     F,
     Field,
@@ -187,6 +189,7 @@ def tsquery_of(text: str, *, config: str) -> SearchQuery:
     return SearchQuery(Value(text), config=config, search_type="raw")
 
 
+@functools.lru_cache(maxsize=512)
 def _folded_words(words: tuple[str, ...]) -> tuple[str, ...]:
     """The query's words through PostgreSQL's own ``unaccent``, in one round trip.
 
@@ -199,6 +202,9 @@ def _folded_words(words: tuple[str, ...]) -> tuple[str, ...]:
     literal. What comes back is re-split into ``\\w+`` runs, so a character
     that folds into punctuation («½» becomes « 1/2») cannot reach
     ``to_tsquery`` as syntax.
+
+    Remembered per process (KO 17.12.2026): the page asks the same term twice —
+    its ranking and its facet counts — and ``unaccent``'s dictionary is fixed.
     """
     if not words:
         return ()
@@ -1061,6 +1067,24 @@ RESULT_ORDER = (
     "pk",
 )
 
+#: The orders a reader can pick on `/otsing/` (KO 17.12.2026). Each ends in
+#: `RESULT_ORDER`, so every one is deterministic to the last row and a page is
+#: the same rows on every request. «avatud» is the page's default: the open
+#: Teemad first, then the ranking. The MCP tools and every other caller keep
+#: the plain ranking («vastavus»).
+ORDER_RELEVANCE = "vastavus"
+ORDER_OPEN_FIRST = "avatud"
+ORDER_TITLE = "pealkiri"
+ORDER_CHANGED = "muudetud"
+ORDER_OWNER = "vastutaja"
+ORDERINGS: dict[str, tuple[Any, ...]] = {
+    ORDER_RELEVANCE: RESULT_ORDER,
+    ORDER_OPEN_FIRST: (F("matter__is_open").desc(nulls_last=True), *RESULT_ORDER),
+    ORDER_TITLE: (F("matter__title").asc(nulls_last=True), *RESULT_ORDER),
+    ORDER_CHANGED: (F("matter__updated_at").desc(nulls_last=True), *RESULT_ORDER),
+    ORDER_OWNER: (F("matter__owner__display_name").asc(nulls_last=True), *RESULT_ORDER),
+}
+
 
 def result_count(*, query: str, user: Any) -> int:
     """How many results this user has. Never includes anything they cannot see.
@@ -1120,6 +1144,8 @@ def search_page(
     source_kinds: Collection[str] | None = None,
     matter_id: Any = None,
     narrowing: Q | None = None,
+    order: str = ORDER_RELEVANCE,
+    total: int | None = None,
 ) -> SearchPage:
     """A numbered page of the ranked results, every one of them reachable.
 
@@ -1161,6 +1187,8 @@ def search_page(
         source_kinds=source_kinds,
         matter_id=matter_id,
         narrowing=narrowing,
+        order=order,
+        total=total,
     )
     results = _present(list(page.object_list), term=term, user=user)
     page.object_list = results
@@ -1212,6 +1240,8 @@ def _counted_page(
     source_kinds: Collection[str] | None = None,
     matter_id: Any = None,
     narrowing: Q | None = None,
+    order: str = ORDER_RELEVANCE,
+    total: int | None = None,
 ) -> Page:
     """`Paginator(_ranked(...), per_page).get_page(page_number)`, with the total counted after.
 
@@ -1229,7 +1259,9 @@ def _counted_page(
     except (TypeError, ValueError):
         number = 1
     with index_first():
-        return _counted_page_of(term, user, number, per_page, source_kinds, matter_id, narrowing)
+        return _counted_page_of(
+            term, user, number, per_page, source_kinds, matter_id, narrowing, order, total
+        )
 
 
 def _counted_page_of(
@@ -1240,10 +1272,21 @@ def _counted_page_of(
     source_kinds: Collection[str] | None,
     matter_id: Any,
     narrowing: Q | None = None,
+    order: str = ORDER_RELEVANCE,
+    known_total: int | None = None,
 ) -> Page:
-    """`_counted_page` once the page number is read; run under `index_first`."""
+    """`_counted_page` once the page number is read; run under `index_first`.
+
+    ``known_total``: the caller already counted the same rows (the search
+    page's facets, `search_facets`), so a full page is not counted again.
+    """
     ranked = _ranked(
-        term, user, source_kinds=source_kinds, matter_id=matter_id, narrowing=narrowing
+        term,
+        user,
+        source_kinds=source_kinds,
+        matter_id=matter_id,
+        narrowing=narrowing,
+        order=order,
     )
     # A page number no corpus reaches — `?leht=99999999999999999999999` — is past
     # the end by definition, and its offset would not fit the database's integer.
@@ -1253,7 +1296,12 @@ def _counted_page_of(
         if rows:
             # A page that is not full is the last one, so its rows give the
             # total and nothing needs counting; a full page is counted apart.
-            total = bottom + len(rows) if len(rows) < per_page else _count(ranked)
+            if len(rows) < per_page:
+                total = bottom + len(rows)
+            elif known_total is not None:
+                total = known_total
+            else:
+                total = _count(ranked)
             return Page(rows, number, _CountedPaginator(total, per_page))
         if number == 1:
             return Page([], 1, _CountedPaginator(0, per_page))
@@ -1348,6 +1396,7 @@ def _ranked(
     source_kinds: Collection[str] | None = None,
     matter_id: Any = None,
     narrowing: Q | None = None,
+    order: str = ORDER_RELEVANCE,
 ) -> Any:
     """``(pk, tier, relevance)`` in rank order — the slim ranking statement.
 
@@ -1357,13 +1406,16 @@ def _ranked(
     if not term:
         return []
     # The two annotations are invisible to django-stubs, not to Django.
-    return search_documents(  # type: ignore[misc]
+    ranked = search_documents(
         query=term,
         user=user,
         source_kinds=source_kinds,
         matter_id=matter_id,
         narrowing=narrowing,
-    ).values_list("pk", "match_tier", "relevance")
+    )
+    if order != ORDER_RELEVANCE:
+        ranked = ranked.order_by(*ORDERINGS.get(order, RESULT_ORDER))
+    return ranked.values_list("pk", "match_tier", "relevance")  # type: ignore[misc]
 
 
 def _present(ranked: list[tuple[Any, Any, Any]], *, term: str, user: Any) -> list[SearchResult]:
@@ -1567,3 +1619,30 @@ def search_matters(*, query: str, user: Any, limit: int = RESULTS_PER_PAGE) -> l
         )
         for document in documents
     ]
+
+
+def search_facets(
+    *,
+    query: str,
+    user: Any,
+    source_kinds: Collection[str] | None = None,
+    narrowing: Q | None = None,
+) -> list[tuple[bool | None, Any, str, int]]:
+    """``(is_open, owner_id, owner_name, rows)`` over the authorized matches, one statement.
+
+    What the page's Avatud/Suletud counts and its «Vastutaja» choices are read
+    from (KO 17.12.2026). The caller leaves the state and owner conditions out
+    of ``narrowing``, so each count describes what choosing it would show. Keys
+    only, no ranking expressions, like `_count`.
+    """
+    term = clean_query(query)
+    if not term:
+        return []
+    with index_first():
+        rows = (
+            search_documents(query=term, user=user, source_kinds=source_kinds, narrowing=narrowing)
+            .order_by()
+            .values_list("matter__is_open", "matter__owner_id", "matter__owner__display_name")
+            .annotate(rows=Count("pk"))
+        )
+        return [(is_open, owner, name or "", int(n)) for is_open, owner, name, n in rows]

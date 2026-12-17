@@ -27,6 +27,7 @@ changes = [
   "Valitsuse info: teisipäeva ja neljapäeva öösel lisatakse valitsuse istungi päevakorrapunkt teemale ise, kui AI on vähemalt 90% kindel, et see on sama teema. Teemale tuleb kirje «Valitsuse istung» istungi kuupäeva, valitsuse selgituse ja valitsus.ee lingiga ning «Valitsuses» punkt menetluse kulus saab istungi kuupäeva, kui sellel kuupäeva veel ei olnud.",
   "Menetluse kulg: kui etapi kuupäev on alles tulemas (näiteks «Jõustumine 1.1.2027»), on selle etapi juba tehtud tegevuste täpid enne etappi, mitte rea lõpus.",
   "Otsing: teema, mille pealkirjas on otsitav sõna mis tahes käändes (näiteks «pakendiseadus» ja «Pakendiseaduse muutmise …»), on nüüd eespool kui teemad, kus see sõna on ainult tekstis. Vastete alt on kadunud rida «vaste: …».",
+  "Otsing: avatud ja suletud teemade arv on nuppudel «Avatud» ja «Suletud». Lisaks saab vasteid valida vastutaja ja muutmise aja järgi («Muudetud»: 30 päeva, see aasta või vahemik) ning järjestada («Järjesta»). Vaikimisi on avatud teemad eespool ja esile tõstetud, nende järel on «Suletud». Vahekaart «Teemad» on tabel veergudega Pealkiri, Vastutaja, Etapp ja Muudetud, ja veeru nime vajutades saab selle järgi järjestada.",
 ]
 
 # UI-puhastus (16.12.2026, KO «make me a plan of how we're going to solve those» + mustandid kinnitatud 13:43): PR D — Minu jõustumised, kalendrid, Arhiivikirjad.

@@ -13,11 +13,14 @@ the chips instead of falling between them.
 
 from __future__ import annotations
 
+import datetime as dt
+import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
 from django.db.models import Q
+from django.utils import timezone
 
 from app.search.models import SearchSourceKind
 
@@ -44,6 +47,24 @@ STATE_CHOICES: tuple[tuple[str, str], ...] = (
     ("suletud", "Suletud"),
 )
 
+#: «Muudetud»: when the result's Teema last changed (KO 17.12.2026).
+CHANGED_CHOICES: tuple[tuple[str, str], ...] = (
+    ("", "Kõik"),
+    ("30p", "30 päeva"),
+    ("aasta", "See aasta"),
+    ("vahemik", "Vahemik"),
+)
+
+#: «Järjesta» (KO 17.12.2026); the keys are `app.search.services.ORDERINGS`'.
+ORDER_CHOICES: tuple[tuple[str, str], ...] = (
+    ("avatud", "Avatud ees, siis vastavus"),
+    ("vastavus", "Vastavus"),
+    ("pealkiri", "Pealkiri A–Ü"),
+    ("muudetud", "Muudetud, uuem ees"),
+    ("vastutaja", "Vastutaja"),
+)
+DEFAULT_ORDER = "avatud"
+
 _EARLIEST_YEAR = 1990
 _LATEST_YEAR = 2100
 
@@ -69,6 +90,11 @@ class SearchFilters:
     state: str = ""
     year: int | None = None
     mine: bool = False
+    owner: uuid.UUID | None = None
+    changed: str = ""
+    changed_from: dt.date | None = None
+    changed_to: dt.date | None = None
+    order: str = DEFAULT_ORDER
 
     @classmethod
     def from_query(cls, params: Mapping[str, Any]) -> SearchFilters:
@@ -85,22 +111,64 @@ class SearchFilters:
             year = None
         if year is not None and not _EARLIEST_YEAR <= year <= _LATEST_YEAR:
             year = None
-        return cls(kind=kind, state=state, year=year, mine=params.get("minu") == "1")
+        owner = _uuid(params.get("vastutaja"))
+        changed = str(params.get("muudetud") or "")
+        if changed not in {key for key, _ in CHANGED_CHOICES}:
+            changed = ""
+        changed_from = _date(params.get("alates")) if changed == "vahemik" else None
+        changed_to = _date(params.get("kuni")) if changed == "vahemik" else None
+        order = str(params.get("jarjesta") or "")
+        if order not in {key for key, _ in ORDER_CHOICES}:
+            order = DEFAULT_ORDER
+        return cls(
+            kind=kind,
+            state=state,
+            year=year,
+            mine=params.get("minu") == "1",
+            owner=owner,
+            changed=changed,
+            changed_from=changed_from,
+            changed_to=changed_to,
+            order=order,
+        )
 
     @property
     def active(self) -> bool:
-        return bool(self.kind or self.state or self.year is not None or self.mine)
+        return bool(
+            self.kind
+            or self.state
+            or self.year is not None
+            or self.mine
+            or self.owner is not None
+            or self.changed
+        )
 
     def source_kinds(self) -> tuple[str, ...] | None:
         return kinds_of(self.kind) if self.kind else None
 
-    def narrowing(self, user: Any) -> Q | None:
-        """The Teema-level conditions, on the result's own Teema."""
+    def narrowing(self, user: Any, *, facets: bool = False) -> Q | None:
+        """The Teema-level conditions, on the result's own Teema.
+
+        ``facets``: without the state and owner, for the counts beside them.
+        """
         condition = Q()
-        if self.state == "avatud":
-            condition &= Q(matter__is_open=True)
-        elif self.state == "suletud":
-            condition &= Q(matter__is_open=False)
+        if not facets:
+            if self.state == "avatud":
+                condition &= Q(matter__is_open=True)
+            elif self.state == "suletud":
+                condition &= Q(matter__is_open=False)
+            if self.owner is not None:
+                condition &= Q(matter__owner_id=self.owner)
+        today = timezone.localdate()
+        if self.changed == "30p":
+            condition &= Q(matter__updated_at__date__gte=today - dt.timedelta(days=30))
+        elif self.changed == "aasta":
+            condition &= Q(matter__updated_at__year=today.year)
+        elif self.changed == "vahemik":
+            if self.changed_from is not None:
+                condition &= Q(matter__updated_at__date__gte=self.changed_from)
+            if self.changed_to is not None:
+                condition &= Q(matter__updated_at__date__lte=self.changed_to)
         if self.year is not None:
             condition &= Q(matter__reporting_year=self.year)
         if self.mine:
@@ -118,7 +186,37 @@ class SearchFilters:
             found["aasta"] = str(self.year)
         if self.mine:
             found["minu"] = "1"
+        if self.owner is not None:
+            found["vastutaja"] = str(self.owner)
+        if self.changed:
+            found["muudetud"] = self.changed
+        if self.changed_from is not None:
+            found["alates"] = self.changed_from.isoformat()
+        if self.changed_to is not None:
+            found["kuni"] = self.changed_to.isoformat()
+        if self.order != DEFAULT_ORDER:
+            found["jarjesta"] = self.order
         return found
 
     def with_kind(self, kind: str) -> SearchFilters:
         return replace(self, kind=kind)
+
+    def with_state(self, state: str) -> SearchFilters:
+        return replace(self, state=state)
+
+    def with_order(self, order: str) -> SearchFilters:
+        return replace(self, order=order)
+
+
+def _uuid(value: Any) -> uuid.UUID | None:
+    try:
+        return uuid.UUID(str(value or ""))
+    except ValueError:
+        return None
+
+
+def _date(value: Any) -> dt.date | None:
+    try:
+        return dt.date.fromisoformat(str(value or ""))
+    except ValueError:
+        return None
