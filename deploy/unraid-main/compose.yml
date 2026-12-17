@@ -175,7 +175,7 @@ services:
     # Query statistics (code QA, KO 17.12.2026): `pg_stat_statements` keeps per-statement
     # call counts and times in shared memory (5,000 statements, a few MB), so slow statements
     # can be found from the catalogue instead of guessed. Loading the library needs this restart;
-    # the view itself appears after one `CREATE EXTENSION pg_stat_statements` by the bootstrap
+    # the view itself appears after one `CREATE EXTENSION pg_stat_statements SCHEMA pgstats` by the bootstrap
     # superuser (OPERATOR.md, «Query statistics»). Without it nothing changes for the app.
     command:
       - sh
