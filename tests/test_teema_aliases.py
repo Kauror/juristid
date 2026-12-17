@@ -141,7 +141,7 @@ def test_the_service_writes_nothing_for_an_unchanged_list_and_refuses_past_the_c
     assert events.count() == 1
     set_matter_aliases(matter=matter, aliases=["Automaks"], actor=specialist)
     assert events.count() == 1
-    with pytest.raises(DomainError):
+    with pytest.raises(DomainError, match="Kuni 12 nime"):
         set_matter_aliases(matter=matter, aliases=[f"n{n}" for n in range(13)], actor=specialist)
 
 
