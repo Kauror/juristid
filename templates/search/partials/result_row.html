@@ -10,7 +10,7 @@
   downloads (app/documents/inline.py). Every row gets the wrapper so
   the list keeps one shape and one separator rule.
 {% endcomment %}
-<div class="resultrow{% if row.continuation %} resultrow--continued{% endif %}{% if row.open %} resultrow--open{% endif %}">
+<div class="resultrow{% if row.continuation %} resultrow--continued{% endif %}">
   <a class="result" href="{{ row.target }}">
     <span class="result__head">
       <span class="badge badge--source">{{ row.result.source_label }}</span>
@@ -22,9 +22,9 @@
         {% if row.result.matter.record_mode == "ARCHIVE" %}
           <span class="badge badge--archive">Arhiiv</span>
         {% endif %}
-        {% if not row.result.matter.is_open %}
-          <span class="badge badge--closed">Suletud</span>
-        {% endif %}
+        {% with status=row.result.matter.work_status %}
+          <span class="badge badge--state badge--{{ status.modifier }}"><span class="badge__dot" aria-hidden="true"></span>{{ status.label }}</span>
+        {% endwith %}
       {% endif %}
     </span>
 
@@ -50,10 +50,9 @@
     {% comment %}No «vaste: …» (KO 17.12.2026: not for the user); the match kind stays in data-match for tests and MCP.{% endcomment %}
     {% if row.result.is_matter %}
       <span class="result__why" data-match="{{ row.result.match_kind }}">
-        {% if row.result.matter.is_open %}avatud{% else %}suletud{% endif %}
-        {% if row.result.matter.owner %}· vastutaja {{ row.result.matter.owner|name_among:colleagues }}{% endif %}
+        {% if row.result.matter.owner %}vastutaja {{ row.result.matter.owner|name_among:colleagues }}{% endif %}
         {% if row.action %}
-          · järgmiseks: {{ row.action.text|truncatechars:60 }}
+          {% if row.result.matter.owner %}· {% endif %}järgmiseks: {{ row.action.text|truncatechars:60 }}
         {% endif %}
       </span>
     {% endif %}

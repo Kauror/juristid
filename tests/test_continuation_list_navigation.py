@@ -296,7 +296,7 @@ def test_a_search_result_links_the_readable_successor(signed_in, specialist):
     # Beside the result, never inside its link.
     result = re.search(r'<a class="result".*?</a>\s*', row, re.S).group(0)
     assert "continuationline" not in result
-    assert "Suletud" in result
+    assert "Jätkub mujal" in result  # its Töö olek, as on the Teema page
     assert "continuationline" not in _search_row(body, new)
 
 

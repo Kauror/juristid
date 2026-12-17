@@ -96,7 +96,7 @@ def test_the_teemad_tab_is_a_table_with_the_closed_divider(world):
     client.force_login(me)
     html = client.get("/otsing/", {"q": WORD, "liik": "teemad"}).content.decode()
     assert "data-teemad-table" in html
-    assert "searchtable__row--open" in html
+    assert "badge--active" in html
     assert "Suletud · 1" in html
     assert 'Avatud <span class="segmented__count">2</span>' in html
     assert "Jaan Tamm" in html or "Jaan" in html
