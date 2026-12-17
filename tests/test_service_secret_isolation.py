@@ -799,7 +799,7 @@ def test_the_check_does_not_pass_over_the_writer(
 # files). A maintenance step: its own release recreates `db` right after its backup.
 
 PINNED_DEFINITIONS = {
-    "db": "cdbdae28c8f4028826802a8d0800622c2b64587fd2986fd31133d075b58f1598",
+    "db": "e6a1853c2b1642c8f7b8dc763cde972fb8442b8340d9f4d4babdc1ca3f7e8167",
     "tunnel": "d9dcff80b65558e1689dbdf16b5fc55e6a7b7ad7c8c61d2cf8bba11498f4d566",
 }
 

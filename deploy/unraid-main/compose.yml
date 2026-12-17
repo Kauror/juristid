@@ -265,8 +265,9 @@ services:
       # /mnt/user is Unraid's shfs FUSE layer, and 8 kB reads through it were ten times slower
       # than from the disk itself (2.9 s vs 0.28 s for the same 1 GB). The files already live on
       # disk1 (the NVMe) and the appdata share does not use the mover, so nothing is copied:
-      # the same directory, reached without FUSE. Another host sets JURISTID_PGDATA_DIR.
-      - ${JURISTID_PGDATA_DIR:-/mnt/disk1/appdata/juristid-main/postgres}:/var/lib/postgresql
+      # the same directory, reached without FUSE. Only the default differs from the other
+      # mounts: a host or rehearsal that sets JURISTID_DATA_ROOT keeps every mount under it.
+      - ${JURISTID_DATA_ROOT:-/mnt/disk1/appdata/juristid-main}/postgres:/var/lib/postgresql
       # The connection log (above). Outside PGDATA, so `web` can read it without seeing the cluster.
       - ${JURISTID_DATA_ROOT:-/mnt/user/appdata/juristid-main}/db-log:/var/log/juristid-db
     networks:
