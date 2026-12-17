@@ -199,3 +199,17 @@ helper's line now goes where opinions are read.
 - `manage.py fill_opinion_summaries` ran once at the change: waiting lines accepted,
   empty Kokkuvõtted filled.
 - This amends docs/adr/0095 §2 («nothing is generated») for this one helper.
+
+## Amendment 17.12.2026: the AI Kokkuvõte is audited; `<letter>` is a data tag (code QA w3-02, w3-03)
+
+- `koda_said.fill_summary` now saves through `submissions.services.correct_sent_opinion`
+  with no actor, the service a person's «Muuda» on the opinion uses, instead of a bare
+  model save. The fill writes `SUBMISSION_CORRECTED`, so «Kõik muudatused» shows that the
+  Kokkuvõte changed and that no person changed it, as the other helpers' writes
+  (`set_policy_areas`, `change_track`, `update_engagement`, `set_recipients`) already did.
+  The Matter and then the opinion are locked before the empty-Kokkuvõte check, in that
+  service's order. A Kokkuvõte a person wrote is still never touched, and a test now
+  holds that guard in `fill_summary` itself.
+- `prompt_data.PROMPT_TAGS` names `letter`, the tag «Arvamuse adressaadid» wraps the sent
+  letter in. `tests/test_prompt_data.py` scans every prompt module for the data tags it
+  uses and fails on one `PROMPT_TAGS` does not name, so a new helper cannot skip it (S-05).
