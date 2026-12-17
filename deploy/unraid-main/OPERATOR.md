@@ -300,11 +300,16 @@ Before: `du -sh /mnt/disk{1,4}/appdata/juristid-main/postgres` shows the whole c
 and the appdata share has `shareUseCache="no"`, so the mover never moves it. If any part is on another disk,
 stop: the disk path would show a partial cluster.
 
-Recreate `db` alone (`up -d --no-deps db`), wait for healthy, then once:
-`docker exec juristid-main-db psql -U juristid -d juristid -c "CREATE EXTENSION IF NOT EXISTS pg_stat_statements"`.
+Recreate `db` alone (`up -d --no-deps db`), wait for healthy, then once, **into its own schema, never `public`**:
+`docker exec juristid-main-db psql -U juristid -d juristid -v ON_ERROR_STOP=1 -c "BEGIN; CREATE SCHEMA IF NOT EXISTS pgstats AUTHORIZATION juristid; REVOKE ALL ON SCHEMA pgstats FROM PUBLIC; CREATE EXTENSION IF NOT EXISTS pg_stat_statements SCHEMA pgstats; REVOKE ALL ON pgstats.pg_stat_statements, pgstats.pg_stat_statements_info FROM PUBLIC; COMMIT"`.
+In `public` its two views are readable by PUBLIC, so `mcp-writer`'s least-privilege check (E050) refuses to start, and
+`mcp_db_role --apply` would grant the MCP reader the statement texts. r154 (17.12.2026) hit exactly that: the extension
+was created in `public`, mcp-writer restart-looped, and it was moved with `ALTER EXTENSION pg_stat_statements SET SCHEMA
+pgstats` plus the revokes above (and `REVOKE ALL … FROM juristid_mcp`, which the role step had just granted).
+Read it as `SELECT … FROM pgstats.pg_stat_statements`.
 Check `docker inspect juristid-main-db --format '{{range .Mounts}}{{.Source}} {{end}}'` names `/mnt/disk1/...`,
-`show shared_preload_libraries` answers `pg_stat_statements`, and `SELECT count(*) FROM pg_stat_statements` works.
-Reset the numbers with `SELECT pg_stat_statements_reset()` when a measurement should start clean.
+`show shared_preload_libraries` answers `pg_stat_statements`, and `SELECT count(*) FROM pgstats.pg_stat_statements` works.
+Reset the numbers with `SELECT pgstats.pg_stat_statements_reset()` when a measurement should start clean.
 
 Rollback: the previous release's `compose.yml` recreates `db` on the `/mnt/user` path without the library; the
 extension can stay (its view then refuses to read, nothing else uses it).
