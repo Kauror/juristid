@@ -204,6 +204,25 @@ def test_a_phase_carries_its_acts_and_the_year_is_written_where_it_changes():
     assert drawn[0].acts == () and drawn[2].acts == ()
 
 
+def test_acts_of_a_phase_dated_ahead_sit_before_it_not_after_the_strip(monkeypatch):
+    """KO 17.12.2026 (2026_262): `Jõustumine 1.1.2027` with two acts of December drew
+    them after the last node, as if still to come."""
+    from django.utils import timezone
+
+    monkeypatch.setattr(timezone, "localdate", lambda *a, **k: dt.date(2026, 12, 17))
+    steps = [
+        RailStep(
+            "arvamus", "Koja arvamus", KIND_MILESTONE, "reached", sort_on=dt.date(2026, 11, 27)
+        ),
+        RailStep("joustumine", "Jõustumine", KIND_PHASE, "current", sort_on=dt.date(2027, 1, 1)),
+    ]
+    dots = (("9.12.2026", "Dokument", "a"), ("10.12.2026", "Dokument", "b"))
+    drawn = with_acts_and_years(steps, {"joustumine": PhaseActs("etapp-3", 2, dots)})
+
+    assert drawn[0].acts == dots and drawn[1].acts == ()
+    assert drawn[1].acts_count == 2 and drawn[1].acts_anchor == "etapp-3"
+
+
 # -- Haldus, Menetluse link, the report's door ----------------------------------------
 
 

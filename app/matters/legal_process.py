@@ -757,7 +757,7 @@ class RailStep:
     year_label: str = ""
     #: A phase's acts from `Tegevused`: ``(date, what)`` dots, how many there
     #: are, and the id of their period's group (`rail_events`).
-    acts: tuple[tuple[str, str], ...] = ()
+    acts: tuple[tuple[str, ...], ...] = ()
     acts_count: int = 0
     acts_anchor: str = ""
     #: The watched date an event marker stands for (`ProcessStep.record`), so

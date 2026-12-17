@@ -22,7 +22,7 @@ from typing import Any
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from app.register_watch import agenda
+from app.register_watch import agenda, agenda_auto
 
 
 class _RollBack(Exception):
@@ -45,6 +45,15 @@ class Command(BaseCommand):
         if not options["dry_run"]:
             outcome = agenda.run(weeks=weeks, use_ai=not options["no_ai"])
             self._report("DONE", outcome)
+            if not options["no_ai"] and agenda_auto.enabled() and agenda_auto.due():
+                # Tuesday and Thursday night (owner, 17.12.2026): the sure ones onto
+                # their Teemad. Its own line; the machine line is unchanged.
+                auto = agenda_auto.run()
+                self.stdout.write(
+                    f"AUTO asked={auto.asked} added={auto.added} dated={auto.dated} "
+                    f"below={auto.below} ai_calls={auto.usage.calls} "
+                    f"failures={len(auto.failures)}"
+                )
             if options["outcome_json"]:
                 self._machine_line(outcome)
             return

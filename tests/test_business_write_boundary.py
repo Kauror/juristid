@@ -266,6 +266,12 @@ WRITE_ROUTES: tuple[WriteRoute, ...] = (
         ),
     ),
     WriteRoute(
+        name="matters:bulk_review",
+        label="«Vaata üle» korraga",
+        request=lambda w: ({}, {"teemad": [str(w["matter"].pk)]}),
+        probe=lambda w: w["matter"].personal_reminders.count(),
+    ),
+    WriteRoute(
         name="matters:assign_owner",
         label="Vastutaja määramine registrist",
         request=lambda w: ({"pk": w["unowned"].pk}, {"owner": str(w["author"].pk)}),
