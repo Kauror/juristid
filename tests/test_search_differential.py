@@ -15,7 +15,9 @@ Round 6 changed search twice, and this module was written against the first.
 So the contract now is the one that survives both: over one synthetic corpus
 with every source kind, restricted Matters and restricted children, for every
 persona and every query below, **every row the old query returns is still
-returned, at the same tier or a higher one**, and the new rows are allowed. The
+returned, at the same tier or a higher one**, and the new rows are allowed —
+except a row a minus word now reaches (every form of the word, and its Teema;
+KO 17.12.2026), which the old query let through. The
 new rows themselves are held case by case in `tests/test_estonian_recall.py`,
 and the authorization of all of them in
 `tests/test_search_pagination_and_access.py`.
@@ -32,8 +34,10 @@ from __future__ import annotations
 
 import pytest
 
+from app.search.models import SearchDocument
 from app.search.services import (
     RESULTS_PER_PAGE,
+    _excluded,
     result_count,
     search_documents,
     search_page,
@@ -151,8 +155,14 @@ def test_no_old_answer_is_lost_or_demoted_for_any_persona(corpus):
                 )
             }
             lost = set(old) - set(new)
-            assert not lost, (persona, query, len(lost))
-            demoted = [pk for pk, tier in old.items() if new[pk] < tier]
+            if lost:
+                # A minus word excludes every form of itself and its Teema
+                # since KO 17.12.2026: a row may be lost only to that.
+                excluded = _excluded(query)
+                assert excluded is not None, (persona, query, len(lost))
+                reached = SearchDocument.objects.filter(pk__in=lost).filter(excluded)
+                assert set(reached.values_list("pk", flat=True)) == lost, (persona, query)
+            demoted = [pk for pk, tier in old.items() if pk in new and new[pk] < tier]
             assert not demoted, (persona, query, len(demoted))
             assert result_count(query=query, user=user) == len(new), (persona, query)
             compared += 1
