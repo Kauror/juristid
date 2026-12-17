@@ -220,7 +220,9 @@ def waiting(limit: int = PAIRS_MAX) -> list[Pair]:
             bill__isnull=True,
             analysis_type=AnalysisType.VERSION_CHANGES,
             status=AnalysisStatus.DONE,
-        ).only("sources")
+        )
+        .exclude(result__has_key="part")
+        .only("sources")
     }
     return [p for p in pairs() if frozenset({p.old.document, p.new.document}) not in done][:limit]
 

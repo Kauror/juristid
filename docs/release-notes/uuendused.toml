@@ -14,6 +14,7 @@ date = 2026-12-17
 basis = "deployment"
 changes = [
   "AI abiline «Mis eelnõus muutus» võrdleb nüüd ka ministeeriumide dokumendiregistrites olevaid eelnõu versioone (näiteks kooskõlastusringile ja Vabariigi Valitsusele saadetud tekst). Tulemus on teema «AI» vahekaardil.",
+  "«Mis eelnõus muutus»: väga paljude muudatustega eelnõu võrreldakse osade kaupa, nii et ka selle muudatused jõuavad teema «AI» vahekaardile.",
 ]
 
 # UI-puhastus (16.12.2026, KO «make me a plan of how we're going to solve those» + mustandid kinnitatud 13:43): PR D — Minu jõustumised, kalendrid, Arhiivikirjad.

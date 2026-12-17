@@ -105,30 +105,44 @@ def _formatting_only(one: str, other: str) -> bool:
     return strip.sub("", one) == strip.sub("", other)
 
 
+#: More changed provisions than this are explained in parts of this size: one answer
+#: for all of them is cut off at the model's output limit (Pakendiseadus, 17.12.2026).
+PART_SIZE = 15
+
+_ASK = (
+    "The provisions below changed between the first and the second source "
+    "(established by comparing the texts). Explain each one in Estonian: what "
+    "changed in substance and why it may matter to businesses. Mark uncertainty.\n"
+)
+
+
+def _listed(changes: Any) -> str:
+    return "\n".join(f"- {c.provision}: {c.kind}" for c in changes)
+
+
 def explain(*, bill: Any, old: Any, new: Any, model: Any = None, authorised: bool = False) -> Any:
     """The deterministic comparison, with the model's explanations attached to it.
 
     The model is told which provisions changed and asked only to explain them; an
     explanation for a provision the comparison did not find is dropped, so the
-    model cannot add a change (ADR 0227 §4).
+    model cannot add a change (ADR 0227 §4). More than `PART_SIZE` changes are
+    explained in parts (`_explain_in_parts`), each part cached on its own.
     """
     from app.riigikogu import analysis
     from app.riigikogu.enums import AnalysisType
 
     found = compare(old.text, new.text)
-    listed = "\n".join(f"- {c.provision}: {c.kind}" for c in found.changes)
-    row = analysis.run(
-        AnalysisType.VERSION_CHANGES,
-        [old, new],
-        bill=bill,
-        context=(
-            "The provisions below changed between the first and the second source "
-            "(established by comparing the texts). Explain each one in Estonian: what "
-            "changed in substance and why it may matter to businesses. Mark uncertainty.\n" + listed
-        ),
-        model=model,
-        authorised=authorised,
-    )
+    if len(found.changes) > PART_SIZE:
+        row = _explain_in_parts(bill, old, new, found, model, authorised)
+    else:
+        row = analysis.run(
+            AnalysisType.VERSION_CHANGES,
+            [old, new],
+            bill=bill,
+            context=_ASK + _listed(found.changes),
+            model=model,
+            authorised=authorised,
+        )
     if row.status == "DONE" and "reliable" not in row.result:
         notes = {
             c.get("provision"): c for c in row.result.get("changes", []) if isinstance(c, dict)
@@ -153,4 +167,86 @@ def explain(*, bill: Any, old: Any, new: Any, model: Any = None, authorised: boo
             "dropped": [p for p in notes if p not in {c.provision for c in found.changes}],
         }
         row.save(update_fields=["result", "updated_at"])
+    return row
+
+
+def _explain_in_parts(
+    bill: Any, old: Any, new: Any, found: Comparison, model: Any, authorised: bool
+) -> Any:
+    """One row for the whole pair, from one cached model answer per `PART_SIZE` changes.
+
+    A part's sources are only its provisions, before and after, so the model reads
+    less and answers within its limit. A part row carries ``part`` in its result
+    and no bill: it is never shown or taken for the pair's comparison. A failed
+    part fails the pair; the next run asks again for that part only.
+    """
+    import hashlib
+
+    from django.db import transaction
+
+    from app.riigikogu import analysis
+    from app.riigikogu.enums import AnalysisStatus, AnalysisType
+    from app.riigikogu.models import Analysis
+
+    def part_source(source: Any, index: int, text: str) -> Any:
+        return analysis.Source(
+            document=f"{source.document}@{index}",
+            text=text,
+            digest=hashlib.sha256(text.encode()).hexdigest(),
+            label=getattr(source, "label", ""),
+        )
+
+    parts = []
+    changes = list(found.changes)
+    for index, start in enumerate(range(0, len(changes), PART_SIZE)):
+        chunk = changes[start : start + PART_SIZE]
+        before = "\n".join(f"{c.provision} {c.before}" for c in chunk if c.before)
+        after = "\n".join(f"{c.provision} {c.after}" for c in chunk if c.after)
+        parts.append(
+            analysis.run(
+                AnalysisType.VERSION_CHANGES,
+                [part_source(old, index, before or "-"), part_source(new, index, after or "-")],
+                bill=None,
+                context=_ASK + _listed(chunk),
+                model=model,
+                extra={"part": index},
+                authorised=authorised,
+            )
+        )
+    key = analysis.source_key(AnalysisType.VERSION_CHANGES, [old, new])
+    with transaction.atomic():
+        row, _ = Analysis.objects.get_or_create(
+            analysis_type=AnalysisType.VERSION_CHANGES,
+            source_key=key,
+            schema_version=analysis.SCHEMA_VERSION,
+            prompt_version=analysis.PROMPT_VERSION,
+            defaults={
+                "bill": bill,
+                "sources": [{"document": s.document, "hash": s.digest} for s in (old, new)],
+                "model": getattr(model, "name", ""),
+                "mocked": isinstance(model, analysis.MockModel),
+            },
+        )
+    if row.status == AnalysisStatus.DONE:
+        return row
+    row.input_tokens = sum(p.input_tokens for p in parts)
+    row.output_tokens = sum(p.output_tokens for p in parts)
+    row.attempts = max(p.attempts for p in parts)
+    failed = [i for i, p in enumerate(parts) if p.status != AnalysisStatus.DONE]
+    if failed:
+        row.status = AnalysisStatus.FAILED
+        row.error = f"osad {', '.join(str(i + 1) for i in failed)} / {len(parts)}"[:300]
+        row.save()
+        return row
+    if bill is not None:
+        Analysis.objects.filter(
+            bill=bill, analysis_type=AnalysisType.VERSION_CHANGES, status=AnalysisStatus.DONE
+        ).exclude(pk=row.pk).update(status=AnalysisStatus.SUPERSEDED)
+    row.result = {
+        "changes": [c for p in parts for c in p.result.get("changes", []) if isinstance(c, dict)]
+    }
+    row.rejected = [r for p in parts for r in (p.rejected or [])]
+    row.status = AnalysisStatus.DONE
+    row.error = ""
+    row.save()
     return row
