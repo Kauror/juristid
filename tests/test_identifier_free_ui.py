@@ -259,7 +259,9 @@ def test_search_results_name_topics_by_title(signed_in, marked_matter):
     body = _body(signed_in.get(reverse("search:search"), {"q": "kaubandustavade"}))
 
     assert TITLE in body
-    rows = body.split('class="searchresults"', 1)[1]
+    # Grouped under their Teema (KO 17.12.2026), or the flat list.
+    marker = "data-search-groups" if "data-search-groups" in body else 'class="searchresults"'
+    rows = body.split(marker, 1)[1]
     assert REFERENCE not in rows
 
 
