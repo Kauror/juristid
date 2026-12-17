@@ -89,7 +89,7 @@ reaches the page as HTML (app/search/services.py, Stage-2B brief 42, 70).
       {% endif %}
       {% if filters.matter %}
         <input type="hidden" name="teema" value="{{ filters.matter }}">
-        <a class="searchfilters__teema" href="{{ teema_clear_url }}" data-teema-filter aria-label="Eemalda teema {{ teema_title }}">{{ teema_title }} <span aria-hidden="true">×</span></a>
+        {% if teema_title %}<a class="searchfilters__teema" href="{{ teema_clear_url }}" data-teema-filter aria-label="Eemalda teema {{ teema_title }}">{{ teema_title }} <span aria-hidden="true">×</span></a>{% endif %}
       {% endif %}
       {% if not as_table and not filters.matter %}
         <label class="searchfilters__field">

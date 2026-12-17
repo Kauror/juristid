@@ -90,3 +90,15 @@ def test_a_continued_teema_says_where_its_work_went_under_its_heading(world):
     line = html.split('class="resultrow__continuation"', 1)[1].split("</div>", 1)[0]
     assert "Jätkub teemas" in line
     assert new.display_reference in line
+
+
+def test_one_teema_an_outsider_cannot_see_yields_nothing_and_names_nothing(world, administrator):
+    """The search's own boundary (docs/adr/0181): an outsider reads nothing,
+    and the address's Teema id is never looked up to name it."""
+    _me, closed, _many = world
+    client = Client()
+    client.force_login(administrator)
+    html = client.get("/otsing/", {"q": WORD, "teema": str(closed.pk)}).content.decode()
+    assert closed.title not in html
+    assert "data-teema-filter" not in html
+    assert 'class="resultrow' not in html

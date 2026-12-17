@@ -176,18 +176,30 @@ def search_view(request: HttpRequest) -> HttpResponse:
             "as_table": filters.kind == "teemad",
             "query_was_refused": refused,
             "query_too_short": too_short,
-            **_filter_context(query, filters, facets, counts),
+            **_filter_context(
+                query,
+                filters,
+                facets,
+                counts,
+                teema=results[0].matter.title if filters.matter is not None and results else None,
+            ),
         },
     )
 
 
 def _filter_context(
-    query: str, filters: SearchFilters, facets: list[Facet], counts: dict[str, int]
+    query: str,
+    filters: SearchFilters,
+    facets: list[Facet],
+    counts: dict[str, int],
+    teema: str | None = None,
 ) -> dict[str, Any]:
-    """What the filter bar needs, the same whether the hits are grouped or not."""
-    teema = None
-    if filters.matter is not None:
-        teema = Matter.objects.filter(pk=filters.matter).values_list("title", flat=True).first()
+    """What the filter bar needs, the same whether the hits are grouped or not.
+
+    ``teema``: the one Teema's title, read off a result the reader may see —
+    never looked up by the id in the address, which would name a Teema the
+    reader cannot open.
+    """
     return {
         "query_string": urlencode({"q": query, **filters.params()}),
         "filters": filters,
