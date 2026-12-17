@@ -143,3 +143,28 @@ def test_it_runs_with_the_nightly_helpers_and_is_off_until_switched_on():
     assert Helper.ADDRESSEES in runner.NIGHTLY
     (result,) = runner.run(Helper.ADDRESSEES)
     assert result.state == runner.OFF
+
+
+def test_the_addressees_migration_reverses_and_reapplies_over_a_fill_and_switched_on_helpers():
+    """`ai_helpers/0007` over rows: reversed, it takes only its own switch (with its log)
+    and its table; applied again, that switch comes back off and the others are untouched."""
+    from app.ai_helpers.models import HelperSwitch
+    from tests.test_ai_helpers_switches import _migrate_switches_to
+
+    Organisation.objects.create(name="Rahandusministeerium")
+    submission = _sent()
+    other = switches.update(
+        Helper.VALDKOND, enabled=True, matters=[], owners=[], batch_size=9, actor=None
+    )
+    addressees.run(_on(), 5, False, _answer(submission))
+    assert AddresseeFill.objects.count() == 1
+    try:
+        _migrate_switches_to(("ai_helpers", "0006_the_survey_switch"))
+        _migrate_switches_to(("ai_helpers", "0007_addressees"))
+    finally:
+        _migrate_switches_to(("ai_helpers", "0007_addressees"))
+
+    assert HelperSwitch.objects.get(helper=Helper.ADDRESSEES).enabled is False
+    assert AddresseeFill.objects.count() == 0
+    other.refresh_from_db()
+    assert other.enabled is True and other.batch_size == 9
