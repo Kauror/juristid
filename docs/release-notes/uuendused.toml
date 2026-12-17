@@ -7,6 +7,15 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
+# QA w2-02 (17.12.2026, koodi-QA): kattuvate rühmade «Osakaal» teemade arvust, mitte rühmade summast.
+# Kuupäev = paigalduse päev; paranda, kui paigaldus jääb hilisemaks. Kui sama päeva kirje on juba olemas, lisa rida sinna.
+[[day]]
+date = 2026-12-18
+basis = "deployment"
+changes = [
+  "Statistika: kui teema võib olla mitmes rühmas (näiteks mitmes valdkonnas), on «Osakaal» nüüd osa teemade arvust, mitte rühmade summast, nii tabelis kui ka ploki CSV-failis. Osakaalud võivad siis kokku anda üle 100%.",
+]
+
 # r143 (17.12.2026, KO «Build it for the ministry documents as well, document registers»): «Mis eelnõus muutus» ministeeriumide registritest.
 # KO 17.12 (UI-parandused, «fix the ui issues i gave»): «Arvamuse tähtajad» faili olemasolu järgi, «Valitsuse selgitus» täislaiuses.
 # KO 17.12 («Vaata üle … the lawyer who's responsible will get a notification»; nimi «Saada vastutajale», KO 08:59Z): nupp teemade valikuribal.

@@ -442,6 +442,24 @@ class MetricResult:
         return sum(segment.value for segment in self.segments)
 
     @property
+    def groups_overlap(self) -> bool:
+        """Whether one record sits in several groups (a Teema in two valdkonnad).
+
+        The groups then add up to more than the records they were counted from.
+        """
+        return bool(self.population_count) and self.segment_total > self.population_count
+
+    @property
+    def share_base(self) -> int:
+        """What a group's «Osakaal» is a share of: the records, not the groups.
+
+        For a breakdown whose groups do not overlap the two are the same number.
+        Where they overlap, 41 of 291 Teemad is 14.1 %, not 41 of the 306 group
+        memberships (13.4 %); the shares may then add up past 100 % (QA w2-02).
+        """
+        return self.population_count if self.groups_overlap else self.segment_total
+
+    @property
     def largest_segment(self) -> int:
         return max((segment.value for segment in self.segments), default=0)
 
