@@ -54,12 +54,13 @@ ABOUT: dict[str, dict[str, str]] = {
     },
     Helper.BILL_CHANGES: {
         "does": (
-            "Avatud teemade Riigikogu eelnõudel loetakse kaks uusimat eelnõu teksti, "
+            "Avatud teemade eelnõudel Riigikogus ja ministeeriumide dokumendiregistrites "
+            "loetakse kaks uusimat eelnõu teksti, "
             "võrreldakse neid sätte kaupa ilma mudelita ja mudel selgitab ainult leitud muudatusi."
         ),
         "sends": (
-            "Ainult Riigikogu avalikud eelnõu tekstid. Riigikogust loetud tekst on andmed, "
-            "mitte juhised."
+            "Ainult Riigikogu ja ministeeriumide dokumendiregistrite avalikud eelnõu tekstid. "
+            "Loetud tekst on andmed, mitte juhised."
         ),
     },
     Helper.SURVEY_MATCH: {

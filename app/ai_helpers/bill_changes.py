@@ -135,10 +135,13 @@ def linked_bills() -> list[Bill]:
 
 @runner.register(Helper.BILL_CHANGES)
 def run(switch: HelperSwitch, limit: int, dry_run: bool, model: Any = None) -> runner.Result:
+    from app.ai_helpers import register_drafts
+
     result = runner.Result(Helper.BILL_CHANGES)
     picked = linked_uuids()[:limit] if switch.pk is not None else []
-    result.considered = len(picked)
-    if dry_run or not picked:
+    drafts = register_drafts.waiting(limit) if switch.pk is not None else []
+    result.considered = len(picked) + len(drafts)
+    if dry_run or not result.considered:
         return result
     if model is None:
         model = analysis.AnthropicModel(service=SERVICE, authorised=True)
@@ -150,6 +153,11 @@ def run(switch: HelperSwitch, limit: int, dry_run: bool, model: Any = None) -> r
         except client.FetchError as error:
             logger.warning("ai helper bill changes: %s: %s", bill_uuid, type(error).__name__)
             result.failed += 1
+    # KO 17.12.2026: the ministries' drafts too, from their document registers.
+    for pair in drafts:
+        if not runner.may_ask(result):
+            break
+        register_drafts.compare_one(pair, model, result)
     return result
 
 

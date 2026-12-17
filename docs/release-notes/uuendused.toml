@@ -7,6 +7,15 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
+# r143 (17.12.2026, KO «Build it for the ministry documents as well, document registers»): «Mis eelnõus muutus» ministeeriumide registritest.
+# Kuupäev = paigalduse päev; paranda, kui paigaldus jääb hilisemaks. Kui sama päeva kirje on juba olemas, lisa rida sinna.
+[[day]]
+date = 2026-12-17
+basis = "deployment"
+changes = [
+  "AI abiline «Mis eelnõus muutus» võrdleb nüüd ka ministeeriumide dokumendiregistrites olevaid eelnõu versioone (näiteks kooskõlastusringile ja Vabariigi Valitsusele saadetud tekst). Tulemus on teema «AI» vahekaardil.",
+]
+
 # UI-puhastus (16.12.2026, KO «make me a plan of how we're going to solve those» + mustandid kinnitatud 13:43): PR D — Minu jõustumised, kalendrid, Arhiivikirjad.
 # UI-puhastus (16.12.2026, KO «extremely blue… should be in 2 rows», mustand kinnitatud 13:43): PR G — Teemad → Arvamused, saadetud loend.
 # UI-puhastus (16.12.2026, KO «remove all the Kuidas arvutatakse … info icon» + «bold text link», mustand kinnitatud 13:43): PR C — Statistika.
