@@ -108,7 +108,7 @@ def test_the_page_shows_the_filters_and_keeps_them_in_its_links(teemad) -> None:
     me, *_ = teemad
     html = _signed_in(me).get("/otsing/", {"q": WORD, "olek": "avatud"}).content.decode()
     assert "data-search-filters" in html
-    assert 'value="avatud" selected' in html
+    assert 'aria-current="true">Avatud <span class="segmented__count">' in html
     assert "Ainult minu teemad" in html
     # The kind chips keep the state filter, and «Kõik» is the active one.
     assert "liik=teemad&amp;olek=avatud" in html

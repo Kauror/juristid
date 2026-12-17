@@ -1,0 +1,37 @@
+{% load people %}
+{% comment %}
+  The Teemad tab as a table (KO 17.12.2026): Pealkiri / Vastutaja / Etapp /
+  Muudetud, a heading sorts by its column and keeps every filter. Open Teemad
+  first and marked when the order is «Avatud ees».
+{% endcomment %}
+<table class="table searchtable" data-teemad-table>
+  <thead>
+    <tr>
+      <th scope="col"><a href="{{ sort_links.pealkiri }}"{% if filters.order == "pealkiri" %} aria-current="true"{% endif %}>Pealkiri</a></th>
+      <th scope="col"><a href="{{ sort_links.vastutaja }}"{% if filters.order == "vastutaja" %} aria-current="true"{% endif %}>Vastutaja</a></th>
+      <th scope="col">Etapp</th>
+      <th scope="col"><a href="{{ sort_links.muudetud }}"{% if filters.order == "muudetud" %} aria-current="true"{% endif %}>Muudetud</a></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+      {% if row.closed_from_here %}
+        <tr class="searchtable__divider" data-closed-divider><td colspan="4">Suletud · {{ closed_count }}</td></tr>
+      {% endif %}
+      <tr class="{% if row.open %}searchtable__row--open{% endif %}">
+        <td>
+          <a class="searchtable__title" href="{{ row.target }}">{{ row.result.matter.title }}</a>
+          {% if row.action %}<span class="searchtable__note">järgmiseks: {{ row.action.text|truncatechars:60 }}</span>{% endif %}
+          {% if row.continuation %}<span class="searchtable__note">{% include "matters/partials/continuation_line.html" with line=row.continuation %}</span>{% endif %}
+        </td>
+        <td>{% if row.result.matter.owner %}{{ row.result.matter.owner|name_among:colleagues }}{% else %}—{% endif %}</td>
+        <td>
+          {% if row.result.matter.stage %}<span class="badge">{{ row.result.matter.stage.label_et }}</span>{% endif %}
+          {% if row.result.matter.record_mode == "ARCHIVE" %}<span class="badge badge--archive">Arhiiv</span>{% endif %}
+          {% if not row.result.matter.is_open %}<span class="badge badge--closed">Suletud</span>{% endif %}
+        </td>
+        <td class="searchtable__date">{{ row.result.matter.updated_at|date:"d.m.Y" }}</td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>

@@ -29,14 +29,23 @@ from app.matters.continuation_lines import continuation_lines
 from app.matters.models import Matter
 from app.matters.selectors import current_action_of, open_action_prefetch
 from app.search import destinations
-from app.search.filters import KIND_GROUPS, STATE_CHOICES, SearchFilters
+from app.search.filters import (
+    CHANGED_CHOICES,
+    KIND_GROUPS,
+    ORDER_CHOICES,
+    STATE_CHOICES,
+    SearchFilters,
+)
 from app.search.links import target_path
 from app.search.models import SearchSourceKind
 from app.search.services import (
     MATCH_REFERENCE,
     MAX_QUERY_CHARACTERS,
+    ORDER_OPEN_FIRST,
     clean_query,
+    one_search,
     search_documents,
+    search_facets,
     search_matters,
     search_page,
 )
@@ -69,13 +78,30 @@ def search_view(request: HttpRequest) -> HttpResponse:
     # further condition on the authorized results, applied before ranking, so
     # the count and the pages are of the narrowed set (app/search/filters.py).
     filters = SearchFilters.from_query(request.GET)
-    found = search_page(
-        query=query,
-        user=request.user,
-        page_number=request.GET.get("leht"),
-        source_kinds=filters.source_kinds(),
-        narrowing=filters.narrowing(request.user),
-    )
+    # Avatud/Suletud counts and the «Vastutaja» choices, in one statement over
+    # the matches without those two filters (KO 17.12.2026). The same rows give
+    # the page's total, so the full page is not counted a second time.
+    with one_search():
+        facets = (
+            search_facets(
+                query=query,
+                user=request.user,
+                source_kinds=filters.source_kinds(),
+                narrowing=filters.narrowing(request.user, facets=True),
+            )
+            if query
+            else []
+        )
+        counts = _state_counts(facets, filters)
+        found = search_page(
+            query=query,
+            user=request.user,
+            page_number=request.GET.get("leht"),
+            source_kinds=filters.source_kinds(),
+            narrowing=filters.narrowing(request.user),
+            order=filters.order,
+            total=counts[filters.state] if query else None,
+        )
     results = found.results
     # Counted with the same authorized queryset that produced the rows, so the
     # number can never describe a result set the user is not allowed to have.
@@ -105,7 +131,7 @@ def search_view(request: HttpRequest) -> HttpResponse:
     # elsewhere, never a query per row (app/matters/continuation_lines.py).
     continued = continuation_lines(matters, viewer_for(request))
 
-    rows = [
+    rows: list[dict[str, Any]] = [
         {
             "result": result,
             "action": current_action_of(result.matter, request.user) if result.is_matter else None,
@@ -114,6 +140,15 @@ def search_view(request: HttpRequest) -> HttpResponse:
         }
         for result in results
     ]
+    # Open Teemad first (KO 17.12.2026): their rows are marked, and the first
+    # closed row after an open one carries «Suletud · N».
+    open_first = filters.order == ORDER_OPEN_FIRST
+    previous_open = False
+    for row in rows:
+        is_open = bool(row["result"].matter and row["result"].matter.is_open)
+        row["open"] = open_first and is_open
+        row["closed_from_here"] = open_first and previous_open and not is_open
+        previous_open = is_open
 
     return render(
         request,
@@ -134,6 +169,13 @@ def search_view(request: HttpRequest) -> HttpResponse:
             "filters": filters,
             "kind_links": _kind_links(query, filters),
             "state_choices": STATE_CHOICES,
+            "state_links": _state_links(query, filters, counts),
+            "closed_count": counts["suletud"],
+            "owner_choices": _owner_choices(facets, filters),
+            "changed_choices": CHANGED_CHOICES,
+            "order_choices": ORDER_CHOICES,
+            "sort_links": _sort_links(query, filters),
+            "as_table": filters.kind == "teemad",
             "year_choices": _year_choices() if query else (),
             "clear_filters_url": f"{reverse('search:search')}?{urlencode({'q': query})}",
             "query_was_refused": refused,
@@ -179,6 +221,62 @@ def _kind_links(query: str, filters: SearchFilters) -> list[dict[str, Any]]:
         }
         for key, label in (("", "Kõik"), *((key, label) for key, label, _ in KIND_GROUPS))
     ]
+
+
+def _state_counts(
+    facets: list[tuple[bool | None, Any, str, int]], filters: SearchFilters
+) -> dict[str, int]:
+    """Kõik / Avatud / Suletud, each as many rows as choosing it would show."""
+    counts = {"": 0, "avatud": 0, "suletud": 0}
+    for is_open, owner, _, rows in facets:
+        if filters.owner is not None and owner != filters.owner:
+            continue
+        counts[""] += rows
+        if is_open is True:
+            counts["avatud"] += rows
+        elif is_open is False:
+            counts["suletud"] += rows
+    return counts
+
+
+def _state_links(
+    query: str, filters: SearchFilters, counts: dict[str, int]
+) -> list[dict[str, Any]]:
+    base = reverse("search:search")
+    return [
+        {
+            "label": label if key else "Kõik",
+            "count": counts[key],
+            "active": filters.state == key,
+            "href": f"{base}?{urlencode({'q': query, **filters.with_state(key).params()})}",
+        }
+        for key, label in STATE_CHOICES
+    ]
+
+
+def _owner_choices(
+    facets: list[tuple[bool | None, Any, str, int]], filters: SearchFilters
+) -> list[tuple[str, str]]:
+    """The people whose Teemad are among the matches, by name; no query of its own."""
+    owners = {
+        str(owner): name
+        for is_open, owner, name, _ in facets
+        if owner is not None and (not filters.state or (filters.state == "avatud") is bool(is_open))
+    }
+    if filters.owner is not None and str(filters.owner) not in owners:
+        owners[str(filters.owner)] = next(
+            (name for _, owner, name, _ in facets if owner == filters.owner), ""
+        )
+    return sorted(owners.items(), key=lambda item: item[1].casefold())
+
+
+def _sort_links(query: str, filters: SearchFilters) -> dict[str, str]:
+    """A column heading's link: that order, everything else kept."""
+    base = reverse("search:search")
+    return {
+        key: f"{base}?{urlencode({'q': query, **filters.with_order(key).params()})}"
+        for key, _ in ORDER_CHOICES
+    }
 
 
 def _year_choices() -> list[int]:

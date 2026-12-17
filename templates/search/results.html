@@ -42,14 +42,34 @@ reaches the page as HTML (app/search/services.py, Stage-2B brief 42, 70).
           <a class="segmented__option{% if link.active %} is-active{% endif %}" href="{{ link.href }}"{% if link.active %} aria-current="true"{% endif %}>{{ link.label }}</a>
         {% endfor %}
       </nav>
+      {% if filters.state %}<input type="hidden" name="olek" value="{{ filters.state }}">{% endif %}
+      {% comment %}Avatud/Suletud in sight, with what each would show (KO 17.12.2026).{% endcomment %}
+      <nav class="segmented" aria-label="Teema olek" data-state-links>
+        {% for link in state_links %}
+          <a class="segmented__option{% if link.active %} is-active{% endif %}" href="{{ link.href }}"{% if link.active %} aria-current="true"{% endif %}>{{ link.label }} <span class="segmented__count">{{ link.count }}</span></a>
+        {% endfor %}
+      </nav>
       <label class="searchfilters__field">
-        <span class="visually-hidden">Teema olek</span>
-        <select name="olek">
-          {% for value, label in state_choices %}
-            <option value="{{ value }}"{% if filters.state == value %} selected{% endif %}>{{ label }}</option>
+        <span class="searchfilters__label">Vastutaja</span>
+        <select name="vastutaja">
+          <option value="">Kõik</option>
+          {% for value, name in owner_choices %}
+            <option value="{{ value }}"{% if filters.owner|stringformat:"s" == value %} selected{% endif %}>{{ name }}</option>
           {% endfor %}
         </select>
       </label>
+      <label class="searchfilters__field">
+        <span class="searchfilters__label">Muudetud</span>
+        <select name="muudetud">
+          {% for value, label in changed_choices %}
+            <option value="{{ value }}"{% if filters.changed == value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      {% if filters.changed == "vahemik" %}
+        <label class="searchfilters__field"><span class="visually-hidden">Muudetud alates</span><input type="date" name="alates" value="{{ filters.changed_from|date:'Y-m-d' }}"></label>
+        <label class="searchfilters__field"><span class="visually-hidden">Muudetud kuni</span><input type="date" name="kuni" value="{{ filters.changed_to|date:'Y-m-d' }}"></label>
+      {% endif %}
       <label class="searchfilters__field">
         <span class="visually-hidden">Aruandlusaasta</span>
         <select name="aasta">
@@ -67,6 +87,14 @@ reaches the page as HTML (app/search/services.py, Stage-2B brief 42, 70).
       {% if filters.active %}
         <a class="searchfilters__clear" href="{{ clear_filters_url }}">Tühjenda filtrid</a>
       {% endif %}
+      <label class="searchfilters__field searchfilters__order">
+        <span class="searchfilters__label">Järjesta</span>
+        <select name="jarjesta">
+          {% for value, label in order_choices %}
+            <option value="{{ value }}"{% if filters.order == value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
     </form>
   {% endif %}
 
@@ -108,8 +136,12 @@ reaches the page as HTML (app/search/services.py, Stage-2B brief 42, 70).
           <span class="sectionlabel__note">{{ page.start_index }}–{{ page.end_index }}</span>
         {% endif %}
       </p>
+      {% if as_table %}
+        {% include "search/partials/teemad_table.html" %}
+      {% else %}
       <div class="searchresults">
         {% for row in rows %}
+          {% if row.closed_from_here %}<div class="searchresults__divider" data-closed-divider>Suletud · {{ closed_count }}</div>{% endif %}
           {% comment %}
             **The file itself, one click from its result** (QoL round
             2026-10-25). A row that is one document's text carries the matched
@@ -121,7 +153,7 @@ reaches the page as HTML (app/search/services.py, Stage-2B brief 42, 70).
             downloads (app/documents/inline.py). Every row gets the wrapper so
             the list keeps one shape and one separator rule.
           {% endcomment %}
-          <div class="resultrow{% if row.continuation %} resultrow--continued{% endif %}">
+          <div class="resultrow{% if row.continuation %} resultrow--continued{% endif %}{% if row.open %} resultrow--open{% endif %}">
             <a class="result" href="{{ row.target }}">
               <span class="result__head">
                 <span class="badge badge--source">{{ row.result.source_label }}</span>
@@ -158,16 +190,16 @@ reaches the page as HTML (app/search/services.py, Stage-2B brief 42, 70).
                 <span class="result__snippet">„{% for run in row.result.snippet %}{% if run.highlight %}<mark>{{ run.text }}</mark>{% else %}{{ run.text }}{% endif %}{% endfor %}“</span>
               {% endif %}
 
-              <span class="result__why">
-                vaste: {{ row.result.match_label|lower }}
-                {% if row.result.is_matter %}
-                  {% if row.result.matter.is_open %}· avatud{% else %}· suletud{% endif %}
+              {% comment %}No «vaste: …» (KO 17.12.2026: not for the user); the match kind stays in data-match for tests and MCP.{% endcomment %}
+              {% if row.result.is_matter %}
+                <span class="result__why" data-match="{{ row.result.match_kind }}">
+                  {% if row.result.matter.is_open %}avatud{% else %}suletud{% endif %}
                   {% if row.result.matter.owner %}· vastutaja {{ row.result.matter.owner|name_among:colleagues }}{% endif %}
                   {% if row.action %}
                     · järgmiseks: {{ row.action.text|truncatechars:60 }}
                   {% endif %}
-                {% endif %}
-              </span>
+                </span>
+              {% endif %}
             </a>
             {% with file=row.result.document_file %}
               {% if file %}
@@ -199,6 +231,7 @@ reaches the page as HTML (app/search/services.py, Stage-2B brief 42, 70).
           </div>
         {% endfor %}
       </div>
+      {% endif %}
       {% include "components/pagination.html" with page=page query_string=query_string %}
     </div>
   {% endif %}
