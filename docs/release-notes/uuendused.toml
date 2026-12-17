@@ -28,6 +28,7 @@ changes = [
   "Menetluse kulg: kui etapi kuupäev on alles tulemas (näiteks «Jõustumine 1.1.2027»), on selle etapi juba tehtud tegevuste täpid enne etappi, mitte rea lõpus.",
   "Otsing: teema, mille pealkirjas on otsitav sõna mis tahes käändes (näiteks «pakendiseadus» ja «Pakendiseaduse muutmise …»), on nüüd eespool kui teemad, kus see sõna on ainult tekstis. Vastete alt on kadunud rida «vaste: …».",
   "Otsing: avatud ja suletud teemade arv on nuppudel «Avatud» ja «Suletud». Lisaks saab vasteid valida vastutaja ja muutmise aja järgi («Muudetud»: 30 päeva, see aasta või vahemik) ning järjestada («Järjesta»). Vaikimisi on avatud teemad eespool ja esile tõstetud, nende järel on «Suletud». Vahekaart «Teemad» on tabel veergudega Pealkiri, Vastutaja, Etapp ja Muudetud, ja veeru nime vajutades saab selle järgi järjestada.",
+  "Otsing: vasted on rühmitatud teema alla. Iga teema all on kolm parimat vastet ja link «Näita kõiki N vastet selles teemas». Avatud teemad on eespool ja esile tõstetud. «Rühmita: Ei» näitab vasted ühe loendina nagu varem. Vahekaart «Teemad» jääb tabeliks.",
   "Statistika → Küsi: küsimusele ühe valdkonna arvamuste kohta («välistööjõud arvamused 2026») vastatakse selle valdkonna arvudega ja arvamuste endi loeteluga (kuupäev, teema, adressaat, saatja, jurist) ning kuude kaupa.",
 ]
 
