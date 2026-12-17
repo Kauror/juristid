@@ -206,18 +206,22 @@ def _tables(results: list[MetricResult]) -> list[dict[str, Any]]:
 
 
 def _trends(results: list[MetricResult]) -> list[dict[str, Any]]:
-    items = [
-        {
-            "result": result,
-            "trend": charts.trend(result),
-            "bars": charts.bars(result),
-            "summary": charts.summarise(result),
-        }
-        for result in results
-    ]
-    # A trend needs two measurements (KO 17.12.2026): one year, or none, is
-    # not shown at all rather than as «Ühest mõõtmisest trendi ei joonistata».
-    return [item for item in items if getattr(item["trend"], "is_drawable", False)]
+    items = []
+    for result in results:
+        trend = charts.trend(result)
+        # A trend needs two measurements (KO 17.12.2026): one year, or none, is
+        # not shown at all rather than as «Ühest mõõtmisest trendi ei joonistata».
+        if not trend.is_drawable:
+            continue
+        items.append(
+            {
+                "result": result,
+                "trend": trend,
+                "bars": charts.bars(result),
+                "summary": charts.summarise(result),
+            }
+        )
+    return items
 
 
 def _matrices(results: list[MetricResult]) -> list[dict[str, Any]]:
