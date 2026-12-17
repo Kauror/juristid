@@ -775,21 +775,64 @@ def _plain_words(term: str) -> tuple[str, ...]:
     return tuple(_WORD.findall(term))
 
 
+#: ``-"maks"``: one quoted word excluded, which `_EXCLUDED_WORD` does not read.
+_EXCLUDED_QUOTED_WORD = re.compile(r'(?:^|\s)-"(\w+)"')
+
+#: Case endings stripped from an excluded word before it is matched as a
+#: prefix, longest first, so «-maksude» excludes «maks» and «maksud» too.
+_CASE_ENDINGS = (
+    "dele", "tele", "dest", "test", "deks", "teks", "desse",
+    "ide", "ude", "des", "tes", "sse", "ga", "ta", "st", "le", "lt", "ks", "na",
+    "de", "te", "d", "t", "s", "l", "u", "i", "e", "a",
+)  # fmt: skip
+#: Shorter than this, an excluded word is matched whole: a three-letter root
+#: would exclude half the corpus.
+_ROOT_MINIMUM = 4
+
+
+def _excluded_root(word: str) -> str:
+    """«maksude» → «maks»: the word with one case ending off, never under four letters."""
+    word = word.casefold()
+    for ending in _CASE_ENDINGS:
+        if word.endswith(ending) and len(word) - len(ending) >= _ROOT_MINIMUM:
+            return word[: -len(ending)]
+    return word
+
+
 def _excluded(term: str) -> Q | None:
-    """Rows holding a word the query excludes, or ``None`` when it excludes none.
+    """Rows a word the query excludes reaches, or ``None`` when it excludes none.
 
     The full-text tiers obey ``-maks`` because `websearch_to_tsquery` does. The
     title-phrase and fuzzy tiers read the term another way — `phraseto_tsquery`
     drops the minus, trigram similarity never sees it — so without this a title
     *containing* the excluded word was ranked first, as a title phrase; the
     `simple` word tier obeys the minus only for the word exactly as typed.
-    Stemmed, like the Estonian full-text tier that defines what "excluded"
-    means, and applied by `_build` to every tier but the exact title.
+    Applied by `_build` to every tier but the exact title.
+
+    **Every form of the word, and its Teema** (KO 17.12.2026). The Estonian
+    stemmer gives «maks» and «maksud» different stems, so ``-maks`` let
+    «maksud» through and ``-maksude`` let a Teema titled «… maks» through. The
+    word is now also matched as a prefix of its root (`_excluded_root`) in the
+    unstemmed `simple` vector, ``-"maks"`` counts as ``-maks``, and a row of a
+    Teema whose title holds the word is excluded with it: grouped under its
+    Teema, that row would bring back the very title the reader excluded.
     """
-    words = tuple(dict.fromkeys(_EXCLUDED_WORD.findall(_QUOTED.sub(" ", term))))
+    unquoted = _QUOTED.sub(" ", term)
+    words = tuple(
+        dict.fromkeys(_EXCLUDED_WORD.findall(unquoted) + _EXCLUDED_QUOTED_WORD.findall(term))
+    )
     if not words:
         return None
-    return Q(search_estonian=tsquery_of(" | ".join(words), config="estonian"))
+    roots = tuple(dict.fromkeys(_excluded_root(word) for word in words))
+    prefixes = " | ".join(f"{root}:*" for root in roots)
+    in_row = Q(search_estonian=tsquery_of(" | ".join(words), config="estonian")) | Q(
+        search_simple=tsquery_of(prefixes, config="simple")
+    )
+    excluded_teemad = SearchDocument.objects.filter(
+        source_kind=SearchSourceKind.MATTER,
+        search_title=tsquery_of(prefixes, config="estonian"),
+    ).values("matter_id")
+    return in_row | Q(matter_id__in=excluded_teemad)
 
 
 def _tsquery_text(words: tuple[str, ...], *, prefix: bool = False) -> str:
