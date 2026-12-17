@@ -134,7 +134,7 @@ def with_acts_and_years(steps: list[RailStep], acts: dict[str, PhaseActs]) -> li
                 # it, where the strip ends and they read as still to come (KO
                 # 17.12.2026, 2026_262). «N tegevust» stays under the phase.
                 before = drawn[-1]
-                drawn[-1] = dataclasses.replace(before, acts=before.acts + phase.dots)
+                drawn[-1] = dataclasses.replace(before, acts=(*before.acts, *phase.dots))
                 changes["acts"] = ()
         drawn.append(dataclasses.replace(step, **changes) if changes else step)
     return drawn
