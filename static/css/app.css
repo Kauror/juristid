@@ -20231,3 +20231,214 @@ details[open] > .searchgroup__summary .searchgroup__head::before {
     text-align: center;
   }
 }
+
+/* ==========================================================================
+ * Statistika blocks: the view switch, the drawings behind it and the masonry
+ * grid (KO 17.12.2026; templates/reporting/_block_tools.html,
+ * static/js/stat-views.js). Series colours are the chart tokens
+ * (`--chart-series-N`), then the same eight lightened; the unknown bucket is
+ * neutral. Text never wears a series colour.
+ * ========================================================================== */
+
+.statview {
+  --statview-colour: var(--chart-series-0);
+}
+
+.statview__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--spacing-2);
+  margin-left: auto;
+}
+
+.statview__switch {
+  display: inline-flex;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.statview__button {
+  appearance: none;
+  border: 0;
+  border-right: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--typography-size-meta);
+  line-height: 1.2;
+  padding: 3px var(--spacing-2);
+  min-height: 24px;
+  cursor: pointer;
+}
+
+.statview__button:last-child {
+  border-right: 0;
+}
+
+.statview__button:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.statview__button[aria-pressed="true"] {
+  background: var(--surface-selected);
+  color: var(--text-primary);
+  font-weight: var(--typography-weight-semibold);
+}
+
+.statview__button:focus-visible,
+.statview__download:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.statview__download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+}
+
+.statview__download:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.statview__pane {
+  min-width: 0;
+}
+
+.statview__svg {
+  width: 100%;
+  max-width: 760px;
+  height: auto;
+  display: block;
+}
+
+.statview__fill {
+  fill: var(--statview-colour);
+}
+
+.statview__line {
+  fill: none;
+  stroke: var(--statview-colour);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.statview__bar {
+  fill: var(--accent-primary);
+}
+
+.statview a:hover > .statview__bar,
+.statview a:focus-visible > .statview__bar {
+  fill: var(--accent-hover);
+}
+
+.statview a:hover > .statview__fill,
+.statview a:focus-visible > .statview__fill {
+  opacity: 0.8;
+}
+
+.statview__value {
+  fill: var(--text-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.statview__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-1) var(--spacing-3);
+  list-style: none;
+  margin: var(--spacing-2) 0 0;
+  padding: 0;
+  font-size: var(--typography-size-meta);
+  color: var(--text-secondary);
+}
+
+.statview__legend--column {
+  flex-direction: column;
+  margin: 0;
+}
+
+.statview__legend-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--spacing-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.statview__swatch {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--statview-colour);
+}
+
+.statview__s--0 { --statview-colour: var(--chart-series-0); }
+.statview__s--1 { --statview-colour: var(--chart-series-1); }
+.statview__s--2 { --statview-colour: var(--chart-series-2); }
+.statview__s--3 { --statview-colour: var(--chart-series-3); }
+.statview__s--4 { --statview-colour: var(--chart-series-4); }
+.statview__s--5 { --statview-colour: var(--chart-series-5); }
+.statview__s--6 { --statview-colour: var(--chart-series-6); }
+.statview__s--7 { --statview-colour: var(--chart-series-7); }
+.statview__s--8 { --statview-colour: color-mix(in srgb, var(--chart-series-0) 55%, var(--surface-raised)); }
+.statview__s--9 { --statview-colour: color-mix(in srgb, var(--chart-series-1) 55%, var(--surface-raised)); }
+.statview__s--10 { --statview-colour: color-mix(in srgb, var(--chart-series-2) 55%, var(--surface-raised)); }
+.statview__s--11 { --statview-colour: color-mix(in srgb, var(--chart-series-3) 55%, var(--surface-raised)); }
+.statview__s--12 { --statview-colour: color-mix(in srgb, var(--chart-series-4) 55%, var(--surface-raised)); }
+.statview__s--13 { --statview-colour: color-mix(in srgb, var(--chart-series-5) 55%, var(--surface-raised)); }
+.statview__s--14 { --statview-colour: color-mix(in srgb, var(--chart-series-6) 55%, var(--surface-raised)); }
+.statview__s--15 { --statview-colour: color-mix(in srgb, var(--chart-series-7) 55%, var(--surface-raised)); }
+.statview__s--unknown { --statview-colour: var(--border-strong); }
+
+.statdonut {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-4);
+}
+
+.statdonut__ring {
+  flex: none;
+  max-width: 100%;
+  height: auto;
+}
+
+.statdonut__total {
+  fill: var(--text-primary);
+  font-size: 22px;
+  font-weight: var(--typography-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.statdonut__caption {
+  fill: var(--text-muted);
+  font-size: 12px;
+}
+
+/* Masonry: with script, each block spans as many 8px rows as it is tall
+   (stat-views.js), so a short block fills the gap under a short neighbour.
+   Rows have no gap of their own; the block's margin is the gap. */
+.statmasonry {
+  align-items: start;
+}
+
+.statmasonry--on {
+  grid-auto-rows: 8px;
+  row-gap: 0;
+}
+
+.statmasonry--on > * {
+  margin-bottom: var(--spacing-4);
+}

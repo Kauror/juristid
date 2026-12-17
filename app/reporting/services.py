@@ -462,6 +462,37 @@ PAGE_GROUPS: tuple[tuple[str, list[str]], ...] = (
     ("QUALITY_CHARTS", QUALITY_CHARTS),
 )
 
+#: The metrics a tab draws as a block with its own table — and so its own CSV
+#: (KO 17.12.2026, `reporting:block_csv`). Cards are not blocks: a card has no
+#: table. A key outside this set has no block anywhere and its CSV is a 404.
+TREND_BLOCK_METRICS: frozenset[str] = frozenset(
+    {
+        *MATTERS_TRENDS,
+        *ACTIVITY_TRENDS,
+        *ACTIVITY_ARCHIVE_TRENDS,
+        # Ajalugu draws this one of its charts as a trend (views.historical_materials).
+        keys.LEGACY_SOURCE_PAGES_BY_YEAR,
+    }
+)
+
+BLOCK_METRICS: frozenset[str] = frozenset(
+    {
+        *TREND_BLOCK_METRICS,
+        *MATTERS_MATRICES,
+        *MATTERS_CHARTS,
+        *MATTERS_TABLES,
+        *MATTERS_COMPOSITION_MATRICES,
+        *ACTIVITY_CHARTS,
+        *ACTIVITY_TABLES,
+        *ACTIVITY_ARCHIVE_CHARTS,
+        *ACTIVITY_ARCHIVE_MATRICES,
+        *ACTIVITY_DEADLINE_CHARTS,
+        *ACTIVITY_VOLUME_MATRICES,
+        *HISTORICAL_CHARTS,
+        *QUALITY_CHARTS,
+    }
+)
+
 
 def matters_page(context: ReportingContext) -> Page:
     return Page(

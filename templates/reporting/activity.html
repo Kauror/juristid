@@ -46,7 +46,7 @@ says so (master specification 18.8).
       nendele saajatele. Struktuurne kirje tekib alles selles süsteemis, seega
       varasemate aastate kohta siin mõõtmist ei ole.
     </p>
-    <div class="chartgrid">
+    <div class="chartgrid statmasonry">
       {% for item in trends %}
         {% include "reporting/_trend.html" with item=item %}
       {% endfor %}
@@ -83,7 +83,7 @@ says so (master specification 18.8).
         {% include "reporting/_metric.html" with result=item.result %}
       {% endfor %}
     </div>
-    <div class="chartgrid">
+    <div class="chartgrid statmasonry">
       {% comment %}
         The cards above already print each metric's notes, so the charts do not
         repeat them; the bar labels wrap, because three «ei saa kontrollida»
@@ -108,7 +108,7 @@ says so (master specification 18.8).
       failinimest — see on allika metaandmed, mitte väljasaatmise aeg. Neid arve
       ei liideta saadetud arvamustega.
     </p>
-    <div class="chartgrid">
+    <div class="chartgrid statmasonry">
       {% for item in archive_trends %}
         {% include "reporting/_trend.html" with item=item %}
       {% endfor %}
@@ -124,7 +124,7 @@ says so (master specification 18.8).
 
   <section aria-labelledby="tegevus-jaotus-heading">
     <h2 class="sectionlabel" id="tegevus-jaotus-heading">Jaotused</h2>
-    <div class="chartgrid">
+    <div class="chartgrid statmasonry">
       {% for item in compositions %}
         {% include "reporting/_composition.html" with item=item %}
       {% endfor %}
@@ -137,7 +137,7 @@ says so (master specification 18.8).
       Ainult adressaadid. Rollis „teadmiseks“ olevad saajad on eraldi fakt ja
       neid siin ei loeta.
     </p>
-    <div class="chartgrid">
+    <div class="chartgrid statmasonry">
       {% for item in recipient_tables %}
         {% include "reporting/_composition.html" with item=item %}
       {% endfor %}

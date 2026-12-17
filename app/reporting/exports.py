@@ -42,10 +42,13 @@ from urllib.parse import urlencode
 from django.http import StreamingHttpResponse
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.text import slugify
 
 from app.core.csv_safety import csv_safe_row
 from app.core.http import content_disposition
+from app.reporting import charts
 from app.reporting.context import ReportingContext
+from app.reporting.metric_types import Matrix, MetricResult
 from app.reporting.selectors import historical, quality
 from app.reporting.selectors import submissions as submission_selectors
 from app.reporting.selectors.base import in_reporting_year, visible_matters
@@ -350,3 +353,54 @@ def quality_csv(context: ReportingContext) -> CsvExport:
 def export_url(context: ReportingContext, slug: str, **extra: str) -> str:
     params = {**context.query_params(), **{k: v for k, v in extra.items() if v}}
     return f"{reverse('reporting:export', kwargs={'slug': slug})}?{urlencode(params)}"
+
+
+# ---------------------------------------------------------------------------
+# One block's table (KO 17.12.2026)
+# ---------------------------------------------------------------------------
+
+
+def _decimal(value: float) -> str:
+    """A share for Estonian Excel: a decimal comma, one place, no percent sign."""
+    return f"{value:.1f}".replace(".", ",")
+
+
+def _segment_rows(result: MetricResult, *, trend: bool) -> Iterator[list[Any]]:
+    """The block's table as the page prints it: a period list, or a breakdown."""
+    rows = charts.bars(result)
+    if trend:
+        yield ["Periood", "Arv"]
+        for bar in rows:
+            yield [bar.label, bar.value]
+        return
+    has_notes = any(bar.note for bar in rows)
+    yield ["Rühm", "Arv", "Osakaal (%)", *(["Märkus"] if has_notes else [])]
+    for bar in rows:
+        label = f"{bar.label} (määramata)" if bar.is_unknown else bar.label
+        yield [label, bar.value, _decimal(bar.share * 100), *([bar.note] if has_notes else [])]
+
+
+def _matrix_rows(matrix: Matrix) -> Iterator[list[Any]]:
+    """The matrix table, totals and all, as the selector produced them."""
+    share = [matrix.share_header] if matrix.share_header else []
+    yield [matrix.row_header, *matrix.columns, "Kokku", *share]
+    for row in matrix.rows:
+        label = f"{row.label} (määramata)" if row.is_unknown else row.label
+        cells = ["" if cell.missing else cell.value for cell in row.cells]
+        shares = [row.share_text.replace("%", "").strip()] if matrix.share_header else []
+        yield [label, *cells, row.total, *shares]
+    yield ["Kokku", *matrix.column_totals, matrix.grand_total, *([""] if share else [])]
+
+
+def block_csv(result: MetricResult, *, trend: bool) -> CsvExport:
+    """Exactly the table one Statistika block shows, under the page's filters.
+
+    Named after the block's Estonian title, so a folder of downloads reads
+    like the page they came from.
+    """
+    if result.matrix is not None and not result.matrix.is_empty:
+        rows = list(_matrix_rows(result.matrix))
+    else:
+        rows = list(_segment_rows(result, trend=trend))
+    filename = f"{slugify(result.definition.label_et) or 'statistika'}.csv"
+    return _stream(iter(rows), filename, row_count=max(len(rows) - 1, 0))
