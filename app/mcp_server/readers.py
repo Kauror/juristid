@@ -4574,6 +4574,8 @@ def opinion_statistics(
     start: str | None = None,
     end: str | None = None,
     lawyer: str | None = None,
+    valdkond: str | None = None,
+    with_opinions: bool = False,
 ) -> dict[str, Any]:
     """`get_opinion_statistics`: Koda's opinions in a period, as Statistika shows them.
 
@@ -4609,7 +4611,8 @@ def opinion_statistics(
         )
     if lawyer:
         params["jurist"] = lawyer
-    found = figures_for(user, params)
+    area_key, area_label = _valdkond_of(user, valdkond) if valdkond else ("", "")
+    found = figures_for(user, params, area_key)
     if lawyer and (found.jurist_notice or not found.jurist):
         raise InvalidArgument(
             "No single lawyer answers to that name; use a name from `by_lawyer` of the "
@@ -4617,7 +4620,7 @@ def opinion_statistics(
         )
 
     summary = found.summary
-    return {
+    answer = {
         "period": {
             "label": found.period.label,
             "from": found.period.start.isoformat(),
@@ -4629,6 +4632,7 @@ def opinion_statistics(
             },
         },
         "lawyer": found.jurist_label or None,
+        "valdkond": area_label or None,
         "figures": {
             "opinions_sent": summary.sent,
             "opinions_sent_before": summary.sent_before,
@@ -4670,6 +4674,79 @@ def opinion_statistics(
             for record in found.records
         ],
         "note": STATISTICS_NOTE,
+    }
+    if with_opinions:
+        answer.update(_opinion_list(found))
+    return answer
+
+
+#: How many opinions `with_opinions` lists: enough for a Valdkond's year, short of the cut.
+OPINIONS_LISTED = 60
+
+
+def _valdkond_of(user: Any, wanted: str) -> tuple[str, str]:
+    """The Valdkond ``wanted`` names, as ``(key, label)``: its label or key, case and
+    accents as typed; else the one label that contains it. Else InvalidArgument."""
+    from app.reporting import opinions
+
+    areas = {
+        key: name for matter in opinions.matter_facts(user).values() for key, name in matter.areas
+    }
+    folded = wanted.strip().casefold()
+    exact = [(k, n) for k, n in areas.items() if folded in (k.casefold(), n.casefold())]
+    found = exact or [(k, n) for k, n in areas.items() if folded in n.casefold()]
+    if len(found) == 1:
+        return found[0]
+    names = ", ".join(sorted(areas.values(), key=str.casefold))
+    raise InvalidArgument(f"valdkond must be one of: {names}.")
+
+
+def _opinion_list(found: Any) -> dict[str, Any]:
+    """The period's opinions, newest first: what was sent, on which Teema, to whom."""
+    from app.submissions.models import Submission
+
+    period = found.period
+    facts = sorted(
+        (f for f in found.facts if period.start <= f.sent_on <= period.end),
+        key=lambda f: (f.sent_on, f.record_id),
+        reverse=True,
+    )
+    shown = facts[:OPINIONS_LISTED]
+    submission_ids = [
+        f.record_id.split(":", 1)[1] for f in shown if f.record_id.startswith("submission:")
+    ]
+    addressees: dict[str, list[str]] = {}
+    for pk, name in Submission.objects.filter(pk__in=submission_ids).values_list(
+        "pk", "recipients__name"
+    ):
+        if name:
+            addressees.setdefault(str(pk), []).append(name)
+    rows = []
+    for fact in shown:
+        matter = fact.matter
+        record = fact.record_id.split(":", 1)[1] if ":" in fact.record_id else ""
+        rows.append(
+            {
+                "sent": fact.sent_on.isoformat(),
+                "month": fact.sent_on.strftime("%Y-%m"),
+                "reference": matter.reference,
+                "title": matter.title,
+                "addressee": ", ".join(sorted(set(addressees.get(record, [])))) or None,
+                "sender": ", ".join(name for _, name in matter.senders) or None,
+                "valdkonnad": ", ".join(name for _, name in matter.areas) or None,
+                "lawyer": matter.owner or None,
+                "url": links.matter_url(matter.matter_id),
+            }
+        )
+    return {
+        "opinions": rows,
+        "opinions_total": len(facts),
+        "opinions_has_more": len(facts) > len(shown),
+        "opinions_note": (
+            "addressee is where the opinion was sent, as recorded on Juristid's own sent "
+            "opinions (null for an imported one); sender is who asked koda (the Teema's "
+            "confirmed sender)."
+        ),
     }
 
 

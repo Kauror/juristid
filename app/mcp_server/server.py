@@ -637,7 +637,8 @@ def tool_specs() -> list[ToolSpec]:
                 "deadline, median days given, a count per lawyer, per month, per act type, "
                 "per Valdkond and per sender, the long-term trends since 2011 and the "
                 "records. Period: 3m, 6m, 12m (default), a calendar year, or from and to; "
-                "optionally one lawyer. An opinion counts on the day it went out. The count "
+                "optionally one lawyer and/or one Valdkond, and the opinions themselves "
+                "(with_opinions). An opinion counts on the day it went out. The count "
                 "per lawyer is a count, not a ranking. Not Minu statistika. Read-only."
             ),
             arguments=schemas.GetOpinionStatisticsArguments,
@@ -651,6 +652,8 @@ def tool_specs() -> list[ToolSpec]:
                 start=a.get("from"),
                 end=a.get("to"),
                 lawyer=a.get("lawyer"),
+                valdkond=a.get("valdkond"),
+                with_opinions=bool(a.get("with_opinions")),
             ),
             count=_one,
         ),

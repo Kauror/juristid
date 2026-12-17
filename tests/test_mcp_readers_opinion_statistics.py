@@ -19,6 +19,7 @@ from app.mcp_server import readers
 from app.mcp_server.readers import InvalidArgument, NotFound
 from app.reporting import opinion_stats as stats
 from app.reporting.opinion_views import figures_for
+from app.taxonomy.models import PolicyArea
 from tests import factories
 from tests.test_statistika_dashboard import (  # noqa: F401
     INSIDE,
@@ -166,3 +167,40 @@ def test_every_business_reader_gets_the_pages_figures_and_a_stranger_gets_nothin
 
     with pytest.raises(NotFound):
         readers.opinion_statistics(None)
+
+
+def test_one_valdkond_narrows_every_figure_and_lists_its_opinions(
+    specialist, department_head, settings
+):
+    settings.JURISTID_PUBLIC_ORIGIN = "https://juristid.example.test"
+    labour = PolicyArea.objects.get(key="valistoojoud")
+    other = PolicyArea.objects.get(name_et="Keskkond")
+    first = _sent(department_head, dt.date(2026, 2, 2), title="Välismaalaste seaduse muutmine")
+    second = _sent(specialist, dt.date(2026, 3, 3), title="Töölubade eelnõu")
+    third = _sent(specialist, dt.date(2026, 3, 4))
+    first.policy_areas.add(labour)
+    second.policy_areas.add(labour, other)
+    third.policy_areas.add(other)
+
+    answer = readers.opinion_statistics(
+        specialist, year=2026, valdkond="välistööjõud", with_opinions=True
+    )
+
+    assert answer["valdkond"] == "Välistööjõud"
+    assert answer["figures"]["opinions_sent"] == 2
+    assert sum(row["sent"] for row in answer["by_month"]) == 2
+    assert [row["title"] for row in answer["opinions"]] == [
+        "Töölubade eelnõu",
+        "Välismaalaste seaduse muutmine",
+    ]
+    assert answer["opinions"][0]["month"] == "2026-03"
+    assert (
+        answer["opinions"][0]["valdkonnad"] == "Keskkond, Välistööjõud"
+        or answer["opinions"][0]["valdkonnad"] == "Välistööjõud, Keskkond"
+    )
+    assert answer["opinions_total"] == 2 and answer["opinions_has_more"] is False
+    assert json.loads(json.dumps(answer)) == answer
+    # Without the switch, no list; an unknown Valdkond names the ones there are.
+    assert "opinions" not in readers.opinion_statistics(specialist, year=2026)
+    with pytest.raises(InvalidArgument, match="Keskkond"):
+        readers.opinion_statistics(specialist, valdkond="Kosmos")

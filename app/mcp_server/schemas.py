@@ -573,6 +573,26 @@ class GetOpinionStatisticsArguments(StrictArguments):
             description="Only one lawyer's opinions: a name from by_lawyer.",
         ),
     ] = None
+    valdkond: Annotated[
+        str | None,
+        Field(
+            min_length=2,
+            max_length=100,
+            description=(
+                "Only the opinions on Teemad of one Valdkond: a label from by_valdkond "
+                "(«Välistööjõud»). All figures, by_month and by_sender are then that Valdkond's."
+            ),
+        ),
+    ] = None
+    with_opinions: Annotated[
+        bool | None,
+        Field(
+            description=(
+                "Also list the opinions themselves, newest first (at most 60): date, Teema, "
+                "addressee, sender, Valdkonnad, lawyer, link."
+            ),
+        ),
+    ] = None
 
 
 class GetMetricArguments(StrictArguments):
