@@ -189,7 +189,15 @@ def test_every_input_schema_is_strict_and_names_no_identity(fakes):
         "list_draft_candidates": {"status", "strength", "source", "since", "until", "page"},
         "get_draft_candidate": {"candidate"},
         "get_data_freshness": set(),
-        "get_opinion_statistics": {"period", "year", "from", "to", "lawyer"},
+        "get_opinion_statistics": {
+            "period",
+            "year",
+            "from",
+            "to",
+            "lawyer",
+            "valdkond",
+            "with_opinions",
+        },
         "search_everything": {"query", "kinds", "since", "until", "sort", "page"},
         "query_data": {
             "entity",
@@ -459,7 +467,15 @@ def test_fetch_returns_the_company_knowledge_shape_twice(fakes):
             {"period": "6m", "lawyer": "Marko"},
             "opinion_statistics",
             (),
-            {"period": "6m", "year": None, "start": None, "end": None, "lawyer": "Marko"},
+            {
+                "period": "6m",
+                "year": None,
+                "start": None,
+                "end": None,
+                "lawyer": "Marko",
+                "valdkond": None,
+                "with_opinions": False,
+            },
         ),
         (
             "list_matters",

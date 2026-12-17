@@ -25,6 +25,7 @@ changes = [
   "Uus AI abiline «Arvamuse adressaadid»: saadetud koja arvamusele, millel adressaadid on märkimata, loeb AI kirjast, kellele see saadeti, ja täidab «Adressaadid» ainult siis, kui on kindel ja asutus on Juristidi loendis olemas. Teadmiseks-saajaid ei muudeta. Abiline lülitatakse sisse Haldus → AI abilised.",
   "Valitsuse info: teisipäeva ja neljapäeva öösel lisatakse valitsuse istungi päevakorrapunkt teemale ise, kui AI on vähemalt 90% kindel, et see on sama teema. Teemale tuleb kirje «Valitsuse istung» istungi kuupäeva, valitsuse selgituse ja valitsus.ee lingiga ning «Valitsuses» punkt menetluse kulus saab istungi kuupäeva, kui sellel kuupäeva veel ei olnud.",
   "Menetluse kulg: kui etapi kuupäev on alles tulemas (näiteks «Jõustumine 1.1.2027»), on selle etapi juba tehtud tegevuste täpid enne etappi, mitte rea lõpus.",
+  "Statistika → Küsi: küsimusele ühe valdkonna arvamuste kohta («välistööjõud arvamused 2026») vastatakse selle valdkonna arvudega ja arvamuste endi loeteluga (kuupäev, teema, adressaat, saatja, jurist) ning kuude kaupa.",
 ]
 
 # UI-puhastus (16.12.2026, KO «make me a plan of how we're going to solve those» + mustandid kinnitatud 13:43): PR D — Minu jõustumised, kalendrid, Arhiivikirjad.
