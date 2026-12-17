@@ -216,3 +216,59 @@ def test_a_cover_letter_named_as_the_draft_is_not_taken_for_it(drafts, registers
     bill_changes.run(_on(), 40, False, _model())
     row = Analysis.objects.get(bill=None)
     assert all(s["document"].endswith("#261123_EN_TubS_RLS.docx") for s in row.sources)
+
+
+def test_a_large_draft_is_explained_in_parts_and_shown_as_one(drafts, registers, monkeypatch):
+    from app.riigikogu import versions
+
+    many_old = "".join(f"§ {n}. Tähtaeg on {n} päeva.\n" for n in range(1, 41))
+    many_new = "".join(f"§ {n}. Tähtaeg on {n + 100} päeva.\n" for n in range(1, 41))
+    monkeypatch.setattr(
+        http,
+        "get_bytes",
+        lambda host, path, **k: _container(many_new if path.endswith("1003") else many_old),
+    )
+    model = analysis.MockModel(
+        lambda prompt: {
+            "changes": [
+                {"provision": line.split(":")[0][2:], "explanation": "Tähtaeg muutub."}
+                for line in prompt.splitlines()
+                if line.startswith("- § ")
+            ]
+        }
+    )
+    bill_changes.run(_on(), 40, False, model)
+    assert len(model.prompts) == 3  # 40 changes in parts of versions.PART_SIZE
+    assert versions.PART_SIZE == 15
+    (row,) = register_drafts.compared()
+    assert row.status == AnalysisStatus.DONE and len(row.result["changes"]) == 40
+    assert all(c["explanation"] == "Tähtaeg muutub." for c in row.result["changes"])
+    # The pair is done: not asked again, the parts are not shown on their own.
+    assert register_drafts.waiting() == []
+    bill_changes.run(_on(), 40, False, model)
+    assert len(model.prompts) == 3
+
+
+def test_a_failed_part_fails_the_pair_and_only_it_is_asked_again(drafts, registers, monkeypatch):
+    many_old = "".join(f"§ {n}. Tähtaeg on {n} päeva.\n" for n in range(1, 21))
+    many_new = "".join(f"§ {n}. Tähtaeg on {n + 100} päeva.\n" for n in range(1, 21))
+    monkeypatch.setattr(
+        http,
+        "get_bytes",
+        lambda host, path, **k: _container(many_new if path.endswith("1003") else many_old),
+    )
+    calls = {"n": 0}
+
+    def answer(prompt):
+        calls["n"] += 1
+        if "§ 16." in prompt and calls["n"] == 2:
+            raise RuntimeError("stop_reason max_tokens")
+        return {"changes": []}
+
+    model = analysis.MockModel(answer)
+    result = bill_changes.run(_on(), 40, False, model)
+    assert result.failed == 1 and register_drafts.compared() == []
+    bill_changes.run(_on(), 40, False, model)
+    assert calls["n"] == 3
+    (row,) = register_drafts.compared()
+    assert row.status == AnalysisStatus.DONE
