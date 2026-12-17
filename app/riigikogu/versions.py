@@ -183,16 +183,47 @@ def explain(*, bill: Any, old: Any, new: Any, model: Any = None, authorised: boo
                     "kind": c.kind,
                     "before": c.before,
                     "after": c.after,
-                    "explanation": (notes.get(c.provision) or {}).get("explanation", ""),
-                    "relevance": (notes.get(c.provision) or {}).get("relevance", ""),
-                    "uncertain": bool((notes.get(c.provision) or {}).get("uncertain")),
+                    **_note_for(c.provision, notes),
                 }
                 for c in found.changes
             ],
-            "dropped": [p for p in notes if p not in {c.provision for c in found.changes}],
+            "dropped": [
+                p for p in notes if not any(_explains(p, c.provision) for c in found.changes)
+            ],
         }
         row.save(update_fields=["result", "updated_at"])
     return row
+
+
+def _explains(note: Any, provision: str) -> bool:
+    """Whether the model's label `note` is `provision` or one of its points: a long
+    provision is often explained point by point («§ 1 p 65 (…)» for «§ 1.»)."""
+    if not isinstance(note, str):
+        return False
+    if note == provision:
+        return True
+    head = provision.rstrip(".")
+    return note == head or note.startswith((head + " ", head + ".", head + ","))
+
+
+def _note_for(provision: str, notes: dict[Any, Any]) -> dict[str, Any]:
+    """The explanation of `provision`: its own note, or its points' notes together,
+    each led by the model's label for the point."""
+    if provision in notes:
+        found = [("", notes[provision])]
+    else:
+        found = [(str(label), n) for label, n in notes.items() if _explains(label, provision)]
+    texts = []
+    for label, note in found:
+        text = str(note.get("explanation") or "").strip()
+        if text:
+            texts.append(f"{label}: {text}" if len(found) > 1 else text)
+    relevance = (str(n.get("relevance") or "").strip() for _, n in found)
+    return {
+        "explanation": "\n\n".join(texts),
+        "relevance": " ".join(dict.fromkeys(r for r in relevance if r)),
+        "uncertain": any(bool(n.get("uncertain")) for _, n in found),
+    }
 
 
 def _explain_in_parts(
@@ -221,21 +252,6 @@ def _explain_in_parts(
             label=getattr(source, "label", ""),
         )
 
-    parts = []
-    for index, chunk in enumerate(_chunks(list(found.changes))):
-        before = "\n".join(f"{c.provision} {c.before}" for c in chunk if c.before)
-        after = "\n".join(f"{c.provision} {c.after}" for c in chunk if c.after)
-        parts.append(
-            analysis.run(
-                AnalysisType.VERSION_CHANGES,
-                [part_source(old, index, before or "-"), part_source(new, index, after or "-")],
-                bill=None,
-                context=_ASK + _listed(chunk),
-                model=model,
-                extra={"part": index},
-                authorised=authorised,
-            )
-        )
     key = analysis.source_key(AnalysisType.VERSION_CHANGES, [old, new])
     with transaction.atomic():
         row, _ = Analysis.objects.get_or_create(
@@ -251,7 +267,22 @@ def _explain_in_parts(
             },
         )
     if row.status == AnalysisStatus.DONE:
-        return row
+        return row  # done before: its parts are not asked again
+    parts = []
+    for index, chunk in enumerate(_chunks(list(found.changes))):
+        before = "\n".join(f"{c.provision} {c.before}" for c in chunk if c.before)
+        after = "\n".join(f"{c.provision} {c.after}" for c in chunk if c.after)
+        parts.append(
+            analysis.run(
+                AnalysisType.VERSION_CHANGES,
+                [part_source(old, index, before or "-"), part_source(new, index, after or "-")],
+                bill=None,
+                context=_ASK + _listed(chunk),
+                model=model,
+                extra={"part": index},
+                authorised=authorised,
+            )
+        )
     row.input_tokens = sum(p.input_tokens for p in parts)
     row.output_tokens = sum(p.output_tokens for p in parts)
     row.attempts = max(p.attempts for p in parts)
