@@ -174,7 +174,8 @@ CREATE_ONLY = {
 #: **`confirm_follow_up_closure`** is not a fact either: it is the answer to a
 #: closure refused while a `Koja arvamuse järelkontroll` is pending, drawn only
 #: after that refusal, and a new Teema has no check to end (docs/adr/0146 §8).
-EDIT_ONLY: set[str] = {"revision", "brief_summary", "confirm_follow_up_closure"}
+#: `aliases` («Tuntud ka kui», KO 17.12.2026): filled by AI, edited only here.
+EDIT_ONLY: set[str] = {"revision", "brief_summary", "confirm_follow_up_closure", "aliases"}
 
 
 def test_every_shared_fact_is_on_both_forms(specialist):
