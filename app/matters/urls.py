@@ -91,6 +91,7 @@ urlpatterns = [
     # and every supported field. Reads; app/matters/export_views.py.
     # «Anna üle»: hand the register's current Teemad to one colleague (owner, 2026-12-14).
     path("teemad/anna-ule/", handover_views.bulk_handover, name="bulk_handover"),
+    path("teemad/vaata-ule/", handover_views.bulk_review, name="bulk_review"),
     path("teemad/eksport/tabel.xlsx", export_views.export_table, name="export_table"),
     path("teemad/eksport/koik.xlsx", export_views.export_full, name="export_full"),
     path("teemad/uus/", views.matter_create, name="matter_create"),
