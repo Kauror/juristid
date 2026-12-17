@@ -290,6 +290,25 @@ are in `db-log/postgresql-<Day>.log`, and Haldus → «Andmebaasi ühendused» s
 Rollback: the previous release's `compose.yml` recreates `db` without the log settings; the directory stays and
 can be deleted by hand.
 
+## PGDATA on the disk path, and query statistics (17.12.2026)
+
+This release **changes `db`'s definition** again: PGDATA is mounted from `/mnt/disk1/appdata/juristid-main/postgres`
+instead of the `/mnt/user` share (the same files; the share's FUSE layer made reads about ten times slower), and
+`pg_stat_statements` is loaded. A maintenance step: backup first, then recreate `db` alone.
+
+Before: `du -sh /mnt/disk{1,4}/appdata/juristid-main/postgres` shows the whole cluster on disk1 and nothing on disk4,
+and the appdata share has `shareUseCache="no"`, so the mover never moves it. If any part is on another disk,
+stop: the disk path would show a partial cluster.
+
+Recreate `db` alone (`up -d --no-deps db`), wait for healthy, then once:
+`docker exec juristid-main-db psql -U juristid -d juristid -c "CREATE EXTENSION IF NOT EXISTS pg_stat_statements"`.
+Check `docker inspect juristid-main-db --format '{{range .Mounts}}{{.Source}} {{end}}'` names `/mnt/disk1/...`,
+`show shared_preload_libraries` answers `pg_stat_statements`, and `SELECT count(*) FROM pg_stat_statements` works.
+Reset the numbers with `SELECT pg_stat_statements_reset()` when a measurement should start clean.
+
+Rollback: the previous release's `compose.yml` recreates `db` on the `/mnt/user` path without the library; the
+extension can stay (its view then refuses to read, nothing else uses it).
+
 ## What must not reach the transcript
 
 Deployments are recorded — in a terminal buffer, in an agent transcript, in a

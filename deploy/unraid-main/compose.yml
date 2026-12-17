@@ -171,6 +171,12 @@ services:
     # when Docker has just created the bind directory as root), then hands over to the image's own
     # entrypoint, which initialises or starts the cluster as postgres exactly as before. Nothing
     # has to exist on the host first (deploy/unraid-main/OPERATOR.md, «Database connection log»).
+    #
+    # Query statistics (code QA, KO 17.12.2026): `pg_stat_statements` keeps per-statement
+    # call counts and times in shared memory (5,000 statements, a few MB), so slow statements
+    # can be found from the catalogue instead of guessed. Loading the library needs this restart;
+    # the view itself appears after one `CREATE EXTENSION pg_stat_statements` by the bootstrap
+    # superuser (OPERATOR.md, «Query statistics»). Without it nothing changes for the app.
     command:
       - sh
       - -c
@@ -184,6 +190,9 @@ services:
         -c maintenance_work_mem=256MB
         -c random_page_cost=1.1
         -c effective_io_concurrency=200
+        -c shared_preload_libraries=pg_stat_statements
+        -c pg_stat_statements.track=top
+        -c pg_stat_statements.max=5000
         -c logging_collector=on
         -c log_destination=stderr,jsonlog
         -c log_directory=/var/log/juristid-db
@@ -251,7 +260,13 @@ services:
       # level up. Mounting /var/lib/postgresql/data instead — the pattern from
       # every PostgreSQL image up to 17 — produces a container that starts
       # cleanly and stores nothing durable.
-      - ${JURISTID_DATA_ROOT:-/mnt/user/appdata/juristid-main}/postgres:/var/lib/postgresql
+      #
+      # The disk path, not the /mnt/user share (KO 17.12.2026; speed review 2026-12-15 §1):
+      # /mnt/user is Unraid's shfs FUSE layer, and 8 kB reads through it were ten times slower
+      # than from the disk itself (2.9 s vs 0.28 s for the same 1 GB). The files already live on
+      # disk1 (the NVMe) and the appdata share does not use the mover, so nothing is copied:
+      # the same directory, reached without FUSE. Another host sets JURISTID_PGDATA_DIR.
+      - ${JURISTID_PGDATA_DIR:-/mnt/disk1/appdata/juristid-main/postgres}:/var/lib/postgresql
       # The connection log (above). Outside PGDATA, so `web` can read it without seeing the cluster.
       - ${JURISTID_DATA_ROOT:-/mnt/user/appdata/juristid-main}/db-log:/var/log/juristid-db
     networks:

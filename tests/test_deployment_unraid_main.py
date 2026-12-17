@@ -44,7 +44,13 @@ FOREIGN_APPDATA = (
     "/mnt/user/appdata/hermes",
 )
 
-OWN_PREFIXES = ("/mnt/user/appdata/juristid-main", "/mnt/user/juristid-main")
+# PGDATA is reached by its disk path, /mnt/disk1/appdata/juristid-main (KO 17.12.2026): the
+# same appdata/juristid-main subtree, without Unraid's FUSE share layer.
+OWN_PREFIXES = (
+    "/mnt/user/appdata/juristid-main",
+    "/mnt/user/juristid-main",
+    "/mnt/disk1/appdata/juristid-main/",
+)
 
 
 @pytest.fixture(scope="module")

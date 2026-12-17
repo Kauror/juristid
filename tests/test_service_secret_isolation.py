@@ -793,9 +793,13 @@ def test_the_check_does_not_pass_over_the_writer(
 # sized to the container (shared_buffers 1GB, effective_cache_size 3GB, work_mem 16MB, …) in
 # `command:` and `shm_size: 256m`. A maintenance step: the release that carries it (r135)
 # recreates `db` right after its backup.
+#
+# db's DEFINITION moved 2026-12-17 (code QA, KO): `pg_stat_statements` loaded in `command:`,
+# and PGDATA bind-mounted from /mnt/disk1 instead of the /mnt/user FUSE share (the same
+# files). A maintenance step: its own release recreates `db` right after its backup.
 
 PINNED_DEFINITIONS = {
-    "db": "ee8a27e6be4f404c7cbc0ca01391991ad56b8e0c31f092691683a8be486439a2",
+    "db": "cdbdae28c8f4028826802a8d0800622c2b64587fd2986fd31133d075b58f1598",
     "tunnel": "d9dcff80b65558e1689dbdf16b5fc55e6a7b7ad7c8c61d2cf8bba11498f4d566",
 }
 
