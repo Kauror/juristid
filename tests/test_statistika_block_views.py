@@ -78,7 +78,8 @@ def test_the_ring_draws_every_non_empty_group_and_sums_to_the_total():
     assert donut is not None
     assert donut.total == 8
     assert [part.label for part in donut.slices] == ["A", "B", "Määramata"]
-    assert [part.share_text for part in donut.slices] == ["38%", "12%", "50%"]
+    # 3, 1 and 4 of 8: 37.5 and 12.5 round up (A-03), never to the even neighbour.
+    assert [part.share_text for part in donut.slices] == ["38%", "13%", "50%"]
     # The unknown bucket is neutral; the others take the palette in order.
     assert [part.series for part in donut.slices] == [
         "statview__s--0",

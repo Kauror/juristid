@@ -94,6 +94,7 @@ from app.reporting.metric_types import (
     Segment,
     distribution_from,
 )
+from app.reporting.rounding import one_decimal_percent, whole
 from app.reporting.rounding import percent as half_up_percent
 from app.reporting.selectors import sent_opinions
 from app.reporting.selectors.base import (
@@ -140,7 +141,7 @@ def _share_text(numerator: int, denominator: int) -> str:
     """«12,5%», or a dash when there is nothing to take a share of."""
     if not denominator:
         return "—"
-    return f"{100.0 * numerator / denominator:.1f}%".replace(".", ",")
+    return f"{one_decimal_percent(numerator, denominator)}%".replace(".", ",")
 
 
 def metric_list_url(
@@ -346,8 +347,8 @@ def response_preparation_time(context: ReportingContext) -> MetricResult:
     ]
     if measured:
         notes.append(
-            f"Mediaan {distribution.median:.0f} päeva".replace(".", ",")
-            + f" · p75 {distribution.p75:.0f} · p90 {distribution.p90:.0f} · "
+            f"Mediaan {whole(distribution.median)} päeva"
+            + f" · p75 {whole(distribution.p75)} · p90 {whole(distribution.p90)} · "
             f"lühim {min(row.days or 0 for row in measured)} · pikim {distribution.maximum}."
         )
     legacy = sum(1 for row in measured if row.legacy)
