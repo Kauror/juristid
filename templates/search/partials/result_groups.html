@@ -14,13 +14,13 @@
         {% if g.matter.record_mode == "ARCHIVE" %}<span class="badge badge--archive">Arhiiv</span>{% endif %}
         {% if not g.matter.is_open %}<span class="badge badge--closed">Suletud</span>{% endif %}
       </a>
-      <span class="result__why searchgroup__why"{% if g.group.title_hit %} data-match="{{ g.group.title_hit.match_kind }}"{% endif %}>
+      <span class="result__why"{% if g.group.title_hit %} data-match="{{ g.group.title_hit.match_kind }}"{% endif %}>
         {% if g.matter.is_open %}avatud{% else %}suletud{% endif %}
         {% if g.matter.owner %}· vastutaja {{ g.matter.owner|name_among:colleagues }}{% endif %}
         {% if g.action %}· järgmiseks: {{ g.action.text|truncatechars:60 }}{% endif %}
       </span>
       {% if g.group.title_hit.snippet %}
-        <span class="result__snippet searchgroup__snippet">„{% for run in g.group.title_hit.snippet %}{% if run.highlight %}<mark>{{ run.text }}</mark>{% else %}{{ run.text }}{% endif %}{% endfor %}“</span>
+        <span class="result__snippet">„{% for run in g.group.title_hit.snippet %}{% if run.highlight %}<mark>{{ run.text }}</mark>{% else %}{{ run.text }}{% endif %}{% endfor %}“</span>
       {% endif %}
       {% if g.continuation %}
         <div class="resultrow__continuation">
