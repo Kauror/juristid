@@ -1389,11 +1389,13 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
     # -- Juhtimise statistika (docs/adr/0160) --------------------------------
     MetricDefinition(
         key=RESPONSE_PREPARATION_TIME,
-        version=1,
+        # 2: the open, else the last ended deadline, as Ülevaade and the MCP
+        # statistics read it, not the first one (QA w2-07).
+        version=2,
         label_et="Aeg arvamuse koostamiseks",
         description_et=(
-            "Mitu kalendripäeva jäi saabumisest esimese teadaoleva arvamuse "
-            "tähtajani. Mediaan ja jaotus, mitte keskmine."
+            "Mitu kalendripäeva jäi saabumisest arvamuse tähtajani. Mediaan ja "
+            "jaotus, mitte keskmine."
         ),
         source_population_et=(
             "Nähtavad teemad, mille saabumise kuupäev on perioodis; Koja algatused "
@@ -1408,10 +1410,7 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
             "arvamuse tähtajata ja teemad, mille tähtaeg on enne saabumist, "
             "näidatakse eraldi ega arvestata jaotusesse."
         ),
-        numerator_et=(
-            "Iga teema kohta päevade arv: esimene teadaolev arvamuse tähtaeg miinus "
-            "saabumise kuupäev."
-        ),
+        numerator_et=("Iga teema kohta päevade arv: arvamuse tähtaeg miinus saabumise kuupäev."),
         denominator_et=(
             "Teemad, millel on nii saabumise kuupäev kui ka arvamuse tähtaeg ja "
             "tähtaeg ei ole enne saabumist."
@@ -1420,13 +1419,10 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
         minimum_coverage=0.0,
         minimum_population=1,
         source_era_limitations_et=(
-            "Arvamuse tähtaja ajalugu peetakse alates 4.10.2026 (ADR 0135). "
-            "Varasem tähtaeg võib olla hilisem parandus, mida ei saa algsest eristada; "
-            "selliste teemade arv on näitaja juures kirjas."
+            "Arvamuse tähtaja ajalugu peetakse alates 4.10.2026 (ADR 0135)."
         ),
         notes_et=(
-            "Esimene teadaolev tähtaeg on tähtaegade ajaloo vanim kirje või, kui "
-            "ajalugu ei ole, praegune tähtaeg. Hilisem uus küsimine ei muuda seda."
+            "Arvamuse tähtaeg on kehtiv tähtaeg või, kui seda ei ole, viimati lõppenud tähtaeg."
         ),
         drillthrough_et="Statistika loend: iga rühm avab oma teemad koos päevade arvuga",
     ),

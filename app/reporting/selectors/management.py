@@ -4,8 +4,9 @@ Six questions a department head brings to a year, each answered from a field the
 product already stores and each with its own catalogue entry
 (docs/adr/0160, ``app/reporting/metric_catalogue.py``):
 
-* how long Koda was given to prepare an opinion — ``Saabus`` to the first known
-  ``Arvamuse tähtaeg`` (``RESPONSE_PREPARATION_TIME``);
+* how long Koda was given to prepare an opinion — ``Saabus`` to the open, else
+  the last ended, ``Arvamuse tähtaeg``: the rule Ülevaade and the MCP
+  statistics read (``RESPONSE_PREPARATION_TIME``, QA w2-07);
 * whether the answer went in time — the actual send date against the deadline
   that was in force **when it was sent** (``OPINIONS_ON_TIME``);
 * this year so far against the same stretch of last year
@@ -94,6 +95,7 @@ from app.reporting.metric_types import (
     Segment,
     distribution_from,
 )
+from app.reporting.opinions import deadlines_given
 from app.reporting.rounding import percent as half_up_percent
 from app.reporting.selectors import sent_opinions
 from app.reporting.selectors.base import (
@@ -202,8 +204,6 @@ class PreparationRow:
     title: str
     received: date
     deadline: date | None
-    #: Whether the deadline used comes from before the history was kept.
-    legacy: bool
     group: str
 
     @property
@@ -261,31 +261,19 @@ def _preparation_rows(context: ReportingContext) -> list[PreparationRow]:
         _real_matters(_preparation_population(context))
         .exclude(track=Track.KODA_INITIATIVE)
         .order_by("received_date", "pk")
-        .values("pk", "title", "received_date", "response_deadline", "response_requested_at")
+        .values("pk", "title", "received_date")
     )
-    # The first deadline each Matter was ever given: the oldest history row,
-    # or — with no history — the current field. A later request, a move or a
-    # replacement never shortens or lengthens the time Koda was first given.
-    first: dict[Any, tuple[date, bool]] = {}
-    history = (
-        MatterResponseDeadline.objects.filter(matter_id__in=[row["pk"] for row in matters])
-        .order_by("matter_id", "ended_at", "created_at")
-        .values("matter_id", "deadline", "requested_at")
-    )
-    for row in history:
-        first.setdefault(row["matter_id"], (row["deadline"], row["requested_at"] is None))
+    # The deadline Ülevaade, «Küsi» and the MCP statistics read: the open one,
+    # else the one last ended, else the imported statement's (QA w2-07).
+    pks = [row["pk"] for row in matters]
+    given = deadlines_given(pks, set(pks), Matter.objects.all())
 
     rows: list[PreparationRow] = []
     for matter in matters:
         received = matter["received_date"]
         if received is None:  # pragma: no cover - filtered above
             continue
-        deadline: date | None
-        if matter["pk"] in first:
-            deadline, legacy = first[matter["pk"]]
-        else:
-            deadline = matter["response_deadline"]
-            legacy = deadline is not None and matter["response_requested_at"] is None
+        deadline = given.get(matter["pk"])
         if deadline is None:
             group = PREP_NO_DEADLINE
         elif deadline < received:
@@ -298,7 +286,6 @@ def _preparation_rows(context: ReportingContext) -> list[PreparationRow]:
                 title=matter["title"],
                 received=received,
                 deadline=deadline,
-                legacy=legacy,
                 group=group,
             )
         )
@@ -349,12 +336,6 @@ def response_preparation_time(context: ReportingContext) -> MetricResult:
             f"Mediaan {distribution.median:.0f} päeva".replace(".", ",")
             + f" · p75 {distribution.p75:.0f} · p90 {distribution.p90:.0f} · "
             f"lühim {min(row.days or 0 for row in measured)} · pikim {distribution.maximum}."
-        )
-    legacy = sum(1 for row in measured if row.legacy)
-    if legacy:
-        notes.append(
-            f"{legacy} mõõdetud tähtaega pärineb ajast enne tähtaegade ajaloo "
-            "pidamist; neist ei saa öelda, kas see oli esimene antud tähtaeg."
         )
     if initiatives:
         note = INITIATIVE_NOTE.format(count=initiatives)
@@ -1184,7 +1165,7 @@ def _preparation_list(context: ReportingContext, group: str, year: str) -> RowLi
     return RowList(
         heading=definition(keys.RESPONSE_PREPARATION_TIME).label_et,
         group_label=PREP_GROUP_LABELS[group],
-        columns=("Saabus", "Esimene teadaolev tähtaeg", "Päevi", "Märkus"),
+        columns=("Saabus", "Arvamuse tähtaeg", "Päevi"),
         rows=tuple(
             ListRow(
                 matter_id=row.matter_id,
@@ -1193,7 +1174,6 @@ def _preparation_list(context: ReportingContext, group: str, year: str) -> RowLi
                     format_estonian_date(row.received),
                     format_estonian_date(row.deadline),
                     "" if row.days is None else str(row.days),
-                    "enne tähtaegade ajalugu" if row.legacy else "",
                 ),
             )
             for row in selected

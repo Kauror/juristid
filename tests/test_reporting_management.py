@@ -370,15 +370,16 @@ def total_at(client, url: str) -> int:
 
 def test_preparation_time_counts_incoming_matters_of_the_period(mgmt):
     result = compute(keys.RESPONSE_PREPARATION_TIME, ctx(mgmt.head))
-    # fast 5, moved 14 (first date, not the moved one), legacy 42, restricted 7.
+    # fast 5, moved 59 (the last ended date, as Ülevaade reads it), legacy 42,
+    # restricted 7.
     assert result.value == 4
     assert result.distribution.n == 4
-    assert result.distribution.median == 10.5
-    assert result.distribution.maximum == 42
+    assert result.distribution.median == 24.5
+    assert result.distribution.maximum == 59
     by = groups(result)
     assert by["0–7 päeva"] == 2
-    assert by["8–14 päeva"] == 1
-    assert by["31–60 päeva"] == 1
+    assert by["8–14 päeva"] == 0
+    assert by["31–60 päeva"] == 2
     # Unknown is a group of its own, never a zero day count.
     assert by["Arvamuse tähtaeg puudub"] == 1
     assert by["Tähtaeg on enne saabumist"] == 1
@@ -386,10 +387,11 @@ def test_preparation_time_counts_incoming_matters_of_the_period(mgmt):
     assert (result.coverage_count, result.coverage_denominator) == (5, 6)
 
 
-def test_preparation_time_uses_the_first_deadline_not_the_moved_one(mgmt):
+def test_preparation_time_uses_the_last_ended_deadline_as_ulevaade_does(mgmt):
+    """QA w2-07: one deadline rule on Ülevaade and Tegevus, not the first one here."""
     rows = {row.title: row for row in management.preparation_rows(ctx(mgmt.head))}
-    assert rows["Näidisteema nihutatud"].deadline == date(2026, 4, 15)
-    assert rows["Näidisteema nihutatud"].days == 14
+    assert rows["Näidisteema nihutatud"].deadline == date(2026, 5, 30)
+    assert rows["Näidisteema nihutatud"].days == 59
 
 
 def test_preparation_time_excludes_and_names_the_chambers_initiatives(mgmt):
@@ -399,9 +401,9 @@ def test_preparation_time_excludes_and_names_the_chambers_initiatives(mgmt):
     assert any("1 Koja algatust" in note for note in result.notes)
 
 
-def test_preparation_time_says_how_many_deadlines_predate_the_history(mgmt):
+def test_preparation_time_no_longer_asks_whether_a_deadline_was_the_first(mgmt):
     result = compute(keys.RESPONSE_PREPARATION_TIME, ctx(mgmt.head))
-    assert any(note.startswith("1 mõõdetud tähtaega pärineb") for note in result.notes)
+    assert not any("mõõdetud tähtaega pärineb" in note for note in result.notes)
 
 
 def test_preparation_time_follows_the_arrival_date_across_the_year_edge(mgmt):
