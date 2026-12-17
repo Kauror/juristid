@@ -19233,7 +19233,10 @@ a.statpanel__note {
   cursor: pointer;
 }
 
+/* As wide as the agenda item it explains, not the 76ch prose measure from
+   base.css (owner, 2026-12-17). */
 .agenda__text p {
+  max-width: none;
   margin: var(--spacing-1) 0;
   font-size: var(--typography-size-meta);
 }
