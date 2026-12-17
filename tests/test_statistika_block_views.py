@@ -357,3 +357,21 @@ def test_drawing_the_views_adds_no_query(path, client, world, monkeypatch):
     with CaptureQueriesContext(connection) as without_views:
         client.get(path, {"periood": "koik"})
     assert len(with_views) == len(without_views), path
+
+
+def test_overlapping_groups_get_no_sector():
+    """A Teema in two valdkonnad: the slices outnumber the Teemad, so no ring."""
+    from app.reporting import charts
+    from app.reporting import metric_catalogue as keys
+    from app.reporting.metric_types import MetricResult, Segment
+
+    definition = keys.CATALOGUE[keys.MATTERS_BY_POLICY_AREA]
+    segments = (Segment(label="Keskkond", value=3), Segment(label="Maksud", value=2))
+    assert (
+        charts.donut(MetricResult(definition=definition, population_count=4, segments=segments))
+        is None
+    )
+    assert (
+        charts.donut(MetricResult(definition=definition, population_count=5, segments=segments))
+        is not None
+    )

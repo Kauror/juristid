@@ -377,14 +377,19 @@ def donut(result: MetricResult) -> Donut | None:
     """The breakdown as a ring, or ``None`` when a ring would mislead.
 
     Only the groups with something in them are drawn, the unknown bucket in
-    its own neutral colour; between two and ``SECTOR_MAX_SLICES`` of them, or
-    there is no «Sektor» button at all.
+    its own neutral colour; between two and ``SECTOR_MAX_SLICES`` of them, and
+    only when the groups do not overlap, or there is no «Sektor» button at all.
     """
 
     segments = [segment for segment in result.segments if segment.value > 0]
     if not 2 <= len(segments) <= SECTOR_MAX_SLICES:
         return None
     total = sum(segment.value for segment in segments)
+    if result.population_count and total > result.population_count:
+        # Overlapping groups (a Teema in two valdkonnad): the slices add up to
+        # more than the records, so a ring and its «kokku» would contradict
+        # the card. No «Sektor» for such a breakdown.
+        return None
     centre = DONUT_SIZE / 2
     angle = -math.pi / 2
     slices = []
