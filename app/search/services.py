@@ -1514,8 +1514,8 @@ def _present(
 
     ``fetched``: the rows already read, with `PRESENTATION_RELATIONS`, by an
     authorized statement of the caller's (the grouped page's best hits).
-    ``teema_snippets``: a Teema row's excerpt marks its title when its own
-    text does not hold the words (`_snippets_for`).
+    ``teema_snippets``: kept for callers; a title excerpt only repeated the
+    heading above it, so a Teema row is excerpted from its own text alone.
     """
     if not ranked:
         return []
@@ -1532,9 +1532,7 @@ def _present(
     ordered = [
         (documents[pk], tier, relevance) for pk, tier, relevance in ranked if pk in documents
     ]
-    snippets = _snippets_for(
-        [document for document, _, _ in ordered], term=term, user=user, titles=teema_snippets
-    )
+    snippets = _snippets_for([document for document, _, _ in ordered], term=term, user=user)
     return [
         SearchResult(
             matter=document.matter,

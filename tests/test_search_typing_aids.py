@@ -209,7 +209,7 @@ def _group_snippet(html: str) -> str:
     return snippet.partition("</span>")[0]
 
 
-def test_a_teema_matched_by_its_title_marks_the_title(db, specialist):
+def test_a_teema_matched_only_by_its_title_repeats_no_title_excerpt(db, specialist):
     factories.MatterFactory(title="Sünteetiline pudelitagatise kord")
     rebuild_all()
     client = Client()
@@ -217,7 +217,7 @@ def test_a_teema_matched_by_its_title_marks_the_title(db, specialist):
 
     html = client.get(SEARCH, {"q": "pudelitagatise"}).content.decode()
 
-    assert "<mark>pudelitagatise</mark>" in _group_snippet(html)
+    assert "<mark>pudelitagatise</mark>" not in _group_snippet(html)
 
 
 def test_a_teema_matched_by_its_description_marks_the_description(db, specialist):
