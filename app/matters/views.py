@@ -6672,6 +6672,8 @@ def matter_edit(request: HttpRequest, pk: Any) -> HttpResponse:
             # filled before somebody else's save is refused (QA-002).
             expected_revision=data.get("revision") or None,
             title=data["title"],
+            # «Tuntud ka kui»: ``None`` when the POST did not carry the box.
+            aliases=data.get("aliases"),
             brief_summary=data.get("brief_summary") or "",
             owner=data.get("owner"),
             track=data.get("track", None),

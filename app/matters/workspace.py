@@ -2789,6 +2789,7 @@ def edit_matter(
     previous_answer_kind: str | None = None,
     previous_answered_on: Any = None,
     track: str | None = None,
+    aliases: Sequence[str] | None = None,
 ) -> None:
     """`Muuda teemat` — the whole record, corrected in one save (JARCH-001).
 
@@ -2815,7 +2816,8 @@ def edit_matter(
     2. the instruments as they stood **before** this save are read, because
        only a change of `Õigusakt` may move `Koja algatus` — so this read must
        come before `set_legal_instruments` (`initiative_after_edit`);
-    3. title, `brief_summary`, owner;
+    3. title, «Tuntud ka kui» (``aliases``; ``None`` leaves them as they
+       are), `brief_summary`, owner;
     4. the senders — a typed name resolved inside this transaction, so any
        refusal below takes a newly created institution with it. The addressee
        is **not** passed: `_UNSET` keeps a register addressee through every
@@ -2856,6 +2858,7 @@ def edit_matter(
         set_brief_summary,
         set_legal_instrument_other,
         set_legal_instruments,
+        set_matter_aliases,
         set_matter_dates,
         set_matter_title,
         set_organisations,
@@ -2881,6 +2884,8 @@ def edit_matter(
         matter = guard_matter_revision(matter=matter, expected_revision=expected_revision)
         held_instruments = list(matter.legal_instruments.all())
         set_matter_title(matter=matter, value=title, actor=actor)
+        if aliases is not None:
+            set_matter_aliases(matter=matter, aliases=list(aliases), actor=actor)
         set_brief_summary(matter=matter, value=brief_summary, actor=actor)
         assign_matter(matter=matter, owner=owner, actor=actor)
         set_organisations(

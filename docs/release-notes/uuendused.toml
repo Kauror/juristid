@@ -13,6 +13,7 @@
 # KO 17.12 («we have to make search better»): otsingu PR 1, pealkirja sõna enne teksti, «vaste» rida ära.
 # KO 17.12 («we have to make search better»): otsingu PR 4, kirjutamise abid (miinussõnad, eelnõu tähis, teema väljavõte, soovitused).
 # KO 17.12 («we have to make search better»): otsingu PR 5, «Küsi andmetelt» rida küsimuse kujul otsingule.
+# KO 17.12 («Automaks … Mootorsõidukimaks … aliases»): «Tuntud ka kui» teemal, otsing leiab ka nende järgi.
 # KO 17.12 («every Thursday night and maybe Tuesday night … 90% sure … can be done automatically»): valitsuse päevakord teemadele ise.
 # KO 17.12 («switch up the graphic … masonry … download button … CSV»): Statistika plokkide vaated, tihedam paigutus, ploki CSV.
 # Kuupäev = paigalduse päev; paranda, kui paigaldus jääb hilisemaks. Kui sama päeva kirje on juba olemas, lisa rida sinna.
@@ -36,6 +37,7 @@ changes = [
   "Otsing: teemade sinine taust on kadunud. Teema kõrval on nüüd tema olek nagu teema lehel (avatud teemal roheline «Aktiivne»). Teema vasted on peidus, kuni teema rea lahti teed.",
   "Otsing: miinusega sõna («-maks») jätab välja selle sõna kõik käänded ja teemad, mille pealkirjas see on; jutumärkides («-\"maks\"») jätab välja ainult selle sõna. Ainult eelnõu tähis («1124 SE»), mis on ühes teemas, avab kohe selle teema. Päise otsingu soovitustes on avatud teemad enne suletuid.",
   "Otsing: kui otsing on küsimus (lõpeb «?» või algab sõnaga nagu «mitu», «kes», «kui palju»), on vastete kohal link «Küsi andmetelt: …», mis avab Statistika → Küsi selle küsimusega. Linki näevad need, kellel on «Küsi» kasutada.",
+  "Teemal on väli «Tuntud ka kui» (rahvapärased nimed, nt «automaks»); otsing leiab teema ka nende järgi. Välja saab muuta «Muuda teemat» kaudu.",
   "Statistika → Küsi: küsimusele ühe valdkonna arvamuste kohta («välistööjõud arvamused 2026») vastatakse selle valdkonna arvudega ja arvamuste endi loeteluga (kuupäev, teema, adressaat, saatja, jurist) ning kuude kaupa.",
   "Statistika → Teemad: eemaldatud on näitaja «OneNote'i-põhiseid teemasid», jaotused «Teemad kirje liigi järgi», «Teemad päritolu järgi» ja «Ajaloolise allika katvus» ning plokkide selgitavad read («14 rühma, kokku …» jms) ning näitajate arvu alt rida («Aruandlusaasta · Kõik aastad», «Hetkeseis · kogu korpus» jms). Väljendit «kogu korpus» rakenduses enam ei ole. Kogu Statistikas jäetakse välja plokid, mida valitud perioodi kohta näidata ei saa (näiteks ühe aasta trend või tühi tabel).",
 ]

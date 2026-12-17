@@ -1539,6 +1539,50 @@ def set_brief_summary(*, matter: Matter, value: str, actor: Any = None) -> Matte
     return matter
 
 
+@transaction.atomic
+def set_matter_aliases(
+    *,
+    matter: Matter,
+    aliases: Sequence[str],
+    actor: Any = None,
+    provenance: dict[str, Any] | None = None,
+) -> Matter:
+    """Replace a Teema's «Tuntud ka kui» names with ``aliases``.
+
+    Normalised by the one rule every writer uses (`normalize_aliases`) and
+    refused past its caps rather than cut, because a name silently shortened is
+    a name nobody searches by. An unchanged list writes nothing.
+
+    Audited with both lists, like a rename: a popular name is how somebody
+    finds the file, and the history must say who added or took one away.
+    ``provenance`` names an operation (the AI data step's import) where no
+    colleague made the change. The save reindexes the Teema's search row
+    through the ordinary `post_save` handler (`app.search.signals`).
+    """
+    from app.matters.aliases import alias_problem, normalize_aliases
+
+    cleaned = normalize_aliases(aliases)
+    problem = alias_problem(cleaned)
+    if problem is not None:
+        raise DomainError(problem)
+    previous = list(matter.aliases or [])
+    if cleaned == previous:
+        return matter
+    matter.aliases = cleaned
+    matter.save(update_fields=["aliases", "updated_at"])
+    record_change_event(
+        event_type=ChangeEventType.MATTER_ALIASES_CHANGED,
+        matter=matter,
+        actor=actor,
+        obj=matter,
+        summary=(
+            f"Tuntud ka kui: {', '.join(cleaned)}"[:200] if cleaned else "Tuntud ka kui eemaldatud."
+        ),
+        payload={"previous": previous, "current": cleaned, **(provenance or {})},
+    )
+    return matter
+
+
 #: What a stale whole-record save of `Muuda teemat` is told. The sibling of
 #: `ENTRY_EDIT_CONFLICT` and `ENGAGEMENT_EDIT_CONFLICT`, and deliberately the
 #: same shape of sentence: the page names the record, not the field, because a

@@ -335,7 +335,11 @@ def _alias_text_for(matter: Matter) -> str:
 
 
 def _title_text_for(matter: Matter) -> str:
-    titles = [matter.title, *(matter.alternate_titles or [])]
+    # «Tuntud ka kui» names ride in the title column, so «automaks» reaches
+    # «Mootorsõidukimaksu seaduse eelnõu» through the title tiers (phrase,
+    # word) and ranks as a title match rather than as a mention in somebody's
+    # document. Also in the weight-A part of every vector built from `title`.
+    titles = [matter.title, *(matter.alternate_titles or []), *(matter.aliases or [])]
     return " ".join(title for title in titles if title)
 
 
