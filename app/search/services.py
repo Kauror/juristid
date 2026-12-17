@@ -780,7 +780,8 @@ def _plain_words(term: str) -> tuple[str, ...]:
     return tuple(_WORD.findall(term))
 
 
-#: ``-"maks"``: one quoted word excluded, which `_EXCLUDED_WORD` does not read.
+#: ``-"maks"``: one quoted word excluded as written, whole, never as a prefix
+#: (the escape when ``-maks`` would also take «maksimaalne»).
 _EXCLUDED_QUOTED_WORD = re.compile(r'(?:^|\s)-"(\w+)"')
 
 #: Case endings stripped from an excluded word before it is matched as a
@@ -823,15 +824,17 @@ def _excluded(term: str) -> Q | None:
     Teema, that row would bring back the very title the reader excluded.
     """
     unquoted = _QUOTED.sub(" ", term)
-    words = tuple(
-        dict.fromkeys(_EXCLUDED_WORD.findall(unquoted) + _EXCLUDED_QUOTED_WORD.findall(term))
-    )
+    loose = tuple(dict.fromkeys(_EXCLUDED_WORD.findall(unquoted)))
+    exact = tuple(dict.fromkeys(word.casefold() for word in _EXCLUDED_QUOTED_WORD.findall(term)))
+    words = loose + exact
     if not words:
         return None
-    roots = tuple(dict.fromkeys(_excluded_root(word) for word in words))
+    roots = tuple(dict.fromkeys(_excluded_root(word) for word in loose))
     # A word under four letters is matched whole, never as a prefix: «-tee»
-    # must not take «teenus» with it.
-    prefixes = " | ".join(f"{root}:*" if len(root) >= _ROOT_MINIMUM else root for root in roots)
+    # must not take «teenus» with it. A quoted word is always matched whole.
+    prefixes = " | ".join(
+        (*(f"{root}:*" if len(root) >= _ROOT_MINIMUM else root for root in roots), *exact)
+    )
     in_row = Q(search_estonian=tsquery_of(" | ".join(words), config="estonian")) | Q(
         search_simple=tsquery_of(prefixes, config="simple")
     )

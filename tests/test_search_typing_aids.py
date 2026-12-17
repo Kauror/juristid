@@ -63,12 +63,22 @@ def taxes(db):
         "Sünteetiline -maks",
         "Sünteetiline -maksu",
         "Sünteetiline -maksude",
-        'Sünteetiline -"maks"',
         "Sünteetiline -Maks",
     ],
 )
 def test_a_minus_word_excludes_every_form_of_it(query, taxes, specialist):
     assert _ids(query, specialist) == {taxes["other"].pk}
+
+
+def test_a_quoted_minus_word_excludes_that_word_only(db, specialist):
+    tax = factories.MatterFactory(title="Sünteetiline maks kõrgemaks")
+    maximum = factories.MatterFactory(title="Sünteetiline maksimaalne määr")
+    rebuild_all()
+
+    assert maximum.pk not in _ids("Sünteetiline -maks", specialist)
+    found = _ids('Sünteetiline -"maks"', specialist)
+    assert tax.pk not in found
+    assert maximum.pk in found
 
 
 def test_a_minus_word_excludes_its_teema_with_every_record_of_it(taxes, specialist):
