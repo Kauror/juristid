@@ -50,7 +50,7 @@ def test_one_group_per_teema_open_first_with_its_best_hits(world):
 
 
 def test_the_page_groups_and_links_to_the_rest(world):
-    me, closed, many = world
+    me, _closed, many = world
     client = Client()
     client.force_login(me)
     html = client.get("/otsing/", {"q": WORD}).content.decode()
