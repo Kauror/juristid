@@ -57,7 +57,7 @@ from collections.abc import Collection, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, NamedTuple
 
 from django.contrib.postgres.search import SearchQuery, SearchRank
 from django.core.paginator import Page, Paginator
@@ -71,14 +71,16 @@ from django.db.models import (
     FloatField,
     Func,
     Lookup,
+    Max,
     Q,
     QuerySet,
     TextField,
     Value,
     When,
+    Window,
 )
 from django.db.models.expressions import Combinable
-from django.db.models.functions import Coalesce, Greatest, TruncDate
+from django.db.models.functions import Coalesce, Greatest, RowNumber, TruncDate
 
 from app.core.authorization import projected_visibility_q, scope_for_user
 from app.core.derived_visibility import projected_derivation_q
@@ -1621,19 +1623,31 @@ def search_matters(*, query: str, user: Any, limit: int = RESULTS_PER_PAGE) -> l
     ]
 
 
+class Facet(NamedTuple):
+    """One (state, owner) cell of the matches: its rows and its Teemad."""
+
+    is_open: bool | None
+    owner_id: Any
+    owner_name: str
+    rows: int
+    teemad: int
+
+
 def search_facets(
     *,
     query: str,
     user: Any,
     source_kinds: Collection[str] | None = None,
     narrowing: Q | None = None,
-) -> list[tuple[bool | None, Any, str, int]]:
-    """``(is_open, owner_id, owner_name, rows)`` over the authorized matches, one statement.
+) -> list[Facet]:
+    """The matches counted by Teema state and owner, one statement.
 
     What the page's Avatud/Suletud counts and its «Vastutaja» choices are read
     from (KO 17.12.2026). The caller leaves the state and owner conditions out
     of ``narrowing``, so each count describes what choosing it would show. Keys
-    only, no ranking expressions, like `_count`.
+    only, no ranking expressions, like `_count`. A Teema has one state and one
+    owner, so the Teemad of the cells add up to the Teemad of the matches —
+    the grouped page's total.
     """
     term = clean_query(query)
     if not term:
@@ -1643,6 +1657,174 @@ def search_facets(
             search_documents(query=term, user=user, source_kinds=source_kinds, narrowing=narrowing)
             .order_by()
             .values_list("matter__is_open", "matter__owner_id", "matter__owner__display_name")
-            .annotate(rows=Count("pk"))
+            .annotate(rows=Count("pk"), teemad=Count("matter_id", distinct=True))
         )
-        return [(is_open, owner, name or "", int(n)) for is_open, owner, name, n in rows]
+        return [
+            Facet(is_open, owner, name or "", int(n), int(teemad))
+            for is_open, owner, name, n, teemad in rows
+        ]
+
+
+# -- results grouped by Teema (KO 17.12.2026) ----------------------------------
+
+#: How many of a Teema's hits its group shows; «Näita kõiki N vastet selles
+#: teemas» opens the rest.
+GROUP_HITS = 3
+
+#: Teemad per page when grouped.
+GROUPS_PER_PAGE = 20
+
+_GROUP_RANK = (
+    "-best_tier",
+    "-best_relevance",
+    "-matter__reference_year",
+    "-matter__reference_number",
+    "matter_id",
+)
+GROUP_ORDERINGS: dict[str, tuple[Any, ...]] = {
+    ORDER_RELEVANCE: _GROUP_RANK,
+    ORDER_OPEN_FIRST: (F("matter__is_open").desc(nulls_last=True), *_GROUP_RANK),
+    ORDER_TITLE: (F("matter__title").asc(nulls_last=True), *_GROUP_RANK),
+    ORDER_CHANGED: (F("matter__updated_at").desc(nulls_last=True), *_GROUP_RANK),
+    ORDER_OWNER: (F("matter__owner__display_name").asc(nulls_last=True), *_GROUP_RANK),
+}
+
+
+@dataclass(frozen=True)
+class SearchGroup:
+    """One Teema of the matches: its own result when its title matched, and its best hits."""
+
+    matter: Matter
+    title_hit: SearchResult | None
+    hits: list[SearchResult]
+    #: Every match in this Teema except the Teema itself.
+    hit_count: int
+
+    @property
+    def more(self) -> int:
+        return max(self.hit_count - len(self.hits), 0)
+
+
+@dataclass(frozen=True)
+class SearchGroupPage:
+    groups: list[SearchGroup]
+    page: Page
+
+
+def search_grouped_page(
+    *,
+    query: str,
+    user: Any,
+    page_number: Any = None,
+    per_page: int = GROUPS_PER_PAGE,
+    source_kinds: Collection[str] | None = None,
+    narrowing: Q | None = None,
+    order: str = ORDER_OPEN_FIRST,
+    total: int | None = None,
+) -> SearchGroupPage:
+    """A numbered page of Teemad, each with its best `GROUP_HITS` hits.
+
+    Three statements: the page's Teemad in order (one row per Teema, ranked by
+    its best hit), their best hits (a window over just those Teemad), and the
+    hits' rows to render (`_present`). ``total`` is the number of Teemad when
+    the caller has it (`Facet.teemad`); otherwise a full page is counted.
+    """
+    term = clean_query(query)
+    if not term:
+        return SearchGroupPage([], Paginator([], per_page).get_page(page_number))
+    try:
+        number = int(page_number)
+    except (TypeError, ValueError):
+        number = 1
+    with index_first():
+        documents = search_documents(
+            query=term, user=user, source_kinds=source_kinds, narrowing=narrowing
+        )
+        grouped = (
+            documents.order_by()
+            .values(
+                "matter_id",
+                "matter__is_open",
+                "matter__title",
+                "matter__updated_at",
+                "matter__owner__display_name",
+                "matter__reference_year",
+                "matter__reference_number",
+            )
+            .annotate(
+                best_tier=Max("match_tier"),
+                best_relevance=Max("relevance"),
+                hits=Count("pk", filter=~Q(source_kind=SearchSourceKind.MATTER)),
+            )
+            .order_by(*GROUP_ORDERINGS.get(order, _GROUP_RANK))
+        )
+        if not 1 <= number <= _DIRECT_PAGE_LIMIT:
+            number = 1
+        bottom = (number - 1) * per_page
+        rows = list(grouped[bottom : bottom + per_page])
+        if not rows and number > 1:
+            count = total if total is not None else _count_groups(grouped)
+            number = max((count + per_page - 1) // per_page, 1)
+            bottom = (number - 1) * per_page
+            rows = list(grouped[bottom : bottom + per_page])
+        if len(rows) < per_page:
+            count = bottom + len(rows)
+        elif total is not None:
+            count = total
+        else:
+            count = _count_groups(grouped)
+        ids = [row["matter_id"] for row in rows]
+        best = (
+            documents.filter(matter_id__in=ids)
+            .annotate(
+                group_rank=Window(
+                    RowNumber(),
+                    partition_by=[F("matter_id")],
+                    order_by=[
+                        Case(
+                            When(source_kind=SearchSourceKind.MATTER, then=Value(0)),
+                            default=Value(1),
+                        ).asc(),
+                        F("match_tier").desc(),
+                        F("relevance").desc(),
+                        F("source_kind").asc(),
+                        F("source_locator").asc(),
+                        F("pk").asc(),
+                    ],
+                )
+            )
+            .filter(group_rank__lte=GROUP_HITS + 1)
+            .order_by()
+            .values_list("pk", "match_tier", "relevance")
+            if ids
+            else []
+        )
+        results = _present(list(best), term=term, user=user)
+    by_matter: dict[Any, list[SearchResult]] = {}
+    for result in results:
+        by_matter.setdefault(result.matter.pk, []).append(result)
+    groups = []
+    for row in rows:
+        found = by_matter.get(row["matter_id"])
+        if not found:
+            continue
+        title_hit = next((r for r in found if r.is_matter), None)
+        hits = [r for r in found if not r.is_matter][:GROUP_HITS]
+        groups.append(
+            SearchGroup(
+                matter=found[0].matter,
+                title_hit=title_hit,
+                hits=hits,
+                hit_count=int(row["hits"]),
+            )
+        )
+    page = Page(groups, number, _CountedPaginator(count, per_page))
+    return SearchGroupPage(groups, page)
+
+
+def _count_groups(grouped: Any) -> int:
+    """How many Teemad `grouped` has: one row per Teema, counted."""
+    sql, params = grouped.order_by().query.sql_with_params()
+    with connection.cursor() as cursor:
+        cursor.execute(f"SELECT COUNT(*) FROM ({sql}) AS teemad", params)  # noqa: S608
+        return int(cursor.fetchone()[0])

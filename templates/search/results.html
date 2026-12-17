@@ -87,6 +87,20 @@ reaches the page as HTML (app/search/services.py, Stage-2B brief 42, 70).
       {% if filters.active %}
         <a class="searchfilters__clear" href="{{ clear_filters_url }}">Tühjenda filtrid</a>
       {% endif %}
+      {% if filters.matter %}
+        <input type="hidden" name="teema" value="{{ filters.matter }}">
+        <a class="searchfilters__teema" href="{{ teema_clear_url }}" data-teema-filter aria-label="Eemalda teema {{ teema_title }}">{{ teema_title }} <span aria-hidden="true">×</span></a>
+      {% endif %}
+      {% if not as_table and not filters.matter %}
+        <label class="searchfilters__field">
+          <span class="searchfilters__label">Rühmita</span>
+          <select name="ruhmita">
+            {% for value, label in group_choices %}
+              <option value="{{ value }}"{% if filters.flat and value == "ei" or not filters.flat and not value %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      {% endif %}
       <label class="searchfilters__field searchfilters__order">
         <span class="searchfilters__label">Järjesta</span>
         <select name="jarjesta">
@@ -110,7 +124,7 @@ reaches the page as HTML (app/search/services.py, Stage-2B brief 42, 70).
       Otsingusõna on liiga pikk või sisaldab märke, mida otsing ei kasuta.
       Päringut ei tehtud. Proovi kuni {{ max_query_characters }} tähemärgiga otsingut.
     </p>
-  {% elif query and not rows %}
+  {% elif query and not rows and not groups %}
     {% if filters.active %}
       <p class="empty" data-filtered-empty>
         Nende filtritega vasteid ei leitud.
@@ -123,7 +137,7 @@ reaches the page as HTML (app/search/services.py, Stage-2B brief 42, 70).
     {% endif %}
   {% endif %}
 
-  {% if rows %}
+  {% if rows or groups %}
     <div class="card card--tight">
       <p class="sectionlabel">
         Vasted <span class="sectionlabel__count">{{ result_count }}</span>
@@ -138,97 +152,13 @@ reaches the page as HTML (app/search/services.py, Stage-2B brief 42, 70).
       </p>
       {% if as_table %}
         {% include "search/partials/teemad_table.html" %}
+      {% elif groups %}
+        {% include "search/partials/result_groups.html" %}
       {% else %}
       <div class="searchresults">
         {% for row in rows %}
           {% if row.closed_from_here %}<div class="searchresults__divider" data-closed-divider>Suletud · {{ closed_count }}</div>{% endif %}
-          {% comment %}
-            **The file itself, one click from its result** (QoL round
-            2026-10-25). A row that is one document's text carries the matched
-            version's link beside the row, never inside it: the row is already
-            a link, and an anchor inside an anchor is invalid HTML that browsers
-            repair by splitting the row. So the row and the file sit side by
-            side in `.resultrow`; the row still goes to the document's page,
-            and the file opens in a new tab when the browser may render it, or
-            downloads (app/documents/inline.py). Every row gets the wrapper so
-            the list keeps one shape and one separator rule.
-          {% endcomment %}
-          <div class="resultrow{% if row.continuation %} resultrow--continued{% endif %}{% if row.open %} resultrow--open{% endif %}">
-            <a class="result" href="{{ row.target }}">
-              <span class="result__head">
-                <span class="badge badge--source">{{ row.result.source_label }}</span>
-                <span class="result__title" title="{{ row.result.matter.title }}">{{ row.result.matter.title }}</span>
-                {% if row.result.is_matter %}
-                  {% if row.result.matter.stage %}
-                    <span class="badge">{{ row.result.matter.stage.label_et }}</span>
-                  {% endif %}
-                  {% if row.result.matter.record_mode == "ARCHIVE" %}
-                    <span class="badge badge--archive">Arhiiv</span>
-                  {% endif %}
-                  {% if not row.result.matter.is_open %}
-                    <span class="badge badge--closed">Suletud</span>
-                  {% endif %}
-                {% endif %}
-              </span>
-
-              {% comment %}
-                Which of the Teema's records matched: the Märge, the Kaasamine,
-                the opinion or who gave it, the document and page. Several hits on
-                one Teema used to look identical — a badge and the Teema's title
-                (ENG-083).
-              {% endcomment %}
-              {% if row.result.source_title or row.result.document_title or row.result.source_locator %}
-                <span class="result__source">
-                  {% if row.result.source_title %}{{ row.result.source_title }}{% endif %}
-                  {% if row.result.source_title and row.result.document_title %} · {% endif %}
-                  {% if row.result.document_title %}{{ row.result.document_title }}{% endif %}
-                  {% if row.result.source_locator %}{% if row.result.source_title or row.result.document_title %} · {% endif %}{{ row.result.source_locator }}{% endif %}
-                </span>
-              {% endif %}
-
-              {% if row.result.snippet %}
-                <span class="result__snippet">„{% for run in row.result.snippet %}{% if run.highlight %}<mark>{{ run.text }}</mark>{% else %}{{ run.text }}{% endif %}{% endfor %}“</span>
-              {% endif %}
-
-              {% comment %}No «vaste: …» (KO 17.12.2026: not for the user); the match kind stays in data-match for tests and MCP.{% endcomment %}
-              {% if row.result.is_matter %}
-                <span class="result__why" data-match="{{ row.result.match_kind }}">
-                  {% if row.result.matter.is_open %}avatud{% else %}suletud{% endif %}
-                  {% if row.result.matter.owner %}· vastutaja {{ row.result.matter.owner|name_among:colleagues }}{% endif %}
-                  {% if row.action %}
-                    · järgmiseks: {{ row.action.text|truncatechars:60 }}
-                  {% endif %}
-                </span>
-              {% endif %}
-            </a>
-            {% with file=row.result.document_file %}
-              {% if file %}
-                {% if file.opens_inline %}
-                  {% comment %}
-                    The new tab is in the accessible name, not a tooltip: the
-                    aria-label replaces the link's text, so a hidden span
-                    inside it would never be read.
-                  {% endcomment %}
-                  <a class="resultrow__file" href="{{ file.open_url }}"{% new_tab_attrs True %}
-                     aria-label="Ava fail {{ file.filename }} — avaneb uues aknas">Ava</a>
-                {% else %}
-                  <a class="resultrow__file" href="{{ file.download_url }}"
-                     aria-label="Laadi alla {{ file.filename }}">Laadi alla</a>
-                {% endif %}
-              {% endif %}
-            {% endwith %}
-            {% comment %}
-              Where a continued Teema's work went, beside the result rather than
-              inside it — the result is a link already, and a link inside a link
-              is the invalid HTML the file action above also avoids. Wrapped to
-              its own line under the result (`.resultrow--continued`).
-            {% endcomment %}
-            {% if row.continuation %}
-              <div class="resultrow__continuation">
-                {% include "matters/partials/continuation_line.html" with line=row.continuation %}
-              </div>
-            {% endif %}
-          </div>
+          {% include "search/partials/result_row.html" %}
         {% endfor %}
       </div>
       {% endif %}

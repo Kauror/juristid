@@ -142,12 +142,13 @@ def test_a_narrowed_scope_gets_full_pages_with_no_holes_where_restricted_rows_ar
 def test_the_page_links_carry_the_query_and_say_which_page_this_is(corpus):
     client = Client()
     client.force_login(corpus.specialist)
-    response = client.get("/otsing/?" + urlencode({"q": BROAD, "leht": 2}))
+    # The flat list («Rühmita: Ei»); grouped, a page is Teemad (test_search_grouped).
+    response = client.get("/otsing/?" + urlencode({"q": BROAD, "ruhmita": "ei", "leht": 2}))
     html = response.content.decode()
 
     assert response.status_code == 200
-    assert f"?q={BROAD}&amp;leht=3" in html
-    assert f"?q={BROAD}&amp;leht=1" in html
+    assert f"?q={BROAD}&amp;ruhmita=ei&amp;leht=3" in html
+    assert f"?q={BROAD}&amp;ruhmita=ei&amp;leht=1" in html
     assert 'aria-current="page">2<' in html
     assert f"{RESULTS_PER_PAGE + 1}–{2 * RESULTS_PER_PAGE}" in html
     assert "kuvatud" not in html

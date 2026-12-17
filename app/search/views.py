@@ -31,6 +31,7 @@ from app.matters.selectors import current_action_of, open_action_prefetch
 from app.search import destinations
 from app.search.filters import (
     CHANGED_CHOICES,
+    GROUP_CHOICES,
     KIND_GROUPS,
     ORDER_CHOICES,
     STATE_CHOICES,
@@ -42,9 +43,12 @@ from app.search.services import (
     MATCH_REFERENCE,
     MAX_QUERY_CHARACTERS,
     ORDER_OPEN_FIRST,
+    Facet,
+    SearchGroup,
     clean_query,
     search_documents,
     search_facets,
+    search_grouped_page,
     search_matters,
     search_page,
 )
@@ -91,6 +95,9 @@ def search_view(request: HttpRequest) -> HttpResponse:
         else []
     )
     counts = _state_counts(facets, filters)
+    teemad = _state_counts(facets, filters, teemad=True)
+    if query and filters.grouped:
+        return _grouped(request, query, filters, facets, counts, teemad)
     found = search_page(
         query=query,
         user=request.user,
@@ -163,25 +170,124 @@ def search_view(request: HttpRequest) -> HttpResponse:
             # the shared pagination component carries the query to the next one
             # (ENG-048). `leht` is the register's page parameter too.
             "page": found.page,
-            "query_string": urlencode({"q": query, **filters.params()}),
-            "filters": filters,
-            "kind_links": _kind_links(query, filters),
-            "state_choices": STATE_CHOICES,
-            "state_links": _state_links(query, filters, counts),
             "closed_count": counts["suletud"],
-            "owner_choices": _owner_choices(facets, filters),
-            "changed_choices": CHANGED_CHOICES,
-            "order_choices": ORDER_CHOICES,
-            "sort_links": _sort_links(query, filters),
             "as_table": filters.kind == "teemad",
-            "year_choices": _year_choices() if query else (),
-            "clear_filters_url": f"{reverse('search:search')}?{urlencode({'q': query})}",
             "query_was_refused": refused,
             "query_too_short": too_short,
-            "max_query_characters": MAX_QUERY_CHARACTERS,
-            "nav_active": "otsing",
+            **_filter_context(query, filters, facets, counts),
         },
     )
+
+
+def _filter_context(
+    query: str, filters: SearchFilters, facets: list[Facet], counts: dict[str, int]
+) -> dict[str, Any]:
+    """What the filter bar needs, the same whether the hits are grouped or not."""
+    teema = None
+    if filters.matter is not None:
+        teema = Matter.objects.filter(pk=filters.matter).values_list("title", flat=True).first()
+    return {
+        "query_string": urlencode({"q": query, **filters.params()}),
+        "filters": filters,
+        "kind_links": _kind_links(query, filters),
+        "state_choices": STATE_CHOICES,
+        "state_links": _state_links(query, filters, counts),
+        "owner_choices": _owner_choices(facets, filters),
+        "changed_choices": CHANGED_CHOICES,
+        "order_choices": ORDER_CHOICES,
+        "group_choices": GROUP_CHOICES,
+        "sort_links": _sort_links(query, filters),
+        "teema_title": teema,
+        "teema_clear_url": (
+            f"{reverse('search:search')}?"
+            f"{urlencode({'q': query, **filters.with_matter(None).params()})}"
+        ),
+        "year_choices": _year_choices() if query else (),
+        "clear_filters_url": f"{reverse('search:search')}?{urlencode({'q': query})}",
+        "max_query_characters": MAX_QUERY_CHARACTERS,
+        "nav_active": "otsing",
+    }
+
+
+def _grouped(
+    request: HttpRequest,
+    query: str,
+    filters: SearchFilters,
+    facets: list[Facet],
+    counts: dict[str, int],
+    teemad: dict[str, int],
+) -> HttpResponse:
+    """The hits under their Teema (KO 17.12.2026): open Teemad first, each with its best three."""
+    found = search_grouped_page(
+        query=query,
+        user=request.user,
+        page_number=request.GET.get("leht"),
+        source_kinds=filters.source_kinds(),
+        narrowing=filters.narrowing(request.user),
+        order=filters.order,
+        total=teemad[filters.state],
+    )
+    shown = [
+        result
+        for group in found.groups
+        for result in ([group.title_hit] if group.title_hit else []) + group.hits
+    ]
+    # A reference that resolves to exactly one Matter is a navigation, as on
+    # the flat list.
+    if (
+        not filters.active
+        and counts[filters.state] == 1
+        and len(shown) == 1
+        and shown[0].match_kind == MATCH_REFERENCE
+    ):
+        return redirect("matters:matter_detail", pk=shown[0].matter.pk)
+    matters = [group.matter for group in found.groups]
+    if matters:
+        prefetch_related_objects(matters, open_action_prefetch(request.user))
+    continued = continuation_lines(matters, viewer_for(request))
+    open_first = filters.order == ORDER_OPEN_FIRST
+    groups: list[dict[str, Any]] = []
+    previous_open = False
+    for group in found.groups:
+        is_open = bool(group.matter.is_open)
+        groups.append(
+            {
+                "group": group,
+                "matter": group.matter,
+                "target": reverse("matters:matter_detail", kwargs={"pk": group.matter.pk}),
+                "action": current_action_of(group.matter, request.user),
+                "continuation": continued.get(group.matter.pk),
+                "rows": [{"result": hit, "target": _target_url(hit)} for hit in group.hits],
+                "more_url": _more_url(query, filters, group),
+                "open": open_first and is_open,
+                "closed_from_here": open_first and previous_open and not is_open,
+            }
+        )
+        previous_open = is_open
+    return render(
+        request,
+        "search/results.html",
+        {
+            "query": query,
+            # Every result on the page, as on the flat list; the template draws
+            # them from ``groups``.
+            "rows": [{"result": result, "target": _target_url(result)} for result in shown],
+            "groups": groups,
+            "result_count": counts[filters.state],
+            "page": found.page,
+            "closed_count": teemad["suletud"],
+            "as_table": False,
+            "query_was_refused": False,
+            "query_too_short": False,
+            **_filter_context(query, filters, facets, counts),
+        },
+    )
+
+
+def _more_url(query: str, filters: SearchFilters, group: SearchGroup) -> str:
+    """«Näita kõiki N vastet selles teemas»: this search, this Teema only."""
+    params = filters.with_matter(group.matter.pk).params()
+    return f"{reverse('search:search')}?{urlencode({'q': query, **params})}"
 
 
 #: Where clicking a result goes. The rule lives in `app.search.links` since the
@@ -222,18 +328,19 @@ def _kind_links(query: str, filters: SearchFilters) -> list[dict[str, Any]]:
 
 
 def _state_counts(
-    facets: list[tuple[bool | None, Any, str, int]], filters: SearchFilters
+    facets: list[Facet], filters: SearchFilters, *, teemad: bool = False
 ) -> dict[str, int]:
-    """Kõik / Avatud / Suletud, each as many rows as choosing it would show."""
+    """Kõik / Avatud / Suletud, each as many rows (or Teemad) as choosing it would show."""
     counts = {"": 0, "avatud": 0, "suletud": 0}
-    for is_open, owner, _, rows in facets:
-        if filters.owner is not None and owner != filters.owner:
+    for facet in facets:
+        if filters.owner is not None and facet.owner_id != filters.owner:
             continue
-        counts[""] += rows
-        if is_open is True:
-            counts["avatud"] += rows
-        elif is_open is False:
-            counts["suletud"] += rows
+        n = facet.teemad if teemad else facet.rows
+        counts[""] += n
+        if facet.is_open is True:
+            counts["avatud"] += n
+        elif facet.is_open is False:
+            counts["suletud"] += n
     return counts
 
 
@@ -252,18 +359,17 @@ def _state_links(
     ]
 
 
-def _owner_choices(
-    facets: list[tuple[bool | None, Any, str, int]], filters: SearchFilters
-) -> list[tuple[str, str]]:
+def _owner_choices(facets: list[Facet], filters: SearchFilters) -> list[tuple[str, str]]:
     """The people whose Teemad are among the matches, by name; no query of its own."""
     owners = {
-        str(owner): name
-        for is_open, owner, name, _ in facets
-        if owner is not None and (not filters.state or (filters.state == "avatud") is bool(is_open))
+        str(facet.owner_id): facet.owner_name
+        for facet in facets
+        if facet.owner_id is not None
+        and (not filters.state or (filters.state == "avatud") is bool(facet.is_open))
     }
     if filters.owner is not None and str(filters.owner) not in owners:
         owners[str(filters.owner)] = next(
-            (name for _, owner, name, _ in facets if owner == filters.owner), ""
+            (f.owner_name for f in facets if f.owner_id == filters.owner), ""
         )
     return sorted(owners.items(), key=lambda item: item[1].casefold())
 
