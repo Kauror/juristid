@@ -12,6 +12,7 @@
 # KO 17.12 («Vaata üle … the lawyer who's responsible will get a notification»; nimi «Saada vastutajale», KO 08:59Z): nupp teemade valikuribal.
 # KO 17.12 («we have to make search better»): otsingu PR 1, pealkirja sõna enne teksti, «vaste» rida ära.
 # KO 17.12 («we have to make search better»): otsingu PR 4, kirjutamise abid (miinussõnad, eelnõu tähis, teema väljavõte, soovitused).
+# KO 17.12 («we have to make search better»): otsingu PR 5, «Küsi andmetelt» rida küsimuse kujul otsingule.
 # KO 17.12 («every Thursday night and maybe Tuesday night … 90% sure … can be done automatically»): valitsuse päevakord teemadele ise.
 # Kuupäev = paigalduse päev; paranda, kui paigaldus jääb hilisemaks. Kui sama päeva kirje on juba olemas, lisa rida sinna.
 [[day]]
@@ -32,6 +33,7 @@ changes = [
   "Otsing: vasted on rühmitatud teema alla. Iga teema all on kolm parimat vastet ja link «Näita kõiki N vastet selles teemas». Avatud teemad on eespool ja esile tõstetud. «Rühmita: Ei» näitab vasted ühe loendina nagu varem. Vahekaart «Teemad» jääb tabeliks.",
   "Otsing: teemade sinine taust on kadunud. Teema kõrval on nüüd tema olek nagu teema lehel (avatud teemal roheline «Aktiivne»). Teema vasted on peidus, kuni teema rea lahti teed.",
   "Otsing: miinusega sõna («-maks») jätab välja selle sõna kõik käänded ja teemad, mille pealkirjas see on; jutumärkides («-\"maks\"») jätab välja ainult selle sõna. Ainult eelnõu tähis («1124 SE»), mis on ühes teemas, avab kohe selle teema. Päise otsingu soovitustes on avatud teemad enne suletuid.",
+  "Otsing: kui otsing on küsimus (lõpeb «?» või algab sõnaga nagu «mitu», «kes», «kui palju»), on vastete kohal link «Küsi andmetelt: …», mis avab Statistika → Küsi selle küsimusega. Linki näevad need, kellel on «Küsi» kasutada.",
   "Statistika → Küsi: küsimusele ühe valdkonna arvamuste kohta («välistööjõud arvamused 2026») vastatakse selle valdkonna arvudega ja arvamuste endi loeteluga (kuupäev, teema, adressaat, saatja, jurist) ning kuude kaupa.",
 ]
 

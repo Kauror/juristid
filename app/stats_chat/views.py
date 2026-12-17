@@ -104,6 +104,9 @@ def ask_page(request: HttpRequest) -> HttpResponse:
             "conversation": turns[0].conversation if turns else "",
             "history": history,
             "question_max": QUESTION_MAX,
+            # «Küsi andmetelt: …» from the search page: the question typed there,
+            # to be sent or changed; nothing is asked until it is.
+            "prefill": (request.GET.get("kysimus") or "")[:QUESTION_MAX],
             "note_max": NOTE_MAX,
             "tab_links": _statistika_tabs(),
             "nav_active": "statistika",

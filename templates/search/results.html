@@ -137,6 +137,10 @@ reaches the page as HTML (app/search/services.py, Stage-2B brief 42, 70).
     {% endif %}
   {% endif %}
 
+  {% if ask_url %}
+    <p class="searchask" data-ask-shortcut><a href="{{ ask_url }}">Küsi andmetelt: {{ query }}</a></p>
+  {% endif %}
+
   {% if rows or groups %}
     <div class="card card--tight">
       <p class="sectionlabel">

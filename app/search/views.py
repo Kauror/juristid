@@ -25,6 +25,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_safe
 
 from app.core.decorators import viewer_for
+from app.core.extensions import statistika_tabs
 from app.matters.continuation_lines import continuation_lines
 from app.matters.models import Matter
 from app.matters.selectors import current_action_of, open_action_prefetch
@@ -60,6 +61,37 @@ FIRST_FILTER_YEAR = 2000
 
 #: The shortest query the results page runs (L-280).
 MIN_SEARCH_CHARACTERS = 2
+
+#: Words that begin a question (KO 17.12.2026): such a query is offered to
+#: «Küsi andmetelt» as well.
+QUESTION_WORDS = frozenset(
+    {"kes", "mis", "mida", "millal", "kus", "mitu", "miks", "kuidas", "milline", "millised", "kas"}
+)
+
+
+def looks_like_question(query: str) -> bool:
+    """«Mitu arvamust …», «kui palju …», or anything ending in «?»."""
+    words = [word.strip("?!.,:;") for word in query.casefold().split()]
+    if not words:
+        return False
+    return (
+        query.rstrip().endswith("?") or words[0] in QUESTION_WORDS or words[:2] == ["kui", "palju"]
+    )
+
+
+def _ask_url(request: HttpRequest, query: str) -> str:
+    """«Küsi andmetelt: …», for a question, to whoever sees «Küsi»; else "".
+
+    The Statistika «Küsi» tab's own check, read from the add-on registry
+    (`app.core.extensions`, docs/adr/0260 §7: the core never imports the
+    add-on), asked only for a question, so any other search pays nothing.
+    """
+    if not query or not looks_like_question(query):
+        return ""
+    tab = next((tab for tab in statistika_tabs(request) if tab.key == "kusi"), None)
+    if tab is None:
+        return ""
+    return f"{reverse(tab.url_name)}?{urlencode({'kysimus': query})}"
 
 
 @require_safe
@@ -183,6 +215,7 @@ def search_view(request: HttpRequest) -> HttpResponse:
             "as_table": filters.kind == "teemad",
             "query_was_refused": refused,
             "query_too_short": too_short,
+            "ask_url": _ask_url(request, query),
             **_filter_context(
                 query,
                 filters,
@@ -304,6 +337,7 @@ def _grouped(
             "as_table": False,
             "query_was_refused": False,
             "query_too_short": False,
+            "ask_url": _ask_url(request, query),
             **_filter_context(query, filters, facets, counts),
         },
     )
