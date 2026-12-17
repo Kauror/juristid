@@ -8,6 +8,7 @@
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
 # r143 (17.12.2026, KO «Build it for the ministry documents as well, document registers»): «Mis eelnõus muutus» ministeeriumide registritest.
+# KO 17.12 (UI-parandused, «fix the ui issues i gave»): «Arvamuse tähtajad» faili olemasolu järgi, «Valitsuse selgitus» täislaiuses.
 # Kuupäev = paigalduse päev; paranda, kui paigaldus jääb hilisemaks. Kui sama päeva kirje on juba olemas, lisa rida sinna.
 [[day]]
 date = 2026-12-17
@@ -15,6 +16,8 @@ basis = "deployment"
 changes = [
   "AI abiline «Mis eelnõus muutus» võrdleb nüüd ka ministeeriumide dokumendiregistrites olevaid eelnõu versioone (näiteks kooskõlastusringile ja Vabariigi Valitsusele saadetud tekst). Tulemus on teema «AI» vahekaardil.",
   "«Mis eelnõus muutus»: väga paljude muudatustega eelnõu võrreldakse osade kaupa, nii et ka selle muudatused jõuavad teema «AI» vahekaardile.",
+  "Teema «Arvamuse tähtajad»: kui teemal on koja arvamuse fail olemas, ei ole seal enam lauset «Arvamuse dokument pole veel saadaval».",
+  "Monitooring → Valitsuse info: «Valitsuse selgitus» on sama lai kui päevakorrapunkt.",
 ]
 
 # UI-puhastus (16.12.2026, KO «make me a plan of how we're going to solve those» + mustandid kinnitatud 13:43): PR D — Minu jõustumised, kalendrid, Arhiivikirjad.
