@@ -16,7 +16,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-from e2e.conftest import MARTIN, create_matter, sign_in
+from e2e.conftest import MARTIN, create_matter, open_search_groups, sign_in
 from e2e.titles import unique_title
 
 pytestmark = pytest.mark.e2e
@@ -184,6 +184,7 @@ def test_search_offers_the_file_beside_its_result(page, base_url):
 
     page.goto(f"{base_url}/otsing/?q={word}")
     page.wait_for_load_state("networkidle")
+    open_search_groups(page)
 
     row = page.locator(".resultrow", has=page.locator(".resultrow__file")).first
     expect(row.locator("a.result")).to_have_count(1)

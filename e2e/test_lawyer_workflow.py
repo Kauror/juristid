@@ -27,6 +27,7 @@ from e2e.conftest import (
     open_add_panel,
     open_hetkeseis,
     open_next_action_form,
+    open_search_groups,
     record_marge,
     sign_in,
     sign_out,
@@ -493,6 +494,7 @@ def test_the_whole_lawyer_workflow(page, base_url, screenshots):
     page.get_by_placeholder("Otsi teemat, viidet, asutust…").fill("pakendiseaduse")
     page.keyboard.press("Enter")
     expect(page.get_by_role("heading", name="Otsing")).to_be_visible()
+    open_search_groups(page)
     # More than one row now, and that is the Stage-2B change: the entry and the
     # sent opinion written earlier in this test are indexed too. Each result
     # says which kind of thing it is, so a mixed list stays readable.
