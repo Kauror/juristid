@@ -65,6 +65,12 @@ ORDER_CHOICES: tuple[tuple[str, str], ...] = (
 )
 DEFAULT_ORDER = "avatud"
 
+#: «Rühmita» (KO 17.12.2026): hits grouped under their Teema, or the flat list.
+GROUP_CHOICES: tuple[tuple[str, str], ...] = (
+    ("", "Teema järgi"),
+    ("ei", "Ei"),
+)
+
 _EARLIEST_YEAR = 1990
 _LATEST_YEAR = 2100
 
@@ -95,6 +101,9 @@ class SearchFilters:
     changed_from: dt.date | None = None
     changed_to: dt.date | None = None
     order: str = DEFAULT_ORDER
+    #: One Teema's hits only: «Näita kõiki N vastet selles teemas».
+    matter: uuid.UUID | None = None
+    flat: bool = False
 
     @classmethod
     def from_query(cls, params: Mapping[str, Any]) -> SearchFilters:
@@ -130,6 +139,8 @@ class SearchFilters:
             changed_from=changed_from,
             changed_to=changed_to,
             order=order,
+            matter=_uuid(params.get("teema")),
+            flat=params.get("ruhmita") == "ei",
         )
 
     @property
@@ -141,7 +152,13 @@ class SearchFilters:
             or self.mine
             or self.owner is not None
             or self.changed
+            or self.matter is not None
         )
+
+    @property
+    def grouped(self) -> bool:
+        """Hits under their Teema: not on the Teemad table, one Teema, or «Rühmita: Ei»."""
+        return self.kind != "teemad" and self.matter is None and not self.flat
 
     def source_kinds(self) -> tuple[str, ...] | None:
         return kinds_of(self.kind) if self.kind else None
@@ -173,6 +190,8 @@ class SearchFilters:
             condition &= Q(matter__reporting_year=self.year)
         if self.mine:
             condition &= Q(matter__owner_id=getattr(user, "pk", None))
+        if self.matter is not None:
+            condition &= Q(matter_id=self.matter)
         return condition if condition.children else None
 
     def params(self) -> dict[str, str]:
@@ -196,6 +215,10 @@ class SearchFilters:
             found["kuni"] = self.changed_to.isoformat()
         if self.order != DEFAULT_ORDER:
             found["jarjesta"] = self.order
+        if self.matter is not None:
+            found["teema"] = str(self.matter)
+        if self.flat:
+            found["ruhmita"] = "ei"
         return found
 
     def with_kind(self, kind: str) -> SearchFilters:
@@ -206,6 +229,9 @@ class SearchFilters:
 
     def with_order(self, order: str) -> SearchFilters:
         return replace(self, order=order)
+
+    def with_matter(self, matter: Any) -> SearchFilters:
+        return replace(self, matter=matter)
 
 
 def _uuid(value: Any) -> uuid.UUID | None:

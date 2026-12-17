@@ -266,7 +266,9 @@ def _search(client, query: str) -> str:
     from app.search.indexing import rebuild_all
 
     rebuild_all()
-    response = client.get(reverse("search:search"), {"q": query})
+    # The flat list («Rühmita: Ei»): grouped, a Teema's line sits under its
+    # group heading (tests/test_search_grouped.py).
+    response = client.get(reverse("search:search"), {"q": query, "ruhmita": "ei"})
     assert response.status_code == 200
     return response.content.decode()
 

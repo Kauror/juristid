@@ -85,9 +85,9 @@ def test_facets_count_open_closed_and_owners(world):
         source_kinds=filters.source_kinds(),
         narrowing=filters.narrowing(me, facets=True),
     )
-    assert sum(n for is_open, _, _, n in facets if is_open) == 2
-    assert sum(n for is_open, _, _, n in facets if is_open is False) == 1
-    assert {owner for _, owner, _, _ in facets} == {me.pk, other.pk}
+    assert sum(f.rows for f in facets if f.is_open) == 2
+    assert sum(f.rows for f in facets if f.is_open is False) == 1
+    assert {f.owner_id for f in facets} == {me.pk, other.pk}
 
 
 def test_the_teemad_tab_is_a_table_with_the_closed_divider(world):

@@ -19821,6 +19821,69 @@ a.statpanel__note {
   white-space: nowrap;
 }
 
+/* Hits under their Teema (KO 17.12.2026). */
+.searchgroups {
+  display: flex;
+  flex-direction: column;
+}
+
+.searchgroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  padding: var(--spacing-3);
+  border-block-end: 1px solid var(--border-subtle);
+}
+
+.searchgroup--open {
+  background: var(--surface-selected);
+  box-shadow: inset 3px 0 0 var(--accent-primary);
+}
+
+.searchgroup__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+  color: inherit;
+  text-decoration: none;
+}
+
+.searchgroup__head:hover .result__title {
+  color: var(--accent-hover);
+}
+
+.searchgroup__hits {
+  margin-block-start: var(--spacing-15);
+  margin-inline-start: var(--spacing-4);
+  border-inline-start: 1px solid var(--border-subtle);
+}
+
+.searchgroup__hits .resultrow:last-child {
+  border-block-end: 0;
+}
+
+.searchgroup__more {
+  margin-inline-start: var(--spacing-4);
+  font-size: var(--typography-size-meta);
+}
+
+.searchfilters__teema {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  padding: var(--spacing-05) var(--spacing-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-chip);
+  font-size: var(--typography-size-meta);
+  color: inherit;
+  text-decoration: none;
+  max-width: 24rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* -- Statistika → «Küsi» answer card (owner, 16.12.2026: readable, plain) -- */
 
 .kusi {

@@ -1,0 +1,42 @@
+{% load people %}
+{% comment %}
+  Hits under their Teema (KO 17.12.2026): the open Teemad first and marked,
+  each with its best three hits and a link to the rest; «Suletud · N» before
+  the first closed Teema. The Teema's own match is its heading, not a row.
+{% endcomment %}
+<div class="searchgroups" data-search-groups>
+  {% for g in groups %}
+    {% if g.closed_from_here %}<div class="searchresults__divider" data-closed-divider>Suletud · {{ closed_count }}</div>{% endif %}
+    <section class="searchgroup{% if g.open %} searchgroup--open{% endif %}" data-search-group>
+      <a class="searchgroup__head" href="{{ g.target }}">
+        <span class="result__title" title="{{ g.matter.title }}">{{ g.matter.title }}</span>
+        {% if g.matter.stage %}<span class="badge">{{ g.matter.stage.label_et }}</span>{% endif %}
+        {% if g.matter.record_mode == "ARCHIVE" %}<span class="badge badge--archive">Arhiiv</span>{% endif %}
+        {% if not g.matter.is_open %}<span class="badge badge--closed">Suletud</span>{% endif %}
+      </a>
+      <span class="result__why"{% if g.group.title_hit %} data-match="{{ g.group.title_hit.match_kind }}"{% endif %}>
+        {% if g.matter.is_open %}avatud{% else %}suletud{% endif %}
+        {% if g.matter.owner %}· vastutaja {{ g.matter.owner|name_among:colleagues }}{% endif %}
+        {% if g.action %}· järgmiseks: {{ g.action.text|truncatechars:60 }}{% endif %}
+      </span>
+      {% if g.group.title_hit.snippet %}
+        <span class="result__snippet">„{% for run in g.group.title_hit.snippet %}{% if run.highlight %}<mark>{{ run.text }}</mark>{% else %}{{ run.text }}{% endif %}{% endfor %}“</span>
+      {% endif %}
+      {% if g.continuation %}
+        <div class="resultrow__continuation">
+          {% include "matters/partials/continuation_line.html" with line=g.continuation %}
+        </div>
+      {% endif %}
+      {% if g.rows %}
+        <div class="searchgroup__hits">
+          {% for row in g.rows %}
+            {% include "search/partials/result_row.html" with in_group=True %}
+          {% endfor %}
+        </div>
+      {% endif %}
+      {% if g.group.more %}
+        <a class="searchgroup__more" href="{{ g.more_url }}" data-group-more>Näita kõiki {{ g.group.hit_count }} vastet selles teemas</a>
+      {% endif %}
+    </section>
+  {% endfor %}
+</div>

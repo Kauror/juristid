@@ -333,7 +333,8 @@ def test_the_links_answer_exactly_as_the_routes_always_did(client, specialist, e
 
 
 def _search(client, q):
-    return client.get(reverse("search:search"), {"q": q})
+    # The flat list («Rühmita: Ei»), where every hit is a row of its own.
+    return client.get(reverse("search:search"), {"q": q, "ruhmita": "ei"})
 
 
 @pytest.mark.django_db
