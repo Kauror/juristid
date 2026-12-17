@@ -1103,6 +1103,11 @@ REGISTER_WATCH_BASELINE_DAYS = 45
 # (app/register_watch/auto_links.py, docs/adr/0244). Off until the owner has seen
 # a dry run (`manage.py auto_link_registers`) and says so.
 REGISTER_AUTO_LINKS = env_bool("JURISTID_REGISTER_AUTO_LINKS", default=False)
+# Tuesday and Thursday night: Government agenda items the model is at least 90%
+# sure are about an open Teema go onto it by themselves, with the session day on
+# the «Valitsuses» phase (app/register_watch/agenda_auto.py, owner 17.12.2026).
+# Needs REGISTER_SWEEP_AI too.
+REGISTER_AGENDA_AUTO_ADD = env_bool("JURISTID_REGISTER_AGENDA_AUTO_ADD", default=False)
 # LimeSurvey response counts for a Kaasamine's questionnaire (app/matters/limesurvey.py,
 # docs/adr/0246). A stats-only LimeSurvey user, from the host's environment only:
 # unset means off and nothing is requested. Never in the repository or a log.

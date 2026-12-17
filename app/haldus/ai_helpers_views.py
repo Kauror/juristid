@@ -63,6 +63,18 @@ ABOUT: dict[str, dict[str, str]] = {
             "Loetud tekst on andmed, mitte juhised."
         ),
     },
+    Helper.ADDRESSEES: {
+        "does": (
+            "Saadetud koja arvamusele, millel adressaadid on märkimata, loeb mudel kirjast, "
+            "kellele see saadeti. Adressaadid täidetakse ainult siis, kui mudel on kindel, iga "
+            "nimi on kirjas sõna-sõnalt ja on täpselt üks asutus Juristidi loendis; muidu ei "
+            "märgita midagi. Teadmiseks-saajaid ei muudeta."
+        ),
+        "sends": (
+            "Saadetud arvamuse teksti algus ilma e-posti aadresside ja telefoninumbriteta. "
+            "Piiratud arvamusi ei saadeta."
+        ),
+    },
     Helper.SURVEY_MATCH: {
         "does": (
             "LimeSurveyst loetakse küsimustike numbrid, pealkirjad ja kuupäevad. Küsimustikule, "

@@ -10,6 +10,8 @@ class Helper(models.TextChoices):
     KODA_SAID = "KODA_SAID", "Mida koda ütles"
     BILL_CHANGES = "BILL_CHANGES", "Mis eelnõus muutus"
     SURVEY_MATCH = "SURVEY_MATCH", "Küsimustike sidumine kaasamisega"
+    #: Empty «Adressaadid» of a sent opinion, from its letter (owner, 17.12.2026).
+    ADDRESSEES = "ADDRESSEES", "Arvamuse adressaadid"
 
 
 class ProposalStatus(models.TextChoices):

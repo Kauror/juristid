@@ -1,0 +1,21 @@
+{% comment %}
+  «Arvamuse adressaadid» (owner, 17.12.2026): what the helper filled, and what it left
+  alone with the reason (app/ai_helpers/addressees.py). No decisions here: a sure,
+  checked answer is written at once, anything else is not written at all.
+{% endcomment %}
+<p class="regwatch__meta">Täidetud {{ panel.counts.accepted }} · täitmata jäetud {{ panel.counts.rejected }}</p>
+{% if panel.accepted %}
+<div class="accttable"><table class="data-table" aria-label="Täidetud adressaadid">
+  <thead><tr><th scope="col">Teema</th><th scope="col">Arvamus</th><th scope="col">Adressaadid</th></tr></thead>
+  <tbody>{% for row in panel.accepted %}<tr><td><a href="{% url 'matters:matter_detail' pk=row.submission.matter.pk %}">{{ row.submission.matter.display_reference }}</a></td><td>{{ row.submission.title|truncatechars:80 }}</td><td>{% for organisation in row.organisations.all %}{{ organisation.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+{% if panel.rejected %}
+<div class="accttable"><table class="data-table" aria-label="Täitmata jäetud">
+  <thead><tr><th scope="col">Teema</th><th scope="col">Arvamus</th><th scope="col">Miks</th></tr></thead>
+  <tbody>{% for row in panel.rejected %}<tr><td><a href="{% url 'matters:matter_detail' pk=row.submission.matter.pk %}">{{ row.submission.matter.display_reference }}</a></td><td>{{ row.submission.title|truncatechars:80 }}</td><td>{{ row.rejected_why }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+{% if not panel.accepted and not panel.rejected %}
+<p class="statpanel__empty">Ühtegi arvamust ei ole veel loetud.</p>
+{% endif %}

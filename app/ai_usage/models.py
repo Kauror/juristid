@@ -63,6 +63,8 @@ class Service(models.TextChoices):
     WATCH_FINDINGS = "watch_findings", "Registrite jälgimine: leiud"
     CANDIDATES = "candidates", "Uute eelnõude otsing"
     GOVERNMENT_AGENDA = "government_agenda", "Valitsuse päevakord"
+    #: The twice-weekly «same Teema?» check that adds sure items by itself (owner 17.12.2026).
+    GOVERNMENT_AGENDA_AUTO = "government_agenda_auto", "Valitsuse päevakord teemadele"
     RIIGIKOGU_DOCUMENTS = "riigikogu_documents", "Riigikogu dokumendianalüüs"
     SOFTWARE_ASSESSMENT = "software_assessment", "Tarkvara uuenduste hinnang"
     #: The AI helpers test bed (docs/adr/0255).
@@ -70,6 +72,7 @@ class Service(models.TextChoices):
     AI_HELPER_KODA_SAID = "ai_helper_koda_said", "AI abiline: mida koda ütles"
     AI_HELPER_BILL_CHANGES = "ai_helper_bill_changes", "AI abiline: mis eelnõus muutus"
     AI_HELPER_SURVEY_MATCH = "ai_helper_survey_match", "AI abiline: küsimustike sidumine"
+    AI_HELPER_ADDRESSEES = "ai_helper_addressees", "AI abiline: arvamuse adressaadid"
     #: «Küsi andmetelt» on Statistika (docs/adr/0260).
     STATS_CHAT = "stats_chat", "Küsi andmetelt (Statistika)"
 

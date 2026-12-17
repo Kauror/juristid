@@ -50,6 +50,7 @@ HANDOVER_LIMIT = 300
 _PRESENTATION = ("leht", "kaupa", "veerud", "jarjestus")
 
 NOT_PERMITTED = "Sul ei ole õigust teemasid üle anda."
+REVIEW_NOT_PERMITTED = "Sul ei ole õigust «Vaata üle» saata."
 NO_RECIPIENT = "Vali, kellele teemad üle anda."
 NOTHING_CHOSEN = "Ühtegi teemat ei olnud valitud."
 SOURCE_OWNED = "vastutajat muudetakse Lovable'is"
@@ -87,14 +88,13 @@ def bulk_handover(request: HttpRequest) -> HttpResponse:
     return _hand_over(request)
 
 
-def _hand_over(request: HttpRequest) -> HttpResponse:
+def _back_query(request: HttpRequest) -> str:
     # The register address the selection was made on: the bar sends `paring`.
-    back_query = str(request.POST.get("paring", request.POST.get("tagasi", "")))
-    back = _register_url(back_query)
-    recipient = _recipient(str(request.POST.get("owner", "")))
-    if recipient is None:
-        messages.error(request, NO_RECIPIENT)
-        return HttpResponseRedirect(back)
+    return str(request.POST.get("paring", request.POST.get("tagasi", "")))
+
+
+def _selection(request: HttpRequest, back_query: str) -> tuple[list[Matter], int]:
+    """The ticked Teemad (or «Vali kõik»'s whole narrowing), through `visible_to`."""
     population = Matter.objects.visible_to(request.user)
     if request.POST.get("koik"):
         population = register_population(request.user, _narrowing(QueryDict(back_query)))
@@ -102,8 +102,17 @@ def _hand_over(request: HttpRequest) -> HttpResponse:
         chosen = request.POST.getlist("teemad")[:HANDOVER_LIMIT]
         population = population.filter(pk__in=[value for value in chosen if _is_uuid(value)])
     population = population.filter(deleted_at__isnull=True).order_by("title", "pk")
-    total = population.count()
-    matters = list(population[:HANDOVER_LIMIT])
+    return list(population.select_related("owner")[:HANDOVER_LIMIT]), population.count()
+
+
+def _hand_over(request: HttpRequest) -> HttpResponse:
+    back_query = _back_query(request)
+    back = _register_url(back_query)
+    recipient = _recipient(str(request.POST.get("owner", "")))
+    if recipient is None:
+        messages.error(request, NO_RECIPIENT)
+        return HttpResponseRedirect(back)
+    matters, total = _selection(request, back_query)
     if not matters:
         messages.error(request, NOTHING_CHOSEN)
         return HttpResponseRedirect(back)
@@ -141,6 +150,51 @@ def _hand_over(request: HttpRequest) -> HttpResponse:
     if total > len(matters):
         left = total - len(matters)
         messages.info(request, f"Korraga antakse üle kuni {HANDOVER_LIMIT}; {left} jäi alles.")
+    return HttpResponseRedirect(back)
+
+
+@login_required
+@business_write_required
+@require_http_methods(["GET", "POST"])
+def bulk_review(request: HttpRequest) -> HttpResponse:
+    """«Vaata üle» (owner, 17.12.2026): each ticked Teema's owner is asked to look at it.
+
+    The same people as «Anna üle» (`may_assign_work`: whoever hands out the
+    work), the same selection rules. GET: back to the register.
+    """
+    from app.notifications.review_requests import request_review
+
+    if request.method != "POST":
+        return HttpResponseRedirect(_register_url(request.GET.urlencode()))
+    if not may_assign_work(request.user):
+        raise Http404(REVIEW_NOT_PERMITTED)
+    back_query = _back_query(request)
+    back = _register_url(back_query)
+    matters, total = _selection(request, back_query)
+    if not matters:
+        messages.error(request, NOTHING_CHOSEN)
+        return HttpResponseRedirect(back)
+    result = request_review(matters, actor=request.user)
+    if result.sent:
+        people = result.owners
+        messages.success(
+            request,
+            f"«Vaata üle» saadeti {len(result.sent)} teema "
+            f"vastutaja{'le' if people == 1 else 'tele'}.",
+        )
+    skipped = [
+        (result.already, "vastutajal on «Vaata üle» juba ootel"),
+        (result.no_owner, "vastutajata"),
+        (result.own, "sinu enda teema"),
+        (result.closed, "suletud"),
+    ]
+    for group, reason in skipped:
+        if group:
+            messages.info(request, f"Saatmata {len(group)}: {reason}.")
+    if total > len(matters):
+        messages.info(
+            request, f"Korraga kuni {HANDOVER_LIMIT}; {total - len(matters)} jäi saatmata."
+        )
     return HttpResponseRedirect(back)
 
 
