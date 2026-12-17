@@ -75,3 +75,18 @@ def test_the_teemad_tab_is_never_grouped():
     assert SearchFilters.from_query({"liik": "dokumendid"}).grouped
     assert not SearchFilters.from_query({"ruhmita": "ei"}).grouped
     assert SearchFilters.from_query({"ruhmita": "ei"}).params() == {"ruhmita": "ei"}
+
+
+def test_a_continued_teema_says_where_its_work_went_under_its_heading(world):
+    from app.workflow.enums import Disposition
+
+    me, _closed, _many = world
+    old = factories.MatterFactory(title=f"{WORD} vana etapp", owner=me)
+    new = factories.MatterFactory(title="Uus etapp", owner=me)
+    close_matter(matter=old, disposition=Disposition.SUPERSEDED, actor=me, successor=new)
+    client = Client()
+    client.force_login(me)
+    html = client.get("/otsing/", {"q": WORD}).content.decode()
+    line = html.split('class="resultrow__continuation"', 1)[1].split("</div>", 1)[0]
+    assert "Jätkub teemas" in line
+    assert new.display_reference in line

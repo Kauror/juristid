@@ -51,7 +51,6 @@ that hides the neglected ones.
 
 from __future__ import annotations
 
-import functools
 import re
 from collections.abc import Collection, Iterator
 from contextlib import contextmanager
@@ -191,7 +190,22 @@ def tsquery_of(text: str, *, config: str) -> SearchQuery:
     return SearchQuery(Value(text), config=config, search_type="raw")
 
 
-@functools.lru_cache(maxsize=512)
+#: The query's folded words for one request, when the caller opened `one_search`.
+_FOLDED: ContextVar[dict[tuple[str, ...], tuple[str, ...]] | None] = ContextVar(
+    "search_folded_words", default=None
+)
+
+
+@contextmanager
+def one_search() -> Iterator[None]:
+    """Fold each term once for the statements one page asks (its facets and its ranking)."""
+    token = _FOLDED.set({})
+    try:
+        yield
+    finally:
+        _FOLDED.reset(token)
+
+
 def _folded_words(words: tuple[str, ...]) -> tuple[str, ...]:
     """The query's words through PostgreSQL's own ``unaccent``, in one round trip.
 
@@ -205,11 +219,21 @@ def _folded_words(words: tuple[str, ...]) -> tuple[str, ...]:
     that folds into punctuation («½» becomes « 1/2») cannot reach
     ``to_tsquery`` as syntax.
 
-    Remembered per process (KO 17.12.2026): the page asks the same term twice —
-    its ranking and its facet counts — and ``unaccent``'s dictionary is fixed.
+    Inside `one_search` the answer is kept for the rest of the request: the
+    search page asks the same term for its facet counts and for its ranking.
     """
     if not words:
         return ()
+    memo = _FOLDED.get()
+    if memo is not None and words in memo:
+        return memo[words]
+    folded_words = _fold(words)
+    if memo is not None:
+        memo[words] = folded_words
+    return folded_words
+
+
+def _fold(words: tuple[str, ...]) -> tuple[str, ...]:
     with connection.cursor() as cursor:
         cursor.execute(
             "SELECT array_agg(unaccent(word) ORDER BY position) "
@@ -1420,22 +1444,35 @@ def _ranked(
     return ranked.values_list("pk", "match_tier", "relevance")  # type: ignore[misc]
 
 
-def _present(ranked: list[tuple[Any, Any, Any]], *, term: str, user: Any) -> list[SearchResult]:
+def _present(
+    ranked: list[tuple[Any, Any, Any]],
+    *,
+    term: str,
+    user: Any,
+    fetched: dict[Any, SearchDocument] | None = None,
+) -> list[SearchResult]:
     """The page's rows, in rank order, with what they need to render.
 
     Fetched through :func:`visible_documents` rather than by primary key alone.
     The ids came from an authorized query a moment ago, so this is redundant;
     it is here because "the ids are already checked" is exactly the assumption
     that stops being true when somebody later reuses this function.
+
+    ``fetched``: the rows already read, with `PRESENTATION_RELATIONS`, by an
+    authorized statement of the caller's (the grouped page's best hits).
     """
     if not ranked:
         return []
-    documents = {
-        document.pk: document
-        for document in visible_documents(user)
-        .filter(pk__in=[pk for pk, _, _ in ranked])
-        .select_related(*PRESENTATION_RELATIONS)
-    }
+    documents = (
+        fetched
+        if fetched is not None
+        else {
+            document.pk: document
+            for document in visible_documents(user)
+            .filter(pk__in=[pk for pk, _, _ in ranked])
+            .select_related(*PRESENTATION_RELATIONS)
+        }
+    )
     ordered = [
         (documents[pk], tier, relevance) for pk, tier, relevance in ranked if pk in documents
     ]
@@ -1724,9 +1761,9 @@ def search_grouped_page(
 ) -> SearchGroupPage:
     """A numbered page of Teemad, each with its best `GROUP_HITS` hits.
 
-    Three statements: the page's Teemad in order (one row per Teema, ranked by
-    its best hit), their best hits (a window over just those Teemad), and the
-    hits' rows to render (`_present`). ``total`` is the number of Teemad when
+    Two statements and the excerpts: the page's Teemad in order (one row per
+    Teema, ranked by its best hit), and their best hits with what they render
+    (a window over just those Teemad). ``total`` is the number of Teemad when
     the caller has it (`Facet.teemad`); otherwise a full page is counted.
     """
     term = clean_query(query)
@@ -1795,11 +1832,22 @@ def search_grouped_page(
             )
             .filter(group_rank__lte=GROUP_HITS + 1)
             .order_by()
-            .values_list("pk", "match_tier", "relevance")
+            .select_related(*PRESENTATION_RELATIONS)
             if ids
             else []
         )
-        results = _present(list(best), term=term, user=user)
+        # The best hits are read whole, with what they render, by the same
+        # authorized statement: no second fetch by id.
+        rows_of: dict[Any, SearchDocument] = {document.pk: document for document in best}
+        results = _present(
+            [
+                (pk, getattr(d, "match_tier", None), getattr(d, "relevance", None))
+                for pk, d in rows_of.items()
+            ],
+            term=term,
+            user=user,
+            fetched=rows_of,
+        )
     by_matter: dict[Any, list[SearchResult]] = {}
     for result in results:
         by_matter.setdefault(result.matter.pk, []).append(result)
