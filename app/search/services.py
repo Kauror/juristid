@@ -717,6 +717,11 @@ _COMPACT_BILL_MARK = re.compile(r"(?<![-\w])(\d{1,4})(SE|OE|AE|RKE)\b", re.IGNOR
 _BILL_MARK_ONLY = re.compile(r"^(\d{1,4})[ -](SE|OE|AE|RKE)$", re.IGNORECASE)
 
 
+def is_bill_mark_only(term: str) -> bool:
+    """Whether the query is one bill mark and nothing else: «1124 SE», «1124SE»."""
+    return _BILL_MARK_ONLY.match(bill_marks_spaced(clean_query(term))) is not None
+
+
 def bill_marks_spaced(term: str) -> str:
     """``837SE`` → ``837 SE``; every other character of the term as it was."""
     return _COMPACT_BILL_MARK.sub(r"\1 \2", term)
@@ -775,21 +780,69 @@ def _plain_words(term: str) -> tuple[str, ...]:
     return tuple(_WORD.findall(term))
 
 
+#: ``-"maks"``: one quoted word excluded as written, whole, never as a prefix
+#: (the escape when ``-maks`` would also take «maksimaalne»).
+_EXCLUDED_QUOTED_WORD = re.compile(r'(?:^|\s)-"(\w+)"')
+
+#: Case endings stripped from an excluded word before it is matched as a
+#: prefix, longest first, so «-maksude» excludes «maks» and «maksud» too.
+_CASE_ENDINGS = (
+    "dele", "tele", "dest", "test", "deks", "teks", "desse",
+    "ide", "ude", "des", "tes", "sse", "ga", "ta", "st", "le", "lt", "ks", "na",
+    "de", "te", "d", "t", "s", "l", "u", "i", "e", "a",
+)  # fmt: skip
+#: Shorter than this, an excluded word is matched whole: a three-letter root
+#: would exclude half the corpus.
+_ROOT_MINIMUM = 4
+
+
+def _excluded_root(word: str) -> str:
+    """«maksude» → «maks»: the word with one case ending off, never under four letters."""
+    word = word.casefold()
+    for ending in _CASE_ENDINGS:
+        if word.endswith(ending) and len(word) - len(ending) >= _ROOT_MINIMUM:
+            return word[: -len(ending)]
+    return word
+
+
 def _excluded(term: str) -> Q | None:
-    """Rows holding a word the query excludes, or ``None`` when it excludes none.
+    """Rows a word the query excludes reaches, or ``None`` when it excludes none.
 
     The full-text tiers obey ``-maks`` because `websearch_to_tsquery` does. The
     title-phrase and fuzzy tiers read the term another way — `phraseto_tsquery`
     drops the minus, trigram similarity never sees it — so without this a title
     *containing* the excluded word was ranked first, as a title phrase; the
     `simple` word tier obeys the minus only for the word exactly as typed.
-    Stemmed, like the Estonian full-text tier that defines what "excluded"
-    means, and applied by `_build` to every tier but the exact title.
+    Applied by `_build` to every tier but the exact title.
+
+    **Every form of the word, and its Teema** (KO 17.12.2026). The Estonian
+    stemmer gives «maks» and «maksud» different stems, so ``-maks`` let
+    «maksud» through and ``-maksude`` let a Teema titled «… maks» through. The
+    word is now also matched as a prefix of its root (`_excluded_root`) in the
+    unstemmed `simple` vector, ``-"maks"`` counts as ``-maks``, and a row of a
+    Teema whose title holds the word is excluded with it: grouped under its
+    Teema, that row would bring back the very title the reader excluded.
     """
-    words = tuple(dict.fromkeys(_EXCLUDED_WORD.findall(_QUOTED.sub(" ", term))))
+    unquoted = _QUOTED.sub(" ", term)
+    loose = tuple(dict.fromkeys(_EXCLUDED_WORD.findall(unquoted)))
+    exact = tuple(dict.fromkeys(word.casefold() for word in _EXCLUDED_QUOTED_WORD.findall(term)))
+    words = loose + exact
     if not words:
         return None
-    return Q(search_estonian=tsquery_of(" | ".join(words), config="estonian"))
+    roots = tuple(dict.fromkeys(_excluded_root(word) for word in loose))
+    # A word under four letters is matched whole, never as a prefix: «-tee»
+    # must not take «teenus» with it. A quoted word is always matched whole.
+    prefixes = " | ".join(
+        (*(f"{root}:*" if len(root) >= _ROOT_MINIMUM else root for root in roots), *exact)
+    )
+    in_row = Q(search_estonian=tsquery_of(" | ".join(words), config="estonian")) | Q(
+        search_simple=tsquery_of(prefixes, config="simple")
+    )
+    excluded_teemad = SearchDocument.objects.filter(
+        source_kind=SearchSourceKind.MATTER,
+        search_title=tsquery_of(prefixes, config="estonian"),
+    ).values("matter_id")
+    return in_row | Q(matter_id__in=excluded_teemad)
 
 
 def _tsquery_text(words: tuple[str, ...], *, prefix: bool = False) -> str:
@@ -1450,6 +1503,7 @@ def _present(
     term: str,
     user: Any,
     fetched: dict[Any, SearchDocument] | None = None,
+    teema_snippets: bool = False,
 ) -> list[SearchResult]:
     """The page's rows, in rank order, with what they need to render.
 
@@ -1460,6 +1514,8 @@ def _present(
 
     ``fetched``: the rows already read, with `PRESENTATION_RELATIONS`, by an
     authorized statement of the caller's (the grouped page's best hits).
+    ``teema_snippets``: kept for callers; a title excerpt only repeated the
+    heading above it, so a Teema row is excerpted from its own text alone.
     """
     if not ranked:
         return []
@@ -1566,7 +1622,7 @@ def is_import_note(body: str) -> bool:
 
 
 def _snippets_for(
-    documents: list[SearchDocument], *, term: str, user: Any
+    documents: list[SearchDocument], *, term: str, user: Any, titles: bool = False
 ) -> dict[Any, tuple[SnippetRun, ...]]:
     """Highlighted excerpts for the rows about to be rendered, and no others.
 
@@ -1580,13 +1636,22 @@ def _snippets_for(
     ago, so this is redundant; it is here because "the ids are already checked"
     is exactly the assumption that stops being true when somebody later reuses
     this function.
+
+    ``titles``: a Teema row whose own text does not hold the words is excerpted
+    from its title instead, marked the same way, so a group's heading says
+    where its Teema matched (KO 17.12.2026). Same statement, one more column.
     """
-    with_body = [
+    with_body = {
         document.pk
         for document in documents
         if document.body_text and not is_import_note(document.body_text)
-    ]
-    if not with_body:
+    }
+    teemad = (
+        {document.pk for document in documents if document.source_kind == SearchSourceKind.MATTER}
+        if titles
+        else set()
+    )
+    if not with_body and not teemad:
         return {}
 
     highlight: Any = SearchQuery(term, config="estonian", search_type="websearch")
@@ -1599,18 +1664,39 @@ def _snippets_for(
         )
     rows = (
         visible_documents(user)
-        .filter(pk__in=with_body)
+        .filter(pk__in=with_body | teemad)
         .annotate(
             headline=Headline(
                 Value("estonian"),
                 F("body_text"),
                 highlight,
                 Value(HEADLINE_OPTIONS),
+            ),
+            title_headline=Case(
+                When(
+                    pk__in=teemad,
+                    then=Headline(
+                        Value("estonian"), F("title"), highlight, Value(HEADLINE_OPTIONS)
+                    ),
+                ),
+                default=Value(""),
+                output_field=TextField(),
             )
+            if teemad
+            else Value("", output_field=TextField()),
         )
-        .values_list("pk", "headline")
+        .values_list("pk", "headline", "title_headline")
     )
-    return {pk: _split_highlights(headline or "") for pk, headline in rows}
+    snippets: dict[Any, tuple[SnippetRun, ...]] = {}
+    for pk, headline, title_headline in rows:
+        runs = _split_highlights(headline or "") if pk in with_body else ()
+        if pk in teemad and not any(run.highlight for run in runs):
+            in_title = _split_highlights(title_headline or "")
+            if any(run.highlight for run in in_title):
+                runs = in_title
+        if runs:
+            snippets[pk] = runs
+    return snippets
 
 
 def _split_highlights(headline: str) -> tuple[SnippetRun, ...]:
@@ -1634,20 +1720,23 @@ def _split_highlights(headline: str) -> tuple[SnippetRun, ...]:
     return tuple(runs)
 
 
-def search_matters(*, query: str, user: Any, limit: int = RESULTS_PER_PAGE) -> list[SearchResult]:
+def search_matters(
+    *, query: str, user: Any, limit: int = RESULTS_PER_PAGE, open_first: bool = False
+) -> list[SearchResult]:
     """Matter-level results only.
 
     Kept for callers that want the Stage-2A behaviour — a navigation shortcut,
     a picker — rather than the full mixed corpus. The Matter's owner, addressee
     and stage are joined because the header's suggestions print them.
+    ``open_first``: the open Teemad before the closed ones, each in rank order
+    (the header's suggestions, KO 17.12.2026).
     """
-    documents = (
-        search_documents(query=query, user=user)
-        .filter(source_kind=SearchSourceKind.MATTER)
-        .select_related(
-            "matter", "matter__owner", "matter__stage", "matter__addressee_organisation"
-        )[:limit]
-    )
+    documents = search_documents(query=query, user=user).filter(source_kind=SearchSourceKind.MATTER)
+    if open_first:
+        documents = documents.order_by(*ORDERINGS[ORDER_OPEN_FIRST])
+    documents = documents.select_related(
+        "matter", "matter__owner", "matter__stage", "matter__addressee_organisation"
+    )[:limit]
     return [
         SearchResult(
             matter=document.matter,
@@ -1847,6 +1936,7 @@ def search_grouped_page(
             term=term,
             user=user,
             fetched=rows_of,
+            teema_snippets=True,
         )
     by_matter: dict[Any, list[SearchResult]] = {}
     for result in results:

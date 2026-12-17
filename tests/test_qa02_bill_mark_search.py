@@ -183,7 +183,11 @@ def test_the_global_search_and_the_header_suggestions_find_it(bills, client, spe
     client.force_login(specialist)
 
     page = client.get(reverse("search:search"), {"q": "837SE"})
+    flat = client.get(reverse("search:search"), {"q": "837SE", "liik": "teemad"})
     suggested = json.loads(client.get(reverse("search:suggestions"), {"q": "837SE"}).content)
 
-    assert {row["result"].matter.pk for row in page.context["rows"]} == {bills["se"].pk}
+    # One Teema: the page opens it (KO 17.12.2026); narrowed, it lists it.
+    assert page.status_code == 302
+    assert page["Location"] == reverse("matters:matter_detail", kwargs={"pk": bills["se"].pk})
+    assert {row["result"].matter.pk for row in flat.context["rows"]} == {bills["se"].pk}
     assert [row["title"] for row in suggested["results"]] == [bills["se"].title]

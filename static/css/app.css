@@ -19889,6 +19889,10 @@ details[open] > .searchgroup__summary .searchgroup__head::before {
   font-size: var(--typography-size-meta);
 }
 
+.searchask {
+  margin: 0 0 var(--spacing-2);
+}
+
 .searchfilters__teema {
   display: inline-flex;
   align-items: center;

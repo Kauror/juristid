@@ -111,7 +111,7 @@ it was counted, and the tool steps are for a technical administrator only (owner
     <div class="field">
       <label class="field__label" for="kysimus">{% if turns %}Täpsusta või küsi edasi{% else %}Mida soovid andmetest teada?{% endif %}</label>
       <textarea id="kysimus" class="field__input field__input--prose" name="kysimus" rows="3" maxlength="{{ question_max }}" required
-                placeholder="Nt: Mitu arvamust saatis koda 2026. aastal ja kui suur osa tähtajaks?"></textarea>
+                placeholder="Nt: Mitu arvamust saatis koda 2026. aastal ja kui suur osa tähtajaks?">{{ prefill }}</textarea>
       <p class="field__help">Vastamine võtab kuni poolteist minutit. Ära sulge lehte.</p>
     </div>
     <div class="form__actions">
