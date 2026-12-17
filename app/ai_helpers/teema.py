@@ -86,13 +86,15 @@ def tab_badge(user: Any, matter: Any, on: list[str] | None = None) -> int | None
         waiting += rows.filter(status=ProposalStatus.PENDING).count()
         anything = anything or rows.exists()
     if Helper.BILL_CHANGES in helpers and not anything:
-        anything = bool(_bills(matter))
+        from app.ai_helpers import register_drafts
+
+        anything = bool(_bills(matter)) or bool(register_drafts.for_matter(matter))
     return waiting if anything else None
 
 
 def panels(user: Any, matter: Any) -> list[dict[str, Any]]:
     """One section per switched-on helper, with this Teema's own findings."""
-    from app.ai_helpers import bill_changes, survey_match, valdkond
+    from app.ai_helpers import bill_changes, register_drafts, survey_match, valdkond
     from app.taxonomy.vocabulary import selectable_policy_areas
     from app.workflow.enums import Track
 
@@ -130,6 +132,7 @@ def panels(user: Any, matter: Any) -> list[dict[str, Any]]:
                 "bills": [
                     {"bill": bill, "analysis": bill_changes.latest(bill)} for bill in _bills(matter)
                 ],
+                "drafts": register_drafts.for_matter(matter),
             }
         )
     if Helper.SURVEY_MATCH in on:
