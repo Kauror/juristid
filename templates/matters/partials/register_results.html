@@ -73,10 +73,10 @@ somebody is typing into would move the caret on every keystroke.
         <button type="submit" class="button button--tiny" formnovalidate>Laadi Excel</button>
         {% if can_assign_owner %}
           <button type="button" class="button button--tiny" data-regselect-handover aria-expanded="false" aria-controls="regselect-kellele">Anna üle…</button>
-          {% comment %}«Vaata üle» (owner, 17.12.2026): each ticked Teema's owner gets it in their inbox and on Minu asjad (app/notifications/review_requests.py). No «Kellele» to fill, so it skips the hand-over's `required`.{% endcomment %}
-          <button type="submit" class="button button--tiny" formaction="{% url 'matters:bulk_review' %}" formnovalidate>Vaata üle</button>
+          {% comment %}«Saada vastutajale» (owner, 17.12.2026; was «Vaata üle»): each ticked Teema's owner gets it in their inbox and on Minu asjad (app/notifications/review_requests.py). No «Kellele» to fill, so it skips the hand-over's `required`.{% endcomment %}
+          <button type="submit" class="button button--tiny" formaction="{% url 'matters:bulk_review' %}" formnovalidate>Saada vastutajale</button>
           <details class="statinfo" data-uxpopover>
-            <summary class="statinfo__trigger" title="Mida «Vaata üle» teeb?">{% include "matters/partials/action_icon.html" with name="info" %}<span class="visually-hidden">Mida «Vaata üle» teeb?</span></summary>
+            <summary class="statinfo__trigger" title="Mida «Saada vastutajale» teeb?">{% include "matters/partials/action_icon.html" with name="info" %}<span class="visually-hidden">Mida «Saada vastutajale» teeb?</span></summary>
             <div class="statinfo__body" data-uxfloat="fit">
               <p class="statinfo__note">Saadab valitud teemade vastutajatele teavituse, et nad teema üle vaataksid. Teema jõuab nende Minu asjade teavituste alla.</p>
             </div>
