@@ -717,6 +717,11 @@ _COMPACT_BILL_MARK = re.compile(r"(?<![-\w])(\d{1,4})(SE|OE|AE|RKE)\b", re.IGNOR
 _BILL_MARK_ONLY = re.compile(r"^(\d{1,4})[ -](SE|OE|AE|RKE)$", re.IGNORECASE)
 
 
+def is_bill_mark_only(term: str) -> bool:
+    """Whether the query is one bill mark and nothing else: «1124 SE», «1124SE»."""
+    return _BILL_MARK_ONLY.match(bill_marks_spaced(clean_query(term))) is not None
+
+
 def bill_marks_spaced(term: str) -> str:
     """``837SE`` → ``837 SE``; every other character of the term as it was."""
     return _COMPACT_BILL_MARK.sub(r"\1 \2", term)
@@ -824,7 +829,9 @@ def _excluded(term: str) -> Q | None:
     if not words:
         return None
     roots = tuple(dict.fromkeys(_excluded_root(word) for word in words))
-    prefixes = " | ".join(f"{root}:*" for root in roots)
+    # A word under four letters is matched whole, never as a prefix: «-tee»
+    # must not take «teenus» with it.
+    prefixes = " | ".join(f"{root}:*" if len(root) >= _ROOT_MINIMUM else root for root in roots)
     in_row = Q(search_estonian=tsquery_of(" | ".join(words), config="estonian")) | Q(
         search_simple=tsquery_of(prefixes, config="simple")
     )
@@ -1493,6 +1500,7 @@ def _present(
     term: str,
     user: Any,
     fetched: dict[Any, SearchDocument] | None = None,
+    teema_snippets: bool = False,
 ) -> list[SearchResult]:
     """The page's rows, in rank order, with what they need to render.
 
@@ -1503,6 +1511,8 @@ def _present(
 
     ``fetched``: the rows already read, with `PRESENTATION_RELATIONS`, by an
     authorized statement of the caller's (the grouped page's best hits).
+    ``teema_snippets``: a Teema row's excerpt marks its title when its own
+    text does not hold the words (`_snippets_for`).
     """
     if not ranked:
         return []
@@ -1519,7 +1529,9 @@ def _present(
     ordered = [
         (documents[pk], tier, relevance) for pk, tier, relevance in ranked if pk in documents
     ]
-    snippets = _snippets_for([document for document, _, _ in ordered], term=term, user=user)
+    snippets = _snippets_for(
+        [document for document, _, _ in ordered], term=term, user=user, titles=teema_snippets
+    )
     return [
         SearchResult(
             matter=document.matter,
@@ -1609,7 +1621,7 @@ def is_import_note(body: str) -> bool:
 
 
 def _snippets_for(
-    documents: list[SearchDocument], *, term: str, user: Any
+    documents: list[SearchDocument], *, term: str, user: Any, titles: bool = False
 ) -> dict[Any, tuple[SnippetRun, ...]]:
     """Highlighted excerpts for the rows about to be rendered, and no others.
 
@@ -1623,13 +1635,22 @@ def _snippets_for(
     ago, so this is redundant; it is here because "the ids are already checked"
     is exactly the assumption that stops being true when somebody later reuses
     this function.
+
+    ``titles``: a Teema row whose own text does not hold the words is excerpted
+    from its title instead, marked the same way, so a group's heading says
+    where its Teema matched (KO 17.12.2026). Same statement, one more column.
     """
-    with_body = [
+    with_body = {
         document.pk
         for document in documents
         if document.body_text and not is_import_note(document.body_text)
-    ]
-    if not with_body:
+    }
+    teemad = (
+        {document.pk for document in documents if document.source_kind == SearchSourceKind.MATTER}
+        if titles
+        else set()
+    )
+    if not with_body and not teemad:
         return {}
 
     highlight: Any = SearchQuery(term, config="estonian", search_type="websearch")
@@ -1642,18 +1663,39 @@ def _snippets_for(
         )
     rows = (
         visible_documents(user)
-        .filter(pk__in=with_body)
+        .filter(pk__in=with_body | teemad)
         .annotate(
             headline=Headline(
                 Value("estonian"),
                 F("body_text"),
                 highlight,
                 Value(HEADLINE_OPTIONS),
+            ),
+            title_headline=Case(
+                When(
+                    pk__in=teemad,
+                    then=Headline(
+                        Value("estonian"), F("title"), highlight, Value(HEADLINE_OPTIONS)
+                    ),
+                ),
+                default=Value(""),
+                output_field=TextField(),
             )
+            if teemad
+            else Value("", output_field=TextField()),
         )
-        .values_list("pk", "headline")
+        .values_list("pk", "headline", "title_headline")
     )
-    return {pk: _split_highlights(headline or "") for pk, headline in rows}
+    snippets: dict[Any, tuple[SnippetRun, ...]] = {}
+    for pk, headline, title_headline in rows:
+        runs = _split_highlights(headline or "") if pk in with_body else ()
+        if pk in teemad and not any(run.highlight for run in runs):
+            in_title = _split_highlights(title_headline or "")
+            if any(run.highlight for run in in_title):
+                runs = in_title
+        if runs:
+            snippets[pk] = runs
+    return snippets
 
 
 def _split_highlights(headline: str) -> tuple[SnippetRun, ...]:
@@ -1677,20 +1719,23 @@ def _split_highlights(headline: str) -> tuple[SnippetRun, ...]:
     return tuple(runs)
 
 
-def search_matters(*, query: str, user: Any, limit: int = RESULTS_PER_PAGE) -> list[SearchResult]:
+def search_matters(
+    *, query: str, user: Any, limit: int = RESULTS_PER_PAGE, open_first: bool = False
+) -> list[SearchResult]:
     """Matter-level results only.
 
     Kept for callers that want the Stage-2A behaviour — a navigation shortcut,
     a picker — rather than the full mixed corpus. The Matter's owner, addressee
     and stage are joined because the header's suggestions print them.
+    ``open_first``: the open Teemad before the closed ones, each in rank order
+    (the header's suggestions, KO 17.12.2026).
     """
-    documents = (
-        search_documents(query=query, user=user)
-        .filter(source_kind=SearchSourceKind.MATTER)
-        .select_related(
-            "matter", "matter__owner", "matter__stage", "matter__addressee_organisation"
-        )[:limit]
-    )
+    documents = search_documents(query=query, user=user).filter(source_kind=SearchSourceKind.MATTER)
+    if open_first:
+        documents = documents.order_by(*ORDERINGS[ORDER_OPEN_FIRST])
+    documents = documents.select_related(
+        "matter", "matter__owner", "matter__stage", "matter__addressee_organisation"
+    )[:limit]
     return [
         SearchResult(
             matter=document.matter,
@@ -1890,6 +1935,7 @@ def search_grouped_page(
             term=term,
             user=user,
             fetched=rows_of,
+            teema_snippets=True,
         )
     by_matter: dict[Any, list[SearchResult]] = {}
     for result in results:

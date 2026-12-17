@@ -11,6 +11,7 @@
 # KO 17.12 (UI-parandused, «fix the ui issues i gave»): «Arvamuse tähtajad» faili olemasolu järgi, «Valitsuse selgitus» täislaiuses.
 # KO 17.12 («Vaata üle … the lawyer who's responsible will get a notification»; nimi «Saada vastutajale», KO 08:59Z): nupp teemade valikuribal.
 # KO 17.12 («we have to make search better»): otsingu PR 1, pealkirja sõna enne teksti, «vaste» rida ära.
+# KO 17.12 («we have to make search better»): otsingu PR 4, kirjutamise abid (miinussõnad, eelnõu tähis, teema väljavõte, soovitused).
 # KO 17.12 («every Thursday night and maybe Tuesday night … 90% sure … can be done automatically»): valitsuse päevakord teemadele ise.
 # Kuupäev = paigalduse päev; paranda, kui paigaldus jääb hilisemaks. Kui sama päeva kirje on juba olemas, lisa rida sinna.
 [[day]]
@@ -30,6 +31,7 @@ changes = [
   "Otsing: avatud ja suletud teemade arv on nuppudel «Avatud» ja «Suletud». Lisaks saab vasteid valida vastutaja ja muutmise aja järgi («Muudetud»: 30 päeva, see aasta või vahemik) ning järjestada («Järjesta»). Vaikimisi on avatud teemad eespool ja esile tõstetud, nende järel on «Suletud». Vahekaart «Teemad» on tabel veergudega Pealkiri, Vastutaja, Etapp ja Muudetud, ja veeru nime vajutades saab selle järgi järjestada.",
   "Otsing: vasted on rühmitatud teema alla. Iga teema all on kolm parimat vastet ja link «Näita kõiki N vastet selles teemas». Avatud teemad on eespool ja esile tõstetud. «Rühmita: Ei» näitab vasted ühe loendina nagu varem. Vahekaart «Teemad» jääb tabeliks.",
   "Otsing: teemade sinine taust on kadunud. Teema kõrval on nüüd tema olek nagu teema lehel (avatud teemal roheline «Aktiivne»). Teema vasted on peidus, kuni teema rea lahti teed.",
+  "Otsing: miinusega sõna («-maks») jätab välja selle sõna kõik käänded ja teemad, mille pealkirjas see on. Ainult eelnõu tähis («1124 SE»), mis on ühes teemas, avab kohe selle teema. Teema vaste all on esile tõstetud koht, kus sõna leiti. Päise otsingu soovitustes on avatud teemad enne suletuid.",
   "Statistika → Küsi: küsimusele ühe valdkonna arvamuste kohta («välistööjõud arvamused 2026») vastatakse selle valdkonna arvudega ja arvamuste endi loeteluga (kuupäev, teema, adressaat, saatja, jurist) ning kuude kaupa.",
 ]
 

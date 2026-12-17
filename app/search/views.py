@@ -46,6 +46,7 @@ from app.search.services import (
     Facet,
     SearchGroup,
     clean_query,
+    is_bill_mark_only,
     one_search,
     search_documents,
     search_facets,
@@ -97,9 +98,12 @@ def search_view(request: HttpRequest) -> HttpResponse:
             else []
         )
         counts = _state_counts(facets, filters)
+        teemad = _state_counts(facets, filters, teemad=True)
+        # A bill mark whose hits are all one Teema opens that Teema (KO
+        # 17.12.2026), like a reference; counted over what this reader may see.
+        jump = bool(query) and not filters.active and teemad[""] == 1 and is_bill_mark_only(query)
         if query and filters.grouped:
-            teemad = _state_counts(facets, filters, teemad=True)
-            return _grouped(request, query, filters, facets, counts, teemad)
+            return _grouped(request, query, filters, facets, counts, teemad, jump=jump)
         found = search_page(
             query=query,
             user=request.user,
@@ -113,6 +117,9 @@ def search_view(request: HttpRequest) -> HttpResponse:
     # Counted with the same authorized queryset that produced the rows, so the
     # number can never describe a result set the user is not allowed to have.
     total = found.total if query else 0
+
+    if jump and results:
+        return redirect("matters:matter_detail", pk=results[0].matter.pk)
 
     # A reference that resolves to exactly one Matter is a navigation, not a
     # search: typing 2026_184 means "open that file". Not once the reader has
@@ -230,6 +237,8 @@ def _grouped(
     facets: list[Facet],
     counts: dict[str, int],
     teemad: dict[str, int],
+    *,
+    jump: bool = False,
 ) -> HttpResponse:
     """The hits under their Teema (KO 17.12.2026): open Teemad first, each with its best three."""
     found = search_grouped_page(
@@ -246,6 +255,8 @@ def _grouped(
         for group in found.groups
         for result in ([group.title_hit] if group.title_hit else []) + group.hits
     ]
+    if jump and len(found.groups) == 1:
+        return redirect("matters:matter_detail", pk=found.groups[0].matter.pk)
     # A reference that resolves to exactly one Matter is a navigation, as on
     # the flat list.
     if (
@@ -446,7 +457,10 @@ def suggestions(request: HttpRequest) -> JsonResponse:
 
     # One row more than is shown, so "is there more behind this" is answered by
     # the same LIMIT instead of a second COUNT over the whole match set.
-    found = search_matters(query=query, user=request.user, limit=SUGGESTION_LIMIT + 1)
+    # The open Teemad first, then the closed ones (KO 17.12.2026).
+    found = search_matters(
+        query=query, user=request.user, limit=SUGGESTION_LIMIT + 1, open_first=True
+    )
     shown = found[:SUGGESTION_LIMIT]
 
     return JsonResponse(
