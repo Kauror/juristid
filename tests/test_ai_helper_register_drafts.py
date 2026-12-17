@@ -272,3 +272,18 @@ def test_a_failed_part_fails_the_pair_and_only_it_is_asked_again(drafts, registe
     assert calls["n"] == 3
     (row,) = register_drafts.compared()
     assert row.status == AnalysisStatus.DONE
+
+
+def test_few_but_long_changes_are_explained_in_parts(drafts, registers, monkeypatch):
+    long_old = "".join(f"§ {n}. " + "Vana sõnastus. " * 900 + "\n" for n in range(1, 4))
+    long_new = "".join(f"§ {n}. " + "Uus sõnastus. " * 900 + "\n" for n in range(1, 4))
+    monkeypatch.setattr(
+        http,
+        "get_bytes",
+        lambda host, path, **k: _container(long_new if path.endswith("1003") else long_old),
+    )
+    model = analysis.MockModel(lambda prompt: {"changes": []})
+    bill_changes.run(_on(), 40, False, model)
+    assert len(model.prompts) == 3  # three changes of ~13 000 characters each
+    (row,) = register_drafts.compared()
+    assert len(row.result["changes"]) == 3

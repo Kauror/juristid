@@ -108,12 +108,36 @@ def _formatting_only(one: str, other: str) -> bool:
 #: More changed provisions than this are explained in parts of this size: one answer
 #: for all of them is cut off at the model's output limit (Pakendiseadus, 17.12.2026).
 PART_SIZE = 15
+#: And more text than this (before and after, all changes together): Pakendiseadus had
+#: 15 changes, but of 90 000 characters, and its one answer was still cut off.
+PART_CHARS = 20_000
 
 _ASK = (
     "The provisions below changed between the first and the second source "
     "(established by comparing the texts). Explain each one in Estonian: what "
     "changed in substance and why it may matter to businesses. Mark uncertainty.\n"
 )
+
+
+def _size(changes: Any) -> int:
+    return sum(len(c.before) + len(c.after) for c in changes)
+
+
+def _chunks(changes: list[Change]) -> list[list[Change]]:
+    """Changes in order, at most `PART_SIZE` and `PART_CHARS` a part; a change larger
+    than `PART_CHARS` is a part of its own."""
+    found: list[list[Change]] = []
+    for change in changes:
+        last = found[-1] if found else None
+        if (
+            last is not None
+            and len(last) < PART_SIZE
+            and _size(last) + _size([change]) <= PART_CHARS
+        ):
+            last.append(change)
+        else:
+            found.append([change])
+    return found
 
 
 def _listed(changes: Any) -> str:
@@ -126,13 +150,14 @@ def explain(*, bill: Any, old: Any, new: Any, model: Any = None, authorised: boo
     The model is told which provisions changed and asked only to explain them; an
     explanation for a provision the comparison did not find is dropped, so the
     model cannot add a change (ADR 0227 §4). More than `PART_SIZE` changes are
-    explained in parts (`_explain_in_parts`), each part cached on its own.
+    explained in parts (`_explain_in_parts`), each part cached on its own; so is
+    more than `PART_CHARS` of changed text.
     """
     from app.riigikogu import analysis
     from app.riigikogu.enums import AnalysisType
 
     found = compare(old.text, new.text)
-    if len(found.changes) > PART_SIZE:
+    if len(found.changes) > PART_SIZE or _size(found.changes) > PART_CHARS:
         row = _explain_in_parts(bill, old, new, found, model, authorised)
     else:
         row = analysis.run(
@@ -173,7 +198,7 @@ def explain(*, bill: Any, old: Any, new: Any, model: Any = None, authorised: boo
 def _explain_in_parts(
     bill: Any, old: Any, new: Any, found: Comparison, model: Any, authorised: bool
 ) -> Any:
-    """One row for the whole pair, from one cached model answer per `PART_SIZE` changes.
+    """One row for the whole pair, from one cached model answer per part (`_chunks`).
 
     A part's sources are only its provisions, before and after, so the model reads
     less and answers within its limit. A part row carries ``part`` in its result
@@ -197,9 +222,7 @@ def _explain_in_parts(
         )
 
     parts = []
-    changes = list(found.changes)
-    for index, start in enumerate(range(0, len(changes), PART_SIZE)):
-        chunk = changes[start : start + PART_SIZE]
+    for index, chunk in enumerate(_chunks(list(found.changes))):
         before = "\n".join(f"{c.provision} {c.before}" for c in chunk if c.before)
         after = "\n".join(f"{c.provision} {c.after}" for c in chunk if c.after)
         parts.append(
