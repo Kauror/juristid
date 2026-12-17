@@ -19775,16 +19775,6 @@ a.statpanel__note {
   margin-inline-start: auto;
 }
 
-.resultrow--open,
-.searchtable__row--open > td {
-  background: var(--surface-selected);
-}
-
-.resultrow--open,
-.searchtable__row--open > td:first-child {
-  box-shadow: inset 3px 0 0 var(--accent-primary);
-}
-
 .searchresults__divider,
 .searchtable__divider > td {
   padding: var(--spacing-15) var(--spacing-3);
@@ -19835,9 +19825,35 @@ a.statpanel__note {
   border-block-end: 1px solid var(--border-subtle);
 }
 
-.searchgroup--open {
-  background: var(--surface-selected);
-  box-shadow: inset 3px 0 0 var(--accent-primary);
+/* The accordion (KO 17.12.2026 13:25): the Teema's row opens its hits. */
+.searchgroup__summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  list-style: none;
+}
+
+details > .searchgroup__summary {
+  cursor: pointer;
+}
+
+details > .searchgroup__summary::-webkit-details-marker {
+  display: none;
+}
+
+details > .searchgroup__summary .searchgroup__head::before {
+  content: "▸";
+  color: var(--text-secondary);
+  width: 1em;
+}
+
+details[open] > .searchgroup__summary .searchgroup__head::before {
+  content: "▾";
+}
+
+.searchgroup__count {
+  font-size: var(--typography-size-meta);
+  color: var(--text-secondary);
 }
 
 .searchgroup__head {
@@ -19849,7 +19865,12 @@ a.statpanel__note {
   text-decoration: none;
 }
 
-.searchgroup__head:hover .result__title {
+.searchgroup__head a.result__title {
+  color: inherit;
+  text-decoration: none;
+}
+
+.searchgroup__head a.result__title:hover {
   color: var(--accent-hover);
 }
 

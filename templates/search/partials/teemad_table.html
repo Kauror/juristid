@@ -18,7 +18,7 @@
       {% if row.closed_from_here %}
         <tr class="searchtable__divider" data-closed-divider><td colspan="4">Suletud · {{ closed_count }}</td></tr>
       {% endif %}
-      <tr class="{% if row.open %}searchtable__row--open{% endif %}">
+      <tr>
         <td>
           <a class="searchtable__title" href="{{ row.target }}">{{ row.result.matter.title }}</a>
           {% if row.action %}<span class="searchtable__note">järgmiseks: {{ row.action.text|truncatechars:60 }}</span>{% endif %}
@@ -28,7 +28,7 @@
         <td>
           {% if row.result.matter.stage %}<span class="badge">{{ row.result.matter.stage.label_et }}</span>{% endif %}
           {% if row.result.matter.record_mode == "ARCHIVE" %}<span class="badge badge--archive">Arhiiv</span>{% endif %}
-          {% if not row.result.matter.is_open %}<span class="badge badge--closed">Suletud</span>{% endif %}
+          {% with status=row.result.matter.work_status %}<span class="badge badge--state badge--{{ status.modifier }}"><span class="badge__dot" aria-hidden="true"></span>{{ status.label }}</span>{% endwith %}
         </td>
         <td class="searchtable__date">{{ row.result.matter.updated_at|date:"d.m.Y" }}</td>
       </tr>

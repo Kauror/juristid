@@ -337,6 +337,12 @@ def tap_outside(page) -> None:
     page.touchscreen.tap(x, y)
 
 
+def open_search_groups(page) -> None:
+    """Open every Teema accordion on the search page; hits inside a closed
+    one are hidden, so role and visibility queries would not see them."""
+    page.locator("details.searchgroup").evaluate_all("els => els.forEach(e => { e.open = true; })")
+
+
 def sign_in(page, base_url: str, persona: Persona) -> None:
     """Sign in through the development login page.
 

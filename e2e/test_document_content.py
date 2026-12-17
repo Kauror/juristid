@@ -25,7 +25,7 @@ import pytest
 from playwright.sync_api import expect
 
 from app.core.management.commands.seed_e2e_data import RESTRICTED_TITLE
-from e2e.conftest import READER, SANDRA, open_disclosure, sign_in, sign_out
+from e2e.conftest import READER, SANDRA, open_disclosure, open_search_groups, sign_in, sign_out
 from tests.extraction_report import assert_expected_files_extracted
 
 pytestmark = pytest.mark.e2e
@@ -194,7 +194,8 @@ def test_a_pdf_uploaded_through_saabunud_becomes_searchable_by_its_contents(
     page.keyboard.press("Enter")
 
     expect(page.get_by_role("heading", name="Otsing")).to_be_visible()
-    result = page.locator(".result").first
+    open_search_groups(page)
+    result = page.locator(".resultrow .result").first
     expect(result).to_contain_text("Dokument")
     expect(result).to_contain_text("lk 4")
     expect(result.locator("mark").first).to_be_visible()
