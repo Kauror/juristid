@@ -699,6 +699,7 @@ def _outcome_label(row: MatterResponseDeadline) -> str:
 
 def ended_deadlines(matter: Matter, user: Any) -> list[EndedDeadline]:
     """The Matter's past deadlines, newest first, for one reader."""
+    from app.legacy_import.lovable_sync_models import DOCUMENT_NOT_YET_AVAILABLE
     from app.submissions.enums import SubmissionStatus
     from app.submissions.models import Submission
 
@@ -726,8 +727,21 @@ def ended_deadlines(matter: Matter, user: Any) -> list[EndedDeadline]:
         if linked
         else set()
     )
+    # «Arvamuse dokument pole veel saadaval» was true when the sync wrote it;
+    # once an opinion file reaches the Teema by any route (`+ Koja arvamus`, an
+    # «Arvamus välja» entry, an import) the sentence is dropped from what is
+    # shown, so the rail never contradicts `Koja arvamus` above it (KO 17.12).
+    if any(DOCUMENT_NOT_YET_AVAILABLE in row.note for row in rows):
+        from app.submissions.opinions import opinion_document_ids
+
+        has_opinion_file = bool(opinion_document_ids(matter, viewer=user))
+    else:
+        has_opinion_file = False
     ended: list[EndedDeadline] = []
     for row in rows:
+        note = row.note
+        if has_opinion_file and DOCUMENT_NOT_YET_AVAILABLE in note:
+            note = " ".join(note.replace(DOCUMENT_NOT_YET_AVAILABLE, "").split())
         withdrawn = row.submission_id is not None and row.submission_id not in standing
         late_by = 0
         if row.outcome == ResponseDeadlineOutcome.ANSWERED and not withdrawn:
@@ -744,7 +758,7 @@ def ended_deadlines(matter: Matter, user: Any) -> list[EndedDeadline]:
                 outcome=row.outcome,
                 outcome_label=_outcome_label(row),
                 next_display=format_estonian_date(row.next_deadline) if row.next_deadline else "",
-                note=row.note,
+                note=note,
                 submission=visible.get(row.submission_id) if row.submission_id else None,
                 # Told only to a reader who may see the opinion: to anybody
                 # else a withdrawal would disclose that it existed.

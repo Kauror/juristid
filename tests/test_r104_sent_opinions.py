@@ -658,3 +658,22 @@ def test_the_answer_window_drives_both_the_choice_and_its_explanation(specialist
     assert wide.left[0].endswith(": 2 arvamust 2 päeva sees")
     row.refresh_from_db()
     assert row.submission_id is None
+
+
+def test_the_rail_drops_document_not_available_once_a_file_exists(specialist):
+    """KO 17.12 (2026_270): «Arvamuse tähtajad» said «Arvamuse dokument pole veel
+    saadaval» beside `Koja arvamus` showing that very file. The stored note keeps
+    the sync's words; what the rail shows follows the file."""
+    matter = _requested(specialist, _day(-3))
+    row = _sync_answered(matter, specialist, on=_day(-2))
+
+    (before,) = ended_deadlines(matter, specialist)
+    assert "pole veel saadaval" in before.note
+
+    _send(matter, specialist, on=_day(-2))
+
+    (after,) = ended_deadlines(matter, specialist)
+    assert "pole veel saadaval" not in after.note
+    assert after.note.startswith("Lovable") and after.note.endswith(".")
+    row.refresh_from_db()
+    assert "pole veel saadaval" in row.note
