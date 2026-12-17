@@ -163,7 +163,7 @@ def _bars(results: list[MetricResult]) -> list[dict[str, Any]]:
     bar width is a template that can compute it differently from the one next
     to it.
     """
-    return [
+    items = [
         {
             "result": result,
             "bars": charts.bars(result),
@@ -171,6 +171,9 @@ def _bars(results: list[MetricResult]) -> list[dict[str, Any]]:
         }
         for result in results
     ]
+    # Only what the period can show (KO 17.12.2026): a chart with nothing to
+    # draw is left out rather than shown as an empty card.
+    return [item for item in items if item["bars"]]
 
 
 def _tables(results: list[MetricResult]) -> list[dict[str, Any]]:
@@ -188,6 +191,8 @@ def _tables(results: list[MetricResult]) -> list[dict[str, Any]]:
     """
     tables = []
     for result in results:
+        if not result.segments:
+            continue  # nothing for this period (KO 17.12.2026)
         covers_population = any(segment.is_unknown for segment in result.segments)
         total = result.population_count if covers_population else result.value
         tables.append(
@@ -201,15 +206,22 @@ def _tables(results: list[MetricResult]) -> list[dict[str, Any]]:
 
 
 def _trends(results: list[MetricResult]) -> list[dict[str, Any]]:
-    return [
-        {
-            "result": result,
-            "trend": charts.trend(result),
-            "bars": charts.bars(result),
-            "summary": charts.summarise(result),
-        }
-        for result in results
-    ]
+    items = []
+    for result in results:
+        trend = charts.trend(result)
+        # A trend needs two measurements (KO 17.12.2026): one year, or none, is
+        # not shown at all rather than as «Ühest mõõtmisest trendi ei joonistata».
+        if not trend.is_drawable:
+            continue
+        items.append(
+            {
+                "result": result,
+                "trend": trend,
+                "bars": charts.bars(result),
+                "summary": charts.summarise(result),
+            }
+        )
+    return items
 
 
 def _matrices(results: list[MetricResult]) -> list[dict[str, Any]]:
@@ -219,13 +231,14 @@ def _matrices(results: list[MetricResult]) -> list[dict[str, Any]]:
     computed here — a view that added up a column would be a second arithmetic
     for a number the selector already produced (brief 54).
 
-    A result whose matrix is ``None`` is kept rather than filtered out. It
-    declined, and the partial renders that refusal in words; dropping it would
-    leave a section heading with nothing beneath it and no explanation of why.
+    A result with no matrix, or an empty one, is left out (KO 17.12.2026:
+    show only what the period can show); the page hides a section left with
+    nothing in it.
     """
     return [
         {"result": result, "matrix": result.matrix, "summary": charts.describe_matrix(result)}
         for result in results
+        if result.matrix is not None and not result.matrix.is_empty
     ]
 
 

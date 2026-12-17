@@ -23,11 +23,11 @@ direction; the number is shown as text instead.
       {% include "reporting/_info.html" with result=item.result definition=item.result.definition %}
     </div>
     <span class="muted">
-      {% if item.result.definition.respects_period %}{{ reporting.period.label }}{% else %}Kogu korpus{% endif %}
+      {% if item.result.definition.respects_period %}{{ reporting.period.label }}{% endif %}
     </span>
   </div>
 
-  <p class="chart__summary">{{ item.summary }}</p>
+  <p class="visually-hidden">{{ item.summary }}</p>{# KO 17.12.2026: not on screen; still the chart's text alternative #}
 
   {% if item.trend.is_drawable %}
     <svg class="trend"

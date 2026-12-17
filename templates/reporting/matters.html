@@ -31,44 +31,36 @@ number that means neither (Stage-2E brief 27).
     </div>
   </section>
 
+  {% if trends %}
   <section aria-labelledby="teemad-ajas-heading">
     <h2 class="sectionlabel" id="teemad-ajas-heading">Ajas</h2>
-    <p class="chart__summary">
-      Aastatelg tuleb registri aruandlusaastast, kuutelg süsteemis loodud teemade
-      saabumise kuupäevast. Imporditud registriridadel kuud ei ole ja seda ei
-      tuletata.
-    </p>
     <div class="chartgrid">
       {% for item in trends %}
         {% include "reporting/_trend.html" with item=item %}
       {% endfor %}
     </div>
   </section>
+  {% endif %}
 
+  {% if matrices %}
   <section aria-labelledby="teemad-vastutus-heading">
-    <h2 class="sectionlabel" id="teemad-vastutus-heading">Vastutuse kaupa</h2>
-    <p class="chart__summary">
-      Teemade jaotus vastutajate vahel. Inventuur, mitte töökoormus ega
-      tulemuslikkus: teemade arv ei mõõda tehtud tööd. Veerud on tähestiku
-      järjekorras, mitte suuruse järgi.
-    </p>
+    <h2 class="sectionlabel" id="teemad-vastutus-heading">Vastutaja kaupa</h2>
     {% for item in matrices %}
       {% include "reporting/_matrix.html" with item=item %}
     {% endfor %}
   </section>
+  {% endif %}
 
+  {% if composition_matrices %}
   <section aria-labelledby="teemad-koosseis-heading">
     <h2 class="sectionlabel" id="teemad-koosseis-heading">Aastate koosseis</h2>
-    <p class="chart__summary">
-      Iga aasta teemad salvestatud õigusakti rühma ja menetlusliigi järgi, osakaal
-      tabeli viimases veerus. Midagi ei tuletata pealkirjast ega märkustest;
-      määramata on oma veerus, mitte null.
-    </p>
     {% for item in composition_matrices %}
       {% include "reporting/_matrix.html" with item=item %}
     {% endfor %}
   </section>
+  {% endif %}
 
+  {% if compositions %}
   <section aria-labelledby="teemad-jaotus-heading">
     <h2 class="sectionlabel" id="teemad-jaotus-heading">Jaotused</h2>
     <div class="chartgrid">
@@ -77,18 +69,16 @@ number that means neither (Stage-2E brief 27).
       {% endfor %}
     </div>
   </section>
+  {% endif %}
 
+  {% if organisation_tables %}
   <section aria-labelledby="teemad-asutused-heading">
     <h2 class="sectionlabel" id="teemad-asutused-heading">Asutused</h2>
-    <p class="chart__summary">
-      Kaks eri suunda, mida ei liideta: kellelt teema tuli ja kellele see oli
-      adresseeritud. Registris tähendas üks ja sama veerg 2011–2019 saatjat ning
-      2020–2026 adressaati.
-    </p>
     <div class="chartgrid">
       {% for item in organisation_tables %}
         {% include "reporting/_composition.html" with item=item %}
       {% endfor %}
     </div>
   </section>
+  {% endif %}
 {% endblock %}

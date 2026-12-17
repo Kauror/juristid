@@ -31,6 +31,7 @@ changes = [
   "Otsing: vasted on rühmitatud teema alla. Iga teema all on kolm parimat vastet ja link «Näita kõiki N vastet selles teemas». Avatud teemad on eespool ja esile tõstetud. «Rühmita: Ei» näitab vasted ühe loendina nagu varem. Vahekaart «Teemad» jääb tabeliks.",
   "Otsing: teemade sinine taust on kadunud. Teema kõrval on nüüd tema olek nagu teema lehel (avatud teemal roheline «Aktiivne»). Teema vasted on peidus, kuni teema rea lahti teed.",
   "Statistika → Küsi: küsimusele ühe valdkonna arvamuste kohta («välistööjõud arvamused 2026») vastatakse selle valdkonna arvudega ja arvamuste endi loeteluga (kuupäev, teema, adressaat, saatja, jurist) ning kuude kaupa.",
+  "Statistika → Teemad: eemaldatud on näitaja «OneNote'i-põhiseid teemasid», jaotused «Teemad kirje liigi järgi», «Teemad päritolu järgi» ja «Ajaloolise allika katvus» ning plokkide selgitavad read («14 rühma, kokku …» jms) ning näitajate arvu alt rida («Aruandlusaasta · Kõik aastad», «Hetkeseis · kogu korpus» jms). Väljendit «kogu korpus» rakenduses enam ei ole. Kogu Statistikas jäetakse välja plokid, mida valitud perioodi kohta näidata ei saa (näiteks ühe aasta trend või tühi tabel).",
 ]
 
 # UI-puhastus (16.12.2026, KO «make me a plan of how we're going to solve those» + mustandid kinnitatud 13:43): PR D — Minu jõustumised, kalendrid, Arhiivikirjad.

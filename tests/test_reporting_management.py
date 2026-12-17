@@ -1215,7 +1215,9 @@ def test_the_unverifiable_bars_lead_with_their_reason_and_wrap(mgmt, client):
     client.force_login(mgmt.head)
     page = client.get("/statistika/tegevus/", {"periood": "2026"}).content.decode()
     deadlines = page[page.index('id="tegevus-tahtajad-heading"') :]
-    deadlines = deadlines[: deadlines.index('id="tegevus-arhiiv-heading"')]
+    # The archive section is left out when it has nothing for the period.
+    end = deadlines.find('id="tegevus-arhiiv-heading"')
+    deadlines = deadlines if end < 0 else deadlines[:end]
     assert deadlines.count("barchart barchart--wrap") == 2
     for label in labels:
         assert f'title="{label}"' in deadlines

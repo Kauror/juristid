@@ -19,11 +19,11 @@ from geometry (master specification 17.8, 18.10; Stage-2E brief 46, 60).
       {% include "reporting/_info.html" with result=item.result definition=item.result.definition %}
     </div>
     <span class="muted">
-      {% if item.result.definition.respects_period %}{{ reporting.period.label }}{% else %}Kogu korpus{% endif %}
+      {% if item.result.definition.respects_period %}{{ reporting.period.label }}{% endif %}
     </span>
   </div>
 
-  <p class="chart__summary">{{ item.summary }}</p>
+  <p class="visually-hidden">{{ item.summary }}</p>{# KO 17.12.2026: not on screen; still the chart's text alternative #}
 
   {% if item.result.distribution and not item.result.distribution.is_empty %}
     {% comment %}
