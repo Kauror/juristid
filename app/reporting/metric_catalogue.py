@@ -298,7 +298,7 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
     ),
     _matter(
         MATTERS_BY_RESPONSIBILITY,
-        "Teemad vastutuse järgi",
+        "Teemad vastutaja järgi",
         (
             "Portfelli jaotus vastutaja järgi, nii nagu allikas teda nimetab: "
             "registri VASTUTAJA tekst, selle puudumisel kanooniline vastutaja. "
@@ -324,7 +324,7 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
     ),
     _matter(
         MATTERS_BY_YEAR_AND_RESPONSIBILITY,
-        "Teemad aastate ja vastutuse kaupa",
+        "Teemad aastate ja vastutaja kaupa",
         (
             "Kui palju teemasid on iga aasta kohta millise vastutaja all. "
             "Tabel, mitte edetabel: read on aastad, veerud vastutajad tähestiku "
@@ -369,7 +369,7 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
     ),
     _matter(
         ACTIVE_FULL_MATTERS_BY_RESPONSIBILITY,
-        "Aktiivsed teemad vastutuse järgi",
+        "Aktiivsed teemad vastutaja järgi",
         (
             "Praegune portfell vastutajate kaupa, allika nimetuse järgi. "
             "Hetkeseisu inventuur, mitte töökoormus ega tulemuslikkus."
@@ -627,7 +627,7 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
     ),
     _matter(
         NEW_NATIVE_MATTERS_BY_RESPONSIBILITY_MONTH,
-        "Uued teemad kuude ja vastutuse kaupa",
+        "Uued teemad kuude ja vastutaja kaupa",
         (
             "Kes sai millisel kuul uusi teemasid. Saabunud töö jaotus, mitte "
             "tehtud töö maht ega juristide võrdlus."
@@ -1203,7 +1203,7 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
     MetricDefinition(
         key=OPINION_ARCHIVE_LINKED_BY_RESPONSIBILITY,
         version=1,
-        label_et="Arhiivi failid vastutuse järgi",
+        label_et="Arhiivi failid vastutaja järgi",
         description_et=(
             "Erinevad arhiivi failid, millel on seos selle vastutaja teemaga. "
             "Üks fail võib puudutada mitut teemat ja on siis arvestatud iga "
@@ -1229,7 +1229,7 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
     MetricDefinition(
         key=OPINION_ARCHIVE_LINKED_BY_MONTH_RESPONSIBILITY,
         version=1,
-        label_et="Arhiivi failid kuude ja vastutuse kaupa",
+        label_et="Arhiivi failid kuude ja vastutaja kaupa",
         description_et=(
             "Teemaga seotud arhiivi failid kuu ja vastutaja kaupa, arhiivi "
             "failinime kuupäeva järgi."

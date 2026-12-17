@@ -13,7 +13,6 @@ import pytest
 from app.reporting import context as reporting_context
 from app.reporting import services
 from app.reporting import views as reporting_views
-from app.reporting.metric_types import TimeBasis
 from app.reporting.selectors import archive
 
 pytestmark = pytest.mark.django_db
@@ -81,23 +80,14 @@ def test_the_archive_notes_are_still_carried_by_the_metric(rf, specialist):
         assert archive.EMPTY_NOTE not in card.notes
 
 
-def test_only_the_snapshot_corpus_basis_line_is_left_out(client, specialist):
-    """A point-in-time metric that ignores the period used to read «Hetkeseis
-    · kogu korpus»; that line goes, every other basis line on the page stays."""
+def test_no_card_prints_a_basis_line(client, specialist):
+    """The basis line under a card's number is gone everywhere (KO 17.12.2026:
+    «one can understand what the numbers mean»), and «kogu korpus» with it."""
     client.force_login(specialist)
 
-    response = client.get(QUALITY)
-
-    cards = list(response.context["cards"]) + list(response.context["extraction"])
-    silent = [
-        card
-        for card in cards
-        if card.definition.time_basis == TimeBasis.POINT_IN_TIME
-        and not card.definition.respects_period
-    ]
-    assert silent, "the page has cards whose basis line was «Hetkeseis · kogu korpus»"
-    body = response.content.decode()
-    assert body.count('class="metric__basis"') == len(cards) - len(silent)
+    body = client.get(QUALITY).content.decode()
+    assert 'class="metric__basis"' not in body
+    assert "kogu korpus" not in body.casefold()
 
 
 def test_muudatused_no_longer_has_the_mida_see_ei_naita_panel(client, department_head):
