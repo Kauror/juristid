@@ -287,3 +287,46 @@ def test_few_but_long_changes_are_explained_in_parts(drafts, registers, monkeypa
     assert len(model.prompts) == 3  # three changes of ~13 000 characters each
     (row,) = register_drafts.compared()
     assert len(row.result["changes"]) == 3
+
+
+def test_point_by_point_notes_explain_their_provision_and_done_pairs_ask_nothing(
+    drafts, registers, monkeypatch
+):
+    long_old = "§ 1. " + "Vana sõnastus. " * 1500 + "\n§ 2. Tähtaeg on 5 päeva.\n"
+    long_new = "§ 1. " + "Uus sõnastus. " * 1500 + "\n§ 2. Tähtaeg on 9 päeva.\n"
+    monkeypatch.setattr(
+        http,
+        "get_bytes",
+        lambda host, path, **k: _container(long_new if path.endswith("1003") else long_old),
+    )
+
+    def answer(prompt):
+        if "- § 1." in prompt:
+            return {
+                "changes": [
+                    {"provision": "§ 1 p 3 (tähtaeg)", "explanation": "Tähtaeg pikeneb."},
+                    {"provision": "§ 1 p 7", "explanation": "Trahv kasvab.", "uncertain": True},
+                    {"provision": "§ 10", "explanation": "Ei puutu."},
+                ]
+            }
+        return {"changes": [{"provision": "§ 2.", "explanation": "Tähtaeg muutub."}]}
+
+    model = analysis.MockModel(answer)
+    bill_changes.run(_on(), 40, False, model)
+    (row,) = register_drafts.compared()
+    first, second = row.result["changes"]
+    assert first["explanation"] == "§ 1 p 3 (tähtaeg): Tähtaeg pikeneb.\n\n§ 1 p 7: Trahv kasvab."
+    assert first["uncertain"] is True
+    assert second["explanation"] == "Tähtaeg muutub."
+    assert row.result["dropped"] == ["§ 10"]
+    asked = len(model.prompts)
+    # The done pair is compared again on the next run: nothing is asked, not even parts
+    # whose cached rows are gone.
+    Analysis.objects.filter(result__has_key="part").delete()
+    from app.riigikogu import versions
+
+    pair = register_drafts.pairs()[0]
+    old = register_drafts._source(pair.old, 1e12)
+    new = register_drafts._source(pair.new, 1e12)
+    versions.explain(bill=None, old=old, new=new, model=model)
+    assert len(model.prompts) == asked

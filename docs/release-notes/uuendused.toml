@@ -18,6 +18,7 @@ basis = "deployment"
 changes = [
   "AI abiline «Mis eelnõus muutus» võrdleb nüüd ka ministeeriumide dokumendiregistrites olevaid eelnõu versioone (näiteks kooskõlastusringile ja Vabariigi Valitsusele saadetud tekst). Tulemus on teema «AI» vahekaardil.",
   "«Mis eelnõus muutus»: väga paljude või väga pikkade muudatustega eelnõu võrreldakse osade kaupa, nii et ka selle muudatused jõuavad teema «AI» vahekaardile.",
+  "«Mis eelnõus muutus»: pika sätte selgitus näitab ka selle punktide kaupa antud selgitusi.",
   "Teema «Arvamuse tähtajad»: kui teemal on koja arvamuse fail olemas, ei ole seal enam lauset «Arvamuse dokument pole veel saadaval».",
   "Monitooring → Valitsuse info: «Valitsuse selgitus» on sama lai kui päevakorrapunkt.",
   "Teemad: valitud teemade ribal on uus nupp «Vaata üle». See saadab iga valitud teema vastutajale teavituse «Vaata üle», mis on tema kellukese all ja Minu asjades, kuni ta selle loetuks märgib. Nupu kõrval olev ⓘ ütleb, mida nupp teeb.",
