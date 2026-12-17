@@ -43,6 +43,7 @@ from app.search.services import (
     MAX_QUERY_CHARACTERS,
     ORDER_OPEN_FIRST,
     clean_query,
+    one_search,
     search_documents,
     search_facets,
     search_matters,
@@ -80,26 +81,27 @@ def search_view(request: HttpRequest) -> HttpResponse:
     # Avatud/Suletud counts and the «Vastutaja» choices, in one statement over
     # the matches without those two filters (KO 17.12.2026). The same rows give
     # the page's total, so the full page is not counted a second time.
-    facets = (
-        search_facets(
+    with one_search():
+        facets = (
+            search_facets(
+                query=query,
+                user=request.user,
+                source_kinds=filters.source_kinds(),
+                narrowing=filters.narrowing(request.user, facets=True),
+            )
+            if query
+            else []
+        )
+        counts = _state_counts(facets, filters)
+        found = search_page(
             query=query,
             user=request.user,
+            page_number=request.GET.get("leht"),
             source_kinds=filters.source_kinds(),
-            narrowing=filters.narrowing(request.user, facets=True),
+            narrowing=filters.narrowing(request.user),
+            order=filters.order,
+            total=counts[filters.state] if query else None,
         )
-        if query
-        else []
-    )
-    counts = _state_counts(facets, filters)
-    found = search_page(
-        query=query,
-        user=request.user,
-        page_number=request.GET.get("leht"),
-        source_kinds=filters.source_kinds(),
-        narrowing=filters.narrowing(request.user),
-        order=filters.order,
-        total=counts[filters.state] if query else None,
-    )
     results = found.results
     # Counted with the same authorized queryset that produced the rows, so the
     # number can never describe a result set the user is not allowed to have.

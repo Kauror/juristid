@@ -51,7 +51,6 @@ that hides the neglected ones.
 
 from __future__ import annotations
 
-import functools
 import re
 from collections.abc import Collection, Iterator
 from contextlib import contextmanager
@@ -189,7 +188,22 @@ def tsquery_of(text: str, *, config: str) -> SearchQuery:
     return SearchQuery(Value(text), config=config, search_type="raw")
 
 
-@functools.lru_cache(maxsize=512)
+#: The query's folded words for one request, when the caller opened `one_search`.
+_FOLDED: ContextVar[dict[tuple[str, ...], tuple[str, ...]] | None] = ContextVar(
+    "search_folded_words", default=None
+)
+
+
+@contextmanager
+def one_search() -> Iterator[None]:
+    """Fold each term once for the statements one page asks (its facets and its ranking)."""
+    token = _FOLDED.set({})
+    try:
+        yield
+    finally:
+        _FOLDED.reset(token)
+
+
 def _folded_words(words: tuple[str, ...]) -> tuple[str, ...]:
     """The query's words through PostgreSQL's own ``unaccent``, in one round trip.
 
@@ -203,11 +217,21 @@ def _folded_words(words: tuple[str, ...]) -> tuple[str, ...]:
     that folds into punctuation («½» becomes « 1/2») cannot reach
     ``to_tsquery`` as syntax.
 
-    Remembered per process (KO 17.12.2026): the page asks the same term twice —
-    its ranking and its facet counts — and ``unaccent``'s dictionary is fixed.
+    Inside `one_search` the answer is kept for the rest of the request: the
+    search page asks the same term for its facet counts and for its ranking.
     """
     if not words:
         return ()
+    memo = _FOLDED.get()
+    if memo is not None and words in memo:
+        return memo[words]
+    folded_words = _fold(words)
+    if memo is not None:
+        memo[words] = folded_words
+    return folded_words
+
+
+def _fold(words: tuple[str, ...]) -> tuple[str, ...]:
     with connection.cursor() as cursor:
         cursor.execute(
             "SELECT array_agg(unaccent(word) ORDER BY position) "
