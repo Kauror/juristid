@@ -205,6 +205,54 @@ class OpinionLine(BaseModel):
         return f"{self.submission_id} {self.status}"
 
 
+class AddresseeFill(BaseModel):
+    """«Arvamuse adressaadid»: who a sent opinion was addressed to, read from its letter
+    (owner, 17.12.2026: «if the model is not sure, it should not be marked»).
+
+    One row per opinion asked about. ``found`` is what the model named, each with
+    the passage of the letter it read it from; ``organisations`` the catalogue
+    rows those names are, by name or alias. ACCEPTED: every name was in the
+    letter word for word and is exactly one organisation, and the opinion's empty
+    «Adressaadid» were filled with them. REJECTED: the model was not sure, or a
+    check failed (``rejected_why``); nothing was written.
+    """
+
+    submission = models.OneToOneField(
+        "submissions.Submission",
+        on_delete=models.CASCADE,
+        related_name="+",
+        verbose_name="arvamus",
+    )
+    found = models.JSONField(default=list, blank=True, verbose_name="mudeli leitud")
+    organisations = models.ManyToManyField(
+        "organisations.Organisation", blank=True, related_name="+", verbose_name="adressaadid"
+    )
+    status = models.CharField(
+        max_length=16,
+        choices=ProposalStatus.choices,
+        default=ProposalStatus.PENDING,
+        db_index=True,
+        verbose_name="olek",
+    )
+    rejected_why = models.CharField(max_length=300, blank=True, verbose_name="miks tagasi")
+    model = models.CharField(max_length=80, blank=True, verbose_name="mudel")
+    decided_at = models.DateTimeField(null=True, blank=True, verbose_name="otsustatud")
+
+    class Meta:
+        verbose_name = "arvamuse adressaadid (AI)"
+        verbose_name_plural = "arvamuste adressaadid (AI)"
+        ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(status__in=ProposalStatus.values),
+                name="ai_helpers_addressee_fill_status",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.submission_id} {self.status}"
+
+
 class SurveyMatch(BaseModel):
     """Helper 4's suggestion: which Kaasamine an unlinked LimeSurvey survey belongs to.
 
