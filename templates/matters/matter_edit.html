@@ -138,6 +138,17 @@
       {% if form.source_locked.title %}{% include "components/source_owned_tip.html" with field="title" %}{% endif %}
     </div>
 
+    {# 1b — Tuntud ka kui: the Teema's popular names, one per line. #}
+    <div class="createform__row">
+      <label class="field">
+        <span class="field__label">{% field_label form.aliases %}</span>
+        {{ form.aliases }}
+        {% if form.aliases.errors %}
+          <span class="field__error" id="{{ form.aliases.auto_id }}_error">{{ form.aliases.errors|first }}</span>
+        {% endif %}
+      </label>
+    </div>
+
     {# 2 — What it is about. #}
     {% comment %}
       The master's question in the master's words: «Millest teema räägib», with

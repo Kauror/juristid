@@ -2022,6 +2022,38 @@ def offer_addressees(form: Any, field_name: str, reading: Any) -> int | None:
     return len(shortlist) if reading.ranked_for_a_reader else None
 
 
+class AliasListField(forms.CharField):
+    """«Tuntud ka kui»: one name per line in a box, a list of names in Python.
+
+    The box shows the list the Teema holds, a line each; what comes back is
+    normalised by the rule every writer shares (`app.matters.aliases`) and
+    refused, in the page's words, past its caps.
+    """
+
+    def prepare_value(self, value: Any) -> Any:
+        if isinstance(value, (list, tuple)):
+            return "\n".join(str(item) for item in value)
+        return value
+
+    def to_python(self, value: Any) -> list[str]:  # type: ignore[override]
+        from app.matters.aliases import split_alias_text
+
+        if isinstance(value, (list, tuple)):
+            value = "\n".join(str(item) for item in value)
+        return split_alias_text(str(value or ""))
+
+    def validate(self, value: Any) -> None:
+        from app.matters.aliases import alias_problem
+
+        problem = alias_problem(list(value or []))
+        if problem is not None:
+            raise forms.ValidationError(problem)
+
+    def run_validators(self, value: Any) -> None:
+        # The CharField length validators would measure the list, not a name.
+        return
+
+
 class MatterEditForm(
     PolicyAreaChoicesMixin, LegalInstrumentChoicesMixin, OrganisationPickerChoicesMixin, forms.Form
 ):
@@ -2065,6 +2097,15 @@ class MatterEditForm(
         label="Pealkiri",
         max_length=1000,
         widget=forms.TextInput(attrs={"class": "field__input field__input--prominent"}),
+    )
+    #: «Tuntud ka kui» — the Teema's popular names, one per line. Only here,
+    #: never on `Uus teema`: the names are normally filled by an AI data step
+    #: (`import_teema_aliases`), and this is where a person sees them and adds
+    #: or removes one. A POST without the field leaves them as they are.
+    aliases = AliasListField(
+        label="Tuntud ka kui",
+        required=False,
+        widget=forms.Textarea(attrs={"class": "field__input", "rows": "3"}),
     )
     #: The master's own question, in the master's own words.
     #:
@@ -2391,6 +2432,11 @@ class MatterEditForm(
 
     def clean(self) -> dict[str, Any]:
         cleaned = super().clean() or {}
+        # A POST that does not carry «Tuntud ka kui» at all — a page opened
+        # before the box existed, a test — says nothing about the names, and
+        # the save leaves them alone; only a posted empty box clears them.
+        if "aliases" in cleaned and "aliases" not in self.data:
+            cleaned["aliases"] = None
         # The sender union, by the rule all three sender forms share.
         self.clean_senders(cleaned)
         # One rule about what `Muu` means, shared with `Uus teema`, on both
@@ -2479,6 +2525,7 @@ def edit_initial(matter: Matter) -> dict[str, Any]:
     return {
         "revision": matter_revision_token(matter),
         "title": matter.title,
+        "aliases": list(matter.aliases or []),
         "brief_summary": matter.brief_summary,
         "owner": matter.owner_id,
         "track": matter.track or "",
@@ -2548,6 +2595,7 @@ def matter_edit_conflict_changes(
     """
     labels = {
         "title": "Pealkiri",
+        "aliases": "Tuntud ka kui",
         "brief_summary": "Lühikokkuvõte",
         "owner": "Vastutaja",
         "stage": "Hetkeseis",
@@ -2560,6 +2608,7 @@ def matter_edit_conflict_changes(
         "source_organisations": "Saatja",
     }
     names = {
+        "aliases": lambda value: ", ".join(value or []) or "—",
         "owner": lambda value: _display_owner(current, value),
         "stage": lambda value: _display_stage(value),
         "policy_areas": lambda value: _display_many(PolicyArea, value),
@@ -2574,6 +2623,9 @@ def matter_edit_conflict_changes(
     changes: list[dict[str, str]] = []
     for field, label in labels.items():
         mine = submitted.get(field)
+        if field == "aliases" and mine is None:
+            # A POST without the box says nothing about the names.
+            continue
         theirs = stored.get(field)
         if _comparable(mine) == _comparable(theirs):
             continue
