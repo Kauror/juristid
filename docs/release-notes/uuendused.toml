@@ -10,6 +10,7 @@
 # r143 (17.12.2026, KO «Build it for the ministry documents as well, document registers»): «Mis eelnõus muutus» ministeeriumide registritest.
 # KO 17.12 (UI-parandused, «fix the ui issues i gave»): «Arvamuse tähtajad» faili olemasolu järgi, «Valitsuse selgitus» täislaiuses.
 # KO 17.12 («Vaata üle … the lawyer who's responsible will get a notification»; nimi «Saada vastutajale», KO 08:59Z): nupp teemade valikuribal.
+# KO 17.12 («we have to make search better»): otsingu PR 1, pealkirja sõna enne teksti, «vaste» rida ära.
 # KO 17.12 («every Thursday night and maybe Tuesday night … 90% sure … can be done automatically»): valitsuse päevakord teemadele ise.
 # Kuupäev = paigalduse päev; paranda, kui paigaldus jääb hilisemaks. Kui sama päeva kirje on juba olemas, lisa rida sinna.
 [[day]]
@@ -25,6 +26,7 @@ changes = [
   "Uus AI abiline «Arvamuse adressaadid»: saadetud koja arvamusele, millel adressaadid on märkimata, loeb AI kirjast, kellele see saadeti, ja täidab «Adressaadid» ainult siis, kui on kindel ja asutus on Juristidi loendis olemas. Teadmiseks-saajaid ei muudeta. Abiline lülitatakse sisse Haldus → AI abilised.",
   "Valitsuse info: teisipäeva ja neljapäeva öösel lisatakse valitsuse istungi päevakorrapunkt teemale ise, kui AI on vähemalt 90% kindel, et see on sama teema. Teemale tuleb kirje «Valitsuse istung» istungi kuupäeva, valitsuse selgituse ja valitsus.ee lingiga ning «Valitsuses» punkt menetluse kulus saab istungi kuupäeva, kui sellel kuupäeva veel ei olnud.",
   "Menetluse kulg: kui etapi kuupäev on alles tulemas (näiteks «Jõustumine 1.1.2027»), on selle etapi juba tehtud tegevuste täpid enne etappi, mitte rea lõpus.",
+  "Otsing: teema, mille pealkirjas on otsitav sõna mis tahes käändes (näiteks «pakendiseadus» ja «Pakendiseaduse muutmise …»), on nüüd eespool kui teemad, kus see sõna on ainult tekstis. Vastete alt on kadunud rida «vaste: …».",
 ]
 
 # UI-puhastus (16.12.2026, KO «make me a plan of how we're going to solve those» + mustandid kinnitatud 13:43): PR D — Minu jõustumised, kalendrid, Arhiivikirjad.

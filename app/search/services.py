@@ -231,6 +231,7 @@ HEADLINE_OPTIONS = (
 MATCH_REFERENCE = "reference"
 MATCH_TITLE = "title"
 MATCH_PHRASE = "phrase"
+MATCH_TITLE_WORD = "title_word"
 MATCH_TAXONOMY = "taxonomy"
 MATCH_PERSON = "person"
 MATCH_CHILD_TITLE = "child_title"
@@ -245,6 +246,7 @@ MATCH_LABELS: dict[str, str] = {
     MATCH_REFERENCE: "Viide",
     MATCH_TITLE: "Pealkiri",
     MATCH_PHRASE: "Pealkirja fraas",
+    MATCH_TITLE_WORD: "Pealkirja sõna",
     MATCH_TAXONOMY: "Asutus, valdkond või silt",
     # A hit on the person who wrote the row. It used to be matched through the
     # taxonomy column and labelled as an organisation, area or tag (ENG-083).
@@ -293,6 +295,9 @@ SOURCE_LABELS: dict[str, str] = {
 TIER_REFERENCE = 100
 TIER_TITLE_EXACT = 90
 TIER_TITLE_PHRASE = 80
+#: Every word of the query is in the Teema's title in some form — «pakendiseadus»
+#: in «Pakendiseaduse muutmise …» (KO 17.12.2026: a title hit outranks text).
+TIER_TITLE_WORD = 75
 TIER_ALIAS = 70
 TIER_PERSON = 68
 TIER_CHILD_TITLE = 66
@@ -307,6 +312,7 @@ TIER_MATCH_KIND: dict[int, str] = {
     TIER_REFERENCE: MATCH_REFERENCE,
     TIER_TITLE_EXACT: MATCH_TITLE,
     TIER_TITLE_PHRASE: MATCH_PHRASE,
+    TIER_TITLE_WORD: MATCH_TITLE_WORD,
     TIER_ALIAS: MATCH_TAXONOMY,
     TIER_PERSON: MATCH_PERSON,
     TIER_CHILD_TITLE: MATCH_CHILD_TITLE,
@@ -878,6 +884,11 @@ def _build(term: str) -> tuple[Q, Combinable, Combinable]:
         word_prefix = tsquery_of(_tsquery_text(folded_words, prefix=True), config="simple")
         folded = Q(search_folded=folded_query)
         prefix = Q(search_estonian=stem_prefix) | Q(search_folded=word_prefix)
+        # The title-only vector against the same stem prefixes: every word of
+        # the query starts a word of the Teema's title. Only ranks rows the
+        # eligibility predicate already found (a title word is in
+        # `search_estonian` too), so it adds no scan.
+        title_word = is_matter & Q(search_title=stem_prefix)
         # For *eligibility*, one `@@` per vector with the queries OR-ed inside
         # it, instead of one per tier. Same rows — `v @@ (a || b)` is
         # `v @@ a OR v @@ b` — but PostgreSQL detoasts a vector afresh for every
@@ -888,7 +899,7 @@ def _build(term: str) -> tuple[Q, Combinable, Combinable]:
         estonian_any = Q(search_estonian=estonian | stem_prefix)
         folded_any = Q(search_folded=folded_query | word_prefix)
     else:
-        folded = prefix = Q(pk__in=[])
+        folded = prefix = title_word = Q(pk__in=[])
         estonian_any = fulltext
         folded_any = Q(pk__in=[])
     # Fuzzy matching is a short-string feature: titles, references, names. It is
@@ -932,6 +943,7 @@ def _build(term: str) -> tuple[Q, Combinable, Combinable]:
     tier = Case(
         When(title_exact, then=Value(TIER_TITLE_EXACT)),
         When(title_phrase, then=Value(TIER_TITLE_PHRASE)),
+        When(title_word, then=Value(TIER_TITLE_WORD)),
         When(alias, then=Value(TIER_ALIAS)),
         When(person, then=Value(TIER_PERSON)),
         When(child_title, then=Value(TIER_CHILD_TITLE)),

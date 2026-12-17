@@ -158,16 +158,16 @@ reaches the page as HTML (app/search/services.py, Stage-2B brief 42, 70).
                 <span class="result__snippet">„{% for run in row.result.snippet %}{% if run.highlight %}<mark>{{ run.text }}</mark>{% else %}{{ run.text }}{% endif %}{% endfor %}“</span>
               {% endif %}
 
-              <span class="result__why">
-                vaste: {{ row.result.match_label|lower }}
-                {% if row.result.is_matter %}
-                  {% if row.result.matter.is_open %}· avatud{% else %}· suletud{% endif %}
+              {% comment %}No «vaste: …» (KO 17.12.2026: not for the user); the match kind stays in data-match for tests and MCP.{% endcomment %}
+              {% if row.result.is_matter %}
+                <span class="result__why" data-match="{{ row.result.match_kind }}">
+                  {% if row.result.matter.is_open %}avatud{% else %}suletud{% endif %}
                   {% if row.result.matter.owner %}· vastutaja {{ row.result.matter.owner|name_among:colleagues }}{% endif %}
                   {% if row.action %}
                     · järgmiseks: {{ row.action.text|truncatechars:60 }}
                   {% endif %}
-                {% endif %}
-              </span>
+                </span>
+              {% endif %}
             </a>
             {% with file=row.result.document_file %}
               {% if file %}
