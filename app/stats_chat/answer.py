@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-MAX_TABLES = 2
+MAX_TABLES = 3
 MAX_COLUMNS = 8
 MAX_ROWS = 200
 CELL_MAX = 300

@@ -48,7 +48,7 @@ READERS_MODULE = "app.mcp_server.readers"
 #: Tighter than the web role's own limit: a question may call several tools.
 STATEMENT_TIMEOUT_MS = 10_000
 #: What one tool result may take of the model's context; the rest is cut and said so.
-RESULT_MAX_CHARS = 12_000
+RESULT_MAX_CHARS = 32_000
 
 NOT_FOUND = "Nothing with this id or reference is available to this person in Juristid."
 FAILED = "Juristid could not answer this call. Try other arguments."

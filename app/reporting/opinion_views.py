@@ -13,7 +13,7 @@ period, the lawyer and the trend range live in the URL.
 from __future__ import annotations
 
 import calendar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 from urllib.parse import urlencode
@@ -124,8 +124,9 @@ def _load(request: HttpRequest) -> Loaded:
     return _load_for(request.user, request.GET)
 
 
-def _load_for(user: Any, params: Any) -> Loaded:
-    """The reader's facts, narrowed to one person — by owner key, never by first name."""
+def _load_for(user: Any, params: Any, valdkond: str = "") -> Loaded:
+    """The reader's facts, narrowed to one person — by owner key, never by first name —
+    and, for the MCP tool only, to the Teemad of one Valdkond (its key)."""
     known = opinions.matter_facts(user)
     owners = opinions.owner_choices(known.values())
     former_owners = opinions.former_owner_keys(known.values())
@@ -134,6 +135,12 @@ def _load_for(user: Any, params: Any) -> Loaded:
     )
     if jurist:
         known = {key: matter for key, matter in known.items() if matter.owner_key == jurist}
+    if valdkond:
+        known = {
+            key: matter
+            for key, matter in known.items()
+            if any(area_key == valdkond for area_key, _ in matter.areas)
+        }
     facts = opinions.opinion_facts(user, known)
     return Loaded(
         facts=facts,
@@ -177,6 +184,8 @@ class Figures:
     decisions: stats.Decisions
     trends: list[stats.Trend]
     records: list[stats.Record]
+    #: Every opinion the figures were counted from, whatever the period (the MCP tool lists them).
+    facts: list[Any] = field(default_factory=list)
 
     @property
     def trend_span(self) -> str:
@@ -197,14 +206,14 @@ def figures(request: HttpRequest) -> Figures:
     return figures_for(request.user, request.GET)
 
 
-def figures_for(user: Any, params: Any) -> Figures:
+def figures_for(user: Any, params: Any, valdkond: str = "") -> Figures:
     """The same results for a reader and the page's own URL parameters (the MCP tool, ADR 0243 §6).
 
     Nothing here counts anything the page does not: the page and the tool read one function.
     """
     today = timezone.localdate()
     period = stats.parse_period(params, today)
-    loaded = _load_for(user, params)
+    loaded = _load_for(user, params, valdkond)
     facts, known, deadlines = loaded.facts, loaded.known, loaded.deadlines
     matters = list(known.values())
     trend_key = str(params.get("trend", "") or "")
@@ -240,6 +249,7 @@ def figures_for(user: Any, params: Any) -> Figures:
         decisions=stats.decisions(facts, declined, period),
         trends=found,
         records=stats.records(facts, found, today),
+        facts=facts,
     )
 
 
