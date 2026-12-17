@@ -115,6 +115,7 @@ def acts_by_phase(timeline: EpisodeTimeline | None, pattern: Any) -> dict[str, P
 
 def with_acts_and_years(steps: list[RailStep], acts: dict[str, PhaseActs]) -> list[RailStep]:
     """The strip's steps with their phase acts and a year where the year changes."""
+    today = timezone.localdate()
     drawn: list[RailStep] = []
     year = None
     for step in steps:
@@ -127,5 +128,13 @@ def with_acts_and_years(steps: list[RailStep], acts: dict[str, PhaseActs]) -> li
             changes["acts_anchor"] = phase.anchor
             changes["acts_count"] = phase.count
             changes["acts"] = phase.dots
+            if drawn and step.sort_on is not None and step.sort_on > today:
+                # A phase dated ahead (`Jõustumine 1.1.2027`) whose acts already
+                # happened: the dots go on the segment leading *to* it, not after
+                # it, where the strip ends and they read as still to come (KO
+                # 17.12.2026, 2026_262). «N tegevust» stays under the phase.
+                before = drawn[-1]
+                drawn[-1] = dataclasses.replace(before, acts=before.acts + phase.dots)
+                changes["acts"] = ()
         drawn.append(dataclasses.replace(step, **changes) if changes else step)
     return drawn
