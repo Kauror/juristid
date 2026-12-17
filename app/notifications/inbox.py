@@ -408,6 +408,14 @@ def _assignment_items(user: Any) -> list[InboxItem]:
 
 #: The label of a «Lisa meeldetuletus» item, once.
 PERSONAL_LABEL = "Meeldetuletus"
+#: A colleague's «Vaata üle» (`app.notifications.review_requests`, owner 17.12.2026).
+REVIEW_LABEL = "Vaata üle"
+
+
+def _requester(row: Any) -> str:
+    """«Saatis Marko» on a «Vaata üle»; nothing on the person's own reminder."""
+    sender = row.requested_by if row.requested_by_id else None
+    return f"Saatis {sender.get_short_name()}" if sender is not None else ""
 
 
 def personal_item(
@@ -419,7 +427,7 @@ def personal_item(
         type=TYPE_PERSONAL,
         kind=ACTION,
         title=row.matter.title,
-        label=PERSONAL_LABEL,
+        label=REVIEW_LABEL if row.requested_by_id else PERSONAL_LABEL,
         date=row.remind_on,
         date_label=f"{format_estonian_date(row.remind_on)} · {_when(row.remind_on, today)}",
         url=reverse("matters:matter_detail", kwargs={"pk": row.matter_id}),
@@ -427,7 +435,7 @@ def personal_item(
         pk=row.pk,
         section=SECTION_ACTION,
         can_read=unread,
-        note=row.note,
+        note=_requester(row) or row.note,
         at=row.created_at,
         state=state,
         can_unread=can_unread,
@@ -440,7 +448,7 @@ def _personal_items(user: Any, today: date) -> list[InboxItem]:
 
     return [
         personal_item(row, today)
-        for row in personal.due_unread(user, today).select_related("matter")
+        for row in personal.due_unread(user, today).select_related("matter", "requested_by")
     ]
 
 

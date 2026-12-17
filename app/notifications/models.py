@@ -465,6 +465,19 @@ class PersonalReminder(BaseModel):
     remind_on = models.DateField(verbose_name="kuupäev")
     note = models.CharField(max_length=200, blank=True, verbose_name="märkus")
     read_at = models.DateTimeField(null=True, blank=True, verbose_name="loetud")
+    #: «Vaata üle» (owner, 17.12.2026): a colleague — usually the department
+    #: head — ticked the Teema in the register and asked its owner to look at it.
+    #: Blank for the person's own «Lisa meeldetuletus». The row is still the
+    #: owner's to read; the colleague only put it there
+    #: (`app.notifications.review_requests`).
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="review_requests_sent",
+        verbose_name="saatis",
+    )
 
     class Meta:
         verbose_name = "isiklik meeldetuletus"

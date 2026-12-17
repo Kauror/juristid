@@ -12,6 +12,10 @@ from the session. No business service is called and no `ChangeEvent` written.
 * **Read** — the history, findable like every other notice
   (`app.notifications.feed`).
 
+A colleague's «Vaata üle» is a row of the same kind, set for the owner with
+``requested_by`` (`app.notifications.review_requests`, owner 17.12.2026); from
+then on it is the owner's, read and removed like their own.
+
 Every list starts from the person's own rows on Teemad they may still see, so
 a Teema deleted or otherwise gone from view takes its reminders out of every list.
 """
@@ -50,7 +54,9 @@ def own(user: Any) -> QuerySet[PersonalReminder]:
     """The person's own reminders on Teemad they may still see."""
     if not _reader(user):
         return PersonalReminder.objects.none()
-    return PersonalReminder.objects.filter(recipient=user, matter__in=_visible_matters(user))
+    return PersonalReminder.objects.filter(
+        recipient=user, matter__in=_visible_matters(user)
+    ).select_related("requested_by")
 
 
 def due_unread(user: Any, today: date) -> QuerySet[PersonalReminder]:
