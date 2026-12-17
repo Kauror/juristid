@@ -1,4 +1,3 @@
-{% load disclosures %}
 {% comment %}
 A trend: one inline SVG polyline whose coordinates the server computed.
 
@@ -11,10 +10,14 @@ table below gives exact values, which is what a chart is never allowed to be
 the only source of (master specification 17.8; Stage-2E brief 46, 60).
 
 A single observation is not drawn. A line through one point invents a
-direction; the number is shown as text instead.
+direction; the view leaves such a trend out (KO 17.12.2026).
+
+Since KO 17.12.2026 the table is what a block opens with; «Joon» is the line
+above and «Tulbad» the same periods as vertical bars, both drawn here from the
+rows the view already holds. The buttons only change which one is visible.
 {% endcomment %}
 
-<section class="chart" aria-labelledby="trend-{{ item.result.key }}-heading">
+<section class="chart statview" data-statview="{{ item.result.key }}" aria-labelledby="trend-{{ item.result.key }}-heading">
   <div class="chart__head">
     <div class="statinfo__row">
       <h3 class="chart__title" id="trend-{{ item.result.key }}-heading">
@@ -22,14 +25,46 @@ direction; the number is shown as text instead.
       </h3>
       {% include "reporting/_info.html" with result=item.result definition=item.result.definition %}
     </div>
-    <span class="muted">
-      {% if item.result.definition.respects_period %}{{ reporting.period.label }}{% endif %}
-    </span>
+    <div class="statview__tools">
+      <span class="muted">
+        {% if item.result.definition.respects_period %}{{ reporting.period.label }}{% endif %}
+      </span>
+      {% include "reporting/_block_tools.html" with key=item.result.key views=item.views %}
+    </div>
   </div>
 
   <p class="visually-hidden">{{ item.summary }}</p>{# KO 17.12.2026: not on screen; still the chart's text alternative #}
 
+  {% if item.bars %}
+    <div class="statview__pane" data-statview-pane="tabel">
+      <div class="tablewrap">
+        <table class="data-table">
+          <caption class="visually-hidden">
+            {{ item.result.definition.label_et }} — täpsed väärtused
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Periood</th>
+              <th scope="col" class="numeric">Arv</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for bar in item.bars %}
+              <tr>
+                <th scope="row">
+                  {% if bar.url %}<a href="{{ bar.url }}">{{ bar.label }}</a>{% else %}{{ bar.label }}{% endif %}
+                </th>
+                <td class="numeric">{{ bar.value }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endif %}
+
   {% if item.trend.is_drawable %}
+    <div class="statview__pane" data-statview-pane="joon" hidden>
     <svg class="trend"
          viewBox="0 0 {{ item.trend.width }} {{ item.trend.height }}"
          role="group"
@@ -64,12 +99,26 @@ direction; the number is shown as text instead.
               text-anchor="middle" aria-hidden="true">{{ point.label }}</text>
       {% endfor %}
     </svg>
-  {% elif item.bars %}
-    <p class="notyet">
-      <strong>{{ item.bars.0.label }}:</strong> {{ item.bars.0.value }}.
-      Ühest mõõtmisest trendi ei joonistata.
-    </p>
-  {% else %}
+    </div>
+
+    <div class="statview__pane" data-statview-pane="tulbad" hidden>
+      <svg class="trend"
+           viewBox="0 0 {{ item.columns.width }} {{ item.columns.height }}"
+           role="group"
+           aria-labelledby="trend-{{ item.result.key }}-heading">
+        <line class="trend__axis" aria-hidden="true"
+              x1="44" y1="{{ item.columns.baseline_css }}"
+              x2="{{ item.columns.width }}" y2="{{ item.columns.baseline_css }}"></line>
+        <text class="trend__tick" x="4" y="20" aria-hidden="true">{{ item.columns.maximum }}</text>
+        <text class="trend__tick" x="4" y="{{ item.columns.baseline_css }}" aria-hidden="true">0</text>
+        {% for column in item.columns.columns %}
+          {% if column.url %}<a href="{{ column.url }}">{% endif %}<rect class="statview__bar" x="{{ column.x }}" y="{{ column.y }}" width="{{ column.width }}" height="{{ column.height }}"><title>{{ column.label }}: {{ column.value }}</title></rect>{% if column.url %}</a>{% endif %}
+          {% if item.columns.show_values %}<text class="statview__value" x="{{ column.centre }}" y="{{ column.value_y }}" text-anchor="middle" aria-hidden="true">{{ column.value }}</text>{% endif %}
+          {% if column.show_label %}<text class="trend__tick" x="{{ column.centre }}" y="{{ item.columns.height }}" text-anchor="middle" aria-hidden="true">{{ column.label }}</text>{% endif %}
+        {% endfor %}
+      </svg>
+    </div>
+  {% elif not item.bars %}
     <p class="empty">
       {% if item.result.status == "INSUFFICIENT_DATA" %}
         Mõõdetud aastaid ei ole. Puuduv mõõtmine ei ole null.
@@ -78,35 +127,5 @@ direction; the number is shown as text instead.
       {% endif %}
     </p>
   {% endif %}
-
-  {% if item.bars %}
-    <details class="chart__fallback" {% disclosure "reporting.chart_table" %}>
-      <summary>Vaata tabelina</summary>
-      <div class="tablewrap">
-        <table class="data-table">
-          <caption class="visually-hidden">
-            {{ item.result.definition.label_et }} — täpsed väärtused
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Periood</th>
-              <th scope="col">Arv</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for bar in item.bars %}
-              <tr>
-                <th scope="row">
-                  {% if bar.url %}<a href="{{ bar.url }}">{{ bar.label }}</a>{% else %}{{ bar.label }}{% endif %}
-                </th>
-                <td class="numeric">{{ bar.value }}</td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </details>
-  {% endif %}
-
 
 </section>

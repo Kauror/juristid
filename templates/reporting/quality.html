@@ -70,7 +70,7 @@ bytes in OneNote itself are all correct states of the record
 
   <section aria-labelledby="kvaliteet-sidumine-heading">
     <h2 class="sectionlabel" id="kvaliteet-sidumine-heading">Ajaloo sidumine</h2>
-    <div class="chartgrid">
+    <div class="chartgrid statmasonry">
       {% for item in compositions %}
         {% include "reporting/_composition.html" with item=item %}
       {% endfor %}

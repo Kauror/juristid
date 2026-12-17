@@ -163,14 +163,23 @@ def _bars(results: list[MetricResult]) -> list[dict[str, Any]]:
     bar width is a template that can compute it differently from the one next
     to it.
     """
-    items = [
-        {
-            "result": result,
-            "bars": charts.bars(result),
-            "summary": charts.summarise(result),
-        }
-        for result in results
-    ]
+    items = []
+    for result in results:
+        rows = charts.bars(result)
+        views = charts.composition_views(result, rows)
+        items.append(
+            {
+                "result": result,
+                "bars": rows,
+                "summary": charts.summarise(result),
+                "has_notes": any(bar.note for bar in rows),
+                # The block's other views, drawn from the same rows (KO 17.12.2026).
+                "views": views,
+                "donut": charts.donut(result)
+                if any(view.key == charts.SECTOR for view in views)
+                else None,
+            }
+        )
     # Only what the period can show (KO 17.12.2026): a chart with nothing to
     # draw is left out rather than shown as an empty card.
     return [item for item in items if item["bars"]]
@@ -206,19 +215,22 @@ def _tables(results: list[MetricResult]) -> list[dict[str, Any]]:
 
 
 def _trends(results: list[MetricResult]) -> list[dict[str, Any]]:
-    items = []
+    items: list[dict[str, Any]] = []
     for result in results:
-        trend = charts.trend(result)
-        # A trend needs two measurements (KO 17.12.2026): one year, or none, is
-        # not shown at all rather than as «Ühest mõõtmisest trendi ei joonistata».
-        if not trend.is_drawable:
+        drawn = charts.trend(result)
+        if not drawn.is_drawable:
+            # A trend needs two measurements (KO 17.12.2026): one year, or
+            # none, is not shown at all rather than as «Ühest mõõtmisest trendi
+            # ei joonistata».
             continue
         items.append(
             {
                 "result": result,
-                "trend": trend,
+                "trend": drawn,
                 "bars": charts.bars(result),
+                "columns": charts.columns(result),
                 "summary": charts.summarise(result),
+                "views": charts.trend_views(drawn),
             }
         )
     return items
@@ -236,7 +248,12 @@ def _matrices(results: list[MetricResult]) -> list[dict[str, Any]]:
     nothing in it.
     """
     return [
-        {"result": result, "matrix": result.matrix, "summary": charts.describe_matrix(result)}
+        {
+            "result": result,
+            "matrix": result.matrix,
+            "summary": charts.describe_matrix(result),
+            "charts": charts.matrix_charts(result.matrix),
+        }
         for result in results
         if result.matrix is not None and not result.matrix.is_empty
     ]
@@ -777,6 +794,33 @@ def _export_csv(request: HttpRequest, slug: str) -> exports.CsvExport:
     if slug == "andmekvaliteet":
         return exports.quality_csv(context)
     raise Http404("Tundmatu eksport.")
+
+
+@require_safe
+@login_required
+def block_csv(request: HttpRequest, key: str) -> StreamingHttpResponse:
+    """One block's table as a CSV (KO 17.12.2026), under the page's filters.
+
+    The same read as the tab that shows the block: signed in, the metric is one
+    a tab draws as a block, and it is not withheld from this viewer — an
+    archive metric for somebody `may_read_archive` refuses is a 404 here as it
+    is absent there (docs/adr/0175). One ``EXPORT_GENERATED`` row per file.
+    """
+    context = reporting_context.from_request(request)
+    if key not in services.BLOCK_METRICS or services.withheld(key, context):
+        raise Http404("Tundmatu plokk.")
+    response = exports.block_csv(
+        services.compute(key, context), trend=key in services.TREND_BLOCK_METRICS
+    )
+    record_export(
+        request,
+        export=f"reporting.plokk.{key}",
+        file_format="csv",
+        rows=response.row_count,
+        params=request.GET,
+        honoured=_CONTEXT_FILTERS,
+    )
+    return response
 
 
 def _page_number(raw: Any) -> Any:

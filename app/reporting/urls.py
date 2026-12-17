@@ -39,6 +39,8 @@ urlpatterns = [
     path("loend/", views.metric_rows, name="metric_rows"),
     path("definitsioonid/", views.definitions, name="definitions"),
     path("eksport/<slug:slug>.csv", views.export, name="export"),
+    # One block's table (KO 17.12.2026).
+    path("plokk/<slug:key>.csv", views.block_csv, name="block_csv"),
     path(
         "eksport/vana-excel.xlsx",
         legacy_views.export_legacy_xlsx,

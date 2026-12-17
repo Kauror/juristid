@@ -34,7 +34,7 @@ number that means neither (Stage-2E brief 27).
   {% if trends %}
   <section aria-labelledby="teemad-ajas-heading">
     <h2 class="sectionlabel" id="teemad-ajas-heading">Ajas</h2>
-    <div class="chartgrid">
+    <div class="chartgrid statmasonry">
       {% for item in trends %}
         {% include "reporting/_trend.html" with item=item %}
       {% endfor %}
@@ -63,7 +63,7 @@ number that means neither (Stage-2E brief 27).
   {% if compositions %}
   <section aria-labelledby="teemad-jaotus-heading">
     <h2 class="sectionlabel" id="teemad-jaotus-heading">Jaotused</h2>
-    <div class="chartgrid">
+    <div class="chartgrid statmasonry">
       {% for item in compositions %}
         {% include "reporting/_composition.html" with item=item %}
       {% endfor %}
@@ -74,7 +74,7 @@ number that means neither (Stage-2E brief 27).
   {% if organisation_tables %}
   <section aria-labelledby="teemad-asutused-heading">
     <h2 class="sectionlabel" id="teemad-asutused-heading">Asutused</h2>
-    <div class="chartgrid">
+    <div class="chartgrid statmasonry">
       {% for item in organisation_tables %}
         {% include "reporting/_composition.html" with item=item %}
       {% endfor %}

@@ -1,16 +1,16 @@
-{% load disclosures %}
 {% comment %}
-A composition chart: one CSS bar per segment, each one a link into the records
-behind it.
+A single breakdown, one row per segment, as a table first (KO 17.12.2026).
 
-Every row prints its own number, so the chart is readable without measuring a
-bar. The "unknown" bucket is hatched as well as differently coloured, so the
-distinction survives a monochrome print and a colour-vision difference. Beneath
-it, `Vaata tabelina` opens exact values — a reader must never have to estimate
-from geometry (master specification 17.8, 18.10; Stage-2E brief 46, 60).
+The block's switch offers the same rows as «Tulbad» — one CSS bar per segment,
+each a link into the records behind it — and, where a ring can be read, as
+«Sektor». Every drawing is rendered here from the rows the view already
+holds; the buttons only change which one is visible, and without script the
+table is what shows. The "unknown" bucket is hatched in the bars and neutral in
+the ring, so the distinction survives a monochrome print and a colour-vision
+difference (master specification 17.8, 18.10; Stage-2E brief 46, 60).
 {% endcomment %}
 
-<section class="chart" aria-labelledby="chart-{{ item.result.key }}-heading">
+<section class="chart statview" data-statview="{{ item.result.key }}" aria-labelledby="chart-{{ item.result.key }}-heading">
   <div class="chart__head">
     <div class="statinfo__row">
       <h3 class="chart__title" id="chart-{{ item.result.key }}-heading">
@@ -18,9 +18,12 @@ from geometry (master specification 17.8, 18.10; Stage-2E brief 46, 60).
       </h3>
       {% include "reporting/_info.html" with result=item.result definition=item.result.definition %}
     </div>
-    <span class="muted">
-      {% if item.result.definition.respects_period %}{{ reporting.period.label }}{% endif %}
-    </span>
+    <div class="statview__tools">
+      <span class="muted">
+        {% if item.result.definition.respects_period %}{{ reporting.period.label }}{% endif %}
+      </span>
+      {% include "reporting/_block_tools.html" with key=item.result.key views=item.views %}
+    </div>
   </div>
 
   <p class="visually-hidden">{{ item.summary }}</p>{# KO 17.12.2026: not on screen; still the chart's text alternative #}
@@ -56,31 +59,7 @@ from geometry (master specification 17.8, 18.10; Stage-2E brief 46, 60).
   {% endif %}
 
   {% if item.bars %}
-    <div class="barchart{% if wrap_labels %} barchart--wrap{% endif %}">
-      {% for bar in item.bars %}
-        {% if bar.url %}
-          <a class="barchart__row {% if bar.is_unknown %}barchart__row--unknown{% endif %}"
-             href="{{ bar.url }}">
-            <span class="barchart__label" title="{{ bar.label }}">{{ bar.label }}</span>
-            <span class="barchart__track">
-              <span class="barchart__fill" style="width:{{ bar.width_css }}%"></span>
-            </span>
-            <span class="barchart__value">{{ bar.value }}</span>
-          </a>
-        {% else %}
-          <div class="barchart__row {% if bar.is_unknown %}barchart__row--unknown{% endif %}">
-            <span class="barchart__label" title="{{ bar.label }}">{{ bar.label }}</span>
-            <span class="barchart__track">
-              <span class="barchart__fill" style="width:{{ bar.width_css }}%"></span>
-            </span>
-            <span class="barchart__value">{{ bar.value }}</span>
-          </div>
-        {% endif %}
-      {% endfor %}
-    </div>
-
-    <details class="chart__fallback" {% disclosure "reporting.chart_table" %}>
-      <summary>Vaata tabelina</summary>
+    <div class="statview__pane" data-statview-pane="tabel">
       <div class="tablewrap">
         <table class="data-table">
           <caption class="visually-hidden">
@@ -89,24 +68,72 @@ from geometry (master specification 17.8, 18.10; Stage-2E brief 46, 60).
           <thead>
             <tr>
               <th scope="col">Rühm</th>
-              <th scope="col">Arv</th>
-              <th scope="col">Osakaal</th>
-              <th scope="col">Märkus</th>
+              <th scope="col" class="numeric">Arv</th>
+              <th scope="col" class="numeric">Osakaal</th>
+              {% if item.has_notes %}<th scope="col">Märkus</th>{% endif %}
             </tr>
           </thead>
           <tbody>
             {% for bar in item.bars %}
               <tr>
-                <th scope="row">{{ bar.label }}{% if bar.is_unknown %} (määramata){% endif %}</th>
+                <th scope="row">{% if bar.url %}<a href="{{ bar.url }}">{{ bar.label }}</a>{% else %}{{ bar.label }}{% endif %}{% if bar.is_unknown %} (määramata){% endif %}</th>
                 <td class="numeric">{{ bar.value }}</td>
                 <td class="numeric">{{ bar.share_text }}</td>
-                <td>{{ bar.note }}</td>
+                {% if item.has_notes %}<td>{{ bar.note }}</td>{% endif %}
               </tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
-    </details>
+    </div>
+
+    {% if item.views %}
+    <div class="statview__pane" data-statview-pane="tulbad" hidden>
+      <div class="barchart{% if wrap_labels %} barchart--wrap{% endif %}">
+        {% for bar in item.bars %}
+          {% if bar.url %}
+            <a class="barchart__row {% if bar.is_unknown %}barchart__row--unknown{% endif %}"
+               href="{{ bar.url }}">
+              <span class="barchart__label" title="{{ bar.label }}">{{ bar.label }}</span>
+              <span class="barchart__track">
+                <span class="barchart__fill" style="width:{{ bar.width_css }}%"></span>
+              </span>
+              <span class="barchart__value">{{ bar.value }}</span>
+            </a>
+          {% else %}
+            <div class="barchart__row {% if bar.is_unknown %}barchart__row--unknown{% endif %}">
+              <span class="barchart__label" title="{{ bar.label }}">{{ bar.label }}</span>
+              <span class="barchart__track">
+                <span class="barchart__fill" style="width:{{ bar.width_css }}%"></span>
+              </span>
+              <span class="barchart__value">{{ bar.value }}</span>
+            </div>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    {% if item.donut %}
+    <div class="statview__pane" data-statview-pane="sektor" hidden>
+      <div class="statdonut">
+        <svg class="statdonut__ring" viewBox="0 0 {{ item.donut.size }} {{ item.donut.size }}"
+             width="{{ item.donut.size }}" height="{{ item.donut.size }}"
+             role="group" aria-labelledby="chart-{{ item.result.key }}-heading">
+          {% for slice in item.donut.slices %}
+            {% if slice.url %}<a href="{{ slice.url }}">{% endif %}<path class="statview__fill {{ slice.series }}" d="{{ slice.path }}"><title>{{ slice.label }}: {{ slice.value }} ({{ slice.share_text }})</title></path>{% if slice.url %}</a>{% endif %}
+          {% endfor %}
+          <text class="statdonut__total" x="{{ item.donut.centre }}" y="{{ item.donut.centre }}" text-anchor="middle" aria-hidden="true">{{ item.donut.total }}</text>
+          <text class="statdonut__caption" x="{{ item.donut.centre }}" y="{{ item.donut.centre }}" dy="20" text-anchor="middle" aria-hidden="true">kokku</text>
+        </svg>
+        <ul class="statview__legend statview__legend--column">
+          {% for slice in item.donut.slices %}
+            <li class="statview__legend-item"><span class="statview__swatch {{ slice.series }}" aria-hidden="true"></span>{{ slice.label }} · {{ slice.value }} ({{ slice.share_text }})</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+    {% endif %}
   {% else %}
     <p class="empty">
       {% if item.result.status == "INSUFFICIENT_DATA" %}

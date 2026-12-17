@@ -290,7 +290,9 @@ def test_every_reporting_card_has_an_info_popover_and_no_definition_fold():
             assert '{% disclosure "reporting.chart_table" %}' in tag, (template.name, tag)
             assert "{% load disclosures %}" in text, template.name
     assert infos >= 7
-    assert fallbacks >= 3
+    # The blocks open as their table since KO 17.12.2026; the fold is left on
+    # the one hand-built chart (Andmekvaliteet's extraction states).
+    assert fallbacks >= 1
     assert disclosures.DISCLOSURES["reporting.chart_table"].default_open is False
     for retired in ("reporting.overview.definitions", "reporting.definition"):
         assert retired not in disclosures.DISCLOSURES

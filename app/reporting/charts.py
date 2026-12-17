@@ -21,9 +21,10 @@ readable *only* by measuring a bar (brief 46, 60).
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
-from app.reporting.metric_types import MetricResult, Segment
+from app.reporting.metric_types import Matrix, MetricResult, Segment
 
 #: Trend viewBox. Fixed units, scaled by CSS: the SVG is drawn once in abstract
 #: coordinates and stretches to whatever column it lands in.
@@ -224,4 +225,538 @@ def describe_matrix(result: MetricResult) -> str:
         f"{len(matrix.rows)} rida ({matrix.row_header.lower()}) × "
         f"{matrix.column_count} {matrix.column_noun}, kokku {matrix.grand_total}. "
         "Täpsed arvud on tabelis; ükski väärtus ei ole edastatud ainult värviga."
+    )
+
+
+# ---------------------------------------------------------------------------
+# Switchable views (KO 17.12.2026: «Tabel», «Tulbad», «Sektor», «Joon»,
+# «Virnas», «Kõrvuti»)
+#
+# Every block on the Statistika tabs opens as its table; the buttons in its
+# corner only show one of the other drawings, which are all rendered here on
+# the server from the result the page already holds. No view runs a query of
+# its own, and every view is offered only when it would draw something that
+# means something: no line through one year, no pie with one slice, no grouped
+# bars too thin to see.
+# ---------------------------------------------------------------------------
+
+#: Categorical colours: `--chart-series-0..7`, then the same eight lighter
+#: (static/css/app.css, `.statview__s--N`). A ninth series reuses no colour
+#: until the sixteenth.
+PALETTE_SIZE = 16
+
+#: More slices than this is a pie nobody can read; the table and the bars stay.
+SECTOR_MAX_SLICES = 12
+
+#: Grouped bars: more than this many bars in 720 units are slivers.
+GROUPED_MAX_BARS = 96
+
+#: Matrix rows drawn as stacked bars. The table is always there for more.
+STACKED_ROW_HEIGHT = 28
+STACKED_BAR_HEIGHT = 18
+STACKED_LABEL_WIDTH = 150
+STACKED_TOTAL_WIDTH = 48
+
+#: SVG labels cannot be measured on the server, so a long one is shortened
+#: and the whole label kept in its `<title>`.
+SVG_LABEL_CHARS = 22
+
+DONUT_SIZE = 200
+DONUT_OUTER = 92.0
+DONUT_INNER = 56.0
+
+TABLE = "tabel"
+BARS = "tulbad"
+SECTOR = "sektor"
+LINE = "joon"
+STACKED = "virnas"
+GROUPED = "korvuti"
+
+VIEW_LABELS: dict[str, str] = {
+    TABLE: "Tabel",
+    BARS: "Tulbad",
+    SECTOR: "Sektor",
+    LINE: "Joon",
+    STACKED: "Virnas",
+    GROUPED: "Kõrvuti",
+}
+
+
+def _n(value: float) -> str:
+    """An SVG number with a decimal point, whatever the reader's locale.
+
+    Same trap as ``Bar.width_css``: Django would print `12,5`, which no SVG
+    attribute accepts.
+    """
+    return f"{value:.1f}"
+
+
+def _short(label: str) -> str:
+    if len(label) <= SVG_LABEL_CHARS:
+        return label
+    return label[: SVG_LABEL_CHARS - 1].rstrip() + "…"
+
+
+def series_class(index: int) -> str:
+    return f"statview__s--{index % PALETTE_SIZE}"
+
+
+@dataclass(frozen=True)
+class View:
+    """One button of a block's switch."""
+
+    key: str
+    label: str
+
+
+def _views(*keys: str) -> tuple[View, ...]:
+    """The views on offer, or none at all when the table is the only one.
+
+    A switch with one button is a control that does nothing.
+    """
+    if len(keys) < 2:
+        return ()
+    return tuple(View(key=key, label=VIEW_LABELS[key]) for key in keys)
+
+
+@dataclass(frozen=True)
+class LegendEntry:
+    series: str
+    label: str
+
+
+@dataclass(frozen=True)
+class Slice:
+    path: str
+    series: str
+    label: str
+    value: int
+    share_text: str
+    url: str
+
+
+@dataclass(frozen=True)
+class Donut:
+    """A ring of one breakdown's shares, its total in the middle."""
+
+    slices: tuple[Slice, ...]
+    total: int
+    size: int = DONUT_SIZE
+
+    @property
+    def centre(self) -> str:
+        return _n(self.size / 2)
+
+
+def _arc_point(angle: float, radius: float, centre: float) -> tuple[float, float]:
+    return centre + radius * math.cos(angle), centre + radius * math.sin(angle)
+
+
+def _ring_path(start: float, end: float, centre: float) -> str:
+    """One ring segment from ``start`` to ``end`` radians, clockwise.
+
+    A whole ring is two halves: an arc that starts and ends at the same point
+    draws nothing at all.
+    """
+
+    if end - start >= 2 * math.pi - 1e-9:
+        middle = start + math.pi
+        return _ring_path(start, middle, centre) + " " + _ring_path(middle, end, centre)
+    large = 1 if end - start > math.pi else 0
+    x1, y1 = _arc_point(start, DONUT_OUTER, centre)
+    x2, y2 = _arc_point(end, DONUT_OUTER, centre)
+    x3, y3 = _arc_point(end, DONUT_INNER, centre)
+    x4, y4 = _arc_point(start, DONUT_INNER, centre)
+    return (
+        f"M{_n(x1)},{_n(y1)} A{_n(DONUT_OUTER)},{_n(DONUT_OUTER)} 0 {large} 1 {_n(x2)},{_n(y2)} "
+        f"L{_n(x3)},{_n(y3)} A{_n(DONUT_INNER)},{_n(DONUT_INNER)} 0 {large} 0 {_n(x4)},{_n(y4)} Z"
+    )
+
+
+def donut(result: MetricResult) -> Donut | None:
+    """The breakdown as a ring, or ``None`` when a ring would mislead.
+
+    Only the groups with something in them are drawn, the unknown bucket in
+    its own neutral colour; between two and ``SECTOR_MAX_SLICES`` of them, and
+    only when the groups do not overlap, or there is no «Sektor» button at all.
+    """
+
+    segments = [segment for segment in result.segments if segment.value > 0]
+    if not 2 <= len(segments) <= SECTOR_MAX_SLICES:
+        return None
+    total = sum(segment.value for segment in segments)
+    if result.population_count and total > result.population_count:
+        # Overlapping groups (a Teema in two valdkonnad): the slices add up to
+        # more than the records, so a ring and its «kokku» would contradict
+        # the card. No «Sektor» for such a breakdown.
+        return None
+    centre = DONUT_SIZE / 2
+    angle = -math.pi / 2
+    slices = []
+    colour = 0
+    for segment in segments:
+        end = angle + 2 * math.pi * segment.value / total
+        if segment.is_unknown:
+            series = "statview__s--unknown"
+        else:
+            series = series_class(colour)
+            colour += 1
+        slices.append(
+            Slice(
+                path=_ring_path(angle, end, centre),
+                series=series,
+                label=segment.label,
+                value=segment.value,
+                share_text=f"{100.0 * segment.value / total:.0f}%",
+                url=segment.url,
+            )
+        )
+        angle = end
+    return Donut(slices=tuple(slices), total=total)
+
+
+@dataclass(frozen=True)
+class Column:
+    """One vertical bar, its label under the axis."""
+
+    x: str
+    y: str
+    width: str
+    height: str
+    centre: str
+    value_y: str
+    label: str
+    value: int
+    url: str
+    show_label: bool
+    series: str = "statview__s--0"
+
+
+@dataclass(frozen=True)
+class Columns:
+    """Vertical bars over the same frame as ``Trend``."""
+
+    columns: tuple[Column, ...]
+    maximum: int
+    show_values: bool
+    width: int = TREND_WIDTH
+    height: int = TREND_HEIGHT
+
+    @property
+    def baseline_css(self) -> str:
+        return _n(TREND_HEIGHT - TREND_PAD_BOTTOM)
+
+
+def _label_step(count: int) -> int:
+    """Every label, or every n-th when they would collide (as ``Trend.axis_labels``)."""
+    return 1 if count <= 16 else (count // 12) + 1
+
+
+def columns(result: MetricResult) -> Columns:
+    """A period breakdown as vertical bars, zero at the baseline."""
+    segments = result.segments
+    if not segments:
+        return Columns(columns=(), maximum=0, show_values=False)
+    maximum = max(segment.value for segment in segments) or 1
+    span = TREND_WIDTH - TREND_PAD_LEFT - TREND_PAD_RIGHT
+    plot_height = TREND_HEIGHT - TREND_PAD_TOP - TREND_PAD_BOTTOM - 14
+    baseline = TREND_HEIGHT - TREND_PAD_BOTTOM
+    slot = span / len(segments)
+    step = _label_step(len(segments))
+    items = []
+    for index, segment in enumerate(segments):
+        height = plot_height * segment.value / maximum
+        x = TREND_PAD_LEFT + slot * index + slot * 0.2
+        items.append(
+            Column(
+                x=_n(x),
+                y=_n(baseline - height),
+                width=_n(slot * 0.6),
+                height=_n(height),
+                centre=_n(x + slot * 0.3),
+                value_y=_n(baseline - height - 4),
+                label=segment.label,
+                value=segment.value,
+                url=segment.url,
+                show_label=index % step == 0,
+            )
+        )
+    return Columns(columns=tuple(items), maximum=maximum, show_values=len(segments) <= 16)
+
+
+def composition_views(result: MetricResult, bar_rows: list[Bar]) -> tuple[View, ...]:
+    """Tabel, Tulbad and, for a breakdown a ring can show, Sektor."""
+    if len(bar_rows) < 2 or not any(bar.value for bar in bar_rows):
+        return ()
+    keys = [TABLE, BARS]
+    if donut(result) is not None:
+        keys.append(SECTOR)
+    return _views(*keys)
+
+
+def trend_views(drawn: Trend) -> tuple[View, ...]:
+    """Tabel, Joon and Tulbad — for a trend with two measurements or more."""
+    if not drawn.is_drawable:
+        return ()
+    return _views(TABLE, LINE, BARS)
+
+
+# -- the two-way matrix ------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class StackPart:
+    x: str
+    width: str
+    series: str
+    column: str
+    value: int
+    url: str
+
+
+@dataclass(frozen=True)
+class StackRow:
+    label: str
+    short_label: str
+    y: str
+    text_y: str
+    parts: tuple[StackPart, ...]
+    total: int
+    total_x: str
+
+
+@dataclass(frozen=True)
+class Stacked:
+    """One horizontal bar per matrix row, a segment per column, its total after it."""
+
+    rows: tuple[StackRow, ...]
+    height: int
+    bar_height: int = STACKED_BAR_HEIGHT
+    width: int = TREND_WIDTH
+
+
+@dataclass(frozen=True)
+class GroupBar:
+    x: str
+    y: str
+    width: str
+    height: str
+    series: str
+    column: str
+    value: int
+    url: str
+
+
+@dataclass(frozen=True)
+class BarGroup:
+    label: str
+    short_label: str
+    centre: str
+    bars: tuple[GroupBar, ...]
+    show_label: bool
+
+
+@dataclass(frozen=True)
+class Grouped:
+    """Each matrix row as a group of vertical bars, one per column."""
+
+    groups: tuple[BarGroup, ...]
+    maximum: int
+    width: int = TREND_WIDTH
+    height: int = TREND_HEIGHT
+
+    @property
+    def baseline_css(self) -> str:
+        return _n(TREND_HEIGHT - TREND_PAD_BOTTOM)
+
+
+@dataclass(frozen=True)
+class SeriesLine:
+    """One matrix column across the rows. A gap where a cell was not measured."""
+
+    series: str
+    column: str
+    polylines: tuple[str, ...]
+    points: tuple[Point, ...]
+
+
+@dataclass(frozen=True)
+class MatrixLines:
+    lines: tuple[SeriesLine, ...]
+    axis_labels: tuple[Point, ...]
+    maximum: int
+    width: int = TREND_WIDTH
+    height: int = TREND_HEIGHT
+
+    @property
+    def baseline_css(self) -> str:
+        return _n(TREND_HEIGHT - TREND_PAD_BOTTOM)
+
+
+@dataclass(frozen=True)
+class MatrixCharts:
+    """Everything a matrix block can show besides its table."""
+
+    views: tuple[View, ...]
+    legend: tuple[LegendEntry, ...]
+    stacked: Stacked | None
+    grouped: Grouped | None
+    lines: MatrixLines | None
+
+
+def _cell_values(matrix: Matrix) -> list[list[int | None]]:
+    return [[None if cell.missing else cell.value for cell in row.cells] for row in matrix.rows]
+
+
+def stacked(matrix: Matrix) -> Stacked:
+    values = _cell_values(matrix)
+    largest = max((row.total for row in matrix.rows), default=0) or 1
+    track = TREND_WIDTH - STACKED_LABEL_WIDTH - STACKED_TOTAL_WIDTH
+    rows = []
+    for index, row in enumerate(matrix.rows):
+        top = index * STACKED_ROW_HEIGHT + (STACKED_ROW_HEIGHT - STACKED_BAR_HEIGHT) / 2
+        x = float(STACKED_LABEL_WIDTH)
+        parts = []
+        for column_index, value in enumerate(values[index]):
+            if not value:
+                continue
+            width = track * value / largest
+            parts.append(
+                StackPart(
+                    x=_n(x),
+                    width=_n(width),
+                    series=series_class(column_index),
+                    column=matrix.columns[column_index],
+                    value=value,
+                    url=row.cells[column_index].url,
+                )
+            )
+            x += width
+        rows.append(
+            StackRow(
+                label=row.label,
+                short_label=_short(row.label),
+                y=_n(top),
+                text_y=_n(top + STACKED_BAR_HEIGHT - 5),
+                parts=tuple(parts),
+                total=row.total,
+                total_x=_n(x + 6),
+            )
+        )
+    return Stacked(rows=tuple(rows), height=max(len(rows), 1) * STACKED_ROW_HEIGHT)
+
+
+def grouped(matrix: Matrix) -> Grouped:
+    values = _cell_values(matrix)
+    maximum = max((value or 0 for row in values for value in row), default=0) or 1
+    span = TREND_WIDTH - TREND_PAD_LEFT - TREND_PAD_RIGHT
+    plot_height = TREND_HEIGHT - TREND_PAD_TOP - TREND_PAD_BOTTOM
+    baseline = TREND_HEIGHT - TREND_PAD_BOTTOM
+    slot = span / max(len(matrix.rows), 1)
+    bar_width = slot * 0.8 / max(len(matrix.columns), 1)
+    step = _label_step(len(matrix.rows))
+    groups = []
+    for index, row in enumerate(matrix.rows):
+        left = TREND_PAD_LEFT + slot * index + slot * 0.1
+        bars_ = []
+        for column_index, value in enumerate(values[index]):
+            height = plot_height * (value or 0) / maximum
+            bars_.append(
+                GroupBar(
+                    x=_n(left + column_index * bar_width),
+                    y=_n(baseline - height),
+                    width=_n(max(bar_width - 1, 1)),
+                    height=_n(height),
+                    series=series_class(column_index),
+                    column=matrix.columns[column_index],
+                    value=value or 0,
+                    url=row.cells[column_index].url,
+                )
+            )
+        groups.append(
+            BarGroup(
+                label=row.label,
+                short_label=_short(row.label),
+                centre=_n(TREND_PAD_LEFT + slot * index + slot / 2),
+                bars=tuple(bars_),
+                show_label=index % step == 0,
+            )
+        )
+    return Grouped(groups=tuple(groups), maximum=maximum)
+
+
+def matrix_lines(matrix: Matrix) -> MatrixLines:
+    values = _cell_values(matrix)
+    maximum = max((value or 0 for row in values for value in row), default=0) or 1
+    span = TREND_WIDTH - TREND_PAD_LEFT - TREND_PAD_RIGHT
+    plot_height = TREND_HEIGHT - TREND_PAD_TOP - TREND_PAD_BOTTOM
+    divisor = max(len(matrix.rows) - 1, 1)
+
+    def x_of(index: int) -> float:
+        return TREND_PAD_LEFT + span * index / divisor
+
+    lines = []
+    for column_index, column in enumerate(matrix.columns):
+        runs: list[list[Point]] = [[]]
+        points = []
+        for index, row in enumerate(matrix.rows):
+            value = values[index][column_index]
+            if value is None:
+                runs.append([])
+                continue
+            point = Point(
+                x=x_of(index),
+                y=TREND_PAD_TOP + plot_height * (1 - value / maximum),
+                label=f"{row.label} · {column}",
+                value=value,
+                url=row.cells[column_index].url,
+            )
+            runs[-1].append(point)
+            points.append(point)
+        polylines = tuple(
+            " ".join(f"{p.x:.1f},{p.y:.1f}" for p in run) for run in runs if len(run) >= 2
+        )
+        lines.append(
+            SeriesLine(
+                series=series_class(column_index),
+                column=column,
+                polylines=polylines,
+                points=tuple(points),
+            )
+        )
+    step = _label_step(len(matrix.rows))
+    axis = tuple(
+        Point(x=x_of(index), y=0.0, label=row.label, value=0, url="")
+        for index, row in enumerate(matrix.rows)
+        if index % step == 0
+    )
+    return MatrixLines(lines=tuple(lines), axis_labels=axis, maximum=maximum)
+
+
+def matrix_charts(matrix: Matrix) -> MatrixCharts:
+    """Virnas, Kõrvuti and Joon for a matrix, each only where it can be read.
+
+    Two columns at least, or there is nothing to stack or set side by side;
+    two rows at least for a line; and no more grouped bars than fit.
+    """
+    empty = MatrixCharts(views=(), legend=(), stacked=None, grouped=None, lines=None)
+    if matrix is None or matrix.is_empty or len(matrix.columns) < 2 or not matrix.grand_total:
+        return empty
+    keys = [TABLE, STACKED]
+    bars_needed = len(matrix.rows) * len(matrix.columns)
+    offer_grouped = bars_needed <= GROUPED_MAX_BARS
+    offer_lines = len(matrix.rows) >= 2
+    if offer_grouped:
+        keys.append(GROUPED)
+    if offer_lines:
+        keys.append(LINE)
+    return MatrixCharts(
+        views=_views(*keys),
+        legend=tuple(
+            LegendEntry(series=series_class(index), label=column)
+            for index, column in enumerate(matrix.columns)
+        ),
+        stacked=stacked(matrix),
+        grouped=grouped(matrix) if offer_grouped else None,
+        lines=matrix_lines(matrix) if offer_lines else None,
     )

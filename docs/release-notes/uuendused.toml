@@ -14,11 +14,13 @@
 # KO 17.12 («we have to make search better»): otsingu PR 4, kirjutamise abid (miinussõnad, eelnõu tähis, teema väljavõte, soovitused).
 # KO 17.12 («we have to make search better»): otsingu PR 5, «Küsi andmetelt» rida küsimuse kujul otsingule.
 # KO 17.12 («every Thursday night and maybe Tuesday night … 90% sure … can be done automatically»): valitsuse päevakord teemadele ise.
+# KO 17.12 («switch up the graphic … masonry … download button … CSV»): Statistika plokkide vaated, tihedam paigutus, ploki CSV.
 # Kuupäev = paigalduse päev; paranda, kui paigaldus jääb hilisemaks. Kui sama päeva kirje on juba olemas, lisa rida sinna.
 [[day]]
 date = 2026-12-17
 basis = "deployment"
 changes = [
+  "Statistika: iga plokki saab vaadata tabeli, tulpade, sektori või joonena (vastutaja kaupa tabeleid ka virnas või kõrvuti tulpadena) ning alla laadida CSV-failina; vaikimisi on tabel ja valik jääb meelde. Plokid on paigutatud tihedamalt.",
   "AI abiline «Mis eelnõus muutus» võrdleb nüüd ka ministeeriumide dokumendiregistrites olevaid eelnõu versioone (näiteks kooskõlastusringile ja Vabariigi Valitsusele saadetud tekst). Tulemus on teema «AI» vahekaardil.",
   "«Mis eelnõus muutus»: väga paljude või väga pikkade muudatustega eelnõu võrreldakse osade kaupa, nii et ka selle muudatused jõuavad teema «AI» vahekaardile.",
   "«Mis eelnõus muutus»: pika sätte selgitus näitab ka selle punktide kaupa antud selgitusi.",

@@ -35,7 +35,7 @@ modern taxonomy is a separate reviewed decision and lives on the Teemad tab
 
   <section aria-labelledby="ajalugu-jaotus-heading">
     <h2 class="sectionlabel" id="ajalugu-jaotus-heading">Jaotused</h2>
-    <div class="chartgrid">
+    <div class="chartgrid statmasonry">
       {% for item in compositions %}
         {% include "reporting/_composition.html" with item=item %}
       {% endfor %}
@@ -48,7 +48,7 @@ modern taxonomy is a separate reviewed decision and lives on the Teemad tab
       OneNote'i lehe enda ajatempel. See ei ole teema aruandlusaasta ja neid kahte
       ei liideta.
     </p>
-    <div class="chartgrid">
+    <div class="chartgrid statmasonry">
       {% for item in trends %}
         {% include "reporting/_trend.html" with item=item %}
       {% endfor %}
@@ -61,7 +61,7 @@ modern taxonomy is a separate reviewed decision and lives on the Teemad tab
       Mediaan ja protsentiilid, mitte aritmeetiline keskmine: enamikul lehtedel on
       käputäis faile ja ühel neist sadu.
     </p>
-    <div class="chartgrid">
+    <div class="chartgrid statmasonry">
       {% for result in distributions %}
         <section class="chart" aria-labelledby="dist-{{ result.key }}-heading">
           <div class="chart__head">
