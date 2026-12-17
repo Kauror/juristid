@@ -23,7 +23,7 @@ from app.core.management.commands.seed_e2e_data import (
     OVERDUE_TITLE,
     RESTRICTED_TITLE,
 )
-from e2e.conftest import ADMIN, MARTIN, READER, SANDRA, go_to, open_disclosure, sign_in, sign_out
+from e2e.conftest import ADMIN, MARTIN, READER, SANDRA, go_to, sign_in, sign_out
 
 pytestmark = pytest.mark.e2e
 
@@ -104,7 +104,10 @@ def test_a_chart_segment_opens_the_records_behind_it(page, base_url, screenshots
     sign_in(page, base_url, MARTIN)
     open_statistics(page, base_url, "teemad/")
 
-    bar = page.locator("a.barchart__row").first
+    # Blocks open as tables (KO 17.12.2026); the bars are one button away.
+    block = page.locator("section.statview").filter(has=page.locator("a.barchart__row")).first
+    block.get_by_role("button", name="Tulbad").click()
+    bar = block.locator("a.barchart__row").first
     expected = bar.locator(".barchart__value").inner_text().strip()
     bar.click()
     page.wait_for_load_state("networkidle")
@@ -308,6 +311,7 @@ def test_a_bar_is_as_long_as_its_number(page, base_url):
     open_statistics(page, base_url, "ajalooline/")
 
     chart = page.locator("section.chart").filter(has_text="Materjalide ülekandmise seis").first
+    chart.get_by_role("button", name="Tulbad").click()
     rows = chart.locator(".barchart__row")
     widths = []
     for index in range(rows.count()):
@@ -330,13 +334,12 @@ def test_a_chart_can_be_read_as_a_table(page, base_url):
 
     # A *composition* chart: the trend's fallback table is period and count,
     # with no share column, and it is the first one on the page.
-    chart = page.locator("section.chart").filter(has_text="Teemad kirje liigi järgi").first
-    open_disclosure(chart.locator("details.chart__fallback").first)
+    # Every block opens as its table since KO 17.12.2026.
+    chart = page.locator("section.chart").filter(has_text="Teemad hetkeseisu järgi").first
 
     table = chart.locator("table.data-table")
     expect(table).to_be_visible()
     expect(table.locator("th", has_text="Osakaal")).to_be_visible()
-    expect(table.locator("th", has_text="Täielik")).to_be_visible()
 
 
 def test_the_charts_carry_a_name_and_a_description_for_a_screen_reader(page, base_url):
@@ -349,7 +352,10 @@ def test_the_charts_carry_a_name_and_a_description_for_a_screen_reader(page, bas
     sign_in(page, base_url, MARTIN)
     open_statistics(page, base_url, "teemad/")
 
-    trend = page.locator("svg.trend").first
+    page.locator("section.statview").filter(has=page.locator("svg.trend")).first.get_by_role(
+        "button", name="Joon"
+    ).click()
+    trend = page.locator("svg.trend:visible").first
     # A11Y-12 (r103 PK-05, #766): the trend holds focusable point links, and the
     # children of `role="img"` are presentational, so the SVG is a named and
     # described `group`. The name and the description must still resolve to text.
@@ -373,7 +379,12 @@ def test_the_workspace_is_operable_from_the_keyboard(page, base_url):
     sign_in(page, base_url, MARTIN)
     open_statistics(page, base_url, "teemad/")
 
-    first_bar = page.locator("a.barchart__row").first
+    block = page.locator("section.statview").filter(has=page.locator("a.barchart__row")).first
+    switch = block.get_by_role("button", name="Tulbad")
+    switch.focus()
+    switch.press("Enter")
+    expect(switch).to_have_attribute("aria-pressed", "true")
+    first_bar = block.locator("a.barchart__row").first
     first_bar.focus()
     expect(first_bar).to_be_focused()
     first_bar.press("Enter")
@@ -460,7 +471,6 @@ def test_the_two_long_trends_start_in_different_years(page, base_url):
 
     archive = page.locator("section.chart").filter(has_text="Arvamuste arhiiv aastate kaupa")
     expect(archive).to_be_visible()
-    open_disclosure(archive.locator("details.chart__fallback").first)
     years = archive.locator("table.data-table tbody th").all_inner_texts()
     assert years, "the archive trend drew no years"
     assert all(int(year.strip()) >= 2020 for year in years)
@@ -490,7 +500,7 @@ def test_the_responsibility_matrix_is_a_real_table_that_scrolls(page, base_url, 
     sign_in(page, base_url, MARTIN)
     open_statistics(page, base_url, "teemad/")
 
-    section = page.locator("section.chart").filter(has_text="Teemad aastate ja vastutuse kaupa")
+    section = page.locator("section.chart").filter(has_text="Teemad aastate ja vastutaja kaupa")
     expect(section).to_be_visible()
     table = section.locator("table.matrix")
     expect(table).to_be_visible()

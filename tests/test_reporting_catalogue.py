@@ -67,6 +67,12 @@ def test_every_published_metric_appears_on_some_tab() -> None:
         # no account for. Kept in the catalogue: it is the version with a
         # working drill-through, and `test_reporting_drillthrough` verifies it.
         "MATTERS_BY_OWNER",
+        # Off the Teemad tab (KO 17.12.2026, "no actual value"); kept for the
+        # definitions page, the exports and the MCP tools.
+        "ONENOTE_ONLY_MATTERS",
+        "MATTERS_BY_RECORD_MODE",
+        "MATTERS_BY_ORIGIN",
+        "HISTORICAL_SOURCE_COVERAGE_CLASSES",
         # Counterparts to cards that are shown; both reachable from the
         # definitions page, and both computed for the exports.
         "MATTERS_WITHOUT_HISTORICAL_SOURCE",

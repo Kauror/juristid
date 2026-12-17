@@ -14,9 +14,15 @@ add up differently (brief 54).
 
 The table sits inside `.tablewrap`, which scrolls horizontally on its own. A wide
 matrix must never push the page sideways.
+
+The table is what the block opens with (KO 17.12.2026). Its switch offers the
+same cells as «Virnas» (a stacked bar per row, its total after it), «Kõrvuti»
+(a group of bars per row) and «Joon» (a line per column), each only where it
+can be read (`charts.matrix_charts`); each drawing carries a legend, so no
+series is known by its colour alone.
 {% endcomment %}
 
-<section class="chart chart--wide" aria-labelledby="matrix-{{ item.result.key }}-heading">
+<section class="chart chart--wide statview" data-statview="{{ item.result.key }}" aria-labelledby="matrix-{{ item.result.key }}-heading">
   <div class="chart__head">
     <div class="statinfo__row">
       <h3 class="chart__title" id="matrix-{{ item.result.key }}-heading">
@@ -24,14 +30,18 @@ matrix must never push the page sideways.
       </h3>
       {% include "reporting/_info.html" with result=item.result definition=item.result.definition %}
     </div>
-    <span class="muted">
-      {% if item.result.definition.respects_period %}{{ reporting.period.label }}{% else %}Kogu korpus{% endif %}
-    </span>
+    <div class="statview__tools">
+      <span class="muted">
+        {% if item.result.definition.respects_period %}{{ reporting.period.label }}{% endif %}
+      </span>
+      {% include "reporting/_block_tools.html" with key=item.result.key views=item.charts.views %}
+    </div>
   </div>
 
-  <p class="chart__summary">{{ item.summary }}</p>
+  <p class="visually-hidden">{{ item.summary }}</p>{# KO 17.12.2026: not on screen; still the chart's text alternative #}
 
   {% if item.matrix and not item.matrix.is_empty %}
+    <div class="statview__pane" data-statview-pane="tabel">
     <div class="tablewrap">
       <table class="data-table matrix">
         <caption class="visually-hidden">
@@ -77,6 +87,83 @@ matrix must never push the page sideways.
         </tfoot>
       </table>
     </div>
+    </div>
+
+    {% if item.charts.stacked %}
+    <div class="statview__pane" data-statview-pane="virnas" hidden>
+      <svg class="statview__svg"
+           viewBox="0 0 {{ item.charts.stacked.width }} {{ item.charts.stacked.height }}"
+           role="group" aria-labelledby="matrix-{{ item.result.key }}-heading">
+        {% for row in item.charts.stacked.rows %}
+          <text class="trend__tick" x="0" y="{{ row.text_y }}"><title>{{ row.label }}</title>{{ row.short_label }}</text>
+          {% for part in row.parts %}
+            {% if part.url %}<a href="{{ part.url }}">{% endif %}<rect class="statview__fill {{ part.series }}" x="{{ part.x }}" y="{{ row.y }}" width="{{ part.width }}" height="{{ item.charts.stacked.bar_height }}"><title>{{ row.label }} · {{ part.column }}: {{ part.value }}</title></rect>{% if part.url %}</a>{% endif %}
+          {% endfor %}
+          <text class="statview__value" x="{{ row.total_x }}" y="{{ row.text_y }}" aria-hidden="true">{{ row.total }}</text>
+        {% endfor %}
+      </svg>
+      <ul class="statview__legend">
+        {% for entry in item.charts.legend %}
+          <li class="statview__legend-item"><span class="statview__swatch {{ entry.series }}" aria-hidden="true"></span>{{ entry.label }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    {% if item.charts.grouped %}
+    <div class="statview__pane" data-statview-pane="korvuti" hidden>
+      <svg class="trend statview__svg"
+           viewBox="0 0 {{ item.charts.grouped.width }} {{ item.charts.grouped.height }}"
+           role="group" aria-labelledby="matrix-{{ item.result.key }}-heading">
+        <line class="trend__axis" aria-hidden="true"
+              x1="44" y1="{{ item.charts.grouped.baseline_css }}"
+              x2="{{ item.charts.grouped.width }}" y2="{{ item.charts.grouped.baseline_css }}"></line>
+        <text class="trend__tick" x="4" y="20" aria-hidden="true">{{ item.charts.grouped.maximum }}</text>
+        <text class="trend__tick" x="4" y="{{ item.charts.grouped.baseline_css }}" aria-hidden="true">0</text>
+        {% for group in item.charts.grouped.groups %}
+          {% for bar in group.bars %}
+            {% if bar.url %}<a href="{{ bar.url }}">{% endif %}<rect class="statview__fill {{ bar.series }}" x="{{ bar.x }}" y="{{ bar.y }}" width="{{ bar.width }}" height="{{ bar.height }}"><title>{{ group.label }} · {{ bar.column }}: {{ bar.value }}</title></rect>{% if bar.url %}</a>{% endif %}
+          {% endfor %}
+          {% if group.show_label %}<text class="trend__tick" x="{{ group.centre }}" y="{{ item.charts.grouped.height }}" text-anchor="middle"><title>{{ group.label }}</title>{{ group.short_label }}</text>{% endif %}
+        {% endfor %}
+      </svg>
+      <ul class="statview__legend">
+        {% for entry in item.charts.legend %}
+          <li class="statview__legend-item"><span class="statview__swatch {{ entry.series }}" aria-hidden="true"></span>{{ entry.label }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    {% if item.charts.lines %}
+    <div class="statview__pane" data-statview-pane="joon" hidden>
+      <svg class="trend statview__svg"
+           viewBox="0 0 {{ item.charts.lines.width }} {{ item.charts.lines.height }}"
+           role="group" aria-labelledby="matrix-{{ item.result.key }}-heading">
+        <line class="trend__axis" aria-hidden="true"
+              x1="44" y1="{{ item.charts.lines.baseline_css }}"
+              x2="{{ item.charts.lines.width }}" y2="{{ item.charts.lines.baseline_css }}"></line>
+        <text class="trend__tick" x="4" y="20" aria-hidden="true">{{ item.charts.lines.maximum }}</text>
+        <text class="trend__tick" x="4" y="{{ item.charts.lines.baseline_css }}" aria-hidden="true">0</text>
+        {% for line in item.charts.lines.lines %}
+          {% for points in line.polylines %}
+            <polyline class="statview__line {{ line.series }}" points="{{ points }}" aria-hidden="true"></polyline>
+          {% endfor %}
+          {% for point in line.points %}
+            <circle class="statview__fill {{ line.series }}" cx="{{ point.cx }}" cy="{{ point.cy }}" r="3.5"><title>{{ point.label }}: {{ point.value }}</title></circle>
+          {% endfor %}
+        {% endfor %}
+        {% for point in item.charts.lines.axis_labels %}
+          <text class="trend__tick" x="{{ point.cx }}" y="{{ item.charts.lines.height }}" text-anchor="middle" aria-hidden="true">{{ point.label }}</text>
+        {% endfor %}
+      </svg>
+      <ul class="statview__legend">
+        {% for entry in item.charts.legend %}
+          <li class="statview__legend-item"><span class="statview__swatch {{ entry.series }}" aria-hidden="true"></span>{{ entry.label }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
 
     {% for subset in item.matrix.subsets %}
       <p class="metric__note">{% if subset.url %}<a href="{{ subset.url }}">{{ subset.label }}</a>{% else %}{{ subset.label }}{% endif %}</p>

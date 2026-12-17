@@ -11,12 +11,17 @@
 # KO 17.12 (UI-parandused, «fix the ui issues i gave»): «Arvamuse tähtajad» faili olemasolu järgi, «Valitsuse selgitus» täislaiuses.
 # KO 17.12 («Vaata üle … the lawyer who's responsible will get a notification»; nimi «Saada vastutajale», KO 08:59Z): nupp teemade valikuribal.
 # KO 17.12 («we have to make search better»): otsingu PR 1, pealkirja sõna enne teksti, «vaste» rida ära.
+# KO 17.12 («we have to make search better»): otsingu PR 4, kirjutamise abid (miinussõnad, eelnõu tähis, teema väljavõte, soovitused).
+# KO 17.12 («we have to make search better»): otsingu PR 5, «Küsi andmetelt» rida küsimuse kujul otsingule.
+# KO 17.12 («Automaks … Mootorsõidukimaks … aliases»): «Tuntud ka kui» teemal, otsing leiab ka nende järgi.
 # KO 17.12 («every Thursday night and maybe Tuesday night … 90% sure … can be done automatically»): valitsuse päevakord teemadele ise.
+# KO 17.12 («switch up the graphic … masonry … download button … CSV»): Statistika plokkide vaated, tihedam paigutus, ploki CSV.
 # Kuupäev = paigalduse päev; paranda, kui paigaldus jääb hilisemaks. Kui sama päeva kirje on juba olemas, lisa rida sinna.
 [[day]]
 date = 2026-12-17
 basis = "deployment"
 changes = [
+  "Statistika: iga plokki saab vaadata tabeli, tulpade, sektori või joonena (vastutaja kaupa tabeleid ka virnas või kõrvuti tulpadena) ning alla laadida CSV-failina; vaikimisi on tabel ja valik jääb meelde. Plokid on paigutatud tihedamalt.",
   "AI abiline «Mis eelnõus muutus» võrdleb nüüd ka ministeeriumide dokumendiregistrites olevaid eelnõu versioone (näiteks kooskõlastusringile ja Vabariigi Valitsusele saadetud tekst). Tulemus on teema «AI» vahekaardil.",
   "«Mis eelnõus muutus»: väga paljude või väga pikkade muudatustega eelnõu võrreldakse osade kaupa, nii et ka selle muudatused jõuavad teema «AI» vahekaardile.",
   "«Mis eelnõus muutus»: pika sätte selgitus näitab ka selle punktide kaupa antud selgitusi.",
@@ -30,7 +35,11 @@ changes = [
   "Otsing: avatud ja suletud teemade arv on nuppudel «Avatud» ja «Suletud». Lisaks saab vasteid valida vastutaja ja muutmise aja järgi («Muudetud»: 30 päeva, see aasta või vahemik) ning järjestada («Järjesta»). Vaikimisi on avatud teemad eespool ja esile tõstetud, nende järel on «Suletud». Vahekaart «Teemad» on tabel veergudega Pealkiri, Vastutaja, Etapp ja Muudetud, ja veeru nime vajutades saab selle järgi järjestada.",
   "Otsing: vasted on rühmitatud teema alla. Iga teema all on kolm parimat vastet ja link «Näita kõiki N vastet selles teemas». Avatud teemad on eespool ja esile tõstetud. «Rühmita: Ei» näitab vasted ühe loendina nagu varem. Vahekaart «Teemad» jääb tabeliks.",
   "Otsing: teemade sinine taust on kadunud. Teema kõrval on nüüd tema olek nagu teema lehel (avatud teemal roheline «Aktiivne»). Teema vasted on peidus, kuni teema rea lahti teed.",
+  "Otsing: miinusega sõna («-maks») jätab välja selle sõna kõik käänded ja teemad, mille pealkirjas see on; jutumärkides («-\"maks\"») jätab välja ainult selle sõna. Ainult eelnõu tähis («1124 SE»), mis on ühes teemas, avab kohe selle teema. Päise otsingu soovitustes on avatud teemad enne suletuid.",
+  "Otsing: kui otsing on küsimus (lõpeb «?» või algab sõnaga nagu «mitu», «kes», «kui palju»), on vastete kohal link «Küsi andmetelt: …», mis avab Statistika → Küsi selle küsimusega. Linki näevad need, kellel on «Küsi» kasutada.",
+  "Teemal on väli «Tuntud ka kui» (rahvapärased nimed, nt «automaks»); otsing leiab teema ka nende järgi. Välja saab muuta «Muuda teemat» kaudu.",
   "Statistika → Küsi: küsimusele ühe valdkonna arvamuste kohta («välistööjõud arvamused 2026») vastatakse selle valdkonna arvudega ja arvamuste endi loeteluga (kuupäev, teema, adressaat, saatja, jurist) ning kuude kaupa.",
+  "Statistika → Teemad: eemaldatud on näitaja «OneNote'i-põhiseid teemasid», jaotused «Teemad kirje liigi järgi», «Teemad päritolu järgi» ja «Ajaloolise allika katvus» ning plokkide selgitavad read («14 rühma, kokku …» jms) ning näitajate arvu alt rida («Aruandlusaasta · Kõik aastad», «Hetkeseis · kogu korpus» jms). Väljendit «kogu korpus» rakenduses enam ei ole. Kogu Statistikas jäetakse välja plokid, mida valitud perioodi kohta näidata ei saa (näiteks ühe aasta trend või tühi tabel).",
 ]
 
 # UI-puhastus (16.12.2026, KO «make me a plan of how we're going to solve those» + mustandid kinnitatud 13:43): PR D — Minu jõustumised, kalendrid, Arhiivikirjad.

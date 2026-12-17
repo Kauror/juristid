@@ -25,6 +25,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_safe
 
 from app.core.decorators import viewer_for
+from app.core.extensions import statistika_tabs
 from app.matters.continuation_lines import continuation_lines
 from app.matters.models import Matter
 from app.matters.selectors import current_action_of, open_action_prefetch
@@ -46,6 +47,7 @@ from app.search.services import (
     Facet,
     SearchGroup,
     clean_query,
+    is_bill_mark_only,
     one_search,
     search_documents,
     search_facets,
@@ -59,6 +61,37 @@ FIRST_FILTER_YEAR = 2000
 
 #: The shortest query the results page runs (L-280).
 MIN_SEARCH_CHARACTERS = 2
+
+#: Words that begin a question (KO 17.12.2026): such a query is offered to
+#: «Küsi andmetelt» as well.
+QUESTION_WORDS = frozenset(
+    {"kes", "mis", "mida", "millal", "kus", "mitu", "miks", "kuidas", "milline", "millised", "kas"}
+)
+
+
+def looks_like_question(query: str) -> bool:
+    """«Mitu arvamust …», «kui palju …», or anything ending in «?»."""
+    words = [word.strip("?!.,:;") for word in query.casefold().split()]
+    if not words:
+        return False
+    return (
+        query.rstrip().endswith("?") or words[0] in QUESTION_WORDS or words[:2] == ["kui", "palju"]
+    )
+
+
+def _ask_url(request: HttpRequest, query: str) -> str:
+    """«Küsi andmetelt: …», for a question, to whoever sees «Küsi»; else "".
+
+    The Statistika «Küsi» tab's own check, read from the add-on registry
+    (`app.core.extensions`, docs/adr/0260 §7: the core never imports the
+    add-on), asked only for a question, so any other search pays nothing.
+    """
+    if not query or not looks_like_question(query):
+        return ""
+    tab = next((tab for tab in statistika_tabs(request) if tab.key == "kusi"), None)
+    if tab is None:
+        return ""
+    return f"{reverse(tab.url_name)}?{urlencode({'kysimus': query})}"
 
 
 @require_safe
@@ -97,9 +130,12 @@ def search_view(request: HttpRequest) -> HttpResponse:
             else []
         )
         counts = _state_counts(facets, filters)
+        teemad = _state_counts(facets, filters, teemad=True)
+        # A bill mark whose hits are all one Teema opens that Teema (KO
+        # 17.12.2026), like a reference; counted over what this reader may see.
+        jump = bool(query) and not filters.active and teemad[""] == 1 and is_bill_mark_only(query)
         if query and filters.grouped:
-            teemad = _state_counts(facets, filters, teemad=True)
-            return _grouped(request, query, filters, facets, counts, teemad)
+            return _grouped(request, query, filters, facets, counts, teemad, jump=jump)
         found = search_page(
             query=query,
             user=request.user,
@@ -113,6 +149,9 @@ def search_view(request: HttpRequest) -> HttpResponse:
     # Counted with the same authorized queryset that produced the rows, so the
     # number can never describe a result set the user is not allowed to have.
     total = found.total if query else 0
+
+    if jump and results:
+        return redirect("matters:matter_detail", pk=results[0].matter.pk)
 
     # A reference that resolves to exactly one Matter is a navigation, not a
     # search: typing 2026_184 means "open that file". Not once the reader has
@@ -176,6 +215,7 @@ def search_view(request: HttpRequest) -> HttpResponse:
             "as_table": filters.kind == "teemad",
             "query_was_refused": refused,
             "query_too_short": too_short,
+            "ask_url": _ask_url(request, query),
             **_filter_context(
                 query,
                 filters,
@@ -230,6 +270,8 @@ def _grouped(
     facets: list[Facet],
     counts: dict[str, int],
     teemad: dict[str, int],
+    *,
+    jump: bool = False,
 ) -> HttpResponse:
     """The hits under their Teema (KO 17.12.2026): open Teemad first, each with its best three."""
     found = search_grouped_page(
@@ -246,6 +288,8 @@ def _grouped(
         for group in found.groups
         for result in ([group.title_hit] if group.title_hit else []) + group.hits
     ]
+    if jump and len(found.groups) == 1:
+        return redirect("matters:matter_detail", pk=found.groups[0].matter.pk)
     # A reference that resolves to exactly one Matter is a navigation, as on
     # the flat list.
     if (
@@ -293,6 +337,7 @@ def _grouped(
             "as_table": False,
             "query_was_refused": False,
             "query_too_short": False,
+            "ask_url": _ask_url(request, query),
             **_filter_context(query, filters, facets, counts),
         },
     )
@@ -446,7 +491,10 @@ def suggestions(request: HttpRequest) -> JsonResponse:
 
     # One row more than is shown, so "is there more behind this" is answered by
     # the same LIMIT instead of a second COUNT over the whole match set.
-    found = search_matters(query=query, user=request.user, limit=SUGGESTION_LIMIT + 1)
+    # The open Teemad first, then the closed ones (KO 17.12.2026).
+    found = search_matters(
+        query=query, user=request.user, limit=SUGGESTION_LIMIT + 1, open_first=True
+    )
     shown = found[:SUGGESTION_LIMIT]
 
     return JsonResponse(

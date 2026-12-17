@@ -31,6 +31,11 @@ class ChangeEventType(models.TextChoices):
     # and not taxonomy, and a history that called it "seisukohta täiendatud"
     # would describe a change that did not happen (Teema redesign §6.1).
     MATTER_BRIEF_SUMMARY_SET = "MATTER_BRIEF_SUMMARY_SET", "Lühikokkuvõte muudetud"
+    # «Tuntud ka kui», the Teema's popular names. Its own event, as the title
+    # has one: a name somebody searches by is a handle, and a history that
+    # could not say who added or removed one could not explain why a Teema
+    # stopped turning up for it. The payload carries both lists.
+    MATTER_ALIASES_CHANGED = "MATTER_ALIASES_CHANGED", "Tuntud ka kui muudetud"
     # Which Valdkonnad a Matter is filed under. Distinct from the free-text
     # `Muu valdkond` beside it: this one moves canonical taxonomy relations that
     # every statistic is cut along, and the payload names the rows that moved.

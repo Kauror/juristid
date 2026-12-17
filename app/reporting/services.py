@@ -277,7 +277,6 @@ OVERVIEW_COVERAGE = [
 MATTERS_CARDS = [
     keys.MATTERS_TOTAL,
     keys.ACTIVE_FULL_MATTERS,
-    keys.ONENOTE_ONLY_MATTERS,
     keys.MATTERS_UNCLASSIFIED_POLICY_AREA,
 ]
 
@@ -293,9 +292,11 @@ MATTERS_MATRICES = [
     keys.NEW_NATIVE_MATTERS_BY_RESPONSIBILITY_MONTH,
 ]
 
+#: Off this tab (KO 17.12.2026, "no actual value"): «OneNote'i-põhiseid
+#: teemasid», «Teemad kirje liigi järgi», «Teemad päritolu järgi» and
+#: «Ajaloolise allika katvus». The metrics stay, for the definitions page,
+#: the exports and the MCP tools.
 MATTERS_CHARTS = [
-    keys.MATTERS_BY_RECORD_MODE,
-    keys.MATTERS_BY_ORIGIN,
     keys.MATTERS_BY_STAGE,
     keys.MATTERS_BY_TRACK,
     keys.MATTERS_BY_POLICY_AREA,
@@ -309,7 +310,6 @@ MATTERS_CHARTS = [
     # "Vastutaja määramata", which is the whole point of the dimension on a
     # reporting surface (brief 15, 55, 56).
     keys.MATTERS_BY_RESPONSIBILITY,
-    keys.HISTORICAL_SOURCE_COVERAGE_CLASSES,
 ]
 
 MATTERS_TABLES = [
@@ -460,6 +460,37 @@ PAGE_GROUPS: tuple[tuple[str, list[str]], ...] = (
     ("HISTORICAL_TABLES", HISTORICAL_TABLES),
     ("QUALITY_CARDS", QUALITY_CARDS),
     ("QUALITY_CHARTS", QUALITY_CHARTS),
+)
+
+#: The metrics a tab draws as a block with its own table — and so its own CSV
+#: (KO 17.12.2026, `reporting:block_csv`). Cards are not blocks: a card has no
+#: table. A key outside this set has no block anywhere and its CSV is a 404.
+TREND_BLOCK_METRICS: frozenset[str] = frozenset(
+    {
+        *MATTERS_TRENDS,
+        *ACTIVITY_TRENDS,
+        *ACTIVITY_ARCHIVE_TRENDS,
+        # Ajalugu draws this one of its charts as a trend (views.historical_materials).
+        keys.LEGACY_SOURCE_PAGES_BY_YEAR,
+    }
+)
+
+BLOCK_METRICS: frozenset[str] = frozenset(
+    {
+        *TREND_BLOCK_METRICS,
+        *MATTERS_MATRICES,
+        *MATTERS_CHARTS,
+        *MATTERS_TABLES,
+        *MATTERS_COMPOSITION_MATRICES,
+        *ACTIVITY_CHARTS,
+        *ACTIVITY_TABLES,
+        *ACTIVITY_ARCHIVE_CHARTS,
+        *ACTIVITY_ARCHIVE_MATRICES,
+        *ACTIVITY_DEADLINE_CHARTS,
+        *ACTIVITY_VOLUME_MATRICES,
+        *HISTORICAL_CHARTS,
+        *QUALITY_CHARTS,
+    }
 )
 
 

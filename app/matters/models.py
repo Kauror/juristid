@@ -214,6 +214,22 @@ class Matter(BaseModel):
         verbose_name="muud pealkirjad",
         help_text="Varasemad või allikapõhised pealkirjad, mis peavad jääma otsitavaks.",
     )
+    #: «Tuntud ka kui» — the names people actually call this Teema by («automaks»
+    #: for «Mootorsõidukimaksu seaduse eelnõu»). Distinct from
+    #: ``alternate_titles``, which holds earlier or source-given *titles* and has
+    #: no editor: these are popular names, normally filled by an AI data step
+    #: (`import_teema_aliases`) and corrected by a person on `Muuda teemat`.
+    #: Searched like the title (`app.search.indexing._title_text_for`).
+    #:
+    #: Normalised by `app.matters.aliases.normalize_aliases` on every write: at
+    #: most ``MAX_ALIASES`` names of at most ``ALIAS_MAX_LENGTH`` characters.
+    aliases = ArrayField(
+        models.CharField(max_length=80),
+        default=list,
+        db_default=models.Value([], output_field=ArrayField(models.CharField(max_length=80))),
+        blank=True,
+        verbose_name="tuntud ka kui",
+    )
 
     # -- record character --------------------------------------------------
     record_mode = models.CharField(

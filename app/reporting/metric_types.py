@@ -75,7 +75,7 @@ class TimeBasis(models.TextChoices):
     #: The whole archive, on purpose. Labelled as such wherever it is shown, so
     #: a period-filtered card and an archive-wide card never sit side by side
     #: looking alike (Stage-2E brief 59).
-    WHOLE_CORPUS = "WHOLE_CORPUS", "Kogu korpus"
+    WHOLE_CORPUS = "WHOLE_CORPUS", "Kõik aastad"  # not «kogu korpus» (KO 17.12.2026)
 
 
 class Unit(models.TextChoices):

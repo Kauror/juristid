@@ -309,6 +309,7 @@ MATTER_LEVEL_EVENT_TYPES: frozenset[str] = frozenset(
         ChangeEventType.MATTER_DATE_CHANGED,
         ChangeEventType.MATTER_POSITION_UPDATED,
         ChangeEventType.MATTER_BRIEF_SUMMARY_SET,
+        ChangeEventType.MATTER_ALIASES_CHANGED,
         ChangeEventType.MATTER_POLICY_AREAS_CHANGED,
         ChangeEventType.MATTER_POLICY_AREA_OTHER_SET,
         ChangeEventType.MATTER_LEGAL_INSTRUMENTS_CHANGED,
