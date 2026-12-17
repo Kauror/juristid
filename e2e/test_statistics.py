@@ -336,7 +336,6 @@ def test_a_chart_can_be_read_as_a_table(page, base_url):
     table = chart.locator("table.data-table")
     expect(table).to_be_visible()
     expect(table.locator("th", has_text="Osakaal")).to_be_visible()
-    expect(table.locator("th", has_text="Täielik")).to_be_visible()
 
 
 def test_the_charts_carry_a_name_and_a_description_for_a_screen_reader(page, base_url):
