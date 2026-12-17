@@ -195,3 +195,24 @@ def test_a_container_without_a_draft_is_named_not_sent(drafts, registers, monkey
     result = bill_changes.run(_on(), 40, False, model)
     assert result.sent == 0 and model.prompts == []
     assert any(register_drafts.NO_TEXT in note for note in result.notes)
+
+
+def test_a_cover_letter_named_as_the_draft_is_not_taken_for_it(drafts, registers, monkeypatch):
+    def container(path):
+        handle = io.BytesIO()
+        with zipfile.ZipFile(handle, "w") as archive:
+            archive.writestr("mimetype", "application/vnd.etsi.asic-e+zip")
+            archive.writestr(
+                "Eelnõu Vabariigi Valitsusele esitamine.docx",
+                "Esitame eelnõu. Vt jäätmeseaduse § 117 lõiget 3 ja § 12 lõiget 1.",
+            )
+            archive.writestr("261123_EN_TubS_RLS.docx", NEW if path.endswith("1003") else OLD)
+            archive.writestr(
+                "Märkustega arvestamise tabel.docx", "§ 1. märkus\n§ 2. märkus\n§ 3. x\n"
+            )
+        return handle.getvalue()
+
+    monkeypatch.setattr(http, "get_bytes", lambda host, path, **k: container(path))
+    bill_changes.run(_on(), 40, False, _model())
+    row = Analysis.objects.get(bill=None)
+    assert all(s["document"].endswith("#261123_EN_TubS_RLS.docx") for s in row.sources)

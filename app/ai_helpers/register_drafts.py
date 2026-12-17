@@ -19,8 +19,9 @@ the same draft), elsewhere the title without its stage words («teisele
 kooskõlastusringile esitamine», «Vabariigi Valitsusele esitamine»).
 
 **Where the text is.** Ministries file a draft as a signed ASiC-E container; the
-draft text is the container's file named as a draft (`versions.document_role`),
-preferring `.docx` over `.pdf`. The container is checked like every ZIP this
+draft text is the container's file that is not a memo, annex or list of amendments,
+the one with the most provisions (a cover letter named «… eelnõu … esitamine» has
+none), preferring `.docx` over `.pdf`. The container is checked like every ZIP this
 code opens (`guard_office_container`) and nothing is written to disk. A version
 without a readable draft text is skipped and named in the night's notes.
 
@@ -82,6 +83,13 @@ _ADR_SERIES = re.compile(r"^(\d[\d.]*(?:-\d+)*)-\d+\s+\d{2}\.\d{2}\.\d{4}\s+õig
 _BILL_MARK = re.compile(r"\(\s*\d+\s*se\s*\)")
 _NOT_WORD = re.compile(r"[^\wõäöüšž]+")
 PREFERRED = (".docx", ".pdf")
+#: Words in a container file's name that make it a memo, table or letter, never the draft.
+NOT_THE_DRAFT = ("tabel", "seletuskir", "kaaskiri", "märkus", "kiri.", "mõjuanalüüs")
+#: Files of one container read in search of the draft.
+MAX_INNER = 8
+#: A text with fewer provisions than this is a letter about the draft, not the draft.
+MIN_PROVISIONS = 2
+_PROVISION = re.compile(r"(?m)^\s*§\s*\d+[¹²³⁴⁵⁶⁷⁸⁹\d]*\.")
 NO_TEXT = "eelnõu teksti ei leitud"
 
 
@@ -238,11 +246,13 @@ def for_matter(matter: Any) -> list[Analysis]:
     return found
 
 
-def _inner_draft(raw: bytes) -> tuple[str, bytes] | None:
-    """The draft text file inside a signed container, guarded like every ZIP."""
+def _inner_files(raw: bytes) -> list[tuple[str, bytes]]:
+    """The text files inside a signed container that may hold the draft, guarded like
+    every ZIP: never the memo, an annex or a list of amendments."""
     from app.documents.extraction.limits import current_limits, guard_office_container
 
     handle = io.BytesIO(raw)
+    skip = {versions.ROLE_MEMO, versions.ROLE_ANNEX, versions.ROLE_AMENDMENTS}
     try:
         infos = guard_office_container(handle, current_limits())
         with zipfile.ZipFile(handle) as archive:
@@ -250,24 +260,25 @@ def _inner_draft(raw: bytes) -> tuple[str, bytes] | None:
                 i.filename
                 for i in infos
                 if not i.is_dir()
-                and i.filename != "mimetype"
                 and not i.filename.upper().startswith("META-INF/")
+                and i.filename.casefold().endswith(PREFERRED)
+                and versions.document_role(posixpath.basename(i.filename)) not in skip
+                and not any(w in i.filename.casefold() for w in NOT_THE_DRAFT)
             ]
-            drafts = [
-                n
-                for n in names
-                if n.casefold().endswith(PREFERRED)
-                and versions.document_role(posixpath.basename(n)) == versions.ROLE_DRAFT
-            ]
-            drafts.sort(key=lambda n: 0 if n.casefold().endswith(".docx") else 1)
-            if not drafts:
-                return None
-            return posixpath.basename(drafts[0]), archive.read(drafts[0])
+            return [(posixpath.basename(n), archive.read(n)) for n in names[:MAX_INNER]]
     except Exception:  # a broken or oversized container is a missing text, not a failed night
-        return None
+        return []
+
+
+def _provisions(text: str) -> int:
+    """Provision headings («§ 3.» at a line's start): a letter or a table that only
+    quotes provisions has few or none."""
+    return len(_PROVISION.findall(text or ""))
 
 
 def _source(version: Version, deadline: float) -> analysis.Source | None:
+    """The version's draft text: of the files it may be in, the one with the most
+    provisions (a cover letter named «… eelnõu … esitamine» has none)."""
     from app.register_watch import register_files
     from app.register_watch.sources.http import FetchError, get_bytes
 
@@ -280,15 +291,21 @@ def _source(version: Version, deadline: float) -> analysis.Source | None:
         raw = get_bytes(remote.host, remote.path, deadline=deadline)
     except FetchError:
         return None
-    name = remote.name
-    if name.casefold().endswith((".asice", ".bdoc")):
-        inner = _inner_draft(raw)
-        if inner is None:
-            return None
-        name, raw = inner
-    text = documents.read(raw, name)
-    if text.status != TextStatus.READ or not text.text.strip():
+    if remote.name.casefold().endswith((".asice", ".bdoc")):
+        candidates = _inner_files(raw)
+    else:
+        candidates = [(remote.name, raw)]
+    best: tuple[int, int, str, Any] | None = None
+    for name, content in candidates:
+        text = documents.read(content, name)
+        if text.status != TextStatus.READ or not text.text.strip():
+            continue
+        rank = (_provisions(text.text), 1 if name.casefold().endswith(".docx") else 0)
+        if best is None or rank > best[:2]:
+            best = (*rank, name, text)
+    if best is None or best[0] < MIN_PROVISIONS:
         return None
+    name, text = best[2], best[3]
     day = version.occurred_on
     when = f"{day.day}.{day.month}.{day.year}" if day else ""
     return analysis.Source(
