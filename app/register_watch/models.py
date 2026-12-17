@@ -632,6 +632,22 @@ class AgendaItem(BaseModel):
         related_name="+",
         verbose_name="märge",
     )
+    #: The twice-weekly second look (`agenda_auto`, owner 17.12.2026): how sure the
+    #: model is, 0–100, that the item and its Teema are the same matter; asked once.
+    #: At `agenda_auto.THRESHOLD` or above the item went onto the Teema by itself.
+    auto_confidence = models.PositiveSmallIntegerField(
+        null=True, blank=True, verbose_name="automaatse sidumise kindlus"
+    )
+    auto_reason = models.CharField(
+        max_length=300,
+        blank=True,
+        default="",
+        db_default="",
+        verbose_name="automaatse sidumise põhjendus",
+    )
+    auto_checked_at = models.DateTimeField(
+        null=True, blank=True, verbose_name="automaatselt kontrollitud"
+    )
 
     class Meta:
         verbose_name = "päevakorrapunkt"

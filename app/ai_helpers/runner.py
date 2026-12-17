@@ -23,7 +23,7 @@ NOW_LIMIT = 5
 #: The helpers the nightly `ai-helpers` step runs: the LimeSurvey matching is not one of
 #: them, it runs inside the `survey-stats` step, which has the LimeSurvey login (ADR 0255
 #: amendment 14.12.2026).
-NIGHTLY = (Helper.VALDKOND, Helper.KODA_SAID, Helper.BILL_CHANGES)
+NIGHTLY = (Helper.VALDKOND, Helper.KODA_SAID, Helper.BILL_CHANGES, Helper.ADDRESSEES)
 
 OFF = "väljas"
 NOT_BUILT = "pole veel ehitatud"
@@ -103,7 +103,7 @@ def _load() -> None:
     """Import the helpers' modules so their runners are registered."""
     import importlib
 
-    for name in ("valdkond", "koda_said", "bill_changes", "survey_match"):
+    for name in ("valdkond", "koda_said", "bill_changes", "survey_match", "addressees"):
         try:
             importlib.import_module(f"app.ai_helpers.{name}")
         except ModuleNotFoundError as error:
