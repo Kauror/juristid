@@ -330,7 +330,7 @@ def test_a_chart_can_be_read_as_a_table(page, base_url):
 
     # A *composition* chart: the trend's fallback table is period and count,
     # with no share column, and it is the first one on the page.
-    chart = page.locator("section.chart").filter(has_text="Teemad kirje liigi järgi").first
+    chart = page.locator("section.chart").filter(has_text="Teemad hetkeseisu järgi").first
     open_disclosure(chart.locator("details.chart__fallback").first)
 
     table = chart.locator("table.data-table")
@@ -490,7 +490,7 @@ def test_the_responsibility_matrix_is_a_real_table_that_scrolls(page, base_url, 
     sign_in(page, base_url, MARTIN)
     open_statistics(page, base_url, "teemad/")
 
-    section = page.locator("section.chart").filter(has_text="Teemad aastate ja vastutuse kaupa")
+    section = page.locator("section.chart").filter(has_text="Teemad aastate ja vastutaja kaupa")
     expect(section).to_be_visible()
     table = section.locator("table.matrix")
     expect(table).to_be_visible()
