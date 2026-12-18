@@ -383,7 +383,9 @@ def test_the_team_table_does_not_query_once_per_lawyer(
     # (docs/adr/0214 §6): one read of its Teemad and sent records, for both
     # windows, whatever the headcount.
     # +1 since L-158 (live user test 10.12): the shared work model reads withdrawn-answer reviews.
-    with django_assert_max_num_queries(20):
+    # +2 since QA w3-04: the kept opinion facts ask their version inside an atomic block too,
+    # as a request in autocommit always did; this test's transaction has written, so it reads on.
+    with django_assert_max_num_queries(22):
         list(team_rows(portfolio.people.head))
 
 

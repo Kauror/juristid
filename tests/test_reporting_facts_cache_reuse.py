@@ -11,8 +11,8 @@ timeout. Both used to read the whole register again on every call. Held here:
   persona, restricted Teemad and TEST Teemad included.
 * **Still one reader's facts.** Warming the cache as one reader never changes
   what another is given.
-* **The cache is used.** A second Statistika or Seis GET, and a second «Küsi»
-  tool call, do not read the opinion facts again.
+* **The cache is used.** A second Statistika, Seis or Tegevus GET does not read
+  the opinion facts again (the «Küsi» call: `test_stats_chat_facts_cache.py`).
 """
 
 from __future__ import annotations
@@ -114,7 +114,7 @@ def test_below_the_id_limit_a_narrowed_register_is_read_by_id(department_head):
     assert not opinions._part_of_register(department_head, whole)
 
 
-def _counted(monkeypatch) -> list[bool]:
+def counted_reads(monkeypatch) -> list[bool]:
     reads: list[bool] = []
     for name in ("_opinion_facts", "_declined_facts", "_matter_deadlines"):
         real = getattr(opinions, name, None)
@@ -139,7 +139,7 @@ def test_a_second_statistika_get_reads_no_opinion_facts(client, monkeypatch, no_
     client.force_login(head)
     jurist = opinions.owner_choices(opinions.matter_facts(head).values())[0][0]
     url = path.format(jurist=jurist)
-    reads = _counted(monkeypatch)
+    reads = counted_reads(monkeypatch)
     first = client.get(url)
     built = len(reads)
     second = client.get(url)
@@ -160,22 +160,6 @@ def test_the_figures_are_the_same_with_and_without_the_cache(settings, no_id_lim
             kept = opinion_views.figures_for(user, query)
             settings.REPORTING_FACTS_CACHE = False
             assert kept == opinion_views.figures_for(user, query), (user, query)
-
-
-def test_kusi_tool_calls_are_served_from_the_cache(monkeypatch, no_id_limit):
-    """«Küsi» runs every tool inside an atomic block that writes nothing (QA w3-04)."""
-    from app.stats_chat import tools
-
-    corpus = search_corpus.build()
-    head = search_corpus.personas(corpus)["department_head"]
-    reads = _counted(monkeypatch)
-    first = tools.run(head, "get_opinion_statistics", {})
-    built = len(reads)
-    second = tools.run(head, "get_opinion_statistics", {})
-    assert first.outcome == second.outcome == "ok", (first.error, second.error)
-    assert second.result == first.result
-    assert built > 0
-    assert len(reads) == built
 
 
 def test_inside_an_atomic_block_that_writes_nothing_the_cache_is_used():
