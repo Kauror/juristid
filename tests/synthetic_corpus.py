@@ -107,6 +107,48 @@ def text_pdf(pages: list[str]) -> bytes:
     return _pdf(objects)
 
 
+def drawn_page_pdf(content_stream: str) -> bytes:
+    """One page drawn by the given content stream, in Helvetica as `/F1`.
+
+    For layouts `text_pdf` cannot draw: a raised superscript, a glyph per
+    text object, a label printed over a line.
+    """
+    stream = content_stream.encode("cp1252")
+    return _pdf(
+        [
+            b"<</Type/Catalog/Pages 2 0 R>>",
+            b"<</Type/Pages/Kids[4 0 R]/Count 1>>",
+            b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>",
+            b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]"
+            b"/Resources<</Font<</F1 3 0 R>>>>/Contents 5 0 R>>",
+            f"<</Length {len(stream)}>>\nstream\n".encode() + stream + b"\nendstream",
+        ]
+    )
+
+
+def superscript_pdf() -> bytes:
+    """A section number `(4¹)` and a footnote mark `uuringuga⁵.`, both raised.
+
+    The superscripts are drawn the way law texts draw them: smaller, moved up
+    with a text position change or a text rise.
+    """
+    return drawn_page_pdf(
+        "BT /F1 12 Tf 50 780 Td (Paragrahvi 12 loige \\(4) Tj"
+        " 0 5 Td /F1 7 Tf (1) Tj 4 -5 Td /F1 12 Tf (\\) muudetakse.) Tj ET\n"
+        "BT /F1 12 Tf 50 760 Td (Tulemus on esitatud uuringuga) Tj"
+        " /F1 7 Tf 5 Ts (5) Tj /F1 12 Tf 0 Ts (. Jargmine lause.) Tj ET"
+    )
+
+
+def glyph_per_object_pdf() -> bytes:
+    """A survey-export line: every glyph its own text object, a label over it."""
+    parts = []
+    for index, character in enumerate("Jah 75% Ei 11% Ei oska oelda 14%"):
+        parts.append(f"BT /F1 12 Tf 1 0 0 1 {50 + index * 7} 780 Tm ({character}) Tj ET")
+    parts.append("BT /F1 12 Tf 1 0 0 1 64 780 Tm (37%) Tj ET")
+    return drawn_page_pdf("\n".join(parts))
+
+
 def _escape(line: str) -> str:
     return line.replace("\\", r"\\").replace("(", r"\(").replace(")", r"\)")
 

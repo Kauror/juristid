@@ -15,6 +15,9 @@ from __future__ import annotations
 
 import io
 import logging
+import re
+import unicodedata
+from typing import TYPE_CHECKING
 
 from django.conf import settings
 
@@ -42,12 +45,16 @@ from app.documents.extraction.ocr import (
 )
 from app.documents.extraction.thumbnails import pdf_first_page_thumbnail
 
+if TYPE_CHECKING:
+    import pypdfium2
+
 logger = logging.getLogger(__name__)
 
 
 class PdfParser:
     name = "pdf"
-    version = "1"
+    # 2: native text read by PDFium first, pypdf as the fallback (W4-03).
+    version = "2"
     mime_types = frozenset({"application/pdf"})
 
     def parse(self, source: SourceFile) -> ParseResult:
@@ -87,7 +94,7 @@ class PdfParser:
                 f"PDF-is on {page_count} lehekülge, lubatud on {limits.max_pdf_pages}.",
             )
 
-        native = _native_text_per_page(reader, page_count)
+        native = _native_text_per_page(source.content, reader, page_count)
         thin = [
             number
             for number, text in enumerate(native, start=1)
@@ -184,21 +191,140 @@ def _try_empty_password(reader: object) -> bool:
         return False
 
 
-def _native_text_per_page(reader: object, page_count: int) -> list[str]:
+def _native_text_per_page(content: bytes, reader: object, page_count: int) -> list[str]:
     """Each page's own text layer, with a page that raises treated as empty.
 
-    One malformed page must not cost the other 199. pypdf raises a wide range of
-    exceptions on damaged content streams, and a page that cannot be read
-    natively is exactly the page OCR exists for.
+    PDFium reads first: it is compiled, and on real ministry PDFs it is about
+    ten times faster than pypdf's pure-Python content-stream parser for the
+    same characters (code QA W4-03). pypdf reads again, and its text is kept,
+    for any page where PDFium's text is known to read differently from what
+    pypdf gave before (`_pdfium_text_is_doubtful`): search must find the same
+    words it found before the switch. Each check is a look at PDFium's own
+    output; pypdf runs only on the pages a check picks out.
+
+    One malformed page must not cost the other 199. Both libraries raise a wide
+    range of exceptions on damaged content streams, and a page that cannot be
+    read natively by either is exactly the page OCR exists for.
     """
-    texts: list[str] = []
+    texts, fragmented = _pdfium_text_per_page(content, page_count)
     for index in range(page_count):
+        first = texts[index]
+        if not _pdfium_text_is_doubtful(first, fragmented=index in fragmented):
+            continue
         try:
-            texts.append(reader.pages[index].extract_text() or "")  # type: ignore[attr-defined]
+            second = reader.pages[index].extract_text() or ""  # type: ignore[attr-defined]
         except Exception:
+            second = ""
+        if not first.strip() and not second:
             logger.warning("PDF page %d could not be read natively", index + 1)
-            texts.append("")
+        texts[index] = second if second.strip() and not _letter_spaced(second) else first
     return texts
+
+
+def _pdfium_text_is_doubtful(text: str, *, fragmented: bool) -> bool:
+    """True for a page whose PDFium text should be read again by pypdf.
+
+    * no text at all: pypdf may still find some;
+    * letter-spaced (`_letter_spaced`);
+    * fragmented: about one text object per glyph. Generated exports (survey
+      reports) are drawn this way, and PDFium rebuilds their reading order,
+      table cells and overlapping labels differently from pypdf;
+    * a split superscript or footnote number: PDFium writes `(4¹)` as `(4 1 )`
+      and `uuringuga⁵.` as `uuringuga5 .` where pypdf kept `(41)` and
+      `uuringuga5.` (`SPLIT_NUMBER`).
+    """
+    if not text.strip():
+        return True
+    return fragmented or _letter_spaced(text) or bool(SPLIT_NUMBER.search(" ".join(text.split())))
+
+
+#: A digit followed by a space and then closing punctuation, or digits split by
+#: spaces inside brackets: what a superscript or footnote number looks like
+#: after PDFium has put it on its own line.
+SPLIT_NUMBER = re.compile(r"\d [).,;:“”]|\(\d+(?: \d+)+ ?\)")
+
+#: Text rectangles per character above which a page counts as fragmented.
+#: Typed documents have one rectangle per line or run (under 0.1); one glyph per
+#: object gives close to 0.9.
+FRAGMENTED_RECTS_PER_CHARACTER = 0.15
+
+#: Share of one-character words above which a page reads as letter-spaced.
+LETTER_SPACED_SHARE = 0.5
+
+
+def _letter_spaced(text: str) -> bool:
+    """True when most "words" are single characters: `S i n u   n i m i`.
+
+    PDFium splits the glyphs of some generated exports (survey reports, mostly)
+    into separate words where pypdf keeps the words whole, and a search for
+    `nimi` cannot find `n i m i`. Ordinary prose stays far below half; such a
+    page is asked of pypdf and pypdf's text is kept unless it is no better.
+    """
+    words = text.split()
+    if len(words) < 20:
+        return False
+    return sum(1 for word in words if len(word) == 1) / len(words) > LETTER_SPACED_SHARE
+
+
+def _pdfium_text_per_page(content: bytes, page_count: int) -> tuple[list[str], set[int]]:
+    """PDFium's text per page, and the indexes of the fragmented pages.
+
+    The text is an empty string wherever PDFium could not read the page. The
+    page count is pypdf's, which already passed the page limit; PDFium is never
+    asked for a page beyond it.
+    """
+    texts = [""] * page_count
+    fragmented: set[int] = set()
+    try:
+        document = _open_pdfium_document(content)
+    except Exception:
+        logger.warning("PDF could not be opened by PDFium; reading text with pypdf")
+        return texts, fragmented
+    try:
+        for index in range(min(page_count, len(document))):
+            try:
+                page = document[index]
+                try:
+                    textpage = page.get_textpage()
+                    try:
+                        text = textpage.get_text_range()
+                        rects = textpage.count_rects()
+                    finally:
+                        textpage.close()
+                finally:
+                    page.close()
+            except Exception:
+                logger.warning("PDF page %d could not be read by PDFium", index + 1)
+                continue
+            texts[index] = _clean_pdfium_text(text)
+            if rects > FRAGMENTED_RECTS_PER_CHARACTER * max(len(texts[index]), 1):
+                fragmented.add(index)
+    finally:
+        document.close()
+    return texts, fragmented
+
+
+def _open_pdfium_document(content: bytes) -> pypdfium2.PdfDocument:
+    import pypdfium2
+
+    return pypdfium2.PdfDocument(io.BytesIO(content))
+
+
+def _clean_pdfium_text(text: str) -> str:
+    """PDFium's text in the shape pypdf gave it.
+
+    PDFium ends lines with CRLF, and where a line ends in a hyphen it drops the
+    line break and writes a marker in place of the hyphen (U+FFFE, U+0002 in
+    some builds). pypdf kept the hyphen and the line end, so the marker becomes
+    exactly that again: the same words, split the same way, for search.
+    PDFium can also return an accented letter as a letter and a combining mark;
+    NFC composes it again, as pypdf returned it.
+    """
+    text = unicodedata.normalize("NFC", text or "")
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    for marker in ("\ufffe", "\x02"):
+        text = text.replace(marker + "\n", "-\n").replace(marker, "-\n")
+    return text
 
 
 def _ocr_pages(
