@@ -503,12 +503,13 @@ def _sweep_with_words(monkeypatch, settings, failing: set[str]) -> SweepRun:
     ``failing`` words raise `FetchError`."""
 
     def search_all(register, words, since):
+        name = getattr(register, "code", None) or register.host
         if words in failing:
-            raise FetchError(f"{register.code}: HTTP 500")
+            raise FetchError(f"{name}: HTTP 500")
         return Found(
             [
                 Item(
-                    external_id=f"doc:{register.code}:{words}",
+                    external_id=f"doc:{name}:{words}",
                     title="Uus eelnõu",
                     occurred_on=TODAY,
                 )
