@@ -6,16 +6,17 @@ Read only. For every PDF under the given roots it reads the text layer twice:
   did up to parser version 1;
 * **after**: `pdf._native_text_per_page`, PDFium first with pypdf as the fallback;
 
-normalises both with the parser's own `normalise`, and counts the pages that are
-identical, the pages that differ only in whitespace, and the pages that differ in
-characters. It prints numbers and file digests only, never document text, so its
-output can leave the host even though the files cannot.
+normalises both as the parser stores them (`normalise`, `storable_text`), and
+counts the pages that are identical, the pages that differ only in whitespace,
+and the pages that differ in characters. It prints numbers and file digests
+only, never document text, so its output can leave the host even though the
+files cannot.
 
 It writes nothing, needs no database and no network, and does not import Django
 settings. On the production host run it from the new image, in a throwaway
 container with the evidence tree mounted read-only (see the pull request).
 
-    python scripts/maintenance/pdf_text_parity.py ROOT [ROOT ...] [--limit N]
+    python scripts/maintenance/pdf_text_parity.py ROOT [ROOT ...] [--limit N] [--offset N]
 """
 
 from __future__ import annotations
@@ -72,7 +73,7 @@ def _before(content: bytes, page_count: int) -> list[str]:
 
 def compare(content: bytes, *, max_pages: int = MAX_PAGES) -> dict[str, object]:
     """One file's parity record: counts and timings, no text."""
-    from app.documents.extraction.base import normalise
+    from app.documents.extraction.base import normalise, storable_text
     from app.documents.extraction.pdf import _native_text_per_page
 
     record: dict[str, object] = {"sha256": hashlib.sha256(content).hexdigest()[:16]}
@@ -91,14 +92,16 @@ def compare(content: bytes, *, max_pages: int = MAX_PAGES) -> dict[str, object]:
     before_seconds = time.perf_counter() - started
 
     started = time.perf_counter()
-    after_raw = _native_text_per_page(content, _pypdf_reader(content), page_count)
+    after_raw = _native_text_per_page(
+        content, _pypdf_reader(content), page_count, short_page_characters=THIN_PAGE_CHARACTERS
+    )
     after_seconds = time.perf_counter() - started
 
     identical = whitespace_only = differing = thin_changed = 0
     before_chars = after_chars = 0
     differing_pages: list[dict[str, int]] = []
     for number, (old_raw, new_raw) in enumerate(zip(before_raw, after_raw, strict=True), 1):
-        old, new = normalise(old_raw), normalise(new_raw)
+        old, new = storable_text(normalise(old_raw)), storable_text(normalise(new_raw))
         before_chars += len(old)
         after_chars += len(new)
         if (len(old_raw) < THIN_PAGE_CHARACTERS) != (len(new_raw) < THIN_PAGE_CHARACTERS):
@@ -153,6 +156,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("roots", nargs="+")
     parser.add_argument("--limit", type=int, default=0, help="stop after this many PDFs")
+    parser.add_argument("--offset", type=int, default=0, help="skip this many PDFs first")
     parser.add_argument("--jsonl", help="also write one record per file here")
     args = parser.parse_args(argv)
 
@@ -162,7 +166,9 @@ def main(argv: list[str] | None = None) -> int:
     records: list[dict[str, object]] = []
     out = open(args.jsonl, "w", encoding="utf-8") if args.jsonl else None
     try:
-        for path in pdf_files(args.roots):
+        for position, path in enumerate(pdf_files(args.roots)):
+            if position < args.offset:
+                continue
             if args.limit and len(records) >= args.limit:
                 break
             try:

@@ -15,7 +15,7 @@ import pypdfium2
 import pytest
 
 from app.documents.extraction import pdf as pdf_module
-from app.documents.extraction.base import SourceFile, normalise, registry
+from app.documents.extraction.base import SourceFile, normalise, registry, storable_text
 from app.documents.extraction.errors import ExtractionFailed
 from tests import synthetic_corpus as corpus
 
@@ -196,5 +196,97 @@ def test_a_split_number_signal_ignores_ordinary_numbers() -> None:
     assert pdf_module.SPLIT_NUMBER.search("uuringuga5 . Järgmine")
 
 
-def test_an_accent_pdfium_returns_as_a_combining_mark_is_composed() -> None:
-    assert pdf_module._clean_pdfium_text("Pe\u0301an Franc\u0327ois") == "Péan François"
+def test_a_combining_mark_sends_the_page_to_pypdf() -> None:
+    """Whether pypdf composed `é` depends on the file, so PDFium's text is not kept."""
+    long_page = corpus._BODY * 2
+    assert not pdf_module._pdfium_text_is_doubtful(long_page, 120)
+    assert pdf_module._pdfium_text_is_doubtful(long_page + " Pe\u0301an", 120)
+
+
+def test_a_short_page_is_read_by_pypdf_so_the_ocr_decision_cannot_move() -> None:
+    assert pdf_module._pdfium_text_is_doubtful("Lisa 1", 120)
+    assert pdf_module._pdfium_text_is_doubtful("x" * 239, 120)
+    assert not pdf_module._pdfium_text_is_doubtful(corpus._BODY, 120)
+
+
+def differs_beyond_whitespace(content: bytes) -> bool:
+    reader = pypdf.PdfReader(io.BytesIO(content))
+    before = "".join((reader.pages[0].extract_text() or "").split())
+    texts, _doubtful, _marks = pdf_module._pdfium_text_per_page(content, 1)
+    return before != "".join(pdf_module._clean_pdfium_text(texts[0]).split())
+
+
+@pytest.mark.parametrize(
+    "fixture",
+    [
+        corpus.line_numbered_pdf,
+        corpus.doubled_text_pdf,
+        corpus.ligature_pdf,
+    ],
+    ids=["margin-line-numbers", "text-drawn-twice", "ligature"],
+)
+def test_a_page_pdfium_reads_differently_is_found_and_read_by_pypdf(fixture, ocr_off) -> None:
+    content = fixture()
+    assert differs_beyond_whitespace(content)  # the fixture reproduces the case
+
+    _texts, doubtful, _marks = pdf_module._pdfium_text_per_page(content, 1)
+    assert doubtful == {0}
+    assert page_texts(parse(content)) == pypdf_only_texts(content)
+
+
+def test_a_nul_pdfium_drops_is_dropped_from_the_stored_text_anyway(
+    pypdf_cannot_read, ocr_off
+) -> None:
+    content = corpus.nul_character_pdf()
+    _texts, doubtful, _marks = pdf_module._pdfium_text_per_page(content, 1)
+    assert doubtful == set()
+
+    assert "Lisa nr 2" in page_texts(parse(content))[1]
+
+
+def test_a_soft_hyphen_at_a_line_end_is_kept_as_pypdf_kept_it(ocr_off) -> None:
+    """PDFium marks `-` and U+00AD alike; the page's bytes say which it was."""
+    content = corpus.line_end_hyphen_pdf("\u00ad")
+    assert differs_beyond_whitespace(content)
+
+    texts = page_texts(parse(content))
+
+    assert texts == pypdf_only_texts(content)
+    assert "ette\u00ad" in texts[1]
+
+
+def test_a_plain_hyphen_at_a_line_end_stays_with_pdfium(pypdf_cannot_read, ocr_off) -> None:
+    content = corpus.line_end_hyphen_pdf("-")
+
+    texts = page_texts(parse(content))
+
+    assert "ette-\nvalmistamine" in texts[1]
+
+
+def test_a_healthy_long_page_is_not_doubted() -> None:
+    content = corpus.government_pdf()
+    _texts, doubtful, _marks = pdf_module._pdfium_text_per_page(content, 6)
+    assert doubtful == set()
+
+
+@pytest.mark.parametrize("character", ["\x00", "\uf020"], ids=["nul", "symbol-space"])
+def test_a_font_mapping_to_a_character_pdfium_reads_differently_sends_the_page_to_pypdf(
+    character, ocr_off
+) -> None:
+    content = corpus.mapped_character_pdf(character)
+    reader = pypdf.PdfReader(io.BytesIO(content))
+
+    assert pdf_module._page_fonts_doubtful(reader, 0, hyphen_mark=False, font_maps={})
+    expected = {page: storable_text(text) for page, text in pypdf_only_texts(content).items()}
+    assert page_texts(parse(content)) == expected
+
+
+def test_tounicode_names_reads_bfchar_bfrange_and_arrays() -> None:
+    names = pdf_module._tounicode_names
+    assert names(b"1 beginbfchar <03> <00AD> endbfchar") == {0x00AD}
+    assert names(b"1 beginbfrange <20> <7E> <F020> endbfrange") == {0xF020}
+    assert names(b"1 beginbfrange <01> <03> [<0041> <0000> <0042>] endbfrange") == {0x0000}
+    assert names(b"1 beginbfrange <A0> <B0> <00A0> endbfrange") == {0x00AD}
+    # glyph 0, `.notdef`, mapped to U+0000 is drawn by nothing
+    assert names(b"1 beginbfrange <0000> <0000> <0000> endbfrange") == frozenset()
+    assert names(b"2 beginbfchar <41> <0041> <42> <00660069> endbfchar") == frozenset()
