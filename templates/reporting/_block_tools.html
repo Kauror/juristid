@@ -7,11 +7,5 @@ the table is the only view there is, and buttons that did nothing would be a
 lie. The CSV carries the page's filters (`filter_query`), so the file holds
 exactly the rows of the table above it.
 {% endcomment %}
-{% if views %}
-  <div class="statview__switch" role="group" aria-label="Vaade" data-statview-switch hidden>
-    {% for view in views %}
-      <button type="button" class="statview__button" data-statview-show="{{ view.key }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}">{{ view.label }}</button>
-    {% endfor %}
-  </div>
-{% endif %}
+{% include "reporting/_view_switch.html" %}
 <a class="statview__download" href="{% url 'reporting:block_csv' key %}{% if filter_query %}?{{ filter_query }}{% endif %}" download title="Laadi alla (CSV)" aria-label="Laadi alla (CSV)"><svg class="statdownload__icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
