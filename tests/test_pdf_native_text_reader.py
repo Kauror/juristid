@@ -153,3 +153,48 @@ def test_a_letter_spaced_pdfium_page_is_read_by_pypdf(monkeypatch, ocr_off) -> N
 def test_ordinary_prose_is_not_letter_spaced() -> None:
     assert not pdf_module._letter_spaced(corpus._BODY * 3)
     assert pdf_module._letter_spaced(" ".join(corpus._BODY))
+
+
+def pdfium_only_text(content: bytes) -> str:
+    document = pypdfium2.PdfDocument(content)
+    try:
+        return " ".join(document[0].get_textpage().get_text_range().split())
+    finally:
+        document.close()
+
+
+def test_a_split_superscript_number_reads_as_pypdf_read_it(ocr_off) -> None:
+    """PDFium writes `(4¹)` as `(4 1 )`; a search for `(41)` must still match."""
+    content = corpus.superscript_pdf()
+    assert "(4 1 )" in pdfium_only_text(content)  # the fixture reproduces the case
+    assert "uuringuga5 ." in pdfium_only_text(content)
+
+    texts = page_texts(parse(content))
+
+    assert texts == pypdf_only_texts(content)
+    assert "(41)" in texts[1]
+    assert "uuringuga5." in texts[1]
+
+
+def test_a_glyph_per_object_page_with_an_overlapping_label_reads_as_pypdf_read_it(
+    ocr_off,
+) -> None:
+    """PDFium threads the label into the line (`Jah37%75%`); pypdf keeps the words."""
+    content = corpus.glyph_per_object_pdf()
+    assert "Jah37%75%" in pdfium_only_text(content)  # the fixture reproduces the case
+
+    texts = page_texts(parse(content))
+
+    assert texts == pypdf_only_texts(content)
+    assert "Jah 75%" in texts[1]
+
+
+def test_a_split_number_signal_ignores_ordinary_numbers() -> None:
+    ordinary = "Seaduse § 12 lõige 4 punkt 3. Tähtaeg on 15.01.2027 (kolm kuud)."
+    assert not pdf_module.SPLIT_NUMBER.search(ordinary)
+    assert pdf_module.SPLIT_NUMBER.search("lõige (4 1 ) muudetakse")
+    assert pdf_module.SPLIT_NUMBER.search("uuringuga5 . Järgmine")
+
+
+def test_an_accent_pdfium_returns_as_a_combining_mark_is_composed() -> None:
+    assert pdf_module._clean_pdfium_text("Pe\u0301an Franc\u0327ois") == "Péan François"
