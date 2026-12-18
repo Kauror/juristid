@@ -26,6 +26,7 @@
 date = 2026-12-18
 basis = "deployment"
 changes = [
+  "E-kirjad: korduvaid suuremaid allkirjapilte saab nüüd ka juba salvestatud dokumentide hulgast eemaldada; iga pildi esimene koopia jääb alles.",
   "Tegevused: ühel päeval lisatud dokumendid on nüüd ühel real («lisas 4 dokumenti»), failid on rea all. Uudis, kaasamine, arvamus ja märge on endiselt eraldi ridadel.",
   "E-kirjad: suuremaid allkirjapilte (100–300 KB, näiteks ettevõtte bänner kirja lõpus) enam dokumendiks ei salvestata, kui täpselt sama pilt on juba mõne varasema kirjaga tulnud. Esimest korda tulnud pilt jääb alles, sest see võib olla kirja sisse kleebitud ekraanipilt.",
   "Statistika → Ülevaade: igal paneelil saab nüüd valida, kuidas andmeid näidata, nagu Seisus, Teemades ja Tegevuses: kuude joonis ka kõrvuti tulpade, joonte või tabelina, rühmad tulpadena (õigusakti liik ka sektorina), jaotused tulpade või sektorina ning pikaajalised trendid joone või tabelina.",
