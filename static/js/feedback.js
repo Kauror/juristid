@@ -27,9 +27,7 @@
 
   function csrf() {
     var field = document.querySelector('input[name="csrfmiddlewaretoken"]');
-    if (field) return field.value;
-    var match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
-    return match ? decodeURIComponent(match[1]) : "";
+    return field ? field.value : "";
   }
 
   function isOurs(node) {
@@ -406,6 +404,7 @@
       method: "POST",
       body: body,
       credentials: "same-origin",
+      redirect: "manual",
       headers: { "X-CSRFToken": csrf(), Accept: "application/json" },
     }).then(function (response) {
       if (!response.ok) throw new Error(String(response.status));
@@ -562,6 +561,7 @@
         method: "POST",
         body: JSON.stringify(payload),
         credentials: "same-origin",
+        redirect: "manual",
         headers: { "Content-Type": "application/json", "X-CSRFToken": csrf(), Accept: "application/json" },
       }).then(function (response) {
         return response
@@ -653,7 +653,13 @@
 
   function load() {
     var url = root.getAttribute("data-fbk-list") + "?path=" + encodeURIComponent(here());
-    return fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } })
+    return fetch(url, {
+      credentials: "same-origin",
+      // Never follow a redirect: a page that must not load twice (the
+      // second-factor set-up makes a new key each time it loads) would.
+      redirect: "manual",
+      headers: { Accept: "application/json" },
+    })
       .then(function (response) {
         return response.ok ? response.json() : { comments: [] };
       })

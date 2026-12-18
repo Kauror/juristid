@@ -251,7 +251,8 @@ def test_the_queue_lists_pending_fields_with_a_suggestion_and_no_button(client, 
     body = _get(client, "ootel")
     assert "Hetkeseis" in body and "Valitsuses" in body
     assert "Rea märgib lahendatuks haldur." in body and "lovable_sync" not in body
-    assert "<button" not in body.split("lovqueue", 1)[1]
+    # The page's own part ends where the base template's «Anna tagasisidet» button begins.
+    assert "<button" not in body.split("lovqueue", 1)[1].split("data-fbk-root", 1)[0]
     assert "Valitsuses" not in _get(client, "ootel", viide="2026_502")
     assert "Valitsuses" in _get(client, "ootel", viide="2026/501")
 

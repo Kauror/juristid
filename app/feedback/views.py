@@ -82,7 +82,9 @@ def create(request: HttpRequest) -> HttpResponse:
 def on_page(request: HttpRequest) -> HttpResponse:
     """The open comments on this address that this reader may see."""
     if not access.may_comment(request) and not access.sees_all(request):
-        return JsonResponse({"comments": []})
+        # Nobody signed in, or the shared gate without a persona: the route is
+        # not there for them, as for every business route.
+        raise Http404("Ei leitud.")
     queryset = services.visible(request.user, sees_all=access.sees_all(request))
     rows = services.on_page(queryset, request.GET.get("path", ""))[:200]
     with_pictures = set(

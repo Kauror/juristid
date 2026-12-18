@@ -10,6 +10,7 @@
      data-fbk-list="{% url 'feedback:on_page' %}"
      data-fbk-capture="{% static 'vendor/html2canvas-pro.min.js' %}"
      data-fbk-me="{{ request.user.pk }}">
+  {% csrf_token %}
   <button type="button" class="fbk-fab" data-fbk-toggle aria-pressed="false"><span class="fbk-fab__mark" aria-hidden="true">✎</span>Anna tagasisidet</button>
 </div>
 {% endif %}
