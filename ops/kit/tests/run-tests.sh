@@ -213,7 +213,7 @@ SH
 chmod +x "$WORK/bin/docker"
 DOCKER_ARGS="$WORK/args" DOCKER_STDIN="$WORK/stdin" PATH="$WORK/bin:$PATH" REL="$WORK/rel9" bash "$WORK/rel9/acceptance108/run_in_web.sh" x.py > /dev/null 2>&1
 grep -qx 'PGOPTIONS=-c default_transaction_read_only=on' "$WORK/args" && ok "docker exec carries PGOPTIONS=-c default_transaction_read_only=on" || bad "no PGOPTIONS in [$(tr '\n' ' ' < "$WORK/args")]"
-head -1 "$WORK/stdin" | grep -q 'from django.db import connection' && grep -q "raise SystemExit('STOP: this session is NOT read-only" "$WORK/stdin" && ok "the write probe runs before the persona prelude and the check" || bad "probe missing"
+grep -q 'from django.db import connection' <<<"$(head -1 "$WORK/stdin")" && grep -q "raise SystemExit('STOP: this session is NOT read-only" "$WORK/stdin" && ok "the write probe runs before the persona prelude and the check" || bad "probe missing"
 [ "$(grep -n 'the check' "$WORK/stdin" | cut -d: -f1)" -gt "$(grep -n 'READ-ONLY session proven' "$WORK/stdin" | cut -d: -f1)" ] && ok "… and before the check itself" || bad "probe order"
 if python3 -c pass > /dev/null 2>&1; then python3 -c "import ast,sys; ast.parse(open(sys.argv[1]).read())" "$WORK/stdin" && ok "the streamed program parses as Python" || bad "the streamed program does not parse"; else skip "python3 absent: the streamed program was not parsed"; fi
 
@@ -311,7 +311,7 @@ echo "== 14. run_in_web.sh with the verifier role (KIT_VERIFY_ENV_FILE): credent
 VENV="$WORK/verify.env"; VPW='s3cret-Verifier-pw'
 printf 'POSTGRES_USER=juristid_verify\nPOSTGRES_PASSWORD=%s\n' "$VPW" > "$VENV"; chmod 600 "$VENV"
 KIT_VERIFY_ENV_FILE="$VENV" DOCKER_ARGS="$WORK/args" DOCKER_STDIN="$WORK/stdin" PATH="$WORK/bin:$PATH" REL="$WORK/rel9" bash "$WORK/rel9/acceptance108/run_in_web.sh" x.py > "$WORK/out" 2>&1
-head -1 "$WORK/stdin" | grep -qx 'from django.db import connections as _v_cs' && ok "the role switch is the first thing the streamed program does" || bad "role switch not first: $(head -1 "$WORK/stdin")"
+grep -qx 'from django.db import connections as _v_cs' <<<"$(head -1 "$WORK/stdin")" && ok "the role switch is the first thing the streamed program does" || bad "role switch not first: $(head -1 "$WORK/stdin")"
 [ "$(grep -n "current_user, session_user" "$WORK/stdin" | cut -d: -f1)" -lt "$(grep -n 'READ-ONLY session proven' "$WORK/stdin" | cut -d: -f1)" ] && ok "… the role is proven before the write probe and the check" || bad "verifier order"
 ! grep -qF "$VPW" "$WORK/args" && ok "the password is not in docker's argv" || bad "password in argv"
 ! grep -qF "$VPW" "$WORK/stdin" "$WORK/out" && ok "… nor in clear on stdin or in the log (hex-encoded on stdin only)" || bad "password in clear"

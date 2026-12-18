@@ -125,7 +125,7 @@ check "the baseline holds the PREVIOUS record, read-only, listed in MANIFEST" ba
 check "STATE: FURTHEST=d1-pass NEXT=run-d2 MIGRATED=no" test "$(state FURTHEST)|$(state NEXT)|$(state MIGRATED)" = "d1-pass|run-d2|no"
 check "the host lock is released" no_lock
 check "the W059 preamble is accepted as declared; the plan equals the declared 0055 block" has "PASS plan: Planned operations:"
-check "every MCP shape passes, sequences included" bash -c "grep -c '^PASS \(reader\|writer\|sequences\)' '$W/d1.out' | grep -qx 4"
+check "every MCP shape passes, sequences included" bash -c "grep -qx 4 <<<\"\$(grep -c '^PASS \(reader\|writer\|sequences\)' '$W/d1.out')\""
 check "no SQL other than the catalogue reads was sent" test ! -e "$H/unexpected-sql"
 check "the run logged to its own directory" test -s "$(ls -d "$REL"/d1.runs/1-*)/d1.log"
 

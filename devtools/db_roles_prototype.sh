@@ -35,7 +35,7 @@
 #      with --owner juristid_owner, checked as itself, re-asserted on rollback
 set -uo pipefail
 
-cd /work
+cd /work || exit 1
 OUT=/work/artifacts/roles
 mkdir -p "$OUT"
 STEPS="$OUT/steps.tsv"
@@ -98,7 +98,7 @@ if fetch_pg18; then
   pg_dump --version | tee -a "$OUT/run.log"
   note setup PASS "PGDG 18 client+server unpacked ($(pg_dump --version))"
 else
-  cd /work
+  cd /work || exit 1
   note setup FAIL "could not fetch the PostgreSQL 18 packages: E falls back to dropping roles"
 fi
 
@@ -258,7 +258,7 @@ log "D: negative controls over a real login"
 pos() { local out; out=$(as_psql "$1" "$2" "$DB" -v ON_ERROR_STOP=1 -Atc "$3" 2>&1) && note D PASS "$1 may: $3" || note D FAIL "$1 refused: $3 -> $(echo "$out"|head -1)"; }
 neg() { # neg ROLE PW SQL EXPECT-REGEX
   local out; out=$(as_psql "$1" "$2" "$DB" -v ON_ERROR_STOP=1 -Atc "$3" 2>&1); local rc=$?
-  if { [ $rc -ne 0 ] && echo "$out" | grep -Eqi "$4"; } || echo "$out" | grep -q "no privileges were granted"; then note D PASS "$1 refused: $3 -> $(echo "$out" | grep -Ei "error|warning" | head -1 | cut -c1-110)"
+  if { [ $rc -ne 0 ] && grep -Eqi "$4" <<<"$out"; } || grep -q "no privileges were granted" <<<"$out"; then note D PASS "$1 refused: $3 -> $(echo "$out" | grep -Ei "error|warning" | head -1 | cut -c1-110)"
   else note D FAIL "$1 NOT refused as expected: $3 -> rc=$rc $(echo "$out" | head -1 | cut -c1-110)"; fi; }
 for s in \
   "CREATE ROLE tq_evil LOGIN|permission denied" \

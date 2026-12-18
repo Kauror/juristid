@@ -26,7 +26,7 @@
 # Every step writes artifacts/jit/<n>-*.txt and a line to artifacts/jit/steps.tsv.
 set -uo pipefail
 
-cd /work
+cd /work || exit 1
 OUT=/work/artifacts/jit
 mkdir -p "$OUT"
 STEPS="$OUT/steps.tsv"
@@ -86,7 +86,7 @@ if fetch_pg18; then
   export LD_LIBRARY_PATH="$TOOLS/pg/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
   note setup PASS "PGDG 18 client ($(pg_dump --version))"
 else
-  cd /work; note setup FAIL "could not fetch the PostgreSQL 18 client"; exit 1
+  cd /work || exit 1; note setup FAIL "could not fetch the PostgreSQL 18 client"; exit 1
 fi
 su_psql postgres -c "ALTER SYSTEM RESET jit" -c "SELECT pg_reload_conf()" >/dev/null
 note setup INFO "server: $(su_psql postgres -Atc 'SELECT version()' | cut -c1-40); server default jit: $(su_psql postgres -Atc 'SHOW jit')"
