@@ -17,6 +17,7 @@ timeout. Both used to read the whole register again on every call. Held here:
 
 from __future__ import annotations
 
+import contextlib
 import random
 from datetime import date
 
@@ -162,13 +163,30 @@ def test_the_figures_are_the_same_with_and_without_the_cache(settings, no_id_lim
             assert kept == opinion_views.figures_for(user, query), (user, query)
 
 
-def test_inside_an_atomic_block_that_writes_nothing_the_cache_is_used():
+def test_an_atomic_block_uses_the_cache_only_when_its_caller_says_it_reads():
     corpus = search_corpus.build()
     user = corpus.specialist
     with transaction.atomic():
+        opinions.matter_facts(user)
+    assert not facts_cache._entries
+    # Before QA w3-04 there was no way to say so.
+    reading_only = getattr(facts_cache, "reading_only", contextlib.nullcontext)
+    with reading_only(), transaction.atomic():
         assert connection.in_atomic_block
-        assert facts_cache.version() is not None
         first = opinions.matter_facts(user)
     assert facts_cache._entries
-    with transaction.atomic():
+    with reading_only(), transaction.atomic():
         assert opinions.matter_facts(user) == first == opinions._matter_facts(user)
+
+
+def test_inside_reading_only_a_transaction_that_has_written_reads_the_database():
+    corpus = search_corpus.build()
+    user = corpus.specialist
+    from app.matters.models import Matter
+
+    with facts_cache.reading_only(), transaction.atomic():
+        Matter.objects.update(title="Kirjutatud")
+        assert facts_cache.version() is None
+        assert {m.title for m in opinions.matter_facts(user).values()} == {"Kirjutatud"}
+        transaction.set_rollback(True)
+    assert not facts_cache._entries

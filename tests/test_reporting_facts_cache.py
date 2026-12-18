@@ -183,7 +183,7 @@ def test_the_break_glass_check_asks_the_authorization_rule(monkeypatch):
 
 
 def test_requests_run_in_autocommit_under_the_production_settings():
-    """A request wrapped in an atomic block that wrote first would never hit."""
+    """The cache stands aside inside an atomic block: a request wrapped in one would never hit."""
     from django.conf import settings
 
     from config import settings as production
