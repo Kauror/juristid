@@ -62,6 +62,10 @@ def _payload(request: HttpRequest, comment: PageComment) -> dict[str, Any]:
 def create(request: HttpRequest) -> HttpResponse:
     if not access.may_comment(request):
         return _refuse("Tagasiside jätmiseks vali enda nimi.", 403)
+    if request.content_type != "application/json":
+        # The script sends JSON only; a form post has already been parsed by
+        # the time the view runs, so its body is no longer there to read.
+        return _refuse("Vigane päring.", 415)
     if len(request.body) > MAX_BODY_BYTES:
         return _refuse("Kommentaar on liiga suur.", 413)
     try:

@@ -338,7 +338,12 @@ def _as_reader(settings) -> Client:
 READERS: dict[str, Callable[..., Client]] = {"lawyer": _as_lawyer, "reader": _as_reader}
 
 #: New since r92, and theirs: the persona's own display choices (docs/adr/0221 §2).
-OWN_NEW_PAGES = {"haldus:settings"}
+OWN_NEW_PAGES = {
+    "haldus:settings",
+    # Tagasiside (docs/adr/0263): comments about the app, which every signed-in
+    # persona sees on the pages themselves (KO 18.12); the list adds nothing.
+    "haldus:feedback",
+}
 
 
 @pytest.mark.parametrize("who", sorted(READERS))
@@ -405,6 +410,7 @@ NOT_LINKED = {
     # «Sünkrooni nüüd» is a link only while a mode is set; under OFF (the test
     # database) it is drawn disabled on purpose (templates/haldus/data_sync.html).
     "haldus:data_sync_now": "linked from Lovable's overview while synchronisation is on",
+    "haldus:feedback_export": "a zip download, not a page (tests/test_feedback.py)",
 }
 
 
