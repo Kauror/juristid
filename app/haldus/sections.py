@@ -259,6 +259,16 @@ def may_sign_in_as_administrator(request: HttpRequest) -> bool:
     return admin_session.verified_administrator(request) is None
 
 
+# -- Rakendus --------------------------------------------------------------------------
+
+
+def may_open_feedback(request: HttpRequest) -> bool:
+    """Tagasiside: whoever may leave a comment, or a verified administrator (docs/adr/0263)."""
+    from app.feedback.access import may_open_list
+
+    return may_open_list(request)
+
+
 # -- Ülevaade --------------------------------------------------------------------------
 
 
@@ -604,6 +614,14 @@ GROUPS: tuple[Group, ...] = (
                 everybody,
                 "Juristide rakenduse uuendused ja Lovable'i öiste muudatuste osa.",
                 also=("core:release_notes_lovable", "core:release_notes_lovable_export"),
+            ),
+            Item(
+                "tagasiside",
+                "Tagasiside",
+                "haldus:feedback",
+                may_open_feedback,
+                "Lehtedele jäetud kommentaarid ja nende olek.",
+                also=("haldus:feedback_export",),
             ),
             Item(
                 "kiirklahvid",

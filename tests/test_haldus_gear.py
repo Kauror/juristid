@@ -205,6 +205,7 @@ def test_the_landing_grants_a_specialist_no_protected_route(client):
         "registrid",
         "halduri_seanss",
         "uuendused",
+        "tagasiside",
         "kiirklahvid",
         "definitsioonid",
     ]
@@ -236,6 +237,7 @@ def test_a_signed_in_reader_opens_the_landing_and_no_protected_route(client, set
         "ajaloolised_materjalid",
         "registrid",
         "uuendused",
+        "tagasiside",
         "kiirklahvid",
         "definitsioonid",
     ]

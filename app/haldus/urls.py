@@ -16,6 +16,7 @@ from app.haldus import (
     ai_usage_views,
     data_sync_views,
     db_connections_views,
+    feedback_views,
     letters_views,
     mcp_calls_views,
     onenote_holds,
@@ -46,6 +47,9 @@ urlpatterns = [
         name="db_connections",
     ),
     path("lovable/", views.lovable, name="lovable"),
+    # -- Tagasiside: comments left on the pages, grouped by page type (docs/adr/0263) --
+    path("tagasiside/", feedback_views.feedback_page, name="feedback"),
+    path("tagasiside/laadi.zip", feedback_views.feedback_export, name="feedback_export"),
     # -- Ajaloolised kirjad: Postipoiss letters and their Teemad (docs/adr/0216) --
     path("ajaloolised-kirjad/", letters_views.letters, name="letters"),
     path("ajaloolised-kirjad/<uuid:pk>/", letters_views.decide, name="letters_decide"),

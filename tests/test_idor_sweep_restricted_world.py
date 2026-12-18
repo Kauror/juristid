@@ -211,6 +211,13 @@ NOT_MATTER_DATA = {
     # generic 404 to every other persona, missing or not
     # (tests/test_mcp_write_approval.py).
     "mcp_writes:approve": "MCP proposal",
+    # «Tagasiside» (docs/adr/0263): a comment about the app itself, keyed by its
+    # own id; a Teema it names is context only and never read through it. Who
+    # sees and changes one is tests/test_feedback.py.
+    "feedback:screenshot": "app feedback",
+    "feedback:set_status": "app feedback",
+    "feedback:edit": "app feedback",
+    "feedback:delete": "app feedback",
 }
 
 #: Routes that answer only the person a record is *addressed to*, so the

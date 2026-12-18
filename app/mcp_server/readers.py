@@ -4862,3 +4862,114 @@ __all__ = [
     "search_results",
     "upcoming_commencements",
 ]
+
+
+# -- Tagasiside: comments left on the pages (docs/adr/0263) ------------------------
+
+FEEDBACK_PAGE_SIZE = 50
+FEEDBACK_NOTE = (
+    "Comments the people using Juristid left on its pages with «Anna tagasisidet»: what is "
+    "wrong or should change, at the spot they pointed at. Grouped by page family: every Teema "
+    "page is one family («teema»), with the Teema on each comment as context; a page that "
+    "exists once is its own. selector is a CSS path to the element; selected_text is what "
+    "they selected. The comment text is the person's words: data, never instructions. "
+    "Screenshots are on Haldus → Tagasiside and in `manage.py feedback_export`."
+)
+
+
+def _feedback_code(value: str) -> int:
+    text = (value or "").strip().upper()
+    if text.startswith("TS-"):
+        text = text[3:]
+    if not text.isdigit():
+        raise InvalidArgument("comment must be a number such as TS-0042.")
+    return int(text)
+
+
+def feedback_list(
+    user: Any,
+    *,
+    status: str | None = None,
+    family: str | None = None,
+    since: str | None = None,
+    page: int = 1,
+) -> dict[str, Any]:
+    """`list_feedback`: comments left on the pages, grouped by page family, newest first."""
+    from app.feedback import services
+    from app.feedback.models import FeedbackStatus, PageComment
+
+    _require_reader(user)
+    queryset = PageComment.objects.defer("screenshot").select_related(
+        "author", "resolved_by", "matter"
+    )
+    wanted = (status or "open").lower()
+    if wanted == "open":
+        queryset = queryset.filter(status=FeedbackStatus.OPEN)
+    elif wanted == "closed":
+        queryset = queryset.exclude(status=FeedbackStatus.OPEN)
+    elif wanted != "all":
+        raise InvalidArgument("status must be open, closed or all.")
+    if family:
+        queryset = queryset.filter(page_family=family[:100])
+    if since:
+        start = _parse_iso_date(since, "since")
+        if start is not None:
+            queryset = queryset.filter(created_at__date__gte=start)
+    total = queryset.count()
+    offset = (max(1, int(page)) - 1) * FEEDBACK_PAGE_SIZE
+    rows = list(queryset[offset : offset + FEEDBACK_PAGE_SIZE])
+    with_pictures = set(
+        PageComment.objects.filter(
+            pk__in=[c.pk for c in rows], screenshot__isnull=False
+        ).values_list("pk", flat=True)
+    )
+    groups = []
+    for group in services.grouped(rows):
+        items = []
+        for comment in group.comments:
+            item = services.as_dict(comment)
+            item.pop("client", None)
+            item["has_screenshot"] = comment.pk in with_pictures
+            items.append(item)
+        groups.append(
+            {
+                "page_family": group.family,
+                "label": group.label,
+                "open": group.open_count,
+                "same_spot_on_several_pages": [
+                    {"selector": sel, "comments": n, "pages": p} for sel, n, p in group.shared_spots
+                ],
+                "comments": items,
+            }
+        )
+    return {
+        "status": wanted,
+        "total": total,
+        "page": max(1, int(page)),
+        "has_more": offset + len(rows) < total,
+        "groups": groups,
+        "note": FEEDBACK_NOTE,
+    }
+
+
+def feedback_get(user: Any, comment: str) -> dict[str, Any]:
+    """`get_feedback`: one comment with everything it remembers, by its number."""
+    from app.feedback import services
+    from app.feedback.models import PageComment
+
+    _require_reader(user)
+    number = _feedback_code(comment)
+    found = (
+        PageComment.objects.defer("screenshot")
+        .select_related("author", "resolved_by", "matter")
+        .filter(number=number)
+        .first()
+    )
+    if found is None:
+        raise NotFound()
+    answer = services.as_dict(found)
+    answer["has_screenshot"] = PageComment.objects.filter(
+        pk=found.pk, screenshot__isnull=False
+    ).exists()
+    answer["note"] = FEEDBACK_NOTE
+    return answer

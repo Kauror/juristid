@@ -1786,6 +1786,15 @@ CLASSIFIED_ELSEWHERE: dict[str, str] = {
     "accounts:save_disclosure": "C: the signed-in person's own block states",
     "accounts:save_chart_view": "C: the signed-in person's own chart views (ADR 0262)",
     "accounts:reset_disclosures": "C: resets the signed-in person's own block states",
+    # C — «Tagasiside» (docs/adr/0263): comments about the app itself, left on
+    # any page by any signed-in persona. Not business content: nothing about a
+    # Teema changes, a comment only names the page it was left on. Status and
+    # edits are the author's own (or a verified administrator's / the
+    # department head's), checked in app/feedback/access.py.
+    "feedback:create": "C: a signed-in person's comment about the app (ADR 0263)",
+    "feedback:set_status": "C: closes or reopens an app comment; author, head or admin",
+    "feedback:edit": "C: the author's own open app comment",
+    "feedback:delete": "C: the author's own open app comment",
     # C — «Minu vaated» (docs/adr/0222): the signed-in person's own named Teemad
     # views — a name and a canonical register query, never business content.
     # Saved for `request.user`; renamed and removed only as the sender's own

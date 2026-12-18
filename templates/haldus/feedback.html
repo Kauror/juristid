@@ -1,0 +1,83 @@
+{% extends "haldus/base.html" %}
+{% block title %}Tagasiside · Haldus · {{ application_name }}{% endblock %}
+
+{% comment %}
+Haldus → Rakendus → Tagasiside (docs/adr/0263). Every comment left with «Anna
+tagasisidet», grouped by page type: all Teema pages are one group with the Teema
+on each row; a page that exists once is its own group. «Ava leht» opens the page
+and points at the spot (static/js/feedback.js reads `#tagasiside-<id>`).
+{% endcomment %}
+
+{% block haldus_title %}Tagasiside{% endblock %}
+{% block haldus_context %}<span class="pagehead__context">{{ total }}</span>{% endblock %}
+
+{% block haldus_content %}
+<form class="statdash__controls" method="get" action="{% url 'haldus:feedback' %}">
+  <select class="field__input classify__filter" name="olek" aria-label="Olek" data-autosubmit>
+    {% for key, label in status_filters %}<option value="{{ key }}"{% if chosen.olek == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <select class="field__input classify__filter" name="leht" aria-label="Leht" data-autosubmit>
+    <option value="">Kõik lehed</option>
+    {% for key, label in families %}<option value="{{ key }}"{% if chosen.leht == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <button type="submit" class="button button--quiet button--tiny">Näita</button>
+  {% if total %}<a class="button button--secondary button--tiny" href="{% url 'haldus:feedback_export' %}?olek={{ chosen.olek }}{% if chosen.leht %}&amp;leht={{ chosen.leht|urlencode }}{% endif %}">Lae alla</a>{% endif %}
+</form>
+
+{% if groups %}
+  {% for group in groups %}
+    <section class="panel fbk-group" aria-labelledby="fbk-{{ forloop.counter }}">
+      <h2 class="acctsection__title" id="fbk-{{ forloop.counter }}">{{ group.label }} <span class="fbk-count">{{ group.open_count }} avatud · {{ group.comments|length }} kokku</span></h2>
+      {% if group.shared_spots %}
+        <p class="regwatch__meta">{% for selector, count, page_count in group.shared_spots %}Sama koht {{ page_count }} lehel: {{ count }} kommentaari{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+      {% endif %}
+      <ul class="fbk-list">
+        {% for c in group.comments %}
+          <li class="fbk-item" id="ts-{{ c.number }}">
+            <div class="fbk-item__head">
+              <strong>{{ c.code }}</strong>
+              <span class="statechip {% if c.status == 'OPEN' %}statechip--problem{% else %}statechip--ok{% endif %}">{{ c.get_status_display }}</span>
+              <span class="regwatch__meta">{{ c.author_name }} · {{ c.created_at|date:"j.n.Y H:i" }}{% if c.matter_label %} · {{ c.matter_label }}{% endif %}{% if c.page_title and c.family_label != c.page_title %} · {{ c.page_title }}{% endif %}</span>
+            </div>
+            {% if c.selected_text %}
+              <blockquote class="fbk-quote">{{ c.selected_text|truncatechars:400 }}</blockquote>
+            {% elif c.element_text %}
+              <p class="fbk-target">{{ c.element_text|truncatechars:200 }}</p>
+            {% endif %}
+            <p class="fbk-body">{{ c.body|linebreaksbr }}</p>
+            {% if c.picture %}
+              <a class="fbk-shot" href="{% url 'feedback:screenshot' c.pk %}" target="_blank" rel="noopener"><img src="{% url 'feedback:screenshot' c.pk %}" alt="{{ c.code }} ekraanipilt" loading="lazy"></a>
+            {% endif %}
+            {% if c.resolution_note or c.resolved_by %}
+              <p class="regwatch__meta">{{ c.get_status_display }}{% if c.resolved_by %} · {{ c.resolver_name }}{% endif %}{% if c.resolved_at %} · {{ c.resolved_at|date:"j.n.Y H:i" }}{% endif %}{% if c.resolution_note %} · {{ c.resolution_note }}{% endif %}</p>
+            {% endif %}
+            <div class="fbk-actions">
+              <a class="button button--secondary button--tiny" href="{{ c.path }}#tagasiside-{{ c.pk }}">Ava leht</a>
+              {% if c.may_set_status %}
+                <form method="post" action="{% url 'feedback:set_status' c.pk %}" class="fbk-status">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                  <select class="field__input classify__filter" name="status" aria-label="Olek">
+                    {% for key, label in statuses %}<option value="{{ key }}"{% if c.status == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+                  </select>
+                  <input class="field__input classify__filter" type="text" name="note" maxlength="2000" value="{{ c.resolution_note }}" aria-label="Märkus" placeholder="Märkus">
+                  <button type="submit" class="button button--quiet button--tiny">Salvesta</button>
+                </form>
+              {% endif %}
+              {% if c.may_change %}
+                <form method="post" action="{% url 'feedback:delete' c.pk %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                  <button type="submit" class="button button--quiet button--tiny">Kustuta</button>
+                </form>
+              {% endif %}
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endfor %}
+{% else %}
+  <p class="regwatch__meta">Tagasisidet ei ole.</p>
+{% endif %}
+{% endblock %}

@@ -63,6 +63,7 @@ def test_the_registry_is_the_contracted_one():
         "arendus",
         "halduri_seanss",
         "uuendused",
+        "tagasiside",
         "kiirklahvid",
         "definitsioonid",
     ]

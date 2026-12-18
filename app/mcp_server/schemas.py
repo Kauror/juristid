@@ -658,6 +658,36 @@ class GetDataFreshnessArguments(StrictArguments):
     """No arguments: how current the data is is the same question every time."""
 
 
+class ListFeedbackArguments(StrictArguments):
+    status: Annotated[
+        Literal["open", "closed", "all"] | None,
+        Field(description="open (default), closed (fixed or won't fix) or all."),
+    ] = None
+    page_family: Annotated[
+        str | None,
+        Field(
+            min_length=1,
+            max_length=100,
+            description="One page family: «teema» for every Teema page, or a route such as "
+            "reporting:dashboard.",
+        ),
+    ] = None
+    since: Annotated[IsoDate | None, Field(description="Only comments left on or after.")] = None
+    page: Page | None = None
+
+
+class GetFeedbackArguments(StrictArguments):
+    comment: Annotated[
+        str,
+        Field(
+            min_length=1,
+            max_length=12,
+            pattern=r"^(?i:TS-)?\d{1,7}$",
+            description="The comment's number, TS-0042 or 42.",
+        ),
+    ]
+
+
 # -- outputs -------------------------------------------------------------------
 
 
@@ -767,6 +797,14 @@ class MetricOutput(_ReaderAnswer):
 class DepartmentOutput(_ReaderAnswer):
     """Osakond's Meeskond (a count per colleague, alphabetical, not a ranking) and Tehtud (what the
     department finished in a window), for the department head only."""
+
+
+class FeedbackListOutput(_ReaderAnswer):
+    """Comments left on the pages, grouped by page family, newest first, 50 per page."""
+
+
+class FeedbackOutput(_ReaderAnswer):
+    """One comment: page, element, selected text, author, time, status and the text."""
 
 
 class DataFreshnessOutput(_ReaderAnswer):

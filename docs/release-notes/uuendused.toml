@@ -23,6 +23,14 @@
 # 18.12.2026 (koordinaator, KO otsus eemaldamise kohta ootel): korduvaid 100–300 KB allkirjapilte enam ei salvestata.
 # Kuupäev = paigalduse päev; paranda, kui paigaldus jääb hilisemaks. Kui sama päeva kirje on juba olemas, lisa rida sinna.
 # KO 18.12 («every single one of those also needs a select period selection»): «Vali periood» ja «Viimased 12 kuud» kõigil Statistika vahekaartidel (ADR 0261).
+# KO 18.12.2026 («a feedback layer … Anna tagasisidet … everybody can see the comments»): tagasiside lehtedel (ADR 0263).
+[[day]]
+date = 2026-12-19
+basis = "deployment"
+changes = [
+  "Tagasiside: iga lehe vasakus alanurgas on nupp «Anna tagasisidet». Vajuta sellele, klõpsa lehel kohale, mida kommentaar puudutab, või vali tekst, kirjuta kommentaar ja vajuta «Salvesta». Kommentaariga salvestatakse leht, koht, valitud tekst ja pilt ekraanist. Kommentaarid on lehel nummerdatud märkidena kõigile näha ja avanevad klõpsuga; kõik kommentaarid on koos Haldus → Tagasiside lehel."
+]
+
 [[day]]
 date = 2026-12-18
 basis = "deployment"

@@ -89,5 +89,7 @@ urlpatterns = [
         "teavitused/",
         include(("app.notifications.urls", "notifications"), namespace="notifications"),
     ),
+    # Tagasiside (docs/adr/0263): the page script's endpoints for comments left at a spot.
+    path("tagasiside/", include(("app.feedback.urls", "feedback"), namespace="feedback")),
     path("admin/", admin.site.urls),
 ]
