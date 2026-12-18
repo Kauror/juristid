@@ -54,13 +54,6 @@ def point_user_model_at(table: str) -> None:
         field.__dict__.pop("cached_col", None)
 
 
-def reads_the_view() -> bool:
-    """Whether this process's `User` model is the password-less view."""
-    from app.accounts.models import User
-
-    return User._meta.db_table == MCP_USER_VIEW
-
-
 def use_the_view_in_mcp_processes() -> None:
     """Point `User` at the view when this process is `mcp` or `mcp-writer`."""
     role = (getattr(settings, "JURISTID_PROCESS_ROLE", "") or "").strip().lower()

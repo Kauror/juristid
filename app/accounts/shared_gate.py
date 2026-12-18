@@ -268,15 +268,6 @@ def key_for_address(address: str) -> str:
 # -- throttling ------------------------------------------------------------
 
 
-def lockout_seconds_remaining(request: HttpRequest) -> int:
-    from app.accounts.models import SharedGateThrottle
-
-    record = SharedGateThrottle.objects.filter(client_key=client_key(request)).first()
-    if record is None:
-        return 0
-    return record.seconds_remaining()
-
-
 def attempt(request: HttpRequest, supplied: str) -> AttemptOutcome:
     """Spend one attempt: check the lockout, verify the password, record the result.
 

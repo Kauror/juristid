@@ -84,7 +84,8 @@ def test_the_groups_are_the_contracted_seven_in_order():
         ("susteem", "Süsteem ja õigused"),
         ("rakendus", "Rakendus"),
     ]
-    assert [item.key for item in sections.group_of("lovable").items] == [
+    lovable = next(g for g in sections.GROUPS if any(i.key == "lovable" for i in g.items))
+    assert [item.key for item in lovable.items] == [
         "lovable",
         "onenote",
         "oised_tsuklid",

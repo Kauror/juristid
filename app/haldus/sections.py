@@ -661,10 +661,6 @@ def section(key: str) -> Item:
     return next(item for item in SECTIONS if item.key == key)
 
 
-def group_of(key: str) -> Group:
-    return next(group for group in GROUPS if any(item.key == key for item in group.items))
-
-
 #: URL name → the item that is its sidebar home.
 HOMES: dict[str, Item] = {route: item for item in SECTIONS for route in item.routes}
 

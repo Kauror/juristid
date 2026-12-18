@@ -209,7 +209,7 @@ def test_another_accounts_address_with_my_code_fails_generically(client, moment)
     # It counts as a wrong code against the colleague's grant, not against mine.
     colleague_grant.refresh_from_db()
     assert colleague_grant.failed_attempts == 1
-    assert services.active_grant(me).failed_attempts == 0
+    assert support.active_grant(me).failed_attempts == 0
     # And my code is unspent: it still opens my own consent.
     assert (
         client.post(_url(), support.consent(me, support.code_at(my_secret, moment))).status_code
@@ -273,7 +273,7 @@ def test_an_unknown_address_fails_generically_and_is_throttled(client, moment, s
     assert "Liiga palju katseid" in throttled.content.decode()
     assert not McpAuthorizationCode.objects.exists()
     # No grant was charged for the unknown addresses or for the refused attempt.
-    assert services.active_grant(user).total_failed_attempts == 0
+    assert support.active_grant(user).total_failed_attempts == 0
 
 
 def test_the_enrolment_address_step_counts_on_the_same_throttle(client, moment, settings):

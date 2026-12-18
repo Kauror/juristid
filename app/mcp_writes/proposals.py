@@ -95,16 +95,6 @@ def arguments_digest(
     return hashlib.sha256(canonical_json(payload).encode("utf-8")).hexdigest()
 
 
-def digest_of(proposal: McpWriteProposal) -> str:
-    """The digest recomputed from what the proposal row holds now."""
-    return arguments_digest(
-        operation=proposal.operation,
-        canonical_arguments=proposal.canonical_arguments,
-        user_id=proposal.user_id,
-        grant_id=proposal.grant_id,
-    )
-
-
 # -- the correlation id ---------------------------------------------------------
 
 #: A canonical UUID as text, the only shape `X-Correlation-Id` is accepted in.

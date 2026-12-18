@@ -30,6 +30,7 @@ from tests.mcp_access_support import (
     RESOURCE,
     TUNNEL_RESOURCE,
     VERIFIER,
+    active_grant,
     code_for,
     enable,
     enrolled,
@@ -363,5 +364,5 @@ def test_a_token_for_one_resource_url_verifies_for_the_whole_list_accepted_risk(
     access = verification.verify_access_token(issued.access_token)
     assert access is not None
     assert access.resource == TUNNEL_RESOURCE.rstrip("/")
-    grant = services.active_grant(user)
+    grant = active_grant(user)
     assert grant is not None and grant.status == GrantStatus.ACTIVE
