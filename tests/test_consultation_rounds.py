@@ -466,8 +466,13 @@ def test_d2_explicit_completion_in_words_creates_no_opinion(specialist, second_r
         "Vastati ministeeriumi töörühmas suuliselt.",
     )
     assert matter.pk not in _owed(specialist)
-    # Statistika: an answer in words has no sending day and is never «on time».
-    assert {row.deadline for row in management.answer_rows(_ctx(specialist))} == {_day(FIRST_DUE)}
+    # Statistika (KO 2026-12-18): a written answer with no document is an opinion
+    # on Ülevaade, dated the day it was recorded, so «Arvamused tähtajaks» counts
+    # it too. Only an answer marked oral is left out of both.
+    assert {row.deadline for row in management.answer_rows(_ctx(specialist))} == {
+        _day(FIRST_DUE),
+        _day(SECOND_DUE),
+    }
 
 
 def test_d2_a_send_is_linked_to_the_request_it_is_named_for(specialist, second_round):
@@ -483,10 +488,12 @@ def test_d2_a_send_is_linked_to_the_request_it_is_named_for(specialist, second_r
         expected_revision=deadline_revision(matter),
     )
 
-    rows = {row.deadline: row.group for row in management.answer_rows(_ctx(specialist))}
-    assert rows[_day(FIRST_DUE)] == management.ON_TIME
-    # The request was recorded after that letter went: unverifiable, not on time.
-    assert rows[_day(SECOND_DUE)] == management.CHANGED_AFTER_SENDING
+    # Statistika (KO 2026-12-18) counts as Ülevaade does: one letter is one
+    # opinion, however many requests name it — no longer an «ei saa kontrollida»
+    # row for the later request.
+    rows = management.answer_rows(_ctx(specialist))
+    assert len(rows) == 1
+    assert rows[0].deadline in {_day(FIRST_DUE), _day(SECOND_DUE)}
 
 
 def test_d2_an_official_no_comments_answer_answers_the_request(specialist, second_round):
@@ -511,8 +518,10 @@ def test_d2_an_official_no_comments_answer_answers_the_request(specialist, secon
         == answer
     )
     assert matter.pk not in _owed(specialist)
+    # «Märkusi ei ole» is a send, not an opinion (docs/adr/0174 §4): Ülevaade
+    # does not count it, and since KO's decision of 2026-12-18 neither does Tegevus.
     groups = {row.deadline: row.group for row in management.answer_rows(_ctx(specialist))}
-    assert groups[_day(SECOND_DUE)] == management.LATE
+    assert _day(SECOND_DUE) not in groups
 
 
 @pytest.mark.parametrize(

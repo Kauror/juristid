@@ -214,10 +214,6 @@ def open_grant(user: User) -> McpAccessGrant | None:
     return McpAccessGrant.objects.filter(user=user).exclude(status=GrantStatus.REVOKED).first()
 
 
-def active_grant(user: User) -> McpAccessGrant | None:
-    return McpAccessGrant.objects.filter(user=user, status=GrantStatus.ACTIVE).first()
-
-
 # -- operator actions ------------------------------------------------------------
 
 

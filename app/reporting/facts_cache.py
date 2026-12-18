@@ -14,7 +14,9 @@ moves with every commit, a late commit of an earlier transaction included, and a
 prune moves the generation in its own transaction. The newest id rides along,
 so what a transaction that later rolled back saw is never anybody else's key,
 and a reader inside an atomic block, or in a transaction that has written
-anything, does not use the cache at all.
+anything, does not use the cache at all — except inside `reading_only()`: a
+block its caller opened only to bound its statements («Küsi» runs every tool in
+one, QA w3-04) asks the version, which is ``None`` once it has written.
 
 **Never older than its key.** The version is read *before* the facts. Anything
 committed in between makes the facts newer than the key, never older, and moves
@@ -37,19 +39,37 @@ from __future__ import annotations
 
 import threading
 from collections import OrderedDict
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 
 from django.conf import settings
 from django.db import connection
 from django.utils import timezone
 
-#: Answers kept per process: a few readers × the two functions.
-MAX_ENTRIES = 16
+#: Answers kept per process: a few readers × the four answers.
+MAX_ENTRIES = 32
 
 
 _entries: OrderedDict[tuple[Any, ...], Any] = OrderedDict()
 _lock = threading.Lock()
+_reading_only: ContextVar[bool] = ContextVar("facts_cache_reading_only", default=False)
+
+
+@contextmanager
+def reading_only() -> Iterator[None]:
+    """Let the cache serve readers inside the atomic block this wraps (QA w3-04).
+
+    For a caller that opens a transaction only to bound its statements and
+    writes nothing in it. Should it write after all, `version()` is ``None``
+    from then on and every read goes to the database, as in autocommit.
+    """
+    token = _reading_only.set(True)
+    try:
+        yield
+    finally:
+        _reading_only.reset(token)
 
 
 def enabled() -> bool:
@@ -100,10 +120,13 @@ def _under_break_glass(user: Any) -> bool:
 def kept[T](name: str, user: Any, build: Callable[[], T], copy: Callable[[T], T]) -> T:
     """``build()``'s answer for ``user``, kept while the facts' tables are unchanged."""
     reader = _reader_key(user)
-    if reader is None or not enabled() or connection.in_atomic_block:
+    if reader is None or not enabled():
+        return build()
+    if connection.in_atomic_block and not _reading_only.get():
         # Inside an atomic block the transaction may already have written, and
         # finding out costs a query on every call: such a reader reads the
-        # database. Requests run in autocommit (no ATOMIC_REQUESTS).
+        # database, unless its caller said the block only reads. Requests run
+        # in autocommit (no ATOMIC_REQUESTS).
         return build()
     current = version()
     if current is None or _under_break_glass(user):

@@ -86,7 +86,7 @@ while :; do
     --data-root "$DATA_ROOT" \
     --backup-root "$BACKUP_ROOT" >>"$LOG" 2>&1 || rc=$?
   [ "$rc" != 0 ] || break
-  tail -n +"$((before + 1))" "$LOG" | grep -q 'another operation holds' || break
+  grep -q 'another operation holds' <<<"$(tail -n +"$((before + 1))" "$LOG")" || break
   [ "$attempt" -lt "$LOCK_WAIT_MINUTES" ] || break
   say "WAIT the host lock is held; trying again in ${LOCK_RETRY_SECONDS}s (attempt $attempt of $LOCK_WAIT_MINUTES)"
   sleep "$LOCK_RETRY_SECONDS"

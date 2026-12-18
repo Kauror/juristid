@@ -163,12 +163,6 @@ class MetricDefinition:
         """``KEY@version`` — what an export column and an audit trail record."""
         return f"{self.key}@{self.version}"
 
-    def accepts_record_mode(self, value: str) -> bool:
-        return not self.eligible_record_modes or value in self.eligible_record_modes
-
-    def accepts_origin(self, value: str) -> bool:
-        return not self.eligible_origins or value in self.eligible_origins
-
 
 @dataclass(frozen=True)
 class Segment:
@@ -185,9 +179,6 @@ class Segment:
     #: True for "Teadmata aasta", "Klassifitseerimata", "Vastutaja määramata".
     #: Rendered differently and never dropped from the denominator (brief 42).
     is_unknown: bool = False
-
-    def share_of(self, total: int) -> float:
-        return (self.value / total) if total else 0.0
 
 
 @dataclass(frozen=True)
@@ -394,14 +385,6 @@ class MetricResult:
         return self.definition.key
 
     @property
-    def definition_version(self) -> int:
-        return self.definition.version
-
-    @property
-    def time_basis_label(self) -> str:
-        return TimeBasis(self.definition.time_basis).label
-
-    @property
     def has_value(self) -> bool:
         """Whether a number may be printed at all.
 
@@ -417,28 +400,6 @@ class MetricResult:
             return None
         count = self.coverage_count or 0
         return 100.0 * count / self.coverage_denominator
-
-    @property
-    def is_whole_corpus(self) -> bool:
-        """Whether the metric's own basis already says "the whole corpus"."""
-        return self.definition.time_basis == TimeBasis.WHOLE_CORPUS
-
-    @property
-    def coverage_css(self) -> str:
-        """The coverage percentage as a CSS length, with a decimal point.
-
-        Not ``|floatformat`` in the template: Django localizes it, and Estonian
-        writes 16,7 — which is correct in the sentence beside the bar and
-        useless inside ``style="width:…%"`` (see ``charts.Bar.width_css``).
-        """
-        percentage = self.coverage_percentage
-        return "0.0" if percentage is None else f"{percentage:.1f}"
-
-    @property
-    def missing_from_coverage(self) -> int:
-        if self.coverage_denominator is None:
-            return 0
-        return self.coverage_denominator - (self.coverage_count or 0)
 
     @property
     def segment_total(self) -> int:
@@ -461,10 +422,6 @@ class MetricResult:
         memberships (13.4 %); the shares may then add up past 100 % (QA w2-02).
         """
         return self.population_count if self.groups_overlap else self.segment_total
-
-    @property
-    def largest_segment(self) -> int:
-        return max((segment.value for segment in self.segments), default=0)
 
     def with_note(self, note: str) -> MetricResult:
         return replace(self, notes=(*self.notes, note))

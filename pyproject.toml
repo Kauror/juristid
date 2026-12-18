@@ -95,7 +95,13 @@ target-version = "py313"
 extend-exclude = ["*/migrations/*.py"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "C4", "DJ", "S", "RUF"]
+# W605, PLE251x: an escape that is not one, and a control or invisible byte in a
+# literal. Four test regexes once held a raw backspace where `\b` was meant, and
+# the checks built on them could not fail (code QA W5-01, 12.2026).
+select = [
+    "E", "F", "I", "UP", "B", "C4", "DJ", "S", "RUF",
+    "W605", "PLE2510", "PLE2512", "PLE2513", "PLE2514", "PLE2515", "PT014",
+]
 ignore = [
     "RUF001", # ambiguous unicode in strings: Estonian text is expected
     "RUF002",

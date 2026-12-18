@@ -156,7 +156,8 @@ def _problems(error: ValidationError) -> str:
 def run(user: Any, name: str, raw: Any) -> ToolRun:
     """Call one tool as ``user`` with the model's ``raw`` arguments."""
     from app.mcp_server.db_role import bounded_statement_timeout
-    from app.mcp_server.server import read_labelled
+    from app.mcp_server.server import read_labelled, reader_refusal
+    from app.reporting import facts_cache
 
     started = time.monotonic()
     arguments = dict(raw) if isinstance(raw, Mapping) else {}
@@ -180,15 +181,15 @@ def run(user: Any, name: str, raw: Any) -> ToolRun:
         return done("invalid_argument", error=_problems(exc))
     readers = importlib.import_module(READERS_MODULE)
     try:
-        with bounded_statement_timeout(STATEMENT_TIMEOUT_MS):
+        # The block only bounds the readers' statements: the kept opinion facts
+        # may serve them (QA w3-04).
+        with facts_cache.reading_only(), bounded_statement_timeout(STATEMENT_TIMEOUT_MS):
             answer = read_labelled(spec, readers, user, validated)
-    except readers.NotFound:
-        return done("not_found", error=NOT_FOUND)
-    except readers.InvalidArgument as exc:
-        return done("invalid_argument", error=" ".join(str(exc).split())[:300] or FAILED)
-    except readers.ReaderError as exc:
-        return done("reader_error", error=" ".join(str(exc).split())[:300] or FAILED)
-    except Exception as exc:  # the exception's text can carry data; its type cannot
+    except Exception as exc:
+        refusal = reader_refusal(exc, readers, not_found=NOT_FOUND, invalid=FAILED, failed=FAILED)
+        if refusal is not None:
+            return done(refusal[0], error=refusal[1])
+        # The exception's text can carry data; its type cannot.
         logger.error("stats chat tool %s failed: %s", name, type(exc).__name__)
         return done("error", error=FAILED)
     if not isinstance(answer, Mapping):

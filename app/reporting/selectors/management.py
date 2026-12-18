@@ -7,8 +7,9 @@ product already stores and each with its own catalogue entry
 * how long Koda was given to prepare an opinion — ``Saabus`` to the open, else
   the last ended, ``Arvamuse tähtaeg``: the rule Ülevaade and the MCP
   statistics read (``RESPONSE_PREPARATION_TIME``, QA w2-07);
-* whether the answer went in time — the actual send date against the deadline
-  that was in force **when it was sent** (``OPINIONS_ON_TIME``);
+* whether the answer went in time — Ülevaade's «Õigeaegselt»: every sent
+  opinion with a deadline, sent on or before it (``OPINIONS_ON_TIME``, KO
+  2026-12-18, QA w2-07);
 * this year so far against the same stretch of last year
   (``SUBMISSIONS_SENT_YOY_CHANGE``);
 * how much of each year's work is European, by the reviewed `Õigusakt` group
@@ -17,23 +18,16 @@ product already stores and each with its own catalogue entry
 * how sending is spread over the months of each year
   (``SUBMISSIONS_SENT_BY_MONTH_AND_YEAR``).
 
-Three rules run through all of them, and each is a way these numbers would
+Two rules run through all of them, and each is a way these numbers would
 otherwise lie.
 
 **A Chamber initiative is not an incoming request.** A Teema on the «Koja
 algatus» track was started by Koda; nobody asked it for an opinion, and an
 internal target date on it is ordinary work, not an `Arvamuse tähtaeg`
-(docs/adr/0151). It is excluded from both deadline populations, and the number
-excluded is said beside them.
-
-**A deadline is judged as it stood when the letter went.** `Arvamuse tähtaeg`
-keeps its history (docs/adr/0135), so the deadline an answer named is checked
-against that history: if the deadline changed — moved, replaced, or recorded at
-all — after the opinion was sent, the deadline in force at sending cannot be
-established, and the answer is shown as *not verifiable* rather than judged
-against a later date. A deadline from before the history was kept has no record
-of its revisions and is not verifiable either. Neither is counted as on time or
-as late; both are counted, and both open their list.
+(docs/adr/0151). It is excluded from the days-given population, and the number
+excluded is said beside it. «Arvamused tähtajaks» counts exactly what Ülevaade's
+«Õigeaegselt» counts (`opinions.opinion_facts`), initiatives included, so the
+two tabs give one figure (KO, 2026-12-18).
 
 **Every number opens the rows it counted.** The deadline and composition
 metrics have no register filter that could express their groups, so their rows
@@ -52,7 +46,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from typing import Any
 from urllib.parse import urlencode
 
@@ -76,7 +70,6 @@ from django.utils import timezone
 
 from app.core.dates import format_estonian_date
 from app.core.request_params import digits_or_none
-from app.matters.enums import ResponseDeadlineOutcome
 from app.matters.models import Matter, MatterResponseDeadline
 from app.matters.selectors import DATA_CLASS_REAL, MISSING, UNKNOWN_YEAR
 from app.reporting import metric_catalogue as keys
@@ -95,7 +88,7 @@ from app.reporting.metric_types import (
     Segment,
     distribution_from,
 )
-from app.reporting.opinions import deadlines_given
+from app.reporting.opinions import OpinionFact, deadlines_given
 from app.reporting.rounding import one_decimal_percent, whole
 from app.reporting.rounding import percent as half_up_percent
 from app.reporting.selectors import sent_opinions
@@ -106,16 +99,13 @@ from app.reporting.selectors.base import (
     population_for,
     register_url,
     simple_result,
-    visible_matters,
 )
 from app.reporting.selectors.matters import UNKNOWN_YEAR_LABEL
 from app.reporting.selectors.portfolio import MONTH_LABELS, same_day_last_year
 from app.reporting.selectors.submissions import (
     SENT_NOTE,
     all_sent,
-    sent_submissions,
 )
-from app.submissions.enums import SentAtPrecision, SubmissionStatus
 from app.submissions.models import Submission
 from app.taxonomy.legal_instruments import DOMESTIC_LEGAL_INSTRUMENT_KEYS, EU_LEGAL_INSTRUMENT_KEYS
 from app.workflow.enums import Track
@@ -370,37 +360,16 @@ def response_preparation_time(context: ReportingContext) -> MetricResult:
 ON_TIME = "ajal"
 LATE = "hiljem"
 VERIFIABLE = "kontrollitav"
-CHANGED_AFTER_SENDING = "muutus"
-#: A date-only send and the request recorded on that same Tallinn day: which
-#: came first is not known, so the answer is not judged (owner decision D10,
-#: 2026-10-14; DC-STATS-02).
-SAME_DAY_REQUEST = "samapaev"
-BEFORE_HISTORY = "ajaloota"
-WITHDRAWN = "tagasi"
 ANSWER_GROUP_LABELS: dict[str, str] = {
     VERIFIABLE: "Kontrollitavad vastused",
     ON_TIME: "Tähtajaks",
     LATE: "Pärast tähtaega",
-    # The reason comes first, so three bars that cannot be verified can be told
-    # apart however narrowly they are cut; «ei saa kontrollida» is their note
-    # and the list heading (visual QA 2026-10-13, ISSUE-4).
-    CHANGED_AFTER_SENDING: "Tähtaeg muutus või lisati pärast saatmist",
-    SAME_DAY_REQUEST: "Küsiti saatmise päeval, järjekord teadmata",
-    BEFORE_HISTORY: "Tähtaeg on enne tähtaegade ajalugu",
-    WITHDRAWN: "Vastus on tagasi võetud",
 }
-UNVERIFIABLE_NOTE = "Ei saa kontrollida · ei ole protsendis"
-UNVERIFIABLE_GROUPS: tuple[str, ...] = (
-    CHANGED_AFTER_SENDING,
-    SAME_DAY_REQUEST,
-    BEFORE_HISTORY,
-    WITHDRAWN,
-)
 
 
 @dataclass(frozen=True)
 class AnswerRow:
-    """One answered request: the deadline it named and the opinion that answered it."""
+    """One sent opinion with a deadline: the deadline it answered and the day it went."""
 
     matter_id: Any
     matter_title: str
@@ -418,62 +387,26 @@ class AnswerRow:
         return self.group in (ON_TIME, LATE)
 
 
-def _later_than_sending(
-    moment: datetime, sent_at: datetime, precision: str, *, same_day: bool
-) -> bool:
-    """Whether ``moment`` falls after the letter went.
+def _sent_facts(context: ReportingContext) -> list[OpinionFact]:
+    return context.shared("management.sent_facts", lambda: _read_sent_facts(context))
 
-    With a real timestamp the two instants are compared. With a date-only send
-    — the anchor time in the column is nobody's statement — the comparison is
-    by Tallinn calendar day, and ``same_day`` says how a change on the sending
-    day itself is read: as *after* (the order within that day is unknown, so it
-    cannot be ruled out). The moment a request was recorded is asked with
-    ``same_day=False`` and its sending-day case separately
-    (:func:`_on_the_sending_day`), so it reads «järjekord teadmata» rather than
-    either order (owner decision D10, 2026-10-14).
+
+def _read_sent_facts(context: ReportingContext) -> list[OpinionFact]:
+    """Ülevaade's sent opinions on this context's Teemad, sent in the period.
+
+    The same facts Ülevaade's «Õigeaegselt», «Küsi» and the MCP statistics count
+    (`opinions.opinion_facts`), narrowed by this page's filters through
+    ``visible_matters`` — so with no filter the two tabs count the same opinions
+    (KO, 2026-12-18; QA w2-07).
     """
-    if precision != SentAtPrecision.DATE:
-        return moment > sent_at
-    moment_day, sent_day = timezone.localdate(moment), timezone.localdate(sent_at)
-    return moment_day >= sent_day if same_day else moment_day > sent_day
-
-
-def _on_the_sending_day(moment: datetime, sent_at: datetime, precision: str) -> bool:
-    """A date-only send and ``moment`` on the same Tallinn day: their order is unknown.
-
-    With a real timestamp the instants are ordered and this is never true. With
-    a date-only send the anchor time is nobody's statement, so a request
-    recorded that day may have come before the letter or after it — neither is
-    invented (D10: «ei saa kontrollida», not on time or late).
-    """
-    if precision != SentAtPrecision.DATE:
-        return False
-    return timezone.localdate(moment) == timezone.localdate(sent_at)
-
-
-def _answered_population(context: ReportingContext) -> QuerySet[MatterResponseDeadline]:
-    """Answered requests on visible Matters, naming an opinion this reader may see.
-
-    The deadline history has no visibility of its own and is read only through
-    its Matter; the opinion keeps its own, so a restricted opinion on an
-    ordinary Matter takes its answer out of the population for a reader who may
-    not see it (docs/adr/0137).
-    """
-    sent = Submission.objects.visible_to(context.viewer).filter(
-        status__in=(SubmissionStatus.SENT, SubmissionStatus.WITHDRAWN, SubmissionStatus.SUPERSEDED),
-        sent_at__isnull=False,
-    )
-    queryset = MatterResponseDeadline.objects.filter(
-        outcome=ResponseDeadlineOutcome.ANSWERED,
-        submission__in=sent,
-        matter__in=visible_matters(context),
-    )
-    if not context.period.is_all:
-        queryset = queryset.filter(
-            submission__sent_at__gte=context.period.start_datetime(),
-            submission__sent_at__lt=context.period.end_datetime(),
-        )
-    return queryset
+    # The page's sent-opinion facts, read once per request (audit PERF-01):
+    # the same facts on the same Teemad, already narrowed by ``visible_matters``.
+    start, end = context.period.start_date, context.period.end_date
+    return [
+        fact
+        for fact in sent_opinions.facts(context)
+        if (start is None or fact.sent_on >= start) and (end is None or fact.sent_on <= end)
+    ]
 
 
 def answer_rows(context: ReportingContext) -> list[AnswerRow]:
@@ -481,50 +414,26 @@ def answer_rows(context: ReportingContext) -> list[AnswerRow]:
 
 
 def _answer_rows(context: ReportingContext) -> list[AnswerRow]:
-    answered = list(
-        _answered_population(context)
-        .exclude(matter__track=Track.KODA_INITIATIVE)
-        .select_related("matter", "submission")
-        .order_by("submission__sent_at", "pk")
-    )
-    # Every history row of the same Matters, to see whether the current
-    # deadline changed between the send and the answer being recorded.
-    others: dict[Any, list[MatterResponseDeadline]] = defaultdict(list)
-    for row in MatterResponseDeadline.objects.filter(
-        matter_id__in={row.matter_id for row in answered}
-    ).only("pk", "matter_id", "ended_at"):
-        others[row.matter_id].append(row)
-
+    dated = [fact for fact in _sent_facts(context) if fact.deadline is not None]
+    titles = {
+        str(pk): title
+        for pk, title in Submission.objects.filter(
+            pk__in=[fact.submission_id for fact in dated if fact.submission_id]
+        ).values_list("pk", "title")
+    }
     rows: list[AnswerRow] = []
-    for row in answered:
-        submission = row.submission
-        if submission is None or submission.sent_at is None:  # pragma: no cover - filtered above
+    for fact in dated:
+        if fact.deadline is None:  # pragma: no cover - filtered above
             continue
-        sent_at, precision = submission.sent_at, submission.sent_at_precision
-        sent_on = timezone.localdate(sent_at)
-        if submission.status == SubmissionStatus.WITHDRAWN:
-            group = WITHDRAWN
-        elif row.requested_at is None:
-            group = BEFORE_HISTORY
-        elif _later_than_sending(row.requested_at, sent_at, precision, same_day=False) or any(
-            other.pk != row.pk
-            and other.ended_at < row.ended_at
-            and _later_than_sending(other.ended_at, sent_at, precision, same_day=True)
-            for other in others[row.matter_id]
-        ):
-            group = CHANGED_AFTER_SENDING
-        elif _on_the_sending_day(row.requested_at, sent_at, precision):
-            group = SAME_DAY_REQUEST
-        else:
-            group = ON_TIME if sent_on <= row.deadline else LATE
         rows.append(
             AnswerRow(
-                matter_id=row.matter_id,
-                matter_title=row.matter.title,
-                submission_title=submission.title,
-                deadline=row.deadline,
-                sent_on=sent_on,
-                group=group,
+                matter_id=fact.matter.matter_id,
+                matter_title=fact.matter.title,
+                submission_title=titles.get(fact.submission_id) or fact.source_label,
+                deadline=fact.deadline,
+                sent_on=fact.sent_on,
+                # Ülevaade's own rule: sent on or before the deadline it answered.
+                group=ON_TIME if fact.on_time else LATE,
             )
         )
     return rows
@@ -561,59 +470,11 @@ def opinions_on_time(context: ReportingContext) -> MetricResult:
         )
         for key in (ON_TIME, LATE)
     ]
-    segments.extend(
-        Segment(
-            label=ANSWER_GROUP_LABELS[key],
-            value=by_group[key],
-            url=link(key),
-            note=UNVERIFIABLE_NOTE,
-            is_unknown=True,
-        )
-        for key in UNVERIFIABLE_GROUPS
-        if by_group[key]
-    )
 
-    population = _answered_population(context)
-    initiatives = count(population.filter(matter__track=Track.KODA_INITIATIVE))
-    notes: list[str] = [
-        f"Katvus: arvesse lähevad ainult seotud tähtajad — alates "
-        f"{format_estonian_date(DEADLINE_HISTORY_SINCE)}, kui arvamuse salvestamisel "
-        "nimetatakse tähtaeg, millele see vastab. Varem saadetud ja arhiivist "
-        "taastatud arvamustel seost ei ole ja neid kuupäeva järgi ei seota."
-    ]
-    if verifiable:
-        notes.append(
-            f"{by_group[ON_TIME]} {verifiable}-st kontrollitavast vastusest saadeti "
-            "hiljemalt saatmise ajal kehtinud tähtajal."
-        )
-    unverifiable = len(rows) - verifiable
-    if unverifiable:
-        notes.append(
-            f"{unverifiable} vastust ei saa kontrollida ega ole protsendis — "
-            "praegust tähtaega nende hindamiseks ei kasutata, ka siis, kui tähtaeg "
-            "lisati alles pärast saatmist."
-        )
-    note_only = count(
-        MatterResponseDeadline.objects.filter(
-            outcome=ResponseDeadlineOutcome.ANSWERED,
-            submission__isnull=True,
-            matter__in=visible_matters(context).exclude(track=Track.KODA_INITIATIVE),
-        ).filter(_ended_in_period(context))
-    )
-    if note_only:
-        notes.append(
-            f"{note_only} tähtajale vastati ilma Juristides saadetud arvamuseta "
-            "(ainult selgitusega); neil ei ole saatmise kuupäeva."
-        )
-    unnamed = count(
-        sent_submissions(context)
-        .exclude(matter__track=Track.KODA_INITIATIVE)
-        .filter(answered_response_deadlines__isnull=True)
-    )
+    notes: list[str] = []
+    unnamed = sum(1 for fact in _sent_facts(context) if fact.deadline is None)
     if unnamed:
         notes.append(unnamed_opinions_note(unnamed))
-    if initiatives:
-        notes.append(INITIATIVE_NOTE.format(count=initiatives))
 
     percent = half_up_percent(by_group[ON_TIME], verifiable) if verifiable else 0
     return simple_result(
@@ -628,16 +489,6 @@ def opinions_on_time(context: ReportingContext) -> MetricResult:
         segments=tuple(segments),
         notes=tuple(notes),
         status=None if verifiable else MetricStatus.INSUFFICIENT_DATA,
-    )
-
-
-def _ended_in_period(context: ReportingContext) -> Q:
-    """An answer given in words has no send date; it is dated when it was recorded."""
-    if context.period.is_all:
-        return Q()
-    return Q(
-        ended_at__gte=context.period.start_datetime(),
-        ended_at__lt=context.period.end_datetime(),
     )
 
 
@@ -1192,8 +1043,7 @@ def _answer_list(context: ReportingContext, group: str, year: str) -> RowList:
     ]
     return RowList(
         heading=definition(keys.OPINIONS_ON_TIME).label_et,
-        group_label=ANSWER_GROUP_LABELS[group]
-        + (" — ei saa kontrollida" if group in UNVERIFIABLE_GROUPS else ""),
+        group_label=ANSWER_GROUP_LABELS[group],
         columns=("Arvamus", "Saadetud", "Tähtaeg, millele vastati", "Päevi pärast tähtaega"),
         rows=tuple(
             ListRow(

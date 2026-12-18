@@ -12,6 +12,8 @@ from __future__ import annotations
 import pytest
 from django.urls import reverse
 
+from app.accounts import capabilities
+from app.accounts.enums import Capability, UserRole
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.matters import handover_views
@@ -148,6 +150,21 @@ def test_only_those_who_may_assign_work_reach_it(client, make) -> None:
     taker = factories.UserFactory()
     client.force_login(make())
     assert client.get(URL).status_code in (403, 404)
+    response = client.post(URL, {"owner": str(taker.pk), "teemad": [str(matter.pk)]})
+    assert response.status_code in (403, 404)
+    assert _owner_of(matter) != taker.pk
+
+
+def test_a_writer_whose_assign_work_was_withdrawn_cannot_hand_over(client) -> None:
+    """A reader or an administrator is already stopped by `business_write_required`;
+    a writer whose `work.assign` was withdrawn is stopped only by `may_assign_work`."""
+    withdrawn = factories.UserFactory(
+        role=UserRole.SPECIALIST,
+        capability_overrides={Capability.ASSIGN_WORK.value: capabilities.DENY},
+    )
+    matter = factories.MatterFactory()
+    taker = factories.UserFactory()
+    client.force_login(withdrawn)
     response = client.post(URL, {"owner": str(taker.pk), "teemad": [str(matter.pk)]})
     assert response.status_code in (403, 404)
     assert _owner_of(matter) != taker.pk

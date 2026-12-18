@@ -8,10 +8,13 @@ it wants is present and never that some other text is absent.
 from __future__ import annotations
 
 import re
+import typing
 from pathlib import Path
 
 import pytest
 from django.conf import settings
+
+from app.reporting import charts
 
 TEMPLATE_ROOTS = [Path(directory) for directory in settings.TEMPLATES[0]["DIRS"]]
 
@@ -104,12 +107,46 @@ def test_every_label_reference_points_at_a_heading_in_the_same_file(template: Pa
 #: unit. Deliberately not every variable inside a `style="…"` — a CSS custom
 #: property name is a string and localization cannot touch it.
 _STYLE_VARIABLE = re.compile(r'style="[^"]*:\s*\{\{\s*([^}]+?)\s*\}\}\s*(?:%|px|rem|em|vh|vw)')
-_SVG_GEOMETRY = re.compile(r'(?:cx|cy|x1|y1|x2|y2|x|y|r|width|height)="\{\{\s*([^}]+?)\s*\}\}"')
+_SVG_GEOMETRY = re.compile(r'\b(?:cx|cy|x1|y1|x2|y2|x|y|r|width|height)="\{\{\s*([^}]+?)\s*\}\}"')
 
 #: Expressions that are safe there: a name ending in `_css` is a string this
 #: codebase formatted itself, and an integer is not localized unless
 #: USE_THOUSAND_SEPARATOR is on, which it is not.
 _SAFE_GEOMETRY = re.compile(r"(_css|\.width|\.height)$")
+
+#: The chart geometry `app/reporting/charts.py` already formats in Python: each
+#: template expression, and the attribute it reads. The test below holds every
+#: one of them to a `str` or `int` type, so a float slipping back in fails there.
+_FORMATTED_IN_PYTHON: dict[str, tuple[type, str]] = {
+    "point.cx": (charts.Point, "cx"),
+    "point.cy": (charts.Point, "cy"),
+    "item.donut.size": (charts.Donut, "size"),
+    "item.donut.centre": (charts.Donut, "centre"),
+    "column.x": (charts.Column, "x"),
+    "column.y": (charts.Column, "y"),
+    "column.centre": (charts.Column, "centre"),
+    "column.value_y": (charts.Column, "value_y"),
+    "part.x": (charts.StackPart, "x"),
+    "row.y": (charts.StackRow, "y"),
+    "row.text_y": (charts.StackRow, "text_y"),
+    "row.total_x": (charts.StackRow, "total_x"),
+    "item.charts.stacked.bar_height": (charts.Stacked, "bar_height"),
+    "bar.x": (charts.GroupBar, "x"),
+    "bar.y": (charts.GroupBar, "y"),
+    "group.centre": (charts.BarGroup, "centre"),
+}
+
+
+@pytest.mark.parametrize("expression", sorted(_FORMATTED_IN_PYTHON))
+def test_the_chart_geometry_exempted_below_is_a_string_or_an_integer(expression: str) -> None:
+    """The exemption is only as good as the type behind it."""
+    owner, name = _FORMATTED_IN_PYTHON[expression]
+    member = getattr(owner, name, None)
+    if isinstance(member, property):
+        kind = typing.get_type_hints(member.fget)["return"]
+    else:
+        kind = typing.get_type_hints(owner)[name]
+    assert kind in (str, int), f"{owner.__name__}.{name} is {kind}, not a formatted string"
 
 
 @pytest.mark.parametrize("template", _templates(), ids=lambda p: p.name)
@@ -131,6 +168,7 @@ def test_no_css_or_svg_length_is_rendered_through_localization(template: Path) -
         for pattern in (_STYLE_VARIABLE, _SVG_GEOMETRY)
         for expression in pattern.findall(source)
         if not _SAFE_GEOMETRY.search(expression.split("|")[0].strip())
+        and expression.split("|")[0].strip() not in _FORMATTED_IN_PYTHON
     ]
     assert not offenders, (
         f"{template.name} renders {offenders} into a CSS or SVG length. "

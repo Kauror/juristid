@@ -71,24 +71,11 @@ def ended(action: NextAction, when: dt.datetime) -> NextAction:
     return action
 
 
-def overview(user: Any, today: dt.date = FRIDAY, *, subject: Any = None) -> wo.WeekOverview:
-    """The dormant component, built exactly as Minu asjad built it in r97–r99.
-
-    Minu asjad no longer builds it (r100, owner's decision of 2026-11-29), so the
-    tests build it themselves — over the same scope, subject and read of the work
-    model the page used — and keep the component's rules under test.
-    """
-    subject = subject if subject is not None else user
-    work = build_my_work(user, today=today, subject=subject)
-    scope = wo.SELF if work.is_self else wo.COLLEAGUE
-    return wo.build_week_overview(wo.make_ctx(user, scope, subject, today), items=work.items)
-
-
-def value(figures: list[wo.WeekFigure], key: str) -> int:
-    figure = next(f for f in figures if f.key == key)
-    # A history figure whose coverage does not reach back to the week reads «—»
-    # (value None) when nothing was found: unmeasured, which is asserted elsewhere.
-    return figure.cell.value or 0
+def count(user: Any, kind: str, today: dt.date = FRIDAY) -> int:
+    """How many records of ``kind`` the person's week holds, read through the one
+    resolver the records page (`matters:my_week_records`) lists."""
+    ctx = wo.make_ctx(user, wo.SELF, user, today)
+    return len(wo.records(ctx, kind, stat_periods.Span(ctx.week.start, ctx.week.end)))
 
 
 def ctx_of(user: Any, today: dt.date, scope: str = wo.SELF, viewer: Any = None) -> wo.Ctx:
@@ -127,8 +114,7 @@ def test_done_postponed_date_changed_superseded_and_cancelled_are_five_things(sp
     gone = cancel_next_action(action=step(a_matter(specialist, "E"), specialist), actor=specialist)
     ended(gone, at(dt.date(2026, 10, 6)))
 
-    actions = overview(specialist).actions
-    assert {f.key: value(actions, f.key) for f in actions if f.key != wo.OUTSTANDING} == {
+    assert {kind: count(specialist, kind) for kind in wo.HISTORY_KINDS} == {
         wo.DONE: 1,
         wo.REVIEWED: 0,
         wo.POSTPONED: 1,
@@ -187,8 +173,8 @@ def test_somebody_elses_completion_and_the_systems_are_not_mine(
     automatic = a_matter(specialist, "Automaatne")
     system = complete_next_action(action=step(automatic, specialist), actor=None)
     ended(system, at(dt.date(2026, 10, 6)))
-    assert value(overview(specialist).actions, wo.DONE) == 0
-    assert value(overview(other_specialist).actions, wo.DONE) == 1
+    assert count(specialist, wo.DONE) == 0
+    assert count(other_specialist, wo.DONE) == 1
 
 
 def test_a_completion_and_its_successor_are_two_facts(specialist) -> None:
@@ -196,9 +182,8 @@ def test_a_completion_and_its_successor_are_two_facts(specialist) -> None:
     first = complete_next_action(action=step(matter, specialist), actor=specialist)
     ended(first, at(dt.date(2026, 10, 6)))
     step(matter, specialist, "Järgmine", dt.date(2026, 10, 12))
-    actions = overview(specialist).actions
-    assert value(actions, wo.DONE) == 1
-    assert value(actions, wo.OUTSTANDING) == 0  # due next week, not owed by Sunday
+    assert count(specialist, wo.DONE) == 1
+    assert count(specialist, wo.OUTSTANDING) == 0  # due next week, not owed by Sunday
 
 
 @pytest.mark.parametrize(
@@ -213,7 +198,7 @@ def test_a_completion_and_its_successor_are_two_facts(specialist) -> None:
 def test_the_week_boundary_is_the_tallinn_midnight(specialist, moment, counted) -> None:
     action = complete_next_action(action=step(a_matter(specialist), specialist), actor=specialist)
     ended(action, moment)
-    assert value(overview(specialist).actions, wo.DONE) == int(counted)
+    assert count(specialist, wo.DONE) == int(counted)
 
 
 # --- reviews -------------------------------------------------------------------
@@ -244,19 +229,7 @@ def test_every_review_event_is_counted_and_keeps_its_identity(specialist) -> Non
 
 def test_a_passed_review_date_is_not_an_overdue_obligation(specialist) -> None:
     _waiting(specialist, dt.date(2026, 10, 1))
-    view = overview(specialist)
-    assert value(view.actions, wo.OUTSTANDING) == 0
-    assert not [row for row in view.seven_days if row.is_late]
-
-
-def test_the_seven_day_panel_holds_open_work_only(specialist) -> None:
-    kept, finished = a_matter(specialist, "Avatud"), a_matter(specialist, "Tehtud")
-    step(kept, specialist, "Kirjuta", dt.date(2026, 10, 12))
-    complete_next_action(
-        action=step(finished, specialist, "Valmis", dt.date(2026, 10, 12)), actor=specialist
-    )
-    rows = overview(specialist).seven_days
-    assert [row.matter.pk for row in rows] == [kept.pk]
+    assert count(specialist, wo.OUTSTANDING) == 0
 
 
 # --- the figure and the page behind it are one population ----------------------
@@ -289,40 +262,28 @@ def _world(owner: Any, other: Any) -> None:
 
 
 @pytest.mark.parametrize("scope", [wo.SELF, wo.DEPARTMENT])
-def test_the_records_page_lists_exactly_the_records_the_figure_counted(
+def test_the_records_page_lists_exactly_the_records_the_resolver_returns(
     client, specialist, other_specialist, department_head, scope
 ) -> None:
     _world(specialist, other_specialist)
     today = timezone.localdate()
     viewer = department_head if scope == wo.DEPARTMENT else specialist
     ctx = ctx_of(specialist, today, scope, viewer)
-    built = wo.build_week_overview(
-        ctx,
-        items=__import__("app.matters.work_items", fromlist=["work_items"]).work_items(
-            viewer,
-            today=today,
-            responsible=None if scope == wo.DEPARTMENT else specialist,
-        ),
-    )
+    dept = scope == wo.DEPARTMENT
     client.force_login(viewer)
     checked = 0
-    for group in (built.opinions, built.actions, built.commencements, built.previous):
-        for figure in group:
-            if not figure.url.startswith("/minu-asjad/nadal/"):
-                continue
-            response = client.get(figure.url)
-            assert response.status_code == 200, figure.url
-            keys = [r.key for r in response.context["rows"]]
-            assert len(keys) == len(set(keys)), "a record was listed twice"
-            expected = wo.records(
-                ctx,
-                response.context["kind"],
-                _span_of(figure.url, ctx),
-            )
-            assert set(keys) == {r.key for r in expected}, figure.url
-            if figure.cell.exact:
-                assert figure.cell.value == len(keys), figure.url
-            checked += 1
+    kinds = (*wo.HISTORY_KINDS, wo.OUTSTANDING, wo.SENT, wo.OWED, wo.LATE, *wo.COMMENCEMENT_KINDS)
+    for start, kind in [(ctx.week.start, k) for k in kinds] + [
+        (ctx.last.start, k) for k in (wo.SENT, wo.NEW, wo.CLOSED, wo.DONE)
+    ]:
+        url = wo.records_url(kind, start, department=dept)
+        response = client.get(url)
+        assert response.status_code == 200, url
+        keys = [r.key for r in response.context["rows"]]
+        assert len(keys) == len(set(keys)), "a record was listed twice"
+        expected = wo.records(ctx, response.context["kind"], _span_of(url, ctx))
+        assert set(keys) == {r.key for r in expected}, url
+        checked += 1
     assert checked >= 12
 
 
@@ -381,9 +342,6 @@ def test_a_colleagues_desk_carries_no_historical_figures_or_links(
     client, department_head, specialist, other_specialist
 ) -> None:
     _world(specialist, other_specialist)
-    view = overview(department_head, subject=specialist)
-    assert view.scope == wo.COLLEAGUE and view.has_history is False
-    assert view.actions == view.opinions == view.previous == view.recent_opinions == []
     client.force_login(department_head)
     body = client.get(reverse("matters:person_work", kwargs={"pk": specialist.pk})).content.decode()
     assert "/minu-asjad/nadal/" not in body
@@ -445,8 +403,6 @@ def test_sent_opinions_are_credited_exactly_as_minu_statistika_credits_them(
         ctx = ctx_of(who, today)
         stats = my_statistics(who, today, stat_periods.current(today))
         card = next(c for g in stats.groups for c in g.cards if c.key == "saadetud")
-        figure = next(f for f in wo.build_week_overview(ctx, items=[]).opinions if f.key == "sent")
-        assert figure.cell == card.cell
         found = wo.records(ctx, wo.SENT, ctx.week.counted)
         assert (card.cell.value or 0) == len(found)
 
@@ -499,34 +455,6 @@ def test_open_requests_are_counted_as_requests_with_their_own_identity(specialis
     assert wo.records(ctx, wo.LATE, ctx.week.counted) == []
 
 
-def test_an_unmeasured_week_is_unknown_and_a_covered_week_is_a_measured_zero(specialist) -> None:
-    today = timezone.localdate()
-    ctx = ctx_of(specialist, today)
-    # Coverage that begins after the week: nothing found there is unknown, never 0.
-    ctx.reliable["actions"] = today + dt.timedelta(days=30)
-    unmeasured = wo.build_week_overview(ctx, items=[])
-    done = next(f for f in unmeasured.actions if f.key == wo.DONE)
-    assert done.cell.coverage == wo.Coverage.UNKNOWN and done.text == "—"
-    # Coverage that began before the week: the same empty week is a genuine 0.
-    ctx.reliable["actions"] = ctx.week.start - dt.timedelta(days=30)
-    measured = wo.build_week_overview(ctx, items=[])
-    done = next(f for f in measured.actions if f.key == wo.DONE)
-    assert done.cell.coverage == wo.Coverage.VERIFIED and done.text == "0"
-
-
-def test_the_new_teema_preview_and_its_list_are_one_population_and_include_closed(
-    specialist,
-) -> None:
-    from app.matters.services import close_matter  # noqa: F401  (closed ones stay received)
-
-    today = timezone.localdate()
-    ctx = ctx_of(specialist, today)
-    window = wo.preview_window(today)
-    full = wo.records(ctx, wo.NEW, window)
-    preview = wo.build_week_overview(ctx, items=[]).new_matters
-    assert [p.matter.pk for p in preview] == [r.matter.pk for r in full[: wo.PREVIEW] if r.matter]
-
-
 # --- the strip, the scope and the page -----------------------------------------
 
 
@@ -546,7 +474,6 @@ def test_minu_asjad_and_osakond_do_not_build_the_week_overview(
     def refuse(*args: Any, **kwargs: Any) -> Any:
         raise AssertionError("the week overview was built on an ordinary page load")
 
-    monkeypatch.setattr(wo, "build_week_overview", refuse)
     monkeypatch.setattr(wo, "make_ctx", refuse)
     for user, name in ((specialist, "matters:my_work"), (department_head, "matters:department")):
         client.force_login(user)
@@ -561,54 +488,9 @@ def test_minu_asjad_and_osakond_do_not_build_the_week_overview(
             "week-overview.css",
         ):
             assert gone not in body, (name, gone)
-    assert build_my_work(specialist, today=FRIDAY).overview is None
-
-
-def test_the_dormant_overview_renders_and_never_writes(specialist) -> None:
-    """The component is kept for a later decision: it still renders on its own."""
-    from django.template.loader import render_to_string
-
-    a_matter(specialist)
-    before = NextAction.objects.count()
-    body = render_to_string("matters/partials/week_overview.html", {"ov": overview(specialist)})
-    assert "Selle nädala ülevaade" in body and "Minu 7 päeva tähtajad" in body
-    assert NextAction.objects.count() == before
 
 
 # --- performance ---------------------------------------------------------------
-
-
-@pytest.mark.parametrize("who", ["specialist", "department_head"])
-def test_the_restored_pages_run_none_of_the_overviews_reads(
-    client, request, monkeypatch, who
-) -> None:
-    """r100 (audit PERF-01): with the band gone, building it would add queries —
-    so a page load that matches the stubbed-out build exactly proves none of its
-    reads run any more (r97–r99 measured +13 on Minu asjad and +15 on Osakond)."""
-    from django.db import connection
-    from django.test.utils import CaptureQueriesContext
-
-    user = request.getfixturevalue(who)
-    for index in range(6):
-        step(a_matter(user, f"Teema {index}"), user, day=FRIDAY)
-    client.force_login(user)
-    path = reverse("matters:my_work" if who == "specialist" else "matters:department")
-    client.get(path)
-
-    def queries() -> int:
-        with CaptureQueriesContext(connection) as captured:
-            assert client.get(path).status_code == 200
-        return len(captured)
-
-    as_shipped = queries()
-    monkeypatch.setattr(
-        wo,
-        "build_week_overview",
-        lambda ctx, items: wo.WeekOverview(
-            ctx.scope, ctx.week.start, ctx.week.end, ctx.last.start, ctx.last.end
-        ),
-    )
-    assert queries() == as_shipped
 
 
 def test_the_week_records_page_reads_the_persons_series_once(
@@ -690,8 +572,6 @@ def test_two_native_opinions_on_one_teema_on_one_day_are_two_separate_records(
         f"opinion:submission:{first.pk}",
         f"opinion:submission:{second.pk}",
     }
-    figure = next(f for f in wo.build_week_overview(ctx, items=[]).opinions if f.key == "sent")
-    assert (figure.cell.value or 0) == 2
 
 
 def test_an_exact_date_that_has_come_is_never_called_a_commencement() -> None:
@@ -725,7 +605,7 @@ class _At:
         return self
 
 
-def test_the_recent_teema_preview_and_list_hold_exactly_the_independently_listed_arrivals(
+def test_the_recent_teema_list_holds_exactly_the_independently_listed_arrivals(
     monkeypatch, specialist, other_specialist
 ) -> None:
     from app.matters.enums import MatterOrigin
@@ -798,8 +678,6 @@ def test_the_recent_teema_preview_and_list_hold_exactly_the_independently_listed
         f"arrival:{t3.pk}:{day(5)}",
         f"arrival:{t2.pk}:{day(10)}",
     ]
-    preview = wo.build_week_overview(ctx, items=[]).new_matters
-    assert [p.matter.pk for p in preview] == [t4.pk, t3.pk, t2.pk]
     # None in the last two weeks except T4 and T3's return — so the preview reaches
     # arrivals the two-week series never loaded.
     assert t1.pk in {r.matter.pk for r in found if r.matter}
@@ -814,44 +692,16 @@ def test_the_recent_teema_preview_and_list_hold_exactly_the_independently_listed
 # --- department: coverage, monitoring, navigation -----------------------------------
 
 
-def test_department_history_carries_the_coverage_the_statistics_use(
-    specialist, department_head
-) -> None:
-    today = timezone.localdate()
-    ctx = ctx_of(specialist, today, wo.DEPARTMENT, department_head)
-    ctx.reliable.update({"sent": today + dt.timedelta(days=30), "trail": None, "closed": None})
-    view = wo.build_week_overview(ctx, items=[])
-    by_key = {f.key: f for f in (*view.opinions, *view.previous)}
-    # Coverage that begins after the week, or is not established: unknown, never 0.
-    for key in ("sent", "p-sent", "p-new", "p-closed"):
-        assert by_key[key].cell.coverage in (wo.Coverage.UNKNOWN, wo.Coverage.AT_LEAST), key
-        assert by_key[key].text != "0", key
-
-
-def test_every_department_figure_and_preview_has_a_destination_the_head_may_open(
+def test_every_department_records_page_opens_for_the_head(
     client, specialist, other_specialist, department_head
 ) -> None:
     _world(specialist, other_specialist)
-    today = timezone.localdate()
-    ctx = ctx_of(specialist, today, wo.DEPARTMENT, department_head)
-    view = wo.build_week_overview(ctx, items=[])
+    ctx = ctx_of(specialist, timezone.localdate(), wo.DEPARTMENT, department_head)
     client.force_login(department_head)
-    urls = [
-        f.url
-        for g in (view.opinions, view.actions, view.commencements, view.previous, view.monitoring)
-        for f in g
-    ]
-    urls += [
-        view.seven_days_url,
-        view.commencements_url,
-        view.new_matters_url,
-        view.recent_opinions_url,
-    ]
-    for url in urls:
-        assert url, "a department figure or preview without a destination"
-        assert "/minu-asjad/nadal/" not in url or "ulatus=osakond" in url, (
-            url
-        )  # never a personal list
+    kinds = (*wo.HISTORY_KINDS, wo.OUTSTANDING, wo.SENT, wo.NEW, wo.CLOSED, wo.OWED, wo.LATE)
+    for kind in (*kinds, *wo.COMMENCEMENT_KINDS):
+        url = wo.records_url(kind, ctx.week.start, department=True)
+        assert "ulatus=osakond" in url  # never a personal list
         assert client.get(url).status_code == 200, url
 
 
@@ -904,41 +754,3 @@ def test_two_same_titled_register_documents_on_one_teema_on_one_day_are_two_reco
         f"registrid:{matter.pk}:{today}:finding:{finding.pk}" for finding in found
     )
     assert len({r.key for r in listed}) == len(listed)  # every record its own identity
-
-
-def test_a_figure_is_spoken_in_estonian_whatever_its_count() -> None:
-    """r99 QA: «Tehtud: andmed puuduvad tegevust» and «Tegemata: 1 tegevust» were read out."""
-    from app.matters.my_statistics import Cell, Coverage
-
-    def spoken(coverage: Coverage, n: int | None, unit: str = "tegevust") -> str:
-        return wo.WeekFigure("k", "Tegemata", Cell(coverage, n), unit=unit).accessible
-
-    assert spoken(Coverage.VERIFIED, 1) == "Tegemata: 1 tegevus"
-    assert spoken(Coverage.VERIFIED, 0) == "Tegemata: 0 tegevust"
-    assert spoken(Coverage.VERIFIED, 2, "jõustumist") == "Tegemata: 2 jõustumist"
-    assert spoken(Coverage.VERIFIED, 1, "jõustumist") == "Tegemata: 1 jõustumine"
-    assert spoken(Coverage.PARTIAL, 1, "arvamust") == "Tegemata: vähemalt 1 arvamus"
-    assert spoken(Coverage.PARTIAL, 3, "arvamust") == "Tegemata: vähemalt 3 arvamust"
-    assert spoken(Coverage.UNKNOWN, None) == "Tegemata: andmed puuduvad"
-    assert spoken(Coverage.PARTIAL, 0) == "Tegemata: andmed puuduvad"
-
-
-def test_an_unknown_figure_is_text_not_a_link_to_a_page_that_reads_zero() -> None:
-    """r99 QA99-05: «—» opened a records page saying «0 / Sellel perioodil kirjeid pole»."""
-    from django.template.loader import render_to_string
-
-    from app.matters.my_statistics import Cell, Coverage
-
-    url = "/minu-asjad/nadal/?naitaja=tehtud"
-    unknown = wo.WeekFigure("tehtud", "Tehtud", Cell(Coverage.UNKNOWN, None), url, unit="tegevust")
-    nothing_at_least = wo.WeekFigure("s", "Saadetud", Cell(Coverage.PARTIAL, 0), url)
-    known = wo.WeekFigure("t", "Tegemata", Cell(Coverage.VERIFIED, 0), url, unit="tegevust")
-    lower_bound = wo.WeekFigure("s", "Saadetud", Cell(Coverage.PARTIAL, 2), url)
-    assert (unknown.link, nothing_at_least.link) == ("", "")
-    assert known.link == url and lower_bound.link == url  # a real 0 and «≥ 2» still open their rows
-
-    html = render_to_string("matters/partials/week_figures.html", {"figures": [unknown, known]})
-    assert html.count("<a ") == 1 and f'href="{url}"' in html
-    # The plain variant names itself in text a screen reader reads (QA99-08).
-    assert '<span class="visually-hidden">Tehtud: andmed puuduvad</span>' in html
-    assert "<span aria-label=" not in html

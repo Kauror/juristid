@@ -460,6 +460,43 @@ def test_a_part_with_no_disposition_and_a_content_id_is_inline_when_the_body_dra
     assert part.inline is inline
 
 
+def _alternative_eml(charset: bytes) -> bytes:
+    return (
+        b"MIME-Version: 1.0\r\nSubject: Kiri\r\n"
+        b'Content-Type: multipart/alternative; boundary="b"\r\n\r\n'
+        b"--b\r\nContent-Type: text/plain; charset=" + charset + b"\r\n"
+        b"Content-Transfer-Encoding: 8bit\r\n\r\n"
+        b"Eeln\xf5u kohta m\xe4rkused\r\n"
+        b"--b\r\nContent-Type: text/html; charset=utf-8\r\n\r\n"
+        b"<p>HTML-osa</p>\r\n--b--\r\n"
+    )
+
+
+def _eml_text(raw: bytes) -> str:
+    result = EmlParser().parse(SourceFile(content=raw, filename="kiri.eml", mime_type=EML))
+    return " ".join(
+        fragment.text for payload in result.derivatives for fragment in payload.fragments
+    )
+
+
+@pytest.mark.parametrize("charset", [b"unknown-8bit", b"x-unknown", b"us-ascii"])
+def test_an_eml_body_in_an_unknown_or_wrong_charset_is_read_as_cp1257(charset) -> None:
+    """W4-02: the plain body was lost (unknown charset) or full of U+FFFD (us-ascii)."""
+    text = _eml_text(_alternative_eml(charset))
+
+    assert "Eelnõu kohta märkused" in text
+    assert "\ufffd" not in text
+
+
+def test_an_unreadable_plain_body_falls_back_to_the_html_alternative() -> None:
+    raw = _alternative_eml(b"unknown-8bit").replace(
+        b"Eeln\xf5u kohta m\xe4rkused",
+        b"\x81\x83\x88\x90\x98",  # undefined in cp1257
+    )
+
+    assert "HTML-osa" in _eml_text(raw)
+
+
 def test_an_outlook_attachment_with_a_content_id_is_inline_only_when_hidden() -> None:
     visible = SimpleNamespace(
         data=b"%PDF-1.4 lisa", longFilename="lisa-1.pdf", cid="lisa@x", hidden=False

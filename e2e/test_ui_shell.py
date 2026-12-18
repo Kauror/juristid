@@ -586,19 +586,33 @@ def test_no_ordinary_reading_surface_prints_a_matter_reference(page, base_url):
     enough to hide anywhere. So this looks at the text the browser actually
     exposes — which includes the accessibility tree and every title attribute —
     rather than at markup (human QA §4, §23).
+
+    The exceptions are the Teemaviide, where the owner put it: in the Teema's
+    «Teema andmed» card (`#teemaviide`, 12.10.2026) and under each Minu asjad
+    row's date (`data-teemaviide`, 22.11.2026). Those elements, and only those,
+    may print the reference.
     """
     sign_in(page, base_url, SANDRA)
-    pattern = re.compile(r"(19|20)\d{2}_\d+")
+    pattern = re.compile(r"\b(19|20)\d{2}_\d+\b")
+
+    def reading_text() -> str:
+        text = page.locator("#sisu").inner_text()
+        for reference in page.locator(
+            "#sisu :is([data-teemaviide], #teemaviide)"
+        ).all_inner_texts():
+            text = text.replace(reference, "", 1)
+        return text
 
     for path in ("/osakond/", "/minu-asjad/", "/teemad/", "/saabunud/"):
         page.goto(f"{base_url}{path}")
         page.wait_for_load_state("networkidle")
-        text = page.locator("#sisu").inner_text()
+        text = reading_text()
         assert not pattern.search(text), f"{path}: {pattern.search(text).group()}"
 
     open_first_matter(page, base_url)
-    text = page.locator("#sisu").inner_text()
-    assert not pattern.search(text), text[:400]
+    text = reading_text()
+    match = pattern.search(text)
+    assert not match, text[max(0, match.start() - 200) : match.end() + 50]
 
 
 def test_the_teema_crumb_is_one_level(page, base_url):

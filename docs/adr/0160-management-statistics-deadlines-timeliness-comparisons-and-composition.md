@@ -271,3 +271,23 @@ deadline was moved was given a different number of days on Tegevus than on
 rule. The count of pre-history deadlines in §3 goes with it: whether a deadline
 was the *first* one no longer matters. §4 is unchanged; it already judges an
 answer against the deadline of the request it answered, as Ülevaade does.
+
+---
+
+## Note, 2026-12-18 — §4 counts what Ülevaade counts (QA w2-07, KO's decision)
+
+KO, 18.12.2026: «the õigeaegselt or on time, that should be the same». For 2026
+Ülevaade's «Õigeaegselt» read 148/227 = 65 % while Tegevus's «Arvamused
+tähtajaks» read 5 of 9 verifiable answers. `OPINIONS_ON_TIME` (version 3) now
+reads Ülevaade's facts (`opinions.opinion_facts`) — every sent opinion with a
+deadline (registered opinion, written answer to a request, imported statement),
+on time when sent by the deadline it answered — narrowed by the Tegevus filters
+through `visible_matters`. With no filter the two tabs, «Küsi» and the MCP
+`get_opinion_statistics` give one on-time count, denominator and percent.
+§4's «deadline in force at sending» test and its «ei saa kontrollida» groups
+(changed after sending, same-day request, before the history, withdrawn; ADR
+0163 §3) are retired with the old population, and so are the card's notes about
+them. As on Ülevaade, a withdrawn opinion and a Chamber initiative's own
+deadline are counted. The list behind each number opens exactly the opinions
+counted.
+

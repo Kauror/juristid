@@ -51,7 +51,7 @@ g() { git -C "$REPO" "$@"; }
 g rev-parse --verify --quiet "$BASE^{commit}" >/dev/null || { printf 'ERROR: unknown base %s\n' "$BASE" >&2; exit 1; }
 
 checked_out="$(g worktree list --porcelain | sed -n 's#^branch refs/heads/##p')"
-is_checked_out() { printf '%s\n' "$checked_out" | grep -qxF "$1"; }
+is_checked_out() { grep -qxF "$1" <<<"$checked_out"; }
 in_base() { g merge-base --is-ancestor "$1" "$BASE"; }
 tagged() { [ -n "$(g tag --points-at "$1")" ]; }
 

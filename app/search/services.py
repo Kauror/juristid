@@ -59,6 +59,7 @@ from dataclasses import dataclass
 from typing import Any, NamedTuple
 
 from django.contrib.postgres.search import SearchQuery, SearchRank
+from django.core.exceptions import EmptyResultSet
 from django.core.paginator import Page, Paginator
 from django.db import DatabaseError, connection, transaction
 from django.db.models import (
@@ -1537,7 +1538,6 @@ def _present(
     term: str,
     user: Any,
     fetched: dict[Any, SearchDocument] | None = None,
-    teema_snippets: bool = False,
 ) -> list[SearchResult]:
     """The page's rows, in rank order, with what they need to render.
 
@@ -1548,8 +1548,8 @@ def _present(
 
     ``fetched``: the rows already read, with `PRESENTATION_RELATIONS`, by an
     authorized statement of the caller's (the grouped page's best hits).
-    ``teema_snippets``: kept for callers; a title excerpt only repeated the
-    heading above it, so a Teema row is excerpted from its own text alone.
+    A Teema row is excerpted from its own text alone: a title excerpt only
+    repeated the heading above it.
     """
     if not ranked:
         return []
@@ -1973,7 +1973,6 @@ def search_grouped_page(
             term=term,
             user=user,
             fetched=rows_of,
-            teema_snippets=True,
         )
     by_matter: dict[Any, list[SearchResult]] = {}
     for result in results:
@@ -1998,8 +1997,15 @@ def search_grouped_page(
 
 
 def _count_groups(grouped: Any) -> int:
-    """How many Teemad `grouped` has: one row per Teema, counted."""
-    sql, params = grouped.order_by().query.sql_with_params()
+    """How many Teemad `grouped` has: one row per Teema, counted.
+
+    A query that compiles to nothing (a narrowing such as ``pk__in=[]``) has no
+    SQL to wrap; Django answers such a query with no rows, and so does this.
+    """
+    try:
+        sql, params = grouped.order_by().query.sql_with_params()
+    except EmptyResultSet:
+        return 0
     with connection.cursor() as cursor:
         cursor.execute(f"SELECT COUNT(*) FROM ({sql}) AS teemad", params)  # noqa: S608
         return int(cursor.fetchone()[0])

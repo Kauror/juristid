@@ -53,7 +53,10 @@ SIGNED_CONTAINER_MIME_TYPE = "application/vnd.etsi.asic-e+zip"
 #: The ASiC-E `mimetype` entry: the container's own declaration of what it is.
 ASIC_E_DECLARATION = b"application/vnd.etsi.asic-e+zip"
 
-CERTIFICATE = re.compile(rb"<(?:\w+:)?X509Certificate>\s*([A-Za-z0-9+/=\s]+?)\s*</", re.S)
+#: One unambiguous, bounded run up to the next tag; whitespace is stripped before decoding
+#: (`_subject_name`). The earlier lazy pattern with `\s` on both sides of the group
+#: backtracked catastrophically on an unclosed tag: 87 s for a 4 KB file (W4-01).
+CERTIFICATE = re.compile(rb"<(?:\w+:)?X509Certificate>([^<]{1,65536})</")
 SIGNING_TIME = re.compile(rb"<(?:\w+:)?SigningTime>\s*([0-9T:\-+.Z]+)\s*</")
 
 
@@ -89,7 +92,8 @@ class AsicParser:
                 ]
                 parts = []
                 for info in data_files:
-                    content = _read(archive, info.filename)
+                    # By ZipInfo, not by name: two members of one name are two files (W4-05).
+                    content = _read(archive, info)
                     if not content:
                         continue
                     name = posixpath.basename(info.filename) or info.filename
@@ -102,7 +106,7 @@ class AsicParser:
                     )
                 signers = []
                 for info in signature_files:
-                    signers.extend(_signers(_read(archive, info.filename)))
+                    signers.extend(_signers(_read(archive, info)))
         except zipfile.BadZipFile as error:
             raise ExtractionFailed("invalid_container", "Ümbrik ei ole terve ZIP-fail.") from error
 
@@ -138,7 +142,7 @@ def _has(infos: list[zipfile.ZipInfo], name: str) -> bool:
     return any(info.filename == name for info in infos)
 
 
-def _read(archive: zipfile.ZipFile, name: str) -> bytes:
+def _read(archive: zipfile.ZipFile, name: str | zipfile.ZipInfo) -> bytes:
     try:
         return archive.read(name)
     except (KeyError, zipfile.BadZipFile, RuntimeError, NotImplementedError) as error:

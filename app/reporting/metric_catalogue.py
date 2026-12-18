@@ -1428,58 +1428,36 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
     ),
     MetricDefinition(
         key=OPINIONS_ON_TIME,
-        # 2: a request recorded on the sending day of a date-only send is not
-        # judged (owner decision D10, 2026-10-14).
-        version=2,
+        # 3: Ülevaade's «Õigeaegselt» — every sent opinion with a deadline, from
+        # the same facts (KO 2026-12-18, QA w2-07). 2: a request recorded on the
+        # sending day of a date-only send was not judged (D10, 2026-10-14).
+        version=3,
         label_et="Arvamused tähtajaks",
         description_et=(
-            "Kui suur osa arvamuse küsimistest, millele vastati saadetud Koja "
-            "arvamusega, sai vastuse hiljemalt tähtajal, mis kehtis saatmise ajal."
+            "Kui suur osa saadetud arvamustest, millel on arvamuse tähtaeg, "
+            "saadeti hiljemalt tähtajal. Sama arv mis Ülevaate «Õigeaegselt»."
         ),
         source_population_et=(
-            "Arvamuse tähtajad, mis on lõpetatud tulemusega «Vastatud» ja mille "
-            "juurde on nimetatud nähtav välja saadetud Koja arvamus; saatmise "
-            "kuupäev on perioodis; Koja algatused ei kuulu siia"
+            "Nähtavad saadetud arvamused, mille saatmise kuupäev on perioodis: "
+            "Juristides registreeritud Koja arvamused, kirjalikud vastused "
+            "arvamuse küsimisele ja imporditud registri «välja saadetud»"
         ),
         time_basis=TimeBasis.SUBMISSION_SENT_AT,
         unit=Unit.PERCENT,
         required_fields=("sent_at", "deadline"),
-        exclusions_et=(
-            "Koja algatused, ka need, millel on oma arvamuse tähtaeg. Tähtajad, "
-            "millele vastati ilma Juristides saadetud arvamuseta (ainult "
-            "selgitusega). Tähtajad, mida ei saa kontrollida: tähtaeg muutus "
-            "pärast saatmist; tähtaeg või arvamuse küsimine salvestati alles "
-            "pärast saatmist; arvamuse küsimine salvestati samal päeval, kui "
-            "ainult kuupäevaga saadetud arvamus, nii et järjekord on teadmata; "
-            "tähtaeg pärineb ajast enne tähtaegade ajaloo "
-            "pidamist; või vastuseks nimetatud arvamus on tagasi võetud. Neid ei "
-            "loeta ei õigeaegseks ega hilinenuks; nende arv on näha."
-        ),
+        exclusions_et="Arvamused, millel ei ole arvamuse tähtaega.",
         numerator_et=(
-            "Kontrollitavad vastused, mille saatmise kuupäev (Europe/Tallinn) on "
-            "hiljemalt saatmise ajal kehtinud tähtaeg."
+            "Arvamused, mille saatmise kuupäev (Europe/Tallinn) on hiljemalt arvamuse tähtaeg."
         ),
-        denominator_et=(
-            "Kontrollitavad vastused: tähtaeg oli saatmise hetkel juba see, mida "
-            "vastus nimetab, ja selle ajalugu on teada."
-        ),
-        coverage_description_et="Kontrollitavad vastused",
+        denominator_et="Saadetud arvamused, millel on arvamuse tähtaeg.",
+        coverage_description_et="Arvamused, millel on arvamuse tähtaeg",
         minimum_coverage=0.0,
-        source_era_limitations_et=(
-            "Arvamuse ja tähtaja seos tekib ainult siis, kui inimene nimetab "
-            "arvamuse salvestamisel tähtaja, millele see vastab (ADR 0135, alates "
-            "4.10.2026). Arhiivist taastatud arvamustel seost ei ole ja neid ei "
-            "seota kuupäeva järgi."
-        ),
         notes_et=(
-            "Praegust, hiljem muudetud tähtaega ei kasutata kunagi varem saadetud "
-            "arvamuse hindamiseks. Tähtaeg, mis salvestati alles pärast arvamuse "
-            "saatmist, jääb alati kontrollimatuks: tagantjärele kirja pandud "
-            "tähtajast ei tuletata, kas vastus oli õigeaegne."
+            "Arvamuse tähtaeg on tähtaeg, millele arvamus vastas; kui seda ei ole "
+            "nimetatud, imporditud registri arvamuse küsimise tähtaeg."
         ),
         drillthrough_et=(
-            "Statistika loend: iga rühm, ka mittekontrollitavad, avab oma "
-            "tähtajad koos saatmise kuupäevaga"
+            "Statistika loend: iga rühm avab oma arvamused koos saatmise kuupäeva ja tähtajaga"
         ),
     ),
     MetricDefinition(

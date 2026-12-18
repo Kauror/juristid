@@ -618,7 +618,7 @@ def _forced_round(specialist, *, bind_first: bool) -> BaseException | None:
     return follower.join()
 
 
-@pytest.mark.parametrize("bind_first", [True, False, True, False])
+@pytest.mark.parametrize("bind_first", [True, False])
 def test_opposite_orderings_of_the_two_writers_never_deadlock(specialist, bind_first):
     """Both hot paths, both ways round, with the interleaving forced each time.
 

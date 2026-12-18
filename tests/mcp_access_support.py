@@ -20,7 +20,7 @@ from django.utils import timezone
 
 from app.accounts import mfa
 from app.mcp_access import credentials, oauth, services
-from app.mcp_access.models import McpAuthenticator
+from app.mcp_access.models import GrantStatus, McpAccessGrant, McpAuthenticator
 
 ORIGIN = "https://juristid.example.test"
 RESOURCE = "https://mcp.example.test/mcp"
@@ -33,6 +33,11 @@ JWKS_URI = "https://chatgpt.example.test/oauth/jwks.json"
 VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
 CHALLENGE = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
 OPERATOR = "test-operator"
+
+
+def active_grant(user: Any) -> McpAccessGrant | None:
+    """The account's ACTIVE grant, if any."""
+    return McpAccessGrant.objects.filter(user=user, status=GrantStatus.ACTIVE).first()
 
 
 def enable(settings: Any) -> Any:

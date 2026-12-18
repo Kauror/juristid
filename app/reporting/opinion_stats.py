@@ -268,11 +268,6 @@ class Summary:
             return None
         return percent(self.on_time_before, self.with_deadline_before)
 
-    @property
-    def on_time_diff(self) -> int | None:
-        now, before = self.on_time_share, self.on_time_share_before
-        return None if now is None or before is None else now - before
-
 
 def _days_given(matters: list[MatterFacts], deadlines: dict[Any, date]) -> list[int]:
     days = []

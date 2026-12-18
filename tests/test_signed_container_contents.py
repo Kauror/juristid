@@ -16,6 +16,7 @@ from __future__ import annotations
 import base64
 import datetime as dt
 import io
+import time
 import zipfile
 
 import pytest
@@ -129,6 +130,52 @@ def test_a_zip_that_declares_another_type_is_refused():
 def test_a_broken_container_is_refused():
     with pytest.raises(ExtractionFailed):
         parse(b"PK\x03\x04 not really a zip")
+
+
+def test_an_unclosed_certificate_does_not_stall_the_parser():
+    """W4-01: the old certificate pattern took ~5 s on this 1.5 KB run (87 s at 4 KB)."""
+    xml = b"<ds:X509Certificate>" + b" " * 1500 + b"AAAA"
+    sink = io.BytesIO()
+    with zipfile.ZipFile(sink, "w") as archive:
+        archive.writestr(zipfile.ZipInfo("mimetype"), ASIC.encode())
+        archive.writestr("kiri.txt", b"tekst")
+        archive.writestr("META-INF/signatures0.xml", xml * 3)
+    started = time.perf_counter()
+    result = parse(sink.getvalue())
+
+    assert time.perf_counter() - started < 1.0
+    assert [part.filename for part in result.attachments] == ["kiri.txt"]
+
+
+def test_a_certificate_with_line_breaks_still_names_the_signer():
+    encoded = base64.encodebytes(certificate()).decode()  # 76-column lines, as XAdES writers do
+    xml = signature_xml(b"").replace(
+        b"<ds:X509Certificate></ds:X509Certificate>",
+        f"<ds:X509Certificate>\n  {encoded}  \n</ds:X509Certificate>".encode(),
+    )
+    sink = io.BytesIO()
+    with zipfile.ZipFile(sink, "w") as archive:
+        archive.writestr(zipfile.ZipInfo("mimetype"), ASIC.encode())
+        archive.writestr("kiri.txt", b"tekst")
+        archive.writestr("META-INF/signatures0.xml", xml)
+
+    text = parse(sink.getvalue()).derivatives[0].fragments[0].text
+
+    assert "Allkiri: Mari Maasikas, 2026-10-02." in text
+
+
+@pytest.mark.filterwarnings("ignore:Duplicate name")
+def test_two_members_of_one_name_keep_their_own_contents():
+    """W4-05: reading by name returned the last member twice."""
+    sink = io.BytesIO()
+    with zipfile.ZipFile(sink, "w") as archive:
+        archive.writestr(zipfile.ZipInfo("mimetype"), ASIC.encode())
+        archive.writestr(zipfile.ZipInfo("kiri.txt"), b"esimene")
+        archive.writestr(zipfile.ZipInfo("kiri.txt"), b"teine fail")
+
+    result = parse(sink.getvalue())
+
+    assert [part.content for part in result.attachments] == [b"esimene", b"teine fail"]
 
 
 @pytest.mark.django_db

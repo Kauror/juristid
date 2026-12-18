@@ -486,13 +486,70 @@ def opinion_facts(user: Any, matters: dict[Any, MatterFacts] | None = None) -> l
 
     For the whole register (``matters`` not given) the answer is kept between
     requests while none of the tables it reads has changed
-    (`app.reporting.facts_cache`). Given ``matters``, it is read for those.
+    (`app.reporting.facts_cache`). Given ``matters``, it is read for those —
+    or, when they are a large part of the reader's register, taken from the
+    kept answer (`_part_of_register`).
     """
     if matters is not None:
+        if _part_of_register(user, matters):
+            labels = {m.owner_key: m.owner for m in matters.values()}
+            return [
+                _on_callers_matter(fact, matters, labels)
+                for fact in opinion_facts(user)
+                if fact.matter.matter_id in matters
+            ]
         return _opinion_facts(user, matters)
     from app.reporting import facts_cache
 
     return facts_cache.kept("opinion_facts", user, lambda: _opinion_facts(user), list)
+
+
+def _part_of_register(user: Any, matters: dict[Any, MatterFacts]) -> bool:
+    """Whether the kept whole-register answers can serve ``matters`` (QA w2-01).
+
+    Statistika, the sent-opinion counts and the MCP tool bring the reader's
+    register narrowed by a person, a Valdkond or the filter bar. Every reader
+    here answers such a set exactly as it answers the whole register with the
+    rows of other Teemad left out, so the kept answer, filtered, is the same
+    answer without the 0.1 s read. Only past `SCOPE_BY_ID_LIMIT`, where the read
+    asks for the whole register anyway, so a cold cache costs what it did; and
+    only when every Teema is the one `matter_facts(user)` holds, so nothing the
+    caller changed or read elsewhere is lost.
+    """
+    if len(matters) <= SCOPE_BY_ID_LIMIT:
+        return False
+    register = matter_facts(user)
+    for key, matter in matters.items():
+        mine = register.get(key)
+        if mine is not matter and mine != matter:
+            return False
+    return True
+
+
+def _on_callers_matter[F: (OpinionFact, DeclinedFact)](
+    fact: F, matters: dict[Any, MatterFacts], labels: dict[str, str]
+) -> F:
+    """``fact`` as the reader would have built it from the caller's ``matters``.
+
+    A credited opinion's Teema carries the label the caller's population uses
+    for that person (`_credited`), which a narrower set may not know.
+    """
+    mine = matters[fact.matter.matter_id]
+    if isinstance(fact, DeclinedFact) or not fact.credited_to:
+        return fact if fact.matter is mine else replace(fact, matter=mine)
+    them = fact.matter
+    fallback = (
+        them.owner_name if them.owner_id is not None else (them.owner_name.split() or [""])[0]
+    )
+    matter = replace(
+        mine,
+        owner=labels.get(fact.credited_to) or fallback,
+        owner_id=them.owner_id,
+        owner_key=them.owner_key,
+        owner_name=them.owner_name,
+        owner_active=them.owner_active,
+    )
+    return replace(fact, matter=matter)
 
 
 def _opinion_facts(user: Any, matters: dict[Any, MatterFacts] | None = None) -> list[OpinionFact]:
@@ -689,6 +746,27 @@ def _credited(fact: OpinionFact, credit: _Credit, labels: dict[str, str]) -> Opi
 
 
 def declined_facts(user: Any, matters: dict[Any, MatterFacts] | None = None) -> list[DeclinedFact]:
+    """Every request Koda decided not to answer that the reader may see; see `_declined_facts`.
+
+    Kept and served as `opinion_facts` is.
+    """
+    from app.reporting import facts_cache
+
+    if matters is not None and not _part_of_register(user, matters):
+        return _declined_facts(user, matters)
+
+    def build() -> list[DeclinedFact]:
+        return _declined_facts(user)
+
+    whole: list[DeclinedFact] = facts_cache.kept("declined_facts", user, build, list)
+    if matters is None:
+        return whole
+    return [
+        _on_callers_matter(fact, matters, {}) for fact in whole if fact.matter.matter_id in matters
+    ]
+
+
+def _declined_facts(user: Any, matters: dict[Any, MatterFacts] | None = None) -> list[DeclinedFact]:
     """Every request Koda decided not to answer, on a Teema the reader may see.
 
     Two records hold that decision, both this application's: a request a
@@ -728,6 +806,22 @@ def declined_facts(user: Any, matters: dict[Any, MatterFacts] | None = None) -> 
 
 
 def matter_deadlines(user: Any, matters: dict[Any, MatterFacts]) -> dict[Any, date]:
+    """Each Teema's `Arvamuse tähtaeg`; see `_matter_deadlines`. Kept as `opinion_facts` is."""
+    from app.reporting import facts_cache
+
+    if not matters:
+        return {}
+    if not _part_of_register(user, matters):
+        return _matter_deadlines(user, matters)
+
+    def build() -> dict[Any, date]:
+        return _matter_deadlines(user, matter_facts(user))
+
+    whole: dict[Any, date] = facts_cache.kept("matter_deadlines", user, build, dict)
+    return {key: deadline for key, deadline in whole.items() if key in matters}
+
+
+def _matter_deadlines(user: Any, matters: dict[Any, MatterFacts]) -> dict[Any, date]:
     """Each Teema's `Arvamuse tähtaeg`: the open one, else the one last ended.
 
     For «how long was Koda given to answer», which is asked of every Teema

@@ -16,7 +16,7 @@ from __future__ import annotations
 import datetime as dt
 import logging
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Any
 
@@ -179,9 +179,35 @@ def _candidate_for(key: str) -> TopicCandidate | None:
 # -- reading -----------------------------------------------------------------------
 
 
+class _WordFailed(list[Item]):
+    """The answer of one sweep word that failed while the source's other word read:
+    no rows, and the error, which `shortfalls` puts on the run (W4-04)."""
+
+    def __init__(self, word: str, error: FetchError):
+        super().__init__()
+        self.word = word
+        self.error = error
+
+
+def _each_word(search: Callable[[str], Any]) -> list[Any]:
+    """One answer per `SWEEP_WORDS` word. A word that fails keeps the other word's
+    rows and is said on the run; only every word failing is the source's error."""
+    answers: list[Any] = []
+    errors: list[FetchError] = []
+    for word in SWEEP_WORDS:
+        try:
+            answers.append(search(word))
+        except FetchError as error:
+            errors.append(error)
+            answers.append(_WordFailed(word, error))
+    if len(errors) == len(SWEEP_WORDS):
+        raise errors[0]
+    return answers
+
+
 def _sources(since: dt.date) -> Iterator[tuple[WatchSource, Any]]:
     """Each source and the call that reads it: one answer per query (a `Found`, or a
-    plain list from a stand-in). The call raises `FetchError`."""
+    plain list from a stand-in). The call raises `FetchError` when nothing was read."""
     yield WatchSource.RIIGIKOGU, lambda: [riigikogu.recent_drafts(since)]
     for source, pdr_register in (
         (WatchSource.HTM_REGISTER, pdr.HTM),
@@ -189,7 +215,7 @@ def _sources(since: dt.date) -> Iterator[tuple[WatchSource, Any]]:
     ):
         yield (
             source,
-            lambda r=pdr_register: [pdr.search_all(r, word, since=since) for word in SWEEP_WORDS],
+            lambda r=pdr_register: _each_word(lambda word: pdr.search_all(r, word, since=since)),
         )
     for source, adr_register in (
         (WatchSource.ADR_JDM, adr.JDM),
@@ -201,7 +227,7 @@ def _sources(since: dt.date) -> Iterator[tuple[WatchSource, Any]]:
     ):
         yield (
             source,
-            lambda r=adr_register: [adr.search_all(r, word, since=since) for word in SWEEP_WORDS],
+            lambda r=adr_register: _each_word(lambda word: adr.search_all(r, word, since=since)),
         )
 
 
@@ -216,7 +242,11 @@ def shortfalls(source: WatchSource, answers: list[Any], *, since: dt.date) -> li
     unread = undated = 0
     beyond: list[str] = []
     every_match_ever = source in (WatchSource.HTM_REGISTER, WatchSource.KLIM_REGISTER)
+    failed: list[str] = []
     for answer in answers:
+        if isinstance(answer, _WordFailed):
+            failed.append(f"«{answer.word}»: {_error_text(answer.error)}")
+            continue
         if not isinstance(answer, Found):
             continue
         unread += answer.unread
@@ -243,6 +273,7 @@ def shortfalls(source: WatchSource, answers: list[Any], *, since: dt.date) -> li
     if undated:
         lines.append(f"{undated} real ei olnud loetavat kuupäeva")
     lines.extend(beyond)
+    lines.extend(failed)
     return lines
 
 
