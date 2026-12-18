@@ -107,6 +107,131 @@ def text_pdf(pages: list[str]) -> bytes:
     return _pdf(objects)
 
 
+def drawn_page_pdf(content_stream: str, to_unicode: dict[int, str] | None = None) -> bytes:
+    """One page drawn by the given content stream, in Helvetica as `/F1`.
+
+    For layouts `text_pdf` cannot draw: a raised superscript, a glyph per
+    text object, a label printed over a line. `to_unicode` adds `/F2`, the same
+    font with a ToUnicode map for the given one-byte codes, the way embedded
+    fonts name ligatures and unusual characters.
+    """
+    stream = content_stream.encode("cp1252")
+    fonts = "/F1 3 0 R" + (" /F2 6 0 R" if to_unicode else "")
+    objects = [
+        b"<</Type/Catalog/Pages 2 0 R>>",
+        b"<</Type/Pages/Kids[4 0 R]/Count 1>>",
+        b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>",
+        (
+            "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]"
+            f"/Resources<</Font<<{fonts}>>>>/Contents 5 0 R>>"
+        ).encode(),
+        f"<</Length {len(stream)}>>\nstream\n".encode() + stream + b"\nendstream",
+    ]
+    if to_unicode:
+        entries = " ".join(
+            f"<{code:02X}> <{text.encode('utf-16-be').hex().upper()}>"
+            for code, text in to_unicode.items()
+        )
+        cmap = (
+            "/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /F2 def "
+            "1 begincodespacerange <00> <FF> endcodespacerange "
+            f"{len(to_unicode)} beginbfchar {entries} endbfchar endcmap "
+            "CMapName currentdict /CMap defineresource pop end end"
+        ).encode()
+        objects.append(
+            b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding"
+            b"/ToUnicode 7 0 R>>"
+        )
+        objects.append(f"<</Length {len(cmap)}>>\nstream\n".encode() + cmap + b"\nendstream")
+    return _pdf(objects)
+
+
+def with_body(content_stream: str) -> str:
+    """The stream with a paragraph of `_BODY` below it, so the page is not short."""
+    words = (_BODY + " " + _BODY).split()
+    lines = [" ".join(words[start : start + 9]) for start in range(0, len(words), 9)]
+    drawn = " ".join(f"({_escape(line)}) Tj 0 -14 Td" for line in lines)
+    return f"{content_stream}\nBT /F1 10 Tf 50 600 Td {drawn} ET"
+
+
+def line_numbered_pdf() -> bytes:
+    """A draft with margin line numbers drawn after each line, as many drafts do."""
+    lines = [
+        "Paragrahvi 12 lõiget 4 muudetakse",
+        "ja sõnastatakse järgmiselt",
+        "rakendussäte jõustub üldises korras",
+    ]
+    parts = []
+    for number, line in enumerate(lines, start=1):
+        y = 780 - number * 16
+        parts.append(f"BT /F1 12 Tf 1 0 0 1 70 {y} Tm ({line}) Tj ET")
+        parts.append(f"BT /F1 9 Tf 1 0 0 1 40 {y} Tm ({number}) Tj ET")
+    return drawn_page_pdf(with_body("\n".join(parts)))
+
+
+def line_end_hyphen_pdf(hyphen: str) -> bytes:
+    """A word broken at a line end with `-` or with a soft hyphen (U+00AD)."""
+    return drawn_page_pdf(
+        with_body(
+            f"BT /F1 12 Tf 50 780 Td (Eelnõu ette{hyphen}) Tj 0 -16 Td (valmistamine kestab) Tj ET"
+        )
+    )
+
+
+def doubled_text_pdf() -> bytes:
+    """A heading drawn twice, a third of a point apart: an exporter's bold."""
+    heading = "Küsitluse tulemused"
+    return drawn_page_pdf(
+        with_body(
+            f"BT /F1 14 Tf 1 0 0 1 50 780 Tm ({heading}) Tj ET\n"
+            f"BT /F1 14 Tf 1 0 0 1 50.3 780 Tm ({heading}) Tj ET"
+        )
+    )
+
+
+def nul_character_pdf() -> bytes:
+    """A NUL inside a word, which pypdf keeps and PDFium drops."""
+    return drawn_page_pdf(with_body("BT /F1 12 Tf 50 780 Td (Lisa\x00 nr 2) Tj ET"))
+
+
+def ligature_pdf() -> bytes:
+    """`proﬁil`: a ligature glyph whose ToUnicode map names U+FB01."""
+    return drawn_page_pdf(
+        with_body("BT /F2 12 Tf 50 780 Td (proAil) Tj ET"), to_unicode={0x41: "\ufb01"}
+    )
+
+
+def mapped_character_pdf(character: str) -> bytes:
+    """`A?B` in a font whose ToUnicode map sends the middle code to `character`."""
+    return drawn_page_pdf(
+        with_body("BT /F2 12 Tf 50 780 Td (ACB) Tj ET"),
+        to_unicode={0x41: "A", 0x42: "B", 0x43: character},
+    )
+
+
+def superscript_pdf() -> bytes:
+    """A section number `(4¹)` and a footnote mark `uuringuga⁵.`, both raised.
+
+    The superscripts are drawn the way law texts draw them: smaller, moved up
+    with a text position change or a text rise.
+    """
+    return drawn_page_pdf(
+        "BT /F1 12 Tf 50 780 Td (Paragrahvi 12 loige \\(4) Tj"
+        " 0 5 Td /F1 7 Tf (1) Tj 4 -5 Td /F1 12 Tf (\\) muudetakse.) Tj ET\n"
+        "BT /F1 12 Tf 50 760 Td (Tulemus on esitatud uuringuga) Tj"
+        " /F1 7 Tf 5 Ts (5) Tj /F1 12 Tf 0 Ts (. Jargmine lause.) Tj ET"
+    )
+
+
+def glyph_per_object_pdf() -> bytes:
+    """A survey-export line: every glyph its own text object, a label over it."""
+    parts = []
+    for index, character in enumerate("Jah 75% Ei 11% Ei oska oelda 14%"):
+        parts.append(f"BT /F1 12 Tf 1 0 0 1 {50 + index * 7} 780 Tm ({character}) Tj ET")
+    parts.append("BT /F1 12 Tf 1 0 0 1 64 780 Tm (37%) Tj ET")
+    return drawn_page_pdf("\n".join(parts))
+
+
 def _escape(line: str) -> str:
     return line.replace("\\", r"\\").replace("(", r"\(").replace(")", r"\)")
 
