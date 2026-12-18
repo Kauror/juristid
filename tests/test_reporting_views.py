@@ -115,8 +115,9 @@ def test_the_default_period_is_the_current_year(world):
 
 
 def test_the_period_selector_offers_four_quick_filters(world):
+    # One set on every tab since KO 18.12.2026 (ADR 0261).
     keys = [option.key for option in period_options(world.today)]
-    assert keys == ["kaesolev", "eelmine", "viimased5", "koik"]
+    assert keys == ["kaesolev", "12kuud", "viimased5", "koik"]
 
 
 def test_an_explicit_year_in_the_url_is_honoured(world):
