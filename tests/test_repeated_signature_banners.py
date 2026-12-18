@@ -93,10 +93,9 @@ def test_the_rule_reads_size_name_and_repetition():
     assert not rule(117_946, True, name="foto.jpg")
 
 
-def test_the_dry_run_lists_stored_repeats(normal_matter, capture_evidence):
-    """`remove_signature_images` finds what came in before this rule: both copies."""
+def test_the_dry_run_lists_the_repeat_and_never_the_first_copy(normal_matter, capture_evidence):
+    """`remove_signature_images` finds what came in before this rule — the later copy only."""
     from app.documents.enums import DocumentRole
-    from app.documents.models import Document
 
     _receive(capture_evidence, normal_matter, _banner(fill=b"r"))
     other = MatterFactory(owner=normal_matter.owner)
@@ -109,7 +108,52 @@ def test_the_dry_run_lists_stored_repeats(normal_matter, capture_evidence):
         role=DocumentRole.EMAIL_ATTACHMENT,
     )
 
-    found = {item.document.matter_id for item in signature_images()}
+    found = [item.document.matter_id for item in signature_images()]
 
-    assert found == {normal_matter.pk, other.pk}
-    assert Document.objects.filter(role=DocumentRole.EMAIL_ATTACHMENT).count() == 2
+    assert found == [other.pk]
+
+
+def test_a_hand_upload_or_a_removed_copy_is_not_a_banner_seen_before(
+    normal_matter, specialist, capture_evidence
+):
+    """A forwarded screenshot stays on another Teema: a manual or removed copy is no repeat."""
+    from app.documents.services import remove_document
+
+    capture_evidence(normal_matter, _banner(fill=b"u").content, "image001.jpg", "image/jpeg")
+    first, _ = _receive(capture_evidence, normal_matter, _banner(fill=b"d"))
+    (link,) = EmailAttachmentLink.objects.filter(parent_version=first)
+    remove_document(document=link.attachment_version.document, actor=specialist)
+    other = MatterFactory(owner=normal_matter.owner)
+
+    message, created = _receive(capture_evidence, other, _banner(fill=b"u"), _banner(fill=b"d"))
+
+    assert created == 2
+    assert len(_stored(message)) == 2
+
+
+def test_intake_reads_the_body_like_the_scan_does(normal_matter, capture_evidence):
+    """A picture under a name of its own counts only when the body draws it by `cid:`."""
+    from email.message import EmailMessage
+
+    from app.documents.email_intake import register_email_attachments as register
+
+    def message_drawing(cid: str):
+        mail = EmailMessage()
+        mail["Subject"] = "Kiri"
+        mail["From"] = "a@example.ee"
+        mail["To"] = "b@example.ee"
+        mail.set_content("tekst")
+        mail.add_alternative(f'<p>tekst</p><img src="cid:{cid}">', subtype="html")
+        return capture_evidence(normal_matter, bytes(mail), "kiri.eml", EML)
+
+    picture = ParsedAttachment(
+        content=b"\xff\xd8\xff" + b"c" * 150_000,
+        filename="ettevotte-banner.jpg",
+        mime_type="image/jpeg",
+        content_id="<banner@koda>",
+    )
+    first = message_drawing("other@koda")
+    assert register(parent_version=first, attachments=(picture,)) == 1
+    second = message_drawing("banner@koda")
+
+    assert register(parent_version=second, attachments=(picture,)) == 0

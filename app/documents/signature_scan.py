@@ -16,6 +16,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
 
+from django.db.models import Q
+
 from app.documents.derivatives import EmailAttachmentLink
 from app.documents.enums import DocumentRole
 from app.documents.models import Document, DocumentVersion
@@ -71,6 +73,27 @@ def parent_html(version: DocumentVersion) -> str:
     return ""
 
 
+def came_in_on_an_earlier_email(sha256: str, *, than: DocumentVersion | None = None) -> bool:
+    """Whether these exact bytes are already stored as a live e-mail attachment.
+
+    Only e-mail attachments count — a file somebody uploaded by hand is not a
+    signature however often it recurs — and only live ones, so a copy already
+    removed does not turn the next arrival into a banner. With ``than``, only
+    copies stored before it: the first copy ever stored is never the repeat
+    (owner 18.12.2026).
+    """
+    copies = DocumentVersion.objects.filter(
+        sha256=sha256,
+        document__role=DocumentRole.EMAIL_ATTACHMENT,
+        document__removed_at__isnull=True,
+    )
+    if than is not None:
+        copies = copies.exclude(pk=than.pk).filter(
+            Q(created_at__lt=than.created_at) | Q(created_at=than.created_at, pk__lt=than.pk)
+        )
+    return copies.exists()
+
+
 def signature_images() -> Iterator[SignatureImage]:
     """Every live e-mail attachment that `is_signature_image` calls a picture of its
     message, or `is_repeated_signature_image` a banner that came in more than once."""
@@ -111,9 +134,7 @@ def signature_images() -> Iterator[SignatureImage]:
             size=version.size_bytes,
             content_id=content_id,
             html=html,
-            seen_before=DocumentVersion.objects.filter(sha256=version.sha256)
-            .exclude(pk=version.pk)
-            .exists(),
+            seen_before=came_in_on_an_earlier_email(version.sha256, than=version),
         ):
             continue
         matter = document.matter
