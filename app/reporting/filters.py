@@ -147,6 +147,14 @@ def period_options(
     return options
 
 
+def is_chosen_span(context: ReportingContext) -> bool:
+    """Whether the page shows days somebody chose with «Vali periood».
+
+    «Viimased 12 kuud» is a span of days too, but a quick choice of its own.
+    """
+    return context.period.is_day_range and context.period.key != ctx.PERIOD_TWELVE_MONTHS
+
+
 def _display_value(context: ReportingContext, param: str, raw: str) -> str:
     """A chip shows a name, not a key. A UUID in a chip is not a filter label."""
     if param == ctx.PARAM_RECORD_MODE:

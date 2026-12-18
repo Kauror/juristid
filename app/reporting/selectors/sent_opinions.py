@@ -76,11 +76,11 @@ def in_window(
 
 
 def in_period(context: ReportingContext) -> list[OpinionFact]:
-    """The facts inside the page's period (whole years, or all of them)."""
+    """The facts inside the page's period (whole years, days, or all of them)."""
     rows = facts(context)
     if context.period.is_all:
         return rows
-    return [f for f in rows if context.period.contains_year(f.sent_on.year)]
+    return [f for f in rows if context.period.contains_day(f.sent_on)]
 
 
 def first_day(context: ReportingContext) -> date | None:
@@ -118,6 +118,11 @@ def period_params(
         return {"periood": "vali", "alates": start.isoformat(), "kuni": end.isoformat()}
     if year is None and context.period.is_all:
         return {"periood": "vali", "alates": first.isoformat(), "kuni": today.isoformat()}
+    if year is None and context.period.is_day_range:
+        # A span of days is the list's own «Vali periood», clipped to what it can show.
+        return period_params(
+            context, since=context.period.start_date, until=context.period.end_date
+        )
     if year is None and context.period.start_year == context.period.end_year:
         year = context.period.start_year
     if year is not None:

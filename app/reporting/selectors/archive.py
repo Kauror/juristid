@@ -187,8 +187,11 @@ def opinion_archive_by_year(context: ReportingContext) -> MetricResult:
     total, dated = _population_counts()
     counted: dict[int, int] = {}
     for _sha, day in pairs:
-        if day.year >= OPINION_ARCHIVE_FIRST_YEAR:
-            counted[day.year] = counted.get(day.year, 0) + 1
+        if day.year < OPINION_ARCHIVE_FIRST_YEAR:
+            continue
+        if not context.period.is_all and not context.period.contains_day(day):
+            continue
+        counted[day.year] = counted.get(day.year, 0) + 1
 
     years = sorted(counted)
     if not context.period.is_all:
@@ -232,7 +235,7 @@ def opinion_archive_by_month(context: ReportingContext) -> MetricResult:
     if context.period.is_all:
         selected = pairs
     else:
-        selected = [(sha, day) for sha, day in pairs if context.period.contains_year(day.year)]
+        selected = [(sha, day) for sha, day in pairs if context.period.contains_day(day)]
 
     if not selected:
         total, dated = _population_counts()
@@ -523,7 +526,7 @@ def opinion_archive_linked_by_month_and_responsibility(context: ReportingContext
         day = dates.get(sha)
         if day is None or day.year < OPINION_ARCHIVE_FIRST_YEAR:
             continue
-        if not context.period.is_all and not context.period.contains_year(day.year):
+        if not context.period.is_all and not context.period.contains_day(day):
             continue
         label = responsibility.label_for(source_name, owner_name)
         if (sha, label) in seen:

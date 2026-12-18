@@ -46,6 +46,7 @@ from app.reporting.context import (
     PERIOD_CURRENT,
     PERIOD_LAST_FIVE,
     PERIOD_PREVIOUS,
+    PERIOD_TWELVE_MONTHS,
     ReportingContext,
 )
 from app.reporting.selectors.base import REGISTER_DATA_SCOPE, chip_params, merge_chip_params
@@ -61,6 +62,7 @@ PERIOD_PHRASES: dict[str, str] = {
     PERIOD_CURRENT: "käesoleval aastal",
     PERIOD_PREVIOUS: "eelmisel aastal",
     PERIOD_LAST_FIVE: "viimase 5 aasta jooksul",
+    PERIOD_TWELVE_MONTHS: "viimase 12 kuu jooksul",
     PERIOD_ALL: "kõigil aastatel",
 }
 
@@ -76,6 +78,8 @@ def period_phrase(context: ReportingContext | None, period_label: str) -> str:
         period = context.period
         if period.key in PERIOD_PHRASES:
             return PERIOD_PHRASES[period.key]
+        if period.is_day_range:
+            return f"ajavahemikus {period.label}"
         if period.start_year is not None and period.start_year == period.end_year:
             return f"{period.start_year}. aastal"
         if period.start_year is not None and period.end_year is not None:

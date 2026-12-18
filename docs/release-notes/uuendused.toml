@@ -17,11 +17,13 @@
 # Koodi QA 18.12.2026 (KO kinnitas leidude parandamise; W4-02): tundmatu märgistikuga e-kirja sisu loetakse.
 # KO 18.12 («Ülevaade ... cannot choose other ways of showing the data»): Ülevaate paneelidel vaate valik.
 # Kuupäev = paigalduse päev; paranda, kui paigaldus jääb hilisemaks. Kui sama päeva kirje on juba olemas, lisa rida sinna.
+# KO 18.12 («every single one of those also needs a select period selection»): «Vali periood» ja «Viimased 12 kuud» kõigil Statistika vahekaartidel (ADR 0261).
 [[day]]
 date = 2026-12-18
 basis = "deployment"
 changes = [
   "Statistika → Ülevaade: igal paneelil saab nüüd valida, kuidas andmeid näidata, nagu Seisus, Teemades ja Tegevuses: kuude joonis ka kõrvuti tulpade, joonte või tabelina, rühmad tulpadena (õigusakti liik ka sektorina), jaotused tulpade või sektorina ning pikaajalised trendid joone või tabelina.",
+  "Statistika → Seis, Teemad ja Tegevus: «Vali periood» laseb valida mis tahes kaks kuupäeva (näiteks 1.1.–31.3. ühe kvartali jaoks) ning kiirvalikutes on «Viimased 12 kuud». Valitud päevade puhul loetakse teemasid nende saabumise kuupäeva järgi. «Eelmine aasta» kiirvalik on ära; selle aasta saab valida aastate seast.",
   "Statistika: kui teema võib olla mitmes rühmas (näiteks mitmes valdkonnas), on «Osakaal» nüüd osa teemade arvust, mitte rühmade summast, nii tabelis kui ka ploki CSV-failis. Osakaalud võivad siis kokku anda üle 100%.",
   "Statistika: ka «Aeg arvamuse koostamiseks» mediaan, sektori ja tabeli osakaalud ning protsentuaalne muutus ümardatakse nüüd poole üles (näiteks 10,5 päeva on 11 ja 12,5% on 13%), nagu teistes Statistika arvudes.",
   "Statistika → Tegevus: «Aeg arvamuse koostamiseks» arvestab nüüd sama arvamuse tähtaega kui Ülevaade (kehtiv või viimati lõppenud tähtaeg, mitte esimene), nii et sama teema saab mõlemal vahekaardil sama arvu päevi.",

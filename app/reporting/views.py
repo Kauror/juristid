@@ -142,8 +142,16 @@ def _shell(request: HttpRequest, context: ReportingContext, tab: str) -> dict[st
         "in_haldus": tab in ADMIN_TAB_KEYS,
         "active_tab": tab,
         "period_options": filters.period_options(
-            context, also_offered=[year.key for year in years]
+            context,
+            also_offered=[
+                *(year.key for year in years),
+                # «Vali periood» names a chosen span itself (KO 18.12.2026).
+                *([context.period.key] if filters.is_chosen_span(context) else []),
+            ],
         ),
+        "chosen_span": filters.is_chosen_span(context),
+        # What «Vali periood» must carry so choosing days keeps every other filter.
+        "period_carried": filters.hidden_inputs(context, exclude=(reporting_context.PARAM_PERIOD,)),
         "available_years": years,
         "chips": filters.chips(context),
         "hidden_inputs": filters.hidden_inputs(context),
