@@ -13,6 +13,7 @@
 # Koodi QA 12.2026 (KO, w3-01): «Küsi» arvamuste loetelus adressaadiks ainult adressaadid.
 # Koodi QA 12.2026 (KO, W1-01 + W1-02): «Saada vastutajale» lahkunud vastutajale ei lähe; ootel «Vaata üle» liigub üleandmisel uuele vastutajale.
 # Koodi QA 12.2026 (KO, w3-02 + w3-03): AI kokkuvõte teema muudatuste ajaloos; <letter> andmesilt.
+# Koodi QA 18.12.2026 (KO kinnitas leidude parandamise; W4-02): tundmatu märgistikuga e-kirja sisu loetakse.
 # Kuupäev = paigalduse päev; paranda, kui paigaldus jääb hilisemaks. Kui sama päeva kirje on juba olemas, lisa rida sinna.
 [[day]]
 date = 2026-12-18
@@ -24,6 +25,7 @@ changes = [
   "Statistika → Küsi: arvamuste loetelus on adressaadina ainult asutus, kellele arvamus saadeti; teadmiseks saatmise saajaid adressaadina ei näidata.",
   "«Saada vastutajale»: teemat, mille vastutaja ei ole enam aktiivne, loetakse vastutajata teemaks ja teavitust talle ei saadeta. Kui teema antakse üle, liigub lugemata «Vaata üle» teavitus uuele vastutajale.",
   "Kui AI abiline «Mida koda ütles» täidab arvamuse kokkuvõtte, on see teema «Kõik muudatused» lehel kirjena «Arvamuse andmeid parandatud».",
+  "E-kirjad (.eml): kiri, mille tekstiosa märgistik on tundmatu või vale, on nüüd otsingus leitav oma sisu järgi; varem jäi sisu otsingust välja või olid täpitähtede asemel asendusmärgid.",
 ]
 
 # r143 (17.12.2026, KO «Build it for the ministry documents as well, document registers»): «Mis eelnõus muutus» ministeeriumide registritest.

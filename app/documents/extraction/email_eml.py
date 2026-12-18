@@ -33,6 +33,7 @@ from app.documents.extraction.email_common import (
 )
 from app.documents.extraction.errors import ExtractionFailed
 from app.documents.extraction.limits import CharacterBudget, Limits, current_limits
+from app.documents.extraction.text import decode_text
 from app.documents.signature_images import body_resource_reason
 
 
@@ -142,7 +143,11 @@ def _body(message: EmailMessage, limits: Limits) -> tuple[str, bool]:
     except Exception:
         plain = None
     if plain is not None:
-        return normalise(guard_body_input(_content(plain), limits)), False
+        text = normalise(guard_body_input(_content(plain), limits))
+        if text:
+            return text, False
+        # An unreadable or empty plain part: the HTML alternative may still be
+        # readable (W4-02).
 
     try:
         html = message.get_body(preferencelist=("html",))
@@ -157,10 +162,30 @@ def _content(part: object) -> str:
     try:
         content = part.get_content()  # type: ignore[attr-defined]
     except Exception:
-        return ""
+        # An unknown charset (RFC 1428 `unknown-8bit`, `x-unknown`): read the
+        # bytes by the same honest rule as a `.txt` file (W4-02).
+        return _decoded_payload(part) or ""
     if isinstance(content, bytes):
         return content.decode("utf-8", errors="replace")
-    return str(content)
+    text = str(content)
+    if "\ufffd" in text:
+        # 8-bit text under no or a wrong charset decodes to U+FFFD for every
+        # Estonian letter; the `.txt` rule (utf-8, then cp1257) usually reads it.
+        return _decoded_payload(part) or text
+    return text
+
+
+def _decoded_payload(part: object) -> str | None:
+    try:
+        raw = part.get_payload(decode=True)  # type: ignore[attr-defined]
+    except Exception:
+        return None
+    if not isinstance(raw, bytes):
+        return None
+    try:
+        return decode_text(raw)[0]
+    except ExtractionFailed:
+        return None
 
 
 def _html(message: EmailMessage) -> str:
