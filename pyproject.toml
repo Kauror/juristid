@@ -164,6 +164,7 @@ markers = [
     "e2e: browser test; requires a running server and E2E_BASE_URL",
     "writes_last: a browser scenario that writes to a shared world; runs after everything else",
     "start_up_failure_injected: a browser test that makes a feature's start-up throw on purpose; the start-up error watch skips it",
+    "historical_migration: walks the schema back and forth over a migration production applied long ago; skipped unless JURISTID_HISTORICAL_MIGRATIONS=1, which only the weekly full run sets",
 ]
 
 [tool.coverage.run]

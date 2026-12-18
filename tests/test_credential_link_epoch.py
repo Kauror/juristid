@@ -297,6 +297,7 @@ def accounts_back_at_the_end():
     _migrate_to(AFTER)
 
 
+@pytest.mark.historical_migration
 def test_the_migration_supersedes_duplicate_live_links_and_keeps_the_newest(
     accounts_back_at_the_end,
 ):

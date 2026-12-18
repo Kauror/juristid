@@ -124,6 +124,7 @@ def test_the_pair_is_unique_in_the_database():
 # -- forward ----------------------------------------------------------------
 
 
+@pytest.mark.historical_migration
 def test_every_singular_sender_becomes_exactly_one_relation(specialist, restore_schema):
     """The reconciliation the production upgrade is judged on.
 
@@ -163,6 +164,7 @@ def test_every_singular_sender_becomes_exactly_one_relation(specialist, restore_
 # -- reverse ----------------------------------------------------------------
 
 
+@pytest.mark.historical_migration
 def test_reversing_restores_the_singular_column_when_nobody_has_two(specialist, restore_schema):
     ministry = factories.OrganisationFactory()
     with_sender = factories.MatterFactory(owner=specialist, source_organisations=[ministry])
@@ -175,6 +177,7 @@ def test_reversing_restores_the_singular_column_when_nobody_has_two(specialist, 
     assert restored[str(without.pk)] is None
 
 
+@pytest.mark.historical_migration
 def test_reversing_refuses_once_a_matter_has_two_senders(specialist, restore_schema):
     """Fail closed. Every way of picking one sender to keep destroys data.
 

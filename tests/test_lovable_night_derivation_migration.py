@@ -132,6 +132,7 @@ def test_r102_deletes_a_whole_run_with_its_reading_and_decisions(nights):
     assert not LovableSyncDecision.objects.filter(run_id=run.pk).exists()
 
 
+@pytest.mark.historical_migration
 def test_reversing_0035_drops_only_the_derived_table(nights, restore_schema):
     snapshots = _rows_of(LovableSyncSnapshot._meta.db_table)
     runs = _rows_of(LovableSyncRun._meta.db_table)
@@ -145,6 +146,7 @@ def test_reversing_0035_drops_only_the_derived_table(nights, restore_schema):
     assert _rows_of(LovableSyncDecision._meta.db_table) == decisions
 
 
+@pytest.mark.historical_migration
 def test_forwards_again_the_table_is_empty_and_the_next_night_fills_it(nights, restore_schema):
     migrate_to(BEFORE)
     migrate_to(ADDED)

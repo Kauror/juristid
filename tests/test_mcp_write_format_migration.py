@@ -100,6 +100,7 @@ def _r94_event(pid: uuid.UUID, user, event_type: str) -> None:
         )
 
 
+@pytest.mark.historical_migration
 def test_upgrade_from_r94_retires_open_proposals_and_keeps_executed_history(back_at_the_end):
     user = factories.UserFactory()
     grant = support.active_grant(user)
@@ -133,6 +134,7 @@ def test_upgrade_from_r94_retires_open_proposals_and_keeps_executed_history(back
     assert McpWriteEvent.objects.count() == 5
 
 
+@pytest.mark.historical_migration
 def test_r94_code_still_writes_against_the_forward_schema_as_format_one(back_at_the_end):
     """App rollback: what r94 inserts and updates still works, and is never format 2."""
     from app.mcp_writes import approval
@@ -164,6 +166,7 @@ def test_r94_code_still_writes_against_the_forward_schema_as_format_one(back_at_
     assert checked.problem in {"format", "no_write_right"}  # never approvable as format 2
 
 
+@pytest.mark.historical_migration
 def test_the_migration_reverses_and_applies_again(back_at_the_end):
     _migrate_to(BEFORE)
     with connection.cursor() as cursor:

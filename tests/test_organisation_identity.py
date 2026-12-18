@@ -460,6 +460,7 @@ def restore_schema():
     migrate_organisations_to(AFTER_KEYS)
 
 
+@pytest.mark.historical_migration
 def test_the_key_migration_recomputes_the_derived_columns_both_ways(restore_schema):
     pasted = ministry("Rahandus\u00administeerium")
     OrganisationAlias.objects.create(organisation=pasted, alias="R\u200bM")
@@ -488,6 +489,7 @@ def test_the_key_migration_recomputes_the_derived_columns_both_ways(restore_sche
     assert find_matches("Rahandusministeerium") == [pasted]
 
 
+@pytest.mark.historical_migration
 def test_the_key_migration_leaves_an_alias_alone_rather_than_collide(restore_schema):
     """One institution may hold `MKM` and a pasted `MKM` with a zero-width space
     as two aliases. Under the new key they are one, and the unique alias

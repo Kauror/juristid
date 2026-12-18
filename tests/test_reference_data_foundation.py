@@ -489,6 +489,7 @@ def _migrate_taxonomy_to(target: tuple[str, str]) -> None:
     executor.migrate([target])
 
 
+@pytest.mark.historical_migration
 def test_reverse_removes_only_pristine_unused_rows():
     _migrate_taxonomy_to(("taxonomy", "0001_initial"))
     try:
