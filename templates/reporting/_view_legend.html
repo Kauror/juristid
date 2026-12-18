@@ -1,0 +1,5 @@
+<ul class="statview__legend">
+  {% for entry in legend %}
+    <li class="statview__legend-item"><span class="statview__swatch {{ entry.series }}" aria-hidden="true"></span>{{ entry.label }}</li>
+  {% endfor %}
+</ul>

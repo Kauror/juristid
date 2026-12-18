@@ -1,0 +1,103 @@
+{% comment %}
+The other views of one Ülevaade panel (KO 18.12.2026): `pv` is a
+`spec_views.PanelViews`, `hid` the id of the panel's heading. The panel's own
+drawing is the pane it opens with (`pv.default`) and is written in
+dashboard.html; this adds only the others, `hidden`, in the markup the other
+Statistika tabs use for the same views (_composition, _trend, _matrix).
+{% endcomment %}
+{% if pv.views %}
+  {% if pv.grouped and "korvuti" != pv.default %}
+    <div class="statview__pane" data-statview-pane="korvuti" hidden>
+      <svg class="trend statview__svg" viewBox="0 0 {{ pv.grouped.width }} {{ pv.grouped.height }}" role="group" aria-labelledby="{{ hid }}">
+        <line class="trend__axis" aria-hidden="true" x1="44" y1="{{ pv.grouped.baseline_css }}" x2="{{ pv.grouped.width }}" y2="{{ pv.grouped.baseline_css }}"></line>
+        <text class="trend__tick" x="4" y="20" aria-hidden="true">{{ pv.grouped.maximum }}</text>
+        <text class="trend__tick" x="4" y="{{ pv.grouped.baseline_css }}" aria-hidden="true">0</text>
+        {% for group in pv.grouped.groups %}
+          {% for bar in group.bars %}
+            {% if bar.url %}<a href="{{ bar.url }}">{% endif %}<rect class="statview__fill {{ bar.series }}" x="{{ bar.x }}" y="{{ bar.y }}" width="{{ bar.width }}" height="{{ bar.height }}"><title>{{ group.label }} · {{ bar.column }}: {{ bar.value }}</title></rect>{% if bar.url %}</a>{% endif %}
+          {% endfor %}
+          {% if group.show_label %}<text class="trend__tick" x="{{ group.centre }}" y="{{ pv.grouped.height }}" text-anchor="middle"><title>{{ group.label }}</title>{{ group.short_label }}</text>{% endif %}
+        {% endfor %}
+      </svg>
+      {% include "reporting/_view_legend.html" with legend=pv.legend %}
+    </div>
+  {% endif %}
+
+  {% if pv.lines %}
+    <div class="statview__pane" data-statview-pane="joon" hidden>
+      <svg class="trend statview__svg" viewBox="0 0 {{ pv.lines.width }} {{ pv.lines.height }}" role="group" aria-labelledby="{{ hid }}">
+        <line class="trend__axis" aria-hidden="true" x1="44" y1="{{ pv.lines.baseline_css }}" x2="{{ pv.lines.width }}" y2="{{ pv.lines.baseline_css }}"></line>
+        <text class="trend__tick" x="4" y="20" aria-hidden="true">{{ pv.lines.maximum }}</text>
+        <text class="trend__tick" x="4" y="{{ pv.lines.baseline_css }}" aria-hidden="true">0</text>
+        {% for line in pv.lines.lines %}
+          {% for points in line.polylines %}
+            <polyline class="statview__line {{ line.series }}" points="{{ points }}" aria-hidden="true"></polyline>
+          {% endfor %}
+          {% for point in line.points %}
+            {% if point.url %}<a href="{{ point.url }}">{% endif %}<circle class="statview__fill {{ line.series }}" cx="{{ point.cx }}" cy="{{ point.cy }}" r="3.5"><title>{{ point.label }}: {{ point.value }}</title></circle>{% if point.url %}</a>{% endif %}
+          {% endfor %}
+        {% endfor %}
+        {% for point in pv.lines.axis_labels %}
+          <text class="trend__tick" x="{{ point.cx }}" y="{{ pv.lines.height }}" text-anchor="middle" aria-hidden="true">{{ point.label }}</text>
+        {% endfor %}
+      </svg>
+      {% if pv.legend|length > 1 %}{% include "reporting/_view_legend.html" with legend=pv.legend %}{% endif %}
+    </div>
+  {% endif %}
+
+  {% if pv.bars and "tulbad" != pv.default %}
+    <div class="statview__pane" data-statview-pane="tulbad" hidden>
+      <div class="barchart">
+        {% for bar in pv.bars %}
+          {% if bar.url %}<a class="barchart__row" href="{{ bar.url }}">{% else %}<div class="barchart__row">{% endif %}
+            <span class="barchart__label" title="{{ bar.label }}">{{ bar.label }}</span>
+            <span class="barchart__track"><span class="barchart__fill" style="width:{{ bar.width_css }}%"></span></span>
+            <span class="barchart__value">{{ bar.value }}</span>
+          {% if bar.url %}</a>{% else %}</div>{% endif %}
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+
+  {% if pv.donut %}
+    <div class="statview__pane" data-statview-pane="sektor" hidden>
+      <div class="statdonut">
+        <svg class="statdonut__ring" viewBox="0 0 {{ pv.donut.size }} {{ pv.donut.size }}" width="{{ pv.donut.size }}" height="{{ pv.donut.size }}" role="group" aria-labelledby="{{ hid }}">
+          {% for slice in pv.donut.slices %}
+            {% if slice.url %}<a href="{{ slice.url }}">{% endif %}<path class="statview__fill {{ slice.series }}" d="{{ slice.path }}"><title>{{ slice.label }}: {{ slice.value }} ({{ slice.share_text }})</title></path>{% if slice.url %}</a>{% endif %}
+          {% endfor %}
+          <text class="statdonut__total" x="{{ pv.donut.centre }}" y="{{ pv.donut.centre }}" text-anchor="middle" aria-hidden="true">{{ pv.donut.total }}</text>
+          <text class="statdonut__caption" x="{{ pv.donut.centre }}" y="{{ pv.donut.centre }}" dy="20" text-anchor="middle" aria-hidden="true">kokku</text>
+        </svg>
+        <ul class="statview__legend statview__legend--column">
+          {% for slice in pv.donut.slices %}
+            <li class="statview__legend-item"><span class="statview__swatch {{ slice.series }}" aria-hidden="true"></span>{{ slice.label }} · {{ slice.value }} ({{ slice.share_text }})</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  {% endif %}
+
+  {% if pv.rows and "tabel" != pv.default %}
+    <div class="statview__pane" data-statview-pane="tabel" hidden>
+      <div class="tablewrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">{{ pv.heading }}</th>
+              {% for column in pv.columns %}<th scope="col" class="numeric">{{ column }}</th>{% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in pv.rows %}
+              <tr>
+                <th scope="row">{% if row.url %}<a href="{{ row.url }}">{{ row.label }}</a>{% else %}{{ row.label }}{% endif %}</th>
+                {% for text in row.texts %}<td class="numeric">{{ text }}</td>{% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endif %}
+{% endif %}

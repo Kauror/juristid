@@ -28,7 +28,14 @@ from django.views.decorators.http import require_GET
 from app.audit.access import record_export
 from app.core.http import content_disposition
 from app.core.xlsx_safety import workbook_response
-from app.reporting import chart_spec, chart_svg, chart_workbook, classification, opinions
+from app.reporting import (
+    chart_spec,
+    chart_svg,
+    chart_workbook,
+    classification,
+    opinions,
+    spec_views,
+)
 from app.reporting import opinion_stats as stats
 
 TREND_SPANS = {"5": "Viimased 5 aastat", "10": "Viimased 10 aastat", "koik": "Alates 2011"}
@@ -270,6 +277,53 @@ def panels(found: Figures) -> dict[str, chart_spec.ChartSpec]:
     return {spec.key: spec for spec in specs}
 
 
+def panel_views(found: Figures, specs: dict[str, chart_spec.ChartSpec]) -> dict[str, Any]:
+    """Each panel's other views, as the other Statistika tabs offer them (KO 18.12.2026).
+
+    The links are the ones the panel's own drawing already carries: a month opens
+    its opinions (and one lawyer's segment that lawyer's), a group its opinions.
+    """
+    carried = found.carried
+    owner_keys = {label: key for key, label in found.owners}
+
+    def month_url(index: int, column: int) -> str:
+        bar = found.bars[index]
+        owners = found.bar_owners
+        jurist = found.jurist
+        if len(owners) >= 2 and column < len(owners):
+            jurist = owner_keys.get(owners[column], jurist)
+        return _url(
+            "reporting:opinion_rows",
+            periood="vali",
+            alates=bar.start.isoformat(),
+            kuni=bar.end.isoformat(),
+            jurist=jurist,
+        )
+
+    def group_url(rows: list[Any], param: str) -> spec_views.CellUrl:
+        def url(index: int, _column: int) -> str:
+            row = rows[index]
+            if not (row.key and row.sent):
+                return ""
+            return _url("reporting:opinion_rows", **{**carried, param: row.key})
+
+        return url
+
+    views: dict[str, Any] = {
+        "kuud": spec_views.monthly(specs["kuud"], month_url),
+        "voog": spec_views.paired(specs["voog"]),
+        "liigid": spec_views.grouping(specs["liigid"], group_url(found.instruments, "liik")),
+        "valdkonnad": spec_views.grouping(specs["valdkonnad"], group_url(found.areas, "valdkond")),
+        "saatjad": spec_views.grouping(specs["saatjad"], group_url(found.senders, "saatja")),
+        "aeg": spec_views.share(specs["aeg"]),
+        "otsus": spec_views.share(specs["otsus"]),
+    }
+    for trend in found.trends:
+        key = f"trend-{trend.key}"
+        views[key] = spec_views.years(specs[key])
+    return views
+
+
 def record_links(found: Figures) -> list[dict[str, Any]]:
     """Each record with a link to every period that holds it (UX-008).
 
@@ -324,6 +378,7 @@ def dashboard(request: HttpRequest) -> HttpResponse:
     carried, trend_carried = found.carried, found.trend_carried
     summary = found.summary
     specs = panels(found)
+    views = panel_views(found, specs)
 
     def rows_url(**extra: str) -> str:
         return _url("reporting:opinion_rows", **{**carried, **extra})
@@ -341,6 +396,8 @@ def dashboard(request: HttpRequest) -> HttpResponse:
             "summary": summary,
             # Each panel's title, legend and notes, shared with its downloads.
             "charts": specs,
+            # The same views as the other tabs' blocks (KO 18.12.2026).
+            "panel_views": views,
             # Every download link carries the page's own state (UX-005).
             "chart_query": chart_query(found),
             "chart_stems": {key: _file_name(spec, found, "")[:-1] for key, spec in specs.items()},
@@ -382,6 +439,7 @@ def dashboard(request: HttpRequest) -> HttpResponse:
                 {
                     "trend": trend,
                     "chart": specs[f"trend-{trend.key}"],
+                    "views": views[f"trend-{trend.key}"],
                     "stem": _file_name(specs[f"trend-{trend.key}"], found, "")[:-1],
                 }
                 for trend in found.trends

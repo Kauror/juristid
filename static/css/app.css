@@ -20446,3 +20446,7 @@ details[open] > .searchgroup__summary .searchgroup__head::before {
 .statmasonry--on > * {
   margin-bottom: var(--spacing-4);
 }
+
+/* Ülevaade's «Sisse tulnud» series in the views the switch adds (KO 18.12.2026):
+   the same grey as its columns and legend (`.statseries--muted`). */
+.statview__s--muted { --statview-colour: color-mix(in srgb, var(--text-secondary) 55%, transparent); }
