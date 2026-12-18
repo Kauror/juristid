@@ -29,7 +29,10 @@ from tests import search_corpus
 
 def _tables_read(user) -> set[str]:
     with CaptureQueriesContext(connection) as captured:
-        opinions._opinion_facts(user, opinions._matter_facts(user))
+        whole = opinions._matter_facts(user)
+        opinions._opinion_facts(user, whole)
+        opinions._declined_facts(user, whole)
+        opinions._matter_deadlines(user, whole)
     found: set[str] = set()
     for query in captured.captured_queries:
         found |= set(re.findall(r'(?:FROM|JOIN)\s+"(\w+)"', query["sql"]))
@@ -180,7 +183,7 @@ def test_the_break_glass_check_asks_the_authorization_rule(monkeypatch):
 
 
 def test_requests_run_in_autocommit_under_the_production_settings():
-    """The cache stands aside inside an atomic block: a request wrapped in one would never hit."""
+    """A request wrapped in an atomic block that wrote first would never hit."""
     from django.conf import settings
 
     from config import settings as production

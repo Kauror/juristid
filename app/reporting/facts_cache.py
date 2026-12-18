@@ -13,8 +13,10 @@ prunes and the count of rows: between prunes the rows only grow, so the count
 moves with every commit, a late commit of an earlier transaction included, and a
 prune moves the generation in its own transaction. The newest id rides along,
 so what a transaction that later rolled back saw is never anybody else's key,
-and a reader inside an atomic block, or in a transaction that has written
-anything, does not use the cache at all.
+and a reader in a transaction that has written anything does not use the cache
+at all. A reader inside an atomic block that has written nothing does: «Küsi»
+runs every tool in one, for its statement timeout (QA w3-04), and what it reads
+there is what it would read in autocommit.
 
 **Never older than its key.** The version is read *before* the facts. Anything
 committed in between makes the facts newer than the key, never older, and moves
@@ -44,8 +46,8 @@ from django.conf import settings
 from django.db import connection
 from django.utils import timezone
 
-#: Answers kept per process: a few readers × the two functions.
-MAX_ENTRIES = 16
+#: Answers kept per process: a few readers × the four answers.
+MAX_ENTRIES = 32
 
 
 _entries: OrderedDict[tuple[Any, ...], Any] = OrderedDict()
@@ -100,11 +102,10 @@ def _under_break_glass(user: Any) -> bool:
 def kept[T](name: str, user: Any, build: Callable[[], T], copy: Callable[[T], T]) -> T:
     """``build()``'s answer for ``user``, kept while the facts' tables are unchanged."""
     reader = _reader_key(user)
-    if reader is None or not enabled() or connection.in_atomic_block:
-        # Inside an atomic block the transaction may already have written, and
-        # finding out costs a query on every call: such a reader reads the
-        # database. Requests run in autocommit (no ATOMIC_REQUESTS).
+    if reader is None or not enabled():
         return build()
+    # `version()` is None for a transaction that has written, inside an atomic
+    # block or not: such a reader reads the database.
     current = version()
     if current is None or _under_break_glass(user):
         return build()
