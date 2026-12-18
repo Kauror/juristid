@@ -116,6 +116,9 @@ def _saved_on(client, url) -> dict[str, str]:
     start = html.index('<script id="statview-saved" type="application/json">')
     body = html[start:].split(">", 1)[1].split("</script>", 1)[0]
     assert 'name="statview-endpoint"' in html
+    # The token stat-views.js posts with: the account menu's sign-out form carries it
+    # on every signed-in page (the CSRF cookie is HttpOnly, as for disclosures.js).
+    assert 'name="csrfmiddlewaretoken"' in html
     return json.loads(body)
 
 
