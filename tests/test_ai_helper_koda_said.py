@@ -266,3 +266,44 @@ def test_the_one_off_ask_takes_open_teemad_only(monkeypatch):
     monkeypatch.setattr(koda_said, "ask", fake_run)
     call_command("fill_opinion_summaries", "--ask-open-teemad", "100", stdout=StringIO())
     assert asked == [{open_one.pk}]
+
+
+@pytest.mark.django_db
+def test_the_ai_summary_is_written_into_the_teemas_history_without_a_person():
+    """Through the audited correction service: a `SUBMISSION_CORRECTED` event with no
+    actor, as for the other helpers' writes (code QA w3-03)."""
+    from app.audit.enums import ChangeEventType
+    from app.audit.models import ChangeEvent
+
+    submission = _sent()
+    _clear(submission)
+    before = set(ChangeEvent.objects.values_list("pk", flat=True))
+
+    koda_said.run(_on(), 5, False, _answer(submission))
+
+    (event,) = ChangeEvent.objects.exclude(pk__in=before).filter(object_id=submission.pk)
+    assert event.event_type == ChangeEventType.SUBMISSION_CORRECTED
+    assert event.actor is None and event.matter_id == submission.matter_id
+    assert set(event.payload["to"]) == {"summary"}
+
+
+@pytest.mark.django_db
+def test_filling_never_replaces_a_summary_a_person_wrote_after_the_line():
+    """The guard in `fill_summary` itself: the nightly run never reaches it for such an
+    opinion (`eligible` skips it), but `apply_waiting` re-fills every accepted line
+    (code QA w3-05)."""
+    from app.audit.models import ChangeEvent
+
+    submission = _sent()
+    _clear(submission)
+    koda_said.run(_on(), 5, False, _answer(submission))
+    _clear(submission, "Koda ei toeta eelnõud.")
+    line = OpinionLine.objects.get()
+    events = ChangeEvent.objects.count()
+
+    assert koda_said.fill_summary(line) is False
+    assert koda_said.apply_waiting() == {"accepted": 0, "filled": 0}
+
+    submission.refresh_from_db()
+    assert submission.summary == "Koda ei toeta eelnõud."
+    assert ChangeEvent.objects.count() == events

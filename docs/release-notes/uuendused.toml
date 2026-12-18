@@ -12,6 +12,7 @@
 # QA w2-07 (17.12.2026, koodi-QA): «Aeg arvamuse koostamiseks» sama tähtajaga kui Ülevaade (ADR 0160 märkus).
 # Koodi QA 12.2026 (KO, w3-01): «Küsi» arvamuste loetelus adressaadiks ainult adressaadid.
 # Koodi QA 12.2026 (KO, W1-01 + W1-02): «Saada vastutajale» lahkunud vastutajale ei lähe; ootel «Vaata üle» liigub üleandmisel uuele vastutajale.
+# Koodi QA 12.2026 (KO, w3-02 + w3-03): AI kokkuvõte teema muudatuste ajaloos; <letter> andmesilt.
 # Kuupäev = paigalduse päev; paranda, kui paigaldus jääb hilisemaks. Kui sama päeva kirje on juba olemas, lisa rida sinna.
 [[day]]
 date = 2026-12-18
@@ -22,6 +23,7 @@ changes = [
   "Statistika → Tegevus: «Aeg arvamuse koostamiseks» arvestab nüüd sama arvamuse tähtaega kui Ülevaade (kehtiv või viimati lõppenud tähtaeg, mitte esimene), nii et sama teema saab mõlemal vahekaardil sama arvu päevi.",
   "Statistika → Küsi: arvamuste loetelus on adressaadina ainult asutus, kellele arvamus saadeti; teadmiseks saatmise saajaid adressaadina ei näidata.",
   "«Saada vastutajale»: teemat, mille vastutaja ei ole enam aktiivne, loetakse vastutajata teemaks ja teavitust talle ei saadeta. Kui teema antakse üle, liigub lugemata «Vaata üle» teavitus uuele vastutajale.",
+  "Kui AI abiline «Mida koda ütles» täidab arvamuse kokkuvõtte, on see teema «Kõik muudatused» lehel kirjena «Arvamuse andmeid parandatud».",
 ]
 
 # r143 (17.12.2026, KO «Build it for the ministry documents as well, document registers»): «Mis eelnõus muutus» ministeeriumide registritest.

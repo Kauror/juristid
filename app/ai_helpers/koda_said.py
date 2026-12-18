@@ -250,16 +250,46 @@ def accept(line: OpinionLine, *, actor: Any, text: str | None = None) -> Opinion
 def fill_summary(line: OpinionLine) -> bool:
     """Write an accepted line into its opinion's empty Kokkuvõte; never over a person's text.
 
-    Saved through the model, so search and the opinion facts refresh as after an
-    edit by hand. True when the Kokkuvõte was written.
+    Saved through `correct_sent_opinion`, the service a person's «Muuda» on the
+    opinion saves through, with no actor: the `SUBMISSION_CORRECTED` event is
+    written, so «Kõik muudatused» shows the Kokkuvõte changed and that no
+    person changed it, and search and the opinion facts refresh as after an
+    edit by hand (code QA w3-03). The Matter and then the opinion are locked
+    first, the order that service takes them in, so the empty-Kokkuvõte check is
+    read under the same locks the write holds. True when the Kokkuvõte was
+    written.
     """
+    from app.matters.locks import (
+        lock_matter_for_evidence_integrity,
+        lock_submission_for_evidence_integrity,
+    )
+    from app.matters.models import Matter
+    from app.submissions.services import correct_sent_opinion
+
     if line.status != ProposalStatus.ACCEPTED or not line.line.strip() or line.line == "—":
         return False
-    submission = Submission.objects.select_for_update().get(pk=line.submission_id)
+    matter_id = (
+        Submission.objects.filter(pk=line.submission_id).values_list("matter_id", flat=True).first()
+    )
+    if matter_id is None:
+        return False
+    try:
+        lock_matter_for_evidence_integrity(matter_id)
+    except Matter.DoesNotExist:
+        return False
+    submission = lock_submission_for_evidence_integrity(line.submission_id)
     if submission.summary.strip():
         return False
-    submission.summary = line.line
-    submission.save(update_fields=["summary", "updated_at"])
+    if submission.status == SubmissionStatus.DRAFT or submission.sent_at is None:
+        return False
+    correct_sent_opinion(
+        submission=submission,
+        sent_at=submission.sent_at,
+        sent_at_precision=submission.sent_at_precision,
+        summary=line.line,
+        kind=submission.kind,
+        actor=None,
+    )
     return True
 
 
