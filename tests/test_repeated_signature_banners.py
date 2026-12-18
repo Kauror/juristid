@@ -159,9 +159,7 @@ def test_intake_reads_the_body_like_the_scan_does(normal_matter, capture_evidenc
     assert register(parent_version=second, attachments=(picture,)) == 0
 
 
-def test_the_removal_takes_exactly_what_the_scan_lists(
-    normal_matter, specialist, capture_evidence
-):
+def test_the_removal_takes_exactly_what_the_scan_lists(normal_matter, specialist, capture_evidence):
     """`--apply` removes the repeat the dry run listed, never the first copy."""
     from app.core.errors import DomainError
     from app.documents.enums import DocumentRole
