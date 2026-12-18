@@ -86,7 +86,11 @@ def locate_row(
         intelligence=intelligence,
         current_action=current_action,
     )
-    index = next((i for i, item in enumerate(items) if item.row_key == key), None)
+    # A day's file row answers for every row it took in (`row_aliases`).
+    index = next(
+        (i for i, item in enumerate(items) if item.row_key == key or key in item.row_aliases),
+        None,
+    )
     return items, more, index
 
 
