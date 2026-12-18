@@ -372,11 +372,14 @@ def test_an_open_row_fits_beside_the_spine_at_every_width(seeded, width):
         open_kaik_row(article)
         page.wait_for_timeout(100)
         assert_no_sideways_scroll(page)
-        (opened,) = [r for r in rows(page) if r["open"]]
-        # The panel sits to the right of the spine, never over it, and inside
-        # the viewport.
-        assert opened["left"] > opened["spineRight"], opened
-        assert opened["right"] <= width, opened
+        # Every open panel — rows open independently, so the first is still
+        # open — sits to the right of the spine, never over it, and inside the
+        # viewport.
+        opened = [r for r in rows(page) if r["open"]]
+        assert opened
+        for panel in opened:
+            assert panel["left"] > panel["spineRight"], panel
+            assert panel["right"] <= width, panel
         # What it opened onto is on screen and pressable.
         muuda = article.get_by_role("button", name=re.compile("^Muuda"))
         expect(muuda).to_be_visible()

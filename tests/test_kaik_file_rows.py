@@ -97,7 +97,8 @@ def test_an_open_file_shows_type_size_and_its_data_page(signed_in, kaik_file):
     assert info.attrs["href"] == reverse(
         "documents:document_detail", kwargs={"pk": version.document_id}
     )
-    assert "Dokumendi leht — kohtumise-protokoll.pdf" in info.text()
+    assert info.text() == "Dokumendi leht"
+    assert info.attrs["title"] == "Dokumendi leht"
 
 
 def test_two_files_of_one_name_and_size_keep_their_ordinal():
