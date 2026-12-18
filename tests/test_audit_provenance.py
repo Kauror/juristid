@@ -325,6 +325,7 @@ def _migrate_audit_to(target: tuple[str, str]) -> None:
     executor.migrate([target])
 
 
+@pytest.mark.historical_migration
 def test_the_migration_leaves_existing_rows_not_recorded(specialist, audit_back_at_the_end):
     """No row is rewritten and no authentication is inferred (docs/adr/0180 §3)."""
     matter = factories.MatterFactory(owner=specialist)

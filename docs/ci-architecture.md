@@ -548,6 +548,44 @@ them. See docs/adr/0115.
 It runs in the quality job, which has no database and finishes in well under a
 minute. The proof that the slow jobs are complete should not itself be slow.
 
+### Weekly-only tests: `historical_migration` (W5-05, 2026-12-18)
+
+KO, 18.12.2026: the slow tests run weekly, not on every change. The slow ones
+were the tests that walk the schema back and forth over a migration production
+applied long ago (`MigrationExecutor.migrate` or `call_command("migrate", …)`
+inside a test): 23 tests, about 700–750 s of the PostgreSQL suite's
+~8,500–8,800 s in the full runs of 18.12 (50231774305, 50225603311), about
+8 %. They carry `@pytest.mark.historical_migration`.
+
+* **Off by default.** `conftest.py` skips them unless
+  `JURISTID_HISTORICAL_MIGRATIONS=1`, with the one reason `ci_skip_policy.py`
+  accepts for them. Skipped, not deselected: every file stays in the
+  partition, so the completeness proof above is unchanged, and each run's
+  report says what it left for the weekly run.
+* **On in the weekly run only.** `weekly-full.yml` starts `ci.yml` with the
+  dispatch input `historical_migrations=true`; the PostgreSQL shards' `Test
+  suite` step turns it into the switch. Pull requests carry no inputs, and
+  `main-proof.yml` dispatches without it, so both skip them. To run them by
+  hand: `gh workflow run ci.yml --ref main -f historical_migrations=true`, or
+  locally `JURISTID_HISTORICAL_MIGRATIONS=1 uv run pytest -m historical_migration`.
+* **Not weekly:** `tests/test_index_operations.py` migrates too but guards live
+  code (`app.core.index_operations`, used by every new index migration), and
+  the postgres-safety job's step-back chain is a job step, not a test. Both
+  stay on every change.
+* **Held by `tests/test_historical_migration_tests.py`.** Every test that
+  migrates — directly, or through a helper or fixture, also one imported from
+  another test module — is either marked or named in its `PER_CHANGE` list with
+  a reason; nothing unmarked-and-unlisted passes, and the marker cannot sit on a
+  test that does not migrate. It also pins the wiring above.
+
+A new migration's own round-trip test is **not** marked: it runs on every
+change until the release that carries the migration is in production. Mark it
+then (the next change that touches it, or a sweep). Until then add it to
+`PER_CHANGE` with «not in production yet» as the reason — the guard asks for
+one or the other. The timing table was adjusted by hand on 18.12 for the
+files whose weight these tests were (their measured share removed); the next
+`update_shard_timings.py --latest 5` refresh replaces that with measurements.
+
 ## Main is proved by its pull request's run
 
 `ci.yml` runs for pull requests and when it is started by hand or by

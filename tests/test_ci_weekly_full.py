@@ -33,5 +33,7 @@ def test_it_may_only_start_workflows():
 def test_it_starts_the_whole_of_ci_on_main_and_nothing_else():
     (job,) = _workflow()["jobs"].values()
     (step,) = job["steps"]
-    assert step["run"] == 'gh workflow run ci.yml --repo "$REPOSITORY" --ref main'
+    assert step["run"] == (
+        'gh workflow run ci.yml --repo "$REPOSITORY" --ref main -f historical_migrations=true'
+    )
     assert "${{" not in step["run"]

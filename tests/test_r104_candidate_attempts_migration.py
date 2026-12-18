@@ -93,6 +93,7 @@ def test_r103_writes_still_work_against_the_new_schema():
     assert (row.strength, row.status) == ("STRONG", "DISMISSED")
 
 
+@pytest.mark.historical_migration
 def test_the_migration_reverses_keeps_rows_and_applies_again(back_at_the_end):
     pk = _r103_insert("Tulumaksuseaduse muutmise seaduse eelnõu")
     TopicCandidate.objects.filter(pk=pk).update(ai_attempts=3)

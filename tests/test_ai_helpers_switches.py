@@ -209,6 +209,7 @@ def _migrate_switches_to(target: tuple[str, str]) -> None:
     executor.migrate([target])
 
 
+@pytest.mark.historical_migration
 @pytest.mark.django_db
 def test_the_switch_migration_reverses_and_reapplies_over_a_switched_on_helper():
     """`ai_helpers/0002` over rows: a switch somebody turned on stays on, and scoped.

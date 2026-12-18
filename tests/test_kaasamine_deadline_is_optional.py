@@ -639,6 +639,7 @@ def restore_schema():
     _migrate_to(AFTER)
 
 
+@pytest.mark.historical_migration
 def test_the_migration_keeps_every_existing_rows_reading(specialist, restore_schema):
     """A deadline row was an open or completed wait and stays one; a row with
     neither deadline nor closure was in no state and stays history; an insert

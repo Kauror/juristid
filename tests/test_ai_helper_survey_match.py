@@ -240,6 +240,7 @@ def test_the_switch_starts_off_and_the_runner_finds_the_helper():
     assert Helper.SURVEY_MATCH in runner.RUNNERS and Helper.SURVEY_MATCH in runner.PANELS
 
 
+@pytest.mark.historical_migration
 def test_the_survey_switch_migration_reverses_and_reapplies_over_switched_on_helpers():
     """`ai_helpers/0006` over rows: reversed, it takes only its own switch (with its log);
     applied again, that switch comes back off and the others are untouched."""
