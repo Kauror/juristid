@@ -2895,10 +2895,8 @@ def _step_decisions_authoritative(
     closed_after: bool,
     lifecycle_hold: str,
     request_day: str | None = None,
-    request_before: str | None = None,
     outcome: dict[str, Any] | None = None,
     outcome_hold: str = "",
-    today: dt.date | None = None,  # unused since LS-05 option B; kept for callers
 ) -> list[FieldDecision]:
     """`jargmiseks` + `tegevuse_tahtaeg` → the current step, one operation, a pure
     function of Lovable's current values (owner decision 11.11), re-derived on
@@ -3471,10 +3469,8 @@ def _plan_authoritative(
             closed_after=closed_after,
             lifecycle_hold=life_hold,
             request_day=request_day,
-            request_before=b.get("opinion_deadline"),
             outcome=outcome,
             outcome_hold=outcome_hold if outcome_hold != ADDRESSEE_NO_SEND else "",
-            today=today,
         )
     )
     plan.decisions.extend(life)

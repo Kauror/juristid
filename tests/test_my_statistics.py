@@ -139,9 +139,9 @@ def test_a_new_lawyer_who_receives_a_colleagues_teemad_is_not_credited_with_thei
     assert owned(built, A, 2026, 10) == (V, 2)
     assert owned(built, C, 2026, 11) == (V, 2)
     # Ann's September opinion stays Ann's; Carl's own November one is his.
-    assert ms.sent_in(facts, built, C, month(2026, 9), SINCE).value == 0
-    assert ms.sent_in(facts, built, A, month(2026, 9), SINCE).value == 1
-    assert ms.sent_in(facts, built, C, month(2026, 11), SINCE).value == 1
+    assert ms.sent_series(facts, built, C, SINCE).cell(month(2026, 9)).value == 0
+    assert ms.sent_series(facts, built, A, SINCE).cell(month(2026, 9)).value == 1
+    assert ms.sent_series(facts, built, C, SINCE).cell(month(2026, 11)).value == 1
 
 
 def test_a_lovable_provenance_hand_over_counts_like_any_other():
@@ -588,17 +588,17 @@ def test_an_opinion_is_credited_to_who_sent_it_not_to_the_owner():
     built = build([row(1, B, dt.date(2026, 1, 1))])
     facts = [_fact(1, dt.date(2026, 4, 2), actor=A, source=SOURCE_SUBMISSION)]
 
-    assert ms.sent_in(facts, built, A, month(2026, 4), SINCE).value == 1
-    assert ms.sent_in(facts, built, B, month(2026, 4), SINCE).value == 0
+    assert ms.sent_series(facts, built, A, SINCE).cell(month(2026, 4)).value == 1
+    assert ms.sent_series(facts, built, B, SINCE).cell(month(2026, 4)).value == 0
 
 
 def test_an_imported_opinion_goes_to_the_owner_on_its_day():
     built = build([row(1, B, dt.date(2026, 1, 1))], [handed(1, dt.date(2026, 5, 1), "Ann", "Bert")])
     facts = [_fact(1, dt.date(2026, 4, 2)), _fact(1, dt.date(2026, 6, 2))]
 
-    assert ms.sent_in(facts, built, A, month(2026, 4), SINCE).value == 1
-    assert ms.sent_in(facts, built, B, month(2026, 4), SINCE).value == 0
-    assert ms.sent_in(facts, built, B, month(2026, 6), SINCE).value == 1
+    assert ms.sent_series(facts, built, A, SINCE).cell(month(2026, 4)).value == 1
+    assert ms.sent_series(facts, built, B, SINCE).cell(month(2026, 4)).value == 0
+    assert ms.sent_series(facts, built, B, SINCE).cell(month(2026, 6)).value == 1
 
 
 def test_an_opinion_nobody_can_credit_makes_the_month_a_lower_bound_never_complete():
@@ -611,17 +611,17 @@ def test_an_opinion_nobody_can_credit_makes_the_month_a_lower_bound_never_comple
     nobody = [_fact(1, dt.date(2026, 3, 2))]
     mine_too = [*nobody, _fact(2, dt.date(2026, 3, 9), actor=A, source=SOURCE_SUBMISSION)]
 
-    assert ms.sent_in(nobody, built, A, month(2026, 3), SINCE).coverage == U
-    found = ms.sent_in(mine_too, built, A, month(2026, 3), SINCE)
+    assert ms.sent_series(nobody, built, A, SINCE).cell(month(2026, 3)).coverage == U
+    found = ms.sent_series(mine_too, built, A, SINCE).cell(month(2026, 3))
     assert (found.coverage, found.value) == (AL, 1)
     # An empty month that was recorded in full is a real zero.
-    assert ms.sent_in(nobody, built, A, month(2026, 4), SINCE).coverage == V
+    assert ms.sent_series(nobody, built, A, SINCE).cell(month(2026, 4)).coverage == V
 
 
 def test_an_empty_month_before_opinions_were_recorded_is_not_a_zero():
     built = build([row(1, A, dt.date(2026, 1, 1))])
 
-    found = ms.sent_in([], built, A, month(2026, 2), dt.date(2026, 9, 14))
+    found = ms.sent_series([], built, A, dt.date(2026, 9, 14)).cell(month(2026, 2))
 
     assert (found.coverage, found.spoken) == (U, "andmed puuduvad")
 

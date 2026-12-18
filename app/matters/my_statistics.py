@@ -516,13 +516,6 @@ def credit_opinion(fact: Any, ownership: Ownership) -> Any:
     return ownership.owner_at(fact.matter.matter_id, fact.sent_on)
 
 
-def sent_in(
-    facts: list[Any], ownership: Ownership, person_id: Any, span: Any, since: date | None
-) -> Cell:
-    """Opinions sent in ``span`` credited to ``person_id`` (`credit_opinion`)."""
-    return sent_series(facts, ownership, person_id, since).cell(span)
-
-
 # ---------------------------------------------------------------------------
 # Figures over a period (ADR 0223 §11)
 # ---------------------------------------------------------------------------

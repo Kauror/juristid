@@ -31,7 +31,6 @@ serve a list that silently checks nothing (or everything).
 from __future__ import annotations
 
 import hmac
-import importlib
 import ipaddress
 import json
 import logging
@@ -43,7 +42,7 @@ from django.conf import settings
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
 from mcp.server.streamable_http_manager import StreamableHTTPASGIApp
-from mcp.types import CallToolResult, TextContent
+from mcp.types import CallToolResult
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse, PlainTextResponse
 from starlette.routing import Route
@@ -52,7 +51,7 @@ from starlette.types import Receive, Scope, Send
 from app.mcp_server import server as core
 from app.mcp_server.instructions import instructions_for
 from app.mcp_server.read_budget import ReadBudget, refusal_meta, refusal_text
-from app.mcp_server.runtime import CallTimedOut, ReaderRuntime
+from app.mcp_server.runtime import ReaderRuntime
 
 logger = logging.getLogger(__name__)
 call_log = logging.getLogger("app.mcp_server.calls")
@@ -191,40 +190,14 @@ async def call_tool(
         if over is not None:
             outcome = "rate_limited"
             return core._error(refusal_text(over), meta=refusal_meta(over))
-        readers = importlib.import_module(core.READERS_MODULE)
-
-        def read_as_the_reader() -> Any:
-            user = reading_account()
-            if user is None:
-                raise core._NoReader()
-            return core.read_labelled(spec, readers, user, arguments)
-
-        try:
-            answer = await runtime.run(read_as_the_reader)
-        except core._NoReader:
-            outcome = "unauthorized"
-            return core._error(core.UNAUTHORIZED_TEXT)
-        except CallTimedOut as exc:
-            outcome = "timeout"
-            return core._error(str(exc))
-        except readers.NotFound:
-            outcome = "not_found"
-            return core._error(core.NOT_FOUND_TEXT)
-        except readers.InvalidArgument as exc:
-            outcome = "invalid_argument"
-            return core._error(core._safe_message(exc, core.INVALID_ARGUMENT_TEXT))
-        except readers.ReaderError as exc:
-            outcome = "reader_error"
-            return core._error(core._safe_message(exc, core.FAILED_TEXT))
-        if not isinstance(answer, Mapping):
-            raise TypeError(f"{spec.name}: the reader answered {type(answer).__name__}")
-        structured = spec.project(core._jsonable(dict(answer)))
-        count = spec.count(structured)
-        outcome = "ok"
-        return CallToolResult(
-            content=[TextContent(type="text", text=json.dumps(structured, ensure_ascii=False))],
-            structured_content=structured,
+        outcome, count, result = await core.run_reader(
+            spec,
+            runtime,
+            reading_account,
+            arguments,
+            refused=lambda: core._error(core.UNAUTHORIZED_TEXT),
         )
+        return result
     except Exception as exc:
         logger.error("MCP anonymous tool %s failed: %s", spec.name, type(exc).__name__)
         outcome = "error"

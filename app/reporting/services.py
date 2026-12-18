@@ -216,18 +216,6 @@ class Page:
     #: tegevus, the portfolio and coverage blocks on Üldpilt.
     groups: dict[str, list[MetricResult]] = field(default_factory=dict)
 
-    @property
-    def all_results(self) -> list[MetricResult]:
-        return [
-            *self.cards,
-            *self.charts,
-            *self.tables,
-            *self.trends,
-            *self.matrices,
-            *self.comparisons,
-            *[result for group in self.groups.values() for result in group],
-        ]
-
 
 #: Üldpilt, in five groups: the headline counts, how much work there is over
 #: time, how much archived advocacy there is over time, what the department is

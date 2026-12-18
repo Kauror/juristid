@@ -4,6 +4,7 @@ its best three hits, «Näita kõiki N vastet selles teemas», «Rühmita: Ei».
 from __future__ import annotations
 
 import pytest
+from django.db.models import Q
 from django.test import Client
 
 from app.matters.services import close_matter
@@ -102,3 +103,13 @@ def test_one_teema_an_outsider_cannot_see_yields_nothing_and_names_nothing(world
     assert closed.title not in html
     assert "data-teema-filter" not in html
     assert 'class="resultrow' not in html
+
+
+def test_a_page_past_the_end_of_a_query_that_matches_nothing_is_an_empty_first_page(world):
+    """F-01 (code QA 18.12): with no `total`, a page past the end is re-counted, and a
+    narrowing that compiles to nothing (`pk__in=[]`) raised EmptyResultSet there."""
+    me, _closed, _many = world
+    found = search_grouped_page(query=WORD, user=me, page_number=3, narrowing=Q(pk__in=[]))
+    assert found.groups == []
+    assert found.page.number == 1
+    assert found.page.paginator.count == 0

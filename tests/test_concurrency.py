@@ -480,7 +480,8 @@ def test_a_lockout_cannot_be_outrun_by_firing_attempts_in_parallel(gate_limits):
         thread.join(timeout=40)
 
     assert failures == [], failures
-    assert shared_gate.lockout_seconds_remaining(request) > 0
+    record = SharedGateThrottle.objects.get(client_key=shared_gate.client_key(request))
+    assert record.seconds_remaining() > 0
 
 
 def test_one_clients_lockout_does_not_stand_in_another_clients_way(gate_limits):

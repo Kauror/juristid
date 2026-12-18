@@ -1,4 +1,7 @@
-"""«Selle nädala ülevaade» — what happened and what is still owed, this calendar week (r97).
+"""The week records (r97): what happened and what is still owed, by calendar week.
+
+The «Selle nädala ülevaade» band these records once fed was dormant from r100 and
+its builder was removed on 18.12; `matters:my_week_records` lists them.
 
 A read side only: nothing here writes, fetches or asks an AI anything. One scope
 decides what is counted, and the figure and the list behind it come from the
@@ -40,23 +43,18 @@ from app.matters.models import Matter
 from app.matters.my_dates import (
     CERTAINTY_EXACT,
     EffectiveRow,
-    deadline_rows,
     effective_rows,
 )
 from app.matters.my_statistics import (
-    Cell,
-    Coverage,
     SeriesData,
     arrivals_series,
-    cell,
     created_since,
     credit_opinion,
     load_series,
     recording_since,
     reliable_since,
 )
-from app.matters.register_filters import OPEN_FULL, register_url
-from app.workflow.enums import REVIEW_KINDS, ActionKind, ActionStatus, DateSemantics
+from app.workflow.enums import ActionKind, ActionStatus, DateSemantics
 from app.workflow.models import NextAction
 
 SELF, DEPARTMENT, COLLEAGUE = "self", "department", "colleague"
@@ -81,18 +79,6 @@ ACTION_LABELS: dict[str, str] = {
     CANCELLED: "Tühistatud",
     OUTSTANDING: "Tegemata",
 }
-#: What a figure counts, where it is not an action: said for a screen reader.
-ACTION_UNITS: dict[str, str] = {REVIEWED: "ülevaatust"}
-#: The unit after «1»: Estonian counts in the partitive plural from two up.
-SINGULAR_UNITS: dict[str, str] = {
-    "arvamust": "arvamus",
-    "nõuet": "nõue",
-    "tegevust": "tegevus",
-    "ülevaatust": "ülevaatus",
-    "jõustumist": "jõustumine",
-    "teemat": "teema",
-}
-
 SENT, NEW, OWED, LATE = "saadetud-arvamused", "uued-teemad", "taitmata-nouded", "tahtaja-ulatanud"
 CLOSED = "lopetatud-teemad"
 #: What the record *says*, never that the act came into force
@@ -113,9 +99,7 @@ RECORD_TITLES: dict[str, str] = {
     PLANNED: "Ligikaudsed jõustumised",
 }
 
-PREVIEW = 3
 MONITORING_PREFIX = "seire-"
-HORIZON_DAYS = 7
 SCOPE_PARAM = "ulatus"
 DEPARTMENT_VALUE = "osakond"
 #: The preview and its «Vaata kõiki» page read the same window.
@@ -143,111 +127,6 @@ class Rec:
     actor: str = ""
     url: str = ""
     owner: str = ""
-
-
-@dataclass(frozen=True)
-class WeekFigure:
-    key: str
-    label: str
-    cell: Cell
-    url: str = ""
-    tone: str = ""
-    unit: str = ""
-
-    @property
-    def text(self) -> str:
-        return self.cell.text
-
-    @property
-    def known(self) -> bool:
-        """False for «—»: an unknown count, or a lower bound of nothing."""
-        return not (self.cell.value is None or (not self.cell.exact and not self.cell.value))
-
-    @property
-    def link(self) -> str:
-        """The records page, only for a count it can show. An unknown figure is not a
-        link: its records page would read «0 / Sellel perioodil kirjeid pole», a real
-        zero, against the rule that unknown is never 0 (r99 QA99-05)."""
-        return self.url if self.known else ""
-
-    @property
-    def accessible(self) -> str:
-        """«Tegemata: 1 tegevus», «Saadetud: vähemalt 3 arvamust», «Tehtud: andmed puuduvad».
-
-        An unknown count takes no unit («andmed puuduvad tegevust» is not Estonian) and
-        one takes the singular (r99 QA)."""
-        if not self.known:
-            return f"{self.label}: {self.cell.spoken}"
-        unit = SINGULAR_UNITS.get(self.unit, self.unit) if self.cell.value == 1 else self.unit
-        return f"{self.label}: {self.cell.spoken} {unit}".strip()
-
-
-@dataclass(frozen=True)
-class SevenDayRow:
-    when: date
-    relative: str
-    matter: Matter
-    what: str
-    category: str
-    url: str
-    status: str
-    is_review: bool
-    is_late: bool
-    owner: str = ""
-
-
-@dataclass(frozen=True)
-class PreviewRow:
-    matter: Matter
-    day: date | None
-    note: str = ""
-    url: str = ""
-    owner: str = ""
-
-
-@dataclass
-class WeekOverview:
-    scope: str
-    start: date
-    end: date
-    previous_start: date
-    previous_end: date
-    opinions: list[WeekFigure] = field(default_factory=list)
-    actions: list[WeekFigure] = field(default_factory=list)
-    commencements: list[WeekFigure] = field(default_factory=list)
-    previous: list[WeekFigure] = field(default_factory=list)
-    monitoring: list[WeekFigure] = field(default_factory=list)
-    seven_days: list[SevenDayRow] = field(default_factory=list)
-    seven_days_url: str = ""
-    recent_opinions: list[PreviewRow] = field(default_factory=list)
-    recent_opinions_url: str = ""
-    new_matters: list[PreviewRow] = field(default_factory=list)
-    new_matters_url: str = ""
-    upcoming_commencements: list[EffectiveRow] = field(default_factory=list)
-    commencements_url: str = ""
-    statistics_url: str = ""
-    previous_statistics_url: str = ""
-
-    @property
-    def seven_day_deadlines(self) -> int:
-        return sum(1 for r in self.seven_days if not r.is_review and not r.is_late)
-
-    @property
-    def seven_day_reviews(self) -> int:
-        return sum(1 for r in self.seven_days if r.is_review)
-
-    @property
-    def seven_day_late(self) -> int:
-        return sum(1 for r in self.seven_days if r.is_late)
-
-    @property
-    def has_history(self) -> bool:
-        """Whether the history blocks exist at all (they never do on a colleague's desk)."""
-        return self.scope in (SELF, DEPARTMENT)
-
-    @property
-    def is_department(self) -> bool:
-        return self.scope == DEPARTMENT
 
 
 # ---------------------------------------------------------------------------
@@ -822,263 +701,12 @@ def preview_window(today: date) -> stat_periods.Span:
     return _span(max(today - timedelta(days=PREVIEW_DAYS), stat_periods.FIRST_DAY), today)
 
 
-# ---------------------------------------------------------------------------
-# The overview
-# ---------------------------------------------------------------------------
-
-
-def build_week_overview(ctx: Ctx, *, items: list[wi.WorkItem]) -> WeekOverview:
-    """Assemble the overview for ``ctx``. ``items`` is the work model the page already read."""
-    week, last = ctx.week, ctx.last
-    dept = ctx.scope == DEPARTMENT
-    overview = WeekOverview(
-        scope=ctx.scope,
-        start=week.start,
-        end=week.end,
-        previous_start=last.start,
-        previous_end=last.end,
-    )
-    if ctx.scope == COLLEAGUE:
-        _seven_days(ctx, overview, items)
-        return overview
-
-    span_now = _span(week.start, week.end)
-    span_last = _span(last.start, last.end)
-    stats_path = reverse("matters:my_statistics")
-    eff_rows = _eff_rows(ctx)
-
-    def figure(
-        key: str,
-        label: str,
-        kind: str,
-        span: Any,
-        *,
-        history: str = "",
-        tone: str = "",
-        unit: str = "",
-    ) -> WeekFigure:
-        found = records(ctx, kind, span, items, eff_rows)
-        value = (
-            cell(span, ctx.reliable.get(history), len(found))
-            if history
-            else Cell(Coverage.VERIFIED, len(found))
-        )
-        return WeekFigure(
-            key,
-            label,
-            value,
-            records_url(kind, span.start, department=dept),
-            tone if value.exact and value.value else "",
-            unit,
-        )
-
-    # --- Arvamused ---------------------------------------------------------
-    if ctx.scope == SELF and ctx.data is not None:
-        # Coverage from the same series Minu statistika reads; the list behind it
-        # is `sent_recs`, which credits with the same `credit_opinion`.
-        sent = WeekFigure(
-            "sent",
-            "Saadetud",
-            ctx.data.series["saadetud"].cell(week.counted),
-            records_url(SENT, week.start),
-            unit="arvamust",
-        )
-    else:
-        sent = figure("sent", "Saadetud", SENT, span_now, history="sent", unit="arvamust")
-    overview.opinions = [
-        sent,
-        figure("owed", "Täitmata nõuded sel nädalal", OWED, span_now, unit="nõuet"),
-        figure("late", "Varasemast üle tähtaja", LATE, span_now, tone="danger", unit="nõuet"),
-    ]
-
-    # --- Muud tegevused ----------------------------------------------------
-    overview.actions = [
-        figure(
-            key,
-            ACTION_LABELS[key],
-            key,
-            span_now,
-            history="actions",
-            unit=ACTION_UNITS.get(key, "tegevust"),
-        )
-        for key in HISTORY_KINDS
-    ]
-    overview.actions.append(
-        figure(
-            OUTSTANDING,
-            ACTION_LABELS[OUTSTANDING],
-            OUTSTANDING,
-            span_now,
-            tone="danger",
-            unit="tegevust",
-        )
-    )
-
-    # --- Jõustumised -------------------------------------------------------
-    buckets = commencement_buckets(ctx, eff_rows)
-    for key, label in (
-        (ARRIVED, "Kuupäev saabunud"),
-        (UPCOMING, "Eesolevad"),
-        (PLANNED, "Ligikaudsed"),
-    ):
-        overview.commencements.append(
-            WeekFigure(
-                key,
-                label,
-                Cell(Coverage.VERIFIED, len(buckets[key])),
-                records_url(key, week.start, department=dept),
-                unit="jõustumist",
-            )
-        )
-    overview.upcoming_commencements = [
-        r for r in eff_rows if r.start is not None and r.end is not None and r.end >= ctx.today
-    ][:PREVIEW]
-    overview.commencements_url = (
-        register_url(**OPEN_FULL, joustumine="on")
-        if dept
-        else reverse("matters:my_effective_dates")
-    )
-
-    # --- Eelmine nädal -----------------------------------------------------
-    if ctx.scope == SELF and ctx.data is not None:
-        series = ctx.data.series
-        overview.previous = [
-            WeekFigure(
-                "p-sent",
-                "Saadetud arvamused",
-                series["saadetud"].cell(last.counted),
-                records_url(SENT, last.start),
-                unit="arvamust",
-            ),
-            WeekFigure(
-                "p-new",
-                "Uued teemad",
-                series["uued"].cell(last.counted),
-                records_url(NEW, last.start),
-                unit="teemat",
-            ),
-            WeekFigure(
-                "p-closed",
-                "Lõpetatud teemad",
-                series["lopetatud"].cell(last.counted),
-                last.url(stats_path, naitaja="lopetatud"),
-                unit="teemat",
-            ),
-            figure(
-                "p-done", "Tehtud tegevused", DONE, span_last, history="actions", unit="tegevust"
-            ),
-        ]
-        overview.statistics_url = week.url(stats_path)
-        overview.previous_statistics_url = last.url(stats_path)
-        for key, label in MONITORING:
-            found = series[key].cell(week.counted) if key in series else None
-            if found is not None and found.value:
-                overview.monitoring.append(
-                    WeekFigure(key, label, found, week.url(stats_path, naitaja=key))
-                )
-    else:
-        overview.previous = [
-            figure(
-                "p-sent", "Saadetud arvamused", SENT, span_last, history="sent", unit="arvamust"
-            ),
-            figure("p-new", "Uued teemad", NEW, span_last, history="trail", unit="teemat"),
-            figure(
-                "p-closed", "Lõpetatud teemad", CLOSED, span_last, history="closed", unit="teemat"
-            ),
-            figure(
-                "p-done", "Tehtud tegevused", DONE, span_last, history="actions", unit="tegevust"
-            ),
-        ]
-
-    if dept:
-        incoming = department_incoming(ctx)
-        for key, label in MONITORING:
-            found_cell = incoming[key].cell(week.counted) if key in incoming else None
-            if found_cell is not None and (
-                found_cell.value or found_cell.coverage is Coverage.VERIFIED
-            ):
-                overview.monitoring.append(
-                    WeekFigure(
-                        key,
-                        label,
-                        found_cell,
-                        records_url(MONITORING_PREFIX + key, week.start, department=True),
-                    )
-                )
-
-    # --- 7 päeva -----------------------------------------------------------
-    _seven_days(ctx, overview, items)
-
-    # --- Previews: the same populations as the «Vaata kõiki» pages -----------
-    window = preview_window(ctx.today)
-    for attr, kind in (("recent_opinions", SENT), ("new_matters", NEW)):
-        previews = [
-            PreviewRow(r.matter, r.day, r.note, r.url, owner=r.owner)
-            for r in records(ctx, kind, window)[:PREVIEW]
-            if r.matter is not None
-        ]
-        setattr(overview, attr, previews)
-        params = {"naitaja": kind, "alates": window.start}
-        if dept:
-            params[SCOPE_PARAM] = DEPARTMENT_VALUE
-        setattr(
-            overview,
-            f"{attr}_url",
-            reverse("matters:my_week_records") + "?" + urlencode(params),
-        )
-    return overview
-
-
-def _seven_days(ctx: Ctx, overview: WeekOverview, items: list[wi.WorkItem]) -> None:
-    horizon = ctx.today + timedelta(days=HORIZON_DAYS - 1)
-    rows = deadline_rows(
-        ctx.viewer,
-        ctx.today,
-        responsible=None if ctx.scope == DEPARTMENT else ctx.subject,
-        items=items,
-    )
-    out = []
-    for drow in rows:
-        if drow.due > horizon:
-            continue
-        item = drow.item
-        review = item.action_kind in REVIEW_KINDS or (
-            item.is_action and item.date_semantics == DateSemantics.REVIEW_ON
-        )
-        late = bool(item.is_overdue) and not review
-        if drow.due < ctx.today and not late:
-            continue  # a passed review date is a review, not a past obligation
-        out.append(
-            SevenDayRow(
-                when=drow.due,
-                relative=drow.relative,
-                matter=drow.matter,
-                what=drow.what or drow.category_label,
-                category=drow.category_label,
-                url=drow.matter_url,
-                status="Üle tähtaja" if late else ("Ülevaatus" if review else ""),
-                is_review=review,
-                is_late=late,
-                owner=_name(drow.matter.owner) if ctx.scope == DEPARTMENT else "",
-            )
-        )
-    out.sort(key=lambda r: (not r.is_late, r.when, str(r.matter.title)))
-    overview.seven_days = out
-    if ctx.scope == SELF:
-        overview.seven_days_url = reverse("matters:my_deadlines")
-    elif ctx.scope == DEPARTMENT:
-        # The department's own longer-term list: Osakond's *Eesolev* «Kõik tähtajad».
-        overview.seven_days_url = register_url(**OPEN_FULL, too="tahtaeg-vahemik")
-
-
 __all__ = [
     "ACTION_LABELS",
     "COLLEAGUE",
     "DEPARTMENT",
     "SELF",
     "Ctx",
-    "WeekOverview",
-    "build_week_overview",
     "classify_ended",
     "make_ctx",
     "records",

@@ -148,19 +148,6 @@ def typical_stage_keys(instrument_keys: Iterable[str]) -> frozenset[str] | None:
     return frozenset(typical)
 
 
-def is_stage_dimmed(stage_key: str | None, instrument_keys: Iterable[str]) -> bool:
-    """Whether a stage chip is drawn dimmed for this selection of instruments.
-
-    ``stage_key`` is ``None`` or ``""`` for `Määramata`, which is never dimmed.
-    The chip's *selected* state is not an input: a chosen chip is drawn as
-    chosen whatever this answers, and that precedence is the stylesheet's.
-    """
-    if not stage_key or stage_key in ALWAYS_TYPICAL_STAGE_KEYS:
-        return False
-    typical = typical_stage_keys(instrument_keys)
-    return typical is not None and stage_key not in typical
-
-
 def stage_guidance_payload(*, prefill: bool = False) -> dict[str, Any]:
     """The matrix as the page's script reads it, serialised with `json_script`.
 

@@ -120,7 +120,7 @@ def test_a_current_code_activates_the_grant_and_spends_the_link(client, moment):
     done = client.post(ENROL, {"kood": support.code_at(secret, moment)})
 
     assert done.status_code == 200 and "Autentija on seadistatud" in done.content.decode()
-    grant = services.active_grant(user)
+    grant = support.active_grant(user)
     assert grant is not None and grant.activated_at is not None
     authenticator = McpAuthenticator.objects.get(grant=grant)
     assert secret not in authenticator.encrypted_secret
@@ -294,7 +294,7 @@ def test_a_chosen_persona_changes_nothing(client, moment):
     assert page.status_code == 200
     secret = _secret_on(page)
     assert client.post(ENROL, {"kood": support.code_at(secret, moment)}).status_code == 200
-    assert services.active_grant(owner) is not None
+    assert support.active_grant(owner) is not None
 
 
 def test_the_enrolled_authenticator_is_the_one_authorize_checks(client, moment):

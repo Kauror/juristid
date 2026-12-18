@@ -981,6 +981,77 @@ def _safe_message(exc: Exception, fallback: str) -> str:
     return text[:MAX_ERROR_TEXT] if text else fallback
 
 
+def reader_refusal(
+    exc: Exception,
+    readers: Any,
+    *,
+    not_found: str = NOT_FOUND_TEXT,
+    invalid: str = INVALID_ARGUMENT_TEXT,
+    failed: str = FAILED_TEXT,
+) -> tuple[str, str] | None:
+    """A reader's own refusal as ``(outcome, text)``, or ``None`` for anything else.
+
+    The one table every tool path maps a reader's exceptions through: this
+    module's `call_tool`, the anonymous server's and the Statistika chat's
+    (`app.stats_chat.tools`), each with its own wording.
+    """
+    if isinstance(exc, readers.NotFound):
+        return "not_found", not_found
+    if isinstance(exc, readers.InvalidArgument):
+        return "invalid_argument", _safe_message(exc, invalid)
+    if isinstance(exc, readers.ReaderError):
+        return "reader_error", _safe_message(exc, failed)
+    return None
+
+
+async def run_reader(
+    spec: ToolSpec,
+    runtime: ReaderRuntime,
+    reader_for: Callable[[], Any],
+    arguments: Mapping[str, Any],
+    *,
+    refused: Callable[[], CallToolResult],
+) -> tuple[str, int | None, CallToolResult]:
+    """Run the reader in a worker thread and shape its answer: ``(outcome, count, result)``.
+
+    Both `call_tool` functions (signed-in and anonymous) call this after their own
+    authorization and budget. ``reader_for`` names the account, in the reader's
+    thread, a moment before the read; ``None`` answers ``refused()``. Any exception
+    that is not a reader's own refusal propagates to the caller's catch-all.
+    """
+    readers = importlib.import_module(READERS_MODULE)
+
+    def read_as_the_reader() -> Any:
+        user = reader_for()
+        if user is None:
+            raise _NoReader()
+        return read_labelled(spec, readers, user, arguments)
+
+    try:
+        answer = await runtime.run(read_as_the_reader)
+    except _NoReader:
+        return "unauthorized", None, refused()
+    except CallTimedOut as exc:
+        return "timeout", None, _error(str(exc))
+    except Exception as exc:
+        refusal = reader_refusal(exc, readers)
+        if refusal is None:
+            raise
+        return refusal[0], None, _error(refusal[1])
+
+    if not isinstance(answer, Mapping):
+        raise TypeError(f"{spec.name}: the reader answered {type(answer).__name__}, not a dict")
+    structured = spec.project(_jsonable(dict(answer)))
+    return (
+        "ok",
+        spec.count(structured),
+        CallToolResult(
+            content=[TextContent(type="text", text=json.dumps(structured, ensure_ascii=False))],
+            structured_content=structured,
+        ),
+    )
+
+
 #: How long the call log's request may take; a slower one is given up, never waited for.
 CALL_LOG_TIMEOUT_SECONDS = 4
 
@@ -1075,44 +1146,17 @@ async def call_tool(
                 )
             return _error(refusal_text(over), meta=refusal_meta(over))
 
-        readers = importlib.import_module(READERS_MODULE)
         verification = verification_module()
 
-        def read_as_the_reader() -> Any:
+        def reader() -> Any:
             # Same thread as the read: the account is re-checked against the
             # database a moment before it is used, never cached across calls.
-            user = verification.reader_for(access)
-            if user is None:
-                raise _NoReader()
-            return read_labelled(spec, readers, user, arguments)
+            return verification.reader_for(access)
 
-        try:
-            answer = await runtime.run(read_as_the_reader)
-        except _NoReader:
-            outcome = "unauthorized"
-            return _unauthorized(request)
-        except CallTimedOut as exc:
-            outcome = "timeout"
-            return _error(str(exc))
-        except readers.NotFound:
-            outcome = "not_found"
-            return _error(NOT_FOUND_TEXT)
-        except readers.InvalidArgument as exc:
-            outcome = "invalid_argument"
-            return _error(_safe_message(exc, INVALID_ARGUMENT_TEXT))
-        except readers.ReaderError as exc:
-            outcome = "reader_error"
-            return _error(_safe_message(exc, FAILED_TEXT))
-
-        if not isinstance(answer, Mapping):
-            raise TypeError(f"{spec.name}: the reader answered {type(answer).__name__}, not a dict")
-        structured = spec.project(_jsonable(dict(answer)))
-        count = spec.count(structured)
-        outcome = "ok"
-        return CallToolResult(
-            content=[TextContent(type="text", text=json.dumps(structured, ensure_ascii=False))],
-            structured_content=structured,
+        outcome, count, result = await run_reader(
+            spec, runtime, reader, arguments, refused=lambda: _unauthorized(request)
         )
+        return result
     except Exception as exc:
         # The exception's text can carry data; its type cannot.
         logger.error("MCP tool %s failed: %s", spec.name, type(exc).__name__)

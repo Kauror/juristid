@@ -149,5 +149,5 @@ def test_free_text_variants_seen_in_the_real_register_are_not_silently_mapped():
         "rohkem tegevusi pole",
         "rohkem tegevusi pole plaanis",
     ):
-        assert not vocabulary.is_known_label(variant)
+        assert variant not in vocabulary.CONTROLLED_LABELS
         assert resolve_legacy_status(variant, "2023-2024") is None

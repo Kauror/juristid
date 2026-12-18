@@ -303,13 +303,14 @@ def as_midnight(value: Any) -> Any:
 @business_write_required
 @require_http_methods(["POST"])
 def withdraw(request: HttpRequest, pk: Any) -> HttpResponse:
-    """`Võta tagasi` — from the opinion's ⋯ on Dokumendid or its row in `Teema käik`.
+    """`Võta tagasi`: one withdrawal, `withdraw_submission`, its state check and its
+    `SUBMISSION_WITHDRAWN` row (docs/adr/0120 §6).
 
-    Both controls are one partial posting here, so there is one withdrawal:
-    `withdraw_submission`, its state check and its `SUBMISSION_WITHDRAWN` row
-    (docs/adr/0120). `tagasi=teema` is a fixed word, never a URL — the rule
-    `documents.views._after_upload` states — and returns the person to the
-    opinion's row on the Teema page they pressed it on.
+    No page offers it since the owner's review of 2026-12-16 («Kustuta» replaced
+    it on both places); the route stays on purpose for the records already
+    withdrawn and for MCP (docs/adr/0120, amendment of 2026-12-16). `tagasi=teema`
+    is a fixed word, never a URL — the rule `documents.views._after_upload`
+    states — and returns to the opinion's row on the Teema page.
     """
     submission = _visible_submission(request, pk)
     try:

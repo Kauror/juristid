@@ -78,7 +78,12 @@ def test_a_prepared_change_is_stored_pending_and_writes_no_business_row(world, s
     }
     assert proposal.state == {"title": "Pakendiseaduse muutmine"}
     assert proposal.target_matter_id == world["matter"].pk
-    assert proposal.arguments_digest == proposals.digest_of(proposal)
+    assert proposal.arguments_digest == proposals.arguments_digest(
+        operation=proposal.operation,
+        canonical_arguments=proposal.canonical_arguments,
+        user_id=proposal.user_id,
+        grant_id=proposal.grant_id,
+    )
     remaining = (proposal.expires_at - timezone.now()).total_seconds()
     assert (
         settings.MCP_WRITE_PROPOSAL_SECONDS - 60 < remaining <= settings.MCP_WRITE_PROPOSAL_SECONDS

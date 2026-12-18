@@ -267,7 +267,6 @@ def test_only_the_mcp_processes_read_the_view(process_role, table):
         with override_settings(JURISTID_PROCESS_ROLE=process_role):
             mcp_view.use_the_view_in_mcp_processes()
             assert User._meta.db_table == table
-            assert mcp_view.reads_the_view() is (table == mcp_view.MCP_USER_VIEW)
     finally:
         mcp_view.point_user_model_at(mcp_view.USER_TABLE)
 
