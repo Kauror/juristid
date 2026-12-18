@@ -257,3 +257,17 @@ module restores the previous catalogue.
 request recorded on the sending day of a date-only send is not verifiable, in its
 own group «Küsiti saatmise päeval, järjekord teadmata» (ADR 0163 §3;
 `OPINIONS_ON_TIME` version 2). Everything else in §4 stands.
+
+---
+
+## Note, 2026-12-17 — §3 reads the deadline Ülevaade reads (QA w2-07, proposed, for KO)
+
+Ülevaade's «Aega vastamiseks», its group tables, «Küsi» and the MCP
+`get_opinion_statistics` read a Teema's open `Arvamuse tähtaeg`, else the one
+last ended, else the imported statement's `request_deadline`
+(`opinions.deadlines_given`). §3 read the *first* deadline, so a Teema whose
+deadline was moved was given a different number of days on Tegevus than on
+Ülevaade, a tab away. `RESPONSE_PREPARATION_TIME` (version 2) now reads the same
+rule. The count of pre-history deadlines in §3 goes with it: whether a deadline
+was the *first* one no longer matters. §4 is unchanged; it already judges an
+answer against the deadline of the request it answered, as Ülevaade does.
