@@ -440,11 +440,12 @@ def test_on_time_counts_every_sent_opinion_with_a_deadline(mgmt):
     """Ülevaade's population (KO 2026-12-18, QA w2-07): no «ei saa kontrollida» group."""
     result = compute(keys.OPINIONS_ON_TIME, ctx(mgmt.head))
     by = groups(result)
-    # fast, vana, algatus, piiratud, piiratud arvamus, muudetud, sama päev,
-    # tagasi võetud, and the written answer on «selgitus»; late: nihutatud.
-    assert by == {"Tähtajaks": 9, "Pärast tähtaega": 1}
-    assert result.value == 90
-    assert (result.coverage_count, result.coverage_denominator) == (10, 10)
+    # fast, vana, algatus, piiratud, piiratud arvamus, muudetud, sama päev and
+    # the written answer on «selgitus»; late: nihutatud. «tagasi võetud» is
+    # withdrawn and in neither (KO 2026-12-18).
+    assert by == {"Tähtajaks": 8, "Pärast tähtaega": 1}
+    assert result.value == 89
+    assert (result.coverage_count, result.coverage_denominator) == (9, 9)
     assert not any(segment.is_unknown for segment in result.segments)
 
 
@@ -455,7 +456,7 @@ def test_an_answer_is_judged_against_the_deadline_it_answered(mgmt):
     assert rows["Näidisteema muudetud"].group == management.ON_TIME
     assert rows["Näidisteema sama päev"].group == management.ON_TIME
     assert rows["Näidisteema vana"].group == management.ON_TIME
-    assert rows["Näidisteema tagasi võetud"].group == management.ON_TIME
+    assert "Näidisteema tagasi võetud" not in rows  # withdrawn: not judged at all
 
 
 def test_a_move_before_sending_judges_against_the_moved_date(mgmt):
@@ -488,10 +489,10 @@ def test_on_time_counts_restricted_material_for_a_reader_and_nothing_for_an_outs
     """docs/adr/0181: the READER's figure is the head's; the outsider has none."""
     result = compute(keys.OPINIONS_ON_TIME, ctx(mgmt.reader))
     by = groups(result)
-    assert by["Tähtajaks"] == 9
+    assert by["Tähtajaks"] == 8
     assert by["Pärast tähtaega"] == 1
-    assert result.value == 90
-    assert result.coverage_denominator == 10
+    assert result.value == 89
+    assert result.coverage_denominator == 9
     assert by == groups(compute(keys.OPINIONS_ON_TIME, ctx(mgmt.head)))
     assert management.answer_rows(ctx(administrator)) == []
 
@@ -749,7 +750,7 @@ def test_the_list_exports_the_same_rows(mgmt, client):
     response = client.get("/statistika/eksport/loend.csv", params)
     assert response.status_code == 200
     lines = b"".join(response.streaming_content).decode("utf-8-sig").strip().splitlines()
-    assert len(lines) == 1 + 9
+    assert len(lines) == 1 + 8
 
 
 def test_the_tabs_render_the_new_sections(mgmt, client):
@@ -1088,7 +1089,7 @@ def test_an_initiative_with_its_own_deadline_counts_in_on_time(mgmt, initiative_
     result = compute(keys.OPINIONS_ON_TIME, ctx(mgmt.head))
     titles = {row.matter_title for row in management.answer_rows(ctx(mgmt.head))}
     assert "Näidisteema algatus tähtajaga" in titles
-    assert result.value == 91 and result.coverage_denominator == 11  # 10 of 11
+    assert result.value == 90 and result.coverage_denominator == 10  # 9 of 10
     assert not any("Koja algatust" in note for note in result.notes)
     # Its sent proposal is not an «unnamed» opinion either.
     assert any("Perioodil saadetud 3 arvamust" in note for note in result.notes)
