@@ -328,7 +328,8 @@ PAGE_BUDGETS = [
     # conditional aggregate (was a COUNT and a SUM per type). Measured 37 / 38
     # and 34 / 35 (head / reader), down from 50 and 53; the ceilings are the
     # measured figures.
-    ("/statistika/andmekvaliteet/", 38),
+    # +1 (18.12.2026): the person's remembered chart views, read once per page (ADR 0262).
+    ("/statistika/andmekvaliteet/", 39),
     ("/statistika/ajalooline/", 35),
     ("/statistika/teemad/", 68),
 ]
