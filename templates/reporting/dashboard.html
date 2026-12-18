@@ -42,77 +42,45 @@ The period, the lawyer and the trend range are links: the state is the URL.
     <p class="notice notice--warning" role="status">{{ jurist_notice }}</p>
   {% endif %}
 
-  <div class="statdash__controls">
-    {% for link in period_links %}
-      <a class="statchip{% if link.active %} is-active{% endif %}"
-         {% if link.active %}aria-current="true"{% endif %} href="{{ link.url }}">{{ link.label }}</a>
-    {% endfor %}
-    <details class="rangepicker">
-      <summary class="statchip{% if period.key == 'aasta' %} is-active{% endif %}">{% if period.key == 'aasta' %}{{ period.label }}{% else %}Vali aasta{% endif %} ▾</summary>
-      <div class="rangepicker__menu statdash__menu">
-        {% for link in year_links %}
-          <a class="rangepicker__item{% if link.active %} is-active{% endif %}" href="{{ link.url }}">{{ link.label }}</a>
-        {% endfor %}
-      </div>
-    </details>
-    <details class="rangepicker">
-      <summary class="statchip{% if period.key == 'vali' %} is-active{% endif %}">{% if period.key == 'vali' %}{{ period.label }}{% else %}Vali periood{% endif %} ▾</summary>
-      <form class="rangepicker__menu statdash__custom" method="get" action="{% url 'reporting:dashboard' %}">
-        <input type="hidden" name="periood" value="vali">
-        {% if jurist %}<input type="hidden" name="jurist" value="{{ jurist }}">{% endif %}
-        {% if trend %}<input type="hidden" name="trend" value="{{ trend }}">{% endif %}
-        <label class="field__label" for="stat-alates">Alates</label>
-        <input class="field__input" id="stat-alates" type="date" name="alates" required
-               min="{{ first_day|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}"
-               value="{% if period.key == 'vali' %}{{ period.start|date:'Y-m-d' }}{% endif %}">
-        <label class="field__label" for="stat-kuni">Kuni</label>
-        <input class="field__input" id="stat-kuni" type="date" name="kuni" required
-               min="{{ first_day|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}"
-               value="{% if period.key == 'vali' %}{{ period.end|date:'Y-m-d' }}{% endif %}">
-        <button type="submit" class="button button--primary button--tiny">Rakenda</button>
-      </form>
-    </details>
-    <span class="statdash__spacer"></span>
-    <details class="rangepicker">
-      <summary class="statchip{% if jurist %} is-active{% endif %}">{% if jurist %}{{ jurist_label }}{% else %}Kõik juristid{% endif %} ▾</summary>
-      <div class="rangepicker__menu statdash__menu">
-        {% for link in jurist_links %}
-          <a class="rangepicker__item{% if link.active %} is-active{% endif %}{% if link.former %} rangepicker__item--former{% endif %}{% if link.starts_former %} rangepicker__item--first-former{% endif %}" href="{{ link.url }}">{{ link.label }}</a>
-        {% endfor %}
-      </div>
-    </details>
+  {# One filter bar on every Statistika tab (KO 18.12.2026, app/reporting/period_bar.py). #}
+  <div class="statbar">
+    {% include "reporting/_period_bar.html" with bar=period_bar %}
   </div>
 
   <section class="stattiles" aria-label="Perioodi näitajad">
     <a class="stattile stattile--link" href="{{ rows_url }}">
       <span class="stattile__label">Välja saadetud arvamused</span>
       <span class="stattile__value">{{ summary.sent }}</span>
+      {% if period.compares %}
       <span class="stattile__delta" title="{{ period.comparison_label }}: {{ period.previous_span }}">
         {% if summary.sent_diff > 0 %}↑ {{ summary.sent_diff }}{% elif summary.sent_diff < 0 %}↓ {{ summary.sent_diff|cut:"-" }}{% else %}→ 0{% endif %}
         · enne {{ summary.sent_before }}
       </span>
+      {% endif %}
     </a>
     <div class="stattile">
       <span class="stattile__label">Sisse tulnud teemad</span>
       <span class="stattile__value">{{ summary.received }}</span>
+      {% if period.compares %}
       <span class="stattile__delta" title="{{ period.comparison_label }}: {{ period.previous_span }}">
         {% if summary.received_diff > 0 %}↑ {{ summary.received_diff }}{% elif summary.received_diff < 0 %}↓ {{ summary.received_diff|cut:"-" }}{% else %}→ 0{% endif %}
         · enne {{ summary.received_before }}
       </span>
+      {% endif %}
     </div>
     <div class="stattile">
       <span class="stattile__label">Tähtajaks esitatud</span>
       <span class="stattile__value">{% if summary.on_time_share is not None %}{{ summary.on_time_share }}%{% else %}—{% endif %}</span>
       <span class="stattile__delta" title="{{ summary.on_time }}/{{ summary.with_deadline }} tähtajaga arvamusest">
         {# L-182 (live user test 10.12): the base is on the tile, not only on hover. #}
-        {{ summary.on_time }}/{{ summary.with_deadline }} tähtajaga · {% if summary.on_time_share_before is not None %}enne {{ summary.on_time_share_before }}%{% else %}enne —{% endif %}
+        {{ summary.on_time }}/{{ summary.with_deadline }} tähtajaga{% if period.compares %} · {% if summary.on_time_share_before is not None %}enne {{ summary.on_time_share_before }}%{% else %}enne —{% endif %}{% endif %}
       </span>
     </div>
     <div class="stattile">
       <span class="stattile__label">Aega vastamiseks</span>
       <span class="stattile__value">{% if summary.days_given is not None %}{{ summary.days_given|floatformat:0 }} p{% else %}—{% endif %}</span>
       <span class="stattile__delta" title="Tähtaja ja saabumise vahe päevades, mediaan">
-        mediaan{% if summary.days_given_before is not None %} · enne {{ summary.days_given_before|floatformat:0 }} p{% endif %}
+        mediaan{% if period.compares and summary.days_given_before is not None %} · enne {{ summary.days_given_before|floatformat:0 }} p{% endif %}
       </span>
     </div>
   </section>
@@ -124,7 +92,7 @@ The period, the lawyer and the trend range are links: the state is the URL.
            title="{{ period.comparison_label }}: enne {{ item.row.previous }}">
           <span class="statowners__name">{{ item.row.owner }}</span>
           <span class="statowners__count">{{ item.row.count }}</span>
-          <span class="statowners__diff">{% if item.row.diff > 0 %}↑ {{ item.row.diff }}{% elif item.row.diff < 0 %}↓ {{ item.row.diff|cut:"-" }}{% else %}→ 0{% endif %}</span>
+          {% if period.compares %}<span class="statowners__diff">{% if item.row.diff > 0 %}↑ {{ item.row.diff }}{% elif item.row.diff < 0 %}↓ {{ item.row.diff|cut:"-" }}{% else %}→ 0{% endif %}</span>{% endif %}
         </a>
       {% endfor %}
     </section>

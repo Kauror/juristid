@@ -137,13 +137,13 @@ def test_filter_state_survives_in_the_url_and_in_the_chips(client, world):
         "/statistika/teemad/", {"periood": "koik", "vastutaja": str(world.martin.pk)}
     )
     assert response.status_code == 200
-    chips = response.context["chips"]
-    assert [chip.label for chip in chips] == ["Vastutaja"]
+    # The person is chosen on the filter bar, not repeated as a chip (KO 18.12.2026).
+    assert response.context["chips"] == []
+    bar = response.context["period_bar"]
     # First name, as the dropdown names him (QA naming decision; app.accounts.naming).
-    assert chips[0].value == "Martin"
-    # And the chip's remove link keeps the period while dropping the owner.
-    assert "periood=koik" in chips[0].remove_query
-    assert "vastutaja" not in chips[0].remove_query
+    assert bar.person_label == "Martin"
+    # And «Kõik juristid» keeps the period while dropping the owner.
+    assert bar.people[0].url == "?periood=koik"
 
 
 def test_a_chip_shows_a_name_rather_than_a_key(client, world):
@@ -405,13 +405,8 @@ def test_a_reader_who_cannot_open_the_review_queue_is_told_where_it_lives(world,
 
 
 def _year_labels(response):
-    import re
-
-    html = response.content.decode()
-    block = re.search(r'<nav class="yearpicker".*?</nav>', html, re.S)
-    return (
-        re.findall(r'class="yearpicker__year[^"]*"[^>]*>(\d{4})<', block.group(0)) if block else []
-    )
+    """«Vali aasta» in the shared filter bar (KO 18.12.2026)."""
+    return [year.label for year in response.context["period_bar"].years]
 
 
 def test_every_register_year_is_offered_newest_first(client, world, reporting_context):
@@ -454,8 +449,8 @@ def test_all_years_remains_a_choice_beside_the_individual_ones(client, world):
     assert period.is_all
     assert period.start_year is None and period.end_year is None
 
-    quick = {option.key for option in response.context["period_options"]}
-    assert {"kaesolev", "viimased5", "koik"} <= quick
+    quick = {choice.label for choice in response.context["period_bar"].quick}
+    assert {"Käesolev aasta", "Viimased 5 aastat", "Kõik aastad"} <= quick
 
 
 def test_a_selected_year_is_the_one_marked_selected(client, world):
@@ -468,11 +463,10 @@ def test_a_selected_year_is_the_one_marked_selected(client, world):
     if not years:
         pytest.skip("this world has no register years")
 
-    body = client.get(reverse("reporting:overview"), {"periood": years[0]}).content.decode()
-    import re
-
-    active = re.findall(r'class="yearpicker__year is-active"[^>]*>(\d{4})<', body)
-    assert active == [years[0]]
+    bar = client.get(reverse("reporting:overview"), {"periood": years[0]}).context["period_bar"]
+    assert [year.label for year in bar.years if year.active] == [years[0]]
+    assert bar.year_choice.label == years[0]
+    assert not any(choice.active for choice in bar.quick)
 
 
 def test_the_year_filter_applies_on_every_tab(client, world):

@@ -34,6 +34,7 @@ from app.reporting import (
     chart_workbook,
     classification,
     opinions,
+    period_bar,
     spec_views,
 )
 from app.reporting import opinion_stats as stats
@@ -69,6 +70,8 @@ def reporting_period(period: stats.Period, today: date) -> str:
         return str(period.year)
     if period.key == "12":
         return PERIOD_TWELVE_MONTHS
+    if period.key in stats.QUICK_LABELS:
+        return period.key
     if period.key == "vali":
         if (period.start.month, period.start.day) == (1, 1) and period.end in (
             date(period.end.year, 12, 31),
@@ -454,48 +457,17 @@ def dashboard(request: HttpRequest) -> HttpResponse:
             ],
             "records": found.records,
             "record_items": record_links(found),
-            "period_links": [
-                {
-                    "label": label,
-                    "active": period.key == key,
-                    "url": _url(
-                        "reporting:dashboard",
-                        periood="" if key == stats.DEFAULT_PERIOD else key,
-                        jurist=jurist,
-                        **trend_carried,
-                    ),
-                }
-                for key, label in stats.ROLLING_LABELS.items()
-            ],
-            "year_links": [
-                {
-                    "label": str(year),
-                    "active": period.key == "aasta" and period.year == year,
-                    "url": _url(
-                        "reporting:dashboard",
-                        periood="aasta",
-                        aasta=str(year),
-                        jurist=jurist,
-                        **trend_carried,
-                    ),
-                }
-                for year in range(found.last_year, stats.FIRST_YEAR - 1, -1)
-            ],
-            "jurist_links": [
-                {
-                    "label": label,
-                    "active": jurist == key,
-                    "former": former,
-                    "starts_former": starts_former,
-                    "url": _url(
-                        "reporting:dashboard",
-                        **_period_query(period),
-                        jurist=key,
-                        **trend_carried,
-                    ),
-                }
-                for key, label, former, starts_former in _jurist_choices(found)
-            ],
+            # The bar every Statistika tab shares (KO 18.12.2026).
+            "period_bar": period_bar.for_opinions(
+                found,
+                lambda **params: _url("reporting:dashboard", **params, **trend_carried),
+                quick_labels=stats.QUICK_LABELS,
+                period_query=_period_query(period),
+                jurist_rows=_jurist_choices(found),
+                carried=[(k, v) for k, v in (("jurist", jurist), *trend_carried.items()) if v],
+                first_year=stats.FIRST_YEAR,
+                form_action=reverse("reporting:dashboard"),
+            ),
             "jurist": jurist,
             "jurist_label": found.jurist_label,
             "jurist_notice": found.jurist_notice,

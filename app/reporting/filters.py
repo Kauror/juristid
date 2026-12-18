@@ -14,7 +14,6 @@ cannot apply to what is on screen teaches people to distrust the ones that can
 
 from __future__ import annotations
 
-from collections.abc import Collection
 from dataclasses import dataclass
 from urllib.parse import urlencode
 
@@ -109,52 +108,6 @@ def available_years(context: ReportingContext) -> list[PeriodOption]:
     ]
 
 
-def period_options(
-    context: ReportingContext, *, also_offered: Collection[str] = ()
-) -> list[PeriodOption]:
-    """The quick choices, plus whatever the URL is actually showing.
-
-    ``also_offered`` names periods some *other* control already shows as
-    selected — in practice the year list below. Since Stage 2E.1 that list
-    covers every individual year, so appending 2014 here as well would mark the
-    same choice selected twice on one screen and invite the reader to wonder
-    which of the two they clicked.
-
-    The fallback still earns its place for anything the year list cannot hold: a
-    drill-through carrying a *span* like ``2018-2024`` has no entry there, and
-    highlighting nothing at all would leave the reader guessing what period they
-    are looking at.
-    """
-    options = [
-        PeriodOption(
-            key=period.key,
-            label=period.label,
-            query=urlencode(context.query_params(**{ctx.PARAM_PERIOD: period.key})),
-            active=period.key == context.period.key,
-        )
-        for period in ctx.period_options(context.today)
-    ]
-    already_shown = set(also_offered)
-    if not any(option.active for option in options) and context.period.key not in already_shown:
-        options.append(
-            PeriodOption(
-                key=context.period.key,
-                label=context.period.label,
-                query=urlencode(context.query_params()),
-                active=True,
-            )
-        )
-    return options
-
-
-def is_chosen_span(context: ReportingContext) -> bool:
-    """Whether the page shows days somebody chose with «Vali periood».
-
-    «Viimased 12 kuud» is a span of days too, but a quick choice of its own.
-    """
-    return context.period.is_day_range and context.period.key != ctx.PERIOD_TWELVE_MONTHS
-
-
 def _display_value(context: ReportingContext, param: str, raw: str) -> str:
     """A chip shows a name, not a key. A UUID in a chip is not a filter label."""
     if param == ctx.PARAM_RECORD_MODE:
@@ -186,11 +139,12 @@ def _display_value(context: ReportingContext, param: str, raw: str) -> str:
 
 
 def chips(context: ReportingContext) -> list[Chip]:
-    """Every active filter except the period, which has its own control."""
+    """Every active filter except the period and the person, which have the bar's controls."""
     params = context.query_params()
     rows: list[Chip] = []
     for param, raw in params.items():
-        if param == ctx.PARAM_PERIOD or not raw:
+        # The period and the person have their own controls in the bar.
+        if param in (ctx.PARAM_PERIOD, ctx.PARAM_OWNER) or not raw:
             continue
         rows.append(
             Chip(

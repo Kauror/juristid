@@ -154,13 +154,15 @@ def test_every_tab_offers_vali_periood_and_keeps_the_span(client, world, pinned_
     body = response.content.decode()
     assert response.context["reporting"].period.key == "2026-01-01..2026-03-31"
     assert 'name="alates"' in body and 'value="2026-01-01"' in body
+    bar = response.context["period_bar"]
     # The form carries the other filters; the period it replaces is not carried twice.
-    assert ("vastutaja", str(world.sandra.pk)) in response.context["period_carried"]
-    assert all(name != "periood" for name, _ in response.context["period_carried"])
-    # The chosen span is said once, on «Vali periood», not again as a quick choice.
-    assert [o.key for o in response.context["period_options"]] == [
-        p.key for p in ctx.period_options(response.context["reporting"].today)
-    ]
+    assert ("vastutaja", str(world.sandra.pk)) in bar.carried
+    assert all(name != "periood" for name, _ in bar.carried)
+    # The chosen span is said once, on «Vali periood», and no quick choice is marked.
+    assert bar.chosen_active and bar.chosen_label == "1.1.2026–31.3.2026"
+    # The date fields offer the register's years up to today, as on Ülevaade.
+    assert bar.max_day == world.today and bar.min_day is not None and bar.min_day.month == 1
+    assert not any(choice.active for choice in bar.quick)
     # The tab strip carries the span to the other tabs and to Ülevaade.
     links = {tab["key"]: tab["url"] for tab in response.context["tab_links"]}
     assert "periood=2026-01-01..2026-03-31" in links["teemad"]
