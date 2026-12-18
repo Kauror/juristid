@@ -28,7 +28,15 @@ from django.views.decorators.http import require_GET
 from app.audit.access import record_export
 from app.core.http import content_disposition
 from app.core.xlsx_safety import workbook_response
-from app.reporting import chart_spec, chart_svg, chart_workbook, classification, opinions
+from app.reporting import (
+    chart_spec,
+    chart_svg,
+    chart_workbook,
+    classification,
+    opinions,
+    period_bar,
+    spec_views,
+)
 from app.reporting import opinion_stats as stats
 
 TREND_SPANS = {"5": "Viimased 5 aastat", "10": "Viimased 10 aastat", "koik": "Alates 2011"}
@@ -48,20 +56,30 @@ def _period_query(period: stats.Period) -> dict[str, str]:
 
 
 def reporting_period(period: stats.Period, today: date) -> str:
-    """The same span as the year-based Statistika tabs name it, or "" (UX-15).
+    """The same span as the other Statistika tabs name it, or "" (UX-15).
 
-    Those tabs read whole years (`app.reporting.context.parse_period`): a
-    calendar year, or days from 1 January to 31 December or to today, carry
-    over as ``YYYY`` or ``YYYY-YYYY``. Rolling months and other days have no
-    whole-year equal, so the tab opens on its own default rather than a
-    different span under the same name.
+    A calendar year, or days from 1 January to 31 December or to today, carry
+    over as ``YYYY`` or ``YYYY-YYYY``; the last twelve months as the tabs' own
+    «Viimased 12 kuud»; any other span of days as those days (KO 18.12.2026:
+    every tab reads a chosen period). The last 3 and 6 months have no equal
+    there, so the tab opens on its own default.
     """
+    from app.reporting.context import DAY_SEPARATOR, PERIOD_TWELVE_MONTHS
+
     if period.key == "aasta" and period.year is not None:
         return str(period.year)
-    if period.key == "vali" and (period.start.month, period.start.day) == (1, 1):
-        if period.end in (date(period.end.year, 12, 31), today):
+    if period.key == "12":
+        return PERIOD_TWELVE_MONTHS
+    if period.key in stats.QUICK_LABELS:
+        return period.key
+    if period.key == "vali":
+        if (period.start.month, period.start.day) == (1, 1) and period.end in (
+            date(period.end.year, 12, 31),
+            today,
+        ):
             first, last = period.start.year, period.end.year
             return str(first) if first == last else f"{first}-{last}"
+        return f"{period.start.isoformat()}{DAY_SEPARATOR}{period.end.isoformat()}"
     return ""
 
 
@@ -270,6 +288,53 @@ def panels(found: Figures) -> dict[str, chart_spec.ChartSpec]:
     return {spec.key: spec for spec in specs}
 
 
+def panel_views(found: Figures, specs: dict[str, chart_spec.ChartSpec]) -> dict[str, Any]:
+    """Each panel's other views, as the other Statistika tabs offer them (KO 18.12.2026).
+
+    The links are the ones the panel's own drawing already carries: a month opens
+    its opinions (and one lawyer's segment that lawyer's), a group its opinions.
+    """
+    carried = found.carried
+    owner_keys = {label: key for key, label in found.owners}
+
+    def month_url(index: int, column: int) -> str:
+        bar = found.bars[index]
+        owners = found.bar_owners
+        jurist = found.jurist
+        if len(owners) >= 2 and column < len(owners):
+            jurist = owner_keys.get(owners[column], jurist)
+        return _url(
+            "reporting:opinion_rows",
+            periood="vali",
+            alates=bar.start.isoformat(),
+            kuni=bar.end.isoformat(),
+            jurist=jurist,
+        )
+
+    def group_url(rows: list[Any], param: str) -> spec_views.CellUrl:
+        def url(index: int, _column: int) -> str:
+            row = rows[index]
+            if not (row.key and row.sent):
+                return ""
+            return _url("reporting:opinion_rows", **{**carried, param: row.key})
+
+        return url
+
+    views: dict[str, Any] = {
+        "kuud": spec_views.monthly(specs["kuud"], month_url),
+        "voog": spec_views.paired(specs["voog"]),
+        "liigid": spec_views.grouping(specs["liigid"], group_url(found.instruments, "liik")),
+        "valdkonnad": spec_views.grouping(specs["valdkonnad"], group_url(found.areas, "valdkond")),
+        "saatjad": spec_views.grouping(specs["saatjad"], group_url(found.senders, "saatja")),
+        "aeg": spec_views.share(specs["aeg"]),
+        "otsus": spec_views.share(specs["otsus"]),
+    }
+    for trend in found.trends:
+        key = f"trend-{trend.key}"
+        views[key] = spec_views.years(specs[key])
+    return views
+
+
 def record_links(found: Figures) -> list[dict[str, Any]]:
     """Each record with a link to every period that holds it (UX-008).
 
@@ -324,6 +389,7 @@ def dashboard(request: HttpRequest) -> HttpResponse:
     carried, trend_carried = found.carried, found.trend_carried
     summary = found.summary
     specs = panels(found)
+    views = panel_views(found, specs)
 
     def rows_url(**extra: str) -> str:
         return _url("reporting:opinion_rows", **{**carried, **extra})
@@ -341,6 +407,8 @@ def dashboard(request: HttpRequest) -> HttpResponse:
             "summary": summary,
             # Each panel's title, legend and notes, shared with its downloads.
             "charts": specs,
+            # The same views as the other tabs' blocks (KO 18.12.2026).
+            "panel_views": views,
             # Every download link carries the page's own state (UX-005).
             "chart_query": chart_query(found),
             "chart_stems": {key: _file_name(spec, found, "")[:-1] for key, spec in specs.items()},
@@ -382,54 +450,24 @@ def dashboard(request: HttpRequest) -> HttpResponse:
                 {
                     "trend": trend,
                     "chart": specs[f"trend-{trend.key}"],
+                    "views": views[f"trend-{trend.key}"],
                     "stem": _file_name(specs[f"trend-{trend.key}"], found, "")[:-1],
                 }
                 for trend in found.trends
             ],
             "records": found.records,
             "record_items": record_links(found),
-            "period_links": [
-                {
-                    "label": label,
-                    "active": period.key == key,
-                    "url": _url(
-                        "reporting:dashboard",
-                        periood="" if key == stats.DEFAULT_PERIOD else key,
-                        jurist=jurist,
-                        **trend_carried,
-                    ),
-                }
-                for key, label in stats.ROLLING_LABELS.items()
-            ],
-            "year_links": [
-                {
-                    "label": str(year),
-                    "active": period.key == "aasta" and period.year == year,
-                    "url": _url(
-                        "reporting:dashboard",
-                        periood="aasta",
-                        aasta=str(year),
-                        jurist=jurist,
-                        **trend_carried,
-                    ),
-                }
-                for year in range(found.last_year, stats.FIRST_YEAR - 1, -1)
-            ],
-            "jurist_links": [
-                {
-                    "label": label,
-                    "active": jurist == key,
-                    "former": former,
-                    "starts_former": starts_former,
-                    "url": _url(
-                        "reporting:dashboard",
-                        **_period_query(period),
-                        jurist=key,
-                        **trend_carried,
-                    ),
-                }
-                for key, label, former, starts_former in _jurist_choices(found)
-            ],
+            # The bar every Statistika tab shares (KO 18.12.2026).
+            "period_bar": period_bar.for_opinions(
+                found,
+                lambda **params: _url("reporting:dashboard", **params, **trend_carried),
+                quick_labels=stats.QUICK_LABELS,
+                period_query=_period_query(period),
+                jurist_rows=_jurist_choices(found),
+                carried=[(k, v) for k, v in (("jurist", jurist), *trend_carried.items()) if v],
+                first_year=stats.FIRST_YEAR,
+                form_action=reverse("reporting:dashboard"),
+            ),
             "jurist": jurist,
             "jurist_label": found.jurist_label,
             "jurist_notice": found.jurist_notice,

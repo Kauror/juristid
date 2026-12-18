@@ -76,11 +76,11 @@ def in_window(
 
 
 def in_period(context: ReportingContext) -> list[OpinionFact]:
-    """The facts inside the page's period (whole years, or all of them)."""
+    """The facts inside the page's period (whole years, days, or all of them)."""
     rows = facts(context)
     if context.period.is_all:
         return rows
-    return [f for f in rows if context.period.contains_year(f.sent_on.year)]
+    return [f for f in rows if context.period.contains_day(f.sent_on)]
 
 
 def first_day(context: ReportingContext) -> date | None:
@@ -91,6 +91,10 @@ def first_day(context: ReportingContext) -> date | None:
 def _linkable(context: ReportingContext) -> bool:
     """The list narrows by period and owner only: no link under any other narrowing."""
     return not replace(context, owner_id=None).has_matter_narrowing
+
+
+#: The quick periods Ülevaade and the other tabs both read by the same key.
+_SHARED_QUICK = ("kaesolev", "12kuud", "viimased5", "koik")
 
 
 def period_params(
@@ -116,8 +120,16 @@ def period_params(
         if start < first or start > end:
             return None
         return {"periood": "vali", "alates": start.isoformat(), "kuni": end.isoformat()}
+    if year is None and context.period.key in _SHARED_QUICK:
+        # The quick choices read the same on both sides (ADR 0261).
+        return {"periood": context.period.key}
     if year is None and context.period.is_all:
         return {"periood": "vali", "alates": first.isoformat(), "kuni": today.isoformat()}
+    if year is None and context.period.is_day_range:
+        # A span of days is the list's own «Vali periood», clipped to what it can show.
+        return period_params(
+            context, since=context.period.start_date, until=context.period.end_date
+        )
     if year is None and context.period.start_year == context.period.end_year:
         year = context.period.start_year
     if year is not None:

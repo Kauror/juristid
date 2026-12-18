@@ -55,6 +55,7 @@
     <script src="{% static 'js/matter-preview.js' %}" defer></script>
     <script src="{% static 'js/chart-download.js' %}" defer></script>
     <script src="{% static 'js/stat-views.js' %}" defer></script>
+    <script src="{% static 'js/stats-chat.js' %}" defer></script>
     {% if user.is_authenticated %}
       {% comment %}
         Remembered blocks (docs/adr/0194): where a reader's open/closed choice
@@ -62,6 +63,8 @@
         for anybody else, so their blocks are plain `<details>` with defaults.
       {% endcomment %}
       <meta name="disclosure-endpoint" content="{% url 'accounts:save_disclosure' %}">
+      {# Remembered Statistika views (docs/adr/0262), for static/js/stat-views.js. #}
+      <meta name="statview-endpoint" content="{% url 'accounts:save_chart_view' %}">
       <script src="{% static 'js/disclosures.js' %}" defer></script>
     {% endif %}
   </head>

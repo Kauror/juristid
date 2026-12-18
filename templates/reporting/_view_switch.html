@@ -1,0 +1,12 @@
+{% comment %}
+A block's view switch: `views` are `charts.View`s, `default` the one shown first
+(the first button when not given). `hidden` until static/js/stat-views.js shows
+it: without script the block's first drawing is the only view there is.
+{% endcomment %}
+{% if views %}
+  <div class="statview__switch" role="group" aria-label="Vaade" data-statview-switch hidden>
+    {% for view in views %}
+      <button type="button" class="statview__button" data-statview-show="{{ view.key }}" aria-pressed="{% if default %}{% if view.key == default %}true{% else %}false{% endif %}{% elif forloop.first %}true{% else %}false{% endif %}">{{ view.label }}</button>
+    {% endfor %}
+  </div>
+{% endif %}

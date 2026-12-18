@@ -26,19 +26,22 @@ def test_a_single_year_is_one_click_away(page, base_url, screenshots):
     sign_in(page, base_url, MARTIN)
     page.goto(f"{base_url}/statistika/seis/")
 
-    picker = page.locator(".yearpicker")
+    # «Vali aasta» in the shared filter bar (KO 18.12.2026).
+    picker = page.locator(".statbar details", has=page.locator("summary", has_text="Vali aasta"))
     expect(picker).to_be_visible()
+    picker.locator("summary").click()
 
-    years = picker.locator(".yearpicker__year")
+    years = picker.locator(".rangepicker__item")
     expect(years.first).to_be_visible()
     labels = years.all_inner_texts()
     assert labels == sorted(labels, reverse=True), "newest year first"
 
     screenshots(page, "statistika-aastad")
 
+    chosen = labels[0]
     years.first.click()
     page.wait_for_url(re.compile(r"periood=\d{4}"))
-    expect(page.locator(".yearpicker__year.is-active")).to_have_count(1)
+    expect(page.locator(".statbar summary.is-active", has_text=chosen)).to_have_count(1)
 
 
 def offered_years(page, base_url) -> list[str]:
@@ -49,7 +52,14 @@ def offered_years(page, base_url) -> list[str]:
     guarantee it ever will.
     """
     page.goto(f"{base_url}/statistika/seis/")
-    return page.locator(".yearpicker__year").all_inner_texts()
+    return [
+        text.strip()
+        for text in page.locator(
+            ".statbar details", has=page.locator("summary", has_text="Vali aasta")
+        )
+        .locator(".rangepicker__item")
+        .all_text_contents()
+    ]
 
 
 def test_a_year_survives_the_back_button(page, base_url):
@@ -61,13 +71,13 @@ def test_a_year_survives_the_back_button(page, base_url):
 
     first, second = years[0], years[1]
     page.goto(f"{base_url}/statistika/seis/?periood={first}")
-    expect(page.locator(".yearpicker__year.is-active")).to_have_text(first)
+    expect(page.locator(".statbar summary.is-active")).to_contain_text(first)
 
     page.goto(f"{base_url}/statistika/seis/?periood={second}")
-    expect(page.locator(".yearpicker__year.is-active")).to_have_text(second)
+    expect(page.locator(".statbar summary.is-active")).to_contain_text(second)
 
     page.go_back()
-    expect(page.locator(".yearpicker__year.is-active")).to_have_text(first)
+    expect(page.locator(".statbar summary.is-active")).to_contain_text(first)
 
 
 def test_the_year_filter_holds_across_the_tabs(page, base_url):
@@ -79,7 +89,7 @@ def test_the_year_filter_holds_across_the_tabs(page, base_url):
     year = years[0]
     for path in ("teemad", "tegevus", "ajalooline", "andmekvaliteet"):
         page.goto(f"{base_url}/statistika/{path}/?periood={year}")
-        expect(page.locator(".yearpicker__year.is-active")).to_have_text(year)
+        expect(page.locator(".statbar summary.is-active")).to_contain_text(year)
 
 
 # -- Uus teema ---------------------------------------------------------------
@@ -328,9 +338,9 @@ def test_all_years_is_still_one_click_away(page, base_url):
     sign_in(page, base_url, MARTIN)
     page.goto(f"{base_url}/statistika/seis/?periood=koik")
 
-    expect(page.locator(".segmented__option.is-active")).to_have_text("Kõik aastad")
+    expect(page.locator(".statbar a.statchip.is-active")).to_have_text("Kõik aastad")
     # And no year is claiming to be selected at the same time.
-    expect(page.locator(".yearpicker__year.is-active")).to_have_count(0)
+    expect(page.locator(".statbar summary.is-active")).to_have_count(0)
 
 
 def test_a_year_is_marked_selected_in_exactly_one_place(page, base_url):
@@ -342,5 +352,5 @@ def test_a_year_is_marked_selected_in_exactly_one_place(page, base_url):
         pytest.skip("this world has no register years")
 
     page.goto(f"{base_url}/statistika/seis/?periood={years[0]}")
-    expect(page.locator(".yearpicker__year.is-active")).to_have_text(years[0])
-    expect(page.locator(".segmented__option.is-active")).to_have_count(0)
+    expect(page.locator(".statbar summary.is-active")).to_contain_text(years[0])
+    expect(page.locator(".statbar a.statchip.is-active")).to_have_count(0)

@@ -23,17 +23,19 @@ the same question depending on which page you asked it from (brief 14).
 
 from __future__ import annotations
 
+import calendar
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from typing import Any, TypeVar, cast
 
 from django.http import HttpRequest
 from django.utils import timezone
 
+from app.core.dates import format_estonian_date, parse_flexible_date
 from app.core.decorators import viewer_for
-from app.workflow.dates import year_from
+from app.workflow.dates import EARLIEST_DAY, LATEST_DAY, year_from
 
 T = TypeVar("T")
 
@@ -53,7 +55,16 @@ PARAM_FILE_TYPE = "failityyp"
 PERIOD_CURRENT = "kaesolev"
 PERIOD_PREVIOUS = "eelmine"
 PERIOD_LAST_FIVE = "viimased5"
+#: The twelve months ending today (KO 18.12.2026: one period set on every tab).
+PERIOD_TWELVE_MONTHS = "12kuud"
 PERIOD_ALL = "koik"
+#: The value «Vali periood» submits; its two days arrive as `alates` and `kuni`
+#: and are read into one ``YYYY-MM-DD..YYYY-MM-DD`` key (`from_request`).
+PERIOD_CHOSEN = "vali"
+PARAM_FROM = "alates"
+PARAM_TO = "kuni"
+#: Between the two days of a chosen period's key.
+DAY_SEPARATOR = ".."
 
 #: What the period selector offers. The default is the current year: the
 #: question a lawyer opens this page with is about now, and the archive-wide
@@ -64,18 +75,27 @@ DEFAULT_PERIOD = PERIOD_CURRENT
 
 @dataclass(frozen=True)
 class Period:
-    """A span of whole years, or all of them.
+    """A span of whole years, all of them, or — since 18.12.2026 — of days.
 
-    Whole years rather than arbitrary dates because the register's own
-    reporting identity is a year, and offering a day-precision filter over a
-    year-precision fact would invite a false sense of precision. A day-range
-    picker is a later decision (docs/open-decisions.md).
+    Whole years were the only span until KO asked for «Vali periood» on every
+    Statistika tab (18.12.2026: «maybe you want some specific quarter»). A span
+    of days carries ``first_day`` and ``last_day``; its ``start_year`` and
+    ``end_year`` are the years it touches, so code that only asks "which
+    years" still gets an honest answer. Figures counted by a Teema's register
+    year count it by the day it arrived instead (KO 18.12.2026, ADR 0261):
+    a register year cannot be cut at a day.
     """
 
     key: str
     label: str
     start_year: int | None
     end_year: int | None
+    first_day: date | None = None
+    last_day: date | None = None
+
+    @property
+    def is_day_range(self) -> bool:
+        return self.first_day is not None and self.last_day is not None
 
     @property
     def is_all(self) -> bool:
@@ -89,10 +109,14 @@ class Period:
 
     @property
     def start_date(self) -> date | None:
+        if self.first_day is not None:
+            return self.first_day
         return None if self.start_year is None else date(self.start_year, 1, 1)
 
     @property
     def end_date(self) -> date | None:
+        if self.last_day is not None:
+            return self.last_day
         return None if self.end_year is None else date(self.end_year, 12, 31)
 
     def start_datetime(self) -> datetime | None:
@@ -108,9 +132,10 @@ class Period:
         ``23:59:59.4`` on 31 December is a fact, and an inclusive bound built
         from a truncated second silently drops it.
         """
-        if self.end_year is None:
+        end = self.end_date
+        if end is None:
             return None
-        return timezone.make_aware(datetime.combine(date(self.end_year + 1, 1, 1), time.min))
+        return timezone.make_aware(datetime.combine(end + timedelta(days=1), time.min))
 
     def contains_year(self, year: int | None) -> bool:
         if year is None:
@@ -119,16 +144,68 @@ class Period:
             return True
         return self.start_year <= year <= self.end_year
 
+    def contains_day(self, day: date | None) -> bool:
+        """Whether a day falls inside the span — the test a dated fact is held to.
+
+        For a span of whole years the same answer as ``contains_year(day.year)``.
+        """
+        if day is None:
+            return False
+        start, end = self.start_date, self.end_date
+        if start is None or end is None:
+            return True
+        return start <= day <= end
+
+
+def _months_back(day: date, months: int) -> date:
+    """The same day ``months`` earlier, or the month's last day when it has fewer."""
+    month_index = day.year * 12 + day.month - 1 - months
+    year, month = divmod(month_index, 12)
+    last = calendar.monthrange(year, month + 1)[1]
+    return date(year, month + 1, min(day.day, last))
+
+
+def day_period(first: date, last: date) -> Period:
+    """A span of days, keyed ``YYYY-MM-DD..YYYY-MM-DD`` so it travels as one parameter."""
+    return Period(
+        key=f"{first.isoformat()}{DAY_SEPARATOR}{last.isoformat()}",
+        label=f"{format_estonian_date(first)}–{format_estonian_date(last)}",
+        start_year=first.year,
+        end_year=last.year,
+        first_day=first,
+        last_day=last,
+    )
+
+
+def twelve_months(today: date) -> Period:
+    """The twelve months ending today: 19.12.2025–18.12.2026 on 18.12.2026."""
+    first = _months_back(today, 12) + timedelta(days=1)
+    return replace(day_period(first, today), key=PERIOD_TWELVE_MONTHS, label="Viimased 12 kuud")
+
 
 def period_options(today: date) -> list[Period]:
-    """The four quick filters, resolved against the day the page is rendered."""
+    """The quick choices every Statistika tab offers, resolved against today.
+
+    One set on every tab, Ülevaade included (KO 18.12.2026): this year, the
+    last twelve months, the last five years and all of them. «Eelmine aasta»
+    left the set then; a link that names it still reads (`parse_period`).
+    """
     year = today.year
     return [
         Period(PERIOD_CURRENT, "Käesolev aasta", year, year),
-        Period(PERIOD_PREVIOUS, "Eelmine aasta", year - 1, year - 1),
+        twelve_months(today),
         Period(PERIOD_LAST_FIVE, "Viimased 5 aastat", year - 4, year),
         Period(PERIOD_ALL, "Kõik aastad", None, None),
     ]
+
+
+def _named_periods(today: date) -> dict[str, Period]:
+    """Every period a key names: the quick choices and the ones older links carry."""
+    named = {option.key: option for option in period_options(today)}
+    named[PERIOD_PREVIOUS] = Period(
+        PERIOD_PREVIOUS, "Eelmine aasta", today.year - 1, today.year - 1
+    )
+    return named
 
 
 def parse_period(raw: str, today: date) -> Period:
@@ -151,9 +228,13 @@ def parse_period(raw: str, today: date) -> Period:
     :attr:`Period.years` for a page that wants a handful.
     """
     value = (raw or "").strip()
-    options = {option.key: option for option in period_options(today)}
+    options = _named_periods(today)
     if value in options:
         return options[value]
+
+    if DAY_SEPARATOR in value:
+        chosen = _read_days(*value.split(DAY_SEPARATOR, 1))
+        return chosen if chosen is not None else options[DEFAULT_PERIOD]
 
     parts = value.split("-")
     if len(parts) == 1:
@@ -166,6 +247,22 @@ def parse_period(raw: str, today: date) -> Period:
             return Period(f"{first}-{last}", f"{first}–{last}", first, last)
 
     return options[DEFAULT_PERIOD]
+
+
+def _read_days(raw_first: str, raw_last: str) -> Period | None:
+    """Two days, ISO or Estonian, inside the years every form accepts.
+
+    Typed the wrong way round, they are read the right way round: the reader
+    meant the days between them (coordinator review, 18.12.2026).
+    """
+    first, last = parse_flexible_date(raw_first), parse_flexible_date(raw_last)
+    if first is None or last is None:
+        return None
+    if first > last:
+        first, last = last, first
+    if first < EARLIEST_DAY or last > LATEST_DAY:
+        return None
+    return day_period(first, last)
 
 
 def _uuid_or_none(raw: str) -> uuid.UUID | None:
@@ -286,6 +383,15 @@ class ReportingContext:
         return params
 
 
+def _requested_period(params: Any, today: date) -> Period:
+    """The URL's period. «Vali periood» submits ``periood=vali&alates=…&kuni=…``."""
+    raw = params.get(PARAM_PERIOD, "").strip()
+    if raw == PERIOD_CHOSEN:
+        chosen = _read_days(params.get(PARAM_FROM, ""), params.get(PARAM_TO, ""))
+        return chosen if chosen is not None else parse_period("", today)
+    return parse_period(raw, today)
+
+
 def from_request(request: HttpRequest, *, today: date | None = None) -> ReportingContext:
     """Build the context for one request. The only reader of ``request.GET``."""
     params = request.GET
@@ -297,7 +403,7 @@ def from_request(request: HttpRequest, *, today: date | None = None) -> Reportin
 
     return ReportingContext(
         viewer=viewer_for(request),
-        period=parse_period(params.get(PARAM_PERIOD, ""), today),
+        period=_requested_period(params, today),
         today=today,
         now=now,
         record_mode=params.get(PARAM_RECORD_MODE, "").strip(),

@@ -1,0 +1,53 @@
+{% comment %}
+The Statistika filter bar, one for every tab (KO 18.12.2026, app/reporting/period_bar.py):
+the shared quick periods, «Vali aasta», «Vali periood», and at the far end the
+person. `bar` is a `period_bar.PeriodBar`. A tab's own actions follow it in the
+same row (`statbar__actions`). Every choice is a link or a GET form.
+{% endcomment %}
+<nav class="statbar__group" aria-label="Periood">
+  {% for choice in bar.quick %}
+    <a class="statchip{% if choice.active %} is-active{% endif %}"
+       {% if choice.active %}aria-current="true"{% endif %} href="{{ choice.url }}">{{ choice.label }}</a>
+  {% endfor %}
+  {% if bar.years %}
+    <details class="rangepicker" data-uxpopover>
+      <summary class="statchip{% if bar.year_choice %} is-active{% endif %}">{% if bar.year_choice %}{{ bar.year_choice.label }}{% else %}Vali aasta{% endif %} <span class="statchip__caret" aria-hidden="true">▾</span></summary>
+      <div class="rangepicker__menu statbar__menu">
+        {% for year in bar.years %}
+          <a class="rangepicker__item{% if year.active %} is-active{% endif %}"
+             {% if year.active %}aria-current="true"{% endif %} href="{{ year.url }}">{{ year.label }}</a>
+        {% endfor %}
+      </div>
+    </details>
+  {% endif %}
+  <details class="rangepicker" data-uxpopover>
+    <summary class="statchip{% if bar.chosen_active %} is-active{% endif %}">{% if bar.chosen_active %}{{ bar.chosen_label }}{% else %}Vali periood{% endif %} <span class="statchip__caret" aria-hidden="true">▾</span></summary>
+    <form class="rangepicker__menu statbar__days" method="get"{% if bar.form_action %} action="{{ bar.form_action }}"{% endif %}>
+      <input type="hidden" name="periood" value="vali">
+      {% for name, value in bar.carried %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+      <label class="field__label" for="stat-alates">Alates</label>
+      <input class="field__input" id="stat-alates" type="date" name="alates" required
+             {% if bar.min_day %}min="{{ bar.min_day|date:'Y-m-d' }}"{% endif %}
+             {% if bar.max_day %}max="{{ bar.max_day|date:'Y-m-d' }}"{% endif %}
+             value="{% if bar.chosen_start %}{{ bar.chosen_start|date:'Y-m-d' }}{% endif %}">
+      <label class="field__label" for="stat-kuni">Kuni</label>
+      <input class="field__input" id="stat-kuni" type="date" name="kuni" required
+             {% if bar.min_day %}min="{{ bar.min_day|date:'Y-m-d' }}"{% endif %}
+             {% if bar.max_day %}max="{{ bar.max_day|date:'Y-m-d' }}"{% endif %}
+             value="{% if bar.chosen_end %}{{ bar.chosen_end|date:'Y-m-d' }}{% endif %}">
+      <button type="submit" class="button button--primary button--tiny">Rakenda</button>
+    </form>
+  </details>
+</nav>
+<span class="statbar__spacer"></span>
+{% if bar.people %}
+  <details class="rangepicker" data-uxpopover>
+    <summary class="statchip{% if bar.person_active %} is-active{% endif %}">{{ bar.person_label }} <span class="statchip__caret" aria-hidden="true">▾</span></summary>
+    <div class="rangepicker__menu statbar__menu">
+      {% for person in bar.people %}
+        <a class="rangepicker__item{% if person.active %} is-active{% endif %}{% if person.former %} rangepicker__item--former{% endif %}{% if person.starts_former %} rangepicker__item--first-former{% endif %}"
+           {% if person.active %}aria-current="true"{% endif %} href="{{ person.url }}">{{ person.label }}</a>
+      {% endfor %}
+    </div>
+  </details>
+{% endif %}

@@ -236,6 +236,10 @@ def in_reporting_year(queryset: QuerySet[Matter], context: ReportingContext) -> 
     reporting year is the conflation the brief forbids. The count that fell out
     is reported as a note beside the metric rather than disappearing.
     """
+    if context.period.is_day_range:
+        # A register year cannot be cut at a day: within a chosen span of days a
+        # Teema counts by the day it arrived (KO 18.12.2026, ADR 0261).
+        return in_received_date(queryset, context)
     start, end = context.period.start_year, context.period.end_year
     if start is None or end is None:
         return queryset
@@ -320,7 +324,11 @@ def register_url(context: ReportingContext, **overrides: str) -> str:
     params: dict[str, str] = {"olek": "koik", "andmed": REGISTER_DATA_SCOPE}
     params.update(chip_params(context))
 
-    if not context.period.is_all:
+    if context.period.is_day_range:
+        # The same population `in_reporting_year` counts over a span of days.
+        params["saabus_alates"] = format_estonian_date(context.period.start_date)
+        params["saabus_kuni"] = format_estonian_date(context.period.end_date)
+    elif not context.period.is_all:
         start, end = context.period.start_year, context.period.end_year
         params["aasta"] = str(start) if start == end else f"{start}-{end}"
 

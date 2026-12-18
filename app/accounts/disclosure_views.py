@@ -1,4 +1,4 @@
-"""Saving and resetting remembered blocks (app/accounts/disclosures.py, docs/adr/0194).
+"""Saving and resetting remembered blocks and chart views (docs/adr/0194, 0262).
 
 Two POST routes, both for the person the request is signed in as and nobody
 else: there is no parameter naming a person, so a crafted request can only ever
@@ -16,6 +16,7 @@ from django.views.decorators.http import require_http_methods
 
 from app.accounts import disclosures
 from app.core.request_params import safe_local_path
+from app.reporting import view_choices
 
 
 @login_required
@@ -37,9 +38,25 @@ def save_disclosure(request: HttpRequest) -> HttpResponse:
 
 @login_required
 @require_http_methods(["POST"])
+def save_chart_view(request: HttpRequest) -> HttpResponse:
+    """Remember the view one Statistika block is kept in (docs/adr/0262).
+
+    204 on success. An unknown block or view is a 400 and writes nothing.
+    """
+    key = request.POST.get("key", "")
+    view = request.POST.get("view", "")
+    if not view_choices.is_known(key) or not view_choices.is_view(view):
+        return HttpResponseBadRequest("Tundmatu vaade.")
+    view_choices.remember(request.user, key, view)
+    return HttpResponse(status=204)
+
+
+@login_required
+@require_http_methods(["POST"])
 def reset_disclosures(request: HttpRequest) -> HttpResponse:
-    """«Taasta plokkide vaikeseaded»: forget every choice; back where it was asked."""
+    """«Taasta plokkide vaikeseaded»: forget every choice, folds and chart views alike."""
     disclosures.reset(request.user)
+    view_choices.reset(request.user)
     messages.success(request, "Plokid avanevad jälle vaikimisi viisil.")
     target = safe_local_path(request.POST.get("next"), host=request.get_host())
     return HttpResponseRedirect(target or reverse("haldus:index"))

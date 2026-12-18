@@ -30,10 +30,11 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_safe
 
+from app.accounts.naming import name_among
 from app.audit.access import record_export
 from app.core.decorators import viewer_for
 from app.core.request_params import digits_or_none
-from app.reporting import charts, exports, filters, overview_strip, services
+from app.reporting import charts, exports, filters, overview_strip, period_bar, services
 from app.reporting import context as reporting_context
 from app.reporting import metric_catalogue as metric_keys
 from app.reporting.context import ReportingContext
@@ -130,9 +131,8 @@ def tab_links(
 
 def _shell(request: HttpRequest, context: ReportingContext, tab: str) -> dict[str, Any]:
     """Everything every Statistika page needs around its own content."""
-    # Derived once and handed to both controls, so the year list and the quick
-    # strip cannot disagree about which periods are on offer.
-    years = filters.available_years(context)
+    choices = filters.options(context, tab)
+    owners = list(choices["owners"])  # type: ignore[call-overload]
     return {
         "reporting": context,
         "tabs": ADMIN_TABS if tab in ADMIN_TAB_KEYS else TABS,
@@ -141,10 +141,14 @@ def _shell(request: HttpRequest, context: ReportingContext, tab: str) -> dict[st
         # (docs/adr/0221): their pages keep the Haldus sidebar.
         "in_haldus": tab in ADMIN_TAB_KEYS,
         "active_tab": tab,
-        "period_options": filters.period_options(
-            context, also_offered=[year.key for year in years]
+        # The bar every Statistika tab shares: periods and the person (KO 18.12.2026).
+        "period_bar": period_bar.for_context(
+            context,
+            filters.available_years(context),
+            owners,
+            lambda owner: name_among(owner, owners),
+            owner_name=filters.owner_name(context),
         ),
-        "available_years": years,
         "chips": filters.chips(context),
         "hidden_inputs": filters.hidden_inputs(context),
         # The whole filter state, for links that change one thing and must keep
@@ -152,7 +156,7 @@ def _shell(request: HttpRequest, context: ReportingContext, tab: str) -> dict[st
         "filter_query": urlencode(context.query_params()),
         "query_string": request.GET.urlencode(),
         "nav_active": "haldus" if tab in ADMIN_TAB_KEYS else "statistika",
-        **filters.options(context, tab),
+        **choices,
     }
 
 

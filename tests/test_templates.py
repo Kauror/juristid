@@ -122,6 +122,9 @@ _FORMATTED_IN_PYTHON: dict[str, tuple[type, str]] = {
     "point.cy": (charts.Point, "cy"),
     "item.donut.size": (charts.Donut, "size"),
     "item.donut.centre": (charts.Donut, "centre"),
+    # Ülevaade's panels (templates/reporting/_panel_panes.html, KO 18.12.2026).
+    "pv.donut.size": (charts.Donut, "size"),
+    "pv.donut.centre": (charts.Donut, "centre"),
     "column.x": (charts.Column, "x"),
     "column.y": (charts.Column, "y"),
     "column.centre": (charts.Column, "centre"),

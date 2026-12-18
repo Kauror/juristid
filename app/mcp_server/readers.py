@@ -4597,6 +4597,10 @@ def opinion_statistics(
         last = _parse_iso_date(end, "to")
         if first is None or last is None:
             raise InvalidArgument("from and to must be given together.")
+        if first > last:
+            # The page reads two days the wrong way round as the days between them; a
+            # tool call is told, so the caller learns its own arguments are reversed.
+            raise InvalidArgument("from may not be after to.")
         params.update({"periood": "vali", "alates": first.isoformat(), "kuni": last.isoformat()})
     elif year is not None:
         params.update({"periood": "aasta", "aasta": str(year)})

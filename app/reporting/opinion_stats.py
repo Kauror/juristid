@@ -97,6 +97,10 @@ class Period:
     previous_end: date
     comparison_label: str
     year: int | None = None
+    #: Whether a comparison period means anything. «Kõik aastad» starts at the
+    #: first record, so the span before it is empty and «enne 0» would say
+    #: nothing true (KO 18.12.2026).
+    compares: bool = True
 
     @property
     def span(self) -> str:
@@ -156,11 +160,42 @@ def custom_period(start: date, end: date) -> Period:
     )
 
 
+#: The quick choices every Statistika tab offers, in the other tabs' own words
+#: (`app.reporting.context.period_options`, KO 18.12.2026, ADR 0261).
+CURRENT_YEAR, TWELVE_MONTHS, LAST_FIVE, ALL_YEARS = "kaesolev", "12kuud", "viimased5", "koik"
+QUICK_LABELS = {
+    CURRENT_YEAR: "Käesolev aasta",
+    TWELVE_MONTHS: "Viimased 12 kuud",
+    LAST_FIVE: "Viimased 5 aastat",
+    ALL_YEARS: "Kõik aastad",
+}
+
+
+def quick_period(key: str, today: date) -> Period:
+    """One of the shared quick choices as this page reads periods: days and a comparison."""
+    if key == CURRENT_YEAR:
+        return replace(year_period(today.year, today), key=CURRENT_YEAR, label=QUICK_LABELS[key])
+    if key == TWELVE_MONTHS:
+        return rolling_period(DEFAULT_PERIOD, today)
+    if key == LAST_FIVE:
+        found = custom_period(date(max(FIRST_YEAR, today.year - 4), 1, 1), today)
+        return replace(found, key=LAST_FIVE, label=QUICK_LABELS[key])
+    found = custom_period(date(FIRST_YEAR, 1, 1), today)
+    return replace(found, key=ALL_YEARS, label=QUICK_LABELS[ALL_YEARS], compares=False)
+
+
 def _read_period(params: Any, today: date) -> Period | None:
     """The period a request names, or None when it names one that cannot be read."""
     key = str(params.get("periood", "") or "")
     if key in ROLLING:
         return rolling_period(key, today)
+    if key in QUICK_LABELS:
+        return quick_period(key, today)
+    if key.isdigit() and len(key) == 4:
+        # A year as the other Statistika tabs write it (`?periood=2025`).
+        if FIRST_YEAR <= int(key) <= today.year:
+            return year_period(int(key), today)
+        return None
     if key == "aasta":
         try:
             year = int(str(params.get("aasta", "")))
@@ -174,6 +209,9 @@ def _read_period(params: Any, today: date) -> Period | None:
             end = date.fromisoformat(str(params.get("kuni", "")))
         except ValueError:
             start = end = None  # type: ignore[assignment]
+        if start and end and start > end:
+            # Typed the wrong way round: the days between them (as on the other tabs).
+            start, end = end, start
         if start and end and date(FIRST_YEAR, 1, 1) <= start <= end <= today:
             return custom_period(start, end)
     return None

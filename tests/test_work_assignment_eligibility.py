@@ -1015,13 +1015,14 @@ def test_a_report_chip_names_a_departed_colleague_rather_than_calling_them_unkno
     client.force_login(specialist)
 
     response = client.get(reverse("reporting:matters"), {ctx.PARAM_OWNER: str(former.pk)})
-    values = [chip.value for chip in response.context["chips"]]
+    # The person is chosen on the filter bar now (KO 18.12.2026), not in a chip.
+    bar = response.context["period_bar"]
 
     # Named as the Statistika owner picker names every colleague: the first
     # name, lengthened only where two share it (app.accounts.naming; QA naming
     # decision 2026-10-14). The point here is that the colleague is named.
-    assert former.get_short_name() in values
-    assert "tundmatu" not in values
+    assert bar.person_label == former.get_short_name()
+    assert bar.person_label != "tundmatu"
 
 
 # =========================================================================

@@ -487,29 +487,24 @@ def test_comparison_is_measured_from_the_first_send_day_exactly(days_after_first
 def test_statistika_names_colleagues_by_first_name_and_keeps_filtering_by_id(
     client, world, pinned_today
 ):
-    """The «Vastutaja» picker, its chip and the «Inimesed» rows read «Sandra».
+    """The person picker on the filter bar and the «Inimesed» rows read «Sandra».
 
-    The full name is never needed to tell these colleagues apart; the value
-    submitted and every link still carry the account id.
+    The full name is never needed to tell these colleagues apart; every link
+    still carries the account id.
     """
     client.force_login(world.head)
-    page = html.unescape(
-        client.get(
-            reverse("reporting:overview"), {"vastutaja": str(world.sandra.pk)}
-        ).content.decode()
-    )
-    option = re.search(
-        rf'<option value="{world.sandra.pk}"\s*selected>\s*([^<]+?)\s*</option>', page
-    )
-    assert option and option[1] == "Sandra", option
+    response = client.get(reverse("reporting:overview"), {"vastutaja": str(world.sandra.pk)})
+    page = html.unescape(response.content.decode())
+    bar = response.context["period_bar"]
+    assert bar.person_label == "Sandra"
+    assert re.search(r'<summary class="statchip is-active">Sandra <span', page)
+    chosen = [person for person in bar.people if person.active]
+    assert [person.label for person in chosen] == ["Sandra"]
+    assert f"vastutaja={world.sandra.pk}" in chosen[0].url
     assert (
         world.sandra.display_name
         not in re.search(r'aria-label="Inimesed">(.*?)</section>', page, re.S)[1]
     )
-    chips = client.get(reverse("reporting:overview"), {"vastutaja": str(world.sandra.pk)}).context[
-        "chips"
-    ]
-    assert [chip.value for chip in chips] == ["Sandra"]
 
 
 def test_two_colleagues_with_one_first_name_are_told_apart(world, reporting_context):
