@@ -880,3 +880,30 @@ this date), and no importer called it — the archive writes its evidence
 through `create_document` and `add_evidence_version` directly
 (`app/legacy_import/opinion_apply.py`, `historical_apply.py`). The fields'
 meaning is unchanged on the records that carry them.
+
+## Amendment, 2026-12-18 — rows open independently, and a closed file row names its file
+
+- Status: accepted (owner, 18.12.2026, on a clickable draft: «I love it. Do it.»),
+  amending the accordion amendment of 2026-09-27.
+- Scope: `Teema käik` rows only.
+
+**Several rows may be open at once.** «One row is open at a time» is withdrawn:
+opening a row no longer closes another. Comparing the files of several
+«lisas dokumendi» rows meant opening them one by one while each press closed the
+last. Every row still renders closed, and nothing is remembered between visits.
+The pressed row's line is still held where it was.
+
+**A closed row that carries files names the first one** after its verb, muted,
+on the same line and cut to one line (the whole name in `title`), with
+«+ N muud» when the row holds more. It steps aside while the row is open, where
+the files are listed in full.
+
+**An open row's files carry their type and size**, muted after the name
+(«PDF · 173 kB»). The ordinal that tells apart two files of the same name and
+size (QA-016) is kept after them.
+
+**A non-entry row's «Kopeeri link» is on its line, after the date**, not on a
+line of its own, so an open row is its line and its files. It sits beside the
+line rather than inside it, so the line that names the row's toggle keeps its
+own words, and it is hidden while the row is closed like every other line
+control. Nothing about services, audit events or stored rows changes.

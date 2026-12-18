@@ -170,7 +170,7 @@ def test_the_chronology_opens_a_pdf_in_a_new_tab_and_downloads_a_word_file(
     pdf, docx = two_files
     body = signed_in.get(reverse("matters:matter_detail", kwargs={"pk": normal_matter.pk}))
     files = [a for a in _anchors(body.content.decode()).anchors if a.get("class") == "uxtl__file"]
-    by_name = {a["text"].split(" — ")[0].strip(): a for a in files}
+    by_name = {a["text"].split(" — ")[0].split(" · ")[0].strip(): a for a in files}
 
     assert by_name["kaaskiri.pdf"]["href"] == reverse("documents:open", kwargs={"pk": pdf.pk})
     assert by_name["kaaskiri.pdf"]["target"] == "_blank"
@@ -437,7 +437,7 @@ def test_active_or_mismatched_files_never_open_a_new_tab_in_the_chronology(
 
     body = signed_in.get(reverse("matters:matter_detail", kwargs={"pk": normal_matter.pk}))
     files = {
-        a["text"].split(" — ")[0].strip(): a
+        a["text"].split(" — ")[0].split(" · ")[0].strip(): a
         for a in _anchors(body.content.decode()).anchors
         if a.get("class") == "uxtl__file"
     }
@@ -480,9 +480,12 @@ def test_only_a_link_that_opens_a_new_tab_says_so(signed_in, normal_matter, two_
         reverse("matters:matter_detail", kwargs={"pk": normal_matter.pk})
     ).content.decode()
     files = [a for a in _anchors(body).anchors if a.get("class") == "uxtl__file"]
-    by_name = {a["text"].split(" — ")[0].strip(): a for a in files}
+    by_name = {a["text"].split(" — ")[0].split(" · ")[0].strip(): a for a in files}
 
-    assert by_name["kaaskiri.pdf"]["text"].strip() == f"kaaskiri.pdf — {NEW_TAB_NOTE}"
+    # The name, its type and size (owner 2026-12-18), then the hidden note.
+    assert re.fullmatch(
+        rf"kaaskiri\.pdf · PDF · [^—]+ — {NEW_TAB_NOTE}", by_name["kaaskiri.pdf"]["text"].strip()
+    )
     assert NEW_TAB_NOTE not in by_name["eelnou.docx"]["text"]
     assert f'<span class="visually-hidden"> — {NEW_TAB_NOTE}</span></a>' in body
 

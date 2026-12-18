@@ -6672,11 +6672,13 @@
     });
   }
 
-  /* ---- Teema käik: one row open at a time --------------------------------
+  /* ---- Teema käik: rows open independently ------------------------------
    * Every row renders closed, as its one line, and the button laid over that
-   * line opens it; opening one closes whichever was open (docs/adr/0074 §14,
-   * amended 2026-09-27). The state is the row's `uxtl__item--open` and its
-   * toggle's `aria-expanded`, always set together, here and nowhere else — the
+   * line opens it. Any number of rows may be open at once, so files in several
+   * rows can be compared side by side (owner 2026-12-18; docs/adr/0074 §14,
+   * amended again). Nothing is remembered: a fresh page draws every row closed.
+   * The state is the row's `uxtl__item--open` and its toggle's
+   * `aria-expanded`, always set together, here and nowhere else — the
    * stylesheet reads the class, assistive technology reads the attribute.
    *
    * Three things open a row besides a click, because a closed row hides
@@ -6690,9 +6692,8 @@
    *   - a row that was open when the column was re-rendered around it, so a
    *     file just added to a row is still in view when the answer lands.
    *
-   * A row holding a form is never closed by *another* row opening: that would
-   * put somebody's unsaved words out of sight. Its own toggle may close it —
-   * the form stays in the page, only hidden. */
+   * A row's own toggle may close it even when it holds a form — the form
+   * stays in the page, only hidden. */
   var KAIK_OPEN = "uxtl__item--open";
   var kaikCarried = null;
 
@@ -6708,19 +6709,12 @@
     return !!row.querySelector("form.uxtl__editform, details[open]:not(.uxtl__remove)");
   }
 
-  /* Opening one row closes the others, and a row closing *above* it would pull
-   * the one just pressed up out from under the pointer. So the pressed row's
-   * line is held where it was, and the page scrolls by what moved. */
+  /* Opening or closing a row changes only that row, so the pressed line never
+   * moves; the scroll correction stays for the case where something above it
+   * re-laid out in the same frame. */
   function openKaikRow(row, open) {
     var toggle = row.querySelector(".uxtl__toggle");
     var before = toggle ? toggle.getBoundingClientRect().top : 0;
-    if (open) {
-      Array.prototype.forEach.call(document.querySelectorAll("article." + KAIK_OPEN), function (other) {
-        if (other !== row && !kaikHoldsInput(other)) {
-          setKaikRow(other, false);
-        }
-      });
-    }
     setKaikRow(row, open);
     if (toggle && toggle.getClientRects().length) {
       var moved = toggle.getBoundingClientRect().top - before;
