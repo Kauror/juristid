@@ -108,6 +108,7 @@ def for_context(
         year_choices = tuple(
             sorted((*year_choices, mine), key=lambda year: year.label, reverse=True)
         )
+    years_known = [int(year.label) for year in year_choices if year.label.isdigit()]
     chosen = period.is_day_range and period.key != ctx.PERIOD_TWELVE_MONTHS
     if not chosen and not any(c.active for c in (*quick, *year_choices)) and not period.is_all:
         # A span of years from a drill-through («2018–2024»): said on «Vali periood».
@@ -138,6 +139,9 @@ def for_context(
         chosen_start=period.start_date if chosen else None,
         chosen_end=period.end_date if chosen else None,
         chosen_label=period.label if chosen else "",
+        # The days the date fields offer: the first register year to today.
+        min_day=date(min(years_known), 1, 1) if years_known else ctx.EARLIEST_DAY,
+        max_day=context.today,
         people=people,
         person_label=active_person,
     )
