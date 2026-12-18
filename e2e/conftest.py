@@ -1358,8 +1358,8 @@ def open_kaik_row(row) -> None:
 
     ``row`` is the row's `article` locator, or anything inside one — a
     `.filter(has_text=…)` on `KAIK_ROW` is the usual shape. Idempotent: an open
-    row is left open, and one row opening may close another, which is the
-    accordion working.
+    row is left open, and opening one row leaves the others as they are
+    (docs/adr/0074, amendment of 2026-12-18).
 
     A row with nothing behind its line — `Teema loodud`, or a round on a
     closed Teema that offers no control — draws no toggle, because its line is

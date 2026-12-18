@@ -8,8 +8,9 @@ running script can say (docs/adr/0074 §14, amended 2026-09-27):
   body, files, `Muuda` — is out of sight until the row is opened;
 * pressing a row opens it, the chevron turns, the detail and its controls are
   there and work, and pressing it again closes it;
-* one row is open at a time, and the open row is the only panel on the list —
-  an accent edge for a primary row, a neutral one for a secondary row;
+* rows open independently — several may be open at once (owner 2026-12-18) —
+  and each open row is a panel: an accent edge for a primary row, a neutral one
+  for a secondary row; a closed row has no box;
 * a primary line is semibold and a secondary line regular and lighter, and no
   date is bold;
 * the toggle is a real button: keyboard, name, `aria-expanded`;
@@ -229,7 +230,7 @@ def test_pressing_a_row_opens_it_and_pressing_again_closes_it(seeded):
     assert chevron.evaluate("el => getComputedStyle(el).transform") == closed_turn
 
 
-def test_one_row_is_open_at_a_time_and_it_is_the_only_panel(seeded):
+def test_rows_open_independently_and_each_open_row_is_a_panel(seeded):
     page = seeded
     accent = page.evaluate(RESOLVE_BORDER_COLOUR, "--accent-border")
     neutral = page.evaluate(RESOLVE_BORDER_COLOUR, "--border-default")
@@ -241,21 +242,24 @@ def test_one_row_is_open_at_a_time_and_it_is_the_only_panel(seeded):
     assert opened["background"] not in TRANSPARENT
     assert all(r["border"] in TRANSPARENT for r in drawn if not r["open"])
 
+    # Opening a second row leaves the first open (owner 2026-12-18): files in
+    # several rows can be compared side by side.
     engagement = row(page, "Kaasamine:")
     toggle_of(engagement).click()
-    expect(toggle_of(row(page, "Arvamus välja"))).to_have_attribute("aria-expanded", "false")
+    expect(toggle_of(row(page, "Arvamus välja"))).to_have_attribute("aria-expanded", "true")
     drawn = rows(page)
-    (opened,) = [r for r in drawn if r["open"]]
-    assert not opened["primary"] and opened["border"] == neutral, opened
+    opened = [r for r in drawn if r["open"]]
+    assert len(opened) == 2, opened
+    assert {r["border"] for r in opened} == {accent, neutral}, opened
     assert all(r["border"] in TRANSPARENT for r in drawn if not r["open"])
     # A secondary row's own controls are reachable once it is open.
     expect(engagement.get_by_role("button", name=re.compile("^Muuda"))).to_be_visible()
     expect(engagement.locator(".uxtl__icon--remove").first).to_be_visible()
 
 
-def test_the_pressed_row_stays_under_the_pointer_when_another_closes(seeded):
-    """Opening a row lower down closes the one above it; the pressed line is
-    held where it was rather than jumping up by the height that closed."""
+def test_opening_a_lower_row_does_not_move_it(seeded):
+    """Opening a row lower down changes nothing above it, so the pressed line
+    stays exactly where it was."""
     page = seeded
     page.set_viewport_size({"width": 1440, "height": 700})
     toggle_of(row(page, "Arvamus välja")).click()
@@ -264,6 +268,7 @@ def test_the_pressed_row_stays_under_the_pointer_when_another_closes(seeded):
     before = lower.bounding_box()["y"]
     lower.click()
     expect(lower).to_have_attribute("aria-expanded", "true")
+    expect(toggle_of(row(page, "Arvamus välja"))).to_have_attribute("aria-expanded", "true")
     assert abs(lower.bounding_box()["y"] - before) <= 1
 
 
