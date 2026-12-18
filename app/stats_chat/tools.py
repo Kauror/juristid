@@ -157,6 +157,7 @@ def run(user: Any, name: str, raw: Any) -> ToolRun:
     """Call one tool as ``user`` with the model's ``raw`` arguments."""
     from app.mcp_server.db_role import bounded_statement_timeout
     from app.mcp_server.server import read_labelled
+    from app.reporting import facts_cache
 
     started = time.monotonic()
     arguments = dict(raw) if isinstance(raw, Mapping) else {}
@@ -180,7 +181,9 @@ def run(user: Any, name: str, raw: Any) -> ToolRun:
         return done("invalid_argument", error=_problems(exc))
     readers = importlib.import_module(READERS_MODULE)
     try:
-        with bounded_statement_timeout(STATEMENT_TIMEOUT_MS):
+        # The block only bounds the readers' statements: the kept opinion facts
+        # may serve them (QA w3-04).
+        with facts_cache.reading_only(), bounded_statement_timeout(STATEMENT_TIMEOUT_MS):
             answer = read_labelled(spec, readers, user, validated)
     except readers.NotFound:
         return done("not_found", error=NOT_FOUND)
