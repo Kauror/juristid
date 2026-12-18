@@ -263,27 +263,45 @@ def test_parsing_again_decides_the_same() -> None:
 def test_extracting_the_same_message_again_adds_nothing(
     normal_matter, capture_evidence, extract
 ) -> None:
-    """Replay: one Document per kept part, the left-out ones none, and a second extraction of
-    the same stored message changes neither (the intake skips ordinals it has).
+    """Replay: one link per kept part, one Document per distinct kept bytes, the
+    left-out parts none, and a second extraction of the same stored message
+    changes nothing (the intake skips ordinals it has).
 
-    Kept parts with identical bytes become one Document: the Teema keeps the same
-    bytes once (owner 18.12.2026, `email_intake._already_on_matter`). The matrix's
-    synthetic parts are content by type and size, so that is what counts."""
+    What "kept" means is read off the parser's own decisions and the real
+    digests, not restated: a part the parser leaves inline is out; an
+    Outlook-named signature picture under the cap is out at intake
+    (`is_signature_image`, owner 18.12.2026); and parts with identical bytes
+    share one Document, each message part linked to it (`_current_copy_on_matter`)."""
+    import hashlib
+
     from app.documents.derivatives import EmailAttachmentLink
+    from app.documents.signature_images import is_signature_image
 
-    version = capture_evidence(normal_matter, _eml(MATRIX), "kiri.eml", EML)
+    raw = _eml(MATRIX)
+    parsed = EmlParser().parse(SourceFile(content=raw, filename="kiri.eml", mime_type=EML))
+    kept = [
+        (ordinal, hashlib.sha256(part.content).hexdigest())
+        for ordinal, part in enumerate(parsed.attachments, start=1)
+        if not part.inline
+        and not is_signature_image(
+            filename=part.filename,
+            mime_type=part.mime_type,
+            size=len(part.content),
+            content_id=part.content_id,
+        )
+    ]
+    distinct = {digest for _, digest in kept}
+
+    version = capture_evidence(normal_matter, raw, "kiri.eml", EML)
+    documents_before = normal_matter.documents.count()
     extract(version)
-    first_of_its_bytes: dict[tuple[bool, int], int] = {}
-    for i, p in enumerate(MATRIX, start=1):
-        if not p.left_out:
-            first_of_its_bytes.setdefault((p.mime_type.startswith("image/"), p.size), i)
-    kept = len(first_of_its_bytes)
     links = EmailAttachmentLink.objects.filter(parent_version=version)
+    assert sorted(links.values_list("ordinal", flat=True)) == [o for o, _ in kept]
+    assert normal_matter.documents.count() - documents_before == len(distinct)
+    assert {link.attachment_version.sha256 for link in links} == distinct
     documents = normal_matter.documents.count()
-    assert links.count() == kept
 
     extract(version)
 
-    assert EmailAttachmentLink.objects.filter(parent_version=version).count() == kept
+    assert EmailAttachmentLink.objects.filter(parent_version=version).count() == len(kept)
     assert normal_matter.documents.count() == documents
-    assert sorted(links.values_list("ordinal", flat=True)) == sorted(first_of_its_bytes.values())

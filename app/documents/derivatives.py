@@ -208,7 +208,10 @@ class EmailAttachmentLink(BaseModel):
         related_name="email_attachments",
         verbose_name="e-kirja versioon",
     )
-    attachment_version = models.OneToOneField(
+    # A foreign key, not one-to-one (owner 18.12.2026): every reply in a thread
+    # carries the same annex, and the Teema keeps those bytes once, so one stored
+    # version may have arrived in several messages — each is a row here.
+    attachment_version = models.ForeignKey(
         "documents.DocumentVersion",
         on_delete=models.PROTECT,
         related_name="email_origin",

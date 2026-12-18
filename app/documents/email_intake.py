@@ -26,11 +26,12 @@ Three things this module refuses to do:
   in a forwarded thread carries the earlier messages' attachments again, and a
   signed container of a sent opinion holds the very `.docx` the opinion was
   already filed with. One Teema held the same opinion twelve times. A part
-  whose exact bytes (SHA-256) the Teema already has as a live document, under
-  the same visibility, is not stored again (`_already_on_matter`). Nothing is
-  lost: the message itself stays evidence, and its metadata derivative still
-  lists every part by name, size and digest, so "which e-mails carried this
-  file" is answered by the digest.
+  whose exact bytes (SHA-256) are the current version of a live document on
+  the Teema, under the same visibility, is not stored again
+  (`_current_copy_on_matter`): the message is linked to that copy instead, so
+  `EmailAttachmentLink` still says which e-mails carried it. Outlook-named
+  signature pictures (`image001.png` under the signature size cap) are not
+  stored at all.
 * **Follow a message inside a message forever.** A nested `.eml` is preserved
   whole as its own evidence rather than expanded, which is right — but the
   Document it becomes is itself a message, so the worker extracts *it* next and
@@ -49,6 +50,8 @@ import uuid
 from typing import Any
 
 from django.conf import settings
+from django.db import connection
+from django.db.models import F, Q
 
 from app.audit.operations import separate_operation
 from app.documents.containers import is_signed_container_version
@@ -58,6 +61,7 @@ from app.documents.extraction.base import ParsedAttachment
 from app.documents.filenames import canonical_filename
 from app.documents.models import Document, DocumentVersion
 from app.documents.services import add_evidence_version, create_document
+from app.documents.signature_images import is_signature_image
 from app.documents.uploads import EXTENSION_MIME_TYPES
 
 logger = logging.getLogger(__name__)
@@ -125,7 +129,7 @@ def register_email_attachments(
     depth = _nesting_depth(parent_version)
     at_depth_limit = depth >= settings.EXTRACTION_MAX_EMAIL_DEPTH
     visibility = parent_version.document.visibility_override
-    seen_here: set[str] = set()
+    seen_here: dict[str, DocumentVersion] = {}
     created = 0
 
     with separate_operation(email_intake_operation_id(parent_version)):
@@ -182,21 +186,52 @@ def register_email_attachments(
                 )
                 continue
 
-            digest = hashlib.sha256(attachment.content).hexdigest()
-            if digest in seen_here or _already_on_matter(
-                matter=matter, sha256=digest, visibility_override=visibility
+            if is_signature_image(
+                filename=attachment.filename,
+                mime_type=mime_type,
+                size=len(attachment.content),
+                content_id=attachment.content_id,
             ):
-                # The Teema already holds these exact bytes — from an earlier
-                # message of the same thread, an earlier copy of the same signed
-                # container, or the opinion's own filing. A second Document would
-                # only be a second «lisas dokumendi» row for the same paper.
+                # Outlook's own name for a picture it put in the body
+                # (`image001.png`) and small enough to be a logo or a banner: a
+                # signature, which every reply in a thread carries again. The same
+                # rule `remove_signature_images` found the stored ones by (KO
+                # 9.12.2026), now asked before storing (owner 18.12.2026). It stays
+                # in the original message and its metadata lists it.
                 logger.info(
-                    "attachment skipped version=%s ordinal=%d reason=already_on_matter",
+                    "attachment skipped version=%s ordinal=%d reason=signature_image",
                     parent_version.pk,
                     ordinal,
                 )
                 continue
-            seen_here.add(digest)
+
+            digest = hashlib.sha256(attachment.content).hexdigest()
+            _serialise_same_bytes(matter_id=matter.pk, sha256=digest)
+            same = seen_here.get(digest) or _current_copy_on_matter(
+                matter=matter, sha256=digest, visibility_override=visibility
+            )
+            if same is not None:
+                # The Teema already holds these exact bytes — from an earlier
+                # message of the same thread, an earlier copy of the same signed
+                # container, or the opinion's own filing. A second Document would
+                # only be a second «lisas dokumendi» row for the same paper, so
+                # the message is linked to the copy the Teema has: "which e-mails
+                # carried this file" stays a query (owner 18.12.2026).
+                EmailAttachmentLink.objects.create(
+                    parent_version=parent_version,
+                    attachment_version=same,
+                    ordinal=ordinal,
+                    declared_filename=attachment.filename[:400],
+                    content_id=attachment.content_id[:200],
+                    disposition=AttachmentDisposition.ATTACHMENT,
+                )
+                logger.info(
+                    "attachment linked to existing version=%s ordinal=%d existing=%s",
+                    parent_version.pk,
+                    ordinal,
+                    same.pk,
+                )
+                continue
 
             # NFC, and bounded with the extension kept: `Document.title` and the
             # stored filename are varchar(400), and a longer machine-generated name
@@ -233,25 +268,57 @@ def register_email_attachments(
                 content_id=attachment.content_id[:200],
                 disposition=AttachmentDisposition.ATTACHMENT,
             )
+            seen_here[digest] = version
             created += 1
 
     return created
 
 
-def _already_on_matter(*, matter: Any, sha256: str, visibility_override: Any) -> bool:
-    """Whether these exact bytes are already a live document's version on the Teema.
+def _serialise_same_bytes(*, matter_id: Any, sha256: str) -> None:
+    """Make two workers storing the same bytes on one Teema take turns.
 
-    Only a live document counts (a removed one was taken out on purpose), and
-    only one under the same visibility, so a copy kept narrower than the message
-    that carried it never makes the attachment disappear for a reader who may
-    see the message.
+    Two messages of one thread read at the same moment would each find no copy
+    and each store one. A transaction-scoped advisory lock on (Teema, digest)
+    makes the second wait for the first to commit and then find its copy. Not a
+    row lock on the Matter: the orchestrator may already hold the message's
+    `Document` row, and `Matter → Document` is the one lock order.
     """
-    return DocumentVersion.objects.filter(
-        document__matter=matter,
-        document__removed_at__isnull=True,
-        document__visibility_override=visibility_override,
-        sha256=sha256,
-    ).exists()
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+            [f"email-intake:{matter_id}:{sha256}"],
+        )
+
+
+def _current_copy_on_matter(
+    *, matter: Any, sha256: str, visibility_override: Any
+) -> DocumentVersion | None:
+    """The live document on this Teema whose **current** bytes are these, if any.
+
+    Only a live document counts (a removed one was taken out on purpose); only
+    its current version (an attachment equal to a superseded v1 of a document
+    now at v2 is a different paper today, and is stored); and only one under the
+    same visibility — "" and NULL alike — so a copy kept narrower than the
+    message that carried it never makes the attachment disappear for a reader
+    who may see the message.
+    """
+    if visibility_override in ("", None):
+        same_visibility = Q(document__visibility_override="") | Q(
+            document__visibility_override__isnull=True
+        )
+    else:
+        same_visibility = Q(document__visibility_override=visibility_override)
+    return (
+        DocumentVersion.objects.filter(
+            same_visibility,
+            document__matter=matter,
+            document__removed_at__isnull=True,
+            document__current_version=F("pk"),
+            sha256=sha256,
+        )
+        .order_by("created_at")
+        .first()
+    )
 
 
 def _attachment_refusal(attachment: ParsedAttachment) -> str:

@@ -52,7 +52,12 @@ def test_a_reply_carrying_an_attachment_the_teema_has_adds_no_second_copy(
     assert register_email_attachments(parent_version=reply, attachments=(_annex(),)) == 0
 
     assert _copies(normal_matter) == 1
-    assert not EmailAttachmentLink.objects.filter(parent_version=reply).exists()
+    # The reply is still recorded as carrying the annex: linked to the one copy.
+    (first_link,) = EmailAttachmentLink.objects.filter(parent_version=first)
+    (reply_link,) = EmailAttachmentLink.objects.filter(parent_version=reply)
+    assert reply_link.attachment_version_id == first_link.attachment_version_id
+    assert reply_link.ordinal == 1
+    assert reply_link.declared_filename == "arvamus.pdf"
 
 
 def test_two_identical_attachments_in_one_message_are_stored_once(
@@ -64,6 +69,7 @@ def test_two_identical_attachments_in_one_message_are_stored_once(
 
     assert created == 1
     assert _copies(normal_matter) == 1
+    assert EmailAttachmentLink.objects.filter(parent_version=message).count() == 2
 
 
 def test_a_file_already_filed_by_another_route_is_not_stored_again(
@@ -113,3 +119,49 @@ def test_a_copy_kept_under_a_narrower_visibility_does_not_hide_the_attachment(
 
     assert register_email_attachments(parent_version=message, attachments=(_annex(),)) == 1
     assert Document.objects.filter(matter=normal_matter, visibility_override="").count() == 2
+
+
+def test_bytes_equal_to_a_superseded_version_are_stored(normal_matter, capture_evidence) -> None:
+    """Only a document's current bytes count: an annex equal to the v1 of a paper
+    now at v2 is not that paper today, so it is stored as its own document."""
+    from app.documents.services import add_evidence_version
+
+    v1 = capture_evidence(normal_matter, corpus.government_pdf(), "arvamus.pdf", PDF)
+    add_evidence_version(
+        document=v1.document,
+        content=corpus.draft_docx(),
+        original_filename="arvamus-v2.docx",
+        mime_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    )
+    message = _message(capture_evidence, normal_matter, "kiri.eml")
+
+    assert register_email_attachments(parent_version=message, attachments=(_annex(),)) == 1
+
+
+def test_an_outlook_signature_picture_is_not_stored(normal_matter, capture_evidence) -> None:
+    from app.documents.signature_images import MAX_SIGNATURE_IMAGE_BYTES
+
+    logo = ParsedAttachment(
+        content=b"\x89PNG\r\n\x1a\n" + b"0" * 2_000,
+        filename="image001.png",
+        mime_type="image/png",
+        content_id="image001.png@01DB",
+    )
+    big = ParsedAttachment(
+        content=b"\x89PNG\r\n\x1a\n" + b"1" * (MAX_SIGNATURE_IMAGE_BYTES + 1),
+        filename="image002.png",
+        mime_type="image/png",
+    )
+    named = ParsedAttachment(
+        content=b"\x89PNG\r\n\x1a\n" + b"2" * 2_000, filename="kaart.png", mime_type="image/png"
+    )
+    message = _message(capture_evidence, normal_matter, "kiri.eml")
+
+    created = register_email_attachments(parent_version=message, attachments=(logo, big, named))
+
+    assert created == 2
+    assert sorted(
+        EmailAttachmentLink.objects.filter(parent_version=message).values_list(
+            "declared_filename", flat=True
+        )
+    ) == ["image002.png", "kaart.png"]
