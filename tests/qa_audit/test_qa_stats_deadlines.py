@@ -217,13 +217,13 @@ def test_an_initiative_with_an_arrival_and_its_own_deadline_is_excluded_and_name
     assert any("Koja algatust" in note for note in result.notes)
 
 
-def test_same_day_request_on_a_date_only_send_is_not_verifiable(mgmt):  # noqa: F811
-    """DC-STATS-02, decided by the owner (D10, 2026-10-14): a request recorded on the
-    sending day of a date-only send cannot be ordered against it, so the answer is
-    «ei saa kontrollida» — neither on time nor late, and outside the percentage.
+def test_same_day_request_on_a_date_only_send_is_judged_as_on_ulevaade(mgmt):  # noqa: F811
+    """KO 2026-12-18 (QA w2-07): «Arvamused tähtajaks» counts what Ülevaade's
+    «Õigeaegselt» counts, so the D10 «ei saa kontrollida» group is gone and the
+    answer is judged against the deadline it answered.
 
-    (Was `test_same_day_request_on_a_date_only_send_is_judged`, which pinned the
-    old reading `same_day=False`: on time.)"""
+    (Was `test_same_day_request_on_a_date_only_send_is_not_verifiable`, which
+    pinned the 2026-10-14 population, D10.)"""
     m = _matter("sama päeva küsimine")
     s = _sent(m, "Sama päeva arvamus", at(date(2026, 9, 15), 0), precision=SentAtPrecision.DATE)
     _ended(
@@ -234,17 +234,12 @@ def test_same_day_request_on_a_date_only_send_is_not_verifiable(mgmt):  # noqa: 
         requested=at(date(2026, 9, 15), 16),
         submission=s,
     )
-    before = compute(keys.OPINIONS_ON_TIME, ctx(mgmt.head))
     context = ctx(mgmt.head)
-    assert m.title not in _rows(context, keys.OPINIONS_ON_TIME, management.ON_TIME)
-    assert m.title not in _rows(context, keys.OPINIONS_ON_TIME, management.LATE)
-    assert m.title not in _rows(context, keys.OPINIONS_ON_TIME, management.VERIFIABLE)
-    assert m.title in _rows(context, keys.OPINIONS_ON_TIME, management.SAME_DAY_REQUEST)
-    assert management.SAME_DAY_REQUEST in management.UNVERIFIABLE_GROUPS
-    labels = {segment.label: segment for segment in before.segments}
-    same_day = labels[management.ANSWER_GROUP_LABELS[management.SAME_DAY_REQUEST]]
-    assert same_day.value == 1
-    assert same_day.is_unknown
+    assert m.title in _rows(context, keys.OPINIONS_ON_TIME, management.ON_TIME)
+    assert m.title in _rows(context, keys.OPINIONS_ON_TIME, management.VERIFIABLE)
+    assert not any(
+        segment.is_unknown for segment in compute(keys.OPINIONS_ON_TIME, context).segments
+    )
 
 
 def test_a_request_recorded_the_day_before_a_date_only_send_is_still_judged(mgmt):  # noqa: F811
@@ -279,7 +274,7 @@ def test_a_same_day_request_before_a_timestamped_send_is_still_judged(mgmt):  # 
     assert m.title in _rows(ctx(mgmt.head), keys.OPINIONS_ON_TIME, management.LATE)
 
 
-def test_the_same_day_group_opens_its_own_list(mgmt, client):  # noqa: F811
+def test_the_on_time_group_opens_its_own_list(mgmt, client):  # noqa: F811
     m = _matter("sama päeva loend")
     s = _sent(
         m, "Sama päeva loendi arvamus", at(date(2026, 9, 15), 0), precision=SentAtPrecision.DATE
@@ -293,7 +288,7 @@ def test_the_same_day_group_opens_its_own_list(mgmt, client):  # noqa: F811
         submission=s,
     )
     result = compute(keys.OPINIONS_ON_TIME, ctx(mgmt.head))
-    label = management.ANSWER_GROUP_LABELS[management.SAME_DAY_REQUEST]
+    label = management.ANSWER_GROUP_LABELS[management.ON_TIME]
     (segment,) = [segment for segment in result.segments if segment.label == label]
     client.force_login(mgmt.head)
     assert m.title in _list_titles(client, segment.url)

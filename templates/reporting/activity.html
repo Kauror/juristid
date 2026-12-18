@@ -72,12 +72,6 @@ says so (master specification 18.8).
 
   <section aria-labelledby="tegevus-tahtajad-heading">
     <h2 class="sectionlabel" id="tegevus-tahtajad-heading">Arvamuse tähtajad</h2>
-    <p class="chart__summary">
-      Ainult väljast küsitud arvamused: Koja algatustel arvamuse tähtaega ei ole.
-      Saadetud arvamust võrreldakse tähtajaga, mis kehtis saatmise ajal; kui seda
-      ei saa tähtaegade ajaloost kindlaks teha, ei loeta vastust ei õigeaegseks
-      ega hilinenuks ja see on eraldi näha.
-    </p>
     <div class="metricgrid">
       {% for item in deadline_compositions %}
         {% include "reporting/_metric.html" with result=item.result %}
@@ -86,8 +80,7 @@ says so (master specification 18.8).
     <div class="chartgrid statmasonry">
       {% comment %}
         The cards above already print each metric's notes, so the charts do not
-        repeat them; the bar labels wrap, because three «ei saa kontrollida»
-        reasons must stay distinguishable at phone width.
+        repeat them; the bar labels wrap to stay readable at phone width.
       {% endcomment %}
       {% for item in deadline_compositions %}
         {% include "reporting/_composition.html" with item=item wrap_labels=True hide_notes=True %}

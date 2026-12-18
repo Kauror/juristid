@@ -12,10 +12,11 @@ What each block proves:
 
 * the population boundaries of every metric, including the period edges in
   Europe/Tallinn (a letter sent at 23:30 on 31 December belongs to that year);
-* that a Chamber initiative is excluded from both deadline metrics and that the
+* that a Chamber initiative is excluded from the days-given metric and that the
   number excluded is said;
-* that an answer is judged against the deadline in force when it was sent —
-  never against a later revision — and is *not verifiable* otherwise;
+* that «Arvamused tähtajaks» counts what Ülevaade's «Õigeaegselt» counts — every
+  sent opinion with the deadline it answered (KO 2026-12-18, QA w2-07;
+  tests/test_stats_on_time_one_population.py holds the two tabs side by side);
 * that a missing deadline is a visible group, not a zero;
 * that a restricted Matter and a restricted opinion move nothing for a reader
   who may not see them;
@@ -34,6 +35,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from django.db import connection
+from django.http import Http404
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
@@ -434,27 +436,26 @@ def test_preparation_time_declines_when_nothing_is_measured(mgmt):
 # ---------------------------------------------------------------------------
 
 
-def test_on_time_is_judged_on_verifiable_answers_only(mgmt):
+def test_on_time_counts_every_sent_opinion_with_a_deadline(mgmt):
+    """Ülevaade's population (KO 2026-12-18, QA w2-07): no «ei saa kontrollida» group."""
     result = compute(keys.OPINIONS_ON_TIME, ctx(mgmt.head))
     by = groups(result)
-    assert by["Tähtajaks"] == 3  # fast, restricted Matter, restricted opinion
-    assert by["Pärast tähtaega"] == 1  # moved
-    assert result.value == 75
-    assert (result.coverage_count, result.coverage_denominator) == (4, 8)
+    # fast, vana, algatus, piiratud, piiratud arvamus, muudetud, sama päev,
+    # tagasi võetud, and the written answer on «selgitus»; late: nihutatud.
+    assert by == {"Tähtajaks": 9, "Pärast tähtaega": 1}
+    assert result.value == 90
+    assert (result.coverage_count, result.coverage_denominator) == (10, 10)
+    assert not any(segment.is_unknown for segment in result.segments)
 
 
-def test_a_deadline_moved_after_sending_is_never_used_to_judge_the_answer(mgmt):
+def test_an_answer_is_judged_against_the_deadline_it_answered(mgmt):
+    """As on Ülevaade: the deadline the answer named, whenever it was recorded."""
     rows = {row.matter_title: row for row in management.answer_rows(ctx(mgmt.head))}
-    changed = rows["Näidisteema muudetud"]
-    # Against the current date it would read as on time; it is not judged at all.
-    assert changed.sent_on <= changed.deadline
-    assert changed.group == management.CHANGED_AFTER_SENDING
-    assert not changed.is_verifiable
-
-
-def test_a_move_on_the_sending_day_of_a_date_only_send_is_not_verifiable(mgmt):
-    rows = {row.matter_title: row for row in management.answer_rows(ctx(mgmt.head))}
-    assert rows["Näidisteema sama päev"].group == management.CHANGED_AFTER_SENDING
+    assert rows["Näidisteema muudetud"].deadline == date(2026, 7, 20)
+    assert rows["Näidisteema muudetud"].group == management.ON_TIME
+    assert rows["Näidisteema sama päev"].group == management.ON_TIME
+    assert rows["Näidisteema vana"].group == management.ON_TIME
+    assert rows["Näidisteema tagasi võetud"].group == management.ON_TIME
 
 
 def test_a_move_before_sending_judges_against_the_moved_date(mgmt):
@@ -465,23 +466,18 @@ def test_a_move_before_sending_judges_against_the_moved_date(mgmt):
     assert moved.days_late == 3
 
 
-def test_unverifiable_answers_are_counted_and_shown_apart(mgmt):
-    by = groups(compute(keys.OPINIONS_ON_TIME, ctx(mgmt.head)))
-    assert by[management.ANSWER_GROUP_LABELS[management.CHANGED_AFTER_SENDING]] == 2
-    assert by[management.ANSWER_GROUP_LABELS[management.BEFORE_HISTORY]] == 1
-    assert by[management.ANSWER_GROUP_LABELS[management.WITHDRAWN]] == 1
-
-
-def test_on_time_excludes_the_chambers_initiative_and_says_so(mgmt):
+def test_on_time_counts_the_chambers_initiative_as_ulevaade_does(mgmt):
     result = compute(keys.OPINIONS_ON_TIME, ctx(mgmt.head))
     titles = {row.matter_title for row in management.answer_rows(ctx(mgmt.head))}
-    assert "Näidisteema algatus" not in titles
-    assert any("1 Koja algatust" in note for note in result.notes)
+    assert "Näidisteema algatus" in titles
+    assert not any("Koja algatust" in note for note in result.notes)
 
 
-def test_on_time_names_answers_without_a_sent_opinion_and_unnamed_opinions(mgmt):
+def test_on_time_counts_a_written_answer_and_names_unnamed_opinions(mgmt):
+    rows = {row.matter_title: row for row in management.answer_rows(ctx(mgmt.head))}
+    assert rows["Näidisteema selgitus"].group == management.ON_TIME
     notes = " ".join(compute(keys.OPINIONS_ON_TIME, ctx(mgmt.head)).notes)
-    assert "1 tähtajale vastati ilma Juristides saadetud arvamuseta" in notes
+    assert "vastati ilma Juristides saadetud arvamuseta" not in notes
     # 2026: the deadline-less opinion and the two October ones on «selgitus».
     assert "Perioodil saadetud 3 arvamust ei ole ühegi tähtaja vastuseks" in notes
 
@@ -492,10 +488,10 @@ def test_on_time_counts_restricted_material_for_a_reader_and_nothing_for_an_outs
     """docs/adr/0181: the READER's figure is the head's; the outsider has none."""
     result = compute(keys.OPINIONS_ON_TIME, ctx(mgmt.reader))
     by = groups(result)
-    assert by["Tähtajaks"] == 3
+    assert by["Tähtajaks"] == 9
     assert by["Pärast tähtaega"] == 1
-    assert result.value == 75
-    assert result.coverage_denominator == 8
+    assert result.value == 90
+    assert result.coverage_denominator == 10
     assert by == groups(compute(keys.OPINIONS_ON_TIME, ctx(mgmt.head)))
     assert management.answer_rows(ctx(administrator)) == []
 
@@ -748,14 +744,12 @@ def test_a_list_link_nobody_drew_is_refused(mgmt, client, query):
 
 def test_the_list_exports_the_same_rows(mgmt, client):
     client.force_login(mgmt.head)
-    url = management.metric_list_url(
-        ctx(mgmt.head), keys.OPINIONS_ON_TIME, management.CHANGED_AFTER_SENDING
-    )
+    url = management.metric_list_url(ctx(mgmt.head), keys.OPINIONS_ON_TIME, management.ON_TIME)
     params = {k: v[0] for k, v in parse_qs(urlparse(url).query).items()}
     response = client.get("/statistika/eksport/loend.csv", params)
     assert response.status_code == 200
     lines = b"".join(response.streaming_content).decode("utf-8-sig").strip().splitlines()
-    assert len(lines) == 1 + 2
+    assert len(lines) == 1 + 9
 
 
 def test_the_tabs_render_the_new_sections(mgmt, client):
@@ -777,15 +771,17 @@ def test_the_tabs_render_the_new_sections(mgmt, client):
 # Round 2 (docs/adr/0160, 2026-10-13)
 # ---------------------------------------------------------------------------
 #
-# * a deadline recorded after the send stays not verifiable, and says so;
+# * a deadline recorded after the send is judged as on Ülevaade (since KO's
+#   decision of 2026-12-18; before, it stayed not verifiable);
 # * *ELiga seotud* has two bases, Õigusakt first, each Matter counted once;
 # * TEST Matters and restricted Matters move nothing, and every drill-through —
 #   the Statistika list, the submission list, the register and both CSVs —
 #   opens exactly the rows its number counted;
 # * every new card states its coverage limit on the card itself;
 # * a Chamber initiative holding its own deadline (docs/adr/0151, amendment of
-#   2026-10-13, PR #427) stays out of both deadline populations, is named in
-#   both exclusion notes, and leaves the initiative-by-year counts alone. The
+#   2026-10-13, PR #427) stays out of the days-given population and is named
+#   in its exclusion note (on-time counts it, as Ülevaade does, since
+#   2026-12-18), and leaves the initiative-by-year counts alone. The
 #   rows are written directly, so these pass with and without #427;
 # * the number of queries per metric does not grow with the rows.
 
@@ -799,7 +795,8 @@ ROUND2_METRICS = (
 )
 
 
-def test_a_deadline_recorded_after_the_send_is_not_verifiable(mgmt):
+def test_a_deadline_recorded_after_the_send_is_judged_as_on_ulevaade(mgmt):
+    """Before 2026-12-18 this stayed «ei saa kontrollida»; Ülevaade judges it (KO)."""
     late_record = _matter("hiljem kirja pandud")
     s = _sent(late_record, "Enne tähtaja kirjapanekut saadetud", at(date(2026, 6, 20)))
     _ended(
@@ -811,12 +808,7 @@ def test_a_deadline_recorded_after_the_send_is_not_verifiable(mgmt):
         submission=s,
     )
     rows = {row.matter_title: row for row in management.answer_rows(ctx(mgmt.head))}
-    # Sent before the deadline it names, and still never called on time.
-    assert rows["Näidisteema hiljem kirja pandud"].sent_on <= date(2026, 6, 30)
-    assert rows["Näidisteema hiljem kirja pandud"].group == management.CHANGED_AFTER_SENDING
-    spec = compute(keys.OPINIONS_ON_TIME, ctx(mgmt.head)).definition
-    assert "salvestati alles pärast saatmist" in spec.exclusions_et
-    assert "jääb alati kontrollimatuks" in spec.notes_et
+    assert rows["Näidisteema hiljem kirja pandud"].group == management.ON_TIME
 
 
 @pytest.fixture
@@ -1039,8 +1031,7 @@ def test_every_new_card_states_its_coverage_on_the_card(mixed, client):
     client.force_login(mixed.head)
     activity = client.get("/statistika/tegevus/", {"periood": "2026"}).content.decode()
     matters = client.get("/statistika/teemad/", {"periood": "2026"}).content.decode()
-    # On-time: only deadlines linked to an opinion, since 4.10.2026.
-    assert "Katvus: arvesse lähevad ainult seotud tähtajad — alates 4.10.2026" in activity
+    assert "Katvus: arvesse lähevad ainult seotud tähtajad" not in activity
     assert "tähtaegade ajalugu peetakse alates 4.10.2026" in activity
     # Sent opinions: the one reader, and what it counts (docs/adr/0214 §6).
     assert "Loeb kõik saadetud arvamused" in activity
@@ -1092,12 +1083,13 @@ def test_an_initiative_with_its_own_deadline_stays_out_of_preparation_time(
     )
 
 
-def test_an_initiative_with_its_own_deadline_stays_out_of_on_time(mgmt, initiative_with_deadline):
+def test_an_initiative_with_its_own_deadline_counts_in_on_time(mgmt, initiative_with_deadline):
+    """As on Ülevaade's «Õigeaegselt» (KO 2026-12-18): its proposal went by its deadline."""
     result = compute(keys.OPINIONS_ON_TIME, ctx(mgmt.head))
     titles = {row.matter_title for row in management.answer_rows(ctx(mgmt.head))}
-    assert "Näidisteema algatus tähtajaga" not in titles
-    assert result.value == 75 and result.coverage_denominator == 8  # as without it
-    assert any("2 Koja algatust" in note for note in result.notes)
+    assert "Näidisteema algatus tähtajaga" in titles
+    assert result.value == 91 and result.coverage_denominator == 11  # 10 of 11
+    assert not any("Koja algatust" in note for note in result.notes)
     # Its sent proposal is not an «unnamed» opinion either.
     assert any("Perioodil saadetud 3 arvamust" in note for note in result.notes)
 
@@ -1205,26 +1197,18 @@ def test_register_links_carry_the_data_class_once_even_if_the_helper_adds_it(mgm
             assert parse_qs(urlparse(url).query)["andmed"] == ["paris"], url
 
 
-def test_the_unverifiable_bars_lead_with_their_reason_and_wrap(mgmt, client):
-    """Visual QA 2026-10-13: three «ei saa kontrollida» bars must be told apart."""
+def test_the_on_time_card_has_no_unverifiable_bars_since_one_population(mgmt, client):
+    """KO 2026-12-18: the «ei saa kontrollida» groups went with the old population."""
     result = compute(keys.OPINIONS_ON_TIME, ctx(mgmt.head))
-    unverifiable = [segment for segment in result.segments if segment.is_unknown]
-    labels = [segment.label for segment in unverifiable]
-    # Distinct within their first three words, which survive any narrow cut.
-    assert len(labels) == 3 and len({" ".join(label.split()[:3]) for label in labels}) == 3
-    assert not any(label.startswith("Ei saa kontrollida") for label in labels)
-    assert {segment.note for segment in unverifiable} == {management.UNVERIFIABLE_NOTE}
+    assert [segment.label for segment in result.segments] == ["Tähtajaks", "Pärast tähtaega"]
     client.force_login(mgmt.head)
     page = client.get("/statistika/tegevus/", {"periood": "2026"}).content.decode()
     deadlines = page[page.index('id="tegevus-tahtajad-heading"') :]
-    # Up to the next section, whichever it is: the archive section is absent
-    # when the period draws nothing from the archive (KO 17.12.2026).
     deadlines = deadlines[: deadlines.index('<h2 class="sectionlabel"', 1)]
-    assert deadlines.count("barchart barchart--wrap") == 2
-    for label in labels:
-        assert f'title="{label}"' in deadlines
-    # Each card's notes once: on the card, not again under its chart.
-    assert deadlines.count("Katvus: arvesse lähevad ainult seotud tähtajad") == 1
+    assert "ei saa kontrollida" not in deadlines.casefold()
+    assert "Katvus: arvesse lähevad ainult seotud tähtajad" not in deadlines
+    # The preparation card's note, once: on the card, not again under its chart.
     assert deadlines.count("tähtaegade ajalugu peetakse alates") == 1
-    listing = management.metric_rows(ctx(mgmt.head), keys.OPINIONS_ON_TIME, management.WITHDRAWN)
-    assert listing.group_label == "Vastus on tagasi võetud — ei saa kontrollida"
+    for retired in ("muutus", "samapaev", "ajaloota", "tagasi"):
+        with pytest.raises(Http404):
+            management.metric_rows(ctx(mgmt.head), keys.OPINIONS_ON_TIME, retired)
