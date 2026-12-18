@@ -61,7 +61,7 @@ from app.documents.extraction.base import ParsedAttachment
 from app.documents.filenames import canonical_filename
 from app.documents.models import Document, DocumentVersion
 from app.documents.services import add_evidence_version, create_document
-from app.documents.signature_images import is_signature_image
+from app.documents.signature_images import is_repeated_signature_image, is_signature_image
 from app.documents.uploads import EXTENSION_MIME_TYPES
 
 logger = logging.getLogger(__name__)
@@ -206,6 +206,24 @@ def register_email_attachments(
                 continue
 
             digest = hashlib.sha256(attachment.content).hexdigest()
+            if is_repeated_signature_image(
+                filename=attachment.filename,
+                mime_type=mime_type,
+                size=len(attachment.content),
+                content_id=attachment.content_id,
+                seen_before=digest not in seen_here
+                and DocumentVersion.objects.filter(sha256=digest).exists(),
+            ):
+                # A larger banner (100–300 KB) that every message of a sender
+                # carries: these exact bytes are already stored from another
+                # message, so this copy is the signature again, not an annex
+                # (owner 18.12.2026). A picture seen for the first time is kept.
+                logger.info(
+                    "attachment skipped version=%s ordinal=%d reason=repeated_signature_image",
+                    parent_version.pk,
+                    ordinal,
+                )
+                continue
             _serialise_same_bytes(matter_id=matter.pk, sha256=digest)
             same = seen_here.get(digest) or _current_copy_on_matter(
                 matter=matter, sha256=digest, visibility_override=visibility

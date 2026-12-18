@@ -19,7 +19,12 @@ from typing import Any
 from app.documents.derivatives import EmailAttachmentLink
 from app.documents.enums import DocumentRole
 from app.documents.models import Document, DocumentVersion
-from app.documents.signature_images import is_image, is_signature_image, referenced_by_body
+from app.documents.signature_images import (
+    is_image,
+    is_repeated_signature_image,
+    is_signature_image,
+    referenced_by_body,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +72,8 @@ def parent_html(version: DocumentVersion) -> str:
 
 
 def signature_images() -> Iterator[SignatureImage]:
-    """Every live e-mail attachment that `is_signature_image` calls a picture of its message."""
+    """Every live e-mail attachment that `is_signature_image` calls a picture of its
+    message, or `is_repeated_signature_image` a banner that came in more than once."""
     documents = (
         Document.objects.filter(role=DocumentRole.EMAIL_ATTACHMENT, removed_at__isnull=True)
         .exclude(current_version=None)
@@ -99,6 +105,15 @@ def signature_images() -> Iterator[SignatureImage]:
             size=version.size_bytes,
             content_id=content_id,
             html=html,
+        ) and not is_repeated_signature_image(
+            filename=version.original_filename,
+            mime_type=version.mime_type,
+            size=version.size_bytes,
+            content_id=content_id,
+            html=html,
+            seen_before=DocumentVersion.objects.filter(sha256=version.sha256)
+            .exclude(pk=version.pk)
+            .exists(),
         ):
             continue
         matter = document.matter
