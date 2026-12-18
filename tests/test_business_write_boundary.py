@@ -1784,6 +1784,7 @@ CLASSIFIED_ELSEWHERE: dict[str, str] = {
     # signed-in person keeps open. Presentation state keyed on `request.user`,
     # bounded by a registry of keys, with no parameter that names anybody else.
     "accounts:save_disclosure": "C: the signed-in person's own block states",
+    "accounts:save_chart_view": "C: the signed-in person's own chart views (ADR 0262)",
     "accounts:reset_disclosures": "C: resets the signed-in person's own block states",
     # C — «Minu vaated» (docs/adr/0222): the signed-in person's own named Teemad
     # views — a name and a canonical register query, never business content.

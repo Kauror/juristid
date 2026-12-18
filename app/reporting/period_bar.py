@@ -84,6 +84,7 @@ def for_context(
     name: Callable[[Any], str],
     *,
     form_action: str = "",
+    owner_name: str = "",
 ) -> PeriodBar:
     """The bar for Seis, Teemad and Tegevus, from the page's reporting context.
 
@@ -128,6 +129,18 @@ def for_context(
             for owner in owners
         ),
     )
+    if context.owner_id is not None and not any(p.active for p in people[1:]) and owner_name:
+        # Someone the picker no longer offers (a colleague who has left): still named.
+        people = (
+            *people,
+            Choice(
+                label=owner_name,
+                url=_query(context.query_params()),
+                active=True,
+                former=True,
+                starts_former=True,
+            ),
+        )
     active_person = next((p.label for p in people[1:] if p.active), ALL_PEOPLE)
     return PeriodBar(
         quick=quick,

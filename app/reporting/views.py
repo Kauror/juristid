@@ -147,6 +147,7 @@ def _shell(request: HttpRequest, context: ReportingContext, tab: str) -> dict[st
             filters.available_years(context),
             owners,
             lambda owner: name_among(owner, owners),
+            owner_name=filters.owner_name(context),
         ),
         "chips": filters.chips(context),
         "hidden_inputs": filters.hidden_inputs(context),

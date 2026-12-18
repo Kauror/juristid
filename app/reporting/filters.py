@@ -138,6 +138,15 @@ def _display_value(context: ReportingContext, param: str, raw: str) -> str:
     return raw
 
 
+def owner_name(context: ReportingContext) -> str:
+    """The person the owner filter names, as the chip used to say it; "" with none.
+
+    A colleague who has left is not in the picker, but is still named (AUTH-003).
+    """
+    raw = context.query_params().get(ctx.PARAM_OWNER, "")
+    return _display_value(context, ctx.PARAM_OWNER, raw) if raw else ""
+
+
 def chips(context: ReportingContext) -> list[Chip]:
     """Every active filter except the period and the person, which have the bar's controls."""
     params = context.query_params()
