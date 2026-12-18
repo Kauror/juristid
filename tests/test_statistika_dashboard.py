@@ -559,7 +559,9 @@ def test_the_tab_strip_opens_on_ulevaade_and_offers_seis(client, specialist, see
     )
     assert active == [("/statistika/", "Ülevaade")]
     assert re.search(
-        rf'<a class="tabs__tab "\s+href="{re.escape(reverse("reporting:overview"))}">Seis</a>',
+        # The default «Viimased 12 kuud» travels with the tab (ADR 0261, decision 6).
+        rf'<a class="tabs__tab "\s+href="{re.escape(reverse("reporting:overview"))}'
+        r'\?periood=12kuud">Seis</a>',
         body,
     )
 

@@ -137,13 +137,13 @@ def test_filter_state_survives_in_the_url_and_in_the_chips(client, world):
         "/statistika/teemad/", {"periood": "koik", "vastutaja": str(world.martin.pk)}
     )
     assert response.status_code == 200
-    chips = response.context["chips"]
-    assert [chip.label for chip in chips] == ["Vastutaja"]
+    # The person is chosen on the filter bar, not repeated as a chip (KO 18.12.2026).
+    assert response.context["chips"] == []
+    bar = response.context["period_bar"]
     # First name, as the dropdown names him (QA naming decision; app.accounts.naming).
-    assert chips[0].value == "Martin"
-    # And the chip's remove link keeps the period while dropping the owner.
-    assert "periood=koik" in chips[0].remove_query
-    assert "vastutaja" not in chips[0].remove_query
+    assert bar.person_label == "Martin"
+    # And «Kõik juristid» keeps the period while dropping the owner.
+    assert bar.people[0].url == "?periood=koik"
 
 
 def test_a_chip_shows_a_name_rather_than_a_key(client, world):
