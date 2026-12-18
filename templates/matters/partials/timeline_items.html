@@ -89,9 +89,10 @@ record, not professional chronology (master specification 16.5).
         **The row is an accordion, and this is its toggle** (docs/adr/0074 §14,
         amended 2026-09-27). Closed, a row is its one line — the headline and
         the date for a milestone, the author and the time for a work entry —
-        and nothing else: no body, no file, no `Muuda`. Open, it is the only
-        panel on the list. Every row renders closed; `static/js/app.js` opens
-        one at a time.
+        and nothing else: no body, no `Muuda`; a row with files names the first
+        one on its line. Every row renders closed; `static/js/app.js` opens and
+        closes each on its own, so several can be open at once (owner
+        2026-12-18).
 
         **A button laid over the line, not a `<details>`.** The line a closed
         row shows is drawn *inside* four correction elements
@@ -410,16 +411,16 @@ record, not professional chronology (master specification 16.5).
             <span class="uxtl__filegroup">
               <span class="uxtl__filegrouplabel">Saadetud</span>
               {% for file in item.opinion_sent_files %}
-                <a class="uxtl__file" href="{{ file.url }}"{% new_tab_attrs file.opens_inline %}>{{ file.label }}{% if file.detail %}<span
-                  class="uxtl__filedetail"> · {{ file.detail }}</span>{% endif %}{% new_tab_note file.opens_inline %}</a>
+                <a class="uxtl__file" href="{{ file.url }}"{% new_tab_attrs file.opens_inline %}>{{ file.label }}{% if file.shown_detail %}<span
+                  class="uxtl__filedetail"> · {{ file.shown_detail }}</span>{% endif %}{% new_tab_note file.opens_inline %}</a>
               {% endfor %}
             </span>
           {% endif %}
           <span class="uxtl__filegroup">
             <span class="uxtl__filegrouplabel">Töödokumendid</span>
             {% for file in item.opinion_working_files %}
-              <a class="uxtl__file" href="{{ file.url }}"{% new_tab_attrs file.opens_inline %}>{{ file.label }}{% if file.detail %}<span
-                class="uxtl__filedetail"> · {{ file.detail }}</span>{% endif %}{% new_tab_note file.opens_inline %}</a>
+              <a class="uxtl__file" href="{{ file.url }}"{% new_tab_attrs file.opens_inline %}>{{ file.label }}{% if file.shown_detail %}<span
+                class="uxtl__filedetail"> · {{ file.shown_detail }}</span>{% endif %}{% new_tab_note file.opens_inline %}</a>
             {% endfor %}
           </span>
         {% else %}
@@ -431,8 +432,8 @@ record, not professional chronology (master specification 16.5).
               papers both called `lisa.pdf` rendered as `lisa.pdf lisa.pdf`
               (QA-016, `_disambiguate_files`).
             {% endcomment %}
-            <a class="uxtl__file" href="{{ file.url }}"{% new_tab_attrs file.opens_inline %}>{{ file.label }}{% if file.detail %}<span
-              class="uxtl__filedetail"> · {{ file.detail }}</span>{% endif %}{% new_tab_note file.opens_inline %}</a>
+            <a class="uxtl__file" href="{{ file.url }}"{% new_tab_attrs file.opens_inline %}>{{ file.label }}{% if file.shown_detail %}<span
+              class="uxtl__filedetail"> · {{ file.shown_detail }}</span>{% endif %}{% new_tab_note file.opens_inline %}</a>
           {% endfor %}
         {% endif %}
       {% else %}
@@ -481,6 +482,18 @@ record, not professional chronology (master specification 16.5).
           <time class="uxtl__time" datetime="{{ item.occurred_at|date:'c' }}">{{ item.occurred_at|date:"j.n.Y" }}</time>
         </p>
         {% else %}
+        {% comment %}
+          A row that is not an entry — a stage change, a grouped or imported
+          save — has no record to correct, so its one icon, the link to this
+          history entry, stands **on its line, after the date** (owner
+          2026-12-18): it used to take a line of its own under it, so an open
+          «lisas dokumendi» row was three lines for one file. Beside the line
+          rather than inside it, so the line that names the toggle and the copy
+          button keeps its own words. The closed state hides it with the other
+          line controls (`.uxtl__head > .uxtl__editactions`). An entry carries
+          it with its `Muuda` and `Kustuta` (`entry_body.html`).
+        {% endcomment %}
+        {% if not item.is_entry %}<div class="uxtl__head uxtl__head--line">{% endif %}
         <p class="uxtl__meta" id="kaik-{{ item.row_key }}-rida">
           {% comment %}
             A note with no author — one the 2026 Excel pilot carried over from the
@@ -533,6 +546,17 @@ record, not professional chronology (master specification 16.5).
           {% elif not item.is_entry and item.event %}
             <span class="uxtl__did">{{ item.event_line }}</span>
           {% endif %}
+          {% comment %}
+            **Which file**, on the closed line (owner 2026-12-18): the first
+            file's name after the verb, muted and cut to one line, the whole
+            name in `title`, and «+ N muud» when the row holds more. Twelve
+            «lisas dokumendi» rows on one day could only be told apart by
+            opening each. Hidden again while the row is open, where the files
+            are listed in full under the line.
+          {% endcomment %}
+          {% if item.files %}
+            <span class="uxtl__filegist" title="{{ item.files.0.label }}">{{ item.files.0.label }}</span>{% if item.files|length > 1 %}<span class="uxtl__filegist uxtl__filegist--more">+ {{ item.files|length|add:"-1" }} muud</span>{% endif %}
+          {% endif %}
           {% if item.entry.organisation %}
             <span class="uxtl__where">{{ item.entry.organisation.name }}</span>
           {% endif %}
@@ -547,17 +571,12 @@ record, not professional chronology (master specification 16.5).
           {% endif %}
           <time class="uxtl__time" datetime="{{ item.occurred_at|date:'c' }}">{{ item.occurred_at|date:"j.n.Y" }}</time>
         </p>
-        {% endif %}
-        {% comment %}
-          A row that is not an entry — a stage change, a grouped or imported
-          save — has no record to correct, so its one icon, the link to this
-          history entry, stands right under its line. An entry carries it with
-          its `Muuda` and `Kustuta` (`entry_body.html`).
-        {% endcomment %}
         {% if not item.is_entry %}
-          <div class="uxtl__permalink">
+          <span class="uxtl__editactions uxtl__permalink">
             {% include "matters/partials/row_copy_link.html" with row_key=item.row_key %}
-          </div>
+          </span>
+        </div>
+        {% endif %}
         {% endif %}
         {% if item.is_entry %}
           {% comment %}
@@ -585,8 +604,8 @@ record, not professional chronology (master specification 16.5).
             papers both called `lisa.pdf` rendered as `lisa.pdf lisa.pdf`
             (QA-016, `_disambiguate_files`).
           {% endcomment %}
-          <a class="uxtl__file" href="{{ file.url }}"{% new_tab_attrs file.opens_inline %}>{{ file.label }}{% if file.detail %}<span
-            class="uxtl__filedetail"> · {{ file.detail }}</span>{% endif %}{% new_tab_note file.opens_inline %}</a>
+          <a class="uxtl__file" href="{{ file.url }}"{% new_tab_attrs file.opens_inline %}>{{ file.label }}{% if file.shown_detail %}<span
+            class="uxtl__filedetail"> · {{ file.shown_detail }}</span>{% endif %}{% new_tab_note file.opens_inline %}</a>
         {% endfor %}
       {% endif %}
       {% comment %}

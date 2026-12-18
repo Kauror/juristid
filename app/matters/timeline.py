@@ -532,6 +532,20 @@ class ChronologyFile:
     opens_inline: bool = False
     #: The attachment route, always: the explicit download beside a preview.
     download_url: str = ""
+    #: What kind of file it is and how big — «PDF · 173 kB» — printed muted after
+    #: the name in an open row, so twelve rows of one day can be compared
+    #: without opening each file (owner 2026-12-18). Empty where neither is known.
+    facts: str = ""
+
+    @property
+    def shown_detail(self) -> str:
+        """The muted text after the name: the type and size, and the ordinal
+        `_disambiguate_files` adds where two files share both name and size."""
+        if not self.facts:
+            return self.detail
+        if self.detail and self.detail not in self.facts:
+            return f"{self.facts} · {self.detail}"
+        return self.facts
 
     @classmethod
     def of_version(cls, version: Any, *, detail: str = "", kind: str = "") -> ChronologyFile:
@@ -551,6 +565,7 @@ class ChronologyFile:
             kind=kind,
             opens_inline=link.opens_inline,
             download_url=link.download_url,
+            facts=_file_facts(version),
         )
 
 
@@ -3663,6 +3678,15 @@ def _file_size(version: Any) -> str:
     from app.documents.pending import human_size
 
     return human_size(version.size_bytes) if version.size_bytes else ""
+
+
+def _file_facts(version: Any) -> str:
+    """«PDF · 173 kB»: the file's type, from its name, and its size."""
+    name = getattr(version, "original_filename", "") or ""
+    stem, dot, extension = name.rpartition(".")
+    kind = extension.upper() if dot and stem and 0 < len(extension) <= 5 else ""
+    size = _file_size(version) if getattr(version, "size_bytes", None) else ""
+    return " · ".join(part for part in (kind, size) if part)
 
 
 def _disambiguate_files(page: list[TimelineItem]) -> list[TimelineItem]:
