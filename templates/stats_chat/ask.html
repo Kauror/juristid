@@ -14,7 +14,7 @@ it was counted, and the tool steps are for a technical administrator only (owner
   {% include "reporting/_tabs.html" with band=1 %}
   <div class="pagehead">
     <h1 class="pagehead__title">Küsi andmetelt</h1>
-    {% if turns %}<div class="pagehead__actions"><a class="button button--quiet" href="{% url 'stats_chat:ask' %}">Uus vestlus</a></div>{% endif %}
+    {% if turns %}<div class="pagehead__actions"><a class="button button--secondary" href="{% url 'stats_chat:ask' %}">Uus vestlus</a></div>{% endif %}
   </div>
 
   {% for turn in turns %}
@@ -29,7 +29,7 @@ it was counted, and the tool steps are for a technical administrator only (owner
       {% if q.status == "REFUSED" or q.status == "FAILED" %}
         <p class="notice notice--warning" role="status">{% if q.status == "FAILED" %}Vastust ei õnnestunud koostada. Proovi uuesti või sõnasta küsimus teisiti.{% else %}{{ q.reason }}{% endif %}</p>
       {% else %}
-        <div class="kusi__answer"><p>{{ card.answer }}</p></div>
+        <div class="kusi__answer">{% for paragraph in turn.answer %}<p>{{ paragraph }}</p>{% endfor %}</div>
         {% if q.unverified %}
           <p class="notice notice--warning" role="status">Neid arve ei leidu tööriistade tulemustes, kontrolli tabelist: {{ q.unverified|join:", " }}</p>
         {% endif %}
@@ -60,7 +60,7 @@ it was counted, and the tool steps are for a technical administrator only (owner
                 <thead><tr>{% for header in table.headers %}<th scope="col"{% if header.numeric %} class="kusi__num"{% endif %}>{{ header.text }}</th>{% endfor %}</tr></thead>
                 <tbody>
                   {% for row in table.rows %}
-                    <tr>{% for cell in row %}<td{% if cell.numeric %} class="kusi__num"{% endif %}>{{ cell.text }}</td>{% endfor %}</tr>
+                    <tr>{% for cell in row %}<td{% if cell.numeric %} class="kusi__num"{% endif %}>{% if cell.link %}{{ cell.link }}{% else %}{{ cell.text }}{% endif %}</td>{% endfor %}</tr>
                   {% endfor %}
                 </tbody>
               </table>
@@ -105,7 +105,22 @@ it was counted, and the tool steps are for a technical administrator only (owner
     {% endwith %}
   {% endfor %}
 
-  <form class="card card--form" method="post" action="{% url 'stats_chat:ask_post' %}">
+  {% comment %}
+  While the answer is being made (up to a minute and a half): the question as it will
+  stand, and a moving mark with the seconds counting, so nobody has to watch the browser
+  tab to know it is working (owner, 18.12.2026). Shown by static/js/stats-chat.js.
+  {% endcomment %}
+  <section class="card kusi kusi--waiting" data-kusi-waiting hidden aria-live="polite" aria-busy="true">
+    <div class="kusi__head"><h2 class="kusi__question" data-kusi-echo></h2></div>
+    <div class="kusi__thinking" role="status">
+      <span class="kusi__pulse" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span>Koostan vastust</span>
+      <span class="kusi__elapsed" data-kusi-elapsed aria-hidden="true"></span>
+    </div>
+    <div class="kusi__skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
+  </section>
+
+  <form class="card card--form" method="post" action="{% url 'stats_chat:ask_post' %}" data-kusi-form>
     {% csrf_token %}
     {% if conversation %}<input type="hidden" name="vestlus" value="{{ conversation }}">{% endif %}
     <div class="field">
@@ -115,7 +130,7 @@ it was counted, and the tool steps are for a technical administrator only (owner
       <p class="field__help">Vastamine võtab kuni poolteist minutit. Ära sulge lehte.</p>
     </div>
     <div class="form__actions">
-      <button type="submit" class="button button--primary">Küsi</button>
+      <button type="submit" class="button button--primary" data-kusi-submit>Küsi</button>
     </div>
   </form>
 

@@ -61,8 +61,15 @@ def _turn(question: Question, *, technical: bool = False) -> dict[str, Any]:
         present.table_view(table, index)
         for index, table in enumerate(card.get("tables") or [], start=1)
     ]
+    answer = present.answer_html(str(card.get("answer") or ""))
     if not technical:
-        return {"question": question, "card": card, "tables": tables, "steps": None}
+        return {
+            "question": question,
+            "card": card,
+            "answer": answer,
+            "tables": tables,
+            "steps": None,
+        }
     steps = [
         {
             "number": number,
@@ -78,7 +85,13 @@ def _turn(question: Question, *, technical: bool = False) -> dict[str, Any]:
         }
         for number, step in enumerate(question.steps or [], start=1)
     ]
-    return {"question": question, "card": card, "tables": tables, "steps": steps}
+    return {
+        "question": question,
+        "card": card,
+        "answer": answer,
+        "tables": tables,
+        "steps": steps,
+    }
 
 
 @never_cache
