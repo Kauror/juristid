@@ -115,3 +115,16 @@ def last_activity(matter: Any) -> MatterActivityFact | None:
     ``updated_at`` is the moment the 2026 cutover touched them.
     """
     return activity_of(matter)
+
+
+@register.filter(name="saved_in")
+def saved_in(item: Any, keys: Any) -> bool:
+    """Whether this `Tegevused` row stands for something the request just wrote.
+
+    A day's file row (`timeline._one_row_per_day_of_files`) stands for every
+    upload of that day, so the file just added marks the row it now reads in,
+    whichever of the day's files gave the row its key.
+    """
+    if not keys:
+        return False
+    return item.row_key in keys or any(alias in keys for alias in item.row_aliases)

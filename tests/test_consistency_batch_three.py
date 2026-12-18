@@ -49,6 +49,21 @@ from tests import synthetic_corpus as corpus
 
 pytestmark = pytest.mark.django_db
 
+
+@pytest.fixture
+def rows_per_act(monkeypatch):
+    """The rows as one act each, before a day's file rows are merged.
+
+    These tests pin the grouping *underneath* `_one_row_per_day_of_files`: which
+    files one act filed (one e-mail, one upload press) — what the day's row then
+    counts and lists. That day's row is `tests/test_same_day_file_rows.py`'s
+    (owner 2026-12-18).
+    """
+    from app.matters import timeline
+
+    monkeypatch.setattr(timeline, "_one_row_per_day_of_files", lambda items: items)
+
+
 REPO = Path(__file__).resolve().parent.parent
 EML = "message/rfc822"
 PDF = b"%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n"
@@ -113,6 +128,7 @@ def _intake_rows(matter, user, message_version):
     ]
 
 
+@pytest.mark.usefixtures("rows_per_act")
 @pytest.mark.parametrize("count", [1, 2, 3, 8, 13])
 def test_one_email_is_one_row_that_counts_its_attachments(
     normal_matter, specialist, capture_evidence, extract, count
@@ -135,6 +151,7 @@ def test_one_email_is_one_row_that_counts_its_attachments(
     ]
 
 
+@pytest.mark.usefixtures("rows_per_act")
 def test_one_attachment_reads_in_the_singular(normal_matter, specialist, capture_evidence, extract):
     message = _receive(capture_evidence, normal_matter, specialist, _eml("Üks", *_pdfs(1)))
 
@@ -174,6 +191,7 @@ def test_every_attachment_keeps_its_own_records(
         assert {event.actor_id for event in events} == {specialist.pk}
 
 
+@pytest.mark.usefixtures("rows_per_act")
 def test_two_emails_are_two_rows(normal_matter, specialist, capture_evidence, extract):
     first = _receive(
         capture_evidence, normal_matter, specialist, _eml("A", *_pdfs(6, "a")), "a.eml"
@@ -200,6 +218,7 @@ def test_two_emails_are_two_rows(normal_matter, specialist, capture_evidence, ex
     ]
 
 
+@pytest.mark.usefixtures("rows_per_act")
 def test_two_emails_read_in_the_same_instant_stay_two_rows(
     normal_matter, specialist, capture_evidence, extract, monkeypatch
 ):
@@ -232,6 +251,7 @@ def test_two_emails_read_in_the_same_instant_stay_two_rows(
     ] == ["lisas 2 dokumenti", "lisas 2 dokumenti"]
 
 
+@pytest.mark.usefixtures("rows_per_act")
 def test_refused_attachments_are_not_counted(normal_matter, specialist, capture_evidence, extract):
     """Only what was added is counted: an empty part, a type the evidence store
     refuses and an inline logo add nothing and say nothing."""
@@ -271,6 +291,7 @@ def test_an_email_with_nothing_usable_adds_no_row(
     assert not ChangeEvent.objects.filter(operation_id=email_intake_operation_id(version)).exists()
 
 
+@pytest.mark.usefixtures("rows_per_act")
 def test_a_forced_re_read_adds_nothing_and_keeps_one_row(
     normal_matter, specialist, capture_evidence, extract
 ):
@@ -285,6 +306,7 @@ def test_a_forced_re_read_adds_nothing_and_keeps_one_row(
     ]
 
 
+@pytest.mark.usefixtures("rows_per_act")
 def test_a_later_pass_over_the_same_email_joins_its_row(
     normal_matter, specialist, capture_evidence, extract, settings
 ):
@@ -312,6 +334,7 @@ def test_a_later_pass_over_the_same_email_joins_its_row(
     ]
 
 
+@pytest.mark.usefixtures("rows_per_act")
 def test_a_message_inside_a_message_is_an_email_of_its_own(
     normal_matter, specialist, capture_evidence, extract
 ):
@@ -335,6 +358,7 @@ def test_a_message_inside_a_message_is_an_email_of_its_own(
     ]
 
 
+@pytest.mark.usefixtures("rows_per_act")
 def test_an_operation_around_the_read_never_absorbs_the_email(
     normal_matter, specialist, capture_evidence, extract
 ):
@@ -381,6 +405,7 @@ def test_the_email_operation_is_the_messages_own(normal_matter, capture_evidence
     assert email_intake_operation_id(a) != email_intake_operation_id(b)
 
 
+@pytest.mark.usefixtures("rows_per_act")
 def test_the_teema_page_prints_one_line_for_the_email(
     signed_in, normal_matter, specialist, capture_evidence, extract
 ):
@@ -398,6 +423,7 @@ def test_the_teema_page_prints_one_line_for_the_email(
         assert f"lisa-{n}.pdf" in body
 
 
+@pytest.mark.usefixtures("rows_per_act")
 def test_uploads_and_emails_share_one_grouping(signed_in, specialist, capture_evidence, extract):
     """`Saabunud` with an e-mail and two files is one upload row; the e-mail's
     own attachments are the next one. Both read through `operation_id`."""

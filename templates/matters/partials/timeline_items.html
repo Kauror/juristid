@@ -50,7 +50,7 @@ record, not professional chronology (master specification 16.5).
   whole name as the `title`; a first name two colleagues share is lengthened
   (`colleagues`, app/core/context_processors.py).
 {% endcomment %}
-{% load document_files people %}
+{% load document_files matter_activity people %}
 {% for item in timeline_items %}
   {% comment %}
     **Historical OneNote rows** — a note the page held, and one day's imported
@@ -78,9 +78,15 @@ record, not professional chronology (master specification 16.5).
     article stays.
   {% endcomment %}
   <article class="uxtl__item {% if item.is_primary %}uxtl__item--primary{% else %}uxtl__item--secondary{% endif %}{% if item.completion_text %} uxtl__item--done{% endif %}"
-           data-kaik-rida="{{ item.row_key }}"{% if item.row_key in timeline_saved_keys %} data-salvestatud{% endif %}
+           data-kaik-rida="{{ item.row_key }}"{% if item|saved_in:timeline_saved_keys %} data-salvestatud{% endif %}
            {% if item.is_entry %}id="sissekanne-{{ item.entry.pk }}"{% endif %}>
     <span class="uxtl__rail" aria-hidden="true">
+      {% comment %}
+        The keys of the rows a day's file row took in (owner 2026-12-18): a
+        link copied from one of them before they were one row still opens
+        this one (`TimelineItem.row_aliases`).
+      {% endcomment %}
+      {% for alias in item.row_aliases %}<span id="kaik-{{ alias }}-rida"></span>{% endfor %}
       <span class="uxtl__dot {% if item.is_primary %}uxtl__dot--primary{% endif %}"></span>
       <span class="uxtl__line"></span>
     </span>

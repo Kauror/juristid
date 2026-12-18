@@ -270,8 +270,11 @@ def test_extracting_the_same_message_again_adds_nothing(
     What "kept" means is read off the parser's own decisions and the real
     digests, not restated: a part the parser leaves inline is out; an
     Outlook-named signature picture under the cap is out at intake
-    (`is_signature_image`, owner 18.12.2026); and parts with identical bytes
+    (`is_signature_image`, read against the body as the scan reads it, owner
+    18.12.2026); and parts with identical bytes
     share one Document, each message part linked to it (`_current_copy_on_matter`)."""
+    import email
+    import email.policy
     import hashlib
 
     from app.documents.derivatives import EmailAttachmentLink
@@ -279,6 +282,8 @@ def test_extracting_the_same_message_again_adds_nothing(
 
     raw = _eml(MATRIX)
     parsed = EmlParser().parse(SourceFile(content=raw, filename="kiri.eml", mime_type=EML))
+    body = email.message_from_bytes(raw, policy=email.policy.default).get_body(("html",))
+    html = body.get_content() if body is not None else ""
     kept = [
         (ordinal, hashlib.sha256(part.content).hexdigest())
         for ordinal, part in enumerate(parsed.attachments, start=1)
@@ -288,6 +293,7 @@ def test_extracting_the_same_message_again_adds_nothing(
             mime_type=part.mime_type,
             size=len(part.content),
             content_id=part.content_id,
+            html=html,
         )
     ]
     distinct = {digest for _, digest in kept}

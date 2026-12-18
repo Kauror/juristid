@@ -18,12 +18,16 @@
 # KO 18.12 («Ülevaade ... cannot choose other ways of showing the data»): Ülevaate paneelidel vaate valik.
 # KO 18.12.2026 («I love it. Do it.», maketi kohta): Teema käigu failiread — failinimi suletud real, mitu rida korraga lahti, kopeerimisnupp pealkirjareal.
 # KO 18.12.2026 («if you fix something, we should fix it for everybody»; «build the fix»): sama fail teemale üks kord.
+# KO 18.12.2026 («if they're added on the same day, we put them under the same bullet point and just say, 4 files were added»): ühe päeva dokumendiread üheks.
+# 18.12.2026 (koordinaator, KO otsus eemaldamise kohta ootel): korduvaid 100–300 KB allkirjapilte enam ei salvestata.
 # Kuupäev = paigalduse päev; paranda, kui paigaldus jääb hilisemaks. Kui sama päeva kirje on juba olemas, lisa rida sinna.
 # KO 18.12 («every single one of those also needs a select period selection»): «Vali periood» ja «Viimased 12 kuud» kõigil Statistika vahekaartidel (ADR 0261).
 [[day]]
 date = 2026-12-18
 basis = "deployment"
 changes = [
+  "Tegevused: ühel päeval lisatud dokumendid on nüüd ühel real («lisas 4 dokumenti»), failid on rea all. Uudis, kaasamine, arvamus ja märge on endiselt eraldi ridadel.",
+  "E-kirjad: suuremaid allkirjapilte (100–300 KB, näiteks ettevõtte bänner kirja lõpus) enam dokumendiks ei salvestata, kui täpselt sama pilt on juba mõne varasema kirjaga tulnud. Esimest korda tulnud pilt jääb alles, sest see võib olla kirja sisse kleebitud ekraanipilt.",
   "Statistika → Ülevaade: igal paneelil saab nüüd valida, kuidas andmeid näidata, nagu Seisus, Teemades ja Tegevuses: kuude joonis ka kõrvuti tulpade, joonte või tabelina, rühmad tulpadena (õigusakti liik ka sektorina), jaotused tulpade või sektorina ning pikaajalised trendid joone või tabelina.",
   "Statistika → Seis, Teemad ja Tegevus: «Vali periood» laseb valida mis tahes kaks kuupäeva (näiteks 1.1.–31.3. ühe kvartali jaoks) ning kiirvalikutes on «Viimased 12 kuud». Valitud päevade puhul loetakse teemasid nende saabumise kuupäeva järgi. «Eelmine aasta» kiirvalik on ära; selle aasta saab valida aastate seast.",
   "Statistika: kõigil neljal vahekaardil on ülal sama filtririba: «Käesolev aasta», «Viimased 12 kuud», «Viimased 5 aastat», «Kõik aastad», «Vali aasta», «Vali periood» ja paremal «Kõik juristid». Ülevaates on «Viimased 3 kuud» ja «Viimased 6 kuud» asemel «Vali periood»; Seisus, Teemades ja Tegevuses on aastate rida ja «Vastutaja» valik nüüd selles ribas.",
