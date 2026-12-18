@@ -220,10 +220,17 @@ async def call_tool(
         )
 
 
+#: Read tools never built for the anonymous endpoint: what colleagues wrote about the
+#: application itself (docs/adr/0263) is for a signed-in connection only.
+NOT_ANONYMOUS = frozenset({"list_feedback", "get_feedback"})
+
+
 def build_server(runtime: ReaderRuntime) -> MCPServer:
     """The anonymous server: the read tools only, no token verifier, no authorization settings."""
     tools = [
-        core._make_tool(spec, runtime, call_tool, anonymous=True) for spec in core.tool_specs()
+        core._make_tool(spec, runtime, call_tool, anonymous=True)
+        for spec in core.tool_specs()
+        if spec.name not in NOT_ANONYMOUS
     ]
     server = core.JuristidMCPServer(
         name=core.SERVER_NAME,

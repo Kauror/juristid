@@ -107,6 +107,9 @@ LATER_TOOL_NAMES = frozenset(
         "query_data",
         "get_metric",
         "get_department",
+        # Deliberately (docs/adr/0263): the comments left on Juristid's own pages.
+        "list_feedback",
+        "get_feedback",
     }
 )
 #: Every tool the server lists with writes off.

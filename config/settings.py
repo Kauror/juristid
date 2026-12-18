@@ -86,6 +86,8 @@ LOCAL_APPS = [
     # «Küsi andmetelt» (docs/adr/0260): an add-on that nothing else imports; off unless
     # JURISTID_STATS_CHAT is set, and removable by the list in that ADR's §7.
     "app.stats_chat",
+    # Tagasiside (docs/adr/0263): comments left on any page, at a spot.
+    "app.feedback",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + LOCAL_APPS

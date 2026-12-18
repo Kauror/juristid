@@ -1,0 +1,15 @@
+{% load static feedback_tags %}{% may_leave_feedback as feedback_ok %}{% if feedback_ok %}
+{% comment %}
+  Tagasiside (docs/adr/0263): the floating «Anna tagasisidet» button on every page
+  for a signed-in person, and what static/js/feedback.js needs to draw the markers
+  and save a comment. The script loads the screenshot library only when a comment
+  is saved.
+{% endcomment %}
+<div data-fbk-root data-fbk-ui
+     data-fbk-create="{% url 'feedback:create' %}"
+     data-fbk-list="{% url 'feedback:on_page' %}"
+     data-fbk-capture="{% static 'vendor/html2canvas-pro.min.js' %}"
+     data-fbk-me="{{ request.user.pk }}">
+  <button type="button" class="fbk-fab" data-fbk-toggle aria-pressed="false"><span class="fbk-fab__mark" aria-hidden="true">✎</span>Anna tagasisidet</button>
+</div>
+{% endif %}

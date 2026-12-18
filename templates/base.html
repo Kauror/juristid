@@ -39,6 +39,7 @@
     <link rel="stylesheet" href="{% static 'css/historical-reading.css' %}">
     <link rel="stylesheet" href="{% static 'css/matter-preview.css' %}">
     <link rel="stylesheet" href="{% static 'css/riigikogu.css' %}">
+    <link rel="stylesheet" href="{% static 'css/feedback.css' %}">
     <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
     <script src="{% static 'js/app.js' %}" defer></script>
     {% comment %}
@@ -56,6 +57,7 @@
     <script src="{% static 'js/chart-download.js' %}" defer></script>
     <script src="{% static 'js/stat-views.js' %}" defer></script>
     <script src="{% static 'js/stats-chat.js' %}" defer></script>
+    <script src="{% static 'js/feedback.js' %}" defer></script>
     {% if user.is_authenticated %}
       {% comment %}
         Remembered blocks (docs/adr/0194): where a reader's open/closed choice
@@ -332,5 +334,6 @@
       </footer>
     </div>
     {% block preview_drawer %}{% endblock %}
+    {% include "components/feedback.html" %}
   </body>
 </html>

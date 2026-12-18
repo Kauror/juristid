@@ -566,6 +566,7 @@ def _every_answer(world: w.EvalWorld, mcp: w.Mcp) -> list[tuple[str, dict[str, A
         ("get_lovable_sync_history", {"population": "ALL_LIVE"}),
         ("get_lovable_observed_changes", {}),
         ("get_lovable_sync_readiness", {}),
+        ("list_feedback", {}),
     ]
     for key in world.matters:
         reference = world.reference(key)
@@ -691,13 +692,20 @@ def test_the_whole_tool_set_runs_on_read_only_connections(world, mcp, read_only_
     # The two draft-candidate tools are refused here too: the page is the department head's
     # and has not been opened to this colleague (docs/adr/0243 §4), checked read-only below;
     # get_department is the head's by capability (docs/adr/0250).
-    audience_gated = {"list_draft_candidates", "get_draft_candidate", "get_department"}
+    # get_feedback is asked for a comment this world does not have (docs/adr/0263).
+    audience_gated = {
+        "list_draft_candidates",
+        "get_draft_candidate",
+        "get_department",
+        "get_feedback",
+    }
     assert {name for name, _ in answers} == (
         w.TOOL_NAMES - {"get_lovable_sync_matter_changes"} - audience_gated
     )
     for name, arguments in (
         ("list_draft_candidates", {}),
         ("get_department", {}),
+        ("get_feedback", {"comment": "TS-9999"}),
         ("get_draft_candidate", {"candidate": "5b0b8a4e-6a55-4f0e-9d7b-1f3c1ad0f001"}),
     ):
         assert (

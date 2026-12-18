@@ -55,6 +55,9 @@ TOOL_NAMES = {
     "get_metric",
     # Deliberately (docs/adr/0250): Osakond's head-only sections for an AI client.
     "get_department",
+    # Deliberately (docs/adr/0263): the comments left on Juristid's own pages.
+    "list_feedback",
+    "get_feedback",
 }
 
 
@@ -136,10 +139,10 @@ def _tools(fakes) -> list[dict[str, Any]]:
     return tools
 
 
-def test_exactly_the_twenty_three_read_only_tools_are_listed(fakes):
+def test_exactly_the_twenty_five_read_only_tools_are_listed(fakes):
     tools = _tools(fakes)
     assert {tool["name"] for tool in tools} == TOOL_NAMES
-    assert len(tools) == 23
+    assert len(tools) == 25
     for tool in tools:
         annotations = tool["annotations"]
         assert annotations["readOnlyHint"] is True, tool["name"]
@@ -218,6 +221,8 @@ def test_every_input_schema_is_strict_and_names_no_identity(fakes):
             "valdkond",
         },
         "get_department": {"section", "period", "since", "until", "kind"},
+        "list_feedback": {"status", "page_family", "since", "page"},
+        "get_feedback": {"comment"},
         "get_recent_activity": {
             "scope",
             "since",
@@ -439,6 +444,14 @@ def test_fetch_returns_the_company_knowledge_shape_twice(fakes):
                 "valdkond": None,
             },
         ),
+        (
+            "list_feedback",
+            {"status": "all", "page_family": "teema"},
+            "feedback_list",
+            (),
+            {"status": "all", "family": "teema", "since": None, "page": 1},
+        ),
+        ("get_feedback", {"comment": "TS-0042"}, "feedback_get", ("TS-0042",), {}),
         (
             "get_department",
             {"section": "done", "period": "30d"},

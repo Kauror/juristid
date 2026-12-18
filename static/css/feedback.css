@@ -1,0 +1,275 @@
+/* Tagasiside (docs/adr/0263): the floating «Anna tagasisidet» button, the pointing
+ * tool, the comment panel, the markers on the page, and the Haldus list.
+ * Inert on a page without `[data-fbk-root]`. */
+
+.fbk-fab {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 950;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-control);
+  background: var(--accent-primary);
+  color: var(--text-inverse);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-popover);
+  cursor: pointer;
+}
+
+.fbk-fab:hover {
+  background: var(--accent-hover);
+}
+
+.fbk-fab[aria-pressed="true"] {
+  background: var(--status-warning);
+  border-color: var(--status-warning-border);
+}
+
+.fbk-fab__mark {
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.fbk-on,
+.fbk-on * {
+  cursor: crosshair;
+}
+
+.fbk-hover {
+  position: absolute;
+  z-index: 940;
+  pointer-events: none;
+  border: 2px solid var(--status-warning);
+  border-radius: var(--radius-sm);
+  background: var(--status-warning-soft);
+}
+
+.fbk-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  z-index: 945;
+}
+
+.fbk-marker {
+  position: absolute;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--surface-base);
+  border-radius: var(--radius-circle);
+  background: var(--status-warning);
+  color: var(--text-inverse);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 22px;
+  box-shadow: var(--shadow-menu);
+  cursor: pointer;
+}
+
+.fbk-marker--own {
+  background: var(--accent-primary);
+}
+
+.fbk-marker:focus-visible,
+.fbk-fab:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset-width);
+}
+
+.fbk-tray {
+  position: fixed;
+  left: 16px;
+  bottom: 64px;
+  z-index: 950;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 260px;
+}
+
+.fbk-tray .fbk-marker {
+  position: static;
+  transform: none;
+}
+
+.fbk-panel {
+  position: absolute;
+  z-index: 960;
+  width: min(360px, calc(100vw - 32px));
+  padding: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-overlay);
+  background: var(--surface-elevated);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-overlay);
+  cursor: auto;
+}
+
+.fbk-panel * {
+  cursor: auto;
+}
+
+.fbk-panel__meta {
+  margin: 0 0 6px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.fbk-panel__quote {
+  margin: 0 0 8px;
+  padding: 4px 8px;
+  border-left: 3px solid var(--status-warning);
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  max-height: 6em;
+  overflow: auto;
+}
+
+.fbk-panel__body {
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.fbk-panel__text {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 96px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-control);
+  background: var(--surface-base);
+  color: var(--text-primary);
+  font: inherit;
+  resize: vertical;
+}
+
+.fbk-panel__shot {
+  display: block;
+  max-width: 100%;
+  margin: 0 0 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.fbk-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.fbk-panel__error {
+  margin: 6px 0 0;
+  color: var(--status-danger);
+  font-size: 0.85rem;
+}
+
+.fbk-capturing .fbk-hover,
+.fbk-capturing .fbk-panel,
+.fbk-capturing .fbk-layer,
+.fbk-capturing .fbk-tray,
+.fbk-capturing .fbk-fab {
+  visibility: hidden;
+}
+
+::highlight(fbk-selected) {
+  background-color: var(--status-warning-soft);
+}
+
+/* Haldus → Tagasiside */
+
+.fbk-count {
+  margin-left: 8px;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.fbk-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fbk-item {
+  padding: 12px 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.fbk-item:target {
+  background: var(--surface-selected);
+}
+
+.fbk-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.fbk-quote {
+  margin: 8px 0;
+  padding: 4px 10px;
+  border-left: 3px solid var(--status-warning);
+  color: var(--text-secondary);
+}
+
+.fbk-target {
+  margin: 8px 0;
+  color: var(--text-secondary);
+  font-style: italic;
+}
+
+.fbk-body {
+  margin: 8px 0;
+  white-space: normal;
+}
+
+.fbk-shot img {
+  display: block;
+  max-width: min(480px, 100%);
+  max-height: 280px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  object-fit: contain;
+}
+
+.fbk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.fbk-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.fbk-group {
+  margin-bottom: 16px;
+}
+
+@media print {
+  .fbk-fab,
+  .fbk-layer,
+  .fbk-tray {
+    display: none;
+  }
+}

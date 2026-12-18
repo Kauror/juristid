@@ -88,6 +88,8 @@ def test_the_right_secret_lists_the_read_tools_without_a_token_and_no_write_tool
     assert response.status_code == 200, response.text
     names = {tool["name"] for tool in response.json()["result"]["tools"]}
     assert len(names) == 23 and "search" in names
+    # What colleagues wrote about the application itself is never anonymous (docs/adr/0263).
+    assert not names & {"list_feedback", "get_feedback"}
     assert not any(
         name.startswith(("prepare_", "propose_", "create_", "update_")) for name in names
     )
