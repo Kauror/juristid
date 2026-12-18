@@ -409,10 +409,13 @@ def test_an_address_of_this_application_becomes_a_named_local_link(settings):
         "dokumendid",
     )
     assert present.link(LETTER)[1] == "arhiivikiri"
-    assert present.link("https://www.riigiteataja.ee/akt/1") == (
-        "https://www.riigiteataja.ee/akt/1",
-        "www.riigiteataja.ee",
-    )
+    # Another site's address stays text; so does a path a browser reads as another host.
+    assert present.link("https://www.riigiteataja.ee/akt/1") is None
+    assert present.link(f"{ORIGIN}//evil.example/x") is None
+    assert present.link(f"{ORIGIN}/\\evil.example/x") is None
+    assert present.answer_html(f"Vaata {ORIGIN}//evil.example/x ja https://evil.example/") == [
+        f"Vaata {ORIGIN}//evil.example/x ja https://evil.example/"
+    ]
     assert present.link("javascript:alert(1)") is None
     assert present.link("Teema 2026_169") is None
 

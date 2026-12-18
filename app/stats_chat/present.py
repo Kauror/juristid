@@ -9,9 +9,9 @@ The card keeps the tool's own cells (docs/adr/0260 §3); this module only decide
 * true/false → «Jah» / «Ei»;
 * numbers → at most one decimal, Estonian comma, a space between thousands;
 * an empty category (no Valdkond, no sender) → «Määramata»; an empty number → «—»;
-* a web address → a link named by what it opens («Ava teema»), not the address
-  (owner, 18.12.2026: «the links are not active»). The answer's own sentence gets
-  the same links (`answer_html`).
+* an address of this application → a link named by what it opens («Ava teema»), not
+  the address (owner, 18.12.2026: «the links are not active»); the answer's own
+  sentence gets the same links (`answer_html`). Other sites' addresses stay text.
 
 The Excel export uses the same reading, with real numbers and years kept as numbers.
 """
@@ -25,6 +25,7 @@ from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.utils.html import escape, format_html
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.safestring import SafeString, mark_safe
 
 YEAR = "year"
@@ -64,27 +65,34 @@ def _own_origin() -> str:
 
 
 def link(url: str) -> tuple[str, str] | None:
-    """``(href, name)`` for a web address, or None when it is not one.
+    """``(href, name)`` for an address of this application, or None.
 
-    An address of this application opens as a path on the host the reader is on, so
-    a link copied from production works on any instance; any other address opens as
-    it is. The name says what opens: «teema», «dokumendid», «arhiivikiri».
+    It opens as a path on the host the reader is on, so a link copied from
+    production works on any instance. The name says what opens: «teema»,
+    «dokumendid», «arhiivikiri». An address on any other site is not a link: it
+    stays text, as the card wrote it. A path that a browser would read as another
+    host (``//elsewhere``, a backslash) is not a link either.
     """
     if not isinstance(url, str) or not _URL_RE.fullmatch(url):
         return None
     parts = urlsplit(url)
     origin = f"{parts.scheme}://{parts.netloc}"
-    if origin == _own_origin() or parts.netloc in getattr(settings, "ALLOWED_HOSTS", ()):
-        href = parts.path or "/"
-        if parts.query:
-            href += "?" + parts.query
-        if parts.fragment:
-            href += "#" + parts.fragment
-        for pattern, name in _LINK_NAMES:
-            if pattern.match(parts.path):
-                return href, name
-        return href, "link"
-    return url, parts.netloc
+    if origin != _own_origin() and parts.netloc not in getattr(settings, "ALLOWED_HOSTS", ()):
+        return None
+    path = parts.path or "/"
+    if path.startswith("//") or "\\" in path or not path.startswith("/"):
+        return None
+    href = path
+    if parts.query:
+        href += "?" + parts.query
+    if parts.fragment:
+        href += "#" + parts.fragment
+    if not url_has_allowed_host_and_scheme(href, allowed_hosts=None):
+        return None
+    for pattern, name in _LINK_NAMES:
+        if pattern.match(path):
+            return href, name
+    return href, "link"
 
 
 def link_html(url: str, *, capital: bool = False) -> SafeString:
@@ -92,10 +100,7 @@ def link_html(url: str, *, capital: bool = False) -> SafeString:
     if found is None:
         return SafeString(escape(url))
     href, name = found
-    text = f"Ava {name}" if capital else f"ava {name}"
-    if href.startswith("/"):
-        return format_html('<a href="{}">{}</a>', href, text)
-    return format_html('<a href="{}" rel="noopener noreferrer" target="_blank">{}</a>', href, name)
+    return format_html('<a href="{}">{}</a>', href, f"Ava {name}" if capital else f"ava {name}")
 
 
 def answer_html(text: str) -> list[SafeString]:

@@ -6,12 +6,16 @@
  * form with the question as typed, a moving mark and the seconds counting, and
  * turns the button into a disabled «Küsin…» so the question is not sent twice.
  * The post itself is unchanged: without script it still works, just silently.
- * When the browser restores the page from its back/forward cache, the form is
- * put back as it was. */
+ * When the browser restores the page from its back/forward cache, or the page
+ * is still here well after the longest answer could take (the post failed
+ * without leaving the page), the form is put back as it was. */
 (function () {
   "use strict";
 
   var timer = null;
+  var giveUp = null;
+  // Longer than the slowest answer (about 90 s) plus the server's own margin.
+  var GIVE_UP_MS = 150000;
 
   function reset(form) {
     var card = document.querySelector("[data-kusi-waiting]");
@@ -19,6 +23,10 @@
     if (timer) {
       window.clearInterval(timer);
       timer = null;
+    }
+    if (giveUp) {
+      window.clearTimeout(giveUp);
+      giveUp = null;
     }
     if (card) card.hidden = true;
     form.hidden = false;
@@ -60,6 +68,9 @@
         elapsed.textContent = Math.floor((Date.now() - started) / 1000) + " s";
       }, 1000);
     }
+    giveUp = window.setTimeout(function () {
+      reset(form);
+    }, GIVE_UP_MS);
     card.scrollIntoView({ block: "center", behavior: "smooth" });
   });
 
