@@ -181,6 +181,6 @@ def test_the_removal_takes_exactly_what_the_scan_lists(normal_matter, specialist
 
     removed = remove_signature_image(document=repeat.document, actor=specialist)
     assert removed.is_removed
-    with pytest.raises(DomainError):
+    with pytest.raises(DomainError, match="ei ole e-kirja allkirjapilt"):
         remove_signature_image(document=first_link.attachment_version.document, actor=specialist)
     assert list(signature_images()) == []
