@@ -86,3 +86,19 @@ first if they might matter.
 
 Never: `git reset --hard`, `git clean`, `git stash` (the stash list is shared
 by every worktree), or a force-push.
+
+## `pdf_text_parity.py` (host, read-only)
+
+Compares the PDF parser's native text before (pypdf alone) and after (PDFium
+first, pypdf as the fallback; code QA W4-03) on a tree of files, and prints
+counts, timings and file digests only, never document text. It writes nothing,
+needs no database and no network. Run it from the new image in a throwaway
+container with the evidence tree mounted read-only:
+
+```bash
+docker run --rm --network none --read-only --cap-drop ALL \
+  --security-opt no-new-privileges --memory 2560m --cpus 1 --pids-limit 32 \
+  -v /mnt/user/appdata/juristid-main/evidence:/evidence:ro \
+  --entrypoint python juristid-main-web:<new-tag> \
+  /app/scripts/maintenance/pdf_text_parity.py /evidence --limit 300
+```
