@@ -753,9 +753,6 @@ class MyWork:
     quick: list[QuickRow] = field(default_factory=list)
     stats: PersonStats | None = None
     opinions: OpinionWork | None = None
-    #: «Selle nädala ülevaade» (r97) — dormant since r100: Minu asjad no longer
-    #: builds or shows it (owner's decision of 2026-11-29), so this stays ``None``.
-    overview: Any = None
     open_matters: int = 0
     overdue: int = 0
     week: int = 0
@@ -913,10 +910,9 @@ def build_my_work(
     # back in their established order — work in hand first, the two opinion
     # figures last — and «vajab tähelepanu» is no longer a strip figure (its
     # population stays the manager's Kiirvaade «Vajab sekkumist» and the
-    # register's `too=` filter). «Selle nädala ülevaade» (app/matters/week_overview.py)
-    # is dormant: nothing builds it on this page, so none of its reads run on an
-    # ordinary page load; its records pages (`matters:my_week_records`) still
-    # answer on their own.
+    # register's `too=` filter). «Selle nädala ülevaade» is not built (its dormant
+    # builder was removed 18.12); its records pages (`matters:my_week_records`,
+    # app/matters/week_overview.py) still answer on their own.
     seis = [
         SeisFigure(
             "open",

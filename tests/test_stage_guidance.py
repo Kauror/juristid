@@ -18,6 +18,7 @@ create path.
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 
 import pytest
 
@@ -26,13 +27,24 @@ from app.workflow.reference_stages import REFERENCE_STAGE_KEYS
 from app.workflow.stage_guidance import (
     ALWAYS_TYPICAL_STAGE_KEYS,
     TYPICAL_STAGES_BY_INSTRUMENT,
-    is_stage_dimmed,
     stage_guidance_payload,
     typical_stage_keys,
 )
 
 STAGES = REFERENCE_STAGE_KEYS
 MAARAMATA = None
+
+
+def is_stage_dimmed(stage_key: str | None, instrument_keys: Iterable[str]) -> bool:
+    """Whether a stage chip is drawn dimmed for these instruments: the page's script
+    rule (`static/js/app.js`), written over `typical_stage_keys` for the tests to hold.
+
+    `Määramata` (``None`` or ``""``) and the always-typical stages are never dimmed.
+    """
+    if not stage_key or stage_key in ALWAYS_TYPICAL_STAGE_KEYS:
+        return False
+    typical = typical_stage_keys(instrument_keys)
+    return typical is not None and stage_key not in typical
 
 
 def dimmed(*instruments: str) -> set[str]:

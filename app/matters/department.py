@@ -115,10 +115,6 @@ class Department:
     #: already builds it. There is no second area implementation here.
     area_page: ov.Overview | None = None
 
-    #: «Selle nädala ülevaade» for the department (r97) — dormant since r100:
-    #: Osakond no longer builds or shows it (owner's decision of 2026-11-29).
-    overview: Any = None
-
     #: The department calendar at the top of the rail, on both scopes — Minu
     #: asjad's calendar with no subject (app/matters/calendar.py). ``None`` when
     #: the caller gave no address to build its links on.
@@ -315,8 +311,7 @@ def build_department(
         page.periods = dd.period_options(period, kind)
         page.changes_url = changes_url(period)
         # «Selle nädala ülevaade» (r97) is not built here any more (r100, owner's
-        # decision of 2026-11-29): the pre-r97 Osakond is restored and the band's
-        # reads do not run on an ordinary page load. `page.overview` stays None;
-        # the records pages behind its figures (`?ulatus=osakond`) still answer.
+        # decision of 2026-11-29; the dormant builder was removed 18.12). The
+        # department records pages (`?ulatus=osakond`) still answer.
 
     return page

@@ -60,7 +60,3 @@ CONTROLLED_LABELS: frozenset[str] = (
     | frozenset(CURRENT_LABEL_TO_STAGE)
     | frozenset(RAW_LABEL_TO_DISPOSITION)
 )
-
-
-def is_known_label(label: str) -> bool:
-    return label in CONTROLLED_LABELS
