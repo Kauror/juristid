@@ -163,6 +163,11 @@ class OpinionFact:
     #: `matter` then carries that person as its owner, so every count by owner
     #: agrees; the Teema itself is unchanged.
     credited_to: str = ""
+    #: A registered opinion withdrawn since (`SubmissionStatus.WITHDRAWN`). It
+    #: still went out on its day and stays in every count of sent opinions
+    #: (docs/adr/0092 §3), but it is no answer by its deadline: it is left out
+    #: of «Õigeaegselt» altogether, numerator and denominator (KO 2026-12-18).
+    withdrawn: bool = False
 
     @property
     def source_label(self) -> str:
@@ -179,8 +184,8 @@ class OpinionFact:
 
     @property
     def on_time(self) -> bool | None:
-        """Sent by its deadline; ``None`` without a deadline."""
-        if self.deadline is None:
+        """Sent by its deadline; ``None`` without a deadline or once withdrawn."""
+        if self.deadline is None or self.withdrawn:
             return None
         return self.sent_on <= self.deadline
 
@@ -558,7 +563,7 @@ def _opinion_facts(user: Any, matters: dict[Any, MatterFacts] | None = None) -> 
     from app.legacy_import.lovable_sync_models import OpinionOutcome, current_opinion_outcomes
     from app.matters.enums import ResponseAnswerKind, ResponseDeadlineOutcome
     from app.matters.models import MatterResponseDeadline
-    from app.submissions.enums import NOT_AN_OPINION_KINDS
+    from app.submissions.enums import NOT_AN_OPINION_KINDS, SubmissionStatus
     from app.submissions.models import Submission
 
     known = matters if matters is not None else matter_facts(user)
@@ -586,7 +591,10 @@ def _opinion_facts(user: Any, matters: dict[Any, MatterFacts] | None = None) -> 
         )
         if row["matter_id"] in known
     ]
-    for row in ended:
+    # A letter several requests name answers the one that ended last (ties by
+    # id): the one-deadline rule's «last ended», and the same pick on every
+    # read (ADR 0160, note of 2026-12-18).
+    for row in sorted(ended, key=lambda row: (row["ended_at"], str(row["id"]))):
         if row["submission_id"]:
             answered_by_submission[row["submission_id"]] = row["deadline"]
     for submission in (
@@ -595,9 +603,9 @@ def _opinion_facts(user: Any, matters: dict[Any, MatterFacts] | None = None) -> 
         .filter(matter_id__in=scope)
         # An official «no comments» answer is a send, not an opinion: it is
         # counted on its own (docs/adr/0174 §4). A withdrawn opinion still went
-        # out on its day (docs/adr/0092 §3) and stays counted.
+        # out on its day (docs/adr/0092 §3) and stays counted, but not as on time.
         .exclude(kind__in=NOT_AN_OPINION_KINDS)
-        .values("id", "matter_id", "sent_at", "sent_by_id", "channel")
+        .values("id", "matter_id", "sent_at", "sent_by_id", "channel", "status")
     ):
         if submission["matter_id"] not in known:
             continue
@@ -610,6 +618,7 @@ def _opinion_facts(user: Any, matters: dict[Any, MatterFacts] | None = None) -> 
                 actor_id=submission["sent_by_id"],
                 record_id=f"submission:{submission['id']}",
                 channel=submission["channel"] or "",
+                withdrawn=submission["status"] == SubmissionStatus.WITHDRAWN,
             )
         )
 

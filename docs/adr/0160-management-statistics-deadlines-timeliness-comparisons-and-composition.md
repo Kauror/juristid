@@ -291,3 +291,17 @@ them. As on Ülevaade, a withdrawn opinion and a Chamber initiative's own
 deadline are counted. The list behind each number opens exactly the opinions
 counted.
 
+---
+
+## Note, 2026-12-18 (later) — withdrawn opinions, and one letter named by two requests
+
+KO, following the note above. **A withdrawn opinion is no answer by its
+deadline**: `OpinionFact.withdrawn` makes `on_time` `None`, so it is in neither
+the numerator nor the denominator of «Õigeaegselt» (Ülevaade, its group tables
+and trends), «Arvamused tähtajaks» (Tegevus and its lists), «Küsi» and the MCP
+`get_opinion_statistics` (`OPINIONS_ON_TIME` version 4). It still went out on
+its day, so every count of *sent* opinions keeps it (docs/adr/0092 §3, ADR 0214
+§6). **A letter several requests name answers the one that ended last** (ties by
+id) — the one-deadline rule's «last ended» — instead of whichever history row the
+database returned last.
+
