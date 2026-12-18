@@ -20450,3 +20450,58 @@ details[open] > .searchgroup__summary .searchgroup__head::before {
 /* Ülevaade's «Sisse tulnud» series in the views the switch adds (KO 18.12.2026):
    the same grey as its columns and legend (`.statseries--muted`). */
 .statview__s--muted { --statview-colour: color-mix(in srgb, var(--text-secondary) 55%, transparent); }
+
+/* ---- the Statistika filter bar, one for every tab (KO 18.12.2026) ---------------------------- */
+
+.statbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2) var(--spacing-3);
+  margin: var(--spacing-4) 0 var(--spacing-3);
+}
+
+.statbar__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+/* The period's menus open under their chip, from its left edge: the group sits
+   at the start of the row. The person's opens end-aligned, at the far end. */
+.statbar__group .rangepicker__menu {
+  left: 0;
+  right: auto;
+}
+
+.statbar__spacer {
+  flex: 1;
+}
+
+.statbar__menu {
+  max-height: 18rem;
+  overflow-y: auto;
+}
+
+.statbar__days {
+  gap: var(--spacing-1);
+  padding: var(--spacing-3);
+  min-width: 13rem;
+}
+
+.statbar__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+}
+
+.statchip__caret {
+  margin-left: var(--spacing-1);
+  font-size: 0.75em;
+}
+
+.statchip:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset-width);
+}

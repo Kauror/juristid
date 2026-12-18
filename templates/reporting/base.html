@@ -33,67 +33,15 @@ item rather than another tab on the dashboard (Stage-2E brief 6).
   {% if in_haldus %}{% include "reporting/_tabs.html" %}{% endif %}
 
   <div class="filters">
-    <nav class="segmented" aria-label="Periood">
-      {% for option in period_options %}
-        <a class="segmented__option {% if option.active %}is-active{% endif %}"
-           {% if option.active %}aria-current="true"{% endif %}
-           href="?{{ option.query }}">{{ option.label }}</a>
-      {% endfor %}
-    </nav>
-
     {% comment %}
-      «Vali periood» (KO 18.12.2026): any two days, as on Ülevaade. The days
-      travel as one `periood` value, so every link, chip and download on the
-      page keeps them; the form carries every other filter as it stands.
+      One filter bar on every Statistika tab, Ülevaade included (KO 18.12.2026,
+      app/reporting/period_bar.py): the shared quick periods, «Vali aasta»,
+      «Vali periood» and the person. The page's own actions («Laadi CSV») sit
+      at the right end of the same row as bold text links (owner, 2026-12-16).
     {% endcomment %}
-    <details class="rangepicker">
-      <summary class="statchip{% if chosen_span %} is-active{% endif %}">{% if chosen_span %}{{ reporting.period.label }}{% else %}Vali periood{% endif %} ▾</summary>
-      <form class="rangepicker__menu statdash__custom" method="get">
-        <input type="hidden" name="periood" value="vali">
-        {% for name, value in period_carried %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
-        <label class="field__label" for="stat-alates">Alates</label>
-        <input class="field__input" id="stat-alates" type="date" name="alates" required
-               value="{% if chosen_span %}{{ reporting.period.start_date|date:'Y-m-d' }}{% endif %}">
-        <label class="field__label" for="stat-kuni">Kuni</label>
-        <input class="field__input" id="stat-kuni" type="date" name="kuni" required
-               value="{% if chosen_span %}{{ reporting.period.end_date|date:'Y-m-d' }}{% endif %}">
-        <button type="submit" class="button button--primary button--tiny">Rakenda</button>
-      </form>
-    </details>
-
-    {% comment %}
-      Every year, listed. The quick choices above answer "how are we doing now";
-      this answers "what happened in 2014", which a twenty-year register is
-      mostly for. Newest first, because that is the order people look.
-
-      Not a <select>: the whole list is a dozen or so items, and a reader
-      scanning for a year finds it faster than they can open a dropdown
-      (Stage-2E.1 brief 9).
-    {% endcomment %}
-    {% comment %}
-      The page's own actions («Laadi CSV», a list link) sit at the right end of
-      the year row as bold text links, not in a strip of their own above the
-      tabs' content (owner, 2026-12-16). Seis has none here: its CSV is at the
-      foot of its right-hand column.
-    {% endcomment %}
-    <div class="statspage__yearrow">
-    {% if available_years %}
-      <nav class="yearpicker" aria-label="Aasta">
-        <span class="yearpicker__label" id="aasta-label">Aasta</span>
-        <ul class="yearpicker__list" aria-labelledby="aasta-label">
-          {% for year in available_years %}
-            <li>
-              <a class="yearpicker__year {% if year.active %}is-active{% endif %}"
-                 {% if year.active %}aria-current="true"{% endif %}
-                 href="?{{ year.query }}">{{ year.label }}</a>
-            </li>
-          {% endfor %}
-        </ul>
-      </nav>
-    {% endif %}
-      <div class="statspage__actions">
-        {% block page_actions %}{% endblock %}
-      </div>
+    <div class="statbar">
+      {% include "reporting/_period_bar.html" with bar=period_bar %}
+      <div class="statbar__actions">{% block page_actions %}{% endblock %}</div>
     </div>
 
     <div class="filterbar">
@@ -112,6 +60,7 @@ item rather than another tab on the dashboard (Stage-2E brief 6).
         <div class="filterpanel__body">
         <form class="formgrid" method="get">
           <input type="hidden" name="periood" value="{{ reporting.period.key }}">
+          {% if reporting.owner_id %}<input type="hidden" name="vastutaja" value="{{ reporting.owner_id }}">{% endif %}
 
           <label class="field">
             <span class="field__label">Kirje liik</span>
@@ -131,19 +80,6 @@ item rather than another tab on the dashboard (Stage-2E brief 6).
               {% for value, label in origins %}
                 <option value="{{ value }}"
                         {% if reporting.origin == value %}selected{% endif %}>{{ label }}</option>
-              {% endfor %}
-            </select>
-          </label>
-
-          <label class="field">
-            <span class="field__label">Vastutaja</span>
-            <select class="field__input" name="vastutaja">
-              <option value="">Kõik</option>
-              {% for owner in owners %}
-                <option value="{{ owner.pk }}"
-                        {% if reporting.owner_id == owner.pk %}selected{% endif %}>
-                  {{ owner|name_among:owners }}
-                </option>
               {% endfor %}
             </select>
           </label>

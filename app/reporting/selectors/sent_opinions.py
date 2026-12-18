@@ -93,6 +93,10 @@ def _linkable(context: ReportingContext) -> bool:
     return not replace(context, owner_id=None).has_matter_narrowing
 
 
+#: The quick periods Ülevaade and the other tabs both read by the same key.
+_SHARED_QUICK = ("kaesolev", "12kuud", "viimased5", "koik")
+
+
 def period_params(
     context: ReportingContext,
     *,
@@ -116,6 +120,9 @@ def period_params(
         if start < first or start > end:
             return None
         return {"periood": "vali", "alates": start.isoformat(), "kuni": end.isoformat()}
+    if year is None and context.period.key in _SHARED_QUICK:
+        # The quick choices read the same on both sides (ADR 0261).
+        return {"periood": context.period.key}
     if year is None and context.period.is_all:
         return {"periood": "vali", "alates": first.isoformat(), "kuni": today.isoformat()}
     if year is None and context.period.is_day_range:
