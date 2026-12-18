@@ -1428,10 +1428,12 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
     ),
     MetricDefinition(
         key=OPINIONS_ON_TIME,
+        # 4: a withdrawn opinion is in neither part; a letter several requests
+        # name answers the one that ended last (KO 2026-12-18).
         # 3: Ülevaade's «Õigeaegselt» — every sent opinion with a deadline, from
         # the same facts (KO 2026-12-18, QA w2-07). 2: a request recorded on the
         # sending day of a date-only send was not judged (D10, 2026-10-14).
-        version=3,
+        version=4,
         label_et="Arvamused tähtajaks",
         description_et=(
             "Kui suur osa saadetud arvamustest, millel on arvamuse tähtaeg, "
@@ -1445,16 +1447,19 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
         time_basis=TimeBasis.SUBMISSION_SENT_AT,
         unit=Unit.PERCENT,
         required_fields=("sent_at", "deadline"),
-        exclusions_et="Arvamused, millel ei ole arvamuse tähtaega.",
+        exclusions_et=("Arvamused, millel ei ole arvamuse tähtaega, ja tagasi võetud arvamused."),
         numerator_et=(
             "Arvamused, mille saatmise kuupäev (Europe/Tallinn) on hiljemalt arvamuse tähtaeg."
         ),
-        denominator_et="Saadetud arvamused, millel on arvamuse tähtaeg.",
+        denominator_et=(
+            "Saadetud arvamused, millel on arvamuse tähtaeg, välja arvatud tagasi võetud."
+        ),
         coverage_description_et="Arvamused, millel on arvamuse tähtaeg",
         minimum_coverage=0.0,
         notes_et=(
-            "Arvamuse tähtaeg on tähtaeg, millele arvamus vastas; kui seda ei ole "
-            "nimetatud, imporditud registri arvamuse küsimise tähtaeg."
+            "Arvamuse tähtaeg on tähtaeg, millele arvamus vastas (mitme puhul viimati "
+            "lõppenu); kui seda ei ole nimetatud, imporditud registri arvamuse "
+            "küsimise tähtaeg."
         ),
         drillthrough_et=(
             "Statistika loend: iga rühm avab oma arvamused koos saatmise kuupäeva ja tähtajaga"

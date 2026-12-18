@@ -414,7 +414,8 @@ def answer_rows(context: ReportingContext) -> list[AnswerRow]:
 
 
 def _answer_rows(context: ReportingContext) -> list[AnswerRow]:
-    dated = [fact for fact in _sent_facts(context) if fact.deadline is not None]
+    # Ülevaade's population: a deadline, and not withdrawn (`OpinionFact.on_time`).
+    dated = [fact for fact in _sent_facts(context) if fact.on_time is not None]
     titles = {
         str(pk): title
         for pk, title in Submission.objects.filter(

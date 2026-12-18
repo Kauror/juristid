@@ -34,6 +34,7 @@ from app.matters.enums import MatterDataClass
 from app.matters.models import MatterResponseDeadline
 from app.mcp_server.readers import opinion_statistics
 from app.reporting import metric_catalogue as keys
+from app.reporting import opinions
 from app.reporting.opinion_views import figures_for
 from app.reporting.selectors import management
 from app.reporting.services import compute
@@ -122,8 +123,10 @@ def world(db, specialist):
 def test_tegevus_and_ulevaade_give_one_on_time_figure(world, who, request):
     viewer = request.getfixturevalue(who)
     summary = figures_for(viewer, {"periood": "aasta", "aasta": str(YEAR)}).summary
-    # Registered on time, imported, withdrawn, Piiratud; late: registered, written answer.
-    assert (summary.on_time, summary.with_deadline) == (4, 6)
+    # Registered on time, imported, Piiratud; late: registered, written answer.
+    # The withdrawn one is in neither (KO 2026-12-18), but still a sent opinion.
+    assert (summary.on_time, summary.with_deadline) == (3, 5)
+    assert summary.sent == 7
 
     context = ctx(viewer, str(YEAR), today=TODAY)
     result = compute(keys.OPINIONS_ON_TIME, context)
@@ -148,9 +151,50 @@ def test_tegevus_and_ulevaade_give_one_on_time_figure(world, who, request):
     assert len(late.rows) == summary.with_deadline - summary.on_time
     assert len(every.rows) == summary.with_deadline
     assert "Näidisteema test" not in {row.title for row in every.rows}
+    assert "Näidisteema tagasi võetud" not in {row.title for row in every.rows}
 
 
 def test_an_outsider_counts_nothing_on_either_tab(world, administrator):
     summary = figures_for(administrator, {"periood": "aasta", "aasta": str(YEAR)}).summary
     result = compute(keys.OPINIONS_ON_TIME, ctx(administrator, str(YEAR), today=TODAY))
     assert summary.with_deadline == result.coverage_count == 0
+
+
+def test_a_withdrawn_opinion_is_no_answer_on_time_but_stays_sent(world, department_head):
+    """KO 2026-12-18: out of «Õigeaegselt» on both tabs, still in the sent count."""
+    facts = {f.matter.title: f for f in opinions.opinion_facts(department_head)}
+    withdrawn = facts["Näidisteema tagasi võetud"]
+    assert withdrawn.withdrawn and withdrawn.deadline == date(YEAR, 8, 5)
+    assert withdrawn.on_time is None
+    sent = figures_for(department_head, {"periood": "aasta", "aasta": str(YEAR)}).summary.sent
+    assert sent == 7
+
+
+def test_a_letter_named_by_two_requests_answers_the_last_ended_one(db, department_head):
+    """The pick is the one-deadline rule's «last ended», not the order rows come back in."""
+    matter = _matter("kaks küsimist", reporting_year=YEAR)
+    letter = _sent(matter, "Kahele vastav arvamus", at(date(YEAR, 3, 10)))
+    # Written first, ended last: an unordered read returns it first.
+    _ended(
+        matter,
+        date(YEAR, 3, 9),
+        outcome=ANSWERED,
+        ended=at(date(YEAR, 3, 12)),
+        requested=at(date(YEAR, 3, 1)),
+        submission=letter,
+    )
+    _ended(
+        matter,
+        date(YEAR, 3, 20),
+        outcome=ANSWERED,
+        ended=at(date(YEAR, 3, 11)),
+        requested=at(date(YEAR, 2, 20)),
+        submission=letter,
+    )
+    (fact,) = [
+        f for f in opinions.opinion_facts(department_head) if f.matter.matter_id == matter.pk
+    ]
+    assert fact.deadline == date(YEAR, 3, 9)
+    assert fact.on_time is False
+    rows = management.answer_rows(ctx(department_head, str(YEAR), today=TODAY))
+    assert [(row.deadline, row.group) for row in rows] == [(date(YEAR, 3, 9), management.LATE)]

@@ -11,6 +11,7 @@
 # QA w2-03 (17.12.2026, koodi-QA, A-03 jätk): Statistika ümardab poole üles ka ülejäänud kohtades.
 # QA w2-07 (17.12.2026, koodi-QA): «Aeg arvamuse koostamiseks» sama tähtajaga kui Ülevaade (ADR 0160 märkus).
 # QA w2-07 (18.12.2026, KO «the õigeaegselt or on time, that should be the same»): «Arvamused tähtajaks» = Ülevaate «Õigeaegselt» (ADR 0160 märkus).
+# QA w2-07 jätk (18.12.2026, KO): tagasi võetud arvamus ei ole «Õigeaegselt» arvus; kahe küsimise kiri vastab viimati lõppenule.
 # Koodi QA 12.2026 (KO, w3-01): «Küsi» arvamuste loetelus adressaadiks ainult adressaadid.
 # Koodi QA 12.2026 (KO, W1-01 + W1-02): «Saada vastutajale» lahkunud vastutajale ei lähe; ootel «Vaata üle» liigub üleandmisel uuele vastutajale.
 # Koodi QA 12.2026 (KO, w3-02 + w3-03): AI kokkuvõte teema muudatuste ajaloos; <letter> andmesilt.
@@ -39,6 +40,7 @@ changes = [
   "Statistika: ka «Aeg arvamuse koostamiseks» mediaan, sektori ja tabeli osakaalud ning protsentuaalne muutus ümardatakse nüüd poole üles (näiteks 10,5 päeva on 11 ja 12,5% on 13%), nagu teistes Statistika arvudes.",
   "Statistika → Tegevus: «Aeg arvamuse koostamiseks» arvestab nüüd sama arvamuse tähtaega kui Ülevaade (kehtiv või viimati lõppenud tähtaeg, mitte esimene), nii et sama teema saab mõlemal vahekaardil sama arvu päevi.",
   "Statistika → Tegevus: «Arvamused tähtajaks» loeb nüüd samu arvamusi ja samamoodi kui Ülevaate «Õigeaegselt» (iga saadetud arvamus, millel on tähtaeg), nii et sama perioodi kohta on mõlemal vahekaardil sama arv ja protsent. Rühmad «ei saa kontrollida» on kadunud.",
+  "Statistika: «Õigeaegselt» (Ülevaade, Küsi) ja «Arvamused tähtajaks» (Tegevus) ei arvesta enam tagasi võetud arvamusi. Saadetud arvamuste arvus on need endiselt sees.",
   "Statistika → Küsi: arvamuste loetelus on adressaadina ainult asutus, kellele arvamus saadeti; teadmiseks saatmise saajaid adressaadina ei näidata.",
   "«Saada vastutajale»: teemat, mille vastutaja ei ole enam aktiivne, loetakse vastutajata teemaks ja teavitust talle ei saadeta. Kui teema antakse üle, liigub lugemata «Vaata üle» teavitus uuele vastutajale.",
   "Kui AI abiline «Mida koda ütles» täidab arvamuse kokkuvõtte, on see teema «Kõik muudatused» lehel kirjena «Arvamuse andmeid parandatud».",
