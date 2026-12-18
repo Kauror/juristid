@@ -145,6 +145,7 @@ def test_it_runs_with_the_nightly_helpers_and_is_off_until_switched_on():
     assert result.state == runner.OFF
 
 
+@pytest.mark.historical_migration
 def test_the_addressees_migration_reverses_and_reapplies_over_a_fill_and_switched_on_helpers():
     """`ai_helpers/0007` over rows: reversed, it takes only its own switch (with its log)
     and its table; applied again, that switch comes back off and the others are untouched."""

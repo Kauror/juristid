@@ -193,6 +193,7 @@ def test_the_page_switches_requests_and_shows_the_advice(client, _gate):
     assert "Uuenda kohe" in page and "turvaparandus" in page and "Lülita välja" in page
 
 
+@pytest.mark.historical_migration
 @pytest.mark.django_db
 def test_the_assessment_migration_reverses_and_reapplies_over_readings_and_an_assessment():
     """`software_updates/0002` over rows: readings stay; reversed, the switch and the

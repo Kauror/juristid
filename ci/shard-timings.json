@@ -1134,7 +1134,7 @@
       "tests": 5
     },
     "tests/test_audit_provenance.py": {
-      "seconds": 47.982,
+      "seconds": 2.525,
       "tests": 12
     },
     "tests/test_authentication_attempts.py": {
@@ -1406,7 +1406,7 @@
       "tests": 1
     },
     "tests/test_credential_link_epoch.py": {
-      "seconds": 1.335,
+      "seconds": 0.05,
       "tests": 14
     },
     "tests/test_credential_link_mail_outside_lock.py": {
@@ -1746,7 +1746,7 @@
       "tests": 31
     },
     "tests/test_entry_url_migration_reversal.py": {
-      "seconds": 82.22,
+      "seconds": 0.05,
       "tests": 3
     },
     "tests/test_era_contracts.py": {
@@ -2122,7 +2122,7 @@
       "tests": 8
     },
     "tests/test_kaasamine_deadline_is_optional.py": {
-      "seconds": 55.344,
+      "seconds": 2.781,
       "tests": 25
     },
     "tests/test_kaasamine_later_replies.py": {
@@ -2282,7 +2282,7 @@
       "tests": 16
     },
     "tests/test_lovable_night_derivation_migration.py": {
-      "seconds": 1.668,
+      "seconds": 0.05,
       "tests": 6
     },
     "tests/test_lovable_night_derivations.py": {
@@ -2802,7 +2802,7 @@
       "tests": 25
     },
     "tests/test_mcp_write_format_migration.py": {
-      "seconds": 7.36,
+      "seconds": 0.05,
       "tests": 3
     },
     "tests/test_mcp_write_gateway.py": {
@@ -2930,7 +2930,7 @@
       "tests": 37
     },
     "tests/test_multiple_senders_migration.py": {
-      "seconds": 198.777,
+      "seconds": 0.05,
       "tests": 6
     },
     "tests/test_muu_and_kohtumine_are_never_dated_ahead.py": {
@@ -3258,7 +3258,7 @@
       "tests": 12
     },
     "tests/test_organisation_identity.py": {
-      "seconds": 21.948,
+      "seconds": 0.338,
       "tests": 70
     },
     "tests/test_organisation_identity_concurrency.py": {
@@ -3634,7 +3634,7 @@
       "tests": 10
     },
     "tests/test_r104_candidate_attempts_migration.py": {
-      "seconds": 1.662,
+      "seconds": 0.05,
       "tests": 3
     },
     "tests/test_r104_closure_open_request.py": {
@@ -3754,7 +3754,7 @@
       "tests": 20
     },
     "tests/test_reference_data_foundation.py": {
-      "seconds": 75.029,
+      "seconds": 3.301,
       "tests": 68
     },
     "tests/test_reference_data_isolation.py": {
@@ -3910,7 +3910,7 @@
       "tests": 9
     },
     "tests/test_rel01_hardening.py": {
-      "seconds": 37.757,
+      "seconds": 2.425,
       "tests": 7
     },
     "tests/test_rel01_retirement_membership.py": {

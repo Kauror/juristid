@@ -110,6 +110,7 @@ def test_0049_is_still_the_step_that_adds_both_columns():
     ]
 
 
+@pytest.mark.historical_migration
 def test_reversing_0049_keeps_every_entry_and_drops_every_link(linked, restore_schema):
     _matter, entry = linked
     entries_before = _rows("matters_entry", "id", "kind", "body")
@@ -129,6 +130,7 @@ def test_reversing_0049_keeps_every_entry_and_drops_every_link(linked, restore_s
     assert _rows("matters_entryrevision", "id", "entry_id", "body") == revisions_before
 
 
+@pytest.mark.historical_migration
 def test_migrating_forward_again_does_not_bring_the_links_back(linked, restore_schema):
     entries_before = _rows("matters_entry", "id", "kind", "body")
 

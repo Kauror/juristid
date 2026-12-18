@@ -28,6 +28,14 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
+    inputs:
+      # The weekly full run's switch (weekly-full.yml passes it; nothing else
+      # does). It adds the `historical_migration` tests to the PostgreSQL
+      # shards; every other run skips them (W5-05, docs/ci-architecture.md).
+      historical_migrations:
+        description: Also run the historical migration round trips (the weekly run)
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -765,6 +773,12 @@ jobs:
           # same data, line for line, at a fraction of the default tracer's
           # cost (docs/ci-architecture.md).
           COVERAGE_CORE: sysmon
+          # "1" only in the weekly full run: the tests that walk the schema
+          # back and forth over migrations production applied long ago
+          # (`historical_migration`, ~750 s a run) run once a week, not on
+          # every change (W5-05; KO 18.12.2026). Skipped otherwise, under the
+          # one reason ci_skip_policy.py accepts for them.
+          JURISTID_HISTORICAL_MIGRATIONS: ${{ inputs.historical_migrations && '1' || '0' }}
         run: >-
           uv run python scripts/ci/run_slices.py run --suite tests
           --runner ${{ matrix.runner }} --runners 7 --

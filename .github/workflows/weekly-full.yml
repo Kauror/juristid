@@ -8,6 +8,11 @@ name: Weekly full run
 # the calendar (a date-bomb red on the 21st–31st of every month, quality audit
 # package A) or on a runner image move break silently on a quiet week and are
 # found by the next unrelated pull request. A red weekly run names them first.
+#
+# It is also the only run that takes the `historical_migration` tests: the
+# round trips over migrations production applied long ago, about a tenth of
+# the suite's time, which KO moved off every change on 18.12.2026 (W5-05;
+# docs/ci-architecture.md, «Weekly-only tests»).
 # Coordinator QA 2026-11-20 (owner: a separate, low-risk change).
 #
 # Monday 03:00 UTC: before the working day in Tallinn, clear of the host's
@@ -32,4 +37,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
-        run: gh workflow run ci.yml --repo "$REPOSITORY" --ref main
+        run: gh workflow run ci.yml --repo "$REPOSITORY" --ref main -f historical_migrations=true

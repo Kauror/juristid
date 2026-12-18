@@ -65,6 +65,8 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     pull request is therefore picked up by whichever shard the partition lands
     it in, with nothing to remember (docs/ci-architecture.md).
     """
+    _skip_historical_migrations(items)
+
     shard_count = config.getoption("--shard-count")
     shard_index = config.getoption("--shard-index")
 
@@ -111,6 +113,25 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     if dropped:
         config.hook.pytest_deselected(items=dropped)
     items[:] = kept
+
+
+def _skip_historical_migrations(items: list[pytest.Item]) -> None:
+    """Skip the `historical_migration` tests unless this run asked for them.
+
+    They walk the schema back and forth over migrations production applied long
+    ago, about a tenth of the suite's time, so they run once a week rather than
+    on every change (W5-05; KO 18.12.2026). The weekly full run sets
+    `JURISTID_HISTORICAL_MIGRATIONS=1`; every other run skips them with the one
+    reason `ci_skip_policy.EXPECTED_SKIPS` accepts. Skipped rather than
+    deselected, so each file stays in the partition and the run's report says
+    what it left for the weekly run.
+    """
+    if ci_skip_policy.historical_migrations_enabled():
+        return
+    skip = pytest.mark.skip(reason=ci_skip_policy.HISTORICAL_MIGRATION_SKIP_REASON)
+    for item in items:
+        if item.get_closest_marker("historical_migration") is not None:
+            item.add_marker(skip)
 
 
 #: Every skip this session reported, as (node id, reason).

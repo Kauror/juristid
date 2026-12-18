@@ -96,6 +96,7 @@ def _migrate_to(target: tuple[str, str]) -> None:
     executor.migrate([target])
 
 
+@pytest.mark.historical_migration
 @pytest.mark.django_db
 def test_the_settings_migration_reverses_and_reapplies_over_a_changed_row():
     """`stats_chat/0002` over a row: reversed it leaves the row; applied again it adds none

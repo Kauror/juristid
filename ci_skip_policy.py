@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import fnmatch
 import os
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 
@@ -34,6 +35,23 @@ class ExpectedSkip:
     reason_starts_with: str
     #: Why this skip is legitimate — kept beside it so a reviewer can judge it.
     why: str
+
+
+#: The switch that runs the `historical_migration` tests: set to "1" by the
+#: weekly full run only (`.github/workflows/weekly-full.yml` → `ci.yml`), and
+#: by hand when somebody wants them locally. Off everywhere else.
+HISTORICAL_MIGRATIONS_SWITCH = "JURISTID_HISTORICAL_MIGRATIONS"
+
+#: The reason a `historical_migration` test states when the switch is off.
+HISTORICAL_MIGRATION_SKIP_REASON = (
+    "historical migration round trip: runs in the weekly full run "
+    f"(set {HISTORICAL_MIGRATIONS_SWITCH}=1 to run it here)"
+)
+
+
+def historical_migrations_enabled(environ: Mapping[str, str] | None = None) -> bool:
+    """Whether this run takes the `historical_migration` tests (W5-05, KO 18.12.2026)."""
+    return (os.environ if environ is None else environ).get(HISTORICAL_MIGRATIONS_SWITCH) == "1"
 
 
 EXPECTED_SKIPS: tuple[ExpectedSkip, ...] = (
@@ -98,6 +116,18 @@ EXPECTED_SKIPS: tuple[ExpectedSkip, ...] = (
         node="tests/test_test_isolation.py::*",
         reason_starts_with="symlink creation needs a privilege on Windows",
         why="A platform skip. CI runs on Linux, where it never fires.",
+    ),
+    ExpectedSkip(
+        node="tests/*",
+        reason_starts_with=HISTORICAL_MIGRATION_SKIP_REASON,
+        why=(
+            "A weekly test, not a gap (W5-05; KO 18.12.2026: «the slow tests should run "
+            "weekly»). Each one walks the schema back and forth over a migration production "
+            "applied long ago — about 750 s of suite time a run. They run every Monday in "
+            "the weekly full run, which sets the switch; only tests carrying the "
+            "`historical_migration` marker can state this reason, and "
+            "tests/test_historical_migration_tests.py holds which tests carry it."
+        ),
     ),
 )
 
