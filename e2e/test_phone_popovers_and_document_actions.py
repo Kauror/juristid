@@ -95,10 +95,13 @@ def test_every_period_is_visible_on_a_phone(page, base_url):
         page.wait_for_load_state("networkidle")
         readings = page.evaluate(
             """() => {
-              const nav = document.querySelector('nav.segmented[aria-label="Periood"]');
+              // The shared filter bar (KO 18.12.2026): the quick periods are its links,
+              // «Vali aasta» and «Vali periood» its two menus.
+              const nav = document.querySelector('nav.statbar__group[aria-label="Periood"]');
               const n = nav.getBoundingClientRect();
               return {overflow: document.scrollingElement.scrollWidth - window.innerWidth,
-                      options: [...nav.querySelectorAll('a')].map(a => {
+                      options: [...nav.querySelectorAll(
+                          ':scope > a, :scope > details > summary')].map(a => {
                         const r = a.getBoundingClientRect();
                         return {label: a.textContent.trim(), left: r.left, right: r.right,
                                 navLeft: n.left, navRight: n.right, width: window.innerWidth};

@@ -163,11 +163,18 @@ def test_a_lawyer_on_haldus_does_not_see_the_stage(client, settings):
         (stats.custom_period(dt.date(2022, 1, 1), TODAY), "2022-2026"),
         (stats.custom_period(dt.date(2023, 1, 1), dt.date(2024, 12, 31)), "2023-2024"),
         (stats.custom_period(dt.date(2024, 1, 1), dt.date(2024, 12, 31)), "2024"),
-        # No whole-year equal: the tab opens on its own default.
+        # Since ADR 0261 the year tabs read days: the last 12 months and any two days
+        # travel as they are. The last 3 months still have no equal there.
         (stats.rolling_period("3", TODAY), ""),
-        (stats.rolling_period("12", TODAY), ""),
-        (stats.custom_period(dt.date(2024, 3, 1), dt.date(2024, 12, 31)), ""),
-        (stats.custom_period(dt.date(2024, 1, 1), dt.date(2024, 6, 30)), ""),
+        (stats.rolling_period("12", TODAY), "12kuud"),
+        (
+            stats.custom_period(dt.date(2024, 3, 1), dt.date(2024, 12, 31)),
+            "2024-03-01..2024-12-31",
+        ),
+        (
+            stats.custom_period(dt.date(2024, 1, 1), dt.date(2024, 6, 30)),
+            "2024-01-01..2024-06-30",
+        ),
     ],
 )
 def test_ulevaades_period_in_the_year_tabs_words(period, expected):
@@ -232,7 +239,11 @@ def test_a_period_chosen_on_seis_is_the_same_span_on_ulevaade(client, specialist
         client.get(reverse("reporting:overview"), {"periood": "2023-2024"}).content.decode()
     )
 
-    assert current["Ülevaade"] == "/statistika/?periood=aasta&aasta=2026"
+    # The shared quick period travels by its own name, which Ülevaade reads (ADR 0261).
+    assert current["Ülevaade"] == "/statistika/?periood=kaesolev"
+    assert client.get(current["Ülevaade"]).context["period"] == stats.quick_period(
+        stats.CURRENT_YEAR, TODAY
+    )
     assert previous["Ülevaade"] == "/statistika/?periood=aasta&aasta=2025"
     assert years["Ülevaade"] == "/statistika/?periood=vali&alates=2023-01-01&kuni=2024-12-31"
     # The year tabs keep the whole filter state, as before.
@@ -327,9 +338,8 @@ def test_a_count_over_a_span_the_list_cannot_show_links_nowhere(specialist, froz
     assert sent_opinions.rows_url(_context(specialist, "2023-2024")) == (
         "/statistika/arvamused-valja/?periood=vali&alates=2023-01-01&kuni=2024-12-31"
     )
-    assert sent_opinions.rows_url(context) == (
-        "/statistika/arvamused-valja/?periood=vali&alates=2011-01-01&kuni=2026-11-16"
-    )
+    # «Kõik aastad» travels by its own name, which the list reads (ADR 0261).
+    assert sent_opinions.rows_url(context) == "/statistika/arvamused-valja/?periood=koik"
 
 
 @pytest.mark.django_db
