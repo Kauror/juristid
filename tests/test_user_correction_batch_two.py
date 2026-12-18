@@ -75,6 +75,21 @@ from tests.marge import file_marge
 
 pytestmark = pytest.mark.django_db
 
+
+@pytest.fixture
+def rows_per_act(monkeypatch):
+    """The rows as one act each, before a day's file rows are merged.
+
+    These tests pin the grouping *underneath* `_one_row_per_day_of_files`: which
+    files one act filed (one e-mail, one upload press) — what the day's row then
+    counts and lists. That day's row is `tests/test_same_day_file_rows.py`'s
+    (owner 2026-12-18).
+    """
+    from app.matters import timeline
+
+    monkeypatch.setattr(timeline, "_one_row_per_day_of_files", lambda items: items)
+
+
 HX = {"headers": {"HX-Request": "true"}}
 REPO = Path(__file__).resolve().parent.parent
 PDF = b"%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n"
@@ -633,7 +648,7 @@ def test_saabunud_files_are_one_row(signed_in, specialist):
     assert [row.summary_sentence for row in rows] == ["lisas 3 dokumenti"]
 
 
-def test_a_later_upload_is_a_row_of_its_own(signed_in, specialist):
+def test_a_later_upload_is_a_row_of_its_own(signed_in, specialist, rows_per_act):
     signed_in.post(CREATE, {"title": "Kaks korda", "files": _files(3)})
     matter = Matter.objects.get(title="Kaks korda")
 
@@ -651,7 +666,7 @@ def test_a_later_upload_is_a_row_of_its_own(signed_in, specialist):
     assert sorted(row.summary_sentence for row in rows) == ["lisas 3 dokumenti", "lisas dokumendi"]
 
 
-def test_two_uploads_in_the_same_instant_stay_two_rows(specialist, monkeypatch):
+def test_two_uploads_in_the_same_instant_stay_two_rows(specialist, monkeypatch, rows_per_act):
     """Grouping is by the operation, never by the clock: two uploads stamped with
     the very same instant are still two rows."""
     matter = factories.MatterFactory(owner=specialist)
