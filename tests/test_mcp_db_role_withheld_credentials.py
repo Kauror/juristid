@@ -171,6 +171,7 @@ READABLE_BY_DESIGN = {
     "accounts_user_user_permissions": "Django's m2m beside the user; no secret",
     "accounts_breakglassgrant": "record visibility for the token's person",
     "accounts_disclosurepreference": "presentation state (folded blocks); no secret",
+    "accounts_chartviewpreference": "presentation state (chart views); no secret",
     "accounts_personalpreference": "display preferences; no secret",
     "mcp_access_mcptoken": "token verification: digests only (REQUIRED_READABLE)",
     "mcp_access_mcpaccessgrant": "token verification (REQUIRED_READABLE)",

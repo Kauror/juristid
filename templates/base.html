@@ -62,6 +62,8 @@
         for anybody else, so their blocks are plain `<details>` with defaults.
       {% endcomment %}
       <meta name="disclosure-endpoint" content="{% url 'accounts:save_disclosure' %}">
+      {# Remembered Statistika views (docs/adr/0262), for static/js/stat-views.js. #}
+      <meta name="statview-endpoint" content="{% url 'accounts:save_chart_view' %}">
       <script src="{% static 'js/disclosures.js' %}" defer></script>
     {% endif %}
   </head>

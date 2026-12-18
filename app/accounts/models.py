@@ -722,6 +722,40 @@ class DisclosurePreference(BaseModel):
         return f"{self.key}={'avatud' if self.is_open else 'suletud'}"
 
 
+class ChartViewPreference(BaseModel):
+    """Which view one person keeps one Statistika block in (KO 18.12.2026).
+
+    Presentation state and nothing else, like `DisclosurePreference`: «Teemad
+    vastutaja kaupa» opens as a ring on every device once its reader chose the
+    ring, until they choose again. Keyed to the person the request is signed in
+    as; never read by authorization.
+
+    Only an explicit choice is stored. The key is a known block
+    (`app.reporting.view_choices.is_known`) and the view one of
+    `app.reporting.charts.VIEW_LABELS`; the endpoint refuses anything else, so
+    the table is bounded by the blocks the product draws.
+    """
+
+    user = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.CASCADE,
+        related_name="chart_view_preferences",
+        verbose_name="kasutaja",
+    )
+    key = models.CharField(max_length=80, verbose_name="ploki tunnus")
+    view = models.CharField(max_length=20, verbose_name="vaade")
+
+    class Meta:
+        verbose_name = "Statistika ploki vaade"
+        verbose_name_plural = "Statistika plokkide vaated"
+        constraints = [
+            models.UniqueConstraint(fields=["user", "key"], name="accounts_chartviewpref_user_key"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.key}={self.view}"
+
+
 class PersonalPreference(BaseModel):
     """One person's own choices that the server needs: today, where `/` opens.
 

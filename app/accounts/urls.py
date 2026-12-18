@@ -36,6 +36,7 @@ urlpatterns = [
     path("kinnita/", local_views.reauthenticate, name="reauthenticate"),
     # -- remembered blocks, in every mode (docs/adr/0194) -------------------
     path("plokid/", disclosure_views.save_disclosure, name="save_disclosure"),
+    path("vaated/", disclosure_views.save_chart_view, name="save_chart_view"),
     path("plokid/taasta/", disclosure_views.reset_disclosures, name="reset_disclosures"),
     # «Avaleht»: where `/` opens for the signed-in person (docs/adr/0221).
     path("avaleht/", preference_views.save_landing_page, name="save_landing_page"),
