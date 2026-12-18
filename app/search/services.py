@@ -1537,7 +1537,6 @@ def _present(
     term: str,
     user: Any,
     fetched: dict[Any, SearchDocument] | None = None,
-    teema_snippets: bool = False,
 ) -> list[SearchResult]:
     """The page's rows, in rank order, with what they need to render.
 
@@ -1548,8 +1547,8 @@ def _present(
 
     ``fetched``: the rows already read, with `PRESENTATION_RELATIONS`, by an
     authorized statement of the caller's (the grouped page's best hits).
-    ``teema_snippets``: kept for callers; a title excerpt only repeated the
-    heading above it, so a Teema row is excerpted from its own text alone.
+    A Teema row is excerpted from its own text alone: a title excerpt only
+    repeated the heading above it.
     """
     if not ranked:
         return []
@@ -1973,7 +1972,6 @@ def search_grouped_page(
             term=term,
             user=user,
             fetched=rows_of,
-            teema_snippets=True,
         )
     by_matter: dict[Any, list[SearchResult]] = {}
     for result in results:
