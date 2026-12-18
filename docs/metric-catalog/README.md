@@ -265,14 +265,13 @@ rules are new and worth stating here.
 whose denominator has to be read out of a description is a share two readers
 compute differently.
 
-**A deadline is judged as it stood when the letter went.** `OPINIONS_ON_TIME`
-reads the `Arvamuse tähtaeg` history (docs/adr/0135). Where the history cannot
-prove which deadline was in force at sending — it changed or was recorded after
-the send, it predates the history, or the answer was withdrawn — the answer is
-*not verifiable*: counted and listed, never in the percentage, and never judged
-against today's revised date. A Chamber initiative (`Koja algatus`) is not an
-incoming request and is excluded from both deadline metrics, with the excluded
-count on the card.
+**On time is Ülevaade's «Õigeaegselt».** `OPINIONS_ON_TIME` (version 3, KO
+2026-12-18) counts the same sent opinions as Ülevaade (`opinions.opinion_facts`):
+every one with a deadline, on time when sent by the deadline it answered. The
+earlier «deadline in force at sending» test and its *not verifiable* groups are
+retired (docs/adr/0160, note of 2026-12-18). A Chamber initiative (`Koja
+algatus`) is not an incoming request and is excluded from
+`RESPONSE_PREPARATION_TIME`, with the excluded count on the card.
 
 The groups no register filter can express open `/statistika/loend/`, which pages
 the observation list the number was computed from.
