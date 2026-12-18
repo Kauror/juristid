@@ -90,7 +90,7 @@ fetch_pg18() {
     if command -v dpkg-deb >/dev/null; then dpkg-deb -x "$deb" $TOOLS/pg
     else mkdir -p "x-$package" && (cd "x-$package" && ar x "../$deb" && tar -xf data.tar.* -C $TOOLS/pg); fi
   done
-  cd /work
+  cd /work || exit 1
 }
 if fetch_pg18; then
   export PATH="$TOOLS/pg/usr/lib/postgresql/18/bin:$PATH"
@@ -121,7 +121,7 @@ SELECT 'member', r.rolname, m.rolname, a.inherit_option, a.set_option, a.admin_o
 SELECT 'rolesetting', r.rolname, s.setconfig::text FROM pg_db_role_setting s JOIN pg_roles r ON r.oid=s.setrole ORDER BY 2;
 SQL
 }
-counts() { su_psql "${1:-$DB}" -At -c "SELECT 'matters', count(*) FROM matters_matter UNION ALL SELECT 'entries', count(*) FROM matters_entry UNION ALL SELECT 'revisions', count(*) FROM matters_entryrevision UNION ALL SELECT 'changeevents', count(*) FROM audit_changeevent UNION ALL SELECT 'users', count(*) FROM accounts_user UNION ALL SELECT 'documents', count(*) FROM documents_document"; }
+counts() { su_psql "$DB" -At -c "SELECT 'matters', count(*) FROM matters_matter UNION ALL SELECT 'entries', count(*) FROM matters_entry UNION ALL SELECT 'revisions', count(*) FROM matters_entryrevision UNION ALL SELECT 'changeevents', count(*) FROM audit_changeevent UNION ALL SELECT 'users', count(*) FROM accounts_user UNION ALL SELECT 'documents', count(*) FROM documents_document"; }
 
 # =============================================================================
 # A  production as it is today

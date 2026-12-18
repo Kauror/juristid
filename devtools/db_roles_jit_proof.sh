@@ -79,7 +79,7 @@ fetch_pg18() {
     if command -v dpkg-deb >/dev/null; then dpkg-deb -x "$deb" $TOOLS/pg
     else mkdir -p "x-$package" && (cd "x-$package" && ar x "../$deb" && tar -xf data.tar.* -C $TOOLS/pg); fi
   done
-  cd /work
+  cd /work || exit 1
 }
 if fetch_pg18; then
   export PATH="$TOOLS/pg/usr/lib/postgresql/18/bin:$PATH"
