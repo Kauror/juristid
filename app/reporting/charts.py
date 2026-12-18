@@ -137,7 +137,7 @@ def bars(result: MetricResult, *, limit: int | None = None) -> list[Bar]:
         segments = segments[:limit]
 
     largest = max((segment.value for segment in segments), default=0)
-    total = sum(segment.value for segment in segments)
+    total = result.share_base
 
     return [
         Bar(
@@ -193,7 +193,7 @@ def summarise(result: MetricResult, *, top: int = 3) -> str:
     if not result.segments:
         return "Andmeid ei ole."
 
-    total = result.segment_total
+    total = result.share_base
     ordered = sorted(result.segments, key=lambda segment: segment.value, reverse=True)
     leading = ordered[:top]
     parts = [
@@ -385,7 +385,7 @@ def donut(result: MetricResult) -> Donut | None:
     if not 2 <= len(segments) <= SECTOR_MAX_SLICES:
         return None
     total = sum(segment.value for segment in segments)
-    if result.population_count and total > result.population_count:
+    if result.groups_overlap:
         # Overlapping groups (a Teema in two valdkonnad): the slices add up to
         # more than the records, so a ring and its «kokku» would contradict
         # the card. No «Sektor» for such a breakdown.
