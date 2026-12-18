@@ -36,6 +36,17 @@ MCP_RUNBOOKS = sorted((ROOT / "docs" / "mcp").glob("*.md"))
 RUNBOOKS = sorted(DEPLOY.glob("*/*.md")) + MCP_RUNBOOKS
 SHELL_SCRIPTS = sorted(SCRIPTS.glob("*.sh"))
 
+#: Every shell script in the repository, for the rules that hold wherever a
+#: script lives: the nightly backup and the release-archive cleanup are not in
+#: `scripts/deploy`, and the pipefail trap below was found in both.
+ALL_SHELL_SCRIPTS = sorted(
+    path
+    for path in ROOT.rglob("*.sh")
+    if not any(
+        part.startswith(".") or part == "node_modules" for part in path.relative_to(ROOT).parts
+    )
+)
+
 #: Not skipped when absent: bash is present on the Linux runner and in the Git
 #: for Windows toolchain, so a missing one is a broken environment.
 BASH = shutil.which("bash") or "bash"
@@ -512,7 +523,9 @@ def test_the_pipefail_grep_inversion_is_real() -> None:
     assert "STRING_FOUND" in result.stdout
 
 
-@pytest.mark.parametrize("script", SHELL_SCRIPTS, ids=lambda path: path.name)
+@pytest.mark.parametrize(
+    "script", ALL_SHELL_SCRIPTS, ids=lambda path: path.relative_to(ROOT).as_posix()
+)
 def test_no_script_pipes_into_a_quiet_grep(script: Path) -> None:
     """Because the answer would be wrong in the direction nobody checks.
 
@@ -521,9 +534,9 @@ def test_no_script_pipes_into_a_quiet_grep(script: Path) -> None:
     fall into it.
     """
     for line in executable_lines(script.read_text(encoding="utf-8")):
-        assert not re.search(r"\|\s*grep\s+(-\w*q|--quiet)", line), (
-            f"{script.name}: piping into `grep -q` returns failure when the pattern "
-            f"matches\n  {line}"
+        assert not re.search(r"(?<!\|)\|(?!\|)\s*grep\s+(-\w*q|--quiet)", line), (
+            f"{script.relative_to(ROOT).as_posix()}: piping into `grep -q` returns failure "
+            f"when the pattern matches\n  {line}"
         )
 
 

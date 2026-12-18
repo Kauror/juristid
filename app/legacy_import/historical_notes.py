@@ -185,7 +185,7 @@ def normalise(text: Any) -> str:
     `&gt;`. Nothing else changes: case, typos and punctuation are the source's.
     """
     value = html.unescape(str(text or ""))
-    value = value.replace("​", "").replace("﻿", "")
+    value = value.replace("\u200b", "").replace("﻿", "")
     return _SPACES.sub(" ", value).strip()
 
 

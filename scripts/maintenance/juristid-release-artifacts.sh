@@ -136,7 +136,7 @@ derive_protected() {
   PROTECTED="$(printf '%s\n' "$PROTECTED" | grep -E '^[0-9a-f]{12}$' | sort -u || true)"
 }
 
-is_protected() { printf '%s\n' "$PROTECTED" | grep -qx "$1"; }
+is_protected() { grep -qx "$1" <<<"$PROTECTED"; }
 
 archive_files() {
   local d
@@ -161,7 +161,7 @@ list_archives() {
 
 classify() {
   local tag="$1"
-  if printf '%s\n' "$RUNNING" | grep -qx "$tag"; then printf 'KEEP-RUNNING'
+  if grep -qx "$tag" <<<"$RUNNING"; then printf 'KEEP-RUNNING'
   elif is_protected "$tag"; then printf 'KEEP-PROTECTED'
   else printf 'REMOVE'
   fi

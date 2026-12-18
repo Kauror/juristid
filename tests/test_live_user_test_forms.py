@@ -62,7 +62,7 @@ def test_a_note_for_myself_stays_personal(client, specialist):
 
 
 def test_a_title_loses_its_direction_controls(client, specialist):
-    assert clean_title_text("‮idiprugat​ ") == "idiprugat"
+    assert clean_title_text("‮idiprugat\u200b ") == "idiprugat"
     client.force_login(specialist)
 
     client.post(CREATE, {"title": "Pealkiri ‮tagurpidi"})

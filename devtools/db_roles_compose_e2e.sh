@@ -341,7 +341,7 @@ check S1 "generate: no file from the incomplete configuration" test ! -e "$STAGE
 "$ROLESQL" generate "$STAGE/writer.sql" -- $C run --rm --no-deps -T web python manage.py mcp_writer_db_role --print-sql --owner juristid_owner < /dev/null >> "$OUT/S1-generate.log" 2>&1
 sed -n 's/^POSTGRES_PASSWORD=//p' "$CFG/juristid-verify.env" | "$ROLESQL" generate "$STAGE/verify.sql" -- $C run --rm --no-deps -T web \
   python manage.py mcp_db_role --print-sql --role juristid_verify --owner juristid_owner --password-stdin >> "$OUT/S1-generate.log" 2>&1
-check S1 "every generated file ends with the completion marker" bash -c "for f in $STAGE/bootstrap.sql $STAGE/mcp.sql $STAGE/writer.sql $STAGE/verify.sql; do tail -n 1 \$f | grep -qx -- '-- juristid-sql: complete' || exit 1; done"
+check S1 "every generated file ends with the completion marker" bash -c "for f in $STAGE/bootstrap.sql $STAGE/mcp.sql $STAGE/writer.sql $STAGE/verify.sql; do grep -qx -- '-- juristid-sql: complete' <<<\"\$(tail -n 1 \$f)\" || exit 1; done"
 check S1 "no generated file holds a password (verifiers only)" bash -c "! grep -F -f $W/all-passwords.txt $STAGE/*.sql"
 (umask 077 && { sed '$d' "$STAGE/bootstrap.sql"; echo "SELECT 1/0;"; echo "-- juristid-sql: complete"; } > "$STAGE/failing.sql")
 refused S1 "apply: a failing statement rolls the whole transaction back" "$ROLESQL" apply "$STAGE/failing.sql"

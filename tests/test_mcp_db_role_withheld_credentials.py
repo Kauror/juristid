@@ -184,7 +184,7 @@ def test_every_account_and_mcp_access_table_is_classified():
         cursor.execute(
             "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
             "WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm') "
-            "AND (c.relname LIKE 'accounts\_%%' OR c.relname LIKE 'mcp\_access\_%%')"
+            r"AND (c.relname LIKE 'accounts\_%%' OR c.relname LIKE 'mcp\_access\_%%')"
         )
         tables = {row[0] for row in cursor.fetchall()}
     unclassified = tables - set(db_role.WITHHELD_TABLES) - set(READABLE_BY_DESIGN)

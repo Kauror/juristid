@@ -35,7 +35,7 @@
 #      with --owner juristid_owner, checked as itself, re-asserted on rollback
 set -uo pipefail
 
-cd /work
+cd /work || exit 1
 OUT=/work/artifacts/roles
 mkdir -p "$OUT"
 STEPS="$OUT/steps.tsv"
@@ -90,7 +90,7 @@ fetch_pg18() {
     if command -v dpkg-deb >/dev/null; then dpkg-deb -x "$deb" $TOOLS/pg
     else mkdir -p "x-$package" && (cd "x-$package" && ar x "../$deb" && tar -xf data.tar.* -C $TOOLS/pg); fi
   done
-  cd /work
+  cd /work || exit 1
 }
 if fetch_pg18; then
   export PATH="$TOOLS/pg/usr/lib/postgresql/18/bin:$PATH"
@@ -98,7 +98,7 @@ if fetch_pg18; then
   pg_dump --version | tee -a "$OUT/run.log"
   note setup PASS "PGDG 18 client+server unpacked ($(pg_dump --version))"
 else
-  cd /work
+  cd /work || exit 1
   note setup FAIL "could not fetch the PostgreSQL 18 packages: E falls back to dropping roles"
 fi
 
@@ -121,7 +121,7 @@ SELECT 'member', r.rolname, m.rolname, a.inherit_option, a.set_option, a.admin_o
 SELECT 'rolesetting', r.rolname, s.setconfig::text FROM pg_db_role_setting s JOIN pg_roles r ON r.oid=s.setrole ORDER BY 2;
 SQL
 }
-counts() { su_psql "${1:-$DB}" -At -c "SELECT 'matters', count(*) FROM matters_matter UNION ALL SELECT 'entries', count(*) FROM matters_entry UNION ALL SELECT 'revisions', count(*) FROM matters_entryrevision UNION ALL SELECT 'changeevents', count(*) FROM audit_changeevent UNION ALL SELECT 'users', count(*) FROM accounts_user UNION ALL SELECT 'documents', count(*) FROM documents_document"; }
+counts() { su_psql "$DB" -At -c "SELECT 'matters', count(*) FROM matters_matter UNION ALL SELECT 'entries', count(*) FROM matters_entry UNION ALL SELECT 'revisions', count(*) FROM matters_entryrevision UNION ALL SELECT 'changeevents', count(*) FROM audit_changeevent UNION ALL SELECT 'users', count(*) FROM accounts_user UNION ALL SELECT 'documents', count(*) FROM documents_document"; }
 
 # =============================================================================
 # A  production as it is today
@@ -258,7 +258,7 @@ log "D: negative controls over a real login"
 pos() { local out; out=$(as_psql "$1" "$2" "$DB" -v ON_ERROR_STOP=1 -Atc "$3" 2>&1) && note D PASS "$1 may: $3" || note D FAIL "$1 refused: $3 -> $(echo "$out"|head -1)"; }
 neg() { # neg ROLE PW SQL EXPECT-REGEX
   local out; out=$(as_psql "$1" "$2" "$DB" -v ON_ERROR_STOP=1 -Atc "$3" 2>&1); local rc=$?
-  if { [ $rc -ne 0 ] && echo "$out" | grep -Eqi "$4"; } || echo "$out" | grep -q "no privileges were granted"; then note D PASS "$1 refused: $3 -> $(echo "$out" | grep -Ei "error|warning" | head -1 | cut -c1-110)"
+  if { [ $rc -ne 0 ] && grep -Eqi "$4" <<<"$out"; } || grep -q "no privileges were granted" <<<"$out"; then note D PASS "$1 refused: $3 -> $(echo "$out" | grep -Ei "error|warning" | head -1 | cut -c1-110)"
   else note D FAIL "$1 NOT refused as expected: $3 -> rc=$rc $(echo "$out" | head -1 | cut -c1-110)"; fi; }
 for s in \
   "CREATE ROLE tq_evil LOGIN|permission denied" \
