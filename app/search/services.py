@@ -59,6 +59,7 @@ from dataclasses import dataclass
 from typing import Any, NamedTuple
 
 from django.contrib.postgres.search import SearchQuery, SearchRank
+from django.core.exceptions import EmptyResultSet
 from django.core.paginator import Page, Paginator
 from django.db import DatabaseError, connection, transaction
 from django.db.models import (
@@ -1996,8 +1997,15 @@ def search_grouped_page(
 
 
 def _count_groups(grouped: Any) -> int:
-    """How many Teemad `grouped` has: one row per Teema, counted."""
-    sql, params = grouped.order_by().query.sql_with_params()
+    """How many Teemad `grouped` has: one row per Teema, counted.
+
+    A query that compiles to nothing (a narrowing such as ``pk__in=[]``) has no
+    SQL to wrap; Django answers such a query with no rows, and so does this.
+    """
+    try:
+        sql, params = grouped.order_by().query.sql_with_params()
+    except EmptyResultSet:
+        return 0
     with connection.cursor() as cursor:
         cursor.execute(f"SELECT COUNT(*) FROM ({sql}) AS teemad", params)  # noqa: S608
         return int(cursor.fetchone()[0])
