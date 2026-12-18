@@ -1268,24 +1268,40 @@ def remove_duplicate_copy(*, document: Document, actor: Any = None) -> Document:
 
 
 def _drawn_by_its_message(version: DocumentVersion) -> bool:
-    """Whether the message this image came out of draws it by Content-ID (a small image)."""
+    """Whether the scan's rule calls this image a picture of its message.
+
+    A small image its message draws by Content-ID, or a larger banner that
+    came in on an earlier e-mail too (`is_repeated_signature_image`).
+    """
     from app.documents.derivatives import EmailAttachmentLink
-    from app.documents.signature_images import is_signature_image
-    from app.documents.signature_scan import parent_html
+    from app.documents.signature_images import is_repeated_signature_image, is_signature_image
+    from app.documents.signature_scan import came_in_on_an_earlier_email, parent_html
 
     link = (
         EmailAttachmentLink.objects.select_related("parent_version")
         .filter(attachment_version=version)
         .first()
     )
-    if link is None or not link.content_id:
-        return False
-    return is_signature_image(
+    content_id = link.content_id if link is not None else ""
+    html = parent_html(link.parent_version) if link is not None and content_id else ""
+    if content_id and is_signature_image(
         filename=version.original_filename,
         mime_type=version.mime_type,
         size=version.size_bytes,
-        content_id=link.content_id,
-        html=parent_html(link.parent_version),
+        content_id=content_id,
+        html=html,
+    ):
+        return True
+    # A 100-300 KB banner that came in before, byte for byte: the same rule the
+    # scan (`signature_images`) lists it by, so `--apply` removes exactly the
+    # list the dry run showed (owner 18.12.2026). The first copy is never one.
+    return is_repeated_signature_image(
+        filename=version.original_filename,
+        mime_type=version.mime_type,
+        size=version.size_bytes,
+        content_id=content_id,
+        html=html,
+        seen_before=came_in_on_an_earlier_email(version.sha256, than=version),
     )
 
 

@@ -157,3 +157,30 @@ def test_intake_reads_the_body_like_the_scan_does(normal_matter, capture_evidenc
     second = message_drawing("banner@koda")
 
     assert register(parent_version=second, attachments=(picture,)) == 0
+
+
+def test_the_removal_takes_exactly_what_the_scan_lists(normal_matter, specialist, capture_evidence):
+    """`--apply` removes the repeat the dry run listed, never the first copy."""
+    from app.core.errors import DomainError
+    from app.documents.enums import DocumentRole
+    from app.documents.services import remove_signature_image
+
+    first_message, _ = _receive(capture_evidence, normal_matter, _banner(fill=b"z"))
+    (first_link,) = EmailAttachmentLink.objects.filter(parent_version=first_message)
+    other = MatterFactory(owner=normal_matter.owner)
+    repeat = capture_evidence(
+        other,
+        _banner(fill=b"z").content,
+        "image001.jpg",
+        "image/jpeg",
+        role=DocumentRole.EMAIL_ATTACHMENT,
+    )
+
+    (listed,) = list(signature_images())
+    assert listed.document.pk == repeat.document.pk
+
+    removed = remove_signature_image(document=repeat.document, actor=specialist)
+    assert removed.is_removed
+    with pytest.raises(DomainError, match="ei ole e-kirja allkirjapilt"):
+        remove_signature_image(document=first_link.attachment_version.document, actor=specialist)
+    assert list(signature_images()) == []
