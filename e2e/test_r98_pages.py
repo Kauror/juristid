@@ -275,7 +275,7 @@ def test_document_and_onenote_diagnostics_keep_states_apart(page, world):
     # Audit r99 FUNB-05: with no corpus worker running (docs/adr/0072 §3) the
     # waiting row says processing is paused; «Ootab töötlemist» only with a worker.
     expect(
-        page.get_by_text(re.compile("Ootab töötlemist|Töötlemata \(automaatne töötlus")).first
+        page.get_by_text(re.compile(r"Ootab töötlemist|Töötlemata \(automaatne töötlus")).first
     ).to_be_visible()
     for text in ("Ebaõnnestunud", "Tekstita fail", "Teadlikult töötlemata", "OneNote'i katvus"):
         expect(page.get_by_text(text).first).to_be_visible()

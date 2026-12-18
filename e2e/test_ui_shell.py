@@ -586,14 +586,20 @@ def test_no_ordinary_reading_surface_prints_a_matter_reference(page, base_url):
     enough to hide anywhere. So this looks at the text the browser actually
     exposes — which includes the accessibility tree and every title attribute —
     rather than at markup (human QA §4, §23).
+
+    One exception, by the owner's decision of 22.11.2026: Minu asjad shows the
+    Teemaviide under each row's date (`data-teemaviide`). That element, and only
+    that element, may print the reference.
     """
     sign_in(page, base_url, SANDRA)
-    pattern = re.compile(r"(19|20)\d{2}_\d+")
+    pattern = re.compile(r"\b(19|20)\d{2}_\d+\b")
 
     for path in ("/osakond/", "/minu-asjad/", "/teemad/", "/saabunud/"):
         page.goto(f"{base_url}{path}")
         page.wait_for_load_state("networkidle")
         text = page.locator("#sisu").inner_text()
+        for reference in page.locator("#sisu [data-teemaviide]").all_inner_texts():
+            text = text.replace(reference, "", 1)
         assert not pattern.search(text), f"{path}: {pattern.search(text).group()}"
 
     open_first_matter(page, base_url)

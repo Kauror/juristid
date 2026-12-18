@@ -11,6 +11,8 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from app.accounts import capabilities
+from app.accounts.enums import Capability, UserRole
 from app.audit.models import ChangeEvent
 from app.matters.services import close_matter
 from app.notifications import inbox
@@ -93,6 +95,19 @@ def test_once_read_it_can_be_asked_again(client, specialist) -> None:
 def test_only_those_who_may_assign_work_reach_it(client, make) -> None:
     matter = factories.MatterFactory(owner=factories.UserFactory())
     client.force_login(make())
+    assert client.post(URL, {"teemad": [str(matter.pk)]}).status_code in (403, 404)
+    assert not PersonalReminder.objects.exists()
+
+
+def test_a_writer_whose_assign_work_was_withdrawn_cannot_send_it(client) -> None:
+    """The case `may_assign_work` exists for: a reader or an administrator is
+    already stopped by `business_write_required`, a writer is stopped only here."""
+    withdrawn = factories.UserFactory(
+        role=UserRole.SPECIALIST,
+        capability_overrides={Capability.ASSIGN_WORK.value: capabilities.DENY},
+    )
+    matter = factories.MatterFactory(owner=factories.UserFactory())
+    client.force_login(withdrawn)
     assert client.post(URL, {"teemad": [str(matter.pk)]}).status_code in (403, 404)
     assert not PersonalReminder.objects.exists()
 

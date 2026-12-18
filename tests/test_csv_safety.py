@@ -47,7 +47,7 @@ pytestmark = pytest.mark.django_db
         "\x0c+SUM(A1)",
         "\x00=SUM(A1)",
         "\x7f-cmd",
-        "​=SUM(A1)",
+        "\u200b=SUM(A1)",
         "﻿=SUM(A1)",
         " \t\r\n =SUM(A1)",
     ],

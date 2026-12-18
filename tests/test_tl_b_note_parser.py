@@ -113,7 +113,7 @@ def file(ordinal, key, **kwargs):
 
 
 def test_normalisation_decodes_entities_and_collapses_whitespace():
-    assert normalise("27.07.2026&nbsp;-&nbsp;Koda​  &quot;vastas&quot;\n") == (
+    assert normalise("27.07.2026&nbsp;-&nbsp;Koda\u200b  &quot;vastas&quot;\n") == (
         '27.07.2026 - Koda "vastas"'
     )
 

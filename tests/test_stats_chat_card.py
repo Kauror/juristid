@@ -6,6 +6,8 @@ Questions are stored rows here; the model loop has its own tests (tests/test_sta
 
 from __future__ import annotations
 
+import csv
+import io
 import uuid
 from decimal import Decimal
 from typing import Any
@@ -244,6 +246,29 @@ def test_a_card_table_downloads_as_csv_for_its_asker_only_and_is_audited(client,
     event = SecurityAuditEvent.objects.get(event_type=SecurityEventType.EXPORT_GENERATED)
     assert event.detail["export"] == "stats_chat.table"
     assert "Mitu teemat" not in str(event.detail)
+
+
+@pytest.mark.django_db
+def test_a_card_table_csv_neutralises_cells_a_spreadsheet_would_run(client, on):
+    """The cells come from tool results: Teema titles and organisation names that
+    people typed (QA-15). A formula among them is written as text."""
+    user = factories.UserFactory()
+    _allow(user)
+    table = {**TABLE, "headers": ["=Pealkiri", "Teemasid"]}
+    table["rows"] = [['=HYPERLINK("http://example.invalid","x")', 3], ["@SUM(1)", -4]]
+    question = _answered(user)
+    question.card = {**question.card, "tables": [table]}
+    question.save(update_fields=["card"])
+    client.force_login(user)
+
+    reply = client.get(reverse("stats_chat:table_csv", kwargs={"pk": question.pk, "index": 1}))
+
+    rows = list(csv.reader(io.StringIO(reply.content.decode("utf-8-sig")), delimiter=";"))
+    assert rows == [
+        ["'=Pealkiri", "Teemasid"],
+        ['\'=HYPERLINK("http://example.invalid","x")', "3"],
+        ["'@SUM(1)", "-4"],
+    ]
 
 
 @pytest.mark.django_db
