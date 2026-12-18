@@ -22,6 +22,11 @@
   cursor: pointer;
 }
 
+/* Room under the page's last line, so the button never covers it. */
+body:has(> [data-fbk-root]) .app__footer {
+  padding-bottom: 72px;
+}
+
 .fbk-fab:hover {
   background: var(--accent-hover);
 }

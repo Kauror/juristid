@@ -446,7 +446,7 @@
       if (isOurs(node) || node.hasAttribute(HIDDEN_MARK) || KEEP.test(node.tagName)) continue;
       var parent = node.parentElement;
       if (parent && parent.hasAttribute(HIDDEN_MARK)) continue;
-      var style = getComputedStyle(node);
+      var style = window.getComputedStyle(node);
       if (style.display === "contents") continue;
       if (!shown(node, style)) {
         node.setAttribute(HIDDEN_MARK, "");
@@ -499,7 +499,7 @@
           scale: scale,
           logging: false,
           useCORS: false,
-          backgroundColor: getComputedStyle(document.body).backgroundColor || null,
+          backgroundColor: window.getComputedStyle(document.body).backgroundColor || null,
           ignoreElements: function (node) {
             return isOurs(node) || node.matches("input[type=password]");
           },
@@ -511,7 +511,7 @@
         var factor = canvas.width / width;
         context.lineWidth = Math.max(3, 3 * factor);
         context.strokeStyle =
-          getComputedStyle(document.documentElement).getPropertyValue("--status-warning").trim() || "orange";
+          window.getComputedStyle(document.documentElement).getPropertyValue("--status-warning").trim() || "orange";
         context.strokeRect(
           (rect.left - 4) * factor,
           (rect.top - 4) * factor,
@@ -580,12 +580,12 @@
   // -- markers ----------------------------------------------------------------------
 
   function highlight(comment) {
-    if (!window.CSS || !CSS.highlights || typeof Highlight === "undefined") return;
+    if (!window.CSS || !CSS.highlights || typeof window.Highlight === "undefined") return;
     CSS.highlights.delete("fbk-selected");
     if (!comment || !comment.selected_text) return;
     var node = find(comment.selector);
     if (!node) return;
-    var walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    var walker = document.createTreeWalker(node, window.NodeFilter.SHOW_TEXT);
     var needle = comment.selected_text;
     var current;
     while ((current = walker.nextNode())) {
@@ -594,7 +594,7 @@
         var range = document.createRange();
         range.setStart(current, at);
         range.setEnd(current, at + needle.length);
-        CSS.highlights.set("fbk-selected", new Highlight(range));
+        CSS.highlights.set("fbk-selected", new window.Highlight(range));
         return;
       }
     }
@@ -713,7 +713,7 @@
     window.addEventListener("hashchange", openFromHash);
     document.addEventListener("htmx:afterSettle", redrawSoon);
     document.addEventListener("toggle", redrawSoon, true);
-    if (window.ResizeObserver) new ResizeObserver(redrawSoon).observe(document.body);
+    if (window.ResizeObserver) new window.ResizeObserver(redrawSoon).observe(document.body);
     load();
   }
 
