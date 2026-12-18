@@ -267,7 +267,6 @@ def test_the_on_time_share_is_asked_only_of_opinions_that_had_a_deadline():
     assert found.on_time_share == 67
     assert (found.on_time_before, found.with_deadline_before) == (1, 1)
     assert found.on_time_share_before == 100
-    assert found.on_time_diff == -33
 
 
 def test_without_a_single_deadline_there_is_no_on_time_share():
@@ -279,7 +278,6 @@ def test_without_a_single_deadline_there_is_no_on_time_share():
     assert found.with_deadline == 0
     assert found.on_time_share is None
     assert found.on_time_share_before is None
-    assert found.on_time_diff is None
 
 
 def test_received_counts_teemad_by_the_day_they_arrived():

@@ -427,14 +427,14 @@ def test_the_submission_metrics_declare_a_new_version(context, specialist, norma
     sent_submission(normal_matter, sent=datetime.date(2024, 4, 10))
     # Version 3 since the counts read the one reader of sent opinions (docs/adr/0214 §6).
     for key in (keys.SUBMISSIONS_SENT, keys.SUBMISSIONS_SENT_BY_PERIOD):
-        assert compute(key, context(specialist)).definition_version == 3
+        assert compute(key, context(specialist)).definition.version == 3
     for key in (
         keys.SUBMISSIONS_BY_RECIPIENT,
         keys.SUBMISSIONS_BY_KIND,
         keys.MATTERS_BY_SUBMISSION_COUNT,
         keys.MATTERS_WITH_MULTIPLE_SUBMISSIONS,
     ):
-        assert compute(key, context(specialist)).definition_version == 2
+        assert compute(key, context(specialist)).definition.version == 2
 
 
 def test_the_era_note_names_the_real_coverage_rather_than_denying_measurement(

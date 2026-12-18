@@ -173,7 +173,16 @@ def test_no_page_builder_hands_a_refused_viewer_an_archive_result(
         "quality": services.quality_page(context),
     }
     for name, page in pages.items():
-        shown = {result.key for result in page.all_results}
+        results = [
+            *page.cards,
+            *page.charts,
+            *page.tables,
+            *page.trends,
+            *page.matrices,
+            *page.comparisons,
+            *[result for group in page.groups.values() for result in group],
+        ]
+        shown = {result.key for result in results}
         assert not shown & services.ARCHIVE_METRICS, name
     activity = pages["activity"]
     assert activity.groups["archive_trends"] == []
