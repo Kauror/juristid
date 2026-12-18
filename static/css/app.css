@@ -13674,6 +13674,14 @@ section:has(.pw-more[open]) tbody.uxextra {
   margin: 3px 0 0;
 }
 
+/* Who filed it, after the ⓘ, on a day's file row that more than one person
+   added to (owner 2026-12-18): the row names nobody, each file its own. */
+#teema-vaade-wrap .uxtl__fileline > .uxtl__fileby {
+  flex: none;
+  color: var(--text-muted);
+  font-size: var(--typography-size-meta);
+}
+
 @media screen and (scripting: enabled) {
   #teema-vaade-wrap .uxtl__item--open .uxtl__filegist {
     display: none;

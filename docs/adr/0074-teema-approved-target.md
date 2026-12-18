@@ -907,3 +907,24 @@ line of its own, so an open row is its line and its files. It sits beside the
 line rather than inside it, so the line that names the row's toggle keeps its
 own words, and it is hidden while the row is closed like every other line
 control. Nothing about services, audit events or stored rows changes.
+
+## Amendment, 2026-12-18 (2) — one row per day of filed documents
+
+The owner, looking at 2026_241 after r159: «if they're added on the same day, we
+put them under the same bullet point and just say, 4 files were added», and «if
+it is a different thing … a news piece, … the kaasamine, … an opinion on the same
+day, these each will have their own point».
+
+- Every row whose whole act was filing documents (`_files_only`: no note, no
+  record, no milestone, no closure, no import) is merged with the others of the
+  same Tallinn day and the same `Hetkeseis` binding (`ChangeEvent.stage_episode`)
+  into one row: «lisas N dokumenti», the first file on its closed line and every
+  file under it (`timeline._one_row_per_day_of_files`).
+- Whoever filed them. With more than one person the row names nobody and each
+  file names who added it.
+- The row keeps the key of its earliest member; the others' keys are
+  `row_aliases`, drawn as anchors in the row and accepted by `locate_row`, so a
+  link copied from a row before the merge still opens this one.
+- Paging: a day's file row is trusted only when its whole day lies inside the
+  bound `matter_timeline` read, so a page never shows part of a day.
+
