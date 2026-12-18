@@ -54,6 +54,8 @@ def test_an_older_link_to_last_year_still_reads():
         ("2026-01-01..2026-03-31", date(2026, 1, 1), date(2026, 3, 31)),
         ("1.1.2026..31.3.2026", date(2026, 1, 1), date(2026, 3, 31)),
         ("2026-02-03..2026-02-03", date(2026, 2, 3), date(2026, 2, 3)),
+        # The wrong way round reads the right way round.
+        ("2026-03-31..2026-01-01", date(2026, 1, 1), date(2026, 3, 31)),
     ],
 )
 def test_a_span_of_days_reads(raw, first, last):
@@ -66,7 +68,7 @@ def test_a_span_of_days_reads(raw, first, last):
 
 @pytest.mark.parametrize(
     "raw",
-    ["2026-03-31..2026-01-01", "2026-02-30..2026-03-01", "0001-01-01..2026-01-01", "..", "a..b"],
+    ["2026-02-30..2026-03-01", "0001-01-01..2026-01-01", "..", "a..b"],
 )
 def test_an_unreadable_span_is_the_default(raw):
     assert ctx.parse_period(raw, TODAY).key == ctx.DEFAULT_PERIOD

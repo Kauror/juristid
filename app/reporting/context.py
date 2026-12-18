@@ -250,10 +250,16 @@ def parse_period(raw: str, today: date) -> Period:
 
 
 def _read_days(raw_first: str, raw_last: str) -> Period | None:
-    """Two days, ISO or Estonian, in order and inside the years every form accepts."""
+    """Two days, ISO or Estonian, inside the years every form accepts.
+
+    Typed the wrong way round, they are read the right way round: the reader
+    meant the days between them (coordinator review, 18.12.2026).
+    """
     first, last = parse_flexible_date(raw_first), parse_flexible_date(raw_last)
-    if first is None or last is None or first > last:
+    if first is None or last is None:
         return None
+    if first > last:
+        first, last = last, first
     if first < EARLIEST_DAY or last > LATEST_DAY:
         return None
     return day_period(first, last)
