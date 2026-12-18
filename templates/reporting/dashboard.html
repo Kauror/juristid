@@ -19,6 +19,7 @@ The period, the lawyer and the trend range are links: the state is the URL.
 {% endcomment %}
 
 {% block content %}
+{% load disclosures %}{% chart_views %}
 <div class="page statdash">
   {# The header band, as on every top-level page: the views are its sub-menu. «Majanduspoliitika ülevaade» moved to Osakond's column, under Aruandlus (owner, 2026-11-23). #}
   <h1 class="visually-hidden">Statistika · {{ period.span }}</h1>
