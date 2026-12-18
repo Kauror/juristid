@@ -8,7 +8,10 @@ The card keeps the tool's own cells (docs/adr/0260 §3); this module only decide
 * every value a month's first day → ``03.2024``; any other ISO date → ``5.3.2024``;
 * true/false → «Jah» / «Ei»;
 * numbers → at most one decimal, Estonian comma, a space between thousands;
-* an empty category (no Valdkond, no sender) → «Määramata»; an empty number → «—».
+* an empty category (no Valdkond, no sender) → «Määramata»; an empty number → «—»;
+* an address of this application → a link named by what it opens («Ava teema»), not
+  the address (owner, 18.12.2026: «the links are not active»); the answer's own
+  sentence gets the same links (`answer_html`). Other sites' addresses stay text.
 
 The Excel export uses the same reading, with real numbers and years kept as numbers.
 """
@@ -18,6 +21,12 @@ from __future__ import annotations
 import datetime as dt
 import re
 from typing import Any
+from urllib.parse import urlsplit
+
+from django.conf import settings
+from django.utils.html import escape, format_html
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.safestring import SafeString, mark_safe
 
 YEAR = "year"
 MONTH = "month"
@@ -25,6 +34,7 @@ DATE = "date"
 BOOL = "bool"
 NUMBER = "number"
 TEXT = "text"
+LINK = "link"
 
 UNSET = "Määramata"
 NO_NUMBER = "—"
@@ -33,12 +43,89 @@ _YEAR_RE = re.compile(r"^(\d{4})-01-01(?:T00:00(?::00)?(?:\.0+)?(?:Z|[+-]00:?00)
 _MONTH_RE = re.compile(r"^(\d{4})-(\d{2})-01(?:T00:00(?::00)?(?:\.0+)?(?:Z|[+-]00:?00)?)?$")
 _DATE_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})(?:[T ].*)?$")
 
+_URL_RE = re.compile(r"https?://[^\s<>\"'«»]+")
+#: What a link opens, from its path, in the words a reader clicks.
+_LINK_NAMES = (
+    (re.compile(r"^/teemad/[0-9a-f-]+/dokumendid/"), "dokumendid"),
+    (re.compile(r"^/teemad/[0-9a-f-]+/"), "teema"),
+    (re.compile(r"^/dokumendid/"), "dokument"),
+    (re.compile(r"^/haldus/arvamuste-arhiiv/"), "arhiivikiri"),
+)
+
 #: Bars wider than this many categories are too thin to read: the table is enough.
 MAX_BARS = 40
 
 
 def _is_number(value: Any) -> bool:
     return isinstance(value, int | float) and not isinstance(value, bool)
+
+
+def _own_origin() -> str:
+    return str(getattr(settings, "JURISTID_PUBLIC_ORIGIN", "") or "").rstrip("/")
+
+
+def link(url: str) -> tuple[str, str] | None:
+    """``(href, name)`` for an address of this application, or None.
+
+    It opens as a path on the host the reader is on, so a link copied from
+    production works on any instance. The name says what opens: «teema»,
+    «dokumendid», «arhiivikiri». An address on any other site is not a link: it
+    stays text, as the card wrote it. A path that a browser would read as another
+    host (``//elsewhere``, a backslash) is not a link either.
+    """
+    if not isinstance(url, str) or not _URL_RE.fullmatch(url):
+        return None
+    parts = urlsplit(url)
+    origin = f"{parts.scheme}://{parts.netloc}"
+    if origin != _own_origin() and parts.netloc not in getattr(settings, "ALLOWED_HOSTS", ()):
+        return None
+    path = parts.path or "/"
+    if path.startswith("//") or "\\" in path or not path.startswith("/"):
+        return None
+    href = path
+    if parts.query:
+        href += "?" + parts.query
+    if parts.fragment:
+        href += "#" + parts.fragment
+    if not url_has_allowed_host_and_scheme(href, allowed_hosts=None):
+        return None
+    for pattern, name in _LINK_NAMES:
+        if pattern.match(path):
+            return href, name
+    return href, "link"
+
+
+def link_html(url: str, *, capital: bool = False) -> SafeString:
+    found = link(url)
+    if found is None:
+        return SafeString(escape(url))
+    href, name = found
+    return format_html('<a href="{}">{}</a>', href, f"Ava {name}" if capital else f"ava {name}")
+
+
+def answer_html(text: str) -> list[SafeString]:
+    """The answer's paragraphs, escaped, with every web address a named link."""
+    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", text or "") if p.strip()]
+    out = []
+    for paragraph in paragraphs:
+        pieces: list[str] = []
+        last = 0
+        for match in _URL_RE.finditer(paragraph):
+            url = match.group(0)
+            trailing = ""
+            while url and url[-1] in ".,;:!?)":
+                # «(https://…/teemad/…/).» — the bracket and the full stop are the sentence's.
+                if url[-1] == ")" and url.count("(") >= url.count(")"):
+                    break
+                trailing = url[-1] + trailing
+                url = url[:-1]
+            pieces.append(escape(paragraph[last : match.start()]))
+            pieces.append(link_html(url))
+            pieces.append(escape(trailing))
+            last = match.end()
+        pieces.append(escape(paragraph[last:]))
+        out.append(mark_safe("".join(pieces).replace("\n", "<br>")))  # noqa: S308 — escaped above
+    return out
 
 
 def column_kind(values: list[Any]) -> str:
@@ -51,6 +138,8 @@ def column_kind(values: list[Any]) -> str:
     if all(_is_number(v) for v in present):
         return NUMBER
     if all(isinstance(v, str) for v in present):
+        if all(link(v) for v in present):
+            return LINK
         if all(_YEAR_RE.match(v) for v in present):
             return YEAR
         if all(_MONTH_RE.match(v) for v in present):
@@ -172,6 +261,11 @@ def table_view(table: dict[str, Any], index: int) -> dict[str, Any]:
                 {
                     "text": cell_text(cell, column_kinds[i] if i < len(column_kinds) else TEXT),
                     "numeric": i < len(column_kinds) and column_kinds[i] == NUMBER,
+                    "link": (
+                        link_html(cell, capital=True)
+                        if i < len(column_kinds) and column_kinds[i] == LINK and cell
+                        else None
+                    ),
                 }
                 for i, cell in enumerate(row)
             ]

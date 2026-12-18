@@ -391,3 +391,79 @@ def test_a_long_or_odd_table_title_still_makes_a_valid_sheet_name(client, on):
     assert names[0] == "Vastus" and len(names) == 3 and len(set(names)) == 3
     for name in names:
         assert len(name) <= 31 and not set(name) & set("[]:*?/\\")
+
+
+# -- links and the wait (owner, 18.12.2026: «the links are not active») ------------------
+
+ORIGIN = "https://juristid.example.invalid"
+TEEMA = f"{ORIGIN}/teemad/01a1a2d6-2370-778a-aee8-149bc728a2da/"
+DOCS = f"{ORIGIN}/teemad/01a1a2d6-2370-778a-aee8-149bc728a2da/dokumendid/?roll=arvamus"
+LETTER = f"{ORIGIN}/haldus/arvamuste-arhiiv/01a1ecce-52ff-7e39-853c-b8a28c85db4f/"
+
+
+def test_an_address_of_this_application_becomes_a_named_local_link(settings):
+    settings.JURISTID_PUBLIC_ORIGIN = ORIGIN
+    assert present.link(TEEMA) == ("/teemad/01a1a2d6-2370-778a-aee8-149bc728a2da/", "teema")
+    assert present.link(DOCS) == (
+        "/teemad/01a1a2d6-2370-778a-aee8-149bc728a2da/dokumendid/?roll=arvamus",
+        "dokumendid",
+    )
+    assert present.link(LETTER)[1] == "arhiivikiri"
+    # Another site's address stays text; so does a path a browser reads as another host.
+    assert present.link("https://www.riigiteataja.ee/akt/1") is None
+    assert present.link(f"{ORIGIN}//evil.example/x") is None
+    assert present.link(f"{ORIGIN}/\\evil.example/x") is None
+    assert present.answer_html(f"Vaata {ORIGIN}//evil.example/x ja https://evil.example/") == [
+        f"Vaata {ORIGIN}//evil.example/x ja https://evil.example/"
+    ]
+    assert present.link("javascript:alert(1)") is None
+    assert present.link("Teema 2026_169") is None
+
+
+def test_the_answer_reads_with_links_in_place_of_addresses(settings):
+    settings.JURISTID_PUBLIC_ORIGIN = ORIGIN
+    text = (
+        f"Koda saatis ühispöördumise ({TEEMA}). Vaata ka {LETTER}.\n\n"
+        "Teine lõik <b>ei ole</b> märgistus."
+    )
+    first, second = present.answer_html(text)
+    assert first == (
+        'Koda saatis ühispöördumise (<a href="/teemad/01a1a2d6-2370-778a-aee8-149bc728a2da/">'
+        "ava teema</a>). Vaata ka "
+        '<a href="/haldus/arvamuste-arhiiv/01a1ecce-52ff-7e39-853c-b8a28c85db4f/">'
+        "ava arhiivikiri</a>."
+    )
+    assert second == "Teine lõik &lt;b&gt;ei ole&lt;/b&gt; märgistus."
+
+
+def test_an_address_cannot_smuggle_markup_into_the_answer(settings):
+    settings.JURISTID_PUBLIC_ORIGIN = ORIGIN
+    (paragraph,) = present.answer_html(f'{ORIGIN}/teemad/"onmouseover=alert(1)')
+    # The address ends at the quote; the rest is text, escaped.
+    assert paragraph == '<a href="/teemad/">ava link</a>&quot;onmouseover=alert(1)'
+
+
+@pytest.mark.django_db
+def test_a_link_column_shows_named_links_and_the_page_has_the_waiting_card(client, on):
+    on.JURISTID_PUBLIC_ORIGIN = ORIGIN
+    user = factories.UserFactory()
+    _allow(user)
+    client.force_login(user)
+    table = {
+        **TABLE,
+        "keys": ["ref", "link"],
+        "headers": ["Viide", "Link"],
+        "rows": [["2026_169", TEEMA], ["2026_241", DOCS], ["2026_1", None]],
+        "chart": None,
+    }
+    question = _answered(user, card={"answer": f"Vaata ({TEEMA}).", "tables": [table]})
+    html = client.get(
+        reverse("stats_chat:ask") + f"?vestlus={question.conversation}"
+    ).content.decode()
+    assert '<td><a href="/teemad/01a1a2d6-2370-778a-aee8-149bc728a2da/">Ava teema</a></td>' in html
+    assert ">Ava dokumendid</a></td>" in html
+    assert "<td>Määramata</td>" in html
+    assert ORIGIN not in html
+    assert 'Vaata (<a href="/teemad/01a1a2d6-2370-778a-aee8-149bc728a2da/">ava teema</a>).' in html
+    assert "data-kusi-waiting hidden" in html and "Koostan vastust" in html
+    assert "data-kusi-form" in html and "js/stats-chat" in html
