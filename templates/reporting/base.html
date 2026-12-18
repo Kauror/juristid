@@ -42,6 +42,26 @@ item rather than another tab on the dashboard (Stage-2E brief 6).
     </nav>
 
     {% comment %}
+      «Vali periood» (KO 18.12.2026): any two days, as on Ülevaade. The days
+      travel as one `periood` value, so every link, chip and download on the
+      page keeps them; the form carries every other filter as it stands.
+    {% endcomment %}
+    <details class="rangepicker">
+      <summary class="statchip{% if chosen_span %} is-active{% endif %}">{% if chosen_span %}{{ reporting.period.label }}{% else %}Vali periood{% endif %} ▾</summary>
+      <form class="rangepicker__menu statdash__custom" method="get">
+        <input type="hidden" name="periood" value="vali">
+        {% for name, value in period_carried %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+        <label class="field__label" for="stat-alates">Alates</label>
+        <input class="field__input" id="stat-alates" type="date" name="alates" required
+               value="{% if chosen_span %}{{ reporting.period.start_date|date:'Y-m-d' }}{% endif %}">
+        <label class="field__label" for="stat-kuni">Kuni</label>
+        <input class="field__input" id="stat-kuni" type="date" name="kuni" required
+               value="{% if chosen_span %}{{ reporting.period.end_date|date:'Y-m-d' }}{% endif %}">
+        <button type="submit" class="button button--primary button--tiny">Rakenda</button>
+      </form>
+    </details>
+
+    {% comment %}
       Every year, listed. The quick choices above answer "how are we doing now";
       this answers "what happened in 2014", which a twenty-year register is
       mostly for. Newest first, because that is the order people look.

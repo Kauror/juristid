@@ -174,6 +174,9 @@ def _read_period(params: Any, today: date) -> Period | None:
             end = date.fromisoformat(str(params.get("kuni", "")))
         except ValueError:
             start = end = None  # type: ignore[assignment]
+        if start and end and start > end:
+            # Typed the wrong way round: the days between them (as on the other tabs).
+            start, end = end, start
         if start and end and date(FIRST_YEAR, 1, 1) <= start <= end <= today:
             return custom_period(start, end)
     return None

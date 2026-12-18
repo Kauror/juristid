@@ -55,20 +55,28 @@ def _period_query(period: stats.Period) -> dict[str, str]:
 
 
 def reporting_period(period: stats.Period, today: date) -> str:
-    """The same span as the year-based Statistika tabs name it, or "" (UX-15).
+    """The same span as the other Statistika tabs name it, or "" (UX-15).
 
-    Those tabs read whole years (`app.reporting.context.parse_period`): a
-    calendar year, or days from 1 January to 31 December or to today, carry
-    over as ``YYYY`` or ``YYYY-YYYY``. Rolling months and other days have no
-    whole-year equal, so the tab opens on its own default rather than a
-    different span under the same name.
+    A calendar year, or days from 1 January to 31 December or to today, carry
+    over as ``YYYY`` or ``YYYY-YYYY``; the last twelve months as the tabs' own
+    «Viimased 12 kuud»; any other span of days as those days (KO 18.12.2026:
+    every tab reads a chosen period). The last 3 and 6 months have no equal
+    there, so the tab opens on its own default.
     """
+    from app.reporting.context import DAY_SEPARATOR, PERIOD_TWELVE_MONTHS
+
     if period.key == "aasta" and period.year is not None:
         return str(period.year)
-    if period.key == "vali" and (period.start.month, period.start.day) == (1, 1):
-        if period.end in (date(period.end.year, 12, 31), today):
+    if period.key == "12":
+        return PERIOD_TWELVE_MONTHS
+    if period.key == "vali":
+        if (period.start.month, period.start.day) == (1, 1) and period.end in (
+            date(period.end.year, 12, 31),
+            today,
+        ):
             first, last = period.start.year, period.end.year
             return str(first) if first == last else f"{first}-{last}"
+        return f"{period.start.isoformat()}{DAY_SEPARATOR}{period.end.isoformat()}"
     return ""
 
 

@@ -166,13 +166,19 @@ def test_one_day_is_compared_with_the_day_before():
         {"periood": "vali"},
         {"periood": "vali", "alates": "2026-13-01", "kuni": "2026-03-10"},
         {"periood": "vali", "alates": "01.03.2026", "kuni": "10.03.2026"},
-        {"periood": "vali", "alates": "2026-03-10", "kuni": "2026-03-01"},
         {"periood": "vali", "alates": "2026-11-01", "kuni": "2026-11-17"},
         {"periood": "vali", "alates": "2010-12-31", "kuni": "2011-06-30"},
     ],
 )
 def test_anything_malformed_is_the_last_twelve_months(params):
     assert stats.parse_period(params, TODAY) == stats.rolling_period("12", TODAY)
+
+
+def test_two_days_the_wrong_way_round_read_the_right_way_round():
+    period = stats.parse_period(
+        {"periood": "vali", "alates": "2026-03-10", "kuni": "2026-03-01"}, TODAY
+    )
+    assert (period.start, period.end) == (date(2026, 3, 1), date(2026, 3, 10))
 
 
 @pytest.mark.parametrize("key", ["3", "6", "12"])
