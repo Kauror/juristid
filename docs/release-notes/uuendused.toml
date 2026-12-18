@@ -15,11 +15,13 @@
 # Koodi QA 12.2026 (KO, W1-01 + W1-02): «Saada vastutajale» lahkunud vastutajale ei lähe; ootel «Vaata üle» liigub üleandmisel uuele vastutajale.
 # Koodi QA 12.2026 (KO, w3-02 + w3-03): AI kokkuvõte teema muudatuste ajaloos; <letter> andmesilt.
 # Koodi QA 18.12.2026 (KO kinnitas leidude parandamise; W4-02): tundmatu märgistikuga e-kirja sisu loetakse.
+# KO 18.12.2026 («if you fix something, we should fix it for everybody»; «build the fix»): sama fail teemale üks kord.
 # Kuupäev = paigalduse päev; paranda, kui paigaldus jääb hilisemaks. Kui sama päeva kirje on juba olemas, lisa rida sinna.
 [[day]]
 date = 2026-12-18
 basis = "deployment"
 changes = [
+  "Teemade failid: kui e-kirja manus või digiallkirjastatud ümbriku (.asice, .bdoc) fail on teemal juba olemas, ei lisata seda enam uuesti. Varem tõi iga vastuse või edasisaatmise kaudu sama manus teemale uue koopia ja uue rea «lisas dokumendi».",
   "Statistika: kui teema võib olla mitmes rühmas (näiteks mitmes valdkonnas), on «Osakaal» nüüd osa teemade arvust, mitte rühmade summast, nii tabelis kui ka ploki CSV-failis. Osakaalud võivad siis kokku anda üle 100%.",
   "Statistika: ka «Aeg arvamuse koostamiseks» mediaan, sektori ja tabeli osakaalud ning protsentuaalne muutus ümardatakse nüüd poole üles (näiteks 10,5 päeva on 11 ja 12,5% on 13%), nagu teistes Statistika arvudes.",
   "Statistika → Tegevus: «Aeg arvamuse koostamiseks» arvestab nüüd sama arvamuse tähtaega kui Ülevaade (kehtiv või viimati lõppenud tähtaeg, mitte esimene), nii et sama teema saab mõlemal vahekaardil sama arvu päevi.",

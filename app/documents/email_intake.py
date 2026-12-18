@@ -22,6 +22,15 @@ Three things this module refuses to do:
 * **Store an attachment twice.** Re-running extraction on the same message must
   not double the Matter's document count, so an attachment already linked to
   this exact parent version at this exact ordinal is left alone.
+* **Store the same bytes on one Teema twice** (owner 18.12.2026). Every reply
+  in a forwarded thread carries the earlier messages' attachments again, and a
+  signed container of a sent opinion holds the very `.docx` the opinion was
+  already filed with. One Teema held the same opinion twelve times. A part
+  whose exact bytes (SHA-256) the Teema already has as a live document, under
+  the same visibility, is not stored again (`_already_on_matter`). Nothing is
+  lost: the message itself stays evidence, and its metadata derivative still
+  lists every part by name, size and digest, so "which e-mails carried this
+  file" is answered by the digest.
 * **Follow a message inside a message forever.** A nested `.eml` is preserved
   whole as its own evidence rather than expanded, which is right — but the
   Document it becomes is itself a message, so the worker extracts *it* next and
@@ -33,6 +42,7 @@ Three things this module refuses to do:
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import posixpath
 import uuid
@@ -114,6 +124,8 @@ def register_email_attachments(
     from_container = is_signed_container_version(parent_version)
     depth = _nesting_depth(parent_version)
     at_depth_limit = depth >= settings.EXTRACTION_MAX_EMAIL_DEPTH
+    visibility = parent_version.document.visibility_override
+    seen_here: set[str] = set()
     created = 0
 
     with separate_operation(email_intake_operation_id(parent_version)):
@@ -170,6 +182,22 @@ def register_email_attachments(
                 )
                 continue
 
+            digest = hashlib.sha256(attachment.content).hexdigest()
+            if digest in seen_here or _already_on_matter(
+                matter=matter, sha256=digest, visibility_override=visibility
+            ):
+                # The Teema already holds these exact bytes — from an earlier
+                # message of the same thread, an earlier copy of the same signed
+                # container, or the opinion's own filing. A second Document would
+                # only be a second «lisas dokumendi» row for the same paper.
+                logger.info(
+                    "attachment skipped version=%s ordinal=%d reason=already_on_matter",
+                    parent_version.pk,
+                    ordinal,
+                )
+                continue
+            seen_here.add(digest)
+
             # NFC, and bounded with the extension kept: `Document.title` and the
             # stored filename are varchar(400), and a longer machine-generated name
             # was a database error that took the whole message down (ENG-033,
@@ -208,6 +236,22 @@ def register_email_attachments(
             created += 1
 
     return created
+
+
+def _already_on_matter(*, matter: Any, sha256: str, visibility_override: Any) -> bool:
+    """Whether these exact bytes are already a live document's version on the Teema.
+
+    Only a live document counts (a removed one was taken out on purpose), and
+    only one under the same visibility, so a copy kept narrower than the message
+    that carried it never makes the attachment disappear for a reader who may
+    see the message.
+    """
+    return DocumentVersion.objects.filter(
+        document__matter=matter,
+        document__removed_at__isnull=True,
+        document__visibility_override=visibility_override,
+        sha256=sha256,
+    ).exists()
 
 
 def _attachment_refusal(attachment: ParsedAttachment) -> str:

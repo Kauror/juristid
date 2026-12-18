@@ -264,12 +264,20 @@ def test_extracting_the_same_message_again_adds_nothing(
     normal_matter, capture_evidence, extract
 ) -> None:
     """Replay: one Document per kept part, the left-out ones none, and a second extraction of
-    the same stored message changes neither (the intake skips ordinals it has)."""
+    the same stored message changes neither (the intake skips ordinals it has).
+
+    Kept parts with identical bytes become one Document: the Teema keeps the same
+    bytes once (owner 18.12.2026, `email_intake._already_on_matter`). The matrix's
+    synthetic parts are content by type and size, so that is what counts."""
     from app.documents.derivatives import EmailAttachmentLink
 
     version = capture_evidence(normal_matter, _eml(MATRIX), "kiri.eml", EML)
     extract(version)
-    kept = sum(1 for p in MATRIX if not p.left_out)
+    first_of_its_bytes: dict[tuple[bool, int], int] = {}
+    for i, p in enumerate(MATRIX, start=1):
+        if not p.left_out:
+            first_of_its_bytes.setdefault((p.mime_type.startswith("image/"), p.size), i)
+    kept = len(first_of_its_bytes)
     links = EmailAttachmentLink.objects.filter(parent_version=version)
     documents = normal_matter.documents.count()
     assert links.count() == kept
@@ -278,6 +286,4 @@ def test_extracting_the_same_message_again_adds_nothing(
 
     assert EmailAttachmentLink.objects.filter(parent_version=version).count() == kept
     assert normal_matter.documents.count() == documents
-    assert sorted(links.values_list("ordinal", flat=True)) == [
-        i for i, p in enumerate(MATRIX, start=1) if not p.left_out
-    ]
+    assert sorted(links.values_list("ordinal", flat=True)) == sorted(first_of_its_bytes.values())
