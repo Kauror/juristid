@@ -2944,15 +2944,20 @@ def matter_timeline(
             on_notes=on_notes,
         )
         if bound is not None:
-            # Whole days only: a day's file row is trusted only when its whole
-            # day is read, and so is every other row of that day, so the rows
-            # of a day never straddle a page's bound and offset paging can
-            # neither repeat nor skip one (owner 2026-12-18).
-            items = [
-                item
-                for item in items
-                if start_of_local_day(item.files_day or _local_day(item.occurred_at)) >= bound
-            ]
+            # The page is a prefix of the whole history, never a sieve: rows
+            # are read newest first, and the first row the bound cannot vouch
+            # for ends what is trusted — a day's file row whose day began
+            # before the bound (its earlier files are not read yet), or any row
+            # older than the bound. Dropping one row and keeping older ones
+            # would let offset paging repeat or skip rows (owner 2026-12-18).
+            trusted: list[TimelineItem] = []
+            for item in items:
+                if item.occurred_at < bound or (
+                    item.files_day is not None and start_of_local_day(item.files_day) < bound
+                ):
+                    break
+                trusted.append(item)
+            items = trusted
         if bound is None or len(items) >= window:
             break
         batch *= 2

@@ -927,6 +927,8 @@ day, these each will have their own point».
 - The row keeps the key of its earliest member; the others' keys are
   `row_aliases`, drawn as anchors in the row and accepted by `locate_row`, so a
   link copied from a row before the merge still opens this one.
-- Paging: `matter_timeline` keeps only whole Tallinn days inside the bound it
-  read, for every row, so offset paging neither repeats nor skips a row.
+- Paging: what `matter_timeline` trusts is a prefix of the newest-first list,
+  ending at the first row the bound cannot vouch for (a day's file row whose
+  day began before the bound, or any older row), so offset paging neither
+  repeats nor skips a row and a long one-day history costs no more to page.
 
