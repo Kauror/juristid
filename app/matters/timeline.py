@@ -540,10 +540,6 @@ class ChronologyFile:
     #: The document's own page (`documents:document_detail`), for the ⓘ after the
     #: name — the name itself opens the file.
     info_url: str = ""
-    #: Who filed this file, on a day's file row that more than one person added
-    #: to (`_one_row_per_day_of_files`): the row then names nobody, and each
-    #: file says quietly whose it is. ``None`` everywhere else.
-    added_by: Any = None
 
     @property
     def shown_detail(self) -> str:
@@ -669,7 +665,7 @@ class TimelineItem:
     #: them before they were merged still finds it (`timeline_links`).
     row_aliases: tuple[str, ...] = ()
     #: More than one person added the files on this day's file row: the row
-    #: names nobody, and each file names who added it.
+    #: names nobody.
     mixed_actors: bool = False
 
     @property
@@ -916,6 +912,9 @@ class TimelineItem:
             return None
         if self.entry is not None and self.entry.author is not None:
             return self.entry.author
+        if self.event is None and self.files_day is not None and self.events:
+            # A day's merged file row: one person filed them all.
+            return self.events[0].actor
         return self.event.actor if self.event is not None else None
 
     @property
@@ -2945,13 +2944,14 @@ def matter_timeline(
             on_notes=on_notes,
         )
         if bound is not None:
-            # A day's file row is trusted only when its whole day is read: the
-            # bound falling inside the day would leave its earlier files out.
+            # Whole days only: a day's file row is trusted only when its whole
+            # day is read, and so is every other row of that day, so the rows
+            # of a day never straddle a page's bound and offset paging can
+            # neither repeat nor skip one (owner 2026-12-18).
             items = [
                 item
                 for item in items
-                if item.occurred_at >= bound
-                and (item.files_day is None or start_of_local_day(item.files_day) >= bound)
+                if start_of_local_day(item.files_day or _local_day(item.occurred_at)) >= bound
             ]
         if bound is None or len(items) >= window:
             break
@@ -3341,6 +3341,8 @@ def _files_only(item: TimelineItem) -> bool:
         and not item.closure_evidence
         and not item.imported_documents
         and item.historical_note is None
+        and item.submission is None
+        and item.website_overview is None
         and bool(item.events)
         and all(event.event_type == ChangeEventType.EVIDENCE_VERSION_ADDED for event in item.events)
     )
@@ -3356,8 +3358,10 @@ def _one_row_per_day_of_files(items: list[TimelineItem]) -> list[TimelineItem]:
     note added the same day keeps its own row.
 
     Whoever added them: a day's files are one line however many people filed
-    them. With more than one person the line names nobody (`mixed_actors`) and
-    each file says whose it is.
+    them. With more than one person the line names nobody (`mixed_actors`).
+
+    The merged row has no single ``event``: it stands for all of them, so
+    nothing one upload or one e-mail recorded (its summary) reads as the day's.
 
     Never across a stage change: a day on which the Teema moved on reads its
     files on either side of the move, each in the Hetkeseis period it was
@@ -3395,7 +3399,7 @@ def _one_row_per_day_of_files(items: list[TimelineItem]) -> list[TimelineItem]:
         kept.append(
             replace(
                 first,
-                event=events[0],
+                event=None,
                 events=events,
                 summary_verbs=_verbs_for(None, list(events)),
                 files_day=day,
@@ -3778,18 +3782,6 @@ def _with_files(page: list[TimelineItem], user: Any) -> list[TimelineItem]:
     resolved = []
     for item in page:
         files = tuple(found[key] for key in versions_of(item) if key in found)
-        if files and item.mixed_actors:
-            by_version = {
-                event.object_id: event.actor
-                for event in item.events
-                if event.event_type == ChangeEventType.EVIDENCE_VERSION_ADDED
-            }
-            files = tuple(
-                replace(file, added_by=by_version.get(key))
-                for key, file in zip(
-                    (key for key in versions_of(item) if key in found), files, strict=True
-                )
-            )
         if files and item.submission is not None:
             # The letter that went out, said so: on a row that may also carry
             # the opinion's working documents, «which of these was sent» is

@@ -920,11 +920,13 @@ day, these each will have their own point».
   same Tallinn day and the same `Hetkeseis` binding (`ChangeEvent.stage_episode`)
   into one row: «lisas N dokumenti», the first file on its closed line and every
   file under it (`timeline._one_row_per_day_of_files`).
-- Whoever filed them. With more than one person the row names nobody and each
-  file names who added it.
+- Whoever filed them. With more than one person the row names nobody, and no
+  per-file adder is printed in its place (owner rule: no unapproved UI text).
+- The merged row has no single `event`: nothing one upload or one e-mail
+  recorded reads as the day's.
 - The row keeps the key of its earliest member; the others' keys are
   `row_aliases`, drawn as anchors in the row and accepted by `locate_row`, so a
   link copied from a row before the merge still opens this one.
-- Paging: a day's file row is trusted only when its whole day lies inside the
-  bound `matter_timeline` read, so a page never shows part of a day.
+- Paging: `matter_timeline` keeps only whole Tallinn days inside the bound it
+  read, for every row, so offset paging neither repeats nor skips a row.
 

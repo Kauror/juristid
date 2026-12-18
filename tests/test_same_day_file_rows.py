@@ -10,7 +10,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from django.urls import reverse
@@ -91,7 +91,7 @@ def test_different_days_stay_different_rows(normal_matter, specialist, capture_e
     assert all(row.summary_sentence == "lisas dokumendi" for row in rows)
 
 
-def test_two_people_on_one_day_share_the_row_and_each_file_says_whose(
+def test_two_people_on_one_day_share_the_row_which_names_nobody(
     signed_in, normal_matter, specialist, other_specialist, capture_evidence
 ):
     _upload(normal_matter, capture_evidence, "minu.pdf", at=_at(1, 9), actor=specialist)
@@ -101,12 +101,10 @@ def test_two_people_on_one_day_share_the_row_and_each_file_says_whose(
 
     assert row.mixed_actors
     assert row.actor is None
-    assert [(file.label, file.added_by) for file in row.files] == [
-        ("minu.pdf", specialist),
-        ("tema.pdf", other_specialist),
-    ]
+    assert [file.label for file in row.files] == ["minu.pdf", "tema.pdf"]
     html = signed_in.get(reverse("matters:matter_detail", kwargs={"pk": normal_matter.pk}))
-    assert html.content.decode().count('class="uxtl__fileby"') == 2
+    # No per-file adder: the row names nobody, and nothing is added in its place.
+    assert "uxtl__fileby" not in html.content.decode()
 
 
 def test_a_record_added_the_same_day_keeps_its_own_row(normal_matter, specialist, capture_evidence):
@@ -192,3 +190,92 @@ def test_a_page_never_cuts_a_day_in_two(normal_matter, specialist, capture_evide
 
     assert [file.label for file in first[0].files] == ["uus.pdf"]
     assert len(second[0].files) == 5
+
+
+def test_an_opinion_and_a_kaasamine_on_the_same_day_keep_their_own_rows(
+    normal_matter, specialist, capture_evidence
+):
+    from app.matters.enums import EngagementKind
+    from app.matters.services import add_engagement
+    from app.submissions.enums import SubmissionStatus
+    from tests import factories
+
+    _upload(normal_matter, capture_evidence, "esimene.pdf", at=timezone.now(), actor=specialist)
+    with separate_operation(uuid.uuid4()):
+        letter = capture_evidence(
+            normal_matter, b"%PDF-1.4 opinion", "arvamus.pdf", PDF, created_by=specialist
+        )
+        factories.SubmissionFactory(
+            matter=normal_matter,
+            status=SubmissionStatus.SENT,
+            sent_at=timezone.now(),
+            final_version=letter,
+        )
+    with separate_operation(uuid.uuid4()):
+        add_engagement(
+            matter=normal_matter,
+            kind=EngagementKind.values[0],
+            title="Liikmete küsitlus",
+            occurred_on=timezone.localdate(),
+            actor=specialist,
+        )
+    _upload(normal_matter, capture_evidence, "teine.pdf", at=timezone.now(), actor=specialist)
+
+    items, _more = matter_timeline(matter=normal_matter, user=specialist)
+
+    opinions = [item for item in items if item.submission is not None]
+    rounds = [item for item in items if item.is_engagement]
+    assert len(opinions) == 1 and opinions[0].files_day is None
+    assert len(rounds) == 1 and rounds[0].files_day is None
+    (files_row,) = [item for item in items if item.files_day is not None]
+    assert {"esimene.pdf", "teine.pdf"} <= {file.label for file in files_row.files}
+
+
+def test_records_of_one_day_never_straddle_a_page(normal_matter, specialist, capture_evidence):
+    """Offset paging repeats and skips nothing: every row of a day is on one page."""
+    for hour in (8, 10, 12):
+        with _recorded_at(_at(3, hour)), separate_operation(uuid.uuid4()):
+            normal_matter.refresh_from_db()
+            add_procedural_development(
+                matter=normal_matter, author=specialist, title=f"Märge {hour}"
+            )
+    for hour in (9, 11):
+        _upload(normal_matter, capture_evidence, f"f{hour}.pdf", at=_at(3, hour), actor=specialist)
+    _upload(normal_matter, capture_evidence, "uus.pdf", at=_at(1, 9), actor=specialist)
+
+    everything, _more = matter_timeline(matter=normal_matter, user=specialist, limit=500)
+    seen: list[str] = []
+    offset = 0
+    while True:
+        page, more = matter_timeline(matter=normal_matter, user=specialist, limit=2, offset=offset)
+        seen.extend(item.row_key for item in page)
+        offset += len(page)
+        if not more or not page:
+            break
+
+    assert sorted(seen) == sorted(item.row_key for item in everything)
+    assert len(seen) == len(set(seen))
+
+
+def test_a_merged_row_carries_no_one_uploads_details_and_days_follow_tallinn(
+    normal_matter, specialist, capture_evidence
+):
+    """00:30 in Tallinn is still the previous day in UTC; the row goes by Tallinn."""
+    day = timezone.localdate() - timedelta(days=2)
+    half_past_midnight = timezone.make_aware(datetime(day.year, day.month, day.day, 0, 30))
+    late = timezone.make_aware(datetime(day.year, day.month, day.day, 23, 30))
+    the_evening_before = half_past_midnight - timedelta(hours=1)
+    _upload(normal_matter, capture_evidence, "eelmine.pdf", at=the_evening_before, actor=specialist)
+    _upload(normal_matter, capture_evidence, "oo.pdf", at=half_past_midnight, actor=specialist)
+    _upload(normal_matter, capture_evidence, "ohtu.pdf", at=late, actor=specialist)
+
+    rows = _file_rows(normal_matter, specialist)
+
+    assert half_past_midnight.astimezone(UTC).date() < day
+    by_day = {row.files_day: [file.label for file in row.files] for row in rows}
+    assert by_day[day] == ["oo.pdf", "ohtu.pdf"]
+    assert by_day[day - timedelta(days=1)] == ["eelmine.pdf"]
+    merged = next(row for row in rows if row.files_day == day)
+    assert merged.event is None
+    assert merged.actor == specialist
+    assert merged.summary_sentence == "lisas 2 dokumenti"

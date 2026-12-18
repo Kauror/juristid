@@ -25,7 +25,7 @@
 date = 2026-12-18
 basis = "deployment"
 changes = [
-  "Tegevused: ühel päeval lisatud dokumendid on nüüd ühel real («lisas 4 dokumenti»), failid on rea all. Uudis, kaasamine, arvamus ja märge on endiselt eraldi ridadel. Kui sama päeva faile lisas mitu inimest, on iga faili järel lisaja nimi.",
+  "Tegevused: ühel päeval lisatud dokumendid on nüüd ühel real («lisas 4 dokumenti»), failid on rea all. Uudis, kaasamine, arvamus ja märge on endiselt eraldi ridadel.",
   "Statistika → Ülevaade: igal paneelil saab nüüd valida, kuidas andmeid näidata, nagu Seisus, Teemades ja Tegevuses: kuude joonis ka kõrvuti tulpade, joonte või tabelina, rühmad tulpadena (õigusakti liik ka sektorina), jaotused tulpade või sektorina ning pikaajalised trendid joone või tabelina.",
   "Statistika → Seis, Teemad ja Tegevus: «Vali periood» laseb valida mis tahes kaks kuupäeva (näiteks 1.1.–31.3. ühe kvartali jaoks) ning kiirvalikutes on «Viimased 12 kuud». Valitud päevade puhul loetakse teemasid nende saabumise kuupäeva järgi. «Eelmine aasta» kiirvalik on ära; selle aasta saab valida aastate seast.",
   "Statistika: kõigil neljal vahekaardil on ülal sama filtririba: «Käesolev aasta», «Viimased 12 kuud», «Viimased 5 aastat», «Kõik aastad», «Vali aasta», «Vali periood» ja paremal «Kõik juristid». Ülevaates on «Viimased 3 kuud» ja «Viimased 6 kuud» asemel «Vali periood»; Seisus, Teemades ja Tegevuses on aastate rida ja «Vastutaja» valik nüüd selles ribas.",
