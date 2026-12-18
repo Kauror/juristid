@@ -29,7 +29,7 @@ changes = [
   "«Saada vastutajale»: teemat, mille vastutaja ei ole enam aktiivne, loetakse vastutajata teemaks ja teavitust talle ei saadeta. Kui teema antakse üle, liigub lugemata «Vaata üle» teavitus uuele vastutajale.",
   "Kui AI abiline «Mida koda ütles» täidab arvamuse kokkuvõtte, on see teema «Kõik muudatused» lehel kirjena «Arvamuse andmeid parandatud».",
   "E-kirjad (.eml): kiri, mille tekstiosa märgistik on tundmatu või vale, on nüüd otsingus leitav oma sisu järgi; varem jäi sisu otsingust välja või olid täpitähtede asemel asendusmärgid.",
-  "Teema käik: rida «lisas dokumendi» näitab suletuna ka faili nime (kui faile on mitu, siis esimese ja «+ N muud»), nii et ridu saab võrrelda neid avamata. Lahti saab korraga hoida mitu rida. Avatud reas on faili nime järel selle tüüp ja suurus ning «Kopeeri link» on rea pealkirja real kuupäeva järel, mitte eraldi real.",
+  "Tegevused: rida «lisas dokumendi» näitab suletuna ka faili nime (kui faile on mitu, siis esimese ja «+ N muud»), nii et ridu saab võrrelda neid avamata. Lahti saab korraga hoida mitu rida. Avatud reas on faili nime järel selle tüüp ja suurus ning «Kopeeri link» on rea pealkirja real kuupäeva järel, mitte eraldi real. Faili nime järel olev ⓘ avab dokumendi lehe.",
 ]
 
 # r143 (17.12.2026, KO «Build it for the ministry documents as well, document registers»): «Mis eelnõus muutus» ministeeriumide registritest.

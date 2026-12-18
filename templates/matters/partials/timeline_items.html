@@ -411,16 +411,14 @@ record, not professional chronology (master specification 16.5).
             <span class="uxtl__filegroup">
               <span class="uxtl__filegrouplabel">Saadetud</span>
               {% for file in item.opinion_sent_files %}
-                <a class="uxtl__file" href="{{ file.url }}"{% new_tab_attrs file.opens_inline %}>{{ file.label }}{% if file.shown_detail %}<span
-                  class="uxtl__filedetail"> · {{ file.shown_detail }}</span>{% endif %}{% new_tab_note file.opens_inline %}</a>
+                {% include "matters/partials/timeline_file.html" %}
               {% endfor %}
             </span>
           {% endif %}
           <span class="uxtl__filegroup">
             <span class="uxtl__filegrouplabel">Töödokumendid</span>
             {% for file in item.opinion_working_files %}
-              <a class="uxtl__file" href="{{ file.url }}"{% new_tab_attrs file.opens_inline %}>{{ file.label }}{% if file.shown_detail %}<span
-                class="uxtl__filedetail"> · {{ file.shown_detail }}</span>{% endif %}{% new_tab_note file.opens_inline %}</a>
+              {% include "matters/partials/timeline_file.html" %}
             {% endfor %}
           </span>
         {% else %}
@@ -432,8 +430,7 @@ record, not professional chronology (master specification 16.5).
               papers both called `lisa.pdf` rendered as `lisa.pdf lisa.pdf`
               (QA-016, `_disambiguate_files`).
             {% endcomment %}
-            <a class="uxtl__file" href="{{ file.url }}"{% new_tab_attrs file.opens_inline %}>{{ file.label }}{% if file.shown_detail %}<span
-              class="uxtl__filedetail"> · {{ file.shown_detail }}</span>{% endif %}{% new_tab_note file.opens_inline %}</a>
+            {% include "matters/partials/timeline_file.html" %}
           {% endfor %}
         {% endif %}
       {% else %}
@@ -456,6 +453,18 @@ record, not professional chronology (master specification 16.5).
           saved by a persona chosen behind the shared password, so the name is
           not read as a personally verified act (docs/adr/0180 §4).
         {% endcomment %}
+        {% comment %}
+          A row that is not an entry — a stage change, a grouped or imported
+          save — has no record to correct, so its one icon, the link to this
+          history entry, stands **on its line, after the date** (owner
+          2026-12-18): it used to take a line of its own under it, so an open
+          «lisas dokumendi» row was three lines for one file. Beside the line
+          rather than inside it, so the line that names the toggle and the copy
+          button keeps its own words. The closed state hides it with the other
+          line controls (`.uxtl__head > .uxtl__editactions`). An entry carries
+          it with its `Muuda` and `Kustuta` (`entry_body.html`).
+        {% endcomment %}
+        {% if not item.is_entry %}<div class="uxtl__head uxtl__head--line">{% endif %}
         {% if item.completion_text %}
         <p class="uxtl__meta uxtl__meta--done" id="kaik-{{ item.row_key }}-rida">
           <span class="uxtl__check" aria-hidden="true">✓</span>
@@ -482,18 +491,6 @@ record, not professional chronology (master specification 16.5).
           <time class="uxtl__time" datetime="{{ item.occurred_at|date:'c' }}">{{ item.occurred_at|date:"j.n.Y" }}</time>
         </p>
         {% else %}
-        {% comment %}
-          A row that is not an entry — a stage change, a grouped or imported
-          save — has no record to correct, so its one icon, the link to this
-          history entry, stands **on its line, after the date** (owner
-          2026-12-18): it used to take a line of its own under it, so an open
-          «lisas dokumendi» row was three lines for one file. Beside the line
-          rather than inside it, so the line that names the toggle and the copy
-          button keeps its own words. The closed state hides it with the other
-          line controls (`.uxtl__head > .uxtl__editactions`). An entry carries
-          it with its `Muuda` and `Kustuta` (`entry_body.html`).
-        {% endcomment %}
-        {% if not item.is_entry %}<div class="uxtl__head uxtl__head--line">{% endif %}
         <p class="uxtl__meta" id="kaik-{{ item.row_key }}-rida">
           {% comment %}
             A note with no author — one the 2026 Excel pilot carried over from the
@@ -571,12 +568,12 @@ record, not professional chronology (master specification 16.5).
           {% endif %}
           <time class="uxtl__time" datetime="{{ item.occurred_at|date:'c' }}">{{ item.occurred_at|date:"j.n.Y" }}</time>
         </p>
+        {% endif %}
         {% if not item.is_entry %}
           <span class="uxtl__editactions uxtl__permalink">
             {% include "matters/partials/row_copy_link.html" with row_key=item.row_key %}
           </span>
         </div>
-        {% endif %}
         {% endif %}
         {% if item.is_entry %}
           {% comment %}
@@ -604,8 +601,7 @@ record, not professional chronology (master specification 16.5).
             papers both called `lisa.pdf` rendered as `lisa.pdf lisa.pdf`
             (QA-016, `_disambiguate_files`).
           {% endcomment %}
-          <a class="uxtl__file" href="{{ file.url }}"{% new_tab_attrs file.opens_inline %}>{{ file.label }}{% if file.shown_detail %}<span
-            class="uxtl__filedetail"> · {{ file.shown_detail }}</span>{% endif %}{% new_tab_note file.opens_inline %}</a>
+          {% include "matters/partials/timeline_file.html" %}
         {% endfor %}
       {% endif %}
       {% comment %}

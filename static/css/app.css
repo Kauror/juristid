@@ -13646,6 +13646,7 @@ section:has(.pw-more[open]) tbody.uxextra {
  * line and cut short (the whole name is in `title`), and «+ N muud» beside it.
  * Open, the files are listed under the line and the gist steps aside. */
 #teema-vaade-wrap .uxtl__filegist {
+  display: inline-block;
   min-width: 0;
   max-width: 46ch;
   overflow: hidden;
@@ -13656,6 +13657,21 @@ section:has(.pw-more[open]) tbody.uxextra {
 
 #teema-vaade-wrap .uxtl__filegist--more {
   flex: none;
+}
+
+/* A file and the ⓘ to its document page, kept together on one line. */
+#teema-vaade-wrap .uxtl__fileline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  max-width: 100%;
+  min-width: 0;
+  margin-right: var(--spacing-2);
+}
+
+#teema-vaade-wrap .uxtl__fileline > .uxtl__fileinfo {
+  flex: none;
+  margin: 3px 0 0;
 }
 
 @media screen and (scripting: enabled) {
