@@ -99,7 +99,6 @@ from app.reporting.selectors.base import (
     population_for,
     register_url,
     simple_result,
-    visible_matters,
 )
 from app.reporting.selectors.matters import UNKNOWN_YEAR_LABEL
 from app.reporting.selectors.portfolio import MONTH_LABELS, same_day_last_year
@@ -400,16 +399,13 @@ def _read_sent_facts(context: ReportingContext) -> list[OpinionFact]:
     ``visible_matters`` — so with no filter the two tabs count the same opinions
     (KO, 2026-12-18; QA w2-07).
     """
-    from app.reporting import opinions
-
-    wanted = set(visible_matters(context).values_list("pk", flat=True))
+    # The page's sent-opinion facts, read once per request (audit PERF-01):
+    # the same facts on the same Teemad, already narrowed by ``visible_matters``.
     start, end = context.period.start_date, context.period.end_date
     return [
         fact
-        for fact in opinions.opinion_facts(context.viewer)
-        if fact.matter.matter_id in wanted
-        and (start is None or fact.sent_on >= start)
-        and (end is None or fact.sent_on <= end)
+        for fact in sent_opinions.facts(context)
+        if (start is None or fact.sent_on >= start) and (end is None or fact.sent_on <= end)
     ]
 
 
