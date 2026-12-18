@@ -311,6 +311,42 @@ def test_adr_sweep_keeps_the_count_beyond_its_three_pages(door, monkeypatch):
     assert (found.reported, found.short) == (95, 35)
 
 
+class _FormPages:
+    """An opener that answers each ADR results page in turn: bytes, or an error to raise."""
+
+    def __init__(self, outcomes: list[object]):
+        self.outcomes = outcomes
+        self.calls = 0
+
+    def open(self, request, timeout=None):
+        outcome = self.outcomes[self.calls]
+        self.calls += 1
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return _Response(outcome)
+
+
+@pytest.mark.parametrize("second", [b"<html>Hooldus</html>", OSError("ühendus katkes")])
+def test_adr_sweep_keeps_page_one_when_a_later_page_fails(door, monkeypatch, second):
+    """W4-04: a failing second page must not lose the first; the night is PARTIAL."""
+    monkeypatch.setattr(adr, "_opened", {"jm"})
+    first = _adr_page("/jm/dokument/{}", adr.PAGE_SIZE, 45).encode()
+    opener = _FormPages([first, second])
+    monkeypatch.setattr(http, "_FORM_OPENER", opener)
+    found = adr.search_all(adr.JDM, "eelnõu", since=SINCE)
+    assert opener.calls == 2
+    assert len(found) == adr.PAGE_SIZE and (found.reported, found.short) == (45, 25)
+    [line] = candidates.shortfalls(WatchSource.ADR_JDM, [found], since=SINCE)
+    assert "loeti 20 dokumenti 45-st" in line
+
+
+def test_adr_sweep_first_page_failure_is_still_a_failure(door, monkeypatch):
+    monkeypatch.setattr(adr, "_opened", {"jm"})
+    monkeypatch.setattr(http, "_FORM_OPENER", _FormPages([b"<html>Hooldus</html>"]))
+    with pytest.raises(FetchError, match="ei ole tulemuste leht"):
+        adr.search_all(adr.JDM, "eelnõu", since=SINCE)
+
+
 # -- Riigikogu ---------------------------------------------------------------------------
 
 
@@ -460,6 +496,53 @@ def test_sweep_pdr_page_that_ends_inside_the_window_is_partial(monkeypatch, sett
         WatchSource.KLIM_REGISTER.label,
     }
     assert _verdict(run) == nightly_outcome.PARTIAL
+
+
+def _sweep_with_words(monkeypatch, settings, failing: set[str]) -> SweepRun:
+    """Every PDR and ADR register answers «eelnõu» with one row of its own; the
+    ``failing`` words raise `FetchError`."""
+
+    def search_all(register, words, since):
+        if words in failing:
+            raise FetchError(f"{register.code}: HTTP 500")
+        return Found(
+            [
+                Item(
+                    external_id=f"doc:{register.code}:{words}",
+                    title="Uus eelnõu",
+                    occurred_on=TODAY,
+                )
+            ],
+            reported=1 if words == "eelnõu" else 0,
+            rows=1,
+            oldest=TODAY,
+        )
+
+    settings.REGISTER_SWEEP = True
+    settings.REGISTER_WATCH_FETCH = True
+    monkeypatch.setattr(riigikogu, "recent_drafts", lambda since: Found())
+    monkeypatch.setattr(pdr, "search_all", search_all)
+    monkeypatch.setattr(adr, "search_all", search_all)
+    return candidates.sweep(use_ai=False, today=TODAY)
+
+
+@pytest.mark.django_db
+def test_sweep_one_failing_word_keeps_the_other_words_rows(monkeypatch, settings):
+    """W4-04: «väljatöötamiskavatsus» failing kept no «eelnõu» rows before; now they are
+    stored, every register is read, and the failed word makes the night PARTIAL."""
+    run = _sweep_with_words(monkeypatch, settings, {"väljatöötamiskavatsus"})
+    assert run.sources_read == 9 and run.items_new == 8
+    assert len(run.errors) == 8 and all(line["osaline"] for line in run.errors)
+    assert all("«väljatöötamiskavatsus»: " in line["viga"] for line in run.errors)
+    assert "HTTP 500" in run.errors[0]["viga"]
+    assert _verdict(run) == nightly_outcome.PARTIAL
+
+
+@pytest.mark.django_db
+def test_sweep_every_word_failing_is_still_the_sources_error(monkeypatch, settings):
+    run = _sweep_with_words(monkeypatch, settings, set(candidates.SWEEP_WORDS))
+    assert run.sources_read == 1 and run.items_new == 0
+    assert len(run.errors) == 8 and not any(line.get("osaline") for line in run.errors)
 
 
 @pytest.mark.django_db

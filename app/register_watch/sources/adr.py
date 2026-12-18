@@ -152,11 +152,18 @@ def search_all(register: Register, words: str, *, since: dt.date, max_pages: int
     """`search`, page after page while pages come back full (the sweep, ADR 0218 §1).
 
     At most ``max_pages`` pages: the result keeps the first page's «Kokku: N», so
-    what was left beyond them shows as `Found.short`.
+    what was left beyond them shows as `Found.short`. A failure on the first page
+    is a `FetchError`; on a later page the pages already read are kept, and the
+    first page's count above them makes the night PARTIAL (as PDR, TQ-D1-01).
     """
     pages: list[Found] = []
     for number in range(1, max_pages + 1):
-        rows = search(register, words, since=since, page_number=number)
+        try:
+            rows = search(register, words, since=since, page_number=number)
+        except FetchError:
+            if not pages:
+                raise
+            break
         pages.append(rows)
         if len(rows) + rows.unread < PAGE_SIZE:
             break
