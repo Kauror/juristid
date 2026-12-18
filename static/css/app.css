@@ -19990,7 +19990,7 @@ details[open] > .searchgroup__summary .searchgroup__head::before {
 
 .kusi__elapsed {
   font-size: var(--typography-size-meta);
-  font-weight: var(--typography-weight-regular, 400);
+  font-weight: var(--typography-weight-regular);
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
