@@ -117,7 +117,9 @@ def test_below_the_id_limit_a_narrowed_register_is_read_by_id(department_head):
 def _counted(monkeypatch) -> list[bool]:
     reads: list[bool] = []
     for name in ("_opinion_facts", "_declined_facts", "_matter_deadlines"):
-        real = getattr(opinions, name)
+        real = getattr(opinions, name, None)
+        if real is None:  # the code before QA w2-01 read these only uncached
+            continue
 
         def counted(*args, _real=real, **kwargs):
             reads.append(True)
