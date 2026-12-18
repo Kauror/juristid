@@ -61,7 +61,12 @@ from app.documents.extraction.base import ParsedAttachment
 from app.documents.filenames import canonical_filename
 from app.documents.models import Document, DocumentVersion
 from app.documents.services import add_evidence_version, create_document
-from app.documents.signature_images import is_signature_image
+from app.documents.signature_images import (
+    is_image,
+    is_repeated_signature_image,
+    is_signature_image,
+)
+from app.documents.signature_scan import came_in_on_an_earlier_email, parent_html
 from app.documents.uploads import EXTENSION_MIME_TYPES
 
 logger = logging.getLogger(__name__)
@@ -121,6 +126,19 @@ def register_email_attachments(
         )
     )
     matter = parent_version.document.matter
+
+    # The message's HTML body, read once and only when a picture asks: the same
+    # rule `remove_signature_images` scans stored copies by — drawn by `cid:` —
+    # so intake and the scan agree on what a signature is (owner 18.12.2026).
+    html_cache: list[str] = []
+
+    def body_html(filename: str, mime_type: str) -> str:
+        if not is_image(filename=filename, mime_type=mime_type):
+            return ""  # only a picture is ever drawn: no read for a PDF
+        if not html_cache:
+            html_cache.append(parent_html(parent_version))
+        return html_cache[0]
+
     # A signed container's files are what the container *is* — the signed
     # letter and its annexes — not something that arrived with a message, so
     # they are not called e-mail attachments (KO 9.12.2026). Their business
@@ -191,6 +209,7 @@ def register_email_attachments(
                 mime_type=mime_type,
                 size=len(attachment.content),
                 content_id=attachment.content_id,
+                html=body_html(attachment.filename, mime_type),
             ):
                 # Outlook's own name for a picture it put in the body
                 # (`image001.png`) and small enough to be a logo or a banner: a
@@ -206,6 +225,24 @@ def register_email_attachments(
                 continue
 
             digest = hashlib.sha256(attachment.content).hexdigest()
+            if is_repeated_signature_image(
+                filename=attachment.filename,
+                mime_type=mime_type,
+                size=len(attachment.content),
+                content_id=attachment.content_id,
+                html=body_html(attachment.filename, mime_type),
+                seen_before=digest not in seen_here and came_in_on_an_earlier_email(digest),
+            ):
+                # A larger banner (100–300 KB) that every message of a sender
+                # carries: these exact bytes are already stored from another
+                # message, so this copy is the signature again, not an annex
+                # (owner 18.12.2026). A picture seen for the first time is kept.
+                logger.info(
+                    "attachment skipped version=%s ordinal=%d reason=repeated_signature_image",
+                    parent_version.pk,
+                    ordinal,
+                )
+                continue
             _serialise_same_bytes(matter_id=matter.pk, sha256=digest)
             same = seen_here.get(digest) or _current_copy_on_matter(
                 matter=matter, sha256=digest, visibility_override=visibility

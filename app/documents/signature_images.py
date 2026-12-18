@@ -37,6 +37,13 @@ from typing import Literal
 #: kept as a Document even when the body draws it (a pasted screenshot).
 MAX_SIGNATURE_IMAGE_BYTES = 100_000
 
+#: Up to this size, an image the body draws (or under Outlook's own picture name)
+#: is a signature banner too **when its exact bytes have come in before** — on
+#: production every 100–300 KB match but two was the same banner again, 117,946
+#: bytes on five Teemad (owner 18.12.2026). A picture seen once is kept: a
+#: pasted screenshot is drawn the same way and may be the point of the e-mail.
+MAX_REPEATED_SIGNATURE_IMAGE_BYTES = 300_000
+
 IMAGE_EXTENSIONS = frozenset({".png", ".jpg", ".jpeg", ".gif", ".bmp"})
 OUTLOOK_PICTURE_NAME = re.compile(r"^(image\d{3}|~WRD\d{4})\.(png|jpe?g|gif|bmp)$", re.IGNORECASE)
 #: Word's spacer picture: a name no person gives a file.
@@ -69,6 +76,31 @@ def is_signature_image(
     if not is_image(filename=filename, mime_type=mime_type):
         return False
     if size > MAX_SIGNATURE_IMAGE_BYTES:
+        return False
+    if referenced_by_body(content_id, html):
+        return True
+    return bool(OUTLOOK_PICTURE_NAME.match((filename or "").strip()))
+
+
+def is_repeated_signature_image(
+    *,
+    filename: str,
+    mime_type: str,
+    size: int,
+    seen_before: bool,
+    content_id: str = "",
+    html: str = "",
+) -> bool:
+    """A banner too big for `is_signature_image` that has arrived before, byte for byte.
+
+    Between `MAX_SIGNATURE_IMAGE_BYTES` and `MAX_REPEATED_SIGNATURE_IMAGE_BYTES`,
+    drawn by the body or under Outlook's picture name, and ``seen_before``: the
+    same SHA-256 is already stored from another message. Smaller ones are
+    `is_signature_image`'s; larger ones and one-offs stay Documents.
+    """
+    if not seen_before or not is_image(filename=filename, mime_type=mime_type):
+        return False
+    if not MAX_SIGNATURE_IMAGE_BYTES < size <= MAX_REPEATED_SIGNATURE_IMAGE_BYTES:
         return False
     if referenced_by_body(content_id, html):
         return True
