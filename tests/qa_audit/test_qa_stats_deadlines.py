@@ -3,7 +3,8 @@
 Built on the hand-derived management world (`tests/test_reporting_management`,
 day fixed at 13.10.2026) and adding the shapes it does not hold:
 
-* a deadline revised twice before sending — preparation reads the first;
+* a deadline revised twice before sending — preparation reads the last one
+  (the deadline in force; one rule since 18.12.2026, ADR 0160 §3 note);
 * a letter sent at 00:30 Tallinn the day after the deadline (still the deadline
   day in UTC) — late;
 * a TEST twin and a restricted Matter with the same full history — record
@@ -88,11 +89,11 @@ def twice_moved(mgmt):  # noqa: F811
     return m
 
 
-def test_preparation_time_reads_the_first_of_several_deadlines(mgmt, twice_moved):  # noqa: F811
+def test_preparation_time_reads_the_deadline_in_force_of_several(mgmt, twice_moved):  # noqa: F811
     rows = {r.title: r for r in management.preparation_rows(ctx(mgmt.head))}
     row = rows[twice_moved.title]
-    assert row.deadline == date(2026, 6, 10)
-    assert row.days == 9 and row.group == "8-14"
+    assert row.deadline == date(2026, 6, 30)
+    assert row.days == 29 and row.group == "22-30"
 
 
 def test_twice_moved_answer_is_judged_against_the_deadline_in_force_at_sending(mgmt, twice_moved):  # noqa: F811

@@ -799,6 +799,13 @@ def assign_matter(
     matter.owner = owner
     matter.save(update_fields=["owner", "updated_at"])
 
+    # A still-unread «Vaata üle» is addressed to whoever owns the Teema: it
+    # goes to the new owner, or is removed where nobody could take it (code QA
+    # W1-02). Under the Matter lock taken above, like `request_review`.
+    from app.notifications.review_requests import follow_owner
+
+    follow_owner(matter=matter, owner=owner)
+
     # The open next step follows the file, when it was following the file.
     #
     # `set_next_action` defaults `responsible` to the Matter's owner, so an

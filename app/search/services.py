@@ -623,6 +623,40 @@ def _seqscan_off() -> str:
         return str(cursor.fetchone()[0])
 
 
+@contextmanager
+def bitmap_first() -> Iterator[None]:
+    """Inside `index_first`: plain index scans off too, for an aggregate over every match.
+
+    The facets and the grouped Teemad page (KO 17.12.2026) read every match,
+    not a ranked top: no ``LIMIT`` decides their order. Denied a sequential
+    scan, the planner walked the whole projection through the ``matter_id``
+    btree for them, the whole predicate a filter on each of 97,000 rows: for
+    «eelnõu» 1.2 and 0.6 seconds on production (2026-12-17, QA w2-06), twice
+    r135's whole page. With plain index scans off as well it reads the matches
+    through the GIN and trigram indexes as one bitmap: 0.35 and 0.5 seconds.
+
+    Only the plan changes, as with `index_first`, and only for the statements
+    inside: the setting is put back when the block ends, by an error too. It is
+    transaction-local, so it is used inside `index_first`, which opens the
+    transaction a request does not have.
+    """
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT current_setting('enable_indexscan'),"
+            " set_config('enable_indexscan', 'off', true)"
+        )
+        before = str(cursor.fetchone()[0])
+    try:
+        yield
+    finally:
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT set_config('enable_indexscan', %s, true)", [before])
+        except DatabaseError:
+            # As in `index_first`: the failed transaction's rollback takes it.
+            pass
+
+
 def visible_documents(user: Any) -> QuerySet[SearchDocument]:
     """The projection, scoped to one user, before any query term is applied.
 
@@ -1778,7 +1812,7 @@ def search_facets(
     term = clean_query(query)
     if not term:
         return []
-    with index_first():
+    with index_first(), bitmap_first():
         rows = (
             search_documents(query=term, user=user, source_kinds=source_kinds, narrowing=narrowing)
             .order_by()
@@ -1886,19 +1920,22 @@ def search_grouped_page(
         )
         if not 1 <= number <= _DIRECT_PAGE_LIMIT:
             number = 1
-        bottom = (number - 1) * per_page
-        rows = list(grouped[bottom : bottom + per_page])
-        if not rows and number > 1:
-            count = total if total is not None else _count_groups(grouped)
-            number = max((count + per_page - 1) // per_page, 1)
+        # The Teemad and their count aggregate every match. The best hits
+        # below are a few Teemad's rows, which the `matter_id` index serves.
+        with bitmap_first():
             bottom = (number - 1) * per_page
             rows = list(grouped[bottom : bottom + per_page])
-        if len(rows) < per_page:
-            count = bottom + len(rows)
-        elif total is not None:
-            count = total
-        else:
-            count = _count_groups(grouped)
+            if not rows and number > 1:
+                count = total if total is not None else _count_groups(grouped)
+                number = max((count + per_page - 1) // per_page, 1)
+                bottom = (number - 1) * per_page
+                rows = list(grouped[bottom : bottom + per_page])
+            if len(rows) < per_page:
+                count = bottom + len(rows)
+            elif total is not None:
+                count = total
+            else:
+                count = _count_groups(grouped)
         ids = [row["matter_id"] for row in rows]
         best = (
             documents.filter(matter_id__in=ids)

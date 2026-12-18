@@ -1,7 +1,8 @@
 """Untrusted text placed inside a model prompt's data tags (security audit S-05, 13.12.2026).
 
 Every prompt that hands the model text it did not write wraps that text in tags
-(``<opinion>``, ``<topic>``, ``<survey>``, ``<round>``, ``<source>``) and its
+(``<opinion>``, ``<topic>``, ``<survey>``, ``<round>``, ``<source>``,
+``<letter>``) and its
 system prompt says that everything inside is data, never instructions. That only
 holds if the text cannot close the tag itself: an opinion containing
 ``</opinion>`` would end the data block early, and whatever followed would read
@@ -19,8 +20,9 @@ from __future__ import annotations
 import re
 from typing import Any
 
-#: The data tags the prompts use. A new prompt with a new tag adds it here.
-PROMPT_TAGS = ("opinion", "topic", "survey", "round", "source")
+#: The data tags the prompts use. A new prompt with a new tag adds it here;
+#: `tests/test_prompt_data.py` fails a prompt module whose tag is missing (code QA w3-02).
+PROMPT_TAGS = ("opinion", "topic", "survey", "round", "source", "letter")
 
 _TAG = re.compile(r"<(?=\s*/?\s*(?:" + "|".join(PROMPT_TAGS) + r")\b)", re.IGNORECASE)
 NEUTRAL_BRACKET = "\u2039"

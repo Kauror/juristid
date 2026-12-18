@@ -204,3 +204,28 @@ def test_one_valdkond_narrows_every_figure_and_lists_its_opinions(
     assert "opinions" not in readers.opinion_statistics(specialist, year=2026)
     with pytest.raises(InvalidArgument, match="Keskkond"):
         readers.opinion_statistics(specialist, valdkond="Kosmos")
+
+
+def test_the_listed_addressee_is_never_an_organisation_only_copied_in(specialist, settings):
+    """An opinion's `addressee` is where it was sent: a «Teadmiseks» recipient is not
+    listed (ENG-061 class, code QA w3-01)."""
+    from app.submissions.models import Submission, SubmissionRecipient
+    from app.submissions.services import set_recipients
+
+    settings.JURISTID_PUBLIC_ORIGIN = "https://juristid.example.test"
+    matter = factories.MatterFactory(owner=specialist, title="Teema A")
+    submission = factories.send_opinion_through_services(matter, specialist)
+    Submission.objects.filter(pk=submission.pk).update(
+        sent_at=timezone.make_aware(dt.datetime(2026, 6, 1, 10, 0))
+    )
+    SubmissionRecipient.objects.filter(submission=submission).delete()
+    addressee = factories.OrganisationFactory(name="Rahandusministeerium")
+    copied = factories.OrganisationFactory(name="Riigikogu majanduskomisjon")
+    set_recipients(
+        submission=submission, addressees=[addressee], for_information=[copied], audit=False
+    )
+
+    answer = readers.opinion_statistics(specialist, year=2026, with_opinions=True)
+
+    (row,) = [row for row in answer["opinions"] if row["title"] == "Teema A"]
+    assert row["addressee"] == "Rahandusministeerium"

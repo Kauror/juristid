@@ -25,6 +25,7 @@ import math
 from dataclasses import dataclass
 
 from app.reporting.metric_types import Matrix, MetricResult, Segment
+from app.reporting.rounding import one_decimal_percent, percent
 
 #: Trend viewBox. Fixed units, scaled by CSS: the SVG is drawn once in abstract
 #: coordinates and stretches to whatever column it lands in.
@@ -49,11 +50,20 @@ class Bar:
     url: str
     note: str
     is_unknown: bool
+    #: What ``share`` is a share of, so the label is worked out exactly (A-03).
+    base: int = 0
+
+    @property
+    def share_number(self) -> str:
+        """The share to one decimal, a half rounded up, with a decimal comma."""
+        if not self.base:
+            return "0,0"
+        return one_decimal_percent(self.value, self.base).replace(".", ",")
 
     @property
     def share_text(self) -> str:
         """For a reader: Estonian uses a decimal comma."""
-        return f"{self.share * 100:.1f}%".replace(".", ",")
+        return f"{self.share_number}%"
 
     @property
     def width_css(self) -> str:
@@ -137,7 +147,7 @@ def bars(result: MetricResult, *, limit: int | None = None) -> list[Bar]:
         segments = segments[:limit]
 
     largest = max((segment.value for segment in segments), default=0)
-    total = sum(segment.value for segment in segments)
+    total = result.share_base
 
     return [
         Bar(
@@ -145,6 +155,7 @@ def bars(result: MetricResult, *, limit: int | None = None) -> list[Bar]:
             value=segment.value,
             width=(100.0 * segment.value / largest) if largest else 0.0,
             share=(segment.value / total) if total else 0.0,
+            base=total,
             url=segment.url,
             note=segment.note,
             is_unknown=segment.is_unknown,
@@ -193,12 +204,12 @@ def summarise(result: MetricResult, *, top: int = 3) -> str:
     if not result.segments:
         return "Andmeid ei ole."
 
-    total = result.segment_total
+    total = result.share_base
     ordered = sorted(result.segments, key=lambda segment: segment.value, reverse=True)
     leading = ordered[:top]
     parts = [
         f"{segment.label} {segment.value}"
-        + (f" ({100.0 * segment.value / total:.0f}%)" if total else "")
+        + (f" ({percent(segment.value, total)}%)" if total else "")
         for segment in leading
     ]
     tail = len(ordered) - len(leading)
@@ -385,7 +396,7 @@ def donut(result: MetricResult) -> Donut | None:
     if not 2 <= len(segments) <= SECTOR_MAX_SLICES:
         return None
     total = sum(segment.value for segment in segments)
-    if result.population_count and total > result.population_count:
+    if result.groups_overlap:
         # Overlapping groups (a Teema in two valdkonnad): the slices add up to
         # more than the records, so a ring and its «kokku» would contradict
         # the card. No «Sektor» for such a breakdown.
@@ -407,7 +418,7 @@ def donut(result: MetricResult) -> Donut | None:
                 series=series,
                 label=segment.label,
                 value=segment.value,
-                share_text=f"{100.0 * segment.value / total:.0f}%",
+                share_text=f"{percent(segment.value, total)}%",
                 url=segment.url,
             )
         )

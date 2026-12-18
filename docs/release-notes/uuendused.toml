@@ -7,6 +7,25 @@
 # `basis`, `revisions` ja `prs` on hooldaja märkmed. Neid lehel ei näidata ja
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
+# QA w2-02 (17.12.2026, koodi-QA): kattuvate rühmade «Osakaal» teemade arvust, mitte rühmade summast.
+# QA w2-03 (17.12.2026, koodi-QA, A-03 jätk): Statistika ümardab poole üles ka ülejäänud kohtades.
+# QA w2-07 (17.12.2026, koodi-QA): «Aeg arvamuse koostamiseks» sama tähtajaga kui Ülevaade (ADR 0160 märkus).
+# Koodi QA 12.2026 (KO, w3-01): «Küsi» arvamuste loetelus adressaadiks ainult adressaadid.
+# Koodi QA 12.2026 (KO, W1-01 + W1-02): «Saada vastutajale» lahkunud vastutajale ei lähe; ootel «Vaata üle» liigub üleandmisel uuele vastutajale.
+# Koodi QA 12.2026 (KO, w3-02 + w3-03): AI kokkuvõte teema muudatuste ajaloos; <letter> andmesilt.
+# Kuupäev = paigalduse päev; paranda, kui paigaldus jääb hilisemaks. Kui sama päeva kirje on juba olemas, lisa rida sinna.
+[[day]]
+date = 2026-12-18
+basis = "deployment"
+changes = [
+  "Statistika: kui teema võib olla mitmes rühmas (näiteks mitmes valdkonnas), on «Osakaal» nüüd osa teemade arvust, mitte rühmade summast, nii tabelis kui ka ploki CSV-failis. Osakaalud võivad siis kokku anda üle 100%.",
+  "Statistika: ka «Aeg arvamuse koostamiseks» mediaan, sektori ja tabeli osakaalud ning protsentuaalne muutus ümardatakse nüüd poole üles (näiteks 10,5 päeva on 11 ja 12,5% on 13%), nagu teistes Statistika arvudes.",
+  "Statistika → Tegevus: «Aeg arvamuse koostamiseks» arvestab nüüd sama arvamuse tähtaega kui Ülevaade (kehtiv või viimati lõppenud tähtaeg, mitte esimene), nii et sama teema saab mõlemal vahekaardil sama arvu päevi.",
+  "Statistika → Küsi: arvamuste loetelus on adressaadina ainult asutus, kellele arvamus saadeti; teadmiseks saatmise saajaid adressaadina ei näidata.",
+  "«Saada vastutajale»: teemat, mille vastutaja ei ole enam aktiivne, loetakse vastutajata teemaks ja teavitust talle ei saadeta. Kui teema antakse üle, liigub lugemata «Vaata üle» teavitus uuele vastutajale.",
+  "Kui AI abiline «Mida koda ütles» täidab arvamuse kokkuvõtte, on see teema «Kõik muudatused» lehel kirjena «Arvamuse andmeid parandatud».",
+]
+
 # r143 (17.12.2026, KO «Build it for the ministry documents as well, document registers»): «Mis eelnõus muutus» ministeeriumide registritest.
 # KO 17.12 (UI-parandused, «fix the ui issues i gave»): «Arvamuse tähtajad» faili olemasolu järgi, «Valitsuse selgitus» täislaiuses.
 # KO 17.12 («Vaata üle … the lawyer who's responsible will get a notification»; nimi «Saada vastutajale», KO 08:59Z): nupp teemade valikuribal.

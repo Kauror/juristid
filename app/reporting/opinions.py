@@ -43,6 +43,7 @@ nothing and an administrator without a business role reads an empty list
 
 from __future__ import annotations
 
+from collections.abc import Container
 from dataclasses import dataclass, replace
 from datetime import date
 from typing import Any
@@ -730,38 +731,51 @@ def matter_deadlines(user: Any, matters: dict[Any, MatterFacts]) -> dict[Any, da
     """Each Teema's `Arvamuse tähtaeg`: the open one, else the one last ended.
 
     For «how long was Koda given to answer», which is asked of every Teema
-    that had a request — sent, not sent or still open. The open request is
-    `Matter.response_deadline`; an ended one is the newest
-    `MatterResponseDeadline`; a Teema imported already answered carries it on
-    its imported statement (`request_deadline`).
+    that had a request — sent, not sent or still open. The rule is
+    :func:`deadlines_given`; this reads it for the reader's own Teemad.
     """
-    from app.legacy_import.lovable_sync_models import LovableOpinionOutcome
-    from app.matters.models import Matter, MatterResponseDeadline
+    from app.matters.models import Matter
 
     if not matters:
         return {}
-    scope = _scope(user, matters, matters)
+    return deadlines_given(_scope(user, matters, matters), matters, Matter.objects.visible_to(user))
+
+
+def deadlines_given(scope: Any, wanted: Container[Any], visible: Any) -> dict[Any, date]:
+    """The one rule for «how long was Koda given to answer» (QA w2-07).
+
+    The open request is `Matter.response_deadline`; an ended one is the newest
+    `MatterResponseDeadline`; a Teema imported already answered carries it on
+    its imported statement (`request_deadline`). Each later source overrides
+    the earlier one. Ülevaade, its group tables, «Küsi», the MCP statistics and
+    Tegevus's «Aeg arvamuse koostamiseks» all read it, so the same Teema is
+    given the same number of days everywhere.
+
+    ``scope`` is what ``matter_id__in`` is asked with, ``wanted`` the Teemad
+    kept, and ``visible`` the Matter queryset the reader may see.
+    """
+    from app.legacy_import.lovable_sync_models import LovableOpinionOutcome
+    from app.matters.models import MatterResponseDeadline
+
     out: dict[Any, date] = {}
     for matter_id, deadline in (
         LovableOpinionOutcome.objects.filter(matter_id__in=scope, request_deadline__isnull=False)
         .order_by("matter_id", "recorded_at", "created_at")
         .values_list("matter_id", "request_deadline")
     ):
-        if deadline is not None and matter_id in matters:
+        if deadline is not None and matter_id in wanted:
             out[matter_id] = deadline
     for matter_id, deadline in (
         MatterResponseDeadline.objects.filter(matter_id__in=scope)
         .order_by("matter_id", "ended_at")
         .values_list("matter_id", "deadline")
     ):
-        if matter_id in matters:
+        if matter_id in wanted:
             out[matter_id] = deadline
-    for matter_id, deadline in (
-        Matter.objects.visible_to(user)
-        .filter(pk__in=scope, response_deadline__isnull=False)
-        .values_list("pk", "response_deadline")
-    ):
-        if deadline is not None and matter_id in matters:
+    for matter_id, deadline in visible.filter(
+        pk__in=scope, response_deadline__isnull=False
+    ).values_list("pk", "response_deadline"):
+        if deadline is not None and matter_id in wanted:
             out[matter_id] = deadline
     return out
 

@@ -4703,7 +4703,7 @@ def _valdkond_of(user: Any, wanted: str) -> tuple[str, str]:
 
 def _opinion_list(found: Any) -> dict[str, Any]:
     """The period's opinions, newest first: what was sent, on which Teema, to whom."""
-    from app.submissions.models import Submission
+    from app.submissions.models import SubmissionRecipient
 
     period = found.period
     facts = sorted(
@@ -4715,9 +4715,14 @@ def _opinion_list(found: Any) -> dict[str, Any]:
     submission_ids = [
         f.record_id.split(":", 1)[1] for f in shown if f.record_id.startswith("submission:")
     ]
+    # Addressees only: an organisation copied in («Teadmiseks») is not where the
+    # opinion was sent (ENG-061, code QA w3-01). The one definition is
+    # `SubmissionRecipientQuerySet.addressees`.
     addressees: dict[str, list[str]] = {}
-    for pk, name in Submission.objects.filter(pk__in=submission_ids).values_list(
-        "pk", "recipients__name"
+    for pk, name in (
+        SubmissionRecipient.objects.addressees()
+        .filter(submission_id__in=submission_ids)
+        .values_list("submission_id", "organisation__name")
     ):
         if name:
             addressees.setdefault(str(pk), []).append(name)

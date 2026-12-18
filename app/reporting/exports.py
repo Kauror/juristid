@@ -360,11 +360,6 @@ def export_url(context: ReportingContext, slug: str, **extra: str) -> str:
 # ---------------------------------------------------------------------------
 
 
-def _decimal(value: float) -> str:
-    """A share for Estonian Excel: a decimal comma, one place, no percent sign."""
-    return f"{value:.1f}".replace(".", ",")
-
-
 def _segment_rows(result: MetricResult, *, trend: bool) -> Iterator[list[Any]]:
     """The block's table as the page prints it: a period list, or a breakdown."""
     rows = charts.bars(result)
@@ -377,7 +372,7 @@ def _segment_rows(result: MetricResult, *, trend: bool) -> Iterator[list[Any]]:
     yield ["Rühm", "Arv", "Osakaal (%)", *(["Märkus"] if has_notes else [])]
     for bar in rows:
         label = f"{bar.label} (määramata)" if bar.is_unknown else bar.label
-        yield [label, bar.value, _decimal(bar.share * 100), *([bar.note] if has_notes else [])]
+        yield [label, bar.value, bar.share_number, *([bar.note] if has_notes else [])]
 
 
 def _matrix_rows(matrix: Matrix) -> Iterator[list[Any]]:
