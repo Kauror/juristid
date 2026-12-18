@@ -31,6 +31,8 @@ from datetime import date, datetime
 
 from django.db import models
 
+from app.reporting.rounding import one_decimal_percent
+
 
 class MetricStatus(models.TextChoices):
     """Whether the number may be read as a measurement.
@@ -282,7 +284,8 @@ class Comparison:
         if percentage is None:
             return ""
         sign = "+" if percentage > 0 else ("−" if percentage < 0 else "")
-        return f"{sign}{abs(percentage):.1f}%".replace(".", ",")
+        shown = one_decimal_percent(abs(self.absolute_change), self.previous_value)
+        return f"{sign}{shown}%".replace(".", ",")
 
 
 @dataclass(frozen=True)

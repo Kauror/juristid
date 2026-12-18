@@ -43,3 +43,16 @@ def percent(part: int, total: int) -> int:
     if total <= 0:
         raise ValueError("percent() needs a positive total")
     return (200 * part + total) // (2 * total)
+
+
+def one_decimal_percent(part: int, total: int) -> str:
+    """``part`` of ``total`` as a percentage to one decimal, with a point.
+
+    Worked out in integers like ``percent``: 1 of 16 is exactly 6.25 and shows
+    as 6.3, where ``one_decimal(1 / 16 * 100)`` could meet binary noise first
+    (23 of 80 is 28.749999… as a float). ``total`` must be positive.
+    """
+    if total <= 0:
+        raise ValueError("one_decimal_percent() needs a positive total")
+    tenths = (2000 * part + total) // (2 * total)
+    return f"{tenths // 10}.{tenths % 10}"

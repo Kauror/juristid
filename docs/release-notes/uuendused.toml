@@ -8,12 +8,14 @@
 # need ei tohi jõuda `changes` teksti. Vt docs/release-notes/README.md.
 
 # QA w2-02 (17.12.2026, koodi-QA): kattuvate rühmade «Osakaal» teemade arvust, mitte rühmade summast.
+# QA w2-03 (17.12.2026, koodi-QA, A-03 jätk): Statistika ümardab poole üles ka ülejäänud kohtades.
 # Kuupäev = paigalduse päev; paranda, kui paigaldus jääb hilisemaks. Kui sama päeva kirje on juba olemas, lisa rida sinna.
 [[day]]
 date = 2026-12-18
 basis = "deployment"
 changes = [
   "Statistika: kui teema võib olla mitmes rühmas (näiteks mitmes valdkonnas), on «Osakaal» nüüd osa teemade arvust, mitte rühmade summast, nii tabelis kui ka ploki CSV-failis. Osakaalud võivad siis kokku anda üle 100%.",
+  "Statistika: ka «Aeg arvamuse koostamiseks» mediaan, sektori ja tabeli osakaalud ning protsentuaalne muutus ümardatakse nüüd poole üles (näiteks 10,5 päeva on 11 ja 12,5% on 13%), nagu teistes Statistika arvudes.",
 ]
 
 # r143 (17.12.2026, KO «Build it for the ministry documents as well, document registers»): «Mis eelnõus muutus» ministeeriumide registritest.
