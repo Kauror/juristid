@@ -1,0 +1,10 @@
+{% load document_files %}{% comment %}
+One file under a `Teema käik` row: its name opens the exact bytes, and the
+quiet text after it says its type and size («PDF · 173 kB», owner 2026-12-18)
+and, for two files of one name and size, which one (QA-016). The ⓘ after it is
+the document's own page — where it came from, its versions, the e-mail it
+arrived in — the same icon as a historical file's; named «Dokumendi leht» alone, so the file's own link stays the only one named by the file
+(`timeline_historical_files.html`). The caller's loop variable is `file`, a
+`ChronologyFile`.
+{% endcomment %}<span class="uxtl__fileline"><a class="uxtl__file" href="{{ file.url }}"{% new_tab_attrs file.opens_inline %}>{{ file.label }}{% if file.shown_detail %}<span
+  class="uxtl__filedetail"> · {{ file.shown_detail }}</span>{% endif %}{% new_tab_note file.opens_inline %}</a>{% if file.info_url %}<a class="uxtl__icon uxtl__fileinfo" href="{{ file.info_url }}" title="Dokumendi leht">{% include "matters/partials/action_icon.html" with name="info" %}<span class="visually-hidden">Dokumendi leht</span></a>{% endif %}</span>

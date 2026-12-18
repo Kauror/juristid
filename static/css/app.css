@@ -13627,6 +13627,59 @@ section:has(.pw-more[open]) tbody.uxextra {
   margin: 2px 0 0;
 }
 
+/* Since 2026-12-18 that icon sits on the line itself, after the date
+ * (`.uxtl__head--line`), so an open row is its line and its files. The line
+ * keeps its own bottom margin; the icon takes none. */
+#teema-vaade-wrap .uxtl__head--line > .uxtl__meta {
+  margin-bottom: 0;
+}
+
+#teema-vaade-wrap .uxtl__head--line {
+  margin-bottom: 4px;
+}
+
+#teema-vaade-wrap .uxtl__head--line > .uxtl__permalink {
+  margin: 0;
+}
+
+/* **Which file**, on a closed row's line: the first file's name, muted, one
+ * line and cut short (the whole name is in `title`), and «+ N muud» beside it.
+ * Open, the files are listed under the line and the gist steps aside. */
+#teema-vaade-wrap .uxtl__filegist {
+  display: inline-block;
+  min-width: 0;
+  max-width: 46ch;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+}
+
+#teema-vaade-wrap .uxtl__filegist--more {
+  flex: none;
+}
+
+/* A file and the ⓘ to its document page, kept together on one line. */
+#teema-vaade-wrap .uxtl__fileline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  max-width: 100%;
+  min-width: 0;
+  margin-right: var(--spacing-2);
+}
+
+#teema-vaade-wrap .uxtl__fileline > .uxtl__fileinfo {
+  flex: none;
+  margin: 3px 0 0;
+}
+
+@media screen and (scripting: enabled) {
+  #teema-vaade-wrap .uxtl__item--open .uxtl__filegist {
+    display: none;
+  }
+}
+
 /* **The row a save just wrote, or a link just opened**, for a moment.
  * `app.js` adds the class only once the server's answer is on the page — the
  * answer marks the row (`data-salvestatud`) — and takes it off again after a
