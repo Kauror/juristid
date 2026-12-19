@@ -22,9 +22,12 @@ is how each of them reached production:
 * **1.3.1**: data tables without a name (A11Y-13) and links inside an SVG
   that says it is a picture (A11Y-12).
 * **Forced colours** (A11Y-14): the Statistika bars vanished.
-* **2.5.8 Target size** is measured and *reported*, not enforced: the inline
-  links and the dense register are exempt in ways a geometric probe cannot
-  judge, so the numbers go to the report for a person to read.
+* **2.5.8 Target size** is measured and *reported* for every control, and
+  *enforced* for buttons (2026-12-19, owner's decision): every button and
+  disclosure trigger is at least `--target-min` (24px), the same size
+  everywhere. Inline links and the dense rows of Minu asjad and Osakond stay
+  as they are — exempt in ways a geometric probe cannot judge — so those
+  numbers still go to the report for a person to read.
 
 **The restored Minu asjad and Osakond layout is not moved by any of this.**
 The fixes are accessible names, ARIA state, focus and key handling there; the
@@ -46,6 +49,7 @@ from e2e.conftest import (
     create_matter,
     document_overflows,
     open_add_panel,
+    open_matter,
     sign_in,
     unique_title,
 )
@@ -294,6 +298,50 @@ def test_target_sizes_are_reported(page, base_url, record_property):
         report[path] = page.evaluate(SMALL_TARGETS)
     record_property("target_size_under_24px", report)
     assert set(report) == {"/minu-asjad/", "/teemad/?olek=koik", "/minu-asjad/tahtajad/"}
+
+
+#: Buttons and disclosure triggers only: the controls the owner had brought to
+#: one size. Not links, not form fields.
+SMALL_BUTTONS = r"""
+() => {
+  const small = [];
+  for (const el of document.querySelectorAll('button, summary, [role=button], .button')) {
+    if (el.matches(EXEMPT)) continue;
+    const box = el.getBoundingClientRect();
+    if (!box.width || !box.height) continue;
+    if (box.width < 23.9 || box.height < 23.9) {
+      small.push(el.tagName.toLowerCase() + '.' + [...el.classList].join('.')
+        + ' ' + box.width.toFixed(1) + 'x' + box.height.toFixed(1));
+    }
+  }
+  return small;
+}
+"""
+
+#: Kept small on purpose: a skip-search button nobody sees, and Osakond's
+#: day headings, which are rows of the dense layout the owner restored.
+BUTTON_EXEMPT = ".visually-hidden, .uxdl__head"
+
+
+def test_every_button_is_at_least_24px(page, base_url):
+    """2.5.8: one minimum for every button and trigger (`--target-min`)."""
+    sign_in(page, base_url, SANDRA)
+    teema = open_matter(page, base_url, OPEN_TITLE)
+    found = {}
+    for path in (
+        "/minu-asjad/",
+        "/minu-asjad/statistika/",
+        "/minu-asjad/tahtajad/",
+        "/osakond/",
+        "/teemad/?olek=koik",
+        teema,
+    ):
+        page.goto(path if path.startswith("http") else f"{base_url}{path}")
+        page.wait_for_load_state("networkidle")
+        small = page.evaluate(SMALL_BUTTONS.replace("EXEMPT", repr(BUTTON_EXEMPT)))
+        if small:
+            found[path] = small
+    assert found == {}
 
 
 # ---------------------------------------------------------------------------

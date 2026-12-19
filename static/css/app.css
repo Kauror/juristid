@@ -1501,6 +1501,9 @@ p.formnote {
   align-items: center;
   gap: var(--spacing-1);
   list-style: none;
+  /* A full-size target; the heading row keeps its height. */
+  min-height: var(--target-min);
+  margin-block: -5px;
 }
 
 .colhead__trigger::-webkit-details-marker {
@@ -1763,7 +1766,8 @@ th[aria-sort="descending"] .colhead__mark::after {
 
 .inlineedit__trigger {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
+  min-height: var(--target-min);
   gap: var(--spacing-05);
   max-width: 22ch;
   border-bottom: 1px dashed var(--border-strong);
@@ -2185,6 +2189,7 @@ th[aria-sort="descending"] .colhead__mark::after {
   color: var(--text-secondary);
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius-control);
+  min-height: var(--target-min);
   padding: 3px 10px;
   background: none;
   cursor: pointer;
@@ -2819,7 +2824,7 @@ fieldset.field > legend {
 }
 
 .button--tiny {
-  min-height: 22px;
+  min-height: var(--target-min);
   padding: 1px var(--spacing-2);
   font-size: var(--typography-size-label);
 }
@@ -2839,6 +2844,7 @@ fieldset.field > legend {
 
 .disclosure__summary {
   cursor: pointer;
+  padding-block: 2px;
   font-size: var(--typography-size-meta);
   font-weight: var(--typography-weight-semibold);
   color: var(--text-secondary);
@@ -7340,6 +7346,7 @@ fieldset,
   list-style: none;
   cursor: pointer;
   display: block;
+  padding-block: 2px;
 }
 
 .summary__trigger::-webkit-details-marker {
@@ -8261,10 +8268,6 @@ button.opinionmenu__item {
   margin-left: 0;
 }
 
-.doctable .doctable__actions .button--tiny {
-  min-height: 24px;
-}
-
 /* The `.versions*` disclosure that used to live in this table's `Versioon`
    cell is gone with the column. Versioning itself is untouched — the history
    is on the document's own page, which styles it with the ordinary `.table`
@@ -8675,6 +8678,13 @@ button.opinionmenu__item {
   line-height: 1;
   padding: 2px var(--spacing-1);
   border-radius: var(--radius-chip);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  /* The heading line keeps its height. */
+  margin-block: -3px;
 }
 
 .headmenu__trigger::-webkit-details-marker {
@@ -8931,8 +8941,8 @@ button.opinionmenu__item {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: var(--target-min);
+  height: var(--target-min);
   padding: 0;
   border: 0;
   border-radius: var(--radius-circle);
@@ -9461,6 +9471,13 @@ button.opinionmenu__item {
   line-height: 1;
   padding: 4px 6px;
   border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  /* The row keeps its height: the extra 3px is taken back here. */
+  margin-block: -1.5px;
 }
 
 .rowmenu__trigger::-webkit-details-marker {
@@ -9582,6 +9599,7 @@ button.opinionmenu__item {
   cursor: pointer;
   display: flex;
   align-items: baseline;
+  padding-block: 2px;
   gap: var(--spacing-25);
 }
 
@@ -10856,6 +10874,7 @@ button.opinionmenu__item {
   cursor: pointer;
   display: inline-flex;
   align-items: center;
+  min-height: var(--target-min);
   padding: 0 var(--spacing-25);
   font-size: var(--typography-size-row);
   font-weight: var(--typography-weight-semibold);
@@ -12208,10 +12227,12 @@ section:has(.pw-more[open]) tbody.uxextra {
 
 .teema .rail .relatedmaterials__picker > .disclosure__summary {
   position: absolute;
-  top: 0;
+  /* A full-size target with the text where it was. */
+  top: -4px;
   right: 0;
   display: inline-block;
   list-style: none;
+  padding-top: 4px;
   padding-bottom: 1px;
   border-bottom: 1px dashed var(--border-strong);
   font-size: var(--typography-size-sm);
@@ -13021,6 +13042,8 @@ section:has(.pw-more[open]) tbody.uxextra {
 #teema-vaade-wrap .tl-step__actslink {
   font-size: var(--typography-size-meta-sm);
   line-height: 1.3;
+  /* Inline: the padding enlarges the target and moves no line. */
+  padding-block: 5px;
 }
 
 #teema-vaade-wrap .tl-step__dot {
@@ -13090,6 +13113,9 @@ section:has(.pw-more[open]) tbody.uxextra {
   text-align: inherit;
   cursor: pointer;
   border-radius: 2px;
+  /* A full-size target; the step line keeps its height. */
+  padding-block: 4px;
+  margin-block: -4px;
 }
 
 #teema-vaade-wrap .tl-step__pick:hover {
@@ -13245,6 +13271,9 @@ section:has(.pw-more[open]) tbody.uxextra {
   list-style: none;
   cursor: pointer;
   border-radius: 2px;
+  /* A full-size target; the step line keeps its height. */
+  padding-block: 5px;
+  margin-block: -5px;
 }
 
 #teema-vaade-wrap .tl-step__sum::-webkit-details-marker {
@@ -14377,8 +14406,9 @@ section:has(.pw-more[open]) tbody.uxextra {
 .curact__plannedrow .quietbutton {
   padding-top: 0;
   padding-bottom: 0;
-  min-height: 0;
   line-height: 1.35;
+  /* Full size, and the row keeps its height. */
+  margin-block: -3px;
 }
 
 .curact__plannedrow > .curact__edit,
@@ -14463,6 +14493,11 @@ section:has(.pw-more[open]) tbody.uxextra {
 /* A text button: quiet, but the whole glyph is the target and the focus ring is
  * the page's own. `×` on a suggestion is secondary to `Alusta` beside it. */
 .quietbutton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
   padding: 2px var(--spacing-1);
   border: 0;
   background: none;
@@ -15950,6 +15985,9 @@ a.jcal__daynum {
 }
 
 .wcal__view {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
   padding: 2px var(--spacing-15);
   font-size: var(--typography-size-meta-sm);
   color: var(--text-secondary);
@@ -16604,6 +16642,9 @@ a.jcal__daynum {
 .wcal__shiftbtn {
   list-style: none;
   cursor: pointer;
+  display: flex;
+  align-items: center;
+  min-height: var(--target-min);
   font-size: var(--typography-size-meta-sm);
   color: var(--accent-link);
 }
@@ -17616,6 +17657,9 @@ a.jcal__daynum {
   list-style: none;
   border-radius: var(--radius-sm);
   cursor: pointer;
+  /* A full-size target; the history list keeps its spacing. */
+  padding-block: 3px;
+  margin-block: -3px;
 }
 
 #teema-vaade-wrap .uxtl__histline::-webkit-details-marker {
@@ -18383,6 +18427,10 @@ a.statcol:hover .statcol__value {
 .mystats__hintbutton {
   width: auto;
   height: auto;
+  /* A full-size target inside a line of text: the negative margin gives back
+     what the line would otherwise grow by. */
+  min-height: var(--target-min);
+  margin-block: -5px;
   padding: 0 var(--spacing-1);
   border-radius: var(--radius-sm);
   font-size: var(--typography-size-meta-sm);

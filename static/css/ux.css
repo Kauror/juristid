@@ -989,6 +989,7 @@
 .uxassign__trigger {
   display: inline-flex;
   align-items: center;
+  min-height: var(--target-min);
   font: 600 var(--typography-size-meta)/1.3 var(--typography-font-sans);
   padding: 2px 8px;
   border-radius: 4px;
