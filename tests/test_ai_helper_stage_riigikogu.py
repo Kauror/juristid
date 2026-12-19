@@ -34,6 +34,7 @@ INITIATED = dt.date(2026, 3, 1)
 INIT_UUID = "11111111-1111-1111-1111-111111111111"
 SECOND_UUID = "22222222-2222-2222-2222-222222222222"
 LIST_UUID = "33333333-3333-3333-3333-333333333333"
+THIRD_UUID = "44444444-4444-4444-4444-444444444444"
 
 INIT = (
     "Ettevõtlusseadus\n"
@@ -89,7 +90,7 @@ def _text(name: str, reading: str, file_uuid: str = "", title: str = "", created
     }
 
 
-def _detail(*, second: bool = True, amendments: bool = True) -> dict[str, Any]:
+def _detail(*, second: bool = True, amendments: bool = True, third: bool = False) -> dict[str, Any]:
     texts = [
         _text("Seaduseelnõu.docx", "INITIATION", INIT_UUID, created="2026-03-01"),
         _text("Seletuskiri.docx", "INITIATION", title="Seletuskiri"),
@@ -106,6 +107,10 @@ def _detail(*, second: bool = True, amendments: bool = True) -> dict[str, Any]:
                 LIST_UUID,
                 title="Muudatusettepanekute loetelu",
             )
+        )
+    if third:
+        texts.append(
+            _text("892_SE_III_Eelnõu.docx", "THIRD_READING", THIRD_UUID, created="2026-06-01")
         )
     return {"texts": texts}
 
@@ -125,6 +130,7 @@ class Riigikogu:
             INIT_UUID: INIT,
             SECOND_UUID: SECOND,
             LIST_UUID: AMENDMENTS,
+            THIRD_UUID: SECOND,
         }
         self.broken: set[str] = set()
         self.fetched: list[str] = []
@@ -239,12 +245,11 @@ def _respond(prompt: str) -> dict[str, Any]:
             ),
         ]
     else:  # the changed provisions of the reading
+        newest = THIRD_UUID if THIRD_UUID in prompt else SECOND_UUID
         rows = [
             # Not in the changed provisions: dropped by the quote check.
-            _row(prompt, BEFORE_1, "REFLECTED", "Trahv on kuni 1000 eurot.", SECOND_UUID),
-            _row(
-                prompt, BEFORE_2, "REFLECTED", "Aruande esitamise tähtaeg on 30 päeva.", SECOND_UUID
-            ),
+            _row(prompt, BEFORE_1, "REFLECTED", "Trahv on kuni 1000 eurot.", newest),
+            _row(prompt, BEFORE_2, "REFLECTED", "Aruande esitamise tähtaeg on 30 päeva.", newest),
         ]
     return {"proposals": rows}
 
@@ -477,3 +482,43 @@ def test_koda_alone_under_any_of_its_names_is_not_shared():
     assert not stage_riigikogu.shared(entry("Eesti Kaubandus-Tööstuskoda"))
     assert stage_riigikogu.shared(entry("Eesti Kaubandus-Tööstuskoda ja Eesti Tööandjate Keskliit"))
     assert stage_riigikogu.shared(entry("Majanduskomisjon, Eesti Kaubandus-Tööstuskoda"))
+
+
+def test_a_change_made_at_an_earlier_reading_is_still_sent_from_the_newest_text(riigikogu):
+    # Changed at the second reading; the third text is the second's, word for word.
+    _, early, _ = _setup(riigikogu, amendments=False, third=True)
+    model = _model()
+
+    result = _night(model)
+
+    (prompt,) = [p for p in model.prompts if THIRD_UUID in p]
+    assert "§ 2. Aruande esitamise tähtaeg on 30 päeva." in prompt
+    assert "Seadust kohaldatakse ettevõtjatele" not in prompt
+    assert result.sent == 2 and all(SECOND_UUID not in p for p in model.prompts)
+    reading = _current(early[1], ProposalStage.READING)
+    assert reading is not None and reading.source_document == THIRD_UUID
+    assert reading.stage_label == "III lugemine"
+    # A second night with nothing new sends nothing.
+    assert _night(model).sent == 0 and len(model.prompts) == 2
+
+
+def test_a_bill_unchanged_since_its_initiation_sends_nothing_at_any_reading(riigikogu):
+    _setup(riigikogu, amendments=False, third=True)
+    riigikogu.files[SECOND_UUID] = INIT
+    riigikogu.files[THIRD_UUID] = INIT
+    model = _model()
+
+    result = _night(model)
+
+    assert result.sent == 1 and all("Trahv on kuni" in p for p in model.prompts)
+    assert not ProposalOutcome.objects.filter(stage=ProposalStage.READING).exists()
+
+
+def test_a_long_set_of_changes_keeps_the_named_provisions_first():
+    proposal = KodaProposal(text="Muuta", provision="§ 7")
+    wording = [f"§ {n}. {'Sõnad ' * 12}säte {n}." for n in range(1, 10)]
+
+    text = stage_riigikogu._cut([], wording, [proposal], 300)
+
+    assert text.startswith("§ 7.") and "§ 1." in text and "§ 9." not in text
+    assert len(text) <= 300 and text == stage_riigikogu._cut([], wording, [proposal], 300)

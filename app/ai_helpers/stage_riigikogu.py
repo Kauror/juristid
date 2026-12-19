@@ -15,9 +15,12 @@ and texts are read from the Riigikogu API (public, read-only, `riigikogu.client`
   list of amendments, read without a model (`riigikogu.evidence.koda_entries`); only the
   entries that name koda are sent, verbatim, and the model only ties each to a proposal of
   the ledger (DIRECT, or SHARED when koda is one of several proposers). Then, for the
-  proposals no official entry settled, the provisions that changed between the previous
-  text and this one (`versions.compare`, no model): their new wording only. Nothing
-  changed, nothing is sent: the earlier stage's outcome stands.
+  proposals no official entry settled, every provision whose wording differs from the
+  bill as initiated (its earliest text, `versions.compare`, no model): added or changed,
+  their new wording only, cut like the initiation text when longer than the prompt holds.
+  Compared with the initiation and not with the previous reading, so a bill first seen at
+  a later reading still has the changes of every earlier one read. Nothing differs,
+  nothing is sent: the earlier stage's outcome stands.
 
 Every request goes through `outcomes.judge`, which caches by the proposals' and the
 sources' digests: the document ids and digests here are stable between nights, so an
@@ -223,6 +226,18 @@ def _extract(source: analysis.Source, proposals: list[KodaProposal]) -> analysis
         source.text[start:end].strip()
         for start, end in zip(starts, [*starts[1:], len(source.text)], strict=True)
     ]
+    text = _cut(([preamble] if preamble else []), sections, proposals, room)
+    return analysis.Source(
+        document=source.document,
+        text=text,
+        digest=hashlib.sha256(text.encode()).hexdigest(),
+        label=source.label,
+    )
+
+
+def _cut(head: list[str], sections: list[str], proposals: list[KodaProposal], room: int) -> str:
+    """``head``, the sections the proposals name (in order), then the others in order while
+    they fit in ``room``: deterministic, the same input gives the same text."""
     wanted = named_sections(proposals)
 
     def number(section: str) -> str:
@@ -230,8 +245,7 @@ def _extract(source: analysis.Source, proposals: list[KodaProposal]) -> analysis
         return found.group() if found else ""
 
     named = [i for i, s in enumerate(sections) if number(s) in wanted]
-    kept = [preamble] if preamble else []
-    kept += [sections[i] for i in named]
+    kept = [*head, *(sections[i] for i in named)]
     used = sum(len(k) + 1 for k in kept)
     for index, section in enumerate(sections):
         if index in named:
@@ -240,13 +254,7 @@ def _extract(source: analysis.Source, proposals: list[KodaProposal]) -> analysis
             break
         kept.append(section)
         used += len(section) + 1
-    text = "\n".join(kept)
-    return analysis.Source(
-        document=source.document,
-        text=text,
-        digest=hashlib.sha256(text.encode()).hexdigest(),
-        label=source.label,
-    )
+    return "\n".join(kept)
 
 
 # -- READING ------------------------------------------------------------------------
@@ -317,7 +325,7 @@ def _reading(
     model: Any,
     result: runner.Result,
 ) -> bool:
-    previous, newest = found[-2], found[-1]
+    earliest, newest = found[0], found[-1]
     # A proposal an official list already settled is never re-read from a text.
     settled: set[Any] = set(
         ProposalOutcome.objects.filter(
@@ -368,7 +376,7 @@ def _reading(
         left = [p for p in left if (_sent_on(p) or published) <= published]
     if not left:
         return False
-    old, new = text_of(previous), text_of(newest)
+    old, new = text_of(earliest), text_of(newest)
     if old is None or new is None:
         result.failed += 1
         return False
@@ -381,8 +389,11 @@ def _reading(
         f"{c.provision} {c.after}" for c in compared.changes if c.kind in ("added", "changed")
     ]
     if not wording:
-        return False  # nothing changed: the earlier stage's outcome stands
+        return False  # nothing differs: the earlier stage's outcome stands
     text = "\n".join(wording)
+    room = analysis.MAX_INPUT_CHARS - _head_chars(left)
+    if len(text) > room:
+        text = _cut([], wording, left, room)
     shown = outcomes.Evidence(
         analysis.Source(
             document=newest.file_uuid,
