@@ -25,6 +25,7 @@
 # KO 18.12 («every single one of those also needs a select period selection»): «Vali periood» ja «Viimased 12 kuud» kõigil Statistika vahekaartidel (ADR 0261).
 # KO 18.12.2026 («a feedback layer … Anna tagasisidet … everybody can see the comments»): tagasiside lehtedel (ADR 0263).
 # KO 19.12.2026 («fix them both»; «let's call it … Eelnõude töölaud»; «where the UI needs to cancel … tühista», «kustuta … delete»): sõnastuse audit W1–W14.
+# KO 19.12.2026 («fix them both»; täpsuse audit A-1..A-5): Küsi ja ChatGPT loevad arhiiviteemasid, «kellele» kõigi arvamuste kohta, arv vale rea juures märgitakse.
 [[day]]
 date = 2026-12-19
 basis = "deployment"
@@ -32,7 +33,8 @@ changes = [
   "Tagasiside: iga lehe vasakus alanurgas on nupp «Anna tagasisidet». Vajuta sellele, klõpsa lehel kohale, mida kommentaar puudutab, või vali tekst, kirjuta kommentaar ja vajuta «Salvesta». Kommentaariga salvestatakse leht, koht, valitud tekst ja pilt ekraanist. Kommentaarid on lehel nummerdatud märkidena kõigile näha ja avanevad klõpsuga; kõik kommentaarid on koos Haldus → Tagasiside lehel.",
   "Rakenduse nimi on nüüd «Eelnõude töölaud», nagu Lovable'is: brauseri sakk on näiteks «Statistika — eelnõude töölaud», sama nimi on sisselogimislehel ja e-kirjades.",
   "Nuppude sõnad on ühtlustatud: vormi sulgemine ja kuupäeva tühistamine on «Tühista», kirje või faili eemaldamine on «Kustuta», teema sulgemine on «Sulge teema» ja allalaadimine «Laadi alla». «Järgmine samm» on nüüd igal pool «Järgmine tegevus».",
-  "Kuupäevad on igal pool kujul 8.10.2026 ja kellaajad 14:30."
+  "Kuupäevad on igal pool kujul 8.10.2026 ja kellaajad 14:30.",
+  "Küsi ja ChatGPT: teemade arvudes on nüüd ka registri arhiiviteemad, nagu Statistikas (2026. aasta teemasid oli seni 207, õigesti 297). Küsimusele «kellele saatis koda arvamusi» vastatakse kõigi arvamuste kohta ja öeldakse, mitmel adressaat puudub. Kui vastuses on arv ühe asutuse või inimese juures, kuid tabelis on sellel real teine arv, märgitakse see kontrollimiseks."
 ]
 
 [[day]]

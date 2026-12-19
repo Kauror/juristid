@@ -284,3 +284,66 @@ def unverified_numbers(
         if found.group(0) not in missing:
             missing.append(found.group(0))
     return missing
+
+
+#: How far after a row's label the sentence's number may stand to be read as that row's.
+_LABEL_REACH = 30
+
+
+def _row_labels(node: Any, out: dict[str, set[Decimal]]) -> None:
+    """Every row's text labels, each with the numbers of the rows that carry it."""
+    if isinstance(node, list):
+        for value in node:
+            _row_labels(value, out)
+        return
+    if not isinstance(node, dict):
+        return
+    numbers = known_numbers({k: v for k, v in node.items() if not isinstance(v, dict | list)})
+    for value in node.values():
+        if isinstance(value, str) and len(value) >= 4 and not any(c.isdigit() for c in value):
+            out.setdefault(value, set()).update(numbers)
+        elif isinstance(value, dict | list):
+            _row_labels(value, out)
+
+
+def mislabelled_numbers(sentence: str, results: Any) -> list[str]:
+    """Numbers the sentence gives a row's label that are not that row's (audit A-3, 19.12.2026).
+
+    «Kliimaministeerium 18-ga» passed `unverified_numbers` because 18 was another
+    ministry's count in the same table; the Kliimaministeerium row said 21. A number is
+    read as a label's when it follows the label within `_LABEL_REACH` characters, with no
+    other number between; a year written as a year is not a count and is passed over.
+    Flagged as «18 (Kliimaministeerium)».
+    """
+    labels: dict[str, set[Decimal]] = {}
+    _row_labels(results, labels)
+    text = sentence or ""
+    places = sorted(
+        (match.end(), label)
+        for label in labels
+        if label in text
+        for match in re.finditer(re.escape(label), text)
+    )
+    flagged: list[str] = []
+    for found in _NUMBER.finditer(text):
+        if _written_as_year(text, found.start(), found.end()):
+            continue
+        value = _decimal(found.group(0))
+        if value is None:
+            continue
+        before = [
+            (end, label)
+            for end, label in places
+            if end <= found.start()
+            and found.start() - end <= _LABEL_REACH
+            and not _NUMBER.search(text[end : found.start()])
+        ]
+        if not before:
+            continue
+        label = max(before)[1]
+        candidates = {value, value.quantize(Decimal("0.1")), value.quantize(Decimal("1"))}
+        if not candidates & labels[label]:
+            mark = f"{found.group(0).strip()} ({label})"
+            if mark not in flagged:
+                flagged.append(mark)
+    return flagged

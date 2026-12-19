@@ -12,7 +12,7 @@ from datetime import date
 
 import pytest
 
-from app.matters.enums import MatterDataClass
+from app.matters.enums import MatterDataClass, RecordMode
 from app.mcp_server import readers
 from app.mcp_server.readers import InvalidArgument, NotFound
 from app.register_watch import candidate_notices
@@ -68,6 +68,22 @@ def test_a_count_is_a_count_of_the_callers_matters(specialist, other_specialist)
     counts = _by(per_owner, "owner")
     assert counts[specialist.display_name]["count"] == 2
     assert counts[other_specialist.display_name]["count"] == 1
+
+
+def test_the_register_archive_is_counted_as_statistika_counts_it(specialist):
+    """Accuracy audit A-1, 19.12.2026: a FULL-only base left 90 of 2026's 297 Teemad out,
+    so «Mitu teemat on 2026. aasta viitenumbriga?» was answered 207. An archive record
+    counts, can be told apart by `record_mode`, and is one `get_matter` opens."""
+    _matter(specialist)
+    archived = _matter(specialist, record_mode=RecordMode.ARCHIVE)
+
+    assert readers.query_data(specialist, entity="matters")["rows"] == [{"count": 2}]
+    by_mode = readers.query_data(specialist, entity="matters", group_by=["record_mode"])
+    assert {row["record_mode"]: row["count"] for row in by_mode["rows"]} == {
+        "FULL": 1,
+        "ARCHIVE": 1,
+    }
+    assert readers.resolve_matter(specialist, str(archived.pk)).pk == archived.pk
 
 
 def test_filters_year_and_dates_and_text(specialist):

@@ -58,10 +58,32 @@ def _scalar(value: Any) -> Any:
     return None
 
 
-def sanitise_arguments(arguments: Any) -> dict[str, Any]:
-    """The arguments as they are kept: scalars and short lists of scalars, texts clipped.
+def _plain(value: Any) -> Any:
+    """A validated argument model as the dict the caller sent; anything else as it is."""
+    dump = getattr(value, "model_dump", None)
+    return dump(by_alias=True, exclude_none=True) if callable(dump) else value
 
-    A nested object, a long list or anything else is dropped; the whole is bounded, and a
+
+def _flat(item: dict[Any, Any]) -> dict[str, Any]:
+    """A dict's scalars and short lists of scalars, as `sanitise_arguments` keeps them."""
+    kept: dict[str, Any] = {}
+    for key, value in list(item.items())[:MAX_KEYS]:
+        value = _plain(value)
+        if isinstance(value, list):
+            kept[str(key)[:MAX_KEY_CHARS]] = [
+                _scalar(v) for v in value[:MAX_LIST_ITEMS] if not isinstance(v, (dict, list))
+            ]
+        elif not isinstance(value, dict):
+            kept[str(key)[:MAX_KEY_CHARS]] = _scalar(value)
+    return kept
+
+
+def sanitise_arguments(arguments: Any) -> dict[str, Any]:
+    """The arguments as they are kept: scalars and short lists of scalars or of flat objects
+    (a filter), texts clipped.
+
+    A nested object at the top, anything deeper than one level, a long list or anything
+    else is dropped; the whole is bounded, and a
     too-large result is replaced by a marker rather than stored.
     """
     if not isinstance(arguments, dict):
@@ -70,11 +92,17 @@ def sanitise_arguments(arguments: Any) -> dict[str, Any]:
     for key, value in list(arguments.items())[:MAX_KEYS]:
         name = str(key)[:MAX_KEY_CHARS]
         if isinstance(value, list):
-            items = [
-                _scalar(item)
-                for item in value[:MAX_LIST_ITEMS]
-                if not isinstance(item, (dict, list))
-            ]
+            items = []
+            for item in value[:MAX_LIST_ITEMS]:
+                item = _plain(item)
+                if isinstance(item, dict):
+                    # One level: a query_data filter or metric ({field, op, value}) is the
+                    # model's own choice and is kept flat; anything deeper is dropped. Before
+                    # 19.12.2026 these were stored as null, so a call could not be checked
+                    # again (accuracy audit A-5).
+                    items.append(_flat(item))
+                elif not isinstance(item, list):
+                    items.append(_scalar(item))
             kept[name] = items
         elif isinstance(value, dict):
             continue

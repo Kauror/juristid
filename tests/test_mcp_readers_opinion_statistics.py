@@ -229,3 +229,34 @@ def test_the_listed_addressee_is_never_an_organisation_only_copied_in(specialist
 
     (row,) = [row for row in answer["opinions"] if row["title"] == "Teema A"]
     assert row["addressee"] == "Rahandusministeerium"
+
+
+def test_by_addressee_counts_every_opinion_and_names_the_ones_without_one(specialist):
+    """«Kellele saatis koda…» (accuracy audit A-2, 19.12.2026): where the opinions went,
+    over the same opinions as `opinions_sent`. An imported opinion has no addressee on
+    record and is counted under «Adressaat märkimata», never dropped; a copy is not one."""
+    from app.submissions.models import Submission, SubmissionRecipient
+    from app.submissions.services import set_recipients
+
+    matter = factories.MatterFactory(owner=specialist, title="Teema A")
+    submission = factories.send_opinion_through_services(matter, specialist)
+    Submission.objects.filter(pk=submission.pk).update(
+        sent_at=timezone.make_aware(dt.datetime(2026, 6, 1, 10, 0))
+    )
+    SubmissionRecipient.objects.filter(submission=submission).delete()
+    set_recipients(
+        submission=submission,
+        addressees=[factories.OrganisationFactory(name="Kliimaministeerium")],
+        for_information=[factories.OrganisationFactory(name="Riigikogu")],
+        audit=False,
+    )
+    _sent(specialist, dt.date(2026, 7, 1))
+    _sent(specialist, dt.date(2026, 8, 1))
+
+    answer = readers.opinion_statistics(specialist, year=2026)
+
+    assert answer["figures"]["opinions_sent"] == 3
+    assert answer["by_addressee"] == [
+        {"label": "Kliimaministeerium", "sent": 1},
+        {"label": readers.NO_ADDRESSEE, "sent": 2},
+    ]
