@@ -1,0 +1,47 @@
+{% comment %}
+«Teiste seisukohad» on the Teema's «AI» tab (docs/adr/0264 §7, ADR 0227 §3): per bill the
+Teema follows, the table of `riigikogu/_positions.html` with «Kinnita» / «Jäta kõrvale» on
+each position. A position set aside is not shown; a confirmed one is marked «Kinnitatud».
+{% endcomment %}
+{% for row in section.bills %}{% with bill=row.bill analysis=row.analysis %}
+<h3 class="acctsection__title">{{ bill.mark }} {{ bill.type_code }} {{ bill.title }}{% if bill.url %} · <a href="{{ bill.url }}" rel="noopener" target="_blank">Riigikogus</a>{% endif %}</h3>
+{% if analysis and analysis.status == "DONE" %}
+<div class="rkanalysis">
+  <p class="rkanalysis__label">{% if analysis.mocked %}Näidis: mudeli vastus on simuleeritud.{% else %}Mudeli koostatud ülevaade{% endif %} · {{ analysis.created_at|date:"j.n.Y" }}{% if analysis.rejected %} · {{ analysis.rejected|length }} väidet jäeti välja, sest nende tsitaati ei leitud allikast{% endif %}</p>
+  {% if row.issues %}
+  <table class="rkanalysis__table">
+    <caption class="visually-hidden">Organisatsioonide seisukohad küsimuste kaupa</caption>
+    <thead><tr><th scope="col">Küsimus</th><th scope="col">Organisatsioon</th><th scope="col">Seisukoht</th><th scope="col">Koja omaga</th></tr></thead>
+    <tbody>
+      {% for group in row.issues %}{% with issue=group.issue %}
+        {% for item in group.positions %}{% with position=item.position %}
+          <tr>
+            {% if forloop.first %}<th scope="rowgroup" rowspan="{{ group.rows }}">{{ issue.issue }}{% if issue.provision %}<span class="regwatch__meta"> · {{ issue.provision }}</span>{% endif %}</th>{% endif %}
+            <td>{{ position.organisation }}</td>
+            <td>{{ position.stance }}<details class="rkanalysis__quote"><summary>Lõik allikast</summary><blockquote class="rkinv__evidence">{{ position.quote }}</blockquote></details>
+              {% if item.confirmed %}<span class="classify__meta">Kinnitatud</span>
+              {% elif ai_may_decide %}
+              <form class="classify__form" method="post" action="{% url 'matters:matter_ai_decide_key' pk=matter.pk helper='seisukohad' %}">
+                {% csrf_token %}
+                <input type="hidden" name="leid" value="{{ item.fingerprint }}">
+                <button type="submit" name="otsus" value="kinnita" class="button button--primary button--tiny">Kinnita</button>
+                <button type="submit" name="otsus" value="jata" class="button button--quiet button--tiny">Jäta kõrvale</button>
+              </form>
+              {% endif %}
+            </td>
+            <td class="rkanalysis__relation rkanalysis__relation--{{ position.relation|lower }}">
+              {% if position.relation == "SAME" %}Sama{% elif position.relation == "PARTIAL" %}Osaliselt sama{% elif position.relation == "DIFFERENT" %}Erinev{% elif position.relation == "ADDITIONAL" %}Lisaargument{% elif position.relation == "NO_POSITION" %}Seisukohta ei väljendanud{% else %}Tõendeid napib{% endif %}
+            </td>
+          </tr>
+        {% endwith %}{% endfor %}
+      {% endwith %}{% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</div>
+{% else %}
+<p class="regwatch__meta">Veel võrdlemata.</p>
+{% endif %}
+{% endwith %}{% empty %}
+<p class="statpanel__empty">Selle teema eelnõu ei ole võrdlemiseks valitud.</p>
+{% endfor %}

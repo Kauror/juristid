@@ -1,0 +1,472 @@
+"""«Teiste seisukohad»: other organisations' positions on a followed bill beside koda's (ADR 0264).
+
+ADR 0227 built the analysis (`AnalysisType.POSITIONS`): the opinions on one Riigikogu
+bill, issue by issue, each organisation's position resting on a passage of its own
+opinion found word for word, with its relation to koda's position on that issue. This
+helper gives it a caller.
+
+Which bills: the Riigikogu bills open, sendable Teemad in the switch's scope follow (an
+active RIIGIKOGU watch target), at most `BILLS_MAX`: the bills never analysed first, then
+the longest unchecked; at most ``limit`` of them a run.
+
+The sources of one bill, read from the Riigikogu API (public, read-only,
+`riigikogu.client`, a `client.Budget` per bill): the bill's detail lists its opinions
+(``opinions[]``). The detail is read directly rather than through
+`riigikogu.responses.store_opinions`, which stores every listed opinion as a document
+row and keeps no file's access restriction: here only a ``PUBLIC`` file is taken, and
+nothing is stored but the analysis. koda's own opinion (its title names koda, as
+`store_opinions` recognises it) is the first source; when the Riigikogu lists none, the
+newest sent «Koja arvamus» of a Teema in scope that follows the bill, neither it nor its
+file «Piiratud», with e-mail addresses and phone numbers removed (`koda_said.scrub`).
+With no koda opinion at all the bill is skipped. The other organisations' opinions
+follow, newest first, at most `OTHERS_MAX`; every source is cut so that all of them fit
+in `analysis.MAX_INPUT_CHARS` (`shares`), because the pipeline would otherwise drop the
+last ones whole.
+
+Text read from a document is data, never instructions (ADR 0227 §7); a position whose
+quote is not in its source is dropped by the pipeline. An unchanged set of opinions is
+never sent twice: a bill whose listed opinions are the ones its current analysis read is
+not even downloaded again, and the pipeline caches by the documents' digests besides.
+
+A person decides each position on the Teema's «AI» tab (`FindingDecision`, tied to the
+position's source document and passage, so it survives a re-analysis): «Jäta kõrvale»
+hides it, «Kinnita» marks it confirmed. Nothing else is written.
+
+This switch authorises ADR 0227's pipeline for those bills only; the global
+``RIIGIKOGU_DOCUMENT_AI`` stays off.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import logging
+from dataclasses import dataclass, replace
+from typing import Any
+
+from django.conf import settings
+from django.db import IntegrityError, transaction
+from django.http import Http404
+from django.utils import timezone
+
+from app.ai_helpers import koda_said, outcomes, runner, switches
+from app.ai_helpers import teema as ai_teema
+from app.ai_helpers.enums import Helper, ProposalStatus
+from app.ai_helpers.models import BILLS_MAX, FindingDecision, HelperSwitch
+from app.core.errors import DomainError
+from app.riigikogu import analysis, bills, client, documents, organisation
+from app.riigikogu.enums import AnalysisStatus, AnalysisType, TextStatus
+from app.riigikogu.models import Analysis, Bill
+
+logger = logging.getLogger(__name__)
+
+SERVICE = "ai_helper_positions"
+#: The decision route's slug (`matters:matter_ai_decide_key`).
+SLUG = "seisukohad"
+#: Other organisations' opinions read for one bill, newest first.
+OTHERS_MAX = 8
+#: Requests one bill may make of the Riigikogu API: its detail, koda's opinion and the others'.
+REQUESTS_PER_BILL = 2 + OTHERS_MAX
+#: koda's opinion's share of `analysis.MAX_INPUT_CHARS` when the others need the rest.
+KODA_SHARE = 40_000
+#: Of one opinion's files, the one read (the signed container is not).
+PREFERRED = (".docx", ".pdf")
+KODA_LABEL = "Koja arvamus"
+NO_KODA = "koja arvamust ei leitud"
+NO_OTHERS = "teiste arvamusi ei leitud"
+UNREADABLE = "koja arvamust ei õnnestunud lugeda"
+UNKNOWN = "Tundmatu otsus."
+#: The words of `matters.views.AI_NOT_HERE`: a finding that is not this Teema's.
+NOT_HERE = "Seda AI leidu siin ei ole."
+
+TASK = (
+    "The first source is the opinion of the Estonian Chamber of Commerce and Industry (koda) "
+    "on the Riigikogu bill named below; the other sources are other organisations' opinions "
+    "on the same bill. Group the other organisations' positions by issue. For each position "
+    "give the organisation, its stance in one sentence, a passage quoted verbatim from its own "
+    "opinion, that source's document id, and its relation to koda's position on the same "
+    "issue: SAME, PARTIAL, DIFFERENT, ADDITIONAL (an argument koda did not make), NO_POSITION "
+    "or INSUFFICIENT. Do not list koda's own positions. Bill:"
+)
+
+
+@dataclass(frozen=True)
+class Opinion:
+    """One opinion the Riigikogu lists for a bill, with the file that is read."""
+
+    document: str
+    title: str
+    date: str
+    file_uuid: str
+    file_name: str
+    koda: bool
+
+
+def opinions_of(detail: dict[str, Any]) -> list[Opinion]:
+    """The bill's listed opinions with a public, readable file, newest first."""
+    import re
+
+    found: list[Opinion] = []
+    for row in detail.get("opinions") or []:
+        if not isinstance(row, dict) or not row.get("uuid"):
+            continue
+        title = str(row.get("title") or "").strip()
+        if title.casefold().startswith("kaasamiskiri"):
+            continue
+        files = [
+            f
+            for f in row.get("files") or []
+            if isinstance(f, dict)
+            and f.get("uuid")
+            and str(f.get("accessRestrictionType") or "") == "PUBLIC"
+            and str(f.get("fileName") or "").casefold().endswith(PREFERRED)
+        ]
+        if not files:
+            continue
+        files.sort(key=lambda f: _rank(str(f.get("fileName") or "")))
+        lead = re.split(
+            r"\s+(arvamus|seisukoh|ettepanek|pöördumi|ühispöördumi)", title, maxsplit=1, flags=re.I
+        )[0]
+        found.append(
+            Opinion(
+                document=str(row["uuid"]),
+                title=title,
+                date=str(row.get("date") or ""),
+                file_uuid=str(files[0]["uuid"]),
+                file_name=str(files[0].get("fileName") or ""),
+                koda=organisation.names_koda(lead),
+            )
+        )
+    found.sort(key=lambda o: o.date, reverse=True)
+    return found
+
+
+def _rank(name: str) -> int:
+    lowered = name.casefold()
+    return next(i for i, suffix in enumerate(PREFERRED) if lowered.endswith(suffix))
+
+
+def shares(koda: int, others: list[int], total: int = analysis.MAX_INPUT_CHARS) -> list[int]:
+    """How many characters of each source fit: koda's first, then the others'.
+
+    koda's opinion takes all of itself up to `KODA_SHARE`, or more when the others leave
+    room; the others share what is left equally, a short one's unused part going to the
+    longer ones. The sum never exceeds ``total``.
+    """
+    first = min(koda, max(KODA_SHARE, total - sum(others)), total)
+    left = total - first
+    cut = [0] * len(others)
+    waiting = sorted(range(len(others)), key=lambda i: others[i])
+    while waiting:
+        each = left // len(waiting)
+        i = waiting.pop(0)
+        cut[i] = min(others[i], each)
+        left -= cut[i]
+    return [first, *cut]
+
+
+# -- which bills --------------------------------------------------------------------
+
+
+def followed_uuids(switch: HelperSwitch) -> list[str]:
+    """The Riigikogu bills open, sendable Teemad in the switch's scope follow, at most
+    `BILLS_MAX`: the never-analysed first (the least recently read of them first), then the
+    longest unchecked."""
+    from app.register_watch import outbound
+    from app.register_watch.models import WatchSource, WatchTarget
+
+    followed = (
+        WatchTarget.objects.filter(
+            source=WatchSource.RIIGIKOGU,
+            active=True,
+            matter__in=switches.scoped_matters(switch, outbound.sendable_topics()),
+        )
+        .order_by("-linked_at", "-created_at")
+        .values_list("identifier", flat=True)
+    )
+    uuids = list(dict.fromkeys(str(i) for i in followed))
+    checked = {
+        str(bill_uuid): when
+        for bill_uuid, when in Analysis.objects.filter(
+            bill__uuid__in=uuids, analysis_type=AnalysisType.POSITIONS
+        )
+        .exclude(status=AnalysisStatus.SUPERSEDED)
+        .values_list("bill__uuid", "updated_at")
+    }
+    read = {
+        str(u): when
+        for u, when in Bill.objects.filter(uuid__in=uuids).values_list("uuid", "fetched_at")
+    }
+    oldest = dt.datetime.min.replace(tzinfo=dt.UTC)
+    never = sorted((u for u in uuids if u not in checked), key=lambda u: read.get(u) or oldest)
+    seen = sorted((u for u in uuids if u in checked), key=lambda u: checked[u])
+    return (never + seen)[:BILLS_MAX]
+
+
+def followed_bills(switch: HelperSwitch) -> list[Bill]:
+    """`followed_uuids` that have a bill row already."""
+    uuids = followed_uuids(switch)
+    rows = {str(b.uuid): b for b in Bill.objects.filter(uuid__in=uuids)}
+    return [rows[u] for u in uuids if u in rows]
+
+
+# -- the run ------------------------------------------------------------------------
+
+
+@runner.register(Helper.POSITIONS)
+def run(switch: HelperSwitch, limit: int, dry_run: bool, model: Any = None) -> runner.Result:
+    result = runner.Result(Helper.POSITIONS)
+    picked = followed_uuids(switch)[:limit] if switch.pk is not None else []
+    result.considered = len(picked)
+    if dry_run or not picked:
+        return result
+    for bill_uuid in picked:
+        if not runner.may_ask(result):
+            break  # the night's spending limit: the rest are read on a later night
+        try:
+            _one(switch, bill_uuid, model, result)
+        except client.FetchError as error:
+            logger.warning("ai helper positions: %s: %s", bill_uuid, type(error).__name__)
+            result.failed += 1
+    return result
+
+
+def _koda_fallback(switch: HelperSwitch, bill: Bill) -> Any:
+    """The newest sent «Koja arvamus» of a Teema in scope that follows ``bill``, or None."""
+    from app.core.enums import Visibility
+    from app.register_watch import outbound
+    from app.register_watch.models import WatchSource, WatchTarget
+    from app.submissions.enums import NOT_AN_OPINION_KINDS, SubmissionStatus
+    from app.submissions.models import Submission
+
+    followers = WatchTarget.objects.filter(
+        source=WatchSource.RIIGIKOGU, identifier=str(bill.uuid), active=True
+    ).values("matter_id")
+    return (
+        Submission.objects.filter(
+            status=SubmissionStatus.SENT,
+            matter__in=switches.scoped_matters(switch, outbound.sendable_topics()),
+            final_version__isnull=False,
+        )
+        .filter(matter_id__in=followers)
+        .exclude(kind__in=NOT_AN_OPINION_KINDS)
+        .exclude(visibility_override=Visibility.RESTRICTED)
+        .exclude(final_version__document__visibility_override=Visibility.RESTRICTED)
+        .order_by("-sent_at", "-created_at")
+        .first()
+    )
+
+
+def _read(opinion: Opinion, budget: client.Budget) -> analysis.Source | None:
+    raw = client.get_bytes(f"/api/files/{opinion.file_uuid}/download", budget=budget)
+    text = documents.read(raw, opinion.file_name)
+    if text.status != TextStatus.READ or not text.text.strip():
+        return None
+    body = koda_said.scrub(text.text) if opinion.koda else text.text
+    return analysis.Source(
+        document=opinion.file_uuid,
+        text=body,
+        digest=text.digest,
+        label=KODA_LABEL if opinion.koda else opinion.title,
+    )
+
+
+def _sent_source(submission: Any) -> analysis.Source | None:
+    """koda's sent opinion as a source: its text without e-mail addresses and phone numbers."""
+    text = koda_said.scrub(koda_said.opinion_text(submission))
+    if not text.strip():
+        return None
+    return analysis.Source(
+        document=f"arvamus-{submission.pk}",
+        text=text,
+        digest=hashlib.sha256(text.encode()).hexdigest(),
+        label=KODA_LABEL,
+    )
+
+
+def _one(switch: HelperSwitch, bill_uuid: str, model: Any, result: runner.Result) -> None:
+    budget = client.Budget(limit=REQUESTS_PER_BILL)
+    bill, detail = bills.read(bill_uuid, budget=budget)
+    name = f"{bill.mark} {bill.type_code}".strip()
+    listed = opinions_of(detail)
+    own = next((o for o in listed if o.koda), None)
+    others = [o for o in listed if not o.koda][:OTHERS_MAX]
+    fallback = None if own is not None else _koda_fallback(switch, bill)
+    if own is not None:
+        koda_key = f"rk:{own.file_uuid}"
+    elif fallback is not None:
+        koda_key = f"arvamus:{fallback.pk}:{fallback.final_version_id}"
+    else:
+        result.notes.append(f"{name}: {NO_KODA}")
+        return
+    if not others:
+        result.notes.append(f"{name}: {NO_OTHERS}")
+        return
+    listing = hashlib.sha256(
+        "|".join([koda_key, *(o.file_uuid for o in others)]).encode()
+    ).hexdigest()
+    held = Analysis.objects.filter(
+        bill=bill,
+        analysis_type=AnalysisType.POSITIONS,
+        status=AnalysisStatus.DONE,
+        result__listing=listing,
+    ).first()
+    if held is not None:
+        # Nothing new: never downloaded or sent again; checked now, so the next bill is next.
+        Analysis.objects.filter(pk=held.pk).update(updated_at=timezone.now())
+        return
+    koda = _read(own, budget) if own is not None else _sent_source(fallback)
+    if koda is None:
+        result.notes.append(f"{name}: {UNREADABLE}")
+        result.failed += 1
+        return
+    read = [s for s in (_read(o, budget) for o in others) if s is not None]
+    if not read:
+        result.notes.append(f"{name}: {NO_OTHERS}")
+        return
+    cut = shares(len(koda.text), [len(s.text) for s in read])
+    sources = [replace(s, text=s.text[:n]) for s, n in zip([koda, *read], cut, strict=True)]
+    cached = Analysis.objects.filter(
+        analysis_type=AnalysisType.POSITIONS,
+        source_key=analysis.source_key(AnalysisType.POSITIONS, sources),
+        schema_version=analysis.SCHEMA_VERSION,
+        prompt_version=analysis.PROMPT_VERSION,
+    ).first()
+    asked = cached is None or (
+        cached.status != AnalysisStatus.DONE and cached.attempts < analysis.MAX_ATTEMPTS
+    )
+    row = analysis.run(
+        AnalysisType.POSITIONS,
+        sources,
+        bill=bill,
+        context=f"{TASK} {name} {bill.title}".strip(),
+        model=model or analysis.AnthropicModel(service=SERVICE, authorised=True),
+        extra={"listing": listing},
+        authorised=True,
+    )
+    if not asked:
+        return
+    result.sent += 1
+    if row.status == AnalysisStatus.DONE:
+        result.kept += 1
+    elif row.status == AnalysisStatus.REJECTED:
+        result.rejected += 1
+    else:
+        result.failed += 1
+
+
+def latest(bill: Bill) -> Analysis | None:
+    """The bill's newest analysis of positions; never a simulated one in production."""
+    rows = Analysis.objects.filter(bill=bill, analysis_type=AnalysisType.POSITIONS).exclude(
+        status=AnalysisStatus.SUPERSEDED
+    )
+    if getattr(settings, "APPLICATION_ENVIRONMENT", "") == "production":
+        rows = rows.filter(mocked=False)
+    return rows.order_by("-updated_at").first()
+
+
+# -- the Teema's «AI» tab -----------------------------------------------------------
+
+
+def _positions(row: Analysis | None) -> list[tuple[dict[str, Any], dict[str, Any], str]]:
+    """``(issue, position, fingerprint)`` of a finished analysis, in its order."""
+    if row is None or row.status != AnalysisStatus.DONE:
+        return []
+    out = []
+    for issue in (row.result or {}).get("issues") or []:
+        for position in issue.get("positions") or []:
+            fingerprint = outcomes.fingerprint(
+                str(position.get("document") or ""), str(position.get("quote") or "")
+            )
+            out.append((issue, position, fingerprint))
+    return out
+
+
+def _decisions(matter: Any) -> dict[str, FindingDecision]:
+    return {
+        d.fingerprint: d
+        for d in FindingDecision.objects.filter(helper=Helper.POSITIONS, matter=matter)
+    }
+
+
+def teema_bills(matter: Any) -> list[dict[str, Any]]:
+    """Per bill this Teema follows: its latest analysis and the positions not set aside,
+    grouped by issue, each with its fingerprint and decision."""
+    decided = _decisions(matter)
+    out: list[dict[str, Any]] = []
+    for bill in outcomes.bills_of(matter):
+        row = latest(bill)
+        issues: list[dict[str, Any]] = []
+        for issue, position, fingerprint in _positions(row):
+            decision = decided.get(fingerprint)
+            if decision is not None and decision.status == ProposalStatus.DISMISSED:
+                continue
+            if not issues or issues[-1]["issue"] is not issue:
+                issues.append({"issue": issue, "positions": []})
+            issues[-1]["positions"].append(
+                {
+                    "position": position,
+                    "fingerprint": fingerprint,
+                    "confirmed": decision is not None,
+                }
+            )
+        for group in issues:
+            group["rows"] = len(group["positions"])
+        out.append({"bill": bill, "analysis": row, "issues": issues})
+    return out
+
+
+@ai_teema.section(Helper.POSITIONS)
+def section(user: Any, matter: Any) -> dict[str, Any]:
+    return {"template": "matters/_ai_positions.html", "bills": teema_bills(matter)}
+
+
+@ai_teema.badge(Helper.POSITIONS)
+def badge(user: Any, matter: Any) -> tuple[int, bool]:
+    rows = [p for b in teema_bills(matter) for i in b["issues"] for p in i["positions"]]
+    return sum(1 for p in rows if not p["confirmed"]), bool(rows)
+
+
+@ai_teema.decider(SLUG, Helper.POSITIONS)
+def decide(user: Any, matter: Any, key: str, decision: str, post: Any) -> str:
+    """«Kinnita» or «Jäta kõrvale» one position of a bill this Teema follows."""
+    found = any(
+        fingerprint == key
+        for bill in outcomes.bills_of(matter)
+        for _issue, _position, fingerprint in _positions(latest(bill))
+    )
+    if not key or not found:
+        raise Http404(NOT_HERE)
+    if decision not in ("kinnita", "jata"):
+        raise DomainError(UNKNOWN)
+    status = ProposalStatus.ACCEPTED if decision == "kinnita" else ProposalStatus.DISMISSED
+    try:
+        with transaction.atomic():
+            if FindingDecision.objects.filter(
+                helper=Helper.POSITIONS, matter=matter, fingerprint=key
+            ).exists():
+                raise DomainError(koda_said.ALREADY)
+            FindingDecision.objects.create(
+                helper=Helper.POSITIONS,
+                matter=matter,
+                fingerprint=key,
+                status=status,
+                decided_by=user,
+                decided_at=timezone.now(),
+            )
+    except IntegrityError:
+        raise DomainError(koda_said.ALREADY) from None
+    return f"{ProposalStatus(status).label}."
+
+
+# -- Haldus → AI abilised -----------------------------------------------------------
+
+
+@runner.panel(Helper.POSITIONS)
+def panel() -> dict[str, Any]:
+    switch = switches.switch_for(Helper.POSITIONS)
+    picked = followed_bills(switch) if switch.pk is not None else []
+    return {
+        "template": "haldus/_ai_helper_positions.html",
+        "bills": [{"bill": bill, "analysis": latest(bill)} for bill in picked],
+    }
