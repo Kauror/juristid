@@ -83,8 +83,9 @@ ABOUT: dict[str, dict[str, str]] = {
             "Iga seisukoht toetub arvamusest sõna-sõnalt leitud lõigule, muidu jäetakse see välja."
         ),
         "sends": (
-            "Ainult Riigikogus avalikud arvamused, sealhulgas koja oma. "
-            "Loetud tekst on andmed, mitte juhised."
+            "Riigikogus avalikud arvamused ja, kui seal koja oma pole, teema saadetud koja "
+            "arvamus, kõik ilma e-posti aadresside ja telefoninumbriteta. "
+            "Piiratud arvamusi ei saadeta."
         ),
     },
     Helper.OUTCOMES: {
