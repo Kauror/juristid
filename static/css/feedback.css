@@ -52,7 +52,8 @@ body:has(> [data-fbk-root]) .app__footer {
   pointer-events: none;
   border: 2px solid var(--status-warning);
   border-radius: var(--radius-sm);
-  background: var(--status-warning-soft);
+  /* 90 % see-through (KO 19.12): the soft token is opaque and hid what the box points at. */
+  background: color-mix(in srgb, var(--status-warning) 10%, transparent);
 }
 
 .fbk-layer {
@@ -241,6 +242,25 @@ body:has(> [data-fbk-root]) .app__footer {
 .fbk-body {
   margin: 8px 0;
   white-space: normal;
+}
+
+.fbk-shots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--spacing-3);
+}
+
+/* The marked spot enlarged, with the page around it; the click opens the whole picture. */
+.fbk-crop {
+  display: block;
+  box-sizing: border-box;
+  width: min(480px, 100%);
+  max-height: 320px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background-repeat: no-repeat;
+  background-color: var(--surface-base);
 }
 
 .fbk-shot img {

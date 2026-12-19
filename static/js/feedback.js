@@ -508,15 +508,30 @@
         var rect = spot.range ? spot.range.getBoundingClientRect() : spot.element.getBoundingClientRect();
         var context = canvas.getContext("2d");
         var factor = canvas.width / width;
-        context.lineWidth = Math.max(3, 3 * factor);
+        var box = {
+          x: (rect.left - 4) * factor,
+          y: (rect.top - 4) * factor,
+          w: (rect.width + 8) * factor,
+          h: (rect.height + 8) * factor,
+        };
+        // Everything but the spot is dimmed, so the picture shows what was pointed at even small.
+        context.save();
+        context.fillStyle = "rgba(0, 0, 0, 0.35)";
+        context.beginPath();
+        context.rect(0, 0, canvas.width, canvas.height);
+        context.rect(box.x, box.y, box.w, box.h);
+        context.fill("evenodd");
+        context.restore();
+        spot.fractions = [
+          Math.min(Math.max(rect.left / width, 0), 1),
+          Math.min(Math.max(rect.top / height, 0), 1),
+          Math.min(rect.width / width, 1),
+          Math.min(rect.height / height, 1),
+        ];
+        context.lineWidth = Math.max(5, 5 * factor);
         context.strokeStyle =
           window.getComputedStyle(document.documentElement).getPropertyValue("--status-warning").trim() || "orange";
-        context.strokeRect(
-          (rect.left - 4) * factor,
-          (rect.top - 4) * factor,
-          (rect.width + 8) * factor,
-          (rect.height + 8) * factor
-        );
+        context.strokeRect(box.x, box.y, box.w, box.h);
         var data = canvas.toDataURL("image/png");
         // Over the server's limit: keep the comment and leave the picture out.
         return data.length > 1900000 ? "" : data;
@@ -555,6 +570,13 @@
           text_size: document.documentElement.getAttribute("data-text-size") || "",
           user_agent: navigator.userAgent,
           scroll: Math.round(window.scrollY) + "",
+          spot: spot.fractions
+            ? spot.fractions
+                .map(function (n) {
+                  return n.toFixed(4);
+                })
+                .join(",")
+            : "",
         },
       };
       return fetch(base(), {
