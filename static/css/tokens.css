@@ -75,6 +75,12 @@
   --primitive-info-400: #5fb3e8;
   --primitive-info-900: #12242f;
 
+  /* ---- click targets ------------------------------------------------ */
+  /* WCAG 2.2 2.5.8: the smallest click target anywhere — the tiny button, the
+     ⓘ, the row menu, the calendar switch. Pixels, not rem: the criterion is in
+     CSS pixels whatever the text size. */
+  --target-min: 24px;
+
   /* ---- spacing (4px base) ------------------------------------------ */
   --spacing-0: 0;
   --spacing-05: 0.125rem;
