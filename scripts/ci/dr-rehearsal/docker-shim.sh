@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # A stand-in for `docker`, for the disaster-recovery rehearsal on a host that
-# has no Docker (a KOCORP Compute job). Installed on PATH as `docker`.
+# has no Docker (a remote compute job). Installed on PATH as `docker`.
 #
 # SYNTHETIC REHEARSAL TOOLING. It exists so that the PRODUCTION scripts —
 # juristid-backup.sh, juristid-verify-backup.sh, juristid-restore.sh and

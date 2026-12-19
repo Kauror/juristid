@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # W059 prototype: the least-privilege role split, end to end, on a throwaway
-# PostgreSQL 18 (KOCORP Compute job; synthetic data only, never production).
+# PostgreSQL 18 (remote compute job; synthetic data only, never production).
 #
 #   kcompute run --task roles-prototype --queue --detach
 #

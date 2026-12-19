@@ -20,8 +20,8 @@
 # takes it first makes the cycle refuse, and one that comes later refuses itself.
 #
 # Neighbours: Juristid backup set 20:45, release window (kits refuse 20:30-23:00),
-# DB dumps 23:00, USB backup 23:30, DashKoda/Juristid backups 00:30, Appdata
-# Backup Mon 01:00, media tier 01:15, mover 01:40, DashKoda feeds 02:00-07:00.
+# the host's own jobs (database dumps, snapshots and backups) from 23:00 onwards;
+# their exact schedule is recorded on the host, not in this public repository.
 # Pause: touch /mnt/user/appdata/juristid-main/nightly/PAUSED (or PAUSED-<step>).
 # Logs: /mnt/user/appdata/juristid-main/nightly/logs (30 days), last-cycle.txt;
 # per-night state in nightly/state, read by the daily monitor (MONITOR_NIGHTLY_DIR).

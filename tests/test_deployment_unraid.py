@@ -25,19 +25,10 @@ DEPLOY = Path(settings.BASE_DIR) / "deploy" / "unraid-test"
 COMPOSE = DEPLOY / "compose.yml"
 ENV_EXAMPLE = DEPLOY / ".env.example"
 
-#: Appdata subtrees belonging to other services on the same host. Juristid must
-#: not name any of them.
-FOREIGN_APPDATA = (
-    "/mnt/user/appdata/immich",
-    "/mnt/user/appdata/PostgreSQL_Immich",
-    "/mnt/user/appdata/Plex-Media-Server",
-    "/mnt/user/appdata/dashkoda",
-    "/mnt/user/appdata/koda",
-    "/mnt/user/appdata/jellyfin",
-    "/mnt/user/appdata/qbittorrent",
-    "/mnt/user/appdata/sonarr",
-    "/mnt/user/appdata/radarr",
-)
+#: The production deployment's appdata, which the rehearsal must never reach. Every
+#: other service on the host is kept out by OWN_PREFIX, an allowlist, so the
+#: repository does not need to name them.
+FOREIGN_APPDATA = ("/mnt/user/appdata/juristid-main",)
 
 OWN_PREFIX = "/mnt/user/appdata/juristid-test"
 

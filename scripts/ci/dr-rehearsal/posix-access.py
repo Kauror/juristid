@@ -1,6 +1,6 @@
 """Who can read and write what in a backup root: a POSIX DAC model.
 
-SYNTHETIC REHEARSAL TOOLING (confidentiality-plan.sh). The KOCORP Compute job
+SYNTHETIC REHEARSAL TOOLING (confidentiality-plan.sh). The remote compute job
 runs as one uid and cannot chown, so the kernel cannot be asked how uid 10001
 or an operator account would fare. This answers it from the REAL modes on disk
 and the ownership production has (read on the host 4.12.2026):

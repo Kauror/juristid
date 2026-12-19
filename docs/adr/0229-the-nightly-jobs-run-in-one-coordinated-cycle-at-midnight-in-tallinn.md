@@ -8,7 +8,7 @@ keeps 0221–0223, Riigikogu moves to 0224–0228 — leaves it in place.
 
 ## Context
 
-On 25.11.2026 the host KOCORP (UTC clock, no Europe/Tallinn zone) ran Juristid's
+On 25.11.2026 the host (UTC clock, no Europe/Tallinn zone) ran Juristid's
 scheduled work from three cron files under `/boot/config/plugins/dynamix/`:
 
 | Job | Cron (UTC) | Source on the host | Lock / precondition |
@@ -195,8 +195,8 @@ catch-up; an authorised manual run remains possible.
    The first four winter nights (26.–29.11.2026) started at 22:00:01 UTC and ended at
    23:14–23:15 UTC: the lanes overlap the host's 23:00 database dumps and end before the
    23:30 USB backup. A night's end is in `nightly/last-cycle.txt`; this paragraph is a
-   measurement, not a bound. Later neighbours: the 00:30 backups, the Monday 01:00 UTC
-   Appdata Backup, the 01:15 media tier, the 01:40 mover and DashKoda's 02:00–07:00 feeds;
+   measurement, not a bound. Later neighbours: the host's other backup and
+   maintenance jobs after midnight (their schedule is kept on the host);
    the parity check on the 1st at 21:30 overlaps the cycle as it overlapped the sync. The release kits' refusal window
    widens to **20:30–23:00 UTC**, and — the real guarantee, overruns included — the kit
    takes the cycle lock (kit change below). Changing `lib.sh`, `juristid-lovable-sync.sh` (it now sources `lib.sh` and

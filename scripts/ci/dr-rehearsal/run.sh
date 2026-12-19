@@ -2,7 +2,7 @@
 # Disaster-recovery rehearsal, end to end, on SYNTHETIC data with a DISPOSABLE
 # restic repository (technical quality review r108, workstream D2).
 #
-# Runs inside a throwaway KOCORP Compute job (Linux, PostgreSQL 18 service, no
+# Runs inside a throwaway remote compute job (Linux, PostgreSQL 18 service, no
 # Docker, no root). Never on the production host, never with production data:
 # the database is migrations + seed_e2e_data, the evidence is what that seed
 # writes, the page XML is three invented files, and every credential is made up
@@ -127,7 +127,7 @@ restic version
 end_phase "restic $(restic version | awk '{print $2}'), $(pg_dump --version)"
 
 # The simulated host. Everything under $HOST is lost in phase 4.
-HOST="$WORK/kocorp"
+HOST="$WORK/host"
 SRC_REPO="$HOST/appdata/repo"
 SRC_DATA="$HOST/appdata"
 SRC_BACKUP="$HOST/backups/juristid-main"
@@ -299,7 +299,7 @@ REPO_READ="rest:http://reader:$READ_PW@127.0.0.1:8001/juristid/"
 for k in custodian1 custodian2 host; do head -c 24 /dev/urandom | base64 >"$WORK/$k.key"; chmod 600 "$WORK/$k.key"; done
 RESTIC_PASSWORD_FILE="$WORK/custodian1.key" restic -r "$REPO_ADMIN" init
 RESTIC_PASSWORD_FILE="$WORK/custodian1.key" restic -r "$REPO_ADMIN" key add --new-password-file "$WORK/custodian2.key" --host custodian2
-RESTIC_PASSWORD_FILE="$WORK/custodian1.key" restic -r "$REPO_ADMIN" key add --new-password-file "$WORK/host.key" --host kocorp
+RESTIC_PASSWORD_FILE="$WORK/custodian1.key" restic -r "$REPO_ADMIN" key add --new-password-file "$WORK/host.key" --host prodhost
 # Escrow: each custodian's key, the read credential, the admin credential, the
 # repository location, the application configuration. Not on the host.
 cp -p "$WORK/custodian1.key" "$WORK/custodian2.key" "$ESCROW/"
@@ -358,14 +358,14 @@ mkdir -p "$STAGING"
   echo "  the release source archive  $(basename "$ARCHIVE"), tree $EXPECTED_TREE (stands in for GitHub)"
   echo "  the restic binary           sha256 $RESTIC_SHA (stands in for the pinned image)"
   echo "  OFFHOST-BACKUP.md §7, RECOVERY.md «Restoring» (in the release source)"
-  echo "  knowledge: the host tag kocorp-juristid-main; that AI roles juristid_mcp and juristid_mcp_writer exist"
+  echo "  knowledge: the host tag juristid-main; that AI roles juristid_mcp and juristid_mcp_writer exist"
   echo "Not used: escrow/custodian2.key (second custodian), escrow/admin.env (never needed to restore)"
 } >"$INPUTS"
 cat "$INPUTS"
 read_restic() { env -i PATH="$PATH" RESTIC_CACHE_DIR="$NEW/restic-cache" RESTIC_PASSWORD_FILE="$ESCROW/custodian1.key" "RESTIC_REPOSITORY=$REPO_READ" restic "$@"; }
 # §7 step 2: choose the newest snapshot for the host.
-read_restic snapshots --host kocorp-juristid-main
-SNAP="$(read_restic snapshots --host kocorp-juristid-main --json | python3 -c "
+read_restic snapshots --host juristid-main
+SNAP="$(read_restic snapshots --host juristid-main --json | python3 -c "
 import json,sys; s=sorted(json.load(sys.stdin), key=lambda x: x['time'])[-1]
 print(s['short_id'], [t[4:] for t in s['tags'] if t.startswith('set:')][0])")"
 SNAP_ID="${SNAP% *}"

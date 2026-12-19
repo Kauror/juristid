@@ -67,7 +67,7 @@ is false and `topic_writer` refuses. If any check fails the job is not enabled
 and the account is not widened.
 
 The credentials live in `/mnt/user/appdata/juristid-main/config/lovable-sync.env`
-(root, 0600) on KOCORP, written by the owner. Docker reads the file as root
+(root, 0600) on the host, written by the owner. Docker reads the file as root
 (`--env-file`) for the one-off container; it is never in Git, an image, CI, a
 log or a report.
 
@@ -173,7 +173,7 @@ nothing (`REVIEW_ONLY`, `CIRCUIT_BREAKER`).
 
 ### 8. Schedule and backups
 
-A cron file on the KOCORP flash (`/boot/config/plugins/dynamix/
+A cron file on the host's flash (`/boot/config/plugins/dynamix/
 juristid-lovable-sync.cron`) runs `scripts/deploy/juristid-lovable-sync.sh` at
 **21:15 and 22:15 UTC**; the host keeps UTC with no Tallinn zone, so the
 container (`lovable_sync due`) says which firing is 00:15 Europe/Tallinn —
@@ -182,7 +182,7 @@ file, no release in progress, web healthy, the credentials file root-only, due,
 then in APPLY mode a fresh backup set **and its level-2 verification**, then a
 short-lived container of the image the site is serving (`--cpus 1 --memory 1g
 --pids-limit 256`, 20-minute timeout) on the existing internal network. No
-compose service, database, tunnel or other KOCORP service is touched. The run
+compose service, database, tunnel or other host service is touched. The run
 accepts only a set named for a moment at most two hours before it started;
 without one it writes nothing (`REVIEW_ONLY`, `NO_VERIFIED_BACKUP`). The script
 takes the release host lock for its duration, so no release starts under a run,

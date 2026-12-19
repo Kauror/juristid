@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # ops/kit/lib.sh — the release kit's shared gates, version-controlled (OPS-05 / TQ-E-13). Moved from the r108 review's kit-next
-# (_worklogs/tech-quality-r108/E/kit-next, 95/95 on KOCORP) and extended (identity, sequence privileges, verdict tally, machine-
+# (_worklogs/tech-quality-r108/E/kit-next, 95/95 on the host) and extended (identity, sequence privileges, verdict tally, machine-
 # readable state). SOURCED after expected-state/<rel>.state by the kit scripts that ops/kit/build.sh puts into a release kit. Each
 # function is standalone and is exercised by ops/kit/tests/run-tests.sh against synthetic deployment states (fixture directories +
 # shimmed docker/git/psql/date), and the generated kit itself by ops/kit/tests/e2e-kit.sh.

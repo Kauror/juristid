@@ -20,7 +20,7 @@ Nothing here runs on the host by itself. A kit is generated with `build.sh`, cop
 | `tests/run-tests.sh` | Every `lib.sh` function against synthetic states: shimmed `psql`, `git` and `docker`, a fixed clock, locks in a temp dir. |
 | `tests/e2e-kit.sh` | Builds a kit and runs the **generated** `d1-gates.sh` against a fake host. It also reproduces both r108 d1 interruptions (below). |
 
-Run the tests locally on Linux, or on KOCORP:
+Run the tests locally on Linux, or on the host:
 
 ```
 bash ops/kit/tests/run-tests.sh && bash ops/kit/tests/e2e-kit.sh && python3 ops/kit/tests/test_r104_repinned.py

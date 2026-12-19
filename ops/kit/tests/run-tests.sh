@@ -190,15 +190,15 @@ if command -v flock > /dev/null && [ -f "$KIT/host-lock-check.sh" ]; then
   [ "$(kit_cycle_lock_state "$CYCLE_LOCK")" = held ] && ok "cycle lock held by a live flock = held" || bad "cycle held"
   kill "$holder" 2> /dev/null; wait "$holder" 2> /dev/null
   KIT_NOW_UTC=05:30 expect_rc 0 "no host lock" kit_host_lock_guard "$KIT/host-lock-check.sh"
-  printf 'owner=root@KOCORP kit=r109 token=r96 d1 pid=999999 2026-12-04T05:14:02Z\n' > "$HOST_LOCK"
+  printf 'owner=root@host kit=r109 token=r96 d1 pid=999999 2026-12-04T05:14:02Z\n' > "$HOST_LOCK"
   KIT_NOW_UTC=20:10 expect_rc 1 "a STOP's lock with a dead owner (r104 d1 #1, 30.11) is STALE" kit_host_lock_guard "$KIT/host-lock-check.sh"
   out_has "… with the clear command and the minutes left before the backup" "BEFORE 20:45 UTC (35 min left)"
-  printf 'owner=root@KOCORP kit=r109 token=r96 d1 pid=%s 2026-12-04T05:14:02Z\n' "$$" > "$HOST_LOCK"
+  printf 'owner=root@host kit=r109 token=r96 d1 pid=%s 2026-12-04T05:14:02Z\n' "$$" > "$HOST_LOCK"
   KIT_NOW_UTC=05:30 expect_rc 1 "a lock whose owner lives is reported held" kit_host_lock_guard "$KIT/host-lock-check.sh"
   out_has "… as a live owner" "LIVE owner"
   rm -f "$HOST_LOCK"
 else
-  skip "section 8 needs flock and host-lock-check.sh (Linux); run on KOCORP"
+  skip "section 8 needs flock and host-lock-check.sh (Linux); run on the host"
 fi
 
 echo "== 9. run_in_web.sh starts every streamed script read-only and proves it first (OPS-14)"
