@@ -60,6 +60,10 @@ def test_the_drawer_opens_beside_the_list_and_leaves_it_where_it_was(page, base_
     _open_list(page, base_url)
     trigger = _the_last_row(page)
     title = trigger.locator("xpath=ancestor::tr").locator(".table__titlelink").inner_text().strip()
+    # Held by id: `trigger` is "the last visible one", re-read on every use, and
+    # a shard whose earlier tests filed more Teemad can make that a different
+    # row by the time the drawer has closed.
+    matter = trigger.locator("xpath=ancestor::tr").get_attribute("data-matter-row")
     url_before = page.url
     scroll_before = page.evaluate("window.scrollY")
 
@@ -79,8 +83,7 @@ def test_the_drawer_opens_beside_the_list_and_leaves_it_where_it_was(page, base_
     expect(trigger).to_be_focused()
     assert page.url == url_before
     assert page.evaluate("window.scrollY") == scroll_before, "the list did not move"
-    row = trigger.locator("xpath=ancestor::tr")
-    expect(row).to_have_class("is-lastviewed")
+    expect(page.locator(f'tr[data-matter-row="{matter}"].is-lastviewed')).to_have_count(1)
 
 
 def test_tab_stays_inside_the_drawer_and_both_controls_close_it(page, base_url):
