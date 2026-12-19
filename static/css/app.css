@@ -1768,6 +1768,8 @@ th[aria-sort="descending"] .colhead__mark::after {
   display: inline-flex;
   align-items: center;
   min-height: var(--target-min);
+  /* Full size, and the line it sits in keeps its height. */
+  margin-block: -3px;
   gap: var(--spacing-05);
   max-width: 22ch;
   border-bottom: 1px dashed var(--border-strong);
@@ -2190,6 +2192,7 @@ th[aria-sort="descending"] .colhead__mark::after {
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius-control);
   min-height: var(--target-min);
+  margin-block: -1px;
   padding: 3px 10px;
   background: none;
   cursor: pointer;
@@ -2825,6 +2828,8 @@ fieldset.field > legend {
 
 .button--tiny {
   min-height: var(--target-min);
+  /* Full size, and the row or toolbar it sits in keeps its height. */
+  margin-block: -1px;
   padding: 1px var(--spacing-2);
   font-size: var(--typography-size-label);
 }
@@ -2845,6 +2850,7 @@ fieldset.field > legend {
 .disclosure__summary {
   cursor: pointer;
   padding-block: 2px;
+  margin-block: -2px;
   font-size: var(--typography-size-meta);
   font-weight: var(--typography-weight-semibold);
   color: var(--text-secondary);
@@ -7347,6 +7353,7 @@ fieldset,
   cursor: pointer;
   display: block;
   padding-block: 2px;
+  margin-block: -2px;
 }
 
 .summary__trigger::-webkit-details-marker {
@@ -9602,6 +9609,7 @@ button.opinionmenu__item {
   display: flex;
   align-items: baseline;
   padding-block: 2px;
+  margin-block: -2px;
   gap: var(--spacing-25);
 }
 
@@ -10877,6 +10885,7 @@ button.opinionmenu__item {
   display: inline-flex;
   align-items: center;
   min-height: var(--target-min);
+  margin-block: -3px;
   padding: 0 var(--spacing-25);
   font-size: var(--typography-size-row);
   font-weight: var(--typography-weight-semibold);
@@ -13044,8 +13053,9 @@ section:has(.pw-more[open]) tbody.uxextra {
 #teema-vaade-wrap .tl-step__actslink {
   font-size: var(--typography-size-meta-sm);
   line-height: 1.3;
-  /* Inline: the padding enlarges the target and moves no line. */
+  /* The padding enlarges the target; the margin takes the height back. */
   padding-block: 5px;
+  margin-block: -2.5px;
 }
 
 #teema-vaade-wrap .tl-step__dot {
