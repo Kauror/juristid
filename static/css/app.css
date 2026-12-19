@@ -7775,6 +7775,8 @@ button.accordion__action:focus-visible {
    facts in it. */
 .teema .railcard .inlineedit__trigger {
   padding: 0;
+  /* Full size, and the rail row keeps its height. */
+  margin-block: -3px;
   /* No border of its own. `.railcard__value` and `.railcard__add` each draw
      the dashed underline that *is* the affordance, and the trigger was drawing
      a second one a pixel below it — invisible at `--border-subtle` against the
