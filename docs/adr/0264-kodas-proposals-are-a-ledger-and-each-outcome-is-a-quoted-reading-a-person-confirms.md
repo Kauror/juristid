@@ -94,3 +94,22 @@ Made while the six parts were put together into one release; nothing here change
 7. **Deliberately not built:** figures per lawyer; an export of the block or its list; an MCP or «Küsi andmetelt»
    tool over the ledger; a closing tally on the Teema; ministry registers for acts that never reach the
    Riigikogu; opinions sent before 2026.
+
+## Amendment (19.12.2026, after the first run on production)
+
+The first run on production (ten opinions, owner's trial) listed one proposal. Eight of the ten newest opinions
+were sent as signed containers (`.asice`), and a container's own text is only the list of its files and who
+signed (`documents.extraction.asic`): the letter is a file inside it, a Document of its own. 17 of the 164
+opinions of 2026 are sent that way.
+
+1. **A signed container is read through to the files inside it** (`koda_said.opinion_text`, which «Mida koda
+   ütles», «Arvamuse adressaadid», «Teiste seisukohad» and the listing all read): the files the container holds,
+   in its order, never the container's own list; a «Piiratud» file inside is left out; a file sent both on its
+   own and inside the container is read once. While none of the files inside has been read, the opinion has no
+   text and waits, as an unread opinion always did. An e-mail's attachments are not read this way: an e-mail
+   sent as the opinion is its body, and an attachment may be somebody else's text.
+2. **An opinion that gave no proposal is listed once more when its text has changed** (`proposal_listing.changed`):
+   the listing keeps the digest of the text it read, and «once per text» already was the rule. This is what
+   reads again the opinions the first run settled from a container's list, and any opinion whose file is read
+   only later. An opinion with an accepted or a set-aside proposal is never read again, so nothing a person has
+   seen or decided moves. The earlier answers of «Mida koda ütles» and «Arvamuse adressaadid» are left as they are.
