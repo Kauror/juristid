@@ -130,6 +130,41 @@ def test_a_lawyer_leaves_a_comment_with_its_spot_text_and_screenshot():
     assert response.json()["comment"]["has_screenshot"] is True
 
 
+def test_the_marked_spot_is_kept_and_becomes_an_enlarged_crop():
+    from app.feedback import services
+
+    _save(
+        _client(factories.UserFactory()),
+        screenshot=PNG_URL,
+        client={"viewport": "1440x900", "spot": "0.2500,0.5000,0.3000,0.1000"},
+    )
+    saved = PageComment.objects.get()
+    assert saved.client["spot"] == "0.2500,0.5000,0.3000,0.1000"
+    style = services.crop_style(saved.client)
+    # Box 0.30 wide + 0.04 padding either side = 0.38 of the picture, shown at 100/0.38 %.
+    assert "background-size:263.16% " in style
+    assert "aspect-ratio:" in style
+
+
+@pytest.mark.parametrize(
+    "client",
+    [
+        {},
+        {"viewport": "1440x900"},
+        {"spot": "0.1,0.1,0.2,0.2"},
+        {"viewport": "1440x900", "spot": "a,b,c,d"},
+        {"viewport": "1440x900", "spot": "0.1,0.1,0,0.2"},
+        {"viewport": "0x0", "spot": "0.1,0.1,0.2,0.2"},
+        {"viewport": "1440x900", "spot": "nan,0.1,0.2,0.2"},
+        "not a dict",
+    ],
+)
+def test_a_missing_or_bad_spot_gives_no_crop(client):
+    from app.feedback import services
+
+    assert services.crop_style(client) == ""
+
+
 def test_numbers_follow_each_other():
     client = _client(factories.UserFactory())
     _save(client)

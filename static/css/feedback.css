@@ -244,6 +244,25 @@ body:has(> [data-fbk-root]) .app__footer {
   white-space: normal;
 }
 
+.fbk-shots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--spacing-3);
+}
+
+/* The marked spot enlarged, with the page around it; the click opens the whole picture. */
+.fbk-crop {
+  display: block;
+  box-sizing: border-box;
+  width: min(480px, 100%);
+  max-height: 320px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background-repeat: no-repeat;
+  background-color: var(--surface-base);
+}
+
 .fbk-shot img {
   display: block;
   max-width: min(480px, 100%);

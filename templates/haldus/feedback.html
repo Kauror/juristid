@@ -46,7 +46,12 @@ and points at the spot (static/js/feedback.js reads `#tagasiside-<id>`).
             {% endif %}
             <p class="fbk-body">{{ c.body|linebreaksbr }}</p>
             {% if c.picture %}
-              <a class="fbk-shot" href="{% url 'feedback:screenshot' c.pk %}" target="_blank" rel="noopener"><img src="{% url 'feedback:screenshot' c.pk %}" alt="{{ c.code }} ekraanipilt" loading="lazy"></a>
+              <div class="fbk-shots">
+                {% if c.crop_style %}
+                  <a class="fbk-crop" href="{% url 'feedback:screenshot' c.pk %}" target="_blank" rel="noopener" role="img" aria-label="{{ c.code }} märgitud koht" style="background-image:url('{% url 'feedback:screenshot' c.pk %}');{{ c.crop_style }}"></a>
+                {% endif %}
+                <a class="fbk-shot" href="{% url 'feedback:screenshot' c.pk %}" target="_blank" rel="noopener"><img src="{% url 'feedback:screenshot' c.pk %}" alt="{{ c.code }} ekraanipilt" loading="lazy"></a>
+              </div>
             {% endif %}
             {% if c.resolution_note or c.resolved_by %}
               <p class="regwatch__meta">{{ c.get_status_display }}{% if c.resolved_by %} · {{ c.resolver_name }}{% endif %}{% if c.resolved_at %} · {{ c.resolved_at|date:"j.n.Y H:i" }}{% endif %}{% if c.resolution_note %} · {{ c.resolution_note }}{% endif %}</p>
