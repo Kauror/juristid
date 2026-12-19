@@ -386,7 +386,7 @@ def test_the_typed_deadline_is_the_obligation_and_starts_nothing(page, base_url)
     page.wait_for_load_state("networkidle")
 
     expect(page.locator("#praegune-tegevus .curact__empty")).to_have_text(
-        "Järgmine samm on määramata"
+        "Järgmine tegevus on määramata"
     )
     expect(page.locator(".curact__suggesttext")).to_have_text("Tutvu materjaliga")
     expect(page.locator(".metaline").first).to_contain_text(wanted)

@@ -248,7 +248,7 @@ def test_search_and_ctrl_k_find_each_namespace_exactly(lovable_is_source, specia
     lovable = factories.MatterFactory(
         title="Lovable'i teema", reference_year=2026, reference_number=1, owner=specialist
     )
-    native = create_matter(title="Eelnõude töölaua teema", actor=specialist, reference_year=2026)
+    native = create_matter(title="Juristide teema", actor=specialist, reference_year=2026)
     for matter in (lovable, native):
         refresh_matter(matter)
 
@@ -257,14 +257,14 @@ def test_search_and_ctrl_k_find_each_namespace_exactly(lovable_is_source, specia
     # Ctrl+K's suggestions go through the same reader (app/search/views.py).
     response = _client(specialist).get(reverse("search:suggestions"), {"q": "J-2026-001"})
     assert response.status_code == 200
-    assert "Eelnõude töölaua teema" in unescape(response.content.decode())
+    assert "Juristide teema" in unescape(response.content.decode())
     assert "Lovable'i teema" not in unescape(response.content.decode())
 
 
 def test_the_register_q_finds_a_native_reference(lovable_is_source, specialist):
     from app.search.indexing import refresh_matter
 
-    native = create_matter(title="Eelnõude töölaua teema", actor=specialist, reference_year=2026)
+    native = create_matter(title="Juristide teema", actor=specialist, reference_year=2026)
     factories.MatterFactory(title="Lovable'i teema", reference_year=2026, reference_number=1)
     refresh_matter(native)
     html = unescape(
@@ -272,7 +272,7 @@ def test_the_register_q_finds_a_native_reference(lovable_is_source, specialist):
         .get(reverse("matters:matter_list"), {"q": "J-2026-001"})
         .content.decode()
     )
-    assert "Eelnõude töölaua teema" in html
+    assert "Juristide teema" in html
     assert "Lovable'i teema" not in html
 
 
@@ -280,7 +280,7 @@ def test_mcp_reads_a_native_teema_by_its_reference(lovable_is_source, specialist
     from app.mcp_server.readers import resolve_matter
 
     lovable = factories.MatterFactory(reference_year=2026, reference_number=1)
-    native = create_matter(title="Eelnõude töölaua teema", actor=specialist, reference_year=2026)
+    native = create_matter(title="Juristide teema", actor=specialist, reference_year=2026)
     assert resolve_matter(specialist, "J-2026-001") == native
     assert resolve_matter(specialist, "2026_1") == lovable
 
@@ -301,7 +301,7 @@ def test_the_test_data_purge_names_a_native_reference(lovable_is_source, departm
 def test_exports_carry_the_native_reference(lovable_is_source, specialist):
     from app.reporting.opinions import matter_facts
 
-    native = create_matter(title="Eelnõude töölaua teema", actor=specialist, reference_year=2026)
+    native = create_matter(title="Juristide teema", actor=specialist, reference_year=2026)
     facts = matter_facts(specialist)
     assert facts[native.pk].reference == "J-2026-001"
     assert facts[native.pk].year == 2026
@@ -309,10 +309,7 @@ def test_exports_carry_the_native_reference(lovable_is_source, specialist):
 
 def test_monitooring_attaches_a_candidate_to_a_native_teema(lovable_is_source, department_head):
     native = create_matter(
-        title="Eelnõude töölaua teema",
-        actor=department_head,
-        owner=department_head,
-        reference_year=2026,
+        title="Juristide teema", actor=department_head, owner=department_head, reference_year=2026
     )
     candidate = _candidate()
     _client(department_head).post(

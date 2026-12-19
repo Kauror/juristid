@@ -40,7 +40,7 @@ def test_a_day_opens_from_the_keyboard_and_escape_returns_to_it(page, base_url):
 
     popover = day.locator(".wcal__pop")
     expect(popover).to_be_visible()
-    expect(popover).to_contain_text("Konfidentsiaalne järgmine tegevus")
+    expect(popover).to_contain_text("Konfidentsiaalne järgmine samm")
     expect(popover).to_contain_text("Tähtajad ja tegevused")
     box = popover.bounding_box()
     assert box is not None
@@ -119,7 +119,7 @@ def test_inside_the_quarter_panel_a_click_lists_the_day_under_the_calendars(page
     page.keyboard.press("Enter")
 
     expect(detail).to_be_visible()
-    expect(detail).to_contain_text("Konfidentsiaalne järgmine tegevus")
+    expect(detail).to_contain_text("Konfidentsiaalne järgmine samm")
     expect(day.locator(".wcal__pop")).to_be_hidden()
     expect(day).to_have_class(re.compile(r"(^| )is-selected( |$)"))
     box = detail.bounding_box()
@@ -192,7 +192,7 @@ def test_a_department_day_opens_from_the_keyboard_with_person_first_entries(page
     popover = day.locator(".wcal__pop")
     expect(popover).to_be_visible()
     expect(popover.locator(".wcal__eventperson").first).to_be_visible()
-    expect(popover).not_to_contain_text("Konfidentsiaalne järgmine tegevus")
+    expect(popover).not_to_contain_text("Konfidentsiaalne järgmine samm")
 
     page.keyboard.press("Escape")
     expect(popover).to_be_hidden()

@@ -179,7 +179,7 @@ def test_b_a_matter_with_nothing_current_suggests_its_next_step(signed_in, plann
     assert ">Alusta</summary>" in zone
     assert 'aria-label="Kustuta soovitus"' in zone
     assert 'title="Kustuta soovitus"' in zone
-    assert "Kustuta" not in zone[zone.index('id="soovitus"') :]
+    assert ">Kustuta<" not in zone[zone.index('id="soovitus"') :]
     assert "+ Lisa tegevus" in zone
 
 

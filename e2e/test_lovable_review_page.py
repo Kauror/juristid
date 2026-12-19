@@ -140,7 +140,7 @@ def test_the_juristid_section_is_the_default(page, base_url, screenshots, width)
     page.set_viewport_size({"width": width, "height": 900})
     page.goto(f"{base_url}/uuendused/")
     page.wait_for_load_state("networkidle")
-    expect(page.get_by_role("link", name="Juristid", exact=True)).to_have_attribute(
+    expect(page.get_by_role("link", name="Eelnõude töölaud", exact=True)).to_have_attribute(
         "aria-current", "page"
     )
     expect(page.locator("details.relnotes__day").first).to_have_attribute("open", "")

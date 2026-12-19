@@ -6153,14 +6153,14 @@ class ExternalPositionFieldsMixin:
 #: asks them (docs/adr/0091 amendment of 2026-10-15). The stored values are the
 #: existing provenances; only the question's wording is new.
 FEEDBACK_PROVENANCE_CHOICES = [
-    (ExternalPositionProvenance.RECEIVED.value, "Saadeti kojale"),
+    (ExternalPositionProvenance.RECEIVED.value, "Saadeti Kojale"),
     (ExternalPositionProvenance.DISCOVERED.value, "Avaldatud mujal"),
 ]
 #: Refused when `Lisa tagasiside` does not say how the position reached Koda.
 FEEDBACK_NEEDS_PROVENANCE = "Vali, kas seisukoht saadeti Kojale või avaldati mujal."
 #: Refused when a position linked to Koda's own round claims «Avaldatud mujal».
 FEEDBACK_LINKED_ROUND_IS_RECEIVED = (
-    "Kaasamisele saadud tagasiside on kojale saadetud. Vali «Saadeti kojale» "
+    "Kaasamisele saadud tagasiside on Kojale saadetud. Vali «Saadeti Kojale» "
     "või kustuta seotud kaasamine."
 )
 FEEDBACK_POSITION_HELP = (

@@ -70,7 +70,7 @@ ONENOTE_PAGES = (
 MODE_EFFECT: dict[str, str] = {
     SyncMode.COMPARE: (
         "Ainult võrdlus: Lovable loetakse uuesti ja tulemused salvestatakse ajalukku. "
-        "eelnõude töölaua teemasid ei muudeta."
+        "Eelnõude töölaua teemasid ei muudeta."
     ),
     SyncMode.APPLY: (
         "Võrdlus ja ohutud uuendused: Lovable loetakse uuesti ning ainult lubatud väljade "

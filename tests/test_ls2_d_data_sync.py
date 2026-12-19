@@ -568,7 +568,7 @@ def test_the_differences_page_shows_cards_a_b_c_age_and_the_decision(pending, cl
     assert "Järgmise tegevuse parandused" in body
     first_card = body.index("dsync__card")
     assert body.index("2026_505") > first_card and body.index("2026_505") < body.index("2026_501")
-    assert "Juristides praegu" in body and "Saadan märkused" in body
+    assert "Eelnõude töölaual praegu" in body and "Saadan märkused" in body
     assert "Ootan ministeeriumi vastust" in body and "Ava teema" in body
     assert "ootel" in body and "Otsusta: järgmine tegevus (sõnastus)…" in body
     # No auto-classification of the free text anywhere on the page.

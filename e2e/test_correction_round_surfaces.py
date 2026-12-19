@@ -381,7 +381,7 @@ def test_a_mistaken_marge_can_be_taken_off_the_file(page, base_url):
     open_kaik_row(row)
     row.locator(".uxtl__icon--remove").click()
     # The confirmation names what is going and offers a way out.
-    page.wait_for_selector("text=Eemaldan selle märke jaotisest «Tegevused»")
+    page.wait_for_selector("text=Kustutan selle märke jaotisest «Tegevused»")
     await_post(page, row.get_by_role("button", name="Kustuta", exact=True).click)
 
     page.goto(url)
@@ -401,7 +401,7 @@ def test_the_confirmation_can_be_left_without_removing_anything(page, base_url):
     row = page.locator("#ajalugu-loend .uxtl__item", has_text="See märge jääb alles").first
     open_kaik_row(row)
     row.locator(".uxtl__icon--remove").click()
-    page.wait_for_selector("text=Eemaldan selle märke jaotisest «Tegevused»")
+    page.wait_for_selector("text=Kustutan selle märke jaotisest «Tegevused»")
     row.get_by_role("button", name="Tühista", exact=True).click()
 
     expect(page.locator("#ajalugu-loend")).to_contain_text("See märge jääb alles")

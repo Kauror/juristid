@@ -309,7 +309,7 @@ def test_one_development_save_reads_as_one_act_carrying_its_stage_and_step(page,
         0
     )
     expect(
-        history(page).locator("article.uxtl__item").filter(has_text="määras järgmise sammu")
+        history(page).locator("article.uxtl__item").filter(has_text="määras järgmise tegevuse")
     ).to_have_count(0)
 
 

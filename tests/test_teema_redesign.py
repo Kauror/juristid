@@ -606,7 +606,7 @@ def test_one_act_is_one_timeline_item(normal_matter, specialist):
 
     assert len(saves) == 1
     assert saves[0].summary_sentence == (
-        "lisas märkuse, määras järgmise sammu ja märkis eelmise sammu tehtuks"
+        "lisas märkuse, määras järgmise tegevuse ja märkis eelmise sammu tehtuks"
     )
 
 

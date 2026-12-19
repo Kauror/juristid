@@ -431,7 +431,7 @@ def test_the_next_step_under_a_save_is_plain_text(client, specialist, with_curre
     kaik = _kaik(_detail(client, with_current))
 
     assert '<span class="uxtl__nextlabel">Järgmine tegevus</span>' in kaik
-    start = kaik.index('<span class="uxtl__nextlabel">Järgmine samm</span>')
+    start = kaik.index('<span class="uxtl__nextlabel">Järgmine tegevus</span>')
     next_line = kaik[start : start + 400]
     assert "Saada arvamus" in next_line
     assert "→" not in next_line

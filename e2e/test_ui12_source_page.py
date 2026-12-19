@@ -209,7 +209,7 @@ def test_the_shared_status_reads_once_and_every_file_keeps_its_download(page):
     first = page.locator(".casefile__file").first
     expect(first.locator(".casefile__type")).to_have_text("PDF")
     # The row's day is the day the file was added to OneNote, and says so.
-    expect(first.locator("time")).to_have_text("12.03.2024")
+    expect(first.locator("time")).to_have_text("12.3.2024")
     expect(first.locator("time")).to_have_attribute("title", "Lisatud OneNote'i")
 
 

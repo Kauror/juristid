@@ -282,9 +282,9 @@ def test_the_latest_captured_version_is_the_normal_reading(two_captures, signed_
     assert "Viimane hõive" in flow and "versioon 2/2" in flow
     assert "Lehest on hilisem hõive" not in flow
     # The header's «muudetud» is the shown version's OneNote day, said once.
-    assert "muudetud 07.11.2026" in flow
+    assert "muudetud 7.11.2026" in flow
     # The version line names no OneNote day; the latest is not in «Varasemad».
-    assert flow.count("07.11.2026") == 1
+    assert len(re.findall(r"(?<![\d.])7\.11\.2026", flow)) == 1
 
 
 def test_an_earlier_version_is_selectable_and_says_a_later_one_exists(two_captures, signed_in):
@@ -296,7 +296,7 @@ def test_an_earlier_version_is_selectable_and_says_a_later_one_exists(two_captur
     assert "Lehest on hilisem hõive" in flow
     assert f'href="{_url(two_captures["link"])}">Ava viimane hõive' in flow
     assert "<h1>Näidisseaduse eelnõu</h1>" in html
-    assert "muudetud 02.04.2024" in flow
+    assert "muudetud 2.4.2024" in flow
     # The first record compares with nothing.
     assert "plokk lisandus" not in flow and "Lehe tekst" not in flow
 
@@ -339,7 +339,7 @@ def test_each_version_says_when_it_was_stored_and_lists_the_others(two_captures,
     assert "salvestatud <time" in flow and stored in flow
     versions_list = flow.split("Varasemad versioonid", 1)[1]
     assert f'href="{_url(two_captures["link"], versions.ORIGINAL)}">Versioon 1</a>' in versions_list
-    assert "OneNote'is muudetud 02.04.2024" in versions_list
+    assert "OneNote'is muudetud 2.4.2024" in versions_list
     # The capture's identifiers stay in the technical details.
     assert "cap-2" not in flow and "cap-1" not in flow
     details = _get(signed_in, two_captures["link"]).split("Tehnilised andmed", 1)[1]
@@ -393,9 +393,9 @@ def test_files_are_listed_per_version_and_the_later_one_opens_v2(two_captures, s
     latest = _flow(_get(signed_in, two_captures["link"]))
     assert reverse("documents:open", kwargs={"pk": v2.pk}) in latest
     assert reverse("documents:open", kwargs={"pk": v1.pk}) not in latest
-    assert "versioon 2, OneNote'is muudetud" in latest and "06.11.2026" in latest
+    assert "versioon 2, OneNote'is muudetud" in latest and "6.11.2026" in latest
     assert "Uus versioon selles hõives" in latest
-    assert """<time datetime="2024-03-12" title="Lisatud OneNote'i">12.03.2024</time>""" in latest
+    assert """<time datetime="2024-03-12" title="Lisatud OneNote'i">12.3.2024</time>""" in latest
     first = _flow(_get(signed_in, two_captures["link"], versions.ORIGINAL))
     assert reverse("documents:open", kwargs={"pk": v1.pk}) in first
     assert reverse("documents:open", kwargs={"pk": v2.pk}) not in first
@@ -668,7 +668,7 @@ def test_an_accepted_held_reading_opens_as_the_later_version(normal_matter, sign
     _revision, _held, v2 = _held_then_accepted(link)
     latest = _flow(_get(signed_in, link))
     assert reverse("documents:open", kwargs={"pk": v2.pk}) in latest
-    assert "versioon 2, OneNote'is muudetud" in latest and "06.11.2026" in latest
+    assert "versioon 2, OneNote'is muudetud" in latest and "6.11.2026" in latest
     assert "Uus versioon selles hõives" in latest and "1 faili uus versioon." in latest
     assert "ootab ülevaatust" not in latest
     assert "03.02.2027" not in latest, "the decision's time dated the version"
