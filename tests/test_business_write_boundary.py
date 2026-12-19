@@ -1902,6 +1902,9 @@ CLASSIFIED_ELSEWHERE: dict[str, str] = {
     # `business_write_required`; the Teema is written only through the helpers'
     # own accept services, as the person (tests/test_teema_ai_tab.py).
     "matters:matter_ai_decide": "A: gated; decides an AI finding of a visible Teema",
+    # The same for a helper that brings its own section (ADR 0264): the helper's
+    # registered function takes the decision (tests/test_ai_helper_outcomes_core.py).
+    "matters:matter_ai_decide_key": "A: gated; decides an AI finding of a visible Teema",
     # E — migration and reconciliation tooling, governed by their own explicit
     # administrator/reviewer checks rather than by business authorship.
     "legacy_import:opinion_archive_link": "E: archive reconciliation, reviewer-gated",

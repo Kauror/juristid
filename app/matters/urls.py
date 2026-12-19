@@ -132,6 +132,11 @@ urlpatterns = [
     # «AI» (owner, 16.12.2026): the switched-on AI helpers' findings on one Teema.
     path("teemad/<uuid:pk>/ai/", views.matter_ai, name="matter_ai"),
     path(
+        "teemad/<uuid:pk>/ai/<str:helper>/otsus/",
+        views.matter_ai_decide_key,
+        name="matter_ai_decide_key",
+    ),
+    path(
         "teemad/<uuid:pk>/ai/<str:helper>/<uuid:finding>/",
         views.matter_ai_decide,
         name="matter_ai_decide",

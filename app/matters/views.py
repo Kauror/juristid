@@ -4028,6 +4028,41 @@ def matter_ai_decide(request: HttpRequest, pk: Any, helper: str, finding: Any) -
     )
 
 
+@business_write_required
+@require_http_methods(["POST"])
+def matter_ai_decide_key(request: HttpRequest, pk: Any, helper: str) -> HttpResponse:
+    """A decision on a finding of a helper that brings its own section (ADR 0264).
+
+    ``helper`` is the slug the helper registered (`ai_teema.DECIDERS`); the finding
+    (``leid``) and the pressed button (``otsus``) are in the body. The helper must be
+    switched on and the reader must see the Teema; the helper's own function refuses a
+    finding that is not this Teema's (404) or one already decided.
+    """
+    from app.ai_helpers import switches
+
+    matter = get_visible_matter(request, pk)
+    ai_teema.load()
+    found = ai_teema.DECIDERS.get(helper)
+    if found is None or not switches.is_on(found[0]):
+        raise Http404(AI_NOT_HERE)
+    chosen, decide = found
+    try:
+        note = decide(
+            request.user,
+            matter,
+            str(request.POST.get("leid", "")),
+            str(request.POST.get("otsus", "")),
+            request.POST,
+        )
+        if note:
+            messages.success(request, note)
+    except DomainError as refusal:
+        messages.error(request, str(refusal))
+    return HttpResponseRedirect(
+        reverse("matters:matter_ai", kwargs={"pk": matter.pk}) + f"#ai-{chosen.lower()}"
+    )
+
+
 def _legal_instrument_line(matter: Matter) -> list[str]:
     """`Õigusakt` as the rail reads it: the labels, with `Muu` carrying its text.
 

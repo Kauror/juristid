@@ -1,0 +1,20 @@
+{% comment %}
+  «Koja ettepanekute arvestamine» (docs/adr/0264; app/ai_helpers/outcomes_teema.py): the
+  opinions listed last with their proposals in the ledger, the proposals that failed the
+  quote check and why, and how many outcomes wait on the Teemad' «AI» tabs.
+{% endcomment %}
+<p class="regwatch__meta">Loetud {{ panel.counts.done }} · ebaõnnestus {{ panel.counts.failed }} · kontrolli ei läbinud {{ panel.counts.rejected }} · ootab otsust {{ panel.counts.waiting }}</p>
+{% if panel.listings %}
+<div class="accttable"><table class="data-table" aria-label="Loetud">
+  <thead><tr><th scope="col">Teema</th><th scope="col">Arvamus</th><th scope="col">Saadetud</th><th scope="col">Kinnitatud</th></tr></thead>
+  <tbody>{% for row in panel.listings %}{% with s=row.listing.submission %}<tr><td><a href="{% url 'matters:matter_detail' pk=s.matter.pk %}">{{ s.matter.display_reference }}</a></td><td>{{ s.title|truncatechars:80 }}</td><td>{{ s.sent_at|date:"j.n.Y"|default:"—" }}</td><td>{% if row.listing.state == "FAILED" %}{{ row.listing.get_state_display }}{% else %}{{ row.accepted }}{% endif %}</td></tr>{% endwith %}{% endfor %}</tbody>
+</table></div>
+{% else %}
+<p class="statpanel__empty">Ühtegi arvamust ei ole veel loetud.</p>
+{% endif %}
+{% if panel.rejected %}
+<div class="accttable"><table class="data-table" aria-label="Kontrolli ei läbinud">
+  <thead><tr><th scope="col">Teema</th><th scope="col">Arvamus</th><th scope="col">Ettepanek</th><th scope="col">Miks</th></tr></thead>
+  <tbody>{% for p in panel.rejected %}<tr><td><a href="{% url 'matters:matter_detail' pk=p.submission.matter.pk %}">{{ p.submission.matter.display_reference }}</a></td><td>{{ p.submission.title|truncatechars:80 }}</td><td>{{ p.text|truncatechars:200 }}</td><td>{{ p.rejected_why }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}

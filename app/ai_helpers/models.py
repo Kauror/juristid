@@ -5,7 +5,14 @@ from __future__ import annotations
 from django.conf import settings
 from django.db import models
 
-from app.ai_helpers.enums import Helper, ProposalStatus
+from app.ai_helpers.enums import (
+    EvidenceLevel,
+    Helper,
+    ListingState,
+    Outcome,
+    ProposalStage,
+    ProposalStatus,
+)
 from app.core.models import BaseModel
 
 #: What one run may take at most, and what a new switch starts with.
@@ -309,3 +316,279 @@ class SurveyMatch(BaseModel):
 
     def __str__(self) -> str:
         return f"{self.host}/{self.survey_id} {self.status}"
+
+
+class OpinionListing(BaseModel):
+    """That one sent opinion's proposals were listed (docs/adr/0264 §1): asked once per text.
+
+    ``digest`` is the sent text's; an opinion whose text is unchanged is never read twice,
+    whether it held proposals or none.
+    """
+
+    submission = models.OneToOneField(
+        "submissions.Submission",
+        on_delete=models.CASCADE,
+        related_name="+",
+        verbose_name="arvamus",
+    )
+    digest = models.CharField(max_length=64, blank=True, verbose_name="teksti räsi")
+    state = models.CharField(
+        max_length=8,
+        choices=ListingState.choices,
+        default=ListingState.DONE,
+        verbose_name="olek",
+    )
+    attempts = models.PositiveSmallIntegerField(default=0, verbose_name="katseid")
+    error = models.CharField(max_length=300, blank=True, verbose_name="viga")
+    model = models.CharField(max_length=80, blank=True, verbose_name="mudel")
+    mocked = models.BooleanField(default=False, verbose_name="näidis")
+
+    class Meta:
+        verbose_name = "arvamuse ettepanekute lugemine (AI)"
+        verbose_name_plural = "arvamuste ettepanekute lugemised (AI)"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(state__in=ListingState.values),
+                name="ai_helpers_listing_state",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.submission_id} {self.state}"
+
+
+class KodaProposal(BaseModel):
+    """One concrete proposal koda made in a sent opinion: a row of the ledger (ADR 0264 §1).
+
+    ``quote`` is the opinion's own passage the proposal rests on, found in its text word
+    for word; a proposal without one is REJECTED and never shown. Owner, 19.12.2026: a
+    proposal that passes the check is ACCEPTED at once, without a person; a lawyer may
+    set one aside (DISMISSED) or reword it (``proposed_text`` keeps the model's wording).
+    """
+
+    submission = models.ForeignKey(
+        "submissions.Submission",
+        on_delete=models.CASCADE,
+        related_name="+",
+        verbose_name="arvamus",
+    )
+    #: The opinion's Teema, kept here for the Teema's tab and for Statistika.
+    matter = models.ForeignKey(
+        "matters.Matter", on_delete=models.CASCADE, related_name="+", verbose_name="teema"
+    )
+    #: The proposal's place in the opinion, from 1.
+    position = models.PositiveSmallIntegerField(verbose_name="järjekord")
+    text = models.CharField(max_length=500, verbose_name="ettepanek")
+    proposed_text = models.CharField(max_length=500, blank=True, verbose_name="mudeli sõnastus")
+    provision = models.CharField(max_length=200, blank=True, verbose_name="säte")
+    quote = models.TextField(blank=True, verbose_name="tsitaat arvamusest")
+    status = models.CharField(
+        max_length=16,
+        choices=ProposalStatus.choices,
+        default=ProposalStatus.ACCEPTED,
+        db_index=True,
+        verbose_name="olek",
+    )
+    rejected_why = models.CharField(max_length=300, blank=True, verbose_name="miks tagasi")
+    model = models.CharField(max_length=80, blank=True, verbose_name="mudel")
+    mocked = models.BooleanField(default=False, verbose_name="näidis")
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="otsustaja",
+    )
+    decided_at = models.DateTimeField(null=True, blank=True, verbose_name="otsustatud")
+
+    class Meta:
+        verbose_name = "koja ettepanek (AI)"
+        verbose_name_plural = "koja ettepanekud (AI)"
+        ordering = ["submission_id", "position"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(status__in=ProposalStatus.values),
+                name="ai_helpers_koda_proposal_status",
+            ),
+            models.UniqueConstraint(
+                fields=["submission", "position"], name="ai_helpers_koda_proposal_place"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.submission_id} #{self.position} {self.status}"
+
+
+class ProposalOutcome(BaseModel):
+    """What one source shows became of one proposal at one stage (docs/adr/0264 §2–§4).
+
+    Written only by `app.ai_helpers.outcomes.record`. ``quote`` is the source's own
+    passage, found in it word for word. ``official``: an official document names koda's
+    proposal and the decision (a ministry's comment table, the lead committee's list of
+    amendments); anything read by comparing texts is at most ALIGNMENT and never says
+    koda caused the change (ADR 0227 §6). One ``current`` row per proposal and stage;
+    a different later reading replaces it and the old row is kept, not current.
+
+    A person confirms or sets aside (``status``). Statistika counts an official row
+    unless it was set aside, and any other row only once confirmed
+    (`outcomes.counted`; owner, 19.12.2026).
+    """
+
+    proposal = models.ForeignKey(
+        KodaProposal, on_delete=models.CASCADE, related_name="outcomes", verbose_name="ettepanek"
+    )
+    stage = models.CharField(max_length=12, choices=ProposalStage.choices, verbose_name="etapp")
+    #: The stage in the source's own words when it has them («II lugemine»).
+    stage_label = models.CharField(max_length=120, blank=True, verbose_name="etapi nimetus")
+    outcome = models.CharField(max_length=16, choices=Outcome.choices, verbose_name="tulemus")
+    evidence_level = models.CharField(
+        max_length=12, choices=EvidenceLevel.choices, verbose_name="tõendi tugevus"
+    )
+    official = models.BooleanField(default=False, verbose_name="ametlik tõend")
+    quote = models.TextField(blank=True, verbose_name="tsitaat allikast")
+    explanation = models.CharField(max_length=1000, blank=True, verbose_name="selgitus")
+    source_title = models.CharField(max_length=500, blank=True, verbose_name="allikas")
+    source_url = models.URLField(max_length=1000, blank=True, verbose_name="allika aadress")
+    #: The source document's own id (a Riigikogu file's uuid, a register document's id).
+    source_document = models.CharField(max_length=120, blank=True, verbose_name="allika tunnus")
+    source_digest = models.CharField(max_length=64, blank=True, verbose_name="allika räsi")
+    bill = models.ForeignKey(
+        "riigikogu.Bill",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="eelnõu",
+    )
+    analysis = models.ForeignKey(
+        "riigikogu.Analysis",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="analüüs",
+    )
+    current = models.BooleanField(default=True, db_index=True, verbose_name="kehtiv")
+    status = models.CharField(
+        max_length=16,
+        choices=ProposalStatus.choices,
+        default=ProposalStatus.PENDING,
+        db_index=True,
+        verbose_name="olek",
+    )
+    model = models.CharField(max_length=80, blank=True, verbose_name="mudel")
+    mocked = models.BooleanField(default=False, verbose_name="näidis")
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="otsustaja",
+    )
+    decided_at = models.DateTimeField(null=True, blank=True, verbose_name="otsustatud")
+
+    class Meta:
+        verbose_name = "ettepaneku tulemus (AI)"
+        verbose_name_plural = "ettepanekute tulemused (AI)"
+        ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(stage__in=ProposalStage.values),
+                name="ai_helpers_outcome_stage",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(outcome__in=Outcome.values),
+                name="ai_helpers_outcome_outcome",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(evidence_level__in=EvidenceLevel.values),
+                name="ai_helpers_outcome_evidence",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=ProposalStatus.values),
+                name="ai_helpers_outcome_status",
+            ),
+            models.UniqueConstraint(
+                fields=["proposal", "stage"],
+                condition=models.Q(current=True),
+                name="ai_helpers_outcome_one_current",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.proposal_id} {self.stage} {self.outcome}"
+
+
+class StageCheck(BaseModel):
+    """When a stage step of «Koja ettepanekute arvestamine» last read one bill through.
+
+    A night reads at most its batch of bills per stage: the bills never checked first,
+    then the longest unchecked (`outcomes.in_check_order`), so every followed bill comes
+    round. Written only by `outcomes.mark_checked`, after a bill was finished without a
+    failed read and without the spending limit stopping it. The Riigikogu step, which
+    reads the bill as sent and its readings at once, keeps its checks under READING.
+    """
+
+    bill = models.ForeignKey(
+        "riigikogu.Bill", on_delete=models.CASCADE, related_name="+", verbose_name="eelnõu"
+    )
+    stage = models.CharField(max_length=12, choices=ProposalStage.choices, verbose_name="etapp")
+    checked_at = models.DateTimeField(verbose_name="kontrollitud")
+
+    class Meta:
+        verbose_name = "eelnõu etapi kontroll (AI)"
+        verbose_name_plural = "eelnõude etappide kontrollid (AI)"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(stage__in=ProposalStage.values),
+                name="ai_helpers_stage_check_stage",
+            ),
+            models.UniqueConstraint(fields=["bill", "stage"], name="ai_helpers_stage_check_once"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.bill_id} {self.stage} {self.checked_at:%Y-%m-%d}"
+
+
+class FindingDecision(BaseModel):
+    """A person's «Kinnita» or «Jäta kõrvale» on a finding kept inside an analysis.
+
+    «Teiste seisukohad» keeps its findings in an `riigikogu.Analysis` row that is replaced
+    when a new opinion arrives, so a decision is tied to the finding itself:
+    ``fingerprint`` is the SHA-256 of the source document and the quoted passage
+    (`outcomes.fingerprint`), and it is kept per Teema.
+    """
+
+    helper = models.CharField(max_length=16, choices=Helper.choices, verbose_name="abiline")
+    matter = models.ForeignKey(
+        "matters.Matter", on_delete=models.CASCADE, related_name="+", verbose_name="teema"
+    )
+    fingerprint = models.CharField(max_length=64, verbose_name="leiu sõrmejälg")
+    status = models.CharField(max_length=16, choices=ProposalStatus.choices, verbose_name="olek")
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="otsustaja",
+    )
+    decided_at = models.DateTimeField(null=True, blank=True, verbose_name="otsustatud")
+
+    class Meta:
+        verbose_name = "leiu otsus (AI)"
+        verbose_name_plural = "leidude otsused (AI)"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(status__in=["ACCEPTED", "DISMISSED"]),
+                name="ai_helpers_finding_decision_status",
+            ),
+            models.UniqueConstraint(
+                fields=["helper", "matter", "fingerprint"], name="ai_helpers_finding_decision_once"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.helper} {self.matter_id} {self.status}"

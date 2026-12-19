@@ -86,6 +86,9 @@ The same wrapper, header and rail as `Registritest` (`matter_registers.html`).
             {% for m in section.decided %}
             <p class="regwatch__meta">Küsimustik {{ m.survey_id }} seotud kaasamisega «{{ m.engagement.title }}» · {{ m.decided_by.display_name|default:"—" }} {{ m.decided_at|date:"j.n.Y" }}</p>
             {% endfor %}
+
+          {% elif section.template %}
+            {% include section.template %}
           {% endif %}
         </section>
         {% endfor %}

@@ -76,6 +76,31 @@ ABOUT: dict[str, dict[str, str]] = {
             "Piiratud arvamusi ei saadeta."
         ),
     },
+    Helper.POSITIONS: {
+        "does": (
+            "Avatud teemade Riigikogu eelnõudele esitatud teiste organisatsioonide arvamustest "
+            "loeb mudel küsimuste kaupa välja nende seisukohad ja võrdleb neid koja arvamusega. "
+            "Iga seisukoht toetub arvamusest sõna-sõnalt leitud lõigule, muidu jäetakse see välja."
+        ),
+        "sends": (
+            "Riigikogus avalikud arvamused ja, kui seal koja oma pole, teema saadetud koja "
+            "arvamus, kõik ilma e-posti aadresside ja telefoninumbriteta. "
+            "Piiratud arvamusi ei saadeta."
+        ),
+    },
+    Helper.OUTCOMES: {
+        "does": (
+            "Saadetud koja arvamustest loeb mudel välja koja ettepanekud ja võrdleb neid "
+            "ministeeriumi vastuse, Riigikogu eelnõu tekstide, muudatusettepanekute loetelu ja "
+            "vastuvõetud õigusaktiga. Iga tulemus toetub allikast sõna-sõnalt leitud lõigule; "
+            "tekstide kokkulangevus ei näita, et muudatuse põhjustas koda."
+        ),
+        "sends": (
+            "Saadetud arvamuse tekst ilma e-posti aadresside ja telefoninumbriteta ning "
+            "ministeeriumide ja Riigikogu avalikud dokumendid. "
+            "Piiratud teemasid ja arvamusi ei saadeta."
+        ),
+    },
     Helper.SURVEY_MATCH: {
         "does": (
             "LimeSurveyst loetakse küsimustike numbrid, pealkirjad ja kuupäevad. Küsimustikule, "

@@ -26,11 +26,13 @@
 # KO 18.12.2026 («a feedback layer … Anna tagasisidet … everybody can see the comments»): tagasiside lehtedel (ADR 0263).
 # KO 19.12.2026 («fix them both»; «let's call it … Eelnõude töölaud»; «where the UI needs to cancel … tühista», «kustuta … delete»): sõnastuse audit W1–W14.
 # KO 19.12.2026 («fix them both»; täpsuse audit A-1..A-5): Küsi ja ChatGPT loevad arhiiviteemasid, «kellele» kõigi arvamuste kohta, arv vale rea juures märgitakse.
+# KO 19.12.2026 («let's turn on the tool helpers that are already built»; ADR 0264): kaks uut AI abilist, väljas kuni sisselülitamiseni.
 # KO 19.12.2026 («let's enlarge them, but make sure that all the buttons are similar … in size everywhere»): WCAG 2.5.8, väikesed nupud 24 px.
 [[day]]
 date = 2026-12-19
 basis = "deployment"
 changes = [
+  "Haldus → AI abilised: kaks uut abilist, «Teiste seisukohad» ja «Koja ettepanekute arvestamine». Mõlemad on välja lülitatud, kuni administraator need sisse lülitab. Sisse lülitatult on nende leiud teema «AI» vahekaardil ja «Koja ettepanekute arvestamine» lisab Statistikasse ploki.",
   "Tagasiside: iga lehe vasakus alanurgas on nupp «Anna tagasisidet». Vajuta sellele, klõpsa lehel kohale, mida kommentaar puudutab, või vali tekst, kirjuta kommentaar ja vajuta «Salvesta». Kommentaariga salvestatakse leht, koht, valitud tekst ja pilt ekraanist. Kommentaarid on lehel nummerdatud märkidena kõigile näha ja avanevad klõpsuga; kõik kommentaarid on koos Haldus → Tagasiside lehel.",
   "Rakenduse nimi on nüüd «Eelnõude töölaud», nagu Lovable'is: brauseri sakk on näiteks «Statistika — eelnõude töölaud», sama nimi on sisselogimislehel ja e-kirjades.",
   "Nuppude sõnad on ühtlustatud: vormi sulgemine ja kuupäeva tühistamine on «Tühista», kirje või faili eemaldamine on «Kustuta», teema sulgemine on «Sulge teema» ja allalaadimine «Laadi alla». «Järgmine samm» on nüüd igal pool «Järgmine tegevus».",

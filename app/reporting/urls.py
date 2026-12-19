@@ -10,7 +10,13 @@ Minu töö — is linked to rather than reimplemented (Stage-2E brief 39).
 
 from django.urls import path
 
-from app.reporting import classification_views, legacy_views, opinion_views, views
+from app.reporting import (
+    classification_views,
+    legacy_views,
+    opinion_views,
+    proposal_views,
+    views,
+)
 from app.reporting.report_builder import views as report_views
 
 urlpatterns = [
@@ -18,6 +24,8 @@ urlpatterns = [
     # records. The counts-and-tables page it replaced there is «Seis».
     path("", opinion_views.dashboard, name="dashboard"),
     path("arvamused-valja/", opinion_views.opinion_rows, name="opinion_rows"),
+    # The proposals a figure of «Koja ettepanekute arvestamine» counted (ADR 0264).
+    path("ettepanekud/", proposal_views.proposal_rows, name="proposal_rows"),
     # One panel of the first page as a picture or a workbook (UX-005).
     path("joonis/<slug:key>.svg", opinion_views.chart_download, {"fmt": "svg"}, name="chart_svg"),
     path(

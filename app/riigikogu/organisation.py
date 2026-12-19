@@ -37,6 +37,80 @@ def names_koda(text: str) -> bool:
     return bool(_KODA.search(text or ""))
 
 
+# -- the strict reading: koda under its own name only (ADR 0264) -------------------------
+#
+# `names_koda` finds koda's full name wherever it stands. Where a document attributes a
+# comment or an amendment to an organisation, that is not enough: «Ameerika Kaubanduskoda
+# Eestis», «Soome-Eesti Kaubanduskoda», «Rahvusvaheline Kaubanduskoda» or «Ukraina
+# Kaubandus-Tööstuskoda» are other organisations. `is_koda_label` is that strict reading.
+
+#: Koda's names in a commenter cell or a proposer line: the full forms `_KODA` knows, the
+#: bare «Kaubanduskoda» and the abbreviation «EKTK».
+_KODA_LABEL = re.compile(
+    r"(?<![\w-])(?:eesti\s+)?kaubandus\s*[-‐‑–]\s*(?:ja\s+)?t[öo]{1,2}stusko(?:da|ja)\w*"
+    r"|(?<![\w-])(?:eesti\s+)?kaubandusko(?:da|ja)\w*"
+    r"|(?<!\w)EKTK(?!\w)",
+    re.IGNORECASE,
+)
+#: The Eesti Põllumajandus-Kaubanduskoda, whole, so its «Kaubanduskoda» is never read as koda.
+_NOT_KODA_NAME = re.compile(r"p[õo]llumajandus\s*[-‐‑–]?\s*(?:ja\s+)?kaubandusko\w*", re.IGNORECASE)
+#: Words that may stand right before koda's name without making it another organisation.
+_NOT_A_QUALIFIER = {"ja", "ning", "ega", "ka", "ehk", "või", "mtü", "mittetulundusühing"}
+#: Between the organisations of one proposer line: a comma, a semicolon, a line, or «ja» /
+#: «ning» — never the «ja» of «Kaubandus- ja Tööstuskoda», which follows a hyphen.
+_PROPOSER_SPLIT = re.compile(r"\s*[;,\n]\s*|(?<![-‐‑–\s])\s+(?:ja|ning)\s+", re.IGNORECASE)
+
+
+def _own_name(text: str, match: re.Match[str]) -> bool:
+    """Whether one match of a chamber's name is koda's own: not qualified by a word in front
+    («Ameerika Kaubanduskoda», «Soome-Eesti Kaubanduskoda», «Ukraina Kaubandus-Tööstuskoda»;
+    only «Eesti», which the match itself takes, may stand there) and not followed by
+    «Eestis» («Rootsi Kaubanduskoda Eestis»)."""
+    if match.group().upper() == "EKTK":
+        return True
+    before = text[: match.start()].split()
+    word = before[-1] if before else ""
+    if word and not (
+        word[-1] in ",;/&(|.:!?"
+        or word.casefold() in _NOT_A_QUALIFIER
+        or (word[0].islower() and not word.endswith("-"))
+        or not any(ch.isalpha() for ch in word)
+    ):
+        return False
+    after = text[match.end() :].split()
+    return not (after and after[0].strip(",.;:()").casefold() == "eestis")
+
+
+def _own_matches(text: str) -> tuple[str, list[re.Match[str]]]:
+    rest = _NOT_KODA_NAME.sub(lambda m: " " * len(m.group()), text or "")
+    return rest, [m for m in _KODA_LABEL.finditer(rest) if _own_name(rest, m)]
+
+
+def is_koda_label(label: str) -> bool:
+    """Whether ``label`` (a commenter cell, a proposer, a line) names koda under its own name.
+
+    Strict, unlike `names_koda`: never the Põllumajandus-Kaubanduskoda, nor a chamber of
+    commerce of another country or a foreign-qualified one, whether it is called
+    «Kaubanduskoda» or «Kaubandus-Tööstuskoda»."""
+    return bool(_own_matches(label)[1])
+
+
+def strip_koda(text: str) -> str:
+    """``text`` with koda's own name taken out (each occurrence `is_koda_label` accepts);
+    another chamber's name stays."""
+    _, own = _own_matches(text)
+    kept = text or ""
+    for match in reversed(own):
+        kept = kept[: match.start()] + " " + kept[match.end() :]
+    return kept
+
+
+def proposers(line: str) -> list[str]:
+    """The organisations of one proposer line, split on commas, semicolons and «ja» /
+    «ning» between names («Eesti Kaubandus- ja Tööstuskoda» stays one name)."""
+    return [part.strip() for part in _PROPOSER_SPLIT.split(line or "") if part.strip()]
+
+
 def koda_parties(parties: str) -> list[str]:
     """The entries of an author/addressee list that are koda."""
     found = []
