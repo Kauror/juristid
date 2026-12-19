@@ -31,6 +31,7 @@
 # KO 19.12.2026 (ekraanipilt «unreadable»): «Koja ettepanekute arvestamine» ettepanekute rida kogu laiuselt. Kuupäev = paigalduse päev.
 # KO 19.12.2026 («run 10 and see how much that costs»; proovijooks): AI abilised loevad ümbrikuna saadetud arvamusest ümbrikus olevat dokumenti. Kuupäev = paigalduse päev.
 # KO 19.12.2026 («anna tagasisidet just blocks the content, the box should be seethru»): tagasiside valikukast 90% läbipaistev.
+# KO 19.12.2026 («from the screenshot its not clear which part of the page was pointed to»): märgitud koht ekraanipildil ja suurendatult.
 [[day]]
 date = 2026-12-19
 basis = "deployment"
@@ -44,7 +45,7 @@ changes = [
   "Kuupäevad on igal pool kujul 8.10.2026 ja kellaajad 14:30.",
   "Küsi ja ChatGPT: teemade arvudes on nüüd ka registri arhiiviteemad, nagu Statistikas (2026. aasta teemasid oli seni 207, õigesti 297). Küsimusele «kellele saatis koda arvamusi» vastatakse kõigi arvamuste kohta ja öeldakse, mitmel adressaat puudub. Kui vastuses on arv ühe asutuse või inimese juures, kuid tabelis on sellel real teine arv, märgitakse see kontrollimiseks.",
   "Väikesed nupud on nüüd ühesuurused ja hõlpsamini klõpsatavad: ⓘ-selgitused, rea menüü ⋯, kalendri vaate valik, käigu sammud ja muud väikesed nupud on vähemalt 24 pikslit suured. Minu asjade ja Osakonna loendite tihedus ei muutunud.",
-  "Tagasiside: kommentaari jaoks esile tõstetud kast ei kata enam lehe sisu, vaid on peaaegu läbipaistev; raam jääb.",
+  "Tagasiside: kommentaari jaoks esile tõstetud kast ei kata enam lehe sisu, vaid on peaaegu läbipaistev; raam jääb. Haldus → Tagasiside näitab märgitud kohta suurendatult (klõps avab kogu pildi) ja ekraanipildil on märgitud koht esile tõstetud.",
 ]
 
 [[day]]

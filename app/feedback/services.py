@@ -31,7 +31,16 @@ HOURLY_LIMIT = 60
 #: A screenshot is cleared this long after its comment was closed; the text stays.
 SCREENSHOT_KEEP_DAYS = 180
 #: Fields of `client` kept, each cut short.
-CLIENT_KEYS = ("viewport", "screen", "theme", "text_size", "user_agent", "scroll", "release")
+CLIENT_KEYS = (
+    "viewport",
+    "screen",
+    "theme",
+    "text_size",
+    "user_agent",
+    "scroll",
+    "release",
+    "spot",
+)
 
 
 class Refused(Exception):
@@ -62,6 +71,43 @@ def _client(raw: Any) -> dict[str, str]:
     if not isinstance(raw, dict):
         return {}
     return {key: _cut(raw.get(key), 300) for key in CLIENT_KEYS if raw.get(key)}
+
+
+def crop_style(client: Any) -> str:
+    """The inline style that shows the marked part of the screenshot enlarged.
+
+    The page sends the marked box as fractions of the viewport ("left,top,width,height" in
+    ``client["spot"]``) and the viewport as "WxH". The picture is the viewport, so a CSS
+    background scaled by the box and moved to it shows just that part, with some of the
+    page around it for context. Nothing here is trusted: a bad value gives no crop.
+    """
+    if not isinstance(client, dict):
+        return ""
+    try:
+        left, top, width, height = (float(part) for part in str(client.get("spot", "")).split(","))
+        view_w, view_h = (float(part) for part in str(client.get("viewport", "")).split("x"))
+    except ValueError:
+        return ""
+    values = (left, top, width, height, view_w, view_h)
+    if any(v != v or v in (float("inf"), float("-inf")) for v in values) or min(view_w, view_h) < 1:
+        return ""
+    if width <= 0 or height <= 0:
+        return ""
+    # Some page around the spot, and never a sliver, and no more than ~3x enlarged: at least a third of the width.
+    pad_x, pad_y = 0.04, 0.06
+    region_w = min(1.0, max(0.35, width + 2 * pad_x))
+    region_h = min(1.0, max(0.12, height + 2 * pad_y))
+    region_l = min(max(left + width / 2 - region_w / 2, 0.0), 1.0 - region_w)
+    region_t = min(max(top + height / 2 - region_h / 2, 0.0), 1.0 - region_h)
+    size_x, size_y = 100 / region_w, 100 / region_h
+    pos_x = 0.0 if region_w >= 1 else region_l / (1 - region_w) * 100
+    pos_y = 0.0 if region_h >= 1 else region_t / (1 - region_h) * 100
+    ratio = (region_w * view_w) / (region_h * view_h)
+    return (
+        f"background-size:{size_x:.2f}% {size_y:.2f}%;"
+        f"background-position:{pos_x:.2f}% {pos_y:.2f}%;"
+        f"aspect-ratio:{ratio:.3f}"
+    )
 
 
 def _float01(value: Any) -> float:
