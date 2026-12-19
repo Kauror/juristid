@@ -139,10 +139,12 @@ def _day_of(path: str) -> Callable[[], Expression]:
 
 
 def _matters(user: Any, include_test: bool) -> QuerySet[Any]:
-    from app.matters.enums import MatterDataClass, RecordMode
+    from app.matters.enums import MatterDataClass
     from app.matters.models import Matter
 
-    queryset = Matter.objects.visible_to(user).filter(record_mode=RecordMode.FULL)
+    # Every record mode, current work and the register archive alike, as Statistika counts
+    # them: the FULL-only base left out 90 of 2026's 297 Teemad (audit A-1, 19.12).
+    queryset = Matter.objects.visible_to(user)
     if not include_test:
         queryset = queryset.filter(data_class=MatterDataClass.REAL)
     return queryset
@@ -203,7 +205,7 @@ def _candidate_gate(user: Any) -> None:
 
 def _catalogue() -> dict[str, Entity]:
     from app.intelligence.enums import FactStatus, ImportantDateKind
-    from app.matters.enums import EngagementKind, MatterOrigin
+    from app.matters.enums import EngagementKind, MatterOrigin, RecordMode
     from app.register_watch.models import CandidateStatus, FindingStatus, Relevance, Strength
     from app.submissions.enums import NOT_AN_OPINION_KINDS, SubmissionKind, SubmissionStatus
     from app.workflow.enums import Disposition, Track
@@ -213,7 +215,8 @@ def _catalogue() -> dict[str, Entity]:
         Entity(
             "matters",
             "Teemad",
-            "Matters (teemad) of the register: current and closed work, real data only by default.",
+            "Matters (teemad) of the register: current and closed work and the register archive "
+            "(record_mode), as Statistika counts them; real data only by default.",
             (
                 Field("year", "int", "reference_year", "Teema aasta (viite aasta)"),
                 Field(
@@ -222,6 +225,13 @@ def _catalogue() -> dict[str, Entity]:
                 Field("stage", "text", "stage__label_et", "Hetkeseis"),
                 owner,
                 Field("is_open", "bool", "is_open", "Avatud"),
+                Field(
+                    "record_mode",
+                    "enum",
+                    "record_mode",
+                    "Kirje liik (täielik või arhiiv)",
+                    choices=_choices(RecordMode),
+                ),
                 Field(
                     "disposition",
                     "enum",

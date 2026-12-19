@@ -24,11 +24,13 @@
 # Kuupäev = paigalduse päev; paranda, kui paigaldus jääb hilisemaks. Kui sama päeva kirje on juba olemas, lisa rida sinna.
 # KO 18.12 («every single one of those also needs a select period selection»): «Vali periood» ja «Viimased 12 kuud» kõigil Statistika vahekaartidel (ADR 0261).
 # KO 18.12.2026 («a feedback layer … Anna tagasisidet … everybody can see the comments»): tagasiside lehtedel (ADR 0263).
+# KO 19.12.2026 («fix them both»; täpsuse audit A-1..A-5): Küsi ja ChatGPT loevad arhiiviteemasid, «kellele» kõigi arvamuste kohta, arv vale rea juures märgitakse.
 [[day]]
 date = 2026-12-19
 basis = "deployment"
 changes = [
-  "Tagasiside: iga lehe vasakus alanurgas on nupp «Anna tagasisidet». Vajuta sellele, klõpsa lehel kohale, mida kommentaar puudutab, või vali tekst, kirjuta kommentaar ja vajuta «Salvesta». Kommentaariga salvestatakse leht, koht, valitud tekst ja pilt ekraanist. Kommentaarid on lehel nummerdatud märkidena kõigile näha ja avanevad klõpsuga; kõik kommentaarid on koos Haldus → Tagasiside lehel."
+  "Tagasiside: iga lehe vasakus alanurgas on nupp «Anna tagasisidet». Vajuta sellele, klõpsa lehel kohale, mida kommentaar puudutab, või vali tekst, kirjuta kommentaar ja vajuta «Salvesta». Kommentaariga salvestatakse leht, koht, valitud tekst ja pilt ekraanist. Kommentaarid on lehel nummerdatud märkidena kõigile näha ja avanevad klõpsuga; kõik kommentaarid on koos Haldus → Tagasiside lehel.",
+  "Küsi ja ChatGPT: teemade arvudes on nüüd ka registri arhiiviteemad, nagu Statistikas (2026. aasta teemasid oli seni 207, õigesti 297). Küsimusele «kellele saatis koda arvamusi» vastatakse kõigi arvamuste kohta ja öeldakse, mitmel adressaat puudub. Kui vastuses on arv ühe asutuse või inimese juures, kuid tabelis on sellel real teine arv, märgitakse see kontrollimiseks."
 ]
 
 [[day]]

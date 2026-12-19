@@ -4557,11 +4557,18 @@ def data_freshness(user: Any) -> dict[str, Any]:
 
 
 STATISTICS_PERIODS = {"3m": "3", "6m": "6", "12m": "12"}
+#: The group of `by_addressee` for an opinion with no addressee on record: an imported
+#: opinion (the register kept none), one a lawyer marked answered, or a letter without one.
+NO_ADDRESSEE = "Adressaat märkimata"
+
+
 STATISTICS_NOTE = (
     "These are the figures of Statistika «Arvamused» (ADR 0214, 0215), read through the page's "
     "own functions and not recomputed: an opinion counts on the day it went out; «on time» and "
     "«days given» are measured against the opinion deadline; the breakdown by lawyer is a count "
     "in the page's order, not a ranking. Valdkond and sender are the confirmed fields only. "
+    "by_sender is who asked koda; by_addressee is where the opinions were sent, over every "
+    f"opinion counted here: one with no addressee on record is under «{NO_ADDRESSEE}». "
     "Minu statistika (one person's own figures) is not part of this."
 )
 
@@ -4660,6 +4667,7 @@ def opinion_statistics(
         "by_act_type": [_statistics_group(row) for row in found.instruments],
         "by_valdkond": [_statistics_group(row) for row in found.areas],
         "by_sender": [_statistics_group(row) for row in found.senders],
+        "by_addressee": _by_addressee(found),
         "trends": [
             {
                 "trend": trend.key,
@@ -4705,10 +4713,58 @@ def _valdkond_of(user: Any, wanted: str) -> tuple[str, str]:
     raise InvalidArgument(f"valdkond must be one of: {names}.")
 
 
-def _opinion_list(found: Any) -> dict[str, Any]:
-    """The period's opinions, newest first: what was sent, on which Teema, to whom."""
+def _addressees_of(submission_ids: list[str]) -> dict[str, list[str]]:
+    """The addressees of these sent opinions, by submission id.
+
+    Addressees only: an organisation copied in («Teadmiseks») is not where the
+    opinion was sent (ENG-061, code QA w3-01). The one definition is
+    `SubmissionRecipientQuerySet.addressees`.
+    """
     from app.submissions.models import SubmissionRecipient
 
+    addressees: dict[str, list[str]] = {}
+    for pk, name in (
+        SubmissionRecipient.objects.addressees()
+        .filter(submission_id__in=submission_ids)
+        .values_list("submission_id", "organisation__name")
+    ):
+        if name and name not in addressees.setdefault(str(pk), []):
+            addressees[str(pk)].append(name)
+    return addressees
+
+
+def _by_addressee(found: Any) -> list[dict[str, Any]]:
+    """Every opinion of the period by where it was sent, largest first (audit A-2, 19.12).
+
+    Counted over the same opinions as `figures.opinions_sent`, so an opinion with no
+    addressee on record is not dropped: it is counted under NO_ADDRESSEE, last. An
+    opinion sent to two institutions counts once under each.
+    """
+    period = found.period
+    facts = [f for f in found.facts if period.start <= f.sent_on <= period.end]
+    addressees = _addressees_of(
+        [f.record_id.split(":", 1)[1] for f in facts if f.record_id.startswith("submission:")]
+    )
+    counts: dict[str, int] = {}
+    missing = 0
+    for fact in facts:
+        record = fact.record_id.split(":", 1)[1] if fact.record_id.startswith("submission:") else ""
+        names = addressees.get(record, [])
+        if not names:
+            missing += 1
+        for name in names:
+            counts[name] = counts.get(name, 0) + 1
+    rows = [
+        {"label": name, "sent": count}
+        for name, count in sorted(counts.items(), key=lambda item: (-item[1], item[0].casefold()))
+    ]
+    if missing:
+        rows.append({"label": NO_ADDRESSEE, "sent": missing})
+    return rows
+
+
+def _opinion_list(found: Any) -> dict[str, Any]:
+    """The period's opinions, newest first: what was sent, on which Teema, to whom."""
     period = found.period
     facts = sorted(
         (f for f in found.facts if period.start <= f.sent_on <= period.end),
@@ -4716,20 +4772,9 @@ def _opinion_list(found: Any) -> dict[str, Any]:
         reverse=True,
     )
     shown = facts[:OPINIONS_LISTED]
-    submission_ids = [
-        f.record_id.split(":", 1)[1] for f in shown if f.record_id.startswith("submission:")
-    ]
-    # Addressees only: an organisation copied in («Teadmiseks») is not where the
-    # opinion was sent (ENG-061, code QA w3-01). The one definition is
-    # `SubmissionRecipientQuerySet.addressees`.
-    addressees: dict[str, list[str]] = {}
-    for pk, name in (
-        SubmissionRecipient.objects.addressees()
-        .filter(submission_id__in=submission_ids)
-        .values_list("submission_id", "organisation__name")
-    ):
-        if name:
-            addressees.setdefault(str(pk), []).append(name)
+    addressees = _addressees_of(
+        [f.record_id.split(":", 1)[1] for f in shown if f.record_id.startswith("submission:")]
+    )
     rows = []
     for fact in shown:
         matter = fact.matter

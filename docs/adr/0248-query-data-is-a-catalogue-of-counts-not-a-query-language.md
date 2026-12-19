@@ -28,7 +28,8 @@ only on a field marked as a quantity (today: an engagement's response count).
 ## 3. Rules
 
 * **Rows are scoped first.** Each entity starts from the queryset the app reads that record through:
-  `Matter.objects.visible_to(user)` (FULL records), `Submission.objects.visible_to(user).historically_sent()`,
+  `Matter.objects.visible_to(user)` (every record mode since the 19.12.2026 accuracy audit, A-1: the FULL-only base
+  left the register archive out of counts Statistika includes; `record_mode` is a field to filter or group by), `Submission.objects.visible_to(user).historically_sent()`,
   `MatterImportantDate`/`MatterEngagement .visible_to(user)` (removed rows excluded), `watch.pending_for(user)`
   for register findings, and the Monitooring audience rule (`candidate_notices.may_see`) for draft candidates;
   a caller outside that audience is answered as for an unknown record. Filters, groups and counts are applied to

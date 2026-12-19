@@ -46,14 +46,17 @@ def test_arguments_keep_the_models_words_clipped_and_nothing_nested():
         {
             "query": "  hankeseadus   muudatus " + "x" * 500,
             "limit": 10,
-            "kinds": ["CLOSURE", {"deep": 1}, "ENTRY"],
+            "kinds": ["CLOSURE", {"deep": {"er": 1}}, "ENTRY"],
+            "filters": [{"field": "sent", "op": "in", "value": ["2026", {"x": 1}]}],
             "nested": {"a": 1},
             "flag": True,
         }
     )
     assert kept["query"].startswith("hankeseadus muudatus x") and len(kept["query"]) == 300
     assert kept["limit"] == 10 and kept["flag"] is True
-    assert kept["kinds"] == ["CLOSURE", "ENTRY"]
+    # A flat object in a list is kept (a query_data filter, audit A-5); deeper is dropped.
+    assert kept["kinds"] == ["CLOSURE", {}, "ENTRY"]
+    assert kept["filters"] == [{"field": "sent", "op": "in", "value": ["2026"]}]
     assert "nested" not in kept
     assert call_log.sanitise_arguments("not a dict") == {}
     huge = {f"k{n}": "y" * 300 for n in range(30)}

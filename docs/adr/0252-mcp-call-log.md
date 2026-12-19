@@ -9,7 +9,8 @@ database-role grant (see §4).
 Juristid never sees what a person typed into ChatGPT: only the tool calls ChatGPT makes. For each call we keep the
 time, the user (from the access token), the tool, the arguments (search words and filters), the outcome
 (`ok`, `empty`, `error`, …), the result count, the duration and the correlation id. Arguments are reduced to
-scalars and lists of scalars, text is clipped to 300 characters, at most 30 keys, and a record over 4000 characters
+scalars and lists of scalars or of flat objects (a `query_data` filter; one level only, since the 19.12.2026
+accuracy audit, A-5), text is clipped to 300 characters, at most 30 keys, and a record over 4000 characters
 keeps only `{"_truncated": true}`. The tool's answer is never stored.
 
 ## 2. Path
