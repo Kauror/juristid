@@ -21,7 +21,7 @@ each position. A position set aside is not shown; a confirmed one is marked «Ki
             <td>{{ position.stance }}<details class="rkanalysis__quote"><summary>Lõik allikast</summary><blockquote class="rkinv__evidence">{{ position.quote }}</blockquote></details>
               {% if item.confirmed %}<span class="classify__meta">Kinnitatud</span>
               {% elif ai_may_decide %}
-              <form class="classify__form" method="post" action="{% url 'matters:matter_ai_decide_key' pk=matter.pk helper='seisukohad' %}">
+              <form class="classify__form classify__form--inline" method="post" action="{% url 'matters:matter_ai_decide_key' pk=matter.pk helper='seisukohad' %}">
                 {% csrf_token %}
                 <input type="hidden" name="leid" value="{{ item.fingerprint }}">
                 <button type="submit" name="otsus" value="kinnita" class="button button--primary button--tiny">Kinnita</button>

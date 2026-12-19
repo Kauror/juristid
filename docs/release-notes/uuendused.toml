@@ -28,11 +28,13 @@
 # KO 19.12.2026 («fix them both»; täpsuse audit A-1..A-5): Küsi ja ChatGPT loevad arhiiviteemasid, «kellele» kõigi arvamuste kohta, arv vale rea juures märgitakse.
 # KO 19.12.2026 («let's turn on the tool helpers that are already built»; ADR 0264): kaks uut AI abilist, väljas kuni sisselülitamiseni.
 # KO 19.12.2026 («let's enlarge them, but make sure that all the buttons are similar … in size everywhere»): WCAG 2.5.8, väikesed nupud 24 px.
+# KO 19.12.2026 (ekraanipilt «unreadable»): «Koja ettepanekute arvestamine» ettepanekute rida kogu laiuselt. Kuupäev = paigalduse päev.
 # KO 19.12.2026 («run 10 and see how much that costs»; proovijooks): AI abilised loevad ümbrikuna saadetud arvamusest ümbrikus olevat dokumenti. Kuupäev = paigalduse päev.
 [[day]]
 date = 2026-12-19
 basis = "deployment"
 changes = [
+  "Teema «AI» vahekaardil on «Koja ettepanekute arvestamine» ettepanekute tekst nüüd kogu rea laiuselt ja nupud on paremal; varem oli tekst kitsas veerus, üks sõna real.",
   "AI abilised: digiallkirjastatud ümbrikuna (.asice, .bdoc) saadetud arvamusest loetakse nüüd ümbrikus olev dokument. Seni lugesid abilised sellisest arvamusest ainult ümbriku failinimekirja.",
   "Haldus → AI abilised: kaks uut abilist, «Teiste seisukohad» ja «Koja ettepanekute arvestamine». Mõlemad on välja lülitatud, kuni administraator need sisse lülitab. Sisse lülitatult on nende leiud teema «AI» vahekaardil ja «Koja ettepanekute arvestamine» lisab Statistikasse ploki.",
   "Tagasiside: iga lehe vasakus alanurgas on nupp «Anna tagasisidet». Vajuta sellele, klõpsa lehel kohale, mida kommentaar puudutab, või vali tekst, kirjuta kommentaar ja vajuta «Salvesta». Kommentaariga salvestatakse leht, koht, valitud tekst ja pilt ekraanist. Kommentaarid on lehel nummerdatud märkidena kõigile näha ja avanevad klõpsuga; kõik kommentaarid on koos Haldus → Tagasiside lehel.",

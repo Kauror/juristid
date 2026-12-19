@@ -18846,6 +18846,14 @@ a.statpanel__note {
   font-size: var(--typography-size-sm);
 }
 
+/* The two buttons in a table cell, side by side at their own size (not the row's four columns). */
+.classify__form--inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
 @media (max-width: 900px) {
   .classify__row,
   .classify__form {
@@ -18944,6 +18952,13 @@ a.statpanel__note {
   align-items: start;
   padding: var(--spacing-2) 0;
   border-bottom: 1px solid var(--border-subtle);
+}
+
+/* A row with no date column: what it says takes the row's width, its buttons stand
+ * to the right (the proposals on a Teema's «AI» tab; they sat in the 6rem date column
+ * and read one word to a line, 19.12.2026). Before the narrow-screen rule below. */
+.regwatch__row--plain {
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
 .regwatch__body {

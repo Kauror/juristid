@@ -541,6 +541,34 @@ def test_three_nights_of_one_bill_each_read_three_different_bills(riigikogu):
     assert StageCheck.objects.order_by("-checked_at").first().bill_id == read[0]
 
 
+def test_a_rate_limited_answer_on_each_file_does_not_starve_the_bills_read(riigikogu, monkeypatch):
+    """The API's «too many requests» answers are retried from the bill's own budget: on
+    19.12.2026 a bill of four texts spent eight requests and six stopped it every night."""
+    bill, early, _late = _setup(riigikogu, third=True)
+    plain, detail = riigikogu.get_bytes, riigikogu.read
+
+    def throttle(budget: Any) -> None:
+        budget.take()  # the first try, answered 429
+        budget.rate_limited += 1
+        budget.take()  # the retry
+
+    def throttled(path: str, budget: Any = None, max_bytes: int = 0) -> bytes:
+        throttle(budget)
+        return plain(path, budget, max_bytes)
+
+    def throttled_read(bill_uuid: Any, budget: Any = None) -> Any:
+        throttle(budget)
+        return detail(bill_uuid, budget)
+
+    monkeypatch.setattr(client, "get_bytes", throttled)
+    monkeypatch.setattr(bills, "read", throttled_read)
+    result = _night(_model())
+
+    assert result.failed == 0
+    assert StageCheck.objects.filter(bill=bill, stage=stage_riigikogu.STAGE).exists()
+    assert _current(early[0], ProposalStage.SUBMITTED) is not None
+
+
 def test_a_bill_whose_read_failed_is_not_checked(riigikogu):
     broken, _early, _late = _setup(riigikogu)
     riigikogu.broken.add(str(broken.uuid))
