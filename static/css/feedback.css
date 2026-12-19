@@ -52,7 +52,8 @@ body:has(> [data-fbk-root]) .app__footer {
   pointer-events: none;
   border: 2px solid var(--status-warning);
   border-radius: var(--radius-sm);
-  background: var(--status-warning-soft);
+  /* 90 % see-through (KO 19.12): the soft token is opaque and hid what the box points at. */
+  background: color-mix(in srgb, var(--status-warning) 10%, transparent);
 }
 
 .fbk-layer {

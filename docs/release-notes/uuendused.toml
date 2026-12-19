@@ -28,6 +28,7 @@
 # KO 19.12.2026 («fix them both»; täpsuse audit A-1..A-5): Küsi ja ChatGPT loevad arhiiviteemasid, «kellele» kõigi arvamuste kohta, arv vale rea juures märgitakse.
 # KO 19.12.2026 («let's turn on the tool helpers that are already built»; ADR 0264): kaks uut AI abilist, väljas kuni sisselülitamiseni.
 # KO 19.12.2026 («let's enlarge them, but make sure that all the buttons are similar … in size everywhere»): WCAG 2.5.8, väikesed nupud 24 px.
+# KO 19.12.2026 («anna tagasisidet just blocks the content, the box should be seethru»): tagasiside valikukast 90% läbipaistev.
 [[day]]
 date = 2026-12-19
 basis = "deployment"
@@ -38,7 +39,8 @@ changes = [
   "Nuppude sõnad on ühtlustatud: vormi sulgemine ja kuupäeva tühistamine on «Tühista», kirje või faili eemaldamine on «Kustuta», teema sulgemine on «Sulge teema» ja allalaadimine «Laadi alla». «Järgmine samm» on nüüd igal pool «Järgmine tegevus».",
   "Kuupäevad on igal pool kujul 8.10.2026 ja kellaajad 14:30.",
   "Küsi ja ChatGPT: teemade arvudes on nüüd ka registri arhiiviteemad, nagu Statistikas (2026. aasta teemasid oli seni 207, õigesti 297). Küsimusele «kellele saatis koda arvamusi» vastatakse kõigi arvamuste kohta ja öeldakse, mitmel adressaat puudub. Kui vastuses on arv ühe asutuse või inimese juures, kuid tabelis on sellel real teine arv, märgitakse see kontrollimiseks.",
-  "Väikesed nupud on nüüd ühesuurused ja hõlpsamini klõpsatavad: ⓘ-selgitused, rea menüü ⋯, kalendri vaate valik, käigu sammud ja muud väikesed nupud on vähemalt 24 pikslit suured. Minu asjade ja Osakonna loendite tihedus ei muutunud."
+  "Väikesed nupud on nüüd ühesuurused ja hõlpsamini klõpsatavad: ⓘ-selgitused, rea menüü ⋯, kalendri vaate valik, käigu sammud ja muud väikesed nupud on vähemalt 24 pikslit suured. Minu asjade ja Osakonna loendite tihedus ei muutunud.",
+  "Tagasiside: kommentaari jaoks esile tõstetud kast ei kata enam lehe sisu, vaid on peaaegu läbipaistev; raam jääb.",
 ]
 
 [[day]]
