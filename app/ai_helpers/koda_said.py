@@ -117,38 +117,83 @@ def scrub(text: str) -> str:
     return _PHONE.sub("[telefon]", _EMAIL.sub("[e-post]", text))
 
 
-def opinion_text(submission: Submission) -> str:
-    """The sent files' extracted text, in send order, as one string; "" when none is read."""
+#: A signed container inside a signed container is read too, and no deeper.
+CONTAINER_DEPTH = 2
+
+
+def _own_text(version: Any) -> str:
+    """The version's active text: extracted text, else OCR; "" when it has none."""
     from app.documents.derivatives import DocumentDerivative, DocumentTextFragment
     from app.documents.enums import DerivativeKind, DerivativeStatus
 
-    versions = [submission.final_version_id] + [
-        row.version_id
+    held = None
+    for row in DocumentDerivative.objects.filter(
+        version=version,
+        kind__in=(DerivativeKind.EXTRACTED_TEXT, DerivativeKind.OCR_TEXT),
+        status=DerivativeStatus.ACTIVE,
+    ).order_by("-built_at"):
+        if held is None or (
+            held.kind == DerivativeKind.OCR_TEXT and row.kind == DerivativeKind.EXTRACTED_TEXT
+        ):
+            held = row
+    if held is None:
+        return ""
+    fragments = DocumentTextFragment.objects.filter(derivative=held).order_by("ordinal")
+    return "\n".join(f.text for f in fragments)
+
+
+def _texts(version: Any, seen: set[Any], depth: int = 0) -> list[str]:
+    """What was sent as ``version``, as text.
+
+    A signed container (`.asice`, `.bdoc`) is read through to the files inside it,
+    in the container's order: its own text is only the list of those files and who
+    signed (`documents.extraction.asic`), never what koda wrote (19.12.2026: eight
+    of the ten newest opinions were listed from that list alone). A container whose
+    files are not read yet gives nothing, so the opinion waits for them. A
+    restricted file inside is left out, as a restricted sent file is.
+    """
+    from app.documents.containers import is_signed_container_version
+    from app.documents.derivatives import EmailAttachmentLink
+
+    if version is None or version.pk in seen:
+        return []
+    seen.add(version.pk)
+    if not is_signed_container_version(version):
+        return [_own_text(version)]
+    if depth >= CONTAINER_DEPTH:
+        return []
+    parts: list[str] = []
+    for link in (
+        EmailAttachmentLink.objects.filter(parent_version=version)
+        .select_related("attachment_version__document")
+        .order_by("ordinal")
+    ):
+        inside = link.attachment_version
+        if inside.document.visibility_override == Visibility.RESTRICTED:
+            continue
+        parts.extend(_texts(inside, seen, depth + 1))
+    return parts
+
+
+def opinion_text(submission: Submission) -> str:
+    """The sent files' extracted text, in send order, as one string; "" when none is read.
+
+    A file is read once, whether it was sent on its own, inside a signed container or both.
+    """
+    versions = [submission.final_version] + [
+        row.version
         for row in submission.sent_file_rows.select_related("version__document").order_by(
             "position"
         )
         if getattr(row.version.document, "visibility_override", "") != Visibility.RESTRICTED
     ]
-    # The active text of each version: extracted text, else OCR.
-    derivatives: dict[Any, Any] = {}
-    for row in DocumentDerivative.objects.filter(
-        version_id__in=versions,
-        kind__in=(DerivativeKind.EXTRACTED_TEXT, DerivativeKind.OCR_TEXT),
-        status=DerivativeStatus.ACTIVE,
-    ).order_by("-built_at"):
-        held = derivatives.get(row.version_id)
-        if held is None or (
-            held.kind == DerivativeKind.OCR_TEXT and row.kind == DerivativeKind.EXTRACTED_TEXT
-        ):
-            derivatives[row.version_id] = row
+    seen: set[Any] = set()
     parts: list[str] = []
     for version in versions:
-        derivative = derivatives.get(version)
-        if derivative is None:
-            continue
-        fragments = DocumentTextFragment.objects.filter(derivative=derivative).order_by("ordinal")
-        parts.append("\n".join(f.text for f in fragments))
-    return "\n\n".join(p for p in parts if p.strip())
+        for text in _texts(version, seen):
+            if text.strip() and text not in parts:
+                parts.append(text)
+    return "\n\n".join(parts)
 
 
 def _prompt(submission: Submission, text: str) -> str:
