@@ -521,6 +521,37 @@ class ProposalOutcome(BaseModel):
         return f"{self.proposal_id} {self.stage} {self.outcome}"
 
 
+class StageCheck(BaseModel):
+    """When a stage step of «Koja ettepanekute arvestamine» last read one bill through.
+
+    A night reads at most its batch of bills per stage: the bills never checked first,
+    then the longest unchecked (`outcomes.in_check_order`), so every followed bill comes
+    round. Written only by `outcomes.mark_checked`, after a bill was finished without a
+    failed read and without the spending limit stopping it. The Riigikogu step, which
+    reads the bill as sent and its readings at once, keeps its checks under READING.
+    """
+
+    bill = models.ForeignKey(
+        "riigikogu.Bill", on_delete=models.CASCADE, related_name="+", verbose_name="eelnõu"
+    )
+    stage = models.CharField(max_length=12, choices=ProposalStage.choices, verbose_name="etapp")
+    checked_at = models.DateTimeField(verbose_name="kontrollitud")
+
+    class Meta:
+        verbose_name = "eelnõu etapi kontroll (AI)"
+        verbose_name_plural = "eelnõude etappide kontrollid (AI)"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(stage__in=ProposalStage.values),
+                name="ai_helpers_stage_check_stage",
+            ),
+            models.UniqueConstraint(fields=["bill", "stage"], name="ai_helpers_stage_check_once"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.bill_id} {self.stage} {self.checked_at:%Y-%m-%d}"
+
+
 class FindingDecision(BaseModel):
     """A person's «Kinnita» or «Jäta kõrvale» on a finding kept inside an analysis.
 

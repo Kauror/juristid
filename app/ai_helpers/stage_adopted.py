@@ -37,7 +37,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from django.db.models import Max, Q
+from django.db.models import Q
 
 from app.ai_helpers import outcomes, register_drafts, runner
 from app.ai_helpers.enums import Outcome, ProposalStage, ProposalStatus
@@ -66,6 +66,8 @@ REQUESTS_PER_BILL = 1 + MAX_TRIES
 NO_TEXT = "teksti ei õnnestunud lugeda"
 #: What an earlier stage found that, still in the act, the act carries forward.
 CARRIED_STAGES = (ProposalStage.SUBMITTED, ProposalStage.READING)
+#: The stage this step reads, and under which its bills' checks are kept (`StageCheck`).
+STAGE = ProposalStage.ADOPTED
 REVERSED_CONTEXT = (
     "Proposals {numbers} were found reflected in an earlier text of this act. If the "
     "adopted text no longer contains what reflected such a proposal, answer REVERSED and "
@@ -82,7 +84,8 @@ def candidates(switch: HelperSwitch) -> list[tuple[Bill, list[KodaProposal]]]:
     """The bills to read, each with the ledger's proposals of the Teemad that follow it.
 
     Bills of a Teema in scope with accepted proposals, adopted or at the third reading;
-    the never-read first (adopted before third-reading), then the longest unread.
+    the never checked first (adopted before third-reading), then the longest unchecked
+    (`outcomes.in_check_order`).
     """
     held: dict[Any, tuple[Bill, dict[Any, KodaProposal]]] = {}
     by_matter: dict[Any, list[KodaProposal]] = {}
@@ -96,37 +99,12 @@ def candidates(switch: HelperSwitch) -> list[tuple[Bill, list[KodaProposal]]]:
             mine.update({p.pk: p for p in rows})
     if not held:
         return []
-    touched = _touched([bill for bill, _ in held.values()])
-    picked = [(bill, list(mine.values())) for bill, mine in held.values()]
-    return sorted(
-        picked,
-        key=lambda pair: (
-            pair[0].pk in touched,
-            str(touched.get(pair[0].pk, "")),
-            pair[0].stage not in ADOPTED_STAGES,
-            str(pair[0].uuid),
-        ),
+    ordered = outcomes.in_check_order(
+        [bill for bill, _ in held.values()],
+        STAGE,
+        first=lambda bill: bill.stage not in ADOPTED_STAGES,
     )
-
-
-def _touched(rows: list[Bill]) -> dict[Any, Any]:
-    """When this stage last did something for each bill: an outcome or a question."""
-    when: dict[Any, Any] = dict(
-        ProposalOutcome.objects.filter(stage=ProposalStage.ADOPTED, bill__in=rows)
-        .values("bill_id")
-        .annotate(last=Max("updated_at"))
-        .values_list("bill_id", "last")
-    )
-    by_uuid = {str(b.uuid): b.pk for b in rows}
-    for result, updated in Analysis.objects.filter(
-        analysis_type=AnalysisType.PROPOSAL_OUTCOMES,
-        result__stage=ProposalStage.ADOPTED,
-        result__bill__in=list(by_uuid),
-    ).values_list("result", "updated_at"):
-        pk = by_uuid.get(str((result or {}).get("bill") or ""))
-        if pk is not None and (pk not in when or updated > when[pk]):
-            when[pk] = updated
-    return when
+    return [(bill, list(held[bill.pk][1].values())) for bill in ordered]
 
 
 # -- where the adopted text is ------------------------------------------------------
@@ -230,31 +208,35 @@ def step(
         if result.stopped:
             break  # the night's spending limit: the rest are read on a later night
         try:
-            _one(bill, rows, model, result)
+            if _one(bill, rows, model, result):
+                break  # the spending limit stopped it: not checked, read first next night
         except client.FetchError as error:
             logger.warning("ai helper outcomes: adopted %s: %s", bill.uuid, type(error).__name__)
             result.failed += 1
+            continue  # not checked: its place stays, behind the bills checked longest ago
+        outcomes.mark_checked(bill, STAGE)
 
 
-def _one(bill: Bill, rows: list[KodaProposal], model: Any, result: runner.Result) -> None:
+def _one(bill: Bill, rows: list[KodaProposal], model: Any, result: runner.Result) -> bool:
+    """One bill's adopted act; ``True`` when the spending limit stopped a request."""
     budget = client.Budget(limit=REQUESTS_PER_BILL)
     bill, detail = bills.read(bill.uuid, budget=budget)
     found = acts_of(detail)
     if not found:
         if bill.stage in ADOPTED_STAGES:
             result.notes.append(f"{bill.label or bill.uuid}: {NO_TEXT}")
-        return
+        return False
     source: analysis.Source | None = None
     act = found[0]
     for act in found[:MAX_TRIES]:
         if _done(bill, rows, act.file_uuid):
-            return
+            return False
         source = _read(act, budget)
         if source is not None:
             break
     if source is None:
         result.notes.append(f"{bill.label or bill.uuid}: {NO_TEXT}")
-        return
+        return False
     evidence = outcomes.Evidence(source, title=act.title, url=client.file_url(act.file_uuid))
     covered = _covered(bill, rows, act.file_uuid)
     earlier = _earlier(rows)
@@ -280,14 +262,14 @@ def _one(bill: Bill, rows: list[KodaProposal], model: Any, result: runner.Result
         else:
             rest.append(proposal)
     if not rest:
-        return
+        return False
     listed = outcomes._listed(rest)  # the numbering `judge` gives them
     reflected = [
         str(number)
         for number, p in enumerate(listed, 1)
         if p.pk in earlier and earlier[p.pk].outcome in (Outcome.REFLECTED, Outcome.PARTIAL)
     ]
-    outcomes.judge(
+    done = outcomes.judge(
         proposals=listed,
         evidence=[outcomes.Evidence(fit(source, listed), title=evidence.title, url=evidence.url)],
         stage=ProposalStage.ADOPTED,
@@ -298,6 +280,7 @@ def _one(bill: Bill, rows: list[KodaProposal], model: Any, result: runner.Result
         result=result,
         context=REVERSED_CONTEXT.format(numbers=", ".join(reflected)) if reflected else "",
     )
+    return done.stopped
 
 
 def _covered(bill: Bill, rows: Iterable[KodaProposal], document: str) -> set[Any]:

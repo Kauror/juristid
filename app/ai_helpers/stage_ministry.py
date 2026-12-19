@@ -10,7 +10,9 @@ became of koda's proposals, so a reading of it is DIRECT and counted at once.
 
 **Which bills.** The Riigikogu bills the Teemad with accepted proposals follow
 (`outcomes.proposals`, `outcomes.bills_of`), at most ``limit`` a night: the bills never
-checked for this stage first, then the longest unchecked. Only proposals of opinions
+checked for this stage first, then the longest unchecked (`StageCheck`, set by
+`outcomes.mark_checked` once a bill was read through without a failed read or the
+spending limit stopping it, also when there was nothing to ask). Only proposals of opinions
 sent before the bill was initiated in the Riigikogu belong here (koda commented on the
 ministry's draft); a bill with none is not read.
 
@@ -25,7 +27,8 @@ their own). Each row names its commenter in a short leading cell, or a heading r
 it for the numbered rows under it. A run of lines from a heading or row naming koda to
 the next one naming anyone else is koda's part; another organisation's row that
 mentions koda in passing is not, nor is a chamber of commerce of another country
-(«Ameerika Kaubanduskoda Eestis», «Soome-Eesti Kaubanduskoda»). A document without a
+(«Ameerika Kaubanduskoda Eestis», «Soome-Eesti Kaubanduskoda»): a commenter is koda only
+under koda's own name (`organisation.is_koda_label`). A document without a
 table gives only its paragraphs that name koda; those are asked about only when no file
 gave a table, and never as official evidence (they wait for a person). If koda is named
 nowhere nothing is sent. So any quote the pipeline keeps
@@ -45,15 +48,14 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from django.core.cache import cache
 from django.utils import timezone
 
 from app.ai_helpers import outcomes, runner
 from app.ai_helpers.enums import ProposalStage
 from app.ai_helpers.models import HelperSwitch, KodaProposal
 from app.riigikogu import analysis, bills, client, documents, organisation, versions
-from app.riigikogu.enums import AnalysisType, TextStatus
-from app.riigikogu.models import Analysis, Bill
+from app.riigikogu.enums import TextStatus
+from app.riigikogu.models import Bill
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +65,8 @@ MAX_FILES = 3
 REQUESTS_PER_BILL = 1 + MAX_FILES
 #: The bill's reading whose files are the ministry's (the Government's) own.
 READING = "INITIATION"
+#: The stage this step reads, and under which its bills' checks are kept (`StageCheck`).
+STAGE = ProposalStage.MINISTRY
 PREFERRED = (".docx", ".pdf")
 #: Words of an annex's title that make it the table of comments.
 TABLE_WORDS = (
@@ -76,26 +80,12 @@ TABLE_WORDS = (
 )
 #: Annexes that are never the table.
 NOT_THE_TABLE = ("vastavustabel", "rakendusakt", "riigiabi", "mõjuanalüüs", "kavand")
-#: Where the last check of a bill is remembered (no migration: a lost marker only means
-#: the bill is read again, and `outcomes.judge` never asks about an unchanged table twice).
-CHECKED_KEY = "ai_helpers:stage_ministry:checked:{uuid}"
-
 NO_KODA = "ministeeriumi tabelis koda ei nimetata"
 NO_TABLE = "märkuste tabelit ei leitud"
 NO_DATE = "algatamise kuupäev puudub"
 
 # -- koda's part of a table ------------------------------------------------------------
 
-#: Koda's names in a table's commenter cell: the full forms `organisation` knows, the bare
-#: «Kaubanduskoda» and the abbreviation «EKTK».
-_KODA_LABEL = re.compile(
-    r"(?<![\w-])(?:eesti\s+)?kaubandus\s*[-‐‑–]\s*(?:ja\s+)?t[öo]{1,2}stusko(?:da|ja)\w*"
-    r"|(?<![\w-])(?:eesti\s+)?kaubandusko(?:da|ja)\w*"
-    r"|(?<!\w)EKTK(?!\w)",
-    re.IGNORECASE,
-)
-#: The Eesti Põllumajandus-Kaubanduskoda is a different organisation.
-_NOT_KODA = re.compile(r"p[õo]llumajandus\s*[-‐‑–]?\s*(?:ja\s+)?kaubandusko\w*", re.IGNORECASE)
 #: A cell that is a number or a reference («7», «1.», «1-4/26/2629-19», «(09.04.2026)»).
 _NUMBERISH = re.compile(r"^[\s\d.,:;()/\\–—-]*\d[\s\d.,:;()/\\–—-]*$")
 _PARENTHESES = re.compile(r"\([^)]*\)")
@@ -108,42 +98,9 @@ LABEL_MAX = 150
 LABEL_WORDS = 14
 
 
-#: Words that may stand right before koda's name without making it another organisation.
-_JOINING = {"ja", "ning", "ega", "ka", "ehk", "või"}
-
-
-def _own_name(text: str, match: re.Match[str]) -> bool:
-    """Whether one match of a chamber's name is koda's own: not qualified by a word in front
-    («Ameerika Kaubanduskoda», «Soome-Eesti Kaubanduskoda», «Rahvusvaheline Kaubanduskoda»)
-    and not followed by «Eestis» («Rootsi Kaubanduskoda Eestis»)."""
-    if match.group().upper() == "EKTK":
-        return True
-    before = text[: match.start()].split()
-    word = before[-1] if before else ""
-    if word and not (
-        word[-1] in ",;/&(|"
-        or word.casefold() in _JOINING
-        or (word[0].islower() and not word.endswith("-"))
-        or not any(ch.isalpha() for ch in word)
-    ):
-        return False
-    after = text[match.end() :].split()
-    return not (after and after[0].strip(",.;:()").casefold() == "eestis")
-
-
-def names_koda(text: str) -> bool:
-    """Whether ``text`` names koda itself: never the Põllumajandus-Kaubanduskoda, nor a
-    chamber of commerce of another country or a foreign-qualified one."""
-    rest = _NOT_KODA.sub(" ", text or "")
-    if not (organisation.names_koda(rest) or _KODA_LABEL.search(rest)):
-        return False
-    return any(_own_name(rest, match) for match in _KODA_LABEL.finditer(rest))
-
-
 def joint(label: str) -> bool:
     """Whether a commenter cell naming koda names another organisation with it."""
-    rest = _KODA_LABEL.sub(" ", _NOT_KODA.sub(" ", label))
-    rest = _NOT_A_NAME.sub(" ", _PARENTHESES.sub(" ", rest))
+    rest = _NOT_A_NAME.sub(" ", _PARENTHESES.sub(" ", organisation.strip_koda(label)))
     return bool(_CAPITALISED.search(rest))
 
 
@@ -180,7 +137,7 @@ def _label_of(lines: list[str], at: int, column: int) -> str | None:
         label = line.strip()
         if not _is_label(label):
             return None
-        if names_koda(label):
+        if organisation.is_koda_label(label):
             return label
         following = next((n for n in lines[at + 1 :] if n.strip()), "")
         return label if CELL in following else None
@@ -203,7 +160,7 @@ def koda_part(text: str) -> Part:
     """The rows of a table of comments that are koda's, with the ministry's answers."""
     lines = (text or "").splitlines()
     if not any(CELL in line for line in lines):
-        found = [line.strip() for line in lines if names_koda(line)]
+        found = [line.strip() for line in lines if organisation.is_koda_label(line)]
         return Part("\n\n".join(found))
     # A table that numbers its rows and names the commenter in the second cell.
     column = int(
@@ -211,7 +168,7 @@ def koda_part(text: str) -> Part:
             len(cells) > 1
             and _NUMBERISH.match(cells[0])
             and _is_label(cells[1])
-            and names_koda(cells[1])
+            and organisation.is_koda_label(cells[1])
             for cells in (_cells(line) for line in lines if CELL in line)
         )
     )
@@ -222,7 +179,7 @@ def koda_part(text: str) -> Part:
         label = _label_of(lines, at, column)
         if label is not None:
             was = mine
-            mine = names_koda(label)
+            mine = organisation.is_koda_label(label)
             if mine:
                 together = together or joint(label)
                 if not was:
@@ -310,30 +267,9 @@ def before(rows: Iterable[KodaProposal], initiated_on: Any) -> list[KodaProposal
     return [p for p in rows if p.submission.sent_at and _sent_on(p) < initiated_on]
 
 
-def last_checked(uuids: list[str]) -> dict[str, Any]:
-    """When each bill was last checked for this stage, if ever."""
-    found: dict[str, Any] = {}
-    keys = {CHECKED_KEY.format(uuid=u): u for u in uuids}
-    for key, when in cache.get_many(list(keys)).items():
-        found[keys[key]] = when
-    for row in Analysis.objects.filter(
-        analysis_type=AnalysisType.PROPOSAL_OUTCOMES,
-        result__stage=ProposalStage.MINISTRY,
-        result__bill__in=uuids,
-    ).values("result", "updated_at"):
-        bill_uuid = str(row["result"].get("bill") or "")
-        if bill_uuid and (bill_uuid not in found or found[bill_uuid] < row["updated_at"]):
-            found[bill_uuid] = row["updated_at"]
-    return found
-
-
-def _remember(bill: Bill) -> None:
-    cache.set(CHECKED_KEY.format(uuid=bill.uuid), timezone.now(), timeout=None)
-
-
 def due(switch: HelperSwitch, limit: int) -> list[tuple[Bill, list[KodaProposal]]]:
     """The bills to read, with the proposals each may be asked about, at most ``limit``:
-    never checked first, then the longest unchecked."""
+    never checked first, then the longest unchecked (`outcomes.in_check_order`)."""
     by_matter: dict[Any, list[KodaProposal]] = {}
     for proposal in outcomes.proposals(switch):
         by_matter.setdefault(proposal.matter, []).append(proposal)
@@ -348,13 +284,8 @@ def due(switch: HelperSwitch, limit: int) -> list[tuple[Bill, list[KodaProposal]
         for key, (bill, rows) in held.items()
         if bill.initiated_on is None or before(rows, bill.initiated_on)
     }
-    checked = last_checked(list(held))
-    never = sorted(
-        (k for k in held if k not in checked),
-        key=lambda k: (-(held[k][0].initiated_on or timezone.localdate()).toordinal(), k),
-    )
-    seen = sorted((k for k in held if k in checked), key=lambda k: checked[k])
-    return [held[k] for k in (never + seen)[: max(0, limit)]]
+    ordered = outcomes.in_check_order([bill for bill, _ in held.values()], STAGE)
+    return [held[str(bill.uuid)] for bill in ordered[: max(0, limit)]]
 
 
 # -- the step --------------------------------------------------------------------------
@@ -373,10 +304,12 @@ def step(
             break  # the night's spending limit: the rest are read on a later night
         try:
             if one(bill, rows, model=model, result=result):
-                break
+                break  # the spending limit stopped it: not checked, read first next night
         except client.FetchError as error:
             logger.warning("ai helper stage ministry: %s: %s", bill.uuid, type(error).__name__)
             result.failed += 1
+            continue  # not checked: its place stays, behind the bills checked longest ago
+        outcomes.mark_checked(bill, STAGE)
 
 
 def one(bill: Bill, rows: list[KodaProposal], *, model: Any, result: runner.Result) -> bool:
@@ -386,11 +319,9 @@ def one(bill: Bill, rows: list[KodaProposal], *, model: Any, result: runner.Resu
     name = f"{bill.mark} {bill.type_code}".strip()
     if bill.initiated_on is None:
         result.notes.append(f"{name}: {NO_DATE}")
-        _remember(bill)
         return False
     asked = before(rows, bill.initiated_on)
     if not asked:
-        _remember(bill)
         return False
     found = candidates(detail)
     tables: list[outcomes.Evidence] = []
@@ -420,7 +351,6 @@ def one(bill: Bill, rows: list[KodaProposal], *, model: Any, result: runner.Resu
         )
     if not tables and not running:
         result.notes.append(f"{name}: {NO_KODA if found else NO_TABLE}")
-        _remember(bill)
         return False
     # Only a table's rows with the ministry's answers are official evidence. Running text
     # that names koda is asked about only when no file gave a table, and then waits for a
@@ -435,7 +365,4 @@ def one(bill: Bill, rows: list[KodaProposal], *, model: Any, result: runner.Resu
         model=model,
         result=result,
     )
-    if done.stopped:
-        return True
-    _remember(bill)
-    return False
+    return done.stopped

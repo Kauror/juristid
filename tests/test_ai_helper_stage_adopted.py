@@ -20,7 +20,7 @@ import pytest
 
 from app.ai_helpers import outcomes, runner, spend, stage_adopted, switches
 from app.ai_helpers.enums import EvidenceLevel, Helper, Outcome, ProposalStage
-from app.ai_helpers.models import KodaProposal, ProposalOutcome
+from app.ai_helpers.models import KodaProposal, ProposalOutcome, StageCheck
 from app.core.enums import Visibility
 from app.register_watch.models import TargetOrigin, WatchSource, WatchTarget
 from app.riigikogu import analysis, bills, client, documents
@@ -516,3 +516,40 @@ def test_the_switch_scope_narrows_the_bills(adopted, riigikogu):
     elsewhere = _sent()
     result = _step(switch=_on(matters=[elsewhere.matter]))
     assert result.considered == 0 and riigikogu.read == []
+
+
+# -- the order of the nights ------------------------------------------------------------
+
+
+def test_adopted_bills_never_checked_come_before_third_reading_ones(adopted, riigikogu):
+    bill, submission = adopted
+    third = _bill(stage="KOLMAS_LUGEMINE", mark=893)
+    _follow(third, submission.matter)
+    _ledger("Jätta § 5 välja", submission=submission)
+
+    assert [b for b, _ in stage_adopted.candidates(_on())] == [bill, third]
+    _step(limit=1)
+    assert StageCheck.objects.get().bill == bill
+    assert [b for b, _ in stage_adopted.candidates(_on())] == [third, bill]
+
+
+def test_three_nights_of_one_bill_each_read_three_different_bills(adopted, riigikogu):
+    _, submission = adopted
+    for mark in (893, 894):
+        _follow(_bill(mark=mark), submission.matter)
+    _ledger("Jätta § 5 välja", submission=submission)
+
+    for night in (1, 2, 3):
+        _step(limit=1)
+        assert StageCheck.objects.filter(stage=ProposalStage.ADOPTED).count() == night
+    assert len(riigikogu.read) == 3 and len(set(riigikogu.read)) == 3
+    _step(limit=1)
+    assert riigikogu.read[3] == riigikogu.read[0]
+
+
+def test_a_bill_whose_read_failed_is_not_checked(adopted, riigikogu):
+    bill, submission = adopted
+    _ledger("Jätta § 5 välja", submission=submission)
+    riigikogu.failing.add(str(bill.uuid))
+    _step()
+    assert not StageCheck.objects.exists()

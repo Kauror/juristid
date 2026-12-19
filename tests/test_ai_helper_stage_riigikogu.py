@@ -19,7 +19,7 @@ import pytest
 
 from app.ai_helpers import outcomes, runner, spend, stage_riigikogu, switches
 from app.ai_helpers.enums import EvidenceLevel, Helper, Outcome, ProposalStage, ProposalStatus
-from app.ai_helpers.models import HelperSwitch, KodaProposal, ProposalOutcome
+from app.ai_helpers.models import HelperSwitch, KodaProposal, ProposalOutcome, StageCheck
 from app.core.enums import Visibility
 from app.register_watch.models import TargetOrigin, WatchSource, WatchTarget
 from app.riigikogu import analysis, bills, client, documents, evidence
@@ -522,3 +522,83 @@ def test_a_long_set_of_changes_keeps_the_named_provisions_first():
 
     assert text.startswith("§ 7.") and "§ 1." in text and "§ 9." not in text
     assert len(text) <= 300 and text == stage_riigikogu._cut([], wording, [proposal], 300)
+
+
+# -- the order of the nights, and other chambers of commerce ---------------------------
+
+
+def test_three_nights_of_one_bill_each_read_three_different_bills(riigikogu):
+    for _ in range(3):
+        _setup(riigikogu, second=False, amendments=False)
+    read: list[Any] = []
+    for night in (1, 2, 3):
+        _night(_model(), limit=1)
+        checks = StageCheck.objects.filter(stage=ProposalStage.READING)
+        assert checks.count() == night
+        read.append(checks.order_by("-checked_at").first().bill_id)
+    assert len(set(read)) == 3
+    _night(_model(), limit=1)
+    assert StageCheck.objects.order_by("-checked_at").first().bill_id == read[0]
+
+
+def test_a_bill_whose_read_failed_is_not_checked(riigikogu):
+    broken, _early, _late = _setup(riigikogu)
+    riigikogu.broken.add(str(broken.uuid))
+    _night(_model())
+    assert not StageCheck.objects.exists()
+
+
+def _list_by(proposer: str) -> str:
+    return (
+        "Muudatusettepanekute loetelu\n"
+        "1. Muuta eelnõu § 2 ja sätestada aruande tähtajaks 30 päeva.\n"
+        "Selgitus: Huvirühma ettepanek.\n"
+        f"{proposer}\n"
+        "Juhtivkomisjon: ARVESTADA TÄIELIKULT\n"
+    )
+
+
+@pytest.mark.parametrize(
+    "proposer", ["Ameerika Kaubanduskoda Eestis", "Ukraina Kaubandus-Tööstuskoda"]
+)
+def test_another_chamber_as_the_sole_proposer_sends_nothing_of_the_list(riigikogu, proposer):
+    _setup(riigikogu)
+    riigikogu.files[LIST_UUID] = _list_by(proposer)
+    model = _model()
+
+    _night(model)
+
+    assert not any("Juhtivkomisjon:" in p for p in model.prompts)
+    assert not ProposalOutcome.objects.filter(official=True).exists()
+
+
+def test_beside_the_american_chamber_kodas_entry_is_sent_and_shared(riigikogu):
+    _, early, _ = _setup(riigikogu)
+    riigikogu.files[LIST_UUID] = _list_by(
+        "Eesti Kaubandus-Tööstuskoda, Ameerika Kaubanduskoda Eestis"
+    )
+    model = _model()
+
+    _night(model)
+
+    (official,) = [p for p in model.prompts if "Juhtivkomisjon:" in p]
+    assert "Muuta eelnõu § 2 ja sätestada aruande tähtajaks 30 päeva." in official
+    row = _current(early[1], ProposalStage.READING)
+    assert row is not None
+    assert (row.official, row.evidence_level) == (True, EvidenceLevel.SHARED)
+    assert row in outcomes.counted(ProposalOutcome.objects.all())
+
+
+def test_an_entry_is_kodas_only_under_kodas_own_name():
+    def entry(proposer: str) -> evidence.Entry:
+        return evidence.Entry("1", proposer, "FULL", "ARVESTADA TÄIELIKULT", "1. Muuta.")
+
+    assert stage_riigikogu.kodas(entry("Eesti Kaubandus- ja Tööstuskoda"))
+    assert stage_riigikogu.kodas(entry("Eesti Tööandjate Keskliit ja Eesti Kaubandus-Tööstuskoda"))
+    assert not stage_riigikogu.kodas(entry("Ukraina Kaubandus-Tööstuskoda"))
+    assert not stage_riigikogu.kodas(entry("Eesti-Vene Kaubandus-Tööstuskoda"))
+    assert not stage_riigikogu.kodas(entry("Ameerika Kaubanduskoda Eestis; Majanduskomisjon"))
+    assert stage_riigikogu.shared(
+        entry("Eesti Kaubandus-Tööstuskoda, Ameerika Kaubanduskoda Eestis")
+    )
+    assert not stage_riigikogu.shared(entry("Eesti Kaubandus- ja Tööstuskoda"))

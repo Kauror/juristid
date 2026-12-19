@@ -10,6 +10,8 @@ document-AI switch stays off. No request leaves: the model is replaced in every 
 
 from __future__ import annotations
 
+import uuid
+
 import pytest
 from django.http import Http404
 from django.urls import reverse
@@ -17,11 +19,11 @@ from django.urls import reverse
 from app.ai_helpers import outcomes, runner, spend, switches
 from app.ai_helpers import teema as ai_teema
 from app.ai_helpers.enums import EvidenceLevel, Helper, Outcome, ProposalStage, ProposalStatus
-from app.ai_helpers.models import HelperSwitch, KodaProposal, ProposalOutcome
+from app.ai_helpers.models import HelperSwitch, KodaProposal, ProposalOutcome, StageCheck
 from app.core.enums import Visibility
 from app.core.errors import DomainError
 from app.riigikogu import analysis
-from app.riigikogu.models import Analysis
+from app.riigikogu.models import Analysis, Bill
 from tests import factories
 from tests.refusals import refused
 from tests.test_ai_helper_koda_said import _sent
@@ -390,8 +392,9 @@ def test_a_reader_decides_nothing_and_a_hidden_teema_is_not_found(
 
 @pytest.mark.historical_migration
 def test_the_migration_reverses_and_reapplies_over_a_ledger_and_switched_on_helpers():
-    """`ai_helpers/0008` over rows: reversed, it takes its two switches (with their log)
-    and its tables; applied again, the switches come back off and the others are untouched."""
+    """`ai_helpers/0008` and `0009` over rows: reversed, they take the two switches (with
+    their log) and their tables, the bills' stage checks included; applied again, the
+    switches come back off and the others are untouched."""
     from tests.test_ai_helpers_switches import _migrate_switches_to
 
     other = switches.update(
@@ -403,14 +406,17 @@ def test_the_migration_reverses_and_reapplies_over_a_ledger_and_switched_on_help
         _model(_row(1, "REFLECTED", "Aruande esitamise tähtaeg on 30 päeva.")),
     )
     assert ProposalOutcome.objects.count() == 1
+    bill = Bill.objects.create(uuid=uuid.uuid4(), mark=901, type_code="SE", title="Eelnõu")
+    outcomes.mark_checked(bill, ProposalStage.MINISTRY)
     try:
         _migrate_switches_to(("ai_helpers", "0007_addressees"))
-        _migrate_switches_to(("ai_helpers", "0008_proposals_and_positions"))
+        _migrate_switches_to(("ai_helpers", "0009_stage_check"))
     finally:
-        _migrate_switches_to(("ai_helpers", "0008_proposals_and_positions"))
+        _migrate_switches_to(("ai_helpers", "0009_stage_check"))
 
     assert HelperSwitch.objects.get(helper=Helper.OUTCOMES).enabled is False
     assert HelperSwitch.objects.get(helper=Helper.POSITIONS).enabled is False
     assert not KodaProposal.objects.exists() and not ProposalOutcome.objects.exists()
+    assert not StageCheck.objects.exists() and Bill.objects.filter(pk=bill.pk).exists()
     other.refresh_from_db()
     assert other.enabled is True and other.batch_size == 9

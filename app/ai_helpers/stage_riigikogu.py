@@ -2,7 +2,9 @@
 
 A step of the helper's nightly run (`outcomes.STEPS`). For the Riigikogu bills the Teemad
 in the switch's scope follow and whose opinions have proposals in the ledger (at most
-``limit`` a night: the bills never read first, then the longest unread), the bill's detail
+``limit`` a night: the bills never checked first, then the longest unchecked; a bill is
+checked (`outcomes.mark_checked`, under READING) once read through without a failed read
+or the spending limit stopping it), the bill's detail
 and texts are read from the Riigikogu API (public, read-only, `riigikogu.client`, a
 `client.Budget` per bill), and:
 
@@ -13,8 +15,9 @@ and texts are read from the Riigikogu API (public, read-only, `riigikogu.client`
   as it fits (`_extract`).
 * **READING** — the newest later reading. Official evidence first: the lead committee's
   list of amendments, read without a model (`riigikogu.evidence.koda_entries`); only the
-  entries that name koda are sent, verbatim, and the model only ties each to a proposal of
-  the ledger (DIRECT, or SHARED when koda is one of several proposers). Then, for the
+  entries one of whose proposers is koda under its own name (`kodas`) are sent, verbatim,
+  and the model only ties each to a proposal of the ledger (DIRECT, or SHARED when koda is
+  one of several proposers). Then, for the
   proposals no official entry settled, every provision whose wording differs from the
   bill as initiated (its earliest text, `versions.compare`, no model): added or changed,
   their new wording only, cut like the initiation text when longer than the prompt holds.
@@ -56,6 +59,8 @@ REQUESTS_PER_BILL = 6
 #: Of a text too long for the prompt, the part before its first § that is kept.
 PREAMBLE_CHARS = 2_000
 INITIATION = "INITIATION"
+#: The bill as sent and its readings are read at once; the step's checks are kept under READING.
+STAGE = ProposalStage.READING
 #: Reads one text of the bill (once a night per file).
 TextOf = Callable[[Candidate], analysis.Source | None]
 
@@ -82,7 +87,8 @@ class Followed:
 
 def followed(switch: HelperSwitch) -> list[Followed]:
     """The bills of the Teemad in scope with accepted proposals, each with those proposals:
-    the bills never read first, then the longest unread (`Bill.fetched_at`)."""
+    the bills never checked for this step first, then the longest unchecked
+    (`outcomes.in_check_order`, under `STAGE`)."""
     ledger = list(outcomes.proposals(switch))
     by_matter: dict[Any, list[KodaProposal]] = {}
     for proposal in ledger:
@@ -93,14 +99,8 @@ def followed(switch: HelperSwitch) -> list[Followed]:
             held = found.setdefault(bill.pk, Followed(bill, []))
             known = {p.pk for p in held.proposals}
             held.proposals.extend(p for p in rows if p.pk not in known)
-    return sorted(
-        found.values(),
-        key=lambda f: (
-            f.bill.fetched_at is not None,
-            f.bill.fetched_at or timezone.now(),
-            str(f.bill.uuid),
-        ),
-    )
+    ordered = outcomes.in_check_order([f.bill for f in found.values()], STAGE)
+    return [found[bill.pk] for bill in ordered]
 
 
 def _sent_on(proposal: KodaProposal) -> Any:
@@ -129,9 +129,10 @@ def step(
                 "ai helper outcomes: riigikogu %s: %s", one.bill.uuid, type(error).__name__
             )
             result.failed += 1
-            continue
+            continue  # not checked: its place stays, behind the bills checked longest ago
         if stopped:
-            break
+            break  # the spending limit stopped it: not checked, read first next night
+        outcomes.mark_checked(one.bill, STAGE)
 
 
 def _one(one: Followed, model: Any, result: runner.Result) -> bool:
@@ -298,9 +299,15 @@ def _later(one: Candidate, other: Candidate) -> bool:
     return rank[0] and not rank[1]
 
 
+def kodas(entry: evidence.Entry) -> bool:
+    """Whether koda is one of the entry's proposers under its own name: another chamber of
+    commerce («Ameerika Kaubanduskoda Eestis», «Ukraina Kaubandus-Tööstuskoda») is not."""
+    return any(organisation.is_koda_label(one) for one in organisation.proposers(entry.proposer))
+
+
 def shared(entry: evidence.Entry) -> bool:
     """Whether the entry names someone besides koda as its proposer."""
-    rest = organisation._KODA.sub(" ", entry.proposer)
+    rest = organisation.strip_koda(entry.proposer)
     return bool(_SEPARATORS.sub("", rest))
 
 
@@ -338,7 +345,7 @@ def _reading(
         if source is None:
             result.failed += 1
         else:
-            entries = evidence.koda_entries(source.text)
+            entries = [e for e in evidence.koda_entries(source.text) if kodas(e)]
             for together in (False, True):
                 group = [e for e in entries if shared(e) is together]
                 if not group:

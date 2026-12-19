@@ -49,7 +49,7 @@ from app.ai_helpers.enums import (
     ProposalStage,
     ProposalStatus,
 )
-from app.ai_helpers.models import HelperSwitch, KodaProposal, ProposalOutcome
+from app.ai_helpers.models import HelperSwitch, KodaProposal, ProposalOutcome, StageCheck
 from app.core.errors import DomainError
 from app.riigikogu import analysis
 from app.riigikogu.enums import AnalysisStatus, AnalysisType
@@ -145,6 +145,35 @@ def bills_of(matter: Any) -> list[Bill]:
 
     followed = bill_service.linked_targets(matter).values_list("identifier", flat=True)
     return list(Bill.objects.filter(uuid__in=[str(i) for i in followed]))
+
+
+def mark_checked(bill: Bill, stage: str) -> None:
+    """Remember that ``bill`` was read through for ``stage`` now (`StageCheck`).
+
+    A step calls it once it finished a bill without a failed read and without the night's
+    spending limit stopping it, also when it found nothing to ask."""
+    if stage not in ProposalStage.values:
+        raise ValueError(f"unknown stage: {stage!r}")
+    StageCheck.objects.update_or_create(
+        bill=bill, stage=stage, defaults={"checked_at": timezone.now()}
+    )
+
+
+def in_check_order(
+    bills: Iterable[Bill], stage: str, *, first: Callable[[Bill], Any] | None = None
+) -> list[Bill]:
+    """``bills`` in the order a night reads them for ``stage``: those never checked first
+    (``first`` orders them, then the uuid), then the longest unchecked."""
+    rows = list(bills)
+    checked = dict(
+        StageCheck.objects.filter(stage=stage, bill__in=rows).values_list("bill_id", "checked_at")
+    )
+    never = sorted(
+        (b for b in rows if b.pk not in checked),
+        key=lambda b: (first(b) if first is not None else 0, str(b.uuid)),
+    )
+    seen = sorted((b for b in rows if b.pk in checked), key=lambda b: (checked[b.pk], str(b.uuid)))
+    return never + seen
 
 
 # -- reading one stage --------------------------------------------------------------

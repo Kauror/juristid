@@ -15,14 +15,13 @@ import datetime as dt
 import uuid
 
 import pytest
-from django.core.cache import cache
 
 from app.ai_helpers import outcomes, runner, spend, stage_ministry, switches
 from app.ai_helpers.enums import EvidenceLevel, Helper, Outcome, ProposalStage
-from app.ai_helpers.models import KodaProposal, ProposalOutcome
+from app.ai_helpers.models import KodaProposal, ProposalOutcome, StageCheck
 from app.core.enums import Visibility
 from app.register_watch.models import TargetOrigin, WatchSource, WatchTarget
-from app.riigikogu import analysis, bills, client, documents
+from app.riigikogu import analysis, bills, client, documents, organisation
 from app.riigikogu.enums import TextStatus
 from app.riigikogu.models import Analysis, Bill
 from tests.test_ai_helper_koda_said import _sent
@@ -112,9 +111,6 @@ def _detail(table_uuid=TABLE_FILE, memo_uuid=MEMO_FILE):
 @pytest.fixture(autouse=True)
 def _clean(settings):
     settings.RIIGIKOGU_DOCUMENT_AI = False
-    cache.clear()
-    yield
-    cache.clear()
 
 
 class Riigikogu:
@@ -464,6 +460,35 @@ def test_bills_never_checked_go_first_and_the_limit_holds(riigikogu):
 
     assert [b for b, _ in stage_ministry.due(_on(), 5)] == [fresh, checked]
     assert len(stage_ministry.due(_on(), 1)) == 1
+    assert StageCheck.objects.get().bill == checked
+
+
+def test_three_nights_of_one_bill_each_read_three_different_bills(riigikogu):
+    for text in ("Pikendada aruande tähtaega", "Jätta § 5 välja", "Kaotada aruandluse nõue"):
+        _setup(riigikogu, text)
+    read: list[str] = []
+    for night in (1, 2, 3):
+        _step(_model(), limit=1)
+        checks = StageCheck.objects.filter(stage=ProposalStage.MINISTRY)
+        assert checks.count() == night
+        read.append(str(checks.order_by("-checked_at").first().bill.uuid))
+    assert len(set(read)) == 3
+    # The fourth night goes back to the bill checked longest ago.
+    _step(_model(), limit=1)
+    assert str(StageCheck.objects.order_by("-checked_at").first().bill.uuid) == read[0]
+
+
+def test_a_bill_whose_read_failed_or_the_limit_stopped_is_not_checked(riigikogu, monkeypatch):
+    broken, _ = _setup(riigikogu, "Pikendada aruande tähtaega 30 päevani")
+    riigikogu.broken.add(str(broken.uuid))
+    _step(_model())
+    assert not StageCheck.objects.exists()
+    riigikogu.broken.clear()
+    gate = spend.Gate()
+    gate.closed = True
+    monkeypatch.setattr(runner, "_gate", gate)
+    _step(_model())
+    assert not StageCheck.objects.exists()
 
 
 # -- other chambers of commerce and running text --------------------------------------
@@ -480,9 +505,9 @@ OTHER_CHAMBERS = (
 
 def test_another_chamber_of_commerce_is_never_koda():
     for chamber in OTHER_CHAMBERS:
-        assert not stage_ministry.names_koda(chamber), chamber
-    assert not stage_ministry.names_koda("Soome-Eesti Kaubandus-Tööstuskoda")
-    assert not stage_ministry.names_koda("Ameerika Kaubandus-Tööstuskoda Eestis")
+        assert not organisation.is_koda_label(chamber), chamber
+    assert not organisation.is_koda_label("Soome-Eesti Kaubandus-Tööstuskoda")
+    assert not organisation.is_koda_label("Ameerika Kaubandus-Tööstuskoda Eestis")
     for own in (
         "Eesti Kaubandus-Tööstuskoda",
         "Kaubandus-Tööstuskoda",
@@ -491,7 +516,7 @@ def test_another_chamber_of_commerce_is_never_koda():
         "EKTK",
         "Eesti Tööandjate Keskliit, Eesti Kaubandus-Tööstuskoda",
     ):
-        assert stage_ministry.names_koda(own), own
+        assert organisation.is_koda_label(own), own
 
 
 def _chamber_rows(first_cell: bool) -> str:
@@ -599,3 +624,40 @@ def test_with_a_table_in_one_file_the_paragraphs_of_another_are_not_sent(riigiko
     row = ProposalOutcome.objects.get()
     assert (row.official, row.evidence_level, row.source_document) == (True, "DIRECT", annex)
     assert outcomes.counted(ProposalOutcome.objects.all()).count() == 1
+
+
+def _commented_by(*commenters: str) -> str:
+    lines = ["Esitaja | Ettepanek | Seisukoht | Selgitus"]
+    for number, commenter in enumerate(commenters, 1):
+        lines.append(
+            f"{commenter} | 1-4/26/{number} | Pikendada tähtaega. | Arvestatud | "
+            f"Vastus {commenter}."
+        )
+    return "\n".join(lines) + "\n"
+
+
+def test_the_american_chamber_alone_sends_nothing(riigikogu):
+    riigikogu.files[TABLE_FILE] = _commented_by("Ameerika Kaubanduskoda Eestis")
+    _setup(riigikogu, "Pikendada aruande tähtaega 30 päevani")
+    model = _model()
+
+    result = _step(model)
+
+    assert model.prompts == [] and not ProposalOutcome.objects.exists()
+    assert result.notes == [f"1125 SE: {stage_ministry.NO_KODA}"]
+
+
+def test_beside_the_american_chamber_only_kodas_row_is_sent(riigikogu):
+    riigikogu.files[TABLE_FILE] = _commented_by(
+        "Ameerika Kaubanduskoda Eestis", "Eesti Kaubandus-Tööstuskoda"
+    )
+    _setup(riigikogu, "Pikendada aruande tähtaega 30 päevani")
+    model = _model(_row(1, "REFLECTED", "Vastus Eesti Kaubandus-Tööstuskoda."))
+
+    _step(model)
+
+    (prompt,) = model.prompts
+    assert "Vastus Eesti Kaubandus-Tööstuskoda." in prompt
+    assert "Ameerika" not in prompt
+    row = ProposalOutcome.objects.get()
+    assert (row.official, row.evidence_level) == (True, EvidenceLevel.DIRECT)
