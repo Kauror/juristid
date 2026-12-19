@@ -82,10 +82,24 @@ def test_the_head_box_ticks_the_page_and_one_untick_leaves_it_mixed(page, base_u
 def test_laadi_excel_gives_the_ticked_rows(page, base_url, tmp_path):
     _open(page, base_url)
     rows = page.locator("tr[data-matter-row]")
-    titles = [rows.nth(n).locator(".table__titlelink").inner_text().strip() for n in (0, 2)]
-    untouched = rows.nth(1).locator(".table__titlelink").inner_text().strip()
-    _row_boxes(page).nth(0).check()
-    _row_boxes(page).nth(2).check()
+    # Three rows with three different titles. A shard that ran
+    # `test_qa_audit_back_resubmit` first holds two Teemad deliberately named
+    # alike, and an untouched row sharing a ticked row's title would be in
+    # the workbook for the ticked one's sake.
+    shown = min(rows.count(), 8)
+    every = [rows.nth(n).locator(".table__titlelink").inner_text().strip() for n in range(shown)]
+    picked = []
+    for n, title in enumerate(every):
+        if title not in (every[m] for m in picked) and every.count(title) == 1:
+            picked.append(n)
+        if len(picked) == 3:
+            break
+    assert len(picked) == 3, every
+    first, middle, last = picked
+    titles = [every[first], every[last]]
+    untouched = every[middle]
+    _row_boxes(page).nth(first).check()
+    _row_boxes(page).nth(last).check()
 
     with page.expect_download() as download:
         _bar(page).get_by_role("button", name="Laadi Excel").click()

@@ -19,6 +19,11 @@
   text-align: inherit;
   cursor: pointer;
   border-radius: var(--radius-sm);
+  /* A full-size target; the heading line keeps its height. */
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  margin-block: -5px;
 }
 
 /* ---- UI-11: weekends and Estonian public holidays ------------------------
