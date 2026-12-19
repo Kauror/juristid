@@ -136,7 +136,7 @@ def opinions_of(detail: dict[str, Any]) -> list[Opinion]:
                 date=str(row.get("date") or ""),
                 file_uuid=str(files[0]["uuid"]),
                 file_name=str(files[0].get("fileName") or ""),
-                koda=organisation.names_koda(lead),
+                koda=organisation.is_koda_label(lead),
             )
         )
     found.sort(key=lambda o: o.date, reverse=True)

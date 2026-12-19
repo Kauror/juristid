@@ -199,6 +199,36 @@ def test_only_public_readable_opinions_newest_first_and_kodas_recognised():
     ]
 
 
+@pytest.mark.parametrize(
+    ("title", "koda"),
+    [
+        ("Eesti Kaubandus-Tööstuskoja arvamus", True),
+        ("Eesti Kaubandus- ja Tööstuskoja seisukoht", True),
+        ("Ameerika Kaubanduskoda Eestis arvamus", False),
+        ("Ukraina Kaubandus-Tööstuskoja arvamus", False),
+        ("Eesti Põllumajandus-Kaubanduskoja arvamus", False),
+    ],
+)
+def test_another_chamber_of_commerce_is_not_taken_for_koda(title, koda):
+    detail = {
+        "opinions": [
+            {
+                "uuid": "c0000000-0000-0000-0000-000000000001",
+                "title": title,
+                "date": "2026-03-01",
+                "files": [
+                    {
+                        "uuid": "c0000000-0000-0000-0000-0000000000f1",
+                        "fileName": "arvamus.docx",
+                        "accessRestrictionType": "PUBLIC",
+                    }
+                ],
+            }
+        ]
+    }
+    assert [o.koda for o in positions.opinions_of(detail)] == [koda]
+
+
 def test_every_source_is_cut_so_that_all_fit():
     total = analysis.MAX_INPUT_CHARS
     cut = positions.shares(100_000, [100_000, 10, 100_000])
