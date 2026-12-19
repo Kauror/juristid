@@ -9,7 +9,10 @@ never shown on a Teema. E-mail addresses and phone numbers are removed before th
 text is sent (`koda_said.scrub`); the text is data inside an ``<opinion>`` block.
 
 `OpinionListing` records that an opinion was read: a listed opinion is never sent
-again, and a failed request is tried again on at most `MAX_ATTEMPTS` nights.
+again while its text is the one that was read, and a failed request is tried again on
+at most `MAX_ATTEMPTS` nights. An opinion that gave no proposal is read once more when
+its text has changed since (`changed`): the file inside a signed container was read
+only later, or the first reading saw the container's list of files and not the letter.
 
 A lawyer may set a proposal aside (`set_aside`) or reword it (`reword`; the model's
 wording is kept in ``proposed_text``).
@@ -104,6 +107,38 @@ def eligible(switch: HelperSwitch) -> QuerySet[Any]:
     return outcomes.opinions(switch).exclude(pk__in=held)
 
 
+def _sendable(submission: Any) -> str:
+    """The opinion's text as it is sent: without contact details, cut to `TEXT_MAX`."""
+    return koda_said.scrub(koda_said.opinion_text(submission))[:TEXT_MAX]
+
+
+def changed(switch: HelperSwitch) -> list[Any]:
+    """Listed opinions that gave no proposal and whose text is no longer the one read.
+
+    Only an opinion with nothing in the ledger: one with an accepted or a set-aside
+    proposal is never read again, so nothing a person has seen or decided moves.
+    Newest first; an opinion whose text is now empty is left as it is, and so is a
+    listing that kept no digest (nothing says its text is another).
+    """
+    kept = KodaProposal.objects.filter(
+        status__in=(ProposalStatus.ACCEPTED, ProposalStatus.DISMISSED)
+    ).values("submission_id")
+    read = dict(
+        OpinionListing.objects.filter(state=ListingState.DONE)
+        .exclude(submission_id__in=kept)
+        .exclude(digest="")
+        .values_list("submission_id", "digest")
+    )
+    if not read:
+        return []
+    found = []
+    for submission in outcomes.opinions(switch).filter(pk__in=list(read)):
+        text = _sendable(submission)
+        if text.strip() and _digest(text) != read[submission.pk]:
+            found.append(submission)
+    return found
+
+
 def _prompt(submission: Any, text: str) -> str:
     return (
         f"Opinion title: {prompt_data.data(submission.title)}\n"
@@ -186,8 +221,8 @@ def _store(
 ) -> tuple[int, int]:
     """Write the opinion's proposals and its listing; ``(accepted, rejected)``."""
     listing = OpinionListing.objects.select_for_update().filter(submission=submission).first()
-    if listing is not None and listing.state == ListingState.DONE:
-        return 0, 0  # listed meanwhile: never twice
+    if listing is not None and listing.state == ListingState.DONE and listing.digest == digest:
+        return 0, 0  # this text was listed meanwhile: never twice
     accepted = rejected = 0
     place = KodaProposal.objects.filter(submission=submission).count()
     for item in items[:PROPOSALS_MAX]:
@@ -230,10 +265,10 @@ def step(
 ) -> None:
     """List the proposals of at most ``limit`` opinions; ``dry_run`` only counts them."""
     taken = 0
-    for submission in eligible(switch)[: limit * 3]:
+    for submission in itertools.chain(changed(switch), eligible(switch)[: limit * 3]):
         if taken >= limit:
             break
-        text = koda_said.scrub(koda_said.opinion_text(submission))[:TEXT_MAX]
+        text = _sendable(submission)
         if not text.strip():
             continue  # not read yet: listed once its text is there
         taken += 1
