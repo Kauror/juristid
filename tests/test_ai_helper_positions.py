@@ -229,6 +229,22 @@ def test_kodas_opinion_is_first_and_a_quote_not_in_its_source_is_dropped(bill, r
 
 
 @pytest.mark.django_db
+def test_other_opinions_reach_the_model_without_e_mail_addresses_and_phone_numbers(
+    bill, riigikogu, monkeypatch
+):
+    signed = SECOND_TEXT + " Allkirjastaja: juhataja@naidisyhing.ee, tel +372 5123 4567."
+    monkeypatch.setitem(TEXTS, SECOND_FILE, signed)
+    _follow(bill)
+    model = _model()
+    positions.run(_on(), 5, False, model)
+    prompt = model.prompts[0]
+    assert "juhataja@naidisyhing.ee" not in prompt and "5123 4567" not in prompt
+    row = Analysis.objects.get(bill=bill, analysis_type=AnalysisType.POSITIONS)
+    kept = [p["organisation"] for i in row.result["issues"] for p in i["positions"]]
+    assert "Näidisühing" in kept
+
+
+@pytest.mark.django_db
 def test_an_instruction_inside_an_opinion_stays_inside_its_source_block(bill, riigikogu):
     _follow(bill)
     model = _model()

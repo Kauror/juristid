@@ -17,10 +17,12 @@ row and keeps no file's access restriction: here only a ``PUBLIC`` file is taken
 nothing is stored but the analysis. koda's own opinion (its title names koda, as
 `store_opinions` recognises it) is the first source; when the Riigikogu lists none, the
 newest sent «Koja arvamus» of a Teema in scope that follows the bill, neither it nor its
-file «Piiratud», with e-mail addresses and phone numbers removed (`koda_said.scrub`).
-With no koda opinion at all the bill is skipped. The other organisations' opinions
-follow, newest first, at most `OTHERS_MAX`; every source is cut so that all of them fit
-in `analysis.MAX_INPUT_CHARS` (`shares`), because the pipeline would otherwise drop the
+file «Piiratud». With no koda opinion at all the bill is skipped. The other
+organisations' opinions follow, newest first, at most `OTHERS_MAX`. Every opinion's text,
+koda's and the others', is sent with e-mail addresses and phone numbers removed
+(`koda_said.scrub`): they are not needed for the comparison, and the quote check runs on
+the scrubbed text the model saw. Every source is cut so that all of them fit in
+`analysis.MAX_INPUT_CHARS` (`shares`), because the pipeline would otherwise drop the
 last ones whole.
 
 Text read from a document is data, never instructions (ADR 0227 §7); a position whose
@@ -262,7 +264,7 @@ def _read(opinion: Opinion, budget: client.Budget) -> analysis.Source | None:
     text = documents.read(raw, opinion.file_name)
     if text.status != TextStatus.READ or not text.text.strip():
         return None
-    body = koda_said.scrub(text.text) if opinion.koda else text.text
+    body = koda_said.scrub(text.text)
     return analysis.Source(
         document=opinion.file_uuid,
         text=body,
