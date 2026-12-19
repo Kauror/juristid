@@ -1,5 +1,5 @@
 {% extends "reporting/base.html" %}
-{% block title %}Koja tegevus · Statistika · {{ application_name }}{% endblock %}
+{% block title %}Koja tegevus · Statistika — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
 Koja tegevus — two different kinds of claim, in two sections that never merge.
@@ -125,7 +125,7 @@ says so (master specification 18.8).
   </section>
 
   <section aria-labelledby="tegevus-saajad-heading">
-    <h2 class="sectionlabel" id="tegevus-saajad-heading">Kellele Koda kirjutas</h2>
+    <h2 class="sectionlabel" id="tegevus-saajad-heading">Kellele koda kirjutas</h2>
     <p class="chart__summary">
       Ainult adressaadid. Rollis „teadmiseks“ olevad saajad on eraldi fakt ja
       neid siin ei loeta.

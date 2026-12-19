@@ -86,7 +86,7 @@ MY_ATTENTION_HELP = FigureHelp(
     slug="minu-vajab-tahelepanu",
     title="Vajab tähelepanu",
     paragraphs=(
-        "Teemad, mille järgmine samm on hiljaks jäänud või mille ülevaatamise aeg on käes.",
+        "Teemad, mille järgmine tegevus on hiljaks jäänud või mille ülevaatamise aeg on käes.",
     ),
 )
 
@@ -176,7 +176,7 @@ DEPT_SENT_HELP = FigureHelp(
     slug="osakond-arvamus-saadetud",
     title="Arvamused saadetud sel nädalal",
     paragraphs=(
-        "Loeb saadetud arvamusi esmaspäevast tänaseni: Juristides salvestatud Koja "
+        "Loeb saadetud arvamusi esmaspäevast tänaseni: eelnõude töölaual salvestatud Koja "
         "arvamused, ilma dokumendita vastatud tähtajad ja registri ajaloos «välja saadetud» "
         "märgitud arvamused. Sama arv on Statistikas.",
     ),

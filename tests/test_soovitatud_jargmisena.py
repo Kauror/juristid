@@ -173,12 +173,12 @@ def test_a_the_plan_administration_routes_are_gone(name):
 def test_b_a_matter_with_nothing_current_suggests_its_next_step(signed_in, planned):
     zone = _zone(_detail(signed_in, planned))
 
-    assert "Järgmine samm on määramata" in zone
+    assert "Järgmine tegevus on määramata" in zone
     assert "Järgmisena?" in zone
     assert _suggested(_detail(signed_in, planned)) == FIRST
     assert ">Alusta</summary>" in zone
-    assert 'aria-label="Eemalda soovitus"' in zone
-    assert 'title="Eemalda soovitus"' in zone
+    assert 'aria-label="Kustuta soovitus"' in zone
+    assert 'title="Kustuta soovitus"' in zone
     assert "Kustuta" not in zone[zone.index('id="soovitus"') :]
     assert "+ Lisa tegevus" in zone
 
@@ -246,7 +246,7 @@ def test_e_with_every_suggestion_dismissed_the_block_is_gone(signed_in, planned)
 
     assert 'id="soovitus"' not in zone
     assert "Järgmisena?" not in zone
-    assert "Järgmine samm on määramata" in zone
+    assert "Järgmine tegevus on määramata" in zone
     assert "+ Lisa tegevus" in zone
 
 

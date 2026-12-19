@@ -1,5 +1,5 @@
 {% extends "haldus/base.html" %}
-{% block title %}Arvamuste arhiiv · {{ application_name }}{% endblock %}
+{% block title %}Arvamuste arhiiv — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   The held archive, searchable.
@@ -184,7 +184,7 @@
             <tr>
               <td>
                 {% if row.document_date %}
-                  <time datetime="{{ row.document_date|date:'Y-m-d' }}">{{ row.document_date|date:"d.m.Y" }}</time>
+                  <time datetime="{{ row.document_date|date:'Y-m-d' }}">{{ row.document_date|date:"j.n.Y" }}</time>
                 {% else %}—{% endif %}
               </td>
               <td>
@@ -222,7 +222,7 @@
         {% if page.has_previous %}
           <a class="button button--quiet" href="{% querystring leht=page.previous_page_number %}">Eelmine</a>
         {% endif %}
-        <span class="pager__status">Lehekülg {{ page.number }} / {{ page.paginator.num_pages }}</span>
+        <span class="pager__status">Leht {{ page.number }} / {{ page.paginator.num_pages }}</span>
         {% if page.has_next %}
           <a class="button button--quiet" href="{% querystring leht=page.next_page_number %}">Järgmine</a>
         {% endif %}

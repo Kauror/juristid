@@ -31,7 +31,7 @@ ROW_ORDER = [
     "+ Kaasamine",
     "+ Koja arvamus / kohtumine",
     "+ Lisa",
-    "Lõpeta teema",
+    "Sulge teema",
 ]
 
 #: The seeded closed file (app/core/management/commands/seed_e2e_data.py).
@@ -110,7 +110,7 @@ def test_opening_a_choice_moves_no_chip_and_not_the_toolbar(page, base_url):
 def test_lisa_tegevus_works_with_no_current_action(page, base_url):
     sign_in(page, base_url, SANDRA)
     create_matter(page, base_url, unique_title("UI-09 tegevuseta"))
-    expect(page.locator("#praegune-tegevus")).to_contain_text("Järgmine samm on määramata")
+    expect(page.locator("#praegune-tegevus")).to_contain_text("Järgmine tegevus on määramata")
 
     page.locator('#lisa-teemale label[for="lisa-jargmine-valik"]').click()
     editor = page.locator("#lisa-jargmine")

@@ -65,7 +65,7 @@ class LovableInventoryRun(BaseModel):
 
 
 class InventoryDecisionKind(models.TextChoices):
-    LINK = "LINK", "Sama teema kui see Juristide teema"
+    LINK = "LINK", "Sama teema kui see eelnõude töölaua teema"
     NOT_SAME = "NOT_SAME", "Ei ole sama teema"
     EXCLUDE = "EXCLUDE", "Jäta inventuurist välja"
 

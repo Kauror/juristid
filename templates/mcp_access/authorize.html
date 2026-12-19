@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Ühenda {{ client_name }} · {{ application_name }}{% endblock %}
+{% block title %}Ühenda {{ client_name }} — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   The OAuth consent step (docs/adr/0185 §3). The shared gate is the door; no
@@ -18,7 +18,7 @@
   {% endif %}
 
   <section class="panel acctenrol">
-    <p><strong>{{ client_name }}</strong> soovib ligipääsu Juristidile.</p>
+    <p><strong>{{ client_name }}</strong> soovib ligipääsu eelnõude töölauale.</p>
     <p>{{ description }}.</p>
     {% if write_note %}<p class="acctnote">{{ write_note }}</p>{% endif %}
     <p class="acctnote">Jätka ainult siis, kui alustasid selle ühendamise ise ja just praegu. Kui keegi saatis sulle selle lingi, vajuta «Keeldu».</p>
@@ -56,7 +56,7 @@
              autocapitalize="off"
              spellcheck="false">
     </label>
-    <p class="acctnote">Mitu valet koodi järjest lukustab ühendamise ajutiselt. Ligipääsu annab Juristidi haldaja.</p>
+    <p class="acctnote">Mitu valet koodi järjest lukustab ühendamise ajutiselt. Ligipääsu annab haldur.</p>
     <div class="form__actions">
       <button type="submit" name="otsus" value="luba" class="button button--primary">Luba</button>
       <button type="submit" name="otsus" value="keeldu" class="button button--quiet">Keeldu</button>

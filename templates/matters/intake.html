@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load form_labels %}
 {% load evidence_uploads %}
-{% block title %}Lisa saabunud materjal · {{ application_name }}{% endblock %}
+{% block title %}Lisa saabunud materjal — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
 The file-first way into a Matter, on the same `createform` shape as Uus teema.
@@ -194,7 +194,7 @@ decides it, not a field every filer meets (docs/adr/0096 §3).
 
     <div class="createform__actions">
       <button class="button button--primary" type="submit">Salvesta</button>
-      <a class="button button--quiet" href="{% url 'matters:inbox' %}">Loobu</a>
+      <a class="button button--quiet" href="{% url 'matters:inbox' %}">Tühista</a>
     </div>
   </form>
 </div>

@@ -78,17 +78,17 @@ record that is not there.
     {% endcomment %}
     <input type="hidden" name="revision" value="{{ remove_revision }}">
     <p class="uxtl__removeask">
-      Eemaldan selle {{ remove_genitive }} {% if remove_where %}{{ remove_where }}{% else %}jaotisest «Tegevused»{% endif %}. Kirje jääb muudatuste logisse.
+      Kustutan selle {{ remove_genitive }} {% if remove_where %}{{ remove_where }}{% else %}jaotisest «Tegevused»{% endif %}. Kirje jääb muudatuste logisse.
     </p>
     <p class="uxtl__editactions">
-      <button class="button button--quiet button--tiny" type="submit">Eemalda</button>
+      <button class="button button--quiet button--tiny" type="submit">Kustuta</button>
       {% comment %}
         `Loobu` closes the disclosure and puts focus back on the chip that
         opened it — the click equivalent of the `Esc` every inline editor on
         this page already answers (AGENTS.md: every shortcut has an obvious
         click equivalent).
       {% endcomment %}
-      <button class="uxtl__edit" type="button" data-close-disclosure>Loobu</button>
+      <button class="uxtl__edit" type="button" data-close-disclosure>Tühista</button>
     </p>
   </form>
 </details>

@@ -273,7 +273,7 @@ def _view(
     elif counts.get("HELD"):
         status, headline = (
             HELD,
-            f"{counts['HELD']} välja on ootel (Juristide töö tõttu), mitte kooskõlas",
+            f"{counts['HELD']} välja on ootel (eelnõude töölaua töö tõttu), mitte kooskõlas",
         )
     elif counts.get("UNVERIFIED"):
         status, headline = UNVERIFIED, f"{counts['UNVERIFIED']} teemat võrdlemata"
@@ -369,7 +369,7 @@ def collect(now: dt.datetime | None = None) -> Diagnostics:
     populations = [
         ("Lovable'is elavaid teemasid", _n(c, "source_live")),
         ("Neist operatiivseid", _n(c, "source_operational")),
-        ("Juristides sünkroonitud teemasid (kontrollitud)", _n(c, "checked")),
+        ("Eelnõude töölaual sünkroonitud teemasid (kontrollitud)", _n(c, "checked")),
         ("Väljaspool sünkroonitavaid", _n(c, "outside_cohort")),
         ("Operatiivsed, Juristides puudu", _n(c, "operational_not_in_juristid")),
     ]

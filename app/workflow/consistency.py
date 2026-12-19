@@ -3,7 +3,7 @@
 Juristid already guards most of a Matter's workflow where the work happens, and
 this module does not repeat any of it:
 
-* a Matter with no next step is «järgmine samm määramata» on `Vajab sekkumist`,
+* a Matter with no next step is «järgmine tegevus määramata» on `Vajab sekkumist`,
   «järgmise tegevuseta» on Minu asjad and the register, and a queue on
   Andmekvaliteet (`app.matters.next_step.without_next_step`);
 * a late step, a ripe review, a late check and a late feedback wait are banded

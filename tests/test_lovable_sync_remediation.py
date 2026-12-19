@@ -140,7 +140,7 @@ def test_a_night_that_stopped_after_its_snapshot_compares_nothing(cohort, reader
     fields = _fields(_topic(night, "2026_501"))
     assert fields["title"].result == "APPLIED"
     assert fields["stage"].result == "NOT_COMPARED"
-    assert fields["stage"].note == "Öö katkes enne Juristidega võrdlemist (INTERNAL)."
+    assert fields["stage"].note == "Öö katkes enne eelnõude töölauaga võrdlemist (INTERNAL)."
 
 
 def test_an_already_recorded_failed_night_is_read_safely(cohort, reader):

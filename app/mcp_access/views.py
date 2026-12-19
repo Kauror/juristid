@@ -76,7 +76,8 @@ READ_WRITE_DESCRIPTION = (
     "lugemine ning muudatuste ettepanekud — iga muudatus vajab eraldi kinnitust Juristidis"
 )
 READ_WRITE_NOTE = (
-    "Ükski muudatus ei jõustu ilma, et kinnitaksid selle ise Juristidis oma autentija koodiga. "
+    "Ükski muudatus ei jõustu ilma, et kinnitaksid selle ise eelnõude töölaual oma autentija "
+    "koodiga. "
     "Kui sinu ligipääsul muudatuste ettevalmistamise luba ei ole, antakse ainult lugemine."
 )
 
@@ -86,17 +87,16 @@ READ_WRITE_NOTE = (
 #: not say which (MCPSEC-01).
 GENERIC_REFUSAL = (
     "Kood ei sobi või sellel kasutajal pole MCP ligipääsu. Sisesta autentija praegune kood; "
-    "kui see ikka ei sobi, pöördu Juristidi haldaja poole."
+    "kui see ikka ei sobi, pöördu halduri poole."
 )
 #: The enrolment page's one answer to an address that is not the link's account
 #: — unknown, another colleague's, or the link stopped working meanwhile.
 ENROLMENT_ADDRESS_REFUSAL = (
     "See e-posti aadress ei sobi selle lingiga. Sisesta oma konto e-posti aadress; "
-    "kui see ikka ei sobi, küsi Juristidi haldajalt uus link."
+    "kui see ikka ei sobi, küsi haldurilt uus link."
 )
 SUSPENDED_MESSAGE = (
-    "Ligipääs on peatatud, sest valesid koode sisestati liiga palju. "
-    "Selle avab uuesti Juristidi haldaja."
+    "Ligipääs on peatatud, sest valesid koode sisestati liiga palju. Selle avab uuesti haldur."
 )
 
 

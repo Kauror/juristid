@@ -227,7 +227,7 @@ def test_the_process_link_is_a_real_link_with_its_control_beside_it(page, base_u
     assert edit.get_attribute("title") == "Muuda linki"
     assert edit.locator(".visually-hidden").inner_text() == "Muuda linki"
     remove = card.locator(".proclink__value .uxtl__remove > summary")
-    assert remove.get_attribute("title") == "Eemalda link"
+    assert remove.get_attribute("title") == "Kustuta link"
     line = link.bounding_box()["y"] + link.bounding_box()["height"]
     for icon in (edit, remove):
         box = icon.bounding_box()
@@ -382,7 +382,7 @@ def test_a_mistaken_marge_can_be_taken_off_the_file(page, base_url):
     row.locator(".uxtl__icon--remove").click()
     # The confirmation names what is going and offers a way out.
     page.wait_for_selector("text=Eemaldan selle märke jaotisest «Tegevused»")
-    await_post(page, row.get_by_role("button", name="Eemalda", exact=True).click)
+    await_post(page, row.get_by_role("button", name="Kustuta", exact=True).click)
 
     page.goto(url)
     page.wait_for_load_state("networkidle")
@@ -402,7 +402,7 @@ def test_the_confirmation_can_be_left_without_removing_anything(page, base_url):
     open_kaik_row(row)
     row.locator(".uxtl__icon--remove").click()
     page.wait_for_selector("text=Eemaldan selle märke jaotisest «Tegevused»")
-    row.get_by_role("button", name="Loobu", exact=True).click()
+    row.get_by_role("button", name="Tühista", exact=True).click()
 
     expect(page.locator("#ajalugu-loend")).to_contain_text("See märge jääb alles")
     focused = page.evaluate("() => document.activeElement && document.activeElement.textContent")
@@ -421,7 +421,7 @@ def test_the_removal_is_still_in_the_change_log(page, base_url):
     row = page.locator("#ajalugu-loend .uxtl__item", has_text="Eemaldatav märge logis").first
     open_kaik_row(row)
     row.locator(".uxtl__icon--remove").click()
-    await_post(page, row.get_by_role("button", name="Eemalda", exact=True).click)
+    await_post(page, row.get_by_role("button", name="Kustuta", exact=True).click)
 
     page.goto(f"{url}muudatused/")
     page.wait_for_load_state("networkidle")

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load counts %}
-{% block title %}Kõik muudatused · {{ matter.title|truncatechars:60 }} · {{ application_name }}{% endblock %}
+{% block title %}Kõik muudatused · {{ matter.title|truncatechars:60 }} — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
 `Kõik muudatused` — the technical change history, on its own page.

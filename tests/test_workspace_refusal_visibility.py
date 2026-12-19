@@ -94,7 +94,7 @@ def test_a_stale_completion_with_no_replacement_step_still_shows_the_refusal(
     assert response.status_code == 400
     assert not Entry.objects.filter(matter=normal_matter).exists()
     # The fresh state is shown — and so is the reason the save was refused.
-    assert "Järgmine samm on määramata" in html
+    assert "Järgmine tegevus on määramata" in html
     assert workspace.STALE_ACTION_REFUSAL in html
     assert 'role="alert"' in html
 

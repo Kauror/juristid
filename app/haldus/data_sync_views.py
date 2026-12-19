@@ -70,11 +70,11 @@ ONENOTE_PAGES = (
 MODE_EFFECT: dict[str, str] = {
     SyncMode.COMPARE: (
         "Ainult võrdlus: Lovable loetakse uuesti ja tulemused salvestatakse ajalukku. "
-        "Juristide teemasid ei muudeta."
+        "eelnõude töölaua teemasid ei muudeta."
     ),
     SyncMode.APPLY: (
         "Võrdlus ja ohutud uuendused: Lovable loetakse uuesti ning ainult lubatud väljade "
-        "ohutud muudatused kirjutatakse Juristidesse (kui värske varukoopia on olemas). "
+        "ohutud muudatused kirjutatakse eelnõude töölauale (kui värske varukoopia on olemas). "
         "Kõik muu jääb ülevaatusele."
     ),
     SyncMode.OFF: "Sünkroonimine on peatatud; käivitust ei saa taotleda.",
@@ -210,7 +210,7 @@ def check(request: HttpRequest) -> HttpResponse:
         else:
             messages.success(
                 request,
-                "Kontroll tehtud: viimati loetud Lovable'i seisu võrreldi Juristidega"
+                "Kontroll tehtud: viimati loetud Lovable'i seisu võrreldi eelnõude töölauaga"
                 f" ({run.counts.get('checked', 0)} teemat). Ühtegi teemat ei muudetud.",
             )
     return redirect("haldus:data_sync")
@@ -330,7 +330,7 @@ def resolve(request: HttpRequest) -> HttpResponseBase:
             return render(request, "haldus/data_sync_resolve.html", context, status=400)
         messages.success(
             request,
-            "Otsus salvestatud: Juristide väärtus jääb, "
+            "Otsus salvestatud: eelnõude töölaua väärtus jääb, "
             "Lovable'i muudatus on märgitud läbivaadatuks.",
         )
         return redirect("haldus:data_sync_differences")

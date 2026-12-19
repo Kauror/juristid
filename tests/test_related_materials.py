@@ -1522,13 +1522,13 @@ def test_a_closed_matter_does_not_advertise_the_write_controls(signed_in, specia
 
     url = reverse("related_materials:section", kwargs={"pk": first.pk})
     while_open = signed_in.get(url).content.decode()
-    assert "Eemalda seos" in while_open
+    assert "Kustuta seos" in while_open
 
     close_matter(matter=first, disposition="COMPLETED", actor=specialist, reason="QA")
     after = signed_in.get(url)
 
     assert after.context["can_write"] is False
     body = after.content.decode()
-    assert "Eemalda seos" not in body
+    assert "Kustuta seos" not in body
     # The read-only display is untouched: the row, its title and its «Ava».
     assert second.title in body

@@ -286,7 +286,7 @@ def _observed_world(pilot: Pilot) -> Any:
 
 
 UNLINKED_SENTENCE = (
-    "teemades, millel pole Juristides kinnitatud vastet; "
+    "teemades, millel pole eelnõude töölaual kinnitatud vastet; "
     "üksikasju ei näidata, kuni omanik on nähtavuse otsustanud."
 )
 
@@ -335,7 +335,7 @@ def test_observed_changes_show_mapping_and_never_unmatched_values(client, pilot,
     body = _get(client, "vaadeldud")
     for secret in ("SALAJANE", "VAARTUS-A", "VAARTUS-B", "KANDIDAADI-PEALKIRI"):
         assert secret not in body
-    assert "Juristides vastet pole" in body
+    assert "Eelnõude töölaual vastet pole" in body
     assert "sama numbriga teema (seos kinnitamata)" in body
     assert reverse("matters:matter_detail", args=[candidate.pk]) in body
     assert "Valitsuses" in body and "Näidisteema 2026_501" in body

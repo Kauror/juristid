@@ -144,7 +144,7 @@ def test_a_sent_opinion_puts_no_continuation_sentence_on_the_empty_panel(
 
     panel = _current_action(_matter_page(signed_in, matter))
 
-    assert "Järgmine samm on määramata" in panel
+    assert "Järgmine tegevus on määramata" in panel
     assert "Koja arvamus on saadetud" not in panel
     assert "Menetlus võib jätkuda" not in panel
     assert "curact__continue" not in panel
@@ -165,7 +165,7 @@ def test_an_upcoming_milestone_is_shown_as_the_next_step(signed_in, specialist):
     assert "Ootan ministeeriumi tagasisidet" in panel
     assert "Oluline tähtaeg" in panel
     assert f"{day.day}.{day.month}.{day.year}" in panel
-    assert "Järgmine samm on määramata" not in panel
+    assert "Järgmine tegevus on määramata" not in panel
 
 
 def test_an_explicit_next_step_outranks_any_milestone(signed_in, specialist):
@@ -248,7 +248,7 @@ def test_editing_cancelling_or_removing_the_milestone_recalculates(signed_in, sp
     remove_matter_record(
         matter_id=matter.pk, kind_key="tahtaeg", record_id=record.pk, actor=specialist
     )
-    assert "Järgmine samm on määramata" in _current_action(_matter_page(signed_in, matter))
+    assert "Järgmine tegevus on määramata" in _current_action(_matter_page(signed_in, matter))
 
 
 def test_the_register_and_minu_asjad_agree_with_the_matter_page(signed_in, specialist):
@@ -1021,5 +1021,5 @@ def test_completing_the_explicit_step_hands_back_to_the_milestone(signed_in, spe
 
     panel = _current_action(_matter_page(signed_in, matter))
     assert "Riigikogu lugemine" in panel
-    assert "Järgmine samm on määramata" not in panel
+    assert "Järgmine tegevus on määramata" not in panel
     assert MatterImportantDate.objects.get(matter=matter).status == FactStatus.ACTIVE

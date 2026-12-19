@@ -3,7 +3,8 @@
 The audit found two pairs of pages sharing a title («Statistika» for both the
 first page and Seis; «Statistika · Ajalooline materjal» for both the history
 and its list) and the order flipping between pages. The tab name itself is
-«Õigusloome» (owner, 10.12.2026), not «Koda Õigusloome».
+«eelnõude töölaud» after an em dash, as Lovable's tabs read (owner, 19.12.2026; before
+that «Õigusloome», 10.12.2026).
 """
 
 from __future__ import annotations
@@ -50,11 +51,11 @@ def test_no_two_statistika_pages_share_a_title(titles):
     assert len(set(titles.values())) == len(titles), titles
 
 
-def test_the_page_name_comes_first_and_the_tab_name_is_oigusloome(titles):
+def test_the_page_name_comes_first_and_the_tab_name_is_eelnoude_toolaud(titles):
     for name, title in titles.items():
-        assert title.endswith(" · Õigusloome"), (name, title)
-        assert "Koda Õigusloome" not in title, (name, title)
+        assert title.endswith(" — eelnõude töölaud"), (name, title)
+        assert "Õigusloome" not in title and "Juristid" not in title, (name, title)
         if name != "reporting:dashboard":
-            assert title.endswith(" · Statistika · Õigusloome"), (name, title)
-    assert titles["reporting:dashboard"] == "Statistika · Õigusloome"
-    assert titles["reporting:overview"] == "Seis · Statistika · Õigusloome"
+            assert title.endswith(" · Statistika — eelnõude töölaud"), (name, title)
+    assert titles["reporting:dashboard"] == "Statistika — eelnõude töölaud"
+    assert titles["reporting:overview"] == "Seis · Statistika — eelnõude töölaud"

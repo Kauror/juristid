@@ -96,7 +96,7 @@ def test_the_postipoiss_text_is_shown_instead_of_not_read(client, reader):
 def test_a_letter_without_text_says_where_to_read_it(client, reader):
     page = _detail(client, reader, _postipoiss_letter(sha="e" * 64, body=""))
 
-    assert "teksti ei ole Juristidesse loetud" in page
+    assert "teksti ei ole eelnõude töölauale loetud" in page
     assert "Näita kogu teksti" not in page
 
 

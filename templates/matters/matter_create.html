@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load form_labels %}
 {% load evidence_uploads %}
-{% block title %}Uus teema · {{ application_name }}{% endblock %}
+{% block title %}Uus teema — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   Filing a matter, on one screen.
@@ -459,7 +459,7 @@
                   <span class="dropzone__size">{{ file.human_size }}</span>
                   <input type="hidden" name="pending" value="{{ file.key }}">
                   <button type="button" class="dropzone__drop" data-drop-held
-                          aria-label="Eemalda fail {{ file.filename }}">×</button>
+                          aria-label="Kustuta fail {{ file.filename }}">×</button>
                 </li>
               {% endfor %}
             </ul>
@@ -708,7 +708,7 @@
 
     <div class="createform__actions createform__actions--end">
       {# QA-03 / R2-07: a Teema started from «Uued eelnõud» is given up back there. #}
-      <a class="button button--quiet" href="{% if from_candidate %}{% url 'register_watch:candidates' %}{% else %}{% url 'matters:matter_list' %}{% endif %}">Loobu</a>
+      <a class="button button--quiet" href="{% if from_candidate %}{% url 'register_watch:candidates' %}{% else %}{% url 'matters:matter_list' %}{% endif %}">Tühista</a>
       <button type="submit" class="button button--primary" data-needs="id_title">Salvesta</button>
       {% if recent_duplicate %}
         <button type="submit" class="button button--quiet" name="{{ recent_duplicate_confirm_field }}" value="1">Loo siiski uus</button>

@@ -65,7 +65,7 @@ def info_lines(spec: cs.ChartSpec, generated: datetime) -> list[str]:
         *spec.notes,
         BLANK,
         SCOPE,
-        f"Koostatud: {generated:%d.%m.%Y %H:%M} · Juristid, Eesti Kaubandus-Tööstuskoda",
+        f"Koostatud: {generated:%d.%m.%Y %H:%M} · eelnõude töölaud, Eesti Kaubandus-Tööstuskoda",
     ]
     if spec.empty:
         lines.insert(1, "Andmed puuduvad: valitud vaates ei ole selle paneeli kohta andmeid.")

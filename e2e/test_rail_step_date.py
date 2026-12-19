@@ -47,7 +47,7 @@ def test_a_step_is_dated_by_clicking_it(page, base_url):
     expect(panel).to_contain_text("Komisjoni istung — millal?")
 
     # `Loobu` writes nothing and gives focus back to the step.
-    panel.get_by_role("button", name="Loobu").click()
+    panel.get_by_role("button", name="Tühista").click()
     expect(panel.locator("form")).to_have_count(0)
     expect(step).to_be_focused()
 

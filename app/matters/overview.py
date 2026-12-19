@@ -412,7 +412,7 @@ def intervention_rows_and_total(
                 # what the row says, not which rows there are or in what order.
                 meaning=f"{wi.MEANING_RESPONSE} {_short(deadline)}" if deadline else "",
                 matter=matter,
-                detail="järgmine samm määramata",
+                detail="järgmine tegevus määramata",
                 owner=matter.owner,
                 sort_on=since or timezone.localtime(matter.updated_at).date(),
             )

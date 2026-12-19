@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Teine tegur · {{ application_name }}{% endblock %}
+{% block title %}Teine tegur — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   Managing the second factor. Replacing the authenticator, issuing new
@@ -28,12 +28,12 @@
       </div>
       {% if not mandatory %}
         <div class="dangerzone">
-          <p class="dangerzone__title">Eemalda teine tegur</p>
+          <p class="dangerzone__title">Kustuta autentimisrakendus</p>
           <p class="dangerzone__help">Sisselogimiseks piisab siis ainult paroolist.</p>
           <form method="post" action="{% url 'accounts:security_remove' %}" class="dangerzone__actions">
             {% csrf_token %}
             <input type="hidden" name="next" value="{% url 'accounts:security' %}">
-            <button type="submit" class="button button--danger">Eemalda</button>
+            <button type="submit" class="button button--danger">Kustuta</button>
           </form>
         </div>
       {% endif %}

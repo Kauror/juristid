@@ -1146,7 +1146,7 @@ def rename_document(*, document: Document, title: str, actor: Any = None) -> Doc
     return locked
 
 
-NOT_A_SIGNATURE_IMAGE = "See fail ei ole e-kirja allkirjapilt; eemalda see «Eemalda» kaudu."
+NOT_A_SIGNATURE_IMAGE = "See fail ei ole e-kirja allkirjapilt; kustuta see «Kustuta» kaudu."
 
 
 @transaction.atomic
@@ -1201,8 +1201,8 @@ def remove_signature_image(*, document: Document, actor: Any = None) -> Document
     return locked
 
 
-NOT_A_DUPLICATE_COPY = "Samas teemas pole sama sisuga teist faili; eemalda see «Eemalda» kaudu."
-DUPLICATE_COPY_IS_LINKED = "Fail on seotud teema käigu või arvamusega; eemalda see käsitsi."
+NOT_A_DUPLICATE_COPY = "Samas teemas pole sama sisuga teist faili; kustuta see «Kustuta» kaudu."
+DUPLICATE_COPY_IS_LINKED = "Fail on seotud teema käigu või arvamusega; kustuta see käsitsi."
 
 
 @transaction.atomic

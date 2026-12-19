@@ -226,7 +226,7 @@ def test_2026_220_wording_and_date_change_together(pilot, reader):
     # Source authority (docs/adr/0213 §10): one operation, planned on a COMPARE night.
     assert fields["next_action_text"].result == "NOT_APPLIED"
     assert fields["next_action_date"].result == "NOT_APPLIED"
-    assert fields["next_action_date"].reason == "Võrdlusrežiim: Juristidesse ei kirjutata."
+    assert fields["next_action_date"].reason == "Võrdlusrežiim: eelnõude töölauale ei kirjutata."
     assert (fields["next_action_date"].before, fields["next_action_date"].after) == (
         "20.11.2026",
         "04.12.2026",
@@ -361,7 +361,7 @@ def test_unlinked_topics_are_counted_only_by_default(pilot, reader):
     assert page.unlinked.mapping == {"REFERENCE_CANDIDATE": 1, "UNMATCHED": 1}
     assert page.unlinked.field == {"next_action_text": 1, "title": 1}
     assert page.unlinked.note == (
-        "2 muudatust teemades, millel pole Juristides kinnitatud vastet; "
+        "2 muudatust teemades, millel pole eelnõude töölaual kinnitatud vastet; "
         "üksikasju ei näidata, kuni omanik on nähtavuse otsustanud."
     )
     dumped = _dump(page.as_dict())
@@ -586,7 +586,7 @@ def test_audit_events_of_unlinked_topics_are_counted_only_by_default(pilot, monk
     assert page.unlinked.total == 1
     assert page.unlinked.kind == {"lisamine": 1}
     assert page.unlinked.field == {"teema": 1}
-    assert page.unlinked.note.startswith("1 sündmus teemades, millel pole Juristides")
+    assert page.unlinked.note.startswith("1 sündmus teemades, millel pole eelnõude töölaual")
     dumped = _dump(page.as_dict())
     for secret in ("2026_950", "Võõras", str(other), "Varjatud"):
         assert secret not in dumped

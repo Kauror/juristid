@@ -1,5 +1,5 @@
 {% extends "haldus/base.html" %}
-{% block title %}Arendusseis · {{ application_name }}{% endblock %}
+{% block title %}Arendusseis — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
 The v2 rebuild's worklist. An internal surface, not a product screen: it is
@@ -25,7 +25,7 @@ edited — in a pull request, beside the code they describe.
           <th scope="col">Ala</th>
           <th scope="col">Küsimus</th>
           <th scope="col">Seis</th>
-          <th scope="col">Järgmine samm</th>
+          <th scope="col">Järgmine tegevus</th>
         </tr>
       </thead>
       <tbody>

@@ -126,7 +126,7 @@ def test_a_low_data_matter_is_short_and_deliberate(page, base_url):
     ):
         expect(page.get_by_text(absence, exact=False)).to_have_count(0)
 
-    expect(page.locator("#praegune-tegevus")).to_contain_text("Järgmine samm on määramata")
+    expect(page.locator("#praegune-tegevus")).to_contain_text("Järgmine tegevus on määramata")
     # And no completion box under it: there is nothing to complete, and a large
     # empty `Mida tegid?` with no task above it asks about work nobody has named
     # (docs/adr/0075 §5).
@@ -247,7 +247,7 @@ def test_evidence_and_working_references_look_like_opposites(page, base_url):
     expect(page.get_by_text("Sellel teemal ei ole veel dokumente.")).to_be_visible()
 
     # An upload asks for the role with the file, before anything is committed.
-    page.locator(".docempty").get_by_role("button", name="↑ Lae üles").click()
+    page.locator(".docempty").get_by_role("button", name="↑ Laadi üles").click()
     panel = page.locator("#lae-dokument")
     expect(panel).to_be_visible()
     expect(panel.locator("select[name='role']")).to_be_visible()
@@ -459,7 +459,7 @@ def test_muuda_teemat_fits_every_width_the_department_uses(page, base_url, width
         assert box["x"] + box["width"] <= page_width + 1, f"{field} runs off at {width}px"
 
     # Loobu goes back to the Matter without saving.
-    page.get_by_role("link", name="Loobu").click()
+    page.get_by_role("link", name="Tühista").click()
     page.wait_for_load_state("networkidle")
     assert page.url.rstrip("/") == matter_url.rstrip("/")
 
@@ -537,7 +537,7 @@ def test_the_current_action_zone_offers_muuda_and_the_launcher_does_not(page, ba
     sign_in(page, base_url, MARTIN)
     create_matter(page, base_url, "Fookuse brauserikatse")
 
-    expect(page.locator("#praegune-tegevus")).to_contain_text("Järgmine samm on määramata")
+    expect(page.locator("#praegune-tegevus")).to_contain_text("Järgmine tegevus on määramata")
     expect(page.get_by_role("button", name="Määra allpool ↓")).to_have_count(0)
     expect(page.get_by_text("+ Järgmine tegevus", exact=True)).to_have_count(0)
     # The editor is the action row's first choice — once, and nowhere else.

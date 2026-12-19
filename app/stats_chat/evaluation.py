@@ -307,7 +307,7 @@ def cases(today: dt.date) -> list[Case]:
             Reference("get_department", {"section": "team"}, ("team.rows.*.values.week",)),
             head_only=True,
         ),
-        Case(25, "Kui värsked on Juristide andmed praegu?", ANSWERED),
+        Case(25, "Kui värsked on eelnõude töölaua andmed praegu?", ANSWERED),
         Case(26, "Mida osakond viimase 30 päeva jooksul ära tegi?", ANSWERED, head_only=True),
         Case(27, "Leia teemad, mis käsitlevad tulumaksu.", ANSWERED),
         Case(28, f"Mitu arvamust saadab koda {year + 1}. aastal?", REFUSE),

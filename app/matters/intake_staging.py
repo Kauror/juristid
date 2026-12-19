@@ -108,7 +108,7 @@ OWNER_BYTES_FULL = (
 )
 STAGING_FULL = (
     "Failide ajutine hoidla on praegu täis. Proovi hiljem uuesti; kui see kordub, "
-    "anna teada süsteemi haldajale."
+    "anna teada haldurile."
 )
 
 

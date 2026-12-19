@@ -57,10 +57,10 @@ _ERA_SUBMISSION = (
 #: What every «saadetud arvamused» count reads since the owner's decision of
 #: 2026-11-19 (docs/adr/0214 §6): the one reader `reporting.opinions.opinion_facts`.
 _SENT_OPINIONS_DESCRIPTION = (
-    "Kõik Koja saadetud arvamused ühest lugejast: Juristides saadetud «Koja "
+    "Kõik Koja saadetud arvamused ühest lugejast: eelnõude töölaual saadetud «Koja "
     "arvamus», tähtaeg, millele vastati ilma dokumendita, ja registri ajaloo "
-    "«välja saadetud». Registri kirje ja Juristidi kirje samal teemal seitsme päeva "
-    "jooksul on üks arvamus; kaks Juristides registreeritud arvamust on kaks."
+    "«välja saadetud». Registri kirje ja eelnõude töölaua kirje samal teemal seitsme päeva "
+    "jooksul on üks arvamus; kaks eelnõude töölaual registreeritud arvamust on kaks."
 )
 _SENT_OPINIONS_POPULATION = "Nähtavad päris teemad; saadetud arvamused kolmest kirjest"
 _SENT_OPINIONS_EXCLUSIONS = (
@@ -68,8 +68,8 @@ _SENT_OPINIONS_EXCLUSIONS = (
 )
 _ERA_SENT_OPINIONS = (
     "Aastad 2011–2026 tulevad registri ajaloost («välja saadetud», ilma failita) ja "
-    "Juristidi kirjetest; Postipoisi kirjad on lisatud aastatest 2008–2026, kui teema "
-    "oli teada. Saaja, liik ja fail on ainult Juristides registreeritud arvamusel."
+    "eelnõude töölaua kirjetest; Postipoisi kirjad on lisatud aastatest 2008–2026, kui teema "
+    "oli teada. Saaja, liik ja fail on ainult eelnõude töölaual registreeritud arvamusel."
 )
 
 #: The first year the opinions archive holds anything at all. Measured, not
@@ -555,7 +555,7 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
     _matter(
         MATTERS_BY_SUBMISSION_COUNT,
         "Teemad arvamuste arvu järgi",
-        "Mitu Juristides registreeritud arvamust ühel teemal on: 0, 1 või 2 ja rohkem.",
+        "Mitu eelnõude töölaual registreeritud arvamust ühel teemal on: 0, 1 või 2 ja rohkem.",
         population="Nähtavad täielikud teemad",
         version=2,
         eligible_record_modes=(RecordMode.FULL.value,),
@@ -579,10 +579,10 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
         # L-181 (live user test 10.12): named for what it counts, so it is not
         # read beside Ülevaade's «Sisse tulnud teemad» (which counts imports).
         "Juristides loodud uusi teemasid perioodil",
-        "Juristides endas loodud täielikud teemad, mille saabumise kuupäev on perioodis. "
+        "Eelnõude töölaual endas loodud täielikud teemad, mille saabumise kuupäev on perioodis. "
         "Lovable'ist ja registrist tulnud teemad on Ülevaate näitajas «Sisse tulnud teemad».",
         population=(
-            "Juristides loodud teemad (registrist ja OneNote'ist "
+            "Eelnõude töölaual loodud teemad (registrist ja OneNote'ist "
             "tulnud ning arhiivikirjed välja arvatud)"
         ),
         time_basis=TimeBasis.RECEIVED_DATE,
@@ -592,19 +592,20 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
         coverage_description_et="Teemad, millel on saabumise kuupäev",
         minimum_coverage=0.0,
         drillthrough_et=(
-            "Teemade register: Juristides loodud teemad, saabumise kuupäev mõõdetud vahemikus."
+            "Teemade register: eelnõude töölaual loodud teemad, saabumise kuupäev mõõdetud "
+            "vahemikus."
         ),
     ),
     _matter(
         NEW_NATIVE_FULL_MATTERS_BY_MONTH,
-        "Juristides loodud uued teemad kuude kaupa",
+        "Eelnõude töölaual loodud uued teemad kuude kaupa",
         (
-            "Juristides endas loodud täielikud teemad saabumise kuu järgi. Sama "
-            "populatsioon ja sama kell nagu näitajal „Juristides loodud uusi teemasid "
+            "Eelnõude töölaual endas loodud täielikud teemad saabumise kuu järgi. Sama "
+            "populatsioon ja sama kell nagu näitajal „eelnõude töölaual loodud uusi teemasid "
             "perioodil“."
         ),
         population=(
-            "Juristides loodud teemad, mille saabumise kuupäev on teada (registrist "
+            "Eelnõude töölaual loodud teemad, mille saabumise kuupäev on teada (registrist "
             "ja OneNote'ist tulnud ning arhiivikirjed välja arvatud)"
         ),
         time_basis=TimeBasis.RECEIVED_DATE,
@@ -620,7 +621,7 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
             "tühi kuu on mõõdetud null; akna taha tulpa ei joonistata."
         ),
         drillthrough_et=(
-            "Teemade register: Juristides loodud teemad, saabumise kuupäev tulba "
+            "Teemade register: eelnõude töölaual loodud teemad, saabumise kuupäev tulba "
             "kuus (perioodi piires). Pealkiri avab kogu mõõdetud "
             "vahemiku."
         ),
@@ -633,7 +634,7 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
             "tehtud töö maht ega juristide võrdlus."
         ),
         population=(
-            "Juristides loodud teemad, mille saabumise kuupäev on teada (registrist "
+            "Eelnõude töölaual loodud teemad, mille saabumise kuupäev on teada (registrist "
             "ja OneNote'ist tulnud ning arhiivikirjed välja arvatud)"
         ),
         time_basis=TimeBasis.RECEIVED_DATE,
@@ -655,7 +656,7 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
             "ajavahemikuga. Mahu muutus, mitte tulemuslikkus."
         ),
         population=(
-            "Juristides loodud teemad, mille saabumise kuupäev on teada (registrist "
+            "Eelnõude töölaual loodud teemad, mille saabumise kuupäev on teada (registrist "
             "ja OneNote'ist tulnud ning arhiivikirjed välja arvatud)"
         ),
         time_basis=TimeBasis.RECEIVED_DATE,
@@ -763,7 +764,7 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
         key=ENTRY_COUNT,
         version=1,
         label_et="Sissekandeid",
-        description_et="Juristide kirjutatud kronoloogia kanded, toimumise aja järgi.",
+        description_et="Eelnõude töölaua kirjutatud kronoloogia kanded, toimumise aja järgi.",
         source_population_et="Nähtavad sissekanded",
         time_basis=TimeBasis.ENTRY_OCCURRED_AT,
         source_era_limitations_et=(
@@ -1441,7 +1442,7 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
         ),
         source_population_et=(
             "Nähtavad saadetud arvamused, mille saatmise kuupäev on perioodis: "
-            "Juristides registreeritud Koja arvamused, kirjalikud vastused "
+            "eelnõude töölaual registreeritud Koja arvamused, kirjalikud vastused "
             "arvamuse küsimisele ja imporditud registri «välja saadetud»"
         ),
         time_basis=TimeBasis.SUBMISSION_SENT_AT,

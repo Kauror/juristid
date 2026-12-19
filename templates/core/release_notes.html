@@ -1,6 +1,6 @@
 {% extends "haldus/base.html" %}
 {% load release_notes %}
-{% block title %}Uuendused · {{ application_name }}{% endblock %}
+{% block title %}Uuendused — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
 What has changed in Juristid, one accordion per calendar day.
@@ -45,7 +45,7 @@ and a typo in it must not be able to become markup.
 {% block haldus_title %}Uuendused{% endblock %}
 {% block haldus_context %}
     <span class="pagehead__context">
-      Siit leiad Juristidi uuendused päevade kaupa. Ühe päeva alla on koondatud
+      Siit leiad eelnõude töölaua uuendused päevade kaupa. Ühe päeva alla on koondatud
       kõik samal päeval lisandunud muudatused.
     </span>
 {% endblock %}

@@ -94,7 +94,7 @@ def test_dropped_files_are_titled_by_their_filenames_and_edited_one_at_a_time(pa
     expect(_pencil(rows.nth(0), "esimene.pdf")).to_have_attribute("title", "Muuda pealkirja")
     expect(rows.nth(0).locator(".titleedit__original")).to_be_hidden()
     expect(rows.nth(0).locator(".uploadqueue__size")).to_contain_text("B")
-    expect(rows.nth(0).get_by_role("button", name="Eemalda fail esimene.pdf")).to_be_visible()
+    expect(rows.nth(0).get_by_role("button", name="Kustuta fail esimene.pdf")).to_be_visible()
 
     # A second drop adds to the queue rather than replacing it.
     page.evaluate(DROP, [ZONE, ["kolmas.pdf"]])
@@ -234,7 +234,7 @@ def test_a_staged_title_on_uus_teema_survives_another_file_being_taken_off(
     _editor(page, "kaaskiri.pdf").press("Enter")
     expect(staged.nth(0).locator(".titleedit__text")).to_have_text("Kaaskiri ministeeriumilt")
 
-    page.get_by_role("button", name="Eemalda fail lisa.pdf").click()
+    page.get_by_role("button", name="Kustuta fail lisa.pdf").click()
     expect(staged).to_have_count(1)
     expect(staged.locator(".titleedit__text")).to_have_text("Kaaskiri ministeeriumilt")
     expect(staged.locator(".titleedit__original")).to_be_visible()

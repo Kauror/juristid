@@ -200,7 +200,7 @@ SUPPRESSED_WHEN_ENTRY_SHOWN: frozenset[str] = frozenset(
 
 #: How one composer save is described, in the order the clauses read. Estonian
 #: third person, because the line begins with the person's name: "Marko lisas
-#: märkuse ja määras järgmise sammu."
+#: märkuse ja määras järgmise tegevuse."
 #: Two verbs went when the approved target gave those facts rows of their own.
 #:
 #: `lisas olulise tähtaja` and `lisas kaasamise` used to be clauses precisely
@@ -214,7 +214,7 @@ SUPPRESSED_WHEN_ENTRY_SHOWN: frozenset[str] = frozenset(
 #: `SUBMISSION_SENT` and `MATTER_CLOSED` are milestone rows now.
 #: The clause a step-setting save reads as when it cannot name the step
 #: (`_verbs_for`, `TimelineItem.step_only`).
-STEP_SET_CLAUSE = "määras järgmise sammu"
+STEP_SET_CLAUSE = "määras järgmise tegevuse"
 
 #: What adding a `Muu` or a `Kohtumine` is called, when the save did more than
 #: that. A note needs no clause of its own — a note is what an authored row is —
@@ -354,7 +354,7 @@ WEBSITE_OVERVIEW_DATE_UNKNOWN = "Kuupäev teadmata"
 
 
 def _join(verbs: Any) -> str:
-    """ "lisas märkuse, lisas dokumendi ja määras järgmise sammu"."""
+    """ "lisas märkuse, lisas dokumendi ja määras järgmise tegevuse"."""
     parts = list(verbs)
     if not parts:
         return ""
@@ -997,18 +997,18 @@ class TimelineItem:
         """`besides_the_note`, without what the row already shows.
 
         The completion is the ✓ line, and a step this save set reads as its own
-        «Järgmine samm – …» line under it.
+        «Järgmine tegevus – …» line under it.
         """
         shown = {"lisas märkuse", "märkis eelmise sammu tehtuks"}
         if self.next_step is not None:
-            shown.add("määras järgmise sammu")
+            shown.add("määras järgmise tegevuse")
         return _join(verb for verb in self.summary_verbs if verb not in shown)
 
     @property
     def step_only(self) -> bool:
         """A row whose only act was setting a step, read as one line.
 
-        «Järgmine samm – Kaasa liikmeid 4.10.2026», or a planned action's own
+        «Järgmine tegevus – Kaasa liikmeid 4.10.2026», or a planned action's own
         words, and not that sentence plus the same words again in a strip under
         it (owner's UX round, 2026-10-06). The strip stays on every row that did
         something else too.
@@ -1016,7 +1016,7 @@ class TimelineItem:
         **Read off the event, not the wording.** A planned action's line has no
         type label since 2026-10-07, so the test is what `_verbs_for` built the
         one verb from: a `NEXT_ACTION_SET` that named its step, rather than the
-        bare «määras järgmise sammu» it falls back to when there are no words.
+        bare «määras järgmise tegevuse» it falls back to when there are no words.
         """
         events = self.events or ((self.event,) if self.event is not None else ())
         return (
@@ -1050,7 +1050,7 @@ class TimelineItem:
 
     @property
     def summary_sentence(self) -> str:
-        """ "lisas märkuse ja määras järgmise sammu", or an empty string.
+        """ "lisas märkuse ja määras järgmise tegevuse", or an empty string.
 
         Built from the verbs rather than stored, so a save that wrote three
         records reads as one sentence and a save that wrote one reads as
@@ -1194,13 +1194,13 @@ def _verbs_for(entry: Entry | None, events: list[ChangeEvent]) -> tuple[str, ...
             ChangeEventType.NEXT_ACTION_COMPLETED,
         ):
             # **A row with no note of its own says which step** (UX-011).
-            # «määras järgmise sammu» alone named nothing, and the step's
+            # «määras järgmise tegevuse» alone named nothing, and the step's
             # words were one expand or one `Kõik muudatused` away. A note's
             # row keeps the bare clause: its `→` strip already names the step.
             words = _step_words(events, event_type)
             if words and event_type == ChangeEventType.NEXT_ACTION_SET:
                 # One readable line, not a sentence and a card (owner's UX
-                # round, 2026-10-06): «Järgmine samm – …», or — for a dated
+                # round, 2026-10-06): «Järgmine tegevus – …», or — for a dated
                 # future one — the planned action's own words and nothing in
                 # front of them: «Planeeritud tegevus –» said what the words
                 # already say (owner's round, 2026-10-07; docs/adr/0143).
@@ -1208,7 +1208,7 @@ def _verbs_for(entry: Entry | None, events: list[ChangeEvent]) -> tuple[str, ...
                     event.event_type == event_type and (event.payload or {}).get("planned")
                     for event in events
                 )
-                phrase = words if planned else f"Järgmine samm – {words}"
+                phrase = words if planned else f"Järgmine tegevus – {words}"
             elif words:
                 phrase = f"{phrase} «{words}»"
         verbs.append(phrase)
@@ -2792,7 +2792,7 @@ def matter_timeline(
     differently scoped questions about one file — the seam ``intelligence``
     already is. It is read here because **the open step is a current-work
     concept and not a history row**: a `Järgmiseks` printed prominently at the
-    top of the page and again as «määras järgmise sammu» halfway down reads as
+    top of the page and again as «määras järgmise tegevuse» halfway down reads as
     two instructions, and a reader scrolling for what is owed finds the older
     copy first. The row comes back the moment the step is finished or
     superseded, because then it is history (docs/adr/0092 §8).
@@ -3636,7 +3636,7 @@ def _assemble_timeline(
                     event=event,
                     events=(event,),
                     # A lone work event reads as its verb too. «Marko Udras
-                    # määras järgmise sammu» is the target's meta line; «Marko
+                    # määras järgmise tegevuse» is the target's meta line; «Marko
                     # Udras Järgmiseks määratud» is the audit vocabulary set
                     # beside a name it does not agree with. The verbs are the
                     # same ones a grouped save uses, so one act reads the same

@@ -1,5 +1,5 @@
 {% extends "haldus/base.html" %}
-{% block title %}Erinevused · Lovable · Haldus · {{ application_name }}{% endblock %}
+{% block title %}Erinevused · Lovable · Haldus — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   «Vaata erinevusi»: every pending difference between Lovable and Juristid,
@@ -20,12 +20,12 @@
   {% include "haldus/_data_sync_nav.html" %}
   <section class="panel" aria-labelledby="dsync-diff">
     <h2 class="dsync__title" id="dsync-diff">Ootel erinevused</h2>
-    <p class="acctnote">Erinevus jääb siia, kuni see laheneb, allikas muutub tagasi või haldur otsustab. «Otsusta» jätab Juristide väärtuse alles ja märgib Lovable'i muudatuse läbivaadatuks; teemat ennast see ei muuda.</p>
+    <p class="acctnote">Erinevus jääb siia, kuni see laheneb, allikas muutub tagasi või haldur otsustab. «Otsusta» jätab eelnõude töölaua väärtuse alles ja märgib Lovable'i muudatuse läbivaadatuks; teemat ennast see ei muuda.</p>
     {% if diff.named %}<p class="acctnote">Nähtavaid erinevusi kokku {{ diff.named }}.</p>{% endif %}
 
     {% if diff.step_cards %}
-      <h3 class="dsync__subtitle">Järgmise sammu parandused</h3>
-      <p class="acctnote">Lovable'i järgmise tegevuse sõnastus või kuupäev muutus. Juristid ei liigita vaba teksti ise (teen / ootan / jälgin): ava teema ja lõpeta, asenda või muuda samm seal, siis märgi erinevus läbivaadatuks.</p>
+      <h3 class="dsync__subtitle">Järgmise tegevuse parandused</h3>
+      <p class="acctnote">Lovable'i järgmise tegevuse sõnastus või kuupäev muutus. Eelnõude töölaud ei liigita vaba teksti ise (teen / ootan / jälgin): ava teema ja lõpeta, asenda või muuda samm seal, siis märgi erinevus läbivaadatuks.</p>
       <ul class="dsync__cards">
         {% for card in diff.step_cards %}
           <li class="dsync__card{% if card.group == 'step_past' %} dsync__card--past{% endif %}">
@@ -36,7 +36,7 @@
               <span class="dsync__requestmeta">{% if card.age_days is not None %}ootel {{ card.age_days }} päev{{ card.age_days|pluralize:"a" }}{% if card.since %} (alates {{ card.since|date:"j.n.Y" }}){% endif %}{% endif %}</span>
             </div>
             <dl class="detailgrid dsync__cardgrid">
-              <dt>Juristides praegu</dt>
+              <dt>Eelnõude töölaual praegu</dt>
               <dd>{% if card.step %}«{{ card.step.text }}» · {{ card.step.kind_label }}{% if card.step.target_date %} · {{ card.step.semantics_label|lower }} {{ card.step.target_date|date:"j.n.Y" }}{% endif %}{% else %}Avatud sammu pole{% endif %}</dd>
               {% for row in card.rows %}
                 <dt>{{ row.field_label }}: varem aktsepteeritud</dt><dd>{{ row.accepted }}</dd>
@@ -59,7 +59,7 @@
         <div class="accttable">
           <table class="data-table dsync__table">
             <thead>
-              <tr><th scope="col">Teema</th><th scope="col">Väli</th><th scope="col">Viimati aktsepteeritud</th><th scope="col">Juristides</th><th scope="col">Lovable'is</th><th scope="col">Miks ootab</th><th scope="col">Ootel</th><th scope="col"><span class="visually-hidden">Toiming</span></th></tr>
+              <tr><th scope="col">Teema</th><th scope="col">Väli</th><th scope="col">Viimati aktsepteeritud</th><th scope="col">Eelnõude töölaual</th><th scope="col">Lovable'is</th><th scope="col">Miks ootab</th><th scope="col">Ootel</th><th scope="col"><span class="visually-hidden">Toiming</span></th></tr>
             </thead>
             <tbody>
               {% for row in rows %}
@@ -89,7 +89,7 @@
       <p>{% if diff.history %}Operatiivseid ootel erinevusi pole.{% else %}Ootel erinevusi pole.{% endif %}</p>
     {% endif %}
     {% if diff.hidden %}
-      <p class="acctnote">{{ diff.hidden }} erinevus{{ diff.hidden|pluralize:"t" }} teemadel, mida sinu valitud isik ei näe; nende sisu siin ei näidata (sh uued Lovable'i teemad, millel Juristides veel teemat pole). Vali kasutaja, kellel on teemadele ligipääs, et neid näha ja otsustada.</p>
+      <p class="acctnote">{{ diff.hidden }} erinevus{{ diff.hidden|pluralize:"t" }} teemadel, mida sinu valitud isik ei näe; nende sisu siin ei näidata (sh uued Lovable'i teemad, millel eelnõude töölaual veel teemat pole). Vali kasutaja, kellel on teemadele ligipääs, et neid näha ja otsustada.</p>
     {% endif %}
 
     {% if diff.history %}
@@ -101,7 +101,7 @@
           <span class="accordion__summary">{{ h.teemad }} lõpetatud arhiiviteema{{ h.teemad|pluralize:",t" }}</span>
         </summary>
         <div class="accordion__body">
-          <p class="acctnote">Ajaloolise registri teemad on Juristides lõpetatud. Import jättis need väljad ootele, sest Lovable'i väärtusel pole Juristides vastet (näiteks hetkeseis «lõpetatud»), ja Lovable pole neid pärast importi muutnud. Kui Lovable sellist välja muudab, on see ülal operatiivsete erinevuste hulgas. Need ei ole operatiivne töö ega lähe ülaltoodud arvude sisse; teemat ennast see ei muuda.</p>
+          <p class="acctnote">Ajaloolise registri teemad on eelnõude töölaual lõpetatud. Import jättis need väljad ootele, sest Lovable'i väärtusel pole eelnõude töölaual vastet (näiteks hetkeseis «lõpetatud»), ja Lovable pole neid pärast importi muutnud. Kui Lovable sellist välja muudab, on see ülal operatiivsete erinevuste hulgas. Need ei ole operatiivne töö ega lähe ülaltoodud arvude sisse; teemat ennast see ei muuda.</p>
           <div class="accttable">
             <table class="data-table dsync__table">
               <thead><tr><th scope="col">Väli</th><th scope="col">Miks ootab</th><th scope="col">Välju</th></tr></thead>
@@ -115,7 +115,7 @@
           <div class="accttable">
             <table class="data-table dsync__table">
               <thead>
-                <tr><th scope="col">Teema</th><th scope="col">Väli</th><th scope="col">Viimati aktsepteeritud</th><th scope="col">Juristides</th><th scope="col">Lovable'is</th><th scope="col"><span class="visually-hidden">Toiming</span></th></tr>
+                <tr><th scope="col">Teema</th><th scope="col">Väli</th><th scope="col">Viimati aktsepteeritud</th><th scope="col">Eelnõude töölaual</th><th scope="col">Lovable'is</th><th scope="col"><span class="visually-hidden">Toiming</span></th></tr>
               </thead>
               <tbody>
                 {% for row in h.rows %}

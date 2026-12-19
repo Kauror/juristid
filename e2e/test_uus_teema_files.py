@@ -97,7 +97,7 @@ def test_one_file_chosen_on_uus_teema_is_on_dokumendid(page, base_url, tmp_path)
     assert "failiga" in said, f"the save did not report receiving a file: {said!r}"
     expect(page.get_by_text("Sellel teemal ei ole veel dokumente.")).to_have_count(0)
     expect(file_row(page, "kaaskiri.pdf")).to_be_visible()
-    expect(page.get_by_role("link", name="Tõmba alla kaaskiri.pdf")).to_be_visible()
+    expect(page.get_by_role("link", name="Laadi alla kaaskiri.pdf")).to_be_visible()
 
 
 def test_every_file_chosen_together_arrives_together(page, base_url, tmp_path):
@@ -190,7 +190,7 @@ def test_a_file_taken_back_off_does_not_arrive(page, base_url, tmp_path):
     page.locator("#id_files").set_input_files([str(first), str(second)])
     expect(page.locator(".dropzone__file")).to_have_count(2)
 
-    page.get_by_role("button", name="Eemalda fail eemaldatud.pdf").click()
+    page.get_by_role("button", name="Kustuta fail eemaldatud.pdf").click()
     expect(page.locator(".dropzone__file")).to_have_count(1)
 
     name_a_next_step(page)
@@ -315,7 +315,7 @@ def test_the_preview_says_the_filename_the_size_and_how_to_undo_it(page, base_ur
     expect(row).to_have_count(1)
     expect(row.locator(".titleedit__text")).to_have_text("eelnou.pdf")
     expect(row.locator(".dropzone__size")).to_contain_text("KB")
-    expect(row.get_by_role("button", name="Eemalda fail eelnou.pdf")).to_be_visible()
+    expect(row.get_by_role("button", name="Kustuta fail eelnou.pdf")).to_be_visible()
     expect(page.locator("[data-chipcount-for='id_files']")).to_have_text("1 valitud")
 
     # No badge in front of the name — not the old one, and not a replacement.

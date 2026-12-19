@@ -363,7 +363,7 @@ def test_journey_files_display_titles_and_relations(page, base_url, tmp_path):
 
     # The download still carries the immutable original filename.
     with page.expect_download() as arrival:
-        page.get_by_role("link", name="Tõmba alla Kaaskiri ministeeriumilt").click()
+        page.get_by_role("link", name="Laadi alla Kaaskiri ministeeriumilt").click()
     assert arrival.value.suggested_filename == "kaaskiri.pdf"
 
     # A later rename from `⋯` → `Muuda nime` changes the title and nothing else.

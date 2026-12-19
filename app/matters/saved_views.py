@@ -203,7 +203,7 @@ def save_view(*, user: Any, name: Any, params: Any) -> SavedRegisterView:
         mine = SavedRegisterView.objects.filter(user=user)
         if mine.count() >= MAX_VIEWS:
             raise DomainError(
-                f"Sul on juba {MAX_VIEWS} vaadet. Eemalda mõni, enne kui uue salvestad."
+                f"Sul on juba {MAX_VIEWS} vaadet. Kustuta mõni, enne kui uue salvestad."
             )
         if _name_taken(user, clean):
             raise _name_taken_refusal(clean)

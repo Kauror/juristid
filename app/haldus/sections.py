@@ -547,7 +547,8 @@ GROUPS: tuple[Group, ...] = (
                 "Kasutajad ja õigused",
                 "account_admin:list",
                 may_open_accounts,
-                "Kontod, rollid, õigused, kutsed, väljalülitamine ja teise teguri lähtestamine.",
+                "Kontod, rollid, õigused, kutsed, väljalülitamine ja autentimisrakenduse "
+                "lähtestamine.",
                 also=(
                     "account_admin:create",
                     "account_admin:detail",
@@ -612,7 +613,7 @@ GROUPS: tuple[Group, ...] = (
                 "Uuendused",
                 "core:release_notes",
                 everybody,
-                "Juristide rakenduse uuendused ja Lovable'i öiste muudatuste osa.",
+                "Eelnõude töölaua rakenduse uuendused ja Lovable'i öiste muudatuste osa.",
                 also=("core:release_notes_lovable", "core:release_notes_lovable_export"),
             ),
             Item(

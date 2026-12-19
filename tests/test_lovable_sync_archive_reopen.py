@@ -364,7 +364,7 @@ def test_a_closure_held_for_juristid_only_work_is_not_promoted(register, monkeyp
 
     _reopened_before_the_fix(register, monkeypatch, EARLIER)
     add_planned_action(
-        matter=_matter(EARLIER), text="Juristide oma töö", target_date=dt.date(2099, 4, 1)
+        matter=_matter(EARLIER), text="Eelnõude töölaua oma töö", target_date=dt.date(2099, 4, 1)
     )
     register["source"].edit(EARLIER, hetkeseis="jõustunud", jargmiseks="", tegevuse_tahtaeg=None)
     run = _night(register)

@@ -92,7 +92,7 @@ than downloading.
           <button type="submit" class="button button--primary" name="toiming" value="rakenda"
                   formaction="{{ preview_url }}" hx-post="{{ preview_url }}" hx-target="#report-body" hx-swap="outerHTML">Rakenda uus periood</button>
           <button type="submit" class="button button--quiet" name="toiming" value="loobu"
-                  formaction="{{ preview_url }}" hx-post="{{ preview_url }}" hx-target="#report-body" hx-swap="outerHTML">Loobu</button>
+                  formaction="{{ preview_url }}" hx-post="{{ preview_url }}" hx-target="#report-body" hx-swap="outerHTML">Tühista</button>
         </div>
       </div>
     {% endif %}
@@ -103,7 +103,7 @@ than downloading.
     <p class="field__help">Valitud {{ report.selected_count }} teemat {{ report.blocks|length }}-st. Järjekorda saab muuta lohistades või nuppudega «Üles» ja «Alla».</p>
 
     {% if not report.blocks %}
-      <p class="empty">Valitud perioodil ei leitud ühtki saadetud arvamust, vastust ega Koja tegevust. Teema saab lisada käsitsi allpool.</p>
+      <p class="empty">Valitud perioodil ei leitud ühtki saadetud arvamust, vastust ega koja tegevust. Teema saab lisada käsitsi allpool.</p>
     {% else %}
       <ol class="reportblocks" data-report-order>
         {% for block in report.blocks %}
@@ -129,7 +129,7 @@ than downloading.
                         formaction="{{ preview_url }}" hx-post="{{ preview_url }}" hx-target="#report-body" hx-swap="outerHTML"
                         {% if forloop.last %}disabled{% endif %}>↓ Alla<span class="visually-hidden">: {{ block.title }}</span></button>
                 <button type="submit" class="button button--quiet button--tiny" name="toiming" value="eemalda:{{ block.matter_id }}"
-                        formaction="{{ preview_url }}" hx-post="{{ preview_url }}" hx-target="#report-body" hx-swap="outerHTML">Eemalda ülevaatest<span class="visually-hidden">: {{ block.title }}</span></button>
+                        formaction="{{ preview_url }}" hx-post="{{ preview_url }}" hx-target="#report-body" hx-swap="outerHTML">Kustuta ülevaatest<span class="visually-hidden">: {{ block.title }}</span></button>
               </span>
             </div>
 

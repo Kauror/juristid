@@ -112,7 +112,7 @@ def test_saving_the_result_completes_the_step_in_one_save(page, base_url):
     finish_current_action(page, "Helistasin; uus versioon tuleb reedel.")
 
     # The step is gone from the zone, and the result is in the chronology.
-    expect(page.locator("#praegune-tegevus")).to_contain_text("Järgmine samm on määramata")
+    expect(page.locator("#praegune-tegevus")).to_contain_text("Järgmine tegevus on määramata")
     expect(page.locator("#ajalugu-loend")).to_contain_text("uus versioon tuleb reedel")
     # And no new step was opened on anybody's behalf (docs/adr/0075 §5).
     expect(page.locator(".curact__text")).to_have_count(0)
@@ -122,7 +122,7 @@ def test_saving_the_result_completes_the_step_in_one_save(page, base_url):
 
     page.goto(url)
     page.wait_for_load_state("networkidle")
-    expect(page.locator("#praegune-tegevus")).to_contain_text("Järgmine samm on määramata")
+    expect(page.locator("#praegune-tegevus")).to_contain_text("Järgmine tegevus on määramata")
     assert "Helistada ministeeriumisse" not in page.locator("#praegune-tegevus").inner_text()
 
 

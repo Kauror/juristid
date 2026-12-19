@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Arvamuste ülevaatus · {{ application_name }}{% endblock %}
+{% block title %}Arvamuste ülevaatus — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   The opinion-archive reconciliation queue.
@@ -77,7 +77,7 @@
               <p class="sectionlabel">Arhiivi fail</p>
               <p class="reviewcard__title">{{ candidate.item.filename_title|default:candidate.item.original_filename }}</p>
               <p class="reviewcard__meta">
-                {{ candidate.item.filename_date|date:"d.m.Y"|default:"kuupäevata" }}
+                {{ candidate.item.filename_date|date:"j.n.Y"|default:"kuupäevata" }}
                 · {{ candidate.item.filename_recipient|default:"saajata" }}
                 · {{ candidate.item.size_bytes|filesizeformat }}
                 · SHA-256 {{ candidate.item.sha256|slice:":12" }}…
@@ -104,7 +104,7 @@
               {% if row.matter %}
                 <p class="reviewcard__title">{{ row.matter.title|truncatechars:120 }}</p>
                 <p class="reviewcard__meta">
-                  VÄLJA {{ candidate.excel_sent_date|date:"d.m.Y"|default:"—" }}
+                  VÄLJA {{ candidate.excel_sent_date|date:"j.n.Y"|default:"—" }}
                   · KELLELE {{ candidate.excel_addressee_raw|default:"—" }}
                   · <a href="{% url 'matters:matter_detail' pk=row.matter.pk %}">Ava teema</a>
                 </p>
@@ -183,7 +183,7 @@
                 <span class="reviewstate reviewstate--applied">Saatmine kinnitatud</span>
               {% endif %}
               {% if candidate.decided_by %}· {{ candidate.decided_by.display_name }}{% endif %}
-              {% if candidate.decided_at %}· {{ candidate.decided_at|date:"d.m.Y H:i" }}{% endif %}
+              {% if candidate.decided_at %}· {{ candidate.decided_at|date:"j.n.Y H:i" }}{% endif %}
               {% if candidate.decision_note %}· {{ candidate.decision_note|truncatechars:80 }}{% endif %}
             </p>
           {% endif %}

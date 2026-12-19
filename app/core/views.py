@@ -251,7 +251,7 @@ LOVABLE_KINDS = {
 LOVABLE_MAPPINGS = {
     "piloot": ("PILOT_LINKED", "Piloodi teema"),
     "kandidaat": ("REFERENCE_CANDIDATE", "Sama numbriga teema, seos kinnitamata"),
-    "vasteta": ("UNMATCHED", "Juristides vastet pole"),
+    "vasteta": ("UNMATCHED", "Eelnõude töölaual vastet pole"),
 }
 #: Results that ask a person to look («Ainult tähelepanu vajavad»).
 LOVABLE_ATTENTION_RESULTS = frozenset({"REVIEW", "CONFLICT", "FAILED"})
@@ -287,7 +287,7 @@ LOVABLE_INDICATOR_GROUPS = (
         ),
     ),
     (
-        "Juristide otsused (sünkroonitavad teemad)",
+        "Eelnõude töölaua otsused (sünkroonitavad teemad)",
         ("eligible", "review_required", "conflicts", "already_converged"),
     ),
     # Shown only once a cohort has joined the pilot (docs/adr/0202 §6).
@@ -728,12 +728,12 @@ READINESS_IDENTITY = (
     ("index_from", "Teemade indeksi allikas"),
     ("index_topics", "Teemasid indeksis"),
     ("pilot_linked", "Piloodi seotud teemasid"),
-    ("pilot_deleted_in_juristid", "Piloodi teemasid, mis on Juristides kustutatud"),
-    ("pilot_closed_in_juristid", "Piloodi teemasid, mis on Juristides suletud"),
+    ("pilot_deleted_in_juristid", "Piloodi teemasid, mis on eelnõude töölaual kustutatud"),
+    ("pilot_closed_in_juristid", "Piloodi teemasid, mis on eelnõude töölaual suletud"),
     ("operational", "Operatiivseid teemasid"),
     ("operational_pilot_linked", "neist piloodis"),
     ("operational_reference_candidates", "neist sama numbriga teema, seos kinnitamata"),
-    ("operational_unmatched", "neist Juristides vastet pole"),
+    ("operational_unmatched", "neist eelnõude töölaual vastet pole"),
     ("duplicate_source_numbers", "Korduvaid numbreid Lovable'is"),
     ("duplicate_juristid_references", "Korduvaid numbreid Juristides"),
     ("new", "Uusi teemasid viimases laiemas lugemises"),
@@ -905,11 +905,11 @@ def _unlinked_policy_line() -> str:
 
     if obs.unlinked_detail() == obs.AGGREGATE:
         return (
-            "Juristidega sidumata Lovable'i teemade muudatusi ei loetleta: "
+            "Eelnõude töölauaga sidumata Lovable'i teemade muudatusi ei loetleta: "
             "ainult nende koguarv (omaniku otsuseni)."
         )
     return (
-        "Juristidega sidumata Lovable'i teemade pealkirju ja väärtusi ei näidata "
+        "Eelnõude töölauaga sidumata Lovable'i teemade pealkirju ja väärtusi ei näidata "
         "(ainult number, muutuse liik ja väljade nimed)."
     )
 
@@ -950,7 +950,7 @@ def release_notes_lovable_export(request: HttpRequest) -> HttpResponse:
     info = [
         f"Uuendused → Lovable: {LOVABLE_VIEWS[view]}",
         f"Koostatud {lovable_export.moment(moment)} (Tallinna aeg).",
-        "Koostatud Juristides salvestatud lugemistest; Lovable'it ei loetud ega muudetud.",
+        "Koostatud eelnõude töölaual salvestatud lugemistest; Lovable'it ei loetud ega muudetud.",
         _unlinked_policy_line(),
         "Pikad väärtused on loetelus lühendatud (veerg «Lühendatud»).",
         *(filters.describe() or ["Filtreid pole."]),

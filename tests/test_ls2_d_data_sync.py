@@ -565,7 +565,7 @@ def test_the_differences_page_shows_cards_a_b_c_age_and_the_decision(pending, cl
     verified(client, admin_user, secret)
     choose(client, pending["world"]["mari"])
     body = client.get(reverse("haldus:data_sync_differences")).content.decode()
-    assert "Järgmise sammu parandused" in body
+    assert "Järgmise tegevuse parandused" in body
     first_card = body.index("dsync__card")
     assert body.index("2026_505") > first_card and body.index("2026_505") < body.index("2026_501")
     assert "Juristides praegu" in body and "Saadan märkused" in body

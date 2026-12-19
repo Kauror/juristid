@@ -324,7 +324,7 @@ def test_the_open_step_reads_once_at_the_top(page, base_url):
     )
 
     expect(page.locator("#praegune-tegevus")).to_contain_text("Kirjutan komisjonile")
-    expect(history(page)).not_to_contain_text("määras järgmise sammu")
+    expect(history(page)).not_to_contain_text("määras järgmise tegevuse")
 
 
 # ---------------------------------------------------------------------------

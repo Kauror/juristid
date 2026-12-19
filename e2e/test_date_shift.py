@@ -60,7 +60,7 @@ def test_a_step_is_moved_by_a_week_after_a_preview(page, base_url):
 
     # Loobu writes nothing and folds the control away.
     form.get_by_text("+1 päev").click()
-    form.get_by_role("button", name="Loobu").click()
+    form.get_by_role("button", name="Tühista").click()
     expect(form).to_be_hidden()
 
     form = _open_shift(page, _row(page, step))

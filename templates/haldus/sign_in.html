@@ -1,5 +1,5 @@
 {% extends "haldus/base.html" %}
-{% block title %}Halduri sisselogimine · {{ application_name }}{% endblock %}
+{% block title %}Halduri sisselogimine — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   The verified administrator session's first step (docs/adr/0186): the
@@ -32,7 +32,7 @@
     </div>
   </form>
   <p class="acctnote">
-    Isikliku parooli seadistad operaatorilt saadud ühekordse lingiga. Kui parool või telefon on
-    kadunud, pöördu teise halduri või operaatori poole.
+    Isikliku parooli seadistad tehniliselt haldurilt saadud ühekordse lingiga. Kui parool või telefon on
+    kadunud, pöördu teise halduri või tehnilise halduri poole.
   </p>
 {% endblock %}

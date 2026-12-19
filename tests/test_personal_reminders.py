@@ -228,7 +228,7 @@ def test_a_future_reminder_is_not_in_the_inbox_but_listed_as_upcoming(client, sp
     upcoming = html[html.index("Tulevased meeldetuletused") :]
     assert "Tuleva meeldetuletuse teema" in upcoming
     assert _url("personal_remove", row) in upcoming
-    assert "Eemalda" in upcoming
+    assert "Kustuta" in upcoming
 
 
 def test_reading_moves_it_to_the_history_and_unreading_brings_it_back(client, specialist, today):

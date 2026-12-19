@@ -38,7 +38,7 @@ def _natives(world, count: int = 3) -> list[Matter]:
         matter = create_matter(
             title=f"Kontraktiteema {ref(n)}", actor=owner, owner=owner, reference_year=YEAR
         )
-        add_entry(matter=matter, body=f"Juristide töö {n}", author=owner)
+        add_entry(matter=matter, body=f"Eelnõude töölaua töö {n}", author=owner)
         made.append(matter)
     return made
 

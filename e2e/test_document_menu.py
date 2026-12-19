@@ -205,7 +205,7 @@ def test_muuda_nime_renames_and_the_filename_stays(page, base_url, tmp_path):
     row = _row(page, "menuu-eelnou.pdf")
     menu = _menu(row)
     # The tooltips the row has always had: the arrow downloads, `⋯` is `Muuda`.
-    expect(row.locator(".doctable__actions a[title='Tõmba alla']")).to_have_count(1)
+    expect(row.locator(".doctable__actions a[title='Laadi alla']")).to_have_count(1)
     expect(menu.locator("summary.opinionmenu__trigger")).to_have_attribute("title", "Muuda")
 
     menu.locator("summary.opinionmenu__trigger").click()

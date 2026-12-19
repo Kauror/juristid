@@ -128,7 +128,7 @@ def test_removing_a_row_lands_on_its_neighbour(page, base_url):
     remove = rows.nth(victim_index).locator("summary.uxtl__icon--remove")
     remove.scroll_into_view_if_needed()
     remove.click()
-    rows.nth(victim_index).get_by_role("button", name="Eemalda").focus()
+    rows.nth(victim_index).get_by_role("button", name="Kustuta").focus()
     count = rows.count()
     scroll_before = page.evaluate("window.scrollY")
     page.keyboard.press("Enter")
@@ -159,7 +159,7 @@ def test_ctrl_enter_never_confirms_a_removal(page, base_url):
         lambda r: posts.append(r.url) if r.method == "POST" and "/eemalda" in r.url else None,
     )
     count = rows.count()
-    loobu = rows.nth(0).locator(".uxtl__removeform").get_by_role("button", name="Loobu")
+    loobu = rows.nth(0).locator(".uxtl__removeform").get_by_role("button", name="Tühista")
     loobu.focus()
     page.keyboard.press("Control+Enter")
     page.wait_for_timeout(500)

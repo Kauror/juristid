@@ -265,7 +265,7 @@ def test_the_dialog_names_what_goes_and_the_two_answers(client, doomed, head):
         "Turvalogisse jääb kustutamise kirje (kes, millal, viitenumber ja kogused); "
         "varasemad logikirjed säilivad muutmata."
     ) in page
-    assert ">Loobu</a>" in page
+    assert ">Tühista</a>" in page
     assert ">Kustuta jäädavalt</button>" in page
     assert "1 arvamust" in page
     assert "neist 1 lõpliku failiga arvamust" in page
@@ -301,7 +301,7 @@ def test_cancelling_writes_nothing(client, doomed, head):
     detail = reverse("matters:matter_detail", kwargs={"pk": doomed.pk})
     events = ChangeEvent.objects.count()
 
-    assert f'href="{detail}">Loobu</a>' in page
+    assert f'href="{detail}">Tühista</a>' in page
     assert client.get(detail).status_code == 200
     assert Matter.objects.filter(pk=doomed.pk).exists()
     assert ChangeEvent.objects.count() == events

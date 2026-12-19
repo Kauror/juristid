@@ -6,7 +6,7 @@ Matter carrying one is never asked the question below.
 
 **Otherwise the nearest `Oluline tähtaeg` still ahead of us is.** A lawyer who
 records «Ootan ministeeriumi tagasisidet, 1.10.2026» has said what this file is
-waiting for; a page that went on reading «Järgmine samm on määramata» above it,
+waiting for; a page that went on reading «Järgmine tegevus on määramata» above it,
 and a desk listing the file under «Järgmise tegevuseta», contradicted what they
 had just written. The milestone is *surfaced*, never converted: no `NextAction`
 is created, nothing is completed through it, and it keeps its own record and
@@ -131,7 +131,7 @@ def upcoming_milestone_prefetch(user: Any, today: date | None = None) -> Prefetc
     """`upcoming_milestones`, attached to every Matter of a list in one query.
 
     For the register row, whose `Järgmiseks` cell must name the same milestone
-    the Matter page does when no step is open — and must not say «Järgmine samm
+    the Matter page does when no step is open — and must not say «Järgmine tegevus
     puudub» about a file `without_next_step` keeps out of `?tegevus=puudub`
     (RULE-01). Reader-scoped through `upcoming_milestones`, so a milestone
     restricted below its visible Matter is never attached, and therefore never

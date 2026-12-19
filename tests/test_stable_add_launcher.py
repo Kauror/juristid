@@ -215,7 +215,7 @@ def test_the_closing_chip_is_last_and_deletion_is_in_the_header(
     assert 'id="teema-toimingud"' not in body
     assert _family_chips(zone) == CANONICAL
     assert _chip_ids(zone)[-1] == "teema-lopeta"
-    assert _chips(zone)[-1] == "Lõpeta teema"
+    assert _chips(zone)[-1] == "Sulge teema"
     assert 'class="disclosure-chip disclosure-chip--last" for="teema-lopeta-valik"' in zone
 
     # Deletion left the launcher and did not come back to it.

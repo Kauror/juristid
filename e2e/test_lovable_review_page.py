@@ -123,7 +123,7 @@ def test_every_lovable_view_opens_from_its_tab(page, base_url, planted, width):
     page.goto(f"{base_url}/uuendused/lovable/?vaade=vaadeldud")
     page.wait_for_load_state("networkidle")
     expect(page.locator(".lovunlinked").first).to_contain_text(
-        "teemades, millel pole Juristides kinnitatud vastet"
+        "teemades, millel pole eelnõude töölaual kinnitatud vastet"
     )
     expect(page.locator("section.lovnight__topic", has_text="2099_901")).to_have_count(0)
     expect(page.locator("body")).not_to_contain_text("2099_901")

@@ -215,7 +215,7 @@ def test_a_waiting_round_is_the_next_step_on_the_page(client, specialist, normal
     zone = _zone(client, normal_matter)
 
     assert "Ootame tagasisidet" in zone
-    assert "Järgmine samm on määramata" not in zone
+    assert "Järgmine tegevus on määramata" not in zone
 
 
 def test_a_planned_action_is_the_next_step_on_the_page(client, specialist, normal_matter):
@@ -234,12 +234,12 @@ def test_a_planned_action_is_the_next_step_on_the_page(client, specialist, norma
     zone = _zone(client, normal_matter)
 
     assert "Kohtu ministeeriumiga" in zone
-    assert "Järgmine samm on määramata" not in zone
+    assert "Järgmine tegevus on määramata" not in zone
 
 
 def test_nothing_at_all_is_still_unset(client, specialist, normal_matter):
     client.force_login(specialist)
-    assert "Järgmine samm on määramata" in _zone(client, normal_matter)
+    assert "Järgmine tegevus on määramata" in _zone(client, normal_matter)
 
 
 def test_a_finished_round_is_not_scheduled_work(client, specialist, normal_matter):
@@ -247,7 +247,7 @@ def test_a_finished_round_is_not_scheduled_work(client, specialist, normal_matte
     ws.add_engagement_feedback(engagement=engagement, author=specialist, feedback_received="X")
     client.force_login(specialist)
 
-    assert "Järgmine samm on määramata" in _zone(client, normal_matter)
+    assert "Järgmine tegevus on määramata" in _zone(client, normal_matter)
 
 
 def test_without_next_step_counts_the_same_way(specialist):

@@ -46,7 +46,7 @@ watch's own routes and come back here (`tagasi=teema`).
     <ul class="regwatch__list">
       {% for item in agenda_proposals %}
         <li class="regwatch__row">
-          <span class="regwatch__date">{{ item.agenda.session_date|date:"d.m.Y" }}</span>
+          <span class="regwatch__date">{{ item.agenda.session_date|date:"j.n.Y" }}</span>
           <div class="regwatch__body">
             <a href="{{ item.agenda.url }}" target="_blank" rel="noopener noreferrer">{{ item.number }}. {{ item.title }}</a>
             <span class="regwatch__meta">Valitsuse istung{% if item.presenter %} · {{ item.presenter }}{% endif %}{% if item.kind %} · {{ item.kind }}{% endif %}</span>

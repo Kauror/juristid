@@ -337,7 +337,7 @@ def test_seotud_materjalid_is_one_heading_with_a_count_and_plain_rows(
     assert "Seotud teemad" not in section
     assert re.search(r'Seotud materjalid <span class="sectionlabel__count">1</span>', section)
     assert ">Teine eelnõu</a>" in section
-    assert 'aria-label="Eemalda seos: Teine eelnõu"' in section
+    assert 'aria-label="Kustuta seos: Teine eelnõu"' in section
     assert ">Ava<" not in section
 
 
@@ -411,7 +411,7 @@ def test_a_step_only_row_is_one_line_and_dates_carry_no_clock(client, specialist
 
     kaik = _kaik(_detail(client, normal_matter))
 
-    assert "Järgmine samm – Kaasa liikmeid / küsi tagasisidet" in kaik
+    assert "Järgmine tegevus – Kaasa liikmeid / küsi tagasisidet" in kaik
     assert kaik.count("Kaasa liikmeid / küsi tagasisidet") == 1
     times = re.findall(r'<time class="uxtl__time"[^>]*>([^<]*)</time>', kaik)
     assert times and all(":" not in value for value in times)
@@ -430,13 +430,13 @@ def test_the_next_step_under_a_save_is_plain_text(client, specialist, with_curre
 
     kaik = _kaik(_detail(client, with_current))
 
-    assert '<span class="uxtl__nextlabel">Järgmine samm</span>' in kaik
+    assert '<span class="uxtl__nextlabel">Järgmine tegevus</span>' in kaik
     start = kaik.index('<span class="uxtl__nextlabel">Järgmine samm</span>')
     next_line = kaik[start : start + 400]
     assert "Saada arvamus" in next_line
     assert "→" not in next_line
     # The ✓ line does not also say it set a step: the line under it does.
-    assert "määras järgmise sammu" not in kaik
+    assert "määras järgmise tegevuse" not in kaik
 
 
 # ---------------------------------------------------------------------------

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Ajaloo ülevaatus · {{ application_name }}{% endblock %}
+{% block title %}Ajaloo ülevaatus — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   The reconciliation queue: everything the audit could not settle.
@@ -127,7 +127,7 @@
             <p class="reviewcard__decided">
               {{ candidate.get_state_display }}
               {% if candidate.decided_by %}· {{ candidate.decided_by.display_name }}{% endif %}
-              {% if candidate.decided_at %}· {{ candidate.decided_at|date:"d.m.Y H:i" }}{% endif %}
+              {% if candidate.decided_at %}· {{ candidate.decided_at|date:"j.n.Y H:i" }}{% endif %}
               {% if candidate.decision_note %}· {{ candidate.decision_note|truncatechars:80 }}{% endif %}
             </p>
           {% endif %}

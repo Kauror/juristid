@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load disclosures %}
-{% block title %}Riigikogu · Monitooring · {{ application_name }}{% endblock %}
+{% block title %}Riigikogu · Monitooring — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
 Monitooring → Riigikogu (docs/adr/0226). Four sections in order: the invitations
@@ -31,7 +31,7 @@ Teema is named only where the reader may see it.
     </ul>
     {% if page.response_rows %}
       <h3 class="regtab__subhead">Kutsele vastamine vajab kontrollimist ({{ page.response_rows|length }})</h3>
-      <p class="regwatch__meta">Tähtaeg on möödas ja registris ei ole koja arvamust. See ei tähenda, et koda ei vastanud: vastus võib olla ühispöördumises, istungil või teise pealkirja all.</p>
+      <p class="regwatch__meta">Tähtaeg on möödas ja registris ei ole Koja arvamust. See ei tähenda, et koda ei vastanud: vastus võib olla ühispöördumises, istungil või teise pealkirja all.</p>
       <ul class="regwatch__list">
         {% for row in page.response_rows %}{% include "riigikogu/_invitation.html" with row=row can_act=may_decide %}{% endfor %}
       </ul>
@@ -48,7 +48,7 @@ Teema is named only where the reader may see it.
     </div>
     <ul class="regwatch__list">
       {% if everything %}{% for item in page.agenda_all %}{% include "riigikogu/_agenda_item.html" %}{% empty %}<li class="regwatch__empty">Kahe nädala jooksul pole komisjonide päevakorras punkte.</li>{% endfor %}
-      {% else %}{% for item in page.agenda_ours %}{% include "riigikogu/_agenda_item.html" %}{% empty %}<li class="regwatch__empty">Kahe nädala jooksul ei aruta komisjonid ühtki teie teema eelnõu.</li>{% endfor %}{% endif %}
+      {% else %}{% for item in page.agenda_ours %}{% include "riigikogu/_agenda_item.html" %}{% empty %}<li class="regwatch__empty">Kahe nädala jooksul ei aruta komisjonid ühtki sinu teema eelnõu.</li>{% endfor %}{% endif %}
     </ul>
     {% if page.signals and not everything %}
       <details class="regwatch__unrelated" {% disclosure "riigikogu.signals" %}>
@@ -63,7 +63,7 @@ Teema is named only where the reader may see it.
     <p class="regwatch__meta">Riigikogu liikmete, fraktsioonide ja juhtivkomisjoni tähtaeg muudatusettepanekuteks. Koda ise muudatusettepanekut esitada ei saa: see on viimane aeg ettepanek kellelegi edasi anda, kes saab.</p>
     <ul class="regwatch__list">
       {% for deadline in page.deadlines_ours %}{% include "riigikogu/_amendment_deadline.html" %}
-      {% empty %}<li class="regwatch__empty">Teie teemade eelnõudel ei ole lähiajal tähtaegu.</li>{% endfor %}
+      {% empty %}<li class="regwatch__empty">Sinu teemade eelnõudel ei ole lähiajal tähtaegu.</li>{% endfor %}
     </ul>
     {% if page.deadlines_other %}
       <details class="regwatch__unrelated" {% disclosure "riigikogu.other_bills" %}>
@@ -84,7 +84,7 @@ Teema is named only where the reader may see it.
   {% if page.mentions %}
     <details class="regwatch__unrelated rkpage__section" {% disclosure "riigikogu.mentions" %}>
       <summary>Koja mainimised täiskogus ({{ page.mentions|length }})</summary>
-      <p class="regwatch__meta">Täiskogu stenogrammist. Kui mainimine oli eelnõu arutelul, on eelnõu number juures; teie teemade eelnõude mainimised on teema vahekaardil «Registritest». Ainult lugemiseks; teemasid siit ei teki.</p>
+      <p class="regwatch__meta">Täiskogu stenogrammist. Kui mainimine oli eelnõu arutelul, on eelnõu number juures; sinu teemade eelnõude mainimised on teema vahekaardil «Registritest». Ainult lugemiseks; teemasid siit ei teki.</p>
       <ul class="regwatch__list">{% for mention in page.mentions %}{% include "riigikogu/_mention.html" %}{% endfor %}</ul>
     </details>
   {% endif %}

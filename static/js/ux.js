@@ -1113,7 +1113,7 @@
         files.length +
         "; korraga saab lisada kuni " +
         limits.files +
-        ". Eemalda " +
+        ". Kustuta " +
         (limits.already + files.length - limits.files) +
         " faili või lisa need hiljem eraldi. Midagi ei saadetud ja vormi sisu on alles.";
     } else if (limits.files && files.length > limits.files) {
@@ -1122,7 +1122,7 @@
         files.length +
         " faili, korraga saab saata kuni " +
         limits.files +
-        ". Eemalda " +
+        ". Kustuta " +
         (files.length - limits.files) +
         " faili või lisa need hiljem eraldi. Midagi ei saadetud ja vormi sisu on alles.";
     } else if (limits.totalBytes && total > limits.totalBytes) {
@@ -1131,7 +1131,7 @@
         uploadSize(total) +
         ", ühe saatmise kogumaht on kuni " +
         limitSize(limits.totalBytes) +
-        ". Eemalda mõni fail või lisa need hiljem eraldi. Midagi ei saadetud ja vormi sisu on alles.";
+        ". Kustuta mõni fail või lisa need hiljem eraldi. Midagi ei saadetud ja vormi sisu on alles.";
     }
     var server = field.uploadServerRefusal;
     if (server && sameFiles(server.files, files)) {
@@ -1233,8 +1233,8 @@
           var remove = document.createElement("button");
           remove.type = "button";
           remove.className = "quietbutton uploadrefusal__remove";
-          remove.textContent = "Eemalda";
-          remove.setAttribute("aria-label", "Eemalda liiga suur fail " + file.name);
+          remove.textContent = "Kustuta";
+          remove.setAttribute("aria-label", "Kustuta liiga suur fail " + file.name);
           remove.addEventListener("click", function () {
             removeUploadFile(field, file);
           });
@@ -1406,8 +1406,8 @@
         remove.type = "button";
         remove.className = "quietbutton uploadqueue__remove";
         remove.textContent = "×";
-        remove.title = "Eemalda fail";
-        remove.setAttribute("aria-label", "Eemalda fail " + file.name);
+        remove.title = "Kustuta fail";
+        remove.setAttribute("aria-label", "Kustuta fail " + file.name);
         remove.addEventListener("click", function () {
           var others = function (unused, other) {
             return other !== index;

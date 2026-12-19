@@ -1,5 +1,5 @@
 {% extends "haldus/base.html" %}
-{% block title %}{{ tag.name_et }} · Sildid · {{ application_name }}{% endblock %}
+{% block title %}{{ tag.name_et }} · Sildid — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   One tag: its guidance, spellings, usage and lifecycle. Merging and retiring
@@ -75,7 +75,7 @@
             <form method="post" action="{% url 'reference_data:tag_alias_remove' tag.pk alias.pk %}" class="acctinline">
               {% csrf_token %}
               <input type="hidden" name="revision" value="{{ revision }}">
-              <button type="submit" class="button button--quiet button--tiny">Eemalda<span class="visually-hidden"> nimekuju {{ alias.alias }}</span></button>
+              <button type="submit" class="button button--quiet button--tiny">Kustuta<span class="visually-hidden"> nimekuju {{ alias.alias }}</span></button>
             </form>
           {% endif %}
         </li>

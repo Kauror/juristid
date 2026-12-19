@@ -235,7 +235,7 @@ def _full_info_lines(
     today = timezone.localtime(now).date()
     total = sum(len(ids) for ids in years.values()) + len(unknown)
     return [
-        "Juristid · Teemad — kõik andmed",
+        "Eelnõude töölaud · Teemad — kõik andmed",
         f"Koostatud {format_estonian_date(today)} {timezone.localtime(now):%H:%M}, "
         f"koostaja {getattr(user, 'display_name', '')}.",
         f"Teemasid kokku: {total}. Ulatus: kõik teemad, mida sul on õigus näha — avatud, "

@@ -124,7 +124,7 @@ def test_an_already_sent_proposal_lands_on_its_check(page, base_url):
 
     current = page.locator("#praegune-tegevus, .curact").first
     expect(current).to_contain_text(FOLLOW_UP)
-    expect(page.locator("body")).not_to_contain_text("Järgmine samm on määramata")
+    expect(page.locator("body")).not_to_contain_text("Järgmine tegevus on määramata")
     expect(page.locator(".metaline")).to_contain_text("Koja ettepanek või pöördumine")
 
 
@@ -137,7 +137,7 @@ def test_the_action_bar_ends_the_form(page, base_url, width):
     form = page.locator("form.createform")
     actions = form.locator(".createform__actions")
     related = page.locator("#seo-olemasoleva-teemaga")
-    cancel = actions.get_by_role("link", name="Loobu")
+    cancel = actions.get_by_role("link", name="Tühista")
     save = actions.get_by_role("button", name="Salvesta", exact=True)
     expect(related).to_be_visible()
     actions_box, related_box = actions.bounding_box(), related.bounding_box()

@@ -285,9 +285,9 @@ def test_the_theme_switch_left_the_menu_for_haldus_seaded(page, base_url):
     ).click()
     page.wait_for_url(f"{base_url}/haldus/seaded/")
     seaded = page.locator('section[aria-labelledby="kujundus"]')
-    seaded.get_by_role("button", name="Lülita heledale teemale", exact=True).click()
+    seaded.get_by_role("button", name="Lülita heledale kujundusele", exact=True).click()
     assert page.evaluate("() => document.documentElement.dataset.theme") == "light"
-    seaded.get_by_role("button", name="Lülita tumedale teemale", exact=True).click()
+    seaded.get_by_role("button", name="Lülita tumedale kujundusele", exact=True).click()
     assert page.evaluate("() => document.documentElement.dataset.theme") == "dark"
     assert page.url == f"{base_url}/haldus/seaded/"
 

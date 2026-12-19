@@ -226,7 +226,7 @@ def test_the_confirmation_states_the_mode_and_what_happens(signed):
     _compare()
     body = signed.get(reverse("haldus:data_sync_now")).content.decode()
     assert "Ainult võrdlus" in body
-    assert "Juristide teemasid ei muudeta" in body
+    assert "Eelnõude töölaua teemasid ei muudeta" in body
     assert f'name="mode_seen" value="{SyncMode.COMPARE}"' in body
 
 

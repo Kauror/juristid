@@ -1,5 +1,5 @@
 {% extends "haldus/base.html" %}
-{% block title %}Ajaloolised kirjad · Haldus · {{ application_name }}{% endblock %}
+{% block title %}Ajaloolised kirjad · Haldus — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
 Haldus → Ajaloolised kirjad (docs/adr/0216). Koda's outgoing letters from
@@ -37,7 +37,7 @@ see is never named on a row (the view passes it through visible_matter).
         <li class="classify__row">
           <div class="classify__topic">
             <strong>{{ l.kirja_id }}</strong> · {{ l.title }}
-            <span class="classify__meta">{{ l.shown_date|date:"d.m.Y"|default:"kuupäev puudub" }} · {{ l.recipient|default:"saaja teadmata" }} · kindlus {{ p.tier }}</span>
+            <span class="classify__meta">{{ l.shown_date|date:"j.n.Y"|default:"kuupäev puudub" }} · {{ l.recipient|default:"saaja teadmata" }} · kindlus {{ p.tier }}</span>
             <span class="classify__meta">
               {% for f in row.files %}<a href="{% url 'legacy_import:opinion_archive_file' pk=f.binary_id %}">{{ f.filename }}</a>{% if not forloop.last %} · {% endif %}{% empty %}fail puudub{% endfor %}
             </span>
@@ -77,8 +77,8 @@ see is never named on a row (the view passes it through visible_matter).
   </ul>
   {% if previous_url or next_url %}
     <p class="classify__meta">
-      {% if previous_url %}<a href="{{ previous_url }}">← Eelmised</a>{% endif %}
-      {% if next_url %}<a href="{{ next_url }}">Järgmised →</a>{% endif %}
+      {% if previous_url %}<a href="{{ previous_url }}">← Eelmine leht</a>{% endif %}
+      {% if next_url %}<a href="{{ next_url }}">Järgmine leht →</a>{% endif %}
     </p>
   {% endif %}
 {% else %}

@@ -98,7 +98,7 @@ REMOVED_GATE_COPY = (
 
 
 def test_the_gate_page_is_a_heading_and_the_password_form(client, gate_url):
-    """`Õigusloome töölaud`, then the form: no explanatory copy around it.
+    """`Eelnõude töölaud`, then the form: no explanatory copy around it.
 
     Checked on the first visit and on the re-rendered refusal, because both
     come from the same template and a wrong password must not bring the old
@@ -110,7 +110,7 @@ def test_the_gate_page_is_a_heading_and_the_password_form(client, gate_url):
 
     for response in (first, refused):
         body = response.content.decode()
-        assert "<h1>Õigusloome töölaud</h1>" in body
+        assert "<h1>Eelnõude töölaud</h1>" in body
         for removed in REMOVED_GATE_COPY:
             assert removed not in body
         assert '<span class="field__label">Parool</span>' in body

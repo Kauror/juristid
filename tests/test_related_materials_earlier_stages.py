@@ -245,7 +245,7 @@ def test_a_manual_relation_and_a_predecessor_are_two_rows(signed_in, specialist)
     body = _page(signed_in, _fresh(new))
 
     assert ">Jäätmeseaduse muutmine</a>" in _confirmed(body)
-    assert 'aria-label="Eemalda seos: Jäätmeseaduse muutmine"' in _confirmed(body)
+    assert 'aria-label="Kustuta seos: Jäätmeseaduse muutmine"' in _confirmed(body)
     assert _stage_refs(body) == ["2025_140"]
     assert "seotud ka käsitsi" not in _stages(body)
     assert _count(body) == 2
@@ -271,7 +271,7 @@ def test_a_predecessor_also_related_by_hand_is_one_row_with_both_bases(signed_in
     assert stages.count("<form") == 1
     assert reverse("related_materials:unlink", kwargs={"pk": new.pk}) in stages
     assert f'name="teema" value="{old.pk}"' in stages
-    assert 'aria-label="Eemalda käsitsi lisatud seos: Teema 2025_140"' in stages
+    assert 'aria-label="Kustuta käsitsi lisatud seos: Teema 2025_140"' in stages
     # Nothing on the section posts anywhere that could touch the continuation.
     for route in re.findall(r'action="([^"]+)"', _section(body)):
         assert "/seotud/" in route

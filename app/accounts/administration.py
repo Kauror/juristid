@@ -387,7 +387,7 @@ class ContinuityStatus:
             return f"Kasutatavaid täishaldureid: {self.count} (nõutud vähemalt {self.required})."
         if self.count == 0:
             return (
-                "Ühtegi kasutatavat täishaldurit ei ole. Esimese määrab operaator käsuga "
+                "Ühtegi kasutatavat täishaldurit ei ole. Esimese määrab tehniline haldur käsuga "
                 "bootstrap_account_admin."
             )
         return (

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}AI · {{ matter.title|truncatechars:60 }} · {{ application_name }}{% endblock %}
+{% block title %}AI · {{ matter.title|truncatechars:60 }} — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
 The Teema's «AI» tab (owner, 16.12.2026; docs/adr/0255): what each switched-on AI

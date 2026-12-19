@@ -168,7 +168,7 @@ def test_the_page_puts_the_history_group_last_and_closed(night, client):
     body = _signed(client, night).get(reverse("haldus:data_sync_differences")).content.decode()
     assert GROUP in body
     at = body.index(GROUP)
-    for heading in ("Järgmise sammu parandused", "Arvamuse küsimine ja saatmine", "2026_501"):
+    for heading in ("Järgmise tegevuse parandused", "Arvamuse küsimine ja saatmine", "2026_501"):
         assert body.index(heading) < at
     opening = body.rindex("<details", 0, at)
     tag = body[opening : body.index(">", opening)]

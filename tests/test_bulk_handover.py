@@ -103,7 +103,7 @@ def test_a_refused_teema_is_named_and_the_others_still_move(
 ) -> None:
     taker = factories.UserFactory()
     synced = factories.MatterFactory(title="Lovable'i teema")
-    ordinary = factories.MatterFactory(title="Juristide teema")
+    ordinary = factories.MatterFactory(title="Eelnõude töölaua teema")
     real_assign = handover_views.assign_matter
 
     def assign(*, matter, owner, actor):

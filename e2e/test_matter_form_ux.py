@@ -410,7 +410,7 @@ def test_a_blank_deadline_leaves_the_file_with_no_step(page, base_url):
     page.get_by_role("button", name="Salvesta", exact=True).click()
     page.wait_for_load_state("networkidle")
 
-    expect(page.locator("#praegune-tegevus")).to_contain_text("Järgmine samm on määramata")
+    expect(page.locator("#praegune-tegevus")).to_contain_text("Järgmine tegevus on määramata")
 
 
 def test_the_step_takes_the_owner_chosen_on_the_same_form(page, base_url):

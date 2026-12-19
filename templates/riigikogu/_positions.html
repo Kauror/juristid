@@ -6,7 +6,7 @@ väljendanud», never disagreement. An auxiliary read view: a lawyer records a
 position that matters through `+ Kaasamine · Lisa tagasiside`.
 {% endcomment %}
 <div class="rkanalysis">
-  <p class="rkanalysis__label">{% if analysis.mocked %}Näidis: mudeli vastus on simuleeritud.{% else %}Mudeli koostatud ülevaade{% endif %} · {{ analysis.created_at|date:"d.m.Y" }}{% if analysis.rejected %} · {{ analysis.rejected|length }} väidet jäeti välja, sest nende tsitaati ei leitud allikast{% endif %}</p>
+  <p class="rkanalysis__label">{% if analysis.mocked %}Näidis: mudeli vastus on simuleeritud.{% else %}Mudeli koostatud ülevaade{% endif %} · {{ analysis.created_at|date:"j.n.Y" }}{% if analysis.rejected %} · {{ analysis.rejected|length }} väidet jäeti välja, sest nende tsitaati ei leitud allikast{% endif %}</p>
   <table class="rkanalysis__table">
     <caption class="visually-hidden">Organisatsioonide seisukohad küsimuste kaupa</caption>
     <thead><tr><th scope="col">Küsimus</th><th scope="col">Organisatsioon</th><th scope="col">Seisukoht</th><th scope="col">Koja omaga</th></tr></thead>

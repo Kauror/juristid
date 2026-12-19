@@ -98,7 +98,7 @@ def test_the_list_has_no_vaata_sisu_and_the_title_opens_the_file(signed_in, norm
 def test_the_upload_button_says_lae_ules(signed_in, normal_matter, pdf):
     html = _list(signed_in, normal_matter)
 
-    assert "↑ Lae üles" in html
+    assert "↑ Laadi üles" in html
     assert "Lae dokument" not in html
 
 
@@ -106,7 +106,7 @@ def test_the_empty_list_offers_lae_ules_once_on_its_card(signed_in, normal_matte
     """A-19: with no documents there is nothing to filter; the card carries the upload."""
     html = _list(signed_in, normal_matter)
 
-    assert html.count("↑ Lae üles") == 1
+    assert html.count("↑ Laadi üles") == 1
     assert 'class="docempty__actions"' in html
     assert 'class="doctoolbar"' not in html
     assert 'name="otsi"' not in html
@@ -131,11 +131,11 @@ def test_ava_download_and_the_menu_sit_together_in_the_rows_last_cell(
     cell = _between(row, 'class="doctable__actionscell"', "</td>")
 
     assert ">Ava</a>" in cell
-    assert 'aria-label="Tõmba alla Kiri"' in cell and 'title="Tõmba alla"' in cell
+    assert 'aria-label="Laadi alla Kiri"' in cell and 'title="Laadi alla"' in cell
     assert 'aria-label="Muuda Kiri"' in cell
     # Each once: nothing duplicated elsewhere in the row.
     assert row.count(">Ava</a>") == 1
-    assert row.count('title="Tõmba alla"') == 1
+    assert row.count('title="Laadi alla"') == 1
     # The uploader keeps its own column.
     assert 'class="doctable__by"' in row
 
@@ -145,9 +145,9 @@ def test_a_reader_gets_the_file_actions_and_no_management_menu(client, reader, n
     row = _row(_list(client, normal_matter), pdf.document_id)
     cell = _between(row, 'class="doctable__actionscell"', "</td>")
 
-    assert ">Ava</a>" in cell and 'title="Tõmba alla"' in cell
+    assert ">Ava</a>" in cell and 'title="Laadi alla"' in cell
     assert "Muuda Kiri" not in cell
-    assert "Lae üles" not in _list(client, normal_matter)
+    assert "Laadi üles" not in _list(client, normal_matter)
 
 
 # ---------------------------------------------------------------------------

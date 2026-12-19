@@ -706,7 +706,7 @@ def test_g_jargmine_samm_is_unchanged():
         payload={"planned": True},
     )
 
-    assert _verbs_for(None, [current]) == ("Järgmine samm – Loe eelnõu",)
+    assert _verbs_for(None, [current]) == ("Järgmine tegevus – Loe eelnõu",)
     assert _verbs_for(None, [planned]) == ("Koosta vastus",)
 
 

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ page.title|truncatechars:60 }} · Ajalooline materjal · {{ application_name }}{% endblock %}
+{% block title %}{{ page.title|truncatechars:60 }} · Ajalooline materjal — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   A OneNote page as the case file it was, read as a document (UI-12).
@@ -48,12 +48,12 @@
       {% if reading and not reading.is_original %}
         {{ reading.display_location }}
         {% if reading.source_modified_at %}
-          · muudetud {{ reading.source_modified_at|date:"d.m.Y" }}
+          · muudetud {{ reading.source_modified_at|date:"j.n.Y" }}
         {% endif %}
       {% else %}
         {{ page.display_location }}
         {% if page.source_modified_at %}
-          · muudetud {{ page.source_modified_at|date:"d.m.Y" }}
+          · muudetud {{ page.source_modified_at|date:"j.n.Y" }}
         {% endif %}
       {% endif %}
       {% if file_summary %}· {{ file_summary }}{% endif %}
@@ -107,11 +107,11 @@
     <div class="sourceversion" role="note" aria-labelledby="versioon-heading">
       <p class="sourceversion__line" id="versioon-heading">
         {% if reading.latest %}<strong>Viimane hõive</strong>{% else %}<strong>Varasem versioon</strong>{% endif %}
-        · versioon {{ reading.number }}/{{ readings|length }}{% if reading.is_original %} · esimene hõive{% endif %}{% if reading.imported_at %} · salvestatud <time datetime="{{ reading.imported_at|date:'Y-m-d' }}">{{ reading.imported_at|date:"d.m.Y" }}</time>{% endif %}
+        · versioon {{ reading.number }}/{{ readings|length }}{% if reading.is_original %} · esimene hõive{% endif %}{% if reading.imported_at %} · salvestatud <time datetime="{{ reading.imported_at|date:'Y-m-d' }}">{{ reading.imported_at|date:"j.n.Y" }}</time>{% endif %}
       </p>
       {% if not reading.latest %}
         <p class="sourceversion__line">
-          Lehest on hilisem hõive{% if latest_reading.imported_at %} ({{ latest_reading.imported_at|date:"d.m.Y" }}){% endif %}.
+          Lehest on hilisem hõive{% if latest_reading.imported_at %} ({{ latest_reading.imported_at|date:"j.n.Y" }}){% endif %}.
           <a href="{% url 'legacy_import:source_page' pk=link.pk %}">Ava viimane hõive</a>
         </p>
       {% endif %}
@@ -134,7 +134,7 @@
             {% if not reading.latest or not item.latest %}
               <li>
                 {% if item.number == reading.number %}<strong aria-current="page">Versioon {{ item.number }}</strong>{% elif item.latest %}<a href="{% url 'legacy_import:source_page' pk=link.pk %}">Versioon {{ item.number }}</a>{% else %}<a href="{% url 'legacy_import:source_page' pk=link.pk %}?hoive={{ item.token }}">Versioon {{ item.number }}</a>{% endif %}
-                {% if item.latest %}· viimane hõive{% elif item.is_original %}· esimene hõive{% endif %}{% if item.imported_at %} · salvestatud {{ item.imported_at|date:"d.m.Y" }}{% endif %}{% if item.source_modified_at %} · OneNote'is muudetud {{ item.source_modified_at|date:"d.m.Y" }}{% endif %}
+                {% if item.latest %}· viimane hõive{% elif item.is_original %}· esimene hõive{% endif %}{% if item.imported_at %} · salvestatud {{ item.imported_at|date:"j.n.Y" }}{% endif %}{% if item.source_modified_at %} · OneNote'is muudetud {{ item.source_modified_at|date:"j.n.Y" }}{% endif %}
               </li>
             {% endif %}
           {% endfor %}
@@ -301,7 +301,7 @@
                   <span class="casefile__name">{{ file.filename }}</span>
                 {% endif %}
                 <span class="casefile__meta">
-                  {% if file.state == "empty" %}Tühi fail{% elif file.later %}{{ file.version.size_bytes|filesizeformat }}{% else %}{{ file.size_bytes|filesizeformat }}{% endif %}{% if file.added_known %} · <time datetime="{{ file.added_at|date:'Y-m-d' }}" title="Lisatud OneNote'i">{{ file.added_at|date:"d.m.Y" }}</time>{% endif %}{% if file.later %} · versioon {{ file.later.number }}{% if file.later.modified_at %}, OneNote'is muudetud <time datetime="{{ file.later.modified_at|date:'Y-m-d' }}">{{ file.later.modified_at|date:"d.m.Y" }}</time>{% endif %}{% endif %}{% if file.change == "added" %} · <span class="statechip statechip--new">Uus selles versioonis</span>{% elif file.change == "versioned" %} · <span class="statechip statechip--new">Uus versioon selles hõives</span>{% endif %}
+                  {% if file.state == "empty" %}Tühi fail{% elif file.later %}{{ file.version.size_bytes|filesizeformat }}{% else %}{{ file.size_bytes|filesizeformat }}{% endif %}{% if file.added_known %} · <time datetime="{{ file.added_at|date:'Y-m-d' }}" title="Lisatud OneNote'i">{{ file.added_at|date:"j.n.Y" }}</time>{% endif %}{% if file.later %} · versioon {{ file.later.number }}{% if file.later.modified_at %}, OneNote'is muudetud <time datetime="{{ file.later.modified_at|date:'Y-m-d' }}">{{ file.later.modified_at|date:"j.n.Y" }}</time>{% endif %}{% endif %}{% if file.change == "added" %} · <span class="statechip statechip--new">Uus selles versioonis</span>{% elif file.change == "versioned" %} · <span class="statechip statechip--new">Uus versioon selles hõives</span>{% endif %}
                   {% if file.state == "imported" %}
                     {% if file.opens_inline %}
                       · <a href="{% url 'documents:download' pk=file.version.pk %}">Laadi alla</a>
@@ -474,9 +474,9 @@
         <div><dt>Lehe ID</dt><dd class="mono">{{ page.source_page_id }}</dd></div>
         <div><dt>Arhiivi võti</dt><dd class="mono">{{ page.page_key }}</dd></div>
         <div><dt>Lähte-XML SHA-256</dt><dd class="mono">{{ page.source_xml_sha256 }}</dd></div>
-        <div><dt>Hõive</dt><dd class="mono">{{ page.capture_id }}{% if page.first_imported_at %} · imporditud {{ page.first_imported_at|date:"d.m.Y" }}{% endif %}</dd></div>
+        <div><dt>Hõive</dt><dd class="mono">{{ page.capture_id }}{% if page.first_imported_at %} · imporditud {{ page.first_imported_at|date:"j.n.Y" }}{% endif %}</dd></div>
         {% if reading and not reading.is_original %}
-          <div><dt>Näidatud versiooni hõive</dt><dd class="mono">{{ reading.capture_id }}{% if reading.imported_at %} · imporditud {{ reading.imported_at|date:"d.m.Y" }}{% endif %}</dd></div>
+          <div><dt>Näidatud versiooni hõive</dt><dd class="mono">{{ reading.capture_id }}{% if reading.imported_at %} · imporditud {{ reading.imported_at|date:"j.n.Y" }}{% endif %}</dd></div>
           <div><dt>Näidatud versiooni XML SHA-256</dt><dd class="mono">{{ reading.source_xml_sha256 }}</dd></div>
         {% endif %}
         {% if page.block_count %}

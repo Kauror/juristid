@@ -540,7 +540,7 @@ record, not professional chronology (master specification 16.5).
             The verb phrase, and no default badge. «Märkus» was written out
             beside every note on a page where a note is what a row *is* unless it
             says otherwise; the target hides it and states the exception instead
-            — «lisas dokumendi», «määras järgmise sammu».
+            — «lisas dokumendi», «määras järgmise tegevuse».
           {% endcomment %}
           {% if item.besides_the_note %}
             <span class="uxtl__did">{{ item.besides_the_note }}</span>
@@ -676,7 +676,7 @@ record, not professional chronology (master specification 16.5).
       {% endcomment %}
       {% if item.next_step and not item.step_only %}
         <span class="uxtl__next">
-          <span class="uxtl__nextlabel">Järgmine samm</span>
+          <span class="uxtl__nextlabel">Järgmine tegevus</span>
           <span class="uxtl__nextdash" aria-hidden="true">–</span>
           <span class="uxtl__nexttext">{{ item.next_step.text }}</span>
           {% if item.next_step.date_line %}

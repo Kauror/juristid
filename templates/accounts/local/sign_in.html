@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Sisselogimine · {{ application_name }}{% endblock %}
+{% block title %}Sisselogimine — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   Personal sign-in (docs/adr/0145). The address and the password on one page,
@@ -16,7 +16,7 @@
 
 {% block content %}
 <div class="page page--narrow">
-  <h1>Õigusloome töölaud</h1>
+  <h1>Eelnõude töölaud</h1>
 
   {% if notice %}
     <p class="message message--warning" role="status">{{ notice }}</p>

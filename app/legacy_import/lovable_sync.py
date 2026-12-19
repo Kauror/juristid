@@ -433,7 +433,8 @@ FIELD_POLICY: dict[str, FieldPolicy] = {
         _policy(
             "title",
             AUTHORITATIVE,
-            "Pealkiri järgib Lovable'it: allika muutus kirjutatakse üle ja Juristides tehtud "
+            "Pealkiri järgib Lovable'it: allika muutus kirjutatakse üle ja eelnõude töölaual "
+            "tehtud "
             "muudatus taastatakse Lovable'i väärtuseks. Tühja pealkirja ei kirjutata.",
             "set_matter_title(provenance=…)",
         ),
@@ -485,7 +486,7 @@ FIELD_POLICY: dict[str, FieldPolicy] = {
             "«Jõustus või töö lõppes», «rohkem ei tegele» põhjusega «Koda ei tegele edasi», "
             "menetlusetappide seos järglasega sulgeb teema jätkuna järglase all. Kui Lovable "
             "teema uuesti avab, avatakse see vastava hetkeseisuga. Kaardistamata silt ja "
-            "Juristides puuduv järglane jäävad ootele.",
+            "eelnõude töölaual puuduv järglane jäävad ootele.",
             "close_matter_from_source / change_stage / reopen_matter_into_stage",
         ),
         _policy(
@@ -551,14 +552,15 @@ FIELD_POLICY: dict[str, FieldPolicy] = {
         _policy(
             "operational_scope",
             NOT_REPRESENTABLE,
-            "Juristides pole operatiivse ulatuse mõistet; ulatusest väljumine ei sulge ega "
+            "Eelnõude töölaual pole operatiivse ulatuse mõistet; ulatusest väljumine ei sulge ega "
             "kustuta teemat ja jääb teatena ootele.",
         ),
         _policy(
             CONTINUATION,
             AUTHORITATIVE,
             "Lovable'i menetlusetappide seos järglasega sulgeb eelkäija jätkuna järglase all "
-            "(sama toiming kui hetkeseis). Järglane, keda Juristides veel pole, jääb ootele, kuni "
+            "(sama toiming kui hetkeseis). Järglane, keda eelnõude töölaual veel pole, jääb "
+            "ootele, kuni "
             "see on olemas.",
             "close_matter_from_source(successor=…)",
         ),
@@ -574,7 +576,8 @@ FIELD_POLICY: dict[str, FieldPolicy] = {
         _policy(
             "source_missing",
             NOT_REPRESENTABLE,
-            "Lovable'ist kadunud või kustutatud teemat ei kustutata ega suleta Juristides; see "
+            "Lovable'ist kadunud või kustutatud teemat ei kustutata ega suleta eelnõude "
+            "töölaual; see "
             "jääb teatena alles, kuni inimene otsustab.",
         ),
         _policy(
@@ -7740,7 +7743,7 @@ def summary_lines(run: LovableSyncRun) -> list[str]:
     ]
     if c.get("held_local_work") or c.get("new_closure_holds"):
         lines.append(
-            "Lovable'is suletud, Juristides pooleli töö tõttu ootel: "
+            "Lovable'is suletud, eelnõude töölaual pooleli töö tõttu ootel: "
             f"{c.get('held_local_work', 0)} teemat (täna lisandus "
             f"{c.get('new_closure_holds', 0)}/{c.get('closure_hold_limit', MAX_NEW_CLOSURE_HOLDS)})"
         )

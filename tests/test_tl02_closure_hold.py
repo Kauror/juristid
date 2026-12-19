@@ -341,7 +341,7 @@ def test_the_lawyer_may_close_a_held_teema_and_the_night_sets_lovables_reason(wo
     _overview(world)
     _close_in_lovable(world)
     world.run()
-    with refused("Teemat ei saa Juristides lõpetada."):
+    with refused("Teemat ei saa eelnõude töölaual lõpetada."):
         close_matter(
             matter=world.matter(ref(2)),
             disposition=Disposition.MONITORING_STOPPED,
@@ -674,7 +674,7 @@ def test_haldus_lists_the_hold_with_its_age_and_an_administrator_releases_it(
     page = client.get(reverse("haldus:lovable")).content.decode()
     assert "data-closure-holds" in page
     assert ref(1) in page and "1 planeeritud kodulehe ülevaade" in page
-    assert "Lovable'is suletud, Juristides pooleli töö tõttu ootel" in page
+    assert "Lovable'is suletud, eelnõude töölaual pooleli töö tõttu ootel" in page
     url = f"{reverse('haldus:data_sync_release_hold')}?viide={ref(1)}"
     confirm = client.get(url).content.decode()
     assert "Sinu nimel tühistatakse: praegune tegevus ja 1 planeeritud" in confirm
@@ -768,7 +768,7 @@ def test_compare_shows_an_informational_banner_without_a_release(world, rf):
         "matters/partials/matter_banner.html", {"matter": matter, **context}, request=request
     )
     assert "data-closure-hold-proposed" in body
-    assert "Kui sünkroonimine hakkab Juristidesse kirjutama" in body
+    assert "Kui sünkroonimine hakkab eelnõude töölauale kirjutama" in body
     assert "data-closure-hold-release" not in body
     assert "järgmine öine sünkroonimine suleb" not in body
 
@@ -908,7 +908,7 @@ def test_reopen_is_not_freed_after_a_release(world, client):
     release_closure_hold(
         matter=matter, actor=world.person(AVA), confirmed=release_preview(matter).digest
     )
-    with refused("Teemat ei saa Juristides uuesti avada."):
+    with refused("Teemat ei saa eelnõude töölaual uuesti avada."):
         reopen_matter_into_stage(
             matter=world.matter(ref(1)),
             stage=world.matter(ref(2)).stage,
@@ -1234,7 +1234,7 @@ def test_d1_a_standalone_cancel_of_lovables_step_stays_refused(world):
     world.run()
     for number in (1, 2):
         step = NextAction.objects.get(matter=world.matter(ref(number)), status=ActionStatus.OPEN)
-        with refused("Praegust tegevust ei saa Juristides muuta."):
+        with refused("Praegust tegevust ei saa eelnõude töölaual muuta."):
             cancel_next_action(action=step, actor=world.person(AVA), reason="Ise")
         step.refresh_from_db()
         assert step.status == ActionStatus.OPEN
@@ -1315,7 +1315,7 @@ def test_d1_review_a_failed_closure_leaves_no_exemption_behind(world, monkeypatc
         )
     assert workflow_services._LOVABLE_CLOSURE_IN_PROGRESS.get() == frozenset()
     step = NextAction.objects.get(matter=world.matter(ref(1)), status=ActionStatus.OPEN)
-    with refused("Praegust tegevust ei saa Juristides muuta."):
+    with refused("Praegust tegevust ei saa eelnõude töölaual muuta."):
         cancel_next_action(action=step, actor=world.person(AVA), reason="Ise")
 
 

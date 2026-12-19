@@ -1,5 +1,5 @@
 {% extends "haldus/base.html" %}
-{% block title %}Impordi OneNote'i materjalid · OneNote · Haldus · {{ application_name }}{% endblock %}
+{% block title %}Impordi OneNote'i materjalid · OneNote · Haldus — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   «Impordi OneNote'i materjalid»: only a capture whose newest check passed,
@@ -23,7 +23,7 @@
       {% endif %}
     </dl>
     <ul class="dsync__warnings">
-      <li>Imporditakse ainult see plaan, mida kontroll nägi. Kui kogum või Juristide seis on vahepeal muutunud, keeldub server ja midagi ei kirjutata.</li>
+      <li>Imporditakse ainult see plaan, mida kontroll nägi. Kui kogum või eelnõude töölaua seis on vahepeal muutunud, keeldub server ja midagi ei kirjutata.</li>
       <li>Jagatud lehe faile ei seota automaatselt igale teemale; need jäävad seose otsust ootama.</li>
       <li>Olemasolevaid faile ei kirjutata üle; juba imporditud failid jäetakse vahele.</li>
     </ul>
@@ -41,7 +41,7 @@
         </div>
         <div class="form__actions">
           <button type="submit" class="button button--primary">Kinnitan: impordi see kogum</button>
-          <a class="button button--quiet" href="{% url 'haldus:onenote' %}">Loobu</a>
+          <a class="button button--quiet" href="{% url 'haldus:onenote' %}">Tühista</a>
         </div>
       </form>
     {% else %}

@@ -1692,6 +1692,6 @@ def test_what_a_reader_sees_and_what_a_screen_reader_hears_name_the_same_thing(
 
     body = _page(signed_in, matter)
 
-    # `Tõmba alla` — the download's tooltip and name (owner's round, 2026-10-07).
-    assert 'title="Tõmba alla" aria-label="Tõmba alla Ministeeriumi saatekiri"' in body
+    # `Laadi alla` — the download's tooltip and name (owner's round, 2026-10-07).
+    assert 'title="Laadi alla" aria-label="Laadi alla Ministeeriumi saatekiri"' in body
     assert "Ministeeriumi saatekiri" in _visible(body)

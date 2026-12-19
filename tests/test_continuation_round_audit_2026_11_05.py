@@ -351,7 +351,7 @@ def test_a_closed_middle_stage_offers_no_remove_control_on_any_surface(signed_in
 
     `section_context` hides every write control on a closed Matter (R2-02 §9);
     the Matter page and the rail redrawn by an inline save must not offer the
-    stage row's «Eemalda käsitsi lisatud seos» either, or the surfaces disagree.
+    stage row's «Kustuta käsitsi lisatud seos» either, or the surfaces disagree.
     """
     first = _teema("2025_101", specialist)
     middle = _teema("2025_102", specialist)
@@ -367,16 +367,16 @@ def test_a_closed_middle_stage_offers_no_remove_control_on_any_surface(signed_in
     fragment = signed_in.get(
         reverse("related_materials:section", kwargs={"pk": middle.pk}), **HX
     ).content.decode()
-    assert "Eemalda käsitsi lisatud seos" not in fragment
+    assert "Kustuta käsitsi lisatud seos" not in fragment
     assert "seotud ka käsitsi" in fragment
 
     page = signed_in.get(reverse("matters:matter_detail", kwargs={"pk": middle.pk}))
     assert page.status_code == 200
     section = _section(page.content.decode())
     assert "seotud ka käsitsi" in section
-    assert "Eemalda käsitsi lisatud seos" not in section
+    assert "Kustuta käsitsi lisatud seos" not in section
     # The same rule for an ordinary manual row and the «+ Lisa» disclosure.
-    assert "Eemalda seos" not in section
+    assert "Kustuta seos" not in section
     assert 'id="lisa-seotud-teema"' not in section
 
     # The rail redrawn by an inline save on the closed Teema says the same.
@@ -394,8 +394,8 @@ def test_a_closed_middle_stage_offers_no_remove_control_on_any_surface(signed_in
     assert response.status_code == 200
     rail = _section(response.content.decode())
     assert "seotud ka käsitsi" in rail
-    assert "Eemalda käsitsi lisatud seos" not in rail
-    assert "Eemalda seos" not in rail
+    assert "Kustuta käsitsi lisatud seos" not in rail
+    assert "Kustuta seos" not in rail
 
 
 def test_the_rail_refusal_re_render_keeps_the_section(signed_in, specialist):

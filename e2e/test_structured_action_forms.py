@@ -60,7 +60,7 @@ def _dismiss_until(page, title: str) -> None:
     for _ in range(5):
         if _suggestion(page).inner_text().strip() == title:
             return
-        _zone(page).get_by_role("button", name="Eemalda soovitus").click()
+        _zone(page).get_by_role("button", name="Kustuta soovitus").click()
         wait_for_htmx(page)
     expect(_suggestion(page)).to_have_text(title)
 
@@ -130,7 +130,7 @@ def test_flow_1_kaasa_liikmeid_opens_alusta_kaasamist_and_the_round_waits(page, 
     assert _launched_step(form)
 
     # Cancelling: `Loobu` closes it and forgets the step; nothing was written.
-    note.get_by_role("link", name="Loobu").click()
+    note.get_by_role("link", name="Tühista").click()
     expect(form).to_be_hidden()
     assert _launched_step(form) == ""
     _reload(page)
@@ -263,7 +263,7 @@ def test_flow_3_saada_koja_arvamus_opens_the_opinion_form(page, base_url):
     # Cancelling.
     _alusta(page).click()
     form = page.locator("#arvamus-koja")
-    form.locator("[data-launch-note]").get_by_role("link", name="Loobu").click()
+    form.locator("[data-launch-note]").get_by_role("link", name="Tühista").click()
     expect(form).to_be_hidden()
     _reload(page)
     expect(sent).to_have_count(0)

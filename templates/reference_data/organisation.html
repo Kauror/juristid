@@ -1,5 +1,5 @@
 {% extends "haldus/base.html" %}
-{% block title %}{{ organisation.name }} · Organisatsioonid · {{ application_name }}{% endblock %}
+{% block title %}{{ organisation.name }} · Organisatsioonid — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   One institution: its name and spellings, what points at it, and the two
@@ -62,7 +62,7 @@
                   <form method="post" action="{% url 'reference_data:organisation_alias_remove' organisation.pk item.row.pk %}" class="acctinline">
                     {% csrf_token %}
                     <input type="hidden" name="revision" value="{{ revision }}">
-                    <button type="submit" class="button button--quiet button--tiny">Eemalda<span class="visually-hidden"> nimekuju {{ item.row.alias }}</span></button>
+                    <button type="submit" class="button button--quiet button--tiny">Kustuta<span class="visually-hidden"> nimekuju {{ item.row.alias }}</span></button>
                   </form>
                 {% else %}
                   <span class="acctnote">jääb alles</span>

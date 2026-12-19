@@ -387,7 +387,7 @@ def _info_lines(
     headers = [column.heading for column in columns]
     eras = ", ".join(HISTORICAL_ERAS)
     lines = [
-        "Juristid — Tööd eelnõudega, vana Exceli formaadis",
+        "Eelnõude töölaud — Tööd eelnõudega, vana Exceli formaadis",
         f"Koostatud: {timezone.localtime(now):%d.%m.%Y %H:%M} (Eesti aeg)",
         f"Koostaja: {_viewer_name(user)}",
         (
@@ -398,7 +398,7 @@ def _info_lines(
             f"See on ühtne {LAYOUT_YEAR}. aasta registri kujul eksport: igal lehel on "
             f"{LAYOUT_YEAR}. aasta veerud A–L ({'; '.join(headers)}). See EI OLE viie "
             f"ajaloolise töövihiku ajastu ({eras}) täpne taastamine — nende veerud "
-            "erinesid. Faili ei saa Juristidesse tagasi importida ja algsete "
+            "erinesid. Faili ei saa eelnõude töölauale tagasi importida ja algsete "
             "töövihikutega edasi-tagasi ühilduvust ei taotleta."
         ),
         (
@@ -409,13 +409,13 @@ def _info_lines(
         ),
         "NR on tekst (nt 2026_14). Viiteta teemal on NR tühi.",
         (
-            "ÕIGUSAKT: Juristides valitud õigusakti liigid ja vabatekst; kui neid ei "
+            "ÕIGUSAKT: eelnõude töölaual valitud õigusakti liigid ja vabatekst; kui neid ei "
             "ole, imporditud registri algne tekst."
         ),
         (
-            "VÄLJA: päris kuupäev on varaseima Juristidesse salvestatud saadetud "
+            "VÄLJA: päris kuupäev on varaseima eelnõude töölauale salvestatud saadetud "
             "arvamuse kuupäev, ka siis, kui arvamus hiljem tagasi võeti või asendati. "
-            "Kui Juristides saadetud arvamust ei ole, on lahtris imporditud registri "
+            "Kui eelnõude töölaual saadetud arvamust ei ole, on lahtris imporditud registri "
             "algne märge TEKSTINA (nt «ei saatnud» või registri kuupäev tekstina) — "
             "see on ajalooline registrikirje, mitte saadetud arvamus. Tühi: kumbagi ei ole."
         ),
@@ -423,19 +423,19 @@ def _info_lines(
             "KELLELE (veerg G) tähendab igal lehel adressaati — kellele Koda arvamuse "
             "saatis —, ka aastatel, mille algses töövihikus oli G-veerus KELLELT "
             "(saatja, kuni 2019). Saatja teavet selles failis ei ole: see säilib "
-            "Juristides allikaviidetes ja täielikus ekspordis. Allikas: varaseima "
+            "eelnõude töölaual allikaviidetes ja täielikus ekspordis. Allikas: varaseima "
             "saadetud arvamuse adressaadid, siis teema adressaat, siis imporditud "
             "registri KELLELE-tekst (ainult 2020+ ajastu veerust). Tühi: teadmata."
         ),
-        "VASTUTAJA: teema praegune vastutaja Juristides.",
+        "VASTUTAJA: teema praegune vastutaja eelnõude töölaual.",
         (
             "LIIKMETE ARV (veerud I ja J): ainult imporditud registri väärtused. Tühi "
             "tähendab, et arvu ei ole kirjas — mitte nulli."
         ),
         (
-            "HETKESEIS ja JÄRGMISEKS on PRAEGUSED väärtused Juristides, mitte tingimata "
+            "HETKESEIS ja JÄRGMISEKS on PRAEGUSED väärtused eelnõude töölaual, mitte tingimata "
             "seis selle ajaloolise aasta jooksul. JÄRGMISEKS on teema praegune avatud "
-            "järgmine samm; registri vana JÄRGMISEKS-teksti siia ei kirjutata."
+            "järgmine tegevus; registri vana JÄRGMISEKS-teksti siia ei kirjutata."
         ),
         "Lehtede ridade arv: " + ", ".join(f"{name} {count}" for name, count in counts) + ".",
     ]

@@ -137,7 +137,7 @@ def unlink_matter(*, binary: OpinionArchiveBinary, matter: Any, actor: Any = Non
     # be withdrawn, while the derived rows beside it are protected.
     if _submission_stands_on(binary=binary, matter=matter) or link.basis in PROTECTED_BASES:
         raise LinkRefused(
-            "Seos tugineb kanoonilisele arvamusele. Eemalda see arvamuse juurest, mitte arhiivist."
+            "Seos tugineb kanoonilisele arvamusele. Kustuta see arvamuse juurest, mitte arhiivist."
         )
     if not _is_person(actor):
         raise LinkRefused("Seose eemaldamine vajab kasutajat.")

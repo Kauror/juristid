@@ -651,16 +651,16 @@ def test_the_confirmation_is_a_dialog_that_names_the_teema(page, base_url, size)
     expect(dialog).to_contain_text(title)
     expect(dialog).to_contain_text("Seda tegevust ei saa tagasi võtta.")
     expect(dialog.get_by_role("button", name="Kustuta jäädavalt")).to_be_visible()
-    expect(dialog.get_by_role("link", name="Loobu")).to_be_visible()
+    expect(dialog.get_by_role("link", name="Tühista")).to_be_visible()
     # The safe answer has the focus, so a reflexive Enter cancels.
-    expect(dialog.get_by_role("link", name="Loobu")).to_be_focused()
+    expect(dialog.get_by_role("link", name="Tühista")).to_be_focused()
     no_horizontal_overflow(page)
 
     # And `Loobu` really is the way back — to the Teema, with the record
     # untouched. It used to land on `Muuda teemat`, which put a reader who had
     # just declined to delete anything into a form they never asked for
     # (QA-017).
-    page.get_by_role("link", name="Loobu").click()
+    page.get_by_role("link", name="Tühista").click()
     page.wait_for_load_state("networkidle")
     assert page.url.rstrip("/") == detail.rstrip("/"), page.url
     expect(page.locator("#teema-pais")).to_contain_text(title)
@@ -677,7 +677,7 @@ def test_loobu_in_the_dialog_deletes_nothing(page, base_url):
     page.set_viewport_size(VIEWPORTS["wide"])
     page.goto(f"{detail}kustuta/")
     page.wait_for_load_state("networkidle")
-    page.get_by_role("alertdialog").get_by_role("link", name="Loobu").click()
+    page.get_by_role("alertdialog").get_by_role("link", name="Tühista").click()
     page.wait_for_load_state("networkidle")
 
     assert page.url.rstrip("/") == detail.rstrip("/"), page.url

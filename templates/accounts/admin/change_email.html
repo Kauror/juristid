@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Sisselogimise aadress · {{ application_name }}{% endblock %}
+{% block title %}Sisselogimise aadress — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   Correcting the address an account signs in with. The account keeps its
@@ -24,7 +24,7 @@
     {% include "accounts/partials/field.html" with field=form.external_reason %}
     <div class="form__actions">
       <button type="submit" class="button button--primary">Salvesta</button>
-      <a class="button button--quiet" href="{% url 'account_admin:detail' person.pk %}">Loobu</a>
+      <a class="button button--quiet" href="{% url 'account_admin:detail' person.pk %}">Tühista</a>
     </div>
   </form>
 </div>

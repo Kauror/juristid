@@ -40,7 +40,7 @@ def _open_create(page, base_url: str) -> str:
 
 
 def _press_loobu(page) -> None:
-    page.locator("form.createform").get_by_role("link", name="Loobu", exact=True).click()
+    page.locator("form.createform").get_by_role("link", name="Tühista", exact=True).click()
 
 
 def test_a_clean_form_leaves_without_asking(page, base_url):

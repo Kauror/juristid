@@ -55,7 +55,7 @@ def test_loobu_closes_the_summary_editor_without_saving(page, base_url):
     box = summary.locator("textarea")
     box.fill("SEDA-EI-SALVESTATA-4471")
 
-    cancel = summary.get_by_role("button", name="Loobu", exact=True)
+    cancel = summary.get_by_role("button", name="Tühista", exact=True)
     expect(cancel).to_be_visible()
     cancel.click()
 

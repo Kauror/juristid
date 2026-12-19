@@ -30,7 +30,7 @@
           {% if row.result.matter.record_mode == "ARCHIVE" %}<span class="badge badge--archive">Arhiiv</span>{% endif %}
           {% with status=row.result.matter.work_status %}<span class="badge badge--state badge--{{ status.modifier }}"><span class="badge__dot" aria-hidden="true"></span>{{ status.label }}</span>{% endwith %}
         </td>
-        <td class="searchtable__date">{{ row.result.matter.updated_at|date:"d.m.Y" }}</td>
+        <td class="searchtable__date">{{ row.result.matter.updated_at|date:"j.n.Y" }}</td>
       </tr>
     {% endfor %}
   </tbody>

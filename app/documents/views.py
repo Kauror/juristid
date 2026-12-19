@@ -294,7 +294,7 @@ def same_name_on_matter(document: Document, *, reader: Any) -> Document | None:
 def same_file_notice(twin: Document) -> str:
     return (
         f"Sama fail on sellel teemal juba olemas: «{twin.title}». "
-        "Salvestati teine koopia; vajadusel eemalda üks neist."
+        "Salvestati teine koopia; vajadusel kustuta üks neist."
     )
 
 

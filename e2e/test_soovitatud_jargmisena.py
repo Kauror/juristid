@@ -43,7 +43,7 @@ def test_a_suggestion_is_started_finished_and_the_next_dismissed(page, base_url)
     expect(page.locator("#tooplaan")).to_have_count(0)
     expect(zone).to_contain_text("Järgmisena?")
     expect(_suggestion(page)).to_have_text("Tutvu materjaliga")
-    expect(zone.get_by_role("button", name="Eemalda soovitus")).to_be_visible()
+    expect(zone.get_by_role("button", name="Kustuta soovitus")).to_be_visible()
 
     # `Alusta`: the step's own words, no day.
     zone.locator("#alusta-samm > summary").click()
@@ -57,7 +57,7 @@ def test_a_suggestion_is_started_finished_and_the_next_dismissed(page, base_url)
     expect(_suggestion(page)).to_have_text("Koosta kodulehe ülevaade")
 
     # `×`: gone for good, and the one after it is suggested.
-    zone.get_by_role("button", name="Eemalda soovitus").click()
+    zone.get_by_role("button", name="Kustuta soovitus").click()
     wait_for_htmx(page)
     expect(_suggestion(page)).to_have_text("Kaasa liikmeid / küsi tagasisidet")
     page.reload()

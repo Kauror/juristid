@@ -290,7 +290,7 @@ def test_praegune_tegevus_and_minu_asjad_show_the_step(signed_in, matter):
     current = body[body.index('id="praegune-tegevus"') : body.index('id="lisa-teemale"')]
     assert "Saadan ministeeriumile täpsustava kirja" in current
     assert _et(ahead) in current
-    assert "Järgmine samm on määramata" not in current
+    assert "Järgmine tegevus on määramata" not in current
 
     my_work = signed_in.get(reverse("matters:my_work")).content.decode()
     assert "Saadan ministeeriumile täpsustava kirja" in my_work

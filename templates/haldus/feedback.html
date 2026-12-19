@@ -1,5 +1,5 @@
 {% extends "haldus/base.html" %}
-{% block title %}Tagasiside · Haldus · {{ application_name }}{% endblock %}
+{% block title %}Tagasiside · Haldus — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
 Haldus → Rakendus → Tagasiside (docs/adr/0263). Every comment left with «Anna
@@ -21,7 +21,7 @@ and points at the spot (static/js/feedback.js reads `#tagasiside-<id>`).
     {% for key, label in families %}<option value="{{ key }}"{% if chosen.leht == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
   </select>
   <button type="submit" class="button button--quiet button--tiny">Näita</button>
-  {% if total %}<a class="button button--secondary button--tiny" href="{% url 'haldus:feedback_export' %}?olek={{ chosen.olek }}{% if chosen.leht %}&amp;leht={{ chosen.leht|urlencode }}{% endif %}">Lae alla</a>{% endif %}
+  {% if total %}<a class="button button--secondary button--tiny" href="{% url 'haldus:feedback_export' %}?olek={{ chosen.olek }}{% if chosen.leht %}&amp;leht={{ chosen.leht|urlencode }}{% endif %}">Laadi alla</a>{% endif %}
 </form>
 
 {% if groups %}

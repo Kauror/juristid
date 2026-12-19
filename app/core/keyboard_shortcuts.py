@@ -67,7 +67,7 @@ GROUPS: tuple[ShortcutGroup, ...] = (
     ShortcutGroup(
         slug="koikjal",
         title="Kõikjal",
-        lead="Töötavad igal Juristidi lehel.",
+        lead="Töötavad igal eelnõude töölaua lehel.",
         shortcuts=(
             Shortcut(
                 keys=((MOD, "K"),),
@@ -181,7 +181,7 @@ GROUPS: tuple[ShortcutGroup, ...] = (
                 note=(
                     "Kui vormis on avatud kalender või soovituste loend, sulgeb esimene "
                     "Esc ainult selle ja teine Esc vormi. Vormi sulgeb ka uus klõps "
-                    "välja nimel või nupp «Loobu», kus see on; «Loobu» jätab ka "
+                    "välja nimel või nupp «Tühista», kus see on; «Tühista» jätab ka "
                     "sisestatu kõrvale."
                 ),
                 evidence=(

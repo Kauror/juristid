@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Autentimisrakendus · {{ application_name }}{% endblock %}
+{% block title %}Autentimisrakendus — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   Setting up the authenticator. The QR code is inline SVG drawn on the server
@@ -14,7 +14,7 @@
 
   {% if mandatory %}
     <p class="message message--warning" role="status">
-      Sinu kontol on teine tegur kohustuslik. Seadista see enne jätkamist.
+      Sinu kontol on autentimisrakendus kohustuslik. Seadista see enne jätkamist.
     </p>
   {% endif %}
 
@@ -34,7 +34,7 @@
     <div class="form__actions">
       <button type="submit" class="button button--primary">Kinnita</button>
       {% if not mandatory %}
-        <a class="button button--quiet" href="{% url 'accounts:security' %}">Loobu</a>
+        <a class="button button--quiet" href="{% url 'accounts:security' %}">Tühista</a>
       {% endif %}
     </div>
   </form>

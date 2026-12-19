@@ -85,7 +85,7 @@ def test_a_teema_with_corrected_and_removed_entries_deletes_and_leaves_nothing_v
     row = page.locator(".uxtl__entry", has_text=f"Märge 3 {marker}").first
     open_kaik_row(row)
     row.locator(".uxtl__icon--remove").click()
-    row.get_by_role("button", name="Eemalda", exact=True).click()
+    row.get_by_role("button", name="Kustuta", exact=True).click()
     page.wait_for_load_state("networkidle")
     expect(page.locator(".uxtl__entry")).to_have_count(2)
 

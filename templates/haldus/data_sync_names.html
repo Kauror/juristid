@@ -1,5 +1,5 @@
 {% extends "haldus/base.html" %}
-{% block title %}Lovable'i nimed · Lovable · Haldus · {{ application_name }}{% endblock %}
+{% block title %}Lovable'i nimed · Lovable · Haldus — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   «Lovable'i nimed» (docs/adr/0220 §3): who each Lovable owner name is in
@@ -13,7 +13,7 @@
   {% include "haldus/_data_sync_nav.html" %}
   <section class="panel" aria-labelledby="dsync-names">
     <h2 class="dsync__title" id="dsync-names">Lovable'i nimed</h2>
-    <p class="dsync__effect">Lovable nimetab teema vastutaja tema Lovable'i kasutajanimega. Öine sünkroonimine otsib igale nimele ühe Juristide inimese: esmalt käsitsi seotud nimi, siis varasema sünkroonimise vaste, siis täpselt sama nimi Juristides. Kui inimest ei leita, jääb teema senisele vastutajale ja ootab ülevaatust.{% if read_at %} Nimed on viimasest lugemisest ({{ read_at|date:"j.n.Y H:i" }}).{% endif %}</p>
+    <p class="dsync__effect">Lovable nimetab teema vastutaja tema Lovable'i kasutajanimega. Öine sünkroonimine otsib igale nimele ühe eelnõude töölaua inimese: esmalt käsitsi seotud nimi, siis varasema sünkroonimise vaste, siis täpselt sama nimi eelnõude töölaual. Kui inimest ei leita, jääb teema senisele vastutajale ja ootab ülevaatust.{% if read_at %} Nimed on viimasest lugemisest ({{ read_at|date:"j.n.Y H:i" }}).{% endif %}</p>
     {% if names.rows %}
       <h3 class="dsync__title" id="dsync-names-current">Avatud teemade vastutajad</h3>
       {% if names.problems %}<p><span class="statechip statechip--problem">{{ names.problems }} nime avatud teemadel ei leia inimest</span></p>{% endif %}
@@ -21,7 +21,7 @@
         <div class="accttable">
           <table class="data-table dsync__table" aria-labelledby="dsync-names-current">
             <thead>
-              <tr><th scope="col">Nimi Lovable'is</th><th scope="col">Avatud teemasid</th><th scope="col">Juristides</th><th scope="col">Kuidas</th><th scope="col">Seis</th></tr>
+              <tr><th scope="col">Nimi Lovable'is</th><th scope="col">Avatud teemasid</th><th scope="col">Eelnõude töölaual</th><th scope="col">Kuidas</th><th scope="col">Seis</th></tr>
             </thead>
             <tbody>
               {% for row in names.current %}
@@ -50,7 +50,7 @@
             <div class="accttable">
               <table class="data-table dsync__table" aria-labelledby="dsync-names-other">
                 <thead>
-                  <tr><th scope="col">Nimi Lovable'is</th><th scope="col">Teemasid</th><th scope="col">Vastutaja vahetustes</th><th scope="col">Juristides</th><th scope="col">Kuidas</th><th scope="col">Seis</th></tr>
+                  <tr><th scope="col">Nimi Lovable'is</th><th scope="col">Teemasid</th><th scope="col">Vastutaja vahetustes</th><th scope="col">Eelnõude töölaual</th><th scope="col">Kuidas</th><th scope="col">Seis</th></tr>
                 </thead>
                 <tbody>
                   {% for row in names.other %}
@@ -88,14 +88,14 @@
       <dl class="detailgrid">
         <dt>Nimi</dt><dd>{{ checked.name }}</dd>
         <dt>Seis</dt><dd>{% if checked.ok %}<span class="statechip statechip--ok">{{ checked.answer_text }}</span>{% else %}<span class="statechip statechip--problem">{{ checked.answer_text }}</span>{% endif %}</dd>
-        <dt>Juristides</dt><dd>{{ checked.person_name|default:"—" }}{% if checked.via_text %} ({{ checked.via_text }}){% endif %}</dd>
+        <dt>Eelnõude töölaual</dt><dd>{{ checked.person_name|default:"—" }}{% if checked.via_text %} ({{ checked.via_text }}){% endif %}</dd>
       </dl>
     {% endif %}
   </section>
 
   <section class="panel" aria-labelledby="dsync-name-pin">
     <h2 class="dsync__title" id="dsync-name-pin">Seo nimi inimesega</h2>
-    <p class="dsync__effect">Kui inimese nimi Lovable'is erineb tema nimest Juristides, seo see siin. Seos kehtib alates järgmisest sünkroonimisest ega muuda olemasolevaid teemasid.</p>
+    <p class="dsync__effect">Kui inimese nimi Lovable'is erineb tema nimest eelnõude töölaual, seo see siin. Seos kehtib alates järgmisest sünkroonimisest ega muuda olemasolevaid teemasid.</p>
     <form method="post" action="{% url 'haldus:data_sync_names' %}" class="form dsync__form">
       {% csrf_token %}
       <input type="hidden" name="action" value="pin">
@@ -104,7 +104,7 @@
         <input class="field__input" type="text" name="name" value="{{ typed }}" maxlength="200" required>
       </label>
       <label class="field field--inline">
-        <span class="field__label">Inimene Juristides</span>
+        <span class="field__label">Inimene eelnõude töölaual</span>
         <select class="field__input field__input--compact" name="person" required>
           <option value="">— vali —</option>
           {% for person in people %}<option value="{{ person.pk }}">{{ person.display_name }}</option>{% endfor %}
@@ -125,7 +125,7 @@
             {% csrf_token %}
             <input type="hidden" name="action" value="unpin">
             <input type="hidden" name="alias" value="{{ alias.pk }}">
-            <button type="submit" class="button button--quiet">Eemalda seos</button>
+            <button type="submit" class="button button--quiet">Kustuta seos</button>
           </form>
         </li>
       {% empty %}<li>Käsitsi seotud nimesid ei ole.</li>{% endfor %}

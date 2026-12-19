@@ -741,7 +741,7 @@ def confirm_work_victory(request: HttpRequest, matter_id: Any, pk: Any) -> HttpR
     """
     matter = _matter_for(request, matter_id)
     if not may_review_work_victory(request.user):
-        raise PermissionDenied("Töövõitu saab kinnitada ainult osakonnajuht.")
+        raise PermissionDenied("Töövõitu saab kinnitada ainult osakonnajuhataja.")
     record = get_object_or_404(
         MatterWorkVictory.objects.visible_to(request.user), pk=pk, matter=matter
     )
@@ -775,7 +775,7 @@ def confirm_work_victory(request: HttpRequest, matter_id: Any, pk: Any) -> HttpR
 def reject_work_victory(request: HttpRequest, matter_id: Any, pk: Any) -> HttpResponse:
     matter = _matter_for(request, matter_id)
     if not may_review_work_victory(request.user):
-        raise PermissionDenied("Töövõidu otsuse saab teha ainult osakonnajuht.")
+        raise PermissionDenied("Töövõidu otsuse saab teha ainult osakonnajuhataja.")
     record = get_object_or_404(
         MatterWorkVictory.objects.visible_to(request.user), pk=pk, matter=matter
     )

@@ -10,17 +10,17 @@ the Teema's own deadline (Lovable's) is shown, never resolved.
 {% with invitation=row.invitation deadline=row.deadline document=row.invitation.document %}
 <li class="regwatch__row rkinv{% if row.needs_check %} rkinv--check{% endif %}" id="kutse-{{ invitation.pk }}">
   <span class="regwatch__date rkinv__due{% if row.needs_check %} rkinv__due--check{% endif %}">
-    {% if deadline and deadline.due_on %}{{ deadline.due_on|date:"d.m.Y" }}{% if deadline.due_time %}<span class="rkinv__time"> kell {{ deadline.due_time|time:"H.i" }}</span>{% endif %}{% else %}—{% endif %}
+    {% if deadline and deadline.due_on %}{{ deadline.due_on|date:"j.n.Y" }}{% if deadline.due_time %}<span class="rkinv__time"> kell {{ deadline.due_time|time:"H:i" }}</span>{% endif %}{% else %}—{% endif %}
   </span>
   <div class="regwatch__body">
     <span class="regwatch__title">{{ invitation.committee|default:"Riigikogu komisjon" }} · {% if document.bill %}{{ document.bill.label|default:document.bill.title }}{% else %}{{ document.title }}{% endif %}</span>
     {% if not deadline or deadline.extraction != "FOUND" %}<span class="rkinv__status rkinv__status--{{ deadline.extraction|default:'NOT_FOUND'|lower }}">{{ row.status_label }}{% if deadline.doubt %} — {{ deadline.doubt }}{% endif %}</span>{% endif %}
-    {% if row.changed %}<span class="rkinv__changed">Tähtaeg muutus: oli {{ row.previous.due_on|date:"d.m.Y"|default:"—" }}, nüüd {{ deadline.due_on|date:"d.m.Y"|default:"—" }}.</span>{% endif %}
+    {% if row.changed %}<span class="rkinv__changed">Tähtaeg muutus: oli {{ row.previous.due_on|date:"j.n.Y"|default:"—" }}, nüüd {{ deadline.due_on|date:"j.n.Y"|default:"—" }}.</span>{% endif %}
     {% if deadline.evidence %}<blockquote class="rkinv__evidence">{{ deadline.evidence }}</blockquote>{% endif %}
     <span class="regwatch__meta">
-      Kiri {{ document.letter_date|date:"d.m.Y"|default:"—" }}{% if document.registered_on and document.registered_on != document.letter_date %} · registris {{ document.registered_on|date:"d.m.Y" }}{% endif %}
-      {% if row.attendance %} · osalemisest teatada {{ row.attendance.due_on|date:"d.m.Y"|default:"—" }}{% endif %}
-      {% if invitation.hearing_on %} · arutelu {{ invitation.hearing_on|date:"d.m.Y" }}{% endif %}
+      Kiri {{ document.letter_date|date:"j.n.Y"|default:"—" }}{% if document.registered_on and document.registered_on != document.letter_date %} · registris {{ document.registered_on|date:"j.n.Y" }}{% endif %}
+      {% if row.attendance %} · osalemisest teatada {{ row.attendance.due_on|date:"j.n.Y"|default:"—" }}{% endif %}
+      {% if invitation.hearing_on %} · arutelu {{ invitation.hearing_on|date:"j.n.Y" }}{% endif %}
       {% if deadline.source_url %} · <a href="{{ deadline.source_url }}" target="_blank" rel="noopener noreferrer">Kiri<span class="visually-hidden"> — avaneb uues aknas</span></a>{% endif %}
       {% if document.bill.url %} · <a href="{{ document.bill.url }}" target="_blank" rel="noopener noreferrer">Eelnõu Riigikogus<span class="visually-hidden"> — avaneb uues aknas</span></a>{% endif %}
     </span>
@@ -32,9 +32,9 @@ the Teema's own deadline (Lovable's) is shown, never resolved.
       {% endif %}
     {% endif %}
     {% if row.lovable == "same" %}<span class="regwatch__meta">Sama mis teema arvamuse tähtaeg.</span>
-    {% elif row.lovable == "differs" %}<span class="rkinv__changed">Erineb teema arvamuse tähtajast ({{ row.lovable_date|date:"d.m.Y" }}). Teema tähtaeg tuleb Lovable'ist ja seda siin ei muudeta.</span>
+    {% elif row.lovable == "differs" %}<span class="rkinv__changed">Erineb teema arvamuse tähtajast ({{ row.lovable_date|date:"j.n.Y" }}). Teema tähtaeg tuleb Lovable'ist ja seda siin ei muudeta.</span>
     {% elif row.lovable == "none" %}<span class="regwatch__meta">Teemal pole arvamuse tähtaega.</span>{% endif %}
-    {% if invitation.review != "NEW" %}<span class="regwatch__meta">{% if invitation.review == "NO_ACTION" %}Märgitud loetuks{% else %}{{ invitation.get_review_display }}{% endif %}{% if invitation.decided_by %} · {{ invitation.decided_by.get_short_name|default:invitation.decided_by }}{% endif %}{% if invitation.decided_at %} · {{ invitation.decided_at|date:"d.m.Y" }}{% endif %}</span>{% endif %}
+    {% if invitation.review != "NEW" %}<span class="regwatch__meta">{% if invitation.review == "NO_ACTION" %}Märgitud loetuks{% else %}{{ invitation.get_review_display }}{% endif %}{% if invitation.decided_by %} · {{ invitation.decided_by.get_short_name|default:invitation.decided_by }}{% endif %}{% if invitation.decided_at %} · {{ invitation.decided_at|date:"j.n.Y" }}{% endif %}</span>{% endif %}
     {% if invitation.response == "NEEDS_CHECK" or invitation.response_by %}<span class="regwatch__meta">{{ invitation.get_response_display }}{% if invitation.response_note %} — {{ invitation.response_note }}{% endif %}</span>{% endif %}
   </div>
   {% if can_act %}
