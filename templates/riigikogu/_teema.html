@@ -38,7 +38,7 @@ labelled as such, and a «Näidis» when the model was simulated. `parliament` i
       {% for row in parliament.invitations %}{% include "riigikogu/_invitation.html" with row=row from_teema=True can_act=can_write_business_content %}{% endfor %}
       {% for deadline in parliament.amendment_deadlines %}
         <li class="regwatch__row">
-          <span class="regwatch__date">{{ deadline.due_on|date:"d.m.Y"|default:"—" }}{% if deadline.due_time %}<span class="rkinv__time"> kell {{ deadline.due_time|time:"H.i" }}</span>{% endif %}</span>
+          <span class="regwatch__date">{{ deadline.due_on|date:"j.n.Y"|default:"—" }}{% if deadline.due_time %}<span class="rkinv__time"> kell {{ deadline.due_time|time:"H:i" }}</span>{% endif %}</span>
           <div class="regwatch__body">
             <span class="regwatch__title">Muudatusettepanekute tähtaeg · {{ deadline.bill.label }}</span>
             <span class="regwatch__meta">Riigikogu liikmete ja fraktsioonide tähtaeg, mitte koja oma.</span>
@@ -54,7 +54,7 @@ labelled as such, and a «Näidis» when the model was simulated. `parliament` i
       <ul class="regwatch__list">
         {% for item in parliament.sittings %}
           <li class="regwatch__row">
-            <span class="regwatch__date">{{ item.sitting_at|date:"d.m.Y H:i" }}</span>
+            <span class="regwatch__date">{{ item.sitting_at|date:"j.n.Y H:i" }}</span>
             <div class="regwatch__body"><span class="regwatch__title">{{ item.title }}</span><span class="regwatch__meta">{{ item.committee }} · {{ item.get_state_display }}</span></div>
           </li>
         {% endfor %}
@@ -70,7 +70,7 @@ labelled as such, and a «Näidis» when the model was simulated. `parliament` i
         {% if positions %}{% include "riigikogu/_positions.html" with analysis=positions.0 %}{% endif %}
         <ul class="regwatch__list">
           {% for opinion in parliament.opinions %}
-            <li class="regwatch__source"><span class="regwatch__meta">{{ opinion.registered_on|date:"d.m.Y"|default:"—" }}</span> {% if opinion.file_uuid %}<a href="https://api.riigikogu.ee/api/files/{{ opinion.file_uuid }}/download" target="_blank" rel="noopener noreferrer">{{ opinion.title }}<span class="visually-hidden"> — avaneb uues aknas</span></a>{% else %}{{ opinion.title }}{% endif %}{% if opinion.kind == "KODA_OPINION" %} <span class="regwatch__meta">· koja arvamus</span>{% endif %}</li>
+            <li class="regwatch__source"><span class="regwatch__meta">{{ opinion.registered_on|date:"j.n.Y"|default:"—" }}</span> {% if opinion.file_uuid %}<a href="https://api.riigikogu.ee/api/files/{{ opinion.file_uuid }}/download" target="_blank" rel="noopener noreferrer">{{ opinion.title }}<span class="visually-hidden"> — avaneb uues aknas</span></a>{% else %}{{ opinion.title }}{% endif %}{% if opinion.kind == "KODA_OPINION" %} <span class="regwatch__meta">· Koja arvamus</span>{% endif %}</li>
           {% endfor %}
         </ul>
       </details>

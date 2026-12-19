@@ -290,6 +290,6 @@ def test_the_summary_editor_offers_loobu_where_its_caption_used_to_name_esc(
     foot = block[block.index('class="summary__foot"') :]
     assert re.search(r'<button[^>]*type="submit"[^>]*>Salvesta</button>', foot)
     assert re.search(
-        r'<button[^>]*type="button"[^>]*data-close-disclosure[^>]*>Loobu</button>', foot
+        r'<button[^>]*type="button"[^>]*data-close-disclosure[^>]*>Tühista</button>', foot
     )
     assert "Ctrl" not in block and "<kbd" not in block

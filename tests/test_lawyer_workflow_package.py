@@ -2100,7 +2100,7 @@ def test_a_future_development_reads_eesolev_and_is_never_the_next_step(
         reverse("matters:matter_detail", kwargs={"pk": matter.pk})
     ).content.decode()
     assert f'<span class="uxtl__msahead">{AHEAD_LABEL}</span>' in body
-    assert "Järgmine samm on määramata" in body
+    assert "Järgmine tegevus on määramata" in body
 
 
 # ---------------------------------------------------------------------------
@@ -2129,7 +2129,7 @@ def test_a_sent_opinion_with_no_open_step_offers_no_continuation_sentence(
     # What follows the send is its own `Arvamuse järelkontroll`, planned and
     # read as the next step (docs/adr/0146, docs/adr/0144 §3) — no sentence.
     assert "Kontrolli, kas adressaat on Koja arvamusele vastanud" in body
-    assert "Järgmine samm on määramata" not in body
+    assert "Järgmine tegevus on määramata" not in body
 
 
 def test_a_matter_with_no_sent_opinion_offers_nothing_of_the_kind(

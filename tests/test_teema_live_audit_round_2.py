@@ -763,7 +763,7 @@ def test_the_confirmation_names_the_teema_and_what_is_inside_it(head_client, ric
     assert "Kustutatav teema" in page
     assert "2 sissekannet" in page
     assert "Seda tegevust ei saa tagasi võtta." in page
-    assert "Loobu" in page
+    assert "Tühista" in page
     assert "Kustuta jäädavalt" in page
 
 

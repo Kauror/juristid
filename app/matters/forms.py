@@ -6161,7 +6161,7 @@ FEEDBACK_NEEDS_PROVENANCE = "Vali, kas seisukoht saadeti Kojale või avaldati mu
 #: Refused when a position linked to Koda's own round claims «Avaldatud mujal».
 FEEDBACK_LINKED_ROUND_IS_RECEIVED = (
     "Kaasamisele saadud tagasiside on Kojale saadetud. Vali «Saadeti Kojale» "
-    "või eemalda seotud kaasamine."
+    "või kustuta seotud kaasamine."
 )
 FEEDBACK_POSITION_HELP = (
     "Siia saad lisada nii koja liikmete tagasisidet kui ka teiste liitude, "
@@ -7239,7 +7239,7 @@ class TimelineStepsForm(forms.Form):
                 choices=self._position_choices(without=row.rail_key),
                 initial=self.placed_after.get(row.rail_key, row.after_key),
             )
-            self.fields[f"{prefix}__remove"] = forms.BooleanField(label="Eemalda", required=False)
+            self.fields[f"{prefix}__remove"] = forms.BooleanField(label="Kustuta", required=False)
 
         new = self.NEW_PREFIX
         self.fields[f"{new}__title"] = forms.CharField(

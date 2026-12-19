@@ -220,7 +220,7 @@ def test_a_closure_held_for_juristid_only_work_leaves_the_commencements_writable
     world = first_night
     matter = _matter(ESTIMATE)
     add_planned_action(
-        matter=matter, text="Juristide oma töö", target_date=dt.date(2099, 4, 1)
+        matter=matter, text="Eelnõude töölaua oma töö", target_date=dt.date(2099, 4, 1)
     )  # a planned Tegevus: Juristid-only work
     world["source"].edit(ESTIMATE, hetkeseis="jõustunud")
     world["source"].commencements.append(_fixed_row(world))

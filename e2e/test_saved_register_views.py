@@ -77,7 +77,7 @@ def test_a_named_view_is_saved_opened_renamed_and_removed(page, base_url):
     confirm = item.locator("details.uxviews__remove")
     open_disclosure(confirm)
     expect(confirm.get_by_text("Teemad jäävad alles.")).to_be_visible()
-    confirm.get_by_role("button", name="Jah, eemalda").click()
+    confirm.get_by_role("button", name="Jah, kustuta").click()
 
     expect(page.get_by_text(f"Vaade «{renamed}» on eemaldatud.")).to_be_visible()
     expect(page.locator(f"{STRIP} a.uxchip--mine", has_text=renamed)).to_have_count(0)

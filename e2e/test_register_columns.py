@@ -374,7 +374,7 @@ def test_the_next_action_heading_filters_by_work_state(page, base_url):
     assert steps, "no rows have no next step"
     for step in steps:
         assert (
-            "Järgmine samm puudub" in step
+            "Järgmine tegevus puudub" in step
             or "Puudub — teema on suletud" in step
             or "Excelist" in step
         ), step

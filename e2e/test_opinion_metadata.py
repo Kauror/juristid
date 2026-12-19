@@ -283,7 +283,7 @@ def test_loobu_returns_to_the_file_list_without_saving(page, base_url):
     matter_url = open_metadata(page, base_url)
 
     page.get_by_role("checkbox", name=KEYWORD, exact=True).check()
-    page.get_by_role("link", name="Loobu").click()
+    page.get_by_role("link", name="Tühista").click()
     page.wait_for_load_state("networkidle")
 
     assert "/dokumendid/" in page.url

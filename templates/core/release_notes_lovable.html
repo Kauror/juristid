@@ -1,5 +1,5 @@
 {% extends "haldus/base.html" %}
-{% block title %}Lovable · Uuendused · {{ application_name }}{% endblock %}
+{% block title %}Lovable · Uuendused — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
 Uuendused → Lovable (docs/adr/0192 §11, docs/adr/0201): what Lovable changed,
@@ -23,7 +23,7 @@ visual suite masks every `<time>`, and a reading's date identifies its group.
 {% block haldus_title %}Uuendused{% endblock %}
 {% block haldus_context %}
     <span class="pagehead__context">
-      Mida Lovable'is muudeti, mida Juristid oma lugemistes nägi ja mida ta sellega tegi.
+      Mida Lovable'is muudeti, mida eelnõude töölaud oma lugemistes nägi ja mida ta sellega tegi.
       Lovable'it ainult loetakse: siin ei muudeta midagi.
     </span>
 {% endblock %}

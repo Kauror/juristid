@@ -168,7 +168,7 @@ def test_a_manual_relation_to_a_stage_keeps_showing_and_cannot_be_doubled(
         reverse("related_materials:section", kwargs={"pk": history["t"].pk}), **HX
     ).content.decode()
     stage_row = section.split(f'data-related-stage="{history["b"].pk}"', 1)[1].split("</li>")[0]
-    assert "seotud ka käsitsi" in stage_row and "Eemalda käsitsi lisatud seos" in stage_row
+    assert "seotud ka käsitsi" in stage_row and "Kustuta käsitsi lisatud seos" in stage_row
     # The picker still finds b, as the stage it is, with no second «Seo teemaga».
     row = _row(_picker(signed_in, history["t"], WORDS["b"].lower()), history["b"])
     assert "Juba varasem etapp" in row and not _offers_link(row, history["b"])

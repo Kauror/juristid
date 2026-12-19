@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Kustuta teema · {{ application_name }}{% endblock %}
+{% block title %}Kustuta teema — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   The question, on a page of its own.
@@ -127,7 +127,7 @@
         {% csrf_token %}
         <input type="hidden" name="confirm_digest" value="{{ plan.digest }}">
         <a class="button button--quiet" autofocus
-           href="{% url 'matters:matter_detail' pk=matter.pk %}">Loobu</a>
+           href="{% url 'matters:matter_detail' pk=matter.pk %}">Tühista</a>
         <button class="button button--danger button--danger-strong" type="submit">Kustuta jäädavalt</button>
       </form>
     {% endif %}

@@ -95,7 +95,7 @@ RELEASE_NOT_ALLOWED = (
 #: Only while the synchronisation writes (APPLY, not cut over).
 RELEASE_NOT_WRITING = (
     "Ootel sulgemist saab vabastada ainult siis, kui sünkroonimine kirjutab Lovable'i "
-    "muudatused Juristidesse; praegu seda ei tehta."
+    "muudatused eelnõude töölauale; praegu seda ei tehta."
 )
 
 

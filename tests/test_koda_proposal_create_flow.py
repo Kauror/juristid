@@ -279,7 +279,7 @@ def test_the_teema_page_shows_the_proposal_the_check_and_the_document_once(
     page = signed_in.get(reverse("matters:matter_detail", kwargs={"pk": matter.pk}))
     body = page.content.decode()
     assert FOLLOW_UP_PROPOSAL_TEXT in body
-    assert "Järgmine samm on määramata" not in body
+    assert "Järgmine tegevus on määramata" not in body
     assert "Tutvu materjaliga" not in body
     rail = page.context["opinion_rail"]
     assert len(rail) == 1

@@ -116,7 +116,7 @@ def test_the_deadline_is_the_obligation_and_starts_nothing(page, base_url):
 
     current = page.locator("#praegune-tegevus")
     expect(current).not_to_contain_text("Koostan arvamuse")
-    expect(current).to_contain_text("Järgmine samm on määramata")
+    expect(current).to_contain_text("Järgmine tegevus on määramata")
     expect(current.locator(".curact__suggesttext")).to_have_text("Tutvu materjaliga")
     expect(page.locator("#tooplaan")).to_have_count(0)
     expect(page.locator(".metaline").first).to_contain_text(prepare_by)
@@ -146,7 +146,7 @@ def test_a_teema_filed_with_no_preparation_date_has_no_step(page, base_url):
     sign_in(page, base_url, SANDRA)
     a_new_matter(page, base_url)
 
-    expect(page.locator("#praegune-tegevus")).to_contain_text("Järgmine samm on määramata")
+    expect(page.locator("#praegune-tegevus")).to_contain_text("Järgmine tegevus on määramata")
 
 
 # ---------------------------------------------------------------------------
@@ -553,7 +553,7 @@ def test_a_past_marge_sets_no_step(page, base_url):
     record_marge(page, "Eelnõu jõudis Riigikokku", occurred_on=_past(2))
 
     chronology(page).get_by_text("Eelnõu jõudis Riigikokku").first.wait_for()
-    expect(page.locator("#praegune-tegevus")).to_contain_text("Järgmine samm on määramata")
+    expect(page.locator("#praegune-tegevus")).to_contain_text("Järgmine tegevus on määramata")
 
 
 def test_after_a_sent_opinion_the_panel_says_only_that_no_step_is_set(page, base_url):
@@ -567,7 +567,7 @@ def test_after_a_sent_opinion_the_panel_says_only_that_no_step_is_set(page, base
     _record_koda_opinion(page, base_url, sent_on=_past(1))
 
     current = page.locator("#praegune-tegevus")
-    expect(current).to_contain_text("Järgmine samm on määramata")
+    expect(current).to_contain_text("Järgmine tegevus on määramata")
     expect(current).not_to_contain_text("Menetlus võib jätkuda")
     expect(current).not_to_contain_text("Koja arvamus on saadetud")
     expect(current.get_by_role("link", name="lisa märge")).to_have_count(0)
@@ -578,14 +578,14 @@ def test_a_step_set_after_the_opinion_takes_the_panel(page, base_url):
     sign_in(page, base_url, SANDRA)
     a_new_matter(page, base_url)
     _record_koda_opinion(page, base_url, sent_on=_past(1))
-    expect(page.locator("#praegune-tegevus")).to_contain_text("Järgmine samm on määramata")
+    expect(page.locator("#praegune-tegevus")).to_contain_text("Järgmine tegevus on määramata")
 
     # `+ Lisa tegevus` since `Tavaline` left on 2026-10-07 (docs/adr/0143).
     set_next_step(page, "Vaatan läbi", _future(3))
 
     current = page.locator("#praegune-tegevus")
     current.get_by_text("Vaatan läbi").first.wait_for()
-    expect(current).not_to_contain_text("Järgmine samm on määramata")
+    expect(current).not_to_contain_text("Järgmine tegevus on määramata")
 
 
 # ---------------------------------------------------------------------------
@@ -749,7 +749,7 @@ def test_a_future_development_is_saved_and_reads_eesolev(page, base_url):
         ".uxtl__item", has=page.locator(".uxtl__mswhat", has_text="Riigikogu esimene lugemine")
     )
     expect(item.locator(".uxtl__msahead")).to_have_text("Eesolev")
-    expect(page.locator("#praegune-tegevus")).to_contain_text("Järgmine samm on määramata")
+    expect(page.locator("#praegune-tegevus")).to_contain_text("Järgmine tegevus on määramata")
 
 
 def _file_a_step(page, title: str):

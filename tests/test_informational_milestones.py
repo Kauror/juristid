@@ -130,7 +130,7 @@ def test_a_draft_laws_commencement_leaves_the_next_step_unset(
     client.force_login(specialist)
 
     zone = _zone(client, matter)
-    assert "Järgmine samm on määramata" in zone
+    assert "Järgmine tegevus on määramata" in zone
     assert LABEL not in zone
     page = _page(client, matter)
     # The milestone is still on the Teema — a date the file watches …
@@ -159,7 +159,7 @@ def test_a_do_step_beside_an_informational_milestone_is_the_next_step(client, sp
 
     zone = _zone(client, matter)
     assert "Koostan arvamuse" in zone
-    assert "Järgmine samm on määramata" not in zone
+    assert "Järgmine tegevus on määramata" not in zone
     assert matter.pk not in _missing(specialist, [matter])
 
 
@@ -194,7 +194,7 @@ def test_a_waiting_milestone_still_stands_in_for_the_step(client, specialist):
 
     zone = _zone(client, matter)
     assert "Ootan ministeeriumi tagasisidet" in zone
-    assert "Järgmine samm on määramata" not in zone
+    assert "Järgmine tegevus on määramata" not in zone
     assert matter.pk not in _missing(specialist, [matter])
 
 
@@ -210,7 +210,7 @@ def test_an_open_round_waiting_for_feedback_is_the_next_step(client, specialist)
     )
     client.force_login(specialist)
 
-    assert "Järgmine samm on määramata" not in _zone(client, matter)
+    assert "Järgmine tegevus on määramata" not in _zone(client, matter)
     assert matter.pk not in _missing(specialist, [matter])
 
 
@@ -365,7 +365,7 @@ def test_a_source_estimated_commencement_is_informational_too(client, specialist
     )
     client.force_login(specialist)
 
-    assert "Järgmine samm on määramata" in _zone(client, matter)
+    assert "Järgmine tegevus on määramata" in _zone(client, matter)
     assert matter.pk in _missing(specialist, [matter])
     record = MatterImportantDate.objects.get(matter=matter)
     # Not work at all, so never late: left out of the work population itself

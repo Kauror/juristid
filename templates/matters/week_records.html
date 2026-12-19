@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}{{ title }} · {% if department %}Osakond{% else %}Minu asjad{% endif %} · {{ application_name }}{% endblock %}
+{% block title %}{{ title }} · {% if department %}Osakond{% else %}Minu asjad{% endif %} — {{ application_name|lower }}{% endblock %}
 {% comment %}
 The records behind one figure of «Selle nädala ülevaade». The preset is the query
 string and nothing else: it is not a saved view, and «Eemalda eelseadistus»
@@ -33,7 +33,7 @@ leaves for the page the figure was on (app/matters/week_views.py).
             <th scope="row" class="wk__matter"><a href="{{ row.url }}" title="{{ row.matter.title }}">{{ row.matter.title }}</a></th>
             {% if department %}<td>{{ row.owner }}</td>{% endif %}
             {% if is_action %}<td>{{ row.what }}</td>{% endif %}
-            <td class="wk__date">{% if row.day %}<time datetime="{{ row.day|date:'Y-m-d' }}">{{ row.day|date:"d.m.Y" }}</time>{% else %}—{% endif %}</td>
+            <td class="wk__date">{% if row.day %}<time datetime="{{ row.day|date:'Y-m-d' }}">{{ row.day|date:"j.n.Y" }}</time>{% else %}—{% endif %}</td>
             <td>{{ row.note }}</td>
             {% if is_action %}<td>{{ row.actor }}</td>{% endif %}
           </tr>

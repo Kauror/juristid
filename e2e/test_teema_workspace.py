@@ -81,7 +81,7 @@ def test_the_current_action_loop_from_task_to_result_to_the_next_one(page, base_
 
     # The task is gone, its result is on the chronology, and the file is under
     # the row that carries it.
-    expect(page.locator("#praegune-tegevus")).to_contain_text("Järgmine samm on määramata")
+    expect(page.locator("#praegune-tegevus")).to_contain_text("Järgmine tegevus on määramata")
     expect(chronology(page)).to_contain_text("Vaatasin versiooni üle")
     expect(chronology(page).locator("a.uxtl__file", has_text="markused.pdf")).to_have_count(1)
 
@@ -351,7 +351,7 @@ def test_back_and_refresh_leave_the_workspace_correct(page, base_url):
     page.goto(url)
     page.wait_for_load_state("networkidle")
 
-    expect(page.locator("#praegune-tegevus")).to_contain_text("Järgmine samm on määramata")
+    expect(page.locator("#praegune-tegevus")).to_contain_text("Järgmine tegevus on määramata")
     expect(chronology(page)).to_contain_text("Helistasin ja sain vastuse")
 
 

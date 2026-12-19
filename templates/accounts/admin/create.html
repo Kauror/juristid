@@ -1,5 +1,5 @@
 {% extends "haldus/base.html" %}
-{% block title %}Uus kasutaja · {{ application_name }}{% endblock %}
+{% block title %}Uus kasutaja — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   Creating an account is not activating it. The new account waits — inactive,
@@ -23,7 +23,7 @@
     <p class="acctnote">Konto luuakse ootel olekus. Seejärel kinnita see ja saada kutse.</p>
     <div class="form__actions">
       <button type="submit" class="button button--primary">Salvesta</button>
-      <a class="button button--quiet" href="{% url 'account_admin:list' %}">Loobu</a>
+      <a class="button button--quiet" href="{% url 'account_admin:list' %}">Tühista</a>
     </div>
   </form>
 {% endblock %}

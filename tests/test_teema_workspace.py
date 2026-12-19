@@ -195,7 +195,7 @@ def test_the_completed_action_is_no_longer_the_current_one_after_a_refresh(
 
     body = _detail(signed_in, normal_matter)
 
-    assert "Järgmine samm on määramata" in body
+    assert "Järgmine tegevus on määramata" in body
     assert "Mida tegid?" not in body
     # `+ Järgmine tegevus` was the launcher's second chip and is gone: the one
     # ordinary way to set a next step is `PRAEGUNE TEGEVUS → + Lisa tegevus`
@@ -382,7 +382,7 @@ def test_a_double_submit_produces_exactly_one_completion_and_one_result(
 def test_with_no_current_action_there_is_no_completion_form(signed_in, normal_matter):
     body = _detail(signed_in, normal_matter)
 
-    assert "Järgmine samm on määramata" in body
+    assert "Järgmine tegevus on määramata" in body
     assert "Mida tegid?" not in body
     assert 'name="action_id"' not in body
     assert "+ Järgmine tegevus" not in body
@@ -482,8 +482,8 @@ def test_the_launcher_offers_its_choices_and_opens_none_of_them(signed_in, norma
 
     # The closing chip, last and without a `+`: it ends rather than adds.
     assert "+ Lõpeta teema" not in zone
-    assert ">Lõpeta teema</label>" in zone
-    assert zone.index(">Lõpeta teema</label>") > zone.index("+ Ülevaade / uudis")
+    assert ">Sulge teema</label>" in zone
+    assert zone.index(">Sulge teema</label>") > zone.index("+ Ülevaade / uudis")
 
     assert 'cx-panel" open' not in zone
     # Eight capture operations, eight saves. Nine until docs/adr/0170: the two

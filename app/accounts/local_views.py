@@ -655,7 +655,8 @@ def security_remove(request: HttpRequest) -> HttpResponse:
     if local_auth.second_factor_mandatory(user):
         messages.error(
             request,
-            "Sinu kontol on teine tegur kohustuslik. Saad autentimisrakenduse välja vahetada, "
+            "Sinu kontol on autentimisrakendus kohustuslik. Saad autentimisrakenduse välja "
+            "vahetada, "
             "aga mitte eemaldada.",
         )
         return redirect("accounts:security")

@@ -252,7 +252,7 @@ def test_muuda_teemat_still_saves_juristids_own_fields(signed_in, synced, other_
         {
             "title": "Juristi oma pealkiri",
             "owner": str(other_specialist.pk),
-            "brief_summary": "Juristide kokkuvõte",
+            "brief_summary": "Eelnõude töölaua kokkuvõte",
             "received_date": "",
             "response_deadline": "",
         }
@@ -262,7 +262,7 @@ def test_muuda_teemat_still_saves_juristids_own_fields(signed_in, synced, other_
     response = signed_in.post(_url("matters:matter_edit", synced), data)
     assert response.status_code == 302, response.content.decode()[:2000]
     synced.refresh_from_db()
-    assert synced.brief_summary == "Juristide kokkuvõte"
+    assert synced.brief_summary == "Eelnõude töölaua kokkuvõte"
     assert synced.title.startswith("Näidisteema")
     assert synced.owner_id != other_specialist.pk
     assert (synced.received_date, synced.response_deadline) == (dt.date(2099, 1, 5), DEADLINE)

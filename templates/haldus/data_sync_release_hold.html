@@ -1,5 +1,5 @@
 {% extends "haldus/base.html" %}
-{% block title %}Ootel sulgemine · Lovable · Haldus · {{ application_name }}{% endblock %}
+{% block title %}Ootel sulgemine · Lovable · Haldus — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   A closure from Lovable held for Juristid-only work (TL-02, docs/adr/0213
@@ -29,7 +29,7 @@
       </label>
       <div class="form__actions">
         <button type="submit" class="button button--primary">Sulge teema</button>
-        <a class="button button--quiet" href="{% url 'haldus:lovable' %}">Loobu</a>
+        <a class="button button--quiet" href="{% url 'haldus:lovable' %}">Tühista</a>
       </div>
     </form>
   </section>

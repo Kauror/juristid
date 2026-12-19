@@ -1,5 +1,5 @@
 <li class="regwatch__row">
-  <span class="regwatch__date">{{ finding.occurred_on|date:"d.m.Y"|default:"—" }}</span>
+  <span class="regwatch__date">{{ finding.occurred_on|date:"j.n.Y"|default:"—" }}</span>
   <div class="regwatch__body">
     {% if finding.url %}<a href="{{ finding.url }}" target="_blank" rel="noopener noreferrer">{{ finding.shown_title }}</a>{% else %}<span>{{ finding.shown_title }}</span>{% endif %}
     <span class="regwatch__meta">{{ finding.target.get_source_display }}{% if finding.detail %} · {{ finding.detail }}{% endif %}</span>

@@ -96,8 +96,8 @@ LOVABLE_REASONS = {
         "Järgmise tegevuse sõnastus muutus; liigi (tee/oota/jälgi) otsustab inimene."
     ),
     "DATE_WITH_TEXT_CHANGE": "Kuupäev muutus koos sõnastusega.",
-    "NO_SOURCE_STEP": "Juristides pole sellest allikast tulnud tegevust.",
-    "STEP_NOT_FROM_SOURCE_WORDING": "Juristide tegevus ei põhine allika sõnastusel.",
+    "NO_SOURCE_STEP": "Eelnõude töölaual pole sellest allikast tulnud tegevust.",
+    "STEP_NOT_FROM_SOURCE_WORDING": "Eelnõude töölaua tegevus ei põhine allika sõnastusel.",
     "DATE_CLEARED": "Allikas kustutati kuupäev.",
     "DATE_IN_PAST": "Uus kuupäev on möödas; see muutuks kohe hilinenuks.",
     "STEP_DATE_NOT_EXACT": "Tegevuse kuupäev pole täpne päev.",
@@ -115,14 +115,14 @@ LOVABLE_REASONS = {
         "Allikas on «välja» või saatmise kuupäev (ka «ei saatnud»): uut küsimist ei looda."
     ),
     "REQUEST_ON_INITIATIVE": "Koja algatusel pole uut arvamuse küsimist.",
-    "COMMENCEMENT_DAY_CLASH": "Juristides on samal päeval juba teine jõustumise kirje.",
+    "COMMENCEMENT_DAY_CLASH": "Eelnõude töölaual on samal päeval juba teine jõustumise kirje.",
     "CONTINUATION_CHANGED": (
         "Lovable'i menetlusetappide seos muutus; jätku kirjutamine sulgeks teema, nii et "
         "selle otsustab inimene."
     ),
     # New topics (docs/adr/0213).
     "UUID_HELD_BY_TOMBSTONE": (
-        "Selle Lovable'i tunnusega teema on Juristides kustutatud; seda ei looda uuesti."
+        "Selle Lovable'i tunnusega teema on eelnõude töölaual kustutatud; seda ei looda uuesti."
     ),
     "UUID_HELD_BY_UNSYNCED_TEEMA": (
         "Selle Lovable'i tunnust hoiab teema, mis pole sünkroonimises; seose otsustab inimene."
@@ -142,7 +142,7 @@ LOVABLE_REASONS = {
     "RESOLVED": "Inimene otsustas; masin seda ei loo.",
     # Source authority's technical holds (docs/adr/0213 §10): nothing else waits.
     "SUCCESSOR_NOT_IN_JURISTID": (
-        "Lovable'i järgi jätkub teema teise teemana, mida Juristides veel pole; teema "
+        "Lovable'i järgi jätkub teema teise teemana, mida eelnõude töölaual veel pole; teema "
         "suletakse jätkuna, kui järglane on olemas."
     ),
     "SUCCESSOR_AMBIGUOUS": "Lovable'i menetlusetappide seos nimetab mitu järglast või iseenda.",
@@ -154,24 +154,26 @@ LOVABLE_REASONS = {
         "Lovable'i menetlusetappide seosed viivad ringiga tagasi samale teemale; "
         "teema elukäiku ei muudetud."
     ),
-    "STAGE_UNMAPPED": "Lovable'i hetkeseisu silti ei saa Juristide hetkeseisuks kaardistada.",
-    "LIFECYCLE_HELD": "Ootab teema sulgemist (järglane puudub Juristides).",
+    "STAGE_UNMAPPED": "Lovable'i hetkeseisu silti ei saa eelnõude töölaua hetkeseisuks "
+    "kaardistada.",
+    "LIFECYCLE_HELD": "Ootab teema sulgemist (järglane puudub eelnõude töölaual).",
     "CLOSURE_HOLD_BREAKER": (
-        "Ühe öö uusi ootel sulgemisi (Juristides pooleli töö) oli üle piiri; "
+        "Ühe öö uusi ootel sulgemisi (eelnõude töölaual pooleli töö) oli üle piiri; "
         "öö ei kirjutanud midagi."
     ),
     "CLOSURE_HELD_AT_WRITE": (
-        "Kirjutamise hetkel ilmus Juristides pooleli töö ja sulgemine jäi ootele; selle teema "
+        "Kirjutamise hetkel ilmus eelnõude töölaual pooleli töö ja sulgemine jäi ootele; selle "
+        "teema "
         "muud muudatused ootavad järgmist ööd."
     ),
     "LOCAL_WORK_AT_CLOSURE": (
-        "Lovable sulges teema, kuid Juristides on pooleli töö (planeeritud tegevus, "
+        "Lovable sulges teema, kuid eelnõude töölaual on pooleli töö (planeeritud tegevus, "
         "järelkontroll, kodulehe ülevaade või kaasamise ootus); sulgemine ootab, midagi "
         "ei tühistatud."
     ),
-    "RESTORED_SOURCE_VALUE": "Lovable'i väärtus taastati; Juristides oli seda muudetud.",
+    "RESTORED_SOURCE_VALUE": "Lovable'i väärtus taastati; eelnõude töölaual oli seda muudetud.",
     "ANSWERED_IN_JURISTID_NOT_IN_LOVABLE": (
-        "Arvamuse küsimine on Juristides vastatud või lõpetatud, kuid Lovable pole saatmist "
+        "Arvamuse küsimine on eelnõude töölaual vastatud või lõpetatud, kuid Lovable pole saatmist "
         "veel kirja pannud; uut küsimist ei looda."
     ),
     "RESTORE_BREAKER": (
@@ -179,19 +181,19 @@ LOVABLE_REASONS = {
         "taastamised ootavad."
     ),
     "HISTORY_OWNER_UNRESOLVED": (
-        "Ajaloolise teema vastutaja nimi ei vasta ühelegi Juristide kasutajale "
+        "Ajaloolise teema vastutaja nimi ei vasta ühelegi eelnõude töölaua kasutajale "
         "(endine töötaja); nimi jääb Lovable'i allikasse."
     ),
     "HISTORY_REOPENED_OUTSIDE_SCOPE": (
         "Lovable avas ajaloolise teema uuesti, kuid see pole Lovable'i operatiivses "
-        "ulatuses; Juristides ei muudetud midagi."
+        "ulatuses; eelnõude töölaual ei muudetud midagi."
     ),
     "REGISTER_OPEN_OUTSIDE_SCOPE": (
         "Lovable'i järgi on teema avatud, kuid see pole Lovable'i operatiivses ulatuses ja "
-        "Juristides on see arhiivikirje; teemat ei avatud ega viidud tööregistrisse."
+        "eelnõude töölaual on see arhiivikirje; teemat ei avatud ega viidud tööregistrisse."
     ),
     "OPEN_ARCHIVE_PROMOTED": (
-        "Lovable'i järgi avatud teema oli Juristides arhiivikirje; see muudeti täielikuks "
+        "Lovable'i järgi avatud teema oli eelnõude töölaual arhiivikirje; see muudeti täielikuks "
         "kirjeks, et see oleks töölaual ja avatud teemade arvus."
     ),
     "CLOSURE_REASON_UNKNOWN": (
@@ -219,14 +221,14 @@ LOVABLE_REASONS = {
     ),
     "INSTRUMENT_UNMAPPED": "Õigusakti silt ei vasta ühelegi kehtivale liigile.",
     "INSTRUMENT_SEVERAL": "Õigusakti silt nimetab mitu liiki; teemal saab olla üks.",
-    "INSTRUMENT_CLEARED": "Lovable'is eemaldati õigusakt; Juristide liigitust ei kustutata.",
+    "INSTRUMENT_CLEARED": "Lovable'is eemaldati õigusakt; eelnõude töölaua liigitust ei kustutata.",
     "RECEIVED_IN_FUTURE": "Saabumise kuupäev on tulevikus.",
     "RECEIVED_ON_INITIATIVE": "Koja algatusel pole saabumise kuupäeva.",
     "SCOPE_NOT_REPRESENTABLE": (
-        "Juristides pole operatiivse ulatuse mõistet; ulatusest väljumine ei sulge teemat."
+        "Eelnõude töölaual pole operatiivse ulatuse mõistet; ulatusest väljumine ei sulge teemat."
     ),
     "COMMENCEMENT_CHANGED_OR_REMOVED": (
-        "Lovable'is muudeti või eemaldati jõustumine; Juristide kirjet ei tühistata ise."
+        "Lovable'is muudeti või eemaldati jõustumine; eelnõude töölaua kirjet ei tühistata ise."
     ),
     "COMMENCEMENT_UNREADABLE": "Jõustumise liiki või päeva ei saa üheselt lugeda.",
     "LINK_REMOVED_KEPT": "Lovable'is eemaldati OneNote'i link; allikaviiteid ei kustutata.",
@@ -286,7 +288,7 @@ LOVABLE_COHORT_LABELS = {
 #: with the newest observation if APPLY were on. Never an activation.
 LOVABLE_SIMULATION_LABELS = {
     "SAFE_UPDATE_CANDIDATE": "Ohutu uuenduse kandidaat",
-    "LOCAL_KEPT": "Juristide muudatus jääb alles",
+    "LOCAL_KEPT": "Eelnõude töölaua muudatus jääb alles",
     "CONFLICT": "Vastuolu",
     "MANUAL_REVIEW": "Vajab inimese otsust",
     "MISSING_BASELINE": "Viimati rakendatud väärtus pole teada",

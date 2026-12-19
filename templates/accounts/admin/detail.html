@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ person.display_name }} · Kasutajad · {{ application_name }}{% endblock %}
+{% block title %}{{ person.display_name }} · Kasutajad — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   One account: identity, role, permissions, status, security and history, with
@@ -71,7 +71,7 @@
       {% for toggle in administrative_toggles %}
         {% include "accounts/admin/toggle.html" %}
       {% endfor %}
-      <p class="acctnote">Haldusõigused ei anna ligipääsu tööde sisule. Haldajal on kohustuslik teine tegur.</p>
+      <p class="acctnote">Haldusõigused ei anna ligipääsu tööde sisule. Halduril on kohustuslik autentimisrakendus.</p>
     </fieldset>
 
     <div class="form__actions">
@@ -155,7 +155,7 @@
     </dl>
     {% if has_second_factor and may_act_on_account %}
       <div class="acctactions">
-        {% include "accounts/admin/action.html" with route="account_admin:reset_second_factor" label="Lähtesta teine tegur" kind="secondary" %}
+        {% include "accounts/admin/action.html" with route="account_admin:reset_second_factor" label="Lähtesta autentimisrakendus" kind="secondary" %}
       </div>
     {% endif %}
   </section>

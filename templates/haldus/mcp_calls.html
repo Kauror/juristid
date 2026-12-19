@@ -1,5 +1,5 @@
 {% extends "haldus/base.html" %}
-{% block title %}MCP päringud · Haldus · {{ application_name }}{% endblock %}
+{% block title %}MCP päringud · Haldus — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   Haldus → MCP päringud (docs/adr/0252): the tool calls ChatGPT and other connected AI clients made of
@@ -28,14 +28,14 @@
       </label>
       <button type="submit" class="button button--secondary">Näita</button>
     </form>
-    <p class="regwatch__meta">Siin on tööriistakutsed, mille ChatGPT (või mõni muu ühendatud AI) Juristidile tegi; inimese enda küsimust Juristid ei näe. Kutseid hoitakse {{ retention }} päeva{% if oldest %}, vanim on {{ oldest|date:"j.n.Y" }}{% endif %}; vanemad kustutatakse igaöises hoolduses.</p>
+    <p class="regwatch__meta">Siin on tööriistakutsed, mille ChatGPT (või mõni muu ühendatud AI) eelnõude töölauale tegi; inimese enda küsimust eelnõude töölaud ei näe. Kutseid hoitakse {{ retention }} päeva{% if oldest %}, vanim on {{ oldest|date:"j.n.Y" }}{% endif %}; vanemad kustutatakse igaöises hoolduses.</p>
   </section>
 
   {% if not total %}
   {# One empty state, not six panels each saying «… pole» (audit A-31). #}
   <section class="panel" aria-labelledby="mcpcalls-none">
     <h2 class="acctsection__title" id="mcpcalls-none">Kutseid pole</h2>
-    <p class="regwatch__meta">{% if tool or shown %}Valitud perioodil ja filtritega ei tulnud ühtegi MCP kutset.{% else %}Valitud perioodil ei teinud ükski ühendatud AI Juristidile ühtegi kutset.{% endif %}</p>
+    <p class="regwatch__meta">{% if tool or shown %}Valitud perioodil ja filtritega ei tulnud ühtegi MCP kutset.{% else %}Valitud perioodil ei teinud ükski ühendatud AI eelnõude töölauale ühtegi kutset.{% endif %}</p>
   </section>
   {% else %}
   <section class="panel" aria-labelledby="mcpcalls-totals">
@@ -54,7 +54,7 @@
         <thead><tr><th scope="col">Tööriist</th><th scope="col">Küsimus ja tulemus</th><th scope="col">Korda</th></tr></thead>
         <tbody>{% for t, text, n in empty_searches %}<tr><td class="mono">{{ t }}</td><td>{{ text }}</td><td>{{ n }}</td></tr>{% endfor %}</tbody>
       </table></div>
-      <p class="regwatch__meta">Siit paistab, mida ChatGPT küsis ja Juristid ei osanud vastata: seda tasub tööriistades parandada.</p>
+      <p class="regwatch__meta">Siit paistab, mida ChatGPT küsis ja eelnõude töölaud ei osanud vastata: seda tasub tööriistades parandada.</p>
     {% else %}<p class="regwatch__meta">Sellel perioodil pole tühje ega ebaõnnestunud kutseid.</p>{% endif %}
   </section>
 

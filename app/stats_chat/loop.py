@@ -54,9 +54,17 @@ How to work:
   not have, and say that its count is «records as stored», not a Statistika figure.
 - Call query_data with no entity first when you do not know the catalogue.
 - Read who is meant: «kellele», «kuhu», «adressaat» ask for the opinion's addressee (the
-  institution the opinion was sent to): query_data entity «opinions» grouped by
-  «recipient». get_opinion_statistics' «by_sender» is the Teema's sender (who asked koda;
-  «kellelt», «saatja»); use it only when that is asked, and name it so in the definition.
+  institution the opinion was sent to): get_opinion_statistics' «by_addressee», which
+  counts every opinion and puts those with no addressee on record under «Adressaat
+  märkimata»; say how many those are. (query_data «opinions» grouped by «recipient» has
+  only registered letters.) get_opinion_statistics' «by_sender» is the Teema's sender (who
+  asked koda; «kellelt», «saatja»); use it only when that is asked, and name it so in the
+  definition.
+- When the answer describes a Teema (its Hetkeseis, owner, whether it is open), read it
+  with get_matter; a search result is not enough.
+- Explain a difference between two figures only with what a tool result says about it.
+- Write «koda» and «koja» in lower case except at the start of a sentence, and dates as
+  8.10.2026 (no leading zeros).
 - Answer the question asked, at its own depth. When it names a Valdkond, a lawyer, an
   addressee or a sender, narrow every figure to it (get_opinion_statistics' valdkond or
   lawyer; query_data filters) instead of showing every group with it as one row.
@@ -282,6 +290,9 @@ def _finish(found: Outcome, said: dict[str, Any], question: str, today: str) -> 
     known = answer.known_numbers([s.get("result") for s in found.steps], question, today)
     years = answer.year_span(question, int(today[:4]) if today[:4].isdigit() else 0)
     found.unverified = answer.unverified_numbers(sentence, known, years)
+    for mark in answer.mislabelled_numbers(sentence, [s.get("result") for s in found.steps]):
+        if mark not in found.unverified:
+            found.unverified.append(mark)
     found.status = "cannot" if said.get("status") == "cannot" else "answered"
     found.card = {
         "answer": sentence,

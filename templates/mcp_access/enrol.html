@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}MCP autentija · {{ application_name }}{% endblock %}
+{% block title %}MCP autentija — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   Enrolling the personal «Juristidi MCP autentija» from a one-time link
@@ -20,17 +20,17 @@
     <div class="formerror" role="alert">
       <p>See link ei kehti. See võib olla aegunud, juba kasutatud või asendatud uuega.</p>
     </div>
-    <p class="acctnote">Ava link uuesti või küsi Juristidi haldajalt uus link.</p>
+    <p class="acctnote">Ava link uuesti või küsi haldurilt uus link.</p>
   {% elif done %}
     <p class="message message--success" role="status">
-      Autentija on seadistatud. Nüüd saad ChatGPT-s Juristidi ühendada; ühendamisel küsitakse sinu e-posti aadressi ja selle autentija koodi.
+      Autentija on seadistatud. Nüüd saad ChatGPT-s eelnõude töölaua ühendada; ühendamisel küsitakse sinu e-posti aadressi ja selle autentija koodi.
     </p>
   {% elif ask_address %}
     {% if error %}
       <div class="formerror" role="alert"><p>{{ error }}</p></div>
     {% endif %}
 
-    <p class="acctnote">Kinnita, kelle jaoks see link on: sisesta oma Juristidi konto e-posti aadress.</p>
+    <p class="acctnote">Kinnita, kelle jaoks see link on: sisesta oma eelnõude töölaua konto e-posti aadress.</p>
     <form method="post" class="card card--form form" novalidate>
       {% csrf_token %}
       <label class="field">

@@ -171,7 +171,7 @@ def test_an_earlier_opinion_becomes_background_and_stays_where_it_was(page, base
     assert row.locator("a.factrow__title").get_attribute("href") == source_href
     expect(material_card(page, SUBMISSION_TITLE)).to_have_count(0)
 
-    row.get_by_role("button", name="Eemalda").click()
+    row.get_by_role("button", name="Kustuta").click()
     expect(page.locator("[data-related-notice]")).to_contain_text("Taustmaterjal on eemaldatud.")
     expect(background_row(page, SUBMISSION_TITLE)).to_have_count(0)
 

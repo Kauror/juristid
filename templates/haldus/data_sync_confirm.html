@@ -1,5 +1,5 @@
 {% extends "haldus/base.html" %}
-{% block title %}Sünkrooni nüüd · Lovable · Haldus · {{ application_name }}{% endblock %}
+{% block title %}Sünkrooni nüüd · Lovable · Haldus — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   «Sünkrooni nüüd»: the confirmation states the current mode and what a run
@@ -18,7 +18,7 @@
     <p class="dsync__effect">{{ mode_effect }}</p>
     <ul class="dsync__warnings">
       <li>Lovable'isse ei kirjutata midagi: ühendus ainult loeb.</li>
-      <li>Kohalikku muudatust ei kirjutata üle: kui nii Juristides kui ka Lovable'is on väli muutunud, jääb see vastuoluna ülevaatusele.</li>
+      <li>Kohalikku muudatust ei kirjutata üle: kui nii eelnõude töölaual kui ka Lovable'is on väli muutunud, jääb see vastuoluna ülevaatusele.</li>
       <li>Taotluse käivitab server; tulemus ilmub Lovable'i ülevaatele. Korraga saab olla üks taotlus.</li>
       <li>Kui režiim muutub enne, kui server taotluse käivitab, jäetakse taotlus käivitamata.</li>
     </ul>
@@ -39,7 +39,7 @@
         </div>
         <div class="form__actions">
           <button type="submit" class="button button--primary">Kinnitan: sünkrooni režiimis «{{ mode_label }}»</button>
-          <a class="button button--quiet" href="{% url 'haldus:data_sync' %}">Loobu</a>
+          <a class="button button--quiet" href="{% url 'haldus:data_sync' %}">Tühista</a>
         </div>
       </form>
     {% endif %}

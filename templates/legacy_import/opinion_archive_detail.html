@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ row.title|default:"Arhiivi kiri" }} · {{ application_name }}{% endblock %}
+{% block title %}{{ row.title|default:"Arhiivi kiri" }} — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   One archive letter.
@@ -29,7 +29,7 @@
   <div class="pagehead">
     <h1 class="pagehead__title">{{ row.title|default:"Pealkirjata kiri" }}</h1>
     <span class="pagehead__context">
-      {% if row.document_date %}<time datetime="{{ row.document_date|date:'Y-m-d' }}">{{ row.document_date|date:"d.m.Y" }}</time> · {% endif %}
+      {% if row.document_date %}<time datetime="{{ row.document_date|date:'Y-m-d' }}">{{ row.document_date|date:"j.n.Y" }}</time> · {% endif %}
       {{ row.recipient|default:"saaja teadmata" }}
     </span>
   </div>
@@ -57,7 +57,7 @@
       {% endif %}
     {% else %}
       <p class="archletter__empty">
-        Selle kirja teksti ei ole Juristidesse loetud. Sisu näed, kui avad kirja.
+        Selle kirja teksti ei ole eelnõude töölauale loetud. Sisu näed, kui avad kirja.
         {% if text %}Tekstituvastus: {{ text.get_state_display }}{% if text.note %} · {{ text.note }}{% endif %}.{% endif %}
       </p>
     {% endif %}
@@ -87,7 +87,7 @@
             {% endif %}
             <span class="badge">{{ link_row.link.get_basis_display }}</span>
             {% if link_row.link.linked_by %}<span class="archletter__meta">{{ link_row.link.linked_by.display_name }}</span>{% endif %}
-            {% if link_row.link.linked_at %}<span class="archletter__meta">{{ link_row.link.linked_at|date:"d.m.Y" }}</span>{% endif %}
+            {% if link_row.link.linked_at %}<span class="archletter__meta">{{ link_row.link.linked_at|date:"j.n.Y" }}</span>{% endif %}
             {% if link_row.may_withdraw %}
               <form class="archletter__action" method="post"
                     action="{% url 'legacy_import:opinion_archive_link' pk=binary.pk %}">
@@ -97,7 +97,7 @@
                   no reference, and its link must still be removable.
                 {% endcomment %}
                 <input type="hidden" name="teema" value="{{ link_row.link.matter_id }}">
-                <button type="submit" class="button button--quiet button--tiny" name="action" value="unlink">Eemalda</button>
+                <button type="submit" class="button button--quiet button--tiny" name="action" value="unlink">Kustuta</button>
               </form>
             {% endif %}
           </li>
@@ -242,7 +242,7 @@
               <td>{{ occurrence.original_filename }}</td>
               <td>
                 {% if occurrence.filename_date %}
-                  <time datetime="{{ occurrence.filename_date|date:'Y-m-d' }}">{{ occurrence.filename_date|date:"d.m.Y" }}</time>
+                  <time datetime="{{ occurrence.filename_date|date:'Y-m-d' }}">{{ occurrence.filename_date|date:"j.n.Y" }}</time>
                 {% else %}—{% endif %}
               </td>
             </tr>
@@ -274,7 +274,7 @@
               <span class="archletter__meta">{{ candidate.supersession_reason|truncatechars:140 }}</span>
             {% endif %}
             {% if candidate.superseded_at %}
-              <span class="archletter__meta">{{ candidate.superseded_at|date:"d.m.Y" }}</span>
+              <span class="archletter__meta">{{ candidate.superseded_at|date:"j.n.Y" }}</span>
             {% endif %}
           </li>
         {% endfor %}
@@ -295,7 +295,7 @@
           <div class="archletter__fact">
             <dt>Postipoisi kiri</dt>
             <dd>
-              {{ record.letter.kirja_id }}{% if record.letter.registered_on %} <span class="archletter__meta">· {{ record.letter.registered_on|date:"d.m.Y" }}</span>{% endif %}
+              {{ record.letter.kirja_id }}{% if record.letter.registered_on %} <span class="archletter__meta">· {{ record.letter.registered_on|date:"j.n.Y" }}</span>{% endif %}
               {% if record.letter.department %}<span class="archletter__sub">{{ record.letter.department }}</span>{% endif %}
             </dd>
           </div>

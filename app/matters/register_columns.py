@@ -208,7 +208,7 @@ def load_facts(
             .filter(is_open=True)
             .values_list("pk", flat=True)
         ):
-            facts.attention[pk].append("Järgmine samm puudub")
+            facts.attention[pk].append("Järgmine tegevus puudub")
     if _needs(columns, "allikas"):
         from app.legacy_import.current_state import CurrentRegisterState
         from app.legacy_import.source_pages import MatterSourcePage
@@ -267,7 +267,7 @@ def _next(matter: Matter, facts: Facts) -> str:
     instruction = facts.source_instructions.get(matter.pk)
     if instruction:
         return f"Excelist: {instruction}"
-    return "Puudub — teema on suletud" if not matter.is_open else "Järgmine samm puudub"
+    return "Puudub — teema on suletud" if not matter.is_open else "Järgmine tegevus puudub"
 
 
 def _date(matter: Matter, facts: Facts) -> Any:
@@ -521,10 +521,10 @@ CATALOGUE: tuple[Column, ...] = (
     ),
     Column(
         "samm",
-        "Järgmise sammu kuupäev",
+        "Järgmise tegevuse kuupäev",
         False,
         False,
-        (Cell("Järgmise sammu kuupäev", _step_date, 14),),
+        (Cell("Järgmise tegevuse kuupäev", _step_date, 14),),
     ),
     Column("tahelepanu", "Tähelepanu", False, False, (Cell("Tähelepanu", _attention, 28, True),)),
     Column(

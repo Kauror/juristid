@@ -97,10 +97,10 @@ def test_sync_now_is_confirmed_with_the_mode_and_recorded_once(
     # The confirmation says the mode and what it does; cancelling records nothing.
     page.get_by_role("link", name="Sünkrooni nüüd").click()
     expect(page.get_by_role("heading", name="Sünkrooni Lovable nüüd")).to_be_visible()
-    expect(page.get_by_text("Juristide teemasid ei muudeta.", exact=False)).to_be_visible()
+    expect(page.get_by_text("Eelnõude töölaua teemasid ei muudeta.", exact=False)).to_be_visible()
     confirm = page.get_by_role("button", name="Kinnitan: sünkrooni režiimis «Ainult võrdlus»")
     expect(confirm).to_be_visible()
-    page.get_by_role("link", name="Loobu").click()
+    page.get_by_role("link", name="Tühista").click()
     page.wait_for_url(f"{local_base_url}{PAGE}")
     assert _requests() == []
 

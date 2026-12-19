@@ -200,7 +200,7 @@ def test_the_same_file_twice_is_kept_and_announced(signed_in, specialist, eviden
     assert said[-2:] == [
         "Dokument on salvestatud.",
         "Sama fail on sellel teemal juba olemas: «esimene.pdf». "
-        "Salvestati teine koopia; vajadusel eemalda üks neist.",
+        "Salvestati teine koopia; vajadusel kustuta üks neist.",
     ]
     assert Document.objects.filter(matter=matter).count() == 2
 

@@ -653,7 +653,7 @@ def test_the_intervention_row_states_the_missing_deadline_and_nothing_else(page,
     # «samm puudub» over that deadline, because «tähtaeg puudub» would be false
     # (54e5fb29). Which of the two a shard sees depends on what the tests before
     # it filed, so both are allowed and neither may be silent.
-    quiet = [text for text in texts if "järgmine samm määramata" in text]
+    quiet = [text for text in texts if "järgmine tegevus määramata" in text]
     for text in quiet:
         assert "tähtaeg puudub" in text or "arvamuse tähtaeg" in text, text
     if not quiet:

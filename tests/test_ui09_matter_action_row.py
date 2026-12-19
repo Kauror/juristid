@@ -31,7 +31,7 @@ ROW_ORDER = [
     "+ Kaasamine",
     "+ Koja arvamus / kohtumine",
     "+ Lisa",
-    "Lõpeta teema",
+    "Sulge teema",
 ]
 
 

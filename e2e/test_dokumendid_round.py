@@ -1,6 +1,6 @@
 """Dokumendid round, 2026-10-26, in a real browser.
 
-The list: one way to the document page (the title), «↑ Lae üles», and the
+The list: one way to the document page (the title), «↑ Laadi üles», and the
 row's actions side by side. The document page: what the file is, then «Ava
 fail» or «Laadi alla» as the primary action, the copy icon, and «Muuda
 dokumenti» folded away until asked for — opening by itself when a correction
@@ -45,7 +45,7 @@ def filed(page, base_url):
 def test_the_list_is_file_first_with_one_action_cluster(page, base_url, filed):
     page.set_viewport_size({"width": 1440, "height": 900})
     expect(page.get_by_role("link", name="Vaata sisu")).to_have_count(0)
-    upload = page.get_by_role("button", name="↑ Lae üles")
+    upload = page.get_by_role("button", name="↑ Laadi üles")
     expect(upload).to_be_visible()
     expect(page.get_by_role("button", name=re.compile("Lae dokument"))).to_have_count(0)
     upload.click()
@@ -54,7 +54,7 @@ def test_the_list_is_file_first_with_one_action_cluster(page, base_url, filed):
     row = page.locator(".doctable tbody tr", has_text="Ministeeriumi kiri")
     cluster = row.locator(".doctable__actions")
     ava = cluster.get_by_role("link", name=re.compile("^Ava Ministeeriumi kiri"))
-    download = cluster.get_by_role("link", name="Tõmba alla Ministeeriumi kiri")
+    download = cluster.get_by_role("link", name="Laadi alla Ministeeriumi kiri")
     menu = cluster.locator("summary", has_text="⋯")
     for control in (ava, download, menu):
         expect(control).to_be_visible()
@@ -127,8 +127,8 @@ def test_muuda_dokumenti_is_folded_until_asked_for(page, base_url, filed):
     expect(title_box).to_be_visible()
     for label in ("Salvesta uus versioon", "Salvesta pealkiri", "Salvesta liik"):
         expect(manage.get_by_role("button", name=label)).to_have_count(1)
-    manage.get_by_text("Eemalda dokument").click()
-    expect(manage.get_by_role("button", name="Eemalda", exact=True)).to_be_visible()
+    manage.get_by_text("Kustuta dokument").click()
+    expect(manage.get_by_role("button", name="Kustuta", exact=True)).to_be_visible()
 
     # A refused correction lands with its form open and the message above it.
     page.evaluate("document.querySelector('#muuda-dokumenti input[name=title]').required = false")

@@ -136,7 +136,7 @@ _FROM_OUTCOME = {
 
 STATUS_LABELS = {
     SyncRunStatus.SUCCEEDED: "Õnnestus",
-    SyncRunStatus.REVIEW_ONLY: "Peatatud: Juristidesse ei kirjutatud",
+    SyncRunStatus.REVIEW_ONLY: "Peatatud: eelnõude töölauale ei kirjutatud",
     SyncRunStatus.FAILED: "Ebaõnnestus",
     SyncRunStatus.RUNNING: "Käib",
 }
@@ -146,20 +146,20 @@ _HELD_BY_RUN = {
     "CIRCUIT_BREAKER": "Liiga palju muudatusi korraga; öö jäi kirjutamata.",
     "NO_VERIFIED_BACKUP": "Värsket kontrollitud varukoopiat polnud; öö jäi kirjutamata.",
 }
-COMPARE_ONLY_NOTE = "Võrdlusrežiim: Juristidesse ei kirjutata."
+COMPARE_ONLY_NOTE = "Võrdlusrežiim: eelnõude töölauale ei kirjutata."
 VERIFY_STOPPED_NOTE = (
     "Jäi kirjutamata: selle öö varasema teema tagasilugemine ebaõnnestus ja öö peatati."
 )
 VERIFY_FAILED_NOTE = "Kirjutati, kuid tagasilugemine ei vastanud kirjutatule; vaata teema üle."
-WRITE_FAILED_NOTE = "Teema kirjutamine ebaõnnestus; Juristides ei muudetud midagi."
+WRITE_FAILED_NOTE = "Teema kirjutamine ebaõnnestus; eelnõude töölaual ei muudetud midagi."
 #: Why a field was not compared, by the topic's own recorded `*` decision.
 NOT_COMPARED_NOTES = {
     "IDENTIFIER_CHANGED": "Teema number muutus Lovable'is; välju ei võrreldud.",
     "SOURCE_MISSING": "Teemat polnud Lovable'i lugemises; välju ei võrreldud.",
 }
-NOT_RECONCILED_NOTE = "Öö katkes enne Juristidega võrdlemist ({code})."
+NOT_RECONCILED_NOTE = "Öö katkes enne eelnõude töölauaga võrdlemist ({code})."
 NOT_RECONCILED = (
-    "Sünkroonimine katkes pärast Lovable'i lugemist: muudatusi ei võrreldud Juristidega "
+    "Sünkroonimine katkes pärast Lovable'i lugemist: muudatusi ei võrreldud eelnõude töölauaga "
     "ja seda lugemist ei kasutata järgmise öö võrdluses."
 )
 VERIFY_STOPPED_NIGHT = (
@@ -169,12 +169,13 @@ VERIFY_STOPPED_NIGHT = (
 UNEXPLAINED_NOTE = "Selle öö võrdlus ei salvestanud selle välja kohta otsust."
 REBASED_NOTE = (
     "Lovable'i registri ümberehitus viis teema selle lugemise seisu; "
-    "uus lähtekoht ja Juristid on kooskõlas."
+    "uus lähtekoht ja eelnõude töölaud on kooskõlas."
 )
 
 NO_CHANGES = "Lovable'is ei tuvastatud muudatusi."
 GONE_NOTE = (
-    "{n} muudatust teemadel, mida Juristides enam ei sünkroonita (asendatud või kustutatud); "
+    "{n} muudatust teemadel, mida eelnõude töölaual enam ei sünkroonita (asendatud või "
+    "kustutatud); "
     "neid siin ei näidata."
 )
 FIRST_READING = "Esimene öine lugemine: see on lähtepunkt. Muudatusi näeb alates järgmisest ööst."
@@ -475,7 +476,7 @@ def _result(
             return FAILED, VERIFY_FAILED_NOTE
         return APPLIED, _elsewhere(applied_in, night)
     if resolved_at is not None:
-        return RESOLVED, f"Lahendati {_local(resolved_at)}; Juristides jäi oma väärtus."
+        return RESOLVED, f"Lahendati {_local(resolved_at)}; eelnõude töölaual jäi oma väärtus."
     if topic_outcome in NOT_COMPARED_NOTES:
         return NOT_COMPARED, NOT_COMPARED_NOTES[topic_outcome]
     if not reconciled:

@@ -239,11 +239,11 @@ def test_the_switch_names_the_action_in_estonian_for_each_state():
     """
     markup = TEMPLATE_COMMENT.sub("", TOGGLE)
     assert (
-        '<span class="themetoggle__name themetoggle__name--light">Lülita heledale teemale</span>'
-        in markup
+        '<span class="themetoggle__name themetoggle__name--light">Lülita heledale '
+        "kujundusele</span>" in markup
     )
     assert (
-        '<span class="themetoggle__name themetoggle__name--dark">Lülita tumedale teemale</span>'
+        '<span class="themetoggle__name themetoggle__name--dark">Lülita tumedale kujundusele</span>'
         in markup
     )
     # No `aria-pressed` beside a name that already changes with the state.

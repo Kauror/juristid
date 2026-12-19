@@ -38,7 +38,7 @@ from tests import factories
 pytestmark = pytest.mark.django_db
 
 REGISTER = reverse("matters:matter_list")
-MISSING = "Järgmine samm puudub"
+MISSING = "Järgmine tegevus puudub"
 LABEL = "Oluline tähtaeg"
 SNAPSHOT = "c" * 64
 

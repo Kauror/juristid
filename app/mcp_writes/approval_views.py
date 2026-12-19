@@ -112,11 +112,10 @@ GENERIC_REFUSAL = (
 )
 BAD_CODE = (
     "Kood ei sobi või sellel kasutajal pole muudatuste kinnitamise õigust. Sisesta "
-    "autentija praegune kood; kui see ikka ei sobi, pöördu Juristidi haldaja poole."
+    "autentija praegune kood; kui see ikka ei sobi, pöördu halduri poole."
 )
 SUSPENDED = (
-    "Ligipääs on peatatud, sest valesid koode sisestati liiga palju. "
-    "Selle avab uuesti Juristidi haldaja."
+    "Ligipääs on peatatud, sest valesid koode sisestati liiga palju. Selle avab uuesti haldur."
 )
 CHOOSE = "Vali «Kinnita» või «Lükka tagasi»."
 DONE = "Kinnitatud ja salvestatud. ChatGPT saab tulemuse, kui küsib seda uuesti."
@@ -129,7 +128,7 @@ MISMATCH = (
     "valmistas. Palu ChatGPT-l muudatus uuesti ette valmistada."
 )
 DISCONNECTED = (
-    "ChatGPT ühendus, mis selle muudatuse ette valmistas, ei kehti enam. Ühenda Juristid "
+    "ChatGPT ühendus, mis selle muudatuse ette valmistas, ei kehti enam. Ühenda eelnõude töölaud "
     "ChatGPT-s uuesti ja palu muudatus uuesti ette valmistada."
 )
 RETRY = "Muudatust ei õnnestunud salvestada. Midagi ei muudetud; proovi uuesti."

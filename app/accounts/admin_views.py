@@ -590,7 +590,7 @@ def _send_link(actor: VerifiedActor, person: User, request: HttpRequest) -> str:
         # decision is recorded, and the operator hands the link over in person
         # (docs/adr/0186).
         message += (
-            " Otsus on salvestatud. Halduri lingi väljastab operaator serveris käsuga "
+            " Otsus on salvestatud. Halduri lingi väljastab tehniline haldur serveris käsuga "
             "issue_administrator_link ja annab selle inimesele üle."
         )
     raise administration.AdministrationRefused(message)

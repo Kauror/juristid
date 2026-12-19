@@ -19,7 +19,7 @@ somebody is typing into would move the caret on every keystroke.
   <p class="registercount" role="status" aria-live="polite">
     {% if query %}
       {# QA-03 / F-02: «1 teema», not «1 teemat». #}
-      <strong>{{ total }}</strong> teema{{ total|pluralize:",t" }} otsingule „{{ query }}”
+      <strong>{{ total }}</strong> teema{{ total|pluralize:",t" }} otsingule «{{ query }}»
     {% else %}
       <strong>{{ total }}</strong> teema{{ total|pluralize:",t" }}
     {% endif %}
@@ -211,7 +211,7 @@ somebody is typing into would move the caret on every keystroke.
     sentence appear (`_matches_elsewhere`).
   {% endcomment %}
     <p class="empty">
-      Otsing „{{ query }}” ei andnud selle filtriga tulemusi.
+      Otsing «{{ query }}» ei andnud selle filtriga tulemusi.
       {% if matches_elsewhere %}
         <span class="empty__hint">
           {{ elsewhere_hint }}

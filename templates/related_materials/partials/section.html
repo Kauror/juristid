@@ -64,7 +64,7 @@ lists and the suggestions cannot disagree about the click that just happened.
               {% csrf_token %}
               {% include "related_materials/partials/state_fields.html" %}
               <input type="hidden" name="teema" value="{{ item.other.pk }}">
-              <button class="quietbutton" type="submit" aria-label="Eemalda seos: {{ item.other.title }}" title="Eemalda seos">×</button>
+              <button class="quietbutton" type="submit" aria-label="Kustuta seos: {{ item.other.title }}" title="Kustuta seos">×</button>
             </form>
           {% endif %}
         </li>
@@ -81,7 +81,7 @@ lists and the suggestions cannot disagree about the click that just happened.
               {% include "related_materials/partials/state_fields.html" %}
               <input type="hidden" name="liik" value="{{ item.form_kind }}">
               <input type="hidden" name="kandidaat" value="{{ item.key }}">
-              <button class="quietbutton" type="submit" aria-label="Eemalda taustmaterjal: {{ item.title }}" title="Eemalda">×</button>
+              <button class="quietbutton" type="submit" aria-label="Kustuta taustmaterjal: {{ item.title }}" title="Kustuta">×</button>
             </form>
           {% endif %}
         </li>
@@ -128,7 +128,7 @@ lists and the suggestions cannot disagree about the click that just happened.
               {% csrf_token %}
               {% include "related_materials/partials/state_fields.html" %}
               <input type="hidden" name="teema" value="{{ item.matter.pk }}">
-              <button class="quietbutton" type="submit" aria-label="Eemalda käsitsi lisatud seos: {{ item.matter.title }}" title="Eemalda käsitsi lisatud seos (varasem etapp jääb)">×</button>
+              <button class="quietbutton" type="submit" aria-label="Kustuta käsitsi lisatud seos: {{ item.matter.title }}" title="Kustuta käsitsi lisatud seos (varasem etapp jääb)">×</button>
             </form>
           {% endif %}
         </li>

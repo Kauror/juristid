@@ -491,7 +491,7 @@ def test_an_imported_instruction_is_not_called_missing(signed_in, specialist, mo
     body = _detail(signed_in, matter)
 
     assert "Ootame RaM seisukohta." in body
-    assert "Järgmine samm on määramata" not in body
+    assert "Järgmine tegevus on määramata" not in body
 
 
 def test_a_closed_matter_refuses_a_new_next_step(signed_in, specialist):
@@ -606,7 +606,7 @@ def test_one_act_is_one_timeline_item(normal_matter, specialist):
 
     assert len(saves) == 1
     assert saves[0].summary_sentence == (
-        "lisas märkuse, määras järgmise sammu ja märkis eelmise sammu tehtuks"
+        "lisas märkuse, määras järgmise tegevuse ja märkis eelmise sammu tehtuks"
     )
 
 

@@ -1,5 +1,5 @@
 {% extends "haldus/base.html" %}
-{% block title %}Lovable sünkroonimine · Haldus · {{ application_name }}{% endblock %}
+{% block title %}Lovable sünkroonimine · Haldus — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   Haldus → Lovable sünkroonimine (docs/adr/0192), for a verified technical
@@ -73,7 +73,7 @@
 
   <section class="panel" aria-labelledby="sunk-parity" data-lovable-parity>
     <h2 class="acctsection__title" id="sunk-parity">Sõltumatu võrdlus (kooskõla Lovable'iga)</h2>
-    <p class="acctnote">Sõltumatu kontroll võrdleb Lovable'i väärtusi Juristide omadega ega kasuta sünkroonimise plaanijat. Sünkroonimise õnnestumine ei ole kooskõla tõend. Võrdlus ei muuda Juristide teemasid ega kirjuta Lovable'isse. Uue lugemisega võrdluse käivitab ainult operaator käsuga <span class="mono">manage.py lovable_parity --fresh</span>; leht ei tee Lovable'ile ühtegi päringut.</p>
+    <p class="acctnote">Sõltumatu kontroll võrdleb Lovable'i väärtusi eelnõude töölaua omadega ega kasuta sünkroonimise plaanijat. Sünkroonimise õnnestumine ei ole kooskõla tõend. Võrdlus ei muuda eelnõude töölaua teemasid ega kirjuta Lovable'isse. Uue lugemisega võrdluse käivitab ainult tehniline haldur käsuga <span class="mono">manage.py lovable_parity --fresh</span>; leht ei tee Lovable'ile ühtegi päringut.</p>
     {% for p in diag.parity %}
       <article data-parity-source="{{ p.report.source }}" data-parity-status="{{ p.status }}" data-parity-currency="{{ p.currency }}"{% if p.superseded %} data-parity-superseded{% endif %}>
         <h3 class="dsync__subtitle">{{ p.label }}</h3>
@@ -100,7 +100,7 @@
           <dt>Kinnitamata (UNVERIFIED)</dt><dd>{{ p.counts.UNVERIFIED|default:0 }}</dd>
           {% if p.report.source == "fresh" %}<dt>Lovable'i muutus pärast sünkroonimist</dt><dd>{{ p.counts.CHANGED_SINCE_SYNC|default:0 }}</dd>{% endif %}
         </dl>
-        {% if p.counts.NOT_WRITTEN_BY_CONTRACT %}<p class="acctnote" data-parity-not-written-note>{{ p.counts.NOT_WRITTEN_BY_CONTRACT }} välja (nt jõustumised) on teemadel, mis olid Juristides suletud enne ja pärast seda lugemist. Kokkulepitud reegli järgi sünkroonimine neid suletud teemale ei kirjuta: see ei ole erinevus, kuid ka mitte kontrollitud kooskõla.</p>{% endif %}
+        {% if p.counts.NOT_WRITTEN_BY_CONTRACT %}<p class="acctnote" data-parity-not-written-note>{{ p.counts.NOT_WRITTEN_BY_CONTRACT }} välja (nt jõustumised) on teemadel, mis olid eelnõude töölaual suletud enne ja pärast seda lugemist. Kokkulepitud reegli järgi sünkroonimine neid suletud teemale ei kirjuta: see ei ole erinevus, kuid ka mitte kontrollitud kooskõla.</p>{% endif %}
         {% if p.source_changes %}<p class="acctnote">Lovable'is on pärast viimast sünkroonimist: {% for label, n in p.source_changes %}{{ n }} × {{ label }}{% if not forloop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
         {% if p.discrepancies %}
           {% if p.status == "historical" %}<p class="acctnote" data-parity-evidence>Need read on tollase võrdluse tulemus ja jäävad alles tõendina. Praeguse seisu näitab uus võrdlus.</p>{% endif %}
@@ -136,8 +136,8 @@
       <dt>Lovable'is elavaid teemasid</dt><dd>{{ c.source_live|default:0 }}</dd>
       <dt>Neist väljaspool sünkroonitavaid</dt><dd>{{ c.outside_cohort|default:0 }}</dd>
       <dt>Uued eelmisest korrast</dt><dd>{{ c.new_since_previous|default:0 }}</dd>
-      <dt>Operatiivsed, Juristides puudu</dt><dd>{{ c.operational_not_in_juristid|default:0 }}</dd>
-      {% if c.held_local_work %}<dt>Lovable'is suletud, Juristides pooleli töö tõttu ootel</dt><dd>{{ c.held_local_work }} teemat</dd>{% endif %}
+      <dt>Operatiivsed, eelnõude töölaual puudu</dt><dd>{{ c.operational_not_in_juristid|default:0 }}</dd>
+      {% if c.held_local_work %}<dt>Lovable'is suletud, eelnõude töölaual pooleli töö tõttu ootel</dt><dd>{{ c.held_local_work }} teemat</dd>{% endif %}
       {% if c.search_refresh_pending %}<dt>Otsingus ajakohastamata</dt><dd><span class="statechip statechip--problem">{{ c.search_refresh_pending }} teemat</span> · järgmine käivitus ajakohastab</dd>{% endif %}
     </dl>
     {% endif %}
@@ -149,7 +149,7 @@
   <section class="panel" aria-labelledby="sunk-sulgemine" data-closure-holds>
     <h2 class="acctsection__title" id="sunk-sulgemine">Ootel sulgemised{% if not closure_holds_write %} (ettepanek){% endif %}</h2>
     {% if closure_holds_write %}
-    <p class="acctnote">Lovable on need teemad sulgenud, kuid Juristides on pooleli töö. Midagi ei tühistatud; 14 päeva pärast teavitatakse vastutajat ja osakonnajuhti.</p>
+    <p class="acctnote">Lovable on need teemad sulgenud, kuid eelnõude töölaual on pooleli töö. Midagi ei tühistatud; 14 päeva pärast teavitatakse vastutajat ja osakonnajuhatajat.</p>
     {% elif closure_holds_mode == "COMPARE" %}
     <p class="acctnote" data-closure-holds-proposed>Sünkroonimine praegu ainult võrdleb: need sulgemised jääksid pooleli töö tõttu ootele, kui see hakkab kirjutama. Vabastamist ega teavitusi pole.</p>
     {% else %}
@@ -178,13 +178,13 @@
       {% csrf_token %}
       <button type="submit" class="button button--secondary">Kontrolli muudatusi</button>
     </form>
-    <p class="acctnote">Võrdleb viimati loetud Lovable'i seisu Juristide praeguse seisuga. Ühtegi teemat ei muudeta.</p>
+    <p class="acctnote">Võrdleb viimati loetud Lovable'i seisu eelnõude töölaua praeguse seisuga. Ühtegi teemat ei muudeta.</p>
     {% if table_run %}<p class="acctnote">Tabel: {{ table_run.get_trigger_display }} {{ table_run.started_at|date:"j.n.Y H:i" }}{% if table_run.snapshot_taken_at %}, Lovable'i seis {{ table_run.snapshot_taken_at|date:"j.n.Y H:i" }}{% endif %}.</p>{% endif %}
     {% if pending %}
       <div class="accttable">
         <table class="data-table">
           <thead>
-            <tr><th scope="col">Teema</th><th scope="col">Väli</th><th scope="col">Tulemus</th><th scope="col">Põhjus</th><th scope="col">Viimati rakendatud</th><th scope="col">Juristides</th><th scope="col">Lovable'is</th></tr>
+            <tr><th scope="col">Teema</th><th scope="col">Väli</th><th scope="col">Tulemus</th><th scope="col">Põhjus</th><th scope="col">Viimati rakendatud</th><th scope="col">Eelnõude töölaual</th><th scope="col">Lovable'is</th></tr>
           </thead>
           <tbody>
             {% for row in pending %}
@@ -242,7 +242,7 @@
         <table class="data-table">
           <caption>Sünkroonitavad kohordid (viimane võrdlus)</caption>
           <thead>
-            <tr><th scope="col">Kohort</th><th scope="col">Oodatud</th><th scope="col">Seiseid</th><th scope="col">Kontrollitud</th><th scope="col">Vajab ülevaatamist</th><th scope="col">Neist impordil ootele jäetud</th><th scope="col">Lovable'is lõppenud, Juristides avatud</th></tr>
+            <tr><th scope="col">Kohort</th><th scope="col">Oodatud</th><th scope="col">Seiseid</th><th scope="col">Kontrollitud</th><th scope="col">Vajab ülevaatamist</th><th scope="col">Neist impordil ootele jäetud</th><th scope="col">Lovable'is lõppenud, eelnõude töölaual avatud</th></tr>
           </thead>
           <tbody>
             {% for key, part in status.cohorts.items %}

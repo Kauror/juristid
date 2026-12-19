@@ -115,7 +115,7 @@ def test_the_whole_loop_from_no_step_to_the_following_one(page, base_url, screen
 
     # A. No step: one compact line, and the direct control under it.
     zone = page.locator("#praegune-tegevus")
-    expect(zone).to_contain_text("Järgmine samm on määramata")
+    expect(zone).to_contain_text("Järgmine tegevus on määramata")
     expect(page.locator('#lisa-teemale label[for="lisa-jargmine-valik"]')).to_have_text(CTA)
     expect(zone.locator("label.uxcomp__q")).to_have_count(0)
 
@@ -181,7 +181,7 @@ def test_the_whole_loop_from_no_step_to_the_following_one(page, base_url, screen
     assert caught.value.status == 200, f"the check was refused: {caught.value.status}"
     page.wait_for_load_state("networkidle")
     zone = page.locator("#praegune-tegevus")
-    expect(zone).to_contain_text("Järgmine samm on määramata")
+    expect(zone).to_contain_text("Järgmine tegevus on määramata")
     expect(page.locator('#lisa-teemale label[for="lisa-jargmine-valik"]')).to_have_text(CTA)
 
     # H. The following step, through the same control.

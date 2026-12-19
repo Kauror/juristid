@@ -214,7 +214,7 @@ def test_the_launcher_is_four_capture_chips_in_one_group(page, base_url: str):
             row.locator("label.disclosure-chip", has_text=re.compile(rf"^{re.escape(chip)}$"))
         ).to_have_count(1)
     expect(row.locator("label.disclosure-chip--last")).to_have_count(1)
-    expect(row.locator("label.disclosure-chip--last")).to_have_text("Lõpeta teema")
+    expect(row.locator("label.disclosure-chip--last")).to_have_text("Sulge teema")
     expect(page.locator("#teema-lopeta-valik")).to_have_count(1)
 
     # **Direct children of the outer row only.** `Märke liik` and

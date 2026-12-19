@@ -583,7 +583,8 @@ def coverage_summary() -> dict[str, Any]:
         "generated_at": timezone.now(),
         "archive_complete": False,
         "archive_note": (
-            "Juristid ei hoia OneNote'i märkmiku lehtede ega sektsioonide täielikku loendit; "
+            "Eelnõude töölaud ei hoia OneNote'i märkmiku lehtede ega sektsioonide täielikku "
+            "loendit; "
             "katvus on mõõdetud registri teemade täpsete lehelinkide ja juba kataloogitud "
             "lehtede kaupa."
         ),

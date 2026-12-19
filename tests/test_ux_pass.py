@@ -350,7 +350,7 @@ def test_the_events_a_folded_run_used_to_hide_are_all_on_the_page(client, specia
     # And the third — the step that save set — reads where an open instruction
     # is read and acted on, which is the row above the chronology rather than a
     # «määras järgmise sammu» line inside it (docs/adr/0092 §8).
-    assert "määras järgmise sammu" not in chronology
+    assert "määras järgmise tegevuse" not in chronology
     assert "Jälgi menetluse käiku" in body.split('id="ajalugu-loend"')[0]
 
     # And the evidence underneath is untouched.

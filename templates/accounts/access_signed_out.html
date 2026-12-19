@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Välja logitud · {{ application_name }}{% endblock %}
+{% block title %}Välja logitud — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   Cloudflare Access only (dormant). This browser signed out of Juristid, and
@@ -21,7 +21,7 @@
       arvuti teisele inimesele andmiseks lõpeta ka see.
     </p>
     <p class="form__actions">
-      <a class="button button--primary" href="{{ logout_url }}">Lõpeta Koja sisselogimine</a>
+      <a class="button button--primary" href="{{ logout_url }}">Lõpeta koja sisselogimine</a>
       {% if application_logout_url != logout_url %}
         <a class="button button--quiet" href="{{ application_logout_url }}">Lõpeta ainult selle rakenduse sisselogimine</a>
       {% endif %}

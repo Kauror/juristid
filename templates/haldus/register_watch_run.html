@@ -1,5 +1,5 @@
 {% extends "haldus/base.html" %}
-{% block title %}Registrite kontroll {{ run.started_at|date:"j.n.Y H:i" }} · Haldus · {{ application_name }}{% endblock %}
+{% block title %}Registrite kontroll {{ run.started_at|date:"j.n.Y H:i" }} · Haldus — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   One nightly run (ADR 0217 §8): its counts, its errors and the documents it

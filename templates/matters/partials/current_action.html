@@ -107,7 +107,7 @@ background sequence — which can be started (`Alusta`) or dismissed (`×`);
 
       An `Oluline tähtaeg` still ahead of us — «Ootan ministeeriumi tagasisidet,
       1.10.2026» — is the thing this file is waiting for, and reading
-      «Järgmine samm on määramata» above it made the page say the opposite of
+      «Järgmine tegevus on määramata» above it made the page say the opposite of
       what the lawyer had just recorded. `upcoming_step` is chosen in one place,
       `work_items.upcoming_milestone`: an open `Järgmiseks` always wins and is
       the branch above, and otherwise the earliest active milestone whose period
@@ -135,12 +135,12 @@ background sequence — which can be started (`Alusta`) or dismissed (`×`);
         Only when nothing is scheduled either: a round waiting for feedback or
         a planned action below *is* the next step (docs/adr/0144 §3).
       {% endcomment %}
-      <p class="curact__empty">Järgmine samm on määramata</p>
+      <p class="curact__empty">Järgmine tegevus on määramata</p>
     {% endif %}
     {% comment %}
       The waits and the planned actions, in one date-ordered list (#525) — and
       this is the branch the waits were added for: a Matter whose only live
-      work is «ootame vastuseid» used to end here, at «Järgmine samm on
+      work is «ootame vastuseid» used to end here, at «Järgmine tegevus on
       määramata», with the round drawn on the strip below the fold and on no
       work surface at all (docs/adr/0086 §3). The suggestion below is drawn
       only while nothing is planned, so the list then holds rounds alone and
@@ -222,7 +222,7 @@ background sequence — which can be started (`Alusta`) or dismissed (`×`);
           {% csrf_token %}
           <input type="hidden" name="revision" value="{{ recommendation.revision }}">
           <button class="quietbutton" type="submit"
-                  aria-label="Eemalda soovitus" title="Eemalda soovitus">×</button>
+                  aria-label="Kustuta soovitus" title="Kustuta soovitus">×</button>
         </form>
         {% if open_panel == "soovitus" and workspace_error %}
           <p class="formerror curact__suggesterror" role="alert">{{ workspace_error }}</p>

@@ -280,7 +280,7 @@ def render(spec: cs.ChartSpec, *, transparent: bool = False, generated: date | N
         _text(
             MARGIN,
             y,
-            f"Allikas: Juristid, Eesti Kaubandus-Tööstuskoda · koostatud {made:%d.%m.%Y}",
+            f"Allikas: eelnõude töölaud, Eesti Kaubandus-Tööstuskoda · koostatud {made:%d.%m.%Y}",
             size=11,
             fill=MUTED,
         )

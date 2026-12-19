@@ -285,7 +285,7 @@ def test_the_letter_is_read_on_the_create_form_and_the_teema_keeps_what_was_conf
     expect(page.get_by_role("link", name="kaaskiri.pdf", exact=True)).to_be_visible()
 
     with page.expect_download() as download:
-        page.get_by_role("link", name="Tõmba alla kaaskiri.pdf").click()
+        page.get_by_role("link", name="Laadi alla kaaskiri.pdf").click()
     saved = download.value
     assert saved.suggested_filename == "kaaskiri.pdf"
     assert Path(saved.path()).read_bytes() == letter_pdf.read_bytes()
@@ -843,7 +843,7 @@ def test_uploading_a_document_later_starts_no_reading_workflow(
     matter_url = page.url
 
     open_documents(page)
-    page.get_by_role("button", name="↑ Lae üles").click()
+    page.get_by_role("button", name="↑ Laadi üles").click()
     page.locator("#lae-dokument input[name='upload']").set_input_files(str(letter_pdf))
     page.get_by_role("button", name="Salvesta", exact=True).click()
     page.wait_for_load_state("networkidle")

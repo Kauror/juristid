@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load form_labels %}
-{% block title %}Muuda teemat · {{ application_name }}{% endblock %}
+{% block title %}Muuda teemat — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   `Muuda teemat` — the whole record on one page, in the shape `Uus teema` asks
@@ -365,7 +365,7 @@
 
     <div class="createform__actions">
       <button class="button button--primary" type="submit">Salvesta</button>
-      <a class="button button--quiet" href="{% url 'matters:matter_detail' pk=matter.pk %}">Loobu</a>
+      <a class="button button--quiet" href="{% url 'matters:matter_detail' pk=matter.pk %}">Tühista</a>
     </div>
   </form>
 

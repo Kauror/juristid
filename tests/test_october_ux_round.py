@@ -703,7 +703,7 @@ def test_m_dokumendid_is_simpler(client, specialist, normal_matter):
     assert "Roll — kõik" not in body
     assert '<details class="docrename"' not in body
     # The tooltip is the one word; the accessible name names the row (ENG-098).
-    assert 'title="Tõmba alla" aria-label="Tõmba alla Ministeeriumi kiri"' in table
+    assert 'title="Laadi alla" aria-label="Laadi alla Ministeeriumi kiri"' in table
     assert 'title="Muuda" aria-label="Muuda Ministeeriumi kiri">⋯</summary>' in table
     menu = table[table.index(f'id="muuda-pealkiri-{document.pk}"') :]
     assert reverse("documents:rename", kwargs={"pk": document.pk}) in menu

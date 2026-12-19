@@ -175,7 +175,7 @@ def matter(specialist):
 def test_a_file_with_no_step_offers_the_direct_control(signed_in, matter):
     zone = _zone(_teema(signed_in, matter))
 
-    assert "Järgmine samm on määramata" in zone
+    assert "Järgmine tegevus on määramata" in zone
     assert CTA in zone
     # `Muuda`'s own form, posting to `Muuda`'s own endpoint.
     assert 'id="lisa-jargmine"' in zone

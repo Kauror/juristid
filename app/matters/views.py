@@ -1039,8 +1039,8 @@ FILTER_LABELS = {
     register_filters.LEGAL_INSTRUMENT_PARAM: "Õigusakt",
     register_filters.SENT_START_PARAM: "Saadetud alates",
     register_filters.SENT_END_PARAM: "Saadetud kuni",
-    register_filters.STEP_START_PARAM: "Järgmise sammu kuupäev alates",
-    register_filters.STEP_END_PARAM: "Järgmise sammu kuupäev kuni",
+    register_filters.STEP_START_PARAM: "Järgmise tegevuse kuupäev alates",
+    register_filters.STEP_END_PARAM: "Järgmise tegevuse kuupäev kuni",
     register_filters.ACTIVITY_START_PARAM: "Viimane tegevus alates",
     register_filters.ACTIVITY_END_PARAM: "Viimane tegevus kuni",
     "muudetud_alates": "Muudetud alates",
@@ -1738,7 +1738,7 @@ PANEL_DATE_RANGES: tuple[tuple[str, str, str], ...] = (
     ("Saabunud", "saabus_alates", "saabus_kuni"),
     ("Arvamuse tähtaeg", "tahtaeg_alates", "tahtaeg_kuni"),
     (
-        "Järgmise sammu kuupäev",
+        "Järgmise tegevuse kuupäev",
         register_filters.STEP_START_PARAM,
         register_filters.STEP_END_PARAM,
     ),
@@ -3723,7 +3723,7 @@ def _overview_context(request: HttpRequest, matter: Matter) -> dict[str, Any]:
         ),
         "upcoming_step": upcoming_step,
         # Work already scheduled in the file's own lifecycle — a round waiting
-        # for feedback, a planned action — is the next step, and «Järgmine samm
+        # for feedback, a planned action — is the next step, and «Järgmine tegevus
         # on määramata» above it would contradict it (docs/adr/0144 §3). The
         # same rule `next_step.without_next_step` counts by.
         "scheduled_work": bool(feedback_waits) or bool(planned_actions),

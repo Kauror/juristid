@@ -443,7 +443,7 @@ def test_lisa_teemale_offers_thirteen_choices_and_opens_none_of_them(signed_in, 
         "+ Ülevaade / uudis",
         # Retired by docs/adr/0131 §11 and restored, last, by its amendment of
         # 2026-10-25: a direct closure beside the capture panels.
-        "Lõpeta teema",
+        "Sulge teema",
     ]
     assert [chip for chip in expected if f">{chip}<" in panels] == expected
     assert ">Meile saadetud tagasiside<" not in panels

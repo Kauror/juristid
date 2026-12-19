@@ -240,12 +240,12 @@ def test_a_lovable_estimate_says_so_and_points_to_lovable(
     tip = _popover(strip)
 
     assert "Allikas: Lovable" in tip
-    assert "muuda või eemalda see Lovable'is" in tip
+    assert "muuda või kustuta see Lovable'is" in tip
     assert tip.index("Lovable'is") < tip.index("Allikas: Lovable")
     assert _remove_url(normal_matter, record) not in strip
 
     panel = html.unescape(_muuda(signed_in, normal_matter).content.decode())
-    assert "eemalda see Lovable'is" in panel
+    assert "kustuta see Lovable'is" in panel
     assert _remove_url(normal_matter, record) not in panel
 
 

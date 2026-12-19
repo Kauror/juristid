@@ -241,7 +241,7 @@ def test_a_related_item_is_its_title_and_its_x_in_one_row(client, specialist, no
     inside = row.group(1)
     assert f'href="{reverse("matters:matter_detail", kwargs={"pk": other.pk})}"' in inside
     assert ">NÄIDIS – Kutse- ja oskusseaduse eelnõu</a>" in inside
-    assert 'title="Eemalda seos"' in inside
+    assert 'title="Kustuta seos"' in inside
     assert ">×</button>" in inside
     assert ">Ava<" not in inside
     assert other.display_reference not in inside

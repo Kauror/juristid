@@ -80,7 +80,7 @@ def test_a_file_with_nothing_on_its_rail_adds_edits_and_removes_a_step(page, bas
     _open_panel(page)
     panel = page.locator("#menetluse-kulg-muuda")
     panel.locator(".kulgform__stepsum").first.click()
-    panel.get_by_text("Eemalda samm", exact=True).click()
+    panel.get_by_text("Kustuta samm", exact=True).click()
     _save_panel(page)
     page.reload()
     page.wait_for_load_state("networkidle")

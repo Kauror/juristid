@@ -67,7 +67,7 @@ def test_an_agenda_nobody_judged_is_not_called_irrelevant(client):
     html = _head_client(client).get(reverse("register_watch:agendas")).content.decode()
 
     assert "Punkte ei ole hinnatud" in html
-    assert "Koja jaoks selgelt olulisi punkte ei leitud" not in html
+    assert "koja jaoks selgelt olulisi punkte ei leitud" not in html
 
 
 @override_settings(REGISTER_SWEEP=True)
@@ -109,5 +109,5 @@ def test_giving_up_a_teema_from_a_proposal_returns_to_the_proposals(client):
     plain = signed.get(reverse("matters:matter_create"))
 
     drafts = reverse("register_watch:candidates")
-    assert f'href="{drafts}">Loobu</a>' in from_proposal.content.decode()
-    assert f'href="{reverse("matters:matter_list")}">Loobu</a>' in plain.content.decode()
+    assert f'href="{drafts}">Tühista</a>' in from_proposal.content.decode()
+    assert f'href="{reverse("matters:matter_list")}">Tühista</a>' in plain.content.decode()

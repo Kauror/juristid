@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load register_source people notifications disclosures %}
-{% block title %}{% if is_self %}Minu asjad{% else %}{{ subject.display_name }} · asjad{% endif %} · {{ application_name }}{% endblock %}
+{% block title %}{% if is_self %}Minu asjad{% else %}{{ subject.display_name }} · asjad{% endif %} — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
 Minu asjad answers one question: **what do I have to do or check now?**

@@ -17,7 +17,7 @@ is how each of them reached production:
 * **2.1.1 / 3.2.4**: the Minu asjad row menu ignored Escape from inside
   (A11Y-05), and a reminder saved from it put focus at the top of the page
   (A11Y-16).
-* **4.1.2 / 4.1.3**: «↑ Lae üles» exposed no expanded state (A11Y-08) and the
+* **4.1.2 / 4.1.3**: «↑ Laadi üles» exposed no expanded state (A11Y-08) and the
   notes autosave was never announced (A11Y-07).
 * **1.3.1**: data tables without a name (A11Y-13) and links inside an SVG
   that says it is a picture (A11Y-12).

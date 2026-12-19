@@ -491,7 +491,7 @@ CATEGORIES: dict[str, Category] = {
             key=NotificationCategory.CLOSURE_HOLD,
             label="Ootel sulgemine",
             help_text=(
-                "Lovable on teema sulgenud, kuid Juristides pooleli töö tõttu on "
+                "Lovable on teema sulgenud, kuid eelnõude töölaual pooleli töö tõttu on "
                 "sulgemine olnud 14 päeva ootel."
             ),
             source_type=NotificationSource.MATTER,

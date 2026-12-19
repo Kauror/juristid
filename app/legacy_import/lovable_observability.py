@@ -105,7 +105,7 @@ FIELD_NAMES = "FIELD_NAMES"
 UNMATCHED_DETAIL = AGGREGATE
 #: Said wherever unlinked changes are only counted.
 UNLINKED_NOTE = (
-    "{n} {noun} teemades, millel pole Juristides kinnitatud vastet; "
+    "{n} {noun} teemades, millel pole eelnõude töölaual kinnitatud vastet; "
     "üksikasju ei näidata, kuni omanik on nähtavuse otsustanud."
 )
 #: Longest value shown in a list; the full allowed value is in the detail.
@@ -463,7 +463,7 @@ _RESULT_OF_OUTCOME: dict[str, str] = {
 #: Fields the reconciliation compares with a Juristid value (B). The others are
 #: compared source against source only.
 _COMPARED_WITH_JURISTID = ("title", "owner", "next_action_text", "next_action_date", "onenote_link")
-NOT_COMPARED_IN_JURISTID = "Juristides seda välja Lovable'iga ei võrrelda."
+NOT_COMPARED_IN_JURISTID = "Eelnõude töölaual seda välja Lovable'iga ei võrrelda."
 
 #: What a person could do next with a pending field, by the decision's reason.
 #: Advice only: nothing here does it.
@@ -499,13 +499,13 @@ SUGGESTED_ACTIONS = {
         "Pealkiri vaadati impordil üle: otsusta, kas Lovable'i uus pealkiri kehtib. "
         "Rea märgib lahendatuks haldur."
     ),
-    lovable_sync.TITLE_EMPTY: "Lovable'i pealkiri on tühi: jäta Juristide pealkiri alles.",
+    lovable_sync.TITLE_EMPTY: "Lovable'i pealkiri on tühi: jäta eelnõude töölaua pealkiri alles.",
     lovable_sync.NO_STEP: (
-        "Juristides pole Lovable'ist tulnud tegevust: lisa tegevus teemas käsitsi. "
+        "Eelnõude töölaual pole Lovable'ist tulnud tegevust: lisa tegevus teemas käsitsi. "
         "Rea märgib lahendatuks haldur."
     ),
     lovable_sync.NOT_SOURCE_STEP: (
-        "Juristide tegevus pole Lovable'i sõnastus: muuda kuupäeva vajadusel käsitsi. "
+        "Eelnõude töölaua tegevus pole Lovable'i sõnastus: muuda kuupäeva vajadusel käsitsi. "
         "Rea märgib lahendatuks haldur."
     ),
     lovable_sync.DATE_CLEARED: (
@@ -527,7 +527,8 @@ SUGGESTED_ACTIONS = {
 }
 _SUGGESTED_BY_OUTCOME: dict[str, str] = {
     SyncOutcome.CONFLICT: (
-        "Juristides ja Lovable'is on erinev väärtus: võrdle neid teemas ja otsusta, kumb kehtib. "
+        "Eelnõude töölaual ja Lovable'is on erinev väärtus: võrdle neid teemas ja otsusta, kumb "
+        "kehtib. "
         "Rea märgib lahendatuks haldur."
     ),
     SyncOutcome.ELIGIBLE: (
@@ -1735,7 +1736,7 @@ def status(user: Any, *, now: dt.datetime | None = None) -> SyncStatus:
     elif last_run.status == SyncRunStatus.REVIEW_ONLY:
         warnings.append(
             f"Viimane käivitus peatati ülevaatuseks ({_failure_code(last_run.error)}); "
-            "Juristidesse ei kirjutatud."
+            "eelnõude töölauale ei kirjutatud."
         )
     elif last_run.status == SyncRunStatus.RUNNING and moment - last_run.started_at > dt.timedelta(
         hours=1
@@ -1871,7 +1872,7 @@ def _cohort_indicator(key: str, part: dict[str, Any], last_run: LovableSyncRun |
         unit += (
             f"; viimases võrdluses vajab ülevaatamist {part.get('review') or 0}"
             f" (neist impordil ootele jäetud {part.get('import_held') or 0}),"
-            f" Lovable'is lõppenud, kuid Juristides avatud {part.get('stopped_active') or 0}"
+            f" Lovable'is lõppenud, kuid eelnõude töölaual avatud {part.get('stopped_active') or 0}"
         )
     return _indicator(
         "cohort_" + key.replace("-", "_"),
@@ -2147,7 +2148,7 @@ def _status_indicators(
             "applied",
             "Rakendatud kirjutused",
             LovableSyncDecision.objects.filter(outcome=SyncOutcome.APPLIED).count(),
-            "Juristidesse kirjutatud välja kokku"
+            "Eelnõude töölauale kirjutatud välja kokku"
             + ("" if apply_authorised else " (APPLY-režiim pole lubatud)"),
             "kogu aeg",
         )
@@ -2156,9 +2157,10 @@ def _status_indicators(
     out.append(
         _indicator(
             "unmatched_operational",
-            "Operatiivsed teemad, mida Juristides pole",
+            "Operatiivsed teemad, mida eelnõude töölaual pole",
             run_counts.get("operational_not_in_juristid") if run_counts else None,
-            "operatiivset teemat väljaspool pilooti, millel pole sama numbriga Juristide teemat",
+            "operatiivset teemat väljaspool pilooti, millel pole sama numbriga eelnõude töölaua "
+            "teemat",
             night_window,
             "Võrdlust pole veel salvestatud.",
         )
@@ -2812,8 +2814,8 @@ FIELD_RULES: dict[str, dict[str, Any]] = {
         ),
         "risks": [
             "«Jõustunud» ja «rohkem ei tegele» sulgevad teema; jätkuseos sulgeb jätkuna.",
-            "Kaardistamata silt ja Juristides puuduv järglane jäävad ootele.",
-            "Juristides pooleli töö (planeeritud tegevus, järelkontroll, kodulehe ülevaade, "
+            "Kaardistamata silt ja eelnõude töölaual puuduv järglane jäävad ootele.",
+            "Eelnõude töölaual pooleli töö (planeeritud tegevus, järelkontroll, kodulehe ülevaade, "
             "kaasamise ootus) jätab sulgemise ootele (LOCAL_WORK_AT_CLOSURE); midagi ei tühistata.",
         ],
         "blocking": "",
@@ -2887,17 +2889,17 @@ FIELD_RULES: dict[str, dict[str, Any]] = {
         "mapping": "NONE",
         "service": "",
         "risks": ["Ulatus on Lovable'i tööjärjekorra mõiste."],
-        "blocking": "Operatiivse ulatuse vastet Juristides pole.",
+        "blocking": "Operatiivse ulatuse vastet eelnõude töölaual pole.",
     },
 }
 
 OWNER_DECISIONS = [
-    "Kas ja kui palju võib näidata Juristidega sidumata Lovable'i teemade muudatusi "
+    "Kas ja kui palju võib näidata eelnõude töölauaga sidumata Lovable'i teemade muudatusi "
     "(praegu ainult koondarvud; valikuna number, muutuse liik ja väljade nimed).",
     "Kas laiema vaatluse toorandmeid võib hoida kauem kui 30 päeva.",
     "Lovable'i muutmisajaloo lugemisõigus: `lovable_sync access-sql` päringute heakskiit ja "
     "tulemuse kirja panek.",
-    "Kinnitatud vastendus Lovable'i hetkeseisu ja Juristide etapisõnastiku vahel.",
+    "Kinnitatud vastendus Lovable'i hetkeseisu ja eelnõude töölaua etapisõnastiku vahel.",
     "Kas kogu registri (mitte ainult operatiivsete teemade) välju võib lugeda.",
     "Sama numbriga teemade (seos kinnitamata) seostamise kord: kes kinnitab ja kuidas.",
     "APPLY-režiimi lubamine pärast võrdluse ülevaatamist (docs/adr/0192 §10).",

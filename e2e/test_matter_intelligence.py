@@ -592,4 +592,4 @@ def test_the_register_row_names_a_milestone_as_the_next_step(page, base_url):
     cell = row.locator("td.table__action")
     expect(cell).to_contain_text("Oluline tähtaeg")
     expect(cell).to_contain_text("Ministeeriumi vastus registrisse")
-    expect(cell).not_to_contain_text("Järgmine samm puudub")
+    expect(cell).not_to_contain_text("Järgmine tegevus puudub")

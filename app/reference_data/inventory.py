@@ -136,7 +136,7 @@ VOCABULARIES: tuple[Vocabulary, ...] = (
         label="Hetkeseisud",
         model="workflow.StageVocabulary, LegacyStatusMapping",
         editable_here="Ei — ainult vaatamine.",
-        source="Juristidega üle vaadatud etapisõnastik, seemendatakse käsuga.",
+        source="Eelnõude töölauaga üle vaadatud etapisõnastik, seemendatakse käsuga.",
         referenced_by=(
             "Teema hetkeseis, hetkeseisu perioodid, ajalooliste siltide vasted, menetluse kulg."
         ),

@@ -66,17 +66,17 @@ FOLLOWING_MODES: tuple[str, ...] = (SyncMode.COMPARE, SyncMode.APPLY)
 
 #: Guard keys → what the refusal names (Estonian, the object of «ei saa muuta»).
 _REFUSED: dict[str, str] = {
-    "title": "Pealkirja ei saa Juristides muuta.",
-    "owner": "Vastutajat ei saa Juristides muuta.",
-    "stage": "Hetkeseisu ei saa Juristides muuta.",
-    "next_action": "Praegust tegevust ei saa Juristides muuta.",
-    "opinion_deadline": "Arvamuse tähtaega ei saa Juristides muuta.",
-    "track": "Koja ettepaneku märget ei saa Juristides muuta.",
-    "legal_act": "Õigusakti ei saa Juristides muuta.",
-    "received": "Saabumise kuupäeva ei saa Juristides muuta.",
-    "commencement": "Lovable'ist tulnud jõustumist ei saa Juristides muuta ega eemaldada.",
-    "close": "Teemat ei saa Juristides lõpetada.",
-    "reopen": "Teemat ei saa Juristides uuesti avada.",
+    "title": "Pealkirja ei saa eelnõude töölaual muuta.",
+    "owner": "Vastutajat ei saa eelnõude töölaual muuta.",
+    "stage": "Hetkeseisu ei saa eelnõude töölaual muuta.",
+    "next_action": "Praegust tegevust ei saa eelnõude töölaual muuta.",
+    "opinion_deadline": "Arvamuse tähtaega ei saa eelnõude töölaual muuta.",
+    "track": "Koja ettepaneku märget ei saa eelnõude töölaual muuta.",
+    "legal_act": "Õigusakti ei saa eelnõude töölaual muuta.",
+    "received": "Saabumise kuupäeva ei saa eelnõude töölaual muuta.",
+    "commencement": "Lovable'ist tulnud jõustumist ei saa eelnõude töölaual muuta ega eemaldada.",
+    "close": "Teemat ei saa eelnõude töölaual lõpetada.",
+    "reopen": "Teemat ei saa eelnõude töölaual uuesti avada.",
 }
 GUARD_KEYS = tuple(_REFUSED)
 

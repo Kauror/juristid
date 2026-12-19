@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load people %}
-{% block title %}Vali kasutaja · {{ application_name }}{% endblock %}
+{% block title %}Vali kasutaja — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   Whose work am I looking at?
@@ -87,7 +87,7 @@
           {% endcomment %}
           <p class="personalist__empty">
             Ühelgi aktiivsel kontol ei ole osakonna töörolli. Kasutajate nimekirja
-            haldab süsteemi administraator.
+            haldab haldur.
           </p>
         {% endfor %}
       </div>

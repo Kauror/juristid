@@ -6,7 +6,7 @@
 <section class="lovsection" aria-labelledby="lov-seis">
   <h2 class="lovsection__title" id="lov-seis">Seis</h2>
   <p class="lovnight__note">
-    Režiim «{{ status.mode_label }}»{% if not status.apply_authorised %}: Juristidesse ei kirjutata{% endif %}.
+    Režiim «{{ status.mode_label }}»{% if not status.apply_authorised %}: eelnõude töölauale ei kirjutata{% endif %}.
     Laiem vaatlus (kõik Lovable'i teemad) on {% if status.observe_enabled %}sisse{% else %}välja{% endif %} lülitatud.
     Ülevaatust ootab {{ status.pending_review_operational }} välja.{% if status.pending_review_historical %} Lisaks on ajaloolises registris {{ status.pending_review_historical }} impordil ootele jäetud välja, mida Lovable pole muutnud.{% endif %}
   </p>
@@ -45,15 +45,15 @@
     </div>
     <div>
       <dt>Lugemiste vahelised erinevused</dt>
-      <dd>Juristid loeb Lovable'it igal ööl ja võrdleb lugemist eelmisega. Näha on vahe kahe lugemise vahel, mitte iga vahepealne muudatus.</dd>
+      <dd>Eelnõude töölaud loeb Lovable'it igal ööl ja võrdleb lugemist eelmisega. Näha on vahe kahe lugemise vahel, mitte iga vahepealne muudatus.</dd>
     </div>
     <div>
-      <dt>Juristide otsused</dt>
+      <dt>Eelnõude töölaua otsused</dt>
       <dd>Mida piloodi reeglid iga muutunud väljaga teeksid: ohutu uuendus, ülevaatus, vastuolu või juba sama. Ainult piloodi teemadel.</dd>
     </div>
     <div>
       <dt>Rakendatud kirjutused</dt>
-      <dd>Muudatused, mis on tegelikult Juristidesse kirjutatud. Kuni omanik pole APPLY-režiimi lubanud, on neid null.</dd>
+      <dd>Muudatused, mis on tegelikult eelnõude töölauale kirjutatud. Kuni omanik pole APPLY-režiimi lubanud, on neid null.</dd>
     </div>
   </dl>
   <p class="lovnight__note">Neid arve ei liideta: üks Lovable'i muudatus võib olla mitu sündmust, üks erinevus või mitte ükski otsus.</p>

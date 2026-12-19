@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Seotud materjalid · {{ matter.title|truncatechars:40 }} · {{ application_name }}{% endblock %}
+{% block title %}Seotud materjalid · {{ matter.title|truncatechars:40 }} — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
 The section on a page of its own. This is what a browser without scripting

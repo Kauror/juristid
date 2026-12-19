@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Sisenemine · {{ application_name }}{% endblock %}
+{% block title %}Sisenemine — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   The department's shared password, and nothing else on the page.
@@ -16,7 +16,7 @@
 
 {% block content %}
 <div class="page page--narrow">
-  <h1>Õigusloome töölaud</h1>
+  <h1>Eelnõude töölaud</h1>
 
   {% if error %}
     <div class="formerror" role="alert"><p>{{ error }}</p></div>

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load counts %}
-{% block title %}Muudatused · Osakond · {{ application_name }}{% endblock %}
+{% block title %}Muudatused · Osakond — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
 Muudatused — which states moved in the department's work over a window: new
@@ -40,7 +40,7 @@ printed them (UX-004, 2026-11-26). Everything is computed by
         <div class="ovsection__head">
           <h2 class="ovsection__title">{% if page.unrecorded %}Muudatuste arv teadmata{% else %}{{ page.total|counted:"muudatus,muudatust" }}{% endif %}</h2>
           {# L-238 (live user test 10.12): say what is counted, so a quiet year is not read as no work. #}
-          <span class="cardnote muted" data-changes-scope>Inimeste tehtud muudatused Juristides{% if page.coverage.system_events %}; lisaks {{ page.coverage.system_events }} Lovable'i sünkroonimise või süsteemi muudatust, mida siin ei loeta{% endif %}.</span>
+          <span class="cardnote muted" data-changes-scope>Inimeste tehtud muudatused eelnõude töölaual{% if page.coverage.system_events %}; lisaks {{ page.coverage.system_events }} Lovable'i sünkroonimise või süsteemi muudatust, mida siin ei loeta{% endif %}.</span>
           <span class="ovsection__spacer"></span>
           <span class="uxperiods">
             {% for option in page.period_options %}

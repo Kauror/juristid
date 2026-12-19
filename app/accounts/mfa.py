@@ -56,7 +56,7 @@ RECOVERY_CODE_COUNT = 10
 _RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 _RECOVERY_LENGTH = 12
 
-ISSUER = "Koda Õigusloome"
+ISSUER = "Eelnõude töölaud"
 
 
 # -- the encryption key -------------------------------------------------------

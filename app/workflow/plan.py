@@ -133,7 +133,7 @@ STEP_NOT_ON_MATTER = "Seda soovitust selle teema juures ei ole."
 #: Starting a step while another action is open would replace it silently.
 CURRENT_ACTION_EXISTS = (
     "Teemal on juba praegune tegevus. Märgi see tehtuks või muuda seda, "
-    "enne kui järgmise sammu alustad."
+    "enne kui järgmise tegevusega alustad."
 )
 #: Only a step still ahead can be started or dismissed.
 STEP_NOT_OPEN = "See soovitus on juba tehtud või kõrvale jäetud."

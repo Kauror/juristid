@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Kinnita töövõit · {{ matter.title|truncatechars:40 }} · {{ application_name }}{% endblock %}
+{% block title %}Kinnita töövõit · {{ matter.title|truncatechars:40 }} — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
 Confirmation is its own page and its own decision.
@@ -40,7 +40,7 @@ claimed and for which period, and the button does one thing
   </section>
 
   <p class="cardnote">
-    Kinnitamine tähendab, et osakond loeb selle Koja töövõiduks. See on inimese
+    Kinnitamine tähendab, et osakond loeb selle koja töövõiduks. See on inimese
     otsus, mitte süsteemi järeldus — süsteem ei mõõda põhjuslikku mõju.
   </p>
 
@@ -48,7 +48,7 @@ claimed and for which period, and the button does one thing
     {% csrf_token %}
     <div class="form__actions">
       <button class="button button--primary" type="submit">Kinnita töövõiduks</button>
-      <a class="button button--quiet" href="{% url 'matters:matter_detail' pk=matter.pk %}">Loobu</a>
+      <a class="button button--quiet" href="{% url 'matters:matter_detail' pk=matter.pk %}">Tühista</a>
     </div>
   </form>
 </div>

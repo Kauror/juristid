@@ -401,7 +401,7 @@ def test_the_rendered_row_shows_only_the_missing_deadline(signed_in, marked_matt
     assert "VIIMANE TEGEVUS TEADMATA" not in body
     # The row's second line kept the fact that is worth reading and lost the one
     # that was not (human QA §13).
-    assert "järgmine samm määramata" in body
+    assert "järgmine tegevus määramata" in body
     assert REFERENCE not in body
 
 
@@ -424,7 +424,7 @@ def test_a_stepless_matter_with_an_arvamuse_tahtaeg_shows_that_deadline(speciali
     shown = f"ARVAMUSE TÄHTAEG {deadline.day:02d}.{deadline.month:02d}"
     assert row.value == "samm puudub"
     assert row.meaning == shown
-    assert row.detail == "järgmine samm määramata"
+    assert row.detail == "järgmine tegevus määramata"
 
     body = _get(signed_in, OVERVIEW, "?vaade=osakond&sekkumine=sammuta")
     cell = body.split("Tähtajaga vaikiv teema", 1)[0].rsplit('class="interrow__reason"', 1)[1]

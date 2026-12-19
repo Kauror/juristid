@@ -272,6 +272,31 @@ def test_the_number_check_accepts_shares_written_as_percents_and_spaced_thousand
     assert answer.unverified_numbers("kokku 1 235", known) == ["1 235"]
 
 
+def test_a_number_given_to_the_wrong_row_is_flagged():
+    """Accuracy audit A-3, 19.12.2026: «Kliimaministeerium 18-ga» passed because 18 was
+    another ministry's count in the same table; Kliimaministeerium's row said 21."""
+    rows = {
+        "rows": [
+            {"recipient": "Justiits- ja Digiministeerium", "count": 32},
+            {"recipient": "Kliimaministeerium", "count": 21},
+            {"recipient": "Majandus- ja Kommunikatsiooniministeerium", "count": 18},
+        ]
+    }
+    wrong = (
+        "Kõige rohkem Justiits- ja Digiministeeriumile: 32. Järgnevad Kliimaministeerium "
+        "18-ga ja Majandus- ja Kommunikatsiooniministeerium 18-ga."
+    )
+    assert answer.mislabelled_numbers(wrong, [rows]) == ["18 (Kliimaministeerium)"]
+    right = wrong.replace("Kliimaministeerium 18-ga", "Kliimaministeerium 21-ga")
+    assert answer.mislabelled_numbers(right, [rows]) == []
+    # A year after the label is not its count, and a far number is no one's.
+    assert answer.mislabelled_numbers("Kliimaministeerium 2025. aastal 21 korda", [rows]) == []
+    assert (
+        answer.mislabelled_numbers("Kliimaministeerium oli see, kellele kokku saadeti 3", [rows])
+        == []
+    )
+
+
 def test_a_hedged_or_spelled_out_count_is_flagged_like_an_unknown_number():
     """Owner, 16.12.2026: «umbes kolmekümnel teemal» where the data held 28."""
     known = answer.known_numbers({"total": 39, "matters_total": 28})
@@ -465,5 +490,7 @@ def test_the_prompt_sends_kellele_to_the_addressee_not_the_teemas_sender():
     from app.stats_chat.loop import system_prompt
 
     prompt = system_prompt("2026-12-15")
-    rule = prompt[prompt.index("«kellele»") :][:400]
+    rule = prompt[prompt.index("«kellele»") :][:700]
     assert "«recipient»" in rule and "«by_sender»" in rule and "«kellelt»" in rule
+    # Accuracy audit A-2, 19.12.2026: the addressee breakdown that counts every opinion.
+    assert "«by_addressee»" in rule and "«Adressaat\n  märkimata»" in rule

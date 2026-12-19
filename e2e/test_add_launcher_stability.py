@@ -54,7 +54,7 @@ CANONICAL = [  # the owner's order of 2026-10-07, `+ Lisa tegevus` first since U
     "+ Lisa",
     # Last and apart: retired by docs/adr/0131 §11, restored by its amendment
     # of 2026-10-25.
-    "Lõpeta teema",
+    "Sulge teema",
 ]
 
 #: The top-level panels, which is what the chips above open.

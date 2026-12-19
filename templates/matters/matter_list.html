@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load people %}
 {% load counts %}
-{% block title %}Teemad · {{ application_name }}{% endblock %}
+{% block title %}Teemad — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
 The register. Filter state lives in the URL so a view can be shared, bookmarked
@@ -74,12 +74,12 @@ localStorage (Stage-2E.1 brief 12).
                     <button class="button button--quiet button--tiny" type="submit">Nimeta ümber<span class="visually-hidden">: {{ view.name }}</span></button>
                   </form>
                   <details class="uxviews__remove">
-                    <summary class="button button--quiet button--tiny">Eemalda<span class="visually-hidden"> vaade {{ view.name }}</span></summary>
+                    <summary class="button button--quiet button--tiny">Kustuta<span class="visually-hidden"> vaade {{ view.name }}</span></summary>
                     <form class="uxviews__confirm" method="post" action="{% url 'matters:remove_view' pk=view.pk %}">
                       {% csrf_token %}
                       <input type="hidden" name="next" value="{{ request.get_full_path }}">
                       <span class="uxviews__note">Eemaldada vaade «{{ view.name }}»? Teemad jäävad alles.</span>
-                      <button class="button button--danger button--tiny" type="submit">Jah, eemalda</button>
+                      <button class="button button--danger button--tiny" type="submit">Jah, kustuta</button>
                     </form>
                   </details>
                 </div>
@@ -101,7 +101,7 @@ localStorage (Stage-2E.1 brief 12).
         {% if not current_view_query %}
           <p class="uxviews__note">See on Teemade vaikevaade. Vali enne salvestamist mõni filter või otsing.</p>
         {% elif personal_views|length >= personal_views_max %}
-          <p class="uxviews__note">Sul on juba {{ personal_views_max }} vaadet. Eemalda mõni «Minu vaated» alt, et uus salvestada.</p>
+          <p class="uxviews__note">Sul on juba {{ personal_views_max }} vaadet. Kustuta mõni «Minu vaated» alt, et uus salvestada.</p>
         {% else %}
           <form class="uxviews__saveform" method="post" action="{% url 'matters:save_view' %}">
             {% csrf_token %}

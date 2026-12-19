@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Registritest · {{ matter.title|truncatechars:60 }} · {{ application_name }}{% endblock %}
+{% block title %}Registritest · {{ matter.title|truncatechars:60 }} — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
 The Teema's third tab, «Registritest» (owner, 2026-11-21; docs/adr/0217): what

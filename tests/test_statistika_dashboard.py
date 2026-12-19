@@ -783,7 +783,7 @@ def test_the_list_names_each_opinions_day_deadline_and_lawyer(client, specialist
         assert title in body
     assert "Jaani vana teema" not in body
     assert "Saatmata teema" not in body
-    assert "04.05.2026" in body and "10.05.2026" in body
+    assert "4.5.2026" in body and "10.5.2026" in body
     # Sent 09.03 against a deadline of 01.03: the only late one.
     assert body.count('class="statrows__late"') == 1
 

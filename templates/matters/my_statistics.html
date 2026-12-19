@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}Minu statistika · {{ application_name }}{% endblock %}
+{% block title %}Minu statistika — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
 Minu statistika (FUNC-003, docs/adr/0223 §11): the signed-in person's own
@@ -61,7 +61,7 @@ A value that is not the period's whole count reads «≥ N» or «—» with an
   </section>
 
   {# L-200 / L-226 (live user test 10.12): what «≥» and «—» mean, in words, once. #}
-  <p class="cardnote muted" data-mystats-legend>«≥ 8» tähendab «vähemalt 8»: Juristides on kirjas 8, aga osa selle perioodi tööst tehti enne, kui Juristid seda salvestama hakkas (näiteks Lovable'is). «—» tähendab, et Juristides selle perioodi kohta kirjeid ei ole, mitte nulli.</p>
+  <p class="cardnote muted" data-mystats-legend>«≥ 8» tähendab «vähemalt 8»: eelnõude töölaual on kirjas 8, aga osa selle perioodi tööst tehti enne, kui eelnõude töölaud seda salvestama hakkas (näiteks Lovable'is). «—» tähendab, et eelnõude töölaual selle perioodi kohta kirjeid ei ole, mitte nulli.</p>
 
   {% for group in stats.groups %}
     <section class="mystats__group" aria-labelledby="mystats-{{ group.key }}">
@@ -142,7 +142,7 @@ A value that is not the period's whole count reads «≥ N» or «—» with an
         <ul class="mystats__list">
           {% for row in stats.drill.rows %}
             <li class="mystats__row">
-              {% if row.day %}<span class="mystats__rowdate">{{ row.day|date:"d.m.Y" }}</span>{% endif %}
+              {% if row.day %}<span class="mystats__rowdate">{{ row.day|date:"j.n.Y" }}</span>{% endif %}
               <span class="mystats__rowmain">
                 <a href="{{ row.url }}">{% if row.reference %}<span class="mystats__ref">{{ row.reference }}</span> {% endif %}{{ row.title }}</a>
                 {% if row.what or row.detail or row.source_url %}

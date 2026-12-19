@@ -210,7 +210,7 @@ def test_the_panel_has_one_optional_multi_file_drop_zone_below_the_explanation(
     assert "Lisa failid" in panel
     explanation = panel.index('name="explanation"')
     drop = panel.index('class="cx-drop" data-filedrop>')
-    button = panel.index(">Lõpeta teema</button>")
+    button = panel.index(">Sulge teema</button>")
     assert explanation < drop < button
 
 

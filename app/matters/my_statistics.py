@@ -645,7 +645,7 @@ OWN: tuple[FigureDef, ...] = (
     FigureDef(
         "saadetud",
         "Saadetud arvamused",
-        "Arvamused, mille saatjaks on Juristides märgitud sina; imporditud arvamus, millel "
+        "Arvamused, mille saatjaks on eelnõude töölaual märgitud sina; imporditud arvamus, millel "
         "saatjat pole, loetakse saatmise päeva vastutajale. Teema hilisem üleandmine seda "
         "ei muuda (Osakonnas ja Minu asjades loetakse teema praeguse vastutaja järgi).",
         coverage="sent",
@@ -653,7 +653,7 @@ OWN: tuple[FigureDef, ...] = (
     FigureDef(
         "uued",
         "Uued teemad",
-        "Avatud teemad, mis said perioodil sinu vastutusele: sulle üle antud või Juristides "
+        "Avatud teemad, mis said perioodil sinu vastutusele: sulle üle antud või eelnõude töölaual "
         "loodud sinuga vastutajana. Suletud teema üleandmist ei loeta.",
         coverage="trail",
     ),
@@ -680,7 +680,7 @@ OWN: tuple[FigureDef, ...] = (
         "menetluses",
         "Menetluses teemad",
         "Avatud teemad, mille vastutaja oled perioodi lõpus (jooksval perioodil täna), "
-        "Juristide vastutaja muutmise ajaloo järgi.",
+        "eelnõude töölaua vastutaja muutmise ajaloo järgi.",
         mode=OWNED,
         coverage="trail",
     ),
@@ -694,7 +694,7 @@ OWN: tuple[FigureDef, ...] = (
     FigureDef(
         "sekkumist",
         "Vajab sekkumist",
-        "Sinu teemad, mille järgmine samm on hiljaks jäänud või ülevaatamise aeg on käes, "
+        "Sinu teemad, mille järgmine tegevus on hiljaks jäänud või ülevaatamise aeg on käes, "
         "nagu Minu asjades.",
         mode=PRESENT,
         tone="warning",
@@ -731,14 +731,15 @@ INCOMING_FIGURES: tuple[FigureDef, ...] = (
     FigureDef(
         "valitsus",
         "Valitsuse päevakord",
-        "Valitsuse istungi päevakorrapunktid, mille Juristid sinu teemaga seostas." + _ON_YOURS,
+        "Valitsuse istungi päevakorrapunktid, mille eelnõude töölaud sinu teemaga seostas."
+        + _ON_YOURS,
     ),
 )
 
 FIGURES = {figure.key: figure for figure in (*OWN, *INCOMING_FIGURES)}
 DEFAULT_FIGURE = OWN[0].key
 
-ONLY_TODAY = "Teada ainult tänase seisuga; varasemat seisu Juristid ei salvesta."
+ONLY_TODAY = "Teada ainult tänase seisuga; varasemat seisu eelnõude töölaud ei salvesta."
 NOT_READ = "Sel perioodil seda allikat ei loetud."
 
 
@@ -859,7 +860,10 @@ def _hint(card_cell: Cell, since: date | None, span: Any) -> tuple[str, str]:
     if card_cell.coverage is Coverage.VERIFIED:
         return "", ""
     if since is None:
-        return "osaline", "Selle tegevuse salvestamise algust Juristides ei saa veel kindlaks teha."
+        return (
+            "osaline",
+            "Selle tegevuse salvestamise algust eelnõude töölaual ei saa veel kindlaks teha.",
+        )
     if since > span.start:
         return "osaline", (
             f"Juristid salvestab seda alates {since:%d.%m.%Y}; varasemad tegevused "

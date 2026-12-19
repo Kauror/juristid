@@ -42,8 +42,8 @@ from e2e.conftest import SANDRA, document_overflows, sign_in, sign_out, wait_for
 pytestmark = pytest.mark.e2e
 
 KEY = "juristid-theme"
-TO_LIGHT = "Lülita heledale teemale"
-TO_DARK = "Lülita tumedale teemale"
+TO_LIGHT = "Lülita heledale kujundusele"
+TO_DARK = "Lülita tumedale kujundusele"
 
 #: Each theme's `--surface-base`, as the browser reports it back.
 DARK_CANVAS = "rgb(16, 20, 24)"

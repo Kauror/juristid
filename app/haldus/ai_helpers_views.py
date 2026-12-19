@@ -67,7 +67,8 @@ ABOUT: dict[str, dict[str, str]] = {
         "does": (
             "Saadetud koja arvamusele, millel adressaadid on märkimata, loeb mudel kirjast, "
             "kellele see saadeti. Adressaadid täidetakse ainult siis, kui mudel on kindel, iga "
-            "nimi on kirjas sõna-sõnalt ja on täpselt üks asutus Juristidi loendis; muidu ei "
+            "nimi on kirjas sõna-sõnalt ja on täpselt üks asutus eelnõude töölaua loendis; muidu "
+            "ei "
             "märgita midagi. Teadmiseks-saajaid ei muudeta."
         ),
         "sends": (

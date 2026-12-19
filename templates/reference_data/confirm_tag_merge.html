@@ -1,5 +1,5 @@
 {% extends "haldus/base.html" %}
-{% block title %}Liida silt · {{ tag.name_et }} · {{ application_name }}{% endblock %}
+{% block title %}Liida silt · {{ tag.name_et }} — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   Merging a tag is its own page and its own decision: it cannot be undone
@@ -38,7 +38,7 @@
   <input type="hidden" name="revision" value="{{ revision }}">
   <div class="form__actions">
     <button class="button button--danger" type="submit">Liida «{{ tag.name_et }}» sildiga «{{ into.name_et }}»</button>
-    <a class="button button--quiet" href="{% url 'reference_data:tag' tag.pk %}">Loobu</a>
+    <a class="button button--quiet" href="{% url 'reference_data:tag' tag.pk %}">Tühista</a>
   </div>
 </form>
 {% endblock %}

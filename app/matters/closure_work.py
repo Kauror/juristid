@@ -387,15 +387,15 @@ def joined_phrases(work: LiveWork) -> str:
 
 
 #: The Teema banner while a closure from Lovable is held (one sentence + the counts).
-CLOSURE_HOLD_BANNER = "Lovable on teema sulgenud, kuid Juristides on pooleli"
+CLOSURE_HOLD_BANNER = "Lovable on teema sulgenud, kuid eelnõude töölaual on pooleli"
 #: The banner once the work is done and only the night's closure is left.
 CLOSURE_HOLD_DONE = (
-    "Lovable on teema sulgenud ja Juristides pole enam pooleli tööd; "
+    "Lovable on teema sulgenud ja eelnõude töölaual pole enam pooleli tööd; "
     "järgmine öine sünkroonimine suleb teema."
 )
 #: The banner while the synchronisation only compares (COMPARE): what would happen.
 CLOSURE_HOLD_PROPOSED = (
-    "Lovable näitab teemat suletuna. Kui sünkroonimine hakkab Juristidesse kirjutama, "
+    "Lovable näitab teemat suletuna. Kui sünkroonimine hakkab eelnõude töölauale kirjutama, "
     "jääb sulgemine pooleli töö tõttu ootele"
 )
 #: The same, once no Juristid-only work is left: nothing would be held.

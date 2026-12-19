@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Välja saadetud arvamused · Statistika · {{ application_name }}{% endblock %}
+{% block title %}Välja saadetud arvamused · Statistika — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
 The opinions a figure on Statistika counted (owner, 2026-11-16): sent in the
@@ -46,7 +46,7 @@ reader can tell a letter on file from a historical statement (r101, FUNB-02).
       <tbody>
         {% for fact in rows %}
           <tr>
-            <td class="statrows__date">{{ fact.sent_on|date:"d.m.Y" }}</td>
+            <td class="statrows__date">{{ fact.sent_on|date:"j.n.Y" }}</td>
             <td>
               <a href="{% url 'matters:matter_detail' pk=fact.matter.matter_id %}">{{ fact.matter.title }}</a>
               {% if fact.matter.reference %}<span class="statrows__ref">{{ fact.matter.reference }}</span>{% endif %}
@@ -54,7 +54,7 @@ reader can tell a letter on file from a historical statement (r101, FUNB-02).
             </td>
             <td>{{ fact.matter.instrument }}</td>
             <td class="statrows__date">
-              {% if fact.deadline %}{{ fact.deadline|date:"d.m.Y" }}{% if fact.on_time is False %} <span class="statrows__late" title="Saadetud {{ fact.days_late }} päeva pärast tähtaega ({{ fact.sent_on|date:'d.m.Y' }})">!<span class="visually-hidden"> saadetud {{ fact.days_late }} päeva pärast tähtaega</span></span>{% endif %}{% else %}—{% endif %}
+              {% if fact.deadline %}{{ fact.deadline|date:"j.n.Y" }}{% if fact.on_time is False %} <span class="statrows__late" title="Saadetud {{ fact.days_late }} päeva pärast tähtaega ({{ fact.sent_on|date:'j.n.Y' }})">!<span class="visually-hidden"> saadetud {{ fact.days_late }} päeva pärast tähtaega</span></span>{% endif %}{% else %}—{% endif %}
             </td>
             <td>{{ fact.matter.owner }}</td>
           </tr>

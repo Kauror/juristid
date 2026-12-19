@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ heading }} · {{ matter.title|truncatechars:40 }} · {{ application_name }}{% endblock %}
+{% block title %}{{ heading }} · {{ matter.title|truncatechars:40 }} — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
 One small server-rendered page for adding, correcting or cancelling a structured
@@ -38,7 +38,7 @@ two surfaces cannot drift into two forms.
 
     <div class="form__actions">
       <button class="button button--primary" type="submit">{{ submit_label }}</button>
-      <a class="button button--quiet" href="{% url 'matters:matter_detail' pk=matter.pk %}">Loobu</a>
+      <a class="button button--quiet" href="{% url 'matters:matter_detail' pk=matter.pk %}">Tühista</a>
     </div>
   </form>
 </div>

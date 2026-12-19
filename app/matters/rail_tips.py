@@ -30,7 +30,7 @@ from urllib.parse import urlsplit
 
 #: Said in the popover of a fact Lovable owns, before its «Allikas».
 LOVABLE_OWNED_NOTE = (
-    "Lovable'i kirje: muuda või eemalda see Lovable'is — öine sünkroonimine toob muudatuse siia."
+    "Lovable'i kirje: muuda või kustuta see Lovable'is — öine sünkroonimine toob muudatuse siia."
 )
 
 

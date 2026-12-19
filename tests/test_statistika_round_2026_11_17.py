@@ -137,5 +137,5 @@ def test_a_late_opinion_is_marked_with_the_delay_in_the_tooltip(client, speciali
     body = client.get(reverse("reporting:opinion_rows")).content.decode()
 
     assert "hiljem" not in body
-    assert 'title="Saadetud 5 päeva pärast tähtaega (10.06.2026)"' in body
+    assert 'title="Saadetud 5 päeva pärast tähtaega (10.6.2026)"' in body
     assert body.count('class="statrows__late"') == 1

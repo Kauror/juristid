@@ -1,5 +1,5 @@
 {% extends "haldus/base.html" %}
-{% block title %}Ootel kirje · OneNote · Haldus · {{ application_name }}{% endblock %}
+{% block title %}Ootel kirje · OneNote · Haldus — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   One held OneNote item: which page and file, what changed, why it waits, the
@@ -22,7 +22,7 @@
       {% if item.detail %}<dt>Importija selgitus</dt><dd>{{ item.detail }}</dd>{% endif %}
     </dl>
 
-    <h3 class="dsync__subtitle">Juristides olev lugemine</h3>
+    <h3 class="dsync__subtitle">Eelnõude töölaual olev lugemine</h3>
     <dl class="detailgrid">
       <dt>Hõive</dt><dd><span class="mono">{{ item.original.capture_id }}</span></dd>
       <dt>Ploki tunnus</dt><dd><span class="mono">{{ item.original.resource_key }}</span></dd>

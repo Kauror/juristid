@@ -155,7 +155,7 @@ def test_salvesta_comes_after_the_related_teema_section_and_ends_the_form(signed
     actions = form.index("createform__actions")
     assert files < sent < related < actions
     tail = form[actions:]
-    assert tail.index(">Loobu</a>") < tail.index(">Salvesta</button>")
+    assert tail.index(">Tühista</a>") < tail.index(">Salvesta</button>")
     # Nothing but the action bar after it: its closing tag is the form's last.
     assert re.fullmatch(r"\s*", tail.split(">Salvesta</button>", 1)[1].replace("</div>", "", 1))
     assert "createform__actions--end" in tail

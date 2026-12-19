@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load form_labels %}
-{% block title %}Arvamuse märksõnad ja seosed · {{ matter.title|truncatechars:60 }} · {{ application_name }}{% endblock %}
+{% block title %}Arvamuse märksõnad ja seosed · {{ matter.title|truncatechars:60 }} — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
 `Arvamuse märksõnad ja seosed` — two facts about one letter, and nothing else.
@@ -112,7 +112,7 @@ rendering and is what every existing opinion opens to (docs/adr/0093 §1, §2).
 
     <div class="createform__actions">
       <button class="button button--primary" type="submit">Salvesta</button>
-      <a class="button button--quiet" href="{{ back_url }}">Loobu</a>
+      <a class="button button--quiet" href="{{ back_url }}">Tühista</a>
     </div>
   </form>
 </div>

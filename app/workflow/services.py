@@ -63,7 +63,7 @@ def current_next_action(matter: Any) -> NextAction | None:
 #: reader can actually change is who holds the file.
 DEPARTED_OWNER_REFUSAL = (
     "Teema vastutaja ei ole enam aktiivne osakonna töötaja. "
-    "Määra teemale uus vastutaja, enne kui järgmise sammu salvestad."
+    "Määra teemale uus vastutaja, enne kui järgmise tegevuse salvestad."
 )
 
 #: Refused when a POST names a responsible person outside today's department.

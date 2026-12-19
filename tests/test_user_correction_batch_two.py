@@ -184,7 +184,7 @@ def test_a_future_marge_is_not_the_next_step(signed_in, specialist):
 
     body = _matter_page(signed_in, matter)
 
-    assert "Järgmine samm on määramata" in body
+    assert "Järgmine tegevus on määramata" in body
     assert "Koja arvamus on saadetud" not in body
 
 

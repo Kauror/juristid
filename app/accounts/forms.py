@@ -184,7 +184,7 @@ class CreateAccountForm(forms.Form):
         required=False,
         max_length=1000,
         widget=forms.Textarea(attrs={"class": "field__input", "rows": 2}),
-        help_text="Ainult kui aadress ei ole Koja oma. Erandi kinnitab haldusõiguste andja.",
+        help_text="Ainult kui aadress ei ole koja oma. Erandi kinnitab haldusõiguste andja.",
     )
 
     def __init__(self, *args: Any, include_technical: bool = False, **kwargs: Any) -> None:

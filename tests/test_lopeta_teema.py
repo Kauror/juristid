@@ -122,7 +122,7 @@ def test_the_panel_is_on_an_open_file_and_defaults_to_koda_ei_tegele_edasi(signe
     zone = page[page.index('id="lisa-teemale"') :]
 
     assert 'id="teema-lopeta-valik"' in zone and 'id="teema-lopeta"' in zone
-    assert ">Lõpeta teema</label>" in zone
+    assert ">Sulge teema</label>" in zone
     assert reverse("matters:close_from_workspace", kwargs={"pk": matter.pk}) in zone
     panel = zone[zone.index('id="teema-lopeta"') :]
     # «Koda ei tegele edasi» first and already chosen; every choice is a sentence.

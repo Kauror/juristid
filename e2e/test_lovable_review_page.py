@@ -123,7 +123,7 @@ def test_every_lovable_view_opens_from_its_tab(page, base_url, planted, width):
     page.goto(f"{base_url}/uuendused/lovable/?vaade=vaadeldud")
     page.wait_for_load_state("networkidle")
     expect(page.locator(".lovunlinked").first).to_contain_text(
-        "teemades, millel pole Juristides kinnitatud vastet"
+        "teemades, millel pole eelnõude töölaual kinnitatud vastet"
     )
     expect(page.locator("section.lovnight__topic", has_text="2099_901")).to_have_count(0)
     expect(page.locator("body")).not_to_contain_text("2099_901")
@@ -140,7 +140,7 @@ def test_the_juristid_section_is_the_default(page, base_url, screenshots, width)
     page.set_viewport_size({"width": width, "height": 900})
     page.goto(f"{base_url}/uuendused/")
     page.wait_for_load_state("networkidle")
-    expect(page.get_by_role("link", name="Juristid", exact=True)).to_have_attribute(
+    expect(page.get_by_role("link", name="Eelnõude töölaud", exact=True)).to_have_attribute(
         "aria-current", "page"
     )
     expect(page.locator("details.relnotes__day").first).to_have_attribute("open", "")

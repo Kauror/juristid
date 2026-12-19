@@ -249,18 +249,18 @@ def test_allikas_says_only_what_is_outstanding_and_keeps_the_old_sentence_withou
     assert "jäi tõendina loomata" not in full
     assert "Originaal avaneb" not in full
     assert 'href="https://tenant.invalid/onenote"' in full
-    assert "ei ole Juristidesse imporditud" not in full
+    assert "ei ole eelnõude töölauale imporditud" not in full
     assert "Kõik 4 faili imporditud · 1 fail oli OneNote&#x27;is tühi" in full  # the chip
     shared = _documents(client, world["c"]).content.decode()
     assert "1 fail ootab teemaga seostamist" in shared
     assert "faili kuuluvuse otsustab inimene" in shared
-    assert "ei ole Juristidesse imporditud" not in shared
+    assert "ei ole eelnõude töölauale imporditud" not in shared
     no_files = _documents(client, world["e"]).content.decode()
-    assert "Lehe sisu on Juristides; lehel ei ole faile." not in no_files
+    assert "Lehe sisu on eelnõude töölaual; lehel ei ole faile." not in no_files
     assert 'href="https://tenant.invalid/onenote"' in no_files
     never = register_teema("2026_9")
     untouched = _documents(client, never).content.decode()
-    assert "Lehe sisu ja manuseid ei ole Juristidesse imporditud" in untouched
+    assert "Lehe sisu ja manuseid ei ole eelnõude töölauale imporditud" in untouched
 
 
 def test_the_summary_of_a_teema_without_history_is_still_empty(world, specialist):

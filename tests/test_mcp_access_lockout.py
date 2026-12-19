@@ -272,7 +272,7 @@ def test_a_suspended_grant_says_so_only_to_its_own_code(client, moment):
     assert wrong.status_code == 400 and GENERIC in wrong.content.decode()
     right = client.post(_url(), _as(user, support.code_at(secret, moment)))
     assert right.status_code == 403
-    assert "haldaja" in right.content.decode()
+    assert "haldur" in right.content.decode()
     assert not McpAuthorizationCode.objects.exists()
 
 

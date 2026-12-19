@@ -1,5 +1,5 @@
 {% extends "haldus/base.html" %}
-{% block title %}Lovable · Haldus · {{ application_name }}{% endblock %}
+{% block title %}Lovable · Haldus — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   Haldus → Integratsioonid → Lovable (LS-C; its own destination since UX-002,
@@ -44,11 +44,11 @@
       <dl class="detailgrid">
         <dt>Elavaid teemasid Lovable'is</dt><dd>{{ p.source_live|default_if_none:"—" }}</dd>
         <dt>Neist operatiivseid</dt><dd>{{ p.source_operational|default_if_none:"—" }}</dd>
-        <dt>Sünkroonitavaid Juristides</dt><dd>{{ p.cohort_size }}</dd>
+        <dt>Sünkroonitavaid eelnõude töölaual</dt><dd>{{ p.cohort_size }}</dd>
         <dt>Väljaspool sünkroonitavaid</dt><dd>{{ p.outside_cohort|default_if_none:"—" }}</dd>
       </dl>
 
-      <h3 class="dsync__subtitle">Juristide katvus</h3>
+      <h3 class="dsync__subtitle">Eelnõude töölaua katvus</h3>
       {% if p.coverage.available %}
         <dl class="detailgrid">
           <dt>Lovable'i teemasid inventuuris</dt><dd>{{ p.coverage.total|default_if_none:"—" }}</dd>
@@ -76,7 +76,7 @@
         <dl class="detailgrid dsync__counts">
           <dt>Uusi teemasid loodud</dt><dd>{{ p.new_topics_created|default_if_none:"—" }}</dd>
           <dt>Uusi teemasid ootel</dt><dd>{{ p.new_topics_held|default_if_none:"—" }}</dd>
-          <dt>Operatiivseid, Juristides puudu</dt><dd>{{ p.operational_not_in_juristid|default_if_none:"—" }}</dd>
+          <dt>Operatiivseid, eelnõude töölaual puudu</dt><dd>{{ p.operational_not_in_juristid|default_if_none:"—" }}</dd>
           <dt>Uuendatud teemasid</dt><dd>{{ p.updated_teemad|default_if_none:"—" }}</dd>
           <dt>Rakendatud muudatusi</dt><dd>{{ p.decisions.APPLIED }}</dd>
           <dt>Vastuolusid</dt><dd>{{ p.decisions.CONFLICT }}</dd>
@@ -116,7 +116,7 @@
         <a class="button button--quiet" href="{% url 'haldus:data_sync_differences' %}">Vaata erinevusi</a>
         <a class="button button--quiet" href="{% url 'haldus:data_sync_history' %}">Vaata ajalugu</a>
       </div>
-      <p class="acctnote">«Kontrolli muudatusi» võrdleb viimati loetud Lovable'i seisu Juristidega ega muuda midagi. «Sünkrooni nüüd» salvestab taotluse; server loeb Lovable'i uuesti ja töötleb selle samade reeglitega nagu öine käivitus. {{ mode_effect }}</p>
+      <p class="acctnote">«Kontrolli muudatusi» võrdleb viimati loetud Lovable'i seisu eelnõude töölauaga ega muuda midagi. «Sünkrooni nüüd» salvestab taotluse; server loeb Lovable'i uuesti ja töötleb selle samade reeglitega nagu öine käivitus. {{ mode_effect }}</p>
 
       <h3 class="dsync__subtitle">Taotlused</h3>
       {% with runner=p.runner %}{% include "haldus/_data_sync_runner.html" %}{% endwith %}

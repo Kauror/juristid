@@ -8,7 +8,7 @@
 <nav class="tabs" aria-label="Uuenduste osad">
   <a class="tabs__tab {% if uuendused_tab == 'juristid' %}is-active{% endif %}"
      href="{% url 'core:release_notes' %}"
-     {% if uuendused_tab == 'juristid' %}aria-current="page"{% endif %}>Juristid</a>
+     {% if uuendused_tab == 'juristid' %}aria-current="page"{% endif %}>Eelnõude töölaud</a>
   <a class="tabs__tab {% if uuendused_tab == 'lovable' %}is-active{% endif %}"
      href="{% url 'core:release_notes_lovable' %}"
      {% if uuendused_tab == 'lovable' %}aria-current="page"{% endif %}>Lovable</a>

@@ -838,7 +838,7 @@ def test_a_derived_link_is_not_offered_for_withdrawal(behind_the_gate, reader, f
     """
     act_as(behind_the_gate, reader)
     body = behind_the_gate.get(detail_url(filed)).content.decode()
-    assert "Eemalda" not in body
+    assert 'value="unlink">Kustuta' not in body
     assert OpinionArchiveMatterLink.objects.count() == 2
 
 

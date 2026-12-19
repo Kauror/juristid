@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load disclosures document_files document_state evidence_uploads form_labels %}
-{% block title %}{{ document.title }} · {{ matter.title }} · {{ application_name }}{% endblock %}
+{% block title %}{{ document.title }} · {{ matter.title }} — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
   The original, and what it is made of. Since the Dokumendid round of
@@ -147,7 +147,7 @@
           {% endif %}
         {% else %}
           <details class="disclosure" id="eemalda-dokument"{% if open_manage == "eemalda" %} open{% endif %}>
-            <summary>Eemalda dokument</summary>
+            <summary>Kustuta dokument</summary>
             <form class="stackform" method="post"
                   action="{% url 'documents:remove' pk=document.pk %}">
               {% csrf_token %}
@@ -157,7 +157,7 @@
                 ja eemaldamine jääb muudatuste logisse.
               </p>
               <div class="form__actions">
-                <button class="button button--danger" type="submit">Eemalda</button>
+                <button class="button button--danger" type="submit">Kustuta</button>
               </div>
             </form>
           </details>
@@ -263,7 +263,7 @@
               <p class="cardnote">
                 See fail on ümbriku
                 <a href="{% url 'documents:document_detail' pk=parent_email.parent_version.document_id %}">{{ parent_email.parent_version.original_filename }}</a>
-                sisu (fail number {{ parent_email.ordinal }}). Allkirja kehtivust Juristid ei kontrolli; allkirjastatud originaal on ümbrikus.
+                sisu (fail number {{ parent_email.ordinal }}). Allkirja kehtivust eelnõude töölaud ei kontrolli; allkirjastatud originaal on ümbrikus.
               </p>
             {% else %}
               <h3 class="sectionlabel" id="parent-heading">Saabus e-kirjaga</h3>

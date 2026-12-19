@@ -813,7 +813,7 @@ def test_an_administrators_decision_names_the_actor_and_clears_the_difference(re
     decision = lovable_sync.resolve_field(
         reference="2026_232",
         field_name="owner",
-        note="Jääb Juristide vastutaja",
+        note="Jääb eelnõude töölaua vastutaja",
         actor=admin,
     )
     assert decision.actor == admin and decision.reason.startswith(lovable_sync.RESOLVED_PREFIX)

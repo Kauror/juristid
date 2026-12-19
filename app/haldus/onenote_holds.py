@@ -64,7 +64,7 @@ EFFECT: dict[str, str] = {
         "jääb muutmata."
     ),
     HoldDecisionKind.REJECT: (
-        "Seos või lugemine lükatakse tagasi; Juristidesse midagi peale otsuse ei kirjutata."
+        "Seos või lugemine lükatakse tagasi; eelnõude töölauale midagi peale otsuse ei kirjutata."
     ),
     HoldDecisionKind.KEEP_HOLDING: (
         "Kirje jääb ootele, kuni tõendeid lisandub; otsus salvestatakse ajalukku."

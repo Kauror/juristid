@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load counts disclosures document_files evidence_uploads form_labels %}
-{% block title %}Dokumendid · {{ matter.title|truncatechars:60 }} · {{ application_name }}{% endblock %}
+{% block title %}Dokumendid · {{ matter.title|truncatechars:60 }} — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
 The file workspace — the only second tab a Matter has, and where a Matter's
@@ -118,7 +118,7 @@ finds again (§23.5).
         {% endcomment %}
         {% if can_add_content %}
           <button class="button button--primary" type="button" data-reveals="lae-dokument">
-            ↑ Lae üles
+            ↑ Laadi üles
           </button>
         {% endif %}
       </form>
@@ -212,7 +212,7 @@ finds again (§23.5).
             {% include "matters/partials/add/save_once.html" with token=document_save_once_tokens.toodokument %}
             <p class="field__help">
               Viide elavale failile. Baite ei salvestata ja see ei ole tõend selle kohta,
-              mida Koda välja saatis — selleks lae fail üles ülalpool.
+              mida koda välja saatis — selleks laadi fail üles ülalpool.
             </p>
             {% include "intelligence/partials/field.html" with field=working_document_form.title %}
             {% include "intelligence/partials/field.html" with field=working_document_form.web_url %}
@@ -239,7 +239,7 @@ finds again (§23.5).
               <div class="docempty__actions">
                 {% if can_add_content %}
                   <button class="button button--primary" type="button" data-reveals="lae-dokument">
-                    ↑ Lae üles
+                    ↑ Laadi üles
                   </button>
                 {% endif %}
                 <button class="button button--quiet" type="button" data-reveals="sharepointi-viide">
@@ -550,7 +550,7 @@ finds again (§23.5).
                                  aria-label="Ava {{ document.title }}{% if file.opens_inline %} — avaneb uues aknas{% endif %}">Ava</a>
                               <a class="docaction"
                                  href="{{ file.download_url }}"
-                                 title="Tõmba alla" aria-label="Tõmba alla {{ document.title }}"><svg class="docaction__glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 4L12 15M12 15L7.5 10.5M12 15L16.5 10.5M5 19L19 19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+                                 title="Laadi alla" aria-label="Laadi alla {{ document.title }}"><svg class="docaction__glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 4L12 15M12 15L7.5 10.5M12 15L16.5 10.5M5 19L19 19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
                             {% endwith %}
                           {% endif %}
                           {% if document.is_opinion %}
@@ -838,7 +838,7 @@ finds again (§23.5).
                 <a href="{{ link.url }}" target="_blank" rel="noopener noreferrer">OneNote</a>
                 {% if not historical.status %}
                   <span class="filelist__meta">
-                    Lehe sisu ja manuseid ei ole Juristidesse imporditud; avaneb OneNote'is sinu Microsofti kontoga.
+                    Lehe sisu ja manuseid ei ole eelnõude töölauale imporditud; avaneb OneNote'is sinu Microsofti kontoga.
                   </span>
                 {% elif historical.status.lines %}
                   <span class="filelist__meta">{{ historical.status.lines|join:" " }}</span>

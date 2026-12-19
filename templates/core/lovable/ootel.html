@@ -18,7 +18,7 @@
           <th scope="col">Teema</th>
           <th scope="col">Väli</th>
           <th scope="col">Viimati rakendatud</th>
-          <th scope="col">Juristides praegu</th>
+          <th scope="col">Eelnõude töölaual praegu</th>
           <th scope="col">Lovable'is praegu</th>
           <th scope="col">Tulemus</th>
           <th scope="col">Soovitatud samm</th>
@@ -28,8 +28,8 @@
         {% for item in page.items %}
           <tr>
             <td>
-              {{ item.first_observed_at|date:"d.m.Y"|default:"—" }}
-              {% if item.last_observed_at and item.last_observed_at != item.first_observed_at %}<span class="lovnight__why">viimati {{ item.last_observed_at|date:"d.m.Y" }}</span>{% endif %}
+              {{ item.first_observed_at|date:"j.n.Y"|default:"—" }}
+              {% if item.last_observed_at and item.last_observed_at != item.first_observed_at %}<span class="lovnight__why">viimati {{ item.last_observed_at|date:"j.n.Y" }}</span>{% endif %}
               <span class="lovnight__why">{% if item.age_days is not None %}{{ item.age_days }} päeva · {% endif %}{{ item.nights_pending }} öö{{ item.nights_pending|pluralize:",d" }}</span>
             </td>
             <td>

@@ -67,7 +67,7 @@ def test_removing_the_rejected_file_leaves_the_staged_one(page, base_url):
     page.locator("#id_files").set_input_files([_pdf("QA sobiv.pdf"), _pdf("QA suur.pdf", 2000)])
     expect(page.locator(REFUSAL)).to_contain_text("QA suur.pdf")
 
-    page.locator(REFUSAL).get_by_role("button", name="Eemalda liiga suur fail QA suur.pdf").click()
+    page.locator(REFUSAL).get_by_role("button", name="Kustuta liiga suur fail QA suur.pdf").click()
 
     expect(page.locator(REFUSAL)).to_have_count(0)
     expect(page.locator(STAGED)).to_have_count(1)

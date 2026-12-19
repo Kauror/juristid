@@ -981,14 +981,14 @@ STANDING_FIELDS = ("stage", "continuation", "commencements", "owner", "title", "
 PRIORITY_GROUPS: tuple[tuple[str, str, str], ...] = (
     (
         "step_past",
-        "Järgmise sammu parandused: Juristide samm on möödas kuupäevaga",
-        "Lovable'i järgmine tegevus muutus ja Juristide praegune samm on juba möödas. "
+        "Järgmise tegevuse parandused: eelnõude töölaua samm on möödas kuupäevaga",
+        "Lovable'i järgmine tegevus muutus ja eelnõude töölaua praegune samm on juba möödas. "
         "Ava teema ja lõpeta, asenda või muuda samm seal.",
     ),
     (
         "step",
-        "Järgmise sammu parandused",
-        "Lovable'i järgmise tegevuse sõnastus või kuupäev muutus. Juristid ei liigita vaba "
+        "Järgmise tegevuse parandused",
+        "Lovable'i järgmise tegevuse sõnastus või kuupäev muutus. Eelnõude töölaud ei liigita vaba "
         "teksti ise (teen / ootan / jälgin): otsuse teeb inimene teema lehel.",
     ),
     ("request", "Arvamuse küsimine ja saatmine", ""),

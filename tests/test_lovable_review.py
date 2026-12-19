@@ -504,6 +504,6 @@ def test_no_nights_yet_says_so(client, cohort, reader):
 def test_the_juristid_section_is_unchanged_and_the_default(client, settings):
     settings.AUTH_MODE = "none"
     body = client.get(reverse("core:release_notes")).content.decode()
-    assert 'aria-current="page">Juristid<' in body
+    assert 'aria-current="page">Eelnõude töölaud<' in body
     assert reverse("core:release_notes_lovable") in body
     assert "relnotes__day" in body

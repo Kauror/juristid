@@ -599,7 +599,7 @@ def test_the_documents_tab_links_onenote_and_says_nothing_was_imported(world, pi
         reverse("matters:matter_documents", kwargs={"pk": matter.pk})
     ).content.decode()
     assert ">OneNote</a>" in page
-    assert "Lehe sisu ja manuseid ei ole Juristidesse imporditud" in page
+    assert "Lehe sisu ja manuseid ei ole eelnõude töölauale imporditud" in page
     assert 'rel="noopener noreferrer"' in page
 
     without = Matter.all_objects.get(reference_number=504)

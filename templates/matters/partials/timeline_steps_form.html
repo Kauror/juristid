@@ -43,7 +43,7 @@ audit row — whatever mix of phases and steps a person changed together.
 
   {% if timeline_steps_form.rows %}
   <p class="kulgform__lede">
-    Eemalda sammud, mida selle teema puhul ei tule, ja lisa kuupäev sinna, kus
+    Kustuta sammud, mida selle teema puhul ei tule, ja lisa kuupäev sinna, kus
     see on teada.
   </p>
 
@@ -126,7 +126,7 @@ audit row — whatever mix of phases and steps a person changed together.
             {% include "matters/partials/timeline_step_fields.html" with title_field=step.title_field chips=step.chips date_field=step.date_field month_field=step.month_field quarter_field=step.quarter_field year_field=step.year_field after_field=step.after_field only %}
             <label class="chip kulgform__remove">
               {{ step.remove_field }}
-              <span class="chip__name">Eemalda samm</span>
+              <span class="chip__name">Kustuta samm</span>
             </label>
           </details>
         </li>
@@ -172,7 +172,7 @@ audit row — whatever mix of phases and steps a person changed together.
           <li class="kulgform__removal" id="kulg-eemalda-{{ record.pk }}">
             <span class="kulgform__removalwhat"><span id="{{ item.named_by }}">{{ record.title }}</span> <span class="kulgform__stepdate">{{ record.display_date }}</span></span>
             {% if item.lovable %}
-              <span class="kulgform__protected">Lovable'i kirje — eemalda see Lovable'is.</span>
+              <span class="kulgform__protected">Lovable'i kirje — kustuta see Lovable'is.</span>
             {% elif rail_can_remove %}
               {% include "matters/partials/row_remove.html" with record=record remove_kind="tahtaeg" remove_label="eeldatav jõustumine" remove_genitive="eeldatava jõustumise" remove_where="teemalt" remove_revision=record.updated_at.isoformat remove_named_by=item.named_by %}
             {% endif %}

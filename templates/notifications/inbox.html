@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load disclosures %}
-{% block title %}Teavitused · {{ application_name }}{% endblock %}
+{% block title %}Teavitused — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
 `/teavitused/` — the list behind the bell (docs/adr/0198 §6, docs/adr/0188 §6).
@@ -117,8 +117,8 @@ something (`notificationsPageStale`), so the page never contradicts the panel.
               <form method="post" action="{% url 'notifications:personal_remove' pk=row.pk %}">
                 {% csrf_token %}
                 <input type="hidden" name="tagasi" value="teavitused">
-                <button type="submit" class="notificon" title="Eemalda"
-                        aria-label="Eemalda meeldetuletus: {{ row.matter.title }}"><svg class="notificon__svg" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+                <button type="submit" class="notificon" title="Kustuta"
+                        aria-label="Kustuta meeldetuletus: {{ row.matter.title }}"><svg class="notificon__svg" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
               </form>
             </div>
           </li>

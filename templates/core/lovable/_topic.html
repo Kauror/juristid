@@ -19,21 +19,21 @@
     {% elif topic.kind == "ENROLLED" %}<span class="badge badge--quiet">Lisandus võrdlusesse</span>
     {% elif topic.kind == "RENUMBERED" %}<span class="badge badge--warning">Number muutus</span>{% endif %}
     {% if topic.mapping == "REFERENCE_CANDIDATE" %}<span class="badge badge--quiet">Sama numbriga teema, seos kinnitamata</span>
-    {% elif topic.mapping == "UNMATCHED" %}<span class="badge badge--quiet">Juristides vastet pole</span>{% endif %}
+    {% elif topic.mapping == "UNMATCHED" %}<span class="badge badge--quiet">Eelnõude töölaual vastet pole</span>{% endif %}
   </h3>
   {% if topic.mapping == "REFERENCE_CANDIDATE" and topic.matter_url %}
-    <p class="lovnight__note">Juristides on <a href="{{ topic.matter_url }}">sama numbriga teema (seos kinnitamata)</a>. Kuni seost pole kinnitatud, ei näidata pealkirja ega väärtusi.</p>
+    <p class="lovnight__note">Eelnõude töölaual on <a href="{{ topic.matter_url }}">sama numbriga teema (seos kinnitamata)</a>. Kuni seost pole kinnitatud, ei näidata pealkirja ega väärtusi.</p>
   {% elif topic.mapping != "PILOT_LINKED" %}
-    <p class="lovnight__note">Juristidega seotud teemat pole: näidatakse ainult muutunud väljade nimed.</p>
+    <p class="lovnight__note">Eelnõude töölauaga seotud teemat pole: näidatakse ainult muutunud väljade nimed.</p>
   {% endif %}
   {% if topic.kind == "MISSING" %}
-    <p class="lovnight__note lovnight__note--problem">Lovable'is seda teemat enam ei ole (kustutatud või peidetud). Juristides ei muudetud midagi.</p>
+    <p class="lovnight__note lovnight__note--problem">Lovable'is seda teemat enam ei ole (kustutatud või peidetud). Eelnõude töölaual ei muudetud midagi.</p>
   {% elif topic.kind == "BACK" %}
     <p class="lovnight__note">Teema on Lovable'is jälle nähtav.</p>
   {% elif topic.kind == "ENROLLED" %}
     <p class="lovnight__note">Teema lisati öisesse võrdlusse; Lovable'is ei muutunud midagi.</p>
   {% elif topic.kind == "RENUMBERED" %}
-    <p class="lovnight__note lovnight__note--problem">Lovable'is muutus teema number: {{ topic.previous_reference|default:"?" }} → {{ topic.reference }}.{% if topic.mapping == "PILOT_LINKED" %} Juristides jääb tunnus samaks;{% endif %} vaata üle.</p>
+    <p class="lovnight__note lovnight__note--problem">Lovable'is muutus teema number: {{ topic.previous_reference|default:"?" }} → {{ topic.reference }}.{% if topic.mapping == "PILOT_LINKED" %} Eelnõude töölaual jääb tunnus samaks;{% endif %} vaata üle.</p>
   {% endif %}
   {% if topic.summary %}<p class="lovtopic__summary">{{ topic.summary }}</p>{% endif %}
   {% if topic.fields %}
@@ -49,7 +49,7 @@
               <th scope="col">Väli</th>
               <th scope="col">Enne</th>
               <th scope="col">Pärast</th>
-              {% if pilot %}<th scope="col">Juristides</th>{% endif %}
+              {% if pilot %}<th scope="col">Eelnõude töölaual</th>{% endif %}
             </tr>
           </thead>
           <tbody>
@@ -60,7 +60,7 @@
                   <td colspan="2" class="lovwithheld">Väärtust ei näidata</td>
                 {% else %}
                   <td>{{ change.before }}</td>
-                  <td>{{ change.after }}{% if change.source_truncated %}<span class="lovnight__why">lühendatud: Lovable'i väärtus oli pikem kui Juristides hoitav koopia.</span>{% elif change.truncated %}<span class="lovnight__why">Pikk väärtus on lühendatud.</span>{% endif %}</td>
+                  <td>{{ change.after }}{% if change.source_truncated %}<span class="lovnight__why">lühendatud: Lovable'i väärtus oli pikem kui eelnõude töölaual hoitav koopia.</span>{% elif change.truncated %}<span class="lovnight__why">Pikk väärtus on lühendatud.</span>{% endif %}</td>
                 {% endif %}
                 {% if pilot %}
                   <td>
