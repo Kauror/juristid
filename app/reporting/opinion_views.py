@@ -35,6 +35,7 @@ from app.reporting import (
     classification,
     opinions,
     period_bar,
+    proposal_outcomes,
     spec_views,
 )
 from app.reporting import opinion_stats as stats
@@ -457,6 +458,19 @@ def dashboard(request: HttpRequest) -> HttpResponse:
             ],
             "records": found.records,
             "record_items": record_links(found),
+            # «Koja ettepanekute arvestamine» (ADR 0264): the department's only, never
+            # one lawyer's, and only while its helper is on for the whole department.
+            "proposal_block": (
+                None
+                if jurist
+                else proposal_outcomes.block(
+                    request.user,
+                    period,
+                    lambda **params: _url(
+                        "reporting:proposal_rows", **_period_query(period), **params
+                    ),
+                )
+            ),
             # The bar every Statistika tab shares (KO 18.12.2026).
             "period_bar": period_bar.for_opinions(
                 found,
