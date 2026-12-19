@@ -93,7 +93,7 @@ def crop_style(client: Any) -> str:
         return ""
     if width <= 0 or height <= 0:
         return ""
-    # Some page around the spot, and never a sliver, and no more than ~3x enlarged: at least a third of the width.
+    # Some page around the spot; never a sliver, so at least a third of the width.
     pad_x, pad_y = 0.04, 0.06
     region_w = min(1.0, max(0.35, width + 2 * pad_x))
     region_h = min(1.0, max(0.12, height + 2 * pad_y))
