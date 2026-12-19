@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · Statistika — {{ application_name|lower }}{% endblock %}
+
+{% comment %}
+The proposals a number of «Koja ettepanekute arvestamine» counted (docs/adr/0264):
+one row per proposal, its Teema, the opinion's date, its final counted outcome and
+that outcome's evidence. Each opens the Teema's «AI» tab. No column names a person
+(owner, 19.12.2026: department figures only). app/reporting/proposal_views.py
+{% endcomment %}
+
+{% block content %}
+<div class="page statdash">
+  <div class="pagehead">
+    <h1 class="pagehead__title">{{ title }}</h1>
+    <span class="pagehead__context">{{ period.span }} · {{ label }} · {{ rows|length }}</span>
+    <div class="pagehead__actions statspage__actions">
+      <a class="button button--quiet" href="{{ back_url }}">← Statistika</a>
+    </div>
+  </div>
+
+  {% if period_refusal %}
+    <p class="notice notice--warning" role="status">{{ period_refusal }}</p>
+  {% endif %}
+
+  {% if rows %}
+    <div class="tablewrap">
+    <table class="table statrows">
+      <thead>
+        <tr>
+          <th scope="col">Ettepanek</th>
+          <th scope="col">Teema</th>
+          <th scope="col">Saadetud</th>
+          <th scope="col">Tulemus</th>
+          <th scope="col">Tõend</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            <td><a href="{% url 'matters:matter_ai' pk=row.proposal.matter_id %}#ai-outcomes">{{ row.proposal.text }}</a></td>
+            <td>
+              <a href="{% url 'matters:matter_ai' pk=row.proposal.matter_id %}#ai-outcomes">{{ row.proposal.matter.title }}</a>
+              {% if row.proposal.matter.display_reference %}<span class="statrows__ref">{{ row.proposal.matter.display_reference }}</span>{% endif %}
+            </td>
+            <td class="statrows__date">{{ row.proposal.submission.sent_at|date:"j.n.Y" }}</td>
+            <td>{{ row.outcome_label|default:"—" }}</td>
+            <td>{{ row.evidence_label|default:"—" }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  {% else %}
+    <p class="statpanel__empty">Andmed puuduvad.</p>
+  {% endif %}
+</div>
+{% endblock %}
