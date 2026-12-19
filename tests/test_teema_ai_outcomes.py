@@ -210,6 +210,36 @@ def test_the_tab_groups_proposals_under_their_opinion_with_outcomes_of_every_sta
     assert section.count(decide_key) == 3
 
 
+def test_a_proposal_row_has_no_date_column_so_its_text_takes_the_rows_width(
+    client, specialist, ledger
+):
+    """KO 19.12.2026 («unreadable»): the proposal text sat in the 6 rem date column of
+    `regwatch__row`, one word to a line, with «Jäta kõrvale» next to it."""
+    import re
+    from pathlib import Path
+
+    client.force_login(specialist)
+    section = (
+        client.get(_tab(ledger["matter"]))
+        .content.decode()
+        .split('id="ai-outcomes"', 1)[1]
+        .split("</section>", 1)[0]
+    )
+    # Three proposals: each is a plain row; the outcome rows inside keep the date column.
+    assert section.count('<li class="regwatch__row regwatch__row--plain">') == 3
+    assert section.count('<li class="regwatch__row">') >= 4
+    css = (Path(__file__).resolve().parent.parent / "static/css/app.css").read_text(
+        encoding="utf-8"
+    )
+    plain = re.search(r"\.regwatch__row--plain\s*\{([^}]*)\}", css)
+    assert plain is not None
+    assert "grid-template-columns: minmax(0, 1fr) auto" in plain.group(1)
+    # It comes before the narrow-screen rule, so a phone still gets one column.
+    assert css.index(".regwatch__row--plain") < css.index(
+        "@media (max-width: 720px) {\n  .regwatch__row {"
+    )
+
+
 def test_the_badge_counts_what_waits(specialist, ledger):
     matter = ledger["matter"]
     waiting, anything = outcomes_teema.badge(specialist, matter)
