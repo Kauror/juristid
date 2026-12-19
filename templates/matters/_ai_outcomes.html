@@ -9,7 +9,7 @@ passage. The words are those of `riigikogu/_outcomes.html`. An outcome waits for
 <h3 class="acctsection__title"><a href="{% url 'matters:matter_detail' pk=matter.pk %}#koja-arvamus-{{ opinion.pk }}-sisu">{{ opinion.title }}</a> · {{ opinion.sent_at|date:"j.n.Y"|default:"—" }}</h3>
 <ul class="regwatch__list">
   {% for item in group.proposals %}{% with p=item.proposal %}
-  <li class="regwatch__row">
+  <li class="regwatch__row regwatch__row--plain">
     <div class="regwatch__body">
       <span class="regwatch__title">{{ p.text }}</span>
       {% if p.provision %}<span class="regwatch__meta">{{ p.provision }}</span>{% endif %}
