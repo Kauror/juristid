@@ -118,6 +118,8 @@ def _load() -> None:
         "addressees",
         "positions",
         "outcomes",
+        # The «AI» tab section, decisions and Haldus panel of «Koja ettepanekute arvestamine».
+        "outcomes_teema",
     ):
         try:
             importlib.import_module(f"app.ai_helpers.{name}")
