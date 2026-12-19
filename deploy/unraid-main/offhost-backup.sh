@@ -31,7 +31,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 VERIFY="$SCRIPT_DIR/../../scripts/deploy/juristid-verify-backup.sh"
 # shellcheck source=../../scripts/deploy/lib.sh
 . "$SCRIPT_DIR/../../scripts/deploy/lib.sh"   # set_fingerprint_name
-HOST_TAG="kocorp-juristid-main"
+HOST_TAG="juristid-main"
 
 usage() {
   cat <<'USAGE'

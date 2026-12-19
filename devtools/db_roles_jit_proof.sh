@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # C1 of the database-role cutover: why a RESTORED database failed deployment
 # readiness in the role prototype (proof runs 2 and 3, the one FAIL), tested
-# directly. KOCORP Compute job; a throwaway PostgreSQL 18, synthetic data only.
+# directly. remote compute job; a throwaway PostgreSQL 18, synthetic data only.
 #
 #   kcompute run --task jit-proof
 #

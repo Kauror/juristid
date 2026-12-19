@@ -22,7 +22,7 @@ SYSTEM`). The cutover moves the application to four roles ([`app/core/db_roles.p
 The tested design and its evidence: `_worklogs/tech-quality-r108/B/DATABASE-ROLE-HARDENING-PLAN.md` (proof runs 1–3) and
 `_worklogs/tech-quality-r108/C/` (this package). Two rehearsals run every stage below:
 [`devtools/db_roles_prototype.sh`](../../devtools/db_roles_prototype.sh) (plain PostgreSQL and the whole test suite as the
-runtime; KOCORP task `roles-full`) and [`devtools/db_roles_compose_e2e.sh`](../../devtools/db_roles_compose_e2e.sh) (the
+runtime; remote compute task `roles-full`) and [`devtools/db_roles_compose_e2e.sh`](../../devtools/db_roles_compose_e2e.sh) (the
 production compose file, the release image, the `migrate` service, the release kit's d1/d2 and these exact commands, on a
 disposable Docker host; workflow «Database-role cutover rehearsal»).
 
@@ -307,7 +307,7 @@ prototype (step F). The migrator's production limit is not raised to suit the te
 
 | What | Where |
 |---|---|
-| C1: jit, direct | `_worklogs/tech-quality-r108/C/evidence/c1-jit-0bfb/steps.tsv` (KOCORP job 20261204-175519-0bfb) |
+| C1: jit, direct | `_worklogs/tech-quality-r108/C/evidence/c1-jit-0bfb/steps.tsv` (remote compute job 20261204-175519-0bfb) |
 | Prototype, end to end | `_worklogs/tech-quality-r108/C/evidence/` (`roles-full`): steps A–F, R1–R5, V, the suite as the runtime |
 | Compose rehearsal | workflow «Database-role cutover rehearsal» artifact `db-role-cutover-e2e` (`steps.tsv`, one log per step): P, S0–S3, R, C, E, RB, secrets |
 | Real-login identity tests | `tests/test_db_role_identity.py` (positive controls, negative controls 1–7, the command and the guard in separate processes) |

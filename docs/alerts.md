@@ -41,7 +41,7 @@ come from `audit_failures`, which never prints a row.
 
 What the monitor cannot see: itself. Every finished run writes
 `monitor-state/last-run-<tier>`; the host watchdog
-(`/mnt/user/appdata/kocorp-backup/watchdog.sh`, every 15 minutes, independent of
+(`<host-backup-dir>/watchdog.sh`, every 15 minutes, independent of
 this script) alerts when `last-run-fast` is older than 45 minutes (quality audit
 2026-11, QA26-OPS-05). A refusal to start sends `monitor` itself.
 

@@ -490,7 +490,7 @@ services:
     #
     # Every probe here is a full Django start: a second of one core at full
     # clock. Every 30 s across six workers that kept the host out of deep idle
-    # (Tctl sawtooth, idle power 10 W -> 15 W on KOCORP). Nothing acts on the
+    # (Tctl sawtooth, idle power 10 W -> 15 W on the host). Nothing acts on the
     # status while running (no autoheal; the host watchdog does not read it),
     # so the probes run every 6 h. Only startup needs them quickly, for the
     # tunnels gated on `service_healthy`: `start_interval` probes every 5 s

@@ -237,7 +237,7 @@ missing one. Errors carry no business text.
 ChatGPT (workspace Kaubanduskoda)
    │ HTTPS, OAuth bearer
    ▼
-OpenAI Secure MCP Tunnel ◄── outbound HTTPS ── mcp-tunnel (tunnel-client, KOCORP)
+OpenAI Secure MCP Tunnel ◄── outbound HTTPS ── mcp-tunnel (tunnel-client, host)
                                                    │ http://mcp:8001/mcp (network mcp_edge only)
                                                    ▼
                                                mcp (this ADR) ── internal ── PostgreSQL (SELECT-only role)

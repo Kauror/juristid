@@ -504,7 +504,7 @@ the newest set too does not break the Lovable lane.
    no data moves, but each is a small write (and a parity update on the array disk).
    **Estimate 5–20 minutes, to be measured**: run the `sets` steps first (1,217
    objects), time them, and extrapolate before starting the pools. `nice`/`ionice`
-   keep Plex and the other containers' reads ahead of it; stop with Ctrl-C at any
+   keep the other containers' reads ahead of it; stop with Ctrl-C at any
    time — a half-done run is safe (every object is either as before or tightened)
    and the same commands resume it. `operator-reports/` is already `0700` and
    anything else under `$B` that is not a set or a pool is decided separately.
@@ -1495,8 +1495,8 @@ mistake worth naming.
 | --- | --- | --- | --- |
 | **The Juristid backup set** | `juristid-backup.sh` — the thing this file is about | `database.dump` + the evidence and page-XML mirrors, with a manifest and checksums | daily at 20:45 UTC (host `juristid.cron`, since 04.11.2026), before every release and before every Lovable APPLY |
 | **Unraid *Appdata Backup*** | a host plugin, unrelated to this repository | tar archives of the containers' appdata volumes, taken with the containers **stopped**; for Juristid: the raw PostgreSQL data directory, web's `evidence/`, `legacy-source/` and `derivatives/`, and the tunnel credential (`cloudflared/`) — never `config/*.env` | weekly, Monday 01:00 UTC; **the five Juristid containers are skipped since 30.11.2026** (below) |
-| **The host's nightly database dump** | a host job outside this repository (`/mnt/user/appdata/kocorp-backup/dump_databases.sh`) | a plain `pg_dump --clean --if-exists \| gzip` of the `juristid` database into `/mnt/user/backups/databases/juristid-main-db/`, gzip and completion-marker checked, roles dumped beside it, **30-day retention** — database only, no evidence membership, not a set | nightly, 23:00 UTC |
-| **The KOCORP nightly USB snapshot** | a host job outside this repository (`/mnt/user/appdata/kocorp-backup/run_backup.sh` → `backup_to_usb.sh`) | hardlinked rsync snapshots (`--link-dest`, old snapshots kept) of `appdata/` — `config/*.env` and `cloudflared/` **in plaintext** — `backups/` (every set, pool and dump) and `juristid-main/source`, onto one USB disk in the same host, mounted only for the run; live PostgreSQL data directories excluded | nightly, 23:30 UTC |
+| **The host's nightly database dump** | a host job outside this repository (`<host-backup-dir>/dump_databases.sh`) | a plain `pg_dump --clean --if-exists \| gzip` of the `juristid` database into `/mnt/user/backups/databases/juristid-main-db/`, gzip and completion-marker checked, roles dumped beside it, **30-day retention** — database only, no evidence membership, not a set | nightly, 23:00 UTC |
+| **The host's nightly USB snapshot** | a host job outside this repository (`<host-backup-dir>/run_backup.sh` → `backup_to_usb.sh`) | hardlinked rsync snapshots (`--link-dest`, old snapshots kept) of `appdata/` — `config/*.env` and `cloudflared/` **in plaintext** — `backups/` (every set, pool and dump) and `juristid-main/source`, onto one USB disk in the same host, mounted only for the run; live PostgreSQL data directories excluded | nightly, 23:30 UTC |
 | **The historical source corpus** | the read-only import material | the Excel register, the OneNote export, the migration audit | copied once; since then also in the USB snapshot |
 
 #### Host-level copies this repository does not own (read on 2026-10-29)

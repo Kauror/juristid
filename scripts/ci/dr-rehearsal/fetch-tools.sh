@@ -2,7 +2,7 @@
 # Fetch the third-party tools the disaster-recovery rehearsal needs, each one
 # checked against its publisher's checksum before it is executable.
 #
-# SYNTHETIC REHEARSAL TOOLING. Runs inside a throwaway KOCORP Compute job
+# SYNTHETIC REHEARSAL TOOLING. Runs inside a throwaway remote compute job
 # (net = proxy), never on the production host. Nothing here is a production
 # install: production would run the digest-pinned official restic image
 # (deploy/unraid-main/OFFHOST-BACKUP.md §3.1) and its own postgres:18 container.

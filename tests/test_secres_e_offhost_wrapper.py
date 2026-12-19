@@ -8,7 +8,7 @@ and one gap in the refusal that matters on this particular host:
 * **E-10 (P3)**: the "not off-host" guard refuses `/mnt/user/*`, `/mnt/disk[0-9]*`,
   `/mnt/cache*`, `/boot/*` and `local:` — and accepts `/mnt/disks/*`, which is
   exactly where Unraid mounts unassigned devices, including the single USB
-  disk (`/mnt/disks/KOCORPBKUP2`) that the host's own nightly snapshot writes
+  disk (`/mnt/disks/BACKUPDISK`) that the host's own nightly snapshot writes
   to (coordinator's survey, 2026-10-29). A repository there would pass the
   guard and be a same-host, same-room copy. `/mnt/remotes/*`, `/tmp/*` and a
   relative path pass too. Marked xfail(strict); needs a POSIX `chmod 600`,
@@ -153,8 +153,8 @@ def test_the_identity_record_is_written_before_the_push_and_blocks_a_retry() -> 
 @pytest.mark.parametrize(
     "repository",
     [
-        "/mnt/disks/KOCORPBKUP2/restic",
-        "/mnt/remotes/KOCORP_backups/restic",
+        "/mnt/disks/BACKUPDISK/restic",
+        "/mnt/remotes/host_backups/restic",
         "/" + "tmp/restic",  # spelt in two parts: a path handed to the guard, never opened
         "restic-repo",
     ],

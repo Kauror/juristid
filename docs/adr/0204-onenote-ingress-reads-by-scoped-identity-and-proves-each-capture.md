@@ -52,7 +52,7 @@ Phase 1 established (details in the design note on PR #595,
 
 1. **Reader — owner decision 2026-11-04: the OneNote desktop client on the
    owner's workstation, and only that.** There is no Graph reader, token,
-   app registration or KOCORP-side OneNote access.
+   app registration or host-side OneNote access.
    * The reader uses the read-only COM members (`GetHierarchy`,
      `GetHyperlinkToObject`, `GetPageContent`) plus `NavigateTo`, which makes
      OneNote fetch file data. It never calls a member that writes
@@ -70,8 +70,8 @@ Phase 1 established (details in the design note on PR #595,
    * The same route produced the August 2026 archive (755 pages, 10,916
      files) and the October evidence pilot. The D1 pilot showed that
      navigation writes nothing back to SharePoint (§9.5a of the design).
-   * Captures travel to KOCORP as a verified, read-only archive, the same
-     pattern as `onenote-desktop-archive`. KOCORP never reads OneNote.
+   * Captures travel to the host as a verified, read-only archive, the same
+     pattern as `onenote-desktop-archive`. The host never reads OneNote.
    * The Graph route was specified and then **not pursued**. Its prototype
      modules (`transport.py`, the Graph half of `capture.py` and
      `resources.py`) are reference only. They are not part of the adopted
@@ -194,9 +194,9 @@ Phase 1 established (details in the design note on PR #595,
       * Each batch is sealed on the laptop: a manifest with every file's size
         and SHA-256, the pre- and post-navigation page XML, the hierarchy
         before and after, and the verifier's result.
-      * It travels to KOCORP as a read-only archive, the
+      * It travels to the host as a read-only archive, the
         `onenote-desktop-archive` pattern.
-      * KOCORP re-hashes everything on arrival and refuses any mismatch.
+      * The host re-hashes everything on arrival and refuses any mismatch.
         Juristid imports only from a verified archive, through the ADR 0076
         privileged path.
       * Archives are append-only. A re-capture is a new archive, never an
@@ -225,7 +225,7 @@ Phase 1 established (details in the design note on PR #595,
 
 * **App-only Graph (client credentials).** Unsupported by the OneNote API
   since 31 March 2025, whatever the per-endpoint tables say. Rejected.
-* **Microsoft Graph, delegated, on KOCORP.** This was the first proposal. It
+* **Microsoft Graph, delegated, on the host.** This was the first proposal. It
   needs an app registration, a reader account, consent, Conditional Access
   exclusions and a token cache. Its page HTML carries no attachment times, and
   attachments still unfetched by OneNote are invisible to it, so for history it

@@ -20,7 +20,7 @@
   same disk as production;
 * the CI «Backup and restore rehearsal» job — it restores *synthetic* data on a
   throwaway runner and proves the procedure, never a production set;
-* the weekly Unraid *Appdata Backup* and the nightly KOCORP USB snapshot — same
+* the weekly Unraid *Appdata Backup* and the host's nightly USB snapshot — same
   host, same room, written and deletable by root, unencrypted.
 
 The design and the reasoning behind each choice is in the 13.10.2026 proposal
@@ -130,7 +130,7 @@ Two named custodians. Each holds, in the Chamber's password manager:
 * their own restic repository key;
 * the repository location;
 * the **read** credential for restores, and the **admin** credential for
-  `forget`/`prune` — neither of which ever lives on KOCORP;
+  `forget`/`prune` — neither of which ever lives on the host;
 * the values of `juristid.env` that a rebuild needs and the tunnel credential
   (closes DR1-C in `RECOVERY.md` once done).
 
@@ -197,7 +197,7 @@ holds ciphertext. The backup root is mounted **read-only**, so the uploader
 cannot change a local set:
 
 ```bash
-docker run --rm --env-file "$JURISTID_OFFHOST_ENV_FILE" -e RESTIC_PASSWORD_FILE=/run/restic-password -v "$JURISTID_OFFHOST_PASSWORD_FILE:/run/restic-password:ro" -v /mnt/user/backups/juristid-main:/data:ro "$JURISTID_OFFHOST_RESTIC_IMAGE" backup --host kocorp-juristid-main --tag "set:$SET_ID" --tag "rev:<application_revision>" --exclude '*.partial' /data/sets /data/evidence /data/legacy-source /data/fingerprints /data/offhost-manifests
+docker run --rm --env-file "$JURISTID_OFFHOST_ENV_FILE" -e RESTIC_PASSWORD_FILE=/run/restic-password -v "$JURISTID_OFFHOST_PASSWORD_FILE:/run/restic-password:ro" -v /mnt/user/backups/juristid-main:/data:ro "$JURISTID_OFFHOST_RESTIC_IMAGE" backup --host juristid-main --tag "set:$SET_ID" --tag "rev:<application_revision>" --exclude '*.partial' /data/sets /data/evidence /data/legacy-source /data/fingerprints /data/offhost-manifests
 ```
 
 ### 4.5 Check the repository after the push
@@ -244,10 +244,10 @@ is an owner decision.
 
 ## 6. Retention
 
-Off-host, run **monthly by a custodian with the admin key**, never from KOCORP:
+Off-host, run **monthly by a custodian with the admin key**, never from the host:
 
 ```bash
-docker run --rm --env-file <custodian admin env file> -e RESTIC_PASSWORD_FILE=/run/restic-password -v <custodian key file>:/run/restic-password:ro "$JURISTID_OFFHOST_RESTIC_IMAGE" forget --host kocorp-juristid-main --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune
+docker run --rm --env-file <custodian admin env file> -e RESTIC_PASSWORD_FILE=/run/restic-password -v <custodian key file>:/run/restic-password:ro "$JURISTID_OFFHOST_RESTIC_IMAGE" forget --host juristid-main --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune
 ```
 
 14 daily / 8 weekly / 12 monthly is the proposal, awaiting approval. The object
@@ -269,7 +269,7 @@ not from the dead host.
 2. **Choose the set.** Newest unless there is a reason otherwise:
 
    ```bash
-   docker run --rm --env-file <read env file> -e RESTIC_PASSWORD_FILE=/run/restic-password -v <custodian key file>:/run/restic-password:ro "$JURISTID_OFFHOST_RESTIC_IMAGE" snapshots --host kocorp-juristid-main
+   docker run --rm --env-file <read env file> -e RESTIC_PASSWORD_FILE=/run/restic-password -v <custodian key file>:/run/restic-password:ro "$JURISTID_OFFHOST_RESTIC_IMAGE" snapshots --host juristid-main
    ```
 
 3. **Fetch one consistent unit** — that set, the pools and the fingerprints —
@@ -339,7 +339,7 @@ Nothing above can start until each item is decided and recorded in
 
 - [ ] **Destination**: provider and the Koda-owned account or tenant (proposal:
       an EU S3-compatible bucket with versioning and object lock; alternative: a
-      Koda-owned machine running `rest-server --append-only`). Not KOCORP, not its
+      Koda-owned machine running `rest-server --append-only`). Not the host, not its
       USB disks, not the same building, not a personal or home machine.
 - [ ] **Tenant and region**: is EU/EEA enough, or must it be Estonia?
 - [ ] **Legal**: processor DPA; is storing member correspondence off-site covered;
@@ -350,10 +350,10 @@ Nothing above can start until each item is decided and recorded in
 - [ ] **Object lock**: governance or compliance mode, and the period (proposed
       30 days).
 - [ ] **Credentials**: the push key's exact permissions, rehearsed against the
-      provider; the read and admin keys never on KOCORP.
+      provider; the read and admin keys never on the host.
 - [ ] **Host-change approval**, as its own reviewed change: the pinned restic
       image, `config/offhost/`, a cron entry for the schedule, and outbound
-      HTTPS from KOCORP to the destination.
+      HTTPS from the host to the destination.
 - [ ] **Schedule and RPO**: when the backup and the push run, a backup after
       every successful deploy (closes DR1-A), and the `--max-age-hours` value.
 - [ ] **Alert recipients**: who is told when a push, a check or the freshness

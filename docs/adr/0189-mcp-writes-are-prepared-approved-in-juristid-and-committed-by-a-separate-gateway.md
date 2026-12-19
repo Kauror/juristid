@@ -134,7 +134,7 @@ refuses. Writing can be stopped without touching reading by any one of: the flag
 - New app `app.mcp_writes` (proposals, approvals, events; migration `0001`),
   `mcp_access/0002` (grant write fields), an audit migration (choices only). No existing
   table changes shape; nothing is rewritten.
-- A new service, network, env file and DB role on KOCORP; `web` gains one route.
+- A new service, network, env file and DB role on the host; `web` gains one route.
 - ChatGPT keeps a frozen tool list; enabling writes means refreshing the connector.
 - Residual risk: a person who knows the gate password **and** holds a colleague's
   authenticator can approve as that colleague — the same assurance 0185 states.

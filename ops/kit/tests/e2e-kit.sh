@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ops/kit/tests/e2e-kit.sh — build a kit with build.sh and run the GENERATED kit's d1-gates.sh against isolated synthetic
 # deployment states: a fake host (checkout, loaded image, catalogue, migrate --plan output) made of shim executables in a temp dir.
-# No host, no database, no docker, no network. Linux (flock, ps, GNU tar); run on KOCORP or in CI.
+# No host, no database, no docker, no network. Linux (flock, ps, GNU tar); run on the host or in CI.
 #   bash ops/kit/tests/e2e-kit.sh     -> «E2E: N passed, 0 failed»; exit 0 only when nothing failed
 # Reproduces both r108 d1 interruptions of 3.12 and shows the generated kit handles each safely:
 #   d1 #1 (05:14Z) STOPped on migrate --plan's juristid.W059 preamble after the checkout had moved;
@@ -173,13 +173,13 @@ check "… and the lock was released" no_lock
 
 echo "== E5 locks"
 host_reset; fresh_rel
-printf 'owner=root@KOCORP kit=r108 token=r96 d1 pid=999999 2026-12-03T05:14:02Z\n' > "$HOST_LOCK"
+printf 'owner=root@host kit=r108 token=r96 d1 pid=999999 2026-12-03T05:14:02Z\n' > "$HOST_LOCK"
 d1
 check "a stale lock (owner pid gone): STOP with the clear command and the minutes before the backup" bash -c "[ $RC = 2 ] && grep -qF -- '--clear-if-stale --reason' '$W/d1.out' && grep -qF '(931 min left)' '$W/d1.out'"
 check "… d1 does not remove another run's lock" test -f "$HOST_LOCK"
 check "… and nothing moved" test "$(cat "$H/HEAD")" = "$PREV"
 rm -f "$HOST_LOCK"
-printf 'owner=root@KOCORP kit=r109 token=r96 d1 pid=%s 2026-12-04T05:14:02Z\n' "$$" > "$HOST_LOCK"
+printf 'owner=root@host kit=r109 token=r96 d1 pid=%s 2026-12-04T05:14:02Z\n' "$$" > "$HOST_LOCK"
 d1
 check "a lock whose owner lives: STOP «LIVE owner», lock untouched" bash -c "[ $RC = 2 ] && grep -qF 'LIVE owner' '$W/d1.out' && [ -f '$HOST_LOCK' ]"
 rm -f "$HOST_LOCK"

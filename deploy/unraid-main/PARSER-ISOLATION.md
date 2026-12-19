@@ -18,7 +18,7 @@ tmpfs 256 MiB, `mem_limit`/`memswap_limit` 2560 MiB, `cpus: 1.0`, `pids_limit: 3
 `cap_drop: ALL`, `no-new-privileges`, `init: true`. Idle cost: one Python process each
 (≈ 40–60 MiB RSS); under load at most `mem_limit`.
 
-## Sizing on KOCORP (read-only inspection 28.11.2026; numbers in docs/adr/0230 §Limits)
+## Sizing on the host (read-only inspection 28.11.2026; numbers in docs/adr/0230 §Limits)
 
 | | |
 |---|---|
@@ -39,7 +39,7 @@ restart; read `RestartCount` and `StartedAt`.
 
 Conditions to know at the deploy:
 
-* KOCORP's Docker reports `SwapLimit=false` (no swap exists). `memswap_limit: 2560m`
+* The host's Docker reports `SwapLimit=false` (no swap exists). `memswap_limit: 2560m`
   then produces a warning from the daemon (memory limited without swap) and
   `docker inspect` shows `MemorySwap=-1`. The memory limit itself applies.
 * A parser killed from inside (`kill -9` of the service) is restarted by the restart

@@ -7,7 +7,7 @@ PostgreSQL's own privilege check — not a trigger, not Python — so it holds
 for any code in a runtime process, a dependency's or an attacker's included.
 
 The whole suite run AS that role, the migration as the migrator and the
-backup/restore round trip are in devtools/db_roles_prototype.sh (KOCORP job;
+backup/restore round trip are in devtools/db_roles_prototype.sh (remote compute job;
 evidence in _worklogs/tech-quality-r108/B/evidence/).
 """
 
