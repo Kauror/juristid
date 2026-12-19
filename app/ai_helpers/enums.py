@@ -1,4 +1,4 @@
-"""The three helpers and the states of what they prepare (docs/adr/0255)."""
+"""The helpers and the states of what they prepare (docs/adr/0255, docs/adr/0264)."""
 
 from __future__ import annotations
 
@@ -12,6 +12,10 @@ class Helper(models.TextChoices):
     SURVEY_MATCH = "SURVEY_MATCH", "Küsimustike sidumine kaasamisega"
     #: Empty «Adressaadid» of a sent opinion, from its letter (owner, 17.12.2026).
     ADDRESSEES = "ADDRESSEES", "Arvamuse adressaadid"
+    #: ADR 0227's two analyses, switched on for followed bills (owner, 19.12.2026; ADR 0264).
+    POSITIONS = "POSITIONS", "Teiste seisukohad"
+    #: Koda's proposals and what became of them at each stage (ADR 0264).
+    OUTCOMES = "OUTCOMES", "Koja ettepanekute arvestamine"
 
 
 class ProposalStatus(models.TextChoices):
@@ -21,3 +25,47 @@ class ProposalStatus(models.TextChoices):
     #: The model's answer failed a check (a value outside the vocabulary, a quote
     #: not in the source): kept for the administrator to see why, never offered.
     REJECTED = "REJECTED", "Kontrolli ei läbinud"
+
+
+class ProposalStage(models.TextChoices):
+    """Where a proposal's outcome was read from, in procedural order (ADR 0264 §2)."""
+
+    MINISTRY = "MINISTRY", "Ministeeriumi vastus"
+    SUBMITTED = "SUBMITTED", "Riigikogule esitatud eelnõu"
+    READING = "READING", "Riigikogu lugemine"
+    ADOPTED = "ADOPTED", "Vastuvõetud õigusakt"
+
+
+#: `ProposalStage` values, earliest first: a later stage's outcome is the newer one.
+STAGE_ORDER = (
+    ProposalStage.MINISTRY,
+    ProposalStage.SUBMITTED,
+    ProposalStage.READING,
+    ProposalStage.ADOPTED,
+)
+
+
+class Outcome(models.TextChoices):
+    """What became of a proposal (ADR 0227 §5; the words of `riigikogu/_outcomes.html`)."""
+
+    REFLECTED = "REFLECTED", "Arvestatud"
+    PARTIAL = "PARTIAL", "Osaliselt"
+    NOT_REFLECTED = "NOT_REFLECTED", "Ei arvestatud"
+    REVERSED = "REVERSED", "Hiljem tagasi võetud"
+    INSUFFICIENT = "INSUFFICIENT", "Tõendeid napib"
+
+
+class EvidenceLevel(models.TextChoices):
+    """How strong the evidence of an outcome is (ADR 0227 §6)."""
+
+    DIRECT = "DIRECT", "Otsene tõend"
+    SHARED = "SHARED", "Ühine panus"
+    ALIGNMENT = "ALIGNMENT", "Sisuline kokkulangevus"
+    INSUFFICIENT = "INSUFFICIENT", "Tõendeid napib"
+
+
+class ListingState(models.TextChoices):
+    """Whether a sent opinion's proposals have been listed."""
+
+    DONE = "DONE", "Loetud"
+    FAILED = "FAILED", "Ebaõnnestus"

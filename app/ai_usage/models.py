@@ -73,6 +73,10 @@ class Service(models.TextChoices):
     AI_HELPER_BILL_CHANGES = "ai_helper_bill_changes", "AI abiline: mis eelnõus muutus"
     AI_HELPER_SURVEY_MATCH = "ai_helper_survey_match", "AI abiline: küsimustike sidumine"
     AI_HELPER_ADDRESSEES = "ai_helper_addressees", "AI abiline: arvamuse adressaadid"
+    #: «Teiste seisukohad» and «Koja ettepanekute arvestamine» (docs/adr/0264).
+    AI_HELPER_POSITIONS = "ai_helper_positions", "AI abiline: teiste seisukohad"
+    AI_HELPER_PROPOSALS = "ai_helper_proposals", "AI abiline: koja ettepanekud"
+    AI_HELPER_OUTCOMES = "ai_helper_outcomes", "AI abiline: ettepanekute arvestamine"
     #: «Küsi andmetelt» on Statistika (docs/adr/0260).
     STATS_CHAT = "stats_chat", "Küsi andmetelt (Statistika)"
 

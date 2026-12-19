@@ -142,6 +142,10 @@ NOT_MATTER_DATA = {
     # `get_visible_matter` first and the finding must be that Teema's, else 404
     # (tests/test_teema_ai_tab.py).
     "matters:matter_ai_decide": "AI helper proposal",
+    # ADR 0264: the same route shape for a helper with its own section; the finding
+    # is named in the body and must be that Teema's, else 404
+    # (tests/test_ai_helper_outcomes_core.py).
+    "matters:matter_ai_decide_key": "AI helper proposal",
     # The «AI» tab answers 404 unless a switched-on helper has a finding for the
     # Teema, so the world's owner cannot reach it; its visibility (the Teema read
     # with `get_visible_matter` first) is tested in tests/test_teema_ai_tab.py.
