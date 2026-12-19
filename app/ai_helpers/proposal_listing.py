@@ -50,6 +50,10 @@ QUOTE_MAX = 2000
 #: Up to 40 proposals, each a sentence and a passage of at most ~60 words: an answer
 #: cut short is a failed night, so the room is generous.
 MAX_TOKENS = 16000
+#: The request's client timeout: an answer of up to `MAX_TOKENS`, not streamed, needs more
+#: than the sweeps' `ai_call.SWEEP_TIMEOUT` (180 s). Within a nightly step `ai_call` still
+#: bounds it by the step's time left.
+TIMEOUT = 300.0
 #: A failed request is tried again on at most this many nights in all.
 MAX_ATTEMPTS = 3
 NOT_FOUND = "tsitaati arvamuse tekstist ei leitud"
@@ -137,7 +141,7 @@ def _ask(model: Any, prompt: str) -> tuple[list[dict[str, Any]] | None, str, str
         prompt=lambda: prompt,
         schema=SCHEMA,
         max_tokens=MAX_TOKENS,
-        timeout=ai_call.SWEEP_TIMEOUT,
+        timeout=TIMEOUT,
         key=lambda row: next(counter),
         usage=usage,
         client=model,

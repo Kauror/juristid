@@ -19,6 +19,7 @@ from app.ai_helpers import outcomes, proposal_listing, runner, spend, switches
 from app.ai_helpers.enums import Helper, ListingState, ProposalStatus
 from app.ai_helpers.models import HelperSwitch, KodaProposal, OpinionListing
 from app.core.enums import Visibility
+from app.register_watch import ai_call
 from app.riigikogu import analysis
 from tests import factories
 from tests.admin_session import apply_admin_gate, full_admin, technical_admin, verified
@@ -279,8 +280,6 @@ def test_rewording_keeps_the_models_wording_and_refuses_empty_or_long_text():
 
 
 def test_the_haldus_panel_shows_the_listings_and_the_rejected(client):
-    import app.ai_helpers.outcomes_teema  # noqa: F401  (registers the panel)
-
     tech, secret = technical_admin()
     full_admin()
     verified(client, tech, secret)
@@ -300,6 +299,21 @@ def test_the_prompt_bounds_the_quote_and_the_answer_has_room():
     (request,) = client.requests
     assert "roughly 12 to 60 words" in request["system"]
     assert request["max_tokens"] == proposal_listing.MAX_TOKENS == 16000
+
+
+def test_the_request_has_the_listings_own_longer_timeout(monkeypatch):
+    _sent(TEXT)
+    fake = _client(*ROWS)
+    made: list[float] = []
+
+    def make_client(timeout: float, recorder: Any = None) -> FakeClient:
+        made.append(timeout)
+        return fake
+
+    monkeypatch.setattr(ai_call, "make_client", make_client)
+    _run(_on(), None)
+    assert made == [proposal_listing.TIMEOUT] and proposal_listing.TIMEOUT == 300.0
+    assert proposal_listing.TIMEOUT > ai_call.SWEEP_TIMEOUT and len(fake.requests) == 1
 
 
 def test_an_answer_cut_short_stores_nothing_and_the_listing_failed():
