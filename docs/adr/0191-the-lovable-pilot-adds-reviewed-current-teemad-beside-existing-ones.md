@@ -2,7 +2,7 @@
 
 **Status:** proposed (2026-10-26) — built and tested on synthetic data and
 dry-run against an isolated copy; merged 2026-10-27 in #557 (merge
-`98c8c81c`). Applying it to the KOCORP lawyer-testing database was a separate,
+`98c8c81c`). Applying it to the host's lawyer-testing database was a separate,
 owner-authorised operation behind the Secure Pilot Gate, performed on
 27.10.2026 (status update below).
 **Date:** 2026-10-26
@@ -155,7 +155,7 @@ database and fails on any difference.
 ## Status update 2026-10-29
 
 The status stays **proposed**: no formal acceptance is recorded. As the release
-history states it, the one-time pilot was **applied** to the KOCORP
+history states it, the one-time pilot was **applied** to the host's
 lawyer-testing database on 27.10.2026 (13 → 113 Teemad, `verify` 100/0) and is
 complete. Its `lovable_pilot` commands and `LOVABLE_PILOT_ENABLED` flag remain in
 the code, gated as described above, by the owner's decision of 2026-10-29: they

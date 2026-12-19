@@ -7,7 +7,7 @@
 # The run belongs at 00:15 Europe/Tallinn. The host keeps UTC and has no Tallinn
 # zone, so it fires at 21:15 AND 22:15 UTC; the container (`lovable_sync due`)
 # says which firing is 00:15 in Tallinn, summer or winter, and the other exits.
-# Neighbours: DB dumps 23:00, USB backup 23:30, Juristid/DashKoda backups 00:30,
+# Neighbours: the host's own dump and backup jobs from 23:00,
 # monthly parity check 21:30 on the 1st (the run is short and only reads Lovable).
 #
 # Mode is set in the database (`lovable_sync control --mode compare|apply|off`).

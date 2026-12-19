@@ -73,7 +73,7 @@ USB snapshot is written nowhere. Key truly gone: `reset_second_factor
 working. `MCP_AUTHENTICATOR_KEY` lost the same way costs every colleague's AI
 enrolment (RECOVERY.md "Secrets").
 
-## 3. The KOCORP host is lost
+## 3. The production host is lost
 
 - **Detection.** Lawyers find the site down (Cloudflare 530). Every check on
   the host dies with it. GAP: no Cloudflare tunnel-health notification, no

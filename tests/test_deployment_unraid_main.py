@@ -31,18 +31,10 @@ ENV_EXAMPLE = DEPLOY / ".env.example"
 
 REHEARSAL = Path(settings.BASE_DIR) / "deploy" / "unraid-test" / "compose.yml"
 
-#: Appdata subtrees belonging to other services on the same host — including the
-#: rehearsal, which must survive this deployment untouched (Stage-2D brief 51).
-FOREIGN_APPDATA = (
-    "/mnt/user/appdata/juristid-test",
-    "/mnt/user/appdata/immich",
-    "/mnt/user/appdata/PostgreSQL_Immich",
-    "/mnt/user/appdata/Plex-Media-Server",
-    "/mnt/user/appdata/dashkoda",
-    "/mnt/user/appdata/koda",
-    "/mnt/user/appdata/beszel",
-    "/mnt/user/appdata/hermes",
-)
+#: The rehearsal's appdata, which must survive this deployment untouched (Stage-2D
+#: brief 51). Every other service on the host is kept out by OWN_PREFIXES below, an
+#: allowlist, so the repository does not need to name them.
+FOREIGN_APPDATA = ("/mnt/user/appdata/juristid-test",)
 
 # PGDATA is reached by its disk path, /mnt/disk1/appdata/juristid-main (KO 17.12.2026): the
 # same appdata/juristid-main subtree, without Unraid's FUSE share layer.

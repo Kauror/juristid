@@ -7,7 +7,7 @@ public hostname.
 
 | | |
 | --- | --- |
-| LAN URL | <http://192.168.1.133:3020> |
+| LAN URL | <http://HOST_LAN_IP:3020> |
 | Public URL | <https://juristid.orgusaar.ee> — **the PIN is the only gate** |
 | Compose project | `juristid-test` |
 | Containers | `juristid-test-web`, `juristid-test-db`, `juristid-test-intake-reader`, `juristid-test-searchindex`, `juristid-test-intake-sweeper`, `juristid-test-tunnel` |
@@ -292,7 +292,7 @@ an interrupted rebuild leaves the previous complete index serving.
 Confirm what is running:
 
 ```bash
-curl -s http://192.168.1.133:3020/healthz
+curl -s http://HOST_LAN_IP:3020/healthz
 ```
 
 ## Backup

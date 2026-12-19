@@ -4,7 +4,7 @@
 # SYNTHETIC tree shaped like production's, then prove what still works.
 #
 # SYNTHETIC REHEARSAL TOOLING (technical quality review r108, D2). Runs in a
-# throwaway KOCORP Compute job: no root, one uid, no Docker. So:
+# throwaway remote compute job: no root, one uid, no Docker. So:
 #   * the chmod commands of steps 1, 3, 4 and the rollback run VERBATIM on a
 #     real filesystem, and the kernel's answers are the job uid's;
 #   * who-can-read-what for root, the application (uid/gid 10001, on the host
