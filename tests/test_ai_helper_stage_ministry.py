@@ -491,6 +491,36 @@ def test_a_bill_whose_read_failed_or_the_limit_stopped_is_not_checked(riigikogu,
     assert not StageCheck.objects.exists()
 
 
+def test_a_rate_limited_answer_on_the_detail_and_each_file_does_not_starve_the_read(
+    riigikogu, monkeypatch
+):
+    """Retries after the API's «too many requests» answer come out of the bill's own budget
+    (19.12.2026: one bill stopped with `BudgetExceeded` on production, never checked)."""
+    bill, _ = _setup(riigikogu, "Pikendada aruande tähtaega 30 päevani")
+    plain, detail = client.get_bytes, bills.read
+
+    def throttle(budget):
+        budget.take()  # the first try, answered 429
+        budget.rate_limited += 1
+
+    def throttled(path, budget=None, max_bytes=0):
+        throttle(budget)
+        return plain(path, budget, max_bytes)
+
+    def throttled_read(uuid_, budget=None):
+        throttle(budget)
+        throttle(budget)  # answered 429 twice
+        budget.take()
+        return detail(uuid_, budget)
+
+    monkeypatch.setattr(client, "get_bytes", throttled)
+    monkeypatch.setattr(bills, "read", throttled_read)
+    result = _step(_model())
+
+    assert result.failed == 0
+    assert StageCheck.objects.filter(bill=bill).exists()
+
+
 # -- other chambers of commerce and running text --------------------------------------
 
 OTHER_CHAMBERS = (

@@ -67,8 +67,11 @@ SERVICE = "ai_helper_positions"
 SLUG = "seisukohad"
 #: Other organisations' opinions read for one bill, newest first.
 OTHERS_MAX = 8
-#: Requests one bill may make of the Riigikogu API: its detail, koda's opinion and the others'.
-REQUESTS_PER_BILL = 2 + OTHERS_MAX
+#: Requests one bill may make of the Riigikogu API: its detail, koda's opinion and the others',
+#: each with a spare for a retry.
+#: A retry after a «too many requests» answer comes out of the same budget
+#: (`client._attempt`); the Riigikogu step stopped at six where eight were needed (19.12.2026).
+REQUESTS_PER_BILL = 2 * (2 + OTHERS_MAX)
 #: koda's opinion's share of `analysis.MAX_INPUT_CHARS` when the others need the rest.
 KODA_SHARE = 40_000
 #: Of one opinion's files, the one read (the signed container is not).

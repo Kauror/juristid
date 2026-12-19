@@ -59,9 +59,12 @@ PLAIN = (".docx", ".pdf")
 CONTAINERS = (".asice", ".bdoc")
 #: Never the adopted act, though filed with it.
 NOT_THE_ACT = ("kaaskiri",)
-#: Adopted-text files one bill may try; with its detail, its requests.
+#: Adopted-text files one bill may try; with its detail, its requests, each with a spare for a
+#: retry.
+#: A retry after a «too many requests» answer comes out of the same budget
+#: (`client._attempt`); the Riigikogu step stopped at six where eight were needed (19.12.2026).
 MAX_TRIES = 3
-REQUESTS_PER_BILL = 1 + MAX_TRIES
+REQUESTS_PER_BILL = 2 * (1 + MAX_TRIES)
 #: The night's note for a bill whose adopted text could not be read (bill_changes' words).
 NO_TEXT = "teksti ei õnnestunud lugeda"
 #: What an earlier stage found that, still in the act, the act carries forward.
