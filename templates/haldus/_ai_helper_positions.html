@@ -1,0 +1,17 @@
+{% comment %}
+  «Teiste seisukohad» (docs/adr/0264, ADR 0227 §3): the bills open Teemad in the switch's scope follow,
+  each with its latest analysis of the organisations' positions beside koda's.
+{% endcomment %}
+{% if not panel.bills %}
+<p class="statpanel__empty">Eelnõusid pole valitud.</p>
+{% endif %}
+{% for row in panel.bills %}{% with bill=row.bill a=row.analysis %}
+<h3 class="acctsection__title">{{ bill.mark }} {{ bill.type_code }} {{ bill.title }}{% if bill.url %} · <a href="{{ bill.url }}" rel="noopener" target="_blank">Riigikogus</a>{% endif %}</h3>
+{% if not a %}
+<p class="regwatch__meta">Veel võrdlemata.</p>
+{% elif a.status == "DONE" %}
+{% include "riigikogu/_positions.html" with analysis=a %}
+{% else %}
+<p class="regwatch__meta">{{ a.get_status_display }}{% if a.error %}: {{ a.error }}{% endif %} (katseid {{ a.attempts }})</p>
+{% endif %}
+{% endwith %}{% endfor %}
