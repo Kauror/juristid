@@ -1,0 +1,57 @@
+{% comment %}
+«Koja ettepanekute arvestamine» on the Teema's «AI» tab (docs/adr/0264;
+app/ai_helpers/outcomes_teema.py): koda's proposals grouped under the sent opinion
+they came from, and what became of each at every stage, with the source's own
+passage. The words are those of `riigikogu/_outcomes.html`. An outcome waits for
+«Kinnita» / «Jäta kõrvale»; a confirmed one may be proposed as a Töövõidu kandidaat.
+{% endcomment %}
+{% for group in section.groups %}{% with opinion=group.opinion %}
+<h3 class="acctsection__title"><a href="{% url 'matters:matter_detail' pk=matter.pk %}#koja-arvamus-{{ opinion.pk }}-sisu">{{ opinion.title }}</a> · {{ opinion.sent_at|date:"j.n.Y"|default:"—" }}</h3>
+<ul class="regwatch__list">
+  {% for item in group.proposals %}{% with p=item.proposal %}
+  <li class="regwatch__row">
+    <div class="regwatch__body">
+      <span class="regwatch__title">{{ p.text }}</span>
+      {% if p.provision %}<span class="regwatch__meta">{{ p.provision }}</span>{% endif %}
+      {% if item.outcomes %}
+      <ul class="regwatch__list">
+        {% for o in item.outcomes %}{% with row=o.row %}
+        <li class="regwatch__row">
+          <span class="regwatch__date rkoutcome rkoutcome--{{ row.outcome|lower }}">{{ row.get_outcome_display }}</span>
+          <div class="regwatch__body">
+            <span class="regwatch__meta">{{ o.stage }} · {% if row.evidence_level == "DIRECT" %}{% if row.stage == "READING" %}Otsene tõend: juhtivkomisjoni muudatusettepanekute loetelu{% else %}Otsene tõend{% endif %}{% elif row.evidence_level == "SHARED" %}Ühine panus: ettepanek ka teistelt{% elif row.evidence_level == "ALIGNMENT" %}Sisuline kokkulangevus, põhjuslikkust ei näita{% else %}Tõendeid napib{% endif %}</span>
+            {% if row.mocked %}<span class="rkanalysis__label">Näidis: mudeli vastus on simuleeritud.</span>{% elif not row.official %}<span class="rkanalysis__label">Mudeli koostatud võrdlus</span>{% endif %}
+            {% if row.quote %}<blockquote class="rkinv__evidence">{{ row.quote }}</blockquote>{% endif %}
+            {% if row.source_url %}<a href="{{ row.source_url }}" rel="noopener" target="_blank">{{ row.source_title|default:row.source_url }}</a>{% elif row.source_title %}<span class="regwatch__meta">{{ row.source_title }}</span>{% endif %}
+            {% if row.explanation %}<span class="regwatch__note">{{ row.explanation }}</span>{% endif %}
+            {% if row.status == "ACCEPTED" %}<span class="regwatch__meta">Kinnitas {{ row.decided_by.display_name|default:"—" }} {{ row.decided_at|date:"j.n.Y" }}</span>{% elif row.status == "DISMISSED" %}<span class="regwatch__meta">Kõrvale jättis {{ row.decided_by.display_name|default:"—" }} {{ row.decided_at|date:"j.n.Y" }}</span>{% endif %}
+          </div>
+          {% if ai_may_decide and o.waiting %}
+          <form class="regwatch__actions" method="post" action="{% url 'matters:matter_ai_decide_key' pk=matter.pk helper='arvestamine' %}">
+            {% csrf_token %}<input type="hidden" name="leid" value="{{ row.pk }}">
+            <button type="submit" name="otsus" value="kinnita" class="button button--primary button--tiny">Kinnita</button>
+            <button type="submit" name="otsus" value="jata" class="button button--quiet button--tiny">Jäta kõrvale</button>
+          </form>
+          {% elif ai_may_decide and o.victory and matter.is_open %}
+          <form class="regwatch__actions" method="post" action="{% url 'matters:matter_ai_decide_key' pk=matter.pk helper='arvestamine' %}">
+            {% csrf_token %}<input type="hidden" name="leid" value="{{ row.pk }}">
+            <button type="submit" name="otsus" value="toovoit" class="button button--secondary button--tiny">Lisa töövõidu kandidaadiks</button>
+          </form>
+          {% endif %}
+        </li>
+        {% endwith %}{% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+    {% if ai_may_decide %}
+    <form class="regwatch__actions" method="post" action="{% url 'matters:matter_ai_decide_key' pk=matter.pk helper='ettepanek' %}">
+      {% csrf_token %}<input type="hidden" name="leid" value="{{ p.pk }}">
+      <button type="submit" name="otsus" value="jata" class="button button--quiet button--tiny">Jäta kõrvale</button>
+    </form>
+    {% endif %}
+  </li>
+  {% endwith %}{% endfor %}
+</ul>
+{% endwith %}{% empty %}
+<p class="statpanel__empty">Ettepanekuid ei ole.</p>
+{% endfor %}
