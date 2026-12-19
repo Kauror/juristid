@@ -357,13 +357,12 @@ def test_no_figure_is_one_persons(client, specialist):
     assert TITLE not in mine
 
 
-# -- not on the MCP / «Küsi andmetelt» surface ---------------------------------------
+# -- not on the MCP surface («Küsi andmetelt»: test_stats_chat_proposal_outcomes.py) -----
 
 
 def test_the_mcp_surface_does_not_expose_it(specialist):
     from app.mcp_server import query_data, readers
     from app.reporting.metric_catalogue import CATALOGUE
-    from app.stats_chat import tools
 
     (proposal,) = _proposals("Pikendada tähtaega")
     _outcome(proposal)
@@ -373,7 +372,6 @@ def test_the_mcp_surface_does_not_expose_it(specialist):
     catalogue = json.dumps([str(key) for key in CATALOGUE]).lower()
     catalogue += json.dumps([str(d) for d in CATALOGUE.values()], default=str).lower()
     described = json.dumps(query_data.describe(), default=str).lower()
-    defined = json.dumps(tools.definitions(), default=str).lower()
-    for text in (answer, catalogue, described, defined):
+    for text in (answer, catalogue, described):
         for word in words:
             assert word not in text, word
