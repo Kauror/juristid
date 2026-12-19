@@ -195,11 +195,16 @@ def _visible(user: Any, proposal: KodaProposal) -> bool:
 def panel() -> dict[str, Any]:
     from django.db.models import Count
 
-    listings = list(
-        OpinionListing.objects.select_related("submission__matter").order_by("-updated_at")[:20]
-    )
+    listed = OpinionListing.objects.all()
+    proposals = KodaProposal.objects.all()
+    results = ProposalOutcome.objects.filter(proposal__status=ProposalStatus.ACCEPTED)
+    if _production():
+        listed = listed.filter(mocked=False)
+        proposals = proposals.filter(mocked=False)
+        results = results.filter(mocked=False, proposal__mocked=False)
+    listings = list(listed.select_related("submission__matter").order_by("-updated_at")[:20])
     counted = dict(
-        KodaProposal.objects.filter(
+        proposals.filter(
             submission_id__in=[row.submission_id for row in listings],
             status=ProposalStatus.ACCEPTED,
         )
@@ -208,23 +213,20 @@ def panel() -> dict[str, Any]:
         .values_list("submission_id", "n")
         .order_by()
     )
-    states = dict(OpinionListing.objects.values_list("state").annotate(n=Count("pk")).order_by())
+    states = dict(listed.values_list("state").annotate(n=Count("pk")).order_by())
+    rejected = proposals.filter(status=ProposalStatus.REJECTED)
     return {
         "template": "haldus/_ai_helper_outcomes.html",
         "listings": [
             {"listing": row, "accepted": counted.get(row.submission_id, 0)} for row in listings
         ],
         "rejected": list(
-            KodaProposal.objects.filter(status=ProposalStatus.REJECTED)
-            .select_related("submission__matter")
-            .order_by("-created_at")[:50]
+            rejected.select_related("submission__matter").order_by("-created_at")[:50]
         ),
         "counts": {
             "done": states.get(ListingState.DONE, 0),
             "failed": states.get(ListingState.FAILED, 0),
-            "rejected": KodaProposal.objects.filter(status=ProposalStatus.REJECTED).count(),
-            "waiting": outcomes.waiting(
-                ProposalOutcome.objects.filter(proposal__status=ProposalStatus.ACCEPTED)
-            ).count(),
+            "rejected": rejected.count(),
+            "waiting": outcomes.waiting(results).count(),
         },
     }

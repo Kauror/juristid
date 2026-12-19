@@ -291,3 +291,50 @@ def test_the_haldus_panel_shows_the_listings_and_the_rejected(client):
     assert "Koda nõuab seaduse kehtetuks tunnistamist." in html
     assert proposal_listing.NOT_FOUND in html
     assert "Loetud 1 · ebaõnnestus 0 · kontrolli ei läbinud 1 · ootab otsust 0" in html
+
+
+def test_the_prompt_bounds_the_quote_and_the_answer_has_room():
+    _sent(TEXT)
+    client = _client(*ROWS)
+    _run(_on(), client)
+    (request,) = client.requests
+    assert "roughly 12 to 60 words" in request["system"]
+    assert request["max_tokens"] == proposal_listing.MAX_TOKENS == 16000
+
+
+def test_an_answer_cut_short_stores_nothing_and_the_listing_failed():
+    submission = _sent(TEXT)
+    truncated = FakeClient(
+        lambda request: response(json.dumps({"items": _items(*ROWS)})[:80], stop="max_tokens")
+    )
+    result = _run(_on(), truncated)
+    listing = OpinionListing.objects.get(submission=submission)
+    assert (listing.state, listing.attempts, listing.error) == (ListingState.FAILED, 1, "stop")
+    assert not KodaProposal.objects.exists() and result.failed == 1
+
+
+def test_the_haldus_panel_counts_nothing_simulated_in_production(settings):
+    import app.ai_helpers.outcomes_teema as outcomes_teema
+
+    _sent(TEXT)
+    model = analysis.MockModel(lambda prompt: {"items": _items(*ROWS)})
+    proposal_listing.step(_on(), 20, False, model, runner.Result(Helper.OUTCOMES))
+    (proposal,) = KodaProposal.objects.filter(position=1)
+    source = analysis.Source(document="tekst", text=FIRST, digest="räsi")
+    outcomes.record(
+        proposal,
+        stage="READING",
+        outcome="REFLECTED",
+        evidence_level="ALIGNMENT",
+        official=False,
+        quote=FIRST,
+        evidence=outcomes.Evidence(source),
+        mocked=True,
+    )
+    shown = outcomes_teema.panel()
+    assert shown["counts"] == {"done": 1, "failed": 0, "rejected": 1, "waiting": 1}
+
+    settings.APPLICATION_ENVIRONMENT = "production"
+    shown = outcomes_teema.panel()
+    assert shown["counts"] == {"done": 0, "failed": 0, "rejected": 0, "waiting": 0}
+    assert shown["listings"] == [] and shown["rejected"] == []

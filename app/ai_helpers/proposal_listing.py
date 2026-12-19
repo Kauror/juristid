@@ -47,7 +47,9 @@ PROPOSALS_MAX = 40
 LINE_MAX = 300
 PROVISION_MAX = 200
 QUOTE_MAX = 2000
-MAX_TOKENS = 8000
+#: Up to 40 proposals, each a sentence and a passage of at most ~60 words: an answer
+#: cut short is a failed night, so the room is generous.
+MAX_TOKENS = 16000
 #: A failed request is tried again on at most this many nights in all.
 MAX_ATTEMPTS = 3
 NOT_FOUND = "tsitaati arvamuse tekstist ei leitud"
@@ -63,7 +65,7 @@ something specific. Do not list general remarks, descriptions of the bill or of 
 For each proposal give `text`: ONE sentence in Estonian, at most 300 characters, of what koda \
 proposes; `provision`: the provision it concerns as the opinion names it (for example «§ 3 \
 lg 2»), or an empty string; `quote`: ONE passage of the opinion, copied word for word, that \
-states the proposal (at least a dozen words). A passage that is not in the text will be \
+states the proposal: roughly 12 to 60 words, never more. A passage that is not in the text will be \
 discarded. List at most 40 proposals, in the order the opinion makes them; an opinion with no \
 concrete proposal has an empty list. Answer only with JSON."""
 
