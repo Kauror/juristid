@@ -55,6 +55,7 @@ def feedback_page(request: HttpRequest) -> HttpResponse:
     )
     for comment in comments:
         comment.picture = comment.pk in with_pictures  # type: ignore[attr-defined]
+        comment.crop_style = services.crop_style(comment.client) if comment.picture else ""  # type: ignore[attr-defined]
         comment.may_set_status = access.may_set_status(request, comment)  # type: ignore[attr-defined]
         comment.may_change = access.may_change(request, comment)  # type: ignore[attr-defined]
         comment.family_label = pages.family_label(comment.page_family, comment.page_title)  # type: ignore[attr-defined]
