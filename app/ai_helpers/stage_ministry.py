@@ -24,8 +24,11 @@ text, is one line per row with its cells joined by « | » (a cell's paragraphs 
 their own). Each row names its commenter in a short leading cell, or a heading row names
 it for the numbered rows under it. A run of lines from a heading or row naming koda to
 the next one naming anyone else is koda's part; another organisation's row that
-mentions koda in passing is not. A document without a table gives only its paragraphs
-that name koda. If koda is named nowhere nothing is sent. So any quote the pipeline keeps
+mentions koda in passing is not, nor is a chamber of commerce of another country
+(«Ameerika Kaubanduskoda Eestis», «Soome-Eesti Kaubanduskoda»). A document without a
+table gives only its paragraphs that name koda; those are asked about only when no file
+gave a table, and never as official evidence (they wait for a person). If koda is named
+nowhere nothing is sent. So any quote the pipeline keeps
 is, by construction, from koda's part of the table.
 
 Text read from the Riigikogu is data, never instructions (ADR 0227 §7): it is asked about
@@ -87,7 +90,7 @@ NO_DATE = "algatamise kuupäev puudub"
 #: «Kaubanduskoda» and the abbreviation «EKTK».
 _KODA_LABEL = re.compile(
     r"(?<![\w-])(?:eesti\s+)?kaubandus\s*[-‐‑–]\s*(?:ja\s+)?t[öo]{1,2}stusko(?:da|ja)\w*"
-    r"|(?<![\w-])kaubandusko(?:da|ja)\w*"
+    r"|(?<![\w-])(?:eesti\s+)?kaubandusko(?:da|ja)\w*"
     r"|(?<!\w)EKTK(?!\w)",
     re.IGNORECASE,
 )
@@ -105,10 +108,36 @@ LABEL_MAX = 150
 LABEL_WORDS = 14
 
 
+#: Words that may stand right before koda's name without making it another organisation.
+_JOINING = {"ja", "ning", "ega", "ka", "ehk", "või"}
+
+
+def _own_name(text: str, match: re.Match[str]) -> bool:
+    """Whether one match of a chamber's name is koda's own: not qualified by a word in front
+    («Ameerika Kaubanduskoda», «Soome-Eesti Kaubanduskoda», «Rahvusvaheline Kaubanduskoda»)
+    and not followed by «Eestis» («Rootsi Kaubanduskoda Eestis»)."""
+    if match.group().upper() == "EKTK":
+        return True
+    before = text[: match.start()].split()
+    word = before[-1] if before else ""
+    if word and not (
+        word[-1] in ",;/&(|"
+        or word.casefold() in _JOINING
+        or (word[0].islower() and not word.endswith("-"))
+        or not any(ch.isalpha() for ch in word)
+    ):
+        return False
+    after = text[match.end() :].split()
+    return not (after and after[0].strip(",.;:()").casefold() == "eestis")
+
+
 def names_koda(text: str) -> bool:
-    """Whether ``text`` names koda (never the Põllumajandus-Kaubanduskoda)."""
+    """Whether ``text`` names koda itself: never the Põllumajandus-Kaubanduskoda, nor a
+    chamber of commerce of another country or a foreign-qualified one."""
     rest = _NOT_KODA.sub(" ", text or "")
-    return organisation.names_koda(rest) or bool(_KODA_LABEL.search(rest))
+    if not (organisation.names_koda(rest) or _KODA_LABEL.search(rest)):
+        return False
+    return any(_own_name(rest, match) for match in _KODA_LABEL.finditer(rest))
 
 
 def joint(label: str) -> bool:
@@ -135,10 +164,13 @@ def _is_label(cell: str) -> bool:
 
 @dataclass(frozen=True)
 class Part:
-    """Koda's part of one document: the text sent, and whether koda commented jointly."""
+    """Koda's part of one document: the text sent, whether koda commented jointly, and
+    whether it is a table's rows with the ministry's answers (official) or only running
+    text that names koda (never official: it may merely list koda among those consulted)."""
 
     text: str
     joint: bool = False
+    table: bool = False
 
 
 def _label_of(lines: list[str], at: int, column: int) -> str | None:
@@ -200,7 +232,7 @@ def koda_part(text: str) -> Part:
             tidy = _tidy(line)
             if tidy not in blocks[-1]:
                 blocks[-1].append(tidy)
-    return Part("\n\n".join("\n".join(block) for block in blocks), together)
+    return Part("\n\n".join("\n".join(block) for block in blocks), together, table=True)
 
 
 # -- which files -----------------------------------------------------------------------
@@ -361,7 +393,8 @@ def one(bill: Bill, rows: list[KodaProposal], *, model: Any, result: runner.Resu
         _remember(bill)
         return False
     found = candidates(detail)
-    evidence: list[outcomes.Evidence] = []
+    tables: list[outcomes.Evidence] = []
+    running: list[outcomes.Evidence] = []
     together = False
     for candidate in found:
         raw = client.get_bytes(f"/api/files/{candidate.file_uuid}/download", budget=budget)
@@ -371,8 +404,9 @@ def one(bill: Bill, rows: list[KodaProposal], *, model: Any, result: runner.Resu
         part = koda_part(text.text)
         if not part.text.strip():
             continue
-        together = together or part.joint
-        evidence.append(
+        if part.table:
+            together = together or part.joint
+        (tables if part.table else running).append(
             outcomes.Evidence(
                 analysis.Source(
                     document=candidate.file_uuid,
@@ -384,16 +418,19 @@ def one(bill: Bill, rows: list[KodaProposal], *, model: Any, result: runner.Resu
                 url=client.file_url(candidate.file_uuid),
             )
         )
-    if not evidence:
+    if not tables and not running:
         result.notes.append(f"{name}: {NO_KODA if found else NO_TABLE}")
         _remember(bill)
         return False
+    # Only a table's rows with the ministry's answers are official evidence. Running text
+    # that names koda is asked about only when no file gave a table, and then waits for a
+    # person (alignment at most), since it may only list koda among those consulted.
     done = outcomes.judge(
         proposals=asked,
-        evidence=evidence,
+        evidence=tables or running,
         stage=ProposalStage.MINISTRY,
-        official=True,
-        shared=together,
+        official=bool(tables),
+        shared=together if tables else False,
         bill=bill,
         model=model,
         result=result,

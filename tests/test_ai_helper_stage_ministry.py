@@ -464,3 +464,138 @@ def test_bills_never_checked_go_first_and_the_limit_holds(riigikogu):
 
     assert [b for b, _ in stage_ministry.due(_on(), 5)] == [fresh, checked]
     assert len(stage_ministry.due(_on(), 1)) == 1
+
+
+# -- other chambers of commerce and running text --------------------------------------
+
+OTHER_CHAMBERS = (
+    "Ameerika Kaubanduskoda Eestis",
+    "Saksa-Balti Kaubanduskoda",
+    "Rootsi Kaubanduskoda Eestis",
+    "Soome-Eesti Kaubanduskoda",
+    "Briti-Eesti Kaubanduskoda",
+    "Rahvusvaheline Kaubanduskoda (ICC Eesti)",
+)
+
+
+def test_another_chamber_of_commerce_is_never_koda():
+    for chamber in OTHER_CHAMBERS:
+        assert not stage_ministry.names_koda(chamber), chamber
+    assert not stage_ministry.names_koda("Soome-Eesti Kaubandus-Tööstuskoda")
+    assert not stage_ministry.names_koda("Ameerika Kaubandus-Tööstuskoda Eestis")
+    for own in (
+        "Eesti Kaubandus-Tööstuskoda",
+        "Kaubandus-Tööstuskoda",
+        "Eesti Kaubanduskoda",
+        "Kaubanduskoda",
+        "EKTK",
+        "Eesti Tööandjate Keskliit, Eesti Kaubandus-Tööstuskoda",
+    ):
+        assert stage_ministry.names_koda(own), own
+
+
+def _chamber_rows(first_cell: bool) -> str:
+    lines = []
+    for number, chamber in enumerate(OTHER_CHAMBERS, 10):
+        if first_cell:
+            lines.append(
+                f"{chamber} | 1-4/26/{number} | Muuta § {number}. | Arvestatud | Vastus {number}."
+            )
+        else:
+            lines.append(f"{chamber} | {chamber} | {chamber}")
+            lines.append(f"{number} | Muuta § {number}. | Arvestatud | Vastus {number}.")
+    return "\n".join(lines) + "\n"
+
+
+@pytest.mark.parametrize("first_cell", [False, True])
+def test_other_chambers_rows_never_reach_the_prompt(riigikogu, first_cell):
+    if first_cell:
+        koda_before = (
+            "Eesti Kaubandus-Tööstuskoda | 1-4/26/1 | Pikendada tähtaega. | Arvestatud | "
+            "Koja vastus üks.\n"
+        )
+        koda_after = (
+            "Eesti Kaubandus-Tööstuskoda | 1-4/26/2 | Jätta § 5 välja. | Mittearvestatud | "
+            "Koja vastus kaks.\n"
+        )
+    else:
+        koda_before = (
+            "Eesti Kaubandus-Tööstuskoda | Eesti Kaubandus-Tööstuskoda\n"
+            "1 | Pikendada tähtaega. | Arvestatud | Koja vastus üks.\n"
+        )
+        koda_after = (
+            "Kaubanduskoda | Kaubanduskoda | Kaubanduskoda\n"
+            "2 | Jätta § 5 välja. | Mittearvestatud | Koja vastus kaks.\n"
+        )
+    riigikogu.files[TABLE_FILE] = (
+        "Esitaja | Ettepanek | Seisukoht | Selgitus\n"
+        + koda_before
+        + _chamber_rows(first_cell)
+        + koda_after
+    )
+    _setup(riigikogu, "Pikendada aruande tähtaega 30 päevani")
+    model = _model()
+
+    _step(model)
+
+    (prompt,) = model.prompts
+    assert "Koja vastus üks." in prompt and "Koja vastus kaks." in prompt
+    for number in range(10, 10 + len(OTHER_CHAMBERS)):
+        assert f"Vastus {number}." not in prompt
+    for chamber in OTHER_CHAMBERS:
+        assert chamber not in prompt
+
+
+def test_a_table_naming_only_another_chamber_sends_nothing(riigikogu):
+    riigikogu.files[TABLE_FILE] = "Esitaja | Ettepanek | Seisukoht\n" + _chamber_rows(True)
+    _setup(riigikogu, "Pikendada aruande tähtaega 30 päevani")
+    model = _model()
+
+    result = _step(model)
+
+    assert model.prompts == [] and not Analysis.objects.exists()
+    assert result.notes == [f"1125 SE: {stage_ministry.NO_KODA}"]
+
+
+def _without_table_annex(extra=()):
+    texts = [t for t in _detail()["texts"] if "Lisa_2" not in t["file"]["fileName"]]
+    return {"texts": texts + list(extra)}
+
+
+def test_a_memorandum_paragraph_is_not_official_and_waits_for_a_person(riigikogu):
+    bill, _ledger_rows = _setup(riigikogu, "Pikendada aruande tähtaega 30 päevani")
+    riigikogu.details[str(bill.uuid)] = _without_table_annex()
+    model = _model(
+        _row(
+            1,
+            "REFLECTED",
+            "Eesti Kaubandus-Tööstuskoda esitas märkusi, mis on lisas esitatud.",
+            MEMO_FILE,
+        )
+    )
+
+    _step(model)
+
+    row = ProposalOutcome.objects.get()
+    assert (row.official, row.evidence_level) == (False, EvidenceLevel.ALIGNMENT)
+    assert list(outcomes.waiting(ProposalOutcome.objects.all())) == [row]
+    assert not outcomes.counted(ProposalOutcome.objects.all()).exists()
+
+
+def test_with_a_table_in_one_file_the_paragraphs_of_another_are_not_sent(riigikogu):
+    annex = "66666666-6666-6666-6666-666666666666"
+    bill, _ledger_rows = _setup(riigikogu, "Pikendada aruande tähtaega 30 päevani")
+    riigikogu.details[str(bill.uuid)] = _without_table_annex(
+        [_text("SK_Lisa_3.docx", title="Seletuskirja lisa 3 docx", uuid_=annex)]
+    )
+    riigikogu.files[annex] = TABLE
+    model = _model(_row(1, "REFLECTED", "Tähtaega on eelnõus pikendatud 30 päevani.", annex))
+
+    _step(model)
+
+    assert f"/api/files/{MEMO_FILE}/download" in riigikogu.fetched
+    (prompt,) = model.prompts
+    assert "esitas märkusi, mis on lisas esitatud" not in prompt
+    row = ProposalOutcome.objects.get()
+    assert (row.official, row.evidence_level, row.source_document) == (True, "DIRECT", annex)
+    assert outcomes.counted(ProposalOutcome.objects.all()).count() == 1
