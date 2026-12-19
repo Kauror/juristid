@@ -1,0 +1,406 @@
+"""«Koja ettepanekute arvestamine» in the Riigikogu: the bill as sent and its readings (ADR 0264).
+
+A step of the helper's nightly run (`outcomes.STEPS`). For the Riigikogu bills the Teemad
+in the switch's scope follow and whose opinions have proposals in the ledger (at most
+``limit`` a night: the bills never read first, then the longest unread), the bill's detail
+and texts are read from the Riigikogu API (public, read-only, `riigikogu.client`, a
+`client.Budget` per bill), and:
+
+* **SUBMITTED** — the bill's initiation text against the proposals of the opinions sent
+  before the bill was initiated (they were made about the ministry's draft). A comparison
+  of texts, so ALIGNMENT at most (`outcomes.judge` enforces it). A text longer than the
+  prompt holds is cut to the provisions the proposals name plus the rest in order, as far
+  as it fits (`_extract`).
+* **READING** — the newest later reading. Official evidence first: the lead committee's
+  list of amendments, read without a model (`riigikogu.evidence.koda_entries`); only the
+  entries that name koda are sent, verbatim, and the model only ties each to a proposal of
+  the ledger (DIRECT, or SHARED when koda is one of several proposers). Then, for the
+  proposals no official entry settled, the provisions that changed between the previous
+  text and this one (`versions.compare`, no model): their new wording only. Nothing
+  changed, nothing is sent: the earlier stage's outcome stands.
+
+Every request goes through `outcomes.judge`, which caches by the proposals' and the
+sources' digests: the document ids and digests here are stable between nights, so an
+unchanged bill is never asked about twice. Text read from the Riigikogu is data, never
+instructions (ADR 0227 §7).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from django.utils import timezone
+
+from app.ai_helpers import outcomes, runner
+from app.ai_helpers.bill_changes import PREFERRED, READING_ORDER, Candidate, _source, texts_of
+from app.ai_helpers.enums import ProposalStage
+from app.ai_helpers.models import HelperSwitch, KodaProposal, ProposalOutcome
+from app.register_watch.sources.items import parse_day
+from app.register_watch.sources.riigikogu import READINGS
+from app.riigikogu import analysis, bills, client, evidence, organisation, versions
+from app.riigikogu.models import Bill
+
+logger = logging.getLogger(__name__)
+
+#: Requests one bill may make of the Riigikogu API: its detail, the initiation text, the
+#: previous and the newest text, and the list of amendments.
+REQUESTS_PER_BILL = 6
+#: Of a text too long for the prompt, the part before its first § that is kept.
+PREAMBLE_CHARS = 2_000
+INITIATION = "INITIATION"
+#: Reads one text of the bill (once a night per file).
+TextOf = Callable[[Candidate], analysis.Source | None]
+
+_SECTION = re.compile(r"(?m)^\s*§\s*\d+[¹²³⁴⁵⁶⁷⁸⁹\d]*\.")
+#: «§ 3», «§ 3 lg 2», «§-d 4 ja 5», «§§ 4, 6»: the section numbers a proposal names.
+_NAMED = re.compile(r"§+(?:-\w+)?\s*(\d+(?:\s*(?:,|ja|–|-)\s*\d+)*)")
+_SEPARATORS = re.compile(r"[\s,;.:()\-–]+|\bja\b", re.IGNORECASE)
+
+
+def _reading_label(code: str) -> str:
+    if code == "SECOND_READING_CONTINUED":
+        code = "SECOND_READING"
+    return READINGS.get(code, "")
+
+
+# -- which bills, which proposals ---------------------------------------------------
+
+
+@dataclass
+class Followed:
+    bill: Bill
+    proposals: list[KodaProposal]
+
+
+def followed(switch: HelperSwitch) -> list[Followed]:
+    """The bills of the Teemad in scope with accepted proposals, each with those proposals:
+    the bills never read first, then the longest unread (`Bill.fetched_at`)."""
+    ledger = list(outcomes.proposals(switch))
+    by_matter: dict[Any, list[KodaProposal]] = {}
+    for proposal in ledger:
+        by_matter.setdefault(proposal.matter_id, []).append(proposal)
+    found: dict[Any, Followed] = {}
+    for rows in by_matter.values():
+        for bill in outcomes.bills_of(rows[0].matter):
+            held = found.setdefault(bill.pk, Followed(bill, []))
+            known = {p.pk for p in held.proposals}
+            held.proposals.extend(p for p in rows if p.pk not in known)
+    return sorted(
+        found.values(),
+        key=lambda f: (
+            f.bill.fetched_at is not None,
+            f.bill.fetched_at or timezone.now(),
+            str(f.bill.uuid),
+        ),
+    )
+
+
+def _sent_on(proposal: KodaProposal) -> Any:
+    sent = proposal.submission.sent_at
+    return timezone.localdate(sent) if sent is not None else None
+
+
+# -- the nightly step ---------------------------------------------------------------
+
+
+def step(
+    switch: HelperSwitch, limit: int, dry_run: bool, model: Any, result: runner.Result
+) -> None:
+    """At most ``limit`` bills; ``dry_run`` only counts them."""
+    picked = followed(switch)[: max(0, limit)]
+    result.considered += len(picked)
+    if dry_run:
+        return
+    for one in picked:
+        if not runner.may_ask(result):
+            break  # the night's spending limit: the rest are read on a later night
+        try:
+            stopped = _one(one, model, result)
+        except client.FetchError as error:
+            logger.warning(
+                "ai helper outcomes: riigikogu %s: %s", one.bill.uuid, type(error).__name__
+            )
+            result.failed += 1
+            continue
+        if stopped:
+            break
+
+
+def _one(one: Followed, model: Any, result: runner.Result) -> bool:
+    """One bill's stages; True when the spending limit stopped a request."""
+    budget = client.Budget(limit=REQUESTS_PER_BILL)
+    bill, detail = bills.read(one.bill.uuid, budget=budget)
+    found = texts_of(detail)
+    read: dict[str, analysis.Source | None] = {}
+
+    def text_of(candidate: Candidate) -> analysis.Source | None:
+        if candidate.file_uuid not in read:
+            read[candidate.file_uuid] = _source(candidate, budget)
+        return read[candidate.file_uuid]
+
+    initiation = next((c for c in found if c.reading == INITIATION), None)
+    if initiation is not None and _submitted(
+        bill, one.proposals, initiation, text_of, model, result
+    ):
+        return True
+    if len(found) < 2 or found[-1].reading == INITIATION:
+        return False  # the initiation text only: no reading to read yet
+    return _reading(bill, one.proposals, detail, found, text_of, model, result)
+
+
+# -- SUBMITTED ----------------------------------------------------------------------
+
+
+def _submitted(
+    bill: Bill,
+    proposals: list[KodaProposal],
+    initiation: Candidate,
+    text_of: TextOf,
+    model: Any,
+    result: runner.Result,
+) -> bool:
+    if bill.initiated_on is None:
+        return False  # which opinions came before the bill is not known
+    before = [p for p in proposals if (_sent_on(p) or bill.initiated_on) < bill.initiated_on]
+    if not before:
+        return False
+    source = text_of(initiation)
+    if source is None:
+        result.failed += 1
+        return False
+    shown = outcomes.Evidence(
+        _extract(source, before), title=initiation.title, url=client.file_url(initiation.file_uuid)
+    )
+    done = outcomes.judge(
+        proposals=before,
+        evidence=[shown],
+        stage=ProposalStage.SUBMITTED,
+        stage_label=_reading_label(INITIATION),
+        official=False,
+        bill=bill,
+        model=model,
+        result=result,
+    )
+    return done.stopped
+
+
+def _head_chars(proposals: list[KodaProposal]) -> int:
+    """The length of the numbered list `outcomes.judge` puts before the sources."""
+    lines = [
+        f"{number}. {p.text}" + (f" ({p.provision})" if p.provision else "")
+        for number, p in enumerate(proposals, 1)
+    ]
+    return len("\n".join(lines))
+
+
+def named_sections(proposals: list[KodaProposal]) -> set[str]:
+    """The section numbers the proposals name in their `provision`."""
+    numbers: set[str] = set()
+    for proposal in proposals:
+        for group in _NAMED.findall(proposal.provision or ""):
+            numbers.update(re.findall(r"\d+", group))
+    return numbers
+
+
+def _extract(source: analysis.Source, proposals: list[KodaProposal]) -> analysis.Source:
+    """``source`` whole when it fits the prompt; else, deterministically, its preamble
+    (at most `PREAMBLE_CHARS`), the sections the proposals name, and then the other
+    sections in the text's order while they fit. A text without any § is sent as it is
+    (the pipeline cuts it at its limit)."""
+    room = analysis.MAX_INPUT_CHARS - _head_chars(proposals)
+    if len(source.text) <= room:
+        return source
+    starts = [m.start() for m in _SECTION.finditer(source.text)]
+    if not starts:
+        return source
+    preamble = source.text[: starts[0]][:PREAMBLE_CHARS].strip()
+    sections = [
+        source.text[start:end].strip()
+        for start, end in zip(starts, [*starts[1:], len(source.text)], strict=True)
+    ]
+    wanted = named_sections(proposals)
+
+    def number(section: str) -> str:
+        found = re.search(r"\d+", section)
+        return found.group() if found else ""
+
+    named = [i for i, s in enumerate(sections) if number(s) in wanted]
+    kept = [preamble] if preamble else []
+    kept += [sections[i] for i in named]
+    used = sum(len(k) + 1 for k in kept)
+    for index, section in enumerate(sections):
+        if index in named:
+            continue
+        if used + len(section) + 1 > room:
+            break
+        kept.append(section)
+        used += len(section) + 1
+    text = "\n".join(kept)
+    return analysis.Source(
+        document=source.document,
+        text=text,
+        digest=hashlib.sha256(text.encode()).hexdigest(),
+        label=source.label,
+    )
+
+
+# -- READING ------------------------------------------------------------------------
+
+
+def amendment_list(detail: dict[str, Any], newest: str) -> Candidate | None:
+    """The lead committee's list of amendments of the newest reading that has one, after
+    the initiation and not after ``newest``: a public file only."""
+    last = READING_ORDER.index(newest)
+    best: Candidate | None = None
+    for row in detail.get("texts") or []:
+        if not isinstance(row, dict):
+            continue
+        reading = str(row.get("readingCode") or "")
+        one = row.get("file") or {}
+        name = str(one.get("fileName") or "")
+        if reading not in READING_ORDER or reading == INITIATION or not one.get("uuid"):
+            continue
+        if READING_ORDER.index(reading) > last:
+            continue
+        if str(one.get("accessRestrictionType") or "") != "PUBLIC":
+            continue
+        if not name.casefold().endswith(PREFERRED):
+            continue
+        if (
+            versions.document_role(name, str(one.get("fileTitle") or ""))
+            != versions.ROLE_AMENDMENTS
+        ):
+            continue
+        title = str((row.get("document") or {}).get("title") or "")
+        found = Candidate(reading, str(one["uuid"]), name, title)
+        if best is None or _later(found, best):
+            best = found
+    return best
+
+
+def _later(one: Candidate, other: Candidate) -> bool:
+    if one.reading != other.reading:
+        return READING_ORDER.index(one.reading) > READING_ORDER.index(other.reading)
+    rank = [n.casefold().endswith(PREFERRED[0]) for n in (one.file_name, other.file_name)]
+    return rank[0] and not rank[1]
+
+
+def shared(entry: evidence.Entry) -> bool:
+    """Whether the entry names someone besides koda as its proposer."""
+    rest = organisation._KODA.sub(" ", entry.proposer)
+    return bool(_SEPARATORS.sub("", rest))
+
+
+def _entry_text(entry: evidence.Entry) -> str:
+    return f"{entry.text}\n{entry.proposer}\nJuhtivkomisjon: {entry.decision_text}"
+
+
+def _file_date(detail: dict[str, Any], file_uuid: str) -> Any:
+    for row in detail.get("texts") or []:
+        one = (row.get("file") or {}) if isinstance(row, dict) else {}
+        if str(one.get("uuid") or "") == file_uuid:
+            return parse_day(one.get("created"))
+    return None
+
+
+def _reading(
+    bill: Bill,
+    proposals: list[KodaProposal],
+    detail: dict[str, Any],
+    found: list[Candidate],
+    text_of: TextOf,
+    model: Any,
+    result: runner.Result,
+) -> bool:
+    previous, newest = found[-2], found[-1]
+    # A proposal an official list already settled is never re-read from a text.
+    settled: set[Any] = set(
+        ProposalOutcome.objects.filter(
+            proposal__in=proposals, stage=ProposalStage.READING, current=True, official=True
+        ).values_list("proposal_id", flat=True)
+    )
+    listed = amendment_list(detail, newest.reading)
+    if listed is not None:
+        source = text_of(listed)
+        if source is None:
+            result.failed += 1
+        else:
+            entries = evidence.koda_entries(source.text)
+            for together in (False, True):
+                group = [e for e in entries if shared(e) is together]
+                if not group:
+                    continue
+                text = "\n\n".join(_entry_text(e) for e in group)
+                shown = outcomes.Evidence(
+                    analysis.Source(
+                        document=listed.file_uuid,
+                        text=text,
+                        digest=hashlib.sha256(text.encode()).hexdigest(),
+                        label=listed.title or "Muudatusettepanekute loetelu",
+                    ),
+                    title=listed.title,
+                    url=client.file_url(listed.file_uuid),
+                )
+                done = outcomes.judge(
+                    proposals=proposals,
+                    evidence=[shown],
+                    stage=ProposalStage.READING,
+                    stage_label=_reading_label(listed.reading),
+                    official=True,
+                    shared=together,
+                    bill=bill,
+                    model=model,
+                    result=result,
+                )
+                if done.stopped:
+                    return True
+                settled |= {row.proposal_id for row in done.outcomes if row.official}
+    left = [p for p in proposals if p.pk not in settled]
+    # A proposal made after the bill was initiated is compared only with a text published
+    # after it was sent; one made before, with any later text.
+    published = _file_date(detail, newest.file_uuid)
+    if published is not None:
+        left = [p for p in left if (_sent_on(p) or published) <= published]
+    if not left:
+        return False
+    old, new = text_of(previous), text_of(newest)
+    if old is None or new is None:
+        result.failed += 1
+        return False
+    if old.digest == new.digest:
+        return False
+    compared = versions.compare(old.text, new.text)
+    if not compared.reliable:
+        return False  # no provisions to tell apart: nothing is sent rather than everything
+    wording = [
+        f"{c.provision} {c.after}" for c in compared.changes if c.kind in ("added", "changed")
+    ]
+    if not wording:
+        return False  # nothing changed: the earlier stage's outcome stands
+    text = "\n".join(wording)
+    shown = outcomes.Evidence(
+        analysis.Source(
+            document=newest.file_uuid,
+            text=text,
+            digest=hashlib.sha256(text.encode()).hexdigest(),
+            label=new.label,
+        ),
+        title=newest.title,
+        url=client.file_url(newest.file_uuid),
+    )
+    done = outcomes.judge(
+        proposals=left,
+        evidence=[shown],
+        stage=ProposalStage.READING,
+        stage_label=_reading_label(newest.reading),
+        official=False,
+        bill=bill,
+        model=model,
+        result=result,
+    )
+    return done.stopped
