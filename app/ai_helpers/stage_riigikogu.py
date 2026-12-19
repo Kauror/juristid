@@ -54,8 +54,11 @@ from app.riigikogu.models import Bill
 logger = logging.getLogger(__name__)
 
 #: Requests one bill may make of the Riigikogu API: its detail, the initiation text, the
-#: previous and the newest text, and the list of amendments.
-REQUESTS_PER_BILL = 6
+#: previous and the newest text, and the list of amendments (five), and room for the API's
+#: «too many requests» answers: every retry is taken from this same budget (`client._attempt`),
+#: and on 19.12.2026 a bill of four texts spent eight requests on production, so six
+#: stopped it with `BudgetExceeded` every night and it was never checked.
+REQUESTS_PER_BILL = 12
 #: Of a text too long for the prompt, the part before its first § that is kept.
 PREAMBLE_CHARS = 2_000
 INITIATION = "INITIATION"
