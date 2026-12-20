@@ -18,7 +18,7 @@ from __future__ import annotations
 from typing import Any
 
 from django.db import transaction
-from django.db.models import Max, QuerySet
+from django.db.models import Max
 from django.utils import timezone
 
 from app.ai_helpers.enums import ProposalAction, ProposalStatus, Verdict
@@ -61,12 +61,27 @@ def _held(proposal: KodaProposal) -> KodaProposal:
     return held
 
 
-def touched(submissions: Any = None) -> QuerySet[Any]:
-    """Ids of the opinions whose proposals a person has changed in any way."""
-    rows = ProposalChange.objects.all()
-    if submissions is not None:
-        rows = rows.filter(proposal__submission__in=submissions)
-    return rows.values("proposal__submission_id")
+def touched() -> set[Any]:
+    """Ids of the opinions a person has touched in any way: a change of this ledger, a
+    proposal they set aside, marked or chose a source for, or a place they decided on."""
+    from django.db.models import Q
+
+    found = set(ProposalChange.objects.values_list("proposal__submission_id", flat=True))
+    found |= set(
+        KodaProposal.objects.filter(
+            Q(decided_by__isnull=False)
+            | ~Q(verdict="")
+            | Q(chosen_outcome__isnull=False)
+            | Q(merged_into__isnull=False)
+            | Q(by_hand=True)
+        ).values_list("submission_id", flat=True)
+    )
+    found |= set(
+        ProposalOutcome.objects.filter(decided_by__isnull=False).values_list(
+            "proposal__submission_id", flat=True
+        )
+    )
+    return found
 
 
 @transaction.atomic

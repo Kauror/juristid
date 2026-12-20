@@ -14,8 +14,12 @@ at most `MAX_ATTEMPTS` nights. An opinion that gave no proposal is read once mor
 its text has changed since (`changed`): the file inside a signed container was read
 only later, or the first reading saw the container's list of files and not the letter.
 
-A lawyer may set a proposal aside (`set_aside`) or reword it (`reword`; the model's
-wording is kept in ``proposed_text``).
+Each ask is listed once (owner, 20.12.2026: «it counted those twice»): an ask restated in
+the opinion's summary, or a fallback to the main ask, is one proposal, and its passage is
+the ask itself, not the reasoning around it. When the model still sees two proposals of the
+opinion as essentially the same ask it says so (`same_as`), and the later one points to the
+earlier (`KodaProposal.repeats`); a lawyer merges them in one click, nothing is merged by
+itself. A lawyer's own changes are `app.ai_helpers.ledger`'s.
 """
 
 from __future__ import annotations
@@ -72,9 +76,15 @@ something specific. Do not list general remarks, descriptions of the bill or of 
 For each proposal give `text`: ONE sentence in Estonian, at most 300 characters, of what koda \
 proposes; `provision`: the provision it concerns as the opinion names it (for example «§ 3 \
 lg 2»), or an empty string; `quote`: ONE passage of the opinion, copied word for word, that \
-states the proposal: roughly 12 to 60 words, never more. A passage that is not in the text will be \
-discarded. List at most 40 proposals, in the order the opinion makes them; an opinion with no \
-concrete proposal has an empty list. Answer only with JSON."""
+states the ask itself, roughly 12 to 60 words, never more: the sentence that asks, not the \
+reasoning or the description around it. A passage that is not in the text will be discarded. \
+List each ask ONCE. An ask the opinion repeats (for example in its summary or conclusion) is \
+one proposal: quote the passage where it is made most concretely. A fallback («if not, then at \
+least …») belongs to the ask it falls back from: one proposal, whose `text` says both. \
+`same_as`: when a proposal still asks for essentially the same thing as an EARLIER proposal of \
+your list in other words, that proposal's number in your list (counting from 1); otherwise 0. \
+List at most 40 proposals, in the order the opinion makes them; an opinion with no concrete \
+proposal has an empty list. Answer only with JSON."""
 
 SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -87,8 +97,9 @@ SCHEMA: dict[str, Any] = {
                     "text": {"type": "string"},
                     "provision": {"type": "string"},
                     "quote": {"type": "string"},
+                    "same_as": {"type": "integer"},
                 },
-                "required": ["text", "provision", "quote"],
+                "required": ["text", "provision", "quote", "same_as"],
                 "additionalProperties": False,
             },
         }
@@ -190,6 +201,15 @@ def _ask(model: Any, prompt: str) -> tuple[list[dict[str, Any]] | None, str, str
     return [row for row in answers.values() if isinstance(row, dict)], usage.model, ""
 
 
+def _same_as(value: Any, number: int) -> int:
+    """The earlier proposal's number ``same_as`` names, or 0 (none, itself, or a later one)."""
+    try:
+        earlier = int(value or 0)
+    except (TypeError, ValueError):
+        return 0
+    return earlier if 0 < earlier < number else 0
+
+
 def _digest(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
@@ -225,7 +245,9 @@ def _store(
         return 0, 0  # this text was listed meanwhile: never twice
     accepted = rejected = 0
     place = KodaProposal.objects.filter(submission=submission).count()
-    for item in items[:PROPOSALS_MAX]:
+    #: The answer's own numbering (from 1) of the proposals kept, for `same_as`.
+    by_number: dict[int, KodaProposal] = {}
+    for number, item in enumerate(items[:PROPOSALS_MAX], 1):
         line = ai_call.clean_line(item.get("text"))[:LINE_MAX]
         if not line:
             rejected += 1
@@ -233,7 +255,8 @@ def _store(
         quote = str(item.get("quote") or "").strip()
         ok = _quote_found(quote, text)
         place += 1
-        KodaProposal.objects.create(
+        earlier = by_number.get(_same_as(item.get("same_as"), number))
+        proposal = KodaProposal.objects.create(
             submission=submission,
             matter_id=submission.matter_id,
             position=place,
@@ -245,7 +268,10 @@ def _store(
             rejected_why="" if ok else NOT_FOUND,
             model=model[:80],
             mocked=mocked,
+            repeats=earlier if ok and earlier is not None else None,
         )
+        if ok:
+            by_number[number] = proposal
         accepted += int(ok)
         rejected += int(not ok)
     if listing is None:
@@ -290,6 +316,54 @@ def step(
         )
         result.kept += kept
         result.rejected += rejected
+
+
+# -- listing again (owner, 20.12.2026) ---------------------------------------------
+
+
+def relist_candidates(since: Any) -> list[Any]:
+    """Listed opinions sent on or after ``since`` that no person has touched (`ledger.touched`).
+
+    Their proposals were listed under the earlier request, which listed an ask restated in
+    the summary twice; they are listed again under the current one."""
+    from app.ai_helpers import ledger
+
+    held = ledger.touched()
+    listed = OpinionListing.objects.filter(
+        state=ListingState.DONE, submission__sent_at__date__gte=since
+    ).values_list("submission_id", flat=True)
+    return sorted(pk for pk in listed if pk not in held)
+
+
+@transaction.atomic
+def relist(submission_ids: list[Any]) -> dict[str, int]:
+    """Forget the listing of untouched opinions so the next night lists them again.
+
+    Their model-made proposals and the places found for them go; nothing a person touched
+    is among them (`relist_candidates`). The bills their Teemad follow are read again from
+    the first night on (their `StageCheck` rows go), so the places are found for the new
+    proposals. Returns counts."""
+    from app.ai_helpers import ledger
+    from app.ai_helpers.models import ProposalOutcome, StageCheck
+
+    ids = [pk for pk in submission_ids if pk not in ledger.touched()]
+    proposals = KodaProposal.objects.filter(submission_id__in=ids)
+    matters = set(proposals.values_list("matter_id", flat=True))
+    outcomes_gone = ProposalOutcome.objects.filter(proposal__in=proposals).count()
+    proposals_gone = proposals.count()
+    proposals.delete()
+    listings_gone, _ = OpinionListing.objects.filter(submission_id__in=ids).delete()
+    from app.matters.models import Matter
+
+    bills = {b.pk for m in Matter.objects.filter(pk__in=matters) for b in outcomes.bills_of(m)}
+    checks_gone, _ = StageCheck.objects.filter(bill_id__in=bills).delete()
+    return {
+        "opinions": len(ids),
+        "proposals": proposals_gone,
+        "outcomes": outcomes_gone,
+        "listings": listings_gone,
+        "stage_checks": checks_gone,
+    }
 
 
 # -- a lawyer's changes ---------------------------------------------------------------
