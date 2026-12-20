@@ -8,30 +8,36 @@ Two steps, the first free:
 
 1. **The shortlist** is «Võimalikud seosed» (`related_materials.engine`, ADR 0062/0087),
    unchanged: the Matters over its threshold and the earlier opinions it proposes, read
-   as the Teema's vastutaja would see them. Then everything that may not leave the
-   building is taken out: only Teemad `outbound.sendable_matters` allows (no «Piiratud»,
-   no TEST, nothing deleted), only SENT opinions that are neither themselves nor their
-   sent file «Piiratud». At most `CANDIDATES_MAX` opinions, at most `PER_MATTER` of one
-   Teema. With none left, nothing is sent and the Teema is marked done with no items.
+   as the Teema's vastutaja would see them (or the lawyer who pressed «Käivita kohe»),
+   all years. Owner, 20.12.2026: «It has to read everything»: «Piiratud» Teemad and
+   opinions are read too («Piiratud» is a sensitivity label, not an access boundary,
+   ADR 0181); only TEST and deleted Teemad are left out. At most `CANDIDATES_MAX` SENT
+   opinions, at most `PER_MATTER` of one Teema. With none, nothing is sent and the Teema
+   is marked done with no items.
 2. **One model request** reads the Teema's own words and each candidate's «Kokkuvõte» and
    the start of its text (e-mail addresses and phone numbers removed, `koda_said.scrub`),
-   keeps at most `KEEP_MAX`, best first, and says for each why it is about the same thing
-   and, where it holds, how its position differs from another kept one or from the
-   Teema's own. Every kept opinion rests on a passage of it found word for word
-   (`riigikogu.analysis.quote_in`); one that does not is dropped, and a difference whose
-   own passage is not found is dropped from its item. Text read from an opinion is data,
-   never instructions.
+   keeps at most `KEEP_MAX`, best first, and says for each why it is about the same thing.
+   Every kept opinion rests on a passage of it found word for word
+   (`riigikogu.analysis.quote_in`); one that does not is dropped. Text read from an
+   opinion is data, never instructions. No «differs» line (owner, 20.12.2026): a new
+   Teema has no position of its own yet to differ from.
 
-Which Teemad: open, sendable Teemad in the switch's scope that have no answer for their
+Which Teemad: open Teemad in the switch's scope that have no answer for their
 current words (title, «Lühikokkuvõte», «Koja seisukoht»): newest first. At night only
 those created in the last `WINDOW_DAYS` days (the next night after a Teema comes in, and
 again only when its words change); a run started by hand (Haldus «Käivita kohe», or
 ``run_ai_helpers --helper PAST_POSITIONS`` without ``--nightly``) takes older open Teemad
 too, which is how a one-time run over the open register is made.
 
-A person sees the result on the Teema's «AI» tab, only the opinions they may open
-themselves, with «Kinnita» / «Jäta kõrvale» (`FindingDecision`). Nothing is written to
-the Teema or to any opinion.
+A lawyer who may write can also start it for one Teema at once with «Käivita kohe» on
+its «AI» tab (owner, 20.12.2026: «if the lawyer will deal with it right now … a button
+… where the lawyer can immediately call for the AI work»), once for the Teema's current
+words.
+
+A person sees the result on the Teema's «AI» tab with «Kinnita» / «Jäta kõrvale»
+(`FindingDecision`). An earlier opinion in a «Piiratud» Teema, or itself «Piiratud», is
+shown only as that line (`RESTRICTED_LINE`) and the Teema's number: never its title,
+summary, the model's line or its passage. Nothing is written to the Teema or to any opinion.
 """
 
 from __future__ import annotations
@@ -54,7 +60,8 @@ from app.ai_helpers.models import FindingDecision, HelperSwitch, PastPositions
 from app.core import prompt_data
 from app.core.enums import Visibility
 from app.core.errors import DomainError
-from app.register_watch import ai_call, outbound
+from app.matters.models import Matter
+from app.register_watch import ai_call
 from app.submissions.enums import NOT_AN_OPINION_KINDS, SubmissionStatus
 from app.submissions.models import Submission
 
@@ -84,7 +91,12 @@ MAX_ATTEMPTS = 3
 NO_OWNER = "teemal pole vastutajat"
 NOT_IN_LIST = "arvamust ei olnud saadetute seas"
 NO_QUOTE = "tsitaati arvamuse tekstist ei leitud"
-NO_DIFFERENCE_QUOTE = "erinevuse tsitaati arvamuse tekstist ei leitud"
+#: An earlier opinion that is «Piiratud» or in a «Piiratud» Teema, on the «AI» tab.
+RESTRICTED_LINE = "Piiratud teemas on selle kohta andmeid."
+SEARCHED = "Varasemad seisukohad on otsitud."
+ALREADY_SEARCHED = "Selle teema varasemad seisukohad on juba otsitud."
+#: «Käivita kohe» on a Teema runs inside a page request (`runner.NOW_LIMIT`'s 120 s).
+NOW_TIMEOUT = 100.0
 UNKNOWN = "Tundmatu otsus."
 #: The words of `matters.views.AI_NOT_HERE`: a finding that is not this Teema's.
 NOT_HERE = "Seda AI leidu siin ei ole."
@@ -102,12 +114,7 @@ words. For each chosen opinion give:
 - why: ONE sentence in Estonian, at most 300 characters, of why it is about the same thing \
 (name the act or subject);
 - quote: one passage of that opinion's text or summary, copied word for word (at least a dozen \
-words), that shows koda's position there;
-- differs: where koda's position in this opinion differs from another chosen opinion's or from \
-the new matter's stated position, ONE sentence in Estonian, at most 300 characters, naming what \
-differs; otherwise an empty string. Do not invent a difference;
-- differs_quote: when differs is not empty, a passage of THIS opinion, word for word, that shows \
-the differing position; otherwise an empty string.
+words), that shows koda's position there.
 A passage that is not in the text will be discarded. When none is about the same thing, answer \
 with no items. Answer only with JSON."""
 
@@ -122,10 +129,8 @@ SCHEMA: dict[str, Any] = {
                     "id": {"type": "string"},
                     "why": {"type": "string"},
                     "quote": {"type": "string"},
-                    "differs": {"type": "string"},
-                    "differs_quote": {"type": "string"},
                 },
-                "required": ["id", "why", "quote", "differs", "differs_quote"],
+                "required": ["id", "why", "quote"],
                 "additionalProperties": False,
             },
         }
@@ -139,14 +144,12 @@ SCHEMA: dict[str, Any] = {
 
 
 def _own_opinions(matter: Any) -> Any:
-    """The Teema's own sent opinions that may be sent (for its stated position)."""
+    """The Teema's own sent opinions (for its stated position)."""
     return (
         Submission.objects.filter(
             matter=matter, status=SubmissionStatus.SENT, final_version__isnull=False
         )
         .exclude(kind__in=NOT_AN_OPINION_KINDS)
-        .exclude(visibility_override=Visibility.RESTRICTED)
-        .exclude(final_version__document__visibility_override=Visibility.RESTRICTED)
         .order_by("-sent_at", "-created_at")
     )
 
@@ -175,9 +178,14 @@ def _answered(row: PastPositions | None, current: str) -> bool:
     return row.status == ListingState.DONE or row.attempts >= MAX_ATTEMPTS
 
 
+def topics() -> Any:
+    """The Teemad it asks about: open business Teemad, «Piiratud» ones too (owner, 20.12.2026)."""
+    return Matter.objects.real_data().filter(is_open=True)
+
+
 def waiting(switch: HelperSwitch, *, nightly: bool, limit: int) -> list[Any]:
-    """Open, sendable Teemad in scope with no answer for their current words, newest first."""
-    matters = switches.scoped_matters(switch, outbound.sendable_topics())
+    """Open Teemad in scope with no answer for their current words, newest first."""
+    matters = switches.scoped_matters(switch, topics())
     if nightly:
         matters = matters.filter(created_at__gte=timezone.now() - dt.timedelta(days=WINDOW_DAYS))
     held = {
@@ -198,33 +206,30 @@ def waiting(switch: HelperSwitch, *, nightly: bool, limit: int) -> list[Any]:
 # -- the shortlist (free) -----------------------------------------------------------
 
 
-def _sendable_opinions() -> Any:
-    return (
-        Submission.objects.filter(
-            status=SubmissionStatus.SENT,
-            matter__in=outbound.sendable_matters(),
-            final_version__isnull=False,
-        )
-        .exclude(kind__in=NOT_AN_OPINION_KINDS)
-        .exclude(visibility_override=Visibility.RESTRICTED)
-        .exclude(final_version__document__visibility_override=Visibility.RESTRICTED)
-    )
+def _readable_opinions() -> Any:
+    """Sent opinions of business Teemad, «Piiratud» ones too; never TEST or deleted Teemad."""
+    return Submission.objects.filter(
+        status=SubmissionStatus.SENT,
+        matter__in=Matter.objects.real_data(),
+        final_version__isnull=False,
+    ).exclude(kind__in=NOT_AN_OPINION_KINDS)
 
 
-def shortlist(matter: Any) -> list[Submission] | None:
-    """The earlier opinions «Võimalikud seosed» points to that may be sent, best first.
+def shortlist(matter: Any, viewer: Any = None) -> list[Submission] | None:
+    """The earlier opinions «Võimalikud seosed» points to, best first.
 
-    None when the Teema has no active vastutaja to read the register as.
+    Read as ``viewer`` (the lawyer who pressed «Käivita kohe»), else as the Teema's
+    vastutaja; None when there is no active one to read the register as.
     """
     from app.related_materials import engine
 
-    viewer = matter.owner
+    viewer = viewer or matter.owner
     if viewer is None or not getattr(viewer, "is_active", False):
         return None
     profile = engine.build_profile(matter, viewer)
     related, scores = engine.related_matter_candidates(profile, viewer)
     proposed = engine.opinion_candidates(profile, viewer, scores)
-    allowed = _sendable_opinions().exclude(matter=matter)
+    allowed = _readable_opinions().exclude(matter=matter)
 
     ordered: list[Any] = [m.key for m in proposed if m.kind == engine.KIND_SUBMISSION]
     matter_ids = [s.matter.pk for s in related[:SHORTLIST_MATTERS]]
@@ -307,21 +312,12 @@ def check(
         if not why or not _found(quote, summary, excerpt):
             rejected.append({"id": str(key), "why": NO_QUOTE})
             continue
-        differs = ai_call.clean_line(row.get("differs"))[:LINE_MAX]
-        differs_quote = str(row.get("differs_quote") or "").strip()
-        if differs and not _found(differs_quote, summary, excerpt):
-            rejected.append({"id": str(key), "why": NO_DIFFERENCE_QUOTE})
-            differs = differs_quote = ""
-        if not differs:
-            differs_quote = ""
         kept.append(
             {
                 "submission": str(submission.pk),
                 "matter": str(submission.matter_id),
                 "why": why,
                 "quote": quote[:2000],
-                "differs": differs,
-                "differs_quote": differs_quote[:2000],
                 "fingerprint": outcomes.fingerprint(f"arvamus-{submission.pk}", quote),
             }
         )
@@ -350,10 +346,17 @@ def _save(matter: Any, current: str, *, asked: bool, **fields: Any) -> PastPosit
     return row
 
 
-def ask_one(matter: Any, result: runner.Result, client: Any = None) -> PastPositions | None:
+def ask_one(
+    matter: Any,
+    result: runner.Result,
+    client: Any = None,
+    *,
+    viewer: Any = None,
+    timeout: float = ai_call.SWEEP_TIMEOUT,
+) -> PastPositions | None:
     """The shortlist and, when it holds anything, one request; the answer saved."""
     current = digest(matter)
-    picked = shortlist(matter)
+    picked = shortlist(matter, viewer)
     if picked is None:
         result.notes.append(f"{matter.display_reference}: {NO_OWNER}")
         return None
@@ -386,7 +389,7 @@ def ask_one(matter: Any, result: runner.Result, client: Any = None) -> PastPosit
         prompt=functools.partial(_prompt, matter, candidates),
         schema=SCHEMA,
         max_tokens=MAX_TOKENS,
-        timeout=ai_call.SWEEP_TIMEOUT,
+        timeout=timeout,
         key=key,
         usage=usage,
         client=client,
@@ -450,53 +453,126 @@ def _decisions(matter: Any) -> dict[str, FindingDecision]:
     }
 
 
+def restricted(submission: Submission) -> bool:
+    """Whether the opinion is «Piiratud», or its sent file, or its Teema."""
+    document = getattr(submission.final_version, "document", None)
+    return Visibility.RESTRICTED in (
+        submission.matter.visibility,
+        submission.visibility_override,
+        getattr(document, "visibility_override", ""),
+    )
+
+
 def teema_items(user: Any, matter: Any) -> tuple[PastPositions | None, list[dict[str, Any]]]:
-    """The Teema's answer and its items the reader may open, not set aside, best first."""
+    """The Teema's answer and its items not set aside, best first.
+
+    An item that is «Piiratud» (`restricted`) carries ``restricted`` and is drawn as
+    `RESTRICTED_LINE` only; any other is shown only to a reader who may open it.
+    """
     row = PastPositions.objects.filter(matter=matter, status=ListingState.DONE).first()
     if row is None or not row.items:
         return row, []
     decided = _decisions(matter)
-    visible = {
+    wanted = [item.get("submission") for item in row.items]
+    found = {
         str(s.pk): s
-        for s in Submission.objects.visible_to(user)
-        .filter(pk__in=[item.get("submission") for item in row.items])
-        .select_related("matter")
+        for s in Submission.objects.filter(pk__in=wanted).select_related(
+            "matter", "final_version__document"
+        )
+    }
+    visible = {
+        str(pk)
+        for pk in Submission.objects.visible_to(user)
+        .filter(pk__in=wanted)
+        .values_list("pk", flat=True)
     }
     out: list[dict[str, Any]] = []
     for item in row.items:
-        submission = visible.get(str(item.get("submission")))
+        key = str(item.get("submission"))
+        submission = found.get(key)
         if submission is None:
+            continue
+        hidden = restricted(submission)
+        if not hidden and key not in visible:
             continue
         decision = decided.get(str(item.get("fingerprint")))
         if decision is not None and decision.status == ProposalStatus.DISMISSED:
             continue
         out.append(
             {
-                **item,
-                "opinion": submission,
+                "fingerprint": item.get("fingerprint"),
                 "earlier": submission.matter,
-                "date": timezone.localdate(submission.sent_at) if submission.sent_at else None,
+                "restricted": hidden,
                 "confirmed": decision is not None,
+                **(
+                    {}
+                    if hidden
+                    else {
+                        "why": item.get("why"),
+                        "quote": item.get("quote"),
+                        "opinion": submission,
+                        "date": timezone.localdate(submission.sent_at)
+                        if submission.sent_at
+                        else None,
+                    }
+                ),
             }
         )
     return row, out
 
 
+def _in_scope(matter: Any) -> bool:
+    switch = switches.switch_for(Helper.PAST_POSITIONS)
+    if switch.pk is None or not switch.enabled:
+        return False
+    return switches.scoped_matters(switch, topics()).filter(pk=matter.pk).exists()
+
+
+def may_run(matter: Any) -> bool:
+    """Whether «Käivita kohe» is offered: in scope and no answer for its current words."""
+    if not _in_scope(matter):
+        return False
+    return not _answered(PastPositions.objects.filter(matter=matter).first(), digest(matter))
+
+
 @ai_teema.section(Helper.PAST_POSITIONS)
 def section(user: Any, matter: Any) -> dict[str, Any]:
     row, items = teema_items(user, matter)
-    return {"template": "matters/_ai_past_positions.html", "row": row, "items": items}
+    return {
+        "template": "matters/_ai_past_positions.html",
+        "row": row,
+        "items": items,
+        "may_run": may_run(matter),
+        "restricted_line": RESTRICTED_LINE,
+    }
 
 
 @ai_teema.badge(Helper.PAST_POSITIONS)
 def badge(user: Any, matter: Any) -> tuple[int, bool]:
+    """The tab is there for every Teema in scope, so «Käivita kohe» can be reached."""
     _row, items = teema_items(user, matter)
-    return sum(1 for item in items if not item["confirmed"]), bool(items)
+    waiting_count = sum(1 for item in items if not item["confirmed"])
+    return waiting_count, bool(items) or _in_scope(matter)
+
+
+def run_now(user: Any, matter: Any, client: Any = None) -> str:
+    """«Käivita kohe» on the Teema's «AI» tab: this Teema, at once, once for its words."""
+    if not _in_scope(matter):
+        raise Http404(NOT_HERE)
+    if _answered(PastPositions.objects.filter(matter=matter).first(), digest(matter)):
+        raise DomainError(ALREADY_SEARCHED)
+    result = runner.Result(Helper.PAST_POSITIONS)
+    row = ask_one(matter, result, client, viewer=user, timeout=NOW_TIMEOUT)
+    if row is None or row.status != ListingState.DONE:
+        raise DomainError(runner.FAILED.capitalize() + ".")
+    return SEARCHED
 
 
 @ai_teema.decider(SLUG, Helper.PAST_POSITIONS)
 def decide(user: Any, matter: Any, key: str, decision: str, post: Any) -> str:
-    """«Kinnita» or «Jäta kõrvale» one earlier opinion kept for this Teema."""
+    """«Käivita kohe», or «Kinnita» / «Jäta kõrvale» one earlier opinion kept for this Teema."""
+    if decision == "kaivita":
+        return run_now(user, matter)
     _row, items = teema_items(user, matter)
     if not key or not any(item["fingerprint"] == key for item in items):
         raise Http404(NOT_HERE)

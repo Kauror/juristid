@@ -1,10 +1,10 @@
 """«Varasemad seisukohad»: koda's earlier opinions on the same subject as a Teema (docs/adr/0265).
 
-The shortlist is «Võimalikud seosed» unchanged; only sendable Teemad and unrestricted
-opinions are sent, without contact details; a kept opinion rests on a passage found word
-for word, and a difference on its own; a Teema is asked once for its words, at night only
-while new. A person reads only the opinions they may open and confirms or sets them aside
-on the «AI» tab. Every request goes to a fake client.
+The shortlist is «Võimalikud seosed» unchanged; «Piiratud» Teemad and opinions are read
+too (owner, 20.12.2026) but shown only as a line that data is there; contact details are
+removed; a kept opinion rests on a passage found word for word; a Teema is asked once for
+its words, at night only while new, or at once with «Käivita kohe» on its «AI» tab. Every
+request goes to a fake client.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ import json
 from typing import Any
 
 import pytest
+from django.http import Http404
 from django.urls import reverse
 from django.utils import timezone
 
@@ -35,9 +36,7 @@ TEXT = (
     "Koda toetab samas üleminekuaja pikendamist kolme aastani. Kontakt: mari@koda.ee, tel 604 0060."
 )
 QUOTE = "teeb ettepaneku jätta jäätmeseadusest välja tootja laiendatud vastutuse uue tasu"
-DIFFERS_QUOTE = "Koda toetab samas üleminekuaja pikendamist kolme aastani"
 WHY = "Mõlemad käsitlevad jäätmeseaduse tootja laiendatud vastutust."
-DIFFERS = "Toona toetas koda üleminekuaja pikendamist, uus teema seda ei nimeta."
 
 
 @pytest.fixture
@@ -89,8 +88,6 @@ def _item(submission: Any, **change: str) -> dict[str, str]:
         "id": str(submission.pk),
         "why": WHY,
         "quote": QUOTE,
-        "differs": "",
-        "differs_quote": "",
         **change,
     }
 
@@ -164,20 +161,6 @@ def test_an_opinion_not_sent_is_never_kept(specialist):
 
 
 @pytest.mark.django_db
-def test_a_difference_is_kept_only_with_its_own_passage(specialist):
-    current, earlier = _pair(specialist)
-    _run(_answer(_item(earlier, differs=DIFFERS, differs_quote=DIFFERS_QUOTE)))
-    item = PastPositions.objects.get(matter=current).items[0]
-    assert item["differs"] == DIFFERS and item["differs_quote"] == DIFFERS_QUOTE
-
-    PastPositions.objects.all().delete()
-    _run(_answer(_item(earlier, differs=DIFFERS, differs_quote="Koda on alati olnud vastu.")))
-    row = PastPositions.objects.get(matter=current)
-    assert row.items[0]["differs"] == "" and row.items[0]["differs_quote"] == ""
-    assert row.rejected == [{"id": str(earlier.pk), "why": past_positions.NO_DIFFERENCE_QUOTE}]
-
-
-@pytest.mark.django_db
 def test_at_most_five_are_kept_in_the_models_order(specialist):
     current = _matter(specialist, "Jäätmeseaduse muutmine", 920)
     opinions = [
@@ -196,32 +179,43 @@ def test_at_most_five_are_kept_in_the_models_order(specialist):
 
 
 @pytest.mark.django_db
-def test_a_restricted_earlier_teema_is_never_sent(specialist):
-    current, _earlier = _pair(specialist, visibility=Visibility.RESTRICTED)
-    client = _answer()
-    result = _run(client)
-    assert client.requests == [] and result.sent == 0
-    row = PastPositions.objects.get(matter=current)
-    assert row.status == ListingState.DONE and row.items == [] and row.attempts == 0
+def test_a_restricted_earlier_teema_is_read_too(specialist):
+    current, earlier = _pair(specialist, visibility=Visibility.RESTRICTED)
+    client = _answer(_item(earlier))
+    _run(client)
+    assert f'<opinion id="{earlier.pk}"' in client.requests[0]["messages"][0]["content"]
+    assert [i["submission"] for i in PastPositions.objects.get(matter=current).items] == [
+        str(earlier.pk)
+    ]
 
 
 @pytest.mark.django_db
-def test_a_restricted_opinion_or_file_is_never_sent(specialist):
+def test_a_restricted_opinion_is_read_too(specialist):
     _current, earlier = _pair(specialist)
     _restrict(earlier)
-    _second, other = _pair(specialist, at=50)
-    document = other.final_version.document
-    document.visibility_override = Visibility.RESTRICTED
-    document.save(update_fields=["visibility_override"])
-    client = _answer()
-    _run(client, limit=10)
-    assert client.requests == []
+    client = _answer(_item(earlier))
+    _run(client)
+    assert f'<opinion id="{earlier.pk}"' in client.requests[0]["messages"][0]["content"]
 
 
 @pytest.mark.django_db
-def test_a_restricted_teema_is_never_asked_about(specialist):
-    _matter(specialist, "Jäätmeseaduse muutmine", 920, visibility=Visibility.RESTRICTED)
-    assert past_positions.waiting(_on(), nightly=False, limit=10) == []
+def test_a_restricted_teema_is_asked_about_too(specialist):
+    current = _matter(specialist, "Jäätmeseaduse muutmine", 920, visibility=Visibility.RESTRICTED)
+    assert past_positions.waiting(_on(), nightly=False, limit=10) == [current]
+
+
+@pytest.mark.django_db
+def test_a_test_teema_is_never_read(specialist):
+    from app.matters.enums import MatterDataClass
+
+    current = _matter(specialist, "Jäätmeseaduse muutmine", 920)
+    older = _matter(
+        specialist, "Jäätmeseaduse ja pakendiseaduse muutmine", 801, data_class=MatterDataClass.TEST
+    )
+    _sent(older)
+    client = _answer()
+    past_positions.ask_one(current, runner.Result(Helper.PAST_POSITIONS), client)
+    assert client.requests == []
 
 
 @pytest.mark.django_db
@@ -315,12 +309,13 @@ def _decide_url(matter: Matter) -> str:
 @pytest.mark.django_db
 def test_the_tab_shows_them_and_a_writer_confirms_and_sets_aside(client, specialist):
     current, earlier = _pair(specialist)
-    _run(_answer(_item(earlier, differs=DIFFERS, differs_quote=DIFFERS_QUOTE)))
+    _run(_answer(_item(earlier)))
     assert past_positions.badge(specialist, current) == (1, True)
     client.force_login(specialist)
     tab = client.get(_tab(current)).content.decode()
     assert "Varasemad seisukohad" in tab and WHY in tab
-    assert f"Erinev seisukoht: {DIFFERS}" in tab and "Jäätmeseaduse ja pakendiseaduse" in tab
+    assert "Jäätmeseaduse ja pakendiseaduse" in tab and QUOTE in tab
+    assert "Käivita kohe" not in tab
 
     fingerprint = PastPositions.objects.get(matter=current).items[0]["fingerprint"]
     answer = client.post(_decide_url(current), {"leid": fingerprint, "otsus": "kinnita"})
@@ -336,6 +331,17 @@ def test_the_tab_shows_them_and_a_writer_confirms_and_sets_aside(client, special
 
 
 @pytest.mark.django_db
+def test_a_restricted_earlier_opinion_shows_only_that_data_is_there(client, specialist):
+    current, earlier = _pair(specialist)
+    _run(_answer(_item(earlier)))
+    _restrict(earlier)
+    client.force_login(specialist)
+    tab = client.get(_tab(current)).content.decode()
+    assert past_positions.RESTRICTED_LINE in tab and earlier.matter.display_reference in tab
+    assert WHY not in tab and QUOTE not in tab and earlier.matter.title not in tab
+
+
+@pytest.mark.django_db
 def test_a_reader_sees_only_opinions_they_may_open(specialist):
     from django.contrib.auth.models import AnonymousUser
 
@@ -344,6 +350,47 @@ def test_a_reader_sees_only_opinions_they_may_open(specialist):
     assert len(past_positions.teema_items(specialist, current)[1]) == 1
     # Read through `Submission.visible_to`: one who may open nothing is shown nothing.
     assert past_positions.teema_items(AnonymousUser(), current)[1] == []
+
+
+# -- «Käivita kohe» on the Teema ------------------------------------------------------
+
+
+@pytest.mark.django_db
+def test_a_writer_runs_it_at_once_and_only_once_for_the_same_words(client, specialist, monkeypatch):
+    current, earlier = _pair(specialist)
+    _on()
+    fake = _answer(_item(earlier))
+    real = past_positions.ask_one
+    monkeypatch.setattr(past_positions, "ask_one", lambda *a, **k: real(*a[:2], fake, **k))
+    client.force_login(specialist)
+    tab = client.get(_tab(current)).content.decode()
+    assert "Käivita kohe" in tab
+    answer = client.post(_decide_url(current), {"otsus": "kaivita"})
+    assert answer.status_code == 302 and len(fake.requests) == 1
+    row = PastPositions.objects.get(matter=current)
+    assert row.items and row.attempts == 1
+    assert "Käivita kohe" not in client.get(_tab(current)).content.decode()
+
+    client.post(_decide_url(current), {"otsus": "kaivita"})
+    assert len(fake.requests) == 1
+
+
+@pytest.mark.django_db
+def test_a_reader_cannot_run_it(client, specialist, reader):
+    current, _earlier = _pair(specialist)
+    _on()
+    client.force_login(reader)
+    assert "Käivita kohe" not in client.get(_tab(current)).content.decode()
+    client.post(_decide_url(current), {"otsus": "kaivita"})
+    assert not PastPositions.objects.filter(matter=current).exists()
+
+
+@pytest.mark.django_db
+def test_out_of_scope_or_off_it_cannot_be_run(specialist):
+    current, _earlier = _pair(specialist)
+    _on(enabled=False)
+    with pytest.raises(Http404):
+        past_positions.run_now(specialist, current)
 
 
 @pytest.mark.django_db

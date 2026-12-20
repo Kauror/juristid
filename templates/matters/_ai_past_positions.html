@@ -1,21 +1,32 @@
 {% comment %}
 «Varasemad seisukohad» on the Teema's «AI» tab (docs/adr/0265): koda's earlier opinions on the
-same act or subject, best first, only those the reader may open. Each: the earlier Teema, the
-opinion's date and «Kokkuvõte», the model's line on why it belongs here, the passage it rests
-on, and where it holds how its position differs. «Kinnita» / «Jäta kõrvale» as on the other
-sections; an opinion set aside is not shown.
+same act or subject, best first. Each: the earlier Teema, the opinion's date and «Kokkuvõte», the
+model's line on why it belongs here and the passage it rests on. An opinion that is «Piiratud»,
+or in a «Piiratud» Teema, is only the line that there is data there and the Teema's number.
+«Käivita kohe» asks at once for this Teema (once for its current words); «Kinnita» / «Jäta
+kõrvale» as on the other sections; an opinion set aside is not shown.
 {% endcomment %}
+{% if section.may_run and ai_may_decide %}
+<form class="classify__form classify__form--inline" method="post" action="{% url 'matters:matter_ai_decide_key' pk=matter.pk helper='varasemad' %}">
+  {% csrf_token %}
+  <button type="submit" name="otsus" value="kaivita" class="button button--primary button--tiny">Käivita kohe</button>
+</form>
+{% endif %}
 {% if section.items %}
 <ul class="classify">
   {% for item in section.items %}
   <li class="classify__row">
     <div class="classify__topic">
+      {% if item.restricted %}
+      <a href="{% url 'matters:matter_detail' pk=item.earlier.pk %}">{{ item.earlier.display_reference|default:"—" }}</a>
+      <span class="classify__meta">{{ section.restricted_line }}</span>
+      {% else %}
       <a href="{% url 'matters:matter_detail' pk=item.earlier.pk %}">{% if item.earlier.display_reference %}{{ item.earlier.display_reference }} — {% endif %}{{ item.earlier.title }}</a>
       <span class="classify__meta">{{ item.opinion.title }}{% if item.date %} · {{ item.date|date:"j.n.Y" }}{% endif %}</span>
       {% if item.opinion.summary %}<span>{{ item.opinion.summary }}</span>{% endif %}
       <span class="classify__meta">{{ item.why }}</span>
-      {% if item.differs %}<span class="classify__meta">Erinev seisukoht: {{ item.differs }}</span>{% endif %}
-      <details class="rkanalysis__quote"><summary>Lõik allikast</summary><blockquote class="rkinv__evidence">{{ item.quote }}</blockquote>{% if item.differs_quote %}<blockquote class="rkinv__evidence">{{ item.differs_quote }}</blockquote>{% endif %}</details>
+      <details class="rkanalysis__quote"><summary>Lõik allikast</summary><blockquote class="rkinv__evidence">{{ item.quote }}</blockquote></details>
+      {% endif %}
     </div>
     {% if item.confirmed %}<span class="classify__meta">Kinnitatud</span>
     {% elif ai_may_decide %}
@@ -29,6 +40,6 @@ sections; an opinion set aside is not shown.
   </li>
   {% endfor %}
 </ul>
-{% else %}
+{% elif section.row %}
 <p class="statpanel__empty">Varasemaid seisukohti ei leitud.</p>
 {% endif %}
