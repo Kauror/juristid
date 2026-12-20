@@ -33,6 +33,11 @@ Phases, in this order:
   ``POSTIPOISS_CORRECTIONS_FILE``): a row typed over with another letter's
   facts, letters carrying another letter's file. All or nothing; bytes stay.
   ``plan``/``load`` read the same file, so a package cannot undo them.
+* ``read-letters [--limit N] [--pause SECONDS] [--dry-run]`` — read the files of
+  letters whose bytes nobody has read yet, with the document parser in its
+  isolated container, and keep the text in paragraphs (`letter_reading`; owner
+  decision 20.12). One file at a time, ``--pause`` between files (default 1 s);
+  ``--dry-run`` only counts what is waiting.
 * ``status`` — counts.
 
 The letters are real Koda correspondence: the write phases need
@@ -70,6 +75,7 @@ class Command(BaseCommand):
                 "attach-earlier",
                 "remove-list",
                 "corrections",
+                "read-letters",
                 "status",
             ],
         )
@@ -81,6 +87,8 @@ class Command(BaseCommand):
         parser.add_argument("--pairs", default="")
         parser.add_argument("--note", default="")
         parser.add_argument("--corrections", default="")
+        parser.add_argument("--limit", type=int, default=0)
+        parser.add_argument("--pause", type=float, default=1.0)
 
     def handle(self, *args: Any, **options: Any) -> None:
         phase = options["phase"]
@@ -123,6 +131,20 @@ class Command(BaseCommand):
                 self.stdout.write(prefix + corrected.as_text())
                 if corrected.refused and not options["dry_run"]:
                     raise CommandError("Midagi ei salvestatud: mõni parandus keelduti.")
+            elif phase == "read-letters":
+                from app.legacy_import.letter_reading import read_letters
+
+                if not options["dry_run"]:
+                    self._require_gate()
+                if options["pause"] < 0:
+                    raise CommandError("--pause ei saa olla negatiivne.")
+                read = read_letters(
+                    write=not options["dry_run"],
+                    limit=options["limit"] or None,
+                    pause_seconds=options["pause"],
+                )
+                prefix = "PROOVIJOOKS, midagi ei loetud\n" if options["dry_run"] else ""
+                self.stdout.write(prefix + read.as_text())
             elif phase == "remove-list":
                 if not options["dry_run"]:
                     self._require_gate()

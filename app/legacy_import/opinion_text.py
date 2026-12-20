@@ -53,6 +53,10 @@ MAX_BODY_CHARACTERS = 400_000
 PARSER_NAME = "opinion-archive-pdf"
 PARSER_VERSION = "1"
 
+#: The parser name `letter_reading` records. Here, not there, so `_is_current`
+#: can leave its rows alone without importing the document parser stack.
+LETTER_READER_NAME = "postipoiss-letter-reader"
+
 
 @dataclass
 class TextReport:
@@ -105,6 +109,12 @@ def extract_all(*, force: bool = False) -> TextReport:
     for binary in binaries.iterator():
         report.considered += 1
         existing = getattr(binary, "text", None)
+        if existing is not None and existing.parser == LETTER_READER_NAME:
+            # Read by `letter_reading` on the owner's decision (docs/adr/0014,
+            # amendment 20.12.2026): not this policy's row to mark BLOCKED, and
+            # not this PDF-only parser's to replace, `force` or not.
+            report.skipped_up_to_date += 1
+            continue
         if existing is not None and not force and _is_current(existing, permitted):
             report.skipped_up_to_date += 1
             continue
@@ -212,6 +222,8 @@ def _record(
     body: str = "",
     page_count: int | None = None,
     note: str = "",
+    parser: str = PARSER_NAME,
+    parser_version: str = PARSER_VERSION,
 ) -> OpinionArchiveText:
     """One text row per binary, replaced in place by a re-extraction."""
     text, _ = OpinionArchiveText.objects.update_or_create(
@@ -221,8 +233,8 @@ def _record(
             "body": body,
             "page_count": page_count,
             "characters": len(body),
-            "parser": PARSER_NAME,
-            "parser_version": PARSER_VERSION,
+            "parser": parser,
+            "parser_version": parser_version,
             "extracted_at": timezone.now(),
             "note": note,
         },

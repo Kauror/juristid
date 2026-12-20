@@ -382,3 +382,17 @@ they are additive tables holding derived data, so dropping them costs the search
 corpus and nothing else. The search projection's foreign keys: low, and
 deliberately, because removing them would mean going back to a stored visibility
 value.
+
+## Amendment 2026-12-20 — Postipoiss letters are read
+
+The owner decided (20.12.2026) that the files of the Chamber's own outgoing
+letters in Postipoiss are read, locally and without AI, so each letter's page can
+show its text in paragraphs. `postipoiss_import read-letters`
+(`app/legacy_import/letter_reading.py`) reads only Postipoiss letter files that
+have neither a reading of the same bytes as a Teema document nor archive text,
+through `orchestrator.parse_source`, so the parse runs in the isolated
+`batch-parser` like every other document (docs/adr/0230). One file at a time,
+with a pause between files. The result is an `OpinionArchiveText` row with
+parser `postipoiss-letter-reader`; `opinion_archive_search extract-text` leaves
+those rows alone. The rest of the opinions archive is unchanged: still `BLOCKED`
+where real data is allowed.
