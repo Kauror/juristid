@@ -142,7 +142,10 @@ place, but it also can … compare the sections and show what has changed or why
    passages and pointers are shown with the one kept; «Eemalda» takes a proposal out of the ledger; «Taasta»
    brings back a removed or merged one as it was; «Lisa ettepanek» adds a proposal the model missed to a sent
    opinion (`by_hand`). Every one of these writes a `ProposalChange` (action, before, after, who, when), kept for
-   good. An opinion with a proposal in the ledger is never listed again by the model (amendment 19.12.2026 §2
+   good. A merge carries the merged proposals' mark (when the kept one has none), source and notes into the
+   one kept, so a mark never leaves Statistika; «Taasta» on a merged proposal gives back the ones that had been merged
+   into it. A place a lawyer chose stays shown, and may still become a Töövõidu kandidaat, after a later reading of
+   the same stage replaces it as the current one. An opinion with a proposal in the ledger is never listed again by the model (amendment 19.12.2026 §2
    already); a later re-listing leaves every opinion with a `ProposalChange` alone (`ledger.touched`).
 4. **Statistika counts marks.** The block counts the period's proposals in the ledger, how many a lawyer has
    marked («Tulemusega») and not («Tulemuseta»), and the four marks; a merged or removed proposal is not
