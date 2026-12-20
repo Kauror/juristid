@@ -342,21 +342,31 @@ def relist(submission_ids: list[Any]) -> dict[str, int]:
     Their model-made proposals and the places found for them go; nothing a person touched
     is among them (`relist_candidates`). The bills their Teemad follow are read again from
     the first night on (their `StageCheck` rows go), so the places are found for the new
-    proposals. Returns counts."""
+    proposals. Returns counts.
+
+    A bill also followed by a Teema with an opinion a person touched keeps its place in
+    the queue: a re-read could otherwise put a newer reading over a place a lawyer chose."""
     from app.ai_helpers import ledger
     from app.ai_helpers.models import ProposalOutcome, StageCheck
+    from app.matters.models import Matter
+    from app.submissions.models import Submission
 
-    ids = [pk for pk in submission_ids if pk not in ledger.touched()]
+    held = ledger.touched()
+    ids = [pk for pk in submission_ids if pk not in held]
     proposals = KodaProposal.objects.filter(submission_id__in=ids)
     matters = set(proposals.values_list("matter_id", flat=True))
     outcomes_gone = ProposalOutcome.objects.filter(proposal__in=proposals).count()
     proposals_gone = proposals.count()
     proposals.delete()
     listings_gone, _ = OpinionListing.objects.filter(submission_id__in=ids).delete()
-    from app.matters.models import Matter
-
+    touched_matters = set(
+        Submission.objects.filter(pk__in=held).values_list("matter_id", flat=True)
+    )
+    kept = {
+        b.pk for m in Matter.objects.filter(pk__in=touched_matters) for b in outcomes.bills_of(m)
+    }
     bills = {b.pk for m in Matter.objects.filter(pk__in=matters) for b in outcomes.bills_of(m)}
-    checks_gone, _ = StageCheck.objects.filter(bill_id__in=bills).delete()
+    checks_gone, _ = StageCheck.objects.filter(bill_id__in=bills - kept).delete()
     return {
         "opinions": len(ids),
         "proposals": proposals_gone,

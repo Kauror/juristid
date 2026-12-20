@@ -159,7 +159,9 @@ place, but it also can … compare the sections and show what has changed or why
    several comments) is given only to the proposals whose ask its words address, the others are INSUFFICIENT. A
    later text: a provision that is gone is said as «Sätet hilisemas tekstis ei ole.» with the passage that now
    stands in its place. Every place gets one sentence of reason in Estonian. The cached analyses are not asked
-   again for this: the new request applies to proposals and sources not yet asked about.
+   again for this (the cache key is the proposals' and sources' digests): the places found before keep their
+   wording, a block «Arvestatud» included, until the opinion is listed again (§6), which gives new proposals and
+   so a new key. An opinion a person touched is not listed again: there the lawyer's mark is the result.
 6. **Listing again** (`manage.py relist_proposals --since 2026-01-01 [--apply]`): forgets the listing of every
    opinion since the date that no person has touched (`ledger.touched`: a change of the ledger, a mark, a chosen
    source, a proposal or place decided on), with its model-made proposals and places, and the stage checks of

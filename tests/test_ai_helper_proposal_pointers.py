@@ -167,3 +167,32 @@ def test_relisting_only_counts_without_apply_and_leaves_touched_opinions_alone()
     assert StageCheck.objects.filter(bill=bill).exists() and done["stage_checks"] == 0
     # The next night lists it again.
     assert untouched in proposal_listing.eligible(_on())
+
+
+def _follow(matter: Any, bill: Bill) -> None:
+    from app.register_watch.models import TargetOrigin, WatchSource, WatchTarget
+
+    WatchTarget.objects.create(
+        matter=matter,
+        source=WatchSource.RIIGIKOGU,
+        identifier=str(bill.uuid),
+        label=f"{bill.mark} SE",
+        origin=TargetOrigin.TITLE,
+    )
+
+
+def test_relisting_keeps_the_queue_place_of_a_bill_a_touched_teema_follows():
+    untouched, _ = _listed()
+    marked, (one, _two) = _listed()
+    ledger.mark(one, actor=factories.UserFactory(), verdict=Verdict.YES, note="")
+    shared = Bill.objects.create(uuid="22222222-2222-2222-2222-222222222222", mark=2, title="a")
+    own = Bill.objects.create(uuid="33333333-3333-3333-3333-333333333333", mark=3, title="b")
+    _follow(untouched.matter, shared)
+    _follow(untouched.matter, own)
+    _follow(marked.matter, shared)
+    for bill in (shared, own):
+        outcomes.mark_checked(bill, ProposalStage.MINISTRY)
+    done = _relist("--apply")["done"]
+    assert done["opinions"] == 1 and done["stage_checks"] == 1
+    assert StageCheck.objects.filter(bill=shared).exists()
+    assert not StageCheck.objects.filter(bill=own).exists()
