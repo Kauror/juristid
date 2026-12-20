@@ -2,7 +2,7 @@
 
 The block counts the ledger of koda's proposals for the department: drawn only while the
 helper is on for the whole department and the period holds a proposal; a proposal counts
-only once a lawyer marked it «Jah», «Osaliselt», «Ei» or «Ei tea» (owner, 20.12.2026), whatever
+only once a lawyer marked it «Jah», «Osaliselt» or «Ei» (owner, 20.12.2026), whatever
 the model found, official or not; a merged or removed proposal is out of the ledger; coverage
 is always beside it. Every number opens exactly the proposals it counted. No figure is ever
 one person's, and the block is not part of the MCP / «Küsi andmetelt» surface.
@@ -171,9 +171,10 @@ def test_the_block_is_drawn_for_the_whole_department(client, specialist):
     assert TITLE in body
     _mark(proposal)
     body = _page(client, specialist)
-    for label in ("Ettepanekud", "Tulemusega", "Tulemuseta", "Jah", "Osaliselt", "Ei", "Ei tea"):
+    for label in ("Ettepanekud", "Tulemusega", "Tulemuseta", "Jah", "Osaliselt", "Ei"):
         assert f'<span class="statkey__label">{label}</span>' in body
-    for gone in ("Arvestatud", "Otsene tõend", "Sisuline kokkulangevus"):
+    # «Ei tea» is no longer an answer (owner, 20.12.2026, mockup 3).
+    for gone in ("Arvestatud", "Otsene tõend", "Sisuline kokkulangevus", "Ei tea"):
         assert f'<span class="statkey__label">{gone}' not in body
 
 
@@ -223,9 +224,9 @@ def test_nothing_the_model_found_counts_until_a_lawyer_marks_the_proposal(specia
 def test_a_proposal_marked_without_any_place_found_counts(specialist):
     (proposal,) = _proposals("Käsitsi hinnatud")
     _on()
-    _mark(proposal, Verdict.UNSURE)
+    _mark(proposal, Verdict.NO)
     block = _block(specialist)
-    assert block is not None and _count(block, Verdict.UNSURE) == 1
+    assert block is not None and _count(block, Verdict.NO) == 1
 
 
 def test_removed_merged_dismissed_or_rejected_proposals_are_not_counted(specialist):
@@ -308,21 +309,21 @@ def test_nothing_mocked_is_counted_in_production(specialist, settings):
 
 
 def test_every_numbers_list_holds_exactly_the_proposals_counted(client, specialist):
-    yes, partly, no, unsure, _nothing = _proposals("Jah1", "Osa", "Ei1", "Teadmata", "Tühi")
+    yes, partly, no, other_no, _nothing = _proposals("Jah1", "Osa", "Ei1", "Ei2", "Tühi")
     _mark(yes, Verdict.YES)
     _mark(partly, Verdict.PARTLY)
     _mark(no, Verdict.NO)
-    _mark(unsure, Verdict.UNSURE)
+    _mark(other_no, Verdict.NO)
     chosen = _outcome(yes)
     ledger.choose_source(chosen, actor=factories.UserFactory(), proposal=yes)
     _on()
     body = _page(client, specialist)
     client.force_login(specialist)
-    assert sorted(_listed(client)) == sorted(["Jah1", "Osa", "Ei1", "Teadmata", "Tühi"])
-    assert sorted(_listed(client, naita="tulemusega")) == ["Ei1", "Jah1", "Osa", "Teadmata"]
+    assert sorted(_listed(client)) == sorted(["Jah1", "Osa", "Ei1", "Ei2", "Tühi"])
+    assert sorted(_listed(client, naita="tulemusega")) == ["Ei1", "Ei2", "Jah1", "Osa"]
     assert _listed(client, naita="tulemuseta") == ["Tühi"]
     assert _listed(client, tulemus=Verdict.YES) == ["Jah1"]
-    assert _listed(client, tulemus=Verdict.UNSURE) == ["Teadmata"]
+    assert sorted(_listed(client, tulemus=Verdict.NO)) == ["Ei1", "Ei2"]
     # The list shows the lawyer's mark and the evidence of the place they chose.
     listed = client.get(reverse("reporting:proposal_rows"), YEAR_2026).content.decode()
     assert "<td>Jah</td>" in listed and f"<td>{EvidenceLevel.DIRECT.label}</td>" in listed
