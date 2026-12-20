@@ -169,3 +169,24 @@ place, but it also can … compare the sections and show what has changed or why
    Without ``--apply`` it only counts. It is run on production only on the owner's word (it spends the nights'
    budget). `outcomes.counted` stays for the Haldus panel's figures.
 
+## Amendment 20.12.2026 (afternoon): the tab the owner can read (mockup 3)
+
+The owner, looking at Teema 2026_105: the marks were hard to read and to follow; «Jah» beside a place the
+model called not reflected read as «yes, the model is right». The owner approved a third mockup and said to
+build it.
+
+1. **Three answers, one question.** The lawyer answers «Kas arvestati?» «Jah» / «Osaliselt» / «Ei». «Ei tea» is
+   gone (`Verdict.UNSURE` removed; migration `ai_helpers.0011` clears it to unmarked). Not answering is the
+   «don't know».
+2. **The model's guess is a dashed answer, not a verdict.** The latest stage's guess becomes the dashed button
+   (reflected → «Jah», partly → «Osaliselt», not reflected or reversed → «Ei»); one click confirms it. On the line
+   of stages a place is only ✓ (reflected or partly) or ✕ (not reflected or reversed), «–» when unclear.
+3. **The words side by side.** Each place shows koda's words beside the law's text; runs of three or more words
+   they share are marked (`outcomes_teema.shared`). A later stage that quotes the same passage is one line
+   («sama säte, sama sõnastus»), unless it is the chosen place. The model's reason sits under both.
+4. **The answer saves the proof.** When the places a proposal has all quote one passage, answering saves the
+   latest stage's place as the chosen source (`ledger.choose_source`, in the same transaction as the mark).
+   «Vali allikas» is shown only when the places quote different passages; a source already chosen is kept.
+5. **One count.** Above the list: proposals, the model's ✓ and ✕ (by its latest guess) and how many a lawyer
+   has answered («üle vaadatud»). The tab's other AI sections are folded; this one, and a valdkond proposal
+   waiting for a decision, stay open.

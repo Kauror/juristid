@@ -18981,7 +18981,7 @@ a.statpanel__note {
 }
 
 /* «Koja ettepanekute arvestamine» (owner, 20.12.2026): a proposal's tick for «Ühenda» sits
- * beside its text; the lawyer's note takes the form's width, the four marks under it. */
+ * beside its text; the lawyer's note takes the box's width. */
 .ledger__pick {
   display: flex;
   align-items: baseline;
@@ -18996,6 +18996,292 @@ a.statpanel__note {
 .ledger__merge,
 .ledger__removed {
   margin-top: var(--spacing-2);
+}
+
+/* Version 3 (owner, 20.12.2026, mockup 3): one card per proposal — its line of stages with
+ * ✓ / ✕ only, koda's words beside the law's text with the shared words marked, the model's
+ * one-sentence reason, then «Kas arvestati?» with the model's guess dashed. */
+.ledger__tally {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--spacing-4);
+  margin: 0 0 var(--spacing-3);
+  color: var(--text-muted);
+}
+
+.ledger__tally strong {
+  color: var(--text-primary);
+}
+
+.ledger__mark--yes {
+  color: var(--status-success);
+}
+
+.ledger__mark--no {
+  color: var(--status-danger);
+}
+
+.ledger__card {
+  margin-bottom: var(--spacing-3);
+  padding: var(--spacing-4) var(--spacing-4) var(--spacing-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--surface-panel);
+}
+
+.ledger__head {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  gap: var(--spacing-1) var(--spacing-3);
+  align-items: start;
+}
+
+.ledger__num {
+  color: var(--text-muted);
+  font-weight: var(--typography-weight-bold);
+}
+
+.ledger__headtext {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ledger__title {
+  font-weight: var(--typography-weight-semibold);
+}
+
+.ledger__menu {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-1);
+}
+
+/* Everything under the heading lines up with the proposal's text, not its number. */
+.ledger__indent {
+  margin-left: calc(1.5rem + var(--spacing-3));
+}
+
+.ledger__track {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2) var(--spacing-5);
+  margin-top: var(--spacing-3);
+  margin-bottom: var(--spacing-3);
+  padding: 0;
+  list-style: none;
+  color: var(--text-muted);
+}
+
+.ledger__step {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-15);
+}
+
+.ledger__step b {
+  color: var(--text-primary);
+  font-weight: var(--typography-weight-semibold);
+}
+
+.ledger__dot {
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-circle);
+  font-size: var(--typography-size-meta);
+  font-weight: var(--typography-weight-bold);
+}
+
+.ledger__dot--sent,
+.ledger__dot--unclear {
+  background: var(--surface-elevated);
+  color: var(--text-muted);
+}
+
+.ledger__dot--yes {
+  border-color: var(--status-success-border);
+  background: var(--status-success-soft);
+  color: var(--status-success);
+}
+
+.ledger__dot--no {
+  border-color: var(--status-danger-border);
+  background: var(--status-danger-soft);
+  color: var(--status-danger);
+}
+
+.ledger__compare {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  margin-bottom: var(--spacing-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.ledger__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  min-width: 0;
+  padding: var(--spacing-3);
+}
+
+.ledger__side + .ledger__side {
+  border-left: 1px solid var(--border-subtle);
+}
+
+.ledger__label {
+  color: var(--text-muted);
+  font-size: var(--typography-size-meta);
+  font-weight: var(--typography-weight-semibold);
+}
+
+.ledger__text {
+  margin: 0;
+}
+
+.ledger__hit {
+  border-radius: var(--radius-chip);
+  background: var(--status-success-soft);
+  box-shadow: inset 0 -2px var(--status-success-border);
+  color: inherit;
+}
+
+.ledger__why {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: var(--spacing-2) var(--spacing-3);
+  border-top: 1px solid var(--border-subtle);
+  background: var(--surface-raised);
+}
+
+.ledger__same {
+  margin-top: 0;
+  color: var(--text-muted);
+  font-size: var(--typography-size-sm);
+}
+
+.ledger__decide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-3);
+  margin-top: var(--spacing-3);
+  padding-top: var(--spacing-3);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.ledger__ask {
+  color: var(--text-muted);
+  font-weight: var(--typography-weight-semibold);
+}
+
+.ledger__answers {
+  display: inline-flex;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
+.ledger__answer {
+  min-height: var(--target-min);
+  padding: var(--spacing-1) var(--spacing-3);
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: var(--typography-weight-semibold);
+  cursor: pointer;
+}
+
+.ledger__answer + .ledger__answer {
+  border-left: 1px solid var(--border-default);
+}
+
+.ledger__answer:hover {
+  background: var(--surface-hover);
+}
+
+.ledger__answer--on,
+.ledger__answer--on:hover {
+  background: var(--accent-primary);
+  color: var(--primitive-brand-ink);
+}
+
+/* The model's guess: one click confirms it. */
+.ledger__answer--ai {
+  outline: 2px dashed var(--accent-primary);
+  outline-offset: -3px;
+  color: var(--accent-link);
+}
+
+.ledger__notebox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+.ledger__notebox[open] {
+  flex: 1 1 100%;
+}
+
+.ledger__noteopen {
+  color: var(--accent-link);
+  cursor: pointer;
+  list-style: none;
+}
+
+.ledger__noteopen::-webkit-details-marker {
+  display: none;
+}
+
+/* The AI tab's other sections, folded until opened (owner, 20.12.2026, mockup 3). */
+.aifold__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--spacing-3) 0;
+  border-top: 1px solid var(--border-subtle);
+  cursor: pointer;
+  list-style: none;
+}
+
+.aifold__summary::-webkit-details-marker {
+  display: none;
+}
+
+.aifold__summary::after {
+  content: "›";
+  color: var(--text-muted);
+}
+
+.aifold[open] > .aifold__summary::after {
+  content: "⌄";
+}
+
+.aifold__summary .acctsection__title {
+  margin: 0;
+}
+
+@media (max-width: 900px) {
+  .ledger__compare {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ledger__side + .ledger__side {
+    border-top: 1px solid var(--border-subtle);
+    border-left: 0;
+  }
+
+  .ledger__indent {
+    margin-left: 0;
+  }
 }
 
 .regwatch__body {

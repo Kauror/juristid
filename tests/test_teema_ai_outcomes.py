@@ -2,8 +2,9 @@
 
 Owner, 20.12.2026: the model only points, the lawyer decides. The tab groups this Teema's
 proposals under the opinion they came from and shows, under each, the places the model found
-at every stage with its guess; a writer marks a proposal «Jah» / «Osaliselt» / «Ei» / «Ei tea»
-with a note, chooses the place that shows it, rewords, merges, removes, restores and adds
+at every stage with its guess (✓ / ✕ on the line of stages, mockup 3); a writer answers
+«Kas arvestati?» «Jah» / «Osaliselt» / «Ei» with a note (the answer saves the one place shown as
+its proof), chooses among different places, rewords, merges, removes, restores and adds
 proposals; a reader sees and decides nothing; a finding of another Teema is 404; only the
 chosen place of a proposal marked «Jah» or «Osaliselt» becomes a Töövõidu kandidaat; nothing
 simulated shows in production. No request leaves: the model is a `MockModel`.
@@ -204,8 +205,6 @@ def test_the_tab_groups_proposals_under_their_opinion_with_the_places_of_every_s
     for words in (
         "võib olla arvestatud",
         "ei paista arvestatud",
-        "Otsene tõend",
-        "Sisuline kokkulangevus, põhjuslikkust ei näita",
         "Näidis: mudeli vastus on simuleeritud.",
         "Tähtaega on eelnõus pikendatud.",
         "https://www.riigikogu.ee/tabel",
@@ -217,37 +216,123 @@ def test_the_tab_groups_proposals_under_their_opinion_with_the_places_of_every_s
         assert verdict not in section
     # The rejected proposal is never shown.
     assert "Leiutatud ettepanek" not in tab
-    # Every proposal offers the four marks; every place «Vali allikas».
+    # Every proposal asks «Kas arvestati?» with the three answers, «Ei tea» gone.
+    assert section.count(">Kas arvestati?</span>") == 3
     for value in Verdict.values:
         assert section.count(f'name="hinnang" value="{value}"') == 3
-    assert section.count('value="vali"') == 4
-    for label in ("Muuda", "Eemalda", "Ühenda", "Lisa ettepanek"):
+    assert "Ei tea" not in section and 'value="UNSURE"' not in section
+    # The line of stages: the opinion, then ✓ ✓ ✓ (partial counts as ✓) and ✕.
+    steps = section.split('class="ledger__track', 1)[1].split("</ol>", 1)[0]
+    assert [s for s in ("ledger__dot--yes", "ledger__dot--no") if s in steps] == [
+        "ledger__dot--yes",
+        "ledger__dot--no",
+    ]
+    assert steps.count("ledger__dot--yes") == 3 and steps.count("ledger__dot--no") == 1
+    # The reading quotes what the submitted bill did: one line, not a second box.
+    assert section.count("sama säte, sama sõnastus") == 1
+    assert section.count('class="ledger__compare') == 3
+    # Three different places, so «Vali allikas» on each of them.
+    assert section.count('value="vali"') == 3
+    # The model's latest guess (later reversed) is the dashed answer «Ei»; nothing else dashed.
+    assert section.count("ledger__answer--ai") == 1
+    assert 'ledger__answer ledger__answer--ai" aria-pressed="false">Ei</button>' in section
+    assert (
+        "<strong>3</strong> ettepanekut" in section and "<strong>0</strong> üle vaadatud" in section
+    )
+    for label in ("Muuda", "Eemalda", "Ühenda", "Lisa ettepanek", "+ Märkus"):
         assert label in section
 
 
-def test_a_proposal_row_has_no_date_column_so_its_text_takes_the_rows_width(
-    client, specialist, ledger
-):
-    """KO 19.12.2026 («unreadable»): the proposal text sat in the 6 rem date column of
-    `regwatch__row`, one word to a line, with «Jäta kõrvale» next to it."""
+def test_each_proposal_is_a_card_with_its_words_beside_the_laws(client, specialist, ledger):
+    """KO 20.12.2026 (mockup 3): koda's words and the law's text side by side, one column on a
+    narrow screen; the words they share are marked."""
     import re
     from pathlib import Path
 
     client.force_login(specialist)
     section = _section(client, ledger["matter"])
-    # Three proposals: each is a plain row; the places inside keep the date column.
-    assert section.count('class="regwatch__row regwatch__row--plain" id="ettepanek-') == 3
-    assert section.count('<li class="regwatch__row">') >= 4
+    assert section.count('<article class="ledger__card" id="ettepanek-') == 3
     css = (Path(__file__).resolve().parent.parent / "static/css/app.css").read_text(
         encoding="utf-8"
     )
-    plain = re.search(r"\.regwatch__row--plain\s*\{([^}]*)\}", css)
-    assert plain is not None
-    assert "grid-template-columns: minmax(0, 1fr) auto" in plain.group(1)
-    # It comes before the narrow-screen rule, so a phone still gets one column.
-    assert css.index(".regwatch__row--plain") < css.index(
-        "@media (max-width: 720px) {\n  .regwatch__row {"
+    compare = re.search(r"\.ledger__compare\s*\{([^}]*)\}", css)
+    assert compare is not None
+    assert "grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)" in compare.group(1)
+    narrow = css[css.index("@media (max-width: 900px) {\n  .ledger__compare {") :]
+    assert "grid-template-columns: minmax(0, 1fr);" in narrow.split("}", 1)[0]
+
+
+def test_shared_marks_runs_of_three_words_or_more():
+    # Two shared words in a row are not marked.
+    runs = outcomes_teema.shared(
+        "Teeme ettepaneku pikendada aruande esitamise tähtaega.",
+        "Aruande esitamise tähtaeg on 30 päeva",
     )
+    assert not any(hit for _, hit in runs)
+    # A run of four is, whatever the case and punctuation around it.
+    runs = outcomes_teema.shared(
+        "Võib vähemalt 16-aastast alaealist rakendada töödel.",
+        "2) alaealine on Vähemalt 16-aastast alaealist rakendada, kui",
+    )
+    assert runs == [
+        ("Võib", False),
+        ("vähemalt 16-aastast alaealist rakendada", True),
+        ("töödel.", False),
+    ]
+    assert outcomes_teema.shared("", "x") == []
+
+
+def test_answering_saves_the_one_place_shown_as_its_proof(client, specialist, ledger):
+    """KO 20.12.2026: «Vali allikas» is an extra click when there is one place; the answer saves
+    it. The same passage at two stages is one place: the later stage's is kept."""
+    matter = ledger["matter"]
+    two = ledger["proposals"][1]
+    common = "Ettepanek pikendada aruande esitamise tähtaega arvestati"
+    rows = {}
+    for stage, document in ((ProposalStage.READING, "lugemine"), (ProposalStage.ADOPTED, "akt")):
+        rows[stage], _ = outcomes.record(
+            two,
+            stage=stage,
+            outcome="REFLECTED",
+            evidence_level="ALIGNMENT",
+            official=False,
+            quote=common,
+            evidence=_evidence(common, document, f"Allikas {document}"),
+        )
+    client.force_login(specialist)
+    section = _section(client, matter)
+    card = section.split(f'id="ettepanek-{two.pk}"', 1)[1].split("</article>", 1)[0]
+    assert 'value="vali"' not in card and "sama säte, sama sõnastus" in card
+    # koda's words and the law's share «pikendada aruande esitamise tähtaega»: marked on both.
+    assert card.count('<mark class="ledger__hit">pikendada aruande esitamise tähtaega</mark>') == 2
+    assert 'ledger__answer--ai" aria-pressed="false">Jah</button>' in card
+    _post(client, matter, "ettepanek", two.pk, "margi", hinnang="YES", markus="")
+    two.refresh_from_db()
+    rows[ProposalStage.ADOPTED].refresh_from_db()
+    assert two.verdict == "YES" and two.chosen_outcome == rows[ProposalStage.ADOPTED]
+    assert rows[ProposalStage.ADOPTED].status == ProposalStatus.ACCEPTED
+    sources = ProposalChange.objects.filter(proposal=two, action=ProposalAction.SOURCE)
+    assert sources.count() == 1
+    # A later answer keeps the place chosen.
+    _post(client, matter, "ettepanek", two.pk, "margi", hinnang="PARTLY", markus="")
+    assert sources.count() == 1
+
+
+def test_answering_chooses_nothing_when_the_model_found_different_places(specialist, ledger):
+    matter = ledger["matter"]
+    one = ledger["proposals"][0]
+    outcomes_teema.decide_proposal(specialist, matter, str(one.pk), "margi", {"hinnang": "YES"})
+    one.refresh_from_db()
+    assert one.verdict == "YES" and one.chosen_outcome is None
+
+
+def test_the_other_ai_sections_are_folded(client, specialist, ledger):
+    switches.update(Helper.VALDKOND, enabled=True, matters=[], owners=[], batch_size=20, actor=None)
+    client.force_login(specialist)
+    tab = client.get(_tab(ledger["matter"])).content.decode()
+    valdkond = tab.split('id="ai-valdkond"', 1)[1].split("</section>", 1)[0]
+    assert '<details class="aifold">' in valdkond and "</details>" in valdkond
+    assert '<details class="aifold">' not in _section(client, ledger["matter"])
 
 
 def test_the_badge_counts_proposals_with_a_place_to_look_at_not_marked_yet(specialist, ledger):
@@ -255,7 +340,7 @@ def test_the_badge_counts_proposals_with_a_place_to_look_at_not_marked_yet(speci
     # Only the first proposal has places; the other two have none to look at.
     assert outcomes_teema.badge(specialist, matter) == (1, True)
     assert ai_teema.tab_badge(specialist, matter) == 1
-    ledger_service.mark(ledger["proposals"][0], actor=specialist, verdict=Verdict.UNSURE, note="")
+    ledger_service.mark(ledger["proposals"][0], actor=specialist, verdict=Verdict.NO, note="")
     assert outcomes_teema.badge(specialist, matter) == (0, True)
     other = factories.MatterFactory(owner=specialist)
     assert outcomes_teema.badge(specialist, other) == (0, False)

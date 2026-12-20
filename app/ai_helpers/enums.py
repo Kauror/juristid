@@ -68,16 +68,16 @@ class Verdict(models.TextChoices):
     """A lawyer's mark on a proposal (owner, 20.12.2026): what became of it, in their judgement.
 
     The model only points to where an answer may be (`ProposalOutcome`); nothing counts in
-    Statistika until a lawyer has marked the proposal."""
+    Statistika until a lawyer has marked the proposal. The buttons answer «Kas arvestati?»
+    (owner, 20.12.2026: «Ei tea» removed)."""
 
     YES = "YES", "Jah"
     PARTLY = "PARTLY", "Osaliselt"
     NO = "NO", "Ei"
-    UNSURE = "UNSURE", "Ei tea"
 
 
 #: `Verdict` values in the order the buttons and Statistika show them.
-VERDICT_ORDER = (Verdict.YES, Verdict.PARTLY, Verdict.NO, Verdict.UNSURE)
+VERDICT_ORDER = (Verdict.YES, Verdict.PARTLY, Verdict.NO)
 
 
 class ProposalAction(models.TextChoices):

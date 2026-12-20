@@ -2,7 +2,7 @@
 
 The model lists koda's proposals and points to where each may have been taken into
 account (`ProposalOutcome`, «pointers»); it decides nothing. A lawyer marks each proposal
-«Jah», «Osaliselt», «Ei» or «Ei tea» with a note in their own words, chooses the pointer
+«Jah», «Osaliselt» or «Ei» with a note in their own words, chooses the pointer
 that shows it, rewords a proposal, merges two that are one ask, removes one that is no
 ask of koda's, adds one the model missed, and restores what was removed or merged. Only a
 marked proposal counts in Statistika (`app/reporting/proposal_outcomes.py`).
@@ -86,7 +86,7 @@ def touched() -> set[Any]:
 
 @transaction.atomic
 def mark(proposal: KodaProposal, *, actor: Any, verdict: str, note: str) -> KodaProposal:
-    """«Jah», «Osaliselt», «Ei» or «Ei tea», with the lawyer's own note."""
+    """«Jah», «Osaliselt» or «Ei» («Kas arvestati?»), with the lawyer's own note."""
     if verdict not in Verdict.values:
         raise DomainError(UNKNOWN_VERDICT)
     cleaned = str(note or "").strip()

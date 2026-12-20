@@ -17,7 +17,14 @@ The same wrapper, header and rail as `Registritest` (`matter_registers.html`).
       <div class="teemamain teemamain--padded">
         {% for section in ai_panels %}
         <section id="ai-{{ section.key|lower }}" aria-labelledby="ai-{{ section.key|lower }}-pealkiri">
+          {% comment %}Owner, 20.12.2026 (mockup 3): «Koja ettepanekute arvestamine» and a
+          valdkond proposal waiting for a decision stay open; the other sections are folded.{% endcomment %}
+          {% if section.key == "OUTCOMES" or section.key == "VALDKOND" and section.pending %}
           <h2 class="acctsection__title" id="ai-{{ section.key|lower }}-pealkiri">{{ section.label }}</h2>
+          {% else %}
+          <details class="aifold">
+          <summary class="aifold__summary"><h2 class="acctsection__title" id="ai-{{ section.key|lower }}-pealkiri">{{ section.label }}</h2></summary>
+          {% endif %}
 
           {% if section.key == "VALDKOND" %}
             {% if section.pending %}
@@ -90,6 +97,7 @@ The same wrapper, header and rail as `Registritest` (`matter_registers.html`).
           {% elif section.template %}
             {% include section.template %}
           {% endif %}
+          {% if section.key == "OUTCOMES" or section.key == "VALDKOND" and section.pending %}{% else %}</details>{% endif %}
         </section>
         {% endfor %}
       </div>
