@@ -20579,11 +20579,19 @@ details[open] > .searchgroup__summary .searchgroup__head::before {
   min-width: 0;
 }
 
+/* Full panel width (KO 20.12.2026). With script, stat-views.js widens the
+   viewBox to the drawn width, so text and dots keep their size and only the
+   plot stretches; without it the drawing scales as a whole. */
 .statview__svg {
   width: 100%;
-  max-width: 760px;
   height: auto;
   display: block;
+}
+
+/* The last axis label is centred on the plot's right edge; let its second
+   half show instead of being cut off. */
+svg[data-stretch] {
+  overflow: visible;
 }
 
 .statview__fill {

@@ -32,6 +32,14 @@
 # KO 19.12.2026 («run 10 and see how much that costs»; proovijooks): AI abilised loevad ümbrikuna saadetud arvamusest ümbrikus olevat dokumenti. Kuupäev = paigalduse päev.
 # KO 19.12.2026 («anna tagasisidet just blocks the content, the box should be seethru»): tagasiside valikukast 90% läbipaistev.
 # KO 19.12.2026 («from the screenshot its not clear which part of the page was pointed to»): märgitud koht ekraanipildil ja suurendatult.
+# KO 20.12.2026 («those line graphs don't fill the whole area given to them»): Statistika joonised kogu paneeli laiuselt. Kuupäev = paigalduse päev.
+[[day]]
+date = 2026-12-20
+basis = "deployment"
+changes = [
+  "Statistika: joonte, virnas ja kõrvuti tulpade joonised täidavad nüüd kogu paneeli laiuse ja venivad koos aknaga; varem jäid need paneeli vasakusse poolde. Kirjad ja punktid jäävad sama suureks.",
+]
+
 [[day]]
 date = 2026-12-19
 basis = "deployment"
