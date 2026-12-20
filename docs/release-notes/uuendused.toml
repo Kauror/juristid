@@ -33,10 +33,14 @@
 # KO 19.12.2026 («anna tagasisidet just blocks the content, the box should be seethru»): tagasiside valikukast 90% läbipaistev.
 # KO 20.12.2026 («the AI only points the place … the lawyer can modify the text in there, can merge, delete them»; ADR 0264 muudatus 20.12): juristi hinnang ettepanekule. Kuupäev = paigalduse päev.
 # KO 19.12.2026 («from the screenshot its not clear which part of the page was pointed to»): märgitud koht ekraanipildil ja suurendatult.
+# KO 20.12.2026 («those line graphs don't fill the whole area given to them»): Statistika joonised kogu paneeli laiuselt. Kuupäev = paigalduse päev.
+# KO 20.12.2026 («make the list to the left and calendar to the right, and also remove the top area where it says, järgmised jõustumised»). Kuupäev = paigalduse päev.
 [[day]]
 date = 2026-12-20
 basis = "deployment"
 changes = [
+  "Statistika: joonte, virnas ja kõrvuti tulpade joonised täidavad nüüd kogu paneeli laiuse ja venivad koos aknaga; varem jäid need paneeli vasakusse poolde. Kirjad ja punktid jäävad sama suureks.",
+  "Minu jõustumised: päeva jõustumiste loetelu on nüüd vasakul ja kalender paremal. Lehe ülaosast on eemaldatud «Järgmised jõustumised» kaardid, sest sama näitab päeva loetelu.",
   "Teema «AI» vahekaart, «Koja ettepanekute arvestamine»: AI ei otsusta enam, kas koja ettepanekut arvestati. Iga ettepaneku all on kohad, kus AI arvab, et see võib olla arvestatud: allikas, lõik ja AI põhjendus koos hinnanguga «võib olla arvestatud», «ei paista arvestatud» või «ei selgu». Jurist märgib ettepanekule «Jah», «Osaliselt», «Ei» või «Ei tea», võib lisada oma märkuse ja valib koha, mis seda näitab («Vali allikas»). Töövõidu kandidaadiks saab lisada «Jah» või «Osaliselt» märgitud ettepaneku valitud allika.",
   "Teema «AI» vahekaart: koja ettepanekut saab nüüd muuta («Muuda»), sama soovi kaks või enam ettepanekut ühendada («Ühenda»), eemaldada («Eemalda») ja eemaldatu taastada («Taasta»). «Lisa ettepanek» lisab arvamusele ettepaneku, mille AI vahele jättis. Iga muudatus jääb ajalukku.",
   "Teema «AI» vahekaart: AI loetleb arvamuse iga ettepaneku ühe korra ka siis, kui arvamuse kokkuvõte seda kordab. Kui ettepanek võib korrata sama arvamuse varasemat ettepanekut, on selle all «Võimalik kordus» ja nupp «Ühenda». Ministeeriumi koondvastus («Arvestatud» mitme kommentaari kohta) märgitakse ainult ettepanekutele, millele vastus tegelikult vastab, ja iga leitud koha juures on lühike põhjendus. Enne seda muudatust leitud kohad jäävad, kuni arvamuse ettepanekud loetakse uuesti.",
