@@ -65,7 +65,7 @@ rows the view already holds. The buttons only change which one is visible.
 
   {% if item.trend.is_drawable %}
     <div class="statview__pane" data-statview-pane="joon" hidden>
-    <svg class="trend"
+    <svg class="trend" data-stretch="44 12"
          viewBox="0 0 {{ item.trend.width }} {{ item.trend.height }}"
          role="group"
          aria-labelledby="trend-{{ item.result.key }}-heading"
@@ -102,7 +102,7 @@ rows the view already holds. The buttons only change which one is visible.
     </div>
 
     <div class="statview__pane" data-statview-pane="tulbad" hidden>
-      <svg class="trend"
+      <svg class="trend" data-stretch="44 12"
            viewBox="0 0 {{ item.columns.width }} {{ item.columns.height }}"
            role="group"
            aria-labelledby="trend-{{ item.result.key }}-heading">
