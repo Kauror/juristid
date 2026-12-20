@@ -65,7 +65,7 @@
   color: var(--status-danger);
 }
 
-/* -- headline and next cards (Minu jõustumised) ------------------------ */
+/* -- headline (Minu jõustumised) --------------------------------------- */
 
 .mydates__headline {
   margin: 0;
@@ -74,43 +74,6 @@
 
 .mydates__headline a {
   color: var(--text-primary);
-}
-
-.mydates__sectiontitle {
-  margin: 0 0 var(--spacing-2);
-  font-size: var(--typography-size-base);
-  font-weight: var(--typography-weight-semibold);
-}
-
-.mydates__nextlist {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: var(--spacing-3);
-}
-
-.mydates__nextcard {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--spacing-1);
-  padding: var(--spacing-3) var(--spacing-4);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-card);
-  background: var(--surface-panel);
-  min-width: 0;
-}
-
-.mydates__nextdate {
-  font-size: var(--typography-size-lg);
-  font-weight: var(--typography-weight-bold);
-}
-
-.mydates__nextmatter {
-  font-weight: var(--typography-weight-semibold);
-  overflow-wrap: anywhere;
 }
 
 /* -- calendar + day panel ---------------------------------------------- */
@@ -125,6 +88,11 @@
   .mydates__split {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     align-items: start;
+  }
+
+  /* Minu jõustumised: the day list left, the calendar right (owner, 2026-12-20). */
+  .mydates__split--list-first {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   }
 }
 
@@ -583,11 +551,7 @@
   }
 }
 
-/* -- «Järgmised jõustumised» and a period row's description ------------ */
-
-.mydates__next {
-  margin-block: var(--spacing-4);
-}
+/* -- a period row's description ---------------------------------------- */
 
 .mycal__periodwhat {
   color: var(--text-muted);

@@ -32,6 +32,14 @@
 # KO 19.12.2026 («run 10 and see how much that costs»; proovijooks): AI abilised loevad ümbrikuna saadetud arvamusest ümbrikus olevat dokumenti. Kuupäev = paigalduse päev.
 # KO 19.12.2026 («anna tagasisidet just blocks the content, the box should be seethru»): tagasiside valikukast 90% läbipaistev.
 # KO 19.12.2026 («from the screenshot its not clear which part of the page was pointed to»): märgitud koht ekraanipildil ja suurendatult.
+# KO 20.12.2026 («make the list to the left and calendar to the right, and also remove the top area where it says, järgmised jõustumised»). Kuupäev = paigalduse päev.
+[[day]]
+date = 2026-12-20
+basis = "deployment"
+changes = [
+  "Minu jõustumised: päeva jõustumiste loetelu on nüüd vasakul ja kalender paremal. Lehe ülaosast on eemaldatud «Järgmised jõustumised» kaardid, sest sama näitab päeva loetelu.",
+]
+
 [[day]]
 date = 2026-12-19
 basis = "deployment"
