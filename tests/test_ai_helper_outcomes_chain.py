@@ -3,10 +3,10 @@
 One sendable Teema follows one Riigikogu bill and has one sent opinion. The helper runs as
 the nightly command does (`runner.run(..., nightly=True)`, under the night's spending limit)
 with ONE `MockModel` answering both the listing and the outcome questions: the opinion's
-proposals go into the ledger, the ministry's table gives an official outcome Statistika
-counts at once, the bill as initiated a comparison that waits for a person. The Teema's
-«AI» tab shows them under their opinion; a writer confirms; Statistika then counts it and
-its list holds exactly the counted proposals; a second night sends nothing; narrowed to
+proposals go into the ledger, the ministry's table gives an official place, the bill as
+initiated a comparison. The Teema's «AI» tab shows them under their opinion; Statistika counts
+nothing until a writer marks a proposal (owner, 20.12.2026), then its list holds exactly the
+marked proposals; a second night sends nothing; narrowed to
 one Teema the Statistika block is gone. No request leaves: the Riigikogu reads and the
 model are replaced.
 """
@@ -232,24 +232,27 @@ def test_a_night_from_the_opinion_to_statistika(client, specialist, riigikogu, m
     assert "2 ettepanekut ootab otsust" in tab
     assert ai_teema.tab_badge(specialist, matter) == 2
 
-    # Statistika counts the official outcome at once, not the comparison.
+    # Statistika counts nothing the model found until a writer marks the proposal.
     page = _statistika(client)
     assert TITLE in page
-    assert _listed(client, naita="tulemusega") == [FIRST]
-    assert _listed(client, naita="tulemuseta") == [SECOND]
+    assert _listed(client, naita="tulemusega") == []
+    assert sorted(_listed(client, naita="tulemuseta")) == sorted([FIRST, SECOND])
 
-    # A writer confirms the comparison; Statistika then counts it too.
+    # A writer chooses the ministry's answer as the source and marks the first «Jah».
+    decide = reverse(
+        "matters:matter_ai_decide_key", kwargs={"pk": matter.pk, "helper": "arvestamine"}
+    )
+    assert client.post(decide, {"leid": str(ministry.pk), "otsus": "vali"}).status_code == 302
+    mark = reverse("matters:matter_ai_decide_key", kwargs={"pk": matter.pk, "helper": "ettepanek"})
     answer = client.post(
-        reverse("matters:matter_ai_decide_key", kwargs={"pk": matter.pk, "helper": "arvestamine"}),
-        {"leid": str(submitted.pk), "otsus": "kinnita"},
+        mark, {"leid": str(first.pk), "otsus": "margi", "hinnang": "YES", "markus": ""}
     )
     assert answer.status_code == 302
-    submitted.refresh_from_db()
-    assert submitted.status == ProposalStatus.ACCEPTED and submitted.decided_by == specialist
-    assert set(outcomes.counted(ProposalOutcome.objects.all())) == {ministry, submitted}
-    assert ai_teema.tab_badge(specialist, matter) == 1  # the official one may still be set aside
-    assert sorted(_listed(client, naita="tulemusega")) == sorted([FIRST, SECOND])
-    assert _listed(client, naita="tulemuseta") == []
+    first.refresh_from_db()
+    assert first.verdict == "YES" and first.chosen_outcome == ministry
+    assert ai_teema.tab_badge(specialist, matter) == 1
+    assert _listed(client, naita="tulemusega") == [FIRST]
+    assert _listed(client, naita="tulemuseta") == [SECOND]
 
     # A second night: nothing new, nothing sent.
     again = _night()

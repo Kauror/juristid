@@ -1,0 +1,216 @@
+"""A lawyer's work on the ledger of koda's proposals (owner, 20.12.2026; docs/adr/0264).
+
+The model lists koda's proposals and points to where each may have been taken into
+account (`ProposalOutcome`, «pointers»); it decides nothing. A lawyer marks each proposal
+«Jah», «Osaliselt», «Ei» or «Ei tea» with a note in their own words, chooses the pointer
+that shows it, rewords a proposal, merges two that are one ask, removes one that is no
+ask of koda's, adds one the model missed, and restores what was removed or merged. Only a
+marked proposal counts in Statistika (`app/reporting/proposal_outcomes.py`).
+
+Every change writes a `ProposalChange` with what was there before. A proposal a person
+has touched is never listed again by the model: the listing reads again only an opinion
+that has nothing in the ledger (`proposal_listing.changed`), and a re-listing over 2026
+leaves every opinion with a `ProposalChange` alone (`touched`).
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from django.db import transaction
+from django.db.models import Max, QuerySet
+from django.utils import timezone
+
+from app.ai_helpers.enums import ProposalAction, ProposalStatus, Verdict
+from app.ai_helpers.models import KodaProposal, ProposalChange, ProposalOutcome
+from app.core.errors import DomainError
+
+#: The longest wording and note a person may give.
+LINE_MAX = 300
+NOTE_MAX = 4000
+EMPTY = "Ettepanek ei saa olla tühi."
+TOO_LONG = f"Ettepanek võib olla kuni {LINE_MAX} märki."
+NOTE_TOO_LONG = f"Märkus võib olla kuni {NOTE_MAX} märki."
+NOT_IN_LEDGER = "See ettepanek ei ole enam loetelus."
+NOT_REMOVED = "See ettepanek ei ole eemaldatud."
+UNKNOWN_VERDICT = "Tundmatu hinnang."
+TWO_NEEDED = "Ühendamiseks vali vähemalt kaks ettepanekut."
+NOT_THIS_PROPOSAL = "See allikas ei ole selle ettepaneku oma."
+
+
+def _line(text: Any) -> str:
+    cleaned = " ".join(str(text or "").split())
+    if not cleaned:
+        raise DomainError(EMPTY)
+    if len(cleaned) > LINE_MAX:
+        raise DomainError(TOO_LONG)
+    return cleaned
+
+
+def _log(proposal: KodaProposal, action: str, actor: Any, before: dict, after: dict) -> None:
+    ProposalChange.objects.create(
+        proposal=proposal, action=action, actor=actor, before=before, after=after
+    )
+
+
+def _held(proposal: KodaProposal) -> KodaProposal:
+    """The proposal, locked, while it is in the ledger."""
+    held = KodaProposal.objects.select_for_update().get(pk=proposal.pk)
+    if held.status != ProposalStatus.ACCEPTED:
+        raise DomainError(NOT_IN_LEDGER)
+    return held
+
+
+def touched(submissions: Any = None) -> QuerySet[Any]:
+    """Ids of the opinions whose proposals a person has changed in any way."""
+    rows = ProposalChange.objects.all()
+    if submissions is not None:
+        rows = rows.filter(proposal__submission__in=submissions)
+    return rows.values("proposal__submission_id")
+
+
+@transaction.atomic
+def mark(proposal: KodaProposal, *, actor: Any, verdict: str, note: str) -> KodaProposal:
+    """«Jah», «Osaliselt», «Ei» or «Ei tea», with the lawyer's own note."""
+    if verdict not in Verdict.values:
+        raise DomainError(UNKNOWN_VERDICT)
+    cleaned = str(note or "").strip()
+    if len(cleaned) > NOTE_MAX:
+        raise DomainError(NOTE_TOO_LONG)
+    held = _held(proposal)
+    before = {"verdict": held.verdict, "note": held.note}
+    held.verdict = verdict
+    held.note = cleaned
+    held.marked_by = actor
+    held.marked_at = timezone.now()
+    held.save(update_fields=["verdict", "note", "marked_by", "marked_at", "updated_at"])
+    _log(held, ProposalAction.MARK, actor, before, {"verdict": verdict, "note": cleaned})
+    return held
+
+
+@transaction.atomic
+def edit(proposal: KodaProposal, *, actor: Any, text: str) -> KodaProposal:
+    """«Muuda»: the lawyer's wording; the model's stays in ``proposed_text``."""
+    cleaned = _line(text)
+    held = _held(proposal)
+    if cleaned == held.text:
+        return held
+    before = {"text": held.text}
+    if not held.proposed_text and not held.by_hand:
+        held.proposed_text = held.text
+    held.text = cleaned
+    held.save(update_fields=["text", "proposed_text", "updated_at"])
+    _log(held, ProposalAction.EDIT, actor, before, {"text": cleaned})
+    return held
+
+
+@transaction.atomic
+def remove(proposal: KodaProposal, *, actor: Any) -> KodaProposal:
+    """«Eemalda»: the proposal leaves the ledger (ACCEPTED → DISMISSED); «Taasta» brings it back."""
+    held = _held(proposal)
+    held.status = ProposalStatus.DISMISSED
+    held.decided_by = actor
+    held.decided_at = timezone.now()
+    held.save(update_fields=["status", "decided_by", "decided_at", "updated_at"])
+    _log(held, ProposalAction.REMOVE, actor, {"status": ProposalStatus.ACCEPTED}, {})
+    return held
+
+
+@transaction.atomic
+def restore(proposal: KodaProposal, *, actor: Any) -> KodaProposal:
+    """«Taasta»: a proposal a person removed or merged comes back into the ledger as it was."""
+    held = KodaProposal.objects.select_for_update().get(pk=proposal.pk)
+    if held.status != ProposalStatus.DISMISSED or held.decided_by_id is None:
+        raise DomainError(NOT_REMOVED)
+    before = {"merged_into": str(held.merged_into_id or "")}
+    held.status = ProposalStatus.ACCEPTED
+    held.merged_into = None
+    held.save(update_fields=["status", "merged_into", "updated_at"])
+    _log(held, ProposalAction.RESTORE, actor, before, {"status": ProposalStatus.ACCEPTED})
+    return held
+
+
+def _order(proposal: KodaProposal) -> tuple[Any, ...]:
+    sent = proposal.submission.sent_at
+    return (sent is None, sent, proposal.submission.created_at, proposal.position)
+
+
+@transaction.atomic
+def merge(proposals: list[KodaProposal], *, actor: Any) -> KodaProposal:
+    """«Ühenda»: two or more proposals of one Teema are one ask.
+
+    The one koda made first (the earliest opinion, then its place in it) stays in the ledger;
+    the others are merged into it and leave the ledger, their passages and pointers shown with
+    it. A proposal that was itself a target keeps its merged ones under the new one.
+    """
+    ids = list(dict.fromkeys(p.pk for p in proposals))
+    if len(ids) < 2:
+        raise DomainError(TWO_NEEDED)
+    held = list(
+        KodaProposal.objects.select_for_update()
+        .filter(pk__in=ids)
+        .select_related("submission")
+        .order_by("pk")
+    )
+    if len(held) != len(ids) or any(p.status != ProposalStatus.ACCEPTED for p in held):
+        raise DomainError(NOT_IN_LEDGER)
+    if len({p.matter_id for p in held}) != 1:
+        raise DomainError(NOT_IN_LEDGER)
+    held.sort(key=_order)
+    kept, others = held[0], held[1:]
+    now = timezone.now()
+    for other in others:
+        KodaProposal.objects.filter(merged_into=other).update(merged_into=kept)
+        other.status = ProposalStatus.DISMISSED
+        other.merged_into = kept
+        other.decided_by = actor
+        other.decided_at = now
+        other.save(
+            update_fields=["status", "merged_into", "decided_by", "decided_at", "updated_at"]
+        )
+        _log(other, ProposalAction.MERGE, actor, {}, {"merged_into": str(kept.pk)})
+    _log(kept, ProposalAction.MERGE, actor, {}, {"merged": [str(o.pk) for o in others]})
+    return kept
+
+
+@transaction.atomic
+def add(submission: Any, *, actor: Any, text: str) -> KodaProposal:
+    """«Lisa ettepanek»: a proposal of this opinion the model did not list."""
+    cleaned = _line(text)
+    last = KodaProposal.objects.filter(submission=submission).aggregate(n=Max("position"))["n"]
+    proposal = KodaProposal.objects.create(
+        submission=submission,
+        matter_id=submission.matter_id,
+        position=(last or 0) + 1,
+        text=cleaned,
+        status=ProposalStatus.ACCEPTED,
+        by_hand=True,
+        decided_by=actor,
+        decided_at=timezone.now(),
+    )
+    _log(proposal, ProposalAction.ADD, actor, {}, {"text": cleaned})
+    return proposal
+
+
+@transaction.atomic
+def choose_source(row: ProposalOutcome, *, actor: Any, proposal: KodaProposal) -> KodaProposal:
+    """«Vali allikas»: ``row`` is the place that shows what became of ``proposal``.
+
+    ``row`` is the proposal's own pointer or that of one merged into it. The pointer is
+    confirmed (ACCEPTED) as well, so a «Töövõidu kandidaat» may be made from it.
+    """
+    held = _held(proposal)
+    owners = {held.pk, *held.merged.values_list("pk", flat=True)}
+    pointer = ProposalOutcome.objects.select_for_update().get(pk=row.pk)
+    if pointer.proposal_id not in owners or not pointer.current:
+        raise DomainError(NOT_THIS_PROPOSAL)
+    before = {"chosen_outcome": str(held.chosen_outcome_id or "")}
+    held.chosen_outcome = pointer
+    held.save(update_fields=["chosen_outcome", "updated_at"])
+    if pointer.status != ProposalStatus.ACCEPTED:
+        pointer.status = ProposalStatus.ACCEPTED
+        pointer.decided_by = actor
+        pointer.decided_at = timezone.now()
+        pointer.save(update_fields=["status", "decided_by", "decided_at", "updated_at"])
+    _log(held, ProposalAction.SOURCE, actor, before, {"chosen_outcome": str(pointer.pk)})
+    return held

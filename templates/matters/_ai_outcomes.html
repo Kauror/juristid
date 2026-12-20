@@ -1,41 +1,66 @@
 {% comment %}
 «Koja ettepanekute arvestamine» on the Teema's «AI» tab (docs/adr/0264;
-app/ai_helpers/outcomes_teema.py): koda's proposals grouped under the sent opinion
-they came from, and what became of each at every stage, with the source's own
-passage. The words are those of `riigikogu/_outcomes.html`. An outcome waits for
-«Kinnita» / «Jäta kõrvale»; a confirmed one may be proposed as a Töövõidu kandidaat.
+app/ai_helpers/outcomes_teema.py). Owner, 20.12.2026: the model only points, the lawyer
+decides. koda's proposals grouped under the sent opinion they came from; under each, the
+places the model found at every stage with the source's passage, its reason and its guess.
+The lawyer marks a proposal «Jah» / «Osaliselt» / «Ei» / «Ei tea» with a note, chooses the
+place that shows it («Vali allikas»), rewords («Muuda»), removes («Eemalda»), merges
+(«Ühenda», any two or more of this Teema), adds one the model missed («Lisa ettepanek») and
+restores what was removed or merged («Taasta»).
 {% endcomment %}
+{% if ai_may_decide %}
+<form id="uhenda-ettepanekud" method="post" action="{% url 'matters:matter_ai_decide_key' pk=matter.pk helper='ettepanek' %}">
+  {% csrf_token %}<input type="hidden" name="otsus" value="uhenda">
+</form>
+{% endif %}
 {% for group in section.groups %}{% with opinion=group.opinion %}
 <h3 class="acctsection__title"><a href="{% url 'matters:matter_detail' pk=matter.pk %}#koja-arvamus-{{ opinion.pk }}-sisu">{{ opinion.title }}</a> · {{ opinion.sent_at|date:"j.n.Y"|default:"—" }}</h3>
 <ul class="regwatch__list">
   {% for item in group.proposals %}{% with p=item.proposal %}
-  <li class="regwatch__row regwatch__row--plain">
+  <li class="regwatch__row regwatch__row--plain" id="ettepanek-{{ p.pk }}">
     <div class="regwatch__body">
+      {% if ai_may_decide %}
+      <label class="ledger__pick"><input type="checkbox" name="koos" value="{{ p.pk }}" form="uhenda-ettepanekud"> <span class="regwatch__title">{{ p.text }}</span></label>
+      {% else %}
       <span class="regwatch__title">{{ p.text }}</span>
+      {% endif %}
       {% if p.provision %}<span class="regwatch__meta">{{ p.provision }}</span>{% endif %}
-      {% if item.outcomes %}
+      {% for passage in item.passages %}<blockquote class="rkinv__evidence">{{ passage }}</blockquote>{% endfor %}
+      {% for other in item.merged %}<span class="regwatch__meta">{{ other.text }}</span>{% endfor %}
+      {% if p.verdict %}
+      <span class="regwatch__meta"><strong>{{ p.get_verdict_display }}</strong> · {{ p.marked_by.display_name|default:"—" }} {{ p.marked_at|date:"j.n.Y" }}</span>
+      {% if p.note %}<span class="regwatch__note">{{ p.note|linebreaksbr }}</span>{% endif %}
+      {% endif %}
+      {% if ai_may_decide %}
+      <form class="classify__form classify__form--inline ledger__mark" method="post" action="{% url 'matters:matter_ai_decide_key' pk=matter.pk helper='ettepanek' %}">
+        {% csrf_token %}<input type="hidden" name="leid" value="{{ p.pk }}"><input type="hidden" name="otsus" value="margi">
+        <textarea class="field__input ledger__note" name="markus" rows="2" maxlength="4000" aria-label="Märkus">{{ p.note }}</textarea>
+        {% for value, label in section.verdicts %}
+        <button type="submit" name="hinnang" value="{{ value }}" class="button button--tiny {% if p.verdict == value %}button--primary{% else %}button--secondary{% endif %}" aria-pressed="{% if p.verdict == value %}true{% else %}false{% endif %}">{{ label }}</button>
+        {% endfor %}
+      </form>
+      {% endif %}
+      {% if item.pointers %}
       <ul class="regwatch__list">
-        {% for o in item.outcomes %}{% with row=o.row %}
+        {% for o in item.pointers %}{% with row=o.row %}
         <li class="regwatch__row">
-          <span class="regwatch__date rkoutcome rkoutcome--{{ row.outcome|lower }}">{{ row.get_outcome_display }}</span>
+          <span class="regwatch__date rkoutcome rkoutcome--{{ row.outcome|lower }}">{{ o.guess }}</span>
           <div class="regwatch__body">
             <span class="regwatch__meta">{{ o.stage }} · {% if row.evidence_level == "DIRECT" %}{% if row.stage == "READING" %}Otsene tõend: juhtivkomisjoni muudatusettepanekute loetelu{% else %}Otsene tõend{% endif %}{% elif row.evidence_level == "SHARED" %}Ühine panus: ettepanek ka teistelt{% elif row.evidence_level == "ALIGNMENT" %}Sisuline kokkulangevus, põhjuslikkust ei näita{% else %}Tõendeid napib{% endif %}</span>
             {% if row.mocked %}<span class="rkanalysis__label">Näidis: mudeli vastus on simuleeritud.</span>{% elif not row.official %}<span class="rkanalysis__label">Mudeli koostatud võrdlus</span>{% endif %}
             {% if row.quote %}<blockquote class="rkinv__evidence">{{ row.quote }}</blockquote>{% endif %}
             {% if row.source_url %}<a href="{{ row.source_url }}" rel="noopener" target="_blank">{{ row.source_title|default:row.source_url }}</a>{% elif row.source_title %}<span class="regwatch__meta">{{ row.source_title }}</span>{% endif %}
             {% if row.explanation %}<span class="regwatch__note">{{ row.explanation }}</span>{% endif %}
-            {% if row.status == "ACCEPTED" %}<span class="regwatch__meta">Kinnitas {{ row.decided_by.display_name|default:"—" }} {{ row.decided_at|date:"j.n.Y" }}</span>{% elif row.status == "DISMISSED" %}<span class="regwatch__meta">Kõrvale jättis {{ row.decided_by.display_name|default:"—" }} {{ row.decided_at|date:"j.n.Y" }}</span>{% endif %}
           </div>
-          {% if ai_may_decide and o.waiting %}
+          {% if ai_may_decide %}
           <form class="regwatch__actions" method="post" action="{% url 'matters:matter_ai_decide_key' pk=matter.pk helper='arvestamine' %}">
             {% csrf_token %}<input type="hidden" name="leid" value="{{ row.pk }}">
-            <button type="submit" name="otsus" value="kinnita" class="button button--primary button--tiny">Kinnita</button>
-            <button type="submit" name="otsus" value="jata" class="button button--quiet button--tiny">Jäta kõrvale</button>
-          </form>
-          {% elif ai_may_decide and o.victory and matter.is_open %}
-          <form class="regwatch__actions" method="post" action="{% url 'matters:matter_ai_decide_key' pk=matter.pk helper='arvestamine' %}">
-            {% csrf_token %}<input type="hidden" name="leid" value="{{ row.pk }}">
+            <button type="submit" name="otsus" value="vali" class="button button--tiny {% if o.chosen %}button--primary{% else %}button--secondary{% endif %}" aria-pressed="{% if o.chosen %}true{% else %}false{% endif %}">Vali allikas</button>
+            {% if o.chosen and item.victory %}
             <button type="submit" name="otsus" value="toovoit" class="button button--secondary button--tiny">Lisa töövõidu kandidaadiks</button>
+            {% elif not o.chosen %}
+            <button type="submit" name="otsus" value="jata" class="button button--quiet button--tiny">Jäta kõrvale</button>
+            {% endif %}
           </form>
           {% endif %}
         </li>
@@ -44,14 +69,56 @@ passage. The words are those of `riigikogu/_outcomes.html`. An outcome waits for
       {% endif %}
     </div>
     {% if ai_may_decide %}
-    <form class="regwatch__actions" method="post" action="{% url 'matters:matter_ai_decide_key' pk=matter.pk helper='ettepanek' %}">
-      {% csrf_token %}<input type="hidden" name="leid" value="{{ p.pk }}">
-      <button type="submit" name="otsus" value="jata" class="button button--quiet button--tiny">Jäta kõrvale</button>
-    </form>
+    <div class="regwatch__actions regwatch__actions--stack">
+      <details class="regwatch__add">
+        <summary class="button button--quiet button--tiny">Muuda</summary>
+        <form class="regwatch__addpanel" method="post" action="{% url 'matters:matter_ai_decide_key' pk=matter.pk helper='ettepanek' %}">
+          {% csrf_token %}<input type="hidden" name="leid" value="{{ p.pk }}"><input type="hidden" name="otsus" value="muuda">
+          <textarea class="field__input" name="tekst" rows="3" maxlength="300" aria-label="Muuda">{{ p.text }}</textarea>
+          <button type="submit" class="button button--primary button--tiny">Salvesta</button>
+        </form>
+      </details>
+      <form method="post" action="{% url 'matters:matter_ai_decide_key' pk=matter.pk helper='ettepanek' %}">
+        {% csrf_token %}<input type="hidden" name="leid" value="{{ p.pk }}">
+        <button type="submit" name="otsus" value="eemalda" class="button button--quiet button--tiny">Eemalda</button>
+      </form>
+    </div>
     {% endif %}
   </li>
   {% endwith %}{% endfor %}
 </ul>
+{% if ai_may_decide %}
+<details class="regwatch__add ledger__add">
+  <summary class="button button--quiet button--tiny">Lisa ettepanek</summary>
+  <form class="regwatch__addpanel" method="post" action="{% url 'matters:matter_ai_decide_key' pk=matter.pk helper='arvamus' %}">
+    {% csrf_token %}<input type="hidden" name="leid" value="{{ opinion.pk }}"><input type="hidden" name="otsus" value="lisa">
+    <textarea class="field__input" name="tekst" rows="2" maxlength="300" aria-label="Lisa ettepanek"></textarea>
+    <button type="submit" class="button button--primary button--tiny">Lisa ettepanek</button>
+  </form>
+</details>
+{% endif %}
 {% endwith %}{% empty %}
 <p class="statpanel__empty">Ettepanekuid ei ole.</p>
 {% endfor %}
+{% if ai_may_decide and section.groups %}
+<p class="ledger__merge"><button type="submit" form="uhenda-ettepanekud" class="button button--secondary button--tiny">Ühenda</button></p>
+{% endif %}
+{% if ai_may_decide and section.removed %}
+<details class="ledger__removed">
+  <summary>Eemaldatud ({{ section.removed|length }})</summary>
+  <ul class="regwatch__list">
+    {% for r in section.removed %}
+    <li class="regwatch__row regwatch__row--plain">
+      <div class="regwatch__body">
+        <span class="regwatch__title">{{ r.text }}</span>
+        {% if r.merged_into %}<span class="regwatch__meta">Ühendatud: {{ r.merged_into.text }}</span>{% endif %}
+      </div>
+      <form class="regwatch__actions" method="post" action="{% url 'matters:matter_ai_decide_key' pk=matter.pk helper='ettepanek' %}">
+        {% csrf_token %}<input type="hidden" name="leid" value="{{ r.pk }}">
+        <button type="submit" name="otsus" value="taasta" class="button button--quiet button--tiny">Taasta</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+</details>
+{% endif %}
