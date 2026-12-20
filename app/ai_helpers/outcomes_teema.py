@@ -3,9 +3,11 @@
 The section shows this Teema's proposals in the ledger, grouped under the sent opinion they
 came from (only opinions this reader may see). The model only points (owner, 20.12.2026):
 under each proposal are the places it found at every stage, each with the source's passage,
-its short reason and its guess («võib olla arvestatud», «ei paista arvestatud», «ei selgu»).
-The lawyer decides: marks the proposal «Jah», «Osaliselt», «Ei» or «Ei tea» with a note in
-their own words, chooses the place that shows it («Vali allikas»), rewords («Muuda»), merges
+its short reason and its guess, drawn as ✓ or ✕ on the proposal's line of stages (owner,
+20.12.2026, mockup 3). The lawyer answers «Kas arvestati?» «Jah», «Osaliselt» or «Ei» with a
+note in their own words; the model's guess is the dashed answer. Answering saves the place
+shown as the proof by itself; only when the model found several different places does the
+lawyer choose one («Vali allikas»). The lawyer rewords («Muuda»), merges
 («Ühenda»), removes («Eemalda») and restores («Taasta») proposals and adds one the model
 missed («Lisa ettepanek»); `app.ai_helpers.ledger` does each and keeps its history. A chosen
 place of a proposal marked «Jah» or «Osaliselt» may be taken on as a `Töövõidu kandidaat`.
@@ -17,10 +19,12 @@ the three deciders and the Haldus panel.
 
 from __future__ import annotations
 
+import difflib
 import uuid
 from typing import Any
 
 from django.conf import settings
+from django.db import transaction
 from django.db.models import Q, QuerySet
 from django.http import Http404
 
@@ -55,6 +59,22 @@ GUESS: dict[str, str] = {
     Outcome.REVERSED: "ei paista arvestatud",
     Outcome.INSUFFICIENT: "ei selgu",
 }
+#: The answer to «Kas arvestati?» the model's guess suggests (the dashed button).
+SUGGEST: dict[str, str] = {
+    Outcome.REFLECTED: Verdict.YES,
+    Outcome.PARTIAL: Verdict.PARTLY,
+    Outcome.NOT_REFLECTED: Verdict.NO,
+    Outcome.REVERSED: Verdict.NO,
+}
+#: The mark on a stage of the proposal's line: ✓, ✕ or – when the model could not tell.
+STEP: dict[str, str] = {
+    Outcome.REFLECTED: "yes",
+    Outcome.PARTIAL: "yes",
+    Outcome.NOT_REFLECTED: "no",
+    Outcome.REVERSED: "no",
+}
+#: Words in a row shared by koda's passage and the law's text before they are marked.
+SHARED_RUN = 3
 #: The evidence line of `riigikogu/views.py::propose_victory`, word for word.
 LEVEL: dict[str, str] = {
     EvidenceLevel.DIRECT: "otsene tõend (juhtivkomisjoni muudatusettepanekute loetelu)",
@@ -124,7 +144,108 @@ def _pointer(row: ProposalOutcome, chosen: Any) -> dict[str, Any]:
         "row": row,
         "stage": row.stage_label or ProposalStage(row.stage).label,
         "guess": GUESS.get(str(row.outcome), GUESS[Outcome.INSUFFICIENT]),
+        "step": STEP.get(str(row.outcome), "unclear"),
         "chosen": row.pk == chosen,
+    }
+
+
+def _plain(text: str) -> str:
+    return " ".join(str(text or "").split()).casefold()
+
+
+def _token(word: str) -> str:
+    return word.casefold().strip(".,;:!?()[]«»\"'„“”…–-")
+
+
+def shared(text: str, other: str) -> list[tuple[str, bool]]:
+    """``text`` in runs of words, each marked when it is a run of at least `SHARED_RUN`
+    words that ``other`` has too: what koda asked and what the law says, side by side."""
+    words = str(text or "").split()
+    if not words:
+        return []
+    matcher = difflib.SequenceMatcher(
+        None,
+        [_token(w) for w in words],
+        [_token(w) for w in str(other or "").split()],
+        autojunk=False,
+    )
+    hit = [False] * len(words)
+    for block in matcher.get_matching_blocks():
+        if block.size >= SHARED_RUN:
+            hit[block.a : block.a + block.size] = [True] * block.size
+    runs: list[tuple[str, bool]] = []
+    for word, marked in zip(words, hit, strict=True):
+        if runs and runs[-1][1] == marked:
+            runs[-1] = (f"{runs[-1][0]} {word}", marked)
+        else:
+            runs.append((word, marked))
+    return runs
+
+
+def _places(rows: list[ProposalOutcome]) -> list[ProposalOutcome]:
+    """The places a lawyer's answer may rest on: every one but «ei selgu», earliest first."""
+    return [row for row in rows if row.outcome != Outcome.INSUFFICIENT]
+
+
+def _distinct(rows: list[ProposalOutcome]) -> int:
+    """How many different passages ``rows`` quote (the same text at two stages is one)."""
+    return len({_plain(row.quote) or str(row.pk) for row in rows})
+
+
+def _suggest(rows: list[ProposalOutcome]) -> str:
+    """The answer the model's latest guess suggests, or "" when it could not tell."""
+    for row in reversed(rows):
+        if str(row.outcome) in SUGGEST:
+            return str(SUGGEST[str(row.outcome)])
+    return ""
+
+
+def _item(
+    proposal: KodaProposal,
+    family: list[KodaProposal],
+    rows: list[ProposalOutcome],
+    *,
+    merged: list[KodaProposal],
+    matter: Any,
+) -> dict[str, Any]:
+    passages = [m.quote for m in family if m.quote]
+    pointers = [_pointer(row, proposal.chosen_outcome_id) for row in rows]
+    seen: list[str] = []
+    for pointer in pointers:
+        quote = _plain(pointer["row"].quote)
+        # A later stage quoting the same passage is one line, unless it is the chosen place.
+        pointer["same"] = bool(quote) and quote in seen and not pointer["chosen"]
+        if quote:
+            seen.append(quote)
+        lead = passages[0] if passages else ""
+        pointer["law"] = (
+            shared(pointer["row"].quote, lead)
+            if pointer["step"] == "yes"
+            else [(pointer["row"].quote, False)]
+        )
+    first = next((p for p in pointers if p["step"] == "yes"), None)
+    return {
+        "proposal": proposal,
+        "passages": passages,
+        # koda's words, the ones the first ✓ place shares marked.
+        "asked": [
+            shared(passage, first["row"].quote) if first else [(passage, False)]
+            for passage in passages
+        ],
+        "merged": merged,
+        # The listing's guess that this one repeats an earlier ask still in the ledger.
+        "repeat": proposal.repeats
+        if proposal.repeats is not None and proposal.repeats.status == ProposalStatus.ACCEPTED
+        else None,
+        "pointers": pointers,
+        "suggest": _suggest(rows),
+        # The lawyer chooses a place when the model found different ones, or when an answer
+        # saved none (no place pointed the way the lawyer answered).
+        "several": _distinct(_places(rows)) > 1
+        or (bool(proposal.verdict) and proposal.chosen_outcome_id is None and bool(rows)),
+        "victory": proposal.verdict in VICTORY_VERDICTS
+        and proposal.chosen_outcome_id is not None
+        and matter.is_open,
     }
 
 
@@ -164,20 +285,7 @@ def section(user: Any, matter: Any) -> dict[str, Any]:
             key=lambda r: (order.get(str(r.stage), len(order)), r.created_at),
         )
         groups[proposal.submission_id]["proposals"].append(
-            {
-                "proposal": proposal,
-                "passages": [m.quote for m in family if m.quote],
-                "merged": merged.get(proposal.pk, []),
-                # The listing's guess that this one repeats an earlier ask still in the ledger.
-                "repeat": proposal.repeats
-                if proposal.repeats is not None
-                and proposal.repeats.status == ProposalStatus.ACCEPTED
-                else None,
-                "pointers": [_pointer(row, proposal.chosen_outcome_id) for row in rows],
-                "victory": proposal.verdict in VICTORY_VERDICTS
-                and proposal.chosen_outcome_id is not None
-                and matter.is_open,
-            }
+            _item(proposal, family, rows, merged=merged.get(proposal.pk, []), matter=matter)
         )
     ordered = sorted(
         groups.values(),
@@ -193,8 +301,15 @@ def section(user: Any, matter: Any) -> dict[str, Any]:
         .select_related("merged_into")
         .order_by("-decided_at")
     )
+    items = [item for group in ordered for item in group["proposals"]]
     return {
         "template": "matters/_ai_outcomes.html",
+        "tally": {
+            "total": len(items),
+            "yes": sum(1 for i in items if i["suggest"] in VICTORY_VERDICTS),
+            "no": sum(1 for i in items if i["suggest"] == Verdict.NO),
+            "reviewed": sum(1 for i in items if i["proposal"].verdict),
+        },
         "groups": ordered,
         "removed": removed,
         "verdicts": [(str(v), str(v.label)) for v in VERDICT_ORDER],
@@ -232,6 +347,32 @@ def decide_outcome(user: Any, matter: Any, key: str, decision: str, post: Any) -
     if decision == "toovoit":
         return _victory(row, proposal=proposal, matter=matter, actor=user)
     raise DomainError(UNKNOWN)
+
+
+def _agrees(row: ProposalOutcome, verdict: str) -> bool:
+    """Whether the model's guess at ``row`` points the way the lawyer answered: a ✓ place for
+    «Jah» and «Osaliselt», a ✕ place for «Ei»."""
+    step = STEP.get(str(row.outcome), "unclear")
+    return step == ("no" if verdict == Verdict.NO else "yes")
+
+
+def _proof(user: Any, matter: Any, proposal: KodaProposal) -> ProposalOutcome | None:
+    """The place an answer saves as its proof by itself: of the places whose guess points the
+    way the lawyer answered, the earliest, the one the tab shows in full (a later stage quoting
+    it is one line), when they all quote the same passage. None when a place is chosen
+    already, when no place agrees with the answer, or when they quote different passages:
+    then the lawyer chooses («Vali allikas»)."""
+    if proposal.chosen_outcome_id is not None:
+        return None
+    family = _owners(user, matter).filter(Q(pk=proposal.pk) | Q(merged_into=proposal))
+    order = {str(stage): place for place, stage in enumerate(STAGE_ORDER)}
+    rows = sorted(
+        (r for r in _places(list(_outcomes(family))) if _agrees(r, str(proposal.verdict))),
+        key=lambda r: (order.get(str(r.stage), len(order)), r.created_at),
+    )
+    if not rows or _distinct(rows) > 1:
+        return None
+    return rows[0]
 
 
 def _victory(row: ProposalOutcome, *, proposal: KodaProposal, matter: Any, actor: Any) -> str:
@@ -288,12 +429,16 @@ def decide_proposal(user: Any, matter: Any, key: str, decision: str, post: Any) 
             raise Http404(NOT_HERE)
         raise DomainError(ledger.NOT_IN_LEDGER)
     if decision == "margi":
-        ledger.mark(
-            proposal,
-            actor=user,
-            verdict=str(post.get("hinnang", "")),
-            note=str(post.get("markus", "")),
-        )
+        with transaction.atomic():
+            marked = ledger.mark(
+                proposal,
+                actor=user,
+                verdict=str(post.get("hinnang", "")),
+                note=str(post.get("markus", "")),
+            )
+            place = _proof(user, matter, marked)
+            if place is not None:
+                ledger.choose_source(place, actor=user, proposal=marked)
         return "Hinnang salvestatud."
     if decision == "muuda":
         ledger.edit(proposal, actor=user, text=str(post.get("tekst", "")))

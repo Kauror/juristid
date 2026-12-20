@@ -6,7 +6,7 @@ them for the department, never for one person: the block is not drawn while the 
 narrowed to a lawyer, it has no breakdown by vastutaja, and «Minu statistika» never reads it.
 
 What counts is a lawyer's mark (owner, 20.12.2026): a proposal counts once a lawyer has marked it
-«Jah», «Osaliselt», «Ei» or «Ei tea» on the Teema's «AI» tab; what the model found is only a pointer
+«Jah», «Osaliselt» or «Ei» on the Teema's «AI» tab; what the model found is only a pointer
 and counts for nothing on its own, official or not. A merged or removed proposal is out of the
 ledger and counts once, as the proposal it was merged into. Beside the marks the block always
 shows how many proposals there are and how many are not marked yet.
