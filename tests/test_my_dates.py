@@ -509,6 +509,21 @@ def test_the_effective_dates_page_renders_with_edit_links(client, specialist):
     )
 
 
+def test_the_day_list_comes_before_the_calendar_and_the_next_cards_are_gone(client, specialist):
+    """Owner, 2026-12-20: the day list on the left, the calendar on the right,
+    and no «Järgmised jõustumised» cards above them — the list shows the same rows."""
+    matter = factories.MatterFactory(owner=specialist, title="Jõustuv teema")
+    day = timezone.localdate() + dt.timedelta(days=7)
+    _commence(matter, day, description="osa A")
+    client.force_login(specialist)
+
+    body = client.get(EFFECTIVE, {"paev": day.isoformat()}).content.decode()
+    assert "Järgmised jõustumised" not in body
+    assert "mydates__nextcard" not in body
+    split = body.index("mydates__split--list-first")
+    assert split < body.index('class="mydates__panel"') < body.index('class="mycal"')
+
+
 def test_a_reader_sees_no_edit_link(client, reader):
     matter = factories.MatterFactory(owner=reader, title="Lugeja teema")
     record = _commence(matter, timezone.localdate() + dt.timedelta(days=7))

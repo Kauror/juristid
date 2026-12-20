@@ -8,7 +8,7 @@ Statistika tabs use for the same views (_composition, _trend, _matrix).
 {% if pv.views %}
   {% if pv.grouped and "korvuti" != pv.default %}
     <div class="statview__pane" data-statview-pane="korvuti" hidden>
-      <svg class="trend statview__svg" viewBox="0 0 {{ pv.grouped.width }} {{ pv.grouped.height }}" role="group" aria-labelledby="{{ hid }}">
+      <svg class="trend statview__svg" data-stretch="44 12" viewBox="0 0 {{ pv.grouped.width }} {{ pv.grouped.height }}" role="group" aria-labelledby="{{ hid }}">
         <line class="trend__axis" aria-hidden="true" x1="44" y1="{{ pv.grouped.baseline_css }}" x2="{{ pv.grouped.width }}" y2="{{ pv.grouped.baseline_css }}"></line>
         <text class="trend__tick" x="4" y="20" aria-hidden="true">{{ pv.grouped.maximum }}</text>
         <text class="trend__tick" x="4" y="{{ pv.grouped.baseline_css }}" aria-hidden="true">0</text>
@@ -25,7 +25,7 @@ Statistika tabs use for the same views (_composition, _trend, _matrix).
 
   {% if pv.lines %}
     <div class="statview__pane" data-statview-pane="joon" hidden>
-      <svg class="trend statview__svg" viewBox="0 0 {{ pv.lines.width }} {{ pv.lines.height }}" role="group" aria-labelledby="{{ hid }}">
+      <svg class="trend statview__svg" data-stretch="44 12" viewBox="0 0 {{ pv.lines.width }} {{ pv.lines.height }}" role="group" aria-labelledby="{{ hid }}">
         <line class="trend__axis" aria-hidden="true" x1="44" y1="{{ pv.lines.baseline_css }}" x2="{{ pv.lines.width }}" y2="{{ pv.lines.baseline_css }}"></line>
         <text class="trend__tick" x="4" y="20" aria-hidden="true">{{ pv.lines.maximum }}</text>
         <text class="trend__tick" x="4" y="{{ pv.lines.baseline_css }}" aria-hidden="true">0</text>

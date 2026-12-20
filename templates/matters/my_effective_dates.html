@@ -19,28 +19,12 @@ it confirms the act came into force.
     <a href="{{ page.next_30_url }}">Järgmise 30 päeva jooksul <b>{{ page.next_30_count }}</b> {{ page.next_30_label }}</a>
   </p>
 
-  <section class="mydates__next" aria-labelledby="mydates-next">
-    <h2 class="mydates__sectiontitle" id="mydates-next">Järgmised jõustumised</h2>
-    {% if page.upcoming %}
-      <ul class="mydates__nextlist">
-        {% for row in page.upcoming %}
-          <li class="mydates__nextcard">
-            <span class="mydates__nextdate">{{ row.display_date }}</span>
-            <span class="mydates__rel">{{ row.relative }}</span>
-            <a class="mydates__nextmatter" href="{{ row.matter_url }}">{{ row.matter.title }}</a>
-            <span class="mydates__what">{{ row.what }}</span>
-            {% if not row.is_dated %}<span class="mydates__badge mydates__badge--{{ row.certainty }}">{{ row.certainty_label }}</span>{% endif %}
-          </li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p class="empty">Sul ei ole tulevasi jõustumisi.</p>
-    {% endif %}
-  </section>
-
-  <div class="mydates__split">
-    {% include "matters/partials/my_month_calendar.html" with calendar_noun="jõustumised" %}
-
+  {% comment %}
+    The day list on the left, the calendar on the right (owner, 2026-12-20);
+    the «Järgmised jõustumised» cards above them are gone, the day list shows
+    the same rows.
+  {% endcomment %}
+  <div class="mydates__split mydates__split--list-first">
     <section class="mydates__panel" aria-labelledby="mydates-day" aria-live="polite">
       <h2 class="mydates__paneltitle" id="mydates-day">{% if page.selected_day %}{{ page.selected_label }}{% if page.selected_day == page.today %} · täna{% endif %}{% else %}Päev{% endif %}</h2>
       {% if page.selected_day %}
@@ -61,6 +45,8 @@ it confirms the act came into force.
         <p class="mydates__dayempty">Vali kalendrist päev, et näha selle päeva jõustumisi.</p>
       {% endif %}
     </section>
+
+    {% include "matters/partials/my_month_calendar.html" with calendar_noun="jõustumised" %}
   </div>
 
   <section class="mydates__tablesection" id="tabel" aria-labelledby="mydates-table">

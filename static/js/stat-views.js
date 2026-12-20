@@ -17,7 +17,14 @@
  * sits directly under the one above it instead of under the tallest block of
  * the row. DOM order — and so reading and Tab order — does not change. A
  * ResizeObserver refits a block whenever its height changes: a view switched,
- * a window resized, a font loaded. Without script the grid is a plain grid. */
+ * a window resized, a font loaded. Without script the grid is a plain grid.
+ *
+ * The drawings (KO 20.12.2026): each chart SVG is drawn on the server in a
+ * 720-unit frame (`data-stretch="<left> <right>"` names its fixed margins).
+ * Where its panel is wider, the viewBox is widened to the drawn width and
+ * every x between the margins is spread across it, so the plot fills the
+ * panel while text, dots and the height keep their size. Narrower than the
+ * frame, the drawing scales down as before. */
 (function () {
   "use strict";
 
@@ -144,7 +151,117 @@
     item.style.gridRowEnd = "span " + Math.max(1, Math.ceil((height + gap) / ROW));
   }
 
+  /* -- stretching the drawings to their panel --------------------------- */
+
+  var stretchState = typeof WeakMap === "function" ? new WeakMap() : null;
+
+  function numberAttr(node, name) {
+    var value = node.getAttribute(name);
+    return value === null ? null : parseFloat(value);
+  }
+
+  function stretchSetup(svg) {
+    var box = (svg.getAttribute("viewBox") || "").split(/[\s,]+/).map(parseFloat);
+    var margins = (svg.getAttribute("data-stretch") || "").split(/\s+/).map(parseFloat);
+    if (box.length !== 4 || isNaN(box[2]) || isNaN(margins[0]) || isNaN(margins[1])) return null;
+    var nodes = [];
+    svg.querySelectorAll("*").forEach(function (node) {
+      var entry = { node: node };
+      ["x", "x1", "x2", "cx", "width"].forEach(function (name) {
+        var value = numberAttr(node, name);
+        if (value !== null && !isNaN(value)) entry[name] = value;
+      });
+      if (node.tagName.toLowerCase() === "polyline") {
+        entry.points = (node.getAttribute("points") || "")
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean)
+          .map(function (pair) {
+            return pair.split(",").map(parseFloat);
+          });
+      }
+      nodes.push(entry);
+    });
+    return {
+      width: box[2],
+      height: box[3],
+      left: margins[0],
+      right: margins[1],
+      nodes: nodes,
+      drawn: box[2],
+    };
+  }
+
+  function stretch(svg) {
+    if (!stretchState) return;
+    var state = stretchState.get(svg);
+    if (state === undefined) {
+      state = stretchSetup(svg);
+      stretchState.set(svg, state);
+    }
+    if (!state) return;
+    var pixels = svg.getBoundingClientRect().width;
+    if (!pixels) return; // In a hidden pane: fitted when it is shown.
+    var target = Math.max(state.width, Math.round(pixels));
+    if (target === state.drawn) return;
+    state.drawn = target;
+    var left = state.left;
+    var right = state.width - state.right;
+    var factor = (target - state.left - state.right) / (right - left);
+    var shift = target - state.width;
+    function at(x) {
+      if (x <= left) return x;
+      if (x >= right) return x + shift;
+      return left + (x - left) * factor;
+    }
+    function fmt(value) {
+      return String(Math.round(value * 10) / 10);
+    }
+    state.nodes.forEach(function (entry) {
+      var node = entry.node;
+      if (entry.x !== undefined) {
+        node.setAttribute("x", fmt(at(entry.x)));
+        if (entry.width !== undefined) {
+          node.setAttribute("width", fmt(Math.max(at(entry.x + entry.width) - at(entry.x), 0)));
+        }
+      }
+      if (entry.cx !== undefined) node.setAttribute("cx", fmt(at(entry.cx)));
+      if (entry.x1 !== undefined) node.setAttribute("x1", fmt(at(entry.x1)));
+      if (entry.x2 !== undefined) node.setAttribute("x2", fmt(at(entry.x2)));
+      if (entry.points) {
+        node.setAttribute(
+          "points",
+          entry.points
+            .map(function (pair) {
+              return fmt(at(pair[0])) + "," + fmt(pair[1]);
+            })
+            .join(" ")
+        );
+      }
+    });
+    svg.setAttribute("viewBox", "0 0 " + target + " " + state.height);
+  }
+
+  var stretcher =
+    "ResizeObserver" in window
+      ? new window.ResizeObserver(function (entries) {
+          entries.forEach(function (entry) {
+            stretch(entry.target);
+          });
+        })
+      : null;
+
+  function initStretch(root) {
+    if (!stretcher || !stretchState) return;
+    root.querySelectorAll("svg[data-stretch]").forEach(function (svg) {
+      if (stretchState.has(svg)) return;
+      stretch(svg);
+      stretcher.observe(svg);
+    });
+  }
+
   function init(root) {
+    initStretch(root);
     root.querySelectorAll("[data-statview]").forEach(function (block) {
       if (block.hasAttribute("data-statview-ready")) return;
       block.setAttribute("data-statview-ready", "");
