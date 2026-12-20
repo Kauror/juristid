@@ -5,10 +5,11 @@ in 2026 and later; `ProposalOutcome` what became of each at a stage. This module
 them for the department, never for one person: the block is not drawn while the page is
 narrowed to a lawyer, it has no breakdown by vastutaja, and «Minu statistika» never reads it.
 
-What counts is exactly `outcomes.counted`: an official outcome at once unless a person set it
-aside, any other only once a lawyer confirmed it. A proposal's result is its counted outcome of
-the latest stage (`outcomes.final`). Beside the result the block always shows how many
-proposals there are and how many have no counted outcome yet.
+What counts is a lawyer's mark (owner, 20.12.2026): a proposal counts once a lawyer has marked it
+«Jah», «Osaliselt», «Ei» or «Ei tea» on the Teema's «AI» tab; what the model found is only a pointer
+and counts for nothing on its own, official or not. A merged or removed proposal is out of the
+ledger and counts once, as the proposal it was merged into. Beside the marks the block always
+shows how many proposals there are and how many are not marked yet.
 
 The block is drawn only while the helper is on for the whole department (its switch lists no
 Teemad and no vastutajad: a hand-checked test run over a few Teemad is never shown as the
@@ -29,29 +30,15 @@ from typing import Any
 from django.conf import settings
 from django.db.models import QuerySet
 
-from app.ai_helpers import outcomes, switches
-from app.ai_helpers.enums import EvidenceLevel, Helper, Outcome, ProposalStatus
-from app.ai_helpers.models import KodaProposal, ProposalOutcome
+from app.ai_helpers import switches
+from app.ai_helpers.enums import VERDICT_ORDER, EvidenceLevel, Helper, ProposalStatus, Verdict
+from app.ai_helpers.models import KodaProposal
 from app.reporting import opinion_stats as stats
 
 TITLE = Helper.OUTCOMES.label
-#: The list's filter (`naita`): every proposal, those with a counted outcome, those without.
+#: The list's filter (`naita`): every proposal, those a lawyer marked, those not marked yet.
 ALL, WITH, WITHOUT = "koik", "tulemusega", "tulemuseta"
 LABELS = {ALL: "Ettepanekud", WITH: "Tulemusega", WITHOUT: "Tulemuseta"}
-#: The outcomes in the order the block lists them, each with a chart colour slot.
-OUTCOME_ORDER = (
-    Outcome.REFLECTED,
-    Outcome.PARTIAL,
-    Outcome.NOT_REFLECTED,
-    Outcome.REVERSED,
-    Outcome.INSUFFICIENT,
-)
-LEVEL_ORDER = (
-    EvidenceLevel.DIRECT,
-    EvidenceLevel.SHARED,
-    EvidenceLevel.ALIGNMENT,
-    EvidenceLevel.INSUFFICIENT,
-)
 
 
 def department_wide() -> bool:
@@ -82,46 +69,42 @@ def _ledger(user: Any, period: stats.Period) -> QuerySet[KodaProposal]:
 
 @dataclass(frozen=True)
 class Row:
-    """One proposal of the list, with its result (None: no counted outcome yet)."""
+    """One proposal of the list with the lawyer's mark ("" while not marked)."""
 
     proposal: KodaProposal
-    final: ProposalOutcome | None
+
+    @property
+    def verdict(self) -> str:
+        return str(self.proposal.verdict or "")
 
     @property
     def outcome_label(self) -> str:
-        return Outcome(self.final.outcome).label if self.final else ""
+        return Verdict(self.verdict).label if self.verdict else ""
 
     @property
     def evidence_label(self) -> str:
-        return EvidenceLevel(self.final.evidence_level).label if self.final else ""
+        chosen = self.proposal.chosen_outcome
+        return EvidenceLevel(chosen.evidence_level).label if chosen is not None else ""
 
 
 def rows(user: Any, period: stats.Period) -> list[Row]:
-    """Every proposal of the period with its final counted outcome, newest opinion first."""
-    ledger = list(
+    """Every proposal of the period with its mark, newest opinion first."""
+    ledger = (
         _ledger(user, period)
-        .select_related("submission", "matter")
+        .select_related("submission", "matter", "chosen_outcome")
         .order_by("-submission__sent_at", "submission_id", "position")
     )
-    held: dict[Any, list[ProposalOutcome]] = {}
-    found = outcomes.counted(ProposalOutcome.objects.filter(proposal_id__in=[p.pk for p in ledger]))
-    for outcome in found:
-        held.setdefault(outcome.proposal_id, []).append(outcome)
-    return [Row(p, outcomes.final(held.get(p.pk, []))) for p in ledger]
+    return [Row(p) for p in ledger]
 
 
-def matches(row: Row, show: str, outcome: str, level: str) -> bool:
+def matches(row: Row, show: str, verdict: str) -> bool:
     """Whether ``row`` is behind the number the list's filter names."""
-    if outcome or level:
-        return (
-            row.final is not None
-            and (not outcome or row.final.outcome == outcome)
-            and (not level or row.final.evidence_level == level)
-        )
+    if verdict:
+        return row.verdict == verdict
     if show == WITH:
-        return row.final is not None
+        return bool(row.verdict)
     if show == WITHOUT:
-        return row.final is None
+        return not row.verdict
     return True
 
 
@@ -142,7 +125,6 @@ class Block:
     counted: int
     coverage: list[Line]
     outcomes: list[Line]
-    levels: list[Line]
 
     @property
     def title(self) -> str:
@@ -156,7 +138,7 @@ def _share(count: int, base: int) -> int | None:
 def block(user: Any, period: stats.Period, url: Callable[..., str]) -> Block | None:
     """The block for ``period``, or None when it is not drawn (see the module's docstring).
 
-    ``url(**params)`` is the list behind a number: ``naita``, ``tulemus`` or ``toend``.
+    ``url(**params)`` is the list behind a number: ``naita`` or ``tulemus`` (a mark).
     """
     if not department_wide():
         return None
@@ -164,8 +146,8 @@ def block(user: Any, period: stats.Period, url: Callable[..., str]) -> Block | N
     if not found:
         return None
     total = len(found)
-    with_outcome = [r for r in found if r.final is not None]
-    counted = len(with_outcome)
+    counts = {value: sum(1 for r in found if r.verdict == value) for value in VERDICT_ORDER}
+    counted = sum(counts.values())
     coverage = [
         Line(ALL, LABELS[ALL], total, None, url(naita=ALL)),
         Line(WITH, LABELS[WITH], counted, _share(counted, total), url(naita=WITH)),
@@ -177,34 +159,16 @@ def block(user: Any, period: stats.Period, url: Callable[..., str]) -> Block | N
             url(naita=WITHOUT),
         ),
     ]
-    outcome_counts = {
-        value: sum(1 for r in with_outcome if r.final and r.final.outcome == value)
-        for value in OUTCOME_ORDER
-    }
-    level_counts = {
-        value: sum(1 for r in with_outcome if r.final and r.final.evidence_level == value)
-        for value in LEVEL_ORDER
-    }
-    by_outcome = [
+    by_verdict = [
         Line(
             str(value),
             str(value.label),
-            outcome_counts[value],
-            _share(outcome_counts[value], counted),
+            counts[value],
+            _share(counts[value], counted),
             url(tulemus=str(value)),
             slot=str(place),
-            width=100 * outcome_counts[value] / counted if counted else 0.0,
+            width=100 * counts[value] / counted if counted else 0.0,
         )
-        for place, value in enumerate(OUTCOME_ORDER)
+        for place, value in enumerate(VERDICT_ORDER)
     ]
-    by_level = [
-        Line(
-            str(value),
-            str(value.label),
-            level_counts[value],
-            _share(level_counts[value], counted),
-            url(toend=str(value)),
-        )
-        for value in LEVEL_ORDER
-    ]
-    return Block(total, counted, coverage, by_outcome, by_level)
+    return Block(total, counted, coverage, by_verdict)

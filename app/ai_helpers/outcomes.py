@@ -79,8 +79,12 @@ OFFICIAL_TASK = (
     "part), NOT_REFLECTED (not accepted) or INSUFFICIENT (the answer does not say). Set "
     "`proposal` to the proposal's number only. Quote verbatim the document's own passage that "
     "records the decision on koda's proposal, and set `document` to that source's document "
-    "id. Leave out a proposal the documents do not answer. Do not claim that koda caused a "
-    "change."
+    "id. A table often answers a block of comments at once (one answer such as «Arvestatud» "
+    "or «Selgitatud» for several comments): give that answer's outcome only to a proposal whose "
+    "own ask the answer's words address; for a proposal of the block the answer does not "
+    "address, give INSUFFICIENT. In `explanation` give ONE short sentence in Estonian: what the "
+    "answer says about this proposal's ask, or that the block's answer does not address it. "
+    "Leave out a proposal the documents do not answer. Do not claim that koda caused a change."
 )
 TEXT_TASK = (
     "The first source lists the proposals of the Estonian Chamber of Commerce and Industry "
@@ -88,8 +92,11 @@ TEXT_TASK = (
     "made about. For each numbered proposal the later text settles, compare: REFLECTED, "
     "PARTIAL, NOT_REFLECTED, REVERSED or INSUFFICIENT. Set `proposal` to the proposal's number "
     "only. Quote verbatim the passage of the later text that shows it, and set `document` to "
-    "that source's document id. Leave out a proposal the text says nothing about. Do not "
-    "claim that koda caused a change."
+    "that source's document id. When the provision a proposal concerns is no longer in the "
+    "later text, quote the passage that now stands in its place and begin `explanation` with "
+    "«Sätet hilisemas tekstis ei ole.» In `explanation` give ONE short sentence in Estonian: "
+    "what the passage changed compared with what koda proposed. Leave out a proposal the text "
+    "says nothing about. Do not claim that koda caused a change."
 )
 
 
