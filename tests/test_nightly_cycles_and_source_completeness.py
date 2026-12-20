@@ -125,14 +125,17 @@ def test_a_night_with_only_a_manual_run_is_still_a_missing_scheduled_cycle():
 
 
 def test_the_page_labels_missing_cycles_recoveries_and_the_approximate_ai_column(client):
-    _full_night(D(2026, 11, 18))
-    _record(D(2026, 11, 20), "lovable", nightly_outcome.FAILED)
-    _record(D(2026, 11, 20), "lovable", nightly_outcome.SUCCEEDED, manual=True, hour=9)
+    # The page shows the last 30 nights before the real now, so the nights are
+    # relative to today: fixed November dates left the window on 20.12.2026.
+    recent = timezone.localdate() - dt.timedelta(days=5)
+    _full_night(recent - dt.timedelta(days=2))
+    _record(recent, "lovable", nightly_outcome.FAILED)
+    _record(recent, "lovable", nightly_outcome.SUCCEEDED, manual=True, hour=9)
     tech, secret = technical_admin()
     full_admin()
     verified(client, tech, secret)
     page = client.get(reverse("haldus:nightly_history")).content.decode()
-    assert "Tsükkel puudub täielikult" in page  # 19.11 left nothing
+    assert "Tsükkel puudub täielikult" in page  # the night between left nothing
     assert "Käsitsi taastatud" in page and "ligikaudu" in page
 
 
