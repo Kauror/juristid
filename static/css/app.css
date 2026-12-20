@@ -19211,7 +19211,7 @@ a.statpanel__note {
 .ledger__answer--on,
 .ledger__answer--on:hover {
   background: var(--accent-primary);
-  color: var(--primitive-brand-ink);
+  color: var(--text-inverse);
 }
 
 /* The model's guess: one click confirms it. */
