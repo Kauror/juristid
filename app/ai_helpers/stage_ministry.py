@@ -61,8 +61,11 @@ logger = logging.getLogger(__name__)
 
 #: Files of one bill read in search of the table.
 MAX_FILES = 3
-#: Requests one bill may make of the Riigikogu API: its detail and `MAX_FILES` files.
-REQUESTS_PER_BILL = 1 + MAX_FILES
+#: Requests one bill may make of the Riigikogu API: its detail and `MAX_FILES` files, each with
+#: a spare for a retry.
+#: A retry after a «too many requests» answer comes out of the same budget
+#: (`client._attempt`); the Riigikogu step stopped at six where eight were needed (19.12.2026).
+REQUESTS_PER_BILL = 2 * (1 + MAX_FILES)
 #: The bill's reading whose files are the ministry's (the Government's) own.
 READING = "INITIATION"
 #: The stage this step reads, and under which its bills' checks are kept (`StageCheck`).
