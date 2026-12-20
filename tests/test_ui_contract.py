@@ -461,3 +461,20 @@ def test_paragraphs_are_not_used_as_flex_or_grid_containers_by_accident() -> Non
     assert re.search(r"p\[class\]\s*\{[^}]*max-width:\s*none", base), (
         "base.css must exempt classed paragraphs from the prose measure"
     )
+
+
+def test_a_form_of_only_buttons_sizes_them_to_their_text() -> None:
+    """`.classify__form` is a four-column grid (areas | sender | two buttons): a form that
+    holds only buttons must add `--inline`, or its first button fills the wide column
+    (KO 20.12.2026: «Kinnita» across the AI tab)."""
+    templates = TEMPLATE_DIR
+    field = r'<(select|textarea)|<input(?![^>]*type="hidden")'
+
+    wide = []
+    for path in templates.rglob("*.html"):
+        text = path.read_text(encoding="utf-8")
+        for match in re.finditer(r'<form class="classify__form"[^>]*>(.*?)</form>', text, re.S):
+            fields = re.findall(field, match.group(1))
+            if not fields:
+                wide.append(path.relative_to(templates).as_posix())
+    assert not wide, f"buttons-only classify forms without --inline: {wide}"

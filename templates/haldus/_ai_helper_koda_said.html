@@ -12,7 +12,7 @@
       <span class="classify__meta">Saadetud {{ row.submission.sent_at|date:"j.n.Y"|default:"—" }}</span>
       <span class="classify__meta">Tsitaat arvamusest: «{{ row.quote|truncatechars:400 }}»</span>
     </div>
-    <form class="classify__form" method="post" action="{% url 'haldus:ai_helpers_koda_said_decide' pk=row.pk %}">
+    <form class="classify__form classify__form--inline" method="post" action="{% url 'haldus:ai_helpers_koda_said_decide' pk=row.pk %}">
       {% csrf_token %}
       <textarea class="field__input field__input--prose" name="rida" rows="3" maxlength="{{ panel.line_max }}" aria-label="Mida koda ütles">{{ row.line }}</textarea>
       <button type="submit" name="otsus" value="kinnita" class="button button--primary button--tiny">Kinnita</button>
