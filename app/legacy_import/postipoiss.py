@@ -40,6 +40,7 @@ from django.utils import timezone
 from app.core.errors import DomainError
 from app.legacy_import.opinion_binary import OpinionArchiveBinary, OpinionArchiveMatterLink
 from app.legacy_import.opinion_enums import ArchiveLinkBasis
+from app.legacy_import.postipoiss_corrections import Corrections, load_corrections
 from app.legacy_import.postipoiss_models import (
     PairingBasis,
     PairingState,
@@ -143,6 +144,10 @@ class LoadReport:
     #: (kinnituskiri, liikmelisuse tõend, ATA), which are not legal work (9.12).
     skipped_removed: int = 0
     skipped_service: list[str] = field(default_factory=list)
+    #: Letters whose text names another Kirja ID's number or year in its own
+    #: heading — a row carrying another letter's file (20.12.2026). Loaded
+    #: anyway: most are typos in the letter, and a person decides.
+    number_mismatches: list[str] = field(default_factory=list)
 
     def as_text(self) -> str:
         tiers = ", ".join(f"{k}={v}" for k, v in sorted(self.by_tier.items()))
@@ -160,6 +165,7 @@ class LoadReport:
             f"teenuskirjad {len(self.skipped_service)}",
         ]
         lines += [f"teenuskiri, ei laeta: {item}" for item in self.skipped_service]
+        lines += [f"KONTROLLI: {item}" for item in self.number_mismatches]
         lines += [f"PROBLEEM: {problem}" for problem in self.problems]
         return "\n".join(lines)
 
@@ -217,7 +223,35 @@ def _store_files(
         report.files_created += 1
 
 
-def load(package: Package, *, write: bool) -> LoadReport:
+#: A letter's own heading: «Meie 10.01.2025 nr 4/2».
+_OWN_NUMBER = re.compile(r"Meie\s*\d{1,2}\.\d{1,2}\.(\d{4})\s*nr\s*4\s*/\s*(\d{1,4})(?!\d)")
+_KIRJA_NUMBER = re.compile(r"^V(\d{4})-(?:row)?0*(\d+)$")
+
+
+def number_mismatch(kirja_id: str, body: str) -> str:
+    """Why this letter's text looks like another letter's, or ``""``.
+
+    The file's heading says which letter it is. Another number, or a year that
+    is not the Kirja ID's year and not the one before it (a January letter dated
+    by habit), is worth a person's look. In the whole register (20.12.2026) that
+    is about two dozen letters: four carried another letter's file, the rest a typo.
+    """
+    own = _KIRJA_NUMBER.match(kirja_id.strip())
+    if own is None:
+        # «Vaaaa-nnnn (in yyyy list, row n)»: a number found in another year's
+        # list. REG-PUUDUB-… rows have no number at all and are not flagged.
+        return f"{kirja_id}: number teise aasta nimekirjas" if "(" in kirja_id else ""
+    found = _OWN_NUMBER.search(body or "")
+    if found is None:
+        return ""
+    year, number = int(found.group(1)), int(found.group(2))
+    own_year, own_number = int(own.group(1)), int(own.group(2))
+    if number != own_number or year not in (own_year, own_year - 1):
+        return f"{kirja_id}: tekstis on «{found.group(1)} nr 4/{number}»"
+    return ""
+
+
+def load(package: Package, *, write: bool, corrections: Corrections | None = None) -> LoadReport:
     """Store the package's letters, files and proposals. Idempotent; decides nothing.
 
     With ``write=False`` every check runs and nothing is stored, so the report a
@@ -230,10 +264,10 @@ def load(package: Package, *, write: bool) -> LoadReport:
     from app.legacy_import.opinion_search import suspend_archive_indexing
 
     with suspend_archive_indexing():
-        return _load(package, write=write)
+        return _load(package, write=write, corrections=corrections)
 
 
-def _load(package: Package, *, write: bool) -> LoadReport:
+def _load(package: Package, *, write: bool, corrections: Corrections | None) -> LoadReport:
     from app.documents.services import evidence_storage
 
     report = LoadReport(package_sha256=package.sha256)
@@ -247,6 +281,8 @@ def _load(package: Package, *, write: bool) -> LoadReport:
     )
     storage = evidence_storage()
     removed = REMOVED_KIRJA_IDS
+    corrections = corrections if corrections is not None else load_corrections()
+    renamed_from = corrections.renamed_from
     seen_ids: set[str] = set()
     #: Every archive file this load stored or reused: their search rows are
     #: refreshed at the end (QA26-OPS-03 — 831 files once stayed unfindable).
@@ -261,9 +297,12 @@ def _load(package: Package, *, write: bool) -> LoadReport:
             report.problems.append(f"{kirja_id}: paketis kaks korda")
             continue
         seen_ids.add(kirja_id)
-        if kirja_id in removed:
+        if kirja_id in removed or kirja_id in renamed_from:
             report.skipped_removed += 1
             continue
+        mismatch = number_mismatch(kirja_id, str(row.get("body") or ""))
+        if mismatch:
+            report.number_mismatches.append(mismatch)
         if kirja_id not in existing and is_service_letter(title):
             report.skipped_service.append(f"{kirja_id} {title[:60]}")
             continue
@@ -283,6 +322,9 @@ def _load(package: Package, *, write: bool) -> LoadReport:
         files = []
         for spec in row.get("files") or []:
             sha = str(spec.get("sha256") or "").lower()
+            if corrections.is_wrong_file(kirja_id, sha):
+                # Another letter's file, taken off this one (postipoiss_corrections).
+                continue
             source = package.root / "files" / sha
             if len(sha) != 64 or not source.is_file():
                 report.problems.append(f"{kirja_id}: fail {sha[:12]}… puudub paketist")
@@ -500,6 +542,136 @@ def _remove_letters(kirja_ids: Iterable[str], *, write: bool) -> RemoveReport:
         ):
             _discard_stored_object(storage, key)
             report.bytes_removed += 1
+    return report
+
+
+# ---------------------------------------------------------------------------
+# Rows whose facts are wrong (KO, 20.12.2026)
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class CorrectionReport:
+    renamed: list[str] = field(default_factory=list)
+    files_taken_off: list[str] = field(default_factory=list)
+    already_done: list[str] = field(default_factory=list)
+    refused: list[str] = field(default_factory=list)
+    search_rows_written: int = 0
+
+    def as_text(self) -> str:
+        lines = [
+            f"ümber nimetatud: {len(self.renamed)}",
+            f"vale fail kirjalt eemaldatud: {len(self.files_taken_off)}",
+            f"juba tehtud: {len(self.already_done)}",
+            f"arhiiviotsingu read: {self.search_rows_written}",
+        ]
+        lines += [f"  {item}" for item in self.renamed + self.files_taken_off]
+        lines += [f"  juba tehtud: {item}" for item in self.already_done]
+        lines += [f"KEELDUTUD: {item}" for item in self.refused]
+        return "\n".join(lines)
+
+
+def apply_corrections(*, write: bool, corrections: Corrections | None = None) -> CorrectionReport:
+    """Put right the rows `postipoiss_corrections` lists. All or nothing; rerunnable.
+
+    A renamed letter keeps its row, file and pairing; its Kirja ID, title,
+    recipient and date become the ones its file prints, the registration date
+    (the day the row was overwritten) is cleared, and the Teema the wrong title
+    had suggested is no longer suggested. A wrong file is taken off the letter
+    only while the same bytes are still filed under the letter they belong to,
+    and never off a letter already applied to a Teema. Bytes are never deleted.
+    """
+    corrections = corrections if corrections is not None else load_corrections()
+    report = CorrectionReport()
+    touched: set[Any] = set()
+    with transaction.atomic():
+        sid = transaction.savepoint()
+        for item in corrections.renamed:
+            letter = (
+                PostipoissLetter.objects.select_for_update()
+                .filter(kirja_id=item.old_kirja_id)
+                .first()
+            )
+            if letter is None:
+                # Done by an earlier run, or never loaded here: nothing to put right.
+                done = PostipoissLetter.objects.filter(kirja_id=item.kirja_id).exists()
+                report.already_done.append(
+                    item.kirja_id if done else f"{item.old_kirja_id} (kirja ei ole)"
+                )
+                continue
+            if PostipoissLetter.objects.filter(kirja_id=item.kirja_id).exists():
+                report.refused.append(f"{item.old_kirja_id}: {item.kirja_id} on juba olemas")
+                continue
+            pairing = PostipoissPairing.objects.filter(letter=letter).first()
+            if pairing is not None and pairing.state == PairingState.APPLIED:
+                report.refused.append(f"{item.old_kirja_id}: seotud teemaga")
+                continue
+            letter.kirja_id = item.kirja_id
+            letter.title = item.title
+            letter.recipient = item.recipient
+            letter.letter_date = item.letter_date
+            letter.registered_on = None
+            letter.save(
+                update_fields=[
+                    "kirja_id",
+                    "title",
+                    "recipient",
+                    "letter_date",
+                    "registered_on",
+                    "updated_at",
+                ]
+            )
+            if pairing is not None:
+                pairing.suggested_reference = ""
+                pairing.suggested_matter = None
+                pairing.note = "\n".join(
+                    part
+                    for part in (
+                        pairing.note,
+                        f"Postipoisi rida parandatud (oli {item.old_kirja_id}). {item.evidence}",
+                    )
+                    if part
+                )
+                pairing.save(
+                    update_fields=["suggested_reference", "suggested_matter", "note", "updated_at"]
+                )
+            touched.update(letter.files.values_list("binary_id", flat=True))
+            report.renamed.append(f"{item.old_kirja_id} -> {item.kirja_id}")
+        for wrong_file in corrections.wrong_files:
+            kirja_id, sha256, owner_id = (
+                wrong_file.kirja_id,
+                wrong_file.sha256,
+                wrong_file.belongs_to,
+            )
+            letter = PostipoissLetter.objects.select_for_update().filter(kirja_id=kirja_id).first()
+            if letter is None:
+                report.already_done.append(f"{kirja_id} (kirja ei ole)")
+                continue
+            wrong = letter.files.filter(binary__sha256=sha256).first()
+            if wrong is None:
+                report.already_done.append(kirja_id)
+                continue
+            if not PostipoissLetterFile.objects.filter(
+                letter__kirja_id=owner_id, binary_id=wrong.binary_id
+            ).exists():
+                report.refused.append(f"{kirja_id}: fail ei ole kirja {owner_id} juures")
+                continue
+            pairing = PostipoissPairing.objects.filter(letter=letter).first()
+            if pairing is not None and pairing.state == PairingState.APPLIED:
+                report.refused.append(f"{kirja_id}: seotud teemaga")
+                continue
+            touched.add(wrong.binary_id)
+            wrong.delete()
+            letter.body = ""
+            letter.save(update_fields=["body", "updated_at"])
+            report.files_taken_off.append(f"{kirja_id}: fail jääb kirjale {owner_id}")
+        if report.refused or not write:
+            transaction.savepoint_rollback(sid)
+            return report
+    if touched:
+        from app.legacy_import.opinion_search import refresh_archive_binaries
+
+        report.search_rows_written = refresh_archive_binaries(touched)
     return report
 
 

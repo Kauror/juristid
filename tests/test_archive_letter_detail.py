@@ -193,3 +193,68 @@ def test_main_column_order_is_text_then_linked_then_suggested(client, reader):
     seotud = page.index('id="seotud-teemad"')
     soovitatud = page.index('id="soovitatud-teemad"')
     assert sisu < seotud < soovitatud < page.index('class="archletter__rail"')
+
+
+def _reading(fragments, *, locator="SECTION") -> str:
+    """A Teema document's reading of some bytes; returns their SHA-256."""
+    from app.documents.derivatives import DocumentDerivative, DocumentTextFragment
+    from app.documents.enums import DerivativeStatus
+
+    version = factories.send_opinion_through_services(
+        factories.MatterFactory(), factories.UserFactory()
+    ).final_version
+    derivative = DocumentDerivative.objects.create(
+        version=version,
+        kind="EXTRACTED_TEXT",
+        generator="test",
+        generator_version="1",
+        status=DerivativeStatus.ACTIVE,
+    )
+    for ordinal, text in enumerate(fragments, start=1):
+        DocumentTextFragment.objects.create(
+            derivative=derivative, ordinal=ordinal, text=text, locator_kind=locator
+        )
+    return str(version.sha256)
+
+
+def test_the_text_keeps_the_paragraphs_of_a_reading_of_the_same_bytes(client, reader):
+    sha = _reading(
+        [
+            "Rahandusministeerium\nMeie 30.07.2021 nr 4/162",
+            "Lugupeetud minister\n" + "Koda leiab, et eelnõu vajab täiendamist. " * 30,
+        ]
+    )
+    binary = _postipoiss_letter(sha=sha, body="RahandusministeeriumMeie 30.07.2021 nr 4/162")
+
+    page = _detail(client, reader, binary)
+
+    assert "<p>Rahandusministeerium</p>" in page
+    assert "<p>Meie 30.07.2021 nr 4/162</p>" in page
+    assert "<p>Lugupeetud minister</p>" in page
+    assert "RahandusministeeriumMeie" not in page
+
+
+def test_a_pdf_reading_is_rejoined_into_paragraphs(client, reader):
+    from app.legacy_import.letter_paragraphs import _pages_as_paragraphs
+
+    page = (
+        "Eesti Kaubandus-Tööstuskoda tänab võimaluse eest avaldada arvamust ning\n"
+        "esitab järgnevalt oma märkused ja ettepanekud seoses eelnõuga, mis on\n"
+        "esitatud kooskõlastamiseks.\n"
+        "Lugupeetud minister\n"
+        "Kohustuste tagasiulatuv mõju on meie hinnangul vastuolus õiguskindlusega."
+    )
+
+    assert _pages_as_paragraphs([page]) == [
+        "Eesti Kaubandus-Tööstuskoda tänab võimaluse eest avaldada arvamust ning "
+        "esitab järgnevalt oma märkused ja ettepanekud seoses eelnõuga, mis on "
+        "esitatud kooskõlastamiseks.",
+        "Lugupeetud minister",
+        "Kohustuste tagasiulatuv mõju on meie hinnangul vastuolus õiguskindlusega.",
+    ]
+
+
+def test_without_a_reading_the_postipoiss_text_is_one_paragraph(client, reader):
+    page = _detail(client, reader, _postipoiss_letter(sha="e" * 64))
+
+    assert page.count('<div class="archiveletter__text"><p>') == 1

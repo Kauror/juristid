@@ -1239,6 +1239,11 @@ APPLICATION_BUILT_AT = _build_stamp()
 # environment that has passed the Secure Pilot Gate (master specification 16.3).
 REAL_DATA_ALLOWED = env_bool("REAL_DATA_ALLOWED", default=False)
 
+# Postipoiss rows put right from the letters' own headings (owner decision
+# 20.12.2026). Data about real letters, so a host file and never the repository
+# (app/legacy_import/postipoiss_corrections.py). Empty: no corrections.
+POSTIPOISS_CORRECTIONS_FILE = env("POSTIPOISS_CORRECTIONS_FILE", "")
+
 # Where real data may be written, an import's stores must be mounted, persistent
 # stores — never a directory baked into the image or a memory filesystem
 # (app/legacy_import/import_storage.py, STORE-GUARD 10.11.2026). Derived, not an
