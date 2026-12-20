@@ -507,6 +507,9 @@
       .then(function (canvas) {
         var rect = spot.range ? spot.range.getBoundingClientRect() : spot.element.getBoundingClientRect();
         var context = canvas.getContext("2d");
+        // html2canvas leaves its own `scale` on the context; drawing in canvas pixels needs it gone
+        // (otherwise the veil covers only the top-left part and the outline lands in the wrong place).
+        context.setTransform(1, 0, 0, 1, 0, 0);
         var factor = canvas.width / width;
         var box = {
           x: (rect.left - 4) * factor,
