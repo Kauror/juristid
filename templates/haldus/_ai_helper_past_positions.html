@@ -1,0 +1,19 @@
+{% comment %}
+«Varasemad seisukohad» (docs/adr/0265): the Teemad asked about last, how many earlier opinions
+were kept for each, and why answers failed their check. The opinions themselves are read on
+each Teema's «AI» tab.
+{% endcomment %}
+<p class="regwatch__meta">Tehtud {{ panel.counts.done }} · leitud {{ panel.counts.found }} · ebaõnnestus {{ panel.counts.failed }}</p>
+{% if panel.rows %}
+<div class="accttable"><table class="data-table" aria-label="Varasemad seisukohad">
+  <thead><tr><th scope="col">Teema</th><th scope="col">Leitud</th><th scope="col">Kontrolli ei läbinud</th><th scope="col">Küsitud</th></tr></thead>
+  <tbody>{% for row in panel.rows %}<tr>
+    <td><a href="{% url 'matters:matter_ai' pk=row.matter.pk %}">{{ row.matter.display_reference }} {{ row.matter.title|truncatechars:80 }}</a></td>
+    <td>{% if row.status == "FAILED" %}{{ row.get_status_display }}{% else %}{{ row.items|length }}{% endif %}</td>
+    <td>{% for r in row.rejected %}{{ r.why }}{% if not forloop.last %}; {% endif %}{% empty %}—{% endfor %}</td>
+    <td>{{ row.asked_at|date:"j.n.Y H:i"|default:"—" }}</td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+{% else %}
+<p class="statpanel__empty">Ühtegi teemat pole veel vaadatud.</p>
+{% endif %}

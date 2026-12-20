@@ -36,8 +36,12 @@ ON_TEEMA = (
     Helper.BILL_CHANGES,
     Helper.OUTCOMES,
     Helper.POSITIONS,
+    Helper.PAST_POSITIONS,
     Helper.SURVEY_MATCH,
 )
+
+#: The helpers that bring their own section (`SECTIONS`, `BADGES`), in the tab's order.
+OWN_SECTIONS = (Helper.OUTCOMES, Helper.POSITIONS, Helper.PAST_POSITIONS)
 
 #: ``helper → section(user, matter) -> dict``: the helper's part of the tab. The dict names
 #: its partial under ``template``; the partial reads it as ``section``.
@@ -147,7 +151,7 @@ def tab_badge(user: Any, matter: Any, on: list[str] | None = None) -> int | None
         from app.ai_helpers import register_drafts
 
         anything = bool(_bills(matter)) or bool(register_drafts.for_matter(matter))
-    if any(h in helpers for h in (Helper.OUTCOMES, Helper.POSITIONS)):
+    if any(h in helpers for h in OWN_SECTIONS):
         load()
         for helper, count in BADGES.items():
             if helper in helpers:
@@ -166,7 +170,7 @@ def panels(user: Any, matter: Any) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     on = switched_on()
     rows: Any
-    if any(h in on for h in (Helper.OUTCOMES, Helper.POSITIONS)):
+    if any(h in on for h in OWN_SECTIONS):
         load()
     if Helper.VALDKOND in on:
         areas = {a.key: a.name_et for a in selectable_policy_areas()}
@@ -202,7 +206,7 @@ def panels(user: Any, matter: Any) -> list[dict[str, Any]]:
                 "drafts": register_drafts.for_matter(matter),
             }
         )
-    for helper in (Helper.OUTCOMES, Helper.POSITIONS):
+    for helper in OWN_SECTIONS:
         build = SECTIONS.get(helper)
         if helper in on and build is not None:
             out.append({"key": helper, "label": Helper(helper).label, **build(user, matter)})

@@ -101,6 +101,20 @@ ABOUT: dict[str, dict[str, str]] = {
             "Piiratud teemasid ja arvamusi ei saadeta."
         ),
     },
+    Helper.PAST_POSITIONS: {
+        "does": (
+            "Uuele avatud teemale otsitakse järgmisel ööl «Võimalikud seosed» abil varasemaid "
+            "teemasid samal õigusaktil või teemal ning mudel valib nende saadetud koja "
+            "arvamustest kuni viis, ütleb iga kohta, miks see sobib, ja märgib, kus seisukoht "
+            "erineb. Iga valik toetub arvamusest sõna-sõnalt leitud lõigule, muidu jäetakse see "
+            "välja. Teemale ega arvamustele ei kirjutata midagi."
+        ),
+        "sends": (
+            "Teema pealkiri, lühikokkuvõte ja koja seisukoht ning varasemate arvamuste "
+            "kokkuvõtted ja teksti algus, kõik ilma e-posti aadresside ja telefoninumbriteta. "
+            "Piiratud teemasid ja arvamusi ei saadeta."
+        ),
+    },
     Helper.SURVEY_MATCH: {
         "does": (
             "LimeSurveyst loetakse küsimustike numbrid, pealkirjad ja kuupäevad. Küsimustikule, "

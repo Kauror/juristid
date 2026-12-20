@@ -34,6 +34,7 @@ SERVICES = (
     "ai_helper_positions",
     "ai_helper_proposals",
     "ai_helper_outcomes",
+    "ai_helper_past_positions",
     # Not a helper, but a nightly AI step KO asked for beside them (17.12.2026):
     # the Government agenda's «same Teema?» check counts against the same limit.
     "government_agenda_auto",
