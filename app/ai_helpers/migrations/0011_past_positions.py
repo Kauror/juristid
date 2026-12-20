@@ -15,7 +15,18 @@ def create_switch(apps, schema_editor):
 
 
 def remove_switch(apps, schema_editor):
-    apps.get_model("ai_helpers", "HelperSwitch").objects.filter(helper="PAST_POSITIONS").delete()
+    # Plain SQL, not the ORM's cascade: stepped back inside a longer backwards plan (another
+    # app's migrations depending on this chain), the rendered state's related models are
+    # not this state's HelperSwitch and the cascade collector refuses the instance.
+    switch = "SELECT id FROM ai_helpers_helperswitch WHERE helper = 'PAST_POSITIONS'"
+    for table, column in (
+        ("ai_helpers_helperswitchchange", "switch_id"),
+        ("ai_helpers_helperswitch_matters", "helperswitch_id"),
+        ("ai_helpers_helperswitch_owners", "helperswitch_id"),
+        ("ai_helpers_helperswitch_bills", "helperswitch_id"),
+    ):
+        schema_editor.execute(f"DELETE FROM {table} WHERE {column} IN ({switch})")
+    schema_editor.execute("DELETE FROM ai_helpers_helperswitch WHERE helper = 'PAST_POSITIONS'")
     schema_editor.execute("SET CONSTRAINTS ALL IMMEDIATE")
 
 

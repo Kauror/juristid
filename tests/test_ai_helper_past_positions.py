@@ -448,3 +448,40 @@ def test_the_administrator_sees_what_was_asked(client, specialist, _gate):
     _run(_answer(_item(earlier)))
     html = client.get(reverse("haldus:ai_helpers")).content.decode()
     assert "Varasemad seisukohad" in html and current.title in html
+
+
+# -- the migration --------------------------------------------------------------------
+
+
+@pytest.mark.historical_migration
+@pytest.mark.django_db
+def test_the_past_positions_migration_reverses_and_reapplies_over_a_search_and_switched_on_helpers(
+    specialist,
+):
+    """`ai_helpers/0011` over rows: reversed, it takes only its own switch (with its log and
+    its Teemad) and its table; applied again, that switch comes back off and the others
+    are untouched."""
+    from app.ai_helpers.models import HelperSwitch
+    from tests.test_ai_helpers_switches import _migrate_switches_to
+
+    current, earlier = _pair(specialist)
+    other = switches.update(
+        Helper.VALDKOND, enabled=True, matters=[], owners=[], batch_size=9, actor=None
+    )
+    switches.update(
+        Helper.PAST_POSITIONS, enabled=True, matters=[current], owners=[], batch_size=4, actor=None
+    )
+    past_positions.ask_one(current, runner.Result(Helper.PAST_POSITIONS), _answer(_item(earlier)))
+    assert PastPositions.objects.count() == 1
+    try:
+        _migrate_switches_to(("ai_helpers", "0010_lawyer_marks"))
+        assert not HelperSwitch.objects.filter(helper=Helper.PAST_POSITIONS).exists()
+        _migrate_switches_to(("ai_helpers", "0011_past_positions"))
+    finally:
+        _migrate_switches_to(("ai_helpers", "0011_past_positions"))
+
+    switch = HelperSwitch.objects.get(helper=Helper.PAST_POSITIONS)
+    assert switch.enabled is False and not switch.matters.exists()
+    assert PastPositions.objects.count() == 0
+    other.refresh_from_db()
+    assert other.enabled is True and other.batch_size == 9
