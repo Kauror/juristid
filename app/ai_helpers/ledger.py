@@ -118,11 +118,20 @@ def remove(proposal: KodaProposal, *, actor: Any) -> KodaProposal:
 
 @transaction.atomic
 def restore(proposal: KodaProposal, *, actor: Any) -> KodaProposal:
-    """«Taasta»: a proposal a person removed or merged comes back into the ledger as it was."""
+    """«Taasta»: a proposal a person removed or merged comes back into the ledger as it was.
+
+    A merged one takes back the proposals that had been merged into it before (`merge`
+    moved them to the one kept), when they are still merged there."""
     held = KodaProposal.objects.select_for_update().get(pk=proposal.pk)
     if held.status != ProposalStatus.DISMISSED or held.decided_by_id is None:
         raise DomainError(NOT_REMOVED)
     before = {"merged_into": str(held.merged_into_id or "")}
+    if held.merged_into_id is not None:
+        merged = held.changes.filter(action=ProposalAction.MERGE).order_by("-created_at").first()
+        moved = [str(pk) for pk in (merged.after.get("moved", []) if merged else [])]
+        KodaProposal.objects.filter(pk__in=moved, merged_into_id=held.merged_into_id).update(
+            merged_into=held
+        )
     held.status = ProposalStatus.ACCEPTED
     held.merged_into = None
     held.save(update_fields=["status", "merged_into", "updated_at"])
@@ -141,7 +150,10 @@ def merge(proposals: list[KodaProposal], *, actor: Any) -> KodaProposal:
 
     The one koda made first (the earliest opinion, then its place in it) stays in the ledger;
     the others are merged into it and leave the ledger, their passages and pointers shown with
-    it. A proposal that was itself a target keeps its merged ones under the new one.
+    it. A proposal that was itself a target keeps its merged ones under the new one
+    (`restore` gives them back). The kept one keeps its own mark; when it has none, it takes
+    the first mark of the others (who marked it, and when), and its source likewise; the
+    others' notes are added to its note. So a mark never leaves Statistika by a merge.
     """
     ids = list(dict.fromkeys(p.pk for p in proposals))
     if len(ids) < 2:
@@ -159,8 +171,24 @@ def merge(proposals: list[KodaProposal], *, actor: Any) -> KodaProposal:
     held.sort(key=_order)
     kept, others = held[0], held[1:]
     now = timezone.now()
+    before = {"verdict": kept.verdict, "note": kept.note}
     for other in others:
-        KodaProposal.objects.filter(merged_into=other).update(merged_into=kept)
+        if not kept.verdict and other.verdict:
+            kept.verdict, kept.marked_by_id, kept.marked_at = (
+                other.verdict,
+                other.marked_by_id,
+                other.marked_at,
+            )
+        if kept.chosen_outcome_id is None and other.chosen_outcome_id is not None:
+            kept.chosen_outcome_id = other.chosen_outcome_id
+        if other.note and other.note not in kept.note:
+            kept.note = f"{kept.note}\n\n{other.note}".strip()[:NOTE_MAX]
+    kept.save(
+        update_fields=["verdict", "marked_by", "marked_at", "chosen_outcome", "note", "updated_at"]
+    )
+    for other in others:
+        moved = list(KodaProposal.objects.filter(merged_into=other).values_list("pk", flat=True))
+        KodaProposal.objects.filter(pk__in=moved).update(merged_into=kept)
         other.status = ProposalStatus.DISMISSED
         other.merged_into = kept
         other.decided_by = actor
@@ -168,8 +196,24 @@ def merge(proposals: list[KodaProposal], *, actor: Any) -> KodaProposal:
         other.save(
             update_fields=["status", "merged_into", "decided_by", "decided_at", "updated_at"]
         )
-        _log(other, ProposalAction.MERGE, actor, {}, {"merged_into": str(kept.pk)})
-    _log(kept, ProposalAction.MERGE, actor, {}, {"merged": [str(o.pk) for o in others]})
+        _log(
+            other,
+            ProposalAction.MERGE,
+            actor,
+            {},
+            {"merged_into": str(kept.pk), "moved": [str(pk) for pk in moved]},
+        )
+    _log(
+        kept,
+        ProposalAction.MERGE,
+        actor,
+        before,
+        {
+            "merged": [str(o.pk) for o in others],
+            "verdict": kept.verdict,
+            "note": kept.note,
+        },
+    )
     return kept
 
 
@@ -202,7 +246,9 @@ def choose_source(row: ProposalOutcome, *, actor: Any, proposal: KodaProposal) -
     held = _held(proposal)
     owners = {held.pk, *held.merged.values_list("pk", flat=True)}
     pointer = ProposalOutcome.objects.select_for_update().get(pk=row.pk)
-    if pointer.proposal_id not in owners or not pointer.current:
+    if pointer.proposal_id not in owners or not (
+        pointer.current or pointer.pk == held.chosen_outcome_id
+    ):
         raise DomainError(NOT_THIS_PROPOSAL)
     before = {"chosen_outcome": str(held.chosen_outcome_id or "")}
     held.chosen_outcome = pointer

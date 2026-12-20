@@ -97,9 +97,15 @@ def _owners(user: Any, matter: Any) -> QuerySet[KodaProposal]:
 
 
 def _outcomes(proposals: QuerySet[KodaProposal]) -> QuerySet[ProposalOutcome]:
-    """The current places of ``proposals``, never one a person set aside."""
-    rows = ProposalOutcome.objects.filter(proposal__in=proposals, current=True).exclude(
-        status=ProposalStatus.DISMISSED
+    """The current places of ``proposals``, never one a person set aside.
+
+    A place a lawyer chose («Vali allikas») stays shown when a later reading of the same
+    stage has replaced it as the current one: the lawyer's choice never disappears."""
+    chosen = KodaProposal.objects.filter(pk__in=proposals.values("pk")).values("chosen_outcome")
+    rows = (
+        ProposalOutcome.objects.filter(proposal__in=proposals)
+        .filter(Q(current=True) | Q(pk__in=chosen))
+        .exclude(status=ProposalStatus.DISMISSED)
     )
     if _production():
         rows = rows.filter(mocked=False)
@@ -229,8 +235,7 @@ def _victory(row: ProposalOutcome, *, proposal: KodaProposal, matter: Any, actor
 
     proposal.refresh_from_db()
     if (
-        not row.current
-        or proposal.status != ProposalStatus.ACCEPTED
+        proposal.status != ProposalStatus.ACCEPTED
         or proposal.verdict not in VICTORY_VERDICTS
         or proposal.chosen_outcome_id != row.pk
     ):

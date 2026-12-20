@@ -509,3 +509,76 @@ def test_the_section_is_off_with_its_helper(client, specialist, ledger):
     assert ai_teema.tab_badge(specialist, matter) is None
     row = ledger["outcomes"][ProposalStage.READING]
     assert _post(client, matter, "arvestamine", row.pk, "vali").status_code == 404
+
+
+def test_a_merge_carries_the_mark_note_and_source_so_statistika_keeps_them(specialist, ledger):
+    one, two, _ = ledger["proposals"]
+    reading = ledger["outcomes"][ProposalStage.READING]
+    ledger_service.choose_source(reading, actor=specialist, proposal=one)
+    ledger_service.mark(one, actor=specialist, verdict=Verdict.YES, note="Komisjon arvestas.")
+    ledger_service.mark(two, actor=specialist, verdict=Verdict.NO, note="Teine märkus.")
+    # The earlier ask is kept: «one» keeps its own mark and source and gains the note.
+    kept = ledger_service.merge([two, one], actor=specialist)
+    assert kept == one
+    one.refresh_from_db()
+    assert one.verdict == Verdict.YES and one.chosen_outcome == reading
+    assert one.note == "Komisjon arvestas.\n\nTeine märkus."
+    # An unmarked kept one takes the merged one's mark and source.
+    first, _second = ledger["opinions"]
+    later = KodaProposal.objects.create(
+        submission=first, matter=first.matter, position=7, text="Hilisem", status="ACCEPTED"
+    )
+    earlier = KodaProposal.objects.create(
+        submission=first, matter=first.matter, position=0, text="Varasem", status="ACCEPTED"
+    )
+    ledger_service.mark(later, actor=specialist, verdict=Verdict.PARTLY, note="")
+    ledger_service.merge([later, earlier], actor=specialist)
+    earlier.refresh_from_db()
+    assert (earlier.verdict, earlier.marked_by) == (Verdict.PARTLY, specialist)
+
+
+def test_restoring_a_merged_proposal_gives_back_the_ones_merged_into_it(specialist, ledger):
+    one, two, _ = ledger["proposals"]
+    first, _ = ledger["opinions"]
+    third = KodaProposal.objects.create(
+        submission=first, matter=first.matter, position=5, text="Kolmas", status="ACCEPTED"
+    )
+    ledger_service.merge([two, third], actor=specialist)  # third into two
+    ledger_service.merge([one, two], actor=specialist)  # two into one; third moves to one
+    third.refresh_from_db()
+    assert third.merged_into == one
+    ledger_service.restore(two, actor=specialist)
+    two.refresh_from_db()
+    third.refresh_from_db()
+    assert two.status == ProposalStatus.ACCEPTED and two.merged_into is None
+    assert third.merged_into == two and third.status == ProposalStatus.DISMISSED
+
+
+def test_a_chosen_place_stays_when_a_later_reading_replaces_it(client, specialist, ledger):
+    matter = ledger["matter"]
+    one = ledger["proposals"][0]
+    reading = ledger["outcomes"][ProposalStage.READING]
+    outcomes_teema.decide_outcome(specialist, matter, str(reading.pk), "vali", {})
+    ledger_service.mark(one, actor=specialist, verdict=Verdict.YES, note="")
+    newer, new = outcomes.record(
+        one,
+        stage=ProposalStage.READING,
+        outcome="NOT_REFLECTED",
+        evidence_level="INSUFFICIENT",
+        official=False,
+        quote="Uus lõik.",
+        evidence=_evidence("Uus lõik.", "uus", "Uus allikas"),
+    )
+    reading.refresh_from_db()
+    assert new and not reading.current
+    (item,) = [
+        i
+        for g in outcomes_teema.section(specialist, matter)["groups"]
+        for i in g["proposals"]
+        if i["proposal"] == one
+    ]
+    shown = {p["row"].pk: p["chosen"] for p in item["pointers"]}
+    assert shown[reading.pk] is True and newer.pk in shown
+    # The chosen place still makes a Töövõidu kandidaat.
+    outcomes_teema.decide_outcome(specialist, matter, str(reading.pk), "toovoit", {})
+    assert MatterWorkVictory.objects.count() == 1
