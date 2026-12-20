@@ -14,7 +14,7 @@
       <span class="classify__meta">Kaasamine: <a href="{% url 'matters:matter_detail' pk=m.engagement.matter.pk %}">{{ m.engagement.matter.display_reference }} {{ m.engagement.matter.title }}</a> · {{ m.engagement.title }} · {{ m.engagement.occurred_on|date:"j.n.Y"|default:"kuupäev puudub" }} · kindlus {{ row.confidence }}</span>
       {% if m.reason %}<span class="classify__meta">{{ m.reason }}</span>{% endif %}
     </div>
-    <form class="classify__form" method="post" action="{% url 'haldus:ai_helpers_survey_match_decide' pk=m.pk %}">
+    <form class="classify__form classify__form--inline" method="post" action="{% url 'haldus:ai_helpers_survey_match_decide' pk=m.pk %}">
       {% csrf_token %}
       <button type="submit" name="otsus" value="kinnita" class="button button--primary button--tiny">Kinnita</button>
       <button type="submit" name="otsus" value="jata" class="button button--quiet button--tiny">Jäta kõrvale</button>

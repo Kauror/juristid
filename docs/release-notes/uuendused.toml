@@ -38,6 +38,7 @@
 # KO 20.12.2026 («Can you make it smaller? Like 50% smaller»): «Anna tagasisidet» nupp umbes poole väiksem.
 # KO 20.12.2026 (tagasiside TS-0002..TS-0005, Marko): Minu statistikast ära märkus, «Sissetulev seire» ja korduv «Arvamus saadetud»; Teemad → Arvamused «näita korraga».
 # KO 20.12.2026 («let's leave all the things that we fixed inside the feedback section»): lahendatud tagasiside jääb Haldusesse suletud lahtrina.
+# KO 20.12.2026 («That button is extremely large for some odd reason»): «Kinnita» ja «Jäta kõrvale» oma teksti laiused.
 [[day]]
 date = 2026-12-20
 basis = "deployment"
@@ -52,6 +53,7 @@ changes = [
   "Minu statistika: hall märkus «≥ 8 tähendab…» ja plokk «Sissetulev seire» on ära võetud ning «Saadetud arvamused» kirjete all ei kordu enam «Arvamus saadetud».",
   "Teemad → Arvamused: ridade all saab valida «näita korraga» 12, 20, 50, 100 või kõik.",
   "Haldus → Tagasiside: lahendatud kommentaarid jäävad alles ja on suletud lahtrid, mida saab avada; vaikimisi näed kõiki, mitte ainult avatuid.",
+  "Teema «AI» vahekaart ja Haldus → AI abilised: nupud «Kinnita» ja «Jäta kõrvale» on oma teksti laiused; varem venis «Kinnita» üle rea keskmise osa.",
 ]
 
 [[day]]
