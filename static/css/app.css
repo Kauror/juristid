@@ -13284,6 +13284,15 @@ section:has(.pw-more[open]) tbody.uxextra {
   contain: inline-size;
 }
 
+/* The last item's column is as wide as its lines (`fit-content(320px)` on the
+ * strip, legal_process.html), so its lines count towards that width and are
+ * cut only past it. */
+#teema-vaade-wrap .tl-step:last-child > .tl-step__more,
+#teema-vaade-wrap .tl-step:last-child > .tl-step__date,
+#teema-vaade-wrap .tl-step:last-child > .tl-step__note {
+  contain: none;
+}
+
 /* As wide as its words, not as its column, so the popover anchors at the text
  * that opened it (`data-uxfloat="fit-start"`). */
 #teema-vaade-wrap .tl-step__sum {

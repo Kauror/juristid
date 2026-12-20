@@ -38,10 +38,13 @@
 # KO 20.12.2026 («Can you make it smaller? Like 50% smaller»): «Anna tagasisidet» nupp umbes poole väiksem.
 # KO 20.12.2026 (tagasiside TS-0002..TS-0005, Marko): Minu statistikast ära märkus, «Sissetulev seire» ja korduv «Arvamus saadetud»; Teemad → Arvamused «näita korraga».
 # KO 20.12.2026 («let's leave all the things that we fixed inside the feedback section»): lahendatud tagasiside jääb Haldusesse suletud lahtrina.
+# KO 20.12.2026 («the timeline function also only uses left side of the page. It should always use the full width»): menetluse kulg kogu rea laiuselt.
+# KO 20.12.2026 («That button is extremely large for some odd reason»): «Kinnita» ja «Jäta kõrvale» oma teksti laiused.
 [[day]]
 date = 2026-12-20
 basis = "deployment"
 changes = [
+  "Teema: menetluse kulg kasutab nüüd kogu rea laiust; viimane samm on rea paremas servas, mitte keskel. Varem jäi kahe sammuga ajajoone parem pool tühjaks.",
   "Statistika: joonte, virnas ja kõrvuti tulpade joonised täidavad nüüd kogu paneeli laiuse ja venivad koos aknaga; varem jäid need paneeli vasakusse poolde. Kirjad ja punktid jäävad sama suureks.",
   "Minu jõustumised: päeva jõustumiste loetelu on nüüd vasakul ja kalender paremal. Lehe ülaosast on eemaldatud «Järgmised jõustumised» kaardid, sest sama näitab päeva loetelu.",
   "Teema «AI» vahekaart, «Koja ettepanekute arvestamine»: AI ei otsusta enam, kas koja ettepanekut arvestati. Iga ettepaneku all on kohad, kus AI arvab, et see võib olla arvestatud: allikas, lõik ja AI põhjendus koos hinnanguga «võib olla arvestatud», «ei paista arvestatud» või «ei selgu». Jurist märgib ettepanekule «Jah», «Osaliselt», «Ei» või «Ei tea», võib lisada oma märkuse ja valib koha, mis seda näitab («Vali allikas»). Töövõidu kandidaadiks saab lisada «Jah» või «Osaliselt» märgitud ettepaneku valitud allika.",
@@ -52,6 +55,7 @@ changes = [
   "Minu statistika: hall märkus «≥ 8 tähendab…» ja plokk «Sissetulev seire» on ära võetud ning «Saadetud arvamused» kirjete all ei kordu enam «Arvamus saadetud».",
   "Teemad → Arvamused: ridade all saab valida «näita korraga» 12, 20, 50, 100 või kõik.",
   "Haldus → Tagasiside: lahendatud kommentaarid jäävad alles ja on suletud lahtrid, mida saab avada; vaikimisi näed kõiki, mitte ainult avatuid.",
+  "Teema «AI» vahekaart ja Haldus → AI abilised: nupud «Kinnita» ja «Jäta kõrvale» on oma teksti laiused; varem venis «Kinnita» üle rea keskmise osa.",
 ]
 
 [[day]]
