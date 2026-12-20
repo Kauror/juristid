@@ -132,7 +132,7 @@ def _pointer(row: ProposalOutcome, chosen: Any) -> dict[str, Any]:
 def section(user: Any, matter: Any) -> dict[str, Any]:
     owners = list(
         _owners(user, matter)
-        .select_related("submission", "marked_by")
+        .select_related("submission", "marked_by", "repeats")
         .order_by("-submission__sent_at", "submission_id", "position")
     )
     order = {str(stage): place for place, stage in enumerate(STAGE_ORDER)}
@@ -168,6 +168,11 @@ def section(user: Any, matter: Any) -> dict[str, Any]:
                 "proposal": proposal,
                 "passages": [m.quote for m in family if m.quote],
                 "merged": merged.get(proposal.pk, []),
+                # The listing's guess that this one repeats an earlier ask still in the ledger.
+                "repeat": proposal.repeats
+                if proposal.repeats is not None
+                and proposal.repeats.status == ProposalStatus.ACCEPTED
+                else None,
                 "pointers": [_pointer(row, proposal.chosen_outcome_id) for row in rows],
                 "victory": proposal.verdict in VICTORY_VERDICTS
                 and proposal.chosen_outcome_id is not None

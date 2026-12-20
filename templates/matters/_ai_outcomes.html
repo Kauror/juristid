@@ -27,6 +27,18 @@ restores what was removed or merged («Taasta»).
       {% if p.provision %}<span class="regwatch__meta">{{ p.provision }}</span>{% endif %}
       {% for passage in item.passages %}<blockquote class="rkinv__evidence">{{ passage }}</blockquote>{% endfor %}
       {% for other in item.merged %}<span class="regwatch__meta">{{ other.text }}</span>{% endfor %}
+      {% if item.repeat %}
+      <div class="classify__form classify__form--inline">
+        <span class="regwatch__meta">Võimalik kordus: {{ item.repeat.text }}</span>
+        {% if ai_may_decide %}
+        <form method="post" action="{% url 'matters:matter_ai_decide_key' pk=matter.pk helper='ettepanek' %}">
+          {% csrf_token %}<input type="hidden" name="otsus" value="uhenda">
+          <input type="hidden" name="koos" value="{{ p.pk }}"><input type="hidden" name="koos" value="{{ item.repeat.pk }}">
+          <button type="submit" class="button button--secondary button--tiny">Ühenda</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endif %}
       {% if p.verdict %}
       <span class="regwatch__meta"><strong>{{ p.get_verdict_display }}</strong> · {{ p.marked_by.display_name|default:"—" }} {{ p.marked_at|date:"j.n.Y" }}</span>
       {% if p.note and not ai_may_decide %}<span class="regwatch__note">{{ p.note|linebreaksbr }}</span>{% endif %}
