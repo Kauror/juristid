@@ -30,7 +30,7 @@ The same wrapper, header and rail as `Registritest` (`matter_registers.html`).
                   {% if p.reason %}<span class="classify__meta">{{ p.reason }}</span>{% endif %}
                 </div>
                 {% if ai_may_decide %}
-                <form class="classify__form" method="post" action="{% url 'matters:matter_ai_decide' pk=matter.pk helper='valdkond' finding=p.pk %}">
+                <form class="classify__form classify__form--inline" method="post" action="{% url 'matters:matter_ai_decide' pk=matter.pk helper='valdkond' finding=p.pk %}">
                   {% csrf_token %}
                   <button type="submit" name="otsus" value="kinnita" class="button button--primary button--tiny">Kinnita</button>
                   <button type="submit" name="otsus" value="jata" class="button button--quiet button--tiny">Jäta kõrvale</button>
@@ -71,7 +71,7 @@ The same wrapper, header and rail as `Registritest` (`matter_registers.html`).
                   {% if m.reason %}<span class="classify__meta">{{ m.reason }}</span>{% endif %}
                 </div>
                 {% if ai_may_decide %}
-                <form class="classify__form" method="post" action="{% url 'matters:matter_ai_decide' pk=matter.pk helper='kusimustik' finding=m.pk %}">
+                <form class="classify__form classify__form--inline" method="post" action="{% url 'matters:matter_ai_decide' pk=matter.pk helper='kusimustik' finding=m.pk %}">
                   {% csrf_token %}
                   <button type="submit" name="otsus" value="kinnita" class="button button--primary button--tiny">Kinnita</button>
                   <button type="submit" name="otsus" value="jata" class="button button--quiet button--tiny">Jäta kõrvale</button>

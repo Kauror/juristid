@@ -52,7 +52,7 @@
       {% if letter_body_is_long %}
         <details class="archiveletter__full">
           <summary>Näita kogu teksti</summary>
-          <div class="archiveletter__text">{{ letter_body|linebreaksbr }}</div>
+          <div class="archiveletter__text">{% for paragraph in letter_paragraphs %}<p>{{ paragraph }}</p>{% endfor %}</div>
         </details>
       {% endif %}
     {% else %}

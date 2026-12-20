@@ -123,7 +123,16 @@ nothing at all.
       touch screen it is swiped as before. Nothing here when everything fits.
     {% endcomment %}
     <div class="tl-scroll" data-tlscroll>
-    <ol class="tl-strip" aria-label="Menetluse kulg">
+    {% comment %}
+      **The whole row** (KO 20.12.2026: «it should always use the full width»).
+      Every column but the last shares the width; the last one, which has no
+      segment after its dot, is only as wide as its own lines (at most 320px).
+      With equal shares a two-step rail put its second dot in the middle of
+      the row and left the right half empty. The column count is written here
+      because CSS cannot repeat a track «all but one» times; a phone ignores it
+      (the strip is a list there).
+    {% endcomment %}
+    <ol class="tl-strip" aria-label="Menetluse kulg"{% if rail_steps|length > 1 %} style="grid-template-columns: repeat({{ rail_steps|length|add:"-1" }}, minmax(min-content, 1fr)) fit-content(320px)"{% endif %}>
       {% for step in rail_steps %}
         {% rail_tip step lovable_commencement_ids as tip %}
         {% comment %}

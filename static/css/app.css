@@ -13284,6 +13284,15 @@ section:has(.pw-more[open]) tbody.uxextra {
   contain: inline-size;
 }
 
+/* The last item's column is as wide as its lines (`fit-content(320px)` on the
+ * strip, legal_process.html), so its lines count towards that width and are
+ * cut only past it. */
+#teema-vaade-wrap .tl-step:last-child > .tl-step__more,
+#teema-vaade-wrap .tl-step:last-child > .tl-step__date,
+#teema-vaade-wrap .tl-step:last-child > .tl-step__note {
+  contain: none;
+}
+
 /* As wide as its words, not as its column, so the popover anchors at the text
  * that opened it (`data-uxfloat="fit-start"`). */
 #teema-vaade-wrap .tl-step__sum {
@@ -19843,12 +19852,11 @@ a.statpanel__note {
   border-color: var(--accent-link);
 }
 
-/* The excerpt: four lines in a readable measure, then «Näita kogu teksti». */
+/* The excerpt: four lines across the main column, then «Näita kogu teksti». */
 .archiveletter__excerpt {
   margin: 0;
   color: var(--text-primary);
   line-height: 1.55;
-  max-width: 80ch;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
@@ -19862,13 +19870,22 @@ a.statpanel__note {
   font-size: var(--typography-size-sm);
 }
 
+/* The whole text uses the main column's width (KO 20.12.2026: the 80ch box
+   left half of it empty); one <p> per paragraph of the letter. */
 .archiveletter__text {
   margin-top: var(--spacing-2);
-  max-width: 80ch;
   max-height: 60vh;
   overflow-y: auto;
   line-height: 1.55;
   color: var(--text-primary);
+}
+
+.archiveletter__text p {
+  margin: 0 0 var(--spacing-3);
+}
+
+.archiveletter__text p:last-child {
+  margin-bottom: 0;
 }
 
 @media (max-width: 1100px) {
