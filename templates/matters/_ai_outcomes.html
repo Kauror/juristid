@@ -32,7 +32,7 @@ restores what was removed or merged («Taasta»).
       {% if p.note %}<span class="regwatch__note">{{ p.note|linebreaksbr }}</span>{% endif %}
       {% endif %}
       {% if ai_may_decide %}
-      <form class="classify__form classify__form--inline ledger__mark" method="post" action="{% url 'matters:matter_ai_decide_key' pk=matter.pk helper='ettepanek' %}">
+      <form class="classify__form classify__form--inline" method="post" action="{% url 'matters:matter_ai_decide_key' pk=matter.pk helper='ettepanek' %}">
         {% csrf_token %}<input type="hidden" name="leid" value="{{ p.pk }}"><input type="hidden" name="otsus" value="margi">
         <textarea class="field__input ledger__note" name="markus" rows="2" maxlength="4000" aria-label="Märkus">{{ p.note }}</textarea>
         {% for value, label in section.verdicts %}
