@@ -35,14 +35,6 @@
 # KO 19.12.2026 («from the screenshot its not clear which part of the page was pointed to»): märgitud koht ekraanipildil ja suurendatult.
 # KO 20.12.2026 (tagasiside TS-0002..TS-0005, Marko): Minu statistikast ära märkus, «Sissetulev seire» ja korduv «Arvamus saadetud»; Teemad → Arvamused «näita korraga».
 # KO 20.12.2026 («let's leave all the things that we fixed inside the feedback section»): lahendatud tagasiside jääb Haldusesse suletud lahtrina.
-[[day]]
-date = 2026-12-20
-basis = "deployment"
-changes = [
-  "Minu statistika: hall märkus «≥ 8 tähendab…» ja plokk «Sissetulev seire» on ära võetud ning «Saadetud arvamused» kirjete all ei kordu enam «Arvamus saadetud».",
-  "Teemad → Arvamused: ridade all saab valida «näita korraga» 12, 20, 50, 100 või kõik.",
-  "Haldus → Tagasiside: lahendatud kommentaarid jäävad alles ja on suletud lahtrid, mida saab avada; vaikimisi näed kõiki, mitte ainult avatuid.",
-]
 
 [[day]]
 date = 2026-12-20
@@ -52,6 +44,9 @@ changes = [
   "Teema «AI» vahekaart: koja ettepanekut saab nüüd muuta («Muuda»), sama soovi kaks või enam ettepanekut ühendada («Ühenda»), eemaldada («Eemalda») ja eemaldatu taastada («Taasta»). «Lisa ettepanek» lisab arvamusele ettepaneku, mille AI vahele jättis. Iga muudatus jääb ajalukku.",
   "Teema «AI» vahekaart: AI loetleb arvamuse iga ettepaneku ühe korra ka siis, kui arvamuse kokkuvõte seda kordab. Kui ettepanek võib korrata sama arvamuse varasemat ettepanekut, on selle all «Võimalik kordus» ja nupp «Ühenda». Ministeeriumi koondvastus («Arvestatud» mitme kommentaari kohta) märgitakse ainult ettepanekutele, millele vastus tegelikult vastab, ja iga leitud koha juures on lühike põhjendus. Enne seda muudatust leitud kohad jäävad, kuni arvamuse ettepanekud loetakse uuesti.",
   "Statistika: «Koja ettepanekute arvestamine» loeb nüüd ainult juristi märgitud ettepanekuid ja näitab, mitu on märgitud «Jah», «Osaliselt», «Ei» ja «Ei tea». Ühendatud ettepanek loetakse üks kord. Tõendi liikide read on plokist ära; valitud allika tõend on ettepanekute loetelus.",
+  "Minu statistika: hall märkus «≥ 8 tähendab…» ja plokk «Sissetulev seire» on ära võetud ning «Saadetud arvamused» kirjete all ei kordu enam «Arvamus saadetud».",
+  "Teemad → Arvamused: ridade all saab valida «näita korraga» 12, 20, 50, 100 või kõik.",
+  "Haldus → Tagasiside: lahendatud kommentaarid jäävad alles ja on suletud lahtrid, mida saab avada; vaikimisi näed kõiki, mitte ainult avatuid.",
 ]
 
 [[day]]
