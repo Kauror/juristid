@@ -64,6 +64,34 @@ class EvidenceLevel(models.TextChoices):
     INSUFFICIENT = "INSUFFICIENT", "Tõendeid napib"
 
 
+class Verdict(models.TextChoices):
+    """A lawyer's mark on a proposal (owner, 20.12.2026): what became of it, in their judgement.
+
+    The model only points to where an answer may be (`ProposalOutcome`); nothing counts in
+    Statistika until a lawyer has marked the proposal."""
+
+    YES = "YES", "Jah"
+    PARTLY = "PARTLY", "Osaliselt"
+    NO = "NO", "Ei"
+    UNSURE = "UNSURE", "Ei tea"
+
+
+#: `Verdict` values in the order the buttons and Statistika show them.
+VERDICT_ORDER = (Verdict.YES, Verdict.PARTLY, Verdict.NO, Verdict.UNSURE)
+
+
+class ProposalAction(models.TextChoices):
+    """What a person did to a proposal of the ledger (`ProposalChange`)."""
+
+    MARK = "MARK", "Märkis"
+    EDIT = "EDIT", "Muutis"
+    MERGE = "MERGE", "Ühendas"
+    REMOVE = "REMOVE", "Eemaldas"
+    RESTORE = "RESTORE", "Taastas"
+    ADD = "ADD", "Lisas"
+    SOURCE = "SOURCE", "Valis allika"
+
+
 class ListingState(models.TextChoices):
     """Whether a sent opinion's proposals have been listed."""
 
