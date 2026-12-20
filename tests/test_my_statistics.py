@@ -861,14 +861,14 @@ def test_the_long_explanations_the_owner_removed_are_gone(client, me):
 
 
 @pytest.mark.django_db
-def test_the_page_shows_eight_own_figures_and_five_incoming_ones(client, me):
+def test_the_page_shows_eight_own_figures_and_no_incoming_ones(client, me):
     client.force_login(me)
 
     stats = _page(client).context["stats"]
 
-    assert [group.title for group in stats.groups] == ["Minu töö", "Sissetulev seire"]
+    assert [group.title for group in stats.groups] == ["Minu töö"]
     assert [card.key for card in stats.groups[0].cards] == [f.key for f in ms.OWN]
-    assert len(stats.groups[0].cards) == 8 and len(stats.groups[1].cards) == 5
+    assert len(stats.groups[0].cards) == 8
     # Each card's ⓘ is one short definition.
     for figure in (*ms.OWN, *ms.INCOMING_FIGURES):
         assert 20 < len(figure.help) < 260, figure.key
@@ -1233,7 +1233,7 @@ def test_an_unknown_figure_key_falls_back_to_the_default(client, me):
     assert _page(client, naitaja="kellegi-teise").context["stats"].selected.key == "saadetud"
 
 
-# -- incoming monitoring -----------------------------------------------------------
+# -- incoming monitoring: not on this page ------------------------------------------
 
 
 def _finding(matter, day, title="Näidisdokument", **extra):
@@ -1269,193 +1269,28 @@ def _watch_run(day):
 
 
 @pytest.mark.django_db
-def test_register_documents_on_my_teemad_are_counted_and_link_to_their_source(
-    client, me, colleague
-):
-    today = timezone.localdate()
-    mine = factories.MatterFactory(owner=me, title="Näidisseadus minu")
-    theirs = factories.MatterFactory(owner=colleague, title="Näidisseadus kolleegi")
-    _finding(mine, today, "Minu dokument")
-    _finding(mine, today, "Varasem dokument", status="BASELINE")
-    _finding(theirs, today, "Teise dokument")
-    _watch_run(today)
+def test_the_incoming_monitoring_is_not_on_minu_statistika(client, me):
+    """KO 20.12 (feedback TS-0003): «Sissetulev seire» is the department view's, not this page's."""
     client.force_login(me)
 
     response = _page(client, naitaja="registrid")
 
-    assert _cell(response, "registrid") == ms.Cell(V, 1)
-    rows = response.context["stats"].drill.rows
-    assert [(row.title, row.what) for row in rows] == [("Näidisseadus minu", "Minu dokument")]
-    assert rows[0].source_url == "https://example.invalid/dokument"
-    assert "Allikas ↗" in response.content.decode()
+    html = response.content.decode()
+    assert "Sissetulev seire" not in html and "Registrite dokumendid" not in html
+    # An old link to an incoming figure falls back to the first own figure.
+    assert response.context["stats"].selected.key == ms.DEFAULT_FIGURE
 
 
 @pytest.mark.django_db
-def test_an_incoming_source_that_was_not_read_in_the_period_reads_a_dash(client, me):
-    factories.MatterFactory(owner=me, title="Näidisseadus minu")
+def test_the_legend_note_is_gone_and_the_sent_rows_do_not_repeat_the_chart(
+    client, me, recorded_long_ago
+):
     client.force_login(me)
 
-    card = _card(_page(client), "registrid")
+    html = _page(client).content.decode()
 
-    assert (card.cell.text, card.hint, card.hint_help) == ("—", "lugemata", ms.NOT_READ)
-    assert card.delta is None
-
-
-@pytest.mark.django_db
-def test_a_source_first_read_inside_the_period_is_marked_partial(client, me):
-    from app.register_watch.models import WatchRun
-
-    today = timezone.localdate()
-    mine = factories.MatterFactory(owner=me, title="Näidisseadus minu")
-    _finding(mine, today)
-    WatchRun.objects.create(started_at=_at(today, 1), finished_at=_at(today, 2))
-    client.force_login(me)
-
-    card = _card(_page(client, periood="aasta"), "registrid")
-
-    assert (card.cell.text, card.hint) == ("≥ 1", "osaline")
-    assert f"alates {today:%d.%m.%Y}" in card.hint_help
-
-
-@pytest.mark.django_db
-def test_an_incoming_item_goes_to_the_owner_on_its_day(client, me, colleague, recorded_long_ago):
-    today = timezone.localdate()
-    earlier = _month_start(today, 1).replace(day=5)
-    matter = factories.MatterFactory(owner=colleague, title="Näidisseadus üle antud")
-    Matter.all_objects.filter(pk=matter.pk).update(created_at=_at(_month_start(today, 3)))
-    _assigned(
-        matter,
-        today.replace(day=1),
-        "Mina Näidis",
-        "Kolleeg Näidis",
-        previous_owner_id=str(me.pk),
-        new_owner_id=str(colleague.pk),
-    )
-    _finding(matter, earlier)
-    _watch_run(earlier)
-    client.force_login(me)
-
-    assert _cell(_month(client, _month_start(today, 1)), "registrid") == ms.Cell(V, 1)
-    client.force_login(colleague)
-    assert _cell(_month(client, _month_start(today, 1)), "registrid") == ms.Cell(V, 0)
-
-
-@pytest.mark.django_db
-def test_the_riigikogu_figures_say_when_monitoring_is_switched_off(client, me, settings):
-    settings.RIIGIKOGU_MONITORING = False
-    client.force_login(me)
-
-    response = _page(client, naitaja="kutsed")
-
-    for key in ("kutsed", "arutelud", "mainimised"):
-        card = _card(response, key)
-        assert card.off == "Riigikogu jälgimine ei ole sisse lülitatud"
-        assert card.cell.value is None
-    assert "Riigikogu jälgimine ei ole sisse lülitatud" in response.content.decode()
-    assert response.context["stats"].columns == []
-
-
-@pytest.mark.django_db
-def test_riigikogu_invitations_sittings_and_mentions_on_my_bills(client, me, colleague, settings):
-    import uuid as uuid_module
-
-    from app.register_watch.models import TargetOrigin, WatchSource, WatchTarget
-    from app.riigikogu.enums import RunStatus, Stage
-    from app.riigikogu.models import (
-        Bill,
-        CommitteeAgendaItem,
-        Invitation,
-        ParliamentDocument,
-        StageRun,
-        StenogramMention,
-    )
-
-    settings.RIIGIKOGU_MONITORING = True
-    today = timezone.localdate()
-    now = _at(today)
-    bill = Bill.objects.create(
-        uuid=uuid_module.uuid4(), mark=987, type_code="SE", url="https://example.invalid/eelnou"
-    )
-    other = Bill.objects.create(uuid=uuid_module.uuid4(), mark=988, type_code="SE")
-    mine = factories.MatterFactory(owner=me, title="Näidisseadus eelnõu")
-    theirs = factories.MatterFactory(owner=colleague, title="Näidisseadus teise eelnõu")
-    for matter, tied in ((mine, bill), (theirs, other)):
-        WatchTarget.objects.create(
-            matter=matter,
-            source=WatchSource.RIIGIKOGU,
-            identifier=str(tied.uuid),
-            origin=TargetOrigin.LINKED,
-        )
-    for tied in (bill, other):
-        document = ParliamentDocument.objects.create(
-            uuid=uuid_module.uuid4(),
-            kind="INVITATION",
-            title="Kutse",
-            bill=tied,
-            url="https://example.invalid/kiri",
-            first_seen_at=now,
-            last_seen_at=now,
-        )
-        Invitation.objects.create(document=document, committee="Majanduskomisjon")
-        CommitteeAgendaItem.objects.create(
-            uuid=uuid_module.uuid4(),
-            committee="Majanduskomisjon",
-            sitting_at=now,
-            title="Eelnõu arutelu",
-            bill=tied,
-            first_seen_at=now,
-            last_seen_at=now,
-        )
-        StenogramMention.objects.create(
-            key=f"näidis-{tied.mark}",
-            sitting_on=today,
-            quote="Kaubanduskoda on öelnud …",
-            category="LEGISLATIVE",
-            bill=tied,
-        )
-    for stage in (Stage.INVITATIONS, Stage.AGENDAS, Stage.STENOGRAMS):
-        StageRun.objects.create(
-            cycle=uuid_module.uuid4(),
-            stage=stage,
-            status=RunStatus.SUCCEEDED,
-            started_at=now,
-            finished_at=now,
-            window_start=dt.date(2020, 1, 1),
-            window_end=today,
-        )
-    client.force_login(me)
-
-    response = _page(client, naitaja="kutsed")
-
-    for key in ("kutsed", "arutelud", "mainimised"):
-        assert _cell(response, key) == ms.Cell(V, 1), key
-    rows = response.context["stats"].drill.rows
-    assert [row.title for row in rows] == ["Näidisseadus eelnõu"]
-    assert rows[0].source_url == "https://example.invalid/kiri"
-    assert rows[0].what.startswith("987 SE")
-
-
-@pytest.mark.django_db
-def test_government_agenda_items_tied_to_my_teemad(client, me, colleague):
-    from app.register_watch.models import AgendaItem, GovernmentAgenda
-
-    today = timezone.localdate()
-    agenda = GovernmentAgenda.objects.create(
-        url="https://example.invalid/paevakord", title="Päevakord", session_date=today
-    )
-    mine = factories.MatterFactory(owner=me, title="Näidisseadus valitsus")
-    theirs = factories.MatterFactory(owner=colleague, title="Näidisseadus teise valitsus")
-    AgendaItem.objects.create(agenda=agenda, number=1, title="Eelnõu", related_matter=mine)
-    AgendaItem.objects.create(agenda=agenda, number=2, title="Teine", related_matter=theirs)
-    client.force_login(me)
-
-    response = _page(client, naitaja="valitsus")
-
-    assert _cell(response, "valitsus") == ms.Cell(V, 1)
-    assert response.context["stats"].drill.rows[0].source_url == "https://example.invalid/paevakord"
-    # A week with no stored agenda was not read: «—», not 0.
-    before = _month(client, _month_start(today, 6))
-    assert _cell(before, "valitsus").text == "—"
+    assert "data-mystats-legend" not in html and "tähendab «vähemalt" not in html
+    assert "Arvamus saadetud" not in html
 
 
 # -- bounds and privacy ------------------------------------------------------------

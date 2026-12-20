@@ -3,8 +3,9 @@
 Open to anybody who may leave a comment, without the administrator sign-in (the
 owner, 18.12.2026), and to a verified administrator. A business reader sees
 every comment; anybody else their own (`app.feedback.access`). Filters: status
-(open by default), page family, author. «Lae alla» gives the same rows as one
-JSON file with the screenshots beside it, in a zip (docs/adr/0263).
+(all by default: handled comments stay as closed accordions), page family, author.
+«Lae alla» gives the same rows as one JSON file with the screenshots beside it, in a zip
+(docs/adr/0263).
 """
 
 from __future__ import annotations
@@ -30,9 +31,9 @@ MAX_ROWS = 500
 
 def _filtered(request: HttpRequest) -> tuple[list[PageComment], dict[str, str]]:
     queryset = services.visible(request.user, sees_all=access.sees_all(request))
-    status = request.GET.get("olek", "open")
+    status = request.GET.get("olek", "all")
     if status not in {key for key, _ in STATUS_FILTERS}:
-        status = "open"
+        status = "all"
     if status == "open":
         queryset = queryset.filter(status=FeedbackStatus.OPEN)
     elif status == "closed":

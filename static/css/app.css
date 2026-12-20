@@ -10450,6 +10450,16 @@ button.opinionmenu__item {
   text-align: right;
 }
 
+.opinionblock__size {
+  margin-right: var(--spacing-4);
+  font-size: var(--typography-size-meta);
+  color: var(--text-muted);
+}
+
+.opinionblock__size b {
+  color: var(--text-primary);
+}
+
 .opinionblock__more {
   font-size: var(--typography-size-meta);
   font-weight: var(--typography-weight-semibold);

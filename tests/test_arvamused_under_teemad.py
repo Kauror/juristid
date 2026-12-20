@@ -725,6 +725,28 @@ def test_the_section_shows_at_most_the_bound(signed_in, specialist, capture_evid
     assert f"<strong>{EMBEDDED_ROWS + 4}</strong> vastet" in section
 
 
+def test_the_reader_can_ask_for_20_50_100_or_all_rows(
+    signed_in, specialist, capture_evidence
+) -> None:
+    """KO 20.12 (feedback TS-0005): «näita korraga 12 · 20 · 50 · 100 · kõik» under the rows."""
+    matter = factories.MatterFactory(owner=specialist, title="Üks teema, palju arvamusi")
+    for index in range(24):
+        evidence = capture_evidence(matter, b"%PDF-1.4 s", f"{index}.pdf", "application/pdf")
+        sent_submission(matter, evidence=evidence, title=f"Arvamus number {index:02d}")
+
+    twelve = opinion_section_of(body_of(signed_in.get(TEEMAD_URL)))
+    twenty = opinion_section_of(body_of(signed_in.get(TEEMAD_URL, {"arvamus_n": "20"})))
+    everything = opinion_section_of(body_of(signed_in.get(TEEMAD_URL, {"arvamus_n": "kõik"})))
+    odd = opinion_section_of(body_of(signed_in.get(TEEMAD_URL, {"arvamus_n": "7"})))
+
+    assert "näita korraga" in twelve
+    assert len(submission_rows_of(twelve)) == EMBEDDED_ROWS
+    assert len(submission_rows_of(twenty)) == 20
+    assert len(submission_rows_of(everything)) == 24
+    # Anything but 20, 50, 100 or kõik is the usual twelve.
+    assert len(submission_rows_of(odd)) == EMBEDDED_ROWS
+
+
 def test_the_bound_is_never_announced_beside_the_total(
     signed_in, specialist, capture_evidence
 ) -> None:

@@ -33,12 +33,15 @@ and points at the spot (static/js/feedback.js reads `#tagasiside-<id>`).
       {% endif %}
       <ul class="fbk-list">
         {% for c in group.comments %}
+          {% comment %}KO 20.12: handled comments stay, as closed accordions, so the history can be read back; open ones are expanded.{% endcomment %}
           <li class="fbk-item" id="ts-{{ c.number }}">
-            <div class="fbk-item__head">
+           <details class="fbk-details"{% if c.status == 'OPEN' %} open{% endif %}>
+            <summary class="fbk-item__head">
               <strong>{{ c.code }}</strong>
               <span class="statechip {% if c.status == 'OPEN' %}statechip--problem{% else %}statechip--ok{% endif %}">{{ c.get_status_display }}</span>
               <span class="regwatch__meta">{{ c.author_name }} · {{ c.created_at|date:"j.n.Y H:i" }}{% if c.matter_label %} · {{ c.matter_label }}{% endif %}{% if c.page_title and c.family_label != c.page_title %} · {{ c.page_title }}{% endif %}</span>
-            </div>
+              {% if c.status != 'OPEN' %}<span class="fbk-item__gist">{{ c.body|truncatechars:90 }}</span>{% endif %}
+            </summary>
             {% if c.selected_text %}
               <blockquote class="fbk-quote">{{ c.selected_text|truncatechars:400 }}</blockquote>
             {% elif c.element_text %}
@@ -77,6 +80,7 @@ and points at the spot (static/js/feedback.js reads `#tagasiside-<id>`).
                 </form>
               {% endif %}
             </div>
+           </details>
           </li>
         {% endfor %}
       </ul>
