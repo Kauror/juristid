@@ -1,11 +1,11 @@
 """Statistika's «Koja ettepanekute arvestamine» block (docs/adr/0264; owner, 19.12.2026).
 
 The block counts the ledger of koda's proposals for the department: drawn only while the
-helper is on for the whole department and the period holds a proposal; an official outcome
-counts at once, a text match only once a lawyer confirmed it (`outcomes.counted`); a
-proposal's result is its latest stage's counted outcome; coverage is always beside it. Every
-number opens exactly the proposals it counted. No figure is ever one person's, and the
-block is not part of the MCP / «Küsi andmetelt» surface.
+helper is on for the whole department and the period holds a proposal; a proposal counts
+only once a lawyer marked it «Jah», «Osaliselt», «Ei» or «Ei tea» (owner, 20.12.2026), whatever
+the model found, official or not; a merged or removed proposal is out of the ledger; coverage
+is always beside it. Every number opens exactly the proposals it counted. No figure is ever
+one person's, and the block is not part of the MCP / «Küsi andmetelt» surface.
 """
 
 from __future__ import annotations
@@ -20,8 +20,15 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from app.ai_helpers import outcomes, switches
-from app.ai_helpers.enums import EvidenceLevel, Helper, Outcome, ProposalStage, ProposalStatus
+from app.ai_helpers import ledger, outcomes, switches
+from app.ai_helpers.enums import (
+    EvidenceLevel,
+    Helper,
+    Outcome,
+    ProposalStage,
+    ProposalStatus,
+    Verdict,
+)
 from app.ai_helpers.models import KodaProposal, ProposalOutcome
 from app.matters.models import Matter
 from app.reporting import opinion_stats as stats
@@ -101,8 +108,12 @@ def _block(user: Any) -> proposal_outcomes.Block | None:
 
 
 def _count(block: Any, key: str) -> int:
-    lines = {line.key: line for line in [*block.coverage, *block.outcomes, *block.levels]}
+    lines = {line.key: line for line in [*block.coverage, *block.outcomes]}
     return int(lines[key].count)
+
+
+def _mark(proposal: Any, verdict: str = Verdict.YES) -> None:
+    ledger.mark(proposal, actor=factories.UserFactory(), verdict=verdict, note="")
 
 
 def _page(client: Any, user: Any, **params: str) -> str:
@@ -158,8 +169,12 @@ def test_the_block_is_drawn_for_the_whole_department(client, specialist):
     _on()
     body = _page(client, specialist)
     assert TITLE in body
-    for label in ("Ettepanekud", "Tulemusega", "Tulemuseta", "Arvestatud", "Otsene tõend"):
+    _mark(proposal)
+    body = _page(client, specialist)
+    for label in ("Ettepanekud", "Tulemusega", "Tulemuseta", "Jah", "Osaliselt", "Ei", "Ei tea"):
         assert f'<span class="statkey__label">{label}</span>' in body
+    for gone in ("Arvestatud", "Otsene tõend", "Sisuline kokkulangevus"):
+        assert f'<span class="statkey__label">{gone}' not in body
 
 
 def _no_tokens(body: str) -> str:
@@ -185,71 +200,60 @@ def test_with_the_helper_off_the_page_is_unchanged_and_costs_one_lookup(
 # -- what counts ---------------------------------------------------------------------
 
 
-def test_an_official_outcome_counts_at_once_and_is_shown_as_official(specialist):
-    (proposal,) = _proposals("Pikendada tähtaega")
-    row = _outcome(proposal, official=True)
-    assert row.status == ProposalStatus.PENDING
+def test_nothing_the_model_found_counts_until_a_lawyer_marks_the_proposal(specialist):
+    official, matched = _proposals("Ametlik", "Tekst")
+    _outcome(official, official=True)
+    outcomes.decide(
+        _outcome(matched, official=False, stage=ProposalStage.READING),
+        actor=factories.UserFactory(),
+        accept=True,
+    )
     _on()
     block = _block(specialist)
     assert block is not None
-    assert _count(block, "tulemusega") == 1 and _count(block, Outcome.REFLECTED) == 1
-    assert _count(block, EvidenceLevel.DIRECT) == 1
-    assert _count(block, EvidenceLevel.ALIGNMENT) == 0
+    assert _count(block, "tulemusega") == 0 and _count(block, "tulemuseta") == 2
+    _mark(official, Verdict.NO)
+    _mark(matched, Verdict.PARTLY)
+    block = _block(specialist)
+    assert block is not None and _count(block, "tulemusega") == 2
+    assert _count(block, Verdict.NO) == 1 and _count(block, Verdict.PARTLY) == 1
+    assert _count(block, Verdict.YES) == 0
 
 
-def test_a_text_match_counts_only_once_a_lawyer_confirmed_it(specialist):
-    (proposal,) = _proposals("Pikendada tähtaega")
-    row = _outcome(proposal, official=False, stage=ProposalStage.READING)
+def test_a_proposal_marked_without_any_place_found_counts(specialist):
+    (proposal,) = _proposals("Käsitsi hinnatud")
     _on()
+    _mark(proposal, Verdict.UNSURE)
     block = _block(specialist)
-    assert block is not None and _count(block, "tulemusega") == 0
-    assert _count(block, "tulemuseta") == 1
-    outcomes.decide(row, actor=factories.UserFactory(), accept=True)
-    block = _block(specialist)
-    assert block is not None and _count(block, "tulemusega") == 1
-    assert _count(block, EvidenceLevel.ALIGNMENT) == 1
-    assert _count(block, EvidenceLevel.DIRECT) == 0
+    assert block is not None and _count(block, Verdict.UNSURE) == 1
 
 
-def test_set_aside_outcomes_and_dismissed_or_rejected_proposals_are_not_counted(specialist):
-    kept, aside = _proposals("Pikendada tähtaega", "Jätta § 5 välja")
-    _outcome(kept)
-    outcomes.decide(_outcome(aside), actor=factories.UserFactory(), accept=False)
+def test_removed_merged_dismissed_or_rejected_proposals_are_not_counted(specialist):
+    kept, removed, merged = _proposals("Pikendada tähtaega", "Jätta § 5 välja", "Kordus")
+    actor = factories.UserFactory()
+    for proposal in (kept, removed, merged):
+        _mark(proposal)
+    ledger.remove(removed, actor=actor)
+    ledger.merge([kept, merged], actor=actor)
     submission = kept.submission
-    for place, status in ((3, ProposalStatus.DISMISSED), (4, ProposalStatus.REJECTED)):
-        gone = KodaProposal.objects.create(
+    for place, status in ((4, ProposalStatus.DISMISSED), (5, ProposalStatus.REJECTED)):
+        KodaProposal.objects.create(
             submission=submission,
             matter=submission.matter,
             position=place,
             text=f"Ei loe {place}",
             status=status,
+            verdict=Verdict.YES,
         )
-        _outcome(gone)
     _on()
     block = _block(specialist)
     assert block is not None
-    assert _count(block, "koik") == 2
-    assert _count(block, "tulemusega") == 1 and _count(block, "tulemuseta") == 1
-
-
-def test_the_result_is_the_latest_stages_counted_outcome(specialist):
-    early, late = _proposals("Pikendada tähtaega", "Jätta § 5 välja")
-    _outcome(early, Outcome.NOT_REFLECTED, stage=ProposalStage.MINISTRY)
-    _outcome(early, Outcome.PARTIAL, stage=ProposalStage.ADOPTED)
-    # A later stage's text match not yet confirmed does not replace the counted one.
-    _outcome(late, Outcome.REFLECTED, stage=ProposalStage.MINISTRY)
-    _outcome(late, Outcome.REFLECTED, official=False, stage=ProposalStage.READING)
-    _on()
-    block = _block(specialist)
-    assert block is not None
-    assert _count(block, Outcome.PARTIAL) == 1 and _count(block, Outcome.REFLECTED) == 1
-    assert _count(block, Outcome.NOT_REFLECTED) == 0
-    assert _count(block, EvidenceLevel.DIRECT) == 2
+    assert _count(block, "koik") == 1 and _count(block, Verdict.YES) == 1
 
 
 def test_coverage_is_shown_beside_the_result(client, specialist):
     a, _b, _c = _proposals("Üks", "Kaks", "Kolm")
-    _outcome(a)
+    _mark(a)
     _on()
     body = _page(client, specialist)
     rows = dict(
@@ -288,9 +292,8 @@ def test_nothing_mocked_is_counted_in_production(specialist, settings):
     real, fake = _proposals("Päris", "Näidis")
     KodaProposal.objects.filter(pk=fake.pk).update(mocked=True)
     (also,) = _proposals("Näidise tulemus")
-    _outcome(real)
-    _outcome(fake)
-    _outcome(also, mocked=True)
+    for proposal in (real, fake, also):
+        _mark(proposal)
     _on()
     block = _block(specialist)
     assert block is not None and _count(block, "koik") == 3
@@ -298,31 +301,31 @@ def test_nothing_mocked_is_counted_in_production(specialist, settings):
     settings.APPLICATION_ENVIRONMENT = "production"
     block = _block(specialist)
     assert block is not None
-    assert _count(block, "koik") == 2 and _count(block, "tulemusega") == 1
+    assert _count(block, "koik") == 2 and _count(block, "tulemusega") == 2
 
 
 # -- every number opens its list -------------------------------------------------------
 
 
 def test_every_numbers_list_holds_exactly_the_proposals_counted(client, specialist):
-    official, matched, waiting, _nothing = _proposals("Ametlik", "Tekst", "Ootel", "Tühi")
-    _outcome(official, Outcome.NOT_REFLECTED)
-    outcomes.decide(
-        _outcome(matched, official=False, stage=ProposalStage.READING),
-        actor=factories.UserFactory(),
-        accept=True,
-    )
-    _outcome(waiting, official=False, stage=ProposalStage.READING)
+    yes, partly, no, unsure, _nothing = _proposals("Jah1", "Osa", "Ei1", "Teadmata", "Tühi")
+    _mark(yes, Verdict.YES)
+    _mark(partly, Verdict.PARTLY)
+    _mark(no, Verdict.NO)
+    _mark(unsure, Verdict.UNSURE)
+    chosen = _outcome(yes)
+    ledger.choose_source(chosen, actor=factories.UserFactory(), proposal=yes)
     _on()
     body = _page(client, specialist)
     client.force_login(specialist)
-    assert sorted(_listed(client)) == sorted(["Ametlik", "Tekst", "Ootel", "Tühi"])
-    assert sorted(_listed(client, naita="tulemusega")) == ["Ametlik", "Tekst"]
-    assert sorted(_listed(client, naita="tulemuseta")) == ["Ootel", "Tühi"]
-    assert _listed(client, tulemus=Outcome.NOT_REFLECTED) == ["Ametlik"]
-    assert _listed(client, tulemus=Outcome.REFLECTED) == ["Tekst"]
-    assert _listed(client, toend=EvidenceLevel.ALIGNMENT) == ["Tekst"]
-    assert _listed(client, toend=EvidenceLevel.DIRECT) == ["Ametlik"]
+    assert sorted(_listed(client)) == sorted(["Jah1", "Osa", "Ei1", "Teadmata", "Tühi"])
+    assert sorted(_listed(client, naita="tulemusega")) == ["Ei1", "Jah1", "Osa", "Teadmata"]
+    assert _listed(client, naita="tulemuseta") == ["Tühi"]
+    assert _listed(client, tulemus=Verdict.YES) == ["Jah1"]
+    assert _listed(client, tulemus=Verdict.UNSURE) == ["Teadmata"]
+    # The list shows the lawyer's mark and the evidence of the place they chose.
+    listed = client.get(reverse("reporting:proposal_rows"), YEAR_2026).content.decode()
+    assert "<td>Jah</td>" in listed and f"<td>{EvidenceLevel.DIRECT.label}</td>" in listed
     # Each number on the page links to a list of exactly that many rows.
     block = body[body.index(TITLE) :]
     for href, count in re.findall(r'<a href="(/statistika/ettepanekud/[^"]+)">(\d+)</a>', block):
@@ -330,7 +333,7 @@ def test_every_numbers_list_holds_exactly_the_proposals_counted(client, speciali
         assert len(re.findall(r'#ai-outcomes">[^<]+</a></td>', listed)) == int(count), href
     # Every row opens the Teema's «AI» tab at the outcomes.
     listed = client.get(reverse("reporting:proposal_rows"), YEAR_2026).content.decode()
-    url = reverse("matters:matter_ai", kwargs={"pk": official.matter_id}) + "#ai-outcomes"
+    url = reverse("matters:matter_ai", kwargs={"pk": yes.matter_id}) + "#ai-outcomes"
     assert url in listed
 
 

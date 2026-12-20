@@ -10,8 +10,10 @@ from app.ai_helpers.enums import (
     Helper,
     ListingState,
     Outcome,
+    ProposalAction,
     ProposalStage,
     ProposalStatus,
+    Verdict,
 )
 from app.core.models import BaseModel
 
@@ -401,6 +403,50 @@ class KodaProposal(BaseModel):
         verbose_name="otsustaja",
     )
     decided_at = models.DateTimeField(null=True, blank=True, verbose_name="otsustatud")
+    #: The lawyer's mark and their own words (owner, 20.12.2026). Empty: not marked yet.
+    verdict = models.CharField(
+        max_length=8, choices=Verdict.choices, blank=True, default="", verbose_name="hinnang"
+    )
+    note = models.TextField(blank=True, verbose_name="juristi märkus")
+    marked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="märkija",
+    )
+    marked_at = models.DateTimeField(null=True, blank=True, verbose_name="märgitud")
+    #: The pointer the lawyer chose as the place that shows it («Vali allikas»).
+    chosen_outcome = models.ForeignKey(
+        "ProposalOutcome",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="valitud allikas",
+    )
+    #: A proposal merged into another («Ühenda»): it leaves the ledger (DISMISSED) and its
+    #: passages and pointers are shown with the one it was merged into.
+    merged_into = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="merged",
+        verbose_name="ühendatud ettepanekuga",
+    )
+    #: The listing's guess that this proposal repeats another of the same opinion.
+    repeats = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="võimalik kordus",
+    )
+    #: Added by a lawyer, not found by the model («Lisa ettepanek»).
+    by_hand = models.BooleanField(default=False, verbose_name="käsitsi lisatud")
 
     class Meta:
         verbose_name = "koja ettepanek (AI)"
@@ -413,6 +459,10 @@ class KodaProposal(BaseModel):
             ),
             models.UniqueConstraint(
                 fields=["submission", "position"], name="ai_helpers_koda_proposal_place"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(verdict__in=["", *Verdict.values]),
+                name="ai_helpers_koda_proposal_verdict",
             ),
         ]
 
@@ -519,6 +569,41 @@ class ProposalOutcome(BaseModel):
 
     def __str__(self) -> str:
         return f"{self.proposal_id} {self.stage} {self.outcome}"
+
+
+class ProposalChange(BaseModel):
+    """One thing a person did to a proposal of the ledger, kept for good (owner, 20.12.2026).
+
+    ``before`` and ``after`` hold what changed (wording, mark, note, the proposal merged into),
+    so an edit, a merge or a removal can always be read back and undone by hand.
+    """
+
+    proposal = models.ForeignKey(
+        KodaProposal, on_delete=models.CASCADE, related_name="changes", verbose_name="ettepanek"
+    )
+    action = models.CharField(max_length=8, choices=ProposalAction.choices, verbose_name="tegevus")
+    before = models.JSONField(default=dict, blank=True, verbose_name="enne")
+    after = models.JSONField(default=dict, blank=True, verbose_name="pärast")
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="+",
+        verbose_name="tegija",
+    )
+
+    class Meta:
+        verbose_name = "ettepaneku muudatus"
+        verbose_name_plural = "ettepanekute muudatused"
+        ordering = ["created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(action__in=ProposalAction.values),
+                name="ai_helpers_proposal_change_action",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.proposal_id} {self.action}"
 
 
 class StageCheck(BaseModel):
