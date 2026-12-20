@@ -1071,7 +1071,9 @@ def test_the_detail_page_asks_about_visibility_once(
         propose(binary, matter)
     act_as(behind_the_gate, reader)
 
-    with django_assert_max_num_queries(12):
+    # 13: one more since 20.12.2026 — the letter's paragraphs from a document
+    # reading of the same bytes (app/legacy_import/letter_paragraphs.py).
+    with django_assert_max_num_queries(13):
         assert behind_the_gate.get(detail_url(binary)).status_code == 200
 
 

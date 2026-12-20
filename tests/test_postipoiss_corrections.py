@@ -13,7 +13,6 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.utils import timezone
 
-from app.core.errors import DomainError
 from app.legacy_import import postipoiss
 from app.legacy_import.opinion_binary import OpinionArchiveBinary
 from app.legacy_import.opinion_search import rebuild_archive_index
@@ -27,6 +26,7 @@ from app.legacy_import.postipoiss_models import (
     PostipoissPairing,
 )
 from tests import factories
+from tests.refusals import refused
 
 pytestmark = pytest.mark.django_db
 
@@ -206,9 +206,11 @@ def test_the_command_needs_a_corrections_file():
 
 def test_a_malformed_corrections_file_is_an_error_not_an_empty_list(tmp_path):
     path = tmp_path / "bad.json"
-    path.write_text('{"wrong_files": [{"kirja_id": "V2031-0027", "sha256": "x"}]}')
+    path.write_text(
+        '{"wrong_files": [{"kirja_id": "V2031-0027", "sha256": "x", "belongs_to": "V2031-0025"}]}'
+    )
 
-    with pytest.raises(DomainError):
+    with refused("Postipoisi paranduste failis on puudulik rida."):
         load_corrections(path)
 
 

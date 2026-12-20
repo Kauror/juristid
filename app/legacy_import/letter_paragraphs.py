@@ -47,38 +47,50 @@ def letter_paragraphs(*, binary: Any, letters: Any, text: Any) -> list[str]:
 
 
 def _document_reading(sha256: str) -> list[str]:
-    """Paragraphs from a document version's text of the same bytes, if one exists."""
-    from app.documents.derivatives import DocumentDerivative, DocumentTextFragment
+    """Paragraphs from a document version's text of the same bytes, if one exists.
+
+    One query: every active text fragment of these bytes, the extracted text
+    before OCR and the oldest version first; the first derivative is used.
+    """
+    from django.db.models import Case, IntegerField, Value, When
+
+    from app.documents.derivatives import DocumentTextFragment
     from app.documents.enums import DerivativeKind, DerivativeStatus, LocatorKind
 
-    for kind in (DerivativeKind.EXTRACTED_TEXT, DerivativeKind.OCR_TEXT):
-        derivative = (
-            DocumentDerivative.objects.filter(
-                version__sha256=sha256, kind=kind, status=DerivativeStatus.ACTIVE
+    rows = (
+        DocumentTextFragment.objects.filter(
+            derivative__version__sha256=sha256,
+            derivative__status=DerivativeStatus.ACTIVE,
+            derivative__kind__in=[DerivativeKind.EXTRACTED_TEXT, DerivativeKind.OCR_TEXT],
+        )
+        .annotate(
+            preference=Case(
+                When(derivative__kind=DerivativeKind.EXTRACTED_TEXT, then=Value(0)),
+                default=Value(1),
+                output_field=IntegerField(),
             )
-            .order_by("version__created_at", "pk")
-            .only("pk")
-            .first()
         )
-        if derivative is None:
-            continue
-        fragments = list(
-            DocumentTextFragment.objects.filter(derivative=derivative)
-            .order_by("ordinal")
-            .values_list("text", "locator_kind")
-        )
-        if not any(fragment_text.strip() for fragment_text, _ in fragments):
-            continue
-        paged = all(locator == LocatorKind.PAGE for _, locator in fragments)
-        if paged:
-            return _bounded(_pages_as_paragraphs(fragment_text for fragment_text, _ in fragments))
-        return _bounded(
-            line.strip()
-            for fragment_text, _ in fragments
-            for line in fragment_text.splitlines()
-            if line.strip()
-        )
-    return []
+        .order_by("preference", "derivative__version__created_at", "derivative_id", "ordinal")
+        .values_list("derivative_id", "text", "locator_kind")
+    )
+    chosen: Any = None
+    fragments: list[tuple[str, str]] = []
+    for derivative_id, fragment_text, locator in rows.iterator():
+        if chosen is None:
+            chosen = derivative_id
+        if derivative_id != chosen:
+            break
+        fragments.append((fragment_text, locator))
+    if not any(fragment_text.strip() for fragment_text, _ in fragments):
+        return []
+    if all(locator == LocatorKind.PAGE for _, locator in fragments):
+        return _bounded(_pages_as_paragraphs(fragment_text for fragment_text, _ in fragments))
+    return _bounded(
+        line.strip()
+        for fragment_text, _ in fragments
+        for line in fragment_text.splitlines()
+        if line.strip()
+    )
 
 
 def _pages_as_paragraphs(pages: Any) -> list[str]:
