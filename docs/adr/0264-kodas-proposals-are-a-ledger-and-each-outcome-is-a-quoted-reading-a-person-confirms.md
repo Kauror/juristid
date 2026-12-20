@@ -184,9 +184,11 @@ build it.
 3. **The words side by side.** Each place shows koda's words beside the law's text; runs of three or more words
    they share are marked (`outcomes_teema.shared`). A later stage that quotes the same passage is one line
    («sama säte, sama sõnastus»), unless it is the chosen place. The model's reason sits under both.
-4. **The answer saves the proof.** When the places a proposal has all quote one passage, answering saves the
-   latest stage's place as the chosen source (`ledger.choose_source`, in the same transaction as the mark).
-   «Vali allikas» is shown only when the places quote different passages; a source already chosen is kept.
+4. **The answer saves the proof.** Of the places whose guess points the way the lawyer answered (✓ for «Jah»
+   and «Osaliselt», ✕ for «Ei»), when they all quote one passage, answering saves the earliest, the one the tab
+   shows in full, as the chosen source (`ledger.choose_source`, in the same transaction as the mark). So «Jah»
+   never makes a ✕ place a Töövõidu kandidaat. «Vali allikas» is shown when the places quote different
+   passages, or when an answer saved none; a source already chosen is kept.
 5. **One count.** Above the list: proposals, the model's ✓ and ✕ (by its latest guess) and how many a lawyer
    has answered («üle vaadatud»). The tab's other AI sections are folded; this one, and a valdkond proposal
    waiting for a decision, stay open.

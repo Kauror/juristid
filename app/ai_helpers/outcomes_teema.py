@@ -239,8 +239,10 @@ def _item(
         else None,
         "pointers": pointers,
         "suggest": _suggest(rows),
-        # Only when the model found different places does the lawyer choose one.
-        "several": _distinct(_places(rows)) > 1,
+        # The lawyer chooses a place when the model found different ones, or when an answer
+        # saved none (no place pointed the way the lawyer answered).
+        "several": _distinct(_places(rows)) > 1
+        or (bool(proposal.verdict) and proposal.chosen_outcome_id is None and bool(rows)),
         "victory": proposal.verdict in VICTORY_VERDICTS
         and proposal.chosen_outcome_id is not None
         and matter.is_open,
@@ -347,21 +349,30 @@ def decide_outcome(user: Any, matter: Any, key: str, decision: str, post: Any) -
     raise DomainError(UNKNOWN)
 
 
+def _agrees(row: ProposalOutcome, verdict: str) -> bool:
+    """Whether the model's guess at ``row`` points the way the lawyer answered: a ✓ place for
+    «Jah» and «Osaliselt», a ✕ place for «Ei»."""
+    step = STEP.get(str(row.outcome), "unclear")
+    return step == ("no" if verdict == Verdict.NO else "yes")
+
+
 def _proof(user: Any, matter: Any, proposal: KodaProposal) -> ProposalOutcome | None:
-    """The place an answer saves as its proof by itself: the latest stage's, when every place
-    the model found quotes the same passage. None when one is chosen already or there are
-    different places to choose from («Vali allikas»)."""
+    """The place an answer saves as its proof by itself: of the places whose guess points the
+    way the lawyer answered, the earliest, the one the tab shows in full (a later stage quoting
+    it is one line), when they all quote the same passage. None when a place is chosen
+    already, when no place agrees with the answer, or when they quote different passages:
+    then the lawyer chooses («Vali allikas»)."""
     if proposal.chosen_outcome_id is not None:
         return None
     family = _owners(user, matter).filter(Q(pk=proposal.pk) | Q(merged_into=proposal))
     order = {str(stage): place for place, stage in enumerate(STAGE_ORDER)}
     rows = sorted(
-        _places(list(_outcomes(family))),
+        (r for r in _places(list(_outcomes(family))) if _agrees(r, str(proposal.verdict))),
         key=lambda r: (order.get(str(r.stage), len(order)), r.created_at),
     )
     if not rows or _distinct(rows) > 1:
         return None
-    return rows[-1]
+    return rows[0]
 
 
 def _victory(row: ProposalOutcome, *, proposal: KodaProposal, matter: Any, actor: Any) -> str:

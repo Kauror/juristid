@@ -284,7 +284,7 @@ def test_shared_marks_runs_of_three_words_or_more():
 
 def test_answering_saves_the_one_place_shown_as_its_proof(client, specialist, ledger):
     """KO 20.12.2026: «Vali allikas» is an extra click when there is one place; the answer saves
-    it. The same passage at two stages is one place: the later stage's is kept."""
+    it. The same passage at two stages is one place: the earlier stage's, shown in full, is kept."""
     matter = ledger["matter"]
     two = ledger["proposals"][1]
     common = "Ettepanek pikendada aruande esitamise tähtaega arvestati"
@@ -306,11 +306,13 @@ def test_answering_saves_the_one_place_shown_as_its_proof(client, specialist, le
     # koda's words and the law's share «pikendada aruande esitamise tähtaega»: marked on both.
     assert card.count('<mark class="ledger__hit">pikendada aruande esitamise tähtaega</mark>') == 2
     assert 'ledger__answer--ai" aria-pressed="false">Jah</button>' in card
+    # The reading is the place shown in full; the act quoting it is the one line.
+    assert card.index("ledger__compare") < card.index("sama säte, sama sõnastus")
     _post(client, matter, "ettepanek", two.pk, "margi", hinnang="YES", markus="")
     two.refresh_from_db()
-    rows[ProposalStage.ADOPTED].refresh_from_db()
-    assert two.verdict == "YES" and two.chosen_outcome == rows[ProposalStage.ADOPTED]
-    assert rows[ProposalStage.ADOPTED].status == ProposalStatus.ACCEPTED
+    rows[ProposalStage.READING].refresh_from_db()
+    assert two.verdict == "YES" and two.chosen_outcome == rows[ProposalStage.READING]
+    assert rows[ProposalStage.READING].status == ProposalStatus.ACCEPTED
     sources = ProposalChange.objects.filter(proposal=two, action=ProposalAction.SOURCE)
     assert sources.count() == 1
     # A later answer keeps the place chosen.
@@ -324,6 +326,38 @@ def test_answering_chooses_nothing_when_the_model_found_different_places(special
     outcomes_teema.decide_proposal(specialist, matter, str(one.pk), "margi", {"hinnang": "YES"})
     one.refresh_from_db()
     assert one.verdict == "YES" and one.chosen_outcome is None
+
+
+def test_an_answer_saves_only_a_place_that_points_its_way(client, specialist, ledger):
+    """Review 20.12.2026: «Jah» never saves a ✕ place as its proof (it would become a
+    Töövõidu kandidaat), and «Ei» never a ✓ one; with none, the lawyer chooses."""
+    matter = ledger["matter"]
+    one = ledger["proposals"][0]
+    rows = ledger["outcomes"]
+    # «Ei»: the act's ✕ is the only place pointing that way, so it is the proof.
+    outcomes_teema.decide_proposal(specialist, matter, str(one.pk), "margi", {"hinnang": "NO"})
+    one.refresh_from_db()
+    assert one.chosen_outcome == rows[ProposalStage.ADOPTED]
+    # «Jah» on a proposal whose only place is ✕: nothing saved, «Vali allikas» offered.
+    two = ledger["proposals"][1]
+    quote = "Aruande esitamise tähtaeg on 10 päeva"
+    place, _ = outcomes.record(
+        two,
+        stage=ProposalStage.ADOPTED,
+        outcome="NOT_REFLECTED",
+        evidence_level="ALIGNMENT",
+        official=False,
+        quote=quote,
+        evidence=_evidence(quote, "akt2", "Allikas akt2"),
+    )
+    outcomes_teema.decide_proposal(specialist, matter, str(two.pk), "margi", {"hinnang": "YES"})
+    two.refresh_from_db()
+    assert two.verdict == "YES" and two.chosen_outcome is None
+    client.force_login(specialist)
+    card = _section(client, matter).split(f'id="ettepanek-{two.pk}"', 1)[1]
+    card = card.split("</article>", 1)[0]
+    assert f'name="leid" value="{place.pk}"' in card and 'value="vali"' in card
+    assert "Lisa töövõidu kandidaadiks" not in card
 
 
 def test_the_other_ai_sections_are_folded(client, specialist, ledger):
