@@ -43,12 +43,14 @@
 # KO 20.12.2026 (arhiivikiri «This is broken»; «can we get paragraphs … keep that structure»): kirja tekst lõikudena kogu laiuses. Kuupäev = paigalduse päev.
 # KO 20.12.2026 («Yes, that's fine. Okay, you can build this now.»; makett 3, Teema 2026_105): «Kas arvestati?», «Ei tea» ära, ✓/✕. Kuupäev = paigalduse päev.
 # KO 20.12.2026 («Start building the past memory … when a new topic comes in … a search will run»; ADR 0265): «Varasemad seisukohad», KO 16:00Z: sees uutele teemadele. Kuupäev = paigalduse päev; tekst ootab KO kinnitust.
+# KO 20.12.2026 («if it's free and no AI … let's run it all»): ka ülejäänud Postipoisi kirjade failid loetakse serveris (dokumendilugeja, ilma AI-ta). Kuupäev = paigalduse päev.
 [[day]]
 date = 2026-12-20
 basis = "deployment"
 changes = [
   "Teema: menetluse kulg kasutab nüüd kogu rea laiust; viimane samm on rea paremas servas, mitte keskel. Varem jäi kahe sammuga ajajoone parem pool tühjaks.",
   "Arhiivikiri: kirja tekst on nüüd lõikudena, nagu kirjas endas (pöördumine, viited, lõigud eraldi), kui sama fail on loetud teema dokumendina; «Näita kogu teksti» kasutab kogu veeru laiust.",
+  "Arhiivikiri: lõikudena on nüüd ka nende kirjade tekst, mille faili ei olnud teema dokumendina loetud. Kirja fail loetakse serveris samamoodi nagu teema dokumendid, ilma AI-ta; loetud tekst on ka arhiivi otsingus.",
   "Statistika: joonte, virnas ja kõrvuti tulpade joonised täidavad nüüd kogu paneeli laiuse ja venivad koos aknaga; varem jäid need paneeli vasakusse poolde. Kirjad ja punktid jäävad sama suureks.",
   "Minu jõustumised: päeva jõustumiste loetelu on nüüd vasakul ja kalender paremal. Lehe ülaosast on eemaldatud «Järgmised jõustumised» kaardid, sest sama näitab päeva loetelu.",
   "Teema «AI» vahekaart, «Koja ettepanekute arvestamine»: AI ei otsusta enam, kas koja ettepanekut arvestati. Iga ettepaneku all on kohad, kus AI arvab, et see võib olla arvestatud: allikas, lõik ja AI põhjendus koos hinnanguga «võib olla arvestatud», «ei paista arvestatud» või «ei selgu». Jurist märgib ettepanekule «Jah», «Osaliselt», «Ei» või «Ei tea», võib lisada oma märkuse ja valib koha, mis seda näitab («Vali allikas»). Töövõidu kandidaadiks saab lisada «Jah» või «Osaliselt» märgitud ettepaneku valitud allika.",

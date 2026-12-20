@@ -55,7 +55,7 @@ def _document_reading(sha256: str) -> list[str]:
     from django.db.models import Case, IntegerField, Value, When
 
     from app.documents.derivatives import DocumentTextFragment
-    from app.documents.enums import DerivativeKind, DerivativeStatus, LocatorKind
+    from app.documents.enums import DerivativeKind, DerivativeStatus
 
     rows = (
         DocumentTextFragment.objects.filter(
@@ -81,6 +81,19 @@ def _document_reading(sha256: str) -> list[str]:
         if derivative_id != chosen:
             break
         fragments.append((fragment_text, locator))
+    return fragments_as_paragraphs(fragments)
+
+
+def fragments_as_paragraphs(fragments: list[tuple[str, str]]) -> list[str]:
+    """One parse's text fragments, ``(text, locator_kind)``, as paragraphs.
+
+    A PDF's fragments are pages, whose wrapped lines are rejoined; anything else
+    (a Word file's paragraphs) keeps every non-empty line as its own paragraph.
+    Shared with `letter_reading`, so a letter read today and one read as a Teema
+    document come out the same.
+    """
+    from app.documents.enums import LocatorKind
+
     if not any(fragment_text.strip() for fragment_text, _ in fragments):
         return []
     if all(locator == LocatorKind.PAGE for _, locator in fragments):
