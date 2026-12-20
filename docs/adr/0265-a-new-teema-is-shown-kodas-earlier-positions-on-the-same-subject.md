@@ -1,0 +1,63 @@
+# 0265 — A new Teema is shown koda's earlier positions on the same subject
+
+Date: 2026-12-20 · Status: **Proposed** (owner's request of 20.12.2026: «Start building the past memory … when a new
+topic comes in … maybe the next day … a search will run showing the topics that we've had similar and their
+contents, because we have a system right in there right now which tries to find other similar topics»; idea 4 of the
+19.12.2026 AI ideas study; owner's answers of 20.12.2026 14:21Z in §2, §3, §4, §5). Migrations `ai_helpers.0011`, `ai_usage.0008`. Amends ADR 0255 (one more helper) and
+reads ADR 0062/0087's engine without changing it.
+
+## Context
+
+ADR 0087 §3 gave «Võimalikud seosed» a card that says whether koda *did* something on an earlier Teema and refused to
+say *what*: «producing a précis of an earlier Koda position is explicitly outside v1». The department still answers
+that question by opening each file. Every sent opinion now has a one-line «Kokkuvõte» (ADR 0255 §3.2), and a model
+can read a dozen of them and their opening pages for a few cents.
+
+## Decision
+
+1. **One more helper, off by default.** `Helper.PAST_POSITIONS` «Varasemad seisukohad», its switch created off by
+   `ai_helpers.0011`, scope and batch as every helper's (ADR 0255 §1–§2). Ledger service `ai_helper_past_positions`,
+   inside the nightly spending limit (`spend.SERVICES`).
+2. **The shortlist is «Võimalikud seosed», unchanged and free.** `engine.related_matter_candidates` and
+   `engine.opinion_candidates` for the Teema, all years, read as its vastutaja or the lawyer who pressed «Käivita
+   kohe» (a nightly Teema without an active vastutaja is skipped).
+   No new matcher, no embeddings, no new search index (ADR 0087 §1, §7). The engine's threshold decides what may be
+   sent; the model only chooses among it.
+3. **It reads everything, and says only that a «Piiratud» one exists.** Owner, 20.12.2026: «It has to read
+   everything. If there is a limited topic, it has to say, there is data in the limited topic about this, which then
+   the lawyer can ask permission to access». So, unlike ADR 0255 §5's other helpers, «Piiratud» Teemad and opinions
+   are read and sent («Piiratud» is a sensitivity label, not an access boundary: ADR 0181); TEST and deleted Teemad
+   are not. On the tab such an opinion is only «Piiratud teemas on selle kohta andmeid.» and the Teema's number —
+   never its title, summary, the model's line or passage. E-mail addresses and phone numbers are removed
+   (`koda_said.scrub`); text inside `<topic>` / `<opinion>` tags is made inert (`prompt_data`) and named data in the
+   system prompt. At most 12 opinions, 2 of one Teema, 4 000 characters of each.
+4. **Every kept opinion rests on its own words.** The model keeps at most five, best first, with one line of why and
+   a passage found word for word in that opinion's text or «Kokkuvõte» (`riigikogu.analysis.quote_in`); an opinion
+   without one is dropped and recorded with why. No «where it differs» line: the owner, 20.12.2026, «when we have a
+   new topic incoming … there will not be an opinion for weeks», so there is nothing yet to differ from.
+5. **When it runs.** The nightly `ai-helpers` step, last in order: open Teemad created in the last 14 days with no
+   answer for their current words (title, «Lühikokkuvõte», «Koja seisukoht», own opinions' «Kokkuvõte»), so a new Teema
+   is searched the night after it comes in and again only when its words change; a failed request is retried on
+   later nights, three times in all. A lawyer who may write can start it for one Teema at once with «Käivita kohe» on
+   its «AI» tab (owner: «a button into the AI section where the lawyer can immediately call for the AI work»), once
+   per wording of the Teema; the tab is drawn for every Teema in scope so the button can be reached. A run by hand of
+   the whole helper (Haldus «Käivita kohe», `run_ai_helpers --helper PAST_POSITIONS` without `--nightly`) also takes
+   older open Teemad, newest first: that is the one-time run over the open register, which the owner wants later.
+6. **Where it is read.** The Teema's «AI» tab: a not-restricted opinion only for a reader who may open it
+   (`Submission.visible_to`), a restricted one as in §3; «Kinnita» / «Jäta kõrvale» as `FindingDecision` on the
+   item's fingerprint. Nothing is written to the Teema or to any
+   opinion. Haldus → AI abilised lists the Teemad asked and why answers failed.
+
+## Consequences
+
+- One table (`ai_helpers_pastpositions`, reader-readable; the kit declares 211 public, 196 reader tables).
+- One request per new Teema, about 0.05–0.10 € with the default model; at 30–60 new Teemad a month, 3–6 €.
+- The engine's answer depends on the reader it runs as (a business reader sees everything, ADR 0181); what a person
+  is shown is decided by §3 and §6 at the time they read, not by who the search ran as.
+- «Käivita kohe» on a Teema runs inside the request (100 s model timeout) and outside the nightly limit, once per
+  wording of the Teema, so a lawyer cannot repeat it for the same words.
+
+## Reversibility
+
+High. Switch off on Haldus: nothing more is asked and the tab section goes. The table and the switch row are removed by
+reversing `ai_helpers.0011`.

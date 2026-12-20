@@ -16,6 +16,9 @@ class Helper(models.TextChoices):
     POSITIONS = "POSITIONS", "Teiste seisukohad"
     #: Koda's proposals and what became of them at each stage (ADR 0264).
     OUTCOMES = "OUTCOMES", "Koja ettepanekute arvestamine"
+    #: Koda's earlier opinions on the same act or subject as a new Teema (owner, 20.12.2026;
+    #: ADR 0265).
+    PAST_POSITIONS = "PAST_POSITIONS", "Varasemad seisukohad"
 
 
 class ProposalStatus(models.TextChoices):

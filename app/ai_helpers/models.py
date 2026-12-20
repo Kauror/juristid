@@ -677,3 +677,43 @@ class FindingDecision(BaseModel):
 
     def __str__(self) -> str:
         return f"{self.helper} {self.matter_id} {self.status}"
+
+
+class PastPositions(BaseModel):
+    """«Varasemad seisukohad» for one Teema: koda's earlier opinions the model kept (ADR 0265).
+
+    One row per Teema, replaced when the Teema's own words change (``digest``). ``items``
+    are the kept opinions, best first, each ``{submission, matter, why, quote, differs,
+    differs_quote, fingerprint}``; ``candidates`` the opinions that were sent; ``rejected``
+    the answers that failed the word-for-word check, with why. A person's «Kinnita» or
+    «Jäta kõrvale» is a `FindingDecision` on the item's fingerprint, so it outlives a re-ask.
+    """
+
+    matter = models.OneToOneField(
+        "matters.Matter", on_delete=models.CASCADE, related_name="+", verbose_name="teema"
+    )
+    #: SHA-256 of the Teema's own words the search started from.
+    digest = models.CharField(max_length=64, verbose_name="lähteteksti sõrmejälg")
+    status = models.CharField(
+        max_length=16, choices=ListingState.choices, db_index=True, verbose_name="olek"
+    )
+    items = models.JSONField(default=list, blank=True, verbose_name="leitud arvamused")
+    candidates = models.JSONField(default=list, blank=True, verbose_name="saadetud arvamused")
+    rejected = models.JSONField(default=list, blank=True, verbose_name="kontrolli ei läbinud")
+    attempts = models.PositiveSmallIntegerField(default=0, verbose_name="katseid")
+    model = models.CharField(max_length=80, blank=True, verbose_name="mudel")
+    asked_at = models.DateTimeField(null=True, blank=True, verbose_name="küsitud")
+
+    class Meta:
+        verbose_name = "varasemad seisukohad (AI)"
+        verbose_name_plural = "varasemad seisukohad (AI)"
+        ordering = ["-asked_at", "-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(status__in=ListingState.values),
+                name="ai_helpers_past_positions_status",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.matter_id} {self.status} {len(self.items or [])}"

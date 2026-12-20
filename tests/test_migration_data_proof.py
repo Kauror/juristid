@@ -69,6 +69,10 @@ POPULATED_PROOFS: dict[tuple[str, str], str] = {
         "tests/test_ai_helper_outcomes_core.py::"
         "test_the_migration_reverses_and_reapplies_over_a_ledger_and_switched_on_helpers"
     ),
+    ("ai_helpers", "0012_past_positions"): (
+        "tests/test_ai_helper_past_positions.py::"
+        "test_the_past_positions_migration_reverses_and_reapplies_over_a_search_and_switched_on_helpers"
+    ),
     # SEC-009 (docs/adr/0234): upgrade from the r94 schema over r94-shaped rows —
     # outstanding format-1 proposals retired, executed history kept.
     ("mcp_writes", "0002_trusted_approval_and_budgets"): (

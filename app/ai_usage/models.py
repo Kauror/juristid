@@ -77,6 +77,8 @@ class Service(models.TextChoices):
     AI_HELPER_POSITIONS = "ai_helper_positions", "AI abiline: teiste seisukohad"
     AI_HELPER_PROPOSALS = "ai_helper_proposals", "AI abiline: koja ettepanekud"
     AI_HELPER_OUTCOMES = "ai_helper_outcomes", "AI abiline: ettepanekute arvestamine"
+    #: «Varasemad seisukohad» (docs/adr/0265).
+    AI_HELPER_PAST_POSITIONS = "ai_helper_past_positions", "AI abiline: varasemad seisukohad"
     #: «Küsi andmetelt» on Statistika (docs/adr/0260).
     STATS_CHAT = "stats_chat", "Küsi andmetelt (Statistika)"
 

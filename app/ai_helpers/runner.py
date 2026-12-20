@@ -30,6 +30,8 @@ NIGHTLY = (
     Helper.ADDRESSEES,
     Helper.POSITIONS,
     Helper.OUTCOMES,
+    # Last: a new Teema's earlier positions wait a night more sooner than the others.
+    Helper.PAST_POSITIONS,
 )
 
 OFF = "väljas"
@@ -106,6 +108,11 @@ def may_ask(result: Result) -> bool:
     return False
 
 
+def is_nightly() -> bool:
+    """Whether the run going on is the nightly step's (under the night's spending limit)."""
+    return isinstance(_gate, spend.Gate)
+
+
 def _load() -> None:
     """Import the helpers' modules so their runners are registered."""
     import importlib
@@ -120,6 +127,7 @@ def _load() -> None:
         "outcomes",
         # The «AI» tab section, decisions and Haldus panel of «Koja ettepanekute arvestamine».
         "outcomes_teema",
+        "past_positions",
     ):
         try:
             importlib.import_module(f"app.ai_helpers.{name}")

@@ -7118,4 +7118,22 @@
   if (similar) {
     keepStillBelow(similar);
   }
+
+  /* A button that starts a long request says so while it runs and cannot be
+     pressed twice: «Käivita kohe» of «Varasemad seisukohad» becomes «Otsin…»
+     (owner, 20.12.2026). The form carries what the button would have posted in
+     a hidden field, so disabling the button sends the same request. */
+  document.addEventListener("submit", function (event) {
+    var form = event.target;
+    if (!form || !form.querySelector) {
+      return;
+    }
+    var button = form.querySelector("button[data-busy-label]");
+    if (!button || button.disabled) {
+      return;
+    }
+    button.textContent = button.getAttribute("data-busy-label");
+    button.setAttribute("aria-busy", "true");
+    button.disabled = true;
+  });
 })();
