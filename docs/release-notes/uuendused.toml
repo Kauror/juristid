@@ -32,6 +32,14 @@
 # KO 19.12.2026 («run 10 and see how much that costs»; proovijooks): AI abilised loevad ümbrikuna saadetud arvamusest ümbrikus olevat dokumenti. Kuupäev = paigalduse päev.
 # KO 19.12.2026 («anna tagasisidet just blocks the content, the box should be seethru»): tagasiside valikukast 90% läbipaistev.
 # KO 19.12.2026 («from the screenshot its not clear which part of the page was pointed to»): märgitud koht ekraanipildil ja suurendatult.
+# KO 20.12.2026 («Can you make it smaller? Like 50% smaller»): «Anna tagasisidet» nupp umbes poole väiksem.
+[[day]]
+date = 2026-12-20
+basis = "deployment"
+changes = [
+  "Tagasiside: nupp «Anna tagasisidet» on umbes poole väiksem ja katab lehest vähem.",
+]
+
 [[day]]
 date = 2026-12-19
 basis = "deployment"

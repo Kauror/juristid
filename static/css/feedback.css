@@ -9,14 +9,16 @@
   z-index: 950;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 16px;
+  gap: 5px;
+  /* About half the size it was (KO 20.12: «really, really huge»); never under the 24 px target. */
+  min-height: var(--target-min);
+  padding: 3px 9px;
   border: 1px solid var(--accent-border);
   border-radius: var(--radius-control);
   background: var(--accent-primary);
   color: var(--text-inverse);
   font: inherit;
-  font-size: 0.95rem;
+  font-size: 0.75rem;
   font-weight: 600;
   box-shadow: var(--shadow-popover);
   cursor: pointer;
@@ -24,7 +26,7 @@
 
 /* Room under the page's last line, so the button never covers it. */
 body:has(> [data-fbk-root]) .app__footer {
-  padding-bottom: 72px;
+  padding-bottom: 44px;
 }
 
 .fbk-fab:hover {
@@ -37,7 +39,7 @@ body:has(> [data-fbk-root]) .app__footer {
 }
 
 .fbk-fab__mark {
-  font-size: 1.1rem;
+  font-size: 0.8rem;
   line-height: 1;
 }
 
