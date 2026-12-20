@@ -34,12 +34,6 @@
 # KO 20.12.2026 («the AI only points the place … the lawyer can modify the text in there, can merge, delete them»; ADR 0264 muudatus 20.12): juristi hinnang ettepanekule. Kuupäev = paigalduse päev.
 # KO 19.12.2026 («from the screenshot its not clear which part of the page was pointed to»): märgitud koht ekraanipildil ja suurendatult.
 # KO 20.12.2026 («Can you make it smaller? Like 50% smaller»): «Anna tagasisidet» nupp umbes poole väiksem.
-[[day]]
-date = 2026-12-20
-basis = "deployment"
-changes = [
-  "Tagasiside: nupp «Anna tagasisidet» on umbes poole väiksem ja katab lehest vähem. Ekraanipildil on märgitud koht nüüd õiges kohas (varem oli raam ja tumendus nihkes).",
-]
 
 [[day]]
 date = 2026-12-20
@@ -49,6 +43,7 @@ changes = [
   "Teema «AI» vahekaart: koja ettepanekut saab nüüd muuta («Muuda»), sama soovi kaks või enam ettepanekut ühendada («Ühenda»), eemaldada («Eemalda») ja eemaldatu taastada («Taasta»). «Lisa ettepanek» lisab arvamusele ettepaneku, mille AI vahele jättis. Iga muudatus jääb ajalukku.",
   "Teema «AI» vahekaart: AI loetleb arvamuse iga ettepaneku ühe korra ka siis, kui arvamuse kokkuvõte seda kordab. Kui ettepanek võib korrata sama arvamuse varasemat ettepanekut, on selle all «Võimalik kordus» ja nupp «Ühenda». Ministeeriumi koondvastus («Arvestatud» mitme kommentaari kohta) märgitakse ainult ettepanekutele, millele vastus tegelikult vastab, ja iga leitud koha juures on lühike põhjendus. Enne seda muudatust leitud kohad jäävad, kuni arvamuse ettepanekud loetakse uuesti.",
   "Statistika: «Koja ettepanekute arvestamine» loeb nüüd ainult juristi märgitud ettepanekuid ja näitab, mitu on märgitud «Jah», «Osaliselt», «Ei» ja «Ei tea». Ühendatud ettepanek loetakse üks kord. Tõendi liikide read on plokist ära; valitud allika tõend on ettepanekute loetelus.",
+  "Tagasiside: nupp «Anna tagasisidet» on umbes poole väiksem ja katab lehest vähem. Ekraanipildil on märgitud koht nüüd õiges kohas (varem oli raam ja tumendus nihkes).",
 ]
 
 [[day]]
