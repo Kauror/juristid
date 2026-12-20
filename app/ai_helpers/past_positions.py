@@ -93,8 +93,10 @@ NOT_IN_LIST = "arvamust ei olnud saadetute seas"
 NO_QUOTE = "tsitaati arvamuse tekstist ei leitud"
 #: An earlier opinion that is «Piiratud» or in a «Piiratud» Teema, on the «AI» tab.
 RESTRICTED_LINE = "Piiratud teemas on selle kohta andmeid."
-SEARCHED = "Varasemad seisukohad on otsitud."
-ALREADY_SEARCHED = "Selle teema varasemad seisukohad on juba otsitud."
+#: The words of «Käivita kohe» while the search runs (owner, 20.12.2026); the button says them.
+BUSY = "Otsin…"
+#: «Käivita kohe» once more for the same words (owner, 20.12.2026).
+ALREADY_SEARCHED = "Otsing on juba tehtud."
 #: «Käivita kohe» on a Teema runs inside a page request (`runner.NOW_LIMIT`'s 120 s).
 NOW_TIMEOUT = 100.0
 UNKNOWN = "Tundmatu otsus."
@@ -544,6 +546,7 @@ def section(user: Any, matter: Any) -> dict[str, Any]:
         "items": items,
         "may_run": may_run(matter),
         "restricted_line": RESTRICTED_LINE,
+        "busy": BUSY,
     }
 
 
@@ -565,7 +568,7 @@ def run_now(user: Any, matter: Any, client: Any = None) -> str:
     row = ask_one(matter, result, client, viewer=user, timeout=NOW_TIMEOUT)
     if row is None or row.status != ListingState.DONE:
         raise DomainError(runner.FAILED.capitalize() + ".")
-    return SEARCHED
+    return ""  # the tab shows what was found
 
 
 @ai_teema.decider(SLUG, Helper.PAST_POSITIONS)

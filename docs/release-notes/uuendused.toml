@@ -53,7 +53,7 @@ changes = [
   "Minu statistika: hall märkus «≥ 8 tähendab…» ja plokk «Sissetulev seire» on ära võetud ning «Saadetud arvamused» kirjete all ei kordu enam «Arvamus saadetud».",
   "Teemad → Arvamused: ridade all saab valida «näita korraga» 12, 20, 50, 100 või kõik.",
   "Haldus → Tagasiside: lahendatud kommentaarid jäävad alles ja on suletud lahtrid, mida saab avada; vaikimisi näed kõiki, mitte ainult avatuid.",
-  "Haldus → AI abilised: uus abiline «Varasemad seisukohad». See on välja lülitatud, kuni administraator selle sisse lülitab. Sisse lülitatult otsitakse uuele teemale järgmisel ööl kõigi aastate varasemaid teemasid samal õigusaktil või teemal ning teema «AI» vahekaardil on kuni viis varasemat koja arvamust koos kokkuvõtte, AI põhjenduse ja lõiguga arvamusest. Nupp «Käivita kohe» teeb otsingu kohe. Piiratud teema arvamuse kohta näidatakse ainult, et seal on selle kohta andmeid.",
+  "Haldus → AI abilised: uus abiline «Varasemad seisukohad». See on välja lülitatud, kuni administraator selle sisse lülitab. Sisse lülitatult otsitakse uuele teemale järgmisel ööl kõigi aastate varasemaid teemasid samal õigusaktil või teemal ning teema «AI» vahekaardil on kuni viis varasemat koja arvamust koos kokkuvõtte, AI põhjenduse ja lõiguga arvamusest. Nupp «Käivita kohe» teeb otsingu kohe; otsingu ajal on nupul «Otsin…». Piiratud teema arvamuse kohta näidatakse ainult, et seal on selle kohta andmeid.",
 ]
 
 [[day]]

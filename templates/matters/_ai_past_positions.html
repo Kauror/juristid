@@ -9,7 +9,8 @@ kõrvale» as on the other sections; an opinion set aside is not shown.
 {% if section.may_run and ai_may_decide %}
 <form class="classify__form classify__form--inline" method="post" action="{% url 'matters:matter_ai_decide_key' pk=matter.pk helper='varasemad' %}">
   {% csrf_token %}
-  <button type="submit" name="otsus" value="kaivita" class="button button--primary button--tiny">Käivita kohe</button>
+  <input type="hidden" name="otsus" value="kaivita">
+  <button type="submit" class="button button--primary button--tiny" data-busy-label="{{ section.busy }}">Käivita kohe</button>
 </form>
 {% endif %}
 {% if section.items %}

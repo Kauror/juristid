@@ -364,15 +364,16 @@ def test_a_writer_runs_it_at_once_and_only_once_for_the_same_words(client, speci
     monkeypatch.setattr(past_positions, "ask_one", lambda *a, **k: real(*a[:2], fake, **k))
     client.force_login(specialist)
     tab = client.get(_tab(current)).content.decode()
-    assert "Käivita kohe" in tab
+    assert "Käivita kohe" in tab and 'data-busy-label="Otsin…"' in tab
     answer = client.post(_decide_url(current), {"otsus": "kaivita"})
     assert answer.status_code == 302 and len(fake.requests) == 1
     row = PastPositions.objects.get(matter=current)
     assert row.items and row.attempts == 1
     assert "Käivita kohe" not in client.get(_tab(current)).content.decode()
 
-    client.post(_decide_url(current), {"otsus": "kaivita"})
+    again = client.post(_decide_url(current), {"otsus": "kaivita"}, follow=True)
     assert len(fake.requests) == 1
+    assert past_positions.ALREADY_SEARCHED in again.content.decode()
 
 
 @pytest.mark.django_db
