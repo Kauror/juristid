@@ -18971,6 +18971,24 @@ a.statpanel__note {
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
+/* «Koja ettepanekute arvestamine» (owner, 20.12.2026): a proposal's tick for «Ühenda» sits
+ * beside its text; the lawyer's note takes the form's width, the four marks under it. */
+.ledger__pick {
+  display: flex;
+  align-items: baseline;
+  gap: var(--spacing-2);
+}
+
+.ledger__note {
+  flex: 1 1 100%;
+}
+
+.ledger__add,
+.ledger__merge,
+.ledger__removed {
+  margin-top: var(--spacing-2);
+}
+
 .regwatch__body {
   display: flex;
   flex-direction: column;

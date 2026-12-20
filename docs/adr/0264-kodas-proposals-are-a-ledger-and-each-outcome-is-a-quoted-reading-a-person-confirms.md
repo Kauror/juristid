@@ -3,7 +3,8 @@
 Date: 2026-12-19 · Status: **Accepted** (owner's requests and decisions of 19.12.2026: «let's turn on the tool
 helpers that are already built … they should also go into the AI tab that we have on topics»; «tracking which of
 your own proposals reach the law … would be extremely useful»; the six decisions recorded in §6). Migrations
-`ai_helpers.0008`, `ai_usage.0007`, `ai_helpers.0009` (amendment 19.12.2026). Amends ADR 0255 (two more helpers)
+`ai_helpers.0008`, `ai_usage.0007`, `ai_helpers.0009` (amendment 19.12.2026), `ai_helpers.0010` (amendment
+20.12.2026). Amends ADR 0255 (two more helpers)
 and applies ADR 0227 under a helper's switch.
 
 ## Context
@@ -113,3 +114,58 @@ opinions of 2026 are sent that way.
    reads again the opinions the first run settled from a container's list, and any opinion whose file is read
    only later. An opinion with an accepted or a set-aside proposal is never read again, so nothing a person has
    seen or decided moves. The earlier answers of «Mida koda ütles» and «Arvamuse adressaadid» are left as they are.
+
+## Amendment (20.12.2026): the model points, the lawyer decides
+
+The owner checked the first run of 2026 on five Teemad (20.12.2026) and found what a reading the model writes
+cannot settle: a ministry's answer «Arvestatud» for a whole block of comments was copied onto proposals it did
+not address; one ask was listed twice (a letter's body and its summary, a main ask and its fallback); a quote
+from the opinion's reasoning stood in for the ask itself. The owner: «it just has to point me that there is a
+possible that our opinion has been taken into account … then the lawyer should be able to add, yes, no, maybe»;
+«the lawyer can modify the text in there, can merge, delete them»; «let's build redesign. The AI only points the
+place, but it also can … compare the sections and show what has changed or why it was accepted».
+
+1. **A proposal's result is the lawyer's mark.** `KodaProposal.verdict` is «Jah», «Osaliselt», «Ei» or «Ei tea»
+   (`Verdict`), with the lawyer's own `note`, `marked_by` and `marked_at`; empty while not marked. A mark can be
+   changed at any time. The model's `ProposalOutcome` rows stay as they are written, and are shown as
+   **pointers**: the stage, the source and its passage, the model's reason, and its guess in the owner's words
+   — «võib olla arvestatud» (REFLECTED, PARTIAL), «ei paista arvestatud» (NOT_REFLECTED, REVERSED), «ei selgu»
+   (INSUFFICIENT). §6's «an official outcome counts at once» is withdrawn: nothing the model found counts on its
+   own, official or not.
+2. **«Vali allikas».** The lawyer chooses the pointer that shows what became of the proposal
+   (`KodaProposal.chosen_outcome`), which confirms that pointer. A pointer that is wrong is set aside
+   («Jäta kõrvale») as before. «Lisa töövõidu kandidaadiks» is offered only on the chosen pointer of a proposal
+   marked «Jah» or «Osaliselt», and the lawyer's note goes into the candidate's text.
+3. **The ledger is the lawyer's to correct** (`app.ai_helpers.ledger`). «Muuda» rewords a proposal (the model's
+   wording is kept in `proposed_text`); «Ühenda» merges two or more proposals of one Teema into the one koda made
+   first (earliest opinion, then its place in it): the others leave the ledger with `merged_into` set, and their
+   passages and pointers are shown with the one kept; «Eemalda» takes a proposal out of the ledger; «Taasta»
+   brings back a removed or merged one as it was; «Lisa ettepanek» adds a proposal the model missed to a sent
+   opinion (`by_hand`). Every one of these writes a `ProposalChange` (action, before, after, who, when), kept for
+   good. A merge carries the merged proposals' mark (when the kept one has none), source and notes into the
+   one kept, so a mark never leaves Statistika; «Taasta» on a merged proposal gives back the ones that had been merged
+   into it. A place a lawyer chose stays shown, and may still become a Töövõidu kandidaat, after a later reading of
+   the same stage replaces it as the current one. An opinion with a proposal in the ledger is never listed again by the model (amendment 19.12.2026 §2
+   already); a later re-listing leaves every opinion with a `ProposalChange` alone (`ledger.touched`).
+4. **Statistika counts marks.** The block counts the period's proposals in the ledger, how many a lawyer has
+   marked («Tulemusega») and not («Tulemuseta»), and the four marks; a merged or removed proposal is not
+   counted, so one ask counts once. The evidence-level lines are gone: evidence is the chosen pointer's, shown in
+   the list behind each number. Still department figures only (§6, amendment 19.12.2026 §5).
+5. **What the model is asked.** The listing lists each ask once: an ask the opinion's summary restates, or a
+   fallback to the main ask, is one proposal, and its passage is the sentence that asks, not the reasoning around
+   it. When it still sees a proposal as essentially the same ask as an earlier one of the opinion, it says so
+   (`same_as`); the later proposal points to the earlier (`KodaProposal.repeats`), shown as «Võimalik kordus» with
+   a one-click «Ühenda». Nothing is merged by itself. The ministry's table: a block answer («Arvestatud» for
+   several comments) is given only to the proposals whose ask its words address, the others are INSUFFICIENT. A
+   later text: a provision that is gone is said as «Sätet hilisemas tekstis ei ole.» with the passage that now
+   stands in its place. Every place gets one sentence of reason in Estonian. The cached analyses are not asked
+   again for this (the cache key is the proposals' and sources' digests): the places found before keep their
+   wording, a block «Arvestatud» included, until the opinion is listed again (§6), which gives new proposals and
+   so a new key. An opinion a person touched is not listed again: there the lawyer's mark is the result.
+6. **Listing again** (`manage.py relist_proposals --since 2026-01-01 [--apply]`): forgets the listing of every
+   opinion since the date that no person has touched (`ledger.touched`: a change of the ledger, a mark, a chosen
+   source, a proposal or place decided on), with its model-made proposals and places, and the stage checks of
+   the bills their Teemad follow, so the nightly helper lists and reads them again under the current request.
+   Without ``--apply`` it only counts. It is run on production only on the owner's word (it spends the nights'
+   budget). `outcomes.counted` stays for the Haldus panel's figures.
+

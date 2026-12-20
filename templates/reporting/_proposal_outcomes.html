@@ -1,6 +1,6 @@
 {% comment %}
 «Koja ettepanekute arvestamine» (docs/adr/0264, app/reporting/proposal_outcomes.py): the
-period's proposals, how many have a counted outcome, the final outcomes and their evidence.
+period's proposals, how many a lawyer has marked, and the marks (owner, 20.12.2026).
 Department figures only; every number opens the proposals it counted.
 {% endcomment %}
 <section class="statpanel statpanel--wide" aria-labelledby="stat-ettepanekud">
@@ -24,15 +24,6 @@ Department figures only; every number opens the proposals it counted.
       {% for line in block.outcomes %}
         <li class="statkey__row">
           <span class="statlegend__mark statseries--{{ line.slot }}"></span>
-          <span class="statkey__label">{{ line.label }}</span>
-          <span class="statkey__value">{% if line.count %}<a href="{{ line.url }}">{{ line.count }}</a>{% else %}0{% endif %}</span>
-          <span class="statkey__share">{{ line.share }}%</span>
-        </li>
-      {% endfor %}
-    </ul>
-    <ul class="statkey">
-      {% for line in block.levels %}
-        <li class="statkey__row">
           <span class="statkey__label">{{ line.label }}</span>
           <span class="statkey__value">{% if line.count %}<a href="{{ line.url }}">{{ line.count }}</a>{% else %}0{% endif %}</span>
           <span class="statkey__share">{{ line.share }}%</span>

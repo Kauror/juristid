@@ -31,6 +31,7 @@
 # KO 19.12.2026 (ekraanipilt «unreadable»): «Koja ettepanekute arvestamine» ettepanekute rida kogu laiuselt. Kuupäev = paigalduse päev.
 # KO 19.12.2026 («run 10 and see how much that costs»; proovijooks): AI abilised loevad ümbrikuna saadetud arvamusest ümbrikus olevat dokumenti. Kuupäev = paigalduse päev.
 # KO 19.12.2026 («anna tagasisidet just blocks the content, the box should be seethru»): tagasiside valikukast 90% läbipaistev.
+# KO 20.12.2026 («the AI only points the place … the lawyer can modify the text in there, can merge, delete them»; ADR 0264 muudatus 20.12): juristi hinnang ettepanekule. Kuupäev = paigalduse päev.
 # KO 19.12.2026 («from the screenshot its not clear which part of the page was pointed to»): märgitud koht ekraanipildil ja suurendatult.
 # KO 20.12.2026 (tagasiside TS-0002..TS-0005, Marko): Minu statistikast ära märkus, «Sissetulev seire» ja korduv «Arvamus saadetud»; Teemad → Arvamused «näita korraga».
 # KO 20.12.2026 («let's leave all the things that we fixed inside the feedback section»): lahendatud tagasiside jääb Haldusesse suletud lahtrina.
@@ -41,6 +42,16 @@ changes = [
   "Minu statistika: hall märkus «≥ 8 tähendab…» ja plokk «Sissetulev seire» on ära võetud ning «Saadetud arvamused» kirjete all ei kordu enam «Arvamus saadetud».",
   "Teemad → Arvamused: ridade all saab valida «näita korraga» 12, 20, 50, 100 või kõik.",
   "Haldus → Tagasiside: lahendatud kommentaarid jäävad alles ja on suletud lahtrid, mida saab avada; vaikimisi näed kõiki, mitte ainult avatuid.",
+]
+
+[[day]]
+date = 2026-12-20
+basis = "deployment"
+changes = [
+  "Teema «AI» vahekaart, «Koja ettepanekute arvestamine»: AI ei otsusta enam, kas koja ettepanekut arvestati. Iga ettepaneku all on kohad, kus AI arvab, et see võib olla arvestatud: allikas, lõik ja AI põhjendus koos hinnanguga «võib olla arvestatud», «ei paista arvestatud» või «ei selgu». Jurist märgib ettepanekule «Jah», «Osaliselt», «Ei» või «Ei tea», võib lisada oma märkuse ja valib koha, mis seda näitab («Vali allikas»). Töövõidu kandidaadiks saab lisada «Jah» või «Osaliselt» märgitud ettepaneku valitud allika.",
+  "Teema «AI» vahekaart: koja ettepanekut saab nüüd muuta («Muuda»), sama soovi kaks või enam ettepanekut ühendada («Ühenda»), eemaldada («Eemalda») ja eemaldatu taastada («Taasta»). «Lisa ettepanek» lisab arvamusele ettepaneku, mille AI vahele jättis. Iga muudatus jääb ajalukku.",
+  "Teema «AI» vahekaart: AI loetleb arvamuse iga ettepaneku ühe korra ka siis, kui arvamuse kokkuvõte seda kordab. Kui ettepanek võib korrata sama arvamuse varasemat ettepanekut, on selle all «Võimalik kordus» ja nupp «Ühenda». Ministeeriumi koondvastus («Arvestatud» mitme kommentaari kohta) märgitakse ainult ettepanekutele, millele vastus tegelikult vastab, ja iga leitud koha juures on lühike põhjendus. Enne seda muudatust leitud kohad jäävad, kuni arvamuse ettepanekud loetakse uuesti.",
+  "Statistika: «Koja ettepanekute arvestamine» loeb nüüd ainult juristi märgitud ettepanekuid ja näitab, mitu on märgitud «Jah», «Osaliselt», «Ei» ja «Ei tea». Ühendatud ettepanek loetakse üks kord. Tõendi liikide read on plokist ära; valitud allika tõend on ettepanekute loetelus.",
 ]
 
 [[day]]
