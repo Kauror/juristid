@@ -171,6 +171,11 @@ register and is resolved on the detail page instead (docs/adr/0028).
     dropping the reader at an unfiltered list they would have to retype.
   {% endcomment %}
   <p class="opinionblock__foot">
+    {% if opinion_rows and not opinion_refusal %}
+      <span class="opinionblock__size">näita korraga
+        {% for option in opinion_size_options %}{% if option.active %}<b>{{ option.label }}</b>{% else %}<a href="{{ option.link }}">{{ option.label }}</a>{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}
+      </span>
+    {% endif %}
     <a class="opinionblock__more" href="{{ opinion_full_url }}">Vaata kõiki arvamusi →</a>
   </p>
 </div>

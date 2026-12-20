@@ -246,6 +246,10 @@ def test_a_closed_comment_leaves_the_page_but_stays_in_haldus():
     assert _on_page(client, "/minu-asjad/") == []
     listed = client.get(reverse("haldus:feedback"), {"olek": "closed"})
     assert "Pealkiri on liiga suur." in listed.content.decode()
+    # By default the handled comment stays too, as a closed accordion (KO 20.12).
+    default = client.get(reverse("haldus:feedback")).content.decode()
+    assert "Pealkiri on liiga suur." in default
+    assert 'class="fbk-details">' in default and 'class="fbk-details" open' not in default
 
 
 def test_an_administrator_persona_sees_only_their_own():

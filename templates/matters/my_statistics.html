@@ -60,9 +60,6 @@ A value that is not the period's whole count reads «≥ N» or «—» with an
     </div>
   </section>
 
-  {# L-200 / L-226 (live user test 10.12): what «≥» and «—» mean, in words, once. #}
-  <p class="cardnote muted" data-mystats-legend>«≥ 8» tähendab «vähemalt 8»: eelnõude töölaual on kirjas 8, aga osa selle perioodi tööst tehti enne, kui eelnõude töölaud seda salvestama hakkas (näiteks Lovable'is). «—» tähendab, et eelnõude töölaual selle perioodi kohta kirjeid ei ole, mitte nulli.</p>
-
   {% for group in stats.groups %}
     <section class="mystats__group" aria-labelledby="mystats-{{ group.key }}">
       <h2 class="mystats__grouptitle" id="mystats-{{ group.key }}">{{ group.title }}</h2>
@@ -145,7 +142,12 @@ A value that is not the period's whole count reads «≥ N» or «—» with an
               {% if row.day %}<span class="mystats__rowdate">{{ row.day|date:"j.n.Y" }}</span>{% endif %}
               <span class="mystats__rowmain">
                 <a href="{{ row.url }}">{% if row.reference %}<span class="mystats__ref">{{ row.reference }}</span> {% endif %}{{ row.title }}</a>
-                {% if row.what or row.detail or row.source_url %}
+                {% comment %}KO 20.12 (TS-0004): under «Saadetud arvamused» every row would say «Arvamus saadetud», which the chart above already says.{% endcomment %}
+                {% if stats.selected.key == "saadetud" %}
+                  {% if row.detail or row.source_url %}
+                    <span class="mystats__rowmeta">{{ row.detail }}{% if row.source_url %}{% if row.detail %} · {% endif %}<a class="quietlink" href="{{ row.source_url }}" rel="noopener noreferrer" target="_blank">Allikas ↗</a>{% endif %}</span>
+                  {% endif %}
+                {% elif row.what or row.detail or row.source_url %}
                   <span class="mystats__rowmeta">{{ row.what }}{% if row.what and row.detail %} · {% endif %}{{ row.detail }}{% if row.source_url %} · <a class="quietlink" href="{{ row.source_url }}" rel="noopener noreferrer" target="_blank">Allikas ↗</a>{% endif %}</span>
                 {% endif %}
               </span>

@@ -67,6 +67,13 @@ from app.submissions.workspace import SentFilters, SubmissionQueryRefused
 #: fits a screen.
 EMBEDDED_ROWS = 12
 
+#: «näita korraga» under the section (KO 20.12, TS-0005): how many rows a reader may ask for
+#: instead of twelve. «kõik» is bounded all the same, well above both sources' size today.
+SIZE_PARAM = "arvamus_n"
+SIZE_CHOICES = (20, 50, 100)
+SIZE_ALL = "kõik"
+ALL_ROWS_BOUND = 3000
+
 #: Which source the section is showing. Named apart from a bare ``?vaade=``
 #: because this value shares one address with the whole register, and
 #: ``vaade`` is already Ülevaade's.
@@ -100,7 +107,37 @@ def requested_view(params: Any, *, can_read_archive: bool) -> str:
     return SENT_VIEW
 
 
-def _sent_rows(viewer: Any, query: str) -> tuple[Any, int, str, int]:
+def requested_rows(params: Any) -> int:
+    """How many rows to show: twelve unless the address asks for 20, 50, 100 or all."""
+    raw = (params.get(SIZE_PARAM) or "").strip().lower()
+    if raw == SIZE_ALL:
+        return ALL_ROWS_BOUND
+    if raw.isdigit() and int(raw) in SIZE_CHOICES:
+        return int(raw)
+    return EMBEDDED_ROWS
+
+
+def size_options(params: Any) -> list[dict[str, Any]]:
+    """The «näita korraga» links, each this page's address with the size switched."""
+    shown = requested_rows(params)
+    options = []
+    for value, label in (
+        (EMBEDDED_ROWS, str(EMBEDDED_ROWS)),
+        *((n, str(n)) for n in SIZE_CHOICES),
+        (ALL_ROWS_BOUND, SIZE_ALL),
+    ):
+        query = params.copy()
+        if value == EMBEDDED_ROWS:
+            query.pop(SIZE_PARAM, None)
+        else:
+            query[SIZE_PARAM] = SIZE_ALL if value == ALL_ROWS_BOUND else str(value)
+        options.append(
+            {"label": label, "active": value == shown, "link": f"?{query.urlencode()}#arvamused"}
+        )
+    return options
+
+
+def _sent_rows(viewer: Any, query: str, limit: int) -> tuple[Any, int, str, int]:
     """Canonical submissions, bounded. Counted before slicing.
 
     The fourth value is how many of the counted rows belong to a TEST Teema
@@ -113,7 +150,7 @@ def _sent_rows(viewer: Any, query: str) -> tuple[Any, int, str, int]:
         # Reported inside the section rather than raised. The register above it
         # answered correctly and must keep its answer.
         return [], 0, str(error), 0
-    bounded = list(rows[:EMBEDDED_ROWS])
+    bounded = list(rows[:limit])
     _decorate(bounded, viewer)
     counts = test_counted(rows)
     return bounded, counts["total"], "", counts["test"]
@@ -174,13 +211,13 @@ def _decorate(submissions: list[Any], viewer: Any) -> None:
         submission.addressee_list = [row.organisation for row in submission.addressee_rows]
 
 
-def _archive_rows(viewer: Any, query: str) -> tuple[Any, int, str]:
+def _archive_rows(viewer: Any, query: str, limit: int) -> tuple[Any, int, str]:
     """Held historical letters, bounded. ``search_archive`` asks the boundary."""
     try:
         rows = search_archive(user=viewer, filters=ArchiveFilters(query=query))
     except ArchiveQueryRefused as error:
         return [], 0, str(error)
-    return rows[:EMBEDDED_ROWS], rows.count(), ""
+    return rows[:limit], rows.count(), ""
 
 
 def embedded_context(request: HttpRequest) -> dict[str, Any]:
@@ -198,10 +235,11 @@ def embedded_context(request: HttpRequest) -> dict[str, Any]:
     query = (params.get(QUERY_PARAM) or "").strip()
 
     test_total = 0
+    limit = requested_rows(params)
     if view == ARCHIVE_VIEW:
-        rows, total, refusal = _archive_rows(viewer, query)
+        rows, total, refusal = _archive_rows(viewer, query, limit)
     else:
-        rows, total, refusal, test_total = _sent_rows(viewer, query)
+        rows, total, refusal, test_total = _sent_rows(viewer, query, limit)
 
     # One count each, not the workspace's full headline sets.
     #
@@ -245,6 +283,7 @@ def embedded_context(request: HttpRequest) -> dict[str, Any]:
         "opinion_archive_total": archive_total,
         "opinion_can_read_archive": can_read_archive,
         "opinion_full_url": full_url,
+        "opinion_size_options": size_options(params),
         "opinion_view_param": VIEW_PARAM,
         "opinion_query_param": QUERY_PARAM,
         "opinion_archive_view": ARCHIVE_VIEW,

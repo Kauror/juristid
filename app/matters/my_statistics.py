@@ -738,6 +738,7 @@ INCOMING_FIGURES: tuple[FigureDef, ...] = (
 
 FIGURES = {figure.key: figure for figure in (*OWN, *INCOMING_FIGURES)}
 DEFAULT_FIGURE = OWN[0].key
+OWN_KEYS = frozenset(figure.key for figure in OWN)
 
 ONLY_TODAY = "Teada ainult tänase seisuga; varasemat seisu eelnõude töölaud ei salvesta."
 NOT_READ = "Sel perioodil seda allikat ei loetud."
@@ -926,8 +927,14 @@ class SeriesData:
     series: dict[str, Series]
 
 
-def load_series(person: Any, today: date, first: date, until: date) -> SeriesData:
-    """Read the person's records from ``first`` to ``until`` into dated series."""
+def load_series(
+    person: Any, today: date, first: date, until: date, *, incoming: bool = True
+) -> SeriesData:
+    """Read the person's records from ``first`` to ``until`` into dated series.
+
+    ``incoming`` False leaves the five incoming-monitoring series out (Minu statistika
+    no longer shows them; the department view still reads them).
+    """
     from app.audit.enums import ChangeEventType
     from app.audit.models import ChangeEvent
     from app.matters.models import Entry, Matter
@@ -990,7 +997,11 @@ def load_series(person: Any, today: date, first: date, until: date) -> SeriesDat
         "lopetatud": closed,
         "arvamuseta": unanswered,
         "sissekanded": entries,
-        **incoming_series(person, ownership, first, until, riigikogu_on=switched_on()),
+        **(
+            incoming_series(person, ownership, first, until, riigikogu_on=switched_on())
+            if incoming
+            else {}
+        ),
     }
 
     return SeriesData(recording, reliable, ownership, all_facts, series)
@@ -1015,11 +1026,13 @@ def my_statistics(
     from app.matters import stat_periods
 
     period = period or stat_periods.current(today)
-    selected = selected if selected in FIGURES else DEFAULT_FIGURE
+    # The page shows the person's own figures only (KO 20.12, TS-0003); the incoming
+    # figures stay with the department view.
+    selected = selected if selected in OWN_KEYS else DEFAULT_FIGURE
     counted, compared = period.counted, period.comparison
     first = min(period.start, compared.start)
 
-    data = load_series(person, today, first, period.until)
+    data = load_series(person, today, first, period.until, incoming=False)
     recording, reliable, ownership, series = (
         data.recording,
         data.reliable,
@@ -1058,10 +1071,7 @@ def my_statistics(
             hint, why = _hint(now, found.since, counted)
         return Card(figure, now, url, chosen, _delta(now, before), hint, why)
 
-    groups = [
-        Group("oma", "Minu töö", [card_for(figure) for figure in OWN]),
-        Group("seire", "Sissetulev seire", [card_for(figure) for figure in INCOMING_FIGURES]),
-    ]
+    groups = [Group("oma", "Minu töö", [card_for(figure) for figure in OWN])]
     chosen = next(card for group in groups for card in group.cards if card.selected)
 
     bucket = next(
