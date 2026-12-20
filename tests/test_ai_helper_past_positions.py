@@ -377,6 +377,32 @@ def test_a_writer_runs_it_at_once_and_only_once_for_the_same_words(client, speci
 
 
 @pytest.mark.django_db
+def test_a_second_press_while_the_first_runs_asks_nothing(specialist):
+    from tests.refusals import refused
+
+    current, earlier = _pair(specialist)
+    _on()
+    from django.db import connection
+
+    fake = _answer(_item(earlier))
+    # The first press, on its own database session, holds the Teema's lock.
+    other = connection.copy()
+    key = [past_positions.LOCK_NAMESPACE, past_positions._lock_key(current)]
+    try:
+        with other.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_lock(%s, %s)", key)
+        with refused(past_positions.ALREADY_SEARCHED):
+            past_positions.run_now(specialist, current, fake)
+        with other.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_unlock(%s, %s)", key)
+    finally:
+        other.close()
+    assert fake.requests == []
+    past_positions.run_now(specialist, current, fake)
+    assert len(fake.requests) == 1
+
+
+@pytest.mark.django_db
 def test_a_reader_cannot_run_it(client, specialist, reader):
     current, _earlier = _pair(specialist)
     _on()

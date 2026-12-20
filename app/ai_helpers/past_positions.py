@@ -42,13 +42,15 @@ summary, the model's line or its passage. Nothing is written to the Teema or to 
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import functools
 import hashlib
 import logging
+from collections.abc import Iterator
 from typing import Any
 
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.db.models import Count
 from django.http import Http404
 from django.utils import timezone
@@ -562,13 +564,41 @@ def run_now(user: Any, matter: Any, client: Any = None) -> str:
     """«Käivita kohe» on the Teema's «AI» tab: this Teema, at once, once for its words."""
     if not _in_scope(matter):
         raise Http404(NOT_HERE)
-    if _answered(PastPositions.objects.filter(matter=matter).first(), digest(matter)):
-        raise DomainError(ALREADY_SEARCHED)
-    result = runner.Result(Helper.PAST_POSITIONS)
-    row = ask_one(matter, result, client, viewer=user, timeout=NOW_TIMEOUT)
+    # Two presses at once (or two lawyers) must not pay twice: one holds the Teema's lock
+    # and asks, the other is told it is done. The check is read again under the lock.
+    with _teema_lock(matter) as held:
+        if not held or _answered(
+            PastPositions.objects.filter(matter=matter).first(), digest(matter)
+        ):
+            raise DomainError(ALREADY_SEARCHED)
+        result = runner.Result(Helper.PAST_POSITIONS)
+        row = ask_one(matter, result, client, viewer=user, timeout=NOW_TIMEOUT)
     if row is None or row.status != ListingState.DONE:
         raise DomainError(runner.FAILED.capitalize() + ".")
     return ""  # the tab shows what was found
+
+
+#: `pg_try_advisory_lock`'s first key: «Varasemad seisukohad» of one Teema.
+LOCK_NAMESPACE = 26_520_265
+
+
+def _lock_key(matter: Any) -> int:
+    return int(hashlib.sha256(str(matter.pk).encode()).hexdigest()[:7], 16)
+
+
+@contextlib.contextmanager
+def _teema_lock(matter: Any) -> Iterator[bool]:
+    """A session-level advisory lock on the Teema, not waited for; yields whether it is held."""
+    key = _lock_key(matter)
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_try_advisory_lock(%s, %s)", [LOCK_NAMESPACE, key])
+        held = bool(cursor.fetchone()[0])
+    try:
+        yield held
+    finally:
+        if held:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_advisory_unlock(%s, %s)", [LOCK_NAMESPACE, key])
 
 
 @ai_teema.decider(SLUG, Helper.PAST_POSITIONS)
