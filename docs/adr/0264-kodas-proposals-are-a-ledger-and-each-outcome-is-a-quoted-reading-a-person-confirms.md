@@ -151,7 +151,19 @@ place, but it also can … compare the sections and show what has changed or why
    marked («Tulemusega») and not («Tulemuseta»), and the four marks; a merged or removed proposal is not
    counted, so one ask counts once. The evidence-level lines are gone: evidence is the chosen pointer's, shown in
    the list behind each number. Still department figures only (§6, amendment 19.12.2026 §5).
-5. **Not changed here:** what the model is asked and how it answers (the listing's «each ask once», possible
-   repeats, a block answer given only to the proposals it addresses, «sätet hilisemas tekstis ei ole») is a
-   separate change; `outcomes.counted` stays for the Haldus panel's figures.
+5. **What the model is asked.** The listing lists each ask once: an ask the opinion's summary restates, or a
+   fallback to the main ask, is one proposal, and its passage is the sentence that asks, not the reasoning around
+   it. When it still sees a proposal as essentially the same ask as an earlier one of the opinion, it says so
+   (`same_as`); the later proposal points to the earlier (`KodaProposal.repeats`), shown as «Võimalik kordus» with
+   a one-click «Ühenda». Nothing is merged by itself. The ministry's table: a block answer («Arvestatud» for
+   several comments) is given only to the proposals whose ask its words address, the others are INSUFFICIENT. A
+   later text: a provision that is gone is said as «Sätet hilisemas tekstis ei ole.» with the passage that now
+   stands in its place. Every place gets one sentence of reason in Estonian. The cached analyses are not asked
+   again for this: the new request applies to proposals and sources not yet asked about.
+6. **Listing again** (`manage.py relist_proposals --since 2026-01-01 [--apply]`): forgets the listing of every
+   opinion since the date that no person has touched (`ledger.touched`: a change of the ledger, a mark, a chosen
+   source, a proposal or place decided on), with its model-made proposals and places, and the stage checks of
+   the bills their Teemad follow, so the nightly helper lists and reads them again under the current request.
+   Without ``--apply`` it only counts. It is run on production only on the owner's word (it spends the nights'
+   budget). `outcomes.counted` stays for the Haldus panel's figures.
 
