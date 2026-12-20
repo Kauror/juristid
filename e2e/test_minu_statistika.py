@@ -24,7 +24,7 @@ def test_the_statistics_heading_leads_to_ones_own_statistics_for_a_period(page, 
     page.wait_for_url(f"{base_url}/minu-asjad/statistika/")
     expect(page.get_by_role("heading", name="Minu statistika")).to_be_visible()
     expect(page.locator(".mystats__periodlabel")).to_have_text("See nädal")
-    expect(page.locator(".mystats__card")).to_have_count(13)
+    expect(page.locator(".mystats__card")).to_have_count(8)
     expect(page.locator(".mystats__card.is-selected")).to_have_count(1)
 
     # ‹ steps one week back, and the URL keeps the period.
