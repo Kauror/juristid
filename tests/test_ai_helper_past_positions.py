@@ -458,7 +458,7 @@ def test_the_administrator_sees_what_was_asked(client, specialist, _gate):
 def test_the_past_positions_migration_reverses_and_reapplies_over_a_search_and_switched_on_helpers(
     specialist,
 ):
-    """`ai_helpers/0011` over rows: reversed, it takes only its own switch (with its log and
+    """`ai_helpers/0012` over rows: reversed, it takes only its own switch (with its log and
     its Teemad) and its table; applied again, that switch comes back off and the others
     are untouched."""
     from app.ai_helpers.models import HelperSwitch
@@ -474,11 +474,11 @@ def test_the_past_positions_migration_reverses_and_reapplies_over_a_search_and_s
     past_positions.ask_one(current, runner.Result(Helper.PAST_POSITIONS), _answer(_item(earlier)))
     assert PastPositions.objects.count() == 1
     try:
-        _migrate_switches_to(("ai_helpers", "0010_lawyer_marks"))
+        _migrate_switches_to(("ai_helpers", "0011_verdict_without_unsure"))
         assert not HelperSwitch.objects.filter(helper=Helper.PAST_POSITIONS).exists()
-        _migrate_switches_to(("ai_helpers", "0011_past_positions"))
+        _migrate_switches_to(("ai_helpers", "0012_past_positions"))
     finally:
-        _migrate_switches_to(("ai_helpers", "0011_past_positions"))
+        _migrate_switches_to(("ai_helpers", "0012_past_positions"))
 
     switch = HelperSwitch.objects.get(helper=Helper.PAST_POSITIONS)
     assert switch.enabled is False and not switch.matters.exists()

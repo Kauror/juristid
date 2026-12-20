@@ -33,7 +33,7 @@ def remove_switch(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('ai_helpers', '0010_lawyer_marks'),
+        ('ai_helpers', '0011_verdict_without_unsure'),
         ('matters', '0057_matter_aliases'),
         ('riigikogu', '0001_initial'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),

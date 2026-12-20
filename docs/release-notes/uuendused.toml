@@ -42,7 +42,7 @@
 # KO 20.12.2026 («That button is extremely large for some odd reason»): «Kinnita» ja «Jäta kõrvale» oma teksti laiused.
 # KO 20.12.2026 (arhiivikiri «This is broken»; «can we get paragraphs … keep that structure»): kirja tekst lõikudena kogu laiuses. Kuupäev = paigalduse päev.
 # KO 20.12.2026 («Yes, that's fine. Okay, you can build this now.»; makett 3, Teema 2026_105): «Kas arvestati?», «Ei tea» ära, ✓/✕. Kuupäev = paigalduse päev.
-# KO 20.12.2026 («Start building the past memory … when a new topic comes in … a search will run»; ADR 0265): «Varasemad seisukohad», väljas kuni sisselülitamiseni. Kuupäev = paigalduse päev; tekst ootab KO kinnitust.
+# KO 20.12.2026 («Start building the past memory … when a new topic comes in … a search will run»; ADR 0265): «Varasemad seisukohad», KO 16:00Z: sees uutele teemadele. Kuupäev = paigalduse päev; tekst ootab KO kinnitust.
 [[day]]
 date = 2026-12-20
 basis = "deployment"
@@ -61,7 +61,7 @@ changes = [
   "Teemad → Arvamused: ridade all saab valida «näita korraga» 12, 20, 50, 100 või kõik.",
   "Haldus → Tagasiside: lahendatud kommentaarid jäävad alles ja on suletud lahtrid, mida saab avada; vaikimisi näed kõiki, mitte ainult avatuid.",
   "Teema «AI» vahekaart ja Haldus → AI abilised: nupud «Kinnita» ja «Jäta kõrvale» on oma teksti laiused; varem venis «Kinnita» üle rea keskmise osa.",
-  "Haldus → AI abilised: uus abiline «Varasemad seisukohad». See on välja lülitatud, kuni administraator selle sisse lülitab. Sisse lülitatult otsitakse uuele teemale järgmisel ööl kõigi aastate varasemaid teemasid samal õigusaktil või teemal ning teema «AI» vahekaardil on kuni viis varasemat koja arvamust koos kokkuvõtte, AI põhjenduse ja lõiguga arvamusest. Nupp «Käivita kohe» teeb otsingu kohe; otsingu ajal on nupul «Otsin…». Piiratud teema arvamuse kohta näidatakse ainult, et seal on selle kohta andmeid.",
+  "Teema «AI» vahekaart: uus abiline «Varasemad seisukohad». Uuele teemale otsitakse järgmisel ööl kõigi aastate varasemaid teemasid samal õigusaktil või teemal ning teema «AI» vahekaardil on kuni viis varasemat koja arvamust koos kokkuvõtte, AI põhjenduse ja lõiguga arvamusest. Nupp «Käivita kohe» teeb otsingu kohe; otsingu ajal on nupul «Otsin…». Piiratud teema arvamuse kohta näidatakse ainult, et seal on selle kohta andmeid.",
 ]
 
 [[day]]
