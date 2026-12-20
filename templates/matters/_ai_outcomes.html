@@ -29,7 +29,7 @@ restores what was removed or merged («Taasta»).
       {% for other in item.merged %}<span class="regwatch__meta">{{ other.text }}</span>{% endfor %}
       {% if p.verdict %}
       <span class="regwatch__meta"><strong>{{ p.get_verdict_display }}</strong> · {{ p.marked_by.display_name|default:"—" }} {{ p.marked_at|date:"j.n.Y" }}</span>
-      {% if p.note %}<span class="regwatch__note">{{ p.note|linebreaksbr }}</span>{% endif %}
+      {% if p.note and not ai_may_decide %}<span class="regwatch__note">{{ p.note|linebreaksbr }}</span>{% endif %}
       {% endif %}
       {% if ai_may_decide %}
       <form class="classify__form classify__form--inline" method="post" action="{% url 'matters:matter_ai_decide_key' pk=matter.pk helper='ettepanek' %}">
