@@ -51,6 +51,7 @@ from app.core.request_params import digits_or_none
 from app.documents import inline
 from app.documents.services import evidence_storage
 from app.legacy_import import opinion_links
+from app.legacy_import.letter_paragraphs import letter_paragraphs
 from app.legacy_import.opinion_access import (
     may_manage_archive_links,
     may_open_opinion_queue,
@@ -429,6 +430,8 @@ def archive_detail(request: HttpRequest, pk: Any) -> HttpResponse:
         for letter, pairing in ((letter, _pairing_of(letter)) for letter in letters)
     ]
     body = _letter_text(letters, text)
+    paragraphs = letter_paragraphs(binary=binary, letters=letters, text=text)
+    shown = " ".join(paragraphs)
     title = (row.title if row is not None else "") or next((letter.title for letter in letters), "")
 
     return render(
@@ -439,9 +442,10 @@ def archive_detail(request: HttpRequest, pk: Any) -> HttpResponse:
             "text": text,
             "row": row,
             "letter_records": letter_records,
-            "letter_body": body,
-            "letter_excerpt": _excerpt(body),
-            "letter_body_is_long": len(" ".join(body.split())) > EXCERPT_CHARS,
+            "letter_body": shown,
+            "letter_paragraphs": paragraphs,
+            "letter_excerpt": _excerpt(shown),
+            "letter_body_is_long": len(shown) > EXCERPT_CHARS,
             "suggestion_rows": _suggestions(
                 request.user,
                 title=title,

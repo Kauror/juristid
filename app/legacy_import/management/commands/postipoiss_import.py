@@ -28,6 +28,11 @@ Phases, in this order:
   later package does not bring them back (owner decision 9.12: letters that are
   not legal work; only numbers in `postipoiss_removed`). All or nothing;
   refuses a letter tied to a Teema.
+* ``corrections [--corrections FILE] [--dry-run]`` — put right the rows the
+  host's corrections file lists (`postipoiss_corrections`; default
+  ``POSTIPOISS_CORRECTIONS_FILE``): a row typed over with another letter's
+  facts, letters carrying another letter's file. All or nothing; bytes stay.
+  ``plan``/``load`` read the same file, so a package cannot undo them.
 * ``status`` — counts.
 
 The letters are real Koda correspondence: the write phases need
@@ -44,6 +49,7 @@ from django.db.models import Count
 
 from app.core.errors import DomainError
 from app.legacy_import import postipoiss
+from app.legacy_import.postipoiss_corrections import load_corrections
 from app.legacy_import.postipoiss_models import PostipoissLetter, PostipoissPairing
 
 
@@ -63,6 +69,7 @@ class Command(BaseCommand):
                 "complete-applied",
                 "attach-earlier",
                 "remove-list",
+                "corrections",
                 "status",
             ],
         )
@@ -73,6 +80,7 @@ class Command(BaseCommand):
         parser.add_argument("--actor", default="")
         parser.add_argument("--pairs", default="")
         parser.add_argument("--note", default="")
+        parser.add_argument("--corrections", default="")
 
     def handle(self, *args: Any, **options: Any) -> None:
         phase = options["phase"]
@@ -81,7 +89,13 @@ class Command(BaseCommand):
                 self._status()
             elif phase == "plan":
                 package = postipoiss.read_package(self._package(options))
-                self.stdout.write(postipoiss.load(package, write=False).as_text())
+                self.stdout.write(
+                    postipoiss.load(
+                        package,
+                        write=False,
+                        corrections=load_corrections(options["corrections"] or None),
+                    ).as_text()
+                )
             elif phase == "complete-applied":
                 if not options["dry_run"]:
                     self._require_gate()
@@ -94,6 +108,21 @@ class Command(BaseCommand):
                 attached = postipoiss.attach_earlier(write=not options["dry_run"])
                 prefix = "PROOVIJOOKS, midagi ei salvestatud\n" if options["dry_run"] else ""
                 self.stdout.write(prefix + attached.as_text())
+            elif phase == "corrections":
+                if not options["dry_run"]:
+                    self._require_gate()
+                corrections = load_corrections(options["corrections"] or None)
+                if not corrections.source:
+                    raise CommandError(
+                        "corrections vajab --corrections FAIL või POSTIPOISS_CORRECTIONS_FILE."
+                    )
+                corrected = postipoiss.apply_corrections(
+                    write=not options["dry_run"], corrections=corrections
+                )
+                prefix = "PROOVIJOOKS, midagi ei salvestatud\n" if options["dry_run"] else ""
+                self.stdout.write(prefix + corrected.as_text())
+                if corrected.refused and not options["dry_run"]:
+                    raise CommandError("Midagi ei salvestatud: mõni parandus keelduti.")
             elif phase == "remove-list":
                 if not options["dry_run"]:
                     self._require_gate()
@@ -123,7 +152,13 @@ class Command(BaseCommand):
                 package = postipoiss.read_package(
                     self._package(options), expected_sha256=options["expect_package_sha256"]
                 )
-                self.stdout.write(postipoiss.load(package, write=True).as_text())
+                self.stdout.write(
+                    postipoiss.load(
+                        package,
+                        write=True,
+                        corrections=load_corrections(options["corrections"] or None),
+                    ).as_text()
+                )
             else:
                 if not options["dry_run"]:
                     self._require_gate()
