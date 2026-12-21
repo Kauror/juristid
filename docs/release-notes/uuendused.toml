@@ -44,6 +44,14 @@
 # KO 20.12.2026 («Yes, that's fine. Okay, you can build this now.»; makett 3, Teema 2026_105): «Kas arvestati?», «Ei tea» ära, ✓/✕. Kuupäev = paigalduse päev.
 # KO 20.12.2026 («Start building the past memory … when a new topic comes in … a search will run»; ADR 0265): «Varasemad seisukohad», KO 16:00Z: sees uutele teemadele. Kuupäev = paigalduse päev; tekst ootab KO kinnitust.
 # KO 20.12.2026 («if it's free and no AI … let's run it all»): ka ülejäänud Postipoisi kirjade failid loetakse serveris (dokumendilugeja, ilma AI-ta). Kuupäev = paigalduse päev.
+# KO 21.12.2026 (andmeaudit, «Open and read these»): vanad DigiDoc (.ddoc) ümbrikud avatakse nagu .asice/.bdoc. Kuupäev = paigalduse päev.
+[[day]]
+date = 2026-12-21
+basis = "deployment"
+changes = [
+  "Dokumendid: vanad digiallkirjastatud ümbrikud (.ddoc) avatakse nüüd nagu .asice ja .bdoc: ümbrikus olevad failid on ümbriku all eraldi dokumentidena ja nende tekst on otsingus. Ümbrik ise jääb muutmata; allkirju ei kontrollita.",
+]
+
 [[day]]
 date = 2026-12-20
 basis = "deployment"

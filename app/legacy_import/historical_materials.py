@@ -82,9 +82,11 @@ EXTRACTABLE_EXTENSIONS = frozenset(
         ".jpg",
         ".jpeg",
         # Opened since 9.12.2026: the files inside become Documents of their own
-        # (`app.documents.extraction.asic`). `.ddoc`, the older XML format, is not.
+        # (`app.documents.extraction.asic`); `.ddoc`, the older XML format, since
+        # 21.12.2026 (`app.documents.extraction.ddoc`).
         ".asice",
         ".bdoc",
+        ".ddoc",
         # Word 97-2003, read from its piece table (`app.documents.extraction.word97`).
         ".doc",
     }

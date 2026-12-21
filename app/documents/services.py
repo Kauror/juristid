@@ -277,7 +277,8 @@ ALLOWED_EVIDENCE_MIME_TYPES: frozenset[str] = frozenset(
         # system is built on (Stage-2D brief 24).
         "application/vnd.etsi.asic-e+zip",
         # -- the historical corpus ----------------------------------------
-        # Preserved exactly, parsed by nothing.
+        # Preserved exactly; DigiDoc's files are read since 21.12.2026
+        # (`app.documents.extraction.ddoc`), the container stays the evidence.
         "application/x-ddoc",
         "application/vnd.openxmlformats-officedocument.spreadsheetml.template",
         "application/vnd.openxmlformats-officedocument.wordprocessingml.template",

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from app.documents.extraction import (  # noqa: F401
     asic,
+    ddoc,
     email_eml,
     email_msg,
     office,
