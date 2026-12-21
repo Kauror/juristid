@@ -24,6 +24,7 @@ from app.legacy_import.postipoiss_models import PostipoissLetter, PostipoissLett
 
 pytestmark = pytest.mark.django_db
 
+UNTYPED = "application/octet-stream"
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 PARAGRAPHS = [
     "Näidisministeerium",
@@ -121,6 +122,46 @@ def test_a_file_already_read_is_not_waiting(settings):
 def test_an_unreadable_format_writes_nothing(settings):
     binary = _stored(settings, b"not a known format", mime_type="application/octet-stream")
     _letter(binary, filename="kiri.p")
+
+    report = read_letters(write=True, pause=lambda _: None)
+
+    assert report.not_applicable == 1
+    assert not OpinionArchiveText.objects.filter(binary=binary).exists()
+
+
+def test_an_untyped_word_file_is_read_by_its_bytes(settings):
+    binary = _stored(settings, _docx(PARAGRAPHS), mime_type=UNTYPED)
+    letter = _letter(binary, filename="kiri")
+
+    report = read_letters(write=True, pause=lambda _: None)
+
+    assert report.read == 1
+    text = OpinionArchiveText.objects.get(binary=binary)
+    assert text.state == ArchiveTextState.DONE
+    assert letter_paragraphs(binary=binary, letters=[letter], text=text) == PARAGRAPHS
+
+
+def test_an_untyped_pdf_is_read_by_its_bytes(settings):
+    from tests.synthetic_corpus import text_pdf
+
+    binary = _stored(settings, text_pdf(["Lugupeetud minister"]), mime_type=UNTYPED)
+    _letter(binary, filename="kiri")
+
+    report = read_letters(write=True, pause=lambda _: None)
+
+    assert report.read == 1
+    text = OpinionArchiveText.objects.get(binary=binary)
+    assert "Lugupeetud minister" in text.body
+
+
+def test_an_untyped_zip_that_is_not_word_writes_nothing(settings):
+    import zipfile
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("muu.txt", "pole Word")
+    binary = _stored(settings, buffer.getvalue(), mime_type=UNTYPED)
+    _letter(binary, filename="kiri")
 
     report = read_letters(write=True, pause=lambda _: None)
 
