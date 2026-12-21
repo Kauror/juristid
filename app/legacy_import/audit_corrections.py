@@ -16,6 +16,10 @@ would use on the page, so the history shows the same events:
 * ``sent_dates`` — `Muuda` on a recorded opinion (`correct_sent_opinion`):
   only the date moves.
 * ``received_dates`` — `Saabunud` (`set_matter_dates`).
+* ``record_without_file`` — a letter applied to its Teema whose file nobody
+  has (owner decision 21.12): Koda sent something, the content is unknown. The
+  sent opinion is recorded on the letter's date with a short text file in place
+  of the letter, saying exactly that, so the send counts and the gap shows.
 * ``recipients`` — the addressee named outright (`set_recipients`).
 * ``recipients_from_letters`` — every sent opinion with no addressee whose
   Postipoiss letter names one that resolves exactly, or through the reviewed
@@ -28,6 +32,7 @@ repository is public). It is a JSON file on the host::
      "move_letter": [{"kirja_id": "...", "to": "2023_148", "reason": "..."}],
      "sent_dates": [{"submission": "<uuid>", "sent_on": "YYYY-MM-DD", "reason": "..."}],
      "received_dates": [{"teema": "2023_26", "received_on": "YYYY-MM-DD", "reason": "..."}],
+     "record_without_file": [{"kirja_id": "..."}],
      "recipients": [{"submission": "<uuid>", "organisations": ["..."]}],
      "recipients_from_letters": {"aliases": {"MKM": "..."}}}
 
@@ -57,6 +62,7 @@ class AuditCorrectionReport:
     sent_dates: list[str] = field(default_factory=list)
     received_dates: list[str] = field(default_factory=list)
     recipients: list[str] = field(default_factory=list)
+    without_file: list[str] = field(default_factory=list)
     recipients_from_letters: int = 0
     unresolved_letter_recipients: dict[str, int] = field(default_factory=dict)
     refused: list[str] = field(default_factory=list)
@@ -67,6 +73,7 @@ class AuditCorrectionReport:
             f"õigele teemale viidud kirju: {len(self.moved)}",
             f"parandatud saatmiskuupäevi: {len(self.sent_dates)}",
             f"parandatud saabumiskuupäevi: {len(self.received_dates)}",
+            f"failita arvamusi: {len(self.without_file)}",
             f"nimetatud saajaid: {len(self.recipients)}",
             f"kirjast võetud saajaid: {self.recipients_from_letters}",
             f"lahendamata kirja saajaid: {sum(self.unresolved_letter_recipients.values())}",
@@ -77,6 +84,7 @@ class AuditCorrectionReport:
             ("viidud", self.moved),
             ("saadetud", self.sent_dates),
             ("saabunud", self.received_dates),
+            ("failita", self.without_file),
             ("saaja", self.recipients),
         ):
             lines += [f"  {label}: {row}" for row in rows]
@@ -95,6 +103,7 @@ def load_list(path: str | Path) -> dict[str, Any]:
         "move_letter",
         "sent_dates",
         "received_dates",
+        "record_without_file",
         "recipients",
         "recipients_from_letters",
     }
@@ -307,6 +316,97 @@ def _received_date(row: dict[str, Any], actor: Any, report: AuditCorrectionRepor
     report.received_dates.append(f"{_ref(matter)} {before} -> {day}")
 
 
+MISSING_FILE_TEXT = """Koja arvamus: fail puudub
+
+Postipoisi kiri: {kirja_id}
+Kuupäev: {day}
+Saaja: {recipient}
+Pealkiri: {title}
+
+Kiri on Postipoisis registreeritud, aga selle faili ei ole Postipoisis ega
+Juristides. Arvamus saadeti; selle sisu ei ole teada.
+"""
+
+
+def _record_without_file(row: dict[str, Any], actor: Any, report: AuditCorrectionReport) -> None:
+    from app.documents.enums import DocumentRole
+    from app.documents.services import add_evidence_version, create_document
+    from app.legacy_import.postipoiss import (
+        SOURCE_PREFIX,
+        _attach_to_answer,
+        _same_act,
+        _sent_on,
+    )
+    from app.legacy_import.postipoiss_models import PairingState, PostipoissPairing
+    from app.matters.locks import lock_matter_for_evidence_integrity
+    from app.submissions.enums import SentAtPrecision, SubmissionKind, SubmissionStatus
+    from app.submissions.models import Submission
+
+    kirja_id = (row.get("kirja_id") or "").strip()
+    pairing = (
+        PostipoissPairing.objects.select_for_update(of=("self",))
+        .select_related("letter", "matter")
+        .filter(letter__kirja_id=kirja_id)
+        .first()
+    )
+    if pairing is None:
+        raise DomainError(f"Kirja {kirja_id} ei leitud.")
+    letter = pairing.letter
+    if pairing.state != PairingState.APPLIED or pairing.matter is None:
+        raise DomainError(f"{kirja_id}: kiri ei ole teemaga seotud.")
+    if pairing.submission_id is not None:
+        raise DomainError(f"{kirja_id}: kirjal on juba arvamus.")
+    if letter.files.exists():
+        raise DomainError(f"{kirja_id}: kirjal on fail; kasuta complete-applied.")
+    day = _sent_on(letter)
+    if day is None:
+        raise DomainError(f"{kirja_id}: kirjal pole kuupäeva.")
+    matter = lock_matter_for_evidence_integrity(pairing.matter.pk)
+    if _same_act(matter, day) is not None:
+        raise DomainError(f"{kirja_id}: teemal on samal ajal saadetud arvamus juba olemas.")
+    title = (letter.title or f"Postipoisi kiri {kirja_id}").strip()[:400]
+    content = MISSING_FILE_TEXT.format(
+        kirja_id=kirja_id,
+        day=day.strftime("%d.%m.%Y"),
+        recipient=letter.recipient.strip() or "-",
+        title=title,
+    ).encode("utf-8")
+    document = create_document(
+        matter=matter,
+        title=title,
+        role=DocumentRole.KODA_SUBMISSION_FINAL,
+        created_by=actor,
+        provenance_note=f"Postipoiss · {kirja_id} · fail puudub",
+    )
+    version = add_evidence_version(
+        document=document,
+        content=content,
+        original_filename=f"{kirja_id} fail puudub.txt",
+        mime_type="text/plain",
+        uploaded_by=actor,
+        acquired_at=timezone.now(),
+        source_identifier=f"{SOURCE_PREFIX}:{kirja_id}:fail-puudub",
+    )
+    submission = Submission.objects.create(
+        matter=matter,
+        kind=SubmissionKind.FORMAL_OPINION,
+        title=title,
+        status=SubmissionStatus.SENT,
+        sent_at=timezone.make_aware(datetime.datetime.combine(day, datetime.time(0, 0))),
+        sent_at_precision=SentAtPrecision.DATE,
+        final_version=version,
+        created_by=actor,
+        channel="Postipoiss",
+        reference=kirja_id[:200],
+        notes=f"Postipoiss {kirja_id}: kirja faili ei ole; arvamus saadeti, sisu ei ole teada "
+        "(andmeaudit, omaniku otsus 21.12.2026).",
+    )
+    _attach_to_answer(matter, submission, actor=actor)
+    pairing.submission = submission
+    pairing.save(update_fields=["submission", "updated_at"])
+    report.without_file.append(f"{kirja_id} {_ref(matter)} {day}")
+
+
 def _recipient(row: dict[str, Any], actor: Any, report: AuditCorrectionReport) -> None:
     from app.submissions.services import _for_information_of, set_recipients
 
@@ -385,6 +485,7 @@ def apply(data: dict[str, Any], *, actor: Any, write: bool) -> AuditCorrectionRe
         ("move_letter", _move),
         ("sent_dates", _sent_date),
         ("received_dates", _received_date),
+        ("record_without_file", _record_without_file),
         ("recipients", _recipient),
     )
     with transaction.atomic():
