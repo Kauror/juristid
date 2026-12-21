@@ -273,10 +273,10 @@ def test_the_pages_show_the_container_and_its_contents(
     assert "kiri.asice" in html
 
 
-def test_imports_queue_containers_for_reading_but_not_ddoc():
+def test_imports_queue_containers_for_reading_ddoc_too():
     assert is_extractable(".asice")
     assert is_extractable(".bdoc")
-    assert not is_extractable(".ddoc")
+    assert is_extractable(".ddoc")
 
 
 @pytest.mark.django_db

@@ -6,7 +6,8 @@
 Signed containers (`.asice`/`.bdoc`, `app.documents.extraction.asic`, KO
 9.12.2026) and Word 97-2003 documents (`.doc`, `app.documents.extraction.word97`)
 were settled NOT_APPLICABLE while nothing could open them, so none of them is in
-the reader's queue. `--apply` puts exactly
+the reader's queue. DigiDoc containers (`.ddoc`, `app.documents.extraction.ddoc`)
+joined them on 21.12.2026 (data audit, KO «Open and read these»). `--apply` puts exactly
 the reviewed list back to PENDING — the current version of a live Document,
 nothing else changed — and the ordinary extraction worker does the rest: it reads
 each one; a container's files become Documents under it, and are read in turn.
@@ -24,7 +25,11 @@ from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.db import transaction
 from django.db.models import F, Q
 
-from app.documents.containers import SIGNED_CONTAINER_EXTENSIONS, SIGNED_CONTAINER_MIME_TYPE
+from app.documents.containers import (
+    DDOC_MIME_TYPE,
+    SIGNED_CONTAINER_EXTENSIONS,
+    SIGNED_CONTAINER_MIME_TYPE,
+)
 from app.documents.enums import ExtractionState
 from app.documents.models import DocumentVersion
 
@@ -37,7 +42,7 @@ def newly_readable() -> Any:
         named |= Q(original_filename__iendswith=extension)
     return (
         DocumentVersion.objects.filter(
-            Q(mime_type__in=[SIGNED_CONTAINER_MIME_TYPE, WORD97_MIME_TYPE])
+            Q(mime_type__in=[SIGNED_CONTAINER_MIME_TYPE, DDOC_MIME_TYPE, WORD97_MIME_TYPE])
             | (Q(mime_type="application/octet-stream") & named),
             extraction_state=ExtractionState.NOT_APPLICABLE,
             document__removed_at__isnull=True,
@@ -62,8 +67,10 @@ class Command(BaseCommand):
         closed = sum(1 for v in found if not v.document.matter.is_open)
         words = sum(1 for v in found if v.mime_type == WORD97_MIME_TYPE)
         untyped = sum(1 for v in found if v.mime_type == "application/octet-stream")
+        ddocs = sum(1 for v in found if v.mime_type == DDOC_MIME_TYPE)
         self.stdout.write(f"faile                        {len(found)}")
-        self.stdout.write(f"ümbrikke (.asice/.bdoc)      {len(found) - words}")
+        self.stdout.write(f"ümbrikke (.asice/.bdoc)      {len(found) - words - ddocs}")
+        self.stdout.write(f"DigiDoc-ümbrikke (.ddoc)     {ddocs}")
         self.stdout.write(f"Wordi 97-2003 (.doc)         {words}")
         self.stdout.write(f"teemasid                     {len(teemad)}")
         self.stdout.write(f"suletud teemadel             {closed}")
