@@ -136,8 +136,8 @@ def test_a_number_not_in_the_reviewed_list_stops_the_list():
     assert PostipoissLetter.objects.count() == 2
 
 
-def test_the_reviewed_list_is_the_owners_59():
-    assert len(REMOVED_KIRJA_IDS) == 59
+def test_the_reviewed_list_is_the_owners_59_and_72():
+    assert len(REMOVED_KIRJA_IDS) == 59 + 72
     assert "V2015-0020" not in REMOVED_KIRJA_IDS  # an opinion that mentions ATA
     assert {"V2026-row0210", "V2026-0209", "V2026-0216", "V2026-0214"} <= REMOVED_KIRJA_IDS
 

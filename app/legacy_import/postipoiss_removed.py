@@ -1,6 +1,7 @@
 """Postipoiss letters the owner had deleted because they are not legal work (ADR 0216 §9).
 
-Owner decision 2026-12-09 (KO): «lets delete the 59, we need no clutter». Kinnituskirjad,
+Owner decision 2026-12-09 (KO): «lets delete the 59, we need no clutter»; 72 more on
+2026-12-21 (KO): «the non-legal items, 72, let's remove from the database». Kinnituskirjad,
 membership certificates and ATA correspondence, grant and project contracts, sponsorship
 and business offers, Koda's own administration and representative nominations — none
 tied to a Teema. `postipoiss_import remove-list` deletes only numbers listed here, and
@@ -77,5 +78,85 @@ REMOVED_KIRJA_IDS: frozenset[str] = frozenset(
         "V2018-0106",  # Tarbijavaidluste komisjoni liikmete nimekirja uue liikme lisamine
         "V2019-0002",  # Tarbijavaidluste komisjoni liikmete nimekirja uue liikme lisamine
         "V2025-0048",  # Euroopa majandus – ja sotsiaalkomitee liikmekandidaatide  nimekirja ar
+        # Owner decision 2026-12-21 (KO): «the non-legal items, 72, let's remove from the database».
+        # Found by reading all unlinked letters in the 20.12 data audit; no titles here (public repo).
+        # D koja enda haldus, projektid, toetused, esindajad ja töögrupid
+        "V2009-0022",
+        "V2009-0029",
+        "V2009-0033",
+        "V2011-0064",
+        "V2011-0171",
+        "V2011-0285",
+        "V2012-0036",
+        "V2012-0097",
+        "V2015-0044",
+        "V2015-0062",
+        "V2015-0190",
+        "V2015-0228",
+        "V2016-0033",
+        "V2018-0070",
+        "V2019-0035",
+        "V2022-0066",
+        "V2022-0139",
+        "V2022-0141",
+        "V2023-0060",
+        "V2024-0136",
+        "V2026-0061",
+        "REG-PUUDUB-unknown-year-004",
+        # E teenuse hinnakiri
+        "V2009-0248",
+        "V2010-0280",
+        # F päring või selgitustaotlus ametile, vastus järelpärimisele
+        "V2009-0041",
+        "V2010-0102",
+        "V2010-0295",
+        "V2010-0333",
+        "V2012-0089",
+        "V2012-0147",
+        "V2012-0196",
+        "V2012-0226",
+        "V2013-0125",
+        "V2014-0008",
+        "V2015-0090",
+        "V2016-0021",
+        "V2017-0031",
+        "V2017-0043",
+        "V2017-0193",
+        "V2017-0201",
+        "V2019-0266",
+        "V2020-row0016",
+        "V2020-row0117",
+        "V2020-row0147",
+        "V2022-0241",
+        "V2024-0055",
+        # G seisukoht ühe ettevõtte kohtu- või saneerimisasjas
+        "V2021-0021",
+        "V2021-0085",
+        "V2022-0090",
+        # H toetuskiri, välispartner, üksikjuhtumi pöördumine
+        "V2009-0223",
+        "V2010-0143",
+        "V2010-0197",
+        "V2012-0153",
+        "V2014-0258",
+        "V2014-0278",
+        "V2015-0082",
+        "V2015-0165",
+        "V2015-0214",
+        "V2016-0175",
+        "V2017-0118",
+        "V2019-0023",
+        "V2019-0154",
+        "V2019-0278",
+        "V2020-row0266",
+        "V2021-0171",
+        "V2022-0091",
+        "V2023-0126",
+        "V2023-0129",
+        # I meeldetuletus või tähtaja pikendamise palve
+        "V2014-0306",
+        "V2019-0156",
+        "V2024-0078",
+        "V2025-0108",
     }
 )
