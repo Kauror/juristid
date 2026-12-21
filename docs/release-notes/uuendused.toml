@@ -51,7 +51,8 @@ basis = "deployment"
 changes = [
   "Dokumendid: vanad digiallkirjastatud ümbrikud (.ddoc) avatakse nüüd nagu .asice ja .bdoc: ümbrikus olevad failid on ümbriku all eraldi dokumentidena ja nende tekst on otsingus. Ümbrik ise jääb muutmata; allkirju ei kontrollita.",
   # KO 21.12.2026 (andmeaudit, «the non-legal items, 72, let's remove from the database»). Tõsta paigalduspäeva kirjesse, kui see on hiljem.
-  "Postipoisist on kustutatud veel 72 kirja, mis ei ole juristide töö: koja enda halduse, projektide ja esindajate kirjad, hinnakirjad, päringud ja selgitustaotlused ametitele, seisukohad üksikute ettevõtete kohtuasjades, toetuskirjad ning meeldetuletused. Ükski neist ei olnud teemaga seotud.",
+  "Postipoisist on kustutatud veel 67 kirja, mis ei ole juristide töö: koja enda halduse, projektide ja esindajate kirjad, hinnakirjad, päringud ja selgitustaotlused ametitele, seisukohad üksikute ettevõtete kohtuasjades, toetuskirjad ning meeldetuletused. Ükski neist ei olnud teemaga seotud.",
+  "Postipoiss: kirjade failid, mis olid salvestatud ilma faililaiendita (PDF ja Word), loetakse nüüd sisu järgi ära ning nende tekst on kirja lehel ja otsingus.",
 ]
 
 [[day]]

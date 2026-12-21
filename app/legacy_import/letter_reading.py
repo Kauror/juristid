@@ -37,6 +37,8 @@ READER_VERSION = "1"
 #: Postipoiss stored a few signed containers without a type; the bytes say
 #: what they are (`starts_like_signed_container`).
 _UNTYPED = "application/octet-stream"
+_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+_OLE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 
 
 @dataclass
@@ -135,8 +137,11 @@ def _read_one(binary: OpinionArchiveBinary, storage: Any, report: ReadingReport)
         )
         return
     mime_type = binary.mime_type
-    if mime_type == _UNTYPED and starts_like_signed_container(content):
-        mime_type = SIGNED_CONTAINER_MIME_TYPE
+    if mime_type == _UNTYPED:
+        if starts_like_signed_container(content):
+            mime_type = SIGNED_CONTAINER_MIME_TYPE
+        else:
+            mime_type = _sniffed_type(content) or mime_type
     outcome = parse_source(
         filename=_filename(binary),
         mime_type=mime_type,
@@ -180,6 +185,32 @@ def _read_one(binary: OpinionArchiveBinary, storage: Any, report: ReadingReport)
         parser=LETTER_READER_NAME,
         parser_version=READER_VERSION,
     )
+
+
+def _sniffed_type(content: bytes) -> str | None:
+    """What an untyped file is, told by its bytes; ``None`` when they don't say.
+
+    Postipoiss also saved ordinary PDFs and Word files with no extension
+    (owner, 21.12.2026: «If they're real opinions, we have to fix that»). Only
+    formats the leading bytes settle: a PDF, an OOXML Word file (a ZIP whose
+    entries include ``word/document.xml``) and a legacy OLE Word file.
+    """
+    import io
+    import zipfile
+
+    if content.startswith(b"%PDF-"):
+        return "application/pdf"
+    if content.startswith(b"PK\x03\x04"):
+        try:
+            with zipfile.ZipFile(io.BytesIO(content)) as archive:
+                if "word/document.xml" in archive.namelist():
+                    return _DOCX
+        except zipfile.BadZipFile:
+            return None
+        return None
+    if content.startswith(_OLE):
+        return "application/msword"
+    return None
 
 
 def _paragraphs(result: Any) -> tuple[list[str], int | None]:
