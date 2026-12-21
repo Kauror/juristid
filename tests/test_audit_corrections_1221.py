@@ -180,3 +180,31 @@ def test_one_refused_row_writes_nothing(tmp_path, settings, applied, specialist)
     submission.refresh_from_db()
     assert str(timezone.localdate(submission.sent_at)) == "2014-03-10"
     assert Submission.objects.count() == 1
+
+
+def test_a_letter_without_a_file_records_a_send_whose_content_is_unknown(
+    tmp_path, evidence_root, matters, specialist
+):
+    postipoiss.load(
+        _package(tmp_path, [_letter("V2014-0074", tier="D", files=())], blobs=()), write=True
+    )
+    pairing = PostipoissPairing.objects.get(letter__kirja_id="V2014-0074")
+    postipoiss.choose(pairing, actor=specialist, reference="2014_85")
+    pairing.refresh_from_db()
+    assert pairing.state == PairingState.APPLIED and pairing.submission is None
+
+    report = apply(
+        {"record_without_file": [{"kirja_id": "V2014-0074"}]}, actor=specialist, write=True
+    )
+
+    assert report.refused == [] and len(report.without_file) == 1
+    pairing.refresh_from_db()
+    submission = pairing.submission
+    assert submission.status == SubmissionStatus.SENT and submission.matter == matters[0]
+    assert str(timezone.localdate(submission.sent_at)) == "2014-03-10"
+    assert submission.final_version.mime_type == "text/plain"
+    assert "fail puudub" in submission.final_version.original_filename
+    again = apply(
+        {"record_without_file": [{"kirja_id": "V2014-0074"}]}, actor=specialist, write=True
+    )
+    assert again.refused and "juba arvamus" in again.refused[0]
