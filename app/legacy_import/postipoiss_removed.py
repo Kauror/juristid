@@ -80,7 +80,8 @@ REMOVED_KIRJA_IDS: frozenset[str] = frozenset(
         "V2025-0048",  # Euroopa majandus – ja sotsiaalkomitee liikmekandidaatide  nimekirja ar
         # Owner decision 2026-12-21 (KO):
         # «the non-legal items, 72, let's remove from the database».
-        # Found by reading all unlinked letters in the 20.12 data audit; no titles here (public repo).
+        # Found by reading all unlinked letters in the 20.12 data audit.
+        # No titles here: the repository is public.
         # D koja enda haldus, projektid, toetused, esindajad ja töögrupid
         "V2009-0022",
         "V2009-0029",
