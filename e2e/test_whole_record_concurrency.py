@@ -38,13 +38,13 @@ def _revision(page) -> str:
     return page.locator("form.createform input[name='revision']").input_value()
 
 
-def test_a_stale_muuda_teemat_is_refused_and_keeps_what_was_typed(page, context, base_url):
+def test_a_stale_muuda_teemat_saves_only_what_was_typed_on_it(page, context, base_url):
     """QA-002 — the case the exploratory round walked into.
 
     Tab A reassigns the file. Tab B, opened before that and holding the owner as
-    it then was, edits only the summary. Before this guard, B's save silently
-    put the owner back and wrote the reversal to the audit trail as an ordinary
-    reassignment.
+    it then was, edits only the summary. B's save used to put the owner back,
+    and then (after the guard) to be refused. Since 2026-12-22 (owner) it writes
+    the summary and nothing else.
     """
     sign_in(page, base_url, SANDRA)
     title = unique_title("QA samaaegne")
@@ -68,12 +68,8 @@ def test_a_stale_muuda_teemat_is_refused_and_keeps_what_was_typed(page, context,
     typed = "Teisest sakist kirjutatud kokkuvõte."
     tab_b.fill("#id_brief_summary", typed)
     tab_b.get_by_role("button", name="Salvesta").click()
-    tab_b.wait_for_selector(".formerror")
-
-    # The refusal is on the page, and so is what B typed.
-    assert MATTER_CONFLICT in tab_b.locator(".formerror[role=alert]").inner_text()
-    assert tab_b.input_value("#id_brief_summary") == typed
-    assert "/muuda/" in tab_b.url
+    tab_b.wait_for_url(re.compile(r"/teemad/[0-9a-f-]{36}/$"))
+    assert typed in tab_b.locator("#teema-pais").inner_text()
 
     # And the colleague still owns the file.
     tab_a.goto(matter_url)
@@ -100,9 +96,11 @@ def test_the_refused_page_can_be_saved_again_once_the_person_has_looked(page, co
     stale = _revision(tab_b)
 
     tab_a.get_by_role("radio", name=MARTIN.short_name, exact=True).check()
+    tab_a.fill("#id_brief_summary", "Esimese saki kokkuvõte.")
     tab_a.get_by_role("button", name="Salvesta").click()
     tab_a.wait_for_url(re.compile(r"/teemad/[0-9a-f-]{36}/$"))
 
+    # Both tabs write the summary, so this one is a decision.
     typed = "Teisest sakist, teine katse."
     tab_b.fill("#id_brief_summary", typed)
     tab_b.get_by_role("button", name="Salvesta").click()
@@ -116,16 +114,20 @@ def test_the_refused_page_can_be_saved_again_once_the_person_has_looked(page, co
     # their own page cannot show them. Without this the only obvious next
     # action is «press Salvesta again», which is the silent revert by hand.
     detail = tab_b.locator(".formerror--detail").inner_text()
-    assert "Vastutaja" in detail
-    assert MARTIN.short_name in detail
-    assert SANDRA.short_name in detail
+    assert "Lühikokkuvõte" in detail
+    assert "Esimese saki kokkuvõte." in detail
+    assert MATTER_CONFLICT in tab_b.locator(".formerror[role=alert]").inner_text()
+    assert tab_b.input_value("#id_brief_summary") == typed
+    # Only what both changed is a question: the hand-over is not one, and the
+    # page already holds the new owner.
+    assert "Vastutaja" not in detail
+    assert tab_b.get_by_role("radio", name=MARTIN.short_name, exact=True).is_checked()
 
-    # Pressing Salvesta again now lands. It is an overwrite — the form still
-    # holds this tab's owner — but an informed one, which is the whole
-    # difference between this and the defect.
+    # Pressing Salvesta again now lands: an informed overwrite of the summary.
     tab_b.get_by_role("button", name="Salvesta").click()
     tab_b.wait_for_url(re.compile(r"/teemad/[0-9a-f-]{36}/$"))
     assert typed in tab_b.locator("#teema-pais").inner_text()
+    assert MARTIN.short_name in tab_b.locator("#teema-pais").inner_text()
 
 
 def test_a_stale_menetluse_kulg_panel_is_refused(page, context, base_url):

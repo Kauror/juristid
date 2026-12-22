@@ -292,3 +292,26 @@ def test_ordinary_prose_still_breaks_only_at_spaces(page, base_url):
                 f"{comparison['now']}px tall against a {comparison['line']}px "
                 f"line — prose is being broken where it need not be"
             )
+
+
+def test_a_long_word_in_the_summary_never_scrolls_the_page(page, base_url):
+    """Lühikokkuvõte (UI test 22.12.2026).
+
+    The title broke such a word and this did not, so one pasted address
+    stretched the whole Teema page.
+    """
+    sign_in(page, base_url, MARTIN)
+    url = create_matter(page, base_url, unique_title("Pikk sõna"), owner=MARTIN)
+    page.get_by_role("link", name="Muuda teemat").first.click()
+    page.wait_for_load_state("load")
+    page.locator("[name='brief_summary']").fill(PASTED_LINK * 2)
+    page.get_by_role("button", name="Salvesta").first.click()
+    page.wait_for_load_state("load")
+    page.goto(url)
+    page.wait_for_load_state("networkidle")
+
+    page.locator(".summary__text").get_by_text(UNBREAKABLE).first.wait_for()
+    for width in WIDTHS:
+        measured = _measure(page, width)
+        overflow = measured["docScrollWidth"] - measured["docClientWidth"]
+        assert overflow <= ROUNDING, f"{overflow}px of sideways scroll at {width}px"
