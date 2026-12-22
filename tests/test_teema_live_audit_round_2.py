@@ -175,7 +175,15 @@ CREATE_ONLY = {
 #: closure refused while a `Koja arvamuse järelkontroll` is pending, drawn only
 #: after that refusal, and a new Teema has no check to end (docs/adr/0146 §8).
 #: `aliases` («Tuntud ka kui», KO 17.12.2026): filled by AI, edited only here.
-EDIT_ONLY: set[str] = {"revision", "brief_summary", "confirm_follow_up_closure", "aliases"}
+#: `base`: what the page was opened with, signed, so a save changes only what
+#: this person changed (22.12.2026). A new Teema has nothing to compare with.
+EDIT_ONLY: set[str] = {
+    "revision",
+    "brief_summary",
+    "confirm_follow_up_closure",
+    "aliases",
+    "base",
+}
 
 
 def test_every_shared_fact_is_on_both_forms(specialist):
