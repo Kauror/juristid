@@ -79,6 +79,10 @@ Do not introduce without measured need and explicit approval:
 
 - Prefer boring, explicit, well-tested code over clever abstractions.
 - Keep domain rules in named services/use cases rather than views/templates.
+- Do not make two apps import each other, and do not make `app.core` import
+  another app: `tests/test_app_dependency_ratchet.py` records the pairs that
+  already do and fails on a new one. An import moved inside a function still
+  counts.
 - Add tests for every material business rule.
 - Add migration/import fixtures for historical edge cases.
 - CI must run before merge.
@@ -92,10 +96,14 @@ CI runs **FAST** (~3 min, quality + focused tests) on a **draft** pull request a
 **FULL** (the whole suite, ~10 min, ~120 runner-minutes) on a pull request that
 is ready for review. Work so that FULL runs once per change:
 
-1. Run the local checks first: `uv run ruff format --check . && uv run ruff
-   check . && uv run mypy`, plus the focused tests you touched.
+1. Run the local checks first: `uv run python scripts/check_before_push.py`
+   (format, lint, types and the database-free guard tests, about three
+   minutes), plus the focused tests you touched.
 2. Open the pull request **as a draft**: `gh pr create --draft …`. Iterate by
-   pushing to the draft; each push runs FAST only.
+   pushing to the draft; each push runs FAST only. Never open it ready: of the
+   94 FULL rounds that failed between 14 and 22.12.2026, 54 belonged to pull
+   requests that had never been a draft (docs/ci-architecture.md, "Before a
+   push").
 3. When the change is complete, mark it ready **once**: `gh pr ready <N>`. That
    runs FULL. Do not push to a ready PR while its FULL run is in progress unless
    the new commit supersedes it — the push cancels the run and starts another.

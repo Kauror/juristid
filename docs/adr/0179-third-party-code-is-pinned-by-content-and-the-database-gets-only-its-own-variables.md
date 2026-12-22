@@ -47,6 +47,14 @@ reconnect changes, websocket library bumps); the Dockerfile bases moved to their
 `python:3.13-slim-trixie` → `sha256:168d3a5d…e82a7` (Python 3.13.16 → 3.13.18) and
 `ghcr.io/astral-sh/uv:python3.13-trixie-slim` → `sha256:9e39bc63…49e00`.
 
+**Moved again 2026-12-22** (update watch, issue #796): `postgres:18` → `sha256:5bf055c7…fae579`, still PostgreSQL
+**18.7** (`PG_VERSION=18.7-1.pgdg13+5`, the newest 18.x; a Debian rebuild of 2026-12-19 with OpenSSL 3.5.10, glibc
+2.41-12+deb13u6 and zstd security fixes; same server package, no REINDEX); `cloudflare/cloudflared` →
+`2026.12.2@sha256:1984c699…7087e4`; the MCP tunnel client →
+`ghcr.io/openai/tunnel-client:v0.0.23@sha256:6142bf2c…25a1b7`; the Dockerfile bases →
+`python:3.13-slim-trixie@sha256:608ead88…e36534` (still 3.13.18) and
+`ghcr.io/astral-sh/uv:python3.13-trixie-slim@sha256:c6596cb2…8a23a6`.
+
 The same name has the same digest in every file, so CI, the rehearsals and
 production run one PostgreSQL. `aquasec/trivy` and both Dockerfile bases were
 already pinned this way and are unchanged.

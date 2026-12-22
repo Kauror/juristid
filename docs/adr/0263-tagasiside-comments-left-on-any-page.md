@@ -36,8 +36,8 @@ picture, can be read and fixed directly, by a person or by Claude.
    on the address are numbered markers at their spots for everybody who sees them; a click opens one (text,
    picture, `Parandatud`, `Kustuta` where allowed). A comment whose element is gone waits in a tray above the
    button. `#tagasiside-<id>` opens one (Haldus «Ava leht»).
-5. **The picture.** Made in the browser by html2canvas-pro 2.6.8 (MIT, `static/vendor/`, npm integrity
-   `sha512-C+AXzqY46OP7…`), loaded only when a comment is saved; the page's Content-Security-Policy is unchanged.
+5. **The picture.** Made in the browser by html2canvas-pro 2.6.9 (MIT, `static/vendor/`, recorded in
+   `tools/vendored.toml`), loaded only when a comment is saved; the page's Content-Security-Policy is unchanged.
    Elements the browser does not show (a closed `<details>`, `hidden`) are left out of the copy it draws. Inline
    SVG icons are drawn through `data:` images, which `img-src 'self'` refuses: they are missing from the picture,
    and that is accepted rather than widening the policy. A picture that fails or is too large is left out; the

@@ -290,6 +290,23 @@ jobs:
       - name: Every test module imports
         run: uv run pytest tests e2e --collect-only -q -p no:cacheprovider > /dev/null
 
+      # The database-free guard tests (ci_guard_tests.py), before the shards
+      # start. A draft's FAST run has already run them, but 54 of the 94 failed
+      # FULL rounds of 14-22.12.2026 were pull requests that had never been a
+      # draft, and 15 of the 94 failed on one of these files, after the shards
+      # had spent their 120 runner-minutes. The shards run them again: this
+      # makes a failure earlier, never the suite smaller.
+      - name: Guard tests
+        env:
+          DJANGO_SECURE_SSL_REDIRECT: "0"
+          DEV_LOGIN_ENABLED: "0"
+          REAL_DATA_ALLOWED: "0"
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(python3 ci_guard_tests.py)
+          test "${#files[@]}" -gt 0 || { echo "the guard list is empty"; exit 1; }
+          uv run pytest -q -p no:cacheprovider "${files[@]}"
+
   # FAST only: the tests a draft touched, on one PostgreSQL, beside the
   # quality job. A convenience for the author, never evidence: it is not a
   # required check, the release gate does not read it, and nothing about which
@@ -301,7 +318,7 @@ jobs:
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft }}
     services:
       postgres:
-        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+        image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
         env:
           POSTGRES_DB: juristid
           POSTGRES_USER: juristid
@@ -436,7 +453,7 @@ jobs:
     # the `tests` job, with their reasoning intact.
     services:
       postgres:
-        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+        image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
         env:
           POSTGRES_DB: juristid
           POSTGRES_USER: juristid
@@ -641,7 +658,14 @@ jobs:
     # shards at the same time, and the same reasoning applies at the smaller
     # size: generous slack so that a slow runner is never mistaken for a broken
     # branch, and a number that gets noticed if the suite ever grows into it.
-    timeout-minutes: 15
+    #
+    # It grew into it: 20 since 22.12.2026, was 15. On that day runner 7 in
+    # #1036 and runner 3 in #1037 were cancelled at fifteen minutes with every
+    # test of one shard already passed. A table regenerated that day (603 s
+    # predicted for each of the 14 shards) was tried in #1038 and its seven
+    # runners still took 11.1 to 14.6 minutes: the spread is the CPU a runner
+    # draws, not the partition. A cancelled runner costs a whole second round.
+    timeout-minutes: 20
     needs: [preflight]
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
 
@@ -673,7 +697,7 @@ jobs:
     # job and the recovery rehearsal keep a disk.
     services:
       postgres:
-        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+        image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
         env:
           POSTGRES_DB: juristid
           POSTGRES_USER: juristid
@@ -989,7 +1013,7 @@ jobs:
     # same server, same configuration, same semantics.
     services:
       postgres:
-        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+        image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
         env:
           POSTGRES_DB: juristid
           POSTGRES_USER: juristid
@@ -1183,7 +1207,7 @@ jobs:
     # only thing that changed is what ran before the first screenshot: nothing.
     services:
       postgres:
-        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+        image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
         env:
           POSTGRES_DB: juristid
           POSTGRES_USER: juristid
@@ -2549,7 +2573,7 @@ jobs:
 
           echo "--- mcp-tunnel: the pinned version, as nobody, with wget"
           compose run --rm --no-deps --entrypoint /usr/bin/tunnel-client mcp-tunnel --version | tee tunnel-version.txt
-          grep -q '0\.0\.22' tunnel-version.txt
+          grep -q '0\.0\.23' tunnel-version.txt
           compose run --rm --no-deps --entrypoint /bin/sh mcp-tunnel -c '
             set -e
             test "$(id -u)" = 65534
