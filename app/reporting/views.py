@@ -91,7 +91,7 @@ TABS: tuple[tuple[str, str, str], ...] = (
 )
 
 #: The three pages that describe the data rather than Koda's work (owner,
-#: 2026-11-17): reached from Haldus → Rakendus, and showing only each other. They
+#: 2026-11-17): reached from Haldus, and showing only each other. They
 #: stood in Statistika for one evening and went back the same day: «These are not
 #: needed for the average user» (KO, 22.12.2026). They stay in Haldus.
 ADMIN_TABS: tuple[tuple[str, str, str], ...] = (
