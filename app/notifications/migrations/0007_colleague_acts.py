@@ -13,7 +13,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='personalreminder',
             name='event',
-            field=models.CharField(blank=True, choices=[('OPINION', 'Arvamus registreeritud'), ('CLOSED', 'Teema suletud')], default='', max_length=16, verbose_name='sündmus'),
+            field=models.CharField(blank=True, choices=[('OPINION', 'Arvamus registreeritud'), ('CLOSED', 'Teema suletud')], db_default='', default='', max_length=16, verbose_name='sündmus'),
         ),
         migrations.AddField(
             model_name='personalreminder',

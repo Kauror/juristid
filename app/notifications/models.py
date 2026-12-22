@@ -481,8 +481,15 @@ class PersonalReminder(BaseModel):
     )
     #: A colleague's act on the owner's Teema (`app.notifications.colleague_acts`,
     #: owner 22.12.2026): what happened. Blank for a reminder and a «Vaata üle».
+    #: The default is in the database too, so the release before this one can
+    #: still add a reminder after a rollback.
     event = models.CharField(
-        max_length=16, blank=True, default="", choices=ColleagueAct.choices, verbose_name="sündmus"
+        max_length=16,
+        blank=True,
+        default="",
+        db_default="",
+        choices=ColleagueAct.choices,
+        verbose_name="sündmus",
     )
     #: The opinion an «Arvamus registreeritud» is about, so deleting the opinion
     #: takes its notice along.
