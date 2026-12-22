@@ -290,6 +290,23 @@ jobs:
       - name: Every test module imports
         run: uv run pytest tests e2e --collect-only -q -p no:cacheprovider > /dev/null
 
+      # The database-free guard tests (ci_guard_tests.py), before the shards
+      # start. A draft's FAST run has already run them, but 54 of the 94 failed
+      # FULL rounds of 14-22.12.2026 were pull requests that had never been a
+      # draft, and 15 of the 94 failed on one of these files, after the shards
+      # had spent their 120 runner-minutes. The shards run them again: this
+      # makes a failure earlier, never the suite smaller.
+      - name: Guard tests
+        env:
+          DJANGO_SECURE_SSL_REDIRECT: "0"
+          DEV_LOGIN_ENABLED: "0"
+          REAL_DATA_ALLOWED: "0"
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(python3 ci_guard_tests.py)
+          test "${#files[@]}" -gt 0 || { echo "the guard list is empty"; exit 1; }
+          uv run pytest -q -p no:cacheprovider "${files[@]}"
+
   # FAST only: the tests a draft touched, on one PostgreSQL, beside the
   # quality job. A convenience for the author, never evidence: it is not a
   # required check, the release gate does not read it, and nothing about which

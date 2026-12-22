@@ -46,8 +46,9 @@ FAST-only jobs', which every FULL run skips), and â€” for a pull request's run â
 tested-tree record that says `tier full` (see "Main is proved by its pull
 request's run").
 
-**The focused job** runs the database-free contract tests, the CI tests when CI
-changed, and the changed `tests/**/test_*.py` files, within a 240 s budget
+**The focused job** runs the database-free guard tests, the CI tests when CI
+changed, the changed `tests/**/test_*.py` files and the tests that go with a
+kind of change (`COMPANIONS`), within a 240 s budget
 (`ci_focused_selection.py`; deferred files are named in the job summary). It is
 a convenience for the author: not required, not read by any gate, imported by
 nothing in FULL. The behavioural browser shards run only in FULL.
@@ -87,6 +88,51 @@ still runs, exactly once, and there are three independent proofs of that. Main
 does not run the suite again after a merge: the pull request's run already
 tested the exact tree the merge commits (see "Main is proved by its pull
 request's run").
+
+### Before a push, and what the failed rounds of 14-22.12.2026 said
+
+Measured on 22.12.2026 over the last 400 runs of `ci.yml` (14.12 15:51Z to
+22.12 16:47Z): 263 were FULL rounds, and 94 FULL rounds failed.
+
+| Of the 94 failed FULL rounds | Rounds |
+|---|---|
+| the pull request had never been a draft, so FAST never ran on it | 54 |
+| a picture differed (`e2e/test_ui_regression.py`) | 36 |
+| formatting, lint or types alone | 11 |
+| a database-free guard test (`ci_guard_tests.py`, with the two files added then) | 15 |
+| a new migration left `test_ops_kit`, `test_migration_data_proof` or `test_deployment_state` behind | 12 |
+| a route left `test_idor_sweep_restricted_world` or `test_business_routes_need_a_reader` behind | 5 |
+| a page went over its query budget (`test_scope_query_cost`, `test_work_pages_at_scale`) | 4 |
+
+The rows overlap. The first is the finding: the two-tier design works when it
+is used, and more than half of the failed rounds had skipped its first tier.
+Three things followed, none of which changes what FULL proves:
+
+* **One guard list, three readers.** `ci_guard_tests.py` holds the
+  database-free guard tests. FAST runs it on every draft, the FULL preflight
+  runs it as its last step (`Guard tests`, about a minute, no PostgreSQL), and
+  the pre-push script runs it on a laptop. A pull request opened ready now
+  fails a guard in the preflight, before the shards start, and not in a shard
+  after 120 runner-minutes. The shards run the same files again.
+* **Companion tests.** `ci_focused_selection.COMPANIONS` names the tests that
+  go with a kind of change although the change does not touch them: a new
+  migration, a changed `urls.py`, a changed page. FAST runs them within the
+  same 240 s budget and defers them by name when it is spent.
+  `tests/test_work_pages_at_scale.py` is left to FULL: it takes two minutes.
+* **One command before a push.**
+
+  ```
+  uv run python scripts/check_before_push.py
+  ```
+
+  runs `ruff format --check`, `ruff check`, `mypy` and the guard list, about
+  three minutes and no database; `--with-database` adds the changed and
+  companion tests against the local PostgreSQL. It ends by saying whether the
+  change can move a picture. It is a convenience and never evidence.
+
+What none of this can do is make a picture match. A baseline comes only from
+the `Visual regression` job, which a draft that touches the UI runs in FAST
+(about six minutes): take the candidates there, before marking ready.
 
 ## The six logical gates
 

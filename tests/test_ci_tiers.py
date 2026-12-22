@@ -35,6 +35,7 @@ import pytest
 import yaml
 
 import ci_focused_selection
+import ci_guard_tests
 import ci_sharding
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -667,6 +668,148 @@ def test_focused_contract_set_exists() -> None:
         assert (ROOT / path).is_file(), path
 
 
+# The guard list is one list: FAST, the FULL preflight and the pre-push script.
+
+
+def test_the_fast_tier_and_the_preflight_run_the_same_guard_list(workflow) -> None:
+    assert ci_focused_selection.ALWAYS is ci_guard_tests.GUARD_TESTS
+    assert len(set(ci_guard_tests.GUARD_TESTS)) == len(ci_guard_tests.GUARD_TESTS)
+    steps = workflow["jobs"]["preflight"]["steps"]
+    names = [step.get("name", "") for step in steps]
+    guard = steps[names.index("Guard tests")]
+    assert "python3 ci_guard_tests.py" in guard["run"]
+    assert "ci_focused_selection" not in guard["run"]
+    # After the cheaper checks, so a formatting slip still fails in seconds.
+    assert names.index("Guard tests") > names.index("Every test module imports")
+    assert "if" not in guard
+
+
+def test_the_guard_list_prints_one_existing_path_per_line() -> None:
+    printed = subprocess.run(  # noqa: S603 - the repository's own script
+        [sys.executable, str(ROOT / "ci_guard_tests.py")],
+        capture_output=True,
+        check=True,
+    ).stdout
+    assert b"\r" not in printed
+    assert tuple(printed.decode().splitlines()) == ci_guard_tests.GUARD_TESTS
+
+
+def test_no_guard_test_asks_for_a_database() -> None:
+    """The preflight has no PostgreSQL; a guard that needs one would fail every FULL round."""
+    for path in ci_guard_tests.GUARD_TESTS:
+        source = (ROOT / path).read_text(encoding="utf-8")
+        for needle in (
+            "django_db",
+            "transactional_db",
+            "live_server",
+            "from tests import factories",
+        ):
+            assert needle not in source, f"{path} uses {needle}"
+
+
+def test_the_guard_list_feeds_nothing_but_an_earlier_failure() -> None:
+    """Like the focused selection, it decides nothing about what the shards run."""
+    for path in [
+        ROOT / "ci_sharding.py",
+        ROOT / "ci_slices.py",
+        ROOT / "ci_workflow_selection.py",
+        ROOT / "conftest.py",
+        ROOT / "scripts" / "ci" / "assert_shard_completeness.py",
+        ROOT / "scripts" / "ci" / "run_slices.py",
+    ]:
+        assert "ci_guard_tests" not in path.read_text(encoding="utf-8"), path.name
+
+
+# The tests that go with a kind of change.
+
+
+@pytest.mark.parametrize(
+    ("changed", "expected"),
+    [
+        (["app/matters/migrations/0058_new_table.py"], "tests/test_ops_kit.py"),
+        (["app/matters/migrations/0058_new_table.py"], "tests/test_migration_data_proof.py"),
+        (["app/matters/migrations/0058_new_table.py"], "tests/test_deployment_state.py"),
+        (["app/haldus/urls.py"], "tests/test_idor_sweep_restricted_world.py"),
+        (["app/haldus/urls.py"], "tests/test_business_routes_need_a_reader.py"),
+        (["app/matters/views.py"], "tests/test_scope_query_cost.py"),
+        (["templates/matters/my_work.html"], "tests/test_scope_query_cost.py"),
+        (["app\\matters\\urls.py"], "tests/test_idor_sweep_restricted_world.py"),
+    ],
+)
+def test_a_kind_of_change_brings_the_tests_that_go_with_it(changed, expected) -> None:
+    existing = [*changed, *ci_focused_selection.ALWAYS, expected]
+    picked = _select(changed, existing=existing)
+    assert expected in picked.run
+    assert picked.needs_services
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [
+        ["docs/ci-architecture.md"],
+        ["static/css/app.css"],
+        ["tests/migrations/test_x.py"],
+        ["tests/test_urls.py"],
+        ["scripts/settings_inventory.py"],
+    ],
+)
+def test_other_changes_bring_no_companions(changed) -> None:
+    assert ci_focused_selection.companions(changed) == []
+
+
+def test_every_companion_test_exists() -> None:
+    for _contains, _suffix, tests in ci_focused_selection.COMPANIONS:
+        for path in tests:
+            assert (ROOT / path).is_file(), path
+
+
+def test_a_companion_over_the_budget_is_deferred_by_name() -> None:
+    changed = ["app/haldus/urls.py"]
+    heavy = "tests/test_idor_sweep_restricted_world.py"
+    picked = ci_focused_selection.select(
+        changed,
+        exists={*changed, heavy}.__contains__,
+        timings={heavy: ci_sharding.Measurement(seconds=500.0, tests=6)},
+        budget=240.0,
+    )
+    assert picked.deferred == (heavy,)
+    assert heavy not in picked.run
+
+
+# The pre-push script runs what the preflight runs.
+
+
+def _pre_push():
+    spec = importlib.util.spec_from_file_location(
+        "check_before_push", ROOT / "scripts" / "check_before_push.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_pre_push_script_runs_the_preflight_checks_and_the_guard_list(workflow) -> None:
+    steps = _pre_push().plan(["app/matters/views.py"], with_database=False)
+    commands = [" ".join(command) for _name, command in steps]
+    preflight = [step.get("run", "") for step in workflow["jobs"]["preflight"]["steps"]]
+    for expected in ("uv run ruff format --check .", "uv run ruff check .", "uv run mypy"):
+        assert expected in commands
+        assert expected in preflight
+    tests = steps[-1][1]
+    for path in ci_guard_tests.GUARD_TESTS:
+        assert path in tests
+    # Without the database switch, nothing that needs PostgreSQL.
+    assert "tests/test_scope_query_cost.py" not in tests
+
+
+def test_the_pre_push_script_adds_the_changed_tests_only_when_asked() -> None:
+    steps = _pre_push().plan(["app/matters/views.py"], with_database=True)
+    assert "tests/test_scope_query_cost.py" in steps[-1][1]
+    ci = _pre_push().plan([".github/workflows/ci.yml"], with_database=False)
+    assert "tests/test_ci_tiers.py" in ci[-1][1]
+
+
 # E-01: a file the timing table never measured is priced from its own size.
 
 #: Priced against TIMINGS above, whose median per-test rate in `tests/` is 1 s.
@@ -865,7 +1008,7 @@ def test_the_changes_job_needs_nothing_but_the_standard_library() -> None:
     """It runs `python3` on the bare runner, before (and without) `uv sync`."""
     import ast
 
-    for name in ("ci_focused_selection.py", "ci_sharding.py"):
+    for name in ("ci_focused_selection.py", "ci_sharding.py", "ci_guard_tests.py"):
         tree = ast.parse((ROOT / name).read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Import | ast.ImportFrom):
@@ -873,6 +1016,5 @@ def test_the_changes_job_needs_nothing_but_the_standard_library() -> None:
                     node.module if isinstance(node, ast.ImportFrom) else node.names[0].name
                 ) or ""
                 top = module.split(".")[0]
-                assert top in sys.stdlib_module_names or top in {"ci_sharding", "__future__"}, (
-                    f"{name} imports {module}"
-                )
+                local = {"ci_sharding", "ci_guard_tests", "__future__"}
+                assert top in sys.stdlib_module_names or top in local, f"{name} imports {module}"
