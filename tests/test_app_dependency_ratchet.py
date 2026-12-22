@@ -19,7 +19,8 @@ record never flatters the code. An entry is added only on purpose, in the
 change that needs it, where a reviewer sees it.
 
 Every import counts, wherever it stands: at the top of a module, inside a
-function, under `TYPE_CHECKING`. An import moved into a function still ties
+function, under `TYPE_CHECKING`, absolute or relative (`from ..matters import
+x`). An import moved into a function still ties
 the two apps together; it only hides the circle from the interpreter.
 Migrations are left out, since their dependencies are Django's to order.
 
@@ -125,16 +126,24 @@ def _apps() -> list[str]:
     return sorted(path.name for path in APP.iterdir() if (path / "__init__.py").is_file())
 
 
-def _imported_modules(tree: ast.AST) -> list[str]:
+def _imported_modules(tree: ast.AST, package: tuple[str, ...]) -> list[str]:
+    """Dotted names the module imports; `package` is the package the module is in.
+
+    A relative import is resolved against `package`, so `from ..two import x`
+    in `app/one/a.py` reads as `app.two` and counts like the absolute spelling.
+    """
     modules: list[str] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             modules += [alias.name for alias in node.names]
-        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-            if node.module == "app":
-                modules += [f"app.{alias.name}" for alias in node.names]
-            else:
-                modules.append(node.module)
+        elif isinstance(node, ast.ImportFrom):
+            base = ".".join(package[: len(package) - node.level + 1]) if node.level else ""
+            module = ".".join(part for part in (base, node.module) if part)
+            if node.level and not base:
+                continue
+            modules.append(module)
+            # `from app import one`, `from .. import two`: the names may be apps.
+            modules += [f"{module}.{alias.name}" for alias in node.names]
     return modules
 
 
@@ -147,7 +156,8 @@ def edges(root: pathlib.Path = APP) -> dict[tuple[str, str], str]:
             if "migrations" in path.relative_to(root).parts:
                 continue
             tree = ast.parse(path.read_text(encoding="utf-8"))
-            for module in _imported_modules(tree):
+            package = (root.name, *path.relative_to(root).parts[:-1])
+            for module in _imported_modules(tree, package):
                 parts = module.split(".")
                 if parts[0] == "app" and len(parts) > 1 and parts[1] in apps and parts[1] != app:
                     found.setdefault((app, parts[1]), path.relative_to(root.parent).as_posix())
@@ -194,7 +204,7 @@ def test_the_lists_name_only_apps_that_exist() -> None:
 
 
 def test_the_reader_sees_an_import_wherever_it_stands(tmp_path: pathlib.Path) -> None:
-    """Top of the module, inside a function, under TYPE_CHECKING, `from app import x`."""
+    """Top of the module, in a function, under TYPE_CHECKING, `from app import x`, relative."""
     root = tmp_path / "app"
     sources = {
         "one/__init__.py": "",
@@ -205,12 +215,21 @@ def test_the_reader_sees_an_import_wherever_it_stands(tmp_path: pathlib.Path) ->
         "three/__init__.py": "",
         "three/c.py": "from app import one\nfrom . import d\nimport json\n",
         "four/__init__.py": "",
+        "four/e.py": "from ..three import c\nfrom . import f\n",
+        "four/deep/__init__.py": "",
+        "four/deep/g.py": "from ... import two\nfrom ..e import h\n",
     }
     for name, source in sources.items():
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(source, encoding="utf-8")
     found = edges(root)
-    assert set(found) == {("one", "two"), ("two", "one"), ("three", "one")}
+    assert set(found) == {
+        ("one", "two"),
+        ("two", "one"),
+        ("three", "one"),
+        ("four", "three"),
+        ("four", "two"),
+    }
     assert mutual_pairs(found) == {("one", "two")}
     assert found[("one", "two")] == "app/one/a.py"
