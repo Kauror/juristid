@@ -391,3 +391,10 @@ A later migration that adds, drops, renames or retypes a `User` column
 recreates the view in the same migration (PostgreSQL refuses to drop or retype
 a column a view uses); `tests/test_mcp_user_view.py` fails while the view's
 columns differ from the model's.
+
+**Amendment 22.12.2026.** mcp 2.4.0 stops emitting the generated `title` labels
+(`"title": "Has More"`) in a tool's `outputSchema`. The whole `tools/list` was
+compared between 2.3.0 and 2.4.0: those labels are the only difference; names,
+descriptions, annotations, `inputSchema` and the output types and required fields
+are equal. The digest of the eight read tools was recorded again for that reason
+alone, and the connector does not need refreshing.
