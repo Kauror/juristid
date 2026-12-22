@@ -130,14 +130,20 @@ Three things followed, none of which changes what FULL proves:
   companion tests against the local PostgreSQL. It ends by saying whether the
   change can move a picture. It is a convenience and never evidence.
 
-**The PostgreSQL runners' limit is 20 minutes, was 15.** The timing table was
-regenerated the same day, and the 14 shards are predicted at 603 s each, yet
-the seven runners of that pull request's FULL round took 11.1 to 14.6 minutes;
-earlier that day two runners had been cancelled at fifteen minutes with every
-test passed. The partition is even and the spread is the CPU a runner draws
-(see 2026-10-25 below), so the limit moved. The suite has about doubled since
-October, when a shard was predicted at 322 s. The next lever is one runner
-moved from the browser suite, whose nine took 7.5 to 9.9 minutes, to this one.
+**The PostgreSQL runners' limit is 20 minutes, was 15.** Earlier that day two
+runners had been cancelled at fifteen minutes with every test passed. A timing
+table regenerated from the last five FULL runs was tried: it predicts the 14
+shards at 603 s each, and the seven runners still took 11.1 to 14.6 minutes.
+The partition was even and the spread is the CPU a runner draws (see 2026-10-25
+below), so the limit moved. The suite has about doubled since October, when a
+shard was predicted at 322 s. The next lever is one runner moved from the
+browser suite, whose nine took 7.5 to 9.9 minutes, to this one.
+
+The regenerated table is not in the repository. It also regroups the browser
+files, and in the new group `e2e/test_text_size.py` ran after files that leave
+Teemad behind and failed twice the same way: `/teemad/` scrolls sideways at
+320 px with «Väga suur» once those rows are on the list. That is a page fault
+to fix first; the table can be regenerated after it.
 
 What none of this can do is make a picture match. A baseline comes only from
 the `Visual regression` job, which a draft that touches the UI runs in FAST

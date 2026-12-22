@@ -1,744 +1,732 @@
 {
   "measured_from": [
-    "https://github.com/Kauror/juristid/actions/runs/51113964352",
-    "https://github.com/Kauror/juristid/actions/runs/51076517815",
-    "https://github.com/Kauror/juristid/actions/runs/51061232960",
-    "https://github.com/Kauror/juristid/actions/runs/50984193855",
-    "https://github.com/Kauror/juristid/actions/runs/50975093616"
+    "https://github.com/Kauror/juristid/actions/runs/48362561632",
+    "https://github.com/Kauror/juristid/actions/runs/48362373718",
+    "https://github.com/Kauror/juristid/actions/runs/48361151967",
+    "https://github.com/Kauror/juristid/actions/runs/48352301524",
+    "https://github.com/Kauror/juristid/actions/runs/48350163806"
   ],
-  "measured_at": "2026-12-22",
+  "measured_at": "2026-12-09",
   "note": "Balance input for ci_sharding.py, regenerated with scripts/ci/update_shard_timings.py. Nothing about which tests run depends on it; see docs/ci-architecture.md.",
   "session_setup_seconds": {
-    "e2e": 2.079,
-    "tests": 61.121
+    "e2e": 2.792,
+    "tests": 45.817
   },
   "files": {
     "e2e/test_a11y_probe.py": {
-      "seconds": 79.415,
-      "tests": 21
+      "seconds": 74.554,
+      "tests": 20
     },
     "e2e/test_a1_activity_and_history.py": {
-      "seconds": 28.942,
+      "seconds": 31.691,
       "tests": 10
     },
     "e2e/test_add_launcher_stability.py": {
-      "seconds": 36.007,
+      "seconds": 33.97,
       "tests": 11
     },
     "e2e/test_assisted_intake.py": {
-      "seconds": 12.527,
+      "seconds": 13.174,
       "tests": 2
     },
     "e2e/test_aud_w4_source_page_wrapping.py": {
-      "seconds": 8.279,
+      "seconds": 6.848,
       "tests": 18
     },
     "e2e/test_bounded_teema_history.py": {
-      "seconds": 23.792,
+      "seconds": 21.239,
       "tests": 3
     },
     "e2e/test_browser_policy.py": {
-      "seconds": 13.586,
+      "seconds": 12.515,
       "tests": 6
     },
     "e2e/test_commencement_reminders.py": {
-      "seconds": 9.067,
+      "seconds": 7.058,
       "tests": 1
     },
     "e2e/test_consultation_rounds.py": {
-      "seconds": 10.458,
+      "seconds": 9.204,
       "tests": 1
     },
     "e2e/test_correction_round_surfaces.py": {
-      "seconds": 95.453,
+      "seconds": 93.02,
       "tests": 19
     },
     "e2e/test_create_dates_and_related_matters.py": {
-      "seconds": 49.007,
+      "seconds": 53.715,
       "tests": 8
     },
     "e2e/test_current_work_chronology.py": {
-      "seconds": 4.842,
+      "seconds": 4.889,
       "tests": 1
     },
     "e2e/test_date_holiday_notice.py": {
-      "seconds": 44.254,
+      "seconds": 46.563,
       "tests": 16
     },
     "e2e/test_date_precision.py": {
-      "seconds": 36.464,
+      "seconds": 32.907,
       "tests": 10
     },
     "e2e/test_date_shift.py": {
-      "seconds": 14.669,
+      "seconds": 15.492,
       "tests": 3
     },
     "e2e/test_date_ux.py": {
-      "seconds": 57.389,
+      "seconds": 68.78,
       "tests": 23
     },
     "e2e/test_datepicker_keyboard.py": {
-      "seconds": 14.64,
+      "seconds": 11.645,
       "tests": 7
     },
     "e2e/test_datepicker_stays_on_screen.py": {
-      "seconds": 22.05,
+      "seconds": 21.489,
       "tests": 5
     },
     "e2e/test_datepicker_target_size.py": {
-      "seconds": 58.593,
+      "seconds": 56.762,
       "tests": 23
     },
     "e2e/test_deadline_notifications.py": {
-      "seconds": 17.06,
+      "seconds": 14.657,
       "tests": 3
     },
     "e2e/test_department_changes.py": {
-      "seconds": 41.204,
+      "seconds": 36.601,
       "tests": 15
     },
     "e2e/test_department_page.py": {
-      "seconds": 93.339,
+      "seconds": 91.65,
       "tests": 28
     },
     "e2e/test_development_evidence.py": {
-      "seconds": 29.056,
+      "seconds": 33.104,
       "tests": 6
     },
     "e2e/test_direct_next_action_workflow.py": {
-      "seconds": 30.853,
+      "seconds": 27.576,
       "tests": 5
     },
     "e2e/test_document_content.py": {
-      "seconds": 21.076,
+      "seconds": 19.627,
       "tests": 3
     },
     "e2e/test_document_file_links.py": {
-      "seconds": 33.798,
+      "seconds": 34.126,
       "tests": 5
     },
     "e2e/test_document_menu.py": {
-      "seconds": 28.461,
+      "seconds": 25.05,
       "tests": 5
     },
     "e2e/test_dokumendid_round.py": {
-      "seconds": 66.541,
+      "seconds": 60.206,
       "tests": 6
     },
     "e2e/test_engagement.py": {
-      "seconds": 51.639,
+      "seconds": 47.563,
       "tests": 12
     },
     "e2e/test_engagement_correction.py": {
-      "seconds": 60.116,
+      "seconds": 70.004,
       "tests": 12
     },
     "e2e/test_entry_correction.py": {
-      "seconds": 21.556,
+      "seconds": 19.519,
       "tests": 4
     },
     "e2e/test_error_page_gutter.py": {
-      "seconds": 4.12,
+      "seconds": 3.941,
       "tests": 3
     },
     "e2e/test_escape_closes_disclosures.py": {
-      "seconds": 11.218,
+      "seconds": 13.222,
       "tests": 4
     },
     "e2e/test_escape_closes_only_the_popup.py": {
-      "seconds": 6.188,
+      "seconds": 6.741,
       "tests": 2
     },
     "e2e/test_external_position.py": {
-      "seconds": 79.254,
+      "seconds": 65.219,
       "tests": 19
     },
     "e2e/test_feedback_provenance_keyboard_and_disabled.py": {
-      "seconds": 7.228,
+      "seconds": 6.287,
       "tests": 2
     },
     "e2e/test_files_after_refusal.py": {
-      "seconds": 17.731,
+      "seconds": 16.302,
       "tests": 4
     },
     "e2e/test_focus_after_history_swaps.py": {
-      "seconds": 26.298,
+      "seconds": 22.278,
       "tests": 4
     },
     "e2e/test_focus_visible_and_clear.py": {
-      "seconds": 27.063,
+      "seconds": 25.991,
       "tests": 6
     },
     "e2e/test_followup_ux_round.py": {
-      "seconds": 36.057,
+      "seconds": 29.466,
       "tests": 7
     },
     "e2e/test_haldus_sidebar.py": {
-      "seconds": 7.803,
+      "seconds": 6.018,
       "tests": 4
     },
     "e2e/test_header_editors_stay_on_screen.py": {
-      "seconds": 29.584,
+      "seconds": 29.067,
       "tests": 3
     },
     "e2e/test_header_search.py": {
-      "seconds": 44.291,
+      "seconds": 33.325,
       "tests": 19
     },
     "e2e/test_historical_corpus.py": {
-      "seconds": 22.372,
+      "seconds": 25.783,
       "tests": 7
     },
     "e2e/test_historical_files.py": {
-      "seconds": 27.661,
+      "seconds": 27.047,
       "tests": 8
     },
     "e2e/test_historical_import_row.py": {
-      "seconds": 5.77,
+      "seconds": 4.286,
       "tests": 2
     },
     "e2e/test_history_privacy.py": {
-      "seconds": 23.826,
+      "seconds": 18.925,
       "tests": 6
     },
     "e2e/test_incoming_email_role.py": {
-      "seconds": 12.172,
+      "seconds": 12.612,
       "tests": 2
     },
     "e2e/test_integration_169_172.py": {
-      "seconds": 9.855,
+      "seconds": 8.961,
       "tests": 2
     },
     "e2e/test_integration_420px.py": {
-      "seconds": 45.107,
+      "seconds": 34.81,
       "tests": 13
     },
     "e2e/test_integration_batch_149_152.py": {
-      "seconds": 13.092,
+      "seconds": 14.397,
       "tests": 2
     },
     "e2e/test_kaasamine_calendar_opinion_deadline.py": {
-      "seconds": 7.646,
+      "seconds": 6.533,
       "tests": 2
     },
     "e2e/test_kiirklahvid.py": {
-      "seconds": 10.968,
+      "seconds": 8.38,
       "tests": 4
     },
     "e2e/test_koda_proposal_create_flow.py": {
-      "seconds": 32.67,
+      "seconds": 33.498,
       "tests": 13
     },
     "e2e/test_kohtumine.py": {
-      "seconds": 10.305,
+      "seconds": 11.007,
       "tests": 2
     },
     "e2e/test_kpi_navigation.py": {
-      "seconds": 145.432,
+      "seconds": 130.704,
       "tests": 17
     },
     "e2e/test_lawyer_classification_round.py": {
-      "seconds": 33.4,
+      "seconds": 28.247,
       "tests": 12
     },
     "e2e/test_lawyer_day_workflows.py": {
-      "seconds": 40.796,
+      "seconds": 36.935,
       "tests": 4
     },
     "e2e/test_lawyer_workflow.py": {
-      "seconds": 42.427,
+      "seconds": 34.487,
       "tests": 7
     },
     "e2e/test_lawyer_workflow_package.py": {
-      "seconds": 119.962,
+      "seconds": 104.982,
       "tests": 27
     },
     "e2e/test_lisa_muu.py": {
-      "seconds": 11.973,
+      "seconds": 10.837,
       "tests": 2
     },
     "e2e/test_lisa_tagasiside.py": {
-      "seconds": 43.646,
+      "seconds": 48.088,
       "tests": 11
     },
     "e2e/test_lisa_tagasiside_round_drafts.py": {
-      "seconds": 32.104,
+      "seconds": 24.102,
       "tests": 6
     },
     "e2e/test_local_auth.py": {
-      "seconds": 31.215,
+      "seconds": 29.522,
       "tests": 8
     },
     "e2e/test_long_filename_wrapping.py": {
-      "seconds": 49.809,
+      "seconds": 40.304,
       "tests": 4
     },
     "e2e/test_long_token_wrapping.py": {
-      "seconds": 32.011,
-      "tests": 4
+      "seconds": 21.235,
+      "tests": 3
     },
     "e2e/test_lopeta_teema.py": {
-      "seconds": 23.099,
+      "seconds": 25.17,
       "tests": 6
     },
     "e2e/test_lovable_review_page.py": {
-      "seconds": 25.038,
+      "seconds": 26.512,
       "tests": 6
     },
     "e2e/test_ls2_b_source_page_versions.py": {
-      "seconds": 2.098,
+      "seconds": 1.492,
       "tests": 4
     },
     "e2e/test_ls_c_data_sync.py": {
-      "seconds": 24.833,
+      "seconds": 18.394,
       "tests": 2
     },
     "e2e/test_matter_form_ux.py": {
-      "seconds": 221.626,
+      "seconds": 212.709,
       "tests": 62
     },
     "e2e/test_matter_intelligence.py": {
-      "seconds": 67.564,
+      "seconds": 69.245,
       "tests": 21
     },
     "e2e/test_matter_preview.py": {
-      "seconds": 15.209,
+      "seconds": 15.593,
       "tests": 8
     },
     "e2e/test_minu_statistika.py": {
-      "seconds": 2.724,
+      "seconds": 2.709,
       "tests": 1
     },
     "e2e/test_minu_tahtajad_joustumised.py": {
-      "seconds": 5.648,
+      "seconds": 6.529,
       "tests": 3
     },
     "e2e/test_monitooring_phone_layout.py": {
-      "seconds": 19.389,
+      "seconds": 20.284,
       "tests": 4
     },
     "e2e/test_my_work_filter.py": {
-      "seconds": 6.889,
+      "seconds": 7.123,
       "tests": 2
     },
     "e2e/test_my_work_in_progress_help.py": {
-      "seconds": 14.208,
+      "seconds": 12.894,
       "tests": 6
     },
     "e2e/test_my_work_keyboard_reach.py": {
-      "seconds": 2.827,
+      "seconds": 3.39,
       "tests": 2
     },
     "e2e/test_my_work_planned_row_menu.py": {
-      "seconds": 13.924,
+      "seconds": 12.892,
       "tests": 2
     },
     "e2e/test_my_work_row_filter.py": {
-      "seconds": 4.035,
+      "seconds": 3.191,
       "tests": 1
     },
     "e2e/test_narrow_add_panels_fit.py": {
-      "seconds": 15.055,
+      "seconds": 13.737,
       "tests": 5
     },
     "e2e/test_native_creation_states.py": {
-      "seconds": 19.302,
+      "seconds": 16.145,
       "tests": 4
     },
     "e2e/test_navigation_qol.py": {
-      "seconds": 70.812,
+      "seconds": 70.379,
       "tests": 10
     },
     "e2e/test_new_assignment_notices.py": {
-      "seconds": 14.465,
+      "seconds": 13.368,
       "tests": 2
     },
     "e2e/test_next_step_arrival.py": {
-      "seconds": 10.042,
+      "seconds": 8.12,
       "tests": 2
     },
     "e2e/test_note_concurrency.py": {
-      "seconds": 31.64,
+      "seconds": 31.782,
       "tests": 5
     },
     "e2e/test_october_followups.py": {
-      "seconds": 30.122,
+      "seconds": 24.938,
       "tests": 9
     },
     "e2e/test_oigusakt_row.py": {
-      "seconds": 55.129,
+      "seconds": 43.273,
       "tests": 19
     },
     "e2e/test_opinion_archive.py": {
-      "seconds": 70.075,
+      "seconds": 54.973,
       "tests": 27
     },
     "e2e/test_opinion_follow_up.py": {
-      "seconds": 21.689,
+      "seconds": 21.461,
       "tests": 4
     },
     "e2e/test_opinion_metadata.py": {
-      "seconds": 75.236,
+      "seconds": 78.934,
       "tests": 10
     },
     "e2e/test_opinion_recipients.py": {
-      "seconds": 33.381,
+      "seconds": 25.989,
       "tests": 3
     },
     "e2e/test_organisation_after_swap.py": {
-      "seconds": 20.599,
+      "seconds": 20.582,
       "tests": 4
     },
     "e2e/test_owner_fixes_2026_10_19.py": {
-      "seconds": 12.418,
+      "seconds": 11.755,
       "tests": 2
     },
     "e2e/test_pa_e_related_focus_no_trap.py": {
-      "seconds": 13.822,
+      "seconds": 9.503,
       "tests": 1
     },
     "e2e/test_panel_reopen_after_save.py": {
-      "seconds": 5.313,
+      "seconds": 4.435,
       "tests": 1
     },
     "e2e/test_persona_switcher.py": {
-      "seconds": 36.181,
+      "seconds": 33.916,
       "tests": 11
     },
     "e2e/test_phone_popovers_and_document_actions.py": {
-      "seconds": 32.516,
+      "seconds": 25.435,
       "tests": 6
     },
     "e2e/test_post_qa_surfaces.py": {
-      "seconds": 137.812,
+      "seconds": 123.686,
       "tests": 47
     },
     "e2e/test_procedural_development_correction.py": {
-      "seconds": 25.273,
+      "seconds": 24.401,
       "tests": 4
     },
     "e2e/test_procedural_links.py": {
-      "seconds": 55.129,
+      "seconds": 50.314,
       "tests": 16
     },
     "e2e/test_process_strip.py": {
-      "seconds": 298.971,
+      "seconds": 275.759,
       "tests": 51
     },
     "e2e/test_qa02_staging_selection.py": {
-      "seconds": 12.759,
+      "seconds": 10.066,
       "tests": 5
     },
     "e2e/test_qa_audit_back_resubmit.py": {
-      "seconds": 10.757,
+      "seconds": 9.892,
       "tests": 2
     },
     "e2e/test_r103_native_acceptance.py": {
-      "seconds": 18.557,
+      "seconds": 20.152,
       "tests": 2
     },
     "e2e/test_r107_delete_corrected_teema.py": {
-      "seconds": 25.86,
+      "seconds": 22.629,
       "tests": 1
     },
     "e2e/test_r98_pages.py": {
-      "seconds": 86.778,
-      "tests": 26
+      "seconds": 77.136,
+      "tests": 25
     },
     "e2e/test_rail_step_date.py": {
-      "seconds": 11.094,
+      "seconds": 10.265,
       "tests": 2
     },
     "e2e/test_rail_ux001.py": {
-      "seconds": 42.187,
+      "seconds": 51.876,
       "tests": 16
     },
     "e2e/test_real_data_ux.py": {
-      "seconds": 32.665,
+      "seconds": 25.881,
       "tests": 15
     },
     "e2e/test_record_context_and_process.py": {
-      "seconds": 28.203,
+      "seconds": 30.186,
       "tests": 4
     },
     "e2e/test_refusal_focus.py": {
-      "seconds": 24.714,
+      "seconds": 19.4,
       "tests": 8
     },
     "e2e/test_refusal_focus_on_teema_forms.py": {
-      "seconds": 26.5,
+      "seconds": 31.261,
       "tests": 8
     },
     "e2e/test_register_columns.py": {
-      "seconds": 117.586,
+      "seconds": 99.707,
       "tests": 42
     },
     "e2e/test_register_commencements.py": {
-      "seconds": 27.027,
+      "seconds": 19.735,
       "tests": 10
     },
     "e2e/test_register_search.py": {
-      "seconds": 51.85,
+      "seconds": 50.249,
       "tests": 23
     },
-    "e2e/test_register_selection.py": {
-      "seconds": 11.628,
-      "tests": 6
-    },
     "e2e/test_related_materials.py": {
-      "seconds": 26.542,
+      "seconds": 26.201,
       "tests": 6
     },
     "e2e/test_related_materials_focus.py": {
-      "seconds": 8.846,
+      "seconds": 8.443,
       "tests": 1
     },
     "e2e/test_release_notes.py": {
-      "seconds": 51.001,
+      "seconds": 54.379,
       "tests": 15
     },
     "e2e/test_remembered_block_isolation.py": {
-      "seconds": 5.15,
+      "seconds": 4.128,
       "tests": 2
     },
     "e2e/test_report_builder_reviewed_download.py": {
-      "seconds": 34.323,
+      "seconds": 35.019,
       "tests": 6
     },
     "e2e/test_response_obligation_row.py": {
-      "seconds": 29.246,
+      "seconds": 34.093,
       "tests": 12
     },
     "e2e/test_review_waiting_step.py": {
-      "seconds": 30.342,
+      "seconds": 27.161,
       "tests": 6
     },
     "e2e/test_riigikogu.py": {
-      "seconds": 15.042,
+      "seconds": 12.095,
       "tests": 6
     },
     "e2e/test_row_scoped_refusals.py": {
-      "seconds": 29.155,
+      "seconds": 36.266,
       "tests": 5
     },
-    "e2e/test_run3_small_bugs.py": {
-      "seconds": 12.818,
-      "tests": 6
-    },
     "e2e/test_saabunud_organisation_picker.py": {
-      "seconds": 13.99,
+      "seconds": 13.054,
       "tests": 4
     },
     "e2e/test_saabunud_refusal_keeps_files.py": {
-      "seconds": 3.982,
+      "seconds": 3.867,
       "tests": 1
     },
     "e2e/test_saved_register_views.py": {
-      "seconds": 13.207,
+      "seconds": 16.774,
       "tests": 4
     },
     "e2e/test_search_results_phone.py": {
-      "seconds": 20.054,
+      "seconds": 15.61,
       "tests": 12
     },
     "e2e/test_select_commit.py": {
-      "seconds": 17.209,
+      "seconds": 16.612,
       "tests": 3
     },
     "e2e/test_sender_free_entry.py": {
-      "seconds": 15.704,
+      "seconds": 13.73,
       "tests": 5
     },
     "e2e/test_signed_containers.py": {
-      "seconds": 16.192,
+      "seconds": 14.793,
       "tests": 4
     },
     "e2e/test_similar_matters_request.py": {
-      "seconds": 32.247,
+      "seconds": 29.959,
       "tests": 8
     },
     "e2e/test_simplified_next_action.py": {
-      "seconds": 66.18,
+      "seconds": 61.602,
       "tests": 17
     },
     "e2e/test_soovitatud_jargmisena.py": {
-      "seconds": 6.042,
+      "seconds": 5.617,
       "tests": 1
     },
     "e2e/test_start_up_failure_watch.py": {
-      "seconds": 2.867,
+      "seconds": 2.768,
       "tests": 2
     },
     "e2e/test_startup_failure_isolation.py": {
-      "seconds": 7.283,
+      "seconds": 7.362,
       "tests": 2
     },
     "e2e/test_statistics.py": {
-      "seconds": 93.781,
+      "seconds": 98.097,
       "tests": 29
     },
     "e2e/test_statistika_downloads.py": {
-      "seconds": 4.057,
+      "seconds": 4.708,
       "tests": 2
     },
     "e2e/test_statistika_records.py": {
-      "seconds": 2.082,
+      "seconds": 1.648,
       "tests": 1
     },
     "e2e/test_structural_placement.py": {
-      "seconds": 79.986,
+      "seconds": 87.714,
       "tests": 24
     },
     "e2e/test_structured_action_forms.py": {
-      "seconds": 34.877,
+      "seconds": 29.195,
       "tests": 4
     },
     "e2e/test_substantive_history.py": {
-      "seconds": 189.147,
+      "seconds": 168.48,
       "tests": 36
     },
     "e2e/test_table_rows_are_reachable.py": {
-      "seconds": 22.33,
+      "seconds": 17.126,
       "tests": 9
     },
     "e2e/test_teema_closing_flow.py": {
-      "seconds": 20.663,
+      "seconds": 16.218,
       "tests": 4
     },
     "e2e/test_teema_composer_simplification.py": {
-      "seconds": 60.022,
+      "seconds": 48.635,
       "tests": 15
     },
     "e2e/test_teema_kaik_accordion.py": {
-      "seconds": 59.844,
+      "seconds": 48.186,
       "tests": 14
     },
     "e2e/test_teema_page_cleanup.py": {
-      "seconds": 74.57,
+      "seconds": 73.181,
       "tests": 9
     },
     "e2e/test_teema_rail.py": {
-      "seconds": 72.679,
+      "seconds": 61.535,
       "tests": 18
     },
     "e2e/test_teema_redesign.py": {
-      "seconds": 79.634,
+      "seconds": 91.913,
       "tests": 14
     },
     "e2e/test_teema_workspace.py": {
-      "seconds": 62.214,
+      "seconds": 62.819,
       "tests": 12
     },
     "e2e/test_tegevused_action_icons.py": {
-      "seconds": 13.13,
+      "seconds": 8.633,
       "tests": 2
     },
     "e2e/test_text_size.py": {
-      "seconds": 15.795,
+      "seconds": 11.792,
       "tests": 5
     },
     "e2e/test_text_size_scaling.py": {
-      "seconds": 53.432,
+      "seconds": 51.464,
       "tests": 10
     },
     "e2e/test_theme.py": {
-      "seconds": 53.983,
+      "seconds": 48.275,
       "tests": 21
     },
     "e2e/test_theme_contrast.py": {
-      "seconds": 47.792,
+      "seconds": 41.475,
       "tests": 2
     },
     "e2e/test_timeline_add_step.py": {
-      "seconds": 18.681,
+      "seconds": 15.142,
       "tests": 2
     },
     "e2e/test_timeline_long_token_wrapping.py": {
-      "seconds": 85.452,
+      "seconds": 70.696,
       "tests": 8
     },
     "e2e/test_tl_c_historical_rows.py": {
-      "seconds": 4.934,
+      "seconds": 3.776,
       "tests": 7
     },
     "e2e/test_ui01_notification_panel.py": {
-      "seconds": 24.689,
+      "seconds": 27.68,
       "tests": 6
     },
     "e2e/test_ui03_header.py": {
-      "seconds": 43.048,
+      "seconds": 34.628,
       "tests": 19
     },
     "e2e/test_ui04_calendar_expand.py": {
-      "seconds": 19.78,
+      "seconds": 19.327,
       "tests": 8
     },
     "e2e/test_ui07_register_search_panel.py": {
-      "seconds": 20.669,
+      "seconds": 19.482,
       "tests": 7
     },
     "e2e/test_ui09_matter_action_row.py": {
-      "seconds": 25.395,
+      "seconds": 19.394,
       "tests": 7
     },
     "e2e/test_ui10_current_action_toolbar.py": {
-      "seconds": 36.767,
+      "seconds": 33.258,
       "tests": 7
     },
     "e2e/test_ui11_rest_days.py": {
-      "seconds": 24.505,
+      "seconds": 21.437,
       "tests": 9
     },
     "e2e/test_ui12_source_page.py": {
-      "seconds": 25.428,
+      "seconds": 19.145,
       "tests": 11
     },
     "e2e/test_ui13_timeline_rows.py": {
-      "seconds": 3.206,
+      "seconds": 3.629,
       "tests": 6
     },
     "e2e/test_ui_shell.py": {
-      "seconds": 188.491,
+      "seconds": 159.872,
       "tests": 70
     },
     "e2e/test_ultrawide_workspace.py": {
-      "seconds": 73.366,
+      "seconds": 64.924,
       "tests": 16
     },
     "e2e/test_undated_next_actions.py": {
-      "seconds": 35.68,
+      "seconds": 32.195,
       "tests": 8
     },
     "e2e/test_unified_organisation_picker.py": {
-      "seconds": 104.672,
+      "seconds": 82.87,
       "tests": 28
     },
     "e2e/test_upload_queue.py": {
-      "seconds": 17.26,
+      "seconds": 11.707,
       "tests": 4
     },
     "e2e/test_user_correction_batch_two.py": {
-      "seconds": 6.466,
+      "seconds": 5.89,
       "tests": 2
     },
     "e2e/test_uus_teema_files.py": {
-      "seconds": 36.288,
+      "seconds": 36.941,
       "tests": 9
     },
     "e2e/test_uus_teema_guided_intake.py": {
-      "seconds": 39.733,
+      "seconds": 35.035,
       "tests": 12
     },
-    "e2e/test_uus_teema_leave_guard.py": {
-      "seconds": 12.835,
-      "tests": 5
-    },
     "e2e/test_uus_teema_manual_first.py": {
-      "seconds": 15.896,
+      "seconds": 18.977,
       "tests": 8
     },
     "e2e/test_uus_teema_menus.py": {
-      "seconds": 56.09,
+      "seconds": 53.853,
       "tests": 27
     },
     "e2e/test_uus_teema_reading.py": {
@@ -746,1067 +734,935 @@
       "tests": 21
     },
     "e2e/test_uus_teema_refusal_and_restore.py": {
-      "seconds": 10.107,
+      "seconds": 9.352,
       "tests": 1
     },
     "e2e/test_uus_teema_row_composition.py": {
-      "seconds": 29.601,
+      "seconds": 26.299,
       "tests": 15
     },
     "e2e/test_ux_pass.py": {
-      "seconds": 89.779,
+      "seconds": 81.529,
       "tests": 25
     },
     "e2e/test_ux_round_integration.py": {
-      "seconds": 22.996,
+      "seconds": 20.796,
       "tests": 2
     },
     "e2e/test_website_overview.py": {
-      "seconds": 112.457,
+      "seconds": 82.647,
       "tests": 25
     },
     "e2e/test_week_overview.py": {
-      "seconds": 27.081,
+      "seconds": 21.681,
       "tests": 7
     },
     "e2e/test_whole_record_concurrency.py": {
-      "seconds": 21.253,
+      "seconds": 17.896,
       "tests": 3
     },
     "e2e/test_work_assignment.py": {
-      "seconds": 23.966,
+      "seconds": 19.047,
       "tests": 7
     },
     "e2e/test_work_calendar.py": {
-      "seconds": 34.455,
+      "seconds": 38.297,
       "tests": 19
     },
     "e2e/test_work_surfaces_review.py": {
-      "seconds": 55.34,
+      "seconds": 46.411,
       "tests": 21
     },
     "e2e/test_workflow_consistency.py": {
-      "seconds": 4.638,
+      "seconds": 4.468,
       "tests": 1
     },
     "e2e/test_workspace_failures_and_drafts.py": {
-      "seconds": 92.714,
+      "seconds": 96.872,
       "tests": 18
     },
     "tests/lovable_contract/test_contract_invariants.py": {
-      "seconds": 0.241,
+      "seconds": 0.248,
       "tests": 57
     },
     "tests/lovable_contract/test_lc_fields.py": {
-      "seconds": 12.344,
+      "seconds": 13.272,
       "tests": 9
     },
     "tests/lovable_contract/test_lc_former_owner.py": {
-      "seconds": 1.994,
+      "seconds": 2.85,
       "tests": 5
     },
     "tests/lovable_contract/test_lc_identity.py": {
-      "seconds": 8.75,
+      "seconds": 7.921,
       "tests": 10
     },
     "tests/lovable_contract/test_lc_lifecycle.py": {
-      "seconds": 52.077,
+      "seconds": 45.37,
       "tests": 28
     },
     "tests/lovable_contract/test_lc_native_namespace.py": {
-      "seconds": 1.418,
+      "seconds": 1.713,
       "tests": 3
     },
     "tests/lovable_contract/test_lc_native_nights.py": {
-      "seconds": 1.591,
+      "seconds": 1.578,
       "tests": 2
     },
     "tests/lovable_contract/test_lc_run_report_counts.py": {
-      "seconds": 2.18,
+      "seconds": 3.32,
       "tests": 3
     },
     "tests/lovable_contract/test_lc_transport.py": {
-      "seconds": 7.495,
+      "seconds": 8.992,
       "tests": 5
     },
     "tests/lovable_contract/test_orphaned_sync_runs.py": {
-      "seconds": 2.865,
+      "seconds": 2.218,
       "tests": 6
     },
     "tests/lovable_contract/test_parity_decisions_r104.py": {
-      "seconds": 5.69,
+      "seconds": 5.639,
       "tests": 42
     },
     "tests/lovable_contract/test_parity_fresh.py": {
-      "seconds": 13.763,
+      "seconds": 10.043,
       "tests": 22
     },
     "tests/lovable_contract/test_parity_oracle_r101.py": {
-      "seconds": 9.151,
+      "seconds": 7.124,
       "tests": 53
     },
     "tests/lovable_contract/test_parity_oracle_r99.py": {
-      "seconds": 4.951,
+      "seconds": 5.051,
       "tests": 17
     },
     "tests/lovable_contract/test_parity_raw_count.py": {
-      "seconds": 10.546,
+      "seconds": 12.955,
       "tests": 22
     },
     "tests/lovable_contract/test_parity_verifier.py": {
-      "seconds": 2.591,
+      "seconds": 3.35,
       "tests": 8
     },
     "tests/lovable_contract/test_qa_new03_ls05.py": {
-      "seconds": 9.277,
+      "seconds": 11.647,
       "tests": 13
     },
     "tests/lovable_contract/test_vocabulary_coverage.py": {
-      "seconds": 0.08,
+      "seconds": 0.057,
       "tests": 51
     },
     "tests/qa_audit/test_qa_authz_derived_records.py": {
-      "seconds": 4.086,
+      "seconds": 4.066,
       "tests": 6
     },
     "tests/qa_audit/test_qa_authz_matrix.py": {
-      "seconds": 8.057,
+      "seconds": 9.144,
       "tests": 34
     },
     "tests/qa_audit/test_qa_authz_oracles.py": {
-      "seconds": 308.287,
+      "seconds": 226.602,
       "tests": 22
     },
     "tests/qa_audit/test_qa_authz_routes.py": {
-      "seconds": 2.9,
+      "seconds": 2.287,
       "tests": 4
     },
     "tests/qa_audit/test_qa_browser_header_fragments.py": {
-      "seconds": 1.071,
+      "seconds": 1.355,
       "tests": 4
     },
     "tests/qa_audit/test_qa_browser_register_a11y.py": {
-      "seconds": 0.455,
+      "seconds": 0.459,
       "tests": 3
     },
     "tests/qa_audit/test_qa_datesviews_commencements.py": {
-      "seconds": 3.484,
+      "seconds": 3.711,
       "tests": 23
     },
     "tests/qa_audit/test_qa_datesviews_dates.py": {
-      "seconds": 0.516,
+      "seconds": 0.531,
       "tests": 13
     },
     "tests/qa_audit/test_qa_datesviews_muudatused.py": {
-      "seconds": 3.645,
+      "seconds": 4.648,
       "tests": 32
     },
     "tests/qa_audit/test_qa_stats_children.py": {
-      "seconds": 1.346,
+      "seconds": 1.27,
       "tests": 8
     },
     "tests/qa_audit/test_qa_stats_comparison.py": {
-      "seconds": 1.807,
+      "seconds": 1.309,
       "tests": 4
     },
     "tests/qa_audit/test_qa_stats_deadlines.py": {
-      "seconds": 12.813,
+      "seconds": 12.237,
       "tests": 19
     },
     "tests/qa_audit/test_qa_stats_exports.py": {
-      "seconds": 2.703,
+      "seconds": 3.209,
       "tests": 8
     },
     "tests/qa_audit/test_qa_stats_links.py": {
-      "seconds": 1.387,
+      "seconds": 1.232,
       "tests": 6
     },
     "tests/qa_audit/test_qa_stats_overview.py": {
-      "seconds": 3.491,
+      "seconds": 2.728,
       "tests": 10
     },
     "tests/qa_audit/test_qa_subdocs_digit_params.py": {
-      "seconds": 0.263,
+      "seconds": 0.228,
       "tests": 8
     },
     "tests/qa_audit/test_qa_subdocs_documents.py": {
-      "seconds": 1.738,
+      "seconds": 2.538,
       "tests": 24
     },
     "tests/qa_audit/test_qa_subdocs_historical.py": {
-      "seconds": 1.483,
+      "seconds": 1.426,
       "tests": 4
     },
     "tests/qa_audit/test_qa_subdocs_kaasamine.py": {
-      "seconds": 4.475,
+      "seconds": 3.538,
       "tests": 15
     },
     "tests/qa_audit/test_qa_subdocs_links.py": {
-      "seconds": 1.085,
+      "seconds": 1.78,
       "tests": 2
     },
     "tests/qa_audit/test_qa_subdocs_opinions.py": {
-      "seconds": 2.52,
+      "seconds": 2.774,
       "tests": 16
     },
     "tests/qa_audit/test_qa_subdocs_search.py": {
-      "seconds": 3.875,
+      "seconds": 3.901,
       "tests": 46
     },
     "tests/qa_audit/test_qa_workflow_closure.py": {
-      "seconds": 2.304,
+      "seconds": 1.739,
       "tests": 8
     },
     "tests/qa_audit/test_qa_workflow_concurrency.py": {
-      "seconds": 3.732,
+      "seconds": 2.815,
       "tests": 9
     },
     "tests/qa_audit/test_qa_workflow_consistency_http.py": {
-      "seconds": 2.661,
+      "seconds": 2.599,
       "tests": 4
     },
     "tests/qa_audit/test_qa_workflow_hetkeseis.py": {
-      "seconds": 1.38,
+      "seconds": 1.369,
       "tests": 7
     },
     "tests/qa_audit/test_qa_workflow_koda_proposal.py": {
-      "seconds": 2.586,
+      "seconds": 2.507,
       "tests": 6
     },
     "tests/qa_audit/test_qa_workflow_uus_teema.py": {
-      "seconds": 1.831,
+      "seconds": 1.815,
       "tests": 18
     },
     "tests/test_a11y_markup.py": {
-      "seconds": 0.412,
+      "seconds": 0.445,
       "tests": 7
     },
     "tests/test_a1_compact_activity_and_history.py": {
-      "seconds": 8.013,
-      "tests": 18
-    },
-    "tests/test_a28_duplicate_indexes.py": {
-      "seconds": 0.095,
-      "tests": 4
+      "seconds": 7.949,
+      "tests": 16
     },
     "tests/test_access_log_privacy.py": {
-      "seconds": 0.294,
+      "seconds": 0.244,
       "tests": 9
     },
     "tests/test_accounts.py": {
-      "seconds": 0.309,
+      "seconds": 0.388,
       "tests": 23
     },
     "tests/test_action_edit_keeps_restriction.py": {
-      "seconds": 3.033,
+      "seconds": 3.081,
       "tests": 12
     },
     "tests/test_action_kind_is_not_user_facing.py": {
-      "seconds": 4.084,
+      "seconds": 3.008,
       "tests": 18
     },
     "tests/test_addressee_free_entry.py": {
-      "seconds": 5.446,
+      "seconds": 5.545,
       "tests": 35
     },
     "tests/test_admin_continuity.py": {
-      "seconds": 1.281,
+      "seconds": 1.414,
       "tests": 19
     },
     "tests/test_admin_continuity_concurrency.py": {
-      "seconds": 5.729,
+      "seconds": 5.32,
       "tests": 2
     },
     "tests/test_admin_is_not_a_back_door.py": {
-      "seconds": 1.625,
+      "seconds": 1.75,
       "tests": 20
     },
     "tests/test_admin_session.py": {
-      "seconds": 9.729,
+      "seconds": 9.703,
       "tests": 50
     },
     "tests/test_admin_session_local_mode.py": {
-      "seconds": 0.074,
+      "seconds": 0.063,
       "tests": 1
     },
     "tests/test_admin_session_matrix.py": {
-      "seconds": 4.718,
+      "seconds": 5.225,
       "tests": 23
     },
     "tests/test_admin_session_mfa_key.py": {
-      "seconds": 0.222,
+      "seconds": 0.205,
       "tests": 6
     },
     "tests/test_admin_session_operator.py": {
-      "seconds": 1.596,
+      "seconds": 1.996,
       "tests": 12
     },
     "tests/test_admin_sign_in.py": {
-      "seconds": 0.639,
+      "seconds": 0.814,
       "tests": 7
     },
     "tests/test_agenda_ai_retries.py": {
-      "seconds": 0.889,
+      "seconds": 0.898,
       "tests": 17
     },
-    "tests/test_agenda_auto.py": {
-      "seconds": 0.35,
-      "tests": 6
-    },
-    "tests/test_ai_helper_addressees.py": {
-      "seconds": 1.167,
-      "tests": 9
-    },
-    "tests/test_ai_helper_bill_changes.py": {
-      "seconds": 0.745,
-      "tests": 10
-    },
-    "tests/test_ai_helper_container_text.py": {
-      "seconds": 1.643,
-      "tests": 9
-    },
-    "tests/test_ai_helper_koda_said.py": {
-      "seconds": 2.747,
-      "tests": 16
-    },
-    "tests/test_ai_helper_outcomes_chain.py": {
-      "seconds": 0.635,
-      "tests": 2
-    },
-    "tests/test_ai_helper_outcomes_core.py": {
-      "seconds": 1.793,
-      "tests": 14
-    },
-    "tests/test_ai_helper_past_positions.py": {
-      "seconds": 8.043,
-      "tests": 28
-    },
-    "tests/test_ai_helper_positions.py": {
-      "seconds": 2.835,
-      "tests": 25
-    },
-    "tests/test_ai_helper_proposal_listing.py": {
-      "seconds": 3.939,
-      "tests": 20
-    },
-    "tests/test_ai_helper_proposal_pointers.py": {
-      "seconds": 1.807,
-      "tests": 6
-    },
-    "tests/test_ai_helper_register_drafts.py": {
-      "seconds": 0.988,
-      "tests": 12
-    },
-    "tests/test_ai_helper_stage_adopted.py": {
-      "seconds": 3.552,
-      "tests": 22
-    },
-    "tests/test_ai_helper_stage_ministry.py": {
-      "seconds": 4.676,
-      "tests": 28
-    },
-    "tests/test_ai_helper_stage_riigikogu.py": {
-      "seconds": 5.87,
-      "tests": 24
-    },
-    "tests/test_ai_helper_survey_match.py": {
-      "seconds": 1.944,
-      "tests": 25
-    },
-    "tests/test_ai_helper_valdkond.py": {
-      "seconds": 1.208,
-      "tests": 10
-    },
-    "tests/test_ai_helpers_nightly.py": {
-      "seconds": 0.281,
-      "tests": 25
-    },
-    "tests/test_ai_helpers_switches.py": {
-      "seconds": 1.235,
-      "tests": 14
-    },
     "tests/test_ai_outbound_boundaries.py": {
-      "seconds": 0.982,
+      "seconds": 0.751,
       "tests": 11
     },
     "tests/test_ai_usage.py": {
-      "seconds": 1.077,
+      "seconds": 1.341,
       "tests": 33
     },
     "tests/test_ai_usage_attempt_accounting.py": {
-      "seconds": 0.203,
+      "seconds": 0.181,
       "tests": 7
     },
     "tests/test_ai_usage_concurrency.py": {
-      "seconds": 2.003,
+      "seconds": 1.663,
       "tests": 1
     },
     "tests/test_ai_usage_performance.py": {
-      "seconds": 0.634,
+      "seconds": 0.591,
       "tests": 3
     },
     "tests/test_ai_usage_prices.py": {
-      "seconds": 0.215,
+      "seconds": 0.239,
       "tests": 22
     },
     "tests/test_ai_usage_real_sdk.py": {
-      "seconds": 0.328,
+      "seconds": 0.299,
       "tests": 13
     },
     "tests/test_ai_usage_reconciliation.py": {
-      "seconds": 3.059,
+      "seconds": 2.876,
       "tests": 30
     },
     "tests/test_ai_usage_scale.py": {
       "seconds": 0.0,
       "tests": 2
     },
-    "tests/test_also_open.py": {
-      "seconds": 1.571,
-      "tests": 11
-    },
     "tests/test_an_empty_marge_is_not_stored.py": {
-      "seconds": 2.608,
+      "seconds": 2.83,
       "tests": 19
     },
     "tests/test_approximate_lateness.py": {
-      "seconds": 3.255,
+      "seconds": 3.23,
       "tests": 85
     },
     "tests/test_architecture_decisions.py": {
-      "seconds": 1.758,
+      "seconds": 1.876,
       "tests": 9
     },
-    "tests/test_archive_letter_detail.py": {
-      "seconds": 1.778,
-      "tests": 16
-    },
     "tests/test_arvamus_koostamisel_one_definition.py": {
-      "seconds": 2.008,
+      "seconds": 2.096,
       "tests": 13
     },
     "tests/test_arvamused_under_teemad.py": {
-      "seconds": 15.239,
-      "tests": 64
+      "seconds": 12.764,
+      "tests": 63
     },
     "tests/test_arvamused_workspace_retirement.py": {
-      "seconds": 2.871,
+      "seconds": 2.889,
       "tests": 15
     },
     "tests/test_assign_matter_recipient_eligibility.py": {
-      "seconds": 0.367,
+      "seconds": 0.341,
       "tests": 8
     },
     "tests/test_assignment_takes_the_unheld_step.py": {
-      "seconds": 1.276,
+      "seconds": 1.528,
       "tests": 13
     },
     "tests/test_assisted_intake.py": {
-      "seconds": 13.818,
+      "seconds": 15.882,
       "tests": 114
     },
-    "tests/test_attachment_dedupe.py": {
-      "seconds": 1.356,
-      "tests": 8
-    },
     "tests/test_aud_w1_cohort_retirement.py": {
-      "seconds": 31.509,
+      "seconds": 30.781,
       "tests": 27
     },
     "tests/test_aud_w2_export_and_break_glass_audit.py": {
-      "seconds": 15.594,
+      "seconds": 15.197,
       "tests": 71
     },
     "tests/test_aud_w3_cache_table.py": {
-      "seconds": 0.352,
+      "seconds": 0.362,
       "tests": 8
     },
     "tests/test_aud_w3_release_image_gates.py": {
-      "seconds": 1.17,
+      "seconds": 0.861,
       "tests": 56
     },
     "tests/test_aud_w4_no_dst_bombs.py": {
-      "seconds": 4.971,
+      "seconds": 4.802,
       "tests": 8
     },
     "tests/test_audit.py": {
-      "seconds": 0.12,
+      "seconds": 0.094,
       "tests": 5
     },
-    "tests/test_audit_corrections_1221.py": {
-      "seconds": 2.273,
-      "tests": 12
-    },
     "tests/test_audit_failures.py": {
-      "seconds": 0.102,
+      "seconds": 0.108,
       "tests": 5
     },
     "tests/test_audit_provenance.py": {
-      "seconds": 1.793,
+      "seconds": 2.525,
       "tests": 12
     },
     "tests/test_authentication_attempts.py": {
-      "seconds": 11.019,
+      "seconds": 11.048,
       "tests": 6
     },
     "tests/test_authorization.py": {
-      "seconds": 1.504,
+      "seconds": 1.309,
       "tests": 32
     },
     "tests/test_auto_procedural_links.py": {
-      "seconds": 0.63,
+      "seconds": 0.644,
       "tests": 15
     },
     "tests/test_backup_confidentiality.py": {
-      "seconds": 4.704,
+      "seconds": 4.168,
       "tests": 28
     },
     "tests/test_backup_membership_race.py": {
-      "seconds": 0.048,
+      "seconds": 0.046,
       "tests": 10
     },
     "tests/test_backup_proof_stub_isolation.py": {
-      "seconds": 1.233,
+      "seconds": 1.103,
       "tests": 1
     },
     "tests/test_backup_verification_health.py": {
-      "seconds": 1.668,
+      "seconds": 1.831,
       "tests": 56
     },
     "tests/test_bounded_teema_history.py": {
-      "seconds": 4.814,
+      "seconds": 4.897,
       "tests": 4
     },
     "tests/test_browser_policy.py": {
-      "seconds": 2.384,
-      "tests": 823
+      "seconds": 1.844,
+      "tests": 747
     },
     "tests/test_build_stamp.py": {
-      "seconds": 0.062,
+      "seconds": 0.079,
       "tests": 12
     },
-    "tests/test_bulk_handover.py": {
-      "seconds": 1.21,
-      "tests": 11
-    },
     "tests/test_business_routes_need_a_reader.py": {
-      "seconds": 6.025,
+      "seconds": 4.629,
       "tests": 7
     },
     "tests/test_business_write_boundary.py": {
-      "seconds": 190.784,
-      "tests": 987
-    },
-    "tests/test_change_log_lines.py": {
-      "seconds": 0.352,
-      "tests": 5
+      "seconds": 181.304,
+      "tests": 975
     },
     "tests/test_child_existence_visibility.py": {
-      "seconds": 4.453,
+      "seconds": 6.249,
       "tests": 13
     },
     "tests/test_child_projection_visibility.py": {
-      "seconds": 4.137,
+      "seconds": 4.032,
       "tests": 36
     },
     "tests/test_chronology_scope_once.py": {
-      "seconds": 2.758,
+      "seconds": 3.126,
       "tests": 5
     },
     "tests/test_ci_browser_connections.py": {
-      "seconds": 0.069,
+      "seconds": 0.098,
       "tests": 2
     },
     "tests/test_ci_compose_db_env.py": {
-      "seconds": 0.051,
+      "seconds": 0.045,
       "tests": 11
     },
-    "tests/test_ci_coverage_floor.py": {
-      "seconds": 1.573,
-      "tests": 7
-    },
     "tests/test_ci_js_check.py": {
-      "seconds": 0.093,
+      "seconds": 0.1,
       "tests": 5
     },
     "tests/test_ci_sharding.py": {
-      "seconds": 1.892,
+      "seconds": 2.281,
       "tests": 24
     },
     "tests/test_ci_skip_policy.py": {
-      "seconds": 1.327,
+      "seconds": 1.164,
       "tests": 13
     },
     "tests/test_ci_slices.py": {
-      "seconds": 22.376,
+      "seconds": 20.72,
       "tests": 35
     },
     "tests/test_ci_supply_chain.py": {
-      "seconds": 0.301,
+      "seconds": 0.295,
       "tests": 10
     },
     "tests/test_ci_tiers.py": {
-      "seconds": 0.733,
-      "tests": 114
+      "seconds": 0.61,
+      "tests": 112
     },
     "tests/test_ci_weekly_full.py": {
       "seconds": 0.011,
       "tests": 3
     },
     "tests/test_ci_workflow_selection.py": {
-      "seconds": 0.152,
+      "seconds": 0.136,
       "tests": 21
     },
-    "tests/test_classification_malformed_ids.py": {
-      "seconds": 1.365,
-      "tests": 14
-    },
     "tests/test_classification_suggestions.py": {
-      "seconds": 1.812,
+      "seconds": 1.345,
       "tests": 15
     },
     "tests/test_client_ip.py": {
-      "seconds": 0.904,
+      "seconds": 1.007,
       "tests": 20
     },
     "tests/test_closed_matter_documents.py": {
-      "seconds": 5.596,
+      "seconds": 4.948,
       "tests": 21
     },
     "tests/test_closed_matter_stage_boundary.py": {
-      "seconds": 2.955,
+      "seconds": 3.613,
       "tests": 15
     },
     "tests/test_closed_teema_rail_editing.py": {
-      "seconds": 1.875,
+      "seconds": 2.111,
       "tests": 10
     },
     "tests/test_closure_bound_confirmation_and_restart.py": {
-      "seconds": 4.003,
+      "seconds": 3.944,
       "tests": 14
     },
     "tests/test_closure_confirmation_race.py": {
-      "seconds": 1.675,
+      "seconds": 1.685,
       "tests": 1
     },
     "tests/test_closure_confirms_live_work.py": {
-      "seconds": 0.947,
+      "seconds": 0.912,
       "tests": 9
     },
     "tests/test_closure_one_act_across_surfaces.py": {
-      "seconds": 1.029,
+      "seconds": 1.187,
       "tests": 6
     },
     "tests/test_cloudflare_access.py": {
-      "seconds": 1.41,
+      "seconds": 1.418,
       "tests": 24
     },
     "tests/test_cloudflare_access_sign_out.py": {
-      "seconds": 2.429,
+      "seconds": 1.819,
       "tests": 24
     },
     "tests/test_cloudflare_session_provenance.py": {
-      "seconds": 2.868,
+      "seconds": 2.303,
       "tests": 14
     },
     "tests/test_code16_rule_outcomes.py": {
-      "seconds": 0.94,
+      "seconds": 1.006,
       "tests": 2
     },
-    "tests/test_colleague_acts.py": {
-      "seconds": 1.42,
-      "tests": 6
-    },
     "tests/test_commencement_read_receipts.py": {
-      "seconds": 2.957,
+      "seconds": 3.236,
       "tests": 16
     },
     "tests/test_commencement_reminders.py": {
-      "seconds": 4.908,
+      "seconds": 5.009,
       "tests": 61
     },
     "tests/test_commencement_reminders_concurrency.py": {
-      "seconds": 5.295,
+      "seconds": 4.61,
       "tests": 3
     },
     "tests/test_commencements_thirty_dates.py": {
-      "seconds": 0.37,
+      "seconds": 0.273,
       "tests": 30
     },
     "tests/test_compact_doors_save_once.py": {
-      "seconds": 15.722,
+      "seconds": 15.803,
       "tests": 33
     },
     "tests/test_compact_teema_round.py": {
-      "seconds": 2.648,
+      "seconds": 1.912,
       "tests": 10
     },
     "tests/test_completion_entry_inherits_action_restriction.py": {
-      "seconds": 2.832,
+      "seconds": 3.126,
       "tests": 14
     },
     "tests/test_concurrency.py": {
-      "seconds": 28.933,
+      "seconds": 21.212,
       "tests": 15
     },
     "tests/test_consistency_batch_three.py": {
-      "seconds": 16.654,
+      "seconds": 15.614,
       "tests": 90
     },
     "tests/test_consistency_on_work_lists.py": {
-      "seconds": 7.006,
+      "seconds": 5.825,
       "tests": 21
     },
     "tests/test_consultation_rounds.py": {
-      "seconds": 11.38,
+      "seconds": 11.35,
       "tests": 37
     },
     "tests/test_consultation_rounds_concurrency.py": {
-      "seconds": 4.167,
+      "seconds": 4.078,
       "tests": 2
     },
     "tests/test_content_authorization.py": {
-      "seconds": 34.312,
+      "seconds": 42.93,
       "tests": 19
     },
     "tests/test_content_disposition.py": {
-      "seconds": 0.216,
+      "seconds": 0.196,
       "tests": 15
     },
     "tests/test_content_search.py": {
-      "seconds": 18.99,
+      "seconds": 20.097,
       "tests": 35
     },
     "tests/test_continuation_list_navigation.py": {
-      "seconds": 5.754,
+      "seconds": 4.564,
       "tests": 15
     },
     "tests/test_continuation_round_audit_2026_11_05.py": {
-      "seconds": 7.299,
+      "seconds": 5.714,
       "tests": 23
     },
     "tests/test_continuation_suggestions.py": {
-      "seconds": 1.272,
+      "seconds": 1.292,
       "tests": 5
     },
     "tests/test_cookie_hardening.py": {
-      "seconds": 1.618,
+      "seconds": 1.531,
       "tests": 6
     },
     "tests/test_coordinated_qa_2026_11_05.py": {
-      "seconds": 31.766,
+      "seconds": 27.116,
       "tests": 95
     },
     "tests/test_correction_is_only_what_moved.py": {
-      "seconds": 3.226,
+      "seconds": 3.229,
       "tests": 13
     },
     "tests/test_correction_round_polish.py": {
-      "seconds": 3.431,
+      "seconds": 3.258,
       "tests": 21
     },
     "tests/test_counterparty_promotion.py": {
-      "seconds": 1.369,
+      "seconds": 1.404,
       "tests": 10
     },
     "tests/test_create_dates_and_related_matters.py": {
-      "seconds": 1.383,
+      "seconds": 1.079,
       "tests": 12
     },
     "tests/test_create_form_is_submitted_once.py": {
-      "seconds": 4.269,
+      "seconds": 3.195,
       "tests": 8
     },
     "tests/test_create_keeps_staged_files.py": {
-      "seconds": 2.72,
+      "seconds": 3.071,
       "tests": 18
     },
     "tests/test_create_pressed_during_upload.py": {
-      "seconds": 0.897,
+      "seconds": 0.85,
       "tests": 4
     },
     "tests/test_creator_owns_new_teema.py": {
-      "seconds": 0.599,
+      "seconds": 0.447,
       "tests": 9
     },
     "tests/test_credential_link_concurrency.py": {
-      "seconds": 2.818,
+      "seconds": 2.602,
       "tests": 1
     },
     "tests/test_credential_link_epoch.py": {
-      "seconds": 0.313,
+      "seconds": 0.05,
       "tests": 14
     },
     "tests/test_credential_link_mail_outside_lock.py": {
-      "seconds": 8.022,
+      "seconds": 10.175,
       "tests": 5
     },
     "tests/test_credential_link_sessions.py": {
-      "seconds": 3.284,
+      "seconds": 3.627,
       "tests": 24
     },
     "tests/test_cross_feature_review_fixes.py": {
-      "seconds": 1.05,
+      "seconds": 0.959,
       "tests": 11
     },
     "tests/test_cross_matter_write_skew.py": {
-      "seconds": 20.37,
+      "seconds": 15.829,
       "tests": 8
     },
     "tests/test_csv_safety.py": {
-      "seconds": 0.26,
+      "seconds": 0.257,
       "tests": 44
     },
     "tests/test_current_capture_is_searchable.py": {
-      "seconds": 0.743,
+      "seconds": 0.735,
       "tests": 10
     },
     "tests/test_current_register_promotion.py": {
-      "seconds": 10.192,
+      "seconds": 10.875,
       "tests": 25
     },
     "tests/test_current_register_refresh.py": {
-      "seconds": 8.608,
+      "seconds": 9.07,
       "tests": 66
     },
     "tests/test_current_register_state_verify.py": {
-      "seconds": 1.21,
+      "seconds": 1.194,
       "tests": 11
     },
     "tests/test_current_work_chronology.py": {
-      "seconds": 5.303,
+      "seconds": 3.776,
       "tests": 17
     },
     "tests/test_current_work_refreshes_after_round_answer.py": {
-      "seconds": 1.423,
+      "seconds": 1.32,
       "tests": 8
     },
     "tests/test_cutover_dashboard.py": {
-      "seconds": 9.22,
+      "seconds": 11.067,
       "tests": 10
     },
     "tests/test_dashboard.py": {
-      "seconds": 0.98,
+      "seconds": 1.154,
       "tests": 10
     },
     "tests/test_dashboard_kpi_links.py": {
-      "seconds": 4.849,
+      "seconds": 3.758,
       "tests": 16
     },
     "tests/test_database_roles.py": {
-      "seconds": 0.799,
+      "seconds": 0.612,
       "tests": 43
     },
     "tests/test_date_precision_composer.py": {
-      "seconds": 10.686,
+      "seconds": 12.168,
       "tests": 44
     },
     "tests/test_date_shift.py": {
-      "seconds": 3.224,
-      "tests": 45
+      "seconds": 3.335,
+      "tests": 43
     },
     "tests/test_date_shift_concurrency.py": {
-      "seconds": 7.603,
+      "seconds": 8.589,
       "tests": 4
     },
     "tests/test_day_fields_year_bound.py": {
-      "seconds": 5.382,
+      "seconds": 5.209,
       "tests": 37
     },
-    "tests/test_db_connection_log.py": {
-      "seconds": 0.402,
-      "tests": 10
-    },
     "tests/test_db_role_cutover.py": {
-      "seconds": 3.995,
+      "seconds": 3.486,
       "tests": 54
     },
     "tests/test_db_role_identity.py": {
-      "seconds": 12.07,
+      "seconds": 11.387,
       "tests": 30
     },
-    "tests/test_ddoc_container.py": {
-      "seconds": 0.342,
-      "tests": 9
-    },
     "tests/test_deadline_grouping.py": {
-      "seconds": 2.994,
+      "seconds": 2.583,
       "tests": 12
     },
     "tests/test_deadline_notifications.py": {
-      "seconds": 21.537,
+      "seconds": 16.72,
       "tests": 84
     },
     "tests/test_decorator_order.py": {
-      "seconds": 5.944,
+      "seconds": 6.83,
       "tests": 50
     },
     "tests/test_default_home.py": {
-      "seconds": 2.552,
+      "seconds": 2.309,
       "tests": 14
     },
-    "tests/test_deleted_opinion_leaves_no_trace.py": {
-      "seconds": 4.49,
-      "tests": 15
-    },
     "tests/test_deletion_offer_is_cheap.py": {
-      "seconds": 2.654,
+      "seconds": 2.735,
       "tests": 8
     },
     "tests/test_deletion_stays_inside_its_matter.py": {
-      "seconds": 1.596,
+      "seconds": 1.73,
       "tests": 6
     },
     "tests/test_department_calendar.py": {
-      "seconds": 9.96,
+      "seconds": 9.753,
       "tests": 44
     },
     "tests/test_department_changes.py": {
-      "seconds": 11.34,
+      "seconds": 12.253,
       "tests": 83
     },
     "tests/test_department_changes_d1.py": {
-      "seconds": 4.831,
+      "seconds": 4.498,
       "tests": 22
     },
     "tests/test_department_changes_kpis.py": {
-      "seconds": 14.013,
+      "seconds": 12.311,
       "tests": 44
     },
     "tests/test_department_dashboard.py": {
-      "seconds": 22.766,
+      "seconds": 22.595,
       "tests": 34
     },
     "tests/test_department_page.py": {
-      "seconds": 45.783,
+      "seconds": 37.04,
       "tests": 102
     },
     "tests/test_department_team_population.py": {
-      "seconds": 7.768,
+      "seconds": 5.675,
       "tests": 32
     },
     "tests/test_department_wide_lawyer_access.py": {
-      "seconds": 2.624,
+      "seconds": 2.208,
       "tests": 14
     },
     "tests/test_department_workers.py": {
-      "seconds": 0.214,
+      "seconds": 0.192,
       "tests": 22
     },
     "tests/test_deployment_image.py": {
-      "seconds": 3.257,
-      "tests": 61
+      "seconds": 2.444,
+      "tests": 60
     },
     "tests/test_deployment_mcp_release.py": {
-      "seconds": 0.084,
+      "seconds": 0.104,
       "tests": 11
     },
     "tests/test_deployment_mcp_web_keys.py": {
-      "seconds": 1.038,
+      "seconds": 0.967,
       "tests": 81
     },
     "tests/test_deployment_recovery_rehearsal.py": {
-      "seconds": 0.05,
+      "seconds": 0.071,
       "tests": 29
     },
     "tests/test_deployment_runbooks.py": {
-      "seconds": 0.597,
-      "tests": 199
+      "seconds": 0.765,
+      "tests": 175
     },
     "tests/test_deployment_scripts.py": {
-      "seconds": 1.733,
+      "seconds": 1.658,
       "tests": 74
     },
     "tests/test_deployment_state.py": {
-      "seconds": 4.165,
-      "tests": 73
+      "seconds": 2.943,
+      "tests": 70
     },
     "tests/test_deployment_target_image.py": {
-      "seconds": 0.161,
+      "seconds": 0.228,
       "tests": 54
     },
     "tests/test_deployment_unraid.py": {
-      "seconds": 0.097,
+      "seconds": 0.096,
       "tests": 40
     },
     "tests/test_deployment_unraid_main.py": {
-      "seconds": 0.152,
-      "tests": 96
+      "seconds": 0.124,
+      "tests": 79
     },
     "tests/test_derivative_deletion.py": {
-      "seconds": 2.337,
+      "seconds": 3.497,
       "tests": 11
     },
     "tests/test_derivative_text_integrity.py": {
-      "seconds": 0.801,
+      "seconds": 0.622,
       "tests": 8
     },
     "tests/test_derived_records_of_restricted_rounds.py": {
-      "seconds": 6.548,
+      "seconds": 6.846,
       "tests": 23
     },
     "tests/test_describedby_resolves.py": {
-      "seconds": 10.065,
+      "seconds": 8.491,
       "tests": 31
     },
     "tests/test_design_support.py": {
-      "seconds": 0.999,
+      "seconds": 1.138,
       "tests": 20
     },
     "tests/test_design_v2_surfaces.py": {
-      "seconds": 3.212,
+      "seconds": 3.117,
       "tests": 18
     },
     "tests/test_development_evidence.py": {
-      "seconds": 4.706,
+      "seconds": 4.643,
       "tests": 31
     },
     "tests/test_direct_next_action_workflow.py": {
-      "seconds": 11.015,
+      "seconds": 13.396,
       "tests": 29
     },
     "tests/test_disclosure_preferences.py": {
-      "seconds": 0.405,
+      "seconds": 0.316,
       "tests": 24
     },
     "tests/test_disclosure_registry.py": {
-      "seconds": 0.047,
+      "seconds": 0.026,
       "tests": 4
     },
     "tests/test_document_doors_save_once.py": {
-      "seconds": 1.634,
+      "seconds": 1.556,
       "tests": 4
     },
     "tests/test_document_file_links.py": {
-      "seconds": 3.463,
-      "tests": 41
+      "seconds": 4.033,
+      "tests": 32
     },
     "tests/test_document_processing_honesty.py": {
-      "seconds": 2.281,
-      "tests": 18
+      "seconds": 1.629,
+      "tests": 14
     },
     "tests/test_document_record_context.py": {
-      "seconds": 6.076,
+      "seconds": 5.482,
       "tests": 15
     },
-    "tests/test_document_removed_message.py": {
-      "seconds": 0.313,
-      "tests": 4
-    },
     "tests/test_document_title_and_kaasamine_split.py": {
-      "seconds": 4.822,
+      "seconds": 5.303,
       "tests": 18
     },
     "tests/test_documentation_links.py": {
-      "seconds": 0.064,
+      "seconds": 0.048,
       "tests": 3
     },
     "tests/test_documents.py": {
-      "seconds": 2.849,
+      "seconds": 3.632,
       "tests": 20
     },
     "tests/test_documents_tab_pagination.py": {
-      "seconds": 4.224,
+      "seconds": 3.941,
       "tests": 5
     },
     "tests/test_dokumendid_chip_wraps_r96.py": {
@@ -1814,331 +1670,307 @@
       "tests": 2
     },
     "tests/test_dokumendid_opinion_block_retired.py": {
-      "seconds": 8.704,
+      "seconds": 9.915,
       "tests": 23
     },
     "tests/test_dokumendid_round.py": {
-      "seconds": 3.885,
-      "tests": 27
+      "seconds": 4.46,
+      "tests": 26
     },
     "tests/test_download_methods.py": {
-      "seconds": 3.191,
+      "seconds": 3.188,
       "tests": 36
     },
     "tests/test_drafting_presence.py": {
-      "seconds": 8.482,
+      "seconds": 8.208,
       "tests": 11
     },
     "tests/test_drilldown_arrival.py": {
-      "seconds": 4.556,
+      "seconds": 4.031,
       "tests": 15
     },
     "tests/test_e2e_contracts.py": {
-      "seconds": 1.866,
+      "seconds": 1.317,
       "tests": 18
     },
     "tests/test_e2e_start_up_failure_watch.py": {
-      "seconds": 0.473,
+      "seconds": 0.49,
       "tests": 3
     },
     "tests/test_e2e_title_namespacing.py": {
-      "seconds": 0.01,
+      "seconds": 0.013,
       "tests": 3
     },
     "tests/test_edit_matter_use_case.py": {
-      "seconds": 0.952,
+      "seconds": 1.088,
       "tests": 10
     },
-    "tests/test_edit_two_people.py": {
-      "seconds": 4.121,
-      "tests": 13
-    },
     "tests/test_eesolev_windows.py": {
-      "seconds": 4.986,
+      "seconds": 3.677,
       "tests": 22
     },
     "tests/test_email_provenance.py": {
-      "seconds": 3.606,
+      "seconds": 4.779,
       "tests": 19
     },
-    "tests/test_email_resource_policy.py": {
-      "seconds": 0.794,
-      "tests": 26
-    },
     "tests/test_empty_application.py": {
-      "seconds": 8.161,
+      "seconds": 9.852,
       "tests": 78
     },
     "tests/test_engagement_correction.py": {
-      "seconds": 5.207,
+      "seconds": 6.333,
       "tests": 53
     },
     "tests/test_engagement_count_and_evidence_together.py": {
-      "seconds": 0.274,
+      "seconds": 0.328,
       "tests": 2
     },
     "tests/test_engagement_date_precision.py": {
-      "seconds": 5.925,
+      "seconds": 6.017,
       "tests": 51
     },
     "tests/test_engagement_dates.py": {
-      "seconds": 4.146,
+      "seconds": 5.012,
       "tests": 25
     },
     "tests/test_engagement_feedback_wait.py": {
-      "seconds": 9.058,
+      "seconds": 9.881,
       "tests": 60
     },
     "tests/test_entries_and_composer.py": {
-      "seconds": 0.799,
+      "seconds": 0.909,
       "tests": 21
     },
     "tests/test_entry_correction.py": {
-      "seconds": 3.964,
+      "seconds": 3.628,
       "tests": 31
     },
     "tests/test_entry_url_migration_reversal.py": {
-      "seconds": 0.036,
+      "seconds": 0.05,
       "tests": 3
     },
     "tests/test_era_contracts.py": {
-      "seconds": 0.198,
+      "seconds": 0.123,
       "tests": 94
     },
     "tests/test_error_pages_403_405.py": {
-      "seconds": 0.069,
+      "seconds": 0.081,
       "tests": 3
     },
     "tests/test_estonian_counts.py": {
-      "seconds": 0.887,
+      "seconds": 0.958,
       "tests": 14
     },
     "tests/test_estonian_dates.py": {
-      "seconds": 18.63,
+      "seconds": 16.0,
       "tests": 43
     },
     "tests/test_estonian_holidays.py": {
-      "seconds": 0.233,
+      "seconds": 0.195,
       "tests": 42
     },
     "tests/test_estonian_recall.py": {
-      "seconds": 0.557,
+      "seconds": 0.716,
       "tests": 2
     },
     "tests/test_evidence_concurrency.py": {
-      "seconds": 49.382,
-      "tests": 24
+      "seconds": 45.214,
+      "tests": 26
     },
     "tests/test_evidence_integrity.py": {
-      "seconds": 3.205,
+      "seconds": 3.951,
       "tests": 27
     },
     "tests/test_evidence_integrity_every_holder.py": {
-      "seconds": 0.773,
+      "seconds": 0.766,
       "tests": 6
     },
     "tests/test_evidence_pilot.py": {
-      "seconds": 10.734,
+      "seconds": 10.713,
       "tests": 105
     },
     "tests/test_evidence_reliability.py": {
-      "seconds": 3.155,
+      "seconds": 3.102,
       "tests": 28
     },
     "tests/test_excel_era_write_guard.py": {
-      "seconds": 3.591,
+      "seconds": 4.17,
       "tests": 17
     },
     "tests/test_excel_pilot_2026.py": {
-      "seconds": 17.888,
+      "seconds": 22.763,
       "tests": 63
     },
     "tests/test_external_positions.py": {
-      "seconds": 10.628,
+      "seconds": 10.498,
       "tests": 118
     },
     "tests/test_extraction_attempts_are_additive.py": {
-      "seconds": 0.037,
+      "seconds": 0.032,
       "tests": 2
     },
     "tests/test_extraction_backlog_is_visible.py": {
-      "seconds": 0.134,
+      "seconds": 0.147,
       "tests": 2
     },
     "tests/test_extraction_parsers.py": {
-      "seconds": 2.37,
+      "seconds": 1.497,
       "tests": 42
     },
     "tests/test_extraction_report_scope.py": {
-      "seconds": 2.001,
+      "seconds": 1.045,
       "tests": 7
     },
     "tests/test_extraction_resource_limits.py": {
-      "seconds": 3.004,
+      "seconds": 2.481,
       "tests": 38
     },
     "tests/test_extraction_robustness.py": {
-      "seconds": 1.761,
-      "tests": 24
+      "seconds": 2.346,
+      "tests": 19
     },
     "tests/test_extraction_worker.py": {
-      "seconds": 5.132,
-      "tests": 56
-    },
-    "tests/test_feedback.py": {
-      "seconds": 1.263,
-      "tests": 37
+      "seconds": 6.868,
+      "tests": 55
     },
     "tests/test_feedback_and_my_work_ux_oct12.py": {
-      "seconds": 4.141,
+      "seconds": 3.899,
       "tests": 18
     },
     "tests/test_feedback_deadline_strip_and_overview_form.py": {
-      "seconds": 5.099,
+      "seconds": 4.926,
       "tests": 26
     },
     "tests/test_feedback_wait_supersedes_overview.py": {
-      "seconds": 2.934,
+      "seconds": 2.557,
       "tests": 6
     },
     "tests/test_file_intake_robustness.py": {
-      "seconds": 5.478,
+      "seconds": 3.843,
       "tests": 23
     },
-    "tests/test_files_review_1210.py": {
-      "seconds": 1.398,
-      "tests": 8
-    },
     "tests/test_final_register_cutover.py": {
-      "seconds": 32.017,
+      "seconds": 32.316,
       "tests": 45
     },
     "tests/test_final_register_scope.py": {
-      "seconds": 5.539,
+      "seconds": 4.915,
       "tests": 23
     },
     "tests/test_followup_ux_round.py": {
-      "seconds": 5.186,
+      "seconds": 5.97,
       "tests": 40
     },
     "tests/test_form_help_accessibility.py": {
-      "seconds": 1.341,
-      "tests": 9
-    },
-    "tests/test_found_sent_opinions.py": {
-      "seconds": 0.924,
+      "seconds": 1.723,
       "tests": 9
     },
     "tests/test_future_dated_records.py": {
-      "seconds": 4.064,
+      "seconds": 4.606,
       "tests": 40
     },
     "tests/test_gate_throttle_needs_proxy_trust.py": {
-      "seconds": 1.562,
+      "seconds": 1.186,
       "tests": 16
     },
     "tests/test_government_agenda_discovery.py": {
-      "seconds": 0.455,
+      "seconds": 0.35,
       "tests": 21
     },
     "tests/test_government_agenda_publication.py": {
-      "seconds": 0.321,
+      "seconds": 0.392,
       "tests": 33
     },
     "tests/test_haldus.py": {
-      "seconds": 2.852,
+      "seconds": 3.475,
       "tests": 13
     },
     "tests/test_haldus_b1_final_review.py": {
-      "seconds": 4.691,
+      "seconds": 4.568,
       "tests": 7
     },
     "tests/test_haldus_gear.py": {
-      "seconds": 5.013,
+      "seconds": 4.881,
       "tests": 20
     },
     "tests/test_haldus_route_inventory.py": {
-      "seconds": 10.913,
+      "seconds": 12.844,
       "tests": 31
     },
     "tests/test_haldus_uuendused_tab.py": {
-      "seconds": 0.107,
+      "seconds": 0.096,
       "tests": 3
     },
     "tests/test_header_field_guards.py": {
-      "seconds": 1.984,
+      "seconds": 2.347,
       "tests": 15
     },
     "tests/test_header_revision_reads.py": {
-      "seconds": 0.675,
+      "seconds": 0.591,
       "tests": 6
     },
     "tests/test_header_search_suggestions.py": {
-      "seconds": 3.829,
+      "seconds": 4.135,
       "tests": 33
     },
     "tests/test_header_stage_editor.py": {
-      "seconds": 1.878,
+      "seconds": 1.826,
       "tests": 9
     },
     "tests/test_held_uploads.py": {
-      "seconds": 1.051,
+      "seconds": 0.962,
       "tests": 13
     },
     "tests/test_hidden_write_routes.py": {
-      "seconds": 1.571,
+      "seconds": 1.179,
       "tests": 15
     },
     "tests/test_hist_group_review.py": {
-      "seconds": 20.741,
+      "seconds": 24.585,
       "tests": 17
     },
     "tests/test_historical_corpus.py": {
-      "seconds": 13.785,
+      "seconds": 16.459,
       "tests": 53
     },
     "tests/test_historical_cutover.py": {
-      "seconds": 3.158,
+      "seconds": 3.132,
       "tests": 45
     },
     "tests/test_historical_import_command.py": {
-      "seconds": 8.369,
+      "seconds": 10.242,
       "tests": 23
     },
     "tests/test_historical_input_bounds.py": {
-      "seconds": 0.098,
+      "seconds": 0.099,
       "tests": 17
     },
-    "tests/test_historical_migration_tests.py": {
-      "seconds": 16.348,
-      "tests": 14
-    },
     "tests/test_historical_source_containment.py": {
-      "seconds": 1.241,
+      "seconds": 1.218,
       "tests": 93
     },
     "tests/test_host_lock_contract.py": {
-      "seconds": 31.416,
+      "seconds": 23.362,
       "tests": 63
     },
     "tests/test_hostile_input.py": {
-      "seconds": 38.226,
+      "seconds": 26.54,
       "tests": 70
     },
     "tests/test_hr06_onenote_backup_refusal.py": {
-      "seconds": 0.881,
+      "seconds": 0.746,
       "tests": 13
     },
     "tests/test_hr11_sync_admin_engine_contract.py": {
-      "seconds": 1.596,
+      "seconds": 1.538,
       "tests": 8
     },
     "tests/test_htmx_failure_answers.py": {
-      "seconds": 1.191,
+      "seconds": 1.102,
       "tests": 13
     },
     "tests/test_identifier_free_ui.py": {
-      "seconds": 5.293,
+      "seconds": 5.602,
       "tests": 49
     },
     "tests/test_identifiers.py": {
@@ -2146,483 +1978,455 @@
       "tests": 4
     },
     "tests/test_idor_sweep_restricted_world.py": {
-      "seconds": 82.23,
+      "seconds": 96.653,
       "tests": 6
     },
     "tests/test_import_approval_integrity.py": {
-      "seconds": 3.607,
+      "seconds": 4.454,
       "tests": 36
     },
     "tests/test_import_lock_concurrency.py": {
-      "seconds": 2.407,
+      "seconds": 2.055,
       "tests": 1
     },
     "tests/test_import_lock_discipline.py": {
-      "seconds": 0.535,
+      "seconds": 0.542,
       "tests": 2
     },
     "tests/test_import_search_integration.py": {
-      "seconds": 1.791,
+      "seconds": 2.254,
       "tests": 14
     },
     "tests/test_important_date_visibility.py": {
-      "seconds": 0.603,
+      "seconds": 0.51,
       "tests": 7
     },
     "tests/test_important_dates_are_personal_work.py": {
-      "seconds": 2.477,
+      "seconds": 2.207,
       "tests": 12
     },
-    "tests/test_imported_opinion_credit.py": {
-      "seconds": 0.997,
-      "tests": 10
-    },
     "tests/test_incoming_file_roles.py": {
-      "seconds": 1.316,
+      "seconds": 1.032,
       "tests": 6
     },
     "tests/test_index_operations.py": {
-      "seconds": 151.016,
+      "seconds": 73.444,
       "tests": 5
     },
     "tests/test_informational_milestones.py": {
-      "seconds": 3.562,
+      "seconds": 2.857,
       "tests": 14
     },
     "tests/test_informational_not_work.py": {
-      "seconds": 2.688,
+      "seconds": 3.461,
       "tests": 21
     },
     "tests/test_initiative_deadline_answered_by_any_send.py": {
-      "seconds": 3.013,
+      "seconds": 2.438,
       "tests": 8
     },
     "tests/test_inline_files.py": {
-      "seconds": 0.99,
+      "seconds": 1.066,
       "tests": 19
     },
     "tests/test_intake.py": {
-      "seconds": 3.965,
+      "seconds": 3.321,
       "tests": 36
     },
     "tests/test_intake_corpus_quality.py": {
-      "seconds": 0.881,
+      "seconds": 0.932,
       "tests": 18
     },
     "tests/test_intake_reader.py": {
-      "seconds": 5.034,
+      "seconds": 4.915,
       "tests": 28
     },
     "tests/test_intake_reader_cost.py": {
-      "seconds": 0.925,
+      "seconds": 0.769,
       "tests": 8
     },
     "tests/test_intake_reader_truthful_state.py": {
-      "seconds": 1.022,
+      "seconds": 1.02,
       "tests": 9
     },
     "tests/test_intake_staging.py": {
-      "seconds": 6.509,
+      "seconds": 6.248,
       "tests": 62
     },
     "tests/test_intake_staging_quotas.py": {
-      "seconds": 4.217,
+      "seconds": 5.508,
       "tests": 31
     },
     "tests/test_integration_post_qa_sep11.py": {
-      "seconds": 1.742,
+      "seconds": 2.102,
       "tests": 9
     },
     "tests/test_integration_seams.py": {
-      "seconds": 3.74,
+      "seconds": 2.782,
       "tests": 16
     },
     "tests/test_integration_sep10_composition.py": {
-      "seconds": 2.023,
+      "seconds": 2.044,
       "tests": 10
     },
     "tests/test_integration_uus_teema_overview.py": {
-      "seconds": 2.269,
+      "seconds": 2.051,
       "tests": 7
     },
     "tests/test_intelligence_authorization.py": {
-      "seconds": 1.248,
+      "seconds": 1.44,
       "tests": 12
     },
     "tests/test_intelligence_dates.py": {
-      "seconds": 0.062,
+      "seconds": 0.106,
       "tests": 60
     },
     "tests/test_intelligence_effective_dates.py": {
-      "seconds": 0.382,
+      "seconds": 0.401,
       "tests": 11
     },
     "tests/test_intelligence_important_dates.py": {
-      "seconds": 0.678,
+      "seconds": 0.711,
       "tests": 14
     },
     "tests/test_intelligence_views.py": {
-      "seconds": 2.902,
+      "seconds": 2.587,
       "tests": 31
     },
     "tests/test_intelligence_work_victories.py": {
-      "seconds": 0.948,
+      "seconds": 0.818,
       "tests": 20
     },
     "tests/test_internal_read_policy.py": {
-      "seconds": 74.628,
+      "seconds": 85.898,
       "tests": 38
     },
     "tests/test_invariant_claims_are_tested.py": {
-      "seconds": 5.19,
+      "seconds": 4.701,
       "tests": 17
     },
     "tests/test_invariants_below_the_form.py": {
-      "seconds": 3.27,
+      "seconds": 2.94,
       "tests": 49
     },
     "tests/test_invariants_cross_matter.py": {
-      "seconds": 2.934,
+      "seconds": 3.5,
       "tests": 16
     },
     "tests/test_jit_is_off.py": {
-      "seconds": 0.081,
+      "seconds": 0.06,
       "tests": 3
     },
     "tests/test_kaasamine_calendar_opinion_deadline.py": {
-      "seconds": 0.91,
+      "seconds": 0.765,
       "tests": 8
     },
     "tests/test_kaasamine_deadline_is_optional.py": {
-      "seconds": 3.821,
+      "seconds": 2.781,
       "tests": 25
     },
     "tests/test_kaasamine_later_replies.py": {
-      "seconds": 14.042,
+      "seconds": 12.187,
       "tests": 36
     },
-    "tests/test_kaik_file_rows.py": {
-      "seconds": 1.926,
-      "tests": 6
-    },
     "tests/test_keyboard_shortcuts.py": {
-      "seconds": 1.288,
+      "seconds": 1.498,
       "tests": 36
     },
     "tests/test_koda_initiative.py": {
-      "seconds": 2.588,
+      "seconds": 2.373,
       "tests": 29
     },
     "tests/test_koda_initiative_follow_up.py": {
-      "seconds": 0.648,
+      "seconds": 0.666,
       "tests": 5
     },
     "tests/test_koda_proposal_create_flow.py": {
-      "seconds": 4.11,
+      "seconds": 3.422,
       "tests": 23
     },
     "tests/test_kohtumine.py": {
-      "seconds": 7.655,
+      "seconds": 7.841,
       "tests": 27
     },
     "tests/test_landing_page.py": {
-      "seconds": 1.256,
+      "seconds": 1.555,
       "tests": 24
     },
     "tests/test_lawyer_classification_round.py": {
-      "seconds": 2.067,
+      "seconds": 2.112,
       "tests": 29
     },
     "tests/test_lawyer_handover_b_c.py": {
-      "seconds": 1.101,
+      "seconds": 1.081,
       "tests": 11
     },
     "tests/test_lawyer_workflow_package.py": {
-      "seconds": 9.601,
+      "seconds": 11.369,
       "tests": 104
     },
     "tests/test_legacy_import.py": {
-      "seconds": 0.225,
+      "seconds": 0.278,
       "tests": 6
     },
     "tests/test_legacy_import_report_safety.py": {
-      "seconds": 0.218,
+      "seconds": 0.176,
       "tests": 23
     },
     "tests/test_legacy_redirects.py": {
-      "seconds": 0.716,
+      "seconds": 0.742,
       "tests": 7
     },
     "tests/test_legacy_register_export.py": {
-      "seconds": 3.861,
+      "seconds": 4.352,
       "tests": 26
     },
     "tests/test_legal_process_rail.py": {
-      "seconds": 4.736,
+      "seconds": 4.954,
       "tests": 41
     },
-    "tests/test_limesurvey_stats.py": {
-      "seconds": 0.708,
-      "tests": 45
-    },
     "tests/test_lisa_muu.py": {
-      "seconds": 13.814,
+      "seconds": 13.782,
       "tests": 64
     },
     "tests/test_lisa_tagasiside_unified.py": {
-      "seconds": 13.709,
+      "seconds": 14.247,
       "tests": 64
     },
-    "tests/test_live_user_test_forms.py": {
-      "seconds": 0.338,
-      "tests": 6
-    },
-    "tests/test_live_user_test_opinions.py": {
-      "seconds": 1.119,
-      "tests": 7
-    },
-    "tests/test_live_user_test_words.py": {
-      "seconds": 0.207,
-      "tests": 3
-    },
     "tests/test_local_auth_admin_views.py": {
-      "seconds": 2.687,
+      "seconds": 2.741,
       "tests": 38
     },
     "tests/test_local_auth_audit.py": {
-      "seconds": 0.255,
+      "seconds": 0.307,
       "tests": 3
     },
     "tests/test_local_auth_capabilities.py": {
-      "seconds": 2.142,
+      "seconds": 1.946,
       "tests": 36
     },
     "tests/test_local_auth_lifecycle.py": {
-      "seconds": 2.89,
+      "seconds": 2.255,
       "tests": 60
     },
     "tests/test_local_auth_link_consume.py": {
-      "seconds": 0.097,
+      "seconds": 0.099,
       "tests": 13
     },
     "tests/test_local_auth_passwords.py": {
-      "seconds": 0.112,
+      "seconds": 0.085,
       "tests": 19
     },
     "tests/test_local_auth_pending_binding.py": {
-      "seconds": 0.349,
+      "seconds": 0.331,
       "tests": 9
     },
     "tests/test_local_auth_production_safety.py": {
-      "seconds": 7.509,
+      "seconds": 7.291,
       "tests": 79
     },
     "tests/test_local_auth_review_fixes.py": {
-      "seconds": 2.059,
+      "seconds": 1.935,
       "tests": 15
     },
     "tests/test_local_auth_runbook_invariants.py": {
-      "seconds": 0.066,
+      "seconds": 0.102,
       "tests": 5
     },
     "tests/test_local_auth_sign_in.py": {
-      "seconds": 2.554,
+      "seconds": 1.974,
       "tests": 43
     },
     "tests/test_local_day_range.py": {
-      "seconds": 0.627,
+      "seconds": 0.452,
       "tests": 5
     },
     "tests/test_lopeta_teema.py": {
-      "seconds": 10.087,
+      "seconds": 10.286,
       "tests": 28
     },
     "tests/test_lopeta_teema_files.py": {
-      "seconds": 15.893,
+      "seconds": 11.708,
       "tests": 31
     },
     "tests/test_lovable_audit_ingestion.py": {
-      "seconds": 0.394,
+      "seconds": 0.517,
       "tests": 16
     },
     "tests/test_lovable_bulk_handover_rehearsal.py": {
-      "seconds": 134.806,
+      "seconds": 117.336,
       "tests": 10
     },
     "tests/test_lovable_changed_limit.py": {
-      "seconds": 3.066,
+      "seconds": 3.229,
       "tests": 20
     },
-    "tests/test_lovable_error_notes.py": {
-      "seconds": 0.727,
-      "tests": 11
-    },
     "tests/test_lovable_field_registry.py": {
-      "seconds": 0.051,
+      "seconds": 0.028,
       "tests": 25
     },
     "tests/test_lovable_handover_limit.py": {
-      "seconds": 4.501,
+      "seconds": 4.904,
       "tests": 8
     },
     "tests/test_lovable_juristid_values_shown.py": {
-      "seconds": 5.446,
+      "seconds": 5.158,
       "tests": 11
     },
     "tests/test_lovable_kpi_parity.py": {
-      "seconds": 2.866,
+      "seconds": 2.341,
       "tests": 13
     },
     "tests/test_lovable_ledger_csv_safety.py": {
-      "seconds": 0.032,
+      "seconds": 0.018,
       "tests": 16
     },
     "tests/test_lovable_night_derivation_migration.py": {
-      "seconds": 0.269,
+      "seconds": 0.05,
       "tests": 6
     },
     "tests/test_lovable_night_derivations.py": {
-      "seconds": 6.787,
+      "seconds": 7.263,
       "tests": 17
     },
     "tests/test_lovable_observability.py": {
-      "seconds": 14.239,
+      "seconds": 11.526,
       "tests": 50
     },
     "tests/test_lovable_observation_collector.py": {
-      "seconds": 1.108,
+      "seconds": 1.039,
       "tests": 24
     },
     "tests/test_lovable_operational_cohort.py": {
-      "seconds": 24.622,
+      "seconds": 21.016,
       "tests": 30
     },
     "tests/test_lovable_operational_end_to_end.py": {
-      "seconds": 14.454,
+      "seconds": 14.324,
       "tests": 9
     },
     "tests/test_lovable_operational_import.py": {
-      "seconds": 12.195,
+      "seconds": 11.612,
       "tests": 78
     },
     "tests/test_lovable_operational_rebuild.py": {
-      "seconds": 32.363,
+      "seconds": 38.283,
       "tests": 58
     },
     "tests/test_lovable_operational_rebuild_end_to_end.py": {
-      "seconds": 19.809,
+      "seconds": 15.613,
       "tests": 10
     },
     "tests/test_lovable_operational_rebuild_sync.py": {
-      "seconds": 15.418,
+      "seconds": 19.914,
       "tests": 16
     },
     "tests/test_lovable_owner_names_page.py": {
-      "seconds": 0.697,
+      "seconds": 0.642,
       "tests": 12
     },
     "tests/test_lovable_pages.py": {
-      "seconds": 4.053,
+      "seconds": 3.755,
       "tests": 34
     },
     "tests/test_lovable_panel.py": {
-      "seconds": 2.232,
+      "seconds": 1.904,
       "tests": 31
     },
     "tests/test_lovable_pending_history.py": {
-      "seconds": 0.895,
+      "seconds": 0.678,
       "tests": 3
     },
     "tests/test_lovable_pilot.py": {
-      "seconds": 4.299,
+      "seconds": 4.346,
       "tests": 56
     },
     "tests/test_lovable_postgrest_transport.py": {
-      "seconds": 3.001,
+      "seconds": 2.137,
       "tests": 28
     },
     "tests/test_lovable_readiness.py": {
-      "seconds": 6.093,
+      "seconds": 5.77,
       "tests": 13
     },
     "tests/test_lovable_register_replacement.py": {
-      "seconds": 40.382,
+      "seconds": 38.488,
       "tests": 29
     },
     "tests/test_lovable_register_replacement_sync.py": {
-      "seconds": 25.784,
+      "seconds": 31.255,
       "tests": 12
     },
     "tests/test_lovable_review.py": {
-      "seconds": 18.472,
+      "seconds": 22.097,
       "tests": 33
     },
     "tests/test_lovable_source_security.py": {
-      "seconds": 0.085,
+      "seconds": 0.078,
       "tests": 47
     },
     "tests/test_lovable_sync.py": {
-      "seconds": 37.416,
+      "seconds": 40.013,
       "tests": 86
     },
     "tests/test_lovable_sync_archive_reopen.py": {
-      "seconds": 12.673,
+      "seconds": 14.412,
       "tests": 13
     },
     "tests/test_lovable_sync_commencement_reopen.py": {
-      "seconds": 22.994,
+      "seconds": 24.222,
       "tests": 17
     },
     "tests/test_lovable_sync_remediation.py": {
-      "seconds": 17.182,
+      "seconds": 16.74,
       "tests": 22
     },
     "tests/test_ls2_a_review_history.py": {
-      "seconds": 0.675,
+      "seconds": 0.607,
       "tests": 5
     },
     "tests/test_ls2_b_source_page_versions.py": {
-      "seconds": 5.042,
+      "seconds": 6.199,
       "tests": 33
     },
     "tests/test_ls2_c_capture_script.py": {
-      "seconds": 0.007,
+      "seconds": 0.008,
       "tests": 4
     },
     "tests/test_ls2_c_onenote_holds.py": {
-      "seconds": 7.728,
+      "seconds": 7.027,
       "tests": 20
     },
     "tests/test_ls2_c_review_holds.py": {
-      "seconds": 3.114,
+      "seconds": 2.874,
       "tests": 8
     },
     "tests/test_ls2_d_data_sync.py": {
-      "seconds": 7.183,
+      "seconds": 6.994,
       "tests": 39
     },
     "tests/test_ls2_d_dates.py": {
-      "seconds": 2.064,
+      "seconds": 2.011,
       "tests": 9
     },
     "tests/test_ls2_d_host_script.py": {
-      "seconds": 1.354,
+      "seconds": 1.395,
       "tests": 26
     },
     "tests/test_ls_a_backfill.py": {
-      "seconds": 2.363,
+      "seconds": 3.106,
       "tests": 22
     },
     "tests/test_ls_a_history_closure.py": {
-      "seconds": 2.591,
+      "seconds": 2.713,
       "tests": 42
     },
     "tests/test_ls_a_inventory.py": {
-      "seconds": 3.286,
+      "seconds": 4.084,
       "tests": 32
     },
     "tests/test_ls_b_engine.py": {
-      "seconds": 25.365,
+      "seconds": 31.398,
       "tests": 39
     },
     "tests/test_ls_b_host_script.py": {
@@ -2630,167 +2434,167 @@
       "tests": 6
     },
     "tests/test_ls_b_reading.py": {
-      "seconds": 0.049,
+      "seconds": 0.048,
       "tests": 26
     },
     "tests/test_ls_c_data_sync.py": {
-      "seconds": 9.521,
+      "seconds": 9.421,
       "tests": 38
     },
     "tests/test_ls_c_integration.py": {
-      "seconds": 2.543,
+      "seconds": 2.526,
       "tests": 11
     },
     "tests/test_ls_d_capture_tools.py": {
-      "seconds": 0.228,
+      "seconds": 0.237,
       "tests": 10
     },
     "tests/test_ls_d_onenote_coverage.py": {
-      "seconds": 10.422,
+      "seconds": 10.598,
       "tests": 22
     },
     "tests/test_ls_d_onenote_incremental.py": {
-      "seconds": 5.524,
+      "seconds": 5.44,
       "tests": 21
     },
     "tests/test_ls_d_onenote_section_plan.py": {
-      "seconds": 0.674,
+      "seconds": 0.85,
       "tests": 4
     },
     "tests/test_ls_d_review_fixes.py": {
-      "seconds": 1.426,
+      "seconds": 1.799,
       "tests": 5
     },
     "tests/test_ls_int_integration.py": {
-      "seconds": 0.758,
+      "seconds": 0.977,
       "tests": 5
     },
     "tests/test_main_proof.py": {
-      "seconds": 0.088,
+      "seconds": 0.089,
       "tests": 17
     },
     "tests/test_maintenance_git_inventory.py": {
-      "seconds": 0.667,
+      "seconds": 0.443,
       "tests": 2
     },
     "tests/test_maintenance_release_artifacts.py": {
-      "seconds": 1.111,
+      "seconds": 0.795,
       "tests": 9
     },
     "tests/test_management_commands.py": {
-      "seconds": 0.647,
-      "tests": 343
+      "seconds": 0.579,
+      "tests": 286
     },
     "tests/test_matter_activity.py": {
-      "seconds": 3.475,
+      "seconds": 2.759,
       "tests": 25
     },
     "tests/test_matter_continuation_navigation.py": {
-      "seconds": 8.197,
+      "seconds": 7.149,
       "tests": 22
     },
     "tests/test_matter_continuations.py": {
-      "seconds": 1.309,
+      "seconds": 1.618,
       "tests": 10
     },
     "tests/test_matter_create_form.py": {
-      "seconds": 2.279,
+      "seconds": 2.743,
       "tests": 29
     },
     "tests/test_matter_creation_use_case.py": {
-      "seconds": 0.805,
+      "seconds": 0.814,
       "tests": 11
     },
     "tests/test_matter_earlier_stages.py": {
-      "seconds": 1.804,
+      "seconds": 1.72,
       "tests": 12
     },
     "tests/test_matter_engagement.py": {
-      "seconds": 8.377,
+      "seconds": 8.241,
       "tests": 91
     },
     "tests/test_matter_form_controls.py": {
-      "seconds": 1.222,
+      "seconds": 1.08,
       "tests": 24
     },
     "tests/test_matter_preview.py": {
-      "seconds": 1.871,
+      "seconds": 1.869,
       "tests": 15
     },
     "tests/test_matter_process_phases.py": {
-      "seconds": 11.958,
+      "seconds": 14.37,
       "tests": 46
     },
     "tests/test_matter_reference_isolation.py": {
-      "seconds": 0.742,
+      "seconds": 0.86,
       "tests": 15
     },
     "tests/test_matter_workflow.py": {
-      "seconds": 4.031,
+      "seconds": 4.634,
       "tests": 21
     },
     "tests/test_matter_write_serialization.py": {
-      "seconds": 39.721,
+      "seconds": 31.071,
       "tests": 19
     },
     "tests/test_matters.py": {
-      "seconds": 0.762,
+      "seconds": 0.982,
       "tests": 21
     },
     "tests/test_mature_review_band.py": {
-      "seconds": 2.511,
+      "seconds": 3.01,
       "tests": 31
     },
     "tests/test_mcp_access_authenticator_key.py": {
-      "seconds": 0.109,
+      "seconds": 0.111,
       "tests": 11
     },
     "tests/test_mcp_access_authorize.py": {
-      "seconds": 5.615,
+      "seconds": 6.438,
       "tests": 53
     },
     "tests/test_mcp_access_command.py": {
-      "seconds": 0.574,
+      "seconds": 0.571,
       "tests": 20
     },
     "tests/test_mcp_access_consent_identity.py": {
-      "seconds": 3.435,
+      "seconds": 4.371,
       "tests": 24
     },
     "tests/test_mcp_access_eligibility.py": {
-      "seconds": 0.104,
+      "seconds": 0.094,
       "tests": 3
     },
     "tests/test_mcp_access_enrolment.py": {
-      "seconds": 3.671,
+      "seconds": 3.845,
       "tests": 19
     },
     "tests/test_mcp_access_lockout.py": {
-      "seconds": 2.78,
+      "seconds": 2.559,
       "tests": 11
     },
     "tests/test_mcp_access_mfa_purpose.py": {
-      "seconds": 0.009,
+      "seconds": 0.01,
       "tests": 5
     },
     "tests/test_mcp_access_refresh_grace.py": {
-      "seconds": 0.232,
+      "seconds": 0.274,
       "tests": 5
     },
     "tests/test_mcp_access_refresh_lifetime.py": {
-      "seconds": 0.214,
+      "seconds": 0.223,
       "tests": 6
     },
     "tests/test_mcp_access_token_derivation_key.py": {
-      "seconds": 0.071,
+      "seconds": 0.069,
       "tests": 13
     },
     "tests/test_mcp_access_tokens.py": {
-      "seconds": 2.807,
+      "seconds": 2.212,
       "tests": 50
     },
     "tests/test_mcp_access_verification.py": {
-      "seconds": 0.68,
+      "seconds": 0.65,
       "tests": 25
     },
     "tests/test_mcp_access_write_checks.py": {
@@ -2798,75 +2602,75 @@
       "tests": 4
     },
     "tests/test_mcp_access_write_command.py": {
-      "seconds": 0.699,
+      "seconds": 0.646,
       "tests": 17
     },
     "tests/test_mcp_access_write_confirm.py": {
-      "seconds": 1.141,
+      "seconds": 0.906,
       "tests": 19
     },
     "tests/test_mcp_access_write_metadata.py": {
-      "seconds": 0.029,
+      "seconds": 0.03,
       "tests": 12
     },
     "tests/test_mcp_access_write_scope.py": {
-      "seconds": 2.031,
+      "seconds": 1.941,
       "tests": 34
     },
     "tests/test_mcp_access_write_verification.py": {
-      "seconds": 0.989,
+      "seconds": 0.892,
       "tests": 23
     },
     "tests/test_mcp_anonymous.py": {
-      "seconds": 0.652,
-      "tests": 23
+      "seconds": 0.629,
+      "tests": 17
     },
     "tests/test_mcp_call_log.py": {
-      "seconds": 10.706,
-      "tests": 21
+      "seconds": 8.698,
+      "tests": 18
     },
     "tests/test_mcp_db_role.py": {
-      "seconds": 65.95,
+      "seconds": 79.694,
       "tests": 44
     },
     "tests/test_mcp_db_role_names.py": {
-      "seconds": 0.015,
+      "seconds": 0.028,
       "tests": 14
     },
     "tests/test_mcp_db_role_withheld_credentials.py": {
-      "seconds": 37.084,
+      "seconds": 27.609,
       "tests": 23
     },
     "tests/test_mcp_e2e.py": {
-      "seconds": 12.672,
+      "seconds": 12.69,
       "tests": 9
     },
     "tests/test_mcp_e2e_security.py": {
-      "seconds": 16.007,
+      "seconds": 13.088,
       "tests": 48
     },
     "tests/test_mcp_eval_questions.py": {
-      "seconds": 28.079,
+      "seconds": 20.535,
       "tests": 29
     },
     "tests/test_mcp_historical_predecessors.py": {
-      "seconds": 3.059,
+      "seconds": 3.446,
       "tests": 6
     },
     "tests/test_mcp_key_check.py": {
-      "seconds": 1.835,
+      "seconds": 1.327,
       "tests": 50
     },
     "tests/test_mcp_links.py": {
-      "seconds": 0.021,
+      "seconds": 0.02,
       "tests": 15
     },
     "tests/test_mcp_lovable_tools.py": {
-      "seconds": 5.277,
+      "seconds": 5.451,
       "tests": 34
     },
     "tests/test_mcp_open_read.py": {
-      "seconds": 1.282,
+      "seconds": 1.26,
       "tests": 17
     },
     "tests/test_mcp_operations_residual_risks.py": {
@@ -2874,351 +2678,331 @@
       "tests": 8
     },
     "tests/test_mcp_process_role.py": {
-      "seconds": 1.941,
+      "seconds": 2.208,
       "tests": 36
     },
-    "tests/test_mcp_query_data_multi_values.py": {
-      "seconds": 5.076,
-      "tests": 17
-    },
     "tests/test_mcp_read_budget.py": {
-      "seconds": 0.371,
+      "seconds": 0.478,
       "tests": 14
     },
-    "tests/test_mcp_reader_refusal.py": {
-      "seconds": 0.015,
-      "tests": 7
-    },
     "tests/test_mcp_readers.py": {
-      "seconds": 9.88,
+      "seconds": 11.352,
       "tests": 58
     },
     "tests/test_mcp_readers_activity_labels.py": {
-      "seconds": 0.864,
+      "seconds": 0.789,
       "tests": 7
     },
     "tests/test_mcp_readers_data_freshness.py": {
-      "seconds": 0.175,
+      "seconds": 0.156,
       "tests": 8
     },
     "tests/test_mcp_readers_deadlines.py": {
-      "seconds": 2.289,
+      "seconds": 2.105,
       "tests": 22
     },
     "tests/test_mcp_readers_department.py": {
-      "seconds": 3.543,
+      "seconds": 4.6,
       "tests": 13
     },
     "tests/test_mcp_readers_draft_candidates.py": {
-      "seconds": 0.603,
+      "seconds": 0.475,
       "tests": 27
     },
     "tests/test_mcp_readers_fetch.py": {
-      "seconds": 1.58,
+      "seconds": 1.934,
       "tests": 20
     },
     "tests/test_mcp_readers_list_matters.py": {
-      "seconds": 6.013,
+      "seconds": 5.474,
       "tests": 23
     },
     "tests/test_mcp_readers_matter.py": {
-      "seconds": 4.595,
+      "seconds": 3.554,
       "tests": 30
     },
     "tests/test_mcp_readers_metric.py": {
-      "seconds": 1.467,
+      "seconds": 1.349,
       "tests": 18
     },
     "tests/test_mcp_readers_opinion_statistics.py": {
-      "seconds": 1.32,
-      "tests": 19
+      "seconds": 0.655,
+      "tests": 16
     },
     "tests/test_mcp_readers_query_data.py": {
-      "seconds": 1.293,
-      "tests": 39
+      "seconds": 1.548,
+      "tests": 38
     },
     "tests/test_mcp_readers_recent_activity.py": {
-      "seconds": 2.73,
-      "tests": 26
+      "seconds": 2.397,
+      "tests": 25
     },
     "tests/test_mcp_readers_register_findings.py": {
-      "seconds": 0.877,
+      "seconds": 0.848,
       "tests": 12
     },
     "tests/test_mcp_readers_search_everything.py": {
-      "seconds": 1.157,
+      "seconds": 1.141,
       "tests": 21
     },
     "tests/test_mcp_readers_search_labels.py": {
-      "seconds": 1.078,
+      "seconds": 1.046,
       "tests": 4
     },
     "tests/test_mcp_readers_test_data.py": {
-      "seconds": 0.28,
+      "seconds": 0.339,
       "tests": 2
     },
     "tests/test_mcp_readers_truncation.py": {
-      "seconds": 0.75,
+      "seconds": 0.713,
       "tests": 3
     },
     "tests/test_mcp_readers_victories.py": {
-      "seconds": 0.26,
+      "seconds": 0.265,
       "tests": 4
     },
     "tests/test_mcp_runtime_slots.py": {
-      "seconds": 2.73,
+      "seconds": 2.731,
       "tests": 2
     },
-    "tests/test_mcp_search_question_fallback.py": {
-      "seconds": 0.603,
-      "tests": 12
-    },
-    "tests/test_mcp_sensitivity_labels.py": {
-      "seconds": 1.796,
-      "tests": 10
-    },
     "tests/test_mcp_server.py": {
-      "seconds": 4.102,
-      "tests": 76
+      "seconds": 3.36,
+      "tests": 74
     },
     "tests/test_mcp_server_commands.py": {
-      "seconds": 1.531,
-      "tests": 12
+      "seconds": 1.291,
+      "tests": 10
     },
     "tests/test_mcp_server_contract.py": {
-      "seconds": 0.524,
+      "seconds": 0.397,
       "tests": 22
     },
     "tests/test_mcp_server_write_tools.py": {
-      "seconds": 1.883,
+      "seconds": 1.79,
       "tests": 84
     },
     "tests/test_mcp_user_view.py": {
-      "seconds": 0.428,
+      "seconds": 0.499,
       "tests": 21
     },
     "tests/test_mcp_write_approval.py": {
-      "seconds": 9.935,
+      "seconds": 12.209,
       "tests": 38
     },
     "tests/test_mcp_write_audit.py": {
-      "seconds": 0.765,
+      "seconds": 0.86,
       "tests": 9
     },
     "tests/test_mcp_write_budgets.py": {
-      "seconds": 5.149,
+      "seconds": 4.003,
       "tests": 17
     },
     "tests/test_mcp_write_commit.py": {
-      "seconds": 4.801,
+      "seconds": 4.85,
       "tests": 25
     },
     "tests/test_mcp_write_format_migration.py": {
-      "seconds": 0.0,
+      "seconds": 0.05,
       "tests": 3
     },
     "tests/test_mcp_write_gateway.py": {
-      "seconds": 33.559,
+      "seconds": 28.912,
       "tests": 47
     },
     "tests/test_mcp_write_global_quota_race.py": {
-      "seconds": 23.054,
+      "seconds": 19.715,
       "tests": 9
     },
     "tests/test_mcp_write_operations_actions.py": {
-      "seconds": 1.616,
+      "seconds": 2.03,
       "tests": 22
     },
     "tests/test_mcp_write_operations_dates.py": {
-      "seconds": 1.076,
+      "seconds": 1.193,
       "tests": 13
     },
     "tests/test_mcp_write_operations_entries.py": {
-      "seconds": 0.702,
+      "seconds": 0.539,
       "tests": 12
     },
     "tests/test_mcp_write_operations_matters.py": {
-      "seconds": 0.97,
+      "seconds": 1.236,
       "tests": 25
     },
     "tests/test_mcp_write_operations_review_fixes.py": {
-      "seconds": 2.416,
+      "seconds": 2.745,
       "tests": 34
     },
     "tests/test_mcp_write_operations_support.py": {
-      "seconds": 0.032,
+      "seconds": 0.045,
       "tests": 21
     },
     "tests/test_mcp_write_proposals.py": {
-      "seconds": 0.658,
+      "seconds": 0.607,
       "tests": 15
     },
     "tests/test_mcp_writer_allowlist.py": {
-      "seconds": 1.955,
+      "seconds": 1.967,
       "tests": 30
     },
     "tests/test_mcp_writer_cannot.py": {
-      "seconds": 4.765,
+      "seconds": 4.02,
       "tests": 60
     },
     "tests/test_mcp_writer_db_role.py": {
-      "seconds": 134.504,
+      "seconds": 133.568,
       "tests": 109
     },
     "tests/test_mcp_writer_keys.py": {
-      "seconds": 1.645,
+      "seconds": 1.2,
       "tests": 26
     },
     "tests/test_mcp_writer_process_role.py": {
-      "seconds": 0.543,
+      "seconds": 0.496,
       "tests": 30
     },
     "tests/test_mcp_writer_release_plan.py": {
-      "seconds": 0.084,
+      "seconds": 0.071,
       "tests": 10
     },
     "tests/test_mcp_writer_role_runs_commit.py": {
-      "seconds": 5.292,
+      "seconds": 5.022,
       "tests": 26
     },
     "tests/test_mcp_writer_role_runs_e2e.py": {
-      "seconds": 17.883,
+      "seconds": 18.374,
       "tests": 8
     },
     "tests/test_mcp_writer_role_runs_gateway.py": {
-      "seconds": 33.913,
+      "seconds": 35.495,
       "tests": 48
     },
     "tests/test_mcp_writer_role_runs_operations.py": {
-      "seconds": 7.36,
+      "seconds": 7.374,
       "tests": 73
     },
     "tests/test_mcp_writer_role_runs_proposals.py": {
-      "seconds": 1.081,
+      "seconds": 1.18,
       "tests": 16
     },
     "tests/test_mcp_writes_adversarial.py": {
-      "seconds": 5.122,
+      "seconds": 7.482,
       "tests": 14
     },
     "tests/test_mcp_writes_e2e.py": {
-      "seconds": 15.775,
+      "seconds": 17.141,
       "tests": 7
     },
     "tests/test_mcp_writes_independent_verification.py": {
-      "seconds": 2.475,
+      "seconds": 3.116,
       "tests": 28
     },
-    "tests/test_menetlusliik_on_forms.py": {
-      "seconds": 0.499,
-      "tests": 10
-    },
     "tests/test_merge_hygiene.py": {
-      "seconds": 0.359,
+      "seconds": 0.28,
       "tests": 5
     },
     "tests/test_mfa_key_loss.py": {
-      "seconds": 0.246,
+      "seconds": 0.298,
       "tests": 12
     },
     "tests/test_migration_data_proof.py": {
-      "seconds": 0.176,
+      "seconds": 0.169,
       "tests": 5
     },
     "tests/test_migrations.py": {
-      "seconds": 0.269,
+      "seconds": 0.279,
       "tests": 3
     },
     "tests/test_minu_asjad_rail_and_kulg_dates.py": {
-      "seconds": 2.542,
+      "seconds": 2.401,
       "tests": 22
     },
     "tests/test_monitooring.py": {
-      "seconds": 2.478,
+      "seconds": 2.633,
       "tests": 28
     },
     "tests/test_monitor_update_report.py": {
-      "seconds": 6.586,
-      "tests": 21
+      "seconds": 2.047,
+      "tests": 9
     },
     "tests/test_multiple_senders.py": {
-      "seconds": 7.042,
+      "seconds": 7.737,
       "tests": 37
     },
     "tests/test_multiple_senders_migration.py": {
-      "seconds": 0.045,
+      "seconds": 0.05,
       "tests": 6
     },
     "tests/test_muu_and_kohtumine_are_never_dated_ahead.py": {
-      "seconds": 2.973,
+      "seconds": 2.588,
       "tests": 52
     },
     "tests/test_muu_and_kohtumine_name_themselves.py": {
-      "seconds": 2.748,
+      "seconds": 2.795,
       "tests": 11
     },
     "tests/test_my_dates.py": {
-      "seconds": 3.123,
-      "tests": 43
+      "seconds": 2.892,
+      "tests": 36
     },
     "tests/test_my_statistics.py": {
-      "seconds": 5.66,
-      "tests": 94
+      "seconds": 6.175,
+      "tests": 98
     },
     "tests/test_my_work_opinion_kpis.py": {
-      "seconds": 7.45,
+      "seconds": 5.618,
       "tests": 42
     },
     "tests/test_my_work_recent_activity.py": {
-      "seconds": 5.151,
+      "seconds": 3.915,
       "tests": 29
     },
     "tests/test_my_work_timeline.py": {
-      "seconds": 15.848,
+      "seconds": 20.25,
       "tests": 33
     },
     "tests/test_native_reference_concurrency.py": {
-      "seconds": 1.663,
+      "seconds": 1.409,
       "tests": 1
     },
     "tests/test_native_reference_namespace.py": {
-      "seconds": 4.037,
+      "seconds": 5.269,
       "tests": 47
     },
     "tests/test_native_teema_acceptance.py": {
-      "seconds": 8.599,
+      "seconds": 8.266,
       "tests": 14
     },
     "tests/test_navigation_qol.py": {
-      "seconds": 17.178,
+      "seconds": 20.162,
       "tests": 49
     },
     "tests/test_negative_tests_name_their_refusal.py": {
-      "seconds": 6.019,
+      "seconds": 6.259,
       "tests": 3
     },
     "tests/test_neutral_url_helpers.py": {
-      "seconds": 0.049,
+      "seconds": 0.05,
       "tests": 16
     },
     "tests/test_new_assignment_notices.py": {
-      "seconds": 5.598,
+      "seconds": 7.453,
       "tests": 46
     },
     "tests/test_new_drafts_judging_race.py": {
-      "seconds": 1.93,
+      "seconds": 1.962,
       "tests": 1
     },
     "tests/test_new_next_action_defaults_to_today.py": {
-      "seconds": 2.365,
+      "seconds": 2.844,
       "tests": 15
     },
     "tests/test_new_topics.py": {
-      "seconds": 1.494,
+      "seconds": 1.1,
       "tests": 32
     },
     "tests/test_next_action.py": {
-      "seconds": 1.189,
+      "seconds": 1.417,
       "tests": 26
     },
     "tests/test_next_action_candidates.py": {
@@ -3226,719 +3010,667 @@
       "tests": 13
     },
     "tests/test_next_action_enrichment.py": {
-      "seconds": 1.226,
+      "seconds": 1.499,
       "tests": 28
     },
     "tests/test_next_action_lock_strength.py": {
-      "seconds": 12.003,
+      "seconds": 9.193,
       "tests": 6
     },
     "tests/test_next_action_plaanis_wording.py": {
-      "seconds": 1.989,
+      "seconds": 1.754,
       "tests": 26
     },
     "tests/test_next_step_from_the_record.py": {
-      "seconds": 2.044,
+      "seconds": 2.072,
       "tests": 16
     },
     "tests/test_next_step_rule_parity.py": {
-      "seconds": 0.03,
+      "seconds": 0.036,
       "tests": 9
     },
     "tests/test_nightly_cycle_monitor.py": {
-      "seconds": 4.274,
+      "seconds": 2.573,
       "tests": 17
     },
     "tests/test_nightly_cycle_script.py": {
-      "seconds": 113.183,
+      "seconds": 85.971,
       "tests": 77
     },
     "tests/test_nightly_cycle_transition.py": {
-      "seconds": 9.697,
+      "seconds": 6.882,
       "tests": 52
     },
     "tests/test_nightly_cycles_and_source_completeness.py": {
-      "seconds": 0.681,
+      "seconds": 0.583,
       "tests": 22
     },
     "tests/test_nightly_history_and_freshness.py": {
-      "seconds": 0.411,
+      "seconds": 0.349,
       "tests": 10
     },
-    "tests/test_nightly_maintenance.py": {
-      "seconds": 0.6,
-      "tests": 13
-    },
     "tests/test_nightly_outcome.py": {
-      "seconds": 0.252,
+      "seconds": 0.181,
       "tests": 41
     },
-    "tests/test_nightly_read_documents.py": {
-      "seconds": 1.775,
-      "tests": 13
-    },
     "tests/test_nightly_schedule.py": {
-      "seconds": 0.025,
+      "seconds": 0.024,
       "tests": 17
     },
     "tests/test_no_credentials_in_links.py": {
-      "seconds": 2.54,
+      "seconds": 2.424,
       "tests": 28
     },
     "tests/test_no_objection_response.py": {
-      "seconds": 1.438,
+      "seconds": 1.828,
       "tests": 9
     },
     "tests/test_note_beside_files.py": {
-      "seconds": 0.251,
+      "seconds": 0.236,
       "tests": 2
     },
     "tests/test_october_ux_round.py": {
-      "seconds": 7.377,
+      "seconds": 6.365,
       "tests": 45
     },
     "tests/test_offhost_identity_fingerprint.py": {
-      "seconds": 0.018,
+      "seconds": 0.022,
       "tests": 5
     },
     "tests/test_oigusakt_field.py": {
-      "seconds": 2.231,
+      "seconds": 2.221,
       "tests": 34
     },
     "tests/test_oigusakt_intake.py": {
-      "seconds": 2.105,
+      "seconds": 1.163,
       "tests": 26
     },
     "tests/test_one_definition_of_overdue.py": {
-      "seconds": 0.525,
+      "seconds": 0.498,
       "tests": 6
     },
     "tests/test_one_legal_instrument.py": {
-      "seconds": 1.222,
+      "seconds": 1.035,
       "tests": 17
     },
     "tests/test_one_read_per_page.py": {
-      "seconds": 3.216,
+      "seconds": 3.742,
       "tests": 21
     },
     "tests/test_one_rule_one_place.py": {
-      "seconds": 12.994,
+      "seconds": 9.819,
       "tests": 36
     },
     "tests/test_one_write_gate.py": {
-      "seconds": 1.615,
+      "seconds": 1.688,
       "tests": 25
     },
     "tests/test_onenote_capture_changes.py": {
-      "seconds": 5.671,
+      "seconds": 6.147,
       "tests": 22
     },
     "tests/test_onenote_capture_import.py": {
-      "seconds": 18.027,
+      "seconds": 16.543,
       "tests": 63
     },
     "tests/test_onenote_export.py": {
-      "seconds": 0.05,
+      "seconds": 0.052,
       "tests": 29
     },
-    "tests/test_onenote_hold_list.py": {
-      "seconds": 2.908,
-      "tests": 8
-    },
     "tests/test_onenote_import_presentation.py": {
-      "seconds": 19.243,
+      "seconds": 19.564,
       "tests": 35
     },
     "tests/test_onenote_import_storage_guard.py": {
-      "seconds": 3.604,
+      "seconds": 4.137,
       "tests": 21
     },
     "tests/test_onenote_policy_area_enrichment.py": {
-      "seconds": 1.479,
+      "seconds": 1.911,
       "tests": 26
     },
     "tests/test_onenote_shared_dossiers.py": {
-      "seconds": 13.986,
+      "seconds": 17.631,
       "tests": 37
     },
-    "tests/test_open_archive_split.py": {
-      "seconds": 2.331,
-      "tests": 10
-    },
     "tests/test_operational_docs_facts.py": {
-      "seconds": 0.037,
+      "seconds": 0.038,
       "tests": 9
     },
     "tests/test_operator_commands_dry_run.py": {
-      "seconds": 5.11,
-      "tests": 7
-    },
-    "tests/test_operator_commands_smoke.py": {
-      "seconds": 0.046,
+      "seconds": 3.47,
       "tests": 7
     },
     "tests/test_operator_paths.py": {
-      "seconds": 1.061,
+      "seconds": 1.114,
       "tests": 13
     },
     "tests/test_operator_queue_cost.py": {
-      "seconds": 0.356,
+      "seconds": 0.347,
       "tests": 4
     },
     "tests/test_opinion_apply_hardening.py": {
-      "seconds": 3.708,
+      "seconds": 4.821,
       "tests": 38
     },
     "tests/test_opinion_apply_state.py": {
-      "seconds": 4.128,
+      "seconds": 5.381,
       "tests": 41
     },
     "tests/test_opinion_archive.py": {
-      "seconds": 4.262,
+      "seconds": 3.326,
       "tests": 58
     },
     "tests/test_opinion_archive_evidence.py": {
-      "seconds": 1.404,
+      "seconds": 1.211,
       "tests": 19
     },
     "tests/test_opinion_archive_review.py": {
-      "seconds": 3.181,
+      "seconds": 2.807,
       "tests": 42
     },
     "tests/test_opinion_archive_search.py": {
-      "seconds": 14.623,
+      "seconds": 18.645,
       "tests": 131
     },
     "tests/test_opinion_archive_surfaces.py": {
-      "seconds": 1.65,
+      "seconds": 1.957,
       "tests": 23
     },
     "tests/test_opinion_archive_workspace.py": {
-      "seconds": 7.83,
-      "tests": 47
+      "seconds": 9.507,
+      "tests": 46
     },
     "tests/test_opinion_catalogue_phase.py": {
-      "seconds": 1.564,
+      "seconds": 1.578,
       "tests": 23
     },
     "tests/test_opinion_counts_reconcile.py": {
-      "seconds": 8.713,
+      "seconds": 6.535,
       "tests": 12
     },
     "tests/test_opinion_finishes_named_work.py": {
-      "seconds": 3.461,
+      "seconds": 2.883,
       "tests": 8
     },
     "tests/test_opinion_follow_up.py": {
-      "seconds": 12.489,
+      "seconds": 11.403,
       "tests": 72
     },
     "tests/test_opinion_follow_up_concurrency.py": {
-      "seconds": 2.087,
+      "seconds": 1.47,
       "tests": 1
     },
     "tests/test_opinion_follow_up_surfaces.py": {
-      "seconds": 9.185,
+      "seconds": 10.557,
       "tests": 31
     },
     "tests/test_opinion_manage_overview_link.py": {
-      "seconds": 1.405,
+      "seconds": 1.205,
       "tests": 4
     },
     "tests/test_opinion_marksonad_and_overview_links.py": {
-      "seconds": 4.99,
+      "seconds": 5.707,
       "tests": 54
     },
     "tests/test_opinion_register_snapshot.py": {
-      "seconds": 0.499,
+      "seconds": 0.473,
       "tests": 12
     },
     "tests/test_opinion_sent_files.py": {
-      "seconds": 5.413,
+      "seconds": 6.671,
       "tests": 22
     },
     "tests/test_opinion_sent_means_sent.py": {
-      "seconds": 0.946,
+      "seconds": 1.148,
       "tests": 14
     },
     "tests/test_opinion_stats.py": {
-      "seconds": 0.069,
+      "seconds": 0.122,
       "tests": 61
     },
     "tests/test_opinion_stats_closer_look.py": {
-      "seconds": 0.028,
+      "seconds": 0.015,
       "tests": 14
     },
     "tests/test_opinion_working_documents.py": {
-      "seconds": 11.704,
-      "tests": 40
+      "seconds": 15.458,
+      "tests": 43
     },
     "tests/test_opinion_zip_paths.py": {
-      "seconds": 0.04,
+      "seconds": 0.055,
       "tests": 20
     },
     "tests/test_opinions_under_documents.py": {
-      "seconds": 20.899,
+      "seconds": 15.857,
       "tests": 69
     },
     "tests/test_opinions_workspace.py": {
-      "seconds": 5.066,
+      "seconds": 3.839,
       "tests": 26
     },
     "tests/test_ops_kit.py": {
-      "seconds": 0.017,
+      "seconds": 0.023,
       "tests": 7
     },
     "tests/test_ops_kit_verifier_role.py": {
-      "seconds": 22.504,
+      "seconds": 19.575,
       "tests": 12
     },
     "tests/test_organisation_identity.py": {
-      "seconds": 0.597,
+      "seconds": 0.338,
       "tests": 70
     },
     "tests/test_organisation_identity_concurrency.py": {
-      "seconds": 10.811,
+      "seconds": 6.627,
       "tests": 5
     },
     "tests/test_organisation_pool.py": {
-      "seconds": 3.1,
+      "seconds": 2.632,
       "tests": 28
     },
     "tests/test_organisations.py": {
-      "seconds": 1.712,
+      "seconds": 1.437,
       "tests": 42
     },
     "tests/test_osakond_seis_figure_integrity.py": {
-      "seconds": 10.028,
+      "seconds": 10.262,
       "tests": 27
     },
     "tests/test_osakond_week_and_drafting.py": {
-      "seconds": 4.063,
+      "seconds": 5.004,
       "tests": 25
     },
     "tests/test_overview_drilldowns.py": {
-      "seconds": 8.665,
+      "seconds": 9.753,
       "tests": 8
     },
     "tests/test_overview_news_publication.py": {
-      "seconds": 3.949,
+      "seconds": 3.335,
       "tests": 45
     },
     "tests/test_overview_news_unknown_date.py": {
-      "seconds": 2.916,
+      "seconds": 2.516,
       "tests": 23
     },
     "tests/test_overview_scopes.py": {
-      "seconds": 2.141,
+      "seconds": 2.634,
       "tests": 19
     },
     "tests/test_overview_simplification.py": {
-      "seconds": 3.392,
+      "seconds": 3.781,
       "tests": 14
     },
     "tests/test_owner_backfill.py": {
-      "seconds": 5.147,
+      "seconds": 5.888,
       "tests": 31
     },
     "tests/test_owner_fixes_muu_and_rail.py": {
-      "seconds": 7.219,
+      "seconds": 6.627,
       "tests": 19
     },
     "tests/test_owner_notes_round4.py": {
-      "seconds": 0.446,
-      "tests": 24
+      "seconds": 0.575,
+      "tests": 23
     },
     "tests/test_owner_text_cleanup_r96.py": {
-      "seconds": 0.546,
+      "seconds": 0.525,
       "tests": 6
     },
     "tests/test_pa_a_close_refuses_cycles.py": {
-      "seconds": 3.169,
+      "seconds": 3.738,
       "tests": 7
     },
     "tests/test_pa_a_continuation_bounds.py": {
-      "seconds": 18.577,
+      "seconds": 18.243,
       "tests": 14
     },
     "tests/test_pa_a_deletion_tombstone_edges.py": {
-      "seconds": 1.028,
+      "seconds": 0.909,
       "tests": 3
     },
     "tests/test_pa_a_query_counts.py": {
-      "seconds": 6.93,
+      "seconds": 5.836,
       "tests": 12
     },
     "tests/test_pa_b_earlier_stage_pages.py": {
-      "seconds": 6.83,
+      "seconds": 7.842,
       "tests": 11
     },
     "tests/test_pa_b_related_stages.py": {
-      "seconds": 3.695,
+      "seconds": 4.673,
       "tests": 17
     },
     "tests/test_pa_c_byte_routes_head.py": {
-      "seconds": 54.383,
+      "seconds": 46.298,
       "tests": 98
     },
     "tests/test_pa_c_continuation_invariant.py": {
-      "seconds": 5.226,
+      "seconds": 5.289,
       "tests": 35
     },
     "tests/test_pa_c_hidden_stage_wording.py": {
-      "seconds": 2.963,
+      "seconds": 3.539,
       "tests": 16
     },
     "tests/test_pa_d_continuation_ui.py": {
-      "seconds": 1.543,
+      "seconds": 1.814,
       "tests": 11
     },
     "tests/test_pa_e_close_and_delete.py": {
-      "seconds": 11.316,
+      "seconds": 10.484,
       "tests": 9
     },
     "tests/test_pa_e_disclosure_channels.py": {
-      "seconds": 4.343,
+      "seconds": 5.123,
       "tests": 13
     },
     "tests/test_pa_e_dossier_hidden_count.py": {
-      "seconds": 0.512,
+      "seconds": 0.509,
       "tests": 1
     },
     "tests/test_pa_e_head_and_ui.py": {
-      "seconds": 2.447,
+      "seconds": 2.292,
       "tests": 14
     },
     "tests/test_pa_e_history_walk.py": {
-      "seconds": 10.074,
+      "seconds": 9.076,
       "tests": 12
     },
     "tests/test_pa_e_perf_measure.py": {
-      "seconds": 9.643,
+      "seconds": 11.877,
       "tests": 5
     },
     "tests/test_pa_lead_memo_and_dossier.py": {
-      "seconds": 1.755,
+      "seconds": 2.1,
       "tests": 3
     },
-    "tests/test_page_titles.py": {
-      "seconds": 0.895,
-      "tests": 2
-    },
-    "tests/test_parity_nightly_currency.py": {
-      "seconds": 0.106,
-      "tests": 11
-    },
     "tests/test_parser_bounds_round2.py": {
-      "seconds": 9.959,
+      "seconds": 9.901,
       "tests": 53
     },
     "tests/test_parser_isolation.py": {
-      "seconds": 25.395,
+      "seconds": 23.849,
       "tests": 45
     },
     "tests/test_participation_one_shape.py": {
-      "seconds": 3.129,
+      "seconds": 3.116,
       "tests": 12
     },
-    "tests/test_pdf_native_text_reader.py": {
-      "seconds": 0.25,
-      "tests": 26
-    },
     "tests/test_period_taken_effect.py": {
-      "seconds": 4.584,
+      "seconds": 4.551,
       "tests": 50
     },
     "tests/test_permanent_deletion.py": {
-      "seconds": 16.722,
+      "seconds": 14.586,
       "tests": 47
     },
     "tests/test_permanent_deletion_residue.py": {
-      "seconds": 122.86,
+      "seconds": 92.737,
       "tests": 9
     },
     "tests/test_person_workspace.py": {
-      "seconds": 4.453,
+      "seconds": 5.56,
       "tests": 26
     },
     "tests/test_persona_candidates.py": {
-      "seconds": 0.119,
+      "seconds": 0.135,
       "tests": 18
     },
     "tests/test_persona_switch.py": {
-      "seconds": 11.284,
+      "seconds": 14.409,
       "tests": 58
     },
     "tests/test_personal_note_concurrency.py": {
-      "seconds": 2.125,
+      "seconds": 1.912,
       "tests": 17
     },
     "tests/test_personal_reminders.py": {
-      "seconds": 3.825,
-      "tests": 30
-    },
-    "tests/test_pg_stat_statements_schema.py": {
-      "seconds": 0.223,
-      "tests": 1
+      "seconds": 4.161,
+      "tests": 25
     },
     "tests/test_pilot_identity_and_visibility.py": {
-      "seconds": 1.105,
+      "seconds": 0.935,
       "tests": 21
     },
     "tests/test_pilot_p1_workflows.py": {
-      "seconds": 0.47,
+      "seconds": 0.493,
       "tests": 2
     },
     "tests/test_pk09_query_costs.py": {
-      "seconds": 8.918,
+      "seconds": 10.163,
       "tests": 25
     },
     "tests/test_planned_action_tehtud.py": {
-      "seconds": 1.747,
+      "seconds": 2.064,
       "tests": 17
     },
     "tests/test_planned_actions_and_teema_ux_round.py": {
-      "seconds": 4.099,
+      "seconds": 4.207,
       "tests": 20
     },
     "tests/test_policy_area_other.py": {
-      "seconds": 0.868,
+      "seconds": 0.865,
       "tests": 12
     },
     "tests/test_position_reply_use_case.py": {
-      "seconds": 0.509,
+      "seconds": 0.428,
       "tests": 6
     },
     "tests/test_post_qa_read_surfaces.py": {
-      "seconds": 10.257,
+      "seconds": 7.912,
       "tests": 49
     },
     "tests/test_postipoiss.py": {
-      "seconds": 2.382,
+      "seconds": 2.486,
       "tests": 27
     },
-    "tests/test_postipoiss_corrections.py": {
-      "seconds": 0.437,
-      "tests": 18
-    },
-    "tests/test_postipoiss_letter_reading.py": {
-      "seconds": 1.995,
-      "tests": 12
-    },
-    "tests/test_postipoiss_remove_nonlegal.py": {
-      "seconds": 0.247,
-      "tests": 17
-    },
     "tests/test_procedural_development_correction.py": {
-      "seconds": 5.466,
+      "seconds": 4.391,
       "tests": 42
     },
     "tests/test_procedural_link_removal.py": {
-      "seconds": 0.552,
+      "seconds": 0.545,
       "tests": 2
     },
     "tests/test_procedural_links.py": {
-      "seconds": 4.452,
-      "tests": 54
+      "seconds": 3.834,
+      "tests": 50
     },
     "tests/test_procedural_links_on_uus_teema.py": {
-      "seconds": 0.163,
+      "seconds": 0.145,
       "tests": 5
     },
     "tests/test_processing_health.py": {
-      "seconds": 0.973,
+      "seconds": 1.13,
       "tests": 7
     },
     "tests/test_production_status.py": {
-      "seconds": 1.8,
+      "seconds": 1.354,
       "tests": 18
     },
-    "tests/test_prompt_data.py": {
-      "seconds": 0.504,
-      "tests": 9
-    },
     "tests/test_provision_user.py": {
-      "seconds": 0.198,
+      "seconds": 0.201,
       "tests": 31
     },
     "tests/test_qa01_deletion_outside_reference.py": {
-      "seconds": 0.617,
+      "seconds": 0.805,
       "tests": 1
     },
     "tests/test_qa01_statistika_same_first_name.py": {
-      "seconds": 0.318,
+      "seconds": 0.308,
       "tests": 1
     },
     "tests/test_qa02_bill_mark_search.py": {
-      "seconds": 12.081,
+      "seconds": 8.65,
       "tests": 29
     },
     "tests/test_qa02_register_search_context.py": {
-      "seconds": 2.125,
+      "seconds": 2.153,
       "tests": 9
     },
     "tests/test_qa02_statistika_identity.py": {
-      "seconds": 5.472,
+      "seconds": 4.081,
       "tests": 11
     },
     "tests/test_qa02_upload_guidance.py": {
-      "seconds": 0.793,
+      "seconds": 0.883,
       "tests": 11
     },
     "tests/test_qa03_activity_presentation.py": {
-      "seconds": 0.731,
-      "tests": 5
+      "seconds": 0.664,
+      "tests": 4
     },
     "tests/test_qa03_correction_controls.py": {
-      "seconds": 1.352,
-      "tests": 5
+      "seconds": 0.374,
+      "tests": 3
     },
     "tests/test_qa03_monitoring_truth.py": {
-      "seconds": 0.196,
+      "seconds": 0.186,
       "tests": 10
     },
     "tests/test_qa03_test_records.py": {
-      "seconds": 0.671,
+      "seconds": 0.616,
       "tests": 4
     },
     "tests/test_qa03_wording_layout.py": {
-      "seconds": 0.925,
+      "seconds": 1.019,
       "tests": 17
     },
     "tests/test_qa04_commencements.py": {
-      "seconds": 4.252,
+      "seconds": 4.725,
       "tests": 9
     },
     "tests/test_qa04_entry_dates.py": {
-      "seconds": 2.332,
+      "seconds": 1.913,
       "tests": 25
     },
     "tests/test_qa04_lovable_coexistence.py": {
-      "seconds": 2.077,
+      "seconds": 2.14,
       "tests": 1
     },
     "tests/test_qa04_parity_currency.py": {
-      "seconds": 0.119,
+      "seconds": 0.121,
       "tests": 12
     },
     "tests/test_qa04_review.py": {
-      "seconds": 2.164,
+      "seconds": 2.572,
       "tests": 16
     },
     "tests/test_qa26_consistency.py": {
-      "seconds": 0.558,
+      "seconds": 0.534,
       "tests": 17
     },
     "tests/test_qa26_data_sync_onenote.py": {
-      "seconds": 1.66,
+      "seconds": 1.647,
       "tests": 8
     },
     "tests/test_qa26_lovable_sync_limits.py": {
-      "seconds": 5.531,
+      "seconds": 5.676,
       "tests": 7
     },
     "tests/test_qa26_monitoring.py": {
-      "seconds": 7.718,
+      "seconds": 6.346,
       "tests": 18
     },
     "tests/test_qa26_page_speed.py": {
-      "seconds": 2.781,
+      "seconds": 2.707,
       "tests": 6
     },
     "tests/test_qa_new01_lovable_source_access.py": {
-      "seconds": 9.074,
+      "seconds": 8.909,
       "tests": 11
     },
     "tests/test_qa_new01_probe_identity.py": {
-      "seconds": 0.102,
+      "seconds": 0.109,
       "tests": 10
     },
     "tests/test_qa_polish_batch1.py": {
-      "seconds": 0.421,
+      "seconds": 0.324,
       "tests": 12
     },
     "tests/test_qa_rem_i_ui_input_naming.py": {
-      "seconds": 1.798,
+      "seconds": 1.971,
       "tests": 30
     },
     "tests/test_qa_round_wording_and_navigation.py": {
-      "seconds": 2.107,
+      "seconds": 1.755,
       "tests": 13
     },
     "tests/test_quality_regressions.py": {
-      "seconds": 1.792,
+      "seconds": 1.64,
       "tests": 14
     },
     "tests/test_r101_ai_accounting_presentation.py": {
-      "seconds": 1.275,
+      "seconds": 1.453,
       "tests": 8
     },
     "tests/test_r101_closed_teema_deadline.py": {
-      "seconds": 1.028,
+      "seconds": 1.18,
       "tests": 7
     },
     "tests/test_r101_muuda_unchanged_and_reworded.py": {
-      "seconds": 1.281,
+      "seconds": 1.265,
       "tests": 7
     },
     "tests/test_r101_nightly_health_views.py": {
-      "seconds": 0.558,
+      "seconds": 0.655,
       "tests": 14
     },
     "tests/test_r103_backup_l2_label.py": {
-      "seconds": 0.082,
+      "seconds": 0.084,
       "tests": 7
     },
     "tests/test_r103_pk02_statistika_wording.py": {
-      "seconds": 1.608,
+      "seconds": 1.819,
       "tests": 32
     },
     "tests/test_r103_pk07_ops_health.py": {
-      "seconds": 2.99,
+      "seconds": 3.957,
       "tests": 86
     },
     "tests/test_r104_candidate_attempts.py": {
-      "seconds": 0.204,
+      "seconds": 0.207,
       "tests": 10
     },
     "tests/test_r104_candidate_attempts_migration.py": {
-      "seconds": 0.031,
+      "seconds": 0.05,
       "tests": 3
     },
     "tests/test_r104_closure_open_request.py": {
-      "seconds": 2.248,
+      "seconds": 3.008,
       "tests": 9
     },
     "tests/test_r104_ecb_fx.py": {
-      "seconds": 0.602,
+      "seconds": 0.562,
       "tests": 31
     },
     "tests/test_r104_reopen_notice_and_postponement.py": {
-      "seconds": 1.162,
-      "tests": 16
+      "seconds": 0.885,
+      "tests": 15
     },
     "tests/test_r104_sent_opinions.py": {
-      "seconds": 6.204,
-      "tests": 27
+      "seconds": 4.056,
+      "tests": 25
     },
     "tests/test_r107_corrected_entry_deletion.py": {
-      "seconds": 1.196,
+      "seconds": 1.205,
       "tests": 5
     },
     "tests/test_r4_authority.py": {
-      "seconds": 110.159,
-      "tests": 110
+      "seconds": 95.618,
+      "tests": 104
     },
     "tests/test_r93_combined_rehearsal.py": {
-      "seconds": 15.171,
+      "seconds": 15.108,
       "tests": 1
     },
     "tests/test_r93_integration.py": {
-      "seconds": 0.216,
+      "seconds": 0.259,
       "tests": 18
     },
     "tests/test_r96_parser_service_end_to_end.py": {
-      "seconds": 20.779,
+      "seconds": 19.211,
       "tests": 12
     },
     "tests/test_r96_riigikogu_parse_deadline.py": {
@@ -3946,167 +3678,163 @@
       "tests": 6
     },
     "tests/test_rail_expected_commencements.py": {
-      "seconds": 1.009,
+      "seconds": 1.229,
       "tests": 8
     },
-    "tests/test_rail_follows_an_edited_opinion.py": {
-      "seconds": 0.664,
-      "tests": 2
-    },
     "tests/test_rail_followup_round.py": {
-      "seconds": 0.791,
+      "seconds": 0.76,
       "tests": 11
     },
     "tests/test_rail_is_the_road_ahead.py": {
-      "seconds": 0.946,
+      "seconds": 1.266,
       "tests": 16
     },
     "tests/test_rail_milestones_follow_the_beginning.py": {
-      "seconds": 2.96,
+      "seconds": 2.936,
       "tests": 21
     },
     "tests/test_rail_phase_order_after_reclassification.py": {
-      "seconds": 0.842,
+      "seconds": 0.815,
       "tests": 10
     },
     "tests/test_rail_step_date.py": {
-      "seconds": 6.946,
+      "seconds": 8.867,
       "tests": 39
     },
     "tests/test_rail_ux001.py": {
-      "seconds": 2.63,
+      "seconds": 2.447,
       "tests": 22
     },
     "tests/test_read_side_existence_oracles.py": {
-      "seconds": 117.738,
+      "seconds": 107.7,
       "tests": 13
     },
     "tests/test_readability_rounds_and_rows.py": {
-      "seconds": 1.351,
+      "seconds": 1.307,
       "tests": 7
     },
     "tests/test_reader_is_offered_no_write_controls.py": {
-      "seconds": 0.662,
+      "seconds": 0.697,
       "tests": 3
     },
     "tests/test_real_data_secrets.py": {
-      "seconds": 4.205,
+      "seconds": 4.149,
       "tests": 16
     },
     "tests/test_reauthentication_rotates_the_session.py": {
-      "seconds": 0.518,
+      "seconds": 0.494,
       "tests": 3
     },
     "tests/test_recipient_resolution.py": {
-      "seconds": 0.139,
+      "seconds": 0.17,
       "tests": 8
     },
     "tests/test_record_context.py": {
-      "seconds": 2.922,
+      "seconds": 3.225,
       "tests": 22
     },
     "tests/test_record_evidence_inherits_restriction.py": {
-      "seconds": 12.646,
+      "seconds": 10.175,
       "tests": 31
     },
     "tests/test_recovery_fingerprint_accuracy.py": {
-      "seconds": 1.634,
+      "seconds": 1.395,
       "tests": 16
     },
     "tests/test_reference_data_admin_session.py": {
-      "seconds": 1.599,
+      "seconds": 1.666,
       "tests": 8
     },
     "tests/test_reference_data_concurrency.py": {
-      "seconds": 1.471,
+      "seconds": 1.384,
       "tests": 1
     },
     "tests/test_reference_data_coverage.py": {
-      "seconds": 0.871,
+      "seconds": 0.912,
       "tests": 20
     },
     "tests/test_reference_data_foundation.py": {
-      "seconds": 3.5,
+      "seconds": 3.301,
       "tests": 68
     },
     "tests/test_reference_data_isolation.py": {
-      "seconds": 166.262,
+      "seconds": 96.111,
       "tests": 10
     },
     "tests/test_reference_data_services.py": {
-      "seconds": 1.107,
+      "seconds": 0.973,
       "tests": 47
     },
     "tests/test_reference_data_views.py": {
-      "seconds": 1.859,
+      "seconds": 1.764,
       "tests": 42
     },
     "tests/test_reference_legal_instruments.py": {
-      "seconds": 0.179,
+      "seconds": 0.091,
       "tests": 80
     },
     "tests/test_reference_stages.py": {
-      "seconds": 0.049,
+      "seconds": 0.047,
       "tests": 13
     },
     "tests/test_refusal_registry_contract.py": {
-      "seconds": 8.916,
+      "seconds": 7.458,
       "tests": 31
     },
     "tests/test_register_ai_call_characterization.py": {
-      "seconds": 8.351,
+      "seconds": 6.168,
       "tests": 80
     },
     "tests/test_register_columns_and_exports.py": {
-      "seconds": 5.492,
-      "tests": 23
+      "seconds": 3.772,
+      "tests": 18
     },
     "tests/test_register_commencements.py": {
-      "seconds": 9.614,
+      "seconds": 8.385,
       "tests": 71
     },
     "tests/test_register_conditional_distinct.py": {
-      "seconds": 18.844,
+      "seconds": 22.213,
       "tests": 6
     },
     "tests/test_register_continuation_link.py": {
-      "seconds": 1.108,
+      "seconds": 1.104,
       "tests": 10
     },
     "tests/test_register_count_cost.py": {
-      "seconds": 0.298,
+      "seconds": 0.289,
       "tests": 4
     },
     "tests/test_register_file_budget.py": {
-      "seconds": 8.068,
+      "seconds": 7.41,
       "tests": 26
     },
     "tests/test_register_files.py": {
-      "seconds": 0.728,
+      "seconds": 0.919,
       "tests": 11
     },
     "tests/test_register_header_drift.py": {
-      "seconds": 0.194,
+      "seconds": 0.199,
       "tests": 6
     },
     "tests/test_register_import.py": {
-      "seconds": 7.894,
+      "seconds": 9.044,
       "tests": 48
     },
     "tests/test_register_interactive_columns.py": {
-      "seconds": 10.123,
+      "seconds": 8.865,
       "tests": 53
     },
     "tests/test_register_last_activity_window.py": {
-      "seconds": 24.015,
+      "seconds": 19.623,
       "tests": 23
     },
     "tests/test_register_multi_value.py": {
-      "seconds": 4.643,
+      "seconds": 4.612,
       "tests": 26
     },
     "tests/test_register_native_reference_order.py": {
-      "seconds": 0.682,
+      "seconds": 0.813,
       "tests": 4
     },
     "tests/test_register_next_action_parser.py": {
@@ -4114,95 +3842,91 @@
       "tests": 52
     },
     "tests/test_register_next_action_parser_12.py": {
-      "seconds": 0.05,
+      "seconds": 0.096,
       "tests": 48
     },
     "tests/test_register_next_action_parser_20.py": {
-      "seconds": 0.029,
+      "seconds": 0.056,
       "tests": 28
     },
     "tests/test_register_next_action_parser_21.py": {
-      "seconds": 0.032,
+      "seconds": 0.019,
       "tests": 16
     },
     "tests/test_register_next_step.py": {
-      "seconds": 1.931,
-      "tests": 12
+      "seconds": 1.7,
+      "tests": 11
     },
     "tests/test_register_outreach.py": {
-      "seconds": 1.691,
+      "seconds": 2.142,
       "tests": 33
     },
     "tests/test_register_page_before_annotations.py": {
-      "seconds": 38.172,
+      "seconds": 39.534,
       "tests": 13
     },
     "tests/test_register_parser.py": {
-      "seconds": 0.338,
+      "seconds": 0.473,
       "tests": 37
     },
     "tests/test_register_retirement_closure.py": {
-      "seconds": 13.269,
+      "seconds": 15.507,
       "tests": 22
     },
     "tests/test_register_search.py": {
-      "seconds": 12.383,
+      "seconds": 11.905,
       "tests": 65
     },
     "tests/test_register_search_runs_once.py": {
-      "seconds": 0.633,
+      "seconds": 0.48,
       "tests": 3
     },
-    "tests/test_register_selection.py": {
-      "seconds": 1.0,
-      "tests": 7
-    },
     "tests/test_register_selectors.py": {
-      "seconds": 1.059,
+      "seconds": 0.779,
       "tests": 13
     },
     "tests/test_register_semantics.py": {
-      "seconds": 0.084,
+      "seconds": 0.079,
       "tests": 42
     },
     "tests/test_register_snapshot_label.py": {
-      "seconds": 0.576,
+      "seconds": 0.55,
       "tests": 15
     },
     "tests/test_register_source_answers.py": {
-      "seconds": 0.498,
-      "tests": 52
+      "seconds": 0.489,
+      "tests": 47
     },
     "tests/test_register_watch.py": {
-      "seconds": 5.581,
+      "seconds": 7.044,
       "tests": 71
     },
     "tests/test_register_work_filter.py": {
-      "seconds": 2.572,
+      "seconds": 2.403,
       "tests": 18
     },
     "tests/test_register_zero_match_exports.py": {
-      "seconds": 0.72,
+      "seconds": 0.744,
       "tests": 9
     },
     "tests/test_rel01_hardening.py": {
-      "seconds": 3.937,
+      "seconds": 2.425,
       "tests": 7
     },
     "tests/test_rel01_retirement_membership.py": {
-      "seconds": 16.657,
+      "seconds": 12.711,
       "tests": 14
     },
     "tests/test_related_materials.py": {
-      "seconds": 10.427,
+      "seconds": 12.435,
       "tests": 69
     },
     "tests/test_related_materials_concurrency.py": {
-      "seconds": 5.114,
+      "seconds": 4.341,
       "tests": 3
     },
     "tests/test_related_materials_earlier_stages.py": {
-      "seconds": 5.963,
+      "seconds": 5.415,
       "tests": 22
     },
     "tests/test_related_materials_text.py": {
@@ -4210,215 +3934,195 @@
       "tests": 42
     },
     "tests/test_related_record_visibility.py": {
-      "seconds": 5.008,
+      "seconds": 4.21,
       "tests": 19
     },
     "tests/test_release_coordinator.py": {
-      "seconds": 0.158,
+      "seconds": 0.164,
       "tests": 23
     },
     "tests/test_release_fingerprint.py": {
-      "seconds": 2.145,
+      "seconds": 1.911,
       "tests": 137
     },
     "tests/test_release_migrations.py": {
-      "seconds": 0.592,
+      "seconds": 0.628,
       "tests": 48
     },
     "tests/test_release_note_gate.py": {
-      "seconds": 0.184,
+      "seconds": 0.154,
       "tests": 41
     },
     "tests/test_release_notes.py": {
-      "seconds": 0.677,
+      "seconds": 0.757,
       "tests": 50
     },
     "tests/test_release_provenance_gate.py": {
-      "seconds": 0.371,
+      "seconds": 0.442,
       "tests": 85
     },
     "tests/test_removing_a_mistaken_record.py": {
-      "seconds": 2.353,
+      "seconds": 2.66,
       "tests": 29
     },
-    "tests/test_repeated_signature_banners.py": {
-      "seconds": 1.734,
-      "tests": 8
-    },
     "tests/test_report_builder_composer.py": {
-      "seconds": 15.621,
+      "seconds": 15.115,
       "tests": 33
     },
     "tests/test_report_builder_review_fixes.py": {
-      "seconds": 6.114,
+      "seconds": 5.137,
       "tests": 17
     },
     "tests/test_report_builder_sources.py": {
-      "seconds": 2.117,
+      "seconds": 2.58,
       "tests": 16
     },
     "tests/test_reporting_archive_access.py": {
-      "seconds": 6.257,
+      "seconds": 8.137,
       "tests": 81
     },
     "tests/test_reporting_archive_trends.py": {
-      "seconds": 3.064,
+      "seconds": 3.287,
       "tests": 38
     },
     "tests/test_reporting_authorization.py": {
-      "seconds": 1.239,
+      "seconds": 1.194,
       "tests": 20
     },
     "tests/test_reporting_catalogue.py": {
-      "seconds": 0.021,
+      "seconds": 0.02,
       "tests": 18
     },
     "tests/test_reporting_contract.py": {
-      "seconds": 0.018,
+      "seconds": 0.021,
       "tests": 8
     },
     "tests/test_reporting_count_parity.py": {
-      "seconds": 6.33,
+      "seconds": 7.952,
       "tests": 4
     },
     "tests/test_reporting_drillthrough.py": {
-      "seconds": 30.285,
-      "tests": 219
+      "seconds": 5.059,
+      "tests": 42
     },
     "tests/test_reporting_drillthrough_data_scope.py": {
-      "seconds": 22.801,
-      "tests": 11
-    },
-    "tests/test_reporting_facts_cache.py": {
-      "seconds": 19.356,
-      "tests": 12
-    },
-    "tests/test_reporting_facts_cache_reuse.py": {
-      "seconds": 29.377,
+      "seconds": 22.007,
       "tests": 11
     },
     "tests/test_reporting_intake.py": {
-      "seconds": 2.532,
+      "seconds": 2.101,
       "tests": 18
     },
     "tests/test_reporting_management.py": {
-      "seconds": 79.241,
-      "tests": 101
+      "seconds": 88.278,
+      "tests": 103
     },
     "tests/test_reporting_measured_window_tallinn.py": {
-      "seconds": 0.739,
+      "seconds": 0.72,
       "tests": 5
     },
     "tests/test_reporting_metrics.py": {
-      "seconds": 1.262,
+      "seconds": 1.571,
       "tests": 56
     },
     "tests/test_reporting_pagination_determinism.py": {
-      "seconds": 3.679,
+      "seconds": 3.221,
       "tests": 9
     },
     "tests/test_reporting_responsibility.py": {
-      "seconds": 1.335,
+      "seconds": 1.231,
       "tests": 24
     },
     "tests/test_reporting_snapshots.py": {
-      "seconds": 1.765,
+      "seconds": 1.691,
       "tests": 20
     },
     "tests/test_reporting_views.py": {
-      "seconds": 4.853,
+      "seconds": 3.977,
       "tests": 48
     },
     "tests/test_repository_data_safety.py": {
-      "seconds": 0.935,
+      "seconds": 0.733,
       "tests": 34
     },
     "tests/test_response_deadline_history.py": {
-      "seconds": 3.907,
-      "tests": 34
+      "seconds": 3.484,
+      "tests": 31
     },
     "tests/test_response_deadline_work.py": {
-      "seconds": 8.754,
+      "seconds": 7.662,
       "tests": 70
     },
     "tests/test_response_obligation_display.py": {
-      "seconds": 9.227,
+      "seconds": 9.266,
       "tests": 22
     },
     "tests/test_response_obligation_state.py": {
-      "seconds": 3.666,
+      "seconds": 3.394,
       "tests": 29
     },
     "tests/test_rest_day_hint.py": {
-      "seconds": 0.03,
+      "seconds": 0.058,
       "tests": 29
     },
     "tests/test_restore_needs_the_dumps_roles.py": {
-      "seconds": 1.83,
+      "seconds": 1.791,
       "tests": 5
     },
     "tests/test_restore_refuses_unsafe_objects.py": {
-      "seconds": 1.083,
+      "seconds": 0.986,
       "tests": 24
     },
     "tests/test_retention_dryrun.py": {
-      "seconds": 1.734,
+      "seconds": 2.064,
       "tests": 4
     },
     "tests/test_retired_ui_contract.py": {
-      "seconds": 1.15,
+      "seconds": 1.593,
       "tests": 25
     },
     "tests/test_retired_write_doors.py": {
-      "seconds": 1.346,
+      "seconds": 1.23,
       "tests": 12
     },
     "tests/test_review_due_rule.py": {
-      "seconds": 18.945,
+      "seconds": 15.363,
       "tests": 216
     },
-    "tests/test_riigikogu_analysis_schema_strict.py": {
-      "seconds": 0.003,
-      "tests": 3
-    },
     "tests/test_riigikogu_dates_not_commencements.py": {
-      "seconds": 0.764,
+      "seconds": 0.969,
       "tests": 11
     },
     "tests/test_riigikogu_deadlines.py": {
-      "seconds": 0.326,
+      "seconds": 0.418,
       "tests": 25
     },
     "tests/test_riigikogu_disabled_boundaries.py": {
-      "seconds": 4.597,
+      "seconds": 4.267,
       "tests": 32
     },
-    "tests/test_riigikogu_koda_label.py": {
-      "seconds": 0.032,
-      "tests": 26
-    },
     "tests/test_riigikogu_programme.py": {
-      "seconds": 89.846,
+      "seconds": 90.108,
       "tests": 36
     },
     "tests/test_riigikogu_protocol_access.py": {
-      "seconds": 28.905,
+      "seconds": 28.89,
       "tests": 7
     },
     "tests/test_riigikogu_r94_corrections.py": {
-      "seconds": 3.797,
+      "seconds": 3.762,
       "tests": 5
     },
     "tests/test_riigikogu_rollback_guard.py": {
-      "seconds": 0.632,
+      "seconds": 0.567,
       "tests": 7
     },
     "tests/test_riigikogu_schedule_limits.py": {
-      "seconds": 2.204,
+      "seconds": 1.9,
       "tests": 11
     },
     "tests/test_riigikogu_views.py": {
-      "seconds": 2.485,
+      "seconds": 2.43,
       "tests": 25
     },
     "tests/test_role_predicates_and_routes.py": {
@@ -4426,203 +4130,171 @@
       "tests": 6
     },
     "tests/test_round_refusals_name_their_reason.py": {
-      "seconds": 0.764,
+      "seconds": 1.02,
       "tests": 6
     },
     "tests/test_row_menu_forms.py": {
-      "seconds": 5.818,
+      "seconds": 6.505,
       "tests": 22
     },
     "tests/test_row_scoped_refusals.py": {
-      "seconds": 3.308,
+      "seconds": 3.715,
       "tests": 12
     },
     "tests/test_running_work_scenarios.py": {
-      "seconds": 2.617,
+      "seconds": 2.574,
       "tests": 3
     },
     "tests/test_runtime_safety.py": {
-      "seconds": 0.03,
+      "seconds": 0.029,
       "tests": 11
     },
     "tests/test_saaja_means_addressee.py": {
-      "seconds": 3.894,
+      "seconds": 4.058,
       "tests": 11
     },
-    "tests/test_same_day_file_rows.py": {
-      "seconds": 4.623,
-      "tests": 10
-    },
     "tests/test_same_run_successor.py": {
-      "seconds": 10.97,
+      "seconds": 11.907,
       "tests": 12
     },
     "tests/test_saved_register_views.py": {
-      "seconds": 4.753,
+      "seconds": 4.807,
       "tests": 44
     },
     "tests/test_saved_register_views_concurrency.py": {
-      "seconds": 7.496,
+      "seconds": 8.479,
       "tests": 4
     },
     "tests/test_schema_completeness.py": {
-      "seconds": 0.229,
+      "seconds": 0.207,
       "tests": 5
     },
     "tests/test_scope_query_cost.py": {
-      "seconds": 12.375,
+      "seconds": 9.427,
       "tests": 28
     },
     "tests/test_scoped_counting.py": {
-      "seconds": 0.646,
+      "seconds": 0.827,
       "tests": 4
     },
     "tests/test_scoped_history_per_event.py": {
-      "seconds": 3.454,
+      "seconds": 3.07,
       "tests": 7
     },
     "tests/test_search_authorization.py": {
-      "seconds": 2.522,
+      "seconds": 2.362,
       "tests": 20
     },
-    "tests/test_search_bitmap_first.py": {
-      "seconds": 30.475,
-      "tests": 5
-    },
     "tests/test_search_capabilities.py": {
-      "seconds": 0.046,
+      "seconds": 0.057,
       "tests": 13
     },
     "tests/test_search_differential.py": {
-      "seconds": 12.356,
+      "seconds": 12.075,
       "tests": 2
     },
-    "tests/test_search_filters.py": {
-      "seconds": 0.858,
-      "tests": 9
-    },
-    "tests/test_search_filters_sort.py": {
-      "seconds": 0.58,
-      "tests": 5
-    },
     "tests/test_search_freshness.py": {
-      "seconds": 57.341,
+      "seconds": 48.62,
       "tests": 67
     },
     "tests/test_search_generations.py": {
-      "seconds": 24.859,
+      "seconds": 18.343,
       "tests": 16
-    },
-    "tests/test_search_grouped.py": {
-      "seconds": 1.127,
-      "tests": 6
-    },
-    "tests/test_search_index_first.py": {
-      "seconds": 2.219,
-      "tests": 4
     },
     "tests/test_search_links.py": {
       "seconds": 0.016,
       "tests": 8
     },
     "tests/test_search_match_context.py": {
-      "seconds": 0.396,
+      "seconds": 0.397,
       "tests": 6
     },
     "tests/test_search_new_sources.py": {
-      "seconds": 5.347,
+      "seconds": 4.949,
       "tests": 38
     },
     "tests/test_search_page_one_pass.py": {
-      "seconds": 18.19,
-      "tests": 5
+      "seconds": 29.401,
+      "tests": 9
     },
     "tests/test_search_pagination_and_access.py": {
-      "seconds": 13.403,
+      "seconds": 15.416,
       "tests": 18
     },
     "tests/test_search_plan_shape.py": {
-      "seconds": 35.261,
+      "seconds": 37.196,
       "tests": 8
     },
     "tests/test_search_projection.py": {
-      "seconds": 6.503,
+      "seconds": 5.453,
       "tests": 38
     },
     "tests/test_search_projection_correctness.py": {
-      "seconds": 4.37,
+      "seconds": 4.779,
       "tests": 39
     },
     "tests/test_search_recovery_guardrails.py": {
-      "seconds": 51.473,
+      "seconds": 50.333,
       "tests": 43
     },
     "tests/test_search_reliability.py": {
-      "seconds": 32.907,
-      "tests": 52
-    },
-    "tests/test_search_title_first.py": {
-      "seconds": 0.121,
-      "tests": 2
-    },
-    "tests/test_search_typing_aids.py": {
-      "seconds": 3.263,
-      "tests": 29
+      "seconds": 32.004,
+      "tests": 50
     },
     "tests/test_sec010_http_deadlines.py": {
-      "seconds": 7.863,
+      "seconds": 7.875,
       "tests": 21
     },
     "tests/test_sec010_nightly_bounded.py": {
-      "seconds": 11.68,
+      "seconds": 11.248,
       "tests": 9
     },
     "tests/test_sec010_nightly_records.py": {
-      "seconds": 0.223,
+      "seconds": 0.22,
       "tests": 6
     },
     "tests/test_sec013_multipart_boundary.py": {
-      "seconds": 3.957,
+      "seconds": 4.745,
       "tests": 35
     },
     "tests/test_secres_a_gate.py": {
-      "seconds": 1.434,
+      "seconds": 1.607,
       "tests": 7
     },
     "tests/test_secres_a_matrix.py": {
-      "seconds": 32.219,
+      "seconds": 37.855,
       "tests": 178
     },
     "tests/test_secres_a_throttle.py": {
-      "seconds": 2.308,
+      "seconds": 2.936,
       "tests": 4
     },
     "tests/test_secres_b_actor_sweep.py": {
-      "seconds": 5.778,
+      "seconds": 3.568,
       "tests": 3
     },
     "tests/test_secres_b_closed_matter_boundary.py": {
-      "seconds": 10.07,
+      "seconds": 8.286,
       "tests": 3
     },
     "tests/test_secres_b_cross_matter_ids.py": {
-      "seconds": 19.382,
+      "seconds": 14.862,
       "tests": 2
     },
     "tests/test_secres_b_personal_records.py": {
-      "seconds": 0.216,
+      "seconds": 0.272,
       "tests": 4
     },
     "tests/test_secres_c_approval_persona.py": {
-      "seconds": 0.856,
+      "seconds": 1.056,
       "tests": 3
     },
     "tests/test_secres_c_lovable.py": {
-      "seconds": 7.639,
+      "seconds": 5.265,
       "tests": 3
     },
     "tests/test_secres_c_matrix.py": {
-      "seconds": 0.873,
+      "seconds": 0.836,
       "tests": 26
     },
     "tests/test_secres_d_application_role_check.py": {
@@ -4630,95 +4302,87 @@
       "tests": 4
     },
     "tests/test_secres_d_boundaries_sound.py": {
-      "seconds": 0.209,
+      "seconds": 0.163,
       "tests": 6
     },
     "tests/test_secres_d_compose_hardening.py": {
-      "seconds": 0.082,
+      "seconds": 0.052,
       "tests": 16
     },
     "tests/test_secres_d_database_role.py": {
-      "seconds": 0.002,
+      "seconds": 0.003,
       "tests": 1
     },
     "tests/test_secres_d_dockerfile_syntax_pin.py": {
-      "seconds": 0.001,
+      "seconds": 0.002,
       "tests": 1
     },
     "tests/test_secres_d_preflight_env_copies.py": {
-      "seconds": 0.112,
+      "seconds": 0.088,
       "tests": 2
     },
     "tests/test_secres_e_backup_age.py": {
-      "seconds": 0.101,
+      "seconds": 0.114,
       "tests": 6
     },
     "tests/test_secres_e_backup_unattended.py": {
-      "seconds": 4.301,
+      "seconds": 6.021,
       "tests": 10
     },
     "tests/test_secres_e_offhost_wrapper.py": {
-      "seconds": 0.134,
+      "seconds": 0.214,
       "tests": 9
     },
     "tests/test_secres_f_monitoring.py": {
-      "seconds": 1.185,
+      "seconds": 1.029,
       "tests": 12
     },
     "tests/test_secres_monitor.py": {
-      "seconds": 4.646,
+      "seconds": 3.123,
       "tests": 15
     },
     "tests/test_seed_data.py": {
-      "seconds": 4.404,
+      "seconds": 5.122,
       "tests": 10
     },
     "tests/test_seed_showcase_data.py": {
-      "seconds": 23.168,
+      "seconds": 28.119,
       "tests": 13
     },
     "tests/test_seis_contract.py": {
-      "seconds": 1.578,
+      "seconds": 1.45,
       "tests": 9
     },
     "tests/test_seis_figure_help.py": {
-      "seconds": 1.873,
+      "seconds": 1.65,
       "tests": 34
     },
     "tests/test_seis_week_figure_draws_its_number.py": {
-      "seconds": 1.562,
+      "seconds": 1.784,
       "tests": 6
     },
     "tests/test_select_commit_markup.py": {
-      "seconds": 0.729,
+      "seconds": 0.571,
       "tests": 4
     },
     "tests/test_send_requires_addressee.py": {
-      "seconds": 3.863,
+      "seconds": 4.166,
       "tests": 17
     },
     "tests/test_sender_free_entry.py": {
-      "seconds": 3.921,
+      "seconds": 4.171,
       "tests": 27
     },
     "tests/test_sent_opinion_drill_through.py": {
-      "seconds": 1.758,
+      "seconds": 1.782,
       "tests": 5
     },
-    "tests/test_sent_opinions_filter_options.py": {
-      "seconds": 0.133,
-      "tests": 3
-    },
     "tests/test_service_secret_isolation.py": {
-      "seconds": 0.22,
+      "seconds": 0.206,
       "tests": 36
     },
-    "tests/test_settings_inventory.py": {
-      "seconds": 0.442,
-      "tests": 4
-    },
     "tests/test_shard_health_warnings.py": {
-      "seconds": 0.447,
+      "seconds": 0.475,
       "tests": 7
     },
     "tests/test_shard_session_setup.py": {
@@ -4726,371 +4390,259 @@
       "tests": 5
     },
     "tests/test_shared_gate.py": {
-      "seconds": 10.029,
+      "seconds": 8.491,
       "tests": 57
     },
     "tests/test_shared_gate_idle.py": {
-      "seconds": 2.506,
+      "seconds": 2.518,
       "tests": 21
     },
     "tests/test_shared_gate_rotation.py": {
-      "seconds": 3.046,
+      "seconds": 3.839,
       "tests": 17
     },
-    "tests/test_signature_images.py": {
-      "seconds": 0.799,
-      "tests": 15
-    },
-    "tests/test_signed_container_contents.py": {
-      "seconds": 0.992,
-      "tests": 13
-    },
     "tests/test_signed_containers.py": {
-      "seconds": 2.368,
+      "seconds": 3.008,
       "tests": 61
     },
     "tests/test_similar_matters.py": {
-      "seconds": 5.411,
+      "seconds": 4.973,
       "tests": 31
     },
     "tests/test_simplified_next_action.py": {
-      "seconds": 6.046,
+      "seconds": 4.414,
       "tests": 25
     },
     "tests/test_snapshot_delta.py": {
-      "seconds": 0.963,
+      "seconds": 0.998,
       "tests": 17
     },
-    "tests/test_software_assessment.py": {
-      "seconds": 0.568,
-      "tests": 11
-    },
-    "tests/test_software_updates.py": {
-      "seconds": 0.635,
-      "tests": 16
-    },
     "tests/test_soovitatud_jargmisena.py": {
-      "seconds": 7.334,
+      "seconds": 8.881,
       "tests": 23
     },
     "tests/test_source_owned_fields.py": {
-      "seconds": 5.347,
+      "seconds": 5.62,
       "tests": 32
     },
     "tests/test_source_page_links.py": {
-      "seconds": 1.216,
+      "seconds": 1.406,
       "tests": 10
     },
     "tests/test_source_xml_download.py": {
-      "seconds": 0.265,
+      "seconds": 0.235,
       "tests": 4
     },
     "tests/test_sql_table_references.py": {
-      "seconds": 0.225,
+      "seconds": 0.205,
       "tests": 4
     },
     "tests/test_stable_add_launcher.py": {
-      "seconds": 2.922,
+      "seconds": 3.346,
       "tests": 15
     },
     "tests/test_stage1_authorization.py": {
-      "seconds": 3.48,
+      "seconds": 3.43,
       "tests": 12
     },
     "tests/test_stage_2g_integration.py": {
-      "seconds": 0.912,
+      "seconds": 0.683,
       "tests": 11
     },
     "tests/test_stage_2h_integration.py": {
-      "seconds": 0.936,
+      "seconds": 0.858,
       "tests": 4
     },
     "tests/test_stage_episodes.py": {
-      "seconds": 6.683,
+      "seconds": 4.933,
       "tests": 53
     },
     "tests/test_stage_guidance.py": {
-      "seconds": 0.107,
+      "seconds": 0.103,
       "tests": 51
     },
     "tests/test_stage_help_corrections.py": {
-      "seconds": 0.047,
+      "seconds": 0.049,
       "tests": 9
     },
     "tests/test_stage_move_dates_its_phase.py": {
-      "seconds": 2.647,
+      "seconds": 3.251,
       "tests": 40
     },
     "tests/test_stage_retirement_preservation.py": {
-      "seconds": 2.851,
+      "seconds": 2.328,
       "tests": 25
     },
     "tests/test_stage_vocabulary_seed.py": {
-      "seconds": 0.038,
+      "seconds": 0.034,
       "tests": 9
     },
-    "tests/test_statistika_block_views.py": {
-      "seconds": 1.878,
-      "tests": 26
-    },
     "tests/test_statistika_chart_downloads.py": {
-      "seconds": 5.167,
+      "seconds": 5.548,
       "tests": 20
     },
-    "tests/test_statistika_chart_midnight.py": {
-      "seconds": 0.13,
-      "tests": 4
-    },
     "tests/test_statistika_chart_spec_records.py": {
-      "seconds": 1.656,
+      "seconds": 1.231,
       "tests": 18
     },
-    "tests/test_statistika_chosen_period.py": {
-      "seconds": 0.997,
-      "tests": 21
-    },
     "tests/test_statistika_dashboard.py": {
-      "seconds": 9.144,
+      "seconds": 8.713,
       "tests": 69
     },
     "tests/test_statistika_filter_scope.py": {
-      "seconds": 13.139,
+      "seconds": 13.53,
       "tests": 33
     },
-    "tests/test_statistika_one_deadline_rule.py": {
-      "seconds": 1.172,
-      "tests": 2
-    },
-    "tests/test_statistika_overlap_share.py": {
-      "seconds": 0.01,
-      "tests": 5
-    },
-    "tests/test_statistika_proposal_outcomes.py": {
-      "seconds": 3.155,
-      "tests": 16
-    },
     "tests/test_statistika_rail_data_scope.py": {
-      "seconds": 16.794,
+      "seconds": 15.49,
       "tests": 25
     },
     "tests/test_statistika_round_2026_11_17.py": {
-      "seconds": 0.922,
+      "seconds": 0.838,
       "tests": 11
-    },
-    "tests/test_statistika_rounding.py": {
-      "seconds": 0.042,
-      "tests": 21
-    },
-    "tests/test_statistika_rounding_leftovers.py": {
-      "seconds": 0.078,
-      "tests": 11
-    },
-    "tests/test_statistika_shows_only_what_the_period_can.py": {
-      "seconds": 0.006,
-      "tests": 3
-    },
-    "tests/test_statistika_ulevaade_views.py": {
-      "seconds": 0.695,
-      "tests": 5
-    },
-    "tests/test_statistika_view_memory.py": {
-      "seconds": 0.323,
-      "tests": 15
-    },
-    "tests/test_stats_chat.py": {
-      "seconds": 0.791,
-      "tests": 29
-    },
-    "tests/test_stats_chat_boundary.py": {
-      "seconds": 0.304,
-      "tests": 1
-    },
-    "tests/test_stats_chat_card.py": {
-      "seconds": 1.771,
-      "tests": 18
-    },
-    "tests/test_stats_chat_eval.py": {
-      "seconds": 0.436,
-      "tests": 12
-    },
-    "tests/test_stats_chat_facts_cache.py": {
-      "seconds": 2.196,
-      "tests": 1
-    },
-    "tests/test_stats_chat_proposal_outcomes.py": {
-      "seconds": 0.009,
-      "tests": 1
-    },
-    "tests/test_stats_chat_reader_refusal.py": {
-      "seconds": 0.003,
-      "tests": 2
-    },
-    "tests/test_stats_chat_search_shortcut.py": {
-      "seconds": 0.926,
-      "tests": 29
-    },
-    "tests/test_stats_on_time_one_population.py": {
-      "seconds": 1.994,
-      "tests": 6
     },
     "tests/test_step_launch_helper.py": {
-      "seconds": 0.456,
+      "seconds": 0.478,
       "tests": 7
     },
-    "tests/test_storable_parser_text.py": {
-      "seconds": 0.007,
-      "tests": 5
-    },
     "tests/test_structured_action_forms.py": {
-      "seconds": 9.988,
+      "seconds": 10.672,
       "tests": 28
     },
     "tests/test_submissions.py": {
-      "seconds": 1.853,
+      "seconds": 1.608,
       "tests": 21
     },
     "tests/test_substantive_matter_history.py": {
-      "seconds": 11.775,
+      "seconds": 12.931,
       "tests": 77
     },
     "tests/test_superseded_needs_a_successor.py": {
-      "seconds": 1.86,
+      "seconds": 1.942,
       "tests": 17
     },
     "tests/test_supply_chain_pinning.py": {
-      "seconds": 0.558,
+      "seconds": 0.467,
       "tests": 51
     },
     "tests/test_sync_robustness.py": {
-      "seconds": 10.008,
+      "seconds": 10.882,
       "tests": 30
     },
     "tests/test_tallinn_sent_dates.py": {
-      "seconds": 0.414,
+      "seconds": 0.495,
       "tests": 5
     },
     "tests/test_technical_administrator_is_delegation.py": {
-      "seconds": 0.176,
+      "seconds": 0.186,
       "tests": 6
     },
-    "tests/test_teema_ai_outcomes.py": {
-      "seconds": 8.363,
-      "tests": 22
-    },
-    "tests/test_teema_ai_tab.py": {
-      "seconds": 2.643,
-      "tests": 12
-    },
-    "tests/test_teema_aliases.py": {
-      "seconds": 1.447,
-      "tests": 18
-    },
     "tests/test_teema_approved_target.py": {
-      "seconds": 21.364,
+      "seconds": 20.755,
       "tests": 98
     },
     "tests/test_teema_cleanup_round.py": {
-      "seconds": 4.111,
+      "seconds": 3.404,
       "tests": 24
     },
     "tests/test_teema_closing_flow.py": {
-      "seconds": 3.349,
+      "seconds": 3.072,
       "tests": 18
     },
     "tests/test_teema_composer_simplification.py": {
-      "seconds": 17.322,
+      "seconds": 12.96,
       "tests": 59
     },
     "tests/test_teema_head_page_queries.py": {
-      "seconds": 3.526,
+      "seconds": 4.393,
       "tests": 8
     },
     "tests/test_teema_hot_path_cost.py": {
-      "seconds": 0.976,
+      "seconds": 0.962,
       "tests": 3
     },
     "tests/test_teema_human_qa.py": {
-      "seconds": 5.163,
+      "seconds": 4.662,
       "tests": 34
     },
     "tests/test_teema_kaik_accordion.py": {
-      "seconds": 4.349,
+      "seconds": 3.022,
       "tests": 13
     },
     "tests/test_teema_kaik_and_marge_cleanup.py": {
-      "seconds": 2.273,
+      "seconds": 1.769,
       "tests": 13
     },
     "tests/test_teema_live_audit_round_2.py": {
-      "seconds": 11.497,
+      "seconds": 10.565,
       "tests": 50
     },
     "tests/test_teema_page_cleanup.py": {
-      "seconds": 4.953,
+      "seconds": 4.391,
       "tests": 25
     },
     "tests/test_teema_rail.py": {
-      "seconds": 6.59,
+      "seconds": 6.58,
       "tests": 25
     },
     "tests/test_teema_redesign.py": {
-      "seconds": 11.963,
+      "seconds": 12.731,
       "tests": 69
     },
     "tests/test_teema_registers_tab.py": {
-      "seconds": 1.807,
+      "seconds": 2.189,
       "tests": 10
     },
     "tests/test_teema_ux_consolidation.py": {
-      "seconds": 7.261,
-      "tests": 45
+      "seconds": 6.236,
+      "tests": 47
     },
     "tests/test_teema_workspace.py": {
-      "seconds": 13.192,
+      "seconds": 12.939,
       "tests": 62
     },
     "tests/test_teema_workspace_pk03.py": {
-      "seconds": 3.76,
+      "seconds": 4.405,
       "tests": 40
     },
     "tests/test_teemad_consolidation.py": {
-      "seconds": 7.855,
+      "seconds": 6.65,
       "tests": 60
     },
     "tests/test_tegevused_action_icons.py": {
-      "seconds": 2.066,
+      "seconds": 2.035,
       "tests": 28
     },
     "tests/test_tegevused_terminology.py": {
-      "seconds": 0.149,
+      "seconds": 0.081,
       "tests": 4
     },
     "tests/test_tehtud_refused_period.py": {
-      "seconds": 0.242,
+      "seconds": 0.273,
       "tests": 6
     },
     "tests/test_templates.py": {
-      "seconds": 3.438,
-      "tests": 2388
+      "seconds": 4.075,
+      "tests": 2154
     },
     "tests/test_terminal_transitions_on_the_locked_row.py": {
-      "seconds": 0.44,
+      "seconds": 0.424,
       "tests": 6
     },
     "tests/test_test_data_classification.py": {
-      "seconds": 5.798,
+      "seconds": 6.841,
       "tests": 60
     },
     "tests/test_test_data_reporting_boundary.py": {
-      "seconds": 7.799,
+      "seconds": 7.64,
       "tests": 9
     },
     "tests/test_test_isolation.py": {
-      "seconds": 3.47,
+      "seconds": 4.278,
       "tests": 32
     },
     "tests/test_text_contrast.py": {
-      "seconds": 0.879,
+      "seconds": 0.871,
       "tests": 431
     },
     "tests/test_text_normalisation.py": {
@@ -5098,395 +4650,367 @@
       "tests": 7
     },
     "tests/test_theme_contract.py": {
-      "seconds": 0.283,
+      "seconds": 0.272,
       "tests": 20
     },
     "tests/test_timeline_added_steps.py": {
-      "seconds": 8.088,
+      "seconds": 7.811,
       "tests": 33
     },
     "tests/test_timeline_bounded_history.py": {
-      "seconds": 48.764,
+      "seconds": 59.83,
       "tests": 4
     },
     "tests/test_timeline_historical_import.py": {
-      "seconds": 8.05,
+      "seconds": 6.09,
       "tests": 28
     },
     "tests/test_timeline_pagination_walk.py": {
-      "seconds": 36.02,
+      "seconds": 33.002,
       "tests": 9
     },
     "tests/test_tl02_closure_hold.py": {
-      "seconds": 37.482,
+      "seconds": 33.522,
       "tests": 53
     },
     "tests/test_tl_b_note_parser.py": {
-      "seconds": 0.172,
+      "seconds": 0.112,
       "tests": 103
     },
     "tests/test_tl_b_note_queries.py": {
-      "seconds": 13.244,
+      "seconds": 17.525,
       "tests": 3
     },
     "tests/test_tl_b_timeline_notes.py": {
-      "seconds": 12.961,
+      "seconds": 10.564,
       "tests": 26
     },
     "tests/test_tl_c_historical_rows.py": {
-      "seconds": 0.121,
+      "seconds": 0.067,
       "tests": 21
     },
     "tests/test_tl_d_title_proposals.py": {
-      "seconds": 1.2,
+      "seconds": 1.236,
       "tests": 13
     },
     "tests/test_tl_e_parser_probes.py": {
-      "seconds": 0.079,
+      "seconds": 0.049,
       "tests": 29
     },
     "tests/test_tl_e_timeline_probes.py": {
-      "seconds": 14.899,
+      "seconds": 12.091,
       "tests": 17
     },
     "tests/test_tl_e_title_probes.py": {
-      "seconds": 1.022,
+      "seconds": 1.18,
       "tests": 9
     },
     "tests/test_tl_f_fixes.py": {
-      "seconds": 1.524,
+      "seconds": 1.06,
       "tests": 13
     },
     "tests/test_today_fixture.py": {
-      "seconds": 0.034,
+      "seconds": 0.011,
       "tests": 5
     },
     "tests/test_topnav_order_and_labels.py": {
-      "seconds": 1.898,
+      "seconds": 1.712,
       "tests": 16
     },
     "tests/test_tq_c_my_effective_dates_batch.py": {
-      "seconds": 1.183,
+      "seconds": 0.997,
       "tests": 3
     },
     "tests/test_tq_c_onenote_open_counts.py": {
-      "seconds": 0.832,
+      "seconds": 0.792,
       "tests": 3
     },
     "tests/test_tqb_negative_controls.py": {
-      "seconds": 0.576,
+      "seconds": 0.541,
       "tests": 7
     },
     "tests/test_ui01_notification_state.py": {
-      "seconds": 20.81,
+      "seconds": 17.651,
       "tests": 28
     },
     "tests/test_ui02_favicon.py": {
-      "seconds": 0.532,
+      "seconds": 0.554,
       "tests": 13
     },
     "tests/test_ui03_header.py": {
-      "seconds": 1.906,
+      "seconds": 1.842,
       "tests": 13
     },
     "tests/test_ui04_calendar_expand.py": {
-      "seconds": 0.76,
+      "seconds": 0.705,
       "tests": 14
     },
     "tests/test_ui05_osakond_zero_indicators.py": {
-      "seconds": 0.831,
+      "seconds": 0.732,
       "tests": 12
     },
     "tests/test_ui06_archive_navigation.py": {
-      "seconds": 1.146,
+      "seconds": 1.296,
       "tests": 6
     },
     "tests/test_ui07_search_panel.py": {
-      "seconds": 1.344,
+      "seconds": 1.476,
       "tests": 20
     },
     "tests/test_ui07_url_semantics.py": {
-      "seconds": 8.457,
+      "seconds": 10.135,
       "tests": 2
     },
     "tests/test_ui09_matter_action_row.py": {
-      "seconds": 1.767,
+      "seconds": 2.048,
       "tests": 9
     },
     "tests/test_ui10_current_action_toolbar.py": {
-      "seconds": 5.749,
+      "seconds": 4.673,
       "tests": 22
     },
     "tests/test_ui11_rest_days.py": {
-      "seconds": 0.912,
+      "seconds": 1.02,
       "tests": 42
     },
     "tests/test_ui12_source_page.py": {
-      "seconds": 2.903,
+      "seconds": 2.823,
       "tests": 42
     },
     "tests/test_ui13_timeline_rows.py": {
-      "seconds": 1.135,
-      "tests": 11
+      "seconds": 1.381,
+      "tests": 12
     },
     "tests/test_ui_cleanup_teema.py": {
-      "seconds": 6.098,
+      "seconds": 4.603,
       "tests": 21
     },
     "tests/test_ui_contract.py": {
-      "seconds": 0.801,
-      "tests": 52
-    },
-    "tests/test_ui_small_wins_1214.py": {
-      "seconds": 0.676,
-      "tests": 14
+      "seconds": 0.47,
+      "tests": 47
     },
     "tests/test_unchanged_fact_edit_writes_nothing.py": {
-      "seconds": 5.341,
+      "seconds": 4.459,
       "tests": 24
     },
     "tests/test_unclassified_source_steps.py": {
-      "seconds": 6.027,
+      "seconds": 5.521,
       "tests": 34
     },
     "tests/test_undated_link_and_documents.py": {
-      "seconds": 3.749,
+      "seconds": 4.638,
       "tests": 7
     },
     "tests/test_undated_next_actions.py": {
-      "seconds": 3.195,
+      "seconds": 3.203,
       "tests": 35
     },
     "tests/test_undated_round_stays_undated_when_closed.py": {
-      "seconds": 0.674,
+      "seconds": 0.673,
       "tests": 3
     },
     "tests/test_unified_marge_activity.py": {
-      "seconds": 3.229,
+      "seconds": 2.947,
       "tests": 38
     },
     "tests/test_unified_organisation_picker.py": {
-      "seconds": 2.072,
+      "seconds": 2.009,
       "tests": 16
     },
     "tests/test_unified_sender_picker.py": {
-      "seconds": 4.085,
+      "seconds": 3.926,
       "tests": 12
     },
     "tests/test_unnamed_step_concurrency.py": {
-      "seconds": 5.84,
+      "seconds": 5.539,
       "tests": 3
     },
     "tests/test_unnamed_step_decided_under_lock.py": {
-      "seconds": 1.981,
-      "tests": 9
-    },
-    "tests/test_untyped_office_files.py": {
-      "seconds": 0.686,
+      "seconds": 1.788,
       "tests": 9
     },
     "tests/test_update_watch.py": {
-      "seconds": 0.115,
-      "tests": 36
+      "seconds": 0.071,
+      "tests": 21
     },
     "tests/test_upload_bounds.py": {
-      "seconds": 0.563,
+      "seconds": 0.581,
       "tests": 13
     },
     "tests/test_upload_rejected_is_a_domain_error.py": {
-      "seconds": 4.062,
+      "seconds": 2.237,
       "tests": 5
     },
     "tests/test_user_correction_batch.py": {
-      "seconds": 13.439,
-      "tests": 58
+      "seconds": 11.416,
+      "tests": 57
     },
     "tests/test_user_correction_batch_two.py": {
-      "seconds": 9.361,
+      "seconds": 10.642,
       "tests": 83
     },
     "tests/test_uus_teema_create_sequence.py": {
-      "seconds": 1.269,
+      "seconds": 1.26,
       "tests": 8
     },
     "tests/test_uus_teema_duplicates_and_dates.py": {
-      "seconds": 2.905,
+      "seconds": 2.344,
       "tests": 16
     },
     "tests/test_uus_teema_guided_intake.py": {
-      "seconds": 3.655,
+      "seconds": 3.314,
       "tests": 40
     },
-    "tests/test_uus_teema_leave_guard.py": {
-      "seconds": 0.086,
-      "tests": 2
-    },
     "tests/test_uus_teema_manual_first.py": {
-      "seconds": 1.426,
+      "seconds": 1.156,
       "tests": 21
     },
     "tests/test_uus_teema_redesign.py": {
-      "seconds": 2.007,
+      "seconds": 1.66,
       "tests": 28
     },
     "tests/test_uus_teema_related_search.py": {
-      "seconds": 1.505,
+      "seconds": 1.223,
       "tests": 22
     },
     "tests/test_uus_teema_two_tabs_concurrency.py": {
-      "seconds": 6.727,
+      "seconds": 5.31,
       "tests": 3
     },
     "tests/test_uus_teema_ux_corrections.py": {
-      "seconds": 0.729,
+      "seconds": 0.888,
       "tests": 16
     },
     "tests/test_ux_package_register_and_statistika.py": {
-      "seconds": 1.615,
-      "tests": 14
+      "seconds": 1.552,
+      "tests": 15
     },
     "tests/test_ux_pass.py": {
-      "seconds": 8.561,
+      "seconds": 8.141,
       "tests": 30
     },
     "tests/test_ux_round_integration.py": {
-      "seconds": 14.798,
+      "seconds": 15.826,
       "tests": 20
     },
-    "tests/test_vaata_ule.py": {
-      "seconds": 0.947,
-      "tests": 7
-    },
-    "tests/test_vaata_ule_owner.py": {
-      "seconds": 1.382,
-      "tests": 12
-    },
     "tests/test_valja_completion_semantics.py": {
-      "seconds": 1.812,
+      "seconds": 1.893,
       "tests": 30
     },
     "tests/test_views.py": {
-      "seconds": 0.426,
+      "seconds": 0.359,
       "tests": 10
     },
     "tests/test_visual_comparator.py": {
-      "seconds": 0.526,
+      "seconds": 0.969,
       "tests": 12
     },
     "tests/test_wait_keeps_the_response_deadline.py": {
-      "seconds": 0.514,
+      "seconds": 0.565,
       "tests": 7
     },
     "tests/test_wait_monitor_review_path.py": {
-      "seconds": 7.475,
+      "seconds": 6.115,
       "tests": 33
     },
     "tests/test_wave1_integration.py": {
-      "seconds": 1.972,
+      "seconds": 1.981,
       "tests": 13
     },
     "tests/test_wave2_eg_integration.py": {
-      "seconds": 2.878,
+      "seconds": 2.417,
       "tests": 10
     },
     "tests/test_website_overviews.py": {
-      "seconds": 4.554,
+      "seconds": 4.51,
       "tests": 65
     },
     "tests/test_week_overview.py": {
-      "seconds": 6.629,
-      "tests": 41
+      "seconds": 9.212,
+      "tests": 50
     },
     "tests/test_whole_record_concurrency.py": {
-      "seconds": 1.246,
+      "seconds": 1.089,
       "tests": 15
     },
     "tests/test_withdrawal_needs_a_reason.py": {
-      "seconds": 1.662,
+      "seconds": 1.839,
       "tests": 6
     },
-    "tests/test_word97.py": {
-      "seconds": 0.92,
-      "tests": 10
-    },
     "tests/test_work_activity.py": {
-      "seconds": 3.629,
+      "seconds": 3.969,
       "tests": 35
     },
     "tests/test_work_assignment_eligibility.py": {
-      "seconds": 9.224,
+      "seconds": 9.115,
       "tests": 70
     },
     "tests/test_work_calendar.py": {
-      "seconds": 12.021,
+      "seconds": 10.655,
       "tests": 60
     },
     "tests/test_work_list_compact_dates.py": {
-      "seconds": 1.149,
+      "seconds": 0.998,
       "tests": 17
     },
     "tests/test_work_model_one_definition.py": {
-      "seconds": 0.57,
+      "seconds": 0.617,
       "tests": 7
     },
     "tests/test_work_pages_at_scale.py": {
-      "seconds": 122.069,
+      "seconds": 125.581,
       "tests": 49
     },
     "tests/test_work_status_badge.py": {
-      "seconds": 1.158,
+      "seconds": 1.144,
       "tests": 14
     },
     "tests/test_work_surface_cleanup.py": {
-      "seconds": 1.967,
+      "seconds": 2.012,
       "tests": 14
     },
     "tests/test_work_surfaces.py": {
-      "seconds": 4.435,
+      "seconds": 3.642,
       "tests": 20
     },
     "tests/test_worker_db_reconnect.py": {
-      "seconds": 47.035,
+      "seconds": 36.331,
       "tests": 25
     },
     "tests/test_workflow_consistency.py": {
-      "seconds": 3.392,
+      "seconds": 4.403,
       "tests": 27
     },
     "tests/test_workflow_correctness_round_b.py": {
-      "seconds": 2.321,
+      "seconds": 2.427,
       "tests": 10
     },
     "tests/test_workflow_transition_serialization.py": {
-      "seconds": 19.255,
+      "seconds": 16.278,
       "tests": 10
     },
     "tests/test_workflow_vocabulary.py": {
-      "seconds": 0.056,
+      "seconds": 0.044,
       "tests": 11
     },
     "tests/test_working_document_url_integrity.py": {
-      "seconds": 0.614,
+      "seconds": 0.711,
       "tests": 14
     },
     "tests/test_workspace_refusal_visibility.py": {
-      "seconds": 2.713,
+      "seconds": 2.242,
       "tests": 13
     },
     "tests/test_write_services_own_their_transaction.py": {
-      "seconds": 3.011,
+      "seconds": 2.002,
       "tests": 6
     },
     "tests/test_xlsx_safety.py": {
-      "seconds": 0.332,
+      "seconds": 0.274,
       "tests": 10
     },
-    "tests/test_year_boundary_2027.py": {
-      "seconds": 0.82,
-      "tests": 2
-    },
     "tests/test_year_bounds.py": {
-      "seconds": 6.442,
+      "seconds": 6.829,
       "tests": 142
     }
   }

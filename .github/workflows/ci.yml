@@ -661,10 +661,10 @@ jobs:
     #
     # It grew into it: 20 since 22.12.2026, was 15. On that day runner 7 in
     # #1036 and runner 3 in #1037 were cancelled at fifteen minutes with every
-    # test of one shard already passed, and with a freshly balanced table
-    # (603 s predicted for each of the 14 shards) the seven runners of #1038
-    # still took 11.1 to 14.6 minutes: the spread is the CPU a runner draws,
-    # not the partition. A cancelled runner costs a whole second round.
+    # test of one shard already passed. A table regenerated that day (603 s
+    # predicted for each of the 14 shards) was tried in #1038 and its seven
+    # runners still took 11.1 to 14.6 minutes: the spread is the CPU a runner
+    # draws, not the partition. A cancelled runner costs a whole second round.
     timeout-minutes: 20
     needs: [preflight]
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
