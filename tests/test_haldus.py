@@ -44,6 +44,8 @@ def test_the_registry_is_the_contracted_one():
         "arhiiv",
         "arvamuste_ulevaatus",
         "ajaloo_ulevaatus",
+        "andmekvaliteet",
+        "ajaloolised_materjalid",
         "lovable",
         "onenote",
         "oised_tsuklid",
@@ -63,6 +65,7 @@ def test_the_registry_is_the_contracted_one():
         "uuendused",
         "tagasiside",
         "kiirklahvid",
+        "definitsioonid",
     ]
     assert [group.key for group in sections.GROUPS] == [
         "ulevaade",

@@ -234,7 +234,8 @@ asjad for everybody) and the text-size script (the browser key is then ignored).
 
 ## Amendment, 2026-12-22
 
-**Statistika is one menu again** (owner's plan, run 3, 22.12.2026): Ajalugu, Andmekvaliteet and Definitsioonid stand in the
-same strip as the other Statistika tabs and leave Haldus, its frame and its side menu, where they had been since
-17.11.2026. Who may open
-them is unchanged.
+**Ajalugu, Andmekvaliteet and Definitsioonid stay in Haldus.** Run 3 of the bug fix plan put them back into
+Statistika's strip on 22.12.2026 (a plan line, «one Statistika menu»), and the owner sent them back the same evening:
+«Move them away from statistics, back to [Haldus] where they were. These are not needed for the average user.» So the
+decision of 17.11.2026 stands as built: the three pages are reached from Haldus, keep its frame and side menu, and show
+only each other. **Do not move them again without asking the owner by name of the page.** Who may open them is unchanged.
