@@ -928,6 +928,11 @@ jobs:
   # the advisories actually were — `urllib3` reached only the dev group, through
   # pytest-playwright → pytest-base-url → requests, so a runtime-only audit
   # could not see it. tests/test_ci_supply_chain.py holds these properties.
+  #
+  # One exception (22.12.2026): GHSA-rr9w-vmjp-9cg9, a crash in Pillow's
+  # ImageMath module, published that day with no fixed version. Neither the
+  # application nor any installed library imports ImageMath. REMOVE both flags
+  # as soon as Pillow ships a fix; the daily update watch does not ignore it.
   dependency-scan:
     name: ${{ (github.event_name == 'pull_request' && github.event.pull_request.draft) && 'Dependency vulnerability baseline (FULL tier, not run on a draft)' || 'Dependency vulnerability baseline' }}
     runs-on: ubuntu-24.04
@@ -952,7 +957,10 @@ jobs:
           --format requirements-txt -o requirements.txt
 
       - name: Audit
-        run: uvx --from "$PIP_AUDIT" pip-audit --strict --no-deps --requirement requirements.txt
+        run: >-
+          uvx --from "$PIP_AUDIT" pip-audit --strict --no-deps
+          --ignore-vuln GHSA-rr9w-vmjp-9cg9
+          --requirement requirements.txt
 
       - name: Export the locked development dependency set
         run: >-
@@ -962,6 +970,7 @@ jobs:
       - name: Audit the development tools as well
         run: >-
           uvx --from "$PIP_AUDIT" pip-audit --strict --no-deps
+          --ignore-vuln GHSA-rr9w-vmjp-9cg9
           --requirement requirements-all-groups.txt
 
   browser:
