@@ -761,7 +761,7 @@ def test_a_closed_matter_offers_no_workspace_and_stays_readable(
 
     assert "Mida tegid?" not in body
     assert 'id="lisa-teemale"' not in body
-    assert "teema on suletud" in body
+    assert "Teema on suletud." in body
     assert "Varasem töö." in body, "the chronology still reads"
 
 

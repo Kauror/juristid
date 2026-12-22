@@ -74,6 +74,31 @@ groups — a postponed check — to say so in place.
             </form>
           </details>
         {% endif %}
+        {% if item.own_reminder %}
+          <details class="notifitem__defer">
+            <summary class="notifitem__command">Muuda</summary>
+            <form class="notifitem__deferform" method="post" action="{% url 'notifications:personal_change' pk=item.pk %}"
+                  hx-post="{% url 'notifications:personal_change' pk=item.pk %}" hx-target="closest [data-notif-item]" hx-swap="outerHTML">
+              {% csrf_token %}
+              <input type="hidden" name="tagasi" value="paneel">
+              <label class="field__label" for="paneel-paev-{{ item.pk }}">Kuupäev</label>
+              <input class="field__input dateinput" id="paneel-paev-{{ item.pk }}" type="text"
+                     inputmode="numeric" autocomplete="off" placeholder="pp.kk.aaaa" data-datepicker="true"
+                     name="remind_on" value="{{ item.own_reminder.remind_on|date:'j.n.Y' }}" required>
+              <label class="field__label" for="paneel-markus-{{ item.pk }}">Märkus</label>
+              <input class="field__input" id="paneel-markus-{{ item.pk }}" type="text" name="note"
+                     maxlength="200" autocomplete="off" value="{{ item.own_reminder.note }}">
+              <button type="submit" class="button button--quiet button--tiny">Salvesta</button>
+            </form>
+          </details>
+          <form method="post" action="{% url 'notifications:personal_remove' pk=item.pk %}"
+                hx-post="{% url 'notifications:personal_remove' pk=item.pk %}"
+                hx-target="closest [data-notif-item]" hx-swap="outerHTML">
+            {% csrf_token %}
+            <input type="hidden" name="tagasi" value="paneel">
+            <button type="submit" class="notifitem__command">Kustuta</button>
+          </form>
+        {% endif %}
       </div>
     </details>
   {% endif %}

@@ -625,8 +625,12 @@ def _raise_assignment_notice(*, matter: Matter, owner: Any, actor: Any) -> None:
     MatterAssignmentNotice.objects.create(matter=matter, recipient=owner, assigned_by=actor)
 
 
-def _refresh_assignment_notice_at_reopening(matter: Matter) -> int:
-    """«Ava uuesti»: the owner's unread «Uus asi» reads as arriving now (FUNA-07).
+def _settle_assignment_notice_at_reopening(matter: Matter, *, closed_at: Any) -> int:
+    """«Ava uuesti»: a hand-over made while it was closed reads as arriving now (FUNA-07).
+
+    **One from before the closure does not come back** (owner, 22.12.2026): the
+    owner had the Teema on their desk until it was closed, so reopening it is no
+    new hand-over. It is retired here, unread, where it used to be refreshed.
 
     A hand-over of a closed Teema raises its notice as ever (docs/adr/0051), and
     the selector keeps it off the desk while the Teema is closed. Reopening puts
@@ -637,6 +641,14 @@ def _refresh_assignment_notice_at_reopening(matter: Matter) -> int:
     Teema with no unread notice raises none: who reopens is not handing it over.
     Returns how many rows were refreshed (0 or 1 in practice).
     """
+    now = timezone.now()
+    if closed_at is not None:
+        MatterAssignmentNotice.objects.filter(
+            matter=matter,
+            created_at__lte=closed_at,
+            viewed_at__isnull=True,
+            superseded_at__isnull=True,
+        ).update(superseded_at=now, updated_at=now)
     owner_id = getattr(matter, "owner_id", None)
     if owner_id is None:
         return 0
@@ -645,7 +657,7 @@ def _refresh_assignment_notice_at_reopening(matter: Matter) -> int:
         recipient_id=owner_id,
         viewed_at__isnull=True,
         superseded_at__isnull=True,
-    ).update(created_at=timezone.now(), updated_at=timezone.now())
+    ).update(created_at=now, updated_at=now)
 
 
 #: `lovable_sync.PROVENANCE_SOURCE`, named here so the Matter services do not
@@ -6195,6 +6207,11 @@ def _close_matter(
         },
         **episode_binding,
     )
+    if not provenance:
+        from app.notifications.colleague_acts import tell_owner
+        from app.notifications.enums import ColleagueAct
+
+        tell_owner(matter=matter, actor=actor, act=ColleagueAct.CLOSED)
     return matter
 
 
@@ -6683,7 +6700,7 @@ def reopen_matter(
         ]
     )
 
-    _refresh_assignment_notice_at_reopening(matter)
+    _settle_assignment_notice_at_reopening(matter, closed_at=locked.closed_at)
 
     if stage_episode is None:
         stage_episode = ensure_current_stage_episode(matter=matter)
@@ -7296,6 +7313,7 @@ def edit_entry(
         matter=locked.matter,
         actor=actor,
         obj=locked,
+        summary=excerpt(clean_body, 200),
         payload=payload,
     )
 

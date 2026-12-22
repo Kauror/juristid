@@ -173,7 +173,7 @@ def test_unassigned_and_unresolved_former_owners_keep_their_own_rows(client, hea
 
     rows = {row.key: (row.owner, row.count) for row in found.owners}
     assert rows == {
-        f"u:{sandra.pk}": ("Sandra Esimene", 1),
+        f"u:{sandra.pk}": ("Sandra", 1),
         "n:sandra lovable": ("Sandra Lovable", 1),
         NO_OWNER_KEY: ("Määramata", 1),
     }

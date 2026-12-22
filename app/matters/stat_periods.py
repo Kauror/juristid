@@ -22,6 +22,8 @@ from datetime import date, timedelta
 from typing import Any
 from urllib.parse import urlencode
 
+from app.core.dates import format_estonian_date, format_estonian_day
+
 WEEK, MONTH, QUARTER, YEAR, CUSTOM = "nadal", "kuu", "kvartal", "aasta", "muu"
 KINDS: tuple[tuple[str, str], ...] = (
     (WEEK, "Nädal"),
@@ -84,7 +86,7 @@ class Span:
 
     @property
     def text(self) -> str:
-        return f"{self.start:%d.%m.%Y}–{self.end:%d.%m.%Y}"
+        return f"{format_estonian_date(self.start)}–{format_estonian_date(self.end)}"
 
 
 @dataclass(frozen=True)
@@ -224,11 +226,11 @@ class Period:
             if self.grain == "day":
                 last = cursor
                 label = WEEKDAY_LETTERS[cursor.weekday()]
-                sub = f"{cursor:%d.%m}"
+                sub = format_estonian_day(cursor)
             elif self.grain == "week":
                 last = min(_monday(cursor) + timedelta(days=6), self.end)
                 label = f"{cursor.isocalendar()[1]}. n"
-                sub = f"{cursor:%d.%m}"
+                sub = format_estonian_day(cursor)
             else:
                 last = min(_month_end(cursor), self.end)
                 label = MONTHS_SHORT[cursor.month - 1]

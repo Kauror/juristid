@@ -125,3 +125,13 @@ class RetiredReason(models.TextChoices):
     REASSIGNED = "REASSIGNED", "Vastutaja muutus"
     INELIGIBLE = "INELIGIBLE", "Ei vasta enam tingimustele"
     SUPERSEDED = "SUPERSEDED", "Asendatud hilisema teavitusega"
+
+
+class ColleagueAct(models.TextChoices):
+    """What a colleague did on the owner's Teema (owner, 22.12.2026).
+
+    No notice for comments, documents or stage changes: there would be too many.
+    """
+
+    OPINION = "OPINION", "Arvamus registreeritud"
+    CLOSED = "CLOSED", "Teema suletud"

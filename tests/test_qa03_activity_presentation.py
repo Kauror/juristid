@@ -72,6 +72,32 @@ def test_a_replaced_step_is_not_shown_as_live(specialist):
     assert state.get("Teine plaan", "Kehtiv") == "Kehtiv"
 
 
+def test_a_corrected_step_is_drawn_once(specialist):
+    """UI test 22.12.2026 (P3-006): seven corrections left seven «Asendatud» rows."""
+    from app.audit.enums import ChangeEventType
+    from app.audit.models import ChangeEvent
+    from app.matters.workspace import change_current_action
+
+    matter = factories.MatterFactory(owner=specialist)
+    day = timezone.localdate() + timedelta(days=7)
+    step = set_next_action(matter=matter, text="Koosta arvamus", actor=specialist, target_date=day)
+    for text, target in (
+        ("Koosta arvamus", day + timedelta(days=1)),
+        ("Koosta arvamuse mustand", day + timedelta(days=1)),
+    ):
+        step = change_current_action(
+            matter=matter, actor=specialist, action_id=step.pk, text=text, target_date=target
+        )
+
+    items, _ = matter_timeline(matter=matter, user=specialist)
+    steps = [i.next_step for i in items if i.next_step]
+
+    assert "Asendatud" not in {s.state for s in steps}
+    # Every save is still in the change log.
+    saved = ChangeEvent.objects.filter(matter=matter, event_type=ChangeEventType.NEXT_ACTION_SET)
+    assert saved.count() == 3
+
+
 def test_the_waiting_row_does_not_name_the_audience(client, specialist):
     matter = factories.MatterFactory(owner=specialist)
     MatterEngagement.objects.create(

@@ -309,11 +309,12 @@ def test_a_closed_row_shows_its_line_and_none_of_its_detail(signed_in, kaik_file
         return match
 
     detail = {
-        "Helistasin ministeeriumisse.": "Helistasin ministeeriumisse.",
         "Rääkisin MKM-iga": "Nad ootavad liikmete arvamust.",
         "Liige toetab eelnõu": "Liige toetab eelnõu",
         "Arvamus välja": "arvamus-3.pdf",
     }
+    # A note's closed line says how it begins (owner, 22.12.2026, P7-018).
+    assert "Helistasin ministeeriumisse." in _closed_text(row_with("Helistasin"))
     assert "kohtumise-protokoll.pdf" in row_with("Rääkisin MKM-iga").text()
     assert "kohtumise-protokoll.pdf" not in _closed_text(row_with("Rääkisin MKM-iga"))
     for words, hidden in detail.items():

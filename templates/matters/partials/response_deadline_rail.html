@@ -17,7 +17,7 @@ an empty card would be noise.
 {% endcomment %}
 {% with history=ended_deadlines %}
   {% if history %}
-    <div class="railcard" id="arvamuse-tahtajad">
+    <div class="railcard" id="arvamuse-tahtajad"{% if rail_out_of_band %} hx-swap-oob="true"{% endif %}>
       <span class="railcard__label">Arvamuse tähtajad</span>
       {% if matter.response_deadline %}
         <div class="railcard__row">

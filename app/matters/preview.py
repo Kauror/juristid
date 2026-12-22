@@ -33,7 +33,11 @@ from django.utils import timezone
 
 from app.matters import legal_process
 from app.matters.models import Matter, MatterStageEpisode
-from app.matters.next_step import upcoming_milestone_prefetch
+from app.matters.next_step import (
+    planned_step_prefetch,
+    prefetched_planned_step,
+    upcoming_milestone_prefetch,
+)
 from app.matters.recent_activity import matter_recent_activity
 from app.matters.selectors import open_action_prefetch
 from app.matters.work_items import annotate_response_obligation
@@ -116,7 +120,11 @@ def preview_matter(user: Any, pk: Any) -> Matter | None:
         annotate_response_obligation(
             Matter.objects.visible_to(user)
             .select_related("owner", "stage", "closed_by")
-            .prefetch_related(open_action_prefetch(user), upcoming_milestone_prefetch(user))
+            .prefetch_related(
+                open_action_prefetch(user),
+                planned_step_prefetch(user),
+                upcoming_milestone_prefetch(user),
+            )
             .annotate(
                 preview_instrument_keys=ArraySubquery(
                     LegalInstrumentType.objects.filter(matters=OuterRef("pk")).values("key")
@@ -138,7 +146,7 @@ def preview_context(matter: Matter, user: Any, *, today: date | None = None) -> 
     pattern_label, phases = procedure_strip(matter)
     return {
         "matter": matter,
-        "action": open_actions[0] if open_actions else None,
+        "action": open_actions[0] if open_actions else prefetched_planned_step(matter),
         "pattern_label": pattern_label,
         "phases": phases,
         "activities": matter_recent_activity(

@@ -161,7 +161,7 @@ somebody is typing into would move the caret on every keystroke.
       16.12.2026): both say how this list is paged.
     {% endcomment %}
     <div class="registerfoot">
-      {% include "components/pagination.html" with page=page query_string=query_string %}
+      {% include "components/pagination.html" with page=page query_string=query_string nouns="teema,teemat" %}
       <p class="registerfoot__size">
         {% comment %}
           How many rows are on this page, and how many a reader may ask for
@@ -191,8 +191,7 @@ somebody is typing into would move the caret on every keystroke.
       the one `/otsing/` gives for the same refusal (E-07).
     {% endcomment %}
     <p class="empty">
-      Otsingusõna on liiga pikk või sisaldab märke, mida otsing ei kasuta.
-      Päringut ei tehtud. Proovi kuni {{ max_query_characters }} tähemärgiga otsingut.
+      Otsingutekst on liiga pikk.
       <a href="?{{ cleared_query }}">Tühjenda otsing ja filtrid</a>
     </p>
   {% elif query %}

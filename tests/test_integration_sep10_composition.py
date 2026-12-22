@@ -37,6 +37,7 @@ scope by hand.
 from __future__ import annotations
 
 import re
+from typing import Any
 
 import pytest
 from django.test import Client
@@ -50,6 +51,7 @@ from app.reporting.models import OperationalMatterSnapshot
 from app.reporting.selectors import snapshots as snapshot_selectors
 from app.workflow.enums import ActionKind, ActionStatus, DatePrecision, DateSemantics
 from tests import factories
+from tests.page_bytes import without_tokens
 
 pytestmark = pytest.mark.django_db
 
@@ -143,9 +145,9 @@ def test_the_refined_matter_page_is_the_one_under_test(composed):
     assert "curact" in page, "the rebuilt current-action zone is not what rendered"
 
 
-def _outsider_answer(url: str) -> tuple[int, str]:
-    response = _client_for(factories.AdministratorFactory()).get(url)
-    return response.status_code, response.content.decode()
+def _outsider_answer(url: str, outsider: Any = None) -> tuple[int, str]:
+    response = _client_for(outsider or factories.AdministratorFactory()).get(url)
+    return response.status_code, without_tokens(response)
 
 
 def test_a_restricted_step_changes_nothing_an_outsider_sees(composed):
@@ -160,9 +162,12 @@ def test_a_restricted_step_changes_nothing_an_outsider_sees(composed):
     """
     url = _detail_url(composed)
 
-    before = _outsider_answer(url)
+    # One outsider for both: the refusal stands in the application's own frame,
+    # which names whose account it is (owner, 22.12.2026).
+    outsider = factories.AdministratorFactory()
+    before = _outsider_answer(url, outsider)
     restricted_step(composed)
-    after = _outsider_answer(url)
+    after = _outsider_answer(url, outsider)
 
     assert after[0] == 404
     assert HIDDEN_TEXT not in after[1], "the restricted step's words reached the page"

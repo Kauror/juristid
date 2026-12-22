@@ -294,3 +294,8 @@ already an alert.
 Pinned in `e2e/test_refusal_focus_on_teema_forms.py`. After each refusal on
 `Lisa tagasiside`, `Muu` and `Kohtumine`, `document.activeElement` is the
 refused control, and its message is an alert.
+
+## Amendment, 2026-12-22
+
+**§2 `Uus teema` keeps what was typed through a reload** (owner's plan, run 3). The draft is the browser tab's own and is
+dropped once the Teema is made.

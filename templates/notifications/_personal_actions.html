@@ -1,0 +1,27 @@
+{% comment %}
+«Muuda» and «Kustuta» on the reader's own reminder (owner, 22.12.2026: every
+reminder can be edited and deleted), beside the other answers on its row.
+`reminder` is the `PersonalReminder`, `matter_title` its Teema. Plain POST
+forms; on Minu asjad also htmx posts that redraw the block in place.
+{% endcomment %}
+<details class="notifrow__more">
+  <summary class="notificon" title="Muuda" aria-label="Muuda meeldetuletust: {{ matter_title }}"><svg class="notificon__svg" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M4 20l1-4L16 5l3 3L8 19z"></path></svg></summary>
+  <form class="notifrow__panel" method="post" action="{% url 'notifications:personal_change' pk=reminder.pk %}"{% if tagasi == "minu_asjad" %} hx-post="{% url 'notifications:personal_change' pk=reminder.pk %}" hx-target="#notif-sidebar" hx-swap="innerHTML"{% endif %}>
+    {% csrf_token %}
+    <input type="hidden" name="tagasi" value="{{ tagasi }}">
+    <label class="field__label" for="meeldetuletus-{{ tagasi }}-{{ reminder.pk }}-paev">Kuupäev</label>
+    <input class="field__input dateinput" id="meeldetuletus-{{ tagasi }}-{{ reminder.pk }}-paev" type="text"
+           inputmode="numeric" autocomplete="off" placeholder="pp.kk.aaaa"
+           data-datepicker="true" name="remind_on" value="{{ reminder.remind_on|date:'j.n.Y' }}" required>
+    <label class="field__label" for="meeldetuletus-{{ tagasi }}-{{ reminder.pk }}-markus">Märkus</label>
+    <input class="field__input" id="meeldetuletus-{{ tagasi }}-{{ reminder.pk }}-markus" type="text"
+           name="note" maxlength="200" autocomplete="off" value="{{ reminder.note }}">
+    <button type="submit" class="button button--quiet button--tiny">Salvesta</button>
+  </form>
+</details>
+<form method="post" action="{% url 'notifications:personal_remove' pk=reminder.pk %}"{% if tagasi == "minu_asjad" %} hx-post="{% url 'notifications:personal_remove' pk=reminder.pk %}" hx-target="#notif-sidebar" hx-swap="innerHTML"{% endif %}>
+  {% csrf_token %}
+  <input type="hidden" name="tagasi" value="{{ tagasi }}">
+  <button type="submit" class="notificon" title="Kustuta"
+          aria-label="Kustuta meeldetuletus: {{ matter_title }}"><svg class="notificon__svg" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</form>

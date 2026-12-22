@@ -41,14 +41,17 @@ reloading the page; without scripting they are the same plain forms.
       <a class="notifrow__matter" href="{{ item.url }}">{{ item.title }}</a>
       {% if item.note %}<span class="notifrow__source">{{ item.note }}</span>{% endif %}
     </div>
-    {% if item.can_read %}
+    {% if item.can_read or item.own_reminder %}
       <div class="notifrow__actions">
+        {% if item.can_read %}
         <form method="post" action="{{ item.read_url }}"{% if tagasi == "minu_asjad" %} hx-post="{{ item.read_url }}" hx-target="#notif-sidebar" hx-swap="innerHTML"{% endif %}>
           {% csrf_token %}
           <input type="hidden" name="tagasi" value="{{ tagasi }}">
           <button type="submit" class="notificon" title="Märgi loetuks"
                   aria-label="Märgi loetuks: {{ item.title }}"><svg class="notificon__svg" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></button>
         </form>
+        {% endif %}
+        {% if item.own_reminder %}{% include "notifications/_personal_actions.html" with reminder=item.own_reminder matter_title=item.title %}{% endif %}
       </div>
     {% endif %}
   </li>

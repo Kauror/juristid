@@ -186,3 +186,11 @@ which the selector keeps off the desk while the Teema is closed. «Ava uuesti» 
 current owner's unread, not superseded notice on the Teema at the reopening — the same row, never a second
 one — so it reads as an arrival rather than surfacing with an old date. A reopened Teema with no such notice
 raises none; a read or superseded notice is left as it was.
+
+## Amendment 2026-12-22 — a hand-over from before the closure does not come back
+
+Owner, 22.12.2026 (UI test: reopening a Teema brought back an old «Uus asi» as unread). The r104 rule is for a hand-over
+made *while the Teema was closed*, which its recipient has never been shown. A notice from before the closure was on the
+desk until the Teema was closed, so «Ava uuesti» retires it (`superseded_at`) instead of dating it now. The same decision
+adds two notices of another kind, «Arvamus registreeritud» and «Teema suletud», for what a colleague does on the owner's
+Teema (`app/notifications/colleague_acts.py`).

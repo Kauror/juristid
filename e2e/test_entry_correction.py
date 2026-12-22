@@ -212,6 +212,6 @@ def test_a_reader_is_offered_no_correction(page, base_url):
     # closed row's toggle — and not in the markup either, open or closed.
     entry = history.locator("article.uxtl__item").filter(has_text="Avalik sissekanne").first
     open_kaik_row(entry)
-    expect(history.get_by_text("Avalik sissekanne")).to_be_visible()
+    expect(history.locator(".richtext").get_by_text("Avalik sissekanne")).to_be_visible()
     expect(history.locator(".uxtl__icon--edit")).to_have_count(0)
     expect(history.locator("button", has_text="Muuda")).to_have_count(0)

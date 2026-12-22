@@ -265,8 +265,8 @@ class ChangeEventType(models.TextChoices):
     # dismissal («Ei ole seotud») keeps its actor and time on its own row and
     # writes no event, because it is a preference about what to suggest rather
     # than a fact about the file (docs/adr/0062).
-    MATTER_RELATION_ADDED = "MATTER_RELATION_ADDED", "Teema seotud teise teemaga"
-    MATTER_RELATION_REMOVED = "MATTER_RELATION_REMOVED", "Teemade seos eemaldatud"
+    MATTER_RELATION_ADDED = "MATTER_RELATION_ADDED", "Seotud teema lisatud"
+    MATTER_RELATION_REMOVED = "MATTER_RELATION_REMOVED", "Seotud teema eemaldatud"
     BACKGROUND_MATERIAL_ADDED = "BACKGROUND_MATERIAL_ADDED", "Taustmaterjal lisatud"
     BACKGROUND_MATERIAL_REMOVED = "BACKGROUND_MATERIAL_REMOVED", "Taustmaterjal eemaldatud"
     # -- Ülevaade / uudis ---------------------------------------------------

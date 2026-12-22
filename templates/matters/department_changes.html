@@ -39,8 +39,6 @@ printed them (UX-004, 2026-11-26). Everything is computed by
       <section class="ovsection" aria-label="Periood">
         <div class="ovsection__head">
           <h2 class="ovsection__title">{% if page.unrecorded %}Muudatuste arv teadmata{% else %}{{ page.total|counted:"muudatus,muudatust" }}{% endif %}</h2>
-          {# L-238 (live user test 10.12): say what is counted, so a quiet year is not read as no work. #}
-          <span class="cardnote muted" data-changes-scope>Inimeste tehtud muudatused eelnõude töölaual{% if page.coverage.system_events %}; lisaks {{ page.coverage.system_events }} Lovable'i sünkroonimise või süsteemi muudatust, mida siin ei loeta{% endif %}.</span>
           <span class="ovsection__spacer"></span>
           <span class="uxperiods">
             {% for option in page.period_options %}
@@ -129,8 +127,6 @@ printed them (UX-004, 2026-11-26). Everything is computed by
                   </span>
                 {% endif %}
               {% endif %}
-              <span class="chkpi__def">{{ kpi.definition }}</span>
-              {% if kpi.note %}<span class="chkpi__note" data-kpi-note>{{ kpi.note }}</span>{% endif %}
             </li>
           {% endfor %}
         </ul>
@@ -170,7 +166,6 @@ printed them (UX-004, 2026-11-26). Everything is computed by
       <section class="ovsection" aria-label="Vastutajate kaupa" data-people>
         <div class="ovsection__head">
           <h2 class="ovsection__title">Vastutajate kaupa</h2>
-          <span class="ovsection__meta">teema praeguse vastutaja järgi, mitte tegija järgi</span>
         </div>
         {% if page.people %}
           <div class="tablewrap chtable">
@@ -218,8 +213,6 @@ printed them (UX-004, 2026-11-26). Everything is computed by
         <div class="ovsection__head">
           <h2 class="ovsection__title">Kõik muudatused</h2>
           <span class="ovsection__meta">{% if page.unrecorded %}—{% else %}{{ page.detail.count }}{% endif %}</span>
-          <span class="ovsection__spacer"></span>
-          <span class="ovsection__meta">«Enne» ja «Pärast» ainult salvestatud andmetest</span>
         </div>
         {% if page.detail.rows %}
           <div class="tablewrap chtable">
@@ -259,7 +252,7 @@ printed them (UX-004, 2026-11-26). Everything is computed by
               </tbody>
             </table>
           </div>
-          {% include "components/pagination.html" with page=page.detail.page query_string=page.detail.query_string %}
+          {% include "components/pagination.html" with page=page.detail.page query_string=page.detail.query_string nouns="muudatus,muudatust" %}
         {% else %}
           <p class="uxdl__empty" data-detail-empty>{% if page.unrecorded %}Ei ole teada.{% else %}Valitud perioodil ja filtritega ei ole.{% endif %}</p>
         {% endif %}
@@ -288,13 +281,7 @@ printed them (UX-004, 2026-11-26). Everything is computed by
           <h2 class="ovsection__title">Hetktõmmiste võrdlus</h2>
         </div>
         {% if page.snapshots.available %}
-          <p class="ovnote">
-            Seis {{ page.snapshots.start_date|date:"j.n.Y" }} ja {{ page.snapshots.end_date|date:"j.n.Y" }}
-            hommikuse hetktõmmise järgi — kahe seisu võrdlus, mitte muudatuste arv.
-          </p>
-          {% if page.snapshots.end_inside_window %}
-            <p class="ovnote" data-snapshot-end-inside>Lõpuseis on perioodi viimase päeva hommikust; selle päeva muudatused ei ole sees.</p>
-          {% endif %}
+          <p class="ovnote">{{ page.snapshots.start_date|date:"j.n.Y" }} → {{ page.snapshots.end_date|date:"j.n.Y" }}</p>
           <p class="uxdg__sum">
             {% for figure in page.snapshots.figures %}
               <span>{{ figure.label }}: <b>{{ figure.start }} → {{ figure.end }}</b></span>

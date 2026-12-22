@@ -16,7 +16,7 @@ it confirms the act came into force.
   <h1 class="visually-hidden">Minu jõustumised</h1>
 
   <p class="mydates__headline">
-    <a href="{{ page.next_30_url }}">Järgmise 30 päeva jooksul <b>{{ page.next_30_count }}</b> {{ page.next_30_label }}</a>
+    Järgmise 30 päeva jooksul <a href="{{ page.next_30_url }}"><b>{{ page.next_30_count }}</b> {{ page.next_30_label }}</a>
   </p>
 
   {% comment %}
@@ -52,7 +52,7 @@ it confirms the act came into force.
   <section class="mydates__tablesection" id="tabel" aria-labelledby="mydates-table">
     <div class="mydates__tablehead">
       <h2 class="mydates__tabletitle" id="mydates-table">Jõustumised</h2>
-      <span class="mydates__tablecount">{{ page.rows|length }} / {{ page.total }}</span>
+      <span class="mydates__tablecount">{{ page.rows|length }}</span>
     </div>
     <form class="mydates__filters" method="get" action="#tabel" role="search">
       {% if request.GET.kuu %}<input type="hidden" name="kuu" value="{{ request.GET.kuu }}">{% endif %}

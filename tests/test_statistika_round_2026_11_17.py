@@ -1,7 +1,7 @@
 """Owner's Statistika round, 2026-11-17.
 
-1. Ajalugu, Andmekvaliteet and Definitsioonid leave Statistika's tab strip and
-   are reached from Haldus → Rakendus, where they show only each other.
+1. Statistika has one menu: Ajalugu, Andmekvaliteet and Definitsioonid left it
+   for Haldus on this day and came back on 22.12.2026.
 2. The tab strip sits right under the heading on every Statistika page.
 3. The sent-opinions list sorts by any column.
 4. A late opinion is marked «!», with the delay in the tooltip.
@@ -40,39 +40,44 @@ def _tab_labels(body: str) -> list[str]:
 
 @pytest.mark.parametrize(
     "route",
-    ["reporting:dashboard", "reporting:overview", "reporting:matters", "reporting:activity"],
+    [
+        "reporting:dashboard",
+        "reporting:overview",
+        "reporting:matters",
+        "reporting:activity",
+        "reporting:historical",
+        "reporting:quality",
+        "reporting:definitions",
+    ],
 )
-def test_statistika_has_four_tabs_right_under_the_heading(client, specialist, route):
+def test_statistika_has_one_menu_right_under_the_heading(client, specialist, route):
     client.force_login(specialist)
 
-    body = client.get(reverse(route)).content.decode()
+    response = client.get(reverse(route))
+    body = response.content.decode()
 
-    assert _tab_labels(body) == ["Ülevaade", "Seis", "Teemad", "Tegevus"]
+    assert response.context["nav_active"] == "statistika"
+    assert _tab_labels(body) == [
+        "Ülevaade",
+        "Seis",
+        "Teemad",
+        "Tegevus",
+        "Ajalugu",
+        "Andmekvaliteet",
+        "Definitsioonid",
+    ]
     tabs = body.index('aria-label="Statistika vaated"')
     if 'class="filters"' in body:
         assert tabs < body.index('class="filters"')
 
 
-@pytest.mark.parametrize(
-    "route", ["reporting:historical", "reporting:quality", "reporting:definitions"]
-)
-def test_the_data_pages_show_only_each_other_and_belong_to_haldus(client, specialist, route):
-    client.force_login(specialist)
-
-    response = client.get(reverse(route))
-
-    assert response.status_code == 200
-    assert _tab_labels(response.content.decode()) == ["Ajalugu", "Andmekvaliteet", "Definitsioonid"]
-    assert response.context["nav_active"] == "haldus"
-
-
-def test_haldus_links_to_the_three_data_pages(client, specialist):
+def test_haldus_does_not_offer_statistikas_pages(client, specialist):
     client.force_login(specialist)
 
     body = client.get(reverse("haldus:index")).content.decode()
 
     for route in ("reporting:historical", "reporting:quality", "reporting:definitions"):
-        assert f'href="{reverse(route)}"' in body
+        assert f'href="{reverse(route)}"' not in body
 
 
 def _three(owner):

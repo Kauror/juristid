@@ -35,6 +35,7 @@ from django.db import models
 
 from app.core.models import BaseModel
 from app.notifications.enums import (
+    ColleagueAct,
     NotificationCategory,
     NotificationKind,
     NotificationPurpose,
@@ -478,6 +479,21 @@ class PersonalReminder(BaseModel):
         related_name="review_requests_sent",
         verbose_name="saatis",
     )
+    #: A colleague's act on the owner's Teema (`app.notifications.colleague_acts`,
+    #: owner 22.12.2026): what happened. Blank for a reminder and a «Vaata üle».
+    #: The default is in the database too, so the release before this one can
+    #: still add a reminder after a rollback.
+    event = models.CharField(
+        max_length=16,
+        blank=True,
+        default="",
+        db_default="",
+        choices=ColleagueAct.choices,
+        verbose_name="sündmus",
+    )
+    #: The opinion an «Arvamus registreeritud» is about, so deleting the opinion
+    #: takes its notice along.
+    source_id = models.UUIDField(null=True, blank=True, verbose_name="allikas")
 
     class Meta:
         verbose_name = "isiklik meeldetuletus"

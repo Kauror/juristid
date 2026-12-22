@@ -62,7 +62,11 @@ from app.ai_helpers.enums import Helper
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.audit.provenance import source_actor_label
-from app.audit.visibility import change_log_event_types, scope_change_events
+from app.audit.visibility import (
+    READER_LINE_EVENT_TYPES,
+    change_log_event_types,
+    scope_change_events,
+)
 from app.core.authorization import (
     distinct_if_fans_out,
     may_assign_work,
@@ -112,6 +116,7 @@ from app.matters import (
     duplicate_intake,
     intake_staging,
     legal_process,
+    presence,
     rail_events,
     register_columns,
     register_filters,
@@ -124,6 +129,7 @@ from app.matters import (
     workspace,
 )
 from app.matters import person_work as person_workspace
+from app.matters.change_lines import word_for_reader
 from app.matters.current_work import chronological_rows
 from app.matters.deletion import (
     DELETION_CONFIRMATION_STALE,
@@ -334,7 +340,7 @@ from app.matters.timeline import (
     development_milestone,
     engagement_milestone,
     entry_completes_a_step,
-    entry_gist,
+    entry_opening,
     entry_plain_text,
     external_position_milestone,
     matter_timeline,
@@ -7940,6 +7946,24 @@ def closure_reason_change_line(event: ChangeEvent, user: Any) -> str:
     return f"{side(before)} → {side(after)}"
 
 
+@require_http_methods(["POST"])
+@login_required
+def also_open(request: HttpRequest, pk: Any) -> HttpResponse:
+    """«Praegu avatud ka: Marko»: this page is open, and who else's is (ADR 0266).
+
+    One short sentence, or an empty one. `lahkun` is the page being left. A
+    Teema this person may not open answers 404 like every other route, so an
+    entry is only ever written for, and a name only ever read by, somebody who
+    may see it. Nothing is recorded in the change log.
+    """
+    matter = get_visible_matter(request, pk)
+    if request.POST.get("lahkun"):
+        presence.note_left(matter.pk, request.user)
+        return HttpResponse(status=204)
+    presence.note_open(matter.pk, request.user)
+    return JsonResponse({"line": presence.also_open_line(matter.pk, request.user)})
+
+
 @require_safe
 @login_required
 def matter_changes(request: HttpRequest, pk: Any) -> HttpResponse:
@@ -7965,7 +7989,8 @@ def matter_changes(request: HttpRequest, pk: Any) -> HttpResponse:
     «everything», and `scope_change_events` passes an *unclassified* family
     through as Matter-level — which is right for `MATTER_CREATED` and wrong for
     `MATTER_RELATION_ADDED`, whose summary names another Matter this reader may
-    be refused with a 404. Unknown therefore means absent here, not allowed, and
+    be refused with a 404 (its line is built for the reader instead,
+    `change_lines.word_for_reader`). Unknown therefore means absent here, not allowed, and
     a family arrives on this page when somebody classifies it rather than when
     somebody adds it (docs/adr/0092 §11).
 
@@ -7991,7 +8016,10 @@ def matter_changes(request: HttpRequest, pk: Any) -> HttpResponse:
     # this page does not need (`timeline_page` pages the chronology the same way).
     page = list(
         scope_change_events(
-            ChangeEvent.objects.filter(matter=matter, event_type__in=change_log_event_types()),
+            ChangeEvent.objects.filter(
+                matter=matter,
+                event_type__in=change_log_event_types() | READER_LINE_EVENT_TYPES,
+            ),
             request.user,
         )
         .select_related("actor")
@@ -8009,6 +8037,7 @@ def matter_changes(request: HttpRequest, pk: Any) -> HttpResponse:
         if row.event_type == ChangeEventType.MATTER_CLOSURE_REASON_CHANGED:
             # In memory only, never saved: the line this reader may be shown.
             row.summary = closure_reason_change_line(row, request.user)
+    word_for_reader(page, request.user)
     return render(
         request,
         "matters/matter_changes.html",
@@ -8123,10 +8152,10 @@ def _entry_row(
             # one that meant to clear it.
             "entry_edit_swap_marker": True,
             "entry_read_query": ENTRY_READ_QUERY,
-            # A `Muu` row's closed line carries its first words
+            # An authored row's closed line carries its first words
             # (timeline_items.html), so a correction renews them too.
             "entry_gist": (
-                entry_gist(entry) if form is None and entry.kind == EntryKind.OTHER else None
+                entry_opening(entry) if form is None and not entry_completes_a_step(entry) else None
             ),
             # A completion row's headline is this note (timeline_items.html).
             "entry_done_text": (
@@ -11344,9 +11373,36 @@ def update_sent_opinion_view(request: HttpRequest, pk: Any, submission_id: Any) 
         if _check_inputs_of(submission) != check_inputs_before
         else []
     )
-    return _with_current_work_rows(
+    response = _with_current_work_rows(
         request, matter, _sent_opinion_row(request, matter, submission), redraw=redraw
     )
+    return _with_opinion_facts(request, matter, response)
+
+
+def _with_opinion_facts(
+    request: HttpRequest, matter: Matter, response: HttpResponse
+) -> HttpResponse:
+    """`response` with everything beside the row that states the same opinion.
+
+    `KOJA ARVAMUS` and `ARVAMUSE TÄHTAJAD` in the rail and the header's «N p
+    hiljem» are read from the opinion's day and addressees; they kept the old
+    ones until the page was reloaded (UI test 22.12.2026, P3-017).
+    """
+    if not request.headers.get("HX-Request"):
+        return response
+    matter.refresh_from_db()
+    context = {
+        **_header_context(request, matter),
+        "matter": matter,
+        "tab": "teema",
+        "header_out_of_band": True,
+        "rail_out_of_band": True,
+    }
+    for template in ("opinion_rail", "response_deadline_rail", "header"):
+        response.content += render_to_string(
+            f"matters/partials/{template}.html", context, request=request
+        ).encode(response.charset or "utf-8")
+    return response
 
 
 def _check_inputs_of(submission: Any) -> tuple[Any, ...]:

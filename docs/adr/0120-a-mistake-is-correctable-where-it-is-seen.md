@@ -465,3 +465,9 @@ those files only. Opinions deleted before this keep their files.
 **`Menetluse link` on `Muuda teemat`.** The page offers the oldest link still on
 the file, never a removed one, and emptying the box removes the link as the
 rail's × does. This replaces the refusal in docs/adr/0097 §5.
+
+## Amendment, 2026-12-22
+
+**A document a colleague removed meanwhile says so** (owner's plan, run 3): a correction of it answers «See dokument on
+vahepeal eemaldatud.» instead of the page-not-found page. Correcting the next step's words or day no longer adds an
+«Asendatud» row to Tegevused; the change log keeps each change.

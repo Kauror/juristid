@@ -56,10 +56,17 @@ def test_statistika_is_a_destination_of_its_own(page, base_url, screenshots):
     # unscoped lookup matches both — which is Playwright telling us the two
     # surfaces really are distinct, exactly as intended.
     tabs = page.get_by_label("Statistika vaated")
-    for tab in ("Ülevaade", "Seis", "Teemad", "Tegevus"):
+    # One menu for every tab, the data pages too (owner, 2026-12-22).
+    for tab in (
+        "Ülevaade",
+        "Seis",
+        "Teemad",
+        "Tegevus",
+        "Ajalugu",
+        "Andmekvaliteet",
+        "Definitsioonid",
+    ):
         expect(tabs.get_by_role("link", name=tab, exact=True)).to_be_visible()
-    # The data pages live under Haldus (owner, 2026-11-17).
-    expect(tabs.get_by_role("link", name="Andmekvaliteet", exact=True)).to_have_count(0)
 
     screenshots(page, "statistika-ulevaade")
 
@@ -537,8 +544,7 @@ def test_the_archive_block_is_kept_apart_from_the_canonical_one(page, base_url, 
     assert "saadetud arvamused" in rendered
     assert "arvamuste arhiiv ajas" in rendered
 
-    archive_section = page.locator("section").filter(has=page.locator("h2#tegevus-arhiiv-heading"))
-    assert "failinimest" in archive_section.first.inner_text()
+    # Its own headings say «arhiiv»; the paragraph beside them went (owner, 22.12.2026).
     screenshots(page, "statistika-arhiiv-ajas")
 
 

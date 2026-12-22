@@ -744,3 +744,9 @@ High. Every change is a projection or a template: restoring `SUBMISSION_SENT` to
 effect folding, removing `legal_process.py` and deleting one URL each undo
 independently, and none of them leaves data behind. The two payload keys are
 additive and ignored by every reader that does not want them.
+
+## Amendment, 2026-12-22
+
+**§11 `Kõik muudatused` names more of what happened** (owner's plan, run 3): «Menetluse kulgu muudetud», «Seotud teema
+lisatud», «Seotud teema eemaldatud», «Arvamuse tähtaeg muudetud», and which entry a removal took away
+(`app/matters/change_lines.py`, migration `audit.0047`). A related Teema the reader may not open is not named.

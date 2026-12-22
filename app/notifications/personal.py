@@ -14,7 +14,8 @@ from the session. No business service is called and no `ChangeEvent` written.
 
 A colleague's «Vaata üle» is a row of the same kind, set for the owner with
 ``requested_by`` (`app.notifications.review_requests`, owner 17.12.2026); from
-then on it is the owner's, read and removed like their own.
+then on it is the owner's, read and removed like their own. So is what a
+colleague did on the owner's Teema (``event``, `app.notifications.colleague_acts`).
 
 Every list starts from the person's own rows on Teemad they may still see, so
 a Teema deleted or otherwise gone from view takes its reminders out of every list.
@@ -25,7 +26,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any
 
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from django.utils import timezone
 
 from app.core.authorization import may_read_business_content
@@ -63,9 +64,12 @@ def due_unread(user: Any, today: date) -> QuerySet[PersonalReminder]:
     """Awaiting the person now: the day has come and they have not read it.
 
     Only on a Teema still open: closing it ended the work the reminder was
-    about (live user test L-276). The row stays, in the history once read.
+    about (live user test L-276). The row stays, in the history once read. What a
+    colleague did is news on a closed Teema too: closing it is one of the acts.
     """
-    return own(user).filter(remind_on__lte=today, read_at__isnull=True, matter__is_open=True)
+    return own(user).filter(
+        Q(matter__is_open=True) | ~Q(event=""), remind_on__lte=today, read_at__isnull=True
+    )
 
 
 def upcoming(user: Any, today: date) -> QuerySet[PersonalReminder]:
@@ -103,6 +107,28 @@ def create(*, user: Any, matter: Any, remind_on: date, note: str, today: date) -
     )
 
 
+def is_own(row: PersonalReminder) -> bool:
+    """The person's own «Lisa meeldetuletus»: theirs to change, not a colleague's news."""
+    return row.requested_by_id is None and not row.event
+
+
+def change(row: PersonalReminder, *, remind_on: date, note: str, today: date) -> None:
+    """«Muuda» on the person's own reminder: another day, another note.
+
+    A new day is a new occasion, so a read one is awaiting them again from it;
+    a corrected note alone leaves the read state. A past day is refused unless
+    it is the day the reminder already had.
+    """
+    if not is_own(row):
+        raise DomainError("Seda teavitust ei saa muuta.")
+    if remind_on < today and remind_on != row.remind_on:
+        raise DomainError("Meeldetuletuse kuupäev ei saa olla minevikus.")
+    values: dict[str, Any] = {"note": note.strip()[:NOTE_MAX], "updated_at": timezone.now()}
+    if remind_on != row.remind_on:
+        values |= {"remind_on": remind_on, "read_at": None}
+    PersonalReminder.objects.filter(pk=row.pk).update(**values)
+
+
 def mark_read(row: PersonalReminder) -> bool:
     """«Märgi loetuks». A repeat is a no-op."""
     if row.read_at is not None:
@@ -128,5 +154,5 @@ def mark_unread(row: PersonalReminder) -> bool:
 
 
 def remove(row: PersonalReminder) -> None:
-    """«Eemalda» an upcoming or read reminder: the person's own row, gone."""
+    """«Kustuta» on a reminder, whatever its day or state: the person's own row, gone."""
     PersonalReminder.objects.filter(pk=row.pk).delete()

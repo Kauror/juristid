@@ -19,7 +19,11 @@ from app.core.dates import format_estonian_date
 from app.matters.activity import annotate_last_activity
 from app.matters.enums import REGISTER_YEAR_ORIGINS, MatterDataClass
 from app.matters.models import Matter
-from app.matters.next_step import upcoming_milestone_prefetch, without_next_step
+from app.matters.next_step import (
+    planned_step_prefetch,
+    upcoming_milestone_prefetch,
+    without_next_step,
+)
 from app.workflow.enums import (
     ActionStatus,
 )
@@ -292,6 +296,7 @@ def matter_list_queryset(user: Any) -> QuerySet[Matter]:
             .select_related("owner", "stage", "addressee_organisation")
             .prefetch_related(
                 open_action_prefetch(user),
+                planned_step_prefetch(user),
                 upcoming_milestone_prefetch(user),
                 "source_organisations",
                 "policy_areas",

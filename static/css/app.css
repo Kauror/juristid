@@ -428,7 +428,7 @@ textarea::placeholder {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: var(--typography-weight-bold);
   color: var(--text-secondary);
   text-transform: uppercase;
@@ -1230,10 +1230,10 @@ p.formnote {
 }
 
 .table--register .table__date {
-  width: 190px;
+  width: 206px;
 }
 
-/* 132px, not 110. «VIIMANE TEGEVUS» is 93px of uppercase at this size and the
+/* As wide as its heading. «VIIMANE TEGEVUS» was 93px of uppercase at 11px and the
    cell's content box was 82px, so the heading has been overflowing its own
    column on every surface that renders this table — invisibly, because a `<th>`
    does not clip and the text simply ran to the table's edge.
@@ -1244,11 +1244,11 @@ p.formnote {
  * column is as wide as its own heading.
  *
  * Taken from the title column, which absorbs the remainder in a fixed layout,
- * and given rather than borrowed from Kuupäev: that one is at 158px of 162px on
- * real rows («ARVAMUSE TÄHTAEG 15.9.2026»), so narrowing it would clip dates.
+ * and given rather than borrowed from Kuupäev: that one is as wide as its widest
+ * real row («ARVAMUSE TÄHTAEG 15.12.2026»), so narrowing it would clip dates.
  * Nothing below 1200px is affected — this column is not rendered there. */
 .table--register .table__lastactivity {
-  width: 132px;
+  width: 150px;
 }
 
 /* The two date columns hold their widest real content at Tavaline (above); at
@@ -1256,11 +1256,11 @@ p.formnote {
    type instead of running into the next one (docs/adr/0221, text size).
    Tavaline and Väike keep the widths above. */
 :root[data-text-size="suur"] .table--register .table__date {
-  width: 220px;
+  width: 226px;
 }
 
 :root[data-text-size="suur"] .table--register .table__lastactivity {
-  width: 152px;
+  width: 158px;
 }
 
 :root[data-text-size="vaga-suur"] .table--register .table__date {
@@ -2629,7 +2629,7 @@ fieldset.field > legend {
 .req-mark {
   margin-left: 2px;
   color: var(--status-danger);
-  font-size: 0.9em;
+  font-size: 1em;
   font-weight: var(--typography-weight-regular);
   letter-spacing: normal;
   text-transform: none;
@@ -2940,7 +2940,7 @@ fieldset.field > legend {
   }
 }
 
-@media (max-width: 1160px) {
+@media (min-width: 861px) and (max-width: 930px) {
   .topbar__ctatext {
     position: absolute;
     width: 1px;
@@ -4300,7 +4300,7 @@ a.barchart__row:hover {
 
 .trend__tick {
   fill: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .trend__hit {
@@ -7653,7 +7653,7 @@ button.accordion__action:focus-visible {
   font-weight: 600;
   color: var(--text-muted);
   text-transform: uppercase;
-  font-size: calc(var(--typography-size-label) - 0.5px);
+  font-size: var(--typography-size-label);
   letter-spacing: 0.04em;
 }
 
@@ -8668,6 +8668,11 @@ button.opinionmenu__item {
   padding-bottom: 1px;
 }
 
+/* The trigger around it draws the line already; two dashed lines read as a fault. */
+.inlineedit__trigger .metaline__add {
+  border-bottom: 0;
+}
+
 .metaline .inlineedit__trigger:hover .metaline__add {
   color: var(--accent-link);
   border-bottom-color: var(--accent-link);
@@ -9347,7 +9352,7 @@ button.opinionmenu__item {
 
 .workrow2__meaning,
 .interrow__meaning {
-  font-size: calc(var(--typography-size-label) - 0.5px);
+  font-size: var(--typography-size-label);
   font-weight: var(--typography-weight-semibold);
   letter-spacing: 0.03em;
   line-height: 1.25;
@@ -9437,7 +9442,7 @@ button.opinionmenu__item {
   background: none;
   color: var(--status-warning);
   font-family: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: var(--typography-weight-bold);
   line-height: 1;
   cursor: default;
@@ -12887,7 +12892,7 @@ section:has(.pw-more[open]) tbody.uxextra {
 }
 
 #teema-vaade-wrap .tl-step__type {
-  font-size: calc(var(--typography-size-label) - 0.5px);
+  font-size: var(--typography-size-label);
   font-weight: var(--typography-weight-semibold);
   line-height: 1.2;
   letter-spacing: 0.04em;
@@ -13765,7 +13770,15 @@ section:has(.pw-more[open]) tbody.uxextra {
 }
 
 
+/* On paper, and with scripts off, every row reads open: its words once. */
+@media print, (scripting: none) {
+  #teema-vaade-wrap .uxtl__gist--closed {
+    display: none;
+  }
+}
+
 @media screen and (scripting: enabled) {
+  #teema-vaade-wrap .uxtl__item--open .uxtl__gist--closed,
   #teema-vaade-wrap .uxtl__item--open .uxtl__filegist {
     display: none;
   }
@@ -18619,7 +18632,7 @@ a.statcol:hover .statcol__value {
 
   .mystats__cols .statcol__value,
   .mystats__colsub {
-    font-size: 9px;
+    font-size: 12px;
   }
 }
 
@@ -18648,7 +18661,7 @@ a.statcol:hover .statcol__value {
   border: 1.5px solid currentColor;
   border-radius: 50%;
   color: var(--status-warning);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: var(--typography-weight-semibold);
   cursor: help;
 }
@@ -18669,7 +18682,7 @@ a.statcol:hover .statcol__value {
   }
 
   .statcol__label {
-    font-size: 9px;
+    font-size: 12px;
   }
 }
 
@@ -19925,7 +19938,7 @@ a.statpanel__note {
   padding: 0 0.4em;
   border: 1px solid var(--border-default);
   border-radius: 0.6em;
-  font-size: 0.8em;
+  font-size: 12px;
   opacity: 0.85;
   white-space: nowrap;
 }
@@ -20985,7 +20998,7 @@ svg[data-stretch] {
 
 .statview__value {
   fill: var(--text-secondary);
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -21131,7 +21144,7 @@ svg[data-stretch] {
 
 .statchip__caret {
   margin-left: var(--spacing-1);
-  font-size: 0.75em;
+  font-size: 12px;
 }
 
 .statchip:focus-visible {

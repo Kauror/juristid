@@ -205,11 +205,6 @@ def may_open_history_review(request: HttpRequest) -> bool:
     )
 
 
-def may_open_reporting_admin(request: HttpRequest) -> bool:
-    """Andmekvaliteet, Ajaloolised materjalid, Statistika definitsioonid: `login_required`."""
-    return _signed_in(request)
-
-
 # -- Integratsioonid -------------------------------------------------------------------
 
 
@@ -418,20 +413,6 @@ GROUPS: tuple[Group, ...] = (
                 "OneNote'i ajaloo sidumine teemadega, mida automaatika ei otsustanud.",
                 also=("legacy_import:review_decide",),
             ),
-            Item(
-                "andmekvaliteet",
-                "Andmekvaliteet",
-                "reporting:quality",
-                may_open_reporting_admin,
-                "Andmekvaliteedi järjekorrad: puudused ja vastuolud, mida parandada.",
-            ),
-            Item(
-                "ajaloolised_materjalid",
-                "Ajaloolised materjalid",
-                "reporting:historical",
-                may_open_reporting_admin,
-                "OneNote'i ajaloolise materjali maht ja ülesehitus.",
-            ),
         ),
     ),
     Group(
@@ -630,13 +611,6 @@ GROUPS: tuple[Group, ...] = (
                 "core:keyboard_shortcuts",
                 everybody,
                 "Saadaolevad kiirklahvid ja nende kasutamine.",
-            ),
-            Item(
-                "definitsioonid",
-                "Statistika definitsioonid",
-                "reporting:definitions",
-                may_open_reporting_admin,
-                "Kuidas iga statistika näitaja arvutatakse.",
             ),
         ),
     ),

@@ -99,7 +99,7 @@
             still checks: this is a keyboard, not a boundary.
           {% endcomment %}
           <input class="field__input" type="search" name="q" id="archive-search"
-                 value="{{ filters.query }}" maxlength="500"
+                 value="{{ filters.query }}" maxlength="501"
                  placeholder="{% if body_search_available %}Pealkiri, saaja, viide, SHA-256 või sisu{% else %}Pealkiri, saaja, viide või SHA-256{% endif %}">
           {% if not body_search_available %}
             <span class="field__help">

@@ -177,7 +177,7 @@ def test_each_explanation_names_what_it_counts(help_text, unit) -> None:
 
 
 def test_the_week_texts_name_the_week() -> None:
-    assert "tänasest kuni pühapäevani" in seis_help.DEPT_WEEK_HELP.paragraphs[0]
+    assert "esmaspäevast pühapäevani" in seis_help.DEPT_WEEK_HELP.paragraphs[0]
     assert "käesoleval nädalal" in seis_help.MY_OPINIONS_DUE_HELP.paragraphs[0]
 
 
@@ -239,7 +239,7 @@ def test_osakond_zero_reads_in_the_partitive(department_head) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_osakond_week_counts_matters_from_today_and_minu_asjad_counts_rows(
+def test_osakond_week_counts_matters_and_minu_asjad_counts_rows(
     department_head, specialist
 ) -> None:
     """One desk, read by both strips.
@@ -247,7 +247,7 @@ def test_osakond_week_counts_matters_from_today_and_minu_asjad_counts_rows(
     * a DO due Thursday — a deadline this week on both;
     * a WAIT expected Friday — a row of Minu asjad's *Sel nädalal*, never an
       Osakond deadline (`real_deadlines`);
-    * a DO due Monday, missed — overdue on both, in neither week figure;
+    * a DO due Monday, missed — overdue and this week on Osakond;
     * a DO due next Monday — in neither.
     """
     thursday = stepped(specialist, "Neljapäevane tähtaeg", THURSDAY)
@@ -258,13 +258,13 @@ def test_osakond_week_counts_matters_from_today_and_minu_asjad_counts_rows(
         kind=ActionKind.WAIT,
         semantics=DateSemantics.EXPECTED_AROUND,
     )
-    stepped(specialist, "Esmaspäevane tähtaeg", MONDAY)
+    monday = stepped(specialist, "Esmaspäevane tähtaeg", MONDAY)
     stepped(specialist, "Järgmise nädala tähtaeg", NEXT_MONDAY)
 
     department = by_key(dd.seis_figures(department_head, WEDNESDAY))
     ids = wi.work_population_ids(department_head, wi.WORK_DEADLINE_THIS_WEEK, today=WEDNESDAY)
-    assert ids == {thursday.pk}
-    assert department["week"].value == 1
+    assert ids == {monday.pk, thursday.pk}
+    assert department["week"].value == 2
     assert department["overdue"].value == 1
 
     mine = by_key(build_my_work(specialist, today=WEDNESDAY).seis)

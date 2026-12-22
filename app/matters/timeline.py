@@ -697,6 +697,11 @@ class TimelineItem:
         return entry_gist(self.entry)
 
     @property
+    def entry_opening(self) -> str:
+        """What any authored row's closed line says it is about (`entry_opening`)."""
+        return entry_opening(self.entry)
+
+    @property
     def external_position(self) -> Any:
         """The `Väline seisukoht` this row stands for, when it stands for one.
 
@@ -1078,6 +1083,17 @@ def entry_gist(entry: Any) -> str:
     autoescaped where it is printed; empty for every other kind.
     """
     if entry is None or entry.kind != EntryKind.OTHER.value:
+        return ""
+    return entry_opening(entry)
+
+
+def entry_opening(entry: Any) -> str:
+    """The first words of any entry, for its closed line (P7-018, 22.12.2026).
+
+    A note's closed line used to be its author and day alone, so a Teema with
+    one note read «Marko · 22.12.2026» and nothing else.
+    """
+    if entry is None:
         return ""
     text = entry_plain_text(entry)
     if len(text) <= ENTRY_GIST_LENGTH:
@@ -1804,7 +1820,8 @@ def _survey_line(engagement: MatterEngagement) -> str:
     stat = EngagementSurveyStat.objects.filter(engagement=engagement).first()
     if stat is None or stat.completed is None or stat.read_at is None:
         return ""
-    read = timezone.localtime(stat.read_at).strftime("%d.%m.%Y %H:%M")
+    moment = timezone.localtime(stat.read_at)
+    read = f"{format_estonian_date(moment.date())} {moment:%H:%M}"
     return f"Küsimustikus {stat.completed} vastust, seisuga {read}"
 
 
@@ -2848,6 +2865,10 @@ def matter_timeline(
             follow_up__submission__status=SubmissionStatus.REGISTERED_IN_ERROR,
         ).values("pk"),
     )
+    scoped_events = scoped_events.exclude(
+        event_type=ChangeEventType.NEXT_ACTION_SET,
+        object_id__in=_corrected_steps(matter),
+    )
     # **Read once, then named by id, for a reader the rule narrows** (QRY-04).
     # The scope is one correlated `EXISTS` per child family, and `bound`, `load`
     # and every doubling round inlined it three or four times per statement —
@@ -3882,6 +3903,36 @@ def _with_answered_deadlines(page: list[TimelineItem]) -> list[TimelineItem]:
         else item
         for item in page
     ]
+
+
+def _corrected_steps(matter: Any) -> Any:
+    """The step rows a later `Muuda` corrected: the same work, drawn once.
+
+    A correction writes a new `NextAction` and supersedes the old one, so every
+    moved day left an «Asendatud» row (owner, 22.12.2026). Two marks say it was
+    a correction: the save's own (`EDIT_OF_THE_SAME_STEP`), and, for saves from
+    before the mark, a replacement in the same words. Different work written
+    over a step still reads «Asendatud», and `Kõik muudatused` keeps every save.
+
+    A subquery, never a list: the page's query count stays what it was.
+    """
+    from app.workflow.enums import ActionStatus
+    from app.workflow.models import NextAction
+    from app.workflow.services import EDIT_OF_THE_SAME_STEP
+
+    corrected = ChangeEvent.objects.filter(
+        matter=matter,
+        event_type=ChangeEventType.NEXT_ACTION_SET,
+        object_id=models.OuterRef("replaced_by_id"),
+        payload__contains={EDIT_OF_THE_SAME_STEP: True},
+    )
+    return (
+        NextAction.objects.filter(
+            matter=matter, status=ActionStatus.SUPERSEDED, replaced_by__isnull=False
+        )
+        .filter(models.Q(text=models.F("replaced_by__text")) | models.Exists(corrected))
+        .values("pk")
+    )
 
 
 def _with_next_steps(page: list[TimelineItem], user: Any) -> list[TimelineItem]:

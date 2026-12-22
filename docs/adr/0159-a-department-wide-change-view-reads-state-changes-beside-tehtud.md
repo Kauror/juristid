@@ -365,3 +365,8 @@ model.
 ## Reversibility
 
 Total: a read-only module, one parser key and tests. Nothing stored changes.
+
+## Amendment, 2026-12-22
+
+**The explanatory lines are gone** (owner, choice 5): the scope line, each tile's definition and the snapshot paragraph. What
+each figure counts is in this decision record and unchanged.

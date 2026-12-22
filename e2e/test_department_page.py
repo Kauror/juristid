@@ -563,19 +563,15 @@ def test_the_departed_colleague_is_not_offered_as_somebody_to_choose(page, base_
     assert FORMER_NAME not in page.content()
 
 
-def test_nine_columns_scroll_inside_their_block_rather_than_moving_the_page(page, base_url):
-    """The one horizontal scroll in the application, and it is deliberate.
-
-    A manager on a laptop must be able to read the last column, and the page
-    itself must never move sideways to let them (design handoff, Osakond §2).
+def test_nine_columns_never_move_the_page(page, base_url):
+    """A manager must be able to read the last column, and the page itself must
+    never move sideways to let them (design handoff, Osakond §2). At 720 and
+    under a person's figures stand under the name instead of in nine columns
+    that were cut after the second (owner, 22.12.2026).
     """
     sign_in(page, base_url, HEAD)
 
-    # 1024 is where the nine columns still fit: the block is the width of the
-    # main column and the grid's minimum is 220 + 8 x 72 + gaps. What this test
-    # is about is what happens when they do *not* fit, so it is measured at 720
-    # as well — where the block must scroll and the page must not.
-    for width in (1024, 720):
+    for width in (1024, 760, 720):
         page.set_viewport_size({"width": width, "height": 900})
         open_work(page, base_url)
         assert not page.evaluate(
@@ -584,8 +580,8 @@ def test_nine_columns_scroll_inside_their_block_rather_than_moving_the_page(page
 
     assert page.evaluate(
         "() => { const t = document.querySelector('.uxstat');"
-        " return t.scrollWidth > t.clientWidth; }"
-    ), "at 720px the team table must be the thing that scrolls"
+        " return t.scrollWidth <= t.clientWidth + 1; }"
+    ), "at 720px every figure must be inside the block, with nothing to scroll to"
 
 
 # =========================================================================

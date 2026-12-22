@@ -104,6 +104,42 @@ from app.workflow.services import NEXT_STEP_NEEDS_SENTENCE
 from app.workflow.stage_flow import TERMINAL_STAGE_KEYS
 
 
+class _WholeTextField(forms.CharField):
+    """A bounded text whose box never cuts what is pasted into it.
+
+    Django writes ``max_length`` into the box as ``maxlength``, and a browser
+    then drops the rest without a word: a pasted 5,000-character title was saved
+    as its first 1,000 (UI test 22.12.2026, P6-016, P6-024). The bound stays;
+    going over it is refused in words, with the text still in the box.
+    """
+
+    def widget_attrs(self, widget: forms.Widget) -> dict[str, Any]:
+        attrs: dict[str, Any] = super().widget_attrs(widget)
+        attrs.pop("maxlength", None)
+        return attrs
+
+
+class MatterTitleField(_WholeTextField):
+    def __init__(self, **kwargs: Any) -> None:
+        super().__init__(
+            max_length=1000,
+            error_messages={
+                "required": "Kirjuta pealkiri.",
+                "max_length": "Pealkiri võib olla kuni 1000 tähemärki.",
+            },
+            **kwargs,
+        )
+
+
+class StepTextField(_WholeTextField):
+    def __init__(self, **kwargs: Any) -> None:
+        super().__init__(
+            max_length=2000,
+            error_messages={"max_length": "Tegevuse tekst võib olla kuni 2000 tähemärki."},
+            **kwargs,
+        )
+
+
 class UserChoiceField(forms.ModelChoiceField):
     """Show what a colleague is called, not "Name (upn@example)".
 
@@ -1470,9 +1506,8 @@ class MatterCreateForm(
     value (Uus teema redesign §2, §3).
     """
 
-    title = forms.CharField(
+    title = MatterTitleField(
         label="Pealkiri",
-        max_length=1000,
         widget=forms.TextInput(
             attrs={
                 "class": "field__input field__input--prominent",
@@ -2097,9 +2132,8 @@ class MatterEditForm(
     #: only what its person changed (`app.matters.edit_merge`, owner 22.12.2026).
     base = forms.CharField(required=False, widget=forms.HiddenInput())
 
-    title = forms.CharField(
+    title = MatterTitleField(
         label="Pealkiri",
-        max_length=1000,
         widget=forms.TextInput(attrs={"class": "field__input field__input--prominent"}),
     )
     #: «Tuntud ka kui» — the Teema's popular names, one per line. Only here,
@@ -2792,10 +2826,9 @@ class NextActionForm(forms.Form):
     #: field by field is how "See lahter on nõutav." ends up under a control
     #: nobody touched.
     text = marks_required(
-        forms.CharField(
+        StepTextField(
             label="Järgmiseks",
             required=False,
-            max_length=2000,
             widget=forms.TextInput(
                 attrs={
                     "class": "field__input uxcomp__next",
@@ -4153,9 +4186,8 @@ class IncomingIntakeForm(OrganisationPickerChoicesMixin, forms.Form):
     (docs/design-v2-compatibility.md, DS-15).
     """
 
-    title = forms.CharField(
+    title = MatterTitleField(
         label="Pealkiri",
-        max_length=1000,
         required=False,
         widget=forms.TextInput(
             attrs={
@@ -4413,10 +4445,9 @@ class CompleteCurrentActionForm(forms.Form):
     #: same save. Optional: left empty, no step is opened. **No plan step is
     #: offered or chosen here** — the `Tööplaan` is guidance, and the person
     #: writes the next action directly (docs/adr/0140 §2).
-    next_text = forms.CharField(
+    next_text = StepTextField(
         label="Järgmine tegevus",
         required=False,
-        max_length=2000,
         widget=forms.TextInput(
             attrs={
                 "class": "field__input",
@@ -4492,10 +4523,9 @@ class StartPlanStepForm(forms.Form):
 
     use_required_attribute = False
 
-    text = forms.CharField(
+    text = StepTextField(
         label="Mida on vaja teha?",
         required=False,
-        max_length=2000,
         widget=forms.TextInput(attrs={"class": "field__input"}),
     )
     target_date = EstonianDateField(label="Millal?", required=False, widget=DATE_WIDGET)
@@ -4517,10 +4547,9 @@ class PlannedActionForm(forms.Form):
     use_required_attribute = False
 
     text = marks_required(
-        forms.CharField(
+        StepTextField(
             label="Mida on vaja teha?",
             required=False,
-            max_length=2000,
             widget=forms.TextInput(attrs={"class": "field__input"}),
         )
     )

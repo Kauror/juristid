@@ -462,3 +462,89 @@ def test_a_reminder_on_a_closed_teema_leaves_the_waiting_lists(specialist, today
 
     assert not personal.due_unread(specialist, today).exists()
     assert not personal.upcoming(specialist, today).exists()
+
+
+# ---------------------------------------------------------------------------
+# «Muuda» and «Kustuta» on every reminder (owner, 22.12.2026)
+# ---------------------------------------------------------------------------
+
+
+def test_every_reminder_offers_change_and_delete(client, specialist, today):
+    matter = factories.MatterFactory(owner=specialist)
+    due = _reminder(specialist, matter, today, note="Helista")
+    read = _reminder(specialist, matter, today)
+    personal.mark_read(read)
+    ahead = _reminder(specialist, matter, today + timedelta(days=3))
+    client.force_login(specialist)
+
+    page = client.get(reverse("notifications:list")).content.decode()
+    panel = client.get(reverse("notifications:panel")).content.decode()
+
+    for row in (due, read, ahead):
+        assert _url("personal_change", row) in page and _url("personal_remove", row) in page
+    for row in (due, read):
+        assert _url("personal_change", row) in panel and _url("personal_remove", row) in panel
+
+
+def test_a_new_day_brings_a_read_reminder_back_and_a_note_does_not(client, specialist, today):
+    matter = factories.MatterFactory(owner=specialist)
+    row = _reminder(specialist, matter, today - timedelta(days=2), note="Vana")
+    personal.mark_read(row)
+    client.force_login(specialist)
+
+    client.post(
+        _url("personal_change", row),
+        {"remind_on": _written(row.remind_on), "note": "Uus", "tagasi": "teavitused"},
+    )
+    row.refresh_from_db()
+    assert row.note == "Uus" and row.read_at is not None
+
+    later = today + timedelta(days=5)
+    client.post(
+        _url("personal_change", row),
+        {"remind_on": _written(later), "note": "Uus", "tagasi": "teavitused"},
+    )
+    row.refresh_from_db()
+    assert row.remind_on == later and row.read_at is None
+    assert list(personal.upcoming(specialist, today)) == [row]
+
+
+def test_a_past_day_and_somebody_elses_reminder_are_refused(
+    client, specialist, other_specialist, today
+):
+    matter = factories.MatterFactory(owner=specialist)
+    row = _reminder(specialist, matter, today)
+    client.force_login(specialist)
+    past = {"remind_on": _written(today - timedelta(days=1)), "tagasi": "paneel"}
+
+    refused = client.post(_url("personal_change", row), past, headers={"HX-Request": "true"})
+    assert refused.status_code == 400
+    row.refresh_from_db()
+    assert row.remind_on == today
+
+    client.force_login(other_specialist)
+    assert client.post(_url("personal_change", row), past).status_code == 404
+
+    asked = PersonalReminder.objects.create(
+        recipient=specialist, matter=matter, remind_on=today, requested_by=other_specialist
+    )
+    client.force_login(specialist)
+    client.post(
+        _url("personal_change", asked), {"remind_on": _written(today), "note": "x", "tagasi": ""}
+    )
+    asked.refresh_from_db()
+    assert asked.note == ""
+
+
+def test_deleting_from_the_panel_says_so_in_place(client, specialist, today):
+    matter = factories.MatterFactory(owner=specialist)
+    row = _reminder(specialist, matter, today)
+    client.force_login(specialist)
+
+    answer = client.post(
+        _url("personal_remove", row), {"tagasi": "paneel"}, headers={"HX-Request": "true"}
+    )
+
+    assert answer.status_code == 200
+    assert "Meeldetuletus eemaldatud." in answer.content.decode()
+    assert not PersonalReminder.objects.exists()

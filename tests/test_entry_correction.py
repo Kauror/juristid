@@ -53,6 +53,7 @@ from app.matters.timeline import matter_timeline
 from app.search.services import result_count
 from app.workflow.enums import Disposition
 from tests import factories
+from tests.page_bytes import without_tokens
 
 pytestmark = pytest.mark.django_db
 
@@ -358,7 +359,7 @@ def test_a_missing_entry_and_a_refused_one_are_indistinguishable(
     )
 
     assert real.status_code == absent.status_code == 404
-    assert real.content == absent.content
+    assert without_tokens(real) == without_tokens(absent)
 
 
 def test_a_restricted_matter_is_not_reachable_by_somebody_outside_it(

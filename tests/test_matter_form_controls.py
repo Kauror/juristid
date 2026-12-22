@@ -440,7 +440,8 @@ def test_a_refused_save_reports_only_the_refusal_somebody_caused(signed_in):
     # symptom is what a person sees, and the markup that produces it is free to
     # change.
     body = response.content.decode()
-    assert body.count("See lahter on nõutav.") == 1
+    assert body.count("Kirjuta pealkiri.") == 1
+    assert "See lahter on nõutav." not in body
     assert "Vali järgmise tegevuse kuupäev." not in body
     assert "Kirjuta järgmine tegevus." not in body
     assert "Menetluse link vajab veebiaadressi." not in body

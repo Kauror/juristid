@@ -348,7 +348,7 @@ INTENTIONAL_SLEEPS: dict[str, int] = {
     "e2e/test_focus_after_history_swaps.py": 3,
     "e2e/test_focus_visible_and_clear.py": 1,
     "e2e/test_header_search.py": 1,
-    "e2e/test_integration_420px.py": 3,
+    "e2e/test_integration_420px.py": 2,
     "e2e/test_lawyer_day_workflows.py": 1,
     "e2e/test_long_token_wrapping.py": 1,
     "e2e/test_navigation_qol.py": 4,

@@ -49,7 +49,7 @@ and a terrible one to hear repeated in front of every cell in the column.
     Ticks every row on this page; the bar above the table then offers «Vali
     kõik N» for the whole narrowing (static/js/ux.js, «Teemad: selection»).
   {% endcomment %}
-  <th scope="col" class="table__tick" aria-label="Vali"><input type="checkbox" data-regselect-page aria-label="Vali kõik selle lehe teemad"></th>
+  <th scope="col" class="table__tick" aria-label="Vali"><label class="ticktarget"><input type="checkbox" data-regselect-page aria-label="Vali kõik selle lehe teemad"></label></th>
   <th scope="col" class="table__title">Pealkiri</th>
 
   {% for name, column in column_filters.items %}

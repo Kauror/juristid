@@ -104,6 +104,27 @@ def test_a_matter_waiting_on_a_milestone_is_not_called_stepless(signed_in, speci
     assert not NextAction.objects.filter(matter=matter).exists()
 
 
+def test_a_matter_with_a_planned_step_names_it(signed_in, specialist):
+    """P3-022: an opinion's scheduled check, with nothing open, read «puudub»."""
+    from app.workflow.enums import ActionStatus
+
+    matter = factories.MatterFactory(owner=specialist, title="Kontrolliga teema")
+    NextAction.objects.create(
+        matter=matter,
+        text="Kontrolli, kas adressaat on vastanud",
+        target_date=timezone.localdate() + dt.timedelta(days=30),
+        status=ActionStatus.PLANNED,
+        created_by=specialist,
+        responsible=specialist,
+    )
+
+    cell = _cell(signed_in, matter)
+
+    assert "Kontrolli, kas adressaat on vastanud" in cell
+    assert MISSING not in cell
+    assert not _listed_without_next_step(signed_in, matter)
+
+
 def test_a_closed_matter_names_no_milestone_as_its_next_step(signed_in, specialist):
     """E-03: the row reads the way the Teema page does — «Puudub — teema on suletud»."""
     from app.matters.services import close_matter

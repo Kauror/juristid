@@ -1795,6 +1795,10 @@ CLASSIFIED_ELSEWHERE: dict[str, str] = {
     "feedback:set_status": "C: closes or reopens an app comment; author, head or admin",
     "feedback:edit": "C: the author's own open app comment",
     "feedback:delete": "C: the author's own open app comment",
+    # C — «Praegu avatud ka: …» (docs/adr/0266): an open Teema page says so, in a
+    # cache entry that expires by itself. Anybody who may open the Teema; no
+    # business record and no `ChangeEvent` (tests/test_also_open.py).
+    "matters:also_open": "C: the signed-in person's own open page",
     # C — «Minu vaated» (docs/adr/0222): the signed-in person's own named Teemad
     # views — a name and a canonical register query, never business content.
     # Saved for `request.user`; renamed and removed only as the sender's own
@@ -1845,6 +1849,7 @@ CLASSIFIED_ELSEWHERE: dict[str, str] = {
     # sweep's notice, resolved by ``recipient=request.user``.
     "notifications:candidates_read": "C: the recipient's own read stamp on a new-topics notice",
     "notifications:candidates_unread": "C: the recipient's own new-topics notice stamp, undone",
+    "notifications:personal_change": "C: the recipient's own reminder, another day or note",
     "notifications:personal_remove": "C: removes the recipient's own reminder",
     "notifications:settings": "C: the signed-in person's own notification preferences",
     "notifications:reset_settings": "C: resets the signed-in person's own preferences",

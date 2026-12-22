@@ -250,7 +250,8 @@ def test_count_cards_count_every_bucket_and_filter_the_table(specialist, today):
     assert [(card.key, card.count) for card in page.cards] == [
         (BUCKET_PAST, 1),
         (BUCKET_TODAY, 1),
-        (BUCKET_WEEK, 1),
+        # Monday to Sunday: the day missed, today and Saturday (22.12.2026).
+        (BUCKET_WEEK, 3),
         (BUCKET_NEXT_30, 1),
         (BUCKET_LATER, 1),
     ]

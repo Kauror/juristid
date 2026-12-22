@@ -144,6 +144,7 @@ rather than read.
       <span class="lockchip lockchip--restricted">🔒 Piiratud</span>
     {% endif %}
   </h1>
+  {% include "matters/partials/also_open.html" %}
   {% if source_owned %}
     {% comment %}
       A synchronised Teema (audit 2026-11-11 TL-01): Lovable is the source of
@@ -326,6 +327,7 @@ rather than read.
           </select>
           <button class="button button--quiet button--tiny" type="submit"
                   aria-label="Salvesta vastutaja muudatus">Salvesta</button>
+          <button class="button button--quiet button--tiny" type="button" data-close-disclosure>Tühista</button>
         </form>
       </details>
       {% endif %}
@@ -427,6 +429,7 @@ rather than read.
           {% endif %}
           <button class="button button--quiet button--tiny" type="submit"
                   aria-label="Salvesta valdkondade muudatus">Salvesta</button>
+          <button class="button button--quiet button--tiny" type="button" data-close-disclosure>Tühista</button>
         </form>
       </details>
       {% endif %}
@@ -500,6 +503,7 @@ rather than read.
             </label>
             <button class="button button--quiet button--tiny" type="submit"
                     aria-label="Salvesta saabumise kuupäeva muudatus">Salvesta</button>
+            <button class="button button--quiet button--tiny" type="button" data-close-disclosure>Tühista</button>
           </form>
         </details>
       {% elif matter.received_date %}
@@ -589,6 +593,7 @@ rather than read.
               <button class="button button--quiet button--tiny" type="submit" name="tegevus" value="muuda"
                       aria-label="Salvesta tähtaja muudatus">Salvesta</button>
               <button class="button button--quiet button--tiny" type="submit" name="tegevus" value="lopeta">Lõpeta tähtaeg</button>
+              <button class="button button--quiet button--tiny" type="button" data-close-disclosure>Tühista</button>
             </form>
           {% endif %}
         </details>
@@ -612,6 +617,7 @@ rather than read.
                 <input type="hidden" name="revision" value="{{ deadline_revision }}">
                 {% include "matters/partials/response_deadline_fields.html" with prefix="paise-vastus" answer_only=True %}
                 <button class="button button--quiet button--tiny" type="submit" name="tegevus" value="lopeta">Lõpeta tähtaeg</button>
+                <button class="button button--quiet button--tiny" type="button" data-close-disclosure>Tühista</button>
               </form>
             </details>
           {% endif %}
@@ -677,6 +683,7 @@ rather than read.
               </label>
               <button class="button button--quiet button--tiny" type="submit"
                       aria-label="Salvesta tähtaeg">Salvesta</button>
+              <button class="button button--quiet button--tiny" type="button" data-close-disclosure>Tühista</button>
             </form>
           </details>
         </span>

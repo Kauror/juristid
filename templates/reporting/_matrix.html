@@ -91,6 +91,11 @@ series is known by its colour alone.
 
     {% if item.charts.stacked %}
     <div class="statview__pane" data-statview-pane="virnas" hidden>
+      <ul class="statview__legend">
+        {% for entry in item.charts.legend %}
+          <li class="statview__legend-item"><span class="statview__swatch {{ entry.series }}" aria-hidden="true"></span>{{ entry.label }}</li>
+        {% endfor %}
+      </ul>
       <svg class="statview__svg" data-stretch="150 48"
            viewBox="0 0 {{ item.charts.stacked.width }} {{ item.charts.stacked.height }}"
            role="group" aria-labelledby="matrix-{{ item.result.key }}-heading">
@@ -102,11 +107,6 @@ series is known by its colour alone.
           <text class="statview__value" x="{{ row.total_x }}" y="{{ row.text_y }}" aria-hidden="true">{{ row.total }}</text>
         {% endfor %}
       </svg>
-      <ul class="statview__legend">
-        {% for entry in item.charts.legend %}
-          <li class="statview__legend-item"><span class="statview__swatch {{ entry.series }}" aria-hidden="true"></span>{{ entry.label }}</li>
-        {% endfor %}
-      </ul>
     </div>
     {% endif %}
 

@@ -64,6 +64,8 @@ from typing import Any
 
 from django.utils import timezone
 
+from app.core.dates import format_estonian_date
+
 #: The owner, or the open/closed state, on a day nobody can say.
 UNKNOWN = "?"
 
@@ -867,7 +869,7 @@ def _hint(card_cell: Cell, since: date | None, span: Any) -> tuple[str, str]:
         )
     if since > span.start:
         return "osaline", (
-            f"Juristid salvestab seda alates {since:%d.%m.%Y}; varasemad tegevused "
+            f"Juristid salvestab seda alates {format_estonian_date(since)}; varasemad tegevused "
             "ei pruugi olla kirjas."
         )
     return "osaline", "Mõnda kirjet või vastutajat ei saa tol ajal kellelegi omistada."
@@ -1064,7 +1066,10 @@ def my_statistics(
             return Card(figure, Cell(Coverage.UNKNOWN), url, chosen, off=found.off)
         now, before = found.cell(counted), found.cell(compared)
         if found.readings is not None and now.coverage is Coverage.PARTIAL:
-            hint, why = "osaline", f"Seda allikat loetakse alates {found.since:%d.%m.%Y}."
+            hint, why = (
+                "osaline",
+                f"Seda allikat loetakse alates {format_estonian_date(found.since)}.",
+            )
         elif found.readings is not None:
             hint, why = ("", "") if now.exact else ("lugemata", NOT_READ)
         else:
@@ -1182,7 +1187,7 @@ def _chart(
     columns = []
     for bucket, found in values:
         span_text = (
-            f"{bucket.span.start:%d.%m.%Y}"
+            format_estonian_date(bucket.span.start)
             if bucket.span.start == bucket.span.end
             else bucket.span.text
         )

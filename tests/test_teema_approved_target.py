@@ -53,6 +53,7 @@ from app.workflow.enums import ActionKind, ActionStatus, DatePrecision, DateSema
 from app.workflow.models import StageVocabulary
 from app.workflow.services import set_next_action
 from tests import factories
+from tests.page_bytes import without_tokens
 from tests.refusals import refused
 
 pytestmark = pytest.mark.django_db
@@ -2340,7 +2341,7 @@ def test_a_restricted_child_changes_nothing_for_an_unauthorized_reader(
 
     assert after != before, "a READER reads the restricted child (docs/adr/0181)"
     assert refused_before.status_code == refused_after.status_code == 404
-    assert refused_before.content == refused_after.content, (
+    assert without_tokens(refused_before) == without_tokens(refused_after), (
         "a restricted child changed the page for a reader who may not see it"
     )
 

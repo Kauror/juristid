@@ -1,4 +1,5 @@
 {% extends "submissions/base.html" %}
+{% load counts %}
 {% block title %}Arvamused · Arhiivikirjad — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
@@ -29,13 +30,6 @@
 {% endblock %}
 
 {% block workspace %}
-  <p class="cardnote">
-    Koja varasemad väljasaadetud kirjad, nii nagu need arhiivis on. Need on
-    tõendid tehtud tööst, mitte kanoonilised arvamuse kirjed: arhiivi rida ei
-    ütle, millal või kellele arvamus ametlikult esitati. Kanoonilised arvamused
-    on <a href="{% url 'submissions:sent' %}">Saadetud</a> vahelehel.
-  </p>
-
   {% url 'submissions:archive' as archive_path %}
   <nav class="segmented" aria-label="Seotuse järgi">
     <a class="segmented__option {% if not filters.linked %}is-active{% endif %}"
@@ -58,7 +52,7 @@
         <label class="field field--wide" for="archive-opinion-search">
           <span class="field__label">Otsi arhiivist</span>
           <input class="field__input" type="search" name="q" id="archive-opinion-search"
-                 value="{{ filters.query }}" maxlength="500"
+                 value="{{ filters.query }}" maxlength="501"
                  placeholder="{% if body_search_available %}Pealkiri, saaja, viide või sisu{% else %}Pealkiri, saaja või viide{% endif %}">
           {% if not body_search_available %}
             {% comment %}
@@ -94,7 +88,7 @@
   {% if refusal %}
     <p class="notice notice--warning">{{ refusal }}</p>
   {% elif page.object_list %}
-    <p class="cardnote">{{ total }} vastet.</p>
+    <p class="cardnote">{{ total|counted:"arhiivikiri,arhiivikirja" }}.</p>
     <div class="tablewrap tablewrap--evidence tablewrap--contained">
       <table class="table">
         <caption class="visually-hidden">Koja varasemad väljasaadetud kirjad</caption>
@@ -130,7 +124,7 @@
       </table>
     </div>
 
-    {% include "components/pagination.html" with page=page query_string=query_string %}
+    {% include "components/pagination.html" with page=page query_string=query_string nouns="arhiivikiri,arhiivikirja" %}
   {% elif filters.any_applied or filters.query %}
     <p class="empty">Ükski arhiivi kiri ei vasta nendele tingimustele.</p>
   {% else %}

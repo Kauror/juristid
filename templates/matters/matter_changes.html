@@ -59,7 +59,7 @@ readers, not professional chronology (master specification 16.5).
         <time class="changelog__when" datetime="{{ row.occurred_at|date:'c' }}">
           {{ row.occurred_at|date:"j.n.Y H:i" }}
         </time>
-        <span class="changelog__what">{{ row.get_event_type_display }}</span>
+        <span class="changelog__what">{{ row.label }}</span>
         {% comment %}
           A name chosen behind the shared password says so, rather than reading
           as a personally verified act (docs/adr/0180 §4). Rows written before

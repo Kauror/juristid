@@ -166,9 +166,7 @@ def sent_queryset(user: Any, filters: SentFilters) -> QuerySet[Submission]:
     term = (filters.query or "").strip()
     if term:
         if len(term) > MAX_QUERY_CHARACTERS:
-            raise SubmissionQueryRefused(
-                f"Otsingusõna on pikem kui {MAX_QUERY_CHARACTERS} tähemärki."
-            )
+            raise SubmissionQueryRefused("Otsingutekst on liiga pikk.")
         # `distinct` because the recipient join multiplies a submission by its
         # recipients. Without it a letter to three ministries is three rows.
         rows = rows.filter(_matches(term)).distinct()

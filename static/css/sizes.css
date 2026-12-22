@@ -1,0 +1,464 @@
+/* Target sizes and the phone view (KO, 22.12.2026). Loaded last from
+ * templates/base.html, so one file answers «can this be hit, and does it fit a
+ * phone» for every page. Text sizes are the tokens' (tokens.css); nothing here
+ * is smaller than 12px.
+ */
+
+/* ---- nothing pressable under 24px ------------------------------------- */
+
+/* The bar's links fill it: the underline stays where it was, the target grows. */
+.topnav__link {
+  min-height: 32px;
+}
+
+/* A text link in a line of its own: the padding grows the target and moves
+   nothing, because an inline box's vertical padding takes no part in the line. */
+.table__titlelink,
+.table__quietlink,
+.table__title > a,
+.table td > a,
+.table th > a,
+.statrows th > a,
+.stattable th > a,
+.data-table td > a,
+.data-table th > a,
+.areatable a,
+.submission__title > a,
+.queuerow__label > a,
+.railblock__label > a,
+.topband__aside > a,
+.pagehead__context > a,
+.ovsection__link,
+.railblock__more,
+.statspage__link,
+.colhead--sort,
+.result__title {
+  padding-block: 4px;
+}
+
+/* These two are boxes, not inline text: the margin gives back what the padding takes. */
+.table__titlelink,
+.table__clip {
+  padding-block: 4px;
+  margin-block: -4px;
+}
+
+.statbar__actions .statspage__link,
+.ovsection__head .ovsection__link,
+.ovhead .ovsection__link,
+.railblock .railblock__more,
+.statspage__railaction .statspage__link,
+.pagehead__context > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  padding-block: 0;
+}
+
+.railcard__add,
+.railrow,
+.arearail,
+.feedfilter__item,
+.chcats__item,
+.uxdl__head,
+.chart__fallback > summary,
+.checkline,
+.searchfilters__check,
+.searchfilters__field > .field__input {
+  min-height: var(--target-min);
+}
+
+.railcard__add,
+.chcats__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+
+/* One line under an invitation, not the link's and the dashes. */
+a.railcard__add {
+  text-decoration: none;
+}
+
+.chart__fallback > summary {
+  padding-block: 4px;
+}
+
+.checkline input[type="checkbox"],
+.checkline input[type="radio"],
+.searchfilters__check input {
+  width: 16px;
+  height: 16px;
+}
+
+/* A long choice wraps in its own room instead of over its neighbour. */
+.choicegroup__options > .checkline {
+  flex: none;
+}
+
+/* A row's tick is small to look at; the cell's label around it is the target. */
+.ticktarget {
+  display: grid;
+  place-items: center;
+  width: var(--target-min);
+  height: var(--target-min);
+  margin: -4px;
+  cursor: pointer;
+}
+
+.table--register .table__tick .ticktarget input {
+  width: 15px;
+  height: 15px;
+}
+
+/* ---- the tabs start where the page's content does ---------------------- */
+
+:where(.page:not(.page--work, .page--overview)) > .topband {
+  padding-inline: 0;
+}
+
+.topband > .topband__title {
+  padding-inline-start: var(--spacing-05);
+}
+
+/* A step that leads nowhere is quieter, and still visible (3:1). */
+.pagination__step.is-disabled,
+.mystats__arrow.is-disabled {
+  opacity: 1;
+  color: var(--text-muted);
+  border-style: dashed;
+}
+
+/* ---- the phone view ----------------------------------------------------- */
+
+@media (max-width: 860px) {
+  /* Emblem, «Uus teema», feedback, bell and person on one line; the menu under
+     it and the search under that. */
+  .topbar {
+    gap: var(--spacing-1) var(--spacing-2);
+    padding-block: var(--spacing-1);
+  }
+
+  .topbar__controls {
+    display: contents;
+  }
+
+  .topbar__env {
+    order: 1;
+  }
+
+  .topbar__cta {
+    order: 1;
+    margin-left: auto;
+  }
+
+  .topbar__account {
+    order: 2;
+    margin-left: 0;
+    gap: var(--spacing-1);
+  }
+
+  .topnav {
+    order: 3;
+    flex: 1 1 100%;
+    min-height: 36px;
+  }
+
+  .topnav__wide {
+    min-height: 36px;
+  }
+
+  .searchfield {
+    order: 4;
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .topbar__controls--alone {
+    display: flex;
+  }
+
+  .topband {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .topband__aside {
+    flex: 1 0 100%;
+    margin-left: 0;
+    padding-block: var(--spacing-1);
+  }
+
+  /* «Vali periood» opens towards the page, not past its edge; the jurist's menu,
+     whose button starts the second line here, the other way. */
+  .statbar .statbar__menu {
+    right: auto;
+    left: 0;
+  }
+
+  .statbar .statbar__days {
+    right: 0;
+    left: auto;
+  }
+
+  /* Every tab in sight rather than a strip cut at the window's edge. */
+  .tabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    column-gap: var(--spacing-4);
+  }
+}
+
+@media (max-width: 720px) {
+  /* A period menu hangs from its bar rather than its button, so it is never
+     past the window's edge whichever button opened it. */
+  .rangepicker {
+    position: static;
+  }
+
+  :where(:has(> .rangepicker)) {
+    position: relative;
+  }
+
+  .statbar .rangepicker > .rangepicker__menu,
+  .rangepicker > .rangepicker__menu {
+    top: auto;
+    right: auto;
+    left: 0;
+    max-width: 100%;
+  }
+
+  /* A row of the register is a card: the title, then each fact beside its name. */
+  .table--register,
+  .table--register.table--extended,
+  .table--cards {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .table--register tbody,
+  .table--cards tbody {
+    display: block;
+  }
+
+  .table--cards thead {
+    display: none;
+  }
+
+  .table--register thead,
+  .table--register thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--spacing-3);
+    width: 100%;
+  }
+
+  .table--register thead tr {
+    padding: var(--spacing-1) var(--spacing-3);
+  }
+
+  .table--register thead th[class] {
+    width: auto;
+    min-width: 0;
+    padding: var(--spacing-1) 0;
+    border: 0;
+  }
+
+  .table--register thead th.table__title[class],
+  .table--register thead th.table__extra[class] {
+    display: none;
+  }
+
+  .table--register thead th.table__tools[class] {
+    margin-left: auto;
+  }
+
+  .table--register tbody tr,
+  .table--cards tbody tr {
+    display: block;
+    position: relative;
+    height: auto;
+    padding: var(--spacing-2) var(--spacing-3);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .table--register tbody tr:has(.table__tick) {
+    padding-left: 44px;
+  }
+
+  .table--register tbody td[class],
+  .table--cards tbody td {
+    display: flex;
+    align-items: baseline;
+    gap: var(--spacing-2);
+    width: auto;
+    max-width: none;
+    height: auto;
+    padding: 2px 0;
+    border: 0;
+    white-space: normal;
+  }
+
+  .table--register tbody td.table__title[class],
+  .table--cards tbody td.table__title {
+    display: block;
+  }
+
+  .table--register tbody td.table__tick[class] {
+    position: absolute;
+    left: 14px;
+    top: var(--spacing-2);
+  }
+
+  .table--register tbody td.table__tools[class] {
+    display: none;
+  }
+
+  .table--register tbody td[data-label]::before,
+  .table--cards tbody td[data-label]::before {
+    content: attr(data-label);
+    flex: 0 0 7.5rem;
+    color: var(--text-muted);
+    font-size: var(--typography-size-meta);
+  }
+
+  /* The deadline owed goes under the step's day, in the value's column: beside
+     it, the two ran past the edge of the screen. */
+  .table--register tbody td.table__date[class] {
+    flex-wrap: wrap;
+  }
+
+  .table--register tbody td.table__date > .dateowed {
+    flex: 0 1 calc(100% - 7.5rem - var(--spacing-2));
+    margin-left: auto;
+    white-space: normal;
+  }
+
+  .table--register tbody td > .table__clip {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+
+  .table--register .table__titlecell,
+  .table--register .table__actioncell {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .table--register .table__titlelink,
+  .table--register .table__actiontext,
+  .table--register .table__clip {
+    display: inline;
+    max-width: none;
+    overflow: visible;
+    white-space: normal;
+    -webkit-line-clamp: none;
+    overflow-wrap: anywhere;
+  }
+
+  /* Osakond's team: the name, then the figures that are not nought, each with
+     its name, instead of nine columns cut after the second. */
+  .uxstat__grp,
+  .uxstat__cols {
+    display: none;
+  }
+
+  .uxstat > * {
+    min-width: 0;
+  }
+
+  .uxstat__row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px var(--spacing-4);
+  }
+
+  .uxstat__row > .uxteam__name,
+  .uxstat__row > :first-child {
+    flex: 1 0 100%;
+  }
+
+  .uxstat__num {
+    text-align: left;
+    border-left: 0;
+  }
+
+  .uxstat__num--zero {
+    display: none;
+  }
+
+  .uxstat__num > .visually-hidden {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    clip: auto;
+    clip-path: none;
+    color: var(--text-muted);
+    font-weight: var(--typography-weight-regular);
+    text-transform: lowercase;
+    white-space: normal;
+  }
+
+  /* Filters in full-width pairs, so no choice is cut. */
+  .searchfilters__field {
+    flex: 1 1 100%;
+  }
+
+  .searchfilters__field .searchfilters__label {
+    flex: 0 0 6rem;
+  }
+
+  .searchfilters__field select,
+  .searchfilters__field input {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .searchfilters__order {
+    margin-inline-start: 0;
+  }
+
+}
+
+/* ---- the Teema page's buttons are one kind ------------------------------ */
+
+/* Adding, changing, finishing and closing were four looks within 250px (dashed,
+   outlined, bare text). Every one is the outlined button now; what a button
+   does is its word, and «Kustuta» turns red under the pointer. */
+#teema-vaade-wrap .disclosure-chip,
+#teema-vaade-wrap .lprail__edit,
+.banner--closed .banner__reopen .button,
+#teema-vaade-wrap .matterhead__delete {
+  border: 1px solid var(--border-control);
+}
+
+#teema-vaade-wrap .disclosure-chip.is-active {
+  border-color: var(--accent-border);
+}
+
+/* The closed Teema's line has the room of the page's other bands. */
+.banner--closed {
+  padding-block: var(--spacing-3);
+  font-size: var(--typography-size-sm);
+}
+
+/* «Praegu avatud ka: Marko», under the title (docs/adr/0266). */
+.alsoopen {
+  margin: 0;
+  font-size: var(--typography-size-meta);
+  color: var(--text-secondary);
+}
+
+.alsoopen:empty {
+  display: none;
+}
+
+@media print {
+  .alsoopen {
+    display: none;
+  }
+}

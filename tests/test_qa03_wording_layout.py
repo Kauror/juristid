@@ -114,7 +114,7 @@ def test_a_native_teema_still_says_created(department_head):
     assert "Teema loodud" in [i.milestone.what for i in items if i.milestone]
 
 
-def test_the_closed_banner_names_the_work_status(client, specialist):
+def test_the_closed_banner_leaves_the_work_status_to_the_badge(client, specialist):
     matter = factories.MatterFactory(owner=specialist)
     Matter.objects.filter(pk=matter.pk).update(
         is_open=False, record_mode="ARCHIVE", closed_at=timezone.now()
@@ -125,7 +125,7 @@ def test_the_closed_banner_names_the_work_status(client, specialist):
     html = client.get(reverse("matters:matter_detail", kwargs={"pk": matter.pk})).content.decode()
 
     at = html.index("Teema on suletud.")
-    assert f"Töö olek: {matter.work_status.label.lower()}." in html[at : at + 1200]
+    assert "Töö olek:" not in html[at : at + 1200]
 
 
 def test_a_conflict_lists_only_real_differences(specialist):

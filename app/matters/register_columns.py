@@ -256,9 +256,11 @@ def _owner(matter: Matter, facts: Facts) -> str:
 
 def _next(matter: Matter, facts: Facts) -> str:
     """The Järgmiseks cell's precedence, as words (templates/.../matter_row.html)."""
-    from app.matters.next_step import prefetched_upcoming_milestone
+    from app.matters.next_step import prefetched_planned_step, prefetched_upcoming_milestone
 
     action = next(iter(getattr(matter, "open_actions", []) or []), None)
+    if action is None:
+        action = prefetched_planned_step(matter)
     if action is not None:
         return str(action.text)
     milestone = prefetched_upcoming_milestone(matter)
@@ -619,11 +621,12 @@ def chooser_options(keys: Sequence[str]) -> list[dict[str, Any]]:
 def row_cells(
     matters: Iterable[Matter], keys: Sequence[str], facts: Facts
 ) -> dict[Any, list[dict[str, str]]]:
-    """The extra (non-base) cells per row for the table, as text with a title."""
+    """The extra (non-base) cells per row for the table, as text with its heading."""
     extra = [column for column in columns_for(keys) if not column.base]
     cells: dict[Any, list[dict[str, str]]] = {}
     for matter in matters:
         cells[matter.pk] = [
-            {"key": column.key, "text": column.text(matter, facts)} for column in extra
+            {"key": column.key, "heading": column.heading, "text": column.text(matter, facts)}
+            for column in extra
         ]
     return cells

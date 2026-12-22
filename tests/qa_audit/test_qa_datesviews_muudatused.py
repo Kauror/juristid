@@ -168,7 +168,7 @@ def test_a_custom_range_across_the_year_boundary_keeps_both_ends(department_head
 
     assert changes.period_error == ""
     assert _labels(changes) == {"31.12", "1.1"}
-    assert changes.row_date_format == "d.m.Y"
+    assert changes.row_date_format == "j.n.Y"
 
 
 def test_a_leap_day_range_is_one_date():

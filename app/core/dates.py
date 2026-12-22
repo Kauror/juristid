@@ -150,6 +150,11 @@ def format_estonian_date(value: date | None) -> str:
     return f"{value.day}.{value.month}.{value.year}"
 
 
+def format_estonian_day(value: date) -> str:
+    """``7.9``: the same day without its year, where the year is beside it."""
+    return f"{value.day}.{value.month}"
+
+
 def parse_estonian_date(value: str | None) -> date | None:
     """``7.9.2026`` or ``07.09.2026`` to a real date, or None.
 

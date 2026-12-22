@@ -168,6 +168,33 @@ def prefetched_upcoming_milestone(
     return upcoming_milestone(records, today)
 
 
+#: Where `planned_step_prefetch` leaves each Matter's scheduled steps.
+PLANNED_STEPS = "planned_steps"
+
+
+def planned_step_prefetch(user: Any) -> Prefetch:
+    """The steps scheduled on each Matter of a list, soonest first, in one query.
+
+    A file whose current step is done but which still has a planned one, such as
+    an opinion's «Kontrolli, kas adressaat on … vastanud», is not stepless:
+    `without_next_step` leaves it out of `?tegevus=puudub`, and the row beside
+    it said «Järgmine tegevus puudub» (UI test 22.12.2026, P3-022).
+    """
+    return Prefetch(
+        "next_actions",
+        queryset=NextAction.objects.visible_to(user).planned(),
+        to_attr=PLANNED_STEPS,
+    )
+
+
+def prefetched_planned_step(matter: Any) -> NextAction | None:
+    """The first scheduled step of an open Matter, from `planned_step_prefetch`."""
+    records = getattr(matter, PLANNED_STEPS, None)
+    if records is None:
+        raise ValueError("prefetched_planned_step needs next_step.planned_step_prefetch.")
+    return records[0] if records and matter.is_open else None
+
+
 def without_next_step(
     queryset: QuerySet[Any], user: Any, today: date | None = None
 ) -> QuerySet[Any]:

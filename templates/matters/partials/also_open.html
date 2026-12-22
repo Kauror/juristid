@@ -1,0 +1,5 @@
+{% comment %}
+«Praegu avatud ka: Marko» (docs/adr/0266). Empty and taking no room until
+`static/js/also-open.js` has somebody to name; the sentence is the server's.
+{% endcomment %}
+<p class="alsoopen" role="status" data-also-open="{% url 'matters:also_open' pk=matter.pk %}"></p>

@@ -30,6 +30,7 @@ from app.accounts import shared_gate
 from app.core.enums import Visibility
 from tests import factories
 from tests.gate import PASSWORD, apply_shared_gate
+from tests.page_bytes import without_tokens
 
 pytestmark = pytest.mark.django_db
 
@@ -212,8 +213,11 @@ def test_the_404_is_estonian_and_the_same_for_absent_and_invisible(client, admin
     missing = client.get(reverse("matters:matter_detail", kwargs={"pk": absent}))
 
     assert invisible.status_code == missing.status_code == 404
-    assert invisible.content == missing.content
-    body = missing.content.decode()
+    # The page has the ordinary top menu now, whose forms carry a token that is
+    # masked anew each time; nothing else may differ.
+    body = without_tokens(missing)
+    assert without_tokens(invisible) == body
+    assert str(hidden.pk) not in body
     assert '<html lang="et"' in body
     assert "Lehte ei leitud" in body
     assert absent not in body

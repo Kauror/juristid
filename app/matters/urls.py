@@ -621,6 +621,9 @@ urlpatterns = [
     # page had posted to it since docs/adr/0061, and owner decision D9
     # (2026-10-17) retired it (tests/test_retired_write_doors.py).
     path("teemad/<uuid:pk>/taasava/", views.reopen, name="reopen"),
+    # «Praegu avatud ka: …» (docs/adr/0266); app/accounts/middleware.py matches
+    # this address to keep it out of the idle clocks.
+    path("teemad/<uuid:pk>/kohal/", views.also_open, name="also_open"),
     path(
         "teemad/<uuid:pk>/ootel-sulgemine/",
         views.closure_hold_release,

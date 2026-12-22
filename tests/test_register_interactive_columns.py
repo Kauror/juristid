@@ -81,7 +81,8 @@ def thead_of(response) -> str:
 #: cannot pass (`e2e/test_register_columns.py` asserts the same thing in a
 #: browser).
 DATE_CELL = re.compile(
-    r'<td class="table__date">.*?(?:<span class="dateline[^"]*"[^>]*>\s*([^<\s][^<]*?)\s*</span>|'
+    r'<td class="table__date"[^>]*>.*?'
+    r'(?:<span class="dateline[^"]*"[^>]*>\s*([^<\s][^<]*?)\s*</span>|'
     r'<span class="muted">(—)</span>)',
     re.DOTALL,
 )
@@ -98,7 +99,9 @@ def last_activity_rendered(response) -> list[str]:
     """The Viimane tegevus column, top to bottom."""
     body = body_of(response)
     table = body[body.index('<table class="table table--register"') :]
-    cells = re.findall(r'<td class="table__date table__lastactivity">(.*?)</td>', table, re.DOTALL)
+    cells = re.findall(
+        r'<td class="table__date table__lastactivity"[^>]*>(.*?)</td>', table, re.DOTALL
+    )
     return [re.sub(r"<[^>]+>", "", cell).strip() or "—" for cell in cells]
 
 
@@ -305,7 +308,7 @@ def test_a_row_value_is_the_filter_that_selects_it(signed_in, stages):
     matter(stage=chosen, title="Kooskõlastusel olev teema")
 
     body = body_of(signed_in.get(REGISTER, {"olek": "avatud", "toovoit": "puudub"}))
-    link = re.search(r'<td class="table__stage">\s*<a[^>]*href="\?([^"]*)"', body)
+    link = re.search(r'<td class="table__stage"[^>]*>\s*<a[^>]*href="\?([^"]*)"', body)
 
     assert link, "the stage cell is not a link"
     query = link.group(1).replace("&amp;", "&")
