@@ -20,7 +20,9 @@ What it selects, from the paths the pull request changes:
    (an undefined CSS class, a wrapped template comment, a bare
    `pytest.raises(DomainError)`), always;
 2. the CI tests, whenever the CI itself changes;
-3. every changed `tests/**/test_*.py` that still exists,
+3. every changed `tests/**/test_*.py` that still exists;
+4. the tests that go with a kind of change (`COMPANIONS`): a new migration, a
+   changed `urls.py`, a changed page,
 
 within a time budget priced from `ci/shard-timings.json`. When the changed
 files would exceed it, the most expensive ones are left to FULL and named, so
@@ -52,7 +54,7 @@ whatever this says.
 anything beyond the database-free contract and CI tests. The focused job
 installs the OCR runtime only when it does (docs/ci-architecture.md).
 
-Standard library only (with ci_sharding.py), so the third form runs on the
+Standard library only (with ci_sharding.py and ci_guard_tests.py), so the third form runs on the
 bare runner before `uv` exists.
 """
 
@@ -66,28 +68,47 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
+import ci_guard_tests
 import ci_sharding
 
 REPOSITORY_ROOT = Path(__file__).resolve().parent
 
-#: Database-free and seconds-cheap, and each has caught a real defect that ruff
-#: and mypy passed (AGENTS.md, "local checks worth running").
-ALWAYS: tuple[str, ...] = (
-    "tests/test_ui_contract.py",
-    "tests/test_templates.py",
-    "tests/test_era_contracts.py",
-    "tests/test_reporting_contract.py",
-    "tests/test_runtime_safety.py",
-    "tests/test_repository_data_safety.py",
-    "tests/test_architecture_decisions.py",
-    "tests/test_negative_tests_name_their_refusal.py",
-    "tests/test_e2e_contracts.py",
-    # The Lovable contract suite's cheap invariants (QA audit 2026-11-11 §D.4):
-    # the oracle's independence (I-6), synthetic data only (I-7), the read-only
-    # transport (LC-R1) and Lovable's vocabulary coverage (LC-V1). The rest of
-    # `tests/lovable_contract/` needs PostgreSQL and runs in FULL.
-    "tests/lovable_contract/test_contract_invariants.py",
-    "tests/lovable_contract/test_vocabulary_coverage.py",
+#: The database-free guard tests, always (`ci_guard_tests.py` holds the list
+#: and why; the FULL tier's preflight and the pre-push script run the same one).
+ALWAYS: tuple[str, ...] = ci_guard_tests.GUARD_TESTS
+
+#: The tests that go with a kind of change, although the change does not touch
+#: them: (what a changed path must contain, what it must end with, the tests).
+#:
+#: Each row is a failure the FULL tier kept finding first. Counted over the 94
+#: failed FULL rounds of 14-22.12.2026: a new migration left the release kit's
+#: declared table count, a data migration's proof or the deployment-state
+#: decision behind (12 rounds); a new route left the IDOR sweep or the
+#: reader-only route check behind (5); and a page gained a query its budget
+#: did not allow (3). They need PostgreSQL, so they are budgeted with the
+#: changed test files and deferred with them, by name, when the budget is
+#: spent. `tests/test_work_pages_at_scale.py` (4 rounds) is left to FULL on
+#: purpose: at two minutes it would take half the budget of every draft.
+COMPANIONS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    (
+        "/migrations/",
+        ".py",
+        (
+            "tests/test_ops_kit.py",
+            "tests/test_migration_data_proof.py",
+            "tests/test_deployment_state.py",
+        ),
+    ),
+    (
+        "app/",
+        "urls.py",
+        (
+            "tests/test_business_routes_need_a_reader.py",
+            "tests/test_idor_sweep_restricted_world.py",
+        ),
+    ),
+    ("app/", ".py", ("tests/test_scope_query_cost.py",)),
+    ("templates/", ".html", ("tests/test_scope_query_cost.py",)),
 )
 
 #: A change under any of these is a change to CI itself.
@@ -248,6 +269,16 @@ def read_test_count(path: str) -> int | None:
         return None
 
 
+def companions(paths: Iterable[str]) -> list[str]:
+    """The tests `COMPANIONS` names for these changed paths, each once, sorted."""
+    found: set[str] = set()
+    for path in paths:
+        for contains, suffix, tests in COMPANIONS:
+            if contains in path and path.endswith(suffix) and not path.startswith("tests/"):
+                found.update(tests)
+    return sorted(found)
+
+
 def select(
     changed: Iterable[str],
     exists: Callable[[str], bool] = lambda path: (REPOSITORY_ROOT / path).is_file(),
@@ -273,6 +304,7 @@ def select(
         )
 
     touched = [path for path in paths if _is_test_module(path) and exists(path)]
+    touched += [path for path in companions(paths) if exists(path) and path not in touched]
     touched = [path for path in touched if path not in fixed]
 
     counts: dict[str, int] = {}

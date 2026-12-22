@@ -79,6 +79,10 @@ Do not introduce without measured need and explicit approval:
 
 - Prefer boring, explicit, well-tested code over clever abstractions.
 - Keep domain rules in named services/use cases rather than views/templates.
+- Do not make two apps import each other, and do not make `app.core` import
+  another app: `tests/test_app_dependency_ratchet.py` records the pairs that
+  already do and fails on a new one. An import moved inside a function still
+  counts.
 - Add tests for every material business rule.
 - Add migration/import fixtures for historical edge cases.
 - CI must run before merge.
@@ -92,10 +96,14 @@ CI runs **FAST** (~3 min, quality + focused tests) on a **draft** pull request a
 **FULL** (the whole suite, ~10 min, ~120 runner-minutes) on a pull request that
 is ready for review. Work so that FULL runs once per change:
 
-1. Run the local checks first: `uv run ruff format --check . && uv run ruff
-   check . && uv run mypy`, plus the focused tests you touched.
+1. Run the local checks first: `uv run python scripts/check_before_push.py`
+   (format, lint, types and the database-free guard tests, about three
+   minutes), plus the focused tests you touched.
 2. Open the pull request **as a draft**: `gh pr create --draft …`. Iterate by
-   pushing to the draft; each push runs FAST only.
+   pushing to the draft; each push runs FAST only. Never open it ready: of the
+   94 FULL rounds that failed between 14 and 22.12.2026, 54 belonged to pull
+   requests that had never been a draft (docs/ci-architecture.md, "Before a
+   push").
 3. When the change is complete, mark it ready **once**: `gh pr ready <N>`. That
    runs FULL. Do not push to a ready PR while its FULL run is in progress unless
    the new commit supersedes it — the push cancels the run and starts another.
@@ -136,6 +144,35 @@ is ready for review. Work so that FULL runs once per change:
 - Avoid dashboard decoration without a decision-making use.
 - Prefer actionable lists over vanity metrics.
 - Do not make routine capture slower by requiring optional metadata.
+
+## Standing owner decisions
+
+Each of these has been "fixed" by a well-meaning change at least once. They are
+decisions, not omissions. Do not reverse one without the owner's explicit word.
+
+- **No text the owner has not approved.** Add no explanatory, helper, intro or
+  disclaimer line to any page. Labels of real controls and empty-state lines
+  are fine. When rewording, keep the existing wording rather than inventing
+  new copy, and list every text a change adds or removes in its pull request.
+- **An entry is edited or deleted, nothing else.** There is no third action
+  and no label such as «Registreeriti ekslikult» or «Vale kanne». The code's
+  `void_mistaken_registration` and `IN_ERROR` are what «Kustuta» does.
+- **Every change a user can see gets a release note**
+  (`docs/release-notes/uuendused.toml`), however small. A release note is not
+  the unapproved text above.
+- **«Piiratud» is kept and unused.** Nothing is restricted today and it is
+  not on the roadmap. Keep the feature and its tests; a finding that touches
+  only restricted data needs no fix (see "Data and security").
+- **Ajalugu, Andmekvaliteet and Definitsioonid belong in Haldus**, not in
+  Statistika's menu (docs/adr/0221). They were moved once and moved back the
+  same day.
+- **The browser tab name is the owner's choice** and has changed twice;
+  `tests/test_page_titles.py` holds the current one. Do not "correct" it.
+- **Dates are written two ways on purpose**: unpadded full dates, padded
+  short dates in columns (`app/core/dates.py`).
+
+`docs/adr/README.md` is the index of the recorded decisions, with the status
+of each. Read the ADR a file's comments name before changing what it describes.
 
 ## Definition of done
 
