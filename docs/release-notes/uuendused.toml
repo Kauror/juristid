@@ -58,6 +58,17 @@ changes = [
   "Muuda teemat: kui keegi teine on sama teemat vahepeal muutnud, muutuvad salvestamisel ainult need väljad, mida sina muutsid. Hoiatus tuleb ainult siis, kui muutsite mõlemad sama välja, ja nimetab ainult need väljad.",
   "Statistika: praegust seisu näitav arv (näiteks avatud teemad) avab nüüd iga perioodi korral täpselt need teemad, mida arv loeb. Teema numbri aasta järgi loetud arvude juures on kirjas «Registriaasta 2026», et neid ei loetaks saabumise aastaks.",
   "Väga pikk sõna või aadress ei venita enam teema lehte ega Statistikat ekraanist laiemaks.",
+  # KO 22.12.2026 («Number 4 … Yes, they should be notified», «5, fine. 6, yes. 7, yes. 8, sure»; kasutajaliidese test): parandusring 3. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Teema: kui keegi teine on sama teema samal ajal avanud, on pealkirja all «Praegu avatud ka: Marko». Rida kaob umbes minut pärast seda, kui ta lahkub.",
+  "Teavitused: kui keegi teine registreerib sinu teemale arvamuse või sulgeb sinu teema, saad teate «Arvamus registreeritud» või «Teema suletud». Iga meeldetuletust saab nüüd muuta ja kustutada. Teema taasavamine ei too vana «Uus asi» teadet tagasi.",
+  "Teema: päise kastid sulguvad mujale vajutades, korraga on lahti üks ja igaühel on «Tühista». Parema veeru andmed uuenevad kohe pärast arvamuse muutmist. Menetlusliik on paremas veerus, kui see on täidetud. Märkuse real on Tegevustes näha ka märkuse algus.",
+  "Teema: järgmise tegevuse parandamine ei lisa Tegevustesse enam iga kord «Asendatud» rida. «Kõik muudatused» näitab ka menetluse kulu muudatusi ja seotud teemade lisamist ning ütleb, mis kirje eemaldati.",
+  "Teemad: linnukesed jäävad alles, kui järjestad ümber või vahetad lehte; uus filter tühjendab need. Kavandatud «Kontrolli…» tegevus on loendis näha, mitte enam «Järgmine tegevus puudub».",
+  "Otsing: ä, ö, ü ja õ on eesti tähestiku järjekorras, «1+1» otsib täpselt seda teksti ning ülemine otsing näitab teemasid enne seadete lehti. «Sel nädalal» tähendab igal pool esmaspäevast pühapäevani.",
+  "Vormid: Uus teema hoiab sisestatud teksti alles ka lehe uuesti laadimisel. Liiga pikka pealkirja või tegevuse teksti ei lõigata enam vaikselt lühemaks, vaid selle kohta tuleb teade. Kui kolleeg on dokumendi vahepeal eemaldanud, ütleb leht seda.",
+  "Telefonis on Teemad, Arvamused ja Osakonna meeskond loetavad kaartidena, vahekaardid mahuvad ekraanile ja «+ Uus teema» on tekstiga. Kõikjal on tekst vähemalt 12 ja lingid vähemalt 24 pikslit suured.",
+  "«Anna tagasisidet» on nüüd pliiatsi ikoon ülemisel ribal kellukese kõrval ega kata enam lehe teksti.",
+  "Statistika: Ajalugu, Andmekvaliteet ja Definitsioonid on teiste vahekaartidega samas menüüs ning värvide seletus on joonise kohal. Osakonna, Arvamuste, täpsema otsingu ja Statistika lehtedelt on selgitavad lisaread ära võetud.",
   # KO 22.12.2026 (andmeaudit DA-15, «Do 1 to 5»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Dokumendid: Wordi ja Exceli failid, mis olid salvestatud tundmatu failitüübina, tuntakse nüüd ära ja nende tekst on otsingus.",
   # KO 22.12.2026 («a little note on the right side»).

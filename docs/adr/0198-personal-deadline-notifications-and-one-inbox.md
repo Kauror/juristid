@@ -223,3 +223,9 @@ The owner's TL-02 decision of 12.11.2026 (docs/adr/0213 §10.13) holds a closure
 ## Amendment 2026-11-20 — the work surfaces take D2's deactivated half (QA26-DUP-03)
 
 Owner's decision 19.11.2026. A step whose responsible person has been **deactivated** is the Teema owner's work on every surface, not only in the bell: Minu asjad's bands and *Kuupäevata* rail, the calendars, the register's `?vastutaja=` and Osakond read it under the owner (`work_items.answers_for_q`, `work_items.answering_person`; a row names the owner as its vastutaja). With no active owner the deactivated person stays named. The bell keeps one clause more: a step with **no** responsible rings the owner, while a work list keeps it under «vastutajata» (`categories._responsible_q` = `answers_for_q` plus that clause).
+
+## Amendment, 2026-12-22
+
+**Two notices about a colleague's act** (owner, choice 4): the owner of a Teema is told when somebody else registers an
+opinion on it («Arvamus registreeritud») or closes it («Teema suletud»). None for comments, documents or stage
+changes, and none about one's own act (`app/notifications/colleague_acts.py`, migration `notifications.0007`).

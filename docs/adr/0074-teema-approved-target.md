@@ -932,3 +932,8 @@ day, these each will have their own point».
   day began before the bound, or any older row), so offset paging neither
   repeats nor skips a row and a long one-day history costs no more to page.
 
+## Amendment, 2026-12-22
+
+**§14 a note's closed line carries its first words** (owner's plan, run 3): «Marko · 22.12.2026» alone said nothing. Open, the
+line is the author and day again, above the note. A closed Teema's banner no longer repeats the work status its badge
+says, and every button on the page is the same outlined one (`static/css/sizes.css`).

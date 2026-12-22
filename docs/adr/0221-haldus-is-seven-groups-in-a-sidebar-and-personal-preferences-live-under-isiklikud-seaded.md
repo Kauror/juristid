@@ -231,3 +231,9 @@ theme.
 Presentation only: reverting restores the flat strip; the two new routes can stay as redirects.
 Reverting B2 drops one table of presentation preferences (the landing page falls back to Minu
 asjad for everybody) and the text-size script (the browser key is then ignored).
+
+## Amendment, 2026-12-22
+
+**Statistika is one menu again** (owner's plan, run 3, 22.12.2026): Ajalugu, Andmekvaliteet and Definitsioonid stand in the
+same strip as the other Statistika tabs and leave the Haldus frame, where they had been since 17.11.2026. Who may open
+them is unchanged.

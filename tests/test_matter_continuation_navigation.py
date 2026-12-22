@@ -94,10 +94,9 @@ def test_a_closed_teema_names_its_successor_in_the_header_banner_and_rail(signed
     assert "Jätkub mujal" in body  # the badge stays; the line says where
 
     banner = _banner(body)
-    assert (
-        "Teema on suletud. "
-        f"Jätkub teemas {reference} (Uus pakendiseaduse eelnõu)"
-    ) in _squash(banner)
+    assert (f"Teema on suletud. Jätkub teemas {reference} (Uus pakendiseaduse eelnõu)") in _squash(
+        banner
+    )
     assert _link(new) in banner
     assert "Asendatud järgnenud teemaga" not in banner
 

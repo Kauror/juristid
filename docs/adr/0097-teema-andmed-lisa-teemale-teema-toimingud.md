@@ -662,3 +662,8 @@ entries can be permanently deleted; the `Matter` becomes a tombstone, every
 `EntryRevision` stays (append-only), and the entries they hang off are scrubbed
 («Kustutatud kirje») and removed. The `Muu` form's one line no longer mentions
 deletion.
+
+## Amendment, 2026-12-22
+
+**§3 `Menetlusliik` is back on the Teema page, read-only, when it is filled in** (owner, choice 6 of the bug fix plan). One
+row in `Teema andmed`; empty, there is no row. It is still asked only on `Uus teema` and `Muuda teemat` (ADR 0254).

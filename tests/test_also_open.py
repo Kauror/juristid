@@ -49,9 +49,7 @@ def test_the_other_person_is_named_and_never_oneself(specialist, other_specialis
 
     assert _tell(one, matter).json() == {"line": ""}
     assert _tell(two, matter).json() == {"line": "Praegu avatud ka: Sandra"}
-    assert _tell(one, matter).json() == {
-        "line": "Praegu avatud ka: Marko"
-    }
+    assert _tell(one, matter).json() == {"line": "Praegu avatud ka: Marko"}
 
 
 def test_two_people_are_both_named(specialist, other_specialist, department_head):
@@ -61,9 +59,7 @@ def test_two_people_are_both_named(specialist, other_specialist, department_head
 
     names = presence.also_open(matter.pk, specialist)
 
-    assert sorted(names) == sorted(
-        ["Marko", department_head.get_short_name()]
-    )
+    assert sorted(names) == sorted(["Marko", department_head.get_short_name()])
     line = _tell(_browser(specialist), matter).json()["line"]
     assert line == f"Praegu avatud ka: {', '.join(names)}"
 

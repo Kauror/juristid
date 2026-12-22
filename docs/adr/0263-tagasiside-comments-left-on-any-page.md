@@ -57,3 +57,8 @@ picture, can be read and fixed directly, by a person or by Claude.
 - The comments are internal notes about the tool, not business records: no Teema history row, no notification.
 - Removing the feature is the app, its migration, `templates/components/feedback.html`, the two static files and the
   vendored library, the Haldus item and the two MCP tools.
+
+## Amendment, 2026-12-22
+
+**«Anna tagasisidet» is a pencil icon on the top bar** (owner, choice 7), beside the bell, so it covers no text. Everything
+it opens is unchanged.
