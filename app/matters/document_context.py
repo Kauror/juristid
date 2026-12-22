@@ -138,6 +138,7 @@ def related_records(documents: Iterable[Any], *, viewer: Any) -> dict[Any, list[
     A document missing from the result has no visible link and prints nothing.
     """
     from app.documents.links import DocumentLink
+    from app.submissions.enums import SubmissionStatus
     from app.submissions.models import SubmissionRecipient
 
     ids = [document.pk for document in documents]
@@ -145,6 +146,8 @@ def related_records(documents: Iterable[Any], *, viewer: Any) -> dict[Any, list[
         return {}
     links = list(
         DocumentLink.objects.filter(document_id__in=ids)
+        # A deleted opinion is named nowhere (docs/adr/0120, 2026-12-22).
+        .exclude(submission__status=SubmissionStatus.REGISTERED_IN_ERROR)
         .visible_to(viewer)
         .select_related(
             "entry",

@@ -859,6 +859,4 @@ def _submission_detail(submission: Any) -> str:
 
     if submission.status == SubmissionStatus.WITHDRAWN:
         return f"{submission.title} (tagasi võetud)"
-    if submission.status == SubmissionStatus.REGISTERED_IN_ERROR:
-        return f"{submission.title} (registreeriti ekslikult)"
     return str(submission.title)

@@ -45,6 +45,14 @@
 # KO 20.12.2026 («Start building the past memory … when a new topic comes in … a search will run»; ADR 0265): «Varasemad seisukohad», KO 16:00Z: sees uutele teemadele. Kuupäev = paigalduse päev; tekst ootab KO kinnitust.
 # KO 20.12.2026 («if it's free and no AI … let's run it all»): ka ülejäänud Postipoisi kirjade failid loetakse serveris (dokumendilugeja, ilma AI-ta). Kuupäev = paigalduse päev.
 # KO 21.12.2026 (andmeaudit, «Open and read these»): vanad DigiDoc (.ddoc) ümbrikud avatakse nagu .asice/.bdoc. Kuupäev = paigalduse päev.
+# KO 22.12.2026 («There could be edit and there's delete. Or why do we need the third one?»; ADR 0120): kustutatud arvamus kaob; «Registreeriti ekslikult» on kõikjalt ära. Kuupäev = paigalduse päev.
+[[day]]
+date = 2026-12-22
+basis = "deployment"
+changes = [
+  "Kustutatud arvamust ei ole enam teema lehel, Tegevustes ega otsingus. Kustutamine on kirjas ainult teema kõigi muudatuste loendis («Arvamus kustutatud»). Märget «Registreeriti ekslikult» enam ei ole. Arvamuse fail jääb Dokumentidesse.",
+]
+
 [[day]]
 date = 2026-12-22
 basis = "deployment"

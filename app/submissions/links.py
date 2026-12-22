@@ -122,6 +122,7 @@ def linked_submissions_by_overview(matter: Any, *, user: Any) -> dict[Any, list[
     rows = (
         Submission.objects.filter(matter=matter, website_overview_links__isnull=False)
         .visible_to(user)
+        .not_deleted()
         .values_list("website_overview_links__website_overview_id", "title")
         # Newest send first, with a deterministic tie break so two letters sent on
         # one day do not swap places between reads. A draft has no `sent_at` and

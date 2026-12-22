@@ -65,7 +65,8 @@ from app.workflow.lateness import is_past_period
 #: Events worth a line in the chronology. Field-level noise is deliberately
 #: absent: a lawyer scrolling six months of work does not need to see that a
 #: deadline was corrected by a day, and burying the meeting notes under that
-#: kind of traffic is how a timeline stops being read.
+#: kind of traffic is how a timeline stops being read. A deletion is absent too,
+#: a deleted opinion's included (owner, 2026-12-22): «Muudatused» has it.
 TIMELINE_EVENT_TYPES: tuple[str, ...] = (
     ChangeEventType.MATTER_CREATED,
     ChangeEventType.MATTER_ASSIGNED,
@@ -73,7 +74,6 @@ TIMELINE_EVENT_TYPES: tuple[str, ...] = (
     ChangeEventType.NEXT_ACTION_SET,
     ChangeEventType.NEXT_ACTION_COMPLETED,
     ChangeEventType.SUBMISSION_WITHDRAWN,
-    ChangeEventType.SUBMISSION_REGISTRATION_VOIDED,
     ChangeEventType.EVIDENCE_VERSION_ADDED,
     ChangeEventType.MATTER_CLOSED,
     ChangeEventType.MATTER_REOPENED,
@@ -248,7 +248,6 @@ MILESTONE_EVENT_TYPES: frozenset[str] = frozenset(
         ChangeEventType.MATTER_CREATED,
         ChangeEventType.MATTER_STAGE_CHANGED,
         ChangeEventType.SUBMISSION_WITHDRAWN,
-        ChangeEventType.SUBMISSION_REGISTRATION_VOIDED,
         ChangeEventType.MATTER_CLOSED,
         ChangeEventType.MATTER_REOPENED,
     }
@@ -1258,12 +1257,7 @@ def _milestone_for_event(event: ChangeEvent) -> ChronologyMilestone:
     # recorded none and draw no line.
     reason = ""
     note_label = WITHDRAWAL_REASON_LABEL
-    if event.event_type in (
-        ChangeEventType.SUBMISSION_WITHDRAWN,
-        ChangeEventType.SUBMISSION_REGISTRATION_VOIDED,
-    ):
-        # The audited correction of a mistaken registration says why the same
-        # way (owner decision J-05, r104).
+    if event.event_type == ChangeEventType.SUBMISSION_WITHDRAWN:
         reason = str((event.payload or {}).get("reason") or "").strip()
     elif event.event_type == ChangeEventType.MATTER_CLOSED:
         # **Why Koda finished, and what the person said happened**
@@ -2287,8 +2281,6 @@ def submission_milestone(
     # says so first, so it is not read as standing (live user test L-257).
     if submission.status == SubmissionStatus.WITHDRAWN:
         parts.append("hiljem tagasi võetud")
-    elif submission.status == SubmissionStatus.REGISTERED_IN_ERROR:
-        parts.append("registreeriti ekslikult")
     if submission.summary:
         if ai_summary is None:
             ai_summary = submission.pk in koda_said.ai_written([submission])

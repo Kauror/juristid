@@ -1,8 +1,8 @@
 """«Saadetud arvamused» (KO 10.12.2026): the last column is «Fail», and the Olek filter offers
 only the states that happen: Saadetud (the default), Koostamisel and «Kõik olekud».
 
-Tagasi võetud, Asendatud and Registreeriti ekslikult are not offered; the statuses, their rows
-and their counts are unchanged, and a link that already names one still filters by it.
+Tagasi võetud and Asendatud are not offered; the statuses, their rows and their counts are
+unchanged, and a link that already names one still filters by it.
 """
 
 from __future__ import annotations

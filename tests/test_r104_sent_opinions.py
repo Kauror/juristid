@@ -9,7 +9,7 @@ after, all read through the one reader (`reporting.opinions.opinion_facts`):
 * **FUNB-03** — the registered letter that was such an answer is tied to the
   request at registration: one opinion, not two.
 * **FUNB-07** — a Postipoiss letter is never joined to a «märkusteta» answer.
-* **Audited correction** — «Registreeriti ekslikult» takes a mistaken
+* **Audited correction** — «Kustuta» takes a mistaken
   registration out of every count, keeps the event, and records who, when, why.
 * **J-04** — each attribution is labelled where it is shown.
 """
@@ -448,7 +448,7 @@ def test_a_correction_needs_a_recorded_send_and_no_reason(specialist):
     )
 
 
-def test_the_correction_is_offered_and_read_back_on_the_teema(signed_in, specialist):
+def test_a_deleted_opinion_leaves_the_teema_and_stays_in_the_change_log(signed_in, specialist):
     matter = factories.MatterFactory(owner=specialist, reference_year=2026)
     opinion = _send(matter, specialist, on=_day(-1))
     detail = reverse("matters:matter_detail", kwargs={"pk": matter.pk})
@@ -462,8 +462,10 @@ def test_the_correction_is_offered_and_read_back_on_the_teema(signed_in, special
     )
 
     body = signed_in.get(detail).content.decode()
-    assert "Arvamus märgiti ekslikult registreerituks" in body
-    assert "Kiri jäi saatmata." in body
+    assert "ekslikult" not in body
+    assert "Arvamus kustutatud" not in body
+    changes = signed_in.get(reverse("matters:matter_changes", kwargs={"pk": matter.pk}))
+    assert "Arvamus kustutatud" in changes.content.decode()
     assert _facts(specialist, matter) == []
 
 
