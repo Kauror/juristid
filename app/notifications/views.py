@@ -514,12 +514,40 @@ def candidates_unread(request: HttpRequest, pk: Any) -> HttpResponse:
 
 @login_required
 @require_http_methods(["POST"])
-def personal_remove(request: HttpRequest, pk: Any) -> HttpResponse:
-    """«Eemalda» an upcoming reminder, from `/teavitused/`."""
+def personal_change(request: HttpRequest, pk: Any) -> HttpResponse:
+    """«Muuda» on the reader's own reminder: its day and its note."""
     row = _own_personal_or_404(request, pk)
+    title = row.matter.title
+    form = PersonalReminderForm(request.POST)
+    if not form.is_valid():
+        errors = [str(error) for found in form.errors.values() for error in found]
+        return _answer(request, inbox.TYPE_PERSONAL, pk, error=" ".join(errors), title=title)
+    day = form.cleaned_data["remind_on"]
+    try:
+        personal.change(
+            row, remind_on=day, note=form.cleaned_data["note"], today=timezone.localdate()
+        )
+    except DomainError as refusal:
+        return _answer(request, inbox.TYPE_PERSONAL, pk, error=str(refusal), title=title)
+    return _answer(
+        request,
+        inbox.TYPE_PERSONAL,
+        pk,
+        notice=f"Meeldetuletus muudetud: {format_estonian_date(day)}.",
+        title=title,
+    )
+
+
+@login_required
+@require_http_methods(["POST"])
+def personal_remove(request: HttpRequest, pk: Any) -> HttpResponse:
+    """«Kustuta» on the reader's own reminder, upcoming, due or read."""
+    row = _own_personal_or_404(request, pk)
+    title = row.matter.title
     personal.remove(row)
-    messages.success(request, "Meeldetuletus eemaldatud.")
-    return _back(request)
+    return _answer(
+        request, inbox.TYPE_PERSONAL, pk, notice="Meeldetuletus eemaldatud.", title=title
+    )
 
 
 # ---------------------------------------------------------------------------

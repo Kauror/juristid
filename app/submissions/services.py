@@ -801,6 +801,9 @@ def void_mistaken_registration(
     from app.workflow.step_markers import DELETED_OPINION
 
     cancel_checks_of_submission(submission=submission, actor=actor, reason=DELETED_OPINION)
+    from app.notifications.colleague_acts import forget_opinion
+
+    forget_opinion(submission.pk)
     return submission
 
 
@@ -1285,6 +1288,7 @@ def mark_submission_sent_on_open_matter(
         )
         schedule_follow_up_of(sent, actor=actor)
         answer_initiative_deadline_of(sent, actor=actor)
+    _tell_owner_of(sent, actor=actor)
     return sent
 
 
@@ -1348,7 +1352,16 @@ def register_sent_opinion_on_open_matter(
         )
         schedule_follow_up_of(sent, actor=actor)
         answer_initiative_deadline_of(sent, actor=actor)
+    _tell_owner_of(sent, actor=actor)
     return sent
+
+
+def _tell_owner_of(sent: Submission, *, actor: Any) -> None:
+    """«Arvamus registreeritud» for the Teema's owner, when a colleague did it."""
+    from app.notifications.colleague_acts import tell_owner
+    from app.notifications.enums import ColleagueAct
+
+    tell_owner(matter=sent.matter, actor=actor, act=ColleagueAct.OPINION, source_id=sent.pk)
 
 
 def schedule_follow_up_of(submission: Submission, *, actor: Any = None) -> None:

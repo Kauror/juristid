@@ -114,12 +114,7 @@ something (`notificationsPageStale`), so the page never contradicts the panel.
               {% if row.note %}<span class="notifrow__source">{{ row.note }}</span>{% endif %}
             </div>
             <div class="notifrow__actions">
-              <form method="post" action="{% url 'notifications:personal_remove' pk=row.pk %}">
-                {% csrf_token %}
-                <input type="hidden" name="tagasi" value="teavitused">
-                <button type="submit" class="notificon" title="Kustuta"
-                        aria-label="Kustuta meeldetuletus: {{ row.matter.title }}"><svg class="notificon__svg" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
-              </form>
+              {% include "notifications/_personal_actions.html" with reminder=row matter_title=row.matter.title tagasi="teavitused" %}
             </div>
           </li>
         {% endfor %}
@@ -159,14 +154,17 @@ something (`notificationsPageStale`), so the page never contradicts the panel.
               <span class="notifrow__date">{{ item.date_label }}</span>
               {% if item.note %}<span class="notifrow__source">{{ item.note }}</span>{% endif %}
             </div>
-            {% if item.can_unread %}
+            {% if item.can_unread or item.own_reminder %}
               <div class="notifrow__actions">
+                {% if item.can_unread %}
                 <form method="post" action="{{ item.unread_url }}">
                   {% csrf_token %}
                   <input type="hidden" name="tagasi" value="teavitused">
                   <button type="submit" class="button button--quiet button--tiny"
                           aria-label="Märgi lugemata: {{ item.title }}">Märgi lugemata</button>
                 </form>
+                {% endif %}
+                {% if item.own_reminder %}{% include "notifications/_personal_actions.html" with reminder=item.own_reminder matter_title=item.title tagasi="teavitused" %}{% endif %}
               </div>
             {% endif %}
           </li>

@@ -22,7 +22,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.matters import week_overview as wo
-from app.matters.models import MatterAssignmentNotice
+from app.matters.models import Matter, MatterAssignmentNotice
 from app.matters.person_work import unread_assignment_notices
 from app.matters.services import (
     assign_matter,
@@ -57,6 +57,7 @@ def closed_and_handed_over(specialist, other_specialist):
     # Raised months before anybody reopens the file.
     long_ago = timezone.now() - dt.timedelta(days=120)
     MatterAssignmentNotice.objects.filter(pk=notice.pk).update(created_at=long_ago)
+    Matter.objects.filter(pk=matter.pk).update(closed_at=long_ago - dt.timedelta(days=1))
     return matter, notice, long_ago
 
 
@@ -93,6 +94,25 @@ def test_reopening_raises_no_notice_where_there_was_none(specialist, other_speci
 
     assert not MatterAssignmentNotice.objects.filter(matter=matter).exists()
     assert unread_assignment_notices(other_specialist) == []
+
+
+def test_a_hand_over_from_before_the_closure_does_not_come_back(specialist, other_specialist):
+    """Owner, 22.12.2026: the owner had the Teema on their desk until it was closed."""
+    matter = factories.MatterFactory(owner=specialist, stage=stage("consultation"))
+    assign_matter(matter=matter, owner=other_specialist, actor=specialist)
+    assert len(unread_assignment_notices(other_specialist)) == 1
+    close_matter(
+        matter=matter,
+        disposition=Disposition.MONITORING_STOPPED,
+        actor=specialist,
+        follow_ups_confirmed=True,
+    )
+
+    reopen_matter_into_stage(matter=matter, stage=stage("consultation"), actor=specialist)
+
+    assert unread_assignment_notices(other_specialist) == []
+    notice = MatterAssignmentNotice.objects.get(matter=matter)
+    assert notice.viewed_at is None and notice.superseded_at is not None
 
 
 def test_a_read_or_superseded_notice_is_not_refreshed(

@@ -14,7 +14,9 @@ nothing else:
 3. unread «Uus asi» receipts (ADR 0051 unchanged: personal, acknowledged only
    by its own POST);
 4. the reader's own «Lisa meeldetuletus» reminders whose day has come
-   (`app.notifications.personal`, owner 2026-11-16);
+   (`app.notifications.personal`, owner 2026-11-16), a colleague's «Vaata üle»,
+   and what a colleague did on the reader's Teema — «Arvamus registreeritud»,
+   «Teema suletud» (`app.notifications.colleague_acts`, owner 2026-12-22);
 5. «Registris uus dokument»: the register watch found something new on a Teema
    the reader owns, and it still waits (`app.register_watch.notices`,
    docs/adr/0217 §6);
@@ -120,6 +122,8 @@ class InboxItem:
     can_read: bool = False
     #: The commencement row the existing answer forms render (ADR 0188).
     reminder: Any = None
+    #: The reader's own «Lisa meeldetuletus», which «Muuda» and «Kustuta» are offered on.
+    own_reminder: Any = None
     #: Extra context words: who is responsible, for a management notice.
     note: str = ""
     sort_title: str = field(default="", compare=False)
@@ -155,7 +159,7 @@ class InboxItem:
 
     @property
     def has_menu(self) -> bool:
-        return self.can_read or self.can_unread or self.can_defer
+        return self.can_read or self.can_unread or self.can_defer or bool(self.own_reminder)
 
     def _route(self, verb: str) -> str:
         name, key = _ROUTES[(self.type, verb)]
@@ -413,29 +417,42 @@ REVIEW_LABEL = "Vaata üle"
 
 
 def _requester(row: Any) -> str:
-    """«Saatis Marko» on a «Vaata üle»; nothing on the person's own reminder."""
+    """«Saatis Marko» on a «Vaata üle», «Marko» on what Marko did; nothing on the
+    person's own reminder."""
     sender = row.requested_by if row.requested_by_id else None
-    return f"Saatis {sender.get_short_name()}" if sender is not None else ""
+    if sender is None:
+        return ""
+    name = str(sender.get_short_name())
+    return name if row.event else f"Saatis {name}"
+
+
+def _personal_label(row: Any) -> str:
+    if row.event:
+        return str(row.get_event_display())
+    return REVIEW_LABEL if row.requested_by_id else PERSONAL_LABEL
 
 
 def personal_item(
     row: Any, today: date, *, state: str = STATE_UNREAD, can_unread: bool = False
 ) -> InboxItem:
     """One of the reader's own reminders (`PersonalReminder`) as an item."""
+    from app.notifications import personal
+
     unread = state == STATE_UNREAD
     return InboxItem(
         type=TYPE_PERSONAL,
-        kind=ACTION,
+        kind=INFO if row.event else ACTION,
         title=row.matter.title,
-        label=REVIEW_LABEL if row.requested_by_id else PERSONAL_LABEL,
+        label=_personal_label(row),
         date=row.remind_on,
         date_label=f"{format_estonian_date(row.remind_on)} · {_when(row.remind_on, today)}",
         url=reverse("matters:matter_detail", kwargs={"pk": row.matter_id}),
         is_unread=unread,
         pk=row.pk,
-        section=SECTION_ACTION,
+        section=SECTION_INFO if row.event else SECTION_ACTION,
         can_read=unread,
         note=_requester(row) or row.note,
+        own_reminder=row if personal.is_own(row) else None,
         at=row.created_at,
         state=state,
         can_unread=can_unread,

@@ -1845,6 +1845,7 @@ CLASSIFIED_ELSEWHERE: dict[str, str] = {
     # sweep's notice, resolved by ``recipient=request.user``.
     "notifications:candidates_read": "C: the recipient's own read stamp on a new-topics notice",
     "notifications:candidates_unread": "C: the recipient's own new-topics notice stamp, undone",
+    "notifications:personal_change": "C: the recipient's own reminder, another day or note",
     "notifications:personal_remove": "C: removes the recipient's own reminder",
     "notifications:settings": "C: the signed-in person's own notification preferences",
     "notifications:reset_settings": "C: resets the signed-in person's own preferences",

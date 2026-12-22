@@ -61,7 +61,7 @@ class ReviewResult:
 
 def _unread_requests(matter: Any) -> Any:
     return PersonalReminder.objects.filter(
-        matter=matter, requested_by__isnull=False, read_at__isnull=True
+        matter=matter, requested_by__isnull=False, event="", read_at__isnull=True
     )
 
 
