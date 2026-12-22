@@ -71,7 +71,9 @@ LATER_TOOL_NAMES = {
 #: sha256 of the eight read tools' `tools/list` entries (sorted by name, canonical
 #: JSON) as Phase 1 published them (f01af05a). Writes on or off, they must not move:
 #: ChatGPT keeps a frozen snapshot and the read contract is docs/adr/0185 §2.
-READ_TOOLS_SHA256 = "7a12b97f53c32dc2fb27f1ad65b1e200104da46afb2e6d09a2d436ca3da8c503"
+#: Re-recorded once, 22.12.2026: mcp 2.4.0 no longer emits the generated `title` labels
+#: in `outputSchema`; names, descriptions, inputs and output types were compared equal.
+READ_TOOLS_SHA256 = "e022905fe9134a923e659ab9de5216aeefb7bade522551ce49bfb07e6e6a7264"
 
 WRITE_TOKEN = "write-token-0123456789"  # noqa: S105 - a stand-in
 GATEWAY_KEY = "gateway-key-not-to-be-logged"
