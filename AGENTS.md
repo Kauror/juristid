@@ -79,6 +79,10 @@ Do not introduce without measured need and explicit approval:
 
 - Prefer boring, explicit, well-tested code over clever abstractions.
 - Keep domain rules in named services/use cases rather than views/templates.
+- Do not make two apps import each other, and do not make `app.core` import
+  another app: `tests/test_app_dependency_ratchet.py` records the pairs that
+  already do and fails on a new one. An import moved inside a function still
+  counts.
 - Add tests for every material business rule.
 - Add migration/import fixtures for historical edge cases.
 - CI must run before merge.
