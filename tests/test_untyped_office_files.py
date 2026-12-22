@@ -47,12 +47,18 @@ def test_a_stated_type_is_never_corrected(normal_matter, capture_evidence):
 
 
 def test_a_file_already_stored_untyped_is_read_by_its_name_and_queued(
-    normal_matter, capture_evidence
+    normal_matter, capture_evidence, monkeypatch
 ):
+    # As the eight were stored: before anything looked at the name. The column
+    # is immutable, so the row cannot be made untyped afterwards.
+    monkeypatch.setattr(
+        "app.documents.services.recorded_mime_type", lambda *, mime_type, **_: mime_type
+    )
+
     def settled(name):
         version = capture_evidence(normal_matter, ZIP + name.encode(), name, UNTYPED)
         DocumentVersion.objects.filter(pk=version.pk).update(
-            mime_type=UNTYPED, extraction_state=ExtractionState.NOT_APPLICABLE
+            extraction_state=ExtractionState.NOT_APPLICABLE
         )
         version.refresh_from_db()
         return version
