@@ -7,7 +7,9 @@ Signed containers (`.asice`/`.bdoc`, `app.documents.extraction.asic`, KO
 9.12.2026) and Word 97-2003 documents (`.doc`, `app.documents.extraction.word97`)
 were settled NOT_APPLICABLE while nothing could open them, so none of them is in
 the reader's queue. DigiDoc containers (`.ddoc`, `app.documents.extraction.ddoc`)
-joined them on 21.12.2026 (data audit, KO «Open and read these»). `--apply` puts exactly
+joined them on 21.12.2026 (data audit, KO «Open and read these»), and files an
+import stored untyped though their name says Word, Excel, PDF or another format
+that is read (`containers.parsing_mime_type`) on 22.12.2026. `--apply` puts exactly
 the reviewed list back to PENDING — the current version of a live Document,
 nothing else changed — and the ordinary extraction worker does the rest: it reads
 each one; a container's files become Documents under it, and are read in turn.
@@ -27,23 +29,28 @@ from django.db.models import F, Q
 
 from app.documents.containers import (
     DDOC_MIME_TYPE,
-    SIGNED_CONTAINER_EXTENSIONS,
     SIGNED_CONTAINER_MIME_TYPE,
+    UNTYPED_MIME_TYPE,
+    parsing_mime_type,
 )
 from app.documents.enums import ExtractionState
+from app.documents.extraction import supported_mime_types
 from app.documents.models import DocumentVersion
+from app.documents.uploads import EXTENSION_MIME_TYPES
 
 WORD97_MIME_TYPE = "application/msword"
 
 
 def newly_readable() -> Any:
+    readable = supported_mime_types()
     named = Q()
-    for extension in SIGNED_CONTAINER_EXTENSIONS:
-        named |= Q(original_filename__iendswith=extension)
+    for extension, mime_type in EXTENSION_MIME_TYPES.items():
+        if mime_type in readable:
+            named |= Q(original_filename__iendswith=extension)
     return (
         DocumentVersion.objects.filter(
             Q(mime_type__in=[SIGNED_CONTAINER_MIME_TYPE, DDOC_MIME_TYPE, WORD97_MIME_TYPE])
-            | (Q(mime_type="application/octet-stream") & named),
+            | (Q(mime_type=UNTYPED_MIME_TYPE) & named),
             extraction_state=ExtractionState.NOT_APPLICABLE,
             document__removed_at__isnull=True,
             document__current_version_id=F("pk"),
@@ -66,10 +73,11 @@ class Command(BaseCommand):
         teemad = Counter(v.document.matter_id for v in found)
         closed = sum(1 for v in found if not v.document.matter.is_open)
         words = sum(1 for v in found if v.mime_type == WORD97_MIME_TYPE)
-        untyped = sum(1 for v in found if v.mime_type == "application/octet-stream")
+        untyped = sum(1 for v in found if v.mime_type == UNTYPED_MIME_TYPE)
         ddocs = sum(1 for v in found if v.mime_type == DDOC_MIME_TYPE)
+        containers = sum(1 for v in found if parsing_mime_type(v) == SIGNED_CONTAINER_MIME_TYPE)
         self.stdout.write(f"faile                        {len(found)}")
-        self.stdout.write(f"ümbrikke (.asice/.bdoc)      {len(found) - words - ddocs}")
+        self.stdout.write(f"ümbrikke (.asice/.bdoc)      {containers}")
         self.stdout.write(f"DigiDoc-ümbrikke (.ddoc)     {ddocs}")
         self.stdout.write(f"Wordi 97-2003 (.doc)         {words}")
         self.stdout.write(f"teemasid                     {len(teemad)}")
