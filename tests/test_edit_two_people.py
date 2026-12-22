@@ -9,7 +9,11 @@ from html import unescape
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
+from app.matters.enums import ResponseDeadlineChange, ResponseDeadlineOutcome
+from app.matters.models import MatterResponseDeadline
+from app.matters.response_deadlines import change_response_deadline, resolve_response_deadline
 from app.matters.services import (
     MATTER_EDIT_CONFLICT,
     assign_matter,
@@ -23,6 +27,7 @@ from app.matters.services import (
     set_policy_area_other,
     set_policy_areas,
 )
+from app.submissions.enums import SubmissionStatus
 from app.taxonomy.models import LegalInstrumentType, PolicyArea
 from tests import factories
 
@@ -216,3 +221,110 @@ def test_a_changed_base_is_no_base(signed_in, full, specialist, other_specialist
     assert response.status_code == 409
     full.refresh_from_db()
     assert full.owner_id == other_specialist.pk and full.title == "Algne pealkiri"
+
+
+# ---------------------------------------------------------------------------
+# The deadline: taken over with nothing asked about it
+# ---------------------------------------------------------------------------
+
+DEADLINE = dt.date(2026, 11, 30)
+
+
+@pytest.fixture
+def asked(full, specialist):
+    change_response_deadline(matter=full, deadline=DEADLINE, actor=specialist)
+    full.refresh_from_db()
+    return full
+
+
+def _left_over(sent) -> dict:
+    """What the page may still hold from its deadline questions."""
+    return {
+        "change": "REPLACED",
+        "previous_outcome": "ANSWERED",
+        "previous_submission": str(sent.pk),
+        "previous_note": "Vana vastus",
+        "previous_answered_on": "3.11.2026",
+    }
+
+
+@pytest.fixture
+def opinion(asked, capture_evidence):
+    version = capture_evidence(asked, b"%PDF-1.4 synthetic", "arvamus.pdf", "application/pdf")
+    return factories.SubmissionFactory(
+        matter=asked, status=SubmissionStatus.SENT, sent_at=timezone.now(), final_version=version
+    )
+
+
+@pytest.mark.parametrize("questions", [False, True])
+def test_a_deadline_a_colleague_answered_stays_answered(
+    signed_in, asked, other_specialist, opinion, questions
+):
+    page = _opened(signed_in, asked)
+    assert page["response_deadline"] == "30.11.2026"
+    resolve_response_deadline(
+        matter=asked,
+        outcome=ResponseDeadlineOutcome.ANSWERED,
+        actor=other_specialist,
+        submission=opinion,
+    )
+    history = list(MatterResponseDeadline.objects.filter(matter=asked).values())
+    assert len(history) == 1
+
+    extra = _left_over(opinion) if questions else {}
+    response = signed_in.post(_url(asked), {**page, **extra, "brief_summary": "Parandatud."})
+
+    assert response.status_code == 302
+    asked.refresh_from_db()
+    assert asked.response_deadline is None
+    assert asked.brief_summary == "Parandatud."
+    assert list(MatterResponseDeadline.objects.filter(matter=asked).values()) == history
+
+
+@pytest.mark.parametrize("questions", [False, True])
+def test_a_deadline_a_colleague_moved_stays_moved(
+    signed_in, asked, other_specialist, opinion, questions
+):
+    page = _opened(signed_in, asked)
+    moved_to = DEADLINE + dt.timedelta(days=14)
+    change_response_deadline(
+        matter=asked,
+        deadline=moved_to,
+        actor=other_specialist,
+        change=ResponseDeadlineChange.MOVED,
+    )
+    history = list(MatterResponseDeadline.objects.filter(matter=asked).values())
+    assert len(history) == 1
+
+    extra = _left_over(opinion) if questions else {}
+    response = signed_in.post(_url(asked), {**page, **extra, "brief_summary": "Parandatud."})
+
+    assert response.status_code == 302
+    asked.refresh_from_db()
+    assert asked.response_deadline == moved_to
+    assert asked.brief_summary == "Parandatud."
+    assert list(MatterResponseDeadline.objects.filter(matter=asked).values()) == history
+
+
+def test_the_deadline_answers_are_read_from_the_merged_page(
+    signed_in, asked, other_specialist, opinion, monkeypatch
+):
+    """Not from the page as posted: its questions were about the old deadline."""
+    from app.matters import workspace
+
+    page = _opened(signed_in, asked)
+    change_response_deadline(
+        matter=asked,
+        deadline=DEADLINE + dt.timedelta(days=14),
+        actor=other_specialist,
+        change=ResponseDeadlineChange.MOVED,
+    )
+    seen: dict = {}
+    save = workspace.edit_matter
+    monkeypatch.setattr(workspace, "edit_matter", lambda **kw: (seen.update(kw), save(**kw))[1])
+
+    signed_in.post(_url(asked), {**page, **_left_over(opinion), "brief_summary": "Parandatud."})
+
+    assert seen["deadline_change"] == seen["previous_outcome"] == seen["previous_note"] == ""
+    assert seen["previous_submission"] is None
+    assert seen["previous_answered_on"] is None

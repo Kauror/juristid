@@ -6610,13 +6610,13 @@ FIELD_SERVICES = {
 }
 
 
-def _named_answer(request: HttpRequest, matter: Matter) -> Any:
+def _named_answer(request: HttpRequest, matter: Matter, post: QueryDict) -> Any:
     """The sent opinion a deadline form named as the answer, if this reader may see it.
 
     Looked up among this Matter's sent opinions visible to the reader, so a
     crafted id names nothing; an unknown one is no answer rather than an error.
     """
-    wanted = request.POST.get("previous_submission") or ""
+    wanted = post.get("previous_submission") or ""
     if not wanted:
         return None
     return next(
@@ -6625,7 +6625,7 @@ def _named_answer(request: HttpRequest, matter: Matter) -> Any:
     )
 
 
-def _posted_answer_day(request: HttpRequest) -> Any:
+def _posted_answer_day(post: QueryDict) -> Any:
     """«Millal vastus läks?» as `Muuda teemat` posted it, or ``None`` (FUNB-01).
 
     Read the way the header's form reads it (`EstonianDateField`); a day that
@@ -6635,7 +6635,7 @@ def _posted_answer_day(request: HttpRequest) -> Any:
 
     from app.core.widgets import EstonianDateField
 
-    raw = request.POST.get("previous_answered_on") or ""
+    raw = post.get("previous_answered_on") or ""
     if not raw.strip():
         return None
     try:
@@ -6771,10 +6771,10 @@ def matter_edit(request: HttpRequest, pk: Any) -> HttpResponse:
             response_deadline=data.get("response_deadline"),
             deadline_change=post.get("change", ""),
             previous_outcome=post.get("previous_outcome", ""),
-            previous_submission=_named_answer(request, matter),
+            previous_submission=_named_answer(request, matter, post),
             previous_note=post.get("previous_note", ""),
             previous_answer_kind=post.get("previous_answer_kind", ""),
-            previous_answered_on=_posted_answer_day(request),
+            previous_answered_on=_posted_answer_day(post),
             policy_areas=list(data.get("policy_areas") or []),
             policy_area_other=data.get("policy_area_other") or "",
             stage=data.get("stage"),
