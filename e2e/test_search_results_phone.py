@@ -46,7 +46,8 @@ def test_a_phone_title_takes_the_row_and_at_most_two_lines(page, base_url, width
     assert not _overflows(page), width
     assert metrics["width"] > width * 0.6, metrics
     assert metrics["right"] <= width + 1, metrics
-    assert metrics["height"] <= 2 * metrics["line"] + 2, metrics
+    # Two lines, and the 4 px above and below a link has since 22.12.2026.
+    assert metrics["height"] <= 2 * metrics["line"] + 10, metrics
     assert metrics["whiteSpace"] == "normal", metrics
 
 
@@ -59,7 +60,8 @@ def test_a_desktop_title_stays_one_dense_line(page, base_url, width):
     metrics = _title_metrics(page)
     assert not _overflows(page), width
     assert metrics["whiteSpace"] == "nowrap", metrics
-    assert metrics["height"] <= metrics["line"] + 2, metrics
+    # One line, with the 24 px a link is given since 22.12.2026.
+    assert 24 <= metrics["height"] < 2 * metrics["line"], metrics
 
 
 @pytest.mark.parametrize("width", (*PHONE, *DESKTOP))

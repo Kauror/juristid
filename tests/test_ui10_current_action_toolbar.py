@@ -387,7 +387,7 @@ def test_a_closed_matter_has_no_toolbar(signed_in, specialist, normal_matter):
         matter=normal_matter, disposition="COMPLETED", actor=specialist, follow_ups_confirmed=True
     )
     zone = _zone(_detail(signed_in, normal_matter))
-    assert "Puudub — teema on suletud" in zone
+    assert "Puudub" in zone
     for absent in ("curact__tools", "data-curact-toggle", "<form", "<button"):
         assert absent not in zone
 

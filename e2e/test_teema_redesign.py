@@ -223,7 +223,7 @@ def test_closing_through_hetkeseis_leaves_a_readable_past(page, base_url):
     page.goto(url)
     expect(page.locator(".badge--state.badge--inactive")).to_have_text("Mitteaktiivne")
     expect(page.locator(".banner--closed")).to_contain_text("Jõustus või töö lõppes")
-    expect(page.locator("#praegune-tegevus")).to_contain_text("teema on suletud")
+    expect(page.locator("#praegune-tegevus")).to_contain_text("Puudub")
     # No writable next step and no workspace at all (docs/adr/0075, brief §31).
     expect(page.locator("#lisa-teemale")).to_have_count(0)
     expect(page.locator("label.uxcomp__q")).to_have_count(0)

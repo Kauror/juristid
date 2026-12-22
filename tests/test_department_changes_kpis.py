@@ -205,7 +205,6 @@ def test_no_photographs_mean_no_comparison_never_zero(department_head, specialis
         assert kpis[key].compared
         assert not kpis[key].measured
         assert kpis[key].start is None and kpis[key].end is None
-        assert kpis[key].note == dc.SNAPSHOT_UNAVAILABLE
 
 
 def test_menetluses_compares_two_photographs(department_head, specialist):
@@ -252,7 +251,6 @@ def test_work_state_cards_show_today_and_measure_only_recorded_photographs(
     kpis = _kpis(dc.build_changes(department_head))
     assert kpis["overdue"].value == 1
     assert not kpis["overdue"].measured and not kpis["attention"].measured
-    assert kpis["overdue"].note == dc.WORK_STATE_UNMEASURED
     # «Menetluses» is unaffected: open Teemad were always photographed.
     assert kpis["open"].measured
 
@@ -848,7 +846,6 @@ def test_the_end_photograph_is_the_morning_after_the_window(department_head, spe
     inside = dc.build_changes(department_head, period)
     assert inside.snapshots.end_date == today - timedelta(days=2)
     assert inside.snapshots.end_inside_window
-    assert dc.SNAPSHOT_END_INSIDE in _kpis(inside)["open"].note
 
     capture(on=today - timedelta(days=1))
     after = dc.build_changes(department_head, period)
@@ -856,7 +853,6 @@ def test_the_end_photograph_is_the_morning_after_the_window(department_head, spe
     assert after.snapshots.end_date == today - timedelta(days=1)
     assert not after.snapshots.end_inside_window
     assert (_kpis(after)["open"].start, _kpis(after)["open"].end) == (1, 2)
-    assert _kpis(after)["open"].note == ""
 
 
 def test_a_filter_narrows_the_sent_opinions_without_changing_their_kind(

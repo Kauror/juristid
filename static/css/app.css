@@ -1248,7 +1248,7 @@ p.formnote {
  * real row («ARVAMUSE TÄHTAEG 15.12.2026»), so narrowing it would clip dates.
  * Nothing below 1200px is affected — this column is not rendered there. */
 .table--register .table__lastactivity {
-  width: 144px;
+  width: 150px;
 }
 
 /* The two date columns hold their widest real content at Tavaline (above); at
@@ -1260,7 +1260,7 @@ p.formnote {
 }
 
 :root[data-text-size="suur"] .table--register .table__lastactivity {
-  width: 152px;
+  width: 158px;
 }
 
 :root[data-text-size="vaga-suur"] .table--register .table__date {
@@ -13769,6 +13769,13 @@ section:has(.pw-more[open]) tbody.uxextra {
   margin: 3px 0 0;
 }
 
+
+/* On paper, and with scripts off, every row reads open: its words once. */
+@media print, (scripting: none) {
+  #teema-vaade-wrap .uxtl__gist--closed {
+    display: none;
+  }
+}
 
 @media screen and (scripting: enabled) {
   #teema-vaade-wrap .uxtl__item--open .uxtl__gist--closed,

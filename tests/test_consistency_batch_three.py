@@ -587,7 +587,19 @@ def test_a_broad_period_is_one_thing_on_every_surface(
 
 
 EXACT_CASES = [
-    pytest.param(-1, PAST, id="eile"),
+    # Overdue, and still a day of this Monday-to-Sunday week (22.12.2026).
+    pytest.param(
+        -1,
+        (
+            wi.BAND_OVERDUE,
+            frozenset({wi.WORK_OVERDUE, wi.WORK_DEADLINE_THIS_WEEK}),
+            None,
+            False,
+            False,
+            True,
+        ),
+        id="eile",
+    ),
     pytest.param(
         0,
         (wi.BAND_WEEK, frozenset({wi.WORK_DEADLINE_THIS_WEEK}), "tana", True, True, False),

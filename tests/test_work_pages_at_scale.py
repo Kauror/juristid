@@ -137,7 +137,9 @@ STATISTIKA_BUDGET = 41  # L-158 +1
 #: +1 for «Minu vaated» (UX-007, docs/adr/0222): the signed-in person's own saved
 #: views, read once for the chip strip — a fixed cost of the page, measured the
 #: same at 36 and 72 rows, never per row.
-TEEMAD_BUDGET = 30
+#: +1 for the scheduled steps the «Järgmiseks» cell names (22.12.2026, P3-022): one
+#: prefetch for the page, never per row.
+TEEMAD_BUDGET = 31
 
 
 def _days_ago(days: int) -> datetime.datetime:

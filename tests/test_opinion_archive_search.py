@@ -431,7 +431,7 @@ def test_a_refused_query_says_so_instead_of_showing_an_empty_list(client, reader
     response = client.get(reverse("legacy_import:opinion_archive_browse"), {"q": "a" * 501})
     assert response.status_code == 200
     body = response.content.decode()
-    assert "tähemärki" in body
+    assert "Otsingutekst on liiga pikk." in body
     assert "Ükski arhiivi kiri" not in body
 
 

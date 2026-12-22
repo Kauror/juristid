@@ -273,13 +273,12 @@ def test_statistika_does_not_scroll_the_document_sideways(page, base_url, width)
 
 
 @pytest.mark.parametrize("width", [375, 420])
-def test_every_statistika_tab_is_still_reachable_inside_its_own_scroller(page, base_url, width):
-    """Kept, not hidden and not abbreviated.
+def test_every_statistika_tab_is_in_sight_on_a_phone(page, base_url, width):
+    """Kept, not hidden, not abbreviated, and not past the window's edge.
 
-    All four tabs stay there and each one can be brought into view. A fix that
-    dropped a tab, folded the row into two lines or truncated a label would
-    satisfy the assertion above and be worse than the defect. (Since 2026-11-17
-    the data pages live under Haldus, and four tabs may fit without scrolling.)
+    All seven tabs stay in this one menu (the data pages are back in it since
+    2026-12-22). On a phone they take the lines they need: a strip cut at the
+    edge hid the last tabs, and nothing on the screen said they were there.
     """
     page.set_viewport_size({"width": width, "height": 812})
     sign_in(page, base_url, MARTIN)
@@ -288,29 +287,11 @@ def test_every_statistika_tab_is_still_reachable_inside_its_own_scroller(page, b
 
     nav = page.locator("nav.tabs")
     tabs = nav.locator("a")
-    assert tabs.count() == 4, tabs.count()
-
-    # The row's box is inside the viewport; anything wider scrolls inside it.
-    box = nav.bounding_box()
-    assert box is not None and box["x"] >= -1 and box["x"] + box["width"] <= width + 1
-
-    # And the last tab can be reached, which is what the scroller is for.
-    last = tabs.last
-    last.scroll_into_view_if_needed()
-    page.wait_for_timeout(120)
-    last_box = last.bounding_box()
-    assert last_box is not None and last_box["width"] > 0
-    assert last_box["x"] + last_box["width"] <= width + 1
-
-    # Not wrapped: one row, so the active tab's underline stays on the heading's
-    # own line.
-    assert (
-        nav.evaluate(
-            "node => { const rows = new Set([...node.querySelectorAll('a')]"
-            ".map(a => Math.round(a.getBoundingClientRect().top))); return rows.size; }"
-        )
-        == 1
-    )
+    assert tabs.count() == 7, tabs.count()
+    for index in range(tabs.count()):
+        box = tabs.nth(index).bounding_box()
+        assert box is not None and box["width"] > 0
+        assert box["x"] >= -1 and box["x"] + box["width"] <= width + 1, (index, box)
 
 
 def test_the_teema_tabs_keep_the_row_they_had(page, base_url):

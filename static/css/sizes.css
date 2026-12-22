@@ -319,6 +319,18 @@
     font-size: var(--typography-size-meta);
   }
 
+  /* The deadline owed goes under the step's day, in the value's column: beside
+     it, the two ran past the edge of the screen. */
+  .table--register tbody td.table__date[class] {
+    flex-wrap: wrap;
+  }
+
+  .table--register tbody td.table__date > .dateowed {
+    flex: 0 1 calc(100% - 7.5rem - var(--spacing-2));
+    margin-left: auto;
+    white-space: normal;
+  }
+
   .table--register tbody td > .table__clip {
     flex: 1 1 auto;
     width: auto;

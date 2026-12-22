@@ -192,13 +192,12 @@ def test_the_aruandlus_block_holds_the_three_approved_year_rows(client, departme
 # ---------------------------------------------------------------------------
 
 
-def test_the_deadline_week_runs_today_to_sunday(department_head, specialist, midweek):
-    """Work still ahead, so the window starts now — the same one Minu töö uses.
+def test_the_deadline_week_runs_monday_to_sunday(department_head, specialist, midweek):
+    """«Sel nädalal» is the calendar week on every page (owner, 22.12.2026).
 
-    Deliberately not the entry window. A deadline that passed on Monday is
-    overdue, and the Seis strip and the intervention list are where the
-    department is told about it; counting it again under *sel nädalal* would say
-    there is still time.
+    It started today here and on Monday on Minu asjad, so the same words gave
+    two numbers (P2-006). A deadline that passed on Monday is both overdue and
+    this week's.
 
     One Matter per date, because the figure this now reads counts Matters where
     the retired row counted date rows — four dates on one Matter would be a 1
@@ -223,7 +222,7 @@ def test_the_deadline_week_runs_today_to_sunday(department_head, specialist, mid
 
     page = dep.build_department(department_head, is_head=True, today=midweek)
 
-    assert next(f for f in page.seis if f.key == "week").value == 2
+    assert next(f for f in page.seis if f.key == "week").value == 3
 
 
 # ---------------------------------------------------------------------------

@@ -1147,7 +1147,7 @@ def test_a_bad_opinion_query_does_not_take_the_register_down(signed_in, speciali
 
     assert response.status_code == 200
     assert "Ükskõik milline teema" in register_section_of(body)
-    assert "tähemärki" in opinion_section_of(body)
+    assert "Otsingutekst on liiga pikk." in opinion_section_of(body)
 
 
 def test_the_section_costs_a_fixed_number_of_queries(

@@ -209,7 +209,7 @@ def test_5_a_saved_muu_is_in_the_swap_above_teema_loodud_with_its_words(signed_i
         assert muu < created[0], rows
     # Its closed line says what it is about.
     gist = re.search(
-        r'<span class="uxtl__gist" id="sissekanne-[^"]+-sisu-algus">([^<]*)</span>',
+        r'<span class="uxtl__gist ?" id="sissekanne-[^"]+-sisu-algus">([^<]*)</span>',
         response.content.decode(),
     )
     assert gist and gist.group(1) == "Ministeeriumi kiri selgitas ajakava."
@@ -223,7 +223,7 @@ def test_5_a_long_description_is_cut_on_the_closed_line(signed_in, specialist):
 
     _save_muu(signed_in, matter, words)
 
-    gist = re.search(r'class="uxtl__gist"[^>]*>([^<]*)<', _page(signed_in, matter)).group(1)
+    gist = re.search(r'class="uxtl__gist ?"[^>]*>([^<]*)<', _page(signed_in, matter)).group(1)
     assert gist.endswith("…")
     assert len(gist) <= 90
 
@@ -299,7 +299,7 @@ def test_5_a_correction_renews_the_words_out_of_band(signed_in, specialist):
     assert response.status_code == 200
     body = response.content.decode()
     assert (
-        f'<span class="uxtl__gist" id="sissekanne-{entry.pk}-sisu-algus" hx-swap-oob="true">'
+        f'<span class="uxtl__gist " id="sissekanne-{entry.pk}-sisu-algus" hx-swap-oob="true">'
         "Parandatud kirjeldus.</span>"
     ) in body
     entry.refresh_from_db()

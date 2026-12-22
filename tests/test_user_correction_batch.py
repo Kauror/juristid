@@ -681,11 +681,11 @@ def test_an_ordinary_upload_can_be_removed_and_leaves_no_trace_on_the_matter(
     assert (
         signed_in.get(reverse("documents:download", kwargs={"pk": version.pk})).status_code == 404
     )
-    # A second press from a stale tab changes nothing.
-    assert (
-        signed_in.post(reverse("documents:remove", kwargs={"pk": plain_document.pk})).status_code
-        == 404
+    # A second press from a stale tab changes nothing, and says why.
+    again = signed_in.post(
+        reverse("documents:remove", kwargs={"pk": plain_document.pk}), follow=True
     )
+    assert "See dokument on vahepeal eemaldatud." in again.content.decode()
     assert ChangeEvent.objects.filter(event_type=ChangeEventType.DOCUMENT_REMOVED).count() == 1
 
 

@@ -13,7 +13,8 @@ one representative element is measured at Väike, Tavaline, Suur and Väga suur,
 on a desktop (1440) and a phone (375):
 
 * at Tavaline it is exactly its frozen size (no default page moved);
-* the four sizes grow strictly, smallest to largest;
+* no size is under 12 px (owner, 22.12.2026), and above that floor the sizes
+  grow, smallest to largest;
 * on the phone, no size makes the page scroll sideways; on the desktop the
   register's date cells never run into the next column.
 """
@@ -30,6 +31,9 @@ KEY = "juristid-text-size"
 #: Smallest to largest; ``None`` is Tavaline (no key at all).
 SIZES = ("vaike", None, "suur", "vaga-suur")
 
+#: The smallest text anywhere, in pixels (owner, 22.12.2026).
+FLOOR = 12.0
+
 #: The first Teema in the register, whichever the seed made first.
 TEEMA = "teema"
 
@@ -44,7 +48,7 @@ SURFACES: list[tuple[Persona, str, list[tuple[str, str, str]]]] = [
             ("filter chip", ".uxchip", "12px"),
             ("filter trigger", ".filterpanel__trigger", "12px"),
             ("table text", "td.table__title", "13px"),
-            ("table header", "th.table__title", "10px"),
+            ("table header", "th.table__title", "12px"),
             ("navigation", ".topnav__link", "13px"),
         ],
     ),
@@ -53,15 +57,15 @@ SURFACES: list[tuple[Persona, str, list[tuple[str, str, str]]]] = [
         "/haldus/",
         [
             ("Haldus navigation", ".haldusnav__link", "13px"),
-            ("navigation group", ".haldusnav__grouplabel", "11px"),
-            ("status label", ".statechip", "11px"),
+            ("navigation group", ".haldusnav__grouplabel", "12px"),
+            ("status label", ".statechip", "12px"),
         ],
     ),
     (
         SANDRA,
         "/teemad/uus/",
         [
-            ("form label", "label.field__label", "11px"),
+            ("form label", "label.field__label", "12px"),
             ("choice chip", ".chip__name", "12px"),
         ],
     ),
@@ -76,15 +80,15 @@ SURFACES: list[tuple[Persona, str, list[tuple[str, str, str]]]] = [
             ("timeline date", ".uxtl__msdate", "12px"),
             ("timeline text", ".uxtl__mswhat", "13px"),
             ("timeline count", ".uxtl__count", "12px"),
-            ("small button", "button.button--tiny", "11px"),
+            ("small button", "button.button--tiny", "12px"),
         ],
     ),
     (
         HEAD,
         "/osakond/",
         [
-            ("timeline kind label", ".uxtl__kind", "10px"),
-            ("row status meaning", ".interrow__meaning", "10.5px"),
+            ("timeline kind label", ".uxtl__kind", "12px"),
+            ("row status meaning", ".interrow__meaning", "12px"),
             ("section tab", ".topband .tabs__tab", "13px"),
             ("feed filter", ".feedfilter__item", "12px"),
         ],
@@ -149,4 +153,6 @@ def test_each_surface_scales_with_the_text_size(page, base_url, width, persona, 
     _choose(page, None)
 
     for name, values in measured.items():
-        assert values == sorted(values) and len(set(values)) == len(values), (name, values)
+        assert values == sorted(values) and values[0] >= FLOOR, (name, values)
+        above = [value for value in values if value > FLOOR]
+        assert len(set(above)) == len(above) and above, (name, values)

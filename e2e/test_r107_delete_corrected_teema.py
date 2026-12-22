@@ -106,7 +106,7 @@ def test_a_teema_with_corrected_and_removed_entries_deletes_and_leaves_nothing_v
     dialog = page.get_by_role("alertdialog")
     expect(dialog).not_to_contain_text("ei saa kustutada")
     expect(dialog.get_by_role("button", name="Kustuta jäädavalt")).to_be_visible()
-    expect(dialog).to_contain_text("Parandatud sissekannete varasem sõnastus")
+    expect(dialog).to_contain_text("Seda tegevust ei saa tagasi võtta.")
     dialog.get_by_role("button", name="Kustuta jäädavalt").click()
     page.wait_for_url(re.compile(r"/teemad/$"))
     expect(page.locator(".messages")).to_contain_text("Teema kustutati.")

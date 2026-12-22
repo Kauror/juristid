@@ -327,7 +327,10 @@ def test_a_link_to_a_row_opens_it(seeded, base_url):
     page.wait_for_load_state("networkidle")
     entry = page.locator(f"#{anchor}")
     expect(toggle_of(entry)).to_have_attribute("aria-expanded", "true")
-    expect(entry.get_by_text("Avalik sissekanne, mida kõik näevad.")).to_be_visible()
+    expect(
+        entry.locator(".richtext").get_by_text("Avalik sissekanne, mida kõik näevad.")
+    ).to_be_visible()
+    expect(entry.locator(".uxtl__gist")).to_be_hidden()
 
 
 def test_without_scripting_every_row_reads_open(browser, browser_context_args, base_url):
@@ -338,7 +341,10 @@ def test_without_scripting_every_row_reads_open(browser, browser_context_args, b
         open_matter(page, base_url, OPEN_TITLE)
         history = page.locator("#ajalugu-loend")
         expect(history.locator(".uxtl__file").first).to_be_visible()
-        expect(history.get_by_text("Avalik sissekanne, mida kõik näevad.")).to_be_visible()
+        expect(
+            history.locator(".richtext").get_by_text("Avalik sissekanne, mida kõik näevad.")
+        ).to_be_visible()
+        expect(history.locator(".uxtl__gist--closed").first).to_be_hidden()
         toggles = history.locator(".uxtl__toggle")
         assert toggles.count()
         for index in range(toggles.count()):

@@ -101,8 +101,9 @@ def test_the_row_states_the_plan_and_then_what_is_still_owed(page, base_url):
 
 
 def test_the_second_line_is_subordinate_to_the_first(page, base_url):
-    """Smaller, and underneath. A second date at the same weight would leave the
-    column asking the reader which of two instructions to follow."""
+    """Never larger, and underneath. A second date at the same weight
+    would leave the column asking the reader which of two instructions to follow.
+    (No text is under 12 px since 22.12.2026, so the two may be one size.)"""
     sign_in(page, base_url, SANDRA)
     open_register(page, base_url)
     cell = seeded_row(page).locator("td.table__date").first
@@ -116,7 +117,8 @@ def test_the_second_line_is_subordinate_to_the_first(page, base_url):
     below = secondary.bounding_box()
     assert top is not None and below is not None
     assert below["y"] >= top["y"] + top["height"] - 1, "the obligation must sit under the plan"
-    assert font_size(cell.locator(".dateowed__label")) < font_size(primary)
+    label = cell.locator(".dateowed__label")
+    assert font_size(label) <= font_size(primary)
 
 
 def test_the_row_is_still_not_in_the_registers_late_work(page, base_url):

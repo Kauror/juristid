@@ -152,7 +152,7 @@ def test_a_pasted_hash_finds_the_letter_it_names(page, base_url):
 def test_an_overlong_query_says_it_was_refused(page, base_url):
     sign_in(page, base_url, HEAD)
     page.goto(f"{base_url}{ARCHIVE_PATH}?q={'a' * 501}")
-    expect(page.locator(".notice")).to_contain_text("tähemärki")
+    expect(page.locator(".notice")).to_contain_text("Otsingutekst on liiga pikk.")
     expect(page.locator(".empty")).to_have_count(0)
 
 

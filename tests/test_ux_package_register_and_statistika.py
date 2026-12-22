@@ -112,7 +112,7 @@ def stepped(owner, title: str, on: date, **kwargs):
 
 def date_cells(body: str) -> list[str]:
     table = body[body.index('<table class="table table--register"') :]
-    return re.findall(r'<td class="table__date">(.*?)</td>', table, re.DOTALL)
+    return re.findall(r'<td class="table__date"[^>]*>(.*?)</td>', table, re.DOTALL)
 
 
 def test_a_planned_step_prints_its_date_without_plaanis(signed_in, specialist):

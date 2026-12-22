@@ -83,7 +83,7 @@ def test_intervention_total_counts_every_row_beyond_the_sixty_shown(
     assert page.intervention_total == expected_rows
     client.force_login(department_head)
     body = client.get("/osakond/").content.decode()
-    assert re.search(r"(\d+) rida", body).group(1) == str(expected_rows)
+    assert re.search(r'ovsection__meta">(\d+) teemat', body).group(1) == str(expected_rows)
 
 
 def test_intervention_total_below_the_cap_is_the_list_length(department_head, specialist, today):

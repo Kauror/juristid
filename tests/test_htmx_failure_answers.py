@@ -16,7 +16,6 @@ yours». The browser's half is `e2e/test_workspace_failures_and_drafts.py`.
 
 from __future__ import annotations
 
-import re
 from datetime import timedelta
 from urllib.parse import quote
 
@@ -31,6 +30,7 @@ from app.accounts import shared_gate
 from app.core.enums import Visibility
 from tests import factories
 from tests.gate import PASSWORD, apply_shared_gate
+from tests.page_bytes import without_tokens
 
 pytestmark = pytest.mark.django_db
 
@@ -202,11 +202,6 @@ def test_a_csrf_refusal_still_writes_nothing(strict, specialist):
 # -- 404 and 500 ----------------------------------------------------------------
 
 
-def _without_tokens(response) -> str:
-    """The page with its CSRF tokens taken out: they are masked anew each time."""
-    return re.sub(r'(?<=")[A-Za-z0-9]{64}(?=")', "", response.content.decode())
-
-
 def test_the_404_is_estonian_and_the_same_for_absent_and_invisible(client, administrator):
     # docs/adr/0181: a READER reads the restricted Matter; the person it is
     # invisible to is an outsider (ADMINISTRATOR without a grant).
@@ -220,8 +215,8 @@ def test_the_404_is_estonian_and_the_same_for_absent_and_invisible(client, admin
     assert invisible.status_code == missing.status_code == 404
     # The page has the ordinary top menu now, whose forms carry a token that is
     # masked anew each time; nothing else may differ.
-    body = _without_tokens(missing)
-    assert _without_tokens(invisible) == body
+    body = without_tokens(missing)
+    assert without_tokens(invisible) == body
     assert str(hidden.pk) not in body
     assert '<html lang="et"' in body
     assert "Lehte ei leitud" in body

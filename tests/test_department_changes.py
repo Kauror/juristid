@@ -1136,6 +1136,6 @@ def test_the_custom_chip_and_cross_year_rows_carry_the_year(department_head, spe
     changes = dc.build_changes(department_head, params, today=EDGE_TODAY)
     this_week = dc.build_changes(department_head, {"periood": "7"}, today=EDGE_TODAY)
 
-    assert changes.row_date_format == "d.m.Y"
-    assert this_week.row_date_format == "d.m"
+    assert changes.row_date_format == "j.n.Y"
+    assert this_week.row_date_format == "j.n"
     assert changes.period.bounds == "1.12.2025–31.1.2026"

@@ -109,7 +109,9 @@ def test_the_not_found_page_offers_search_and_the_main_pages(client, specialist)
         ("/otsing/", "Otsing"),
     ):
         assert f'<a href="{href}">{label}</a>' in body
-    assert '<a href="/">Avalehele</a>' in body
+    # The ordinary top menu, whose emblem leads home (owner, 22.12.2026).
+    assert 'class="topnav' in body
+    assert 'href="/"' in body
 
 
 def test_the_server_error_page_gives_a_time_to_quote():

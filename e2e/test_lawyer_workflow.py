@@ -450,11 +450,13 @@ def test_the_whole_lawyer_workflow(page, base_url, screenshots):
     # approved target names it rather than reciting the audit vocabulary
     # (docs/adr/0074 §14).
     assert any("arvamus välja" in row for row in rows), rows
-    # A row that only set a step reads as one line since docs/adr/0143.
-    assert any("järgmine tegevus – " in row for row in rows), rows
-    # Newest first: the send happened after the meeting was written up.
+    # The step was changed with `Muuda`, so it is the same step, corrected: it
+    # reads once, under «Praegune tegevus», and leaves no «Asendatud» row here
+    # (owner, 22.12.2026, P3-006).
+    assert not any("järgmine tegevus – " in row for row in rows), rows
+    # Newest first: the send happened after the note was written up.
     assert next(i for i, row in enumerate(rows) if "arvamus välja" in row) < next(
-        i for i, row in enumerate(rows) if "järgmine tegevus – " in row
+        i for i, row in enumerate(rows) if "märge: " in row
     )
 
     # -- Teemad ----------------------------------------------------------
