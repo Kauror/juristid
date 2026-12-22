@@ -46,6 +46,15 @@
 # KO 20.12.2026 («if it's free and no AI … let's run it all»): ka ülejäänud Postipoisi kirjade failid loetakse serveris (dokumendilugeja, ilma AI-ta). Kuupäev = paigalduse päev.
 # KO 21.12.2026 (andmeaudit, «Open and read these»): vanad DigiDoc (.ddoc) ümbrikud avatakse nagu .asice/.bdoc. Kuupäev = paigalduse päev.
 # KO 22.12.2026 («There could be edit and there's delete. Or why do we need the third one?»; ADR 0120): kustutatud arvamus kaob; «Registreeriti ekslikult» on kõikjalt ära. Kuupäev = paigalduse päev.
+# KO 22.12.2026 («Yes, fix the small ones»): kaks väikest viga kasutajaliidese testist. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+[[day]]
+date = 2026-12-23
+basis = "deployment"
+changes = [
+  "Teema: «Praegu avatud ka» rida ei kao enam vahepeal ära, kui kolleeg liigub sama teema teisele lehele või sulgeb ühe kahest avatud aknast.",
+  "Kui sisselogimine on aegunud, on teade koos lingiga «Logi uuesti sisse» nüüd lehe ülaosas. Varem oli see kellukese kõrval ja loetamatu.",
+]
+
 [[day]]
 date = 2026-12-22
 basis = "deployment"

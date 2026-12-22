@@ -61,6 +61,16 @@ def test_another_persons_open_page_is_named_and_goes_when_they_leave(page, brows
         page.reload()
         expect(line).to_have_text(re.compile(r"^Praegu avatud ka: Martin"))
 
+        # A second tab closed, and a move to another page of the Teema: still there.
+        second = theirs.new_page()
+        second.goto(address)
+        expect(second.locator("[data-also-open]")).to_have_text(re.compile("Sandra"))
+        second.close(run_before_unload=False)
+        other.reload()
+        expect(other.locator("[data-also-open]")).to_have_text(re.compile("Sandra"))
+        page.reload()
+        expect(line).to_have_text(re.compile(r"^Praegu avatud ka: Martin"))
+
         other.goto(f"{base_url}/teemad/")
         other.wait_for_load_state("networkidle")
         page.reload()
@@ -85,3 +95,34 @@ def test_a_phone_shows_the_page_without_sideways_scrolling(browser, base_url, ad
         )
     finally:
         phone.close()
+
+
+@pytest.mark.parametrize("width", [320, 375, 1280])
+def test_a_signed_out_bell_is_told_at_the_top_of_the_page(browser, base_url, width):
+    """It used to be squeezed into the bell's own box, one letter to a line."""
+    context = browser.new_context(base_url=base_url, viewport={"width": width, "height": 800})
+    try:
+        page = context.new_page()
+        sign_in(page, base_url, SANDRA)
+        page.route(
+            "**/teavitused/kell/**",
+            lambda route: route.fulfill(
+                status=401,
+                headers={"X-Juristid-Failure": "sign-in", "X-Juristid-Sign-In": "/konto/"},
+                body="",
+            ),
+        )
+        for address in ("/teemad/", "/minu-asjad/", "/osakond/", "/statistika/"):
+            page.goto(f"{base_url}{address}")
+            notice = page.locator("main > [data-request-failure]")
+            expect(notice).to_have_count(1)
+            expect(notice).to_contain_text("Sisselogimine on aegunud.")
+            expect(page.locator(".topbar [data-request-failure]")).to_have_count(0)
+
+            box = notice.bounding_box()
+            assert box is not None and box["width"] > width * 0.8 and box["height"] < 120, box
+            assert page.evaluate("document.documentElement.scrollWidth") <= width, address
+            # Nothing on the page lies over it: the way back in can be pressed.
+            notice.get_by_role("link", name="Logi uuesti sisse").click(trial=True)
+    finally:
+        context.close()

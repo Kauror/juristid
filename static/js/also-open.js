@@ -12,6 +12,9 @@
   var EVERY = 30000;
   var timer = null;
   var line = "";
+  /* Which open page this is: two tabs, or the page left and the one opened
+   * after it, are one person, who has left when the last of them has. */
+  var page = "";
 
   function slot() {
     return document.querySelector("[data-also-open]");
@@ -26,6 +29,7 @@
     var data = new URLSearchParams();
     var field = document.querySelector('input[name="csrfmiddlewaretoken"]');
     data.append("csrfmiddlewaretoken", field ? field.value : "");
+    data.append("leht", page);
     if (leaving) data.append("lahkun", "1");
     return data;
   }
@@ -68,6 +72,7 @@
 
   function start() {
     if (timer || !slot()) return;
+    page = Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
     timer = window.setInterval(tell, EVERY);
     tell();
   }
