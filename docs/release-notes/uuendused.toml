@@ -51,6 +51,8 @@ basis = "deployment"
 changes = [
   # KO 22.12.2026 (andmeaudit DA-15, «Do 1 to 5»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Dokumendid: Wordi ja Exceli failid, mis olid salvestatud tundmatu failitüübina, tuntakse nüüd ära ja nende tekst on otsingus.",
+  # KO 22.12.2026 («a little note on the right side»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Teema: kui Lovable'ist tulnud pealkirjas, õigusaktis või saabumise kuupäevas on teadaolev viga, on parema veeru lõpus väikeses kirjas «Viga Lovable'is» koos õige väärtusega. Kui viga Lovable'is parandatakse, kaob märge ise.",
 ]
 
 [[day]]

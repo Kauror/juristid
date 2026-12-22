@@ -480,4 +480,9 @@ whose addressee nobody recorded should look short, not incomplete.
       </form>
     </div>
   {% endif %}
+
+  {# What Lovable has wrong and Juristid keeps as received (`lovable_errors.error_lines`): last and quiet (KO, 22.12.2026). #}
+  {% if lovable_error_lines %}
+    <p class="railerror">Viga Lovable'is: {{ lovable_error_lines|join:"; " }}</p>
+  {% endif %}
 </aside>

@@ -99,6 +99,7 @@ from app.intelligence.selectors import (
     matter_intelligence,
 )
 from app.intelligence.selectors import work_victory_years as victory_years
+from app.legacy_import.lovable_errors import error_lines as lovable_error_lines
 from app.legacy_import.register_display import (
     register_facts_for,
     snapshot_label,
@@ -4391,6 +4392,8 @@ def _header_context(request: HttpRequest, matter: Matter) -> dict[str, Any]:
         "received_prefill_today": matter.is_open and matter.record_mode != RecordMode.ARCHIVE,
         "matter_policy_areas": list(matter.policy_areas.all()),
         "matter_legal_instruments": _legal_instrument_line(matter),
+        # A title, `Õigusakt` or `Saabus` Lovable has wrong, while it still does.
+        "lovable_error_lines": lovable_error_lines(matter),
         # **The header's `Tähtaeg` is `Arvamuse tähtaeg`, and only that.** The
         # approved target reads `Saabus` and `Tähtaeg` as a pair — when it
         # arrived, when Koda's answer is due — so the slot cannot be filled by
