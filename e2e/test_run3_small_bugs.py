@@ -126,3 +126,33 @@ def test_a_signed_out_bell_is_told_at_the_top_of_the_page(browser, base_url, wid
             notice.get_by_role("link", name="Logi uuesti sisse").click(trial=True)
     finally:
         context.close()
+
+
+def test_a_lost_connection_is_told_once_and_goes_when_the_bell_answers_again(page, base_url):
+    sign_in(page, base_url, SANDRA)
+    asked: list[bool] = []
+    lost = True
+
+    def answer(route):
+        asked.append(lost)
+        if lost:
+            route.abort()
+        else:
+            route.continue_()
+
+    page.route("**/teavitused/kell/**", answer)
+    page.goto(f"{base_url}/teemad/")
+    notice = page.locator("[data-request-failure]")
+    expect(notice).to_have_count(1)
+
+    ask_again = "() => document.body.dispatchEvent(new Event('notificationsChanged'))"
+    with page.expect_event(
+        "requestfailed", predicate=lambda request: "/teavitused/kell/" in request.url
+    ):
+        page.evaluate(ask_again)
+    expect(notice).to_have_count(1)
+    assert len(asked) == 2
+
+    lost = False
+    page.evaluate(ask_again)
+    expect(notice).to_have_count(0)
