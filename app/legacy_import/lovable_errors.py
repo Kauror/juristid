@@ -1,6 +1,6 @@
 """What Lovable has wrong about a Teema, as the rail says it (owner KO, 22.12.2026).
 
-Lovable owns the title, `Õigusakt` and `Saabunud` of a synchronised Teema, and
+Lovable owns the title, `Õigusakt` and `Saabus` of a synchronised Teema, and
 Juristid keeps what it receives. A confirmed error is noted beside the Teema
 (`LovableFieldError`) for exactly as long as the Teema still carries it: the note
 is compared with the stored value at every reading, so it cannot outlive the error.
@@ -44,7 +44,7 @@ def _line(error: LovableFieldError) -> str:
         return f"Pealkirjas «{error.wrong}», õige «{error.right}»"
     if error.field == LovableErrorField.LEGAL_ACT:
         return f"Õigusakt «{error.wrong}», õige «{error.right}»"
-    return f"Saabunud {_day(error.wrong)}, õige {_day(error.right)}"
+    return f"Saabus {_day(error.wrong)}, õige {_day(error.right)}"
 
 
 def _day(value: str) -> str:

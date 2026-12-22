@@ -50,7 +50,7 @@ def test_the_rail_says_what_is_wrong_and_what_is_right(client, matter, specialis
     page = client.get(reverse("matters:matter_detail", args=[matter.pk])).content.decode()
     assert "Viga Lovable'is" in page
     assert "Pealkirjas «muutmime», õige «muutmine»" in page
-    assert "Saabunud 9.3.2014, õige 7.2.2014" in page
+    assert "Saabus 9.3.2014, õige 7.2.2014" in page
     # The value itself stays as Lovable sent it.
     matter.refresh_from_db()
     assert "muutmime" in matter.title and matter.received_date == datetime.date(2014, 3, 9)

@@ -4392,7 +4392,7 @@ def _header_context(request: HttpRequest, matter: Matter) -> dict[str, Any]:
         "received_prefill_today": matter.is_open and matter.record_mode != RecordMode.ARCHIVE,
         "matter_policy_areas": list(matter.policy_areas.all()),
         "matter_legal_instruments": _legal_instrument_line(matter),
-        # A title, `Õigusakt` or `Saabunud` Lovable has wrong, while it still does.
+        # A title, `Õigusakt` or `Saabus` Lovable has wrong, while it still does.
         "lovable_error_lines": lovable_error_lines(matter),
         # **The header's `Tähtaeg` is `Arvamuse tähtaeg`, and only that.** The
         # approved target reads `Saabus` and `Tähtaeg` as a pair — when it
