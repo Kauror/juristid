@@ -419,7 +419,8 @@ there's delete. Or why do we need the third one?»
 An opinion deleted with «Kustuta» is no longer named on the `Koja arvamus` card,
 in `Teema käik`, on a document's `Seotud kirje` line, in «Saadetud arvamused»
 (any Olek), among the proposals on the «AI» tab or in search, the ChatGPT tools'
-search and record reads included. The status
+search and record reads included; nor on a linked write-up or as another Teema's
+background material. The status
 label is «Kustutatud» and the change-log line «Arvamus kustutatud»; like every
 other deletion, that line is in «Muudatused» only. This replaces docs/adr/0214
 amendment r104 §4's own line in `Teema käik`.

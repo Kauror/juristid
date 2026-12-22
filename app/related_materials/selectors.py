@@ -99,7 +99,7 @@ def confirmed_relations(matter: Matter, viewer: Any) -> list[ConfirmedRelation]:
 
 def background_materials(matter: Matter, viewer: Any) -> list[BackgroundItem]:
     """The background chosen for this Matter, that this reader may open."""
-    condition = Q(submission__in=Submission.objects.visible_to(viewer).values("pk"))
+    condition = Q(submission__in=Submission.objects.visible_to(viewer).not_deleted().values("pk"))
     if may_read_archive(viewer):
         condition |= Q(archive_binary__isnull=False)
     rows = (
