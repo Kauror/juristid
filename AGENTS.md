@@ -155,6 +155,9 @@ decisions, not omissions. Do not reverse one without the owner's explicit word.
 - **«Piiratud» is kept and unused.** Nothing is restricted today and it is
   not on the roadmap. Keep the feature and its tests; a finding that touches
   only restricted data needs no fix (see "Data and security").
+- **Ajalugu, Andmekvaliteet and Definitsioonid belong in Haldus**, not in
+  Statistika's menu (docs/adr/0221). They were moved once and moved back the
+  same day.
 - **The browser tab name is the owner's choice** and has changed twice;
   `tests/test_page_titles.py` holds the current one. Do not "correct" it.
 - **Dates are written two ways on purpose**: unpadded full dates, padded
