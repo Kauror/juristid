@@ -1089,6 +1089,10 @@ STYLE_FIXTURE = """
   /* The bar and the table head are sticky, which paints them across the middle
      of a full-page capture and hides what is behind them. */
   .topbar, .table thead th { position: static !important; }
+  /* A mask is the element's box, and these lines are set so tight that a letter's
+     dots or tail stand outside it. Room above and below, given back by the
+     margin, so the whole value is covered and nothing moves. */
+  .uxdl__title, .dateowed__value { padding-block: 4px; margin-block: -4px; }
 """
 
 

@@ -75,6 +75,11 @@
   gap: var(--spacing-1);
 }
 
+/* One line under an invitation, not the link's and the dashes. */
+a.railcard__add {
+  text-decoration: none;
+}
+
 .chart__fallback > summary {
   padding-block: 4px;
 }
