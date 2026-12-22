@@ -41,10 +41,13 @@ from app.legacy_import.lovable_sync_models import (
 from app.legacy_import.models import EvidencePilotRecord
 from app.matters.enums import ResponseDeadlineOutcome
 from app.matters.models import Matter, MatterResponseDeadline
+from app.matters.response_deadlines import deadline_revision
 from app.submissions.models import Submission
+from app.submissions.services import void_mistaken_registration
 from app.workflow.enums import ActionKind, ActionStatus, Disposition, Track
 from app.workflow.models import NextAction
 from app.workflow.step_markers import CLOSED_WITH_MATTER
+from tests import factories
 from tests.source_ownership_support import divergence_from_before_the_lock
 from tests.test_lovable_pilot import _apply, _package, pilot_on, world  # noqa: F401
 from tests.test_lovable_sync import _decisions, _matter, _run
@@ -2292,3 +2295,96 @@ def test_a_closed_teema_is_written_what_the_readiness_page_says(reference):
     for name in lovable_sync.CLOSED_NOT_WRITTEN:
         assert not lovable_sync.writes_automatically(name, closed=True)
     assert lovable_sync.writes_automatically("title", closed=True)
+
+
+# ---------------------------------------------------------------------------
+# Deleting a Koja arvamus that answered Lovable's request (docs/adr/0120, 22.12.2026)
+# ---------------------------------------------------------------------------
+
+
+def _answered_by_an_opinion(reference: dict[str, Any]) -> tuple[Any, Any]:
+    from tests.follow_ups import send_koja_arvamus
+
+    _run(reference, at=_at(0))
+    mari = reference["world"]["mari"]
+    matter = _matter("2026_253")
+    opinion = send_koja_arvamus(
+        matter,
+        mari,
+        [factories.OrganisationFactory()],
+        timezone.localdate(),
+        answers_deadline=deadline_revision(matter),
+    )
+    assert _matter("2026_253").response_deadline is None
+    return opinion, mari
+
+
+def _delete_opinion(opinion: Any, actor: Any) -> None:
+    void_mistaken_registration(submission=opinion, actor=actor, with_files=True)
+
+
+def test_a_deleted_opinions_deadline_is_lovables_own_request_again(reference):
+    """Lovable still has the day: reopened, and the night has nothing to say about it."""
+    opinion, mari = _answered_by_an_opinion(reference)
+    _run(reference, at=_at(1))  # held «answered in Juristid»
+    _delete_opinion(opinion, mari)
+    assert _matter("2026_253").response_deadline == dt.date.fromisoformat(REQUEST)
+
+    run = _run(reference, at=_at(2))
+
+    decision = _decisions(run, "2026_253").get("opinion_deadline")
+    assert decision is None or decision.outcome in (
+        SyncOutcome.UNCHANGED,
+        SyncOutcome.ALREADY_CONVERGED,
+    )
+    assert _matter("2026_253").response_deadline == dt.date.fromisoformat(REQUEST)
+    assert not MatterResponseDeadline.objects.filter(matter=_matter("2026_253")).exists()
+
+
+@pytest.mark.parametrize(
+    ("change", "outcome", "current"),
+    [
+        ({"arvamuse_tahtaeg": None}, ResponseDeadlineOutcome.CANCELLED, None),
+        (
+            {"valja": "saadetud", "valja_kuupaev": "2026-11-11"},
+            ResponseDeadlineOutcome.ANSWERED,
+            None,
+        ),
+        ({"valja": "ei saatnud"}, ResponseDeadlineOutcome.NOT_ANSWERING, None),
+        ({"arvamuse_tahtaeg": "2026-11-01"}, ResponseDeadlineOutcome.MOVED, "2026-11-01"),
+    ],
+)
+def test_a_deleted_opinion_never_brings_back_a_day_lovable_no_longer_has(
+    reference, change, outcome, current
+):
+    opinion, mari = _answered_by_an_opinion(reference)
+    reference["source"].edit("2026_253", **change)
+    _run(reference, at=_at(1))
+
+    _delete_opinion(opinion, mari)
+
+    day = dt.date.fromisoformat(current) if current else None
+    assert _matter("2026_253").response_deadline == day
+    row = MatterResponseDeadline.objects.get(matter=_matter("2026_253"))
+    assert (row.outcome, row.submission_id) == (outcome, None)
+
+    run = _run(reference, at=_at(2))
+    decision = _decisions(run, "2026_253").get("opinion_deadline")
+    assert decision is None or decision.outcome in (
+        SyncOutcome.UNCHANGED,
+        SyncOutcome.ALREADY_CONVERGED,
+    )
+    assert _matter("2026_253").response_deadline == day
+    assert MatterResponseDeadline.objects.filter(matter=_matter("2026_253")).count() == 1
+
+
+def test_a_day_lovable_moves_after_the_deletion_moves_the_same_request(reference):
+    opinion, mari = _answered_by_an_opinion(reference)
+    _delete_opinion(opinion, mari)
+    reference["source"].edit("2026_253", arvamuse_tahtaeg="2099-12-01")
+
+    _run(reference, at=_at(1))
+
+    assert _matter("2026_253").response_deadline == dt.date(2099, 12, 1)
+    row = MatterResponseDeadline.objects.get(matter=_matter("2026_253"))
+    assert row.outcome == ResponseDeadlineOutcome.MOVED

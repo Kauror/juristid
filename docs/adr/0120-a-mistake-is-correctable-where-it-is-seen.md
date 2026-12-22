@@ -437,9 +437,14 @@ added with that opinion and nothing else uses it»: «yes, sure»).
 
 **Changed.** Deleting a sent opinion («Kustuta») undoes what registering it did:
 
+- **Unless another sent opinion answers it.** Where one that went out on or after
+  the request still stands, the request names that opinion and nothing is owed;
+  of several, the first that went out.
 - **The request it answered is unanswered again.** On an open Teema with no
   current deadline and no later request, the deadline is current again with its
-  own request time. One a later request followed reads «Asendatud uue
+  own request time — on a synchronised Teema only while Lovable's last reading
+  still has that day; otherwise it ends or moves as Lovable says. One a later
+  request followed reads «Asendatud uue
   küsimisega»; the last one of a closed Teema ends as left by the closure. An
   answer the person had recorded without a document before linking the opinion
   stands on its own again, and a row with the person's own words keeps them.
@@ -447,7 +452,7 @@ added with that opinion and nothing else uses it»: «yes, sure»).
 - **The check it scheduled leaves `Teema käik`** unless somebody carried it out;
   it is cancelled with the reason «Arvamus kustutati».
 - **Its files leave Dokumendid** when they were added in the same save as the
-  opinion and nothing else uses them: no other record or opinion, no legal hold,
+  opinion and nothing else uses them: no other record or opinion, no newer version, no legal hold,
   not the Teema's own first files. A file already on the Teema when it was
   registered as sent stays. It is the ordinary removal: versions, bytes and
   events are kept.

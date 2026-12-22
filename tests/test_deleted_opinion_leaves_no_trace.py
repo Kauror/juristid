@@ -17,7 +17,7 @@ from django.utils import timezone
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.documents.models import Document
-from app.documents.services import link_document_to_record
+from app.documents.services import add_evidence_version, link_document_to_record
 from app.matters import work_items as wi
 from app.matters.enums import ResponseAnswerKind, ResponseDeadlineChange, ResponseDeadlineOutcome
 from app.matters.models import MatterResponseDeadline
@@ -29,6 +29,7 @@ from app.matters.response_deadlines import (
 )
 from app.matters.services import close_matter
 from app.matters.workspace import add_matter_koda_opinion, check_opinion_follow_up
+from app.reporting.opinions import opinion_facts
 from app.submissions.enums import SubmissionStatus
 from app.submissions.models import Submission
 from app.submissions.services import (
@@ -59,14 +60,14 @@ def _asked(owner, deadline):
     return matter
 
 
-def _opinion(matter, author, *, files=("arvamus.pdf",), answers=False, **extra):
+def _opinion(matter, author, *, files=("arvamus.pdf",), answers=False, sent_on=None, **extra):
     """`+ Koja arvamus`, the ordinary door: the file and the opinion in one save."""
     return add_matter_koda_opinion(
         matter=matter,
         author=author,
         uploads=[_pdf(name) for name in files],
         recipients=[factories.OrganisationFactory()],
-        sent_on=_day(0),
+        sent_on=sent_on or _day(0),
         answers_deadline=deadline_revision(matter) if answers else None,
         **extra,
     ).record
@@ -151,7 +152,11 @@ def test_a_closed_teema_stays_closed_with_nothing_owed(signed_in, specialist):
     opinion = _opinion(matter, specialist, answers=True)
     matter.refresh_from_db()
     close_matter(
-        matter=matter, disposition=Disposition.OTHER, actor=specialist, note="Sünteetiline"
+        matter=matter,
+        disposition=Disposition.OTHER,
+        actor=specialist,
+        reason="Sünteetiline",
+        follow_ups_confirmed=True,
     )
 
     _delete(signed_in, opinion)
@@ -248,6 +253,68 @@ def test_a_file_another_record_uses_stays(signed_in, specialist):
     _delete(signed_in, opinion)
 
     assert Document.objects.visible_to(specialist).filter(pk=document.pk).exists()
+
+
+def test_a_file_with_a_newer_version_stays(signed_in, specialist, other_specialist):
+    """The later version is somebody's work after the opinion's own save."""
+    matter = factories.MatterFactory(owner=specialist)
+    opinion = _opinion(matter, specialist)
+    document = opinion.final_version.document
+    add_evidence_version(
+        document=document,
+        content=b"%PDF-1.4 synthetic newer",
+        original_filename="uuem.pdf",
+        mime_type="application/pdf",
+        uploaded_by=other_specialist,
+    )
+
+    _delete(signed_in, opinion)
+
+    assert Document.objects.visible_to(specialist).filter(pk=document.pk).exists()
+
+
+def test_the_right_registration_becomes_the_answer_when_the_wrong_one_goes(signed_in, specialist):
+    """A answers the deadline, A2 is registered correctly, A is deleted: nothing is owed."""
+    matter = _asked(specialist, _day(1))
+    wrong = _opinion(matter, specialist, answers=True)
+    right = _opinion(matter, specialist, files=("oige.pdf",))
+
+    _delete(signed_in, wrong)
+
+    matter.refresh_from_db()
+    assert matter.response_deadline is None
+    row = MatterResponseDeadline.objects.get(matter=matter)
+    assert row.submission_id == right.pk
+    assert row.outcome == ResponseDeadlineOutcome.ANSWERED
+    assert set(wi.response_obligations(specialist)) == set()
+    assert len(opinion_facts(specialist)) == 1
+
+
+def test_of_several_standing_opinions_the_first_sent_answers_and_none_is_counted_twice(
+    signed_in, specialist
+):
+    matter = _asked(specialist, _day(1))
+    wrong = _opinion(matter, specialist, answers=True)
+    first = _opinion(matter, specialist, files=("b.pdf",))
+    _opinion(matter, specialist, files=("c.pdf",))
+
+    _delete(signed_in, wrong)
+
+    assert MatterResponseDeadline.objects.get(matter=matter).submission_id == first.pk
+    assert len(opinion_facts(specialist)) == 2
+
+
+def test_an_opinion_sent_before_the_request_does_not_answer_it(signed_in, specialist):
+    matter = factories.MatterFactory(owner=specialist)
+    _opinion(matter, specialist, files=("varasem.pdf",), sent_on=_day(-3))
+    change_response_deadline(matter=matter, deadline=_day(1), actor=specialist)
+    matter.refresh_from_db()
+    wrong = _opinion(matter, specialist, answers=True)
+
+    _delete(signed_in, wrong)
+
+    matter.refresh_from_db()
+    assert matter.response_deadline == _day(1)
 
 
 def test_an_operators_correction_leaves_the_file(specialist):

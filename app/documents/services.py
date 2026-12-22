@@ -1462,6 +1462,10 @@ def remove_files_of_deleted_opinion(*, submission: Any, matter: Any, actor: Any)
             continue
         if _another_opinion_uses(locked, submission):
             continue
+        # The save stored one version. A newer one is somebody's later work on
+        # the file, which was not added with the opinion.
+        if locked.versions.count() > 1:
+            continue
         removed.append(_take_off(locked, matter=matter, actor=actor))
     return removed
 
