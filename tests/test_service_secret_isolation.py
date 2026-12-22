@@ -797,10 +797,14 @@ def test_the_check_does_not_pass_over_the_writer(
 # db's DEFINITION moved 2026-12-17 (code QA, KO): `pg_stat_statements` loaded in `command:`,
 # and PGDATA bind-mounted from /mnt/disk1 instead of the /mnt/user FUSE share (the same
 # files). A maintenance step: its own release recreates `db` right after its backup.
+#
+# db's and tunnel's DEFINITIONS moved 2026-12-22 (update watch #796): the postgres:18 rebuild
+# 5bf055c7 (still 18.7) and cloudflared 2026.12.2. A maintenance step: the release that carries
+# them recreates both right after its backup.
 
 PINNED_DEFINITIONS = {
-    "db": "e6a1853c2b1642c8f7b8dc763cde972fb8442b8340d9f4d4babdc1ca3f7e8167",
-    "tunnel": "d9dcff80b65558e1689dbdf16b5fc55e6a7b7ad7c8c61d2cf8bba11498f4d566",
+    "db": "95dccf411e0146b341f1b7974d691be9226aa549e729e3dcd58926cf231cbc6f",
+    "tunnel": "1592600128e5fd5dad1dd0f4d2e5cc9bec51130118c97b0fcf76300e6b2c0720",
 }
 
 

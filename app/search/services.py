@@ -79,7 +79,7 @@ from django.db.models import (
     When,
     Window,
 )
-from django.db.models.expressions import Combinable
+from django.db.models.expressions import Expression
 from django.db.models.functions import Coalesce, Collate, Greatest, Lower, RowNumber, TruncDate
 
 from app.core.authorization import projected_visibility_q, scope_for_user
@@ -771,7 +771,7 @@ def bill_marks_spaced(term: str) -> str:
     return _COMPACT_BILL_MARK.sub(r"\1 \2", term)
 
 
-def _bill_mark_build(term: str, number: str, kind: str) -> tuple[Q, Combinable, Combinable]:
+def _bill_mark_build(term: str, number: str, kind: str) -> tuple[Q, Expression, Expression]:
     """A query that is nothing but a bill mark, answered as that mark and nothing else.
 
     The mark itself, in the `simple` vector: the number immediately followed by
@@ -801,7 +801,7 @@ def _bill_mark_build(term: str, number: str, kind: str) -> tuple[Q, Combinable, 
     return title_exact | mark, tier, SearchRank(F("search_simple"), mark_query)
 
 
-def _literal_build(term: str) -> tuple[Q, Combinable, Combinable]:
+def _literal_build(term: str) -> tuple[Q, Expression, Expression]:
     """«1+1» or «=1»: the characters as typed, in titles, names and identifiers.
 
     The word tiers read such a query as its digits, so «1+1» answered with every
@@ -928,7 +928,7 @@ def _any_case(term: str, normalized: str, column: str) -> Q:
     return found
 
 
-def _build(term: str) -> tuple[Q, Combinable, Combinable]:
+def _build(term: str) -> tuple[Q, Expression, Expression]:
     """Every tier as SQL: the eligibility predicate, the tier, the relevance.
 
     One predicate, and every arm of it is served by an index on this table's
