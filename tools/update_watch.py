@@ -400,7 +400,8 @@ def in_range(version: str, ranges: str) -> bool | None:
 def affecting_advisories(name: str, version: str, published: list[dict]) -> list[dict]:
     """The advisories a project published that cover the locked version.
 
-    The fixed release has the last word: a range is typed by hand and often has no end."""
+    A range with an end decides. One without an end, or that cannot be read, is decided by
+    the fixed release: ranges are typed by hand."""
     found = []
     for advisory in published:
         if advisory.get("withdrawn_at"):
@@ -410,12 +411,15 @@ def affecting_advisories(name: str, version: str, published: list[dict]) -> list
             if package.get("ecosystem") != "pip" or normalise(package.get("name") or "") != name:
                 continue
             fixed = (item.get("patched_versions") or "").strip()
-            covered = in_range(version, item.get("vulnerable_version_range") or "")
+            ranges = item.get("vulnerable_version_range") or ""
+            covered = in_range(version, ranges)
             fixes = [version_key(v) or () for v in re.findall(r"\d+(?:\.\d+)+", fixed)]
             have = version_key(version) or ()
             if covered is None:
                 covered = bool(fixes) and max(fixes) > have
-            elif fixes and max(fixes) <= have:
+            elif not re.search(r"[<=]\s*v?\d", ranges.replace(">=", ">")) and (
+                fixes and max(fixes) <= have
+            ):
                 covered = False  # ranges are often left open («>= 0.8») beside the fix
             if covered:
                 found.append(

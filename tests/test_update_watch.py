@@ -518,6 +518,16 @@ def test_a_range_without_an_end_stops_at_the_fixed_release() -> None:
     assert [a["id"] for a in uw.affecting_advisories("asgiref", "50.0.0", published)] == ["GHSA-b"]
 
 
+def test_a_range_with_an_end_is_not_overruled_by_an_older_fix() -> None:
+    published = [
+        _advisory("GHSA-a", ">= 7.0, <= 7.2.0", "6.9.5"),
+        _advisory("GHSA-b", "= 7.2.0", "6.9.5"),
+        _advisory("GHSA-c", ">= 7.0", "6.9.5"),
+    ]
+    found = uw.affecting_advisories("asgiref", "7.2.0", published)
+    assert [a["id"] for a in found] == ["GHSA-a", "GHSA-b"]
+
+
 def test_a_withdrawn_or_foreign_advisory_is_not_listed() -> None:
     published = [
         _advisory("GHSA-a", "< 9", withdrawn_at="2026-12-01T00:00:00Z"),

@@ -139,7 +139,7 @@ so nothing looked at it.
 * The watch also asks each locked package's own GitHub repository (the source link on PyPI) for its published
   advisories, direct dependency or not, and lists one whose range covers the locked version. One that pip-audit
   reported under any of its ids is not repeated. A range that cannot be read is decided by the fixed release.
-  Where a range has no end, the fixed release ends it. A package whose project is not on GitHub is covered by pip-audit alone. What leaves is the public package name.
+  Where a range has no end, the fixed release ends it; a range with an end decides alone. A package whose project is not on GitHub is covered by pip-audit alone. What leaves is the public package name.
 * `ci.yml`'s dependency gate is unchanged: it stays on pip-audit, so a pull request is not blocked by an advisory
   its author could not have seen there.
 * An advisory without a fix that was read and does not apply here is written down in `tools/update_policy.toml`
