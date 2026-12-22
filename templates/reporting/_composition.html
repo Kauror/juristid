@@ -20,7 +20,7 @@ difference (master specification 17.8, 18.10; Stage-2E brief 46, 60).
     </div>
     <div class="statview__tools">
       <span class="muted">
-        {% if item.result.definition.respects_period %}{{ reporting.period.label }}{% endif %}
+        {% if item.result.definition.respects_period %}{% if item.result.definition.time_basis == "REPORTING_YEAR" %}{{ reporting.period.register_label }}{% else %}{{ reporting.period.label }}{% endif %}{% endif %}
       </span>
       {% include "reporting/_block_tools.html" with key=item.result.key views=item.views %}
     </div>

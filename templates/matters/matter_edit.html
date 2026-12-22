@@ -85,6 +85,8 @@
       `guard_matter_revision`).
     {% endcomment %}
     {{ form.revision }}
+    {# What this page was opened on: a save changes only what was changed here (`edit_merge`). #}
+    {{ form.base }}
 
     {% if form.non_field_errors %}
       <p class="formerror" role="alert">{{ form.non_field_errors|first }}</p>

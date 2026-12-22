@@ -106,3 +106,21 @@ both work. Neither is better here:
 ## Migrations
 
 **None.** Every token is computed from data that already exists.
+
+## Amendment, 2026-12-22: `Muuda teemat` saves only what its person changed
+
+Owner, 22.12.2026, on the question whose value wins in a field you did not touch: the other person's; «your save then
+changes only the fields you changed yourself».
+
+The version refused a stale page, but the refused page still held every old value, so the second press wrote them all
+and a corrected summary took a hand-over back. The page therefore also carries what the record held when it was opened
+(`base`, a signed snapshot; `app/matters/edit_merge.py`). When the version is stale and the snapshot reads:
+
+1. An answer not changed on the page is taken over from the record. An answer changed only on the page is saved. Both
+   under the version the comparison was made against, so a third save in between is compared again.
+2. An answer both changed, to different values, comes back as the 409 page, which names those answers only and already
+   holds everybody else's changes. The second press is a decision about exactly what it named.
+3. Two boxes that are one answer (Valdkond and Õigusakt with their «Muu», Saatja with a typed name) are compared as one.
+4. An untouched «Menetluse link» box never puts back, or trips over, a link somebody else corrected or removed.
+
+A page without a readable snapshot is refused whole, as before. The other whole-record editors are unchanged.

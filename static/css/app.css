@@ -7360,6 +7360,30 @@ fieldset,
   display: none;
 }
 
+/* One very long word a person typed or pasted (an address, a file name) breaks
+   instead of stretching the page: Lühikokkuvõte, the facts rail, a closed
+   Teema's band, `Muu` under Valdkond, a read-only value and a Teema's name on
+   Minu asjad, Otsing, Dokumendid and Kõik muudatused (UI test 22.12.2026). */
+.summary__text,
+.railcard__opinion,
+.railcard__file,
+.banner__text,
+.field__help,
+.field__value,
+.pw-matter__title,
+.result__why,
+.doctable__sent,
+.changelog__matter {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The editor's form keeps its controls on one line; a sentence in it wraps. */
+.inlineedit__form .field__help {
+  max-width: 100%;
+  white-space: normal;
+}
+
 .summary__text {
   margin: 0;
   font-size: var(--typography-size-lg);
@@ -8577,7 +8601,9 @@ button.opinionmenu__item {
      value — so three senders pushed the rail past the right edge of the window
      by exactly that overhang. */
   min-width: 0;
-  overflow-wrap: break-word;
+  /* `anywhere`, not `break-word`: only it lets the rail's own column keep its
+     width around a word longer than the column. */
+  overflow-wrap: anywhere;
 }
 
 .rail .inlineedit__trigger:hover .railcard__value {
@@ -8752,11 +8778,6 @@ button.opinionmenu__item {
 .railcard__row--file {
   align-items: baseline;
   gap: var(--spacing-15);
-}
-
-.railcard__file {
-  min-width: 0;
-  overflow-wrap: break-word;
 }
 
 /* An opinion told apart by its send (docs/adr/0129 §9): the day and the
@@ -18679,6 +18700,9 @@ a.statcol:hover .statcol__value {
 
 /* The table scrolls inside its panel on a phone; the page never does. */
 .stattable__wrap {
+  /* Holds the cells' visually hidden words, which are positioned: without this
+     they stood outside the scrolling box and widened the page. */
+  position: relative;
   overflow-x: auto;
 }
 

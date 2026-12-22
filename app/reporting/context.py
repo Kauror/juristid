@@ -102,6 +102,21 @@ class Period:
         return self.start_year is None and self.end_year is None
 
     @property
+    def register_label(self) -> str:
+        """The period over a figure counted by the year in the Teema's number.
+
+        «Registriaasta 2026», so it is never read as what arrived in 2026: a
+        Teema can carry a 2026 number and have arrived in 2025 (KO 22.12.2026).
+        A span of days counts by arrival and keeps its own label, as does «Kõik
+        aastad».
+        """
+        if self.is_day_range or self.start_year is None or self.end_year is None:
+            return self.label
+        if self.start_year == self.end_year:
+            return f"Registriaasta {self.start_year}"
+        return f"Registriaastad {self.start_year}–{self.end_year}"
+
+    @property
     def years(self) -> list[int]:
         if self.start_year is None or self.end_year is None:
             return []

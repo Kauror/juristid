@@ -247,3 +247,56 @@ def test_the_grouped_tail_of_a_chart_is_never_a_link(world, reporting_context):
     assert trimmed[-1].url == ""
     assert trimmed[-1].value == sum(range(5, 20))
     assert "15" in trimmed[-1].note
+
+
+#: Every kind of period the page offers: a year, a span of years, all of them,
+#: the last twelve months and a chosen span of days.
+_PERIODS = ("kaesolev", "12kuud", "viimased5", "koik", "2026-01-01..2026-03-31")
+
+
+@pytest.mark.parametrize("period", _PERIODS)
+@pytest.mark.parametrize("key", _LINKED_TOTALS)
+def test_a_total_opens_its_own_list_whatever_the_period(
+    key, period, client, world, reporting_context
+):
+    """«281 avatud teemat» opened a list of 218 (UI test 22.12.2026).
+
+    The link of a figure counted as of now dropped the year and kept the
+    period's days.
+    """
+    client.force_login(world.martin)
+    result = compute(key, reporting_context(world.martin, period=period))
+    if result.drillthrough_url:
+        assert total_at(client, result.drillthrough_url) == result.value, f"{key} / {period}"
+
+
+@pytest.mark.parametrize("period", _PERIODS)
+@pytest.mark.parametrize("key", _LINKED_SEGMENTS)
+def test_a_segment_opens_its_own_list_whatever_the_period(
+    key, period, client, world, reporting_context
+):
+    client.force_login(world.martin)
+    result = compute(key, reporting_context(world.martin, period=period))
+    for segment in result.segments:
+        if segment.url:
+            assert total_at(client, segment.url) == segment.value, f"{key} / {segment.label}"
+
+
+def test_the_open_now_link_carries_no_day(client, world, reporting_context):
+    result = compute(
+        keys.ACTIVE_FULL_MATTERS, reporting_context(world.martin, period="2026-01-01..2026-03-31")
+    )
+    assert "saabus_" not in result.drillthrough_url
+
+
+def test_a_figure_counted_by_register_year_says_so():
+    from datetime import date
+
+    from app.reporting import context as ctx
+
+    today = date(2026, 12, 22)
+    labels = {key: ctx.parse_period(key, today).register_label for key in _PERIODS}
+    assert labels["kaesolev"] == "Registriaasta 2026"
+    assert labels["viimased5"] == "Registriaastad 2022–2026"
+    assert labels["koik"] == ctx.parse_period("koik", today).label
+    assert labels["12kuud"] == ctx.parse_period("12kuud", today).label
