@@ -1268,6 +1268,71 @@ def remove_duplicate_copy(*, document: Document, actor: Any = None) -> Document:
     return locked
 
 
+MISFILED_HAS_ATTACHMENTS = (
+    "Faili sees olevad failid on teemal eraldi dokumentidena; eemalda enne need: {names}."
+)
+
+
+@transaction.atomic
+def remove_misfiled_document(
+    *, document: Document, reason: str, moved_to: str = "", actor: Any = None
+) -> Document:
+    """Take a file that is about another subject off its Matter — open or closed.
+
+    For the data audit's reviewed list only (KO 22.12.2026,
+    `app.legacy_import.audit_corrections`), never a page's button: a person on a
+    closed Teema still has no way to take a file off it (docs/adr/0076). The same
+    soft removal as `remove_document`, with the written ``reason`` and the Teema
+    the file went to on the event. Refused where `removal_refusal` refuses, and
+    while files read out of this one (an e-mail's or an envelope's attachments)
+    still stand on the Matter: they are about the other subject too, and would
+    be left with no visible origin.
+    """
+    from app.documents.derivatives import EmailAttachmentLink
+    from app.matters.locks import lock_matter_for_evidence_integrity
+
+    if not reason.strip():
+        raise DomainError("Põhjus puudub.")
+    matter = lock_matter_for_evidence_integrity(document.matter_id)
+    locked = _locked_document(document)
+    if locked.is_removed:
+        raise DomainError("Fail on teemalt juba eemaldatud.")
+    refusal = removal_refusal(locked)
+    if refusal:
+        raise DomainError(refusal)
+    inside = sorted(
+        EmailAttachmentLink.objects.filter(
+            parent_version__document=locked,
+            attachment_version__document__matter=matter,
+            attachment_version__document__removed_at__isnull=True,
+        )
+        .exclude(attachment_version__document=locked)
+        .values_list("attachment_version__document__title", flat=True)
+        .distinct()
+    )
+    if inside:
+        raise DomainError(MISFILED_HAS_ATTACHMENTS.format(names=", ".join(inside)))
+    locked.removed_at = timezone.now()
+    locked.removed_by = actor if getattr(actor, "pk", None) is not None else None
+    locked.save(update_fields=["removed_at", "removed_by", "updated_at"])
+    record_change_event(
+        event_type=ChangeEventType.DOCUMENT_REMOVED,
+        matter=matter,
+        actor=actor,
+        obj=locked,
+        summary=locked.title[:200],
+        payload={
+            "role": locked.role,
+            "reason": "misfiled",
+            "note": reason.strip()[:500],
+            "moved_to": moved_to,
+            "versions": locked.versions.count(),
+            "current_sha256": locked.current_version.sha256 if locked.current_version else "",
+        },
+    )
+    return locked
+
+
 def _drawn_by_its_message(version: DocumentVersion) -> bool:
     """Whether the scan's rule calls this image a picture of its message.
 

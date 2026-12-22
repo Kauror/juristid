@@ -24,6 +24,10 @@ would use on the page, so the history shows the same events:
 * ``recipients_from_letters`` — every sent opinion with no addressee whose
   Postipoiss letter names one that resolves exactly, or through the reviewed
   ``aliases`` the file gives (raw spelling → organisation name).
+* ``move_documents`` — a file that is about another subject (owner 22.12): the
+  same bytes go to the Teema it belongs to, unless that Teema already holds
+  them, and the copy leaves the wrong one (`remove_misfiled_document`). With no
+  ``to`` the file only leaves. Rows run in the order given, after ``void``.
 
 **The list is data about real letters, so it is not in the repository** (the
 repository is public). It is a JSON file on the host::
@@ -34,7 +38,8 @@ repository is public). It is a JSON file on the host::
      "received_dates": [{"teema": "2023_26", "received_on": "YYYY-MM-DD", "reason": "..."}],
      "record_without_file": [{"kirja_id": "..."}],
      "recipients": [{"submission": "<uuid>", "organisations": ["..."]}],
-     "recipients_from_letters": {"aliases": {"MKM": "..."}}}
+     "recipients_from_letters": {"aliases": {"MKM": "..."}},
+     "move_documents": [{"document": "<uuid>", "to": "2024_170", "reason": "..."}]}
 
 All or nothing: one refused row and nothing is written.
 """
@@ -63,6 +68,7 @@ class AuditCorrectionReport:
     received_dates: list[str] = field(default_factory=list)
     recipients: list[str] = field(default_factory=list)
     without_file: list[str] = field(default_factory=list)
+    documents: list[str] = field(default_factory=list)
     recipients_from_letters: int = 0
     unresolved_letter_recipients: dict[str, int] = field(default_factory=dict)
     refused: list[str] = field(default_factory=list)
@@ -74,6 +80,7 @@ class AuditCorrectionReport:
             f"parandatud saatmiskuupäevi: {len(self.sent_dates)}",
             f"parandatud saabumiskuupäevi: {len(self.received_dates)}",
             f"failita arvamusi: {len(self.without_file)}",
+            f"valelt teemalt võetud faile: {len(self.documents)}",
             f"nimetatud saajaid: {len(self.recipients)}",
             f"kirjast võetud saajaid: {self.recipients_from_letters}",
             f"lahendamata kirja saajaid: {sum(self.unresolved_letter_recipients.values())}",
@@ -85,6 +92,7 @@ class AuditCorrectionReport:
             ("saadetud", self.sent_dates),
             ("saabunud", self.received_dates),
             ("failita", self.without_file),
+            ("fail", self.documents),
             ("saaja", self.recipients),
         ):
             lines += [f"  {label}: {row}" for row in rows]
@@ -106,6 +114,7 @@ def load_list(path: str | Path) -> dict[str, Any]:
         "record_without_file",
         "recipients",
         "recipients_from_letters",
+        "move_documents",
     }
     unknown = set(data) - known
     if unknown:
@@ -425,6 +434,72 @@ def _recipient(row: dict[str, Any], actor: Any, report: AuditCorrectionReport) -
     report.recipients.append(f"{_ref(submission.matter)} {before} -> {after}")
 
 
+MOVED_PREFIX = "teisaldatud"
+
+
+def _move_document(row: dict[str, Any], actor: Any, report: AuditCorrectionReport) -> None:
+    from app.documents.models import Document
+    from app.documents.services import (
+        add_evidence_version,
+        create_document,
+        evidence_storage,
+        remove_misfiled_document,
+    )
+    from app.matters.locks import lock_matter_for_evidence_integrity
+
+    document_id = row.get("document", "")
+    document = (
+        Document.objects.filter(pk=document_id).select_related("matter", "current_version").first()
+    )
+    if document is None:
+        raise DomainError(f"Faili {document_id} ei leitud.")
+    source = document.matter
+    target = _matter(row["to"]) if row.get("to") else None
+    version = document.current_version
+    if target is not None:
+        if target.pk == source.pk:
+            raise DomainError(f"{document_id}: fail on juba teemal {_ref(target)}.")
+        if version is None or document.versions.count() != 1:
+            raise DomainError(f"{document_id}: viia saab ainult ühe versiooniga faili.")
+    # Taken off first: a refusal must come before any bytes are written.
+    remove_misfiled_document(
+        document=document,
+        reason=(row.get("reason") or ""),
+        moved_to=_ref(target) if target is not None else "",
+        actor=actor,
+    )
+    outcome = "eemaldatud"
+    if target is not None and version is not None:
+        lock_matter_for_evidence_integrity(target.pk)
+        if Document.objects.filter(
+            matter=target, removed_at__isnull=True, current_version__sha256=version.sha256
+        ).exists():
+            outcome = f"{_ref(target)} (oli seal juba olemas)"
+        else:
+            with evidence_storage().open(version.storage_key, "rb") as handle:
+                content = handle.read()
+            copy = create_document(
+                matter=target,
+                title=document.title,
+                role=document.role,
+                created_by=actor,
+                visibility_override=document.visibility_override,
+                provenance_note=f"Teemalt {_ref(source)}. {document.provenance_note}".strip(),
+            )
+            add_evidence_version(
+                document=copy,
+                content=content,
+                original_filename=version.original_filename,
+                mime_type=version.mime_type,
+                uploaded_by=actor,
+                expected_sha256=version.sha256,
+                acquired_at=version.acquired_at,
+                source_identifier=f"{MOVED_PREFIX}:{document.pk}",
+            )
+            outcome = _ref(target)
+    report.documents.append(f"{_ref(source)} -> {outcome}: {document.title[:80]}")
+
+
 def _recipients_from_letters(
     spec: dict[str, Any], actor: Any, report: AuditCorrectionReport
 ) -> None:
@@ -474,6 +549,8 @@ def _recipients_from_letters(
 
 def apply(data: dict[str, Any], *, actor: Any, write: bool) -> AuditCorrectionReport:
     """Every row, in this order, in one transaction; rolled back unless ``write``."""
+    from django.db.models import Q
+
     from app.documents.models import DocumentVersion
     from app.legacy_import.postipoiss import SOURCE_PREFIX, _discard_rehearsal_bytes
 
@@ -487,6 +564,7 @@ def apply(data: dict[str, Any], *, actor: Any, write: bool) -> AuditCorrectionRe
         ("received_dates", _received_date),
         ("record_without_file", _record_without_file),
         ("recipients", _recipient),
+        ("move_documents", _move_document),
     )
     with transaction.atomic():
         sid = transaction.savepoint()
@@ -508,7 +586,9 @@ def apply(data: dict[str, Any], *, actor: Any, write: bool) -> AuditCorrectionRe
         else:
             written_keys = list(
                 DocumentVersion.objects.filter(
-                    source_identifier__startswith=f"{SOURCE_PREFIX}:", created_at__gte=started
+                    Q(source_identifier__startswith=f"{SOURCE_PREFIX}:")
+                    | Q(source_identifier__startswith=f"{MOVED_PREFIX}:"),
+                    created_at__gte=started,
                 ).values_list("storage_key", flat=True)
             )
             transaction.savepoint_rollback(sid)

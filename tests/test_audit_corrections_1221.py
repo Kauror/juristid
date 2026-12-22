@@ -7,12 +7,18 @@ from __future__ import annotations
 
 import io
 import json
+from pathlib import Path
 
 import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.utils import timezone
 
+from app.audit.enums import ChangeEventType
+from app.audit.models import ChangeEvent
+from app.documents.enums import DocumentRole
+from app.documents.models import Document
+from app.documents.services import add_evidence_version, create_document, evidence_storage
 from app.legacy_import import postipoiss
 from app.legacy_import.audit_corrections import apply
 from app.legacy_import.postipoiss_models import PairingState, PostipoissPairing
@@ -208,3 +214,97 @@ def test_a_letter_without_a_file_records_a_send_whose_content_is_unknown(
         {"record_without_file": [{"kirja_id": "V2014-0074"}]}, actor=specialist, write=True
     )
     assert again.refused and "juba arvamus" in again.refused[0]
+
+
+def _file(matter, content=b"wrong bill", title="555 seletuskiri.txt"):
+    document = create_document(matter=matter, title=title, role=DocumentRole.LEGACY_MATERIAL)
+    add_evidence_version(
+        document=document, content=content, original_filename=title, mime_type="text/plain"
+    )
+    return document
+
+
+def _live(matter):
+    return Document.objects.filter(matter=matter, removed_at__isnull=True)
+
+
+def _stored():
+    """Every object under the evidence root."""
+    return {p for p in Path(evidence_storage().location).rglob("*") if p.is_file()}
+
+
+def test_a_misfiled_file_moves_to_its_teema(evidence_root, matters, specialist):
+    source, target = matters
+    document = _file(source)
+    row = {"document": str(document.pk), "to": "2014_86", "reason": "Teise eelnõu fail"}
+
+    before = _stored()
+    rehearsal = apply({"move_documents": [row]}, actor=specialist, write=False)
+    assert rehearsal.refused == [] and len(rehearsal.documents) == 1
+    assert _live(source).count() == 1 and not _live(target).exists()
+    assert _stored() == before
+
+    report = apply({"move_documents": [row]}, actor=specialist, write=True)
+    assert report.refused == []
+    assert not _live(source).exists()
+    moved = _live(target).get()
+    assert moved.title == document.title and moved.role == document.role
+    assert moved.current_version.sha256 == document.current_version.sha256
+    with evidence_storage().open(moved.current_version.storage_key, "rb") as handle:
+        assert handle.read() == b"wrong bill"
+    event = ChangeEvent.objects.get(matter=source, event_type=ChangeEventType.DOCUMENT_REMOVED)
+    assert event.payload["moved_to"] == "2014_86" and event.payload["reason"] == "misfiled"
+
+    again = apply({"move_documents": [row]}, actor=specialist, write=True)
+    assert again.refused and "juba eemaldatud" in again.refused[0]
+
+
+def test_a_file_the_right_teema_already_holds_is_not_stored_twice(
+    evidence_root, matters, specialist
+):
+    source, target = matters
+    document = _file(source)
+    _file(target)
+    report = apply(
+        {"move_documents": [{"document": str(document.pk), "to": "2014_86", "reason": "x"}]},
+        actor=specialist,
+        write=True,
+    )
+    assert report.refused == [] and "juba olemas" in report.documents[0]
+    assert not _live(source).exists() and _live(target).count() == 1
+
+
+def test_a_sent_opinions_file_leaves_only_after_the_opinion_is_voided(applied, matters, specialist):
+    submission = applied.submission
+    document = submission.final_version.document
+    row = {"document": str(document.pk), "reason": "Teise teema arvamus"}
+
+    refused = apply({"move_documents": [row]}, actor=specialist, write=True)
+    assert len(refused.refused) == 1 and _live(matters[0]).filter(pk=document.pk).exists()
+
+    report = apply(
+        {
+            "void": [{"submission": str(submission.pk), "reason": "Teise teema arvamus"}],
+            "move_documents": [row],
+        },
+        actor=specialist,
+        write=True,
+    )
+    assert report.refused == []
+    assert not _live(matters[0]).filter(pk=document.pk).exists()
+
+
+def test_an_envelope_leaves_only_after_the_files_read_out_of_it(evidence_root, matters, specialist):
+    from app.documents.derivatives import EmailAttachmentLink
+
+    source = matters[0]
+    parent, child = _file(source, b"envelope", "kiri.txt"), _file(source, b"inside", "sees.txt")
+    EmailAttachmentLink.objects.create(
+        parent_version=parent.current_version, attachment_version=child.current_version, ordinal=1
+    )
+    rows = [{"document": str(d.pk), "reason": "Teine teema"} for d in (parent, child)]
+    refused = apply({"move_documents": rows}, actor=specialist, write=True)
+    assert len(refused.refused) == 1 and "sees.txt" in refused.refused[0]
+    assert _live(source).count() == 2
+    report = apply({"move_documents": rows[::-1]}, actor=specialist, write=True)
+    assert report.refused == [] and not _live(source).exists()
