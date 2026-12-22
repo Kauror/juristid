@@ -1,9 +1,10 @@
 name: Update watch
 
 # Every day, which updates exist for what Juristid runs and which advisories
-# name it (docs/adr/0242): the locked Python packages against PyPI and pip-audit,
+# name it (docs/adr/0242): the locked Python packages against PyPI, pip-audit and
+# the advisories their own GitHub projects published,
 # every digest-pinned image against its registry, and the vendored browser files
-# in tools/vendored.toml (htmx) against npm. It only reports: the result
+# in tools/vendored.toml against npm. It only reports: the result
 # is the run's summary and the one open issue labelled `update-watch`, whose
 # title, one-line summary and data the host monitor and Haldus → Uuendused read.
 # Nothing is bumped, no pull request is opened, nothing is deployed. Dependabot
@@ -68,7 +69,7 @@ jobs:
           python3 tools/update_watch.py --root .
           --audit audit-runtime.json --audit audit-dev.json
           --summary "$GITHUB_STEP_SUMMARY" --json update-watch.json
-          --publish-issue
+          --project-advisories --publish-issue
 
       - name: Keep the findings
         if: ${{ !cancelled() }}

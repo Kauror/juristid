@@ -10,6 +10,10 @@ WHAT IT LOOKS AT
   release is listed as a patch/minor or a major update. Django is one of them.
 * Advisories: the pip-audit JSON reports the workflow writes for the locked
   runtime and development sets (the same auditor and version as `ci.yml`).
+* The projects' own advisories: every locked package's GitHub repository (named
+  on PyPI) is asked for the advisories it published. A project publishes there
+  first; the databases pip-audit reads follow days later (22.12.2026: pypdf and
+  extract-msg had published fixes pip-audit did not know).
 * Container images: every `image@sha256:` pin in the Dockerfile and the Compose
   files (PostgreSQL, the Python and uv base images, cloudflared, the MCP tunnel
   client). The registry's current digest for the same tag is compared with the
@@ -74,6 +78,7 @@ POLICY = Path("tools") / "update_policy.toml"
 SUMMARY_RE = re.compile(r"<!-- update-watch-summary: (.*?) -->")
 DATA_RE = re.compile(r"<!-- update-watch-data: (\{.*?\}) -->", re.S)
 SUMMARY_LIMIT = 600
+NO_FIX = "no fixed release yet"
 TITLE_RE = re.compile(r"^Update watch: (\d+) security, (\d+) updates? \((\d{4}-\d{2}-\d{2})\)$")
 FINGERPRINT_RE = re.compile(r"<!-- update-watch-fingerprint: ([0-9a-f]*) -->")
 IMAGE_RE = re.compile(
@@ -257,6 +262,16 @@ def update_holds(root: Path) -> dict[str, Hold]:
     }
 
 
+def assessed_advisories(root: Path) -> dict[tuple[str, str], str]:
+    """Advisories read and found not to apply here ([[assessed]] in the policy): the reason
+    by package and id. It holds only while no fixed release exists."""
+    policy = root / POLICY
+    if not policy.is_file():
+        return {}
+    entries = tomllib.loads(policy.read_text(encoding="utf-8")).get("assessed", [])
+    return {(normalise(e["package"]), e["advisory"]): e["reason"] for e in entries}
+
+
 def newest_version_tag(current: str, tags: Iterable[str]) -> str | None:
     """The highest tag shaped like `current` (same `v` prefix, same number of parts), if newer."""
     shape = VERSION_TAG_RE.match(current)
@@ -288,6 +303,8 @@ class Findings:
     errors: list[str] = field(default_factory=list)
     #: Releases a decision keeps out (tools/update_policy.toml): named, not counted.
     held: list[dict] = field(default_factory=list)  # package, current, newest, reason
+    #: Advisories with no fix that were read and do not apply (same file): named, not counted.
+    assessed: list[dict] = field(default_factory=list)  # package, version, id, reason
     #: Everything that was looked at, current or not (Haldus → Uuendused lists it all):
     #: kind (python, image, vendored), name, current, newest (or ""), status.
     inventory: list[dict] = field(default_factory=list)
@@ -305,6 +322,7 @@ class Findings:
     def data(self, today: dt.date) -> str:
         """The result as JSON for an HTML comment: `>` escaped, so it cannot end the comment."""
         document = {"date": today.isoformat(), "fingerprint": self.fingerprint(), **self.__dict__}
+        del document["assessed"]  # in the report only: the application's reader has no place for it
         return json.dumps(document, sort_keys=True, separators=(",", ":")).replace(">", "\\u003e")
 
     @property
@@ -337,10 +355,105 @@ def advisories_from_audit(report: dict) -> list[dict]:
                     "package": dependency.get("name", "?"),
                     "version": dependency.get("version", "?"),
                     "id": vuln.get("id", "?"),
-                    "fixed": ", ".join(vuln.get("fix_versions", [])) or "no fixed release yet",
+                    "fixed": ", ".join(vuln.get("fix_versions", [])) or NO_FIX,
+                    "aliases": list(vuln.get("aliases", [])),
                 }
             )
     return found
+
+
+COMPARATOR_RE = re.compile(r"(<=|>=|<|>|==?)\s*v?(\d+(?:\.\d+)*)")
+GITHUB_REPOSITORY_RE = re.compile(
+    r"^https?://(?:www\.)?github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?(?:[/#?].*)?$"
+)
+
+
+def in_range(version: str, ranges: str) -> bool | None:
+    """Whether `version` is in an advisory's range («>= 0.34.0, <= 0.58.3», «||» between
+    alternatives); None when the text is not such a range (a maintainer types it freely)."""
+    have = version_key(version)
+    if have is None:
+        return None
+    result = False
+    for alternative in ranges.split("||"):
+        inside = True
+        for part in filter(None, (p.strip() for p in alternative.split(","))):
+            match = COMPARATOR_RE.fullmatch(part)
+            if not match:
+                return None
+            want = version_key(match.group(2)) or ()
+            width = max(len(have), len(want))
+            left = have + (0,) * (width - len(have))
+            right = want + (0,) * (width - len(want))
+            inside = inside and {
+                "<": left < right,
+                "<=": left <= right,
+                ">": left > right,
+                ">=": left >= right,
+            }.get(match.group(1), left == right)
+        if not alternative.strip():
+            return None
+        result = result or inside
+    return result
+
+
+def affecting_advisories(name: str, version: str, published: list[dict]) -> list[dict]:
+    """The advisories a project published that cover the locked version.
+
+    The fixed release has the last word: a range is typed by hand and often has no end."""
+    found = []
+    for advisory in published:
+        if advisory.get("withdrawn_at"):
+            continue
+        for item in advisory.get("vulnerabilities") or []:
+            package = item.get("package") or {}
+            if package.get("ecosystem") != "pip" or normalise(package.get("name") or "") != name:
+                continue
+            fixed = (item.get("patched_versions") or "").strip()
+            covered = in_range(version, item.get("vulnerable_version_range") or "")
+            fixes = [version_key(v) or () for v in re.findall(r"\d+(?:\.\d+)+", fixed)]
+            have = version_key(version) or ()
+            if covered is None:
+                covered = bool(fixes) and max(fixes) > have
+            elif fixes and max(fixes) <= have:
+                covered = False  # ranges are often left open («>= 0.8») beside the fix
+            if covered:
+                found.append(
+                    {
+                        "package": name,
+                        "version": version,
+                        "id": advisory["ghsa_id"],
+                        "fixed": re.sub(r"[^0-9A-Za-z.,<>=| -]", "", fixed) or NO_FIX,
+                        "aliases": [advisory["cve_id"]] if advisory.get("cve_id") else [],
+                    }
+                )
+                break
+    return found
+
+
+def check_project_advisories(
+    locked: dict[str, str],
+    advisories_of: Callable[[str], list[dict]],
+    findings: Findings,
+) -> None:
+    """Every locked package, direct or not, against its own project's advisories; one that
+    pip-audit already reported (by any of its ids) is not repeated."""
+    known = {
+        (normalise(a["package"]), identifier)
+        for a in findings.advisories
+        for identifier in [a["id"], *a.get("aliases", [])]
+    }
+    for name, version in sorted(locked.items()):
+        try:
+            published = advisories_of(name)
+        except (OSError, ValueError, KeyError) as error:
+            findings.errors.append(f"advisory lookup for {name} failed: {_why(error)}")
+            continue
+        for advisory in affecting_advisories(name, version, published):
+            ids = {(name, i) for i in [advisory["id"], *advisory["aliases"]]}
+            if not ids & known:
+                findings.advisories.append(advisory)
+                known |= ids
 
 
 def check_packages(
@@ -513,6 +626,53 @@ def pypi_releases(name: str) -> list[str]:
     ]
 
 
+class ProjectAdvisories:
+    """The advisories a package's own GitHub repository has published (public reads)."""
+
+    def __init__(self, token: str) -> None:
+        self._token = token
+        self._by_repository: dict[str, list[dict]] = {}
+
+    def __call__(self, name: str) -> list[dict]:
+        request = urllib.request.Request(f"https://pypi.org/pypi/{urllib.parse.quote(name)}/json")
+        with _open(request) as response:
+            info = json.load(response)["info"]
+        repository = github_repository(info)
+        if repository is None:
+            return []  # not on GitHub: pip-audit is what covers it
+        if repository not in self._by_repository:
+            self._by_repository[repository] = self._published(repository)
+        return self._by_repository[repository]
+
+    def _published(self, repository: str) -> list[dict]:
+        request = urllib.request.Request(
+            f"https://api.github.com/repos/{repository}/security-advisories"
+            "?state=published&per_page=100"
+        )
+        request.add_header("Accept", "application/vnd.github+json")
+        request.add_header("Authorization", f"Bearer {self._token}")
+        try:
+            with _open(request) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as error:
+            if error.code == 404:  # the link on PyPI is dead: nothing to ask
+                return []
+            raise
+
+
+def github_repository(info: dict) -> str | None:
+    """owner/name from a package's PyPI links, the source link before any other."""
+    links = {k.lower(): v for k, v in (info.get("project_urls") or {}).items() if v}
+    if info.get("home_page"):
+        links.setdefault("homepage", info["home_page"])
+    ordered = sorted(links.items(), key=lambda kv: not re.search(r"source|repo|code|github", kv[0]))
+    for _, url in ordered:
+        match = GITHUB_REPOSITORY_RE.match(url)
+        if match and match.group(1).lower() not in {"sponsors", "orgs"}:
+            return f"{match.group(1)}/{match.group(2)}"
+    return None
+
+
 def npm_releases(name: str) -> list[str]:
     """Published versions of an npm package up to its `latest` dist-tag.
 
@@ -635,6 +795,17 @@ def render(findings: Findings, today: dt.date) -> str:
             f"| {h['package']} | {h['current']} | {h['newest']} | {h['reason']} |"
             for h in findings.held
         ]
+    if findings.assessed:
+        lines += [
+            "",
+            "## Advisories without a fix that do not apply (tools/update_policy.toml)",
+            "",
+        ]
+        lines += ["| Package | Locked | Advisory | Why not |", "| --- | --- | --- | --- |"]
+        lines += [
+            f"| {a['package']} | {a['version']} | {a['id']} | {a['reason']} |"
+            for a in findings.assessed
+        ]
     if findings.errors:
         lines += ["", "## Could not check", ""]
         lines += [f"- {error}" for error in findings.errors]
@@ -702,6 +873,7 @@ def collect(
     pypi_releases_of: Callable[[str], list[str]] = pypi_releases,
     registry: Registry | None = None,
     releases_of: Callable[[str], list[str]] = npm_releases,
+    advisories_of: Callable[[str], list[dict]] | None = None,
 ) -> Findings:
     findings = Findings()
     for path in audits:
@@ -711,10 +883,14 @@ def collect(
             )
         except (OSError, ValueError) as error:
             findings.errors.append(f"audit report {path.name} unreadable: {type(error).__name__}")
-    unique = {(a["package"], a["id"]): a for a in findings.advisories}
-    findings.advisories = [unique[key] for key in sorted(unique)]
     pyproject = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
     lock = tomllib.loads((root / "uv.lock").read_text(encoding="utf-8"))
+    if advisories_of is not None:
+        check_project_advisories(locked_versions(lock), advisories_of, findings)
+    unique = {(a["package"], a["id"]): a for a in findings.advisories}
+    findings.advisories = [
+        {k: v for k, v in unique[key].items() if k != "aliases"} for key in sorted(unique)
+    ]
     check_packages(
         direct_dependencies(pyproject),
         locked_versions(lock),
@@ -724,6 +900,12 @@ def collect(
     )
     check_images(image_pins(root), registry or Registry(), findings)
     check_vendored(root, vendored_files(root), releases_of, findings)
+    reasons = assessed_advisories(root)
+    for advisory in list(findings.advisories):
+        reason = reasons.get((normalise(advisory["package"]), advisory["id"]))
+        if reason and advisory["fixed"] == NO_FIX:
+            findings.advisories.remove(advisory)
+            findings.assessed.append(advisory | {"reason": reason})
     advised = {normalise(a["package"]) for a in findings.advisories}
     for entry in findings.inventory:
         if entry["kind"] == "python" and entry["name"] in advised:
@@ -744,10 +926,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--publish-issue", action="store_true", help="create/update the rolling GitHub issue"
     )
+    parser.add_argument(
+        "--project-advisories",
+        action="store_true",
+        help="ask each package's own GitHub project for its advisories (needs GITHUB_TOKEN)",
+    )
     arguments = parser.parse_args(argv)
 
     today = dt.datetime.now(dt.UTC).date()
-    findings = collect(arguments.root, arguments.audit)
+    projects = (
+        ProjectAdvisories(os.environ["GITHUB_TOKEN"]) if arguments.project_advisories else None
+    )
+    findings = collect(arguments.root, arguments.audit, advisories_of=projects)
     report = render(findings, today)
     print(report)
     if arguments.summary:

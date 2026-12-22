@@ -211,6 +211,14 @@ def test_the_committed_htmx_is_the_one_recorded() -> None:
     assert f'version:"{htmx.version}"' in (ROOT / htmx.path).read_text(encoding="utf-8")
 
 
+def test_every_vendored_script_is_recorded_with_its_hash() -> None:
+    recorded = {f.path: f for f in uw.vendored_files(ROOT)}
+    committed = {p.relative_to(ROOT).as_posix() for p in (ROOT / "static/vendor").rglob("*.js")}
+    assert committed == set(recorded)
+    for path, item in recorded.items():
+        assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == item.sha256
+
+
 def _vendored_world(tmp_path: Path, content: bytes = b"htmx 2.0.4") -> Path:
     root = _world(tmp_path)
     (root / "static" / "vendor").mkdir(parents=True)
@@ -286,7 +294,7 @@ def test_an_upstream_that_does_not_answer_turns_the_run_red(
     findings = _collect_vendored(root, down)
     assert findings.errors == ["npm lookup for htmx.org failed: OSError"]
     assert "## Could not check" in uw.render(findings, TODAY)
-    monkeypatch.setattr(uw, "collect", lambda *_: findings)
+    monkeypatch.setattr(uw, "collect", lambda *_, **_kw: findings)
     assert uw.main(["--root", str(root)]) == 2
     assert "::error title=Update watch could not check::npm lookup" in capsys.readouterr().out
 
@@ -327,9 +335,9 @@ def test_a_changed_week_comments_and_an_unchanged_one_only_edits(tmp_path: Path)
 def test_an_open_advisory_fails_the_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     root = _world(tmp_path)
     findings = _collect(root)
-    monkeypatch.setattr(uw, "collect", lambda *_: findings)
+    monkeypatch.setattr(uw, "collect", lambda *_, **_kw: findings)
     assert uw.main(["--root", str(root)]) == 1
-    monkeypatch.setattr(uw, "collect", lambda *_: uw.Findings())
+    monkeypatch.setattr(uw, "collect", lambda *_, **_kw: uw.Findings())
     assert uw.main(["--root", str(root)]) == 0
 
 
@@ -468,3 +476,132 @@ def test_pypi_releases_skip_fully_yanked_ones(monkeypatch: pytest.MonkeyPatch) -
     }
     monkeypatch.setattr(uw, "_open", lambda _request: io.BytesIO(json.dumps(document).encode()))
     assert uw.pypi_releases("x") == ["1.0", "1.3"]
+
+
+# -- the projects' own advisories (22.12.2026) ---------------------------------
+
+
+@pytest.mark.parametrize(
+    ("version", "ranges", "inside"),
+    [
+        ("7.2.0", "< 7.4.2", True),
+        ("7.4.2", "< 7.4.2", False),
+        ("0.58.3", ">=0.34.0, <=0.58.3", True),
+        ("0.59.0", ">= 0.34.0,<= 0.58.3", False),
+        ("2.0", "<= 2.0.0", True),
+        ("3.1", "< 2.0 || >= 3.0, < 3.2", True),
+        ("2.5", "< 2.0 || >= 3.0, < 3.2", False),
+        ("1.0", "all versions", None),
+        ("1.0", "", None),
+    ],
+)
+def test_an_advisory_range_is_read(version: str, ranges: str, inside: bool | None) -> None:
+    assert uw.in_range(version, ranges) is inside
+
+
+def _advisory(ghsa: str, ranges: str, fixed: str = "", **more: object) -> dict:
+    vulnerability = {
+        "package": {"ecosystem": "pip", "name": more.pop("name", "asgiref")},
+        "vulnerable_version_range": ranges,
+        "patched_versions": fixed,
+    }
+    return {"ghsa_id": ghsa, "cve_id": None, "vulnerabilities": [vulnerability], **more}
+
+
+def test_an_unreadable_range_is_decided_by_the_fixed_release() -> None:
+    published = [_advisory("GHSA-a", "everything", "9.1"), _advisory("GHSA-b", "everything", "1.0")]
+    assert [a["id"] for a in uw.affecting_advisories("asgiref", "3.0", published)] == ["GHSA-a"]
+
+
+def test_a_range_without_an_end_stops_at_the_fixed_release() -> None:
+    published = [_advisory("GHSA-a", ">= 1.8", ">=38.0.3"), _advisory("GHSA-b", ">= 1.8", "51.0")]
+    assert [a["id"] for a in uw.affecting_advisories("asgiref", "50.0.0", published)] == ["GHSA-b"]
+
+
+def test_a_withdrawn_or_foreign_advisory_is_not_listed() -> None:
+    published = [
+        _advisory("GHSA-a", "< 9", withdrawn_at="2026-12-01T00:00:00Z"),
+        _advisory("GHSA-b", "< 9", name="another"),
+    ]
+    assert uw.affecting_advisories("asgiref", "3.0", published) == []
+
+
+def test_a_project_advisory_pip_audit_missed_is_listed_once(tmp_path: Path) -> None:
+    root = _world(tmp_path)
+    before = _collect(root).advisories
+    (known,) = {a["id"] for a in before}
+    package = before[0]["package"]
+
+    def advisories_of(name: str) -> list[dict]:
+        if name != uw.normalise(package):
+            return []
+        return [
+            _advisory("GHSA-same", "< 99", "99.0", name=package, cve_id=known),
+            _advisory("GHSA-new", "< 99", "99.0", name=package),
+        ]
+
+    findings = uw.collect(
+        root,
+        [root / "audit-runtime.json"],
+        pypi_releases_of=lambda _name: [],
+        registry=FakeRegistry({}, {}),
+        advisories_of=advisories_of,
+    )
+    assert [a["id"] for a in findings.advisories] == sorted(["GHSA-new", known])
+    assert all("aliases" not in a for a in findings.advisories)
+
+
+def test_an_assessed_advisory_is_named_until_a_fix_exists(tmp_path: Path) -> None:
+    root = _world(tmp_path)
+    (root / "tools").mkdir(exist_ok=True)
+    (root / "tools" / "update_policy.toml").write_text(
+        '[[assessed]]\npackage = "nh3"\nadvisory = "GHSA-a"\nreason = "not called"\n',
+        encoding="utf-8",
+    )
+
+    def collect(fixed: str) -> uw.Findings:
+        return uw.collect(
+            root,
+            [],
+            pypi_releases_of=lambda _name: [],
+            registry=FakeRegistry({}, {}),
+            advisories_of=lambda name: (
+                [_advisory("GHSA-a", "< 99", fixed, name="nh3")] if name == "nh3" else []
+            ),
+        )
+
+    open_one = collect("")
+    assert open_one.advisories == []
+    assert "| GHSA-a | not called |" in uw.render(open_one, TODAY)
+    assert "assessed" not in json.loads(open_one.data(TODAY))
+    assert [a["id"] for a in collect("98.0").advisories] == ["GHSA-a"]
+
+
+def test_a_failed_advisory_lookup_is_named(tmp_path: Path) -> None:
+    def broken(_name: str) -> list[dict]:
+        raise OSError
+
+    findings = uw.collect(
+        _world(tmp_path),
+        [],
+        pypi_releases_of=lambda _name: [],
+        registry=FakeRegistry({}, {}),
+        advisories_of=broken,
+    )
+    assert any("advisory lookup for django failed" in e for e in findings.errors)
+
+
+def test_the_source_link_names_the_repository() -> None:
+    assert (
+        uw.github_repository(
+            {
+                "project_urls": {
+                    "Funding": "https://github.com/sponsors/someone",
+                    "Homepage": "https://example.org",
+                    "Source": "https://github.com/py-pdf/pypdf.git",
+                }
+            }
+        )
+        == "py-pdf/pypdf"
+    )
+    assert uw.github_repository({"project_urls": None, "home_page": "https://example.org"}) is None

@@ -10,3 +10,11 @@ stay_on = "5.2"
 next = "6.2"
 reason = "stay on the 5.2 LTS until the 6.2 LTS (owner, 5.12.2026); 6.0 and 6.1 are not LTS"
 
+# Advisories with no fixed release that were read and do not apply here. Named in
+# the report, not counted; as soon as a fixed release exists the entry stops
+# working and the advisory counts again.
+
+[[assessed]]
+package = "anyio"
+advisory = "GHSA-g36m-r6gw-cj73"
+reason = "only a program that starts a single path through anyio's run_process/open_process; the application calls neither (22.12.2026)"
