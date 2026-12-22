@@ -35,7 +35,7 @@
         <label class="field field--wide" for="sent-search">
           <span class="field__label">Otsi arvamustest</span>
           <input class="field__input" type="search" name="q" id="sent-search"
-                 value="{{ filters.query }}" maxlength="500"
+                 value="{{ filters.query }}" maxlength="501"
                  placeholder="Pealkiri, viide, kanal, teema või saaja">
         </label>
         <label class="field">
@@ -105,8 +105,6 @@
       to take on trust — including when the honest answer is nought.
     {% endcomment %}
     <p class="cardnote resultcount">{{ total }} vastet{% if test_total %}<span class="countnote" data-counts-test>, neist {{ test_total }} {% if test_total == 1 %}testteema arvamus{% else %}testteemade arvamust{% endif %} (<span class="badge badge--test">TEST</span>) — {% if test_total == 1 %}see on{% else %}need on{% endif %} selles arvus sees, päris aruandlusse ja statistikasse ei lähe</span>{% endif %}.</p>
-    {# L-180 (live user test 10.12): why Statistika counts more opinions than this list. #}
-    <p class="cardnote muted" data-sent-scope>Siin on eelnõude töölauale dokumendina registreeritud arvamused. Statistika loeb lisaks registriajaloost ja Lovable'ist teada saadetud arvamused, seepärast on seal arv suurem.</p>
     {% if filters.only %}
       <p class="cardnote">Ainult arvamused: märkusteta vastused ei ole selles loendis.</p>
     {% endif %}

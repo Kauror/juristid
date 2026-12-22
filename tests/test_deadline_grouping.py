@@ -508,4 +508,8 @@ def test_the_department_wide_this_week_figure_is_untouched(department_head, wedn
     ahead = wi.work_population_items(items, wi.WORK_DEADLINE_THIS_WEEK, today)
 
     assert {item.matter.title for item in ahead} == {"Reedene tähtaeg"}
-    assert wi.deadline_window(wi.WORK_DEADLINE_THIS_WEEK, today) == (today, date(2026, 9, 6))
+    # Monday to Sunday since 22.12.2026, as on Minu asjad (P2-006).
+    assert wi.deadline_window(wi.WORK_DEADLINE_THIS_WEEK, today) == (
+        date(2026, 8, 31),
+        date(2026, 9, 6),
+    )

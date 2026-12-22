@@ -172,7 +172,7 @@ localStorage (Stage-2E.1 brief 12).
                name="q"
                id="teemad-otsing"
                value="{{ query }}"
-               maxlength="{{ max_query_characters }}"
+               maxlength="{{ max_query_characters|add:1 }}"
                autocomplete="off"
                placeholder="Otsi teemadest — pealkiri või sisu">
       </label>
@@ -334,7 +334,6 @@ localStorage (Stage-2E.1 brief 12).
         {% endcomment %}
         <fieldset class="filtergroup">
           <legend class="filtergroup__title">Kuupäevad</legend>
-          <p class="filtergroup__note">Iga täidetud vahemik on eraldi tingimus ja kehtib koos teistega. Otsad kaasa arvatud.</p>
           <div class="filtergroup__dates">
             {% comment %}
               The reporting year, a free-text box that says so when it cannot
@@ -391,7 +390,6 @@ localStorage (Stage-2E.1 brief 12).
                 {% include "matters/partials/organisation_choices.html" with field=chooser.field field_label=chooser.field_label term=chooser.term organisation_options=chooser.organisation_options chosen_organisation=chooser.chosen_organisation chosen_value=chooser.chosen_value %}
               {% endfor %}
             </div>
-            <p class="filtergroup__note">Asutus leiab teema, kus asutus on saatja või adressaat. Saatja ja Adressaat koos tähendavad mõlemat korraga.</p>
           </details>
           {% if panel_groups.asutused.chips %}
             <div class="filtergroup__chips">

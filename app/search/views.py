@@ -42,7 +42,6 @@ from app.search.links import target_path
 from app.search.models import SearchSourceKind
 from app.search.services import (
     MATCH_REFERENCE,
-    MAX_QUERY_CHARACTERS,
     ORDER_OPEN_FIRST,
     Facet,
     SearchGroup,
@@ -258,7 +257,6 @@ def _filter_context(
         ),
         "year_choices": _year_choices() if query else (),
         "clear_filters_url": f"{reverse('search:search')}?{urlencode({'q': query})}",
-        "max_query_characters": MAX_QUERY_CHARACTERS,
         "nav_active": "otsing",
     }
 

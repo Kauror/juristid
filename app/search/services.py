@@ -80,7 +80,7 @@ from django.db.models import (
     Window,
 )
 from django.db.models.expressions import Combinable
-from django.db.models.functions import Coalesce, Greatest, RowNumber, TruncDate
+from django.db.models.functions import Coalesce, Collate, Greatest, Lower, RowNumber, TruncDate
 
 from app.core.authorization import projected_visibility_q, scope_for_user
 from app.core.derived_visibility import projected_derivation_q
@@ -422,6 +422,10 @@ PREFIX_MINIMUM = 4
 #: second-guess them.
 _WEBSEARCH_SYNTAX = re.compile(r'"|(?:^|\s)-\w|(?:^|\s)or(?:\s|$)', re.IGNORECASE)
 _WORD = re.compile(r"\w+")
+#: Digits and signs with an arithmetic sign among them, and no letter: text to
+#: find as written, never digits to find anywhere. Not «-», «/», «.» or «_»,
+#: which references, dates and case numbers are written with.
+_LITERAL_ONLY = re.compile(r"(?=.*[+=*<>^~|&])[\W\d_]+")
 #: A word the query excludes: ``-maks`` at the start or after whitespace, the
 #: way `websearch_to_tsquery` reads it — outside quotes only, since a minus
 #: inside a quoted phrase is part of the phrase there (``"maks -tulu"`` is
@@ -797,6 +801,25 @@ def _bill_mark_build(term: str, number: str, kind: str) -> tuple[Q, Combinable, 
     return title_exact | mark, tier, SearchRank(F("search_simple"), mark_query)
 
 
+def _literal_build(term: str) -> tuple[Q, Combinable, Combinable]:
+    """«1+1» or «=1»: the characters as typed, in titles, names and identifiers.
+
+    The word tiers read such a query as its digits, so «1+1» answered with every
+    Teema holding a «1» (UI test 22.12.2026, P6-019). A body text is not looked
+    in: its index holds words, and these are not words.
+    """
+    is_matter = Q(source_kind=SearchSourceKind.MATTER)
+    title = Q(title__contains_any_case=term)
+    found = title | Q(identifiers__contains_any_case=term) | Q(alias_text__contains_any_case=term)
+    tier = Case(
+        When(is_matter & Q(title__iexact=term), then=Value(TIER_TITLE_EXACT)),
+        When(is_matter & title, then=Value(TIER_TITLE_PHRASE)),
+        default=Value(TIER_CHILD_TITLE),
+        output_field=FloatField(),
+    )
+    return found, tier, Value(1.0, output_field=FloatField())
+
+
 def _reference_condition(term: str) -> Q | None:
     """``2026_184``, ``2026-184`` and ``2026 184`` all mean the same file.
 
@@ -936,6 +959,8 @@ def _build(term: str) -> tuple[Q, Combinable, Combinable]:
     mark_only = _BILL_MARK_ONLY.match(term)
     if mark_only is not None:
         return _bill_mark_build(term, mark_only.group(1), mark_only.group(2))
+    if _LITERAL_ONLY.fullmatch(term):
+        return _literal_build(term)
     normalized = normalize_for_matching(term)
     estonian = SearchQuery(term, config="estonian", search_type="websearch")
     simple = SearchQuery(term, config="simple", search_type="websearch")
@@ -1196,10 +1221,13 @@ ORDER_OPEN_FIRST = "avatud"
 ORDER_TITLE = "pealkiri"
 ORDER_CHANGED = "muudetud"
 ORDER_OWNER = "vastutaja"
+#: A to Z as Estonian reads it, õ ä ö ü after w and capitals beside small
+#: letters, the register's own «Pealkiri» order (UI test 22.12.2026, L-228).
+_TITLE_IN_ESTONIAN_ORDER = Collate(Lower("matter__title"), "et-x-icu").asc(nulls_last=True)
 ORDERINGS: dict[str, tuple[Any, ...]] = {
     ORDER_RELEVANCE: RESULT_ORDER,
     ORDER_OPEN_FIRST: (F("matter__is_open").desc(nulls_last=True), *RESULT_ORDER),
-    ORDER_TITLE: (F("matter__title").asc(nulls_last=True), *RESULT_ORDER),
+    ORDER_TITLE: (_TITLE_IN_ESTONIAN_ORDER, *RESULT_ORDER),
     ORDER_CHANGED: (F("matter__updated_at").desc(nulls_last=True), *RESULT_ORDER),
     ORDER_OWNER: (F("matter__owner__display_name").asc(nulls_last=True), *RESULT_ORDER),
 }
@@ -1847,7 +1875,7 @@ _GROUP_RANK = (
 GROUP_ORDERINGS: dict[str, tuple[Any, ...]] = {
     ORDER_RELEVANCE: _GROUP_RANK,
     ORDER_OPEN_FIRST: (F("matter__is_open").desc(nulls_last=True), *_GROUP_RANK),
-    ORDER_TITLE: (F("matter__title").asc(nulls_last=True), *_GROUP_RANK),
+    ORDER_TITLE: (_TITLE_IN_ESTONIAN_ORDER, *_GROUP_RANK),
     ORDER_CHANGED: (F("matter__updated_at").desc(nulls_last=True), *_GROUP_RANK),
     ORDER_OWNER: (F("matter__owner__display_name").asc(nulls_last=True), *_GROUP_RANK),
 }

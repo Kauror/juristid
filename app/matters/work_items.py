@@ -2097,7 +2097,9 @@ def deadline_window(key: str, today: date) -> tuple[date, date | None]:
     next_end = week_end + timedelta(days=7)
     month_end = last_of_n_days(today, DEADLINE_MONTH_DAYS)
     if key == WORK_DEADLINE_THIS_WEEK:
-        return today, week_end
+        # Monday to Sunday, as Minu asjad's «sel nädalal» counts it: one meaning
+        # on every page (UI test 22.12.2026, P2-006).
+        return start_of_iso_week(today), week_end
     if key == WORK_DEADLINE_NEXT_WEEK:
         return week_end + timedelta(days=1), next_end
     if key == WORK_DEADLINE_30_DAYS:

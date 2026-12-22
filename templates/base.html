@@ -233,12 +233,11 @@
                    value="{{ query|default:'' }}"
                    placeholder="Otsi teemat, viidet, asutust…"
                    {% comment %}
-                     The same bound the service enforces, so the ordinary path
-                     cannot submit a query the service will refuse. The service
-                     still checks: this is a keyboard, not a boundary
-                     (app/search/services.py).
+                     One more than the service runs (MAX_QUERY_CHARACTERS), so a
+                     pasted paragraph is refused in words instead of being cut
+                     and searched for its beginning (22.12.2026).
                    {% endcomment %}
-                   maxlength="500"
+                   maxlength="501"
                    {% comment %}
                      Ctrl/⌘+K focuses this field (static/js/app.js). The key is
                      announced, not painted: the visible «Ctrl K» left the bar

@@ -165,10 +165,10 @@
   --typography-size-base: 13px;
   --typography-size-sm: 12.5px;
   --typography-size-meta: 12px;
-  --typography-size-meta-sm: 11.5px;
-  --typography-size-label: 11px;
-  --typography-size-chip: 10px;
-  --typography-size-chip-sm: 9.5px;
+  --typography-size-meta-sm: 12px;
+  --typography-size-label: 12px;
+  --typography-size-chip: 12px;
+  --typography-size-chip-sm: 12px;
 
   --typography-weight-regular: 400;
   --typography-weight-medium: 500;
@@ -200,12 +200,12 @@
   --typography-size-lg: 14px;
   --typography-size-row: 12.5px;
   --typography-size-base: 12px;
-  --typography-size-sm: 11.5px;
-  --typography-size-meta: 11px;
-  --typography-size-meta-sm: 10.5px;
-  --typography-size-label: 10px;
-  --typography-size-chip: 9.5px;
-  --typography-size-chip-sm: 9px;
+  --typography-size-sm: 12px;
+  --typography-size-meta: 12px;
+  --typography-size-meta-sm: 12px;
+  --typography-size-label: 12px;
+  --typography-size-chip: 12px;
+  --typography-size-chip-sm: 12px;
 }
 
 :root[data-text-size="suur"] {
@@ -218,8 +218,8 @@
   --typography-size-meta: 14px;
   --typography-size-meta-sm: 13px;
   --typography-size-label: 12.5px;
-  --typography-size-chip: 11.5px;
-  --typography-size-chip-sm: 11px;
+  --typography-size-chip: 12px;
+  --typography-size-chip-sm: 12px;
 }
 
 :root[data-text-size="vaga-suur"] {

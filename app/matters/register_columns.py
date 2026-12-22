@@ -256,9 +256,11 @@ def _owner(matter: Matter, facts: Facts) -> str:
 
 def _next(matter: Matter, facts: Facts) -> str:
     """The Järgmiseks cell's precedence, as words (templates/.../matter_row.html)."""
-    from app.matters.next_step import prefetched_upcoming_milestone
+    from app.matters.next_step import prefetched_planned_step, prefetched_upcoming_milestone
 
     action = next(iter(getattr(matter, "open_actions", []) or []), None)
+    if action is None:
+        action = prefetched_planned_step(matter)
     if action is not None:
         return str(action.text)
     milestone = prefetched_upcoming_milestone(matter)

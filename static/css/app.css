@@ -17239,13 +17239,6 @@ a.jcal__daynum {
   color: var(--text-body);
 }
 
-.chkpi__def,
-.chkpi__note {
-  font-size: var(--typography-size-meta);
-  color: var(--text-muted);
-  overflow-wrap: anywhere;
-}
-
 .chfilters {
   display: flex;
   align-items: flex-end;

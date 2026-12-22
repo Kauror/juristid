@@ -537,25 +537,6 @@ UNIT_OPINIONS = "arvamust"
 
 #: Why a past boundary of a work-state figure is unknown.
 NOT_MEASURED = "ei mõõdetud"
-WORK_STATE_UNMEASURED = (
-    "Perioodi alguse või lõpu hetktõmmis ei salvestanud seda seisu, seega muutust ei mõõdetud."
-)
-SNAPSHOT_UNAVAILABLE = "Perioodi algusest ja lõpust ei ole kahte erinevat hetktõmmist."
-SNAPSHOT_DEPARTMENT_WIDE = "Hetktõmmiste võrdlus on kogu osakonna kohta; filtrid seda ei kitsenda."
-#: The end photograph is the window's last day's morning: that day's changes
-#: are not in it (the next morning's photograph does not exist yet).
-SNAPSHOT_END_INSIDE = (
-    "Lõpuseis on perioodi viimase päeva hommikust; selle päeva muudatused ei ole sees."
-)
-
-
-def _snapshot_note(snapshots: SnapshotComparison, narrowed: bool) -> str:
-    notes = []
-    if snapshots.end_inside_window:
-        notes.append(SNAPSHOT_END_INSIDE)
-    if narrowed:
-        notes.append(SNAPSHOT_DEPARTMENT_WIDE)
-    return " ".join(notes)
 
 
 @dataclass(frozen=True)
@@ -575,10 +556,6 @@ class Kpi:
     compared: bool = False
     start: int | None = None
     end: int | None = None
-    #: What the card's number is — always printed under it.
-    definition: str = ""
-    #: Why the comparison is missing, or whose population it is.
-    note: str = ""
     #: Counted from the change record, so «—» in a window nobody was recording.
     from_events: bool = False
 
@@ -1392,15 +1369,9 @@ def work_state_kpis(
         attention=Count("pk", filter=Q(pk__in=attention_ids)),
     )
 
-    def card(key: str, label: str, figure: SnapshotFigure | None, definition: str) -> Kpi:
+    def card(key: str, label: str, figure: SnapshotFigure | None) -> Kpi:
         start = figure.start if figure is not None else None
         end = figure.end if figure is not None else None
-        if not snapshots.available:
-            note = SNAPSHOT_UNAVAILABLE
-        elif start is None or end is None:
-            note = WORK_STATE_UNMEASURED
-        else:
-            note = _snapshot_note(snapshots, filters.narrows_matters)
         return Kpi(
             key=key,
             label=label,
@@ -1409,8 +1380,6 @@ def work_state_kpis(
             compared=True,
             start=start,
             end=end,
-            definition=definition,
-            note=note,
         )
 
     return [
@@ -1418,14 +1387,11 @@ def work_state_kpis(
             "attention",
             "Tähelepanu vajavad",
             snapshots.attention,
-            "Praegu «Vajab sekkumist»: hilinenud, ülevaatamise aeg käes, "
-            "järgmise tegevuseta või vastutajata.",
         ),
         card(
             "overdue",
             "Tähtaja ületanud",
             snapshots.overdue,
-            "Praegu üle tähtaja: tegevus, arvamuse tähtaeg, oluline tähtaeg või tagasiside ootus.",
         ),
     ]
 
@@ -1439,17 +1405,12 @@ def _kpis(
     work_state: list[Kpi],
 ) -> list[Kpi]:
     open_figure = snapshots.figures[0] if snapshots.figures else None
-    if not snapshots.available:
-        open_note = SNAPSHOT_UNAVAILABLE
-    else:
-        open_note = _snapshot_note(snapshots, filters.active)
     return [
         Kpi(
             "matters",
             "Muudetud teemad",
             UNIT_TOPICS,
             totals["matters"],
-            definition="Eri teemad, milles keegi perioodil midagi muutis.",
             from_events=True,
         ),
         Kpi(
@@ -1457,7 +1418,6 @@ def _kpis(
             "Muudatusi",
             UNIT_EVENTS,
             totals["events"],
-            definition="Inimeste tehtud muudatused; üks sulgemine on üks muudatus.",
             from_events=True,
         ),
         Kpi(
@@ -1465,7 +1425,6 @@ def _kpis(
             "Uued teemad",
             UNIT_TOPICS,
             totals["new"],
-            definition="Siin loodud teemad; imporditud ei ole uued.",
             from_events=True,
         ),
         Kpi(
@@ -1473,14 +1432,12 @@ def _kpis(
             "Välja saadetud arvamused",
             UNIT_OPINIONS,
             sent,
-            definition="Saadetud arvamused, üks arvamus üks kord — nagu Tehtud.",
         ),
         Kpi(
             "closed",
             "Lõpetatud teemad",
             UNIT_TOPICS,
             closed,
-            definition="Perioodil suletud ja praegu suletud teemad — nagu Tehtud.",
         ),
         Kpi(
             "open",
@@ -1489,8 +1446,6 @@ def _kpis(
             compared=True,
             start=open_figure.start if open_figure is not None else None,
             end=open_figure.end if open_figure is not None else None,
-            definition="Avatud teemad perioodi alguse ja lõpu hetktõmmisel.",
-            note=open_note,
         ),
         *work_state,
     ]

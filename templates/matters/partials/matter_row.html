@@ -193,7 +193,10 @@ second `tbody` of the same table. Two copies of a row are two rows that drift.
           and the step already says what it is (ADR 0054).
         {% endcomment %}
         <span class="table__actiontext" title="{{ action.text }}">{{ action.text }}</span>
-      {% else %}{% with milestone=matter|upcoming_milestone %}{% if milestone %}
+      {% else %}{% with milestone=matter|upcoming_milestone planned=matter|planned_step %}{% if planned %}
+        {# Nothing open, but work already scheduled: that is what happens next (P3-022, 22.12.2026). #}
+        <span class="table__actiontext" title="{{ planned.text }}">{{ planned.text }}</span>
+      {% elif milestone %}
         {% comment %}
           No open step, but an `Oluline tähtaeg` still ahead of us the reader
           may see: that is what happens next (docs/adr/0120), the same record

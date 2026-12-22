@@ -41,11 +41,6 @@ says so (master specification 18.8).
 
   <section aria-labelledby="tegevus-arvamused-heading">
     <h2 class="sectionlabel" id="tegevus-arvamused-heading">Saadetud arvamused</h2>
-    <p class="chart__summary">
-      Kanoonilised arvamuse kirjed: Koda saatis selle dokumendi sel kuupäeval
-      nendele saajatele. Struktuurne kirje tekib alles selles süsteemis, seega
-      varasemate aastate kohta siin mõõtmist ei ole.
-    </p>
     <div class="chartgrid statmasonry">
       {% for item in trends %}
         {% include "reporting/_trend.html" with item=item %}
@@ -55,11 +50,6 @@ says so (master specification 18.8).
 
   <section aria-labelledby="tegevus-vordlus-heading">
     <h2 class="sectionlabel" id="tegevus-vordlus-heading">Võrdlus ja kuud</h2>
-    <p class="chart__summary">
-      Kanoonilised saadetud arvamused. Võrdluses on mõlemad aastad lõigatud sama
-      kuupäevaga; tabelis on iga kuu kõrvuti aastate kaupa. Arhiivi failid ei
-      kuulu siia.
-    </p>
     <div class="metricgrid">
       {% for result in comparisons %}
         {% include "reporting/_comparison.html" with result=result %}
@@ -96,11 +86,6 @@ says so (master specification 18.8).
   {% if archive_trends or archive_compositions or archive_matrices %}
   <section aria-labelledby="tegevus-arhiiv-heading">
     <h2 class="sectionlabel" id="tegevus-arhiiv-heading">Arvamuste arhiiv ajas</h2>
-    <p class="chart__summary">
-      Ajalooline tõendus, mitte kanooniline saatmise fakt. Kuupäev tuleb arhiivi
-      failinimest — see on allika metaandmed, mitte väljasaatmise aeg. Neid arve
-      ei liideta saadetud arvamustega.
-    </p>
     <div class="chartgrid statmasonry">
       {% for item in archive_trends %}
         {% include "reporting/_trend.html" with item=item %}
@@ -126,10 +111,6 @@ says so (master specification 18.8).
 
   <section aria-labelledby="tegevus-saajad-heading">
     <h2 class="sectionlabel" id="tegevus-saajad-heading">Kellele koda kirjutas</h2>
-    <p class="chart__summary">
-      Ainult adressaadid. Rollis „teadmiseks“ olevad saajad on eraldi fakt ja
-      neid siin ei loeta.
-    </p>
     <div class="chartgrid statmasonry">
       {% for item in recipient_tables %}
         {% include "reporting/_composition.html" with item=item %}

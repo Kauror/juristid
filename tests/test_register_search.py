@@ -733,7 +733,7 @@ def test_a_page_of_results_does_not_cost_a_query_per_row(signed_in, django_asser
     # each of them. Re-measured at 26, and the constancy this test is actually
     # about is unchanged — it is still the same count whatever the register
     # holds.
-    with django_assert_max_num_queries(32):
+    with django_assert_max_num_queries(33):
         response = signed_in.get(REGISTER, {"q": "pakendiseaduse", "olek": "koik"})
     assert total_of(response) == 25
 
@@ -1014,14 +1014,13 @@ def test_an_overlong_query_is_refused_in_the_words_otsing_uses(signed_in):
 
     assert response.status_code == 200
     body = html.unescape(response.content.decode())
-    assert "Päringut ei tehtud." in body
-    assert f"Proovi kuni {MAX_QUERY_CHARACTERS} tähemärgiga otsingut." in body
+    assert "Otsingutekst on liiga pikk." in body
     assert "ei andnud selle filtriga tulemusi" not in body
     assert total_of(response) == 0
     # Nor is the refused text echoed back into the box as if it had been searched.
     assert response.context["query"] == ""
-    # And the box itself stops at the limit.
-    assert f'maxlength="{MAX_QUERY_CHARACTERS}"' in body
+    # And the box lets one more in, so a pasted paragraph is refused, not cut.
+    assert f'maxlength="{MAX_QUERY_CHARACTERS + 1}"' in body
 
 
 def test_a_query_at_the_limit_is_still_searched(signed_in):
@@ -1032,6 +1031,6 @@ def test_a_query_at_the_limit_is_still_searched(signed_in):
 
     response = signed_in.get(REGISTER, {"q": at_limit, "olek": "koik"})
 
-    assert "Päringut ei tehtud." not in html.unescape(response.content.decode())
+    assert "Otsingutekst on liiga pikk." not in html.unescape(response.content.decode())
     assert response.context["query"] == at_limit
     assert titles_on(response) == [wanted.title]

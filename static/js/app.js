@@ -1238,6 +1238,72 @@
     return false;
   }
 
+  /* Reloading «Uus teema» keeps the typed text (KO 22.12.2026): what the
+     visible text boxes held is put in this tab's `sessionStorage` on the way
+     out and written back only when the page comes in as a reload. Read once and
+     removed; any other way in starts empty. Choices, chips and files are not
+     carried: they have state beside the box that a value alone would not
+     bring back. */
+  var DRAFT_TEXT_KEY = "juristid.uusTeema.tekst";
+
+  function draftTextBoxes(form) {
+    return Array.prototype.filter.call(
+      form.querySelectorAll("input[type=text][name], input:not([type])[name], textarea[name]"),
+      function (box) {
+        return box.offsetParent !== null && !box.readOnly && !box.disabled;
+      }
+    );
+  }
+
+  window.addEventListener("pagehide", function () {
+    var form = document.querySelector("form[data-leave-guard]");
+    if (!form || (submittedNatively.form === form && Date.now() - submittedNatively.at < 2000)) {
+      return;
+    }
+    var texts = {};
+    draftTextBoxes(form).forEach(function (box) {
+      if (box.value !== box.defaultValue) {
+        texts[box.name] = box.value;
+      }
+    });
+    try {
+      if (Object.keys(texts).length) {
+        window.sessionStorage.setItem(DRAFT_TEXT_KEY, JSON.stringify(texts));
+      } else {
+        window.sessionStorage.removeItem(DRAFT_TEXT_KEY);
+      }
+    } catch (error) {
+      /* No storage: a reload starts empty, as it did. */
+    }
+  });
+
+  function restoreDraftText() {
+    var form = document.querySelector("form[data-leave-guard]");
+    if (!form) {
+      return;
+    }
+    var texts = null;
+    var reloaded = false;
+    try {
+      texts = JSON.parse(window.sessionStorage.getItem(DRAFT_TEXT_KEY) || "null");
+      window.sessionStorage.removeItem(DRAFT_TEXT_KEY);
+      var entry = window.performance.getEntriesByType("navigation")[0];
+      reloaded = Boolean(entry && entry.type === "reload");
+    } catch (error) {
+      return;
+    }
+    if (!texts || !reloaded) {
+      return;
+    }
+    draftTextBoxes(form).forEach(function (box) {
+      if (typeof texts[box.name] === "string" && box.value === box.defaultValue) {
+        box.value = texts[box.name];
+        box.dispatchEvent(new Event("input", { bubbles: true }));
+        box.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    });
+  }
+
   /* Asked from the page's one `beforeunload` listener, below the note's flush. */
   function askBeforeLeaving(event) {
     /* A download click excuses the one unload it starts, and only that one. */
@@ -6452,10 +6518,36 @@
         active = -1;
         input.removeAttribute("aria-activedescendant");
 
-        /* The app's own pages and settings first, as «Rakendus» (owner,
-           2026-11-23). A row with an action is not a page: «Hele või tume
-           vaade» carries `data-theme-toggle`, which theme.js answers. */
         var apps = payload.app || [];
+        var results = payload.results || [];
+        if (apps.length && results.length) {
+          var teemad = document.createElement("p");
+          teemad.className = "searchfield__group";
+          teemad.setAttribute("role", "presentation");
+          teemad.textContent = "Teemad";
+          panel.appendChild(teemad);
+        }
+        results.forEach(function (result, index) {
+          var option = makeOption(panel.id + "-" + index, result.url, "");
+          var title = document.createElement("span");
+          title.className = "searchfield__optiontitle";
+          /* textContent throughout. Nothing the server sends is ever parsed as
+             markup here, so a Matter titled with a tag stays a title. */
+          title.textContent = result.title;
+          option.appendChild(title);
+          if (result.context) {
+            var context = document.createElement("span");
+            context.className = "searchfield__optionmeta";
+            context.textContent = result.context;
+            option.appendChild(context);
+          }
+          panel.appendChild(option);
+          options.push(option);
+        });
+
+        /* The app's own pages and settings as «Rakendus» (owner, 2026-11-23),
+           below the Teemad (22.12.2026). A row with an action is not a page: «Hele või tume
+           vaade» carries `data-theme-toggle`, which theme.js answers. */
         if (apps.length) {
           var head = document.createElement("p");
           head.className = "searchfield__group";
@@ -6475,32 +6567,6 @@
           }
           var title = document.createElement("span");
           title.className = "searchfield__optiontitle";
-          title.textContent = result.title;
-          option.appendChild(title);
-          if (result.context) {
-            var context = document.createElement("span");
-            context.className = "searchfield__optionmeta";
-            context.textContent = result.context;
-            option.appendChild(context);
-          }
-          panel.appendChild(option);
-          options.push(option);
-        });
-
-        var results = payload.results || [];
-        if (apps.length && results.length) {
-          var teemad = document.createElement("p");
-          teemad.className = "searchfield__group";
-          teemad.setAttribute("role", "presentation");
-          teemad.textContent = "Teemad";
-          panel.appendChild(teemad);
-        }
-        results.forEach(function (result, index) {
-          var option = makeOption(panel.id + "-" + index, result.url, "");
-          var title = document.createElement("span");
-          title.className = "searchfield__optiontitle";
-          /* textContent throughout. Nothing the server sends is ever parsed as
-             markup here, so a Matter titled with a tag stays a title. */
           title.textContent = result.title;
           option.appendChild(title);
           if (result.context) {
@@ -7161,4 +7227,6 @@
     button.setAttribute("aria-busy", "true");
     button.disabled = true;
   });
+
+  restoreDraftText();
 })();

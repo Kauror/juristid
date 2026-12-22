@@ -120,10 +120,7 @@ reaches the page as HTML (app/search/services.py, Stage-2B brief 42, 70).
       it found nothing would let a reader conclude the corpus holds nothing —
       the one wrong conclusion this search exists to prevent.
     {% endcomment %}
-    <p class="empty">
-      Otsingusõna on liiga pikk või sisaldab märke, mida otsing ei kasuta.
-      Päringut ei tehtud. Proovi kuni {{ max_query_characters }} tähemärgiga otsingut.
-    </p>
+    <p class="empty">Otsingutekst on liiga pikk.</p>
   {% elif query and not rows and not groups %}
     {% if filters.active %}
       <p class="empty" data-filtered-empty>

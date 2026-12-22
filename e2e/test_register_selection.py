@@ -140,3 +140,24 @@ def test_a_reader_gets_the_download_but_no_hand_over(page, base_url):
     bar = _bar(page)
     expect(bar.get_by_role("button", name="Laadi Excel")).to_be_visible()
     expect(bar.get_by_role("button", name="Anna üle…")).to_have_count(0)
+
+
+def test_ticks_survive_sorting_and_go_with_a_new_filter(page, base_url):
+    """KO 22.12.2026: a sort kept nothing ticked, so a selection had to be made again."""
+    _open(page, base_url)
+    box = _row_boxes(page).nth(0)
+    ticked = box.get_attribute("value")
+    box.check()
+
+    page.goto(base_url + LIST + "&jarjestus=title", referer=base_url + "/teemad/")
+    expect(_bar(page).locator("[data-regselect-count]")).to_have_text("1")
+
+    # A shorter page that may not hold the row: the tick still goes with the form.
+    page.goto(base_url + LIST + "&jarjestus=-title", referer=base_url + "/teemad/")
+    expect(_bar(page).locator("[data-regselect-count]")).to_have_text("1")
+    assert page.locator("#regselect").evaluate("form => new FormData(form).getAll('teemad')") == [
+        ticked
+    ]
+
+    page.goto(base_url + "/teemad/?olek=avatud", referer=base_url + "/teemad/")
+    expect(_bar(page)).to_be_hidden()

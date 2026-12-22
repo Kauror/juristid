@@ -381,6 +381,18 @@ def bucket_of(due: date, today: date) -> str:
     return BUCKET_LATER
 
 
+def in_bucket(key: str, due: date, today: date) -> bool:
+    """Whether a count card counts this day, and so shows it when picked.
+
+    «Selle nädala jooksul» is Monday to Sunday, as «sel nädalal» is on Minu
+    asjad and Osakond (UI test 22.12.2026, P2-006), so a day of this week is
+    also under «Möödunud» or «Täna». The other cards are the row's own bucket.
+    """
+    if key == BUCKET_WEEK:
+        return wi.start_of_iso_week(today) <= due <= wi.end_of_iso_week(today)
+    return bucket_of(due, today) == key
+
+
 @dataclass(frozen=True)
 class DeadlineRow:
     item: wi.WorkItem
@@ -586,7 +598,8 @@ def build_my_deadlines(user: Any, params: QueryDict, path: str, today: date) -> 
 
     counts = {key: 0 for key, _ in BUCKETS}
     for row in narrowed(rows):
-        counts[row.bucket] += 1
+        for key in counts:
+            counts[key] += in_bucket(key, row.due, today)
     cards = [
         CountCard(
             key=key,
@@ -602,7 +615,7 @@ def build_my_deadlines(user: Any, params: QueryDict, path: str, today: date) -> 
 
     shown = narrowed(rows)
     if bucket:
-        shown = [row for row in shown if row.bucket == bucket]
+        shown = [row for row in shown if in_bucket(bucket, row.due, today)]
     shown = sorted(shown, key=lambda row: (row.due, row.start), reverse=latest_first)
 
     month = month_from(params.get(MONTH_PARAM), today)

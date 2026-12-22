@@ -55,6 +55,11 @@ class DocumentQuerySet(RemovableQuerySet):
         scoped = apply_scope(self, document_visibility_q(scope_for_user(user)))
         return scoped.live()
 
+    def removed_for(self, user: object | None) -> DocumentQuerySet:
+        """Files taken off the Matter that this reader could open until then."""
+        scoped = apply_scope(self, document_visibility_q(scope_for_user(user)))
+        return scoped.filter(removed_at__isnull=False)
+
     def with_effective_visibility(self) -> DocumentQuerySet:
         """Annotate the derived visibility so lists do not query per row."""
         return self.annotate(derived_visibility=effective_visibility_expression())

@@ -2977,6 +2977,40 @@
     }
   });
 
+  /* ---- An empty required box says so in Estonian -----------------------
+   * The browser's own bubble speaks the browser's language (KO 22.12.2026).
+   * Only for a box left empty: every other refusal is the server's sentence.
+   * Cleared as soon as the box is touched, or the next check would still find
+   * the old message there. */
+  var MISSING_TEXT = "Täida see väli.";
+  var MISSING_TITLE = "Kirjuta pealkiri.";
+
+  document.addEventListener(
+    "invalid",
+    function (event) {
+      var field = event.target;
+      if (field && field.setCustomValidity && field.validity && field.validity.valueMissing) {
+        field.setCustomValidity(field.name === "title" ? MISSING_TITLE : MISSING_TEXT);
+        field.setAttribute("data-missing-said", "");
+      }
+    },
+    true
+  );
+  ["input", "change", "click"].forEach(function (name) {
+    document.addEventListener(
+      name,
+      function (event) {
+        var target = event.target;
+        var form = target && (target.form || (target.closest && target.closest("form")));
+        (form ? form.querySelectorAll("[data-missing-said]") : []).forEach(function (field) {
+          field.setCustomValidity("");
+          field.removeAttribute("data-missing-said");
+        });
+      },
+      true
+    );
+  });
+
   /* ---- Teemad: selection ----------------------------------------------
    * The register's ticks (UI cleanup item 16, KO 16.12.2026;
    * templates/matters/partials/register_results.html). Every row tick belongs
@@ -2990,18 +3024,146 @@
    *    takes it back;
    *  - «Anna üle…» opens «Kellele» in place; «Tühista valik» clears it all.
    *
-   * The live search swaps the whole fragment, so a new answer starts with
-   * nothing ticked. */
+   * What is ticked is kept while the reader sorts or turns the page of one
+   * narrowing, and forgotten with another filter, another search or a hand-over
+   * (KO 22.12.2026). `sessionStorage` holds the ids; a tick on a page not shown
+   * now goes with the form as a hidden field. Without it a new page starts
+   * with nothing ticked, as before. */
+  var REGSELECT_KEY = "regselect";
+
   function regselectRoot(node) {
     return node && node.closest ? node.closest("[data-regselect]") : null;
   }
+
+  function regselectNarrowing(root) {
+    var field = root.querySelector("input[name=paring]");
+    var params = new URLSearchParams(field ? field.value : "");
+    ["jarjestus", "leht", "kaupa"].forEach(function (name) {
+      params.delete(name);
+    });
+    params.sort();
+    return params.toString();
+  }
+
+  function regselectStored() {
+    try {
+      return JSON.parse(window.sessionStorage.getItem(REGSELECT_KEY) || "null");
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function regselectStore(value) {
+    try {
+      if (value) {
+        window.sessionStorage.setItem(REGSELECT_KEY, JSON.stringify(value));
+      } else {
+        window.sessionStorage.removeItem(REGSELECT_KEY);
+      }
+    } catch (error) {
+      /* Nothing is kept from page to page then. */
+    }
+  }
+
+  /* The ticks of the other pages, as the hidden fields the form sends. */
+  function regselectElsewhere(root) {
+    return Array.prototype.slice.call(root.querySelectorAll("input[data-regselect-elsewhere]"));
+  }
+
+  function regselectRemember(root) {
+    var flag = root.querySelector("[data-regselect-all-flag]");
+    var ids = regselectElsewhere(root).map(function (field) {
+      return field.value;
+    });
+    root.querySelectorAll("input[data-regselect-row]:checked").forEach(function (row) {
+      ids.push(row.value);
+    });
+    var all = Boolean(flag && flag.value === "1");
+    regselectStore(
+      ids.length || all ? { narrowing: regselectNarrowing(root), ids: ids, all: all } : null
+    );
+  }
+
+  function regselectForget(root) {
+    regselectElsewhere(root).forEach(function (field) {
+      field.remove();
+    });
+  }
+
+  function regselectRestore(root) {
+    var form = root.querySelector("#regselect");
+    var stored = regselectStored();
+    if (!form || !stored || !Array.isArray(stored.ids)) {
+      return;
+    }
+    if (stored.narrowing !== regselectNarrowing(root)) {
+      regselectStore(null);
+      return;
+    }
+    var flag = root.querySelector("[data-regselect-all-flag]");
+    if (flag) {
+      flag.value = stored.all ? "1" : "";
+    }
+    var here = {};
+    root.querySelectorAll("input[data-regselect-row]").forEach(function (row) {
+      here[row.value] = true;
+      row.checked = Boolean(stored.all) || stored.ids.indexOf(row.value) >= 0;
+    });
+    regselectForget(root);
+    stored.ids.forEach(function (id) {
+      if (!here[id]) {
+        var field = document.createElement("input");
+        field.type = "hidden";
+        field.name = "teemad";
+        field.value = id;
+        field.setAttribute("data-regselect-elsewhere", "");
+        form.appendChild(field);
+      }
+    });
+    regselectSync(root);
+  }
+
+  function bindRegselect(scope) {
+    var root = scope.querySelector ? scope.querySelector("[data-regselect]") : null;
+    root = root || regselectRoot(scope);
+    if (root) {
+      regselectRestore(root);
+    }
+  }
+
+  /* Only the register's own pages carry a selection on: opened from anywhere
+     else, the list starts with nothing ticked. */
+  if (document.querySelector("[data-regselect]")) {
+    var entry = window.performance.getEntriesByType
+      ? window.performance.getEntriesByType("navigation")[0]
+      : null;
+    var cameFrom = document.referrer.split(/[?#]/)[0];
+    if (
+      cameFrom !== window.location.origin + window.location.pathname &&
+      !(entry && (entry.type === "reload" || entry.type === "back_forward"))
+    ) {
+      regselectStore(null);
+    }
+    bindRegselect(document);
+  }
+
+  /* A hand-over or «Saada vastutajale» ends the selection; the download keeps it. */
+  document.addEventListener("submit", function (event) {
+    if (event.target && event.target.id === "regselect" && !event.defaultPrevented) {
+      var button = event.submitter;
+      if (button && button.hasAttribute("formaction")) {
+        regselectStore(null);
+      }
+    }
+  });
 
   function regselectSync(root) {
     var rows = root.querySelectorAll("input[data-regselect-row]");
     var ticked = root.querySelectorAll("input[data-regselect-row]:checked").length;
     var flag = root.querySelector("[data-regselect-all-flag]");
     var all = flag && flag.value === "1";
-    var count = all ? Number(root.getAttribute("data-total")) || ticked : ticked;
+    var picked = ticked + regselectElsewhere(root).length;
+    var count = all ? Number(root.getAttribute("data-total")) || picked : picked;
     var bar = root.querySelector("[data-regselect-bar]");
     var kellele = root.querySelector("#regselect-kellele");
     var opener = root.querySelector("[data-regselect-handover]");
@@ -3053,6 +3215,7 @@
     } else {
       return;
     }
+    regselectRemember(root);
     regselectSync(root);
   });
 
@@ -3069,6 +3232,7 @@
       if (flag) {
         flag.value = "1";
       }
+      regselectRemember(root);
       regselectSync(root);
     } else if (target.closest("[data-regselect-clear]")) {
       root.querySelectorAll("input[data-regselect-row]").forEach(function (row) {
@@ -3077,6 +3241,8 @@
       if (flag) {
         flag.value = "";
       }
+      regselectForget(root);
+      regselectRemember(root);
       regselectSync(root);
     } else if (target.closest("[data-regselect-handover]") && kellele) {
       kellele.hidden = !kellele.hidden;
@@ -3246,6 +3412,7 @@
   document.body.addEventListener("htmx:afterSwap", function (event) {
     hideInstantTip();
     bindAll(event.target);
+    bindRegselect(event.target);
     focusFirstRefusal(event.target);
   });
 })();

@@ -326,7 +326,7 @@ def test_an_over_long_query_says_it_was_not_run(signed_in) -> None:
     assert response.context["query_was_refused"] is True
     assert response.context["result_count"] == 0
     body = response.content.decode()
-    assert "Päringut ei tehtud" in body
+    assert "Otsingutekst on liiga pikk." in body
     assert "Vasteid ei leitud" not in body
 
 
@@ -989,3 +989,24 @@ def test_a_matter_save_during_a_full_rebuild_still_succeeds(specialist, monkeypa
     # And the committed change is what the index holds, not the title the
     # rebuild read before the save landed.
     assert rows.get().title == "Uus pealkiri"
+
+
+def test_arithmetic_is_looked_for_as_written(specialist) -> None:
+    """«1+1» is not every Teema holding a «1» (UI test 22.12.2026, P6-019)."""
+    wanted = factories.MatterFactory(title="Kampaania 1+1 tasuta")
+    other = factories.MatterFactory(title="Määrus nr 1")
+    refresh_matters([wanted.pk, other.pk])
+
+    found = set(search_documents(query="1+1", user=specialist).values_list("matter_id", flat=True))
+
+    assert found == {wanted.pk}
+
+
+def test_titles_sort_as_estonian_does(signed_in) -> None:
+    titles = ("Ülevaade kaubandus", "Õlu kaubandus", "Veod kaubandus", "Ärid kaubandus")
+    refresh_matters([factories.MatterFactory(title=title).pk for title in titles])
+
+    response = signed_in.get("/otsing/", {"q": "kaubandus", "jarjesta": "pealkiri"})
+
+    shown = [row["matter"].title.split()[0] for row in response.context["groups"]]
+    assert shown == ["Veod", "Õlu", "Ärid", "Ülevaade"]

@@ -311,11 +311,6 @@ control that promised one of them would be lying about what it does
         <span><b>{{ page.digest.victories }}</b> {% if page.digest.victories == 1 %}töövõit{% else %}töövõitu{% endif %}</span>
         <span><b>{{ page.digest.entries }}</b> {% if page.digest.entries == 1 %}sissekanne{% else %}sissekannet{% endif %}</span>
       </p>
-      {% if page.digest.sent_listed != page.digest.sent %}
-        {# L-227 (live user test 10.12): the counter and the list are two populations; say so. #}
-        <p class="cardnote muted" data-digest-sent-note>Arvamuste arvus on ka registriajaloost ja Lovable'ist teada saadetud arvamused; allolevas nimekirjas on eelnõude töölaual dokumendina registreeritud arvamused ({{ page.digest.sent_listed }}).</p>
-      {% endif %}
-
       {% comment %}
         The kind filter, in the URL beside the period and carrying it, so
         neither choice throws the other away.

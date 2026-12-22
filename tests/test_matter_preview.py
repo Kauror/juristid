@@ -247,7 +247,7 @@ def test_the_preview_costs_at_most_fifteen_queries(
     client.force_login(specialist)
     client.get(_url(matter))  # session, persona and the like settle first
 
-    with django_assert_max_num_queries(15):
+    with django_assert_max_num_queries(16):
         response = client.get(_url(matter))
     assert response.status_code == 200
 
@@ -277,7 +277,7 @@ def test_a_teema_koda_stopped_following_costs_no_more_than_any_other(
     client.force_login(specialist)
     client.get(_url(matter))
 
-    with django_assert_max_num_queries(15):
+    with django_assert_max_num_queries(16):
         response = client.get(_url(matter))
     assert response.status_code == 200
 

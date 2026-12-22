@@ -22,7 +22,7 @@ from django import template
 
 from app.intelligence.models import MatterImportantDate
 from app.matters.activity import MatterActivityFact, activity_of
-from app.matters.next_step import prefetched_upcoming_milestone
+from app.matters.next_step import prefetched_planned_step, prefetched_upcoming_milestone
 from app.matters.register_dates import RegisterDate
 from app.matters.register_dates import register_date as _register_date
 from app.matters.work_items import (
@@ -103,6 +103,12 @@ def upcoming_milestone(matter: Any) -> MatterImportantDate | None:
     stepless that `?tegevus=puudub` leaves out (RULE-01, docs/adr/0120).
     """
     return prefetched_upcoming_milestone(matter)
+
+
+@register.filter(name="planned_step")
+def planned_step(matter: Any) -> Any:
+    """The scheduled step the `Järgmiseks` cell names when no step is open."""
+    return prefetched_planned_step(matter)
 
 
 @register.filter

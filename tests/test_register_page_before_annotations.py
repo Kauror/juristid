@@ -16,7 +16,7 @@ Two things are held here.
   docs/adr/0181 a READER sees restricted work too; the readers still differ by
   scope — ``?ulatus=minu`` — and an administrator without a grant sees nothing.)
 * **The cost stays bounded.** The row query names the page's ids, and the whole
-  page stays within the audit's budget of 30 queries however many Matters the
+  page stays within the budget of 31 queries however many Matters the
   register holds.
 
 The «Tehtud» path (JPERF-001) is here too, because it is the other half of the
@@ -50,7 +50,8 @@ from tests import factories
 pytestmark = pytest.mark.django_db
 
 #: The audit's recommended budget for the register (PERFORMANCE-AUDIT.md §10).
-REGISTER_QUERY_BUDGET = 30
+#: 31 since 22.12.2026: the steps scheduled on each row (P3-022), one read for the page.
+REGISTER_QUERY_BUDGET = 31
 
 #: How the row query names the page it reads: its primary keys, as literals.
 PAGE_IDS = '"matters_matter"."id" IN (\''
@@ -275,7 +276,7 @@ def test_the_row_query_reads_only_the_page_it_shows(
 def test_the_register_stays_within_its_query_budget(
     signed_in, specialist, other_specialist, organisation, population
 ):
-    """≤ 30 queries for the whole Teemad page, flat in the number of Matters.
+    """≤ 31 queries for the whole Teemad page, flat in the number of Matters.
 
     On the varied world above (restricted and TEST Matters, sent opinions,
     restricted entries), plus another ``population`` ordinary ones.

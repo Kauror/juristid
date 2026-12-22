@@ -100,3 +100,28 @@ def test_a_refused_save_still_asks_before_leaving(page, base_url):
     accept_leave_prompts(page)
     _press_loobu(page)
     page.wait_for_url(f"{base_url}/teemad/")
+
+
+def test_a_reload_keeps_the_typed_text_and_a_new_visit_does_not(page, base_url):
+    sign_in(page, base_url, SANDRA)
+    url = _open_create(page, base_url)
+    title = unique_title("Uuesti laaditud teema")
+    page.locator("#id_title").fill(title)
+    page.on("dialog", lambda dialog: dialog.accept())
+
+    page.reload()
+    expect(page.locator("#id_title")).to_have_value(title)
+
+    page.goto(f"{base_url}/teemad/")
+    page.goto(url)
+    expect(page.locator("#id_title")).to_have_value("")
+
+
+def test_an_empty_title_is_asked_for_in_estonian(page, base_url):
+    sign_in(page, base_url, SANDRA)
+    _open_create(page, base_url)
+    title = page.locator("#id_title")
+    message = "el => { el.form.requestSubmit(); return el.validationMessage; }"
+    assert title.evaluate(message) == "Kirjuta pealkiri."
+    title.fill("Nüüd on pealkiri")
+    assert title.evaluate("el => el.validationMessage") == ""

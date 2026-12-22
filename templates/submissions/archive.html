@@ -58,7 +58,7 @@
         <label class="field field--wide" for="archive-opinion-search">
           <span class="field__label">Otsi arhiivist</span>
           <input class="field__input" type="search" name="q" id="archive-opinion-search"
-                 value="{{ filters.query }}" maxlength="500"
+                 value="{{ filters.query }}" maxlength="501"
                  placeholder="{% if body_search_available %}Pealkiri, saaja, viide või sisu{% else %}Pealkiri, saaja või viide{% endif %}">
           {% if not body_search_available %}
             {% comment %}

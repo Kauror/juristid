@@ -88,6 +88,27 @@ MANAGE_PARAM = "muuda"
 MANAGE_FORMS = ("versioon", "pealkiri", "liik", "eemalda")
 
 
+#: Owner, 22.12.2026.
+DOCUMENT_ALREADY_REMOVED = "See dokument on vahepeal eemaldatud."
+
+
+def _document_to_change(request: HttpRequest, pk: Any) -> Any:
+    """The document a form was sent for, or the answer when it is gone meanwhile.
+
+    A colleague who removed the file while this page was open left its reader
+    with «Lehte ei leitud» (UI test 22.12.2026, P6-010). Said only about a file
+    the reader could read until it was removed; anything else is a 404.
+    """
+    document = Document.objects.visible_to(request.user).filter(pk=pk).first()
+    if document is not None:
+        return document
+    removed = Document.objects.removed_for(request.user).filter(pk=pk).first()
+    if removed is None:
+        raise Http404
+    messages.error(request, DOCUMENT_ALREADY_REMOVED)
+    return redirect("matters:matter_documents", pk=removed.matter_id)
+
+
 def _back_to_manage(document: Any, form: str) -> HttpResponse:
     """The document's page with «Muuda dokumenti» open on ``form``.
 
@@ -327,7 +348,9 @@ def add_version(request: HttpRequest, pk: Any) -> HttpResponse:
     the page this returns to — the document's own, where the control is
     (docs/adr/0120, UQ-12).
     """
-    document = get_object_or_404(Document.objects.visible_to(request.user), pk=pk)
+    document = _document_to_change(request, pk)
+    if isinstance(document, HttpResponse):
+        return document
     form = DocumentUploadForm(request.POST, request.FILES)
     form.fields["title"].required = False
     form.fields["role"].required = False
@@ -362,7 +385,9 @@ def change_role(request: HttpRequest, pk: Any) -> HttpResponse:
     The vocabulary and every refusal are `change_document_role`'s, asked under
     the Matter's and the document's locks (docs/adr/0120, UQ-12).
     """
-    document = get_object_or_404(Document.objects.visible_to(request.user), pk=pk)
+    document = _document_to_change(request, pk)
+    if isinstance(document, HttpResponse):
+        return document
     try:
         change_document_role(
             document=document, role=request.POST.get("role", ""), actor=request.user
@@ -385,7 +410,9 @@ def rename(request: HttpRequest, pk: Any) -> HttpResponse:
     (``tagasi=dokumendid``) it lands back on that list; from the document's
     own page it lands there. Nothing else in the POST chooses a destination.
     """
-    document = get_object_or_404(Document.objects.visible_to(request.user), pk=pk)
+    document = _document_to_change(request, pk)
+    if isinstance(document, HttpResponse):
+        return document
     try:
         rename_document(document=document, title=request.POST.get("title", ""), actor=request.user)
         messages.success(request, "Dokumendi pealkiri on muudetud.")
@@ -408,10 +435,11 @@ def remove(request: HttpRequest, pk: Any) -> HttpResponse:
     service's own sentence — an opinion's letter, a legal hold, a closed Matter
     — back on that page; done, it lands on Dokumendid, which no longer lists the
     file (`remove_document`, docs/adr/0120). A second press from a stale tab
-    answers 404: the lookup is `visible_to`, which is where removal is filtered
-    (the rule docs/adr/0102 §5 states for every removable record).
+    lands there too, told that the file is gone (`_document_to_change`).
     """
-    document = get_object_or_404(Document.objects.visible_to(request.user), pk=pk)
+    document = _document_to_change(request, pk)
+    if isinstance(document, HttpResponse):
+        return document
     try:
         remove_document(document=document, actor=request.user)
     except DomainError as error:

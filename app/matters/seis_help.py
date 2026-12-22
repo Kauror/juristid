@@ -129,11 +129,11 @@ DEPT_OVERDUE_HELP = FigureHelp(
 )
 
 #: `?too=tahtaeg-nadalal` — `real_deadlines` in `deadline_window`, which is
-#: today to Sunday, reduced to Matters.
+#: Monday to Sunday, reduced to Matters.
 DEPT_WEEK_HELP = FigureHelp(
     slug="osakond-tahtaeg-sel-nadalal",
     title="Tähtajaga teemad sel nädalal",
-    paragraphs=("Menetluses olevad teemad, millel on tähtaeg tänasest kuni pühapäevani.",),
+    paragraphs=("Menetluses olevad teemad, millel on tähtaeg esmaspäevast pühapäevani.",),
 )
 
 #: `?vastutaja=puudub` over open FULL Matters.

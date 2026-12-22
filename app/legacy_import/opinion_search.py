@@ -636,7 +636,7 @@ def search_archive(*, user: Any, filters: ArchiveFilters) -> QuerySet[OpinionArc
     term = (filters.query or "").strip()
     if term:
         if len(term) > MAX_QUERY_CHARACTERS:
-            raise ArchiveQueryRefused(f"Otsingusõna on pikem kui {MAX_QUERY_CHARACTERS} tähemärki.")
+            raise ArchiveQueryRefused("Otsingutekst on liiga pikk.")
         rows = rows.filter(_matches(term))
 
     if filters.year:
