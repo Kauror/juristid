@@ -1,6 +1,6 @@
 {% comment %}
 The Statistika tab strip. `band` makes it the page's header band (`topband`), as on every
-top-level page.
+top-level page; inside Haldus it stays a plain strip under the page head.
 {% endcomment %}
   <nav class="tabs{% if band %} topband{% endif %}" aria-label="Statistika vaated">
     {% for tab in tab_links %}
@@ -14,5 +14,6 @@ top-level page.
          {% if tab.active %}aria-current="page"{% endif %}
          href="{{ tab.url }}">{{ tab.label }}</a>
     {% endfor %}
+    {% comment %}Only on the top-level strip: inside Haldus it lists the data pages.{% endcomment %}
     {% if band %}{% include "reporting/_extra_tabs.html" %}{% endif %}
   </nav>
