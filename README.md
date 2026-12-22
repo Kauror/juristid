@@ -628,35 +628,78 @@ separate controlled step, never applied on container start.
 ## Repository layout
 
 ```
-AGENTS.md                  contributor and agent rules
+AGENTS.md                  contributor and agent rules; read it first
 README.md
 config/                    Django project: settings, urls, wsgi/asgi
 app/
-  core/                    shared bases, UUIDv7, authorization chokepoint, checks
-  accounts/                custom User (from migration 0001), break-glass access
-  organisations/           institutions, aliases, predecessor links
-  taxonomy/                PolicyArea, Tag, tag aliases
+  core/                    shared bases, UUIDv7, the authorization chokepoint, dates, checks
+  accounts/                custom User, the shared gate and personas, personal sign-in (dormant)
+  organisations/           institutions, member companies, aliases, predecessor links
+  taxonomy/                PolicyArea (Valdkond), Tag, tag aliases
   workflow/                stage vocabulary, track and closure enums, legacy status mapping
-  matters/                 the canonical Matter, reference allocation, tag assignment
-  documents/               Document and immutable DocumentVersion evidence
+  matters/                 the canonical Matter (Teema) and most of its pages; see below
+  documents/               Document, immutable DocumentVersion, text extraction and OCR
+  submissions/             the outbound Submission (a sent opinion) and its recipients
+  intelligence/            structured Matter facts: dates, commencements, work victories
   audit/                   append-only ChangeEvent and SecurityAuditEvent
-  search/                  PostgreSQL search capabilities and extensions
-  legacy_import/           ImportBatch and immutable MatterSourceReference
-  submissions/             the canonical outbound Submission and its recipients
-  reporting/               metric catalogue, selectors, Statistika views, snapshots
+  search/                  the rebuildable PostgreSQL search projection and Otsing
+  reporting/               metric catalogue, selectors, Statistika pages, daily snapshots
+  notifications/           in-app notices: «Kontrolli jõustumist», personal deadlines
+  related_materials/       what a person decided about related material
+  legacy_import/           import provenance; the Excel, OneNote and Postipoiss imports;
+                           the nightly Lovable sync
+  register_watch/          nightly watch of ministry registers and Riigikogu bills
+  riigikogu/               the Riigikogu open-data API as a source
+  haldus/                  the administration area's shell and section registry
+  reference_data/          Haldus → Klassifikaatorid, over organisations and taxonomy
+  software_updates/        what the host's update watch handed over
+  feedback/                Tagasiside: comments left on a page
+  ai_helpers/              AI helpers, each behind a switch in Haldus
+  ai_usage/                ledger of the requests made of the model
+  stats_chat/              «Küsi andmetelt», a removable add-on; nothing imports it
+  mcp_server/              the read-only MCP server for AI clients, its own process
+  mcp_writes/              writes proposed by an AI client, approved in the application
+  mcp_access/              who may connect an AI client, and the OAuth state
+templates/                 server-rendered pages, one folder per app
+static/css/, static/js/    design tokens, styles and the small scripts; no build step
+tests/                     the PostgreSQL suite (synthetic factories, invariants)
+e2e/                       the browser suite (Playwright) and the visual baselines
 docs/
   master-specification.md  authoritative specification
-  adr/                     architecture decision records
+  adr/                     architecture decision records; README.md is the index
+  ci-architecture.md       how CI is tiered, split and proved complete
   data-contracts/          export contract, per-era Excel contracts, snapshot manifest
   metric-catalog/          the rules metric definitions obey (definitions live in code)
+  operations/              the generated settings inventory
   release-notes/           what /uuendused/ tells users changed, one entry per day
   secure-pilot-gate.md     checklist gating real data
   open-decisions.md        what business owners still have to decide
-static/css/                design tokens and baseline styles
-templates/                 Stage-0 shell, landing page, design-token reference
-tests/                     synthetic factories and the invariant suite
-scripts/                   development container entrypoint
+deploy/                    compose files, cron and runbooks for the host; the recovery rehearsal
+ops/kit/                   the release kit: gates, migration step, expected state
+scripts/deploy/            host scripts: backup, restore, nightly cycle, monitor
+scripts/ci/                what CI runs besides pytest: shard proofs, release gates
+tools/                     release fingerprint, update watch, OneNote export helpers
+ci/shard-timings.json      balance input for the shards, regenerated from green runs
+ci_*.py, conftest.py       how the suite is split and which tests a draft runs
 ```
+
+### Inside `app/matters`
+
+It is the largest package, and where a thing lives follows from what it does,
+not from which page shows it:
+
+| File | Holds |
+| --- | --- |
+| `urls.py` | every route of the Teema pages, the register, Minu asjad and Osakond |
+| `views.py` and the `*_views.py` files | request handling; one function per page or partial |
+| `forms.py` | every form and its validation |
+| `services.py`, `workspace.py` | writes: each named use case, with its locking and its ChangeEvent |
+| `selectors.py`, `work_items.py`, `my_work.py`, `department*.py` | reads behind the lists and dashboards |
+| `timeline.py`, `process_timeline.py`, `legal_process.py` | how a Teema's history and procedure are assembled |
+| `models.py`, `enums.py` | the tables and their vocabularies |
+
+A page's template is under `templates/matters/`, and its rows and panels under
+`templates/matters/partials/`.
 
 ## Design system
 

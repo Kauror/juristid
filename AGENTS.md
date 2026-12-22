@@ -137,6 +137,32 @@ is ready for review. Work so that FULL runs once per change:
 - Prefer actionable lists over vanity metrics.
 - Do not make routine capture slower by requiring optional metadata.
 
+## Standing owner decisions
+
+Each of these has been "fixed" by a well-meaning change at least once. They are
+decisions, not omissions. Do not reverse one without the owner's explicit word.
+
+- **No text the owner has not approved.** Add no explanatory, helper, intro or
+  disclaimer line to any page. Labels of real controls and empty-state lines
+  are fine. When rewording, keep the existing wording rather than inventing
+  new copy, and list every text a change adds or removes in its pull request.
+- **An entry is edited or deleted, nothing else.** There is no third action
+  and no label such as «Registreeriti ekslikult» or «Vale kanne». The code's
+  `void_mistaken_registration` and `IN_ERROR` are what «Kustuta» does.
+- **Every change a user can see gets a release note**
+  (`docs/release-notes/uuendused.toml`), however small. A release note is not
+  the unapproved text above.
+- **«Piiratud» is kept and unused.** Nothing is restricted today and it is
+  not on the roadmap. Keep the feature and its tests; a finding that touches
+  only restricted data needs no fix (see "Data and security").
+- **The browser tab name is the owner's choice** and has changed twice;
+  `tests/test_page_titles.py` holds the current one. Do not "correct" it.
+- **Dates are written two ways on purpose**: unpadded full dates, padded
+  short dates in columns (`app/core/dates.py`).
+
+`docs/adr/README.md` is the index of the recorded decisions, with the status
+of each. Read the ADR a file's comments name before changing what it describes.
+
 ## Definition of done
 
 A feature is not done because it renders. It is done when:
