@@ -24,6 +24,10 @@ would use on the page, so the history shows the same events:
 * ``recipients_from_letters`` — every sent opinion with no addressee whose
   Postipoiss letter names one that resolves exactly, or through the reviewed
   ``aliases`` the file gives (raw spelling → organisation name).
+* ``lovable_errors`` — a value Lovable has wrong and Juristid keeps as received
+  (owner, 22.12): noted beside the Teema (`LovableFieldError`). ``field`` is
+  ``title`` (``wrong`` is the wrong words), ``legal_act`` or ``received``
+  (``YYYY-MM-DD``). A value the Teema does not carry is refused.
 
 **The list is data about real letters, so it is not in the repository** (the
 repository is public). It is a JSON file on the host::
@@ -34,7 +38,8 @@ repository is public). It is a JSON file on the host::
      "received_dates": [{"teema": "2023_26", "received_on": "YYYY-MM-DD", "reason": "..."}],
      "record_without_file": [{"kirja_id": "..."}],
      "recipients": [{"submission": "<uuid>", "organisations": ["..."]}],
-     "recipients_from_letters": {"aliases": {"MKM": "..."}}}
+     "recipients_from_letters": {"aliases": {"MKM": "..."}},
+     "lovable_errors": [{"teema": "...", "field": "title", "wrong": "...", "right": "..."}]}
 
 All or nothing: one refused row and nothing is written.
 """
@@ -63,6 +68,7 @@ class AuditCorrectionReport:
     received_dates: list[str] = field(default_factory=list)
     recipients: list[str] = field(default_factory=list)
     without_file: list[str] = field(default_factory=list)
+    lovable_errors: list[str] = field(default_factory=list)
     recipients_from_letters: int = 0
     unresolved_letter_recipients: dict[str, int] = field(default_factory=dict)
     refused: list[str] = field(default_factory=list)
@@ -76,6 +82,7 @@ class AuditCorrectionReport:
             f"failita arvamusi: {len(self.without_file)}",
             f"nimetatud saajaid: {len(self.recipients)}",
             f"kirjast võetud saajaid: {self.recipients_from_letters}",
+            f"märgitud vigu Lovable'is: {len(self.lovable_errors)}",
             f"lahendamata kirja saajaid: {sum(self.unresolved_letter_recipients.values())}",
             f"keeldutud: {len(self.refused)}",
         ]
@@ -86,6 +93,7 @@ class AuditCorrectionReport:
             ("saabunud", self.received_dates),
             ("failita", self.without_file),
             ("saaja", self.recipients),
+            ("viga Lovable'is", self.lovable_errors),
         ):
             lines += [f"  {label}: {row}" for row in rows]
         top = sorted(self.unresolved_letter_recipients.items(), key=lambda kv: -kv[1])[:40]
@@ -106,6 +114,7 @@ def load_list(path: str | Path) -> dict[str, Any]:
         "record_without_file",
         "recipients",
         "recipients_from_letters",
+        "lovable_errors",
     }
     unknown = set(data) - known
     if unknown:
@@ -425,6 +434,28 @@ def _recipient(row: dict[str, Any], actor: Any, report: AuditCorrectionReport) -
     report.recipients.append(f"{_ref(submission.matter)} {before} -> {after}")
 
 
+def _lovable_error(row: dict[str, Any], actor: Any, report: AuditCorrectionReport) -> None:
+    from app.legacy_import.lovable_errors import still_wrong
+    from app.legacy_import.lovable_sync_models import LovableErrorField, LovableFieldError
+
+    matter = _matter(row.get("teema", ""))
+    kind = row.get("field", "")
+    wrong = (row.get("wrong") or "").strip()
+    right = (row.get("right") or "").strip()
+    if kind not in LovableErrorField.values:
+        raise DomainError(f"{_ref(matter)}: field peab olema {LovableErrorField.values}.")
+    if not wrong or not right or wrong == right:
+        raise DomainError(f"{_ref(matter)}: vale ja õige väärtus peavad olema antud ja erinevad.")
+    if kind == LovableErrorField.RECEIVED:
+        wrong, right = _day(wrong).isoformat(), _day(right).isoformat()
+    if not still_wrong(matter, kind, wrong):
+        raise DomainError(f"{_ref(matter)}: teemal ei ole praegu väärtust {wrong!r}.")
+    LovableFieldError.objects.update_or_create(
+        matter=matter, field=kind, wrong=wrong, defaults={"right": right}
+    )
+    report.lovable_errors.append(f"{_ref(matter)} {kind}")
+
+
 def _recipients_from_letters(
     spec: dict[str, Any], actor: Any, report: AuditCorrectionReport
 ) -> None:
@@ -487,6 +518,7 @@ def apply(data: dict[str, Any], *, actor: Any, write: bool) -> AuditCorrectionRe
         ("received_dates", _received_date),
         ("record_without_file", _record_without_file),
         ("recipients", _recipient),
+        ("lovable_errors", _lovable_error),
     )
     with transaction.atomic():
         sid = transaction.savepoint()

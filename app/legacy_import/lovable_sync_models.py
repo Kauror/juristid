@@ -828,6 +828,47 @@ class ImportedOpinionCredit(BaseModel):
         return f"{self.matter_id} {self.sent_on}"
 
 
+class LovableErrorField(models.TextChoices):
+    TITLE = "title", "Pealkiri"
+    LEGAL_ACT = "legal_act", "Õigusakt"
+    RECEIVED = "received", "Saabunud"
+
+
+class LovableFieldError(BaseModel):
+    """A value Lovable has wrong, noted beside the Teema (owner KO, 22.12.2026).
+
+    Lovable owns these fields and Juristid keeps receiving what it says, so the
+    error is not corrected here: the rail says what is wrong and what is right.
+    ``wrong`` is the wrong words of a title, the `Õigusakt` label, or the
+    ``YYYY-MM-DD`` arrival day. The note shows only while the Teema still carries
+    it (`app.legacy_import.lovable_errors`), so a correction in Lovable ends the
+    note the night it arrives. Written only by ``manage.py audit_corrections``;
+    the nightly sync never touches this table."""
+
+    matter = models.ForeignKey(
+        "matters.Matter",
+        on_delete=models.CASCADE,
+        related_name="lovable_field_errors",
+        # Covered by the unique (matter, field, wrong), as in legacy_import 0037.
+        db_index=False,
+    )
+    field = models.CharField(max_length=20, choices=LovableErrorField)
+    wrong = models.CharField(max_length=200)
+    right = models.CharField(max_length=200)
+
+    class Meta:
+        verbose_name = "Viga Lovable'is"
+        ordering = ["matter", "field", "wrong"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["matter", "field", "wrong"], name="lovable_field_error_once"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.matter_id} {self.field}"
+
+
 class LovableOwnerAlias(BaseModel):
     """A Lovable owner name pinned to one Juristid person (docs/adr/0220 §3).
 
