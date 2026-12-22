@@ -206,18 +206,22 @@ def test_a_reference_can_be_corrected_from_its_own_row(page, base_url):
     assert card(page).get_by_role("link").count() == 1
 
 
-def test_an_emptied_address_is_refused_rather_than_silently_ignored(page, base_url):
-    """There is no deletion of a link, so emptying the box is not one either.
-
-    Ignoring it would leave the page saying the link was gone while the record
-    still held it, which is worse than either answer (docs/adr/0084 §8).
+def test_an_emptied_address_removes_the_link(page, base_url):
+    """**Superseded on 2026-12-22** (docs/adr/0120, second amendment): emptying the
+    box was refused while a link had no deletion. It has one now, so the save
+    removes the link: the Teema page offers a first one again, and `Muuda
+    teemat` opens with the box empty.
     """
     sign_in(page, base_url, SANDRA)
     record_one(page, base_url)
+    matter_url = page.url
     open_edit(page, base_url)
     save_link(page, url="")
 
-    expect(edit_block(page)).to_contain_text("vajab veebiaadressi")
+    expect(card(page).get_by_role("link", name="Lisa menetluse link")).to_be_visible()
+    page.goto(matter_url)
+    open_edit(page, base_url)
+    expect(edit_block(page).locator("[name='menetlus-url']")).to_have_value("")
 
 
 # ---------------------------------------------------------------------------
