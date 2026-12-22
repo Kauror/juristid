@@ -955,7 +955,11 @@ def withdrawn_answer_reviews(
             submission__isnull=False,
             note="",
         )
-        .exclude(submission__status=SubmissionStatus.SENT)
+        # A deleted opinion has nothing to review: deleting it undid the answer
+        # (`response_deadlines.undo_answer_of_deleted_opinion`).
+        .exclude(
+            submission__status__in=[SubmissionStatus.SENT, SubmissionStatus.REGISTERED_IN_ERROR]
+        )
         .annotate(newest_pk=newest.values("pk")[:1])
         .select_related("matter")
     )

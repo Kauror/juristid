@@ -23,7 +23,7 @@ from typing import Any
 from django.conf import settings
 from django.core.files.storage import storages
 from django.db import transaction
-from django.db.models import Max
+from django.db.models import Max, Q
 from django.utils import timezone
 
 from app.audit.enums import ChangeEventType
@@ -1402,6 +1402,87 @@ def remove_document(*, document: Document, actor: Any = None) -> Document:
     refusal = removal_refusal(locked)
     if refusal:
         raise DomainError(refusal)
+    return _take_off(locked, matter=matter, actor=actor)
+
+
+def remove_files_of_deleted_opinion(*, submission: Any, matter: Any, actor: Any) -> list[Document]:
+    """The files added with a deleted opinion leave the Matter with it.
+
+    Owner's choice of 22.12.2026: only a file that came in **in the same save**
+    as the opinion (its `DOCUMENT_CREATED` and the opinion's `SUBMISSION_SENT`
+    share an operation) and that nothing else uses. So a file already on the
+    Teema when it was registered as sent stays under Dokumendid, as do a file
+    filed with the Teema itself, an imported one, one linked to another record,
+    one another opinion stands on, and one `removal_refusal` protects.
+
+    The removal is `remove_document`'s: the row leaves every list, the versions,
+    the bytes and the events stay. Called by `void_mistaken_registration` under
+    the Matter's and the submission's locks, on a closed Matter too, where
+    deleting the opinion is itself allowed.
+    """
+    from app.audit.models import ChangeEvent
+    from app.documents.links import DocumentLink
+
+    sends = ChangeEvent.objects.filter(
+        matter=matter,
+        event_type=ChangeEventType.SUBMISSION_SENT,
+        object_id=submission.pk,
+        operation_id__isnull=False,
+    ).values_list("operation_id", flat=True)
+    saves = set(sends) - set(
+        ChangeEvent.objects.filter(
+            event_type=ChangeEventType.MATTER_CREATED, operation_id__in=sends
+        ).values_list("operation_id", flat=True)
+    )
+    if not saves:
+        return []
+    added = set(
+        ChangeEvent.objects.filter(
+            matter=matter, event_type=ChangeEventType.DOCUMENT_CREATED, operation_id__in=saves
+        ).values_list("object_id", flat=True)
+    )
+    candidates = (
+        Document.objects.filter(
+            matter=matter, pk__in=[pk for pk in added if pk], removed_at__isnull=True
+        )
+        .filter(
+            Q(versions__in=[submission.final_version_id])
+            | Q(versions__in=submission.sent_file_rows.values("version_id"))
+            | Q(links__submission=submission)
+        )
+        .distinct()
+        .order_by("pk")
+    )
+    removed = []
+    for document in list(candidates):
+        locked = _locked_document(document)
+        if locked.is_removed or removal_refusal(locked):
+            continue
+        if DocumentLink.objects.filter(document=locked).exclude(submission=submission).exists():
+            continue
+        if _another_opinion_uses(locked, submission):
+            continue
+        removed.append(_take_off(locked, matter=matter, actor=actor))
+    return removed
+
+
+def _another_opinion_uses(document: Document, submission: Any) -> bool:
+    """Whether any opinion but this one, deleted ones aside, stands on the file."""
+    from app.submissions.enums import SubmissionStatus
+    from app.submissions.models import Submission
+
+    return (
+        Submission.objects.filter(
+            Q(final_version__document=document) | Q(sent_file_rows__version__document=document)
+        )
+        .exclude(pk=submission.pk)
+        .exclude(status=SubmissionStatus.REGISTERED_IN_ERROR)
+        .exists()
+    )
+
+
+def _take_off(locked: Document, *, matter: Any, actor: Any) -> Document:
+    """Mark a locked document removed and record it. The caller has decided it may go."""
     locked.removed_at = timezone.now()
     locked.removed_by = actor if getattr(actor, "pk", None) is not None else None
     locked.save(update_fields=["removed_at", "removed_by", "updated_at"])

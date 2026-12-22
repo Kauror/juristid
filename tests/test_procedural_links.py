@@ -42,6 +42,7 @@ from app.core.errors import DomainError
 from app.matters import work_items
 from app.matters.enums import ProceduralLinkKind
 from app.matters.models import MatterProceduralLink
+from app.matters.removal import remove_matter_record
 from app.matters.services import (
     PROCEDURAL_LINK_NEEDS_URL,
     ProceduralLinkConflict,
@@ -883,24 +884,83 @@ def test_an_unanswered_block_writes_nothing_at_all(signed_in, normal_matter):
     ).exists()
 
 
-def test_an_emptied_address_on_a_recorded_link_is_refused(signed_in, normal_matter, specialist):
-    """There is no deletion of a link, so emptying the box is not one either.
-
-    Ignoring it would leave the page saying the link was gone while the record
-    still held it, which is worse than either answer (docs/adr/0084 §8).
-    """
+def test_emptying_the_address_removes_the_link(signed_in, normal_matter, specialist):
+    """The rail's × made from the page: the same audited removal (22.12.2026)."""
     link = _record(normal_matter, specialist, url=EIS_URL)
 
     response = _add(signed_in, normal_matter, url="", revision=link.revision_token)
 
+    assert response.status_code == 302
+    link.refresh_from_db()
+    assert link.removed_at is not None
+    assert link.url == EIS_URL
+    assert ChangeEvent.objects.filter(
+        matter=normal_matter, event_type=ChangeEventType.PROCEDURAL_LINK_REMOVED
+    ).exists()
+
+
+def test_a_post_without_the_link_box_removes_nothing(signed_in, normal_matter, specialist):
+    link = _record(normal_matter, specialist, url=EIS_URL)
+
+    response = signed_in.post(
+        reverse("matters:matter_edit", kwargs={"pk": normal_matter.pk}),
+        {"title": normal_matter.title, "brief_summary": ""},
+    )
+
     assert response.status_code == 400
-    # The mixin's own sentence, which is the canonical one for an empty
-    # address. `MatterLinkForm` adds no second message of its own: two errors
-    # on one field is one the reader never sees, because the box renders
-    # `errors|first`.
     assert "Menetluse link vajab veebiaadressi." in response.content.decode()
     link.refresh_from_db()
-    assert link.url == EIS_URL
+    assert link.removed_at is None
+
+
+def test_an_emptied_box_from_a_stale_page_removes_nothing(signed_in, normal_matter, specialist):
+    link = _record(normal_matter, specialist, url=EIS_URL)
+    stale = link.revision_token
+    correct_procedural_link(link=link, kind=link.kind, url=REGISTER_URL, actor=specialist)
+
+    response = _add(signed_in, normal_matter, url="", revision=stale)
+
+    assert response.status_code == 400
+    link.refresh_from_db()
+    assert link.removed_at is None and link.url == REGISTER_URL
+
+
+def test_the_page_saves_after_its_link_was_removed(signed_in, normal_matter, specialist):
+    """2026_191, 22.12.2026: the removed link came back in the box and refused every save."""
+    link = _record(normal_matter, specialist, url=EIS_URL)
+    remove_matter_record(
+        matter_id=normal_matter.pk,
+        kind_key="menetluslink",
+        record_id=link.pk,
+        actor=specialist,
+    )
+    edit = reverse("matters:matter_edit", kwargs={"pk": normal_matter.pk})
+    assert EIS_URL not in signed_in.get(edit).content.decode()
+
+    response = signed_in.post(
+        edit, {"title": "Uus pealkiri", "brief_summary": "", "menetlus-url": ""}
+    )
+
+    assert response.status_code == 302
+    normal_matter.refresh_from_db()
+    assert normal_matter.title == "Uus pealkiri"
+
+
+def test_the_box_offers_the_oldest_link_still_on_the_file(signed_in, normal_matter, specialist):
+    first = _record(normal_matter, specialist, url=EIS_URL)
+    second = _record(normal_matter, specialist, url=RIIGIKOGU_URL)
+    remove_matter_record(
+        matter_id=normal_matter.pk,
+        kind_key="menetluslink",
+        record_id=first.pk,
+        actor=specialist,
+    )
+
+    response = _add(signed_in, normal_matter, url=EU_URL, revision=second.revision_token)
+
+    assert response.status_code == 302
+    second.refresh_from_db()
+    assert second.url == EU_URL
 
 
 def test_a_correction_through_the_edit_page_keeps_the_stored_kind(

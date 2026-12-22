@@ -429,3 +429,34 @@ amendment r104 §4's own line in `Teema käik`.
 `SUBMISSION_REGISTRATION_VOIDED`, the file on Dokumendid, the send's own audit
 row and every count. Search reads the live status, so no reindex is needed;
 `submissions 0013` and `audit 0046` change choices only.
+
+## Second amendment of 2026-12-22 — what goes with a deleted opinion
+
+Owner, 22.12.2026, on the plan after the full UI test («delete it too, if it was
+added with that opinion and nothing else uses it»: «yes, sure»).
+
+**Changed.** Deleting a sent opinion («Kustuta») undoes what registering it did:
+
+- **The request it answered is unanswered again.** On an open Teema with no
+  current deadline and no later request, the deadline is current again with its
+  own request time. One a later request followed reads «Asendatud uue
+  küsimisega»; the last one of a closed Teema ends as left by the closure. An
+  answer the person had recorded without a document before linking the opinion
+  stands on its own again, and a row with the person's own words keeps them.
+  «Tagasi võetud arvamus» and «vajab ülevaatamist» are for a withdrawal only.
+- **The check it scheduled leaves `Teema käik`** unless somebody carried it out;
+  it is cancelled with the reason «Arvamus kustutati».
+- **Its files leave Dokumendid** when they were added in the same save as the
+  opinion and nothing else uses them: no other record or opinion, no legal hold,
+  not the Teema's own first files. A file already on the Teema when it was
+  registered as sent stays. It is the ordinary removal: versions, bytes and
+  events are kept.
+
+The deletion's audit row names the deadlines and files it touched.
+`legacy_import.audit_corrections` decides about the letter itself and leaves the
+files. This replaces «the file on Dokumendid» under «Not changed» above, for
+those files only. Opinions deleted before this keep their files.
+
+**`Menetluse link` on `Muuda teemat`.** The page offers the oldest link still on
+the file, never a removed one, and emptying the box removes the link as the
+rail's × does. This replaces the refusal in docs/adr/0097 §5.

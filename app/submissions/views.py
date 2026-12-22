@@ -338,12 +338,16 @@ def void_registration(request: HttpRequest, pk: Any) -> HttpResponse:
     r104): `void_mistaken_registration` and nothing else — the status, the
     reason if one was posted (none is asked since 2026-12-16) and its
     `SUBMISSION_REGISTRATION_VOIDED` row. The opinion leaves every count and
-    list; the correction stays in the change log.
+    list, with the files added in the same save (owner, 22.12.2026); the
+    correction stays in the change log.
     """
     submission = _visible_submission(request, pk)
     try:
         void_mistaken_registration(
-            submission=submission, actor=request.user, reason=request.POST.get("reason", "")
+            submission=submission,
+            actor=request.user,
+            reason=request.POST.get("reason", ""),
+            with_files=True,
         )
         messages.success(request, "Arvamus on kustutatud.")
     except DomainError as error:

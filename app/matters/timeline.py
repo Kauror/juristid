@@ -2833,6 +2833,21 @@ def matter_timeline(
         | models.Q(event_type__in=SUPPRESSED_WHEN_ENTRY_SHOWN)
         | models.Q(event_type__in=RECORD_OPERATION_EVENT_TYPES)
     )
+    # The «Kontrolli, kas adressaat on … vastanud» check a deleted opinion had
+    # scheduled goes with it (owner, 22.12.2026). One somebody carried out stays:
+    # that is their act.
+    from app.submissions.enums import SubmissionStatus
+    from app.workflow.enums import ActionStatus
+    from app.workflow.models import NextAction
+
+    scoped_events = scoped_events.exclude(
+        event_type=ChangeEventType.NEXT_ACTION_SET,
+        object_id__in=NextAction.objects.filter(
+            matter=matter,
+            status=ActionStatus.CANCELLED,
+            follow_up__submission__status=SubmissionStatus.REGISTERED_IN_ERROR,
+        ).values("pk"),
+    )
     # **Read once, then named by id, for a reader the rule narrows** (QRY-04).
     # The scope is one correlated `EXISTS` per child family, and `bound`, `load`
     # and every doubling round inlined it three or four times per statement —

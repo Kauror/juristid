@@ -21,7 +21,12 @@ from app.core.enums import Visibility, most_restrictive, validate_visibility_ove
 from app.core.errors import DomainError
 from app.documents.enums import DocumentRole
 from app.documents.models import Document, DocumentLink, DocumentVersion
-from app.documents.services import EvidenceContent, add_evidence_version, create_document
+from app.documents.services import (
+    EvidenceContent,
+    add_evidence_version,
+    create_document,
+    remove_files_of_deleted_opinion,
+)
 from app.matters.locks import (
     lock_matter_for_evidence_integrity,
     lock_open_matter_for_business_write,
@@ -717,7 +722,11 @@ VOID_ONLY_A_RECORDED_SEND = "Kustutada saab ainult saadetud arvamust."
 
 @transaction.atomic
 def void_mistaken_registration(
-    *, submission: Submission, actor: Any = None, reason: str = ""
+    *,
+    submission: Submission,
+    actor: Any = None,
+    reason: str = "",
+    with_files: bool = False,
 ) -> Submission:
     """«Kustuta» on a sent opinion — an audited correction, never an erasure.
 
@@ -735,12 +744,19 @@ def void_mistaken_registration(
     the reason when one was given — a line in the change log («Muudatused») and,
     like every other deletion, not in `Teema käik` (owner, 2026-12-22).
     The reason is optional since the owner's UI review of 2026-12-16: the
-    row's × asks only «Kustuta see arvamus?». A request
-    the opinion answered reads «vajab ülevaatamist» afterwards, as after a
-    withdrawal (`response_deadlines.ended_deadlines`).
+    row's × asks only «Kustuta see arvamus?».
+
+    **What goes with it** (owner, 22.12.2026: a deleted opinion leaves no
+    trace): a request the opinion answered is unanswered again
+    (`response_deadlines.undo_answer_of_deleted_opinion`), the check it
+    scheduled is cancelled and leaves `Teema käik`, and — ``with_files``, the
+    person's own «Kustuta» — the files added in the same save that nothing else
+    uses (`documents.services.remove_files_of_deleted_opinion`). An operator's
+    correction (`legacy_import.audit_corrections`) decides about the letter
+    itself and leaves the files.
 
     **A closed Matter may be corrected this way, as with a withdrawal**: no
-    open-Matter lock; the Matter stays closed, its stage, steps and deadlines
+    open-Matter lock; the Matter stays closed, its stage and steps
     are untouched (owner decisions r103, FUNA-03 remainder: UI corrections of a
     closed Teema are historical fixes; MCP stays strict).
 
@@ -757,6 +773,14 @@ def void_mistaken_registration(
     previous = submission.status
     submission.status = SubmissionStatus.REGISTERED_IN_ERROR
     submission.save(update_fields=["status", "updated_at"])
+    from app.matters.response_deadlines import undo_answer_of_deleted_opinion
+
+    undone = undo_answer_of_deleted_opinion(locked=matter, submission=submission, actor=actor)
+    removed = (
+        remove_files_of_deleted_opinion(submission=submission, matter=matter, actor=actor)
+        if with_files
+        else []
+    )
     record_change_event(
         event_type=ChangeEventType.SUBMISSION_REGISTRATION_VOIDED,
         matter=matter,
@@ -769,12 +793,14 @@ def void_mistaken_registration(
             "sent_on": timezone.localdate(submission.sent_at).isoformat()
             if submission.sent_at
             else None,
+            **({"deadlines": undone} if undone else {}),
+            **({"files_removed": [str(document.pk) for document in removed]} if removed else {}),
         },
     )
     from app.workflow.follow_ups import cancel_checks_of_submission
-    from app.workflow.step_markers import WITHDRAWN_OPINION
+    from app.workflow.step_markers import DELETED_OPINION
 
-    cancel_checks_of_submission(submission=submission, actor=actor, reason=WITHDRAWN_OPINION)
+    cancel_checks_of_submission(submission=submission, actor=actor, reason=DELETED_OPINION)
     return submission
 
 
