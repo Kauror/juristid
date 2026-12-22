@@ -320,6 +320,20 @@ def _extension(filename: str) -> str:
     return f".{tail.lower()}" if tail and tail != filename else ""
 
 
+def has_signature_of(mime_type: str, head: bytes) -> bool:
+    """Whether the leading bytes fit the type; True where the type has no signature."""
+    signatures = CONTENT_SIGNATURES.get(mime_type)
+    return not signatures or head.startswith(signatures)
+
+
+def content_matches_type(mime_type: str, body: UploadBody) -> bool:
+    """Both content checks this door makes, as one yes or no."""
+    head = body.head(SIGNATURE_HEAD_BYTES)
+    if mime_type == SIGNED_CONTAINER_MIME_TYPE:
+        return starts_like_signed_container(head)
+    return has_signature_of(mime_type, head)
+
+
 def read_upload(uploaded_file: Any) -> AcceptedUpload:
     """Validate one uploaded file and say where its bytes are.
 
@@ -359,8 +373,7 @@ def read_upload(uploaded_file: Any) -> AcceptedUpload:
     if not isinstance(head, bytes):  # pragma: no cover - defensive
         raise UploadRejected("Faili ei õnnestunud lugeda.")
 
-    signatures = CONTENT_SIGNATURES.get(mime_type)
-    if signatures and not any(head.startswith(signature) for signature in signatures):
+    if not has_signature_of(mime_type, head):
         raise UploadRejected(
             "Faili sisu ei vasta selle laiendile. Kontrolli, kas fail on terve ja õiget tüüpi."
         )
