@@ -324,7 +324,14 @@ def register_url(context: ReportingContext, **overrides: str) -> str:
     params: dict[str, str] = {"olek": "koik", "andmed": REGISTER_DATA_SCOPE}
     params.update(chip_params(context))
 
-    if context.period.is_day_range:
+    if overrides.get("aasta") == "":
+        # A figure the period does not narrow — «avatud praegu», the whole
+        # corpus — or one that names its own days: no part of the period goes
+        # with it. Dropping the year alone left «Vali periood» and «Viimased 12
+        # kuud» on the link as arrival days, and «281 avatud teemat» opened a
+        # list of 218 (UI test 22.12.2026).
+        pass
+    elif context.period.is_day_range:
         # The same population `in_reporting_year` counts over a span of days.
         params["saabus_alates"] = format_estonian_date(context.period.start_date)
         params["saabus_kuni"] = format_estonian_date(context.period.end_date)

@@ -9,7 +9,7 @@ by adding another view (master specification 12.4, 23.4).
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Collection, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date
 from typing import Any, cast
@@ -2093,6 +2093,10 @@ class MatterEditForm(
     #: treats it as such rather than as a conflict.
     revision = forms.CharField(required=False, widget=forms.HiddenInput())
 
+    #: What the record held when this page was opened, signed: a save changes
+    #: only what its person changed (`app.matters.edit_merge`, owner 22.12.2026).
+    base = forms.CharField(required=False, widget=forms.HiddenInput())
+
     title = forms.CharField(
         label="Pealkiri",
         max_length=1000,
@@ -2571,8 +2575,15 @@ def clean_initiative_dates(form: Any, cleaned: dict[str, Any]) -> None:
         form.add_error("received_date", INITIATIVE_HAS_NO_RECEIVED_DATE)
 
 
+#: The «Muu» boxes, and the answer each is half of (`app.matters.edit_merge.ANSWERS`).
+OTHER_BOX_OF = {
+    "policy_area_other": "policy_areas",
+    "legal_instrument_other": "legal_instruments",
+}
+
+
 def matter_edit_conflict_changes(
-    *, current: Matter, submitted: dict[str, Any]
+    *, current: Matter, submitted: dict[str, Any], only: Collection[str] | None = None
 ) -> list[dict[str, str]]:
     """What moved under a refused `Muuda teemat`, in the page's own words.
 
@@ -2592,12 +2603,16 @@ def matter_edit_conflict_changes(
 
     Fields the form does not carry are not compared, because a page cannot be
     stale about something it never held.
+
+    ``only`` — the answers both people changed, where the page said what it was
+    opened on (`app.matters.edit_merge`): nothing else is a decision to make.
     """
     labels = {
         "title": "Pealkiri",
         "aliases": "Tuntud ka kui",
         "brief_summary": "Lühikokkuvõte",
         "owner": "Vastutaja",
+        "track": "Menetlusliik",
         "stage": "Hetkeseis",
         "received_date": "Saabus",
         "response_deadline": "Arvamuse tähtaeg",
@@ -2611,6 +2626,7 @@ def matter_edit_conflict_changes(
         "aliases": lambda value: ", ".join(value or []) or "—",
         "owner": lambda value: _display_owner(current, value),
         "stage": lambda value: _display_stage(value),
+        "track": lambda value: Track(value).label if value else "Määramata",
         "policy_areas": lambda value: _display_many(PolicyArea, value),
         "legal_instruments": lambda value: _display_many(LegalInstrumentType, value),
         "source_organisations": lambda value: _display_many(Organisation, value),
@@ -2622,6 +2638,8 @@ def matter_edit_conflict_changes(
     stored["legal_instruments"] = [item.pk for item in current.legal_instruments.all()]
     changes: list[dict[str, str]] = []
     for field, label in labels.items():
+        if (field == "track") if only is None else (OTHER_BOX_OF.get(field, field) not in only):
+            continue
         mine = submitted.get(field)
         if field == "aliases" and mine is None:
             # A POST without the box says nothing about the names.

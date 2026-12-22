@@ -136,6 +136,7 @@ from app.matters.deletion import (
 )
 from app.matters.department_dashboard import SeisFigure
 from app.matters.document_context import related_records
+from app.matters.edit_merge import merge_link, merge_page, page_base, read_base
 from app.matters.entry_enums import EntryKind
 from app.matters.enums import (
     MatterDataClass,
@@ -274,6 +275,7 @@ from app.matters.response_deadlines import (
 from app.matters.return_link import results_return_url
 from app.matters.services import (
     GUARDED_MATTER_FIELDS,
+    MATTER_EDIT_CONFLICT,
     REOPEN_NEEDS_A_STAGE,
     EngagementEditConflict,
     EntryEditConflict,
@@ -6676,15 +6678,46 @@ def matter_edit(request: HttpRequest, pk: Any) -> HttpResponse:
     # other (docs/adr/0089 §13, docs/adr/0097 §5).
     link = _primary_procedural_link(matter)
     if request.method == "GET":
-        form = MatterEditForm(initial=edit_initial(matter), matter=matter, viewer=request.user)
+        form = MatterEditForm(
+            initial={**edit_initial(matter), "base": page_base(matter, link)},
+            matter=matter,
+            viewer=request.user,
+        )
         return render(
             request,
             "matters/matter_edit.html",
             _edit_context(request, matter, form, MatterLinkForm(link=link, prefix="menetlus")),
         )
 
-    form = MatterEditForm(request.POST, matter=matter, viewer=request.user)
-    link_form = MatterLinkForm(request.POST, link=link, prefix="menetlus")
+    post: QueryDict = request.POST
+    form = MatterEditForm(post, matter=matter, viewer=request.user)
+    # Somebody else saved since this page was opened: what this person did not
+    # touch is taken over from the record, and only what both changed comes
+    # back as a question (`app.matters.edit_merge`, owner 22.12.2026).
+    base = read_base(post.get("base"))
+    revision = matter_revision_token(matter)
+    if base is not None and post.get("revision") not in (None, "", revision):
+        merged = merge_page(
+            post=post, base=base, current=matter, link=link, form=form, revision=revision
+        )
+        post = merged.post
+        form = MatterEditForm(post, matter=matter, viewer=request.user)
+        if merged.both_changed:
+            form.is_valid()
+            changes = matter_edit_conflict_changes(
+                current=matter, submitted=form.cleaned_data, only=merged.both_changed
+            )
+            form.add_error(None, MATTER_EDIT_CONFLICT)
+            context = _edit_context(
+                request, matter, form, MatterLinkForm(post, link=link, prefix="menetlus")
+            )
+            context["conflict_changes"] = changes
+            return render(request, "matters/matter_edit.html", context, status=409)
+    elif base is not None:
+        # A link moves without moving the Teema's own revision.
+        post = post.copy()
+        merge_link(post, base=base, link=link)
+    link_form = MatterLinkForm(post, link=link, prefix="menetlus")
     # Both, and `and` after both have run rather than short-circuiting: a page
     # refused for a wrong title must still come back with the address refusal
     # under the address box, and `is_valid()` is what fills `errors` at all.
@@ -6736,11 +6769,11 @@ def matter_edit(request: HttpRequest, pk: Any) -> HttpResponse:
             # same request moved, or a new one replacing it with an outcome
             # chosen.
             response_deadline=data.get("response_deadline"),
-            deadline_change=request.POST.get("change", ""),
-            previous_outcome=request.POST.get("previous_outcome", ""),
+            deadline_change=post.get("change", ""),
+            previous_outcome=post.get("previous_outcome", ""),
             previous_submission=_named_answer(request, matter),
-            previous_note=request.POST.get("previous_note", ""),
-            previous_answer_kind=request.POST.get("previous_answer_kind", ""),
+            previous_note=post.get("previous_note", ""),
+            previous_answer_kind=post.get("previous_answer_kind", ""),
             previous_answered_on=_posted_answer_day(request),
             policy_areas=list(data.get("policy_areas") or []),
             policy_area_other=data.get("policy_area_other") or "",
@@ -6780,7 +6813,11 @@ def matter_edit(request: HttpRequest, pk: Any) -> HttpResponse:
         #
         # Caught before `DomainError`, which it subclasses: the generic handler
         # would answer 400 and lose the status this deserves.
-        retry = request.POST.copy()
+        if base is not None:
+            # Saved between the comparison above and this save's lock: compare
+            # the same page again, against the record as it now stands.
+            return cast(HttpResponse, matter_edit(request, pk))
+        retry = post.copy()
         retry["revision"] = matter_revision_token(conflict.current)
         form = MatterEditForm(retry, matter=matter, viewer=request.user)
         form.is_valid()
@@ -6864,6 +6901,8 @@ def matter_edit_assisted(request: HttpRequest, pk: Any) -> HttpResponse:
     analysis = analyse_matter(matter, request.user)
     current = CurrentValues.of(matter)
     initial, analysis = prefill_initial(analysis, base=edit_initial(matter), current=current)
+    link = _primary_procedural_link(matter)
+    initial["base"] = page_base(matter, link)
     suggested = analysis.fields.get(SuggestedField.SOURCE_ORGANISATIONS)
     suggested_senders = (
         list(
@@ -6885,7 +6924,7 @@ def matter_edit_assisted(request: HttpRequest, pk: Any) -> HttpResponse:
         # extraction reads facts off a document, and where the proceeding lives
         # is not one of them. The block renders holding whatever the Matter
         # already has (app/matters/intake_suggestions).
-        MatterLinkForm(link=_primary_procedural_link(matter), prefix="menetlus"),
+        MatterLinkForm(link=link, prefix="menetlus"),
     )
     context["assisted"] = analysis
     return render(request, "matters/matter_edit.html", context)
