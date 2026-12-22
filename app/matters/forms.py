@@ -8437,18 +8437,11 @@ class MatterLinkForm(ProceduralLinkCreateForm):
     card, which already holds a `Paranda` for each row and is where a second and
     third address were always managed (`procedural_links.html`).
 
-    **There is still no deletion**, on this page or anywhere else: a mistaken
-    row is corrected, because what the file recorded and who recorded it is part
-    of the file (docs/adr/0084 §8). Emptying the address of a link that exists
-    is therefore refused rather than silently ignored — ignoring it would leave
-    the page saying the link was gone while the record still held it.
-
-    That refusal is :meth:`has_changed` below and **nothing else**. The mixin
-    already refuses an empty address with «Menetluse link vajab veebiaadressi.»;
-    all this class has to do is stop `empty_permitted` skipping the check when
-    the Matter has a link. A second sentence of its own here was a second
-    message on the same field, and `errors|first` is what the template renders
-    — so the one the reader actually saw was the mixin's anyway.
+    **Emptying the box removes the link** (22.12.2026), the same audited removal
+    the rail's × makes (`app.matters.removal`). Only a box that was posted and
+    is empty says so: a POST that does not carry it at all is refused by the
+    mixin's «Menetluse link vajab veebiaadressi.», so an incomplete request
+    never takes a link off the file.
     """
 
     #: The copy of the row this form was filled from, so a correction cannot
@@ -8473,13 +8466,19 @@ class MatterLinkForm(ProceduralLinkCreateForm):
 
         With no link on the Matter this block is exactly what it is on
         `Uus teema` — optional, and a no-op when nobody answered it. With a link
-        it is a correction of a real row, so the form validates on every submit
-        and an emptied address is refused by :meth:`clean` below rather than
-        skipped as «nobody used this block».
+        it is a correction or a removal of a real row, so the form validates on
+        every submit rather than being skipped as «nobody used this block».
         """
         if self.link is not None:
             return True
         return super().has_changed()
+
+    def clean_url(self) -> str:
+        """An emptied box is an answer when there is a link to remove."""
+        posted = self.data.get(self.add_prefix("url"))
+        if self.link is not None and posted is not None and not posted.strip():
+            return ""
+        return super().clean_url()
 
 
 class MatterProgressForm(forms.Form):

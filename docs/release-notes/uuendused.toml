@@ -50,7 +50,10 @@
 date = 2026-12-22
 basis = "deployment"
 changes = [
-  "Kustutatud arvamust ei ole enam teema lehel, Tegevustes ega otsingus. Kustutamine on kirjas ainult teema kõigi muudatuste loendis («Arvamus kustutatud»). Märget «Registreeriti ekslikult» enam ei ole. Arvamuse fail jääb Dokumentidesse.",
+  "Kustutatud arvamust ei ole enam teema lehel, Tegevustes ega otsingus. Kustutamine on kirjas ainult teema kõigi muudatuste loendis («Arvamus kustutatud»). Märget «Registreeriti ekslikult» enam ei ole.",
+  # KO 22.12.2026 («Number one, yes, sure»; kasutajaliidese test): parandusring 1. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Arvamuse kustutamisel kustub ka selle fail, kui fail lisati koos arvamusega ja seda ei kasuta miski muu. Tähtaeg, millele arvamus vastas, on jälle ootel ning arvamuse järelkontrolli rida kaob Tegevustest. Varem teemal olnud fail jääb Dokumentidesse.",
+  "Muuda teemat: teema salvestub nüüd ka siis, kui selle menetluse link on varem eemaldatud. Kui tühjendad menetluse lingi välja ja salvestad, eemaldatakse link.",
   # KO 22.12.2026 (andmeaudit DA-15, «Do 1 to 5»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Dokumendid: Wordi ja Exceli failid, mis olid salvestatud tundmatu failitüübina, tuntakse nüüd ära ja nende tekst on otsingus.",
   # KO 22.12.2026 («a little note on the right side»).

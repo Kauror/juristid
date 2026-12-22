@@ -7043,19 +7043,26 @@ def _primary_procedural_link(matter: Matter) -> Any:
     A Matter carrying several keeps every one of them; the rest are read and
     corrected on the Teema page's `Menetluse lingid` card, which has held a
     `Paranda` per row since docs/adr/0089 §6.
+
+    Never a removed one: `correct_procedural_link` refuses it, so a Teema whose
+    first link had been taken off could not be saved here at all (22.12.2026).
     """
-    return matter.procedural_links.order_by("created_at", "pk").first()
+    return (
+        matter.procedural_links.filter(removed_at__isnull=True).order_by("created_at", "pk").first()
+    )
 
 
 def _save_procedural_link(*, matter: Matter, form: Any, actor: Any) -> None:
-    """Record or correct this Matter's `Menetluse link`, or do nothing.
+    """Record, correct or remove this Matter's `Menetluse link`, or do nothing.
 
-    Three cases, and the third is the ordinary one:
+    Four cases, and the last is the ordinary one:
 
     * the Matter has a link and the form holds an address — a correction,
       through `correct_procedural_link` under the revision the page was drawn
       from, so a stale copy is refused rather than allowed to overwrite a newer
       one;
+    * the Matter has a link and the box was emptied — the removal the rail's ×
+      makes (`remove_matter_record`), under the same revision;
     * the Matter has none and somebody typed an address — a new row under
       `STORED_KIND`, as `Uus teema` filed one until 2026-10-12;
     * nobody answered the block — nothing at all. No row, no event, no empty
@@ -7071,10 +7078,13 @@ def _save_procedural_link(*, matter: Matter, form: Any, actor: Any) -> None:
     url = (data.get("url") or "").strip()
     if form.link is not None:
         if not url:
-            # Refused in `MatterLinkForm.clean`, so this is unreachable through
-            # the page. Belt and braces for a caller constructing the form by
-            # hand: there is no deletion of a procedural link, here or anywhere
-            # (docs/adr/0084 §8).
+            remove_matter_record(
+                matter_id=matter.pk,
+                kind_key="menetluslink",
+                record_id=form.link.pk,
+                actor=actor,
+                expected_revision=data.get("revision") or "",
+            )
             return
         correct_procedural_link(
             link=form.link,

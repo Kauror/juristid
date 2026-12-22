@@ -23,6 +23,7 @@ from app.audit.enums import ChangeEventType
 
 __all__ = [
     "CLOSED_WITH_MATTER",
+    "DELETED_OPINION",
     "PROMOTED",
     "RECALCULATED",
     "RETURNED_TO_PLAN",
@@ -37,8 +38,9 @@ __all__ = [
 #: closure ends (`workflow.services.end_open_action_for_closure`,
 #: `workflow.follow_ups`).
 CLOSED_WITH_MATTER = "Teema suleti"
-#: The reasons written when an opinion's withdrawal or replacement ends its check.
+#: The reasons written when an opinion's withdrawal, deletion or replacement ends its check.
 WITHDRAWN_OPINION = "Arvamus võeti tagasi"
+DELETED_OPINION = "Arvamus kustutati"
 SUPERSEDED_OPINION = "Arvamus asendati"
 
 #: Payload keys a service sets on a step change it made on its own.
@@ -62,10 +64,10 @@ def automatic_step_q() -> Q:
       (``promoted``) — it was set once, when it was planned, and the finishing
       is its own act;
     * a check's day recalculated from a corrected send date (``recalculated``);
-    * a check cancelled because its opinion was withdrawn or replaced (reason
-      `WITHDRAWN_OPINION` / `SUPERSEDED_OPINION` with the ``follow_up`` block) —
-      the withdrawal or replacement is the person's act, the check ending its
-      consequence.
+    * a check cancelled because its opinion was withdrawn, deleted or replaced
+      (reason `WITHDRAWN_OPINION` / `DELETED_OPINION` / `SUPERSEDED_OPINION`
+      with the ``follow_up`` block) — that is the person's act, the check ending
+      its consequence.
     """
     # JSON containment (`@>`), never a key lookup: a missing key compares NULL,
     # and `exclude()` over a NULL drops the row it should keep.
@@ -86,6 +88,11 @@ def automatic_step_q() -> Q:
         | Q(
             event_type=ChangeEventType.NEXT_ACTION_CANCELLED,
             payload__contains={"reason": WITHDRAWN_OPINION},
+            payload__has_key="follow_up",
+        )
+        | Q(
+            event_type=ChangeEventType.NEXT_ACTION_CANCELLED,
+            payload__contains={"reason": DELETED_OPINION},
             payload__has_key="follow_up",
         )
         | Q(

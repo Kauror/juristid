@@ -620,6 +620,183 @@ def answer_initiative_deadline_by_send(
     return row
 
 
+def undo_answer_of_deleted_opinion(
+    *, locked: Matter, submission: Any, actor: Any
+) -> list[dict[str, str]]:
+    """A deleted opinion answered nothing, so what it answered is undone.
+
+    Owner, 22.12.2026: a deleted opinion leaves no trace on the Teema. Unlike a
+    withdrawal — the letter went, and the answer then «vajab ülevaatamist» — a
+    deleted registration never was an answer:
+
+    * another opinion that went out on or after the request is its answer: a
+      double or wrong registration is deleted because the right one stands, so
+      the row names that one (`_standing_answer`) and nothing is owed;
+    * the newest request of an open Teema with no current deadline becomes the
+      current one again, with its own request time, exactly as it stood — on a
+      synchronised Teema as Lovable last stated it (`_as_lovable_states`);
+    * one a later request followed reads as replaced by it, and the last one of
+      a closed Teema as left by the closure — both unanswered, which is true;
+    * an answer the person had recorded without a document before linking this
+      opinion to it (`link_answer_to_opinion`) stands again on its own;
+    * a row carrying the person's own words keeps them; the reader leaves the
+      opinion out (`ended_deadlines`).
+
+    The caller holds the Matter's lock. Returns what was done, for the audit
+    row of the deletion; the original answer's own event stays in the log.
+    """
+    newest = (
+        MatterResponseDeadline.objects.filter(matter=locked)
+        .order_by("-ended_at", "-created_at")
+        .values_list("pk", flat=True)
+        .first()
+    )
+    done: list[dict[str, str]] = []
+    rows = (
+        MatterResponseDeadline.objects.select_for_update()
+        .filter(matter=locked, submission=submission, outcome=ResponseDeadlineOutcome.ANSWERED)
+        .order_by("-ended_at", "-created_at")
+    )
+    for row in rows:
+        day = row.deadline.isoformat()
+        if row.answer_kind:
+            row.submission = None
+            row.save(update_fields=["submission", "updated_at"])
+            done.append({"deadline": day, "became": "ANSWER_WITHOUT_OPINION"})
+            continue
+        if row.note:
+            continue
+        last = row.pk == newest and locked.response_deadline is None and not row.next_deadline
+        other = _standing_answer(row, deleted=submission, last=last)
+        if other is not None:
+            row.submission = other
+            row.save(update_fields=["submission", "updated_at"])
+            done.append({"deadline": day, "became": "ANSWERED_BY_OTHER", "opinion": str(other.pk)})
+            continue
+        if last and locked.is_open and _as_lovable_states(locked, row, actor=actor):
+            done.append({"deadline": day, "became": str(row.outcome)})
+            continue
+        if last and locked.is_open:
+            deadline, requested_at = row.deadline, row.requested_at
+            # The history never holds the current deadline (`MatterResponseDeadline`).
+            row.delete()
+            _write_field(
+                locked=locked,
+                matter=locked,
+                deadline=deadline,
+                requested_at=requested_at,
+                actor=actor,
+            )
+            done.append({"deadline": day, "became": "CURRENT"})
+            continue
+        row.outcome = ResponseDeadlineOutcome.CLOSED if last else ResponseDeadlineOutcome.SUPERSEDED
+        row.submission = None
+        row.save(update_fields=["outcome", "submission", "updated_at"])
+        done.append({"deadline": day, "became": str(row.outcome)})
+    return done
+
+
+def _standing_answer(row: MatterResponseDeadline, *, deleted: Any, last: bool) -> Any:
+    """The sent opinion that answers ``row`` once ``deleted`` is gone, or ``None``.
+
+    Sent on or after the day of the request (any day, where the request's own
+    time was never recorded) and not already the answer to another request; for
+    a request a later one followed, also sent by the day it ended. Several: the
+    first that went out. Naming none would leave «Vastatud» without an opinion,
+    which the one reader counts as one more opinion sent (`reporting.opinions`,
+    source 2).
+    """
+    from app.submissions.enums import NOT_AN_OPINION_KINDS, SubmissionStatus
+    from app.submissions.models import Submission
+
+    taken = MatterResponseDeadline.objects.filter(
+        matter_id=row.matter_id, submission__isnull=False
+    ).exclude(pk=row.pk)
+    asked = timezone.localdate(row.requested_at) if row.requested_at else None
+    ended = timezone.localdate(row.ended_at)
+    candidates = (
+        Submission.objects.filter(
+            matter_id=row.matter_id, status=SubmissionStatus.SENT, sent_at__isnull=False
+        )
+        .exclude(pk=deleted.pk)
+        .exclude(kind__in=NOT_AN_OPINION_KINDS)
+        .exclude(pk__in=taken.values("submission_id"))
+        .order_by("sent_at", "created_at")
+    )
+    for opinion in candidates:
+        went = timezone.localdate(opinion.sent_at)
+        if (asked is None or went >= asked) and (last or went <= ended):
+            return opinion
+    return None
+
+
+def _as_lovable_states(locked: Matter, row: MatterResponseDeadline, *, actor: Any) -> bool:
+    """End ``row`` as Lovable's last reading does, where it no longer has that day.
+
+    On a synchronised Teema the deadline is Lovable's. Between the answer and
+    its deletion the source may have recorded a send, declined, emptied the day
+    or moved it; reopening the old day would then show, until the next night, a
+    deadline the source does not have. So the row ends in the words the
+    synchronisation itself would write (`lovable_sync._apply_request`), with no
+    person as its author. ``False``: Lovable still has this day, or does not own
+    it (native, paused, held) — the caller reopens it, and the next night finds
+    its own request on its own day.
+    """
+    from app.legacy_import.lovable_sync_models import (
+        DOCUMENT_NOT_YET_AVAILABLE,
+        LovableSyncState,
+        OpinionOutcome,
+        current_opinion_outcomes,
+    )
+    from app.matters.source_ownership import ownership
+
+    if not ownership(locked).locks("opinion_deadline"):
+        return False
+    state = LovableSyncState.objects.filter(matter_id=locked.pk).first()
+    if state is None or "opinion_deadline" not in state.observed:
+        return False
+    stated = state.observed["opinion_deadline"]
+    said = current_opinion_outcomes([locked.pk]).get(locked.pk)
+    row.next_deadline = None
+    if said is not None and said.outcome == OpinionOutcome.SENT:
+        when = format_estonian_date(said.sent_on) if said.sent_on else ""
+        row.outcome = ResponseDeadlineOutcome.ANSWERED
+        row.note = f"Lovable'i järgi saadetud {when}. {DOCUMENT_NOT_YET_AVAILABLE}"
+    elif said is not None:
+        row.outcome = ResponseDeadlineOutcome.NOT_ANSWERING
+        row.note = "Lovable'i järgi arvamust ei saadetud («ei saatnud»)."
+    elif stated is None:
+        row.outcome = ResponseDeadlineOutcome.CANCELLED
+        row.note = "Lovable'is arvamuse tähtaeg eemaldati."
+    elif str(stated).startswith("?") or date.fromisoformat(stated) == row.deadline:
+        return False
+    else:
+        row.outcome = ResponseDeadlineOutcome.MOVED
+        row.note = "Lovable'is muutus arvamuse tähtaeg."
+        row.next_deadline = date.fromisoformat(stated)
+    row.submission = None
+    row.ended_by = None
+    row.save(
+        update_fields=[
+            "outcome",
+            "note",
+            "next_deadline",
+            "submission",
+            "ended_by",
+            "updated_at",
+        ]
+    )
+    if row.next_deadline is not None:
+        _write_field(
+            locked=locked,
+            matter=locked,
+            deadline=row.next_deadline,
+            requested_at=row.requested_at,
+            actor=actor,
+        )
+    return True
+
+
 def end_deadline_left_by_closure(
     *,
     locked: Matter,
@@ -676,7 +853,7 @@ class EndedDeadline:
     #: «9 p hiljem» beside «vastatud». 0 when on time, not answered, or when the
     #: answering opinion is not this reader's to see.
     late_by: int = 0
-    #: The answering opinion no longer stands (withdrawn or registered in error),
+    #: The answering opinion no longer stands (withdrawn or superseded),
     #: whether or not the answer still needs review (L-257).
     answer_withdrawn: bool = False
 
@@ -710,7 +887,10 @@ def ended_deadlines(matter: Matter, user: Any) -> list[EndedDeadline]:
     visible = (
         {
             submission.pk: submission
-            for submission in Submission.objects.visible_to(user).filter(pk__in=linked)
+            # A deleted opinion is named nowhere (owner, 22.12.2026).
+            for submission in Submission.objects.visible_to(user)
+            .filter(pk__in=linked)
+            .exclude(status=SubmissionStatus.REGISTERED_IN_ERROR)
         }
         if linked
         else {}
