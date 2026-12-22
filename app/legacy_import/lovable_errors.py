@@ -41,10 +41,10 @@ def error_lines(matter: Matter) -> list[str]:
 
 def _line(error: LovableFieldError) -> str:
     if error.field == LovableErrorField.TITLE:
-        return f"Pealkirjas «{error.wrong}», õige «{error.right}»"
+        return f"pealkirjas «{error.wrong}», õige «{error.right}»"
     if error.field == LovableErrorField.LEGAL_ACT:
-        return f"Õigusakt «{error.wrong}», õige «{error.right}»"
-    return f"Saabus {_day(error.wrong)}, õige {_day(error.right)}"
+        return f"õigusakt «{error.wrong}», õige «{error.right}»"
+    return f"saabus {_day(error.wrong)}, õige {_day(error.right)}"
 
 
 def _day(value: str) -> str:

@@ -48,9 +48,9 @@ def test_the_rail_says_what_is_wrong_and_what_is_right(client, matter, specialis
 
     client.force_login(specialist)
     page = client.get(reverse("matters:matter_detail", args=[matter.pk])).content.decode()
-    assert "Viga Lovable'is" in page
-    assert "Pealkirjas «muutmime», õige «muutmine»" in page
-    assert "Saabus 9.3.2014, õige 7.2.2014" in page
+    note = page.split('class="railerror">')[1].split("</p>")[0]
+    assert "pealkirjas «muutmime», õige «muutmine»" in note
+    assert "saabus 9.3.2014, õige 7.2.2014" in note
     # The value itself stays as Lovable sent it.
     matter.refresh_from_db()
     assert "muutmime" in matter.title and matter.received_date == datetime.date(2014, 3, 9)
@@ -59,12 +59,12 @@ def test_the_rail_says_what_is_wrong_and_what_is_right(client, matter, specialis
 def test_a_teema_without_an_error_says_nothing(client, matter, specialist):
     client.force_login(specialist)
     page = client.get(reverse("matters:matter_detail", args=[matter.pk])).content.decode()
-    assert "Viga Lovable'is" not in page
+    assert "railerror" not in page
 
 
 def test_a_title_error_is_a_whole_word(matter, specialist):
     _note(specialist, _row("title", "määru", "määrus"))
-    assert error_lines(matter) == ["Pealkirjas «määru», õige «määrus»"]
+    assert error_lines(matter) == ["pealkirjas «määru», õige «määrus»"]
     matter.title = "Näidisseaduse muutmine ja selle määrus"
     assert error_lines(matter) == []
 
@@ -81,7 +81,7 @@ def test_the_instrument_note_follows_the_instrument(matter, specialist):
     wrong, right = LegalInstrumentType.objects.order_by("sort_order", "pk")[:2]
     matter.legal_instruments.set([wrong])
     _note(specialist, _row("legal_act", wrong.label_et, right.label_et))
-    assert error_lines(matter) == [f"Õigusakt «{wrong.label_et}», õige «{right.label_et}»"]
+    assert error_lines(matter) == [f"õigusakt «{wrong.label_et}», õige «{right.label_et}»"]
     matter.legal_instruments.set([right])
     assert error_lines(matter) == []
 

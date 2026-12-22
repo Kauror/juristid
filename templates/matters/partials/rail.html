@@ -236,14 +236,6 @@ whose addressee nobody recorded should look short, not incomplete.
       </div>
     {% endif %}
 
-    {# What Lovable has wrong and Juristid keeps as received (KO, 22.12.2026): `lovable_errors.error_lines`. #}
-    {% if lovable_error_lines %}
-      <div class="railcard__row railcard__row--stacked">
-        <span class="railcard__key">Viga Lovable'is</span>
-        {% for line in lovable_error_lines %}<span>{{ line }}</span>{% endfor %}
-      </div>
-    {% endif %}
-
     {% comment %}
       **What the approved target's rail does not carry, and why.**
 
@@ -487,5 +479,10 @@ whose addressee nobody recorded should look short, not incomplete.
         <div class="railnote__conflict" id="teema-markme-konflikt"></div>
       </form>
     </div>
+  {% endif %}
+
+  {# What Lovable has wrong and Juristid keeps as received (`lovable_errors.error_lines`): last and quiet (KO, 22.12.2026). #}
+  {% if lovable_error_lines %}
+    <p class="railerror">Viga Lovable'is: {{ lovable_error_lines|join:"; " }}</p>
   {% endif %}
 </aside>

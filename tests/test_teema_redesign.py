@@ -1420,7 +1420,8 @@ def test_a_low_data_matter_renders_no_empty_sections(signed_in, specialist):
 #: `Saatja` checkboxes reuse the catalogue the bar's forms read
 #: (tests/test_teema_head_page_queries.py, which budgets the department head's
 #: view of a richer Teema too). The ceiling is 64 plus the margin of two.
-TEEMA_PAGE_QUERY_CEILING = 66
+#: 67 since 22.12.2026: the rail's «Viga Lovable'is», one read (`lovable_errors.error_lines`).
+TEEMA_PAGE_QUERY_CEILING = 67
 
 
 def test_the_matter_page_does_not_explode_into_queries(

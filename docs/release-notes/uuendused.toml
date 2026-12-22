@@ -50,7 +50,7 @@ date = 2026-12-22
 basis = "deployment"
 changes = [
   # KO 22.12.2026 («a little note on the right side»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
-  "Teema: kui Lovable'ist tulnud pealkirjas, õigusaktis või saabumise kuupäevas on teadaolev viga, on paremal «Teema andmed» all «Viga Lovable'is» koos õige väärtusega. Kui viga Lovable'is parandatakse, kaob märge ise.",
+  "Teema: kui Lovable'ist tulnud pealkirjas, õigusaktis või saabumise kuupäevas on teadaolev viga, on parema veeru lõpus väikeses kirjas «Viga Lovable'is» koos õige väärtusega. Kui viga Lovable'is parandatakse, kaob märge ise.",
 ]
 
 [[day]]
