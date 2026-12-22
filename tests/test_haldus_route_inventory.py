@@ -44,6 +44,9 @@ pytestmark = pytest.mark.django_db
 OUTSIDE = (
     "notifications:settings",
     "notifications:reset_settings",
+    "reporting:quality",
+    "reporting:historical",
+    "reporting:definitions",
     "core:release_notes",
     "core:release_notes_lovable",
     "core:release_notes_lovable_export",
