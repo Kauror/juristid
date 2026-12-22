@@ -276,9 +276,9 @@ def test_statistika_does_not_scroll_the_document_sideways(page, base_url, width)
 def test_every_statistika_tab_is_in_sight_on_a_phone(page, base_url, width):
     """Kept, not hidden, not abbreviated, and not past the window's edge.
 
-    All seven tabs stay in this one menu (the data pages are back in it since
-    2026-12-22). On a phone they take the lines they need: a strip cut at the
-    edge hid the last tabs, and nothing on the screen said they were there.
+    All four tabs stay there (the data pages live under Haldus). On a phone they
+    take the lines they need: a strip cut at the edge hid the last tabs, and
+    nothing on the screen said they were there.
     """
     page.set_viewport_size({"width": width, "height": 812})
     sign_in(page, base_url, MARTIN)
@@ -287,7 +287,7 @@ def test_every_statistika_tab_is_in_sight_on_a_phone(page, base_url, width):
 
     nav = page.locator("nav.tabs")
     tabs = nav.locator("a")
-    assert tabs.count() == 7, tabs.count()
+    assert tabs.count() == 4, tabs.count()
     for index in range(tabs.count()):
         box = tabs.nth(index).bounding_box()
         assert box is not None and box["width"] > 0

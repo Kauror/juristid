@@ -68,7 +68,7 @@ changes = [
   "Vormid: Uus teema hoiab sisestatud teksti alles ka lehe uuesti laadimisel. Liiga pikka pealkirja või tegevuse teksti ei lõigata enam vaikselt lühemaks, vaid selle kohta tuleb teade. Kui kolleeg on dokumendi vahepeal eemaldanud, ütleb leht seda.",
   "Telefonis on Teemad, Arvamused ja Osakonna meeskond loetavad kaartidena, vahekaardid mahuvad ekraanile ja «+ Uus teema» on tekstiga. Kõikjal on tekst vähemalt 12 ja lingid vähemalt 24 pikslit suured.",
   "«Anna tagasisidet» on nüüd pliiatsi ikoon ülemisel ribal kellukese kõrval ega kata enam lehe teksti.",
-  "Statistika: Ajalugu, Andmekvaliteet ja Definitsioonid on teiste vahekaartidega samas menüüs ning värvide seletus on joonise kohal. Osakonna, Arvamuste, täpsema otsingu ja Statistika lehtedelt on selgitavad lisaread ära võetud.",
+  "Statistika: värvide seletus on joonise kohal. Ajalugu, Andmekvaliteet ja Definitsioonid on Halduses, nagu varem. Osakonna, Arvamuste, täpsema otsingu ja Statistika lehtedelt on selgitavad lisaread ära võetud.",
   # KO 22.12.2026 (andmeaudit DA-15, «Do 1 to 5»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Dokumendid: Wordi ja Exceli failid, mis olid salvestatud tundmatu failitüübina, tuntakse nüüd ära ja nende tekst on otsingus.",
   # KO 22.12.2026 («a little note on the right side»).

@@ -16,10 +16,22 @@ item rather than another tab on the dashboard (Stage-2E brief 6).
 
 {% block content %}
 {% load disclosures %}{% chart_views %}
+{% load haldus %}
 <div class="page">
-  {# The tab strip is the header band, directly under the main bar (owner, 2026-12-07), and the same one on every Statistika page (KO, 22.12.2026). #}
-  {% include "reporting/_tabs.html" with band=1 %}
+  {% if in_haldus %}<div class="haldus__layout">{% haldus_sidebar %}<div class="haldus__main">{% endif %}
+  {# The tab strip is the header band, directly under the main bar (owner, 2026-12-07); inside Haldus it stays under the page head. #}
+  {% if not in_haldus %}{% include "reporting/_tabs.html" with band=1 %}{% endif %}
+  {% if in_haldus %}
+  <div class="pagehead">
+    <h1 class="pagehead__title">Statistika</h1>
+    <span class="pagehead__context">
+      {% if reporting.period.is_all %}Kõik aastad{% else %}{{ reporting.period.label }}{% endif %}
+    </span>
+  </div>
+  {% else %}
   <h1 class="visually-hidden">Statistika · {% if reporting.period.is_all %}Kõik aastad{% else %}{{ reporting.period.label }}{% endif %}</h1>
+  {% endif %}
+  {% if in_haldus %}{% include "reporting/_tabs.html" %}{% endif %}
 
   <div class="filters">
     {% comment %}
@@ -153,5 +165,6 @@ item rather than another tab on the dashboard (Stage-2E brief 6).
   </div>
 
   {% block statistics %}{% endblock %}
+  {% if in_haldus %}</div></div>{% endif %}
 </div>
 {% endblock %}
