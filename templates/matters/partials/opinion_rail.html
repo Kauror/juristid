@@ -40,7 +40,7 @@ always did. Its working documents, where it has any, follow as quieter links
 named `Töödokument`, so the editable file the lawyer reuses is one click away
 without the rail becoming a second file list.
 {% endcomment %}
-<div class="railcard" id="koja-arvamus">
+<div class="railcard" id="koja-arvamus"{% if rail_out_of_band %} hx-swap-oob="true"{% endif %}>
   <span class="railcard__label">Koja arvamus</span>
 
   {% for line in opinion_rail %}

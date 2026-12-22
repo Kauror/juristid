@@ -222,6 +222,19 @@ whose addressee nobody recorded should look short, not incomplete.
     {% endif %}
 
     {% comment %}
+      MENETLUSLIIK — read-only and only when somebody filled it in (owner,
+      22.12.2026, amending docs/adr/0097 §3): `Uus teema` asks it and
+      `Statistika` counts it, and the Teema itself never said it. `Muuda
+      teemat` corrects it, as it does `Õigusakt`.
+    {% endcomment %}
+    {% if matter.track %}
+      <div class="railcard__row railcard__row--stacked">
+        <span class="railcard__key">Menetlusliik</span>
+        <span class="railcard__value">{{ matter.get_track_display }}</span>
+      </div>
+    {% endif %}
+
+    {% comment %}
       TEEMAVIIDE — the register's own name for this file, `2026_301`
       (docs/adr/0150 §4, moved here by the owner's decision of 2026-10-12).
       Only a reference the record really has: a historical file without one

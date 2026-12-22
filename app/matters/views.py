@@ -11354,9 +11354,36 @@ def update_sent_opinion_view(request: HttpRequest, pk: Any, submission_id: Any) 
         if _check_inputs_of(submission) != check_inputs_before
         else []
     )
-    return _with_current_work_rows(
+    response = _with_current_work_rows(
         request, matter, _sent_opinion_row(request, matter, submission), redraw=redraw
     )
+    return _with_opinion_facts(request, matter, response)
+
+
+def _with_opinion_facts(
+    request: HttpRequest, matter: Matter, response: HttpResponse
+) -> HttpResponse:
+    """`response` with everything beside the row that states the same opinion.
+
+    `KOJA ARVAMUS` and `ARVAMUSE TÄHTAJAD` in the rail and the header's «N p
+    hiljem» are read from the opinion's day and addressees; they kept the old
+    ones until the page was reloaded (UI test 22.12.2026, P3-017).
+    """
+    if not request.headers.get("HX-Request"):
+        return response
+    matter.refresh_from_db()
+    context = {
+        **_header_context(request, matter),
+        "matter": matter,
+        "tab": "teema",
+        "header_out_of_band": True,
+        "rail_out_of_band": True,
+    }
+    for template in ("opinion_rail", "response_deadline_rail", "header"):
+        response.content += render_to_string(
+            f"matters/partials/{template}.html", context, request=request
+        ).encode(response.charset or "utf-8")
+    return response
 
 
 def _check_inputs_of(submission: Any) -> tuple[Any, ...]:
