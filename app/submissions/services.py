@@ -712,14 +712,14 @@ def withdraw_submission(
     return submission
 
 
-VOID_ONLY_A_RECORDED_SEND = "Ekslikuks saab märkida ainult saadetuks registreeritud arvamuse."
+VOID_ONLY_A_RECORDED_SEND = "Kustutada saab ainult saadetud arvamust."
 
 
 @transaction.atomic
 def void_mistaken_registration(
     *, submission: Submission, actor: Any = None, reason: str = ""
 ) -> Submission:
-    """«Registreeriti ekslikult» — an audited correction of a send that never was.
+    """«Kustuta» on a sent opinion — an audited correction, never an erasure.
 
     Owner decision J-05 (30.11.2026): a `Koja arvamus` registered by mistake —
     the letter did not go, or it is a second record of one already registered —
@@ -732,7 +732,8 @@ def void_mistaken_registration(
 
     **What stays:** the `SUBMISSION_SENT` row, the file and its evidence, and
     the new `SUBMISSION_REGISTRATION_VOIDED` row with the actor, the time and
-    the reason when one was given, read back as its own line in `Teema käik`.
+    the reason when one was given — a line in the change log («Muudatused») and,
+    like every other deletion, not in `Teema käik` (owner, 2026-12-22).
     The reason is optional since the owner's UI review of 2026-12-16: the
     row's × asks only «Kustuta see arvamus?». A request
     the opinion answered reads «vajab ülevaatamist» afterwards, as after a

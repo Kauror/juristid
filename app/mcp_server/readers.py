@@ -3453,7 +3453,7 @@ def _fetch_submission(user: Any, source: ids.SourceId) -> dict[str, Any]:
     from app.submissions.models import Submission
 
     submission = (
-        _live(Submission.objects.visible_to(user))
+        _live(Submission.objects.visible_to(user).not_deleted())
         .select_related("matter", "final_version__document")
         .prefetch_related("recipients")
         .filter(pk=source.pk)

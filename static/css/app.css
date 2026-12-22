@@ -7814,6 +7814,15 @@ button.accordion__action:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+/* «Viga Lovable'is»: the rail's last line, quiet on purpose (KO, 22.12.2026). */
+.railerror {
+  margin: 0;
+  font-size: var(--typography-size-meta-sm);
+  font-style: italic;
+  color: var(--text-muted);
+  overflow-wrap: break-word;
+}
+
 .railcard__hint {
   font-size: var(--typography-size-label);
   font-weight: var(--typography-weight-regular);

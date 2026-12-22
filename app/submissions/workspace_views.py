@@ -262,9 +262,9 @@ def _archive_years(viewer: Any) -> list[int]:
 
 
 #: The states the «Saadetud arvamused» Olek filter offers (KO 10.12.2026): Saadetud first,
-#: the default, then Koostamisel. Tagasi võetud, Asendatud and Registreeriti ekslikult do
-#: not happen in practice, so they are not offered; the statuses and their rows are
-#: unchanged, and a link that already names one still filters by it.
+#: the default, then Koostamisel. Tagasi võetud and Asendatud do not happen in practice,
+#: so they are not offered; a link that already names one still filters by it. A deleted
+#: opinion (`REGISTERED_IN_ERROR`) is in no list at all.
 OFFERED_STATUSES = (SubmissionStatus.SENT, SubmissionStatus.DRAFT)
 
 

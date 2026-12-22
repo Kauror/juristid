@@ -380,9 +380,8 @@ def work_sources(user: Any, today: date | None = None) -> WorkSources:
         entries=_readable(Entry, scope),
         # Every submission that was actually sent (`historically_sent`): one
         # later withdrawn or superseded was still genuinely sent on that day, and
-        # the withdrawal does not un-happen the work. One corrected as
-        # «Registreeriti ekslikult» never went (J-05), so it is no activity —
-        # as it is no opinion in the one reader (TQ-A-01).
+        # the withdrawal does not un-happen the work. A deleted one
+        # (J-05) is no activity, as it is no opinion in the one reader (TQ-A-01).
         submissions=cast(SubmissionQuerySet, _readable(Submission, scope)).historically_sent(),
         # A step counts only when a person set or ended it: `created_by` is what
         # tells a lawyer's choice from an importer's timestamp (brief 55, 64).

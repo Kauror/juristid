@@ -230,7 +230,7 @@ class DeletionPlan:
     #: loud on the confirmation, because they are the records whose final
     #: evidence is otherwise immutable (docs/adr/0165 §3).
     sent_opinions: int = 0
-    #: Of those, how many no longer stand (withdrawn or registered in error):
+    #: Of those, how many no longer stand (withdrawn or deleted):
     #: the confirmation says so, so a withdrawn letter is not read as a live
     #: opinion being deleted (live user test L-170). Not part of the digest.
     withdrawn_opinions: int = 0
@@ -834,12 +834,12 @@ def _sent_opinions(owned: _Owned, *, standing: bool | None = None) -> int:
 
     Withdrawn and superseded opinions were sent too, and their evidence goes
     with the Teema just the same, so they count; a draft does not. A
-    registration later marked «Registreeriti ekslikult» keeps its file and so
+    deleted opinion (`REGISTERED_IN_ERROR`) keeps its file and so
     counts here as well, which is why the dialog says «lõpliku failiga
     arvamust» rather than «välja saadetud» (TQ-A-09): that letter never went.
     The number and the audit row's ``sent_opinions`` key are unchanged.
 
-    ``standing=False`` counts only those withdrawn or registered in error.
+    ``standing=False`` counts only those withdrawn or deleted.
     """
     from app.submissions.enums import SubmissionStatus
     from app.submissions.models import Submission

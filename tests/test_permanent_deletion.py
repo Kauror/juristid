@@ -277,7 +277,7 @@ def test_the_dialog_names_what_goes_and_the_two_answers(client, doomed, head):
 
 
 def test_a_registration_in_error_is_not_called_sent_but_still_counted(client, doomed, head):
-    """TQ-A-09: «Registreeriti ekslikult» says the letter never went. The dialog
+    """TQ-A-09: a deleted opinion keeps its file. The dialog
     warns about the final file it deletes without calling it a sent opinion, and
     the count (and the audit row's key) stays what it was."""
     from app.submissions.models import Submission
