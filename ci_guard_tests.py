@@ -53,6 +53,8 @@ GUARD_TESTS: tuple[str, ...] = (
     # the «Küsi andmetelt» add-on from outside it failed two.
     "tests/test_settings_inventory.py",
     "tests/test_stats_chat_boundary.py",
+    # The apps' mutual imports may shrink and may not grow.
+    "tests/test_app_dependency_ratchet.py",
 )
 
 
