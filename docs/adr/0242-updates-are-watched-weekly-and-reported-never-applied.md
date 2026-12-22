@@ -126,3 +126,23 @@ update, what to update.» The watch ran and the monitor read it, but:
 
 Still nothing updates itself. What leaves the runner and the host is unchanged: package and image names and
 versions, already public in this repository.
+
+## Amendment, 22.12.2026: the projects' own advisories, and every vendored file
+
+**What was missing.** The version check of 22.12.2026 found two pypdf advisories and three extract-msg ones that
+the watch had not reported: pip-audit's databases did not have them yet, while both projects had published them
+on GitHub days before. And `static/vendor/html2canvas-pro.min.js` (docs/adr/0263) was not in `tools/vendored.toml`,
+so nothing looked at it.
+
+**Decision.**
+
+* The watch also asks each locked package's own GitHub repository (the source link on PyPI) for its published
+  advisories, direct dependency or not, and lists one whose range covers the locked version. One that pip-audit
+  reported under any of its ids is not repeated. A range that cannot be read is decided by the fixed release.
+  Where a range has no end, the fixed release ends it; a range with an end decides alone. A package whose project is not on GitHub is covered by pip-audit alone. What leaves is the public package name.
+* `ci.yml`'s dependency gate is unchanged: it stays on pip-audit, so a pull request is not blocked by an advisory
+  its author could not have seen there.
+* An advisory without a fix that was read and does not apply here is written down in `tools/update_policy.toml`
+  (`[[assessed]]`, with the reason): named in the report, not counted, and only until a fixed release exists.
+  Today: anyio GHSA-g36m-r6gw-cj73.
+* html2canvas-pro is recorded in `tools/vendored.toml`, and a test holds every file in `static/vendor/` to a record.
