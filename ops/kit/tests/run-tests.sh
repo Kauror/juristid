@@ -62,12 +62,12 @@ if r108_plan_block "$WORK/hint-only.txt" > /dev/null && ! kit_plan_block "$WORK/
 echo "== 2. MCP privilege shapes (kit_reader_shape / kit_writer_shape), r106 shape from the declared state"
 # a synthetic catalogue: 188 ordinary tables, the 15 withheld, the view; the writer's 21; rows built per case
 mk_reader() { # extra sed to apply -> rows on stdout
-  { for i in $(seq -w 1 196); do echo "t$i|r|t|"; done
+  { for i in $(seq -w 1 197); do echo "t$i|r|t|"; done
     for t in $KIT_READER_WITHHELD; do echo "$t|r|f|"; done
     echo "accounts_user_mcp|v|t|"; } | LC_ALL=C sort | sed "${1:-}"
 }
 mk_writer() {
-  { for i in $(seq -w 1 196); do echo "t$i|r|f|"; done
+  { for i in $(seq -w 1 197); do echo "t$i|r|f|"; done
     for t in $KIT_READER_WITHHELD; do echo "$t|r|f|"; done
     echo "accounts_user_mcp|v|t|"; } | LC_ALL=C sort > "$WORK/w0"
   # the declared readable tables are named among the t-numbers' places: rename the rest of them
@@ -84,11 +84,11 @@ SQ=fake_psql
 fake_psql() { cat "$WORK/catalogue"; }
 reader_case() { mk_reader "$2" > "$WORK/catalogue"; expect_rc "$1" "reader: $3" kit_reader_shape; }
 writer_case() { mk_writer "$2" > "$WORK/catalogue"; expect_rc "$1" "writer: $3" kit_writer_shape; }
-reader_case 0 "" "the declared shape (15 withheld incl. accounts_user, 196|211 + view = 197|212) passes"
-out_has "reader PASS names 197|212" "= 197|212"
+reader_case 0 "" "the declared shape (15 withheld incl. accounts_user, 197|212 + view = 198|213) passes"
+out_has "reader PASS names 198|213" "= 198|213"
 reader_case 1 's/^accounts_user|r|f|$/accounts_user|r|t|/' "accounts_user readable again (the r105 shape) fails"
 reader_case 1 's/^django_session|r|f|$/django_session|r|t|/' "a withheld table readable fails"
-reader_case 1 '$a zz_new_table|r|f|' "an undeclared new table (unreadable: no default privilege) fails — not «accept 212»"
+reader_case 1 '$a zz_new_table|r|f|' "an undeclared new table (unreadable: no default privilege) fails — not «accept 213»"
 reader_case 1 '$a zz_new_table|r|t|' "an undeclared new readable table fails"
 reader_case 1 's/^t001|r|t|$/t001|r|t|INSERT/' "an INSERT anywhere fails"
 reader_case 1 's/^t002|r|t|$/t002|r|t|TRUNCATE/' "a TRUNCATE anywhere fails"
@@ -99,7 +99,7 @@ reader_case 1 's/^t003|r|t|$/t003|r|f|/' "one ordinary table not readable fails 
 # the r104 frozen pins on the same correct catalogue: what the r108 night reported as 4 of its 5 FAILs
 mk_reader "" > "$WORK/catalogue"
 total=$(wc -l < "$WORK/catalogue"); readable=$(awk -F'|' '$3=="t"' "$WORK/catalogue" | wc -l)
-if [ "$readable|$total" = "197|212" ] && [ "$readable" != $((total - 13)) ]; then ok "the r104 pins on the correct shape: readable = total − 13 and 168|181 both FAIL (197|212) — the night's F-3, reproduced"; else bad "r104-pin reproduction: $readable|$total"; fi
+if [ "$readable|$total" = "198|213" ] && [ "$readable" != $((total - 13)) ]; then ok "the r104 pins on the correct shape: readable = total − 13 and 168|181 both FAIL (198|213) — the night's F-3, reproduced"; else bad "r104-pin reproduction: $readable|$total"; fi
 writer_case 0 "" "the r106 writer shape (21 readable incl. the view, 5 tables / 6 privileges) passes"
 writer_case 1 's/^t100|r|f|$/t100|r|t|/' "the writer reading one more table fails"
 writer_case 1 's/^matters_matter|r|t|$/matters_matter|r|t|UPDATE/' "the writer updating a business table fails"
