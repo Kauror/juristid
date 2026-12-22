@@ -51,6 +51,7 @@ from django.utils import timezone
 from app.audit.enums import ChangeEventType
 from app.audit.services import record_change_event
 from app.core.errors import DomainError
+from app.core.richtext import excerpt
 from app.matters.locks import lock_open_matter_for_business_write
 from app.matters.models import (
     Entry,
@@ -340,4 +341,6 @@ def removal_summary(kind: RemovableKind, record: Any) -> str:
         value = (getattr(record, field, "") or "").strip()
         if value:
             return value[:200]
-    return kind.label
+    # A Sissekanne has no headline: its own first words, as `Sissekanne lisatud`
+    # quotes them, so the two rows can be matched (UI test 22.12.2026, P3-013).
+    return excerpt(getattr(record, "body", "") or "", 200) or kind.label

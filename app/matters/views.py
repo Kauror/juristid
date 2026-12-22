@@ -62,7 +62,11 @@ from app.ai_helpers.enums import Helper
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.audit.provenance import source_actor_label
-from app.audit.visibility import change_log_event_types, scope_change_events
+from app.audit.visibility import (
+    READER_LINE_EVENT_TYPES,
+    change_log_event_types,
+    scope_change_events,
+)
 from app.core.authorization import (
     distinct_if_fans_out,
     may_assign_work,
@@ -124,6 +128,7 @@ from app.matters import (
     workspace,
 )
 from app.matters import person_work as person_workspace
+from app.matters.change_lines import word_for_reader
 from app.matters.current_work import chronological_rows
 from app.matters.deletion import (
     DELETION_CONFIRMATION_STALE,
@@ -7965,7 +7970,8 @@ def matter_changes(request: HttpRequest, pk: Any) -> HttpResponse:
     «everything», and `scope_change_events` passes an *unclassified* family
     through as Matter-level — which is right for `MATTER_CREATED` and wrong for
     `MATTER_RELATION_ADDED`, whose summary names another Matter this reader may
-    be refused with a 404. Unknown therefore means absent here, not allowed, and
+    be refused with a 404 (its line is built for the reader instead,
+    `change_lines.word_for_reader`). Unknown therefore means absent here, not allowed, and
     a family arrives on this page when somebody classifies it rather than when
     somebody adds it (docs/adr/0092 §11).
 
@@ -7991,7 +7997,10 @@ def matter_changes(request: HttpRequest, pk: Any) -> HttpResponse:
     # this page does not need (`timeline_page` pages the chronology the same way).
     page = list(
         scope_change_events(
-            ChangeEvent.objects.filter(matter=matter, event_type__in=change_log_event_types()),
+            ChangeEvent.objects.filter(
+                matter=matter,
+                event_type__in=change_log_event_types() | READER_LINE_EVENT_TYPES,
+            ),
             request.user,
         )
         .select_related("actor")
@@ -8009,6 +8018,7 @@ def matter_changes(request: HttpRequest, pk: Any) -> HttpResponse:
         if row.event_type == ChangeEventType.MATTER_CLOSURE_REASON_CHANGED:
             # In memory only, never saved: the line this reader may be shown.
             row.summary = closure_reason_change_line(row, request.user)
+    word_for_reader(page, request.user)
     return render(
         request,
         "matters/matter_changes.html",

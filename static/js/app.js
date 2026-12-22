@@ -4012,10 +4012,35 @@
       var details = event.target;
       if (details && details.matches && details.matches(HEADER_EDITOR)) {
         placeHeaderEditor(details);
+        if (details.open) {
+          closeOtherHeaderEditors(details);
+        }
       }
     },
     true
   );
+
+  /* One header editor open at a time, and a click anywhere else closes it
+     (UI test 22.12.2026, P4-016: up to four lay on top of each other). What
+     was typed stays in the closed form, as after Escape; `Tühista` drops it.
+     The path the event took, not `contains`: a calendar redraws the day that
+     was pressed, and a detached node is inside nothing. */
+  function closeOtherHeaderEditors(keep) {
+    document.querySelectorAll(HEADER_EDITOR + "[open]").forEach(function (other) {
+      if (other !== keep) {
+        other.open = false;
+      }
+    });
+  }
+
+  document.addEventListener("click", function (event) {
+    var path = event.composedPath ? event.composedPath() : [];
+    document.querySelectorAll(HEADER_EDITOR + "[open]").forEach(function (details) {
+      if (path.indexOf(details) === -1 && !details.contains(event.target)) {
+        details.open = false;
+      }
+    });
+  });
 
   window.addEventListener("resize", function () {
     document.querySelectorAll(HEADER_EDITOR + "[open]").forEach(placeHeaderEditor);

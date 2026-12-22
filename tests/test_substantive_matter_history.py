@@ -41,6 +41,7 @@ from app.audit.models import ChangeEvent
 from app.audit.visibility import (
     HIDDEN_BY_DESIGN_EVENT_TYPES,
     MATTER_LEVEL_EVENT_TYPES,
+    READER_LINE_EVENT_TYPES,
     change_log_event_types,
     child_event_types,
 )
@@ -1257,12 +1258,13 @@ def test_every_event_type_is_classified_exactly_once():
     the vocabularies, so a nightly sync could change a closed Teema's closure
     reason and successor with no visible row anywhere.
 
-    Every `ChangeEventType` is Matter-level, a child's, or hidden by design —
-    exactly one of the three — so a new type is classified when it is added.
+    Every `ChangeEventType` is Matter-level, a child's, worded for its reader or
+    hidden by design — exactly one of the four — so a new type is classified when it is added.
     """
     groups = {
         "MATTER_LEVEL_EVENT_TYPES": set(MATTER_LEVEL_EVENT_TYPES),
         "child_event_types()": set(child_event_types()),
+        "READER_LINE_EVENT_TYPES": set(READER_LINE_EVENT_TYPES),
         "HIDDEN_BY_DESIGN_EVENT_TYPES": set(HIDDEN_BY_DESIGN_EVENT_TYPES),
     }
     problems = []

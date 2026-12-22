@@ -556,7 +556,11 @@
       var chip = pick.parentNode
         ? pick.parentNode.querySelector('label[for="' + pick.id + '"]')
         : null;
-      if (!chip) {
+      /* A kind inside an open panel (`Lisa liik`) is not un-chosen by clicking
+         it: one kind arrives chosen with its form open, and pressing its chip
+         to fill it in used to shut the form instead (UI test 22.12.2026,
+         P4-015). The panel's own chip closes the lot. */
+      if (!chip || pick.closest(".cx-panels--sub")) {
         return;
       }
       chip.addEventListener("click", function (event) {

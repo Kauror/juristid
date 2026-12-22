@@ -357,9 +357,22 @@ MATTER_LEVEL_EVENT_TYPES: frozenset[str] = frozenset(
 )
 
 
+#: Types `Kõik muudatused` draws only through a line built for the reader
+#: (`app.matters.change_lines`), never with the stored summary: a relation's
+#: names the other Matter, which this reader may be refused, and a timeline
+#: edit's holds internal phase keys (owner, 22.12.2026). Not in
+#: :func:`change_log_event_types`, whose callers print the summary as it is.
+READER_LINE_EVENT_TYPES: frozenset[str] = frozenset(
+    {
+        ChangeEventType.MATTER_RELATION_ADDED,
+        ChangeEventType.MATTER_RELATION_REMOVED,
+        ChangeEventType.TIMELINE_STEPS_CHANGED,
+    }
+)
+
 #: Event types no history surface renders, each deliberately (LK-01): every
 #: `ChangeEventType` is in exactly one of `MATTER_LEVEL_EVENT_TYPES`,
-#: `child_event_types()` and this set, and
+#: `child_event_types()`, `READER_LINE_EVENT_TYPES` and this set, and
 #: `tests/test_substantive_matter_history.py` fails on a type in none of them,
 #: so a new event family is classified when it is added — never left out by
 #: accident, as `MATTER_CLOSURE_REASON_CHANGED` was in r54.
@@ -368,11 +381,9 @@ HIDDEN_BY_DESIGN_EVENT_TYPES: frozenset[str] = frozenset(
         # A tombstone's own event: no Teema page is left to show it on
         # (docs/adr/0096 §4).
         ChangeEventType.MATTER_DELETED,
-        # The other Matter, Document or Submission is named in the summary and
-        # has its own visibility, and no classifier in `_child_families` yet
-        # (see the note above `MATTER_LEVEL_EVENT_TYPES`).
-        ChangeEventType.MATTER_RELATION_ADDED,
-        ChangeEventType.MATTER_RELATION_REMOVED,
+        # The Document or Submission is named in the summary and has its own
+        # visibility, and no classifier in `_child_families` yet (see the note
+        # above `MATTER_LEVEL_EVENT_TYPES`).
         ChangeEventType.BACKGROUND_MATERIAL_ADDED,
         ChangeEventType.BACKGROUND_MATERIAL_REMOVED,
         # About a `Submission`, which carries its own override, with no
@@ -381,9 +392,6 @@ HIDDEN_BY_DESIGN_EVENT_TYPES: frozenset[str] = frozenset(
         ChangeEventType.SUBMISSION_TAG_REMOVED,
         ChangeEventType.SUBMISSION_OVERVIEW_LINKED,
         ChangeEventType.SUBMISSION_OVERVIEW_UNLINKED,
-        # A presentation preference for `Menetluse kulg`, not a change to the
-        # record (docs/adr/0074 §14).
-        ChangeEventType.TIMELINE_STEPS_CHANGED,
         # The department's reference vocabulary: these name no Matter.
         ChangeEventType.ORGANISATION_CREATED,
         ChangeEventType.ORGANISATION_RENAMED,

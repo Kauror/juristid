@@ -7313,6 +7313,7 @@ def edit_entry(
         matter=locked.matter,
         actor=actor,
         obj=locked,
+        summary=excerpt(clean_body, 200),
         payload=payload,
     )
 

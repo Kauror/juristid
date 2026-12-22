@@ -151,6 +151,12 @@ def refuse_an_unsupported_precision(target_date: date | None, date_precision: st
 NEXT_STEP_NEEDS_SENTENCE = "Kirjuta järgmine tegevus."
 
 
+#: `NEXT_ACTION_SET` says the row it replaced was the same work, corrected with
+#: `Muuda`. Tegevused then draws the step once, as it now reads; `Kõik muudatused`
+#: keeps every save (owner, 22.12.2026: seven corrections, seven «Asendatud»).
+EDIT_OF_THE_SAME_STEP = "edited"
+
+
 @transaction.atomic
 def set_next_action_for_new_work(
     *,
@@ -385,6 +391,8 @@ def set_next_action(
         "target_date": target_date.isoformat() if target_date else None,
         "replaced": str(previous.id) if previous else None,
     }
+    if carry_plan_step and previous is not None:
+        payload[EDIT_OF_THE_SAME_STEP] = True
     if plan_step_id is not None:
         payload["plan_step"] = str(plan_step_id)
     if provenance:
@@ -1049,6 +1057,7 @@ def change_planned_action(
             "target_date": target_date.isoformat(),
             "replaced": str(previous.pk),
             "planned": True,
+            EDIT_OF_THE_SAME_STEP: True,
         },
     )
     return action
