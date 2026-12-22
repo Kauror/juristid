@@ -104,7 +104,7 @@
       figure whose destination shows no count at all is a figure a reader has
       to take on trust — including when the honest answer is nought.
     {% endcomment %}
-    <p class="cardnote resultcount">{{ total|counted:"arvamus,arvamust" }}{% if test_total %}<span class="countnote" data-counts-test>, neist {{ test_total }} {% if test_total == 1 %}testteema arvamus{% else %}testteemade arvamust{% endif %} (<span class="badge badge--test">TEST</span>) — {% if test_total == 1 %}see on{% else %}need on{% endif %} selles arvus sees, päris aruandlusse ja statistikasse ei lähe</span>{% endif %}.</p>
+    <p class="cardnote resultcount">{{ total|counted:"arvamus,arvamust" }}{% if test_total %}<span class="countnote" data-counts-test>, neist {{ test_total }} {% if test_total == 1 %}testteema arvamus{% else %}testteemade arvamust{% endif %} (<span class="badge badge--test">TEST</span>)</span>{% endif %}.</p>
     {% if filters.only %}
       <p class="cardnote">Ainult arvamused: märkusteta vastused ei ole selles loendis.</p>
     {% endif %}

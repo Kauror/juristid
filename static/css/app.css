@@ -1230,10 +1230,10 @@ p.formnote {
 }
 
 .table--register .table__date {
-  width: 190px;
+  width: 206px;
 }
 
-/* 132px, not 110. «VIIMANE TEGEVUS» is 93px of uppercase at this size and the
+/* As wide as its heading. «VIIMANE TEGEVUS» was 93px of uppercase at 11px and the
    cell's content box was 82px, so the heading has been overflowing its own
    column on every surface that renders this table — invisibly, because a `<th>`
    does not clip and the text simply ran to the table's edge.
@@ -1244,11 +1244,11 @@ p.formnote {
  * column is as wide as its own heading.
  *
  * Taken from the title column, which absorbs the remainder in a fixed layout,
- * and given rather than borrowed from Kuupäev: that one is at 158px of 162px on
- * real rows («ARVAMUSE TÄHTAEG 15.9.2026»), so narrowing it would clip dates.
+ * and given rather than borrowed from Kuupäev: that one is as wide as its widest
+ * real row («ARVAMUSE TÄHTAEG 15.12.2026»), so narrowing it would clip dates.
  * Nothing below 1200px is affected — this column is not rendered there. */
 .table--register .table__lastactivity {
-  width: 132px;
+  width: 144px;
 }
 
 /* The two date columns hold their widest real content at Tavaline (above); at
@@ -1256,7 +1256,7 @@ p.formnote {
    type instead of running into the next one (docs/adr/0221, text size).
    Tavaline and Väike keep the widths above. */
 :root[data-text-size="suur"] .table--register .table__date {
-  width: 220px;
+  width: 226px;
 }
 
 :root[data-text-size="suur"] .table--register .table__lastactivity {
@@ -8666,6 +8666,11 @@ button.opinionmenu__item {
   color: var(--text-muted);
   border-bottom: 1px dashed var(--border-strong);
   padding-bottom: 1px;
+}
+
+/* The trigger around it draws the line already; two dashed lines read as a fault. */
+.inlineedit__trigger .metaline__add {
+  border-bottom: 0;
 }
 
 .metaline .inlineedit__trigger:hover .metaline__add {
@@ -17238,6 +17243,13 @@ a.jcal__daynum {
 .chkpi__delta {
   font-size: var(--typography-size-meta);
   color: var(--text-body);
+}
+
+.chkpi__def,
+.chkpi__note {
+  font-size: var(--typography-size-meta);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
 }
 
 .chfilters {

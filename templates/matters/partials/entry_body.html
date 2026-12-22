@@ -194,7 +194,7 @@ control that would add something new (app/matters/views.py, docs/adr/0075 §12).
   correction of that note answers the headline as well.
 {% endcomment %}
 {% if entry_edit_swap_marker and entry_gist is not None %}
-  <span class="uxtl__gist{% if entry.kind != "OTHER" %} uxtl__gist--closed{% endif %}" id="sissekanne-{{ entry.pk }}-sisu-algus" hx-swap-oob="true">{{ entry_gist }}</span>
+  <span class="uxtl__gist {% if entry.kind != 'OTHER' %}uxtl__gist--closed{% endif %}" id="sissekanne-{{ entry.pk }}-sisu-algus" hx-swap-oob="true">{{ entry_gist }}</span>
 {% endif %}
 {% if entry_edit_swap_marker and entry_done_text is not None %}
   <span class="uxtl__donetext" id="sissekanne-{{ entry.pk }}-tehtud" hx-swap-oob="true">{{ entry_done_text }}</span>

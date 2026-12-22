@@ -190,8 +190,8 @@ def test_the_landing_grants_a_specialist_no_protected_route(client):
     landing = client.get(reverse("haldus:index"))
     assert landing.status_code == 200
     # Ülevaade, the personal settings, Ajaloolised kirjad, which every lawyer
-    # reads and decides (docs/adr/0216 §6), the opinion archive, the reporting
-    # administration pages, the register watch's log (ADR 0217 §8), the
+    # reads and decides (docs/adr/0216 §6), the opinion archive, the register watch's
+    # log (ADR 0217 §8), the
     # administrator sign-in everybody is offered alike, and Rakendus; nothing
     # protected (docs/adr/0221).
     assert _keys(landing) == [
@@ -200,14 +200,11 @@ def test_the_landing_grants_a_specialist_no_protected_route(client):
         "teavitused",
         "kirjad",
         "arhiiv",
-        "andmekvaliteet",
-        "ajaloolised_materjalid",
         "registrid",
         "halduri_seanss",
         "uuendused",
         "tagasiside",
         "kiirklahvid",
-        "definitsioonid",
     ]
 
     for name in PROTECTED:
@@ -233,13 +230,10 @@ def test_a_signed_in_reader_opens_the_landing_and_no_protected_route(client, set
         "teavitused",
         "kirjad",
         "arhiiv",
-        "andmekvaliteet",
-        "ajaloolised_materjalid",
         "registrid",
         "uuendused",
         "tagasiside",
         "kiirklahvid",
-        "definitsioonid",
     ]
     assert ">Rakendus</span>" in _sidebar(page.content.decode())
     assert 'href="/haldus/">Haldus</a>' in _gear(page.content.decode())
@@ -307,7 +301,6 @@ def test_rakendus_links_uuendused_and_kiirklahvid_and_both_resolve(client):
     for name, label in (
         ("core:release_notes", "Uuendused"),
         ("core:keyboard_shortcuts", "Kiirklahvid"),
-        ("reporting:definitions", "Statistika definitsioonid"),
     ):
         assert f'href="{reverse(name)}">{label}</a>' in group
         assert client.get(reverse(name)).status_code == 200, name

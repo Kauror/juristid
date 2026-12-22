@@ -30,13 +30,6 @@
 {% endblock %}
 
 {% block workspace %}
-  <p class="cardnote">
-    Koja varasemad väljasaadetud kirjad, nii nagu need arhiivis on. Need on
-    tõendid tehtud tööst, mitte kanoonilised arvamuse kirjed: arhiivi rida ei
-    ütle, millal või kellele arvamus ametlikult esitati. Kanoonilised arvamused
-    on <a href="{% url 'submissions:sent' %}">Saadetud</a> vahelehel.
-  </p>
-
   {% url 'submissions:archive' as archive_path %}
   <nav class="segmented" aria-label="Seotuse järgi">
     <a class="segmented__option {% if not filters.linked %}is-active{% endif %}"

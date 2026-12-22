@@ -525,7 +525,7 @@ record, not professional chronology (master specification 16.5).
             so a correction can replace it out of band (`entry_body.html`).
           {% endcomment %}
           {% if item.is_entry %}
-            <span class="uxtl__gist{% if item.entry.kind != "OTHER" %} uxtl__gist--closed{% endif %}" id="sissekanne-{{ item.entry.pk }}-sisu-algus">{{ item.entry_opening }}</span>
+            <span class="uxtl__gist {% if item.entry.kind != 'OTHER' %}uxtl__gist--closed{% endif %}" id="sissekanne-{{ item.entry.pk }}-sisu-algus">{{ item.entry_opening }}</span>
           {% endif %}
           {% comment %}
             A meeting says so too: `Kohtumine / arutelu` writes an

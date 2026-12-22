@@ -86,6 +86,11 @@
   height: 16px;
 }
 
+/* A long choice wraps in its own room instead of over its neighbour. */
+.choicegroup__options > .checkline {
+  flex: none;
+}
+
 /* A row's tick is small to look at; the cell's label around it is the target. */
 .ticktarget {
   display: grid;
@@ -378,6 +383,8 @@
    outlined, bare text). Every one is the outlined button now; what a button
    does is its word, and «Kustuta» turns red under the pointer. */
 #teema-vaade-wrap .disclosure-chip,
+#teema-vaade-wrap .lprail__edit,
+.banner--closed .banner__reopen .button,
 #teema-vaade-wrap .matterhead__delete {
   border: 1px solid var(--border-control);
 }

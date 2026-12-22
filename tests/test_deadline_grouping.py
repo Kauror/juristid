@@ -491,24 +491,24 @@ def test_two_deadlines_on_one_day_keep_one_order_between_reads(department_head, 
 
 
 @pytest.mark.django_db
-def test_the_department_wide_this_week_figure_is_untouched(department_head, wednesday) -> None:
-    """The SEIS strip's «tähtaeg sel nädalal» still counts from today.
+def test_the_department_wide_this_week_figure_is_the_same_week(department_head, wednesday) -> None:
+    """The SEIS strip's «tähtaeg sel nädalal» is Monday to Sunday (owner, 22.12.2026).
 
-    It is a different question with the same words: the strip asks what is
-    still ahead of the department this week, and the panel shows the week. The
-    regrouping deliberately did not redefine `WORK_DEADLINE_THIS_WEEK`, because
-    a figure that started counting Monday's missed deadline as upcoming would
-    disagree with «üle tähtaja» beside it (app/matters/department_dashboard.py).
+    It used to count from today, so the same words gave one number on Osakond
+    and another on Minu asjad (P2-006). A deadline missed on Monday is in both
+    «sel nädalal» and «üle tähtaja», as it is there.
     """
     today = wednesday
     _deadline(department_head, on=date(2026, 8, 31), title="Esmaspäevane tähtaeg")
     _deadline(department_head, on=date(2026, 9, 4), title="Reedene tähtaeg")
 
     items = wi.work_items(department_head, today=today)
-    ahead = wi.work_population_items(items, wi.WORK_DEADLINE_THIS_WEEK, today)
+    this_week = wi.work_population_items(items, wi.WORK_DEADLINE_THIS_WEEK, today)
 
-    assert {item.matter.title for item in ahead} == {"Reedene tähtaeg"}
-    # Monday to Sunday since 22.12.2026, as on Minu asjad (P2-006).
+    assert {item.matter.title for item in this_week} == {
+        "Esmaspäevane tähtaeg",
+        "Reedene tähtaeg",
+    }
     assert wi.deadline_window(wi.WORK_DEADLINE_THIS_WEEK, today) == (
         date(2026, 8, 31),
         date(2026, 9, 6),

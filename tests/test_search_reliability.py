@@ -995,7 +995,7 @@ def test_arithmetic_is_looked_for_as_written(specialist) -> None:
     """«1+1» is not every Teema holding a «1» (UI test 22.12.2026, P6-019)."""
     wanted = factories.MatterFactory(title="Kampaania 1+1 tasuta")
     other = factories.MatterFactory(title="Määrus nr 1")
-    refresh_matters([wanted.pk, other.pk])
+    refresh_matters([wanted, other])
 
     found = set(search_documents(query="1+1", user=specialist).values_list("matter_id", flat=True))
 
@@ -1004,7 +1004,7 @@ def test_arithmetic_is_looked_for_as_written(specialist) -> None:
 
 def test_titles_sort_as_estonian_does(signed_in) -> None:
     titles = ("Ülevaade kaubandus", "Õlu kaubandus", "Veod kaubandus", "Ärid kaubandus")
-    refresh_matters([factories.MatterFactory(title=title).pk for title in titles])
+    refresh_matters([factories.MatterFactory(title=title) for title in titles])
 
     response = signed_in.get("/otsing/", {"q": "kaubandus", "jarjesta": "pealkiri"})
 

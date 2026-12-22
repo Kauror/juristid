@@ -89,8 +89,8 @@ TABS: tuple[tuple[str, str, str], ...] = (
     ("teemad", "Teemad", "reporting:matters"),
     ("tegevus", "Tegevus", "reporting:activity"),
     # The pages about the data rather than Koda's work. Off this strip from
-    # 17.11.2026, and back on it so Statistika has one menu (KO, 22.12.2026);
-    # Haldus still links to them.
+    # 17.11.2026, and back on it so Statistika has one menu (KO, 22.12.2026):
+    # they are reached here and no longer from Haldus.
     ("ajalooline", "Ajalugu", "reporting:historical"),
     ("andmekvaliteet", "Andmekvaliteet", "reporting:quality"),
     ("definitsioonid", "Definitsioonid", "reporting:definitions"),

@@ -346,8 +346,9 @@ def test_the_archive_tab_labels_its_rows_as_evidence_not_as_sent_opinions(client
 
     body = client.get(ARCHIVE_URL).content.decode()
 
-    # The distinction, in the reader's own language, on the page itself.
-    assert "mitte kanoonilised arvamuse kirjed" in body
+    # The tab and each row say what they are; the paragraph that explained it
+    # is gone (owner, 22.12.2026, choice 5).
+    assert "mitte kanoonilised arvamuse kirjed" not in body
     assert "Sidumata" in body
 
 
