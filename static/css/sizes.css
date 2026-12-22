@@ -184,6 +184,18 @@
     padding-block: var(--spacing-1);
   }
 
+  /* «Vali periood» opens towards the page, not past its edge; the jurist's menu,
+     whose button starts the second line here, the other way. */
+  .statbar .statbar__menu {
+    right: auto;
+    left: 0;
+  }
+
+  .statbar .statbar__days {
+    right: 0;
+    left: auto;
+  }
+
   /* Every tab in sight rather than a strip cut at the window's edge. */
   .tabs {
     flex-wrap: wrap;
@@ -193,6 +205,24 @@
 }
 
 @media (max-width: 720px) {
+  /* A period menu hangs from its bar rather than its button, so it is never
+     past the window's edge whichever button opened it. */
+  .rangepicker {
+    position: static;
+  }
+
+  :where(:has(> .rangepicker)) {
+    position: relative;
+  }
+
+  .statbar .rangepicker > .rangepicker__menu,
+  .rangepicker > .rangepicker__menu {
+    top: auto;
+    right: auto;
+    left: 0;
+    max-width: 100%;
+  }
+
   /* A row of the register is a card: the title, then each fact beside its name. */
   .table--register,
   .table--register.table--extended,
