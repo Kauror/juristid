@@ -51,7 +51,7 @@ reaches the page as HTML (app/search/services.py, Stage-2B brief 42, 70).
       </nav>
       <label class="searchfilters__field">
         <span class="searchfilters__label">Vastutaja</span>
-        <select name="vastutaja">
+        <select class="field__input field__input--compact" name="vastutaja">
           <option value="">Kõik</option>
           {% for value, name in owner_choices %}
             <option value="{{ value }}"{% if filters.owner|stringformat:"s" == value %} selected{% endif %}>{{ name }}</option>
@@ -60,19 +60,19 @@ reaches the page as HTML (app/search/services.py, Stage-2B brief 42, 70).
       </label>
       <label class="searchfilters__field">
         <span class="searchfilters__label">Muudetud</span>
-        <select name="muudetud">
+        <select class="field__input field__input--compact" name="muudetud">
           {% for value, label in changed_choices %}
             <option value="{{ value }}"{% if filters.changed == value %} selected{% endif %}>{{ label }}</option>
           {% endfor %}
         </select>
       </label>
       {% if filters.changed == "vahemik" %}
-        <label class="searchfilters__field"><span class="visually-hidden">Muudetud alates</span><input type="date" name="alates" value="{{ filters.changed_from|date:'Y-m-d' }}"></label>
-        <label class="searchfilters__field"><span class="visually-hidden">Muudetud kuni</span><input type="date" name="kuni" value="{{ filters.changed_to|date:'Y-m-d' }}"></label>
+        <label class="searchfilters__field"><span class="visually-hidden">Muudetud alates</span><input class="field__input field__input--compact" type="date" name="alates" value="{{ filters.changed_from|date:'Y-m-d' }}"></label>
+        <label class="searchfilters__field"><span class="visually-hidden">Muudetud kuni</span><input class="field__input field__input--compact" type="date" name="kuni" value="{{ filters.changed_to|date:'Y-m-d' }}"></label>
       {% endif %}
       <label class="searchfilters__field">
         <span class="visually-hidden">Aruandlusaasta</span>
-        <select name="aasta">
+        <select class="field__input field__input--compact" name="aasta">
           <option value="">Kõik aastad</option>
           {% for year in year_choices %}
             <option value="{{ year }}"{% if filters.year == year %} selected{% endif %}>{{ year }}</option>
@@ -94,7 +94,7 @@ reaches the page as HTML (app/search/services.py, Stage-2B brief 42, 70).
       {% if not as_table and not filters.matter %}
         <label class="searchfilters__field">
           <span class="searchfilters__label">Rühmita</span>
-          <select name="ruhmita">
+          <select class="field__input field__input--compact" name="ruhmita">
             {% for value, label in group_choices %}
               <option value="{{ value }}"{% if filters.flat and value == "ei" or not filters.flat and not value %} selected{% endif %}>{{ label }}</option>
             {% endfor %}
@@ -103,7 +103,7 @@ reaches the page as HTML (app/search/services.py, Stage-2B brief 42, 70).
       {% endif %}
       <label class="searchfilters__field searchfilters__order">
         <span class="searchfilters__label">Järjesta</span>
-        <select name="jarjesta">
+        <select class="field__input field__input--compact" name="jarjesta">
           {% for value, label in order_choices %}
             <option value="{{ value }}"{% if filters.order == value %} selected{% endif %}>{{ label }}</option>
           {% endfor %}

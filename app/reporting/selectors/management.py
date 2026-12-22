@@ -533,7 +533,6 @@ def submissions_sent_yoy_change(context: ReportingContext) -> MetricResult:
         current_period_label=label(cutoff),
         previous_period_label=label(previous_cutoff),
         coverage_cutoff=cutoff,
-        cutoff_note="Mõlemad perioodid algavad 1. jaanuaril ja lõpevad sama kuupäevaga.",
         current_url=sent_opinions.rows_url(context, since=date(cutoff.year, 1, 1), until=cutoff),
         previous_url=sent_opinions.rows_url(
             context, since=date(previous_cutoff.year, 1, 1), until=previous_cutoff

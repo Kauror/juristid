@@ -161,7 +161,7 @@ somebody is typing into would move the caret on every keystroke.
       16.12.2026): both say how this list is paged.
     {% endcomment %}
     <div class="registerfoot">
-      {% include "components/pagination.html" with page=page query_string=query_string %}
+      {% include "components/pagination.html" with page=page query_string=query_string nouns="teema,teemat" %}
       <p class="registerfoot__size">
         {% comment %}
           How many rows are on this page, and how many a reader may ask for

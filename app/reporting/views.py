@@ -88,16 +88,13 @@ TABS: tuple[tuple[str, str, str], ...] = (
     ("ulevaade", "Seis", "reporting:overview"),
     ("teemad", "Teemad", "reporting:matters"),
     ("tegevus", "Tegevus", "reporting:activity"),
-)
-
-#: The three pages that describe the data rather than Koda's work (owner,
-#: 2026-11-17): reached from Haldus → Rakendus, and showing only each other.
-ADMIN_TABS: tuple[tuple[str, str, str], ...] = (
+    # The pages about the data rather than Koda's work. Off this strip from
+    # 17.11.2026, and back on it so Statistika has one menu (KO, 22.12.2026);
+    # Haldus still links to them.
     ("ajalooline", "Ajalugu", "reporting:historical"),
     ("andmekvaliteet", "Andmekvaliteet", "reporting:quality"),
     ("definitsioonid", "Definitsioonid", "reporting:definitions"),
 )
-ADMIN_TAB_KEYS = frozenset(key for key, _, _ in ADMIN_TABS)
 
 
 def tab_links(
@@ -135,11 +132,8 @@ def _shell(request: HttpRequest, context: ReportingContext, tab: str) -> dict[st
     owners = list(choices["owners"])  # type: ignore[call-overload]
     return {
         "reporting": context,
-        "tabs": ADMIN_TABS if tab in ADMIN_TAB_KEYS else TABS,
-        "tab_links": tab_links(ADMIN_TABS if tab in ADMIN_TAB_KEYS else TABS, tab, context),
-        # Ajalugu, Andmekvaliteet and Definitsioonid are Haldus destinations
-        # (docs/adr/0221): their pages keep the Haldus sidebar.
-        "in_haldus": tab in ADMIN_TAB_KEYS,
+        "tabs": TABS,
+        "tab_links": tab_links(TABS, tab, context),
         "active_tab": tab,
         # The bar every Statistika tab shares: periods and the person (KO 18.12.2026).
         "period_bar": period_bar.for_context(
@@ -155,7 +149,7 @@ def _shell(request: HttpRequest, context: ReportingContext, tab: str) -> dict[st
         # everything else: the tab strip, the export button, the definitions.
         "filter_query": urlencode(context.query_params()),
         "query_string": request.GET.urlencode(),
-        "nav_active": "haldus" if tab in ADMIN_TAB_KEYS else "statistika",
+        "nav_active": "statistika",
         **choices,
     }
 

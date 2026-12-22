@@ -17,7 +17,7 @@ second `tbody` of the same table. Two copies of a row are two rows that drift.
       over. Only the register draws it; Minu töö and «Uued eelnõud» share this
       row and have nothing to do with a selection.
     {% endcomment %}
-    <td class="table__tick"><input type="checkbox" name="teemad" value="{{ matter.pk }}" form="regselect" data-regselect-row aria-label="Vali: {{ matter.title }}"></td>
+    <td class="table__tick"><label class="ticktarget"><input type="checkbox" name="teemad" value="{{ matter.pk }}" form="regselect" data-regselect-row aria-label="Vali: {{ matter.title }}"></label></td>
   {% endif %}
   {% comment %}
     The title truncates; the state badges beside it never do. A row that
@@ -102,7 +102,7 @@ second `tbody` of the same table. Two copies of a row are two rows that drift.
     is the treatment the title cell beside it already uses.
   {% endcomment %}
   {% if not columns or "hetkeseis" in columns %}
-  <td class="table__stage">
+  <td class="table__stage" data-label="Hetkeseis">
     {% if matter.stage %}
       {% if register_interactive %}
         {% comment %}
@@ -133,7 +133,7 @@ second `tbody` of the same table. Two copies of a row are two rows that drift.
     app/core/context_processors.py).
   {% endcomment %}
   {% if not columns or "vastutaja" in columns %}
-  <td class="table__owner">
+  <td class="table__owner" data-label="Vastutaja">
     {% if matter.owner %}
       {% if register_interactive %}
         <a class="table__quietlink table__clip"
@@ -184,7 +184,7 @@ second `tbody` of the same table. Two copies of a row are two rows that drift.
   {% endif %}
 
   {% if not columns or "jargmiseks" in columns %}
-  <td class="table__action">
+  <td class="table__action" data-label="Järgmine tegevus">
     <span class="table__actioncell">
       {% if action %}
         {% comment %}
@@ -243,7 +243,7 @@ second `tbody` of the same table. Two copies of a row are two rows that drift.
     row and the ORDER BY read one definition (docs/adr/0071).
   {% endcomment %}
   {% if not columns or "kuupaev" in columns %}
-  <td class="table__date">
+  <td class="table__date" data-label="Kuupäev">
     {% with shown=matter|register_date %}
       {% if shown %}
         {% comment %}
@@ -323,7 +323,7 @@ second `tbody` of the same table. Two copies of a row are two rows that drift.
     (app/matters/activity.py, docs/adr/0079 §3).
   {% endcomment %}
   {% if not columns or "viimane" in columns %}
-  <td class="table__date table__lastactivity">
+  <td class="table__date table__lastactivity" data-label="Viimane tegevus">
     {% with activity=matter|last_activity %}
       {% if activity %}
         <span class="muted" title="{{ activity.label }}">
@@ -341,7 +341,7 @@ second `tbody` of the same table. Two copies of a row are two rows that drift.
     whole text in the tooltip. Empty is an em dash — a column never hides a row.
   {% endcomment %}
   {% for cell in matter.register_cells %}
-    <td class="table__extra">{% if cell.text %}<span class="table__clip" title="{{ cell.text }}">{{ cell.text }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+    <td class="table__extra" data-label="{{ cell.heading }}">{% if cell.text %}<span class="table__clip" title="{{ cell.text }}">{{ cell.text }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
   {% endfor %}
   {% if register_interactive %}<td class="table__tools"></td>{% endif %}
 </tr>

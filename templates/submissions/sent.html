@@ -1,5 +1,5 @@
 {% extends "submissions/base.html" %}
-{% load document_files %}
+{% load document_files counts people %}
 {% block title %}Arvamused · Saadetud — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
@@ -104,7 +104,7 @@
       figure whose destination shows no count at all is a figure a reader has
       to take on trust — including when the honest answer is nought.
     {% endcomment %}
-    <p class="cardnote resultcount">{{ total }} vastet{% if test_total %}<span class="countnote" data-counts-test>, neist {{ test_total }} {% if test_total == 1 %}testteema arvamus{% else %}testteemade arvamust{% endif %} (<span class="badge badge--test">TEST</span>) — {% if test_total == 1 %}see on{% else %}need on{% endif %} selles arvus sees, päris aruandlusse ja statistikasse ei lähe</span>{% endif %}.</p>
+    <p class="cardnote resultcount">{{ total|counted:"arvamus,arvamust" }}{% if test_total %}<span class="countnote" data-counts-test>, neist {{ test_total }} {% if test_total == 1 %}testteema arvamus{% else %}testteemade arvamust{% endif %} (<span class="badge badge--test">TEST</span>) — {% if test_total == 1 %}see on{% else %}need on{% endif %} selles arvus sees, päris aruandlusse ja statistikasse ei lähe</span>{% endif %}.</p>
     {% if filters.only %}
       <p class="cardnote">Ainult arvamused: märkusteta vastused ei ole selles loendis.</p>
     {% endif %}
@@ -112,7 +112,7 @@
 
   {% if page.object_list and not refusal %}
     <div class="tablewrap tablewrap--evidence tablewrap--contained">
-      <table class="table">
+      <table class="table table--cards">
         <caption class="visually-hidden">Selles süsteemis saadetud arvamused</caption>
         <thead>
           <tr>
@@ -127,7 +127,7 @@
         <tbody>
           {% for submission in page.object_list %}
             <tr>
-              <td class="table__date">
+              <td class="table__date" data-label="Saadetud">
                 {% comment %}
                   The register supplies a date and this system supplies a
                   timestamp, and the difference is rendered rather than
@@ -185,17 +185,17 @@
                   <span class="table__sub">{{ submission.summary }}{% if submission.summary_by_ai %} {{ ai_mark }}{% endif %}</span>
                 {% endif %}
               </td>
-              <td>
+              <td data-label="Teema">
                 {% if submission.matter.is_test_data %}<span class="badge badge--test">TEST</span> {% endif %}<a href="{% url 'matters:matter_detail' pk=submission.matter_id %}">{{ submission.matter.title }}</a>
               </td>
-              <td>
+              <td data-label="Vastutaja">
                 {% if submission.matter.owner %}
-                  {{ submission.matter.owner.get_full_name|default:submission.matter.owner.email }}
+                  {{ submission.matter.owner|name_among:colleagues }}
                 {% else %}
                   <span class="table__missing">—</span>
                 {% endif %}
               </td>
-              <td>
+              <td data-label="Adressaat">
                 {% comment %}
                   The addressees and only they, off the one collection the
                   `Saaja` filter above also reads. Walking every recipient row
@@ -206,7 +206,7 @@
                 {% endcomment %}
                 {% for row in submission.addressee_rows %}{{ row.organisation.name }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="table__missing">—</span>{% endfor %}
               </td>
-              <td>
+              <td data-label="Fail">
                 {% if submission.final_version_id and submission.final_version_readable %}
                   {% comment %}
                     Only where this reader may read the final file itself: it is
@@ -237,7 +237,7 @@
       </table>
     </div>
 
-    {% include "components/pagination.html" with page=page query_string=query_string %}
+    {% include "components/pagination.html" with page=page query_string=query_string nouns="arvamus,arvamust" %}
   {% elif refusal %}
   {% elif filters.any_applied %}
     <p class="empty">Nende filtritega arvamusi ei leitud. Muuda otsingut või lähtesta filtrid.</p>

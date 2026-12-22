@@ -116,6 +116,7 @@ from app.matters import (
     duplicate_intake,
     intake_staging,
     legal_process,
+    presence,
     rail_events,
     register_columns,
     register_filters,
@@ -339,7 +340,7 @@ from app.matters.timeline import (
     development_milestone,
     engagement_milestone,
     entry_completes_a_step,
-    entry_gist,
+    entry_opening,
     entry_plain_text,
     external_position_milestone,
     matter_timeline,
@@ -7945,6 +7946,24 @@ def closure_reason_change_line(event: ChangeEvent, user: Any) -> str:
     return f"{side(before)} → {side(after)}"
 
 
+@require_http_methods(["POST"])
+@login_required
+def also_open(request: HttpRequest, pk: Any) -> HttpResponse:
+    """«Praegu avatud ka: Marko»: this page is open, and who else's is (ADR 0266).
+
+    One short sentence, or an empty one. `lahkun` is the page being left. A
+    Teema this person may not open answers 404 like every other route, so an
+    entry is only ever written for, and a name only ever read by, somebody who
+    may see it. Nothing is recorded in the change log.
+    """
+    matter = get_visible_matter(request, pk)
+    if request.POST.get("lahkun"):
+        presence.note_left(matter.pk, request.user)
+        return HttpResponse(status=204)
+    presence.note_open(matter.pk, request.user)
+    return JsonResponse({"line": presence.also_open_line(matter.pk, request.user)})
+
+
 @require_safe
 @login_required
 def matter_changes(request: HttpRequest, pk: Any) -> HttpResponse:
@@ -8133,10 +8152,10 @@ def _entry_row(
             # one that meant to clear it.
             "entry_edit_swap_marker": True,
             "entry_read_query": ENTRY_READ_QUERY,
-            # A `Muu` row's closed line carries its first words
+            # An authored row's closed line carries its first words
             # (timeline_items.html), so a correction renews them too.
             "entry_gist": (
-                entry_gist(entry) if form is None and entry.kind == EntryKind.OTHER else None
+                entry_opening(entry) if form is None and not entry_completes_a_step(entry) else None
             ),
             # A completion row's headline is this note (timeline_items.html).
             "entry_done_text": (

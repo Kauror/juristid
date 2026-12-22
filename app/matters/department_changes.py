@@ -657,7 +657,7 @@ class DepartmentChanges:
         """Row dates carry the year when the window is not this year's alone."""
         this_year = (self.today or timezone.localdate()).year
         same = self.period.start.year == self.period.end.year == this_year
-        return "d.m" if same else "d.m.Y"
+        return "j.n" if same else "j.n.Y"
 
     @property
     def period_options(self) -> list[dd.PeriodOption]:

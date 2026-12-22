@@ -252,7 +252,7 @@ printed them (UX-004, 2026-11-26). Everything is computed by
               </tbody>
             </table>
           </div>
-          {% include "components/pagination.html" with page=page.detail.page query_string=page.detail.query_string %}
+          {% include "components/pagination.html" with page=page.detail.page query_string=page.detail.query_string nouns="muudatus,muudatust" %}
         {% else %}
           <p class="uxdl__empty" data-detail-empty>{% if page.unrecorded %}Ei ole teada.{% else %}Valitud perioodil ja filtritega ei ole.{% endif %}</p>
         {% endif %}

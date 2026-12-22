@@ -1,46 +1,31 @@
-/* Tagasiside (docs/adr/0263): the floating «Anna tagasisidet» button, the pointing
+/* Tagasiside (docs/adr/0263): the «Anna tagasisidet» icon on the bar, the pointing
  * tool, the comment panel, the markers on the page, and the Haldus list.
  * Inert on a page without `[data-fbk-root]`. */
 
-.fbk-fab {
-  position: fixed;
-  left: 16px;
-  bottom: 16px;
-  z-index: 950;
+/* An icon on the top bar, beside the bell: floating, it covered the page (KO, 22.12.2026). */
+.fbk-toggle {
+  flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  /* About half the size it was (KO 20.12: «really, really huge»); never under the 24 px target. */
-  min-height: var(--target-min);
-  padding: 3px 9px;
-  border: 1px solid var(--accent-border);
-  border-radius: var(--radius-control);
-  background: var(--accent-primary);
-  color: var(--text-inverse);
-  font: inherit;
-  font-size: 0.75rem;
-  font-weight: 600;
-  box-shadow: var(--shadow-popover);
+  justify-content: center;
+  width: var(--topbar-control-size);
+  height: var(--topbar-control-size);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-secondary);
   cursor: pointer;
 }
 
-/* Room under the page's last line, so the button never covers it. */
-body:has(> [data-fbk-root]) .app__footer {
-  padding-bottom: 44px;
+.fbk-toggle:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
 }
 
-.fbk-fab:hover {
-  background: var(--accent-hover);
-}
-
-.fbk-fab[aria-pressed="true"] {
+.fbk-toggle[aria-pressed="true"] {
   background: var(--status-warning);
-  border-color: var(--status-warning-border);
-}
-
-.fbk-fab__mark {
-  font-size: 0.8rem;
-  line-height: 1;
+  color: var(--text-inverse);
 }
 
 .fbk-on,
@@ -90,7 +75,7 @@ body:has(> [data-fbk-root]) .app__footer {
 }
 
 .fbk-marker:focus-visible,
-.fbk-fab:focus-visible {
+.fbk-toggle:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: var(--focus-ring-offset-width);
 }
@@ -98,7 +83,7 @@ body:has(> [data-fbk-root]) .app__footer {
 .fbk-tray {
   position: fixed;
   left: 16px;
-  bottom: 64px;
+  bottom: 16px;
   z-index: 950;
   display: flex;
   flex-wrap: wrap;
@@ -188,8 +173,7 @@ body:has(> [data-fbk-root]) .app__footer {
 .fbk-capturing .fbk-hover,
 .fbk-capturing .fbk-panel,
 .fbk-capturing .fbk-layer,
-.fbk-capturing .fbk-tray,
-.fbk-capturing .fbk-fab {
+.fbk-capturing .fbk-tray {
   visibility: hidden;
 }
 
@@ -316,7 +300,6 @@ body:has(> [data-fbk-root]) .app__footer {
 }
 
 @media print {
-  .fbk-fab,
   .fbk-layer,
   .fbk-tray {
     display: none;

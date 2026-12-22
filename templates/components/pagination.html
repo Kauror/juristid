@@ -49,7 +49,7 @@ stays a fixed width whether there are three pages or four hundred.
 
     <span class="pagination__status">
       Leht {{ page.number }} / {{ page.paginator.num_pages }}
-      <span class="muted">({{ page.paginator.count|counted:"kirje,kirjet" }})</span>
+      <span class="muted">({% firstof nouns "kirje,kirjet" as counted_nouns %}{{ page.paginator.count|counted:counted_nouns }})</span>
     </span>
   </nav>
 {% endif %}

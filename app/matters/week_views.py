@@ -33,6 +33,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET
 
 from app.core.authorization import may_view_department_management
+from app.core.dates import format_estonian_date
 from app.core.decorators import viewer_for
 from app.matters import stat_periods
 from app.matters import week_overview as wo
@@ -68,14 +69,14 @@ def build_records(request: HttpRequest, kind: str, today: date) -> tuple[list[wo
         if kind in (wo.OWED, wo.LATE, *wo.COMMENCEMENT_KINDS, wo.OUTSTANDING):
             # Present-state figures are read for the current week only.
             start, end = week.start, week.end
-        period = f"{start:%d.%m.%Y}–{end:%d.%m.%Y}"
+        period = f"{format_estonian_date(start)}–{format_estonian_date(end)}"
     else:
         start = max(
             _day(request.GET.get("alates")) or wo.preview_window(today).start,
             stat_periods.FIRST_DAY,
         )
         end = today
-        period = f"alates {start:%d.%m.%Y}"
+        period = f"alates {format_estonian_date(start)}"
     if department:
         ctx = wo.make_ctx(viewer, wo.DEPARTMENT, None, today)
     else:

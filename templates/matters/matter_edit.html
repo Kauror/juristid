@@ -73,6 +73,7 @@
       header's `⋯` menu (app/matters/intake_suggestions).
     {% endcomment %}
   </div>
+  {% include "matters/partials/also_open.html" %}
 
   <form class="form createform" method="post"
         action="{% url 'matters:matter_edit' pk=matter.pk %}">

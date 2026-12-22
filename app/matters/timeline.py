@@ -697,6 +697,11 @@ class TimelineItem:
         return entry_gist(self.entry)
 
     @property
+    def entry_opening(self) -> str:
+        """What any authored row's closed line says it is about (`entry_opening`)."""
+        return entry_opening(self.entry)
+
+    @property
     def external_position(self) -> Any:
         """The `Väline seisukoht` this row stands for, when it stands for one.
 
@@ -1078,6 +1083,17 @@ def entry_gist(entry: Any) -> str:
     autoescaped where it is printed; empty for every other kind.
     """
     if entry is None or entry.kind != EntryKind.OTHER.value:
+        return ""
+    return entry_opening(entry)
+
+
+def entry_opening(entry: Any) -> str:
+    """The first words of any entry, for its closed line (P7-018, 22.12.2026).
+
+    A note's closed line used to be its author and day alone, so a Teema with
+    one note read «Marko · 22.12.2026» and nothing else.
+    """
+    if entry is None:
         return ""
     text = entry_plain_text(entry)
     if len(text) <= ENTRY_GIST_LENGTH:
@@ -1804,7 +1820,8 @@ def _survey_line(engagement: MatterEngagement) -> str:
     stat = EngagementSurveyStat.objects.filter(engagement=engagement).first()
     if stat is None or stat.completed is None or stat.read_at is None:
         return ""
-    read = timezone.localtime(stat.read_at).strftime("%d.%m.%Y %H:%M")
+    moment = timezone.localtime(stat.read_at)
+    read = f"{format_estonian_date(moment.date())} {moment:%H:%M}"
     return f"Küsimustikus {stat.completed} vastust, seisuga {read}"
 
 

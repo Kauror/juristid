@@ -1,3 +1,4 @@
+{% load counts %}
 {% comment %}
 Kogu osakond — the department's main column, in the order a head reads it.
 
@@ -98,7 +99,7 @@ Matters.
 <section class="ovsection" aria-label="Vajab sekkumist">
   <div class="ovsection__head">
     <h2 class="ovsection__title">Vajab sekkumist</h2>
-    <span class="ovsection__meta">{{ page.intervention_total }} rida</span>
+    <span class="ovsection__meta">{{ page.intervention_matters|counted:"teema,teemat" }}</span>
     <span class="ovsection__spacer"></span>
     <a class="ovsection__link" href="{{ page.intervention_url }}">{% if page.intervention_matters == 1 %}Ava teema →{% else %}Ava kõik {{ page.intervention_matters }} teemat →{% endif %}</a>
   </div>
@@ -331,7 +332,7 @@ control that promised one of them would be lying about what it does
 
       {% if page.digest.rest %}
         <details class="uxdl__more">
-          <summary>Näita kõiki {{ page.digest.total }} rida ▾</summary>
+          <summary>Näita kõiki {{ page.digest.total }} ▾</summary>
           {% for row in page.digest.rest %}
             {% include "matters/partials/digest_row.html" with row=row %}
           {% endfor %}

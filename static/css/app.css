@@ -428,7 +428,7 @@ textarea::placeholder {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: var(--typography-weight-bold);
   color: var(--text-secondary);
   text-transform: uppercase;
@@ -2629,7 +2629,7 @@ fieldset.field > legend {
 .req-mark {
   margin-left: 2px;
   color: var(--status-danger);
-  font-size: 0.9em;
+  font-size: 1em;
   font-weight: var(--typography-weight-regular);
   letter-spacing: normal;
   text-transform: none;
@@ -2940,7 +2940,7 @@ fieldset.field > legend {
   }
 }
 
-@media (max-width: 1160px) {
+@media (min-width: 861px) and (max-width: 930px) {
   .topbar__ctatext {
     position: absolute;
     width: 1px;
@@ -4300,7 +4300,7 @@ a.barchart__row:hover {
 
 .trend__tick {
   fill: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .trend__hit {
@@ -7653,7 +7653,7 @@ button.accordion__action:focus-visible {
   font-weight: 600;
   color: var(--text-muted);
   text-transform: uppercase;
-  font-size: calc(var(--typography-size-label) - 0.5px);
+  font-size: var(--typography-size-label);
   letter-spacing: 0.04em;
 }
 
@@ -9347,7 +9347,7 @@ button.opinionmenu__item {
 
 .workrow2__meaning,
 .interrow__meaning {
-  font-size: calc(var(--typography-size-label) - 0.5px);
+  font-size: var(--typography-size-label);
   font-weight: var(--typography-weight-semibold);
   letter-spacing: 0.03em;
   line-height: 1.25;
@@ -9437,7 +9437,7 @@ button.opinionmenu__item {
   background: none;
   color: var(--status-warning);
   font-family: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: var(--typography-weight-bold);
   line-height: 1;
   cursor: default;
@@ -12887,7 +12887,7 @@ section:has(.pw-more[open]) tbody.uxextra {
 }
 
 #teema-vaade-wrap .tl-step__type {
-  font-size: calc(var(--typography-size-label) - 0.5px);
+  font-size: var(--typography-size-label);
   font-weight: var(--typography-weight-semibold);
   line-height: 1.2;
   letter-spacing: 0.04em;
@@ -13766,6 +13766,7 @@ section:has(.pw-more[open]) tbody.uxextra {
 
 
 @media screen and (scripting: enabled) {
+  #teema-vaade-wrap .uxtl__item--open .uxtl__gist--closed,
   #teema-vaade-wrap .uxtl__item--open .uxtl__filegist {
     display: none;
   }
@@ -18612,7 +18613,7 @@ a.statcol:hover .statcol__value {
 
   .mystats__cols .statcol__value,
   .mystats__colsub {
-    font-size: 9px;
+    font-size: 12px;
   }
 }
 
@@ -18641,7 +18642,7 @@ a.statcol:hover .statcol__value {
   border: 1.5px solid currentColor;
   border-radius: 50%;
   color: var(--status-warning);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: var(--typography-weight-semibold);
   cursor: help;
 }
@@ -18662,7 +18663,7 @@ a.statcol:hover .statcol__value {
   }
 
   .statcol__label {
-    font-size: 9px;
+    font-size: 12px;
   }
 }
 
@@ -19918,7 +19919,7 @@ a.statpanel__note {
   padding: 0 0.4em;
   border: 1px solid var(--border-default);
   border-radius: 0.6em;
-  font-size: 0.8em;
+  font-size: 12px;
   opacity: 0.85;
   white-space: nowrap;
 }
@@ -20978,7 +20979,7 @@ svg[data-stretch] {
 
 .statview__value {
   fill: var(--text-secondary);
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -21124,7 +21125,7 @@ svg[data-stretch] {
 
 .statchip__caret {
   margin-left: var(--spacing-1);
-  font-size: 0.75em;
+  font-size: 12px;
 }
 
 .statchip:focus-visible {

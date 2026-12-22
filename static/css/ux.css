@@ -32,12 +32,12 @@
    `--surface-overlay-hover` is that very value in the dark theme. */
 .uxav {
   display: inline-block;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   background: var(--surface-overlay-hover);
   color: var(--text-secondary);
-  font: 600 9px/20px var(--typography-font-sans);
+  font: 600 12px/24px var(--typography-font-sans);
   text-align: center;
 }
 
@@ -48,7 +48,7 @@
   background: transparent;
   border: 1px dashed var(--status-warning);
   color: var(--status-warning);
-  font: 700 11px/18px var(--typography-font-sans);
+  font: 700 12px/22px var(--typography-font-sans);
   box-sizing: border-box;
 }
 

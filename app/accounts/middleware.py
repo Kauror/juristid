@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import functools
 import logging
+import re
 from typing import Any
 from urllib.parse import urlencode
 
@@ -90,6 +91,21 @@ def local_auth_public_paths() -> frozenset[str]:
 @functools.cache
 def enrolment_paths() -> frozenset[str]:
     return frozenset(reverse(name) for name in _ENROLMENT_ROUTES)
+
+
+#: An open Teema page telling who has it open, twice a minute
+#: (`matters:also_open`, docs/adr/0266).
+_PRESENCE_PATH = re.compile(r"^/teemad/[0-9a-f-]{36}/kohal/$")
+
+
+def _speaks_by_itself(request: HttpRequest) -> bool:
+    """Whether a request is an open page speaking, not a person working.
+
+    Such a request never restarts an idle clock: a Teema left open would
+    otherwise keep its session alive for as long as the absolute limit allows.
+    It is refused like any other once the session has ended.
+    """
+    return bool(_PRESENCE_PATH.match(request.path))
 
 
 class AuthenticationModeMiddleware:
@@ -145,7 +161,8 @@ class AuthenticationModeMiddleware:
         if reason:
             local_auth.end_session(request, reason=reason)
             return redirect(f"{sign_in}?olek=aegunud")
-        local_auth.touch(request)
+        if not _speaks_by_itself(request):
+            local_auth.touch(request)
 
         if local_auth.enrolment_pending(request) and request.path not in enrolment_paths():
             if request.headers.get("HX-Request") == "true":
@@ -181,7 +198,8 @@ class AuthenticationModeMiddleware:
         gate_url = reverse("accounts:shared_gate")
 
         if shared_gate.has_passed(request):
-            shared_gate.note_activity(request)
+            if not _speaks_by_itself(request):
+                shared_gate.note_activity(request)
             self._drop_an_ineligible_persona(request)
             return self.get_response(request)
 

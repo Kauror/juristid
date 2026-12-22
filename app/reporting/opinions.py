@@ -236,13 +236,10 @@ def _owner_labels(matters: list[Any]) -> dict[str, str]:
             formers.setdefault(
                 _owner_key(None, m.former_owner_name), " ".join(m.former_owner_name.split())
             )
-    former_firsts = {name.split()[0].casefold() for name in formers.values()}
     users = {m.owner_id: m.owner for m in matters if m.owner_id is not None}
     by_id = disambiguated_names(users.values())
-    # An account whose first name a former owner's name also starts with is
-    # named in full, so «Sandra» never stands beside «Sandra Lovable».
-    shared = [users[pk] for pk, label in by_id.items() if label.casefold() in former_firsts]
-    by_id.update(disambiguated_names(shared, start_full=True) if shared else {})
+    # An account keeps its first name; a former owner who shares it is the one
+    # named in full below («Marko» beside «Marko Tamm», KO 22.12.2026).
     labels = {f"u:{pk}": label for pk, label in by_id.items()}
     taken = set(labels.values())
     firsts: dict[str, int] = {}

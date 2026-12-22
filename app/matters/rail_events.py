@@ -26,6 +26,7 @@ from typing import Any
 
 from django.utils import timezone
 
+from app.core.dates import format_estonian_date
 from app.matters.episode_timeline import EpisodeTimeline, is_period_boundary
 from app.matters.legal_process import RailStep
 
@@ -106,7 +107,7 @@ def acts_by_phase(timeline: EpisodeTimeline | None, pattern: Any) -> dict[str, P
     for phase, acts in gathered.items():
         acts.sort(key=lambda pair: pair[0])
         dots = tuple(
-            (f"{timezone.localtime(when):%d.%m.%Y}" if when else "", what, key)
+            (format_estonian_date(timezone.localtime(when).date()) if when else "", what, key)
             for when, what, key in acts[-MAX_DOTS:]
         )
         result[phase] = PhaseActs(anchor=anchors[phase], count=len(acts), dots=dots)
