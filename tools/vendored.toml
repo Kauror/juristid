@@ -20,3 +20,18 @@ npm_package = "htmx.org"
 upstream_file = "dist/htmx.min.js"
 homepage = "https://htmx.org"
 license = "0BSD"
+
+# Provenance: the sha256 below equals `package/dist/html2canvas-pro.min.js` in
+# https://registry.npmjs.org/html2canvas-pro/-/html2canvas-pro-2.6.9.tgz, whose
+# sha512 matched the registry's `dist.integrity` (checked 22.12.2026). Loaded
+# only when a Tagasiside comment is saved (docs/adr/0263).
+
+[[file]]
+name = "html2canvas-pro"
+path = "static/vendor/html2canvas-pro.min.js"
+version = "2.6.9"
+sha256 = "8666be7534f5492607c8ec764114afef991263bbc5146e2a1789d87335616308"
+npm_package = "html2canvas-pro"
+upstream_file = "dist/html2canvas-pro.min.js"
+homepage = "https://yorickshan.github.io/html2canvas-pro/"
+license = "MIT"

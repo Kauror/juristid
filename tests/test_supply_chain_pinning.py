@@ -184,17 +184,16 @@ def test_production_postgres_is_the_digest_production_runs() -> None:
     """The one pin whose value is load-bearing for the next deployment.
 
     A different digest means a different PostgreSQL build and, at the next `up`,
-    a pull and a recreated database. This is the 2026-10-28 rebuild of 18.6
-    that the `18` tag resolved to on 2026-11-04 (production ran the 2026-08-13
-    build until then); moving it is a decision, so it is spelled out here.
+    a pull and a recreated database. This is the 2026-12-19 rebuild of 18.7
+    that the `18` tag resolved to on 2026-12-22; moving it is a decision, so it is spelled out here.
     """
     compose = yaml.safe_load((ROOT / "deploy/unraid-main/compose.yml").read_text("utf-8"))
     assert compose["services"]["db"]["image"] == (
-        "postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+        "postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     )
     assert compose["services"]["tunnel"]["image"] == (
-        "cloudflare/cloudflared:2026.12.0"
-        "@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254"
+        "cloudflare/cloudflared:2026.12.2"
+        "@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4"
     )
 
 
