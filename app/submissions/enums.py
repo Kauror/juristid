@@ -42,13 +42,11 @@ class SubmissionStatus(models.TextChoices):
     SENT = "SENT", "Saadetud"
     WITHDRAWN = "WITHDRAWN", "Tagasi võetud"
     SUPERSEDED = "SUPERSEDED", "Asendatud"
-    #: A send recorded by mistake — the letter never went, or it is another
-    #: record of a letter already registered (owner decision J-05, audited
-    #: correction, r104; docs/adr/0214 amendment). Not «historically sent»:
-    #: it leaves every list and count, and the correction itself — who, when,
-    #: why — stays in `Teema käik` and the change log
-    #: (`SUBMISSION_REGISTRATION_VOIDED`). Nothing is deleted.
-    REGISTERED_IN_ERROR = "IN_ERROR", "Registreeriti ekslikult"
+    #: An opinion somebody deleted with «Kustuta» (owner decision J-05, r104;
+    #: docs/adr/0120, amendments of 2026-12-16 and 2026-12-22). It leaves every
+    #: list, count and search (`SubmissionQuerySet.not_deleted`); the row, its
+    #: file and the change-log line (`SUBMISSION_REGISTRATION_VOIDED`) stay.
+    REGISTERED_IN_ERROR = "IN_ERROR", "Kustutatud"
 
 
 class RecipientRole(models.TextChoices):

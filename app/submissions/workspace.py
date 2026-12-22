@@ -155,7 +155,7 @@ def sent_queryset(user: Any, filters: SentFilters) -> QuerySet[Submission]:
     unscoped manager would decide how many rows exist before asking whether this
     person may see any of them, and the count in the heading would be the tell.
     """
-    rows = Submission.objects.visible_to(user)
+    rows = Submission.objects.visible_to(user).not_deleted()
 
     status = (filters.status or "").strip().upper()
     if status and status != "KOIK":
@@ -271,7 +271,7 @@ def sent_counts(user: Any) -> dict[str, int]:
     Computed from the same visible queryset the list uses, so a reader is never
     told about submissions they cannot open.
     """
-    visible = Submission.objects.visible_to(user)
+    visible = Submission.objects.visible_to(user).not_deleted()
     return {
         "sent": visible.filter(status=SubmissionStatus.SENT).count(),
         "draft": visible.filter(status=SubmissionStatus.DRAFT).count(),
@@ -287,6 +287,7 @@ def sent_years(user: Any) -> list[int]:
     """
     values = (
         Submission.objects.visible_to(user)
+        .not_deleted()
         .filter(sent_at__isnull=False)
         .dates("sent_at", "year", order="DESC")
     )

@@ -90,7 +90,7 @@ def _production() -> bool:
 def _visible_opinions(user: Any, matter: Any) -> QuerySet[Any]:
     from app.submissions.models import Submission
 
-    return Submission.objects.visible_to(user).filter(matter=matter)
+    return Submission.objects.visible_to(user).not_deleted().filter(matter=matter)
 
 
 def _all(user: Any, matter: Any) -> QuerySet[KodaProposal]:
