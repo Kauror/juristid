@@ -42,6 +42,10 @@ class SubmissionQuerySet(models.QuerySet):
     def sent(self) -> SubmissionQuerySet:
         return self.filter(status=SubmissionStatus.SENT)
 
+    def not_deleted(self) -> SubmissionQuerySet:
+        """Every submission nobody has deleted with «Kustuta» (docs/adr/0120)."""
+        return self.exclude(status=SubmissionStatus.REGISTERED_IN_ERROR)
+
     def historically_sent(self) -> SubmissionQuerySet:
         """Every submission that **was actually sent**, whatever it is now.
 

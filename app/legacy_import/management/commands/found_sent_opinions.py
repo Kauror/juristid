@@ -27,7 +27,6 @@ from __future__ import annotations
 
 import datetime
 import hashlib
-import mimetypes
 from pathlib import Path
 from typing import Any
 
@@ -49,19 +48,6 @@ KINDS = {
     "KODA_PROPOSAL",
     "PARLIAMENTARY_SUBMISSION",
 }
-EXTRA_TYPES = {
-    ".msg": "application/vnd.ms-outlook",
-    ".asice": "application/vnd.etsi.asic-e+zip",
-    ".bdoc": "application/vnd.etsi.asic-e+zip",
-    ".ddoc": "application/x-ddoc",
-}
-
-
-def mime_for(name: str) -> str:
-    suffix = Path(name).suffix.lower()
-    if suffix in EXTRA_TYPES:
-        return EXTRA_TYPES[suffix]
-    return mimetypes.guess_type(name)[0] or "application/octet-stream"
 
 
 def read_manifest(path: Path) -> list[dict[str, Any]]:
@@ -104,6 +90,7 @@ def place(row: dict[str, Any], content: bytes, *, actor: Any) -> str:
     from app.documents.enums import DocumentRole
     from app.documents.models import DocumentVersion
     from app.documents.services import add_evidence_version, create_document
+    from app.legacy_import.historical_materials import mime_type_for
     from app.legacy_import.postipoiss import _same_act, matter_by_reference
     from app.matters.locks import lock_matter_for_evidence_integrity
     from app.submissions.enums import SentAtPrecision, SubmissionKind, SubmissionStatus
@@ -136,7 +123,7 @@ def place(row: dict[str, Any], content: bytes, *, actor: Any) -> str:
             document=document,
             content=content,
             original_filename=row["original"],
-            mime_type=mime_for(row["original"]),
+            mime_type=mime_type_for(row["original"]),
             uploaded_by=actor,
             expected_sha256=row["sha256"],
             acquired_at=timezone.now(),

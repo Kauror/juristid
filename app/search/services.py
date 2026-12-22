@@ -704,7 +704,12 @@ def visible_documents(user: Any) -> QuerySet[SearchDocument]:
     # `Kaasamine`, and the file captured for it, never reach a reader the round
     # excludes — read live through the reply's round, so rows indexed before
     # replies inherited the restriction need no reindex.
-    return documents.filter(
+    #
+    # And a deleted opinion is not found (docs/adr/0120, 2026-12-22), read off the
+    # live row for the same reason.
+    from app.submissions.enums import SubmissionStatus
+
+    return documents.exclude(submission__status=SubmissionStatus.REGISTERED_IN_ERROR).filter(
         projected_visibility_q(
             scope,
             kind_field="source_kind",
@@ -1618,16 +1623,14 @@ def _source_title(document: SearchDocument) -> str:
     """
     if document.source_kind not in _OWN_TITLE_KINDS:
         return ""
-    # A withdrawn or voided opinion stays findable — the letter went, or the
-    # record exists — but says so, not as a standing «Arvamus» (L-155, L-039).
+    # A withdrawn opinion stays findable — the letter went — but says so, not as
+    # a standing «Arvamus» (L-155). A deleted one is not found (`visible_documents`).
     submission = document.submission if document.submission_id else None
     if submission is not None:
         from app.submissions.enums import SubmissionStatus
 
         if submission.status == SubmissionStatus.WITHDRAWN:
             return f"{document.title} · tagasi võetud"
-        if submission.status == SubmissionStatus.REGISTERED_IN_ERROR:
-            return f"{document.title} · registreeriti ekslikult"
     return str(document.title)
 
 

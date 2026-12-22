@@ -239,7 +239,8 @@ correction and no re-import: each rule governs what is recorded from r104 on.
    (`submissions.services.void_mistaken_registration`): status `IN_ERROR`
    («Registreeriti ekslikult», not historically sent, so out of every count and list), a required
    reason, and a `SUBMISSION_REGISTRATION_VOIDED` event with actor, time, reason and the previous
-   status, drawn as its own line in `Teema käik`. The `SUBMISSION_SENT` event, the file and its
+   status, drawn as its own line in `Teema käik` (words and line superseded by docs/adr/0120,
+   amendment of 2026-12-22: «Kustutatud», in the change log only). The `SUBMISSION_SENT` event, the file and its
    evidence stay. Migrations `submissions 0012` and `audit 0044` change choices only (no SQL).
 5. **Labels (FUNB-02 remainder).** A registered opinion that is a Postipoiss letter
    (`channel = "Postipoiss"`) reads «Postipoissi ajalooline kiri», and a registered row in

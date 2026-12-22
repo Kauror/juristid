@@ -50,7 +50,8 @@ pytestmark = pytest.mark.django_db
 #: department head (who is offered «Kustuta»), plus a margin of two. A head's
 #: page was 81 before HR-12: seven of those were the offer's `EXISTS`, asked one
 #: at a time.
-RICH_TEEMA_PAGE_QUERY_CEILING = 75
+#: One more since 22.12.2026: the rail's «Viga Lovable'is» (`error_lines`).
+RICH_TEEMA_PAGE_QUERY_CEILING = 76
 
 #: The three instruments the rich Teema stands in, by key.
 INSTRUMENT_COUNT = 3

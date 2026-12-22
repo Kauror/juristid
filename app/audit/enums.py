@@ -101,12 +101,12 @@ class ChangeEventType(models.TextChoices):
     SUBMISSION_CREATED = "SUBMISSION_CREATED", "Arvamus loodud"
     SUBMISSION_SENT = "SUBMISSION_SENT", "Arvamus välja saadetud"
     SUBMISSION_WITHDRAWN = "SUBMISSION_WITHDRAWN", "Arvamus tagasi võetud"
-    # A recorded send that never happened as recorded — registered by mistake
-    # (owner decision J-05, r104). The correction record: actor, time and the
-    # required reason; the send's own `SUBMISSION_SENT` row stays beside it.
+    # A sent opinion deleted with «Kustuta» (owner decision J-05, r104;
+    # docs/adr/0120). Actor, time and the reason when one was given; the send's
+    # own `SUBMISSION_SENT` row stays beside it.
     SUBMISSION_REGISTRATION_VOIDED = (
         "SUBMISSION_REGISTRATION_VOIDED",
-        "Arvamus märgiti ekslikult registreerituks",
+        "Arvamus kustutatud",
     )
     # A recorded send whose *stated facts* were wrong: the day, the summary, the
     # kind. Its own event rather than a `SUBMISSION_SENT` written twice, which

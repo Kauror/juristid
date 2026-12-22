@@ -193,10 +193,6 @@ class RailOpinion:
     detail: str = ""
     working: tuple[Document, ...] = ()
     further: tuple[Document, ...] = ()
-    #: The file is the evidence of an opinion marked «Registreeriti ekslikult»
-    #: (QA-03 / R22-06): the bytes stay — evidence is immutable — and the line
-    #: says the letter never went, instead of standing bare under «Koja arvamus».
-    in_error: bool = False
 
     @property
     def sent_label(self) -> str:
@@ -214,8 +210,8 @@ class RailOpinion:
 def opinion_rail(matter: Any, *, viewer: Any) -> list[RailOpinion]:
     """The rail's opinions, each told apart by its send — UQ-28, docs/adr/0129 §9.
 
-    The **same files** `opinion_documents` lists, in the same order: this adds
-    to each line and removes none. Two opinions on one file used to be two bare
+    The files `opinion_documents` lists, in the same order, less the letter of a
+    deleted opinion. Two opinions on one file used to be two bare
     filenames — `koda_opinion.asice` and `koda_opinion.asice` — and the rail
     could not say which letter was which without opening both.
 
@@ -269,15 +265,15 @@ def opinion_rail(matter: Any, *, viewer: Any) -> list[RailOpinion]:
         ):
             working.setdefault(link.submission_id, []).append(link.document)
 
-    # QA-03 / R22-06: a file no standing send accounts for may be the evidence of
-    # a registration corrected as mistaken. Asked only for such files, so the
-    # commonest page asks nothing more.
+    # A file no standing send accounts for may be the letter of a deleted opinion.
+    # The bytes stay on Dokumendid; the card does not name it (owner, 2026-12-22).
+    # Asked only for such files, so the commonest page asks nothing more.
     unaccounted = [
         document.pk
         for document in documents
         if document.pk not in by_document and document.pk not in folded
     ]
-    in_error = (
+    deleted = (
         set(
             Submission.objects.filter(
                 matter=matter,
@@ -295,8 +291,8 @@ def opinion_rail(matter: Any, *, viewer: Any) -> list[RailOpinion]:
     for document in documents:
         submission = by_document.get(document.pk)
         if submission is None:
-            if document.pk not in folded:
-                lines.append(RailOpinion(document=document, in_error=document.pk in in_error))
+            if document.pk not in folded and document.pk not in deleted:
+                lines.append(RailOpinion(document=document))
             continue
         parts = []
         addressees = getattr(submission, ADDRESSEE_ROWS, [])

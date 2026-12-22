@@ -32,6 +32,7 @@ from app.core.enums import Visibility, validate_visibility_override
 from app.core.errors import DomainError
 from app.core.ids import uuid7
 from app.core.web_addresses import normalize_web_address
+from app.documents.containers import recorded_mime_type
 from app.documents.enums import DocumentRole, ExtractionState
 from app.documents.filenames import canonical_filename
 from app.documents.limits import WORKING_DOCUMENT_URL_MAX_LENGTH
@@ -95,11 +96,11 @@ UPLOAD_ROLES_NOT_OFFERED: frozenset[str] = frozenset({DocumentRole.OUTCOME_EVIDE
 
 #: A sent opinion's letter. The standing opinion is what Koda said; its file is
 #: the proof of the exact words, and the way to undo a mistaken one is the
-#: row's × (the audited «registered by mistake» correction since 2026-12-16),
+#: row's × («Kustuta», since 2026-12-16),
 #: which is named so the reader knows what to do.
 SENT_OPINION_EVIDENCE = (
     "See fail on saadetud Koja arvamuse tõend: just see fail läks välja ja jääb "
-    "arvamuse juurde. Kui arvamus registreeriti ekslikult või vale failiga, kustuta "
+    "arvamuse juurde. Kui arvamus või selle fail on vale, kustuta "
     "arvamus kõigepealt (Tegevused → arvamuse rida → ×); õige arvamus "
     "registreeritakse uuena."
 )
@@ -517,6 +518,9 @@ def add_evidence_version(
         raise DomainError(
             f"Evidence file exceeds the {settings.MAX_EVIDENCE_UPLOAD_BYTES} byte limit."
         )
+    # An importer that could not name the type must not leave a Word or Excel
+    # file unreadable for good: the column cannot be corrected later (DA-15).
+    mime_type = recorded_mime_type(filename=original_filename, mime_type=mime_type, body=body)
 
     # Serialise version allocation for this logical document. Concurrent
     # callers queue here rather than racing to the same version number.
