@@ -251,6 +251,28 @@ step() {
   printf '\n== %s\n' "$*"
 }
 
+# instance_role ENV_FILE → the JURISTID_INSTANCE_ROLE the application would read from
+# that file (docs/adr/0271): lower case, quotes and spaces aside, the last line wins.
+# Empty when the file or the line is not there, which is the live instance until every
+# deployment names its own; `unreadable` when the file is there and cannot be read.
+instance_role() {
+  local file="$1" text
+  [ -e "$file" ] || return 0
+  text="$(cat -- "$file" 2>/dev/null)" || { printf 'unreadable'; return 0; }
+  printf '%s\n' "$text" |
+    sed -nE 's/^[[:space:]]*(export[[:space:]]+)?JURISTID_INSTANCE_ROLE[[:space:]]*=//p' |
+    tail -n 1 | tr -d "\r\"'[:space:]" | tr '[:upper:]' '[:lower:]'
+}
+
+# instance_is_closed ENV_FILE → 0 for a test instance and for a role nobody knows, as
+# app/core/outbound.py `is_closed`: a typing mistake must not open anything.
+instance_is_closed() {
+  case "$(instance_role "$1")" in
+    '' | live) return 1 ;;
+    *) return 0 ;;
+  esac
+}
+
 require_known_project() {
   local project="$1"
   case "$project" in

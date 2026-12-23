@@ -138,6 +138,12 @@ trap cleanup EXIT
 exec >>"$LOG" 2>&1
 say() { echo "$(date -u +%FT%TZ) $*"; }
 
+# A test instance never reads the older register, whoever starts this (docs/adr/0271).
+if instance_is_closed "$ENV_FILE"; then
+  say "SKIP not the live instance (JURISTID_INSTANCE_ROLE in $ENV_FILE)"
+  exit 0
+fi
+
 # leftover_gone NAME RC - after a `timeout` (RC 124, or 137 once the client was
 # killed), the container must not outlive it (ADR 0231). Every one-off container
 # here runs with --init, so the SIGTERM docker forwards reaches python (which, as

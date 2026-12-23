@@ -123,6 +123,7 @@ LOG_DIR=$NIGHTLY_DIR/logs
 STATE_DIR=$NIGHTLY_DIR/state
 RETENTION_DAYS=30
 WATCH_ENV=$APPDATA/config/register-watch.env
+APP_ENV=$APPDATA/config/juristid.env
 SYNC_PAUSE=$APPDATA/l100/sync/PAUSED
 WEB=juristid-main-web
 SYNC_LOCK=${JURISTID_SYNC_LOCK:-/tmp/juristid-lovable-sync.lock}
@@ -219,6 +220,7 @@ if [ "$PLAN" = 1 ]; then
   echo "Nightly cycle plan (docs/adr/0229) — writes nothing, runs nothing."
   echo "UTC $(date -u -d "@$NOW" +%FT%TZ) = Tallinn $TALLINN_DATE $TALLINN_TIME (UTC+$TALLINN_OFFSET)"
   if [ -n "$reason" ]; then echo "Decision: NOT_DUE $reason (this firing exits at once)"; else echo "Decision: DUE"; fi
+  if instance_is_closed "$APP_ENV"; then echo "TEST INSTANCE: JURISTID_INSTANCE_ROLE is not live; nothing would run (docs/adr/0271)"; fi
   if [ -e "$NIGHTLY_DIR/PAUSED" ]; then echo "PAUSED: $NIGHTLY_DIR/PAUSED is present; nothing would run"; fi
   echo "Locks: $JURISTID_CYCLE_LOCK (whole cycle) > $SYNC_LOCK (lovable) > $HOST_LOCK (each step)"
   # Read-only: the plan names a stale host lock, it never takes one over (OPS-07).
@@ -271,6 +273,12 @@ say() { printf '%s %s\n' "$(date -u +%FT%TZ)" "$*" >>"$LOG"; }
 START=$(date -u +%s)
 SINCE=$(date -u -d "@$START" +%FT%TZ)
 say "START nightly cycle $RUN_NAME, Tallinn $TALLINN_DATE $TALLINN_TIME (UTC+$TALLINN_OFFSET)"
+# A test instance has no nights (docs/adr/0271): not by cron and not by --manual.
+if instance_is_closed "$APP_ENV"; then
+  say "SKIP not the live instance (JURISTID_INSTANCE_ROLE in $APP_ENV)"
+  printf 'not-live %s\n' "$(date -u +%FT%TZ)" >"$STATE_DIR/$RUN_NAME.completed"
+  exit 0
+fi
 if [ -e "$NIGHTLY_DIR/PAUSED" ]; then
   say "SKIP paused on the host ($NIGHTLY_DIR/PAUSED)"
   printf 'paused %s\n' "$(date -u +%FT%TZ)" >"$STATE_DIR/$RUN_NAME.completed"

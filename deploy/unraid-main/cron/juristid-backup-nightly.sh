@@ -66,6 +66,15 @@ alert() {
   fi
 }
 
+# A test instance holds a copy: it makes no nightly set (docs/adr/0271). The set an update
+# takes before it changes anything is `juristid-backup.sh`, which this does not touch.
+# shellcheck source=../../../scripts/deploy/lib.sh
+if (. "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/../../../scripts/deploy/lib.sh" &&
+  instance_is_closed "$DATA_ROOT/config/juristid.env"); then
+  say "SKIP not the live instance (JURISTID_INSTANCE_ROLE in $DATA_ROOT/config/juristid.env)"
+  exit 0
+fi
+
 say "START nightly backup, project $PROJECT, rpo ${RPO_HOURS}h"
 say "docker compose: $(docker compose version 2>&1 | head -n 1 || echo 'not available')"
 

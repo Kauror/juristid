@@ -204,6 +204,13 @@ MONITOR_SCANNER_PROFILE_ON="${MONITOR_SCANNER_PROFILE_ON:-0}"
 [ -n "$MONITOR_COMPOSE_FILE" ] || monitor_cannot_run "$ENV_FILE sets no MONITOR_COMPOSE_FILE"
 [ -n "$MONITOR_DATA_ROOT" ] || monitor_cannot_run "$ENV_FILE sets no MONITOR_DATA_ROOT"
 [ -n "$MONITOR_BACKUP_ROOT" ] || monitor_cannot_run "$ENV_FILE sets no MONITOR_BACKUP_ROOT"
+# A test instance alerts nobody and reports to nobody (docs/adr/0271): no check, no
+# heartbeat, no reading of the update list. `logs` stays: a release runs it before it
+# replaces the containers, and it only copies their logs aside.
+if [ "$TIER" != logs ] && instance_is_closed "$MONITOR_DATA_ROOT/config/juristid.env"; then
+  note "Juristid monitor, tier $TIER: not the live instance, nothing checked or sent"
+  exit 0
+fi
 if [ "$TIER" = daily ]; then
   case "$MONITOR_RPO_HOURS" in
     '' | *[!0-9]*) monitor_cannot_run "$ENV_FILE sets no MONITOR_RPO_HOURS. The backup age limit is the RPO, a decision (docs/open-decisions.md); it has no default here either." ;;
