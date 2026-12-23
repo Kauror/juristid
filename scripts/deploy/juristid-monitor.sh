@@ -391,7 +391,7 @@ update_is_running() {
   owner="$(host_lock_owner)"
   [[ "$owner" =~ ^owner=update\ pid=([0-9]+)\  ]] || return 1
   pid="${BASH_REMATCH[1]}"
-  tr '\0' ' ' 2>/dev/null <"/proc/$pid/cmdline" | grep -q 'juristid-update\.sh' || return 1
+  grep -qaF 'juristid-update.sh' "/proc/$pid/cmdline" 2>/dev/null || return 1
   stamp="$(sed -nE 's/^ATTEMPT=.*-([0-9]{8})T([0-9]{2})([0-9]{2})([0-9]{2})Z\.[^/]*$/\1 \2:\3:\4/p' "$state/journal")"
   [ -n "$stamp" ] && began="$(date -u -d "$stamp" +%s 2>/dev/null)" || return 1
   now="${JURISTID_MONITOR_NOW:-$(date -u +%s)}"
