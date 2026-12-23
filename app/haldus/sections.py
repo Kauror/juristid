@@ -218,6 +218,13 @@ def may_open_system(request: HttpRequest) -> bool:
     return admin_session.is_technical_administrator(request)
 
 
+def may_open_file_scan(request: HttpRequest) -> bool:
+    """Viirusekontroll (docs/adr/0270): a technical administrator, where a scanner is installed."""
+    from app.documents import scanner_backends
+
+    return scanner_backends.configured() and may_open_system(request)
+
+
 def may_open_stats_chat(request: HttpRequest) -> bool:
     """The add-on's settings (docs/adr/0260): a technical administrator, while the module is on."""
     from django.conf import settings
@@ -566,6 +573,14 @@ GROUPS: tuple[Group, ...] = (
                 "haldus:susteem",
                 may_open_system,
                 "Versioon, otsinguindeksi värskus ning failitöötluse vead kokkuvõttes.",
+            ),
+            Item(
+                "viirusekontroll",
+                "Viirusekontroll",
+                "haldus:file_scan",
+                may_open_file_scan,
+                "Uute failide kontroll taustal: lukustatud failid, kontrollimata failid ja lüliti.",
+                also=("haldus:file_scan_switch", "haldus:file_scan_decide"),
             ),
             Item(
                 "tarkvara",

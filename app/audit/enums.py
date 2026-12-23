@@ -619,6 +619,9 @@ class SecurityEventType(models.TextChoices):
     # register's own topic can hold it. The original reference, the tombstone and
     # the package and plan digests; never a title.
     REFERENCE_RELEASED = "REFERENCE_RELEASED", "Kustutatud teema viide vabastati"
+    # -- the background virus check (docs/adr/0270) ------------------------
+    FILE_SCANNER_SWITCHED = "FILE_SCANNER_SWITCHED", "Viirusekontrolli lüliti muudeti"
+    FILE_SCAN_DECIDED = "FILE_SCAN_DECIDED", "Viirusekontrolli leid otsustati"
 
 
 class AuthMethod(models.TextChoices):

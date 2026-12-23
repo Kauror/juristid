@@ -302,6 +302,29 @@ def _software(request: HttpRequest) -> Signal:
     )
 
 
+def _file_scan(request: HttpRequest) -> Signal:
+    """Viirusekontroll: a locked file waiting, a silent scanner, a file it could not check."""
+    from app.documents import file_scan
+
+    url = reverse("haldus:file_scan")
+    found = file_scan.health()
+    problems = []
+    if found.found:
+        problems.append(f"otsust ootab {found.found} lukustatud faili")
+    if found.silent:
+        problems.append("kontrollija ei vasta")
+    if found.stale:
+        problems.append("viirusebaas on uuendamata")
+    if found.unchecked:
+        problems.append(f"kontrollimata jäi {found.unchecked} faili")
+    if problems:
+        text = "; ".join(problems) + "."
+        return Signal("Viirusekontroll", PROBLEM, text[0].upper() + text[1:], url)
+    if not file_scan.control().enabled:
+        return Signal("Viirusekontroll", UNKNOWN, "Välja lülitatud.", url)
+    return Signal("Viirusekontroll", OK, "Korras", url)
+
+
 #: Item key → its line's label and reader. Asked in this order, only for visible items.
 READERS: tuple[tuple[str, str, Callable[[HttpRequest], Signal | None]], ...] = (
     ("lovable", "Lovable", _lovable),
@@ -315,6 +338,7 @@ READERS: tuple[tuple[str, str, Callable[[HttpRequest], Signal | None]], ...] = (
     ("osakond", "Töövõidud", _department),
     ("vastutajata", "Töö ilma vastutajata", _without_owner),
     ("susteem", "Süsteemi seis", _system),
+    ("viirusekontroll", "Viirusekontroll", _file_scan),
     ("tarkvara", "Tarkvara versioonid", _software),
 )
 

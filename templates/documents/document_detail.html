@@ -48,7 +48,9 @@
     {% if version and document.title and document.title != version.original_filename %}
       <p class="dochead__filename">{{ version.original_filename }}</p>
     {% endif %}
-    {% if file %}
+    {% if locked_note %}
+      <p class="notice notice--warning" role="status">{{ locked_note }}</p>
+    {% elif file %}
       <div class="dochead__actions" role="group" aria-label="Faili toimingud">
         {% if file.opens_inline %}
           <a class="button button--primary" href="{{ file.open_url }}"{% new_tab_attrs True %}>Ava fail{% new_tab_note True %}</a>

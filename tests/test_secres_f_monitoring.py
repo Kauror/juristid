@@ -44,6 +44,7 @@ SIX_HOURLY_WORKERS = (
     "intake-reader",
     "searchindex",
     "intake-sweeper",
+    "file-scanner",
     "notifications",
     "mcp",
     "mcp-writer",

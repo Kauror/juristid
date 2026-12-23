@@ -1446,6 +1446,8 @@ LONG_RUNNING = (
     "searchindex",
     "intake-sweeper",
     "notifications",
+    "file-scanner",
+    "clamav",
     "tunnel",
     "mcp",
     "mcp-tunnel",
@@ -1472,7 +1474,16 @@ def test_db_gets_back_only_what_its_entrypoint_needs(compose: dict[str, Any]) ->
 
 
 @pytest.mark.parametrize(
-    "name", ["tunnel", "searchindex", "notifications", "intake-reader", "intake-sweeper"]
+    "name",
+    [
+        "tunnel",
+        "searchindex",
+        "notifications",
+        "intake-reader",
+        "intake-sweeper",
+        "file-scanner",
+        "clamav",
+    ],
 )
 def test_the_tunnel_and_the_workers_have_a_read_only_root(
     compose: dict[str, Any], name: str
@@ -1481,3 +1492,47 @@ def test_the_tunnel_and_the_workers_have_a_read_only_root(
     assert service["read_only"] is True, name
     assert any(mount.split(":")[0] == "/" + "tmp" for mount in service["tmpfs"]), name
     assert "cap_add" not in service, name
+
+
+# -- the background virus check (docs/adr/0270) ----------------------------------------------
+
+
+def test_nothing_needs_the_virus_scanner(compose: dict[str, Any]) -> None:
+    """The early scanner could take the application down (docs/adr/0072). This one cannot:
+    both services are behind their own profile and no other service waits for either."""
+    for name in ("file-scanner", "clamav"):
+        assert compose["services"][name]["profiles"] == ["scanner"], name
+    for name, service in compose["services"].items():
+        assert not {"file-scanner", "clamav"} & set(service.get("depends_on", {})), name
+
+
+def test_the_virus_scanner_reaches_nothing_of_ours(compose: dict[str, Any]) -> None:
+    scanner = compose["services"]["clamav"]
+    assert "ports" not in scanner and "env_file" not in scanner and "environment" not in scanner
+    assert sorted(m.split(":")[0] for m in scanner["volumes"]) == [
+        "./clamav/clamd.conf",
+        "./clamav/freshclam.conf",
+        "clamav_signatures",
+    ]
+    assert scanner["networks"] == ["scanner", "scanner_updates"]
+    assert compose["networks"]["scanner"]["internal"] is True
+    for name, service in compose["services"].items():
+        if name not in ("clamav", "file-scanner"):
+            assert not {"scanner", "scanner_updates"} & set(service.get("networks", [])), name
+
+
+def test_the_scanner_worker_only_reads_evidence(compose: dict[str, Any]) -> None:
+    (mount,) = compose["services"]["file-scanner"]["volumes"]
+    assert mount.endswith("/evidence:/app/evidence:ro")
+
+
+def test_a_scan_cut_short_is_reported_and_every_stored_file_fits() -> None:
+    """The two settings `scanner_backends.interpret` depends on, and the stream limit."""
+    text = (DEPLOY / "clamav" / "clamd.conf").read_text(encoding="utf-8")
+    lines = dict(line.split(None, 1) for line in text.splitlines() if line and line[0] != "#")
+    assert lines["AlertExceedsMax"] == lines["AlertEncrypted"] == "yes"
+    assert lines["ConcurrentDatabaseReload"] == "no"
+    for name in ("StreamMaxLength", "MaxFileSize"):
+        assert int(lines[name].removesuffix("M")) > 100, name
+    # Milliseconds, and below the worker's own patience for one file.
+    assert int(lines["MaxScanTime"]) / 1000 < 900

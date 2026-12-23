@@ -747,6 +747,105 @@ services:
     networks:
       - internal
 
+  # The background virus check of new files (docs/adr/0270). Behind the `scanner`
+  # profile, so an ordinary `up` neither starts nor needs it, and nothing in this
+  # file depends on it: with both services gone every page and every save works as
+  # before. The on/off switch is in Haldus → Viirusekontroll.
+  #
+  # It holds the database password and reads evidence READ-ONLY; the bytes go to
+  # `clamav` over a network that has no route off the host.
+  file-scanner:
+    image: juristid-main-web:${JURISTID_IMAGE_TAG:-local}
+    container_name: juristid-main-file-scanner
+    profiles: ["scanner"]
+    restart: unless-stopped
+    logging: *bounded-logs
+    # It writes only its heartbeat, under /tmp.
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    mem_limit: 768m
+    memswap_limit: 768m
+    healthcheck:
+      test: ["CMD", "python", "manage.py", "run_file_scanner", "--check"]
+      interval: 6h
+      timeout: 15s
+      start_period: 300s
+      start_interval: 5s
+      retries: 3
+    command:
+      - python
+      - manage.py
+      - run_file_scanner
+    env_file:
+      - ${JURISTID_ENV_FILE:-/mnt/user/appdata/juristid-main/config/juristid.env}
+    environment:
+      <<: *db-env
+      SEED_DEV_DATA: "0"
+      # As on every other service in this file (`config/test_safety.py`).
+      JURISTID_RUNTIME: deployed
+      # As on `web`: the process role is the service's, not juristid.env's.
+      JURISTID_PROCESS_ROLE: worker
+      MALWARE_SCANNER_HOST: clamav
+      MALWARE_SCANNER_PORT: "3310"
+    depends_on:
+      db:
+        condition: service_healthy
+      # Not `clamav`: a scanner that is still loading, or down, is a scanner this
+      # worker asks again.
+    volumes:
+      - ${JURISTID_DATA_ROOT:-/mnt/user/appdata/juristid-main}/evidence:/app/evidence:ro
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 128
+    networks:
+      - internal
+      - scanner
+
+  # ClamAV: clamd and freshclam. It mounts none of our data and holds no secret; a
+  # file arrives over the socket, is unpacked in memory-backed /tmp and is gone with
+  # the answer. Only `file-scanner` can reach it.
+  #
+  # Memory: about 1.1 GB for the signatures (measured, docs/adr/0270) plus what is
+  # being unpacked. The cap is the point: the early scanner had none and took the
+  # application down with it (docs/adr/0072). At the cap the kernel ends this
+  # container, not another, and it starts again.
+  clamav:
+    image: clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
+    container_name: juristid-main-clamav
+    profiles: ["scanner"]
+    restart: unless-stopped
+    logging: *bounded-logs
+    entrypoint: ["/init-unprivileged"]
+    user: clamav
+    read_only: true
+    tmpfs:
+      - /tmp:size=640m,mode=1777
+    mem_limit: 2g
+    memswap_limit: 2g
+    # Last in line for the processor: a large ZIP takes minutes of one core.
+    cpu_shares: 128
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 5m
+      timeout: 60s
+      start_period: 600s
+      retries: 3
+    volumes:
+      - ./clamav/clamd.conf:/etc/clamav/clamd.conf:ro
+      - ./clamav/freshclam.conf:/etc/clamav/freshclam.conf:ro
+      - clamav_signatures:/var/lib/clamav
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 64
+    networks:
+      - scanner
+      - scanner_updates
+
   # «Kontrolli jõustumist» (docs/adr/0188): one idempotent, advisory-locked
   # reconcile of the commencement reminders every 600 s. The same shape as the
   # intake sweeper: no host cron, no mounts, nothing published. If it is not
@@ -1271,8 +1370,21 @@ networks:
     ipam:
       config:
         - subnet: 10.213.250.0/28
+  # `file-scanner` and `clamav`, and nothing else (docs/adr/0270): the files' way to
+  # the scanner. `internal: true`, so it is not a way out.
+  scanner:
+    name: juristid-main-scanner
+    driver: bridge
+    internal: true
+  # `clamav` alone: its way to the signature updates.
+  scanner_updates:
+    name: juristid-main-scanner-updates
+    driver: bridge
 
 volumes:
+  # ClamAV's signatures. Downloaded again when lost; not data, not backed up.
+  clamav_signatures:
+
   # Temporary upload bytes, shared by `web`, `intake-reader` and `intake-sweeper`
   # and by nothing else.
   #
