@@ -124,10 +124,7 @@ lock_rc=0
 take_cycle_lock update || lock_rc=$?
 [ "$lock_rc" = 0 ] || wait_for "the cycle lock is held or cannot be taken ($(cycle_lock_owner))"
 # Under the cycle lock no other update runs, so an update's host lock is a dead run's.
-if [[ "$(host_lock_owner)" == "owner=update pid="* ]]; then
-  dead="$(host_lock_owner | sed -nE 's/.* pid=([0-9]+).*/\1/p')"
-  kill -0 "$dead" 2>/dev/null || release_host_lock
-fi
+[[ "$(host_lock_owner)" != "owner=update pid="* ]] || release_host_lock
 
 WORK=""
 cleanup() {
@@ -181,14 +178,14 @@ person_needed() {
 export JURISTID_DATA_ROOT="$DATA_ROOT"
 export JURISTID_ENV_FILE="$DATA_ROOT/config/juristid.env"
 export JURISTID_MIGRATE_ENV_FILE="$DATA_ROOT/config/juristid-migrate.env"
+# Compose's own variable, so the backup and its verification read the same file.
+[ -z "$COMPOSE_ENV_FILE" ] || export COMPOSE_ENV_FILES="$COMPOSE_ENV_FILE"
 
 # stack TAG ARGS… : Compose with our image at TAG. fd 7 (the cycle lock) stays ours.
 stack() {
-  local tag="$1" options=()
+  local tag="$1"
   shift
-  [ -z "$COMPOSE_ENV_FILE" ] || options=(--env-file "$COMPOSE_ENV_FILE")
-  JURISTID_IMAGE_TAG="$tag" docker compose -p "$JURISTID_PROJECT" ${options[@]+"${options[@]}"} \
-    -f "$JURISTID_COMPOSE_FILE" "$@" 7>&-
+  JURISTID_IMAGE_TAG="$tag" docker compose -p "$JURISTID_PROJECT" -f "$JURISTID_COMPOSE_FILE" "$@" 7>&-
 }
 
 # once TAG SECONDS SERVICE COMMAND… : one named container that runs COMMAND and goes. It gets no
@@ -199,8 +196,7 @@ once() {
   [ "$service" != migrate ] || profile=(--profile ops)
   docker rm -f "$ONE_OFF" >/dev/null 2>&1 || true
   JURISTID_IMAGE_TAG="$tag" timeout --kill-after=30 "$seconds" \
-    docker compose -p "$JURISTID_PROJECT" ${COMPOSE_ENV_FILE:+--env-file "$COMPOSE_ENV_FILE"} \
-    -f "$JURISTID_COMPOSE_FILE" ${profile[@]+"${profile[@]}"} \
+    docker compose -p "$JURISTID_PROJECT" -f "$JURISTID_COMPOSE_FILE" ${profile[@]+"${profile[@]}"} \
     run --rm --no-deps -T --name "$ONE_OFF" "$service" "$@" 7>&- || rc=$?
   docker rm -f "$ONE_OFF" >/dev/null 2>&1 || true
   return "$rc"
@@ -270,6 +266,8 @@ restore_database() {
   (cd -- "$SET_DIR" && sha256sum --quiet -c SHA256SUMS) || return 1
   stack "$PREVIOUS_TAG" exec -T db pg_restore --no-password -U juristid -d postgres --create \
     --exit-on-error <"$SET_DIR/database.dump" || return 1
+  # A dump carries no planner statistics; without them the first hours would be slow.
+  sql juristid "ANALYZE" >/dev/null || return 1
   # Through a file of the container's own: its account may not reopen the pipe on stdin.
   once "$PREVIOUS_TAG" 1800 web sh -c 'cat >/tmp/before.json && exec python manage.py recovery_fingerprint --skip-evidence-bytes --compare /tmp/before.json' \
     <"$ATTEMPT/fingerprint.json" >"$ATTEMPT/fingerprint-after.txt" 2>&1
@@ -424,7 +422,8 @@ stop_services || go_back "the services did not stop"
 once "$PREVIOUS_TAG" 1800 web python manage.py recovery_fingerprint --skip-evidence-bytes </dev/null \
   >"$ATTEMPT/fingerprint.json" 2>"$ATTEMPT/fingerprint-errors.txt" || go_back "the fingerprint failed"
 
-JURISTID_HOST_LOCK_FROM_UPDATE=1 bash "$SCRIPT_DIR/juristid-backup.sh" --project "$JURISTID_PROJECT" \
+JURISTID_HOST_LOCK_FROM_UPDATE=1 JURISTID_UPDATE_REVISION="$PREVIOUS_REVISION" \
+  bash "$SCRIPT_DIR/juristid-backup.sh" --project "$JURISTID_PROJECT" \
   --compose-file "$JURISTID_COMPOSE_FILE" --data-root "$DATA_ROOT" --backup-root "$BACKUP_ROOT" \
   >"$ATTEMPT/backup.txt" 2>&1 </dev/null || go_back "the backup failed"
 SET_DIR="$(sed -nE 's/^  backup set   (.+)$/\1/p' "$ATTEMPT/backup.txt" | head -n 1)"

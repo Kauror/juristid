@@ -26,7 +26,8 @@ statuses are in its header. The rules behind it:
 5. **A trial start before anybody can reach the new version:** the start-up checks, `deployment_readiness`, and the real
    server answering inside a container without a network name.
 6. **Going back depends on one question: has the site been open?** Before: the changed database is renamed and kept, the
-   backup is restored beside it and compared with a fingerprint taken before the change. After: the previous version
+   backup is restored beside it with `pg_restore --create`, which on PostgreSQL 18 brings the owner, the grants and the
+   settings of the database too, and is compared with a fingerprint taken before the change. After: the previous version
    starts on the same database, only if the release says it is proven there. **No backup is restored after opening,**
    because that would erase work.
 7. **A journal, written before each phase.** After a power cut the next run finishes the way back, or the opening when

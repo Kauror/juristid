@@ -95,6 +95,7 @@ case "$q" in
     n="${q##*= \'}"; grep -cx "${n%\'}" dbs || true ;;
   *"RENAME TO "*) gate rename; n="${q##* }"; say "rename ${n%_*}"
     grep -vx juristid dbs > d2; mv d2 dbs; echo "$n" >> dbs; gate renamed ;;
+  ANALYZE) say analyze ;;
   *) echo 0 ;;
 esac
 """
@@ -102,6 +103,7 @@ esac
 FAKE_BACKUP = r"""#!/usr/bin/env bash
 . "$(dirname "$0")/lib.sh"
 host_lock_is_our_updates || exit 9
+[ "${#JURISTID_UPDATE_REVISION}" = 40 ] || exit 7
 echo "backup" >> "$FAKE_DIR/calls"
 [ ! -e "$FAKE_DIR/fail-backup" ] || exit 1
 [ ! -s "$FAKE_DIR/running" ] || ! grep -q juristid-main-web: "$FAKE_DIR/running" || exit 8
@@ -389,7 +391,9 @@ def test_before_opening_the_database_is_put_back_and_the_changed_one_kept(server
     assert server.serves(OLD_TAG)
     kept = [name for name in server.databases() if name.startswith("juristid_failed_5_")]
     assert len(kept) == 1 and "juristid" in server.databases()
-    assert f"run {OLD_TAG} web compare" in server.calls()
+    calls = server.calls()
+    assert calls.index("pg_restore") < calls.index("analyze")
+    assert calls.index("analyze") < calls.index(f"run {OLD_TAG} web compare")
     # Not tried again by itself, only when somebody says so.
     again = server.run()
     assert again.returncode == 1 and "did not work here before" in again.stdout

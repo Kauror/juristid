@@ -502,7 +502,12 @@ done
 
 # Best effort. The application's own view of itself is worth recording, and a
 # database that cannot answer must not stop a dump that already succeeded.
-APP_REVISION="$(juristid_compose exec -T web sh -c 'cat /app/GIT_SHA 2>/dev/null || true' 2>/dev/null | tr -d '\r\n' || true)"
+# An update has stopped `web` and says which version it was (docs/adr/0273).
+if host_lock_is_our_updates; then
+  APP_REVISION="${JURISTID_UPDATE_REVISION:-}"
+else
+  APP_REVISION="$(juristid_compose exec -T web sh -c 'cat /app/GIT_SHA 2>/dev/null || true' 2>/dev/null | tr -d '\r\n' || true)"
+fi
 PG_VERSION="$(juristid_compose exec -T db psql --no-password -U "$DB_USER" -d "$DB_NAME" -tAc 'SHOW server_version_num' 2>/dev/null | tr -d '\r\n' || true)"
 
 cat >"$PARTIAL_DIR/manifest.json" <<MANIFEST
