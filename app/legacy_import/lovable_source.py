@@ -46,6 +46,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
+from app.core import outbound
 from app.legacy_import.integrity import canonical_sha256
 
 SNAPSHOT_FORMAT = "juristid.lovable-sync-snapshot"
@@ -399,6 +400,8 @@ class HttpTransport:
         # Read-only by construction (owner rule 2026-11-02): GET, and the one
         # password sign-in POST. No write-shaped request is ever sent, not even
         # as a probe.
+        if outbound.is_closed():
+            raise SourceError("NOT_LIVE_INSTANCE", "Only the live instance reads Lovable.")
         if not (method == "GET" or (method == "POST" and path.startswith(SIGN_IN_PATH))):
             raise SourceError("NOT_READ_ONLY", f"{method} is never sent to Lovable.")
         origin = authorised_origin(self.config.url)
