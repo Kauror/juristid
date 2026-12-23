@@ -357,6 +357,7 @@ failures() {
   SCENARIO=repair
   check "the previous version is not ready, as expected" bash -c "! docker exec juristid-main-web python manage.py deployment_readiness --quiet >'$OUT/repair-ready.log' 2>&1"
   check "and the reason is only that" test "$(grep -cE '^ +- ' "$OUT/repair-ready.log")" = 1
+  BEFORE="$(data_now)" # with the entry that was changed after the way back
   update repair 0
   check "the repairing version runs" runs table
   check "no data was lost" test "$(data_now)" = "$BEFORE"
