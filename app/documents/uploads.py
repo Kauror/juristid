@@ -6,7 +6,7 @@ here runs on the server before a single byte reaches the evidence store
 
 **This is the whole of what stands between a browser and the evidence
 store**, and it got more load-bearing rather than less when the malware scanner
-was removed with its subsystem (docs/adr/0072). Three checks, each cheap enough
+was removed with its subsystem (docs/adr/0072). Four checks, each cheap enough
 to run inside the request that uploads:
 
 * a size ceiling, so one file cannot fill a volume;
@@ -14,9 +14,11 @@ to run inside the request that uploads:
   than whatever a browser offered;
 * a **content signature** check, which is the one that matters — the bytes must
   actually start like the format the name claims, so `arve.pdf` that is not a
-  PDF is refused here rather than handed to a parser.
+  PDF is refused here rather than handed to a parser;
+* what the file **really is** (`app.documents.file_door`, docs/adr/0269): a
+  program, an Office file with macros, or a ZIP holding either is refused.
 
-None of the three was weakened when the scanner went. What went is the fourth
+None of the first three was weakened when the scanner went. What went is the fourth
 thing, which was a separate container asking clamd about every file and a
 column recording its answer; what is left is a refusal at the door, computed
 from the bytes themselves, with nothing to deploy and nothing to keep running.
@@ -39,6 +41,7 @@ from typing import Any
 from django.conf import settings
 
 from app.core.errors import DomainError
+from app.documents.file_door import Refusal, RefusalReason, look_inside
 from app.documents.filenames import canonical_filename
 from app.documents.services import ALLOWED_EVIDENCE_MIME_TYPES
 from app.documents.upload_body import BytesBody, UploadBody, UploadedFileBody
@@ -173,6 +176,26 @@ def starts_like_signed_container(content: bytes) -> bool:
     else:
         return False
     return declared == _SIGNED_CONTAINER_MEDIA_TYPE
+
+
+#: What the person who chose the file is told when `look_inside` refuses it.
+PROGRAM_REFUSED = "Fail on programm, mitte dokument."
+MACROS_REFUSED = "Failis on makrod. Salvesta see ilma makrodeta ja lisa uuesti."
+ZIP_MEMBER_REFUSED = "ZIP-failis on fail, mida ei saa lisada: {name}."
+ZIP_LOCKED_REFUSED = "ZIP-fail on parooliga kaitstud. Paki failid lahti ja lisa need eraldi."
+ZIP_UNREADABLE_REFUSED = (
+    "ZIP-faili ei saa kontrollida: see on vigane või liiga suur. "
+    "Paki failid lahti ja lisa need eraldi."
+)
+
+
+def inside_refusal_text(refusal: Refusal) -> str:
+    return {
+        RefusalReason.PROGRAM: PROGRAM_REFUSED,
+        RefusalReason.MACROS: MACROS_REFUSED,
+        RefusalReason.ZIP_MEMBER: ZIP_MEMBER_REFUSED.format(name=refusal.member),
+        RefusalReason.ZIP_LOCKED: ZIP_LOCKED_REFUSED,
+    }.get(refusal.reason, ZIP_UNREADABLE_REFUSED)
 
 
 class AcceptedUpload:
@@ -385,6 +408,10 @@ def read_upload(uploaded_file: Any) -> AcceptedUpload:
             f"Faili sisu ei vasta laiendile {extension}: see ei ole digiallkirjastatud "
             "ümbrik. Kontrolli, kas fail on terve ja õiget tüüpi."
         )
+
+    refusal = look_inside(mime_type, body)
+    if refusal is not None:
+        raise UploadRejected(inside_refusal_text(refusal))
 
     # NFC and bounded with the extension kept (ENG-088, ENG-033): a name typed
     # on a Mac and the same name typed on Windows are one name, and a blind

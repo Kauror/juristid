@@ -354,6 +354,7 @@ production; and for the five records with no status line, add one when the recor
 **Numbers with no record on this branch.** `tests/test_architecture_decisions.py`
 requires every gap in the numbering to be named here:
 
+- 0268 — the full export; the record is in pull request 1061. This line goes when that merges.
 - 0255 — reserved for «AI helpers test bed», PR 877 (not yet merged). The record lands with that PR,
   which then removes this line.
 - 0246 — reserved for «LimeSurvey», PR 813 (not yet merged; waiting on the owner). The record lands
@@ -540,3 +541,4 @@ Naming: `NNNN-short-decision-title.md`.
 | [0265](0265-a-new-teema-is-shown-kodas-earlier-positions-on-the-same-subject.md) | A new Teema is shown koda's earlier positions on the same subject (**additive migrations** `ai_helpers/0011`, `ai_usage/0008`): helper «Varasemad seisukohad», off by default; shortlist = «Võimalikud seosed» unchanged (free), then one request keeps at most five earlier opinions with why and a word-for-word passage; reads «Piiratud» too but shows only that a «Piiratud» Teema holds data; contact details removed; nightly for Teemad of the last 14 days, «Käivita kohe» on the Teema's «AI» tab, by hand for older open ones | Proposed |
 | [0266](0266-an-open-teema-says-who-else-has-it-open.md) | An open Teema says who else has it open: «Praegu avatud ka: Marko» under the title on the Teema page and «Muuda teemat»; a database-cache entry of 75 seconds per person and Teema, told every 30 seconds, removed on leaving; no table, no log; never restarts an idle clock; no migration | Accepted |
 | [0267](0267-backups-are-kept-a-week-then-one-a-week-for-a-month.md) | Backups are kept a week, then one a week for a month (owner, 23.12.2026): `juristid-retention.sh` after the nightly set, dry run by default, for sets and the host's Juristid dumps; release folders one week; the three newest verified, the running release, its way back and their sets stay whatever the age; deletes nothing when the newest set is not verified; the byte pools stay whole; no migration | Accepted |
+| [0269](0269-a-file-is-taken-for-what-its-bytes-are.md) | A file is taken for what its bytes are, and a file left out is named: programs, Office files with macros and ZIPs holding either are refused at upload; the same check for files inside e-mails and signed containers (`app/documents/file_door.py`); a file left out never stops the message and is named on the document's page; no migration | Accepted |
