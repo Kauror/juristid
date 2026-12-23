@@ -112,6 +112,8 @@ MCP_ALLOWED = frozenset(
         "MCP_LISTEN_PORT",
         "SEED_DEV_DATA",
         # juristid-mcp.env
+        # Which instance this is, `live` or `test`: a name, not a secret (ADR 0271).
+        "JURISTID_INSTANCE_ROLE",
         "REAL_DATA_ALLOWED",
         "AUTH_MODE",
         "DJANGO_SECRET_KEY",
@@ -172,6 +174,8 @@ MCP_WRITER_ALLOWED = frozenset(
         "MCP_WRITE_LISTEN_PORT",
         "SEED_DEV_DATA",
         # juristid-mcp-writer.env
+        # Which instance this is, `live` or `test`: a name, not a secret (ADR 0271).
+        "JURISTID_INSTANCE_ROLE",
         "REAL_DATA_ALLOWED",
         "AUTH_MODE",
         "DJANGO_SECRET_KEY",
