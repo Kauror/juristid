@@ -628,7 +628,7 @@ not from which page shows it:
 | `views.py` and the `*_views.py` files | request handling: `views.py` holds the Teema page itself, each `*_views.py` file one other page or group of acts |
 | `view_support.py` | helpers the page view files share; they import these from here, never from `views.py` |
 | `matter_page_support.py` | what two or more parts of the Teema page share: its contexts, forms, refusals and redrawn rows |
-| `forms.py` | every form and its validation |
+| `forms.py`, `form_fields.py`, `organisation_fields.py`, `period_fields.py` | every form and its validation: `forms.py` holds the forms themselves, the other three the fields, pickers and checks that more than one page's forms use |
 | `services.py`, `workspace.py` | writes: each named use case, with its locking and its ChangeEvent |
 | `selectors.py`, `work_items.py`, `my_work.py`, `department*.py` | reads behind the lists and dashboards |
 | `timeline.py`, `process_timeline.py`, `legal_process.py` | how a Teema's history and procedure are assembled |

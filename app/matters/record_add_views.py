@@ -31,8 +31,8 @@ from app.matters import (
     step_launch,
     workspace,
 )
+from app.matters.form_fields import FOLLOW_UP_CLOSURE_FIELD
 from app.matters.forms import (
-    FOLLOW_UP_CLOSURE_FIELD,
     CompactClosureForm,
     CompactEffectiveDateForm,
     CompactEngagementForm,

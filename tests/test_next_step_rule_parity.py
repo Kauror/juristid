@@ -3,7 +3,7 @@
 `NextActionForm` (PRAEGUNE TEGEVUS) and `MatterProgressForm` (+ Märge) each
 restated «a date with no sentence is refused on the sentence», and so did the
 superseded composer's form until ENG-050A2 retired it. The rule now lives once
-(`forms.clean_next_step_sentence`), and the table below pins what each panel
+(`form_fields.clean_next_step_sentence`), and the table below pins what each panel
 does with the same five inputs, so a change to the shared rule shows up in both
 and a difference between them is visibly deliberate:
 

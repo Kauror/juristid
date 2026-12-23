@@ -37,7 +37,7 @@ from app.matters.models import (
     MatterProceduralLink,
 )
 from app.submissions.opinions import OPINION_ROLE_FILTER, opinions_url
-from tests.code_names import matter_view_files
+from tests.code_names import matter_form_files, matter_view_files
 
 ROOT = Path(__file__).resolve().parent.parent
 CREDENTIALED = "https://kasutaja:salasona@Survey.Example.ee:8443/kysitlus?id=1"
@@ -147,3 +147,6 @@ def test_no_layer_reaches_up_for_these_helpers(module, forbidden):
     if forbidden == "app.matters.views":
         # The views are several files, and none of them may be reached up to.
         assert not imported & {f"app.matters.{path.stem}" for path in matter_view_files()}
+    if forbidden == "app.matters.forms":
+        # So are the forms.
+        assert not imported & {f"app.matters.{path.stem}" for path in matter_form_files()}

@@ -77,8 +77,8 @@ from app.matters.episode_timeline import (
     matter_episode_timeline,
 )
 from app.matters.follow_up_restart import restart_offers
+from app.matters.form_fields import FOLLOW_UP_CLOSURE_FIELD
 from app.matters.forms import (
-    FOLLOW_UP_CLOSURE_FIELD,
     BriefSummaryForm,
     CompactClosureForm,
     CompactEffectiveDateForm,
@@ -108,8 +108,6 @@ from app.matters.forms import (
     ReviewActionForm,
     StartPlanStepForm,
     WebsiteOverviewLinkForm,
-    period_initial,
-    read_organisation_choices,
 )
 from app.matters.initiative import (
     KODA_INITIATIVE_LABEL,
@@ -129,6 +127,8 @@ from app.matters.models import (
     MatterWebsiteOverview,
 )
 from app.matters.next_step import upcoming_milestone
+from app.matters.organisation_fields import read_organisation_choices
+from app.matters.period_fields import period_initial
 from app.matters.plan_view import Recommendation, recommendation_for
 from app.matters.process_timeline import process_steps
 from app.matters.response_deadlines import (

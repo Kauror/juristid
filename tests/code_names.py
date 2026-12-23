@@ -87,3 +87,20 @@ def matter_view_files() -> list[Path]:
     matters = Path(__file__).resolve().parents[1] / "app" / "matters"
     shared = [matters / "matter_page_support.py", matters / "view_support.py"]
     return [matters / "views.py", *sorted(matters.glob("*_views.py")), *shared]
+
+
+def matter_form_files() -> list[Path]:
+    """The files the Teema forms are spread over: `forms.py` while it exists,
+    every `*_forms.py` beside it, and the three modules of fields they share.
+
+    A rule about «the forms of `app/matters`» reads all of them, so it keeps its
+    subject when a form or a field moves from one file to another.
+    """
+    matters = Path(__file__).resolve().parents[1] / "app" / "matters"
+    shared = [
+        matters / "form_fields.py",
+        matters / "organisation_fields.py",
+        matters / "period_fields.py",
+    ]
+    whole = [path for path in [matters / "forms.py"] if path.exists()]
+    return [*whole, *sorted(matters.glob("*_forms.py")), *shared]

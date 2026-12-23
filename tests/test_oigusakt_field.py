@@ -407,7 +407,7 @@ def test_the_edit_form_keeps_a_historical_pair_as_one_choice(specialist):
     filed while the control still took several, or imported from a register
     cell naming two. Nothing interactive can create one any more.
     """
-    from app.matters.forms import HELD_LEGAL_INSTRUMENTS_VALUE
+    from app.matters.form_fields import HELD_LEGAL_INSTRUMENTS_VALUE
 
     matter = create_matter(title="Varasem paar", actor=specialist)
     matter.legal_instruments.set([instrument("seadus"), instrument("muu")])

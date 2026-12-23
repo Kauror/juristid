@@ -7,7 +7,7 @@ from django.urls import reverse
 
 from app.documents.models import Document
 from app.documents.services import remove_document
-from app.matters.forms import MatterTitleField, StepTextField
+from app.matters.form_fields import MatterTitleField, StepTextField
 from tests import factories
 
 pytestmark = pytest.mark.django_db

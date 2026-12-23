@@ -158,7 +158,7 @@ whose addressee nobody recorded should look short, not incomplete.
 
                 Its own control, never a filter over the list above it: one says
                 «this is a body you do not have», and nothing else here does
-                (app/matters/forms.py `sender_name_field`).
+                (app/matters/organisation_fields.py `sender_name_field`).
               {% endcomment %}
               <label class="field inlineform__newname">
                 <span class="field__label">Uus saatja</span>
@@ -201,7 +201,7 @@ whose addressee nobody recorded should look short, not incomplete.
       beside them, refused unless both are given — and an inline control that
       could only ever post the first half would let somebody leave `Muu` ticked
       with nothing saying which. `Muuda teemat` asks it properly and this points
-      there (app/matters/forms.py `clean_legal_instrument_answer`).
+      there (app/matters/form_fields.py `clean_legal_instrument_answer`).
 
       **Omitted when there is nothing to say**, unlike the three editable rows, whose `+ Lisa` is an invitation this one
       cannot honestly make.

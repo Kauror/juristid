@@ -47,7 +47,7 @@ from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.core.dates import format_estonian_date
 from app.matters import work_items as wi
-from app.matters.forms import period_initial
+from app.matters.period_fields import period_initial
 from app.matters.workspace import add_procedural_development
 from app.workflow.enums import ActionKind, ActionStatus, DatePrecision, DateSemantics
 from app.workflow.models import NextAction

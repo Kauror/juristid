@@ -26,14 +26,9 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from app.core.enums import Visibility
-from app.matters.forms import (
-    IncomingIntakeForm,
-    MatterCreateForm,
-    MatterEditForm,
-    organisations_by_usage,
-    read_organisation_choices,
-)
+from app.matters.forms import IncomingIntakeForm, MatterCreateForm, MatterEditForm
 from app.matters.models import Matter
+from app.matters.organisation_fields import organisations_by_usage, read_organisation_choices
 from app.organisations.models import Organisation, OrganisationType
 from tests import factories
 

@@ -34,7 +34,7 @@ Which controls are *shown* is then a pure-CSS consequence of which radio is
 checked (`app.css`, `.precision`). With no CSS at all every group stays visible
 and labelled, which is verbose but correct — the server reads only the fields
 the chosen precision needs, so a value left in a group nobody was looking at
-changes nothing (`forms._period_anchor`).
+changes nothing (`period_fields._period_anchor`).
 
 **`Aasta` is one input, not three.** A month, a quarter and a bare year all need
 it, and rendering it inside each of those three groups would put three controls

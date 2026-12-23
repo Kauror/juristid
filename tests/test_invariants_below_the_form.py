@@ -24,6 +24,7 @@ and nothing here reads the real calendar.
 from __future__ import annotations
 
 import datetime
+import importlib
 import io
 from zoneinfo import ZoneInfo
 
@@ -48,6 +49,7 @@ from app.workflow import services as workflow_services
 from app.workflow.enums import ActionKind, DatePrecision, DateSemantics
 from app.workflow.models import NextAction
 from tests import factories
+from tests.code_names import matter_form_files
 from tests.refusals import refused
 
 pytestmark = pytest.mark.django_db
@@ -287,11 +289,11 @@ def test_opening_a_wait_uses_the_same_period_rule(normal_matter, specialist):
 
 
 def test_the_correction_form_and_the_service_share_one_sentence():
-    from app.matters import forms
-
-    assert not hasattr(forms, "DEADLINE_BEFORE_ENGAGEMENT"), (
-        "the sentence lives with the rule, in the service"
-    )
+    for path in matter_form_files():
+        module = importlib.import_module(f"app.matters.{path.stem}")
+        assert not hasattr(module, "DEADLINE_BEFORE_ENGAGEMENT"), (
+            f"{module.__name__}: the sentence lives with the rule, in the service"
+        )
     assert matter_services.DEADLINE_BEFORE_ENGAGEMENT == (
         "Tagasiside tähtaeg ei saa olla enne kaasamise kuupäeva."
     )

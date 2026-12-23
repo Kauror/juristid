@@ -176,7 +176,7 @@ def _posted_values(form: Any, *, stored: dict[str, Any], base: dict[str, Any]) -
     if not form["policy_area_other_selected"].data:
         values["policy_area_other"] = ""
     held = form.data.getlist("legal_instruments") if hasattr(form.data, "getlist") else []
-    from app.matters.forms import HELD_LEGAL_INSTRUMENTS_VALUE
+    from app.matters.form_fields import HELD_LEGAL_INSTRUMENTS_VALUE
 
     if HELD_LEGAL_INSTRUMENTS_VALUE in held:
         # «Jäta alles» keeps what the page was opened on.

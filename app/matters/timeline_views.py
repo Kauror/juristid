@@ -316,7 +316,7 @@ def _entry_edit_form(entry: Entry, data: Any = None) -> EntryEditForm:
     are per row. Two rows in edit mode at once is an ordinary thing to do on a
     page whose whole subject is a list, and two elements sharing an id is enough
     to make a label reach the wrong box (`workspace_attachments` in
-    `app/matters/forms.py` names the same defect, on the same page).
+    `app/matters/form_fields.py` names the same defect, on the same page).
     """
     auto_id = f"id_sissekanne_{entry.pk}_%s"
     # A `Muu` entry corrects its link with its description (docs/adr/0097,

@@ -37,7 +37,7 @@ from app.workflow.enums import ActionStatus, Disposition
 from app.workflow.models import NextAction
 from app.workflow.services import set_next_action
 from tests import factories
-from tests.code_names import matter_view_files
+from tests.code_names import matter_form_files, matter_view_files
 from tests.marge import file_marge
 from tests.refusals import refused
 
@@ -203,13 +203,13 @@ def test_the_legacy_close_route_is_retired():
     with pytest.raises(Resolver404):
         resolve("/teemad/00000000-0000-0000-0000-000000000000/sulge/")
 
-    from app.matters import forms
-
     # The view would be in one of several files; none of them may carry it.
     for path in matter_view_files():
         module = importlib.import_module(f"app.matters.{path.stem}")
         assert not hasattr(module, "close"), module.__name__
-    assert not hasattr(forms, "CloseMatterForm")
+    for path in matter_form_files():
+        module = importlib.import_module(f"app.matters.{path.stem}")
+        assert not hasattr(module, "CloseMatterForm"), module.__name__
 
 
 def test_a_crafted_post_to_the_old_address_closes_nothing(signed_in, working_matter):

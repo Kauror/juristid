@@ -271,7 +271,7 @@ def test_the_owner_picker_labels_two_sandras_apart(signed_in, normal_matter):
 def test_a_picker_pointed_at_a_second_population_renames_for_that_one():
     """The labels are the field's, so they have to be rebuilt with its queryset."""
     from app.accounts.models import User
-    from app.matters.forms import UserChoiceField
+    from app.matters.form_fields import UserChoiceField
 
     sandra_tamm = _person("Sandra Tamm", "sandra.tamm@example.invalid")
     sandra_kask = _person("Sandra Kask", "sandra.kask@example.invalid")

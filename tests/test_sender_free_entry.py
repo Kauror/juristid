@@ -28,8 +28,9 @@ import pytest
 from django.urls import reverse
 
 from app.core.enums import Visibility
-from app.matters.forms import MatterCreateForm, MatterEditForm, organisations_by_usage
+from app.matters.forms import MatterCreateForm, MatterEditForm
 from app.matters.models import Matter
+from app.matters.organisation_fields import organisations_by_usage
 from app.matters.services import resolve_source_organisations
 from app.organisations.models import AliasType, Organisation
 from tests import factories
