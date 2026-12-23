@@ -79,7 +79,7 @@ sed -e '/^#/d' -e '/^$/d' deploy/unraid-main/.env.example \
 envfile "$CFG/juristid-db-init.env" "JURISTID_DB_BOOTSTRAP_PASSWORD=$SUPER_PW"
 for f in juristid-mcp.env juristid-mcp-tunnel.env juristid-mcp-writer.env; do envfile "$CFG/$f" "UNUSED=1"; done
 
-export JURISTID_DATA_ROOT="$DATA" JURISTID_SOURCE_ROOT="$W/source" JURISTID_ENV_FILE="$CFG/juristid.env"
+export JURISTID_DATA_ROOT="$DATA" JURISTID_SOURCE_ROOT="$W/source" JURISTID_EXPORT_ROOT="$W/eksport" JURISTID_ENV_FILE="$CFG/juristid.env"
 export JURISTID_MIGRATE_ENV_FILE="$CFG/juristid-migrate.env" JURISTID_MCP_ENV_FILE="$CFG/juristid-mcp.env"
 export JURISTID_MCP_TUNNEL_ENV_FILE="$CFG/juristid-mcp-tunnel.env" JURISTID_MCP_WRITER_ENV_FILE="$CFG/juristid-mcp-writer.env"
 SHA="$(git rev-parse HEAD)"

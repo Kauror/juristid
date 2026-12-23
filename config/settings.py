@@ -638,6 +638,9 @@ MALWARE_SCANNER_HOST = env("MALWARE_SCANNER_HOST", "clamav")
 MALWARE_SCANNER_PORT = env_int("MALWARE_SCANNER_PORT", 3310)
 MALWARE_SCANNER_TIMEOUT_SECONDS = env_int("MALWARE_SCANNER_TIMEOUT_SECONDS", 900)
 FILE_SCANNER_INTERVAL_SECONDS = env_int("FILE_SCANNER_INTERVAL_SECONDS", 15)
+# Where Haldus → Eksport keeps its finished exports (docs/adr/0268 §10). Empty: the page
+# is not offered. The host's own job makes them; see scripts/deploy/juristid-export.sh.
+DATA_EXPORT_ROOT = env("DATA_EXPORT_ROOT", "")
 # How long a saved `Uus teema` / `Saabunud → Lisa` form's spent token (its
 # consumed `MatterIntakeSession`, no files, no text) is kept, so that a retry or
 # a Back-restored page of that form is answered with the Teema it created rather
