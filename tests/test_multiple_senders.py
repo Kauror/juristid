@@ -28,8 +28,8 @@ from app.matters.matter_create_services import create_matter
 from app.matters.matter_edit_services import set_organisations
 from app.matters.models import Matter, MatterSourceOrganisation
 from app.matters.organisation_fields import organisations_by_usage
+from app.matters.register_services import refresh_matter_from_register
 from app.matters.service_support import _UNSET
-from app.matters.services import refresh_matter_from_register
 from tests import factories
 
 pytestmark = pytest.mark.django_db

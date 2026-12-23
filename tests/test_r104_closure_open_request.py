@@ -31,6 +31,7 @@ from app.core.dates import short_day_month
 # `lovable_sync` in the module marks it as one that drives sync runs, so the suite's
 # backup-proof stand-in applies (`tests/conftest.py`, `lovable_backup_proof_accepted`).
 from app.legacy_import import lovable_sync  # noqa: F401
+from app.matters.closure_services import change_stage, reopen_matter_into_stage
 from app.matters.closure_work import (
     CHECKS_ONLY_LABEL,
     LIVE_WORK_CHANGED,
@@ -43,7 +44,6 @@ from app.matters.matter_create_services import create_matter
 from app.matters.matter_edit_services import matter_field_revision
 from app.matters.models import Matter
 from app.matters.response_deadlines import request_response_deadline
-from app.matters.services import change_stage, reopen_matter_into_stage
 from app.workflow.enums import ActionStatus, Disposition
 from app.workflow.follow_ups import FOLLOW_UP_CLOSURE_WARNING, FollowUpClosureUnconfirmed
 from app.workflow.models import NextAction, StageVocabulary
@@ -254,8 +254,9 @@ def test_a_hold_and_its_lawyer_closure_count_what_they_counted_before(world):
     from app.legacy_import.lovable_closure_hold import release_preview
     from app.legacy_import.lovable_sync import HOLD_WORK
     from app.legacy_import.lovable_sync_models import LovableSyncDecision
+    from app.matters.closure_services import close_matter
     from app.matters.closure_work import LOCAL_WORK_AT_CLOSURE
-    from app.matters.services import close_matter, plan_website_overview
+    from app.matters.website_overview_services import plan_website_overview
 
     ava, _decisions, ref = _harness()
     world.lovable.edit(ref(1), arvamuse_tahtaeg="2099-11-18")

@@ -27,6 +27,7 @@ from django.utils import timezone
 
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
+from app.matters.closure_services import change_stage
 from app.matters.legal_process import (
     KIND_MILESTONE,
     KIND_PHASE,
@@ -35,13 +36,13 @@ from app.matters.legal_process import (
     phase_context,
 )
 from app.matters.models import MatterProceduralDevelopment, MatterTimelineStep
+from app.matters.procedural_development_services import set_timeline_steps
 from app.matters.process_phases import (
     PHASE_JOUSTUMINE,
     PHASE_KOOSKOLASTUS,
     PHASE_VTK,
 )
 from app.matters.process_timeline import process_steps
-from app.matters.services import change_stage, set_timeline_steps
 from app.matters.workspace import add_procedural_development
 from app.taxonomy.models import LegalInstrumentType
 from app.workflow.models import StageVocabulary

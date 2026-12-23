@@ -16,8 +16,9 @@ from __future__ import annotations
 import pytest
 from django.urls import reverse
 
+from app.matters.closure_services import change_stage
+from app.matters.entry_services import add_entry
 from app.matters.episode_timeline import GROUPED_WINDOW, matter_episode_timeline
-from app.matters.services import add_entry, change_stage
 from app.workflow.models import StageVocabulary
 from tests import factories
 

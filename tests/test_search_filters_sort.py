@@ -9,8 +9,8 @@ import pytest
 from django.test import Client
 from django.utils import timezone
 
+from app.matters.closure_services import close_matter
 from app.matters.models import Matter
-from app.matters.services import close_matter
 from app.search.filters import SearchFilters
 from app.search.services import (
     ORDER_CHANGED,

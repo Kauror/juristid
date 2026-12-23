@@ -19,8 +19,8 @@ from django.conf import settings
 from django.urls import reverse
 from django.utils import timezone
 
+from app.matters.closure_services import close_matter
 from app.matters.register_filters import saved_views
-from app.matters.services import close_matter
 from app.register_watch import candidate_views
 from app.register_watch.models import (
     AGENDA_STRENGTH_TIPS,

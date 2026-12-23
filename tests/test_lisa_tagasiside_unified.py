@@ -39,20 +39,19 @@ from django.utils import timezone
 
 from app.core.enums import Visibility
 from app.documents.links import DocumentLink
+from app.matters.engagement_services import add_engagement, complete_engagement_feedback
 from app.matters.enums import EngagementKind, ExternalPositionProvenance
 from app.matters.external_position_forms import (
     FEEDBACK_LINKED_ROUND_IS_RECEIVED,
     FEEDBACK_NEEDS_PROVENANCE,
     FEEDBACK_POSITION_HELP,
 )
-from app.matters.models import MatterEngagement, MatterExternalPosition
-from app.matters.services import (
+from app.matters.external_position_services import (
     EXTERNAL_POSITION_MEMBER_IS_RECEIVED_ONLY,
     EXTERNAL_POSITION_NEEDS_ORGANISATION,
     EXTERNAL_POSITION_NEEDS_SOURCE,
-    add_engagement,
-    complete_engagement_feedback,
 )
+from app.matters.models import MatterEngagement, MatterExternalPosition
 from app.matters.workspace import ALREADY_SAVED, add_matter_external_position
 from app.search.services import result_count
 from tests import factories
@@ -791,7 +790,7 @@ def test_the_service_refuses_a_published_position_tied_to_a_round(
     normal_matter, specialist, organisation
 ):
     """P2-1: the rule lives in the service, not only in the creation form."""
-    from app.matters.services import EXTERNAL_POSITION_ROUND_ANSWER_IS_RECEIVED
+    from app.matters.external_position_services import EXTERNAL_POSITION_ROUND_ANSWER_IS_RECEIVED
 
     round_ = _round(normal_matter, specialist)
     with refused(EXTERNAL_POSITION_ROUND_ANSWER_IS_RECEIVED):
@@ -809,7 +808,7 @@ def test_the_service_refuses_a_published_position_tied_to_a_round(
 def test_a_correction_cannot_tie_a_published_position_to_a_round(
     signed_in, normal_matter, specialist, organisation
 ):
-    from app.matters.services import (
+    from app.matters.external_position_services import (
         EXTERNAL_POSITION_ROUND_ANSWER_IS_RECEIVED,
         correct_external_position,
     )
@@ -845,7 +844,7 @@ def test_a_historical_link_on_a_published_position_stays_correctable(
     normal_matter, specialist, organisation
 ):
     """A row that already holds a round keeps it; only a new link is refused."""
-    from app.matters.services import correct_external_position
+    from app.matters.external_position_services import correct_external_position
 
     round_ = _round(normal_matter, specialist)
     position = add_matter_external_position(
@@ -883,7 +882,7 @@ def test_a_correction_cannot_move_a_round_answer_to_published(
     «Avaldatud mujal» while keeping the round, because the round was one the row
     already held (JDATA-002). Refused now, and nothing is written.
     """
-    from app.matters.services import (
+    from app.matters.external_position_services import (
         EXTERNAL_POSITION_ROUND_ANSWER_IS_RECEIVED,
         correct_external_position,
     )

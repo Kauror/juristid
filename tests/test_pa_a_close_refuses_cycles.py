@@ -32,8 +32,8 @@ from django.db import connection, transaction
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.core.errors import DomainError
+from app.matters.closure_services import CONTINUATION_CYCLE_REFUSAL, close_matter
 from app.matters.models import Matter
-from app.matters.services import CONTINUATION_CYCLE_REFUSAL, close_matter
 from app.workflow.enums import Disposition
 from tests import factories
 from tests.refusals import refused

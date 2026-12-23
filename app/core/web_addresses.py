@@ -5,7 +5,7 @@ ordinary web-address box in the product: `Menetluse link`, a `Kaasamine`'s
 `Smaily` and `Alchemer` links, `Teiste arvamus` and `Meile saadetud tagasiside`,
 `Ülevaade / uudis`, a working document's SharePoint address, and the
 `Ametlik allikas` / `Viide` of a `Jõustumine` or a `Töövõit`. It began as
-`app.matters.services._normalize_public_link` and moved here when the last three
+`_normalize_public_link`, private to the Teema services, and moved here when the last three
 needed it too, because the rule is not the kind that may exist twice: it is the
 difference between a clickable control on a page a lawyer trusts and a
 script-delivery vector, and a second copy is a second place for `javascript:`

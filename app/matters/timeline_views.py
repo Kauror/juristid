@@ -40,6 +40,7 @@ from app.matters import (
 )
 from app.matters.change_lines import word_for_reader
 from app.matters.entry_enums import EntryKind
+from app.matters.entry_services import EntryEditConflict, edit_entry, entry_revision_token
 from app.matters.matter_page_support import (
     _row_saved,
     _timeline_filter,
@@ -47,11 +48,6 @@ from app.matters.matter_page_support import (
 from app.matters.models import (
     Entry,
     Matter,
-)
-from app.matters.services import (
-    EntryEditConflict,
-    edit_entry,
-    entry_revision_token,
 )
 from app.matters.timeline import (
     entry_completes_a_step,

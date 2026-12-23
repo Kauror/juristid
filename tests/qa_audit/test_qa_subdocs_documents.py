@@ -138,7 +138,7 @@ def test_reader_and_administrator_cannot_upload(client, reader, administrator, s
 
 def test_upload_to_a_closed_matter_is_refused(signed_in, specialist):
     matter = _matter(specialist)
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
     from app.workflow.enums import Disposition
 
     close_matter(matter=matter, disposition=Disposition.COMPLETED, actor=specialist, reason="QA")

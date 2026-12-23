@@ -32,7 +32,7 @@ audit row — whatever mix of phases and steps a person changed together.
   {% comment %}
     Which version of the stored steps this panel was opened on. The save
     compares it under the Matter's row lock, so a panel that never saw somebody
-    else's change cannot post the whole set over it (app/matters/services.py,
+    else's change cannot post the whole set over it (app/matters/procedural_development_services.py,
     `timeline_steps_revision_token`).
   {% endcomment %}
   {{ timeline_steps_form.revision }}

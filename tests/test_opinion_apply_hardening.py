@@ -58,8 +58,8 @@ from app.legacy_import.opinion_enums import (
 )
 from app.legacy_import.opinion_plan import build_plan
 from app.legacy_import.parser import SOURCE_SYSTEM
+from app.matters.closure_services import close_matter
 from app.matters.models import Matter
-from app.matters.services import close_matter
 from app.submissions.enums import SubmissionKind, SubmissionStatus
 from app.submissions.models import Submission, SubmissionRecipient
 from app.workflow.enums import Disposition

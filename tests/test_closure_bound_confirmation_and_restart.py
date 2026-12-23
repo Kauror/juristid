@@ -15,16 +15,13 @@ from django.urls import reverse
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.core.invariants import check_domain_invariants
+from app.matters.closure_services import change_stage, reopen_matter_into_stage
 from app.matters.closure_work import LIVE_WORK_CHANGED, live_work_at_closure
+from app.matters.engagement_services import add_engagement
 from app.matters.enums import EngagementKind, WebsiteOverviewStatus
 from app.matters.matter_create_services import create_matter
 from app.matters.removal import remove_matter_record
-from app.matters.services import (
-    add_engagement,
-    change_stage,
-    plan_website_overview,
-    reopen_matter_into_stage,
-)
+from app.matters.website_overview_services import plan_website_overview
 from app.organisations.models import Organisation
 from app.submissions.services import withdraw_submission
 from app.workflow.enums import ActionStatus, FollowUpOutcome, FollowUpState

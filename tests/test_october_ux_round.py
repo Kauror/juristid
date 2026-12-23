@@ -36,16 +36,13 @@ from app.documents.enums import DocumentRole
 from app.documents.links import DocumentLink
 from app.documents.models import Document
 from app.documents.services import add_evidence_version
+from app.matters.closure_services import close_matter
+from app.matters.engagement_services import add_engagement
 from app.matters.enums import EngagementKind, WebsiteOverviewKind
 from app.matters.matter_edit_services import set_legal_instruments
 from app.matters.models import Matter, MatterExternalPosition, MatterWebsiteOverview
 from app.matters.publication_kind import classify_publication_url
-from app.matters.services import (
-    add_engagement,
-    close_matter,
-    plan_website_overview,
-    publish_website_overview,
-)
+from app.matters.website_overview_services import plan_website_overview, publish_website_overview
 from app.related_materials.models import MatterRelation
 from app.submissions.enums import SubmissionStatus
 from app.taxonomy.models import LegalInstrumentType

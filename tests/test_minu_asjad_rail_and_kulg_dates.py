@@ -21,9 +21,9 @@ from django.utils import timezone
 
 from app.intelligence.services import add_important_date
 from app.matters.models import MatterAssignmentNotice
+from app.matters.procedural_development_services import set_rail_step_date
 from app.matters.process_phases import PHASE_JOUSTUMINE, PHASE_VALITSUS
 from app.matters.rail_and_note_forms import RailStepDateForm, rail_date_prefill
-from app.matters.services import set_rail_step_date
 from app.workflow.dates import period_bounds
 from app.workflow.enums import DatePrecision
 from tests import factories

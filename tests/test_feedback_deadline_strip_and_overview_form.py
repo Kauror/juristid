@@ -35,6 +35,7 @@ from django.utils import timezone
 
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
+from app.matters.engagement_services import add_engagement
 from app.matters.enums import EngagementKind, WebsiteOverviewStatus
 from app.matters.models import MatterWebsiteOverview
 from app.matters.process_timeline import (
@@ -42,7 +43,7 @@ from app.matters.process_timeline import (
     FEEDBACK_DEADLINE_LABEL,
     process_steps,
 )
-from app.matters.services import add_engagement, plan_website_overview
+from app.matters.website_overview_services import plan_website_overview
 from tests import factories
 
 pytestmark = pytest.mark.django_db
@@ -403,7 +404,7 @@ def test_any_public_web_host_is_accepted_on_the_new_path(signed_in, normal_matte
 
 def test_a_closed_matter_refuses_the_published_path_too(signed_in, specialist):
     """The closed-Matter guard is the service's and applies to both shapes."""
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
     from app.workflow.enums import Disposition
 
     matter = factories.MatterFactory(owner=specialist)

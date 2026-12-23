@@ -16,9 +16,9 @@ from itertools import pairwise
 import pytest
 from django.utils import timezone
 
+from app.matters.closure_services import close_matter
 from app.matters.continuations import MAX_HISTORY, MAX_HOPS
 from app.matters.models import Matter
-from app.matters.services import close_matter
 from app.mcp_server import readers
 from app.workflow.enums import Disposition
 from tests import factories

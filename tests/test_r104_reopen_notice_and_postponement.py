@@ -23,10 +23,10 @@ from django.utils import timezone
 
 from app.matters import week_overview as wo
 from app.matters.assignment_services import assign_matter
+from app.matters.closure_services import close_matter, reopen_matter_into_stage
 from app.matters.matter_edit_services import matter_field_revision
 from app.matters.models import Matter, MatterAssignmentNotice
 from app.matters.person_work import unread_assignment_notices
-from app.matters.services import close_matter, reopen_matter_into_stage
 from app.workflow.enums import Disposition
 from app.workflow.models import StageVocabulary
 from app.workflow.services import set_next_action

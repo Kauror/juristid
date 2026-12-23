@@ -66,7 +66,10 @@ from app.documents.enums import DocumentRole
 from app.documents.models import Document
 from app.documents.services import capture_supporting_evidence
 from app.matters import engagement_replies
+from app.matters.closure_services import close_matter
+from app.matters.engagement_services import add_engagement, complete_engagement_feedback
 from app.matters.entry_enums import EntryKind
+from app.matters.entry_services import add_entry
 from app.matters.enums import (
     EngagementKind,
     ExternalPositionProvenance,
@@ -84,17 +87,13 @@ from app.matters.publication_kind import (
     classify_publication_url,
     same_publication_url,
 )
-from app.matters.services import (
-    add_engagement,
-    add_entry,
+from app.matters.source_ownership import refuse_source_owned_change
+from app.matters.website_overview_services import (
     cancel_website_overview,
-    close_matter,
-    complete_engagement_feedback,
     correct_website_overview_link,
     plan_website_overview,
     publish_website_overview,
 )
-from app.matters.source_ownership import refuse_source_owned_change
 from app.workflow.dates import DAY_OUT_OF_RANGE, is_supported_day
 from app.workflow.enums import ActionStatus, DatePrecision
 from app.workflow.models import NextAction
@@ -151,7 +150,7 @@ def _named_open_rounds(
     another Matter, one already finished or never tracked, or one changed since
     the form was drawn refuses the whole save — never a quiet skip.
     """
-    from app.matters.services import engagement_revision_token
+    from app.matters.engagement_services import engagement_revision_token
 
     named: list[tuple[MatterEngagement, str]] = []
     for engagement_id, revision in rounds:
@@ -361,7 +360,7 @@ def complete_current_action(
     operation, so
     `Teema käik` reads it as one row: what was done, with the next step under it.
     """
-    from app.matters.services import stage_transition
+    from app.matters.closure_services import stage_transition
 
     next_text = (next_text or "").strip()
     if is_terminal_stage(getattr(stage, "key", None)) and next_text:
@@ -1467,7 +1466,10 @@ def add_matter_external_position(
     repeated deliberately by opening the form again (docs/adr/0170 §4,
     amendment of 2026-10-17).
     """
-    from app.matters.services import record_external_position, record_external_position_document
+    from app.matters.external_position_services import (
+        record_external_position,
+        record_external_position_document,
+    )
 
     files = _uploads(uploads)
     locked_matter = lock_open_matter_for_business_write(matter.pk)
@@ -1759,7 +1761,7 @@ def add_matter_koda_opinion(
         # docs/adr/0061's amendment exists to prevent.
         raise DomainError("Saatmise registreerimiseks on vaja saatmise kuupäeva.")
 
-    from app.matters.services import stage_transition
+    from app.matters.closure_services import stage_transition
 
     locked_matter = lock_open_matter_for_business_write(matter.pk)
     named = (
@@ -2252,13 +2254,13 @@ def add_procedural_development(
     on an older row is untouched, and `Muuda` on that row still corrects it
     (`correct_procedural_development`).
     """
-    from app.matters.services import (
+    from app.matters.closure_services import stage_transition
+    from app.matters.procedural_development_services import (
         DEVELOPMENT_NEEDS_SOMETHING,
         development_save_says_something,
         record_confirmed_phase_date,
         record_procedural_development,
         record_procedural_development_document,
-        stage_transition,
     )
 
     if as_next_step and (next_text or "").strip():
@@ -2412,7 +2414,7 @@ def add_development_evidence(
     unreachable (docs/adr/0075 §8).
     """
     from app.matters.models import MatterProceduralDevelopment
-    from app.matters.services import record_procedural_development_document
+    from app.matters.procedural_development_services import record_procedural_development_document
 
     locked_matter = lock_open_matter_for_business_write(development.matter_id)
     # Re-read under the lock and against the locked Matter, the same existence
@@ -2481,8 +2483,8 @@ def add_external_position_evidence(
     whether a page drew a button. All or none: a second file being refused
     unwinds the first with this transaction.
     """
+    from app.matters.external_position_services import record_external_position_document
     from app.matters.models import MatterExternalPosition
-    from app.matters.services import record_external_position_document
 
     locked_matter = lock_open_matter_for_business_write(position.matter_id)
     # Re-read under the lock and against the locked Matter: the instance this
@@ -2699,7 +2701,7 @@ def add_matter_procedural_link(
     `record_procedural_link` returns the row that is already there when the
     answers agree, so a double-click writes one row and one audit event.
     """
-    from app.matters.services import record_procedural_link
+    from app.matters.procedural_link_services import record_procedural_link
 
     locked_matter = lock_open_matter_for_business_write(matter.pk)
     with composer_operation() as operation_id:
@@ -2736,7 +2738,7 @@ def correct_matter_procedural_link(
     names its own Matter, and a parameter that could disagree with it is a
     parameter that will.
     """
-    from app.matters.services import correct_procedural_link
+    from app.matters.procedural_link_services import correct_procedural_link
 
     with composer_operation() as operation_id:
         result = WorkspaceResult(operation_id=operation_id)
@@ -2848,6 +2850,7 @@ def edit_matter(
     """
     from app.audit.operations import stage_episode_scope
     from app.matters.assignment_services import assign_matter
+    from app.matters.closure_services import change_stage
     from app.matters.initiative import apply_initiative_after_edit
     from app.matters.matter_edit_services import (
         change_track,
@@ -2864,7 +2867,6 @@ def edit_matter(
         set_policy_areas,
     )
     from app.matters.response_deadlines import change_response_deadline
-    from app.matters.services import change_stage
 
     with transaction.atomic(), stage_episode_scope():
         # Every step below works on the row the guard locked (or re-takes it

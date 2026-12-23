@@ -205,8 +205,8 @@ def test_a_step_this_saver_cannot_see_is_not_superseded_either(
 
 
 def test_a_closed_matter_refuses_before_deciding(matter, specialist):
+    from app.matters.closure_services import close_matter
     from app.matters.locks import CLOSED_MATTER_REFUSAL
-    from app.matters.services import close_matter
     from app.workflow.enums import Disposition
 
     close_matter(matter=matter, disposition=Disposition.COMPLETED, actor=specialist)

@@ -364,7 +364,7 @@ def test_i_an_old_matter_with_plan_rows_in_every_state_renders(signed_in, specia
 
 
 def test_i_a_closed_matter_suggests_nothing(signed_in, planned, specialist):
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
     from app.workflow.enums import Disposition
 
     close_matter(matter=planned, disposition=Disposition.COMPLETED, actor=specialist)

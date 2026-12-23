@@ -40,6 +40,10 @@ from app.matters.external_position_forms import (
     KodaOpinionForm,
     external_position_period_initial,
 )
+from app.matters.external_position_services import (
+    ExternalPositionConflict,
+    correct_external_position,
+)
 from app.matters.intake import (
     named_addressees,
 )
@@ -70,11 +74,7 @@ from app.matters.models import (
     MatterProceduralLink,
 )
 from app.matters.procedural_link_forms import ProceduralLinkEditForm
-from app.matters.services import (
-    ExternalPositionConflict,
-    ProceduralLinkConflict,
-    correct_external_position,
-)
+from app.matters.procedural_link_services import ProceduralLinkConflict
 from app.matters.stage_episodes import (
     offered_next_stages,
 )

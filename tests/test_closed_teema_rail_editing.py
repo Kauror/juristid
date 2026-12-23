@@ -22,16 +22,15 @@ from django.urls import reverse
 
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
+from app.matters.closure_services import close_matter, reopen_matter
 from app.matters.locks import CLOSED_MATTER_REFUSAL
 from app.matters.models import Matter, MatterTimelineStep
-from app.matters.process_phases import PHASE_VALITSUS
-from app.matters.services import (
-    close_matter,
-    reopen_matter,
+from app.matters.procedural_development_services import (
     set_rail_step_date,
     set_timeline_steps,
     timeline_steps_revision_token,
 )
+from app.matters.process_phases import PHASE_VALITSUS
 from app.workflow.enums import DatePrecision, Disposition
 from tests.refusals import refused
 from tests.test_rail_step_date import _file, _page, _url
@@ -210,7 +209,7 @@ def test_lopetatud_reads_after_the_phase_the_file_was_closed_in(specialist):
     """A closed Matter stays in the period it was closed in (ADR 0131 §12), so the
     closure follows the current phase's node — and the procedure's later phases
     still read after it: the end of Koda's work is not the end of the proceedings."""
-    from app.matters.services import change_stage
+    from app.matters.closure_services import change_stage
     from tests.test_timeline_added_steps import _matter, _stage
 
     matter = _matter(specialist, instruments=("seadus",))
@@ -229,7 +228,7 @@ def test_an_explicit_later_date_on_the_current_phase_is_still_believed(specialis
     """A person dated the current phase after the day the file was closed: that
     date is an anchor (ADR 0100, amendment of 2026-09-27, rule 1), and the
     closure reads before it."""
-    from app.matters.services import change_stage
+    from app.matters.closure_services import change_stage
     from tests.test_timeline_added_steps import _matter, _stage
 
     matter = _matter(specialist, instruments=("seadus",))

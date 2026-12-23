@@ -16,7 +16,7 @@ from django.utils import timezone
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.matters import dashboard
-from app.matters.services import close_matter
+from app.matters.closure_services import close_matter
 from app.submissions.enums import RecipientRole
 from app.submissions.models import SubmissionJointSubmitter, SubmissionRecipient
 from app.submissions.services import (

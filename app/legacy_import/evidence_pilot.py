@@ -1725,16 +1725,20 @@ class _Writer:
     ) -> Any:
         from app.core.dates import start_of_local_day
         from app.intelligence.services import add_effective_date, add_important_date
+        from app.matters.engagement_services import add_engagement
         from app.matters.entry_enums import EntryKind
-        from app.matters.services import (
-            add_engagement,
-            add_entry,
-            plan_website_overview,
-            publish_website_overview,
+        from app.matters.entry_services import add_entry
+        from app.matters.external_position_services import (
             record_external_position,
             record_external_position_document,
+        )
+        from app.matters.procedural_development_services import (
             record_procedural_development,
             record_procedural_development_document,
+        )
+        from app.matters.website_overview_services import (
+            plan_website_overview,
+            publish_website_overview,
         )
         from app.workflow.dates import period_bounds
 

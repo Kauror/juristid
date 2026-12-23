@@ -98,7 +98,7 @@ def finish_wait_on_reply(
     (`closing_reply`), so that removing this answer as a mistake can reopen the
     wait it finished (:func:`reopen_wait_after_reply_removed`).
     """
-    from app.matters.services import complete_engagement_feedback
+    from app.matters.engagement_services import complete_engagement_feedback
 
     locked_matter = lock_open_matter_for_business_write(engagement.matter_id)
     current = MatterEngagement.objects.select_for_update(no_key=True).get(

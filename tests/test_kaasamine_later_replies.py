@@ -36,16 +36,16 @@ from app.matters.engagement_replies import (
     answerable_rounds,
     finish_wait_on_reply,
 )
-from app.matters.enums import EngagementKind
-from app.matters.models import MatterEngagement, MatterExternalPosition
-from app.matters.removal import remove_matter_record
-from app.matters.services import (
+from app.matters.engagement_services import (
     add_engagement,
     complete_engagement_feedback,
     correct_engagement,
     engagement_revision_token,
-    record_external_position,
 )
+from app.matters.enums import EngagementKind
+from app.matters.external_position_services import record_external_position
+from app.matters.models import MatterEngagement, MatterExternalPosition
+from app.matters.removal import remove_matter_record
 from app.matters.work_items import open_feedback_waits
 from app.search.services import search_documents
 from tests import factories
@@ -208,7 +208,10 @@ def test_a_new_version_of_the_file_keeps_it_the_source(signed_in, normal_matter,
 
 def test_once_the_position_has_words_the_file_may_go(signed_in, normal_matter, specialist):
     """The way out the refusal names: `Muuda` on the record, then the file."""
-    from app.matters.services import correct_external_position, external_position_revision
+    from app.matters.external_position_services import (
+        correct_external_position,
+        external_position_revision,
+    )
 
     round_ = _round(normal_matter, specialist)
     _reply(signed_in, normal_matter, round_, files=[_pdf()])
@@ -415,7 +418,7 @@ def test_the_reply_panel_offers_open_rounds_first_and_marks_finished_ones(
 
 
 def test_a_round_on_a_closed_matter_takes_no_answer(signed_in, normal_matter, specialist):
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
     from app.workflow.enums import Disposition
 
     round_ = _round(normal_matter, specialist)
@@ -659,7 +662,7 @@ def test_removing_every_answer_in_either_order_reopens_the_wait(
 
 def _move_answer(client, matter, position, to_round):
     """`Muuda` on the answer, changing only `Seotud kaasamine`."""
-    from app.matters.services import external_position_revision
+    from app.matters.external_position_services import external_position_revision
 
     position.refresh_from_db()
     response = client.post(

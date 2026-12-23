@@ -18,9 +18,9 @@ from django.utils import timezone
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.documents.models import DocumentVersion
+from app.matters.closure_services import close_matter
 from app.matters.matter_create_services import create_matter
 from app.matters.models import MatterResponseDeadline
-from app.matters.services import close_matter
 from app.submissions.enums import SubmissionStatus
 from app.submissions.models import Submission
 from app.submissions.services import WITHDRAWAL_NEEDS_A_REASON, withdraw_submission

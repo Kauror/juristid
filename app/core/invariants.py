@@ -253,7 +253,7 @@ def _next_action_findings() -> list[Finding]:
 
 
 def _engagement_findings() -> list[Finding]:
-    from app.matters.services import feedback_deadline_precedes_engagement
+    from app.matters.engagement_services import feedback_deadline_precedes_engagement
 
     engagement = apps.get_model("matters", "MatterEngagement")
     # A deadline before the whole period is always before the stored value too,

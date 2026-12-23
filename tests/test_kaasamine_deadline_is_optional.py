@@ -35,20 +35,20 @@ from app.core.errors import DomainError
 from app.documents.models import Document
 from app.matters import my_work
 from app.matters import work_items as wi
-from app.matters.enums import EngagementKind, ExternalPositionProvenance
-from app.matters.models import MatterEngagement, MatterExternalPosition
-from app.matters.services import (
+from app.matters.closure_services import close_matter
+from app.matters.engagement_services import (
     DEADLINE_BEFORE_ENGAGEMENT,
     ENGAGEMENT_FEEDBACK_ALREADY_AWAITED,
     ENGAGEMENT_FEEDBACK_NOT_AWAITED,
     add_engagement,
-    close_matter,
     complete_engagement_feedback,
     correct_engagement,
     engagement_revision_token,
     open_engagement_feedback_wait,
     record_engagement,
 )
+from app.matters.enums import EngagementKind, ExternalPositionProvenance
+from app.matters.models import MatterEngagement, MatterExternalPosition
 from app.matters.workspace import add_matter_external_position
 from app.workflow.enums import ActionKind, DateSemantics, Disposition
 from app.workflow.services import set_next_action

@@ -790,7 +790,7 @@ def test_the_register_refresh_does_not_carry_legal_instruments():
     """
     import inspect
 
-    from app.matters.services import refresh_matter_from_register
+    from app.matters.register_services import refresh_matter_from_register
 
     parameters = set(inspect.signature(refresh_matter_from_register).parameters)
     assert "legal_instruments" not in parameters

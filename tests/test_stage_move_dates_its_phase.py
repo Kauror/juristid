@@ -36,6 +36,7 @@ from django.utils import timezone
 
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
+from app.matters.engagement_services import add_engagement
 from app.matters.legal_process import (
     STATE_CURRENT,
     STATE_POSSIBLE,
@@ -47,6 +48,7 @@ from app.matters.legal_process import (
     timeline_step_rows,
 )
 from app.matters.models import MatterTimelineStep
+from app.matters.procedural_development_services import set_timeline_steps
 from app.matters.process_phases import (
     CONFIRMABLE_STAGE_KEYS,
     EU_PATTERN,
@@ -59,7 +61,6 @@ from app.matters.process_phases import (
 )
 from app.matters.process_timeline import FEEDBACK_DEADLINE_LABEL, SENT_LABEL, process_steps
 from app.matters.rail_and_note_forms import MatterProgressForm
-from app.matters.services import add_engagement, set_timeline_steps
 from app.matters.timeline import matter_timeline
 from app.matters.workspace import add_procedural_development
 from app.submissions.enums import SubmissionStatus

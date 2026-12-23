@@ -2,7 +2,7 @@
 importer's `create_imported_matter`; and the two marks on the whole Teema, whether
 it is a test record and who may see it.
 
-The rules for all services are at the top of `app/matters/services.py`.
+The rules for all services are at the top of `app/matters/service_support.py`.
 """
 
 from __future__ import annotations

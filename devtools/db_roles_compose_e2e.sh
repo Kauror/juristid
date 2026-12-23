@@ -129,7 +129,7 @@ fingerprint() { # business and revision evidence: counts and an md5 over the rev
 }
 revise() { # the runtime corrects one entry: a new EntryRevision row (the append-only evidence)
   $C exec -T web python manage.py shell -c "from app.matters.models import Entry, EntryRevision
-from app.matters.services import edit_entry
+from app.matters.entry_services import edit_entry
 e = Entry.objects.order_by('pk').first()
 edit_entry(entry=e, body='<p>e2e parandus $1</p>')
 print('revisions', EntryRevision.objects.count())" < /dev/null

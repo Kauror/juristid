@@ -35,9 +35,10 @@ from app.audit.models import ChangeEvent
 from app.core.dates import format_estonian_date
 from app.core.errors import DomainError
 from app.documents.models import Document
+from app.matters.closure_services import close_matter
+from app.matters.engagement_services import add_engagement, engagement_revision_token
 from app.matters.enums import EngagementKind
 from app.matters.models import Entry, MatterEngagement, MatterProceduralDevelopment
-from app.matters.services import add_engagement, close_matter, engagement_revision_token
 from app.matters.timeline import matter_timeline
 from app.matters.workspace import (
     STALE_ACTION_REFUSAL,

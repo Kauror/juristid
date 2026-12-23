@@ -34,12 +34,14 @@ from django.urls import reverse
 
 from app.documents.derivatives import EmailAttachmentLink
 from app.documents.services import add_evidence_version
+from app.matters.closure_services import change_stage
 from app.matters.deletion import deletion_may_be_offered, plan_matter_deletion
+from app.matters.engagement_services import add_engagement
+from app.matters.entry_services import add_entry
 from app.matters.enums import EngagementKind
 from app.matters.matter_create_services import create_matter
 from app.matters.models import MatterTimelineStep
 from app.matters.process_phases import PHASE_JOUSTUMINE, PHASE_RIIGIKOGU
-from app.matters.services import add_engagement, add_entry, change_stage
 from app.taxonomy.models import LegalInstrumentType
 from app.workflow.models import StageVocabulary
 from tests import factories

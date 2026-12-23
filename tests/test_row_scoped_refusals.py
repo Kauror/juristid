@@ -26,8 +26,9 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 
+from app.matters.external_position_services import record_external_position
 from app.matters.matter_edit_services import matter_field_revision
-from app.matters.services import plan_website_overview, record_external_position
+from app.matters.website_overview_services import plan_website_overview
 from app.matters.workspace import add_procedural_development
 from tests import factories
 from tests.marge import file_marge
@@ -155,7 +156,7 @@ def test_a_service_refusal_lands_on_the_row_too(
     signed_in, normal_matter, developments, specialist, evidence_root
 ):
     """A closed Matter refuses in the service; the sentence still has one home."""
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
     from app.workflow.enums import Disposition
 
     refused = developments[2]

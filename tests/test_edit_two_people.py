@@ -24,8 +24,8 @@ from app.matters.matter_edit_services import (
     set_policy_areas,
 )
 from app.matters.models import MatterResponseDeadline
+from app.matters.procedural_link_services import correct_procedural_link, record_procedural_link
 from app.matters.response_deadlines import change_response_deadline, resolve_response_deadline
-from app.matters.services import correct_procedural_link, record_procedural_link
 from app.submissions.enums import SubmissionStatus
 from app.taxonomy.models import LegalInstrumentType, PolicyArea
 from tests import factories

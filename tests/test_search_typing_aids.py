@@ -13,7 +13,7 @@ import pytest
 from django.test import Client
 from django.urls import reverse
 
-from app.matters.services import close_matter
+from app.matters.closure_services import close_matter
 from app.search.indexing import rebuild_all
 from app.search.models import SearchSourceKind
 from app.search.services import (

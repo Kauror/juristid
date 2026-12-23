@@ -34,9 +34,9 @@ from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.core.errors import DomainError
 from app.matters.assignment_services import ASSIGNMENT_ON_DELETED_MATTER, assign_matter
+from app.matters.closure_services import close_matter
 from app.matters.deletion import delete_matter
 from app.matters.models import Matter, MatterAssignmentNotice
-from app.matters.services import close_matter
 from app.workflow.enums import ActionKind, ActionStatus, DateSemantics, Disposition
 from app.workflow.models import NextAction
 from app.workflow.services import (

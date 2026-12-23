@@ -24,6 +24,7 @@ from datetime import date
 import pytest
 from django.urls import reverse
 
+from app.matters.closure_services import change_stage, close_matter, reopen_matter_into_stage
 from app.matters.legal_process import (
     KODA_STOPPED_LABEL,
     STATE_CURRENT,
@@ -39,7 +40,6 @@ from app.matters.process_phases import (
     PATTERN_EU,
     pattern_for,
 )
-from app.matters.services import change_stage, close_matter, reopen_matter_into_stage
 from app.taxonomy.legal_instruments import (
     DOMESTIC_LEGAL_INSTRUMENT_KEYS,
     EU_LEGAL_INSTRUMENT_KEYS,
@@ -297,7 +297,7 @@ def test_a_historical_row_that_carries_only_a_label_still_resolves(specialist):
 
 def test_nothing_is_recorded_from_a_title_a_file_or_a_link(specialist, organisation):
     """Words are not evidence. Neither is a `Menetluse link` (docs/adr/0091 §5.6)."""
-    from app.matters.services import record_procedural_link
+    from app.matters.procedural_link_services import record_procedural_link
 
     matter = factories.MatterFactory(
         owner=specialist,

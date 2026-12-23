@@ -31,7 +31,7 @@ under the row lock when the plan is applied. Should one still be owed when
 ordinary event, as every closure ends it (ENG-006).
 
 The exception is per-Matter and human: see
-:func:`app.matters.services.reactivate_historical_matter`. Whole older years are
+:func:`app.matters.register_services.reactivate_historical_matter`. Whole older years are
 never activated.
 """
 
@@ -48,7 +48,7 @@ from app.legacy_import.parser import SOURCE_SYSTEM
 from app.matters.enums import MatterOrigin, RecordMode
 from app.matters.locks import lock_matter_for_write, lock_matters_in_order
 from app.matters.models import Matter
-from app.matters.services import mark_historical_archive_inactive
+from app.matters.register_services import mark_historical_archive_inactive
 from app.search.indexing import indexable_matters, refresh_matters
 from app.workflow.enums import ActionStatus
 

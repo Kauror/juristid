@@ -17,9 +17,9 @@ from django.core.management import call_command
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.core.enums import Visibility
+from app.matters.closure_services import close_matter
 from app.matters.enums import ProceduralLinkKind
 from app.matters.models import MatterProceduralLink
-from app.matters.services import close_matter
 from app.register_watch import auto_links, watch
 from app.register_watch.models import (
     FindingStatus,

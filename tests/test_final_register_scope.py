@@ -184,7 +184,7 @@ def test_native_work_on_an_out_of_scope_matter_still_wins(reviewed, world, speci
     since written on is the failure the guard exists to prevent, and widening
     the retirement rule must not quietly widen past it.
     """
-    from app.matters.services import add_entry
+    from app.matters.entry_services import add_entry
 
     add_entry(matter=world[OUT_2014_WITH_ENTRY], body="<p>Hilisem töö.</p>", author=specialist)
 

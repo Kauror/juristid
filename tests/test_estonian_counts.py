@@ -113,7 +113,7 @@ def test_the_documents_tab_says_one_fail(signed_in, specialist, capture_evidence
 
 
 def test_the_chronology_says_one_kirje(signed_in, specialist):
-    from app.matters.services import add_entry
+    from app.matters.entry_services import add_entry
 
     matter = factories.MatterFactory(owner=specialist)
     add_entry(matter=matter, author=specialist, body="<p>Helistasin ministeeriumisse.</p>")

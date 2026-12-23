@@ -22,8 +22,9 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from app.matters.closure_services import close_matter
+from app.matters.engagement_services import add_engagement, engagement_revision_token
 from app.matters.enums import EngagementKind
-from app.matters.services import add_engagement, close_matter, engagement_revision_token
 from app.workflow.enums import Disposition
 from app.workflow.services import set_next_action
 from tests import factories

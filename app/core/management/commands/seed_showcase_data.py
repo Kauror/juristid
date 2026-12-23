@@ -50,6 +50,7 @@ from app.accounts.models import User
 from app.core.enums import Visibility
 from app.documents.services import rename_document
 from app.matters import workspace as ws
+from app.matters.closure_services import close_matter
 from app.matters.enums import (
     EngagementKind,
     ExternalPositionProvenance,
@@ -68,7 +69,6 @@ from app.matters.response_deadlines import (
     deadline_revision,
     request_response_deadline,
 )
-from app.matters.services import close_matter
 from app.organisations.services import get_or_create_organisation
 from app.related_materials.services import link_related_matters
 from app.workflow.enums import DatePrecision, Disposition

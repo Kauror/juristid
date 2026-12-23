@@ -9,8 +9,8 @@ from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.matters.enums import ProceduralLinkKind
 from app.matters.models import MatterProceduralLink
+from app.matters.procedural_link_services import record_procedural_link
 from app.matters.removal import remove_matter_record
-from app.matters.services import record_procedural_link
 
 pytestmark = pytest.mark.django_db
 

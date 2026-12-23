@@ -26,9 +26,9 @@ from django.utils import timezone
 
 from app.intelligence.enums import FactStatus, ImportantDateKind
 from app.intelligence.models import MatterEffectiveDate, MatterImportantDate
+from app.matters.closure_services import change_stage
 from app.matters.legal_process import KIND_EVENT, KIND_MILESTONE, KIND_PHASE, RailStep
 from app.matters.rail_tips import LOVABLE_OWNED_NOTE, tip_for
-from app.matters.services import change_stage
 from app.workflow.enums import DatePrecision, Track
 from app.workflow.models import StageVocabulary
 from tests import factories
@@ -287,7 +287,7 @@ def test_no_removal_control_anywhere_on_the_rail(signed_in, specialist):
 
 @pytest.mark.django_db
 def test_a_closed_teema_draws_the_rail_but_offers_no_removal(signed_in, specialist):
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
     from app.workflow.enums import Disposition
 
     matter = _riigikogus(specialist)

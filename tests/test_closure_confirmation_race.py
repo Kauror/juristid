@@ -14,9 +14,9 @@ import threading
 import pytest
 from django.db import transaction
 
+from app.matters.closure_services import close_matter
 from app.matters.closure_work import LIVE_WORK_CHANGED, live_work_at_closure
 from app.matters.models import Matter
-from app.matters.services import close_matter
 from app.workflow.enums import ActionStatus
 from app.workflow.follow_ups import FollowUpClosureUnconfirmed
 from app.workflow.models import NextAction

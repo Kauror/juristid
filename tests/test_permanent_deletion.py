@@ -45,8 +45,8 @@ from app.matters.deletion import (
     permanently_delete_matter,
     plan_matter_deletion,
 )
+from app.matters.entry_services import add_entry
 from app.matters.models import Matter
-from app.matters.services import add_entry
 from app.submissions.enums import SubmissionStatus
 from app.submissions.models import Submission
 from tests import factories

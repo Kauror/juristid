@@ -574,14 +574,11 @@ def build_world(moment: datetime) -> EvalWorld:
     from app.accounts.enums import UserRole
     from app.intelligence.enums import EffectiveDateKind, ImportantDateKind
     from app.intelligence.services import add_effective_date, add_important_date
+    from app.matters.closure_services import change_stage
+    from app.matters.engagement_services import add_engagement, complete_engagement_feedback
+    from app.matters.entry_services import add_entry
     from app.matters.enums import EngagementKind
-    from app.matters.services import (
-        add_engagement,
-        add_entry,
-        change_stage,
-        complete_engagement_feedback,
-        record_procedural_development,
-    )
+    from app.matters.procedural_development_services import record_procedural_development
     from app.search.indexing import rebuild_all
     from app.submissions.enums import SubmissionKind
     from app.workflow.enums import ActionKind, DatePrecision, DateSemantics

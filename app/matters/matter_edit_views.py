@@ -41,6 +41,11 @@ from app.matters import (
     workspace,
 )
 from app.matters.assignment_services import assign_matter
+from app.matters.closure_services import (
+    REOPEN_NEEDS_A_STAGE,
+    change_stage,
+    reopen_matter_into_stage,
+)
 from app.matters.deletion import (
     DELETION_CONFIRMATION_STALE,
     DeletionConfirmationStale,
@@ -103,6 +108,7 @@ from app.matters.models import (
     Matter,
 )
 from app.matters.procedural_link_forms import MatterLinkForm
+from app.matters.procedural_link_services import ProceduralLinkConflict, correct_procedural_link
 from app.matters.removal import (
     remove_matter_record,
 )
@@ -112,13 +118,6 @@ from app.matters.response_deadlines import (
     answerable_submissions,
     change_response_deadline,
     resolve_response_deadline,
-)
-from app.matters.services import (
-    REOPEN_NEEDS_A_STAGE,
-    ProceduralLinkConflict,
-    change_stage,
-    correct_procedural_link,
-    reopen_matter_into_stage,
 )
 from app.matters.source_ownership import (
     SOURCE_OWNED_NOTICE,

@@ -82,7 +82,7 @@ def _restricting(monkeypatch, owner: Any, name: str) -> None:
 
 
 def _round(matter, actor) -> Any:
-    from app.matters.services import add_engagement
+    from app.matters.engagement_services import add_engagement
 
     return add_engagement(
         matter=matter,
@@ -95,7 +95,7 @@ def _round(matter, actor) -> Any:
 
 
 def _position(matter, actor, organisation) -> Any:
-    from app.matters.services import record_external_position
+    from app.matters.external_position_services import record_external_position
 
     return record_external_position(
         matter=matter,
@@ -227,10 +227,10 @@ _work_victory = _intelligence_door(
 
 
 def _new_external_position(w: SimpleNamespace, restricted: bool) -> list[Document]:
-    from app.matters import services as matter_services
+    from app.matters import external_position_services
 
     if restricted:
-        _restricting(w.monkeypatch, matter_services, "record_external_position")
+        _restricting(w.monkeypatch, external_position_services, "record_external_position")
     return workspace.add_matter_external_position(
         matter=w.matter,
         author=w.author,
@@ -250,10 +250,12 @@ def _file_on_an_external_position(w: SimpleNamespace, restricted: bool) -> list[
 
 
 def _new_procedural_development(w: SimpleNamespace, restricted: bool) -> list[Document]:
-    from app.matters import services as matter_services
+    from app.matters import procedural_development_services
 
     if restricted:
-        _restricting(w.monkeypatch, matter_services, "record_procedural_development")
+        _restricting(
+            w.monkeypatch, procedural_development_services, "record_procedural_development"
+        )
     return workspace.add_procedural_development(
         matter=w.matter,
         author=w.author,

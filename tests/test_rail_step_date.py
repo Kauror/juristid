@@ -27,17 +27,17 @@ from django.utils.text import slugify
 
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
+from app.matters.closure_services import change_stage
 from app.matters.models import MatterTimelineStep
-from app.matters.process_phases import PHASE_JOUSTUMINE, PHASE_RIIGIKOGU, PHASE_VALITSUS
-from app.matters.services import (
+from app.matters.procedural_development_services import (
     RAIL_DATE_OUT_OF_ORDER,
     RAIL_STEP_NOT_DATABLE,
     TIMELINE_STEPS_CONFLICT,
-    change_stage,
     set_rail_step_date,
     set_timeline_steps,
     timeline_steps_revision_token,
 )
+from app.matters.process_phases import PHASE_JOUSTUMINE, PHASE_RIIGIKOGU, PHASE_VALITSUS
 from app.workflow.enums import DatePrecision
 from tests import factories
 from tests.refusals import refused
@@ -94,7 +94,7 @@ def test_every_phase_is_a_button_for_a_writer(signed_in, specialist):
 
 
 def test_a_reader_and_a_closed_file_get_no_buttons(client, signed_in, specialist, reader):
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
     from app.workflow.enums import Disposition
 
     matter = _file(specialist)
@@ -448,7 +448,7 @@ def test_jo_ustumine_with_a_recorded_commencement_is_not_a_button(signed_in, spe
 
 
 def test_a_closed_file_answers_the_panel_404(signed_in, specialist):
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
     from app.workflow.enums import Disposition
 
     matter = _file(specialist)

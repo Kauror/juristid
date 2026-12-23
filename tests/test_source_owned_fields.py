@@ -213,7 +213,7 @@ def test_a_synchronised_teema_with_no_step_says_lovable_sets_it(signed_in, synce
 
 def test_a_closed_synchronised_teema_is_not_offered_ava_uuesti(signed_in, specialist):
     """Regression: TL-01. «Ava uuesti» is Lovable's on a synchronised Teema."""
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
 
     synced, native = (_teema(specialist, synced=flag) for flag in (True, False))
     for matter in (synced, native):
@@ -327,7 +327,7 @@ def test_title_owner_received_track_and_legal_act_are_refused(synced, specialist
 
 def test_stage_close_and_reopen_are_refused(synced, specialist):
     """Regression: TL-01. Hetkeseis, «Lõpeta teema» and «Ava uuesti» are Lovable's lifecycle."""
-    from app.matters.services import change_stage, close_matter, reopen_matter_into_stage
+    from app.matters.closure_services import change_stage, close_matter, reopen_matter_into_stage
     from app.matters.workspace import close_matter_from_workspace
 
     with refused(refusal_message("stage")):
@@ -481,8 +481,8 @@ def test_lovables_commencement_is_refused_and_a_persons_own_is_not(synced, speci
 def test_the_sync_and_an_unchanged_value_still_write(synced, specialist):
     """Regression: TL-01. No actor (the night) writes; the same value again is no change."""
     from app.matters.assignment_services import assign_matter
+    from app.matters.closure_services import change_stage
     from app.matters.matter_edit_services import set_matter_title
-    from app.matters.services import change_stage
 
     set_matter_title(matter=synced, value="Lovable'i pealkiri", actor=None)
     change_stage(matter=synced, stage=_stage("parliament"), actor=None)
@@ -495,8 +495,8 @@ def test_the_sync_and_an_unchanged_value_still_write(synced, specialist):
 
 def test_juristid_only_work_stays_editable(synced, specialist):
     """Regression: TL-01. Notes, the summary and planned work are not Lovable's."""
+    from app.matters.entry_services import add_entry
     from app.matters.matter_edit_services import set_brief_summary
-    from app.matters.services import add_entry
     from app.matters.workspace import add_unnamed_step
 
     add_entry(matter=synced, body="<p>Märkus</p>", author=specialist)
@@ -510,8 +510,8 @@ def test_juristid_only_work_stays_editable(synced, specialist):
 def test_a_native_teema_is_unrestricted(native, specialist, other_specialist):
     """Regression: TL-01. The same calls on a native Teema save as before."""
     from app.matters.assignment_services import assign_matter
+    from app.matters.closure_services import change_stage
     from app.matters.matter_edit_services import set_matter_title
-    from app.matters.services import change_stage
     from app.workflow.services import set_next_action_for_new_work
 
     set_matter_title(matter=native, value="Uus", actor=specialist)
@@ -574,8 +574,8 @@ def test_a_persons_edit_is_refused_while_the_sync_compares(
 ):
     """Regression: TL-01/E9. In COMPARE Lovable is still the source: read-only and marked."""
     from app.matters.assignment_services import assign_matter
+    from app.matters.closure_services import change_stage
     from app.matters.matter_edit_services import matter_field_revision, set_matter_title
-    from app.matters.services import change_stage
     from tests.test_mcp_write_operations_support import refusal
 
     _mode(SyncMode.COMPARE)
@@ -679,8 +679,8 @@ def test_every_completion_door_refuses_lovables_step(synced, specialist, organis
     """Regression: TL-01. The tick box on a round and on an opinion, and the core services."""
     from django.core.files.uploadedfile import SimpleUploadedFile
 
+    from app.matters.engagement_services import add_engagement
     from app.matters.enums import EngagementKind
-    from app.matters.services import add_engagement
     from app.matters.workspace import add_engagement_feedback, add_matter_koda_opinion
     from app.submissions.models import Submission
     from app.workflow.services import cancel_next_action, complete_next_action

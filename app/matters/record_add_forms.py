@@ -555,7 +555,7 @@ def overview_title_field() -> forms.CharField:
 
 def _clean_overview_title(value: Any) -> str:
     """The service's own rule, reported under the box it was typed into."""
-    from app.matters.services import normalize_overview_title
+    from app.matters.website_overview_services import normalize_overview_title
 
     try:
         return normalize_overview_title(value)
@@ -688,7 +688,7 @@ class CompactWebsiteOverviewForm(forms.Form):
         nothing to open is a claim about nothing. The other half — an address
         without a date — is now an ordinary publication (docs/adr/0089 §8).
         """
-        from app.matters.services import (
+        from app.matters.website_overview_services import (
             WEBSITE_OVERVIEW_NEEDS_LINK,
             normalize_overview_news_url,
         )
@@ -809,7 +809,7 @@ class WebsiteOverviewLinkForm(forms.Form):
         refusal that lands on the field is a refusal the person can see beside
         what they typed.
         """
-        from app.matters.services import (
+        from app.matters.website_overview_services import (
             WEBSITE_OVERVIEW_NEEDS_LINK,
             normalize_overview_news_url,
         )

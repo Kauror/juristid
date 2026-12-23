@@ -248,7 +248,7 @@ run_cmd ai-usage-retention ai_usage_retention
 
 log "D: the runtime writes an entry and corrects it (an EntryRevision row for the trigger cases)"
 if dj juristid_app "$APP_PW" "" shell -c "from tests.factories import EntryFactory
-from app.matters.services import edit_entry
+from app.matters.entry_services import edit_entry
 from app.matters.models import EntryRevision
 e = EntryFactory()
 edit_entry(entry=e, body='<p>Parandatud.</p>')

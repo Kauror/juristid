@@ -198,7 +198,7 @@ def _record_meeting() -> Callable[[], Any]:
 
 def _add_procedural_link() -> Callable[[], Any]:
     from app.matters.enums import ProceduralLinkKind
-    from app.matters.services import record_procedural_link
+    from app.matters.procedural_link_services import record_procedural_link
 
     actor = factories.UserFactory()
     matter = factories.MatterFactory(owner=actor)

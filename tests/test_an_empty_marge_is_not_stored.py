@@ -37,12 +37,12 @@ from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.core.dates import format_estonian_date
 from app.core.errors import DomainError
-from app.matters import services as matter_services
+from app.matters import procedural_development_services
+from app.matters.closure_services import change_stage
 from app.matters.models import Matter, MatterProceduralDevelopment
-from app.matters.services import (
+from app.matters.procedural_development_services import (
     DEVELOPMENT_CORRECTION_LEAVES_NOTHING,
     DEVELOPMENT_NEEDS_SOMETHING,
-    change_stage,
 )
 from app.matters.workspace import add_procedural_development
 from app.workflow.enums import ActionStatus, DatePrecision
@@ -263,7 +263,7 @@ def test_the_panel_pre_checks_against_the_stage_it_was_drawn_with(stage):
 
 
 def _record(matter, actor, **kwargs):
-    return matter_services.record_procedural_development(
+    return procedural_development_services.record_procedural_development(
         matter=matter,
         title=kwargs.pop("title", ""),
         occurred_on=kwargs.pop("occurred_on", HAPPENED),
@@ -282,7 +282,7 @@ def _correct(development, actor, **changes):
         "note": development.note,
     }
     values.update(changes)
-    return matter_services.correct_procedural_development(
+    return procedural_development_services.correct_procedural_development(
         development=development, actor=actor, **values
     )
 
@@ -300,7 +300,9 @@ def test_clearing_every_field_of_a_file_less_marge_is_refused(normal_matter, spe
     with pytest.raises(DomainError) as refusal:
         _correct(development, specialist, title="  ", note="", occurred_on=None)
 
-    assert str(refusal.value) == matter_services.DEVELOPMENT_CORRECTION_LEAVES_NOTHING
+    assert (
+        str(refusal.value) == procedural_development_services.DEVELOPMENT_CORRECTION_LEAVES_NOTHING
+    )
     development.refresh_from_db()
     assert development.title == "Ministeerium saatis eelnõu"
     assert development.occurred_on == HAPPENED
@@ -413,7 +415,10 @@ def test_the_correction_route_says_why(signed_in, normal_matter, specialist):
     )
 
     assert response.status_code == 400
-    assert matter_services.DEVELOPMENT_CORRECTION_LEAVES_NOTHING in response.content.decode()
+    assert (
+        procedural_development_services.DEVELOPMENT_CORRECTION_LEAVES_NOTHING
+        in response.content.decode()
+    )
     development.refresh_from_db()
     assert development.title == "Ministeerium saatis eelnõu"
     assert _corrections(development) == 0

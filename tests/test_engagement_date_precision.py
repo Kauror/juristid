@@ -46,14 +46,11 @@ from django.utils import timezone
 
 from app.core.dates import format_estonian_date
 from app.matters.activity import activity_of, annotate_last_activity
+from app.matters.closure_services import close_matter
+from app.matters.engagement_services import add_engagement, correct_engagement
 from app.matters.enums import EngagementKind
 from app.matters.models import Matter, MatterEngagement
 from app.matters.recent_activity import build_recent_activity
-from app.matters.services import (
-    add_engagement,
-    close_matter,
-    correct_engagement,
-)
 from app.matters.timeline import ENGAGEMENT_DATE_UNKNOWN, matter_timeline
 from app.workflow.enums import DatePrecision, Disposition
 from app.workflow.models import NextAction

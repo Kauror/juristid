@@ -51,12 +51,12 @@ from django.utils import timezone
 
 from app.core.enums import Visibility
 from app.matters.assignment_services import acknowledge_assignment_notice, assign_matter
+from app.matters.closure_services import close_matter
 from app.matters.enums import MatterOrigin
 from app.matters.matter_create_services import create_matter
 from app.matters.matter_edit_services import set_matter_title
 from app.matters.models import Matter, MatterAssignmentNotice
 from app.matters.person_work import unread_assignment_notices
-from app.matters.services import close_matter
 from app.workflow.enums import Disposition
 from tests import factories
 

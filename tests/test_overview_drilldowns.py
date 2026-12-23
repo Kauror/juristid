@@ -70,9 +70,9 @@ from app.core.enums import Visibility
 from app.intelligence.services import add_important_date
 from app.matters import overview as ov
 from app.matters import work_items as wi
+from app.matters.closure_services import close_matter
 from app.matters.matter_create_services import create_matter
 from app.matters.register_filters import RESULTS_ANCHOR
-from app.matters.services import close_matter
 from app.submissions.enums import SubmissionStatus
 from app.taxonomy.models import PolicyArea
 from app.workflow.enums import ActionKind, DateSemantics, Disposition

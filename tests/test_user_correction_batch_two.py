@@ -50,18 +50,16 @@ from app.documents.services import (
 )
 from app.intelligence.forms import EffectiveDateForm, WorkVictoryForm
 from app.intelligence.services import add_important_date
-from app.matters import services, workspace
+from app.matters import closure_services, engagement_services, workspace
 from app.matters import work_items as wi
 from app.matters.engagement_forms import CompactEngagementForm, EngagementForm
+from app.matters.engagement_services import engagement_revision_token
 from app.matters.models import Matter, MatterEngagement, MatterWebsiteOverview
 from app.matters.my_work import build_my_work
+from app.matters.procedural_link_services import normalize_procedural_link_url
 from app.matters.service_support import normalize_engagement_url, normalize_external_position_url
-from app.matters.services import (
-    engagement_revision_token,
-    normalize_overview_news_url,
-    normalize_procedural_link_url,
-)
 from app.matters.timeline import documents_added_clause, matter_timeline
+from app.matters.website_overview_services import normalize_overview_news_url
 from app.workflow.dates import period_bounds
 from app.workflow.enums import DatePrecision, Disposition
 from app.workflow.models import StageVocabulary
@@ -297,7 +295,7 @@ def test_create_and_edit_ask_the_same_questions():
 
 
 def _round(matter, actor, **kwargs):
-    return services.add_engagement(
+    return engagement_services.add_engagement(
         matter=matter,
         kind="OTHER",
         title="liikmed",
@@ -864,7 +862,7 @@ def test_the_rendered_band_heading_matches_its_rendered_rows(signed_in, speciali
 
 def test_a_muu_closure_reads_back_and_reopens_into_a_stage(signed_in, specialist):
     matter = factories.MatterFactory(owner=specialist)
-    services.close_matter(
+    closure_services.close_matter(
         matter=matter, disposition=Disposition.OTHER.value, actor=specialist, reason="Teine põhjus."
     )
 

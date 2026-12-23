@@ -38,22 +38,22 @@ from django.utils import timezone
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.core.errors import DomainError
+from app.matters.closure_services import close_matter
 from app.matters.enums import WebsiteOverviewStatus
 from app.matters.models import MatterWebsiteOverview
-from app.matters.services import (
+from app.matters.timeline import matter_timeline
+from app.matters.website_overview_services import (
     WEBSITE_OVERVIEW_CANCELLED_IS_FINAL,
     WEBSITE_OVERVIEW_PUBLISHED_IS_NOT_CANCELLABLE,
     WEBSITE_OVERVIEW_URL_HAS_CREDENTIALS,
     WebsiteOverviewConflict,
     cancel_website_overview,
-    close_matter,
     correct_website_overview_link,
     normalize_overview_news_url,
     plan_website_overview,
     publish_website_overview,
     website_overview_revision,
 )
-from app.matters.timeline import matter_timeline
 from app.search.indexing import rebuild_all
 from app.search.models import SearchDocument
 from app.workflow.enums import Disposition
@@ -397,7 +397,7 @@ def test_the_same_address_is_still_filed_at_most_once_per_matter(normal_matter, 
     database's `IntegrityError` (ENG-025); the constraint behind it is asserted
     directly in `test_correction_is_only_what_moved`.
     """
-    from app.matters.services import WEBSITE_OVERVIEW_ADDRESS_TAKEN
+    from app.matters.website_overview_services import WEBSITE_OVERVIEW_ADDRESS_TAKEN
 
     _published(normal_matter, specialist, url=NEWS_HTTPS_URL)
     second = plan_website_overview(matter=normal_matter, actor=specialist)

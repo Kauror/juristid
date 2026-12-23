@@ -43,19 +43,18 @@ from app.core.errors import DomainError
 from app.documents.models import Document
 from app.intelligence.models import MatterImportantDate
 from app.matters import work_items as wi
-from app.matters.enums import EngagementKind, RecordMode
-from app.matters.models import MatterEngagement
-from app.matters.services import (
+from app.matters.closure_services import close_matter, reopen_matter
+from app.matters.engagement_services import (
     ENGAGEMENT_FEEDBACK_ALREADY_CLOSED,
     ENGAGEMENT_FEEDBACK_NOT_AWAITED,
     EngagementEditConflict,
     add_engagement,
-    close_matter,
     complete_engagement_feedback,
     correct_engagement,
     engagement_revision_token,
-    reopen_matter,
 )
+from app.matters.enums import EngagementKind, RecordMode
+from app.matters.models import MatterEngagement
 from app.workflow.enums import ActionStatus, Disposition
 from app.workflow.models import NextAction
 from tests import factories

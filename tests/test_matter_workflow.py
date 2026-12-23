@@ -18,6 +18,7 @@ from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.matters import selectors
 from app.matters.assignment_services import assign_matter
+from app.matters.closure_services import change_stage, close_matter, reopen_matter
 from app.matters.deletion import plan_matter_deletion
 from app.matters.matter_create_services import create_matter
 from app.matters.matter_edit_services import (
@@ -28,7 +29,6 @@ from app.matters.matter_edit_services import (
 )
 from app.matters.models import Matter
 from app.matters.response_deadlines import change_response_deadline
-from app.matters.services import change_stage, close_matter, reopen_matter
 from app.workflow.enums import Track
 from app.workflow.services import set_next_action
 from tests import factories
@@ -262,7 +262,7 @@ def test_my_work_query_count_is_bounded(signed_in, specialist):
 
 
 def test_matter_detail_query_count_is_bounded(signed_in, specialist):
-    from app.matters.services import add_entry
+    from app.matters.entry_services import add_entry
 
     matter = factories.MatterFactory(owner=specialist)
     set_next_action(matter=matter, text="Tegevus", actor=specialist, target_date=_days(2))

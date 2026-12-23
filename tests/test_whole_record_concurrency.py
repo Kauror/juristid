@@ -46,7 +46,7 @@ from app.matters.matter_edit_services import (
     set_policy_areas,
 )
 from app.matters.models import MatterTimelineStep
-from app.matters.services import (
+from app.matters.procedural_development_services import (
     TIMELINE_STEPS_CONFLICT,
     TimelineStepsConflict,
     set_timeline_steps,

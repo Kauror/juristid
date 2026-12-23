@@ -661,7 +661,7 @@ def test_a_lovable_reopening_reopens_the_teema_at_the_mapped_stage(reference):
 
 
 def test_a_teema_closed_in_juristid_is_reopened_while_lovable_has_it_open(reference):
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
 
     _run(reference, at=_at(0))
     close_matter(
@@ -828,7 +828,7 @@ def test_closing_from_the_source_takes_the_lock_and_refuses_a_closed_teema(refer
     """P3-9: the Matter's lock first; an already closed Teema is refused before
     its stage could move."""
     from app.core.errors import DomainError
-    from app.matters.services import close_matter_from_source
+    from app.matters.closure_services import close_matter_from_source
     from app.workflow.models import StageVocabulary
 
     reference["source"].edit("2026_150", hetkeseis="jõustunud")
@@ -886,6 +886,7 @@ def test_every_local_edit_of_a_source_owned_field_is_restored(reference):
     from app.intelligence.models import MatterImportantDate
     from app.intelligence.services import cancel_important_date
     from app.matters.assignment_services import assign_matter
+    from app.matters.closure_services import change_stage
     from app.matters.matter_edit_services import (
         change_track,
         set_legal_instruments,
@@ -894,7 +895,6 @@ def test_every_local_edit_of_a_source_owned_field_is_restored(reference):
     )
     from app.matters.models import MatterResponseDeadline as Request
     from app.matters.response_deadlines import change_response_deadline
-    from app.matters.services import change_stage
     from app.submissions.models import Submission
     from app.workflow.models import StageVocabulary
     from app.workflow.services import set_next_action
@@ -995,7 +995,7 @@ def test_every_local_edit_of_a_source_owned_field_is_restored(reference):
 
 
 def test_a_lifecycle_changed_locally_is_put_back(reference):
-    from app.matters.services import close_matter, reopen_matter_into_stage
+    from app.matters.closure_services import close_matter, reopen_matter_into_stage
     from app.workflow.models import StageVocabulary
 
     reference["source"].edit("2026_150", hetkeseis="jõustunud")
@@ -1285,7 +1285,7 @@ def test_the_step_is_lovables_exact_sentence_with_the_kind_the_rule_reads(refere
 
 def test_a_teema_closed_for_another_reason_takes_lovables_reason(reference):
     """C (2026_217): «rohkem ei tegele» in Lovable, NO_POSITION_FORMED in Juristid."""
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
 
     _run(reference, at=_at(0))
     matter = _matter("2026_238")
@@ -1468,21 +1468,21 @@ def test_closure_reason_change_refuses_a_tombstone_and_forgets_the_old_successor
     """P3-3."""
     from django.utils import timezone
 
-    from app.matters import services
+    from app.matters import closure_services
 
     _lovable_now(reference["source"])
     _run(reference, at=_at(0))
     _run(reference, at=_at(24))
     m140 = _matter("2026_140")
     forgotten: list[Any] = []
-    monkeypatch.setattr(services, "forget_continuation_history", forgotten.append)
-    services.change_closure_from_source(
+    monkeypatch.setattr(closure_services, "forget_continuation_history", forgotten.append)
+    closure_services.change_closure_from_source(
         matter=m140, disposition=Disposition.MONITORING_STOPPED, reason="test"
     )
     assert _matter("2026_259").pk in {getattr(m, "pk", None) for m in forgotten}
     Matter.all_objects.filter(pk=m140.pk).update(deleted_at=timezone.now())
     with pytest.raises(Matter.DoesNotExist):
-        services.change_closure_from_source(
+        closure_services.change_closure_from_source(
             matter=m140, disposition=Disposition.COMPLETED, reason="test"
         )
 
@@ -1491,7 +1491,7 @@ def test_a_restored_closure_a_link_and_a_continuation(reference):
     """P3-7: a lawyer reopens a Teema Lovable continues elsewhere (re-closed with
     its successor), and a newer local OneNote link gives way to Lovable's."""
     from app.legacy_import.lovable_sync import _append_link_observation
-    from app.matters.services import reopen_matter_into_stage
+    from app.matters.closure_services import reopen_matter_into_stage
     from app.workflow.models import StageVocabulary
 
     _lovable_now(reference["source"])
@@ -1560,8 +1560,8 @@ def test_a_teema_with_a_source_change_applies_its_restores_when_the_restore_brea
     """P1: a lawyer closed 2026_216 and Lovable changed its step: the reopening (a
     restore) is written with the step (the step needs the open Teema); only the
     restore-only Teema waits. `--max-restored` drains it on a supervised run."""
+    from app.matters.closure_services import close_matter
     from app.matters.matter_edit_services import set_matter_title
-    from app.matters.services import close_matter
 
     _run(reference, at=_at(0))
     close_matter(
@@ -2037,7 +2037,7 @@ def _drafting_reference(reference: dict[str, Any]) -> str:
 
 def _closed_locally(reference: dict[str, Any], ref: str) -> None:
     """Run once, then a person closes the Teema in Juristid."""
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
 
     assert _run(reference, at=_at(0)).status == SyncRunStatus.SUCCEEDED
     close_matter(

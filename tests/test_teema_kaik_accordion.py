@@ -201,9 +201,11 @@ def kaik_file(specialist, organisation, capture_evidence):
     """
     from django.core.files.uploadedfile import SimpleUploadedFile
 
+    from app.matters.engagement_services import add_engagement
+    from app.matters.entry_services import add_entry
     from app.matters.enums import EngagementKind
+    from app.matters.external_position_services import record_external_position
     from app.matters.matter_create_services import create_matter
-    from app.matters.services import add_engagement, add_entry, record_external_position
     from app.matters.workspace import add_procedural_development
 
     normal_matter = create_matter(
@@ -496,7 +498,7 @@ def test_a_corrected_row_keeps_the_id_its_toggle_is_named_by(signed_in, kaik_fil
 def test_older_rows_arrive_closed_as_well(signed_in, normal_matter, specialist):
     """«Näita varasemaid» answers with the same fragment, so the rows it swaps
     in are closed and carry their toggle like the first page's."""
-    from app.matters.services import add_entry
+    from app.matters.entry_services import add_entry
 
     for index in range(35):
         add_entry(matter=normal_matter, author=specialist, body=f"<p>Märkus {index}</p>")

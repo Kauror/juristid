@@ -32,9 +32,9 @@ from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.core.errors import DomainError
 from app.matters import deletion
+from app.matters.closure_services import SUCCESSOR_DELETED_REFUSAL, close_matter
 from app.matters.deletion import delete_matter
 from app.matters.models import Matter
-from app.matters.services import SUCCESSOR_DELETED_REFUSAL, close_matter
 from app.related_materials.models import (
     MatterBackgroundMaterial,
     MatterRelation,

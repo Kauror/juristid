@@ -30,12 +30,13 @@ from django.urls import reverse
 from app.accounts.enums import UserRole
 from app.legacy_import.lovable_sync_models import LovableSyncControl, LovableSyncRun, SyncMode
 from app.matters.assignment_services import assign_matter
+from app.matters.closure_services import close_matter, reopen_matter
+from app.matters.entry_services import add_entry
 from app.matters.enums import MatterDataClass, MatterOrigin, RecordMode
 from app.matters.intake import file_new_matter
 from app.matters.matter_create_services import create_imported_matter, create_matter
 from app.matters.models import Matter, MatterReferenceSequence, NativeMatterReferenceSequence
 from app.matters.reference_namespace import lovable_numbers_the_register
-from app.matters.services import add_entry, close_matter, reopen_matter
 from app.matters.source_ownership import is_source_owned
 from app.register_watch import candidates
 from app.register_watch.models import CandidateItem, CandidateStatus, TopicCandidate, WatchSource

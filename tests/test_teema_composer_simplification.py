@@ -26,19 +26,19 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.core.errors import DomainError
+from app.matters.engagement_services import add_engagement
 from app.matters.enums import (
     EngagementKind,
     ExternalPositionProvenance,
     WebsiteOverviewStatus,
 )
-from app.matters.models import MatterExternalPosition, MatterWebsiteOverview
-from app.matters.services import (
+from app.matters.external_position_services import (
     EXTERNAL_POSITION_MEMBER_IS_RECEIVED_ONLY,
     EXTERNAL_POSITION_NEEDS_SOURCE,
-    WEBSITE_OVERVIEW_NEEDS_LINK,
-    add_engagement,
     record_external_position,
 )
+from app.matters.models import MatterExternalPosition, MatterWebsiteOverview
+from app.matters.website_overview_services import WEBSITE_OVERVIEW_NEEDS_LINK
 from app.matters.workspace import add_matter_external_position
 from app.organisations.models import Organisation
 from app.submissions.enums import SubmissionStatus
@@ -171,7 +171,7 @@ def member_company(db):
 
 @pytest.fixture
 def closed_matter(normal_matter, specialist):
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
     from app.workflow.enums import Disposition
 
     close_matter(matter=normal_matter, disposition=Disposition.COMPLETED, actor=specialist)
@@ -1019,7 +1019,7 @@ def test_a_correction_keeps_the_member_mark_it_was_not_asked_about(
     service's own contract; that the editor opens the box on the record is
     `test_the_correction_opens_on_what_the_record_says`.
     """
-    from app.matters.services import correct_external_position
+    from app.matters.external_position_services import correct_external_position
 
     position = record_external_position(
         matter=normal_matter,
@@ -1134,7 +1134,7 @@ def test_a_correction_moving_provenance_off_received_refuses_a_marked_row(
     stated in `_external_position_authorship` as well as in the database
     (docs/adr/0095 §4).
     """
-    from app.matters.services import correct_external_position
+    from app.matters.external_position_services import correct_external_position
 
     position = record_external_position(
         matter=normal_matter,
@@ -1249,7 +1249,7 @@ def test_a_blank_link_no_longer_files_a_plan(signed_in, normal_matter):
 
 def test_stored_plans_and_cancellations_are_untouched(signed_in, normal_matter, specialist):
     """The domain kept them; only the silent way in from this panel is gone."""
-    from app.matters.services import cancel_website_overview, plan_website_overview
+    from app.matters.website_overview_services import cancel_website_overview, plan_website_overview
 
     planned = plan_website_overview(matter=normal_matter, actor=specialist)
     cancelled = plan_website_overview(matter=normal_matter, actor=specialist)
@@ -1266,7 +1266,10 @@ def test_stored_plans_and_cancellations_are_untouched(signed_in, normal_matter, 
 
 
 def test_a_stored_publication_with_an_unknown_day_keeps_it_unknown(normal_matter, specialist):
-    from app.matters.services import plan_website_overview, publish_website_overview
+    from app.matters.website_overview_services import (
+        plan_website_overview,
+        publish_website_overview,
+    )
 
     overview = publish_website_overview(
         overview=plan_website_overview(matter=normal_matter, actor=specialist),

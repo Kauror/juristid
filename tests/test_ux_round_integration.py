@@ -50,12 +50,15 @@ from app.core.enums import Visibility
 from app.documents.links import DocumentLink
 from app.documents.models import Document, DocumentVersion
 from app.matters.engagement_replies import REPLY_ALREADY_RECORDED
+from app.matters.engagement_services import engagement_revision_token
 from app.matters.entry_enums import EntryKind
+from app.matters.entry_services import add_entry
 from app.matters.enums import (
     EngagementKind,
     ExternalPositionProvenance,
     ResponseDeadlineOutcome,
 )
+from app.matters.external_position_services import EXTERNAL_POSITION_NEEDS_ORGANISATION
 from app.matters.models import (
     EXTERNAL_POSITION_LEGACY_HEADLINE,
     Entry,
@@ -65,11 +68,6 @@ from app.matters.models import (
     MatterExternalPosition,
     MatterResponseDeadline,
     MatterStageEpisode,
-)
-from app.matters.services import (
-    EXTERNAL_POSITION_NEEDS_ORGANISATION,
-    add_entry,
-    engagement_revision_token,
 )
 from app.matters.timeline import matter_timeline
 from app.matters.workspace import add_matter_external_position

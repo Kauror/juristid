@@ -113,7 +113,7 @@ def test_a_reopened_topic_is_detected_as_reopened(night):
 
 
 def test_a_closure_held_for_juristid_work_is_held_never_green(night):
-    from app.matters.services import plan_website_overview
+    from app.matters.website_overview_services import plan_website_overview
 
     plan_website_overview(matter=night.matter(ref(1)), actor=night.person(AVA))
     night.lovable.edit(ref(1), hetkeseis="jõustunud", jargmiseks="", tegevuse_tahtaeg=None)

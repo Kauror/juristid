@@ -83,6 +83,7 @@ from app.matters.engagement_forms import (
     EngagementFeedbackForm,
     EngagementWaitForm,
 )
+from app.matters.engagement_services import engagement_revision_token
 from app.matters.enums import (
     RecordMode,
 )
@@ -150,7 +151,6 @@ from app.matters.response_deadlines import (
     ended_deadlines,
     linkable_answers,
 )
-from app.matters.services import engagement_revision_token
 from app.matters.source_ownership import (
     SOURCE_OWNED_NOTICE,
     lovable_commencement_ids,

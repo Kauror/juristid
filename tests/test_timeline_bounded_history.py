@@ -25,8 +25,8 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
 from app.matters import timeline
+from app.matters.entry_services import add_entry
 from app.matters.enums import ExternalPositionProvenance
-from app.matters.services import add_entry
 from app.matters.timeline import matter_timeline
 from app.matters.view_support import TIMELINE_PAGE_SIZE
 from app.matters.workspace import (

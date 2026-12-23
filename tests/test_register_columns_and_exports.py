@@ -295,7 +295,7 @@ def test_export_two_groups_by_reporting_year_and_never_by_creation_year(signed_i
 def test_export_two_ignores_the_table_narrowing_and_says_so(signed_in, specialist):
     factories.MatterFactory(title="Avatud", reporting_year=2026)
     closed = factories.MatterFactory(title="Suletud", reporting_year=2026)
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
 
     close_matter(
         matter=closed, actor=specialist, disposition="COMPLETED", follow_ups_confirmed=True

@@ -33,13 +33,15 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 
+from app.matters.closure_services import close_matter
+from app.matters.engagement_services import add_engagement
 from app.matters.enums import EngagementKind, ExternalPositionProvenance
 from app.matters.external_position_forms import ExternalPositionEditForm, FeedbackForm
+from app.matters.external_position_services import record_external_position
 from app.matters.models import MatterEngagement, MatterExternalPosition
 from app.matters.my_work import build_my_work, opinion_work
 from app.matters.register_filters import register_population
 from app.matters.seis_help import IN_PROGRESS_HELP
-from app.matters.services import add_engagement, close_matter, record_external_position
 from app.matters.timeline import LAWYER_NOTE_LABEL
 from app.matters.work_items import open_matters
 from app.workflow.enums import Disposition

@@ -30,10 +30,10 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.legacy_import.lovable_sync_models import LovableSyncControl, LovableSyncRun, SyncMode
+from app.matters.closure_services import close_matter
 from app.matters.enums import MatterDataClass
 from app.matters.matter_create_services import create_matter, set_matter_data_class
 from app.matters.models import Matter, MatterReferenceSequence
-from app.matters.services import close_matter
 from app.workflow.enums import Disposition
 from tests import factories
 from tests.follow_ups import day, send_koja_arvamus
@@ -384,13 +384,13 @@ def test_mcp_create_never_makes_test_data_even_for_the_head(world):
 def test_minu_statistika_counts_no_test_activity(world):
     """Sissekanded, Lõpetatud teemad, «uued» and the coverage marker read real Teemad only
     (docs/adr/0024 «every statistic starts from real_data()», 0241 §5)."""
+    from app.matters.entry_services import add_entry
     from app.matters.my_statistics import (
         created_since,
         load_series,
         recording_since,
         reliable_since,
     )
-    from app.matters.services import add_entry
 
     owner = world["owner"]
     before_reliable = reliable_since(owner, recording_since())

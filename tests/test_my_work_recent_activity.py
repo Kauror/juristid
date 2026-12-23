@@ -30,6 +30,7 @@ from django.utils import timezone
 from app.audit.operations import composer_operation
 from app.core.enums import Visibility
 from app.matters import recent_activity
+from app.matters.entry_services import add_entry
 from app.matters.enums import MatterOrigin
 from app.matters.recent_activity import (
     ACTION_DONE_LABEL,
@@ -39,7 +40,6 @@ from app.matters.recent_activity import (
     build_recent_activity,
     when_label,
 )
-from app.matters.services import add_entry
 from app.workflow.enums import DatePrecision
 from app.workflow.services import complete_next_action, set_next_action
 from tests import factories

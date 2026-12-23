@@ -45,22 +45,22 @@ from app.documents.enums import DocumentRole
 from app.documents.links import TARGET_FIELDS, DocumentLink
 from app.documents.models import Document
 from app.matters import work_items
+from app.matters.closure_services import close_matter
+from app.matters.engagement_services import add_engagement
 from app.matters.enums import EngagementKind, ExternalPositionProvenance
-from app.matters.locks import CLOSED_MATTER_REFUSAL
-from app.matters.models import Entry, MatterExternalPosition
-from app.matters.my_work import build_my_work
-from app.matters.service_support import normalize_external_position_url
-from app.matters.services import (
+from app.matters.external_position_services import (
     EXTERNAL_POSITION_EDIT_CONFLICT,
     EXTERNAL_POSITION_ENGAGEMENT_ELSEWHERE,
     EXTERNAL_POSITION_NEEDS_ORGANISATION,
     EXTERNAL_POSITION_NEEDS_SOURCE,
     ExternalPositionConflict,
-    add_engagement,
-    close_matter,
     correct_external_position,
     external_position_revision,
 )
+from app.matters.locks import CLOSED_MATTER_REFUSAL
+from app.matters.models import Entry, MatterExternalPosition
+from app.matters.my_work import build_my_work
+from app.matters.service_support import normalize_external_position_url
 from app.matters.timeline import (
     EXTERNAL_POSITION_DATE_UNKNOWN,
     TIMELINE_EVENT_TYPES,
@@ -517,7 +517,7 @@ def test_a_position_may_answer_an_engagement(normal_matter, specialist, ministry
 
 def test_a_published_position_may_not_answer_an_engagement(normal_matter, specialist, ministry):
     """docs/adr/0170 §3: `DISCOVERED` with a round is refused by the service."""
-    from app.matters.services import EXTERNAL_POSITION_ROUND_ANSWER_IS_RECEIVED
+    from app.matters.external_position_services import EXTERNAL_POSITION_ROUND_ANSWER_IS_RECEIVED
 
     engagement = add_engagement(
         matter=normal_matter, kind=EngagementKind.EMAIL_CAMPAIGN, title="liikmed", actor=specialist

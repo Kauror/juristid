@@ -2,7 +2,7 @@
 summary, title, tags, policy areas and legal instruments; the personal note; and
 the revision tokens that refuse a stale save.
 
-The rules for all services are at the top of `app/matters/services.py`.
+The rules for all services are at the top of `app/matters/service_support.py`.
 """
 
 from __future__ import annotations

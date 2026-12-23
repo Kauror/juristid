@@ -32,7 +32,7 @@ from django.urls import reverse
 from app.core.dates import read_flexible_date
 from app.core.widgets import EstonianDateField
 from app.matters import matter_edit_views, register_views
-from app.matters.services import add_entry
+from app.matters.entry_services import add_entry
 from tests import factories
 
 # ---------------------------------------------------------------------------

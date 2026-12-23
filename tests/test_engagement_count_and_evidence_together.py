@@ -27,8 +27,8 @@ from django.utils import timezone
 
 from app.core.dates import format_estonian_date
 from app.documents.models import Document
+from app.matters.engagement_services import add_engagement, engagement_revision_token
 from app.matters.enums import EngagementKind
-from app.matters.services import add_engagement, engagement_revision_token
 from tests import factories
 
 pytestmark = pytest.mark.django_db

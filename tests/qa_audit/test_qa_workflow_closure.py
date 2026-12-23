@@ -17,18 +17,15 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from app.matters.closure_services import change_stage, reopen_matter_into_stage
 from app.matters.closure_work import LIVE_WORK_CHANGED, LIVE_WORK_LABEL, live_work_at_closure
+from app.matters.engagement_services import add_engagement
 from app.matters.enums import EngagementKind, ResponseDeadlineOutcome, WebsiteOverviewStatus
 from app.matters.matter_create_services import create_matter
 from app.matters.matter_edit_services import matter_field_revision
 from app.matters.models import Matter, MatterEngagement, MatterResponseDeadline
 from app.matters.removal import remove_matter_record
-from app.matters.services import (
-    add_engagement,
-    change_stage,
-    plan_website_overview,
-    reopen_matter_into_stage,
-)
+from app.matters.website_overview_services import plan_website_overview
 from app.organisations.models import Organisation
 from app.workflow.enums import ActionStatus
 from app.workflow.follow_ups import FollowUpClosureUnconfirmed
@@ -288,7 +285,8 @@ def test_closing_with_everything_live_then_reopening_leaves_no_contradiction(sig
     ).exists()
     assert live_work_at_closure(matter).is_empty
 
-    # Reopen: nothing is revived (0146 §8, services.close_open_feedback_waits_for_closure).
+    # Reopen: nothing is revived (0146 §8,
+    # engagement_services.close_open_feedback_waits_for_closure).
     reopen_matter_into_stage(matter=matter, stage=stage("awaiting_entry"), actor=specialist)
     matter.refresh_from_db()
     follow_up.refresh_from_db()

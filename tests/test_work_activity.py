@@ -35,8 +35,12 @@ from app.documents.services import add_evidence_version, create_document
 from app.matters import work_items as wi
 from app.matters import workspace
 from app.matters.activity import ActivityBasis, activity_for_matter
+from app.matters.closure_services import change_stage, close_matter
 from app.matters.department_dashboard import _matters_changed_by_owner
+from app.matters.engagement_services import add_engagement
+from app.matters.entry_services import add_entry
 from app.matters.enums import EngagementKind
+from app.matters.external_position_services import record_external_position
 from app.matters.matter_edit_services import set_matter_title
 from app.matters.models import (
     Entry,
@@ -46,16 +50,8 @@ from app.matters.models import (
     MatterProceduralDevelopment,
     MatterWebsiteOverview,
 )
-from app.matters.services import (
-    add_engagement,
-    add_entry,
-    change_stage,
-    close_matter,
-    plan_website_overview,
-    publish_website_overview,
-    record_external_position,
-    record_procedural_development,
-)
+from app.matters.procedural_development_services import record_procedural_development
+from app.matters.website_overview_services import plan_website_overview, publish_website_overview
 from app.submissions.models import Submission
 from app.workflow.enums import DatePrecision, Disposition
 from app.workflow.models import NextAction

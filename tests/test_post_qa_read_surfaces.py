@@ -24,6 +24,7 @@ import pytest
 from django.urls import reverse
 
 from app.documents.enums import DocumentRole
+from app.matters.engagement_services import add_engagement
 from app.matters.enums import EngagementKind
 from app.matters.matter_edit_forms import MatterEditForm, edit_initial
 from app.matters.matter_edit_services import (
@@ -33,7 +34,6 @@ from app.matters.matter_edit_services import (
     set_policy_areas,
 )
 from app.matters.models import Matter
-from app.matters.services import add_engagement
 from app.organisations.models import Organisation
 from app.taxonomy.models import LegalInstrumentType, PolicyArea
 from tests import factories

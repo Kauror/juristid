@@ -23,8 +23,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.core.enums import Visibility
+from app.matters.closure_services import close_matter
 from app.matters.enums import MatterOrigin, RecordMode
-from app.matters.services import close_matter
 from app.search.indexing import refresh_matters
 from app.search.models import SearchDocument
 from app.search.services import matching_matter_ids, search_matters

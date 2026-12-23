@@ -31,10 +31,10 @@ from app.legacy_import.historical_cutover import (
     summary,
 )
 from app.legacy_import.parser import SOURCE_SYSTEM
+from app.matters.closure_services import close_matter
 from app.matters.enums import MatterOrigin, RecordMode
 from app.matters.models import Matter
-from app.matters.services import (
-    close_matter,
+from app.matters.register_services import (
     mark_historical_archive_inactive,
     reactivate_historical_matter,
 )

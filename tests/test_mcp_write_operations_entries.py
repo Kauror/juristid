@@ -11,9 +11,10 @@ from pydantic import ValidationError
 
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
+from app.matters.closure_services import close_matter
 from app.matters.entry_enums import EntryKind
 from app.matters.models import Entry, MatterEngagement, MatterPersonalNote, MatterProceduralLink
-from app.matters.services import close_matter, record_procedural_link
+from app.matters.procedural_link_services import record_procedural_link
 from app.matters.workspace import MEETING_ENTRY_DAY_AHEAD, OTHER_ENTRY_DAY_AHEAD
 from app.mcp_writes.operations import REGISTRY
 from app.mcp_writes.operations.base import OperationRefused

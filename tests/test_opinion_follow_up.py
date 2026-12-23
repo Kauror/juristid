@@ -32,8 +32,8 @@ from app.audit.models import ChangeEvent
 from app.core.enums import Visibility
 from app.matters import workspace
 from app.matters.assignment_services import assign_matter
+from app.matters.closure_services import change_stage, reopen_matter_into_stage
 from app.matters.matter_create_services import create_matter
-from app.matters.services import change_stage, reopen_matter_into_stage
 from app.submissions.enums import RecipientRole, SentAtPrecision, SubmissionKind, SubmissionStatus
 from app.submissions.services import (
     SEND_NEEDS_ADDRESSEE,

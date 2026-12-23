@@ -32,8 +32,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.matters.models import MatterProceduralDevelopment
+from app.matters.procedural_development_services import DEVELOPMENT_NEEDS_SOMETHING
 from app.matters.rail_and_note_forms import MatterProgressForm
-from app.matters.services import DEVELOPMENT_NEEDS_SOMETHING
 from app.workflow.enums import ActionStatus
 from app.workflow.models import NextAction
 from app.workflow.services import NEXT_STEP_NEEDS_SENTENCE

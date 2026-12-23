@@ -299,9 +299,10 @@ def test_a_closed_teemas_meeting_day_is_corrected_and_nothing_reopens(specialist
     from app.audit.enums import ChangeEventType
     from app.audit.models import ChangeEvent
     from app.core.dates import start_of_local_day
+    from app.matters.closure_services import close_matter
     from app.matters.entry_enums import EntryKind
+    from app.matters.entry_services import add_entry, edit_entry, entry_revision_token
     from app.matters.models import Entry, EntryRevision
-    from app.matters.services import add_entry, close_matter, edit_entry, entry_revision_token
     from app.matters.stage_episodes import episodes_of
     from app.notifications.models import CommencementReminder, DeadlineNotification
     from app.workflow.enums import Disposition
@@ -354,9 +355,9 @@ def test_a_closed_teemas_meeting_day_is_corrected_and_nothing_reopens(specialist
 def test_a_closed_teema_still_refuses_new_activity(signed_in, specialist):
     from django.urls import reverse
 
+    from app.matters.closure_services import close_matter
     from app.matters.entry_enums import EntryKind
     from app.matters.models import Entry
-    from app.matters.services import close_matter
     from app.workflow.enums import Disposition
 
     matter = factories.MatterFactory(owner=specialist)

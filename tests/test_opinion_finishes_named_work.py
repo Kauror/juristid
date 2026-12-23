@@ -26,10 +26,10 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 
+from app.matters.engagement_services import add_engagement, engagement_revision_token
 from app.matters.enums import EngagementKind, ResponseDeadlineOutcome
 from app.matters.models import MatterResponseDeadline
 from app.matters.response_deadlines import change_response_deadline, deadline_revision
-from app.matters.services import add_engagement, engagement_revision_token
 from app.submissions.enums import SubmissionStatus
 from app.submissions.models import Submission
 from app.workflow.enums import ActionStatus

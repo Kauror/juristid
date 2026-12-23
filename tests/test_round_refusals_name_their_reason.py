@@ -18,16 +18,16 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from app.matters.closure_services import close_matter
+from app.matters.engagement_services import add_engagement
 from app.matters.enums import EngagementKind, ExternalPositionProvenance
 from app.matters.external_position_forms import ExternalPositionEditForm
-from app.matters.locks import CLOSED_MATTER_REFUSAL
-from app.matters.models import MatterEngagement, MatterExternalPosition
-from app.matters.services import (
+from app.matters.external_position_services import (
     EXTERNAL_POSITION_ROUND_ANSWER_IS_RECEIVED,
-    add_engagement,
-    close_matter,
     external_position_revision,
 )
+from app.matters.locks import CLOSED_MATTER_REFUSAL
+from app.matters.models import MatterEngagement, MatterExternalPosition
 from app.matters.workspace import add_matter_external_position
 from app.workflow.enums import Disposition
 

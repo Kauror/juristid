@@ -18,8 +18,8 @@ from django.urls import reverse
 
 from app.core.enums import Visibility
 from app.documents.services import add_evidence_version, create_document
+from app.matters.entry_services import add_entry
 from app.matters.matter_create_services import create_matter
-from app.matters.services import add_entry
 from app.submissions.services import create_submission
 from app.workflow.services import set_next_action
 

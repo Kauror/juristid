@@ -26,8 +26,9 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from app.matters import deletion
+from app.matters.engagement_services import add_engagement
+from app.matters.entry_services import add_entry
 from app.matters.enums import EngagementKind
-from app.matters.services import add_engagement, add_entry
 from tests import factories
 
 pytestmark = pytest.mark.django_db

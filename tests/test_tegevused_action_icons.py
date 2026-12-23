@@ -17,9 +17,10 @@ import re
 import pytest
 from django.urls import reverse
 
+from app.matters.engagement_services import add_engagement
 from app.matters.enums import EngagementKind
 from app.matters.headlines import kind_and_title
-from app.matters.services import add_engagement, plan_website_overview, publish_website_overview
+from app.matters.website_overview_services import plan_website_overview, publish_website_overview
 from tests import factories
 
 pytestmark = pytest.mark.django_db

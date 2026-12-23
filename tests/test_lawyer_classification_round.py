@@ -28,10 +28,10 @@ from __future__ import annotations
 import pytest
 from django.urls import reverse
 
+from app.matters.closure_services import close_matter
 from app.matters.matter_create_forms import MatterCreateForm
 from app.matters.matter_edit_forms import MatterEditForm, edit_initial
 from app.matters.models import Matter
-from app.matters.services import close_matter
 from app.organisations.models import Organisation, OrganisationType
 from app.taxonomy.legal_instruments import (
     DOMESTIC_LEGAL_INSTRUMENT_KEYS,

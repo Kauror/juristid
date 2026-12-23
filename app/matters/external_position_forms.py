@@ -528,17 +528,17 @@ class ExternalPositionFieldsMixin:
     def _clean_external_position(self, *, has_file: bool) -> dict[str, Any]:
         """The three rules the service will enforce, reported beside the boxes.
 
-        Stated here as well as in `app.matters.services` and not *instead* of
+        Stated here as well as in `app.matters.external_position_services` and not *instead* of
         it. A form is what one browser was shown and a POST is what arrives, so
         the service is the boundary; this is where a person sees the refusal
         under the control that caused it, with everything they typed still in
         the other ones (docs/adr/0084 §3).
         """
-        from app.matters.service_support import normalize_external_position_url
-        from app.matters.services import (
+        from app.matters.external_position_services import (
             EXTERNAL_POSITION_NEEDS_ORGANISATION,
             EXTERNAL_POSITION_NEEDS_SOURCE,
         )
+        from app.matters.service_support import normalize_external_position_url
 
         cleaned = self.cleaned_data
 
@@ -847,7 +847,7 @@ class FeedbackForm(ExternalPositionFieldsMixin, forms.Form):
         return bool(self["source_is_member"].value()) and self.shown_provenance == received
 
     def clean(self) -> dict[str, Any]:
-        from app.matters.services import EXTERNAL_POSITION_MEMBER_IS_RECEIVED_ONLY
+        from app.matters.external_position_services import EXTERNAL_POSITION_MEMBER_IS_RECEIVED_ONLY
 
         super().clean()
         cleaned = self.cleaned_data
@@ -893,7 +893,7 @@ class ExternalPositionEditForm(ExternalPositionFieldsMixin, forms.Form):
     position whose source is an attached document may have its address emptied
     and stay sourced, and so may one whose `Seisukoht` says what the ministry
     wrote — but a correction that empties the last of the three unsources the
-    record and is refused. `app.matters.services.correct_external_position`
+    record and is refused. `app.matters.external_position_services.correct_external_position`
     decides that under the row lock; this form only needs to know whether to
     print the sentence.
 
@@ -1016,7 +1016,9 @@ class ExternalPositionEditForm(ExternalPositionFieldsMixin, forms.Form):
             and self.record.provenance == ExternalPositionProvenance.DISCOVERED
             and value.pk != self.record.engagement_id
         ):
-            from app.matters.services import EXTERNAL_POSITION_ROUND_ANSWER_IS_RECEIVED
+            from app.matters.external_position_services import (
+                EXTERNAL_POSITION_ROUND_ANSWER_IS_RECEIVED,
+            )
 
             raise forms.ValidationError(EXTERNAL_POSITION_ROUND_ANSWER_IS_RECEIVED)
         return value

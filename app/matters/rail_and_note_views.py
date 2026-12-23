@@ -53,6 +53,14 @@ from app.matters.models import (
     Matter,
     MatterProceduralDevelopment,
 )
+from app.matters.procedural_development_services import (
+    ProceduralDevelopmentConflict,
+    TimelineStepsConflict,
+    correct_procedural_development,
+    set_rail_step_date,
+    set_timeline_steps,
+    timeline_steps_revision_token,
+)
 from app.matters.process_timeline import process_steps
 from app.matters.rail_and_note_forms import (
     DevelopmentEvidenceForm,
@@ -65,14 +73,6 @@ from app.matters.removal import (
     RecordRemovalConflict,
     kind_for,
     remove_matter_record,
-)
-from app.matters.services import (
-    ProceduralDevelopmentConflict,
-    TimelineStepsConflict,
-    correct_procedural_development,
-    set_rail_step_date,
-    set_timeline_steps,
-    timeline_steps_revision_token,
 )
 from app.matters.source_ownership import (
     lovable_commencement_ids,

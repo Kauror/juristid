@@ -28,15 +28,16 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
+from app.matters.closure_services import change_stage
 from app.matters.legal_process import (
     KIND_PHASE,
     legal_process_rail,
     matter_rail,
     phase_context,
 )
+from app.matters.procedural_development_services import set_timeline_steps
 from app.matters.process_phases import PHASE_JOUSTUMINE, PHASE_KOOSKOLASTUS, PHASE_VALITSUS
 from app.matters.process_timeline import process_steps
-from app.matters.services import change_stage, set_timeline_steps
 from app.matters.workspace import add_procedural_development
 from app.taxonomy.models import LegalInstrumentType
 from app.workflow.models import StageVocabulary
@@ -150,8 +151,8 @@ def test_a_feedback_deadline_draws_no_point_on_the_rail(specialist):
     What Koda asked its members to answer by is not a step of the ministry's
     procedure; it reads on the round's own row in `Teema käik`.
     """
+    from app.matters.engagement_services import add_engagement
     from app.matters.enums import EngagementKind
-    from app.matters.services import add_engagement
 
     matter = _consulting(specialist)
     add_engagement(

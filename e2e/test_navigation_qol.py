@@ -49,8 +49,9 @@ DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.docu
 _BUSY_SCRIPT = (
     "import os;"
     "from app.accounts.models import User;"
+    "from app.matters.closure_services import change_stage;"
+    "from app.matters.entry_services import add_entry;"
     "from app.matters.models import Matter;"
-    "from app.matters.services import add_entry, change_stage;"
     "from app.workflow.models import StageVocabulary as S;"
     "m = Matter.objects.get(pk=os.environ['E2E_BUSY_MATTER']);"
     "u = m.owner or User.objects.filter(is_active=True).first();"

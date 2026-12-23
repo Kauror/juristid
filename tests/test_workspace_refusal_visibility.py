@@ -33,9 +33,9 @@ from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.core.errors import DomainError
 from app.matters import workspace
+from app.matters.closure_services import close_matter, reopen_matter
 from app.matters.locks import CLOSED_MATTER_REFUSAL
 from app.matters.models import Entry, Matter
-from app.matters.services import close_matter, reopen_matter
 from app.workflow.enums import ActionKind, DateSemantics, Disposition
 from app.workflow.models import NextAction
 from app.workflow.services import complete_next_action, set_next_action

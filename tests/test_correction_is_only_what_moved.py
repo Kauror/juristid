@@ -27,7 +27,7 @@ from app.core.errors import DomainError
 from app.matters.enums import WebsiteOverviewStatus
 from app.matters.models import EXTERNAL_POSITION_SUMMARY_MAX_LENGTH, MatterWebsiteOverview
 from app.matters.removal import remove_matter_record
-from app.matters.services import (
+from app.matters.website_overview_services import (
     correct_website_overview_link,
     plan_website_overview,
     website_overview_revision,
@@ -306,14 +306,14 @@ def test_the_database_refusal_is_the_same_sentence_when_the_question_raced(
     same sentence, rather than a 500 out of an aborted transaction — and the
     invariant stands.
     """
-    from app.matters import services
+    from app.matters import website_overview_services
 
     published = plan_website_overview(matter=normal_matter, actor=specialist)
-    services.publish_website_overview(
+    website_overview_services.publish_website_overview(
         overview=published, url=PAGE, published_on=dt.date(2026, 3, 14), actor=specialist
     )
     other = plan_website_overview(matter=normal_matter, actor=specialist)
-    services.publish_website_overview(
+    website_overview_services.publish_website_overview(
         overview=other, url=f"{PAGE}-teine", published_on=dt.date(2026, 3, 14), actor=specialist
     )
 

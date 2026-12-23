@@ -29,7 +29,7 @@ from app.audit.services import record_change_event
 from app.core.invariants import EXPLANATIONS, SERVICE_RULES, check_domain_invariants
 from app.documents.links import DocumentLink
 from app.documents.services import link_document_to_record
-from app.matters import services as matter_services
+from app.matters import closure_services, engagement_services, external_position_services
 from app.matters.enums import EngagementKind, ExternalPositionProvenance
 from app.matters.models import Matter, MatterEngagement, MatterExternalPosition
 from tests import factories
@@ -89,13 +89,13 @@ def test_a_link_to_another_matters_record_is_named(normal_matter, other_matter, 
 
 
 def _engagement(matter, actor) -> MatterEngagement:
-    return matter_services.add_engagement(
+    return engagement_services.add_engagement(
         matter=matter, kind=EngagementKind.SURVEY, title="Kaasamine", actor=actor
     )
 
 
 def _position(matter, engagement, actor) -> MatterExternalPosition:
-    return matter_services.record_external_position(
+    return external_position_services.record_external_position(
         matter=matter,
         organisation=factories.OrganisationFactory(),
         url="https://example.org/seisukoht",
@@ -249,7 +249,7 @@ def test_a_deadline_answered_by_another_matters_opinion_is_named(
 
 
 def test_a_closure_through_the_service_is_clean(normal_matter, specialist):
-    matter_services.close_matter(matter=normal_matter, disposition="COMPLETED", actor=specialist)
+    closure_services.close_matter(matter=normal_matter, disposition="COMPLETED", actor=specialist)
     assert str(normal_matter.pk) not in _subjects("closed-matter-without-closure-event")
 
 

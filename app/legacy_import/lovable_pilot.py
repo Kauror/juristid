@@ -3339,6 +3339,7 @@ class _Writer:
         then a new canonical source reference and the records that say so."""
         from app.accounts.models import User
         from app.matters.assignment_services import assign_matter
+        from app.matters.closure_services import change_stage
         from app.matters.enums import ResponseDeadlineChange, StageEpisodeOrigin
         from app.matters.matter_edit_services import set_matter_title
         from app.matters.models import Matter
@@ -3346,7 +3347,6 @@ class _Writer:
             change_response_deadline,
             request_response_deadline,
         )
-        from app.matters.services import change_stage
         from app.workflow.enums import ActionStatus
         from app.workflow.models import NextAction, StageVocabulary
         from app.workflow.services import set_next_action

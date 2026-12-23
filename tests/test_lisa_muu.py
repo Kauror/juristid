@@ -27,10 +27,10 @@ from app.audit.models import ChangeEvent
 from app.core.dates import start_of_local_day
 from app.documents.models import Document
 from app.matters.entry_enums import EntryKind
+from app.matters.entry_services import add_entry, edit_entry, entry_revision_token
 from app.matters.locks import CLOSED_MATTER_REFUSAL
 from app.matters.models import Entry, EntryRevision, MatterEngagement
 from app.matters.service_support import ENTRY_URL_ONLY_FOR_OTHER
-from app.matters.services import add_entry, edit_entry, entry_revision_token
 from app.matters.workspace import ALREADY_SAVED
 from app.search.services import search_documents
 from app.submissions.models import Submission

@@ -28,9 +28,10 @@ from app.documents.services import (
     create_document,
 )
 from app.matters import workspace
+from app.matters.closure_services import close_matter
+from app.matters.entry_services import add_entry, edit_entry
 from app.matters.locks import CLOSED_MATTER_REFUSAL
 from app.matters.models import Entry, EntryRevision, Matter, MatterProceduralDevelopment
-from app.matters.services import add_entry, close_matter, edit_entry
 from app.related_materials.models import MatterRelation
 from app.related_materials.services import link_related_matters
 from app.submissions.enums import SentAtPrecision, SubmissionStatus

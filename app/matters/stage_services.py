@@ -2,8 +2,8 @@
 stage change.
 
 A move to a stage that closes the Teema is not here: `change_stage` and
-`stage_transition` are in `app/matters/services.py`, with the closure they may
-lead to. The rules for all services are at the top of that file.
+`stage_transition` are in `app/matters/closure_services.py`, with the closure they
+may lead to. The rules for all services are at the top of `app/matters/service_support.py`.
 """
 
 from __future__ import annotations

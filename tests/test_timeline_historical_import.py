@@ -38,7 +38,7 @@ from app.legacy_import.source_pages import (
     SourceRelationshipKind,
     SourceSystem,
 )
-from app.matters.services import add_entry
+from app.matters.entry_services import add_entry
 from app.matters.timeline import (
     HISTORICAL_IMPORT_ITEM,
     ONENOTE_PREDATES_PAGE,

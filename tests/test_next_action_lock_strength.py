@@ -33,8 +33,8 @@ from django.utils import timezone
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.core.errors import DomainError
+from app.matters.closure_services import close_matter
 from app.matters.models import Entry, Matter
-from app.matters.services import close_matter
 from app.search.indexing import refresh_matters
 from app.workflow.enums import ActionStatus, Disposition
 from app.workflow.models import NextAction

@@ -30,7 +30,7 @@ from django.utils import timezone
 
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
-from app.matters.services import close_matter
+from app.matters.closure_services import close_matter
 from app.matters.workspace import complete_current_action
 from app.related_materials.services import link_related_matters
 from app.workflow.enums import ActionStatus, Disposition

@@ -33,11 +33,12 @@ from app.core import authorization
 from app.core.authorization import Scope
 from app.core.enums import Visibility
 from app.matters import matter_page_support, timeline_links, timeline_views
+from app.matters.closure_services import change_stage
+from app.matters.entry_services import add_entry, entry_revision_token
 from app.matters.episode_timeline import GROUPED_WINDOW
 from app.matters.models import Entry
 from app.matters.removal import remove_matter_record
 from app.matters.return_link import results_return_url
-from app.matters.services import add_entry, change_stage, entry_revision_token
 from app.workflow.models import StageVocabulary
 from tests import factories
 

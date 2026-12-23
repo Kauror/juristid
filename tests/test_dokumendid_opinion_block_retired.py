@@ -45,7 +45,7 @@ from app.documents.services import (
     capture_evidence_on_open_matter,
     create_document,
 )
-from app.matters.services import close_matter
+from app.matters.closure_services import close_matter
 from app.submissions.enums import SentAtPrecision, SubmissionKind, SubmissionStatus
 from app.submissions.models import Submission
 from app.submissions.services import (

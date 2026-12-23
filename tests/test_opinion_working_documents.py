@@ -53,8 +53,8 @@ from app.documents.services import (
     link_document_to_record,
 )
 from app.documents.uploads import UploadRejected
+from app.matters.closure_services import close_matter
 from app.matters.locks import CLOSED_MATTER_REFUSAL
-from app.matters.services import close_matter
 from app.matters.timeline import OPINION_SENT_FILE, OPINION_WORKING_FILE, matter_timeline
 from app.matters.workspace import (
     OPINION_WORKING_DOCUMENTS_NEED_A_SEND,

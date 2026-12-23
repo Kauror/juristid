@@ -20,10 +20,10 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
+from app.matters.closure_services import close_matter
 from app.matters.continuations import MAX_HOPS
 from app.matters.matter_create_services import create_matter
 from app.matters.models import Matter
-from app.matters.services import close_matter
 from app.mcp_server import readers
 from app.mcp_server.readers import NotFound
 from app.workflow.enums import Disposition

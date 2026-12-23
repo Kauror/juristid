@@ -195,8 +195,8 @@ def test_a_page_never_cuts_a_day_in_two(normal_matter, specialist, capture_evide
 def test_an_opinion_and_a_kaasamine_on_the_same_day_keep_their_own_rows(
     normal_matter, specialist, capture_evidence
 ):
+    from app.matters.engagement_services import add_engagement
     from app.matters.enums import EngagementKind
-    from app.matters.services import add_engagement
     from app.submissions.enums import SubmissionStatus
     from tests import factories
 

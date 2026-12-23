@@ -36,14 +36,14 @@ from app.documents.services import link_working_document
 from app.intelligence import services as intelligence
 from app.intelligence.enums import EffectiveDateKind
 from app.intelligence.models import MatterEffectiveDate, MatterWorkVictory
-from app.matters.enums import EngagementKind, ExternalPositionProvenance
-from app.matters.models import MatterEngagement, MatterExternalPosition
-from app.matters.services import (
+from app.matters.engagement_services import (
     add_engagement,
     correct_engagement,
     engagement_revision_token,
-    external_position_revision,
 )
+from app.matters.enums import EngagementKind, ExternalPositionProvenance
+from app.matters.external_position_services import external_position_revision
+from app.matters.models import MatterEngagement, MatterExternalPosition
 from app.matters.workspace import add_matter_external_position
 from tests.refusals import refused
 

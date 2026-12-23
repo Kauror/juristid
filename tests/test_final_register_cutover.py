@@ -239,7 +239,7 @@ def test_a_native_matter_is_never_touched(world, reviewed) -> None:
 
 def test_authored_entries_hold_back_a_retirement(world, reviewed) -> None:
     """No importer in this codebase writes an Entry, so one is always a person's."""
-    from app.matters.services import add_entry
+    from app.matters.entry_services import add_entry
 
     add_entry(
         matter=world[CONFLICT_ENTRY],

@@ -355,7 +355,7 @@ def _register(client, **params):
 
 def test_an_empty_filtered_register_says_the_matches_are_elsewhere(signed_in, specialist):
     """The chips already counted them; the empty state was the dead end."""
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
     from app.workflow.enums import Disposition
 
     matter = factories.MatterFactory(owner=specialist, title="QA hiline pakendiseadus")
@@ -389,7 +389,7 @@ def test_the_hint_is_counted_after_authorization(client, specialist, reader, adm
     Since docs/adr/0181 the READER can see the restricted Matter, so the hint is
     said to it; the person who must not hear it is an outsider."""
     from app.core.enums import Visibility
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
     from app.workflow.enums import Disposition
 
     matter = factories.MatterFactory(

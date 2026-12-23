@@ -73,8 +73,8 @@ from app.documents.services import (
     capture_evidence_on_open_matter,
     create_document,
 )
+from app.matters.closure_services import close_matter, reopen_matter
 from app.matters.locks import CLOSED_MATTER_REFUSAL
-from app.matters.services import close_matter, reopen_matter
 from app.search.models import SearchDocument
 from app.submissions.enums import SentAtPrecision, SubmissionKind, SubmissionStatus
 from app.submissions.models import Submission, SubmissionRecipient

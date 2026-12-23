@@ -27,6 +27,7 @@ from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.intelligence.services import add_important_date
 from app.matters import publication_title
+from app.matters.engagement_services import add_engagement
 from app.matters.enums import EngagementKind, ResponseDeadlineOutcome, WebsiteOverviewKind
 from app.matters.models import Matter, MatterResponseDeadline, MatterWebsiteOverview
 from app.matters.response_deadlines import (
@@ -34,7 +35,6 @@ from app.matters.response_deadlines import (
     change_response_deadline,
     deadline_revision,
 )
-from app.matters.services import add_engagement
 from app.matters.timeline import matter_timeline
 from app.submissions.enums import SubmissionStatus
 from app.submissions.models import Submission
@@ -650,7 +650,7 @@ def test_e_a_discharged_legacy_deadline_gives_way_to_the_new_request(signed_in, 
 
 
 def test_e_a_closed_matter_takes_no_new_request(signed_in, specialist):
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
 
     matter = factories.MatterFactory(owner=specialist)
     close_matter(matter=matter, disposition="COMPLETED", actor=specialist)

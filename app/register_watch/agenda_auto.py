@@ -170,8 +170,8 @@ def date_valitsus_phase(matter: Any, day: dt.date) -> bool:
     """The «Valitsuses» dot's date, when the procedure has that phase undated."""
     from app.matters.legal_process import phase_context
     from app.matters.models import Matter
+    from app.matters.procedural_development_services import record_confirmed_phase_date
     from app.matters.process_phases import PHASE_VALITSUS
-    from app.matters.services import record_confirmed_phase_date
 
     locked = Matter.all_objects.select_for_update(no_key=True).get(pk=matter.pk)
     pattern = phase_context(matter=locked).pattern

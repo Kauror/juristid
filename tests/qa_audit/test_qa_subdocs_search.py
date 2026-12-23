@@ -11,9 +11,9 @@ import pytest
 from django.urls import reverse
 
 from app.core.enums import Visibility
+from app.matters.engagement_services import add_engagement, complete_engagement_feedback
 from app.matters.enums import EngagementKind
 from app.matters.matter_create_services import create_matter
-from app.matters.services import add_engagement, complete_engagement_feedback
 from app.search.services import MAX_QUERY_CHARACTERS, result_count, search_documents
 from app.workflow.models import StageVocabulary
 from tests.follow_ups import day, send_koja_arvamus

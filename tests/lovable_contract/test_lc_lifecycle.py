@@ -136,7 +136,7 @@ def test_tl02_a_source_closure_with_juristid_only_work_is_held_not_cancelled(wor
     Contract: owner decision 12.11.2026 points 1–3 and 8 (hold, preserve, make
     the discrepancy visible, idempotent); approval 11.11 §1 lifecycle."""
     from app.matters.models import MatterWebsiteOverview
-    from app.matters.services import plan_website_overview
+    from app.matters.website_overview_services import plan_website_overview
     from app.workflow.models import NextAction
     from app.workflow.services import add_planned_action, cancel_next_action
 
@@ -161,7 +161,7 @@ def test_tl02_a_source_closure_with_juristid_only_work_is_held_not_cancelled(wor
     assert _parity(world, ref(2), ref(3)) == []
 
     # The lawyer finishes the work; the next night closes with Lovable's reason.
-    from app.matters.services import cancel_website_overview
+    from app.matters.website_overview_services import cancel_website_overview
 
     cancel_website_overview(overview=overview, actor=world.person(AVA))
     cancel_next_action(action=planned, actor=world.person(AVA), reason="Pole vaja")

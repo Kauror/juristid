@@ -3649,13 +3649,13 @@ def _lifecycle_reason(desired: dict[str, Any], src: dict[str, Any]) -> str:
 def _apply_lifecycle(
     decision: FieldDecision, *, matter: Any, src: dict[str, Any], provenance: dict[str, Any]
 ) -> Any:
-    from app.matters.enums import StageEpisodeOrigin
-    from app.matters.models import Matter
-    from app.matters.services import (
+    from app.matters.closure_services import (
         change_stage,
         close_matter_from_source,
         reopen_matter_into_stage,
     )
+    from app.matters.enums import StageEpisodeOrigin
+    from app.matters.models import Matter
     from app.workflow.models import StageVocabulary
 
     desired = decision.target
@@ -3689,7 +3689,7 @@ def _apply_lifecycle(
         if desired.get(PROMOTE):
             _promote_archive_record(fresh, reason=REGISTER_PROMOTION_WORDS, provenance=provenance)
     elif not b_life["open"]:
-        from app.matters.services import change_closure_from_source
+        from app.matters.closure_services import change_closure_from_source
 
         change_closure_from_source(
             matter=fresh,
@@ -3772,7 +3772,7 @@ def _promote_archive_record(matter: Any, *, reason: str, provenance: dict[str, A
     left as it is, so a re-run promotes nothing."""
     from app.matters.enums import RecordMode
     from app.matters.models import Matter
-    from app.matters.services import promote_matter_to_full
+    from app.matters.register_services import promote_matter_to_full
 
     fresh = Matter.all_objects.get(pk=matter.pk)
     if fresh.record_mode == RecordMode.ARCHIVE:
@@ -4433,10 +4433,10 @@ def _apply_conditional(
     (APPLIED, idempotency key)."""
     from app.intelligence.services import add_effective_date, add_important_date
     from app.legacy_import.lovable_pilot import COMMENCEMENT_TITLES, T_EFFECTIVE_DATE
+    from app.matters.closure_services import change_stage
     from app.matters.enums import StageEpisodeOrigin
     from app.matters.models import Matter
     from app.matters.response_deadlines import request_response_deadline
-    from app.matters.services import change_stage
     from app.workflow.models import StageVocabulary
 
     if decision.field == "stage":

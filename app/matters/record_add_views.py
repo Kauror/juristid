@@ -69,12 +69,10 @@ from app.matters.record_add_forms import (
 from app.matters.response_deadlines import (
     request_response_deadline,
 )
-from app.matters.services import (
-    WebsiteOverviewConflict,
-)
 from app.matters.view_support import (
     get_visible_matter,
 )
+from app.matters.website_overview_services import WebsiteOverviewConflict
 from app.workflow import plan as work_plan
 from app.workflow.enums import PlanStepOperation
 from app.workflow.follow_ups import FollowUpClosureUnconfirmed
@@ -173,7 +171,7 @@ def preview_website_overview(request: HttpRequest, pk: Any) -> HttpResponse:
     is no longer the one in the box (static/js/ux.js `bindPublicationPreview`).
     """
     from app.matters.publication_title import fetch_publication_title, fetchable_url
-    from app.matters.services import normalize_overview_news_url
+    from app.matters.website_overview_services import normalize_overview_news_url
 
     get_visible_matter(request, pk)
     raw = str(request.POST.get("url", "")).strip()

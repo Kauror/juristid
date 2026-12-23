@@ -1,10 +1,16 @@
-"""What more than one file of the Teema's services needs: the marker for "leave this
+"""Named use cases for Matters.
+
+Every business state change lives in the services of `app/matters`, the
+`*_services.py` files beside this one. Views, forms and templates call these
+functions; they never write model fields themselves. That is what makes the
+audit trail complete, the invariants testable, and the same operation reusable
+later from an importer or a scheduled job (master specification 12.4).
+
+This file holds what more than one of them needs: the marker for "leave this
 field alone", the one-legal-instrument rule, and how an address, a date's
 precision and a list of sending organisations are put into the shape they are
-stored in.
-
-It imports none of the other service files, so any of them may import it. The
-rules for all services are at the top of `app/matters/services.py`.
+stored in. It imports none of the other service files, so any of them may import
+it.
 """
 
 from __future__ import annotations

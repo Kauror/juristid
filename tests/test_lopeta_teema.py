@@ -39,7 +39,9 @@ from app.audit.models import ChangeEvent
 from app.core.enums import Visibility
 from app.core.errors import DomainError
 from app.intelligence.models import MatterWorkVictory
+from app.matters.closure_services import change_stage, close_matter
 from app.matters.closure_work import LIVE_WORK_CHANGED, LIVE_WORK_LABEL
+from app.matters.engagement_services import add_engagement
 from app.matters.entry_enums import EntryKind
 from app.matters.enums import EngagementKind
 from app.matters.matter_create_services import create_matter
@@ -47,7 +49,6 @@ from app.matters.matter_edit_forms import CLOSURE_CHOICES, CLOSURE_EXPLANATION_M
 from app.matters.matter_page_support import CLOSURE_DIGEST_HEADER
 from app.matters.models import Entry, Matter, MatterResponseDeadline, MatterStageEpisode
 from app.matters.response_deadlines import change_response_deadline
-from app.matters.services import add_engagement, change_stage, close_matter
 from app.matters.workspace import add_matter_meeting, close_matter_from_workspace
 from app.submissions.enums import SubmissionStatus
 from app.submissions.models import Submission

@@ -1,6 +1,6 @@
 """Who holds a Teema: `assign_matter`, and the notice its new owner gets.
 
-The rules for all services are at the top of `app/matters/services.py`.
+The rules for all services are at the top of `app/matters/service_support.py`.
 """
 
 from __future__ import annotations

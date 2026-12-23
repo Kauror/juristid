@@ -31,10 +31,10 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.intelligence.models import MatterEffectiveDate, MatterImportantDate, MatterWorkVictory
+from app.matters.engagement_services import add_engagement
 from app.matters.entry_enums import EntryKind
 from app.matters.enums import EngagementKind, ExternalPositionProvenance
 from app.matters.models import Entry, MatterEngagement, MatterExternalPosition
-from app.matters.services import add_engagement
 from app.matters.workspace import ALREADY_SAVED
 from app.workflow.enums import PlanStepState
 from app.workflow.models import MatterPlanStep

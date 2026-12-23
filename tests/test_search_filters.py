@@ -11,8 +11,8 @@ from __future__ import annotations
 import pytest
 from django.test import Client
 
+from app.matters.closure_services import close_matter
 from app.matters.models import MatterProceduralDevelopment
-from app.matters.services import close_matter
 from app.search.filters import KIND_GROUPS, SearchFilters, kinds_of
 from app.search.models import SearchSourceKind
 from app.search.services import is_import_note, search_page

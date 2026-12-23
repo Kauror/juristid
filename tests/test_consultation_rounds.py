@@ -45,8 +45,10 @@ from django.utils import timezone
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.matters import work_items as wi
+from app.matters.closure_services import close_matter, reopen_matter_into_stage
 from app.matters.closure_work import live_work_at_closure
 from app.matters.department_dashboard import TEAM_COLUMNS, seis_figures, team_rows
+from app.matters.engagement_services import add_engagement
 from app.matters.enums import EngagementKind, ResponseDeadlineChange, ResponseDeadlineOutcome
 from app.matters.models import Matter, MatterResponseDeadline
 from app.matters.my_work import build_my_work
@@ -62,7 +64,6 @@ from app.matters.response_deadlines import (
     resolve_response_deadline,
 )
 from app.matters.selectors import response_deadline_of
-from app.matters.services import add_engagement, close_matter, reopen_matter_into_stage
 from app.matters.timeline import matter_timeline
 from app.mcp_server import readers
 from app.reporting.context import ReportingContext, parse_period

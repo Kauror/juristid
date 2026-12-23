@@ -443,13 +443,13 @@ def test_a_candidate_victory_is_not_shown(matter, specialist) -> None:
 
 
 def test_an_engagement_a_position_and_an_overview_are_fetchable(matter, specialist) -> None:
+    from app.matters.engagement_services import add_engagement
     from app.matters.enums import EngagementKind, ExternalPositionProvenance
+    from app.matters.external_position_services import record_external_position
     from app.matters.process_phases import PHASE_KEYS, phase_label
-    from app.matters.services import (
-        add_engagement,
+    from app.matters.website_overview_services import (
         plan_website_overview,
         publish_website_overview,
-        record_external_position,
     )
 
     today = timezone.localdate()

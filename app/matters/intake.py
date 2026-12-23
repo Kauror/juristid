@@ -38,7 +38,9 @@ from app.documents.enums import DocumentRole, ExtractionState
 from app.documents.models import Document
 from app.documents.services import EvidenceContent, add_evidence_version, create_document
 from app.documents.uploads import AcceptedUpload, check_upload_batch, read_upload
+from app.matters.closure_services import close_matter_for_terminal_stage
 from app.matters.entry_enums import EntryKind
+from app.matters.entry_services import add_entry
 from app.matters.enums import MatterDataClass
 from app.matters.matter_create_services import create_matter
 from app.matters.matter_edit_services import (
@@ -47,7 +49,6 @@ from app.matters.matter_edit_services import (
     save_personal_note,
 )
 from app.matters.models import Matter
-from app.matters.services import add_entry, close_matter_for_terminal_stage
 from app.workflow.enums import Track
 from app.workflow.stage_flow import is_terminal as is_terminal_stage
 

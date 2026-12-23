@@ -54,9 +54,9 @@ from app.matters import department_changes as dc
 from app.matters import department_dashboard as dd
 from app.matters import overview as ov
 from app.matters import work_items as wi
+from app.matters.entry_services import add_entry
 from app.matters.enums import MatterDataClass
 from app.matters.models import Entry
-from app.matters.services import add_entry
 from app.reporting import opinions, overview_strip
 from app.workflow.enums import DatePrecision, Disposition
 from app.workflow.models import NextAction

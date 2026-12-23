@@ -39,16 +39,16 @@ from django.urls import reverse
 
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
+from app.matters.closure_services import close_matter
 from app.matters.entry_enums import EntryKind
-from app.matters.models import Entry, EntryRevision
-from app.matters.services import (
+from app.matters.entry_services import (
     ENTRY_EDIT_CONFLICT,
     EntryEditConflict,
     add_entry,
-    close_matter,
     edit_entry,
     entry_revision_token,
 )
+from app.matters.models import Entry, EntryRevision
 from app.matters.timeline import matter_timeline
 from app.search.services import result_count
 from app.workflow.enums import Disposition

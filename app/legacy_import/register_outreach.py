@@ -80,10 +80,10 @@ from django.db import transaction
 from django.db.models import Q
 
 from app.legacy_import.models import OutreachChannel, RegisterEngagementImport
+from app.matters.engagement_services import add_engagement, update_engagement
 from app.matters.enums import EngagementKind
 from app.matters.locks import lock_matter_for_write, lock_matters_in_order
 from app.matters.models import Matter, MatterEngagement
-from app.matters.services import add_engagement, update_engagement
 from app.search.indexing import indexable_matters, refresh_matters
 
 #: Bumped when the candidate rules change meaning. Recorded in the report, so a

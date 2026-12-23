@@ -33,10 +33,10 @@ from app.legacy_import.models import (
     ReconciliationStatus,
 )
 from app.matters.entry_enums import EntryKind
+from app.matters.entry_services import add_entry
 from app.matters.enums import DataQualityTier, MatterOrigin, RecordMode, TagAssignmentSource
 from app.matters.matter_create_services import create_matter
 from app.matters.models import Matter, TagAssignment
-from app.matters.services import add_entry
 from app.organisations.models import AliasType, Organisation, OrganisationAlias, OrganisationType
 from app.organisations.services import seed_reference_organisations
 from app.submissions.enums import SubmissionKind

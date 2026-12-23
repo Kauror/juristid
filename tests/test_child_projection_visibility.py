@@ -57,8 +57,8 @@ from app.core import authorization
 from app.core.authorization import Scope
 from app.core.enums import Visibility
 from app.documents.enums import DocumentRole
+from app.matters.engagement_services import add_engagement
 from app.matters.enums import EngagementKind
-from app.matters.services import add_engagement
 from app.search.indexing import (
     _recompute_vectors,
     indexable_matters,
@@ -540,8 +540,8 @@ def test_matter_level_timeline_events_are_untouched(specialist):
     Created through the service rather than the factory, because only the
     service writes `MATTER_CREATED` — the fact this test is about.
     """
+    from app.matters.closure_services import close_matter
     from app.matters.matter_create_services import create_matter
-    from app.matters.services import close_matter
     from app.matters.timeline import matter_timeline
 
     stranger = factories.ReaderFactory()  # not a lawyer: docs/adr/0042

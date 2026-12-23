@@ -40,17 +40,17 @@ from app.audit.models import ChangeEvent
 from app.core.enums import Visibility
 from app.core.errors import DomainError
 from app.matters import work_items
+from app.matters.closure_services import close_matter
 from app.matters.enums import ProceduralLinkKind
 from app.matters.models import MatterProceduralLink
-from app.matters.removal import remove_matter_record
-from app.matters.services import (
+from app.matters.procedural_link_services import (
     PROCEDURAL_LINK_NEEDS_URL,
     ProceduralLinkConflict,
-    close_matter,
     correct_procedural_link,
     procedural_link_revision,
     record_procedural_link,
 )
+from app.matters.removal import remove_matter_record
 from app.matters.timeline import TIMELINE_EVENT_TYPES, matter_timeline
 from app.search.indexing import rebuild_all
 from app.search.models import SearchDocument

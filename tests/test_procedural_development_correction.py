@@ -42,10 +42,10 @@ from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.core.dates import format_estonian_date
 from app.core.enums import Visibility
+from app.matters.closure_services import close_matter
 from app.matters.models import MatterProceduralDevelopment
-from app.matters.services import (
+from app.matters.procedural_development_services import (
     DEVELOPMENT_EDIT_CONFLICT,
-    close_matter,
     record_procedural_development,
 )
 from app.matters.timeline import DEVELOPMENT_DATE_UNKNOWN, LAWYER_NOTE_LABEL, matter_timeline
