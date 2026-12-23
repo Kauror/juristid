@@ -85,13 +85,12 @@ report #1 showed (1,065 of its 1,067 mismatches):
   «Tõend: <kind>: <reference>» (`EVIDENCE_KINDS`: an account record, a staff record, Lovable's
   own user record, a OneNote page, a document — never the synchronisation's pairing). An alias
   without it is UNVERIFIED and, like the engine's pairing, only explains its person
-  (`UNCONFIRMED`). `evidence.OWNER_NAMES_SQL` is the read-only report a person confirms from.
+  (`UNCONFIRMED`).
 * **D2** — quotes and a closing «.» or «!» around «ei saatnud» are «ei saatnud»
   (`not_sent_words`); any other punctuation is still held.
 * **D3 A** — the older `hetkeseis` labels are the same stages (`vocabulary.LEGACY_HETKESEISUD`):
   stage, lifecycle and commencements are compared; «ootan jõustumist» is adopted.
-* **D4** — «Vastutaja puudub» names no one in `vastutaja` too (`names_no_one`); measured by
-  `evidence.NO_ONE_SQL`.
+* **D4** — «Vastutaja puudub» names no one in `vastutaja` too (`names_no_one`).
 * **D5 / D6** — unchanged: a blank link Juristid still holds, and «lõpetatud» open in Juristid,
   are DIFFERENT.
 """

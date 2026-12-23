@@ -18,8 +18,6 @@ from pathlib import Path
 import pytest
 from django.conf import settings
 
-from app.legacy_import.reporting import AGGREGATE_REPORTS, ROW_LEVEL_REPORTS
-
 REPOSITORY = Path(settings.BASE_DIR)
 
 #: Directories an operator is told to use for real material. Every one of them
@@ -122,74 +120,6 @@ def test_local_tool_output_is_ignored(path: str) -> None:
     checkout: logs, evidence roots, cookie jars (a live session), worktrees.
     Each was found untracked in a real worktree on 2026-11-04."""
     assert _git("check-ignore", "-q", path).returncode == 0, path
-
-
-def test_the_report_classes_do_not_overlap() -> None:
-    """A file is publishable or it is not. There is no third state."""
-    assert not set(AGGREGATE_REPORTS) & set(ROW_LEVEL_REPORTS)
-
-
-def test_only_summaries_are_classified_as_publishable() -> None:
-    """The separation is physical, so it cannot be got wrong under pressure."""
-    assert set(AGGREGATE_REPORTS) == {"summary.json", "summary.md"}
-
-
-def test_the_aggregate_summary_carries_no_source_content(tmp_path: Path) -> None:
-    """The load-bearing claim: summary.json is safe to attach to anything."""
-    import json
-
-    from app.legacy_import.inspection import build_summary, inspect_workbook
-    from tests.synthetic_register import Row, Sheet, write_workbook
-
-    unique_title = "Kordumatu pealkiri mida koondaruandes olla ei tohi"
-    path = write_workbook(
-        tmp_path / "synthetic.xlsx",
-        [
-            Sheet(
-                2026,
-                [
-                    Row(
-                        reference="2026_1",
-                        title=unique_title,
-                        counterparty="Kordumatu asutus",
-                        owner="Kordumatu inimene",
-                        next_action="Kordumatu järgmine tegevus",
-                        hyperlink="onenote:https://example.invalid/kordumatu",
-                    )
-                ],
-            )
-        ],
-    )
-    summary = json.dumps(build_summary(inspect_workbook(path)), ensure_ascii=False)
-
-    for forbidden in (
-        unique_title,
-        "Kordumatu asutus",
-        "Kordumatu inimene",
-        "Kordumatu järgmine tegevus",
-        "example.invalid",
-    ):
-        assert forbidden not in summary, f"{forbidden!r} leaked into the aggregate summary"
-
-
-def test_the_row_level_report_does_contain_source_content(tmp_path: Path) -> None:
-    """Stated as a test so the split is deliberate rather than accidental.
-
-    These files are useful precisely because they reproduce the source. That is
-    why they stay in ignored local storage and are never uploaded.
-    """
-    from app.legacy_import.inspection import inspect_workbook, write_inspection_reports
-    from tests.synthetic_register import Row, Sheet, write_workbook
-
-    title = "Kordumatu pealkiri reafailis"
-    path = write_workbook(
-        tmp_path / "synthetic.xlsx",
-        [Sheet(2026, [Row(reference="2026_1", title=title, owner="Kadri")])],
-    )
-    written = write_inspection_reports(inspect_workbook(path), tmp_path / "reports")
-
-    rows = next(report for report in written.row_level if report.name == "rows.csv")
-    assert title in rows.read_text(encoding="utf-8-sig")
 
 
 # --------------------------------------------------------------------------

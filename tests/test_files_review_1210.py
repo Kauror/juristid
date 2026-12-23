@@ -4,8 +4,7 @@
 «Vali teema» does; `background-list` leaves waiting letters as background with
 a note; both write nothing when one row is refused. `remove_duplicate_copy`
 takes a loose OneNote copy off a Teema — open or closed — only while another
-live file there holds the same bytes, and never a linked one; its command
-needs the dry run's digest.
+live file there holds the same bytes, and never a linked one.
 """
 
 from __future__ import annotations
@@ -194,62 +193,3 @@ def test_the_last_of_two_copies_stays(evidence_root, specialist):
     remove_duplicate_copy(document=second, actor=specialist)
     with refused("pole sama sisuga"):
         remove_duplicate_copy(document=first, actor=specialist)
-
-
-def test_the_command_needs_the_digest_and_writes_all_or_nothing(
-    tmp_path, evidence_root, specialist
-):
-    matter = factories.MatterFactory(owner=specialist)
-    _file(matter, "x.pdf", PDF, role=DocumentRole.EMAIL_ATTACHMENT)
-    copy = _file(matter, "x.pdf", PDF)
-    lone = _file(matter, "y.pdf", b"%PDF-1.4 y")
-    good = _write(tmp_path, "good.txt", f"{copy.pk}\n")
-    bad = _write(tmp_path, "bad.txt", f"{copy.pk}\n{lone.pk}\n")
-
-    out = io.StringIO()
-    call_command("remove_duplicate_copies", "--ids", bad, stdout=out)
-    assert "keeldutud                    1" in out.getvalue()
-    bad_digest = next(x.split()[-1] for x in out.getvalue().splitlines() if "sha256" in x)
-    with pytest.raises(CommandError, match="Midagi ei eemaldatud"):
-        call_command(
-            "remove_duplicate_copies",
-            "--ids",
-            bad,
-            "--apply",
-            "--actor",
-            specialist.get_username(),
-            "--expect-sha256",
-            bad_digest,
-            stdout=io.StringIO(),
-        )
-    copy.refresh_from_db()
-    assert not copy.is_removed
-
-    out = io.StringIO()
-    call_command("remove_duplicate_copies", "--ids", good, stdout=out)
-    digest = next(x.split()[-1] for x in out.getvalue().splitlines() if "sha256" in x)
-    with pytest.raises(CommandError, match="expect-sha256"):
-        call_command(
-            "remove_duplicate_copies",
-            "--ids",
-            good,
-            "--apply",
-            "--actor",
-            specialist.get_username(),
-            "--expect-sha256",
-            "0" * 64,
-            stdout=io.StringIO(),
-        )
-    call_command(
-        "remove_duplicate_copies",
-        "--ids",
-        good,
-        "--apply",
-        "--actor",
-        specialist.get_username(),
-        "--expect-sha256",
-        digest,
-        stdout=io.StringIO(),
-    )
-    copy.refresh_from_db()
-    assert copy.is_removed

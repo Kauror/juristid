@@ -21,9 +21,8 @@ from app.legacy_import.dates import (
     parse_date,
     response_interval_days,
 )
-from app.legacy_import.enums import Anomaly, RowOutcome
+from app.legacy_import.enums import Anomaly
 from app.legacy_import.extraction import extract_row, extract_sheet, read_count
-from app.legacy_import.inspection import build_summary, classify_offline, inspect_workbook
 from app.legacy_import.parser import RegisterWorkbook, serialize_cell_value
 from app.legacy_import.references import parse_matter_reference
 from tests.synthetic_register import (
@@ -32,7 +31,6 @@ from tests.synthetic_register import (
     Sheet,
     duplicate_reference_corpus,
     era_corpus,
-    pre_numbered_corpus,
     write_workbook,
 )
 
@@ -276,70 +274,7 @@ def test_duplicate_references_flag_every_member_of_the_group(tmp_path: Path) -> 
     assert Anomaly.INVALID_REFERENCE.value in invalid.anomalies
 
 
-def test_a_reference_only_row_is_a_reserved_number_not_a_broken_matter(tmp_path: Path) -> None:
-    """The live 2026 sheet is numbered to 300 with 192 rows in use.
-
-    Calling the other 108 defective would bury the rows that need a decision.
-    """
-    path = write_workbook(tmp_path / "pre.xlsx", pre_numbered_corpus(filled=2, reserved_to=10))
-    contract = contract_for_year(2026)
-    assert contract is not None
-    with RegisterWorkbook(path) as workbook:
-        rows = extract_sheet(workbook.rows(contract), contract)
-
-    reserved = [row for row in rows if row.is_reserved_reference]
-    assert len(reserved) == 8
-    assert all(not row.anomalies for row in reserved)
-    assert all(classify_offline(row) == RowOutcome.RESERVED_REFERENCE.value for row in reserved)
-
-
 # -- whole-workbook accounting --------------------------------------------
-
-
-def test_every_row_is_accounted_for_exactly_once(corpus: Path) -> None:
-    """The claim the whole migration rests on, as arithmetic."""
-    inspection = inspect_workbook(corpus)
-    summary = build_summary(inspection)
-    assert sum(summary["outcomes"].values()) == summary["totals"]["rows_below_header"]
-    assert summary["totals"]["rows_below_header"] == summary["totals"]["blank_rows"] + summary[
-        "totals"
-    ]["matter_rows"] + summary["totals"]["reserved_references"] + summary["outcomes"].get(
-        RowOutcome.NON_MATTER_ROW.value, 0
-    )
-
-
-def test_the_summary_reports_the_snapshot_hash(corpus: Path) -> None:
-    summary = build_summary(inspect_workbook(corpus))
-    assert len(summary["source"]["sha256"]) == 64
-
-
-def test_the_workbook_vocabulary_is_compared_but_never_adopted(corpus: Path) -> None:
-    summary = build_summary(inspect_workbook(corpus))
-    vocabulary = summary["vocabulary"]
-    assert vocabulary["workbook_label_count"] == 11
-    # The eleven the synthetic sheet lists, and the department's four current
-    # spellings (docs/adr/0148 §2).
-    assert vocabulary["known_label_count"] == 15
-    assert vocabulary["labels_missing_from_seed"] == []
-    # The 2024 free-text value is used but is not in the controlled list, and
-    # it stays that way.
-    assert "Riigikogus 2. lugemisel" in vocabulary["used_labels_not_in_controlled_vocabulary"]
-
-
-def test_a_sheet_without_a_contract_is_reported_and_not_parsed(tmp_path: Path) -> None:
-    path = write_workbook(tmp_path / "future.xlsx", [Sheet(2026, [Row(reference="2026_1")])])
-
-    from openpyxl import load_workbook
-
-    workbook = load_workbook(path)
-    workbook.create_sheet(title="2099")
-    workbook.save(path)
-    workbook.close()
-
-    inspection = inspect_workbook(path)
-    summary = build_summary(inspection)
-    assert summary["source"]["sheets_without_contract"] == ["2099"]
-    assert any("2099" in finding for finding in summary["structure_findings"])
 
 
 def test_extract_row_needs_no_database(corpus: Path) -> None:

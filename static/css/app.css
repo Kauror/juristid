@@ -3029,33 +3029,6 @@ fieldset.field > legend {
   }
 }
 
-/* ---------------------------------------------------------------------------
-   Ülevaade
-   Built from the existing tokens only. No new colour, no new type scale: the
-   dashboard is another dense reading surface, not a separate visual language.
-   --------------------------------------------------------------------------- */
-
-
-/* Only a real overdue count turns red. A count of things merely due for review
-   must never borrow this treatment, or the colour stops meaning anything. */
-
-
-.countrow {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--spacing-3);
-  padding: var(--spacing-2) 0;
-  border-bottom: 1px solid var(--border-subtle);
-  color: var(--text-primary);
-  text-decoration: none;
-}
-
-.countrow:last-child {
-  border-bottom: none;
-}
-
-
 /* The organisation quick-create sits inside another form, so it is a block
    rather than a nested <form>: nesting forms is invalid HTML and submits the
    wrong one. */
@@ -4668,59 +4641,6 @@ a.barchart__row:hover {
   overflow-wrap: anywhere;
 }
 
-
-/* -- every year, directly selectable -------------------------------------- *
- *
- * A twenty-year register is mostly consulted one year at a time. The quick
- * choices answer "how are we doing now"; this answers "what happened in 2014",
- * without making somebody click a chart bar to discover the URL.
- */
-
-.yearpicker {
-  display: flex;
-  align-items: baseline;
-  gap: var(--spacing-2);
-  flex-wrap: wrap;
-  margin-top: var(--spacing-2);
-}
-
-.yearpicker__label {
-  color: var(--text-muted);
-  font-size: var(--typography-size-label);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.yearpicker__list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--spacing-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.yearpicker__year {
-  display: inline-block;
-  padding: var(--spacing-1) var(--spacing-2);
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  color: var(--text-secondary);
-  font-size: var(--typography-size-meta);
-  font-variant-numeric: tabular-nums;
-  text-decoration: none;
-}
-
-.yearpicker__year:hover {
-  border-color: var(--border-subtle);
-  color: var(--text-primary);
-}
-
-.yearpicker__year.is-active {
-  border-color: var(--accent-border);
-  color: var(--text-primary);
-  background: var(--surface-panel);
-}
 
 /* -- visible choices -------------------------------------------------------- *
  *

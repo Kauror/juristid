@@ -2,7 +2,7 @@
 
 The owner's guide (2026-11-23). It binds every AI writer in the app
 (`app/register_watch/house_style.py`: `KODA_STYLE` in the prompt, `fix` on the
-output, `manage.py fix_koda_style` for older rows) and is the reference for any
+output) and is the reference for any
 Estonian text written about the Chamber.
 
 ## Names

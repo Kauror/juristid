@@ -1441,10 +1441,6 @@
       "seconds": 9.07,
       "tests": 66
     },
-    "tests/test_current_register_state_verify.py": {
-      "seconds": 1.194,
-      "tests": 11
-    },
     "tests/test_current_work_chronology.py": {
       "seconds": 3.776,
       "tests": 17
@@ -1793,10 +1789,6 @@
       "seconds": 3.102,
       "tests": 28
     },
-    "tests/test_excel_era_write_guard.py": {
-      "seconds": 4.17,
-      "tests": 17
-    },
     "tests/test_excel_pilot_2026.py": {
       "seconds": 22.763,
       "tests": 63
@@ -1936,10 +1928,6 @@
     "tests/test_historical_cutover.py": {
       "seconds": 3.132,
       "tests": 45
-    },
-    "tests/test_historical_import_command.py": {
-      "seconds": 10.242,
-      "tests": 23
     },
     "tests/test_historical_input_bounds.py": {
       "seconds": 0.099,
@@ -2168,10 +2156,6 @@
     "tests/test_legacy_import.py": {
       "seconds": 0.278,
       "tests": 6
-    },
-    "tests/test_legacy_import_report_safety.py": {
-      "seconds": 0.176,
-      "tests": 23
     },
     "tests/test_legacy_redirects.py": {
       "seconds": 0.742,
@@ -4113,10 +4097,6 @@
       "seconds": 3.762,
       "tests": 5
     },
-    "tests/test_riigikogu_rollback_guard.py": {
-      "seconds": 0.567,
-      "tests": 7
-    },
     "tests/test_riigikogu_schedule_limits.py": {
       "seconds": 1.9,
       "tests": 11
@@ -4413,10 +4393,6 @@
       "seconds": 4.414,
       "tests": 25
     },
-    "tests/test_snapshot_delta.py": {
-      "seconds": 0.998,
-      "tests": 17
-    },
     "tests/test_soovitatud_jargmisena.py": {
       "seconds": 8.881,
       "tests": 23
@@ -4689,10 +4665,6 @@
       "seconds": 0.067,
       "tests": 21
     },
-    "tests/test_tl_d_title_proposals.py": {
-      "seconds": 1.236,
-      "tests": 13
-    },
     "tests/test_tl_e_parser_probes.py": {
       "seconds": 0.049,
       "tests": 29
@@ -4700,10 +4672,6 @@
     "tests/test_tl_e_timeline_probes.py": {
       "seconds": 12.091,
       "tests": 17
-    },
-    "tests/test_tl_e_title_probes.py": {
-      "seconds": 1.18,
-      "tests": 9
     },
     "tests/test_tl_f_fixes.py": {
       "seconds": 1.06,

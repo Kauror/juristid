@@ -21,11 +21,9 @@ from __future__ import annotations
 
 import hashlib
 from datetime import date
-from io import StringIO
 from typing import Any
 
 import pytest
-from django.core.management import CommandError, call_command
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -1377,45 +1375,6 @@ def test_the_write_gate_refuses_every_non_business_role(specialist, client):
         assert response.status_code in {302, 404}, actor.role
         assert MatterRelation.objects.count() == 0
     assert UserRole.READER  # the roles above are the ones the gate names
-
-
-# ===========================================================================
-# The read-only preview command
-# ===========================================================================
-
-
-def test_the_preview_command_prints_candidates_and_writes_nothing(specialist):
-    _matter(specialist, "Jäätmeseaduse muutmine", number=1500)
-    _matter(specialist, "Jäätmeseaduse rakendamine", number=1501)
-    before = _row_counts()
-    out = StringIO()
-
-    call_command("related_materials_preview", "2026_1500", viewer=specialist.upn, stdout=out)
-
-    text = out.getvalue()
-    assert "Jäätmeseaduse rakendamine" in text
-    assert "Sama õigusakt: jäätmeseadus" in text
-    assert _row_counts() == before
-
-
-def test_the_preview_command_refuses_real_data_without_the_flag(specialist, settings):
-    _matter(specialist, "Jäätmeseaduse muutmine", number=1502)
-    settings.REAL_DATA_ALLOWED = True
-    with pytest.raises(CommandError):
-        call_command("related_materials_preview", "2026_1502", viewer=specialist.upn)
-
-
-def test_the_preview_command_does_not_distinguish_hidden_from_missing(specialist, administrator):
-    """The viewer who may not see it is an administrator without a grant since docs/adr/0181."""
-    restricted = _matter(
-        specialist, "Konfidentsiaalne", number=1503, visibility=Visibility.RESTRICTED
-    )
-    with pytest.raises(CommandError) as hidden:
-        call_command("related_materials_preview", "2026_1503", viewer=administrator.upn)
-    with pytest.raises(CommandError) as missing:
-        call_command("related_materials_preview", "2026_9999", viewer=administrator.upn)
-    assert str(hidden.value) == str(missing.value)
-    assert restricted.title not in str(hidden.value)
 
 
 # ---------------------------------------------------------------------------

@@ -95,14 +95,6 @@ def test_the_ministries_that_are_not_the_same_institution_stay_apart() -> None:
     assert Organisation.objects.filter(name="Keskkonnaministeerium").exists()
 
 
-def test_the_command_is_idempotent(capsys) -> None:
-    from django.core.management import call_command
-
-    call_command("seed_public_organisations")
-    call_command("seed_public_organisations")
-    assert Organisation.objects.filter(name="Siseministeerium").count() == 1
-
-
 # -- quick create ----------------------------------------------------------
 
 

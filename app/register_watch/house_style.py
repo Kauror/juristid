@@ -3,8 +3,7 @@
 Every model that writes Estonian for the register watch — a finding's line, a
 new draft's reason, an agenda item's reason — gets `KODA_STYLE` in its system
 prompt, and every line it returns passes `fix` before it is saved, so a slip the
-prompt did not prevent still does not reach a lawyer. `manage.py
-fix_koda_style` runs the same `fix` over what was saved before.
+prompt did not prevent still does not reach a lawyer.
 
 The rules are the owner's guide (docs/koda-house-style.md):
 

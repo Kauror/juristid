@@ -74,9 +74,6 @@ def test_the_oracle_imports_nothing_from_the_engine_or_the_domain(name):
 #: «r101»), not a hidden one: a defect in that reader reaches both sides alike.
 PARITY_MODULES = {
     ORACLE_DIR / "verifier.py": frozenset(),
-    # r104 (J-15): the read-only evidence queries — SQL over the tables, nothing borrowed.
-    ORACLE_DIR / "evidence.py": frozenset(),
-    ORACLE_DIR.parent / "management" / "commands" / "lovable_parity_evidence.py": frozenset(),
     ORACLE_DIR.parent / "parity_fresh.py": frozenset(
         {"app.legacy_import.lovable_source", "app.legacy_import.lovable_sync_models"}
     ),
@@ -363,14 +360,3 @@ def test_the_oracle_decides_alias_evidence_from_the_note_alone():
     source = (ORACLE_DIR / "oracle.py").read_text(encoding="utf-8")
     body = source[source.index("def alias_evidence") : source.index("class OwnerReference")]
     assert "applied" not in body and "LovableSync" not in body
-
-
-def test_the_evidence_queries_only_read():
-    """The production evidence queries are SELECTs in a read-only transaction (J-15)."""
-    from app.legacy_import.parity import evidence
-
-    for name, sql in evidence.QUERIES.items():
-        head = sql.lstrip().split(None, 1)[0].upper()
-        assert head in ("SELECT", "WITH"), name
-        for verb in ("INSERT ", "UPDATE ", "DELETE ", "TRUNCATE ", "ALTER ", "DROP ", "CREATE "):
-            assert verb not in sql.upper(), (name, verb)
