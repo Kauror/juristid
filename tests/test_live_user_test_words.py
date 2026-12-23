@@ -12,7 +12,7 @@ from django.urls import reverse
 
 from app.matters.models import Matter
 from app.matters.register_selection import ordered
-from app.matters.views import _page_number
+from app.matters.register_views import _page_number
 from tests import factories
 
 pytestmark = pytest.mark.django_db

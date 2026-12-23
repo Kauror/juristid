@@ -1,6 +1,6 @@
 """Teemad's two Excel downloads (app/matters/register_export.py).
 
-Thin, and out of `app/matters/views.py` on purpose: the register view decides
+Thin, and out of `app/matters/register_views.py` on purpose: the register view decides
 nothing here. Both are reads, so both are GETs — an export changes no record —
 behind the register's own gate (`@login_required`; the population starts from
 `visible_to`, so an administrator without a business role gets an empty file,
@@ -35,20 +35,20 @@ from app.matters import register_export
 def table_filters() -> frozenset[str]:
     """The parameter names «tabelis kuvatud infoga» honours, for its audit row.
 
-    Exactly what the register reads (`views.REGISTER_PARAMS`: every filter, the
+    Exactly what the register reads (`register_views.REGISTER_PARAMS`: every filter, the
     status, the sort and the search) plus the chosen columns. The page number and
     the page size are not in it: the file is every page. Anything else on the
     address is counted on the row, never named (`app.audit.access`, B-01).
     """
     from app.matters.register_columns import COLUMNS_PARAM
-    from app.matters.views import REGISTER_PARAMS
+    from app.matters.register_views import REGISTER_PARAMS
 
     return frozenset((*REGISTER_PARAMS, COLUMNS_PARAM))
 
 
 def _conditions(params: Any, request: HttpRequest) -> list[str]:
     """The applied search and filters, in the chip words the page shows."""
-    from app.matters.views import _active_filters
+    from app.matters.register_views import _active_filters
 
     words = []
     query = (params.get("q") or "").strip()

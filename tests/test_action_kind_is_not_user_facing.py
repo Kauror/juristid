@@ -350,7 +350,7 @@ def test_no_user_facing_form_offers_a_kind_selector(signed_in, normal_matter):
     value per stored kind. What is left are the two conditions a reader can act
     on, and neither of them names a category (ADR 0054).
     """
-    from app.matters.views import NEXT_ACTION_LABELS
+    from app.matters.register_views import NEXT_ACTION_LABELS
 
     assert set(selectors.NEXT_ACTION_FILTERS) == {
         selectors.MISSING,

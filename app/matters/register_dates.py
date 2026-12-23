@@ -253,7 +253,7 @@ def annotate_display_date(queryset: QuerySet[Matter], user: Any) -> QuerySet[Mat
     ``Case(When(has_action=True, ...))`` would get wrong.
 
     Applied only by a sort that needs it. The register's ordinary page pays for
-    no subquery it does not read (app/matters/views.py `_ordered`).
+    no subquery it does not read (app/matters/register_views.py `_ordered`).
     """
     return queryset.annotate(
         **{

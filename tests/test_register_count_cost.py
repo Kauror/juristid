@@ -79,7 +79,7 @@ def test_saabunud_builds_no_intake_form(signed_in, monkeypatch):
 
 def test_the_three_status_chips_are_one_statement(specialist):
     """`Avatud`, `Suletud`, `Kõik` — one aggregate, not three counts (UI-06)."""
-    from app.matters.views import _segment_counts
+    from app.matters.register_views import _segment_counts
 
     factories.MatterFactory(owner=specialist)
     with CaptureQueriesContext(connection) as captured:

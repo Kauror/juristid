@@ -19,7 +19,7 @@ starts at its first page.
 The tag renders a **query string**, never a whole URL. The register answers on
 one address and every link on the page is written `?…#tulemused`; a tag that
 produced an absolute path would be the one link that stopped working the day
-the route moved (app/matters/views.py, `RESULTS_ANCHOR`).
+the route moved (app/matters/register_filters.py, `RESULTS_ANCHOR`).
 """
 
 from __future__ import annotations

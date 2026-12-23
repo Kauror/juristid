@@ -225,7 +225,7 @@ def embedded_context(request: HttpRequest) -> dict[str, Any]:
 
     One builder for both, so the block a keystroke swaps in cannot disagree with
     the block the page rendered — the same convention the register states for
-    its own results fragment (``app/matters/views.py``).
+    its own results fragment (``app/matters/register_views.py``).
     """
     viewer = viewer_for(request)
     params = request.GET
@@ -337,7 +337,7 @@ def page_url(params: Any) -> str:
     The path is built here, never taken from the request. The fragment answers
     at ``/arvamused/plokk/`` and that address must never reach the bar — it is
     a piece of a page, and a reader who pasted it would send somebody a table
-    with no page around it (the trap ``matters.views._wants_fragment``
+    with no page around it (the trap ``matters.register_views._wants_fragment``
     documents for the register's own fragment).
 
     Empty values are dropped rather than written as ``arvamus_q=``: clearing the

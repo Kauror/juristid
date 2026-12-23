@@ -129,7 +129,7 @@ def every_row(page):
     """The whole list a figure opened, rather than its first page.
 
     A figure opens the register, and the register's default page size is twelve
-    (``app/matters/views.py::PAGE_SIZE``). So «the seeded Matter is one of
+    (``app/matters/register_views.py::PAGE_SIZE``). So «the seeded Matter is one of
     these rows» and «the passed review is not» are both answers about page one
     until some other browser file has filed a thirteenth Matter into the same
     population — which is a question about how ``ci_sharding.py`` happened to

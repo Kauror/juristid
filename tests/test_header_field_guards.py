@@ -151,7 +151,7 @@ def test_the_header_redraws_with_fresh_tokens_after_a_save(normal_matter):
 
 
 # ---------------------------------------------------------------------------
-# The register row's `Määra ▾` (views.assign_owner)
+# The register row's `Määra ▾` (register_views.assign_owner)
 # ---------------------------------------------------------------------------
 
 
