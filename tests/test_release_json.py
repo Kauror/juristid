@@ -84,7 +84,9 @@ GOOD: dict[str, dict[str, Any]] = {
     "urgent": _doc(kind="urgent"),
     "chosen": _doc(kind="chosen", not_before="2026-12-28T20:00:00Z"),
     "no migrations": _doc(migrations=[], previous_works_on_schema=False),
-    "data steps": _doc(data_steps=[["rebuild_search_index"], ["apply_list", "--file=x.json"]]),
+    "data steps": _doc(
+        kind="urgent", data_steps=[["rebuild_search_index"], ["apply_list", "--file=x.json"]]
+    ),
     "a return": _doc(kind="urgent", is_return=True, migrations=[]),
 }
 
@@ -120,6 +122,7 @@ BAD: dict[str, dict[str, Any]] = {
     "a step that is a path": _doc(data_steps=[["../x"]]),
     "a flag as text": _doc(search_rebuild="false"),
     "host version 0": _doc(host_version=0),
+    "ordinary with a data step": _doc(data_steps=[["apply_list"]]),
     "ordinary, no way back": _doc(previous_works_on_schema=False),
     "a return that migrates": _doc(kind="urgent", is_return=True),
     "a return at night": _doc(is_return=True, migrations=[]),

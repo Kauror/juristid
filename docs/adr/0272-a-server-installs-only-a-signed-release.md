@@ -28,7 +28,7 @@ archive is that image. Nothing in the artifact says that somebody approved it, o
    prepared together with the release it takes back, and only where the previous version is proven to work on the new
    schema and no data step ran. It never restores a backup, so it never loses anybody's work.
 6. **The document has one form:** sorted keys, two spaces, no unknown field. A repeated key or an added byte is a
-   refusal. An `ordinary` release that migrates must be proven to go back; anything else needs a chosen time.
+   refusal. An `ordinary` release that migrates must be proven to go back, and it never carries data steps; anything else needs a chosen time.
 7. **The two sides share their tests.** The builder runs in Python on GitHub, the check in bash and jq on the server,
    which has no Python. `tests/test_release_json.py` puts the same good and bad documents through both.
 
