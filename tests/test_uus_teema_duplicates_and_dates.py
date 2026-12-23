@@ -24,7 +24,7 @@ from app.matters.date_order import CONFIRM_LABEL, DEADLINE_BEFORE_RECEIVED
 from app.matters.models import Matter
 from app.matters.services import create_matter, matter_field_revision
 from app.matters.staging import MatterIntakeSession
-from app.matters.views import CREATE_FORM_ALREADY_SUBMITTED
+from app.matters.view_support import CREATE_FORM_ALREADY_SUBMITTED
 from tests import factories
 
 pytestmark = pytest.mark.django_db

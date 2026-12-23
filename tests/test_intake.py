@@ -360,7 +360,7 @@ def test_the_same_saabunud_form_posted_twice_files_one_teema(client, specialist)
     Teema, no second register number, no second document — and lands on the
     Teema the first one filed, saying why.
     """
-    from app.matters.views import CREATE_FORM_ALREADY_SUBMITTED
+    from app.matters.view_support import CREATE_FORM_ALREADY_SUBMITTED
 
     client.force_login(specialist)
     token = _drawn_token(client.get(reverse("matters:intake")))
@@ -389,7 +389,7 @@ def test_a_saved_saabunud_form_replayed_after_the_sweeper_ran_files_nothing(
     minutes, and the same drawn form posted again — Back, a retry — filed a
     second Teema with a second register number.
     """
-    from app.matters.views import CREATE_FORM_ALREADY_SUBMITTED
+    from app.matters.view_support import CREATE_FORM_ALREADY_SUBMITTED
 
     client.force_login(specialist)
     token = _drawn_token(client.get(reverse("matters:intake")))
@@ -418,7 +418,7 @@ def test_another_persons_saabunud_token_reveals_nothing(
     Posting somebody else's spent token neither lands on their Teema nor
     names it: it files the poster's own Teema, as a POST with no token would.
     """
-    from app.matters.views import CREATE_FORM_ALREADY_SUBMITTED
+    from app.matters.view_support import CREATE_FORM_ALREADY_SUBMITTED
 
     client.force_login(specialist)
     token = _drawn_token(client.get(reverse("matters:intake")))
@@ -528,7 +528,7 @@ def test_a_corrected_save_of_held_files_replayed_lands_on_its_teema(client, spec
     refused it before the spent token was ever read, right after the Teema
     had been filed (2026-10-23 bug-bounty, V-02).
     """
-    from app.matters.views import CREATE_FORM_ALREADY_SUBMITTED
+    from app.matters.view_support import CREATE_FORM_ALREADY_SUBMITTED
 
     client.force_login(specialist)
     token = _drawn_token(client.get(reverse("matters:intake")))

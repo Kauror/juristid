@@ -34,7 +34,7 @@ from app.matters import intake_staging
 from app.matters.intake import create_from_form
 from app.matters.models import Matter, MatterReferenceSequence
 from app.matters.staging import MatterIntakeFile, MatterIntakeSession
-from app.matters.views import CREATE_FORM_ALREADY_SUBMITTED
+from app.matters.view_support import CREATE_FORM_ALREADY_SUBMITTED
 from tests import synthetic_corpus as corpus
 
 pytestmark = pytest.mark.django_db
