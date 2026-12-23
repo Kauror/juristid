@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import io
 import json
 import os
 import shutil
 import subprocess
+import tarfile
 from pathlib import Path
 from typing import Any
 
@@ -197,17 +199,18 @@ class Server:
         (self.root / "update.env").chmod(0o600)
 
     def publish(self, **change: Any) -> None:
+        archive = change.pop("archive", ARCHIVE)
         image = {
             **change.pop("image", _image()),
-            "archive_bytes": len(ARCHIVE),
-            "archive_sha256": hashlib.sha256(ARCHIVE).hexdigest(),
+            "archive_bytes": len(archive),
+            "archive_sha256": hashlib.sha256(archive).hexdigest(),
         }
         if change.get("data_steps"):
             change = {"kind": "urgent", **change}  # never an ordinary one
         doc = _doc(image=image, **change)
         shutil.rmtree(self.release, ignore_errors=True)
         self.release.mkdir()
-        (self.release / image["archive"]).write_bytes(ARCHIVE)
+        (self.release / image["archive"]).write_bytes(archive)
         (self.release / "release.json").write_bytes(_raw(doc))
         subprocess.run(  # noqa: S603
             [
@@ -540,6 +543,42 @@ def test_after_opening_an_unproven_release_never_goes_back_by_itself(server, cha
     assert server.run().returncode == 5
     assert "pg_restore" not in server.calls()
     assert not any(call.startswith(f"up {OLD_TAG}") for call in server.calls())
+
+
+# -- a Docker that names images by their manifest --------------------
+
+
+def _archive(config: str) -> tuple[bytes, str]:
+    """What `docker save` writes, as far as names go; and the manifest's digest."""
+    manifest = json.dumps({"config": {"digest": config}}).encode()
+    digest = hashlib.sha256(manifest).hexdigest()
+    index = json.dumps({"manifests": [{"digest": f"sha256:{digest}"}]}).encode()
+    packed = io.BytesIO()
+    with tarfile.open(fileobj=packed, mode="w:gz") as tar:
+        for name, data in {"index.json": index, f"blobs/sha256/{digest}": manifest}.items():
+            member = tarfile.TarInfo(name)
+            member.size = len(data)
+            tar.addfile(member, io.BytesIO(data))
+    return packed.getvalue(), f"sha256:{digest}"
+
+
+def test_a_new_docker_names_the_signed_image_by_its_manifest(server):
+    archive, name = _archive(_image()["id"])
+    server.publish(archive=archive)
+    server.put("image-id", name)
+    done = server.run()
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert server.serves(NEW_TAG)
+
+
+def test_a_manifest_that_names_another_image_is_refused(server):
+    archive, name = _archive("sha256:" + "e" * 64)
+    server.publish(archive=archive)
+    server.put("image-id", name)
+    done = server.run()
+    assert done.returncode == 1
+    assert "the loaded image is" in done.stdout + done.stderr
+    assert server.serves(OLD_TAG)
 
 
 # -- the power goes --------------------
