@@ -434,7 +434,7 @@ def _uuid_list(values: list[str], *, limit: int = 40) -> list[uuid.UUID]:
 
 
 #: The `Uus teema` checkbox that links a suggested Matter to the one being
-#: created (`matters.views.matter_create`, owner's round 2026-10-07).
+#: created (`matters.matter_create_views.matter_create`, owner's round 2026-10-07).
 LINK_ON_CREATE_FIELD = "seo_teemaga"
 
 #: The Matters chosen by hand through `Seo olemasoleva teemaga` on `Uus teema`

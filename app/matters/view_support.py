@@ -3,8 +3,8 @@ note's form prefix, :func:`get_visible_matter` and the answer to a create form
 submitted twice.
 
 Out of `app/matters/views.py` so that the page view modules beside it can share
-them. A page view module imports these from here, never from `views.py`;
-`views.py` re-imports them, so `app.matters.views.<name>` keeps working.
+them. A page view module imports these from here, never from `views.py`.
+`views.py` imports the ones its own code still uses.
 """
 
 from __future__ import annotations

@@ -5,6 +5,7 @@ from app.matters import (
     department_views,
     export_views,
     handover_views,
+    matter_create_views,
     my_dates_views,
     my_work_views,
     preview_views,
@@ -95,7 +96,7 @@ urlpatterns = [
     path("teemad/vaata-ule/", handover_views.bulk_review, name="bulk_review"),
     path("teemad/eksport/tabel.xlsx", export_views.export_table, name="export_table"),
     path("teemad/eksport/koik.xlsx", export_views.export_full, name="export_full"),
-    path("teemad/uus/", views.matter_create, name="matter_create"),
+    path("teemad/uus/", matter_create_views.matter_create, name="matter_create"),
     # Reading the files a Teema is being created from, before it exists.
     #
     # Under `teemad/uus/` because that is the only surface they belong to and
@@ -103,9 +104,9 @@ urlpatterns = [
     # and scoped to the session's owner, so a staged file is unreachable by
     # anybody but the person who chose it (app/matters/intake_staging.py,
     # docs/adr/0064).
-    path("teemad/uus/failid/", views.intake_stage, name="intake_stage"),
-    path("teemad/uus/failid/olek/", views.intake_status, name="intake_status"),
-    path("teemad/uus/failid/eemalda/", views.intake_remove, name="intake_remove"),
+    path("teemad/uus/failid/", matter_create_views.intake_stage, name="intake_stage"),
+    path("teemad/uus/failid/olek/", matter_create_views.intake_status, name="intake_status"),
+    path("teemad/uus/failid/eemalda/", matter_create_views.intake_remove, name="intake_remove"),
     # The searchable institution control on Tapsem otsing. A fragment route
     # because it swaps one field; the register itself deliberately does not
     # have one (app/matters/views.py, `_wants_fragment`).
