@@ -58,8 +58,8 @@ including how to tell it from a failed flash drive.
 
 `ssh` succeeding proves that *a* host accepted the key. It does not prove which
 one, and there is more than one wrong answer available: the synthetic rehearsal
-`juristid-test` lives on this same host, and any other machine that accepts the
-same key is one typo away.
+`juristid-test` lived on this same host until it was removed on 2026-12-23, and
+any other machine that accepts the same key is one typo away.
 
 So before any command that changes anything, ask the host what it is. All four
 of these are read-only and none of them prints a secret.

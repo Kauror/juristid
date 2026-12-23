@@ -1,8 +1,6 @@
 """The real-data stack is configuration, so it is checked like code.
 
-Same shape as `tests/test_deployment_unraid.py`, different question. The
-rehearsal's tests ask whether a synthetic instance stays isolated. These ask
-whether the one environment that holds the Chamber's actual register can be
+These ask whether the one environment that holds the Chamber's actual register can be
 reached by anybody who has not been authenticated, and whether it can be started
 in a configuration that makes that possible.
 
@@ -29,11 +27,10 @@ DEPLOY = Path(settings.BASE_DIR) / "deploy" / "unraid-main"
 COMPOSE = DEPLOY / "compose.yml"
 ENV_EXAMPLE = DEPLOY / ".env.example"
 
-REHEARSAL = Path(settings.BASE_DIR) / "deploy" / "unraid-test" / "compose.yml"
-
-#: The rehearsal's appdata, which must survive this deployment untouched (Stage-2D
-#: brief 51). Every other service on the host is kept out by OWN_PREFIXES below, an
-#: allowlist, so the repository does not need to name them.
+#: The appdata of the synthetic test copy, removed on 2026-12-23, which this
+#: deployment never reached (Stage-2D brief 51). Every other service on the host
+#: is kept out by OWN_PREFIXES below, an allowlist, so the repository does not
+#: need to name them.
 FOREIGN_APPDATA = ("/mnt/user/appdata/juristid-test",)
 
 # PGDATA is reached by its disk path, /mnt/disk1/appdata/juristid-main (KO 17.12.2026): the
@@ -48,11 +45,6 @@ OWN_PREFIXES = (
 @pytest.fixture(scope="module")
 def compose() -> dict[str, Any]:
     return yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))
-
-
-@pytest.fixture(scope="module")
-def rehearsal() -> dict[str, Any]:
-    return yaml.safe_load(REHEARSAL.read_text(encoding="utf-8"))
 
 
 @pytest.fixture(scope="module")
@@ -110,16 +102,10 @@ def test_the_project_name_is_its_own(compose: dict[str, Any]) -> None:
     assert compose["name"] == "juristid-main"
 
 
-def test_it_shares_nothing_with_the_rehearsal(
-    compose: dict[str, Any], rehearsal: dict[str, Any]
-) -> None:
-    """`juristid-test` must survive this deployment, running and untouched."""
-    assert compose["name"] != rehearsal["name"]
-    assert compose["networks"]["internal"]["name"] != rehearsal["networks"]["internal"]["name"]
-
-    mine = {service["container_name"] for service in compose["services"].values()}
-    theirs = {service["container_name"] for service in rehearsal["services"].values()}
-    assert mine.isdisjoint(theirs)
+def test_every_container_name_is_this_projects_own(compose: dict[str, Any]) -> None:
+    """A container name shared with another stack on the host is one it can take over."""
+    for name, service in compose["services"].items():
+        assert service["container_name"].startswith("juristid-main-"), name
 
 
 #: Which network each service joins (MCPSEC-02). Every service is on
@@ -342,8 +328,8 @@ def test_the_shared_upload_volume_is_a_named_volume_and_not_an_appdata_bind(
     host-security matter for storage that is thrown away on a timer.
 
     Declared with no explicit `name:`, because the project name is what isolates
-    it. Naming it globally would hand the same volume to `juristid-test`, to a
-    CI project and to a recovery rehearsal.
+    it. Naming it globally would hand the same volume to a CI project and to a
+    recovery rehearsal.
     """
     source = _upload_mounts(compose, "web")[0].split(":", 1)[0]
     assert not source.startswith(("/", ".")), f"{source!r} is a host path, not a named volume"
@@ -388,7 +374,7 @@ SWEEPER = "intake-sweeper"
 
 
 def test_the_staging_sweeper_is_scheduled_and_reaches_only_the_staging_volume(
-    compose: dict[str, Any], rehearsal: dict[str, Any]
+    compose: dict[str, Any],
 ) -> None:
     """csf_3942255b466a4e213b958b16, docs/adr/0177: the sweep runs on its own.
 
@@ -396,9 +382,9 @@ def test_the_staging_sweeper_is_scheduled_and_reaches_only_the_staging_volume(
     cron is generated from the flash drive). Read-write on the staging volume,
     because deleting is its job, and nothing else mounted — the evidence tree
     is not reachable from it at all. Judged by convergence, not by the web
-    image's HTTP probe it could never pass. The same in the rehearsal.
+    image's HTTP probe it could never pass.
     """
-    for model in (compose, rehearsal):
+    for model in (compose,):
         services = model["services"]
         sweeper = services[SWEEPER]
         assert sweeper["image"] == services["web"]["image"], model["name"]
@@ -451,63 +437,17 @@ def test_the_commencement_reminder_loop_is_scheduled_and_mounts_nothing(
     assert notifier["depends_on"] == {"db": {"condition": "service_healthy"}}
 
 
-def test_the_rehearsal_has_the_same_upload_topology(
-    compose: dict[str, Any], rehearsal: dict[str, Any]
-) -> None:
-    """The two stacks must not drift apart on *this* invariant.
+def test_no_declared_volume_escapes_the_project_scope(compose: dict[str, Any]) -> None:
+    """The project name is what keeps this stack's volumes its own.
 
-    The rehearsal's whole purpose is to meet a deployment defect before
-    production does, and it can only do that where the two agree. This is the
-    boundary that hid the original defect: staging is written by `web` and read
-    by `intake-reader`, so a rehearsal whose containers do not share the volume
-    would exercise assisted intake successfully and prove nothing about the
-    stack that matters.
+    No declaration overrides the name, so Compose scopes each to the project:
+    `juristid-main_pending_uploads`, never a volume another stack on the host
+    (a CI project, a recovery rehearsal) declares under the same key.
 
-    Compared as a shape rather than as text — same target, same source in both
-    services, same read-only split, same set of services excluded — so the two
-    files stay free to differ everywhere they legitimately do.
+    An explicit `name:` — or `external: true` — would silently join them, which
+    is the one way this arrangement could go wrong quietly.
     """
-    for model in (compose, rehearsal):
-        services = model["services"]
-        web = [
-            m
-            for m in (services["web"].get("volumes") or [])
-            if m.split(":")[1:2] == [UPLOAD_TARGET]
-        ]
-        reader = [
-            m
-            for m in (services[READER].get("volumes") or [])
-            if m.split(":")[1:2] == [UPLOAD_TARGET]
-        ]
-        assert len(web) == 1 and len(reader) == 1, f"{model['name']}: not exactly one each"
-        assert web[0].split(":", 1)[0] == reader[0].split(":", 1)[0], model["name"]
-        assert web[0].endswith(UPLOAD_TARGET), f"{model['name']}: web is not read-write"
-        assert reader[0].endswith(f"{UPLOAD_TARGET}:ro"), f"{model['name']}: not read-only"
-
-        for other in ("db", "searchindex", "tunnel"):
-            mounts = services[other].get("volumes") or []
-            assert not [m for m in mounts if m.split(":")[1:2] == [UPLOAD_TARGET]], (
-                f"{model['name']}: {other} was given the upload volume"
-            )
-
-
-def test_the_two_stacks_cannot_reach_each_others_upload_volume(
-    compose: dict[str, Any], rehearsal: dict[str, Any]
-) -> None:
-    """Same declaration, different project — which is what keeps them apart.
-
-    Both stacks run on one host and both call the volume `pending_uploads`. What
-    stops the Chamber's staged correspondence and the rehearsal's invented mail
-    landing in one directory is that neither declaration overrides the name, so
-    Compose scopes each to its own project: `juristid-main_pending_uploads` and
-    `juristid-test_pending_uploads`.
-
-    An explicit `name:` on either — or `external: true` — would silently join
-    them, which is the one way this arrangement could go wrong quietly.
-    """
-    assert compose["name"] != rehearsal["name"]
-
-    for model in (compose, rehearsal):
+    for model in (compose,):
         declared = model.get("volumes") or {}
         assert declared, f"{model['name']} declares no volumes"
         for volume, declaration in declared.items():
@@ -1014,6 +954,36 @@ def test_the_recovery_rehearsal_is_a_database_and_nothing_else(
     """
     assert list(recovery_rehearsal["services"]) == ["db"]
     assert recovery_rehearsal["services"]["db"]["image"] == compose["services"]["db"]["image"]
+
+
+# -- the intake reader -----------------------------------------------------
+#
+# Moved here from the synthetic test copy's own file when that stack was
+# removed (2026-12-23); each held there and holds here unchanged.
+
+
+def test_the_corpus_extractor_is_not_a_service_on_this_stack(compose: dict[str, Any]) -> None:
+    """A corpus-wide extraction run saturated the production array on 2026-09-10.
+
+    Leaving the service defined — even stopped — means the next
+    `docker compose up -d` starts it again, and nobody decided that. So there
+    is no such service, and this test fails the day somebody adds one back.
+    """
+    assert "extractor" not in compose["services"]
+    commands = [" ".join(service.get("command") or []) for service in compose["services"].values()]
+    assert not any("run_extraction_worker" in command for command in commands)
+
+
+def test_the_intake_reader_runs_the_same_image_as_the_web_process(
+    compose: dict[str, Any],
+) -> None:
+    """One build, one version to reason about."""
+    services = compose["services"]
+    assert services[READER]["image"] == services["web"]["image"]
+
+
+def test_the_intake_reader_runs_the_intake_reader(compose: dict[str, Any]) -> None:
+    assert "run_intake_reader" in " ".join(compose["services"][READER]["command"])
 
 
 def test_the_search_worker_is_not_judged_by_a_healthcheck_it_cannot_pass(
