@@ -7,7 +7,7 @@ carrying the form; saving replaces it again with the corrected record. The
 `<article>` around it — the dot, the spine, the attached files —
 is never in the response, so a correction cannot move the row, cannot add a
 second line to the chronology and cannot turn a milestone into a work entry
-(matters/partials/timeline_items.html, app/matters/views.py `_engagement_row`).
+(matters/partials/timeline_items.html, app/matters/engagement_views.py `_engagement_row`).
 
 **The row's date is the record's own, at the precision it is known to, or the
 words «Kuupäev teadmata».** An undated `Kaasamine` still has to sit somewhere,
@@ -215,7 +215,7 @@ before the closure.
         box somebody can type into is a box they will type into, and this one is
         not theirs to edit — it is what the record now says, offered so the two
         can be reconciled. Neither version is chosen for them, and nothing was
-        written (app/matters/views.py `update_engagement_view`, and
+        written (app/matters/engagement_views.py `update_engagement_view`, and
         matters/partials/entry_body.html, which answers a refused correction the
         same way).
       {% endcomment %}

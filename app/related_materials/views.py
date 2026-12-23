@@ -1,6 +1,6 @@
 """«Seotud materjalid» over HTTP: one read fragment, one picker, six decisions.
 
-The section on the Matter page is rendered by `app.matters.views` from the
+The section on the Matter page is rendered by `app.matters.matter_page_support` from the
 selectors, with suggestions closed. Everything that costs more than two queries
 happens here, when somebody asks:
 

@@ -63,7 +63,6 @@ from app.matters.locks import CLOSED_MATTER_REFUSAL
 from app.matters.models import Matter
 from app.matters.services import close_matter, create_matter
 from app.matters.timeline import TIMELINE_EVENT_TYPES
-from app.matters.views import opinions_url
 from app.related_materials import engine, services
 from app.related_materials.models import (
     MatterBackgroundMaterial,
@@ -74,6 +73,7 @@ from app.related_materials.selectors import related_materials_for
 from app.search.models import SearchDocument
 from app.submissions.enums import SubmissionStatus
 from app.submissions.models import Submission
+from app.submissions.opinions import opinions_url
 from app.workflow.enums import Disposition, Track
 from tests import factories
 from tests.refusals import refused

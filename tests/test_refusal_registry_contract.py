@@ -39,8 +39,8 @@ from django import forms
 from django.urls import reverse
 from django.utils import timezone
 
-from app.matters import step_launch, views
-from app.matters.views import (
+from app.matters import matter_page_support, step_launch
+from app.matters.matter_page_support import (
     PLANNED_ROW_FORMS,
     WORKSPACE_CHOICE_FAMILY,
     WORKSPACE_DEFAULT_CHOICES,
@@ -51,9 +51,9 @@ from app.workflow.enums import ActionKind, DateSemantics
 from app.workflow.plan import seed_standard_plan
 from app.workflow.services import add_planned_action, set_next_action
 from tests import factories
+from tests.code_names import matter_view_files
 
 ROOT = Path(__file__).resolve().parents[1]
-VIEWS = ROOT / "app" / "matters" / "views.py"
 TEMPLATES = ROOT / "templates"
 
 #: Refusals that are routed to the workspace-level slot on purpose, because
@@ -135,8 +135,15 @@ def _resolve_key(tree: ast.AST, node: ast.AST, function: ast.FunctionDef, depth:
     return keys
 
 
+def _views_tree() -> ast.Module:
+    """Every view file of `app/matters` as one tree, so a key passed from one
+    file to a helper in another is still followed to where it is written."""
+    trees = [ast.parse(path.read_text(encoding="utf-8")) for path in matter_view_files()]
+    return ast.Module(body=[node for tree in trees for node in tree.body], type_ignores=[])
+
+
 def refusal_keys() -> set[str]:
-    tree = ast.parse(VIEWS.read_text(encoding="utf-8"))
+    tree = _views_tree()
     keys: set[str] = set()
     for call, function in _calls_to(tree, "_workspace_refusal"):
         argument = _keyword(call, "key")
@@ -389,7 +396,7 @@ def test_the_render_check_would_catch_a_slot_drawn_shut(signed_in, specialist, t
     try:
         # Route `other_form` to its family but to a sibling's sub-choice: the
         # family opens, the sentence prints nowhere it is drawn.
-        views.WORKSPACE_PANELS["other_form"] = ("lisa-marge", "marge-tahtaeg-typo")
+        matter_page_support.WORKSPACE_PANELS["other_form"] = ("lisa-marge", "marge-tahtaeg-typo")
         response = _workspace_refusal(
             page.wsgi_request,
             teema,
@@ -398,7 +405,7 @@ def test_the_render_check_would_catch_a_slot_drawn_shut(signed_in, specialist, t
             error="Lepingu-kontrolllause-negatiivne",
         )
     finally:
-        views.WORKSPACE_PANELS.clear()
-        views.WORKSPACE_PANELS.update(original)
+        matter_page_support.WORKSPACE_PANELS.clear()
+        matter_page_support.WORKSPACE_PANELS.update(original)
     html = BeautifulSoup(response.content.decode(), "html.parser")
     assert not html.find_all(string=re.compile("Lepingu-kontrolllause-negatiivne"))

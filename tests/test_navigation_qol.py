@@ -32,8 +32,7 @@ from django.urls import reverse
 from app.core import authorization
 from app.core.authorization import Scope
 from app.core.enums import Visibility
-from app.matters import timeline_links
-from app.matters import views as matter_views
+from app.matters import matter_page_support, timeline_links, timeline_views
 from app.matters.episode_timeline import GROUPED_WINDOW
 from app.matters.models import Entry
 from app.matters.removal import remove_matter_record
@@ -312,7 +311,8 @@ def test_an_entry_hidden_from_this_reader_reads_as_no_key_at_all(
 
 
 def test_looking_for_a_row_is_bounded(signed_in, specialist, monkeypatch):
-    monkeypatch.setattr(matter_views, "TIMELINE_PAGE_SIZE", 5)
+    for module in (matter_page_support, timeline_views):
+        monkeypatch.setattr(module, "TIMELINE_PAGE_SIZE", 5)
     monkeypatch.setattr(timeline_links, "LOCATE_LIMIT", 10)
     matter = factories.MatterFactory(owner=specialist, stage=None)
     for number in range(15):

@@ -23,7 +23,7 @@ and an HTMX request gets :func:`_facts_fragment` — this app's own fact block,
 built from this app's own selector.
 
 That is not the coupling ADR 0018 refused. What it refused was reaching into
-``app.matters.views``' context builders to swap a fragment of the Matter
+``app.matters.matter_page_support``'s context builders to swap a fragment of the Matter
 overview; nothing here reads them, and the Matter view still renders this block
 by including the same partial. What changed is that a fact section may
 re-render *itself* after a write, which is what keeps ordinary work on the page

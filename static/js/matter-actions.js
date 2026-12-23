@@ -19,7 +19,7 @@
  * the fresh panels arrive closed and drawn from the new revision, and anything
  * typed into the old ones is shown read-only as «Salvestamata sisu» by
  * app.js `keepDrafts` — the server would refuse it anyway
- * (`views._hold_the_drawn_revision`).
+ * (`matter_page_support._hold_the_drawn_revision`).
  */
 (function () {
   "use strict";

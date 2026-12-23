@@ -485,7 +485,8 @@ def test_an_imported_instruction_is_not_called_missing(signed_in, specialist, mo
     """A register row carrying Excel's own sentence is not a broken record."""
     matter = factories.MatterFactory(owner=specialist)
     monkeypatch.setattr(
-        "app.matters.views.source_instruction_for", lambda _matter: "Ootame RaM seisukohta."
+        "app.matters.matter_page_support.source_instruction_for",
+        lambda _matter: "Ootame RaM seisukohta.",
     )
 
     body = _detail(signed_in, matter)

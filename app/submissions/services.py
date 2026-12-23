@@ -289,7 +289,7 @@ def select_final_evidence(
     document that arrived — and relying on those bytes does not reclassify them.
     The record that Koda sent something is this `Submission`, not a role on a
     document. Any surface asking "has an opinion gone out on this Matter?" reads
-    the Submission (`app/matters/views.py::_opinion_documents`); a version of
+    the Submission (`app/submissions/opinions.py::opinion_documents`); a version of
     that question answered from the role alone denied a sent opinion in the
     Matter rail for exactly this reason (UX-005).
     """

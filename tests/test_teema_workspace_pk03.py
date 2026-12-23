@@ -31,8 +31,7 @@ from django.urls import reverse
 
 from app.core.dates import read_flexible_date
 from app.core.widgets import EstonianDateField
-from app.matters import register_views
-from app.matters import views as matter_views
+from app.matters import matter_edit_views, register_views
 from app.matters.services import add_entry
 from tests import factories
 
@@ -286,13 +285,17 @@ def busy_matter(specialist):
 
 def _counting_plans(monkeypatch) -> list:
     calls: list = []
-    real = matter_views.plan_matter_deletion
+    real = matter_edit_views.plan_matter_deletion
 
     def counting(matter, **kwargs):
         calls.append(matter.pk)
         return real(matter, **kwargs)
 
-    monkeypatch.setattr(matter_views, "plan_matter_deletion", counting)
+    monkeypatch.setattr("app.matters.matter_edit_views.plan_matter_deletion", counting)
+    # The page's own views and its contexts must not name the plan at all;
+    # `raising=False` because today they do not.
+    for module in ("app.matters.views", "app.matters.matter_page_support"):
+        monkeypatch.setattr(f"{module}.plan_matter_deletion", counting, raising=False)
     return calls
 
 

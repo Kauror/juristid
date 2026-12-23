@@ -1,7 +1,7 @@
 """`workspace.edit_matter` — `Muuda teemat`'s save, without a view (JARCH-001).
 
 The twelve service calls of a whole-record correction used to be composed in
-`views.matter_edit`, where their order — the revision guard first, the held
+`matter_edit_views.matter_edit`, where their order — the revision guard first, the held
 `Õigusakt` read before it is rewritten, the `Menetluse link` inside the same
 transaction, `Hetkeseis` last — was a property of one view. These tests call
 the use case directly, so any other caller gets the same guarantees:

@@ -110,7 +110,11 @@ def test_a_writers_teema_page_never_walks_the_plan(head_signed_in, specialist, m
     def refuse(_matter):
         raise AssertionError("the Teema page walked the deletion plan")
 
-    monkeypatch.setattr("app.matters.views.plan_matter_deletion", refuse)
+    monkeypatch.setattr("app.matters.matter_edit_views.plan_matter_deletion", refuse)
+    # The page's own views and its contexts must not name the plan at all;
+    # `raising=False` because today they do not.
+    for module in ("app.matters.views", "app.matters.matter_page_support"):
+        monkeypatch.setattr(f"{module}.plan_matter_deletion", refuse, raising=False)
     monkeypatch.setattr(deletion, "plan_matter_deletion", refuse)
     assert _offers(head_signed_in, matter)
     for name in ("matters:matter_detail", "matters:matter_documents"):

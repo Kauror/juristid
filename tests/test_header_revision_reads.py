@@ -70,8 +70,8 @@ def test_the_header_reads_six_revisions_in_three_queries(
     django_assert_num_queries, specialist, organisation
 ):
     """One read of the row, one of `Valdkonnad`, one of `Saatja` — exact, not a ceiling."""
+    from app.matters.matter_page_support import HEADER_REVISION_FIELDS
     from app.matters.services import matter_field_revisions
-    from app.matters.views import HEADER_REVISION_FIELDS
 
     matter = factories.MatterFactory(owner=specialist, source_organisations=[organisation])
     with django_assert_num_queries(3):
@@ -82,8 +82,8 @@ def test_the_header_reads_six_revisions_in_three_queries(
 @pytest.mark.parametrize("filled", [True, False], ids=["filled", "blank"])
 def test_each_revision_is_the_digest_it_always_was(specialist, organisation, filled):
     """A token rendered before HR-12 is still accepted after it, and the other way round."""
+    from app.matters.matter_page_support import HEADER_REVISION_FIELDS
     from app.matters.services import matter_field_revisions
-    from app.matters.views import HEADER_REVISION_FIELDS
 
     area = factories.PolicyAreaFactory()
     stage = factories.StageFactory()

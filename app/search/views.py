@@ -528,7 +528,7 @@ def _suggestion_context(matter: Matter) -> str:
     No reference. A Matter is named by its title everywhere in this product;
     printing `2026_184` beside it in one dropdown would reintroduce the
     identifier every ordinary reading surface deliberately stopped showing
-    (`app/matters/views.py`, `_immutable_facts`; review of PR #72 §2).
+    (`app/matters/matter_edit_views.py`, `_immutable_facts`; review of PR #72 §2).
     """
     owner = matter.owner
     addressee = matter.addressee_organisation

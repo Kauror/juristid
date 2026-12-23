@@ -39,6 +39,7 @@ from app.core.models import RemovableRecord
 from app.matters.enums import EngagementKind
 from app.matters.models import MatterEngagement, MatterExternalPosition
 from tests import factories
+from tests.code_names import matter_view_files
 
 APP = Path(__file__).resolve().parents[1] / "app"
 
@@ -71,7 +72,8 @@ def test_correct_external_position_has_exactly_one_caller() -> None:
     revisit that, and the provenance sentinel (JDATA-002), before it lands."""
     callers = _production_callers("correct_external_position")
     assert len(callers) == 1, callers
-    assert callers[0].startswith("matters/views.py:"), callers
+    views = {path.relative_to(APP).as_posix() for path in matter_view_files()}
+    assert callers[0].rpartition(":")[0] in views, callers
 
 
 def _removable_families() -> list[type]:

@@ -39,7 +39,7 @@ from app.documents.enums import (
     TextSource,
 )
 from app.documents.models import DocumentDerivative, DocumentTextFragment
-from app.matters import views as matter_views
+from app.matters import matter_edit_views
 from app.matters.intake import title_from_filename
 from app.matters.intake_suggestions import (
     Confidence,
@@ -1342,7 +1342,7 @@ def test_the_web_request_names_no_evidence_reader() -> None:
     `test_the_review_get_opens_no_evidence_bytes`.
     """
     parser_api = {"registry", "evidence_storage", "parse", "parsers", "for_mime_type"}
-    assert code_names(matter_views.matter_edit_assisted).isdisjoint(parser_api)
+    assert code_names(matter_edit_views.matter_edit_assisted).isdisjoint(parser_api)
     package = pathlib.Path(inspect.getfile(analyse)).parent
     package_module = analyse.__module__.rsplit(".", 1)[0]
     stems = sorted(path.stem for path in package.glob("*.py"))

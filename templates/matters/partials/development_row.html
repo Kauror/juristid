@@ -7,7 +7,7 @@ carrying the form; saving replaces it again with the corrected record. The
 `<article>` around it — the dot, the spine, the attached files — is
 never in the response, so a correction cannot move the row, cannot add a second
 line to the chronology and cannot turn a milestone into a work entry
-(matters/partials/timeline_items.html, app/matters/views.py `_development_row`).
+(matters/partials/timeline_items.html, app/matters/rail_and_note_views.py `_development_row`).
 Deliberately the same shape as `matters/partials/external_position_row.html`,
 because it is the same interaction on a sibling record and two shapes would be
 two things to learn.
@@ -143,7 +143,7 @@ page from before the closure (docs/adr/0076 §2, docs/adr/0084 §8).
         box somebody can type into is a box they will type into, and this one is
         not theirs to edit — it is what the record now says, offered so the two
         can be reconciled. Neither version is chosen for them, and nothing was
-        written (app/matters/views.py `update_development_view`).
+        written (app/matters/rail_and_note_views.py `update_development_view`).
 
         `Juristi märkus` is shown on this side too, under its own label: a
         conflict a person cannot see the whole of is a conflict they cannot
@@ -199,7 +199,7 @@ page from before the closure (docs/adr/0076 §2, docs/adr/0084 §8).
       a successful upload with this element alone would come back looking exactly
       as it did before the file arrived. The whole column is what every other
       addition on this workspace returns, and it is what puts the new file where
-      the reader is already looking (app/matters/views.py,
+      the reader is already looking (app/matters/rail_and_note_views.py,
       `add_development_evidence_view`).
 
       **A refusal reopens this picker on this row only, with its sentence

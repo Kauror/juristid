@@ -1,7 +1,7 @@
 """Creating a Teema: «Uus teema», and reading its files while the form is
 still open.
 
-Out of `app/matters/views.py`, which is being split by page. Shared helpers come
+Out of `app/matters/views.py`, which was split by page. Shared helpers come
 from `app/matters/view_support.py`, never from `views.py`. The routes in
 `urls.py` name this file; `views.py` does not carry these names any more.
 """
@@ -46,6 +46,23 @@ from app.workflow.stage_guidance import stage_guidance_payload
 # ---------------------------------------------------------------------------
 # Creating a Teema
 # ---------------------------------------------------------------------------
+
+
+#: `TWO_FIRST_STEPS_REFUSAL` stood here, and is retired with the question that
+#: needed it.
+#:
+#: `Uus teema` used to offer two ways to give a Matter its first step — a
+#: free-text `Järgmiseks` panel and a `Koostan arvamuse` date — and a Matter has
+#: one open `NextAction`, so only one of the two could become it. Dropping either
+#: silently would have left somebody who answered both with one of their two
+#: facts missing and nothing said about it, so the save was refused and named the
+#: choice (docs/adr/0091 §1.3).
+#:
+#: `Järgmiseks` is off the creation page altogether and `Arvamuse tähtaeg` is the
+#: one date it asks, so there is no second answer left to collide with and
+#: nothing for the sentence to say (docs/adr/0094 §5, §6). The rule underneath is
+#: untouched and still enforced where it always was, in the database:
+#: `workflow_one_open_action_per_matter`.
 
 
 def _may_create_test_data(request: HttpRequest) -> bool:

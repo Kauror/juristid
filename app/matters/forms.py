@@ -2962,7 +2962,7 @@ class NextActionForm(forms.Form):
     def quick_date_text(self) -> str:
         """The date box's value as it is drawn, for the quick span that matches it.
 
-        The chips carry the same spelling (`views.quick_date_choices` writes
+        The chips carry the same spelling (`matter_page_support.quick_date_choices` writes
         `format_estonian_date`, which is what the widget renders), so the one
         whose value equals this is drawn pressed in the HTML itself — before
         any script runs, and with none (`period_composer.html`).
@@ -3424,7 +3424,7 @@ def _precision_fields(
 #: was assigning rather than work a lawyer had taken on (lawyer feedback 11).
 #:
 #: The spans beside the box are unchanged and are where the week now lives:
-#: `FEEDBACK_DEADLINE_SPANS` in `app/matters/views.py` resolves `1 nädal`,
+#: `FEEDBACK_DEADLINE_SPANS` in `app/matters/matter_page_support.py` resolves `1 nädal`,
 #: `2 nädalat` and `1 kuu` on the server in Europe/Tallinn, so asking for a wait
 #: still costs one click. What went is the value nobody chose.
 

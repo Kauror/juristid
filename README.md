@@ -625,8 +625,9 @@ not from which page shows it:
 | File | Holds |
 | --- | --- |
 | `urls.py` | every route of the Teema pages, the register, Minu asjad and Osakond |
-| `views.py` and the `*_views.py` files | request handling; one function per page or partial |
+| `views.py` and the `*_views.py` files | request handling: `views.py` holds the Teema page itself, each `*_views.py` file one other page or group of acts |
 | `view_support.py` | helpers the page view files share; they import these from here, never from `views.py` |
+| `matter_page_support.py` | what two or more parts of the Teema page share: its contexts, forms, refusals and redrawn rows |
 | `forms.py` | every form and its validation |
 | `services.py`, `workspace.py` | writes: each named use case, with its locking and its ChangeEvent |
 | `selectors.py`, `work_items.py`, `my_work.py`, `department*.py` | reads behind the lists and dashboards |

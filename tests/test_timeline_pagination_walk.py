@@ -29,7 +29,7 @@ from django.urls import reverse
 
 from app.matters.services import add_entry, create_matter
 from app.matters.timeline import matter_timeline
-from app.matters.views import TIMELINE_PAGE_SIZE
+from app.matters.view_support import TIMELINE_PAGE_SIZE
 from app.matters.workspace import (
     add_engagement_feedback,
     add_matter_engagement,

@@ -1832,7 +1832,7 @@ def engagement_milestone(engagement: MatterEngagement) -> ChronologyMilestone:
     correction form swaps this one row back in place after a save and the two
     renderings have to be the same rendering — a second copy of the `sub`
     composition is a second place for `Vastuseid` to gain a separator or for
-    the deadline to lose its label (`app/matters/views.py`, `_engagement_row`).
+    the deadline to lose its label (`app/matters/engagement_views.py`, `_engagement_row`).
     """
     # The channel, **for the rows that were asked for one**.
     #
@@ -2006,7 +2006,7 @@ def external_position_milestone(
     correction form swaps this one row back in place after a save, and the two
     renderings have to be the same rendering — a second copy of the `sub`
     composition is a second place for the `Seisukoht` to gain a separator or for
-    the linked consultation to lose its label (`app/matters/views.py`,
+    the linked consultation to lose its label (`app/matters/matter_page_support.py`,
     `_external_position_row`).
 
     **The headline names how this reached the file and whose it is, and nothing
@@ -2126,7 +2126,7 @@ def development_milestone(development: MatterProceduralDevelopment) -> Chronolog
     function decides what a development row says — a second copy is a second
     place for the note to gain a separator or lose its label.
 
-    Its second caller is `views._development_row`, which is what swaps this row
+    Its second caller is `rail_and_note_views._development_row`, which is what swaps this row
     back in place after a correction — so a corrected development cannot come
     back worded differently from the way it will read on the next page load.
 

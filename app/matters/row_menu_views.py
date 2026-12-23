@@ -57,7 +57,7 @@ def _return_path(request: HttpRequest) -> str:
     """The page the menu was opened on, as the form's `tagasi` carries it.
 
     Only a local path is echoed; the save follows it only to Minu asjad or a
-    colleague's desk anyway (`views._shift_return_url`), and anything else
+    colleague's desk anyway (`action_views._shift_return_url`), and anything else
     lands on Minu asjad there.
     """
     raw = request.GET.get("tagasi", "")

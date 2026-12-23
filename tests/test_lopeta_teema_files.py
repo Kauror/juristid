@@ -363,7 +363,7 @@ def test_a_restricted_matters_closure_files_reach_no_outsider(
 def test_live_work_is_confirmed_first_and_the_files_come_with_the_confirmed_press(
     signed_in, specialist, evidence_root
 ):
-    from app.matters.views import CLOSURE_DIGEST_HEADER
+    from app.matters.matter_page_support import CLOSURE_DIGEST_HEADER
 
     matter = _matter(specialist)
     set_next_action(matter=matter, text="Helista ministeeriumi", actor=specialist)
@@ -578,8 +578,8 @@ def test_a_closing_that_ends_a_feedback_wait_keeps_its_files_on_its_row(
     from django.utils import timezone
 
     from app.matters.enums import EngagementKind
+    from app.matters.matter_page_support import CLOSURE_DIGEST_HEADER
     from app.matters.services import add_engagement
-    from app.matters.views import CLOSURE_DIGEST_HEADER
 
     matter = _matter(specialist)
     add_engagement(

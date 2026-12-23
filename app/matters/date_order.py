@@ -10,7 +10,7 @@ the save stops once, says why, and goes through when the person confirms.
 One rule, one sentence and one confirmation flag, read by the three places that
 set one of the two dates against the other: `Uus teema` (`MatterCreateForm`),
 the header's `Saabus` editor and the header's `Arvamuse tähtaeg` editor
-(`app/matters/views.py`). Nothing is stored about the confirmation: the dates
+(`app/matters/matter_edit_views.py`). Nothing is stored about the confirmation: the dates
 themselves are the record.
 """
 

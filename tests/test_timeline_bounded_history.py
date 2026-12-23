@@ -28,7 +28,7 @@ from app.matters import timeline
 from app.matters.enums import ExternalPositionProvenance
 from app.matters.services import add_entry
 from app.matters.timeline import matter_timeline
-from app.matters.views import TIMELINE_PAGE_SIZE
+from app.matters.view_support import TIMELINE_PAGE_SIZE
 from app.matters.workspace import (
     add_matter_engagement,
     add_matter_external_position,

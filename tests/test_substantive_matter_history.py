@@ -66,7 +66,7 @@ from app.matters.timeline import (
     matter_timeline,
     work_victory_chronology_day,
 )
-from app.matters.views import CHANGE_LOG_PAGE_SIZE
+from app.matters.timeline_views import CHANGE_LOG_PAGE_SIZE
 from app.matters.workspace import (
     add_matter_external_position,
     add_matter_koda_opinion,
@@ -1382,7 +1382,7 @@ def test_a_closure_reason_change_names_both_visible_successors(specialist):
     open it, and a visible successor with no reference yet is named by its
     title — never read as hidden."""
     from app.matters.services import change_closure_from_source
-    from app.matters.views import HIDDEN_SUCCESSOR, closure_reason_change_line
+    from app.matters.timeline_views import HIDDEN_SUCCESSOR, closure_reason_change_line
     from app.workflow.enums import Disposition
 
     predecessor = factories.MatterFactory(owner=specialist)
@@ -1417,7 +1417,7 @@ def test_a_closure_reason_change_never_names_a_successor_the_reader_may_not_open
     the page cannot show the refusal today; the line is asked for a reader with
     no business scope, which is what the lookup through `visible_to` protects.
     """
-    from app.matters.views import HIDDEN_SUCCESSOR, closure_reason_change_line
+    from app.matters.timeline_views import HIDDEN_SUCCESSOR, closure_reason_change_line
 
     predecessor = factories.MatterFactory(owner=specialist)
     successor = factories.MatterFactory(owner=specialist, visibility=Visibility.RESTRICTED)

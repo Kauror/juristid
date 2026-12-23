@@ -2,16 +2,23 @@ from django.urls import path
 from django.views.generic import RedirectView
 
 from app.matters import (
+    action_views,
     department_views,
+    engagement_views,
     export_views,
+    external_position_views,
     handover_views,
     matter_create_views,
+    matter_edit_views,
     my_dates_views,
     my_work_views,
     preview_views,
+    rail_and_note_views,
+    record_add_views,
     register_views,
     row_menu_views,
     saved_view_views,
+    timeline_views,
     views,
     week_views,
 )
@@ -146,15 +153,15 @@ urlpatterns = [
     ),
     # `Muuda teemat`. A full page rather than a fragment: it edits the whole
     # record in one transaction, so a partial swap would be describing something
-    # the save does not do (app/matters/views.py, `matter_edit`).
-    path("teemad/<uuid:pk>/muuda/", views.matter_edit, name="matter_edit"),
+    # the save does not do (app/matters/matter_edit_views.py, `matter_edit`).
+    path("teemad/<uuid:pk>/muuda/", matter_edit_views.matter_edit, name="matter_edit"),
     # The same edit page with what the documents say beside it. Its own route
     # and GET-only: it computes and shows, and the form on it posts to
     # `matter_edit` like the plain one, so there is one write path
     # (app/matters/intake_suggestions, docs/adr/0060).
     path(
         "teemad/<uuid:pk>/muuda/dokumendist/",
-        views.matter_edit_assisted,
+        matter_edit_views.matter_edit_assisted,
         name="matter_edit_assisted",
     ),
     # `Kustuta teema`. Its own route, GET to ask and POST to act — a deletion
@@ -167,12 +174,12 @@ urlpatterns = [
     # Under the Matter rather than behind a `haldus/` prefix: it is an ordinary
     # operation a lawyer performs on their own file, reached from
     # `TEEMA TOIMINGUD` on the Teema page.
-    path("teemad/<uuid:pk>/kustuta/", views.matter_delete, name="matter_delete"),
+    path("teemad/<uuid:pk>/kustuta/", matter_edit_views.matter_delete, name="matter_delete"),
     # Why a Teema cannot be deleted, loaded when «Muuda teemat»'s danger zone is
     # opened, so the edit page does not walk the deletion plan (PERF-08).
     path(
         "teemad/<uuid:pk>/kustutamise-pohjused/",
-        views.matter_deletion_reasons,
+        matter_edit_views.matter_deletion_reasons,
         name="matter_deletion_reasons",
     ),
     # -- the Teema workspace ------------------------------------------------
@@ -188,7 +195,7 @@ urlpatterns = [
     # completes one without a result.
     path(
         "teemad/<uuid:pk>/praegune/",
-        views.complete_current_action,
+        action_views.complete_current_action,
         name="complete_current_action",
     ),
     # `Soovitatud järgmisena` (docs/adr/0141): start the suggestion, or dismiss
@@ -196,38 +203,44 @@ urlpatterns = [
     # ever beside its Matter's.
     path(
         "teemad/<uuid:pk>/soovitus/<uuid:step_id>/alusta/",
-        views.start_plan_step,
+        record_add_views.start_plan_step,
         name="start_plan_step",
     ),
     path(
         "teemad/<uuid:pk>/soovitus/<uuid:step_id>/eemalda/",
-        views.dismiss_plan_step,
+        record_add_views.dismiss_plan_step,
         name="dismiss_plan_step",
     ),
     path(
         "teemad/<uuid:pk>/lisa/kaasamine/",
-        views.add_engagement_compact,
+        record_add_views.add_engagement_compact,
         name="add_engagement_compact",
     ),
     # `+ Kaasamine · Lisa tagasiside` — what came back from an open round, as
     # the canonical received-feedback record tied to it (docs/adr/0142).
     path(
         "teemad/<uuid:pk>/lisa/kaasamise-tagasiside/",
-        views.add_engagement_reply,
+        record_add_views.add_engagement_reply,
         name="add_engagement_reply",
     ),
-    path("teemad/<uuid:pk>/lisa/tahtaeg/", views.add_important_date, name="add_important_date"),
+    path(
+        "teemad/<uuid:pk>/lisa/tahtaeg/",
+        record_add_views.add_important_date,
+        name="add_important_date",
+    ),
     path(
         "teemad/<uuid:pk>/lisa/joustumine/",
-        views.add_effective_date,
+        record_add_views.add_effective_date,
         name="add_effective_date",
     ),
-    path("teemad/<uuid:pk>/lisa/toovoit/", views.add_work_victory, name="add_work_victory"),
+    path(
+        "teemad/<uuid:pk>/lisa/toovoit/", record_add_views.add_work_victory, name="add_work_victory"
+    ),
     # `+ Lisa · Muu` (docs/adr/0097, amendment of 2026-10-15).
-    path("teemad/<uuid:pk>/lisa/muu/", views.add_other, name="add_other"),
+    path("teemad/<uuid:pk>/lisa/muu/", record_add_views.add_other, name="add_other"),
     # `+ Koja arvamus / kohtumine · Kohtumine / arutelu` (docs/adr/0097,
     # amendment of 2026-10-17).
-    path("teemad/<uuid:pk>/lisa/kohtumine/", views.add_meeting, name="add_meeting"),
+    path("teemad/<uuid:pk>/lisa/kohtumine/", record_add_views.add_meeting, name="add_meeting"),
     # `+ Ülevaade / uudis`, and the three things that happen to one afterwards.
     #
     # **The paths keep their `koduleht` spelling**, and deliberately. docs/adr/
@@ -250,43 +263,43 @@ urlpatterns = [
     # guard to (docs/adr/0081 §5).
     path(
         "teemad/<uuid:pk>/lisa/koduleht/",
-        views.add_website_overview,
+        record_add_views.add_website_overview,
         name="add_website_overview",
     ),
     # What the pasted address is, before the save: its kind and its koda.ee
     # title (docs/adr/0142, amendment of 2026-10-07). Writes nothing.
     path(
         "teemad/<uuid:pk>/lisa/koduleht/eelvaade/",
-        views.preview_website_overview,
+        record_add_views.preview_website_overview,
         name="preview_website_overview",
     ),
     # `+ Lisa → Arvamuse tähtaeg`: a new request for an opinion, on a Matter
     # whose earlier request is answered or that never had one.
     path(
         "teemad/<uuid:pk>/lisa/arvamuse-tahtaeg/",
-        views.add_response_deadline,
+        record_add_views.add_response_deadline,
         name="add_response_deadline",
     ),
     path(
         "teemad/<uuid:pk>/kodulehe-ulevaade/<uuid:overview_id>/avalda/",
-        views.publish_website_overview_view,
+        record_add_views.publish_website_overview_view,
         name="publish_website_overview",
     ),
     path(
         "teemad/<uuid:pk>/kodulehe-ulevaade/<uuid:overview_id>/tuhista/",
-        views.cancel_website_overview_view,
+        record_add_views.cancel_website_overview_view,
         name="cancel_website_overview",
     ),
     path(
         "teemad/<uuid:pk>/kodulehe-ulevaade/<uuid:overview_id>/link/",
-        views.correct_website_overview_view,
+        record_add_views.correct_website_overview_view,
         name="correct_website_overview",
     ),
     # `+ Väline seisukoht`, and the correction to one. Under `lisa/` because it
     # is new business content on the Matter, and the correction under the record
     # because the thing being corrected is that record — the same pair, spelled
     # the same way and for the same reasons, as `kaasamine/` below
-    # (app/matters/views.py, `update_external_position_view`).
+    # (app/matters/external_position_views.py, `update_external_position_view`).
     #
     # Removal is the shared `kirje/<liik>/<id>/eemalda/` route above rather than
     # one per record type. This said there was deliberately no delete route at
@@ -305,12 +318,12 @@ urlpatterns = [
     # paper that arrived a week later had nowhere to go (QA-021).
     path(
         "teemad/<uuid:pk>/valine-seisukoht/<uuid:position_id>/lisa-fail/",
-        views.add_external_position_evidence_view,
+        external_position_views.add_external_position_evidence_view,
         name="add_external_position_evidence",
     ),
     path(
         "teemad/<uuid:pk>/valine-seisukoht/<uuid:position_id>/muuda/",
-        views.update_external_position_view,
+        external_position_views.update_external_position_view,
         name="update_external_position",
     ),
     # `+ Koja arvamus` — the Chamber's own opinion, recorded where the work is.
@@ -318,7 +331,7 @@ urlpatterns = [
     # this is a second door, not a second record (docs/adr/0091 §6).
     path(
         "teemad/<uuid:pk>/lisa/koja-arvamus/",
-        views.add_koda_opinion,
+        external_position_views.add_koda_opinion,
         name="add_koda_opinion",
     ),
     # There is deliberately **no `lisa/menetluse-areng/` route**. `+ Menetluse
@@ -336,7 +349,7 @@ urlpatterns = [
     # `update_engagement` are — one address for the form and the save, GET
     # opening the box in the chronology row and POST writing it. There is no
     # state between them, so a second route would only be a second place for the
-    # authorization to be written out (app/matters/views.py,
+    # authorization to be written out (app/matters/rail_and_note_views.py,
     # `update_development_view`).
     #
     # The Matter stays in the path even though the development's own id is
@@ -358,7 +371,7 @@ urlpatterns = [
     # day nobody chose (OWNER-04, docs/adr/0102).
     path(
         "teemad/<uuid:pk>/menetluse-areng/<uuid:development_id>/muuda/",
-        views.update_development_view,
+        rail_and_note_views.update_development_view,
         name="update_development",
     ),
     # `Muuda` on a recorded `Koja arvamus`, from its own chronology row.
@@ -375,7 +388,7 @@ urlpatterns = [
     # content (docs/adr/0075 §12, docs/adr/0093 §3).
     path(
         "teemad/<uuid:pk>/koja-arvamus/<uuid:submission_id>/muuda/",
-        views.update_sent_opinion_view,
+        external_position_views.update_sent_opinion_view,
         name="update_sent_opinion",
     ),
     # `Kustuta` on a user-created block of `Teema käik`.
@@ -394,7 +407,7 @@ urlpatterns = [
     # the view proves the child belongs to it before it reads either.
     path(
         "teemad/<uuid:pk>/kirje/<str:kind>/<uuid:record_id>/eemalda/",
-        views.remove_record_view,
+        rail_and_note_views.remove_record_view,
         name="remove_record",
     ),
     # `Muuda kulgu` — which phases this file's rail shows, and when each is
@@ -407,14 +420,14 @@ urlpatterns = [
     # (`app/matters/models.py` `MatterTimelineStep`).
     path(
         "teemad/<uuid:pk>/menetluse-kulg/muuda/",
-        views.timeline_steps_view,
+        rail_and_note_views.timeline_steps_view,
         name="timeline_steps",
     ),
     # A click on one rail step: when is it expected? The phase key, or
     # `samm:<id>` for an added step (`set_rail_step_date`).
     path(
         "teemad/<uuid:pk>/menetluse-kulg/kuupaev/<str:key>/",
-        views.rail_step_date_view,
+        rail_and_note_views.rail_step_date_view,
         name="rail_step_date",
     ),
     # `+ Lisa fail` on a filed `Menetluse areng`: another paper supporting a step
@@ -429,7 +442,7 @@ urlpatterns = [
     # Matter at large, so it is addressed the way the correction above is, with
     # the Matter in the path so the view can prove the development belongs to it
     # before it reads either. The word that differs between the two addresses is
-    # the whole difference between the acts (app/matters/views.py,
+    # the whole difference between the acts (app/matters/rail_and_note_views.py,
     # `add_development_evidence_view`).
     #
     # One address for the form and the save, like every other pair on this
@@ -443,7 +456,7 @@ urlpatterns = [
     # recorded and who recorded it is part of the file (docs/adr/0084 §8).
     path(
         "teemad/<uuid:pk>/menetluse-areng/<uuid:development_id>/lisa-toend/",
-        views.add_development_evidence_view,
+        rail_and_note_views.add_development_evidence_view,
         name="add_development_evidence",
     ),
     # `+ Menetluse link`, and the correction to one. The same pair, spelled the
@@ -467,13 +480,17 @@ urlpatterns = [
     # created one is gone (docs/adr/0096 §6).
     path(
         "teemad/<uuid:pk>/menetluse-link/<uuid:link_id>/paranda/",
-        views.correct_procedural_link_view,
+        external_position_views.correct_procedural_link_view,
         name="correct_procedural_link",
     ),
     # `Lõpeta teema` — retired by docs/adr/0131 §11 and restored at the same
     # address by its amendment of 2026-10-25: Koda can finish a file whatever
     # its `Hetkeseis`, through `close_matter` and nothing beside it.
-    path("teemad/<uuid:pk>/lisa/lopeta/", views.close_from_workspace, name="close_from_workspace"),
+    path(
+        "teemad/<uuid:pk>/lisa/lopeta/",
+        record_add_views.close_from_workspace,
+        name="close_from_workspace",
+    ),
     # `+ Järgmine tegevus` and `Muuda` both post here — one endpoint, because
     # setting a step and replacing one are the same canonical act and
     # `set_next_action_for_new_work` already supersedes whatever it replaces.
@@ -491,22 +508,22 @@ urlpatterns = [
     # One address for the form and the save. GET opens the box in the row, POST
     # writes it — there is no state between them, so a second route would only
     # be a second place for the authorization to be written out
-    # (app/matters/views.py, `edit_entry_view`).
+    # (app/matters/timeline_views.py, `edit_entry_view`).
     path(
         "teemad/<uuid:pk>/sissekanne/<uuid:entry_id>/muuda/",
-        views.edit_entry_view,
+        timeline_views.edit_entry_view,
         name="edit_entry",
     ),
-    path("teemad/<uuid:pk>/jargmiseks/", views.set_action, name="set_action"),
+    path("teemad/<uuid:pk>/jargmiseks/", action_views.set_action, name="set_action"),
     # Planned future actions beside the current one (docs/adr/0143).
     path(
         "teemad/<uuid:pk>/planeeritud/",
-        views.add_planned_action_view,
+        action_views.add_planned_action_view,
         name="add_planned_action",
     ),
     path(
         "teemad/<uuid:pk>/planeeritud/<uuid:action_id>/muuda/",
-        views.change_planned_action_view,
+        action_views.change_planned_action_view,
         name="change_planned_action",
     ),
     # «Nihuta kuupäeva» — one internal task's day by a day, a week or a month,
@@ -514,7 +531,7 @@ urlpatterns = [
     # amendment of 2026-10-26).
     path(
         "teemad/<uuid:pk>/tegevus/<uuid:action_id>/nihuta/",
-        views.shift_action_date_view,
+        action_views.shift_action_date_view,
         name="shift_action_date",
     ),
     # The row menu's two forms, fetched the first time a Minu asjad row's `⋯`
@@ -533,30 +550,30 @@ urlpatterns = [
     ),
     path(
         "teemad/<uuid:pk>/planeeritud/<uuid:action_id>/tehtud/",
-        views.complete_planned_action_view,
+        action_views.complete_planned_action_view,
         name="complete_planned_action",
     ),
     path(
         "teemad/<uuid:pk>/planeeritud/<uuid:action_id>/eemalda/",
-        views.cancel_planned_action_view,
+        action_views.cancel_planned_action_view,
         name="cancel_planned_action",
     ),
     # `Arvamuse järelkontroll` — what a check found, and its day (docs/adr/0146).
     path(
         "teemad/<uuid:pk>/jarelkontroll/<uuid:action_id>/tehtud/",
-        views.check_follow_up_view,
+        action_views.check_follow_up_view,
         name="check_follow_up",
     ),
     path(
         "teemad/<uuid:pk>/jarelkontroll/<uuid:action_id>/kuupaev/",
-        views.reschedule_follow_up_view,
+        action_views.reschedule_follow_up_view,
         name="reschedule_follow_up",
     ),
     # «Planeeri järelkontroll» — a check a closure ended, planned again on a
     # reopened Teema by a person (owner decision D9, docs/adr/0146 §8).
     path(
         "teemad/<uuid:pk>/jarelkontroll/uuesti/<uuid:follow_up_id>/",
-        views.restart_follow_up_view,
+        action_views.restart_follow_up_view,
         name="restart_follow_up",
     ),
     # `Muuda` on a filed Kaasamine, under the record rather than under the
@@ -564,10 +581,10 @@ urlpatterns = [
     # the save, GET opening the box in the chronology row and POST writing it.
     # There is no state between them, so a second route would only be a second
     # place for the authorization to be written out
-    # (app/matters/views.py, `update_engagement_view`).
+    # (app/matters/engagement_views.py, `update_engagement_view`).
     path(
         "teemad/<uuid:pk>/kaasamine/<uuid:engagement_id>/muuda/",
-        views.update_engagement_view,
+        engagement_views.update_engagement_view,
         name="update_engagement",
     ),
     # `Lõpeta kaasamine` on a round that is still waiting for answers. Its own
@@ -575,7 +592,7 @@ urlpatterns = [
     # different acts on the same record: one rewrites what the round *was* and
     # this one decides it is over. POST only — there is no state to GET, since
     # the form is rendered inside the chronology row the answer swaps
-    # (app/matters/views.py, `complete_engagement_feedback_view`).
+    # (app/matters/engagement_views.py, `complete_engagement_feedback_view`).
     #
     # `Ootan tagasisidet` — the act that starts a round waiting, which
     # `+ Kaasamine` deliberately no longer asks about. Under the record rather
@@ -583,53 +600,55 @@ urlpatterns = [
     # (docs/adr/0091 §2).
     path(
         "teemad/<uuid:pk>/kaasamine/<uuid:engagement_id>/ootus/",
-        views.open_engagement_wait_view,
+        engagement_views.open_engagement_wait_view,
         name="open_engagement_wait",
     ),
     path(
         "teemad/<uuid:pk>/kaasamine/<uuid:engagement_id>/lopeta/",
-        views.complete_engagement_feedback_view,
+        engagement_views.complete_engagement_feedback_view,
         name="complete_engagement_feedback",
     ),
     path(
         "teemad/<uuid:pk>/jargmiseks/<uuid:action_id>/vaadatud/",
-        views.review_action,
+        action_views.review_action,
         name="review_action",
     ),
-    path("teemad/<uuid:pk>/vali/<str:field>/", views.update_field, name="update_field"),
+    path("teemad/<uuid:pk>/vali/<str:field>/", matter_edit_views.update_field, name="update_field"),
     path(
         "teemad/<uuid:pk>/kaasamine/<uuid:engagement_id>/lisa-fail/",
-        views.add_engagement_evidence_view,
+        engagement_views.add_engagement_evidence_view,
         name="add_engagement_evidence",
     ),
     path(
         "teemad/<uuid:pk>/arvamuse-tahtaeg/",
-        views.response_deadline_view,
+        matter_edit_views.response_deadline_view,
         name="response_deadline",
     ),
-    path("teemad/<uuid:pk>/luhikokkuvote/", views.update_summary, name="update_summary"),
-    path("teemad/<uuid:pk>/markmed/", views.save_note, name="save_note"),
+    path(
+        "teemad/<uuid:pk>/luhikokkuvote/", matter_edit_views.update_summary, name="update_summary"
+    ),
+    path("teemad/<uuid:pk>/markmed/", matter_edit_views.save_note, name="save_note"),
     path(
         "teemad/<uuid:pk>/dokumendid/toodokument/",
-        views.add_working_document,
+        matter_edit_views.add_working_document,
         name="add_working_document",
     ),
-    path("teemad/<uuid:pk>/ajalugu/", views.timeline_page, name="timeline_page"),
+    path("teemad/<uuid:pk>/ajalugu/", timeline_views.timeline_page, name="timeline_page"),
     # `Kõik muudatused` — the technical change log behind `Teema käik`. Its own
     # page rather than a third tab: the Matter has two tabs deliberately, and an
     # audit log is looked up rather than navigated between (docs/adr/0092 §11,
     # matters/partials/tabs.html).
-    path("teemad/<uuid:pk>/muudatused/", views.matter_changes, name="matter_changes"),
+    path("teemad/<uuid:pk>/muudatused/", timeline_views.matter_changes, name="matter_changes"),
     # Full-page posts. `seisukoht/salvesta/` (`update_position`) is gone: no
     # page had posted to it since docs/adr/0061, and owner decision D9
     # (2026-10-17) retired it (tests/test_retired_write_doors.py).
-    path("teemad/<uuid:pk>/taasava/", views.reopen, name="reopen"),
+    path("teemad/<uuid:pk>/taasava/", matter_edit_views.reopen, name="reopen"),
     # «Praegu avatud ka: …» (docs/adr/0266); app/accounts/middleware.py matches
     # this address to keep it out of the idle clocks.
-    path("teemad/<uuid:pk>/kohal/", views.also_open, name="also_open"),
+    path("teemad/<uuid:pk>/kohal/", timeline_views.also_open, name="also_open"),
     path(
         "teemad/<uuid:pk>/ootel-sulgemine/",
-        views.closure_hold_release,
+        matter_edit_views.closure_hold_release,
         name="closure_hold_release",
     ),
 ]

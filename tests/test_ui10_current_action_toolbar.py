@@ -11,7 +11,7 @@ What this module holds, server side:
   `aria-expanded` / `aria-controls`, and the three panels are siblings under the
   step's line in the same order — not `<details>`, not inside the group;
 * every panel's form posts the revision it was drawn from, spelled exactly as
-  `views.current_action_revision` spells it, and the same token is each
+  `matter_page_support.current_action_revision` spells it, and the same token is each
   panel's `data-draft-state`;
 * a stale revision is refused with `STALE_REVISION_REFUSAL` and nothing
   written — for `Muuda`, `Vaatasin üle` and `✓ Tehtud` alike — while the
@@ -45,7 +45,7 @@ from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.core.dates import format_estonian_date
 from app.documents.models import Document
-from app.matters import views
+from app.matters import matter_page_support
 from app.matters.forms import period_initial
 from app.matters.locks import CLOSED_MATTER_REFUSAL
 from app.matters.services import close_matter
@@ -172,7 +172,7 @@ def test_a_step_that_does_not_wait_has_no_review_button(signed_in, specialist, n
 def test_every_panel_posts_the_revision_it_was_drawn_from(signed_in, specialist, normal_matter):
     action = _wait(normal_matter, specialist)
     body = _detail(signed_in, normal_matter)
-    expected = views.current_action_revision(_open(normal_matter))
+    expected = matter_page_support.current_action_revision(_open(normal_matter))
 
     assert _revisions(body) == {expected}
     assert len(re.findall(r'name="revision" value="', _zone(body))) == 3
@@ -204,30 +204,30 @@ def test_a_refusal_reopens_its_own_panel_and_names_it_expanded(
 
 def test_the_hold_refuses_a_revision_another_save_replaced(specialist, normal_matter):
     action = _wait(normal_matter, specialist)
-    drawn = views.current_action_revision(action)
+    drawn = matter_page_support.current_action_revision(action)
     acknowledge_review(action=action, actor=specialist, next_review_date=datetime.date(2026, 12, 1))
 
-    with refused(views.STALE_REVISION_REFUSAL):
-        views._hold_the_drawn_revision(normal_matter, action.pk, drawn)
+    with refused(matter_page_support.STALE_REVISION_REFUSAL):
+        matter_page_support._hold_the_drawn_revision(normal_matter, action.pk, drawn)
 
 
 def test_the_hold_takes_the_current_revision_and_lets_an_unposted_one_pass(
     specialist, normal_matter
 ):
     action = _wait(normal_matter, specialist)
-    held = views._hold_the_drawn_revision(
-        normal_matter, action.pk, views.current_action_revision(action)
+    held = matter_page_support._hold_the_drawn_revision(
+        normal_matter, action.pk, matter_page_support.current_action_revision(action)
     )
     assert held is not None and held.pk == action.pk
-    assert views._hold_the_drawn_revision(normal_matter, action.pk, "") is None
+    assert matter_page_support._hold_the_drawn_revision(normal_matter, action.pk, "") is None
 
 
 def test_the_hold_refuses_a_step_of_another_matter(specialist, normal_matter):
     other = factories.MatterFactory(owner=specialist)
     action = _wait(other, specialist)
-    with refused(views.STALE_REVISION_REFUSAL):
-        views._hold_the_drawn_revision(
-            normal_matter, action.pk, views.current_action_revision(action)
+    with refused(matter_page_support.STALE_REVISION_REFUSAL):
+        matter_page_support._hold_the_drawn_revision(
+            normal_matter, action.pk, matter_page_support.current_action_revision(action)
         )
 
 
@@ -236,7 +236,7 @@ def test_a_muuda_drawn_before_a_review_does_not_save_the_old_day_back(
 ):
     """The case the brief names: `Vaatasin üle` saved, `Muuda` still open beside it."""
     action = _wait(normal_matter, specialist)
-    drawn = views.current_action_revision(action)
+    drawn = matter_page_support.current_action_revision(action)
     review = reverse(
         "matters:review_action", kwargs={"pk": normal_matter.pk, "action_id": action.pk}
     )
@@ -251,7 +251,7 @@ def test_a_muuda_drawn_before_a_review_does_not_save_the_old_day_back(
     )
 
     assert response.status_code == 400
-    assert views.STALE_REVISION_REFUSAL in response.content.decode()
+    assert matter_page_support.STALE_REVISION_REFUSAL in response.content.decode()
     current = _open(normal_matter)
     assert current.pk == action.pk, "nothing was superseded"
     assert (current.text, current.target_date) == (
@@ -261,12 +261,12 @@ def test_a_muuda_drawn_before_a_review_does_not_save_the_old_day_back(
     # What they typed comes back in the reopened form, now drawn from the new revision.
     body = response.content.decode()
     assert "Ootame vastust (parandatud)" in body
-    assert _revisions(body) == {views.current_action_revision(current)}
+    assert _revisions(body) == {matter_page_support.current_action_revision(current)}
 
 
 def test_a_review_drawn_before_another_review_is_refused(signed_in, specialist, normal_matter):
     action = _wait(normal_matter, specialist)
-    drawn = views.current_action_revision(action)
+    drawn = matter_page_support.current_action_revision(action)
     acknowledge_review(action=action, actor=specialist, next_review_date=datetime.date(2026, 12, 1))
     review = reverse(
         "matters:review_action", kwargs={"pk": normal_matter.pk, "action_id": action.pk}
@@ -275,7 +275,7 @@ def test_a_review_drawn_before_another_review_is_refused(signed_in, specialist, 
     response = signed_in.post(review, {"next_review_date": "8.12.2026", "revision": drawn})
 
     assert response.status_code == 400
-    assert views.STALE_REVISION_REFUSAL in response.content.decode()
+    assert matter_page_support.STALE_REVISION_REFUSAL in response.content.decode()
     assert _open(normal_matter).target_date == datetime.date(2026, 12, 1)
     assert (
         ChangeEvent.objects.filter(
@@ -288,7 +288,7 @@ def test_a_review_drawn_before_another_review_is_refused(signed_in, specialist, 
 def test_the_same_review_pressed_twice_is_still_one_review(signed_in, specialist, normal_matter):
     """ENG-021 survives the revision: the second press asks for the day the step already has."""
     action = _wait(normal_matter, specialist)
-    drawn = views.current_action_revision(action)
+    drawn = matter_page_support.current_action_revision(action)
     review = reverse(
         "matters:review_action", kwargs={"pk": normal_matter.pk, "action_id": action.pk}
     )
@@ -310,7 +310,7 @@ def test_a_completion_drawn_before_a_review_is_refused_and_writes_nothing(
     signed_in, specialist, normal_matter
 ):
     action = _wait(normal_matter, specialist)
-    drawn = views.current_action_revision(action)
+    drawn = matter_page_support.current_action_revision(action)
     acknowledge_review(action=action, actor=specialist, next_review_date=datetime.date(2026, 12, 1))
     entries = normal_matter.entries.count()
 
@@ -320,7 +320,7 @@ def test_a_completion_drawn_before_a_review_is_refused_and_writes_nothing(
     )
 
     assert response.status_code == 400
-    assert views.STALE_REVISION_REFUSAL in response.content.decode()
+    assert matter_page_support.STALE_REVISION_REFUSAL in response.content.decode()
     assert _open(normal_matter).pk == action.pk
     assert normal_matter.entries.count() == entries
     # The words are not lost: the refused form comes back open with them.
@@ -335,7 +335,10 @@ def test_the_current_revision_saves_from_every_panel(signed_in, specialist, norm
     assert (
         signed_in.post(
             review,
-            {"next_review_date": "4.12.2026", "revision": views.current_action_revision(action)},
+            {
+                "next_review_date": "4.12.2026",
+                "revision": matter_page_support.current_action_revision(action),
+            },
         ).status_code
         == 200
     )
@@ -343,7 +346,11 @@ def test_the_current_revision_saves_from_every_panel(signed_in, specialist, norm
     current = _open(normal_matter)
     response = signed_in.post(
         reverse("matters:set_action", kwargs={"pk": normal_matter.pk}),
-        _muuda(current, views.current_action_revision(current), text="Ootame vastust uuesti"),
+        _muuda(
+            current,
+            matter_page_support.current_action_revision(current),
+            text="Ootame vastust uuesti",
+        ),
     )
     assert response.status_code == 200
     replaced = _open(normal_matter)
@@ -353,7 +360,7 @@ def test_the_current_revision_saves_from_every_panel(signed_in, specialist, norm
         reverse("matters:complete_current_action", kwargs={"pk": normal_matter.pk}),
         {
             "action_id": str(replaced.pk),
-            "revision": views.current_action_revision(replaced),
+            "revision": matter_page_support.current_action_revision(replaced),
             "body": "Vastus saabus",
         },
     )
@@ -410,7 +417,7 @@ def test_a_validation_refusal_does_not_launder_a_stale_muuda(signed_in, speciali
     under the fresh token, and the corrected save put 20.11 back with a 200.
     """
     action = _wait(normal_matter, specialist, on=datetime.date(2026, 11, 20))
-    drawn = views.current_action_revision(action)
+    drawn = matter_page_support.current_action_revision(action)
     acknowledge_review(action=action, actor=specialist, next_review_date=datetime.date(2026, 12, 9))
     url = reverse("matters:set_action", kwargs={"pk": normal_matter.pk})
 
@@ -418,12 +425,14 @@ def test_a_validation_refusal_does_not_launder_a_stale_muuda(signed_in, speciali
 
     assert invalid.status_code == 400
     body = invalid.content.decode()
-    assert views.STALE_REVISION_REFUSAL in body, "a stale panel is refused as stale, first"
+    assert matter_page_support.STALE_REVISION_REFUSAL in body, (
+        "a stale panel is refused as stale, first"
+    )
     assert "Kirjuta järgmine tegevus." not in body
     # Redrawn from the step as it is now: the new day and the new token, never
     # the posted old day under the fresh token.
     current = _open(normal_matter)
-    assert _revisions(body) == {views.current_action_revision(current)}
+    assert _revisions(body) == {matter_page_support.current_action_revision(current)}
     muuda = body[body.index('id="lisa-jargmine"') :]
     muuda = muuda[: muuda.index("</form>")]
     assert 'value="9.12.2026"' in muuda
@@ -435,7 +444,7 @@ def test_a_validation_refusal_does_not_launder_a_stale_muuda(signed_in, speciali
         url, _muuda(action, drawn, text="Ootame vastust", when=datetime.date(2026, 11, 20))
     )
     assert again.status_code == 400
-    assert views.STALE_REVISION_REFUSAL in again.content.decode()
+    assert matter_page_support.STALE_REVISION_REFUSAL in again.content.decode()
     current = _open(normal_matter)
     assert (current.pk, current.target_date) == (action.pk, datetime.date(2026, 12, 9))
 
@@ -444,7 +453,7 @@ def test_a_validation_refusal_does_not_launder_a_stale_muuda(signed_in, speciali
         url,
         _muuda(
             current,
-            views.current_action_revision(current),
+            matter_page_support.current_action_revision(current),
             text="Ootame vastust",
             when=datetime.date(2026, 12, 9),
         ),
@@ -461,7 +470,7 @@ def test_a_stale_review_or_completion_is_refused_before_validation(
     signed_in, specialist, normal_matter, panel
 ):
     action = _wait(normal_matter, specialist)
-    drawn = views.current_action_revision(action)
+    drawn = matter_page_support.current_action_revision(action)
     acknowledge_review(action=action, actor=specialist, next_review_date=datetime.date(2026, 12, 9))
     if panel == "review":
         url = reverse(
@@ -475,9 +484,9 @@ def test_a_stale_review_or_completion_is_refused_before_validation(
     response = signed_in.post(url, data)
 
     assert response.status_code == 400
-    assert views.STALE_REVISION_REFUSAL in response.content.decode()
+    assert matter_page_support.STALE_REVISION_REFUSAL in response.content.decode()
     assert _revisions(response.content.decode()) == {
-        views.current_action_revision(_open(normal_matter))
+        matter_page_support.current_action_revision(_open(normal_matter))
     }
     assert _open(normal_matter).target_date == datetime.date(2026, 12, 9)
 
@@ -487,7 +496,7 @@ def test_a_matter_closed_meanwhile_gets_the_closed_refusal_not_the_stale_one(
     signed_in, specialist, normal_matter, panel
 ):
     action = _wait(normal_matter, specialist)
-    drawn = views.current_action_revision(action)
+    drawn = matter_page_support.current_action_revision(action)
     close_matter(
         matter=normal_matter, disposition="COMPLETED", actor=specialist, follow_ups_confirmed=True
     )
@@ -508,22 +517,22 @@ def test_a_matter_closed_meanwhile_gets_the_closed_refusal_not_the_stale_one(
     assert response.status_code == 400
     body = response.content.decode()
     assert CLOSED_MATTER_REFUSAL in body
-    assert views.STALE_REVISION_REFUSAL not in body
+    assert matter_page_support.STALE_REVISION_REFUSAL not in body
 
 
 def test_the_hold_says_closed_before_stale(specialist, normal_matter):
     action = _wait(normal_matter, specialist)
-    drawn = views.current_action_revision(action)
+    drawn = matter_page_support.current_action_revision(action)
     close_matter(
         matter=normal_matter, disposition="COMPLETED", actor=specialist, follow_ups_confirmed=True
     )
     with refused(CLOSED_MATTER_REFUSAL), transaction.atomic():
-        views._hold_the_drawn_revision(normal_matter, action.pk, drawn)
+        matter_page_support._hold_the_drawn_revision(normal_matter, action.pk, drawn)
 
 
 def test_a_stale_completion_with_a_file_stores_nothing(signed_in, specialist, normal_matter):
     action = _wait(normal_matter, specialist)
-    drawn = views.current_action_revision(action)
+    drawn = matter_page_support.current_action_revision(action)
     acknowledge_review(action=action, actor=specialist, next_review_date=datetime.date(2026, 12, 9))
     documents = Document.objects.count()
     stored = _evidence_files()
@@ -541,7 +550,7 @@ def test_a_stale_completion_with_a_file_stores_nothing(signed_in, specialist, no
     )
 
     assert response.status_code == 400
-    assert views.STALE_REVISION_REFUSAL in response.content.decode()
+    assert matter_page_support.STALE_REVISION_REFUSAL in response.content.decode()
     assert Document.objects.count() == documents
     assert _evidence_files() == stored
     assert _open(normal_matter).pk == action.pk

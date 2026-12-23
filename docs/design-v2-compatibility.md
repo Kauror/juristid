@@ -21,7 +21,7 @@ structure, then `03-BACKEND.md` read against this architecture, then `lisad/`.
 
 | | |
 | --- | --- |
-| **Existing** | `app/matters/my_work.py` (`build_my_work`), `app/matters/views.py:my_work`, `templates/matters/my_work.html`, rail blocks `quietrow`/`undatedrow`, horizon picker `?kuni=`, `workhead__summary` header figures. |
+| **Existing** | `app/matters/my_work.py` (`build_my_work`), `app/matters/my_work_views.py:my_work`, `templates/matters/my_work.html`, rail blocks `quietrow`/`undatedrow`, horizon picker `?kuni=`, `workhead__summary` header figures. |
 | **Design** | H1 «Minu asjad»; `seis seis--compact` strip under the title; four bands (Üle tähtaja / Sel nädalal / Järgmised 30 päeva / Hiljem); new *Aktiivsed teemad* section with chips, scoped search and one row per Matter; rail = Märkmed, Järgmise tegevuseta, Kuupäevata, statistics foldout; no green tick; no `X` key hint. |
 | **Approach** | Reuse `build_my_work` and the shared `work_items` read model; parameterise it with `subject`. Re-band in `work_items.py` (one change, three pages). Add a portfolio selector and a recent-activity selector on top of the existing `annotate_last_activity`/`activity_of`. Restyle the template. Drop the `workhead__summary` figures in favour of the shared `seis` component. |
 | **Conflict** | Band counters: the prototype still prints «8 tegevust», `01` §4 says bare number. `01` wins (DS-01). |

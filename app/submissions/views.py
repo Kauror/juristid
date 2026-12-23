@@ -31,7 +31,7 @@ from app.core.decorators import business_write_required
 from app.core.errors import DomainError
 from app.documents.models import Document, DocumentVersion
 from app.documents.uploads import read_upload
-from app.matters.views import get_visible_matter
+from app.matters.view_support import get_visible_matter
 from app.submissions.enums import SentAtPrecision, SubmissionStatus
 from app.submissions.forms import (
     REGISTER_PREFIX,

@@ -554,7 +554,7 @@ def test_splitting_the_composer_dropped_none_of_its_fields(client, specialist) -
     step that waits on somebody else, because `Vaatasin üle` is drawn beside
     that kind of step and no other (ENG-021).
     """
-    from app.matters.views import workspace_forms
+    from app.matters.matter_page_support import workspace_forms
 
     client.force_login(specialist)
     # One institution in the catalogue, because `+ Väline seisukoht` asks

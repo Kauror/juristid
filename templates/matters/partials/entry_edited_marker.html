@@ -15,7 +15,7 @@ it renders **empty and `hidden`** rather than being left out:
 
 `oob` is set only when this arrives as the answer to one entry's correction,
 where the meta line is not part of the response and has to be reached out of
-band (app/matters/views.py, `_entry_row`).
+band (app/matters/timeline_views.py, `_entry_row`).
 {% endcomment %}
 <span class="uxtl__where" id="sissekanne-{{ entry.pk }}-muudetud"
       {% if oob %}hx-swap-oob="outerHTML"{% endif %}

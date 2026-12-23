@@ -7,7 +7,7 @@ carrying the form; saving replaces it again with the corrected record. The
 `<article>` around it — the dot, the spine, the attached files — is
 never in the response, so a correction cannot move the row, cannot add a second
 line to the chronology and cannot turn a milestone into a work entry
-(matters/partials/timeline_items.html, app/matters/views.py
+(matters/partials/timeline_items.html, app/matters/matter_page_support.py
 `_external_position_row`). Deliberately the same shape as
 `matters/partials/engagement_row.html`, because it is the same interaction on a
 sibling record and two shapes would be two things to learn.
@@ -185,7 +185,7 @@ closure (docs/adr/0076 §2, docs/adr/0084 §8).
         not theirs to edit — it is what the record now says, offered so the two
         can be reconciled. Neither version is chosen for them, and nothing was
         written — not the metadata and not the source
-        (app/matters/views.py `update_external_position_view`).
+        (app/matters/external_position_views.py `update_external_position_view`).
       {% endcomment %}
       {% if external_position_conflict_milestone %}
         <div class="uxtl__conflict">
