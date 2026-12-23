@@ -1,9 +1,7 @@
 """The background virus check (docs/adr/0270).
 
 The scanner side runs against a socket server that speaks clamd's own protocol, because the
-framing is the thing under test. EICAR, the industry's harmless test string, is only ever sent
-over that socket and never written to a disk: a scanner on the developer's machine would take
-the file away.
+framing is the thing under test.
 """
 
 from __future__ import annotations
@@ -28,9 +26,9 @@ from tests.admin_session import apply_admin_gate, full_admin, technical_admin, v
 
 pytestmark = pytest.mark.django_db
 
-EICAR = (
-    r"X5O!P%@AP[4\PZX54(P^)7CC)7}$" + "EICAR-STANDARD-ANTIVIRUS-TEST-FILE" + r"!$H+H*"
-).encode()
+#: What the stand-in scanner calls a virus. Not EICAR: the test storage is a real folder, and the
+#: scanner on a developer's machine would take such a file away.
+BAD = b"made-up finding"
 VERSION = "ClamAV 1.5.5/28220/Wed Dec 23 06:28:08 2026"
 HALDUS = reverse("haldus:file_scan")
 
@@ -42,7 +40,7 @@ class FakeClamd:
         self.received: list[bytes] = []
         self.version = VERSION
         self.answer = lambda body: (
-            "stream: Eicar-Test-Signature FOUND" if EICAR in body else "stream: OK"
+            "stream: Eicar-Test-Signature FOUND" if BAD in body else "stream: OK"
         )
         self._server = socket.create_server(("127.0.0.1", 0))
         self.port = self._server.getsockname()[1]
@@ -212,7 +210,7 @@ def test_a_stored_file_that_is_not_its_checksum_is_not_called_clean(switched_on,
 
 @pytest.fixture
 def infected(switched_on, add) -> DocumentVersion:
-    version = add(b"algus " + EICAR + b" lopp")
+    version = add(b"algus " + BAD + b" lopp")
     assert file_scan.run_turn().found == 1
     return version
 
@@ -232,7 +230,7 @@ def test_a_found_file_gives_no_bytes_and_its_page_says_why(signed_in, infected, 
 
 
 def test_every_copy_of_the_content_is_locked(signed_in, infected, add) -> None:
-    copy = add(b"algus " + EICAR + b" lopp", "koopia.pdf")
+    copy = add(b"algus " + BAD + b" lopp", "koopia.pdf")
     assert signed_in.get(reverse("documents:download", args=[copy.pk])).status_code == 302
 
 
@@ -319,7 +317,7 @@ def test_the_administrator_switches_decides_and_reads_no_name_they_may_not_see(
     client.post(reverse("haldus:file_scan_switch"), {"sees": "1"})
     assert file_scan.control().enabled
 
-    version = add(EICAR, "Salajane pealkiri.pdf")
+    version = add(BAD, "Salajane pealkiri.pdf")
     file_scan.run_turn()
     page = client.get(HALDUS).content.decode()
     assert "Eicar-Test-Signature" in page and "Fail (.pdf)" in page

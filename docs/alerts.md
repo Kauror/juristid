@@ -13,7 +13,7 @@ working day. **INFO** — a digest; read it.
 
 | Key | Tier | Severity | What it means | First move |
 | --- | --- | --- | --- | --- |
-| `containers` | fast | CRIT | an expected container is not running or is unhealthy (the MCP trio only while `MONITOR_MCP_PROFILE_ON=1`); a tunnel the monitor restarted shows as `(restarted)` until it is healthy | `docker compose -p juristid-main -f … ps`; README "Everyday operations"; for `mcp-tunnel`, OPERATIONS.md "After recreating mcp" |
+| `containers` | fast | CRIT | an expected container is not running or is unhealthy (the MCP trio only while `MONITOR_MCP_PROFILE_ON=1`, the virus scanner pair only while `MONITOR_SCANNER_PROFILE_ON=1`); a tunnel the monitor restarted shows as `(restarted)` until it is healthy | `docker compose -p juristid-main -f … ps`; README "Everyday operations"; for `mcp-tunnel`, OPERATIONS.md "After recreating mcp" |
 | `healthz` | fast | CRIT | the public `/healthz` did not answer 200 ok | 503 = database (RECOVERY.md Scenario B); no answer = tunnel or web (RECOVERY.md "Cloudflare tunnel recovery") |
 | `db` | fast | CRIT | `pg_isready` failed inside the db container | RECOVERY.md Scenario B |
 | `space` | fast | WARN / CRIT | free space on the data or backup root below the thresholds (default 20 / 5 GiB) | the deploy preflight refuses below 2 GiB; do not free space by deleting Docker objects |
