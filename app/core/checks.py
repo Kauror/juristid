@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.core.checks import Error, Tags, Warning, register
+from django.db import DatabaseError
 
 from app.core import outbound
 
@@ -1312,17 +1313,30 @@ def check_instance_role(app_configs: Any = None, **kwargs: Any) -> list[Error]:
 
 @register(Tags.database)
 def check_instance_mark(app_configs: Any = None, **kwargs: Any) -> list[Error | Warning]:
-    """juristid.E064, W065: the database and the setting agree on which instance this is.
+    """juristid.E064, W065, E066: the database and the setting agree on which instance this is.
 
     The error is the forgotten setting: a restored copy that would act as the live instance.
     The warning is the forgotten mark on a test instance (app/core/instance_mark.py). Read
     at every start of `web` (scripts/serve-after-checks.sh) and of the ChatGPT connector.
+    A database that does not answer cannot say it, so real data is not served until it does:
+    Compose starts the process again.
     """
     if not _names_default(kwargs):
         return []
     from app.core import instance_mark
 
-    marked = instance_mark.is_marked_test()
+    try:
+        marked = instance_mark.is_marked_test()
+    except DatabaseError as error:
+        if not settings.REAL_DATA_ALLOWED:
+            return []
+        return [
+            Error(
+                f"Whether this database is a test copy could not be read ({type(error).__name__}).",
+                hint="The process starts once the database answers.",
+                id="juristid.E066",
+            )
+        ]
     is_test = outbound.instance_role() == outbound.TEST
     if marked and not is_test:
         return [

@@ -56,7 +56,22 @@ attempt's `log`, and call Juristid's developers before changing anything. The ba
 * The site is open and something does not work: the previous version is not proven on the changed database, so the updater
   did not step back. The way forward is a new release.
 
-A `juristid_failed_…` database is dropped by a person, once the developers say that it is no longer needed.
+* The site is closed: a data step deleted or changed stored files. Their bytes are in the backup root's `evidence/`
+  folder. Put them back together with the developers, then remove `NEEDS-A-PERSON`.
+
+## Databases that a way back kept
+
+After a way back, the changed database stays beside the restored one, in the same PostgreSQL, under a name such as
+`juristid_failed_12_20270115020304` or `juristid_partial_20270115020304`. **It is a complete copy of confidential data and takes as
+much space as the real one.** `status.json` names every such database (`kept_databases`), and a refusal for lack of space
+names them too. Nothing removes them by itself: that is a person's job, and is soon done.
+
+Ask the developers whether it is still needed for finding the fault. Then list them and drop that one:
+
+    docker exec juristid-main-db psql -U juristid -d postgres -c '\l juristid_*'
+    docker exec juristid-main-db psql -U juristid -d postgres -c 'DROP DATABASE juristid_failed_12_20270115020304'
+
+Never drop the one called `juristid`: that is the real one.
 
 ## When a message says that an update waits for IT
 

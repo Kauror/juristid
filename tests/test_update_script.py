@@ -71,7 +71,12 @@ if [ "$verb" = run ]; then
     *recovery_fingerprint*--compare*) word=compare; cat > /dev/null ;;
     *) word="$3" ;;
   esac
-  say "run $tag $service $word"; gate "$word"
+  say "run $tag $service $word"
+  [ ! -e "harm-$word" ] || rm "$JURISTID_DATA_ROOT/evidence/a letter.pdf"
+  # As the evidence storage does: an object that is there is never written again.
+  added="$JURISTID_DATA_ROOT/evidence/added.pdf"
+  [ "$word" != apply_list ] || [ -e "$added" ] || echo new > "$added"
+  gate "$word"
   case "$word" in
     showmigrations) cat plan ;;
     recovery_fingerprint) echo '{"rows": 1}' ;;
@@ -105,6 +110,7 @@ case "$q" in
   *"RENAME TO "*) gate rename; n="${q##* }"; say "rename ${n%_*}"
     grep -vx juristid dbs > d2; mv d2 dbs; echo "$n" >> dbs; gate renamed ;;
   ANALYZE) say analyze ;;
+  *"datname ~ "*) grep -E '^juristid_(failed|partial)_' dbs || true ;;
   *) echo 0 ;;
 esac
 """
@@ -159,6 +165,7 @@ class Server:
         _write(self.fake / "image-id", _image()["id"] + "\n")
         _write(self.data / "config" / "juristid.env", "JURISTID_INSTANCE_ROLE=live\n")
         _write(self.state / "installed", f"SEQUENCE=4\nREVISION={OLD}\n")
+        _write(self.data / "evidence" / "a letter.pdf", "synthetic")
         (root / "backups").mkdir()
         _write(root / "compose.yml", "services: {}\n")
         key = root / "live-key"
@@ -415,6 +422,7 @@ def test_before_opening_the_database_is_put_back_and_the_changed_one_kept(server
     assert server.serves(OLD_TAG)
     kept = [name for name in server.databases() if name.startswith("juristid_failed_5_")]
     assert len(kept) == 1 and "juristid" in server.databases()
+    assert server.result()["kept_databases"] == kept
     calls = server.calls()
     assert calls.index("pg_restore") < calls.index("analyze")
     assert calls.index("analyze") < calls.index(f"run {OLD_TAG} web compare")
@@ -424,6 +432,19 @@ def test_before_opening_the_database_is_put_back_and_the_changed_one_kept(server
     (server.fake / f"fail-{step}").unlink()
     assert server.run("--release-dir", str(server.release), "--again").returncode == 0
     assert server.serves(NEW_TAG)
+
+
+@pytest.mark.parametrize("also_fails", [False, True])
+def test_a_data_step_that_deletes_a_stored_file_stops_with_the_site_closed(server, also_fails):
+    server.publish(data_steps=[["apply_list"]])
+    server.put("harm-apply_list")
+    if also_fails:
+        server.put("fail-apply_list")
+    done = server.run()
+    assert done.returncode == 5, done.stdout + done.stderr
+    assert "stored files" in server.result()["step"]
+    assert "web" not in server.running()
+    assert "pg_restore" not in server.calls()
 
 
 def test_a_release_that_changes_no_data_goes_back_without_a_restore(server):
@@ -470,8 +491,37 @@ def test_a_version_that_stops_answering_in_its_first_half_hour_steps_back(server
     assert "pg_restore" not in server.calls()
 
 
-def test_after_opening_an_unproven_release_never_goes_back_by_itself(server):
-    server.publish(kind="chosen", not_before="2026-12-28T20:00:00Z", previous_works_on_schema=False)
+def test_after_opening_the_old_version_gets_its_own_search_index(server):
+    server.publish(search_rebuild=True)
+    server.put(f"fail-serve-{NEW_TAG}")
+    assert server.run().returncode == 4
+    calls = server.calls()
+    rebuilt = calls.index(f"run {OLD_TAG} web rebuild_search_index")
+    assert rebuilt > calls.index(f"up {OLD_TAG} {' '.join(RUNNING)}")
+
+
+def test_a_power_cut_while_stepping_back_does_not_try_the_new_version_again(server):
+    server.put(f"fail-serve-{NEW_TAG}")
+    server.put(f"die-up-{OLD_TAG}")
+    server.run()
+    (server.fake / f"fail-serve-{NEW_TAG}").unlink()
+    assert server.run("--resume").returncode == 4
+    assert server.serves(OLD_TAG)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {
+            "kind": "chosen",
+            "not_before": "2026-12-28T20:00:00Z",
+            "previous_works_on_schema": False,
+        },
+        {"data_steps": [["apply_list"]]},
+    ],
+)
+def test_after_opening_an_unproven_release_never_goes_back_by_itself(server, change):
+    server.publish(**change)
     server.put(f"fail-serve-{NEW_TAG}")
     assert server.run().returncode == 5
     assert "pg_restore" not in server.calls()

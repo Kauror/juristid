@@ -25,10 +25,15 @@
 #   changed, never opened        the changed database is renamed and kept, the backup is restored
 #                                as a new one and compared with its fingerprint, the previous
 #                                version starts. Nobody could write in between: nothing is lost
-#   opened, did not come up      the previous version starts on the SAME database, when the
-#                                release says it is proven there. Otherwise a person decides
+#   opened, did not come up      the previous version starts on the SAME database, when it is
+#                                proven there and no data step ran, and gets its own search
+#                                index back. Otherwise a person decides
 #
 # Once the site has been opened no backup is restored here, ever: that would erase work.
+#
+# Only the database is put back, never stored files. So a data step in a signed release may ADD
+# files; it never deletes or changes one (docs/adr/0273, rule 9). That is checked after the
+# steps, and a person is needed when one did: the files' bytes are in the backup's own pool.
 #
 # A power cut leaves a journal; the next run reads it and finishes the way back (or, when the
 # trial had passed, the opening) before anything else.
@@ -133,9 +138,9 @@ trap cleanup EXIT
 
 # Written whole and renamed, so a power cut leaves the old one or the new one.
 PHASE="" SEQUENCE="" VERSION="" REVISION="" TARGET_TAG="" PREVIOUS_TAG="" PREVIOUS_REVISION=""
-PREVIOUS_WORKS="" SERVICES="" SET_DIR="" ATTEMPT="" KEPT_AS=""
+PREVIOUS_WORKS="" SEARCH_REBUILD="" SERVICES="" SET_DIR="" ATTEMPT="" KEPT_AS=""
 JOURNAL_KEYS=(PHASE SEQUENCE VERSION REVISION TARGET_TAG PREVIOUS_TAG PREVIOUS_REVISION
-  PREVIOUS_WORKS SERVICES SET_DIR ATTEMPT KEPT_AS)
+  PREVIOUS_WORKS SEARCH_REBUILD SERVICES SET_DIR ATTEMPT KEPT_AS)
 phase() {
   local key
   PHASE="$1"
@@ -151,11 +156,17 @@ read_journal() {
   done <"$JOURNAL"
 }
 
+# The databases a way back left behind: whole copies of the data, which a person removes.
+kept_databases() {
+  sql postgres "SELECT datname FROM pg_database WHERE datname ~ '^juristid_(failed|partial)_' ORDER BY 1" 2>/dev/null || true
+}
+
 # finish RESULT STEP: the status file, which is all a person without access is ever told.
 finish() {
   jq -n --arg version "$VERSION" --arg sequence "$SEQUENCE" --arg result "$1" --arg step "$2" \
-    --arg at "$(date -u +%FT%TZ)" \
-    '{version: $version, sequence: ($sequence | tonumber), result: $result, step: $step, at: $at}' \
+    --arg at "$(date -u +%FT%TZ)" --arg kept "$(kept_databases)" \
+    '{version: $version, sequence: ($sequence | tonumber), result: $result, step: $step, at: $at,
+      kept_databases: ($kept | split("\n") | map(select(. != "")))}' \
     >"$STATE/status.json.new"
   mv -f -- "$STATE/status.json.new" "$STATE/status.json"
   printf '%s %s sequence=%s result=%s step=%s\n' "$(date -u +%FT%TZ)" "$VERSION" "$SEQUENCE" "$1" "$2" \
@@ -291,6 +302,15 @@ restore_database() {
     <"$ATTEMPT/fingerprint.json" >"$ATTEMPT/fingerprint-after.txt" 2>&1
 }
 
+# Every stored file with its size and time; and whether all that were there before the data steps
+# still are, unchanged. Without data steps there is no list and nothing to ask.
+stored_files() { (cd -- "$DATA_ROOT/evidence" && find . -type f -printf '%P %s %T@\n') | LC_ALL=C sort; }
+files_intact() {
+  [ -f "$ATTEMPT/files-before" ] || return 0
+  stored_files >"$ATTEMPT/files-after" || return 1
+  [ -z "$(LC_ALL=C comm -23 "$ATTEMPT/files-before" "$ATTEMPT/files-after")" ]
+}
+
 # go_back WHY: from whatever phase the journal says, to the previous version. Never returns.
 go_back() {
   local why="$1"
@@ -300,17 +320,26 @@ go_back() {
     changing | restoring)
       # A start that half worked before a power cut must not hold the database.
       stop_services || person_needed "$why; the services could not be stopped for the restore"
+      files_intact ||
+        person_needed "$why; a data step deleted or changed stored files. The site is closed; their bytes are in the backup's pool"
       restore_database ||
         person_needed "$why; the backup could not be restored. The site is closed; the set is $SET_DIR"
       phase restored
       ;;
-    opening | watching)
+    opening | watching | stepping-back)
       [ "$PREVIOUS_WORKS" = true ] ||
-        person_needed "$why; the previous version is not proven on this database, and no backup is restored after opening"
+        person_needed "$why; the previous version is not proven on this data, and no backup is restored after opening"
+      phase stepping-back # From here an interrupted run does not try the new version again.
       stop_services || person_needed "$why; the services could not be stopped"
       ;;
   esac
   start_version "$PREVIOUS_TAG" || person_needed "$why; the previous version did not start"
+  # The index on this database was built for the new version. The site is open meanwhile, and a
+  # search that finds less is no reason to close it.
+  if [ "$PHASE" = stepping-back ] && [ "$SEARCH_REBUILD" = true ]; then
+    once "$PREVIOUS_TAG" 3600 web python manage.py rebuild_search_index </dev/null ||
+      why="$why; the search index could not be rebuilt for the previous version"
+  fi
   rm -f -- "$JOURNAL"
   finish went-back "$why"
   exit 4
@@ -378,7 +407,8 @@ verify --archive "$WORK/$ARCHIVE"
 VERSION="$(field .version)"
 REVISION="$(field .revision)"
 TARGET_TAG="${REVISION:0:12}"
-PREVIOUS_WORKS="$(field .previous_works_on_schema)"
+# The rule of a return release (scripts/ci/release_json.py, make_return).
+PREVIOUS_WORKS="$(field '.data_steps == [] and (.migrations == [] or .previous_works_on_schema)')"
 IS_RETURN="$(field .is_return)"
 SEARCH_REBUILD="$(field .search_rebuild)"
 field '.migrations[]' | sort >"$WORK/signed-migrations"
@@ -400,7 +430,8 @@ actual="$(stack "$PREVIOUS_TAG" exec -T web cat /app/GIT_SHA </dev/null | tr -d 
 database_kib="$(($(sql postgres "SELECT pg_database_size('juristid')") / 1024))"
 needed_kib=$((MINIMUM_FREE_GIB * 1024 * 1024 + 2 * database_kib))
 for root in "$DATA_ROOT" "$BACKUP_ROOT"; do
-  [ "$(free_kib "$root")" -ge "$needed_kib" ] || refuse "not enough free space at $root"
+  [ "$(free_kib "$root")" -ge "$needed_kib" ] ||
+    refuse "not enough free space at $root. Databases kept from earlier attempts: $(kept_databases | tr '\n' ' ')"
 done
 
 owner="$(sql juristid "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = current_database()")"
@@ -473,11 +504,17 @@ if [ -s "$WORK/signed-migrations" ]; then
     manage 600 migrate database_roles --apply-runtime-grants || go_back "the runtime's grants failed"
   fi
 fi
+if [ "$(field '.data_steps | length')" != 0 ]; then
+  stored_files >"$ATTEMPT/files-before.new" || go_back "the stored files could not be listed"
+  mv -- "$ATTEMPT/files-before.new" "$ATTEMPT/files-before"
+fi
 while IFS= read -r step; do
   [ -n "$step" ] || continue
   mapfile -t words < <(jq -r '.[]' <<<"$step")
   manage 3600 web "${words[@]}" || go_back "the data step ${words[0]} failed"
 done < <(field '.data_steps[] | tojson')
+files_intact || go_back "a data step broke the rule for stored files"
+rm -f -- "$ATTEMPT/files-before" "$ATTEMPT/files-after"
 if [ "$SEARCH_REBUILD" = true ]; then
   manage 3600 web rebuild_search_index || go_back "the search index could not be rebuilt"
 fi
