@@ -198,7 +198,7 @@ def _load(root: Path) -> str:
     return out.getvalue()
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_everything_is_built_up_again_from_the_export_alone(world, exported, tmp_path):
     assert "Everything is as in the export." in _load(exported)
 
@@ -216,7 +216,7 @@ def test_everything_is_built_up_again_from_the_export_alone(world, exported, tmp
         assert (second / name).read_bytes() == (exported / name).read_bytes(), name
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_the_guards_are_back_on_and_nobody_can_sign_in(world, exported):
     _load(exported)
 
@@ -228,7 +228,7 @@ def test_the_guards_are_back_on_and_nobody_can_sign_in(world, exported):
         assert user.capability_overrides == {}
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_a_row_that_points_nowhere_stops_the_loading_and_leaves_nothing(world, exported):
     path = exported / "andmed" / "organisations.Organisation.jsonl"
     path.write_text("", encoding="utf-8")

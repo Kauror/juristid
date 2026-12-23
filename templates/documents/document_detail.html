@@ -202,6 +202,23 @@
       </dl>
       <p class="cardnote">Muutumatu tõend. Baidid ei muutu kunagi — parandus on uus versioon.</p>
 
+      {% if left_out %}
+        <section class="docdata__part" aria-labelledby="lisamata-heading">
+          <h3 class="sectionlabel" id="lisamata-heading">
+            {% if is_signed_container %}Ümbrikust lisamata jäänud failid{% else %}Kirjast lisamata jäänud failid{% endif %}
+            <span class="sectionlabel__count">{{ left_out|length }}</span>
+          </h3>
+          <ul class="filelist">
+            {% for part in left_out %}
+              <li class="filelist__item">
+                <span>{{ part.filename }}</span>
+                <span class="filelist__meta">{{ part.reason }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
       <details class="disclosure docdata" id="dokumendi-andmed" {% disclosure "document.data" %}>
         <summary>Dokumendi andmed</summary>
         <dl class="detailgrid detailgrid--wrap">

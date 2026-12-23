@@ -53,7 +53,7 @@ from app.core.http import content_disposition, head_response, is_head
 from app.core.middleware import NO_STORE
 from app.documents import inline
 from app.documents.containers import is_signed_container_version
-from app.documents.email_intake import attachments_of, parent_email_of
+from app.documents.email_intake import attachments_of, left_out_parts, parent_email_of
 from app.documents.enums import DerivativeKind, DerivativeStatus, DocumentRole
 from app.documents.extraction.orchestrator import derivative_storage
 from app.documents.models import Document, DocumentDerivative, DocumentVersion
@@ -700,6 +700,8 @@ def document_detail(request: HttpRequest, pk: Any) -> HttpResponse:
             "attachments": (
                 attachments_of(version, viewer=viewer_for(request)) if version is not None else []
             ),
+            # Files the message or container carried that were not added, and why.
+            "left_out": left_out_parts(version) if version is not None else [],
             # A signed container's files read as its contents, not as a message's
             # attachments; the same rows, other words (KO 9.12.2026).
             "is_signed_container": (version is not None and is_signed_container_version(version)),
