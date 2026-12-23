@@ -72,6 +72,7 @@ if [ "$verb" = run ]; then
     *) word="$3" ;;
   esac
   say "run $tag $service $word"
+  [ "$word" != deployment_readiness ] || cat readiness 2>/dev/null || true
   [ ! -e "harm-$word" ] || rm "$JURISTID_DATA_ROOT/evidence/a letter.pdf"
   # As the evidence storage does: an object that is there is never written again.
   added="$JURISTID_DATA_ROOT/evidence/added.pdf"
@@ -293,11 +294,12 @@ def test_a_good_update(server):
     assert server.databases() == ["postgres", "juristid"]
     calls = server.calls()
     order = ["load", f"run {NEW_TAG} web showmigrations", f"run {OLD_TAG} web recovery_fingerprint"]
+    order.insert(2, f"run {OLD_TAG} web deployment_readiness")
     order += ["backup", "verify", f"run {NEW_TAG} web migrate", f"run {NEW_TAG} web trial"]
     order += [f"up {NEW_TAG} {' '.join(RUNNING)}"]
     assert [c for c in calls if not c.startswith("stop")] == order
     stopped = next(i for i, c in enumerate(calls) if c.startswith("stop"))
-    assert calls.index(order[1]) < stopped < calls.index(order[2])
+    assert calls.index(order[2]) < stopped < calls.index(order[3])
     assert (server.state / "installed").read_text().startswith("SEQUENCE=5\nREVISION=" + "a" * 40)
     assert server.result()["result"] == "installed"
     assert not (server.state / "journal").exists()
@@ -405,6 +407,22 @@ def test_what_is_not_right_leaves_the_site_alone(server, break_it, code, reason)
     assert not list(server.state.glob("work.*"))
 
 
+def test_a_running_version_that_is_unwell_is_named_and_the_site_stays_open(server):
+    server.put("readiness", "This deployment is not ready:\n  - 16 organisations are missing.\n")
+    server.put("fail-deployment_readiness")
+    done = server.run()
+    assert done.returncode == 1
+    assert "not ready itself: 16 organisations are missing." in done.stdout
+    assert _untouched(server)
+
+
+def test_an_urgent_release_may_be_the_repair(server):
+    server.publish(kind="urgent")
+    server.put("fail-deployment_readiness")
+    assert server.run().returncode == 0
+    assert server.serves(NEW_TAG)
+
+
 def test_a_link_in_the_release_folder_is_not_followed(server):
     real = server.root / "elsewhere"
     (server.release / "release.json").rename(real)
@@ -493,6 +511,32 @@ def test_after_opening_the_old_version_takes_over_the_same_database(server):
     assert server.serves(OLD_TAG)
     assert "pg_restore" not in server.calls()
     assert server.databases() == ["postgres", "juristid"]
+
+
+def test_after_a_way_back_the_repairing_release_installs(server):
+    """The database keeps 0005, and the version that runs calls itself older than it."""
+    server.put(f"fail-serve-{NEW_TAG}")
+    assert server.run().returncode == 4
+    (server.fake / f"fail-serve-{NEW_TAG}").unlink()
+    server.put("fail-deployment_readiness")
+    server.put("plan", "[X]  core.0005_instance_mark\n[ ]  core.0006_repair\n")
+    both = ["core.0005_instance_mark", "core.0006_repair"]
+    server.publish(sequence=6, migrations=both, previous_works_on_schema=True)
+    done = server.run()
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert server.serves(NEW_TAG)
+    assert not (server.state / "ahead").exists()
+
+
+def test_after_a_way_back_other_migrations_are_still_refused(server):
+    server.put(f"fail-serve-{NEW_TAG}")
+    assert server.run().returncode == 4
+    server.put("plan", "[X]  core.0005_instance_mark\n[ ]  core.0007_x\n")
+    server.publish(sequence=6, migrations=["core.0005_instance_mark", "core.0006_repair"])
+    done = server.run()
+    assert done.returncode == 1
+    assert "signed ones" in done.stdout
+    assert server.serves(OLD_TAG)
 
 
 def test_a_version_that_stops_answering_in_its_first_half_hour_steps_back(server):
