@@ -174,10 +174,10 @@ def test_a_test_instance_with_the_live_file_is_refused(settings, name) -> None:
     assert check_instance_role() == []
 
 
-def test_a_real_data_instance_without_a_role_is_warned_about(settings) -> None:
+def test_a_real_data_instance_without_a_role_is_refused(settings) -> None:
     settings.JURISTID_INSTANCE_ROLE = ""
     settings.REAL_DATA_ALLOWED = True
-    assert [p.id for p in check_instance_role_is_named()] == ["juristid.W063"]
+    assert [p.id for p in check_instance_role_is_named()] == ["juristid.E063"]
     settings.JURISTID_INSTANCE_ROLE = "live"
     assert check_instance_role_is_named() == []
 
