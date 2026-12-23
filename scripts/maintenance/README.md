@@ -12,14 +12,17 @@ What already exists and is **not** duplicated here:
 | Containers, `/healthz`, DB, free space, backup age, sync night, auth failures | `scripts/deploy/juristid-monitor.sh` (tiers fast/daily/weekly) |
 | Application readiness | `manage.py production_status` (its readiness row writes and removes a zero-byte probe file on each storage root) |
 | Backup set verification | `scripts/deploy/juristid-verify-backup.sh`, `juristid-check-backup-age.sh` |
+| Old backup sets, database dumps and release folders | `scripts/deploy/juristid-retention.sh` (dry run by default; the nightly backup runs it with `--apply`, ADR 0267) |
 | Lovable sync state | `manage.py lovable_sync status --json`, `report --json` (read-only) |
 | Old Docker images | the host's daily `prune_docker.sh` (keeps the newest four `juristid-main-web` tags) |
 | Orphaned evidence | `manage.py prune_orphaned_evidence` — **never on production without an owner decision** (ADR 0203 rollback) |
 
 ## `juristid-release-artifacts.sh` (host)
 
-The release kits copy `juristid-main-web-<sha12>.tar.gz` (≈155 MB each) onto
-the host, and nothing removed them: 118 had built up by 2026-11-04. This script
+Since 23.12.2026 whole release folders older than a week go every night (ADR 0267);
+this script remains for removing archives sooner, by a reviewed plan. The release
+kits copy `juristid-main-web-<sha12>.tar.gz` (≈155 MB each) onto the host, and
+nothing removed them: 118 had built up by 2026-11-04. This script
 applies the image policy to the archives. An archive stays while its image is
 running, still in Docker (the prune window), or named as a rollback target by a
 protected kit's `release.env`, or passed with `--keep`. It touches only files

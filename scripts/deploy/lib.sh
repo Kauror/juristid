@@ -37,13 +37,13 @@ die() {
 # for a test harness, never for a deployment.
 JURISTID_HOST_LOCK="${JURISTID_HOST_LOCK:-/tmp/juristid-host-lock}"
 
-#: A lock may be taken over only when its holder was a backup or a Lovable
-#: sync, that process is gone, and the lock is older than
+#: A lock may be taken over only when its holder was a backup, the retention
+#: that follows it (docs/adr/0267) or a Lovable sync, that process is gone, and the lock is older than
 #: JURISTID_STALE_LOCK_MINUTES (quality audit QA26-ARCH-05: a killed holder
 #: made every later backup and sync skip until a person removed it). A
 #: release's or a restore's lock is never taken over: a release STOP leaves
 #: it on purpose, for a person to settle.
-JURISTID_STALE_LOCK_OWNERS="backup lovable-sync"
+JURISTID_STALE_LOCK_OWNERS="backup retention lovable-sync"
 JURISTID_STALE_LOCK_MINUTES="${JURISTID_STALE_LOCK_MINUTES:-30}"
 
 host_lock_is_stale() {

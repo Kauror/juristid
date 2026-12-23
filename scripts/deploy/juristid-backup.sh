@@ -77,9 +77,8 @@
 #
 # THIS SCRIPT NEVER DELETES ANYTHING. Not an old backup set, not a mirror entry,
 # not a partial artifact belonging to another run. The one exception is its own
-# scratch listings, in a private temporary directory removed on exit. Retention is an operations
-# decision nobody has taken yet (docs/open-decisions.md), and creating backups
-# safely is the more urgent half.
+# scratch listings, in a private temporary directory removed on exit. Old sets
+# are deleted by juristid-retention.sh, after the nightly run (docs/adr/0267).
 
 set -euo pipefail
 
