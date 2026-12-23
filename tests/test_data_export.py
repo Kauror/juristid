@@ -26,7 +26,7 @@ from django.utils import timezone
 
 from app.accounts.models import User
 from app.audit.models import SecurityAuditEvent
-from app.data_export import exporter
+from app.data_export import catalogue, exporter
 from app.data_export.checks import check_folder
 from app.data_export.files import Folder, safe_name
 from app.legacy_import.opinion_binary import OpinionArchiveBinary
@@ -400,6 +400,57 @@ def test_too_little_space_stops_it_before_the_first_file(world, tmp_path):
         _command(tmp_path, world.administrator.upn, reserve_gb=10_000_000)
 
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("stage", ["_letters_without_teema", "_other_archive_files", "_listing"])
+def test_a_disk_that_fills_up_later_stops_it_and_it_looks_unfinished(
+    world, tmp_path, monkeypatch, stage
+):
+    export = exporter.Export(tmp_path, reserve_bytes=0, now=NOW)
+    real = getattr(export, stage)
+
+    def filled_up():
+        export.reserve_bytes = 1 << 60
+        real()
+
+    monkeypatch.setattr(export, stage, filled_up)
+
+    with pytest.raises(exporter.NotEnoughSpace):
+        export.run()
+    assert [path.name for path in tmp_path.iterdir()] == [export.root.name]
+
+
+@pytest.mark.django_db
+def test_the_space_asked_for_covers_what_is_written(world, tmp_path, monkeypatch):
+    monkeypatch.setattr(exporter, "TABLES_ALLOWANCE", 0)
+    needed = exporter.Export(tmp_path, reserve_bytes=0, now=NOW)._bytes_needed()
+
+    root, _ = _run(tmp_path)
+
+    copied = [
+        path
+        for path in root.rglob("*")
+        if path.is_file()
+        and ({"failid", "arhiivifailid", "onenote-xml"} & set(path.relative_to(root).parts[:-1]))
+    ]
+    assert copied
+    assert needed >= sum(path.stat().st_size for path in copied)
+
+
+@pytest.mark.django_db
+def test_a_table_nobody_has_decided_about_stays_inside_and_is_reported(
+    world, tmp_path, monkeypatch
+):
+    label = "taxonomy.Tag"
+    monkeypatch.setattr(catalogue, "EXPORTED", catalogue.EXPORTED - {label})
+
+    root, _ = _run(tmp_path)
+
+    outcome = json.loads((root / "kontroll.json").read_text(encoding="utf-8"))
+    assert outcome["terviklik"] is False
+    assert any(label in problem for problem in outcome["probleemid"])
+    assert not (root / "andmed" / f"{label}.jsonl").exists()
 
 
 @pytest.mark.parametrize(

@@ -9,7 +9,9 @@ of all of it against the database (docs/data-export.md, docs/adr/0268).
 Restricted content is included. So the command asks who is exporting, refuses
 anybody who does not administer accounts, and leaves an audit row before the
 first byte and another at the end. The database is only read, apart from those
-two rows. Exit 1 when the check found anything Juristid holds missing.
+two rows. On the server it is started by scripts/deploy/juristid-export.sh, which
+keeps it away from releases and the night's jobs. Exit 1 when the check found
+anything Juristid holds missing.
 """
 
 from __future__ import annotations

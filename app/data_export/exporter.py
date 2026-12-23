@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any, BinaryIO
 
 from django.conf import settings
+from django.core.exceptions import SuspiciousFileOperation
 from django.core.files.storage import storages
 from django.db import connection, transaction
 from django.db.models import Sum
@@ -41,7 +42,7 @@ from app.data_export.files import (
 from app.documents.models import DocumentVersion
 from app.legacy_import.onenote_coverage_models import OneNotePageRevision
 from app.legacy_import.opinion_archive import OpinionArchiveItem
-from app.legacy_import.opinion_binary import OpinionArchiveBinary
+from app.legacy_import.opinion_binary import OpinionArchiveBinary, OpinionArchiveMatterLink
 from app.legacy_import.postipoiss_models import PostipoissLetter, PostipoissLetterFile
 from app.legacy_import.source_originals import OriginalUnavailable, open_original
 from app.legacy_import.source_pages import (
@@ -50,6 +51,7 @@ from app.legacy_import.source_pages import (
     LegacySourceResourceImport,
 )
 from app.matters.models import Matter
+from app.related_materials.models import MatterBackgroundMaterial
 
 FORMAT_VERSION = 1
 UNFINISHED = ".pooleli"
@@ -58,7 +60,9 @@ GIB = 1 << 30
 #: Teemad handled together: one query per kind of record for this many of them.
 BATCH = 25
 
-#: Room for the tables and pages beside the copied files.
+#: Room for the tables and pages beside the copied files. On 23.12.2026 every exported
+#: row together was about 0.6 GB as text, two thirds of it the words read out of files,
+#: which are written once; what is written twice (table and Teema) is the smaller part.
 TABLES_ALLOWANCE = 2 * GIB
 
 FILE_COLUMNS = (
@@ -210,18 +214,42 @@ class Export:
         return report
 
     def _bytes_needed(self) -> int:
+        """The most this can take. Content that is already in a folder is not written
+        there twice, so the real figure is lower."""
+
         def total(queryset: Any, field: str = "size_bytes") -> int:
             return int(queryset.aggregate(total=Sum(field))["total"] or 0)
 
+        resources = LegacySourceResource.objects
         return (
             total(DocumentVersion.objects)
+            # An archive file once by itself, and once for every letter and Teema that has it.
             + total(OpinionArchiveBinary.objects)
-            # At most: a shared page's files once for every Teema that has the page.
-            + total(LegacySourcePage.objects.filter(matter_links__isnull=False), "file_bytes")
+            + total(PostipoissLetterFile.objects, "binary__size_bytes")
+            + total(OpinionArchiveMatterLink.objects, "binary__size_bytes")
+            + total(MatterBackgroundMaterial.objects, "archive_binary__size_bytes")
+            # A page's files once for every Teema that has the page, or once for none.
+            + total(resources.filter(source_page__matter_links__isnull=False))
+            + total(resources.filter(source_page__matter_links__isnull=True))
+            + self._source_xml_bytes()
             + TABLES_ALLOWANCE
         )
 
+    def _source_xml_bytes(self) -> int:
+        """No table holds these sizes, so the store is asked."""
+        found = 0
+        for source in (LegacySourcePage, OneNotePageRevision):
+            held = source._base_manager.exclude(source_xml_storage_key="")
+            for key in held.values_list("source_xml_storage_key", flat=True).iterator():
+                try:
+                    found += self.source_xml.size(key)
+                except (OSError, SuspiciousFileOperation):
+                    # `_file` finds the same and lists it as missing.
+                    continue
+        return found
+
     def _check_space(self, needed: int = 0) -> None:
+        """Before the first byte with all that is needed, then before every file and page."""
         free = shutil.disk_usage(self.parent).free
         if free < needed + self.reserve_bytes:
             raise NotEnoughSpace(
@@ -230,6 +258,7 @@ class Export:
             )
 
     def _write(self, relative: str, content: str) -> None:
+        self._check_space()
         path = self.root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8", newline="\n")
@@ -260,6 +289,7 @@ class Export:
         (self.root / "andmed").mkdir()
         models = catalogue.exported_models()
         for model in models:
+            self._check_space()
             path = self.root / "andmed" / f"{model._meta.label}.jsonl"
             with path.open("w", encoding="utf-8", newline="\n") as out:
                 for row in rows.table_rows(model):
@@ -322,6 +352,7 @@ class Export:
         same = bool(path)
         problem = ""
         if not path:
+            self._check_space()
             source = opener()
             if source is None:
                 problem = "faili ei leitud hoidlast"
@@ -356,7 +387,6 @@ class Export:
         ids = list(self.references)
         columns = [field.attname for field in catalogue.exported_fields(Matter)]
         for number, batch in enumerate(_batches(ids, BATCH)):
-            self._check_space()
             if number % 10 == 0:
                 self.say(f"Teemad: {number * BATCH} / {len(ids)}")
             records = self._records(batch)

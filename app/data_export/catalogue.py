@@ -1,10 +1,11 @@
 """What the export carries, what it leaves out, and why (docs/adr/0268).
 
-Every model in the project is in exactly one place here: written as a table, or
-in `LEFT_OUT` with a reason. A model added later is *exported* until somebody
-writes a reason for leaving it out, and a model with a direct key to a Teema has
-to be put either in `TEEMA_GROUPS` or in `TABLE_ONLY`
-(tests/test_data_export_catalogue.py). Nothing can fall between.
+Every model in the project is named here, in exactly one place: part of a Teema
+(`TEEMA_GROUPS`), a table of its own (`TABLE_ONLY`, `OTHER_TABLES`), or left out
+with a reason (`LEFT_OUT`). Nothing leaves because nobody thought about it: a
+model added later is not exported, fails tests/test_data_export_catalogue.py,
+and makes an export incomplete, until somebody has read its columns and put it
+in one of them.
 """
 
 from __future__ import annotations
@@ -215,6 +216,82 @@ TABLE_ONLY = frozenset(
     }
 )
 
+#: Not keyed to a Teema directly: the vocabularies, the archive, what the
+#: registers and the synchronisation said. No column of any of them holds a
+#: secret (read 23.12.2026); look before adding one.
+OTHER_TABLES = frozenset(
+    {
+        "accounts.User",
+        "ai_helpers.AddresseeFill",
+        "ai_helpers.AddresseeFill_organisations",
+        "ai_helpers.OpinionListing",
+        "ai_helpers.ProposalChange",
+        "ai_helpers.StageCheck",
+        "ai_helpers.SurveyMatch",
+        "documents.DocumentDerivative",
+        "documents.DocumentTextFragment",
+        "legacy_import.ImportBatch",
+        "legacy_import.LegacySourcePage",
+        "legacy_import.LegacySourceResource",
+        "legacy_import.LegacySourceResourceImport",
+        "legacy_import.LovableAuditCursor",
+        "legacy_import.LovableInventoryDecision",
+        "legacy_import.LovableInventoryRun",
+        "legacy_import.LovableNightDerivation",
+        "legacy_import.LovableObservationRun",
+        "legacy_import.LovableObservationSnapshot",
+        "legacy_import.LovableOwnerAlias",
+        "legacy_import.LovableParityReport",
+        "legacy_import.LovableRetentionRun",
+        "legacy_import.LovableSourceEvent",
+        "legacy_import.LovableSourceEventField",
+        "legacy_import.LovableSyncCohort",
+        "legacy_import.LovableSyncControl",
+        "legacy_import.LovableSyncDecision",
+        "legacy_import.LovableSyncRun",
+        "legacy_import.LovableSyncSnapshot",
+        "legacy_import.OneNoteCoverageMark",
+        "legacy_import.OneNoteHoldDecision",
+        "legacy_import.OneNotePageRevision",
+        "legacy_import.OneNoteResourceRevision",
+        "legacy_import.OpinionArchiveBatch",
+        "legacy_import.OpinionArchiveBinary",
+        "legacy_import.OpinionArchiveItem",
+        "legacy_import.OpinionArchiveMetadata",
+        "legacy_import.OpinionArchiveText",
+        "legacy_import.OpinionSubmissionImport",
+        "legacy_import.PostipoissLetter",
+        "legacy_import.PostipoissLetterFile",
+        "matters.Matter",
+        "matters.MatterReferenceSequence",
+        "matters.NativeMatterReferenceSequence",
+        "notifications.CommencementReminder",
+        "organisations.Organisation",
+        "organisations.OrganisationAlias",
+        "register_watch.CandidateItem",
+        "register_watch.GovernmentAgenda",
+        "register_watch.GovernmentAgendaCheck",
+        "register_watch.GovernmentAgendaRevision",
+        "register_watch.SweepRun",
+        "register_watch.WatchRun",
+        "riigikogu.Analysis",
+        "riigikogu.Bill",
+        "riigikogu.CommitteeAgendaItem",
+        "riigikogu.DocumentChange",
+        "riigikogu.ExternalDeadline",
+        "riigikogu.Invitation",
+        "riigikogu.ParliamentDocument",
+        "riigikogu.StageRun",
+        "riigikogu.StenogramMention",
+        "taxonomy.LegalInstrumentType",
+        "taxonomy.PolicyArea",
+        "taxonomy.Tag",
+        "taxonomy.TagAlias",
+        "workflow.LegacyStatusMapping",
+        "workflow.StageVocabulary",
+    }
+)
+
 
 def all_models() -> tuple[Any, ...]:
     """Every table, the automatic many-to-many ones included, in a stable order."""
@@ -223,8 +300,21 @@ def all_models() -> tuple[Any, ...]:
     )
 
 
+#: Every model that leaves, by name.
+EXPORTED = frozenset(group.model_label for group in TEEMA_GROUPS) | TABLE_ONLY | OTHER_TABLES
+
+
 def exported_models() -> tuple[Any, ...]:
-    return tuple(model for model in all_models() if model._meta.label not in LEFT_OUT)
+    return tuple(model for model in all_models() if model._meta.label in EXPORTED)
+
+
+def undecided_models() -> tuple[str, ...]:
+    """Models nobody has placed: they stay inside, and the check says so."""
+    return tuple(
+        model._meta.label
+        for model in all_models()
+        if model._meta.label not in EXPORTED and model._meta.label not in LEFT_OUT
+    )
 
 
 def exported_fields(model: Any) -> tuple[Any, ...]:

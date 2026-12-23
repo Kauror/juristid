@@ -66,6 +66,8 @@ def check_folder(root: Path) -> Report:
         with path.open("rb") as handle:
             lines = sum(1 for _ in handle)
         report.compare(f"tabel {model._meta.label}", model._base_manager.count(), lines)
+    for label in catalogue.undecided_models():
+        report.problems.append(f"tabel {label}: otsustamata, kas see läheb eksporti")
     return report
 
 

@@ -39,28 +39,35 @@ the application's own bookkeeping. `app/data_export/catalogue.py` is the list.
   that place and when it is deleted before making it.
 * The person named in `--by` must be an active account that administers accounts. Making an export leaves rows in the
   security log: who, when, why, how many.
-* Not during a release or the nightly cycle. The export reads one moment of the database, so a migration would wait
-  for it to end.
-* Never export into a backup folder.
+* **Never during a release, the nightly backup, the nightly cycle or the Lovable sync.** The export holds one snapshot
+  of the database open for as long as it runs. A migration would wait behind it, and every page behind the migration.
+  The script below refuses while any of them runs, holds their locks while it runs itself, and starts only between
+  8:00 and 19:59 Tallinn time with a limit of two hours, so it has ended before the night's first job. Do not start
+  the management command on the server by hand: it cannot see those locks from inside a container.
 
 ## Making one on the server
 
-A container of its own, beside the live one: it has its own memory ceiling (that of `web`), so running out stops the
-export and not the register. The output folder belongs to the application's user, 10001.
-
 ```bash
-OUT=<an empty folder on a disk with room>
-install -d -m 0700 -o 10001 -g 10001 "$OUT"
-docker compose -p juristid-main -f <compose.yml> run --rm --no-deps -v "$OUT":/eksport web \
-  nice -n 19 python manage.py export_all_data --out /eksport \
-  --by <administrator's address> --reason "<why>"
+OUT=/mnt/user/juristid-main/eksport
+mkdir -p "$OUT"
+scripts/deploy/juristid-export.sh \
+  --compose-file deploy/unraid-main/compose.yml \
+  --data-root /mnt/user/appdata/juristid-main \
+  --backup-root /mnt/user/backups/juristid-main \
+  --out "$OUT" --by <administrator's address> --reason "<why>"
 ```
 
-`JURISTID_IMAGE_TAG` and the other compose variables must be those of the running release
-([OPERATOR.md](../deploy/unraid-main/OPERATOR.md)).
-
-The command checks the free space first and again as it goes, and stops rather than leave less than `--reserve-gb`
-(20) free.
+* **Where it goes.** `/mnt/user/juristid-main/eksport/juristid-eksport/`, readable by the application's user and root
+  only. No nightly copy takes that share. The script refuses a folder under appdata or the backup root, because an
+  export copied along with them would stay in every copy after it is deleted here.
+* **Memory.** The export runs in a container of its own (`juristid-data-export`) from the image the live `web` runs,
+  with a ceiling of 2 GB (`--memory`) and no swap. Running out ends the export, not the register.
+* **Space.** The command adds up what it may write at most before it starts, and looks again before every file, page
+  and table. It stops rather than leave less than `--reserve-gb` (20) free.
+* **A release meanwhile** is refused by its own preflight until the export ends. To make room for one, stop the export
+  with Ctrl+C: the script removes its container and gives the locks back.
+* If the script itself was killed, its container may still be reading: `docker rm -f juristid-data-export`. The host
+  lock it left is taken over by the next backup or sync once it is half an hour old.
 
 ## Reading the result
 

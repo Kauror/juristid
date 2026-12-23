@@ -1,0 +1,183 @@
+"""`scripts/deploy/juristid-export.sh`: it runs beside nothing that writes (docs/adr/0268 §6).
+
+The script itself, with stand-ins for `docker`, `flock` and `install` on PATH.
+Nothing reaches Docker or a real lock.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+from django.conf import settings
+
+ROOT = Path(settings.BASE_DIR)
+SCRIPT = ROOT / "scripts" / "deploy" / "juristid-export.sh"
+BASH = shutil.which("bash") or "bash"
+
+#: 2026-12-23 12:00 and 20:00 in Tallinn, and 2026-07-01 19:59 and 20:00 there.
+NOON, EVENING = 1798020000, 1798048800
+SUMMER_LAST, SUMMER_LATE = 1782925140, 1782925200
+
+DOCKER = r"""#!/usr/bin/env bash
+echo "$*" >> "$FAKE/docker"
+if [ "$1" = inspect ]; then cat "$FAKE/image"; exit 0; fi
+if [ "$1" = rm ]; then exit 0; fi
+echo "tag=$JURISTID_IMAGE_TAG" >> "$FAKE/docker"
+cat "$JURISTID_HOST_LOCK/owner" > "$FAKE/lock-during"
+prev=""
+for word in "$@"; do
+  if [ "$prev" = -f ] && [[ "$word" != *compose.yml ]]; then cat "$word" > "$FAKE/override"; fi
+  prev="$word"
+done
+exit "$(cat "$FAKE/exit" 2>/dev/null || echo 0)"
+"""
+FLOCK = '#!/usr/bin/env bash\n[ ! -e "$FAKE/cycle-held" ]\n'
+INSTALL = '#!/usr/bin/env bash\necho "$*" >> "$FAKE/install"\nmkdir -p "${@: -1}"\n'
+
+
+class Host:
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self.fake = root / "fake"
+        self.lock = root / "host-lock"
+        self.out = root / "share"
+        self.data = root / "appdata" / "juristid-main"
+        self.backups = root / "backups"
+        for folder in (self.fake, self.out, self.data, self.backups, root / "bin"):
+            folder.mkdir(parents=True)
+        (self.fake / "image").write_text("juristid-main-web:abc123def456\n")
+        for name, body in (("docker", DOCKER), ("flock", FLOCK), ("install", INSTALL)):
+            path = root / "bin" / name
+            path.write_text(body, encoding="utf-8", newline="\n")
+            path.chmod(0o755)
+
+    def run(self, *extra: str, now: int = NOON, out: Path | None = None):
+        environment = {
+            **os.environ,
+            "PATH": f"{self.root / 'bin'}{os.pathsep}{os.environ['PATH']}",
+            "FAKE": self.fake.as_posix(),
+            "JURISTID_HOST_LOCK": self.lock.as_posix(),
+            "JURISTID_CYCLE_LOCK": (self.root / "cycle.lock").as_posix(),
+            "JURISTID_EXPORT_NOW": str(now),
+        }
+        arguments = [
+            "--compose-file",
+            (ROOT / "deploy/unraid-main/compose.yml").as_posix(),
+            "--data-root",
+            self.data.as_posix(),
+            "--backup-root",
+            self.backups.as_posix(),
+            "--out",
+            (out or self.out).as_posix(),
+            "--by",
+            "haldur@example.invalid",
+            "--reason",
+            "kolimise proov",
+        ]
+        return subprocess.run(  # noqa: S603 - a fixed interpreter and a repository path
+            [BASH, SCRIPT.as_posix(), *arguments, *extra],
+            env=environment,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=120,
+        )
+
+    def docker(self) -> str:
+        path = self.fake / "docker"
+        return path.read_text(encoding="utf-8") if path.exists() else ""
+
+
+@pytest.fixture
+def host(tmp_path):
+    return Host(tmp_path)
+
+
+def test_it_runs_the_live_image_under_the_lock_with_its_own_ceiling(host):
+    result = host.run("--memory", "1500m")
+
+    assert result.returncode == 0, result.stderr
+    called = host.docker()
+    assert "run --rm --no-deps -T --name juristid-data-export" in called
+    assert "timeout -k 30 7200 nice -n 19 python manage.py export_all_data" in called
+    assert "--reason kolimise proov" in called
+    assert "tag=abc123def456" in called
+    override = (host.fake / "override").read_text()
+    assert "mem_limit: 1500m" in override
+    assert "memswap_limit: 1500m" in override
+    assert "-m 0700 -o 10001 -g 10001" in (host.fake / "install").read_text()
+    assert (host.fake / "lock-during").read_text().startswith("owner=data-export ")
+    assert not host.lock.exists()
+
+
+def test_a_failed_export_fails_the_script_and_leaves_no_container_and_no_lock(host):
+    (host.fake / "exit").write_text("1")
+
+    result = host.run()
+
+    assert result.returncode == 1
+    assert "rm -f juristid-data-export" in host.docker()
+    assert not host.lock.exists()
+
+
+def test_it_refuses_while_a_release_or_the_cycle_runs(host):
+    (host.fake / "cycle-held").touch()
+
+    result = host.run()
+
+    assert result.returncode != 0
+    assert "Nothing was exported" in result.stderr
+    assert host.docker() == ""
+    assert not host.lock.exists()
+
+
+def test_it_refuses_while_a_backup_or_sync_runs_and_leaves_their_lock(host):
+    host.lock.mkdir()
+    (host.lock / "owner").write_text(f"owner=backup pid={os.getpid()} now\n")
+
+    result = host.run()
+
+    assert result.returncode != 0
+    assert "owner=backup" in result.stderr
+    assert host.docker() == ""
+    assert (host.lock / "owner").exists()
+
+
+@pytest.mark.parametrize(
+    ("now", "allowed"),
+    [(NOON, True), (EVENING, False), (SUMMER_LAST, True), (SUMMER_LATE, False)],
+)
+def test_it_starts_only_where_its_limit_ends_before_the_night(host, now, allowed):
+    result = host.run(now=now)
+
+    assert (result.returncode == 0) is allowed, result.stderr
+    assert ("in Tallinn" in result.stderr) is not allowed
+
+
+def test_it_refuses_a_folder_the_nightly_copies_take(host):
+    for inside in (host.data.parent / "eksport", host.data / "eksport", host.backups / "sets"):
+        inside.mkdir()
+        result = host.run(out=inside)
+        assert result.returncode != 0
+        assert "copied every night" in result.stderr
+    assert host.docker() == ""
+
+
+def test_it_refuses_an_image_that_is_no_release(host):
+    (host.fake / "image").write_text("somebody/else:latest\n")
+
+    result = host.run()
+
+    assert result.returncode != 0
+    assert "not a release image" in result.stderr
+    assert not host.lock.exists()
+
+
+def test_it_refuses_the_wrong_stack_and_a_mistyped_argument(host):
+    assert "juristid-test" in host.run("--project", "juristid-test").stderr
+    assert "unknown argument" in host.run("--resrve-gb", "1").stderr
+    assert host.docker() == ""
