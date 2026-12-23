@@ -13,7 +13,8 @@ migration. Extends ADR 0072 §2 (upload validation) and ADR 0125 (signed contain
    size, compression ratio), shared by a ZIP and the ZIP inside it; a third level is refused.
 3. **The same question for files inside e-mails and signed containers**, asked by `email_intake` for a person's upload
    and the nightly reading alike. A name that disagrees with the bytes is not refused when the bytes settle another
-   format the door takes: a `.docx` renamed `.doc` is stored as what it is.
+   format the door takes: a `.docx` renamed `.doc` is stored as what it is. RTF, HTML or XML named
+   `.doc` or `.xls`, which registers do send, is kept under its name unless it carries macros.
 4. **A file left out never stops the message.** The message is stored and read, its other files are added, and the
    document's page names each file left out with a few words of why. The original message still holds it.
 5. **Standard library only.** The check reads a ZIP's directory, inflates members within the limits and searches bytes.

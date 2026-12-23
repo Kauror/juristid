@@ -167,6 +167,15 @@ def _decide(attachment: ParsedAttachment, *, at_depth_limit: bool) -> Attachment
     return AttachmentDecision(mime_type=mime_type)
 
 
+def _registered_ordinals(parent_version: DocumentVersion) -> set[int]:
+    """The parts of this message that already have their row, from this reading or an earlier."""
+    return set(
+        EmailAttachmentLink.objects.filter(parent_version=parent_version).values_list(
+            "ordinal", flat=True
+        )
+    )
+
+
 #: Where the message's derivative keeps the files left out (`with_left_out`).
 LEFT_OUT_KEY = "left_out"
 
@@ -174,17 +183,23 @@ LEFT_OUT_KEY = "left_out"
 def with_left_out(
     derivatives: tuple[DerivativePayload, ...],
     *,
+    parent_version: DocumentVersion,
     attachments: tuple[ParsedAttachment, ...],
     decisions: dict[int, AttachmentDecision],
 ) -> tuple[DerivativePayload, ...]:
-    """The parse's derivatives, the text one also naming the files left out."""
+    """The parse's derivatives, the text one also naming the files left out.
+
+    A file an earlier reading already added is on the Teema whatever today's
+    rules say of it, so it is never named.
+    """
+    registered = _registered_ordinals(parent_version)
     left_out = [
         {
             "filename": canonical_filename(attachments[ordinal - 1].filename),
             "reason": decision.left_out.value,
         }
         for ordinal, decision in decisions.items()
-        if decision.left_out is not None
+        if decision.left_out is not None and ordinal not in registered
     ]
     if not left_out:
         return derivatives
@@ -244,11 +259,7 @@ def register_email_attachments(
     """
     if decisions is None:
         decisions = decide_attachments(parent_version=parent_version, attachments=attachments)
-    existing = set(
-        EmailAttachmentLink.objects.filter(parent_version=parent_version).values_list(
-            "ordinal", flat=True
-        )
-    )
+    existing = _registered_ordinals(parent_version)
     matter = parent_version.document.matter
 
     # The message's HTML body, read once and only when a picture asks: the same

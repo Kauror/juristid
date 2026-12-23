@@ -608,7 +608,10 @@ def _publish(
     # Before the transaction: looking into a ZIP reads and inflates, and writes nothing.
     decisions = decide_attachments(parent_version=version, attachments=result.attachments)
     derivatives = with_left_out(
-        result.derivatives, attachments=result.attachments, decisions=decisions
+        result.derivatives,
+        parent_version=version,
+        attachments=result.attachments,
+        decisions=decisions,
     )
 
     with transaction.atomic():

@@ -100,6 +100,12 @@ _ZIP = b"PK\x03\x04"
 _VBA_STORAGE = "_VBA_PROJECT".encode("utf-16-le")
 #: The part every OOXML file with macros has, whatever folder it is in.
 _VBA_PART = "vbaproject.bin"
+#: How RTF, HTML, XML and MHTML begin. Registers and older systems save these as
+#: `.doc` and `.xls`, and Word and Excel open them.
+_TEXT_OFFICE_STARTS = (b"{\\rtf", b"<html", b"<!doctype html", b"<?xml", b"mime-version:")
+#: What such a file with macros holds: the embedded project, as itself or in base64, or the
+#: attribute Word 2003 XML marks it with.
+_TEXT_MACRO_MARKS = (b"ActiveMime", b"QWN0aXZlTWltZ", b'macrosPresent="yes"')
 
 
 def is_program(head: bytes) -> bool:
@@ -121,6 +127,16 @@ def _contains(chunks: Iterator[bytes], needle: bytes) -> bool:
     return False
 
 
+def is_text_office(head: bytes) -> bool:
+    """Whether a file named `.doc` or `.xls` is the RTF, HTML or XML such names also carry."""
+    return head.lstrip(b"\xef\xbb\xbf \t\r\n").lower().startswith(_TEXT_OFFICE_STARTS)
+
+
+def _legacy_office_has_macros(body: UploadBody) -> bool:
+    marks = _TEXT_MACRO_MARKS if is_text_office(body.head(256)) else (_VBA_STORAGE,)
+    return any(_contains(body.chunks(), mark) for mark in marks)
+
+
 def _ooxml_has_macros(handle: IO[bytes]) -> bool:
     guard_office_container(handle, current_limits())
     with zipfile.ZipFile(handle) as archive:
@@ -136,7 +152,7 @@ def look_inside(mime_type: str, body: UploadBody) -> Refusal | None:
     if is_program(body.head(64)):
         return Refusal(RefusalReason.PROGRAM)
     if mime_type in OLE_OFFICE_MIME_TYPES:
-        return Refusal(RefusalReason.MACROS) if _contains(body.chunks(), _VBA_STORAGE) else None
+        return Refusal(RefusalReason.MACROS) if _legacy_office_has_macros(body) else None
     if mime_type in OOXML_MIME_TYPES:
         try:
             with body.open() as handle:
@@ -226,11 +242,14 @@ def true_type(mime_type: str, content: bytes) -> str | None:
     A name and its bytes disagree honestly now and then: a PNG saved as `.jpg`, a
     `.docx` renamed `.doc`. Where the leading bytes settle another format the door
     takes, that is what is recorded, so the file is kept and read as what it is.
-    Anything else is a mismatch.
+    RTF, HTML or XML named `.doc` or `.xls` keeps its name's type, as Word and
+    Excel take it. Anything else is a mismatch.
     """
     from app.documents.uploads import content_matches_type
 
     if content_matches_type(mime_type, BytesBody(content)):
+        return mime_type
+    if mime_type in OLE_OFFICE_MIME_TYPES and is_text_office(content[:256]):
         return mime_type
     if content.startswith(b"%PDF-"):
         return "application/pdf"

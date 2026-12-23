@@ -2,16 +2,22 @@
 
 from __future__ import annotations
 
+import re
 from email.message import EmailMessage
+from pathlib import Path
 
 import pytest
+from django.conf import settings
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 
 from app.documents import email_intake
 from app.documents.derivatives import EmailAttachmentLink
 from app.documents.enums import ExtractionState
 from app.documents.extraction.orchestrator import extract_document_version
+from app.documents.management.commands import nightly_read_documents
 from app.documents.models import DocumentVersion
+from app.matters.models import Matter, MatterEngagement
 from tests import synthetic_corpus as corpus
 from tests.test_file_door import PROGRAM, package, word
 
@@ -144,3 +150,105 @@ def test_a_check_that_breaks_leaves_one_file_out_and_keeps_the_message(
     assert extract_document_version(version).state == ExtractionState.DONE
     assert set(stored(version)) == {"eelnõu.pdf"}
     assert set(left_out(version)) == {"a.txt"}
+
+
+def test_a_file_an_earlier_reading_added_is_not_called_left_out(
+    normal_matter, capture_evidence, extract, monkeypatch
+) -> None:
+    version = capture_evidence(
+        normal_matter,
+        message({"vorm.docx": word(macros=True), "arhiiv.rar": b"Rar!\x1a\x07\x01\x00"}),
+        "kiri.eml",
+        EML,
+    )
+    # Read before these rules: the file with macros was added then.
+    with monkeypatch.context() as before:
+        before.setattr(email_intake, "look_inside", lambda mime_type, body: None)
+        extract(version)
+    assert set(stored(version)) == {"vorm.docx"}
+
+    assert extract(version).state == ExtractionState.DONE
+
+    assert set(stored(version)) == {"vorm.docx"}
+    assert left_out(version) == {"arhiiv.rar": "failitüüp ei ole lubatud"}
+
+
+def test_a_night_reads_on_past_a_message_with_a_refused_file(
+    normal_matter, capture_evidence
+) -> None:
+    first = capture_evidence(
+        normal_matter,
+        message({"setup.exe": PROGRAM, "eelnõu.pdf": corpus.government_pdf()}),
+        "esimene.eml",
+        EML,
+    )
+    second = capture_evidence(
+        normal_matter, corpus.government_pdf(), "teine.pdf", "application/pdf"
+    )
+
+    counts = nightly_read_documents.run(limit=10)
+
+    assert counts["status"] == nightly_read_documents.OK
+    assert counts["failed_files"] == 0 and counts["pending_left"] == 0
+    second.refresh_from_db()
+    assert second.extraction_state == ExtractionState.DONE
+    assert set(stored(first)) == {"eelnõu.pdf"}
+    assert left_out(first) == {"setup.exe": "failitüüp ei ole lubatud"}
+
+
+def test_the_lovable_sync_and_the_mcp_writer_take_no_files() -> None:
+    """Neither has a file to be refused; one that starts to must say what refusing does."""
+    door = re.compile(r"read_uploads?\b|add_evidence_version|capture_\w*evidence|create_document\b")
+    app = Path(settings.BASE_DIR) / "app"
+    sources = [
+        *(app / "legacy_import").glob("lovable_sync*.py"),
+        *(app / "mcp_writes").rglob("*.py"),
+    ]
+    assert len(sources) > 10
+    assert [p.name for p in sources if door.search(p.read_text(encoding="utf-8"))] == []
+
+
+def _file(name: str, content: bytes) -> SimpleUploadedFile:
+    return SimpleUploadedFile(name, content)
+
+
+def test_uus_teema_keeps_what_was_typed_and_the_good_file(client, specialist) -> None:
+    client.force_login(specialist)
+    page = client.post(
+        reverse("matters:matter_create"),
+        {
+            "title": "Pakendiseaduse muutmine",
+            "owner": str(specialist.pk),
+            "files": [
+                _file("hea.pdf", corpus.government_pdf()),
+                _file("vorm.docx", word(macros=True)),
+            ],
+        },
+    )
+
+    body = page.content.decode()
+    assert page.status_code == 400
+    assert "vorm.docx — Failis on makrod." in body
+    assert "Pakendiseaduse muutmine" in body
+    assert [held.filename for held in page.context["held_files"]] == ["hea.pdf"]
+    assert not Matter.objects.filter(title="Pakendiseaduse muutmine").exists()
+
+
+def test_a_panel_keeps_what_was_typed(client, specialist, normal_matter) -> None:
+    client.force_login(specialist)
+    page = client.post(
+        reverse("matters:add_engagement_compact", kwargs={"pk": normal_matter.pk}),
+        {
+            "audience": "Pakendiettevõtjad",
+            "attachments": [
+                _file("hea.pdf", corpus.government_pdf()),
+                _file("pakk.zip", package({"setup.exe": PROGRAM})),
+            ],
+        },
+    )
+
+    body = page.content.decode()
+    assert page.status_code == 400
+    assert "pakk.zip — ZIP-failis on fail, mida ei saa lisada: setup.exe." in body
+    assert "Pakendiettevõtjad" in body
+    assert not MatterEngagement.objects.filter(matter=normal_matter).exists()

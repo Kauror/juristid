@@ -65,6 +65,10 @@ def reason(name: str, content: bytes) -> RefusalReason | None:
         ("kiri.docx", word(macros=True), RefusalReason.MACROS),
         ("vana.doc", old_word(), None),
         ("vana.doc", old_word(macros=True), RefusalReason.MACROS),
+        ("register.xls", b"<html><body>\x00", None),
+        ("vana.doc", b"{\\rtf1 tekst}", None),
+        ("vana.doc", b"MIME-Version: 1.0\n\nQWN0aXZlTWltZQAA", RefusalReason.MACROS),
+        ("vana.doc", b'<?xml version="1.0"?><w macrosPresent="yes"/>', RefusalReason.MACROS),
         # A damaged Word file is still what was sent; the reader says it is damaged.
         ("katki.docx", b"PK\x03\x04 synthetic", None),
         # A message is never refused for what is in it: its files are asked one by one.
@@ -122,6 +126,11 @@ def test_nested_zips_share_one_member_limit(settings) -> None:
         (".doc", word(), EXTENSION_MIME_TYPES[".docx"]),
         (".docx", PDF, "application/pdf"),
         (".pdf", PDF, "application/pdf"),
+        # What registers and older systems send as «.doc» and «.xls».
+        (".doc", b"{\\rtf1 tekst}", EXTENSION_MIME_TYPES[".doc"]),
+        (".xls", b"\xef\xbb\xbf<HTML><table>", EXTENSION_MIME_TYPES[".xls"]),
+        (".xls", b"\r\n<?xml version='1.0'?><Workbook/>", EXTENSION_MIME_TYPES[".xls"]),
+        (".doc", PROGRAM, None),
         (".pdf", PROGRAM, None),
         (".pdf", b"<html>", None),
         (".asice", package({"kiri.pdf": PDF}), None),
