@@ -72,7 +72,7 @@
         <td>{% include "haldus/_file_scan_files.html" %}</td>
         <td>{{ row.scan.detail }}</td>
         <td>{{ row.scan.get_decision_display }}</td>
-        <td>{{ row.scan.decided_by|default:"—" }}, {{ row.scan.decided_at|date:"j.n.Y H:i" }}</td>
+        <td>{{ row.scan.decided_by.display_name|default:"—" }}, {{ row.scan.decided_at|date:"j.n.Y H:i" }}</td>
         <td><form method="post" action="{% url 'haldus:file_scan_decide' pk=row.scan.pk %}">{% csrf_token %}
           {% if row.scan.decision == "ALLOWED" %}
           <button type="submit" name="otsus" value="KEPT" class="button button--secondary button--tiny">Pane lukku</button>

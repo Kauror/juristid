@@ -31,15 +31,22 @@ MALWARE_SCANNER_BACKEND=clamav MALWARE_SCANNER_HOST="$HOST" DJANGO_SETTINGS_MODU
   DJANGO_SECRET_KEY=ci-only-secret-not-used-anywhere-else DJANGO_DEBUG=1 uv run python - <<'PY'
 import datetime as dt
 import io
+import time
 import zipfile
 
 from app.documents.scanner_backends import backend
 
 scanner = backend()
-engine = scanner.engine()
-age = dt.datetime.now(dt.UTC) - engine.signatures_at
-print(engine.name, "signatures", age, "old")
-assert age < dt.timedelta(days=4), "signatures were not updated"
+# The image brings old signatures; the updated ones must come into use by themselves.
+for _ in range(50):
+    engine = scanner.engine()
+    age = dt.datetime.now(dt.UTC) - engine.signatures_at
+    print(engine.name, "signatures", age, "old", flush=True)
+    if age < dt.timedelta(days=4):
+        break
+    time.sleep(10)
+else:
+    raise SystemExit("signatures were not updated")
 
 eicar = (r"X5O!P%@AP[4\PZX54(P^)7CC)7}$" + "EICAR-STANDARD-ANTIVIRUS-TEST-FILE" + r"!$H+H*").encode()
 
