@@ -332,8 +332,7 @@ services:
       # The path, never the query string, and no Referer. gunicorn's default
       # `%(r)s` is the raw URI, and a search term or a filter value typed into
       # this application is business text that must not reach `docker logs`
-      # (ENG-071). deploy/unraid-test/compose.yml carries the same format, and
-      # tests/test_access_log_privacy.py holds both to it.
+      # (ENG-071). tests/test_access_log_privacy.py holds the stack to this format.
       #
       # `%(h)s` is the tunnel connector for every request; the second field is
       # the client address Cloudflare saw (`CF-Connecting-IP`, `-` when absent),

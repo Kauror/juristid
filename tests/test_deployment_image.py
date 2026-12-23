@@ -340,15 +340,12 @@ def _management_command(name: str) -> Any:
 #: Every service on the application image other than `web`, per stack. Listed
 #: rather than derived, so a new one fails here and somebody reads this test.
 #:
-#: `mcp` (docs/adr/0185) is on the real-data stack only. It runs the release
-#: image like the workers, so it is held to the same rule: a `manage.py`
-#: command that checks first, probed by a `manage.py` command that checks
-#: first — a configuration `juristid.E0xx` refuses must not answer ChatGPT.
-#: The rehearsal does not carry it: it has no tunnel to OpenAI to put in front
-#: of it, and the MCP process's behaviour is proved by its own tests.
+#: `mcp` (docs/adr/0185) runs the release image like the workers, so it is
+#: held to the same rule: a `manage.py` command that checks first, probed by a
+#: `manage.py` command that checks first — a configuration `juristid.E0xx`
+#: refuses must not answer ChatGPT.
 #:
-#: `notifications` (docs/adr/0188) is the commencement-reminder reconcile loop,
-#: on the real-data stack only, like `mcp`: the rehearsal needs no reminders.
+#: `notifications` (docs/adr/0188) is the commencement-reminder reconcile loop.
 #:
 #: `mcp-writer` (docs/adr/0189), the MCP write gateway, likewise: it changes
 #: records on a colleague's behalf, so a refused configuration must not serve.
@@ -361,7 +358,6 @@ APPLICATION_WORKERS = {
         "mcp-writer",
         "notifications",
     },
-    "unraid-test": {"intake-reader", "searchindex", "intake-sweeper"},
 }
 
 #: The parser boundary (docs/adr/0230) runs the release image too, and is the
@@ -371,7 +367,6 @@ APPLICATION_WORKERS = {
 #: held to instead is what makes it a boundary, asserted below.
 PARSER_SERVICES = {
     "unraid-main": {"intake-parser", "batch-parser"},
-    "unraid-test": set(),
 }
 
 #: The database-role cutover's `migrate` (deploy/unraid-main/DATABASE-ROLE-CUTOVER.md)
@@ -382,7 +377,6 @@ PARSER_SERVICES = {
 #: POSTGRES_ASSUME_ROLE (tests/test_db_role_cutover.py).
 ONE_OFF_SERVICES = {
     "unraid-main": {"migrate"},
-    "unraid-test": set(),
 }
 
 
@@ -644,7 +638,6 @@ def _excluded_from_the_build_context(path: str, patterns: list[str]) -> bool:
         ".env.local",
         "deploy/unraid-main/juristid.env",
         "deploy/unraid-main/.env",
-        "deploy/unraid-test/.env.production",
         "config/server.env",
         "scripts/deploy/nested/deeper/.env",
     ],

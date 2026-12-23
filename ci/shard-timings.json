@@ -1581,10 +1581,6 @@
       "seconds": 0.228,
       "tests": 54
     },
-    "tests/test_deployment_unraid.py": {
-      "seconds": 0.096,
-      "tests": 40
-    },
     "tests/test_deployment_unraid_main.py": {
       "seconds": 0.124,
       "tests": 79
