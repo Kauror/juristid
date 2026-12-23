@@ -1085,6 +1085,11 @@ APPLICATION_NAME = "Eelnõude töölaud"
 # footer that the build was six months older than it was.
 APPLICATION_STAGE = env("APPLICATION_STAGE", "Stage 2I")
 APPLICATION_ENVIRONMENT = env("APPLICATION_ENVIRONMENT", "local")
+# Which instance this is (docs/adr/0271): `live`, or `test` for a copy that must never
+# reach outside. Empty is the live instance until every deployment names its own. A test
+# instance starts with every outside reading off (the block at the end of this file) and
+# each connection asks again (app/core/outbound.py).
+JURISTID_INSTANCE_ROLE = env("JURISTID_INSTANCE_ROLE", "").strip().lower()
 # `+ Ülevaade / uudis` reads a koda.ee page's title before the save — the one
 # outbound request this application makes to a pasted address, fenced to the
 # Chamber's own hosts (app/matters/publication_title.py, docs/adr/0089 §4
@@ -1540,3 +1545,28 @@ LOGGING = {
         "mcp": {"level": "WARNING"},
     },
 }
+
+# -- a test instance reaches nobody (docs/adr/0271) ----------------------------
+#
+# Last in the file on purpose: whatever the environment says above, a test instance
+# (and one whose role is mistyped) starts with every outside reading off, so pages and
+# steps say «off» in their ordinary words. E-mail delivery and the ChatGPT connector are
+# not switched off here but refused at start (juristid.E062): they are never left on by
+# default, so finding them on means the environment file is the live instance's.
+if JURISTID_INSTANCE_ROLE not in ("", "live"):
+    PUBLICATION_TITLE_FETCH = False
+    REGISTER_WATCH_FETCH = False
+    REGISTER_WATCH_AI = False
+    REGISTER_AUTO_LINKS = False
+    REGISTER_AGENDA_AUTO_ADD = False
+    REGISTER_SWEEP = False
+    REGISTER_SWEEP_AI = False
+    RIIGIKOGU_MONITORING = False
+    RIIGIKOGU_DOCUMENT_AI = False
+    AI_FX_FETCH = False
+    LIMESURVEY_USER = ""
+    LIMESURVEY_PASSWORD = ""
+    STATS_CHAT_ENABLED = False
+    LOVABLE_SYNC_ENABLED = False
+    LOVABLE_AUDIT_ENABLED = False
+    EMAIL_BACKEND = "app.accounts.mail.DeliveryDisabledBackend"

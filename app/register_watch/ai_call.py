@@ -17,6 +17,7 @@ from typing import Any, Literal
 
 from django.conf import settings
 
+from app.core import outbound
 from app.register_watch import house_style
 
 DEFAULT_MODEL = "claude-opus-5-5"
@@ -65,6 +66,7 @@ class Failure:
 
 
 def make_client(timeout: float, recorder: Any = None) -> Any:
+    outbound.require_open("model")
     import anthropic  # imported here: the registers are watched without it when the model is off
 
     hooked = getattr(anthropic, "DefaultHttpxClient", None)

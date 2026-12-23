@@ -55,6 +55,8 @@ GUARD_TESTS: tuple[str, ...] = (
     "tests/test_stats_chat_boundary.py",
     # The apps' mutual imports may shrink and may not grow.
     "tests/test_app_dependency_ratchet.py",
+    # A new way out of the application, which a test instance must close (ADR 0271).
+    "tests/test_outbound_doors.py",
 )
 
 

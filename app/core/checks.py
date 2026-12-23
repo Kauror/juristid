@@ -12,6 +12,8 @@ from urllib.parse import urlsplit
 from django.conf import settings
 from django.core.checks import Error, Tags, Warning, register
 
+from app.core import outbound
+
 #: The roles `JURISTID_PROCESS_ROLE` may name (config/settings.py). Empty is the
 #: browser application and its workers; `web` and `worker` say the same thing
 #: explicitly; `mcp` is the read-only MCP server (docs/adr/0185); `mcp_writer`
@@ -1260,6 +1262,69 @@ def check_application_database_role(
                 "python manage.py database_roles --apply-runtime-grants` and correct "
                 "juristid.env (deploy/unraid-main/DATABASE-ROLE-CUTOVER.md)."
             ),
+        )
+    ]
+
+
+#: What a test instance must not have on: (setting, what it would do).
+_NOT_ON_A_TEST_INSTANCE = (
+    ("MCP_ENABLED", "the ChatGPT connector"),
+    ("MCP_WRITES_ENABLED", "writes through the ChatGPT connector"),
+    ("MCP_ANON_ENABLED", "the connector without sign-in"),
+    ("ACCOUNT_EMAIL_DELIVERY_ENABLED", "account e-mail"),
+    ("NOTIFICATION_EMAIL_ENABLED", "notification e-mail"),
+)
+
+
+@register()
+def check_instance_role(app_configs: Any = None, **kwargs: Any) -> list[Error]:
+    """juristid.E061, E062: the instance role is a known one, and `test` is not half live.
+
+    A test instance starts with every outside reading off (config/settings.py). The
+    settings in `_NOT_ON_A_TEST_INSTANCE` are refused instead: each is off unless somebody
+    turned it on, so finding one on means the test copy was given the live instance's
+    environment file, and that is worth stopping for (docs/adr/0271).
+    """
+    role = outbound.instance_role()
+    if role in ("", outbound.LIVE):
+        return []
+    if role not in outbound.ROLES:
+        return [
+            Error(
+                "JURISTID_INSTANCE_ROLE is not a known instance role.",
+                hint="Set it to `live`, or to `test` for a copy that must not reach outside.",
+                id="juristid.E061",
+            )
+        ]
+    return [
+        Error(
+            f"{name} is on in a test instance: {what}.",
+            hint=(
+                "A test instance reaches nobody and nobody reaches it from outside. Remove "
+                f"{name} from its environment file; the live file must never be copied there."
+            ),
+            id="juristid.E062",
+        )
+        for name, what in _NOT_ON_A_TEST_INSTANCE
+        if getattr(settings, name, False)
+    ]
+
+
+@register(deploy=True)
+def check_instance_role_is_named(app_configs: Any = None, **kwargs: Any) -> list[Warning]:
+    """juristid.W063: a real-data instance says which one it is.
+
+    A warning for one release, so that naming the role and requiring it are two steps; the
+    next release makes it an error (docs/adr/0271 §2). A deploy check on purpose: `migrate
+    --plan` runs the ordinary checks, and the release kit stops on a warning it was not told of.
+    """
+    if not settings.REAL_DATA_ALLOWED or outbound.instance_role():
+        return []
+    return [
+        Warning(
+            "JURISTID_INSTANCE_ROLE is not set, so this process acts as the live instance.",
+            hint="Set JURISTID_INSTANCE_ROLE=live (or test) in the environment file.",
+            id="juristid.W063",
         )
     ]
 
