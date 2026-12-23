@@ -184,9 +184,10 @@ C down >/dev/null 2>&1
 cp -a "$DATA" "$W/data-as-it-was"
 note setup PASS "the old version has served its data, with split roles"
 
-data_now() { # every row of the tables that matter, and the migrations
-  SQ "SELECT (SELECT count(*) FROM matters_matter) || '|' || (SELECT count(*) FROM matters_entry) || '|' || (SELECT coalesce(md5(string_agg(
-    id::text || '/' || entry_id::text || '/' || md5(coalesce(body, '')), ',' ORDER BY id)), '-') FROM matters_entryrevision)"
+rows() { echo "(SELECT count(*) || ':' || coalesce(md5(string_agg(md5(t::text), ',' ORDER BY t.id)), '-') FROM $1 t)"; }
+data_now() { # every column of every Teema, document, stored version, entry and entry text
+  SQ "SELECT $(rows matters_matter) || '|' || $(rows documents_document) || '|' || $(rows documents_documentversion) || '|' ||
+    $(rows matters_entry) || '|' || $(rows matters_entryrevision)"
 }
 migrated() { SQ "SELECT count(*) FROM django_migrations WHERE app = 'core' AND name LIKE '999%'"; }
 begin() { # begin SCENARIO: the old version and its data again, no update has ever run
