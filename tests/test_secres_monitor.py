@@ -10,12 +10,14 @@ names counts and containers and never a value from the environment file.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import time
 from pathlib import Path
 
 import pytest
+import yaml
 from django.conf import settings
 
 ROOT = Path(settings.BASE_DIR)
@@ -382,6 +384,15 @@ def test_a_running_update_is_no_alarm(world: dict, update) -> None:
     # And no «ok» either: an alarm from before the update is not called off by it.
     assert not (world["state"] / "containers").exists()
     assert not (world["state"] / "healthz").exists()
+
+
+def test_the_services_an_update_stops_are_those_on_our_image() -> None:
+    services = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))["services"]
+    ours = {n for n, s in services.items() if s["image"].startswith("juristid-main-web:")}
+    named = re.search(r'^UPDATED_SERVICES="(.*)"$', MONITOR.read_text(encoding="utf-8"), re.M)
+    assert named is not None
+    # `migrate` runs one command and goes; nobody expects to find it running.
+    assert set(named[1].split()) == ours - {"migrate"}
 
 
 def test_a_running_update_hides_nothing_else(world: dict, update) -> None:

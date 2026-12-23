@@ -332,8 +332,6 @@ go_back() {
       [ "$PREVIOUS_WORKS" = true ] ||
         person_needed "$why; the previous version is not proven on this data, and no backup is restored after opening"
       phase stepping-back # From here an interrupted run does not try the new version again.
-      # The database keeps these. The release that repairs this one signs them once more.
-      jq -r '.migrations[]' "$ATTEMPT/release.json" >>"$STATE/ahead"
       stop_services || person_needed "$why; the services could not be stopped"
       ;;
   esac
@@ -358,7 +356,7 @@ open_site() {
   printf 'SEQUENCE=%s\nREVISION=%s\nVERSION=%s\nPREVIOUS_TAG=%s\n' \
     "$SEQUENCE" "$REVISION" "$VERSION" "$PREVIOUS_TAG" >"$INSTALLED.new"
   mv -f -- "$INSTALLED.new" "$INSTALLED"
-  rm -f -- "$JOURNAL" "$STATE/ahead"
+  rm -f -- "$JOURNAL"
   finish installed ""
   exit 0
 }
@@ -487,16 +485,20 @@ rm -f -- "${WORK:?}/$ARCHIVE"
 once "$TARGET_TAG" 600 web python manage.py showmigrations --plan --no-color </dev/null \
   >"$WORK/plan" 2>"$WORK/plan-errors" || refuse "the new version could not read the database's migrations"
 sed -nE 's/^\[ \] +([a-z0-9_]+\.[0-9a-z_]+).*/\1/p' "$WORK/plan" | sort >"$WORK/planned-migrations"
-# After a way back from an opened version the database already has that version's migrations
-# (`ahead`). Those may be missing from the plan; anything else has to be exactly as signed.
-touch "$STATE/ahead"
-sort -u "$STATE/ahead" | comm -23 "$WORK/signed-migrations" - | cmp -s "$WORK/planned-migrations" - ||
+# After a way back, or a return release, the database keeps the newer version's migrations, and
+# the next release signs them again. The new version's own plan marks them applied ([X]). What is
+# planned has to be exactly what is signed and not applied yet.
+sed -nE 's/^\[X\] +([a-z0-9_]+\.[0-9a-z_]+).*/\1/p' "$WORK/plan" | sort |
+  comm -12 "$WORK/signed-migrations" - >"$WORK/applied-already"
+[ ! -s "$WORK/applied-already" ] || note "applied here already: $(tr '\n' ' ' <"$WORK/applied-already")"
+comm -23 "$WORK/signed-migrations" "$WORK/applied-already" >"$WORK/to-apply"
+cmp -s "$WORK/planned-migrations" "$WORK/to-apply" ||
   refuse "the migrations here are not the signed ones: $(tr '\n' ' ' <"$WORK/planned-migrations")"
 
 # A version that is not ready before the update would make the new one's trial start fail too:
-# better to say so than to close the site for nothing. Not asked of an urgent release, which may
-# be the repair, nor after a way back, when the running version is older than its database.
-if [ "$(field .kind)" != urgent ] && [ ! -s "$STATE/ahead" ]; then
+# better to say so than to close the site for nothing. Not asked before an urgent release, which
+# may be the repair, or a return, nor when the running version is older than its database.
+if [ "$(field .kind)" != urgent ] && [ "$IS_RETURN" = false ] && [ ! -s "$WORK/applied-already" ]; then
   once "$PREVIOUS_TAG" 600 web python manage.py deployment_readiness --quiet </dev/null >"$WORK/ready" 2>&1 ||
     refuse "the running version is not ready itself: $(sed -nE 's/^ +- //p' "$WORK/ready" | head -n 1 | cut -c1-300)"
 fi
