@@ -115,15 +115,25 @@ jobs:
           --shard-count=14 --shard-index={shard}
           --junitxml=artifacts/junit-tests-{shard}.xml || true
 
+      # Django would quietly make a database of its own if it did not find ours.
+      - name: The tests ran on the new version's databases
+        run: |
+          set -euo pipefail
+          mkdir -p reports && cp -r ../previous/artifacts/. reports/
+          for shard in $(cd ../previous && uv run python -c "import ci_slices; print(*ci_slices.slices_for(${{ matrix.runner }}, 7, 14))"); do
+            name="$(cd ../previous && uv run python -c "import ci_slices; print(ci_slices.shard_environment('tests', $shard, 0)['POSTGRES_DB'])")"
+            psql -h localhost -U juristid -d "test_$name" -Atc "SELECT app || '.' || name FROM django_migrations" | sort >there.txt
+            missing="$(comm -23 added.txt there.txt)"
+            [ -z "$missing" ] || { echo "test_$name does not have: $missing"; exit 1; }
+          done
+
       - name: Only the failures that were looked at
-        run: uv run python scripts/ci/previous_on_new_schema.py ../previous/artifacts ci/previous-on-new-schema.txt
+        run: uv run python scripts/ci/previous_on_new_schema.py reports ci/previous-on-new-schema.txt
 
       - name: Reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: previous-on-new-schema-${{ matrix.runner }}
-          path: |
-            ${{ github.workspace }}/../previous/artifacts/junit-tests-*.xml
-            ${{ github.workspace }}/../previous/artifacts/tests-*.log
+          path: reports
           retention-days: 14
