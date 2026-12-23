@@ -38,8 +38,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.core.enums import Visibility
-from app.matters import forms as matter_forms
-from app.matters import register_views
+from app.matters import external_position_forms, register_views
 from app.matters.enums import EngagementKind, MatterDataClass
 from app.matters.services import add_engagement, add_entry
 from app.submissions.enums import SubmissionStatus
@@ -364,13 +363,13 @@ def test_tehtud_draws_the_same_form_as_reading_the_catalogue_again(
     with CaptureQueriesContext(connection) as new_queries:
         new = _normalised(_teema(signed_in, matter, params))
 
-    attach = matter_forms.attach_organisation_picker
+    attach = external_position_forms.attach_organisation_picker
 
     def without_hand_off(form, **kwargs):
         attach(form, **kwargs)
         del form.organisation_choices
 
-    monkeypatch.setattr(matter_forms, "attach_organisation_picker", without_hand_off)
+    monkeypatch.setattr(external_position_forms, "attach_organisation_picker", without_hand_off)
     with CaptureQueriesContext(connection) as old_queries:
         old = _normalised(_teema(signed_in, matter, params))
 

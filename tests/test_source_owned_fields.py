@@ -245,7 +245,7 @@ def test_muuda_teemat_shows_lovables_fields_disabled(signed_in, synced, native):
 
 def test_muuda_teemat_still_saves_juristids_own_fields(signed_in, synced, other_specialist):
     """Regression: TL-01. A crafted value for a disabled field is ignored; the summary saves."""
-    from app.matters.forms import edit_initial
+    from app.matters.matter_edit_forms import edit_initial
 
     data = {k: v for k, v in edit_initial(synced).items() if v is not None}
     data.update(

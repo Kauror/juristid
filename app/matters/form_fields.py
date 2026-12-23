@@ -1,8 +1,15 @@
 """Fields, widgets and checks more than one form file uses: the title, owner, stage,
-policy area and legal instrument controls, the links and texts an engagement or an
-entry carries, the file picker, and the checks that go with them.
+policy area and legal instrument controls, the address box, the next stage, the file
+picker, and the checks that go with them.
 
-Out of `app/matters/forms.py`, which is being split by page. A name is here
+Forms parse and validate input. They never change state.
+
+Every form of `app/matters` hands its cleaned values to a service function in
+``app.matters.services`` or ``app.workflow.services``. Nothing in the form files
+writes a model field, so the audit trail and the invariants cannot be bypassed
+by adding another view (master specification 12.4, 23.4).
+
+Out of `app/matters/forms.py`, which was split by page. A name is here
 when the forms of two or more pages use it, or when one that does needs it.
 Nothing here imports a form; `organisation_fields.py` and `period_fields.py`
 may import from this file, and it imports neither.
@@ -20,10 +27,9 @@ from django.utils import timezone
 
 from app.accounts.naming import disambiguated_names
 from app.accounts.selectors import assignable_business_users
-from app.core.errors import DomainError
 from app.core.required_fields import marks_required
 from app.core.richtext import plain_text
-from app.core.widgets import DescribedRadioSelect, EstonianDateField, EstonianDateInput
+from app.core.widgets import DescribedRadioSelect, EstonianDateInput
 from app.documents.uploads import UPLOAD_ACCEPT
 from app.matters.date_order import (
     DEADLINE_TOO_FAR,
@@ -179,111 +185,6 @@ def provider_link_field(label: str, placeholder: str) -> forms.CharField:
             }
         ),
     )
-
-
-def engagement_feedback_deadline_field() -> EstonianDateField:
-    """`Tagasisidet ootame kuni` — one optional day, the same on both surfaces.
-
-    `+ Kaasamine` writes it and `Muuda` corrects it (docs/adr/0120), so like
-    `Vastuseid` above it has one definition and nothing to keep in step. No
-    `initial`, on either: a default is a date nobody chose sitting one `Salvesta`
-    away from opening a wait. Any day is valid input — the only rule about it is
-    the date order `refuse_deadline_before_engagement` states.
-    """
-    return EstonianDateField(label="Tagasisidet ootame kuni", required=False, widget=DATE_WIDGET)
-
-
-def clean_provider_link(form: forms.Form, field: str) -> str:
-    """The service's own rule, reported under the box somebody typed it in.
-
-    A correction form carries the engagement it opened on as ``record``, and the
-    column's stored value is handed on as ``stored``: an address with a user
-    name or a password that the row already holds — a historical one, written
-    before owner decision D10 — comes back unchanged and is not refused, while
-    the same shape newly typed is. A creating form has no record and so no
-    exemption. The box is named after its column on both correction forms.
-    """
-    from app.matters.services import normalize_engagement_url
-
-    record = getattr(form, "record", None)
-    stored = getattr(record, field, None) if record is not None else None
-    try:
-        return normalize_engagement_url(form.cleaned_data.get(field), stored=stored)
-    except DomainError as error:
-        raise forms.ValidationError(str(error)) from error
-
-
-def engagement_website_field() -> forms.CharField:
-    """`Veebileht` — the public page of the round, stored in `MatterEngagement.url`.
-
-    The Chamber's own «Hetkel käsil» page on koda.ee, or wherever else the
-    consultation is published. **A third pointer, not a reuse of the two
-    provider ones**: a Smaily link says a newsletter went out and an Alchemer
-    link says there is a survey, so a koda.ee page in either box would claim a
-    channel the round did not use (JUR-CASE-08, docs/adr/0127 §2).
-
-    The column is the one docs/adr/0027 always had and docs/adr/0121 §4 took off
-    the editor; this puts it back on both surfaces under its real name, through
-    the same `normalize_engagement_url` the provider links use — so
-    `www.koda.ee/...` gains its `https://` the same way.
-    """
-    # `Ülevaate link` since the owner's round of 2026-10-07: the page is the
-    # round's `Hetkel käsil` overview (docs/adr/0142 §C), on both surfaces.
-    return provider_link_field(
-        "Ülevaate link", "nt https://www.koda.ee/et/meie-moju/hetkel-kasil/…"
-    )
-
-
-def engagement_note_field() -> forms.CharField:
-    """`Märkus` — what the person recording the round wants said *about* it.
-
-    `MatterEngagement.note`, whose purpose has always been this: where the list
-    came from, why it was sent late, what an attached file does and does not
-    prove. **Not** `Saadud tagasiside`, which is what the people asked said
-    back, and not `Keda kaasati`, which names the audience and is what every
-    work list reads (JUR-CASE-09, docs/adr/0127 §2).
-    """
-    return forms.CharField(
-        label="Märkus",
-        required=False,
-        widget=forms.Textarea(
-            attrs={
-                "class": "field__input field__input--compact",
-                "rows": "2",
-                "placeholder": "nt Fail on sihtrühma tööloend, mitte saajate nimekiri.",
-            }
-        ),
-    )
-
-
-def refuse_deadline_before_engagement(form: forms.Form, cleaned: dict[str, Any]) -> None:
-    """The service's date-order rule, reported under the box it is about.
-
-    **The rule is not this form's.** `add_engagement`, `update_engagement` (and
-    so `correct_engagement`) and `open_engagement_feedback_wait` refuse a reply-by
-    date before the round's whole period began, with the same sentence
-    (`app.matters.services.feedback_deadline_precedes_engagement`, ENG-043). This
-    asks the same function earlier, so a person reads the refusal beside
-    `Tagasisidet ootame kuni` — the box they would correct — rather than above
-    the form, and so the form can never be stricter or laxer than the service.
-
-    **Read from `occurred_on_value` and `occurred_on_precision`, the resolved
-    period rather than the day box.** Since docs/adr/0082 the engagement date
-    may be a month, a quarter or a year, and those leave the day box empty — a
-    rule reading it directly would simply stop firing for three of the four
-    precisions.
-    """
-    from app.matters.services import (
-        DEADLINE_BEFORE_ENGAGEMENT,
-        feedback_deadline_precedes_engagement,
-    )
-
-    if feedback_deadline_precedes_engagement(
-        cleaned.get("occurred_on_value"),
-        cleaned.get("occurred_on_precision"),
-        cleaned.get("feedback_deadline"),
-    ):
-        form.add_error("feedback_deadline", DEADLINE_BEFORE_ENGAGEMENT)
 
 
 def assignable_users() -> Any:

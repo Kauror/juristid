@@ -106,7 +106,7 @@
       says «this changed elsewhere» invites one action: press Salvesta again.
       That is the silent revert the guard exists to stop, done by hand. So the
       difference is stated, field by field, and the second press is an informed
-      decision (app/matters/forms.py, `matter_edit_conflict_changes`).
+      decision (app/matters/matter_edit_forms.py, `matter_edit_conflict_changes`).
     {% endcomment %}
     {% if conflict_changes %}
       <div class="formerror formerror--detail">
@@ -242,7 +242,7 @@
         Prepopulation is the form's, not the template's: `edit_initial` carries
         this Matter's senders and `__init__` puts each of them among the offered
         chips, so a body outside the shortlist renders visibly ticked rather
-        than hidden in the tail (app/matters/forms.py).
+        than hidden in the tail (app/matters/matter_edit_forms.py).
       {% endcomment %}
       <fieldset class="field senderpick">
         <legend class="field__label">

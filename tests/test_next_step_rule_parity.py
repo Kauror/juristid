@@ -23,7 +23,8 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
-from app.matters.forms import MatterProgressForm, NextActionForm
+from app.matters.action_forms import NextActionForm
+from app.matters.rail_and_note_forms import MatterProgressForm
 from app.workflow.enums import DatePrecision
 
 pytestmark = pytest.mark.django_db

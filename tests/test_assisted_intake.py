@@ -792,11 +792,11 @@ def test_the_form_still_defaults_saabus_to_today() -> None:
     The reader may not replace it, and it may not be quietly removed either:
     nearly everything arrives on the day it is entered, so today is a useful
     capture default and a wrong one is harmless
-    (`app/matters/forms.py`, brief 18).
+    (`app/matters/matter_create_forms.py`, brief 18).
     """
     from django.utils import timezone
 
-    from app.matters.forms import MatterCreateForm
+    from app.matters.matter_create_forms import MatterCreateForm
 
     # `base_fields` rather than an instance: instantiating this form reads the
     # organisation and vocabulary catalogues, and what is being asserted is a

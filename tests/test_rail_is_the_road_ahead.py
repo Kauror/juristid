@@ -31,9 +31,9 @@ import pytest
 from django.utils import timezone
 
 from app.intelligence.models import MatterEffectiveDate
-from app.matters.forms import TimelineStepsForm
 from app.matters.legal_process import anchored_phase_keys, legal_process_rail, matter_rail
 from app.matters.process_timeline import process_steps
+from app.matters.rail_and_note_forms import TimelineStepsForm
 from app.matters.selectors import response_deadline_of
 from app.matters.services import set_timeline_steps
 from app.workflow.enums import DatePrecision, Disposition

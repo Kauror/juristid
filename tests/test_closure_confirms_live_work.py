@@ -181,7 +181,7 @@ def test_tehtud_still_asks_about_the_rest(specialist):
 
 
 def test_muuda_teemat_shows_the_sentence_and_the_box(signed_in, specialist):
-    from app.matters.forms import edit_initial
+    from app.matters.matter_edit_forms import edit_initial
 
     matter = filed(specialist)
     set_next_action(matter=matter, text="Praegune", actor=specialist)

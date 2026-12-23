@@ -48,7 +48,7 @@ from app.matters import work_items as wi
 from app.matters.closure_work import live_work_at_closure
 from app.matters.department_dashboard import seis_figures, upcoming_groups
 from app.matters.enums import MatterOrigin, RecordMode, ResponseDeadlineChange
-from app.matters.forms import MatterCreateForm
+from app.matters.matter_create_forms import MatterCreateForm
 from app.matters.models import Matter
 from app.matters.my_work import build_my_work
 from app.matters.register_filters import register_population
@@ -957,7 +957,8 @@ def test_the_action_source_is_unchanged_by_the_new_one(specialist, today):
 # capture default and a wrong one costs nothing. A deadline is a promise, and
 # the product already says so in two other places: the edit form and
 # `IncomingIntakeForm` both refuse this default in as many words
-# (app/matters/forms.py, Teema QA §5.2).
+# (app/matters/matter_edit_forms.py, app/matters/matter_create_forms.py,
+# Teema QA §5.2).
 
 
 CREATE_URL = reverse("matters:matter_create")

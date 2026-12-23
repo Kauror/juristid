@@ -19,7 +19,7 @@ from pathlib import Path
 
 from app.core.errors import DomainError
 from app.documents.uploads import UploadRejected
-from app.matters import forms as matter_forms
+from app.matters.external_position_forms import FeedbackForm
 from tests.code_names import matter_form_files
 from tests.refusals import refused
 
@@ -68,4 +68,4 @@ def test_the_reply_form_has_one_name() -> None:
     for path in matter_form_files():
         module = importlib.import_module(f"app.matters.{path.stem}")
         assert not hasattr(module, "EngagementReplyForm"), module.__name__
-    assert {"provenance", "engagement"} <= set(matter_forms.FeedbackForm.base_fields)
+    assert {"provenance", "engagement"} <= set(FeedbackForm.base_fields)

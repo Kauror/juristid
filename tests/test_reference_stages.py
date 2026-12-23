@@ -224,7 +224,7 @@ def test_rohkem_ei_tegele_is_a_stage_now_and_history_is_not_reread() -> None:
 @pytest.mark.django_db
 def test_the_disposition_vocabulary_is_unchanged_beside_it() -> None:
     """The closure vocabulary is not retired with `Lõpeta teema` (docs/adr/0131 §11)."""
-    from app.matters.forms import CLOSURE_CHOICES
+    from app.matters.matter_edit_forms import CLOSURE_CHOICES
 
     assert (Disposition.MONITORING_STOPPED.value, "Koda ei tegele edasi") in CLOSURE_CHOICES
     assert Disposition.MONITORING_STOPPED.label == "Koda lõpetas jälgimise"

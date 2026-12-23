@@ -23,7 +23,9 @@ from django import forms
 from django.urls import reverse
 from django.utils import timezone
 
-from app.matters.forms import MatterCreateForm, MatterEditForm, NextActionForm
+from app.matters.action_forms import NextActionForm
+from app.matters.matter_create_forms import MatterCreateForm
+from app.matters.matter_edit_forms import MatterEditForm
 from app.matters.models import Matter
 from app.taxonomy.models import LegalInstrumentType
 from app.workflow.enums import ActionKind, DatePrecision, DateSemantics

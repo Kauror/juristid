@@ -44,7 +44,7 @@ from django.utils import timezone
 
 from app.core.enums import Visibility
 from app.matters.enums import ProceduralLinkKind
-from app.matters.forms import MatterEditForm
+from app.matters.matter_edit_forms import MatterEditForm
 from app.matters.models import (
     Matter,
     MatterProceduralDevelopment,

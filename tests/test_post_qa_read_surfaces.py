@@ -25,7 +25,7 @@ from django.urls import reverse
 
 from app.documents.enums import DocumentRole
 from app.matters.enums import EngagementKind
-from app.matters.forms import MatterEditForm, edit_initial
+from app.matters.matter_edit_forms import MatterEditForm, edit_initial
 from app.matters.models import Matter
 from app.matters.services import (
     add_engagement,

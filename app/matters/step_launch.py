@@ -245,7 +245,7 @@ def apply_open_request(request: HttpRequest, matter: Any, context: dict[str, Any
         wanted = _uuid_or_none(request.GET.get(ROUND_PARAM))
         rounds = context.get("feedback_waits") or []
         if wanted is not None and any(round_.pk == wanted for round_ in rounds):
-            from app.matters.forms import FeedbackForm
+            from app.matters.external_position_forms import FeedbackForm
 
             # The page's own institution reading, handed on: the form drawn for
             # the ordinary page has already read the catalogue, the ranking and

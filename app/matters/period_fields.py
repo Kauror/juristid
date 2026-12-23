@@ -2,7 +2,7 @@
 the fields and chips that ask for a day, month, quarter or year, and the day a
 stated period is anchored to.
 
-Out of `app/matters/forms.py`, which is being split by page. Nothing here
+Out of `app/matters/forms.py`, which was split by page. Nothing here
 imports a form; what every form shares comes from `app/matters/form_fields.py`.
 """
 

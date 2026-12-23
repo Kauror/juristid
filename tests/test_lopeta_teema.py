@@ -42,7 +42,7 @@ from app.intelligence.models import MatterWorkVictory
 from app.matters.closure_work import LIVE_WORK_CHANGED, LIVE_WORK_LABEL
 from app.matters.entry_enums import EntryKind
 from app.matters.enums import EngagementKind
-from app.matters.forms import CLOSURE_CHOICES, CLOSURE_EXPLANATION_MAX_LENGTH
+from app.matters.matter_edit_forms import CLOSURE_CHOICES, CLOSURE_EXPLANATION_MAX_LENGTH
 from app.matters.matter_page_support import CLOSURE_DIGEST_HEADER
 from app.matters.models import Entry, Matter, MatterResponseDeadline, MatterStageEpisode
 from app.matters.response_deadlines import change_response_deadline

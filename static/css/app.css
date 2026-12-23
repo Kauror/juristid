@@ -11989,7 +11989,7 @@ section:has(.pw-more[open]) tbody.uxextra {
     .precision__group[data-precision-for="day"],
   /* A precision the control does not offer — the «Muutmata» chip — shows no
      group at all. It has no question to ask: the record's own period is kept
-     from the record (`forms.NextActionForm._chosen_period`), and a date box
+     from the record (`action_forms.NextActionForm._chosen_period`), and a date box
      holding `01.07.2027` under a chip that says *II poolaasta 2027* would be
      the anchor leaking onto a screen (docs/adr/0079 §2). */
   .precision:has(.precision__radio[value="MONTH"]:checked)

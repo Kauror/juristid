@@ -33,7 +33,8 @@ from app.accounts.naming import disambiguated_names, name_among
 from app.core.authorization import ROLES_WITH_BUSINESS_READ
 from app.core.enums import Visibility
 from app.core.visibility_help import RESTRICTED_VISIBILITY_HELP
-from app.matters.forms import IncomingIntakeForm, MatterEditForm
+from app.matters.matter_create_forms import IncomingIntakeForm
+from app.matters.matter_edit_forms import MatterEditForm
 from app.matters.services import matter_field_revision
 from tests import factories
 

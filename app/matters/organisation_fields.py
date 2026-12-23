@@ -2,7 +2,7 @@
 typed name, the typed-name box Adressaat shares, and the one reading of the
 catalogue they are filled from.
 
-Out of `app/matters/forms.py`, which is being split by page. Nothing here
+Out of `app/matters/forms.py`, which was split by page. Nothing here
 imports a form; what every form shares comes from `app/matters/form_fields.py`.
 """
 

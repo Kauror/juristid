@@ -22,8 +22,8 @@ from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.core.enums import Visibility
 from app.documents.models import Document
-from app.matters.forms import IncomingIntakeForm
 from app.matters.intake import file_incoming, file_new_matter
+from app.matters.matter_create_forms import IncomingIntakeForm
 from app.matters.models import Matter
 from app.workflow.enums import Disposition
 from app.workflow.models import MatterPlanStep, StageVocabulary

@@ -54,7 +54,7 @@ from app.intelligence.services import (
 )
 from app.matters import work_items as wi
 from app.matters.deletion import delete_matter, plan_matter_deletion
-from app.matters.forms import CompactEngagementForm, EngagementForm
+from app.matters.engagement_forms import CompactEngagementForm, EngagementForm
 from app.matters.models import Matter, MatterEngagement
 from app.matters.my_work import build_my_work
 from app.matters.next_step import upcoming_milestone, without_next_step

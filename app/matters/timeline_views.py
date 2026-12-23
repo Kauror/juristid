@@ -40,11 +40,6 @@ from app.matters import (
 )
 from app.matters.change_lines import word_for_reader
 from app.matters.entry_enums import EntryKind
-from app.matters.forms import (
-    DatedEntryEditForm,
-    EntryEditForm,
-    OtherEntryEditForm,
-)
 from app.matters.matter_page_support import (
     _row_saved,
     _timeline_filter,
@@ -64,6 +59,7 @@ from app.matters.timeline import (
     entry_plain_text,
     matter_timeline,
 )
+from app.matters.timeline_forms import DatedEntryEditForm, EntryEditForm, OtherEntryEditForm
 from app.matters.view_support import (
     TIMELINE_PAGE_SIZE,
     get_visible_matter,

@@ -24,8 +24,7 @@ from pathlib import Path
 import pytest
 
 from app.core.web_addresses import display_host
-from app.matters import forms as matter_forms
-from app.matters import publication_kind
+from app.matters import engagement_forms, publication_kind
 from app.matters import views as matter_views
 from app.matters.enums import ProceduralLinkKind
 from app.matters.models import (
@@ -114,7 +113,7 @@ def test_the_views_name_is_the_same_function():
 
 
 def test_the_news_refusal_is_one_constant():
-    assert matter_forms.ENGAGEMENT_OVERVIEW_LINK_IS_NEWS is (
+    assert engagement_forms.ENGAGEMENT_OVERVIEW_LINK_IS_NEWS is (
         publication_kind.ENGAGEMENT_OVERVIEW_LINK_IS_NEWS
     )
 
@@ -136,7 +135,7 @@ def _imported_modules(path: Path) -> set[str]:
     [
         ("app/related_materials/engine.py", "app.matters.views"),
         ("app/related_materials/selectors.py", "app.matters.views"),
-        ("app/matters/workspace.py", "app.matters.forms"),
+        ("app/matters/workspace.py", "app.matters.engagement_forms"),
         ("app/search/views.py", "app.matters.views"),
     ],
 )
@@ -147,6 +146,6 @@ def test_no_layer_reaches_up_for_these_helpers(module, forbidden):
     if forbidden == "app.matters.views":
         # The views are several files, and none of them may be reached up to.
         assert not imported & {f"app.matters.{path.stem}" for path in matter_view_files()}
-    if forbidden == "app.matters.forms":
+    if forbidden == "app.matters.engagement_forms":
         # So are the forms.
         assert not imported & {f"app.matters.{path.stem}" for path in matter_form_files()}

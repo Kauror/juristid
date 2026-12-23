@@ -26,8 +26,8 @@ from django.urls import reverse
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.matters.enums import ProceduralLinkKind
-from app.matters.forms import MatterLinkForm, ProceduralLinkCreateForm
 from app.matters.models import Matter, MatterProceduralLink
+from app.matters.procedural_link_forms import MatterLinkForm, ProceduralLinkCreateForm
 
 pytestmark = pytest.mark.django_db
 
@@ -84,7 +84,7 @@ def test_the_capability_stays_on_muuda_teemat():
 
 def test_the_withdrawn_kinds_are_still_supported_elsewhere():
     """A vocabulary is not retired because one form stopped asking for it."""
-    from app.matters.forms import ProceduralLinkEditForm
+    from app.matters.procedural_link_forms import ProceduralLinkEditForm
 
     offered = {value for value, _label in ProceduralLinkEditForm().fields["kind"].choices if value}
     assert offered == set(ProceduralLinkKind.values)

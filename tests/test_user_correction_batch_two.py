@@ -52,10 +52,7 @@ from app.intelligence.forms import EffectiveDateForm, WorkVictoryForm
 from app.intelligence.services import add_important_date
 from app.matters import services, workspace
 from app.matters import work_items as wi
-from app.matters.forms import (
-    CompactEngagementForm,
-    EngagementForm,
-)
+from app.matters.engagement_forms import CompactEngagementForm, EngagementForm
 from app.matters.models import Matter, MatterEngagement, MatterWebsiteOverview
 from app.matters.my_work import build_my_work
 from app.matters.services import (

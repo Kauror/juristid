@@ -38,7 +38,7 @@ from app.audit.models import ChangeEvent
 from app.documents.enums import DocumentRole
 from app.documents.models import Document, DocumentVersion
 from app.matters import workspace
-from app.matters.forms import (
+from app.matters.matter_create_forms import (
     SENT_PROPOSAL_CANNOT_CLOSE,
     SENT_PROPOSAL_NEEDS_AN_ADDRESSEE,
     SENT_PROPOSAL_NEEDS_THE_INSTRUMENT,

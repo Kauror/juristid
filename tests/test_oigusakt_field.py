@@ -23,7 +23,8 @@ from django.urls import reverse
 
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
-from app.matters.forms import MatterCreateForm, MatterEditForm, edit_initial
+from app.matters.matter_create_forms import MatterCreateForm
+from app.matters.matter_edit_forms import MatterEditForm, edit_initial
 from app.matters.models import Matter
 from app.matters.services import (
     create_matter,

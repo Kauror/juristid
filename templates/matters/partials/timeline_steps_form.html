@@ -16,7 +16,7 @@ one read against no procedure at all, which has no phase rows and only this.
 `Menetluse areng` is filed in a phase, that record dates it — the day is shown
 and named as recorded, because offering a second place to type it is how two
 screens start disagreeing. The box exists only where there is nothing to reuse
-(app/matters/forms.py `TimelineStepsForm`).
+(app/matters/rail_and_note_forms.py `TimelineStepsForm`).
 
 Swaps itself in place, like every other correction on this page. A save
 re-renders the whole Teema view: hiding a phase changes the rail, and on a file
@@ -66,7 +66,7 @@ audit row — whatever mix of phases and steps a person changed together.
             Why this phase cannot be taken off the rail, in a word beside the
             chip rather than in a dialog. The box itself is `disabled`, so the
             reason is what turns a control that does not respond into one that
-            explains itself (app/matters/forms.py, `_protection`).
+            explains itself (app/matters/rail_and_note_forms.py, `_protection`).
           {% endcomment %}
           <span class="kulgform__protected"
                 id="{{ row.shown_field.auto_id }}_helptext">{{ row.protected }}</span>

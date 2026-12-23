@@ -74,9 +74,7 @@ from app.matters.enums import (
     MatterOrigin,
     RecordMode,
 )
-from app.matters.forms import (
-    MatterFieldForm,
-)
+from app.matters.matter_edit_forms import MatterFieldForm
 from app.matters.models import (
     Matter,
 )

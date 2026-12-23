@@ -31,8 +31,9 @@ from django.utils import timezone
 
 from app.core.dates import format_estonian_date
 from app.matters import my_work, selectors, work_items
-from app.matters.forms import MatterProgressForm, NextActionForm
+from app.matters.action_forms import NextActionForm
 from app.matters.models import MatterProceduralDevelopment
+from app.matters.rail_and_note_forms import MatterProgressForm
 from app.workflow.enums import ActionKind, ActionStatus, DatePrecision, DateSemantics
 from app.workflow.models import NO_DATE_LABEL, NextAction
 from app.workflow.services import set_next_action, set_next_action_for_new_work

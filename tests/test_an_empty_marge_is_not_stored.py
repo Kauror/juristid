@@ -239,8 +239,8 @@ def test_the_panel_still_takes_a_real_stage_change(specialist, staged_matter):
 def test_the_panel_pre_checks_against_the_stage_it_was_drawn_with(stage):
     """The form repeats the operation's rule early, from the stage the page drew;
     with no drawn stage to compare it leaves the question to the operation."""
-    from app.matters.forms import MatterProgressForm
     from app.matters.legal_process import PhaseContext
+    from app.matters.rail_and_note_forms import MatterProgressForm
 
     drawn_here = MatterProgressForm(
         {"stage": str(stage.pk)}, phases=PhaseContext(stage_key=stage.key)

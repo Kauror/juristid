@@ -39,7 +39,8 @@ import pytest
 from django.test import override_settings
 from django.urls import reverse
 
-from app.matters.forms import MatterCreateForm, MatterEditForm
+from app.matters.matter_create_forms import MatterCreateForm
+from app.matters.matter_edit_forms import MatterEditForm
 from app.matters.models import Matter
 from app.organisations.models import Organisation, OrganisationType
 from app.taxonomy.models import PolicyArea

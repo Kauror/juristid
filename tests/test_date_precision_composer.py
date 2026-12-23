@@ -809,7 +809,7 @@ def test_uus_teema_keeps_the_narrower_contract_it_had(signed_in):
     not offer four precision chips inside that, so the fields are absent there
     and a POST naming one changes nothing.
     """
-    from app.matters.forms import NextActionForm
+    from app.matters.action_forms import NextActionForm
 
     # `action_id` names the step `Muuda` edits (docs/adr/0133 §4); not a period.
     assert set(NextActionForm(prefix="next").fields) == {

@@ -123,7 +123,7 @@ def _in_a_week() -> str:
 def test_the_create_form_offers_the_department_and_nobody_else(
     specialist, head, administrator, reader, staff_specialist, superuser_head, former
 ):
-    from app.matters.forms import MatterCreateForm
+    from app.matters.matter_create_forms import MatterCreateForm
 
     offered = _offered(MatterCreateForm(viewer=specialist), "owner")
 
@@ -169,7 +169,7 @@ def test_an_eligible_owner_still_creates_a_matter(client, specialist, head):
 def test_the_intake_form_offers_the_department_and_nobody_else(
     specialist, head, administrator, former
 ):
-    from app.matters.forms import IncomingIntakeForm
+    from app.matters.matter_create_forms import IncomingIntakeForm
 
     offered = _offered(IncomingIntakeForm(), "owner")
 
@@ -218,7 +218,7 @@ def test_a_crafted_intake_post_cannot_name_an_ineligible_owner(
 def test_the_next_action_form_offers_the_department_and_nobody_else(
     specialist, head, administrator, reader, staff_specialist, superuser_head, former
 ):
-    from app.matters.forms import NextActionForm
+    from app.matters.action_forms import NextActionForm
 
     offered = _offered(NextActionForm(), "responsible")
 
@@ -476,7 +476,7 @@ def test_the_native_wrapper_refuses_an_explicitly_ineligible_person(specialist, 
 def test_the_edit_form_offers_the_department_when_the_owner_is_one_of_them(
     specialist, head, administrator, former
 ):
-    from app.matters.forms import MatterEditForm
+    from app.matters.matter_edit_forms import MatterEditForm
 
     matter = factories.MatterFactory(owner=specialist)
     offered = _offered(MatterEditForm(matter=matter), "owner")
@@ -488,7 +488,7 @@ def test_the_edit_form_offers_the_department_when_the_owner_is_one_of_them(
 
 
 def test_the_edit_form_keeps_an_owner_who_is_no_longer_assignable(specialist, former):
-    from app.matters.forms import MatterEditForm
+    from app.matters.matter_edit_forms import MatterEditForm
 
     matter = factories.MatterFactory(owner=former)
     offered = _offered(MatterEditForm(matter=matter), "owner")
@@ -577,7 +577,7 @@ def test_a_departed_owner_preserved_on_one_matter_is_not_offered_on_another(
     specialist, former, normal_matter
 ):
     """Preservation is per record, not a licence granted to the whole product."""
-    from app.matters.forms import MatterEditForm
+    from app.matters.matter_edit_forms import MatterEditForm
 
     factories.MatterFactory(owner=former)
     offered = _offered(MatterEditForm(matter=normal_matter), "owner")

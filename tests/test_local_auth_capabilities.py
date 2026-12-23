@@ -302,7 +302,7 @@ def test_without_work_assign_the_header_control_refuses_and_is_not_offered(clien
 
 
 def test_without_work_assign_new_work_can_only_name_oneself(no_assign):
-    from app.matters.forms import IncomingIntakeForm, MatterCreateForm
+    from app.matters.matter_create_forms import IncomingIntakeForm, MatterCreateForm
 
     other = factories.UserFactory()
     for form_class in (MatterCreateForm, IncomingIntakeForm):
@@ -315,7 +315,7 @@ def test_without_work_assign_new_work_can_only_name_oneself(no_assign):
 
 
 def test_without_work_assign_the_edit_form_keeps_the_owner(no_assign):
-    from app.matters.forms import MatterEditForm
+    from app.matters.matter_edit_forms import MatterEditForm
 
     other = factories.UserFactory()
     matter = factories.MatterFactory(owner=no_assign)

@@ -31,7 +31,7 @@ from app.documents.models import Document, DocumentVersion
 from app.documents.services import add_evidence_version, create_document, set_legal_hold
 from app.matters import purge, selectors
 from app.matters.enums import MatterDataClass, MatterOrigin, RecordMode
-from app.matters.forms import MatterCreateForm
+from app.matters.matter_create_forms import MatterCreateForm
 from app.matters.models import Matter, MatterReferenceSequence
 from app.matters.services import (
     create_imported_matter,

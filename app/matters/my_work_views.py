@@ -36,13 +36,13 @@ from app.matters import (
 from app.matters import person_work as person_workspace
 from app.matters.department_dashboard import SeisFigure
 from app.matters.enums import RecordMode
-from app.matters.forms import IncomingIntakeForm
 from app.matters.intake import (
     IncomingFormAlreadySubmitted,
     check_incoming_batch,
     read_incoming_files,
     register_incoming,
 )
+from app.matters.matter_create_forms import IncomingIntakeForm
 from app.matters.models import Matter, MatterAssignmentNotice
 from app.matters.my_work import (
     HORIZON_PARAM,

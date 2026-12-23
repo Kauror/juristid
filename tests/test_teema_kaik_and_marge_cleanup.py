@@ -31,8 +31,8 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 
-from app.matters.forms import MatterProgressForm
 from app.matters.models import MatterProceduralDevelopment
+from app.matters.rail_and_note_forms import MatterProgressForm
 from app.matters.services import DEVELOPMENT_NEEDS_SOMETHING
 from app.workflow.enums import ActionStatus
 from app.workflow.models import NextAction

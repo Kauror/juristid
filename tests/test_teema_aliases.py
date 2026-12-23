@@ -20,7 +20,8 @@ from app.audit.models import ChangeEvent
 from app.core.enums import Visibility
 from app.core.errors import DomainError
 from app.matters.aliases import ALIAS_TOO_LONG, MAX_ALIASES, TOO_MANY_ALIASES
-from app.matters.forms import MatterCreateForm, MatterEditForm, edit_initial
+from app.matters.matter_create_forms import MatterCreateForm
+from app.matters.matter_edit_forms import MatterEditForm, edit_initial
 from app.matters.models import Matter
 from app.matters.services import set_matter_aliases
 from app.search.models import SearchDocument, SearchSourceKind

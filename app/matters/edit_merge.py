@@ -186,7 +186,7 @@ def _posted_values(form: Any, *, stored: dict[str, Any], base: dict[str, Any]) -
 
 def _take_over(post: Any, name: str, *, current: Matter) -> None:
     """Put the record's present answer where the page's untouched one was."""
-    from app.matters.forms import edit_initial
+    from app.matters.matter_edit_forms import edit_initial
 
     held = edit_initial(current)
     if name in ("received_date", "response_deadline"):
