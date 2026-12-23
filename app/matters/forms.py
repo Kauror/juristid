@@ -1923,7 +1923,7 @@ class MatterCreateForm(
         **The one exception: the department head and a verified administrator**
         (owner's decision of 2026-11-30, docs/adr/0241). The owner creates
         explicitly classified test records, so the form built with
-        ``offer_test_data`` (`views._may_create_test_data`) has a «Testandmed»
+        ``offer_test_data`` (`matter_create_views._may_create_test_data`) has a «Testandmed»
         box, unticked.
         Nobody else's form has the field, so the forged POST above still
         creates REAL work.

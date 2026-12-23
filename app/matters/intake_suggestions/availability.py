@@ -10,7 +10,7 @@ writes into empty controls, and the reading states the form prints while it
 waits for them. Nothing else. Files are staged, promoted and held across a
 refusal exactly as they were, because uploading a document and being offered a
 reading of it are two features that merely met on one screen
-(``app/matters/views.py`` ``_intake_context``, ``app/matters/intake_staging.py``).
+(``app/matters/matter_create_views.py`` ``_intake_context``, ``app/matters/intake_staging.py``).
 
 **What it does not govern.** `Muuda teemat` — the saved Matter's own review of
 what its documents say — is a different surface with a different argument: there

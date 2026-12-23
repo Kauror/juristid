@@ -160,7 +160,7 @@ def human_size(size: int) -> str:
     list under the file control — one the browser is showing from the input, one
     a refused save is holding, one staged and being read — and any two of them
     disagreeing about «1.4 MB» and «1,4 MB» would look like two different kinds
-    of thing (app/matters/views.py `_intake_context`).
+    of thing (app/matters/matter_create_views.py `_intake_context`).
     """
     if size < 1024:
         return f"{size} B"
