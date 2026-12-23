@@ -24,6 +24,7 @@ from tests.test_nightly_cycle_script import FAKE_FLOCK
 from tests.test_release_json import KEYGEN, OLD, ROOT, _doc, _image, _raw, needs_tools
 
 BASH = shutil.which("bash") or "bash"
+NIGHT, DAY = 1798164000, 1798200000  # 25.12.2026 02:00 and 12:00 UTC
 NEW_TAG, OLD_TAG = "a" * 12, OLD[:12]
 ARCHIVE = gzip.compress(b"not really an image", mtime=0)
 RUNNING = ("batch-parser", "mcp", "notifications", "web")
@@ -48,8 +49,8 @@ case "$1" in
   rm) exit 0 ;;
   stop) shift 3; gate stop; say "stop $*"
     for c in "$@"; do grep -v "^${c#juristid-main-}|" running > r2; mv r2 running; done; exit 0 ;;
-  load) cat > /dev/null; gate load; say load; exit 0 ;;
-  image) cat image-id; exit 0 ;;
+  load) cat > /dev/null; gate load; say load; touch loaded; exit 0 ;;
+  image) [ -e loaded ] || exit 1; cat image-id; exit 0 ;;
 esac
 [ "$1" = compose ] || exit 97
 shift
@@ -86,13 +87,25 @@ fi
 shift; service="$1"; shift
 if [ "$service" = web ]; then
   grep -q '^web|' running || exit 1
-  case "$1" in cat) cat web-revision ;; python) [ ! -e "fail-serve-$tag" ] || exit 1 ;; esac
+  case "$1" in
+    cat) cat web-revision ;;
+    python)
+      [ ! -e "fail-serve-$tag" ] || exit 1
+      # `serves-N`: it answers N times and then no more.
+      if [ -s "serves-$tag" ]; then
+        n="$(cat "serves-$tag")"; [ "$n" -gt 0 ] || exit 1; echo $((n - 1)) > "serves-$tag"
+      fi ;;
+  esac
   exit 0
 fi
 if [ "$1" = pg_restore ]; then
   cat > /dev/null; say "pg_restore"; gate pg_restore; echo juristid >> dbs; exit 0
 fi
 q="${*: -1}"
+# `db-silent` holds N: the database is still repairing itself, N questions long.
+if [ -s db-silent ]; then
+  n="$(cat db-silent)"; [ "$n" -le 0 ] || { echo $((n - 1)) > db-silent; exit 2; }
+fi
 case "$q" in
   *pg_database_size*) echo 1048576 ;;
   *pg_get_userbyid*) cat db-owner ;;
@@ -134,6 +147,9 @@ class Server:
 
     def __init__(self, root: Path) -> None:
         self.root = root
+        self.watch = "0"
+        self.key_class = "live"
+        self.now = NIGHT
         self.fake = root / "fake"
         self.data = root / "data"
         self.state = self.data / "update"
@@ -181,9 +197,13 @@ class Server:
         (self.root / "update.env").chmod(0o600)
 
     def publish(self, **change: Any) -> None:
-        image = _image(
-            archive_bytes=len(ARCHIVE), archive_sha256=hashlib.sha256(ARCHIVE).hexdigest()
-        )
+        image = {
+            **change.pop("image", _image()),
+            "archive_bytes": len(ARCHIVE),
+            "archive_sha256": hashlib.sha256(ARCHIVE).hexdigest(),
+        }
+        if change.get("data_steps"):
+            change = {"kind": "urgent", **change}  # never an ordinary one
         doc = _doc(image=image, **change)
         shutil.rmtree(self.release, ignore_errors=True)
         self.release.mkdir()
@@ -192,7 +212,7 @@ class Server:
         subprocess.run(  # noqa: S603
             [
                 *(str(KEYGEN), "-Y", "sign", "-f", str(self.root / "live-key")),
-                *("-n", "juristid-release-live", str(self.release / "release.json")),
+                *("-n", f"juristid-release-{self.key_class}", str(self.release / "release.json")),
             ],
             check=True,
             capture_output=True,
@@ -205,12 +225,18 @@ class Server:
 
     def run(self, *arguments: str) -> subprocess.CompletedProcess[str]:
         chosen = arguments or ("--release-dir", str(self.release))
+        return self._script("juristid-update.sh", *chosen)
+
+    def tick(self) -> subprocess.CompletedProcess[str]:
+        return self._script("juristid-update-tick.sh")
+
+    def _script(self, name: str, *arguments: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(  # noqa: S603
             [
                 BASH,
-                str(self.scripts / "juristid-update.sh"),
+                str(self.scripts / name),
                 *("--config", str(self.root / "update.env")),
-                *chosen,
+                *arguments,
             ],
             capture_output=True,
             text=True,
@@ -218,11 +244,16 @@ class Server:
             check=False,
             env={
                 **os.environ,
+                "TZ": "UTC",
                 "PATH": f"{self.root / 'bin'}{os.pathsep}{os.environ['PATH']}",
                 "FAKE_DIR": str(self.fake),
                 "JURISTID_HOST_LOCK": str(self.root / "host-lock"),
                 "JURISTID_CYCLE_LOCK": str(self.root / "cycle-lock"),
                 "JURISTID_UPDATE_START_SECONDS": "0",
+                "JURISTID_UPDATE_WATCH_SECONDS": self.watch,
+                "JURISTID_UPDATE_LOOK_SECONDS": "0",
+                "JURISTID_UPDATE_DATABASE_SECONDS": "5",
+                "JURISTID_UPDATE_NOW": str(self.now),
             },
         )
 
@@ -281,6 +312,13 @@ def test_a_check_changes_nothing(server):
     done = server.run("--release-dir", str(server.release), "--check")
     assert done.returncode == 0 and "MAY BE INSTALLED r200" in done.stdout
     assert _untouched(server)
+
+
+def test_an_image_that_is_there_already_is_not_loaded_again(server):
+    server.put("plan", "[ ]  core.0006_x\n")
+    assert server.run().returncode == 1
+    assert server.run().returncode == 1
+    assert server.calls().count("load") == 1
 
 
 def test_data_steps_and_the_search_index_run_before_the_trial(server):
@@ -457,6 +495,16 @@ def test_after_opening_the_old_version_takes_over_the_same_database(server):
     assert server.databases() == ["postgres", "juristid"]
 
 
+def test_a_version_that_stops_answering_in_its_first_half_hour_steps_back(server):
+    server.watch = "60"
+    server.put(f"serves-{NEW_TAG}", "4")
+    done = server.run()
+    assert done.returncode == 4, done.stdout + done.stderr
+    assert server.serves(OLD_TAG)
+    assert "stopped answering" in server.result()["step"]
+    assert "pg_restore" not in server.calls()
+
+
 def test_after_opening_the_old_version_gets_its_own_search_index(server):
     server.publish(search_rebuild=True)
     server.put(f"fail-serve-{NEW_TAG}")
@@ -510,6 +558,28 @@ def test_an_interrupted_update_is_put_back_first(server, step, restored):
     assert server.serves(OLD_TAG)
     assert ("pg_restore" in server.calls()) is restored
     assert server.run("--resume").returncode == 0
+
+
+def test_after_a_power_cut_the_database_gets_time_to_repair_itself(server):
+    server.put("fail-migrate")
+    server.put("die-pg_restore")
+    server.run()
+    server.put("db-silent", "1")
+    done = server.run("--resume")
+    assert done.returncode == 4, done.stdout + done.stderr
+    assert server.serves(OLD_TAG)
+
+
+def test_a_database_that_stays_silent_is_waited_for_and_nobody_gives_up(server):
+    server.put("die-migrate")
+    server.run()
+    server.put("db-silent", "99")
+    assert server.run("--resume").returncode == 3
+    assert (server.state / "journal").exists()
+    assert not (server.state / "NEEDS-A-PERSON").exists()
+    server.put("db-silent", "0")
+    assert server.run("--resume").returncode == 4
+    assert server.serves(OLD_TAG)
 
 
 @pytest.mark.parametrize("step", ["renamed", "pg_restore"])

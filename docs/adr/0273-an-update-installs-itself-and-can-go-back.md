@@ -1,7 +1,7 @@
 # ADR 0273: An update installs itself and can go back
 
-**Status:** accepted 23.12.2026. This is the installing and the way back. Looking for a release, the hours it may run in,
-the watch after opening, messages, the timer and IT's guide are a change of their own.
+**Status:** accepted 23.12.2026. This is the installing and the way back. Looking for a release, the hours it
+may run in, the watch after opening, messages and the timer: docs/adr/0274.
 
 ## Context
 
@@ -31,7 +31,7 @@ statuses are in its header. The rules behind it:
    starts on the same database, only if the release says it is proven there and no data step ran (the rule of a return
    release, docs/adr/0272), and its search index is rebuilt when the release had rebuilt it. **No backup is restored
    after opening,** because that would erase work.
-7. **A journal, written before each phase.** After a power cut the next run finishes the way back, or the opening when
+7. **A journal, written before each phase.** After a power cut the next run waits until the database answers, and then finishes the way back, or the opening when
    the trial had passed.
 8. **When the way back fails, it stops and asks for a person.** Nothing more happens by itself until the file
    `NEEDS-A-PERSON` is removed. A release that did not work is not tried again by itself.

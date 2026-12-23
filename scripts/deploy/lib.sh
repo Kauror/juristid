@@ -138,6 +138,14 @@ release_host_lock() {
   rm -rf -- "$JURISTID_HOST_LOCK"
 }
 
+# update_setting FILE KEY → the value of KEY=value in the updater's settings file, which is read
+# and never executed.
+update_setting() {
+  local line
+  line="$(grep -E "^$2=" "$1" | tail -n 1 || true)"
+  printf '%s' "${line#"$2="}"
+}
+
 # host_lock_is_our_updates → 0 when an update (juristid-update.sh, docs/adr/0273) started
 # this script and holds the host lock itself, so that its backup runs under one unbroken
 # lock instead of a gap in which another job could start. The variable is only the claim;

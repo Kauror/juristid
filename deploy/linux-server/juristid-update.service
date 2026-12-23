@@ -1,0 +1,17 @@
+# Juristid's updater (docs/adr/0273, 0274). Installed by IT; no release changes this file.
+[Unit]
+Description=Look for an approved Juristid release and install it when it is time
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/juristid/scripts/deploy/juristid-update-tick.sh --config /etc/juristid/update.env
+# A backup, a migration and half an hour of watching take as long as they take.
+TimeoutStartSec=infinity
+# Root, because it controls Docker. PrivateTmp stays off: the lock the backup and the nightly
+# jobs share with it is in /tmp.
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=no
