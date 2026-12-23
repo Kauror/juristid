@@ -575,7 +575,7 @@ def test_the_archive_notice_names_the_same_pilot_constant(cohort):
 
 
 def test_the_edit_page_names_lovable_without_a_row_number(world, pilot_on):
-    from app.matters.views import _immutable_facts
+    from app.matters.matter_edit_views import _immutable_facts
 
     _apply(_package())
     facts = dict(_immutable_facts(Matter.objects.get(reference_number=501)))

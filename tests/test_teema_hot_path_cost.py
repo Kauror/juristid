@@ -57,12 +57,11 @@ def test_a_save_response_never_walks_the_deletion_plan(signed_in, busy_matter, m
         calls.append(matter.pk)
         return real(matter)
 
-    monkeypatch.setattr("app.matters.views.plan_matter_deletion", counting)
-    # The page's contexts live beside the views and must not name the plan at all;
+    monkeypatch.setattr("app.matters.matter_edit_views.plan_matter_deletion", counting)
+    # The page's own views and its contexts must not name the plan at all;
     # `raising=False` because today they do not.
-    monkeypatch.setattr(
-        "app.matters.matter_page_support.plan_matter_deletion", counting, raising=False
-    )
+    for module in ("app.matters.views", "app.matters.matter_page_support"):
+        monkeypatch.setattr(f"{module}.plan_matter_deletion", counting, raising=False)
 
     response = signed_in.post(
         reverse("matters:add_engagement_reply", kwargs={"pk": busy_matter.pk}),

@@ -883,7 +883,7 @@
    * box. HTMX drops non-2xx responses unless told otherwise, which would make
    * a validation failure look like nothing happened at all — and would make a
    * personal note that was *not* saved look exactly like one that was
-   * (app/matters/views.py `_note_conflict`, QA-09).
+   * (app/matters/matter_edit_views.py `_note_conflict`, QA-09).
    *
    * **An empty refusal is not swapped.** There is nothing in it to show, and
    * swapping nothing into the target deletes the target: the note's refused

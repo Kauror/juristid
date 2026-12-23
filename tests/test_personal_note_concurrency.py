@@ -29,7 +29,7 @@ from app.matters.services import (
     personal_note_revision,
     save_personal_note,
 )
-from app.matters.views import NOTE_PREFIX
+from app.matters.view_support import NOTE_PREFIX
 from tests.refusals import refused
 
 pytestmark = pytest.mark.django_db

@@ -74,7 +74,7 @@ from app.documents.services import (
     role_change_refusal,
 )
 from app.documents.uploads import UPLOAD_ACCEPT, read_upload
-from app.matters.views import get_visible_matter
+from app.matters.view_support import get_visible_matter
 
 logger = logging.getLogger(__name__)
 

@@ -515,7 +515,7 @@ def test_a_late_failure_on_muuda_teemat_leaves_no_institution_behind(
     def refuse(**kwargs):
         raise DomainError("Menetluse linki ei saa salvestada.")
 
-    monkeypatch.setattr("app.matters.views._save_procedural_link", refuse)
+    monkeypatch.setattr("app.matters.matter_edit_views._save_procedural_link", refuse)
 
     response = signed_in.post(
         _edit(matter),

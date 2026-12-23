@@ -18,6 +18,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.matters.enums import RecordMode
+from app.matters.matter_edit_views import FIELD_SERVICES
 from app.matters.services import (
     GUARDED_MATTER_FIELDS,
     MATTER_FIELD_CONFLICT,
@@ -26,7 +27,6 @@ from app.matters.services import (
     matter_field_revision,
     owner_revision_for,
 )
-from app.matters.views import FIELD_SERVICES
 from app.workflow.enums import Disposition
 from app.workflow.models import StageVocabulary
 from tests import factories

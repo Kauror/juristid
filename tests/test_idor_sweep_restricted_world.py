@@ -343,7 +343,7 @@ BODY = {
 
 
 def _field_names() -> list[str]:
-    from app.matters.views import FIELD_SERVICES
+    from app.matters.matter_edit_views import FIELD_SERVICES
 
     return sorted(FIELD_SERVICES)
 
