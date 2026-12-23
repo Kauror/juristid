@@ -102,7 +102,7 @@ require_directory "$BACKUP_ROOT" "backup root"
 require_command docker "the export runs in a container"
 if [ "$REQUESTED" = 1 ]; then
   # Where the running application looks for them. No application or no folder: nothing to do.
-  OUT="$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/app/eksport"}}{{.Source}}{{end}}{{end}}' "$WEB" 2>/dev/null)" || OUT=""
+  OUT="$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/srv/eksport"}}{{.Source}}{{end}}{{end}}' "$WEB" 2>/dev/null)" || OUT=""
   [ -n "$OUT" ] || exit 0
 fi
 require_directory "$OUT" "output folder"
