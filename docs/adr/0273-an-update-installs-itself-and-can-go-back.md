@@ -28,12 +28,16 @@ statuses are in its header. The rules behind it:
 6. **Going back depends on one question: has the site been open?** Before: the changed database is renamed and kept, the
    backup is restored beside it with `pg_restore --create`, which on PostgreSQL 18 brings the owner, the grants and the
    settings of the database too, and is compared with a fingerprint taken before the change. After: the previous version
-   starts on the same database, only if the release says it is proven there. **No backup is restored after opening,**
-   because that would erase work.
+   starts on the same database, only if the release says it is proven there and no data step ran (the rule of a return
+   release, docs/adr/0272), and its search index is rebuilt when the release had rebuilt it. **No backup is restored
+   after opening,** because that would erase work.
 7. **A journal, written before each phase.** After a power cut the next run finishes the way back, or the opening when
    the trial had passed.
 8. **When the way back fails, it stops and asks for a person.** Nothing more happens by itself until the file
    `NEEDS-A-PERSON` is removed. A release that did not work is not tried again by itself.
+9. **A data step may add stored files, never delete or change one.** Going back restores the database, not the files. So
+   the updater lists every stored file, with its size and time, before the steps and compares afterwards. When one is gone
+   or changed, the site stays closed for a person; the bytes are in the backup's own pool of files.
 
 It never changes the Compose file, a secret, a timer or itself. `scripts/deploy/HOST_VERSION` is the version of the
 host's files; a release that needs a higher one waits for IT.
@@ -49,6 +53,6 @@ host's files; a release that needs a higher one waits for IT.
 
 ## Consequences
 
-The site is closed during the backup and the migration. A changed database that was kept takes disk space until a person
-removes it. The script is root's and controls Docker, so its folder and settings file belong to root alone. The trial
+The site is closed during the backup and the migration. A changed database that was kept is a whole copy of
+confidential data, and takes its space until a person removes it; the status file names it. The script is root's and controls Docker, so its folder and settings file belong to root alone. The trial
 opens the health page and the front page; the signed-in pages are proven by CI on the same revision, not here.
