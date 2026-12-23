@@ -251,6 +251,34 @@ step() {
   printf '\n== %s\n' "$*"
 }
 
+# instance_role ENV_FILE → the JURISTID_INSTANCE_ROLE the application would read from
+# that file (docs/adr/0271): lower case, quotes and spaces aside, the last line wins.
+# Empty when the file or the line is not there, which is the live instance until every
+# deployment names its own; `unreadable` when the file is there and cannot be read.
+instance_role() {
+  local file="$1" text
+  [ -e "$file" ] || return 0
+  text="$(cat -- "$file" 2>/dev/null)" || { printf 'unreadable'; return 0; }
+  printf '%s\n' "$text" |
+    sed -nE 's/^[[:space:]]*(export[[:space:]]+)?JURISTID_INSTANCE_ROLE[[:space:]]*=//p' |
+    tail -n 1 | tr -d "\r\"'[:space:]" | tr '[:upper:]' '[:lower:]'
+}
+
+# instance_kind ENV_FILE → `live`, `test` or `unknown`. Unknown is every other value: a
+# typing mistake, `live # a comment` (Compose drops the comment, `docker run --env-file`
+# keeps it) or a file that cannot be read. Three answers, because it goes two ways:
+#   what reaches outside runs only when `live`, as app/core/outbound.py `is_closed`;
+#   what protects the data (the nightly backup, the monitor) rests only when `test`,
+#   so a mistake in the file never switches the live instance's backups off in silence.
+# Unknown is always a failure somebody hears about, never a finished night.
+instance_kind() {
+  case "$(instance_role "$1")" in
+    '' | live) printf 'live' ;;
+    test) printf 'test' ;;
+    *) printf 'unknown' ;;
+  esac
+}
+
 require_known_project() {
   local project="$1"
   case "$project" in

@@ -217,3 +217,25 @@ class NightlyStepRecord(models.Model):
 
     def __str__(self) -> str:
         return f"{self.cycle_start:%Y-%m-%d} {self.step} {self.outcome}"
+
+
+class InstanceMark(models.Model):
+    """One row in a database that is a test copy, none in the live one (ADR 0271 §7).
+
+    Written by `manage.py instance_mark --set-test` after live data is restored onto a test
+    server; read by `app.core.instance_mark`.
+    """
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1)
+    role = models.CharField(max_length=8)
+    marked_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(id=1, role="test"), name="instance_mark_is_one_test_row"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return self.role

@@ -366,12 +366,13 @@ def test_a_login_the_row_rule_no_longer_admits_fails_on_its_reads_not_its_writes
         assert _status(result, name) == INDETERMINATE
 
 
+@pytest.mark.django_db  # the command first asks whether this is a test copy
 def test_the_probe_command_names_a_lost_read_and_never_suggests_widening(monkeypatch, capsys):
     from django.core.management import call_command
     from django.core.management.base import CommandError
 
     monkeypatch.setattr(lovable_source, "load_config", lambda _p=None: _config())
-    # DB-free: the command's trusted reading is the database's (tested elsewhere).
+    # The command's trusted reading is the database's (tested elsewhere).
     monkeypatch.setattr("app.legacy_import.lovable_sync.probe_baseline", lambda: None)
     result = _probe(topics=[])
     seen: dict[str, Any] = {}
@@ -395,6 +396,7 @@ def test_the_probe_command_names_a_lost_read_and_never_suggests_widening(monkeyp
         ("hidden: topic_change_event", "1 rows visible"),
     ],
 )
+@pytest.mark.django_db  # the command first asks whether this is a test copy
 def test_a_lost_read_beside_a_privilege_failure_is_reported_as_the_privilege_failure(
     monkeypatch, other_failure
 ):
@@ -415,7 +417,7 @@ def test_a_lost_read_beside_a_privilege_failure_is_reported_as_the_privilege_fai
     )
     assert result.read_failed and not result.only_reads_failed
     monkeypatch.setattr(lovable_source, "load_config", lambda _p=None: _config())
-    # DB-free: the command's trusted reading is the database's (tested elsewhere).
+    # The command's trusted reading is the database's (tested elsewhere).
     monkeypatch.setattr("app.legacy_import.lovable_sync.probe_baseline", lambda: None)
     monkeypatch.setattr(lovable_source, "access_probe", lambda _c, **_k: result)
     with pytest.raises(CommandError, match="not read-only") as failed:
@@ -448,12 +450,13 @@ def test_the_transport_refuses_to_send_anything_write_shaped(method, path):
     assert sent == []
 
 
+@pytest.mark.django_db  # the command first asks whether this is a test copy
 def test_the_probe_command_blocks_activation_when_indeterminate(monkeypatch, capsys):
     from django.core.management import call_command
     from django.core.management.base import CommandError
 
     monkeypatch.setattr(lovable_source, "load_config", lambda _p=None: _config())
-    # DB-free: the command's trusted reading is the database's (tested elsewhere).
+    # The command's trusted reading is the database's (tested elsewhere).
     monkeypatch.setattr("app.legacy_import.lovable_sync.probe_baseline", lambda: None)
     result = _probe()
     monkeypatch.setattr(lovable_source, "access_probe", lambda _c, **_k: result)
@@ -487,6 +490,7 @@ def test_the_read_only_inspection_is_select_only():
     assert not any(word in lowered for word in forbidden)
 
 
+@pytest.mark.django_db  # the command first asks whether this is a test copy
 def test_the_audit_access_proposal_grants_select_to_one_identity_only(capsys):
     from django.core.management import call_command
 

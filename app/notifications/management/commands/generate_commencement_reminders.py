@@ -40,6 +40,8 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import DatabaseError
 from django.utils import timezone
 
+from app.core import instance_mark
+
 logger = logging.getLogger(__name__)
 
 #: Between two loop turns. Ten minutes: a date recorded in the morning is asked
@@ -137,6 +139,8 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args: Any, **options: Any) -> None:
+        if not options["check"]:
+            instance_mark.require_not_a_test_copy()
         if options["loop"]:
             self._loop(float(options["interval_seconds"]))
             return

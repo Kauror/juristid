@@ -72,6 +72,7 @@ LEFT_OUT: dict[str, str] = {
     "legacy_import.OpinionArchiveSearchDocument": REBUILT,
     "legacy_import.CurrentRegisterState": REBUILT,
     "contenttypes.ContentType": SYSTEM,
+    "core.InstanceMark": SYSTEM,
     "core.NightlyStepRecord": SYSTEM,
     "matters.MatterSaveOnce": SYSTEM,
     # A form nobody has saved yet; swept when it expires.
@@ -97,6 +98,8 @@ LEFT_OUT: dict[str, str] = {
     "documents.FileScan": SYSTEM,
     "documents.FileScannerControl": SYSTEM,
     "software_updates.Assessment": SYSTEM,
+    # Who asked for an export on Haldus → Eksport, and what came of it.
+    "data_export.ExportRequest": SYSTEM,
     "stats_chat.ChatSettings": SYSTEM,
     "stats_chat.ChatSettings_people": SYSTEM,
     "stats_chat.ChatSettingsChange": SYSTEM,

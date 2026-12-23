@@ -103,6 +103,7 @@ from typing import Any
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 
+from app.core import instance_mark
 from app.legacy_import import lovable_observation, lovable_source, lovable_sync
 from app.legacy_import.lovable_observation_models import (
     ObservationRunStatus,
@@ -247,6 +248,7 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args: Any, **options: Any) -> None:
+        instance_mark.require_not_a_test_copy()
         try:
             getattr(self, "_" + options["action"].replace("-", "_"))(options)
         except lovable_sync.SyncRefused as error:

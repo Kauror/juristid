@@ -48,6 +48,7 @@ from typing import Any
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 
+from app.core import instance_mark
 from app.legacy_import import lovable_sync, sync_admin
 from app.legacy_import.sync_requests_models import DataSyncRequest, SyncRequestLane
 
@@ -90,6 +91,7 @@ class Command(BaseCommand):
         if options["action"] == "poll":
             self.stdout.write(sync_admin.poll(lane, problem=options["problem"]))
             return
+        instance_mark.require_not_a_test_copy()
         transport = None
         if lane == SyncRequestLane.LOVABLE:
             if not (settings.LOVABLE_SYNC_ENABLED and settings.REAL_DATA_ALLOWED):

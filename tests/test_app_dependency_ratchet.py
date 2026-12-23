@@ -54,6 +54,9 @@ MUTUAL_PAIRS: frozenset[tuple[str, str]] = frozenset(
         ("audit", "mcp_writes"),
         ("audit", "submissions"),
         ("audit", "workflow"),
+        # `production_status` asks every part how it is; the export's row is there so that
+        # files past their days are noticed (docs/adr/0268 §10).
+        ("core", "data_export"),
         ("core", "documents"),
         ("core", "haldus"),
         ("core", "intelligence"),
@@ -103,6 +106,7 @@ CORE_IMPORTS: frozenset[str] = frozenset(
         "accounts",
         "ai_usage",
         "audit",
+        "data_export",
         "documents",
         "haldus",
         "intelligence",

@@ -32,6 +32,7 @@ SCRIPT = Path(django_settings.BASE_DIR) / "scripts" / "deploy" / "juristid-night
 
 
 def _on(*helpers: str, batch: int = 20) -> None:
+    runner._load()  # first, or loading the real helpers later would replace a test's fakes
     HelperSwitch.objects.filter(helper__in=helpers).update(enabled=True, batch_size=batch)
 
 

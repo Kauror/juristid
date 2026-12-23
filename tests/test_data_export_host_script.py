@@ -24,8 +24,12 @@ SUMMER_LAST, SUMMER_LATE = 1782925140, 1782925200
 
 DOCKER = r"""#!/usr/bin/env bash
 echo "$*" >> "$FAKE/docker"
-if [ "$1" = inspect ]; then cat "$FAKE/image"; exit 0; fi
+if [ "$1" = inspect ]; then
+  case "$3" in *Mounts*) cat "$FAKE/mount" 2>/dev/null ;; *) cat "$FAKE/image" ;; esac
+  exit 0
+fi
 if [ "$1" = rm ]; then exit 0; fi
+if [ "$1" = exec ]; then [[ "$*" != *poll ]] || cat "$FAKE/answer"; exit 0; fi
 echo "tag=$JURISTID_IMAGE_TAG" >> "$FAKE/docker"
 cat "$JURISTID_HOST_LOCK/owner" > "$FAKE/lock-during"
 prev=""
@@ -55,7 +59,7 @@ class Host:
             path.write_text(body, encoding="utf-8", newline="\n")
             path.chmod(0o755)
 
-    def run(self, *extra: str, now: int = NOON, out: Path | None = None):
+    def run(self, *extra: str, now: int = NOON, out: Path | None = None, requested: bool = False):
         environment = {
             **os.environ,
             "PATH": f"{self.root / 'bin'}{os.pathsep}{os.environ['PATH']}",
@@ -71,6 +75,8 @@ class Host:
             self.data.as_posix(),
             "--backup-root",
             self.backups.as_posix(),
+        ]
+        by_hand = [
             "--out",
             (out or self.out).as_posix(),
             "--by",
@@ -78,6 +84,7 @@ class Host:
             "--reason",
             "kolimise proov",
         ]
+        arguments += ["--requested"] if requested else by_hand
         return subprocess.run(  # noqa: S603 - a fixed interpreter and a repository path
             [BASH, SCRIPT.as_posix(), *arguments, *extra],
             env=environment,
@@ -194,3 +201,75 @@ def test_a_killed_export_is_named_so_that_it_is_deleted(tmp_path):
 
     assert result.returncode == 137
     assert f"delete it: {left.as_posix()}" in result.stdout + result.stderr
+
+
+# -- --requested: what cron runs for Haldus → Eksport (§10) --------------------------------
+
+
+@pytest.fixture
+def asked(host):
+    folder = host.out / "eksport"
+    folder.mkdir()
+    (host.fake / "mount").write_text(folder.as_posix() + "\n")
+    (host.fake / "answer").write_text("DUE\n")
+    return host
+
+
+def test_a_request_is_made_into_the_applications_own_folder(asked):
+    result = asked.run(requested=True)
+
+    assert result.returncode == 0, result.stderr
+    called = asked.docker()
+    assert "exec juristid-main-web python manage.py data_export_requests poll" in called
+    assert "nice -n 19 python manage.py data_export_requests run-next --reserve-gb 20" in called
+    assert "/eksport web" not in called
+    assert "interrupted" not in called
+    assert (asked.fake / "lock-during").read_text().startswith("owner=data-export ")
+    assert not asked.lock.exists()
+
+
+def test_with_nothing_asked_for_it_is_silent_and_takes_no_lock(asked):
+    (asked.fake / "answer").write_text("NOTHING\n")
+
+    result = asked.run(requested=True)
+
+    assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
+    assert "run --rm" not in asked.docker()
+
+
+def test_where_the_application_has_no_folder_nothing_happens(host):
+    result = host.run(requested=True)
+
+    assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
+    assert "exec" not in host.docker()
+
+
+def test_a_request_waits_for_the_day_and_for_a_free_lock_but_deleting_does_not(asked):
+    evening = asked.run(requested=True, now=EVENING)
+    (asked.fake / "cycle-held").touch()
+    release = asked.run(requested=True)
+
+    for result in (evening, release):
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.startswith("waits: ")
+    called = asked.docker()
+    assert called.count("data_export_requests poll") == 2
+    assert "run --rm" not in called
+
+
+def test_a_killed_export_is_written_down_as_ended(asked):
+    (asked.fake / "exit").write_text("137")
+
+    result = asked.run(requested=True)
+
+    assert result.returncode == 137
+    called = asked.docker()
+    assert called.index("rm -f juristid-data-export") < called.index("requests interrupted")
+    assert not asked.lock.exists()
+
+
+def test_a_request_does_not_take_a_persons_arguments(asked):
+    result = asked.run("--by", "keegi@example.invalid", requested=True)
+
+    assert result.returncode != 0
+    assert asked.docker() == ""

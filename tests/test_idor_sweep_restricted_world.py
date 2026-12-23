@@ -140,6 +140,10 @@ NOT_MATTER_DATA = {
     # A virus check's answer about one content, not a document: the technical administrator's
     # alone, and a file the reader may not see is not named (ADR 0270, tests/test_file_scan.py).
     "haldus:file_scan_decide": "virus check answer",
+    # A finished export: everything, for who administers accounts alone, with a fresh proof
+    # (ADR 0268 §10, tests/test_haldus_export.py).
+    "haldus:export_download": "full export",
+    "haldus:export_delete": "full export",
     # The same decision on the Teema's «AI» tab (ADR 0255, amendment 16.12.2026):
     # <helper> names a helper, not a record; the Teema in the path is read with
     # `get_visible_matter` first and the finding must be that Teema's, else 404
