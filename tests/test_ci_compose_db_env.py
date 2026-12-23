@@ -30,6 +30,7 @@ APPLICATION_SERVICES = (
     "intake-reader",
     "searchindex",
     "intake-sweeper",
+    "file-scanner",
     "notifications",
     "mcp",
     "mcp-writer",

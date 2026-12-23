@@ -120,12 +120,20 @@ EXPECTED_NETWORKS = {
     "mcp": ["internal", "mcp_edge", "mcp_write"],
     "mcp-tunnel": ["mcp_edge"],
     "mcp-writer": ["internal", "mcp_write"],
+    "file-scanner": ["internal", "scanner"],
+    "clamav": ["scanner", "scanner_updates"],
 }
 
 
 def test_the_stack_uses_its_own_networks_and_joins_no_other(compose: dict[str, Any]) -> None:
     networks = compose["networks"]
-    assert sorted(networks) == ["internal", "mcp_edge", "mcp_write"]
+    assert sorted(networks) == [
+        "internal",
+        "mcp_edge",
+        "mcp_write",
+        "scanner",
+        "scanner_updates",
+    ]
     assert networks["internal"]["name"] == "juristid-main-internal"
     assert networks["mcp_edge"]["name"] == "juristid-main-mcp-edge"
     assert networks["mcp_write"]["name"] == "juristid-main-mcp-write"
@@ -213,6 +221,10 @@ def test_every_bind_mount_stays_inside_the_juristid_main_subtree(
                 continue
             host_path = _resolved(volume).split(":", 1)[0]
             seen += 1
+            if name == "clamav":
+                # The scanner's two settings files, from beside this compose file (ADR 0270).
+                assert (DEPLOY / host_path).is_file() and volume.endswith(":ro"), volume
+                continue
             assert host_path.startswith(OWN_PREFIXES), f"{name}: {volume}"
             for foreign in FOREIGN_APPDATA:
                 assert not host_path.startswith(foreign), f"{name} reaches into {foreign}"
@@ -226,8 +238,9 @@ def test_every_bind_mount_stays_inside_the_juristid_main_subtree(
     # `test_the_shared_upload_volume_is_a_named_volume_and_not_an_appdata_bind`.
     # Eight since ADR 0257: PostgreSQL's connection log, written by `db` and read by
     # `web` (read-only), is one more bind on each. Nine since ADR 0260: `web` reads the
-    # Claude key line of config/register-watch.env (read-only, owner 15.12).
-    assert seen == 9
+    # Claude key line of config/register-watch.env (read-only, owner 15.12). Twelve since
+    # ADR 0270: `file-scanner` reads evidence, and `clamav` its two settings files.
+    assert seen == 12
 
 
 def test_every_non_bind_volume_is_a_declared_named_volume(compose: dict[str, Any]) -> None:
@@ -1063,6 +1076,8 @@ def test_ai_access_starts_only_when_it_is_named(compose: dict[str, Any]) -> None
         for name, service in compose["services"].items()
         if service.get("profiles") and name != MIGRATE
     }
+    # The virus check has its own profile (`test_nothing_needs_the_virus_scanner`).
+    gated -= {"file-scanner", "clamav"}
     assert gated == {MCP, MCP_TUNNEL, MCP_WRITER}
     # The migrator's one-off is gated too, by a profile of its own, so
     # `--profile mcp` never starts it (test_the_migrate_service_is_an_explicit_one_off).
@@ -1446,6 +1461,8 @@ LONG_RUNNING = (
     "searchindex",
     "intake-sweeper",
     "notifications",
+    "file-scanner",
+    "clamav",
     "tunnel",
     "mcp",
     "mcp-tunnel",
@@ -1472,7 +1489,16 @@ def test_db_gets_back_only_what_its_entrypoint_needs(compose: dict[str, Any]) ->
 
 
 @pytest.mark.parametrize(
-    "name", ["tunnel", "searchindex", "notifications", "intake-reader", "intake-sweeper"]
+    "name",
+    [
+        "tunnel",
+        "searchindex",
+        "notifications",
+        "intake-reader",
+        "intake-sweeper",
+        "file-scanner",
+        "clamav",
+    ],
 )
 def test_the_tunnel_and_the_workers_have_a_read_only_root(
     compose: dict[str, Any], name: str
@@ -1481,3 +1507,47 @@ def test_the_tunnel_and_the_workers_have_a_read_only_root(
     assert service["read_only"] is True, name
     assert any(mount.split(":")[0] == "/" + "tmp" for mount in service["tmpfs"]), name
     assert "cap_add" not in service, name
+
+
+# -- the background virus check (docs/adr/0270) ----------------------------------------------
+
+
+def test_nothing_needs_the_virus_scanner(compose: dict[str, Any]) -> None:
+    """The early scanner could take the application down (docs/adr/0072). This one cannot:
+    both services are behind their own profile and no other service waits for either."""
+    for name in ("file-scanner", "clamav"):
+        assert compose["services"][name]["profiles"] == ["scanner"], name
+    for name, service in compose["services"].items():
+        assert not {"file-scanner", "clamav"} & set(service.get("depends_on", {})), name
+
+
+def test_the_virus_scanner_reaches_nothing_of_ours(compose: dict[str, Any]) -> None:
+    scanner = compose["services"]["clamav"]
+    assert "ports" not in scanner and "env_file" not in scanner and "environment" not in scanner
+    assert sorted(m.split(":")[0] for m in scanner["volumes"]) == [
+        "./clamav/clamd.conf",
+        "./clamav/freshclam.conf",
+        "clamav_signatures",
+    ]
+    assert scanner["networks"] == ["scanner", "scanner_updates"]
+    assert compose["networks"]["scanner"]["internal"] is True
+    for name, service in compose["services"].items():
+        if name not in ("clamav", "file-scanner"):
+            assert not {"scanner", "scanner_updates"} & set(service.get("networks", [])), name
+
+
+def test_the_scanner_worker_only_reads_evidence(compose: dict[str, Any]) -> None:
+    (mount,) = compose["services"]["file-scanner"]["volumes"]
+    assert mount.endswith("/evidence:/app/evidence:ro")
+
+
+def test_a_scan_cut_short_is_reported_and_every_stored_file_fits() -> None:
+    """The two settings `scanner_backends.interpret` depends on, and the stream limit."""
+    text = (DEPLOY / "clamav" / "clamd.conf").read_text(encoding="utf-8")
+    lines = dict(line.split(None, 1) for line in text.splitlines() if line and line[0] != "#")
+    assert lines["AlertExceedsMax"] == lines["AlertEncrypted"] == "yes"
+    assert lines["ConcurrentDatabaseReload"] == lines["PhishingScanURLs"] == "no"
+    for name in ("StreamMaxLength", "MaxFileSize"):
+        assert int(lines[name].removesuffix("M")) > 100, name
+    # Milliseconds, and below the worker's own patience for one file.
+    assert int(lines["MaxScanTime"]) / 1000 < 900

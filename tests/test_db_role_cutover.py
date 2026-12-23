@@ -375,7 +375,8 @@ def test_db_takes_its_password_from_the_bootstrap_only_variable():
     }
     assert roles["web"] == "web"
     assert roles["migrate"] == "migrate"
-    for worker in ("intake-reader", "searchindex", "intake-sweeper", "notifications"):
+    workers = ("intake-reader", "searchindex", "intake-sweeper", "notifications", "file-scanner")
+    for worker in workers:
         assert roles[worker] == "worker", worker
 
 

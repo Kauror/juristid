@@ -44,6 +44,7 @@ SIX_HOURLY_WORKERS = (
     "intake-reader",
     "searchindex",
     "intake-sweeper",
+    "file-scanner",
     "notifications",
     "mcp",
     "mcp-writer",
@@ -237,12 +238,12 @@ def test_production_status_json_has_the_shape_a_monitor_can_parse(capsys, monkey
 
 
 def test_the_real_roll_up_includes_the_rows_the_inventory_cites() -> None:
-    """The ten rows a monitor would get: readiness, search ×2, era, archive,
+    """The rows a monitor would get: readiness, search ×2, era, archive,
     Lovable twice (the pilot sync, then the wider observation), the nightly
     register watch, the nightly sweep for new drafts, and — appended last in r101
     (audit r99 OPS-09) — the nightly cycle's own verdict, so a PARTIAL night is a
     failing row (docs/production-readiness.md lists it); r103 (PK-07, OPS-09) appends the
-    newest level-2 backup set's age."""
+    newest level-2 backup set's age; ADR 0270 the background virus check."""
     names = [check.__name__ for check in status_module.CHECKS]
     assert names == [
         "_deployment_readiness",
@@ -256,6 +257,7 @@ def test_the_real_roll_up_includes_the_rows_the_inventory_cites() -> None:
         "_register_sweep",
         "_nightly_cycle",
         "_backup_set",
+        "_file_scan",
     ]
     # And what it deliberately leaves out, which a monitor must schedule separately.
     excluded = {name for name, _reason in status_module.EXCLUDED}

@@ -286,6 +286,7 @@ from app.documents.derivatives import (  # noqa: E402
 # it supports. Its own module for the same readability reason `derivatives` has
 # one, and imported here so the app registry finds it (docs/adr/0075 §6).
 from app.documents.links import DocumentLink, DocumentLinkQuerySet  # noqa: E402
+from app.documents.scan_models import FileScan, FileScannerControl  # noqa: E402
 
 __all__ = [
     "AttachmentDisposition",
@@ -296,4 +297,6 @@ __all__ = [
     "DocumentTextFragment",
     "DocumentVersion",
     "EmailAttachmentLink",
+    "FileScan",
+    "FileScannerControl",
 ]

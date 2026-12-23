@@ -17,6 +17,7 @@ from app.haldus import (
     data_sync_views,
     db_connections_views,
     feedback_views,
+    file_scan_views,
     letters_views,
     mcp_calls_views,
     onenote_holds,
@@ -32,6 +33,10 @@ urlpatterns = [
     path("seaded/", views.settings_page, name="settings"),
     path("osakond/", views.osakond, name="osakond"),
     path("susteem/", views.susteem, name="susteem"),
+    # -- Viirusekontroll: the background check of new files (docs/adr/0270) --
+    path("viirusekontroll/", file_scan_views.file_scan_page, name="file_scan"),
+    path("viirusekontroll/luliti/", file_scan_views.switch, name="file_scan_switch"),
+    path("viirusekontroll/<uuid:pk>/", file_scan_views.decide, name="file_scan_decide"),
     # -- Tarkvara versioonid: components, versions, advisories (docs/adr/0256) --
     path("tarkvara/", software_views.software, name="software"),
     path("tarkvara/hinnang/", software_views.assessment_switch, name="software_assessment"),

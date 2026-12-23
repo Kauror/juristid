@@ -629,6 +629,15 @@ INTAKE_STAGING_SWEEP_MAX_SESSIONS = env_int("INTAKE_STAGING_SWEEP_MAX_SESSIONS",
 INTAKE_STAGING_SWEEP_MAX_BYTES = env_int("INTAKE_STAGING_SWEEP_MAX_BYTES", 5 * 1024**3)
 INTAKE_STAGING_SWEEP_INTERVAL_SECONDS = env_int("INTAKE_STAGING_SWEEP_INTERVAL_SECONDS", 900)
 INTAKE_STAGING_SWEEP_STALE_SECONDS = env_int("INTAKE_STAGING_SWEEP_STALE_SECONDS", 3600)
+# The background virus check (docs/adr/0270): which scanner the `file-scanner`
+# service asks. `none` is no scanner, and Haldus then offers no page for it. The
+# on/off switch is in Haldus, not here. The timeout is one file's, and longer than
+# the scanner's own limit plus a signature reload.
+MALWARE_SCANNER_BACKEND = env("MALWARE_SCANNER_BACKEND", "none")
+MALWARE_SCANNER_HOST = env("MALWARE_SCANNER_HOST", "clamav")
+MALWARE_SCANNER_PORT = env_int("MALWARE_SCANNER_PORT", 3310)
+MALWARE_SCANNER_TIMEOUT_SECONDS = env_int("MALWARE_SCANNER_TIMEOUT_SECONDS", 900)
+FILE_SCANNER_INTERVAL_SECONDS = env_int("FILE_SCANNER_INTERVAL_SECONDS", 15)
 # How long a saved `Uus teema` / `Saabunud → Lisa` form's spent token (its
 # consumed `MatterIntakeSession`, no files, no text) is kept, so that a retry or
 # a Back-restored page of that form is answered with the Teema it created rather

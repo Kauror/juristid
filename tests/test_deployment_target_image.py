@@ -641,6 +641,7 @@ def test_the_identity_guard_derives_exactly_this_stacks_application_services() -
     # held to the same identity. CI resolves with `--profile ops` for that.
     assert guard.application_services(compose["services"]) == [
         "batch-parser",
+        "file-scanner",
         "intake-parser",
         "intake-reader",
         "intake-sweeper",

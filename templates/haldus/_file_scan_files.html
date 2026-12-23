@@ -1,0 +1,1 @@
+{% for file in row.files %}<div>{% if file.url %}<a href="{{ file.url }}">{{ file.name }}</a>{% else %}{{ file.name }}{% endif %}</div>{% endfor %}

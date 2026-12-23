@@ -332,6 +332,16 @@ def _backup_set(now: Any = None) -> CheckResult:
     return CheckResult("backup_set", label, True, f"newest verified set {hours} h old")
 
 
+def _file_scan() -> CheckResult:
+    """The background virus check (docs/adr/0270): red for a finding nobody has decided on,
+    a scanner that does not answer, or signatures that are no longer updated. A file that
+    could not be checked is a count in the detail and stays green. Off is green ``off``."""
+    from app.documents.file_scan import health
+
+    found = health()
+    return CheckResult("file_scan", "Virus check", found.ok, found.detail)
+
+
 #: The checks, in the order they are printed. Order is part of the output
 #: contract: an operator reading two runs side by side compares rows by
 #: position, and a set would reorder between them.
@@ -347,6 +357,7 @@ CHECKS: tuple[Callable[[], CheckResult], ...] = (
     _register_sweep,
     _nightly_cycle,
     _backup_set,
+    _file_scan,
 )
 
 

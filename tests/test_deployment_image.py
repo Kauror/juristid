@@ -354,6 +354,7 @@ APPLICATION_WORKERS = {
         "intake-reader",
         "searchindex",
         "intake-sweeper",
+        "file-scanner",
         "mcp",
         "mcp-writer",
         "notifications",

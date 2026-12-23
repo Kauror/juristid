@@ -1,0 +1,41 @@
+name: Virus scanner check
+
+# The background virus check against the real scanner, from the production compose
+# file (devtools/scanner_e2e.sh, docs/adr/0270). Synthetic data only. Not a required
+# check: it downloads ClamAV's signatures, and an outage there must not stop a merge.
+# Runs when a file it exercises changes, or by hand.
+
+on:
+  pull_request:
+    paths:
+      - "app/documents/scanner_backends.py"
+      - "deploy/unraid-main/compose.yml"
+      - "deploy/unraid-main/clamav/**"
+      - "devtools/scanner_e2e.sh"
+      - ".github/workflows/scanner-e2e.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scanner-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scanner:
+    name: The scanner answers, detects and says what it could not open
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: true
+
+      - run: uv sync --frozen
+
+      - name: Check
+        run: bash devtools/scanner_e2e.sh
