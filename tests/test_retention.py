@@ -343,6 +343,36 @@ def test_releases_older_than_a_week_go_and_only_by_exact_name(host: Host) -> Non
     }
 
 
+def test_a_kept_release_keeps_its_manifest(host: Host) -> None:
+    """The live release can be older than a week; its manifest and its way back's go with
+    their kits, not with their own dates."""
+    kits = {
+        CURRENT: {"rollback-r191.sh": f"PREVIOUS={PREVIOUS}321a47bfdbad9140d2a7d5586b41\n"},
+        PREVIOUS: {},
+        HELD_IMAGE: {},
+        "dddddddddddd": {"KEEP": ""},
+        OLD: {},
+    }
+    shutil.rmtree(host.releases)
+    host.releases.mkdir()
+    for days, (tag, files) in enumerate(kits.items(), start=30):
+        host.add_release(tag, days, files)
+    for tag in ("aaaaaaaaaaaa", "bbbbbbbbbbbb"):  # the two newest kits
+        host.add_release(tag, 20)
+    host.images(running=[CURRENT], present=[CURRENT, HELD_IMAGE])
+    tags = host.release_names()
+    for tag in tags:
+        manifest = host.releases / f"release-manifest-{tag}.txt"
+        manifest.write_text("x")
+        host.age(manifest, 40)
+
+    result = host.run()
+
+    assert result.returncode == 0, result.stderr
+    kept = tags - {OLD}
+    assert host.release_names() == kept | {f"release-manifest-{tag}.txt" for tag in kept}
+
+
 def test_a_folder_marked_keep_stays(host: Host) -> None:
     for name in ("20261001T080308Z", "20261002T080308Z"):
         host.add_set(name)

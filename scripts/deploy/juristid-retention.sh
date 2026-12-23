@@ -39,7 +39,8 @@
 #   * every release and every set the running release's kit names (release.env,
 #     FRESH_SET.env, rollback*.sh), and the sets those releases' kits name;
 #   * the newest KEEP_RELEASES release kits;
-#   * any set or release folder a person put a file named KEEP in.
+#   * any set or release folder a person put a file named KEEP in;
+#   * the release manifest of every release kept above.
 #
 # WHEN IT DELETES NOTHING AT ALL (exit 1)
 #
@@ -281,15 +282,21 @@ kit_ages="$(
     fi
   done | sort -rn
 )"
+# The newest kits and those marked KEEP join the protected tags, so that a kit and
+# its release-manifest-<tag>.txt are always kept or deleted by the same rule.
+newest_kits=0
+while IFS=$'\t' read -r mtime name; do
+  [[ "$name" =~ $KIT_RE ]] || continue
+  newest_kits=$((newest_kits + 1))
+  if [ "$newest_kits" -le "$KEEP_RELEASES" ] || [ -e "$RELEASES/$name/KEEP" ]; then
+    kept_tags="$kept_tags"$'\n'"${name:0:12}"
+  fi
+done <<<"$kit_ages"
 while IFS=$'\t' read -r mtime name; do
   [ -n "$name" ] || continue
   kits=$((kits + 1))
-  if [[ "$name" =~ $KIT_RE ]]; then
-    newest_kits=$((${newest_kits:-0} + 1))
-    [ "$newest_kits" -gt "$KEEP_RELEASES" ] || continue
-    if grep -qxF "${name:0:12}" <<<"$kept_tags"; then continue; fi
-    if [ -e "$RELEASES/$name/KEEP" ]; then continue; fi
-  fi
+  tag="${name#release-manifest-}"
+  if grep -qxF "${tag:0:12}" <<<"$kept_tags"; then continue; fi
   [ "$mtime" -lt "$cut_epoch" ] || continue
   doomed_releases+=("$name")
 done <<<"$kit_ages"
