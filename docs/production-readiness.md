@@ -110,18 +110,16 @@ commits. Run the plan, read the aggregate output, then decide. None of them is
 implied by a deployment.
 
 **Since ADR 0203 (2026-11-03) the operational register's source is Lovable.**
-3.1–3.3 belong to the Excel-register era and are not run against the production
-register: its Teemad are Lovable's topics (cohort `lovable-register`), and an
-Excel import or cutover would write workbook data into it. The register's own
+The Excel-register era's operations — the register import, the current-portfolio
+cutover and the historical cutover (formerly 3.1–3.3) — were removed on
+2026-12-23 and are at the Git tag `excel-register-import-last`: the production
+register's Teemad are Lovable's topics (cohort `lovable-register`). The register's own
 data operation is 3.11; its recurring comparison is `lovable_sync`, under the
 host lock and in COMPARE mode
 ([ADR 0192](adr/0192-the-lovable-pilot-teemad-follow-lovable-nightly-one-way.md)).
 
 | | Operation | Plan | Apply | Owner decides |
 | --- | --- | --- | --- | --- |
-| 3.1 | Register import (Excel era) | `import_legacy_register --dry-run` | `--apply --expect-plan-sha256 …` | The plan digest: workbook, mapping and contract bytes, every row decision and the rows it resolved to (ADR 0184) |
-| 3.2 | Current portfolio | `final_register_cutover --snapshot <sha> --dry-run` | `--apply` | The snapshot digest must be in `REVIEWED_SNAPSHOT_SHA256` |
-| 3.3 | Historical cutover | `historical_cutover_state --cutover-year 2026 --dry-run` | `--apply` | The cutover year is a reviewed constant |
 | 3.4 | Opinion archive catalogue | `opinion_archive plan --opinions … --expect-archive-sha256 …` | `opinion_archive catalogue --expect-archive-sha256 …` (required, ADR 0184) | Archive digest |
 | 3.5 | Opinion archive bytes | `opinion_archive materialize-plan` | `opinion_archive materialize` | Holding bytes is not filing them |
 | 3.6 | Opinion canonical records | `opinion_archive plan` (same plan) | `opinion_archive apply` | Only automatic classes file themselves |
@@ -173,7 +171,7 @@ derived column:
 | 3.9.1 | Back up |
 | 3.9.2 | Verify and load the target release image (built off-host) |
 | 3.9.3 | Apply the migration with the target image |
-| 3.9.4 | **Rebuild the derived state before the new web container serves traffic** — `final_register_cutover --snapshot <approved> --apply`, which is idempotent and, on an already-reconciled portfolio, performs ACTIVATE 0 / RETIRE 0 and only rewrites derived rows |
+| 3.9.4 | **Rebuild the derived state before the new web container serves traffic.** The Excel-era command that did it, `final_register_cutover`, was removed on 2026-12-23 (tag `excel-register-import-last`); a release that adds a derived column brings its own rebuild step |
 | 3.9.5 | Verify the derived table before exposing it: row count, CURRENT count, drafting count |
 | 3.9.6 | Replace web and the intake reader |
 | 3.9.7 | Verify the dashboard reads what the cutover reads |
@@ -193,7 +191,6 @@ takes to notice.
 | 4.5 | Archive search matches what is held | `manage.py opinion_archive_search verify` |
 | 4.6 | Era contracts still describe the workbook | `manage.py check_era_contracts` |
 | 4.6a | No row breaks a rule the services keep | `manage.py check_domain_invariants` |
-| 4.6b | The derived register state is what today's code would derive | `manage.py check_current_register_state` — a difference means a cutover rerun is owed (Excel era: since ADR 0203 that is an owner decision, never run against the Lovable register) |
 | 4.7 | Canonical state changed the way the plan said | `manage.py recovery_fingerprint --compare /tmp/fp-before.json`, after the 2.5 file has been copied into the container on stdin (`exec -T web sh -c 'cat > /tmp/fp-before.json' < "$FP"`) — RECOVERY.md §"Fingerprinting the live system". A data operation exits non-zero by design; read the differences against its plan |
 | 4.8 | It is usable | the A–M browser list in `deploy/unraid-main/README.md` |
 

@@ -28,8 +28,6 @@ import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
 
-from app.audit.enums import SecurityEventType
-from app.audit.models import SecurityAuditEvent
 from app.legacy_import import evidence_pilot, integrity
 from app.legacy_import.evidence_pilot import EvidencePilotError, apply_plan, build_plan
 from app.legacy_import.integrity import (
@@ -39,7 +37,7 @@ from app.legacy_import.integrity import (
     build_manifest,
     canonical_sha256,
 )
-from app.legacy_import.models import EvidencePilotRecord, ImportBatch, MatterSourceReference
+from app.legacy_import.models import EvidencePilotRecord, ImportBatch
 from app.legacy_import.onenote_archive import ArchiveError, OneNoteArchive
 from app.matters.enums import MatterOrigin, RecordMode
 from app.matters.models import Matter
@@ -132,100 +130,6 @@ def register_workbook(tmp_path: Path) -> Path:
             )
         ],
     )
-
-
-@pytest.fixture
-def kadri(db):
-    return factories.UserFactory(display_name="Kadri", upn="kadri@example.invalid")
-
-
-def _register(path: Path, *args: str) -> str:
-    out = io.StringIO()
-    call_command(
-        "import_legacy_register",
-        str(path),
-        *args,
-        "--report-dir",
-        str(path.parent / "reports"),
-        stdout=out,
-    )
-    return out.getvalue()
-
-
-def _dry_run_digest(path: Path, *args: str) -> str:
-    out = _register(path, "--dry-run", *args)
-    line = next(line for line in out.splitlines() if "plan sha256" in line)
-    return line.split()[-1]
-
-
-def _apply_register(path: Path, digest: str | None, *args: str) -> str:
-    extra = ["--expect-plan-sha256", digest] if digest is not None else []
-    return _register(path, "--apply", "--accept-review-rows", *extra, *args)
-
-
-def _nothing_imported() -> None:
-    assert not ImportBatch.objects.exists()
-    assert not MatterSourceReference.objects.exists()
-    assert not Matter.all_objects.exists()
-
-
-def test_the_register_apply_needs_the_reviewed_plan_digest(register_workbook, kadri, settings):
-    settings.REAL_DATA_ALLOWED = True
-    with pytest.raises(CommandError, match="needs --expect-plan-sha256"):
-        _apply_register(register_workbook, None)
-    _nothing_imported()
-
-
-def test_a_workbook_changed_after_the_dry_run_is_refused(register_workbook, kadri, settings):
-    settings.REAL_DATA_ALLOWED = True
-    digest = _dry_run_digest(register_workbook)
-    write_workbook(
-        register_workbook,
-        [Sheet(2026, [Row(reference="2026_1", title="Teine pealkiri", owner="Kadri")])],
-    )
-    with pytest.raises(CommandError, match="changed since it was approved"):
-        _apply_register(register_workbook, digest)
-    _nothing_imported()
-
-
-def test_a_mapping_file_changed_after_the_dry_run_is_refused(register_workbook, kadri, settings):
-    settings.REAL_DATA_ALLOWED = True
-    mapping = register_workbook.parent / "mapping.toml"
-    mapping.write_text('[owners]\n"Kadri" = "kadri@example.invalid"\n', encoding="utf-8")
-    digest = _dry_run_digest(register_workbook, "--mapping-file", str(mapping))
-    mapping.write_text('[owners]\n"Kadri" = "kadri@example.invalid"\n# muudetud\n', "utf-8")
-    with pytest.raises(CommandError, match="changed since it was approved"):
-        _apply_register(register_workbook, digest, "--mapping-file", str(mapping))
-    _nothing_imported()
-
-
-def test_a_matter_created_after_the_dry_run_changes_the_plan(register_workbook, kadri, settings):
-    """Same bytes, different database: the reviewed decision was a create, not a match."""
-    settings.REAL_DATA_ALLOWED = True
-    digest = _dry_run_digest(register_workbook)
-    factories.MatterFactory(
-        title="Näidisseaduse eelnõu",
-        reference_year=2026,
-        reference_number=1,
-        record_mode=RecordMode.ARCHIVE,
-        origin=MatterOrigin.LEGACY_IMPORT,
-    )
-    with pytest.raises(CommandError, match="changed since it was approved"):
-        _apply_register(register_workbook, digest)
-    assert not ImportBatch.objects.exists()
-    assert Matter.all_objects.count() == 1
-
-
-def test_the_reviewed_plan_applies_and_its_digest_is_recorded(register_workbook, kadri, settings):
-    settings.REAL_DATA_ALLOWED = True
-    digest = _dry_run_digest(register_workbook)
-    _apply_register(register_workbook, digest)
-
-    batch = ImportBatch.objects.get()
-    assert f"plan-sha256 {digest}" in batch.notes
-    event = SecurityAuditEvent.objects.get(event_type=SecurityEventType.IMPORT_RUN)
-    assert event.detail["plan_sha256"] == digest
-    assert Matter.all_objects.count() == 2
 
 
 def test_the_workbook_hash_is_the_hash_of_the_bytes_parsed(register_workbook, monkeypatch):
@@ -434,28 +338,6 @@ def register(db):
             )
 
 
-def _historical(phase: str, corpus: dict, *extra: str) -> str:
-    out = io.StringIO()
-    call_command(
-        "historical_import",
-        phase,
-        "--excel",
-        str(corpus["excel_path"]),
-        "--archive",
-        str(corpus["archive_root"]),
-        "--audit",
-        str(corpus["audit_root"]),
-        *extra,
-        stdout=out,
-    )
-    return out.getvalue()
-
-
-def _historical_digest(corpus: dict) -> str:
-    line = next(line for line in _historical("plan", corpus).splitlines() if "plan SHA-256" in line)
-    return line.split()[-1]
-
-
 def _plan(corpus):
     from app.legacy_import.historical_plan import build_plan as build_historical_plan
 
@@ -501,22 +383,6 @@ def test_an_altered_audit_decision_changes_the_plan_digest(corpus, register):
     assert plan_digest(_plan(corpus)) != before
 
 
-def test_the_historical_apply_needs_the_reviewed_plan_digest(corpus, register, settings):
-    from app.legacy_import.source_pages import LegacySourcePage
-
-    settings.REAL_DATA_ALLOWED = True
-    with pytest.raises(CommandError, match="needs --expect-plan-sha256"):
-        _historical("apply", corpus)
-    with pytest.raises(CommandError, match="changed since it was approved"):
-        _historical("apply", corpus, "--expect-plan-sha256", "0" * 64)
-    assert not ImportBatch.objects.exists()
-    assert not LegacySourcePage.objects.exists()
-
-    digest = _historical_digest(corpus)
-    _historical("apply", corpus, "--expect-plan-sha256", digest)
-    assert f"plan-sha256 {digest}" in ImportBatch.objects.get().notes
-
-
 def test_a_register_changed_since_the_plan_is_reported_not_followed(corpus, register):
     """The plan named which Matter each exact link lands on; a different one is not used."""
     from app.legacy_import.historical_apply import apply_structure, open_batch
@@ -544,33 +410,6 @@ def test_a_register_changed_since_the_plan_is_reported_not_followed(corpus, regi
     ).exists()
 
 
-def test_a_missing_audit_manifest_refuses_unless_declared_and_is_recorded(
-    corpus, register, settings
-):
-    """Fail closed: no archive-manifest.tsv, no file-for-file check, no plan."""
-    from app.legacy_import.historical_plan import PlanError
-
-    manifest = corpus["audit_root"] / "reports/source-integrity/archive-manifest.tsv"
-    manifest.unlink()
-    summary = corpus["audit_root"] / "assistant-pack/source-summary.json"
-    payload = json.loads(summary.read_text(encoding="utf-8"))
-    payload["onenote"]["manifestSha256"] = ""
-    summary.write_text(json.dumps(payload), encoding="utf-8")
-
-    with pytest.raises(PlanError, match="--archive-manifest-absent"):
-        _plan(corpus)
-
-    settings.REAL_DATA_ALLOWED = True
-    line = next(
-        line
-        for line in _historical("plan", corpus, "--archive-manifest-absent").splitlines()
-        if "plan SHA-256" in line
-    )
-    digest = line.split()[-1]
-    _historical("apply", corpus, "--archive-manifest-absent", "--expect-plan-sha256", digest)
-    assert "archive-manifest declared absent" in ImportBatch.objects.get().notes
-
-
 def test_a_declared_absence_with_a_manifest_present_is_refused(corpus):
     from app.legacy_import.historical_plan import PlanError
     from app.legacy_import.historical_plan import build_plan as build_historical_plan
@@ -582,19 +421,6 @@ def test_a_declared_absence_with_a_manifest_present_is_refused(corpus):
             audit_root=corpus["audit_root"],
             archive_manifest_absent=True,
         )
-
-
-def test_a_fatal_finding_is_fatal_whatever_archive_text_it_quotes(settings):
-    """The gate used to skip any finding containing 'reconciles' — page keys included."""
-    from types import SimpleNamespace
-
-    from app.legacy_import.management.commands.historical_import import Command
-
-    settings.REAL_DATA_ALLOWED = True
-    finding = "p-reconciles: page.source.xml does not hash to the xmlSha256 it claims"
-    plan = SimpleNamespace(findings=[finding], fatal_findings=[finding], warnings=[])
-    with pytest.raises(CommandError, match="does not reconcile with the audit baseline"):
-        Command()._require_gate(plan)
 
 
 def test_materialising_checks_the_bytes_before_storing_anything(corpus, register, monkeypatch):
@@ -628,49 +454,6 @@ def test_materialising_checks_the_bytes_before_storing_anything(corpus, register
     assert "nothing was stored" in failed.error_detail
     assert not any(identifier.endswith("/r-exact-1") for identifier in stored)
     assert report.failures
-
-
-# ===========================================================================
-# D1 — every legacy command that writes from a reviewed input
-# ===========================================================================
-
-
-def _backfill(*args: str) -> str:
-    out = io.StringIO()
-    call_command("backfill_legacy_owners", *args, stdout=out, stderr=io.StringIO())
-    return out.getvalue()
-
-
-def _backfill_digest(*args: str) -> str:
-    out = _backfill("--dry-run", *args)
-    return next(line for line in out.splitlines() if "plan sha256" in line).split()[-1]
-
-
-def test_the_owner_backfill_writes_only_the_reviewed_plan(tmp_path):
-    from app.audit.models import ChangeEvent
-    from tests.synthetic_portfolio import build_portfolio
-
-    build_portfolio()
-    owners_before = sorted(Matter.all_objects.values_list("pk", "owner_id"))
-
-    with pytest.raises(CommandError, match="needs --expect-plan-sha256"):
-        _backfill("--apply")
-    assert sorted(Matter.all_objects.values_list("pk", "owner_id")) == owners_before
-
-    mapping = tmp_path / "owners.toml"
-    mapping.write_text("[owners]\n", encoding="utf-8")
-    reviewed = _backfill_digest("--mapping-file", str(mapping))
-    mapping.write_text("[owners]\n# muudetud\n", encoding="utf-8")
-    with pytest.raises(CommandError, match="changed since it was approved"):
-        _backfill("--apply", "--mapping-file", str(mapping), "--expect-plan-sha256", reviewed)
-    assert sorted(Matter.all_objects.values_list("pk", "owner_id")) == owners_before
-
-    digest = _backfill_digest("--mapping-file", str(mapping))
-    _backfill("--apply", "--mapping-file", str(mapping), "--expect-plan-sha256", digest)
-    assert sorted(Matter.all_objects.values_list("pk", "owner_id")) != owners_before
-    events = ChangeEvent.objects.filter(payload__operation="backfill_legacy_owners")
-    assert events.exists()
-    assert {event.payload.get("plan_sha256") for event in events} == {digest}
 
 
 # ===========================================================================

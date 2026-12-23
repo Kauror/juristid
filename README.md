@@ -152,10 +152,11 @@ and do nothing in production:
   and `lovable_pilot` (2026-10-27, [ADR 0191](docs/adr/0191-the-lovable-pilot-adds-reviewed-current-teemad-beside-existing-ones.md);
   its `rebuild` and `replace` steps rebuilt and then replaced the register on
   2026-11-03, ADR 0202 and ADR 0203)
-  — **completed**. The commands stay, and each refuses to run unless its own
-  flag is set (`JURISTID_EXCEL_PILOT`, `JURISTID_EVIDENCE_PILOT`,
-  `JURISTID_LOVABLE_PILOT`, read as `EXCEL_PILOT_ENABLED`,
-  `EVIDENCE_PILOT_ENABLED`, `LOVABLE_PILOT_ENABLED`); those flags must stay
+  — **completed**. `excel_pilot_2026` was removed on 2026-12-23 with the
+  Excel register import code; the other two commands stay, and each refuses to
+  run unless its own flag is set (`JURISTID_EVIDENCE_PILOT`,
+  `JURISTID_LOVABLE_PILOT`, read as `EVIDENCE_PILOT_ENABLED`,
+  `LOVABLE_PILOT_ENABLED`); those flags must stay
   unset on every service, and are set only on the one-off container of a
   separately approved data operation. They are unrelated to the **live** Lovable nightly synchronisation,
   which is controlled by `JURISTID_LOVABLE_SYNC` and its database control row
@@ -270,95 +271,25 @@ rest of the gate. So:
 
 Within an approved environment, the ignored directories are the right places to
 put things, and `tests/test_repository_data_safety.py` fails if a workbook or an
-import report is ever tracked. Only `summary.json` and `summary.md` are safe to
-share: they are written from an allowlisted schema of counts, parser/importer/
-contract versions and yes/no flags (`PublicSummary` in
-`app/legacy_import/reporting.py`), and carry no file name, sheet name, header,
-reference, vocabulary term or cell value. Everything else in the report
-directory stays local: `operator-summary.json` / `operator-summary.md` name the
-source file and hold the structural findings, duplicate references and
-vocabulary differences a reviewer needs, and the row-level CSV reports reproduce
-source content (every cell neutralised against spreadsheet formulas,
-`app/core/csv_safety.py`).
+import report is ever tracked.
 
 If you have a copy of the real register on an unapproved machine — including one
-made to try these commands — delete it. The original is authoritative and lives
+made for an import — delete it. The original is authoritative and lives
 where the department keeps it.
 
 ### The commands
 
-Look at a snapshot without touching anything. **Needs no database**, which is
-the point: requiring one pushes people back to opening the real file in Excel,
-which is how a register gets edited by accident.
-
-```bash
-uv run python manage.py inspect_legacy_register private-data/register.xlsx --report-dir import-output/inspection
-```
-
-See exactly what an import would do, reading the database and writing nothing:
-
-```bash
-uv run python manage.py import_legacy_register private-data/register.xlsx --dry-run --report-dir import-output/dry-run
-```
-
-Perform it. There is no default mode — neither `--dry-run` nor `--apply` is
-assumed, because the safe assumption is the one people stop reading:
-
-```bash
-uv run python manage.py import_legacy_register private-data/register.xlsx --apply --report-dir import-output/apply \
-    --expect-plan-sha256 "<the plan sha256 the dry run printed>"   # docs/adr/0184
-```
-
-Validate the contracts and regenerate their overview:
+The Excel register import and cutover commands (`inspect_legacy_register`,
+`import_legacy_register`, `backfill_legacy_owners`, `promote_current_register`,
+`refresh_current_register`, `final_register_cutover`, `historical_import` and
+the rest) were removed on 2026-12-23: the register was loaded and switched over
+in September 2026 and will not be loaded again. Their code is at the Git tag
+`excel-register-import-last`. The imported data stays, and so does the check of
+the era contracts:
 
 ```bash
 uv run python manage.py check_era_contracts
 ```
-
-### The current portfolio
-
-Two operations run once, after an import, in this order. Both read the
-provenance the import already stored — neither opens a workbook, and neither
-touches a source byte. Both default to nothing: `--dry-run` and `--apply` are
-separate words for the same reason the importer has no default mode.
-
-Put the register's owners back. The register writes a first name and an account
-holds a full one; where exactly one known person carries that name, the owner is
-restored, and where two people are named in one cell nobody is assigned:
-
-```bash
-uv run python manage.py backfill_legacy_owners --dry-run
-```
-
-```bash
-uv run python manage.py backfill_legacy_owners --apply --mapping-file private-data/mapping.toml \
-    --expect-plan-sha256 "<the plan sha256 the dry run printed>"   # docs/adr/0184
-```
-
-Activate one reviewed register year as current work. The year must be listed in
-`REVIEWED_CURRENT_YEARS`; any other year can be analysed and cannot be applied,
-because deciding that a year represents current work is the department's call
-and not a flag:
-
-```bash
-uv run python manage.py promote_current_register --year 2026 --dry-run
-```
-
-```bash
-uv run python manage.py promote_current_register --year 2026 --apply
-```
-
-Both reports are aggregate: counts, classifications and reasons, no matter
-titles and no source cells. The distinct owner values nobody could identify are
-source content, and are written only on request and only into ignored local
-storage:
-
-```bash
-uv run python manage.py backfill_legacy_owners --dry-run --unresolved-file import-output/owner-backfill/unresolved.csv
-```
-
-Promotion writes no snapshot and rewrites none. The next
-`capture_operational_snapshot` run records the new operational state.
 
 ## Search
 
@@ -682,6 +613,9 @@ tools/                     release fingerprint, update watch, OneNote export hel
 ci/shard-timings.json      balance input for the shards, regenerated from green runs
 ci_*.py, conftest.py       how the suite is split and which tests a draft runs
 ```
+
+The Excel register import and cutover code was removed on 23.12.2026; it lives
+at the Git tag `excel-register-import-last`.
 
 ### Inside `app/matters`
 

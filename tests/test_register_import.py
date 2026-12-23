@@ -13,7 +13,6 @@ import datetime as dt
 from pathlib import Path
 
 import pytest
-from django.core.management import call_command
 from django.db import IntegrityError, transaction
 
 from app.core.errors import ImmutableRecordError
@@ -715,68 +714,3 @@ def test_an_override_cannot_force_full_onto_a_row_that_would_need_an_invented_da
     plan, result = _apply(path, mappings=MappingTables.load(mapping))
     assert plan.rows[0].outcome == RowOutcome.REVIEW_REQUIRED
     assert result.created == 0
-
-
-# =========================================================================
-# The commands
-# =========================================================================
-
-
-def test_the_dry_run_writes_nothing(corpus: Path, kadri, ministry, tmp_path: Path) -> None:
-    matters = Matter.objects.count()
-    call_command(
-        "import_legacy_register",
-        str(corpus),
-        "--dry-run",
-        "--report-dir",
-        str(tmp_path / "reports"),
-    )
-    assert Matter.objects.count() == matters
-    assert ImportBatch.objects.count() == 0
-    assert MatterSourceReference.objects.count() == 0
-
-
-def test_the_dry_run_reports_separate_aggregate_and_row_level_files(
-    corpus: Path, kadri, tmp_path: Path
-) -> None:
-    directory = tmp_path / "reports"
-    call_command("import_legacy_register", str(corpus), "--dry-run", "--report-dir", str(directory))
-    for name in ("summary.json", "summary.md", "rows.csv", "anomalies.csv"):
-        assert (directory / name).exists()
-
-
-def test_apply_refuses_when_the_environment_is_not_cleared_for_real_data(
-    corpus: Path, kadri, tmp_path: Path, settings
-) -> None:
-    from django.core.management.base import CommandError
-
-    settings.REAL_DATA_ALLOWED = False
-    with pytest.raises(CommandError, match="REAL_DATA_ALLOWED"):
-        call_command(
-            "import_legacy_register",
-            str(corpus),
-            "--apply",
-            "--report-dir",
-            str(tmp_path / "reports"),
-        )
-
-
-def test_neither_mode_is_the_default(corpus: Path, tmp_path: Path) -> None:
-    """A default of "do nothing" is the one people stop reading."""
-    import contextlib
-    import io
-
-    from django.core.management.base import CommandError
-
-    with pytest.raises((CommandError, SystemExit)), contextlib.redirect_stderr(io.StringIO()):
-        call_command("import_legacy_register", str(corpus))
-
-
-def test_the_offline_inspector_writes_no_reports_when_asked_not_to(
-    corpus: Path, tmp_path: Path
-) -> None:
-    directory = tmp_path / "none"
-    call_command(
-        "inspect_legacy_register", str(corpus), "--report-dir", str(directory), "--no-reports"
-    )
-    assert not directory.exists()
