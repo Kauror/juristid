@@ -223,7 +223,12 @@ fi
 # than by the same-second check, and before anything is written. Held until
 # exit; a release or a restore that holds it is reported by name, and the exit
 # status is non-zero so a scheduled run's wrapper knows no set was taken.
-take_host_lock backup || die "another operation holds $JURISTID_HOST_LOCK ($(host_lock_owner)). A backup under a release or a restore would record the wrong moment; run it again once that has finished."
+# An update holds the lock already and keeps it (docs/adr/0273).
+if host_lock_is_our_updates; then
+  release_host_lock() { :; }
+else
+  take_host_lock backup || die "another operation holds $JURISTID_HOST_LOCK ($(host_lock_owner)). A backup under a release or a restore would record the wrong moment; run it again once that has finished."
+fi
 trap 'release_host_lock' EXIT
 
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
@@ -497,7 +502,12 @@ done
 
 # Best effort. The application's own view of itself is worth recording, and a
 # database that cannot answer must not stop a dump that already succeeded.
-APP_REVISION="$(juristid_compose exec -T web sh -c 'cat /app/GIT_SHA 2>/dev/null || true' 2>/dev/null | tr -d '\r\n' || true)"
+# An update has stopped `web` and says which version it was (docs/adr/0273).
+if host_lock_is_our_updates; then
+  APP_REVISION="${JURISTID_UPDATE_REVISION:-}"
+else
+  APP_REVISION="$(juristid_compose exec -T web sh -c 'cat /app/GIT_SHA 2>/dev/null || true' 2>/dev/null | tr -d '\r\n' || true)"
+fi
 PG_VERSION="$(juristid_compose exec -T db psql --no-password -U "$DB_USER" -d "$DB_NAME" -tAc 'SHOW server_version_num' 2>/dev/null | tr -d '\r\n' || true)"
 
 cat >"$PARTIAL_DIR/manifest.json" <<MANIFEST

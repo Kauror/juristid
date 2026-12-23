@@ -1360,6 +1360,12 @@ category of problem and the one thing this deployment is arranged to prevent.
 
 ### What container health can and cannot prove
 
+**When `web` is not running, look at the database first.** With real data, `web`,
+`mcp` and `mcp-writer` do not start while the database does not answer
+(`juristid.E066` in their logs) and are started again until it does. So a site
+that is down can mean a database that is down: `docker compose ps db` and
+`docker compose logs db` come before anything is done to `web`.
+
 The tunnel container being `running` proves the process started. It does not
 prove the tunnel is connected, that the route resolves, or that anything is
 being served. There is no lightweight local check that proves those without
