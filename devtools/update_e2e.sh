@@ -294,6 +294,12 @@ CURL
   update return 0
   check "the previous version runs" runs old
   check "nothing anybody wrote is lost" test "$(data_now)" = "$written"
+  # The next ordinary release signs the migration that the database has kept.
+  SCENARIO=after-return
+  release next table migrations=$TABLE previous=1 kind=ordinary
+  update next 0
+  check "the next version runs" runs table
+  check "nothing anybody wrote is lost" test "$(data_now)" = "$written"
 
   begin data-step
   update steps 0
@@ -442,7 +448,8 @@ power() {
   begin power-watching; power_cut table watching 5 && {
     resumed_with 0; check "the new version runs" runs table; check "no data was lost" test "$(data_now)" = "$BEFORE"; check "nothing is left behind" nothing_left; }
   begin power-stepping-back; power_cut badstart stepping-back 2 && {
-    resumed_with 4; check "the previous version runs" runs old; check "no data was lost" test "$(data_now)" = "$BEFORE"; check "nothing is left behind" nothing_left; }
+    resumed_with 4; check "the previous version runs" runs old; check "no data was lost" test "$(data_now)" = "$BEFORE"; check "nothing is left behind" nothing_left
+    SCENARIO=repair-after-power; release repair table migrations=$TABLE previous=1 kind=ordinary; update repair 0; check "the repairing version runs" runs table; }
 }
 
 case "$GROUP" in good | failures | power) "$GROUP" ;; new-docker) new_docker ;; *) die "no group $GROUP" ;; esac
