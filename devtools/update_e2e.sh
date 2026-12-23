@@ -200,7 +200,8 @@ begin() { # begin SCENARIO: the old version and its data again, no update has ev
   C up -d --no-build db >>"$OUT/start.log" 2>&1
   healthy juristid-main-db 120 && start_old || note "$1" FAIL "the old version did not start before the update"
   BEFORE="$(data_now)"
-  [[ "$BEFORE" == [1-9]*:* && "$BEFORE" != *"|0:"* ]] || note "$1" FAIL "there is made-up data in every table that is compared"
+  # Nobody has edited an entry yet, so there is no earlier text (the last table).
+  [[ "$BEFORE" =~ ^([1-9][^|]*\|){4} ]] || note "$1" FAIL "there are made-up Teemad, documents, stored versions and entries to compare"
 }
 UPDATER=$HOST/scripts/deploy/juristid-update.sh
 export JURISTID_UPDATE_WATCH_SECONDS=20 JURISTID_UPDATE_LOOK_SECONDS=2 JURISTID_UPDATE_START_SECONDS=120
