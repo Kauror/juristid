@@ -134,6 +134,7 @@ def test_a_zero_change_limit_means_zero(register):
 
 
 @pytest.mark.parametrize("flag", ["--max-changed", "--max-restored"])
+@pytest.mark.django_db  # the command first asks whether this is a test copy
 def test_the_command_refuses_an_override_on_the_scheduled_trigger(flag):
     """Regression: LS-06 — refused before the container's gates, the
     credentials or any read."""
@@ -141,6 +142,7 @@ def test_the_command_refuses_an_override_on_the_scheduled_trigger(flag):
         call_command("lovable_sync", "run", "--trigger", "scheduled", flag, "5")
 
 
+@pytest.mark.django_db  # the command first asks whether this is a test copy
 def test_the_command_refuses_a_negative_override():
     """Regression: LS-06."""
     with pytest.raises(CommandError, match="cannot be negative"):
