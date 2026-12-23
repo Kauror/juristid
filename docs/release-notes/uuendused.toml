@@ -56,7 +56,7 @@ changes = [
   "Telefonis ei keri loendi leht enam külgsuunas, kui teksti suurus on «Väga suur» ja lehekülgi on palju: leheküljenumbrid lähevad mitmele reale.",
   # KO 23.12.2026 («we have a fixed list of documents that we allow … and we block exe files, which is a given»; ADR 0269). Tekst KO kinnitatud 23.12.2026.
   "Failide lisamisel vaadatakse nüüd ka ZIP-failide sisse. Programme, makrodega Wordi ja Exceli faile ning parooliga kaitstud ZIP-faile lisada ei saa. Kui e-kirjast või digiallkirjastatud ümbrikust jääb mõni fail lisamata, on see koos põhjusega kirjas selle dokumendi lehel.",
-  # KO 23.12.2026 («just having a backup in there would be fine … No waiting behind the program»; ADR 0270). Tekst ootab KO kinnitust; kuupäev = paigalduse päev, tõsta õigesse kirjesse, kui see on hiljem.
+  # KO 23.12.2026 («just having a backup in there would be fine … No waiting behind the program»; ADR 0270). Tekst KO kinnitatud 23.12.2026.
   "Uusi faile kontrollitakse nüüd taustal viiruste vastu. Salvestamine selle järel ei oota. Kui mõnest failist leitakse oht, ei saa seda avada enne, kui haldur on selle üle vaadanud.",
 ]
 

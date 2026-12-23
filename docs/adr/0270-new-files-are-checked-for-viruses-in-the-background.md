@@ -1,6 +1,6 @@
 # 0270 — New files are checked for viruses in the background, and nobody waits
 
-Date: 2026-12-23 · Status: **Proposed** (the request is the owner's, 23.12.2026: «just having a backup in there would
+Date: 2026-12-23 · Status: **Accepted** (the request is the owner's, 23.12.2026: «just having a backup in there would
 be fine … as long as it doesn't take up too much time from the user … No waiting behind the program»; the Estonian
 texts and going live wait for the owner). Additive migrations `documents/0018_file_scan`, `audit/0048_file_scan_events`.
 Reverses ADR 0072's removal of the scanner in another shape; ADR 0269 stays the door.
