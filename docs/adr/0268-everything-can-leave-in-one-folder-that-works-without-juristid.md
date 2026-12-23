@@ -48,6 +48,8 @@ named by key. Neither answers «give me this Teema, whole»: the first has no fi
      One request can be open at a time; the database refuses a second.
    * **Starting and every download ask for a proof of the person (password and phone code) no older than ten minutes**,
      like every change to an account. Every download leaves its own row in the security log, before the first byte.
+   * **Three downloads at once**, over all web workers: each keeps one of the web server's twelve threads. The place is an
+     operating system lock, so it frees itself when a download breaks off or a worker dies.
    * **Seven days, then gone.** The same job deletes them, and every folder no finished export owns, a half-made one
      included. «Kustuta» deletes at once. The files are in a share
      no nightly copy takes, so no copy outlives them. (The first drawing had them in the `juristid-main` share, which

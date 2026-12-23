@@ -8,10 +8,18 @@ writes a request down and hands out finished files; the export itself runs elsew
 from __future__ import annotations
 
 import re
-from typing import Any
+from collections.abc import Iterator
+from typing import IO, Any
 
 from django.contrib import messages
-from django.http import FileResponse, Http404, HttpRequest, HttpResponse, HttpResponseRedirect
+from django.db import connection
+from django.http import (
+    Http404,
+    HttpRequest,
+    HttpResponse,
+    HttpResponseRedirect,
+    StreamingHttpResponse,
+)
 from django.http.response import HttpResponseBase
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -21,14 +29,15 @@ from django.views.decorators.http import require_http_methods
 from app.accounts import admin_session
 from app.core.client_ip import client_ip
 from app.core.errors import DomainError
-from app.data_export import parts, requests
+from app.data_export import parts, requests, slots
 from app.data_export.models import ExportRequest
 from app.haldus.views import NOT_HERE, _context, _require
 
 SECTION = "eksport"
 FRESH_TO_START = "Kinnita enne käivitamist uuesti oma isik."
 FRESH_TO_DOWNLOAD = "Kinnita enne allalaadimist uuesti oma isik."
-#: Read from the disk at a time; Django's own 4 KB is slow for a gigabyte.
+ALL_TAKEN = "Oota, kuni eelmine allalaadimine lõpeb."
+#: Read from the disk at a time.
 BLOCK = 1 << 20
 
 _TEEMAD = re.compile(r"-teemad-(?P<years>[\w-]+?)(?:-osa(?P<number>\d+))?\.zip$")
@@ -47,6 +56,35 @@ def content_of(name: str) -> str:
     if "-teemata" in name:
         return f"Kirjad ja failid ilma teemata{number}"
     return f"Juristid.xlsx, loendid ja andmetabelid{number}"
+
+
+def _blocks(handle: IO[bytes]) -> Iterator[bytes]:
+    # The first block is asked for when every middleware is done. Django would keep the
+    # database connection until the response is closed, which here can be an hour later.
+    if not connection.in_atomic_block:
+        connection.close()
+    while block := handle.read(BLOCK):
+        yield block
+
+
+class _Download(StreamingHttpResponse):
+    """A file that gives its download slot back when it is closed, finished or broken off."""
+
+    def __init__(self, handle: IO[bytes], slot: IO[bytes], *, filename: str, size: int) -> None:
+        self._held = (handle, slot)
+        super().__init__(
+            _blocks(handle),
+            content_type="application/zip" if filename.endswith(".zip") else "text/plain",
+            headers={
+                "Content-Length": str(size),
+                "Content-Disposition": f'attachment; filename="{filename}"',
+            },
+        )
+
+    def close(self) -> None:
+        for held in self._held:
+            held.close()
+        super().close()
 
 
 def _back() -> str:
@@ -123,11 +161,17 @@ def download(request: HttpRequest, pk: Any, name: str) -> HttpResponseBase:
         messages.info(request, FRESH_TO_DOWNLOAD)
         return HttpResponseRedirect(reauthenticate_url(_back()))
     actor = _actor(request)
-    handle = path.open("rb")
-    requests.record_download(item, name, actor=actor, **_facts(request))
-    response = FileResponse(handle, as_attachment=True, filename=name)
-    response.block_size = BLOCK
-    return response
+    slot = slots.take()
+    if slot is None:
+        messages.error(request, ALL_TAKEN)
+        return HttpResponseRedirect(_back())
+    try:
+        handle = path.open("rb")
+        requests.record_download(item, name, actor=actor, **_facts(request))
+        return _Download(handle, slot, filename=name, size=path.stat().st_size)
+    except BaseException:
+        slot.close()
+        raise
 
 
 @require_http_methods(["POST"])

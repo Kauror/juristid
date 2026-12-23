@@ -5,12 +5,16 @@ from __future__ import annotations
 import datetime as dt
 import io
 import os
+import subprocess
+import sys
 import zipfile
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.urls import reverse
 from django.utils import timezone
 
@@ -18,10 +22,10 @@ from app.accounts import admin_session
 from app.audit.enums import SecurityEventType
 from app.audit.models import SecurityAuditEvent
 from app.core.errors import DomainError
-from app.data_export import requests
+from app.data_export import requests, slots
 from app.data_export.exporter import Export, NotEnoughSpace
 from app.data_export.models import ExportRequest, ExportState
-from app.haldus.export_views import content_of
+from app.haldus.export_views import _blocks, content_of
 from tests.admin_session import apply_admin_gate, choose, full_admin, pass_gate, verified
 from tests.data_export_world import make_world
 from tests.factories import UserFactory
@@ -32,10 +36,11 @@ PAGE = "/haldus/eksport/"
 
 
 @pytest.fixture
-def folder(settings, tmp_path):
+def folder(settings, tmp_path, monkeypatch):
     path = tmp_path / "eksport"
     path.mkdir()
     settings.DATA_EXPORT_ROOT = str(path)
+    monkeypatch.setattr(slots, "FOLDER", tmp_path)
     return path
 
 
@@ -298,6 +303,92 @@ def test_run_next_without_a_folder_leaves_the_request_waiting(folder, settings):
     with pytest.raises(DomainError, match="is not a folder"):
         requests.run_next(reserve_bytes=0, zip_bytes=1)
     assert ExportRequest.objects.get().state == ExportState.PENDING
+
+
+# -- three at once -------------------------------------------------------------------------
+
+
+@pytest.fixture
+def connection_kept(monkeypatch):
+    """Closing a response ends the request, and Django then drops the test's own connection."""
+    monkeypatch.setattr(connection, "close_if_unusable_or_obsolete", lambda: None)
+
+
+def test_a_download_does_not_keep_a_database_connection(monkeypatch, tmp_path):
+    closed = []
+    fake = SimpleNamespace(in_atomic_block=False, close=lambda: closed.append(True))
+    monkeypatch.setattr("app.haldus.export_views.connection", fake)
+    (tmp_path / "fail").write_bytes(b"sisu")
+    with (tmp_path / "fail").open("rb") as handle:
+        blocks = _blocks(handle)
+        assert not closed
+        assert next(blocks) == b"sisu"
+    assert closed
+
+
+@pytest.mark.usefixtures("connection_kept")
+def test_a_fourth_download_waits_and_a_broken_one_frees_its_place(signed, folder, monkeypatch):
+    item = _finished(folder, signed.admin)
+    (folder / item.folder / item.parts[0]["name"]).write_bytes(b"x" * 100)
+    monkeypatch.setattr("app.haldus.export_views.BLOCK", 10)
+    running = [signed.get(_link(item)) for _ in range(slots.SLOTS)]
+    broken = running[0]
+    content = iter(broken.streaming_content)
+    assert next(content) == b"x" * 10
+
+    refused = signed.get(_link(item))
+    assert refused.status_code == 302 and refused["Location"] == PAGE
+    assert "Oota, kuni eelmine allalaadimine lõpeb." in signed.get(PAGE).content.decode()
+    # What was not handed out is not in the log as handed out.
+    assert len(_events(SecurityEventType.DATA_EXPORT_DOWNLOADED)) == slots.SLOTS
+
+    broken.close()
+    running.append(signed.get(_link(item)))
+    assert running[-1].status_code == 200
+    for response in running:
+        response.close()
+
+
+@pytest.mark.usefixtures("connection_kept")
+def test_a_download_that_cannot_start_keeps_no_place(signed, folder, monkeypatch):
+    item = _finished(folder, signed.admin)
+
+    def refuse(*args, **kwargs):
+        raise RuntimeError("no row, no file")
+
+    with monkeypatch.context() as broken:
+        broken.setattr(requests, "record_download", refuse)
+        for _ in range(slots.SLOTS + 1):
+            with pytest.raises(RuntimeError, match="no row"):
+                signed.get(_link(item))
+    response = signed.get(_link(item))
+    assert response.status_code == 200
+    response.close()
+
+
+def test_the_places_are_shared_by_processes_and_a_dead_one_gives_its_own_back(folder):
+    code = (
+        "import sys, time; from pathlib import Path; from app.data_export import slots;"
+        "slots.FOLDER = Path(sys.argv[1]);"
+        "held = [slots.take() for _ in range(slots.SLOTS)];"
+        "print(None in held, flush=True); time.sleep(60)"
+    )
+    worker = subprocess.Popen(  # noqa: S603 - this interpreter, a fixed text
+        [sys.executable, "-c", code, str(slots.FOLDER)],
+        stdout=subprocess.PIPE,
+        text=True,
+        cwd=Path(__file__).resolve().parents[1],
+    )
+    try:
+        assert worker.stdout is not None
+        assert worker.stdout.readline().strip() == "False"
+        assert slots.take() is None
+    finally:
+        worker.kill()
+        worker.communicate()
+    place = slots.take()
+    assert place is not None
+    place.close()
 
 
 # -- the operator, and the words -----------------------------------------------------------

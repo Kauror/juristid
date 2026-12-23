@@ -58,7 +58,7 @@ changes = [
   "Failide lisamisel vaadatakse nüüd ka ZIP-failide sisse. Programme, makrodega Wordi ja Exceli faile ning parooliga kaitstud ZIP-faile lisada ei saa. Kui e-kirjast või digiallkirjastatud ümbrikust jääb mõni fail lisamata, on see koos põhjusega kirjas selle dokumendi lehel.",
   # KO 23.12.2026 («just having a backup in there would be fine … No waiting behind the program»; ADR 0270). Tekst KO kinnitatud 23.12.2026.
   "Uusi faile kontrollitakse nüüd taustal viiruste vastu. Salvestamine selle järel ei oota. Kui mõnest failist leitakse oht, ei saa seda avada enne, kui haldur on selle üle vaadanud.",
-  # KO 23.12.2026 («A way to export … all the data in some sort of organized way»; «Export in Haldus … good as well»; ADR 0268 §10). Tekst ootab KO kinnitust.
+  # KO 23.12.2026 («A way to export … all the data in some sort of organized way»; «Export in Haldus … good as well»; ADR 0268 §10). Tekst KO kinnitatud 23.12.2026.
   "Haldur saab kogu eelnõude töölaua sisu korraga alla laadida. Haldus → Andmed → Eksport koostab ZIP-failid, milles on kõik teemad, kirjad ja failid ning Exceli ülevaade linkidega.",
 ]
 

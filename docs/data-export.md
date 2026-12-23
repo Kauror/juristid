@@ -69,6 +69,11 @@ What it needs on the server:
   moves it). It must not be in a share a nightly copy takes (below). The first firing of the job gives it its owner and mode.
 * `deploy/unraid-main/cron/juristid-export.cron`, installed as `/boot/config/plugins/dynamix/juristid-export.cron`, then
   `update_cron`. Without it nothing starts and nothing is deleted, and `production_status` says so after a day.
+* At most three files are downloaded at once, whoever downloads them, because each keeps a thread of the web server. A
+  fourth is sent back to the page to wait. A broken download frees its place by itself.
+* If the whole server restarts while an export is made, the page says «Koostamisel» until two and a half hours after the
+  start. Then the job marks it failed and deletes what was made, and a new one can be asked for. Nothing starts again by
+  itself.
 * What the job says: `grep juristid-export /var/log/syslog`.
 
 The job deletes every `juristid-eksport-*` folder there that is not a finished export on the page. An export made with
