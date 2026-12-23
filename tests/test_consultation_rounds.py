@@ -778,7 +778,11 @@ def test_d3_every_surface_reports_the_new_request_as_one_overdue_obligation(
         assert seen["osakond_overdue"] == 1 and seen["team_overdue"] == 1
         assert seen["minu_overdue"] == 1
         assert seen["register_overdue"] is True
-        assert seen["register_week"] is False
+        # «Tähtaeg sel nädalal» is Monday to Sunday (UI test 22.12.2026, P2-006),
+        # so a deadline two days back is in it from Wednesday on and is not on
+        # Monday or Tuesday. The answer follows the calendar, not the test's day.
+        today = timezone.localdate()
+        assert seen["register_week"] is (_day(SECOND_DUE) >= wi.start_of_iso_week(today))
 
 
 def test_d3_every_surface_agrees_once_the_new_request_is_answered(
