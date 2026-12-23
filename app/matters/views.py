@@ -345,6 +345,14 @@ from app.matters.timeline import (
     external_position_milestone,
     matter_timeline,
 )
+from app.matters.view_support import (
+    NOTE_PREFIX,
+    PAGE_SIZE_ALL,
+    PAGE_SIZE_CHOICES,
+    PAGE_SIZE_PARAM,
+    TIMELINE_PAGE_SIZE,
+    get_visible_matter,
+)
 from app.organisations.models import Organisation
 from app.related_materials.selectors import related_materials_for
 from app.related_materials.views import LINK_ON_CREATE_CHOSEN_FIELD, LINK_ON_CREATE_FIELD
@@ -403,11 +411,7 @@ from app.workflow.stage_guidance import stage_guidance_payload
 #: for, and the bound is high enough that «kõik» means it for every filtered
 #: view anybody actually opens.
 PAGE_SIZE = 12
-PAGE_SIZE_PARAM = "kaupa"
-PAGE_SIZE_CHOICES: tuple[int, ...] = (12, 30, 50)
-PAGE_SIZE_ALL = "koik"
 PAGE_SIZE_ALL_BOUND = 2000
-TIMELINE_PAGE_SIZE = 30
 #: `?kaik=koik` reads the grouped `Teema käik` whole (AUD-008).
 TIMELINE_HISTORY_PARAM = "kaik"
 TIMELINE_HISTORY_ALL = "koik"
@@ -429,41 +433,6 @@ def page_size_from(raw: str | None) -> tuple[int, str]:
     if number is not None and number in PAGE_SIZE_CHOICES:
         return number, str(number)
     return PAGE_SIZE, str(PAGE_SIZE)
-
-
-#: The private note's form prefix. It shares a field name with the composer —
-#: both are called `body` — and two elements with the same id on one page make
-#: every label ambiguous for a screen reader and for a browser test.
-NOTE_PREFIX = "markmed"
-
-
-def get_visible_matter(request: HttpRequest, pk: Any) -> Matter:
-    """Fetch a Matter the signed-in user is allowed to read, or 404.
-
-    404 rather than 403 on purpose: distinguishing "forbidden" from "missing"
-    tells an unauthorized caller that a restricted Matter with that id exists.
-    """
-    queryset = (
-        Matter.objects.visible_to(request.user)
-        .select_related(
-            "owner",
-            "stage",
-            "addressee_organisation",
-            # The derived register row. Joined rather than reached for, because
-            # the page asks it two separate questions — what the register's own
-            # JÄRGMISEKS says, and what it observed around the outreach — and a
-            # reverse one-to-one costs a query at the first access even when the
-            # answer is that there is no row at all.
-            "current_register_state",
-        )
-        .prefetch_related(
-            "source_organisations",
-            "policy_areas",
-            "tags",
-            "collaborators",
-        )
-    )
-    return get_object_or_404(queryset, pk=pk)
 
 
 # ---------------------------------------------------------------------------
