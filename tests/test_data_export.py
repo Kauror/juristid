@@ -358,7 +358,7 @@ def _command(parent: Path, by: str, **options) -> str:
     return out.getvalue()
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_the_command_runs_in_its_own_snapshot_and_leaves_a_trace(world, tmp_path):
     """Outside a test's transaction, where the read-only snapshot is really asked for."""
     assert not connection.in_atomic_block
