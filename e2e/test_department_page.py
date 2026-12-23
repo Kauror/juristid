@@ -67,7 +67,7 @@ def late_work(page):
     """Every row behind the «üle tähtaja» figure, rather than its first page.
 
     The figure opens the register, and the register's default page size is
-    twelve (``app/matters/views.py::PAGE_SIZE``) — so both «the late Matter is
+    twelve (``app/matters/register_views.py::PAGE_SIZE``) — so both «the late Matter is
     here» and «the waiting one is not» are answers about page one until some
     other browser file has filed a thirteenth late Matter. That is a question
     about how ``ci_sharding.py`` grouped the files, not about the work model.

@@ -183,7 +183,7 @@ def validate_uploads(files: list[Any]) -> list[AcceptedUpload]:
 def read_incoming_files(files: list[Any]) -> tuple[list[AcceptedUpload], list[str]]:
     """Read every newly chosen file, keeping the good ones and naming the bad.
 
-    The `Saabunud → Lisa` twin of `views._read_new_matter_files`: the same
+    The `Saabunud → Lisa` twin of `matter_create_views._read_new_matter_files`: the same
     `read_upload` validator, but every file is read and each refusal names its
     file, so the good half of a batch can be held across the refusal
     (`app.documents.pending`) instead of being dropped with it. The batch

@@ -35,9 +35,8 @@ refreshing the register — is over: its commands and their procedures were
 removed on 2026-12-23 and are at the Git tag `excel-register-import-last`. The
 data they brought in stays.
 
-The synthetic rehearsal at `juristid-test` keeps running, on its own project,
-network, database and appdata tree. Nothing here touches it, and it must not be
-stopped or removed as part of this deployment.
+The synthetic rehearsal at `juristid-test`, which ran beside this stack on its
+own project, network, database and appdata tree, was removed on 2026-12-23.
 
 **Working directory.** Every host command in this file and in
 [`RECOVERY.md`](RECOVERY.md) runs from the repository checkout. The
@@ -1593,6 +1592,9 @@ way, the environment is wrong, not the refusal.
 
 
 ## Cutover
+
+The synthetic rehearsal this section names was removed on 2026-12-23; the
+cutover below is kept as the record of how the name moved.
 
 `juristid.orgusaar.ee` is the live hostname and stays the live hostname. The
 synthetic rehearsal used it first; moving it means pointing the DNS record at

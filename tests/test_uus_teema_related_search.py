@@ -303,7 +303,7 @@ def test_a_refused_save_echoes_nothing_the_reader_may_not_see(client, specialist
     """
     from django.test import RequestFactory
 
-    from app.matters.views import _echoed_related_choices
+    from app.matters.matter_create_views import _echoed_related_choices
 
     hidden = earlier(specialist, "Piiratud", 67, visibility=Visibility.RESTRICTED)
     request = RequestFactory().post(

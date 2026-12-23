@@ -5,7 +5,7 @@ produced them, the rows themselves and the pager.
 One fragment rather than three, and re-rendered whole rather than patched. The
 count, the chips and the table all come from one queryset in one render, so
 there is no arrangement of swaps in which the number at the top disagrees with
-the rows underneath it (app/matters/views.py opens with this convention).
+the rows underneath it (app/matters/register_views.py opens with this convention).
 
 Swapped by the live search box, which sits *outside* it — replacing the input
 somebody is typing into would move the caret on every keystroke.
@@ -111,7 +111,7 @@ somebody is typing into would move the caret on every keystroke.
           Removes `q` and nothing else, exactly like every sibling chip's `×`.
           It used to carry `cleared_query` — the `Tühjenda kõik` address — so
           clearing the search word also dropped every filter and the sort
-          (R2-04). `app.matters.views._without_dimension` now builds all of
+          (R2-04). `app.matters.register_views._without_dimension` now builds all of
           them.
         {% endcomment %}
         <a class="filterchip" href="?{{ cleared_search_query }}" title="Tühjenda otsing">

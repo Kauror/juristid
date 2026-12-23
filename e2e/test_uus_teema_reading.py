@@ -1036,7 +1036,7 @@ def test_a_chosen_suggestion_survives_a_save_refused_for_something_else(
 
     A refusal on some unrelated field is not a reason to forget a decision. The
     selection rides back in a hidden field, because the value alone cannot say
-    whether it was chosen or typed (app/matters/views.py `_echoed_suggestion_state`).
+    whether it was chosen or typed (`matter_create_views._echoed_suggestion_state`).
     """
     sign_in(page, base_url, SANDRA)
     open_create(page, base_url)

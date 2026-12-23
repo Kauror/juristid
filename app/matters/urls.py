@@ -5,9 +5,11 @@ from app.matters import (
     department_views,
     export_views,
     handover_views,
+    matter_create_views,
     my_dates_views,
     my_work_views,
     preview_views,
+    register_views,
     row_menu_views,
     saved_view_views,
     views,
@@ -82,7 +84,7 @@ urlpatterns = [
     ),
     path("saabunud/", my_work_views.inbox, name="inbox"),
     path("saabunud/lisa/", my_work_views.intake, name="intake"),
-    path("teemad/", views.matter_list, name="matter_list"),
+    path("teemad/", register_views.matter_list, name="matter_list"),
     # «Minu vaated» (docs/adr/0222): a person's own named Teemad views. Three
     # POSTs about the sender's own rows only; each redirects back into Teemad.
     path("teemad/vaated/", saved_view_views.save_view, name="save_view"),
@@ -95,7 +97,7 @@ urlpatterns = [
     path("teemad/vaata-ule/", handover_views.bulk_review, name="bulk_review"),
     path("teemad/eksport/tabel.xlsx", export_views.export_table, name="export_table"),
     path("teemad/eksport/koik.xlsx", export_views.export_full, name="export_full"),
-    path("teemad/uus/", views.matter_create, name="matter_create"),
+    path("teemad/uus/", matter_create_views.matter_create, name="matter_create"),
     # Reading the files a Teema is being created from, before it exists.
     #
     # Under `teemad/uus/` because that is the only surface they belong to and
@@ -103,18 +105,18 @@ urlpatterns = [
     # and scoped to the session's owner, so a staged file is unreachable by
     # anybody but the person who chose it (app/matters/intake_staging.py,
     # docs/adr/0064).
-    path("teemad/uus/failid/", views.intake_stage, name="intake_stage"),
-    path("teemad/uus/failid/olek/", views.intake_status, name="intake_status"),
-    path("teemad/uus/failid/eemalda/", views.intake_remove, name="intake_remove"),
+    path("teemad/uus/failid/", matter_create_views.intake_stage, name="intake_stage"),
+    path("teemad/uus/failid/olek/", matter_create_views.intake_status, name="intake_status"),
+    path("teemad/uus/failid/eemalda/", matter_create_views.intake_remove, name="intake_remove"),
     # The searchable institution control on Tapsem otsing. A fragment route
     # because it swaps one field; the register itself deliberately does not
-    # have one (app/matters/views.py, `_wants_fragment`).
-    path("teemad/asutused/", views.organisation_choices, name="organisation_choices"),
+    # have one (app/matters/register_views.py, `_wants_fragment`).
+    path("teemad/asutused/", register_views.organisation_choices, name="organisation_choices"),
     # Assigning an owner from a register row. Its own route because it returns
     # the reader to the list rather than to a Matter page: the whole point of
     # the control is that triaging four unassigned files does not cost four
     # round trips through four Matters (design handoff 2d).
-    path("teemad/<uuid:pk>/vastutaja/", views.assign_owner, name="assign_owner"),
+    path("teemad/<uuid:pk>/vastutaja/", register_views.assign_owner, name="assign_owner"),
     path("teemad/<uuid:pk>/", views.matter_detail, name="matter_detail"),
     # «Eelvaade» (UX-006): the read-only fragment the register's preview drawer
     # loads beside the list, so the list's address, filters, page and scroll

@@ -27,7 +27,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.accounts import disclosures
-from app.matters import views
+from app.matters import register_views
 from app.workflow.enums import ActionKind, DatePrecision, DateSemantics
 from app.workflow.services import set_next_action
 from tests import factories
@@ -244,7 +244,7 @@ def test_the_sort_is_unchanged(signed_in, specialist):
     )
     undated = factories.MatterFactory(owner=specialist, title="Kuupäevata")
 
-    response = signed_in.get(REGISTER, {"jarjestus": views.DATE_SORT_ASC})
+    response = signed_in.get(REGISTER, {"jarjestus": register_views.DATE_SORT_ASC})
 
     assert titles_on(response) == [early.title, late.title, undated.title]
     assert dates_rendered(response) == [

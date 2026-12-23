@@ -1,6 +1,6 @@
 """«Eelvaade»: the read-only fragment the register's preview drawer loads (UX-006).
 
-Out of `app/matters/views.py` for the reason `export_views` is: the register view
+Out of `app/matters/register_views.py` for the reason `export_views` is: the register view
 decides nothing here, and the fragment has its own, deliberately small context
 (app/matters/preview.py). A GET that changes nothing — not a notice, not a
 «viewed» flag, not the last-viewed marker, which lives in the reader's own

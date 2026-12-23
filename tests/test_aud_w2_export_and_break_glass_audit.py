@@ -457,7 +457,7 @@ def test_the_allowlists_are_the_parameters_the_views_read():
     from app.core import views as core
     from app.matters.export_views import table_filters
     from app.matters.register_columns import COLUMNS_PARAM
-    from app.matters.views import REGISTER_PARAMS
+    from app.matters.register_views import REGISTER_PARAMS
     from app.reporting import views as reporting
 
     assert table_filters() == {*REGISTER_PARAMS, COLUMNS_PARAM}

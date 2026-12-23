@@ -488,7 +488,7 @@ def test_the_register_search_carries_the_opinion_state(signed_in, specialist) ->
 def test_the_register_fragment_route_still_answers_with_teemad(signed_in, specialist) -> None:
     """The section's live search must not be able to reach this branch.
 
-    `matters.views._wants_fragment` answers *any* HTMX request to `/teemad/`
+    `matters.register_views._wants_fragment` answers *any* HTMX request to `/teemad/`
     with the register's results, which is why the opinion box posts to its own
     route. If it ever pointed here, an opinion search would come back as a table
     of teemad — so both halves of that arrangement are asserted.
@@ -1217,7 +1217,7 @@ def test_the_fragment_pushes_the_teemad_address_never_its_own(signed_in, three_p
 
     The fragment lives at `/arvamused/plokk/`. That address in the bar would be
     a table with no page around it, and a colleague sent the link would get
-    exactly that — the trap `matters.views._wants_fragment` documents for the
+    exactly that — the trap `matters.register_views._wants_fragment` documents for the
     register's own fragment. So the header carries the Teemad URL and the path
     is built server-side rather than taken from the request.
     """

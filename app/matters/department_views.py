@@ -2,7 +2,7 @@
 
 One view, in its own module rather than in ``views.py``. Partly because it is a
 separate surface with a separate audience, and partly for a practical reason:
-``views.py`` is where the register's search and filters live, and two branches
+``register_views.py`` is where the register's search and filters live, and two branches
 editing the same thousand-line file for unrelated reasons produces conflicts
 that are resolved under time pressure — which is how a role gate quietly loses
 a line (Stage-2F brief 31).

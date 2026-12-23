@@ -112,7 +112,7 @@ def application(request: HttpRequest) -> dict[str, Any]:
         # Same reasoning again, and the same predicate `matter_create` now
         # calls: a READER may read the register and change nothing in it, and
         # offering them a button that answers 404 is a page telling somebody to
-        # try something it knows will fail (app/matters/views.py).
+        # try something it knows will fail (app/matters/matter_create_views.py).
         "can_write_business_content": may_write_business_content(getattr(request, "user", None)),
         # Whether to offer the Vastutaja controls. The `work.assign` capability,
         # which both lawyer roles hold by default; `assign_matter` refuses the

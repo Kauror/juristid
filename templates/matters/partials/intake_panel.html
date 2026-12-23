@@ -19,7 +19,7 @@
   states, and the button that stops the wait. What is left is the one hidden
   field that names the staging session, plus the upload notice and the refusals,
   which are about files rather than about what is in them
-  (docs/adr/0088, app/matters/views.py `_intake_context`).
+  (docs/adr/0088, app/matters/matter_create_views.py `_intake_context`).
 
   Not deleted, and the switch is a setting rather than a template edit: this
   partial is what the feature looks like when it is on, and it is how it comes
@@ -30,7 +30,7 @@
   can say so. Here the browser decides, and declines wherever somebody has
   already typed — so the badge would be the page claiming something it cannot
   know. Every candidate is offered instead, and «Kasuta» says what happened,
-  because it is bound to the live control (app/matters/views.py
+  because it is bound to the live control (app/matters/matter_create_views.py
   `_intake_context`, static/js/app.js `bindSuggestionUse`).
 {% endcomment %}
 <div class="intakepanel" id="intake-panel" data-intake-state="{{ intake_state }}">

@@ -956,7 +956,7 @@ EXTRACTION_PARSER_TEST_HOOKS = False
 # form prints while it waits for them. It governs nothing about *files*.
 # Choosing a file still stages it, staging still promotes it into one Document
 # with one immutable version, and a refused save still holds it
-# (app/matters/views.py `_intake_context`, app/matters/intake_staging.py).
+# (app/matters/matter_create_views.py `_intake_context`, app/matters/intake_staging.py).
 #
 # **And it is a switch rather than a deletion** for the reason ADR 0072 gave
 # for the capability in the first place: the rules, the vocabulary and the

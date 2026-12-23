@@ -17,7 +17,7 @@ import pytest
 from django.urls import reverse
 
 from app.matters import register_filters
-from app.matters.views import PANEL_DATE_RANGES, PANEL_GROUPS, PANEL_LINK_ONLY
+from app.matters.register_views import PANEL_DATE_RANGES, PANEL_GROUPS, PANEL_LINK_ONLY
 from tests import factories
 
 pytestmark = pytest.mark.django_db
