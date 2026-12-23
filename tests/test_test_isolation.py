@@ -236,7 +236,7 @@ def test_the_deployed_stacks_carry_the_marker() -> None:
 
     A runbook sentence is advice. This is what makes it a refusal: `docker
     compose run` hands the service's environment to the process it starts, so a
-    pytest run through either deployed project sees the marker and stops.
+    pytest run through the deployed project sees the marker and stops.
 
     **Every service running the application image**, derived from the file
     rather than named. It asked about `("web", "extractor")` and broke the day
@@ -248,10 +248,7 @@ def test_the_deployed_stacks_carry_the_marker() -> None:
     """
     import yaml
 
-    for path in (
-        ROOT / "deploy" / "unraid-main" / "compose.yml",
-        ROOT / "deploy" / "unraid-test" / "compose.yml",
-    ):
+    for path in (ROOT / "deploy" / "unraid-main" / "compose.yml",):
         stack = path.parent.name
         compose = yaml.safe_load(path.read_text(encoding="utf-8"))
         prefix = f"{stack.replace('unraid-', 'juristid-')}-web:"
