@@ -1546,7 +1546,7 @@ def test_a_scan_cut_short_is_reported_and_every_stored_file_fits() -> None:
     text = (DEPLOY / "clamav" / "clamd.conf").read_text(encoding="utf-8")
     lines = dict(line.split(None, 1) for line in text.splitlines() if line and line[0] != "#")
     assert lines["AlertExceedsMax"] == lines["AlertEncrypted"] == "yes"
-    assert lines["ConcurrentDatabaseReload"] == "no"
+    assert lines["ConcurrentDatabaseReload"] == lines["PhishingScanURLs"] == "no"
     for name in ("StreamMaxLength", "MaxFileSize"):
         assert int(lines[name].removesuffix("M")) > 100, name
     # Milliseconds, and below the worker's own patience for one file.

@@ -199,6 +199,27 @@ def test_a_file_that_breaks_the_scanner_ends_and_does_not_hold_the_others(switch
     assert file_scan.run_turn().examined == 0
 
 
+@pytest.mark.parametrize("error", [PermissionError("ei tohi"), ValueError("ootamatu")])
+def test_a_file_that_cannot_be_read_goes_behind_the_others(
+    switched_on, add, monkeypatch, error
+) -> None:
+    bad, good = add(b"katki"), add(b"terve")
+    examine = file_scan._examine
+
+    def _examine(version):
+        if version.pk == bad.pk:
+            raise error
+        return examine(version)
+
+    monkeypatch.setattr(file_scan, "_examine", _examine)
+    file_scan.run_turn(limit=1)
+    file_scan.run_turn(limit=1)
+    assert _scan(good).state == FileScanState.CLEAN
+    file_scan.run_turn(limit=1)
+    file_scan.run_turn(limit=1)
+    assert _scan(bad).state == FileScanState.UNCHECKED
+
+
 def test_a_stored_file_that_is_not_its_checksum_is_not_called_clean(switched_on, add) -> None:
     version = add()
     version.sha256 = "0" * 64  # In memory only: the database refuses to change evidence.
@@ -283,13 +304,29 @@ def test_a_silent_scanner_and_old_signatures_are_problems(switched_on, add) -> N
     assert "does not answer" in _row().detail and not _row().ok
 
 
+def test_a_file_that_waits_too_long_is_a_problem_though_the_scanner_answers(
+    switched_on, add
+) -> None:
+    add()
+    FileScannerControl.objects.update(last_answer_at=timezone.now())
+    assert _row().ok
+    later = timezone.now() + dt.timedelta(hours=2, minutes=5)
+    FileScannerControl.objects.update(last_answer_at=later, signatures_at=later)
+    found = file_scan.health(later)
+    assert found.stuck and not found.ok and not found.silent
+    # A pause is not a stopped check: the wait counts from the last switching on.
+    FileScannerControl.objects.update(switched_on_at=later)
+    assert file_scan.health(later).ok
+
+
 def test_off_is_green(clamd) -> None:
     assert _row() == production_status.CheckResult("file_scan", "Virus check", True, "off")
 
 
 def test_the_overview_line(infected) -> None:
     line = overview._file_scan(None)
-    assert (line.state, line.text) == (overview.PROBLEM, "Otsust ootab 1 lukustatud faili.")
+    assert (line.state, line.text) == (overview.PROBLEM, "Otsust ootab 1 lukustatud fail.")
+    assert overview._files(2, "lukustatud ") == "2 lukustatud faili"
 
 
 # -- Haldus → Viirusekontroll --------------------------------------------------------------

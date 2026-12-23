@@ -112,14 +112,8 @@ def file_scan_page(request: HttpRequest) -> HttpResponse:
             control=control,
             health=file_scan.health(),
             waiting=file_scan.waiting(control.started_at).count() if control.started_at else 0,
-            found=_rows(
-                request,
-                list(file_scan.undecided(FileScanState.FOUND).order_by("scanned_at")[:SHOWN]),
-            ),
-            unchecked=_rows(
-                request,
-                list(file_scan.undecided(FileScanState.UNCHECKED).order_by("scanned_at")[:SHOWN]),
-            ),
+            found=_rows(request, _oldest(FileScanState.FOUND)),
+            unchecked=_rows(request, _oldest(FileScanState.UNCHECKED)),
             decided=_rows(request, list(file_scan.decided_findings()[:SHOWN])),
         ),
     )

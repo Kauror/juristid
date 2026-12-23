@@ -13,6 +13,7 @@
       {% if control.enabled %}
         <span class="statechip statechip--ok">Sees</span>
         {% if health.silent %}<span class="statechip statechip--problem">Kontrollija ei vasta</span>{% endif %}
+        {% if health.stuck %}<span class="statechip statechip--problem">Kontroll on seiskunud</span>{% endif %}
         {% if health.stale %}<span class="statechip statechip--problem">Viirusebaas on uuendamata</span>{% endif %}
         <input type="hidden" name="sees" value="0"><button type="submit" class="button button--secondary button--tiny">Lülita välja</button>
       {% else %}

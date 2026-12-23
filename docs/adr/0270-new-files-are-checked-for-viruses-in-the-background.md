@@ -16,12 +16,17 @@ Reverses ADR 0072's removal of the scanner in another shape; ADR 0269 stays the 
    does not match its checksum, or a scan that broke off three times. ClamAV's default is to answer «OK» when it runs
    out of time; `AlertExceedsMax` makes it say so, and only the exact answer `stream: OK` counts as clean. A scanner that
    does not answer, or has no signatures, has said nothing: nothing is recorded and the file waits.
+   Anything else that goes wrong with one file is counted against it, so it goes behind the others and none can stop
+   the queue.
+   ClamAV's guess from the links in an e-mail (`Heuristics.Phishing.*`) is switched off with `PhishingScanURLs no`: it
+   calls ordinary newsletters and forwarded letters phishing, and we store many e-mails, so it would lock files that
+   carry nothing. Known phishing is still found by its signature.
 4. **A finding locks the bytes and nothing else.** Download and open redirect to the document's page, which says why.
    The answer is kept by checksum, so every copy is locked. The lock stays when the check is switched off.
    A file that could not be checked stays usable.
 5. **An administrator is told and decides** in Haldus → Viirusekontroll: keep it locked, or allow it (a false alarm);
-   either can be changed later, and each is in the access trail. A waiting finding, a silent scanner or signatures older
-   than four days turn «Süsteemi seis» and `production_status` red, which the host monitor sends on. A file is named
+   either can be changed later, and each is in the access trail. A waiting finding, a silent scanner, a file that has waited two hours or
+   signatures older than four days turn «Süsteemi seis» and `production_status` red, which the host monitor sends on. A file is named
    there only if the administrator may read its document.
 6. **It cannot take the application down.** Both services sit behind the compose profile `scanner`, no other service
    depends on them, and each has a memory cap. `clamav` mounts none of our data, holds no secret, and is reached only by

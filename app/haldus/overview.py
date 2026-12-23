@@ -302,6 +302,11 @@ def _software(request: HttpRequest) -> Signal:
     )
 
 
+def _files(count: int, which: str = "") -> str:
+    """«1 lukustatud fail», «2 lukustatud faili»."""
+    return f"{count} {which}{'fail' if count == 1 else 'faili'}"
+
+
 def _file_scan(request: HttpRequest) -> Signal:
     """Viirusekontroll: a locked file waiting, a silent scanner, a file it could not check."""
     from app.documents import file_scan
@@ -310,13 +315,15 @@ def _file_scan(request: HttpRequest) -> Signal:
     found = file_scan.health()
     problems = []
     if found.found:
-        problems.append(f"otsust ootab {found.found} lukustatud faili")
+        problems.append(f"otsust ootab {_files(found.found, 'lukustatud ')}")
     if found.silent:
         problems.append("kontrollija ei vasta")
+    if found.stuck:
+        problems.append("kontroll on seiskunud")
     if found.stale:
         problems.append("viirusebaas on uuendamata")
     if found.unchecked:
-        problems.append(f"kontrollimata jäi {found.unchecked} faili")
+        problems.append(f"kontrollimata jäi {_files(found.unchecked)}")
     if problems:
         text = "; ".join(problems) + "."
         return Signal("Viirusekontroll", PROBLEM, text[0].upper() + text[1:], url)

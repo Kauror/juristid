@@ -22,7 +22,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
 
-from django.db import transaction
+from django.db import DatabaseError, transaction
 from django.db.models import Exists, F, OuterRef, QuerySet, Subquery
 from django.utils import timezone
 
@@ -48,6 +48,9 @@ MAX_ATTEMPTS = 3
 TURN_FILES = 20
 #: Switched on and nothing heard for this long: somebody has to look.
 SILENT_AFTER = dt.timedelta(hours=2)
+#: Switched on and a file still without an answer after this long: the check has stopped,
+#: even if the scanner answers.
+WAITED_TOO_LONG = dt.timedelta(hours=2)
 #: The scanner's signatures are updated daily; older than this, updating has stopped.
 SIGNATURES_STALE_AFTER = dt.timedelta(days=4)
 
@@ -67,8 +70,10 @@ def switch(*, on: bool, actor: Any) -> None:
             return
         row.enabled = on
         # Kept through an off and on again: the files stored in between are caught up.
-        row.started_at = row.started_at or timezone.now()
-        row.save(update_fields=["enabled", "started_at"])
+        if on:
+            row.switched_on_at = timezone.now()
+            row.started_at = row.started_at or row.switched_on_at
+        row.save(update_fields=["enabled", "started_at", "switched_on_at"])
         record_security_event(
             event_type=SecurityEventType.FILE_SCANNER_SWITCHED,
             actor=actor,
@@ -142,26 +147,41 @@ def _broke_off(sha256: str, engine: str) -> None:
     )
 
 
-def scan_version(version: DocumentVersion, *, engine: str = "") -> str | None:
-    """Examine one stored file. The state recorded, or ``None`` when it broke off."""
+def _examine(version: DocumentVersion) -> Verdict:
     from app.documents.services import evidence_storage
 
     try:
         handle = evidence_storage().open(version.storage_key, "rb")
     except FileNotFoundError:
         # `check_evidence_integrity` owns a missing object; here it is only unexamined.
-        verdict = Verdict(FileScanState.UNCHECKED, "stored file missing")
-    else:
-        with handle:
-            reader = _Reader(handle)
-            try:
-                verdict = scanner_backends.backend().scan(reader)
-            except ScanInterrupted as error:
-                logger.warning("virus check broke off version=%s: %s", version.pk, error)
-                _broke_off(version.sha256, engine)
-                return None
-        if verdict.state == FileScanState.CLEAN and reader.sha256 != version.sha256:
-            verdict = Verdict(FileScanState.UNCHECKED, "stored file differs from its checksum")
+        return Verdict(FileScanState.UNCHECKED, "stored file missing")
+    with handle:
+        reader = _Reader(handle)
+        verdict = scanner_backends.backend().scan(reader)
+    if verdict.state == FileScanState.CLEAN and reader.sha256 != version.sha256:
+        return Verdict(FileScanState.UNCHECKED, "stored file differs from its checksum")
+    return verdict
+
+
+def scan_version(version: DocumentVersion, *, engine: str = "") -> str | None:
+    """Examine one stored file. The state recorded, or ``None`` when it broke off.
+
+    Whatever goes wrong with one file is counted against that file, so it goes behind the
+    others and ends as «could not be checked». Only a scanner that is not there and a
+    database that is not there are nobody's file's fault.
+    """
+    try:
+        verdict = _examine(version)
+    except (ScannerUnavailable, DatabaseError):
+        raise
+    except ScanInterrupted as error:
+        logger.warning("virus check broke off version=%s: %s", version.pk, error)
+        _broke_off(version.sha256, engine)
+        return None
+    except Exception:
+        logger.exception("virus check failed version=%s", version.pk)
+        _broke_off(version.sha256, engine)
+        return None
     if _record(version.sha256, verdict, engine) and verdict.state == FileScanState.FOUND:
         # The version and the signature; never the file's name (`views._open_evidence`).
         logger.error("virus check: %s in version=%s", verdict.detail, version.pk)
@@ -281,6 +301,15 @@ class Health:
     #: The scanner is on and has not answered, or its signatures are old.
     silent: bool = False
     stale: bool = False
+    #: A file has waited too long, whatever the scanner answers.
+    stuck: bool = False
+
+
+def _waited_too_long(row: FileScannerControl, now: dt.datetime) -> bool:
+    before = now - WAITED_TOO_LONG
+    if row.started_at is None or row.switched_on_at is None or row.switched_on_at > before:
+        return False
+    return waiting(row.started_at).filter(created_at__lt=before).exists()
 
 
 def health(now: dt.datetime | None = None) -> Health:
@@ -288,11 +317,12 @@ def health(now: dt.datetime | None = None) -> Health:
     found = undecided(FileScanState.FOUND).count()
     unchecked = undecided(FileScanState.UNCHECKED).count()
     row = control()
-    silent = stale = False
+    silent = stale = stuck = False
     if row.enabled and scanner_backends.configured():
         heard = row.last_answer_at or row.started_at
         silent = heard is None or now - heard > SILENT_AFTER
         stale = row.signatures_at is not None and now - row.signatures_at > SIGNATURES_STALE_AFTER
+        stuck = _waited_too_long(row, now)
         parts = []
     else:
         parts = ["off"]
@@ -300,15 +330,18 @@ def health(now: dt.datetime | None = None) -> Health:
         parts.append(f"{found} file(s) locked, waiting for a decision")
     if silent:
         parts.append("the scanner does not answer")
+    if stuck:
+        parts.append("files wait too long")
     if stale:
         parts.append("virus signatures are not updated")
     if unchecked:
         parts.append(f"{unchecked} could not be checked")
     return Health(
-        ok=not (found or silent or stale),
+        ok=not (found or silent or stuck or stale),
         detail="; ".join(parts),
         found=found,
         unchecked=unchecked,
         silent=silent,
         stale=stale,
+        stuck=stuck,
     )

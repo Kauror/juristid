@@ -84,6 +84,9 @@ class FileScannerControl(models.Model):
     enabled = models.BooleanField(default=False, verbose_name="sisse lülitatud")
     #: The first time it was switched on. Files stored before this are never examined.
     started_at = models.DateTimeField(null=True, blank=True, verbose_name="alates")
+    #: The last time it was switched on: how long a file has waited counts from here at the
+    #: earliest, so a pause does not read as a stopped check (`file_scan.health`).
+    switched_on_at = models.DateTimeField(null=True, blank=True, verbose_name="sisse lülitati")
     #: The worker's last turn in which the scanner answered.
     last_answer_at = models.DateTimeField(null=True, blank=True, verbose_name="viimati vastas")
     engine = models.CharField(max_length=120, blank=True, verbose_name="kontrollija")

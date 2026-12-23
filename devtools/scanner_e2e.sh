@@ -56,10 +56,21 @@ def zipped(content: bytes, locked: bool = False) -> bytes:
     return bytes(data)
 
 
+# What the link heuristic calls phishing and we do not (PhishingScanURLs no).
+LETTER = b"""From: a@example.invalid
+To: b@example.invalid
+Subject: Uudiskiri
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<html><body><a href="http://klikid.example.com/x">https://www.paypal.com/</a></body></html>
+"""
+
 for name, body, state in (
     ("ordinary text", b"tavaline fail", "CLEAN"),
     ("test virus", eicar, "FOUND"),
     ("test virus in a zip", zipped(eicar), "FOUND"),
+    ("letter with a misleading link", LETTER, "CLEAN"),
     ("locked zip", zipped(b"tekst", locked=True), "UNCHECKED"),
     ("over the stream limit", bytes(112 * 1024 * 1024), None),
 ):
