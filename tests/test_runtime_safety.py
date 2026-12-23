@@ -77,7 +77,8 @@ def test_a_clean_production_configuration_passes(settings, monkeypatch):
 # state no file could ever be read: `Uus teema` staged a file, showed «Loen
 # faili…» and waited for an answer no code path could produce (docs/adr/0066).
 # docs/adr/0072 removed the subsystem instead, so the state E015 guarded cannot
-# be entered — there is nothing to configure and nothing to gate.
+# be entered — there is nothing to gate. ADR 0270's background check came later
+# and gates nothing either: no save and no reading waits for it.
 # --------------------------------------------------------------------------
 
 
@@ -100,21 +101,22 @@ def test_the_scanner_check_is_gone_with_the_scanner(settings):
         assert "juristid.E015" not in _ids(settings)
 
 
-def test_no_scanner_setting_survives_in_the_configuration(settings):
-    """The keys themselves, not only the check that read them.
+def test_the_background_scanner_is_off_unless_it_is_named(settings):
+    """ADR 0270 brought a scanner back beside the door, not in front of it.
 
-    A setting nothing reads is a line somebody will eventually wire back up,
-    and an operator finding `MALWARE_SCANNER_BACKEND` in `.env.example` has
-    every reason to believe it does something.
+    Without the setting there is none, and no start-up check asks for one: the state E015
+    refused is an ordinary state now, with or without real data.
     """
-    from django.conf import settings as live
+    template = (
+        pathlib.Path(settings.BASE_DIR) / "deploy" / "unraid-main" / ".env.example"
+    ).read_text(encoding="utf-8")
+    assert "\nMALWARE_SCANNER_BACKEND=none\n" in template
 
-    assert not [name for name in dir(live) if name.startswith("MALWARE_SCANNER")]
-
-    template = (pathlib.Path(live.BASE_DIR) / "deploy" / "unraid-main" / ".env.example").read_text(
-        encoding="utf-8"
-    )
-    assert "MALWARE_SCANNER" not in template
+    settings.MALWARE_SCANNER_BACKEND = "none"
+    settings.REAL_DATA_ALLOWED = True
+    without = _ids(settings)
+    settings.MALWARE_SCANNER_BACKEND = "clamav"
+    assert _ids(settings) == without
 
 
 def test_upload_validation_is_what_now_stands_at_the_door(settings):

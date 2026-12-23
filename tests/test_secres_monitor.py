@@ -301,6 +301,18 @@ def test_the_mcp_trio_is_expected_only_while_the_profile_is_on(world: dict) -> N
     assert _sent(world)[-1].startswith("normal | recovered containers")
 
 
+def test_the_virus_scanner_is_expected_only_while_it_is_meant_to_run(world: dict) -> None:
+    """docs/adr/0270: absent is fine until the operator switches the profile on."""
+    result = _run(world, "--tier", "fast", STUB_DOWN="clamav")
+    assert result.returncode == 0
+    assert not any("clamav" in line for line in _sent(world))
+
+    with world["env_file"].open("a", encoding="utf-8", newline="\n") as env_file:
+        env_file.write("MONITOR_SCANNER_PROFILE_ON=1\n")
+    _run(world, "--tier", "fast", STUB_DOWN="clamav")
+    assert any("clamav(exited" in line for line in _sent(world))
+
+
 def test_a_degraded_healthz_and_a_dead_database_are_critical(world: dict) -> None:
     result = _run(
         world,

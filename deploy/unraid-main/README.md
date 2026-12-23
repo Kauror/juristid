@@ -350,15 +350,22 @@ heartbeat the loop writes rather than a port, because the failure worth catching
 is a parser wedged on one file — a process that is alive with a queue that has
 stopped, which is what a lawyer experiences as «Loen faili…» for half an hour.
 
-**There is no malware scanner on this stack any more, and no `clamav` service.**
-It was removed with the whole subsystem in docs/adr/0072: no scan gate stands in
-front of any parser, `juristid.E015` is gone, and the `MALWARE_SCANNER_*` keys
-mean nothing. If `config/juristid.env` on this host still carries the three keys
-appended on 2026-09-10, they are inert — harmless to leave, and an edit for no
-behavioural change to remove.
+**The virus check runs in the background, and only behind its own profile**
+(docs/adr/0270). `file-scanner` and `clamav` start with `--profile scanner` and
+nothing depends on them; no save, reading or page waits for a scan. Switching on:
 
-What still stands between a browser and the evidence store is upload validation,
-and it is unchanged: a size ceiling, an extension allowlist and a
+1. in `config/juristid.env`: `MALWARE_SCANNER_BACKEND=clamav`; leave out
+   `MALWARE_SCANNER_HOST` and `_PORT` (compose sets them), and drop any line left from
+   before docs/adr/0072. Then recreate `web`, so Haldus shows the page.
+2. `docker compose … --profile scanner up -d --no-build clamav file-scanner`; `clamav`
+   downloads its signatures first and is healthy within a few minutes.
+3. `MONITOR_SCANNER_PROFILE_ON=1` in the monitor's settings.
+4. Haldus → Viirusekontroll → «Lülita sisse». Files stored from that moment are checked.
+
+An ordinary release recreates neither service: a release that changes the application
+image names `file-scanner` too, with the profile.
+
+What stands between a browser and the evidence store is upload validation: a size ceiling, an extension allowlist and a
 content-signature check, all of them in the request that uploads
 (`app/documents/uploads.py`).
 

@@ -1,0 +1,88 @@
+{% extends "haldus/base.html" %}
+{% block title %}Viirusekontroll · Haldus — {{ application_name|lower }}{% endblock %}
+
+{% comment %}
+  docs/adr/0270: the background check of new files. The page reads what the worker recorded and
+  never asks the scanner itself. A file is named only where this reader may see its document.
+{% endcomment %}
+
+{% block haldus_content %}
+  <section class="panel" aria-labelledby="scan-title">
+    <h2 class="acctsection__title" id="scan-title">Viirusekontroll</h2>
+    <form method="post" action="{% url 'haldus:file_scan_switch' %}">{% csrf_token %}
+      {% if control.enabled %}
+        <span class="statechip statechip--ok">Sees</span>
+        {% if health.silent %}<span class="statechip statechip--problem">Kontrollija ei vasta</span>{% endif %}
+        {% if health.stuck %}<span class="statechip statechip--problem">Kontroll on seiskunud</span>{% endif %}
+        {% if health.stale %}<span class="statechip statechip--problem">Viirusebaas on uuendamata</span>{% endif %}
+        <input type="hidden" name="sees" value="0"><button type="submit" class="button button--secondary button--tiny">Lülita välja</button>
+      {% else %}
+        <span class="statechip">Väljas</span>
+        <input type="hidden" name="sees" value="1"><button type="submit" class="button button--secondary button--tiny">Lülita sisse</button>
+      {% endif %}
+    </form>
+    <dl class="detailgrid">
+      <div><dt>Kontrollib faile alates</dt><dd>{{ control.started_at|date:"j.n.Y H:i"|default:"—" }}</dd></div>
+      <div><dt>Ootab kontrolli</dt><dd>{{ waiting }}</dd></div>
+      <div><dt>Viimati vastas</dt><dd>{{ control.last_answer_at|date:"j.n.Y H:i"|default:"—" }}</dd></div>
+      <div><dt>Viirusebaas</dt><dd>{{ control.signatures_at|date:"j.n.Y"|default:"—" }}</dd></div>
+    </dl>
+  </section>
+
+  <section class="panel" aria-labelledby="scan-found">
+    <h3 class="acctsection__title" id="scan-found">Lukus failid, mis ootavad otsust <span class="sectionlabel__count">{{ health.found }}</span></h3>
+    {% if found %}
+    <div class="accttable"><table class="data-table">
+      <thead><tr><th scope="col">Fail</th><th scope="col">Lisatud</th><th scope="col">Leid</th><th scope="col">Otsus</th></tr></thead>
+      <tbody>{% for row in found %}<tr>
+        <td>{% include "haldus/_file_scan_files.html" %}</td>
+        <td>{% for file in row.files %}<div>{{ file.added|date:"j.n.Y H:i" }}</div>{% endfor %}</td>
+        <td>{{ row.scan.detail }}</td>
+        <td><form method="post" action="{% url 'haldus:file_scan_decide' pk=row.scan.pk %}">{% csrf_token %}
+          <button type="submit" name="otsus" value="KEPT" class="button button--secondary button--tiny">Jäta lukku</button>
+          <button type="submit" name="otsus" value="ALLOWED" class="button button--quiet button--tiny">Luba avada</button>
+        </form></td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="cardnote">Lukus faile ei ole.</p>{% endif %}
+  </section>
+
+  {% if unchecked %}
+  <section class="panel" aria-labelledby="scan-unchecked">
+    <h3 class="acctsection__title" id="scan-unchecked">Failid, mida ei saanud kontrollida <span class="sectionlabel__count">{{ health.unchecked }}</span></h3>
+    <div class="accttable"><table class="data-table">
+      <thead><tr><th scope="col">Fail</th><th scope="col">Lisatud</th><th scope="col">Põhjus</th><th scope="col">Otsus</th></tr></thead>
+      <tbody>{% for row in unchecked %}<tr>
+        <td>{% include "haldus/_file_scan_files.html" %}</td>
+        <td>{% for file in row.files %}<div>{{ file.added|date:"j.n.Y H:i" }}</div>{% endfor %}</td>
+        <td>{{ row.reason }}</td>
+        <td><form method="post" action="{% url 'haldus:file_scan_decide' pk=row.scan.pk %}">{% csrf_token %}
+          <button type="submit" name="otsus" value="SEEN" class="button button--secondary button--tiny">Vaadatud</button>
+        </form></td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  {% endif %}
+
+  {% if decided %}
+  <section class="panel" aria-labelledby="scan-decided">
+    <h3 class="acctsection__title" id="scan-decided">Otsustatud</h3>
+    <div class="accttable"><table class="data-table">
+      <thead><tr><th scope="col">Fail</th><th scope="col">Leid</th><th scope="col">Otsus</th><th scope="col">Otsustas</th><th scope="col">Muuda</th></tr></thead>
+      <tbody>{% for row in decided %}<tr>
+        <td>{% include "haldus/_file_scan_files.html" %}</td>
+        <td>{{ row.scan.detail }}</td>
+        <td>{{ row.scan.get_decision_display }}</td>
+        <td>{{ row.scan.decided_by.display_name|default:"—" }}, {{ row.scan.decided_at|date:"j.n.Y H:i" }}</td>
+        <td><form method="post" action="{% url 'haldus:file_scan_decide' pk=row.scan.pk %}">{% csrf_token %}
+          {% if row.scan.decision == "ALLOWED" %}
+          <button type="submit" name="otsus" value="KEPT" class="button button--secondary button--tiny">Pane lukku</button>
+          {% else %}
+          <button type="submit" name="otsus" value="ALLOWED" class="button button--quiet button--tiny">Luba avada</button>
+          {% endif %}
+        </form></td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  {% endif %}
+{% endblock %}

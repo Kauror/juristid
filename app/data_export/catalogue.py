@@ -93,6 +93,9 @@ LEFT_OUT: dict[str, str] = {
     "ai_helpers.HelperSwitchChange": SYSTEM,
     "software_updates.WatchReading": SYSTEM,
     "software_updates.AssessmentSetting": SYSTEM,
+    # The background virus check (docs/adr/0270).
+    "documents.FileScan": SYSTEM,
+    "documents.FileScannerControl": SYSTEM,
     "software_updates.Assessment": SYSTEM,
     "stats_chat.ChatSettings": SYSTEM,
     "stats_chat.ChatSettings_people": SYSTEM,

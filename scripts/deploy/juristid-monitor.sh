@@ -102,6 +102,7 @@ The environment file (root, mode 600) names the deployment and the thresholds:
                              (optional; docs/adr/0242 — read-only, public, nothing is sent)
   MONITOR_APP_LOG_DIR        where the application logs are kept (default: MONITOR_DATA_ROOT/app-logs, 30 days)
   MONITOR_MCP_PROFILE_ON     1 while the mcp profile is meant to be running (default 0)
+  MONITOR_SCANNER_PROFILE_ON 1 while the scanner profile is meant to be running (default 0; docs/adr/0270)
   MONITOR_RPO_HOURS          the backup age limit — required for --tier daily, no default
   MONITOR_FREE_GIB_WARN      free space warning (default 20)
   MONITOR_FREE_GIB_CRIT      free space critical (default 5)
@@ -181,6 +182,7 @@ MONITOR_HEARTBEAT_URL="$(monitor_setting MONITOR_HEARTBEAT_URL)"
 MONITOR_UPDATE_WATCH_URL="$(monitor_setting MONITOR_UPDATE_WATCH_URL)"
 MONITOR_AI_ENV_FILE="$(monitor_setting MONITOR_AI_ENV_FILE)"
 MONITOR_MCP_PROFILE_ON="$(monitor_setting MONITOR_MCP_PROFILE_ON)"
+MONITOR_SCANNER_PROFILE_ON="$(monitor_setting MONITOR_SCANNER_PROFILE_ON)"
 MONITOR_RPO_HOURS="$(monitor_setting MONITOR_RPO_HOURS)"
 MONITOR_FREE_GIB_WARN="$(monitor_setting MONITOR_FREE_GIB_WARN)"
 MONITOR_FREE_GIB_CRIT="$(monitor_setting MONITOR_FREE_GIB_CRIT)"
@@ -197,6 +199,7 @@ MONITOR_GATE_FAIL_WARN="${MONITOR_GATE_FAIL_WARN:-20}"
 MONITOR_LOCKED_OUT_WARN="${MONITOR_LOCKED_OUT_WARN:-3}"
 MONITOR_STEP_UP_FAIL_WARN="${MONITOR_STEP_UP_FAIL_WARN:-3}"
 MONITOR_MCP_PROFILE_ON="${MONITOR_MCP_PROFILE_ON:-0}"
+MONITOR_SCANNER_PROFILE_ON="${MONITOR_SCANNER_PROFILE_ON:-0}"
 
 [ -n "$MONITOR_COMPOSE_FILE" ] || monitor_cannot_run "$ENV_FILE sets no MONITOR_COMPOSE_FILE"
 [ -n "$MONITOR_DATA_ROOT" ] || monitor_cannot_run "$ENV_FILE sets no MONITOR_DATA_ROOT"
@@ -315,6 +318,9 @@ expected_containers() {
   printf '%s\n' intake-parser batch-parser
   if [ "$MONITOR_MCP_PROFILE_ON" = 1 ]; then
     printf '%s\n' mcp mcp-writer mcp-tunnel
+  fi
+  if [ "$MONITOR_SCANNER_PROFILE_ON" = 1 ]; then
+    printf '%s\n' file-scanner clamav
   fi
 }
 
@@ -436,7 +442,7 @@ check_space() {
 
 #: The application containers whose logs are kept. The parsers' lines are
 #: metadata only (`parser child mime=… seconds=… peak_rss_mb=…`, PARSER-ISOLATION.md).
-APP_LOG_SERVICES="web intake-reader searchindex intake-sweeper notifications mcp mcp-writer intake-parser batch-parser"
+APP_LOG_SERVICES="web intake-reader searchindex intake-sweeper notifications mcp mcp-writer intake-parser batch-parser file-scanner"
 
 #: Append each application container's log since the last collection to
 #: `<service>-<UTC day>.log` under MONITOR_APP_LOG_DIR, with Docker's own

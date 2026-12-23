@@ -64,6 +64,7 @@ NOT_A_WAY_OUT = {
     "app/documents/extraction/isolation_child.py": "proves the sealed parser has no network",
     "app/documents/extraction/isolation_server.py": "Unix socket of the sealed parser",
     "app/documents/processing_health.py": "Unix socket to the sealed parser",
+    "app/documents/scanner_backends.py": "the virus scanner, on a network that ends at the host",
     "app/mcp_access/services.py": "this machine's own name, for the audit line; connects nowhere",
     "app/mcp_server/management/commands/check_mcp_server.py": "this container's own port",
     "app/mcp_server/write_client.py": "the write gateway on the stack's own network",

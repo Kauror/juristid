@@ -51,7 +51,7 @@ from app.core.decorators import business_write_required, viewer_for
 from app.core.errors import DomainError
 from app.core.http import content_disposition, head_response, is_head
 from app.core.middleware import NO_STORE
-from app.documents import inline
+from app.documents import file_scan, inline
 from app.documents.containers import is_signed_container_version
 from app.documents.email_intake import attachments_of, left_out_parts, parent_email_of
 from app.documents.enums import DerivativeKind, DerivativeStatus, DocumentRole
@@ -160,6 +160,39 @@ def _open_evidence(request: HttpRequest, version: DocumentVersion, *, dispositio
             ),
         )
         raise Http404("Selle versiooni faili ei leitud hoidlast.") from None
+
+
+#: Said on the document's page in place of the file buttons.
+LOCKED_FILE = "Faili ei saa avada: viirusekontroll leidis sellest ohu. Haldur vaatab selle üle."
+
+
+def _locked(request: HttpRequest, version: DocumentVersion) -> HttpResponse:
+    """A file the virus check holds back: no bytes, and the page that says why (docs/adr/0270).
+
+    A redirect to the document's page rather than an error page, because the links to a file
+    are everywhere and the document's page carries the sentence. A refused GET is recorded,
+    like every other attempt on evidence; a HEAD is not (QA-07).
+    """
+    if not is_head(request):
+        record_security_event(
+            event_type=SecurityEventType.DOCUMENT_DOWNLOADED,
+            actor=request.user if request.user.is_authenticated else None,
+            subject=version,
+            ip_address=client_ip(request),
+            user_agent=request.META.get("HTTP_USER_AGENT", ""),
+            succeeded=False,
+            detail=shared_gate.audit_detail(
+                request,
+                document=str(version.document_id),
+                matter=str(version.document.matter_id),
+                sha256=version.sha256,
+                outcome="locked_by_virus_check",
+            ),
+        )
+    if version.document.versions.filter(version_number__gt=version.version_number).exists():
+        # An earlier version: the page it lands on is about the newest one.
+        messages.error(request, LOCKED_FILE)
+    return redirect("documents:document_detail", pk=version.document_id)
 
 
 def _head_of_evidence(version: DocumentVersion, *, content_type: str) -> HttpResponse:
@@ -470,6 +503,8 @@ def download(request: HttpRequest, pk: Any) -> HttpResponseBase:
         ).select_related("document"),
         pk=pk,
     )
+    if file_scan.is_locked(version):
+        return _locked(request, version)
 
     if is_head(request):
         return _attachment_headers(
@@ -540,6 +575,9 @@ def open_inline(request: HttpRequest, pk: Any) -> HttpResponseBase:
         ).select_related("document"),
         pk=pk,
     )
+
+    if file_scan.is_locked(version):
+        return _locked(request, version)
 
     if not inline.may_open_inline(filename=version.original_filename, mime_type=version.mime_type):
         return redirect("documents:download", pk=version.pk)
@@ -702,6 +740,10 @@ def document_detail(request: HttpRequest, pk: Any) -> HttpResponse:
             ),
             # Files the message or container carried that were not added, and why.
             "left_out": left_out_parts(version) if version is not None else [],
+            # The virus check holds this file back until an administrator decides (ADR 0270).
+            "locked_note": (
+                LOCKED_FILE if version is not None and file_scan.is_locked(version) else ""
+            ),
             # A signed container's files read as its contents, not as a message's
             # attachments; the same rows, other words (KO 9.12.2026).
             "is_signed_container": (version is not None and is_signed_container_version(version)),
