@@ -41,8 +41,8 @@ from app.core.dates import format_estonian_date
 from app.core.errors import DomainError
 from app.documents.models import DocumentLink
 from app.intelligence.models import MatterEffectiveDate, MatterImportantDate, MatterWorkVictory
-from app.matters.forms import MatterProgressForm, ProceduralDevelopmentEditForm
 from app.matters.models import MatterProceduralDevelopment
+from app.matters.rail_and_note_forms import MatterProgressForm, ProceduralDevelopmentEditForm
 from app.matters.workspace import add_procedural_development
 from app.workflow import services as workflow_services
 from app.workflow.enums import ActionKind, ActionStatus, DatePrecision, DateSemantics

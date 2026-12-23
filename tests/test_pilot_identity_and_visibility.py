@@ -33,7 +33,8 @@ from app.accounts.naming import disambiguated_names, name_among
 from app.core.authorization import ROLES_WITH_BUSINESS_READ
 from app.core.enums import Visibility
 from app.core.visibility_help import RESTRICTED_VISIBILITY_HELP
-from app.matters.forms import IncomingIntakeForm, MatterEditForm
+from app.matters.matter_create_forms import IncomingIntakeForm
+from app.matters.matter_edit_forms import MatterEditForm
 from app.matters.services import matter_field_revision
 from tests import factories
 
@@ -271,7 +272,7 @@ def test_the_owner_picker_labels_two_sandras_apart(signed_in, normal_matter):
 def test_a_picker_pointed_at_a_second_population_renames_for_that_one():
     """The labels are the field's, so they have to be rebuilt with its queryset."""
     from app.accounts.models import User
-    from app.matters.forms import UserChoiceField
+    from app.matters.form_fields import UserChoiceField
 
     sandra_tamm = _person("Sandra Tamm", "sandra.tamm@example.invalid")
     sandra_kask = _person("Sandra Kask", "sandra.kask@example.invalid")

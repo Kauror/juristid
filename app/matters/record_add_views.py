@@ -31,21 +31,10 @@ from app.matters import (
     step_launch,
     workspace,
 )
-from app.matters.forms import (
-    FOLLOW_UP_CLOSURE_FIELD,
-    CompactClosureForm,
-    CompactEffectiveDateForm,
-    CompactEngagementForm,
-    CompactImportantDateForm,
-    CompactMeetingForm,
-    CompactOtherForm,
-    CompactResponseDeadlineForm,
-    CompactWebsiteOverviewForm,
-    CompactWorkVictoryForm,
-    PlanRevisionForm,
-    StartPlanStepForm,
-    WebsiteOverviewLinkForm,
-)
+from app.matters.action_forms import PlanRevisionForm
+from app.matters.engagement_forms import CompactEngagementForm
+from app.matters.form_fields import FOLLOW_UP_CLOSURE_FIELD
+from app.matters.matter_edit_forms import CompactClosureForm
 from app.matters.matter_page_support import (
     WEBSITE_OVERVIEW_READ_PARAM,
     WEBSITE_OVERVIEW_READ_QUERY,
@@ -66,6 +55,17 @@ from app.matters.models import (
     MatterWebsiteOverview,
 )
 from app.matters.publication_kind import classify_publication_url, overview_fulfils_step
+from app.matters.record_add_forms import (
+    CompactEffectiveDateForm,
+    CompactImportantDateForm,
+    CompactMeetingForm,
+    CompactOtherForm,
+    CompactResponseDeadlineForm,
+    CompactWebsiteOverviewForm,
+    CompactWorkVictoryForm,
+    StartPlanStepForm,
+    WebsiteOverviewLinkForm,
+)
 from app.matters.response_deadlines import (
     request_response_deadline,
 )

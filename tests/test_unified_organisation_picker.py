@@ -379,7 +379,7 @@ def test_a_refused_save_brings_a_non_shortlist_sender_back_in_sight(signed_in, c
     # Under the name the control in the document actually carries. Saatja is one
     # logical set split across two fields, because a checkbox group cannot be
     # rendered in two places without becoming two — and the browser ticks the
-    # control it finds rather than choosing a field name (app/matters/forms.py).
+    # control it finds rather than choosing a field name (app/matters/organisation_fields.py).
     response = signed_in.post(
         CREATE, {"title": "", "source_organisations_other": [str(outside.pk)]}
     )

@@ -18,7 +18,7 @@ from django.utils import timezone
 from app.matters.date_order import DEADLINE_TOO_FAR, RECEIVED_IN_FUTURE, deadline_too_far
 from app.matters.entry_enums import EntryKind
 from app.matters.enums import MatterDataClass
-from app.matters.forms import clean_date_sanity, clean_title_text
+from app.matters.form_fields import clean_date_sanity, clean_title_text
 from app.matters.models import Entry, Matter, MatterPersonalNote
 from app.search.indexing import rebuild_all
 from tests import factories

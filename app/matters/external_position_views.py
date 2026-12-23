@@ -33,12 +33,11 @@ from app.matters import (
     step_launch,
     workspace,
 )
-from app.matters.forms import (
+from app.matters.external_position_forms import (
     ENGAGEMENT_UNCHANGED,
     ExternalPositionEditForm,
     ExternalPositionEvidenceForm,
     KodaOpinionForm,
-    ProceduralLinkEditForm,
     external_position_period_initial,
 )
 from app.matters.intake import (
@@ -69,6 +68,7 @@ from app.matters.models import (
     MatterExternalPosition,
     MatterProceduralLink,
 )
+from app.matters.procedural_link_forms import ProceduralLinkEditForm
 from app.matters.services import (
     ExternalPositionConflict,
     ProceduralLinkConflict,

@@ -25,13 +25,10 @@ from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.core.enums import Visibility
 from app.intelligence.forms import EffectiveDateForm
-from app.matters.forms import (
-    EngagementForm,
-    IncomingIntakeForm,
-    MatterCreateForm,
-    MatterEditForm,
-    NextActionForm,
-)
+from app.matters.action_forms import NextActionForm
+from app.matters.engagement_forms import EngagementForm
+from app.matters.matter_create_forms import IncomingIntakeForm, MatterCreateForm
+from app.matters.matter_edit_forms import MatterEditForm
 from app.matters.models import Matter
 from app.matters.services import assign_matter, set_policy_areas
 from app.taxonomy.models import PolicyArea

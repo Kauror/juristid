@@ -33,7 +33,7 @@ from app.core.dates import format_estonian_date
 from app.workflow.enums import ESTONIAN_MONTHS, ROMAN_QUARTERS, DatePrecision
 
 #: The month, quarter and half-year a period control offers, in Estonian. One
-#: copy for both precision-date forms (`app.matters.forms`,
+#: copy for both precision-date forms (`app.matters.period_fields`,
 #: `app.intelligence.forms`), built from the same vocabulary `format_at_precision`
 #: prints, so a period is chosen in the words it is later shown in.
 MONTH_CHOICES: tuple[tuple[str, str], ...] = tuple(

@@ -16,7 +16,7 @@ from django.utils import timezone
 
 from app.core.enums import Visibility
 from app.documents.models import Document, DocumentVersion
-from app.matters.forms import MatterCreateForm
+from app.matters.matter_create_forms import MatterCreateForm
 from app.matters.models import Matter
 from tests import factories
 from tests import synthetic_corpus as corpus

@@ -21,7 +21,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from app.matters.forms import CLOSURE_CHOICES
+from app.matters.matter_edit_forms import CLOSURE_CHOICES
 from app.submissions.enums import SubmissionStatus
 from app.workflow.enums import Disposition
 from tests import factories

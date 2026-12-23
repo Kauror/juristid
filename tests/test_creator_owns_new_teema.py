@@ -22,7 +22,7 @@ import pytest
 from django.urls import reverse
 
 from app.accounts.enums import UserRole
-from app.matters.forms import MatterCreateForm
+from app.matters.matter_create_forms import MatterCreateForm
 from app.matters.models import Matter
 from tests import factories
 

@@ -38,7 +38,7 @@ from app.documents.services import (
     read_uploads,
 )
 from app.intelligence.models import MatterWorkVictory
-from app.matters.forms import CLOSURE_CHOICES
+from app.matters.matter_edit_forms import CLOSURE_CHOICES
 from app.matters.models import Entry, Matter
 from app.matters.services import close_matter
 from app.matters.timeline import matter_timeline

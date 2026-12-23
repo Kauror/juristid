@@ -33,8 +33,8 @@ from app.matters import workspace
 from app.matters.activity import ActivityBasis, activity_for_matter
 from app.matters.department_dashboard import _matters_changed_by_owner
 from app.matters.entry_enums import EntryKind
-from app.matters.forms import CompactMeetingForm, CompactOtherForm
 from app.matters.models import Entry, Matter
+from app.matters.record_add_forms import CompactMeetingForm, CompactOtherForm
 from tests import factories
 from tests.refusals import refused
 

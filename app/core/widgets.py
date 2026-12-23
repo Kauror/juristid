@@ -1,6 +1,6 @@
 """Shared form controls.
 
-One entry so far, and it is here rather than in ``app/matters/forms.py`` because
+One entry so far, and it is here rather than in ``app/matters/form_fields.py`` because
 five modules render a date and a sixth will: a date control defined next to the
 Matter forms is a date control the intelligence forms copy rather than import,
 and the copy is where ``mm/dd/yyyy`` came back last time.

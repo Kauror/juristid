@@ -25,7 +25,7 @@ from django.utils.datastructures import MultiValueDict
 
 from app.core.errors import DomainError
 from app.matters import legal_process, workspace
-from app.matters.forms import MatterProgressForm
+from app.matters.rail_and_note_forms import MatterProgressForm
 from app.matters.stage_episodes import offered_next_stages
 from app.workflow.follow_ups import FollowUpClosureUnconfirmed
 

@@ -23,7 +23,8 @@ from django.urls import reverse
 
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
-from app.matters.forms import MatterCreateForm, MatterEditForm, edit_initial
+from app.matters.matter_create_forms import MatterCreateForm
+from app.matters.matter_edit_forms import MatterEditForm, edit_initial
 from app.matters.models import Matter
 from app.matters.services import (
     create_matter,
@@ -407,7 +408,7 @@ def test_the_edit_form_keeps_a_historical_pair_as_one_choice(specialist):
     filed while the control still took several, or imported from a register
     cell naming two. Nothing interactive can create one any more.
     """
-    from app.matters.forms import HELD_LEGAL_INSTRUMENTS_VALUE
+    from app.matters.form_fields import HELD_LEGAL_INSTRUMENTS_VALUE
 
     matter = create_matter(title="Varasem paar", actor=specialist)
     matter.legal_instruments.set([instrument("seadus"), instrument("muu")])

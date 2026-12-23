@@ -19,7 +19,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.matters.enums import EngagementKind, ExternalPositionProvenance
-from app.matters.forms import ExternalPositionEditForm
+from app.matters.external_position_forms import ExternalPositionEditForm
 from app.matters.locks import CLOSED_MATTER_REFUSAL
 from app.matters.models import MatterEngagement, MatterExternalPosition
 from app.matters.services import (

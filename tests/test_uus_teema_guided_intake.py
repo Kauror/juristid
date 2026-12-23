@@ -27,8 +27,10 @@ import re
 import pytest
 from django.urls import reverse
 
-from app.matters.forms import MatterCreateForm, MatterEditForm, ProceduralLinkCreateForm
+from app.matters.matter_create_forms import MatterCreateForm
+from app.matters.matter_edit_forms import MatterEditForm
 from app.matters.models import Matter, MatterProceduralLink
+from app.matters.procedural_link_forms import ProceduralLinkCreateForm
 from app.matters.services import record_procedural_link
 from app.taxonomy.models import LegalInstrumentType, PolicyArea
 from app.workflow.models import NextAction, StageVocabulary

@@ -45,7 +45,8 @@ from app.matters.episode_timeline import (
     NO_STAGE_LABEL,
     matter_episode_timeline,
 )
-from app.matters.forms import MatterCreateForm, MatterEditForm, ReopenForm
+from app.matters.matter_create_forms import MatterCreateForm
+from app.matters.matter_edit_forms import MatterEditForm, ReopenForm
 from app.matters.models import MatterStageEpisode
 from app.matters.process_timeline import SENT_LABEL, TRANSPOSITION_DEADLINE_LABEL, process_steps
 from app.matters.services import (

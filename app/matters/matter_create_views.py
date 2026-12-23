@@ -28,7 +28,6 @@ from app.documents.pending import human_size
 from app.documents.uploads import check_upload_batch
 from app.matters import duplicate_intake, intake_staging
 from app.matters.enums import MatterDataClass
-from app.matters.forms import MatterCreateForm
 from app.matters.initiative import names_koda_proposal
 from app.matters.intake import CreateFormAlreadySubmitted, create_from_form
 from app.matters.intake_suggestions import (
@@ -38,6 +37,7 @@ from app.matters.intake_suggestions import (
     prefill_controls,
     prefill_initial,
 )
+from app.matters.matter_create_forms import MatterCreateForm
 from app.matters.models import Matter
 from app.matters.view_support import _answer_repeated_create
 from app.related_materials.views import LINK_ON_CREATE_CHOSEN_FIELD, LINK_ON_CREATE_FIELD

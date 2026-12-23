@@ -131,7 +131,7 @@ picked before a refused save are the three states this already draws, and
     finds the two typed controls without depending on an auto-generated `id` a
     renamed field would change under it. They were on the visible boxes and are
     on these, because these *are* those boxes now — the rule they serve is
-    unchanged (app/matters/forms.py `_typed_organisation_field`).
+    unchanged (app/matters/organisation_fields.py `_typed_organisation_field`).
   {% endcomment %}
   <input type="hidden" id="{{ picker_id }}-uus" data-orgfind-typed
          {% if typed_hook == 'sender' %}data-sender-name{% endif %}{% if typed_hook == 'addressee' %}data-addressee-name{% endif %}

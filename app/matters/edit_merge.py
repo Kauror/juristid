@@ -176,7 +176,7 @@ def _posted_values(form: Any, *, stored: dict[str, Any], base: dict[str, Any]) -
     if not form["policy_area_other_selected"].data:
         values["policy_area_other"] = ""
     held = form.data.getlist("legal_instruments") if hasattr(form.data, "getlist") else []
-    from app.matters.forms import HELD_LEGAL_INSTRUMENTS_VALUE
+    from app.matters.form_fields import HELD_LEGAL_INSTRUMENTS_VALUE
 
     if HELD_LEGAL_INSTRUMENTS_VALUE in held:
         # «Jäta alles» keeps what the page was opened on.
@@ -186,7 +186,7 @@ def _posted_values(form: Any, *, stored: dict[str, Any], base: dict[str, Any]) -
 
 def _take_over(post: Any, name: str, *, current: Matter) -> None:
     """Put the record's present answer where the page's untouched one was."""
-    from app.matters.forms import edit_initial
+    from app.matters.matter_edit_forms import edit_initial
 
     held = edit_initial(current)
     if name in ("received_date", "response_deadline"):

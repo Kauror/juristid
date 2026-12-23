@@ -29,7 +29,7 @@
   cannot tell it apart by field name and compares against the form instead —
   `in`, not `==`, because the reviewed vocabulary offers `Muu siseriiklik` and
   `Muu ELi dokument` and an older Matter may hold version 1.0's `Muu`
-  (app/matters/forms.py `other_instrument_values`, docs/adr/0070).
+  (app/matters/form_fields.py `other_instrument_values`, docs/adr/0070).
 {% endcomment %}
 <fieldset class="field"{% if form.held_legal_instruments %} aria-describedby="oigusakt-mitu"{% endif %}>
   <legend class="field__label">{% field_label form.legal_instruments %}</legend>

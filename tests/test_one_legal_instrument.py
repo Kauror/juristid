@@ -23,7 +23,8 @@ from django.urls import reverse
 
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
-from app.matters.forms import HELD_LEGAL_INSTRUMENTS_VALUE, MatterEditForm, edit_initial
+from app.matters.form_fields import HELD_LEGAL_INSTRUMENTS_VALUE
+from app.matters.matter_edit_forms import MatterEditForm, edit_initial
 from app.matters.models import Matter
 from app.matters.services import (
     ONE_LEGAL_INSTRUMENT_REFUSAL,

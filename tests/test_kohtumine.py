@@ -29,9 +29,9 @@ from app.audit.models import ChangeEvent
 from app.core.dates import format_estonian_date, start_of_local_day
 from app.documents.models import Document, DocumentVersion
 from app.matters.entry_enums import EntryKind
-from app.matters.forms import MEETING_SUMMARY_REQUIRED
 from app.matters.locks import CLOSED_MATTER_REFUSAL
 from app.matters.models import Entry, EntryRevision, MatterEngagement
+from app.matters.record_add_forms import MEETING_SUMMARY_REQUIRED
 from app.matters.services import add_entry, entry_revision_token
 from app.search.services import search_documents
 from app.submissions.models import Submission

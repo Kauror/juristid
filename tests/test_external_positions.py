@@ -1596,7 +1596,9 @@ def test_the_panel_validates_against_the_whole_shared_catalogue(catalogue, speci
     Adressaat (docs/adr/0090 §5) and `Muuda teemat` is where the two questions
     meet now. The claim is about the pool, not about which field reads it.
     """
-    from app.matters.forms import FeedbackForm, MatterCreateForm, MatterEditForm
+    from app.matters.external_position_forms import FeedbackForm
+    from app.matters.matter_create_forms import MatterCreateForm
+    from app.matters.matter_edit_forms import MatterEditForm
 
     panel = FeedbackForm(viewer=specialist)
     uus_teema = MatterCreateForm(viewer=specialist)
@@ -1619,7 +1621,7 @@ def test_every_institution_is_offered_even_when_it_is_not_a_chip(catalogue, spec
     of the two is the whole catalogue — which is what lets the search reveal a
     body rather than describe one.
     """
-    from app.matters.forms import FeedbackForm
+    from app.matters.external_position_forms import FeedbackForm
 
     panel = FeedbackForm(viewer=specialist)
 
@@ -1637,7 +1639,7 @@ def test_the_recorded_spellings_reach_the_control(catalogue, specialist):
     search that fell back to substring matching would find nothing for an
     abbreviation nobody typed into the name.
     """
-    from app.matters.forms import FeedbackForm
+    from app.matters.external_position_forms import FeedbackForm
     from app.organisations.models import OrganisationAlias
 
     mkm = Organisation.objects.get(name="Majandus- ja Kommunikatsiooniministeerium")
@@ -1652,7 +1654,7 @@ def test_the_recorded_spellings_reach_the_control(catalogue, specialist):
 
 def test_a_body_outside_the_shortlist_saves_from_the_panel(signed_in, normal_matter, catalogue):
     """The answer the search exists for, posted the way the browser posts it."""
-    from app.matters.forms import FeedbackForm
+    from app.matters.external_position_forms import FeedbackForm
 
     panel = FeedbackForm(viewer=None)
     tail_body = Organisation.objects.order_by("name").last()
@@ -1833,7 +1835,7 @@ def test_the_panel_opens_on_today_and_carries_no_precision_control(
     crafted `position_precision` unreadable rather than merely unrendered
     (docs/adr/0095 §3).
     """
-    from app.matters.forms import FeedbackForm
+    from app.matters.external_position_forms import FeedbackForm
 
     panel = FeedbackForm(matter=normal_matter, viewer=None)
     today = timezone.localdate()

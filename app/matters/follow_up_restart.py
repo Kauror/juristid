@@ -38,8 +38,8 @@ def restart_offers(matter: Any, viewer: Any, *, can_write: bool) -> list[Restart
     """The checks this open Matter's closure ended, that ``viewer`` may plan again."""
     if not can_write or viewer is None or not getattr(matter, "is_open", False):
         return []
+    from app.matters.action_forms import FollowUpRestartForm
     from app.matters.follow_up_display import follow_up_subjects
-    from app.matters.forms import FollowUpRestartForm
     from app.workflow.enums import ActionStatus
     from app.workflow.follow_ups import restartable_follow_ups
     from app.workflow.models import NextAction

@@ -40,7 +40,7 @@ from django.utils import timezone
 from app.core.enums import Visibility
 from app.documents.links import DocumentLink
 from app.matters.enums import EngagementKind, ExternalPositionProvenance
-from app.matters.forms import (
+from app.matters.external_position_forms import (
     FEEDBACK_LINKED_ROUND_IS_RECEIVED,
     FEEDBACK_NEEDS_PROVENANCE,
     FEEDBACK_POSITION_HELP,

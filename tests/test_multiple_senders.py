@@ -24,8 +24,8 @@ from django.utils import timezone
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.core.enums import Visibility
-from app.matters.forms import organisations_by_usage
 from app.matters.models import Matter, MatterSourceOrganisation
+from app.matters.organisation_fields import organisations_by_usage
 from app.matters.services import (
     _UNSET,
     create_matter,

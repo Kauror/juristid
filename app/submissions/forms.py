@@ -9,7 +9,7 @@ from django.utils.formats import date_format
 
 from app.core.widgets import EstonianDateField, EstonianDateInput
 from app.documents.uploads import UPLOAD_ACCEPT
-from app.matters.forms import set_choices
+from app.matters.form_fields import set_choices
 from app.matters.models import EXTERNAL_POSITION_SUMMARY_MAX_LENGTH, MatterWebsiteOverview
 from app.organisations.models import Organisation
 from app.submissions.enums import SubmissionKind

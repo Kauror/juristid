@@ -126,7 +126,7 @@ explanation beside it (docs/adr/0149, amendment of 2026-10-12). Both appear on o
 
 | | |
 | --- | --- |
-| **Existing** | `matter_create.html` and `matter_edit.html`, both driven by `app/matters/forms.py`; ADR 0032 already rebuilt Uus teema into the chip-row `createform`. |
+| **Existing** | `matter_create.html` and `matter_edit.html`, driven by `app/matters/matter_create_forms.py` and `app/matters/matter_edit_forms.py`; ADR 0032 already rebuilt Uus teema into the chip-row `createform`. |
 | **Design** | One shared visual language; field help text removed (valdkonna vaba tekst, mitme saatja selgitus, adressaadi selgitus); Muuda adds Sildid and Nähtavus and a compact «Muutumatu» strip; no «Järgmine tegevus» panel on Muuda. |
 | **Approach** | Share partials where the two forms already agree; remove the named help texts from the *rendered* output. Business operations stay separate. |
 | **Conflict** | None. |

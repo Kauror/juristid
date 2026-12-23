@@ -291,7 +291,7 @@ def test_matter_detail_query_count_is_bounded(signed_in, specialist):
     # * the Teema page renders three organisation controls where it rendered one,
     #   and each was reading the catalogue, the usage ranking and the recorded
     #   spellings for itself — four reads apiece. One `read_organisation_choices`
-    #   per page now, shared (`app/matters/forms.py`);
+    #   per page now, shared (`app/matters/organisation_fields.py`);
     # * two `Seotud kaasamine` selects were each reading this Matter's
     #   consultations. One `visible_engagements_of` per page now, shared — and the
     #   *queryset* each field validates against is still set per form, so nothing

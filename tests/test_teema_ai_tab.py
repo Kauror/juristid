@@ -142,7 +142,7 @@ def test_an_opinion_line_is_not_on_the_tab_but_in_the_opinions_summary(client, s
 
 
 def test_the_opinion_form_says_ai_writes_an_empty_summary_when_told(specialist):
-    from app.matters.forms import KodaOpinionForm
+    from app.matters.external_position_forms import KodaOpinionForm
 
     matter = factories.MatterFactory(owner=specialist)
 

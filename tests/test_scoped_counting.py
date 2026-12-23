@@ -18,8 +18,9 @@ from __future__ import annotations
 import pytest
 
 from app.core.enums import Visibility
-from app.matters.forms import offered_policy_areas, organisations_by_usage
+from app.matters.matter_edit_forms import offered_policy_areas
 from app.matters.models import Matter
+from app.matters.organisation_fields import organisations_by_usage
 from tests import factories
 
 pytestmark = pytest.mark.django_db

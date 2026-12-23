@@ -45,7 +45,6 @@ from app.documents.links import DocumentLink
 from app.documents.models import Document
 from app.matters import work_items
 from app.matters.enums import EngagementKind, ExternalPositionProvenance
-from app.matters.forms import MatterProgressForm, ProceduralDevelopmentEditForm
 from app.matters.locks import CLOSED_MATTER_REFUSAL
 from app.matters.models import (
     EXTERNAL_POSITION_LEGACY_HEADLINE,
@@ -53,6 +52,7 @@ from app.matters.models import (
     MatterExternalPosition,
     MatterProceduralDevelopment,
 )
+from app.matters.rail_and_note_forms import MatterProgressForm, ProceduralDevelopmentEditForm
 from app.matters.services import (
     DEVELOPMENT_NEEDS_SOMETHING,
     EXTERNAL_POSITION_LABEL_IS_RECEIVED_ONLY,
@@ -500,7 +500,7 @@ def test_the_capture_panel_asks_the_reply_by_date_empty(client, specialist, norm
     lawyer sees. What §2 objected to — a default that opened a wait nobody chose
     — is what must still be absent: the box renders with no value.
     """
-    from app.matters.forms import CompactEngagementForm
+    from app.matters.engagement_forms import CompactEngagementForm
 
     field = CompactEngagementForm().fields["feedback_deadline"]
     assert field.required is False
@@ -525,7 +525,7 @@ def test_the_engagement_date_still_opens_on_today(client, specialist, normal_mat
     take. Proposing a likely day somebody can overrule is not the act that record
     forbids; inserting one behind them is.
     """
-    from app.matters.forms import CompactEngagementForm
+    from app.matters.engagement_forms import CompactEngagementForm
 
     assert CompactEngagementForm().fields["occurred_on"].initial is timezone.localdate
 

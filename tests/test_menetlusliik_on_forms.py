@@ -5,7 +5,9 @@ from __future__ import annotations
 import pytest
 from django.urls import reverse
 
-from app.matters.forms import MatterCreateForm, MatterEditForm, edit_initial, resolve_track
+from app.matters.form_fields import resolve_track
+from app.matters.matter_create_forms import MatterCreateForm
+from app.matters.matter_edit_forms import MatterEditForm, edit_initial
 from app.matters.models import Matter
 from app.taxonomy.models import LegalInstrumentType
 from app.workflow.enums import Track

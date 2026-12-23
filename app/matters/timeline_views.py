@@ -40,11 +40,6 @@ from app.matters import (
 )
 from app.matters.change_lines import word_for_reader
 from app.matters.entry_enums import EntryKind
-from app.matters.forms import (
-    DatedEntryEditForm,
-    EntryEditForm,
-    OtherEntryEditForm,
-)
 from app.matters.matter_page_support import (
     _row_saved,
     _timeline_filter,
@@ -64,6 +59,7 @@ from app.matters.timeline import (
     entry_plain_text,
     matter_timeline,
 )
+from app.matters.timeline_forms import DatedEntryEditForm, EntryEditForm, OtherEntryEditForm
 from app.matters.view_support import (
     TIMELINE_PAGE_SIZE,
     get_visible_matter,
@@ -316,7 +312,7 @@ def _entry_edit_form(entry: Entry, data: Any = None) -> EntryEditForm:
     are per row. Two rows in edit mode at once is an ordinary thing to do on a
     page whose whole subject is a list, and two elements sharing an id is enough
     to make a label reach the wrong box (`workspace_attachments` in
-    `app/matters/forms.py` names the same defect, on the same page).
+    `app/matters/form_fields.py` names the same defect, on the same page).
     """
     auto_id = f"id_sissekanne_{entry.pk}_%s"
     # A `Muu` entry corrects its link with its description (docs/adr/0097,

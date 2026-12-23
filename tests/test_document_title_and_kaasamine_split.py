@@ -42,7 +42,7 @@ from app.documents.services import (
     rename_document,
 )
 from app.matters.enums import EngagementKind, ExternalPositionProvenance
-from app.matters.forms import FEEDBACK_NEEDS_PROVENANCE
+from app.matters.external_position_forms import FEEDBACK_NEEDS_PROVENANCE
 from app.matters.locks import CLOSED_MATTER_REFUSAL
 from app.matters.models import MatterEngagement, MatterExternalPosition
 from app.matters.services import add_engagement, close_matter, complete_engagement_feedback

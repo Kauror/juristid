@@ -28,8 +28,10 @@ import pytest
 from django.urls import reverse
 
 from app.core.enums import Visibility
-from app.matters.forms import MatterCreateForm, MatterEditForm, organisations_by_usage
+from app.matters.matter_create_forms import MatterCreateForm
+from app.matters.matter_edit_forms import MatterEditForm
 from app.matters.models import Matter
+from app.matters.organisation_fields import organisations_by_usage
 from app.matters.services import resolve_source_organisations
 from app.organisations.models import AliasType, Organisation
 from tests import factories
@@ -396,7 +398,7 @@ def test_a_selected_sender_outside_the_shortlist_stays_visible(specialist):
     page that hid the value the record already carries would look like it had
     cleared it.
     """
-    from app.matters.forms import MatterEditForm
+    from app.matters.matter_edit_forms import MatterEditForm
 
     for index in range(8):
         busy = factories.OrganisationFactory(name=f"Sage {index:02d}")

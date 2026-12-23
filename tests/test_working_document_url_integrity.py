@@ -33,7 +33,7 @@ from app.documents.enums import DocumentRole
 from app.documents.limits import WORKING_DOCUMENT_URL_MAX_LENGTH
 from app.documents.models import Document
 from app.documents.services import link_working_document
-from app.matters.forms import WorkingDocumentForm
+from app.matters.matter_edit_forms import WorkingDocumentForm
 from tests import factories
 from tests.refusals import refused
 

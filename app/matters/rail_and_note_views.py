@@ -33,13 +33,6 @@ from app.matters import (
     legal_process,
     workspace,
 )
-from app.matters.forms import (
-    DevelopmentEvidenceForm,
-    ProceduralDevelopmentEditForm,
-    RailStepDateForm,
-    TimelineStepsForm,
-    development_period_initial,
-)
 from app.matters.legal_process import (
     legal_process_rail,
     matter_rail,
@@ -61,6 +54,13 @@ from app.matters.models import (
     MatterProceduralDevelopment,
 )
 from app.matters.process_timeline import process_steps
+from app.matters.rail_and_note_forms import (
+    DevelopmentEvidenceForm,
+    ProceduralDevelopmentEditForm,
+    RailStepDateForm,
+    TimelineStepsForm,
+    development_period_initial,
+)
 from app.matters.removal import (
     RecordRemovalConflict,
     kind_for,

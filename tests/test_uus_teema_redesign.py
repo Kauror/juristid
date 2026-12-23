@@ -24,7 +24,7 @@ from app.accounts.enums import UserRole
 from app.core.enums import Visibility
 from app.documents.enums import DocumentRole
 from app.documents.models import Document, DocumentVersion
-from app.matters.forms import MatterCreateForm
+from app.matters.matter_create_forms import MatterCreateForm
 from app.matters.models import Matter, MatterPersonalNote
 from app.submissions.models import Submission
 from app.taxonomy.models import LegalInstrumentType, PolicyArea
@@ -359,7 +359,7 @@ def test_editing_another_field_does_not_drop_a_withdrawn_classification(signed_i
     A form whose queryset held only the current twenty-one would refuse — or
     worse, silently discard — a save that merely left a retired area ticked.
     """
-    from app.matters.forms import MatterEditForm
+    from app.matters.matter_edit_forms import MatterEditForm
 
     catchall = PolicyArea.objects.get(key="muud-teemad")
     matter = factories.MatterFactory(owner=specialist, title="Vana teema")

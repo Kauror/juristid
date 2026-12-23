@@ -683,7 +683,8 @@ def test_each_form_offers_the_typed_control_for_the_question_it_asks(signed_in):
     `source_organisation*_name` field beside the one it has: one typed control
     per question (docs/adr/0063, docs/adr/0073, docs/adr/0090 §5).
     """
-    from app.matters.forms import MatterCreateForm, MatterEditForm
+    from app.matters.matter_create_forms import MatterCreateForm
+    from app.matters.matter_edit_forms import MatterEditForm
 
     create_fields = MatterCreateForm().fields
     assert "sender_name" in create_fields

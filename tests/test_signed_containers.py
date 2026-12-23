@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import importlib
 import re
 from email.message import EmailMessage
 from pathlib import Path
@@ -57,6 +58,7 @@ from app.matters.staging import MatterIntakeFile
 from app.organisations.models import Organisation, OrganisationType
 from app.submissions.enums import SubmissionStatus
 from app.submissions.models import Submission
+from tests.code_names import matter_form_files
 from tests.synthetic_containers import (
     EXTENDED_TIMESTAMP,
     plain_zip,
@@ -522,8 +524,10 @@ def test_every_file_input_written_in_a_template_offers_the_allowlist():
 
 def _application_forms() -> list[type[forms.Form]]:
     import app.documents.views
-    import app.matters.forms
     import app.submissions.forms  # noqa: F401 - imported for their Form classes
+
+    for path in matter_form_files():
+        importlib.import_module(f"app.matters.{path.stem}")
 
     seen: list[type[forms.Form]] = []
     pending: list[type[forms.Form]] = [forms.Form]

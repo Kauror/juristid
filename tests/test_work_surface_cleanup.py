@@ -246,7 +246,7 @@ def test_a_current_colleague_is_named_by_their_short_name(client, marko):
 
 def test_the_owner_control_offers_short_names(client, marko):
     """The chips somebody picks from, and the filter chip that names the choice."""
-    from app.matters.forms import MatterCreateForm
+    from app.matters.matter_create_forms import MatterCreateForm
 
     labels = [str(label) for _, label in MatterCreateForm().fields["owner"].choices if label]
     assert "Marko" in labels

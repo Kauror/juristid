@@ -5327,7 +5327,7 @@
          looks it up: Saatja is one logical set split across two fields because
          a checkbox group cannot be rendered in two places without being two
          fields, and a count that read only the shortlist said «1 valitud» over
-         two ticked bodies (app/matters/forms.py). */
+         two ticked bodies (app/matters/organisation_fields.py). */
       var byName = form.querySelectorAll(
         'input[name="' + key + '"], input[name="' + key + '_other"]'
       );
@@ -6182,7 +6182,7 @@
    * are still on the page and the value is still typed by hand. A checkbox
    * group may be rendered in two places (the frequent chips and the long tail
    * behind «Vali nimekirjast»), so a value is looked up by name and by the
-   * `_other` twin (app/matters/forms.py).
+   * `_other` twin (app/matters/organisation_fields.py).
    */
   function bindSuggestionUse(scope) {
     (scope || document).querySelectorAll("[data-suggest-for]").forEach(function (button) {

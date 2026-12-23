@@ -50,18 +50,6 @@ from app.matters.deletion import (
     record_refused_deletion,
 )
 from app.matters.edit_merge import merge_link, merge_page, page_base, read_base
-from app.matters.forms import (
-    BriefSummaryForm,
-    MatterEditForm,
-    MatterFieldForm,
-    MatterLinkForm,
-    PersonalNoteForm,
-    ReopenForm,
-    ResponseDeadlineForm,
-    WorkingDocumentForm,
-    edit_initial,
-    matter_edit_conflict_changes,
-)
 from app.matters.initiative import (
     is_koda_initiative,
     names_koda_proposal,
@@ -71,6 +59,17 @@ from app.matters.intake_suggestions import (
     SuggestedField,
     analyse_matter,
     prefill_initial,
+)
+from app.matters.matter_edit_forms import (
+    BriefSummaryForm,
+    MatterEditForm,
+    MatterFieldForm,
+    PersonalNoteForm,
+    ReopenForm,
+    ResponseDeadlineForm,
+    WorkingDocumentForm,
+    edit_initial,
+    matter_edit_conflict_changes,
 )
 from app.matters.matter_page_support import (
     _date_order_confirmation,
@@ -84,6 +83,7 @@ from app.matters.matter_page_support import (
 from app.matters.models import (
     Matter,
 )
+from app.matters.procedural_link_forms import MatterLinkForm
 from app.matters.removal import (
     remove_matter_record,
 )
@@ -822,7 +822,7 @@ def update_field(request: HttpRequest, pk: Any, field: str) -> HttpResponse:
     # already on it. The header renders that owner as the selected option, and
     # without this the control would refuse the value it is displaying: pressing
     # Salvesta on a Matter held by a departed colleague, having changed nothing,
-    # would answer "Vigane väärtus." (app/matters/forms.py).
+    # would answer "Vigane väärtus." (app/matters/matter_edit_forms.py).
     form = MatterFieldForm(request.POST, matter=matter)
     if not form.is_valid():
         context = _field_surface_context(request, matter, surface)

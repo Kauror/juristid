@@ -703,7 +703,7 @@ def test_the_engagement_correction_form_no_longer_asks_which_type():
     went is the question, from both `Kaasamine` surfaces at once so that neither
     can write a shape the other cannot.
     """
-    from app.matters.forms import CompactEngagementForm, EngagementForm
+    from app.matters.engagement_forms import CompactEngagementForm, EngagementForm
 
     assert "kind" not in EngagementForm().fields
     assert "kind" not in CompactEngagementForm().fields
@@ -1456,7 +1456,7 @@ def test_the_matter_page_does_not_explode_into_queries(
     The catalogue is read **once** for that panel and both halves of the
     control are sliced out of it in Python; `organisations_by_usage`, which
     re-reads the rows it ranked and tops the row up with a second catalogue
-    query, is deliberately not called here (`forms.attach_organisation_picker`).
+    query, is deliberately not called here (`external_position_forms.attach_organisation_picker`).
     That is three reads turned into one, and it is why this ceiling moved by
     six rather than by nine.
 

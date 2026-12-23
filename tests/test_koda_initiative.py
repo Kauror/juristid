@@ -34,13 +34,13 @@ from django.utils import timezone
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.matters.dashboard import drafting_matters
-from app.matters.forms import edit_initial
 from app.matters.initiative import (
     INITIATIVE_HAS_NO_NEW_REQUEST,
     INITIATIVE_HAS_NO_RECEIVED_DATE,
     is_koda_initiative,
     set_koda_initiative,
 )
+from app.matters.matter_edit_forms import edit_initial
 from app.matters.models import Matter
 from app.matters.response_deadlines import change_response_deadline, request_response_deadline
 from app.matters.services import (

@@ -63,10 +63,25 @@ from app.matters import (
     work_items,
     workspace,
 )
+from app.matters.action_forms import (
+    CompleteCurrentActionForm,
+    CompletePlannedActionForm,
+    FollowUpCheckForm,
+    FollowUpDateForm,
+    NextActionForm,
+    PlannedActionForm,
+    ReviewActionForm,
+)
 from app.matters.current_work import chronological_rows
 from app.matters.deletion import (
     deletion_may_be_offered,
     may_delete_permanently,
+)
+from app.matters.engagement_forms import (
+    CompactEngagementForm,
+    EngagementEvidenceForm,
+    EngagementFeedbackForm,
+    EngagementWaitForm,
 )
 from app.matters.enums import (
     RecordMode,
@@ -76,41 +91,14 @@ from app.matters.episode_timeline import (
     is_period_boundary,
     matter_episode_timeline,
 )
-from app.matters.follow_up_restart import restart_offers
-from app.matters.forms import (
-    FOLLOW_UP_CLOSURE_FIELD,
-    BriefSummaryForm,
-    CompactClosureForm,
-    CompactEffectiveDateForm,
-    CompactEngagementForm,
-    CompactImportantDateForm,
-    CompactMeetingForm,
-    CompactOtherForm,
-    CompactResponseDeadlineForm,
-    CompactWebsiteOverviewForm,
-    CompactWorkVictoryForm,
-    CompleteCurrentActionForm,
-    CompletePlannedActionForm,
-    EngagementEvidenceForm,
-    EngagementFeedbackForm,
-    EngagementWaitForm,
+from app.matters.external_position_forms import (
     ExternalPositionEditForm,
     ExternalPositionEvidenceForm,
     FeedbackForm,
-    FollowUpCheckForm,
-    FollowUpDateForm,
     KodaOpinionForm,
-    NextActionForm,
-    PersonalNoteForm,
-    PlannedActionForm,
-    ProceduralLinkEditForm,
-    ReopenForm,
-    ReviewActionForm,
-    StartPlanStepForm,
-    WebsiteOverviewLinkForm,
-    period_initial,
-    read_organisation_choices,
 )
+from app.matters.follow_up_restart import restart_offers
+from app.matters.form_fields import FOLLOW_UP_CLOSURE_FIELD
 from app.matters.initiative import (
     KODA_INITIATIVE_LABEL,
     is_koda_initiative,
@@ -121,6 +109,12 @@ from app.matters.legal_process import (
     matter_rail,
     without_unused_start,
 )
+from app.matters.matter_edit_forms import (
+    BriefSummaryForm,
+    CompactClosureForm,
+    PersonalNoteForm,
+    ReopenForm,
+)
 from app.matters.models import (
     Matter,
     MatterEngagement,
@@ -129,8 +123,22 @@ from app.matters.models import (
     MatterWebsiteOverview,
 )
 from app.matters.next_step import upcoming_milestone
+from app.matters.organisation_fields import read_organisation_choices
+from app.matters.period_fields import period_initial
 from app.matters.plan_view import Recommendation, recommendation_for
+from app.matters.procedural_link_forms import ProceduralLinkEditForm
 from app.matters.process_timeline import process_steps
+from app.matters.record_add_forms import (
+    CompactEffectiveDateForm,
+    CompactImportantDateForm,
+    CompactMeetingForm,
+    CompactOtherForm,
+    CompactResponseDeadlineForm,
+    CompactWebsiteOverviewForm,
+    CompactWorkVictoryForm,
+    StartPlanStepForm,
+    WebsiteOverviewLinkForm,
+)
 from app.matters.response_deadlines import (
     answerable_submissions,
     deadline_revision,
