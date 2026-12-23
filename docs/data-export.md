@@ -56,10 +56,29 @@ the application's own bookkeeping. `app/data_export/catalogue.py` is the list.
   8:00 and 19:59 Tallinn time with a limit of two hours, so it has ended before the night's first job. Do not start
   the management command on the server by hand: it cannot see those locks from inside a container.
 
+## Making one in Haldus
+
+Haldus → Andmed → Eksport, for a signed-in administrator who administers accounts. Write the reason and press «Koosta
+eksport». The server starts it within five minutes between 8:00 and 19:59; asked for later, it starts at 8:00. The page
+then lists the ZIP files. Starting and downloading ask for the password and the phone code when the last proof is older
+than ten minutes. The files are deleted after seven days, or at once with «Kustuta».
+
+What it needs on the server:
+
+* The folder `/mnt/user/juristid-main/eksport/juristid-eksport`, mounted into `web` by compose (`JURISTID_EXPORT_ROOT`
+  moves it). It must not be under appdata or the backup root. The first firing of the job gives it its owner and mode.
+* `deploy/unraid-main/cron/juristid-export.cron`, installed as `/boot/config/plugins/dynamix/juristid-export.cron`, then
+  `update_cron`. Without it nothing starts and nothing is deleted, and `production_status` says so after a day.
+* What the job says: `grep juristid-export /var/log/syslog`.
+
+The job deletes every `juristid-eksport-*` folder there that is not a finished export on the page. An export made with
+the command below goes to the same place when `--out` is `/mnt/user/juristid-main/eksport`, so give that one another
+folder.
+
 ## Making one on the server
 
 ```bash
-OUT=/mnt/user/juristid-main/eksport
+OUT=/mnt/user/juristid-main/eksport-kasitsi
 mkdir -p "$OUT"
 scripts/deploy/juristid-export.sh \
   --compose-file deploy/unraid-main/compose.yml \
@@ -68,7 +87,7 @@ scripts/deploy/juristid-export.sh \
   --out "$OUT" --by <administrator's address> --reason "<why>"
 ```
 
-* **Where it goes.** `/mnt/user/juristid-main/eksport/juristid-eksport/`, readable by the application's user and root
+* **Where it goes.** `/mnt/user/juristid-main/eksport-kasitsi/juristid-eksport/`, readable by the application's user and root
   only. No nightly copy takes that share. The script refuses a folder under appdata or the backup root, because an
   export copied along with them would stay in every copy after it is deleted here.
 * **Memory.** The export runs in a container of its own (`juristid-data-export`) from the image the live `web` runs,
@@ -88,7 +107,10 @@ every file's content by reading it back.
 
 * A folder still called `….pooleli` was not finished. There can be two, the folder and its ZIP files, and both are as
   confidential as a finished export. The command and the host script name them. Delete them and start again.
-* `puudu.csv`, `juristidi_oma` = `jah`: Juristid should have this file and does not have it intact. The export is
+* `puudu.csv`, `markus` = `lukus viirusekontrolli järel`: the virus check found something in this file and no
+  administrator has opened it. It is left out on purpose and does not make the export incomplete. Open it in Haldus →
+  Viirusekontroll if it is a false alarm, and export again.
+* `puudu.csv`, any other reason with `juristidi_oma` = `jah`: Juristid should have this file and does not have it intact. The export is
   not complete; go to RECOVERY.md Scenario C.
 * `juristidi_oma` = `ei`: a file named on an old OneNote page whose content was never taken over. It is listed
   and does not make the export incomplete.

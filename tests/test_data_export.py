@@ -6,6 +6,7 @@ Everything here is invented (tests/data_export_world.py).
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import os
 from io import StringIO
@@ -21,7 +22,8 @@ from app.accounts.models import User
 from app.audit.models import SecurityAuditEvent
 from app.data_export import catalogue, exporter
 from app.data_export.checks import check_folder
-from app.data_export.files import Folder, safe_name
+from app.data_export.files import LOCKED, Folder, safe_name
+from app.documents.scan_models import FileScan, FileScanDecision, FileScanState
 from tests.data_export_world import NOW, PASSWORD, make_world
 
 
@@ -351,3 +353,43 @@ def test_a_folder_never_hands_out_one_path_twice(tmp_path):
         "teema/failid/OneNote (2)",
         "teema/failid/A (3).pdf",
     ]
+
+
+# -- files the virus check holds (§11) -------------------------------------
+
+
+def _held(content: bytes, **values) -> None:
+    FileScan.objects.create(
+        sha256=hashlib.sha256(content).hexdigest(),
+        state=FileScanState.FOUND,
+        detail="Made-Up",
+        **values,
+    )
+
+
+@pytest.mark.django_db
+def test_a_locked_file_stays_inside_is_listed_and_is_explained(world, tmp_path):
+    _held(b"jagatud leht")
+    _held(b"teine", decision=FileScanDecision.ALLOWED)
+
+    root, _ = _run(tmp_path)
+
+    assert json.loads((root / "kontroll.json").read_text(encoding="utf-8"))["terviklik"] is True
+    held = [row for row in _table(root / "puudu.csv") if row["markus"] == LOCKED]
+    # The document, and the same content on the OneNote page two Teemad share.
+    assert [row["nimi"] for row in held] == ["jagatud.docx"] * 3
+    copied = [path.read_bytes() for path in root.rglob("*") if path.is_file()]
+    assert b"jagatud leht" not in copied and b"teine" in copied
+    assert "Dokumentide failid, lukus viirusekontrolli järel: andmebaasis 1, ekspordis 0" in (
+        root / "LOEMIND.txt"
+    ).read_text(encoding="utf-8")
+
+
+@pytest.mark.django_db
+def test_the_check_does_not_take_the_exporters_word_for_a_lock(world, tmp_path, monkeypatch):
+    digest = hashlib.sha256(b"teine").hexdigest()
+    monkeypatch.setattr(exporter, "locked_contents", lambda: frozenset({digest}))
+
+    export = exporter.Export(tmp_path, reserve_bytes=0, now=NOW)
+
+    assert any("Dokumentide failid" in problem for problem in export.run().problems)

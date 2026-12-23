@@ -243,7 +243,8 @@ def test_the_real_roll_up_includes_the_rows_the_inventory_cites() -> None:
     register watch, the nightly sweep for new drafts, and — appended last in r101
     (audit r99 OPS-09) — the nightly cycle's own verdict, so a PARTIAL night is a
     failing row (docs/production-readiness.md lists it); r103 (PK-07, OPS-09) appends the
-    newest level-2 backup set's age; ADR 0270 the background virus check."""
+    newest level-2 backup set's age; ADR 0270 the background virus check;
+    ADR 0268 the export asked for in Haldus."""
     names = [check.__name__ for check in status_module.CHECKS]
     assert names == [
         "_deployment_readiness",
@@ -258,6 +259,7 @@ def test_the_real_roll_up_includes_the_rows_the_inventory_cites() -> None:
         "_nightly_cycle",
         "_backup_set",
         "_file_scan",
+        "_data_export",
     ]
     # And what it deliberately leaves out, which a monitor must schedule separately.
     excluded = {name for name, _reason in status_module.EXCLUDED}

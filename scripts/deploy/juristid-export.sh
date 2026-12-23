@@ -12,6 +12,11 @@
 # The export gets a container of its own, from the image the live `web` runs, with
 # its own memory ceiling: running out of memory ends the export, not the register.
 #
+# With --requested it is the server's side of Haldus -> Eksport, run by cron every five
+# minutes (deploy/unraid-main/cron/juristid-export.cron): it deletes exports past their
+# days, and makes one only when an administrator asked for it. What keeps an export from
+# starting (the hour, a held lock) is then no failure: the request waits for the next firing.
+#
 # For a test only: JURISTID_HOST_LOCK, JURISTID_CYCLE_LOCK, JURISTID_EXPORT_NOW
 # (epoch seconds).
 set -euo pipefail
@@ -36,6 +41,8 @@ Usage:
   juristid-export.sh --compose-file PATH --data-root DIR --backup-root DIR
                      --out DIR --by ADDRESS --reason TEXT
                      [--project NAME] [--memory SIZE] [--reserve-gb N] [--zip-mb N]
+  juristid-export.sh --requested --compose-file PATH --data-root DIR --backup-root DIR
+                     [--project NAME] [--memory SIZE] [--reserve-gb N] [--zip-mb N]
 
   --out          an existing folder, outside --data-root's appdata and --backup-root;
                  the export goes to <out>/juristid-eksport, readable by nobody else
@@ -56,12 +63,14 @@ REASON=""
 MEMORY=2g
 RESERVE_GB=20
 ZIP_MB=1000
+REQUESTED=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --project) JURISTID_PROJECT="${2:-}"; shift 2 ;;
     --compose-file) JURISTID_COMPOSE_FILE="${2:-}"; shift 2 ;;
     --data-root) DATA_ROOT="${2:-}"; shift 2 ;;
     --backup-root) BACKUP_ROOT="${2:-}"; shift 2 ;;
+    --requested) REQUESTED=1; shift ;;
     --out) OUT="${2:-}"; shift 2 ;;
     --by) BY="${2:-}"; shift 2 ;;
     --reason) REASON="${2:-}"; shift 2 ;;
@@ -74,7 +83,14 @@ while [ $# -gt 0 ]; do
 done
 
 require_known_project "$JURISTID_PROJECT"
-for given in JURISTID_COMPOSE_FILE DATA_ROOT BACKUP_ROOT OUT BY REASON; do
+needed=(JURISTID_COMPOSE_FILE DATA_ROOT BACKUP_ROOT)
+if [ "$REQUESTED" = 0 ]; then
+  needed+=(OUT BY REASON)
+elif [ -n "$OUT$BY$REASON" ]; then
+  usage >&2
+  die "--requested takes no --out, --by or --reason: the request has them"
+fi
+for given in "${needed[@]}"; do
   [ -n "${!given}" ] || { usage >&2; die "$given is missing"; }
 done
 [[ "$MEMORY" =~ ^[1-9][0-9]*[mg]$ ]] || die "--memory is a number and m or g, not '$MEMORY'"
@@ -83,6 +99,12 @@ done
 require_file "$JURISTID_COMPOSE_FILE" "compose file"
 require_directory "$DATA_ROOT" "data root"
 require_directory "$BACKUP_ROOT" "backup root"
+require_command docker "the export runs in a container"
+if [ "$REQUESTED" = 1 ]; then
+  # Where the running application looks for them. No application or no folder: nothing to do.
+  OUT="$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/app/eksport"}}{{.Source}}{{end}}{{end}}' "$WEB" 2>/dev/null)" || OUT=""
+  [ -n "$OUT" ] || exit 0
+fi
 require_directory "$OUT" "output folder"
 
 # One folder has several names on this host: /mnt/user/x is also /mnt/disk1/x.
@@ -100,13 +122,33 @@ for kept in "$DATA_ROOT/.." "$BACKUP_ROOT"; do
   esac
 done
 
-require_command docker "the export runs in a container"
+if [ "$REQUESTED" = 1 ]; then
+  # Docker makes a missing folder as root's, and the application has to write here.
+  install -d -m 0700 -o "$APP_USER" -g "$APP_USER" "$OUT"
+  answer="$(docker exec "$WEB" python manage.py data_export_requests poll </dev/null)" \
+    || die "$WEB did not say whether an export is asked for"
+  case "$answer" in
+    DUE) ;;
+    NOTHING) exit 0 ;;
+    *) die "unexpected answer about requested exports: $answer" ;;
+  esac
+fi
+
+# What stops an export that a person started is an error they read. A requested one waits.
+not_now() {
+  if [ "$REQUESTED" = 1 ]; then
+    note "waits: $1"
+    exit 0
+  fi
+  die "$1"
+}
+
 now="${JURISTID_EXPORT_NOW:-$(date -u +%s)}"
 clock="$(tallinn_clock "$now")"
 hour="${clock:11:2}"
 hour=$((10#$hour))
 if [ "$hour" -lt "$FIRST_HOUR" ] || [ "$hour" -gt "$LAST_HOUR" ]; then
-  die "it is ${clock:11:5} in Tallinn. An export starts between $FIRST_HOUR:00 and $LAST_HOUR:59, so that it cannot meet the night's backup, sync and cycle."
+  not_now "it is ${clock:11:5} in Tallinn. An export starts between $FIRST_HOUR:00 and $LAST_HOUR:59, so that it cannot meet the night's backup, sync and cycle."
 fi
 
 # Lock order as everywhere (lib.sh): the cycle's lock, then the host lock.
@@ -114,10 +156,10 @@ lock_rc=0
 take_cycle_lock data-export || lock_rc=$?
 case "$lock_rc" in
   0) ;;
-  1) die "a release, a restore or the nightly cycle is running ($(cycle_lock_owner)). Nothing was exported." ;;
+  1) not_now "a release, a restore or the nightly cycle is running ($(cycle_lock_owner)). Nothing was exported." ;;
   *) die "could not take $JURISTID_CYCLE_LOCK (is flock installed?). Nothing was exported." ;;
 esac
-take_host_lock data-export || die "another operation holds $JURISTID_HOST_LOCK ($(host_lock_owner)). Nothing was exported."
+take_host_lock data-export || not_now "another operation holds $JURISTID_HOST_LOCK ($(host_lock_owner)). Nothing was exported."
 
 OVERRIDE=""
 STARTED=0
@@ -125,6 +167,10 @@ finish() {
   # The container first: while it reads, the locks stay.
   if [ "$STARTED" = 1 ]; then
     docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+    if [ "$REQUESTED" = 1 ]; then
+      # A killed export cannot write down that it ended. The next firing deletes what it left.
+      docker exec "$WEB" python manage.py data_export_requests interrupted </dev/null >/dev/null 2>&1 || true
+    fi
     # A killed export cannot say this itself.
     for left in "$OUT"/juristid-eksport/*.pooleli; do
       [ ! -d "$left" ] || note "UNFINISHED AND CONFIDENTIAL, delete it: $left"
@@ -148,14 +194,25 @@ export JURISTID_IMAGE_TAG="${image#*:}"
 OVERRIDE="$(mktemp)"
 printf 'services:\n  web:\n    mem_limit: %s\n    memswap_limit: %s\n' "$MEMORY" "$MEMORY" >"$OVERRIDE"
 
-install -d -m 0700 -o "$APP_USER" -g "$APP_USER" "$OUT/juristid-eksport"
+if [ "$REQUESTED" = 1 ]; then
+  # The service's own mount is the folder.
+  volume=()
+  task=(data_export_requests run-next)
+else
+  install -d -m 0700 -o "$APP_USER" -g "$APP_USER" "$OUT/juristid-eksport"
+  volume=(-v "$OUT/juristid-eksport:/eksport")
+  task=(export_all_data --out /eksport --by "$BY" --reason "$REASON")
+fi
 
 note "image $image, memory $MEMORY, at most $((LIMIT_SECONDS / 60)) minutes"
 STARTED=1
 juristid_compose -f "$OVERRIDE" run --rm --no-deps -T --name "$CONTAINER" \
-  -v "$OUT/juristid-eksport:/eksport" web \
+  "${volume[@]}" web \
   timeout -k 30 "$LIMIT_SECONDS" nice -n 19 \
-  python manage.py export_all_data --out /eksport \
-  --by "$BY" --reason "$REASON" --reserve-gb "$RESERVE_GB" --zip-mb "$ZIP_MB" </dev/null
+  python manage.py "${task[@]}" --reserve-gb "$RESERVE_GB" --zip-mb "$ZIP_MB" </dev/null
 STARTED=0
-note "The export is in $OUT/juristid-eksport"
+if [ "$REQUESTED" = 1 ]; then
+  note "The requested export is in $OUT"
+else
+  note "The export is in $OUT/juristid-eksport"
+fi

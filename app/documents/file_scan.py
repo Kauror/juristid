@@ -236,11 +236,18 @@ def run_turn(*, limit: int = TURN_FILES) -> Turn:
 _LOCKING = (FileScanDecision.NONE, FileScanDecision.KEPT)
 
 
+def _locked() -> QuerySet[FileScan]:
+    return FileScan.objects.filter(state=FileScanState.FOUND, decision__in=_LOCKING)
+
+
 def is_locked(version: DocumentVersion) -> bool:
     """Whether this file's bytes are held back. One indexed read; never asks the scanner."""
-    return FileScan.objects.filter(
-        sha256=version.sha256, state=FileScanState.FOUND, decision__in=_LOCKING
-    ).exists()
+    return _locked().filter(sha256=version.sha256).exists()
+
+
+def locked_contents() -> frozenset[str]:
+    """The SHA-256 of every content held back, for whoever copies files in bulk."""
+    return frozenset(_locked().values_list("sha256", flat=True))
 
 
 # -- the administrator -----------------------------------------------------------------

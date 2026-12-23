@@ -2,7 +2,7 @@
 
 Date: 2026-12-23 · Status: **Proposed** (owner, 23.12.2026: «A way to export to all the data in some sort of organized
 way. So it has all the text in a topic and then the files of the topic organized and usable in a way that if we want to
-one day build something else or move somewhere, we don't have to go back and forth like we do now»). No migration.
+one day build something else or move somewhere, we don't have to go back and forth like we do now»). Points 1–9 need no migration.
 
 ## Context
 
@@ -29,7 +29,7 @@ named by key. Neither answers «give me this Teema, whole»: the first has no fi
    ceiling, takes the cycle lock and the host lock (ADR 0229 §5) so that no release, backup, sync or nightly cycle
    overlaps it, and starts only in the daytime with a limit of two hours: a migration behind an open snapshot would
    hold up every page.
-7. **A command on the server, no button.** A download of several gigabytes of everything through the public address
+7. **A command on the server, no button** (replaced by 10). A download of several gigabytes of everything through the public address
    is a larger risk than the convenience is worth today. A button would need the owner's approval first.
 
 8. **An Excel file on top, and ZIP files to download** (owner, 23.12.2026: «It could also be an Excel … with the links
@@ -40,13 +40,26 @@ named by key. Neither answers «give me this Teema, whole»: the first has no fi
 9. **It can be built up again, and that is tested.** `load_export` puts an export into an empty database and compares
    every row and every file with it. It refuses anything but an empty database. `VORMING.txt` in the export describes
    the data for a loader of some other system.
+10. **A page, Haldus → Eksport** (owner, 23.12.2026, to the drawing: «Export in Haldus … that is good as well»). An
+   administrator of accounts asks for an export with a reason and downloads the ZIP files there. **Additive migrations**
+   `data_export/0001`, `audit/0049`.
+   * **The page only writes the request down.** `juristid-export.sh --requested`, from cron every five minutes, makes it
+     with the container, locks and hours of point 6. So no page waits, and a request made in the evening starts at 8.
+     One request can be open at a time; the database refuses a second.
+   * **Starting and every download ask for a proof of the person (password and phone code) no older than ten minutes**,
+     like every change to an account. Every download leaves its own row in the security log, before the first byte.
+   * **Seven days, then gone.** The same job deletes them, and every folder no finished export owns, a half-made one
+     included. «Kustuta» deletes at once. The files are outside appdata and the backup root, so no copy outlives them.
+   * `production_status` is red when a request has waited for a day or files outlive their days by one.
+11. **A file the virus check holds stays inside** (ADR 0270). It is listed in `puudu.csv` with that reason, and the
+   check counts it as explained only when the database says the same content is locked. The record and its text leave.
 
 ## Consequences
 
 The same content may be written more than once: a file on two Teemad is in both folders, because a folder that points
 elsewhere is not whole. An export costs about the size of the file store and somewhat over.
 
-The folder is outside every control Juristid has. Who reads it and when it is deleted is decided by the person who
-makes it ([docs/data-export.md](../data-export.md)).
+What has been downloaded, and a folder made with the command, is outside every control Juristid has. Who reads it and
+when it is deleted is decided by the person who makes it ([docs/data-export.md](../data-export.md)).
 
 Comments left about Juristid's own pages are not in it; `feedback_export` has them.

@@ -210,6 +210,13 @@ def may_open_reporting_admin(request: HttpRequest) -> bool:
     return _signed_in(request)
 
 
+def may_open_export(request: HttpRequest) -> bool:
+    """Eksport (docs/adr/0268 §10): who administers accounts, where exports are set up."""
+    from app.data_export import requests
+
+    return requests.root() is not None and may_open_accounts(request)
+
+
 # -- Integratsioonid -------------------------------------------------------------------
 
 
@@ -438,6 +445,14 @@ GROUPS: tuple[Group, ...] = (
                 "reporting:historical",
                 may_open_reporting_admin,
                 "OneNote'i ajaloolise materjali maht ja ülesehitus.",
+            ),
+            Item(
+                "eksport",
+                "Eksport",
+                "haldus:export",
+                may_open_export,
+                "Kõik teemad, kirjad ja failid ZIP-failidena.",
+                also=("haldus:export_download", "haldus:export_delete"),
             ),
         ),
     ),

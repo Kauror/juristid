@@ -239,8 +239,9 @@ def test_every_bind_mount_stays_inside_the_juristid_main_subtree(
     # Eight since ADR 0257: PostgreSQL's connection log, written by `db` and read by
     # `web` (read-only), is one more bind on each. Nine since ADR 0260: `web` reads the
     # Claude key line of config/register-watch.env (read-only, owner 15.12). Twelve since
-    # ADR 0270: `file-scanner` reads evidence, and `clamav` its two settings files.
-    assert seen == 12
+    # ADR 0270: `file-scanner` reads evidence, and `clamav` its two settings files. Thirteen since
+    # ADR 0268 §10: `web` hands out finished exports.
+    assert seen == 13
 
 
 def test_every_non_bind_volume_is_a_declared_named_volume(compose: dict[str, Any]) -> None:

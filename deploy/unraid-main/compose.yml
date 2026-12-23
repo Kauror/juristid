@@ -347,6 +347,7 @@ services:
       DERIVATIVE_ROOT: /app/derivatives
       LEGACY_SOURCE_ROOT: /app/legacy-source
       HISTORICAL_SOURCE_ROOT: /srv/historical-source
+      DATA_EXPORT_ROOT: /app/eksport
       # Files are parsed in `batch-parser`, never in this container: the
       # nightly register reads run here under `docker exec` with the AI keys
       # added, and operator corpus runs start here (docs/adr/0230).
@@ -401,6 +402,9 @@ services:
       # rewrites it: an importer that can write to its own source is one bad run
       # away from having nothing to re-run against (Stage-2D brief 54).
       - ${JURISTID_SOURCE_ROOT:-/mnt/user/juristid-main/source}:/srv/historical-source:ro
+      # Haldus -> Eksport (docs/adr/0268 §10): finished exports wait here for their seven
+      # days. Outside appdata and the backup root, so no nightly copy takes them along.
+      - ${JURISTID_EXPORT_ROOT:-/mnt/user/juristid-main/eksport/juristid-eksport}:/app/eksport
       # Held uploads and `Uus teema` staging, READ-WRITE: this is the process
       # that receives a file, holds it across a refused save, promotes it on
       # `Loo teema` and deletes it afterwards.

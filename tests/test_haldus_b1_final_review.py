@@ -426,6 +426,8 @@ def test_every_item_is_reachable_for_an_authorized_persona(settings):
     settings.STATS_CHAT_ENABLED = True
     # «Viirusekontroll» (ADR 0270) is there only where a scanner is installed.
     settings.MALWARE_SCANNER_BACKEND = "clamav"
+    # «Eksport» (ADR 0268 §10) is there only where the server has a folder for it.
+    settings.DATA_EXPORT_ROOT = "eksport"
     patterns = _walk(get_resolver().url_patterns)
     reached: dict[str, str] = {}
     unlinked: list[tuple[str, str, str]] = []
