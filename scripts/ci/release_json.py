@@ -1,0 +1,325 @@
+"""Write `release.json`, the signed statement a server installs a version from (docs/adr/0272).
+
+The image archive and its manifest are what `release-image.yml` built, scanned and recorded.
+This turns that manifest, and the decisions a person made about the release, into one small
+JSON document. The document is then signed; a server believes nothing that is not in it.
+
+    release_json.py build --manifest release-manifest-<sha12>.txt --out release.json \
+        --key-class live --sequence 12 --version r194 --kind ordinary --host-version 1 \
+        --follows <sha> [--follows <sha>] --migrations migrations.txt \
+        [--previous-works-on-schema] [--not-before 2026-12-28T20:00:00Z] \
+        [--data-steps steps.json]
+    release_json.py return --of release.json --previous old-release.json --out return.json \
+        --sequence 13
+    release_json.py check release.json
+
+`return` prepares the way back that is offered together with a live release: a release of its
+own, with a higher sequence number, naming the previous image, and urgent. It is refused when
+the previous version is not proven to work on the new schema, because it never restores a
+backup.
+
+`scripts/deploy/juristid-verify-release.sh` holds a document to the same rules on the server,
+in bash and jq; `tests/test_release_json.py` runs one set of good and bad documents through
+both. Standard library only.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import re
+import sys
+from pathlib import Path
+from typing import Any
+
+FORMAT = 1
+KEY_CLASSES = ("test", "live")
+KINDS = ("ordinary", "chosen", "urgent")
+MAX_SEQUENCE = 999_999_999
+
+SHA = re.compile(r"[0-9a-f]{40}")
+DIGEST = re.compile(r"[0-9a-f]{64}")
+IMAGE_ID = re.compile(r"sha256:[0-9a-f]{64}")
+VERSION = re.compile(r"r[1-9][0-9]{0,4}(-[a-z0-9]{1,16})?")
+MIGRATION = re.compile(r"[a-z][a-z0-9_]*\.[0-9]{4}_[a-z0-9_]+")
+COMMAND = re.compile(r"[a-z][a-z0-9_]*")
+ARGUMENT = re.compile(r"[A-Za-z0-9_.,:=/@-]{1,200}")
+MOMENT = re.compile(r"20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
+
+KEYS = frozenset(
+    {
+        "format",
+        "key_class",
+        "sequence",
+        "version",
+        "kind",
+        "is_return",
+        "not_before",
+        "revision",
+        "follows",
+        "image",
+        "migrations",
+        "previous_works_on_schema",
+        "data_steps",
+        "search_rebuild",
+        "host_version",
+    }
+)
+#: The build, the scan, the runtime check and the archive must all name one image.
+SAME_IMAGE = ("image_id", "scanned_image_id", "runtime_checked_image_id", "archive_image_id")
+IMAGE_KEYS = frozenset({"id", "tag", "archive", "archive_sha256", "archive_bytes"})
+
+
+class ReleaseError(Exception):
+    """The document would not be believed, or must not be written."""
+
+
+def _whole(value: Any, low: int, high: int) -> bool:
+    return type(value) is int and low <= value <= high
+
+
+def _text(value: Any, shape: re.Pattern[str]) -> bool:
+    return isinstance(value, str) and shape.fullmatch(value) is not None
+
+
+def _list(value: Any, shape: re.Pattern[str]) -> bool:
+    return (
+        isinstance(value, list)
+        and all(_text(v, shape) for v in value)
+        and len(set(value)) == len(value)
+    )
+
+
+def problems(doc: Any) -> list[str]:
+    """Every reason not to believe ``doc``; an empty list when there is none."""
+    if not isinstance(doc, dict):
+        return ["not an object"]
+    if set(doc) != KEYS:
+        return [f"keys differ: {', '.join(sorted(set(doc) ^ KEYS))}"]
+    image = doc["image"]
+    if not isinstance(image, dict) or set(image) != IMAGE_KEYS:
+        return ["image: keys differ"]
+    short = doc["revision"][:12] if isinstance(doc["revision"], str) else ""
+    rules = {
+        "format": _whole(doc["format"], FORMAT, FORMAT),
+        "key_class": doc["key_class"] in KEY_CLASSES,
+        "sequence": _whole(doc["sequence"], 1, MAX_SEQUENCE),
+        "version": _text(doc["version"], VERSION),
+        "kind": doc["kind"] in KINDS,
+        "is_return": isinstance(doc["is_return"], bool),
+        "not_before": _moment(doc["not_before"])
+        if doc["kind"] == "chosen"
+        else doc["not_before"] is None,
+        "revision": _text(doc["revision"], SHA),
+        "follows": _list(doc["follows"], SHA)
+        and len(doc["follows"]) >= 1
+        and doc["revision"] not in doc["follows"],
+        "image.id": _text(image["id"], IMAGE_ID),
+        "image.tag": image["tag"] == f"juristid-main-web:{short}",
+        "image.archive": image["archive"] == f"juristid-main-web-{short}.tar.gz",
+        "image.archive_sha256": _text(image["archive_sha256"], DIGEST),
+        "image.archive_bytes": _whole(image["archive_bytes"], 1, 20_000_000_000),
+        "migrations": _list(doc["migrations"], MIGRATION),
+        "previous_works_on_schema": isinstance(doc["previous_works_on_schema"], bool),
+        "data_steps": _steps(doc["data_steps"]),
+        "search_rebuild": isinstance(doc["search_rebuild"], bool),
+        "host_version": _whole(doc["host_version"], 1, 9999),
+    }
+    found = [name for name, holds in rules.items() if not holds]
+    if found:
+        return found
+    if doc["is_return"] and not (
+        doc["kind"] == "urgent" and doc["migrations"] == [] and doc["data_steps"] == []
+    ):
+        found.append("a return is urgent and changes no data")
+    if doc["kind"] == "ordinary" and doc["migrations"] and not doc["previous_works_on_schema"]:
+        found.append(
+            "the previous version is not proven on the new schema: not an ordinary release"
+        )
+    return found
+
+
+def _moment(value: Any) -> bool:
+    if not _text(value, MOMENT):
+        return False
+    try:
+        dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return True
+
+
+def _steps(value: Any) -> bool:
+    return isinstance(value, list) and all(
+        isinstance(step, list)
+        and len(step) >= 1
+        and _text(step[0], COMMAND)
+        and all(_text(argument, ARGUMENT) for argument in step[1:])
+        for step in value
+    )
+
+
+def dump(doc: dict[str, Any]) -> bytes:
+    found = problems(doc)
+    if found:
+        raise ReleaseError("release.json refused: " + "; ".join(found))
+    return (json.dumps(doc, indent=2, sort_keys=True, ensure_ascii=True) + "\n").encode()
+
+
+def _no_twice(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    found = dict(pairs)
+    if len(found) != len(pairs):
+        raise ReleaseError("a key is there twice")
+    return found
+
+
+def load(path: Path) -> dict[str, Any]:
+    try:
+        doc = json.loads(path.read_bytes().decode("ascii"), object_pairs_hook=_no_twice)
+    except ValueError as error:
+        raise ReleaseError(f"{path.name} cannot be read as JSON") from error
+    found = problems(doc)
+    if found:
+        raise ReleaseError(f"{path.name}: " + "; ".join(found))
+    return dict(doc)
+
+
+# -- building ------------------------------------------------------------------------
+
+
+def manifest_fields(text: str) -> dict[str, str]:
+    """`key: value` lines, the first one wins, as the server's artifact check reads them."""
+    found: dict[str, str] = {}
+    for line in text.splitlines():
+        key, colon, value = line.partition(":")
+        if colon and key and " " not in key:
+            found.setdefault(key, value.strip())
+    return found
+
+
+def build(manifest: dict[str, str], **decided: Any) -> dict[str, Any]:
+    """The document for the image ``manifest`` describes, with what a person decided."""
+    try:
+        same = {
+            manifest[k]
+            for k in (
+                "image_id",
+                "scanned_image_id",
+                "runtime_checked_image_id",
+                "archive_image_id",
+            )
+        }
+        if len(same) != 1:
+            raise ReleaseError("the manifest names more than one image")
+        passed = all(manifest[k].startswith("PASS") for k in ("runtime_check", "image_scan"))
+        if not passed or manifest["image_scan_fixable_high_critical"] != "0":
+            raise ReleaseError("the manifest does not say the image passed its checks")
+        rebuild = {"true": True, "false": False}[manifest["search_rebuild_required"].lower()]
+        size = int(manifest["archive_bytes"])
+        return {
+            "format": FORMAT,
+            "is_return": False,
+            "revision": manifest["revision"],
+            "image": {
+                "id": manifest["image_id"],
+                "tag": manifest["image_tag"],
+                "archive": manifest["archive"],
+                "archive_sha256": manifest["archive_sha256"],
+                "archive_bytes": size,
+            },
+            "search_rebuild": rebuild,
+            **decided,
+        }
+    except (KeyError, ValueError) as error:
+        raise ReleaseError(f"the manifest is incomplete: {error}") from error
+
+
+def make_return(new: dict[str, Any], old: dict[str, Any], sequence: int) -> dict[str, Any]:
+    """The way back from ``new`` to the image of ``old``."""
+    if new["migrations"] and not new["previous_works_on_schema"]:
+        raise ReleaseError("the previous version is not proven on the new schema: no way back")
+    if new["data_steps"]:
+        raise ReleaseError("the release changes data: no way back without a person")
+    if old["revision"] not in new["follows"]:
+        raise ReleaseError("the previous release is not one the new release follows")
+    if new["key_class"] != old["key_class"]:
+        raise ReleaseError("the two releases are for different servers")
+    if sequence <= max(new["sequence"], old["sequence"]):
+        raise ReleaseError("the way back needs a higher sequence number")
+    return {
+        **old,
+        "sequence": sequence,
+        "kind": "urgent",
+        "is_return": True,
+        "not_before": None,
+        "follows": [new["revision"]],
+        "migrations": [],
+        "data_steps": [],
+        "previous_works_on_schema": True,
+        # The index was rebuilt for the new version, so the old one needs its own again.
+        "search_rebuild": new["search_rebuild"],
+        "host_version": new["host_version"],
+    }
+
+
+def _lines(path: Path | None) -> list[str]:
+    if path is None:
+        return []
+    return [line.strip() for line in path.read_text(encoding="ascii").splitlines() if line.strip()]
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Write or check release.json.")
+    sub = parser.add_subparsers(dest="action", required=True)
+    b = sub.add_parser("build")
+    b.add_argument("--manifest", type=Path, required=True)
+    b.add_argument("--out", type=Path, required=True)
+    b.add_argument("--key-class", choices=KEY_CLASSES, required=True)
+    b.add_argument("--sequence", type=int, required=True)
+    b.add_argument("--version", required=True)
+    b.add_argument("--kind", choices=KINDS, required=True)
+    b.add_argument("--not-before")
+    b.add_argument("--follows", action="append", required=True)
+    b.add_argument("--migrations", type=Path, required=True)
+    b.add_argument("--previous-works-on-schema", action="store_true")
+    b.add_argument("--data-steps", type=Path)
+    b.add_argument("--host-version", type=int, required=True)
+    r = sub.add_parser("return")
+    r.add_argument("--of", type=Path, required=True)
+    r.add_argument("--previous", type=Path, required=True)
+    r.add_argument("--out", type=Path, required=True)
+    r.add_argument("--sequence", type=int, required=True)
+    c = sub.add_parser("check")
+    c.add_argument("file", type=Path)
+    o = parser.parse_args(argv)
+    try:
+        if o.action == "check":
+            load(o.file)
+            return 0
+        if o.action == "return":
+            doc = make_return(load(o.of), load(o.previous), o.sequence)
+        else:
+            steps = json.loads(o.data_steps.read_text(encoding="ascii")) if o.data_steps else []
+            doc = build(
+                manifest_fields(o.manifest.read_text(encoding="utf-8")),
+                key_class=o.key_class,
+                sequence=o.sequence,
+                version=o.version,
+                kind=o.kind,
+                not_before=o.not_before,
+                follows=o.follows,
+                migrations=_lines(o.migrations),
+                previous_works_on_schema=o.previous_works_on_schema,
+                data_steps=steps,
+                host_version=o.host_version,
+            )
+        o.out.write_bytes(dump(doc))
+    except ReleaseError as error:
+        print(f"REFUSED {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
