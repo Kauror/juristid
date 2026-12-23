@@ -305,9 +305,10 @@ CURL
 
 failures() {
   release badmigration badmigration migrations="$TABLE core.9999_e2e_fails" previous=1
-  release badtrial badtrial migrations=$TABLE previous=1
+  release badtrial badtrial migrations=$TABLE previous=1 kind=ordinary # so the old version is asked whether it is ready
   release badstart badstart migrations=$TABLE previous=1 rebuild=true
   release unproven badstart migrations=$TABLE
+  release repair table migrations=$TABLE previous=1 kind=ordinary
   release badfiles badfiles steps='[["e2e_delete_file"]]'
   release table table migrations=$TABLE previous=1
 
@@ -345,6 +346,14 @@ failures() {
   check "the database's roles are right and it can be written to" bash -c "$(declare -f roles_right writes); roles_right && writes"
   check "the status says it went back" test "$(result)" = went-back
   check "the index was built again for the previous version" bash -c "! grep -q 'could not be rebuilt' '$OUT/opening-fails.log'"
+
+  # The database has the table already, and the version that runs calls itself older than its database.
+  SCENARIO=repair
+  check "the previous version is not ready, as expected" bash -c "! docker exec juristid-main-web python manage.py deployment_readiness --quiet >'$OUT/repair-ready.log' 2>&1"
+  check "and the reason is only that" test "$(grep -cE '^ +- ' "$OUT/repair-ready.log")" = 1
+  update repair 0
+  check "the repairing version runs" runs table
+  check "no data was lost" test "$(data_now)" = "$BEFORE"
 
   begin watch-fails
   ( until grep -qs '^PHASE=watching' "$STATE/journal"; do sleep 0.2; done; sleep 3; docker stop juristid-main-web ) >/dev/null 2>&1 &
