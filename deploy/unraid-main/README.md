@@ -112,6 +112,11 @@ Now it exits before anything listens, Compose restarts it, and
 `docker compose logs web` names the check. Warnings are printed at each start
 and do not stop it.
 
+`juristid.E066` in that log means that the database does not answer: look at
+`db`, not at `web`. After the host restarts, `web`, `mcp` and `mcp-writer` may
+restart a few times until the database is up, and then go on by themselves
+(docs/adr/0271 §7).
+
 ## The shared gate — what it is, and what it is not
 
 **Temporary.** It exists so the development phase can proceed without waiting

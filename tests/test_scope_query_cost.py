@@ -317,12 +317,16 @@ PAGE_BUDGETS = [
     # commencements, the previews — fixed whatever the department holds.
     # −20 since r100: the pre-r97 Osakond is restored and the band is not built
     # (owner's decision of 2026-11-29).
-    ("/osakond/", 53),  # L-158 +1
+    # +2 (24.12.2026): «sel nädalal» has run from Monday since the UI test of 22.12.2026,
+    # so from Thursday the world's deadline of three days ago is in it. The two counts of
+    # this week's Teemad (the strip, the team table) are asked only when there are any.
+    ("/osakond/", 55),  # L-158 +1
     # +4: the Aruandlus rail counts sent opinions from one read of the one reader
     # (docs/adr/0214 §6) — fixed, whatever the areas hold.
     # +1 (QA-04, R14-01): the calendar's roadmap `Jõustumine` estimates, one read
     # with the viewer's visible records as its subquery — fixed, whatever the rows.
-    ("/osakond/?vaade=valdkonniti", 36),  # L-158 +1
+    # +1 (24.12.2026): the strip's count of this week's Teemad, as above.
+    ("/osakond/?vaade=valdkonniti", 37),  # L-158 +1
     # PK-09 / PERF-07: the extraction cards read one grouped count of the
     # visible versions (was one COUNT per card) and the file-type bars one
     # conditional aggregate (was a COUNT and a SUM per type). Measured 37 / 38
