@@ -21,20 +21,13 @@ person adds «UUS VEERG» beside KELLELE: everything to its right moves.
 
 from __future__ import annotations
 
-import io
 from pathlib import Path
 
 import pytest
-from django.core.management import call_command
-from django.core.management.base import CommandError
 from openpyxl import load_workbook
 
 from app.legacy_import.enums import Anomaly, RowOutcome
-from app.legacy_import.excel_pilot import PilotError, read_pilot_sheet
 from app.legacy_import.planner import HEADER_DRIFT_NOTE, build_plan
-from app.legacy_import.snapshot_delta import DeltaRefused
-from app.legacy_import.snapshot_delta import build_report as build_delta
-from app.matters.models import Matter
 from tests.synthetic_register import Row, Sheet, write_workbook
 
 pytestmark = pytest.mark.django_db
@@ -99,59 +92,3 @@ def test_an_uncontracted_column_after_the_contract_still_imports(tmp_path: Path)
 
     assert set(_outcomes(plan, "2026")) == {RowOutcome.WOULD_CREATE.value}
     assert any("leping ei kirjelda" in finding for finding in plan.structure_findings)
-
-
-def test_apply_refuses_a_shifted_sheet_and_never_guesses_its_rows(tmp_path: Path, settings) -> None:
-    settings.REAL_DATA_ALLOWED = True
-    path = _insert_a_column(_register(tmp_path))
-    reports = str(tmp_path / "reports")
-
-    with pytest.raises(CommandError, match="rows still need review"):
-        call_command(
-            "import_legacy_register",
-            str(path),
-            "--apply",
-            "--report-dir",
-            reports,
-            stdout=io.StringIO(),
-        )
-    assert not Matter.all_objects.exists()
-
-    # Accepting review rows imports the matching sheet and leaves the shifted one out
-    # — with the plan digest the dry run printed (docs/adr/0184).
-    from app.legacy_import.register_approval import register_plan_digest
-    from app.legacy_import.resolution import MappingTables
-
-    digest = register_plan_digest(build_plan(path), MappingTables.empty())
-    call_command(
-        "import_legacy_register",
-        str(path),
-        "--apply",
-        "--accept-review-rows",
-        "--expect-plan-sha256",
-        digest,
-        "--report-dir",
-        reports,
-        stdout=io.StringIO(),
-    )
-    assert sorted(Matter.all_objects.values_list("reference_year", flat=True)) == [2025]
-
-
-def test_the_pilot_refuses_a_shifted_2026_sheet(tmp_path: Path) -> None:
-    path = _insert_a_column(_register(tmp_path))
-
-    with pytest.raises(PilotError, match="header does not match its contract"):
-        read_pilot_sheet(path)
-
-
-def test_the_pilot_still_reads_a_sheet_with_an_extra_trailing_column(tmp_path: Path) -> None:
-    reading = read_pilot_sheet(_append_a_column(_register(tmp_path)))
-
-    assert sorted(reading.rows) == ["2026_1", "2026_2"]
-
-
-def test_the_delta_stops_rather_than_compare_shifted_columns(tmp_path: Path) -> None:
-    path = _insert_a_column(_register(tmp_path))
-
-    with pytest.raises(DeltaRefused, match="2026"):
-        build_delta(workbook_path=path)

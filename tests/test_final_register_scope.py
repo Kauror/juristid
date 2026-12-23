@@ -309,21 +309,6 @@ def test_applying_an_unreviewed_snapshot_is_refused(world):
         apply_cutover_plan(build_cutover_plan(snapshot_sha256=FINAL_SNAPSHOT))
 
 
-def test_the_scope_is_not_reachable_from_the_command_line():
-    """Portfolio scope is authority, not convenience.
-
-    An operator who could pass `--years 2014` could turn a decade of history
-    into current work without anybody reviewing it.
-    """
-    from app.legacy_import.management.commands.final_register_cutover import Command
-
-    parser = Command().create_parser("manage.py", "final_register_cutover")
-    flags = {action.dest for action in parser._actions}
-    assert "years" not in flags
-    assert "current_years" not in flags
-    assert "scope" not in flags
-
-
 @pytest.mark.parametrize(
     ("sheet", "expected"),
     [("2025", 2025), ("2011", 2011), ("", None), ("kokku", None), ("2026 ", 2026)],

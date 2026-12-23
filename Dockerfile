@@ -156,8 +156,7 @@ RUN printf '%s' "$GIT_SHA" > /app/GIT_SHA
 # else the application writes goes to a mount, to /tmp (worker heartbeats,
 # gunicorn's scratch files) or to the user's home (gunicorn's control socket).
 # A command left to write a default output path inside /app —
-# `import_legacy_register` without `--report-dir`, `check_era_contracts`
-# without `--check` — now stops with a permission error instead of writing into
+# `check_era_contracts` without `--check` — now stops with a permission error instead of writing into
 # a container that is about to be discarded (deploy/unraid-main/README.md).
 RUN mkdir -p /app/evidence /app/derivatives /app/legacy-source /app/pending-uploads \
     && chown -R juristid:juristid /app/evidence /app/derivatives /app/legacy-source /app/pending-uploads

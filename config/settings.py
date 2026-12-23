@@ -1251,13 +1251,6 @@ POSTIPOISS_CORRECTIONS_FILE = env("POSTIPOISS_CORRECTIONS_FILE", "")
 # it sets it explicitly.
 REQUIRE_PERSISTENT_STORES = REAL_DATA_ALLOWED
 
-# The 2026 Excel operational pilot (docs/adr/0148) may write placeholder evidence
-# and schedule historical follow-up checks — two things no ordinary importer is
-# allowed to do. Off everywhere by default, and never put in an env file: the
-# operator sets it on the one-off container that runs `excel_pilot_2026 apply`
-# against the hosted test-build, so the running application never carries it.
-EXCEL_PILOT_ENABLED = env_bool("JURISTID_EXCEL_PILOT", default=False)
-
 # The evidence pilot (docs/adr/0173) writes reconstructed professional history —
 # sent opinions with their real signed letters, consultation rounds, received
 # feedback — from a reviewed package into an otherwise empty database. Off by
