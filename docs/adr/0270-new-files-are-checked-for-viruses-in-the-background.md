@@ -42,7 +42,5 @@ is locked; parsing happens in the sealed service (ADR 0230). Files of the old ar
 not examined.
 
 **Switching on**, once: `MALWARE_SCANNER_BACKEND=clamav` in `juristid.env`, `docker compose … --profile scanner up -d
-clamav file-scanner`, `MONITOR_SCANNER_PROFILE_ON=1` for the monitor, then, once
-`clamav` has loaded today's signatures (its first start uses the image's own for up to five minutes), the switch in
-Haldus. **Off**: the switch;
+clamav file-scanner`, `MONITOR_SCANNER_PROFILE_ON=1` for the monitor, then the switch in Haldus. **Off**: the switch;
 to free the memory too, stop the two services and set the monitor back to 0.

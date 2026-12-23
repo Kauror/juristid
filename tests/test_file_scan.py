@@ -256,7 +256,7 @@ def test_a_decision_opens_the_file_and_can_be_taken_back(signed_in, infected, sp
     assert signed_in.get(url).status_code == 200
     file_scan.decide(scan, decision=FileScanDecision.KEPT, actor=specialist)
     assert signed_in.get(url).status_code == 302
-    with pytest.raises(DomainError):
+    with pytest.raises(DomainError, match="Tundmatu otsus"):
         file_scan.decide(scan, decision=FileScanDecision.SEEN, actor=specialist)
 
 

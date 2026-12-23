@@ -31,22 +31,16 @@ MALWARE_SCANNER_BACKEND=clamav MALWARE_SCANNER_HOST="$HOST" DJANGO_SETTINGS_MODU
   DJANGO_SECRET_KEY=ci-only-secret-not-used-anywhere-else DJANGO_DEBUG=1 uv run python - <<'PY'
 import datetime as dt
 import io
-import time
 import zipfile
 
 from app.documents.scanner_backends import backend
 
 scanner = backend()
-# The image brings old signatures; the updated ones must come into use by themselves.
-for _ in range(50):
-    engine = scanner.engine()
-    age = dt.datetime.now(dt.UTC) - engine.signatures_at
-    print(engine.name, "signatures", age, "old", flush=True)
-    if age < dt.timedelta(days=4):
-        break
-    time.sleep(10)
-else:
-    raise SystemExit("signatures were not updated")
+# The image brings old signatures; the service updates them before it answers.
+engine = scanner.engine()
+age = dt.datetime.now(dt.UTC) - engine.signatures_at
+print(engine.name, "signatures", age, "old", flush=True)
+assert age < dt.timedelta(days=4), "the first signatures in use are old ones"
 
 eicar = (r"X5O!P%@AP[4\PZX54(P^)7CC)7}$" + "EICAR-STANDARD-ANTIVIRUS-TEST-FILE" + r"!$H+H*").encode()
 
@@ -76,4 +70,11 @@ for name, body, state in (
     print(f"{name}: {said}")
     assert getattr(said, "state", None) == state or (state is None and getattr(said, "state", "") != "CLEAN")
 PY
+# clamd is the main process: when it dies, the container starts again.
+docker exec "$C" sh -c 'kill -9 $(pidof clamd)' || true
+for i in $(seq 1 60); do
+  sleep 5
+  [ "$(docker inspect -f '{{.RestartCount}}' "$C")" -ge 1 ] && docker exec "$C" clamdcheck.sh >/dev/null 2>&1 && break
+  [ "$i" -lt 60 ] || { echo "::error::a dead clamd was not started again"; exit 1; }
+done
 echo "scanner e2e: all passed"

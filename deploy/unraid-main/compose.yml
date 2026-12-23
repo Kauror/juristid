@@ -818,7 +818,18 @@ services:
     profiles: ["scanner"]
     restart: unless-stopped
     logging: *bounded-logs
-    entrypoint: ["/init-unprivileged"]
+    # Not the image's own start script, for two reasons. It starts the updater and clamd
+    # side by side, and then the first clamd loads the image's old signatures and never
+    # notices the new ones; here the update comes first (and a failed one is not fatal).
+    # And it ends in `tail`, so a clamd the kernel ended would leave a running, empty
+    # container; here clamd is the main process, and its end is a restart.
+    init: true
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        freshclam --stdout || echo "no signature update; starting with the ones there are"
+        freshclam --daemon --foreground --stdout --checks=4 &
+        exec clamd --foreground
     user: clamav
     read_only: true
     tmpfs:
