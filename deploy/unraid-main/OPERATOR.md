@@ -228,8 +228,11 @@ The services that run the release image move together: `web`,
 them when it can — it is
 unqualified, so Compose starts what the file defines and a fourth application
 service added later moves with the other three rather than being forgotten.
+`file-scanner` (the virus check's worker, docs/adr/0270) runs the same image but sits
+behind the `scanner` profile, so an unqualified `up` leaves it on the old one: while the
+profile is on, a release passes `--profile scanner` too.
 
-`db` and `tunnel` are not part of a code release. They run pinned upstream
+`db`, `tunnel` and `clamav` are not part of a code release. They run pinned upstream
 images, no `build:` stanza can touch them, and Compose leaves a container whose
 definition has not changed exactly where it is. From ENG-071 (26.09.2026) until
 the 20.11.2026 maintenance theirs had: the running `db` and `tunnel` containers

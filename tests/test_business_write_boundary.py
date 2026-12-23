@@ -2044,6 +2044,11 @@ CLASSIFIED_ELSEWHERE: dict[str, str] = {
     # (tests/test_software_assessment.py).
     "haldus:software_assessment": "I: the software assessment's switch, may_open_system",
     "haldus:software_assessment_request": "I: records an assessment request for the host",
+    # I — Viirusekontroll (docs/adr/0270): the background check's switch, and the decision on a
+    # locked or unchecked file; both write their own tables and the access trail, neither a Teema
+    # (tests/test_file_scan.py).
+    "haldus:file_scan_switch": "I: the virus check's switch, may_open_system",
+    "haldus:file_scan_decide": "I: keeps or lifts the lock on a scanned file, may_open_system",
     "haldus:ai_helpers_survey_match_decide": (
         "I: confirms one AI survey match: fills a Kaasamine's «Küsimustiku link» through"
         "update_engagement, audited as the person, never over a set link; may_open_system"

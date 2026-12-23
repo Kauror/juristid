@@ -24,7 +24,7 @@ for i in $(seq 1 90); do
 done
 echo "clamd answers after about $((i * 5)) s"
 docker stats --no-stream --format 'memory {{.MemUsage}}' "$C"
-docker exec "$C" sh -c 'ps | grep -q "[f]reshclam"' || { echo "::error::freshclam is not running"; exit 1; }
+docker exec "$C" sh -c 'pidof freshclam >/dev/null' || { echo "::error::freshclam is not running"; exit 1; }
 
 HOST="$(docker inspect -f '{{(index .NetworkSettings.Networks "juristid-main-scanner").IPAddress}}' "$C")"
 MALWARE_SCANNER_BACKEND=clamav MALWARE_SCANNER_HOST="$HOST" DJANGO_SETTINGS_MODULE=config.settings \
