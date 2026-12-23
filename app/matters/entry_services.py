@@ -192,7 +192,7 @@ def edit_entry(
     # the wording would be lost. The second writer waits, then edits whatever is
     # current by then.
     #
-    # `no_key=True`, like every other lock in this module. `SearchDocument`
+    # `no_key=True`, like the other locks of the services. `SearchDocument`
     # carries an `entry` foreign key, and its targeted refresh runs from
     # `post_save` inside the writing transaction while a full rebuild holds the
     # indexing gate and inserts `SearchDocument` rows referencing entries. A
