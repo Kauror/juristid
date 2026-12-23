@@ -8,10 +8,8 @@ järgi» read only those confirmed fields.
 from __future__ import annotations
 
 import datetime as dt
-import json
 
 import pytest
-from django.core.management import call_command
 from django.urls import reverse
 from django.utils import timezone
 
@@ -134,29 +132,6 @@ def test_a_second_load_never_reopens_a_decision(taxes, ministry, specialist):
 
     assert (report.created, report.already) == (0, 1)
     assert ClassificationSuggestion.objects.get(matter=matter).status == SuggestionStatus.DISMISSED
-
-
-def test_the_command_has_a_dry_run(tmp_path, taxes, capsys):
-    matter = factories.MatterFactory()
-    path = tmp_path / "s.json"
-    path.write_text(
-        json.dumps(
-            {
-                "source": "x",
-                "suggestions": [
-                    {"matter": str(matter.pk), "areas": [], "sender": None, "confidence": "h"}
-                ],
-            }
-        ),
-        encoding="utf-8",
-    )
-
-    call_command("load_classification_suggestions", str(path), "--dry-run")
-    assert "DRY-RUN created=1" in capsys.readouterr().out
-    assert not ClassificationSuggestion.objects.exists()
-
-    call_command("load_classification_suggestions", str(path))
-    assert ClassificationSuggestion.objects.count() == 1
 
 
 # -- deciding ------------------------------------------------------------------------

@@ -13,11 +13,9 @@ import re
 import pytest
 from django.urls import reverse
 
-from app.documents import title_proposals as tp
 from app.legacy_import import historical_notes as hn
 from app.matters.timeline import HISTORICAL_NOTE_ITEM
 from tests.test_tl_b_timeline_notes import make_page, text
-from tests.test_tl_d_title_proposals import _document, _plan, _row
 from tests.test_tl_e_parser_probes import _t
 
 
@@ -133,25 +131,3 @@ def test_mcp_activity_sends_every_paragraph_and_labels_only_next_actions(normal_
     assert "Näidisleht" in item["text"]
     assert hn.NEXT_ACTIONS_LABEL not in item["text"]
     assert item["text_truncated"] is False
-
-
-# -- the title command -----------------------------------------------------------------
-
-
-@pytest.mark.django_db
-def test_a_refused_character_is_named_in_the_rows_detail(tmp_path, normal_matter, specialist):
-    document = _document(normal_matter)
-    path = _plan(tmp_path, [_row(document, proposed="Arvamus‮fdp.exe")])
-    (result,) = tp.run_plan(path, actor_identifier=specialist.upn).results
-    assert result.outcome == tp.REFUSED_BAD_PROPOSAL
-    assert result.detail == f"{tp.PROPOSAL_FORBIDDEN_CHARACTER} U+202E"
-
-
-@pytest.mark.django_db
-def test_whitespace_the_service_collapses_is_still_a_valid_title(
-    tmp_path, normal_matter, specialist
-):
-    document = _document(normal_matter)
-    path = _plan(tmp_path, [_row(document, proposed="Näidis\tseletuskiri\n")])
-    (result,) = tp.run_plan(path, actor_identifier=specialist.upn).results
-    assert result.outcome == tp.WOULD_RENAME

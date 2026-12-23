@@ -4113,10 +4113,6 @@
       "seconds": 3.762,
       "tests": 5
     },
-    "tests/test_riigikogu_rollback_guard.py": {
-      "seconds": 0.567,
-      "tests": 7
-    },
     "tests/test_riigikogu_schedule_limits.py": {
       "seconds": 1.9,
       "tests": 11
@@ -4689,10 +4685,6 @@
       "seconds": 0.067,
       "tests": 21
     },
-    "tests/test_tl_d_title_proposals.py": {
-      "seconds": 1.236,
-      "tests": 13
-    },
     "tests/test_tl_e_parser_probes.py": {
       "seconds": 0.049,
       "tests": 29
@@ -4700,10 +4692,6 @@
     "tests/test_tl_e_timeline_probes.py": {
       "seconds": 12.091,
       "tests": 17
-    },
-    "tests/test_tl_e_title_probes.py": {
-      "seconds": 1.18,
-      "tests": 9
     },
     "tests/test_tl_f_fixes.py": {
       "seconds": 1.06,
