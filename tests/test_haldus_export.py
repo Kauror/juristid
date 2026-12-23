@@ -295,7 +295,7 @@ def test_run_next_without_a_folder_leaves_the_request_waiting(folder, settings):
     admin, _ = full_admin()
     requests.ask(actor=admin, reason="proov")
     settings.DATA_EXPORT_ROOT = os.path.join(str(folder), "pole")
-    with pytest.raises(DomainError):
+    with pytest.raises(DomainError, match="is not a folder"):
         requests.run_next(reserve_bytes=0, zip_bytes=1)
     assert ExportRequest.objects.get().state == ExportState.PENDING
 

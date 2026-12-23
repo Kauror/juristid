@@ -157,6 +157,8 @@ def test_every_writable_path_the_settings_read_is_given_to_each_browser_shard() 
         "JURISTID_ONENOTE_CAPTURE_ROOT",
         # The database's own connection log, mounted read-only into web (0257); unset in CI.
         "JURISTID_DB_LOG_DIR",
+        # Where Haldus → Eksport keeps its files (0268 §10); unset in CI, so there is no page.
+        "DATA_EXPORT_ROOT",
     }
     pattern = re.compile(r'(?:env|os\.environ\.get)\(\s*"([A-Z0-9_]+_(?:ROOT|PATH|DIR))"')
     read = {
