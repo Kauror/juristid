@@ -411,8 +411,7 @@ fi
 # -- 4. the site closes --------------------------------------------------------------------------
 
 take_host_lock update || wait_for "the host lock is held ($(host_lock_owner))"
-ATTEMPT="$STATE/attempts/$SEQUENCE-$(date -u +%Y%m%dT%H%M%SZ)"
-mkdir -- "$ATTEMPT"
+ATTEMPT="$(mktemp -d "$STATE/attempts/$SEQUENCE-$(date -u +%Y%m%dT%H%M%SZ).XXXXXX")"
 cp -- "$WORK/release.json" "$WORK/release.json.sig" "$WORK/plan" "$ATTEMPT/"
 exec > >(tee -a "$ATTEMPT/log") 2>&1
 note "$(date -u +%FT%TZ) $VERSION sequence $SEQUENCE over ${PREVIOUS_REVISION:0:12}; services: $SERVICES"
