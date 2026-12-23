@@ -1,0 +1,82 @@
+# Exporting everything
+
+`manage.py export_all_data` writes all of Juristid's content to one folder that can be read, searched and loaded
+elsewhere without Juristid. The decisions behind it are in [ADR 0268](adr/0268-everything-can-leave-in-one-folder-that-works-without-juristid.md).
+
+It is not a backup. A backup restores Juristid ([RECOVERY.md](../deploy/unraid-main/RECOVERY.md)); an export is for
+leaving it, or for building something else on the same content.
+
+## What comes out
+
+```
+juristid-eksport-2026-12-23-1130/
+  LOEMIND.txt        what is where, and the result of the check
+  index.html         every Teema; open it in a browser
+  teemad.csv         the same list for Excel
+  failid.csv         every file: where it is, whose it is, size, SHA-256
+  puudu.csv          files that could not be included, with the reason
+  kontroll.json      the export compared with the database
+  teemad/2026/2026_14 Pealkiri/
+    teema.html       the Teema as a page
+    teema.json       the same and the rest of it, for a program
+    failid/          its files under their own names
+      eemaldatud/  varasemad versioonid/  onenote/
+  teemata/           letters, OneNote pages and archive files that belong to no Teema
+  andmed/            every table, one JSON object per line; kirjeldus.json explains the columns
+```
+
+* A file name keeps what it was, except characters Windows refuses. A second file of the same name gets « (2)».
+* `teema.json` puts a readable `<column>_nimi` beside every id.
+* `failid.csv` is the map for a program: its `kirje` and `kirje_id` lead to the row in `andmed/`.
+
+Left out on purpose, each with its row count in `kontroll.json`: passwords, codes, tokens, sessions and the security
+log; people's private notes and settings; the search index and everything else that is computed from what is here;
+the application's own bookkeeping. `app/data_export/catalogue.py` is the list.
+
+## Before
+
+* **The folder is as confidential as Juristid.** Restricted Teemad are in it. Choose where it goes, who may read
+  that place and when it is deleted before making it.
+* The person named in `--by` must be an active account that administers accounts. Making an export leaves rows in the
+  security log: who, when, why, how many.
+* **Never during a release, the nightly backup, the nightly cycle or the Lovable sync.** The export holds one snapshot
+  of the database open for as long as it runs. A migration would wait behind it, and every page behind the migration.
+  The script below refuses while any of them runs, holds their locks while it runs itself, and starts only between
+  8:00 and 19:59 Tallinn time with a limit of two hours, so it has ended before the night's first job. Do not start
+  the management command on the server by hand: it cannot see those locks from inside a container.
+
+## Making one on the server
+
+```bash
+OUT=/mnt/user/juristid-main/eksport
+mkdir -p "$OUT"
+scripts/deploy/juristid-export.sh \
+  --compose-file deploy/unraid-main/compose.yml \
+  --data-root /mnt/user/appdata/juristid-main \
+  --backup-root /mnt/user/backups/juristid-main \
+  --out "$OUT" --by <administrator's address> --reason "<why>"
+```
+
+* **Where it goes.** `/mnt/user/juristid-main/eksport/juristid-eksport/`, readable by the application's user and root
+  only. No nightly copy takes that share. The script refuses a folder under appdata or the backup root, because an
+  export copied along with them would stay in every copy after it is deleted here.
+* **Memory.** The export runs in a container of its own (`juristid-data-export`) from the image the live `web` runs,
+  with a ceiling of 2 GB (`--memory`) and no swap. Running out ends the export, not the register.
+* **Space.** The command adds up what it may write at most before it starts, and looks again before every file, page
+  and table. It stops rather than leave less than `--reserve-gb` (20) free.
+* **A release meanwhile** is refused by its own preflight until the export ends. To make room for one, stop the export
+  with Ctrl+C: the script removes its container and gives the locks back.
+* If the script itself was killed, its container may still be reading: `docker rm -f juristid-data-export`. The host
+  lock it left is taken over by the next backup or sync once it is half an hour old.
+
+## Reading the result
+
+It ends with `Complete.`, or with exit code 1 and what differs. The check counts what is in the finished folder and
+compares it with the database: Teemad, every kind of record on a Teema, every row of every table, every file, and
+every file's content by reading it back.
+
+* A folder still called `….pooleli` was not finished. Delete it and start again.
+* `puudu.csv`, `juristidi_oma` = `jah`: Juristid should have this file and does not have it intact. The export is
+  not complete; go to RECOVERY.md Scenario C.
+* `juristidi_oma` = `ei`: a file named on an old OneNote page whose content was never taken over. It is listed
+  and does not make the export incomplete.

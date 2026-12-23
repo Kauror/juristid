@@ -1,0 +1,43 @@
+# 0268 — Everything can leave, in one folder that works without Juristid
+
+Date: 2026-12-23 · Status: **Proposed** (owner, 23.12.2026: «A way to export to all the data in some sort of organized
+way. So it has all the text in a topic and then the files of the topic organized and usable in a way that if we want to
+one day build something else or move somewhere, we don't have to go back and forth like we do now»). No migration.
+
+## Context
+
+Juristid could export what a page showed (CSV, Excel) and could be backed up as a database dump and a store of files
+named by key. Neither answers «give me this Teema, whole»: the first has no files, the second needs Juristid to read.
+
+## Decision
+
+1. **One command, `export_all_data`, one folder.** A folder per Teema with a page, the same as JSON, and its files
+   under their own names; lists on top; what belongs to no Teema in a place of its own; and every table as JSON
+   Lines, so a relation nobody thought to show on the page is still there.
+2. **Plain formats only**: HTML with no script, JSON, CSV, and the files as they came.
+3. **Every table is decided by name.** `app/data_export/catalogue.py` lists what leaves and, with a reason, what stays:
+   access and sign-in data, private notes and settings, what can be computed again, the application's own bookkeeping.
+   A new table is in neither list: it stays inside, a test fails, and an export says it is incomplete, until somebody
+   has read its columns and placed it. Accounts leave through a list of allowed columns.
+4. **It proves itself.** After writing, the folder is read back and compared with `COUNT(*)` in the same database
+   snapshot, and every file is hashed against its recorded SHA-256. Anything Juristid holds and the folder does not
+   makes the export incomplete and the command fail. Files removed from a Teema are exported too, marked as removed.
+5. **An account administrator, by name, with a reason.** Restricted content is included; the security log keeps who,
+   when, why, how many, and refused attempts.
+6. **It must not hurt the live server.** Tables are read in pieces, files a megabyte at a time; free space is checked
+   before and throughout. `scripts/deploy/juristid-export.sh` runs it in a container of its own with its own memory
+   ceiling, takes the cycle lock and the host lock (ADR 0229 §5) so that no release, backup, sync or nightly cycle
+   overlaps it, and starts only in the daytime with a limit of two hours: a migration behind an open snapshot would
+   hold up every page.
+7. **A command on the server, no button.** A download of several gigabytes of everything through the public address
+   is a larger risk than the convenience is worth today. A button would need the owner's approval first.
+
+## Consequences
+
+The same content may be written more than once: a file on two Teemad is in both folders, because a folder that points
+elsewhere is not whole. An export costs about the size of the file store and somewhat over.
+
+The folder is outside every control Juristid has. Who reads it and when it is deleted is decided by the person who
+makes it ([docs/data-export.md](../data-export.md)).
+
+Comments left about Juristid's own pages are not in it; `feedback_export` has them.
