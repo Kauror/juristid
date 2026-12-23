@@ -164,10 +164,10 @@ jobs:
           [[ "$PREVIOUS" =~ ^[0-9a-f]{40}$ ]] || { echo "previous_sha must be a full 40-character commit: $PREVIOUS"; exit 1; }
           git cat-file -e "$PREVIOUS^{commit}" || { echo "previous_sha $PREVIOUS is not a commit in this repository"; exit 1; }
           git merge-base --is-ancestor "$PREVIOUS" "$TARGET" || { echo "the release must descend from what production runs: $PREVIOUS is not an ancestor of $TARGET"; exit 1; }
-          git diff --name-only "$PREVIOUS" "$TARGET" > changed-files.txt
-          echo "paths changed since production: $(wc -l < changed-files.txt)"
+          git diff --name-only "$PREVIOUS" "$TARGET" > "$RUNNER_TEMP/changed-files.txt"
+          echo "paths changed since production: $(wc -l < "$RUNNER_TEMP/changed-files.txt")"
           echo "PREVIOUS=$PREVIOUS" >> "$GITHUB_ENV"
-          python3 scripts/ci/assert_release_note.py --changed-files changed-files.txt --waiver "$WAIVER" --env-file "$GITHUB_ENV"
+          python3 scripts/ci/assert_release_note.py --changed-files "$RUNNER_TEMP/changed-files.txt" --waiver "$WAIVER" --env-file "$GITHUB_ENV"
 
       # Whether this release moves `INDEX_VERSION`, decided from the two
       # commits rather than from anybody's memory (ENG-142). A moved version

@@ -64,7 +64,8 @@ def public_blobs(git_dir: Path, revision: str) -> dict[str, str]:
 
 
 def plain_static_name(path: str) -> str:
-    """`css/app.0123456789ab.css` was `css/app.css`."""
+    """`css/app.0123456789ab.css` was `css/app.css`, and so was its `.gz`."""
+    path = re.sub(r"\.(gz|br)$", "", path)
     return re.sub(r"\.[0-9a-f]{12}(?=\.[^./]+$|$)", "", path)
 
 

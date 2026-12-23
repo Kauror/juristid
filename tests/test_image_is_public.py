@@ -25,6 +25,7 @@ GOOD = {
     "app/GIT_SHA": REVISION.encode(),
     "app/__pycache__/manage.cpython-313.pyc": b"\0",
     "app/staticfiles/css/app.0123456789ab.css": b"a{}",
+    "app/staticfiles/css/app.0123456789ab.css.gz": b"z",
     "app/staticfiles/admin/x.js": b"x",
     "app/staticfiles/staticfiles.json": b"{}",
     "opt/venv/lib/django/static/admin/x.js": b"x",
