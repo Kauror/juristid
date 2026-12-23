@@ -169,8 +169,8 @@ The set is built under a `.partial` name and renamed only after it has been
 written and checked, so a crash leaves something obviously incomplete rather
 than something plausible.
 
-**Nothing deletes.** No retention rule has been agreed, and creating backups
-safely is the more urgent half.
+**The backup script deletes nothing.** Since 23.12.2026 a separate script
+deletes old sets (ADR 0267); until then no retention rule was agreed.
 
 ### The pool holds the bytes; the set holds the membership (addendum, 2026-09-12)
 

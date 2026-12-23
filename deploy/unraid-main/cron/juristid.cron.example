@@ -4,7 +4,8 @@
 # /boot/config/plugins/dynamix/juristid.cron, edit the two decisions below,
 # run `update_cron`, and watch the first run of each line in its log.
 # Everything the lines call is read-only except the backup, which writes one
-# new set under the backup root and never deletes one.
+# new set under the backup root and then deletes the old sets, database
+# dumps and release folders docs/adr/0267 names (scripts/deploy/juristid-retention.sh).
 #
 # Decisions that must be made first (docs/open-decisions.md):
 #   RPO     --rpo-hours / MONITOR_RPO_HOURS — how old the newest set may be

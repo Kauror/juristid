@@ -39,7 +39,7 @@ because a decision register people trust is one that shows its own history.
 | Submission/opinion approval and the role of juhatus | Department leadership | Before any structured approval feature |
 | `Töövõit` threshold, evidence and approver | Management + communications/legal | Phase 2 |
 | Independent backup destination and key custodians | Management/IT | Before production go-live |
-| Backup schedule, retention period and what is allowed to delete a set | Management/IT | **Schedule in place since 04.11.2026:** the host's `juristid.cron` takes a set daily at 20:45 UTC (`deploy/unraid-main/RECOVERY.md`, "Has a backup been taken lately?"). Retention and what may delete a set are still open; nothing in the repository deletes one. |
+| Backup schedule, retention period and what is allowed to delete a set | Management/IT | **Schedule in place since 04.11.2026:** the host's `juristid.cron` takes a set daily at 20:45 UTC (`deploy/unraid-main/RECOVERY.md`, "Has a backup been taken lately?"). **Retention decided 23.12.2026 (KO):** every set for a week, then the newest verified one of each week up to 30 days; release folders one week. `scripts/deploy/juristid-retention.sh` deletes the rest after the nightly set (`docs/adr/0267`). |
 | RPO — how much work the Chamber is willing to lose | Department head + management | The installed schedule checks set age against **24 h**; its header reads «Approved RPO: 24 h» (04.11.2026). |
 | RTO — how long the system may take to come back | Department head + management | Before production go-live |
 | Whether `/mnt/user/juristid-main/source` is the only copy of the import corpus | IT | **Answered by the host, 2026-10-29:** it is not — the nightly USB snapshot copies the share (`deploy/unraid-main/RECOVERY.md`, "Host-level copies"). Still same host, same room. |
@@ -58,10 +58,10 @@ same physical disk as the data they protect, so they protect against nothing
 that happens to that disk. `deploy/unraid-main/RECOVERY.md` states the contract
 an off-host copy has to satisfy and deliberately does not pick a destination.
 
-The same applies to the schedule and the retention period. A retention rule
-invented by an engineer and written into a script becomes policy the day
-somebody reads it as one, and this one decides how far back the Chamber can go
-after discovering a problem late. Nothing in the repository deletes a backup.
+The schedule and the retention period were decided by the owner (04.11.2026 and
+23.12.2026: daily, kept a week, then one a week for a month, `docs/adr/0267`). The period decides how far back
+the Chamber can go after discovering a problem late, so changing it is again the
+owner's decision, never an engineer's edit to the script.
 
 RPO and RTO are the same decision asked twice: how much work may be lost, and
 how long recovery may take. Both are business answers. What the repository can

@@ -114,8 +114,31 @@ if [ "$partials" -gt 0 ]; then
   alert "Juristid backup: unfinished runs" "$partials .partial director(y/ies) under $BACKUP_ROOT/sets; they are not backups and nothing removes them."
 fi
 
-# Logs older than 30 days go; the sets never do (nothing in the repository
-# deletes a backup, RECOVERY.md).
+# How long backups and releases are kept (docs/adr/0267), only after a set was
+# sealed tonight. The host's own Juristid dumps follow the same rule when their
+# folder is where the host job puts it (JURISTID_DUMP_DIR overrides). It
+# refuses on its own when the newest set is not verified. A failure here never
+# changes this run's exit status: the backup itself is made. Pause:
+# touch <data-root>/backup-logs/RETENTION-PAUSED.
+if [ "$rc" != 0 ]; then
+  say "SKIP retention: no set was sealed tonight, nothing is deleted"
+elif [ -e "$LOG_DIR/RETENTION-PAUSED" ]; then
+  say "SKIP retention: $LOG_DIR/RETENTION-PAUSED exists"
+else
+  retention_rc=0
+  dump_dir="${JURISTID_DUMP_DIR:-$(dirname -- "$BACKUP_ROOT")/databases/juristid-main-db}"
+  dump_args=()
+  [ ! -d "$dump_dir" ] || dump_args=(--dump-dir "$dump_dir")
+  bash "$REPO/scripts/deploy/juristid-retention.sh" --backup-root "$BACKUP_ROOT" --data-root "$DATA_ROOT" \
+    ${dump_args[@]+"${dump_args[@]}"} --apply --log "$LOG_DIR/retention.log" >>"$LOG" 2>&1 || retention_rc=$?
+  case "$retention_rc" in
+    0) say "OK retention" ;;
+    3) say "SKIP retention: the host lock is held; the next night does it" ;;
+    *) say "WARN retention exit $retention_rc"; alert "Juristid retention did not run" "juristid-retention.sh exit $retention_rc; nothing more was deleted. Read $LOG." ;;
+  esac
+fi
+
+# This wrapper's own logs older than 30 days go; retention.log stays.
 find "$LOG_DIR" -maxdepth 1 -type f -name '*-backup.log' -mtime +30 -delete 2>/dev/null || true
 
 say "END rc=$rc age_rc=$age_rc"

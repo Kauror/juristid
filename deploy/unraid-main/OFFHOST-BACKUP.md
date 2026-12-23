@@ -252,10 +252,10 @@ docker run --rm --env-file <custodian admin env file> -e RESTIC_PASSWORD_FILE=/r
 
 14 daily / 8 weekly / 12 monthly is the proposal, awaiting approval. The object
 lock period at the destination (proposed 30 days) is the floor nothing can go
-below, whichever key is used. Local sets are still never deleted
-(`RECOVERY.md`, "What the script will not do"), so off-host retention decides how
-far back recovery reaches **after the local root itself is lost**, not which
-sets exist.
+below, whichever key is used. Local sets are kept for a
+week, then one a week for a month (`RECOVERY.md`, "How long sets are kept"), so
+off-host retention decides how far back recovery reaches beyond that, and after
+the local root itself is lost.
 
 ## 7. Restoring from the off-host copy
 
