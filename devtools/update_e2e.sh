@@ -2,10 +2,11 @@
 # devtools/update_e2e.sh — the updater end to end (docs/adr/0273, 0274): the real Docker, the real compose file, a real
 # PostgreSQL, real signed releases, the host files installed as deploy/linux-server/UPDATES.md says.
 #
-#   sudo DISPOSABLE_HOST=1 bash devtools/update_e2e.sh OUT_DIR good|failures|power
+#   sudo DISPOSABLE_HOST=1 bash devtools/update_e2e.sh OUT_DIR good|failures|power|new-docker
 #
 #   good      one update with a migration and a data step through the real systemd service, its return, a refused one
 #   failures  each step fails once: what is running afterwards, and which data
+#   new-docker  the image store a fresh Docker 29 has, which names images differently
 #   power     the power goes in each phase: Docker, every container and the updater are killed at once
 #
 # For a machine that is thrown away afterwards (.github/workflows/update-e2e.yml) and never a server: it writes to
@@ -15,7 +16,7 @@ set -uo pipefail
 [ "${DISPOSABLE_HOST:-}" = 1 ] && [ "$(id -u)" = 0 ] || { echo "only as root on a machine that is thrown away" >&2; exit 64; }
 [ -z "$(docker ps -aq --filter label=com.docker.compose.project=juristid-main)" ] || { echo "there is a Juristid here" >&2; exit 64; }
 OUT="$(mkdir -p "${1:?OUT_DIR}" && cd "$1" && pwd)"
-GROUP="${2:?good, failures or power}"
+GROUP="${2:?good, failures, power or new-docker}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT" || exit 1
 W=/var/tmp/juristid-update-e2e
@@ -360,6 +361,29 @@ failures() {
   check "the site is closed and a person is asked for" bash -c "$(declare -f closed); closed && [ -e '$STATE/NEEDS-A-PERSON' ]"
 }
 
+# -- a new Docker ------------------------------------------------------------------------------------------------------------
+
+# The images come from a builder with the older store, as GitHub's; the server has the new one.
+new_docker() {
+  local classic
+  release table table migrations=$TABLE previous=1
+  docker save "juristid-main-web:$(tag old)" -o "$W/old.tar"
+  classic="$(docker image inspect -f '{{.Id}}' "juristid-main-web:$(tag table)")"
+  C --profile ops down --remove-orphans >/dev/null 2>&1
+  [ -s /etc/docker/daemon.json ] || echo '{}' >/etc/docker/daemon.json
+  jq '.features["containerd-snapshotter"] = true' /etc/docker/daemon.json >"$W/daemon.json" && cp "$W/daemon.json" /etc/docker/daemon.json
+  systemctl restart docker.service
+  docker info >"$OUT/docker-info.log" 2>&1
+  SCENARIO=new-docker
+  check "this Docker has the new image store" grep -q "io.containerd.snapshotter" "$OUT/docker-info.log"
+  docker load -i "$W/old.tar" >>"$OUT/start.log" 2>&1
+  begin new-docker
+  update table 0
+  check "the new version runs" runs table
+  check "Docker does call the image something else here" test "$(docker image inspect -f '{{.Id}}' "juristid-main-web:$(tag table)")" != "$classic"
+  check "nothing is left behind" nothing_left
+}
+
 # -- power ---------------------------------------------------------------------------------------------------------------------
 
 # The power goes in PHASE: no program gets to finish anything. Then the machine starts again: Docker starts what was running,
@@ -409,7 +433,7 @@ power() {
     resumed_with 4; check "the previous version runs" runs old; check "no data was lost" test "$(data_now)" = "$BEFORE"; check "nothing is left behind" nothing_left; }
 }
 
-case "$GROUP" in good | failures | power) "$GROUP" ;; *) die "no group $GROUP" ;; esac
+case "$GROUP" in good | failures | power) "$GROUP" ;; new-docker) new_docker ;; *) die "no group $GROUP" ;; esac
 
 # No password and no key in what is kept.
 printf '%s\n' "$SUPER_PW" "$APP_PW" "$MIG_PW" "$BAK_PW" "PRIVATE KEY" >"$W/secrets"
