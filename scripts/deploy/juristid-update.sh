@@ -443,10 +443,13 @@ esac
 
 # -- 3. the image, and the migrations it would run --------------------------------------------
 
-printf '%s\n' "$TARGET_TAG" >>"$STATE/loaded"
-gzip -dc -- "$WORK/$ARCHIVE" | docker load >/dev/null || refuse "the image could not be loaded"
-loaded="$(docker image inspect --format '{{.Id}}' "$IMAGE:$TARGET_TAG" 2>/dev/null)" ||
-  refuse "the archive did not hold $IMAGE:$TARGET_TAG"
+image_id() { docker image inspect --format '{{.Id}}' "$IMAGE:$TARGET_TAG" 2>/dev/null; }
+# An attempt a quarter of an hour ago may have loaded the very same image.
+if [ "$(image_id || true)" != "$(field .image.id)" ]; then
+  printf '%s\n' "$TARGET_TAG" >>"$STATE/loaded"
+  gzip -dc -- "$WORK/$ARCHIVE" | docker load >/dev/null || refuse "the image could not be loaded"
+fi
+loaded="$(image_id)" || refuse "the archive did not hold $IMAGE:$TARGET_TAG"
 [ -n "$loaded" ] || refuse "the loaded image has no id"
 verify --loaded-image-id "$loaded"
 rm -f -- "${WORK:?}/$ARCHIVE"

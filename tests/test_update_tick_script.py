@@ -122,6 +122,19 @@ def test_every_kind_has_its_own_moment(site, change, now, goes):
     assert site.serves(NEW_TAG if goes else OLD_TAG)
 
 
+def test_a_missed_release_that_changes_data_waits_and_says_so(site):
+    steps = {"data_steps": [["apply_list"]], "kind": "chosen"}
+    site.upload(not_before="2026-12-24T09:30:00Z", **steps)
+    for _ in range(2):
+        assert site.tick().returncode == 0
+    assert site.serves(OLD_TAG)
+    assert [line.split(" | ")[0] for line in site.told()] == ["WARN missed-5"]
+    # Published again with a new time, it goes.
+    site.upload(6, not_before="2026-12-25T01:30:00Z", **steps)
+    assert site.tick().returncode == 0
+    assert site.serves(NEW_TAG)
+
+
 def test_night_hours_may_pass_midnight(site):
     site.settings(UPDATE_NIGHT_FROM="23:30", UPDATE_NIGHT_UNTIL="02:30")
     site.upload()

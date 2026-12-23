@@ -16,14 +16,15 @@
 # WHEN
 #
 #   urgent     at once, day or night
-#   chosen     from the chosen time, for two hours; missed, it goes with the ordinary ones
+#   chosen     from the chosen time, for two hours; missed, it goes with the ordinary ones,
+#              unless it changes data: then it waits for a new release, and somebody is told
 #   ordinary   between UPDATE_NIGHT_FROM and UPDATE_NIGHT_UNTIL (local time, HH:MM), which must
 #              stay clear of the nightly backup and the nightly jobs
 #
 # WHO IS TOLD
 #
 # The command in UPDATE_NOTIFY, with the monitor's own arguments (-e -s -d -i): installed, went
-# back, needs a person, waits for IT, no contact for three days. The same thing at most once a
+# back, needs a person, waits for IT, missed its time, no contact for three days. The same thing at most once a
 # day. A test server tells nobody; its status file says the same. Nothing is sent to GitHub.
 #
 # More settings, in the updater's file: UPDATE_REPOSITORY (owner/name), UPDATE_NIGHT_FROM,
@@ -237,7 +238,13 @@ is_time() {
     ordinary) is_night ;;
     chosen)
       at="$(date -d "$(field .not_before)" +%s)"
-      [ "$NOW" -ge "$at" ] && { [ "$NOW" -lt $((at + 7200)) ] || is_night; }
+      [ "$NOW" -ge "$at" ] || return 1
+      [ "$NOW" -ge $((at + 7200)) ] || return 0
+      if [ "$(field '.data_steps | length')" != 0 ]; then
+        tell "missed-$SEQUENCE" WARN "$VERSION changes data and missed its chosen time. It waits for a new release with a new time"
+        return 1
+      fi
+      is_night
       ;;
     *) return 1 ;;
   esac

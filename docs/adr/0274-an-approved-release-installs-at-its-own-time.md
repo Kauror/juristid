@@ -14,14 +14,16 @@ version fails after opening, and tell people, on a server where nobody signs in.
 1. **It asks, nobody pushes.** The server reads the repository's public releases over HTTPS without a login. The tag
    `<class>-<sequence>` is a hint about what to try first; only the signature decides.
 2. **Three kinds of moment.** *Urgent* goes at once. *Chosen* goes from its time for two hours, and a missed one goes with
-   the ordinary ones, so a server that was off at night does not close the site at ten in the morning. *Ordinary* goes in
+   the ordinary ones, so a server that was off at night does not close the site at ten in the morning.
+   A release with data steps is never ordinary, and a missed one waits for a new release and tells somebody: when it fails
+   after opening a person has to decide, and at night nobody is there. *Ordinary* goes in
    the night hours in the settings.
 3. **A return release that is approved before its update was installed calls that update off.** So one button serves both
    before and after.
 4. **Half an hour of watching after opening**, inside `juristid-update.sh`: three bad looks in a row put the previous version
    back on the same database, when it is proven there. The release counts as installed only after that.
 5. **Messages through the monitor's command**, at most one a day for one thing: installed, went back, a person is needed, IT
-   is needed, no contact with GitHub for three days. A test server sends none. Nothing is sent to GitHub.
+   is needed, a release with data steps missed its time, no contact with GitHub for three days. A test server sends none. Nothing is sent to GitHub.
 6. **It cleans up after itself only:** its downloads, and images it loaded itself, keeping the running one and the one
    before. On a test server, where the nightly backup and its retention rest, it keeps the last two of its own backup sets.
 

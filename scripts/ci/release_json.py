@@ -133,6 +133,9 @@ def problems(doc: Any) -> list[str]:
         doc["kind"] == "urgent" and doc["migrations"] == [] and doc["data_steps"] == []
     ):
         found.append("a return is urgent and changes no data")
+    # When it fails after opening, a person decides: not in a night when nobody is there.
+    if doc["kind"] == "ordinary" and doc["data_steps"]:
+        found.append("a release that changes data is not an ordinary one")
     if doc["kind"] == "ordinary" and doc["migrations"] and not doc["previous_works_on_schema"]:
         found.append(
             "the previous version is not proven on the new schema: not an ordinary release"

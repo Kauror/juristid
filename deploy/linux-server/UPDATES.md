@@ -43,6 +43,11 @@ Everything is under `<data root>/update/`.
 | The details of one update | `attempts/<sequence>-<time>/` |
 | Stop updates for now | create the file `PAUSED`; remove it to go on |
 
+Is the timer alive? The first command shows its last and next run, the second when GitHub last answered:
+
+    systemctl list-timers juristid-update.timer
+    date -d "@$(cat /srv/juristid/update/last-contact)"
+
 A pause does not leave a started update half done: that one is finished or put back first.
 
 ## When a message says that a person is needed
@@ -72,6 +77,10 @@ Ask the developers whether it is still needed for finding the fault. Then list t
     docker exec juristid-main-db psql -U juristid -d postgres -c 'DROP DATABASE juristid_failed_12_20270115020304'
 
 Never drop the one called `juristid`: that is the real one.
+
+## When a message says that a release missed its chosen time
+
+It changes data, so it does not install itself at another hour. The developers publish it again with a new time.
 
 ## When a message says that an update waits for IT
 

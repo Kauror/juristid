@@ -49,8 +49,8 @@ case "$1" in
   rm) exit 0 ;;
   stop) shift 3; gate stop; say "stop $*"
     for c in "$@"; do grep -v "^${c#juristid-main-}|" running > r2; mv r2 running; done; exit 0 ;;
-  load) cat > /dev/null; gate load; say load; exit 0 ;;
-  image) cat image-id; exit 0 ;;
+  load) cat > /dev/null; gate load; say load; touch loaded; exit 0 ;;
+  image) [ -e loaded ] || exit 1; cat image-id; exit 0 ;;
 esac
 [ "$1" = compose ] || exit 97
 shift
@@ -198,6 +198,8 @@ class Server:
             "archive_bytes": len(ARCHIVE),
             "archive_sha256": hashlib.sha256(ARCHIVE).hexdigest(),
         }
+        if change.get("data_steps"):
+            change = {"kind": "urgent", **change}  # never an ordinary one
         doc = _doc(image=image, **change)
         shutil.rmtree(self.release, ignore_errors=True)
         self.release.mkdir()
@@ -305,6 +307,13 @@ def test_a_check_changes_nothing(server):
     done = server.run("--release-dir", str(server.release), "--check")
     assert done.returncode == 0 and "MAY BE INSTALLED r200" in done.stdout
     assert _untouched(server)
+
+
+def test_an_image_that_is_there_already_is_not_loaded_again(server):
+    server.put("plan", "[ ]  core.0006_x\n")
+    assert server.run().returncode == 1
+    assert server.run().returncode == 1
+    assert server.calls().count("load") == 1
 
 
 def test_data_steps_and_the_search_index_run_before_the_trial(server):

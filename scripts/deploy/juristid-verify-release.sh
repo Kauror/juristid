@@ -117,7 +117,9 @@ bad="$(jq -r '
       (if .is_return == true and (.kind != "urgent" or .migrations != [] or .data_steps != [])
         then "a return is urgent and changes no data" else empty end),
       (if .kind == "ordinary" and .migrations != [] and .previous_works_on_schema != true
-        then "the previous version is not proven on the new schema" else empty end)
+        then "the previous version is not proven on the new schema" else empty end),
+      (if .kind == "ordinary" and .data_steps != []
+        then "a release that changes data is not an ordinary one" else empty end)
     ] | join("; ")
   end' "$DOC" 2>/dev/null)" || refuse "the document cannot be judged"
 [ -z "$bad" ] || refuse "$bad"
