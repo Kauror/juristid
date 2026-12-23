@@ -354,6 +354,8 @@ production; and for the five records with no status line, add one when the recor
 **Numbers with no record on this branch.** `tests/test_architecture_decisions.py`
 requires every gap in the numbering to be named here:
 
+- 0267 — how long backups are kept; the record is in pull request 1060. This line goes when that merges.
+- 0268 — the full export; the record is in pull request 1061. This line goes when that merges.
 - 0255 — reserved for «AI helpers test bed», PR 877 (not yet merged). The record lands with that PR,
   which then removes this line.
 - 0246 — reserved for «LimeSurvey», PR 813 (not yet merged; waiting on the owner). The record lands
