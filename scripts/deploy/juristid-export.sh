@@ -121,6 +121,11 @@ for kept in "$DATA_ROOT/.." "$BACKUP_ROOT"; do
     "$kept_below"*) die "$OUT is inside $kept, which is copied every night. The export is restricted content and must not be copied with it; choose another folder." ;;
   esac
 done
+# The share the historical corpus is in. The host's own backup to a USB disk copies it
+# every night and keeps the old copies.
+case "$out_below" in
+  /juristid-main/*) die "$OUT is in the juristid-main share, which is copied to the USB backup every night. The export is restricted content and must not be copied with it; choose another folder." ;;
+esac
 
 if [ "$REQUESTED" = 1 ]; then
   # Docker makes a missing folder as root's, and the application has to write here.

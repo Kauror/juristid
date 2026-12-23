@@ -403,8 +403,9 @@ services:
       # away from having nothing to re-run against (Stage-2D brief 54).
       - ${JURISTID_SOURCE_ROOT:-/mnt/user/juristid-main/source}:/srv/historical-source:ro
       # Haldus -> Eksport (docs/adr/0268 §10): finished exports wait here for their seven
-      # days. Outside appdata and the backup root, so no nightly copy takes them along.
-      - ${JURISTID_EXPORT_ROOT:-/mnt/user/juristid-main/eksport/juristid-eksport}:/app/eksport
+      # days. In a share no nightly copy takes: not appdata, the backup root or juristid-main,
+      # which the host's USB backup copies and keeps.
+      - ${JURISTID_EXPORT_ROOT:-/mnt/user/tmp/juristid-haldus/juristid-eksport}:/app/eksport
       # Held uploads and `Uus teema` staging, READ-WRITE: this is the process
       # that receives a file, holds it across a refused save, promotes it on
       # `Loo teema` and deletes it afterwards.

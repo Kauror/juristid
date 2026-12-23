@@ -39,6 +39,8 @@ OWN_PREFIXES = (
     "/mnt/user/appdata/juristid-main",
     "/mnt/user/juristid-main",
     "/mnt/disk1/appdata/juristid-main/",
+    # Finished exports, in a share no nightly copy takes (docs/adr/0268 §10).
+    "/mnt/user/tmp/juristid-haldus/",
 )
 
 
@@ -240,7 +242,8 @@ def test_every_bind_mount_stays_inside_the_juristid_main_subtree(
     # `web` (read-only), is one more bind on each. Nine since ADR 0260: `web` reads the
     # Claude key line of config/register-watch.env (read-only, owner 15.12). Twelve since
     # ADR 0270: `file-scanner` reads evidence, and `clamav` its two settings files. Thirteen since
-    # ADR 0268 §10: `web` hands out finished exports.
+    # ADR 0268 §10: `web` hands out finished exports, from a share no nightly copy takes.
+    assert "JURISTID_EXPORT_ROOT:-/mnt/user/tmp/" in COMPOSE.read_text(encoding="utf-8")
     assert seen == 13
 
 

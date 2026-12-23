@@ -49,7 +49,9 @@ named by key. Neither answers «give me this Teema, whole»: the first has no fi
    * **Starting and every download ask for a proof of the person (password and phone code) no older than ten minutes**,
      like every change to an account. Every download leaves its own row in the security log, before the first byte.
    * **Seven days, then gone.** The same job deletes them, and every folder no finished export owns, a half-made one
-     included. «Kustuta» deletes at once. The files are outside appdata and the backup root, so no copy outlives them.
+     included. «Kustuta» deletes at once. The files are in a share
+     no nightly copy takes, so no copy outlives them. (The first drawing had them in the `juristid-main` share, which
+     the host's USB backup does copy; the script now refuses it.)
    * `production_status` is red when a request has waited for a day or files outlive their days by one.
 11. **A file the virus check holds stays inside** (ADR 0270). It is listed in `puudu.csv` with that reason, and the
    check counts it as explained only when the database says the same content is locked. The record and its text leave.
