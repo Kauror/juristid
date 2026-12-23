@@ -108,6 +108,7 @@ done
 HOST_VERSION="$(cat "$SCRIPT_DIR/HOST_VERSION")"
 
 JURISTID_PROJECT="$JURISTID_PRODUCTION_PROJECT"
+require_known_project "$JURISTID_PROJECT"
 IMAGE=juristid-main-web
 ONE_OFF="$JURISTID_PROJECT-update-step"
 STATE="$DATA_ROOT/update"
@@ -367,6 +368,14 @@ if [ -e "$JOURNAL" ]; then
   exec > >(tee -a "$ATTEMPT/log") 2>&1
   note "an update to $VERSION was interrupted in phase $PHASE"
   take_host_lock update || wait_for "the host lock is held ($(host_lock_owner))"
+  # After a power cut the database repairs itself first. Nothing is judged before it answers.
+  waited=0
+  until sql postgres "SELECT 1" >/dev/null 2>&1; do
+    [ "$waited" -lt "${JURISTID_UPDATE_DATABASE_SECONDS:-600}" ] ||
+      wait_for "the database does not answer, and an update to $VERSION is unfinished"
+    sleep 5
+    waited=$((waited + 5))
+  done
   case "$PHASE" in opening | watching) open_site ;; esac
   go_back "interrupted in phase $PHASE"
 fi
