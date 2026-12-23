@@ -275,6 +275,7 @@ jobs:
         run: |
           set -euo pipefail
           git show "$WORKFLOW_SHA:scripts/ci/release_image_record.py" > "$RUNNER_TEMP/release_image_record.py"
+          git show "$WORKFLOW_SHA:scripts/ci/image_is_public.py" > "$RUNNER_TEMP/image_is_public.py"
           scanned="$(docker image inspect "juristid-main-web:$SHORT" --format '{{.Id}}')"
           mkdir -p image-scan
           trivy() {
@@ -328,6 +329,8 @@ jobs:
           docker save "juristid-main-web:$SHORT" | gzip -1 > "$archive"
           archive_image_id="$(python3 "$RUNNER_TEMP/release_image_record.py" archive --archive "$archive" --image-id "$image_id" | sed -n 's/^ARCHIVE_IMAGE_ID=//p')"
           test "$archive_image_id" = "$image_id" || { echo "the archive holds ${archive_image_id:-nothing readable}, not $image_id"; exit 1; }
+          # The archive is public with a signed release (docs/adr/0272): nothing in it may be ours alone.
+          python3 "$RUNNER_TEMP/image_is_public.py" "$archive" --revision "$FULL"
           size="$(stat -c %s "$archive")"
           digest="$(sha256sum "$archive" | cut -d' ' -f1)"
           {

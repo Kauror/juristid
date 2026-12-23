@@ -32,6 +32,9 @@ archive is that image. Nothing in the artifact says that somebody approved it, o
 7. **The two sides share their tests.** The builder runs in Python on GitHub, the check in bash and jq on the server,
    which has no Python. `tests/test_release_json.py` puts the same good and bad documents through both.
 
+8. **An archive anybody can download holds nothing of ours that is not public already:** `scripts/ci/image_is_public.py` reads
+   every layer of it before a release is saved.
+
 A release that needs newer host files gives its own exit status (3): the server waits, and nothing is wrong.
 
 ## Alternatives
