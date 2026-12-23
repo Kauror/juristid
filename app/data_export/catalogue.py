@@ -72,6 +72,7 @@ LEFT_OUT: dict[str, str] = {
     "legacy_import.OpinionArchiveSearchDocument": REBUILT,
     "legacy_import.CurrentRegisterState": REBUILT,
     "contenttypes.ContentType": SYSTEM,
+    "core.InstanceMark": SYSTEM,
     "core.NightlyStepRecord": SYSTEM,
     "matters.MatterSaveOnce": SYSTEM,
     # A form nobody has saved yet; swept when it expires.

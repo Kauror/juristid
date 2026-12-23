@@ -204,6 +204,15 @@ MONITOR_SCANNER_PROFILE_ON="${MONITOR_SCANNER_PROFILE_ON:-0}"
 [ -n "$MONITOR_COMPOSE_FILE" ] || monitor_cannot_run "$ENV_FILE sets no MONITOR_COMPOSE_FILE"
 [ -n "$MONITOR_DATA_ROOT" ] || monitor_cannot_run "$ENV_FILE sets no MONITOR_DATA_ROOT"
 [ -n "$MONITOR_BACKUP_ROOT" ] || monitor_cannot_run "$ENV_FILE sets no MONITOR_BACKUP_ROOT"
+# A test instance alerts nobody and reports to nobody (docs/adr/0271): no check, no
+# heartbeat, no reading of the update list. `logs` stays: a release runs it before it
+# replaces the containers, and it only copies their logs aside. Only exactly `test`: with a
+# role that is a mistake everything is checked, and the mistake is reported.
+INSTANCE_KIND="$(instance_kind "$MONITOR_DATA_ROOT/config/juristid.env")"
+if [ "$TIER" != logs ] && [ "$INSTANCE_KIND" = test ]; then
+  note "Juristid monitor, tier $TIER: not the live instance, nothing checked or sent"
+  exit 0
+fi
 if [ "$TIER" = daily ]; then
   case "$MONITOR_RPO_HOURS" in
     '' | *[!0-9]*) monitor_cannot_run "$ENV_FILE sets no MONITOR_RPO_HOURS. The backup age limit is the RPO, a decision (docs/open-decisions.md); it has no default here either." ;;
@@ -394,6 +403,16 @@ check_containers() {
     report containers CRIT "not running or unhealthy:$down. See deploy/unraid-main/README.md, Everyday operations (the stack's ps and logs)."
   else
     report containers ok "every expected container is running"
+  fi
+}
+
+#: The role decides what may reach outside and whether this monitor speaks at all, so a
+#: value that is neither is an alarm of its own. The value is never repeated.
+check_instance_role() {
+  if [ "$INSTANCE_KIND" = unknown ]; then
+    report instance_role CRIT "JURISTID_INSTANCE_ROLE in config/juristid.env is neither live nor test, or the file cannot be read. The nightly cycle and the sync do not run until it is corrected; the backup does. docs/adr/0271."
+  else
+    report instance_role ok "the instance role is $INSTANCE_KIND"
   fi
 }
 
@@ -601,7 +620,11 @@ check_nightly() {
     return 0
   done
   if [ -f "$state/$night.refused" ]; then
-    report nightly WARN "night $night: the cycle refused to start ($(cut -c1-160 "$state/$night.refused")). A release or a restore held the cycle lock at 00:00 Tallinn."
+    if grep -q '^refused [^ ]* role: ' "$state/$night.refused"; then
+      report nightly WARN "night $night: the cycle refused to start: JURISTID_INSTANCE_ROLE is neither live nor test (docs/adr/0271)."
+    else
+      report nightly WARN "night $night: the cycle refused to start ($(cut -c1-160 "$state/$night.refused")). A release or a restore held the cycle lock at 00:00 Tallinn."
+    fi
     return 0
   fi
   if [ -f "$state/$night.started" ]; then
@@ -986,6 +1009,7 @@ digest() {
 note "Juristid monitor, tier $TIER, $(date -u +%FT%TZ)"
 case "$TIER" in
   fast)
+    check_instance_role
     check_containers
     check_healthz
     check_database
@@ -998,6 +1022,7 @@ case "$TIER" in
     collect_logs
     ;;
   daily)
+    check_instance_role
     check_backup_age
     check_partials
     check_dump_age

@@ -526,6 +526,11 @@ step "Not finished"
 cat <<'NEXT'
 The data is back. Nothing has been verified and nothing is published yet.
 
+  0. ON A TEST SERVER ONLY, before anything is started: say in the database
+     that it is a copy (docs/adr/0271). Refused unless juristid.env has
+     JURISTID_INSTANCE_ROLE=test:
+       docker compose ... run --rm --no-deps web python manage.py instance_mark --set-test
+
   1. prove the code matches the schema and the mounts:
        docker compose ... exec -T web python manage.py deployment_readiness
 
