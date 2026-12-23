@@ -91,7 +91,8 @@ update() {
   last="$(grep -E '^(RESULT|REFUSED|WAITS|release refused:|a person)' "$STATE/last-run.log" | tail -n 1 || true)"
   case "$rc" in
     0) [[ "$last" != "RESULT installed"* ]] || { tell "installed-${SEQUENCE:-resumed}" INFO "${VERSION:-the interrupted version} is installed"; tidy; } ;;
-    3) ;; # The next run asks again.
+    3) # The next run asks again. With an update half done the site may be closed meanwhile.
+      [ ! -e "$STATE/journal" ] || tell unfinished CRIT "an update is unfinished and has to wait. $last" ;;
     4) tell "back-${SEQUENCE:-resumed}" WARN "the previous version is running again. $last" ;;
     5) tell needs-a-person CRIT "a person is needed. $last" ;;
     *) tell "refused-${SEQUENCE:-resumed}" WARN "the update did not start. $last" ;;

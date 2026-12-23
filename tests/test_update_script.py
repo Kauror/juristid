@@ -102,6 +102,10 @@ if [ "$1" = pg_restore ]; then
   cat > /dev/null; say "pg_restore"; gate pg_restore; echo juristid >> dbs; exit 0
 fi
 q="${*: -1}"
+# `db-silent` holds N: the database is still repairing itself, N questions long.
+if [ -s db-silent ]; then
+  n="$(cat db-silent)"; [ "$n" -le 0 ] || { echo $((n - 1)) > db-silent; exit 2; }
+fi
 case "$q" in
   *pg_database_size*) echo 1048576 ;;
   *pg_get_userbyid*) cat db-owner ;;
@@ -248,6 +252,7 @@ class Server:
                 "JURISTID_UPDATE_START_SECONDS": "0",
                 "JURISTID_UPDATE_WATCH_SECONDS": self.watch,
                 "JURISTID_UPDATE_LOOK_SECONDS": "0",
+                "JURISTID_UPDATE_DATABASE_SECONDS": "5",
                 "JURISTID_UPDATE_NOW": str(self.now),
             },
         )
@@ -553,6 +558,28 @@ def test_an_interrupted_update_is_put_back_first(server, step, restored):
     assert server.serves(OLD_TAG)
     assert ("pg_restore" in server.calls()) is restored
     assert server.run("--resume").returncode == 0
+
+
+def test_after_a_power_cut_the_database_gets_time_to_repair_itself(server):
+    server.put("fail-migrate")
+    server.put("die-pg_restore")
+    server.run()
+    server.put("db-silent", "1")
+    done = server.run("--resume")
+    assert done.returncode == 4, done.stdout + done.stderr
+    assert server.serves(OLD_TAG)
+
+
+def test_a_database_that_stays_silent_is_waited_for_and_nobody_gives_up(server):
+    server.put("die-migrate")
+    server.run()
+    server.put("db-silent", "99")
+    assert server.run("--resume").returncode == 3
+    assert (server.state / "journal").exists()
+    assert not (server.state / "NEEDS-A-PERSON").exists()
+    server.put("db-silent", "0")
+    assert server.run("--resume").returncode == 4
+    assert server.serves(OLD_TAG)
 
 
 @pytest.mark.parametrize("step", ["renamed", "pg_restore"])
