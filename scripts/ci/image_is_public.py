@@ -13,6 +13,9 @@ A signed release puts the image archive where anybody can download it. This read
   the base image;
 * the image's own settings and its history name no variable with a secret's name.
 
+Two limits. Compiled files (.pyc) and what `collectstatic` wrote are matched by name, not by
+content. Files in the system's and the packages' folders are looked at by name only.
+
 Prints what it found and exits 1; 0 and one line when there is nothing. Standard library only.
 """
 
