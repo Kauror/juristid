@@ -29,7 +29,7 @@ Lovable is followed one way by `scripts/deploy/juristid-lovable-sync.sh`
 (`manage.py lovable_sync`, from cron, under the host lock;
 [ADR 0192](../../docs/adr/0192-the-lovable-pilot-teemad-follow-lovable-nightly-one-way.md),
 [ADR 0201](../../docs/adr/0201-lovable-is-observed-wider-than-the-pilot-read-only.md)),
-in COMPARE mode: APPLY is not authorised. The Excel-register era (2026-08 to
+in the mode its database control row holds (APPLY since 2026-11-14). The Excel-register era (2026-08 to
 2026-10) — importing the historical corpus, the Excel register import and
 refreshing the register — is over: its commands and their procedures were
 removed on 2026-12-23 and are at the Git tag `excel-register-import-last`. The
@@ -620,7 +620,7 @@ The figures above are the rate already stored (a repeat prints `rate already pre
 > 2026-11-03 and its code was removed on 2026-12-23. It is at the Git tag
 > `excel-register-import-last`; ADR 0045 and ADR 0053 record how the 21.08,
 > 28.08 and 01.09 workbooks were applied. The recurring register operation is
-> now the nightly `lovable_sync` comparison (ADR 0192, COMPARE only).
+> now the nightly `lovable_sync` run (ADR 0192).
 
 ### Two related commands
 

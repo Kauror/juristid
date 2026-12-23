@@ -159,8 +159,8 @@ and do nothing in production:
   `LOVABLE_PILOT_ENABLED`); those flags must stay
   unset on every service, and are set only on the one-off container of a
   separately approved data operation. They are unrelated to the **live** Lovable nightly synchronisation,
-  which is controlled by `JURISTID_LOVABLE_SYNC` and its database control row
-  and runs in COMPARE mode only; APPLY is not authorised
+  which is controlled by `JURISTID_LOVABLE_SYNC` and its database control row;
+  the row holds its mode (APPLY since 2026-11-14)
   ([ADR 0192](docs/adr/0192-the-lovable-pilot-teemad-follow-lovable-nightly-one-way.md)).
 
 [`docs/open-decisions.md`](docs/open-decisions.md) lists what still belongs to
