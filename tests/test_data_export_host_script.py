@@ -105,6 +105,7 @@ def test_it_runs_the_live_image_under_the_lock_with_its_own_ceiling(host):
     assert "run --rm --no-deps -T --name juristid-data-export" in called
     assert "timeout -k 30 7200 nice -n 19 python manage.py export_all_data" in called
     assert "--reason kolimise proov" in called
+    assert "--zip-mb 1000" in called
     assert "tag=abc123def456" in called
     override = (host.fake / "override").read_text()
     assert "mem_limit: 1500m" in override

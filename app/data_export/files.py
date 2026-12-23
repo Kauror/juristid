@@ -11,10 +11,13 @@ from typing import Any, BinaryIO
 
 from app.documents.filenames import canonical_filename
 
-#: Long enough to recognise a file by, short enough that the whole path stays
-#: under Windows' 260 characters when the folder is copied to a desktop.
-FILE_NAME_LIMIT = 100
-FOLDER_TITLE_LIMIT = 50
+#: Long enough to recognise a file by, short enough for Windows, whose own
+#: unpacking stops at 260 characters: the longest path of an export is
+#: `PATH_LIMIT`, which leaves 80 for the folder it is unpacked into.
+FILE_NAME_LIMIT = 80
+FOLDER_TITLE_LIMIT = 40
+LOOSE_NAME_LIMIT = 60
+PATH_LIMIT = 180
 CHUNK = 1 << 20
 
 _FORBIDDEN = re.compile(r'[<>:"/\\|?*]')

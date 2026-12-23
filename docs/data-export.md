@@ -11,11 +11,14 @@ leaving it, or for building something else on the same content.
 ```
 juristid-eksport-2026-12-23-1130/
   LOEMIND.txt        what is where, and the result of the check
+  Juristid.xlsx      every Teema, every file, and what has no Teema, with links that open the page or the file
   index.html         every Teema; open it in a browser
   teemad.csv         the same list for Excel
   failid.csv         every file: where it is, whose it is, size, SHA-256
   puudu.csv          files that could not be included, with the reason
   kontroll.json      the export compared with the database
+  VORMING.txt        how the data is built, for somebody loading it into another system
+  kontrollsummad.txt SHA-256 of every file above and below
   teemad/2026/2026_14 Pealkiri/
     teema.html       the Teema as a page
     teema.json       the same and the rest of it, for a program
@@ -28,6 +31,14 @@ juristid-eksport-2026-12-23-1130/
 * A file name keeps what it was, except characters Windows refuses. A second file of the same name gets « (2)».
 * `teema.json` puts a readable `<column>_nimi` beside every id.
 * `failid.csv` is the map for a program: its `kirje` and `kirje_id` lead to the row in `andmed/`.
+
+### As downloads
+
+With `--zip-mb` (the host script asks for 1000) the folder is handed over as ZIP files instead: `ulevaade` (lists and
+tables), `teemad-<years>` and `teemata`. Small years share a file, a large year has several, and a Teema is never split.
+Beside them are their checksums and `KUIDAS.txt`, which says how to put them together: unpack every one into the same
+folder. Paths are kept to 180 characters so that Windows' own unpacking takes them. Every part is read back before the
+unpacked folder is removed.
 
 Left out on purpose, each with its row count in `kontroll.json`: passwords, codes, tokens, sessions and the security
 log; people's private notes and settings; the search index and everything else that is computed from what is here;
@@ -63,7 +74,7 @@ scripts/deploy/juristid-export.sh \
 * **Memory.** The export runs in a container of its own (`juristid-data-export`) from the image the live `web` runs,
   with a ceiling of 2 GB (`--memory`) and no swap. Running out ends the export, not the register.
 * **Space.** The command adds up what it may write at most before it starts, and looks again before every file, page
-  and table. It stops rather than leave less than `--reserve-gb` (20) free.
+  and table. ZIP files need twice as much while they are made. It stops rather than leave less than `--reserve-gb` (20) free.
 * **A release meanwhile** is refused by its own preflight until the export ends. To make room for one, stop the export
   with Ctrl+C: the script removes its container and gives the locks back.
 * If the script itself was killed, its container may still be reading: `docker rm -f juristid-data-export`. The host
@@ -80,3 +91,25 @@ every file's content by reading it back.
   not complete; go to RECOVERY.md Scenario C.
 * `juristidi_oma` = `ei`: a file named on an old OneNote page whose content was never taken over. It is listed
   and does not make the export incomplete.
+
+## Building Juristid up again from an export
+
+```bash
+manage.py migrate                                # an empty database, the export's own revision
+manage.py load_export --from <the unpacked «juristid» folder>
+manage.py rebuild_search_index
+manage.py rebuild_document_derivatives --all     # the text read out of the files, from the files
+```
+
+`andmed/versioon.json` names the revision whose tables these are. Load with that one, and migrate afterwards.
+
+The command first checks that every part was unpacked and nothing has changed since. It refuses a database that holds a
+Teema, a file or an account, so it cannot be aimed at a register in use. Everything goes in within one transaction,
+every key between rows is checked, and then every table is compared with the export line by line and every file by its
+checksum.
+
+People come back as names, without a password and without rights: an export holds neither. Make an administrator the way
+a new installation does. What `app/data_export/catalogue.py` leaves out (private notes, settings, the security log) is
+not there.
+
+`tests/test_data_export_parts.py` does the whole round on invented data at every change.
