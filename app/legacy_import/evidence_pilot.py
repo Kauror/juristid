@@ -1279,7 +1279,7 @@ class _Writer:
         from app.audit.enums import SecurityEventType
         from app.audit.services import record_security_event
         from app.legacy_import.models import ImportBatch, ReconciliationStatus
-        from app.matters.services import reserve_matter_reference
+        from app.matters.matter_create_services import reserve_matter_reference
 
         snapshot = self.package.get("snapshot") or {}
         self.batch = ImportBatch.objects.create(
@@ -1456,8 +1456,8 @@ class _Writer:
 
     def write_topic(self, topic_plan: TopicPlan) -> Any:
         from app.matters.enums import DataQualityTier, RecordMode
+        from app.matters.matter_create_services import create_imported_matter
         from app.matters.response_deadlines import request_response_deadline
-        from app.matters.services import create_imported_matter
 
         topic = topic_plan.topic
         year, number = parse_reference(topic["reference"])  # type: ignore[misc]

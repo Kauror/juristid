@@ -43,6 +43,7 @@ from app.matters.external_position_forms import (
 from app.matters.intake import (
     named_addressees,
 )
+from app.matters.matter_edit_services import resolve_addressee
 from app.matters.matter_page_support import (
     ENGAGEMENT_READ_PARAM,
     ENGAGEMENT_READ_QUERY,
@@ -73,7 +74,6 @@ from app.matters.services import (
     ExternalPositionConflict,
     ProceduralLinkConflict,
     correct_external_position,
-    resolve_addressee,
 )
 from app.matters.stage_episodes import (
     offered_next_stages,

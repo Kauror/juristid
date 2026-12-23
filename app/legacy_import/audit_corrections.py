@@ -323,7 +323,7 @@ def _sent_date(row: dict[str, Any], actor: Any, report: AuditCorrectionReport) -
 
 
 def _received_date(row: dict[str, Any], actor: Any, report: AuditCorrectionReport) -> None:
-    from app.matters.services import set_matter_dates
+    from app.matters.matter_edit_services import set_matter_dates
 
     matter = _matter(row.get("teema", ""))
     day = _day(row.get("received_on", ""))

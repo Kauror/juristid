@@ -114,7 +114,7 @@ def set_koda_initiative(*, matter: Any, value: bool, actor: Any = None) -> Any:
     is in the event's payload. Unmarking clears only `Koja algatus`; a Teema on
     another track is left exactly as it is.
     """
-    from app.matters.services import change_track
+    from app.matters.matter_edit_services import change_track
 
     if value and not is_koda_initiative(matter):
         return change_track(matter=matter, track=Track.KODA_INITIATIVE, actor=actor)

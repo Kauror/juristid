@@ -22,7 +22,7 @@ the inbox already routes such a Teema's checks to management
 reaches nobody, and the head must not be told it was sent (code QA W1-01).
 
 **The request follows the Teema** (code QA W1-02). It is addressed to whoever
-owns the Teema, so a hand-over (`matters.services.assign_matter`: the header's
+owns the Teema, so a hand-over (`matters.assignment_services.assign_matter`: the header's
 Vastutaja and «Anna üle») moves a still-unread request to the new owner
 (`follow_owner`). Where the new owner could not be sent one — nobody, an
 account that cannot work, the sender themselves, or an owner who already has

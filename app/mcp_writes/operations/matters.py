@@ -355,7 +355,7 @@ class UpdateMatter:
 
     def execute(self, *, user: Any, canonical: dict[str, Any], once_token: uuid.UUID) -> Executed:
         from app.matters.locks import lock_open_matter_for_business_write
-        from app.matters.services import set_brief_summary, set_matter_title
+        from app.matters.matter_edit_services import set_brief_summary, set_matter_title
 
         common.require_writer(user)
         common.visible_matter_by_id(user, canonical["matter_id"])
@@ -532,8 +532,8 @@ class AssignMatter:
         }
 
     def execute(self, *, user: Any, canonical: dict[str, Any], once_token: uuid.UUID) -> Executed:
+        from app.matters.assignment_services import assign_matter
         from app.matters.locks import lock_open_matter_for_business_write
-        from app.matters.services import assign_matter
 
         common.require_writer(user)
         if not _may_assign(user):

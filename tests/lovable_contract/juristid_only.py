@@ -173,7 +173,7 @@ def add_everything(world: Any, reference: str, n: int, *, other: Any) -> list[An
     """One of each Juristid-only record on ``reference``'s Teema; ``other`` is a
     second Teema (the related one, and the home of the background opinion)."""
     from app.intelligence.services import add_effective_date, add_important_date
-    from app.matters.services import save_personal_note
+    from app.matters.matter_edit_services import save_personal_note
     from app.related_materials.services import add_background_submission, link_related_matters
     from app.workflow.services import add_planned_action
     from tests import factories

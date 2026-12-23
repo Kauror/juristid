@@ -519,7 +519,7 @@ def test_reverse_puts_the_retired_areas_back_on_the_offered_list():
 
 def test_reverse_never_takes_a_classified_area_with_it(specialist):
     """A rollback of the code must not delete how work was filed."""
-    from app.matters.services import create_matter
+    from app.matters.matter_create_services import create_matter
 
     matter = create_matter(title="Aktsiisimuudatus", actor=specialist)
     area = PolicyArea.objects.get(key="maksud-ja-toll")
@@ -849,7 +849,7 @@ def test_apply_never_creates_a_tag():
 
 
 def test_apply_writes_no_matter_relationships(specialist):
-    from app.matters.services import create_matter
+    from app.matters.matter_create_services import create_matter
 
     matter = create_matter(title="Eelnõu", actor=specialist)
 

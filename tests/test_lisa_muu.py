@@ -29,12 +29,8 @@ from app.documents.models import Document
 from app.matters.entry_enums import EntryKind
 from app.matters.locks import CLOSED_MATTER_REFUSAL
 from app.matters.models import Entry, EntryRevision, MatterEngagement
-from app.matters.services import (
-    ENTRY_URL_ONLY_FOR_OTHER,
-    add_entry,
-    edit_entry,
-    entry_revision_token,
-)
+from app.matters.service_support import ENTRY_URL_ONLY_FOR_OTHER
+from app.matters.services import add_entry, edit_entry, entry_revision_token
 from app.matters.workspace import ALREADY_SAVED
 from app.search.services import search_documents
 from app.submissions.models import Submission
@@ -697,7 +693,7 @@ def test_every_paste_now_link_rule_refuses_userinfo_like_muu():
     engagement and external-position rules into line, and left the tolerance to
     the historical-register importer alone (docs/adr/0085 §2, amendment of
     2026-10-17; `tests/test_no_credentials_in_links.py` has the doors)."""
-    from app.matters.services import (
+    from app.matters.service_support import (
         normalize_engagement_url,
         normalize_entry_url,
         normalize_external_position_url,

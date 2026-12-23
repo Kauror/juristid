@@ -27,8 +27,8 @@ from app.legacy_import.models import (
 from app.legacy_import.planner import build_plan
 from app.legacy_import.resolution import MappingFileError, MappingTables
 from app.matters.enums import MatterOrigin, RecordMode
+from app.matters.matter_create_services import allocate_matter_reference, create_matter
 from app.matters.models import Matter, MatterReferenceSequence
-from app.matters.services import allocate_matter_reference, create_matter
 from app.organisations.models import Organisation, OrganisationType
 from app.workflow.models import NextAction, StageVocabulary
 from tests import factories

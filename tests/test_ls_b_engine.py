@@ -518,7 +518,7 @@ def test_a_resolved_new_topic_is_never_created(register):
 
 
 def test_a_source_change_overwrites_a_local_one(register):
-    from app.matters.services import set_matter_title
+    from app.matters.matter_edit_services import set_matter_title
 
     set_matter_title(matter=_matter("2026_240"), value="Juristi pealkiri", actor=None)
     register["source"].edit("2026_240", teema="Lovable'i uus pealkiri")

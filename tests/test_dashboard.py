@@ -16,7 +16,7 @@ from django.utils import timezone
 from app.core.enums import Visibility
 from app.matters import dashboard
 from app.matters.enums import RecordMode
-from app.matters.services import create_matter
+from app.matters.matter_create_services import create_matter
 from app.workflow.enums import ActionKind, DateSemantics
 from app.workflow.services import set_next_action
 from tests import factories

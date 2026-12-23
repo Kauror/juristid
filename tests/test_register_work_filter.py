@@ -32,8 +32,9 @@ from django.utils import timezone
 
 from app.intelligence.services import add_important_date
 from app.matters import work_items as wi
+from app.matters.matter_create_services import create_matter
 from app.matters.register_filters import register_population
-from app.matters.services import close_matter, create_matter
+from app.matters.services import close_matter
 from app.workflow.enums import ActionKind, DateSemantics, Disposition
 from app.workflow.services import set_next_action
 

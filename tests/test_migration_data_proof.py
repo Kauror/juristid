@@ -193,7 +193,7 @@ def test_stage_vocabulary_reverses_and_reapplies_over_matters_in_a_stage(special
     """`workflow.0004` sits behind `matters.0008`, whose reverse refuses a Matter
     with two senders — so no step-back over realistic rows can reach it. Its
     functions are run directly over a Matter filed in a seeded stage."""
-    from app.matters.services import create_matter
+    from app.matters.matter_create_services import create_matter
     from app.workflow.models import StageVocabulary
 
     vocabulary = _migration("app.workflow.migrations.0004_seed_stage_vocabulary")
@@ -230,7 +230,7 @@ def test_stage_vocabulary_reverses_and_reapplies_over_matters_in_a_stage(special
 def test_reference_areas_reverse_and_reapply_over_classified_matters(specialist):
     """`taxonomy.0002` over filed work: a classified area and its Matter survive
     the reverse, and the forward then restores the vocabulary without a clash."""
-    from app.matters.services import create_matter
+    from app.matters.matter_create_services import create_matter
     from app.taxonomy.models import PolicyArea
 
     reference = _migration("app.taxonomy.migrations.0002_reference_policy_areas")

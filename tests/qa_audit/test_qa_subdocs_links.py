@@ -15,7 +15,7 @@ from urllib.parse import unquote
 import pytest
 from django.urls import reverse
 
-from app.matters.services import create_matter
+from app.matters.matter_create_services import create_matter
 from app.workflow.models import StageVocabulary
 from tests.follow_ups import day, send_koja_arvamus
 

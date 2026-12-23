@@ -36,9 +36,10 @@ from app.documents.derivatives import EmailAttachmentLink
 from app.documents.services import add_evidence_version
 from app.matters.deletion import deletion_may_be_offered, plan_matter_deletion
 from app.matters.enums import EngagementKind
+from app.matters.matter_create_services import create_matter
 from app.matters.models import MatterTimelineStep
 from app.matters.process_phases import PHASE_JOUSTUMINE, PHASE_RIIGIKOGU
-from app.matters.services import add_engagement, add_entry, change_stage, create_matter
+from app.matters.services import add_engagement, add_entry, change_stage
 from app.taxonomy.models import LegalInstrumentType
 from app.workflow.models import StageVocabulary
 from tests import factories

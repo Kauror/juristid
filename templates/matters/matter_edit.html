@@ -82,7 +82,7 @@
       Which version of the record this page was filled from. Rendered rather
       than assumed: the save compares it under the Matter's row lock and
       refuses a copy that is behind, so two tabs cannot both post every field
-      and have the second one win silently (app/matters/services.py,
+      and have the second one win silently (app/matters/matter_edit_services.py,
       `guard_matter_revision`).
     {% endcomment %}
     {{ form.revision }}

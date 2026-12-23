@@ -23,12 +23,12 @@ import pytest
 from django.urls import reverse
 
 from app.matters import person_work
-from app.matters.models import MatterPersonalNote, PersonalScratchpad
-from app.matters.services import (
+from app.matters.matter_edit_services import (
     PersonalNoteConflict,
     personal_note_revision,
     save_personal_note,
 )
+from app.matters.models import MatterPersonalNote, PersonalScratchpad
 from app.matters.view_support import NOTE_PREFIX
 from tests.refusals import refused
 

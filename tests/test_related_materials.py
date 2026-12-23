@@ -60,8 +60,9 @@ from app.legacy_import.opinion_search_models import (
 from app.matters import purge
 from app.matters.enums import MatterDataClass
 from app.matters.locks import CLOSED_MATTER_REFUSAL
+from app.matters.matter_create_services import create_matter
 from app.matters.models import Matter
-from app.matters.services import close_matter, create_matter
+from app.matters.services import close_matter
 from app.matters.timeline import TIMELINE_EVENT_TYPES
 from app.related_materials import engine, services
 from app.related_materials.models import (

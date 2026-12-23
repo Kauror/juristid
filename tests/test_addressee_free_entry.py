@@ -40,8 +40,8 @@ import pytest
 from django.urls import reverse
 
 from app.core.errors import DomainError
+from app.matters.matter_edit_services import resolve_addressee
 from app.matters.models import Matter
-from app.matters.services import resolve_addressee
 from app.organisations.models import Organisation, OrganisationAlias, OrganisationType
 from app.organisations.services import resolve_organisation_name
 from tests import factories

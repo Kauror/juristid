@@ -608,9 +608,9 @@ def mixed_file(specialist, organisation, capture_evidence):
     Through the services, so `Teema loodud` is on it, and every row carries the
     controls it carries on the real page.
     """
+    from app.matters.matter_create_services import create_matter
     from app.matters.services import (
         add_entry,
-        create_matter,
         plan_website_overview,
         publish_website_overview,
         record_external_position,

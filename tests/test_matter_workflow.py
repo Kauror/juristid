@@ -17,20 +17,18 @@ from django.utils import timezone
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.matters import selectors
+from app.matters.assignment_services import assign_matter
 from app.matters.deletion import plan_matter_deletion
-from app.matters.models import Matter
-from app.matters.response_deadlines import change_response_deadline
-from app.matters.services import (
-    assign_matter,
-    change_stage,
+from app.matters.matter_create_services import create_matter
+from app.matters.matter_edit_services import (
     change_track,
-    close_matter,
-    create_matter,
-    reopen_matter,
     set_matter_dates,
     set_organisations,
     set_position,
 )
+from app.matters.models import Matter
+from app.matters.response_deadlines import change_response_deadline
+from app.matters.services import change_stage, close_matter, reopen_matter
 from app.workflow.enums import Track
 from app.workflow.services import set_next_action
 from tests import factories

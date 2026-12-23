@@ -24,16 +24,16 @@ from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.core.errors import DomainError
 from app.core.invariants import check_domain_invariants
+from app.matters.matter_create_services import create_matter
+from app.matters.matter_edit_services import matter_field_revision
 from app.matters.models import Matter, MatterStageEpisode
 from app.matters.services import (
-    CLOSED_MATTER_STAGE_REFUSAL,
     REOPEN_INTO_TERMINAL_STAGE,
     change_stage,
     close_matter,
-    create_matter,
-    matter_field_revision,
     reopen_matter_into_stage,
 )
+from app.matters.stage_services import CLOSED_MATTER_STAGE_REFUSAL
 from app.workflow.enums import Disposition
 from app.workflow.models import StageVocabulary
 from tests.test_oigusakt_field import edit_payload

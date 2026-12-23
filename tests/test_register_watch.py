@@ -1163,7 +1163,7 @@ def test_the_model_is_asked_in_batches_and_a_cut_answer_costs_one_batch_only():
 def test_a_handed_over_teema_takes_its_notice_to_the_new_owner(specialist, other_specialist):
     from django.utils import timezone
 
-    from app.matters.services import assign_matter
+    from app.matters.assignment_services import assign_matter
     from app.register_watch import notices
     from app.register_watch.models import RegisterNotice
 

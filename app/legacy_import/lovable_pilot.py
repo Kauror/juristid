@@ -3018,8 +3018,8 @@ class _Writer:
         from app.audit.services import record_security_event
         from app.legacy_import.models import ImportBatch, ReconciliationStatus
         from app.matters.deletion import SOURCE_REPLACEMENT, retire_for_source_replacement
+        from app.matters.matter_create_services import reserve_matter_reference
         from app.matters.models import Matter
-        from app.matters.services import reserve_matter_reference
 
         snapshot = self.package["snapshot"]
         cutoff = timezone.now()
@@ -3157,8 +3157,8 @@ class _Writer:
         from app.audit.enums import SecurityEventType
         from app.audit.services import record_security_event
         from app.legacy_import.models import ImportBatch, ReconciliationStatus
+        from app.matters.matter_create_services import reserve_matter_reference
         from app.matters.models import Matter
-        from app.matters.services import reserve_matter_reference
 
         references = {t.reference for t in self.plan.topics}
         rebases = [t for t in self.plan.topics if t.action == REBASE]
@@ -3338,13 +3338,15 @@ class _Writer:
         """Bring one pilot Teema to the snapshot: every WRITE through its service,
         then a new canonical source reference and the records that say so."""
         from app.accounts.models import User
+        from app.matters.assignment_services import assign_matter
         from app.matters.enums import ResponseDeadlineChange, StageEpisodeOrigin
+        from app.matters.matter_edit_services import set_matter_title
         from app.matters.models import Matter
         from app.matters.response_deadlines import (
             change_response_deadline,
             request_response_deadline,
         )
-        from app.matters.services import assign_matter, change_stage, set_matter_title
+        from app.matters.services import change_stage
         from app.workflow.enums import ActionStatus
         from app.workflow.models import NextAction, StageVocabulary
         from app.workflow.services import set_next_action
@@ -3520,8 +3522,8 @@ class _Writer:
 
     def write_topic(self, topic_plan: TopicPlan) -> Any:
         from app.matters.enums import DataQualityTier, RecordMode
+        from app.matters.matter_create_services import create_imported_matter
         from app.matters.response_deadlines import request_response_deadline
-        from app.matters.services import create_imported_matter
         from app.workflow.enums import Track
 
         topic = topic_plan.topic

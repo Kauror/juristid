@@ -416,7 +416,7 @@ def test_an_approval_is_refused_for_a_stale_matter_and_nothing_is_saved(client, 
         {"matter": matter.display_reference, "action": "assign", "responsible_person": "Teine"},
     )
     # Before the approval somebody hands the Matter on in the browser.
-    from app.matters.services import assign_matter
+    from app.matters.assignment_services import assign_matter
 
     assign_matter(matter=Matter.objects.get(pk=matter.pk), owner=other, actor=mari)
     page = client.get(_path(assign["approval_url"]))

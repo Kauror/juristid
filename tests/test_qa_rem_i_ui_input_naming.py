@@ -22,7 +22,8 @@ from django.utils import timezone
 
 from app.accounts.naming import disambiguated_names
 from app.core.request_params import bounded_int, digits_or_none
-from app.matters.services import create_matter, matter_field_revision
+from app.matters.matter_create_services import create_matter
+from app.matters.matter_edit_services import matter_field_revision
 from app.workflow.enums import ActionKind, DateSemantics
 from app.workflow.models import StageVocabulary
 from tests import factories

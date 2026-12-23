@@ -112,7 +112,7 @@ class OtherEntryEditForm(DatedEntryEditForm):
     url = provider_link_field("Link", "https://…")
 
     def clean_url(self) -> str:
-        from app.matters.services import normalize_entry_url
+        from app.matters.service_support import normalize_entry_url
 
         try:
             return normalize_entry_url(self.cleaned_data.get("url"))

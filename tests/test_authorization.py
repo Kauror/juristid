@@ -26,8 +26,8 @@ from app.core.derived_visibility import document_visibility_q
 from app.core.enums import Visibility, most_restrictive
 from app.documents.models import Document
 from app.documents.services import create_document
+from app.matters.matter_create_services import set_matter_visibility
 from app.matters.models import Matter
-from app.matters.services import set_matter_visibility
 from tests import factories
 from tests.refusals import refused
 

@@ -120,7 +120,7 @@ class MatterManager(models.Manager.from_queryset(MatterQuerySet)):  # type: igno
 class MatterReferenceSequence(models.Model):
     """Per-year counter behind the familiar ``YYYY_N`` human reference.
 
-    Allocation goes through ``app.matters.services.allocate_matter_reference``,
+    Allocation goes through ``app.matters.matter_create_services.allocate_matter_reference``,
     which takes a row lock, so the numbering rule can change in one place if the
     department head decides differently (open decision, specification 28).
     """
@@ -147,7 +147,7 @@ class NativeMatterReferenceSequence(models.Model):
     (`reserve_matter_reference`). Two counters, two namespaces: a native
     creation cannot take, advance or block Lovable's next number
     (owner's decision of 2026-11-30). Allocated by
-    ``app.matters.services.allocate_native_reference`` under a row lock.
+    ``app.matters.matter_create_services.allocate_native_reference`` under a row lock.
     """
 
     year = models.PositiveSmallIntegerField(primary_key=True, verbose_name="aasta")
@@ -965,7 +965,7 @@ class Entry(VisibilityInheritingModel, RemovableRecord):
     #: (docs/adr/0097, amendment of 2026-10-15). Its own column rather than a link
     #: inside `body`, so it can be shown as a labelled link, corrected with its
     #: earlier value kept in `EntryRevision.url`, and validated by the same rule
-    #: as every other stored address (`services.normalize_entry_url`: http(s),
+    #: as every other stored address (`service_support.normalize_entry_url`: http(s),
     #: a real host, refused rather than truncated). Empty on every other entry.
     url = models.URLField(
         max_length=1000, blank=True, default="", db_default="", verbose_name="link"

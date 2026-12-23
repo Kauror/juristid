@@ -16,7 +16,8 @@ from django.utils import timezone
 from app.audit.enums import ChangeEventType, SecurityEventType
 from app.audit.services import record_security_event
 from app.core.enums import Visibility
-from app.matters.services import add_entry, close_matter, create_matter
+from app.matters.matter_create_services import create_matter
+from app.matters.services import add_entry, close_matter
 from app.matters.timeline import matter_timeline
 from app.search.services import search_matters
 from app.submissions.services import (

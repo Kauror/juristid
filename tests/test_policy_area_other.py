@@ -15,8 +15,9 @@ from django.urls import reverse
 
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
+from app.matters.matter_create_services import create_matter
+from app.matters.matter_edit_services import set_policy_area_other
 from app.matters.models import Matter
-from app.matters.services import create_matter, set_policy_area_other
 from app.taxonomy.models import PolicyArea, Tag
 from tests import factories
 

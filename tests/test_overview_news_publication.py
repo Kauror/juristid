@@ -315,7 +315,10 @@ def test_the_userinfo_rule_is_shared_and_only_the_importer_keeps_the_tolerance()
     choose — keeps the tolerant path.
     """
     from app.core.web_addresses import LINK_HAS_CREDENTIALS
-    from app.matters.services import normalize_engagement_url, normalize_external_position_url
+    from app.matters.service_support import (
+        normalize_engagement_url,
+        normalize_external_position_url,
+    )
 
     credentialed = "https://kasutaja:parool@kampaania.example/x"
     with refused(LINK_HAS_CREDENTIALS):

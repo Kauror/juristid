@@ -35,15 +35,10 @@ from app.intelligence.models import MatterEffectiveDate, MatterImportantDate, Ma
 from app.matters import process_timeline
 from app.matters.closure_work import live_work_at_closure
 from app.matters.enums import EngagementKind, MatterOrigin
+from app.matters.matter_edit_services import matter_field_revision
 from app.matters.models import MatterEngagement
 from app.matters.process_timeline import process_steps
-from app.matters.services import (
-    add_engagement,
-    change_stage,
-    close_matter,
-    matter_field_revision,
-    reopen_matter,
-)
+from app.matters.services import add_engagement, change_stage, close_matter, reopen_matter
 from app.matters.timeline import matter_timeline
 from app.submissions.enums import SentAtPrecision
 from app.submissions.models import Submission
@@ -2495,14 +2490,14 @@ def test_a_refused_note_save_is_not_reported_as_saved(normal_matter, specialist)
     answers 400 rather than rendering a hint for a write that did not happen."""
     from django.contrib.auth.models import AnonymousUser
 
-    from app.matters.services import save_personal_note
+    from app.matters.matter_edit_services import save_personal_note
 
     with refused("Märkmeid saab salvestada ainult sisselogitud kasutaja."):
         save_personal_note(matter=normal_matter, author=AnonymousUser(), body="x")
 
 
 def test_a_note_is_private_to_its_author(client, normal_matter, other_specialist, specialist):
-    from app.matters.services import save_personal_note
+    from app.matters.matter_edit_services import save_personal_note
 
     save_personal_note(matter=normal_matter, author=specialist, body="Ainult minu silmadele.")
     client.force_login(other_specialist)

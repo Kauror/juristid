@@ -59,8 +59,9 @@ from app.legacy_import.register_semantics import OpinionSentState
 from app.matters import register_dates as rd
 from app.matters import selectors
 from app.matters import work_items as wi
+from app.matters.matter_create_services import create_matter
 from app.matters.models import Matter
-from app.matters.services import close_matter, create_matter
+from app.matters.services import close_matter
 from app.submissions.enums import SubmissionStatus
 from app.workflow.enums import ActionKind, DateSemantics, Disposition
 from app.workflow.services import set_next_action

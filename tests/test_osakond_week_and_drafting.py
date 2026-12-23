@@ -24,6 +24,7 @@ from app.matters import department_dashboard as dd
 from app.matters import work_items as wi
 from app.matters.dashboard import drafting_matters
 from app.matters.enums import ResponseDeadlineOutcome
+from app.matters.matter_create_services import create_matter
 from app.matters.models import Matter
 from app.matters.register_filters import OPINION_DRAFTING, register_population
 from app.matters.response_deadlines import (
@@ -31,7 +32,7 @@ from app.matters.response_deadlines import (
     request_response_deadline,
     resolve_response_deadline,
 )
-from app.matters.services import close_matter, create_matter
+from app.matters.services import close_matter
 from app.submissions.enums import SentAtPrecision, SubmissionStatus
 from app.submissions.models import Submission
 from app.submissions.services import create_submission

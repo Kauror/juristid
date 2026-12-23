@@ -47,16 +47,13 @@ from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.core.errors import DomainError
 from app.matters import work_items as wi
+from app.matters.assignment_services import ASSIGNMENT_ON_DELETED_MATTER, assign_matter
 from app.matters.deletion import delete_matter
 from app.matters.department_dashboard import TEAM_COLUMNS, team_rows
+from app.matters.matter_create_services import create_matter
+from app.matters.matter_edit_services import matter_field_revision
 from app.matters.models import Matter
 from app.matters.my_work import build_my_work
-from app.matters.services import (
-    ASSIGNMENT_ON_DELETED_MATTER,
-    assign_matter,
-    create_matter,
-    matter_field_revision,
-)
 from app.workflow.enums import ActionStatus
 from app.workflow.models import NextAction
 from app.workflow.services import (

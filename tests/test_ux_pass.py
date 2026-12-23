@@ -24,13 +24,9 @@ from django.utils import timezone
 from app.core.dates import end_of_month, format_estonian_date
 from app.matters import department as dep
 from app.matters import department_dashboard as dd
-from app.matters.services import (
-    add_entry,
-    change_stage,
-    close_matter,
-    create_matter,
-    matter_field_revision,
-)
+from app.matters.matter_create_services import create_matter
+from app.matters.matter_edit_services import matter_field_revision
+from app.matters.services import add_entry, change_stage, close_matter
 from app.workflow.enums import (
     ActionKind,
     DatePrecision,
@@ -886,7 +882,7 @@ def test_assigning_from_a_row_uses_the_service_and_comes_back_to_the_list(
     """Same service, same validation, same audit row as the header's control.
 
     What the row saves is the trip through the Matter page and back
-    (app/matters/services.py, `assign_matter`).
+    (app/matters/assignment_services.py, `assign_matter`).
     """
     from app.audit.enums import ChangeEventType
     from app.audit.models import ChangeEvent

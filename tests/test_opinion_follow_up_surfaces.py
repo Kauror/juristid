@@ -32,7 +32,8 @@ from app.core.enums import Visibility
 from app.documents.enums import DocumentRole
 from app.documents.models import Document
 from app.documents.services import add_evidence_version, create_document
-from app.matters.services import create_matter, matter_field_revision
+from app.matters.matter_create_services import create_matter
+from app.matters.matter_edit_services import matter_field_revision
 from app.matters.work_items import work_items
 from app.submissions.enums import SentAtPrecision
 from app.submissions.models import Submission

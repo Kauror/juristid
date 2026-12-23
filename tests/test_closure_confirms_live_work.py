@@ -23,14 +23,10 @@ from django.utils import timezone
 
 from app.matters.closure_work import CHECKS_ONLY_LABEL, LIVE_WORK_LABEL, live_work_at_closure
 from app.matters.enums import EngagementKind
+from app.matters.matter_create_services import create_matter
+from app.matters.matter_edit_services import matter_field_revision
 from app.matters.models import Matter
-from app.matters.services import (
-    add_engagement,
-    change_stage,
-    create_matter,
-    matter_field_revision,
-    plan_website_overview,
-)
+from app.matters.services import add_engagement, change_stage, plan_website_overview
 from app.matters.workspace import complete_current_action
 from app.workflow.enums import ActionStatus
 from app.workflow.follow_ups import FOLLOW_UP_CLOSURE_WARNING, FollowUpClosureUnconfirmed

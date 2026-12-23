@@ -27,7 +27,8 @@ import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 
-from app.matters.services import add_entry, create_matter
+from app.matters.matter_create_services import create_matter
+from app.matters.services import add_entry
 from app.matters.timeline import matter_timeline
 from app.matters.view_support import TIMELINE_PAGE_SIZE
 from app.matters.workspace import (

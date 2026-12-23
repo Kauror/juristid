@@ -374,8 +374,8 @@ class Command(BaseCommand):
         from django.contrib.auth import get_user_model
 
         from app.core.authorization import may_write_business_content
+        from app.matters.matter_create_services import create_matter
         from app.matters.models import Matter
-        from app.matters.services import create_matter
 
         users = get_user_model().objects.filter(is_active=True).order_by("date_joined", "pk")
         owner = next((u for u in users if may_write_business_content(u)), None)

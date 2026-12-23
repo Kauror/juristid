@@ -21,8 +21,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.matters.continuations import MAX_HOPS
+from app.matters.matter_create_services import create_matter
 from app.matters.models import Matter
-from app.matters.services import close_matter, create_matter
+from app.matters.services import close_matter
 from app.mcp_server import readers
 from app.mcp_server.readers import NotFound
 from app.workflow.enums import Disposition
@@ -266,7 +267,7 @@ def test_an_outsider_administrator_reads_no_reference_at_all(client, specialist,
 
 
 def test_the_rail_re_rendered_by_an_inline_save_keeps_seotud(signed_in, specialist):
-    from app.matters.services import matter_field_revision
+    from app.matters.matter_edit_services import matter_field_revision
 
     old, new = _chain(2, owner=specialist)
     organisation = factories.OrganisationFactory(name="Kliimaministeerium")

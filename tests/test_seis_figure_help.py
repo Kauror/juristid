@@ -34,8 +34,8 @@ from django.utils import timezone
 from app.matters import department_dashboard as dd
 from app.matters import seis_help
 from app.matters import work_items as wi
+from app.matters.matter_create_services import create_matter
 from app.matters.my_work import build_my_work
-from app.matters.services import create_matter
 from app.submissions.services import create_submission
 from app.workflow.enums import ActionKind, DatePrecision, DateSemantics
 from app.workflow.services import set_next_action

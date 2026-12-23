@@ -37,6 +37,7 @@ from app.matters import workspace
 from app.matters.activity import ActivityBasis, activity_for_matter
 from app.matters.department_dashboard import _matters_changed_by_owner
 from app.matters.enums import EngagementKind
+from app.matters.matter_edit_services import set_matter_title
 from app.matters.models import (
     Entry,
     Matter,
@@ -54,7 +55,6 @@ from app.matters.services import (
     publish_website_overview,
     record_external_position,
     record_procedural_development,
-    set_matter_title,
 )
 from app.submissions.models import Submission
 from app.workflow.enums import DatePrecision, Disposition

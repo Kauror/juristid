@@ -28,9 +28,9 @@ from django.utils import timezone
 
 from app.matters import stat_periods
 from app.matters import week_overview as wo
+from app.matters.matter_create_services import create_matter
 from app.matters.models import Matter
 from app.matters.my_work import build_my_work
-from app.matters.services import create_matter
 from app.workflow.enums import ActionKind, DatePrecision, DateSemantics
 from app.workflow.models import NextAction
 from app.workflow.services import (
@@ -429,7 +429,7 @@ def test_an_imported_opinion_without_an_actor_follows_the_owner_on_the_sent_day(
         owner_id=specialist.pk,
     )
     fact = OpinionFact(matter=facts, sent_on=sent_day, deadline=None, source=SOURCE_IMPORTED)
-    from app.matters.services import assign_matter
+    from app.matters.assignment_services import assign_matter
 
     assign_matter(matter=matter, owner=other_specialist, actor=specialist)
     for who in (specialist, other_specialist):
@@ -608,8 +608,9 @@ class _At:
 def test_the_recent_teema_list_holds_exactly_the_independently_listed_arrivals(
     monkeypatch, specialist, other_specialist
 ) -> None:
+    from app.matters.assignment_services import assign_matter
     from app.matters.enums import MatterOrigin
-    from app.matters.services import assign_matter, close_matter
+    from app.matters.services import close_matter
     from app.workflow.enums import Disposition
 
     today = timezone.localdate()

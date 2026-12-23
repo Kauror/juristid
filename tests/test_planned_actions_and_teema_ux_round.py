@@ -293,7 +293,7 @@ def test_closure_cancels_current_and_every_planned_action(specialist, with_curre
 def test_owner_hand_over_moves_planned_steps_that_follow_the_file(
     specialist, other_specialist, with_current
 ):
-    from app.matters.services import assign_matter
+    from app.matters.assignment_services import assign_matter
 
     planned = add_planned_action(
         matter=with_current, text="Kaasa liikmeid", target_date=_day(9), actor=specialist

@@ -14,7 +14,7 @@ from __future__ import annotations
 import pytest
 
 from app.core.enums import Visibility
-from app.matters.services import create_matter
+from app.matters.matter_create_services import create_matter
 from app.search.indexing import indexable_matters, refresh_matters
 from app.search.services import matching_matter_ids, result_count, search_matters
 

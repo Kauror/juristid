@@ -40,15 +40,14 @@ from app.documents.services import EvidenceContent, add_evidence_version, create
 from app.documents.uploads import AcceptedUpload, check_upload_batch, read_upload
 from app.matters.entry_enums import EntryKind
 from app.matters.enums import MatterDataClass
-from app.matters.models import Matter
-from app.matters.services import (
-    add_entry,
-    close_matter_for_terminal_stage,
-    create_matter,
+from app.matters.matter_create_services import create_matter
+from app.matters.matter_edit_services import (
     resolve_addressee,
     resolve_source_organisations,
     save_personal_note,
 )
+from app.matters.models import Matter
+from app.matters.services import add_entry, close_matter_for_terminal_stage
 from app.workflow.enums import Track
 from app.workflow.stage_flow import is_terminal as is_terminal_stage
 
@@ -390,7 +389,7 @@ def register_incoming(
     institution and creating the Matter are the same transaction: a rejected
     file or any other refusal below takes the new institution with it, and
     Saabunud cannot leave an organisation behind that no Matter names
-    (`app.matters.services.resolve_source_organisations`).
+    (`app.matters.matter_edit_services.resolve_source_organisations`).
 
     ``seed_plan`` is the explicit seam for `Tööplaan` (docs/adr/0133 §5): the
     `Saabunud` page passes it, because a person filing material that has just

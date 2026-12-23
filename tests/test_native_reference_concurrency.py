@@ -13,8 +13,8 @@ import pytest
 from django.db import connections
 
 from app.legacy_import.lovable_sync_models import LovableSyncControl, SyncMode
+from app.matters.matter_create_services import create_matter
 from app.matters.models import Matter, MatterReferenceSequence, NativeMatterReferenceSequence
-from app.matters.services import create_matter
 from tests import factories
 
 pytestmark = pytest.mark.django_db(transaction=True, serialized_rollback=True)

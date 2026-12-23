@@ -177,8 +177,11 @@ class MatterFactory(factory.django.DjangoModelFactory):
             return kwargs
         from django.db.models import Max
 
+        from app.matters.matter_create_services import (
+            allocate_matter_reference,
+            reserve_matter_reference,
+        )
         from app.matters.models import Matter
-        from app.matters.services import allocate_matter_reference, reserve_matter_reference
 
         # **Bring the sequence up to what the table actually holds, first.**
         #

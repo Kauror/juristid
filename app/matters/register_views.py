@@ -70,18 +70,15 @@ from app.matters import (
     selectors,
     work_items,
 )
+from app.matters.assignment_services import assign_matter
 from app.matters.enums import (
     MatterOrigin,
     RecordMode,
 )
 from app.matters.matter_edit_forms import MatterFieldForm
+from app.matters.matter_edit_services import MatterFieldConflict, guard_matter_field_revision
 from app.matters.models import (
     Matter,
-)
-from app.matters.services import (
-    MatterFieldConflict,
-    assign_matter,
-    guard_matter_field_revision,
 )
 from app.matters.view_support import (
     PAGE_SIZE_ALL,
@@ -1676,7 +1673,7 @@ def assign_owner(request: HttpRequest, pk: Any) -> HttpResponse:
     records the change event. What is different is only
     where the reader ends up — back on the register, with their filters intact,
     because triaging four unassigned files should not cost four round trips
-    through four Matter pages (app/matters/services.py, docs/adr/0036).
+    through four Matter pages (app/matters/assignment_services.py, docs/adr/0036).
     """
     matter = get_visible_matter(request, pk)
     form = MatterFieldForm(request.POST, matter=matter)

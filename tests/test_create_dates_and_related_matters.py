@@ -35,8 +35,8 @@ from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.matters.dashboard import drafting_matters
 from app.matters.enums import ResponseDeadlineOutcome
+from app.matters.matter_create_services import create_matter
 from app.matters.models import Matter, MatterResponseDeadline
-from app.matters.services import create_matter
 from app.matters.work_items import response_obligation_of
 from app.organisations.models import Organisation
 from app.related_materials.models import MatterRelation

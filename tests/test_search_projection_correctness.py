@@ -381,7 +381,7 @@ def test_a_long_note_saves_whole_and_is_indexed_bounded(characters, specialist):
 
 
 def test_a_huge_summary_through_the_real_route_saves(specialist, client):
-    from app.matters.services import matter_field_revision
+    from app.matters.matter_edit_services import matter_field_revision
 
     matter = factories.MatterFactory(owner=specialist)
     summary = "Zqxkokkuvote " + _unique_words(1_000_000)

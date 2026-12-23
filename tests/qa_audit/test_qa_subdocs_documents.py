@@ -17,7 +17,7 @@ from django.urls import reverse
 from app.core.enums import Visibility
 from app.documents.enums import DocumentRole, ExtractionState
 from app.documents.models import Document, DocumentVersion
-from app.matters.services import create_matter
+from app.matters.matter_create_services import create_matter
 from app.workflow.models import StageVocabulary
 from tests.follow_ups import PDF
 

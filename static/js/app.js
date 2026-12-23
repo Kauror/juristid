@@ -421,7 +421,7 @@
    * So the box is kept whenever it holds anything other than what the render
    * holds, and also when the render's revision is older than the box's: a
    * stale render never moves the token back. The revision is the row's
-   * `updated_at` in UTC ISO form (app/matters/services.py
+   * `updated_at` in UTC ISO form (app/matters/matter_edit_services.py
    * `personal_note_revision`), so string order is time order — even when
    * Python leaves out a zero microsecond, as `+` sorts before `.`. A render
    * that is newer and holds the same text is let through. A render with other
@@ -4730,7 +4730,7 @@
    *
    * Enhancement only. With scripting off the server behaves identically — the
    * typed name still wins — which is why this clears the input rather than
-   * deciding anything (app/matters/services.py `resolve_addressee`).
+   * deciding anything (app/matters/matter_edit_services.py `resolve_addressee`).
    */
   function bindExclusiveName(scope) {
     (scope || document).querySelectorAll("[data-clears]").forEach(function (box) {

@@ -16,7 +16,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from app.audit.models import ChangeEvent
-from app.matters.services import set_matter_title
+from app.matters.matter_edit_services import set_matter_title
 from app.mcp_writes import proposals
 from app.mcp_writes.models import McpWriteEvent, McpWriteEventType, McpWriteProposal, ProposalStatus
 from app.mcp_writes.refusals import Refusal

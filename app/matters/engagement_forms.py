@@ -82,7 +82,7 @@ def clean_provider_link(form: forms.Form, field: str) -> str:
     the same shape newly typed is. A creating form has no record and so no
     exemption. The box is named after its column on both correction forms.
     """
-    from app.matters.services import normalize_engagement_url
+    from app.matters.service_support import normalize_engagement_url
 
     record = getattr(form, "record", None)
     stored = getattr(record, field, None) if record is not None else None
@@ -395,7 +395,7 @@ class EngagementForm(forms.Form):
         * **an empty box anywhere else, or `Kustuta salvestatud kuupäev`** —
           `None` at `EXACT`, which is «kuupäev teadmata». An unknown date has no
           precision, and the service normalises it back to `EXACT` on every path
-          besides (`app.matters.services._normalised_precision`).
+          besides (`app.matters.service_support._normalised_precision`).
 
         The order matters: the deadline rule compares against the *resolved*
         date, which for a preserved period is not in the day box at all

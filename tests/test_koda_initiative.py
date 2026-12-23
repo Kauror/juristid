@@ -40,15 +40,11 @@ from app.matters.initiative import (
     is_koda_initiative,
     set_koda_initiative,
 )
+from app.matters.matter_create_services import create_imported_matter, create_matter
 from app.matters.matter_edit_forms import edit_initial
+from app.matters.matter_edit_services import matter_field_revision, set_matter_dates
 from app.matters.models import Matter
 from app.matters.response_deadlines import change_response_deadline, request_response_deadline
-from app.matters.services import (
-    create_imported_matter,
-    create_matter,
-    matter_field_revision,
-    set_matter_dates,
-)
 from app.matters.work_items import response_obligation_of
 from app.taxonomy.models import LegalInstrumentType
 from app.workflow.enums import Track

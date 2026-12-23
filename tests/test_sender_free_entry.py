@@ -30,9 +30,9 @@ from django.urls import reverse
 from app.core.enums import Visibility
 from app.matters.matter_create_forms import MatterCreateForm
 from app.matters.matter_edit_forms import MatterEditForm
+from app.matters.matter_edit_services import resolve_source_organisations
 from app.matters.models import Matter
 from app.matters.organisation_fields import organisations_by_usage
-from app.matters.services import resolve_source_organisations
 from app.organisations.models import AliasType, Organisation
 from tests import factories
 from tests.refusals import refused
@@ -240,7 +240,7 @@ def _answer_addressee(matter, name: str):
     The claim these three tests make is untouched by that: the catalogue is one
     catalogue, whichever relation names a body first.
     """
-    from app.matters.services import resolve_addressee
+    from app.matters.matter_edit_services import resolve_addressee
 
     organisation = resolve_addressee(chosen=None, typed_name=name)
     assert organisation is not None
@@ -461,7 +461,7 @@ def _inline(matter, field: str) -> str:
 def _fresh(matter) -> dict[str, str]:
     """The revision a freshly rendered rail carries; without it the save is
     refused as stale (ENG-028)."""
-    from app.matters.services import matter_field_revision
+    from app.matters.matter_edit_services import matter_field_revision
 
     return {"revision": matter_field_revision(matter, "source_organisations")}
 

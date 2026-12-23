@@ -29,7 +29,8 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from app.matters.services import close_matter, create_matter
+from app.matters.matter_create_services import create_matter
+from app.matters.services import close_matter
 from app.workflow.enums import ActionKind, DateSemantics
 from app.workflow.services import set_next_action
 

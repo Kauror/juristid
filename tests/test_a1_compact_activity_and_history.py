@@ -32,8 +32,8 @@ from django.utils import timezone
 from app.accounts import disclosures
 from app.accounts.models import DisclosurePreference
 from app.matters import recent_activity
+from app.matters.assignment_services import assign_matter
 from app.matters.models import MatterAssignmentNotice
-from app.matters.services import assign_matter
 from app.notifications import acknowledgement, feed, inbox
 from tests import factories
 

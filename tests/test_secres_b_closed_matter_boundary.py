@@ -93,7 +93,8 @@ CORRECTIONS_ALLOWED_WHEN_CLOSED: dict[tuple[str, str], str] = {
     # «Anna üle…» (owner, 2026-12-14) hands each Teema over through the same
     # `assign_matter` as the Teema header, one Teema at a time.
     ("matters:bulk_handover", "Teemade üleandmine korraga"): (
-        "app/matters/services.py `assign_matter`: «A closed Matter may still change hands»"
+        "app/matters/assignment_services.py `assign_matter`: «A closed Matter may still "
+        "change hands»"
     ),
 }
 

@@ -17,8 +17,9 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from app.matters.matter_create_services import create_matter
+from app.matters.matter_edit_services import matter_field_revision
 from app.matters.models import Matter
-from app.matters.services import create_matter, matter_field_revision
 from app.workflow.models import StageVocabulary
 
 pytestmark = pytest.mark.django_db

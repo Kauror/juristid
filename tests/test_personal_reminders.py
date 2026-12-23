@@ -23,8 +23,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.audit.models import ChangeEvent
+from app.matters.matter_create_services import create_matter
 from app.matters.models import Matter
-from app.matters.services import create_matter
 from app.notifications import acknowledgement, feed, inbox, personal
 from app.notifications.models import PersonalReminder
 from app.workflow.enums import ActionKind, DateSemantics

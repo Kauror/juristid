@@ -103,3 +103,15 @@ def matter_form_files() -> list[Path]:
         matters / "period_fields.py",
     ]
     return [*sorted(matters.glob("*_forms.py")), *shared]
+
+
+def matter_service_files() -> list[Path]:
+    """The files the Teema services are spread over: `services.py` while it
+    exists, every `*_services.py` beside it, and `service_support.py`.
+
+    A rule about «the services of `app/matters`» reads all of them, so it keeps
+    its subject when a service moves from one file to another.
+    """
+    matters = Path(__file__).resolve().parents[1] / "app" / "matters"
+    whole = [path for path in [matters / "services.py"] if path.exists()]
+    return [*whole, *sorted(matters.glob("*_services.py")), matters / "service_support.py"]

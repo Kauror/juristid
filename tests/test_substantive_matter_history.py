@@ -50,11 +50,11 @@ from app.documents.models import Document
 from app.intelligence.enums import WorkVictoryStatus
 from app.intelligence.models import MatterWorkVictory
 from app.matters.enums import EngagementKind, ExternalPositionProvenance
+from app.matters.matter_create_services import create_matter
 from app.matters.services import (
     add_engagement,
     add_entry,
     change_stage,
-    create_matter,
     plan_website_overview,
     publish_website_overview,
 )

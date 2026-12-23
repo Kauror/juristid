@@ -21,8 +21,9 @@ from django.utils import timezone
 
 from app.matters import duplicate_intake
 from app.matters.date_order import CONFIRM_LABEL, DEADLINE_BEFORE_RECEIVED
+from app.matters.matter_create_services import create_matter
+from app.matters.matter_edit_services import matter_field_revision
 from app.matters.models import Matter
-from app.matters.services import create_matter, matter_field_revision
 from app.matters.staging import MatterIntakeSession
 from app.matters.view_support import CREATE_FORM_ALREADY_SUBMITTED
 from tests import factories

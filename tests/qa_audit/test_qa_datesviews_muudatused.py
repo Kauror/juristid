@@ -29,7 +29,8 @@ from app.audit.models import ChangeEvent
 from app.matters import department_changes as dc
 from app.matters import department_dashboard as dd
 from app.matters.enums import MatterDataClass
-from app.matters.services import change_stage, close_matter, create_matter, reopen_matter
+from app.matters.matter_create_services import create_matter
+from app.matters.services import change_stage, close_matter, reopen_matter
 from app.workflow.enums import ActionStatus, Disposition
 from app.workflow.models import NextAction, StageVocabulary
 from app.workflow.services import (

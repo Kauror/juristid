@@ -35,8 +35,9 @@ from app.matters import activity, my_work
 from app.matters import department_changes as dc
 from app.matters import department_dashboard as dd
 from app.matters import overview as ov
+from app.matters.matter_create_services import create_matter
 from app.matters.models import Matter
-from app.matters.services import add_entry, close_matter, create_matter
+from app.matters.services import add_entry, close_matter
 from app.workflow.enums import Disposition
 from app.workflow.services import set_next_action
 

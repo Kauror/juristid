@@ -56,13 +56,9 @@ from app.intelligence.services import (  # noqa: E402
 )
 from app.matters.entry_enums import EntryKind  # noqa: E402
 from app.matters.enums import EngagementKind, MatterDataClass, MatterOrigin  # noqa: E402
+from app.matters.matter_create_services import create_matter  # noqa: E402
 from app.matters.models import Matter, MatterPersonalNote  # noqa: E402
-from app.matters.services import (  # noqa: E402
-    add_engagement,
-    add_entry,
-    change_stage,
-    create_matter,
-)
+from app.matters.services import add_engagement, add_entry, change_stage  # noqa: E402
 from app.organisations.models import Organisation, OrganisationType  # noqa: E402
 from app.submissions.enums import SentAtPrecision  # noqa: E402
 from app.submissions.services import (  # noqa: E402

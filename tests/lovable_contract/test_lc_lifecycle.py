@@ -491,7 +491,7 @@ def test_over_the_restore_limit_restores_wait_and_source_changes_are_written(db,
     without writing that part»; r54 P2-4. The limit is lowered with the
     run's own override (`--max-restored`), as the approval's rehearsal did
     («the restore limit lowered on purpose to 3»)."""
-    from app.matters.services import set_matter_title
+    from app.matters.matter_edit_services import set_matter_title
     from tests.source_ownership_support import divergence_from_before_the_lock
 
     world = build_world(4)

@@ -95,7 +95,7 @@ def record_addressee(matter, name: str) -> Organisation:
     same function the surviving typed controls call, so «one name is one row»
     holds here for the same reason it holds there.
     """
-    from app.matters.services import resolve_addressee
+    from app.matters.matter_edit_services import resolve_addressee
 
     organisation = resolve_addressee(chosen=None, typed_name=name)
     assert organisation is not None

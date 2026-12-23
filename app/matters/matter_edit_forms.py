@@ -427,7 +427,7 @@ class MatterEditForm(
         # accepts on a closed Matter. The field stays bound rather than
         # `disabled`: a crafted or stale stage must reach the service and refuse
         # the whole save, not be dropped while the title beside it is written.
-        from app.matters.services import CLOSED_MATTER_STAGE_REFUSAL
+        from app.matters.stage_services import CLOSED_MATTER_STAGE_REFUSAL
 
         self.stage_held = matter is not None and not matter.is_open
         self.stage_held_note = CLOSED_MATTER_STAGE_REFUSAL
@@ -603,7 +603,7 @@ def held_legal_instruments_initial(matter: Matter) -> list[Any]:
 
 def edit_initial(matter: Matter) -> dict[str, Any]:
     """The Matter's current values, in the shape `MatterEditForm` reads."""
-    from app.matters.services import matter_revision_token
+    from app.matters.matter_edit_services import matter_revision_token
 
     return {
         "revision": matter_revision_token(matter),

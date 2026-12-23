@@ -53,10 +53,10 @@ from app.matters import department_changes as dc
 from app.matters import department_dashboard as dd
 from app.matters import my_statistics as ms
 from app.matters import work_items as wi
+from app.matters.assignment_services import assign_matter
 from app.matters.enums import ResponseDeadlineOutcome
 from app.matters.models import MatterResponseDeadline
 from app.matters.my_work import build_my_work
-from app.matters.services import assign_matter
 from app.mcp_server import readers
 from app.reporting import opinions
 from app.reporting.report_builder import sources as rb

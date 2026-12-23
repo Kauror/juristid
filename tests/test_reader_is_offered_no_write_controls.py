@@ -19,7 +19,8 @@ from __future__ import annotations
 import pytest
 from django.urls import reverse
 
-from app.matters.services import assign_matter, change_stage
+from app.matters.assignment_services import assign_matter
+from app.matters.services import change_stage
 
 pytestmark = pytest.mark.django_db
 

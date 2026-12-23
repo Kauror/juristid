@@ -116,15 +116,14 @@ def _local_edits(world):
     Since TL-01 a person is refused these edits in APPLY, so the divergence is
     one from before the lock (`tests.source_ownership_support`): the restore
     rule is what is under test here, not the lock."""
-    from app.matters.services import (
-        assign_matter,
-        change_stage,
+    from app.matters.assignment_services import assign_matter
+    from app.matters.matter_edit_services import (
         change_track,
-        close_matter,
         set_legal_instruments,
         set_matter_dates,
         set_matter_title,
     )
+    from app.matters.services import change_stage, close_matter
     from app.workflow.enums import Disposition, Track
     from app.workflow.models import StageVocabulary
     from app.workflow.services import set_next_action

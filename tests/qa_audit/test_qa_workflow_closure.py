@@ -19,13 +19,13 @@ from django.utils import timezone
 
 from app.matters.closure_work import LIVE_WORK_CHANGED, LIVE_WORK_LABEL, live_work_at_closure
 from app.matters.enums import EngagementKind, ResponseDeadlineOutcome, WebsiteOverviewStatus
+from app.matters.matter_create_services import create_matter
+from app.matters.matter_edit_services import matter_field_revision
 from app.matters.models import Matter, MatterEngagement, MatterResponseDeadline
 from app.matters.removal import remove_matter_record
 from app.matters.services import (
     add_engagement,
     change_stage,
-    create_matter,
-    matter_field_revision,
     plan_website_overview,
     reopen_matter_into_stage,
 )

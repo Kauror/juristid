@@ -176,8 +176,8 @@ def mark_read(user: Any, kind: str, row: Any) -> bool:
         services.mark_reminder_read(reminder=row, reader=user)
         return True
     if kind == TYPE_ASSIGNMENT:
+        from app.matters.assignment_services import acknowledge_assignment_notice
         from app.matters.person_work import unread_assignment_notice_queryset
-        from app.matters.services import acknowledge_assignment_notice
 
         if not unread_assignment_notice_queryset(user).filter(pk=row.pk).exists():
             # Opened or marked read already, or no longer the reader's to
@@ -330,8 +330,8 @@ def mark_all_read(user: Any, *, until: datetime, today: date | None = None) -> M
     """
     if not _reader(user):
         return MarkAllResult(0, 0)
+    from app.matters.assignment_services import acknowledge_assignment_notice
     from app.matters.person_work import unread_assignment_notice_queryset
-    from app.matters.services import acknowledge_assignment_notice
 
     day = today or timezone.localdate()
     cut = min(until, timezone.now())

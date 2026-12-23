@@ -138,7 +138,7 @@ def test_the_excluded_population_is_counted_and_never_written(db, pilot_on):
     audit §D.2 LC-P1."""
 
     from app.matters.deletion import delete_matter
-    from app.matters.services import create_matter
+    from app.matters.matter_create_services import create_matter
 
     world = build_world(6)
     for number in range(201, 204):  # archive, unlinked
@@ -230,7 +230,7 @@ def test_juristid_only_records_are_byte_identical_after_any_run(db, pilot_on, sc
     a test). The one exception is pinned apart: a closure from Lovable ends the
     Teema's planned work (TL-02, `test_lc_lifecycle.py`), so the closure
     scenario hashes the planned Tegevus of the Teema it closes separately."""
-    from app.matters.services import set_matter_title
+    from app.matters.matter_edit_services import set_matter_title
     from app.workflow.models import NextAction
     from tests.source_ownership_support import divergence_from_before_the_lock
 

@@ -31,8 +31,9 @@ from app.audit.models import ChangeEvent
 from app.core.enums import Visibility
 from app.matters.matter_create_forms import MatterCreateForm
 from app.matters.matter_edit_forms import MatterEditForm, MatterFieldForm
+from app.matters.matter_edit_services import matter_field_revision
 from app.matters.models import Matter
-from app.matters.services import change_stage, matter_field_revision
+from app.matters.services import change_stage
 from app.workflow.selectors import selectable_stages, stage_help_texts, stages_including
 from tests import factories
 

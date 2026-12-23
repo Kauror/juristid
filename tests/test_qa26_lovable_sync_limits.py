@@ -145,7 +145,7 @@ def test_a_handover_in_lovable_and_a_created_teema_tell_the_new_owner(pilot_on):
 
 
 def test_other_system_assignments_stay_silent(pilot_on):
-    from app.matters.services import assign_matter
+    from app.matters.assignment_services import assign_matter
 
     ava = factories.UserFactory()
     matter = factories.MatterFactory(owner=None)

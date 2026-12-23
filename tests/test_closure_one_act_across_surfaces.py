@@ -34,12 +34,13 @@ from app.matters import department_changes as dc
 from app.matters import department_dashboard as dd
 from app.matters import work_items as wi
 from app.matters.activity import BASIS_LABELS, ActivityBasis
+from app.matters.matter_create_services import create_matter
 from app.matters.recent_activity import (
     ACTION_CANCELLED_LABEL,
     ACTION_SET_LABEL,
     build_recent_activity,
 )
-from app.matters.services import close_matter, create_matter
+from app.matters.services import close_matter
 from app.workflow.enums import ActionStatus, Disposition
 from app.workflow.models import NextAction
 from app.workflow.services import add_planned_action, set_next_action

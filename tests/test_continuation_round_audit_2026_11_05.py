@@ -380,7 +380,7 @@ def test_a_closed_middle_stage_offers_no_remove_control_on_any_surface(signed_in
     assert 'id="lisa-seotud-teema"' not in section
 
     # The rail redrawn by an inline save on the closed Teema says the same.
-    from app.matters.services import matter_field_revision
+    from app.matters.matter_edit_services import matter_field_revision
 
     organisation = factories.OrganisationFactory(name="Auditiamet")
     response = signed_in.post(

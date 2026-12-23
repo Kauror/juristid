@@ -37,7 +37,7 @@ from app.core.dates import end_of_month
 from app.core.enums import Visibility
 from app.matters import department_dashboard as dd
 from app.matters import work_items as wi
-from app.matters.services import create_matter
+from app.matters.matter_create_services import create_matter
 from app.workflow.enums import ActionKind, DatePrecision, DateSemantics
 from app.workflow.services import set_next_action
 

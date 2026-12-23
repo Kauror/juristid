@@ -20,7 +20,7 @@ from django.urls import reverse
 
 from app.core.authorization import Scope
 from app.core.enums import Visibility
-from app.matters.services import create_matter, set_matter_visibility
+from app.matters.matter_create_services import create_matter, set_matter_visibility
 from app.organisations.models import Organisation, OrganisationType
 from app.search.indexing import rebuild_all
 from app.search.services import result_count, search_matters, visible_documents

@@ -13,8 +13,9 @@ from django.urls import reverse
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.matters.enums import EngagementKind
+from app.matters.matter_create_services import create_matter
 from app.matters.models import MatterEngagement, MatterExternalPosition
-from app.matters.services import add_engagement, create_matter
+from app.matters.services import add_engagement
 from app.matters.work_items import open_feedback_waits
 from app.workflow.models import StageVocabulary
 from tests.follow_ups import PDF, day, et

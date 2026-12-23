@@ -668,7 +668,7 @@ def test_closing_writes_a_closure_and_fabricates_nothing(signed_in, normal_matte
     stage that closes the file (INV-04: `add_note` is gone).
     """
     from app.matters.closure_work import live_work_at_closure
-    from app.matters.services import matter_field_revision
+    from app.matters.matter_edit_services import matter_field_revision
     from app.workflow.models import StageVocabulary
 
     action = _action(normal_matter, specialist)

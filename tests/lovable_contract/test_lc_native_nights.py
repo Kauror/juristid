@@ -22,8 +22,9 @@ from app.legacy_import.lovable_sync_models import (
     SyncRunStatus,
     SyncTrigger,
 )
+from app.matters.matter_create_services import create_matter
 from app.matters.models import Matter, MatterReferenceSequence, NativeMatterReferenceSequence
-from app.matters.services import add_entry, create_matter
+from app.matters.services import add_entry
 from app.workflow.services import set_next_action_for_new_work
 from tests.lovable_contract.fixtures import pilot_on, world  # noqa: F401 - fixtures
 from tests.lovable_contract.world import YEAR, lovable_row, ref, row_hashes, source_id

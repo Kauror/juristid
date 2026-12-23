@@ -343,7 +343,7 @@ def record_failure(request: HttpRequest) -> int:
     inserting a row which *references* the locked one does not queue behind it,
     and nothing references a throttle row. This is a counter nobody points at —
     the same shape, and the same lock, as `MatterReferenceSequence`
-    (`app.matters.services.allocate_matter_reference`).
+    (`app.matters.matter_create_services.allocate_matter_reference`).
 
     The table sits outside the Matter → Submission → Document order entirely and
     nothing else in the application locks it, so this adds no edge to that graph.

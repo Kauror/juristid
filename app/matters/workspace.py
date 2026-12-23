@@ -1554,7 +1554,7 @@ def record_position_reply(
     The provenance is the caller's stated answer, never inferred here
     (docs/adr/0091 §3.2); the form fixes it at RECEIVED for a linked round.
     """
-    from app.matters.services import resolve_addressee
+    from app.matters.matter_edit_services import resolve_addressee
 
     organisation_name = (organisation_name or "").strip()
     resolved = (
@@ -2847,11 +2847,9 @@ def edit_matter(
     — a decision — and never «leave them alone».
     """
     from app.audit.operations import stage_episode_scope
+    from app.matters.assignment_services import assign_matter
     from app.matters.initiative import apply_initiative_after_edit
-    from app.matters.response_deadlines import change_response_deadline
-    from app.matters.services import (
-        assign_matter,
-        change_stage,
+    from app.matters.matter_edit_services import (
         change_track,
         guard_matter_revision,
         resolve_source_organisations,
@@ -2865,6 +2863,8 @@ def edit_matter(
         set_policy_area_other,
         set_policy_areas,
     )
+    from app.matters.response_deadlines import change_response_deadline
+    from app.matters.services import change_stage
 
     with transaction.atomic(), stage_episode_scope():
         # Every step below works on the row the guard locked (or re-takes it

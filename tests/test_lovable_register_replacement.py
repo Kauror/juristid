@@ -37,8 +37,9 @@ from app.legacy_import.lovable_pilot import (
 from app.legacy_import.models import EvidencePilotRecord, MatterSourceReference
 from app.matters import deletion
 from app.matters.enums import EngagementKind
+from app.matters.matter_edit_services import set_matter_title
 from app.matters.models import Matter
-from app.matters.services import add_engagement, add_entry, set_matter_title
+from app.matters.services import add_engagement, add_entry
 from tests import factories
 from tests.test_lovable_operational_import import _active
 from tests.test_lovable_operational_import import _active_package as _operational_package

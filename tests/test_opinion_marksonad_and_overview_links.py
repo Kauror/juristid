@@ -37,11 +37,11 @@ from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.core.enums import Visibility
 from app.matters.enums import WebsiteOverviewStatus
+from app.matters.matter_edit_services import set_tags
 from app.matters.services import (
     cancel_website_overview,
     plan_website_overview,
     publish_website_overview,
-    set_tags,
 )
 from app.submissions.enums import SubmissionStatus
 from app.submissions.links import (
@@ -886,7 +886,8 @@ def test_a_closed_matter_still_accepts_a_metadata_correction(signed_in, speciali
     exists is a correction, not new canonical business content
     (docs/adr/0093 §3, docs/adr/0075 §12).
     """
-    from app.matters.services import close_matter, create_matter
+    from app.matters.matter_create_services import create_matter
+    from app.matters.services import close_matter
 
     matter = create_matter(title="Suletud teema", actor=specialist, owner=specialist)
     submission = factories.SubmissionFactory(matter=matter, title="Vana arvamus")

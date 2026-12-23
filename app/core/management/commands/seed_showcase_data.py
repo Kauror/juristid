@@ -60,13 +60,15 @@ from app.matters.enums import (
     ResponseDeadlineChange,
     WebsiteOverviewKind,
 )
+from app.matters.matter_create_services import create_matter
+from app.matters.matter_edit_services import set_brief_summary
 from app.matters.models import Matter
 from app.matters.response_deadlines import (
     change_response_deadline,
     deadline_revision,
     request_response_deadline,
 )
-from app.matters.services import close_matter, create_matter, set_brief_summary
+from app.matters.services import close_matter
 from app.organisations.services import get_or_create_organisation
 from app.related_materials.services import link_related_matters
 from app.workflow.enums import DatePrecision, Disposition

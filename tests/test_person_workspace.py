@@ -20,9 +20,9 @@ from django.utils import timezone
 
 from app.core.enums import Visibility
 from app.intelligence.services import add_important_date
+from app.matters.matter_create_services import create_matter
 from app.matters.models import PersonalScratchpad
 from app.matters.my_work import build_my_work
-from app.matters.services import create_matter
 from app.workflow.dates import period_bounds
 from app.workflow.enums import ESTONIAN_MONTHS, ActionKind, DatePrecision, DateSemantics
 from app.workflow.services import set_next_action

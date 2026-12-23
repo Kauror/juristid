@@ -32,17 +32,15 @@ from app.intelligence.models import MatterImportantDate
 from app.matters import selectors, workspace
 from app.matters import work_items as wi
 from app.matters.enums import EngagementKind
-from app.matters.models import MatterPersonalNote
-from app.matters.services import (
-    add_engagement,
-    add_entry,
-    close_matter,
+from app.matters.matter_edit_services import (
     matter_field_revision,
     personal_note_for,
     save_personal_note,
     set_brief_summary,
     set_policy_areas,
 )
+from app.matters.models import MatterPersonalNote
+from app.matters.services import add_engagement, add_entry, close_matter
 from app.matters.timeline import matter_timeline
 from app.submissions.enums import SubmissionStatus
 from app.submissions.models import Submission
@@ -839,7 +837,8 @@ def test_joustunud_alone_does_not_close_the_matter(normal_matter, specialist):
 def test_a_stage_change_never_reopens_a_closed_matter(normal_matter, specialist):
     """Nor moves it: a closed file's stage changes only through `Ava uuesti` (RULE-03)."""
     from app.core.errors import DomainError
-    from app.matters.services import CLOSED_MATTER_STAGE_REFUSAL, change_stage
+    from app.matters.services import change_stage
+    from app.matters.stage_services import CLOSED_MATTER_STAGE_REFUSAL
 
     close_matter(matter=normal_matter, disposition=Disposition.COMPLETED, actor=specialist)
     held = normal_matter.stage_id

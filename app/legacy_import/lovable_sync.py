@@ -4170,8 +4170,12 @@ def _apply_authoritative(
 ) -> Any:
     """One source-authoritative write through its domain service; returns the
     new B and records the field's new baseline in ``applied``."""
+    from app.matters.matter_edit_services import (
+        change_track,
+        set_legal_instruments,
+        set_matter_dates,
+    )
     from app.matters.models import Matter
-    from app.matters.services import change_track, set_legal_instruments, set_matter_dates
     from app.workflow.enums import Track
 
     src = plan.source
@@ -4185,7 +4189,7 @@ def _apply_authoritative(
             decision, matter=matter, provenance=provenance, run=run, snapshot=snapshot
         )
     elif name == FORMER_OWNER:
-        from app.matters.services import set_former_owner_name
+        from app.matters.matter_edit_services import set_former_owner_name
 
         set_former_owner_name(
             matter=matter, value=decision.target or "", actor=None, provenance=provenance
@@ -4382,7 +4386,8 @@ def _apply_field(
 ) -> Any:
     """One allowlisted write, through its canonical service. Returns the new B."""
     from app.accounts.models import User
-    from app.matters.services import assign_matter, set_matter_title
+    from app.matters.assignment_services import assign_matter
+    from app.matters.matter_edit_services import set_matter_title
     from app.workflow.models import NextAction
     from app.workflow.services import set_next_action
 
@@ -5100,7 +5105,7 @@ def create_new_topic(
             ]
         )
         # The lawyer the new Teema is filed to hears of it (docs/adr/0051, amendment of 2026-11-19).
-        from app.matters.services import raise_lovable_handover_notice
+        from app.matters.assignment_services import raise_lovable_handover_notice
 
         raise_lovable_handover_notice(matter=matter, owner=matter.owner)
         reference = MatterSourceReference.objects.get(matter=matter, import_batch=writer.batch)

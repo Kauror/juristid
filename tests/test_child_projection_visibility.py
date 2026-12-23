@@ -540,7 +540,8 @@ def test_matter_level_timeline_events_are_untouched(specialist):
     Created through the service rather than the factory, because only the
     service writes `MATTER_CREATED` — the fact this test is about.
     """
-    from app.matters.services import close_matter, create_matter
+    from app.matters.matter_create_services import create_matter
+    from app.matters.services import close_matter
     from app.matters.timeline import matter_timeline
 
     stranger = factories.ReaderFactory()  # not a lawyer: docs/adr/0042
@@ -810,8 +811,8 @@ def test_a_personal_note_never_reaches_a_shared_projection(specialist):
     asserts the property rather than the absence of code, so folding notes into
     any of the three later fails here.
     """
+    from app.matters.matter_edit_services import save_personal_note
     from app.matters.overview import activity_feed
-    from app.matters.services import save_personal_note
     from app.matters.timeline import matter_timeline
 
     other = factories.UserFactory()

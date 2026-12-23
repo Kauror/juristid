@@ -22,8 +22,8 @@ from app.documents.enums import DocumentRole
 from app.documents.models import Document, DocumentVersion
 from app.matters import intake_staging
 from app.matters.intake import register_incoming, role_for, title_from_filename, validate_uploads
+from app.matters.matter_create_services import set_matter_visibility
 from app.matters.models import Matter
-from app.matters.services import set_matter_visibility
 from app.matters.staging import MatterIntakeSession
 from app.organisations.models import Organisation, OrganisationType
 from app.search.services import search_matters

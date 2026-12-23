@@ -33,6 +33,7 @@ from app.matters.legal_process import (
     matter_rail,
     phase_context,
 )
+from app.matters.matter_edit_services import set_legal_instruments
 from app.matters.models import MatterProceduralDevelopment
 from app.matters.process_phases import (
     PATTERN_KOJA_ETTEPANEK_VTK,
@@ -45,7 +46,7 @@ from app.matters.process_phases import (
     pattern_for,
 )
 from app.matters.process_timeline import process_steps
-from app.matters.services import change_stage, set_legal_instruments, set_timeline_steps
+from app.matters.services import change_stage, set_timeline_steps
 from app.matters.workspace import add_procedural_development
 from app.taxonomy.models import LegalInstrumentType
 from app.workflow.models import StageVocabulary

@@ -284,7 +284,7 @@ def refuse_repeated_reply(
     """
     if engagement is None:
         return
-    from app.matters.services import normalize_external_position_url
+    from app.matters.service_support import normalize_external_position_url
 
     lock_open_matter_for_business_write(matter.pk)
     clean_summary = (summary or "").strip()[:EXTERNAL_POSITION_SUMMARY_MAX_LENGTH]

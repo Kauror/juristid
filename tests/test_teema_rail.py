@@ -39,7 +39,7 @@ from django.urls import reverse
 from app.core.enums import Visibility
 from app.documents.enums import DocumentRole
 from app.documents.models import Document
-from app.matters.services import set_position
+from app.matters.matter_edit_services import set_position
 from app.submissions.enums import SubmissionStatus
 from tests import factories
 

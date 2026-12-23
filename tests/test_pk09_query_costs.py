@@ -26,9 +26,9 @@ from app.core.xlsx_safety import SheetWriter, info_sheet, new_workbook, workbook
 from app.legacy_import import postipoiss
 from app.legacy_import.postipoiss_models import PairingTier, PostipoissLetter, PostipoissPairing
 from app.matters import register_columns, register_export
+from app.matters.assignment_services import assign_matter
 from app.matters.enums import MatterDataClass, MatterOrigin
 from app.matters.models import Matter
-from app.matters.services import assign_matter
 from app.notifications import deadlines, inbox, personal
 from app.notifications import selectors as commencement
 from app.notifications.models import PersonalReminder

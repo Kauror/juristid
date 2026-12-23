@@ -106,7 +106,7 @@ PDF = b"%PDF-1.4 synthetic final opinion"
 def _one_sent_submission(actor):
     from app.documents.enums import DocumentRole
     from app.documents.services import add_evidence_version, create_document
-    from app.matters.services import create_matter
+    from app.matters.matter_create_services import create_matter
     from app.submissions.services import (
         create_submission,
         mark_submission_sent,
@@ -333,7 +333,7 @@ def test_the_first_matter_after_a_reset_gets_the_years_first_reference(empty_wor
     The allocator is a per-year counter row rather than `max(reference_number)`
     over the Matters, which is what makes this work; the test is here because
     the two are indistinguishable in every world that already has data in it
-    (app/matters/services.py, `allocate_matter_reference`).
+    (app/matters/matter_create_services.py, `allocate_matter_reference`).
 
     **`1` here is a fact about a migrated database, not about a reset one.** The
     counter row is what carries sequence continuity, so an instance that has
@@ -343,7 +343,7 @@ def test_the_first_matter_after_a_reset_gets_the_years_first_reference(empty_wor
     re-ingestion would re-create. What this test fixes is the narrower
     guarantee: that allocation needs nothing but the year.
     """
-    from app.matters.services import create_matter
+    from app.matters.matter_create_services import create_matter
 
     assert Matter.objects.count() == 0
     assert MatterReferenceSequence.objects.count() == 0
@@ -359,7 +359,7 @@ def test_the_first_matter_after_a_reset_gets_the_years_first_reference(empty_wor
 
 
 def test_the_first_matter_becomes_the_register(client, empty_world):
-    from app.matters.services import create_matter
+    from app.matters.matter_create_services import create_matter
 
     create_matter(
         title="Esimene teema pärast lähtestamist",
@@ -375,7 +375,7 @@ def test_the_first_matter_becomes_the_register(client, empty_world):
 
 
 def test_the_first_matter_reaches_its_owners_own_surfaces(client, empty_world):
-    from app.matters.services import create_matter
+    from app.matters.matter_create_services import create_matter
 
     create_matter(
         title="Esimene teema pärast lähtestamist",
@@ -395,7 +395,7 @@ def test_the_first_matter_reaches_its_owners_own_surfaces(client, empty_world):
 
 def test_the_first_matter_is_searchable(client, empty_world):
     """The projection is written on creation, not by a later sweep."""
-    from app.matters.services import create_matter
+    from app.matters.matter_create_services import create_matter
 
     create_matter(
         title="Esimene teema pärast lähtestamist",

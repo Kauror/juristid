@@ -17,11 +17,11 @@ from app.audit.models import ChangeEvent
 from app.core.invariants import check_domain_invariants
 from app.matters.closure_work import LIVE_WORK_CHANGED, live_work_at_closure
 from app.matters.enums import EngagementKind, WebsiteOverviewStatus
+from app.matters.matter_create_services import create_matter
 from app.matters.removal import remove_matter_record
 from app.matters.services import (
     add_engagement,
     change_stage,
-    create_matter,
     plan_website_overview,
     reopen_matter_into_stage,
 )

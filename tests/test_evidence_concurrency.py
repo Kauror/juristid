@@ -50,7 +50,7 @@ from app.matters.locks import (
     EVIDENCE_INTEGRITY_LOCK_ORDER,
     lock_matter_for_evidence_integrity,
 )
-from app.matters.services import set_matter_visibility
+from app.matters.matter_create_services import set_matter_visibility
 from app.submissions.enums import SubmissionStatus
 from app.submissions.models import Submission
 from app.submissions.services import (

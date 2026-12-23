@@ -12,7 +12,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.audit.models import ChangeEvent
-from app.matters.services import assign_matter, close_matter
+from app.matters.assignment_services import assign_matter
+from app.matters.services import close_matter
 from app.notifications import inbox
 from app.notifications.models import PersonalReminder
 from app.submissions.enums import SentAtPrecision

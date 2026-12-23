@@ -75,8 +75,8 @@ import pytest
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from app.matters.matter_create_services import allocate_matter_reference, create_matter
 from app.matters.models import Matter, MatterReferenceSequence
-from app.matters.services import allocate_matter_reference, create_matter
 from tests import factories
 
 pytestmark = pytest.mark.django_db

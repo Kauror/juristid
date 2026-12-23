@@ -32,7 +32,8 @@ from django.utils import timezone
 
 from app.core.enums import Visibility
 from app.intelligence.services import add_important_date, cancel_important_date
-from app.matters.services import assign_matter, create_matter
+from app.matters.assignment_services import assign_matter
+from app.matters.matter_create_services import create_matter
 from tests import factories
 
 pytestmark = pytest.mark.django_db

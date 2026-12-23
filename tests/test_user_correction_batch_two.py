@@ -55,10 +55,9 @@ from app.matters import work_items as wi
 from app.matters.engagement_forms import CompactEngagementForm, EngagementForm
 from app.matters.models import Matter, MatterEngagement, MatterWebsiteOverview
 from app.matters.my_work import build_my_work
+from app.matters.service_support import normalize_engagement_url, normalize_external_position_url
 from app.matters.services import (
     engagement_revision_token,
-    normalize_engagement_url,
-    normalize_external_position_url,
     normalize_overview_news_url,
     normalize_procedural_link_url,
 )

@@ -28,9 +28,9 @@ from django.utils import timezone
 from app.core.dates import impossible_date_message
 from app.core.widgets import EstonianDateField
 from app.matters.enums import MatterOrigin
+from app.matters.matter_create_services import create_matter
 from app.matters.matter_edit_forms import matter_edit_conflict_changes
 from app.matters.models import Matter
-from app.matters.services import create_matter
 from app.matters.timeline import matter_timeline
 from app.taxonomy.models import PolicyArea
 from tests import factories

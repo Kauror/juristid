@@ -315,7 +315,7 @@ def may_assign_work(user: object | None) -> bool:
     one person's right to reassign can be withdrawn without withdrawing their
     right to write.
 
-    What it governs, exactly (`app.matters.services`): every change to an
+    What it governs, exactly (`app.matters.assignment_services`): every change to an
     existing Teema's Vastutaja — taking an unowned file, handing one on,
     clearing it — and naming somebody *else* as the Vastutaja of a Teema being
     created or registered. Creating one's own Teema is capture, not assignment,

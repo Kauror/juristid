@@ -49,6 +49,7 @@ from app.matters.enums import EngagementKind, ExternalPositionProvenance
 from app.matters.locks import CLOSED_MATTER_REFUSAL
 from app.matters.models import Entry, MatterExternalPosition
 from app.matters.my_work import build_my_work
+from app.matters.service_support import normalize_external_position_url
 from app.matters.services import (
     EXTERNAL_POSITION_EDIT_CONFLICT,
     EXTERNAL_POSITION_ENGAGEMENT_ELSEWHERE,
@@ -59,7 +60,6 @@ from app.matters.services import (
     close_matter,
     correct_external_position,
     external_position_revision,
-    normalize_external_position_url,
 )
 from app.matters.timeline import (
     EXTERNAL_POSITION_DATE_UNKNOWN,

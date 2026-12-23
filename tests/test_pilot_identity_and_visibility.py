@@ -35,7 +35,7 @@ from app.core.enums import Visibility
 from app.core.visibility_help import RESTRICTED_VISIBILITY_HELP
 from app.matters.matter_create_forms import IncomingIntakeForm
 from app.matters.matter_edit_forms import MatterEditForm
-from app.matters.services import matter_field_revision
+from app.matters.matter_edit_services import matter_field_revision
 from tests import factories
 
 pytestmark = pytest.mark.django_db

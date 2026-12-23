@@ -261,7 +261,7 @@ def _external_position_link_field() -> forms.CharField:
 
     A `CharField` rather than a `URLField`, exactly as `provider_link_field` is
     one: the rule belongs to
-    `app.matters.services.normalize_external_position_url`, which is what the
+    `app.matters.service_support.normalize_external_position_url`, which is what the
     service enforces, and letting Django's own validator answer first would give
     one refused address two different sentences depending on which layer caught
     it.
@@ -534,10 +534,10 @@ class ExternalPositionFieldsMixin:
         under the control that caused it, with everything they typed still in
         the other ones (docs/adr/0084 §3).
         """
+        from app.matters.service_support import normalize_external_position_url
         from app.matters.services import (
             EXTERNAL_POSITION_NEEDS_ORGANISATION,
             EXTERNAL_POSITION_NEEDS_SOURCE,
-            normalize_external_position_url,
         )
 
         cleaned = self.cleaned_data
@@ -1420,7 +1420,7 @@ class KodaOpinionForm(forms.Form):
     def clean_recipient_name(self) -> str:
         """Collapse the typed name. Resolve nothing, create nothing.
 
-        `app.matters.services.resolve_addressee` decides what it means, inside
+        `app.matters.matter_edit_services.resolve_addressee` decides what it means, inside
         the save's own transaction — the same rule `Saatja`, `Adressaat` and both
         feedback panels use.
         """

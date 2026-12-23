@@ -41,14 +41,14 @@ from app.core.errors import DomainError
 from app.documents.services import add_evidence_version
 from app.intelligence import services as facts
 from app.intelligence.models import MatterEffectiveDate, MatterImportantDate, MatterWorkVictory
-from app.matters.models import Matter
-from app.matters.services import (
+from app.matters.matter_edit_services import (
     MATTER_FIELD_CONFLICT,
-    close_matter,
     matter_field_revision,
     set_brief_summary,
     set_policy_areas,
 )
+from app.matters.models import Matter
+from app.matters.services import close_matter
 from app.search import indexing
 from app.search import signals as search_signals
 from app.search.indexing import indexable_matters, rebuild_all, refresh_matters

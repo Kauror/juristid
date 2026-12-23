@@ -136,7 +136,7 @@ def scratchpad_for(user: Any) -> PersonalScratchpad | None:
 class ScratchpadConflict(DomainError):
     """The desk pad changed elsewhere between rendering this box and saving it.
 
-    The sibling of :class:`app.matters.services.PersonalNoteConflict`, for the
+    The sibling of :class:`app.matters.matter_edit_services.PersonalNoteConflict`, for the
     same reason and with the same rule: the same person in two tabs, and an
     autosave that must not overwrite a version it never saw. Carries the row as
     it now stands, because a conflict a person cannot see the other side of is a
@@ -208,7 +208,7 @@ def unread_assignment_notices(user: Any) -> list[MatterAssignmentNotice]:
     * ``recipient=user`` — the receipt is personal;
     * not viewed — acknowledged from the block itself, and nowhere else;
     * not superseded — the file was handed on, or taken off every desk, while
-      this notice sat unread (``app/matters/services.py``);
+      this notice sat unread (``app/matters/assignment_services.py``);
     * ``visible_to(user)`` — **ownership is not authorization**. A Matter
       restricted after it was assigned must not have its title printed here,
       and asking the Matter's own gate is the only way to know that;

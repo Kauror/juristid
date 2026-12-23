@@ -24,14 +24,12 @@ from django.utils import timezone
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.core.enums import Visibility
+from app.matters.matter_create_services import create_matter
+from app.matters.matter_edit_services import set_organisations
 from app.matters.models import Matter, MatterSourceOrganisation
 from app.matters.organisation_fields import organisations_by_usage
-from app.matters.services import (
-    _UNSET,
-    create_matter,
-    refresh_matter_from_register,
-    set_organisations,
-)
+from app.matters.service_support import _UNSET
+from app.matters.services import refresh_matter_from_register
 from tests import factories
 
 pytestmark = pytest.mark.django_db
@@ -413,7 +411,7 @@ def test_the_detail_page_survives_a_matter_with_no_sender(signed_in, specialist)
 def _update_senders(client, matter: Matter, organisations: list) -> object:
     # The revision a freshly rendered page carries; a save without one is
     # refused as stale (ENG-028).
-    from app.matters.services import matter_field_revision
+    from app.matters.matter_edit_services import matter_field_revision
 
     return client.post(
         reverse("matters:update_field", kwargs={"pk": matter.pk, "field": "source_organisations"}),

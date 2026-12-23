@@ -39,8 +39,9 @@ from app.intelligence.services import (
     add_work_victory_candidate,
     confirm_work_victory,
 )
+from app.matters.assignment_services import ASSIGNMENT_NOT_PERMITTED, assign_matter
+from app.matters.matter_edit_services import matter_field_revision
 from app.matters.models import Matter
-from app.matters.services import ASSIGNMENT_NOT_PERMITTED, assign_matter, matter_field_revision
 from tests import factories
 from tests.refusals import refused
 

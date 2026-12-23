@@ -1429,7 +1429,7 @@ def set_submission_tags(
 
     **Nothing here creates a `Tag`.** The vocabulary is governed elsewhere and a
     metadata form is not where new taxonomy gets invented — the same sentence
-    `app.matters.services.set_tags` has always carried.
+    `app.matters.matter_edit_services.set_tags` has always carried.
 
     **A merged spelling resolves; a retired one is refused; an assignment that is
     already here survives both.** A tag chosen for the first time is followed
@@ -1493,7 +1493,7 @@ def set_submission_tags(
         SubmissionTagAssignment.objects.create(
             submission=submission,
             tag=tag,
-            # A real account or nothing. `matters.services.set_tags` asks only
+            # A real account or nothing. `matters.matter_edit_services.set_tags` asks only
             # `is_authenticated`, which the `DepartmentViewer` sentinel also
             # answers true to while having no primary key at all — and a
             # sentinel reaching a foreign key is a crash in a service rather

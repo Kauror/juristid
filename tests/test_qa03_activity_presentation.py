@@ -20,8 +20,8 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from app.matters.assignment_services import assign_matter
 from app.matters.models import EngagementKind, MatterEngagement
-from app.matters.services import assign_matter
 from app.matters.timeline import matter_timeline
 from app.workflow.services import complete_next_action, set_next_action
 from tests import factories

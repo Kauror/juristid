@@ -39,14 +39,11 @@ from app.matters.closure_work import (
     juristid_only_work,
     live_work_at_closure,
 )
+from app.matters.matter_create_services import create_matter
+from app.matters.matter_edit_services import matter_field_revision
 from app.matters.models import Matter
 from app.matters.response_deadlines import request_response_deadline
-from app.matters.services import (
-    change_stage,
-    create_matter,
-    matter_field_revision,
-    reopen_matter_into_stage,
-)
+from app.matters.services import change_stage, reopen_matter_into_stage
 from app.workflow.enums import ActionStatus, Disposition
 from app.workflow.follow_ups import FOLLOW_UP_CLOSURE_WARNING, FollowUpClosureUnconfirmed
 from app.workflow.models import NextAction, StageVocabulary

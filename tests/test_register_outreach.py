@@ -38,8 +38,8 @@ from app.legacy_import.register_outreach import (
 from app.legacy_import.register_refresh import build_refresh_plan, outreach_targets
 from app.legacy_import.resolution import KnownPeople, MappingTables
 from app.matters.enums import EngagementKind, RecordMode
+from app.matters.matter_create_services import create_imported_matter
 from app.matters.models import Matter, MatterEngagement
-from app.matters.services import create_imported_matter
 from app.search.models import SearchDocument
 from app.workflow.models import NextAction
 from tests import factories

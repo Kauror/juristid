@@ -32,8 +32,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.accounts.models import DisclosurePreference
+from app.matters.matter_edit_services import save_personal_note
 from app.matters.models import MatterAssignmentNotice, MatterPersonalNote
-from app.matters.services import save_personal_note
 from tests import factories
 
 pytestmark = pytest.mark.django_db

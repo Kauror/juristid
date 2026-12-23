@@ -44,8 +44,8 @@ from app.legacy_import.lovable_pilot import (
     verify_applied,
 )
 from app.legacy_import.models import EvidencePilotRecord, ImportBatch, MatterSourceReference
+from app.matters.matter_edit_services import set_matter_title
 from app.matters.models import Matter
-from app.matters.services import set_matter_title
 from app.workflow.enums import ActionStatus
 from app.workflow.models import NextAction
 from app.workflow.services import set_next_action
@@ -520,50 +520,50 @@ def test_a_lawyer_save_after_the_plan_refuses_the_apply(world):
 
 
 def test_an_interrupted_rebuild_leaves_nothing_and_runs_again(world, monkeypatch):
-    from app.matters import services
+    from app.matters import matter_edit_services
 
     before = preserved_digests()
-    original = services.set_matter_title
+    original = matter_edit_services.set_matter_title
 
     def fails(**kwargs: Any) -> Any:
         raise RuntimeError("katkestus")
 
-    monkeypatch.setattr(services, "set_matter_title", fails)
+    monkeypatch.setattr(matter_edit_services, "set_matter_title", fails)
     with pytest.raises(RuntimeError, match="katkestus"):
         _apply(_rebuild())
     assert preserved_digests() == before
     assert not EvidencePilotRecord.objects.filter(pilot=OPERATIONAL_COHORT).exists()
-    monkeypatch.setattr(services, "set_matter_title", original)
+    monkeypatch.setattr(matter_edit_services, "set_matter_title", original)
     assert _apply(_rebuild()).verify.ok
 
 
 def test_a_change_to_local_work_inside_the_rebuild_refuses_it(world, monkeypatch):
-    from app.matters import services
+    from app.matters import matter_edit_services
 
-    original = services.set_matter_title
+    original = matter_edit_services.set_matter_title
     teema = world["by_ref"]["2026_506"]
 
     def and_touch_local_work(**kwargs: Any) -> Any:
         teema.policy_areas.clear()  # a Valdkond is Juristid-only, never the import's
         return original(**kwargs)
 
-    monkeypatch.setattr(services, "set_matter_title", and_touch_local_work)
+    monkeypatch.setattr(matter_edit_services, "set_matter_title", and_touch_local_work)
     with pytest.raises(LovablePilotError, match="local work changed: 2026_506"):
         _apply(_rebuild())
     assert list(teema.policy_areas.all()) == [world["area"]]
 
 
 def test_an_undeclared_lovable_value_change_refuses_it(world, monkeypatch):
-    from app.matters import services
+    from app.matters import matter_edit_services
 
-    original = services.set_matter_title
+    original = matter_edit_services.set_matter_title
     target = world["by_ref"]["2026_502"]
 
     def and_rename_another(**kwargs: Any) -> Any:
         Matter.all_objects.filter(pk=target.pk).update(title="vahepeal muudetud")
         return original(**kwargs)
 
-    monkeypatch.setattr(services, "set_matter_title", and_rename_another)
+    monkeypatch.setattr(matter_edit_services, "set_matter_title", and_rename_another)
     with pytest.raises(LovablePilotError, match="undeclared changes: 2026_502"):
         _apply(_rebuild())
 
@@ -918,15 +918,15 @@ def test_an_owner_taken_from_the_source_moves_its_steps_as_declared(world):
 
 
 def _touch_during_the_rebuild(monkeypatch, effect) -> None:
-    from app.matters import services
+    from app.matters import matter_edit_services
 
-    original = services.set_matter_title
+    original = matter_edit_services.set_matter_title
 
     def and_then(**kwargs: Any) -> Any:
         effect()
         return original(**kwargs)
 
-    monkeypatch.setattr(services, "set_matter_title", and_then)
+    monkeypatch.setattr(matter_edit_services, "set_matter_title", and_then)
 
 
 def test_a_stage_period_of_a_teema_whose_stage_is_not_written_stays_covered(world, monkeypatch):

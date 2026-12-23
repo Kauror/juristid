@@ -54,9 +54,9 @@ from app.legacy_import.resolution import (
     resolve_owner,
 )
 from app.legacy_import.source_cells import contracts_by_sheet, source_cell
+from app.matters.assignment_services import assign_matter
 from app.matters.locks import lock_matter_for_write, lock_matters_in_order
 from app.matters.models import Matter
-from app.matters.services import assign_matter
 from app.search.indexing import indexable_matters, refresh_matters
 
 #: Bumped when this operation's rules change. Recorded on every assignment, so
@@ -398,7 +398,7 @@ def apply_backfill_plan(
 ) -> BackfillResult:
     """Assign the owners the plan found. One transaction, or none of them.
 
-    Goes through :func:`app.matters.services.assign_matter` rather than writing
+    Goes through :func:`app.matters.assignment_services.assign_matter` rather than writing
     the column, so the change lands in the professional timeline like any other
     assignment — with the provenance attached that says an operator command,
     not a colleague, decided it. A management command is not a licence to skip

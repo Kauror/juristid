@@ -30,7 +30,7 @@ from django.urls import reverse
 
 from app.core.enums import Visibility
 from app.legacy_import.opinion_access import may_read_archive
-from app.matters.services import create_matter
+from app.matters.matter_create_services import create_matter
 from app.organisations.models import Organisation, OrganisationType
 from app.search.indexing import rebuild_all
 from app.search.views import MIN_SUGGESTION_CHARACTERS, SUGGESTION_LIMIT
@@ -307,7 +307,7 @@ def test_restricting_a_matter_changes_no_readers_suggestions(
     and the administrator without a grant found nothing before or after
     (docs/adr/0005, 0013).
     """
-    from app.matters.services import set_matter_visibility
+    from app.matters.matter_create_services import set_matter_visibility
 
     client.force_login(reader)
     before = sorted(titles(suggest(client, SUBJECT)))

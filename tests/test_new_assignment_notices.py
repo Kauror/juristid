@@ -50,16 +50,13 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.core.enums import Visibility
+from app.matters.assignment_services import acknowledge_assignment_notice, assign_matter
 from app.matters.enums import MatterOrigin
+from app.matters.matter_create_services import create_matter
+from app.matters.matter_edit_services import set_matter_title
 from app.matters.models import Matter, MatterAssignmentNotice
 from app.matters.person_work import unread_assignment_notices
-from app.matters.services import (
-    acknowledge_assignment_notice,
-    assign_matter,
-    close_matter,
-    create_matter,
-    set_matter_title,
-)
+from app.matters.services import close_matter
 from app.workflow.enums import Disposition
 from tests import factories
 
@@ -320,7 +317,7 @@ def test_no_human_path_writes_the_owner_column_behind_the_services(specialist):
         if attribute.search(text := path.read_text(encoding="utf-8")) or bulk.search(text)
     )
 
-    assert offenders == ["app/matters/services.py"], (
+    assert offenders == ["app/matters/assignment_services.py"], (
         "Matter.owner is written outside the assignment services; route it "
         "through create_matter/assign_matter rather than adding a third trigger"
     )
@@ -936,14 +933,14 @@ def test_a_failed_notice_takes_the_ownership_change_with_it(
     matters: an ownership change committed without the notice its recipient is
     owed would be a silent hand-over.
     """
-    from app.matters import services
+    from app.matters import assignment_services
 
     matter = factories.MatterFactory(owner=None)
 
     def explode(**kwargs):
         raise RuntimeError("teavituse kirjutamine ebaõnnestus")
 
-    monkeypatch.setattr(services, "_raise_assignment_notice", explode)
+    monkeypatch.setattr(assignment_services, "_raise_assignment_notice", explode)
 
     with pytest.raises(RuntimeError):
         assign_matter(matter=matter, owner=other_specialist, actor=specialist)

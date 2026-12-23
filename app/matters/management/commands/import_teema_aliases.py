@@ -32,8 +32,8 @@ from django.db import transaction
 from django.db.models import Q
 
 from app.matters.aliases import ALIAS_MAX_LENGTH, MAX_ALIASES, clean_alias
+from app.matters.matter_edit_services import set_matter_aliases
 from app.matters.models import Matter
-from app.matters.services import set_matter_aliases
 from app.search.indexing import indexable_matters, refresh_matters, suspend_indexing
 
 #: What the audit payload names as the source of a change no colleague made.

@@ -44,8 +44,8 @@ from app.legacy_import.register_refresh import (
 )
 from app.legacy_import.register_semantics import AddresseeCardinality, OpinionSentState
 from app.matters.enums import RecordMode
+from app.matters.matter_create_services import create_imported_matter
 from app.matters.models import Matter, MatterEngagement
-from app.matters.services import create_imported_matter
 from app.submissions.models import Submission
 from app.workflow.enums import ActionKind, ActionStatus, DateSemantics
 from app.workflow.models import NextAction, StageVocabulary

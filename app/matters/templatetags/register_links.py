@@ -55,7 +55,7 @@ def owner_revision(owner_id: Any) -> str:
     owner the row was read with, so assigning a file somebody else took a
     moment ago is refused instead of silently handing it on (docs/adr/0166 §1).
     """
-    from app.matters.services import owner_revision_for
+    from app.matters.matter_edit_services import owner_revision_for
 
     return owner_revision_for(owner_id)
 

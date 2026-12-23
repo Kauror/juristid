@@ -32,8 +32,10 @@ from django.utils import timezone
 
 from app.documents.enums import ExtractionState
 from app.legacy_import.lovable_sync_models import LovableSyncControl, LovableSyncRun, SyncMode
+from app.matters.assignment_services import assign_matter
+from app.matters.matter_create_services import create_matter
 from app.matters.models import Matter, MatterReferenceSequence
-from app.matters.services import assign_matter, close_matter, create_matter, reopen_matter
+from app.matters.services import close_matter, reopen_matter
 from app.register_watch.models import CandidateStatus
 from app.workflow.enums import Disposition
 from tests import factories

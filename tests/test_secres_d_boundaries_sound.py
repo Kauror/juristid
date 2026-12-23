@@ -28,6 +28,8 @@ from typing import Any
 
 import yaml
 
+from tests.code_names import matter_service_files
+
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "app"
 TEMPLATES = ROOT / "templates"
@@ -104,7 +106,7 @@ def test_safe_is_used_only_on_generated_or_sanitised_values() -> None:
         f"generated or sanitised before it is stored: {found}"
     )
     # The sanitiser still stands at the one writer of `Entry.body`.
-    services = (APP / "matters" / "services.py").read_text(encoding="utf-8")
+    services = "\n".join(path.read_text(encoding="utf-8") for path in matter_service_files())
     assert "clean_body = sanitize_entry_html(body)" in services
 
 

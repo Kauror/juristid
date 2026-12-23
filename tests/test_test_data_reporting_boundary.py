@@ -31,8 +31,9 @@ from django.utils import timezone
 
 from app.legacy_import.lovable_sync_models import LovableSyncControl, LovableSyncRun, SyncMode
 from app.matters.enums import MatterDataClass
+from app.matters.matter_create_services import create_matter, set_matter_data_class
 from app.matters.models import Matter, MatterReferenceSequence
-from app.matters.services import close_matter, create_matter, set_matter_data_class
+from app.matters.services import close_matter
 from app.workflow.enums import Disposition
 from tests import factories
 from tests.follow_ups import day, send_koja_arvamus

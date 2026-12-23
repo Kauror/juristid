@@ -21,8 +21,8 @@ from app.core.enums import Visibility
 from app.documents.enums import DocumentRole
 from app.documents.models import Document
 from app.documents.services import add_evidence_version, create_document
+from app.matters.matter_create_services import set_matter_visibility
 from app.matters.models import Matter
-from app.matters.services import set_matter_visibility
 from app.submissions.enums import SubmissionStatus
 from app.submissions.models import Submission
 from app.submissions.services import (

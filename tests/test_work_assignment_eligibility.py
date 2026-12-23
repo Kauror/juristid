@@ -39,8 +39,8 @@ from django.utils import timezone
 from app.accounts.enums import UserRole
 from app.core.dates import format_estonian_date
 from app.core.enums import Visibility
+from app.matters.matter_edit_services import matter_field_revision
 from app.matters.models import Matter
-from app.matters.services import matter_field_revision
 from app.workflow.enums import ActionKind, DateSemantics
 from app.workflow.models import NextAction
 from app.workflow.services import INELIGIBLE_RESPONSIBLE_REFUSAL

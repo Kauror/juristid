@@ -1038,7 +1038,7 @@ class TimelineItem:
 
         QA-03 / F-07: «Marko · Teema määratud» read as «assigned to Marko» — the
         actor — with the new owner only inside the expanded row. The names are
-        the event's own, as recorded (`services.assign_matter`).
+        the event's own, as recorded (`assignment_services.assign_matter`).
         """
         event = self.event
         if event is None:

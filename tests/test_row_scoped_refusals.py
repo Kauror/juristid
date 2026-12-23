@@ -26,11 +26,8 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 
-from app.matters.services import (
-    matter_field_revision,
-    plan_website_overview,
-    record_external_position,
-)
+from app.matters.matter_edit_services import matter_field_revision
+from app.matters.services import plan_website_overview, record_external_position
 from app.matters.workspace import add_procedural_development
 from tests import factories
 from tests.marge import file_marge

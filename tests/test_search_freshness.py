@@ -33,8 +33,9 @@ from django.db import IntegrityError, OperationalError, connection, connections,
 from django.utils import timezone
 
 from app.core.enums import Visibility
+from app.matters.matter_create_services import create_matter
 from app.matters.models import MatterEngagement, MatterSourceOrganisation
-from app.matters.services import add_engagement, create_matter, update_engagement
+from app.matters.services import add_engagement, update_engagement
 from app.organisations.models import OrganisationAlias
 from app.search import freshness
 from app.search.indexing import rebuild_all, suspend_indexing

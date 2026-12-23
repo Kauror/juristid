@@ -3,7 +3,7 @@
 **Numbering authority is not creation authority.** While Lovable is the source
 of the register it numbers its own topics ``YYYY_N``: its next topic is
 ``2026_<n+1>``, and Juristid's ``MatterReferenceSequence`` is pushed to every
-number the register holds (`services.reserve_matter_reference`). A Teema
+number the register holds (`matter_create_services.reserve_matter_reference`). A Teema
 created here then must not take a number from that sequence — it would be the
 number Lovable gives its next topic, and the night would refuse that topic as
 ``REFERENCE_TAKEN`` (`lovable_sync._reference_hold`; it happened with
@@ -25,7 +25,7 @@ authority, and the sequence already stands beyond every number Lovable gave.
 
 **What is not touched.** A creation that brings its source's own number never
 allocates one: the synchronisation and every importer create through
-`services.create_imported_matter` (``assign_reference=False``). Existing
+`matter_create_services.create_imported_matter` (``assign_reference=False``). Existing
 Teemad keep their references.
 """
 

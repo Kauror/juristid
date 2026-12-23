@@ -13,8 +13,9 @@ from django.urls import reverse
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.matters.enums import StageEpisodeOrigin
+from app.matters.matter_create_services import create_matter
+from app.matters.matter_edit_services import matter_field_revision
 from app.matters.models import Matter, MatterStageEpisode
-from app.matters.services import create_matter, matter_field_revision
 from app.matters.stage_episodes import period_label
 from app.workflow.models import StageVocabulary
 from tests import factories
@@ -92,7 +93,7 @@ def test_an_imported_stage_without_periods_is_not_given_an_invented_start(signed
 
 
 def test_a_carried_over_period_prints_no_start(specialist):
-    from app.matters.services import ensure_current_stage_episode
+    from app.matters.stage_services import ensure_current_stage_episode
 
     matter = factories.MatterFactory(owner=specialist, stage=stage("government"))
     episode = ensure_current_stage_episode(matter=matter)

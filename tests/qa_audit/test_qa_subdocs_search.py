@@ -12,7 +12,8 @@ from django.urls import reverse
 
 from app.core.enums import Visibility
 from app.matters.enums import EngagementKind
-from app.matters.services import add_engagement, complete_engagement_feedback, create_matter
+from app.matters.matter_create_services import create_matter
+from app.matters.services import add_engagement, complete_engagement_feedback
 from app.search.services import MAX_QUERY_CHARACTERS, result_count, search_documents
 from app.workflow.models import StageVocabulary
 from tests.follow_ups import day, send_koja_arvamus
@@ -194,7 +195,7 @@ def test_matter_restriction_changes_no_readers_rows_and_opens_none_to_an_outside
     specialist, reader, administrator, organisation
 ):
     """docs/adr/0181: restricting is a label, not a boundary between readers."""
-    from app.matters.services import set_matter_visibility
+    from app.matters.matter_create_services import set_matter_visibility
 
     matter = _matter(specialist, title="Hiljem piiratud teema")
     send_koja_arvamus(matter, specialist, [organisation], day(-1))

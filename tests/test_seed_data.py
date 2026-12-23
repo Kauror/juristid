@@ -124,8 +124,8 @@ def test_reseeding_renames_in_place_and_keeps_the_owner(db, settings):
     """
     from app.accounts.models import User
     from app.accounts.services import create_synthetic_user
+    from app.matters.matter_create_services import create_matter
     from app.matters.models import Matter
-    from app.matters.services import create_matter
 
     settings.DEBUG = True
     settings.REAL_DATA_ALLOWED = False

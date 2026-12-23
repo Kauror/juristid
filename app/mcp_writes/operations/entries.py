@@ -113,7 +113,7 @@ class AddMatterNote:
     )
 
     def prepare(self, *, user: Any, arguments: Any) -> Prepared:
-        from app.matters.services import normalize_entry_url
+        from app.matters.service_support import normalize_entry_url
         from app.matters.workspace import OTHER_ENTRY_DAY_AHEAD
 
         args = common.coerce(AddMatterNoteArguments, arguments)

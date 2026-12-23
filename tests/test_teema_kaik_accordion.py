@@ -202,12 +202,8 @@ def kaik_file(specialist, organisation, capture_evidence):
     from django.core.files.uploadedfile import SimpleUploadedFile
 
     from app.matters.enums import EngagementKind
-    from app.matters.services import (
-        add_engagement,
-        add_entry,
-        create_matter,
-        record_external_position,
-    )
+    from app.matters.matter_create_services import create_matter
+    from app.matters.services import add_engagement, add_entry, record_external_position
     from app.matters.workspace import add_procedural_development
 
     normal_matter = create_matter(
