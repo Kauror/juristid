@@ -15,9 +15,11 @@ from pathlib import Path
 from typing import Any
 
 from django.apps import apps
+from openpyxl import load_workbook
 
 from app.data_export import catalogue
 from app.data_export.files import sha256_of
+from app.data_export.workbook import FAILID, WORKBOOK
 
 #: The files that must each be accounted for, by the model that holds them.
 HELD_FILES = (
@@ -118,8 +120,10 @@ def _files(root: Path, report: Report) -> None:
     told: dict[str, set[str]] = {}
     present: dict[str, set[str]] = {}
     expected: dict[str, str] = {}
+    rows_told = 0
     with (root / "failid.csv").open(encoding="utf-8-sig", newline="") as handle:
         for row in csv.DictReader(handle, delimiter=";"):
+            rows_told += 1
             told.setdefault(row["kirje"], set()).add(row["kirje_id"])
             if not row["markus"]:
                 present.setdefault(row["kirje"], set()).add(row["kirje_id"])
@@ -138,6 +142,11 @@ def _files(root: Path, report: Report) -> None:
     for label in ONENOTE_XML_HOLDERS:
         held = _rows_of(label).exclude(source_xml_storage_key="").count()
         report.compare(f"OneNote'i algkujud: {label}", held, len(present.get(label, set())))
+
+    listed = load_workbook(root / WORKBOOK, read_only=True)
+    lines = sum(1 for _ in listed[FAILID].rows) - 1
+    listed.close()
+    report.compare("Exceli failid ja failid.csv", rows_told, lines)
 
     for path, sha256 in expected.items():
         target = root / path

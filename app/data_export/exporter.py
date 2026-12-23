@@ -18,7 +18,7 @@ import os
 import shutil
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any, BinaryIO
 
@@ -30,15 +30,18 @@ from django.db.models import Sum
 from django.utils import timezone
 
 from app.core.csv_safety import csv_safe_row
-from app.data_export import catalogue, pages, rows
+from app.data_export import catalogue, pages, parts, rows, texts
 from app.data_export.checks import Report, check_folder
 from app.data_export.files import (
     FOLDER_TITLE_LIMIT,
+    LOOSE_NAME_LIMIT,
     Folder,
     copy_proved,
     open_stored,
     safe_name,
 )
+from app.data_export.schema import FORMAT_VERSION, applied_migrations
+from app.data_export.workbook import ARHIIV, KIRJAD, LEHED, Overview, linked
 from app.documents.models import DocumentVersion
 from app.legacy_import.onenote_coverage_models import OneNotePageRevision
 from app.legacy_import.opinion_archive import OpinionArchiveItem
@@ -53,7 +56,6 @@ from app.legacy_import.source_pages import (
 from app.matters.models import Matter
 from app.related_materials.models import MatterBackgroundMaterial
 
-FORMAT_VERSION = 1
 UNFINISHED = ".pooleli"
 GIB = 1 << 30
 
@@ -132,6 +134,10 @@ def one_moment() -> Iterator[None]:
         yield
 
 
+def _local_day(moment: datetime | None) -> date | None:
+    return timezone.localtime(moment).date() if moment else None
+
+
 def _batches(items: Sequence[Any], size: int) -> Iterator[Sequence[Any]]:
     for start in range(0, len(items), size):
         yield items[start : start + size]
@@ -170,27 +176,32 @@ class Export:
         reserve_bytes: int,
         say: Callable[[str], Any] = lambda line: None,
         now: datetime | None = None,
+        zip_bytes: int = 0,
     ) -> None:
         self.now = now or timezone.now()
         name = f"juristid-eksport-{timezone.localtime(self.now):%Y-%m-%d-%H%M}"
         self.parent = parent
         self.final = parent / name
         self.root = parent / f"{name}{UNFINISHED}"
+        self.packed = parent / f"{name}-zip{UNFINISHED}"
         self.reserve_bytes = reserve_bytes
         self.say = say
+        #: Hand over parts of about this size instead of the folder; 0 is the folder.
+        self.zip_bytes = zip_bytes
         self.evidence = storages[settings.EVIDENCE_STORAGE_ALIAS]
         self.source_xml = storages[settings.LEGACY_SOURCE_STORAGE_ALIAS]
         self.teemad: list[Row] = []
         self.loose: list[tuple[str, str, int]] = []
+        self.overview = Overview()
         self.placed_binaries: set[Any] = set()
 
     # -- the whole ---------------------------------------------------------
 
     def run(self) -> Report:
-        if self.root.exists() or self.final.exists():
+        if self.root.exists() or self.final.exists() or self.packed.exists():
             raise FileExistsError(self.final)
         with one_moment():
-            self._check_space(self._bytes_needed())
+            self._check_space(self._bytes_needed() * (2 if self.zip_bytes else 1))
             self.root.mkdir()
             self.missing = _Table(self.root / "puudu.csv", MISSING_COLUMNS)
             self.files = _Table(self.root / "failid.csv", FILE_COLUMNS)
@@ -210,8 +221,35 @@ class Export:
             report = check_folder(self.root)
             self._write("kontroll.json", rows.to_json(self._outcome(report), indent=2))
         self._write("LOEMIND.txt", self._read_me(report))
-        os.replace(self.root, self.final)
+        self._write("VORMING.txt", texts.FORMAT)
+        # Last, over everything else: whoever unpacks the export can tell it is whole.
+        sums = parts.checksums(self.root)
+        self._write(parts.CHECKSUMS, parts.as_lines(sums))
+        if self.zip_bytes:
+            self._into_parts()
+        else:
+            os.replace(self.root, self.final)
         return report
+
+    def leftovers(self) -> list[Path]:
+        """What a stopped export left on the disk: as confidential as a finished one."""
+        return [folder for folder in (self.root, self.packed) if folder.exists()]
+
+    def _into_parts(self) -> None:
+        """The folder as downloads. It goes only once every file in it is proved to be in one."""
+        self.say("Packing")
+        self.packed.mkdir()
+        day = timezone.localtime(self.now)
+        parts.write_parts(
+            self.root,
+            self.packed,
+            stem=f"juristid-{day:%Y-%m-%d}",
+            limit=self.zip_bytes,
+            how_to=texts.HOW_TO,
+            before=self._check_space,
+        )
+        shutil.rmtree(self.root)
+        os.replace(self.packed, self.final)
 
     def _bytes_needed(self) -> int:
         """The most this can take. Content that is already in a folder is not written
@@ -295,6 +333,12 @@ class Export:
                 for row in rows.table_rows(model):
                     out.write(rows.to_json(row) + "\n")
         self._write("andmed/kirjeldus.json", rows.to_json(rows.described(models), indent=2))
+        shape = {
+            "vorming": FORMAT_VERSION,
+            "juristid": settings.APPLICATION_REVISION,
+            "migratsioonid": applied_migrations(),
+        }
+        self._write("andmed/versioon.json", rows.to_json(shape, indent=2))
 
     def _source_pages(self) -> None:
         """The XML OneNote gave, which the pages' text was read from."""
@@ -376,7 +420,9 @@ class Export:
             "markus": problem,
         }
         self.files.add(entry)
+        self.overview.file(entry)
         if problem:
+            self.overview.missing(entry)
             self.missing.add({**entry, "juristidi_oma": juristids})
         # In the folder's own page and JSON the path is from that folder.
         return {**entry, "tee": path.removeprefix(f"{folder.relative}/"), **more}
@@ -466,7 +512,9 @@ class Export:
                 "saatja": pages.names(records["saatjad"], "organisation_nimi"),
                 "saabus": teema["received_date"],
                 "arvamuse_tahtaeg": teema["response_deadline"],
-                "suletud": pages.day(teema["closed_at"]),
+                "suletud": timezone.localtime(teema["closed_at"]).date()
+                if teema["closed_at"]
+                else None,
                 "arvamusi": len(records["arvamused"]),
                 "faile": len({item["tee"] for item in files if item["tee"]}),
                 "kaust": folder.relative,
@@ -616,7 +664,7 @@ class Export:
     # -- what belongs to no Teema ------------------------------------------
 
     def _loose_folder(self, parent: Folder, name: str) -> Folder:
-        folder = Folder(self.root, parent.reserve(name))
+        folder = Folder(self.root, parent.reserve(safe_name(name, limit=LOOSE_NAME_LIMIT)))
         (self.root / folder.relative).mkdir(parents=True)
         return folder
 
@@ -634,6 +682,14 @@ class Export:
             self._write(
                 f"{folder.relative}/kiri.html",
                 pages.page(letter.title, (pages.letter_body(bundle),)),
+            )
+            self.overview.add(
+                KIRJAD,
+                (
+                    letter.letter_date,
+                    linked(f"{folder.relative}/kiri.html", letter.title or letter.kirja_id),
+                    letter.recipient,
+                ),
             )
             here = folder.relative.removeprefix("teemata/")
             listed.append(
@@ -657,6 +713,13 @@ class Export:
                 f"{folder.relative}/leht.html",
                 pages.page(source.title, (pages.note_body(bundle),)),
             )
+            self.overview.add(
+                LEHED,
+                (
+                    source.source_section,
+                    linked(f"{folder.relative}/leht.html", source.title or title),
+                ),
+            )
             here = folder.relative.removeprefix("teemata/")
             listed.append(
                 (
@@ -670,12 +733,13 @@ class Export:
         folder = Folder(self.root, "teemata/arhiivifailid")
         every = OpinionArchiveBinary.objects.order_by("pk").values_list("pk", flat=True)
         rest = [pk for pk in every if pk not in self.placed_binaries]
-        listed = [
-            (pages.file_link(f"arhiivifailid/{item['tee']}", item["nimi"]),)
-            for batch in _batches(rest, rows.CHUNK)
-            for item in self._archive_files(folder, batch, within="")
-            if item["tee"]
-        ]
+        listed = []
+        for batch in _batches(rest, rows.CHUNK):
+            for item in self._archive_files(folder, batch, within=""):
+                if item["tee"]:
+                    path = f"arhiivifailid/{item['tee']}"
+                    listed.append((pages.file_link(path, item["nimi"]),))
+                    self.overview.add(ARHIIV, (linked(f"teemata/{path}", item["nimi"]),))
         self._loose_list("Arhiivifailid", "arhiivifailid", ("Fail",), listed)
 
     def _loose_list(
@@ -693,6 +757,9 @@ class Export:
         for row in self.teemad:
             listing.add(row)
         listing.close()
+        for row in sorted(self.teemad, key=lambda row: row["kaust"]):
+            self.overview.teema(row)
+        self.overview.save(self.root)
         # Newest first on the page, as the register reads.
         newest = list(reversed(self.teemad))
         self._write("index.html", pages.index_page(newest, when=self.now, loose=self.loose))
@@ -729,6 +796,8 @@ Kaustas on Juristidi teemad, kirjad ja failid. Lugemiseks ei ole Juristidi vaja.
 Siin on ka piiratud ja konfidentsiaalne sisu: hoia kausta nii, nagu hoiad Juristidi.
 
 Kust alustada
+  Juristid.xlsx   Exceli ülevaade: teemad, failid ja see, mis ei kuulu ühegi teema juurde;
+                  lingid avavad lehe või faili
   index.html      kõigi teemade loend; ava brauseris
   teemad.csv      sama loend Excelile
   teemad/         iga teema oma kaustas: teema.html (loetav), teema.json (sama masinale),
@@ -738,6 +807,8 @@ Kust alustada
   puudu.csv       failid, mida ei saanud kaasa panna, ja põhjus
   andmed/         kõik andmetabelid ridadena (JSON Lines); väljad seletab kirjeldus.json
   kontroll.json   ekspordi võrdlus andmebaasiga
+  VORMING.txt     kuidas andmed on üles ehitatud, kui need tahetakse mujale laadida
+  {parts.CHECKSUMS}  iga faili kontrollsumma (SHA-256)
 
 Teema juurest eemaldatud failid on kaustas failid/eemaldatud. Eemaldatud kirjed on
 failis teema.json, väljaga removed_at.

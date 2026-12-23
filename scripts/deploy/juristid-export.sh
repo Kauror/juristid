@@ -35,7 +35,7 @@ usage() {
 Usage:
   juristid-export.sh --compose-file PATH --data-root DIR --backup-root DIR
                      --out DIR --by ADDRESS --reason TEXT
-                     [--project NAME] [--memory SIZE] [--reserve-gb N]
+                     [--project NAME] [--memory SIZE] [--reserve-gb N] [--zip-mb N]
 
   --out          an existing folder, outside --data-root's appdata and --backup-root;
                  the export goes to <out>/juristid-eksport, readable by nobody else
@@ -43,6 +43,7 @@ Usage:
   --reason       why; kept in the security log
   --memory       the container's ceiling (default 2g)
   --reserve-gb   stop rather than leave less than this free (default 20)
+  --zip-mb       ZIP files of about this size (default 1000); 0 leaves the plain folder
 USAGE
 }
 
@@ -54,6 +55,7 @@ BY=""
 REASON=""
 MEMORY=2g
 RESERVE_GB=20
+ZIP_MB=1000
 while [ $# -gt 0 ]; do
   case "$1" in
     --project) JURISTID_PROJECT="${2:-}"; shift 2 ;;
@@ -65,6 +67,7 @@ while [ $# -gt 0 ]; do
     --reason) REASON="${2:-}"; shift 2 ;;
     --memory) MEMORY="${2:-}"; shift 2 ;;
     --reserve-gb) RESERVE_GB="${2:-}"; shift 2 ;;
+    --zip-mb) ZIP_MB="${2:-}"; shift 2 ;;
     -h | --help) usage; exit 0 ;;
     *) usage >&2; die "unknown argument: $1" ;;
   esac
@@ -76,6 +79,7 @@ for given in JURISTID_COMPOSE_FILE DATA_ROOT BACKUP_ROOT OUT BY REASON; do
 done
 [[ "$MEMORY" =~ ^[1-9][0-9]*[mg]$ ]] || die "--memory is a number and m or g, not '$MEMORY'"
 [[ "$RESERVE_GB" =~ ^[0-9]+$ ]] || die "--reserve-gb is a whole number, not '$RESERVE_GB'"
+[[ "$ZIP_MB" =~ ^[0-9]+$ ]] || die "--zip-mb is a whole number, not '$ZIP_MB'"
 require_file "$JURISTID_COMPOSE_FILE" "compose file"
 require_directory "$DATA_ROOT" "data root"
 require_directory "$BACKUP_ROOT" "backup root"
@@ -119,7 +123,13 @@ OVERRIDE=""
 STARTED=0
 finish() {
   # The container first: while it reads, the locks stay.
-  if [ "$STARTED" = 1 ]; then docker rm -f "$CONTAINER" >/dev/null 2>&1 || true; fi
+  if [ "$STARTED" = 1 ]; then
+    docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+    # A killed export cannot say this itself.
+    for left in "$OUT"/juristid-eksport/*.pooleli; do
+      [ ! -d "$left" ] || note "UNFINISHED AND CONFIDENTIAL, delete it: $left"
+    done
+  fi
   [ -z "$OVERRIDE" ] || rm -f -- "$OVERRIDE"
   release_host_lock
 }
@@ -146,6 +156,6 @@ juristid_compose -f "$OVERRIDE" run --rm --no-deps -T --name "$CONTAINER" \
   -v "$OUT/juristid-eksport:/eksport" web \
   timeout -k 30 "$LIMIT_SECONDS" nice -n 19 \
   python manage.py export_all_data --out /eksport \
-  --by "$BY" --reason "$REASON" --reserve-gb "$RESERVE_GB" </dev/null
+  --by "$BY" --reason "$REASON" --reserve-gb "$RESERVE_GB" --zip-mb "$ZIP_MB" </dev/null
 STARTED=0
 note "The export is in $OUT/juristid-eksport"
