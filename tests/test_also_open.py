@@ -82,6 +82,42 @@ def test_leaving_takes_the_name_away_at_once(specialist, other_specialist):
     assert presence.also_open(matter.pk, specialist) == []
 
 
+def test_moving_to_another_page_of_the_teema_is_not_leaving(specialist, other_specialist):
+    """The page left and the page opened speak in either order (review, 22.12.2026)."""
+    matter = factories.MatterFactory(owner=specialist)
+    moving = _browser(other_specialist)
+    _tell(moving, matter, leht="esimene")
+    _tell(moving, matter, leht="teine")
+
+    _tell(moving, matter, leht="esimene", lahkun="1")
+
+    assert presence.also_open(matter.pk, specialist) == ["Marko"]
+
+
+def test_closing_one_of_two_tabs_is_not_leaving(specialist, other_specialist):
+    matter = factories.MatterFactory(owner=specialist)
+    tabs = _browser(other_specialist)
+    _tell(tabs, matter, leht="esimene")
+    _tell(tabs, matter, leht="teine")
+
+    _tell(tabs, matter, leht="teine", lahkun="1")
+    assert presence.also_open(matter.pk, specialist) == ["Marko"]
+
+    _tell(tabs, matter, leht="esimene", lahkun="1")
+    assert presence.also_open(matter.pk, specialist) == []
+
+
+def test_what_a_browser_calls_its_pages_is_never_stored_unbounded(specialist):
+    matter = factories.MatterFactory(owner=specialist)
+    for number in range(presence.PAGES + 5):
+        presence.note_open(matter.pk, specialist, f"{number:03}" + "x" * 500)
+
+    held = cache.get(presence._key(matter.pk, specialist.pk))
+
+    assert len(held) == presence.PAGES
+    assert max(len(name) for name in held) == presence.PAGE_LENGTH
+
+
 def test_a_page_that_went_silent_is_forgotten(specialist, other_specialist, monkeypatch):
     matter = factories.MatterFactory(owner=specialist)
     monkeypatch.setattr(presence, "PRESENCE_SECONDS", -1)

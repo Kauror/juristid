@@ -242,7 +242,14 @@
 
   /* Where a failure is told: inside the form that sent the request, after its
    * controls, so it sits beside the thing that did not happen and covers
-   * nothing. A control outside a form gets it right after itself. */
+   * nothing. A control outside a form gets it right after itself. A piece the
+   * page refreshes by itself (the bell's number, `data-background-swap`) has no
+   * room beside it and nobody pressed it: that failure is told at the top of
+   * the page's content instead. */
+  function inBackground(elt) {
+    return !!(elt && elt.closest && elt.closest("[data-background-swap]"));
+  }
+
   function failureHost(elt) {
     if (!elt || !elt.closest || !document.contains(elt)) {
       return null;
@@ -251,6 +258,13 @@
   }
 
   function clearFailure(elt) {
+    if (inBackground(elt)) {
+      var told = document.querySelector("[data-background-failure]");
+      if (told) {
+        told.remove();
+      }
+      return;
+    }
     var host = failureHost(elt);
     if (!host) {
       return;
@@ -304,14 +318,18 @@
     }
 
     clearFailure(elt);
-    var host = failureHost(elt);
+    var background = inBackground(elt);
+    var host = background ? null : failureHost(elt);
+    if (background) {
+      notice.setAttribute("data-background-failure", "");
+    }
     if (host && host.tagName === "FORM") {
       host.appendChild(notice);
     } else if (host) {
       host.insertAdjacentElement("afterend", notice);
     } else {
-      /* The control is gone — a swap replaced it while its request was out.
-       * The page still has to say that something was not saved. */
+      /* The control is gone — a swap replaced it while its request was out —
+       * or it is one nobody pressed. The page still has to say it. */
       var main = document.getElementById("sisu") || document.body;
       main.insertBefore(notice, main.firstChild);
     }

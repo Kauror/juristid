@@ -9,10 +9,16 @@ nothing is written to the change log, and nobody's entry outlives
 Whether a person may open the Teema is asked before either half: an entry is
 written only for somebody the route let in, and the names are read out only to
 somebody it let in.
+
+One person may have the Teema open more than once — two tabs, or the page being
+left and the one opened after it, whose words can arrive in either order. So an
+entry holds each open page with the moment it falls silent, and the person is
+gone when the last of them is.
 """
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 from django.contrib.auth import get_user_model
@@ -25,6 +31,11 @@ from app.accounts.selectors import department_workers
 #: may hold back a hidden tab's timer, so a page behind another stays counted.
 PRESENCE_SECONDS = 75
 
+#: The most open pages of one Teema remembered for one person, and the longest
+#: name a page may give itself: what a browser sends is never stored unbounded.
+PAGES = 20
+PAGE_LENGTH = 40
+
 LABEL = "Praegu avatud ka:"
 
 
@@ -32,12 +43,27 @@ def _key(matter_pk: Any, user_pk: Any) -> str:
     return f"teema-avatud:{matter_pk}:{user_pk}"
 
 
-def note_open(matter_pk: Any, user: Any) -> None:
-    cache.set(_key(matter_pk, user.pk), 1, timeout=PRESENCE_SECONDS)
+def _other_pages(key: str, page: str, now: float) -> dict[str, float]:
+    """The person's other open pages that have not fallen silent."""
+    held = cache.get(key)
+    if not isinstance(held, dict):
+        return {}
+    return {name: until for name, until in held.items() if name != page and until > now}
 
 
-def note_left(matter_pk: Any, user: Any) -> None:
-    cache.delete(_key(matter_pk, user.pk))
+def note_open(matter_pk: Any, user: Any, page: str = "") -> None:
+    key, now, page = _key(matter_pk, user.pk), time.time(), page[:PAGE_LENGTH]
+    others = list(_other_pages(key, page, now).items())[1 - PAGES :]
+    cache.set(key, dict([*others, (page, now + PRESENCE_SECONDS)]), timeout=PRESENCE_SECONDS)
+
+
+def note_left(matter_pk: Any, user: Any, page: str = "") -> None:
+    key, now = _key(matter_pk, user.pk), time.time()
+    others = _other_pages(key, page[:PAGE_LENGTH], now)
+    if others:
+        cache.set(key, others, timeout=max(1, round(max(others.values()) - now)))
+    else:
+        cache.delete(key)
 
 
 def also_open(matter_pk: Any, user: Any) -> list[str]:

@@ -23,3 +23,11 @@ this specific thing open at the same time? … For example, Marco has it open»;
 One request per open Teema page and half minute: a session read, the Teema, the people and three cache statements.
 A person signed in as the same name in two browsers is not told about themselves. A page whose computer went to sleep is
 named for up to 75 seconds more.
+
+## Amendment, 2026-12-22 — a person has left when their last open page has
+
+The page being left and the page opened after it speak in either order, and one of two tabs may be closed while the
+other stays: either could take a person who was still there off the line for up to 30 seconds. Each open page now names
+itself (`leht`, a random word made when it opens), the entry holds the person's open pages with the moment each falls
+silent (at most 20, 40 characters each), and the person is gone when the last one is. Still one cache entry per person
+and Teema, no table and no history.

@@ -7951,16 +7951,17 @@ def closure_reason_change_line(event: ChangeEvent, user: Any) -> str:
 def also_open(request: HttpRequest, pk: Any) -> HttpResponse:
     """«Praegu avatud ka: Marko»: this page is open, and who else's is (ADR 0266).
 
-    One short sentence, or an empty one. `lahkun` is the page being left. A
-    Teema this person may not open answers 404 like every other route, so an
+    One short sentence, or an empty one. `leht` names the open page, `lahkun` says
+    it is being left. A Teema this person may not open answers 404 like every other route, so an
     entry is only ever written for, and a name only ever read by, somebody who
     may see it. Nothing is recorded in the change log.
     """
     matter = get_visible_matter(request, pk)
+    page = request.POST.get("leht", "")
     if request.POST.get("lahkun"):
-        presence.note_left(matter.pk, request.user)
+        presence.note_left(matter.pk, request.user, page)
         return HttpResponse(status=204)
-    presence.note_open(matter.pk, request.user)
+    presence.note_open(matter.pk, request.user, page)
     return JsonResponse({"line": presence.also_open_line(matter.pk, request.user)})
 
 

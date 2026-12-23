@@ -156,3 +156,42 @@ def test_each_surface_scales_with_the_text_size(page, base_url, width, persona, 
         assert values == sorted(values) and values[0] >= FLOOR, (name, values)
         above = [value for value in values if value > FLOOR]
         assert len(set(above)) == len(above) and above, (name, values)
+
+
+#: `templates/components/pagination.html` as it stands on page 50 of 100, the
+#: widest it gets. Written out because the seeded world fills only a few pages.
+MANY_PAGES = """
+<nav class="pagination" aria-label="Lehed" data-many-pages>
+  <a class="pagination__step" href="#">‹</a>
+  <ol class="pagination__pages">{}</ol>
+  <a class="pagination__step" href="#">›</a>
+  <span class="pagination__status">Leht 50 / 100 <span class="muted">(1200 teemat)</span></span>
+</nav>
+""".format(
+    "".join(
+        f"<li><a class='pagination__page' href='#'>{number}</a></li>"
+        if number
+        else "<li><span class='pagination__gap'>…</span></li>"
+        for number in (1, 2, 0, 47, 48, 49, 50, 51, 52, 53, 0, 99, 100)
+    )
+)
+
+
+@pytest.mark.parametrize("path", ["/teemad/", "/arvamused/"])
+def test_many_page_numbers_fit_the_smallest_phone_at_the_largest_text(page, base_url, path):
+    page.set_viewport_size({"width": 320, "height": 800})
+    sign_in(page, base_url, SANDRA)
+    _choose(page, "vaga-suur")
+    page.goto(f"{base_url}{path}")
+    page.wait_for_load_state("networkidle")
+
+    page.evaluate(
+        "html => document.querySelector('main .page').insertAdjacentHTML('beforeend', html)",
+        MANY_PAGES,
+    )
+
+    assert not document_overflows(page), path
+    past = page.locator("[data-many-pages] *").evaluate_all(
+        "all => all.filter(e => e.getBoundingClientRect().right > innerWidth + 1).length"
+    )
+    assert past == 0
