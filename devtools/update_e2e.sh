@@ -312,6 +312,9 @@ failures() {
   release table table migrations=$TABLE previous=1
 
   begin backup-fails
+  # A folder that an earlier backup had files from and is empty now: the backup calls that a missing mount and stops.
+  install -d -m 700 "$BACKUPS/legacy-source"
+  cp -p "$DATA/legacy-source/page.xml" "$BACKUPS/legacy-source/page.xml"
   mv "$DATA/legacy-source/page.xml" "$W/page.xml"
   update table 4
   is_back
