@@ -136,7 +136,7 @@ INFORMATIONAL_IMPORTANT_DATE_KINDS: frozenset[str] = frozenset(
 #: `INFORMATIONAL_IMPORTANT_DATE_KINDS`, and the only kinds the commencement
 #: presentations show: the calendar's *Jõustumised* estimates
 #: (`calendar.estimate_events`), the Teema rail's «Muuda» list of expected
-#: commencements (`views._rail_removals`) and the MCP commencement reader's
+#: commencements (`rail_and_note_views._rail_removals`) and the MCP commencement reader's
 #: ``informational`` list (`readers.upcoming_commencements`).
 #:
 #: The parliamentary kinds are informational for *work* purposes but are not

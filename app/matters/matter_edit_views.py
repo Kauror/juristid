@@ -5,7 +5,7 @@ working document, reopening and the closure hold.
 A field changed on its own and the same field on the edit page go through the
 same services, so the two cannot disagree about what a change means.
 
-Out of `app/matters/views.py`, which is being split by page. What the parts of
+Out of `app/matters/views.py`, which was split by page. What the parts of
 the Teema page share comes from `app/matters/matter_page_support.py` and what
 every page shares from `app/matters/view_support.py`, never from `views.py`. The
 routes in `urls.py` name this file; `views.py` does not carry these names any more.

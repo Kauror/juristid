@@ -313,7 +313,7 @@ def test_a_corrected_development_row_still_wraps_what_it_puts_back(page, base_ur
     """The one case the merge with QA-06 makes worth asserting separately.
 
     Every other test here measures a row the full page rendered. `Muuda` reaches
-    the same element by a different route: `views._development_row` renders
+    the same element by a different route: `rail_and_note_views._development_row` renders
     `matters/partials/development_row.html` and HTMX swaps it into a page that
     has already been laid out. The stylesheet is the same stylesheet and the
     classes are the same classes, so this should not be able to differ — but «it

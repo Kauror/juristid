@@ -5,7 +5,7 @@ and the rows more than one act redraws.
 A helper is here when two or more parts of the page use it, or when one that
 does needs it. No route points at this file.
 
-Out of `app/matters/views.py`, which is being split by page. What every page
+Out of `app/matters/views.py`, which was split by page. What every page
 shares comes from `app/matters/view_support.py`; nothing here comes from
 `views.py`, which imports the names its own code still uses.
 """

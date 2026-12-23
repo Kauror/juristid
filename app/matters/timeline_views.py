@@ -4,7 +4,7 @@ else has the page open, and correcting an entry in its row.
 The history is read in slices with a bounded offset, and a corrected entry
 answers with its own row.
 
-Out of `app/matters/views.py`, which is being split by page. What the parts of
+Out of `app/matters/views.py`, which was split by page. What the parts of
 the Teema page share comes from `app/matters/matter_page_support.py` and what
 every page shares from `app/matters/view_support.py`, never from `views.py`. The
 routes in `urls.py` name this file; `views.py` does not carry these names any more.

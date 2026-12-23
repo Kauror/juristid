@@ -232,7 +232,7 @@ def test_a_lovable_estimate_says_so_and_points_to_lovable(
 ):
     record = _estimate(normal_matter, note="Üldises korras")
     # The strip reads it in the page's header context, «Muuda» in its own view.
-    for module in ("app.matters.matter_page_support", "app.matters.views"):
+    for module in ("app.matters.matter_page_support", "app.matters.rail_and_note_views"):
         monkeypatch.setattr(
             f"{module}.lovable_commencement_ids",
             lambda matter, source_owned=None: frozenset({str(record.pk)}),

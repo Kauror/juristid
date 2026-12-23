@@ -80,7 +80,7 @@ def opinions_url(matter: Any, *, anchor: str = "") -> str:
 
     Here rather than in `app.matters.views`, where it was until the 2026-10-17
     audit (JARCH-005): `app.related_materials` could only reach it there by a
-    late import, because `app.matters.views` imports that package. A URL
+    late import, because `app.matters.matter_page_support` imports that package. A URL
     builder is not a view, and this module imports neither.
 
     ``anchor`` is the id of the thing the caller changed, and the caller decides

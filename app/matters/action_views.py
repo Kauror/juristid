@@ -5,7 +5,7 @@ actions and follow-ups beside it, moving, completing and reviewing them, and
 Each act calls one use case and answers with the redrawn overview; a refusal
 comes back beside the row or panel it was pressed on.
 
-Out of `app/matters/views.py`, which is being split by page. What the parts of
+Out of `app/matters/views.py`, which was split by page. What the parts of
 the Teema page share comes from `app/matters/matter_page_support.py` and what
 every page shares from `app/matters/view_support.py`, never from `views.py`. The
 routes in `urls.py` name this file; `views.py` does not carry these names any more.

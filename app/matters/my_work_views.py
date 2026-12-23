@@ -1,7 +1,7 @@
 """Minu töö: Minu asjad, a colleague's desk, Minu statistika, the notepad,
 «Uus asi», Saabunud and filing material that has just arrived.
 
-Out of `app/matters/views.py`, which is being split by page. Shared helpers come
+Out of `app/matters/views.py`, which was split by page. Shared helpers come
 from `app/matters/view_support.py`, never from `views.py`. The routes in
 `urls.py` name this file; `views.py` does not carry these names any more.
 """
