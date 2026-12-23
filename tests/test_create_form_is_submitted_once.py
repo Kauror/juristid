@@ -37,7 +37,7 @@ from app.matters import intake_staging
 from app.matters.deletion import delete_matter
 from app.matters.models import Matter, MatterReferenceSequence
 from app.matters.staging import MatterIntakeSession
-from app.matters.views import CREATE_FORM_ALREADY_SUBMITTED
+from app.matters.view_support import CREATE_FORM_ALREADY_SUBMITTED
 from tests import synthetic_corpus as corpus
 from tests.test_evidence_concurrency import TIMEOUT, Runner
 

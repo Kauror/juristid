@@ -33,7 +33,7 @@ def _calendar_query_for(request: HttpRequest, scope: str) -> Any:
 
     `vaade` (the scope), Tehtud's period and anything else on the address stay
     exactly as they are, so moving the calendar never moves the page around it —
-    the same rule Minu asjad's calendar keeps (`views._person_calendar`). The
+    the same rule Minu asjad's calendar keeps (`my_work_views._person_calendar`). The
     scope is written out as the page resolved it — even when the address left
     it to its default or used a retired alias (`?vaade=tiim`): a calendar link
     is never the bare `/osakond/` the navigation links to, and a pasted one
