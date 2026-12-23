@@ -72,7 +72,9 @@ if [ "$verb" = run ]; then
   esac
   say "run $tag $service $word"
   [ ! -e "harm-$word" ] || rm "$JURISTID_DATA_ROOT/evidence/a letter.pdf"
-  [ "$word" != apply_list ] || echo new > "$JURISTID_DATA_ROOT/evidence/added.pdf"
+  # As the evidence storage does: an object that is there is never written again.
+  added="$JURISTID_DATA_ROOT/evidence/added.pdf"
+  [ "$word" != apply_list ] || [ -e "$added" ] || echo new > "$added"
   gate "$word"
   case "$word" in
     showmigrations) cat plan ;;
