@@ -17,7 +17,7 @@ from django.urls import reverse
 from app.core.enums import Visibility
 from app.documents.enums import DocumentRole, ExtractionState
 from app.documents.models import Document, DocumentVersion
-from app.matters.services import create_matter
+from app.matters.matter_create_services import create_matter
 from app.workflow.models import StageVocabulary
 from tests.follow_ups import PDF
 
@@ -138,7 +138,7 @@ def test_reader_and_administrator_cannot_upload(client, reader, administrator, s
 
 def test_upload_to_a_closed_matter_is_refused(signed_in, specialist):
     matter = _matter(specialist)
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
     from app.workflow.enums import Disposition
 
     close_matter(matter=matter, disposition=Disposition.COMPLETED, actor=specialist, reason="QA")

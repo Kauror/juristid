@@ -35,14 +35,9 @@ from app.audit.models import ChangeEvent
 from app.core.enums import Visibility
 from app.matters import department_changes as dc
 from app.matters import department_dashboard as dd
-from app.matters.services import (
-    assign_matter,
-    change_stage,
-    close_matter,
-    create_imported_matter,
-    create_matter,
-    reopen_matter,
-)
+from app.matters.assignment_services import assign_matter
+from app.matters.closure_services import change_stage, close_matter, reopen_matter
+from app.matters.matter_create_services import create_imported_matter, create_matter
 from app.reporting.selectors.snapshots import capture
 from app.workflow.enums import ActionKind, DateSemantics, Disposition
 from app.workflow.models import StageVocabulary

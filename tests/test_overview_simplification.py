@@ -35,7 +35,7 @@ from app.intelligence.services import add_important_date
 from app.matters import department as dep
 from app.matters import department_dashboard as dd
 from app.matters import overview as ov
-from app.matters.services import create_matter
+from app.matters.matter_create_services import create_matter
 from app.submissions.enums import SubmissionStatus
 from app.workflow.enums import ActionKind, DateSemantics
 from app.workflow.services import set_next_action

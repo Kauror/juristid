@@ -5,7 +5,8 @@ picker, and the checks that go with them.
 Forms parse and validate input. They never change state.
 
 Every form of `app/matters` hands its cleaned values to a service function in
-``app.matters.services`` or ``app.workflow.services``. Nothing in the form files
+one of the ``*_services.py`` files beside this one or in
+``app.workflow.services``. Nothing in the form files
 writes a model field, so the audit trail and the invariants cannot be bypassed
 by adding another view (master specification 12.4, 23.4).
 

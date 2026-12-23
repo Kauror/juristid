@@ -41,7 +41,8 @@ _PLANT_SCRIPT = "\n".join(
     [
         "import os",
         "from app.accounts.models import User",
-        "from app.matters.services import assign_matter, create_matter",
+        "from app.matters.assignment_services import assign_matter",
+        "from app.matters.matter_create_services import create_matter",
         "martin = User.objects.get(upn='martin@example.invalid')",
         "sandra = User.objects.get(upn='sandra@example.invalid')",
         "for number in range(int(os.environ['E2E_COUNT'])):",

@@ -16,7 +16,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from app.core.enums import Visibility
-from app.matters.services import close_matter
+from app.matters.closure_services import close_matter
 from app.workflow.enums import Disposition
 from tests import factories
 from tests.test_register_search import indexed, titles_on, total_of

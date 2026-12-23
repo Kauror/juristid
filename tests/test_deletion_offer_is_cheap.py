@@ -23,7 +23,7 @@ from django.urls import reverse
 
 from app.matters import deletion
 from app.matters.deletion import deletion_may_be_offered, plan_matter_deletion
-from app.matters.services import add_entry, edit_entry
+from app.matters.entry_services import add_entry, edit_entry
 from app.related_materials import services as related
 from tests import factories
 from tests.test_related_materials import _matter, _sent_opinion

@@ -55,7 +55,7 @@ from app.core.authorization import (
     acting_role,
 )
 from app.core.decorators import WRITE_REFUSED, business_write_required
-from app.matters.services import matter_field_revision
+from app.matters.matter_edit_services import matter_field_revision
 from tests import factories
 
 pytestmark = pytest.mark.django_db

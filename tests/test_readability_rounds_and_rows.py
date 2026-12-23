@@ -22,8 +22,9 @@ from django.utils import timezone
 
 from app.core.enums import Visibility
 from app.documents.links import DocumentLink
+from app.matters.engagement_services import add_engagement
 from app.matters.enums import EngagementKind, ExternalPositionProvenance
-from app.matters.services import add_engagement, record_external_position
+from app.matters.external_position_services import record_external_position
 from app.matters.timeline import matter_timeline
 from app.workflow.enums import ActionStatus
 from app.workflow.services import set_next_action
@@ -121,7 +122,7 @@ def test_a_restricted_answer_is_listed_and_counted_for_a_reader_and_no_outsider(
 
 
 def test_a_finished_round_keeps_its_reply_by_day(signed_in, specialist):
-    from app.matters.services import complete_engagement_feedback
+    from app.matters.engagement_services import complete_engagement_feedback
 
     matter = factories.MatterFactory(owner=specialist)
     engagement = _round(matter, specialist, deadline_days=2)
@@ -162,7 +163,7 @@ def test_a_file_reaches_an_open_round_and_finishes_nothing(signed_in, specialist
 
 
 def test_a_finished_round_takes_no_file_here(signed_in, specialist):
-    from app.matters.services import complete_engagement_feedback
+    from app.matters.engagement_services import complete_engagement_feedback
 
     matter = factories.MatterFactory(owner=specialist)
     engagement = _round(matter, specialist)

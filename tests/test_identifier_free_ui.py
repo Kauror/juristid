@@ -37,15 +37,13 @@ from app.core.enums import Visibility
 from app.documents.services import add_evidence_version
 from app.intelligence.services import add_important_date
 from app.matters import overview as ov
+from app.matters.assignment_services import assign_matter
+from app.matters.closure_services import change_stage
+from app.matters.engagement_services import add_engagement
 from app.matters.enums import EngagementKind
+from app.matters.matter_create_services import create_matter
+from app.matters.matter_edit_services import set_matter_title
 from app.matters.models import Matter
-from app.matters.services import (
-    add_engagement,
-    assign_matter,
-    change_stage,
-    create_matter,
-    set_matter_title,
-)
 from app.submissions.enums import SubmissionStatus
 from app.workflow.services import set_next_action
 from tests import factories

@@ -35,8 +35,8 @@ from app.legacy_import.models import (
 from app.legacy_import.parser import PARSER_VERSION, SOURCE_SYSTEM
 from app.legacy_import.planner import ImportPlan, RowPlan
 from app.matters.enums import DataQualityTier, RecordMode
+from app.matters.matter_create_services import create_imported_matter, reserve_matter_reference
 from app.matters.models import Matter
-from app.matters.services import create_imported_matter, reserve_matter_reference
 from app.search.indexing import indexable_matters, refresh_matters, suspend_indexing
 
 #: Bumped when the apply step's behaviour changes. Stored on every batch.

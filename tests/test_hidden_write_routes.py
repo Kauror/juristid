@@ -25,8 +25,8 @@ from django.urls import NoReverseMatch, reverse
 
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
+from app.matters.matter_edit_services import set_position
 from app.matters.models import Matter, MatterProceduralDevelopment
-from app.matters.services import set_position
 from app.matters.step_launch import FORMS_BY_OPERATION
 from app.workflow.enums import ActionStatus, PlanStepState
 from app.workflow.models import MatterPlanStep, NextAction

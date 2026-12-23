@@ -29,8 +29,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.matters import department_dashboard as dd
+from app.matters.matter_create_services import create_matter
 from app.matters.my_work import build_my_work
-from app.matters.services import create_matter
 from app.workflow.enums import ActionKind, DatePrecision, DateSemantics
 from app.workflow.services import set_next_action
 

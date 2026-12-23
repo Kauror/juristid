@@ -49,7 +49,7 @@ _current_operation: ContextVar[uuid.UUID | None] = ContextVar(
 #: did the act in the period it started in, so every row it writes — before the
 #: move or after it — names that period. A save with no period to start in (a
 #: Matter with no `Hetkeseis` choosing its first one) is bound to the period it
-#: opens, which `app.matters.services.change_stage` pins (`pin_stage_episode`).
+#: opens, which `app.matters.closure_services.change_stage` pins (`pin_stage_episode`).
 _stage_episode_pins: ContextVar[dict[uuid.UUID, uuid.UUID] | None] = ContextVar(
     "audit_stage_episode_pins", default=None
 )

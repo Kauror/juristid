@@ -82,7 +82,7 @@ def clean_provider_link(form: forms.Form, field: str) -> str:
     the same shape newly typed is. A creating form has no record and so no
     exemption. The box is named after its column on both correction forms.
     """
-    from app.matters.services import normalize_engagement_url
+    from app.matters.service_support import normalize_engagement_url
 
     record = getattr(form, "record", None)
     stored = getattr(record, field, None) if record is not None else None
@@ -141,7 +141,7 @@ def refuse_deadline_before_engagement(form: forms.Form, cleaned: dict[str, Any])
     **The rule is not this form's.** `add_engagement`, `update_engagement` (and
     so `correct_engagement`) and `open_engagement_feedback_wait` refuse a reply-by
     date before the round's whole period began, with the same sentence
-    (`app.matters.services.feedback_deadline_precedes_engagement`, ENG-043). This
+    (`app.matters.engagement_services.feedback_deadline_precedes_engagement`, ENG-043). This
     asks the same function earlier, so a person reads the refusal beside
     `Tagasisidet ootame kuni` — the box they would correct — rather than above
     the form, and so the form can never be stricter or laxer than the service.
@@ -152,7 +152,7 @@ def refuse_deadline_before_engagement(form: forms.Form, cleaned: dict[str, Any])
     rule reading it directly would simply stop firing for three of the four
     precisions.
     """
-    from app.matters.services import (
+    from app.matters.engagement_services import (
         DEADLINE_BEFORE_ENGAGEMENT,
         feedback_deadline_precedes_engagement,
     )
@@ -395,7 +395,7 @@ class EngagementForm(forms.Form):
         * **an empty box anywhere else, or `Kustuta salvestatud kuupäev`** —
           `None` at `EXACT`, which is «kuupäev teadmata». An unknown date has no
           precision, and the service normalises it back to `EXACT` on every path
-          besides (`app.matters.services._normalised_precision`).
+          besides (`app.matters.service_support._normalised_precision`).
 
         The order matters: the deadline rule compares against the *resolved*
         date, which for a preserved period is not in the day box at all

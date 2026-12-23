@@ -23,8 +23,9 @@ from django.urls import reverse
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.matters.closure_work import LIVE_WORK_LABEL
+from app.matters.matter_create_services import create_matter
+from app.matters.matter_edit_services import MATTER_FIELD_CONFLICT, matter_field_revision
 from app.matters.models import Entry, Matter, MatterStageEpisode
-from app.matters.services import MATTER_FIELD_CONFLICT, create_matter, matter_field_revision
 from app.workflow.models import StageVocabulary
 from app.workflow.services import set_next_action
 

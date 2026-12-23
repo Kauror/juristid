@@ -18,7 +18,8 @@ from app.core import authorization
 from app.core.authorization import Scope
 from app.core.enums import Visibility
 from app.matters import legal_process, preview
-from app.matters.services import add_entry, change_stage
+from app.matters.closure_services import change_stage
+from app.matters.entry_services import add_entry
 from app.submissions.enums import SubmissionStatus
 from app.workflow.enums import Track
 from app.workflow.models import StageVocabulary

@@ -18,7 +18,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from app.accounts.enums import UserRole
-from app.matters.services import assign_matter
+from app.matters.assignment_services import assign_matter
 from app.notifications import inbox
 from app.notifications.models import PersonalReminder
 from app.notifications.review_requests import request_review

@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import pytest
 
+from app.matters.matter_create_services import create_matter
 from app.matters.models import Matter
-from app.matters.services import create_matter
 from app.organisations.models import Organisation, OrganisationType
 from app.search.generations import projection
 from app.search.indexing import indexable_matters, rebuild_all, refresh_matter, refresh_matters

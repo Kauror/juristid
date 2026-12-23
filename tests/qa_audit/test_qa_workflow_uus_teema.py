@@ -249,7 +249,7 @@ def test_a_refused_save_links_nothing_and_the_retry_links_what_is_left(signed_in
 def test_a_related_teema_that_is_closed_can_be_chosen(signed_in, specialist):
     stage = StageVocabulary.objects.get(key="in_force")
     closed = factories.MatterFactory(owner=specialist, title="Suletud varasem")
-    from app.matters.services import change_stage
+    from app.matters.closure_services import change_stage
 
     change_stage(matter=closed, stage=stage, actor=specialist, follow_ups_confirmed=True)
     closed.refresh_from_db()

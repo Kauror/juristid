@@ -35,18 +35,20 @@ import re
 import pytest
 from django.urls import reverse
 
-from app.matters.models import MatterTimelineStep
-from app.matters.services import (
+from app.matters.assignment_services import assign_matter
+from app.matters.matter_edit_services import (
     MATTER_EDIT_CONFLICT,
-    TIMELINE_STEPS_CONFLICT,
     MatterEditConflict,
-    TimelineStepsConflict,
-    assign_matter,
     guard_matter_revision,
     matter_revision_token,
     set_legal_instruments,
     set_matter_title,
     set_policy_areas,
+)
+from app.matters.models import MatterTimelineStep
+from app.matters.procedural_development_services import (
+    TIMELINE_STEPS_CONFLICT,
+    TimelineStepsConflict,
     set_timeline_steps,
     timeline_steps_revision_token,
 )
@@ -107,7 +109,7 @@ def test_the_token_moves_when_an_enrichment_adds_areas(normal_matter, specialist
     `Muuda teemat` replaces the whole set, so a form opened before the
     enrichment ran would remove the areas it added — unless the token moved.
     """
-    from app.matters.services import add_source_derived_policy_areas
+    from app.matters.matter_edit_services import add_source_derived_policy_areas
     from app.taxonomy.models import PolicyArea
 
     area = PolicyArea.objects.create(name_et="QA valdkond", key="qa-valdkond")

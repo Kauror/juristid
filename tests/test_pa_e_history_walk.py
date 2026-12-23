@@ -15,6 +15,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from app.matters.closure_services import close_matter
 from app.matters.continuations import (
     MAX_HISTORY,
     MAX_HOPS,
@@ -24,7 +25,6 @@ from app.matters.continuations import (
     historical_predecessors,
 )
 from app.matters.models import Matter
-from app.matters.services import close_matter
 from app.mcp_server import readers
 from app.related_materials import engine
 from app.related_materials.selectors import related_materials_for

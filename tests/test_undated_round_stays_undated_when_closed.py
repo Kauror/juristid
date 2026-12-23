@@ -22,9 +22,9 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from app.matters.engagement_services import add_engagement, engagement_revision_token
 from app.matters.enums import EngagementKind
 from app.matters.models import MatterEngagement
-from app.matters.services import add_engagement, engagement_revision_token
 from app.matters.timeline import ENGAGEMENT_DATE_UNKNOWN, matter_timeline
 from app.workflow.enums import DatePrecision
 from tests import factories

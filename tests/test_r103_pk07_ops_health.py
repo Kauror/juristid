@@ -223,7 +223,7 @@ def test_haldus_and_the_bell_say_ule_14_paeva_on_the_same_day(world):
     """Regression: CODE-10. On the escalation day (day 14) neither surface says
     «üle 14 päeva»; on day 15 both do."""
     from app.legacy_import.lovable_closure_hold import standing_holds
-    from app.matters.services import plan_website_overview
+    from app.matters.website_overview_services import plan_website_overview
     from app.notifications.categories import _closure_hold_overdue
 
     plan_website_overview(matter=world.matter(ref(1)), actor=world.person(AVA))

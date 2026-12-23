@@ -29,10 +29,10 @@ from django.test import RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 
+from app.matters.closure_services import close_matter
 from app.matters.continuation_lines import ContinuationLine, continuation_lines
 from app.matters.continuations import Continuations
 from app.matters.models import Matter
-from app.matters.services import close_matter
 from app.workflow.enums import Disposition
 from tests import factories
 

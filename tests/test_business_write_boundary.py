@@ -1262,16 +1262,16 @@ def _pdf(filename: str):
 
 def _build_world():
     from app.documents.services import add_evidence_version
+    from app.matters.closure_services import close_matter
+    from app.matters.engagement_services import add_engagement
     from app.matters.enums import EngagementKind
-    from app.matters.services import (
-        add_engagement,
-        close_matter,
-        create_matter,
+    from app.matters.external_position_services import record_external_position
+    from app.matters.matter_create_services import create_matter
+    from app.matters.procedural_development_services import record_procedural_development
+    from app.matters.procedural_link_services import record_procedural_link
+    from app.matters.website_overview_services import (
         plan_website_overview,
         publish_website_overview,
-        record_external_position,
-        record_procedural_development,
-        record_procedural_link,
     )
 
     author = factories.UserFactory()
@@ -1447,7 +1447,7 @@ def _build_world():
 
     # The same, closed with its check and reopened: the check the closure
     # cancelled waits to be planned again by a person (owner decision D9).
-    from app.matters.services import close_matter, reopen_matter
+    from app.matters.closure_services import close_matter, reopen_matter
 
     restart_matter = factories.MatterFactory(
         owner=author, title="Taasavatud teema", reference_year=2099, reference_number=914

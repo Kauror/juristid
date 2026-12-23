@@ -85,15 +85,15 @@ def dangling_descriptions(html: str) -> list[str]:
 @pytest.fixture
 def world(normal_matter, specialist) -> dict[str, Any]:
     from app.documents.services import add_evidence_version
+    from app.matters.closure_services import change_stage
+    from app.matters.engagement_services import add_engagement
     from app.matters.enums import EngagementKind
-    from app.matters.services import (
-        add_engagement,
-        change_stage,
+    from app.matters.external_position_services import record_external_position
+    from app.matters.procedural_development_services import record_procedural_development
+    from app.matters.procedural_link_services import record_procedural_link
+    from app.matters.website_overview_services import (
         plan_website_overview,
         publish_website_overview,
-        record_external_position,
-        record_procedural_development,
-        record_procedural_link,
     )
 
     matter = normal_matter

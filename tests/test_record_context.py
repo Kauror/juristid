@@ -34,6 +34,7 @@ from app.audit.models import ChangeEvent
 from app.core.enums import Visibility
 from app.core.errors import DomainError
 from app.matters import work_items
+from app.matters.engagement_services import add_engagement, engagement_revision_token
 from app.matters.enums import EngagementKind
 from app.matters.models import (
     WEBSITE_OVERVIEW_TITLE_MAX_LENGTH,
@@ -41,15 +42,13 @@ from app.matters.models import (
     MatterWebsiteOverview,
 )
 from app.matters.record_add_forms import CompactWebsiteOverviewForm, WebsiteOverviewLinkForm
-from app.matters.services import (
+from app.matters.timeline import engagement_milestone, matter_timeline
+from app.matters.website_overview_services import (
     WEBSITE_OVERVIEW_TITLE_TOO_LONG,
-    add_engagement,
     correct_website_overview_link,
-    engagement_revision_token,
     plan_website_overview,
     publish_website_overview,
 )
-from app.matters.timeline import engagement_milestone, matter_timeline
 from tests import factories
 
 pytestmark = pytest.mark.django_db

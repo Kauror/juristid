@@ -1117,7 +1117,7 @@ def test_a_procedural_link_added_by_the_register_run_survives_a_sync_untouched(e
     run (docs/adr/0089, the auto-fill in docs/adr/0244)."""
     from app.matters.enums import ProceduralLinkKind
     from app.matters.models import MatterProceduralLink
-    from app.matters.services import record_procedural_link
+    from app.matters.procedural_link_services import record_procedural_link
 
     native = existing["native"]
     record_procedural_link(

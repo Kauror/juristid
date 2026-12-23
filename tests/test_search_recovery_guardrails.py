@@ -49,7 +49,7 @@ from app.matters.models import (
     MatterExternalPosition,
     MatterProceduralDevelopment,
 )
-from app.matters.services import plan_website_overview, publish_website_overview
+from app.matters.website_overview_services import plan_website_overview, publish_website_overview
 from app.search import freshness
 from app.search.indexing import rebuild_all
 from app.search.management.commands.check_search_integrity import (

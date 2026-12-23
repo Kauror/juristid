@@ -30,9 +30,9 @@ from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.core.enums import Visibility
 from app.core.errors import DomainError
-from app.matters import services as matter_services
+from app.matters import closure_services
+from app.matters.closure_services import close_matter
 from app.matters.models import Matter
-from app.matters.services import close_matter
 from app.workflow.enums import ActionStatus, Disposition
 from app.workflow.models import NextAction
 from app.workflow.services import set_next_action
@@ -77,7 +77,7 @@ def test_superseded_without_a_successor_is_refused(working_matter, specialist):
             reason="Töö jätkub uues teemas",
         )
 
-    assert str(refusal.value) == matter_services.SUPERSEDED_NEEDS_A_SUCCESSOR
+    assert str(refusal.value) == closure_services.SUPERSEDED_NEEDS_A_SUCCESSOR
     _assert_still_open(working_matter, before)
 
 
@@ -129,7 +129,7 @@ def test_a_deleted_successor_is_refused(working_matter, specialist):
             successor=Matter.all_objects.get(pk=successor.pk),
         )
 
-    assert str(refusal.value) == matter_services.SUCCESSOR_DELETED_REFUSAL
+    assert str(refusal.value) == closure_services.SUCCESSOR_DELETED_REFUSAL
     _assert_still_open(working_matter, before)
 
 
@@ -145,7 +145,7 @@ def test_a_successor_the_closer_cannot_read_is_refused_as_if_absent(working_matt
     )
     before = _events(working_matter)
 
-    with refused(matter_services.SUCCESSOR_DELETED_REFUSAL) as refusal:
+    with refused(closure_services.SUCCESSOR_DELETED_REFUSAL) as refusal:
         close_matter(
             matter=working_matter,
             disposition=Disposition.SUPERSEDED,
@@ -153,7 +153,7 @@ def test_a_successor_the_closer_cannot_read_is_refused_as_if_absent(working_matt
             successor=hidden,
         )
 
-    assert str(refusal.value) == matter_services.SUCCESSOR_DELETED_REFUSAL
+    assert str(refusal.value) == closure_services.SUCCESSOR_DELETED_REFUSAL
     assert hidden.title not in str(refusal.value)
     _assert_still_open(working_matter, before)
 

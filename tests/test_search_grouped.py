@@ -7,7 +7,7 @@ import pytest
 from django.db.models import Q
 from django.test import Client
 
-from app.matters.services import close_matter
+from app.matters.closure_services import close_matter
 from app.search.filters import SearchFilters
 from app.search.services import GROUP_HITS, search_grouped_page
 from tests import factories

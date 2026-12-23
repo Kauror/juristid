@@ -1296,7 +1296,7 @@ class MatterProgressForm(forms.Form):
         box, with the refusal every other step control gives
         (`clean_next_step_sentence`, docs/adr/0106).
         """
-        from app.matters.services import (
+        from app.matters.procedural_development_services import (
             DEVELOPMENT_NEEDS_SOMETHING,
             development_save_says_something,
         )

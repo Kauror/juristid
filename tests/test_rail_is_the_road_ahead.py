@@ -32,10 +32,10 @@ from django.utils import timezone
 
 from app.intelligence.models import MatterEffectiveDate
 from app.matters.legal_process import anchored_phase_keys, legal_process_rail, matter_rail
+from app.matters.procedural_development_services import set_timeline_steps
 from app.matters.process_timeline import process_steps
 from app.matters.rail_and_note_forms import TimelineStepsForm
 from app.matters.selectors import response_deadline_of
-from app.matters.services import set_timeline_steps
 from app.workflow.enums import DatePrecision, Disposition
 
 pytestmark = pytest.mark.django_db
@@ -310,8 +310,8 @@ def test_an_unanchored_deadline_still_reads_beside_the_current_phase(
 
 
 def _closed(matter, specialist, disposition):
+    from app.matters.closure_services import close_matter
     from app.matters.closure_work import live_work_at_closure
-    from app.matters.services import close_matter
 
     matter.response_deadline = timezone.localdate() + datetime.timedelta(days=24)
     matter.save(update_fields=["response_deadline", "updated_at"])

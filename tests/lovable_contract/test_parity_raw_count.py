@@ -246,7 +246,7 @@ def _scenario_retired_topic(world):
 
 
 def _scenario_held_closure(world):
-    from app.matters.services import plan_website_overview
+    from app.matters.website_overview_services import plan_website_overview
 
     plan_website_overview(matter=world.matter(ref(1)), actor=world.person(AVA))
     world.lovable.edit(ref(1), hetkeseis="jõustunud", jargmiseks="", tegevuse_tahtaeg=None)

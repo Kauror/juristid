@@ -118,7 +118,8 @@ def test_muudatused_no_longer_has_the_mida_see_ei_naita_panel(client, department
 def test_the_kokku_row_has_one_cell_per_column(client, department_head, specialist):
     """BUG-003's markup half: the total row is as wide as the header, and every
     figure in it carries the numeric class its column's figures carry."""
-    from app.matters.services import change_stage, create_matter
+    from app.matters.closure_services import change_stage
+    from app.matters.matter_create_services import create_matter
     from app.workflow.models import StageVocabulary
 
     matter = create_matter(title="Kokku rida", owner=specialist, actor=specialist, stage=None)

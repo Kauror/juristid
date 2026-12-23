@@ -87,7 +87,7 @@ def test_a_note_is_findable_by_its_own_words(normal_matter, specialist):
 
 def test_correcting_a_note_moves_what_search_finds(normal_matter, specialist):
     """A correction that search does not follow leaves the old words findable."""
-    from app.matters.services import correct_procedural_development
+    from app.matters.procedural_development_services import correct_procedural_development
 
     development = _note(normal_matter, specialist).record
     correct_procedural_development(

@@ -53,17 +53,17 @@ from django.utils import timezone
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.core.dates import format_estonian_date
-from app.matters.enums import EngagementKind
-from app.matters.locks import CLOSED_MATTER_REFUSAL
-from app.matters.models import MatterEngagement
-from app.matters.services import (
+from app.matters.closure_services import close_matter
+from app.matters.engagement_services import (
     ENGAGEMENT_EDIT_CONFLICT,
     EngagementEditConflict,
     add_engagement,
-    close_matter,
     correct_engagement,
     engagement_revision_token,
 )
+from app.matters.enums import EngagementKind
+from app.matters.locks import CLOSED_MATTER_REFUSAL
+from app.matters.models import MatterEngagement
 from app.matters.timeline import ENGAGEMENT_DATE_UNKNOWN, matter_timeline
 from app.workflow.enums import DatePrecision, Disposition
 from tests import factories
@@ -947,7 +947,7 @@ def test_the_guard_is_the_row_lock_and_not_the_rendered_page(normal_matter, enga
 
 
 def test_reopening_is_the_way_out(signed_in, normal_matter, engagement, specialist):
-    from app.matters.services import reopen_matter
+    from app.matters.closure_services import reopen_matter
 
     _close(normal_matter, specialist)
     reopen_matter(matter=normal_matter, actor=specialist)

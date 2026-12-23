@@ -18,10 +18,11 @@ from app.core.dates import format_estonian_date
 from app.core.enums import Visibility
 from app.legacy_import.current_state import CurrentRegisterState, RegisterCurrency
 from app.legacy_import.register_semantics import OpinionSentState
+from app.matters.closure_services import close_matter
 from app.matters.enums import RecordMode
+from app.matters.matter_create_services import create_matter
 from app.matters.register_filters import OPINION_DRAFTING, register_population
 from app.matters.selectors import MISSING
-from app.matters.services import close_matter, create_matter
 from app.workflow.enums import ActionKind, DateSemantics, Disposition
 from app.workflow.services import set_next_action
 from tests import factories

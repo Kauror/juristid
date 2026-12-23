@@ -29,8 +29,8 @@ from django.utils import timezone
 
 from app.intelligence.services import add_important_date
 from app.matters import work_items as wi
+from app.matters.matter_create_services import create_matter
 from app.matters.my_work import build_my_work
-from app.matters.services import create_matter
 from app.workflow.dates import format_at_precision, period_bounds
 from app.workflow.enums import ActionKind, DatePrecision, DateSemantics
 from app.workflow.services import set_next_action

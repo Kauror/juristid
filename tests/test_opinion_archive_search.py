@@ -560,7 +560,7 @@ def test_linking_a_matter_refreshes_that_row_without_a_rebuild(held, specialist)
     """The defect, in one test: link after indexing, and read the list."""
     from app.legacy_import.opinion_enums import ArchiveLinkBasis
     from app.legacy_import.opinion_links import link_matter
-    from app.matters.services import create_matter
+    from app.matters.matter_create_services import create_matter
 
     first, second = held
     assert _row(first).is_linked is False
@@ -578,7 +578,7 @@ def test_unlinking_a_matter_takes_the_flag_back(held, specialist):
     from app.legacy_import.opinion_binary import OpinionArchiveMatterLink
     from app.legacy_import.opinion_enums import ArchiveLinkBasis
     from app.legacy_import.opinion_links import link_matter
-    from app.matters.services import create_matter
+    from app.matters.matter_create_services import create_matter
 
     first, _second = held
     matter = create_matter(title="Ehitusseadustik", owner=specialist, reference_year=2026)
@@ -600,7 +600,7 @@ def test_a_canonical_import_sets_has_submission_on_its_binary(held, specialist):
         OpinionArchiveItem,
         OpinionSubmissionImport,
     )
-    from app.matters.services import create_matter
+    from app.matters.matter_create_services import create_matter
     from app.submissions.services import create_submission
 
     first, second = held
@@ -622,7 +622,7 @@ def test_verify_reports_a_projection_that_no_longer_matches_canon(held, speciali
     """The detector, on the exact drift that used to pass silently."""
     from app.legacy_import.opinion_enums import ArchiveLinkBasis
     from app.legacy_import.opinion_links import link_matter
-    from app.matters.services import create_matter
+    from app.matters.matter_create_services import create_matter
 
     first, _second = held
     assert archive_index_findings() == []
@@ -658,7 +658,7 @@ def test_a_bulk_writer_that_suspends_owes_a_bounded_refresh(held, specialist):
         refresh_archive_binaries,
         suspend_archive_indexing,
     )
-    from app.matters.services import create_matter
+    from app.matters.matter_create_services import create_matter
 
     first, second = held
     matter = create_matter(title="Ehitusseadustik", owner=specialist, reference_year=2026)
@@ -753,7 +753,7 @@ def test_a_reviewer_linking_a_letter_moves_the_projection_at_once(
     """The queue is still the administrator's; since docs/adr/0181 the Matter it
     files the letter onto needs a break-glass grant, so the reviewer holds one."""
     from app.accounts.services import grant_break_glass
-    from app.matters.services import create_matter
+    from app.matters.matter_create_services import create_matter
 
     first, _second = held
     candidate = a_candidate(first, klass=OpinionMatchClass.REVIEW_REQUIRED)

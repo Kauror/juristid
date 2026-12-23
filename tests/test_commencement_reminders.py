@@ -483,7 +483,7 @@ def test_a_drafts_planned_commencement_is_information_and_gets_no_reminder():
 
 def test_a_closed_teema_is_still_asked_about():
     owner = factories.UserFactory()
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
 
     matter = factories.MatterFactory(owner=owner)
     record = _commencement(matter=matter, on=TODAY)

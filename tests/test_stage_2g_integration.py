@@ -31,7 +31,7 @@ from app.intelligence.services import (
     add_work_victory_candidate,
     confirm_work_victory,
 )
-from app.matters.services import promote_matter_to_full
+from app.matters.register_services import promote_matter_to_full
 from app.search.models import SearchDocument
 from app.workflow.enums import DatePrecision
 from tests import factories

@@ -125,7 +125,7 @@ def test_a_chosen_teema_is_not_offered_again(signed_in, specialist):
 
 
 def test_a_closed_teema_can_be_found_and_says_so(signed_in, specialist):
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
     from app.workflow.enums import Disposition
 
     target = earlier(specialist, "Metsanduse vana arengukava", 56)

@@ -206,9 +206,9 @@ def test_a_removed_entry_or_kaasamine_is_not_activity(specialist):
     Filed on the wrong file today and removed, it must not say somebody worked
     on this file today, nor sort it to the top of «Viimane tegevus».
     """
+    from app.matters.engagement_services import add_engagement
     from app.matters.enums import EngagementKind
     from app.matters.models import Entry, MatterEngagement
-    from app.matters.services import add_engagement
 
     matter = factories.MatterFactory(owner=specialist)
     factories.EntryFactory(matter=matter, author=specialist, occurred_at=_at(2026, 2, 2))

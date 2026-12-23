@@ -49,8 +49,8 @@ from app.matters.intake_suggestions.resolvers import (
     OrganisationCatalogue,
     load_legal_instrument_types,
 )
+from app.matters.matter_edit_services import set_legal_instruments
 from app.matters.models import Matter
-from app.matters.services import set_legal_instruments
 from app.taxonomy.legal_instruments import (
     OFFERED_LEGAL_INSTRUMENT_KEYS,
     OTHER_LEGAL_INSTRUMENT_KEY,

@@ -565,9 +565,9 @@ def release_closure_hold(*, matter: Any, actor: Any, confirmed: str) -> ReleaseR
       (`converge_held_fields`, D3).
     """
     from app.legacy_import import lovable_sync
+    from app.matters.closure_services import close_matter_from_source
     from app.matters.locks import lock_matter_for_write
     from app.matters.models import Matter
-    from app.matters.services import close_matter_from_source
     from app.workflow.models import StageVocabulary
 
     if not may_release(actor, matter):

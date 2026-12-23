@@ -28,8 +28,10 @@ import pytest
 
 from app.core.enums import Visibility
 from app.matters import department_dashboard as dd
+from app.matters.closure_services import close_matter
 from app.matters.dashboard import drafting_matters
 from app.matters.enums import MatterDataClass, RecordMode, ResponseDeadlineOutcome
+from app.matters.matter_create_services import create_matter
 from app.matters.models import Matter
 from app.matters.my_work import opinion_work
 from app.matters.register_filters import (
@@ -43,7 +45,6 @@ from app.matters.response_deadlines import (
     request_response_deadline,
     resolve_response_deadline,
 )
-from app.matters.services import close_matter, create_matter
 from app.submissions.services import create_submission
 from app.workflow.enums import ActionKind, DateSemantics, Disposition
 from app.workflow.services import OPINION_PREPARATION_TEXT, set_next_action

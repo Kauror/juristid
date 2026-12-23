@@ -14,7 +14,7 @@ import pytest
 
 from app.legacy_import.final_cutover import apply_cutover_plan, build_cutover_plan
 from app.matters import dashboard
-from app.matters.services import close_matter
+from app.matters.closure_services import close_matter
 from app.workflow.enums import Disposition
 from tests.synthetic_cutover import (
     CURRENT_DRAFTING,

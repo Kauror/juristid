@@ -27,9 +27,9 @@ from django.utils import timezone
 
 from app.core.dates import format_estonian_date
 from app.matters.engagement_forms import EngagementForm
+from app.matters.engagement_services import add_engagement, update_engagement
 from app.matters.enums import EngagementKind
 from app.matters.models import MatterEngagement
-from app.matters.services import add_engagement, update_engagement
 from app.matters.timeline import matter_timeline
 from tests import factories
 

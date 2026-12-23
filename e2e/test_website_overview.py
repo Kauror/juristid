@@ -134,7 +134,7 @@ _PLAN_SCRIPT = (
     "import os;"
     "from app.accounts.models import User;"
     "from app.matters.models import Matter;"
-    "from app.matters.services import plan_website_overview;"
+    "from app.matters.website_overview_services import plan_website_overview;"
     "m = Matter.objects.get(pk=os.environ['E2E_PLAN_MATTER']);"
     "plan_website_overview(matter=m, actor=m.owner or User.objects.first())"
 )

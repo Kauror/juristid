@@ -57,9 +57,9 @@ from app.documents.models import Document
 from app.documents.services import add_evidence_version, create_document
 from app.intelligence.models import MatterWorkVictory
 from app.matters import workspace
+from app.matters.closure_services import close_matter
 from app.matters.locks import CLOSED_MATTER_REFUSAL
 from app.matters.models import Entry
-from app.matters.services import close_matter
 from app.submissions.enums import SentAtPrecision, SubmissionKind, SubmissionStatus
 from app.submissions.models import Submission
 from app.submissions.opinions import unregistered_opinion_documents

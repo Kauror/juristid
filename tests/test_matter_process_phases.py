@@ -42,6 +42,7 @@ from app.core.dates import format_estonian_date
 from app.core.enums import Visibility
 from app.intelligence.enums import ImportantDateKind
 from app.intelligence.services import add_effective_date, add_important_date
+from app.matters.closure_services import change_stage, close_matter, reopen_matter_into_stage
 from app.matters.legal_process import (
     legal_process_rail,
     phase_context,
@@ -67,7 +68,6 @@ from app.matters.process_timeline import (
     TRANSPOSITION_DEADLINE_LABEL,
     process_steps,
 )
-from app.matters.services import change_stage, close_matter, reopen_matter_into_stage
 from app.matters.timeline import matter_timeline
 from app.matters.workspace import add_matter_koda_opinion, add_procedural_development
 from app.taxonomy.models import LegalInstrumentType
@@ -1504,7 +1504,7 @@ def test_a_crafted_phase_outside_the_vocabulary_stores_nothing(specialist):
     A key this product does not know — crafted, or retired by a later vocabulary
     — places nothing and is not an error. The record still saves.
     """
-    from app.matters.services import record_procedural_development
+    from app.matters.procedural_development_services import record_procedural_development
 
     # The service, because it is the one layer that still accepts a phase at
     # all: `+ Märge` has no parameter for one (docs/adr/0105, amended).
@@ -1590,7 +1590,7 @@ def test_correcting_a_phase_changes_the_phase_and_nothing_else(specialist, organ
     opinion that was sent, not the open step, and not the evidence attached to
     the row.
     """
-    from app.matters.services import correct_procedural_development
+    from app.matters.procedural_development_services import correct_procedural_development
     from app.workflow.models import NextAction
 
     matter = _matter(specialist, instruments=("vtk", "seadus"))

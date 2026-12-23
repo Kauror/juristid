@@ -19,8 +19,8 @@ from pydantic import ValidationError
 
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
+from app.matters.closure_services import close_matter
 from app.matters.models import Entry
-from app.matters.services import close_matter
 from app.mcp_writes.operations import REGISTRY
 from app.workflow.enums import ActionKind, ActionStatus, DatePrecision, DateSemantics
 from app.workflow.follow_ups import FOLLOW_UP_HAS_ITS_OWN_FORM, schedule_first_check

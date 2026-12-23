@@ -298,7 +298,7 @@ class MatterCreateForm(
     )
     #: Saatja's typed half. The same contract Adressaat has had since the typed
     #: addressee round, on the field that was explicitly denied it — see
-    #: `app.matters.services.resolve_source_organisations` for the decision that
+    #: `app.matters.matter_edit_services.resolve_source_organisations` for the decision that
     #: replaced «teema vormilt uut asutust ei teki».
     sender_name = sender_name_field()
     #: `Adressaat` is deliberately absent from this form, and so is everything
@@ -544,7 +544,7 @@ class MatterCreateForm(
         still finds them. What no longer exists is a way to *create* TEST work
         from the ordinary capture path — which is where synthetic fixtures and
         the seeding commands write it directly, as they always have
-        (app/matters/services.py `set_matter_data_class`, docs/adr/0067).
+        (app/matters/matter_create_services.py `set_matter_data_class`, docs/adr/0067).
 
         **The one exception: the department head and a verified administrator**
         (owner's decision of 2026-11-30, docs/adr/0241). The owner creates

@@ -24,12 +24,12 @@ from app.core.dates import format_estonian_date, start_of_local_day
 from app.intelligence.enums import FactStatus, ImportantDateKind, WorkVictoryStatus
 from app.intelligence.models import MatterImportantDate, MatterWorkVictory
 from app.matters.entry_enums import EntryKind
+from app.matters.entry_services import add_entry, entry_revision_token
 from app.matters.legal_process import KIND_EVENT
 from app.matters.models import Entry
 from app.matters.process_timeline import process_steps
 from app.matters.record_add_forms import CompactOtherForm
 from app.matters.removal import record_revision
-from app.matters.services import add_entry, entry_revision_token
 from app.matters.timeline import entry_chronology_moment, matter_timeline
 from app.workflow.enums import DatePrecision
 from tests import factories

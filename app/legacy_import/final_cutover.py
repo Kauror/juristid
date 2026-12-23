@@ -84,7 +84,7 @@ from app.legacy_import.source_cells import contracts_by_sheet, source_cell
 from app.matters.enums import MatterOrigin, RecordMode
 from app.matters.locks import lock_matter_for_write, lock_matters_in_order
 from app.matters.models import Matter
-from app.matters.services import (
+from app.matters.register_services import (
     promote_matter_to_full,
     reactivate_historical_matter,
     refresh_matter_from_register,

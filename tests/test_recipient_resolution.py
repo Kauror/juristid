@@ -4,7 +4,7 @@ These rules were proven through the closing composer, which resolved an opinion'
 recipients in the same save that closed the file. The composer is retired
 (ENG-050A2, docs/adr/0075); the rules are the function's own and it is still the
 one definition — Uus teema's and Muuda teemat's senders resolve through it
-(`matters.services.resolve_source_organisations`). So they are stated on the
+(`matters.matter_edit_services.resolve_source_organisations`). So they are stated on the
 function directly:
 
 * exact normalised identity — a name or a recorded alias — reuses;

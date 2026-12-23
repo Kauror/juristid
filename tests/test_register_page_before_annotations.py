@@ -39,8 +39,9 @@ from django.utils import timezone
 
 from app.core.enums import Visibility
 from app.matters import external_position_forms, register_views
+from app.matters.engagement_services import add_engagement
+from app.matters.entry_services import add_entry
 from app.matters.enums import EngagementKind, MatterDataClass
-from app.matters.services import add_engagement, add_entry
 from app.submissions.enums import SubmissionStatus
 from app.submissions.models import Submission
 from app.workflow.enums import Disposition

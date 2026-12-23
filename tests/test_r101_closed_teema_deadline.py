@@ -14,11 +14,11 @@ from datetime import date, timedelta
 import pytest
 from django.urls import reverse
 
+from app.matters.closure_services import close_matter, reopen_matter_into_stage
 from app.matters.enums import ResponseDeadlineOutcome
 from app.matters.locks import CLOSED_MATTER_REFUSAL
 from app.matters.models import MatterResponseDeadline
 from app.matters.response_deadlines import change_response_deadline, deadline_revision
-from app.matters.services import close_matter, reopen_matter_into_stage
 from app.workflow.enums import Disposition
 from app.workflow.models import StageVocabulary
 from tests import factories

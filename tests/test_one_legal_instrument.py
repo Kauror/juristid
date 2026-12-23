@@ -24,14 +24,11 @@ from django.urls import reverse
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.matters.form_fields import HELD_LEGAL_INSTRUMENTS_VALUE
+from app.matters.matter_create_services import create_imported_matter, create_matter
 from app.matters.matter_edit_forms import MatterEditForm, edit_initial
+from app.matters.matter_edit_services import set_legal_instruments
 from app.matters.models import Matter
-from app.matters.services import (
-    ONE_LEGAL_INSTRUMENT_REFUSAL,
-    create_imported_matter,
-    create_matter,
-    set_legal_instruments,
-)
+from app.matters.service_support import ONE_LEGAL_INSTRUMENT_REFUSAL
 from app.taxonomy.models import LegalInstrumentType
 from tests import factories
 from tests.refusals import refused

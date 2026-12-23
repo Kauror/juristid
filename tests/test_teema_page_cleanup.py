@@ -472,7 +472,7 @@ def test_a_recorded_phase_ahead_of_the_current_one_does_not_extend_the_run(speci
 @pytest.fixture
 def busy_file(normal_matter, specialist, organisation, capture_evidence):
     """One of each row the owner named, on one file."""
-    from app.matters.services import record_external_position
+    from app.matters.external_position_services import record_external_position
     from app.matters.workspace import add_procedural_development
 
     _sent_opinion(normal_matter, capture_evidence, days_ago=3)
@@ -532,7 +532,7 @@ def test_only_the_sent_opinion_is_primary_among_the_owners_rows(busy_file, speci
 def test_a_publication_is_primary_only_once_published(normal_matter, specialist):
     """A planned or cancelled `Ülevaade / uudis` wears the same headline; only
     the published one is Koda saying something in public."""
-    from app.matters.services import (
+    from app.matters.website_overview_services import (
         cancel_website_overview,
         plan_website_overview,
         publish_website_overview,
@@ -557,7 +557,7 @@ def test_a_publication_is_primary_only_once_published(normal_matter, specialist)
 
 def test_closing_the_file_is_primary(normal_matter, specialist):
     from app.audit.enums import ChangeEventType
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
     from app.workflow.enums import Disposition
 
     close_matter(matter=normal_matter, disposition=Disposition.COMPLETED.value, actor=specialist)
@@ -608,12 +608,12 @@ def mixed_file(specialist, organisation, capture_evidence):
     Through the services, so `Teema loodud` is on it, and every row carries the
     controls it carries on the real page.
     """
-    from app.matters.services import (
-        add_entry,
-        create_matter,
+    from app.matters.entry_services import add_entry
+    from app.matters.external_position_services import record_external_position
+    from app.matters.matter_create_services import create_matter
+    from app.matters.website_overview_services import (
         plan_website_overview,
         publish_website_overview,
-        record_external_position,
     )
     from app.matters.workspace import add_procedural_development
 

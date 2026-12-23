@@ -44,7 +44,18 @@ from app.documents.enums import DocumentRole
 from app.documents.links import DocumentLink
 from app.documents.models import Document
 from app.matters import work_items
+from app.matters.closure_services import close_matter
+from app.matters.engagement_services import add_engagement
 from app.matters.enums import EngagementKind, ExternalPositionProvenance
+from app.matters.external_position_services import (
+    EXTERNAL_POSITION_LABEL_IS_RECEIVED_ONLY,
+    EXTERNAL_POSITION_NEEDS_ORGANISATION,
+    EXTERNAL_POSITION_NEEDS_SOURCE,
+    EXTERNAL_POSITION_PROVENANCE_NOT_SELECTABLE,
+    EXTERNAL_POSITION_ROUND_ANSWER_IS_RECEIVED,
+    correct_external_position,
+    external_position_revision,
+)
 from app.matters.locks import CLOSED_MATTER_REFUSAL
 from app.matters.models import (
     EXTERNAL_POSITION_LEGACY_HEADLINE,
@@ -52,22 +63,13 @@ from app.matters.models import (
     MatterExternalPosition,
     MatterProceduralDevelopment,
 )
-from app.matters.rail_and_note_forms import MatterProgressForm, ProceduralDevelopmentEditForm
-from app.matters.services import (
+from app.matters.procedural_development_services import (
     DEVELOPMENT_NEEDS_SOMETHING,
-    EXTERNAL_POSITION_LABEL_IS_RECEIVED_ONLY,
-    EXTERNAL_POSITION_NEEDS_ORGANISATION,
-    EXTERNAL_POSITION_NEEDS_SOURCE,
-    EXTERNAL_POSITION_PROVENANCE_NOT_SELECTABLE,
-    EXTERNAL_POSITION_ROUND_ANSWER_IS_RECEIVED,
     ProceduralDevelopmentConflict,
-    add_engagement,
-    close_matter,
-    correct_external_position,
     correct_procedural_development,
     development_revision,
-    external_position_revision,
 )
+from app.matters.rail_and_note_forms import MatterProgressForm, ProceduralDevelopmentEditForm
 from app.matters.timeline import (
     DEVELOPMENT_DATE_UNKNOWN,
     LAWYER_NOTE_LABEL,
@@ -583,7 +585,7 @@ def test_the_explicit_act_opens_exactly_one_wait(client, specialist, normal_matt
     On a round filed as history, the one kind the act is still for since
     docs/adr/0132 — every round a person records is already open.
     """
-    from app.matters.services import engagement_revision_token
+    from app.matters.engagement_services import engagement_revision_token
 
     engagement = add_engagement(
         matter=normal_matter,
@@ -620,7 +622,7 @@ def test_the_explicit_act_opens_exactly_one_wait(client, specialist, normal_matt
 def test_the_explicit_act_refuses_an_empty_day(client, specialist, normal_matter):
     """This form exists only to open a wait, so a blank day is a press that would
     do nothing — refused on the field rather than quietly accepted."""
-    from app.matters.services import engagement_revision_token
+    from app.matters.engagement_services import engagement_revision_token
 
     engagement = add_engagement(
         matter=normal_matter,
@@ -647,7 +649,7 @@ def test_the_explicit_act_refuses_an_empty_day(client, specialist, normal_matter
 def test_a_reader_cannot_open_a_wait(client, reader, normal_matter, specialist):
     """§10. Behind `business_write_required` like every sibling act, and denial
     is a 404 rather than a 403 (AUTH-002)."""
-    from app.matters.services import engagement_revision_token
+    from app.matters.engagement_services import engagement_revision_token
 
     engagement = add_engagement(
         matter=normal_matter,
@@ -691,7 +693,7 @@ def test_a_historical_wait_is_preserved_readable_and_completable(client, special
 
     # And it is still completable through the route that completes one.
     client.force_login(specialist)
-    from app.matters.services import engagement_revision_token
+    from app.matters.engagement_services import engagement_revision_token
 
     response = client.post(
         reverse(
@@ -711,7 +713,7 @@ def test_a_historical_wait_is_preserved_readable_and_completable(client, special
 
 def test_an_unrelated_correction_does_not_erase_a_historical_deadline(specialist, normal_matter):
     """`update_engagement`'s `_UNSET` sentinel, asserted against §2's promise."""
-    from app.matters.services import engagement_revision_token, update_engagement
+    from app.matters.engagement_services import engagement_revision_token, update_engagement
 
     engagement = add_engagement(
         matter=normal_matter,

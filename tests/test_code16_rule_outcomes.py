@@ -37,8 +37,8 @@ def test_an_archive_closure_in_the_window_is_not_a_closed_teema(department_head,
     current work only; an archive row closed inside the window is not one."""
     from app.matters import department_changes as dc
     from app.matters import department_dashboard as dd
+    from app.matters.closure_services import close_matter
     from app.matters.enums import RecordMode
-    from app.matters.services import close_matter
     from app.workflow.enums import Disposition
 
     native = factories.MatterFactory(owner=specialist)

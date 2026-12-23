@@ -36,6 +36,7 @@ from django.utils import timezone
 from app.core.enums import Visibility
 from app.core.errors import DomainError
 from app.matters import work_items as wi
+from app.matters.closure_services import close_matter, reopen_matter_into_stage
 from app.matters.closure_work import live_work_at_closure
 from app.matters.enums import ResponseDeadlineChange, ResponseDeadlineOutcome
 from app.matters.models import MatterResponseDeadline
@@ -53,7 +54,6 @@ from app.matters.response_deadlines import (
     resolve_response_deadline,
 )
 from app.matters.selectors import response_deadline_of
-from app.matters.services import close_matter, reopen_matter_into_stage
 from app.submissions.enums import SubmissionStatus
 from app.submissions.models import Submission
 from app.submissions.services import withdraw_submission

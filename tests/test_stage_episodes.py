@@ -39,6 +39,15 @@ from app.core.errors import DomainError
 from app.core.invariants import check_domain_invariants
 from app.intelligence.enums import ImportantDateKind
 from app.intelligence.services import add_important_date
+from app.matters.closure_services import (
+    REOPEN_INTO_TERMINAL_STAGE,
+    REOPEN_NEEDS_A_STAGE,
+    change_stage,
+    close_matter,
+    reopen_matter_into_stage,
+)
+from app.matters.engagement_services import add_engagement
+from app.matters.entry_services import add_entry
 from app.matters.enums import StageEpisodeOrigin
 from app.matters.episode_timeline import (
     EARLIER_ACTIVITY_LABEL,
@@ -46,20 +55,11 @@ from app.matters.episode_timeline import (
     matter_episode_timeline,
 )
 from app.matters.matter_create_forms import MatterCreateForm
+from app.matters.matter_create_services import create_matter
 from app.matters.matter_edit_forms import MatterEditForm, ReopenForm
+from app.matters.matter_edit_services import set_matter_title
 from app.matters.models import MatterStageEpisode
 from app.matters.process_timeline import SENT_LABEL, TRANSPOSITION_DEADLINE_LABEL, process_steps
-from app.matters.services import (
-    REOPEN_INTO_TERMINAL_STAGE,
-    REOPEN_NEEDS_A_STAGE,
-    add_engagement,
-    add_entry,
-    change_stage,
-    close_matter,
-    create_matter,
-    reopen_matter_into_stage,
-    set_matter_title,
-)
 from app.matters.stage_episodes import offered_next_stages, offered_reopening_stages, period_label
 from app.matters.workspace import (
     TERMINAL_STAGE_MAKES_NO_STEP,

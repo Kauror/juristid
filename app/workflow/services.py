@@ -734,7 +734,7 @@ def cancel_next_action(
 
 #: Matters whose closure, now in progress in this context, is one Lovable itself
 #: asked for and Juristid had held (TL-02, rehearsal 2 D1). Internal: set only
-#: by `app.matters.services._close_matter` around the live work it ends, never
+#: by `app.matters.closure_services._close_matter` around the live work it ends, never
 #: a keyword any caller can pass (review P3-3).
 _LOVABLE_CLOSURE_IN_PROGRESS: ContextVar[frozenset[Any]] = ContextVar(
     "lovable_closure_in_progress", default=frozenset()

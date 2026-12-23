@@ -38,9 +38,9 @@ from django.utils import timezone
 from app.documents.models import Document, DocumentVersion
 from app.intelligence.services import add_effective_date, add_important_date
 from app.matters.deletion import TOMBSTONE_TITLE, permanently_delete_matter, plan_matter_deletion
+from app.matters.entry_services import add_entry
 from app.matters.enums import MatterDataClass, MatterOrigin, RecordMode
 from app.matters.models import Matter
-from app.matters.services import add_entry
 from app.related_materials.services import link_related_matters
 from app.submissions.models import Submission
 from tests import factories

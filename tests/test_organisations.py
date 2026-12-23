@@ -10,7 +10,7 @@ from __future__ import annotations
 import pytest
 from django.urls import reverse
 
-from app.matters.services import create_matter
+from app.matters.matter_create_services import create_matter
 from app.organisations.models import Organisation, OrganisationAlias, OrganisationType
 from app.organisations.reference_data import MINISTRIES
 from app.organisations.services import (

@@ -30,8 +30,8 @@ from __future__ import annotations
 import pytest
 
 from app.audit.models import ChangeEvent
+from app.matters.closure_services import close_matter
 from app.matters.models import Matter
-from app.matters.services import close_matter
 from tests import factories
 from tests.test_business_write_boundary import WRITE_ROUTES, _build_world, _post
 
@@ -50,8 +50,8 @@ CORRECTIONS_ALLOWED_WHEN_CLOSED: dict[tuple[str, str], str] = {
     # is refused, as MCP refuses it — audit r99 FUNA-03 / HR-07, docs/adr/0135
     # amendment of 2026-11-29 — so the first test now holds it to «no write».)
     ("matters:correct_website_overview", "Ülevaate / uudise lingi parandamine"): (
-        "app/matters/services.py `correct_website_overview_link`: «Allowed on a closed "
-        "Matter, and that is the point»"
+        "app/matters/website_overview_services.py `correct_website_overview_link`: «Allowed on "
+        "a closed Matter, and that is the point»"
     ),
     ("submissions:metadata", "Arvamuse märksõnad ja seosed"): (
         "app/submissions/views.py `metadata`; docs/adr/0075 §12, 0093 §3"
@@ -93,7 +93,8 @@ CORRECTIONS_ALLOWED_WHEN_CLOSED: dict[tuple[str, str], str] = {
     # «Anna üle…» (owner, 2026-12-14) hands each Teema over through the same
     # `assign_matter` as the Teema header, one Teema at a time.
     ("matters:bulk_handover", "Teemade üleandmine korraga"): (
-        "app/matters/services.py `assign_matter`: «A closed Matter may still change hands»"
+        "app/matters/assignment_services.py `assign_matter`: «A closed Matter may still "
+        "change hands»"
     ),
 }
 

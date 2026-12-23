@@ -58,9 +58,9 @@ from app.core.errors import DomainError
 from app.documents.links import DocumentLink
 from app.documents.models import Document, DocumentVersion
 from app.documents.uploads import UploadRejected
+from app.matters.closure_services import close_matter
 from app.matters.locks import CLOSED_MATTER_REFUSAL
 from app.matters.models import MatterProceduralDevelopment
-from app.matters.services import close_matter
 from app.matters.timeline import matter_timeline
 from app.matters.workspace import add_development_evidence, add_procedural_development
 from app.workflow.enums import ActionStatus, Disposition

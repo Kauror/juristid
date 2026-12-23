@@ -22,9 +22,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.core.enums import Visibility
+from app.matters.closure_services import close_matter
 from app.matters.continuation_lines import UNNAMED, continuation_lines, stage_title
 from app.matters.models import Matter
-from app.matters.services import close_matter
 from app.matters.work_status import CONTINUES
 from app.workflow.enums import Disposition
 from tests import factories

@@ -1839,7 +1839,7 @@ def test_a_human_title_is_not_overwritten_when_a_later_file_matches_it(
     is intake's fallback». A different heading could then be pre-filled over
     a title a person had written.
     """
-    from app.matters.services import create_matter
+    from app.matters.matter_create_services import create_matter
 
     human = "Pakendiseaduse muutmise seaduse eelnõu"
     matter = create_matter(title=human, actor=specialist, owner=specialist, reference_year=2099)
@@ -1876,7 +1876,7 @@ def test_the_human_title_decision_does_not_depend_on_what_the_viewer_can_see(
     the owner reads (`app.core.authorization.ROLES_WITH_BUSINESS_READ`) and
     would prove nothing here; an administrator without a grant reads nothing.
     """
-    from app.matters.services import create_matter
+    from app.matters.matter_create_services import create_matter
 
     human = "Pakendiseaduse muutmise seaduse eelnõu"
     matter = create_matter(title=human, actor=specialist, owner=specialist, reference_year=2099)

@@ -109,7 +109,7 @@ def _day(offset: int) -> dt.date:
 
 
 def _create_matter() -> Callable[[], Any]:
-    from app.matters.services import create_matter
+    from app.matters.matter_create_services import create_matter
 
     actor = factories.UserFactory()
     colleague = factories.UserFactory()
@@ -120,14 +120,15 @@ def _create_matter() -> Callable[[], Any]:
 
 def _create_matter_first_of_its_year() -> Callable[[], Any]:
     """The first Matter of a year creates that year's reference counter."""
-    from app.matters.services import create_matter
+    from app.matters.matter_create_services import create_matter
 
     actor = factories.UserFactory()
     return lambda: create_matter(title="Aasta esimene teema", actor=actor, reference_year=2090)
 
 
 def _create_matter_with_summary() -> Callable[[], Any]:
-    from app.matters.services import create_matter, set_brief_summary
+    from app.matters.matter_create_services import create_matter
+    from app.matters.matter_edit_services import set_brief_summary
 
     actor = factories.UserFactory()
 
@@ -139,7 +140,7 @@ def _create_matter_with_summary() -> Callable[[], Any]:
 
 
 def _update_matter() -> Callable[[], Any]:
-    from app.matters.services import set_brief_summary, set_matter_title
+    from app.matters.matter_edit_services import set_brief_summary, set_matter_title
 
     actor = factories.UserFactory()
     matter = factories.MatterFactory(owner=actor)
@@ -152,7 +153,7 @@ def _update_matter() -> Callable[[], Any]:
 
 
 def _assign_matter() -> Callable[[], Any]:
-    from app.matters.services import assign_matter
+    from app.matters.assignment_services import assign_matter
 
     actor = factories.DepartmentHeadFactory()
     first = factories.UserFactory()
@@ -197,7 +198,7 @@ def _record_meeting() -> Callable[[], Any]:
 
 def _add_procedural_link() -> Callable[[], Any]:
     from app.matters.enums import ProceduralLinkKind
-    from app.matters.services import record_procedural_link
+    from app.matters.procedural_link_services import record_procedural_link
 
     actor = factories.UserFactory()
     matter = factories.MatterFactory(owner=actor)

@@ -17,10 +17,10 @@ import pytest
 from django.utils import timezone
 
 from app.matters import work_items as wi
+from app.matters.matter_create_services import create_matter
 from app.matters.my_work import build_my_work
 from app.matters.register_filters import register_population
 from app.matters.selectors import response_deadline_of
-from app.matters.services import create_matter
 from app.workflow.enums import ActionKind, DatePrecision, DateSemantics
 from app.workflow.services import set_next_action
 from tests.factories import send_opinion_through_services as _send_opinion

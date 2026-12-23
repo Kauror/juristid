@@ -30,21 +30,24 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.core.invariants import check_domain_invariants
-from app.matters import services, workspace
+from app.matters import (
+    engagement_services,
+    external_position_services,
+    website_overview_services,
+    workspace,
+)
 from app.matters.activity import activity_of, annotate_last_activity
+from app.matters.engagement_services import engagement_revision_token
 from app.matters.enums import EngagementKind
+from app.matters.external_position_services import external_position_revision
 from app.matters.models import (
     Matter,
     MatterEngagement,
     MatterExternalPosition,
     MatterWebsiteOverview,
 )
-from app.matters.services import (
-    engagement_revision_token,
-    external_position_revision,
-    website_overview_revision,
-)
 from app.matters.timeline import AHEAD_LABEL, projected_milestones
+from app.matters.website_overview_services import website_overview_revision
 from app.organisations.models import Organisation
 from app.submissions.services import SENT_DATE_IN_THE_FUTURE
 from app.workflow.dates import format_estonian_date
@@ -115,7 +118,7 @@ def _row(matter, user, record):
 
 
 def _engagement(matter, actor, occurred_on, precision=DatePrecision.EXACT.value):
-    return services.add_engagement(
+    return engagement_services.add_engagement(
         matter=matter,
         kind=EngagementKind.SURVEY,
         title="liikmed",
@@ -148,7 +151,7 @@ def test_a_consultation_period_on_either_side_of_today_is_recorded(
 
 
 def test_the_compatibility_door_accepts_tomorrow(normal_matter, specialist):
-    engagement = services.record_engagement(
+    engagement = engagement_services.record_engagement(
         matter=normal_matter,
         kind=EngagementKind.SURVEY,
         title="liikmed",
@@ -162,7 +165,9 @@ def test_the_compatibility_door_accepts_tomorrow(normal_matter, specialist):
 def test_a_correction_may_move_a_consultation_forward(normal_matter, specialist):
     engagement = _engagement(normal_matter, specialist, YESTERDAY)
 
-    services.correct_engagement(engagement=engagement, occurred_on=TOMORROW, actor=specialist)
+    engagement_services.correct_engagement(
+        engagement=engagement, occurred_on=TOMORROW, actor=specialist
+    )
 
     engagement.refresh_from_db()
     assert engagement.occurred_on == TOMORROW
@@ -265,7 +270,7 @@ def test_a_position_on_any_day_is_recorded_and_drawn(normal_matter, specialist, 
 def test_a_correction_may_move_a_position_forward(normal_matter, specialist, ministry):
     position = _position(normal_matter, specialist, ministry, YESTERDAY)
 
-    services.correct_external_position(
+    external_position_services.correct_external_position(
         position=position,
         organisation=ministry,
         url="",
@@ -352,9 +357,9 @@ def test_a_publication_on_any_day_is_recorded_and_drawn(normal_matter, specialis
 
 
 def test_publishing_a_plan_for_tomorrow_is_recorded(normal_matter, specialist):
-    plan = services.plan_website_overview(matter=normal_matter, actor=specialist)
+    plan = website_overview_services.plan_website_overview(matter=normal_matter, actor=specialist)
 
-    services.publish_website_overview(
+    website_overview_services.publish_website_overview(
         overview=plan, url=PAGE, published_on=TOMORROW, actor=specialist
     )
 
@@ -368,7 +373,7 @@ def test_a_correction_may_move_a_publication_forward(normal_matter, specialist):
         matter=normal_matter, author=specialist, url=PAGE, published_on=YESTERDAY
     ).record
 
-    services.correct_website_overview_link(
+    website_overview_services.correct_website_overview_link(
         overview=overview, url=PAGE, published_on=FAR_AHEAD, actor=specialist
     )
 

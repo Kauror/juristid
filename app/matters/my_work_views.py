@@ -34,6 +34,7 @@ from app.matters import (
     work_items,
 )
 from app.matters import person_work as person_workspace
+from app.matters.assignment_services import acknowledge_assignment_notice
 from app.matters.department_dashboard import SeisFigure
 from app.matters.enums import RecordMode
 from app.matters.intake import (
@@ -51,7 +52,6 @@ from app.matters.my_work import (
     horizon_from,
     view_from,
 )
-from app.matters.services import acknowledge_assignment_notice
 from app.matters.view_support import _answer_repeated_create, get_visible_matter
 
 # ---------------------------------------------------------------------------

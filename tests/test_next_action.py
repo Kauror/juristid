@@ -15,7 +15,7 @@ from django.utils import timezone
 
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
-from app.matters.services import close_matter
+from app.matters.closure_services import close_matter
 from app.workflow.enums import ActionKind, ActionStatus, DateSemantics
 from app.workflow.models import NextAction
 from app.workflow.services import (

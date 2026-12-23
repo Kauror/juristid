@@ -57,9 +57,9 @@ from app.matters.legal_process import (
     phase_context,
     without_unused_start,
 )
+from app.matters.procedural_development_services import set_timeline_steps
 from app.matters.process_phases import PATTERNS
 from app.matters.process_timeline import SENT_LABEL, process_steps
-from app.matters.services import set_timeline_steps
 from app.submissions.enums import SubmissionStatus
 from app.taxonomy.models import LegalInstrumentType
 from app.workflow.enums import DatePrecision

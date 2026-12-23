@@ -17,8 +17,9 @@ from app.legacy_import.lovable_sync_models import (
     SyncMode,
     SyncRunStatus,
 )
+from app.matters.entry_services import add_entry
+from app.matters.matter_create_services import create_matter
 from app.matters.models import Matter, MatterReferenceSequence
-from app.matters.services import add_entry, create_matter
 from tests.lovable_contract.fixtures import pilot_on, world  # noqa: F401 - fixtures
 from tests.lovable_contract.world import (
     YEAR,

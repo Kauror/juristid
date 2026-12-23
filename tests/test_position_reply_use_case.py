@@ -19,11 +19,12 @@ import pytest
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.matters import workspace
+from app.matters.closure_services import close_matter
 from app.matters.engagement_replies import REPLY_ALREADY_RECORDED
+from app.matters.engagement_services import add_engagement
 from app.matters.enums import EngagementKind, ExternalPositionProvenance
 from app.matters.locks import CLOSED_MATTER_REFUSAL
 from app.matters.models import MatterExternalPosition
-from app.matters.services import add_engagement, close_matter
 from app.organisations.models import Organisation
 from app.workflow.enums import Disposition
 from tests.follow_ups import day

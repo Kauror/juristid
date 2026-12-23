@@ -19,6 +19,7 @@ from app.audit.models import ChangeEvent
 from app.documents.models import Document
 from app.documents.services import add_evidence_version, link_document_to_record
 from app.matters import work_items as wi
+from app.matters.closure_services import close_matter
 from app.matters.enums import ResponseAnswerKind, ResponseDeadlineChange, ResponseDeadlineOutcome
 from app.matters.models import MatterResponseDeadline
 from app.matters.response_deadlines import (
@@ -27,7 +28,6 @@ from app.matters.response_deadlines import (
     ended_deadlines,
     resolve_response_deadline,
 )
-from app.matters.services import close_matter
 from app.matters.workspace import add_matter_koda_opinion, check_opinion_follow_up
 from app.reporting.opinions import opinion_facts
 from app.submissions.enums import SubmissionStatus

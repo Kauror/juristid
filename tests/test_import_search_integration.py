@@ -19,8 +19,8 @@ from app.core.enums import Visibility
 from app.legacy_import.apply import apply_plan
 from app.legacy_import.planner import build_plan
 from app.matters.enums import RecordMode
+from app.matters.matter_create_services import set_matter_visibility
 from app.matters.models import Matter
-from app.matters.services import set_matter_visibility
 from app.organisations.models import Organisation, OrganisationType
 from app.search.indexing import rebuild_all
 from app.search.models import SearchDocument

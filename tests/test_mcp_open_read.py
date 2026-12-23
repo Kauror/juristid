@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from app.matters.services import add_entry
+from app.matters.entry_services import add_entry
 from app.mcp_server import access, readers
 from app.mcp_server.readers import InvalidArgument, NotFound
 from tests import factories

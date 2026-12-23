@@ -59,7 +59,7 @@ def test_lovables_first_topic_of_2027_is_created_as_2027_1(request, monkeypatch)
 
 def test_a_january_teema_made_in_juristid_starts_the_j_2027_series(monkeypatch):
     from app.matters import reference_namespace
-    from app.matters.services import create_matter
+    from app.matters.matter_create_services import create_matter
     from tests import factories
 
     _clock(monkeypatch, dt.datetime(2027, 1, 4, 10, 0, tzinfo=TALLINN))

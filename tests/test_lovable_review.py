@@ -28,8 +28,8 @@ from app.legacy_import.lovable_sync_models import (
     SyncRunStatus,
     SyncTrigger,
 )
+from app.matters.matter_edit_services import set_matter_title
 from app.matters.models import Matter
-from app.matters.services import set_matter_title
 from tests import factories
 from tests.gate import PASSWORD, apply_shared_gate
 from tests.test_lovable_pilot import pilot_on, world  # noqa: F401

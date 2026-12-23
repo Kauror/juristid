@@ -42,6 +42,7 @@ from app.legacy_import.lovable_sync_models import (
     SyncOutcome,
     SyncRunStatus,
 )
+from app.matters.closure_services import close_matter, close_matter_from_source
 from app.matters.closure_work import (
     CLOSURE_HOLD_BANNER,
     LIVE_WORK_CHANGED,
@@ -49,15 +50,11 @@ from app.matters.closure_work import (
     juristid_only_work,
     live_work_at_closure,
 )
+from app.matters.engagement_services import add_engagement
 from app.matters.enums import EngagementKind, WebsiteOverviewStatus
 from app.matters.models import MatterEngagement, MatterWebsiteOverview
 from app.matters.removal import remove_matter_record
-from app.matters.services import (
-    add_engagement,
-    close_matter,
-    close_matter_from_source,
-    plan_website_overview,
-)
+from app.matters.website_overview_services import plan_website_overview
 from app.workflow.enums import ActionStatus, Disposition
 from app.workflow.models import NextAction
 from app.workflow.services import add_planned_action, cancel_next_action
@@ -290,7 +287,7 @@ def test_a_restored_reclose_and_a_successor_closure_are_held_too(world, pilot_on
     """Regression: TL-02 (memo cases 13, 14). A Teema a lawyer reopened locally
     (the lock off, the switch OFF) and gave planned work is not closed again over
     it; a closure under a successor with local work is held as well."""
-    from app.matters.services import reopen_matter_into_stage
+    from app.matters.closure_services import reopen_matter_into_stage
 
     _close_in_lovable(world)
     world.run()
@@ -901,7 +898,7 @@ def test_reopen_is_not_freed_after_a_release(world, client):
     and not offered until Lovable reopens it."""
     from django.urls import reverse
 
-    from app.matters.services import reopen_matter_into_stage
+    from app.matters.closure_services import reopen_matter_into_stage
 
     _hold_one(world)
     matter = world.matter(ref(1))
@@ -1053,7 +1050,7 @@ def test_the_compare_banner_with_no_work_left_promises_nothing(world, rf):
     from django.template.loader import render_to_string
 
     from app.matters.matter_page_support import _closure_hold_context
-    from app.matters.services import cancel_website_overview
+    from app.matters.website_overview_services import cancel_website_overview
 
     overview = _overview(world)
     _close_in_lovable(world)
@@ -1294,7 +1291,7 @@ def test_d1_review_a_failed_closure_leaves_no_exemption_behind(world, monkeypatc
     """Regression guard: TL-02 rehearsal 2 D1 review P3-3. A closure that fails
     inside the exempted block leaves the exemption empty: a standalone cancel
     of Lovable's step in the same thread is refused."""
-    from app.matters import services as matter_services
+    from app.matters import closure_services
     from app.workflow import services as workflow_services
 
     _overview(world)
@@ -1304,7 +1301,7 @@ def test_d1_review_a_failed_closure_leaves_no_exemption_behind(world, monkeypatc
     def broken(**kwargs):
         raise RuntimeError("näidisviga")
 
-    monkeypatch.setattr(matter_services, "cancel_planned_website_overviews_for_closure", broken)
+    monkeypatch.setattr(closure_services, "cancel_planned_website_overviews_for_closure", broken)
     matter = world.matter(ref(1))
     with pytest.raises(RuntimeError, match="näidisviga"):
         close_matter(

@@ -40,6 +40,12 @@ from app.matters import (
     date_order,
     workspace,
 )
+from app.matters.assignment_services import assign_matter
+from app.matters.closure_services import (
+    REOPEN_NEEDS_A_STAGE,
+    change_stage,
+    reopen_matter_into_stage,
+)
 from app.matters.deletion import (
     DELETION_CONFIRMATION_STALE,
     DeletionConfirmationStale,
@@ -71,6 +77,24 @@ from app.matters.matter_edit_forms import (
     edit_initial,
     matter_edit_conflict_changes,
 )
+from app.matters.matter_edit_services import (
+    GUARDED_MATTER_FIELDS,
+    MATTER_EDIT_CONFLICT,
+    MatterEditConflict,
+    MatterFieldConflict,
+    PersonalNoteConflict,
+    guard_matter_field_revision,
+    matter_field_revision,
+    matter_revision_token,
+    personal_note_revision,
+    resolve_source_organisations,
+    save_personal_note,
+    set_brief_summary,
+    set_matter_dates,
+    set_organisations,
+    set_policy_area_other,
+    set_policy_areas,
+)
 from app.matters.matter_page_support import (
     _date_order_confirmation,
     _expose_closure_digest,
@@ -84,6 +108,7 @@ from app.matters.models import (
     Matter,
 )
 from app.matters.procedural_link_forms import MatterLinkForm
+from app.matters.procedural_link_services import ProceduralLinkConflict, correct_procedural_link
 from app.matters.removal import (
     remove_matter_record,
 )
@@ -93,30 +118,6 @@ from app.matters.response_deadlines import (
     answerable_submissions,
     change_response_deadline,
     resolve_response_deadline,
-)
-from app.matters.services import (
-    GUARDED_MATTER_FIELDS,
-    MATTER_EDIT_CONFLICT,
-    REOPEN_NEEDS_A_STAGE,
-    MatterEditConflict,
-    MatterFieldConflict,
-    PersonalNoteConflict,
-    ProceduralLinkConflict,
-    assign_matter,
-    change_stage,
-    correct_procedural_link,
-    guard_matter_field_revision,
-    matter_field_revision,
-    matter_revision_token,
-    personal_note_revision,
-    reopen_matter_into_stage,
-    resolve_source_organisations,
-    save_personal_note,
-    set_brief_summary,
-    set_matter_dates,
-    set_organisations,
-    set_policy_area_other,
-    set_policy_areas,
 )
 from app.matters.source_ownership import (
     SOURCE_OWNED_NOTICE,
@@ -310,7 +311,7 @@ def matter_edit(request: HttpRequest, pk: Any) -> HttpResponse:
             # `list(...)` rather than the queryset on both set-valued fields,
             # so an empty POST arrives as "none of them" — a decision somebody
             # made — and never as the sentinel that means "leave them alone"
-            # (app/matters/services.py, `_UNSET`).
+            # (app/matters/service_support.py, `_UNSET`).
             legal_instruments=list(data.get("legal_instruments") or []),
             legal_instrument_other=data.get("legal_instrument_other") or "",
             received_date=data.get("received_date"),
@@ -1228,7 +1229,7 @@ def save_note(request: HttpRequest, pk: Any) -> HttpResponse:
     A refusal still answers 400 and htmx still swaps nothing on it, so a failed
     save leaves the previous time in place rather than claiming one that did not
     happen. The note is still private, still one row per author, and still
-    writes no `ChangeEvent` (app/matters/services.py).
+    writes no `ChangeEvent` (app/matters/matter_edit_services.py).
     """
     matter = get_visible_matter(request, pk)
     form = PersonalNoteForm(request.POST, prefix=NOTE_PREFIX)

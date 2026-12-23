@@ -12,9 +12,10 @@ from django.urls import reverse
 
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
+from app.matters.engagement_services import add_engagement
 from app.matters.enums import EngagementKind
+from app.matters.matter_create_services import create_matter
 from app.matters.models import MatterEngagement, MatterExternalPosition
-from app.matters.services import add_engagement, create_matter
 from app.matters.work_items import open_feedback_waits
 from app.workflow.models import StageVocabulary
 from tests.follow_ups import PDF, day, et
@@ -209,7 +210,7 @@ def test_reply_with_an_unacceptable_file_unwinds_everything(signed_in, specialis
 
 
 def test_reply_on_a_closed_matter_is_refused(signed_in, specialist):
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
     from app.workflow.enums import Disposition
 
     matter = _matter(specialist)
@@ -314,7 +315,7 @@ def test_a_correction_counts_only_live_files_as_a_source(signed_in, specialist):
     then empties the words is refused, because the removed file is no longer
     anything a reader can open."""
     from app.documents.links import DocumentLink
-    from app.matters.services import (
+    from app.matters.external_position_services import (
         EXTERNAL_POSITION_NEEDS_SOURCE,
         correct_external_position,
         external_position_revision,

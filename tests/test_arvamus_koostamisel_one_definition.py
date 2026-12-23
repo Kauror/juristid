@@ -38,10 +38,10 @@ from app.core.enums import Visibility
 from app.legacy_import.current_state import CurrentRegisterState, RegisterCurrency
 from app.legacy_import.register_semantics import OpinionSentState
 from app.matters import dashboard
+from app.matters.closure_services import close_matter
 from app.matters.department_dashboard import TEAM_COLUMNS, team_rows
 from app.matters.models import Matter
 from app.matters.register_filters import register_population
-from app.matters.services import close_matter
 from app.submissions.enums import SubmissionStatus
 from app.workflow.enums import Disposition
 from tests import factories

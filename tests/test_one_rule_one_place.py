@@ -43,7 +43,11 @@ from app.legacy_import import historical_cutover
 from app.legacy_import.final_cutover import Action, native_activity
 from app.legacy_import.final_cutover import ReviewReason as FinalReviewReason
 from app.legacy_import.final_cutover import build_cutover_plan as build_final_plan
-from app.matters import services
+from app.matters import (
+    engagement_services,
+    procedural_development_services,
+    website_overview_services,
+)
 from app.matters.closure_work import live_work_at_closure
 from app.matters.engagement_replies import answerable_rounds, finish_wait_on_reply
 from app.matters.enums import (
@@ -248,7 +252,7 @@ def test_closing_the_waits_with_the_file_is_unchanged(world, name) -> None:
             removed_at__isnull=True,
         )
     )
-    closed = services.close_open_feedback_waits_for_closure(matter=matter, actor=None)
+    closed = engagement_services.close_open_feedback_waits_for_closure(matter=matter, actor=None)
     assert {engagement.pk for engagement in closed} == before
     assert len(before) == 2
 
@@ -347,7 +351,7 @@ def _removed(matter, record, kind_key, actor):
 
 
 def _open_round(matter, actor):
-    return services.add_engagement(
+    return engagement_services.add_engagement(
         matter=matter,
         kind=EngagementKind.SURVEY,
         title="Sünteetilised liikmed",
@@ -374,7 +378,7 @@ def test_a_removed_planned_overview_gives_the_historical_planner_no_review_reaso
     specialist,
 ) -> None:
     matter = register_matter(2014)
-    overview = services.plan_website_overview(matter=matter, actor=specialist)
+    overview = website_overview_services.plan_website_overview(matter=matter, actor=specialist)
     _removed(matter, overview, "ulevaade", specialist)
 
     plan = historical_cutover.build_cutover_plan(cutover_year=2026)
@@ -387,9 +391,12 @@ def test_a_removed_planned_overview_gives_the_historical_planner_no_review_reaso
     ("make", "kind_key"),
     [
         (_open_round, "kaasamine"),
-        (lambda m, a: services.plan_website_overview(matter=m, actor=a), "ulevaade"),
         (
-            lambda m, a: services.record_procedural_development(
+            lambda m, a: website_overview_services.plan_website_overview(matter=m, actor=a),
+            "ulevaade",
+        ),
+        (
+            lambda m, a: procedural_development_services.record_procedural_development(
                 matter=m,
                 title="Sünteetiline menetluse samm",
                 occurred_on=timezone.localdate() - dt.timedelta(days=2),

@@ -36,7 +36,13 @@ from app.legacy_import.final_cutover import (
     build_cutover_plan,
 )
 from app.legacy_import.models import OutreachChannel, RegisterEngagementImport
-from app.matters import services
+from app.matters import (
+    closure_services,
+    engagement_services,
+    procedural_development_services,
+    register_services,
+    website_overview_services,
+)
 from app.matters.enums import EngagementKind, RecordMode, WebsiteOverviewStatus
 from app.matters.models import Matter, MatterEngagement, MatterWebsiteOverview
 from app.matters.work_items import open_feedback_waits, work_items
@@ -77,7 +83,7 @@ def _events(matter, event_type) -> int:
 
 
 def _wait(matter, actor) -> MatterEngagement:
-    engagement = services.add_engagement(
+    engagement = engagement_services.add_engagement(
         matter=matter,
         kind=EngagementKind.SURVEY,
         title="Sünteetilised liikmed",
@@ -90,7 +96,7 @@ def _wait(matter, actor) -> MatterEngagement:
 
 
 def _plan_overview(matter, actor) -> MatterWebsiteOverview:
-    return services.plan_website_overview(matter=matter, actor=actor)
+    return website_overview_services.plan_website_overview(matter=matter, actor=actor)
 
 
 def _step(matter, actor) -> NextAction:
@@ -123,7 +129,7 @@ def test_retiring_cancels_a_planned_overview_with_its_own_event(world) -> None:
     matter = world[RETIRING_NO_PLANS]
     overview = _plan_overview(matter, world.people.sandra)
 
-    services.retire_from_current_register(matter=matter, actor=None)
+    register_services.retire_from_current_register(matter=matter, actor=None)
 
     overview.refresh_from_db()
     assert overview.status == WebsiteOverviewStatus.CANCELLED
@@ -139,7 +145,7 @@ def test_retiring_closes_an_open_feedback_wait_with_its_own_event(world) -> None
     matter = world[RETIRING_NO_PLANS]
     engagement = _wait(matter, world.people.sandra)
 
-    services.retire_from_current_register(matter=matter, actor=None)
+    register_services.retire_from_current_register(matter=matter, actor=None)
 
     engagement.refresh_from_db()
     assert not engagement.has_open_feedback_wait
@@ -152,7 +158,7 @@ def test_retiring_ends_all_three_at_once(world) -> None:
     _wait(matter, world.people.sandra)
     action = _step(matter, world.people.sandra)
 
-    services.retire_from_current_register(matter=matter, actor=None)
+    register_services.retire_from_current_register(matter=matter, actor=None)
 
     _nothing_owed(matter)
     action.refresh_from_db()
@@ -167,7 +173,7 @@ def test_the_historical_default_ends_them_the_same_way(specialist) -> None:
     _plan_overview(matter, specialist)
     _wait(matter, specialist)
 
-    services.mark_historical_archive_inactive(matter=matter, actor=None)
+    register_services.mark_historical_archive_inactive(matter=matter, actor=None)
 
     _nothing_owed(matter)
     assert _events(matter, ChangeEventType.MATTER_HISTORICAL_CUTOVER_CLOSED) == 1
@@ -180,7 +186,7 @@ def test_close_matter_still_ends_them_through_the_same_helper(normal_matter, spe
     _step(normal_matter, specialist)
 
     # Confirmed, as the closing person does for live work (docs/adr/0152).
-    services.close_matter(
+    closure_services.close_matter(
         matter=normal_matter, disposition="COMPLETED", actor=specialist, follow_ups_confirmed=True
     )
 
@@ -199,7 +205,7 @@ def test_close_matter_still_ends_them_through_the_same_helper(normal_matter, spe
         (lambda m, a: _wait(m, a), ReviewReason.OPEN_FEEDBACK_WAIT),
         (lambda m, a: _plan_overview(m, a), ReviewReason.PLANNED_WEBSITE_OVERVIEW),
         (
-            lambda m, a: services.record_procedural_development(
+            lambda m, a: procedural_development_services.record_procedural_development(
                 matter=m,
                 title="Sünteetiline menetluse samm",
                 occurred_on=timezone.localdate() - dt.timedelta(days=2),
@@ -211,14 +217,14 @@ def test_close_matter_still_ends_them_through_the_same_helper(normal_matter, spe
         # or without a deadline (docs/adr/0132), so it holds as an open wait;
         # once finished it is authored history like any other record.
         (
-            lambda m, a: services.add_engagement(
+            lambda m, a: engagement_services.add_engagement(
                 matter=m, kind=EngagementKind.SURVEY, title="Sünteetiline ring", actor=a
             ),
             ReviewReason.OPEN_FEEDBACK_WAIT,
         ),
         (
-            lambda m, a: services.complete_engagement_feedback(
-                engagement=services.add_engagement(
+            lambda m, a: engagement_services.complete_engagement_feedback(
+                engagement=engagement_services.add_engagement(
                     matter=m, kind=EngagementKind.SURVEY, title="Sünteetiline ring", actor=a
                 ),
                 actor=a,
@@ -244,7 +250,7 @@ def test_native_work_holds_a_retirement_back_for_review(world, reviewed, make, r
 def test_a_round_the_register_outreach_filed_is_not_native_work(world, reviewed) -> None:
     """An imported `Kaasamine` is the register's, not a person's — it does not hold."""
     matter = world[RETIRING_NO_PLANS]
-    engagement = services.add_engagement(
+    engagement = engagement_services.add_engagement(
         matter=matter,
         kind=EngagementKind.EMAIL_CAMPAIGN,
         title="Sünteetiline kampaania",
@@ -284,10 +290,10 @@ def test_reactivation_does_not_revive_what_retirement_ended(world) -> None:
     matter = world[RETIRING_NO_PLANS]
     overview = _plan_overview(matter, world.people.sandra)
     engagement = _wait(matter, world.people.sandra)
-    services.retire_from_current_register(matter=matter, actor=None)
+    register_services.retire_from_current_register(matter=matter, actor=None)
     matter.refresh_from_db()
 
-    services.reactivate_historical_matter(
+    register_services.reactivate_historical_matter(
         matter=matter, actor=world.people.sandra, attestation="Töö jätkub tegelikult."
     )
 
@@ -305,11 +311,11 @@ def test_retiring_twice_writes_nothing_the_second_time(world) -> None:
     matter = world[RETIRING_NO_PLANS]
     _plan_overview(matter, world.people.sandra)
     _wait(matter, world.people.sandra)
-    services.retire_from_current_register(matter=matter, actor=None)
+    register_services.retire_from_current_register(matter=matter, actor=None)
     events = ChangeEvent.objects.filter(matter=matter).count()
 
-    services.retire_from_current_register(matter=matter, actor=None)
-    services.end_live_work_for_closure(matter=matter, actor=None)
+    register_services.retire_from_current_register(matter=matter, actor=None)
+    closure_services.end_live_work_for_closure(matter=matter, actor=None)
 
     assert ChangeEvent.objects.filter(matter=matter).count() == events
 
@@ -340,10 +346,10 @@ def test_a_failure_after_one_side_effect_rolls_the_whole_retirement_back(
     def boom(**kwargs):
         raise RuntimeError("synthetic failure after the overview was cancelled")
 
-    monkeypatch.setattr(services, "close_open_feedback_waits_for_closure", boom)
+    monkeypatch.setattr(closure_services, "close_open_feedback_waits_for_closure", boom)
 
     with pytest.raises(RuntimeError):
-        services.retire_from_current_register(matter=matter, actor=None)
+        register_services.retire_from_current_register(matter=matter, actor=None)
 
     matter.refresh_from_db()
     overview.refresh_from_db()
@@ -408,7 +414,7 @@ def test_after_retirement_no_surface_counts_it_as_work(world) -> None:
     _step(matter, world.people.sandra)
     assert [item for item in work_items(world.people.sandra) if item.matter.pk == matter.pk]
 
-    services.retire_from_current_register(matter=matter, actor=None)
+    register_services.retire_from_current_register(matter=matter, actor=None)
 
     assert not [item for item in work_items(world.people.sandra) if item.matter.pk == matter.pk]
     assert not open_feedback_waits(world.people.sandra).filter(matter=matter).exists()
@@ -418,7 +424,7 @@ def test_the_integrity_queries_read_zero_after_every_closure_path(world) -> None
     retired = world[RETIRING_NO_PLANS]
     for make in (_plan_overview, _wait, _step):
         make(retired, world.people.sandra)
-    services.retire_from_current_register(matter=retired, actor=None)
+    register_services.retire_from_current_register(matter=retired, actor=None)
 
     kinds = {finding.kind for finding in check_domain_invariants().findings}
     assert not kinds & {

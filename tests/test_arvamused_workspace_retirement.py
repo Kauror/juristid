@@ -43,8 +43,8 @@ from app.legacy_import.opinion_binary import OpinionArchiveBinary
 from app.legacy_import.opinion_enums import ArchiveLinkBasis
 from app.legacy_import.opinion_links import link_matter
 from app.legacy_import.opinion_search import rebuild_archive_index
+from app.matters.matter_edit_services import set_position
 from app.matters.models import Matter
-from app.matters.services import set_position
 from app.submissions.services import (
     attach_final_evidence,
     create_submission,

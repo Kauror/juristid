@@ -21,8 +21,7 @@ from app.audit.models import ChangeEvent
 from app.core.dates import start_of_local_day
 from app.core.errors import DomainError
 from app.matters.entry_enums import EntryKind
-from app.matters.models import Entry, EntryRevision, MatterPersonalNote
-from app.matters.services import (
+from app.matters.entry_services import (
     ENTRY_DATE_AHEAD,
     ENTRY_DATE_NOT_CORRECTABLE,
     EntryEditConflict,
@@ -30,6 +29,7 @@ from app.matters.services import (
     edit_entry,
     entry_revision_token,
 )
+from app.matters.models import Entry, EntryRevision, MatterPersonalNote
 from app.matters.stage_episodes import episodes_of
 from app.workflow.models import NextAction
 from tests import factories
@@ -184,7 +184,7 @@ def test_a_day_is_stored_as_that_tallinn_day(signed_in, normal_matter, specialis
 
 def test_a_closed_teemas_day_and_wording_are_both_correctable(normal_matter, specialist):
     """Owner decision of the QA-04 review (B1): correcting history, not resuming work."""
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
     from app.workflow.enums import Disposition
 
     entry = _dated(normal_matter, specialist, day=date(2026, 11, 20))

@@ -34,16 +34,14 @@ from django.utils import timezone
 
 from app.documents.links import DocumentLink
 from app.matters import work_items as wi
+from app.matters.closure_services import close_matter
 from app.matters.closure_work import live_work_at_closure
+from app.matters.engagement_services import engagement_revision_token
 from app.matters.enums import ExternalPositionProvenance, ResponseDeadlineOutcome
+from app.matters.external_position_services import record_external_position
 from app.matters.models import Matter, MatterEngagement, MatterResponseDeadline
 from app.matters.response_deadlines import deadline_revision
 from app.matters.selectors import response_deadline_of
-from app.matters.services import (
-    close_matter,
-    engagement_revision_token,
-    record_external_position,
-)
 from app.submissions.enums import SubmissionStatus
 from app.submissions.models import Submission
 from app.workflow.enums import Disposition

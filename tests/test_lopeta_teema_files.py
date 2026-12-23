@@ -38,9 +38,9 @@ from app.documents.services import (
     read_uploads,
 )
 from app.intelligence.models import MatterWorkVictory
+from app.matters.closure_services import close_matter
 from app.matters.matter_edit_forms import CLOSURE_CHOICES
 from app.matters.models import Entry, Matter
-from app.matters.services import close_matter
 from app.matters.timeline import matter_timeline
 from app.matters.workspace import (
     ALREADY_SAVED,
@@ -577,9 +577,9 @@ def test_a_closing_that_ends_a_feedback_wait_keeps_its_files_on_its_row(
     suletud», once, for every reader — never as a «lisas dokumendi» row."""
     from django.utils import timezone
 
+    from app.matters.engagement_services import add_engagement
     from app.matters.enums import EngagementKind
     from app.matters.matter_page_support import CLOSURE_DIGEST_HEADER
-    from app.matters.services import add_engagement
 
     matter = _matter(specialist)
     add_engagement(

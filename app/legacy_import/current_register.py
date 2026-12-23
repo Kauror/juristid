@@ -53,7 +53,7 @@ from app.legacy_import.source_cells import contracts_by_sheet, source_cell
 from app.matters.enums import MatterOrigin, RecordMode
 from app.matters.locks import lock_matter_for_write, lock_matters_in_order
 from app.matters.models import Matter
-from app.matters.services import promote_matter_to_full
+from app.matters.register_services import promote_matter_to_full
 from app.search.indexing import indexable_matters, refresh_matters
 
 #: Bumped when this operation's rules change. Recorded on every promotion.

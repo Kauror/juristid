@@ -35,15 +35,15 @@ from app.legacy_import.source_pages import (
     SourceSystem,
 )
 from app.matters.activity import ActivityBasis, activity_of
-from app.matters.enums import EngagementKind, MatterDataClass, MatterOrigin
-from app.matters.models import Entry, Matter, MatterEngagement
-from app.matters.selectors import matter_list_queryset
-from app.matters.services import (
+from app.matters.closure_services import close_matter
+from app.matters.engagement_services import (
     add_engagement,
-    close_matter,
     engagement_revision_token,
     update_engagement,
 )
+from app.matters.enums import EngagementKind, MatterDataClass, MatterOrigin
+from app.matters.models import Entry, Matter, MatterEngagement
+from app.matters.selectors import matter_list_queryset
 from app.matters.timeline import TIMELINE_EVENT_TYPES, matter_timeline
 from app.workflow.enums import Disposition
 from tests import factories
@@ -419,7 +419,7 @@ def test_an_undated_engagement_does_not_move_the_last_activity(specialist):
 
 def test_a_later_entry_still_beats_an_earlier_engagement(specialist):
     """Latest fact wins. Engagement gets no priority of its own (brief 30)."""
-    from app.matters.services import add_entry
+    from app.matters.entry_services import add_entry
 
     matter = _imported(owner=specialist, received_date=None)
     add_engagement(

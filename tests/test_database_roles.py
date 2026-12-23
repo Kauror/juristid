@@ -20,8 +20,8 @@ import pytest
 from django.db import DatabaseError, connection, transaction
 
 from app.core import db_roles
+from app.matters.entry_services import edit_entry
 from app.matters.models import EntryRevision
-from app.matters.services import edit_entry
 from app.mcp_server.db_role import scram_verifier
 from tests.factories import EntryFactory
 

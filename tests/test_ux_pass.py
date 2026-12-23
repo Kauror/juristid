@@ -24,13 +24,10 @@ from django.utils import timezone
 from app.core.dates import end_of_month, format_estonian_date
 from app.matters import department as dep
 from app.matters import department_dashboard as dd
-from app.matters.services import (
-    add_entry,
-    change_stage,
-    close_matter,
-    create_matter,
-    matter_field_revision,
-)
+from app.matters.closure_services import change_stage, close_matter
+from app.matters.entry_services import add_entry
+from app.matters.matter_create_services import create_matter
+from app.matters.matter_edit_services import matter_field_revision
 from app.workflow.enums import (
     ActionKind,
     DatePrecision,
@@ -588,7 +585,7 @@ def test_splitting_the_composer_dropped_none_of_its_fields(client, specialist) -
     # And a file with an open consultation round, because `+ Kaasamine ·
     # Lisa tagasiside` draws its form only while there is a round to answer
     # (docs/adr/0142).
-    from app.matters.services import add_engagement
+    from app.matters.engagement_services import add_engagement
 
     with_round = factories.MatterFactory(owner=specialist)
     add_engagement(
@@ -886,7 +883,7 @@ def test_assigning_from_a_row_uses_the_service_and_comes_back_to_the_list(
     """Same service, same validation, same audit row as the header's control.
 
     What the row saves is the trip through the Matter page and back
-    (app/matters/services.py, `assign_matter`).
+    (app/matters/assignment_services.py, `assign_matter`).
     """
     from app.audit.enums import ChangeEventType
     from app.audit.models import ChangeEvent

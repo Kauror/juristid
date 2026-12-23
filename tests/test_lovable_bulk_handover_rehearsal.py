@@ -257,7 +257,7 @@ def test_a_recipient_without_an_e_mail_address_is_an_ordinary_owner(pilot_on, re
 
 def test_what_moves_to_the_new_owner_and_what_stays_with_the_leaver(pilot_on, responsible_changes):
     from app.intelligence.services import add_important_date
-    from app.matters.services import save_personal_note
+    from app.matters.matter_edit_services import save_personal_note
     from app.notifications import personal
     from app.notifications.deadlines import reconcile_deadline_notifications
     from app.notifications.models import DeadlineNotification

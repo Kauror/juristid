@@ -82,7 +82,7 @@ def test_the_disposition_that_needs_a_successor_is_not_offered():
 
 def test_the_domain_still_refuses_a_successor_on_the_wrong_disposition(normal_matter, specialist):
     """Withdrawing a choice from one form must not have relaxed the rule."""
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
 
     successor = factories.MatterFactory(owner=specialist)
     with refused("Järglase saab määrata ainult siis, kui töö jätkub teise teema all."):

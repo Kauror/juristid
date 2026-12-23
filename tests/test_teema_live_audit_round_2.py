@@ -40,18 +40,14 @@ from app.matters.deletion import (
     permanently_delete_matter,
     plan_matter_deletion,
 )
+from app.matters.engagement_services import record_engagement
+from app.matters.entry_services import add_entry, edit_entry
 from app.matters.enums import EngagementKind
 from app.matters.matter_create_forms import MatterCreateForm
+from app.matters.matter_create_services import set_matter_visibility
 from app.matters.matter_edit_forms import MatterEditForm, edit_initial
+from app.matters.matter_edit_services import set_policy_area_other, set_tags
 from app.matters.models import Entry, Matter, MatterEngagement
-from app.matters.services import (
-    add_entry,
-    edit_entry,
-    record_engagement,
-    set_matter_visibility,
-    set_policy_area_other,
-    set_tags,
-)
 from app.organisations.models import Organisation
 from app.search.models import SearchDocument
 from app.taxonomy.models import PolicyArea

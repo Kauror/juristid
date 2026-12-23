@@ -31,8 +31,8 @@ from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.matters import my_statistics as ms
 from app.matters import stat_periods as sp
+from app.matters.assignment_services import LOVABLE_SYNC_PROVENANCE, assign_matter
 from app.matters.models import Matter
-from app.matters.services import LOVABLE_SYNC_PROVENANCE, assign_matter
 from app.reporting.opinions import SOURCE_IMPORTED, SOURCE_SUBMISSION, MatterFacts, OpinionFact
 from app.submissions.models import Submission
 from tests import factories

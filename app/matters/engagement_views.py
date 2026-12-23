@@ -35,6 +35,12 @@ from app.matters.engagement_forms import (
     EngagementForm,
     EngagementWaitForm,
 )
+from app.matters.engagement_services import (
+    EngagementEditConflict,
+    correct_engagement,
+    engagement_revision_token,
+    open_engagement_feedback_wait,
+)
 from app.matters.matter_page_support import (
     ENGAGEMENT_READ_PARAM,
     ENGAGEMENT_READ_QUERY,
@@ -52,12 +58,6 @@ from app.matters.matter_page_support import (
 from app.matters.models import (
     Matter,
     MatterEngagement,
-)
-from app.matters.services import (
-    EngagementEditConflict,
-    correct_engagement,
-    engagement_revision_token,
-    open_engagement_feedback_wait,
 )
 from app.matters.timeline import (
     attach_round_positions,

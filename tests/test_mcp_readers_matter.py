@@ -17,9 +17,9 @@ import pytest
 from django.utils import timezone
 
 from app.intelligence.enums import EffectiveDateKind, FactStatus, ImportantDateKind
+from app.matters.closure_services import close_matter
 from app.matters.closure_work import live_work_at_closure
 from app.matters.models import MatterProceduralDevelopment
-from app.matters.services import close_matter
 from app.mcp_server import readers
 from app.mcp_server.readers import InvalidArgument, NotFound
 from app.submissions.enums import SubmissionKind

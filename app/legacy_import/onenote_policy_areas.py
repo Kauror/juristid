@@ -66,8 +66,8 @@ from app.legacy_import.source_pages import (
 )
 from app.matters.enums import MatterDataClass
 from app.matters.locks import lock_matter_for_write
+from app.matters.matter_edit_services import add_source_derived_policy_areas
 from app.matters.models import Matter
-from app.matters.services import add_source_derived_policy_areas
 from app.taxonomy.models import PolicyArea
 
 #: Bumped when a rule changes meaning or the registry gains an entry. Recorded

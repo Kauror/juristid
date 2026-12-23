@@ -231,7 +231,7 @@ def test_a_blank_note_writes_no_row(signed_in, specialist):
 
 def test_the_note_belongs_to_its_author_and_to_nobody_else(client, specialist, other_specialist):
     """It is scoped by user, never by the Matter's visibility."""
-    from app.matters.services import personal_note_for
+    from app.matters.matter_edit_services import personal_note_for
 
     client.force_login(specialist)
     client.post(CREATE, {"title": "Minu märkmetega", "notes": "Ainult minule."})

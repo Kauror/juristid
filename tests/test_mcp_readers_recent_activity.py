@@ -14,9 +14,9 @@ import pytest
 from django.utils import timezone
 
 from app.core.enums import Visibility
+from app.matters.entry_services import add_entry
 from app.matters.enums import MatterDataClass
 from app.matters.recent_activity import ENTRY_LABEL, build_recent_activity
-from app.matters.services import add_entry
 from app.mcp_server import readers
 from app.mcp_server.readers import InvalidArgument, NotFound
 from app.workflow.services import set_next_action

@@ -28,8 +28,8 @@ from django.test import Client
 from django.urls import reverse
 
 from app.audit.models import ChangeEvent
+from app.matters.assignment_services import assign_matter
 from app.matters.models import Matter, MatterAssignmentNotice
-from app.matters.services import assign_matter
 from app.notifications import acknowledgement, deadlines, feed, inbox
 from app.notifications.enums import NotificationKind, NotificationPurpose, ReminderStatus
 from app.notifications.models import (

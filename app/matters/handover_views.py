@@ -37,9 +37,9 @@ from app.accounts.selectors import assignable_business_users
 from app.core.authorization import may_assign_work
 from app.core.decorators import business_write_required
 from app.core.errors import DomainError
+from app.matters.assignment_services import assign_matter
 from app.matters.models import Matter
 from app.matters.register_filters import register_population
-from app.matters.services import assign_matter
 from app.matters.source_ownership import SourceOwnedRefusal
 
 #: How many Teemad one hand-over lists and accepts. A person's whole desk fits

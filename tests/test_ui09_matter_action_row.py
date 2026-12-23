@@ -17,8 +17,8 @@ import pytest
 from django.urls import reverse
 
 from app.core.dates import format_estonian_date
+from app.matters.closure_services import close_matter
 from app.matters.period_fields import period_initial
-from app.matters.services import close_matter
 from app.workflow.enums import ActionKind, ActionStatus, DatePrecision, DateSemantics
 from app.workflow.models import NextAction
 from app.workflow.services import set_next_action

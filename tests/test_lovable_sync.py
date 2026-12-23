@@ -497,7 +497,7 @@ def test_too_many_missing_rows_stop_the_whole_run(cohort, monkeypatch):
 
 def test_a_local_edit_is_restored_to_lovables_value(cohort):
     """Lovable is the source of truth at all times (owner decision 11.11)."""
-    from app.matters.services import set_matter_title
+    from app.matters.matter_edit_services import set_matter_title
 
     lawyer = cohort["world"]["mari"]
     set_matter_title(matter=_matter("2026_501"), value="Juristi oma pealkiri", actor=lawyer)
@@ -509,7 +509,7 @@ def test_a_local_edit_is_restored_to_lovables_value(cohort):
 
 def test_a_source_change_overwrites_a_local_one(cohort):
     from app.audit.models import ChangeEvent
-    from app.matters.services import set_matter_title
+    from app.matters.matter_edit_services import set_matter_title
 
     set_matter_title(
         matter=_matter("2026_501"), value="Juristi oma pealkiri", actor=cohort["world"]["mari"]
@@ -529,7 +529,7 @@ def test_a_source_change_overwrites_a_local_one(cohort):
 
 
 def test_a_local_change_that_matches_the_source_converges_without_a_write(cohort):
-    from app.matters.services import set_matter_title
+    from app.matters.matter_edit_services import set_matter_title
 
     set_matter_title(
         matter=_matter("2026_501"), value="Sama uus pealkiri", actor=cohort["world"]["mari"]
@@ -573,7 +573,7 @@ def test_an_edited_step_is_replaced_by_a_source_date_change(cohort):
 
 def test_an_edit_made_after_planning_is_caught_under_the_lock(cohort, monkeypatch):
     """A lawyer's save between the plan and the write turns the write into a conflict."""
-    from app.matters.services import set_matter_title
+    from app.matters.matter_edit_services import set_matter_title
     from tests.source_ownership_support import divergence_from_before_the_lock
 
     cohort["source"].edit("2026_501", teema="Lovable uus pealkiri")
@@ -734,7 +734,7 @@ def test_compare_mode_reports_and_writes_nothing(cohort):
 def test_in_compare_a_persons_edit_is_refused_and_the_run_still_writes_nothing(cohort):
     """Regression: TL-01/E9. COMPARE locks a person out (owner 12.11), and the lock adds no
     business write to a COMPARE night: the run reports and Juristid stays as it was."""
-    from app.matters.services import set_matter_title
+    from app.matters.matter_edit_services import set_matter_title
     from app.matters.source_ownership import refusal_message
     from tests.refusals import refused
 
@@ -1206,7 +1206,7 @@ def test_a_run_with_a_failed_teema_is_not_a_success(cohort, monkeypatch):
 def test_a_local_and_a_source_change_raise_no_conflict_to_hold_the_night(cohort, monkeypatch):
     """Source authority (docs/adr/0213 §10): a local edit and a source change is
     no conflict — the source wins — so even a zero conflict allowance holds nothing."""
-    from app.matters.services import set_matter_title
+    from app.matters.matter_edit_services import set_matter_title
 
     monkeypatch.setattr(lovable_sync, "MAX_NEW_HOLDS", 0)
     set_matter_title(matter=_matter("2026_501"), value="Juristi oma", actor=cohort["world"]["mari"])
@@ -1231,7 +1231,7 @@ def test_a_closed_teema_gets_the_new_link_beside_the_old(cohort):
 
 
 def test_a_closed_teema_already_matching_the_source_converges(cohort):
-    from app.matters.services import set_matter_title
+    from app.matters.matter_edit_services import set_matter_title
 
     set_matter_title(matter=_matter("2026_503"), value="Uus nimi", actor=cohort["world"]["mari"])
     cohort["source"].edit("2026_503", teema="Uus nimi")

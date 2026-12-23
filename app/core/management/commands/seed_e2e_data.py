@@ -23,10 +23,13 @@ from app.accounts.models import User
 from app.accounts.services import create_synthetic_user
 from app.core.enums import Visibility
 from app.core.text import normalize_for_matching
+from app.matters.closure_services import close_matter
+from app.matters.engagement_services import add_engagement
 from app.matters.entry_enums import EntryKind
+from app.matters.entry_services import add_entry
 from app.matters.enums import DataQualityTier, EngagementKind, MatterOrigin, RecordMode
+from app.matters.matter_create_services import create_matter
 from app.matters.models import Matter
-from app.matters.services import add_engagement, add_entry, close_matter, create_matter
 from app.matters.work_items import start_of_iso_week
 from app.organisations.models import AliasType, Organisation, OrganisationType
 from app.taxonomy.models import PolicyArea, Tag
@@ -215,7 +218,7 @@ def archive_letter_sha(index: int) -> str:
 #: things. Passed to every `create_matter` below so the seeded lawyers do not
 #: sign in to a rail full of «Uus asi» rows about work that was never handed to
 #: them — and so the visual baselines keep rendering the page they describe
-#: (app/matters/services.py, docs/adr/0051).
+#: (app/matters/assignment_services.py, docs/adr/0051).
 _SEEDED = {"materialised_by": "seed"}
 
 

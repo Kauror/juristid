@@ -28,8 +28,8 @@ from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.core.dates import add_months, format_estonian_date
 from app.core.required_fields import is_required, marks_required
+from app.matters.closure_services import change_stage
 from app.matters.models import Entry, MatterStageEpisode
-from app.matters.services import change_stage
 from app.matters.workspace import TERMINAL_STAGE_MAKES_NO_STEP
 from app.workflow.enums import ActionKind, ActionStatus, DateSemantics
 from app.workflow.models import NextAction, StageVocabulary

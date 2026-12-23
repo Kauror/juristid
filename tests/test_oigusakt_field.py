@@ -24,13 +24,10 @@ from django.urls import reverse
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.matters.matter_create_forms import MatterCreateForm
+from app.matters.matter_create_services import create_matter
 from app.matters.matter_edit_forms import MatterEditForm, edit_initial
+from app.matters.matter_edit_services import set_legal_instrument_other, set_legal_instruments
 from app.matters.models import Matter
-from app.matters.services import (
-    create_matter,
-    set_legal_instrument_other,
-    set_legal_instruments,
-)
 from app.taxonomy.models import LegalInstrumentType, PolicyArea, Tag
 from app.workflow.enums import Track
 from tests import factories
@@ -793,7 +790,7 @@ def test_the_register_refresh_does_not_carry_legal_instruments():
     """
     import inspect
 
-    from app.matters.services import refresh_matter_from_register
+    from app.matters.register_services import refresh_matter_from_register
 
     parameters = set(inspect.signature(refresh_matter_from_register).parameters)
     assert "legal_instruments" not in parameters

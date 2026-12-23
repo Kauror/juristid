@@ -21,8 +21,8 @@ from django.urls import reverse
 from app.documents.models import Document
 from app.matters.document_context import related_records
 from app.matters.entry_enums import EntryKind
+from app.matters.entry_services import add_entry
 from app.matters.models import Entry
-from app.matters.services import add_entry
 from app.matters.timeline import matter_timeline
 from tests import factories
 from tests.follow_ups import PDF

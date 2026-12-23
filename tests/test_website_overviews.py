@@ -30,10 +30,12 @@ from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.core.errors import DomainError
 from app.matters import work_items
+from app.matters.closure_services import close_matter
 from app.matters.enums import WebsiteOverviewStatus
 from app.matters.models import Entry, MatterWebsiteOverview
 from app.matters.my_work import build_my_work
-from app.matters.services import (
+from app.matters.timeline import TIMELINE_EVENT_TYPES, matter_timeline
+from app.matters.website_overview_services import (
     WEBSITE_OVERVIEW_ADDRESS_TAKEN,
     WEBSITE_OVERVIEW_ALREADY_PUBLISHED,
     WEBSITE_OVERVIEW_CANCELLED_IS_FINAL,
@@ -42,14 +44,12 @@ from app.matters.services import (
     WEBSITE_OVERVIEW_PUBLISHED_IS_NOT_CANCELLABLE,
     WebsiteOverviewConflict,
     cancel_website_overview,
-    close_matter,
     correct_website_overview_link,
     normalize_overview_news_url,
     plan_website_overview,
     publish_website_overview,
     website_overview_revision,
 )
-from app.matters.timeline import TIMELINE_EVENT_TYPES, matter_timeline
 from app.search.indexing import rebuild_all
 from app.search.models import SearchDocument
 from app.workflow.enums import Disposition

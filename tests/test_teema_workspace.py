@@ -30,9 +30,9 @@ from app.documents.models import Document
 from app.intelligence.enums import WorkVictoryStatus
 from app.intelligence.models import MatterEffectiveDate, MatterImportantDate, MatterWorkVictory
 from app.matters import workspace
+from app.matters.closure_services import close_matter
 from app.matters.locks import CLOSED_MATTER_REFUSAL
 from app.matters.models import Entry, MatterEngagement, MatterProceduralDevelopment
-from app.matters.services import close_matter
 from app.matters.timeline import matter_timeline
 from app.workflow.enums import ActionKind, ActionStatus, DatePrecision, DateSemantics
 from app.workflow.models import NextAction
@@ -586,7 +586,7 @@ def test_an_engagement_keeps_null_and_zero_apart(signed_in, normal_matter, speci
     `Alusta kaasamist` writes no count since docs/adr/0142 — a round starts
     uncounted — and the count is given on the round, where zero stays zero.
     """
-    from app.matters.services import correct_engagement, engagement_revision_token
+    from app.matters.engagement_services import correct_engagement, engagement_revision_token
 
     for title in ("Liikmed", "Töögrupp"):
         _post(
@@ -668,7 +668,7 @@ def test_closing_writes_a_closure_and_fabricates_nothing(signed_in, normal_matte
     stage that closes the file (INV-04: `add_note` is gone).
     """
     from app.matters.closure_work import live_work_at_closure
-    from app.matters.services import matter_field_revision
+    from app.matters.matter_edit_services import matter_field_revision
     from app.workflow.models import StageVocabulary
 
     action = _action(normal_matter, specialist)
@@ -752,7 +752,8 @@ def test_a_valid_save_writes_only_its_own_record(signed_in, normal_matter):
 def test_a_closed_matter_offers_no_workspace_and_stays_readable(
     signed_in, normal_matter, specialist
 ):
-    from app.matters.services import add_entry, close_matter
+    from app.matters.closure_services import close_matter
+    from app.matters.entry_services import add_entry
 
     add_entry(matter=normal_matter, body="<p>Varasem töö.</p>", author=specialist)
     close_matter(matter=normal_matter, disposition="INITIATIVE_WITHDRAWN", actor=specialist)
@@ -941,7 +942,7 @@ def test_a_document_cannot_be_linked_to_a_record_on_another_matter(specialist):
     service that creates links, because a CHECK constraint sees a single row
     and cannot follow a foreign key (docs/adr/0075 §6)."""
     from app.documents.services import create_document, link_document_to_record
-    from app.matters.services import add_entry
+    from app.matters.entry_services import add_entry
 
     matter_a = factories.MatterFactory(owner=specialist)
     matter_b = factories.MatterFactory(owner=specialist)
@@ -956,7 +957,7 @@ def test_a_document_cannot_be_linked_to_a_record_on_another_matter(specialist):
 
 def test_linking_the_same_pair_twice_writes_one_row(specialist):
     from app.documents.services import create_document, link_document_to_record
-    from app.matters.services import add_entry
+    from app.matters.entry_services import add_entry
 
     matter = factories.MatterFactory(owner=specialist)
     document = create_document(matter=matter, title="a.pdf", created_by=specialist)
@@ -973,7 +974,8 @@ def test_a_link_may_not_name_two_records_or_none(specialist):
     from django.db import IntegrityError, transaction
 
     from app.documents.services import create_document
-    from app.matters.services import add_engagement, add_entry
+    from app.matters.engagement_services import add_engagement
+    from app.matters.entry_services import add_entry
 
     matter = factories.MatterFactory(owner=specialist)
     document = create_document(matter=matter, title="a.pdf", created_by=specialist)
@@ -1298,7 +1300,7 @@ def test_a_stale_next_action_form_opens_no_step_on_a_closed_matter(
 
 def test_a_reopened_matter_accepts_writes_again(signed_in, specialist, normal_matter):
     """The refusal is about the state, not about the Matter."""
-    from app.matters.services import reopen_matter
+    from app.matters.closure_services import reopen_matter
 
     _close_elsewhere(normal_matter, specialist)
     reopen_matter(matter=normal_matter, actor=specialist, reason="Töö jätkub")

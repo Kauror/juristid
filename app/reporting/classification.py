@@ -19,8 +19,8 @@ from django.db.models import QuerySet
 from django.utils import timezone
 
 from app.core.errors import DomainError
+from app.matters.matter_edit_services import set_organisations, set_policy_areas
 from app.matters.models import Matter
-from app.matters.services import set_organisations, set_policy_areas
 from app.organisations.models import Organisation
 from app.reporting.models import ClassificationSuggestion, SuggestionStatus
 from app.taxonomy.models import PolicyArea

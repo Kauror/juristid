@@ -47,6 +47,7 @@ from app.matters.legal_process import (
     phase_context,
 )
 from app.matters.models import MatterTimelineStep
+from app.matters.procedural_development_services import set_timeline_steps
 from app.matters.process_phases import PHASE_JOUSTUMINE
 from app.matters.process_timeline import (
     EFFECTIVE_LABEL,
@@ -58,7 +59,6 @@ from app.matters.process_timeline import (
     dated_state,
     process_steps,
 )
-from app.matters.services import set_timeline_steps
 from app.matters.timeline import matter_timeline
 from app.reporting import overview_strip
 from app.submissions.enums import SubmissionStatus

@@ -26,8 +26,8 @@ from django.utils import timezone
 
 from app.documents.services import add_evidence_version
 from app.matters.continuations import MAX_HOPS
+from app.matters.matter_create_services import create_matter
 from app.matters.models import Matter
-from app.matters.services import create_matter
 from app.related_materials import services
 from app.related_materials.models import MatterBackgroundMaterial, MatterRelation
 from app.related_materials.selectors import related_materials_for

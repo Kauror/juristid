@@ -222,7 +222,7 @@ def sender_name_field() -> forms.CharField:
     have», and only that writes here.
 
     Nothing is created here either way.
-    `app.matters.services.resolve_source_organisations` decides what the typed
+    `app.matters.matter_edit_services.resolve_source_organisations` decides what the typed
     name means, inside the save's own transaction.
     """
     return _typed_organisation_field("Uus saatja", hook="data-sender-name")

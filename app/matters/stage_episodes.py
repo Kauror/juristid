@@ -1,6 +1,6 @@
 """`Hetkeseis` periods, read: what a Matter has held, may move to, and when.
 
-The writes live in `app.matters.services` (`change_stage`, `stage_transition`,
+The writes live in `app.matters.closure_services` (`change_stage`, `stage_transition`,
 `reopen_matter_into_stage`); this module only reads, so a form, a view and the
 chronology can all ask it without importing the transaction machinery
 (docs/adr/0131).

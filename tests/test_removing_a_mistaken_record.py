@@ -278,7 +278,7 @@ def test_a_closed_matter_refuses(normal_matter, specialist):
     page from before the closure still has every button on it
     (docs/adr/0076 §2).
     """
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
     from app.workflow.enums import Disposition
 
     development = _note(normal_matter, specialist)
@@ -310,7 +310,7 @@ def test_a_record_on_another_matter_is_refused(normal_matter, specialist):
 
 def test_a_stale_second_tab_writes_nothing(normal_matter, specialist):
     """QA-002's rule, applied to the act that cannot be undone by correcting."""
-    from app.matters.services import correct_procedural_development
+    from app.matters.procedural_development_services import correct_procedural_development
 
     development = _note(normal_matter, specialist)
     stale = record_revision(development)
@@ -612,8 +612,8 @@ def test_a_sent_koja_arvamus_is_not_removable():
 
 def test_an_entry_is_removable_and_its_revisions_are_untouched(normal_matter, specialist):
     """The one removable record whose correction history is append-only."""
+    from app.matters.entry_services import add_entry, edit_entry
     from app.matters.models import EntryRevision
-    from app.matters.services import add_entry, edit_entry
 
     entry = add_entry(matter=normal_matter, body="<p>Esimene sõnastus.</p>", author=specialist)
     edit_entry(entry=entry, body="<p>Teine sõnastus.</p>", actor=specialist)

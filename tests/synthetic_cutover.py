@@ -21,8 +21,8 @@ from django.utils import timezone
 from app.legacy_import.models import ImportBatch, MatterSourceReference
 from app.legacy_import.parser import SOURCE_SYSTEM
 from app.matters.enums import MatterOrigin, RecordMode
+from app.matters.matter_create_services import create_imported_matter, create_matter
 from app.matters.models import Matter
-from app.matters.services import create_imported_matter, create_matter
 from app.workflow.enums import Disposition
 from tests.synthetic_portfolio import (
     People,

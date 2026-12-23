@@ -32,12 +32,12 @@ from app.documents.services import add_evidence_version, create_document, set_le
 from app.matters import purge, selectors
 from app.matters.enums import MatterDataClass, MatterOrigin, RecordMode
 from app.matters.matter_create_forms import MatterCreateForm
-from app.matters.models import Matter, MatterReferenceSequence
-from app.matters.services import (
+from app.matters.matter_create_services import (
     create_imported_matter,
     create_matter,
     set_matter_data_class,
 )
+from app.matters.models import Matter, MatterReferenceSequence
 from app.matters.timeline import TIMELINE_EVENT_TYPES
 from app.submissions.enums import SubmissionKind, SubmissionStatus
 from app.submissions.models import Submission

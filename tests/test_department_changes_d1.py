@@ -29,7 +29,8 @@ from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.core.enums import Visibility
 from app.matters import department_changes as dc
-from app.matters.services import close_matter, create_matter, reopen_matter
+from app.matters.closure_services import close_matter, reopen_matter
+from app.matters.matter_create_services import create_matter
 from app.workflow import follow_ups
 from app.workflow.enums import ActionStatus, Disposition, FollowUpOutcome
 from app.workflow.models import NextAction

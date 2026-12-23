@@ -170,7 +170,8 @@ def test_a_rail_save_on_the_registers_tab_reloads_it(rf, specialist):
 
 
 def test_a_header_edit_sent_from_registritest_answers_with_the_header_alone(signed_in, specialist):
-    from app.matters.services import create_matter, matter_field_revision
+    from app.matters.matter_create_services import create_matter
+    from app.matters.matter_edit_services import matter_field_revision
     from app.workflow.models import StageVocabulary
 
     matter = create_matter(title="Päis registritest", actor=specialist, owner=specialist)

@@ -21,7 +21,11 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from app.matters.services import _field_digest, matter_field_revision, owner_revision_for
+from app.matters.matter_edit_services import (
+    _field_digest,
+    matter_field_revision,
+    owner_revision_for,
+)
 from tests import factories
 
 pytestmark = pytest.mark.django_db
@@ -70,8 +74,8 @@ def test_the_header_reads_six_revisions_in_three_queries(
     django_assert_num_queries, specialist, organisation
 ):
     """One read of the row, one of `Valdkonnad`, one of `Saatja` — exact, not a ceiling."""
+    from app.matters.matter_edit_services import matter_field_revisions
     from app.matters.matter_page_support import HEADER_REVISION_FIELDS
-    from app.matters.services import matter_field_revisions
 
     matter = factories.MatterFactory(owner=specialist, source_organisations=[organisation])
     with django_assert_num_queries(3):
@@ -82,8 +86,8 @@ def test_the_header_reads_six_revisions_in_three_queries(
 @pytest.mark.parametrize("filled", [True, False], ids=["filled", "blank"])
 def test_each_revision_is_the_digest_it_always_was(specialist, organisation, filled):
     """A token rendered before HR-12 is still accepted after it, and the other way round."""
+    from app.matters.matter_edit_services import matter_field_revisions
     from app.matters.matter_page_support import HEADER_REVISION_FIELDS
-    from app.matters.services import matter_field_revisions
 
     area = factories.PolicyAreaFactory()
     stage = factories.StageFactory()
@@ -119,8 +123,8 @@ def test_each_revision_is_the_digest_it_always_was(specialist, organisation, fil
 
 def test_the_revision_reads_the_database_not_the_instance(specialist):
     """Still a fresh read: a row changed behind the instance changes the token (ENG-028)."""
+    from app.matters.matter_edit_services import matter_field_revisions
     from app.matters.models import Matter
-    from app.matters.services import matter_field_revisions
 
     matter = factories.MatterFactory(owner=specialist, brief_summary="Enne")
     before = matter_field_revisions(matter, ("brief_summary",))["brief_summary"]

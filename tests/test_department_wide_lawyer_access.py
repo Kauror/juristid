@@ -29,8 +29,8 @@ from app.core.enums import Visibility
 from app.documents.enums import DocumentRole
 from app.documents.models import Document, DocumentVersion
 from app.documents.services import add_evidence_version, create_document
+from app.matters.entry_services import add_entry
 from app.matters.models import Entry, Matter
-from app.matters.services import add_entry
 from app.submissions.models import Submission
 from app.submissions.services import create_submission, select_final_evidence
 from app.workflow.models import NextAction

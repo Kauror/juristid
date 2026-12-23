@@ -20,6 +20,7 @@ from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.intelligence.models import MatterEffectiveDate, MatterImportantDate
 from app.matters import date_order
+from app.matters.closure_services import close_matter
 from app.matters.models import MatterResponseDeadline
 from app.matters.response_deadlines import (
     ANSWER_NEEDS_A_BASIS,
@@ -28,7 +29,6 @@ from app.matters.response_deadlines import (
     change_response_deadline,
     request_response_deadline,
 )
-from app.matters.services import close_matter
 from app.matters.work_items import response_obligation_of
 from app.mcp_writes.operations import REGISTRY
 from app.notifications.models import CommencementReminder

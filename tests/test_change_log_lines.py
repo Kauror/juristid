@@ -14,9 +14,10 @@ from django.utils import timezone
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.matters.change_lines import word_for_reader
+from app.matters.entry_services import add_entry
 from app.matters.models import Matter
+from app.matters.procedural_development_services import set_timeline_steps
 from app.matters.removal import remove_matter_record
-from app.matters.services import add_entry, set_timeline_steps
 from app.related_materials.services import link_related_matters, unlink_related_matters
 from tests import factories
 
@@ -73,7 +74,7 @@ def test_a_timeline_edit_is_named_in_the_pages_words(client, specialist):
 
 
 def test_a_removed_and_an_edited_entry_say_which(client, specialist):
-    from app.matters.services import edit_entry
+    from app.matters.entry_services import edit_entry
 
     matter = factories.MatterFactory(owner=specialist)
     entry = add_entry(matter=matter, body="<p>Kohtumine ministeeriumis</p>", author=specialist)

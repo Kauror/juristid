@@ -29,8 +29,8 @@ from app.matters.deletion import (
     deletion_may_be_offered,
     plan_matter_deletion,
 )
+from app.matters.entry_services import add_entry, edit_entry
 from app.matters.models import Entry, EntryRevision, Matter
-from app.matters.services import add_entry, edit_entry
 from app.search.models import SearchDocument
 from tests import factories
 from tests.refusals import refused

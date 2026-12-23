@@ -26,7 +26,7 @@ from typing import Any
 import pytest
 
 from app.core.enums import Visibility
-from app.matters.services import add_entry
+from app.matters.entry_services import add_entry
 from app.mcp_server import readers, sensitivity, server
 from tests import factories
 

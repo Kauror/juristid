@@ -10,8 +10,9 @@ from __future__ import annotations
 import pytest
 from django.urls import reverse
 
+from app.matters.closure_services import close_matter
+from app.matters.entry_services import add_entry
 from app.matters.enums import RecordMode
-from app.matters.services import add_entry, close_matter
 from app.matters.work_status import (
     ACTIVE,
     CONCLUDED,

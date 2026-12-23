@@ -39,9 +39,9 @@ from app.audit.models import ChangeEvent
 from app.core import deployment
 from app.core.errors import DomainError
 from app.documents.enums import DocumentRole
-from app.matters import services as matter_services
+from app.matters import engagement_services
+from app.matters.engagement_services import DEADLINE_BEFORE_ENGAGEMENT
 from app.matters.models import MatterEngagement
-from app.matters.services import DEADLINE_BEFORE_ENGAGEMENT
 from app.submissions import services as submission_services
 from app.submissions.enums import SentAtPrecision, SubmissionStatus
 from app.submissions.models import Submission
@@ -96,7 +96,7 @@ def _events(event_type: str) -> int:
 
 
 def _add(matter, actor, **kwargs):
-    return matter_services.add_engagement(
+    return engagement_services.add_engagement(
         matter=matter,
         kind=kwargs.pop("kind", "OTHER"),
         title="Kaasati liikmeid",
@@ -116,7 +116,7 @@ def test_add_engagement_refuses_a_deadline_before_the_round(normal_matter, speci
             feedback_deadline=datetime.date(2026, 9, 9),
         )
 
-    assert str(refusal.value) == matter_services.DEADLINE_BEFORE_ENGAGEMENT
+    assert str(refusal.value) == engagement_services.DEADLINE_BEFORE_ENGAGEMENT
     assert not MatterEngagement.objects.filter(matter=normal_matter).exists()
     assert _events(ChangeEventType.ENGAGEMENT_ADDED) == before
 
@@ -195,19 +195,19 @@ def test_correct_engagement_refuses_moving_the_round_past_its_deadline(normal_ma
     before = _events(ChangeEventType.ENGAGEMENT_CHANGED)
 
     with pytest.raises(DomainError) as refusal:
-        matter_services.correct_engagement(
+        engagement_services.correct_engagement(
             engagement=engagement, occurred_on=datetime.date(2026, 9, 20), actor=specialist
         )
-    assert str(refusal.value) == matter_services.DEADLINE_BEFORE_ENGAGEMENT
+    assert str(refusal.value) == engagement_services.DEADLINE_BEFORE_ENGAGEMENT
 
     with refused(DEADLINE_BEFORE_ENGAGEMENT):
-        matter_services.correct_engagement(
+        engagement_services.correct_engagement(
             engagement=engagement, feedback_deadline=datetime.date(2026, 8, 31), actor=specialist
         )
 
     with refused(DEADLINE_BEFORE_ENGAGEMENT):
         # A precision that moves the period's start past the deadline.
-        matter_services.correct_engagement(
+        engagement_services.correct_engagement(
             engagement=engagement,
             occurred_on=datetime.date(2026, 10, 1),
             occurred_on_precision=DatePrecision.QUARTER,
@@ -229,7 +229,7 @@ def test_a_correction_that_keeps_the_pair_valid_is_ordinary(normal_matter, speci
         feedback_deadline=datetime.date(2026, 9, 15),
     )
 
-    matter_services.correct_engagement(
+    engagement_services.correct_engagement(
         engagement=engagement,
         occurred_on=datetime.date(2026, 9, 1),
         occurred_on_precision=DatePrecision.MONTH,
@@ -253,7 +253,7 @@ def test_a_correction_that_moves_neither_date_is_not_blocked_by_an_old_row(
         feedback_deadline=datetime.date(2026, 9, 1)
     )
 
-    matter_services.correct_engagement(
+    engagement_services.correct_engagement(
         engagement=engagement, title="Kaasati tööstusettevõtteid", actor=specialist
     )
 
@@ -274,7 +274,7 @@ def test_opening_a_wait_uses_the_same_period_rule(normal_matter, specialist):
         lifecycle_tracked=False,
     )
 
-    matter_services.open_engagement_feedback_wait(
+    engagement_services.open_engagement_feedback_wait(
         engagement=engagement, deadline=datetime.date(2025, 10, 5), actor=specialist
     )
 
@@ -282,10 +282,10 @@ def test_opening_a_wait_uses_the_same_period_rule(normal_matter, specialist):
         normal_matter, specialist, occurred_on=datetime.date(2025, 10, 20), lifecycle_tracked=False
     )
     with pytest.raises(DomainError) as refusal:
-        matter_services.open_engagement_feedback_wait(
+        engagement_services.open_engagement_feedback_wait(
             engagement=other, deadline=datetime.date(2025, 10, 19), actor=specialist
         )
-    assert str(refusal.value) == matter_services.DEADLINE_BEFORE_ENGAGEMENT
+    assert str(refusal.value) == engagement_services.DEADLINE_BEFORE_ENGAGEMENT
 
 
 def test_the_correction_form_and_the_service_share_one_sentence():
@@ -294,7 +294,7 @@ def test_the_correction_form_and_the_service_share_one_sentence():
         assert not hasattr(module, "DEADLINE_BEFORE_ENGAGEMENT"), (
             f"{module.__name__}: the sentence lives with the rule, in the service"
         )
-    assert matter_services.DEADLINE_BEFORE_ENGAGEMENT == (
+    assert engagement_services.DEADLINE_BEFORE_ENGAGEMENT == (
         "Tagasiside tähtaeg ei saa olla enne kaasamise kuupäeva."
     )
 

@@ -64,8 +64,8 @@ from app.matters.models import (
     MatterTimelineStep,
     MatterWebsiteOverview,
 )
+from app.matters.procedural_development_services import set_timeline_steps
 from app.matters.process_phases import PHASE_VALITSUS
-from app.matters.services import set_timeline_steps
 from app.matters.workspace import (
     add_matter_external_position,
     add_matter_procedural_link,

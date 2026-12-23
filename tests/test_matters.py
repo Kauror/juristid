@@ -20,7 +20,7 @@ pytestmark = pytest.mark.django_db
 
 
 def test_reference_allocation_increments_per_year():
-    from app.matters.services import allocate_matter_reference
+    from app.matters.matter_create_services import allocate_matter_reference
 
     assert allocate_matter_reference(2026) == (2026, 1)
     assert allocate_matter_reference(2026) == (2026, 2)
@@ -166,7 +166,7 @@ def test_deleting_a_matter_removes_only_its_own_sender_links():
 
 
 def test_creating_a_matter_needs_only_a_title(specialist):
-    from app.matters.services import create_matter
+    from app.matters.matter_create_services import create_matter
 
     matter = create_matter(title="Ainult pealkiri", actor=specialist)
     assert matter.display_reference.endswith("_1")
@@ -175,7 +175,7 @@ def test_creating_a_matter_needs_only_a_title(specialist):
 
 
 def test_creating_a_matter_records_a_change_event(specialist):
-    from app.matters.services import create_matter
+    from app.matters.matter_create_services import create_matter
 
     matter = create_matter(title="Uus teema", actor=specialist, owner=specialist)
     event = ChangeEvent.objects.get(matter=matter)
@@ -184,7 +184,7 @@ def test_creating_a_matter_records_a_change_event(specialist):
 
 
 def test_a_matter_without_a_title_is_refused():
-    from app.matters.services import create_matter
+    from app.matters.matter_create_services import create_matter
 
     with refused("Teema vajab pealkirja."):
         create_matter(title="   ")

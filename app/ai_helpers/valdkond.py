@@ -26,8 +26,8 @@ from app.ai_helpers.enums import Helper, ProposalStatus
 from app.ai_helpers.models import HelperSwitch, ValdkondProposal
 from app.core import prompt_data
 from app.core.errors import DomainError
+from app.matters.matter_edit_services import change_track, set_policy_areas
 from app.matters.models import Matter
-from app.matters.services import change_track, set_policy_areas
 from app.register_watch import ai_call, outbound
 from app.taxonomy.vocabulary import selectable_policy_areas
 from app.workflow.enums import Track

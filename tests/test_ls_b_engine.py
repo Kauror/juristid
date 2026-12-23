@@ -518,7 +518,7 @@ def test_a_resolved_new_topic_is_never_created(register):
 
 
 def test_a_source_change_overwrites_a_local_one(register):
-    from app.matters.services import set_matter_title
+    from app.matters.matter_edit_services import set_matter_title
 
     set_matter_title(matter=_matter("2026_240"), value="Juristi pealkiri", actor=None)
     register["source"].edit("2026_240", teema="Lovable'i uus pealkiri")
@@ -528,7 +528,7 @@ def test_a_source_change_overwrites_a_local_one(register):
 
 
 def test_a_local_change_is_restored_and_a_matching_one_converges(register):
-    from app.matters.services import change_stage
+    from app.matters.closure_services import change_stage
     from app.workflow.models import StageVocabulary
 
     matter = _matter("2026_240")
@@ -715,7 +715,7 @@ def test_lovable_reopening_a_closed_teema_reopens_it_and_a_vanished_one_is_not_d
 
 
 def test_a_failed_bookkeeping_keeps_every_baseline_and_is_retryable(register, monkeypatch):
-    from app.matters.services import change_stage
+    from app.matters.closure_services import change_stage
     from app.workflow.models import StageVocabulary
 
     matter = _matter("2026_240")

@@ -33,17 +33,13 @@ from app.documents.models import Document
 from app.intelligence.enums import EffectiveDateKind, FactStatus, WorkVictoryStatus
 from app.intelligence.models import MatterEffectiveDate, MatterImportantDate, MatterWorkVictory
 from app.matters import process_timeline
+from app.matters.closure_services import change_stage, close_matter, reopen_matter
 from app.matters.closure_work import live_work_at_closure
+from app.matters.engagement_services import add_engagement
 from app.matters.enums import EngagementKind, MatterOrigin
+from app.matters.matter_edit_services import matter_field_revision
 from app.matters.models import MatterEngagement
 from app.matters.process_timeline import process_steps
-from app.matters.services import (
-    add_engagement,
-    change_stage,
-    close_matter,
-    matter_field_revision,
-    reopen_matter,
-)
 from app.matters.timeline import matter_timeline
 from app.submissions.enums import SentAtPrecision
 from app.submissions.models import Submission
@@ -339,7 +335,7 @@ def test_a_reader_gets_no_write_controls(client, normal_matter, reader, speciali
 
 
 def test_a_closed_matter_gets_no_workspace(signed_in, normal_matter, specialist):
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
 
     close_matter(matter=normal_matter, disposition=Disposition.COMPLETED, actor=specialist)
     body = _detail(signed_in, normal_matter)
@@ -607,7 +603,7 @@ def test_existing_engagements_keep_their_kind_and_gain_a_null_count(normal_matte
     assert record.kind == EngagementKind.WEB_CALL
     assert record.response_count is None
 
-    from app.matters.services import update_engagement
+    from app.matters.engagement_services import update_engagement
 
     update_engagement(engagement=record, title="Kaasamiskutse", actor=specialist)
     record.refresh_from_db()
@@ -2094,7 +2090,7 @@ def test_the_ajajoon_head_carries_only_the_label_and_the_count(signed_in, normal
 
 
 def test_the_chronology_has_two_row_kinds_and_no_third(signed_in, normal_matter, specialist):
-    from app.matters.services import add_entry
+    from app.matters.entry_services import add_entry
 
     add_entry(matter=normal_matter, author=specialist, body="<p>Helistasin ministeeriumisse.</p>")
     add_engagement(
@@ -2162,7 +2158,7 @@ def test_a_work_entry_carries_its_time_inline_and_its_file(signed_in, normal_mat
 
 
 def test_the_chronology_is_newest_first(signed_in, normal_matter, specialist):
-    from app.matters.services import add_entry
+    from app.matters.entry_services import add_entry
 
     add_entry(matter=normal_matter, author=specialist, body="<p>Esimene.</p>")
     add_entry(matter=normal_matter, author=specialist, body="<p>Teine.</p>")
@@ -2495,14 +2491,14 @@ def test_a_refused_note_save_is_not_reported_as_saved(normal_matter, specialist)
     answers 400 rather than rendering a hint for a write that did not happen."""
     from django.contrib.auth.models import AnonymousUser
 
-    from app.matters.services import save_personal_note
+    from app.matters.matter_edit_services import save_personal_note
 
     with refused("Märkmeid saab salvestada ainult sisselogitud kasutaja."):
         save_personal_note(matter=normal_matter, author=AnonymousUser(), body="x")
 
 
 def test_a_note_is_private_to_its_author(client, normal_matter, other_specialist, specialist):
-    from app.matters.services import save_personal_note
+    from app.matters.matter_edit_services import save_personal_note
 
     save_personal_note(matter=normal_matter, author=specialist, body="Ainult minu silmadele.")
     client.force_login(other_specialist)

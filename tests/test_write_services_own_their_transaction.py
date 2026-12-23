@@ -21,7 +21,11 @@ import pytest
 from django.conf import settings
 from django.db import transaction
 
-from app.matters import services as matter_services
+from app.matters import (
+    engagement_services,
+    external_position_services,
+    procedural_development_services,
+)
 from app.matters.enums import EngagementKind
 from app.matters.models import (
     MatterEngagement,
@@ -65,17 +69,19 @@ def _call_and_expect_nothing_left(call, model, matter):
 
 
 @pytest.mark.parametrize(
-    ("model", "call"),
+    ("module", "model", "call"),
     [
         (
+            engagement_services,
             MatterEngagement,
-            lambda matter, actor: matter_services.add_engagement(
+            lambda matter, actor: engagement_services.add_engagement(
                 matter=matter, kind=EngagementKind.SURVEY, title="Küsitlus", actor=actor
             ),
         ),
         (
+            external_position_services,
             MatterExternalPosition,
-            lambda matter, actor: matter_services.record_external_position(
+            lambda matter, actor: external_position_services.record_external_position(
                 matter=matter,
                 organisation=factories.OrganisationFactory(),
                 summary="Seisukoht",
@@ -83,8 +89,9 @@ def _call_and_expect_nothing_left(call, model, matter):
             ),
         ),
         (
+            procedural_development_services,
             MatterProceduralDevelopment,
-            lambda matter, actor: matter_services.record_procedural_development(
+            lambda matter, actor: procedural_development_services.record_procedural_development(
                 matter=matter, title="Samm", actor=actor
             ),
         ),
@@ -92,9 +99,10 @@ def _call_and_expect_nothing_left(call, model, matter):
     ids=["add_engagement", "record_external_position", "record_procedural_development"],
 )
 def test_a_failed_audit_row_takes_the_record_with_it(
-    normal_matter, specialist, failing_audit, model, call
+    normal_matter, specialist, failing_audit, module, model, call
 ):
-    failing_audit(matter_services)
+    # The file that holds the service is the one whose `record_change_event` it calls.
+    failing_audit(module)
     _call_and_expect_nothing_left(lambda: call(normal_matter, specialist), model, normal_matter)
 
 

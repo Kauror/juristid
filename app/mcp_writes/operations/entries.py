@@ -113,7 +113,7 @@ class AddMatterNote:
     )
 
     def prepare(self, *, user: Any, arguments: Any) -> Prepared:
-        from app.matters.services import normalize_entry_url
+        from app.matters.service_support import normalize_entry_url
         from app.matters.workspace import OTHER_ENTRY_DAY_AHEAD
 
         args = common.coerce(AddMatterNoteArguments, arguments)
@@ -326,7 +326,7 @@ class AddProceduralLink:
     def prepare(self, *, user: Any, arguments: Any) -> Prepared:
         from app.matters.enums import ProceduralLinkKind
         from app.matters.models import MatterProceduralLink
-        from app.matters.services import (
+        from app.matters.procedural_link_services import (
             PROCEDURAL_LINK_DUPLICATE,
             normalize_procedural_link_kind,
             normalize_procedural_link_label,

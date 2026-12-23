@@ -18,8 +18,8 @@ import pytest
 from django.utils import timezone
 from pydantic import ValidationError
 
+from app.matters.closure_services import close_matter
 from app.matters.response_deadlines import request_response_deadline
-from app.matters.services import close_matter
 from app.mcp_writes.operations import REGISTRY
 from app.workflow.enums import ActionStatus
 from app.workflow.follow_ups import schedule_first_check

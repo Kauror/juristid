@@ -13,8 +13,8 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
+from app.matters.entry_services import add_entry
 from app.matters.models import Matter
-from app.matters.services import add_entry
 from app.mcp_server import readers
 from app.mcp_server.readers import InvalidArgument, NotFound
 from app.register_watch import candidate_notices

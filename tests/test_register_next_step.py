@@ -127,7 +127,7 @@ def test_a_matter_with_a_planned_step_names_it(signed_in, specialist):
 
 def test_a_closed_matter_names_no_milestone_as_its_next_step(signed_in, specialist):
     """E-03: the row reads the way the Teema page does — «Puudub — teema on suletud»."""
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
     from app.workflow.enums import Disposition
 
     matter = factories.MatterFactory(owner=specialist, title="Suletud tähtajaga teema")

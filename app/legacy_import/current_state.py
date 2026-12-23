@@ -23,7 +23,7 @@ Three things follow from being derived, and they are the whole discipline here:
 
 **It never decides anything canonical.** Retiring a Matter, reactivating one and
 refreshing its fields are all performed against ``Matter`` by services in
-``app.matters.services``. This table records what the source said; it is not
+``app.matters.register_services``. This table records what the source said; it is not
 consulted to find out what the application then did.
 
 **It stores no visibility.** Every read goes through the Matter, exactly as

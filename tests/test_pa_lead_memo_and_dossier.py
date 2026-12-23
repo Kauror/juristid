@@ -12,13 +12,13 @@ from typing import Any
 
 import pytest
 
-from app.matters.continuations import continuations_for, historical_predecessors
-from app.matters.models import Matter
-from app.matters.services import (
+from app.matters.closure_services import (
     CONTINUATION_CHAIN_CHANGED_REFUSAL,
     _lock_now_or_refuse,
     close_matter,
 )
+from app.matters.continuations import continuations_for, historical_predecessors
+from app.matters.models import Matter
 from app.workflow.enums import Disposition
 from tests import factories
 from tests.refusals import refused

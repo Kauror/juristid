@@ -29,8 +29,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.authorization import may_write_business_content
 from app.matters.locks import lock_matter_for_write
+from app.matters.matter_edit_services import set_matter_title
 from app.matters.models import Matter
-from app.matters.services import set_matter_title
 from app.mcp_access import credentials, verification
 from app.mcp_access import services as access_services
 from app.mcp_access.models import GrantStatus, McpAccessGrant, McpToken, TokenKind

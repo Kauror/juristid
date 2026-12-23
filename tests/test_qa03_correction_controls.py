@@ -17,7 +17,7 @@ from django.utils import timezone
 from app.documents.models import Document
 from app.intelligence.models import WorkVictoryStatus
 from app.matters.recent_activity import build_recent_activity
-from app.matters.services import plan_website_overview
+from app.matters.website_overview_services import plan_website_overview
 from app.related_materials.selectors import background_materials
 from app.related_materials.services import add_background_submission
 from app.search.indexing import rebuild_all

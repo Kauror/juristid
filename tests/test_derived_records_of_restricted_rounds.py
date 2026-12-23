@@ -40,8 +40,11 @@ from app.core.enums import Visibility
 from app.documents.links import DocumentLink
 from app.documents.models import Document, DocumentVersion
 from app.matters.enums import EngagementKind, ExternalPositionProvenance
+from app.matters.external_position_services import (
+    correct_external_position,
+    external_position_revision,
+)
 from app.matters.models import MatterEngagement, MatterExternalPosition, MatterWebsiteOverview
-from app.matters.services import correct_external_position, external_position_revision
 from app.matters.workspace import _overview_for_engagement_link, add_matter_external_position
 from app.search.services import result_count
 from tests import factories
@@ -361,7 +364,7 @@ def test_relaxing_the_round_shows_a_legacy_reply_again_but_never_a_copied_one(pe
 
 def test_a_restricted_rounds_overview_is_restricted_and_leaves_the_plan_alone(people):
     matter = factories.MatterFactory(owner=people["owner"], visibility=Visibility.NORMAL)
-    from app.matters.services import plan_website_overview
+    from app.matters.website_overview_services import plan_website_overview
 
     plan = plan_website_overview(matter=matter, actor=people["owner"], kind="")
     round_ = _round(matter, people["owner"])
@@ -383,7 +386,7 @@ def test_a_restricted_rounds_overview_is_restricted_and_leaves_the_plan_alone(pe
 def test_an_unrestricted_rounds_overview_still_publishes_the_plan(people):
     """Control: the ordinary round consumes the Matter's plan, as ADR 0142 §C says."""
     matter = factories.MatterFactory(owner=people["owner"], visibility=Visibility.NORMAL)
-    from app.matters.services import plan_website_overview
+    from app.matters.website_overview_services import plan_website_overview
 
     plan = plan_website_overview(matter=matter, actor=people["owner"], kind="")
     round_ = _round(matter, people["owner"], restricted=False)

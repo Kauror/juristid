@@ -274,7 +274,7 @@ def resolve_recipients(
     them somewhere else first is not a workflow anybody would use (Teema closing
     redesign §7, where the superseded closing composer first asked it). The
     senders of `Uus teema` and `Muuda teemat` resolve through it too
-    (`matters.services.resolve_source_organisations`).
+    (`matters.matter_edit_services.resolve_source_organisations`).
 
     Two rules do the work here, and both are about identity rather than
     convenience:

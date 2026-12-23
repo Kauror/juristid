@@ -19,8 +19,8 @@ from app.core.enums import Visibility
 from app.core.errors import ImmutableRecordError
 from app.core.richtext import excerpt, plain_text, sanitize_entry_html
 from app.matters.entry_enums import EntryKind
+from app.matters.entry_services import add_entry, edit_entry
 from app.matters.models import Entry, EntryRevision
-from app.matters.services import add_entry, edit_entry
 from app.workflow.enums import ActionKind
 from tests import factories
 from tests.refusals import refused

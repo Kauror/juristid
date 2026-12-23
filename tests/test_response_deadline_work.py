@@ -45,15 +45,17 @@ from app.core.dates import format_estonian_date
 from app.core.enums import Visibility
 from app.intelligence.services import add_important_date
 from app.matters import work_items as wi
+from app.matters.assignment_services import assign_matter
+from app.matters.closure_services import close_matter
 from app.matters.closure_work import live_work_at_closure
 from app.matters.department_dashboard import seis_figures, upcoming_groups
 from app.matters.enums import MatterOrigin, RecordMode, ResponseDeadlineChange
 from app.matters.matter_create_forms import MatterCreateForm
+from app.matters.matter_create_services import create_matter
 from app.matters.models import Matter
 from app.matters.my_work import build_my_work
 from app.matters.register_filters import register_population
 from app.matters.response_deadlines import change_response_deadline
-from app.matters.services import assign_matter, close_matter, create_matter
 from app.submissions.services import create_submission
 from app.workflow.enums import ActionKind, ActionStatus, DateSemantics, Disposition
 from app.workflow.models import NextAction

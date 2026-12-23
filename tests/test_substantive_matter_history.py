@@ -49,15 +49,11 @@ from app.core.enums import Visibility
 from app.documents.models import Document
 from app.intelligence.enums import WorkVictoryStatus
 from app.intelligence.models import MatterWorkVictory
+from app.matters.closure_services import change_stage
+from app.matters.engagement_services import add_engagement
+from app.matters.entry_services import add_entry
 from app.matters.enums import EngagementKind, ExternalPositionProvenance
-from app.matters.services import (
-    add_engagement,
-    add_entry,
-    change_stage,
-    create_matter,
-    plan_website_overview,
-    publish_website_overview,
-)
+from app.matters.matter_create_services import create_matter
 from app.matters.timeline import (
     LAWYER_NOTE_LABEL,
     SUBMISSION_MILESTONE,
@@ -67,6 +63,7 @@ from app.matters.timeline import (
     work_victory_chronology_day,
 )
 from app.matters.timeline_views import CHANGE_LOG_PAGE_SIZE
+from app.matters.website_overview_services import plan_website_overview, publish_website_overview
 from app.matters.workspace import (
     add_matter_external_position,
     add_matter_koda_opinion,
@@ -1281,7 +1278,7 @@ def test_every_event_type_is_classified_exactly_once():
 def _source_reason_change(predecessor, successor):
     """A closed Teema re-reasoned by the synchronisation, as `_apply_lifecycle`
     does it: Lovable says it continues under ``successor``."""
-    from app.matters.services import change_closure_from_source, close_matter
+    from app.matters.closure_services import change_closure_from_source, close_matter
     from app.workflow.enums import Disposition
 
     close_matter(
@@ -1353,9 +1350,9 @@ def test_only_the_lovable_sync_is_named_as_the_actor_of_a_system_row(client, spe
 def test_a_persons_reopening_stays_recorded_and_carries_no_provenance(specialist, consultation):
     """Regression: LS-03. Only the sync's reopening begins an IMPORTED period;
     «Ava uuesti» by a person is RECORDED, with no provenance on its events."""
+    from app.matters.closure_services import close_matter, reopen_matter_into_stage
     from app.matters.enums import StageEpisodeOrigin
     from app.matters.models import MatterStageEpisode
-    from app.matters.services import close_matter, reopen_matter_into_stage
     from app.workflow.enums import Disposition
 
     matter = factories.MatterFactory(owner=specialist)
@@ -1381,7 +1378,7 @@ def test_a_closure_reason_change_names_both_visible_successors(specialist):
     """Regression: LK-01. The old successor is named too when the reader may
     open it, and a visible successor with no reference yet is named by its
     title — never read as hidden."""
-    from app.matters.services import change_closure_from_source
+    from app.matters.closure_services import change_closure_from_source
     from app.matters.timeline_views import HIDDEN_SUCCESSOR, closure_reason_change_line
     from app.workflow.enums import Disposition
 
@@ -1474,7 +1471,7 @@ def test_a_classified_family_is_allowed_because_it_is_scoped(specialist, reader,
     from app.audit.visibility import child_event_types
     from app.core.enums import Visibility
     from app.matters.models import MatterWebsiteOverview
-    from app.matters.services import plan_website_overview
+    from app.matters.website_overview_services import plan_website_overview
 
     for event_type in (
         ChangeEventType.WEBSITE_OVERVIEW_PLANNED,

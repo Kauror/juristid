@@ -28,7 +28,7 @@ from html.parser import HTMLParser
 import pytest
 from django.urls import reverse
 
-from app.matters.services import create_matter
+from app.matters.matter_create_services import create_matter
 from app.search.services import search_matters
 from tests import factories
 

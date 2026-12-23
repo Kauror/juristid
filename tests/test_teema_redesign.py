@@ -31,18 +31,18 @@ from app.documents.services import add_evidence_version, create_document, link_w
 from app.intelligence.models import MatterImportantDate
 from app.matters import selectors, workspace
 from app.matters import work_items as wi
+from app.matters.closure_services import close_matter
+from app.matters.engagement_services import add_engagement
+from app.matters.entry_services import add_entry
 from app.matters.enums import EngagementKind
-from app.matters.models import MatterPersonalNote
-from app.matters.services import (
-    add_engagement,
-    add_entry,
-    close_matter,
+from app.matters.matter_edit_services import (
     matter_field_revision,
     personal_note_for,
     save_personal_note,
     set_brief_summary,
     set_policy_areas,
 )
+from app.matters.models import MatterPersonalNote
 from app.matters.timeline import matter_timeline
 from app.submissions.enums import SubmissionStatus
 from app.submissions.models import Submission
@@ -631,7 +631,7 @@ def test_unrelated_saves_are_never_grouped(normal_matter, specialist):
     # Two acts, each its own operation — the shape every current workspace
     # operation has (`composer_operation` around the `add_entry` primitive).
     from app.audit.operations import composer_operation
-    from app.matters.services import add_entry
+    from app.matters.entry_services import add_entry
 
     for body in ("<p>Esimene.</p>", "<p>Teine.</p>"):
         with composer_operation():
@@ -806,7 +806,7 @@ def test_a_successor_needs_the_disposition_that_asserts_one(normal_matter, speci
 
 
 def test_reopening_clears_the_successor(normal_matter, specialist):
-    from app.matters.services import reopen_matter
+    from app.matters.closure_services import reopen_matter
 
     successor = factories.MatterFactory(owner=specialist)
     close_matter(
@@ -826,7 +826,7 @@ def test_reopening_clears_the_successor(normal_matter, specialist):
 
 def test_joustunud_alone_does_not_close_the_matter(normal_matter, specialist):
     """A stage is where the external process is. Closure is Koda's decision."""
-    from app.matters.services import change_stage
+    from app.matters.closure_services import change_stage
 
     joustunud = factories.StageFactory(key="joustunud", label_et="Jõustunud")
     change_stage(matter=normal_matter, stage=joustunud, actor=specialist)
@@ -839,7 +839,8 @@ def test_joustunud_alone_does_not_close_the_matter(normal_matter, specialist):
 def test_a_stage_change_never_reopens_a_closed_matter(normal_matter, specialist):
     """Nor moves it: a closed file's stage changes only through `Ava uuesti` (RULE-03)."""
     from app.core.errors import DomainError
-    from app.matters.services import CLOSED_MATTER_STAGE_REFUSAL, change_stage
+    from app.matters.closure_services import change_stage
+    from app.matters.stage_services import CLOSED_MATTER_STAGE_REFUSAL
 
     close_matter(matter=normal_matter, disposition=Disposition.COMPLETED, actor=specialist)
     held = normal_matter.stage_id

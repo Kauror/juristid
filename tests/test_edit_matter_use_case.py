@@ -29,8 +29,8 @@ from app.audit.models import ChangeEvent
 from app.core.errors import DomainError
 from app.matters import workspace
 from app.matters.initiative import KODA_PROPOSAL_INSTRUMENT_KEY, is_koda_initiative
+from app.matters.matter_edit_services import MATTER_EDIT_CONFLICT, matter_revision_token
 from app.matters.models import Matter
-from app.matters.services import MATTER_EDIT_CONFLICT, matter_revision_token
 from app.organisations.models import Organisation
 from app.taxonomy.models import LegalInstrumentType
 from app.workflow.enums import Track

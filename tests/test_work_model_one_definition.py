@@ -29,8 +29,8 @@ from app.intelligence.models import MatterImportantDate
 from app.intelligence.services import add_important_date
 from app.matters import my_work, register_filters, selectors
 from app.matters import work_items as wi
+from app.matters.closure_services import close_matter
 from app.matters.register_dates import register_date
-from app.matters.services import close_matter
 from app.workflow.enums import Disposition
 from tests import factories
 

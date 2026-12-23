@@ -11,14 +11,10 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from app.matters.assignment_services import assign_matter
 from app.matters.enums import ResponseDeadlineChange, ResponseDeadlineOutcome
-from app.matters.models import MatterResponseDeadline
-from app.matters.response_deadlines import change_response_deadline, resolve_response_deadline
-from app.matters.services import (
+from app.matters.matter_edit_services import (
     MATTER_EDIT_CONFLICT,
-    assign_matter,
-    correct_procedural_link,
-    record_procedural_link,
     set_brief_summary,
     set_legal_instruments,
     set_matter_dates,
@@ -27,6 +23,9 @@ from app.matters.services import (
     set_policy_area_other,
     set_policy_areas,
 )
+from app.matters.models import MatterResponseDeadline
+from app.matters.procedural_link_services import correct_procedural_link, record_procedural_link
+from app.matters.response_deadlines import change_response_deadline, resolve_response_deadline
 from app.submissions.enums import SubmissionStatus
 from app.taxonomy.models import LegalInstrumentType, PolicyArea
 from tests import factories

@@ -416,7 +416,7 @@ def test_journey_restricted_file_is_invisible_from_every_surface(page, base_url)
         "from django.contrib.auth import get_user_model;"
         "from app.core.enums import Visibility;"
         "from app.matters.models import Matter;"
-        "from app.matters.services import set_matter_visibility;"
+        "from app.matters.matter_create_services import set_matter_visibility;"
         "m = Matter.objects.get(pk=os.environ['E2E_LEGACY_MATTER']);"
         "u = get_user_model().objects.get(upn=os.environ['E2E_LEGACY_ACTOR']);"
         "set_matter_visibility(matter=m, visibility=Visibility.RESTRICTED, actor=u);"

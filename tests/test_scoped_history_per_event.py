@@ -28,8 +28,8 @@ from app.core.authorization import apply as apply_scope
 from app.core.authorization import child_visibility_q, scope_for_user
 from app.core.enums import Visibility
 from app.documents.services import add_evidence_version, create_document
+from app.matters.entry_services import add_entry
 from app.matters.models import Entry
-from app.matters.services import add_entry
 from app.matters.workspace import add_procedural_development
 from app.workflow.services import set_next_action
 from tests import factories

@@ -15,8 +15,8 @@ import pytest
 from django.utils import timezone
 
 from app.documents.services import add_evidence_version
+from app.matters.closure_services import close_matter
 from app.matters.closure_work import live_work_at_closure
-from app.matters.services import close_matter
 from app.mcp_server import readers
 from app.mcp_server.readers import InvalidArgument, NotFound
 from app.submissions.enums import SubmissionStatus

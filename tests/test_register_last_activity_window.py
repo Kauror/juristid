@@ -28,14 +28,12 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.matters import activity, register_selection
+from app.matters.engagement_services import add_engagement
 from app.matters.enums import EngagementKind
+from app.matters.external_position_services import record_external_position
 from app.matters.models import Matter
+from app.matters.procedural_development_services import record_procedural_development
 from app.matters.selectors import matter_list_queryset
-from app.matters.services import (
-    add_engagement,
-    record_external_position,
-    record_procedural_development,
-)
 from app.workflow.dates import period_bounds
 from app.workflow.enums import DatePrecision
 from tests import factories

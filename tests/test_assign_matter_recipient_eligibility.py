@@ -20,7 +20,7 @@ import pytest
 
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
-from app.matters.services import ASSIGNMENT_RECIPIENT_NOT_ASSIGNABLE, assign_matter
+from app.matters.assignment_services import ASSIGNMENT_RECIPIENT_NOT_ASSIGNABLE, assign_matter
 from tests import factories
 from tests.refusals import refused
 

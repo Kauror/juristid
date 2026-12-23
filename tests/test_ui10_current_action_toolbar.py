@@ -46,9 +46,9 @@ from app.audit.models import ChangeEvent
 from app.core.dates import format_estonian_date
 from app.documents.models import Document
 from app.matters import matter_page_support
+from app.matters.closure_services import close_matter
 from app.matters.locks import CLOSED_MATTER_REFUSAL
 from app.matters.period_fields import period_initial
-from app.matters.services import close_matter
 from app.workflow.enums import ActionKind, ActionStatus, DatePrecision, DateSemantics
 from app.workflow.models import NextAction
 from app.workflow.services import acknowledge_review, set_next_action

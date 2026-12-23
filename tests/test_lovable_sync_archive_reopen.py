@@ -499,7 +499,7 @@ def test_a_local_closure_put_back_with_the_promotion_counts_as_a_change(register
     open. The reopening restores Lovable's lifecycle, but the promotion makes it a
     change (`OPEN_ARCHIVE_PROMOTED`), never a restore-only Teema: it counts
     against the ordinary Teemad-written limit."""
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
     from app.workflow.enums import Disposition
 
     _reopened_before_the_fix(register, monkeypatch, EARLIER)

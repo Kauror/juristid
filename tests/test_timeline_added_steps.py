@@ -31,6 +31,7 @@ from django.utils import timezone
 
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
+from app.matters.closure_services import change_stage
 from app.matters.legal_process import (
     KIND_MILESTONE,
     KIND_PHASE,
@@ -43,6 +44,10 @@ from app.matters.legal_process import (
     phase_context,
 )
 from app.matters.models import MatterProceduralDevelopment, MatterTimelineStep
+from app.matters.procedural_development_services import (
+    set_timeline_steps,
+    timeline_steps_revision_token,
+)
 from app.matters.process_phases import (
     PHASE_KOOSKOLASTUS,
     PHASE_RIIGIKOGU,
@@ -50,11 +55,6 @@ from app.matters.process_phases import (
     PHASE_VTK,
 )
 from app.matters.process_timeline import STATE_AHEAD, STATE_REACHED, process_steps
-from app.matters.services import (
-    change_stage,
-    set_timeline_steps,
-    timeline_steps_revision_token,
-)
 from app.matters.workspace import add_procedural_development
 from app.submissions.enums import SubmissionStatus
 from app.taxonomy.models import LegalInstrumentType
@@ -246,7 +246,7 @@ def test_a_matter_with_no_future_phases_can_add_a_step(signed_in, specialist, se
 def test_the_empty_bar_is_for_writers_on_open_files_only(signed_in, specialist, reader):
     from django.test import Client
 
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
     from app.workflow.enums import Disposition
 
     matter = _matter(specialist)
@@ -664,8 +664,8 @@ def test_a_reader_can_neither_open_nor_post_the_panel(client, specialist, reader
 
 def test_a_closed_file_refuses_an_added_step(specialist):
     from app.core.errors import DomainError
+    from app.matters.closure_services import close_matter
     from app.matters.locks import CLOSED_MATTER_REFUSAL
-    from app.matters.services import close_matter
     from app.workflow.enums import Disposition
 
     matter = _matter(specialist)

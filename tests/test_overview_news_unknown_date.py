@@ -37,14 +37,14 @@ from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.matters.enums import WebsiteOverviewStatus
 from app.matters.models import MatterWebsiteOverview
-from app.matters.services import (
+from app.matters.timeline import WEBSITE_OVERVIEW_DATE_UNKNOWN, matter_timeline
+from app.matters.website_overview_services import (
     WEBSITE_OVERVIEW_ALREADY_PUBLISHED,
     WEBSITE_OVERVIEW_PUBLISHED_IS_NOT_CANCELLABLE,
     correct_website_overview_link,
     plan_website_overview,
     publish_website_overview,
 )
-from app.matters.timeline import WEBSITE_OVERVIEW_DATE_UNKNOWN, matter_timeline
 from app.search.indexing import rebuild_all
 from app.search.models import SearchDocument
 from tests.refusals import refused
@@ -362,7 +362,7 @@ def test_an_undated_publication_still_refuses_a_second_publication(normal_matter
 def test_an_undated_publication_still_refuses_cancellation(normal_matter, specialist):
     """The page is up, and a record denying it would be the file disagreeing
     with the world — a rule a missing date does not touch."""
-    from app.matters.services import cancel_website_overview
+    from app.matters.website_overview_services import cancel_website_overview
 
     overview = _undated(normal_matter, specialist)
 

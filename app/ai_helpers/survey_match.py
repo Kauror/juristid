@@ -261,7 +261,7 @@ def survey_url(match: SurveyMatch) -> str:
 @transaction.atomic
 def accept(match: SurveyMatch, *, actor: Any) -> SurveyMatch:
     """Fill the round's «Küsimustiku link», as ``actor``; never over a link somebody set."""
-    from app.matters.services import update_engagement
+    from app.matters.engagement_services import update_engagement
 
     locked = SurveyMatch.objects.select_for_update().get(pk=match.pk)
     if locked.status != ProposalStatus.PENDING:

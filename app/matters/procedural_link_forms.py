@@ -43,7 +43,7 @@ def _procedural_link_url_field() -> forms.CharField:
 
     A `CharField` rather than a `URLField`, exactly as every other public-link
     box on a Teema page is one: the rule belongs to
-    `app.matters.services.normalize_procedural_link_url`, which is what the
+    `app.matters.procedural_link_services.normalize_procedural_link_url`, which is what the
     service enforces, and letting Django's own validator answer first would give
     one refused address two different sentences depending on which layer caught
     it.
@@ -103,7 +103,7 @@ class ProceduralLinkFieldsMixin:
     """
 
     def clean_url(self) -> str:
-        from app.matters.services import normalize_procedural_link_url
+        from app.matters.procedural_link_services import normalize_procedural_link_url
 
         try:
             return normalize_procedural_link_url(self.cleaned_data.get("url"))  # type: ignore[attr-defined]
@@ -111,7 +111,7 @@ class ProceduralLinkFieldsMixin:
             raise forms.ValidationError(str(error)) from error
 
     def clean_kind(self) -> str:
-        from app.matters.services import normalize_procedural_link_kind
+        from app.matters.procedural_link_services import normalize_procedural_link_kind
 
         try:
             return normalize_procedural_link_kind(self.cleaned_data.get("kind"))  # type: ignore[attr-defined]
@@ -119,7 +119,7 @@ class ProceduralLinkFieldsMixin:
             raise forms.ValidationError(str(error)) from error
 
     def clean_label(self) -> str:
-        from app.matters.services import normalize_procedural_link_label
+        from app.matters.procedural_link_services import normalize_procedural_link_label
 
         try:
             return normalize_procedural_link_label(self.cleaned_data.get("label"))  # type: ignore[attr-defined]

@@ -14,7 +14,7 @@ from django.utils import timezone
 from app.accounts import capabilities
 from app.accounts.enums import Capability, UserRole
 from app.audit.models import ChangeEvent
-from app.matters.services import close_matter
+from app.matters.closure_services import close_matter
 from app.notifications import inbox
 from app.notifications.models import PersonalReminder
 from tests import factories

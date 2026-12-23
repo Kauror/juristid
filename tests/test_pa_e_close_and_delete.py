@@ -25,6 +25,13 @@ from django.db import OperationalError, transaction
 from django.utils import timezone
 
 from app.core.enums import Visibility
+from app.matters.closure_services import (
+    CONTINUATION_CHAIN_CHANGED_REFUSAL,
+    CONTINUATION_CHAIN_TOO_LONG_REFUSAL,
+    CONTINUATION_CYCLE_REFUSAL,
+    CYCLE_CHECK_HOPS,
+    close_matter,
+)
 from app.matters.deletion import (
     BLOCKED_BY_RELATED_MATTER,
     delete_matter,
@@ -33,13 +40,6 @@ from app.matters.deletion import (
 )
 from app.matters.locks import lock_matters_in_order
 from app.matters.models import Matter
-from app.matters.services import (
-    CONTINUATION_CHAIN_CHANGED_REFUSAL,
-    CONTINUATION_CHAIN_TOO_LONG_REFUSAL,
-    CONTINUATION_CYCLE_REFUSAL,
-    CYCLE_CHECK_HOPS,
-    close_matter,
-)
 from app.workflow.enums import Disposition
 from tests import factories
 from tests.refusals import refused

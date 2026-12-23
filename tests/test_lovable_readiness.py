@@ -62,7 +62,7 @@ def reader():
 @pytest.fixture
 def cases():
     """The real-world cases, re-told with invented values, after one compared night."""
-    from app.matters.services import set_matter_title
+    from app.matters.matter_edit_services import set_matter_title
     from app.workflow.models import NextAction
     from tests.source_ownership_support import divergence_from_before_the_lock
 

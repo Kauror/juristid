@@ -465,7 +465,7 @@ def test_a_created_topic_from_before_converges_on_its_next_run(reference, monkey
 
 
 def test_a_source_change_overwrites_a_local_divergence(reference):
-    from app.matters.services import set_matter_title
+    from app.matters.matter_edit_services import set_matter_title
     from app.workflow.services import set_next_action
 
     m232 = _matter("2026_232")
@@ -494,7 +494,7 @@ def test_a_source_change_overwrites_a_local_divergence(reference):
 def test_an_apply_night_writes_through_the_lock_a_person_meets(reference):
     """Regression: TL-01. Un-patched: in APPLY a person's edit of a Lovable field is
     refused, and the night still writes Lovable's change through the same services."""
-    from app.matters.services import set_matter_title
+    from app.matters.matter_edit_services import set_matter_title
     from app.matters.source_ownership import refusal_message
     from tests.refusals import refused
 
@@ -513,7 +513,7 @@ def test_an_apply_night_writes_through_the_lock_a_person_meets(reference):
 
 def test_a_local_title_is_restored_while_the_source_is_unchanged(reference):
     """Lovable is the source of truth at all times (owner decision 11.11)."""
-    from app.matters.services import set_matter_title
+    from app.matters.matter_edit_services import set_matter_title
 
     _run(reference, at=_at(0))
     set_matter_title(matter=_matter("2026_253"), value="Juristi oma pealkiri", actor=None)
@@ -661,7 +661,7 @@ def test_a_lovable_reopening_reopens_the_teema_at_the_mapped_stage(reference):
 
 
 def test_a_teema_closed_in_juristid_is_reopened_while_lovable_has_it_open(reference):
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
 
     _run(reference, at=_at(0))
     close_matter(
@@ -828,7 +828,7 @@ def test_closing_from_the_source_takes_the_lock_and_refuses_a_closed_teema(refer
     """P3-9: the Matter's lock first; an already closed Teema is refused before
     its stage could move."""
     from app.core.errors import DomainError
-    from app.matters.services import close_matter_from_source
+    from app.matters.closure_services import close_matter_from_source
     from app.workflow.models import StageVocabulary
 
     reference["source"].edit("2026_150", hetkeseis="jõustunud")
@@ -885,16 +885,16 @@ def _parity(reference: str) -> dict[str, Any]:
 def test_every_local_edit_of_a_source_owned_field_is_restored(reference):
     from app.intelligence.models import MatterImportantDate
     from app.intelligence.services import cancel_important_date
-    from app.matters.models import MatterResponseDeadline as Request
-    from app.matters.response_deadlines import change_response_deadline
-    from app.matters.services import (
-        assign_matter,
-        change_stage,
+    from app.matters.assignment_services import assign_matter
+    from app.matters.closure_services import change_stage
+    from app.matters.matter_edit_services import (
         change_track,
         set_legal_instruments,
         set_matter_dates,
         set_matter_title,
     )
+    from app.matters.models import MatterResponseDeadline as Request
+    from app.matters.response_deadlines import change_response_deadline
     from app.submissions.models import Submission
     from app.workflow.models import StageVocabulary
     from app.workflow.services import set_next_action
@@ -995,7 +995,7 @@ def test_every_local_edit_of_a_source_owned_field_is_restored(reference):
 
 
 def test_a_lifecycle_changed_locally_is_put_back(reference):
-    from app.matters.services import close_matter, reopen_matter_into_stage
+    from app.matters.closure_services import close_matter, reopen_matter_into_stage
     from app.workflow.models import StageVocabulary
 
     reference["source"].edit("2026_150", hetkeseis="jõustunud")
@@ -1025,7 +1025,7 @@ def test_a_lifecycle_changed_locally_is_put_back(reference):
 
 
 def test_a_technical_hold_is_never_restored_over(reference):
-    from app.matters.services import assign_matter
+    from app.matters.assignment_services import assign_matter
 
     reference["source"].edit("2026_253", vastutaja="Tundmatu Isik")
     _run(reference, at=_at(0))
@@ -1285,7 +1285,7 @@ def test_the_step_is_lovables_exact_sentence_with_the_kind_the_rule_reads(refere
 
 def test_a_teema_closed_for_another_reason_takes_lovables_reason(reference):
     """C (2026_217): «rohkem ei tegele» in Lovable, NO_POSITION_FORMED in Juristid."""
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
 
     _run(reference, at=_at(0))
     matter = _matter("2026_238")
@@ -1444,7 +1444,7 @@ def test_a_changed_scope_note_is_written_and_a_duplicate_row_added_once(referenc
 
 def test_restores_have_their_own_breaker_and_never_stop_source_changes(reference, monkeypatch):
     """P2-4: over `MAX_RESTORED_MATTERS` the restores wait; the source change is written."""
-    from app.matters.services import set_matter_title
+    from app.matters.matter_edit_services import set_matter_title
 
     _run(reference, at=_at(0))
     monkeypatch.setattr(lovable_sync, "MAX_RESTORED_MATTERS", 1)
@@ -1468,21 +1468,21 @@ def test_closure_reason_change_refuses_a_tombstone_and_forgets_the_old_successor
     """P3-3."""
     from django.utils import timezone
 
-    from app.matters import services
+    from app.matters import closure_services
 
     _lovable_now(reference["source"])
     _run(reference, at=_at(0))
     _run(reference, at=_at(24))
     m140 = _matter("2026_140")
     forgotten: list[Any] = []
-    monkeypatch.setattr(services, "forget_continuation_history", forgotten.append)
-    services.change_closure_from_source(
+    monkeypatch.setattr(closure_services, "forget_continuation_history", forgotten.append)
+    closure_services.change_closure_from_source(
         matter=m140, disposition=Disposition.MONITORING_STOPPED, reason="test"
     )
     assert _matter("2026_259").pk in {getattr(m, "pk", None) for m in forgotten}
     Matter.all_objects.filter(pk=m140.pk).update(deleted_at=timezone.now())
     with pytest.raises(Matter.DoesNotExist):
-        services.change_closure_from_source(
+        closure_services.change_closure_from_source(
             matter=m140, disposition=Disposition.COMPLETED, reason="test"
         )
 
@@ -1491,7 +1491,7 @@ def test_a_restored_closure_a_link_and_a_continuation(reference):
     """P3-7: a lawyer reopens a Teema Lovable continues elsewhere (re-closed with
     its successor), and a newer local OneNote link gives way to Lovable's."""
     from app.legacy_import.lovable_sync import _append_link_observation
-    from app.matters.services import reopen_matter_into_stage
+    from app.matters.closure_services import reopen_matter_into_stage
     from app.workflow.models import StageVocabulary
 
     _lovable_now(reference["source"])
@@ -1560,7 +1560,8 @@ def test_a_teema_with_a_source_change_applies_its_restores_when_the_restore_brea
     """P1: a lawyer closed 2026_216 and Lovable changed its step: the reopening (a
     restore) is written with the step (the step needs the open Teema); only the
     restore-only Teema waits. `--max-restored` drains it on a supervised run."""
-    from app.matters.services import close_matter, set_matter_title
+    from app.matters.closure_services import close_matter
+    from app.matters.matter_edit_services import set_matter_title
 
     _run(reference, at=_at(0))
     close_matter(
@@ -2036,7 +2037,7 @@ def _drafting_reference(reference: dict[str, Any]) -> str:
 
 def _closed_locally(reference: dict[str, Any], ref: str) -> None:
     """Run once, then a person closes the Teema in Juristid."""
-    from app.matters.services import close_matter
+    from app.matters.closure_services import close_matter
 
     assert _run(reference, at=_at(0)).status == SyncRunStatus.SUCCEEDED
     close_matter(

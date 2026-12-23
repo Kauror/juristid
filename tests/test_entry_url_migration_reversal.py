@@ -28,7 +28,7 @@ import pytest
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 
-from app.matters.services import edit_entry
+from app.matters.entry_services import edit_entry
 from app.matters.workspace import add_matter_other
 from tests import factories
 

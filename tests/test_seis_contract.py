@@ -79,7 +79,7 @@ def _seeded(owner, today):
     from datetime import timedelta
 
     from app.intelligence.services import add_important_date
-    from app.matters.services import create_matter
+    from app.matters.matter_create_services import create_matter
 
     matters = [
         create_matter(

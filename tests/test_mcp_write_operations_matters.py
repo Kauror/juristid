@@ -16,8 +16,10 @@ from pydantic import ValidationError
 
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
+from app.matters.assignment_services import assign_matter
+from app.matters.closure_services import close_matter
+from app.matters.matter_edit_services import set_matter_title
 from app.matters.models import Matter, MatterAssignmentNotice
-from app.matters.services import assign_matter, close_matter, set_matter_title
 from app.mcp_writes.operations import REGISTRY
 from app.workflow.models import MatterPlanStep, NextAction
 from tests import factories

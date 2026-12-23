@@ -238,7 +238,7 @@ def test_the_annotated_register_page_costs_a_bounded_number_of_queries(signed_in
 
 def test_a_test_matter_keeps_its_class_and_stays_out_of_reporting(specialist):
     """Neither sender cardinality nor an activity date is a data-class fact."""
-    from app.matters.services import create_matter
+    from app.matters.matter_create_services import create_matter
 
     matter = create_matter(
         title="Testandmete teema",
@@ -261,17 +261,14 @@ def test_a_test_matter_keeps_its_class_and_stays_out_of_reporting(specialist):
 
 
 def test_the_source_derived_policy_area_service_lives_beside_the_sender_service(specialist):
-    """Both branches edited `app/matters/services.py`; both survived.
+    """Both branches edited what is now `app/matters/matter_edit_services.py`; both survived.
 
     The conflict resolution is what this pins: G's additive classification write
     and E's plural sender write are in one module, one import list and one
     transaction discipline, and calling either does not disturb the other.
     """
-    from app.matters.services import (
-        add_source_derived_policy_areas,
-        create_matter,
-        set_organisations,
-    )
+    from app.matters.matter_create_services import create_matter
+    from app.matters.matter_edit_services import add_source_derived_policy_areas, set_organisations
 
     area = factories.PolicyAreaFactory()
     sender = factories.OrganisationFactory(name="Aamet")

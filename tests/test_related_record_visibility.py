@@ -34,10 +34,11 @@ from django.utils import timezone
 from app.core.enums import Visibility
 from app.legacy_import.opinion_archive import OpinionMatchCandidate
 from app.legacy_import.opinion_enums import OpinionCandidateState, OpinionMatchClass
+from app.matters.engagement_services import add_engagement
 from app.matters.enums import EngagementKind, ExternalPositionProvenance
+from app.matters.external_position_services import record_external_position
 from app.matters.models import MatterEngagement, MatterExternalPosition
 from app.matters.removal import remove_matter_record
-from app.matters.services import add_engagement, record_external_position
 from app.submissions.enums import SubmissionStatus
 from tests import factories
 from tests.break_glass import grant_to

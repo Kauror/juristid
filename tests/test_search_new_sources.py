@@ -44,7 +44,7 @@ from app.intelligence.services import (
 )
 from app.matters.models import MatterWebsiteOverview
 from app.matters.removal import remove_matter_record
-from app.matters.services import (
+from app.matters.website_overview_services import (
     correct_website_overview_link,
     plan_website_overview,
     publish_website_overview,

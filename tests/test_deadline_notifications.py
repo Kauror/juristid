@@ -18,9 +18,9 @@ from django.test import Client
 from django.urls import reverse
 
 from app.core.enums import Visibility
+from app.matters.assignment_services import assign_matter
 from app.matters.enums import EngagementKind
 from app.matters.models import Matter, MatterEngagement
-from app.matters.services import assign_matter
 from app.notifications import deadlines, inbox, preferences
 from app.notifications.categories import CATEGORIES, ESCALATION_KEY
 from app.notifications.email import deliver_email, email_delivery_allowed

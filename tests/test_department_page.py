@@ -49,9 +49,10 @@ from app.matters import department as dep
 from app.matters import department_dashboard as dd
 from app.matters import overview as ov
 from app.matters import work_items as wi
+from app.matters.closure_services import close_matter
+from app.matters.matter_create_services import create_matter
 from app.matters.models import Matter
 from app.matters.register_filters import RESULTS_ANCHOR, register_population
-from app.matters.services import close_matter, create_matter
 from app.submissions.enums import SubmissionStatus
 from app.workflow.enums import ActionKind, DatePrecision, DateSemantics, Disposition
 from app.workflow.services import set_next_action

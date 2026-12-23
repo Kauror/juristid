@@ -120,7 +120,7 @@ class MatterManager(models.Manager.from_queryset(MatterQuerySet)):  # type: igno
 class MatterReferenceSequence(models.Model):
     """Per-year counter behind the familiar ``YYYY_N`` human reference.
 
-    Allocation goes through ``app.matters.services.allocate_matter_reference``,
+    Allocation goes through ``app.matters.matter_create_services.allocate_matter_reference``,
     which takes a row lock, so the numbering rule can change in one place if the
     department head decides differently (open decision, specification 28).
     """
@@ -147,7 +147,7 @@ class NativeMatterReferenceSequence(models.Model):
     (`reserve_matter_reference`). Two counters, two namespaces: a native
     creation cannot take, advance or block Lovable's next number
     (owner's decision of 2026-11-30). Allocated by
-    ``app.matters.services.allocate_native_reference`` under a row lock.
+    ``app.matters.matter_create_services.allocate_native_reference`` under a row lock.
     """
 
     year = models.PositiveSmallIntegerField(primary_key=True, verbose_name="aasta")
@@ -965,7 +965,7 @@ class Entry(VisibilityInheritingModel, RemovableRecord):
     #: (docs/adr/0097, amendment of 2026-10-15). Its own column rather than a link
     #: inside `body`, so it can be shown as a labelled link, corrected with its
     #: earlier value kept in `EntryRevision.url`, and validated by the same rule
-    #: as every other stored address (`services.normalize_entry_url`: http(s),
+    #: as every other stored address (`service_support.normalize_entry_url`: http(s),
     #: a real host, refused rather than truncated). Empty on every other entry.
     url = models.URLField(
         max_length=1000, blank=True, default="", db_default="", verbose_name="link"
@@ -1081,7 +1081,7 @@ class EntryRevision(AppendOnlyModel):
 #: reaches PostgreSQL as `StringDataRightTruncation`, which surfaces as a
 #: `django.db.utils.DataError` with no row reference and an aborted
 #: transaction — the failure shape every refusal in
-#: `app.matters.services` exists to avoid. So the bound is enforced in
+#: the services of `app/matters` exists to avoid. So the bound is enforced in
 #: `normalize_engagement_url`, which every writer of these three columns
 #: already passes through, and the column stays as the defence behind it
 #: rather than the first validator (red-team finding F-1, 2026-09-12).
@@ -1390,7 +1390,7 @@ class MatterEngagement(VisibilityInheritingModel, RemovableRecord):
     #:
     #: The one chronological rule: when both dates are known, this may not fall
     #: before the start of `Kaasamise kuupäev`'s period
-    #: (`app.matters.services.feedback_deadline_precedes_engagement`). Same day
+    #: (`app.matters.engagement_services.feedback_deadline_precedes_engagement`). Same day
     #: and any later day are valid, and there is no minimum lead time.
     #:
     #: Null for every row that predates the question and for every row somebody
@@ -1950,7 +1950,7 @@ class MatterWebsiteOverview(VisibilityInheritingModel, RemovableRecord):
         because both a template and the service need the token and a second
         spelling of it — a `date:"c"` in the template, say, which renders in the
         *reader's* timezone — would produce a different string for the same row
-        and refuse every save. `app.matters.services.website_overview_revision`
+        and refuse every save. `app.matters.website_overview_services.website_overview_revision`
         is the service-side name and returns exactly this.
         """
         return self.updated_at.isoformat()
@@ -2184,7 +2184,7 @@ class MatterExternalPosition(VisibilityInheritingModel, RemovableRecord):
     Two of the three are columns on this row and the third is a row in another
     table, so the rule still cannot be a `CHECK`: a constraint sees one row and
     cannot count `documents_documentlink`. It lives in
-    `app.matters.services._external_position_source`, called by
+    `app.matters.external_position_services._external_position_source`, called by
     `record_external_position` before the insert and by
     `correct_external_position` under the row lock, which are the two doors a
     person's save comes through.
@@ -3300,7 +3300,7 @@ class MatterProceduralLink(VisibilityInheritingModel, RemovableRecord):
     )
     #: The address itself. Required — a procedural link with no address is not a
     #: record of anything — and validated by
-    #: `app.matters.services.normalize_procedural_link_url`, which is the one
+    #: `app.matters.procedural_link_services.normalize_procedural_link_url`, which is the one
     #: door every writer of this column passes through.
     url = models.URLField(max_length=PROCEDURAL_LINK_URL_MAX_LENGTH, verbose_name="link")
     #: A few words naming *which* proceeding, where the kind alone is not
@@ -3639,7 +3639,7 @@ class MatterStageEpisode(BaseModel):
     **Never rewritten.** The one change a row ever takes is its end — ``ended_at``
     and ``is_current`` — written by the transition that starts the next one. A
     backward move opens a new row; it does not reopen an old one
-    (`app.matters.services.change_stage`).
+    (`app.matters.closure_services.change_stage`).
 
     Activity is tied to a period through the audit seam, not through a column on
     every record: `ChangeEvent.stage_episode` says which period was current when

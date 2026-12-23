@@ -117,8 +117,8 @@ def test_findings_the_model_judged_unrelated_are_counted_apart(marko):
 
 
 def test_a_closed_matter_is_not_watched_and_lists_nothing(marko):
+    from app.matters.closure_services import close_matter
     from app.matters.closure_work import live_work_at_closure
-    from app.matters.services import close_matter
     from app.workflow.enums import Disposition
 
     matter = factories.MatterFactory(owner=marko)
