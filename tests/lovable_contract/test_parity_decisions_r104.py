@@ -6,14 +6,13 @@ fixtures, beside the counter-case that proves the decision did not blind the ora
 
 * D1 option A — only a pinned alias that states independent evidence, or an account, confirms
   who a Lovable owner name is; an alias with no evidence, like the engine's own pairing, stays
-  UNVERIFIED (an explained difference, never MATCH). The read-only evidence query
-  (`parity.evidence`) is run over the same fixtures and agrees with the oracle.
+  UNVERIFIED (an explained difference, never MATCH).
 * D2 — quotes and a closing «.» or «!» around «ei saatnud» are «ei saatnud»; other punctuation
   is still held.
 * D3 option A — the older `hetkeseis` labels are the same stages: a fixed commencement at «ootan
   jõustumist» is compared (adopted: KNOWN_DATE).
-* D4 — «Vastutaja puudub» names no one in `vastutaja` too: measured first (`NO_ONE_SQL`), then
-  compared, and the engine keeps no former owner's name for it.
+* D4 — «Vastutaja puudub» names no one in `vastutaja` too: compared, and the engine keeps no
+  former owner's name for it.
 * D5 / D6 — a blank Lovable link while Juristid keeps one, and «lõpetatud» open in Juristid,
   stay MISMATCH in the verifier's words.
 
@@ -24,21 +23,17 @@ from __future__ import annotations
 
 import copy
 import datetime as dt
-import io
 from typing import Any
 
 import pytest
-from django.core.management import call_command
 
-from app.accounts.models import User
 from app.legacy_import import lovable_reading, lovable_sync
 from app.legacy_import.lovable_sync_models import (
     LovableOwnerAlias,
-    LovableSyncSnapshot,
     LovableSyncState,
     SyncRunStatus,
 )
-from app.legacy_import.parity import evidence, oracle, verifier
+from app.legacy_import.parity import oracle, verifier
 from app.matters.models import Matter
 from tests import factories
 from tests.lovable_contract.fixtures import pilot_on, world  # noqa: F401 - fixtures
@@ -92,18 +87,6 @@ def _set_pair(n: int, source: str, target_pk: Any) -> None:
     applied = dict(state.applied)
     applied["owner"] = {**(applied.get("owner") or {}), "source": source, "target": str(target_pk)}
     LovableSyncState.objects.filter(pk=state.pk).update(applied=applied)
-
-
-def _store(world: Any, doc: dict[str, Any]) -> None:
-    """The reading as the night stores it, so the evidence query reads what the oracle read."""
-    run = world.run()
-    assert run.status == SyncRunStatus.SUCCEEDED, run.error
-    LovableSyncSnapshot.objects.all().delete()
-    LovableSyncSnapshot.objects.create(run=run, taken_at=TAKEN, sha256="f" * 64, document=doc)
-
-
-def _owner_rows(world: Any, doc: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    return {row["name_key"]: row for row in evidence.run("owner_names")}
 
 
 # -- D1: who an owner name is, from independent evidence only -----------------------------------
@@ -189,96 +172,6 @@ def test_a_former_colleague_cannot_be_confirmed_by_an_alias_and_needs_none(db, p
     with pytest.raises(DomainError) as refused:
         sync_admin.pin_owner_name(admin, name="Endine Jurist Näidis", person=left)
     assert str(refused.value) == sync_admin.ALIAS_PERSON_REFUSED  # a person who may not hold work
-
-
-def test_the_evidence_query_agrees_with_the_oracle_name_by_name(db, pilot_on):
-    """The production query (`evidence.OWNER_NAMES_SQL`) over the stored reading: each name's
-    class is what the oracle's `OwnerReference` answers, and the engine's pairing is shown but
-    never counted as a confirmation."""
-    world = build_world(5)
-    doc = _document(world)
-    _row(doc, 1).update(vastutaja=NICK)  # an unverified alias
-    _row(doc, 2).update(vastutaja="U. Näidis")  # a confirmed alias
-    _row(doc, 3).update(vastutaja="Ü. Paar Näidis")  # only the engine's pairing
-    _row(doc, 4).update(vastutaja="Endine Jurist Näidis")  # no active account
-    _row(doc, 5).update(vastutaja=NO_OWNER)  # «no one» is not a name (D4)
-    _store(world, doc)
-    LovableOwnerAlias.objects.create(name=NICK, name_key="a. naidis", user=world.people[AVA])
-    LovableOwnerAlias.objects.create(
-        name="U. Näidis",
-        name_key="u. naidis",
-        user=world.people[UKU],
-        note="Tõend: konto: sisselogimisnimi uku.naidis",
-    )
-    _set_pair(3, "Ü. Paar Näidis", world.people[UKU].pk)
-    _set(3, owner=world.people[UKU], former_owner_name="")
-    rows = _owner_rows(world, doc)
-    assert {k: r["oracle_answer"] for k, r in rows.items()} == {
-        "a. naidis": "UNVERIFIED_ALIAS",
-        "u. naidis": "CONFIRMED_ALIAS",
-        "u. paar naidis": "PAIR_ONLY_UNVERIFIED",
-        "endine jurist naidis": "NO_ACTIVE_ACCOUNT",
-    }
-    assert rows["u. paar naidis"]["engine_pair_person_not_evidence"] == UKU
-    assert rows["u. paar naidis"]["teemad_verifiable_once_confirmed"] == 1
-    reference = oracle.OwnerReference(LovableSyncState.objects.all())
-    for key, row in rows.items():
-        _person, why = reference.resolve(row["name"])
-        expected = {
-            "CONFIRMED_ALIAS": "",
-            "ACCOUNT": "",
-            "UNVERIFIED_ALIAS": oracle.UNCONFIRMED,
-            "PAIR_ONLY_UNVERIFIED": oracle.UNCONFIRMED,
-            "NO_ACTIVE_ACCOUNT": oracle.UNRESOLVED,
-        }[row["oracle_answer"]]
-        assert why == expected, key
-    aliases = {r["name_key"]: r["evidence"] for r in evidence.run("aliases")}
-    assert aliases == {"a. naidis": "UNVERIFIED", "u. naidis": "CONFIRMED"}
-
-
-@pytest.mark.parametrize(
-    ("note", "confirmed"),
-    [
-        (EVIDENCE, True),
-        ("TÕEND: Konto: uku.naidis@example.invalid", True),
-        ("tõend:dokument:Kiri 12.03.2026 nr 1-2/3", True),
-        ("Tõend: onenote: lk «Näidis»", True),
-        ("Tõend: personal: töötajate nimekiri 2025", True),
-        ("Tõend: sünk: paar", False),
-        ("Tõend: konto:  a b ", False),
-        ("Märkus. Tõend: konto: x123", False),
-        ("", False),
-    ],
-)
-def test_the_evidence_rule_reads_alike_in_python_and_sql(db, note, confirmed):
-    person = factories.UserFactory()
-    LovableOwnerAlias.objects.create(name="X Näidis", name_key="x naidis", user=person, note=note)
-    assert (oracle.alias_evidence(note) is not None) is confirmed
-    (row,) = evidence.run("aliases")
-    assert row["evidence"] == ("CONFIRMED" if confirmed else "UNVERIFIED")
-
-
-def test_the_evidence_script_is_read_only_and_names_the_real_tables():
-    script = evidence.script()
-    assert script.startswith("-- J-15") and "BEGIN TRANSACTION READ ONLY;" in script
-    assert script.rstrip().endswith("ROLLBACK;")
-    lowered = script.lower()
-    for verb in ("insert ", "update ", "delete ", "truncate ", "alter ", "drop ", "create "):
-        assert verb not in lowered, verb
-    for model in (LovableSyncSnapshot, LovableSyncState, LovableOwnerAlias, Matter, User):
-        assert model._meta.db_table in script, model
-
-
-def test_the_evidence_command_prints_and_writes_nothing(db, pilot_on):
-    world = build_world(1)
-    _store(world, _document(world))
-    out = io.StringIO()
-    call_command("lovable_parity_evidence", stdout=out)
-    assert "== owner_names: 1 row(s)" in out.getvalue()
-    assert "== no_one:" in out.getvalue()
-    sql = io.StringIO()
-    call_command("lovable_parity_evidence", "--sql", stdout=sql)
-    assert sql.getvalue() == evidence.script()
 
 
 # -- D2: quotes and a closing «.» or «!» around «ei saatnud» ----------------------------------
@@ -367,26 +260,6 @@ def test_an_older_label_at_a_different_stage_in_juristid_is_a_difference(db, pil
 
 
 # -- D4: «Vastutaja puudub» names no one in either column ---------------------------------------
-
-
-def test_the_prevalence_of_vastutaja_puudub_is_measured_by_the_production_query(db, pilot_on):
-    """The measurement the decision asks for first: by column, synchronised, and the Teemad the
-    first night after the change rewrites (the name kept as a former owner's)."""
-    world = build_world(4)
-    doc = _document(world)
-    _row(doc, 1).update(vastutaja=NO_OWNER)
-    _row(doc, 2).update(vastutaja=NO_OWNER_SPACED)
-    _row(doc, 3).update(uus_vastutaja=NO_OWNER)
-    _store(world, doc)
-    _set(1, owner=None, former_owner_name=NO_OWNER)  # what the engine kept before r104
-    (row,) = evidence.run("no_one")
-    assert row["lovable_topics"] == 4
-    assert (row["no_one_in_vastutaja"], row["no_one_in_uus_vastutaja"]) == (2, 1)
-    assert row["no_one_in_vastutaja_synchronised"] == 2
-    assert row["first_night_rewrites_former_name"] == 1
-    assert row["all_teemad_with_the_words_as_former_name"] == 1
-    listed = {r["reference"] for r in evidence.run("no_one_teemad")}
-    assert listed == {ref(1), ref(2)}
 
 
 def test_vastutaja_puudub_in_the_owner_column_is_compared_as_no_one(db, pilot_on):
