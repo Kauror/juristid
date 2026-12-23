@@ -183,6 +183,7 @@ class Export:
         self.parent = parent
         self.final = parent / name
         self.root = parent / f"{name}{UNFINISHED}"
+        self.packed = parent / f"{name}-zip{UNFINISHED}"
         self.reserve_bytes = reserve_bytes
         self.say = say
         #: Hand over parts of about this size instead of the folder; 0 is the folder.
@@ -197,7 +198,7 @@ class Export:
     # -- the whole ---------------------------------------------------------
 
     def run(self) -> Report:
-        if self.root.exists() or self.final.exists():
+        if self.root.exists() or self.final.exists() or self.packed.exists():
             raise FileExistsError(self.final)
         with one_moment():
             self._check_space(self._bytes_needed() * (2 if self.zip_bytes else 1))
@@ -230,22 +231,25 @@ class Export:
             os.replace(self.root, self.final)
         return report
 
+    def leftovers(self) -> list[Path]:
+        """What a stopped export left on the disk: as confidential as a finished one."""
+        return [folder for folder in (self.root, self.packed) if folder.exists()]
+
     def _into_parts(self) -> None:
         """The folder as downloads. It goes only once every file in it is proved to be in one."""
         self.say("Packing")
-        packed = self.parent / f"{self.final.name}-zip{UNFINISHED}"
-        packed.mkdir()
+        self.packed.mkdir()
         day = timezone.localtime(self.now)
         parts.write_parts(
             self.root,
-            packed,
+            self.packed,
             stem=f"juristid-{day:%Y-%m-%d}",
             limit=self.zip_bytes,
             how_to=texts.HOW_TO,
             before=self._check_space,
         )
         shutil.rmtree(self.root)
-        os.replace(packed, self.final)
+        os.replace(self.packed, self.final)
 
     def _bytes_needed(self) -> int:
         """The most this can take. Content that is already in a folder is not written

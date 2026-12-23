@@ -27,7 +27,7 @@ from app.accounts.models import User
 from app.audit.enums import SecurityEventType
 from app.audit.services import record_security_event
 from app.core.authorization import has_capability
-from app.data_export.exporter import GIB, UNFINISHED, Export, NotEnoughSpace
+from app.data_export.exporter import GIB, Export, NotEnoughSpace
 
 
 class Command(BaseCommand):
@@ -90,13 +90,14 @@ class Command(BaseCommand):
             report = export.run()
         except NotEnoughSpace as error:
             self._record(actor, reason, state="stopped", succeeded=False)
+            self._name_leftovers(export)
             raise CommandError(f"Not enough free space: {error}.") from error
         except FileExistsError as error:
             self._record(actor, reason, state="stopped", succeeded=False)
             raise CommandError(f"{export.final} already exists. Try again in a minute.") from error
         except BaseException:
             self._record(actor, reason, state="stopped", succeeded=False)
-            self.stderr.write(f"Stopped. What was written is in a folder ending «{UNFINISHED}».")
+            self._name_leftovers(export)
             raise
         finally:
             os.umask(previous)
@@ -125,6 +126,10 @@ class Command(BaseCommand):
                 f"{len(report.problems)} difference(s) from the database, listed in kontroll.json."
             )
         self.stdout.write(self.style.SUCCESS("Complete."))
+
+    def _name_leftovers(self, export: Export) -> None:
+        for folder in export.leftovers():
+            self.stderr.write(f"Unfinished and confidential, delete it: {folder}")
 
     def _record(self, actor: Any, reason: str, *, succeeded: bool = True, **detail: Any) -> None:
         record_security_event(

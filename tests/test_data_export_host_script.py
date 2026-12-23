@@ -182,3 +182,15 @@ def test_it_refuses_the_wrong_stack_and_a_mistyped_argument(host):
     assert "juristid-test" in host.run("--project", "juristid-test").stderr
     assert "unknown argument" in host.run("--resrve-gb", "1").stderr
     assert host.docker() == ""
+
+
+def test_a_killed_export_is_named_so_that_it_is_deleted(tmp_path):
+    host = Host(tmp_path)
+    left = host.out / "juristid-eksport" / "juristid-eksport-2026-12-23-1200-zip.pooleli"
+    left.mkdir(parents=True)
+    (host.fake / "exit").write_text("137")
+
+    result = host.run()
+
+    assert result.returncode == 137
+    assert f"delete it: {left.as_posix()}" in result.stdout + result.stderr

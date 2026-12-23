@@ -19,9 +19,11 @@ from django.core.management.base import CommandError
 from django.db import connection
 from openpyxl import load_workbook
 
+from app.accounts.selectors import persona_candidates
 from app.data_export import catalogue, exporter, load, parts, workbook
 from app.data_export.files import PATH_LIMIT
 from tests.data_export_world import NOW, make_world
+from tests.factories import AdministratorFactory
 
 
 @pytest.fixture
@@ -212,6 +214,8 @@ def test_everything_is_built_up_again_from_the_export_alone(world, exported, tmp
     again.mkdir()
     second = _export(again)
     for model in catalogue.exported_models():
+        if model._meta.label == "accounts.User":  # switched off on purpose
+            continue
         name = f"andmed/{model._meta.label}.jsonl"
         assert (second / name).read_bytes() == (exported / name).read_bytes(), name
 
@@ -223,8 +227,13 @@ def test_the_guards_are_back_on_and_nobody_can_sign_in(world, exported):
     with connection.cursor() as cursor:
         cursor.execute("SELECT count(*) FROM pg_trigger WHERE tgenabled = 'D'")
         assert cursor.fetchone() == (0,)
+    assert '"is_active":true' in (exported / "andmed/accounts.User.jsonl").read_text(
+        encoding="utf-8"
+    ).replace(" ", "")
+    assert not persona_candidates().exists()
     for user in apps.get_model("accounts.User").objects.all():
         assert not user.has_usable_password()
+        assert not user.is_active
         assert user.capability_overrides == {}
 
 
@@ -247,6 +256,60 @@ def test_it_never_loads_into_a_register_in_use(world, tmp_path):
 
     with pytest.raises(CommandError, match="not empty"):
         _load(root)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "label",
+    [
+        "accounts.User",
+        "matters.Matter",
+        "documents.Document",
+        "legacy_import.PostipoissLetter",
+        "legacy_import.LegacySourcePage",
+        "legacy_import.OpinionArchiveBinary",
+    ],
+)
+def test_one_kind_of_row_is_enough_to_refuse(world, tmp_path, monkeypatch, label):
+    """A loading that stopped half way may hold letters and no Teema. Nothing is deleted."""
+    root = _export(tmp_path)
+    assert label in load._MUST_BE_EMPTY
+    monkeypatch.setattr(load, "_MUST_BE_EMPTY", (label,))
+    count = apps.get_model(label)._base_manager.count()
+
+    with pytest.raises(CommandError, match=f"not empty: {label}"):
+        _load(root)
+
+    assert apps.get_model(label)._base_manager.count() == count > 0
+
+
+@pytest.mark.django_db
+def test_a_packing_that_stops_names_every_folder_it_leaves(world, tmp_path, monkeypatch):
+    by = AdministratorFactory(capability_overrides={"accounts.manage": "allow"}).upn
+
+    def full(*args, **options):
+        raise exporter.NotEnoughSpace("the disk is full")
+
+    monkeypatch.setattr(parts, "_check_part", full)
+    said = StringIO()
+
+    with pytest.raises(CommandError, match="Not enough free space"):
+        call_command(
+            "export_all_data",
+            out=str(tmp_path),
+            by=by,
+            reason="proov",
+            reserve_gb=0,
+            zip_mb=1,
+            stdout=said,
+            stderr=said,
+        )
+
+    left = sorted(path for path in tmp_path.iterdir() if path.is_dir())
+    assert len([path for path in left if path.name.endswith(exporter.UNFINISHED)]) == 2
+    for folder in left:
+        if folder.name.endswith(exporter.UNFINISHED):
+            assert f"delete it: {folder}" in said.getvalue()
 
 
 @pytest.mark.django_db

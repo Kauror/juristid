@@ -10,6 +10,10 @@ HOW_TO = """Juristidi eksport ZIP-failidena
    Vali lühike sihtkaust: väga pikki failiteid Windows lahti ei paki.
 3. Sihtkausta tekib kaust «juristid». Ava seal Juristid.xlsx või index.html.
 
+Allalaaditud faili avab Excel kaitstud vaates. Vajuta seal «Luba redigeerimine» (Enable
+Editing). Kui Excel küsib lingi avamisel kinnitust, siis kinnita: link avab faili sellestsamast
+kaustast.
+
 Kui tahad kontrollida, kas allalaadimine õnnestus: failis kontrollsummad.txt on iga
 ZIP-faili SHA-256. Windowsis annab sama arvu PowerShelli käsk Get-FileHash.
 """

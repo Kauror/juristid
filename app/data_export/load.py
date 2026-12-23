@@ -51,6 +51,19 @@ _KEYS = {
 }
 
 
+#: Nothing a migration puts there: one row in any of them is somebody's register,
+#: or a loading that stopped half way.
+_MUST_BE_EMPTY = (
+    "accounts.User",
+    "matters.Matter",
+    "documents.Document",
+    "legacy_import.PostipoissLetter",
+    "legacy_import.LegacySourcePage",
+    "legacy_import.OpinionArchiveBinary",
+    "legacy_import.OneNotePageRevision",
+)
+
+
 class CannotLoad(Exception):
     pass
 
@@ -95,10 +108,15 @@ def _value(column: Any, value: Any) -> Any:
 
 
 def _complete(model: Any, row: dict[str, Any]) -> dict[str, Any]:
-    """Columns that never left: an account comes back as a name, without a way in."""
+    """Columns that never left, and an account that comes back as a name only.
+
+    Switched off, whatever it was: where people share one password and pick who
+    they are, an active account could be picked without a password of its own.
+    """
     if model._meta.label == "accounts.User":
         row["upn"] = f"{row['id']}@eksport.invalid"
         row["password"] = make_password(None)
+        row["is_active"] = False
         row["updated_at"] = row["created_at"]
     return row
 
@@ -128,8 +146,9 @@ class Load:
         self.say("Checking the folder")
         check_unpacked(self.root)
         self._same_shape()
-        self._empty()
         with transaction.atomic():
+            # Here and not before: nothing is deleted that this very moment did not show empty.
+            self._empty()
             tables = [model._meta.db_table for model in self.models]
             with connection.cursor() as cursor:
                 guarded = self._guards(cursor, tables)
@@ -161,7 +180,12 @@ class Load:
             )
 
     def _empty(self) -> None:
-        for label in ("matters.Matter", "accounts.User", "documents.Document"):
+        tables = [apps.get_model(label)._meta.db_table for label in _MUST_BE_EMPTY]
+        with connection.cursor() as cursor:
+            # Nobody writes between this look and the deleting.
+            names = ", ".join(map(_quoted, tables))
+            cursor.execute(f"LOCK TABLE {names} IN SHARE ROW EXCLUSIVE MODE")
+        for label in _MUST_BE_EMPTY:
             if apps.get_model(label)._base_manager.exists():
                 raise CannotLoad(f"the database is not empty: {label} has rows")
 
@@ -214,8 +238,9 @@ class Load:
         for model in self.models:
             here = (rows.to_json(row) for row in rows.table_rows(model))
             different = 0
-            there = _lines(self.root, model)
-            for line in there:
+            for line in _lines(self.root, model):
+                if model._meta.label == "accounts.User":
+                    line = rows.to_json({**json.loads(line), "is_active": False})
                 different += next(here, None) != line
             different += sum(1 for _ in here)
             if different:

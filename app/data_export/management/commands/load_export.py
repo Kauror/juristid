@@ -5,7 +5,7 @@
 For a new installation, or to prove that an export holds everything
 (docs/data-export.md). The database must be migrated and hold no Teema, no file
 and no account, so it cannot be aimed at a register in use. Accounts come back
-as names without a way to sign in. Exit 1 when anything differs from the export.
+as names, switched off and without a password. Exit 1 when anything differs from the export.
 """
 
 from __future__ import annotations

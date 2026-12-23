@@ -86,7 +86,8 @@ It ends with `Complete.`, or with exit code 1 and what differs. The check counts
 compares it with the database: Teemad, every kind of record on a Teema, every row of every table, every file, and
 every file's content by reading it back.
 
-* A folder still called `….pooleli` was not finished. Delete it and start again.
+* A folder still called `….pooleli` was not finished. There can be two, the folder and its ZIP files, and both are as
+  confidential as a finished export. The command and the host script name them. Delete them and start again.
 * `puudu.csv`, `juristidi_oma` = `jah`: Juristid should have this file and does not have it intact. The export is
   not complete; go to RECOVERY.md Scenario C.
 * `juristidi_oma` = `ei`: a file named on an old OneNote page whose content was never taken over. It is listed
@@ -108,8 +109,11 @@ Teema, a file or an account, so it cannot be aimed at a register in use. Everyth
 every key between rows is checked, and then every table is compared with the export line by line and every file by its
 checksum.
 
-People come back as names, without a password and without rights: an export holds neither. Make an administrator the way
-a new installation does. What `app/data_export/catalogue.py` leaves out (private notes, settings, the security log) is
-not there.
+People come back as names: switched off, without a password, and with a made-up address, whatever they were. That
+matters where people share one password and pick who they are, because an active account could be picked there. Their
+role does come back. Make an administrator the way a new installation does, then give each person who is to work there
+their real address and switch the account on in Haldus → Kasutajad. The comparison expects this one difference.
+
+What `app/data_export/catalogue.py` leaves out (private notes, settings, the security log) is not there.
 
 `tests/test_data_export_parts.py` does the whole round on invented data at every change.

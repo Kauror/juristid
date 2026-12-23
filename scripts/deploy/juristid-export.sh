@@ -123,7 +123,13 @@ OVERRIDE=""
 STARTED=0
 finish() {
   # The container first: while it reads, the locks stay.
-  if [ "$STARTED" = 1 ]; then docker rm -f "$CONTAINER" >/dev/null 2>&1 || true; fi
+  if [ "$STARTED" = 1 ]; then
+    docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+    # A killed export cannot say this itself.
+    for left in "$OUT"/juristid-eksport/*.pooleli; do
+      [ ! -d "$left" ] || note "UNFINISHED AND CONFIDENTIAL, delete it: $left"
+    done
+  fi
   [ -z "$OVERRIDE" ] || rm -f -- "$OVERRIDE"
   release_host_lock
 }
