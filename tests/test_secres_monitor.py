@@ -151,6 +151,7 @@ def world(tmp_path: Path) -> dict:
         "env": env,
         "env_file": env_file,
         "state": state,
+        "data": data,
         "notify_log": notify_log,
         "backups": backups,
         "dumps": dumps,
@@ -326,6 +327,89 @@ def test_a_degraded_healthz_and_a_dead_database_are_critical(world: dict) -> Non
     sent = _sent(world)
     assert any(line.startswith("alert | CRIT healthz | ") and "HTTP 503" in line for line in sent)
     assert any(line.startswith("alert | CRIT db | ") for line in sent)
+
+
+# -- while an update has the site closed (docs/adr/0273) --------------------
+
+
+@pytest.fixture
+def update(world: dict, tmp_path: Path):
+    """`update(began)`: a live process under the updater's name holds the host lock."""
+    lock = tmp_path / "host-lock"
+    lock.mkdir()
+    state = world["data"] / "update"
+    state.mkdir()
+    script = tmp_path / "juristid-update.sh"
+    script.write_text(
+        'printf "owner=update pid=%s x\\n" "$$" >"$1/owner.new"; mv "$1/owner.new" "$1/owner"\n'
+        "while :; do sleep 0.2; done\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    started: list[subprocess.Popen[bytes]] = []
+
+    def begin(*, minutes_ago: int = 5, alive: bool = True, name: Path = script) -> dict[str, str]:
+        began = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(time.time() - minutes_ago * 60))
+        (state / "journal").write_text(
+            f"PHASE=changing\nATTEMPT={state.as_posix()}/attempts/5-{began}.AbC123\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+        process = subprocess.Popen([BASH, name.as_posix(), lock.as_posix()])  # noqa: S603
+        started.append(process)
+        for _ in range(100):
+            if (lock / "owner").exists():
+                break
+            time.sleep(0.1)
+        if not alive:
+            process.kill()
+            process.wait()
+        return {"JURISTID_HOST_LOCK": lock.as_posix(), "STUB_HTTP_CODE": "503"}
+
+    yield begin
+    for process in started:
+        process.kill()
+        process.wait()
+
+
+CLOSED = "web intake-reader searchindex intake-sweeper notifications intake-parser batch-parser"
+
+
+def test_a_running_update_is_no_alarm(world: dict, update) -> None:
+    done = _run(world, "--tier", "fast", STUB_DOWN=CLOSED, **update())
+    assert done.returncode == 0, done.stderr
+    assert _sent(world) == []
+    # And no «ok» either: an alarm from before the update is not called off by it.
+    assert not (world["state"] / "containers").exists()
+    assert not (world["state"] / "healthz").exists()
+
+
+def test_a_running_update_hides_nothing_else(world: dict, update) -> None:
+    _run(world, "--tier", "fast", STUB_DOWN=f"{CLOSED} db tunnel", STUB_PG_ISREADY="2", **update())
+    sent = _sent(world)
+    [containers] = [line for line in sent if "CRIT containers" in line]
+    assert " db(" in containers and " tunnel(" in containers and " web(" not in containers
+    assert any("CRIT db" in line for line in sent)
+
+
+@pytest.mark.parametrize("why", ["dead", "too long", "a person", "no journal", "another process"])
+def test_an_update_that_does_not_run_is_an_alarm(world: dict, update, tmp_path, why: str) -> None:
+    other = tmp_path / "something-else.sh"
+    other.write_bytes((tmp_path / "juristid-update.sh").read_bytes())
+    change: dict = {
+        "dead": {"alive": False},
+        "too long": {"minutes_ago": 121},
+        "another process": {"name": other},
+    }.get(why, {})
+    overrides = update(**change)
+    if why == "a person":
+        (world["data"] / "update" / "NEEDS-A-PERSON").write_text("x")
+    if why == "no journal":
+        (world["data"] / "update" / "journal").unlink()
+    _run(world, "--tier", "fast", STUB_DOWN=CLOSED, **overrides)
+    sent = _sent(world)
+    assert any("CRIT containers" in line and " web(" in line for line in sent)
+    assert any("CRIT healthz" in line for line in sent)
 
 
 def test_a_dry_run_prints_and_neither_sends_nor_writes_state(world: dict) -> None:

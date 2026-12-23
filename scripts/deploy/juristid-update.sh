@@ -13,7 +13,8 @@
 # THE ORDER
 #
 #   site open     copy, verify, load the image; the running version, the disk, the locks; the
-#                 migrations the new version would run must be exactly the signed ones
+#                 migrations the new version would run must be exactly the signed ones,
+#                 and the running version has to be ready itself
 #   site closed   stop every service that runs our image; back up and verify the set (level 2);
 #                 migrate and run the recorded data steps; a trial start in a container nobody
 #                 can reach
@@ -331,6 +332,8 @@ go_back() {
       [ "$PREVIOUS_WORKS" = true ] ||
         person_needed "$why; the previous version is not proven on this data, and no backup is restored after opening"
       phase stepping-back # From here an interrupted run does not try the new version again.
+      # The database keeps these. The release that repairs this one signs them once more.
+      jq -r '.migrations[]' "$ATTEMPT/release.json" >>"$STATE/ahead"
       stop_services || person_needed "$why; the services could not be stopped"
       ;;
   esac
@@ -355,7 +358,7 @@ open_site() {
   printf 'SEQUENCE=%s\nREVISION=%s\nVERSION=%s\nPREVIOUS_TAG=%s\n' \
     "$SEQUENCE" "$REVISION" "$VERSION" "$PREVIOUS_TAG" >"$INSTALLED.new"
   mv -f -- "$INSTALLED.new" "$INSTALLED"
-  rm -f -- "$JOURNAL"
+  rm -f -- "$JOURNAL" "$STATE/ahead"
   finish installed ""
   exit 0
 }
@@ -484,8 +487,19 @@ rm -f -- "${WORK:?}/$ARCHIVE"
 once "$TARGET_TAG" 600 web python manage.py showmigrations --plan --no-color </dev/null \
   >"$WORK/plan" 2>"$WORK/plan-errors" || refuse "the new version could not read the database's migrations"
 sed -nE 's/^\[ \] +([a-z0-9_]+\.[0-9a-z_]+).*/\1/p' "$WORK/plan" | sort >"$WORK/planned-migrations"
-cmp -s "$WORK/planned-migrations" "$WORK/signed-migrations" ||
+# After a way back from an opened version the database already has that version's migrations
+# (`ahead`). Those may be missing from the plan; anything else has to be exactly as signed.
+touch "$STATE/ahead"
+sort -u "$STATE/ahead" | comm -23 "$WORK/signed-migrations" - | cmp -s "$WORK/planned-migrations" - ||
   refuse "the migrations here are not the signed ones: $(tr '\n' ' ' <"$WORK/planned-migrations")"
+
+# A version that is not ready before the update would make the new one's trial start fail too:
+# better to say so than to close the site for nothing. Not asked of an urgent release, which may
+# be the repair, nor after a way back, when the running version is older than its database.
+if [ "$(field .kind)" != urgent ] && [ ! -s "$STATE/ahead" ]; then
+  once "$PREVIOUS_TAG" 600 web python manage.py deployment_readiness --quiet </dev/null >"$WORK/ready" 2>&1 ||
+    refuse "the running version is not ready itself: $(sed -nE 's/^ +- //p' "$WORK/ready" | head -n 1 | cut -c1-300)"
+fi
 
 if [ "$CHECK" = 1 ]; then
   note "MAY BE INSTALLED $VERSION over ${PREVIOUS_REVISION:0:12}; services: $SERVICES"
