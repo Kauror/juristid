@@ -2,3 +2,12 @@
 # compare the schema itself with a fixed picture and read or write nothing a person has. One node id
 # (or its beginning, ending in *) a line (class or module::test, as junit names it), then two spaces, # and the reason.
 # scripts/ci/previous_on_new_schema.py reads it.
+
+tests.test_recovery_fingerprint_accuracy::test_a_fully_migrated_database_has_the_code_leaves_applied  # compares the list of migrations with the code's own
+tests.test_ops_kit::test_the_declared_table_counts_are_the_migrated_schema  # counts the tables
+tests.test_deployment_state::test_a_migrated_database_has_nothing_pending_and_nothing_unknown  # compares the list of migrations with the code's own
+# Readiness says "this build is older than its database", which is true here and is why the updater does not ask it on a way back.
+tests.test_deployment_state::test_a_migrated_deployment_reports_itself_ready  # readiness names the newer migration
+tests.test_deployment_state::test_a_build_that_knows_its_commit_passes  # readiness names the newer migration
+tests.test_deployment_state::test_readiness_reports_the_postgresql_major  # readiness names the newer migration
+tests.test_production_status::test_a_successful_run_writes_nothing  # the status report asks readiness

@@ -103,6 +103,8 @@ jobs:
           for shard in $(seq 1 14); do
             name="$(uv run python -c "import ci_slices; print(ci_slices.shard_environment('tests', $shard, 0)['POSTGRES_DB'])")"
             createdb -h localhost -U juristid -T juristid "test_$name"
+            # A copy does not carry the setting that a migration gave the database itself.
+            psql -h localhost -U juristid -d juristid -qc "ALTER DATABASE \"test_$name\" SET jit = off"
           done
 
       # `--reuse-db`: Django finds the database there, applies nothing (its own migrations are all in it) and keeps it.
