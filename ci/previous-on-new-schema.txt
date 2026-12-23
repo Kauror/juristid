@@ -1,0 +1,4 @@
+# Tests of the previous version that may fail on a database made by newer migrations, because they
+# compare the schema itself with a fixed picture and read or write nothing a person has. One node id
+# (or its beginning, ending in *) a line (class or module::test, as junit names it), then two spaces, # and the reason.
+# scripts/ci/previous_on_new_schema.py reads it.

@@ -1,0 +1,129 @@
+name: Previous version on the new database
+
+# When a release goes back after opening, the previous version runs on the database the new one migrated (docs/adr/0273).
+# This proves that it can: the previous version's OWN tests, its thousands of reads and writes, on databases that this
+# revision's migrations made. By hand before a release that migrates, with the version it follows; without an input, the
+# version before the newest migration.
+
+on:
+  workflow_dispatch:
+    inputs:
+      previous:
+        description: "The version that has to work on this revision's database (40 characters)"
+        required: false
+  pull_request:
+    paths:
+      - ".github/workflows/previous-on-new-schema.yml"
+      - "scripts/ci/previous_revision.sh"
+      - "ci/previous-on-new-schema.txt"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: previous-on-new-schema-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Previous version's tests, runner ${{ matrix.runner }} of 7
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [1, 2, 3, 4, 5, 6, 7]
+    services:
+      postgres:
+        image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+        env:
+          POSTGRES_DB: juristid
+          POSTGRES_USER: juristid
+          POSTGRES_PASSWORD: juristid
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U juristid -d juristid"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+          --tmpfs /var/lib/postgresql
+    env:
+      DJANGO_SECRET_KEY: ci-only-secret-not-used-anywhere-else
+      DJANGO_DEBUG: "0"
+      DJANGO_SECURE_SSL_REDIRECT: "0"
+      DEV_LOGIN_ENABLED: "0"
+      REAL_DATA_ALLOWED: "0"
+      POSTGRES_DB: juristid
+      POSTGRES_USER: juristid
+      POSTGRES_PASSWORD: juristid
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      POSTGRES_SSLMODE: disable
+      PGPASSWORD: juristid
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: true
+
+      - name: The two versions
+        env:
+          PREVIOUS: ${{ inputs.previous }}
+        run: |
+          set -euo pipefail
+          previous="${PREVIOUS:-$(bash scripts/ci/previous_revision.sh)}"
+          [[ "$previous" =~ ^[0-9a-f]{40}$ ]] || { echo "not a revision"; exit 1; }
+          git merge-base --is-ancestor "$previous" HEAD || { echo "$previous is not in this revision's history"; exit 1; }
+          git worktree add --detach ../previous "$previous"
+          echo "previous $previous" | tee -a "$GITHUB_STEP_SUMMARY"
+          uv sync --frozen
+          (cd ../previous && uv sync --frozen)
+
+      - name: Install the OCR runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends --yes tesseract-ocr tesseract-ocr-est tesseract-ocr-eng gawk
+
+      # The databases the previous version's tests will find ready, made by THIS revision's migrations.
+      - name: Migrate with the new version
+        run: |
+          set -euo pipefail
+          uv run python manage.py migrate --noinput
+          (cd ../previous && uv run python manage.py showmigrations --plan) | sed -E 's/^\[.\] +//' | sort >old.txt
+          uv run python manage.py showmigrations --plan | sed -E 's/^\[.\] +//' | sort >new.txt
+          comm -13 old.txt new.txt | tee added.txt
+          [ -s added.txt ] || { echo "the new version adds no migration: there is nothing to prove"; exit 1; }
+          cd ../previous
+          for shard in $(seq 1 14); do
+            name="$(uv run python -c "import ci_slices; print(ci_slices.shard_environment('tests', $shard, 0)['POSTGRES_DB'])")"
+            createdb -h localhost -U juristid -T juristid "test_$name"
+          done
+
+      # `--reuse-db`: Django finds the database there, applies nothing (its own migrations are all in it) and keeps it.
+      - name: The previous version's tests
+        working-directory: ../previous
+        run: >-
+          uv run python scripts/ci/run_slices.py run --suite tests
+          --runner ${{ matrix.runner }} --runners 7 --
+          uv run pytest --reuse-db
+          --shard-count=14 --shard-index={shard}
+          --junitxml=artifacts/junit-tests-{shard}.xml || true
+
+      - name: Only the failures that were looked at
+        run: uv run python scripts/ci/previous_on_new_schema.py ../previous/artifacts ci/previous-on-new-schema.txt
+
+      - name: Reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: previous-on-new-schema-${{ matrix.runner }}
+          path: |
+            ${{ github.workspace }}/../previous/artifacts/junit-tests-*.xml
+            ${{ github.workspace }}/../previous/artifacts/tests-*.log
+          retention-days: 14
