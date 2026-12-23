@@ -37,6 +37,7 @@ from app.accounts.enums import AuthMode, CredentialTokenPurpose
 from app.accounts.models import User
 from app.audit.enums import SecurityEventType
 from app.audit.services import record_security_event
+from app.core import outbound
 
 logger = logging.getLogger(__name__)
 
@@ -80,8 +81,10 @@ def delivery_enabled() -> bool:
     """Both switches on, in the one mode account mail belongs to."""
     from app.accounts.shared_gate import current_mode
 
-    return bool(getattr(settings, "ACCOUNT_EMAIL_DELIVERY_ENABLED", False)) and (
-        current_mode() == AuthMode.LOCAL_PASSWORD
+    return (
+        bool(getattr(settings, "ACCOUNT_EMAIL_DELIVERY_ENABLED", False))
+        and current_mode() == AuthMode.LOCAL_PASSWORD
+        and not outbound.is_closed()
     )
 
 

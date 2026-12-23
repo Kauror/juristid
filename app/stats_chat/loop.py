@@ -23,6 +23,7 @@ from typing import Any
 from django.conf import settings
 from django.utils import timezone
 
+from app.core import outbound
 from app.stats_chat import access, answer, tools
 
 logger = logging.getLogger(__name__)
@@ -123,6 +124,7 @@ def system_prompt(today: str) -> str:
 
 
 def _make_client(timeout: float, recorder: Any) -> Any:
+    outbound.require_open("model")
     import anthropic  # imported here: nothing loads it while the module is off
 
     hooked = getattr(anthropic, "DefaultHttpxClient", None)

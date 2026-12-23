@@ -36,6 +36,8 @@ from urllib.parse import parse_qs, urlsplit
 
 from django.conf import settings
 
+from app.core import outbound
+
 logger = logging.getLogger(__name__)
 
 TIMEOUT_SECONDS = 20
@@ -105,6 +107,8 @@ def survey_ref(url: str) -> tuple[str, int] | None:
 
 
 def _call(host: str, method: str, params: list[Any]) -> Any:
+    if outbound.is_closed():
+        raise SurveyError("LimeSurvey ühendus ei ole seadistatud")
     body = json.dumps({"method": method, "params": params, "id": 1}).encode()
     request = urllib.request.Request(
         f"https://{host}{RPC_PATH}",

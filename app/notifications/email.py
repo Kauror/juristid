@@ -16,6 +16,7 @@ from typing import Any
 from django.conf import settings
 
 from app.accounts.enums import AuthMode
+from app.core import outbound
 
 #: The modes in which an account is a verified individual.
 INDIVIDUAL_MODES: frozenset[str] = frozenset(
@@ -28,7 +29,11 @@ EMAIL_NOT_YET = "E-posti teavitused lisanduvad isikupõhise sisselogimisega."
 
 def email_delivery_allowed() -> bool:
     mode = str(getattr(settings, "AUTH_MODE", "") or "").strip().lower()
-    return mode in INDIVIDUAL_MODES and bool(getattr(settings, "NOTIFICATION_EMAIL_ENABLED", False))
+    return (
+        mode in INDIVIDUAL_MODES
+        and bool(getattr(settings, "NOTIFICATION_EMAIL_ENABLED", False))
+        and not outbound.is_closed()
+    )
 
 
 def deliver_email(user: Any, item: Any) -> bool:

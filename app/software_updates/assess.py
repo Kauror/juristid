@@ -20,6 +20,7 @@ from typing import Any
 from django.db import transaction
 from django.utils import timezone
 
+from app.core import outbound
 from app.register_watch import ai_call
 from app.software_updates import reading
 from app.software_updates.models import Assessment, AssessmentSetting, WatchReading
@@ -138,6 +139,8 @@ def run(*, client: Any = None, force: bool = False) -> Outcome:
     watch = reading.latest()
     if not switch.enabled:
         return Outcome("off", "the assessment is switched off in Haldus")
+    if outbound.is_closed():
+        return Outcome("off", "only the live instance asks a model")
     if not force and not due(watch, switch):
         return Outcome("nothing", "nothing new to assess")
     if watch is None or not watch.readable:

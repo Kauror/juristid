@@ -40,6 +40,7 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 
 from django.conf import settings
 
+from app.core import outbound
 from app.matters.publication_kind import KODA_HOSTS
 
 #: Seconds for each request; the preview is a convenience, never a wait.
@@ -191,7 +192,7 @@ def _fetch(url: str) -> str:
 
 def fetch_publication_title(url: str | None) -> str:
     """The koda.ee page's title, or ``""`` — never an exception."""
-    if not getattr(settings, "PUBLICATION_TITLE_FETCH", False):
+    if not getattr(settings, "PUBLICATION_TITLE_FETCH", False) or outbound.is_closed():
         return ""
     target = fetchable_url(url)
     if not target:

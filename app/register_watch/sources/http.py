@@ -51,6 +51,8 @@ from typing import Any
 
 from django.conf import settings
 
+from app.core import outbound
+
 #: adr.rik.ee is RIK's shared public register (the ministries' ADR): an HTML search form.
 ALLOWED_HOSTS = frozenset(
     {"api.riigikogu.ee", "dok.hm.ee", "adr.envir.ee", "adr.rik.ee", "valitsus.ee"}
@@ -384,6 +386,8 @@ def _fetch(opener: Any, request: Any, host: str, limit: int, deadline: float | N
     even when what was read looks complete, so a truncated file is never taken
     for the file; a call stopped by its deadline is `DeadlineExceeded`.
     """
+    if outbound.is_closed():
+        raise FetchError("registrite lugemine on välja lülitatud")
     deadline = call_deadline(deadline)
     dog = _Watchdog(deadline)
     dog_token = _WATCHDOG.set(dog)
