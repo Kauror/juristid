@@ -76,7 +76,8 @@
 #   D.started    written once the cycle holds its lock, before any step
 #   D.outcomes   one line per step as it ends (how far an interrupted night got)
 #   D.completed  the night's summary, written last
-#   D.refused    the cycle could not take its lock (a release or a restore held it)
+#   D.refused    the cycle could not take its lock (a release or a restore held it), or
+#                the instance role is neither live nor test (docs/adr/0271)
 #   D.recovered  an authorised --manual run's summary for night D
 # A night with D.started is never started again by cron: a cycle that died
 # halfway is reported by the daily monitor (juristid-monitor.sh) and recovered
@@ -220,7 +221,10 @@ if [ "$PLAN" = 1 ]; then
   echo "Nightly cycle plan (docs/adr/0229) — writes nothing, runs nothing."
   echo "UTC $(date -u -d "@$NOW" +%FT%TZ) = Tallinn $TALLINN_DATE $TALLINN_TIME (UTC+$TALLINN_OFFSET)"
   if [ -n "$reason" ]; then echo "Decision: NOT_DUE $reason (this firing exits at once)"; else echo "Decision: DUE"; fi
-  if instance_is_closed "$APP_ENV"; then echo "TEST INSTANCE: JURISTID_INSTANCE_ROLE is not live; nothing would run (docs/adr/0271)"; fi
+  case "$(instance_kind "$APP_ENV")" in
+    test) echo "TEST INSTANCE: JURISTID_INSTANCE_ROLE is test; nothing would run (docs/adr/0271)" ;;
+    unknown) echo "REFUSED: JURISTID_INSTANCE_ROLE is neither live nor test; nothing would run (docs/adr/0271)" ;;
+  esac
   if [ -e "$NIGHTLY_DIR/PAUSED" ]; then echo "PAUSED: $NIGHTLY_DIR/PAUSED is present; nothing would run"; fi
   echo "Locks: $JURISTID_CYCLE_LOCK (whole cycle) > $SYNC_LOCK (lovable) > $HOST_LOCK (each step)"
   # Read-only: the plan names a stale host lock, it never takes one over (OPS-07).
@@ -273,12 +277,19 @@ say() { printf '%s %s\n' "$(date -u +%FT%TZ)" "$*" >>"$LOG"; }
 START=$(date -u +%s)
 SINCE=$(date -u -d "@$START" +%FT%TZ)
 say "START nightly cycle $RUN_NAME, Tallinn $TALLINN_DATE $TALLINN_TIME (UTC+$TALLINN_OFFSET)"
-# A test instance has no nights (docs/adr/0271): not by cron and not by --manual.
-if instance_is_closed "$APP_ENV"; then
-  say "SKIP not the live instance (JURISTID_INSTANCE_ROLE in $APP_ENV)"
-  printf 'not-live %s\n' "$(date -u +%FT%TZ)" >"$STATE_DIR/$RUN_NAME.completed"
-  exit 0
-fi
+# A test instance has no nights (docs/adr/0271): not by cron and not by --manual. A role that
+# is a mistake runs nothing either, but as a refused night, which the monitor reports.
+case "$(instance_kind "$APP_ENV")" in
+  live) ;;
+  test)
+    say "SKIP not the live instance (JURISTID_INSTANCE_ROLE in $APP_ENV)"
+    printf 'not-live %s\n' "$(date -u +%FT%TZ)" >"$STATE_DIR/$RUN_NAME.completed"
+    exit 0 ;;
+  *)
+    say "FAIL JURISTID_INSTANCE_ROLE in $APP_ENV is neither live nor test"
+    printf 'refused %s role: JURISTID_INSTANCE_ROLE is neither live nor test\n' "$(date -u +%FT%TZ)" >"$STATE_DIR/$RUN_NAME.refused"
+    exit 1 ;;
+esac
 if [ -e "$NIGHTLY_DIR/PAUSED" ]; then
   say "SKIP paused on the host ($NIGHTLY_DIR/PAUSED)"
   printf 'paused %s\n' "$(date -u +%FT%TZ)" >"$STATE_DIR/$RUN_NAME.completed"

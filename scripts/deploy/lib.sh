@@ -264,12 +264,18 @@ instance_role() {
     tail -n 1 | tr -d "\r\"'[:space:]" | tr '[:upper:]' '[:lower:]'
 }
 
-# instance_is_closed ENV_FILE → 0 for a test instance and for a role nobody knows, as
-# app/core/outbound.py `is_closed`: a typing mistake must not open anything.
-instance_is_closed() {
+# instance_kind ENV_FILE → `live`, `test` or `unknown`. Unknown is every other value: a
+# typing mistake, `live # a comment` (Compose drops the comment, `docker run --env-file`
+# keeps it) or a file that cannot be read. Three answers, because it goes two ways:
+#   what reaches outside runs only when `live`, as app/core/outbound.py `is_closed`;
+#   what protects the data (the nightly backup, the monitor) rests only when `test`,
+#   so a mistake in the file never switches the live instance's backups off in silence.
+# Unknown is always a failure somebody hears about, never a finished night.
+instance_kind() {
   case "$(instance_role "$1")" in
-    '' | live) return 1 ;;
-    *) return 0 ;;
+    '' | live) printf 'live' ;;
+    test) printf 'test' ;;
+    *) printf 'unknown' ;;
   esac
 }
 

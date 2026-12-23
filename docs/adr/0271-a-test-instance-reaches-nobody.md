@@ -37,6 +37,9 @@ list somebody forgets one line of.
    a test instance the nightly cycle, the older register's sync, the monitor (checks, alerts, heartbeat) and the nightly
    backup end at once and well. Still working there: `juristid-backup.sh`, the verification and the restore, which an
    update needs, and the monitor's `logs` tier, which copies the containers' logs aside before a release.
+   A role that is neither word goes two ways. What reaches outside stays shut: the cycle and the sync refuse, as a
+   failure the monitor reports. What protects the data goes on: the backup is made and the monitor checks everything,
+   and both say the role is wrong. A mistake in that line must never stop the live instance's backups in silence.
 
 Sign-in stays: reading the identity provider's public keys is not a way out, and without it nobody could sign in.
 
