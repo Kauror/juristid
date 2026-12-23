@@ -17,7 +17,7 @@
 #   site closed   stop every service that runs our image; back up and verify the set (level 2);
 #                 migrate and run the recorded data steps; a trial start in a container nobody
 #                 can reach
-#   site open     start what ran before, on the new version
+#   site open     start what ran before, on the new version, and watch it for half an hour
 #
 # GOING BACK
 #
@@ -79,11 +79,7 @@ wait_for() { note "WAITS $*"; exit 3; }
 if [ "$(id -u)" = 0 ]; then
   case "$(stat -c '%a' "$CONFIG")" in 600 | 400) ;; *) refuse "$CONFIG must be mode 600" ;; esac
 fi
-setting() {
-  local line
-  line="$(grep -E "^$1=" "$CONFIG" | tail -n 1 || true)"
-  printf '%s' "${line#"$1="}"
-}
+setting() { update_setting "$CONFIG" "$1"; }
 KEY_CLASS="$(setting UPDATE_KEY_CLASS)"
 SIGNERS="$(setting UPDATE_SIGNERS_FILE)"
 JURISTID_COMPOSE_FILE="$(setting UPDATE_COMPOSE_FILE)"
@@ -207,29 +203,51 @@ sql() {
   stack "$PREVIOUS_TAG" exec -T db psql -X -U juristid -d "$1" -At -v ON_ERROR_STOP=1 -c "$2" </dev/null
 }
 
-# «service container image» of every running container of the stack, one-off ones marked.
+# «service container image» of every container of the stack that is up or restarting, one-off
+# ones marked. More arguments are more filters.
 running_containers() {
-  docker ps --filter "label=com.docker.compose.project=$JURISTID_PROJECT" --format \
+  docker ps "$@" --filter "label=com.docker.compose.project=$JURISTID_PROJECT" --format \
     '{{.Label "com.docker.compose.oneoff"}}|{{.Label "com.docker.compose.service"}}|{{.Names}}|{{.Image}}'
 }
 
-# start_version TAG: what ran before, on TAG, and `web` answering. Nothing else is started.
+# answers TAG: does `web` answer?
+answers() {
+  stack "$1" exec -T web python -c \
+    "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/healthz', timeout=20)" \
+    </dev/null >/dev/null 2>&1
+}
+
+# all_run TAG: is everything that ran before up, on TAG, and not restarting?
+all_run() {
+  local service image names
+  names="$(running_containers --filter status=running)" || return 1
+  for service in $SERVICES; do
+    image="$(awk -F'|' -v s="$service" '$1 != "True" && $2 == s {print $4}' <<<"$names")"
+    [ "$image" = "$IMAGE:$1" ] || { note "$service runs ${image:-nothing}, not $IMAGE:$1"; return 1; }
+  done
+}
+
+# start_version TAG: what ran before, on TAG. Nothing else is started.
 start_version() {
-  local tag="$1" waited=0 service container names
+  local waited=0
   # shellcheck disable=SC2086 # a list of service names
-  stack "$tag" up -d --no-build --no-deps $SERVICES || return 1
-  while :; do
-    if stack "$tag" exec -T web python -c \
-      "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/healthz', timeout=4)" \
-      </dev/null >/dev/null 2>&1; then break; fi
+  stack "$1" up -d --no-build --no-deps $SERVICES || return 1
+  until answers "$1"; do
     [ "$waited" -lt "${JURISTID_UPDATE_START_SECONDS:-300}" ] || return 1
     sleep 5
     waited=$((waited + 5))
   done
-  names="$(running_containers)"
-  for service in $SERVICES; do
-    container="$(awk -F'|' -v s="$service" '$1 != "True" && $2 == s {print $4}' <<<"$names")"
-    [ "$container" = "$IMAGE:$tag" ] || { note "$service runs ${container:-nothing}, not $IMAGE:$tag"; return 1; }
+  all_run "$1"
+}
+
+# watch_version TAG: half an hour with people on it. Three bad looks in a row, a minute apart,
+# are a failure; one is a busy moment.
+watch_version() {
+  local bad=0 end=$((SECONDS + ${JURISTID_UPDATE_WATCH_SECONDS:-1800}))
+  while [ "$SECONDS" -lt "$end" ]; do
+    sleep "${JURISTID_UPDATE_LOOK_SECONDS:-60}"
+    if answers "$1" && all_run "$1"; then bad=0; else bad=$((bad + 1)); fi
+    [ "$bad" -lt 3 ] || return 1
   done
 }
 
@@ -286,7 +304,7 @@ go_back() {
         person_needed "$why; the backup could not be restored. The site is closed; the set is $SET_DIR"
       phase restored
       ;;
-    opening)
+    opening | watching)
       [ "$PREVIOUS_WORKS" = true ] ||
         person_needed "$why; the previous version is not proven on this database, and no backup is restored after opening"
       stop_services || person_needed "$why; the services could not be stopped"
@@ -298,11 +316,18 @@ go_back() {
   exit 4
 }
 
-opened() {
-  printf 'SEQUENCE=%s\nREVISION=%s\nVERSION=%s\n' "$SEQUENCE" "$REVISION" "$VERSION" >"$INSTALLED.new"
+# open_site: never returns. The release counts as installed when the watch has passed.
+open_site() {
+  phase opening
+  start_version "$TARGET_TAG" || go_back "the new version did not come up"
+  phase watching
+  watch_version "$TARGET_TAG" || go_back "the new version stopped answering"
+  printf 'SEQUENCE=%s\nREVISION=%s\nVERSION=%s\nPREVIOUS_TAG=%s\n' \
+    "$SEQUENCE" "$REVISION" "$VERSION" "$PREVIOUS_TAG" >"$INSTALLED.new"
   mv -f -- "$INSTALLED.new" "$INSTALLED"
   rm -f -- "$JOURNAL"
   finish installed ""
+  exit 0
 }
 
 # -- an interrupted run comes first -----------------------------------------------------
@@ -313,10 +338,7 @@ if [ -e "$JOURNAL" ]; then
   exec > >(tee -a "$ATTEMPT/log") 2>&1
   note "an update to $VERSION was interrupted in phase $PHASE"
   take_host_lock update || wait_for "the host lock is held ($(host_lock_owner))"
-  if [ "$PHASE" = opening ] && start_version "$TARGET_TAG"; then
-    opened
-    exit 0
-  fi
+  case "$PHASE" in opening | watching) open_site ;; esac
   go_back "interrupted in phase $PHASE"
 fi
 [ "$RESUME" = 0 ] || { note "nothing was unfinished"; exit 0; }
@@ -390,6 +412,7 @@ esac
 
 # -- 3. the image, and the migrations it would run --------------------------------------------
 
+printf '%s\n' "$TARGET_TAG" >>"$STATE/loaded"
 gzip -dc -- "$WORK/$ARCHIVE" | docker load >/dev/null || refuse "the image could not be loaded"
 loaded="$(docker image inspect --format '{{.Id}}' "$IMAGE:$TARGET_TAG" 2>/dev/null)" ||
   refuse "the archive did not hold $IMAGE:$TARGET_TAG"
@@ -427,6 +450,7 @@ JURISTID_HOST_LOCK_FROM_UPDATE=1 JURISTID_UPDATE_REVISION="$PREVIOUS_REVISION" \
   >"$ATTEMPT/backup.txt" 2>&1 </dev/null || go_back "the backup failed"
 SET_DIR="$(sed -nE 's/^  backup set   (.+)$/\1/p' "$ATTEMPT/backup.txt" | head -n 1)"
 [ -n "$SET_DIR" ] && [ -f "$SET_DIR/database.dump" ] || go_back "the backup left no set"
+printf '%s\n' "$SET_DIR" >>"$STATE/sets"
 bash "$SCRIPT_DIR/juristid-verify-backup.sh" --project "$JURISTID_PROJECT" \
   --compose-file "$JURISTID_COMPOSE_FILE" --set "$SET_DIR" --backup-root "$BACKUP_ROOT" --level 2 --record \
   >"$ATTEMPT/verify.txt" 2>&1 </dev/null || go_back "the backup did not verify"
@@ -502,6 +526,4 @@ once "$TARGET_TAG" 900 web sh -c "$trial" </dev/null || go_back "the trial start
 
 # -- 6. the site opens -------------------------------------------------------------------------------
 
-phase opening
-start_version "$TARGET_TAG" || go_back "the new version did not come up"
-opened
+open_site

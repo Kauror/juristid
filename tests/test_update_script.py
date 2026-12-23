@@ -24,6 +24,7 @@ from tests.test_nightly_cycle_script import FAKE_FLOCK
 from tests.test_release_json import KEYGEN, OLD, ROOT, _doc, _image, _raw, needs_tools
 
 BASH = shutil.which("bash") or "bash"
+NIGHT, DAY = 1798164000, 1798200000  # 25.12.2026 02:00 and 12:00 UTC
 NEW_TAG, OLD_TAG = "a" * 12, OLD[:12]
 ARCHIVE = gzip.compress(b"not really an image", mtime=0)
 RUNNING = ("batch-parser", "mcp", "notifications", "web")
@@ -81,7 +82,15 @@ fi
 shift; service="$1"; shift
 if [ "$service" = web ]; then
   grep -q '^web|' running || exit 1
-  case "$1" in cat) cat web-revision ;; python) [ ! -e "fail-serve-$tag" ] || exit 1 ;; esac
+  case "$1" in
+    cat) cat web-revision ;;
+    python)
+      [ ! -e "fail-serve-$tag" ] || exit 1
+      # `serves-N`: it answers N times and then no more.
+      if [ -s "serves-$tag" ]; then
+        n="$(cat "serves-$tag")"; [ "$n" -gt 0 ] || exit 1; echo $((n - 1)) > "serves-$tag"
+      fi ;;
+  esac
   exit 0
 fi
 if [ "$1" = pg_restore ]; then
@@ -128,6 +137,9 @@ class Server:
 
     def __init__(self, root: Path) -> None:
         self.root = root
+        self.watch = "0"
+        self.key_class = "live"
+        self.now = NIGHT
         self.fake = root / "fake"
         self.data = root / "data"
         self.state = self.data / "update"
@@ -174,9 +186,11 @@ class Server:
         (self.root / "update.env").chmod(0o600)
 
     def publish(self, **change: Any) -> None:
-        image = _image(
-            archive_bytes=len(ARCHIVE), archive_sha256=hashlib.sha256(ARCHIVE).hexdigest()
-        )
+        image = {
+            **change.pop("image", _image()),
+            "archive_bytes": len(ARCHIVE),
+            "archive_sha256": hashlib.sha256(ARCHIVE).hexdigest(),
+        }
         doc = _doc(image=image, **change)
         shutil.rmtree(self.release, ignore_errors=True)
         self.release.mkdir()
@@ -185,7 +199,7 @@ class Server:
         subprocess.run(  # noqa: S603
             [
                 *(str(KEYGEN), "-Y", "sign", "-f", str(self.root / "live-key")),
-                *("-n", "juristid-release-live", str(self.release / "release.json")),
+                *("-n", f"juristid-release-{self.key_class}", str(self.release / "release.json")),
             ],
             check=True,
             capture_output=True,
@@ -198,12 +212,18 @@ class Server:
 
     def run(self, *arguments: str) -> subprocess.CompletedProcess[str]:
         chosen = arguments or ("--release-dir", str(self.release))
+        return self._script("juristid-update.sh", *chosen)
+
+    def tick(self) -> subprocess.CompletedProcess[str]:
+        return self._script("juristid-update-tick.sh")
+
+    def _script(self, name: str, *arguments: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(  # noqa: S603
             [
                 BASH,
-                str(self.scripts / "juristid-update.sh"),
+                str(self.scripts / name),
                 *("--config", str(self.root / "update.env")),
-                *chosen,
+                *arguments,
             ],
             capture_output=True,
             text=True,
@@ -211,11 +231,15 @@ class Server:
             check=False,
             env={
                 **os.environ,
+                "TZ": "UTC",
                 "PATH": f"{self.root / 'bin'}{os.pathsep}{os.environ['PATH']}",
                 "FAKE_DIR": str(self.fake),
                 "JURISTID_HOST_LOCK": str(self.root / "host-lock"),
                 "JURISTID_CYCLE_LOCK": str(self.root / "cycle-lock"),
                 "JURISTID_UPDATE_START_SECONDS": "0",
+                "JURISTID_UPDATE_WATCH_SECONDS": self.watch,
+                "JURISTID_UPDATE_LOOK_SECONDS": "0",
+                "JURISTID_UPDATE_NOW": str(self.now),
             },
         )
 
@@ -434,6 +458,16 @@ def test_after_opening_the_old_version_takes_over_the_same_database(server):
     assert server.serves(OLD_TAG)
     assert "pg_restore" not in server.calls()
     assert server.databases() == ["postgres", "juristid"]
+
+
+def test_a_version_that_stops_answering_in_its_first_half_hour_steps_back(server):
+    server.watch = "60"
+    server.put(f"serves-{NEW_TAG}", "4")
+    done = server.run()
+    assert done.returncode == 4, done.stdout + done.stderr
+    assert server.serves(OLD_TAG)
+    assert "stopped answering" in server.result()["step"]
+    assert "pg_restore" not in server.calls()
 
 
 def test_after_opening_an_unproven_release_never_goes_back_by_itself(server):

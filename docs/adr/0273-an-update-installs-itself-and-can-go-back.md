@@ -1,7 +1,7 @@
 # ADR 0273: An update installs itself and can go back
 
-**Status:** accepted 23.12.2026. This is the installing and the way back. Looking for a release, the hours it may run in,
-the watch after opening, messages, the timer and IT's guide are a change of their own.
+**Status:** accepted 23.12.2026. This is the installing and the way back. Looking for a release, the hours it
+may run in, the watch after opening, messages and the timer: docs/adr/0274.
 
 ## Context
 
