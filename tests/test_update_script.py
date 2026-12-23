@@ -358,7 +358,7 @@ def test_split_database_roles_migrate_through_the_migrator(server):
             1,
             "signed ones",
         ),
-        (lambda s: s.put("plan", "[X]  core.0005_instance_mark\n"), 1, "signed ones"),
+        (lambda s: s.put("plan", "[X]  core.0004_x\n"), 1, "signed ones"),
         (lambda s: s.put("image-id", "sha256:" + "e" * 64), 1, "the loaded image is"),
         (lambda s: s.put("image-id", ""), 1, "has no id"),
         (lambda s: s.put("web-revision", "c" * 40), 1, "the records say"),
@@ -516,26 +516,55 @@ def test_after_opening_the_old_version_takes_over_the_same_database(server):
     assert server.databases() == ["postgres", "juristid"]
 
 
-def test_after_a_way_back_the_repairing_release_installs(server):
-    """The database keeps 0005, and the version that runs calls itself older than it."""
-    server.put(f"fail-serve-{NEW_TAG}")
-    assert server.run().returncode == 4
-    (server.fake / f"fail-serve-{NEW_TAG}").unlink()
-    server.put("fail-deployment_readiness")
+REPAIR = ["core.0005_instance_mark", "core.0006_repair"]
+
+
+def _publish_repair(server: Server, sequence: int) -> None:
+    """The next ordinary release. The database has 0005, and what runs calls itself older."""
+    server.publish(sequence=sequence, migrations=REPAIR)
     server.put("plan", "[X]  core.0005_instance_mark\n[ ]  core.0006_repair\n")
-    both = ["core.0005_instance_mark", "core.0006_repair"]
-    server.publish(sequence=6, migrations=both, previous_works_on_schema=True)
+    server.put("fail-deployment_readiness")
+
+
+@pytest.mark.parametrize("power_cut", [False, True])
+def test_after_a_way_back_the_repairing_release_installs(server, power_cut):
+    server.put(f"fail-serve-{NEW_TAG}")
+    if power_cut:
+        server.put(f"die-up-{OLD_TAG}")
+        server.run()
+        assert "PHASE=stepping-back" in (server.state / "journal").read_text(encoding="utf-8")
+        assert server.run("--resume").returncode == 4
+    else:
+        assert server.run().returncode == 4
+    (server.fake / f"fail-serve-{NEW_TAG}").unlink()
+    _publish_repair(server, 6)
+    done = server.run()
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "applied here already: core.0005_instance_mark" in done.stdout
+    assert server.serves(NEW_TAG)
+
+
+def test_after_a_return_release_the_next_ordinary_one_installs(server):
+    assert server.run().returncode == 0
+    server.put("web-revision", _doc()["revision"])
+    back = _image(tag=f"juristid-main-web:{OLD_TAG}", archive=f"juristid-main-web-{OLD_TAG}.tar.gz")
+    change = {"is_return": True, "migrations": [], "image": back, "kind": "urgent"}
+    server.publish(revision=OLD, follows=[_doc()["revision"]], sequence=6, **change)
+    done = server.run()
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert server.serves(OLD_TAG)
+    server.put("web-revision", OLD)
+    _publish_repair(server, 7)
     done = server.run()
     assert done.returncode == 0, done.stdout + done.stderr
     assert server.serves(NEW_TAG)
-    assert not (server.state / "ahead").exists()
 
 
 def test_after_a_way_back_other_migrations_are_still_refused(server):
     server.put(f"fail-serve-{NEW_TAG}")
     assert server.run().returncode == 4
+    _publish_repair(server, 6)
     server.put("plan", "[X]  core.0005_instance_mark\n[ ]  core.0007_x\n")
-    server.publish(sequence=6, migrations=["core.0005_instance_mark", "core.0006_repair"])
     done = server.run()
     assert done.returncode == 1
     assert "signed ones" in done.stdout
