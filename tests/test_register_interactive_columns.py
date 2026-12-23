@@ -40,7 +40,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.core.enums import Visibility
-from app.matters import activity, register_dates, views
+from app.matters import activity, register_dates, register_views
 from app.matters.models import Matter
 from app.workflow.enums import ActionKind, DatePrecision, DateSemantics
 from tests import factories
@@ -397,7 +397,7 @@ def test_a_row_owner_is_the_filter_that_selects_them(signed_in, specialist):
 
 
 def test_the_next_action_menu_offers_the_existing_tegevus_semantics(signed_in, a_row):
-    from app.matters.views import NEXT_ACTION_LABELS
+    from app.matters.register_views import NEXT_ACTION_LABELS
 
     response = signed_in.get(REGISTER)
     head = thead_of(response)
@@ -530,7 +530,7 @@ def test_kuupaev_ascending_is_exact_and_puts_the_undated_last(signed_in, special
     )
     undated = matter(owner=specialist, title="Kuupäevata")
 
-    response = signed_in.get(REGISTER, {"jarjestus": views.DATE_SORT_ASC})
+    response = signed_in.get(REGISTER, {"jarjestus": register_views.DATE_SORT_ASC})
 
     assert titles_on(response) == [early.title, middle.title, late.title, undated.title]
     # And the dates on screen really are in that order.
@@ -551,7 +551,7 @@ def test_kuupaev_descending_is_exact_and_still_puts_the_undated_last(signed_in, 
     open_action(early, target_date=TODAY + timedelta(days=1))
     undated = matter(owner=specialist, title="Kuupäevata")
 
-    response = signed_in.get(REGISTER, {"jarjestus": views.DATE_SORT_DESC})
+    response = signed_in.get(REGISTER, {"jarjestus": register_views.DATE_SORT_DESC})
 
     assert titles_on(response) == [late.title, early.title, undated.title]
     assert dates_rendered(response)[-1] == "—"
@@ -586,7 +586,7 @@ def test_a_milestone_next_step_dates_its_row_and_sorts_by_that_date(signed_in, s
     )
     undated = matter(owner=specialist, title="Kuupäevata")
 
-    response = signed_in.get(REGISTER, {"jarjestus": views.DATE_SORT_ASC})
+    response = signed_in.get(REGISTER, {"jarjestus": register_views.DATE_SORT_ASC})
 
     assert titles_on(response) == [
         early.title,
@@ -682,20 +682,20 @@ def test_a_restricted_step_moves_neither_the_date_nor_the_row(client, specialist
     )
 
     client.force_login(factories.AdministratorFactory())
-    theirs = client.get(REGISTER, {"jarjestus": views.DATE_SORT_ASC})
+    theirs = client.get(REGISTER, {"jarjestus": register_views.DATE_SORT_ASC})
 
     assert titles_on(theirs) == []
     assert "Varjatud samm" not in body_of(theirs)
     assert estonian(hidden_day) not in body_of(theirs)
 
     client.force_login(specialist)
-    mine = client.get(REGISTER, {"jarjestus": views.DATE_SORT_ASC})
+    mine = client.get(REGISTER, {"jarjestus": register_views.DATE_SORT_ASC})
 
     assert titles_on(mine) == [subject.title, other.title]
     assert dates_rendered(mine)[0] == estonian(hidden_day)
 
     client.force_login(factories.ReaderFactory())
-    readers = client.get(REGISTER, {"jarjestus": views.DATE_SORT_ASC})
+    readers = client.get(REGISTER, {"jarjestus": register_views.DATE_SORT_ASC})
     assert titles_on(readers) == titles_on(mine)
     assert dates_rendered(readers) == dates_rendered(mine)
 
@@ -730,20 +730,20 @@ def test_a_restricted_step_dated_today_is_still_nowhere_on_the_page(client, spec
     )
 
     client.force_login(factories.AdministratorFactory())
-    theirs = client.get(REGISTER, {"jarjestus": views.DATE_SORT_ASC})
+    theirs = client.get(REGISTER, {"jarjestus": register_views.DATE_SORT_ASC})
 
     # No row, and the step's own words never reach the page.
     assert titles_on(theirs) == []
     assert "Varjatud tänane samm" not in body_of(theirs)
 
     client.force_login(specialist)
-    mine = client.get(REGISTER, {"jarjestus": views.DATE_SORT_ASC})
+    mine = client.get(REGISTER, {"jarjestus": register_views.DATE_SORT_ASC})
 
     assert titles_on(mine) == [subject.title, other.title]
     assert dates_rendered(mine)[0] == estonian(today)
 
     client.force_login(factories.ReaderFactory())
-    readers = client.get(REGISTER, {"jarjestus": views.DATE_SORT_ASC})
+    readers = client.get(REGISTER, {"jarjestus": register_views.DATE_SORT_ASC})
     assert titles_on(readers) == titles_on(mine)
     assert dates_rendered(readers) == dates_rendered(mine)
     assert "Varjatud tänane samm" in body_of(readers)
@@ -772,7 +772,7 @@ def test_an_approximate_step_sorts_on_its_day_and_prints_its_quarter(signed_in, 
         owner=specialist, title="Varasem teema", response_deadline=anchor - timedelta(days=1)
     )
 
-    response = signed_in.get(REGISTER, {"jarjestus": views.DATE_SORT_ASC})
+    response = signed_in.get(REGISTER, {"jarjestus": register_views.DATE_SORT_ASC})
 
     assert titles_on(response) == [earlier.title, approximate.title, later.title]
     assert "dateline--approximate" in body_of(response)
@@ -830,7 +830,7 @@ def test_viimane_tegevus_newest_first_is_exact(signed_in, specialist):
     recent = matter(owner=specialist, title="Hiljutine", received_date=TODAY - timedelta(days=2))
     silent = matter(owner=specialist, title="Vaikne", origin="LEGACY_IMPORT")
 
-    response = signed_in.get(REGISTER, {"jarjestus": views.ACTIVITY_SORT_NEWEST})
+    response = signed_in.get(REGISTER, {"jarjestus": register_views.ACTIVITY_SORT_NEWEST})
 
     assert titles_on(response) == [recent.title, old.title, silent.title]
     assert last_activity_rendered(response) == [
@@ -845,7 +845,7 @@ def test_viimane_tegevus_oldest_first_is_exact_and_keeps_the_unknown_last(signed
     recent = matter(owner=specialist, title="Hiljutine", received_date=TODAY - timedelta(days=2))
     silent = matter(owner=specialist, title="Vaikne", origin="LEGACY_IMPORT")
 
-    response = signed_in.get(REGISTER, {"jarjestus": views.ACTIVITY_SORT_OLDEST})
+    response = signed_in.get(REGISTER, {"jarjestus": register_views.ACTIVITY_SORT_OLDEST})
 
     assert titles_on(response) == [old.title, recent.title, silent.title]
     assert last_activity_rendered(response)[-1] == "—"
@@ -863,7 +863,7 @@ def test_the_latest_fact_wins_rather_than_the_most_canonical(signed_in, speciali
         owner=specialist, title="Ühe faktiga teema", received_date=TODAY - timedelta(days=3)
     )
 
-    response = signed_in.get(REGISTER, {"jarjestus": views.ACTIVITY_SORT_NEWEST})
+    response = signed_in.get(REGISTER, {"jarjestus": register_views.ACTIVITY_SORT_NEWEST})
 
     assert titles_on(response) == [subject.title, other.title]
 
@@ -889,14 +889,14 @@ def test_a_restricted_entry_moves_the_readers_column_as_the_owners(client, speci
     )
 
     client.force_login(factories.AdministratorFactory())
-    assert titles_on(client.get(REGISTER, {"jarjestus": views.ACTIVITY_SORT_NEWEST})) == []
+    assert titles_on(client.get(REGISTER, {"jarjestus": register_views.ACTIVITY_SORT_NEWEST})) == []
 
     client.force_login(specialist)
-    mine = client.get(REGISTER, {"jarjestus": views.ACTIVITY_SORT_NEWEST})
+    mine = client.get(REGISTER, {"jarjestus": register_views.ACTIVITY_SORT_NEWEST})
     assert titles_on(mine) == [subject.title, other.title]
 
     client.force_login(factories.ReaderFactory())
-    theirs = client.get(REGISTER, {"jarjestus": views.ACTIVITY_SORT_NEWEST})
+    theirs = client.get(REGISTER, {"jarjestus": register_views.ACTIVITY_SORT_NEWEST})
     assert titles_on(theirs) == titles_on(mine)
     assert last_activity_rendered(theirs) == last_activity_rendered(mine)
 
@@ -930,11 +930,11 @@ def test_an_old_bookmark_still_means_what_it_meant(signed_in, specialist):
     plain = matter(owner=specialist, title="Sammuta", response_deadline=TODAY + timedelta(days=10))
 
     by_deadline = titles_on(signed_in.get(REGISTER, {"jarjestus": "deadline"}))
-    by_column = titles_on(signed_in.get(REGISTER, {"jarjestus": views.DATE_SORT_ASC}))
+    by_column = titles_on(signed_in.get(REGISTER, {"jarjestus": register_views.DATE_SORT_ASC}))
 
     assert by_deadline == [plain.title, with_step.title]
     assert by_column == [with_step.title, plain.title]
-    assert views.SORT_FIELDS["deadline"] == ("response_deadline",)
+    assert register_views.SORT_FIELDS["deadline"] == ("response_deadline",)
 
 
 def test_an_unreadable_ordering_falls_back_to_the_default(signed_in, specialist):
@@ -948,31 +948,33 @@ def test_an_unreadable_ordering_falls_back_to_the_default(signed_in, specialist)
 def test_the_panel_offers_every_ordering_a_heading_can_set(signed_in):
     """Otherwise submitting Täpsem otsing would post the select's first option
     and silently undo an ordering chosen from a column (brief 16, 20)."""
-    body = body_of(signed_in.get(REGISTER, {"jarjestus": views.DATE_SORT_DESC}))
+    body = body_of(signed_in.get(REGISTER, {"jarjestus": register_views.DATE_SORT_DESC}))
     panel = body.split('<select class="field__input" name="jarjestus">', 1)[1].split(
         "</select>", 1
     )[0]
 
-    for value in views.SORT_LABELS:
+    for value in register_views.SORT_LABELS:
         assert f'value="{value}"' in panel
     selected = [line for line in panel.splitlines() if "selected" in line]
     assert len(selected) == 1
-    assert f'value="{views.DATE_SORT_DESC}"' in selected[0]
+    assert f'value="{register_views.DATE_SORT_DESC}"' in selected[0]
 
 
 def test_the_heading_cycles_through_three_states(signed_in, stages):
     """Unsorted, one way, the other, then back to the register's own order — so
     the heading that turned the ordering on also turns it off (brief 9)."""
     plain = signed_in.get(REGISTER).context["column_sorts"]["kuupaev"]
-    ascending = signed_in.get(REGISTER, {"jarjestus": views.DATE_SORT_ASC}).context["column_sorts"]
-    descending = signed_in.get(REGISTER, {"jarjestus": views.DATE_SORT_DESC}).context[
+    ascending = signed_in.get(REGISTER, {"jarjestus": register_views.DATE_SORT_ASC}).context[
+        "column_sorts"
+    ]
+    descending = signed_in.get(REGISTER, {"jarjestus": register_views.DATE_SORT_DESC}).context[
         "column_sorts"
     ]
 
     assert plain["direction"] == "none"
-    assert f"jarjestus={views.DATE_SORT_ASC}" in plain["query"]
+    assert f"jarjestus={register_views.DATE_SORT_ASC}" in plain["query"]
     assert ascending["kuupaev"]["direction"] == "ascending"
-    assert f"jarjestus={views.DATE_SORT_DESC}" in ascending["kuupaev"]["query"]
+    assert f"jarjestus={register_views.DATE_SORT_DESC}" in ascending["kuupaev"]["query"]
     assert descending["kuupaev"]["direction"] == "descending"
     assert "jarjestus" not in descending["kuupaev"]["query"]
     # And the other column is untouched by either.
@@ -980,8 +982,8 @@ def test_the_heading_cycles_through_three_states(signed_in, stages):
 
 
 def test_aria_sort_states_the_direction_on_the_cell(signed_in, a_row):
-    ascending = thead_of(signed_in.get(REGISTER, {"jarjestus": views.DATE_SORT_ASC}))
-    newest = thead_of(signed_in.get(REGISTER, {"jarjestus": views.ACTIVITY_SORT_NEWEST}))
+    ascending = thead_of(signed_in.get(REGISTER, {"jarjestus": register_views.DATE_SORT_ASC}))
+    newest = thead_of(signed_in.get(REGISTER, {"jarjestus": register_views.ACTIVITY_SORT_NEWEST}))
 
     def sorted_state(head: str, label: str) -> str:
         cell = re.search(rf'<th [^>]*aria-label="{label}"[^>]*>', head)
@@ -1008,7 +1010,7 @@ def test_a_heading_filter_keeps_every_other_parameter(signed_in, stages, special
     carried = {
         "olek": "koik",
         "toovoit": "puudub",
-        "jarjestus": views.DATE_SORT_ASC,
+        "jarjestus": register_views.DATE_SORT_ASC,
         "leht": "3",
     }
 
@@ -1017,7 +1019,11 @@ def test_a_heading_filter_keeps_every_other_parameter(signed_in, stages, special
     menus, sorts = head.split("colhead colhead--sort", 1)
 
     for query in re.findall(r'href="\?([^"]*)#tulemused"', menus):
-        for survivor in ("olek=koik", "toovoit=puudub", f"jarjestus={views.DATE_SORT_ASC}"):
+        for survivor in (
+            "olek=koik",
+            "toovoit=puudub",
+            f"jarjestus={register_views.DATE_SORT_ASC}",
+        ):
             assert survivor in query, f"{survivor} was dropped by {query}"
         assert "leht" not in query, query
 
@@ -1038,7 +1044,9 @@ def test_a_sort_keeps_every_filter(signed_in, stages, specialist):
     )
     matter(owner=specialist, stage=other, title="C")
 
-    response = signed_in.get(REGISTER, {"hetkeseis": chosen.key, "jarjestus": views.DATE_SORT_ASC})
+    response = signed_in.get(
+        REGISTER, {"hetkeseis": chosen.key, "jarjestus": register_views.DATE_SORT_ASC}
+    )
 
     assert titles_on(response) == [second.title, wanted.title]
 
@@ -1069,7 +1077,7 @@ def test_search_text_filter_and_sort_compose(signed_in, specialist, stages):
 
     response = signed_in.get(
         REGISTER,
-        {"q": "Pakendi", "hetkeseis": chosen.key, "jarjestus": views.DATE_SORT_DESC},
+        {"q": "Pakendi", "hetkeseis": chosen.key, "jarjestus": register_views.DATE_SORT_DESC},
     )
 
     assert titles_on(response) == [late.title, early.title]
@@ -1085,12 +1093,14 @@ def test_pagination_carries_the_heading_state(signed_in, specialist, stages):
             response_deadline=TODAY + timedelta(days=index + 1),
         )
 
-    response = signed_in.get(REGISTER, {"hetkeseis": chosen.key, "jarjestus": views.DATE_SORT_DESC})
+    response = signed_in.get(
+        REGISTER, {"hetkeseis": chosen.key, "jarjestus": register_views.DATE_SORT_DESC}
+    )
     body = body_of(response)
 
     assert response.context["paginator"].num_pages > 1
     assert f"hetkeseis={chosen.key}" in response.context["query_string"]
-    assert f"jarjestus={views.DATE_SORT_DESC}" in response.context["query_string"]
+    assert f"jarjestus={register_views.DATE_SORT_DESC}" in response.context["query_string"]
     assert "leht=2" in body
 
 
@@ -1100,12 +1110,13 @@ def test_changing_only_the_page_size_keeps_the_filter_and_the_sort(signed_in, sp
     matter(owner=specialist, stage=chosen, title="Teema")
 
     response = signed_in.get(
-        REGISTER, {"hetkeseis": chosen.key, "jarjestus": views.ACTIVITY_SORT_OLDEST, "leht": "2"}
+        REGISTER,
+        {"hetkeseis": chosen.key, "jarjestus": register_views.ACTIVITY_SORT_OLDEST, "leht": "2"},
     )
 
     for option in response.context["page_size_options"]:
         assert f"hetkeseis={chosen.key}" in option["query"], option
-        assert f"jarjestus={views.ACTIVITY_SORT_OLDEST}" in option["query"], option
+        assert f"jarjestus={register_views.ACTIVITY_SORT_OLDEST}" in option["query"], option
         assert "leht" not in option["query"], option
 
 
@@ -1117,9 +1128,9 @@ def test_the_second_page_is_still_in_the_chosen_order(signed_in, specialist):
             response_deadline=TODAY + timedelta(days=index + 1),
         )
 
-    first = dates_rendered(signed_in.get(REGISTER, {"jarjestus": views.DATE_SORT_ASC}))
+    first = dates_rendered(signed_in.get(REGISTER, {"jarjestus": register_views.DATE_SORT_ASC}))
     second = dates_rendered(
-        signed_in.get(REGISTER, {"jarjestus": views.DATE_SORT_ASC, "leht": "2"})
+        signed_in.get(REGISTER, {"jarjestus": register_views.DATE_SORT_ASC, "leht": "2"})
     )
 
     # The database ordered before the page boundary was drawn (brief 26).
@@ -1170,7 +1181,7 @@ def test_the_live_search_fragment_still_carries_the_headings(signed_in, stages, 
 
     fragment = signed_in.get(
         REGISTER,
-        {"q": "Pakend", "hetkeseis": chosen.key, "jarjestus": views.DATE_SORT_ASC},
+        {"q": "Pakend", "hetkeseis": chosen.key, "jarjestus": register_views.DATE_SORT_ASC},
         headers={"HX-Request": "true"},
     )
     body = body_of(fragment)
@@ -1204,7 +1215,7 @@ def test_neither_sort_adds_a_query_per_row(signed_in, specialist):
     a fixed number: a shared register page is a moving target, and what a row
     may never cost is a query of its own.
     """
-    sorts = ("reference", views.DATE_SORT_ASC, views.ACTIVITY_SORT_NEWEST)
+    sorts = ("reference", register_views.DATE_SORT_ASC, register_views.ACTIVITY_SORT_NEWEST)
     for index in range(3):
         subject = matter(owner=specialist, title=f"Teema {index:02d}")
         open_action(subject, target_date=TODAY + timedelta(days=index))
@@ -1231,7 +1242,7 @@ def test_a_sorted_register_orders_in_sql(signed_in, specialist):
             response_deadline=TODAY + timedelta(days=index),
         )
 
-    queries = _queries_for(signed_in, {"jarjestus": views.DATE_SORT_ASC}, 3)
+    queries = _queries_for(signed_in, {"jarjestus": register_views.DATE_SORT_ASC}, 3)
 
     assert any("ORDER BY" in query["sql"] and "NULLS LAST" in query["sql"] for query in queries), (
         "no query orders the register with explicit null handling"

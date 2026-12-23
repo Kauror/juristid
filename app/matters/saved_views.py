@@ -87,7 +87,8 @@ def known_params() -> frozenset[str]:
     dropped from every stored view the next time that view is read.
     """
     from app.matters.register_columns import COLUMNS_PARAM
-    from app.matters.views import PAGE_SIZE_PARAM, REGISTER_PARAMS
+    from app.matters.register_views import REGISTER_PARAMS
+    from app.matters.view_support import PAGE_SIZE_PARAM
 
     return frozenset((*REGISTER_PARAMS, COLUMNS_PARAM, PAGE_SIZE_PARAM)) - _NEVER_STORED
 

@@ -9,6 +9,7 @@ from app.matters import (
     my_dates_views,
     my_work_views,
     preview_views,
+    register_views,
     row_menu_views,
     saved_view_views,
     views,
@@ -83,7 +84,7 @@ urlpatterns = [
     ),
     path("saabunud/", my_work_views.inbox, name="inbox"),
     path("saabunud/lisa/", my_work_views.intake, name="intake"),
-    path("teemad/", views.matter_list, name="matter_list"),
+    path("teemad/", register_views.matter_list, name="matter_list"),
     # «Minu vaated» (docs/adr/0222): a person's own named Teemad views. Three
     # POSTs about the sender's own rows only; each redirects back into Teemad.
     path("teemad/vaated/", saved_view_views.save_view, name="save_view"),
@@ -109,13 +110,13 @@ urlpatterns = [
     path("teemad/uus/failid/eemalda/", matter_create_views.intake_remove, name="intake_remove"),
     # The searchable institution control on Tapsem otsing. A fragment route
     # because it swaps one field; the register itself deliberately does not
-    # have one (app/matters/views.py, `_wants_fragment`).
-    path("teemad/asutused/", views.organisation_choices, name="organisation_choices"),
+    # have one (app/matters/register_views.py, `_wants_fragment`).
+    path("teemad/asutused/", register_views.organisation_choices, name="organisation_choices"),
     # Assigning an owner from a register row. Its own route because it returns
     # the reader to the list rather than to a Matter page: the whole point of
     # the control is that triaging four unassigned files does not cost four
     # round trips through four Matters (design handoff 2d).
-    path("teemad/<uuid:pk>/vastutaja/", views.assign_owner, name="assign_owner"),
+    path("teemad/<uuid:pk>/vastutaja/", register_views.assign_owner, name="assign_owner"),
     path("teemad/<uuid:pk>/", views.matter_detail, name="matter_detail"),
     # «Eelvaade» (UX-006): the read-only fragment the register's preview drawer
     # loads beside the list, so the list's address, filters, page and scroll

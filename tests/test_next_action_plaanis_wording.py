@@ -41,8 +41,8 @@ from app.matters import work_items as wi
 from app.matters.models import Matter
 from app.matters.my_work import build_my_work
 from app.matters.register_dates import RESPONSE_DEADLINE_LABEL, register_date
+from app.matters.register_views import NEXT_ACTION_LABELS
 from app.matters.services import create_matter
-from app.matters.views import NEXT_ACTION_LABELS
 from app.workflow.enums import ActionKind, DatePrecision, DateSemantics
 from app.workflow.models import NextAction
 from app.workflow.services import set_next_action

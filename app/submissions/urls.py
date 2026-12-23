@@ -23,7 +23,7 @@ urlpatterns = [
     # The Arvamused section on the Teemad page, as a fragment.
     #
     # A route of its own rather than an `HX-Request` branch on the register,
-    # because the register already has one: `matters.views._wants_fragment`
+    # because the register already has one: `matters.register_views._wants_fragment`
     # answers *any* HTMX request to `/teemad/` with the register's results, so
     # an opinion search made against that URL would come back as a table of
     # teemad. Two fragments on one address need two addresses.

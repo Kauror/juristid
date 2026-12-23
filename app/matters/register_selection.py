@@ -1,7 +1,7 @@
 """Which Teemad, in which order — the one pipeline the register table and its exports share.
 
 Contract A of the 2026-11-02 package. The register used to decide its rows inside
-the view (`matters.views.matter_list`): free text, then the status default, then
+the view (`matters.register_views.matter_list`): free text, then the status default, then
 every structured filter, then the sort. A table export written beside it would
 have been a second copy of that sequence, and two copies drift — the export
 would one day hold rows the table does not, or miss a search word the table
@@ -93,7 +93,7 @@ DATE_SORT_DESC = "kuupaev_desc"
 #: than for `?tegevus=`, which is a different dimension one column to the left:
 #: `?tegevus=` narrows by the *next* step and this orders by the *last* thing
 #: that happened, and one vocabulary answering both would be two questions
-#: wearing one word (app/matters/views.py `FILTER_LABELS`).
+#: wearing one word (app/matters/register_views.py `FILTER_LABELS`).
 ACTIVITY_SORT_NEWEST = "viimane_uusim"
 ACTIVITY_SORT_OLDEST = "viimane_vanim"
 

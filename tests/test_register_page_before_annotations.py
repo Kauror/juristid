@@ -39,7 +39,7 @@ from django.utils import timezone
 
 from app.core.enums import Visibility
 from app.matters import forms as matter_forms
-from app.matters import views as matter_views
+from app.matters import register_views
 from app.matters.enums import EngagementKind, MatterDataClass
 from app.matters.services import add_engagement, add_entry
 from app.submissions.enums import SubmissionStatus
@@ -181,7 +181,7 @@ def test_every_register_page_is_what_slicing_the_annotated_rows_rendered(
         for page in (1, 2, 4):
             new = _normalised(_register(client, params, page))
             with monkeypatch.context() as old_paging:
-                old_paging.setattr(matter_views._RegisterPaginator, "page", Paginator.page)
+                old_paging.setattr(register_views._RegisterPaginator, "page", Paginator.page)
                 old = _normalised(_register(client, params, page))
             assert new == old, (who, params, page)
             compared += 1
@@ -200,7 +200,7 @@ def test_the_whole_register_page_is_unchanged_too(
         client.force_login(user)
         new = _normalised(client.get(reverse("matters:matter_list"), case))
         with monkeypatch.context() as old_paging:
-            old_paging.setattr(matter_views._RegisterPaginator, "page", Paginator.page)
+            old_paging.setattr(register_views._RegisterPaginator, "page", Paginator.page)
             old = _normalised(client.get(reverse("matters:matter_list"), case))
         assert new == old, (user, case)
 

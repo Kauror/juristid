@@ -31,6 +31,7 @@ from django.urls import reverse
 
 from app.core.dates import read_flexible_date
 from app.core.widgets import EstonianDateField
+from app.matters import register_views
 from app.matters import views as matter_views
 from app.matters.services import add_entry
 from tests import factories
@@ -222,7 +223,7 @@ def test_searching_riigikogu_offers_the_tab_to_who_may_see_monitooring(departmen
 
 @pytest.mark.django_db
 def test_koik_states_the_bound_and_points_at_the_download(signed_in, specialist, monkeypatch):
-    monkeypatch.setattr(matter_views, "PAGE_SIZE_ALL_BOUND", 3)
+    monkeypatch.setattr(register_views, "PAGE_SIZE_ALL_BOUND", 3)
     for number in range(5):
         factories.MatterFactory(owner=specialist, title=f"Teema {number}")
 
@@ -236,7 +237,7 @@ def test_koik_states_the_bound_and_points_at_the_download(signed_in, specialist,
 
 @pytest.mark.django_db
 def test_koik_under_the_bound_says_nothing_extra(signed_in, specialist, monkeypatch):
-    monkeypatch.setattr(matter_views, "PAGE_SIZE_ALL_BOUND", 3)
+    monkeypatch.setattr(register_views, "PAGE_SIZE_ALL_BOUND", 3)
     for number in range(3):
         factories.MatterFactory(owner=specialist, title=f"Teema {number}")
 
@@ -249,7 +250,7 @@ def test_koik_under_the_bound_says_nothing_extra(signed_in, specialist, monkeypa
 
 @pytest.mark.django_db
 def test_a_numbered_page_size_never_carries_the_bound_sentence(signed_in, specialist, monkeypatch):
-    monkeypatch.setattr(matter_views, "PAGE_SIZE_ALL_BOUND", 3)
+    monkeypatch.setattr(register_views, "PAGE_SIZE_ALL_BOUND", 3)
     for number in range(5):
         factories.MatterFactory(owner=specialist, title=f"Teema {number}")
 

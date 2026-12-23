@@ -297,7 +297,7 @@ def test_a_colleagues_desk_answers_when_they_have_no_matters(client, empty_world
 
     Left out of the parametrised sweep because it is the one principal surface
     that takes an argument, and the argument is the point: the page has to exist
-    for somebody who has never been given anything (app/matters/views.py,
+    for somebody who has never been given anything (app/matters/my_work_views.py,
     `person_work`).
     """
     client.force_login(empty_world.head)
