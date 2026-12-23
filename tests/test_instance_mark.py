@@ -7,7 +7,7 @@ import io
 import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.db import IntegrityError, connection, transaction
+from django.db import IntegrityError, OperationalError, connection, transaction
 from django.utils import timezone
 
 from app.core import checks, instance_mark
@@ -37,6 +37,16 @@ def test_a_test_instance_runs_on_its_marked_copy_and_is_told_of_a_missing_mark(s
     assert _ids() == ["juristid.W065"]
     _mark()
     assert _ids() == []
+
+
+@pytest.mark.parametrize(("real", "found"), [(True, ["juristid.E066"]), (False, [])])
+def test_real_data_waits_for_a_database_that_does_not_answer(settings, monkeypatch, real, found):
+    def down() -> bool:
+        raise OperationalError("connection refused")
+
+    monkeypatch.setattr(instance_mark, "is_marked_test", down)
+    settings.REAL_DATA_ALLOWED = real
+    assert _ids() == found
 
 
 def test_it_is_silent_when_no_database_is_named():

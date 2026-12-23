@@ -30,8 +30,9 @@ list somebody forgets one line of.
 
 7. **A copied database says it is a copy.** Restoring live data onto a test server ends with
    `manage.py instance_mark --set-test`: one row in `core_instancemark`. A process whose setting does not say `test`
-   refuses a database that does (`juristid.E064`), which catches the forgotten setting. `web` and the ChatGPT connector
-   read it at start; the reminder worker and the sync's one-off commands, which start without the database checks, ask
+   refuses a database that does (`juristid.E064`), which catches the forgotten setting. With real data, a database that
+   does not answer stops the start as well (`juristid.E066`), until it does. `web` and the ChatGPT connector read it at
+   start; the reminder worker and the sync's one-off commands, which start without the database checks, ask
    themselves. The command is refused unless the setting says `test`, and nothing takes the mark off.
 8. **The host's scripts obey it.** They read the role from `juristid.env` (`scripts/deploy/lib.sh`, `instance_role`). In
    a test instance the nightly cycle, the older register's sync, the monitor (checks, alerts, heartbeat) and the nightly
