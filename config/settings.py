@@ -88,6 +88,7 @@ LOCAL_APPS = [
     "app.stats_chat",
     # Tagasiside (docs/adr/0263): comments left on any page, at a spot.
     "app.feedback",
+    "app.data_export",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + LOCAL_APPS
