@@ -52,6 +52,7 @@ _SHEET_FORBIDDEN = set("[]:*?/\\")
 DATE_FORMAT = "dd.mm.yyyy"
 
 _HEADER_FONT = Font(bold=True)
+_LINK_FONT = Font(color="0563C1", underline="single")
 _WRAP = Alignment(wrap_text=True, vertical="top")
 
 
@@ -76,12 +77,21 @@ class Column:
     wrap: bool = False
 
 
+@dataclass(frozen=True)
+class Link:
+    """Text that opens an address. The address is the caller's own, never typed text."""
+
+    target: str
+    text: str
+
+
 class SheetWriter:
     """Rows into one write-only worksheet, every value typed explicitly.
 
     Values: ``None`` and ``""`` → empty cell; ``str`` → text (never a formula);
     ``date`` → a real date; ``datetime`` → its Tallinn day as a real date;
-    ``int``/``float``/``Decimal`` → a number; ``bool`` → «jah»/«ei».
+    ``int``/``float``/``Decimal`` → a number; ``bool`` → «jah»/«ei»; ``Link`` → text
+    that opens its address.
     """
 
     def __init__(self, workbook: Workbook, title: str, columns: Sequence[Column]) -> None:
@@ -143,6 +153,10 @@ def typed_cell(sheet: WriteOnlyWorksheet, value: Any, *, wrap: bool = False) -> 
     cell = WriteOnlyCell(sheet)
     if value is None or value == "":
         pass
+    elif isinstance(value, Link):
+        cell.hyperlink = value.target
+        _set_text(cell, value.text)
+        cell.font = _LINK_FONT
     elif isinstance(value, bool):
         _set_text(cell, "jah" if value else "ei")
     elif isinstance(value, datetime):

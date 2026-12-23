@@ -88,7 +88,10 @@ def described(models: Iterable[Any]) -> dict[str, Any]:
             column: dict[str, Any] = {
                 "nimetus": str(field.verbose_name),
                 "tyyp": field.get_internal_type(),
+                "voib_puududa": field.null,
             }
+            if field.primary_key:
+                column["votmeveerg"] = True
             if field.is_relation:
                 column["viitab"] = field.related_model._meta.label
             if field.choices:

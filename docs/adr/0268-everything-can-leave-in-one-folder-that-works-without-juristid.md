@@ -32,6 +32,15 @@ named by key. Neither answers «give me this Teema, whole»: the first has no fi
 7. **A command on the server, no button.** A download of several gigabytes of everything through the public address
    is a larger risk than the convenience is worth today. A button would need the owner's approval first.
 
+8. **An Excel file on top, and ZIP files to download** (owner, 23.12.2026: «It could also be an Excel … with the links
+   and everything … it needs several downloads, maybe in a zip … and everything organized in a way that it can be
+   built up from that»). `Juristid.xlsx` lists every Teema, every file and what has no Teema, with relative links.
+   ZIP and not RAR: every computer opens it. Parts are split by year with a size limit, never inside a Teema, and all
+   unpack into one folder.
+9. **It can be built up again, and that is tested.** `load_export` puts an export into an empty database and compares
+   every row and every file with it. It refuses anything but an empty database. `VORMING.txt` in the export describes
+   the data for a loader of some other system.
+
 ## Consequences
 
 The same content may be written more than once: a file on two Teemad is in both folders, because a folder that points
