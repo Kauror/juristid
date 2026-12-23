@@ -16,6 +16,7 @@ from app.haldus import (
     ai_usage_views,
     data_sync_views,
     db_connections_views,
+    export_views,
     feedback_views,
     file_scan_views,
     letters_views,
@@ -37,6 +38,10 @@ urlpatterns = [
     path("viirusekontroll/", file_scan_views.file_scan_page, name="file_scan"),
     path("viirusekontroll/luliti/", file_scan_views.switch, name="file_scan_switch"),
     path("viirusekontroll/<uuid:pk>/", file_scan_views.decide, name="file_scan_decide"),
+    # -- Eksport: everything as downloads (docs/adr/0268 §10) --
+    path("eksport/", export_views.export_page, name="export"),
+    path("eksport/<uuid:pk>/kustuta/", export_views.delete, name="export_delete"),
+    path("eksport/<uuid:pk>/<str:name>", export_views.download, name="export_download"),
     # -- Tarkvara versioonid: components, versions, advisories (docs/adr/0256) --
     path("tarkvara/", software_views.software, name="software"),
     path("tarkvara/hinnang/", software_views.assessment_switch, name="software_assessment"),

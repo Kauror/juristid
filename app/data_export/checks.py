@@ -18,8 +18,9 @@ from django.apps import apps
 from openpyxl import load_workbook
 
 from app.data_export import catalogue
-from app.data_export.files import sha256_of
+from app.data_export.files import LOCKED, sha256_of
 from app.data_export.workbook import FAILID, WORKBOOK
+from app.documents.file_scan import locked_contents
 
 #: The files that must each be accounted for, by the model that holds them.
 HELD_FILES = (
@@ -119,6 +120,9 @@ def _files(root: Path, report: Report) -> None:
     """Every held file has a line, every line's file is on the disk and is that file."""
     told: dict[str, set[str]] = {}
     present: dict[str, set[str]] = {}
+    #: Left out because the virus check holds them, by the database's word as well.
+    held_back: dict[str, set[str]] = {}
+    locked = locked_contents()
     expected: dict[str, str] = {}
     rows_told = 0
     with (root / "failid.csv").open(encoding="utf-8-sig", newline="") as handle:
@@ -128,6 +132,8 @@ def _files(root: Path, report: Report) -> None:
             if not row["markus"]:
                 present.setdefault(row["kirje"], set()).add(row["kirje_id"])
                 expected[row["tee"]] = row["sha256"]
+            elif row["markus"] == LOCKED and row["sha256"] in locked:
+                held_back.setdefault(row["kirje"], set()).add(row["kirje_id"])
 
     for name, label in HELD_FILES:
         ids = {str(pk) for pk in _rows_of(label).values_list("pk", flat=True)}
@@ -138,7 +144,11 @@ def _files(root: Path, report: Report) -> None:
         if label == LISTED_ONLY:
             report.comparisons.append((name, len(ids), here, True))
         else:
-            report.compare(name, len(ids), here, main=True)
+            left_out = len(ids & held_back.get(label, set()))
+            report.compare(name, len(ids) - left_out, here, main=True)
+            if left_out:
+                what = f"{name}, lukus viirusekontrolli järel"
+                report.comparisons.append((what, left_out, 0, True))
     for label in ONENOTE_XML_HOLDERS:
         held = _rows_of(label).exclude(source_xml_storage_key="").count()
         report.compare(f"OneNote'i algkujud: {label}", held, len(present.get(label, set())))

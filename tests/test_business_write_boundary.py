@@ -2048,6 +2048,10 @@ CLASSIFIED_ELSEWHERE: dict[str, str] = {
     # locked or unchecked file; both write their own tables and the access trail, neither a Teema
     # (tests/test_file_scan.py).
     "haldus:file_scan_switch": "I: the virus check's switch, may_open_system",
+    # I — Eksport (docs/adr/0268 §10): a request for the host's job, and deleting its files;
+    # neither writes a Teema (tests/test_haldus_export.py).
+    "haldus:export": "I: records a request for a full export, may_open_accounts",
+    "haldus:export_delete": "I: deletes a finished export's files, may_open_accounts",
     "haldus:file_scan_decide": "I: keeps or lifts the lock on a scanned file, may_open_system",
     "haldus:ai_helpers_survey_match_decide": (
         "I: confirms one AI survey match: fills a Kaasamine's «Küsimustiku link» through"

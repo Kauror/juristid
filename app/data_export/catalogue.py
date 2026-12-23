@@ -97,6 +97,8 @@ LEFT_OUT: dict[str, str] = {
     "documents.FileScan": SYSTEM,
     "documents.FileScannerControl": SYSTEM,
     "software_updates.Assessment": SYSTEM,
+    # Who asked for an export on Haldus → Eksport, and what came of it.
+    "data_export.ExportRequest": SYSTEM,
     "stats_chat.ChatSettings": SYSTEM,
     "stats_chat.ChatSettings_people": SYSTEM,
     "stats_chat.ChatSettingsChange": SYSTEM,

@@ -1,0 +1,10 @@
+# Haldus -> Eksport (docs/adr/0268 §10, docs/data-export.md): every five minutes, delete
+# exports past their seven days and make the one an administrator asked for, if any.
+# Installed by an authorised deployment as
+# /boot/config/plugins/dynamix/juristid-export.cron, then `update_cron`.
+#
+# The script takes the cycle lock and the host lock only when there is an export to make,
+# and starts one only between 8:00 and 19:59 in Tallinn, so it meets no release, backup,
+# sync or nightly cycle. It is quiet when there is nothing to do; what it says goes to
+# syslog: grep juristid-export /var/log/syslog
+4-59/5 * * * * bash /mnt/user/appdata/juristid-main/repo/scripts/deploy/juristid-export.sh --requested --compose-file /mnt/user/appdata/juristid-main/repo/deploy/unraid-main/compose.yml --data-root /mnt/user/appdata/juristid-main --backup-root /mnt/user/backups/juristid-main 2>&1 | logger -t juristid-export

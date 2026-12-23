@@ -46,6 +46,7 @@ def test_the_registry_is_the_contracted_one():
         "ajaloo_ulevaatus",
         "andmekvaliteet",
         "ajaloolised_materjalid",
+        "eksport",
         "lovable",
         "onenote",
         "oised_tsuklid",
