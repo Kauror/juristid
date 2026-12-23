@@ -5,9 +5,9 @@
 # sizes, and PRINTS. It deletes nothing, writes nothing (no temporary file
 # either), changes no mode, and takes no lock — so it can run beside a backup.
 #
-# No retention policy has been decided (docs/open-decisions.md,
-# deploy/unraid-main/RECOVERY.md «Not decided yet»). This exists so that the
-# owner can decide with numbers: for each candidate policy, which sets stay,
+# The policy in force is a week, then one a week for a month (docs/adr/0267,
+# juristid-retention.sh, which has its own dry run). This stays for comparing other policies, so that the owner
+# can change the decision with numbers: for each candidate policy, which sets stay,
 # how much of `sets/` that frees, which shared-pool objects would then be named
 # by no kept set (and so could be reclaimed by a separate, reviewed step), and
 # which points in time stay restorable.
@@ -25,7 +25,7 @@
 # (set stamps are UTC timestamps, not business data).
 #
 # POLICIES
-#   keep-all                 today's behaviour
+#   keep-all                 no retention
 #   gfs-14d-8w-12m           newest set of each of the last 14 days that have one,
 #                            of each of the last 8 ISO weeks, of each of the last
 #                            12 months (restic's --keep-daily/weekly/monthly)
