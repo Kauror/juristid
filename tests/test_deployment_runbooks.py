@@ -202,7 +202,7 @@ def _named_services(line: str) -> list[str]:
 
 def test_there_are_application_stacks_to_check() -> None:
     """Guards the guard below: an empty parametrisation would pass in silence."""
-    assert len(_application_stacks()) >= 2
+    assert DEPLOY / "unraid-main" in _application_stacks()
 
 
 @pytest.mark.parametrize("stack", _application_stacks(), ids=lambda path: path.name)
@@ -597,7 +597,6 @@ def test_nothing_schedules_a_full_checksum_pass() -> None:
         *SHELL_SCRIPTS,
         ROOT / ".github" / "workflows" / "ci.yml",
         DEPLOY / "unraid-main" / "compose.yml",
-        DEPLOY / "unraid-test" / "compose.yml",
         DEPLOY / "recovery-rehearsal" / "compose.yml",
         DEPLOY / "recovery-rehearsal" / "compose.real-data.yml",
         DEPLOY / "recovery-rehearsal" / "compose.real-data.source.yml",
@@ -845,9 +844,7 @@ def test_the_operator_runbook_keeps_both_access_paths(operator: str) -> None:
 def test_no_deployment_runbook_records_a_host_address() -> None:
     """This repository is public, and an address is not a thing it needs.
 
-    `deploy/unraid-test/` publishes a host port and names it, which is a
-    separate, older decision about the synthetic stack. The real-data runbooks
-    describe a deployment with no host port at all, reached over a tunnel or
+    The real-data runbooks describe a deployment with no host port at all, reached over a tunnel or
     over a channel the operator already has configured — so an address appearing
     in one of them is a new disclosure and never a necessary one.
     """

@@ -40,10 +40,9 @@ from tests.deployment_commands import SERVE_AFTER_CHECKS
 
 ROOT = Path(settings.BASE_DIR)
 
-#: The two stacks that run gunicorn with an access log.
+#: The deployed stack that runs gunicorn with an access log.
 STACKS = {
     "main": ROOT / "deploy" / "unraid-main" / "compose.yml",
-    "test": ROOT / "deploy" / "unraid-test" / "compose.yml",
 }
 
 #: The decision, stated once: remote address, the client address Cloudflare
@@ -110,7 +109,6 @@ def test_every_gunicorn_that_writes_an_access_log_says_what_it_writes():
     commands = _gunicorn_commands()
     assert {
         "deploy/unraid-main/compose.yml:web",
-        "deploy/unraid-test/compose.yml:web",
     } <= set(commands), commands
 
     for where, command in commands.items():

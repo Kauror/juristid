@@ -9,11 +9,12 @@ transaction (`app/search/freshness.py`). This loop is what pays the obligation
 off without a human noticing it exists.
 
 **Why a loop and not a cron entry.** The deployment host has no scheduler this
-project may safely use: `deploy/unraid-test/README.md` says so plainly, and the
-same is true of the main stack. A Compose service running a management command
-from the application image is what the master specification names for exactly
-this job (§24.3, "search projection maintenance/rebuild support"), and it is the
-shape the extraction worker already proved on this host.
+project may safely use: the README of the synthetic test copy (removed on
+2026-12-23) said so plainly, and the same is true of the main stack. A Compose
+service running a management command from the application image is what the
+master specification names for exactly this job (§24.3, "search projection
+maintenance/rebuild support"), and it is the shape the extraction worker already
+proved on this host.
 
 **Why the whole corpus rather than a fanout queue.** A full rebuild is measured
 in seconds at production scale — 1.7s for 2,946 rows on the deployed host, 4.4s
