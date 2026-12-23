@@ -323,7 +323,7 @@ failures() {
       >"$OUT/export-beside.log" 2>&1; echo "status $?" >>"$OUT/export-beside.log"
     docker ps -a --format '{{.Names}} {{.Status}}' >"$OUT/containers-beside.log" ) &
   update badmigration 4
-  wait
+  kill "$!" 2>/dev/null; wait
   is_back
   check "the changed database is kept beside it" test "$(SQ "SELECT count(*) FROM pg_database WHERE datname LIKE 'juristid_failed_%'")" = 1
   check "the status names it" test "$(jq '.kept_databases | length' "$STATE/status.json")" = 1
@@ -344,8 +344,9 @@ failures() {
 
   begin watch-fails
   ( until grep -qs '^PHASE=watching' "$STATE/journal"; do sleep 0.2; done; sleep 3; docker stop juristid-main-web ) >/dev/null 2>&1 &
+  local beside=$!
   update table 4
-  wait
+  kill "$beside" 2>/dev/null; wait
   check "the previous version runs" runs old
   check "no data was lost" test "$(data_now)" = "$BEFORE"
 
