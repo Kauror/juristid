@@ -15,6 +15,7 @@ from typing import Any
 from app.ai_helpers import spend, switches
 from app.ai_helpers.enums import Helper
 from app.ai_helpers.models import HelperSwitch
+from app.core import outbound
 
 logger = logging.getLogger(__name__)
 
@@ -141,7 +142,8 @@ def run_one(
 ) -> Result:
     _load()
     switch = switches.switch_for(helper)
-    if not switch.enabled:
+    # A copy of the live data brings its switches along; only the live instance asks a model.
+    if not switch.enabled or outbound.is_closed():
         return Result(helper, state=OFF)
     runner = RUNNERS.get(helper)
     if runner is None:

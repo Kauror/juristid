@@ -59,7 +59,7 @@ from app.ai_helpers import koda_said, outcomes, runner, switches
 from app.ai_helpers import teema as ai_teema
 from app.ai_helpers.enums import Helper, ListingState, ProposalStatus
 from app.ai_helpers.models import FindingDecision, HelperSwitch, PastPositions
-from app.core import prompt_data
+from app.core import outbound, prompt_data
 from app.core.enums import Visibility
 from app.core.errors import DomainError
 from app.matters.models import Matter
@@ -534,7 +534,7 @@ def _in_scope(matter: Any) -> bool:
 
 def may_run(matter: Any) -> bool:
     """Whether «Käivita kohe» is offered: in scope and no answer for its current words."""
-    if not _in_scope(matter):
+    if outbound.is_closed() or not _in_scope(matter):
         return False
     return not _answered(PastPositions.objects.filter(matter=matter).first(), digest(matter))
 
@@ -564,6 +564,8 @@ def run_now(user: Any, matter: Any, client: Any = None) -> str:
     """«Käivita kohe» on the Teema's «AI» tab: this Teema, at once, once for its words."""
     if not _in_scope(matter):
         raise Http404(NOT_HERE)
+    if outbound.is_closed():
+        raise DomainError(runner.OFF.capitalize() + ".")
     # Two presses at once (or two lawyers) must not pay twice: one holds the Teema's lock
     # and asks, the other is told it is done. The check is read again under the lock.
     with _teema_lock(matter) as held:

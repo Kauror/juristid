@@ -19,6 +19,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 from app.ai_helpers import koda_said, switches
 from app.ai_helpers.enums import Helper
+from app.core import outbound
 
 
 class Command(BaseCommand):
@@ -33,7 +34,7 @@ class Command(BaseCommand):
         limit = options["ask_open_teemad"]
         if limit > 0:
             switch = switches.switch_for(Helper.KODA_SAID)
-            if not switch.enabled:
+            if not switch.enabled or outbound.is_closed():
                 raise CommandError("«Mida koda ütles» is switched off.")
             result = koda_said.ask(switch, limit, options["dry_run"], open_only=True)
             out["asked"] = result.as_dict()

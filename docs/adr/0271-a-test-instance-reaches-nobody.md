@@ -22,7 +22,10 @@ list somebody forgets one line of.
 4. **Refused, not silenced:** the ChatGPT connector and e-mail delivery. They are off unless somebody turned them on,
    so finding one on in a test instance (`juristid.E062`) means it was given the live environment file. A mistyped role
    is `juristid.E061`.
-5. **A new way out cannot be added unseen.** `tests/test_outbound_doors.py` reads the application for modules that
+5. **Switches kept in the database are left as copied.** The AI helpers of a restored copy arrive switched on, so the
+   pages still show what the live instance found; running one answers «väljas», and the nightly step is a deliberate
+   skip, not a failure.
+6. **A new way out cannot be added unseen.** `tests/test_outbound_doors.py` reads the application for modules that
    open connections; a file it does not know fails.
 
 Sign-in stays: reading the identity provider's public keys is not a way out, and without it nobody could sign in.
@@ -35,6 +38,9 @@ Sign-in stays: reading the identity provider's public keys is not a way out, and
   each step would report a fault every night instead of «off».
 
 ## Consequences
+
+**The first release carrying this must set `JURISTID_INSTANCE_ROLE=live` in `juristid.env`, `juristid-mcp.env` and
+`juristid-mcp-writer.env` before the containers are recreated.**
 
 The host's scripts (the nightly cycle, the monitor, the backups) do not read the role yet; that is the next change, and
 until then a test instance must not have them scheduled. The role is a statement in a file, so it protects against
