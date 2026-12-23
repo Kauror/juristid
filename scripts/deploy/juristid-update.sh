@@ -452,7 +452,25 @@ esac
 
 # -- 3. the image, and the migrations it would run --------------------------------------------
 
-image_id() { docker image inspect --format '{{.Id}}' "$IMAGE:$TARGET_TAG" 2>/dev/null; }
+# Docker's own name for the image is the digest of its configuration, which is what is signed. A
+# new Docker (29, containerd image store) calls it by the digest of its manifest instead. That
+# counts as the same image when the archive we just verified holds that manifest, and the
+# manifest names the signed configuration.
+archive_manifest="$(tar -xzOf "$WORK/$ARCHIVE" index.json 2>/dev/null |
+  jq -r 'if (.manifests | length) == 1 then .manifests[0].digest else "" end' 2>/dev/null)" || archive_manifest=""
+if [[ "$archive_manifest" =~ ^sha256:[0-9a-f]{64}$ ]] &&
+  tar -xzOf "$WORK/$ARCHIVE" "blobs/sha256/${archive_manifest#sha256:}" >"$WORK/manifest" 2>/dev/null; then
+  [ "sha256:$(sha256sum <"$WORK/manifest" | cut -d' ' -f1)" = "$archive_manifest" ] &&
+    [ "$(jq -r '.config.digest // empty' "$WORK/manifest" 2>/dev/null)" = "$(field .image.id)" ] || archive_manifest=""
+else
+  archive_manifest=""
+fi
+image_id() {
+  local id
+  id="$(docker image inspect --format '{{.Id}}' "$IMAGE:$TARGET_TAG" 2>/dev/null)" || return 1
+  if [ -n "$archive_manifest" ] && [ "$id" = "$archive_manifest" ]; then id="$(field .image.id)"; fi
+  printf '%s\n' "$id"
+}
 # An attempt a quarter of an hour ago may have loaded the very same image.
 if [ "$(image_id || true)" != "$(field .image.id)" ]; then
   printf '%s\n' "$TARGET_TAG" >>"$STATE/loaded"
