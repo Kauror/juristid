@@ -1,7 +1,7 @@
 """`workspace.record_position_reply` — the reply use case, without a view (JARCH-001).
 
 The rules `Lisa tagasiside` keeps (docs/adr/0167 §2) used to be composed in
-`views._record_external_position`, so a second caller — a command, a seed, a
+`matter_page_support._record_external_position`, so a second caller — a command, a seed, a
 future door — had to restate them or go without. These tests call the use case
 directly, so whatever calls it gets the same guarantees as the form:
 

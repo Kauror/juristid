@@ -37,6 +37,7 @@ from app.matters.models import (
     MatterProceduralLink,
 )
 from app.submissions.opinions import OPINION_ROLE_FILTER, opinions_url
+from tests.code_names import matter_view_files
 
 ROOT = Path(__file__).resolve().parent.parent
 CREDENTIALED = "https://kasutaja:salasona@Survey.Example.ee:8443/kysitlus?id=1"
@@ -141,4 +142,8 @@ def _imported_modules(path: Path) -> set[str]:
 )
 def test_no_layer_reaches_up_for_these_helpers(module, forbidden):
     """A service or another app no longer imports a view or a form for them."""
-    assert forbidden not in _imported_modules(ROOT / module)
+    imported = _imported_modules(ROOT / module)
+    assert forbidden not in imported
+    if forbidden == "app.matters.views":
+        # The views are several files, and none of them may be reached up to.
+        assert not imported & {f"app.matters.{path.stem}" for path in matter_view_files()}

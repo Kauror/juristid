@@ -158,7 +158,7 @@ def test_every_tab_swaps_only_the_area_under_the_strip(client, specialist):
 
 
 def test_a_rail_save_on_the_registers_tab_reloads_it(rf, specialist):
-    from app.matters.views import _render_overview
+    from app.matters.matter_page_support import _render_overview
 
     matter = factories.MatterFactory(owner=specialist)
     request = rf.post("/", HTTP_HX_CURRENT_URL=f"http://testserver{_tab(matter)}")

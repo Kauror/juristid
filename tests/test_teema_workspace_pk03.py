@@ -293,6 +293,11 @@ def _counting_plans(monkeypatch) -> list:
         return real(matter, **kwargs)
 
     monkeypatch.setattr(matter_views, "plan_matter_deletion", counting)
+    # The page's contexts live beside the views and must not name the plan at all;
+    # `raising=False` because today they do not.
+    monkeypatch.setattr(
+        "app.matters.matter_page_support.plan_matter_deletion", counting, raising=False
+    )
     return calls
 
 

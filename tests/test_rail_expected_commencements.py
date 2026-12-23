@@ -231,10 +231,12 @@ def test_a_lovable_estimate_says_so_and_points_to_lovable(
     signed_in, specialist, normal_matter, monkeypatch
 ):
     record = _estimate(normal_matter, note="Üldises korras")
-    monkeypatch.setattr(
-        "app.matters.views.lovable_commencement_ids",
-        lambda matter, source_owned=None: frozenset({str(record.pk)}),
-    )
+    # The strip reads it in the page's header context, «Muuda» in its own view.
+    for module in ("app.matters.matter_page_support", "app.matters.views"):
+        monkeypatch.setattr(
+            f"{module}.lovable_commencement_ids",
+            lambda matter, source_owned=None: frozenset({str(record.pk)}),
+        )
 
     strip = _strip(signed_in, normal_matter)
     tip = _popover(strip)

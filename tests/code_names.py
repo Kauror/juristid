@@ -26,6 +26,7 @@ import ast
 import inspect
 import re
 import textwrap
+from pathlib import Path
 from typing import Any
 
 
@@ -74,3 +75,15 @@ def code_names(obj: Any) -> set[str]:
         elif isinstance(node, ast.arg):
             names.add(node.arg)
     return names
+
+
+def matter_view_files() -> list[Path]:
+    """The files the Teema views are spread over: `views.py`, every `*_views.py`
+    beside it, and the two modules of helpers they share.
+
+    A rule about «the views of `app/matters`» reads all of them, so it keeps its
+    subject when a view moves from one file to another.
+    """
+    matters = Path(__file__).resolve().parents[1] / "app" / "matters"
+    shared = [matters / "matter_page_support.py", matters / "view_support.py"]
+    return [matters / "views.py", *sorted(matters.glob("*_views.py")), *shared]

@@ -752,7 +752,7 @@ def test_compare_shows_an_informational_banner_without_a_release(world, rf):
     that the night closes the Teema."""
     from django.template.loader import render_to_string
 
-    from app.matters.views import _closure_hold_context
+    from app.matters.matter_page_support import _closure_hold_context
 
     _overview(world)
     _close_in_lovable(world)
@@ -1052,8 +1052,8 @@ def test_the_compare_banner_with_no_work_left_promises_nothing(world, rf):
     the informational banner no longer says the closure would wait for it."""
     from django.template.loader import render_to_string
 
+    from app.matters.matter_page_support import _closure_hold_context
     from app.matters.services import cancel_website_overview
-    from app.matters.views import _closure_hold_context
 
     overview = _overview(world)
     _close_in_lovable(world)
@@ -1133,7 +1133,7 @@ def test_a_stale_reading_is_not_offered_for_release(world, rf):
     button."""
     import copy
 
-    from app.matters.views import _closure_hold_context
+    from app.matters.matter_page_support import _closure_hold_context
 
     _hold_one(world)
     matter = world.matter(ref(1))

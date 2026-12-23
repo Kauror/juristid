@@ -2006,7 +2006,7 @@ def external_position_milestone(
     correction form swaps this one row back in place after a save, and the two
     renderings have to be the same rendering — a second copy of the `sub`
     composition is a second place for the `Seisukoht` to gain a separator or for
-    the linked consultation to lose its label (`app/matters/views.py`,
+    the linked consultation to lose its label (`app/matters/matter_page_support.py`,
     `_external_position_row`).
 
     **The headline names how this reached the file and whose it is, and nothing

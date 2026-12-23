@@ -327,7 +327,7 @@ def test_a_marge_with_a_file_answers_with_the_document_count(signed_in, speciali
 
 def test_a_closure_still_answers_with_the_whole_header_and_no_fragments(signed_in, specialist):
     """The closure keeps its full header; the fragments are not sent twice beside it."""
-    from app.matters.views import _render_overview
+    from app.matters.matter_page_support import _render_overview
 
     matter = factories.MatterFactory(owner=specialist)
     request = signed_in.get(reverse("matters:matter_detail", kwargs={"pk": matter.pk})).wsgi_request

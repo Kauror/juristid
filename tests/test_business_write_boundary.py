@@ -1777,7 +1777,7 @@ CLASSIFIED_ELSEWHERE: dict[str, str] = {
     # no id in the URL that reaches somebody else's queue. A READER who has been
     # handed a file may acknowledge having seen it, exactly as they may keep
     # their own notes; the Matter behind it still goes through
-    # `get_visible_matter` (app/matters/views.py, docs/adr/0051,
+    # `get_visible_matter` (app/matters/view_support.py, docs/adr/0051,
     # tests/test_new_assignment_notices.py).
     "matters:open_assignment_notice": "C: the recipient's own read receipt",
     # C — remembered blocks (docs/adr/0194): which informational accordions the

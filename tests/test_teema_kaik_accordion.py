@@ -482,8 +482,8 @@ def test_a_corrected_row_keeps_the_id_its_toggle_is_named_by(signed_in, kaik_fil
     """The correction element comes back from its own view — `Tühista` after
     `Muuda` — and the line it draws still carries `kaik-<pk>-rida`, so the
     toggle outside the swap still resolves its name."""
+    from app.matters.matter_page_support import ENGAGEMENT_READ_QUERY
     from app.matters.models import MatterEngagement
-    from app.matters.views import ENGAGEMENT_READ_QUERY
 
     engagement = MatterEngagement.objects.get(matter=kaik_file)
     url = reverse(

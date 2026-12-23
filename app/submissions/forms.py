@@ -23,7 +23,7 @@ SELECT_WIDGET = forms.Select(attrs={"class": "field__input"})
 #: That page renders more than one form carrying a `title` — the SharePoint
 #: working reference and registering a send — and two `id="id_title"` on one
 #: page make every `<label for>` ambiguous, for a screen reader and for a
-#: browser test alike. The same reason `app/matters/views.py` prefixes the
+#: browser test alike. The same reason `app/matters/view_support.py` prefixes the
 #: private note. (`+ Uus arvamus` and its `arvamus` prefix were retired with
 #: `submissions:create`, ENG-050A: a new opinion is `Lisa teemale → Koja
 #: arvamus`.)
