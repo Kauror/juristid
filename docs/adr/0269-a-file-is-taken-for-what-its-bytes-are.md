@@ -1,7 +1,7 @@
 # 0269 — A file is taken for what its bytes are, and a file left out is named
 
-Date: 2026-12-23 · Status: **Proposed** (owner, 23.12.2026: «we have a fixed list of documents that we allow, the
-containers, for example … and we block exe files, which is a given»; the Estonian texts wait for the owner). No
+Date: 2026-12-23 · Status: **Accepted** (owner, 23.12.2026: «we have a fixed list of documents that we allow, the
+containers, for example … and we block exe files, which is a given»; Estonian texts approved the same day). No
 migration. Extends ADR 0072 §2 (upload validation) and ADR 0125 (signed containers).
 
 ## Decision

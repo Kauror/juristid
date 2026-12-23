@@ -360,9 +360,35 @@ them.
 ### What the script will not do
 
 It never deletes anything: not an old set, not a mirror entry, not another run's
-partial work. No retention policy has been agreed
-(`docs/open-decisions.md`), and creating backups safely is the more urgent half.
-When a retention rule is decided, it gets its own reviewed script.
+partial work. Old sets are deleted by a separate script, below.
+
+### How long sets are kept
+
+Decided by the owner on 23.12.2026 (`docs/adr/0267`):
+
+| | last 7 days | days 8 to 30 | older |
+|---|---|---|---|
+| backup sets | every one | the newest verified one of each week | none |
+| the host's Juristid database dumps | every one | the newest whole one of each week | none |
+| release folders | every one | none | none |
+
+After each nightly set is sealed, `juristid-backup-nightly.sh` runs
+`scripts/deploy/juristid-retention.sh --apply`. **A recovery on this host can
+therefore reach back about a month, and to a single day only within the last
+week.** A week is an ISO week in UTC.
+
+Whatever their age, it keeps the three newest verified sets and dumps, the
+running release, its rollback target and the sets their kits name. It deletes
+nothing at all when the newest set is not verified. The byte pools are not
+touched, so every kept set stays complete. What it deleted is in
+`backup-logs/retention.log`. To see what it would do, which changes nothing:
+
+```bash
+bash /mnt/user/appdata/juristid-main/repo/scripts/deploy/juristid-retention.sh --backup-root /mnt/user/backups/juristid-main --data-root /mnt/user/appdata/juristid-main --dump-dir /mnt/user/backups/databases/juristid-main-db
+```
+
+To pause it, create `backup-logs/RETENTION-PAUSED`; to keep one set or
+release folder for longer, create a file named `KEEP` in it.
 
 A failed run leaves a directory named `…​.partial` and exits non-zero. That name
 is deliberate: a crash produces something obviously incomplete rather than
@@ -1495,7 +1521,7 @@ mistake worth naming.
 | --- | --- | --- | --- |
 | **The Juristid backup set** | `juristid-backup.sh` — the thing this file is about | `database.dump` + the evidence and page-XML mirrors, with a manifest and checksums | daily at 20:45 UTC (host `juristid.cron`, since 04.11.2026), before every release and before every Lovable APPLY |
 | **Unraid *Appdata Backup*** | a host plugin, unrelated to this repository | tar archives of the containers' appdata volumes, taken with the containers **stopped**; for Juristid: the raw PostgreSQL data directory, web's `evidence/`, `legacy-source/` and `derivatives/`, and the tunnel credential (`cloudflared/`) — never `config/*.env` | weekly, Monday 01:00 UTC; **the five Juristid containers are skipped since 30.11.2026** (below) |
-| **The host's nightly database dump** | a host job outside this repository (`<host-backup-dir>/dump_databases.sh`) | a plain `pg_dump --clean --if-exists \| gzip` of the `juristid` database into `/mnt/user/backups/databases/juristid-main-db/`, gzip and completion-marker checked, roles dumped beside it, **30-day retention** — database only, no evidence membership, not a set | nightly, 23:00 UTC |
+| **The host's nightly database dump** | a host job outside this repository (`<host-backup-dir>/dump_databases.sh`) | a plain `pg_dump --clean --if-exists \| gzip` of the `juristid` database into `/mnt/user/backups/databases/juristid-main-db/`, gzip and completion-marker checked, roles dumped beside it, **30-day retention** by that job, thinned to one a week after 7 days by `juristid-retention.sh` — database only, no evidence membership, not a set | nightly, 23:00 UTC |
 | **The host's nightly USB snapshot** | a host job outside this repository (`<host-backup-dir>/run_backup.sh` → `backup_to_usb.sh`) | hardlinked rsync snapshots (`--link-dest`, old snapshots kept) of `appdata/` — `config/*.env` and `cloudflared/` **in plaintext** — `backups/` (every set, pool and dump) and `juristid-main/source`, onto one USB disk in the same host, mounted only for the run; live PostgreSQL data directories excluded | nightly, 23:30 UTC |
 | **The historical source corpus** | the read-only import material | the Excel register, the OneNote export, the migration audit | copied once; since then also in the USB snapshot |
 
@@ -1774,7 +1800,8 @@ These are operations decisions, recorded rather than invented
   every day at 20:45 UTC; the installed file's header reads «Approved RPO:
   24 h». The backup and the restore take the host lock the sync takes
   (docs/adr/0196), so a scheduled run cannot overlap a release;
-* how long sets are kept, and what deletes them;
+* ~~how long sets are kept, and what deletes them~~ — **decided 23.12.2026**: a
+  week, then one a week for a month, `juristid-retention.sh` ([above](#how-long-sets-are-kept));
 * the **RPO** — how much work the Chamber is willing to lose. It is the number
   `juristid-check-backup-age.sh --max-age-hours` takes, and the script refuses
   to invent one; so does `juristid-monitor.sh` (`MONITOR_RPO_HOURS`), which
