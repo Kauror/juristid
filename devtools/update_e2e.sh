@@ -159,6 +159,8 @@ C up -d --no-build db >>"$OUT/start.log" 2>&1; healthy juristid-main-db 120
 run() { C run --rm --no-deps -T "$@" </dev/null; }
 run web python manage.py migrate --no-input >"$OUT/migrate.log" 2>&1 || die "migrate (migrate.log)"
 run -e REAL_DATA_ALLOWED=0 -e DJANGO_DEBUG=1 web python manage.py seed_dev_data >"$OUT/seed.log" 2>&1 || die "seed (seed.log)"
+digest="$(run web python manage.py reference_data plan --json 2>>"$OUT/seed.log" | jq -r .plan_sha256)"
+run web python manage.py reference_data apply --expect-plan-sha256 "$digest" >>"$OUT/seed.log" 2>&1 || die "reference data (seed.log)"
 echo "a page" >"$DATA/legacy-source/page.xml"; chown 10001:10001 "$DATA/legacy-source/page.xml"
 [ -n "$(find "$DATA/evidence" -type f)" ] || die "the made-up data has no stored file"
 # The split roles, as production has them (deploy/unraid-main/DATABASE-ROLE-CUTOVER.md).
@@ -174,6 +176,7 @@ echo JURISTID_DB_ROLE_ENFORCE=1 >>"$CFG/juristid.env"
 start_old() { C up -d --no-build --no-deps $SERVICES >>"$OUT/start.log" 2>&1 && healthy juristid-main-web 300; }
 start_old || { docker logs juristid-main-web >"$OUT/web.log" 2>&1; die "the old version did not start (web.log)"; }
 run web python manage.py rebuild_search_index >>"$OUT/start.log" 2>&1
+run web python manage.py deployment_readiness --quiet >"$OUT/readiness.log" 2>&1 || die "the old version is not ready itself (readiness.log)"
 install -d -m 700 "$STATE"
 printf 'SEQUENCE=0\nREVISION=%s\n' "$(docker exec juristid-main-web cat /app/GIT_SHA)" >"$STATE/installed"
 C down >/dev/null 2>&1
@@ -392,7 +395,7 @@ power() {
   release badstart badstart migrations=$TABLE previous=1 rebuild=true
   release table table migrations=$TABLE previous=1
 
-  begin power-closing; power_cut table closing 8 && { resumed_with 4; is_back; }
+  begin power-closing; power_cut table closing 3 && { resumed_with 4; is_back; }
   begin power-backed-up; power_cut plain backed-up 3 && { resumed_with 4; is_back; }
   begin power-changing; power_cut slow changing 15 && { resumed_with 4; is_back; }
   begin power-restoring; power_cut badmigration restoring 1 && { resumed_with 4; is_back; }
