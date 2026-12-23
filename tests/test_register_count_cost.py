@@ -62,7 +62,7 @@ def test_a_keystroke_builds_no_saved_view_chips(signed_in, monkeypatch):
 
 def test_saabunud_builds_no_intake_form(signed_in, monkeypatch):
     built = []
-    import app.matters.views as views
+    import app.matters.my_work_views as views
 
     real = views.IncomingIntakeForm
 

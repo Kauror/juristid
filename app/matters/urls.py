@@ -6,6 +6,7 @@ from app.matters import (
     export_views,
     handover_views,
     my_dates_views,
+    my_work_views,
     preview_views,
     row_menu_views,
     saved_view_views,
@@ -41,9 +42,9 @@ urlpatterns = [
         RedirectView.as_view(pattern_name="matters:department", permanent=True, query_string=True),
         name="department_work",
     ),
-    path("minu-asjad/", views.my_work, name="my_work"),
+    path("minu-asjad/", my_work_views.my_work, name="my_work"),
     # The signed-in person's own figures (docs/adr/0223); self only, no person in the path.
-    path("minu-asjad/statistika/", views.my_statistics, name="my_statistics"),
+    path("minu-asjad/statistika/", my_work_views.my_statistics, name="my_statistics"),
     # The address the page had until the v2 rebuild renamed the surface.
     # A permanent redirect rather than a second view: every bookmark, every
     # message somebody pasted and every historical link still lands on the
@@ -63,10 +64,10 @@ urlpatterns = [
     # One person's desk. Keyed on the id and never on a display name: a name
     # changes and is not unique, and a URL that carried one would break the day
     # somebody married (03-BACKEND §4).
-    path("inimesed/<uuid:pk>/asjad/", views.person_work, name="person_work"),
+    path("inimesed/<uuid:pk>/asjad/", my_work_views.person_work, name="person_work"),
     # The scratchpad's autosave. `request.user` only — there is deliberately no
     # subject in this path (03-BACKEND §2).
-    path("minu-asjad/markmed/", views.save_scratchpad, name="save_scratchpad"),
+    path("minu-asjad/markmed/", my_work_views.save_scratchpad, name="save_scratchpad"),
     # Opening a newly assigned Teema *from* «Uus asi». Keyed on the notice and
     # never on the Matter, because the notice is the thing being acknowledged
     # and it is the recipient's own: the view looks it up by
@@ -76,11 +77,11 @@ urlpatterns = [
     # (docs/adr/0051).
     path(
         "minu-asjad/uus/<uuid:notice_id>/ava/",
-        views.open_assignment_notice,
+        my_work_views.open_assignment_notice,
         name="open_assignment_notice",
     ),
-    path("saabunud/", views.inbox, name="inbox"),
-    path("saabunud/lisa/", views.intake, name="intake"),
+    path("saabunud/", my_work_views.inbox, name="inbox"),
+    path("saabunud/lisa/", my_work_views.intake, name="intake"),
     path("teemad/", views.matter_list, name="matter_list"),
     # «Minu vaated» (docs/adr/0222): a person's own named Teemad views. Three
     # POSTs about the sender's own rows only; each redirects back into Teemad.

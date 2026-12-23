@@ -1,5 +1,6 @@
 """Helpers every page of the work surfaces shares: page sizes, the private
-note's form prefix and :func:`get_visible_matter`.
+note's form prefix, :func:`get_visible_matter` and the answer to a create form
+submitted twice.
 
 Out of `app/matters/views.py` so that the page view modules beside it can share
 them. A page view module imports these from here, never from `views.py`;
@@ -10,9 +11,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from django.http import HttpRequest
-from django.shortcuts import get_object_or_404
+from django.contrib import messages
+from django.http import HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404, redirect
 
+from app.core.request_params import safe_local_path
 from app.matters.models import Matter
 
 PAGE_SIZE_PARAM = "kaupa"
@@ -54,3 +57,40 @@ def get_visible_matter(request: HttpRequest, pk: Any) -> Matter:
         )
     )
     return get_object_or_404(queryset, pk=pk)
+
+
+#: What a repeated submission of an already saved `Uus teema` form is told.
+CREATE_FORM_ALREADY_SUBMITTED = "See vorm on juba salvestatud — teist teemat ei loodud."
+
+
+def _answer_repeated_create(request: HttpRequest, session: Any) -> HttpResponse:
+    """The Teema the first submission created, not a second one.
+
+    Where the first submission's Teema is still readable to this person, the
+    answer is the page the first submission would have landed on, with a
+    sentence saying why; otherwise the register. Never an error page — a
+    retried request is an ordinary event, and what the person wanted exists.
+    """
+    messages.info(request, CREATE_FORM_ALREADY_SUBMITTED)
+    matter_id = getattr(session, "matter_id", None)
+    if (
+        matter_id is not None
+        and Matter.objects.visible_to(request.user).filter(pk=matter_id).exists()
+    ):
+        return redirect("matters:matter_detail", pk=matter_id)
+    return redirect("matters:matter_list")
+
+
+def _safe_next(request: HttpRequest) -> str:
+    """A redirect target, only if it points back at this site.
+
+    The same guard `app.accounts.views` applies to the persona switch: a `next`
+    a browser sent is somebody's input until it has been checked.
+    """
+    # A path on this site and nothing else: `/teemad/`, never a host (even
+    # this one), `//elsewhere`, `teemad/` or a bare URL name, which
+    # `redirect()` would resolve as a view (ENG-046). Callers hand the answer to
+    # `HttpResponseRedirect`, never to `redirect()`.
+    return safe_local_path(
+        request.POST.get("next"), host=request.get_host(), require_https=request.is_secure()
+    )
