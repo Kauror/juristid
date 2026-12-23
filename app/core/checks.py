@@ -1310,6 +1310,43 @@ def check_instance_role(app_configs: Any = None, **kwargs: Any) -> list[Error]:
     ]
 
 
+@register(Tags.database)
+def check_instance_mark(app_configs: Any = None, **kwargs: Any) -> list[Error | Warning]:
+    """juristid.E064, W065: the database and the setting agree on which instance this is.
+
+    The error is the forgotten setting: a restored copy that would act as the live instance.
+    The warning is the forgotten mark on a test instance (app/core/instance_mark.py). Read
+    at every start of `web` (scripts/serve-after-checks.sh) and of the ChatGPT connector.
+    """
+    if not _names_default(kwargs):
+        return []
+    from app.core import instance_mark
+
+    marked = instance_mark.is_marked_test()
+    is_test = outbound.instance_role() == outbound.TEST
+    if marked and not is_test:
+        return [
+            Error(
+                instance_mark.REFUSAL,
+                hint=(
+                    "Set JURISTID_INSTANCE_ROLE=test in the environment file. If this is meant "
+                    "to be the live instance, it is running on a test server's backup: restore "
+                    "a live one (deploy/unraid-main/RECOVERY.md)."
+                ),
+                id="juristid.E064",
+            )
+        ]
+    if is_test and not marked:
+        return [
+            Warning(
+                "This is a test instance and its database is not marked as a test copy.",
+                hint="Run `manage.py instance_mark --set-test` after restoring data into it.",
+                id="juristid.W065",
+            )
+        ]
+    return []
+
+
 @register(deploy=True)
 def check_instance_role_is_named(app_configs: Any = None, **kwargs: Any) -> list[Warning]:
     """juristid.W063: a real-data instance says which one it is.

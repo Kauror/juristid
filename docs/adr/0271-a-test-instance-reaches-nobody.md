@@ -28,6 +28,19 @@ list somebody forgets one line of.
 6. **A new way out cannot be added unseen.** `tests/test_outbound_doors.py` reads the application for modules that
    open connections; a file it does not know fails.
 
+7. **A copied database says it is a copy.** Restoring live data onto a test server ends with
+   `manage.py instance_mark --set-test`: one row in `core_instancemark`. A process whose setting does not say `test`
+   refuses a database that does (`juristid.E064`), which catches the forgotten setting. `web` and the ChatGPT connector
+   read it at start; the reminder worker and the sync's one-off commands, which start without the database checks, ask
+   themselves. The command is refused unless the setting says `test`, and nothing takes the mark off.
+8. **The host's scripts obey it.** They read the role from `juristid.env` (`scripts/deploy/lib.sh`, `instance_role`). In
+   a test instance the nightly cycle, the older register's sync, the monitor (checks, alerts, heartbeat) and the nightly
+   backup end at once and well. Still working there: `juristid-backup.sh`, the verification and the restore, which an
+   update needs, and the monitor's `logs` tier, which copies the containers' logs aside before a release.
+   A role that is neither word goes two ways. What reaches outside stays shut: the cycle and the sync refuse, as a
+   failure the monitor reports. What protects the data goes on: the backup is made and the monitor checks everything,
+   and both say the role is wrong. A mistake in that line must never stop the live instance's backups in silence.
+
 Sign-in stays: reading the identity provider's public keys is not a way out, and without it nobody could sign in.
 
 ## Alternatives
@@ -36,12 +49,13 @@ Sign-in stays: reading the identity provider's public keys is not a way out, and
   database, copied from the live instance, would still be on.
 * *Only a network without a route out.* Worth having as well, but it belongs to the host, it also stops sign-in, and
   each step would report a fault every night instead of «off».
+* *The mark as a setting of the database (`ALTER DATABASE … SET`) instead of a row.* A dump does not carry it, so a
+  backup of the test copy, restored, would pass for a live one.
 
 ## Consequences
 
 **The first release carrying this must set `JURISTID_INSTANCE_ROLE=live` in `juristid.env`, `juristid-mcp.env` and
 `juristid-mcp-writer.env` before the containers are recreated.**
 
-The host's scripts (the nightly cycle, the monitor, the backups) do not read the role yet; that is the next change, and
-until then a test instance must not have them scheduled. The role is a statement in a file, so it protects against
-mistakes, not against somebody who may edit that file. Reversible: remove the setting.
+The role is a statement in a file, so it protects against mistakes, not against somebody who may edit that file.
+Reversible: remove the setting. A marked database stays marked; its backups are a test copy's backups.
