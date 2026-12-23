@@ -342,6 +342,15 @@ def _file_scan() -> CheckResult:
     return CheckResult("file_scan", "Virus check", found.ok, found.detail)
 
 
+def _data_export() -> CheckResult:
+    """Haldus → Eksport (docs/adr/0268 §10): red when a request waits for a job that never
+    comes, or when files that should be gone are still there."""
+    from app.data_export.requests import health
+
+    ok, detail = health()
+    return CheckResult("data_export", "Export", ok, detail)
+
+
 #: The checks, in the order they are printed. Order is part of the output
 #: contract: an operator reading two runs side by side compares rows by
 #: position, and a set would reorder between them.
@@ -358,6 +367,7 @@ CHECKS: tuple[Callable[[], CheckResult], ...] = (
     _nightly_cycle,
     _backup_set,
     _file_scan,
+    _data_export,
 )
 
 

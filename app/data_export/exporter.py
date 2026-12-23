@@ -34,6 +34,7 @@ from app.data_export import catalogue, pages, parts, rows, texts
 from app.data_export.checks import Report, check_folder
 from app.data_export.files import (
     FOLDER_TITLE_LIMIT,
+    LOCKED,
     LOOSE_NAME_LIMIT,
     Folder,
     copy_proved,
@@ -42,6 +43,7 @@ from app.data_export.files import (
 )
 from app.data_export.schema import FORMAT_VERSION, applied_migrations
 from app.data_export.workbook import ARHIIV, KIRJAD, LEHED, Overview, linked
+from app.documents.file_scan import locked_contents
 from app.documents.models import DocumentVersion
 from app.legacy_import.onenote_coverage_models import OneNotePageRevision
 from app.legacy_import.opinion_archive import OpinionArchiveItem
@@ -202,6 +204,7 @@ class Export:
             raise FileExistsError(self.final)
         with one_moment():
             self._check_space(self._bytes_needed() * (2 if self.zip_bytes else 1))
+            self.locked = locked_contents()
             self.root.mkdir()
             self.missing = _Table(self.root / "puudu.csv", MISSING_COLUMNS)
             self.files = _Table(self.root / "failid.csv", FILE_COLUMNS)
@@ -392,10 +395,10 @@ class Export:
         unless `own_copy`: a file on the Teema's own list is always there under
         its own name.
         """
-        path = "" if own_copy else folder.by_content.get(sha256, "")
+        problem = LOCKED if sha256 in self.locked else ""
+        path = "" if own_copy or problem else folder.by_content.get(sha256, "")
         same = bool(path)
-        problem = ""
-        if not path:
+        if not path and not problem:
             self._check_space()
             source = opener()
             if source is None:

@@ -1,0 +1,55 @@
+{% extends "haldus/base.html" %}
+{% block title %}Eksport · Haldus — {{ application_name|lower }}{% endblock %}
+
+{% comment %}
+  docs/adr/0268 §10, as drawn and approved by the owner 23.12.2026. The page writes a
+  request down; the server's own job makes the export and deletes it after its days.
+{% endcomment %}
+
+{% block haldus_content %}
+  <section class="panel" aria-labelledby="export-new">
+    <h2 class="acctsection__title" id="export-new">Uus eksport</h2>
+    {% if open %}
+    <dl class="detailgrid">
+      <div><dt>Seis</dt><dd><span class="statechip">{{ open.get_state_display }}</span></dd></div>
+      {% if open.started_at %}<div><dt>Alustatud</dt><dd>{{ open.started_at|date:"j.n.Y H:i" }}</dd></div>{% endif %}
+      <div><dt>Koostaja</dt><dd>{{ open.requested_by.display_name }}</dd></div>
+    </dl>
+    {% else %}
+    {% if failed %}<dl class="detailgrid"><div><dt>Seis</dt><dd><span class="statechip statechip--problem">Ebaõnnestus</span></dd></div></dl>{% endif %}
+    <form method="post" action="{% url 'haldus:export' %}" class="form dsync__form">{% csrf_token %}
+      <div class="field">
+        <label class="field__label" for="export-reason">Põhjus</label>
+        <input class="field__input" type="text" id="export-reason" name="reason" maxlength="300" value="{{ reason }}" required>
+      </div>
+      <div class="form__actions"><button type="submit" class="button button--primary">Koosta eksport</button></div>
+    </form>
+    {% endif %}
+  </section>
+
+  {% for item, files in exports %}
+  <section class="panel" aria-labelledby="export-{{ item.pk }}">
+    <h2 class="acctsection__title" id="export-{{ item.pk }}">Eksport {{ item.started_at|date:"j.n.Y" }}</h2>
+    <dl class="detailgrid">
+      <div><dt>Kontroll</dt><dd>{% if item.complete %}<span class="statechip statechip--ok">Kõik on olemas</span>{% else %}<span class="statechip statechip--problem">Midagi on puudu</span>{% endif %}</dd></div>
+      <div><dt>Teemasid</dt><dd>{{ item.teemad }}</dd></div>
+      <div><dt>Faile</dt><dd>{{ item.files }}</dd></div>
+      <div><dt>Suurus</dt><dd>{{ item.size|filesizeformat }}</dd></div>
+      <div><dt>Koostaja</dt><dd>{{ item.requested_by.display_name }}</dd></div>
+      <div><dt>Kustutatakse</dt><dd>{{ item.expires_at|date:"j.n.Y" }}</dd></div>
+    </dl>
+    <div class="accttable"><table class="data-table">
+      <thead><tr><th scope="col">Fail</th><th scope="col">Sisu</th><th scope="col">Suurus</th><th scope="col"><span class="visually-hidden">Laadi alla</span></th></tr></thead>
+      <tbody>{% for part, holds in files %}<tr>
+        <td>{{ part.name }}</td>
+        <td>{{ holds }}</td>
+        <td>{{ part.size|filesizeformat }}</td>
+        <td><a href="{% url 'haldus:export_download' pk=item.pk name=part.name %}" aria-label="Laadi alla {{ part.name }}">Laadi alla</a></td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    <form method="post" action="{% url 'haldus:export_delete' pk=item.pk %}">{% csrf_token %}
+      <div class="form__actions"><button type="submit" class="button button--quiet">Kustuta</button></div>
+    </form>
+  </section>
+  {% endfor %}
+{% endblock %}

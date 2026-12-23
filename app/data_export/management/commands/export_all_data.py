@@ -16,17 +16,13 @@ anything Juristid holds missing.
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import Any
 
 from django.core.management.base import BaseCommand, CommandError
 
-from app.accounts.enums import Capability
 from app.accounts.models import User
-from app.audit.enums import SecurityEventType
-from app.audit.services import record_security_event
-from app.core.authorization import has_capability
+from app.data_export import making
 from app.data_export.exporter import GIB, Export, NotEnoughSpace
 
 
@@ -64,13 +60,8 @@ class Command(BaseCommand):
         if options["zip_mb"] < 0:
             raise CommandError("--zip-mb cannot be negative. Nothing was exported.")
         actor = User.objects.filter(upn__iexact=options["by"].strip(), is_active=True).first()
-        if actor is None or not has_capability(actor, Capability.MANAGE_ACCOUNTS.value):
-            record_security_event(
-                event_type=SecurityEventType.ACCESS_REFUSED,
-                actor=actor,
-                succeeded=False,
-                detail={"export": "all_data"},
-            )
+        if not making.may_export(actor):
+            making.record_refusal(actor)
             raise CommandError(
                 "Only an active account that administers accounts may export everything. "
                 "Nothing was exported."
@@ -82,35 +73,16 @@ class Command(BaseCommand):
             say=self.stdout.write,
             zip_bytes=options["zip_mb"] * 1_000_000,
         )
-        self._record(actor, reason, state="started")
-        # Owner only, folders and files alike: the export is as confidential as
-        # its most confidential page.
-        previous = os.umask(0o077)
         try:
-            report = export.run()
+            report = making.make(export, actor=actor, reason=reason)
         except NotEnoughSpace as error:
-            self._record(actor, reason, state="stopped", succeeded=False)
             self._name_leftovers(export)
             raise CommandError(f"Not enough free space: {error}.") from error
         except FileExistsError as error:
-            self._record(actor, reason, state="stopped", succeeded=False)
             raise CommandError(f"{export.final} already exists. Try again in a minute.") from error
         except BaseException:
-            self._record(actor, reason, state="stopped", succeeded=False)
             self._name_leftovers(export)
             raise
-        finally:
-            os.umask(previous)
-
-        self._record(
-            actor,
-            reason,
-            state="finished",
-            succeeded=report.complete,
-            teemad=len(export.teemad),
-            files=export.files.count,
-            missing=export.missing.count,
-        )
         for item in report.as_rows():
             if item["pohiline"]:
                 self.stdout.write(
@@ -130,11 +102,3 @@ class Command(BaseCommand):
     def _name_leftovers(self, export: Export) -> None:
         for folder in export.leftovers():
             self.stderr.write(f"Unfinished and confidential, delete it: {folder}")
-
-    def _record(self, actor: Any, reason: str, *, succeeded: bool = True, **detail: Any) -> None:
-        record_security_event(
-            event_type=SecurityEventType.EXPORT_GENERATED,
-            actor=actor,
-            succeeded=succeeded,
-            detail={"export": "all_data", "reason": reason, **detail},
-        )

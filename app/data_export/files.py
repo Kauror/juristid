@@ -20,6 +20,10 @@ LOOSE_NAME_LIMIT = 60
 PATH_LIMIT = 180
 CHUNK = 1 << 20
 
+#: Why a file held back by the virus check is not in the export. An administrator can
+#: open it later, so it is explained and not lost.
+LOCKED = "lukus viirusekontrolli järel"
+
 _FORBIDDEN = re.compile(r'[<>:"/\\|?*]')
 _SPACES = re.compile(r"\s+")
 _RESERVED = re.compile(r"^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)", re.IGNORECASE)

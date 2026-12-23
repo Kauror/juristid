@@ -622,6 +622,9 @@ class SecurityEventType(models.TextChoices):
     # -- the background virus check (docs/adr/0270) ------------------------
     FILE_SCANNER_SWITCHED = "FILE_SCANNER_SWITCHED", "Viirusekontrolli lüliti muudeti"
     FILE_SCAN_DECIDED = "FILE_SCAN_DECIDED", "Viirusekontrolli leid otsustati"
+    # -- exports made on Haldus → Eksport (docs/adr/0268 §10) --------------
+    DATA_EXPORT_DOWNLOADED = "DATA_EXPORT_DOWNLOADED", "Kogu andmestiku ekspordi fail laaditi alla"
+    DATA_EXPORT_DELETED = "DATA_EXPORT_DELETED", "Kogu andmestiku eksport kustutati"
 
 
 class AuthMethod(models.TextChoices):
