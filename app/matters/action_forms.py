@@ -444,8 +444,8 @@ class CompleteCurrentActionForm(forms.Form):
         #: `+ Koja arvamus` offer, in the same order, validated over the same
         #: vocabulary (docs/adr/0131 §7). `Jätan muutmata` arrives chosen:
         #: finishing a step moves the file only when the person says so.
-        #: Declared here rather than on the class because the field type is
-        #: defined further down this module.
+        #: Declared here rather than on the class: the field type stood further
+        #: down `forms.py` while that was one file.
         self.fields["stage"] = NextStageChoiceField(
             label="Uus hetkeseis",
             queryset=StageVocabulary.objects.none(),
