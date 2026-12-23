@@ -138,6 +138,15 @@ release_host_lock() {
   rm -rf -- "$JURISTID_HOST_LOCK"
 }
 
+# host_lock_is_our_updates → 0 when an update (juristid-update.sh, docs/adr/0273) started
+# this script and holds the host lock itself, so that its backup runs under one unbroken
+# lock instead of a gap in which another job could start. The variable is only the claim;
+# the lock's own owner line has to name this script's parent process.
+host_lock_is_our_updates() {
+  [ "${JURISTID_HOST_LOCK_FROM_UPDATE:-0}" = 1 ] || return 1
+  [[ "$(host_lock_owner)" == "owner=update pid=$PPID "* ]]
+}
+
 # The nightly cycle's lock (docs/adr/0229 §5): one file, `flock`, held on file
 # descriptor 7 for the whole life of whoever takes it. The nightly cycle holds
 # it from its start to its end; a release (the kit's d1/d2) and a restore take
