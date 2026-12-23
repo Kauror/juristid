@@ -597,10 +597,19 @@ def _publish(
     derivatives, the attachment Documents and the search rows down with it
     rather than publishing a second opinion over a row somebody else owns.
     """
-    from app.documents.email_intake import register_email_attachments
+    from app.documents.email_intake import (
+        decide_attachments,
+        register_email_attachments,
+        with_left_out,
+    )
 
     fragment_total = 0
     attachment_total = 0
+    # Before the transaction: looking into a ZIP reads and inflates, and writes nothing.
+    decisions = decide_attachments(parent_version=version, attachments=result.attachments)
+    derivatives = with_left_out(
+        result.derivatives, attachments=result.attachments, decisions=decisions
+    )
 
     with transaction.atomic():
         # First, not last. Two things follow from re-asserting the claim before
@@ -613,12 +622,12 @@ def _publish(
         # finds its own fence gone, instead of the two of them interleaving.
         _settle(version, state=ExtractionState.DONE, note=result.note, fence=fence)
 
-        for payload in result.derivatives:
+        for payload in derivatives:
             fragment_total += _write_derivative(version, parser=parser, payload=payload)
 
         if result.attachments:
             attachment_total = register_email_attachments(
-                parent_version=version, attachments=result.attachments
+                parent_version=version, attachments=result.attachments, decisions=decisions
             )
 
         # Inside the transaction on purpose. A committed derivative with no

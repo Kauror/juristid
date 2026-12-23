@@ -10,8 +10,13 @@ of. "Which original email did this PDF come from" has to be answerable years
 later, when the parser that knew has been replaced twice and the provenance note
 says *saabus e-kirjaga* (Stage-2B brief 25).
 
-Three things this module refuses to do:
+Things this module refuses to do:
 
+* **Trust a name.** What a file is called decides nothing on its own: its bytes
+  must be that format, and a program, macros or a ZIP holding either is left out
+  (`app.documents.file_door`, docs/adr/0269). A file left out never stops the
+  message or the files beside it; it is named on the message's page
+  (:func:`left_out_parts`), and it stays in the original.
 * **Guess the business meaning.** An attachment gets `EMAIL_ATTACHMENT` and
   nothing more specific. Mail arrives from ministries, members, associations and
   colleagues alike, and calling every attachment an incoming official document
@@ -47,6 +52,7 @@ import hashlib
 import logging
 import posixpath
 import uuid
+from dataclasses import dataclass, replace
 from typing import Any
 
 from django.conf import settings
@@ -55,9 +61,14 @@ from django.db.models import F, Q
 
 from app.audit.operations import separate_operation
 from app.documents.containers import is_signed_container_version
-from app.documents.derivatives import AttachmentDisposition, EmailAttachmentLink
-from app.documents.enums import DocumentRole
-from app.documents.extraction.base import ParsedAttachment
+from app.documents.derivatives import (
+    AttachmentDisposition,
+    DocumentDerivative,
+    EmailAttachmentLink,
+)
+from app.documents.enums import DerivativeKind, DerivativeStatus, DocumentRole
+from app.documents.extraction.base import DerivativePayload, ParsedAttachment
+from app.documents.file_door import RefusalReason, look_inside, true_type
 from app.documents.filenames import canonical_filename
 from app.documents.models import Document, DocumentVersion
 from app.documents.services import add_evidence_version, create_document
@@ -67,6 +78,7 @@ from app.documents.signature_images import (
     is_signature_image,
 )
 from app.documents.signature_scan import came_in_on_an_earlier_email, parent_html
+from app.documents.upload_body import BytesBody
 from app.documents.uploads import EXTENSION_MIME_TYPES
 
 logger = logging.getLogger(__name__)
@@ -102,8 +114,118 @@ def email_intake_operation_id(parent_version: DocumentVersion) -> uuid.UUID:
     return uuid.uuid5(EMAIL_INTAKE_OPERATION_NAMESPACE, str(parent_version.pk))
 
 
-def register_email_attachments(
+@dataclass(frozen=True)
+class AttachmentDecision:
+    """What intake makes of one attachment: the type to store, or why it is left out."""
+
+    mime_type: str = ""
+    left_out: RefusalReason | None = None
+
+
+def decide_attachments(
     *, parent_version: DocumentVersion, attachments: tuple[ParsedAttachment, ...]
+) -> dict[int, AttachmentDecision]:
+    """Each non-inline attachment's decision, by ordinal. Reads bytes; writes nothing.
+
+    Asked before the publish transaction opens, because looking into a ZIP takes
+    time that must not be spent holding the message's row.
+    """
+    at_depth_limit = _nesting_depth(parent_version) >= settings.EXTRACTION_MAX_EMAIL_DEPTH
+    return {
+        ordinal: _decide(attachment, at_depth_limit=at_depth_limit)
+        for ordinal, attachment in enumerate(attachments, start=1)
+        if not attachment.inline
+    }
+
+
+def _decide(attachment: ParsedAttachment, *, at_depth_limit: bool) -> AttachmentDecision:
+    named = _storable_mime_type(attachment)
+    if named is None:
+        return AttachmentDecision(left_out=RefusalReason.TYPE)
+    if not attachment.content:
+        return AttachmentDecision(left_out=RefusalReason.EMPTY)
+    if len(attachment.content) > settings.MAX_EVIDENCE_UPLOAD_BYTES:
+        return AttachmentDecision(left_out=RefusalReason.TOO_LARGE)
+    try:
+        mime_type = true_type(named, attachment.content)
+        if mime_type is None:
+            return AttachmentDecision(left_out=RefusalReason.MISMATCH)
+        refusal = look_inside(mime_type, BytesBody(attachment.content))
+    except Exception:
+        # A file the check itself trips over is one nobody has looked at: left
+        # out and named, and the message and its other files go on.
+        logger.exception("attachment check failed")
+        return AttachmentDecision(left_out=RefusalReason.MISMATCH)
+    if refusal is not None:
+        return AttachmentDecision(left_out=refusal.reason)
+    if at_depth_limit and mime_type in NESTED_MESSAGE_MIME_TYPES:
+        # The chain stops here. Only messages are refused: a PDF three
+        # envelopes deep is still somebody's annex and still worth having,
+        # and it cannot extend the chain because nothing opens it looking
+        # for more messages.
+        return AttachmentDecision(left_out=RefusalReason.NESTED_MESSAGE)
+    return AttachmentDecision(mime_type=mime_type)
+
+
+#: Where the message's derivative keeps the files left out (`with_left_out`).
+LEFT_OUT_KEY = "left_out"
+
+
+def with_left_out(
+    derivatives: tuple[DerivativePayload, ...],
+    *,
+    attachments: tuple[ParsedAttachment, ...],
+    decisions: dict[int, AttachmentDecision],
+) -> tuple[DerivativePayload, ...]:
+    """The parse's derivatives, the text one also naming the files left out."""
+    left_out = [
+        {
+            "filename": canonical_filename(attachments[ordinal - 1].filename),
+            "reason": decision.left_out.value,
+        }
+        for ordinal, decision in decisions.items()
+        if decision.left_out is not None
+    ]
+    if not left_out:
+        return derivatives
+    return tuple(
+        replace(payload, metadata={**payload.metadata, LEFT_OUT_KEY: left_out})
+        if payload.kind == DerivativeKind.EXTRACTED_TEXT
+        else payload
+        for payload in derivatives
+    )
+
+
+@dataclass(frozen=True)
+class LeftOutPart:
+    filename: str
+    reason: str
+
+
+def left_out_parts(version: DocumentVersion) -> list[LeftOutPart]:
+    """The files of this message or container that were not added, for its page."""
+    metadata = (
+        DocumentDerivative.objects.filter(
+            version=version,
+            kind=DerivativeKind.EXTRACTED_TEXT,
+            status=DerivativeStatus.ACTIVE,
+        )
+        .values_list("metadata", flat=True)
+        .first()
+    )
+    rows = (metadata or {}).get(LEFT_OUT_KEY) or []
+    return [
+        LeftOutPart(filename=row["filename"], reason=RefusalReason(row["reason"]).label)
+        for row in rows
+        if row.get("reason") in RefusalReason.values
+    ]
+
+
+def register_email_attachments(
+    *,
+    parent_version: DocumentVersion,
+    attachments: tuple[ParsedAttachment, ...],
+    decisions: dict[int, AttachmentDecision] | None = None,
 ) -> int:
     """Create a Document per real attachment. Returns how many were new.
 
@@ -120,6 +242,8 @@ def register_email_attachments(
     chronology's reading of them. What is skipped below writes nothing, so the
     count on the row is the attachments that were actually added.
     """
+    if decisions is None:
+        decisions = decide_attachments(parent_version=parent_version, attachments=attachments)
     existing = set(
         EmailAttachmentLink.objects.filter(parent_version=parent_version).values_list(
             "ordinal", flat=True
@@ -144,8 +268,6 @@ def register_email_attachments(
     # they are not called e-mail attachments (KO 9.12.2026). Their business
     # role is as unknowable from the wrapper as an attachment's is, so `OTHER`.
     from_container = is_signed_container_version(parent_version)
-    depth = _nesting_depth(parent_version)
-    at_depth_limit = depth >= settings.EXTRACTION_MAX_EMAIL_DEPTH
     visibility = parent_version.document.visibility_override
     seen_here: dict[str, DocumentVersion] = {}
     created = 0
@@ -160,49 +282,19 @@ def register_email_attachments(
                 # something anybody sent, and it gets no Document and no link row.
                 continue
 
-            mime_type = _storable_mime_type(attachment)
-            if mime_type is None:
-                # The message is still evidence and still extracted; one attachment
-                # in a format the evidence store does not accept is reported and
-                # skipped rather than failing the whole intake.
-                logger.info(
-                    "attachment skipped version=%s ordinal=%d reason=unsupported_type",
-                    parent_version.pk,
-                    ordinal,
-                )
-                continue
-
-            refusal = _attachment_refusal(attachment)
-            if refusal:
-                # The same rules `add_evidence_version` enforces, asked before any
-                # byte is written rather than raised from inside the publish
-                # transaction — where one unusable part used to fail the whole
-                # message: no body indexed, no sibling registered, and a forced
-                # re-run failing the same way (ENG-033). Only these known,
-                # per-attachment conditions are screened; anything else still
-                # fails the message as it did.
+            decision = decisions[ordinal]
+            if decision.left_out is not None:
+                # The message is still evidence and still read; one file the store
+                # does not take is left out and named on the message's page
+                # (`with_left_out`) rather than failing the whole intake (ENG-033).
                 logger.info(
                     "attachment skipped version=%s ordinal=%d reason=%s",
                     parent_version.pk,
                     ordinal,
-                    refusal,
+                    decision.left_out.value,
                 )
                 continue
-
-            if at_depth_limit and mime_type in NESTED_MESSAGE_MIME_TYPES:
-                # The chain stops here. Only messages are refused: a PDF three
-                # envelopes deep is still somebody's annex and still worth having,
-                # and it cannot extend the chain because nothing opens it looking
-                # for more messages. Said out loud so the ceiling is visible to an
-                # operator rather than being a silently shorter thread.
-                logger.warning(
-                    "nested message not stored version=%s ordinal=%d depth=%d limit=%d",
-                    parent_version.pk,
-                    ordinal,
-                    depth,
-                    settings.EXTRACTION_MAX_EMAIL_DEPTH,
-                )
-                continue
+            mime_type = decision.mime_type
 
             if is_signature_image(
                 filename=attachment.filename,
@@ -356,19 +448,6 @@ def _current_copy_on_matter(
         .order_by("created_at")
         .first()
     )
-
-
-def _attachment_refusal(attachment: ParsedAttachment) -> str:
-    """Why the evidence store would refuse this attachment, or ``""``.
-
-    Mirrors `add_evidence_version`'s own checks on the bytes, so a part that
-    would be refused there is skipped here instead.
-    """
-    if not attachment.content:
-        return "empty"
-    if len(attachment.content) > settings.MAX_EVIDENCE_UPLOAD_BYTES:
-        return "too_large"
-    return ""
 
 
 def _nesting_depth(version: DocumentVersion) -> int:

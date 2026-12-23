@@ -1,0 +1,261 @@
+"""What a file really is, asked of its bytes: programs, macros and ZIPs.
+
+`app.documents.uploads` decides by extension and leading bytes. This is the next
+question, asked by the same door and by `app.documents.email_intake` for the
+files inside an e-mail or a signed container (docs/adr/0269):
+
+* a **program** is refused whatever its name says;
+* an Office file with **macros** is refused;
+* a **ZIP** is looked into: every member must itself be a file the Chamber
+  exchanges, none may be locked with a password, and the whole stays inside
+  limits on size, count, compression and depth.
+
+An answer is a :class:`Refusal` or nothing. It never raises for a file it does
+not like, so one bad attachment cannot take the message it came with down.
+
+**Standard library only, and nothing is written to disk.** The format parsers
+run in the sealed parser service (docs/adr/0230); this module reads a ZIP's
+directory and inflates members within the limits `extraction.limits` sets, and
+searches bytes. It opens no document.
+"""
+
+from __future__ import annotations
+
+import io
+import posixpath
+import zipfile
+import zlib
+from collections.abc import Iterator
+from dataclasses import dataclass
+from typing import IO
+
+from django.conf import settings
+from django.db import models
+
+from app.documents.extraction.errors import ExtractionFailed
+from app.documents.extraction.limits import current_limits, guard_office_container
+from app.documents.upload_body import BytesBody, UploadBody
+
+
+class RefusalReason(models.TextChoices):
+    """Why a file was not taken: the few words a person reads beside its name."""
+
+    TYPE = "type", "failitüüp ei ole lubatud"
+    EMPTY = "empty", "tühi fail"
+    TOO_LARGE = "too_large", "liiga suur fail"
+    MISMATCH = "mismatch", "sisu ei vasta faililaiendile"
+    PROGRAM = "program", "programm"
+    MACROS = "macros", "makrodega fail"
+    ZIP_MEMBER = "zip_member", "ZIP-failis on lubamatu fail"
+    ZIP_LOCKED = "zip_locked", "parooliga kaitstud ZIP-fail"
+    ZIP_UNREADABLE = "zip_unreadable", "ZIP-faili ei saa kontrollida"
+    NESTED_MESSAGE = "nested_message", "liiga palju kirju üksteise sees"
+
+
+@dataclass(frozen=True)
+class Refusal:
+    reason: RefusalReason
+    #: The ZIP member the answer is about, or "".
+    member: str = ""
+
+
+ZIP_MIME_TYPE = "application/zip"
+_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+_PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+OOXML_MIME_TYPES = frozenset({_DOCX, _XLSX, _PPTX})
+OLE_OFFICE_MIME_TYPES = frozenset({"application/msword", "application/vnd.ms-excel"})
+
+#: Formats a ZIP may also carry, beside everything the upload door takes. The
+#: door itself does not take them one by one; inside a package somebody was sent
+#: they are ordinary office files, and refusing the package would lose the rest.
+ZIP_EXTRA_EXTENSIONS = frozenset(
+    {
+        ".bmp",
+        ".ddoc",
+        ".dotx",
+        ".gif",
+        ".ics",
+        ".odp",
+        ".ods",
+        ".odt",
+        ".p7s",
+        ".ppt",
+        ".rtf",
+        ".tif",
+        ".tiff",
+        ".webp",
+        ".xltx",
+        ".xml",
+    }
+)
+#: What an operating system leaves in a ZIP by itself.
+_ZIP_LITTER = frozenset({".ds_store", "thumbs.db", "desktop.ini"})
+
+#: A ZIP in a ZIP is looked into; one more level is refused.
+MAX_ZIP_DEPTH = 2
+
+_ZIP = b"PK\x03\x04"
+#: The storage every legacy Office file with macros has, as its directory spells it.
+_VBA_STORAGE = "_VBA_PROJECT".encode("utf-16-le")
+#: The part every OOXML file with macros has, whatever folder it is in.
+_VBA_PART = "vbaproject.bin"
+
+
+def is_program(head: bytes) -> bool:
+    """Windows, Linux and macOS programs and Windows shortcuts, by their first bytes."""
+    if head.startswith(
+        (b"\x7fELF", b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe", b"L\x00\x00\x00\x01")
+    ):
+        return True
+    # «MZ» alone could open a text; a program's header has NUL bytes right after.
+    return head.startswith(b"MZ") and b"\x00" in head[:64]
+
+
+def _contains(chunks: Iterator[bytes], needle: bytes) -> bool:
+    tail = b""
+    for chunk in chunks:
+        if needle in tail + chunk:
+            return True
+        tail = chunk[-(len(needle) - 1) :]
+    return False
+
+
+def _ooxml_has_macros(handle: IO[bytes]) -> bool:
+    guard_office_container(handle, current_limits())
+    with zipfile.ZipFile(handle) as archive:
+        return any(posixpath.basename(name.lower()) == _VBA_PART for name in archive.namelist())
+
+
+def look_inside(mime_type: str, body: UploadBody) -> Refusal | None:
+    """The refusal for a file whose type and leading bytes already agree, or ``None``.
+
+    An Office package this cannot read is let through: whether a `.docx` is
+    whole is the parser's answer, and a damaged one is still what was sent.
+    """
+    if is_program(body.head(64)):
+        return Refusal(RefusalReason.PROGRAM)
+    if mime_type in OLE_OFFICE_MIME_TYPES:
+        return Refusal(RefusalReason.MACROS) if _contains(body.chunks(), _VBA_STORAGE) else None
+    if mime_type in OOXML_MIME_TYPES:
+        try:
+            with body.open() as handle:
+                return Refusal(RefusalReason.MACROS) if _ooxml_has_macros(handle) else None
+        except (ExtractionFailed, zipfile.BadZipFile, OSError, ValueError):
+            return None
+    if mime_type == ZIP_MIME_TYPE:
+        with body.open() as handle:
+            return _ZipCheck().check(handle, depth=1)
+    return None
+
+
+class _ZipCheck:
+    """One ZIP and the ZIPs in it, under one running total."""
+
+    def __init__(self) -> None:
+        self.limits = current_limits()
+        self.members = 0
+        self.inflated = 0
+
+    def check(self, handle: IO[bytes], *, depth: int) -> Refusal | None:
+        unreadable = Refusal(RefusalReason.ZIP_UNREADABLE)
+        if depth > MAX_ZIP_DEPTH:
+            return unreadable
+        try:
+            infos = [i for i in guard_office_container(handle, self.limits) if not i.is_dir()]
+            self.members += len(infos)
+            self.inflated += sum(info.file_size for info in infos)
+            if (
+                self.members > self.limits.max_archive_members
+                or self.inflated > self.limits.max_uncompressed_bytes
+            ):
+                return unreadable
+            with zipfile.ZipFile(handle) as archive:
+                for info in infos:
+                    refusal = self._member(archive, info, depth=depth)
+                    if refusal is not None:
+                        return refusal
+        except (
+            ExtractionFailed,
+            zipfile.BadZipFile,
+            zlib.error,
+            NotImplementedError,
+            RuntimeError,
+            EOFError,
+            OSError,
+            ValueError,
+        ):
+            return unreadable
+        return None
+
+    def _member(
+        self, archive: zipfile.ZipFile, info: zipfile.ZipInfo, *, depth: int
+    ) -> Refusal | None:
+        # Imported here: `uploads` imports this module.
+        from app.documents.uploads import EXTENSION_MIME_TYPES
+
+        name = posixpath.basename(info.filename.replace("\\", "/"))
+        if name.lower() in _ZIP_LITTER or info.filename.startswith("__MACOSX/"):
+            return None
+        if info.flag_bits & 0x1:
+            return Refusal(RefusalReason.ZIP_LOCKED)
+        refused = Refusal(RefusalReason.ZIP_MEMBER, member=name)
+        extension = posixpath.splitext(name.lower())[1]
+        mime_type = EXTENSION_MIME_TYPES.get(extension)
+        if mime_type is None and extension not in ZIP_EXTRA_EXTENSIONS:
+            return refused
+        if info.file_size > settings.MAX_EVIDENCE_UPLOAD_BYTES:
+            return Refusal(RefusalReason.ZIP_UNREADABLE)
+        if info.file_size == 0:
+            return None
+        if mime_type is None:
+            with archive.open(info) as member:
+                return refused if is_program(member.read(64)) else None
+        content = archive.read(info)
+        if mime_type == ZIP_MIME_TYPE:
+            return self.check(io.BytesIO(content), depth=depth + 1)
+        found = true_type(mime_type, content)
+        if found is None or look_inside(found, BytesBody(content)) is not None:
+            return refused
+        return None
+
+
+def true_type(mime_type: str, content: bytes) -> str | None:
+    """The type to record for an attachment named as ``mime_type``; ``None`` for a mismatch.
+
+    A name and its bytes disagree honestly now and then: a PNG saved as `.jpg`, a
+    `.docx` renamed `.doc`. Where the leading bytes settle another format the door
+    takes, that is what is recorded, so the file is kept and read as what it is.
+    Anything else is a mismatch.
+    """
+    from app.documents.uploads import content_matches_type
+
+    if content_matches_type(mime_type, BytesBody(content)):
+        return mime_type
+    if content.startswith(b"%PDF-"):
+        return "application/pdf"
+    if content.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if content.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if content.startswith(_ZIP):
+        return _ooxml_type(content)
+    return None
+
+
+def _ooxml_type(content: bytes) -> str | None:
+    handle = io.BytesIO(content)
+    try:
+        guard_office_container(handle, current_limits())
+        with zipfile.ZipFile(handle) as archive:
+            names = set(archive.namelist())
+    except (ExtractionFailed, zipfile.BadZipFile, OSError, ValueError):
+        return None
+    for part, mime_type in (
+        ("word/document.xml", _DOCX),
+        ("xl/workbook.xml", _XLSX),
+        ("ppt/presentation.xml", _PPTX),
+    ):
+        if part in names:
+            return mime_type
+    return None
