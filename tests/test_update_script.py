@@ -60,10 +60,13 @@ case "$1" in
       case "$*" in
           *com.docker.compose.service=web*) ! grep -q '^web|' running || echo web-id; exit 0 ;;
           *com.docker.compose.service=db*) echo db-id; exit 0 ;; esac
-      while IFS='|' read -r s i; do echo "False|$s|juristid-main-$s|$i"; done < running
+      # `late` holds N: the list is N questions behind the last `docker stop`.
+      list=running; n="$(cat late 2>/dev/null || echo 0)"
+      if [ -e listed ] && [ "$n" -gt 0 ]; then list=listed; echo $((n - 1)) > late; fi
+      while IFS='|' read -r s i; do echo "False|$s|juristid-main-$s|$i"; done < "$list"
       [ ! -e one-off ] || echo "True|web|juristid-main-web-run-1|juristid-main-web:x"; exit 0 ;;
   rm) shift 2; [ "$1" = juristid-main-update-step ] || say "rm $*"; exit 0 ;;
-  stop) shift 3; gate stop; say "stop $*"
+  stop) shift 3; gate stop; say "stop $*"; cp running listed
     for c in "$@"; do grep -v "^${c#juristid-main-}|" running > r2; mv r2 running; done; exit 0 ;;
   exec) shift; [ "$1" != -i ] || shift; id="$1"; shift
     # The app: `request` is the one that is due, `heard` what the updater told of it.
@@ -283,6 +286,7 @@ class Server:
                 "JURISTID_UPDATE_WATCH_SECONDS": self.watch,
                 "JURISTID_UPDATE_LOOK_SECONDS": "0",
                 "JURISTID_UPDATE_DATABASE_SECONDS": "5",
+                "JURISTID_UPDATE_STOP_SECONDS": "3",
                 "JURISTID_UPDATE_NOW": str(self.now),
             },
         )
@@ -337,6 +341,22 @@ def test_a_good_update(server):
     # The same release again is not above what is installed.
     server.put("web-revision", "a" * 40)
     assert server.run().returncode == 1
+
+
+def test_a_list_that_is_a_moment_behind_does_not_end_the_update(server):
+    server.put("late", "2")
+    done = server.run()
+    assert done.returncode == 0, done.stderr
+    assert server.running()["web"] == f"juristid-main-web:{NEW_TAG}"
+
+
+def test_a_service_that_does_not_end_is_named_and_the_update_goes_back(server):
+    server.put("late", "9")
+    done = server.run()
+    assert done.returncode == 4
+    assert "juristid-main-web" in (done.stdout + done.stderr).split("still running:")[1]
+    assert server.running()["web"] == f"juristid-main-web:{OLD_TAG}"
+    assert not any(call.startswith("run") and "migrate" in call for call in server.calls())
 
 
 def test_a_check_changes_nothing(server):
