@@ -23,7 +23,17 @@ from typing import Any
 import pytest
 
 from tests.test_nightly_cycle_script import FAKE_FLOCK
-from tests.test_release_json import KEYGEN, OLD, ROOT, _doc, _image, _raw, needs_tools
+from tests.test_release_json import (
+    KEYGEN,
+    OLD,
+    ROOT,
+    _doc,
+    _image,
+    _raw,
+    needs_tools,
+    publication,
+    sign,
+)
 
 BASH = shutil.which("bash") or "bash"
 NIGHT, DAY = 1798164000, 1798200000  # 25.12.2026 02:00 and 12:00 UTC
@@ -175,14 +185,17 @@ class Server:
         _write(self.data / "evidence" / "a letter.pdf", "synthetic")
         (root / "backups").mkdir()
         _write(root / "compose.yml", "services: {}\n")
-        key = root / "live-key"
-        subprocess.run(  # noqa: S603
-            [str(KEYGEN), "-q", "-t", "ed25519", "-N", "", "-C", "t", "-f", str(key)], check=True
-        )
-        public = key.with_suffix(".pub").read_text(encoding="utf-8")
-        _write(
-            root / "signers", f'juristid-release-live namespaces="juristid-release-live" {public}'
-        )
+        signers = ""
+        for role in ("release", "publish"):
+            key = root / f"{role}-key"
+            subprocess.run(  # noqa: S603
+                [str(KEYGEN), "-q", "-t", "ed25519", "-N", "", "-C", "t", "-f", str(key)],
+                check=True,
+            )
+            name = f"juristid-{role}-live"
+            public = key.with_suffix(".pub").read_text(encoding="utf-8")
+            signers += f'{name} namespaces="{name}" {public}'
+        _write(root / "signers", signers)
         self.settings()
         self.publish()
 
@@ -212,15 +225,13 @@ class Server:
         shutil.rmtree(self.release, ignore_errors=True)
         self.release.mkdir()
         (self.release / image["archive"]).write_bytes(archive)
-        (self.release / "release.json").write_bytes(_raw(doc))
-        subprocess.run(  # noqa: S603
-            [
-                *(str(KEYGEN), "-Y", "sign", "-f", str(self.root / "live-key")),
-                *("-n", f"juristid-release-{self.key_class}", str(self.release / "release.json")),
-            ],
-            check=True,
-            capture_output=True,
-        )
+        papers = {"release": _raw(doc)}
+        if self.key_class == "live":
+            papers["publication"] = publication(_raw(doc), sequence=doc["sequence"])
+        for name, raw in papers.items():
+            path, role = self.release / f"{name}.json", name.replace("publication", "publish")
+            path.write_bytes(raw)
+            sign(self.root / f"{role}-key", f"juristid-{role}-{self.key_class}", path)
         plan = "[X]  core.0004_nightly_step_record\n"
         self.put("plan", plan + "".join(f"[ ]  {name}\n" for name in doc["migrations"]))
 
@@ -380,6 +391,7 @@ def test_split_database_roles_migrate_through_the_migrator(server):
         ),
         (lambda s: (s.release / "release.json").write_bytes(_raw(_doc())), 1, "no valid live"),
         (lambda s: (s.release / "release.json.sig").unlink(), 1, "not in the release folder"),
+        (lambda s: (s.release / "publication.json").unlink(), 1, "not in the release folder"),
         (lambda s: (s.state / "installed").unlink(), 1, "not finished"),
         (
             lambda s: _write(s.data / "config" / "juristid.env", "JURISTID_INSTANCE_ROLE=lve\n"),

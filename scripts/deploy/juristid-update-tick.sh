@@ -145,11 +145,13 @@ fetch() {
 }
 # genuine SEQUENCE REVISION: may it follow REVISION here? The verifier's own status.
 genuine() {
-  local rc=0
+  local rc=0 published=()
+  [ "$KEY_CLASS" = test ] || published=(--publication "$DOWNLOADS/$1/publication.json"
+    --publication-signature "$DOWNLOADS/$1/publication.json.sig")
   "$SCRIPT_DIR/juristid-verify-release.sh" --release "$DOWNLOADS/$1/release.json" \
     --signature "$DOWNLOADS/$1/release.json.sig" --signers "$SIGNERS" --key-class "$KEY_CLASS" \
     --installed-sequence "$INSTALLED" --running-revision "$2" \
-    --host-version "$(cat "$SCRIPT_DIR/HOST_VERSION")" >"$STATE/verify.log" 2>&1 || rc=$?
+    --host-version "$(cat "$SCRIPT_DIR/HOST_VERSION")" ${published[@]+"${published[@]}"} >"$STATE/verify.log" 2>&1 || rc=$?
   # The tag it came under has to be its own.
   if [ "$rc" = 0 ] && [ "$(jq -r .sequence "$DOWNLOADS/$1/release.json")" != "$1" ]; then rc=1; fi
   return "$rc"
@@ -167,12 +169,13 @@ else
   exit 0
 fi
 
-SEQUENCE="" passed=() chosen=0
+SEQUENCE="" passed=() chosen=0 files=(release.json release.json.sig)
+[ "$KEY_CLASS" = test ] || files+=(publication.json publication.json.sig)
 for SEQUENCE in $(sed -nE "s/^$KEY_CLASS-([1-9][0-9]{0,8})\$/\1/p" <<<"$tags" | sort -rnu | head -n 20); do
   [ "$SEQUENCE" -gt "$INSTALLED" ] || break
   ! grep -qx "$SEQUENCE" "$STATE/failed" 2>/dev/null || continue
   mkdir -p "$DOWNLOADS/$SEQUENCE"
-  for file in release.json release.json.sig; do
+  for file in "${files[@]}"; do
     [ -f "$DOWNLOADS/$SEQUENCE/$file" ] ||
       fetch "https://github.com/$REPOSITORY/releases/download/$KEY_CLASS-$SEQUENCE/$file" \
         "$DOWNLOADS/$SEQUENCE/$file" 65536 || { note "sequence $SEQUENCE is not complete yet"; continue 2; }
@@ -184,7 +187,7 @@ for SEQUENCE in $(sed -nE "s/^$KEY_CLASS-([1-9][0-9]{0,8})\$/\1/p" <<<"$tags" | 
     exit 0
   elif [ "$rc" != 0 ]; then
     note "passed over $SEQUENCE: $(tail -n 1 "$STATE/verify.log")"
-    if grep -q "no valid $KEY_CLASS signature" "$STATE/verify.log"; then
+    if grep -qE "no valid ($KEY_CLASS|publication) signature" "$STATE/verify.log"; then
       tell "signature-$SEQUENCE" CRIT "release $SEQUENCE has no valid signature and is not installed"
       rm -rf -- "${DOWNLOADS:?}/$SEQUENCE" # fetched again next time, in case it was cut short
     else
