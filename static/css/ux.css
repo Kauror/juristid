@@ -155,7 +155,8 @@
 
 .uxdl__row {
   display: grid;
-  grid-template-columns: 60px minmax(0, 1fr) 24px;
+  /* 76: «P 03.01.2027» on one line, the widest day a row prints. */
+  grid-template-columns: 76px minmax(0, 1fr) 24px;
   gap: 0 10px;
   align-items: center;
   padding: 5px 8px;
@@ -1348,7 +1349,7 @@ a.uxstat__row:hover {
 
 @media (max-width: 900px) {
   .uxdl__row {
-    grid-template-columns: 54px minmax(0, 1fr) 24px;
+    grid-template-columns: 74px minmax(0, 1fr) 24px;
   }
 
   .uxdg__row {

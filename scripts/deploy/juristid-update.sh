@@ -280,9 +280,15 @@ stop_services() {
   for service in $SERVICES; do
     awk -F'|' -v s="$service" '$1 == s {print $2}' <<<"$names"
   done | xargs -r docker stop -t 60 >/dev/null || return 1
-  # Nothing of ours may still write: the backup is the last word.
-  names="$(running_containers)" || return 1
-  [[ "$names" != *"|$IMAGE:"* ]]
+  # Nothing of ours may still write: the backup is the last word. Docker's list can name a container for a
+  # moment after `docker stop` said that it has ended, so it gets a few seconds.
+  local waited=0
+  while :; do
+    names="$(running_containers)" || return 1
+    [[ "$names" == *"|$IMAGE:"* ]] || return 0
+    [ "$waited" -lt "${JURISTID_UPDATE_STOP_SECONDS:-15}" ] || { echo "still running:" "$names" >&2; return 1; }
+    sleep 1; waited=$((waited + 1))
+  done
 }
 
 # -- going back -----------------------------------------------------------------------

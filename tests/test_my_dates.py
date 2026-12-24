@@ -23,7 +23,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.intelligence.enums import EffectiveDateKind, FactStatus, ImportantDateKind
-from app.matters import my_dates
+from app.matters import my_dates, work_items
 from app.matters.my_dates import (
     BUCKET_LATER,
     BUCKET_NEXT_30,
@@ -263,6 +263,45 @@ def test_count_cards_count_every_bucket_and_filter_the_table(specialist, today):
     assert filtered.cards[0].is_active
     # Pressing the active card again clears it.
     assert "aeg=" not in filtered.cards[0].url
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "precision"),
+    [
+        (dt.date(2026, 10, 1), dt.date(2026, 12, 31), DatePrecision.QUARTER),
+        (dt.date(2026, 12, 1), dt.date(2026, 12, 31), DatePrecision.MONTH),
+        (dt.date(2026, 1, 1), dt.date(2026, 12, 31), DatePrecision.YEAR),
+        (dt.date(2026, 7, 1), dt.date(2026, 9, 30), DatePrecision.QUARTER),
+    ],
+)
+def test_a_period_is_later_until_it_has_ended_here_and_on_minu_asjad(
+    specialist, start, end, precision
+):
+    """KO, 24.12.2026: «IV kvartal 2026» stood under this week from 28 December and
+    under «Täna» on the 31st here, and under «Hiljem» on Minu asjad."""
+    matter = factories.MatterFactory(owner=specialist)
+    step = _step(matter, specialist, start, text="Vaatan periood")
+    type(step).objects.filter(pk=step.pk).update(date_precision=precision)
+
+    def standing(day):
+        page = _page(specialist, day)
+        cards = [card.key for card in page.cards if card.count]
+        for card in page.cards:
+            shown = _page(specialist, day, aeg=card.key).rows
+            assert len(shown) == card.count
+        bands = work_items.band_items(
+            work_items.work_items(specialist, today=day, responsible=specialist), day
+        )
+        return cards, [row.bucket for row in page.rows], [band.key for band in bands]
+
+    later = ([BUCKET_LATER], [BUCKET_LATER], [work_items.BAND_LATER])
+    for days in (8, 3, 1, 0):  # 23, 28, 30 and 31 December; the same before 30 September
+        assert standing(end - dt.timedelta(days=days)) == later
+    assert standing(end + dt.timedelta(days=1)) == (
+        [BUCKET_PAST],
+        [BUCKET_PAST],
+        [work_items.BAND_OVERDUE],
+    )
 
 
 def test_search_category_and_sort(specialist, today):

@@ -4,8 +4,10 @@ there's some technical information in there which the user does not need to see�
 The card keeps the tool's own cells (docs/adr/0260 §3); this module only decides how each is
 *shown*. A column is read as a whole, so one stray value never changes how the others look:
 
-* every value a year's first day (``2024-01-01``, a ``…:year`` grouping) → ``2024``;
-* every value a month's first day → ``03.2024``; any other ISO date → ``5.3.2024``;
+* a year's first days grouped by year (key ``…:year`` or ``year``) → ``2024``;
+* a month's first days grouped by month (key ``…:month`` or ``month``) → ``03.2024``;
+* any other ISO date → ``5.3.2024``, also where every one is the first of a month:
+  that is when most acts enter into force;
 * true/false → «Jah» / «Ei»;
 * numbers → at most one decimal, Estonian comma, a space between thousands;
 * an empty category (no Valdkond, no sender) → «Määramata»; an empty number → «—»;
@@ -128,8 +130,12 @@ def answer_html(text: str) -> list[SafeString]:
     return out
 
 
-def column_kind(values: list[Any]) -> str:
-    """One kind for a whole column, from its non-empty values."""
+def column_kind(values: list[Any], key: str = "") -> str:
+    """One kind for a whole column, from its non-empty values and its key.
+
+    Only the key can say that ``2027-01-01`` stands for the year 2027: the values of a
+    grouping by year and of a list of commencement dates are the same.
+    """
     present = [v for v in values if v is not None and v != ""]
     if not present:
         return TEXT
@@ -140,9 +146,10 @@ def column_kind(values: list[Any]) -> str:
     if all(isinstance(v, str) for v in present):
         if all(link(v) for v in present):
             return LINK
-        if all(_YEAR_RE.match(v) for v in present):
+        grouping = key.rpartition(":")[2].rpartition(".")[2]
+        if grouping == YEAR and all(_YEAR_RE.match(v) for v in present):
             return YEAR
-        if all(_MONTH_RE.match(v) for v in present):
+        if grouping == MONTH and all(_MONTH_RE.match(v) for v in present):
             return MONTH
         if all(_DATE_RE.match(v) for v in present):
             return DATE
@@ -152,7 +159,11 @@ def column_kind(values: list[Any]) -> str:
 def kinds(table: dict[str, Any]) -> list[str]:
     rows = list(table.get("rows") or [])
     width = max([len(table.get("headers") or [])] + [len(r) for r in rows] or [0])
-    return [column_kind([r[i] if i < len(r) else None for r in rows]) for i in range(width)]
+    keys = [str(key) for key in table.get("keys") or []]
+    keys += [""] * (width - len(keys))
+    return [
+        column_kind([r[i] if i < len(r) else None for r in rows], keys[i]) for i in range(width)
+    ]
 
 
 def number_text(value: float | int) -> str:

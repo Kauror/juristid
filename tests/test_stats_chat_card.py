@@ -129,7 +129,7 @@ def test_a_technical_administrator_also_sees_the_tool_steps(client, on, monkeypa
 
 def test_cells_read_as_a_person_reads_them():
     table = {
-        "keys": ["year", "share", "partial", "area", "sent"],
+        "keys": ["received_date:year", "share", "partial", "area", "sent"],
         "headers": ["Aasta", "Osakaal, %", "Aasta pooleli", "Valdkond", "Saadetud"],
         "rows": [
             ["2025-01-01", 54.27135678391960, False, "Maksud ja toll", "2025-03-05"],
@@ -147,6 +147,22 @@ def test_cells_read_as_a_person_reads_them():
     assert present.cell_text("2026-03-01", present.MONTH) == "03.2026"
 
 
+def test_dates_that_all_fall_on_the_first_of_a_month_keep_their_day():
+    """Acts enter into force on 1 January: a list of such days read «2027»."""
+    table = {
+        "keys": ["effective_date", "next_date", "d:month", "items.0.d:year"],
+        "headers": ["Jõustub", "Järgmine", "Kuu", "Aasta"],
+        "rows": [
+            ["2027-01-01", "2026-12-01", "2027-01-01", "2027-01-01"],
+            ["2027-01-01", "2027-01-01", "2026-12-01", "2026-01-01"],
+        ],
+    }
+    assert [[c["text"] for c in row] for row in present.table_view(table, 1)["rows"]] == [
+        ["1.1.2027", "1.12.2026", "01.2027", "2027"],
+        ["1.1.2027", "1.1.2027", "12.2026", "2026"],
+    ]
+
+
 def test_bars_are_drawn_only_from_numbers():
     kinds = present.kinds(TABLE)
     drawn = present.bars(TABLE, kinds)
@@ -157,7 +173,8 @@ def test_bars_are_drawn_only_from_numbers():
     assert present.bars({**TABLE, "chart_y": ["missing"]}, kinds) is None
     many = [[year, 1] for year in range(1900, 1900 + present.MAX_BARS + 1)]
     assert present.bars({**TABLE, "rows": many}, kinds) is None
-    years = {**TABLE, "rows": [["2024-01-01", 12], [None, 3]]}
+    years = {**TABLE, "keys": ["received_date:year", "count"], "chart_x": "received_date:year"}
+    years = {**years, "rows": [["2024-01-01", 12], [None, 3]]}
     timed = present.bars(years, present.kinds(years))
     assert timed["time"] is True and timed["items"][1]["label"] == "Määramata"
     assert timed["items"][1]["unset"] is True
