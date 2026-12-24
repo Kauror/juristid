@@ -553,7 +553,8 @@ textarea::placeholder {
    workspace bound and the gutter rather than inheriting them. Without the
    gutter it was flush against the viewport edge below 1440 while the page
    under it was inset by 32px. */
-.messages {
+.messages,
+.closingnotice {
   width: 100%;
   max-width: var(--layout-workspace-max);
   padding-inline: var(--layout-gutter);
@@ -563,7 +564,8 @@ textarea::placeholder {
   gap: var(--spacing-2);
 }
 
-.message {
+.message,
+.closingnotice__line {
   margin: 0;
   max-width: none;
   padding: var(--spacing-2) var(--spacing-3);
@@ -584,7 +586,8 @@ textarea::placeholder {
   background: var(--status-danger-soft);
 }
 
-.message--warning {
+.message--warning,
+.closingnotice__line {
   border-color: var(--status-warning-border);
   background: var(--status-warning-soft);
 }
@@ -10547,8 +10550,8 @@ button.opinionmenu__item {
   border: 0;
 }
 
-/* `display: flex` on `.messages` would show the notice that is not there yet. */
-.messages[hidden] {
+/* The `display: flex` it shares with `.messages` would show the notice that is not there yet. */
+.closingnotice[hidden] {
   display: none;
 }
 
