@@ -1,4 +1,4 @@
-"""Publish the version that runs on the test server to the live ones (docs/adr/0277).
+"""Publish the version that runs on the test server to the live ones (docs/adr/0280).
 
 Only on a server whose host says that something may be published. The page writes one row; the
 host checks for itself what runs, signs with a key only root can use, and hands the signature to

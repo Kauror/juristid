@@ -280,7 +280,7 @@ forge() {
     'NOW', now() - interval '1 minute', now() + interval '1 hour', 'PENDING', '' FROM accounts_user LIMIT 1"
 }
 
-# -- publishing, on a test server (docs/adr/0277) ----------------------------------------------------------------------------
+# -- publishing, on a test server (docs/adr/0280) ----------------------------------------------------------------------------
 
 WORD="kuus sõna mis on ainult proovi jaoks"
 published() { SQ "SELECT state || ' ' || reason || ' ' || (sealed = '') FROM version_update_publication ORDER BY requested_at DESC LIMIT 1"; }

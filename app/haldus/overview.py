@@ -78,6 +78,7 @@ def _onenote(request: HttpRequest) -> Signal:
 
 
 def _register_watch(request: HttpRequest) -> Signal:
+    from app.register_watch import coverage
     from app.register_watch.watch import watch_health
 
     health = watch_health()
@@ -89,6 +90,14 @@ def _register_watch(request: HttpRequest) -> Signal:
     riigikogu = _riigikogu_problem()
     if riigikogu:
         return Signal("Registrite jälgimine", PROBLEM, riigikogu, url + "#regwatchlog-riigikogu")
+    failing = coverage.failing()
+    if failing:
+        return Signal(
+            "Registrite jälgimine",
+            PROBLEM,
+            " ".join(coverage.failing_sentence(state) for state in failing),
+            reverse("haldus:register_watch_sources"),
+        )
     return Signal("Registrite jälgimine", OK, "Korras", url)
 
 

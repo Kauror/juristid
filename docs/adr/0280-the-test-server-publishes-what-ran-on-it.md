@@ -1,4 +1,4 @@
-# ADR 0277: The test server publishes what ran on it
+# ADR 0280: The test server publishes what ran on it
 
 **Status:** accepted 24.12.2026. Nothing has been published and no key has been made.
 

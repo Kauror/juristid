@@ -256,6 +256,7 @@ def test_the_real_roll_up_includes_the_rows_the_inventory_cites() -> None:
         "_lovable_observation",
         "_register_watch",
         "_register_sweep",
+        "_register_reading",
         "_nightly_cycle",
         "_backup_set",
         "_file_scan",

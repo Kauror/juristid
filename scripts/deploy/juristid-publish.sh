@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The test server's half of «Avalda Koja serverile»: sign what runs here for the live servers (docs/adr/0277).
+# The test server's half of «Avalda Koja serverile»: sign what runs here for the live servers (docs/adr/0280).
 #
 #   juristid-publish.sh --config FILE
 #

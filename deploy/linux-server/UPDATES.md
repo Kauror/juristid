@@ -108,7 +108,7 @@ secrets. Install the host files you are sent as in step 1; the next run goes on 
 ## Only on the test server that publishes
 
 A live server skips this. The test server installs versions in the same way, with `UPDATE_KEY_CLASS=test` and the
-`juristid-release-test` keys in `release-signers`. To publish for the live servers from its app as well (docs/adr/0277), it
+`juristid-release-test` keys in `release-signers`. To publish for the live servers from its app as well (docs/adr/0280), it
 needs OpenSSL, OpenSSH 8.4 or later, and in `release-signers` the public keys that a live server has too: it checks both
 signatures itself before it sends anything.
 

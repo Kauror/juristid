@@ -108,7 +108,7 @@ class UpdateRequest(BaseModel):
         raise TypeError("An update request is never deleted.")
 
 
-# -- on the test server only: what is published to live servers (docs/adr/0277) -----------------
+# -- on the test server only: what is published to live servers (docs/adr/0280) -----------------
 
 
 class PublishingOffer(models.Model):

@@ -59,6 +59,10 @@ changes = [
   "Küsi: kuu esimesele päevale langevad kuupäevad on tabelis täielikud, näiteks «1.1.2027». Varem võis näha olla ainult «2027».",
   "Statistika: ELiga seotud teemade rekordaastaks saab ainult lõppenud aasta. Kuu viimasel päeval võrreldakse 3 ja 6 kuud täpselt eelmiste täiskuudega.",
   "Teema: pealkirja all avanevas hetkeseisu loendis on tuhmimad need seisud, mida selle õigusakti puhul tavaliselt ei kasutata. Valida saab neid endiselt.",
+  # KO 24.12.2026 («we have to add a note to the topics that are for ministries that we cannot read»; «Never read. Yeah, the texts are fine.»; ADR 0278). Kuupäev = paigalduse päev.
+  "Teema: kui ministeeriumi dokumendiregistrit ei saa automaatselt lugeda, on teema lehel selle kohta märkus ja link registrisse. Märkus tuleb ka siis, kui registrit ei ole õnnestunud lugeda kolmel ööl järjest.",
+  # KO 24.12.2026 («Yes … maybe that's a thing we can somewhat integrate and get data from as well»; ADR 0277). Kuupäev = paigalduse päev.
+  "Registritest: Siseministeeriumi, Regionaal- ja Põllumajandusministeeriumi ning Välisministeeriumi eelnõude etappe loetakse nüüd igal ööl Riigi Teatajast. Uus etapp, näiteks kooskõlastamise algus või esitamine valitsusele, jõuab teema vahekaardile «Registritest». Ministeeriumi kirju sealt ei näe.",
 ]
 
 [[day]]

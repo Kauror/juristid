@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publish a version for the live servers, take one back, or offer the test server the way back (docs/adr/0277).
+# Publish a version for the live servers, take one back, or offer the test server the way back (docs/adr/0280).
 #
 #   publish_release.sh publish N PUBLICATION SIGNATURE DIR
 #   publish_release.sh withdraw N

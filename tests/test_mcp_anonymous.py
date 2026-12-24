@@ -8,6 +8,7 @@ untouched.
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 import anyio
@@ -16,6 +17,7 @@ import pytest
 from app.accounts.enums import UserRole
 from app.mcp_server import anonymous
 from app.mcp_server import server as mcp_server
+from app.mcp_server.instructions import ANONYMOUS_INSTRUCTIONS, ESSENTIALS, INSTRUCTIONS
 from tests import factories
 from tests import mcp_server_fakes as fx
 
@@ -96,6 +98,26 @@ def test_the_right_secret_lists_the_read_tools_without_a_token_and_no_write_tool
     # no tool asks the client for OAuth: ChatGPT would otherwise ask to connect an account
     for tool in response.json()["result"]["tools"]:
         assert tool["_meta"]["securitySchemes"] == [{"type": "noauth"}], tool["name"]
+
+
+def test_the_instructions_fit_this_connection(fakes):
+    app = mcp_server.build_app()
+    hello = {
+        "protocolVersion": "2025-06-18",
+        "capabilities": {},
+        "clientInfo": {"name": "test", "version": "1"},
+    }
+    listed, greeted = _many(
+        app, [(_url(), "tools/list", None, None), (_url(), "initialize", hello, None)]
+    )
+    text = greeted.json()["result"]["instructions"]
+    assert text == ANONYMOUS_INSTRUCTIONS
+    assert text.startswith(ESSENTIALS) and len(ESSENTIALS) <= 512
+    assert len(text) < len(INSTRUCTIONS) / 2
+    # Every tool the text names is one this connection lists.
+    names = {tool["name"] for tool in listed.json()["result"]["tools"]}
+    named = set(re.findall(r"\b(?:get|list|search|query|fetch)_[a-z_]*[a-z]\b", text))
+    assert named and named <= names, named - names
 
 
 def test_a_call_reads_as_the_reader_account_and_nothing_else(fakes):

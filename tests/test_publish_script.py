@@ -1,4 +1,4 @@
-"""`scripts/deploy/juristid-publish.sh` and GitHub's half of it (docs/adr/0277).
+"""`scripts/deploy/juristid-publish.sh` and GitHub's half of it (docs/adr/0280).
 
 A test server on which version r200 was just installed, with a fake Docker, app and GitHub. The
 keys, the app's encryption and both signatures are real, and so is a live server's check at the end.

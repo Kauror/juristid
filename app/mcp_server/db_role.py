@@ -94,7 +94,7 @@ WITHHELD_TABLES = (
     # Statistika «Küsi» (docs/adr/0260 §5): what colleagues asked the data box, with the
     # answers; written and read by `web` alone, like the call log above.
     "stats_chat_question",
-    # The publishing passphrase stands here sealed for a minute (docs/adr/0277).
+    # The publishing passphrase stands here sealed for a minute (docs/adr/0280).
     "version_update_publication",
     # Django's database cache (OAuth replay keys among others); `mcp` uses no cache.
     "core_cache",

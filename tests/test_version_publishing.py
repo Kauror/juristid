@@ -1,4 +1,4 @@
-"""Publishing to the live servers from the test server's page (docs/adr/0277)."""
+"""Publishing to the live servers from the test server's page (docs/adr/0280)."""
 
 from __future__ import annotations
 
