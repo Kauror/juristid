@@ -239,3 +239,57 @@ class InstanceMark(models.Model):
 
     def __str__(self) -> str:
         return self.role
+
+
+class FailureReason(models.TextChoices):
+    """Why something failed, as `app.core.failures` tells it from the error's class."""
+
+    NO_KEY = "NO_KEY", "Mudeli võti puudub"
+    TIMEOUT = "TIMEOUT", "Teenus ei vastanud õigel ajal"
+    NO_ANSWER = "NO_ANSWER", "Teenusega ei saanud ühendust"
+    REFUSED = "REFUSED", "Teenus ei lubanud sisse"
+    BUSY = "BUSY", "Teenus on üle koormatud"
+    SERVICE_ERROR = "SERVICE_ERROR", "Teenus vastas veaga"
+    UNREADABLE = "UNREADABLE", "Vastus ei olnud loetav"
+    INCOMPLETE = "INCOMPLETE", "Vastus jäi pooleli"
+    CLOSED = "CLOSED", "Ühendus välja on suletud"
+    DATABASE = "DATABASE", "Andmebaas ei vastanud"
+    PROGRAM = "PROGRAM", "Viga programmis"
+    OTHER = "OTHER", "Muu"
+
+
+class RecordedFailure(models.Model):
+    """One kind of failure on one day, for one role, Teema and build, with a count (ADR 0279).
+
+    Names, codes and numbers only; `app.core.failures` is the one writer. The Teema is an id
+    and not a foreign key: a failure is not part of a Teema's file, so it neither holds back
+    nor follows the Teema's deletion.
+    """
+
+    bucket = models.CharField(max_length=32, unique=True)
+    kind = models.CharField(max_length=32)
+    day = models.DateField(db_index=True)
+    first_at = models.DateTimeField()
+    last_at = models.DateTimeField()
+    #: When the row was written: later than ``first_at`` when the database was away.
+    stored_at = models.DateTimeField(auto_now_add=True)
+    count = models.PositiveIntegerField(default=1)
+    page = models.CharField(max_length=100, blank=True)
+    route = models.CharField(max_length=100, blank=True)
+    method = models.CharField(max_length=8, blank=True)
+    reason = models.CharField(max_length=16, choices=FailureReason.choices)
+    error_type = models.CharField(max_length=80, blank=True)
+    status = models.PositiveSmallIntegerField(null=True, blank=True)
+    place = models.CharField(max_length=160, blank=True)
+    line = models.PositiveIntegerField(null=True, blank=True)
+    service = models.CharField(max_length=40, blank=True)
+    role = models.CharField(max_length=24, blank=True)
+    release = models.CharField(max_length=40, blank=True)
+    matter_id = models.UUIDField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["kind", "day"], name="recorded_failure_kind")]
+        ordering = ["-last_at"]
+
+    def __str__(self) -> str:
+        return f"{self.day} {self.reason} {self.route}"

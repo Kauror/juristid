@@ -46,6 +46,8 @@ from typing import Any
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 
+from app.core import failures
+from app.core.models import FailureReason
 from app.documents.uploads import EXTENSION_MIME_TYPES
 from app.register_watch.models import WatchSource
 from app.register_watch.sources import adr, pdr, riigikogu
@@ -196,18 +198,25 @@ def fetch(source: str, external_id: str, *, budget: float = FETCH_BUDGET_SECONDS
     """
     deadline = time.monotonic() + budget
     result = Fetched()
+    service = "riigikogu" if source == WatchSource.RIIGIKOGU else "register"
     try:
         files = locate(source, external_id, deadline=deadline)
-    except FetchError:
+    except FetchError as error:
+        failures.note(error=error, service=service)
         result.unreachable = True
         return result
     for remote in files[:MAX_FILES]:
-        if not accepted(remote.name) or time.monotonic() >= deadline:
+        if not accepted(remote.name):
+            result.miss(remote)
+            continue
+        if time.monotonic() >= deadline:
+            failures.note(reason=FailureReason.TIMEOUT, service=service)
             result.miss(remote)
             continue
         try:
             content = get_bytes(remote.host, remote.path, deadline=deadline)
-        except FetchError:
+        except FetchError as error:
+            failures.note(error=error, service=service)
             result.miss(remote)
             continue
         result.uploads.append(SimpleUploadedFile(remote.name, content))

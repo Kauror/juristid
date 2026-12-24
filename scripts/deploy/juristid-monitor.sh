@@ -726,10 +726,52 @@ errors_in_24h() {
   if [ -n "$files" ]; then
     cutoff="$(date -u -d '-24 hours' +%FT%T)"
     # shellcheck disable=SC2086 # the file names are ours, without spaces
-    awk -v cutoff="$cutoff" '$1 >= cutoff && ($0 ~ / (ERROR|CRITICAL) / || $2 == "Traceback") { n++ } END { print n + 0 }' $files
+    awk -v cutoff="$cutoff" -v listed="$([ "$service" = web ] && printf '%s' "$FAILURES_LISTED" || true)" '
+      $1 < cutoff { next }
+      # An application line («<time> <date> <time> LEVEL logger message») starts a new record;
+      # a traceback belongs to the record above it.
+      $4 ~ /^(DEBUG|INFO|WARNING|ERROR|CRITICAL)$/ {
+        known = listed != "" && $4 == "ERROR" && ($5 " " $6 " " $7 " " $8) ~ listed
+        if (listed != "" && $5 == "app.core.failures") lost = 1
+      }
+      $0 ~ / (ERROR|CRITICAL) / || $2 == "Traceback" { all++; if (!known) n++ }
+      # The list itself could not store something: then every line counts.
+      END { print (lost ? all : n) + 0 }' $files
     return 0
   fi
   docker logs --since 24h "$(container_name "$service")" 2>&1 | grep -cE ' (ERROR|CRITICAL) |^Traceback' || true
+}
+
+#: The web container's ERROR lines that Haldus → Vead also holds (docs/adr/0279): the
+#: errors no view caught and the failed presses. `check_new_errors` tells about those, once
+#: per kind, so `check_errors` leaves them out and one failure is one message. Set only
+#: when the list could be read in this run; otherwise every line counts as before.
+FAILURES_LISTED=""
+FAILURES_LISTED_LOGGERS='^(django[.]request Internal Server Error:|app[.](register_watch[.]ai_call|ai_helpers[.](runner|outcomes|past_positions)|stats_chat[.]tools|mcp_writes[.]approval_views) )'
+
+#: Once a day, one INFO when a kind of failure is met for the first time. The state file
+#: keeps the time the last answer reached, so nothing is told twice or missed.
+check_new_errors() {
+  local state="$STATE_DIR/new-errors-since" output until kinds text
+  if ! output="$(juristid_compose exec -T web python manage.py failure_report --since "$(cat "$state" 2>/dev/null || true)" 2>/dev/null)"; then
+    note "WARNING: the failure list could not be read; every error line is counted"
+    return 0
+  fi
+  until="$(printf '%s\n' "$output" | sed -n 's/^until=//p' | tail -n 1)"
+  kinds="$(printf '%s\n' "$output" | sed -n 's/^kinds=\([0-9][0-9]*\)$/\1/p' | tail -n 1)"
+  text="$(printf '%s\n' "$output" | sed -n 's/^text=//p' | tail -n 1 | tr -d '\000-\037')"
+  if [ -z "$until" ] || [ -z "$kinds" ]; then
+    note "WARNING: the failure list gave no answer; every error line is counted"
+    return 0
+  fi
+  # Not on the first run: the day's log is then older than the list.
+  [ ! -s "$state" ] || FAILURES_LISTED="$FAILURES_LISTED_LOGGERS"
+  if [ "$kinds" -gt 0 ]; then
+    inform new_errors "new kinds of error in the app: $kinds. $text. Haldus → Vead."
+  else
+    note "ok new_errors: no new kind of error in the app"
+  fi
+  [ "$DRY_RUN" = 1 ] || printf '%s\n' "$until" > "$state"
 }
 
 check_errors() {
@@ -1054,6 +1096,7 @@ case "$TIER" in
     check_nightly
     check_status
     check_db_roles
+    check_new_errors
     check_errors
     check_auth
     check_appdata_backup

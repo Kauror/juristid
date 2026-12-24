@@ -15,7 +15,7 @@ from typing import Any
 from app.ai_helpers import spend, switches
 from app.ai_helpers.enums import Helper
 from app.ai_helpers.models import HelperSwitch
-from app.core import outbound
+from app.core import failures, outbound
 from app.register_watch.sources import http
 
 logger = logging.getLogger(__name__)
@@ -193,8 +193,9 @@ def run_one(
     take = min(int(limit), int(switch.batch_size)) if limit else int(switch.batch_size)
     try:
         return runner(switch, take, dry_run, model)
-    except Exception:  # one helper's failure is never the others'
+    except Exception as error:  # one helper's failure is never the others'
         logger.exception("ai helper %s failed", helper)
+        failures.note(error=error)
         return Result(helper, state=FAILED)
 
 

@@ -555,12 +555,16 @@ def _ecb_fx(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
     return StepOutcome(step, FAILED, f"unknown status {status[:20]!r}", counts)
 
 
+#: What the maintenance step counts as deleted.
+RETENTION_COUNTS = ("mcp_calls_deleted", "sessions_deleted", "failures_deleted")
+
+
 def _maintenance(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
     """The retention step from its own machine line; never a success it cannot show."""
     step = "maintenance"
     if reported is None:
         return StepOutcome(step, FAILED, f"exit {rc} with no outcome line")
-    counts = {k: int(reported.get(k) or 0) for k in ("mcp_calls_deleted", "sessions_deleted")}
+    counts = {k: int(reported.get(k) or 0) for k in RETENTION_COUNTS}
     failed = [str(name)[:20] for name in reported.get("failed") or []]
     if failed or reported.get("status") != "ok":
         return StepOutcome(step, FAILED, "failed: " + (", ".join(failed) or "unknown"), counts)

@@ -255,3 +255,45 @@
 .dsync__history {
   margin-top: var(--spacing-3);
 }
+
+/* Haldus → Vead (docs/adr/0279): the kinds of failure apart from each other; on a
+   phone each row is a block with its column names beside the values. */
+.vead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--spacing-3);
+}
+
+@media (max-width: 47.99rem) {
+  .vead__table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+
+  .vead__table,
+  .vead__table tbody {
+    display: block;
+  }
+
+  .vead__table tr {
+    display: block;
+    padding-block: var(--spacing-2);
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .vead__table td {
+    display: grid;
+    grid-template-columns: 6rem minmax(0, 1fr);
+    padding: var(--spacing-1) 0;
+    border: 0;
+  }
+
+  .vead__table td::before {
+    content: attr(data-label);
+    font-family: var(--typography-font-sans);
+    color: var(--text-muted);
+  }
+}

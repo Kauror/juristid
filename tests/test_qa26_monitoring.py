@@ -71,6 +71,9 @@ case "$1 $2" in
         printf 'gate_failed=0\ngate_locked_out=0\nadmin_step_up_failed=0\n'
         printf 'mcp_refresh_reuse=0\nmcp_suspended=0\nemergency_disabled=0\n'
         printf 'write_commit_refused=0\nindicators=\n'; exit 0 ;;
+      *failure_report*)
+        [ -n "${STUB_FAILURES:-}" ] || exit 1
+        printf '%s\n' "$STUB_FAILURES"; exit 0 ;;
     esac
     exit 0 ;;
   *) exit 0 ;;
@@ -204,6 +207,63 @@ def test_the_logs_tier_only_collects(mon: dict) -> None:
     assert sorted(p.name.split("-")[0] for p in mon["app_logs"].glob("*.log"))
     assert "inspect -f {{.State.Status}} {{if" not in mon["docker_log"].read_text(encoding="utf-8")
     assert _sent(mon) == []
+
+
+# -- docs/adr/0279: a new kind of failure is told once, and once only -----------------------
+
+KNOWN = (
+    "2026-12-24 08:00:00,000 ERROR django.request Internal Server Error: /x/\n"
+    "Traceback (most recent call last):\n"
+    "2026-12-24 08:00:01,000 ERROR app.register_watch.ai_call kaivita kohe: x failed: NoModelKey"
+)
+
+
+def _failures(until: str, kinds: int, text: str = "") -> str:
+    return f"until={until}\nkinds={kinds}\ntext={text}"
+
+
+def test_a_new_kind_is_one_message_and_the_next_call_starts_where_it_ended(mon: dict) -> None:
+    _fresh_set(mon, _stamp(1))
+    new = _failures("2026-12-24T05:00:00+00:00", 1, "Viga programmis (Teemad, Lehe avamine) 2x")
+    assert _run(mon, "--tier", "daily", STUB_FAILURES=new).returncode == 0
+    [sent] = [line for line in _sent(mon) if "new_errors" in line]
+    assert sent.startswith("normal | INFO new_errors | new kinds of error in the app: 1. Viga")
+    assert sent.endswith("2x. Haldus → Vead.")
+
+    quiet = _failures("2026-12-25T05:00:00+00:00", 0)
+    assert _run(mon, "--tier", "daily", STUB_FAILURES=quiet).returncode == 0
+    assert len([line for line in _sent(mon) if "new_errors" in line]) == 1
+    calls = mon["docker_log"].read_text(encoding="utf-8")
+    assert "failure_report --since 2026-12-24T05:00:00+00:00" in calls
+
+
+def test_a_listed_failure_is_not_also_a_log_warning(mon: dict) -> None:
+    _fresh_set(mon, _stamp(1))
+    mon["state"].mkdir(exist_ok=True)
+    (mon["state"] / "new-errors-since").write_text("2026-12-23T05:00:00+00:00\n")
+    _run(mon, "--tier", "fast", STUB_LOG_LINES=KNOWN, STUB_LOG_TS=_now_ts(2))
+    daily = _run(mon, "--tier", "daily", STUB_LOG_LINES="", STUB_FAILURES=_failures("x", 0))
+    assert "log error lines in the last 24h: web=0 intake-reader=3" in daily.stdout
+
+
+@pytest.mark.parametrize("why", ["list unread", "first run", "not stored", "another error"])
+def test_every_line_counts_when_the_list_may_not_hold_it(mon: dict, why: str) -> None:
+    _fresh_set(mon, _stamp(1))
+    mon["state"].mkdir(exist_ok=True)
+    if why != "first run":
+        (mon["state"] / "new-errors-since").write_text("2026-12-23T05:00:00+00:00\n")
+    lines, count = KNOWN, 3
+    if why == "not stored":
+        lines += "\n2026-12-24 08:00:02,000 WARNING app.core.failures failure log: storing failed"
+    if why == "another error":
+        lines += (
+            "\n2026-12-24 08:00:02,000 ERROR app.other broke\nTraceback (most recent call last):"
+        )
+        count = 2
+    _run(mon, "--tier", "fast", STUB_LOG_LINES=lines, STUB_LOG_TS=_now_ts(2))
+    answer = "" if why == "list unread" else _failures("x", 0)
+    daily = _run(mon, "--tier", "daily", STUB_LOG_LINES="", STUB_FAILURES=answer)
+    assert f"web={count} " in daily.stdout, daily.stdout
 
 
 # -- OPS-05: the monitor itself ---------------------------------------------------------
