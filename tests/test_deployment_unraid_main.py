@@ -1534,7 +1534,7 @@ def test_the_virus_scanner_reaches_nothing_of_ours(compose: dict[str, Any]) -> N
     assert sorted(m.split(":")[0] for m in scanner["volumes"]) == [
         "./clamav/clamd.conf",
         "./clamav/freshclam.conf",
-        "clamav_signatures",
+        "clamav_signatures_debian",
     ]
     assert scanner["networks"] == ["scanner", "scanner_updates"]
     assert compose["networks"]["scanner"]["internal"] is True
