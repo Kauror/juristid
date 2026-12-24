@@ -1,4 +1,6 @@
 name: Previous version on the new database
+# scripts/ci/plan_release.py reads which version was proved from here.
+run-name: "Previous ${{ inputs.previous || 'version' }} on the new database"
 
 # When a release goes back after opening, the previous version runs on the database the new one migrated (docs/adr/0273).
 # This proves that it can: the previous version's OWN tests, its thousands of reads and writes, on databases that this
@@ -15,6 +17,7 @@ on:
     paths:
       - ".github/workflows/previous-on-new-schema.yml"
       - "scripts/ci/previous_revision.sh"
+      - "scripts/ci/previous_version/**"
       - "ci/previous-on-new-schema.txt"
 
 permissions:
@@ -110,10 +113,13 @@ jobs:
       # `--reuse-db`: Django finds the database there, applies nothing (its own migrations are all in it) and keeps it.
       - name: The previous version's tests
         working-directory: ../previous
+        env:
+          # This revision's plugin: the tests' own cleaning has to empty the newer tables too.
+          PYTHONPATH: ${{ github.workspace }}/scripts/ci/previous_version
         run: >-
           uv run python scripts/ci/run_slices.py run --suite tests
           --runner ${{ matrix.runner }} --runners 7 --
-          uv run pytest --reuse-db
+          uv run pytest -p newer_tables --reuse-db
           --shard-count=14 --shard-index={shard}
           --junitxml=artifacts/junit-tests-{shard}.xml || true
 

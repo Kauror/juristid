@@ -124,7 +124,7 @@ SEQUENCE=0
 declare -A RELEASE=()
 # release NAME IMAGE [KEY=VALUE…] : a signed release that follows `old`, through the real builder.
 release() {
-  local name="$1" image="$2" id dir archive short steps="" previous="" rebuild=false migrations="" follows=old pair
+  local name="$1" image="$2" id dir archive short steps="" previous="" rebuild=NO migrations="" follows=old pair
   shift 2
   for pair in "$@"; do local "${pair%%=*}=${pair#*=}"; done
   SEQUENCE=$((SEQUENCE + 1)); dir="$W/releases/$name"; short="$(tag "$image")"; archive="juristid-main-web-$short.tar.gz"
@@ -285,7 +285,7 @@ forge() {
 good() {
   local dir="$W/releases/table"
   release refused table migrations="$TABLE core.9999_not_there" previous=1
-  release table table migrations=$TABLE previous=1 rebuild=true
+  release table table migrations=$TABLE previous=1 rebuild=YES
   release steps table migrations=$TABLE steps='[["e2e_add_file"]]'
 
   begin refused-plan
@@ -375,7 +375,7 @@ CURL
 failures() {
   release badmigration badmigration migrations="$TABLE core.9999_e2e_fails" previous=1
   release badtrial badtrial migrations=$TABLE previous=1
-  release badstart badstart migrations=$TABLE previous=1 rebuild=true
+  release badstart badstart migrations=$TABLE previous=1 rebuild=YES
   release unproven badstart migrations=$TABLE
   release repair table migrations=$TABLE previous=1
   release badfiles badfiles steps='[["e2e_delete_file"]]'
@@ -507,7 +507,7 @@ power() {
   release plain plain previous=1
   release slow slow migrations="$TABLE core.9999_e2e_slow" previous=1
   release badmigration badmigration migrations="$TABLE core.9999_e2e_fails" previous=1
-  release badstart badstart migrations=$TABLE previous=1 rebuild=true
+  release badstart badstart migrations=$TABLE previous=1 rebuild=YES
   release table table migrations=$TABLE previous=1
 
   begin power-closing; power_cut table closing 3 && { resumed_with 4; is_back; }

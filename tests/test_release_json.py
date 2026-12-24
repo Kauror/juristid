@@ -56,7 +56,7 @@ def _doc(**change: Any) -> dict[str, Any]:
         "archive": f"juristid-main-web-{NEW[:12]}.tar.gz",
         "archive_bytes": str(len(ARCHIVE)),
         "archive_sha256": hashlib.sha256(ARCHIVE).hexdigest(),
-        "search_rebuild_required": "false",
+        "search_rebuild_required": "NO",
     }
     doc = release_json.build(
         manifest,
@@ -194,6 +194,7 @@ def test_the_builder_refuses(name):
         {"image_scan": "FAIL"},
         {"image_scan_fixable_high_critical": "1"},
         {"search_rebuild_required": "perhaps"},
+        {"search_rebuild_required": "true"},
     ],
 )
 def test_an_image_that_did_not_pass_is_not_released(change):
@@ -211,7 +212,7 @@ def test_an_image_that_did_not_pass_is_not_released(change):
         "archive": image["archive"],
         "archive_bytes": "1",
         "archive_sha256": image["archive_sha256"],
-        "search_rebuild_required": "false",
+        "search_rebuild_required": "NO",
     }
     release_json.build(manifest)
     with pytest.raises(release_json.ReleaseError):
@@ -569,7 +570,7 @@ def test_the_command_line_builds_a_release_and_its_way_back(tmp_path):
         "archive": _image()["archive"],
         "archive_bytes": str(len(ARCHIVE)),
         "archive_sha256": _image()["archive_sha256"],
-        "search_rebuild_required": "false",
+        "search_rebuild_required": "NO",
     }
     manifest = tmp_path / "manifest.txt"
     manifest.write_text("".join(f"{k}: {v}\n" for k, v in lines.items()), encoding="utf-8")
