@@ -61,6 +61,7 @@
     <script src="{% static 'js/stats-chat.js' %}" defer></script>
     <script src="{% static 'js/feedback.js' %}" defer></script>
     <script src="{% static 'js/also-open.js' %}" defer></script>
+    <script src="{% static 'js/closing-notice.js' %}" defer></script>
     {% if user.is_authenticated %}
       {% comment %}
         Remembered blocks (docs/adr/0194): where a reader's open/closed choice
@@ -308,6 +309,13 @@
           </div>
         {% endif %}
       </header>
+
+      {% if user.is_authenticated or gate_passed %}
+        {# The site closes soon for an update (docs/adr/0275, static/js/closing-notice.js). #}
+        <div class="messages" role="status" data-closing-notice="{% url 'version_update:closing' %}" hidden>
+          <p class="message message--warning"></p>
+        </div>
+      {% endif %}
 
       {% if messages %}
         <div class="messages" role="status">

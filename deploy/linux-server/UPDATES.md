@@ -54,6 +54,11 @@ Is the timer alive? The first command shows its last and next run, the second wh
 During a pause the app offers nothing, and a request made just before does not start. A pause does not leave a started
 update half done: that one is finished or put back first.
 
+## The page people see while the app is closed
+
+During an update the app is stopped, so the web server in front of it has to answer. Have it show `closed.html` from this
+folder, with status 503, whenever the app does not answer. The file loads nothing else, and opens the app again by itself.
+
 ## When a key is lost or may be in the wrong hands
 
 `release-signers` lists the public keys this server believes. No release can change it. For each of the two kinds of

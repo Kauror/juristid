@@ -11,6 +11,7 @@ import datetime as dt
 from typing import Any
 
 from django.db import IntegrityError, transaction
+from django.db.models import QuerySet
 from django.utils import timezone
 
 from app.audit.enums import SecurityEventType
@@ -42,6 +43,34 @@ def next_night(now: dt.datetime, start: dt.time, end: dt.time) -> tuple[dt.datet
 
 def open_request() -> UpdateRequest | None:
     return UpdateRequest.objects.filter(state__in=OPEN).select_related("requested_by").first()
+
+
+def finished() -> QuerySet[UpdateRequest]:
+    """The requests that are over, newest first."""
+    return UpdateRequest.objects.exclude(state__in=OPEN).select_related("requested_by")
+
+
+def failure(report: reports.Report) -> UpdateRequest | None:
+    """The last request, when it failed and that still stands.
+
+    It does not when another version is offered, or when a person repaired it since, so that
+    the version that failed is the one that runs.
+    """
+    last = finished().first()
+    if last is None or last.state not in (State.WENT_BACK, State.FAILED):
+        return None
+    if report.offer and report.offer.sequence != last.sequence:
+        return None
+    if last.state == State.FAILED and report.version == last.version:
+        return None
+    return last
+
+
+def closes_at(now: dt.datetime | None = None) -> dt.datetime | None:
+    """When the site closes, for everybody who has it open: told ``WARNING`` ahead."""
+    now = now or timezone.now()
+    item = UpdateRequest.objects.filter(state__in=(State.PENDING, State.STARTED)).first()
+    return item.not_before if item and item.not_before - WARNING <= now else None
 
 
 def may_be_asked(offer: reports.Offer) -> bool:
