@@ -1,6 +1,6 @@
 """Decide what a new release says; a person names only the versions it may follow.
 
-    plan_release.py --target SHA --follows SHA [--follows SHA] --migrations DIR \
+    plan_release.py --target SHA --version NAME --follows SHA [--follows SHA] --migrations DIR \
         --documents DIR --taken TAGS --proofs RUNS --out plan.json
 
 `--migrations` holds `<sha>.txt` for the target and every version it may follow: every migration
@@ -51,6 +51,7 @@ def proven(runs: Iterable[Mapping[str, Any]], target: str) -> set[str]:
 
 def plan(
     target: str,
+    version: str,
     follows: list[str],
     has: Mapping[str, set[str]],
     documents: list[Mapping[str, Any]],
@@ -62,19 +63,21 @@ def plan(
     # A database that met a migration keeps it, after a way back too. A version without it, such
     # as a repair cut from an older one, would find a database it does not know.
     met = {name for doc in documents for name in doc["migrations"]}
-    for version in follows:
-        met |= has[version]
+    for old in follows:
+        met |= has[old]
     if lost := sorted(met - has[target]):
         raise PlanError(f"it leaves out migrations a server may already have: {', '.join(lost)}")
     earlier = [doc for doc in documents if not doc["is_return"]]
     if any(doc["revision"] == target for doc in earlier):
         raise PlanError("this version has been released already")
+    if any(doc["version"] == version for doc in earlier):
+        raise PlanError(f"{version} is the name of an earlier release: change deploy/release.toml")
     # A data step runs once, on the server's way to this version. One that skips the version with
     # the step would never run it.
-    for version in follows:
-        at = max((doc["sequence"] for doc in earlier if doc["revision"] == version), default=0)
+    for old in follows:
+        at = max((doc["sequence"] for doc in earlier if doc["revision"] == old), default=0)
         if skipped := [doc for doc in earlier if doc["data_steps"] and doc["sequence"] > at]:
-            raise PlanError(f"{version[:12]} would skip the data steps of {skipped[0]['version']}")
+            raise PlanError(f"{old[:12]} would skip the data steps of {skipped[0]['version']}")
     passed = proven(proofs, target)
     unproven = [v for v in follows if has[v] != has[target] and v not in passed]
     previous = max(earlier, key=lambda doc: int(doc["sequence"]), default=None)
@@ -93,6 +96,7 @@ def plan(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Plan a release.")
     parser.add_argument("--target", required=True)
+    parser.add_argument("--version", required=True)
     parser.add_argument("--follows", action="append", required=True)
     parser.add_argument("--migrations", type=Path, required=True)
     parser.add_argument("--documents", type=Path, required=True)
@@ -111,6 +115,7 @@ def main(argv: list[str] | None = None) -> int:
             raise PlanError("a version without any migration was not read")
         found = plan(
             o.target,
+            o.version,
             o.follows,
             has,
             [json.loads(p.read_text(encoding="ascii")) for p in o.documents.glob("*.json")],

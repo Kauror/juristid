@@ -1,0 +1,13 @@
+# What the next signed release says of itself (docs/adr/0276). sign-release.yml reads this file from the very commit it
+# signs, so neither the name nor a data step can be typed by whoever starts it.
+
+# A name is used once: change it for every release.
+version = "r201"
+
+# Commands that a server runs once, after the migrations, under the name of the release they belong to. Each is a
+# management command written for this: its name starts with data_step_, and it lies in the same commit. A line for another
+# release is refused. A step stays here, under the new name, until a release with it has been signed; only then is it
+# taken out. Nothing else notices one that was lost with a version nobody signed.
+#
+#   [data_steps]
+#   r201 = [["data_step_fill_something", "--year=2026"]]

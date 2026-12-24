@@ -107,7 +107,7 @@ if [ "$verb" = run ]; then
   [ ! -e "harm-$word" ] || rm "$JURISTID_DATA_ROOT/evidence/a letter.pdf"
   # As the evidence storage does: an object that is there is never written again.
   added="$JURISTID_DATA_ROOT/evidence/added.pdf"
-  [ "$word" != apply_list ] || [ -e "$added" ] || echo new > "$added"
+  [ "$word" != data_step_apply_list ] || [ -e "$added" ] || echo new > "$added"
   gate "$word"
   case "$word" in
     showmigrations) cat plan ;;
@@ -373,10 +373,10 @@ def test_an_image_that_is_there_already_is_not_loaded_again(server):
 
 
 def test_data_steps_and_the_search_index_run_before_the_trial(server):
-    server.publish(data_steps=[["apply_list", "--file=x.json"]], search_rebuild=True)
+    server.publish(data_steps=[["data_step_apply_list", "--file=x.json"]], search_rebuild=True)
     assert server.run().returncode == 0
     words = [c.split()[-1] for c in server.calls() if c.startswith("run ")]
-    assert words[3:] == ["migrate", "apply_list", "rebuild_search_index", "trial"]
+    assert words[3:] == ["migrate", "data_step_apply_list", "rebuild_search_index", "trial"]
 
 
 def test_split_database_roles_migrate_through_the_migrator(server):
@@ -495,9 +495,11 @@ def test_before_any_change_the_old_version_starts_again(server, step):
     assert server.result()["result"] == "went-back"
 
 
-@pytest.mark.parametrize("step", ["migrate", "apply_list", "rebuild_search_index", "trial"])
+@pytest.mark.parametrize(
+    "step", ["migrate", "data_step_apply_list", "rebuild_search_index", "trial"]
+)
 def test_before_opening_the_database_is_put_back_and_the_changed_one_kept(server, step):
-    server.publish(data_steps=[["apply_list"]], search_rebuild=True)
+    server.publish(data_steps=[["data_step_apply_list"]], search_rebuild=True)
     server.put(f"fail-{step}")
     done = server.run()
     assert done.returncode == 4, done.stdout + done.stderr
@@ -518,10 +520,10 @@ def test_before_opening_the_database_is_put_back_and_the_changed_one_kept(server
 
 @pytest.mark.parametrize("also_fails", [False, True])
 def test_a_data_step_that_deletes_a_stored_file_stops_with_the_site_closed(server, also_fails):
-    server.publish(data_steps=[["apply_list"]])
-    server.put("harm-apply_list")
+    server.publish(data_steps=[["data_step_apply_list"]])
+    server.put("harm-data_step_apply_list")
     if also_fails:
-        server.put("fail-apply_list")
+        server.put("fail-data_step_apply_list")
     done = server.run()
     assert done.returncode == 5, done.stdout + done.stderr
     assert "stored files" in server.result()["step"]
@@ -650,7 +652,7 @@ def test_a_power_cut_while_stepping_back_does_not_try_the_new_version_again(serv
     "change",
     [
         {"previous_works_on_schema": False},
-        {"data_steps": [["apply_list"]]},
+        {"data_steps": [["data_step_apply_list"]]},
     ],
 )
 def test_after_opening_an_unproven_release_never_goes_back_by_itself(server, change):

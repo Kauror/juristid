@@ -155,7 +155,7 @@ def test_the_app_reads_what_the_timer_reports(site):
     """The real reader of the app, on a real report."""
     from app.version_update.reports import _read
 
-    site.upload(data_steps=[["apply_list"]], urgent=True)
+    site.upload(data_steps=[["data_step_apply_list"]], urgent=True)
     site.tick()
     found = _read(site.report(), dt.datetime.now(dt.UTC))
     assert found.offer and found.offer.urgent and not found.offer.night_allowed
@@ -191,7 +191,7 @@ def test_an_app_that_does_not_answer_is_told_later(site):
         ({}, True),
         ({"migrations": [], "previous_works_on_schema": False}, True),
         ({"previous_works_on_schema": False}, False),
-        ({"data_steps": [["apply_list"]]}, False),
+        ({"data_steps": [["data_step_apply_list"]]}, False),
     ],
 )
 def test_the_night_is_only_for_what_can_go_back_by_itself(site, change, allowed):

@@ -51,16 +51,17 @@ a sealed passphrase back.
   this one. They can take an offer away, send a publication again within half an hour of its signing, and offer the test
   server a way back that GitHub had signed. With `sign-release.yml` they can also get both of GitHub's signatures and offer
   the test server the result: for an image that `release-image.yml` built from a commit main accepted with green checks,
-  and for no other, but under any version name and with any data steps, which are management commands of that image with
-  their arguments. They cannot publish: the test server's signature is missing.
+  and for no other, with the name and the data steps that commit has (ADR 0276, rule 1). They choose which such commit, and
+  which earlier versions it may follow. They cannot publish: the test server's signature is missing.
 * **Whoever can write releases here:** put the files of a version that was taken back in place again, old signatures and all.
   A live server believes them, because it does not look at the publication's age.
 * **A broken-into app on the test server:** publish the version that runs there, once it has seen the passphrase typed. It
   cannot name another.
 * **Whoever has both of GitHub's keys:** offer the test server a version. A live server sees none of it.
 * **Whoever controls the test server while the passphrase is typed** has the publishing key and the token. Through
-  `sign-release.yml` they have GitHub's signature too, for what is said there: an image of main's, with data steps of their
-  choice. Such a release is offered to live servers, and installs when an administrator there presses.
+  `sign-release.yml` they have GitHub's signature too, for a commit main accepted, with its own name and data steps. So they
+  can offer live servers a version that did not run on the test server, but nothing that was not reviewed. It installs when
+  an administrator there presses.
 
 ## Consequences
 

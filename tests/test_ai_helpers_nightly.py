@@ -26,6 +26,7 @@ from app.ai_usage import report
 from app.ai_usage.models import AiAttempt, AiOperation
 from app.core import nightly_outcome as no
 from app.core import nightly_schedule as ns
+from app.register_watch import ai_call
 from tests import factories
 
 SCRIPT = Path(django_settings.BASE_DIR) / "scripts" / "deploy" / "juristid-nightly-cycle.sh"
@@ -36,10 +37,16 @@ def _on(*helpers: str, batch: int = 20) -> None:
     HelperSwitch.objects.filter(helper__in=helpers).update(enabled=True, batch_size=batch)
 
 
-def _request(service: str, *, hours_ago: float = 1, attempts: int = 1) -> AiOperation:
-    started = timezone.now() - dt.timedelta(hours=hours_ago)
+def _request(
+    service: str, *, at: dt.datetime | None = None, attempts: int = 1, run_ref: str = ""
+) -> AiOperation:
+    started = at or timezone.now()
     op = AiOperation.objects.create(
-        service=service, requested_model="claude-opus-5-5", started_at=started, outcome="SUCCEEDED"
+        service=service,
+        requested_model="claude-opus-5-5",
+        started_at=started,
+        outcome="SUCCEEDED",
+        run_ref=run_ref,
     )
     for n in range(attempts):
         AiAttempt.objects.create(
@@ -56,12 +63,12 @@ def _request(service: str, *, hours_ago: float = 1, attempts: int = 1) -> AiOper
 
 
 @pytest.mark.django_db
-def test_only_the_helpers_requests_of_the_last_day_count(monkeypatch):
+def test_only_the_helpers_requests_of_this_night_count(monkeypatch):
     monkeypatch.setattr(report, "attempt_cost", lambda book, a: report.Cost(Decimal("0.25")))
     _request("ai_helper_valdkond")
     _request("ai_helper_koda_said", attempts=2)  # a retry is one request, two attempts paid
     _request("ai_helper_survey_match")
-    _request("ai_helper_bill_changes", hours_ago=25)  # yesterday's
+    _request("ai_helper_bill_changes", at=spend.night_began() - dt.timedelta(minutes=1))
     _request("register_watch")  # not a helper
     AiOperation.objects.create(  # never sent: no attempt, no request
         service="ai_helper_valdkond",
@@ -73,6 +80,51 @@ def test_only_the_helpers_requests_of_the_last_day_count(monkeypatch):
     assert found.requests == 3
     assert found.known_eur == Decimal("1.00")
     assert found.unknown == 0
+
+
+def _tallinn(text: str) -> dt.datetime:
+    return dt.datetime.fromisoformat(text).replace(tzinfo=timezone.get_default_timezone())
+
+
+@pytest.mark.parametrize(
+    ("now", "began"),
+    [
+        ("2026-12-25 01:10", "2026-12-24 18:00"),
+        ("2026-12-25 17:59", "2026-12-24 18:00"),
+        ("2026-12-25 18:00", "2026-12-25 18:00"),
+        ("2027-01-01 00:30", "2026-12-31 18:00"),
+        ("2027-03-28 05:00", "2027-03-27 18:00"),  # the clocks went forward this night
+        ("2026-10-25 05:00", "2026-10-24 18:00"),  # and back this one
+    ],
+)
+def test_a_night_begins_at_six_in_the_evening_in_tallinn(now, began):
+    assert spend.night_began(_tallinn(now).astimezone(dt.UTC)) == _tallinn(began)
+
+
+def test_the_night_begins_in_tallinn_whatever_time_zone_is_active():
+    with timezone.override(dt.UTC):
+        began = spend.night_began(dt.datetime(2026, 12, 24, 17, 0, tzinfo=dt.UTC))
+    assert began == dt.datetime(2026, 12, 24, 16, 0, tzinfo=dt.UTC)
+
+
+@pytest.mark.django_db
+def test_a_second_run_the_same_night_continues_the_count_and_the_next_night_starts_anew(
+    settings, monkeypatch
+):
+    monkeypatch.setattr(report, "attempt_cost", lambda book, a: report.Cost(Decimal("0.01")))
+    for minute in range(45):  # a night like that of 24.12.2026
+        _request("ai_helper_koda_said", at=_tallinn(f"2026-12-24 01:{minute:02d}"))
+    for _ in range(5):  # «Käivita kohe» in the daytime and in the evening
+        _request(
+            "ai_helper_past_positions", at=_tallinn("2026-12-24 11:00"), run_ref=ai_call.BUTTON_RUN
+        )
+        _request(
+            "ai_helper_past_positions", at=_tallinn("2026-12-24 20:00"), run_ref=ai_call.BUTTON_RUN
+        )
+    assert spend.spent(_tallinn("2026-12-24 01:50")).requests == 45
+    assert spend.spent(_tallinn("2026-12-24 09:00")).requests == 45, "started again by hand"
+    assert spend.spent(_tallinn("2026-12-25 01:00")) == spend.Spent(0, Decimal(0), 0)
+    assert AiOperation.objects.count() == 55, "the usage list still has every press"
 
 
 @pytest.mark.django_db

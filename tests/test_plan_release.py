@@ -45,6 +45,7 @@ def document(revision: str = OLD, sequence: int = 4, **change: Any) -> dict[str,
 def planned(**change: Any) -> dict[str, Any]:
     given: dict[str, Any] = {
         "target": NEW,
+        "version": "r10",
         "follows": [OLD],
         "has": HAS,
         "documents": [document()],
@@ -112,7 +113,7 @@ def test_a_repair_cut_from_an_older_version_is_refused():
 
 
 def test_a_server_may_not_skip_a_data_step():
-    steps = document(sequence=4, version="r9", data_steps=[["fill"]])
+    steps = document(sequence=4, version="r9", data_steps=[["data_step_fill"]])
     assert planned(documents=[steps])["follows"] == [OLD]
     with pytest.raises(PlanError, match=r"c{12} would skip the data steps of r9"):
         planned(documents=[document(OLDER, 2), steps], follows=[OLD, OLDER])
@@ -123,6 +124,8 @@ def test_a_return_is_not_the_version_before_and_a_version_is_released_once():
     assert planned(documents=[document(), back])["previous_sequence"] == 4
     with pytest.raises(PlanError, match="released already"):
         planned(documents=[document(NEW)])
+    with pytest.raises(PlanError, match="r10 is the name of an earlier release"):
+        planned(documents=[document(version="r10")])
 
 
 def test_the_first_release_is_compared_with_what_was_installed_by_hand():
@@ -145,7 +148,16 @@ def test_the_command_reads_files_and_refuses_what_it_cannot_read(tmp_path, capsy
     (tmp_path / "documents" / "4.json").write_text(json.dumps(document()))
     (tmp_path / "taken").write_text("test-4\n")
     (tmp_path / "proofs").write_text(json.dumps([run()]))
-    args = ["--target", NEW, "--follows", OLD, "--out", str(tmp_path / "plan.json")]
+    args = [
+        "--target",
+        NEW,
+        "--version",
+        "r10",
+        "--follows",
+        OLD,
+        "--out",
+        str(tmp_path / "plan.json"),
+    ]
     for name in ("migrations", "documents", "taken", "proofs"):
         args += [f"--{name}", str(tmp_path / name)]
     assert plan_release.main(args) == 0

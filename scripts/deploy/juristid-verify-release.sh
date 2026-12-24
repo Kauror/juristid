@@ -119,7 +119,7 @@ bad="$(jq -r '
   def change: type == "object" and keys == ["lines","revision","version"]
     and (.version | text("r[1-9][0-9]{0,4}(-[a-z0-9]{1,16})?")) and (.revision | text("[0-9a-f]{40}"))
     and (.lines | type) == "array" and all(.lines[]; line);
-  def step: type == "array" and length >= 1 and (.[0] | text("[a-z][a-z0-9_]*"))
+  def step: type == "array" and length >= 1 and (.[0] | text("data_step_[a-z0-9_]{1,60}"))
     and all(.[1:][]; text("[A-Za-z0-9_.,:=/@-]{1,200}"));
   if type != "object" then "not an object"
   elif keys != ["changes","data_steps","follows","format","host_version","image","is_return","key_class",

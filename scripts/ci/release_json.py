@@ -5,14 +5,17 @@ This turns that manifest, and the decisions a person made about the release, int
 JSON document. The document is then signed; a server believes nothing that is not in it.
 
     release_json.py build --manifest release-manifest-<sha12>.txt --out release.json \
-        --key-class live --sequence 12 --version r194 --host-version 1 \
+        --key-class live --sequence 12 --said release.toml --host-version 1 \
         --follows <sha> [--follows <sha>] --migrations migrations.txt \
         --notes uuendused.toml --notes-before uuendused-of-the-version-before.toml \
-        [--previous release-before.json] [--previous-works-on-schema] \
-        [--data-steps steps.json] [--search-rebuild]
+        [--previous release-before.json] [--previous-works-on-schema] [--search-rebuild]
     release_json.py return --of release.json --previous old-release.json --out return.json \
         --sequence 13
     release_json.py check release.json
+    release_json.py said release.toml   # the version and the data steps, as JSON
+
+`release.toml` is `deploy/release.toml` of the commit that is released: its name and its data
+steps are reviewed with the code, and nobody who starts the signing can type others.
 
 `return` prepares the way back that is offered together with a live release: a release of its
 own, with a higher sequence number, naming the previous image. It is refused when
@@ -49,7 +52,8 @@ DIGEST = re.compile(r"[0-9a-f]{64}")
 IMAGE_ID = re.compile(r"sha256:[0-9a-f]{64}")
 VERSION = re.compile(r"r[1-9][0-9]{0,4}(-[a-z0-9]{1,16})?")
 MIGRATION = re.compile(r"[a-z][a-z0-9_]*\.[0-9]{4}_[a-z0-9_]+")
-COMMAND = re.compile(r"[a-z][a-z0-9_]*")
+#: Only a command written to be a data step, never one that is there for something else.
+COMMAND = re.compile(r"data_step_[a-z0-9_]{1,60}")
 ARGUMENT = re.compile(r"[A-Za-z0-9_.,:=/@-]{1,200}")
 
 KEYS = frozenset(
@@ -213,6 +217,25 @@ def load(path: Path) -> dict[str, Any]:
     return dict(doc)
 
 
+def said(text: str) -> tuple[str, list[list[str]]]:
+    """The version's name and its data steps, from `deploy/release.toml`."""
+    try:
+        found = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as error:
+        raise ReleaseError(f"release.toml cannot be read: {error}") from error
+    if not {"version"} <= set(found) <= {"version", "data_steps"}:
+        raise ReleaseError("release.toml: keys differ")
+    version, steps = found["version"], found.get("data_steps", {})
+    if not _text(version, VERSION):
+        raise ReleaseError("release.toml: version")
+    # A step under another name is one forgotten there, or a name mistyped.
+    if not isinstance(steps, dict) or set(steps) - {version}:
+        raise ReleaseError(f"release.toml: data steps of another release than {version}")
+    if not _steps(steps.get(version, [])):
+        raise ReleaseError("release.toml: data_steps")
+    return version, steps.get(version, [])
+
+
 # -- building ------------------------------------------------------------------------
 
 
@@ -341,14 +364,13 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--out", type=Path, required=True)
     b.add_argument("--key-class", choices=KEY_CLASSES, required=True)
     b.add_argument("--sequence", type=int, required=True)
-    b.add_argument("--version", required=True)
+    b.add_argument("--said", type=Path, required=True)
     b.add_argument("--follows", action="append", required=True)
     b.add_argument("--notes", type=Path, required=True)
     b.add_argument("--notes-before", type=Path, required=True)
     b.add_argument("--previous", type=Path)
     b.add_argument("--migrations", type=Path, required=True)
     b.add_argument("--previous-works-on-schema", action="store_true")
-    b.add_argument("--data-steps", type=Path)
     b.add_argument("--search-rebuild", action="store_true")
     b.add_argument("--host-version", type=int, required=True)
     r = sub.add_parser("return")
@@ -358,15 +380,21 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--sequence", type=int, required=True)
     c = sub.add_parser("check")
     c.add_argument("file", type=Path)
+    s = sub.add_parser("said")
+    s.add_argument("file", type=Path)
     o = parser.parse_args(argv)
     try:
         if o.action == "check":
             load(o.file)
             return 0
+        if o.action == "said":
+            version, steps = said(o.file.read_text(encoding="utf-8"))
+            print(json.dumps({"version": version, "data_steps": steps}))
+            return 0
         if o.action == "return":
             doc = make_return(load(o.of), load(o.previous), o.sequence)
         else:
-            steps = json.loads(o.data_steps.read_text(encoding="ascii")) if o.data_steps else []
+            version, steps = said(o.said.read_text(encoding="utf-8"))
             manifest = manifest_fields(o.manifest.read_text(encoding="utf-8"))
             lines = new_lines(
                 o.notes.read_text(encoding="utf-8"), o.notes_before.read_text(encoding="utf-8")
@@ -375,14 +403,14 @@ def main(argv: list[str] | None = None) -> int:
                 manifest,
                 search_rebuild=o.search_rebuild,
                 changes=changes(
-                    o.version,
+                    version,
                     manifest.get("revision", ""),
                     lines,
                     load(o.previous) if o.previous else None,
                 ),
                 key_class=o.key_class,
                 sequence=o.sequence,
-                version=o.version,
+                version=version,
                 follows=o.follows,
                 migrations=_lines(o.migrations),
                 previous_works_on_schema=o.previous_works_on_schema,
