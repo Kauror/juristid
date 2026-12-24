@@ -35,6 +35,8 @@ import re
 import tempfile
 import time
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -146,6 +148,22 @@ class FailureMiddleware:
     def __call__(self, request: HttpRequest) -> HttpResponse:
         _current.set(_Request(request))
         return self.get_response(request)
+
+
+@contextmanager
+def off_the_request(request: HttpRequest) -> Iterator[None]:
+    """Work a press started that goes on after its answer: its failures are the press's,
+    and are written when the work ends."""
+    before = _current.get()
+    _current.set(_Request(request))
+    try:
+        yield
+    except Exception as error:
+        note(error=error)
+        raise
+    finally:
+        finished()
+        _current.set(before)
 
 
 # -- noticing --------------------------------------------------------------------

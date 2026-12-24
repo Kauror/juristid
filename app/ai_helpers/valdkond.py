@@ -116,10 +116,16 @@ def _prompt(matters: Sequence[Matter], areas: dict[str, str]) -> str:
     )
 
 
-def _store(matter: Matter, row: dict[str, Any] | None, areas: dict[str, str], model: str) -> str:
-    """One proposal from the answer's row; returns its status."""
+@transaction.atomic
+def _store(
+    matter: Matter, row: dict[str, Any] | None, areas: dict[str, str], model: str
+) -> str | None:
+    """One proposal from the answer's row; returns its status, None when another run was first."""
     if row is None:
         return ""
+    Matter.objects.select_for_update(no_key=True).get(pk=matter.pk)
+    if ValdkondProposal.objects.filter(matter=matter).exists():
+        return None
     keys = [k for k in row.get("areas") or [] if k in areas][:3]
     track = str(row.get("track") or "")
     if track not in OFFERED_TRACKS:
@@ -184,6 +190,8 @@ def run(switch: HelperSwitch, limit: int, dry_run: bool, client: Any = None) -> 
             continue
         for matter in batch:
             status = _store(matter, answers.get(str(matter.pk)), areas, usage.model)
+            if status is None:
+                continue
             if status == ProposalStatus.PENDING:
                 result.kept += 1
             elif status == ProposalStatus.REJECTED:

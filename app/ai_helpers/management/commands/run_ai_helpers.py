@@ -9,12 +9,13 @@ the helpers that run there only, under the night's spending limit (`spend.Gate`)
 
 from __future__ import annotations
 
+import contextlib
 import json
 from typing import Any
 
 from django.core.management.base import BaseCommand, CommandError
 
-from app.ai_helpers import runner
+from app.ai_helpers import background, runner
 from app.ai_helpers.enums import Helper
 
 OUTCOME_PREFIX = "OUTCOME-JSON "
@@ -33,12 +34,15 @@ class Command(BaseCommand):
     def handle(self, *args: Any, **options: Any) -> None:
         if options.get("limit") is not None and options["limit"] < 1:
             raise CommandError("--limit must be at least 1")
-        results = runner.run(
-            options.get("helper"),
-            limit=options.get("limit"),
-            dry_run=options["dry_run"],
-            nightly=options.get("nightly", False),
-        )
+        nightly = options.get("nightly", False)
+        alone = background.night(self.stdout.write) if nightly else contextlib.nullcontext()
+        with alone:
+            results = runner.run(
+                options.get("helper"),
+                limit=options.get("limit"),
+                dry_run=options["dry_run"],
+                nightly=nightly,
+            )
         for result in results:
             self.stdout.write(
                 f"{result.helper}: {result.state}; vaadatud {result.considered}, "

@@ -40,6 +40,7 @@ from app.core import prompt_data
 from app.core.errors import DomainError
 from app.register_watch import ai_call
 from app.riigikogu import analysis
+from app.submissions.models import Submission
 
 logger = logging.getLogger(__name__)
 
@@ -216,10 +217,13 @@ def _digest(text: str) -> str:
 
 @transaction.atomic
 def _failed(submission: Any, *, digest: str, model: str, error: str, mocked: bool) -> None:
+    Submission.objects.select_for_update(no_key=True).get(pk=submission.pk)
     listing, _ = OpinionListing.objects.select_for_update().get_or_create(
         submission=submission,
         defaults={"state": ListingState.FAILED, "attempts": 0},
     )
+    if listing.state == ListingState.DONE and listing.digest == digest:
+        return  # another run listed this text meanwhile
     listing.state = ListingState.FAILED
     listing.attempts += 1
     listing.digest = digest
@@ -240,6 +244,7 @@ def _store(
     mocked: bool,
 ) -> tuple[int, int]:
     """Write the opinion's proposals and its listing; ``(accepted, rejected)``."""
+    Submission.objects.select_for_update(no_key=True).get(pk=submission.pk)
     listing = OpinionListing.objects.select_for_update().filter(submission=submission).first()
     if listing is not None and listing.state == ListingState.DONE and listing.digest == digest:
         return 0, 0  # this text was listed meanwhile: never twice

@@ -584,6 +584,10 @@ def test_the_production_command_matches_the_image_default(
         assert _gunicorn_flag(production, flag) == _gunicorn_flag(image, flag), flag
     assert ("--preload" in production) == ("--preload" in image)
 
+    # A worker is never replaced while it serves: «Käivita kohe» works on in one of its
+    # threads for up to 20 minutes after the answer (app/ai_helpers/background.py).
+    assert not [a for a in production + image if a.startswith("--max-requests")]
+
     # What production adds, and the only thing it should be adding.
     assert "--access-logfile" in production
     assert "--access-logfile" not in image

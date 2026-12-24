@@ -20,7 +20,7 @@ from app.register_watch.sources import http
 
 logger = logging.getLogger(__name__)
 
-#: What «Käivita kohe» on the Haldus page may take at most: a request has 120 s.
+#: What «Käivita kohe» on the Haldus page may take at most (`background`).
 NOW_LIMIT = 5
 #: The helpers the nightly `ai-helpers` step runs: the LimeSurvey matching is not one of
 #: them, it runs inside the `survey-stats` step, which has the LimeSurvey login (ADR 0255
@@ -179,17 +179,22 @@ def _load() -> None:
                 raise
 
 
+def not_running(helper: str) -> str:
+    """Why ``helper`` would not run here (`OFF`, `NOT_BUILT`), or ""."""
+    _load()
+    # A copy of the live data brings its switches along; only the live instance asks a model.
+    if not switches.switch_for(helper).enabled or outbound.is_closed():
+        return OFF
+    return "" if helper in RUNNERS else NOT_BUILT
+
+
 def run_one(
     helper: str, *, limit: int | None = None, dry_run: bool = False, model: Any = None
 ) -> Result:
-    _load()
-    switch = switches.switch_for(helper)
-    # A copy of the live data brings its switches along; only the live instance asks a model.
-    if not switch.enabled or outbound.is_closed():
-        return Result(helper, state=OFF)
-    runner = RUNNERS.get(helper)
-    if runner is None:
-        return Result(helper, state=NOT_BUILT)
+    refused = not_running(helper)
+    if refused:
+        return Result(helper, state=refused)
+    switch, runner = switches.switch_for(helper), RUNNERS[helper]
     take = min(int(limit), int(switch.batch_size)) if limit else int(switch.batch_size)
     try:
         return runner(switch, take, dry_run, model)

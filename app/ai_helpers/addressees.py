@@ -239,23 +239,27 @@ def run(switch: HelperSwitch, limit: int, dry_run: bool, client: Any = None) -> 
             result.failed += 1
             continue
         organisations, why = check(row, text)
-        if organisations and not fill(submission, organisations):
-            organisations, why = [], FILLED_MEANWHILE
         found = [
             {"name": str(n.get("name") or "")[:300], "quote": str(n.get("quote") or "")[:1000]}
             for n in (row.get("addressees") or [])[:MAX_NAMES]
             if isinstance(n, dict)
         ]
-        created = AddresseeFill.objects.create(
-            submission=submission,
-            found=found,
-            status=ProposalStatus.ACCEPTED if organisations else ProposalStatus.REJECTED,
-            rejected_why="" if organisations else why,
-            model=usage.model,
-            decided_at=timezone.now() if organisations else None,
-        )
-        if organisations:
+        with transaction.atomic():
+            Submission.objects.select_for_update(no_key=True).get(pk=submission.pk)
+            if AddresseeFill.objects.filter(submission=submission).exists():
+                continue  # another run was first
+            if organisations and not fill(submission, organisations):
+                organisations, why = [], FILLED_MEANWHILE
+            created = AddresseeFill.objects.create(
+                submission=submission,
+                found=found,
+                status=ProposalStatus.ACCEPTED if organisations else ProposalStatus.REJECTED,
+                rejected_why="" if organisations else why,
+                model=usage.model,
+                decided_at=timezone.now() if organisations else None,
+            )
             created.organisations.set(organisations)
+        if organisations:
             result.kept += 1
         else:
             result.rejected += 1

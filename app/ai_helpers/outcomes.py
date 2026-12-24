@@ -391,6 +391,7 @@ def record(
         "model": (model or getattr(analysis_row, "model", ""))[:80],
         "mocked": bool(getattr(analysis_row, "mocked", False)) if mocked is None else mocked,
     }
+    KodaProposal.objects.select_for_update(no_key=True).get(pk=proposal.pk)
     current = (
         ProposalOutcome.objects.select_for_update()
         .filter(proposal=proposal, stage=stage, current=True)
