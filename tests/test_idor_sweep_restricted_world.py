@@ -255,6 +255,8 @@ PERSONAL_INBOX = {
     "notifications:register_unread": "the owner's own register notice (ADR 0217 §6)",
     "notifications:candidates_read": "the recipient's own new-topics notice (ADR 0218 §7)",
     "notifications:candidates_unread": "the recipient's own new-topics notice (ADR 0218 §7)",
+    "notifications:register_alert_read": "an administrator's own register alert (ADR 0278)",
+    "notifications:register_alert_unread": "an administrator's own register alert (ADR 0278)",
     "notifications:personal_remove": "the recipient's own reminder",
     # «Minu vaated» (docs/adr/0222): a saved view is its owner's own row, keyed
     # by its own id; the swept id is a Matter's, never a view's, so it is a 404

@@ -354,6 +354,8 @@ production; and for the five records with no status line, add one when the recor
 **Numbers with no record on this branch.** `tests/test_architecture_decisions.py`
 requires every gap in the numbering to be named here:
 
+- 0277 — reserved for «Drafts of unread ministries are followed in Riigi Teataja», PR 1084 (not yet merged). The
+  record lands with that PR, which then removes this line.
 - 0255 — reserved for «AI helpers test bed», PR 877 (not yet merged). The record lands with that PR,
   which then removes this line.
 - 0246 — reserved for «LimeSurvey», PR 813 (not yet merged; waiting on the owner). The record lands
@@ -549,3 +551,4 @@ Naming: `NNNN-short-decision-title.md`.
 | [0274](0274-an-approved-release-installs-at-its-own-time.md) | An approved release installs at its own time: a systemd timer asks GitHub without a login, urgent, chosen and ordinary releases have their own moments, half an hour of watching follows, and messages go through the monitor's command (rule 2 replaced by 0275) | Accepted |
 | [0275](0275-an-administrator-starts-the-update.md) | An administrator starts the update: the server's updater offers a verified release to the app, an administrator who manages accounts presses in Haldus, and the updater installs only what it offered itself; replaces installing by itself (0274, rule 2) | Accepted |
 | [0276](0276-github-signs-a-release-for-two-servers.md) | GitHub writes and signs a release for two servers: a person names the image, the version and what it may follow, the rest is worked out or refused; the job with a key runs none of our code, and a live server still wants the second signature | Accepted |
+| [0278](0278-a-register-that-cannot-be-read-says-so.md) | A register that cannot be read says so: a note on the Teemad of a ministry whose register no program can read, and another after three nights in a row of failures, with an administrator told in the bell, in Haldus and by the server's alarm; one state row per register, written by the nightly sweep; ADR registers are also searched for «seaduseelnõu»; **additive migration** `register_watch/0014` | Accepted |

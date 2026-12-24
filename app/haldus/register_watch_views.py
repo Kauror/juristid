@@ -24,6 +24,7 @@ from django.views.decorators.http import require_http_methods
 
 from app.haldus.views import NOT_HERE, _context, _require
 from app.matters.models import Matter
+from app.register_watch import coverage
 from app.register_watch.models import FindingStatus, WatchFinding, WatchRun, WatchTarget
 from app.register_watch.watch import watch_health
 
@@ -282,6 +283,7 @@ def sources(request: HttpRequest) -> HttpResponse:
             request,
             "registrid",
             pages=_pages("sources"),
+            registers=coverage.register_rows(),
             targets=rows,
             failing=sum(1 for target in rows if target.last_error),
         ),

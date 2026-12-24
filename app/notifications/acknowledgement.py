@@ -65,6 +65,7 @@ from app.notifications.inbox import (
     TYPE_DEADLINE,
     TYPE_PERSONAL,
     TYPE_REGISTER,
+    TYPE_REGISTER_ALERT,
 )
 from app.notifications.models import CommencementReminderPersonalState
 
@@ -163,6 +164,10 @@ def resolve(user: Any, kind: str, pk: Any) -> Any:
         from app.register_watch import candidate_notices
 
         return candidate_notices.own_row(user, pk)
+    if kind == TYPE_REGISTER_ALERT:
+        from app.register_watch import coverage
+
+        return coverage.own_row(user, pk)
     return None
 
 
@@ -196,6 +201,10 @@ def mark_read(user: Any, kind: str, row: Any) -> bool:
         from app.register_watch import candidate_notices
 
         return candidate_notices.mark_read(row)
+    if kind == TYPE_REGISTER_ALERT:
+        from app.register_watch import coverage
+
+        return coverage.mark_read(row)
     return False  # pragma: no cover - `resolve` admits no other kind
 
 
@@ -225,6 +234,10 @@ def mark_unread(user: Any, kind: str, row: Any) -> bool:
         from app.register_watch import candidate_notices
 
         return candidate_notices.mark_unread(row)
+    if kind == TYPE_REGISTER_ALERT:
+        from app.register_watch import coverage
+
+        return coverage.mark_unread(row)
     return False  # pragma: no cover - `resolve` admits no other kind
 
 
@@ -367,6 +380,11 @@ def mark_all_read(user: Any, *, until: datetime, today: date | None = None) -> M
         for sweep in candidate_notices.due_unread(user):
             if candidate_notices.arrived_at(sweep) <= cut:
                 marked += int(candidate_notices.mark_read(sweep))
+        from app.register_watch import coverage
+
+        for alert in coverage.due_unread(user):
+            if alert.created_at <= cut:
+                marked += int(coverage.mark_read(alert))
     return MarkAllResult(marked, inbox.inbox_count(user, day))
 
 
