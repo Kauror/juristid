@@ -137,3 +137,13 @@ QA26-ARCH-04/-05). Four rules above change, and only these:
 - **The monitor reports on itself.** A run that cannot start sends `monitor`
   (CRIT, at most once in six hours); every finished run writes
   `last-run-<tier>`, which the host watchdog reads.
+
+## Amendment 2026-12-24 — a red row of `production_status` is told by itself
+
+`production_status` had one state for all its rows, so while one row was red a second one that
+turned red was not told until the next reminder. Each row now has a state of its own
+(`status-<row>`). An answer that is not the whole list changes none of them and is told under
+`status`; a row that a release no longer has loses its state.
+
+The reminder of a standing warning asks for 23 hours since the last message, not 24: a daily
+run a few seconds earlier than yesterday's skipped it for a day.

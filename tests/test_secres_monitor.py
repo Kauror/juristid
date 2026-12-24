@@ -58,6 +58,9 @@ case "$1 $2" in
   "compose "*)
     case "$*" in
       *production_status*)
+        if [ -n "${STUB_STATUS_ANSWER+x}" ]; then
+          printf '%s\n' "$STUB_STATUS_ANSWER"; exit "${STUB_STATUS_RC:-0}"
+        fi
         if [ "${STUB_STATUS:-ok}" = fail ]; then
           printf 'Deployment readiness   PASS\nSearch freshness       FAIL\n\n'
           printf 'Overall                FAIL\n'; exit 1
@@ -492,7 +495,9 @@ def test_status_errors_and_auth_thresholds(world: dict) -> None:
     )
     assert result.returncode == 0, result.stderr
     sent = _sent(world)
-    assert any("WARN status" in line and "Search freshness" in line for line in sent), sent
+    assert any(
+        "WARN status-search_freshness" in line and "Search freshness" in line for line in sent
+    ), sent
     assert any("WARN errors" in line and "web=1" in line for line in sent), sent
     auth = [line for line in sent if "WARN auth" in line]
     assert auth, sent
@@ -522,3 +527,105 @@ def test_the_weekly_tier_sends_a_digest_and_warns_on_integrity(world: dict) -> N
     assert any(
         line.startswith("normal | INFO digest | ") and "1 backup sets" in line for line in sent
     )
+
+
+# -- a red row of production_status is told by itself (docs/adr/0196, 2026-12-24) --------
+
+
+def _status(world: dict, rc: int | None = None, **rows: bool) -> list[str]:
+    """One daily run with these rows (True: PASS); what it sent about production_status."""
+    ok = all(rows.values())
+    lines = [
+        f"{name.replace('_', ' '):<26}{'PASS' if good else 'FAIL'}" for name, good in rows.items()
+    ]
+    lines += ["", f"{'Overall':<26}{'PASS' if ok else 'FAIL'}"]
+    return _answer(world, "\n".join(lines), (0 if ok else 1) if rc is None else rc)
+
+
+def _answer(world: dict, text: str, rc: int) -> list[str]:
+    before = len(_sent(world))
+    result = _run(world, "--tier", "daily", STUB_STATUS_ANSWER=text, STUB_STATUS_RC=str(rc))
+    assert result.returncode == 0, result.stderr
+    return [line.split(" | ")[1] for line in _sent(world)[before:] if " status" in line]
+
+
+def _age(world: dict, key: str, seconds: int) -> None:
+    moment = time.time() - seconds
+    os.utime(world["state"] / key, (moment, moment))
+
+
+def test_a_new_red_row_is_told_beside_an_old_one_and_each_recovers_alone(world: dict) -> None:
+    assert _status(world, Nightly_cycle=False, Export=True) == ["WARN status-nightly_cycle"]
+    assert _status(world, Nightly_cycle=False, Export=False) == ["WARN status-export"]
+    assert _status(world, Nightly_cycle=False, Export=False) == []
+    assert _status(world, Nightly_cycle=True, Export=False) == ["recovered status-nightly_cycle"]
+    assert _status(world, Nightly_cycle=True, Export=True) == ["recovered status-export"]
+
+
+@pytest.mark.parametrize(
+    ("text", "rc"),
+    [
+        ("", 1),
+        ("Error response from daemon: container is not running", 1),
+        ("Nightly cycle             FAIL", 137),
+        ("Nightly cycle             PASS\n\nOverall                   PASS", 124),
+        ("Nightly cycle             FAIL\n\nOverall                   FAIL", 0),
+        ("Overall                   FAIL", 1),
+    ],
+    ids=["nothing", "no-container", "cut-off", "passed-but-failed", "failed-but-passed", "no-rows"],
+)
+def test_an_answer_that_is_not_the_whole_list_leaves_every_row_as_it_was(
+    world: dict, text: str, rc: int
+) -> None:
+    _status(world, Nightly_cycle=False, Export=True)
+    assert _answer(world, text, rc) == ["WARN status"]
+    assert (world["state"] / "status-nightly_cycle").read_text(encoding="utf-8") == "WARN\n"
+    # It answers again: the command recovers, the row that is still red is not new.
+    assert _status(world, Nightly_cycle=False, Export=True) == ["recovered status"]
+
+
+def test_a_row_that_a_release_dropped_loses_its_state(world: dict) -> None:
+    _status(world, Old_row=False, Export=True)
+    assert _status(world, Export=True) == []
+    assert not (world["state"] / "status-old_row").exists()
+    assert _status(world, Old_row=False, Export=True) == ["WARN status-old_row"]
+
+
+def test_every_row_has_a_state_of_its_own(world: dict) -> None:
+    """The command's real labels, as it prints them: no two share a state."""
+    from app.core import production_status
+
+    source = Path(production_status.__file__).read_text(encoding="utf-8")
+    labels = set(re.findall(r'(?:label = |CheckResult\(\s*"[a-z_]+",\s*)"([A-Z][^"]+)"', source))
+    assert len(labels) == len(production_status.CHECKS), labels
+    report = production_status.StatusReport(
+        checks=tuple(production_status.CheckResult(name, name, False) for name in sorted(labels))
+    )
+    sent = _answer(world, "\n".join(production_status.render(report)), 1)
+    assert len(sent) == len(set(sent)) == len(labels), sent
+    assert "WARN status-backup_set_l2" in sent
+
+
+def test_a_row_that_names_a_register_is_one_row(world: dict) -> None:
+    red = "Register reading: Õigusaktid, EIS FAIL\n\nOverall                   FAIL"
+    assert _answer(world, red, 1) == ["WARN status-register_reading"]
+    assert any("Õigusaktid, EIS fails" in line for line in _sent(world))
+    assert _status(world, Register_reading=True) == ["recovered status-register_reading"]
+
+
+@pytest.mark.parametrize(("seconds", "told"), [(86_400 - 20, True), (12 * 3600, False)])
+def test_a_daily_run_a_few_seconds_early_still_reminds(
+    world: dict, seconds: int, told: bool
+) -> None:
+    _status(world, Export=False)
+    _age(world, "status-export", seconds)
+    assert _status(world, Export=False) == (["WARN status-export"] if told else [])
+    assert _status(world, Export=False) == []  # once a day, not per run
+
+
+def test_a_dry_run_changes_no_rows_state(world: dict) -> None:
+    _status(world, Old_row=False, Export=True)
+    text = "Export                    FAIL\n\nOverall                   FAIL"
+    _run(world, "--tier", "daily", "--dry-run", STUB_STATUS_ANSWER=text, STUB_STATUS_RC="1")
+    assert (world["state"] / "status-old_row").exists()
+    assert not (world["state"] / "status-export").exists()

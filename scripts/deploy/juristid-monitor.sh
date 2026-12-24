@@ -278,7 +278,8 @@ send() {
 }
 
 #: Record a verdict and notify on the transition. `ok` after a failure sends a
-#: recovery; a WARN or CRIT that persists is repeated once a day, not per run.
+#: recovery; a WARN or CRIT that persists is repeated once a day, not per run. A day is 23
+#: hours here: the daily run may come a few seconds earlier than yesterday's.
 report() {
   local key="$1" severity="$2" message="$3" state previous
   state="$STATE_DIR/$key"
@@ -297,7 +298,7 @@ report() {
     printf '%s\n' "$severity" > "$state"
     return 0
   fi
-  if [ "$severity" != ok ] && [ -n "$(find "$state" -mmin +1440 2>/dev/null)" ]; then
+  if [ "$severity" != ok ] && [ -n "$(find "$state" -mmin +1380 2>/dev/null)" ]; then
     send "$severity" "$key" "$message (still)"
     touch "$state"
   fi
@@ -664,15 +665,39 @@ check_nightly() {
   report nightly WARN "night $night: the nightly cycle never started (cron line missing, host down at 00:00 Tallinn, or lock state). See docs/adr/0229."
 }
 
+#: One state per row (`status-<row>`), so a row that turns red is told although another is
+#: red already, and each recovers by itself. `status` is the command's own: an answer that
+#: is not the whole list with its exit code leaves every row's state as it was, so a short
+#: outage neither ends a warning nor makes it a new one.
 check_status() {
-  local output status failing
+  local output status rows overall verdict label key file seen=" "
   output="$(juristid_compose exec -T web python manage.py production_status 2>&1)" && status=0 || status=$?
-  if [ "$status" = 0 ]; then
-    report status ok "production_status passes"
-  else
-    failing="$(printf '%s\n' "$output" | grep -E 'FAIL$' | grep -v '^Overall' | sed -E 's/ +FAIL$//' | tr '\n' ';' | cut -c1-300)"
-    report status WARN "production_status exit $status: ${failing:-see the command output}. docs/production-readiness.md, section 4."
+  rows="$(sed -nE 's/^([A-Z].*[^ ]) +(PASS|FAIL)$/\2 \1/p' <<<"$output")"
+  overall="$(sed -nE 's/ Overall$//p' <<<"$rows")"
+  rows="$(sed -E '/ Overall$/d' <<<"$rows")"
+  if [ -z "$rows" ] || { [ "$overall" != PASS ] && [ "$overall" != FAIL ]; } ||
+    { [ "$status" = 0 ] && [ "$overall" != PASS ]; } || { [ "$status" != 0 ] && [ "$overall" != FAIL ]; }; then
+    report status WARN "production_status could not be read (exit $status). docs/production-readiness.md, section 4."
+    return 0
   fi
+  report status ok "production_status could be read"
+  while read -r -u 3 verdict label; do
+    # «Register reading: <names>» is one row whatever it names.
+    key="status-$(tr '[:upper:]' '[:lower:]' <<<"${label%%:*}" | tr -cs 'a-z0-9\n' '_' | sed -E 's/_+$//')"
+    seen="$seen$key "
+    if [ "$verdict" = PASS ]; then
+      report "$key" ok "$label passes"
+    else
+      report "$key" WARN "$label fails in production_status. docs/production-readiness.md, section 4."
+    fi
+  done 3<<<"$rows"
+  # A row the release no longer has: nothing would ever end its warning.
+  for file in "$STATE_DIR"/status-*; do
+    [ -f "$file" ] || continue
+    case "$seen" in *" ${file##*/} "*) continue ;; esac
+    note "${file##*/}: no longer in production_status, its state is dropped"
+    [ "$DRY_RUN" = 1 ] || rm -f -- "$file"
+  done
 }
 
 #: The database roles of every ordinary application process (PR #792 review,
