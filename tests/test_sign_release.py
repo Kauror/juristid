@@ -154,7 +154,7 @@ class Release:
     def commit(self, number: int, index: int, lines: list[str]) -> str:
         files = {
             NOTES: f"[[day]]\ndate = 2026-12-24\nchanges = {json.dumps(lines)}\n",
-            "app/search/models.py": f"INDEX_VERSION = {index}\n",
+            "app/search/models.py": f'INDEX_VERSION = "{index}"\n',
             "scripts/deploy/HOST_VERSION": "3\n",
             "number": str(number),
         }
