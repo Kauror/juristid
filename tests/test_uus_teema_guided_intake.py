@@ -338,7 +338,8 @@ def test_the_page_carries_the_matrix_once(signed_in):
     assert found is not None
     # With the prefill, which is `Uus teema`'s only (docs/adr/0130, amendment
     # of 2026-10-09, «a stage chosen from the instrument»).
-    assert json.loads(found.group(1)) == stage_guidance_payload(prefill=True)
+    # And with the title, read since 2026-12-24.
+    assert json.loads(found.group(1)) == stage_guidance_payload(prefill=True, from_title=True)
     assert body.count('id="hetkeseis-juhis"') == 1
 
 
@@ -551,3 +552,22 @@ def test_the_saabunud_form_ends_with_its_buttons(signed_in):
     assert ">Salvesta<" in actions
     assert "Ülejäänud andmed" not in body
     assert "createform__note" not in body
+
+
+def test_a_refused_save_that_held_a_title_does_not_read_it_again(signed_in):
+    """What that page left empty, the lawyer left empty (amendment of 2026-12-24)."""
+
+    def payload(title: str) -> dict:
+        answer = signed_in.post(CREATE, {"title": title, "response_deadline": "ei ole"})
+        assert answer.status_code != 302
+        found = re.search(
+            r'<script id="hetkeseis-juhis" type="application/json">(.*?)</script>',
+            answer.content.decode(),
+            re.S,
+        )
+        assert found
+        return json.loads(found.group(1))
+
+    assert "bill_number" not in payload("Jäätmeseaduse muutmise seadus (235 SE)")
+    # Refused for the missing title itself: the title is still to be typed.
+    assert "bill_number" in payload("")

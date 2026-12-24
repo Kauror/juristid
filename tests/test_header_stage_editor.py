@@ -207,3 +207,30 @@ def test_a_closed_matter_states_its_stage_and_offers_no_menu(signed_in, speciali
     ).content.decode()
     slot = body.split('id="teema-hetkeseis"', 1)[1].split("</span>\n</span>", 1)[0]
     assert "data-stagepick" not in slot
+
+
+def test_the_menu_dims_the_stages_that_do_not_fit_and_still_saves_one(signed_in, specialist):
+    """docs/adr/0130, amendment of 2026-12-24: quieter, never refused."""
+    from app.taxonomy.models import LegalInstrumentType
+    from app.workflow.stage_guidance import ATYPICAL_STAGE_NOTE
+
+    matter = create_matter(title="Uus kavatsus", actor=specialist, owner=specialist)
+    assert "stagepick__option--atypical" not in header(signed_in, matter)
+
+    matter.legal_instruments.set([LegalInstrumentType.objects.get(key="vtk")])
+    menu = header(signed_in, matter)
+
+    def button(key: str) -> str:
+        return next(tag for tag in menu.split("<button")[1:] if f'value="{stage(key).pk}"' in tag)
+
+    for key in ("consultation", "parliament", "eu_procedure"):
+        assert "stagepick__option--atypical" in button(key), key
+        assert 'aria-describedby="teema-hetkeseis-ebatavaline"' in button(key)
+        assert "disabled" not in button(key)
+    for key in ("idea", "other", "monitoring_stopped"):
+        assert "stagepick__option--atypical" not in button(key), key
+    assert menu.count(ATYPICAL_STAGE_NOTE) == 1
+
+    assert choose(signed_in, matter, stage("parliament")).status_code == 200
+    matter.refresh_from_db()
+    assert matter.stage.key == "parliament"
