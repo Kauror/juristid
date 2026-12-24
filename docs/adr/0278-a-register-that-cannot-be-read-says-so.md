@@ -2,8 +2,9 @@
 
 Date: 2026-12-24 · Status: **Accepted** (owner, 24.12.2026: «we have to add a note to the topics that are for ministries
 that we cannot read»; «when … trying to access the registry, and fails several times … it has to tell the administrator
-and in the topics that are from that ministry»; the texts: «Never read. Yeah, the texts are fine.»). Additive
-migration `register_watch/0014`.
+and in the topics that are from that ministry»; the texts: «Never read. Yeah, the texts are fine.», then, the same day: «The one kontrolli registrit käsitsi. That is not
+needed. … Just keep the one that it is not automatically readable. And if it's possible, add a link to it. … The käsitsi
+is irrelevant in Estonian. Otherwise, it's good.»). Additive migration `register_watch/0014`.
 
 ## Context
 
