@@ -91,5 +91,10 @@ urlpatterns = [
     ),
     # Tagasiside (docs/adr/0263): the page script's endpoints for comments left at a spot.
     path("tagasiside/", include(("app.feedback.urls", "feedback"), namespace="feedback")),
+    # Every open page asks whether the site closes soon for an update (docs/adr/0275).
+    path(
+        "uuendamine/",
+        include(("app.version_update.urls", "version_update"), namespace="version_update"),
+    ),
     path("admin/", admin.site.urls),
 ]
