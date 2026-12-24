@@ -106,3 +106,89 @@ class UpdateRequest(BaseModel):
 
     def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
         raise TypeError("An update request is never deleted.")
+
+
+# -- on the test server only: what is published to live servers (docs/adr/0280) -----------------
+
+
+class PublishingOffer(models.Model):
+    """The host's last word on what may be published or taken back. One row, replaced whole."""
+
+    received_at = models.DateTimeField()
+    content = models.JSONField()
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(id=1), name="version_update_one_publishing")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.received_at:%Y-%m-%d %H:%M}"
+
+
+class Kind(models.TextChoices):
+    PUBLISH = "PUBLISH", "Avaldamine"
+    WITHDRAW = "WITHDRAW", "Tagasivõtmine"
+
+
+class Step(models.TextChoices):
+    WAITING = "WAITING", "Ootab"
+    TAKEN = "TAKEN", "Ootab"
+    DONE = "DONE", "Avaldatud"
+    FAILED = "FAILED", "Ebaõnnestus"
+
+
+class Fault(models.TextChoices):
+    """Why nothing was published. Anything else has no words of its own on the page."""
+
+    PASSPHRASE = "PASSPHRASE", "Vale parool"
+    NO_CONTACT = "NO_CONTACT", "GitHub ei vasta"
+    LATE = "LATE", "Aeg sai läbi"
+
+
+class Publication(BaseModel):
+    """Who asked to publish which exact release, or to take it back.
+
+    ``sealed`` is the publishing passphrase, encrypted for a key that only root on the host can
+    read. It stands here until the host takes it, within a minute, and never again: a constraint
+    allows it in no other state, and a trigger lets it only be emptied.
+    """
+
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    requested_at = models.DateTimeField()
+    not_after = models.DateTimeField()
+    kind = models.CharField(max_length=8, choices=Kind.choices)
+    sequence = models.PositiveIntegerField()
+    #: SHA-256 of the `release.json` for live servers, as the host found it signed.
+    fingerprint = models.CharField(max_length=64)
+    version = models.CharField(max_length=32)
+    urgent = models.BooleanField(default=False)
+    sealed = models.TextField(blank=True)
+
+    state = models.CharField(max_length=8, choices=Step.choices, default=Step.WAITING)
+    reason = models.CharField(max_length=16, choices=Fault.choices, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "versiooni avaldamine"
+        verbose_name_plural = "versiooni avaldamised"
+        ordering = ["-requested_at"]
+        constraints = [
+            models.UniqueConstraint(
+                models.Value(1),
+                condition=models.Q(state__in=["WAITING", "TAKEN"]),
+                name="version_update_one_open_publication",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(sealed="") | models.Q(state="WAITING", kind="PUBLISH"),
+                name="version_update_sealed_only_while_waiting",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.version} {self.kind} {self.state}"
+
+    def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
+        raise TypeError("A publication is never deleted.")

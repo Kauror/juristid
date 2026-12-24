@@ -203,7 +203,8 @@ def fill(submission: Submission, organisations: list[Any]) -> bool:
 @runner.register(Helper.ADDRESSEES)
 def run(switch: HelperSwitch, limit: int, dry_run: bool, client: Any = None) -> runner.Result:
     result = runner.Result(Helper.ADDRESSEES)
-    for submission in eligible(switch)[: limit * 3]:
+    picked = list(eligible(switch)[: limit * 3])
+    for at, submission in enumerate(picked):
         if result.considered >= limit:
             break
         text = scrub(opinion_text(submission))
@@ -213,7 +214,8 @@ def run(switch: HelperSwitch, limit: int, dry_run: bool, client: Any = None) -> 
         if dry_run:
             continue
         if not runner.may_ask(result):
-            break  # the night's spending limit: the rest are asked on a later night
+            runner.leave(result, min(limit - result.considered + 1, len(picked) - at))
+            break  # the night's spending limit or its time: the rest are asked on a later night
         usage = ai_call.Usage()
         answers = ai_call.call_items(
             setting="AI_HELPERS_MODEL",
@@ -229,6 +231,9 @@ def run(switch: HelperSwitch, limit: int, dry_run: bool, client: Any = None) -> 
             presented=1,
         )
         result.sent += 1
+        if isinstance(answers, ai_call.Failure) and runner.cut_short(result):
+            runner.leave(result, min(limit - result.considered + 1, len(picked) - at))
+            break
         row = None if isinstance(answers, ai_call.Failure) else answers.get(str(submission.pk))
         if row is None:
             result.failed += 1

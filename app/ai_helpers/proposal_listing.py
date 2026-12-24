@@ -291,7 +291,8 @@ def step(
 ) -> None:
     """List the proposals of at most ``limit`` opinions; ``dry_run`` only counts them."""
     taken = 0
-    for submission in itertools.chain(changed(switch), eligible(switch)[: limit * 3]):
+    picked = list(itertools.chain(changed(switch), eligible(switch)[: limit * 3]))
+    for at, submission in enumerate(picked):
         if taken >= limit:
             break
         text = _sendable(submission)
@@ -302,11 +303,16 @@ def step(
         if dry_run:
             continue
         if not runner.may_ask(result):
-            break  # the night's spending limit: the rest are listed on a later night
+            runner.leave(result, min(limit - taken + 1, len(picked) - at))
+            break  # the night's spending limit or its time: the rest on a later night
         items, name, error = _ask(model, _prompt(submission, text))
         result.sent += 1
         mocked = isinstance(model, analysis.MockModel)
         digest = _digest(text)
+        if items is None and runner.cut_short(result):
+            # Cut off by the step's time: not one of the opinion's `MAX_ATTEMPTS`.
+            runner.leave(result, min(limit - taken + 1, len(picked) - at))
+            break
         if items is None:
             result.failed += 1
             _failed(submission, digest=digest, model=name, error=error, mocked=mocked)

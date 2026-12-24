@@ -280,6 +280,93 @@ forge() {
     'NOW', now() - interval '1 minute', now() + interval '1 hour', 'PENDING', '' FROM accounts_user LIMIT 1"
 }
 
+# -- publishing, on a test server (docs/adr/0280) ----------------------------------------------------------------------------
+
+WORD="kuus sõna mis on ainult proovi jaoks"
+published() { SQ "SELECT state || ' ' || reason || ' ' || (sealed = '') FROM version_update_publication ORDER BY requested_at DESC LIMIT 1"; }
+publish_tick() { PATH="$W/publish-bin:$PATH" bash "$HOST/scripts/deploy/juristid-publish.sh" --config "$ETC/update.env" >>"$OUT/publish.log" 2>&1; }
+# ask_to_publish PASSPHRASE: what the page does.
+ask_to_publish() { in_app "from app.version_update import publishing
+offer = publishing.latest().offer
+assert publishing.publish(actor=user, sequence=offer.sequence, fingerprint=offer.fingerprint, urgent=False, passphrase='$1')"; }
+publishing() { # publishing RELEASE: the same server as a test server, that installs RELEASE and publishes it
+  local dir="$W/releases/$1" test="$W/releases/$1-test" n="${RELEASE[$1]}" web="$W/web" live=$W/published
+  begin publishing
+  cp "$ETC/update.env" "$W/update.env"; cp "$ETC/release-signers" "$W/release-signers"
+  sed -i '/^JURISTID_INSTANCE_ROLE=/d' "$CFG/juristid.env"; echo JURISTID_INSTANCE_ROLE=test >>"$CFG/juristid.env"
+  start_old || note "$SCENARIO" FAIL "the old version did not start as a test server"
+
+  # Two documents of one version, as sign-release.yml makes them.
+  mkdir -p "$test" "$web" "$W/publish-bin" "$live"
+  ssh-keygen -q -t ed25519 -N '' -C rehearsal -f "$W/keys/test"
+  ssh-keygen -q -t ed25519 -N "$WORD" -C rehearsal -f "$ETC/publish-key"
+  printf '%s namespaces="%s" %s\n' juristid-release-test juristid-release-test "$(cat "$W/keys/test.pub")" \
+    juristid-publish-live juristid-publish-live "$(cat "$ETC/publish-key.pub")" >>"$ETC/release-signers"
+  jq --sort-keys --ascii-output --indent 2 '.key_class = "test"' "$dir/release.json" >"$test/release.json"
+  ssh-keygen -q -Y sign -f "$W/keys/test" -n juristid-release-test "$test/release.json" 2>/dev/null
+  ln "$dir/"*.tar.gz "$test/"
+  cp "$test/release.json" "$test/release.json.sig" "$web/"
+  cp "$dir/release.json" "$web/live-release.json"; cp "$dir/release.json.sig" "$web/live-release.json.sig"
+  openssl genpkey -quiet -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out "$ETC/sealing-key.pem"
+  printf 'github_pat_%s\n' "$(pw)" >"$ETC/github-token"
+  sed -i -e "s|^UPDATE_KEY_CLASS=.*|UPDATE_KEY_CLASS=test|" -e "s|^UPDATE_PUBLISH_KEY_FILE=.*|UPDATE_PUBLISH_KEY_FILE=$ETC/publish-key|" \
+    -e "s|^UPDATE_PUBLISH_SEALING_KEY_FILE=.*|UPDATE_PUBLISH_SEALING_KEY_FILE=$ETC/sealing-key.pem|" \
+    -e "s|^UPDATE_PUBLISH_TOKEN_FILE=.*|UPDATE_PUBLISH_TOKEN_FILE=$ETC/github-token|" "$ETC/update.env"
+  cat >"$W/publish-bin/curl" <<CURL
+#!/usr/bin/env bash
+while [ "\$#" -gt 1 ]; do case "\$1" in --output) out="\$2" ;; --data-binary) body="\${2#@}" ;; esac; shift; done
+case "\$1" in
+  */dispatches) cp "\$body" "$W/dispatched.json" ;;
+  */releases/tags/live-$n) if [ -e "$W/is-live" ]; then cp "$W/is-live" "\$out"; printf 200; else echo '{}' >"\$out"; printf 404; fi ;;
+  */releases/download/test-$n/*) cp "$web/\${1##*/}" "\$out" ;;
+  */releases/download/live-$n/release.json*) cp "$web/live-\${1##*/}" "\$out" ;;
+  *) exit 22 ;;
+esac
+CURL
+  chmod 755 "$W/publish-bin/curl"
+
+  update "$1-test" 0
+  check "the new version runs" runs table
+  echo '[]' >"$STATE/releases.json"; date +%s >"$STATE/last-contact"
+  publish_tick
+  check "the app is told that it may be published" test "$(SQ "SELECT content->'offer'->>'sequence' FROM version_update_publishingoffer")" = "$n"
+
+  check "a request can be made" ask_to_publish "a wrong one"
+  check "and its passphrase stands there sealed" test "$(published)" = "WAITING  false"
+  publish_tick
+  check "a wrong passphrase signs nothing and is named" test "$(published)" = "FAILED PASSPHRASE true"
+  check "GitHub was not asked" test ! -e "$W/dispatched.json"
+
+  check "it can be typed again" ask_to_publish "$WORD"
+  publish_tick
+  check "the server signed it and asked GitHub" test -s "$W/dispatched.json"
+  check "the sealed passphrase is gone" test "$(published)" = "TAKEN  true"
+  check "nothing of it is left in memory" bash -c "! ls -d /run/juristid-publish.* 2>/dev/null"
+  # What publish-release.yml does with it, and then a live server.
+  jq -j .inputs.publication "$W/dispatched.json" >"$live/publication.json"
+  jq -j .inputs.signature "$W/dispatched.json" >"$live/publication.json.sig"
+  check "a live server takes it, with both signatures" bash "$HOST/scripts/deploy/juristid-verify-release.sh" --release "$web/live-release.json" \
+    --signature "$web/live-release.json.sig" --signers "$ETC/release-signers" --key-class live --installed-sequence 0 \
+    --running-revision "$(rev old)" --host-version "$(cat scripts/deploy/HOST_VERSION)" --publication "$live/publication.json" \
+    --publication-signature "$live/publication.json.sig" --archive "$(ls "$dir/"*.tar.gz)"
+  echo "{\"draft\": false, \"published_at\": \"$(date -u +%FT%TZ)\"}" >"$W/is-live"
+  publish_tick
+  check "the app shows it as published" test "$(published)" = "DONE  true"
+
+  # One service on another image than the one that was installed: nothing may be published.
+  JURISTID_IMAGE_TAG="$(tag old)" C up -d --no-build --no-deps notifications >>"$OUT/start.log" 2>&1
+  rm -f "$STATE/publish/looked"; publish_tick
+  check "with one service on another version nothing is offered" test "$(SQ "SELECT jsonb_typeof(content->'offer') FROM version_update_publishingoffer")" = null
+  check "what is published can be taken back all the same" in_app "from app.version_update import publishing
+item = publishing.latest().published
+assert publishing.withdraw(actor=user, sequence=item.sequence, fingerprint=item.fingerprint)"
+  publish_tick
+  check "the server asked GitHub to take it back" test "$(jq -r '.inputs | .action + " " + .sequence' "$W/dispatched.json")" = "withdraw $n"
+  rm -f "$W/is-live"; publish_tick
+  check "the app hears that it is taken back" test "$(published)" = "DONE  true"
+  cp "$W/update.env" "$ETC/update.env"; cp "$W/release-signers" "$ETC/release-signers"
+}
+
 # -- good -------------------------------------------------------------------------------------------------------------------
 
 good() {
@@ -368,6 +455,8 @@ CURL
   update steps 0
   check "the new version runs" runs table
   check "the data step added its file" test -f "$DATA/evidence/e2e-added.txt"
+
+  publishing table
 }
 
 # -- failures ------------------------------------------------------------------------------------------------------------------
@@ -464,6 +553,7 @@ new_docker() {
   check "the new version runs" runs table
   check "Docker does call the image something else here" test "$(docker image inspect -f '{{.Id}}' "juristid-main-web:$(tag table)")" != "$classic"
   check "nothing is left behind" nothing_left
+  publishing table
 }
 
 # -- power ---------------------------------------------------------------------------------------------------------------------
@@ -527,7 +617,7 @@ power() {
 case "$GROUP" in good | failures | power) "$GROUP" ;; new-docker) new_docker ;; *) die "no group $GROUP" ;; esac
 
 # No password and no key in what is kept.
-printf '%s\n' "$SUPER_PW" "$APP_PW" "$MIG_PW" "$BAK_PW" "PRIVATE KEY" >"$W/secrets"
+printf '%s\n' "$SUPER_PW" "$APP_PW" "$MIG_PW" "$BAK_PW" "$WORD" github_pat_ "PRIVATE KEY" >"$W/secrets"
 SCENARIO=end
 check "no password in the logs" bash -c "! grep -rlF -f '$W/secrets' '$OUT'"
 chmod -R a+rX "$OUT"

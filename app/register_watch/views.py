@@ -14,6 +14,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_safe
 
+from app.core import failures
 from app.core.decorators import business_write_required
 from app.core.errors import DomainError
 from app.register_watch import register_files, watch
@@ -118,19 +119,6 @@ def waiting_count(user: Any, matter: Any) -> int:
     return sum(row) if row else 0
 
 
-#: Senders whose document registers the watch does not read (ADR 0217 §3 and
-#: `docs/adr/0217`'s «deliberately not read»): their Teemad are not updated
-#: automatically, and the tab says so instead of waiting for nothing.
-UNREAD_REGISTERS = frozenset(
-    {
-        "Siseministeerium",
-        "Regionaal- ja Põllumajandusministeerium",
-        "Maaeluministeerium",
-        "Välisministeerium",
-        "Riigikantselei",
-    }
-)
-
 #: The «Registritest» tab's three states besides being watched.
 CLOSED_LINE = "Lõpetatud teemat registrites ei jälgita."
 #: A restricted or TEST Teema: nothing about it leaves the application, its
@@ -138,10 +126,6 @@ CLOSED_LINE = "Lõpetatud teemat registrites ei jälgita."
 NOT_SENT_LINE = (
     "Piiratud ligipääsuga või testteemat registrites ei jälgita: selle pealkirja ega "
     "otsingusõnu ei saadeta väljapoole."
-)
-UNREAD_LINE = (
-    "Seda teemat ei uuendata automaatselt: {sender} dokumendiregistrit ei saa masinaga "
-    "lugeda. Kontrolli registrit käsitsi."
 )
 UNKNOWN_LINE = (
     "Seda teemat ei uuendata automaatselt: pealkirjast ega saatjast ei selgu, millises "
@@ -153,36 +137,25 @@ WATCHED_LINE = (
 )
 
 
-def _sender_name(matter: Any) -> str:
-    """The Teema's ministry as the watch would read it: confirmed sender, else the proposed one."""
-    for organisation in matter.source_organisations.all():
-        return str(organisation.name)
-    suggestion = getattr(matter, "classification_suggestion", None)
-    sender = suggestion.sender if suggestion is not None else None
-    return str(sender.name) if sender is not None else ""
-
-
-def watch_state(matter: Any, watching: list[Any]) -> dict[str, str]:
-    """Whether the nightly check covers this Teema, and the one line that says so.
+def watch_state(matter: Any, watching: list[Any]) -> dict[str, Any]:
+    """Whether the nightly check covers this Teema, and what the tab says about it.
 
     Watched when it already has an active source, or when the next run would
-    give it one (`watch.ensure_targets`: a bill number in the title, or words
-    from the title in its ministry's register). Read without the network.
+    give it one (`coverage.is_watched`). Read without the network. ``notes`` are
+    the same ones the Teema's page carries (ADR 0278) and stand in place of the
+    line: a register nobody could read is not «checked every night».
     """
-    from app.register_watch import outbound, phrases
-    from app.register_watch.sources import riigikogu
+    from app.register_watch import coverage, outbound
 
     if not matter.is_open:
         return {"state": "closed", "line": CLOSED_LINE}
     if not outbound.may_send(matter):
         return {"state": "not_sent", "line": NOT_SENT_LINE}
-    if watching or riigikogu.bill_mark(matter.title) is not None:
+    notes = coverage.notes(matter, watching)
+    if notes:
+        return {"state": notes[0].kind, "line": "", "notes": notes}
+    if coverage.is_watched(matter, watching):
         return {"state": "watched", "line": WATCHED_LINE}
-    if phrases.ministry_source(matter) is not None and phrases.words(matter.title):
-        return {"state": "watched", "line": WATCHED_LINE}
-    sender = _sender_name(matter)
-    if sender in UNREAD_REGISTERS:
-        return {"state": "unread", "line": UNREAD_LINE.format(sender=sender)}
     return {"state": "unknown", "line": UNKNOWN_LINE}
 
 
@@ -210,7 +183,7 @@ def teema_panel(user: Any, matter: Any) -> dict[str, Any]:
         "register_state": watch_state(matter, watching),
         "home_source": _home_source(matter),
         "phrase_sources": [
-            (value, label) for value, label in WatchSource.choices if value in watch.SEARCHED
+            (value, label) for value, label in WatchSource.choices if value in watch.PHRASED
         ],
         # The decide and phrase forms come back to this tab, not the review page.
         "filters": {"kelle": "", "teema": ""},
@@ -270,7 +243,7 @@ def review(request: HttpRequest) -> HttpResponse:
             ),
             "home_source": _home_source(teema),
             "phrase_sources": [
-                (value, label) for value, label in WatchSource.choices if value in watch.SEARCHED
+                (value, label) for value, label in WatchSource.choices if value in watch.PHRASED
             ],
         },
     )
@@ -357,6 +330,7 @@ def decide(request: HttpRequest, pk: Any) -> HttpResponse:
             from app.documents.uploads import UploadRejected
 
             own = own_files(request)
+            failures.about(finding.matter_id)
             fetched = register_files.fetch(finding.target.source, finding.external_id)
             fetched.screen([int(handle.size or 0) for handle in own])
             comment = request.POST.get("markus", "")[:4000]

@@ -53,6 +53,7 @@ class Command(BaseCommand):
                 "helpers": [r.as_dict() for r in results],
                 "failed": [r.helper for r in results if r.state == runner.FAILED],
                 "stopped": [r.helper for r in results if r.stopped],
+                "out_of_time": {r.helper: r.waiting for r in results if r.out_of_time},
             }
             self.stdout.write(OUTCOME_PREFIX + json.dumps(payload, sort_keys=True))
         if any(r.state == runner.FAILED for r in results):

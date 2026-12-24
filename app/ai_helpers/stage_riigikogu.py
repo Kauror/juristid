@@ -46,6 +46,7 @@ from app.ai_helpers import outcomes, runner
 from app.ai_helpers.bill_changes import PREFERRED, READING_ORDER, Candidate, _source, texts_of
 from app.ai_helpers.enums import ProposalStage
 from app.ai_helpers.models import HelperSwitch, KodaProposal, ProposalOutcome
+from app.core import failures
 from app.register_watch.sources.items import parse_day
 from app.register_watch.sources.riigikogu import READINGS
 from app.riigikogu import analysis, bills, client, evidence, organisation, versions
@@ -122,19 +123,25 @@ def step(
     result.considered += len(picked)
     if dry_run:
         return
-    for one in picked:
+    for at, one in enumerate(picked):
         if not runner.may_ask(result):
-            break  # the night's spending limit: the rest are read on a later night
+            runner.leave(result, len(picked) - at)
+            break  # the night's spending limit or its time: the rest are read on a later night
         try:
             stopped = _one(one, model, result)
         except client.FetchError as error:
+            if runner.cut_short(result, error):
+                runner.leave(result, len(picked) - at)
+                break
+            failures.note(error=error, service="riigikogu")
             logger.warning(
                 "ai helper outcomes: riigikogu %s: %s", one.bill.uuid, type(error).__name__
             )
             result.failed += 1
             continue  # not checked: its place stays, behind the bills checked longest ago
         if stopped:
-            break  # the spending limit stopped it: not checked, read first next night
+            runner.leave(result, len(picked) - at)
+            break  # the limit or the time stopped it: not checked, read first next night
         outcomes.mark_checked(one.bill, STAGE)
 
 

@@ -13,17 +13,20 @@ from typing import Any
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods
 
 from app.accounts import admin_session
 from app.core.client_ip import client_ip
 from app.haldus.views import NOT_HERE, _context, _require
-from app.version_update import reports, requests
-from app.version_update.models import State, UpdateRequest
+from app.version_update import publishing, reports, requests
+from app.version_update.models import Kind, State, UpdateRequest
 
 SECTION = "versioon"
 FRESH_TO_UPDATE = "Kinnita enne uuendamist uuesti oma isik."
+FRESH_TO_PUBLISH = "Kinnita enne avaldamist uuesti oma isik."
 #: How long the updater watches a version it opened (`watch_version` in juristid-update.sh).
 WATCHED_FOR = dt.timedelta(minutes=30)
 HISTORY = 20
@@ -62,7 +65,34 @@ def _closed_for(item: UpdateRequest) -> int | None:
     return max(1, round((until - item.started_at).total_seconds() / 60))
 
 
-def _page(request: HttpRequest, *, when: str = "") -> HttpResponse:
+def _publishing(request: HttpRequest, urgent: bool) -> Any:
+    """What the page says about publishing; None on a server that publishes nothing.
+
+    The passphrase is asked for only once the proof is fresh: typed before, it would have to
+    be thrown away.
+    """
+    word = publishing.latest()
+    offer, published = word.offer, word.published
+    if offer is None and published is None:
+        return None
+    waiting = publishing.under_way()
+    before = publishing.failed(offer, Kind.PUBLISH) if offer else None
+    return {
+        "offer": offer,
+        "published": published,
+        "publisher": publishing.publisher(published) if published else None,
+        "waiting": waiting,
+        # The host looks every minute; its timer or the server itself has stopped.
+        "silent": bool(waiting and waiting.not_after <= timezone.now()),
+        "failed": before,
+        "not_withdrawn": publishing.failed(published, Kind.WITHDRAW) if published else None,
+        "ask_passphrase": not admin_session.needs_fresh_proof(request),
+        "urgent": urgent or bool(before and before.urgent),
+        "longest": publishing.LONGEST,
+    }
+
+
+def _page(request: HttpRequest, *, when: str = "", urgent: bool = False) -> HttpResponse:
     report = reports.latest()
     offer = report.offer if report else None
     running = requests.open_request()
@@ -89,6 +119,7 @@ def _page(request: HttpRequest, *, when: str = "") -> HttpResponse:
             failed=requests.failure(report) if report else None,
             refused=refused,
             when=when,
+            publishing=_publishing(request, urgent),
             history=[
                 (item, _closed_for(item), LOOK.get(State(item.state), "statechip--problem"))
                 for item in past
@@ -110,7 +141,7 @@ def version_update_page(request: HttpRequest) -> HttpResponse:
     _require(request, SECTION)
     if request.method == "GET":
         kept = take_unsaved_change(request) or {}
-        return _page(request, when=kept.get("when", ""))
+        return _page(request, when=kept.get("when", ""), urgent="urgent" in kept)
     if admin_session.needs_fresh_proof(request):
         return ask_for_fresh_proof(request, _back(), message=FRESH_TO_UPDATE, keep=["when"])
     sequence = request.POST.get("sequence", "")
@@ -131,4 +162,41 @@ def cancel(request: HttpRequest, pk: Any) -> HttpResponse:
     _require(request, SECTION)
     item = get_object_or_404(UpdateRequest, pk=pk)
     requests.cancel(item, actor=_actor(request), **_facts(request))
+    return HttpResponseRedirect(_back())
+
+
+def _named(request: HttpRequest) -> dict[str, Any]:
+    """The release the page showed. A number that is none names nothing."""
+    sequence = request.POST.get("sequence", "")
+    return {
+        "sequence": int(sequence[:9]) if sequence.isascii() and sequence.isdecimal() else 0,
+        "fingerprint": request.POST.get("fingerprint", ""),
+    }
+
+
+@sensitive_post_parameters("passphrase")
+@never_cache
+@require_http_methods(["POST"])
+def publish(request: HttpRequest) -> HttpResponse:
+    """Ask the host to publish the version that runs here to the live servers."""
+    from app.accounts.admin_views import ask_for_fresh_proof
+
+    _require(request, SECTION)
+    if admin_session.needs_fresh_proof(request):
+        return ask_for_fresh_proof(request, _back(), message=FRESH_TO_PUBLISH, keep=["urgent"])
+    publishing.publish(
+        actor=_actor(request),
+        urgent="urgent" in request.POST,
+        passphrase=request.POST.get("passphrase", ""),
+        **_named(request),
+        **_facts(request),
+    )
+    return HttpResponseRedirect(_back())
+
+
+@require_http_methods(["POST"])
+def withdraw(request: HttpRequest) -> HttpResponse:
+    """Take it back. Like calling an update off, that needs no fresh proof."""
+    _require(request, SECTION)
+    publishing.withdraw(actor=_actor(request), **_named(request), **_facts(request))
     return HttpResponseRedirect(_back())

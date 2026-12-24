@@ -10,6 +10,7 @@ and the model are replaced in every test.
 
 from __future__ import annotations
 
+import datetime as dt
 import uuid
 
 import pytest
@@ -161,6 +162,49 @@ def test_an_unchanged_pair_is_not_sent_again(bill, riigikogu):
     bill_changes.run(_pick(bill), 5, False, model)
     bill_changes.run(_pick(bill), 5, False, model)
     assert len(model.prompts) == 1
+
+
+def _on_day(monkeypatch, bill, *, due: bool):
+    """Tonight is, or is not, the night this bill's files are read again."""
+    day = dt.date(2026, 12, 24)
+    while (
+        bill.uuid.int % bill_changes.REREAD_DAYS == day.toordinal() % bill_changes.REREAD_DAYS
+    ) is not due:
+        day += dt.timedelta(days=1)
+    monkeypatch.setattr(bill_changes.timezone, "localdate", lambda: day)
+
+
+@pytest.mark.django_db
+def test_a_compared_pair_is_not_downloaded_again_until_its_night(monkeypatch, bill, riigikogu):
+    model = _model()
+    _on_day(monkeypatch, bill, due=False)
+    bill_changes.run(_pick(bill), 5, False, model)
+    assert len(riigikogu) == 2  # never compared: read whatever the night
+    result = bill_changes.run(_pick(bill), 5, False, model)
+    assert len(riigikogu) == 2
+    assert (result.considered, result.sent, result.failed) == (1, 0, 0)
+    _on_day(monkeypatch, bill, due=True)
+    bill_changes.run(_pick(bill), 5, False, model)
+    assert len(riigikogu) == 4
+    assert len(model.prompts) == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("change", ["file", "prompt", "failed"])
+def test_a_new_file_a_new_prompt_or_an_unfinished_comparison_is_read(
+    monkeypatch, bill, riigikogu, change
+):
+    _on_day(monkeypatch, bill, due=False)
+    bill_changes.run(_pick(bill), 5, False, _model())
+    if change == "file":
+        detail = {"texts": [*DETAIL["texts"][:3], _text("II.docx", "SECOND_READING")]}
+        monkeypatch.setattr(bills, "read", lambda uuid_, budget=None: (bill, detail))
+    elif change == "prompt":
+        monkeypatch.setattr(analysis, "PROMPT_VERSION", "next")
+    else:
+        Analysis.objects.update(status=AnalysisStatus.FAILED)
+    bill_changes.run(_pick(bill), 5, False, _model())
+    assert len(riigikogu) == 4
 
 
 @pytest.mark.django_db

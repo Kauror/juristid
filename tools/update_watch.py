@@ -84,7 +84,9 @@ FINGERPRINT_RE = re.compile(r"<!-- update-watch-fingerprint: ([0-9a-f]*) -->")
 IMAGE_RE = re.compile(
     r"""(?:^\s*FROM\s+|^\s*image:\s*["']?)([^\s"'@]+)@(sha256:[0-9a-f]{64})""", re.M
 )
-VERSION_TAG_RE = re.compile(r"^(v?)(\d+(?:\.\d+)+)$")
+#: A version tag; an image variant («1.5.5-debian-unprivileged») only on a full x.y.z, so that
+#: a language line («3.13-slim») stays a line.
+VERSION_TAG_RE = re.compile(r"^(v?)(\d+\.\d+(?:\.\d+)+(?=-|$)|\d+(?:\.\d+)+$)(-[a-z][a-z0-9.-]*)?$")
 MANIFEST_ACCEPT = ", ".join(
     [
         "application/vnd.oci.image.index.v1+json",
@@ -273,17 +275,20 @@ def assessed_advisories(root: Path) -> dict[tuple[str, str], str]:
 
 
 def newest_version_tag(current: str, tags: Iterable[str]) -> str | None:
-    """The highest tag shaped like `current` (same `v` prefix, same number of parts), if newer."""
+    """The highest tag shaped like `current` (same `v` prefix, same number of parts, same
+    variant), if newer."""
     shape = VERSION_TAG_RE.match(current)
     if not shape:
         return None
-    prefix, number = shape.groups()
+    prefix, number, variant = shape.groups()
     parts = number.count(".")
     best = version_key(number)
     best_tag = None
     for tag in tags:
         match = VERSION_TAG_RE.match(tag)
-        if not match or match.group(1) != prefix or match.group(2).count(".") != parts:
+        if not match or (match.group(1), match.group(3)) != (prefix, variant):
+            continue
+        if match.group(2).count(".") != parts:
             continue
         key = version_key(match.group(2))
         if key is not None and best is not None and key > best:

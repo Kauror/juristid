@@ -628,6 +628,8 @@ class SecurityEventType(models.TextChoices):
     # -- Haldus → Versiooni uuendamine (docs/adr/0275) ----------------------
     VERSION_UPDATE_REQUESTED = "VERSION_UPDATE_REQUESTED", "Versiooni uuendamine käivitati"
     VERSION_UPDATE_CANCELLED = "VERSION_UPDATE_CANCELLED", "Versiooni uuendamine tühistati"
+    VERSION_PUBLISHED = "VERSION_PUBLISHED", "Versiooni avaldamine käivitati"
+    VERSION_WITHDRAWN = "VERSION_WITHDRAWN", "Versiooni tagasivõtmine käivitati"
 
 
 class AuthMethod(models.TextChoices):

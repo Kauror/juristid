@@ -29,6 +29,8 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from app.core import failures
+
 logger = logging.getLogger(__name__)
 
 #: The v1 set (ADR 0260 §2). `get_department` answers «not found» to anybody but the head,
@@ -191,6 +193,7 @@ def run(user: Any, name: str, raw: Any) -> ToolRun:
             return done(refusal[0], error=refusal[1])
         # The exception's text can carry data; its type cannot.
         logger.error("stats chat tool %s failed: %s", name, type(exc).__name__)
+        failures.note(error=exc)
         return done("error", error=FAILED)
     if not isinstance(answer, Mapping):
         return done("error", error=FAILED)

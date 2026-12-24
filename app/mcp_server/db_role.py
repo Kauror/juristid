@@ -94,8 +94,12 @@ WITHHELD_TABLES = (
     # Statistika «Küsi» (docs/adr/0260 §5): what colleagues asked the data box, with the
     # answers; written and read by `web` alone, like the call log above.
     "stats_chat_question",
+    # The publishing passphrase stands here sealed for a minute (docs/adr/0280).
+    "version_update_publication",
     # Django's database cache (OAuth replay keys among others); `mcp` uses no cache.
     "core_cache",
+    # The failure list (docs/adr/0279): the administrators' page, nothing a tool reads.
+    "core_recordedfailure",
     # People, with the PBKDF2 hash of a personal password (SEC-FOLLOWUPS C(1),
     # r106): the MCP processes read them through the view `accounts_user_mcp`,
     # whose `password` is only the unusable marker (app/accounts/mcp_view.py).

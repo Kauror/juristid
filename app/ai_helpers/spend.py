@@ -1,8 +1,12 @@
-"""The nightly helpers' spending limit (docs/adr/0255 amendment 15.12.2026).
+"""The nightly helpers' spending limit (docs/adr/0255 amendments 15.12 and 24.12.2026).
 
 Read from the AI usage ledger, never from the helpers' own counts: what every
-helper asked the model in the last 24 hours, the nightly runs, «Käivita kohe» and
-the LimeSurvey step's matching alike. Two limits, whichever comes first:
+helper asked the model this night, the nightly runs and the LimeSurvey step's
+matching alike. A night begins at 18:00 in Tallinn (`NIGHT_STARTS`), so a run that is
+started again the same night gets no fresh limit, and last night's requests take
+nothing from this one's. «Käivita kohe» is outside it both ways: it is never stopped
+by the limit, and what it asked takes nothing from the night's. Two limits,
+whichever comes first:
 
 * the known cost in euros (`AI_HELPERS_NIGHT_EUR`), the same estimate the AI usage
   page shows (`app.ai_usage.report.attempt_cost`);
@@ -23,7 +27,9 @@ from decimal import Decimal, InvalidOperation
 from django.conf import settings
 from django.utils import timezone
 
-WINDOW = dt.timedelta(hours=24)
+#: When a night's count begins, Tallinn time: well before the cycle (00:00) and after the
+#: last night's helpers, also when these were started again by hand in the morning.
+NIGHT_STARTS = dt.time(18, 0)
 #: The ledger services of the helpers (`app.ai_usage.models.Service`).
 SERVICES = (
     "ai_helper_valdkond",
@@ -62,12 +68,25 @@ class Spent:
     unknown: int  # requests whose cost is not known (no price or rate)
 
 
+def night_began(now: dt.datetime | None = None) -> dt.datetime:
+    """The latest 18:00 in Tallinn that has passed, by the wall clock on either side of a
+    clock change."""
+    tallinn = timezone.get_default_timezone()  # settings.TIME_ZONE, whatever zone is active
+    local = timezone.localtime(now, tallinn)
+    day = local.date()
+    if local.time() < NIGHT_STARTS:
+        day -= dt.timedelta(days=1)
+    return dt.datetime.combine(day, NIGHT_STARTS, tzinfo=tallinn)
+
+
 def spent(now: dt.datetime | None = None) -> Spent:
     from app.ai_usage import report
     from app.ai_usage.models import AiAttempt, AiOperation
+    from app.register_watch.ai_call import BUTTON_RUN
 
-    since = (now or timezone.now()) - WINDOW
-    operations = AiOperation.objects.filter(service__in=SERVICES, started_at__gte=since)
+    operations = AiOperation.objects.filter(
+        service__in=SERVICES, started_at__gte=night_began(now)
+    ).exclude(run_ref=BUTTON_RUN)
     requests = operations.filter(attempts__isnull=False).distinct().count()
     book = report.PriceBook.load()
     known, unknown = Decimal(0), 0

@@ -49,7 +49,7 @@ from starlette.routing import Route
 from starlette.types import Receive, Scope, Send
 
 from app.mcp_server import server as core
-from app.mcp_server.instructions import instructions_for
+from app.mcp_server.instructions import ANONYMOUS_INSTRUCTIONS
 from app.mcp_server.read_budget import ReadBudget, refusal_meta, refusal_text
 from app.mcp_server.runtime import ReaderRuntime
 
@@ -236,7 +236,7 @@ def build_server(runtime: ReaderRuntime) -> MCPServer:
         name=core.SERVER_NAME,
         title=SERVER_TITLE,
         description=ANON_DESCRIPTION,
-        instructions=instructions_for(writes_enabled=False),
+        instructions=ANONYMOUS_INSTRUCTIONS,
         website_url=settings.JURISTID_PUBLIC_ORIGIN or None,
         version=str(settings.APPLICATION_REVISION),
         tools=tools,

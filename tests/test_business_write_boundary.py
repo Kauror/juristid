@@ -1845,6 +1845,10 @@ CLASSIFIED_ELSEWHERE: dict[str, str] = {
     "notifications:personal_unread": "C: the recipient's own reminder read stamp, undone",
     "notifications:register_read": "C: the owner's own read stamp on a register notice",
     "notifications:register_unread": "C: the owner's own register notice read stamp, undone",
+    # «Registri kontroll ebaõnnestus» (ADR 0278): an administrator's own stamp, resolved by
+    # ``recipient=request.user`` and none for anybody else (tests/test_register_coverage.py).
+    "notifications:register_alert_read": "C: the administrator's own stamp on a register alert",
+    "notifications:register_alert_unread": "C: the administrator's own alert stamp, undone",
     # «Uued eelnõud registrites» (ADR 0218 §7): the same personal stamps on the
     # sweep's notice, resolved by ``recipient=request.user``.
     "notifications:candidates_read": "C: the recipient's own read stamp on a new-topics notice",
@@ -2021,6 +2025,9 @@ CLASSIFIED_ELSEWHERE: dict[str, str] = {
     # Tests of who may: tests/test_version_update_page.py (docs/adr/0275).
     "haldus:version_update": "I: records an update request for the host, may_open_accounts",
     "haldus:version_update_cancel": "I: calls that request off, may_open_accounts",
+    # tests/test_version_publishing.py (docs/adr/0280).
+    "haldus:version_publish": "I: records a publishing request for the host, may_open_accounts",
+    "haldus:version_withdraw": "I: records its withdrawal for the host, may_open_accounts",
     "haldus:data_sync_now": "I: records a sync request for the host, may_open_system",
     "haldus:data_sync_resolve": "I: one pending field's decision via resolve_field, visible only",
     "haldus:data_sync_release_hold": (

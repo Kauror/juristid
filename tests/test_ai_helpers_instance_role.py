@@ -14,6 +14,7 @@ import json
 import pytest
 from django.core.management import call_command
 from django.urls import reverse
+from django.utils import timezone
 
 from app.ai_helpers import runner, switches
 from app.ai_helpers.enums import Helper
@@ -66,7 +67,7 @@ def test_the_nightly_step_is_a_deliberate_skip_with_every_switch_on(as_test):
     line = out.getvalue().strip().splitlines()[-1]
     reported = json.loads(line.removeprefix("OUTCOME-JSON "))
     assert {h["state"] for h in reported["helpers"]} == {runner.OFF}
-    verdict = nightly_outcome._ai_helpers(0, reported)
+    verdict = nightly_outcome._ai_helpers(timezone.now(), 0, reported)
     assert verdict.outcome == nightly_outcome.SKIPPED_DELIBERATE
     assert not AiOperation.objects.exists()
 

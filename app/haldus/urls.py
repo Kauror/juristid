@@ -17,6 +17,7 @@ from app.haldus import (
     data_sync_views,
     db_connections_views,
     export_views,
+    failures_views,
     feedback_views,
     file_scan_views,
     letters_views,
@@ -35,6 +36,7 @@ urlpatterns = [
     path("seaded/", views.settings_page, name="settings"),
     path("osakond/", views.osakond, name="osakond"),
     path("susteem/", views.susteem, name="susteem"),
+    path("vead/", failures_views.failures_page, name="failures"),
     # -- Viirusekontroll: the background check of new files (docs/adr/0270) --
     path("viirusekontroll/", file_scan_views.file_scan_page, name="file_scan"),
     path("viirusekontroll/luliti/", file_scan_views.switch, name="file_scan_switch"),
@@ -45,6 +47,8 @@ urlpatterns = [
     path("eksport/<uuid:pk>/<str:name>", export_views.download, name="export_download"),
     # -- Versiooni uuendamine: an offered release and the press (docs/adr/0275) --
     path("versioon/", version_update_views.version_update_page, name="version_update"),
+    path("versioon/avalda/", version_update_views.publish, name="version_publish"),
+    path("versioon/vota-tagasi/", version_update_views.withdraw, name="version_withdraw"),
     path("versioon/<uuid:pk>/tuhista/", version_update_views.cancel, name="version_update_cancel"),
     # -- Tarkvara versioonid: components, versions, advisories (docs/adr/0256) --
     path("tarkvara/", software_views.software, name="software"),

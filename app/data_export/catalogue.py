@@ -64,6 +64,7 @@ LEFT_OUT: dict[str, str] = {
     "notifications.NotificationSettings": PRIVATE,
     "notifications.CommencementReminderPersonalState": PRIVATE,
     "register_watch.CandidateNotice": PRIVATE,
+    "register_watch.RegisterAlert": PRIVATE,
     "register_watch.RegisterNotice": PRIVATE,
     "stats_chat.Question": PRIVATE,
     "search.SearchDocument": REBUILT,
@@ -74,6 +75,7 @@ LEFT_OUT: dict[str, str] = {
     "contenttypes.ContentType": SYSTEM,
     "core.InstanceMark": SYSTEM,
     "core.NightlyStepRecord": SYSTEM,
+    "core.RecordedFailure": SYSTEM,
     "matters.MatterSaveOnce": SYSTEM,
     # A form nobody has saved yet; swept when it expires.
     "matters.MatterIntakeSession": SYSTEM,
@@ -81,6 +83,7 @@ LEFT_OUT: dict[str, str] = {
     "legacy_import.DataSyncRequest": SYSTEM,
     "legacy_import.DataSyncRunnerBeat": SYSTEM,
     "register_watch.CandidateAudience": SYSTEM,
+    "register_watch.RegisterState": SYSTEM,
     "riigikogu.ApiCall": SYSTEM,
     "ai_usage.AiOperation": SYSTEM,
     "ai_usage.AiAttempt": SYSTEM,
@@ -103,6 +106,8 @@ LEFT_OUT: dict[str, str] = {
     # What the server's updater offers, and who asked for it.
     "version_update.UpdaterReport": SYSTEM,
     "version_update.UpdateRequest": SYSTEM,
+    "version_update.PublishingOffer": SYSTEM,
+    "version_update.Publication": SYSTEM,
     "stats_chat.ChatSettings": SYSTEM,
     "stats_chat.ChatSettings_people": SYSTEM,
     "stats_chat.ChatSettingsChange": SYSTEM,

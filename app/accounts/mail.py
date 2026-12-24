@@ -37,7 +37,7 @@ from app.accounts.enums import AuthMode, CredentialTokenPurpose
 from app.accounts.models import User
 from app.audit.enums import SecurityEventType
 from app.audit.services import record_security_event
-from app.core import outbound
+from app.core import failures, outbound
 
 logger = logging.getLogger(__name__)
 
@@ -159,9 +159,10 @@ def _send(*, user: User, recipient: str, purpose: str, token: str, expires_at: A
     )
     try:
         sent = message.send(fail_silently=False)
-    except Exception:
+    except Exception as error:
         # The exception is not logged with its message: an SMTP error can echo
         # the envelope, and the envelope names a person.
         logger.warning("An account e-mail could not be delivered.")
+        failures.note(error=error, service="email")
         return Delivery(False, "transport_error")
     return Delivery(bool(sent), "sent" if sent else "disabled")
