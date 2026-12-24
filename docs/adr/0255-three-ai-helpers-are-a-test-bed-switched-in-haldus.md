@@ -243,6 +243,7 @@ press ended in «Ebaõnnestus.» before anything was sent. The owner, 24.12.2026
   amendment of 15.12.2026). They carry the run id `kaivita-kohe` and stay on the AI usage page.
   A press still takes at most 5 items on the Haldus page and one Teema on its «AI» tab.
 - **Failure.** A request started by a button that fails writes one ERROR line: the helper and
-  the exception's type, never its message, the prompt or the key. The monitor's daily check of
+  the exception's type, never its message, the prompt or the key. This holds for both ways a
+  helper asks (`ai_call.call_items` and `riigikogu.analysis.AnthropicModel`). The monitor's daily check of
   the logs then reports it. A helper that is off, the spending limit and a night out of time
   write none.

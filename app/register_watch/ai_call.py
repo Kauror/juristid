@@ -64,10 +64,16 @@ def by_button() -> Iterator[None]:
         _button.reset(token)
 
 
-def _log_button_failure(service: str, what: str) -> None:
+def log_button_failure(service: str, what: str) -> None:
     """The helper and the kind of failure only: never a message, the prompt or the key."""
     if _button.get():
         logger.error("kaivita kohe: %s failed: %s", service or "model", what)
+
+
+def failure_kind(error: BaseException) -> str:
+    """The exception's type and its HTTP status, never its message."""
+    status = getattr(error, "status_code", None)
+    return type(error).__name__ + (f" {status}" if status else "")
 
 
 def last_operation(usage: Usage) -> Any:
@@ -192,9 +198,8 @@ def call_items(
         # the model is an aid; every caller goes on without it
         if rec is not None:
             rec.finish(error=error, outcome=Outcome.FAILED)
-        status = getattr(error, "status_code", None)
-        reason = type(error).__name__ + (f" {status}" if status else "")
-        _log_button_failure(service, reason)
+        reason = failure_kind(error)
+        log_button_failure(service, reason)
         return Failure("request", reason)
     usage.calls += 1
     usage.input_tokens += getattr(response.usage, "input_tokens", 0) or 0
@@ -205,7 +210,7 @@ def call_items(
         stop = response.stop_reason
         if rec is not None:
             rec.finish(response=response, outcome=Outcome.INCOMPLETE)
-        _log_button_failure(service, "stopped early")
+        log_button_failure(service, "stopped early")
         return Failure("stop", f"stop_reason {stop}", stop_reason=stop)
     text = next((block.text for block in response.content if block.type == "text"), "")
     try:
@@ -213,7 +218,7 @@ def call_items(
     except (ValueError, KeyError, TypeError):
         if rec is not None:
             rec.finish(response=response, outcome=Outcome.UNREADABLE)
-        _log_button_failure(service, "unreadable answer")
+        log_button_failure(service, "unreadable answer")
         return Failure("unreadable", UNREADABLE)
     if rec is not None:
         rec.finish(

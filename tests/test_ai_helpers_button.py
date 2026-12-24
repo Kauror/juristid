@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import functools
+import json
 import logging
 from decimal import Decimal
 
@@ -19,8 +20,11 @@ from app.ai_usage import report
 from app.ai_usage.models import AiAttempt, AiOperation
 from app.register_watch import ai_call
 from tests.admin_session import apply_admin_gate, full_admin, technical_admin, verified
+from tests.test_ai_helper_bill_changes import _pick
+from tests.test_ai_helper_bill_changes import bill as bill
+from tests.test_ai_helper_bill_changes import riigikogu as riigikogu
 from tests.test_ai_helper_past_positions import _decide_url, _on, _pair
-from tests.test_ai_usage_real_sdk import Script, ok, status
+from tests.test_ai_usage_real_sdk import Script, _message, ok, status
 
 pytestmark = pytest.mark.django_db
 
@@ -186,3 +190,61 @@ def test_the_button_runs_when_the_nights_limit_is_full(client, specialist, web, 
     seen = _provider(monkeypatch, ok())
     assert FAILED not in _press(client, specialist, current)
     assert len(seen) == 1
+
+
+# -- the document helpers ask through `riigikogu.analysis.AnthropicModel`, not `call_items` ------
+
+
+def _press_bill_changes(client, settings, bill) -> str:
+    apply_admin_gate(settings)
+    _pick(bill)
+    tech, code = technical_admin()
+    full_admin()
+    verified(client, tech, code)
+    url = reverse("haldus:ai_helpers_run", kwargs={"helper": Helper.BILL_CHANGES})
+    answer = client.post(url, follow=True)
+    assert answer.status_code == 200
+    return answer.content.decode()
+
+
+def _changes(request: httpx.Request) -> httpx.Response:
+    text = json.dumps({"changes": [{"provision": "§ 2.", "explanation": "Tähtaeg lüheneb."}]})
+    return httpx.Response(200, json={**_message(), "content": [{"type": "text", "text": text}]})
+
+
+def test_a_document_helper_asks_with_the_mounted_key(
+    client,
+    web,
+    monkeypatch,
+    caplog,
+    bill,
+    riigikogu,
+):
+    seen = _provider(monkeypatch, _changes)
+    page = _press_bill_changes(client, web, bill)
+    assert "saadeti mudelile 1, uusi ettepanekuid 1" in page
+    assert [r.headers["authorization"] for r in seen] == [f"Bearer {KEY}"]
+    assert AiOperation.objects.get().run_ref == ai_call.BUTTON_RUN
+    assert _errors(caplog) == []
+
+
+@pytest.mark.parametrize("key_there", [True, False])
+def test_a_document_helpers_failure_is_counted_on_the_page_and_logged(
+    client,
+    web,
+    monkeypatch,
+    caplog,
+    tmp_path,
+    bill,
+    riigikogu,
+    key_there,
+):
+    if not key_there:
+        web.STATS_CHAT_KEY_FILE = str(tmp_path / "missing.env")
+    seen = _provider(monkeypatch, status(401))
+    page = _press_bill_changes(client, web, bill)
+    assert "saadeti mudelile 1" in page and "ebaõnnestus 1." in page
+    assert len(seen) == (1 if key_there else 0)
+    why = "AuthenticationError 401" if key_there else "NoModelKey"
+    assert _errors(caplog) == [f"kaivita kohe: ai_helper_bill_changes failed: {why}"]
+    assert KEY not in caplog.text and "BODY-TEXT" not in caplog.text
