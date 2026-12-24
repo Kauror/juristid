@@ -144,9 +144,9 @@ trap cleanup EXIT
 
 # Written whole and renamed, so a power cut leaves the old one or the new one.
 PHASE="" SEQUENCE="" VERSION="" REVISION="" TARGET_TAG="" PREVIOUS_TAG="" PREVIOUS_REVISION=""
-PREVIOUS_WORKS="" SEARCH_REBUILD="" SERVICES="" SET_DIR="" ATTEMPT="" KEPT_AS=""
+PREVIOUS_WORKS="" SEARCH_REBUILD="" SERVICES="" SET_DIR="" ATTEMPT="" KEPT_AS="" IMAGE_ID=""
 JOURNAL_KEYS=(PHASE SEQUENCE VERSION REVISION TARGET_TAG PREVIOUS_TAG PREVIOUS_REVISION
-  PREVIOUS_WORKS SEARCH_REBUILD SERVICES SET_DIR ATTEMPT KEPT_AS)
+  PREVIOUS_WORKS SEARCH_REBUILD SERVICES SET_DIR ATTEMPT KEPT_AS IMAGE_ID)
 phase() {
   local key
   PHASE="$1"
@@ -280,9 +280,15 @@ stop_services() {
   for service in $SERVICES; do
     awk -F'|' -v s="$service" '$1 == s {print $2}' <<<"$names"
   done | xargs -r docker stop -t 60 >/dev/null || return 1
-  # Nothing of ours may still write: the backup is the last word.
-  names="$(running_containers)" || return 1
-  [[ "$names" != *"|$IMAGE:"* ]]
+  # Nothing of ours may still write: the backup is the last word. Docker's list can name a container for a
+  # moment after `docker stop` said that it has ended, so it gets a few seconds.
+  local waited=0
+  while :; do
+    names="$(running_containers)" || return 1
+    [[ "$names" == *"|$IMAGE:"* ]] || return 0
+    [ "$waited" -lt "${JURISTID_UPDATE_STOP_SECONDS:-15}" ] || { echo "still running:" "$names" >&2; return 1; }
+    sleep 1; waited=$((waited + 1))
+  done
 }
 
 # -- going back -----------------------------------------------------------------------
@@ -368,7 +374,7 @@ open_site() {
   watch_version "$TARGET_TAG" || go_back "the new version stopped answering"
   printf 'SEQUENCE=%s\nREVISION=%s\nVERSION=%s\nPREVIOUS_TAG=%s\n' \
     "$SEQUENCE" "$REVISION" "$VERSION" "$PREVIOUS_TAG" >"$INSTALLED.new"
-  printf 'INSTALLED_AT=%s\n' "$(date -u +%FT%TZ)" >>"$INSTALLED.new"
+  printf 'INSTALLED_AT=%s\nIMAGE_ID=%s\n' "$(date -u +%FT%TZ)" "$IMAGE_ID" >>"$INSTALLED.new"
   mv -f -- "$INSTALLED.new" "$INSTALLED"
   write_answer "$STATE" INSTALLED
   rm -f -- "$JOURNAL"
@@ -501,6 +507,8 @@ fi
 loaded="$(image_id)" || refuse "the archive did not hold $IMAGE:$TARGET_TAG"
 [ -n "$loaded" ] || refuse "the loaded image has no id"
 verify --loaded-image-id "$loaded"
+# Docker's own id of the image just checked: what a container of it names (juristid-publish.sh).
+IMAGE_ID="$(docker image inspect --format '{{.Id}}' "$IMAGE:$TARGET_TAG")"
 rm -f -- "${WORK:?}/$ARCHIVE"
 
 once "$TARGET_TAG" 600 web python manage.py showmigrations --plan --no-color </dev/null \

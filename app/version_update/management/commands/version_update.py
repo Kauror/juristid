@@ -5,6 +5,13 @@
     manage.py version_update start ID                 # refused when it is not waiting any more
     manage.py version_update result ID STATE [--reason CODE] [--at 2027-01-24T14:38:00+02:00]
 
+On the test server, for publishing (docs/adr/0280):
+
+    manage.py version_update publishing       # what may be published or taken back, on stdin
+    manage.py version_update publish-due      # NOTHING, or ID KIND SEQUENCE FINGERPRINT URGENT
+    manage.py version_update publish-take ID  # the sealed passphrase, once
+    manage.py version_update publish-result ID DONE|FAILED [--reason CODE]
+
 Exit status 3 is the app's own no; anything else but 0 means it was not reached.
 
 Called by the updater on the host, never by hand. None of it can write a request, or change
@@ -22,8 +29,8 @@ from typing import Any
 from django.core.management.base import BaseCommand, CommandError
 
 from app.core.errors import DomainError
-from app.version_update import reports, requests
-from app.version_update.models import Reason, State
+from app.version_update import publishing, reports, requests
+from app.version_update.models import Fault, Reason, State, Step
 
 REFUSED = 3
 LARGEST = 1_000_000
@@ -45,6 +52,13 @@ class Command(BaseCommand):
         result.add_argument("state", choices=ends)
         result.add_argument("--reason", choices=Reason.values, default="")
         result.add_argument("--at", type=dt.datetime.fromisoformat)
+        sub.add_parser("publishing")
+        sub.add_parser("publish-due")
+        sub.add_parser("publish-take").add_argument("id", type=uuid.UUID)
+        published = sub.add_parser("publish-result")
+        published.add_argument("id", type=uuid.UUID)
+        published.add_argument("state", choices=[Step.DONE, Step.FAILED])
+        published.add_argument("--reason", choices=Fault.values, default="")
 
     def handle(self, *args: Any, **options: Any) -> None:
         action = options["action"]
@@ -59,6 +73,23 @@ class Command(BaseCommand):
             elif action == "start":
                 if not requests.start(options["id"]):
                     raise CommandError("It is not waiting any more.", returncode=REFUSED)
+            elif action == "publishing":
+                publishing.receive(json.loads(sys.stdin.read(LARGEST)))
+            elif action == "publish-due":
+                asked = publishing.due()
+                self.stdout.write(
+                    f"{asked.pk} {asked.kind} {asked.sequence} {asked.fingerprint} "
+                    f"{str(asked.urgent).lower()}"
+                    if asked
+                    else "NOTHING"
+                )
+            elif action == "publish-take":
+                sealed = publishing.take(options["id"])
+                if sealed is None:
+                    raise CommandError("It is not waiting any more.", returncode=REFUSED)
+                self.stdout.write(sealed)
+            elif action == "publish-result":
+                publishing.result(options["id"], options["state"], reason=options["reason"])
             else:
                 requests.result(
                     options["id"], options["state"], reason=options["reason"], at=options["at"]

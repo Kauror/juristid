@@ -47,6 +47,8 @@ urlpatterns = [
     path("eksport/<uuid:pk>/<str:name>", export_views.download, name="export_download"),
     # -- Versiooni uuendamine: an offered release and the press (docs/adr/0275) --
     path("versioon/", version_update_views.version_update_page, name="version_update"),
+    path("versioon/avalda/", version_update_views.publish, name="version_publish"),
+    path("versioon/vota-tagasi/", version_update_views.withdraw, name="version_withdraw"),
     path("versioon/<uuid:pk>/tuhista/", version_update_views.cancel, name="version_update_cancel"),
     # -- Tarkvara versioonid: components, versions, advisories (docs/adr/0256) --
     path("tarkvara/", software_views.software, name="software"),
