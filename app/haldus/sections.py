@@ -597,6 +597,13 @@ GROUPS: tuple[Group, ...] = (
                 "Versioon, otsinguindeksi värskus ning failitöötluse vead kokkuvõttes.",
             ),
             Item(
+                "vead",
+                "Vead",
+                "haldus:failures",
+                may_open_system,
+                "Rakenduses juhtunud vead: aeg, leht, nupp ja põhjus.",
+            ),
+            Item(
                 "versioon",
                 "Versiooni uuendamine",
                 "haldus:version_update",

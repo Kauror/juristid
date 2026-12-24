@@ -59,7 +59,7 @@ from app.ai_helpers import koda_said, outcomes, runner, switches
 from app.ai_helpers import teema as ai_teema
 from app.ai_helpers.enums import Helper, ListingState, ProposalStatus
 from app.ai_helpers.models import FindingDecision, HelperSwitch, PastPositions
-from app.core import outbound, prompt_data
+from app.core import failures, outbound, prompt_data
 from app.core.enums import Visibility
 from app.core.errors import DomainError
 from app.matters.models import Matter
@@ -443,8 +443,9 @@ def run(switch: HelperSwitch, limit: int, dry_run: bool, client: Any = None) -> 
             break
         try:
             ask_one(matter, result, client)
-        except Exception:  # one Teema's failure is never the next one's
+        except Exception as error:  # one Teema's failure is never the next one's
             logger.exception("ai helper past positions: %s", matter.pk)
+            failures.note(error=error, matter_id=matter.pk)
             result.failed += 1
         if result.out_of_time:
             runner.leave(result, len(matters) - at)

@@ -23,7 +23,8 @@ from typing import Any
 from django.conf import settings
 from django.utils import timezone
 
-from app.core import outbound
+from app.core import failures, outbound
+from app.core.models import FailureReason
 from app.stats_chat import access, answer, tools
 
 logger = logging.getLogger(__name__)
@@ -197,6 +198,7 @@ def ask(
             left = DEADLINE_SECONDS - (clock() - started)
             if left <= 5:
                 found.reason = OUT_OF_TIME
+                failures.note(reason=FailureReason.TIMEOUT, service=SERVICE)
                 break
             last = round_no == MAX_ROUNDS or len(runs) >= MAX_CALLS
             rec = ledger.Recorder(SERVICE, model, None)
@@ -224,6 +226,7 @@ def ask(
                     raise
                 rec.finish(error=error, outcome=LedgerOutcome.FAILED)
                 found.reason = REQUEST_FAILED
+                failures.note(error=error, service=SERVICE)
                 logger.warning("stats chat: request failed (%s)", type(error).__name__)
                 break
             found.rounds = round_no
@@ -261,6 +264,7 @@ def ask(
             if stop != "end_turn":
                 rec.finish(response=response, outcome=LedgerOutcome.INCOMPLETE)
                 found.reason = STOPPED
+                failures.note(reason=FailureReason.INCOMPLETE, service=SERVICE)
                 break
             text = next((b.text for b in response.content if getattr(b, "type", "") == "text"), "")
             try:
@@ -270,6 +274,7 @@ def ask(
             except ValueError:
                 rec.finish(response=response, outcome=LedgerOutcome.UNREADABLE)
                 found.reason = UNREADABLE
+                failures.note(reason=FailureReason.UNREADABLE, service=SERVICE)
                 break
             rec.finish(response=response, outcome=LedgerOutcome.SUCCEEDED)
             found.steps = [run.as_step() for run in runs]

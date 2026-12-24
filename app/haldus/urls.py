@@ -17,6 +17,7 @@ from app.haldus import (
     data_sync_views,
     db_connections_views,
     export_views,
+    failures_views,
     feedback_views,
     file_scan_views,
     letters_views,
@@ -35,6 +36,7 @@ urlpatterns = [
     path("seaded/", views.settings_page, name="settings"),
     path("osakond/", views.osakond, name="osakond"),
     path("susteem/", views.susteem, name="susteem"),
+    path("vead/", failures_views.failures_page, name="failures"),
     # -- Viirusekontroll: the background check of new files (docs/adr/0270) --
     path("viirusekontroll/", file_scan_views.file_scan_page, name="file_scan"),
     path("viirusekontroll/luliti/", file_scan_views.switch, name="file_scan_switch"),

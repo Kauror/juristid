@@ -5,8 +5,8 @@ Government's agenda) share the transport only: the client, the request's fixed
 fields, token accounting, the stop check and reading the answer's ``items``.
 Each caller keeps its own prompt, schema, ``max_tokens``, timeout, allowed
 values, writes, logging and retries; this module never calls `Usage.failed`
-itself, and logs only the failure of a request a person started (`by_button`):
-nobody else reports that one, while a nightly failure is in the night's result.
+itself, and tells only the failure of a request a person waited for
+(`tell_failure`): a nightly failure is in the night's result.
 """
 
 from __future__ import annotations
@@ -21,7 +21,8 @@ from typing import Any, Literal
 
 from django.conf import settings
 
-from app.core import model_key, outbound
+from app.core import failures, model_key, outbound
+from app.core.models import FailureReason
 from app.register_watch import house_style
 
 logger = logging.getLogger(__name__)
@@ -64,8 +65,15 @@ def by_button() -> Iterator[None]:
         _button.reset(token)
 
 
-def log_button_failure(service: str, what: str) -> None:
-    """The helper and the kind of failure only: never a message, the prompt or the key."""
+def tell_failure(
+    service: str, what: str, *, error: BaseException | None = None, reason: str = ""
+) -> None:
+    """A model request a person waited for has failed: the one place that says so.
+
+    One entry in Haldus → Vead (`app.core.failures`, docs/adr/0279; nothing at night), and
+    for «Käivita kohe» one ERROR line, which the monitor does not count while the list holds
+    it. The helper and the kind of failure only: never a message, the prompt or the key."""
+    failures.note(error=error, reason=reason, service=service)
     if _button.get():
         logger.error("kaivita kohe: %s failed: %s", service or "model", what)
 
@@ -199,7 +207,7 @@ def call_items(
         if rec is not None:
             rec.finish(error=error, outcome=Outcome.FAILED)
         reason = failure_kind(error)
-        log_button_failure(service, reason)
+        tell_failure(service, reason, error=error)
         return Failure("request", reason)
     usage.calls += 1
     usage.input_tokens += getattr(response.usage, "input_tokens", 0) or 0
@@ -210,7 +218,7 @@ def call_items(
         stop = response.stop_reason
         if rec is not None:
             rec.finish(response=response, outcome=Outcome.INCOMPLETE)
-        log_button_failure(service, "stopped early")
+        tell_failure(service, "stopped early", reason=FailureReason.INCOMPLETE)
         return Failure("stop", f"stop_reason {stop}", stop_reason=stop)
     text = next((block.text for block in response.content if block.type == "text"), "")
     try:
@@ -218,7 +226,7 @@ def call_items(
     except (ValueError, KeyError, TypeError):
         if rec is not None:
             rec.finish(response=response, outcome=Outcome.UNREADABLE)
-        log_button_failure(service, "unreadable answer")
+        tell_failure(service, "unreadable answer", reason=FailureReason.UNREADABLE)
         return Failure("unreadable", UNREADABLE)
     if rec is not None:
         rec.finish(
