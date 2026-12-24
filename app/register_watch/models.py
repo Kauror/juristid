@@ -28,6 +28,11 @@ class WatchSource(models.TextChoices):
     ADR_SOM = "ADR_SOM", "Sotsiaalministeeriumi dokumendiregister"
     ADR_KUM = "ADR_KUM", "Kultuuriministeeriumi dokumendiregister"
     ADR_KAM = "ADR_KAM", "Kaitseministeeriumi dokumendiregister"
+    #: The ministries whose own registers no program may read: their drafts' stages,
+    #: from Riigi Teataja's list of draft procedures (ADR 0277). No letters.
+    RT_SIM = "RT_SIM", "Siseministeeriumi eelnõud Riigi Teatajas"
+    RT_REM = "RT_REM", "Regionaal- ja Põllumajandusministeeriumi eelnõud Riigi Teatajas"
+    RT_VAM = "RT_VAM", "Välisministeeriumi eelnõud Riigi Teatajas"
 
 
 class TargetOrigin(models.TextChoices):
@@ -709,6 +714,63 @@ class GovernmentAgendaRevision(BaseModel):
 
     def __str__(self) -> str:
         return f"{self.agenda.session_date} +{self.added} ~{self.changed} -{self.removed}"
+
+
+class RegisterState(BaseModel):
+    """Whether one register is being read: one row per source (ADR 0278).
+
+    Written once a night by the sweep (`app.register_watch.coverage`). A register
+    counts as failing after `coverage.FAILED_NIGHTS` nights in a row.
+    """
+
+    source = models.CharField(
+        max_length=20, choices=WatchSource.choices, unique=True, verbose_name="allikas"
+    )
+    last_read_at = models.DateTimeField(null=True, blank=True, verbose_name="viimati loetud")
+    #: The first night of the present run of failures; empty while it is read.
+    failing_since = models.DateField(null=True, blank=True, verbose_name="ei õnnestu alates")
+    failed_nights = models.PositiveIntegerField(default=0, verbose_name="ebaõnnestunud öid")
+    last_failed_on = models.DateField(null=True, blank=True, verbose_name="viimati ebaõnnestus")
+    last_error = models.CharField(
+        max_length=300, blank=True, default="", verbose_name="viimane viga"
+    )
+
+    class Meta:
+        verbose_name = "registri seis"
+        verbose_name_plural = "registrite seis"
+
+    @property
+    def is_failing(self) -> bool:
+        from app.register_watch.coverage import FAILED_NIGHTS
+
+        return self.failed_nights >= FAILED_NIGHTS
+
+
+class RegisterAlert(BaseModel):
+    """«Registri kontroll ebaõnnestus» in an administrator's bell (ADR 0278).
+
+    One per administrator for each time a register stops being readable. It is
+    presentation state of the account, like `CandidateNotice`.
+    """
+
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="register_alerts",
+        verbose_name="saaja",
+    )
+    source = models.CharField(max_length=20, choices=WatchSource.choices, verbose_name="allikas")
+    failing_since = models.DateField(verbose_name="ei õnnestu alates")
+    read_at = models.DateTimeField(null=True, blank=True, verbose_name="loetud")
+
+    class Meta:
+        verbose_name = "registri rikke teavitus"
+        verbose_name_plural = "registri rikke teavitused"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["recipient", "source", "failing_since"], name="register_alert_once"
+            )
+        ]
 
 
 class CandidateNotice(BaseModel):

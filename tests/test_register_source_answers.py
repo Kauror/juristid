@@ -26,7 +26,7 @@ from django.test import Client
 from django.utils import timezone
 
 from app.core import nightly_outcome
-from app.register_watch import candidates, watch
+from app.register_watch import candidates, coverage, watch
 from app.register_watch.models import SweepRun, TargetOrigin, WatchSource, WatchTarget
 from app.register_watch.sources import adr, http, pdr, riigikogu, valitsus
 from app.register_watch.sources.http import FetchError
@@ -437,6 +437,13 @@ def test_valitsus_sitemap_page_answering_an_error_page_is_not_read(monkeypatch):
 # -- the sweep: what fell short is on the run, and the night is PARTIAL -----------------
 
 
+@pytest.fixture(autouse=True)
+def _no_silence_question(monkeypatch):
+    """The sweep's extra question to a register that showed nothing recent (ADR 0278)
+    is tests/test_register_coverage.py's; here nothing may reach the network."""
+    monkeypatch.setattr(coverage, "is_silent", lambda source, answers, *, today: False)
+
+
 def _sweep_with(monkeypatch, settings, *, rk_answer, pdr_answer=None, adr_answer=None):
     settings.REGISTER_SWEEP = True
     settings.REGISTER_WATCH_FETCH = True
@@ -532,7 +539,8 @@ def test_sweep_one_failing_word_keeps_the_other_words_rows(monkeypatch, settings
     """W4-04: «väljatöötamiskavatsus» failing kept no «eelnõu» rows before; now they are
     stored, every register is read, and the failed word makes the night PARTIAL."""
     run = _sweep_with_words(monkeypatch, settings, {"väljatöötamiskavatsus"})
-    assert run.sources_read == 9 and run.items_new == 8
+    # One row per PDR register, and two per ADR one («eelnõu» and «seaduseelnõu»).
+    assert run.sources_read == 9 and run.items_new == 14
     assert len(run.errors) == 8 and all(line["osaline"] for line in run.errors)
     assert all("«väljatöötamiskavatsus»: " in line["viga"] for line in run.errors)
     assert "HTTP 500" in run.errors[0]["viga"]
@@ -541,7 +549,7 @@ def test_sweep_one_failing_word_keeps_the_other_words_rows(monkeypatch, settings
 
 @pytest.mark.django_db
 def test_sweep_every_word_failing_is_still_the_sources_error(monkeypatch, settings):
-    run = _sweep_with_words(monkeypatch, settings, set(candidates.SWEEP_WORDS))
+    run = _sweep_with_words(monkeypatch, settings, set(candidates.ADR_SWEEP_WORDS))
     assert run.sources_read == 1 and run.items_new == 0
     assert len(run.errors) == 8 and not any(line.get("osaline") for line in run.errors)
 

@@ -47,6 +47,10 @@ logger = logging.getLogger(__name__)
 
 #: What a register title is searched for: the words a draft's papers carry.
 SWEEP_WORDS = ("eelnõu", "väljatöötamiskavatsus")
+#: RIK's register (ADR) matches a word from its beginning: «eelnõu» does not find
+#: «Seaduseelnõu», which the Ministry of Culture writes (one was missed on
+#: 10.12.2026). The PDR search looks inside words and needs no second one.
+ADR_SWEEP_WORDS = (*SWEEP_WORDS, "seaduseelnõu")
 #: How far back each night reads. Registers enter a document a day or two late,
 #: so the window overlaps; a document is stored once (`CandidateItem`'s constraint).
 #: It is also all the first sweep brings in: older drafts are not candidates.
@@ -189,18 +193,18 @@ class _WordFailed(list[Item]):
         self.error = error
 
 
-def _each_word(search: Callable[[str], Any]) -> list[Any]:
-    """One answer per `SWEEP_WORDS` word. A word that fails keeps the other word's
+def _each_word(search: Callable[[str], Any], words: tuple[str, ...] = SWEEP_WORDS) -> list[Any]:
+    """One answer per word. A word that fails keeps the other words'
     rows and is said on the run; only every word failing is the source's error."""
     answers: list[Any] = []
     errors: list[FetchError] = []
-    for word in SWEEP_WORDS:
+    for word in words:
         try:
             answers.append(search(word))
         except FetchError as error:
             errors.append(error)
             answers.append(_WordFailed(word, error))
-    if len(errors) == len(SWEEP_WORDS):
+    if len(errors) == len(words):
         raise errors[0]
     return answers
 
@@ -227,7 +231,9 @@ def _sources(since: dt.date) -> Iterator[tuple[WatchSource, Any]]:
     ):
         yield (
             source,
-            lambda r=adr_register: _each_word(lambda word: adr.search_all(r, word, since=since)),
+            lambda r=adr_register: _each_word(
+                lambda word: adr.search_all(r, word, since=since), ADR_SWEEP_WORDS
+            ),
         )
 
 
@@ -397,7 +403,7 @@ def sweep(*, use_ai: bool = True, ai_client: Any = None, today: dt.date | None =
     A register that fails is written in the run's log and the others are still
     read. A failure of the run itself closes it as stopped before it is raised.
     """
-    from app.register_watch import candidate_notices, candidates_ai
+    from app.register_watch import candidate_notices, candidates_ai, coverage
 
     today = today or timezone.localdate()
     since = today - dt.timedelta(days=SWEEP_DAYS)
@@ -406,6 +412,8 @@ def sweep(*, use_ai: bool = True, ai_client: Any = None, today: dt.date | None =
         usage = candidates_ai.Usage()
         try:
             marks = _watched_marks()
+            #: Each register's night: its error, or "" when it was read (ADR 0278).
+            outcomes: dict[WatchSource, str] = {}
             for source, read in _sources(since):
                 if http.out_of_time():
                     # The nightly step's time is spent (ADR 0231): one line, and
@@ -423,8 +431,11 @@ def sweep(*, use_ai: bool = True, ai_client: Any = None, today: dt.date | None =
                     if not isinstance(error, FetchError):
                         logger.exception("register sweep: %s", source)
                     record.errors.append({"allikas": source.label, "viga": _error_text(error)})
+                    outcomes[source] = _error_text(error)
                     continue
                 record.sources_read += 1
+                silent = coverage.is_silent(source, answers, today=today)
+                outcomes[source] = coverage.SILENT if silent else ""
                 missing = shortfalls(source, answers, since=since)
                 if missing:
                     # What was read is kept; what was not is said, so the night
@@ -434,6 +445,7 @@ def sweep(*, use_ai: bool = True, ai_client: Any = None, today: dt.date | None =
                     )
                 record.items_new += new
                 record.candidates_new += listed
+            coverage.record_night(outcomes, today=today)
             if use_ai:
                 try:
                     candidates_ai.judge_unjudged(usage, client=ai_client)

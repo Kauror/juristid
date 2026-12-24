@@ -237,3 +237,9 @@ killed and the lawyer's note was lost with it.
 - **Unchanged:** the note and the fetched files are still saved together in one
   transaction; the fetch still runs before `watch.add_to_teema` takes its row
   lock; a second press finds the document decided and writes nothing. No queue.
+
+## Amendment 2026-12-24 — three unread ministries through Riigi Teataja
+
+Siseministeerium, Regionaal- ja Põllumajandusministeerium and Välisministeerium are followed by their
+drafts' stages in Riigi Teataja's list of draft procedures (ADR 0277). Their registers, and so their
+letters, stay unread, as §7 says.

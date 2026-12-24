@@ -1,0 +1,3 @@
+# Releases signed by a key that deploy/release-signers no longer lists. scripts/ci/earlier_release.sh reads it, to know
+# what was released before; it lets nobody sign or install anything. One line for each document:
+#   <tag> <test or live> <SHA-256 of the document>  # why the key was taken out

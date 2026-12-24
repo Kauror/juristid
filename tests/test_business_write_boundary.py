@@ -1845,6 +1845,10 @@ CLASSIFIED_ELSEWHERE: dict[str, str] = {
     "notifications:personal_unread": "C: the recipient's own reminder read stamp, undone",
     "notifications:register_read": "C: the owner's own read stamp on a register notice",
     "notifications:register_unread": "C: the owner's own register notice read stamp, undone",
+    # «Registri kontroll ebaõnnestus» (ADR 0278): an administrator's own stamp, resolved by
+    # ``recipient=request.user`` and none for anybody else (tests/test_register_coverage.py).
+    "notifications:register_alert_read": "C: the administrator's own stamp on a register alert",
+    "notifications:register_alert_unread": "C: the administrator's own alert stamp, undone",
     # «Uued eelnõud registrites» (ADR 0218 §7): the same personal stamps on the
     # sweep's notice, resolved by ``recipient=request.user``.
     "notifications:candidates_read": "C: the recipient's own read stamp on a new-topics notice",

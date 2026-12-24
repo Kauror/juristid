@@ -78,6 +78,7 @@ from app.notifications.inbox import (
     TYPE_PERSONAL,
     TYPE_RANK,
     TYPE_REGISTER,
+    TYPE_REGISTER_ALERT,
     InboxItem,
 )
 from app.notifications.models import DeadlineNotification
@@ -319,6 +320,17 @@ def _candidates_items(rows: list[Any]) -> list[InboxItem]:
     ]
 
 
+def _register_alert_items(rows: list[Any]) -> list[InboxItem]:
+    return [
+        inbox.register_alert_item(
+            row,
+            state=STATE_READ if row.read_at is not None else STATE_RESOLVED,
+            can_unread=row.read_at is not None,
+        )
+        for row in rows
+    ]
+
+
 def _unread_ids(items: list[InboxItem]) -> dict[str, set[Any]]:
     ids: dict[str, set[Any]] = {
         TYPE_DEADLINE: set(),
@@ -327,6 +339,7 @@ def _unread_ids(items: list[InboxItem]) -> dict[str, set[Any]]:
         TYPE_PERSONAL: set(),
         TYPE_REGISTER: set(),
         TYPE_CANDIDATES: set(),
+        TYPE_REGISTER_ALERT: set(),
     }
     for item in items:
         ids[item.type].add(item.pk)
@@ -379,6 +392,13 @@ def _history(
         .filter(_after_q(cursor, TYPE_RANK[TYPE_CANDIDATES]))
         .order_by(*order)[:take]
     )
+    from app.register_watch import coverage
+
+    alerts = list(
+        coverage.history(user, unread[TYPE_REGISTER_ALERT])
+        .filter(_after_q(cursor, TYPE_RANK[TYPE_REGISTER_ALERT]))
+        .order_by(*order)[:take]
+    )
     merged = sorted(
         [
             *_deadline_items(user, deadline_rows, day),
@@ -387,6 +407,7 @@ def _history(
             *_personal_items(own, day),
             *_register_items(registers),
             *_candidates_items(sweeps),
+            *_register_alert_items(alerts),
         ],
         key=_key,
         reverse=True,
@@ -430,12 +451,12 @@ def panel_page(
 def _history_total(user: Any, unread: dict[str, set[Any]]) -> int:
     """How many items the history holds on all its pages: one count per source.
 
-    The same six querysets `_history` pages through, and every row of them is
+    The same seven querysets `_history` pages through, and every row of them is
     exactly one item (no builder drops or splits a row), so the number is the
     one the pages add up to — not an estimate.
     """
     from app.notifications import personal
-    from app.register_watch import candidate_notices
+    from app.register_watch import candidate_notices, coverage
     from app.register_watch import notices as register_notices
 
     return sum(
@@ -447,6 +468,7 @@ def _history_total(user: Any, unread: dict[str, set[Any]]) -> int:
             personal.history(user, unread[TYPE_PERSONAL]),
             register_notices.history(user, unread[TYPE_REGISTER]),
             candidate_notices.history(user, unread[TYPE_CANDIDATES]),
+            coverage.history(user, unread[TYPE_REGISTER_ALERT]),
         )
     )
 
@@ -463,7 +485,7 @@ def history_page(
     """One page of the history alone, for `/teavitused/` below its inbox sections.
 
     ``with_total`` adds how many items the history holds on all its pages
-    («Varasemad (N)», UX-004): six counts, whatever the history's size.
+    («Varasemad (N)», UX-004): seven counts, whatever the history's size.
     ``inbox_items`` is `inbox.inbox_for(user, today)` where the caller has
     already built it for the same day, as `/teavitused/` has: the inbox is the
     page's most expensive part (~0.2 s on production, 2026-12-15) and was built
@@ -520,6 +542,10 @@ def lookup(user: Any, kind: str, pk: Any, *, today: date | None = None) -> Inbox
         from app.register_watch import candidate_notices
 
         found = _candidates_items(list(candidate_notices.history(user, ids[kind]).filter(pk=pk)))
+    elif kind == TYPE_REGISTER_ALERT:
+        from app.register_watch import coverage
+
+        found = _register_alert_items(list(coverage.history(user, ids[kind]).filter(pk=pk)))
     else:
         notices = list(assignment_history(user, ids[kind]).filter(pk=pk).select_related("matter"))
         found = _assignment_items(user, notices)

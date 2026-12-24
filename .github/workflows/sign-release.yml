@@ -1,0 +1,245 @@
+name: Sign a release
+
+# Turns an image that `release-image.yml` built, scanned and saved into a release that a server believes (docs/adr/0276).
+#
+#   gh workflow run sign-release.yml -f image_run=<that run's id> -f version=r200 \
+#     -f follows="<commit production runs> [<older commit> …]"
+#
+# It makes the public release `test-<number>`: the image, the document for the test server, and the document for the live
+# server with GitHub's signature. A live server wants a second signature, which only the test server can make, so nothing
+# here can offer a live server anything.
+#
+# `prepare` runs our code and has no key. `sign` has a key and runs none of our code. `publish` can write a release and has
+# no key. A step that fails before the last one leaves nothing behind.
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_run:
+        description: The id of the release-image.yml run that built the image
+        required: true
+        type: string
+      version:
+        description: The version's name, such as r200
+        required: true
+        type: string
+      follows:
+        description: The commits it may be installed over (40 characters each, a space between them)
+        required: true
+        type: string
+      data_steps:
+        description: 'Commands to run once after the migrations, as JSON: [["command", "--argument"]]'
+        required: false
+        default: "[]"
+        type: string
+
+permissions: {}
+
+# Two at once would take the same number.
+concurrency:
+  group: sign-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Write the documents
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sequence: ${{ steps.documents.outputs.sequence }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Only from main
+        env:
+          REF: ${{ github.ref }}
+        run: test "$REF" = refs/heads/main || { echo "run it from main, not $REF"; exit 1; }
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+
+      - name: The image is one that main's release-image.yml built
+        id: image
+        env:
+          IMAGE_RUN: ${{ inputs.image_run }}
+        run: |
+          set -euo pipefail
+          [[ "$IMAGE_RUN" =~ ^[0-9]{1,20}$ ]] || { echo "image_run is a number"; exit 1; }
+          gh api "repos/$GH_REPO/actions/runs/$IMAGE_RUN" >run.json
+          jq -e '(.path | split("@")[0]) == ".github/workflows/release-image.yml" and .head_branch == "main"
+            and .event == "workflow_dispatch" and .conclusion == "success"' run.json >/dev/null ||
+            { echo "run $IMAGE_RUN is not a finished release image from main"; exit 1; }
+          rm run.json
+          name="$(gh api "repos/$GH_REPO/actions/runs/$IMAGE_RUN/artifacts" -q '.artifacts[].name | select(test("^release-image-[0-9a-f]{12}$"))')"
+          [[ "$name" =~ ^release-image-[0-9a-f]{12}$ ]] || { echo "the run holds no single image: $name"; exit 1; }
+          short="${name#release-image-}"
+          mkdir -p "$RUNNER_TEMP/image"
+          gh run download "$IMAGE_RUN" -n "$name" -D "$RUNNER_TEMP/image"
+          target="$(git rev-parse --verify "$short^{commit}")"
+          bash scripts/deploy/juristid-verify-release-artifact.sh --dir "$RUNNER_TEMP/image" --tag "$short" --revision "$target"
+          echo "target=$target" >>"$GITHUB_OUTPUT"
+          echo "short=$short" >>"$GITHUB_OUTPUT"
+
+      # Every migration each version has, Django's own too, as the server's updater will list them.
+      - name: What each version's database has
+        env:
+          TARGET: ${{ steps.image.outputs.target }}
+          FOLLOWS: ${{ inputs.follows }}
+          DJANGO_SECRET_KEY: ci-only-secret-not-used-anywhere-else
+          DJANGO_ALLOWED_HOSTS: localhost
+          DJANGO_DEBUG: "0"
+          DJANGO_SETTINGS_MODULE: config.settings
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/migrations"
+          read -ra follows <<<"$FOLLOWS"
+          for version in "$TARGET" "${follows[@]}"; do
+            [[ "$version" =~ ^[0-9a-f]{40}$ ]] || { echo "not a full commit: $version"; exit 1; }
+            git merge-base --is-ancestor "$version" "$TARGET" || { echo "$version is not in the new version's history"; exit 1; }
+            git worktree add --quiet --detach "$RUNNER_TEMP/tree-$version" "$version"
+            (
+              cd "$RUNNER_TEMP/tree-$version"
+              uv sync --frozen --quiet
+              uv run python -c '
+          import django
+          django.setup()
+          from django.db.migrations.loader import MigrationLoader
+          print(*sorted(".".join(key) for key in MigrationLoader(None).disk_migrations), sep="\n")
+          ' >"$RUNNER_TEMP/migrations/$version.txt"
+            )
+          done
+          wc -l "$RUNNER_TEMP"/migrations/*.txt
+
+      - name: The earlier releases, and what was proved
+        env:
+          TARGET: ${{ steps.image.outputs.target }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/documents/test" "$RUNNER_TEMP/documents/live"
+          gh api --paginate "repos/$GH_REPO/git/matching-refs/tags/" -q '.[].ref | ltrimstr("refs/tags/") | select(test("^(test|live)-[0-9]+$"))' >"$RUNNER_TEMP/taken"
+          gh api --paginate "repos/$GH_REPO/releases?per_page=100" -q '.[] | select(.draft | not) | .tag_name | select(test("^test-[0-9]+$"))' >"$RUNNER_TEMP/released"
+          while read -r tag; do
+            gh release download "$tag" -D "$RUNNER_TEMP/earlier/$tag" -p 'release.json*' -p 'live-release.json*'
+            for class in test live; do
+              file="$RUNNER_TEMP/earlier/$tag/release.json"
+              [ "$class" = test ] || file="$RUNNER_TEMP/earlier/$tag/live-release.json"
+              bash scripts/ci/earlier_release.sh "$tag" "$class" "$file" "$file.sig" deploy/release-signers deploy/release-history.txt
+              cp "$file" "$RUNNER_TEMP/documents/$class/$tag.json"
+            done
+          done <"$RUNNER_TEMP/released"
+          gh api "repos/$GH_REPO/actions/workflows/previous-on-new-schema.yml/runs?branch=main&event=workflow_dispatch&head_sha=$TARGET&per_page=100" -q .workflow_runs >"$RUNNER_TEMP/proofs.json"
+
+      - name: The documents
+        id: documents
+        env:
+          TARGET: ${{ steps.image.outputs.target }}
+          SHORT: ${{ steps.image.outputs.short }}
+          VERSION: ${{ inputs.version }}
+          FOLLOWS: ${{ inputs.follows }}
+          DATA_STEPS: ${{ inputs.data_steps }}
+        run: bash scripts/ci/write_release.sh "$RUNNER_TEMP"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: documents
+          path: ${{ runner.temp }}/out
+          if-no-files-found: error
+          retention-days: 3
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archive
+          path: ${{ runner.temp }}/image/*.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 3
+
+  # The two keys are secrets of two environments that only main may use. Nothing of the repository is checked out here.
+  sign:
+    name: Sign for the ${{ matrix.class }} server
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    strategy:
+      matrix:
+        class: [test, live]
+    environment: release-${{ matrix.class }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: documents
+          path: documents
+
+      - name: Sign
+        env:
+          KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+          CLASS: ${{ matrix.class }}
+        run: |
+          set -euo pipefail
+          test -n "$KEY" || { echo "the environment release-$CLASS holds no key"; exit 1; }
+          key="$(mktemp -p "$RUNNER_TEMP")"
+          trap 'rm -f -- "$key"' EXIT
+          printf '%s\n' "$KEY" >"$key"
+          mkdir signed
+          for file in documents/"$CLASS"-*.json; do
+            test "$(jq -r .key_class "$file")" = "$CLASS" || { echo "$file is for another server"; exit 1; }
+            ssh-keygen -q -Y sign -f "$key" -n "juristid-release-$CLASS" "$file"
+            mv "$file.sig" signed/
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-${{ matrix.class }}
+          path: signed
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    name: Publish for the test server
+    needs: [prepare, sign]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}/parts
+
+      # GitHub keeps a release a draft until every file is there, so a server never sees half of one.
+      - name: The signatures are ours, and the release is made
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SEQUENCE: ${{ needs.prepare.outputs.sequence }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/parts"
+          mkdir assets
+          for file in documents/*.json; do
+            name="$(basename "$file")"; class="${name%%-*}"
+            ssh-keygen -Y verify -f "$GITHUB_WORKSPACE/deploy/release-signers" -I "juristid-release-$class" -n "juristid-release-$class" \
+              -s "signed-$class/$name.sig" <"$file"
+            # The updater of a test server reads `release.json`.
+            to="$name"; [ "$name" != test-release.json ] || to=release.json
+            cp "$file" "assets/$to"; cp "signed-$class/$name.sig" "assets/$to.sig"
+          done
+          # The tag stands on main's newest commit, not on the version's: GitHub refuses this token a tag on a commit whose
+          # workflow files differ from main's. It is only a name; the version's commit is in the signed document.
+          gh release create "test-$SEQUENCE" --target main --latest=false --title "$VERSION, for the test server" \
+            --notes "Signed by GitHub for the test server. A live server also needs the test server's signature." \
+            assets/* archive/*.tar.gz
