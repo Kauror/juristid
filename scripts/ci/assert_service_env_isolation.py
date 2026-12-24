@@ -246,6 +246,7 @@ MCP_TUNNEL_ALLOWED = frozenset(
         # juristid-mcp-tunnel.env (MCP_SERVER_URL since ADR 0253: its path is a secret)
         "CONTROL_PLANE_API_KEY",
         "CONTROL_PLANE_TUNNEL_ID",
+        "MCP_OAUTH_DISCOVERY",
         "MCP_OAUTH_TRUSTED_ORIGINS",
         "MCP_SERVER_URL",
     }

@@ -7,6 +7,10 @@ that answers cite the returned URLs, that planned and estimated dates are not
 facts, that a missing value is missing, and which tools to start with
 (docs/adr/0185 §2). `tests/test_mcp_server.py` holds the first 512 to that.
 
+The no-sign-in endpoint (docs/adr/0253) sends `ANONYMOUS_INSTRUCTIONS`: the same opening
+rules, then a short guide to the questions a colleague outside the legal
+department asks, without the tools and the personal defaults that connection does not have.
+
 With the write tools (MCP_WRITES_ENABLED, docs/adr/0189) the same text is sent
 with its read-only closing sentence replaced by the change rules (`WRITES`);
 the first 512 characters are identical either way.
@@ -126,6 +130,48 @@ register distinguishes them; keep the label in your answer. A date in the past i
 not proof that something entered into force. An id or matter you cannot see is
 answered exactly like one that does not exist. Every tool is read-only.
 """
+
+#: What the no-sign-in endpoint says after the essentials (docs/adr/0253). It reads as one
+#: shared Lugeja account, so nothing here is «mine»; each tool's own description carries
+#: its arguments, and this text only says which tool answers which question.
+ANONYMOUS_DETAILS = """
+
+This connection has no personal account: nobody has «my matters» here. For a person's
+work, use their name (`responsible` or `actor`). Everything is read-only.
+
+Content is in Estonian: search in Estonian, answer in the user's language. A matter
+(teema) has a reference like 2026_225; every tool that takes `matter` accepts it.
+
+Search with one to three Estonian keywords («pakendiaktsiis»), never a whole question:
+every word must match. If nothing is found, try fewer words, the basic form or a synonym
+before saying that Juristid has nothing. If the answer carries `relaxed_note`, the records
+match only some of the words: check that they fit.
+
+Which tool:
+- What do we have on X: search_everything, then get_matter or fetch.
+- What Koda said about X: search_records with source_kinds SUBMISSION (sent opinions), then fetch
+  the opinion itself. Quote Koda's position from the opinion, not from a snippet.
+- Where a matter stands: get_matter; its history: get_matter_activity; its files:
+  get_matter_documents.
+- What enters into force: get_upcoming_commencements. What is due: get_upcoming_deadlines.
+- What happened lately: get_recent_activity with scope department (the default scope is
+  a personal desk and is always empty here).
+- Who is responsible, or what is open: list_matters.
+- How many: get_opinion_statistics or get_metric, else query_data. Do not count search
+  results yourself.
+- New drafts nobody has taken up: list_draft_candidates. The strength rating is a model's
+  opinion.
+- How current the data is: get_data_freshness, before saying that nothing has changed.
+- The get_lovable_* tools are about data synchronisation; use them only when asked about it.
+
+Keep the labels in your answer: confirmed, planned, estimated, previous, missing. A date in
+the past is not proof that something entered into force. `register_findings` and
+`model_assessment` are not facts about the matter. A record marked «Piiratud» (RESTRICTED)
+is sensitive: say so when you use it.
+"""
+
+#: The no-sign-in endpoint's whole text.
+ANONYMOUS_INSTRUCTIONS = ESSENTIALS + ANONYMOUS_DETAILS
 
 #: What a server without the write tools says: every tool reads.
 INSTRUCTIONS = ESSENTIALS + DETAILS

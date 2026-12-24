@@ -671,13 +671,24 @@ names; `compose.yml` sets only the host limit (`HARPOON_HOSTS_INCLUDE_REGEX=^mcp
 The monitor, the release gates and the first-night check all expect that one
 container.
 
-`config/juristid-mcp-tunnel.env` holds four lines: the tunnel's
+`config/juristid-mcp-tunnel.env` holds the tunnel's
 `CONTROL_PLANE_API_KEY` and `CONTROL_PLANE_TUNNEL_ID`,
 `MCP_OAUTH_TRUSTED_ORIGINS`, and
 
 - anonymous: `MCP_SERVER_URL=http://mcp:8001/a/<MCP_ANON_PATH_SECRET>/mcp`
-  (the secret from `juristid-mcp.env`; never paste it into a chat or a ticket);
-- signed-in: `MCP_SERVER_URL=http://mcp:8001/mcp`.
+  (the secret from `juristid-mcp.env`; never paste it into a chat or a ticket)
+  and `MCP_OAUTH_DISCOVERY=disabled`;
+- signed-in: `MCP_SERVER_URL=http://mcp:8001/mcp`, and no `MCP_OAUTH_DISCOVERY`
+  line (the default, `auto`, is what the sign-in needs).
+
+Without `disabled`, the client finds no sign-in metadata on the anonymous path,
+falls back to the server's root metadata, which describes the signed-in
+endpoint, and passes that on to OpenAI. That was so until 24.12.2026, when
+ChatGPT was asking colleagues to sign in. `/health/oauth` inside the container
+must say `disabled`.
+
+**The client logs its whole target address at start-up, secret path included.**
+Pipe its log through `sed -E 's#/a/[^/" ]+#/a/X#g'` before reading or sharing it.
 
 The signed-in tunnel's own key and id are kept in
 `config/juristid-mcp-tunnel.signed-in.env` (root, 600). Switching is: put the
