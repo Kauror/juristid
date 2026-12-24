@@ -247,3 +247,14 @@ press ended in «Ebaõnnestus.» before anything was sent. The owner, 24.12.2026
   helper asks (`ai_call.call_items` and `riigikogu.analysis.AnthropicModel`). The monitor's daily check of
   the logs then reports it. A helper that is off, the spending limit and a night out of time
   write none.
+
+## Amendment 24.12.2026 (third): the limit is counted per night
+
+The limit counted the last 24 hours. The helpers run at about the same time every night, so
+most of one night's requests still counted on the next, and two busy nights shared one limit.
+
+- The count now begins at 18:00 Tallinn time (`spend.NIGHT_STARTS`) and holds until the next
+  18:00. This replaces «the last 24 hours» in «Money» of the amendment of 15.12.2026.
+- The boundary is fixed, not the start of a run: a night's run that is restarted, or started
+  again by hand the next morning, continues the same count.
+- The limits stay 60 requests and 3 €. «Käivita kohe» stays outside the count.

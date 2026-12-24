@@ -1167,7 +1167,7 @@ RIIGIKOGU_DOCUMENT_AI_MODEL = env("JURISTID_RIIGIKOGU_DOCUMENT_AI_MODEL", "claud
 #: The AI helpers test bed (docs/adr/0255): the model each helper asks. Switched in Haldus.
 AI_HELPERS_MODEL = env("JURISTID_AI_HELPERS_MODEL", "claude-opus-5-5")
 #: The nightly `ai-helpers` step's spending limit (docs/adr/0255 amendment 15.12.2026): the
-#: helpers stop asking the model once their requests of the last 24 hours have cost this many
+#: helpers stop asking the model once their requests of the night (from 18:00) have cost this many
 #: euros (the AI usage ledger's own estimate), or once they have made this many requests (the
 #: limit that holds while a price or a rate is unknown). The rest waits for the next night.
 #: «Käivita kohe» neither stops at it nor counts towards it (amendment 24.12.2026).
