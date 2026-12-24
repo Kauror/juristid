@@ -126,7 +126,7 @@ def test_the_updater_reports_through_its_command(monkeypatch):
 )
 def test_a_report_in_another_form_changes_nothing(raw):
     reports.receive(report(offered()))
-    with pytest.raises(DomainError):
+    with pytest.raises(DomainError, match="cannot be read"):
         reports.receive(raw)
     found = reports.latest()
     assert found and found.offer and found.offer.sequence == 7
