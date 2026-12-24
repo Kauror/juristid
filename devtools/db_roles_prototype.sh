@@ -63,7 +63,7 @@ as_psql() { local r=$1 p=$2 d=$3; shift 3; PGPASSWORD=$p psql -X -U "$r" -d "$d"
 # Django as a role: dj ROLE PW [ASSUME] -- manage.py args
 dj() {
   local user=$1 pw=$2 assume=$3; shift 3
-  env POSTGRES_HOST=postgres POSTGRES_DB="${DJ_DB:-$DB}" POSTGRES_USER="$user" POSTGRES_PASSWORD="$pw" \
+  env JURISTID_INSTANCE_ROLE=live POSTGRES_HOST=postgres POSTGRES_DB="${DJ_DB:-$DB}" POSTGRES_USER="$user" POSTGRES_PASSWORD="$pw" \
     POSTGRES_ASSUME_ROLE="$assume" JURISTID_PROCESS_ROLE="${assume:+migrate}" DJANGO_SETTINGS_MODULE=config.settings \
     uv run --frozen python manage.py "$@"
 }

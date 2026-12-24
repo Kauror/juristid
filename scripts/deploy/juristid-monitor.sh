@@ -379,9 +379,30 @@ heal() {
   return 1
 }
 
+#: An update (docs/adr/0273) closes the site on purpose. While it runs, and for at most two
+#: hours after it began, nothing is said about the services it stops or about the site. It
+#: runs only when its live process holds the host lock; a journal alone is an interrupted one.
+#: The two hours count from the attempt's own folder, so resuming does not start them again.
+UPDATE_QUIET_SECONDS=7200
+UPDATED_SERVICES=" web intake-reader searchindex intake-sweeper notifications intake-parser batch-parser mcp mcp-writer file-scanner "
+update_is_running() {
+  local state="$MONITOR_DATA_ROOT/update" owner pid stamp began now
+  [ -f "$state/journal" ] && [ ! -e "$state/NEEDS-A-PERSON" ] || return 1
+  owner="$(host_lock_owner)"
+  [[ "$owner" =~ ^owner=update\ pid=([0-9]+)\  ]] || return 1
+  pid="${BASH_REMATCH[1]}"
+  grep -qaF 'juristid-update.sh' "/proc/$pid/cmdline" 2>/dev/null || return 1
+  stamp="$(sed -nE 's/^ATTEMPT=.*-([0-9]{8})T([0-9]{2})([0-9]{2})([0-9]{2})Z\.[^/]*$/\1 \2:\3:\4/p' "$state/journal")"
+  [ -n "$stamp" ] && began="$(date -u -d "$stamp" +%s 2>/dev/null)" || return 1
+  now="${JURISTID_MONITOR_NOW:-$(date -u +%s)}"
+  [ "$now" -ge "$began" ] && [ $((now - began)) -lt "$UPDATE_QUIET_SECONDS" ]
+}
+
 check_containers() {
-  local service name state down=""
+  local service name state down="" updating=0
+  ! update_is_running || updating=1
   while read -r service; do
+    if [ "$updating" = 1 ] && [[ "$UPDATED_SERVICES" == *" $service "* ]]; then continue; fi
     name="$(container_name "$service")"
     state="$(docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$name" 2>/dev/null || printf 'absent none')"
     case "$state" in
@@ -401,6 +422,8 @@ check_containers() {
   done < <(expected_containers)
   if [ -n "$down" ]; then
     report containers CRIT "not running or unhealthy:$down. See deploy/unraid-main/README.md, Everyday operations (the stack's ps and logs)."
+  elif [ "$updating" = 1 ]; then
+    note "an update is running: nothing is said about the services it stops"
   else
     report containers ok "every expected container is running"
   fi
@@ -418,6 +441,7 @@ check_instance_role() {
 
 check_healthz() {
   [ -n "$MONITOR_HEALTHZ_URL" ] || return 0
+  if update_is_running; then note "an update is running: the site is not asked"; return 0; fi
   local code body
   body="$(mktemp)"
   code="$(curl -s -o "$body" -w '%{http_code}' --max-time 25 "$MONITOR_HEALTHZ_URL" 2>/dev/null || printf '000')"

@@ -1,0 +1,50 @@
+name: Update rehearsal
+
+# The updater of docs/adr/0273 and 0274 with a real Docker, on disposable runners: a good update, a failure in every step
+# and a power cut in every phase (devtools/update_e2e.sh). Made-up data only; the key and the passwords are made on the
+# runner. Runs when a file it exercises changes, or by hand.
+
+on:
+  pull_request:
+    paths:
+      - "scripts/deploy/**"
+      - "scripts/ci/release_json.py"
+      - "deploy/linux-server/**"
+      - "deploy/unraid-main/compose.yml"
+      - "devtools/update_e2e.sh"
+      - ".github/workflows/update-e2e.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rehearsal:
+    name: "Update rehearsal: ${{ matrix.group }}"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [good, failures, power, new-docker]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Rehearse
+        env:
+          GROUP: ${{ matrix.group }}
+        run: sudo DISPOSABLE_HOST=1 bash devtools/update_e2e.sh "$RUNNER_TEMP/update-e2e" "$GROUP"
+
+      - name: Evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: update-e2e-${{ matrix.group }}
+          path: ${{ runner.temp }}/update-e2e
+          retention-days: 14

@@ -13,7 +13,8 @@
 # THE ORDER
 #
 #   site open     copy, verify, load the image; the running version, the disk, the locks; the
-#                 migrations the new version would run must be exactly the signed ones
+#                 migrations the new version would run must be exactly the signed ones,
+#                 and the running version has to be ready itself
 #   site closed   stop every service that runs our image; back up and verify the set (level 2);
 #                 migrate and run the recorded data steps; a trial start in a container nobody
 #                 can reach
@@ -484,8 +485,23 @@ rm -f -- "${WORK:?}/$ARCHIVE"
 once "$TARGET_TAG" 600 web python manage.py showmigrations --plan --no-color </dev/null \
   >"$WORK/plan" 2>"$WORK/plan-errors" || refuse "the new version could not read the database's migrations"
 sed -nE 's/^\[ \] +([a-z0-9_]+\.[0-9a-z_]+).*/\1/p' "$WORK/plan" | sort >"$WORK/planned-migrations"
-cmp -s "$WORK/planned-migrations" "$WORK/signed-migrations" ||
+# After a way back, or a return release, the database keeps the newer version's migrations, and
+# the next release signs them again. The new version's own plan marks them applied ([X]). What is
+# planned has to be exactly what is signed and not applied yet.
+sed -nE 's/^\[X\] +([a-z0-9_]+\.[0-9a-z_]+).*/\1/p' "$WORK/plan" | sort |
+  comm -12 "$WORK/signed-migrations" - >"$WORK/applied-already"
+[ ! -s "$WORK/applied-already" ] || note "applied here already: $(tr '\n' ' ' <"$WORK/applied-already")"
+comm -23 "$WORK/signed-migrations" "$WORK/applied-already" >"$WORK/to-apply"
+cmp -s "$WORK/planned-migrations" "$WORK/to-apply" ||
   refuse "the migrations here are not the signed ones: $(tr '\n' ' ' <"$WORK/planned-migrations")"
+
+# A version that is not ready before the update would make the new one's trial start fail too:
+# better to say so than to close the site for nothing. Not asked before an urgent release, which
+# may be the repair, or a return, nor when the running version is older than its database.
+if [ "$(field .kind)" != urgent ] && [ "$IS_RETURN" = false ] && [ ! -s "$WORK/applied-already" ]; then
+  once "$PREVIOUS_TAG" 600 web python manage.py deployment_readiness --quiet </dev/null >"$WORK/ready" 2>&1 ||
+    refuse "the running version is not ready itself: $(sed -nE 's/^ +- //p' "$WORK/ready" | head -n 1 | cut -c1-300)"
+fi
 
 if [ "$CHECK" = 1 ]; then
   note "MAY BE INSTALLED $VERSION over ${PREVIOUS_REVISION:0:12}; services: $SERVICES"

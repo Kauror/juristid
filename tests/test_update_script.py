@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import io
 import json
 import os
 import shutil
 import subprocess
+import tarfile
 from pathlib import Path
 from typing import Any
 
@@ -72,6 +74,7 @@ if [ "$verb" = run ]; then
     *) word="$3" ;;
   esac
   say "run $tag $service $word"
+  [ "$word" != deployment_readiness ] || cat readiness 2>/dev/null || true
   [ ! -e "harm-$word" ] || rm "$JURISTID_DATA_ROOT/evidence/a letter.pdf"
   # As the evidence storage does: an object that is there is never written again.
   added="$JURISTID_DATA_ROOT/evidence/added.pdf"
@@ -197,17 +200,18 @@ class Server:
         (self.root / "update.env").chmod(0o600)
 
     def publish(self, **change: Any) -> None:
+        archive = change.pop("archive", ARCHIVE)
         image = {
             **change.pop("image", _image()),
-            "archive_bytes": len(ARCHIVE),
-            "archive_sha256": hashlib.sha256(ARCHIVE).hexdigest(),
+            "archive_bytes": len(archive),
+            "archive_sha256": hashlib.sha256(archive).hexdigest(),
         }
         if change.get("data_steps"):
             change = {"kind": "urgent", **change}  # never an ordinary one
         doc = _doc(image=image, **change)
         shutil.rmtree(self.release, ignore_errors=True)
         self.release.mkdir()
-        (self.release / image["archive"]).write_bytes(ARCHIVE)
+        (self.release / image["archive"]).write_bytes(archive)
         (self.release / "release.json").write_bytes(_raw(doc))
         subprocess.run(  # noqa: S603
             [
@@ -293,11 +297,12 @@ def test_a_good_update(server):
     assert server.databases() == ["postgres", "juristid"]
     calls = server.calls()
     order = ["load", f"run {NEW_TAG} web showmigrations", f"run {OLD_TAG} web recovery_fingerprint"]
+    order.insert(2, f"run {OLD_TAG} web deployment_readiness")
     order += ["backup", "verify", f"run {NEW_TAG} web migrate", f"run {NEW_TAG} web trial"]
     order += [f"up {NEW_TAG} {' '.join(RUNNING)}"]
     assert [c for c in calls if not c.startswith("stop")] == order
     stopped = next(i for i, c in enumerate(calls) if c.startswith("stop"))
-    assert calls.index(order[1]) < stopped < calls.index(order[2])
+    assert calls.index(order[2]) < stopped < calls.index(order[3])
     assert (server.state / "installed").read_text().startswith("SEQUENCE=5\nREVISION=" + "a" * 40)
     assert server.result()["result"] == "installed"
     assert not (server.state / "journal").exists()
@@ -353,7 +358,7 @@ def test_split_database_roles_migrate_through_the_migrator(server):
             1,
             "signed ones",
         ),
-        (lambda s: s.put("plan", "[X]  core.0005_instance_mark\n"), 1, "signed ones"),
+        (lambda s: s.put("plan", "[X]  core.0004_x\n"), 1, "signed ones"),
         (lambda s: s.put("image-id", "sha256:" + "e" * 64), 1, "the loaded image is"),
         (lambda s: s.put("image-id", ""), 1, "has no id"),
         (lambda s: s.put("web-revision", "c" * 40), 1, "the records say"),
@@ -403,6 +408,22 @@ def test_what_is_not_right_leaves_the_site_alone(server, break_it, code, reason)
     assert not [c for c in server.calls() if c.startswith(("stop", "up", "backup"))]
     assert not (server.state / "journal").exists()
     assert not list(server.state.glob("work.*"))
+
+
+def test_a_running_version_that_is_unwell_is_named_and_the_site_stays_open(server):
+    server.put("readiness", "This deployment is not ready:\n  - 16 organisations are missing.\n")
+    server.put("fail-deployment_readiness")
+    done = server.run()
+    assert done.returncode == 1
+    assert "not ready itself: 16 organisations are missing." in done.stdout
+    assert _untouched(server)
+
+
+def test_an_urgent_release_may_be_the_repair(server):
+    server.publish(kind="urgent")
+    server.put("fail-deployment_readiness")
+    assert server.run().returncode == 0
+    assert server.serves(NEW_TAG)
 
 
 def test_a_link_in_the_release_folder_is_not_followed(server):
@@ -495,6 +516,61 @@ def test_after_opening_the_old_version_takes_over_the_same_database(server):
     assert server.databases() == ["postgres", "juristid"]
 
 
+REPAIR = ["core.0005_instance_mark", "core.0006_repair"]
+
+
+def _publish_repair(server: Server, sequence: int) -> None:
+    """The next ordinary release. The database has 0005, and what runs calls itself older."""
+    server.publish(sequence=sequence, migrations=REPAIR)
+    server.put("plan", "[X]  core.0005_instance_mark\n[ ]  core.0006_repair\n")
+    server.put("fail-deployment_readiness")
+
+
+@pytest.mark.parametrize("power_cut", [False, True])
+def test_after_a_way_back_the_repairing_release_installs(server, power_cut):
+    server.put(f"fail-serve-{NEW_TAG}")
+    if power_cut:
+        server.put(f"die-up-{OLD_TAG}")
+        server.run()
+        assert "PHASE=stepping-back" in (server.state / "journal").read_text(encoding="utf-8")
+        assert server.run("--resume").returncode == 4
+    else:
+        assert server.run().returncode == 4
+    (server.fake / f"fail-serve-{NEW_TAG}").unlink()
+    _publish_repair(server, 6)
+    done = server.run()
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "applied here already: core.0005_instance_mark" in done.stdout
+    assert server.serves(NEW_TAG)
+
+
+def test_after_a_return_release_the_next_ordinary_one_installs(server):
+    assert server.run().returncode == 0
+    server.put("web-revision", _doc()["revision"])
+    back = _image(tag=f"juristid-main-web:{OLD_TAG}", archive=f"juristid-main-web-{OLD_TAG}.tar.gz")
+    change = {"is_return": True, "migrations": [], "image": back, "kind": "urgent"}
+    server.publish(revision=OLD, follows=[_doc()["revision"]], sequence=6, **change)
+    done = server.run()
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert server.serves(OLD_TAG)
+    server.put("web-revision", OLD)
+    _publish_repair(server, 7)
+    done = server.run()
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert server.serves(NEW_TAG)
+
+
+def test_after_a_way_back_other_migrations_are_still_refused(server):
+    server.put(f"fail-serve-{NEW_TAG}")
+    assert server.run().returncode == 4
+    _publish_repair(server, 6)
+    server.put("plan", "[X]  core.0005_instance_mark\n[ ]  core.0007_x\n")
+    done = server.run()
+    assert done.returncode == 1
+    assert "signed ones" in done.stdout
+    assert server.serves(OLD_TAG)
+
+
 def test_a_version_that_stops_answering_in_its_first_half_hour_steps_back(server):
     server.watch = "60"
     server.put(f"serves-{NEW_TAG}", "4")
@@ -540,6 +616,42 @@ def test_after_opening_an_unproven_release_never_goes_back_by_itself(server, cha
     assert server.run().returncode == 5
     assert "pg_restore" not in server.calls()
     assert not any(call.startswith(f"up {OLD_TAG}") for call in server.calls())
+
+
+# -- a Docker that names images by their manifest --------------------
+
+
+def _archive(config: str) -> tuple[bytes, str]:
+    """What `docker save` writes, as far as names go; and the manifest's digest."""
+    manifest = json.dumps({"config": {"digest": config}}).encode()
+    digest = hashlib.sha256(manifest).hexdigest()
+    index = json.dumps({"manifests": [{"digest": f"sha256:{digest}"}]}).encode()
+    packed = io.BytesIO()
+    with tarfile.open(fileobj=packed, mode="w:gz") as tar:
+        for name, data in {"index.json": index, f"blobs/sha256/{digest}": manifest}.items():
+            member = tarfile.TarInfo(name)
+            member.size = len(data)
+            tar.addfile(member, io.BytesIO(data))
+    return packed.getvalue(), f"sha256:{digest}"
+
+
+def test_a_new_docker_names_the_signed_image_by_its_manifest(server):
+    archive, name = _archive(_image()["id"])
+    server.publish(archive=archive)
+    server.put("image-id", name)
+    done = server.run()
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert server.serves(NEW_TAG)
+
+
+def test_a_manifest_that_names_another_image_is_refused(server):
+    archive, name = _archive("sha256:" + "e" * 64)
+    server.publish(archive=archive)
+    server.put("image-id", name)
+    done = server.run()
+    assert done.returncode == 1
+    assert "the loaded image is" in done.stdout + done.stderr
+    assert server.serves(OLD_TAG)
 
 
 # -- the power goes --------------------

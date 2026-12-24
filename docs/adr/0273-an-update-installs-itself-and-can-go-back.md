@@ -39,6 +39,16 @@ statuses are in its header. The rules behind it:
    the updater lists every stored file, with its size and time, before the steps and compares afterwards. When one is gone
    or changed, the site stays closed for a person; the bytes are in the backup's own pool of files.
 
+10. **After a way back the next release has to fit.** The database keeps the migrations of the version that was opened,
+    also after a return release, and the next release signs them again. The new version's own plan says which are
+    applied already. What is planned has to be exactly what is signed and not applied yet.
+11. **A running version that is not ready itself is named, and the site stays open.** Its `deployment_readiness` is
+    asked before anything closes. Not before an urgent release, which may be the repair, or a return, and not when the
+    running version is older than its database and says so.
+12. **The monitor says nothing about the closed site while an update runs:** its process is alive and holds the host
+    lock, no person is waited for, and the attempt began less than two hours ago. Every other check goes on. When the
+    daily checks fall inside an update, those that run inside `web` still warn.
+
 It never changes the Compose file, a secret, a timer or itself. `scripts/deploy/HOST_VERSION` is the version of the
 host's files; a release that needs a higher one waits for IT.
 
