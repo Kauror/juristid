@@ -207,13 +207,18 @@ def step(
     result.considered += len(picked)
     if dry_run:
         return
-    for bill, rows in picked:
-        if result.stopped:
-            break  # the night's spending limit: the rest are read on a later night
+    for at, (bill, rows) in enumerate(picked):
+        if result.stopped or result.out_of_time:
+            runner.leave(result, len(picked) - at)
+            break  # the night's spending limit or its time: the rest are read on a later night
         try:
             if _one(bill, rows, model, result):
-                break  # the spending limit stopped it: not checked, read first next night
+                runner.leave(result, len(picked) - at)
+                break  # the limit or the time stopped it: not checked, read first next night
         except client.FetchError as error:
+            if runner.cut_short(result, error):
+                runner.leave(result, len(picked) - at)
+                break
             logger.warning("ai helper outcomes: adopted %s: %s", bill.uuid, type(error).__name__)
             result.failed += 1
             continue  # not checked: its place stays, behind the bills checked longest ago

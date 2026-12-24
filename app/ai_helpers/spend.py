@@ -1,8 +1,10 @@
-"""The nightly helpers' spending limit (docs/adr/0255 amendment 15.12.2026).
+"""The nightly helpers' spending limit (docs/adr/0255 amendments 15.12 and 24.12.2026).
 
 Read from the AI usage ledger, never from the helpers' own counts: what every
-helper asked the model in the last 24 hours, the nightly runs, «Käivita kohe» and
-the LimeSurvey step's matching alike. Two limits, whichever comes first:
+helper asked the model in the last 24 hours, the nightly runs and the LimeSurvey
+step's matching alike. «Käivita kohe» is outside it both ways: it is never stopped
+by the limit, and what it asked takes nothing from the night's. Two limits,
+whichever comes first:
 
 * the known cost in euros (`AI_HELPERS_NIGHT_EUR`), the same estimate the AI usage
   page shows (`app.ai_usage.report.attempt_cost`);
@@ -65,9 +67,12 @@ class Spent:
 def spent(now: dt.datetime | None = None) -> Spent:
     from app.ai_usage import report
     from app.ai_usage.models import AiAttempt, AiOperation
+    from app.register_watch.ai_call import BUTTON_RUN
 
     since = (now or timezone.now()) - WINDOW
-    operations = AiOperation.objects.filter(service__in=SERVICES, started_at__gte=since)
+    operations = AiOperation.objects.filter(service__in=SERVICES, started_at__gte=since).exclude(
+        run_ref=BUTTON_RUN
+    )
     requests = operations.filter(attempts__isnull=False).distinct().count()
     book = report.PriceBook.load()
     known, unknown = Decimal(0), 0

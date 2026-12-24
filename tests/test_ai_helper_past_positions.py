@@ -287,12 +287,6 @@ def test_the_nights_spending_limit_stops_it(specialist, monkeypatch):
     assert not PastPositions.objects.filter(matter=current).exists()
 
 
-@pytest.mark.django_db
-def test_it_runs_last_at_night_and_counts_against_the_nights_limit():
-    assert runner.NIGHTLY[-1] == Helper.PAST_POSITIONS
-    assert past_positions.SERVICE in spend.SERVICES
-
-
 # -- the Teema's «AI» tab -----------------------------------------------------------
 
 

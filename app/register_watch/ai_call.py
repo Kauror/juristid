@@ -4,21 +4,27 @@
 Government's agenda) share the transport only: the client, the request's fixed
 fields, token accounting, the stop check and reading the answer's ``items``.
 Each caller keeps its own prompt, schema, ``max_tokens``, timeout, allowed
-values, writes, logging and retries; this module logs nothing and never calls
-`Usage.failed` itself.
+values, writes, logging and retries; this module never calls `Usage.failed`
+itself, and logs only the failure of a request a person started (`by_button`):
+nobody else reports that one, while a nightly failure is in the night's result.
 """
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import json
-from collections.abc import Callable, Hashable
+import logging
+from collections.abc import Callable, Hashable, Iterator
 from dataclasses import dataclass
 from typing import Any, Literal
 
 from django.conf import settings
 
-from app.core import outbound
+from app.core import model_key, outbound
 from app.register_watch import house_style
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_MODEL = "claude-opus-5-5"
 UNREADABLE = "vastus ei olnud loetav"
@@ -31,6 +37,43 @@ SWEEP_TIMEOUT = 180.0
 #: Set on `Usage` (not a field, so its counts stay what they were) to the ledger id of
 #: the last logical request; callers read it with `last_operation` (app.ai_usage).
 LEDGER_ATTRIBUTE = "ledger_operation"
+#: The ledger's run id of every request «Käivita kohe» started: outside the night's
+#: spending limit (`app.ai_helpers.spend`), still shown on the AI usage page.
+BUTTON_RUN = "kaivita-kohe"
+_button: contextvars.ContextVar[bool] = contextvars.ContextVar("ai_call_button", default=False)
+
+
+class NoModelKey(Exception):
+    """«Käivita kohe» found no model key, so nothing was sent."""
+
+
+@contextlib.contextmanager
+def by_button() -> Iterator[None]:
+    """The requests inside were started by a person's «Käivita kohe» in the web process.
+
+    That process has no model key in its environment, so the client is given the one the
+    deployment mounts (`app.core.model_key`); the ledger marks them `BUTTON_RUN`; and one
+    that fails leaves an ERROR line for the daily check of the logs."""
+    from app.ai_usage import recorder as ledger
+
+    token = _button.set(True)
+    try:
+        with ledger.run_context(BUTTON_RUN):
+            yield
+    finally:
+        _button.reset(token)
+
+
+def log_button_failure(service: str, what: str) -> None:
+    """The helper and the kind of failure only: never a message, the prompt or the key."""
+    if _button.get():
+        logger.error("kaivita kohe: %s failed: %s", service or "model", what)
+
+
+def failure_kind(error: BaseException) -> str:
+    """The exception's type and its HTTP status, never its message."""
+    status = getattr(error, "status_code", None)
+    return type(error).__name__ + (f" {status}" if status else "")
 
 
 def last_operation(usage: Usage) -> Any:
@@ -69,18 +112,23 @@ def make_client(timeout: float, recorder: Any = None) -> Any:
     outbound.require_open("model")
     import anthropic  # imported here: the registers are watched without it when the model is off
 
+    given: dict[str, Any] = {}
+    if _button.get():
+        given["api_key"] = model_key.model_key()
+        if not given["api_key"]:
+            raise NoModelKey
     hooked = getattr(anthropic, "DefaultHttpxClient", None)
     if recorder is None or hooked is None:
         if recorder is not None:
             recorder.hooked = False  # nothing watches this client: its requests are not counted
-        return anthropic.Anthropic(timeout=timeout, max_retries=2)
+        return anthropic.Anthropic(timeout=timeout, max_retries=2, **given)
     # The same client and retries; the hooks only watch each physical request (r98).
     http_client = hooked(
         timeout=timeout,
         event_hooks={"request": [recorder.on_request], "response": [recorder.on_response]},
     )
     recorder.hooked = True  # from here on «no hook event» means «no request was sent»
-    return anthropic.Anthropic(timeout=timeout, max_retries=2, http_client=http_client)
+    return anthropic.Anthropic(timeout=timeout, max_retries=2, http_client=http_client, **given)
 
 
 def call_items(
@@ -150,8 +198,9 @@ def call_items(
         # the model is an aid; every caller goes on without it
         if rec is not None:
             rec.finish(error=error, outcome=Outcome.FAILED)
-        status = getattr(error, "status_code", None)
-        return Failure("request", type(error).__name__ + (f" {status}" if status else ""))
+        reason = failure_kind(error)
+        log_button_failure(service, reason)
+        return Failure("request", reason)
     usage.calls += 1
     usage.input_tokens += getattr(response.usage, "input_tokens", 0) or 0
     usage.output_tokens += getattr(response.usage, "output_tokens", 0) or 0
@@ -161,6 +210,7 @@ def call_items(
         stop = response.stop_reason
         if rec is not None:
             rec.finish(response=response, outcome=Outcome.INCOMPLETE)
+        log_button_failure(service, "stopped early")
         return Failure("stop", f"stop_reason {stop}", stop_reason=stop)
     text = next((block.text for block in response.content if block.type == "text"), "")
     try:
@@ -168,6 +218,7 @@ def call_items(
     except (ValueError, KeyError, TypeError):
         if rec is not None:
             rec.finish(response=response, outcome=Outcome.UNREADABLE)
+        log_button_failure(service, "unreadable answer")
         return Failure("unreadable", UNREADABLE)
     if rec is not None:
         rec.finish(

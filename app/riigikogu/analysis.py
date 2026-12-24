@@ -118,12 +118,18 @@ class AnthropicModel:
         # Disabled in production (ADR 0227); when an owner turns it on, its requests
         # are in the ledger like the others'.
         rec = recorder.Recorder(self.service, self.name)
-        client = ai_call.make_client(ai_call.SWEEP_TIMEOUT, rec)
+        try:
+            client = ai_call.make_client(ai_call.SWEEP_TIMEOUT, rec)
+        except Exception as error:
+            ai_call.log_button_failure(self.service, ai_call.failure_kind(error))
+            raise
         rec.begin()
         try:
             return self._ask(client, rec, system, prompt, schema)
         except Exception as error:
             rec.finish(error=error, outcome=Outcome.FAILED)
+            # `run` keeps the failure on its row; a person's «Käivita kohe» also logs it.
+            ai_call.log_button_failure(self.service, ai_call.failure_kind(error))
             raise
 
     def _ask(
