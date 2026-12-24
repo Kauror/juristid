@@ -118,6 +118,7 @@ def test_no_visible_changes_and_a_return(signed):
     assert "Nähtavaid muudatusi ei ole" in shown(signed)
     reports.receive(report(offered(changes=[], is_return=True)))
     body = shown(signed)
+    assert "Taastatakse eelmine versioon." in body
     assert "Mis muutub" not in body and "Nähtavaid" not in body and ">Uuenda</button>" in body
 
 
@@ -140,6 +141,20 @@ def test_a_failed_version_has_no_button_until_another_comes(signed, steps):
         assert "Ebaõnnestus" in body and "Töötab" in body and ">Uuenda</button>" not in body
     reports.receive(report(offered(sequence=8, fingerprint="b" * 64, version="r202")))
     assert "Uus versioon r202" in shown(signed) and ">Uuenda</button>" in shown(signed)
+
+
+def test_a_failure_a_person_repaired_is_history(signed):
+    """The version that failed is the one that runs now."""
+    signed.post(PAGE, PRESS)
+    went(State.STARTED, State.FAILED)
+    reports.receive(report())
+    assert overview._version_update(None).attention  # type: ignore[arg-type]
+    reports.receive(report(running={"version": "r201", "installed_at": None}))
+    body = shown(signed)
+    assert "Uuendusi ei ole" in body and "Töötab" not in body
+    assert body.count("Ebaõnnestus") == 1  # in «Varasemad uuendused»
+    found = overview._version_update(None)  # type: ignore[arg-type]
+    assert (found.text, found.attention) == ("Uuendusi ei ole", False)
 
 
 def test_one_that_did_not_start_says_why_and_can_be_asked_for_again(signed):

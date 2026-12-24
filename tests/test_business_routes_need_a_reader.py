@@ -48,6 +48,7 @@ PUBLIC = {
     "core:favicon": "a redirect to a static brand image",
     "core:home": "a redirect to sign in, to the persona chooser or to Minu asjad",
     "core:release_notes": "Uuendused: product release notes, no business data",
+    "version_update:closing": "the minute the site closes for an update, and nothing else",
     "core:keyboard_shortcuts": "Kiirklahvid: the keyboard-shortcut reference, no business data",
     "accounts:shared_gate": "the gate's own password form",
     "accounts:choose_persona": "the persona chooser itself",

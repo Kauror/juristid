@@ -143,6 +143,7 @@ NOT_MATTER_DATA = {
     # A finished export: everything, for who administers accounts alone, with a fresh proof
     # (ADR 0268 §10, tests/test_haldus_export.py).
     "haldus:export_download": "full export",
+    "haldus:version_update_cancel": "update request",
     "haldus:export_delete": "full export",
     # The same decision on the Teema's «AI» tab (ADR 0255, amendment 16.12.2026):
     # <helper> names a helper, not a record; the Teema in the path is read with

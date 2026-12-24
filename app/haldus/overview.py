@@ -335,7 +335,6 @@ def _file_scan(request: HttpRequest) -> Signal:
 def _version_update(request: HttpRequest) -> Signal:
     """Versiooni uuendamine: a version waits for the press, or the last one failed (ADR 0275)."""
     from app.version_update import reports, requests
-    from app.version_update.models import State
 
     label, url = "Versiooni uuendamine", reverse("haldus:version_update")
     report = reports.latest()
@@ -343,11 +342,9 @@ def _version_update(request: HttpRequest) -> Signal:
         return Signal(label, UNKNOWN, "Server ei vasta", url)
     if running := requests.open_request():
         return Signal(label, OK, running.get_state_display(), url)
-    offer, last = report.offer, requests.finished().first()
-    if last and last.state in (State.WENT_BACK, State.FAILED):
-        if offer is None or offer.sequence == last.sequence:
-            return Signal(label, PROBLEM, "Uuendamine ebaõnnestus", url)
-    if offer:
+    if requests.failure(report):
+        return Signal(label, PROBLEM, "Uuendamine ebaõnnestus", url)
+    if offer := report.offer:
         return Signal(label, PROBLEM, f"Uus versioon {offer.version} ootab", url)
     return Signal(label, OK, "Uuendusi ei ole", url)
 

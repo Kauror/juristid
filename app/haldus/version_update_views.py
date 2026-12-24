@@ -27,6 +27,7 @@ FRESH_TO_UPDATE = "Kinnita enne uuendamist uuesti oma isik."
 #: How long the updater watches a version it opened (`watch_version` in juristid-update.sh).
 WATCHED_FOR = dt.timedelta(minutes=30)
 HISTORY = 20
+LOOK = {State.INSTALLED: "statechip--ok", State.CANCELLED: ""}
 
 
 def _back() -> str:
@@ -67,11 +68,8 @@ def _page(request: HttpRequest, *, when: str = "") -> HttpResponse:
     running = requests.open_request()
     past = list(requests.finished()[:HISTORY])
     last = past[0] if past else None
-    failed = refused = None
-    if last and last.state in (State.WENT_BACK, State.FAILED):
-        if offer is None or offer.sequence == last.sequence:
-            failed = last
-    elif last and last.state == State.NOT_STARTED and offer and offer.sequence == last.sequence:
+    refused = None
+    if last and last.state == State.NOT_STARTED and offer and offer.sequence == last.sequence:
         refused = last
     night = bool(offer and offer.night_allowed)
     if when not in ("NIGHT", "NOW") or not night:
@@ -88,10 +86,13 @@ def _page(request: HttpRequest, *, when: str = "") -> HttpResponse:
             watched_until=running.opened_at + WATCHED_FOR
             if running and running.opened_at
             else None,
-            failed=failed,
+            failed=requests.failure(report) if report else None,
             refused=refused,
             when=when,
-            history=[(item, _closed_for(item)) for item in past],
+            history=[
+                (item, _closed_for(item), LOOK.get(State(item.state), "statechip--problem"))
+                for item in past
+            ],
         ),
     )
 

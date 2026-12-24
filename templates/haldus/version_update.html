@@ -17,8 +17,8 @@
   </section>
 
   {% if open %}
-  <section class="panel versionnew" aria-labelledby="version-new">
-    <h2 class="acctsection__title" id="version-new">Uus versioon {{ open.version }}</h2>
+  <section class="panel versionnew" aria-labelledby="version-open">
+    <h2 class="acctsection__title" id="version-open">Uus versioon {{ open.version }}</h2>
     <dl class="detailgrid">
       <div><dt>Seis</dt><dd><span class="statechip statechip--waiting">{% if open.state == "PENDING" and open.when == "NOW" %}Algab{% else %}{{ open.get_state_display }}{% endif %}</span></dd></div>
       {% if open.state == "WATCHING" %}
@@ -38,14 +38,14 @@
   </section>
 
   {% elif report.silent %}
-  <section class="panel versionnew" aria-labelledby="version-new">
-    <h2 class="acctsection__title" id="version-new">Uus versioon</h2>
+  <section class="panel versionnew" aria-labelledby="version-silent">
+    <h2 class="acctsection__title" id="version-silent">Uus versioon</h2>
     <p><span class="statechip statechip--problem">Server ei vasta</span></p>
   </section>
 
   {% elif failed %}
-  <section class="panel versionnew" aria-labelledby="version-new">
-    <h2 class="acctsection__title" id="version-new">Uus versioon {{ failed.version }}</h2>
+  <section class="panel versionnew" aria-labelledby="version-failed">
+    <h2 class="acctsection__title" id="version-failed">Uus versioon {{ failed.version }}</h2>
     <dl class="detailgrid">
       <div><dt>Seis</dt><dd><span class="statechip statechip--problem">Ebaõnnestus</span></dd></div>
       {% if report.version %}<div><dt>Töötab</dt><dd>{{ report.version }}</dd></div>{% endif %}
@@ -54,8 +54,8 @@
   </section>
 
   {% elif not offer %}
-  <section class="panel versionnew" aria-labelledby="version-new">
-    <h2 class="acctsection__title" id="version-new">Uus versioon</h2>
+  <section class="panel versionnew" aria-labelledby="version-none">
+    <h2 class="acctsection__title" id="version-none">Uus versioon</h2>
     <p><span class="statechip statechip--ok">Uuendusi ei ole</span></p>
   </section>
 
@@ -74,8 +74,9 @@
       {% endif %}
       <div><dt>Avaldatud</dt><dd>{{ offer.published_at|date:"j.n.Y G:i" }}</dd></div>
     </dl>
-    {# A return to the version before has no changes to name. #}
-    {% if not offer.is_return %}
+    {% if offer.is_return %}
+    <p>Taastatakse eelmine versioon.</p>
+    {% else %}
     <h3 class="field__label">Mis muutub</h3>
     {% if offer.changes %}<ul class="versionchanges">{% for line in offer.changes %}<li>{{ line }}</li>{% endfor %}</ul>
     {% else %}<p>Nähtavaid muudatusi ei ole</p>{% endif %}
@@ -105,10 +106,10 @@
     <h2 class="acctsection__title" id="version-past">Varasemad uuendused</h2>
     <div class="accttable"><table class="data-table">
       <thead><tr><th scope="col">Aeg</th><th scope="col">Versioon</th><th scope="col">Tulemus</th><th scope="col">Käivitaja</th><th scope="col">Eelnõude töölaud oli suletud</th></tr></thead>
-      <tbody>{% for item, closed in history %}<tr>
+      <tbody>{% for item, closed, look in history %}<tr>
         <td>{% firstof item.started_at|date:"j.n.Y G:i" item.finished_at|date:"j.n.Y G:i" %}</td>
         <td>{{ item.version }}</td>
-        <td><span class="statechip{% if item.state == "INSTALLED" %} statechip--ok{% elif item.state != "CANCELLED" %} statechip--problem{% endif %}">{{ item.get_state_display }}</span></td>
+        <td><span class="statechip {{ look }}">{{ item.get_state_display }}</span></td>
         <td>{{ item.requested_by.display_name }}</td>
         <td>{% if closed %}{{ closed }} min{% endif %}</td>
       </tr>{% endfor %}</tbody>
