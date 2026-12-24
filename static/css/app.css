@@ -9204,10 +9204,10 @@ button.opinionmenu__item {
   flex: 1;
   min-width: 0;
   display: grid;
-  /* 72: the cell holds the date (and «12 p üle» over the day it was) and the
-     day-off icon — the kind word under it is gone (owner, 2026-11-16), and
+  /* 78: the cell holds the date (and «12 p üle» over the day it was) and the
+     day-off icon, both beside each other for «03.01.2027» — the kind word under it is gone (owner, 2026-11-16), and
      the 96 it needed left a wide empty block on every row. */
-  grid-template-columns: 72px minmax(0, 1fr) 150px;
+  grid-template-columns: 78px minmax(0, 1fr) 150px;
   gap: var(--spacing-35);
   align-items: center;
   padding: 9px var(--spacing-3);
