@@ -166,8 +166,9 @@ Which tool:
 
 Keep the labels in your answer: confirmed, planned, estimated, previous, missing. A date in
 the past is not proof that something entered into force. `register_findings` and
-`model_assessment` are not facts about the matter. A record marked «Piiratud» (RESTRICTED)
-is sensitive: say so when you use it.
+`model_assessment` are not facts about the matter. For a record marked
+«Piiratud» (RESTRICTED), give no content: say that the data is limited, ask the user to
+sign in to Juristid with their own account, and link the page.
 """
 
 #: The no-sign-in endpoint's whole text.

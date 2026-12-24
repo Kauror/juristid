@@ -55,6 +55,9 @@ Teema's, raised by the record's own override and, for a reply or file derived fr
 connection (ADR 0253) does not tell which workspace member asked. Labelling is
 `app.mcp_server.sensitivity`, applied in `server.read_labelled` before each tool's projection;
 it never changes which records come back.
+The no-sign-in connection's instructions ask the assistant to give no content of a restricted record there,
+to say that the data is limited and to send the person to Juristid itself (owner, 24.12.2026). That is an
+instruction to the model; the server still returns the record.
 
 **It cannot** write anything — there is no write tool (Phase 1; AI *writes*,
 each one approved by the person on Juristid's own page, are the separate
