@@ -312,8 +312,8 @@
 
       {% if user.is_authenticated or gate_passed %}
         {# The site closes soon for an update (docs/adr/0275, static/js/closing-notice.js). #}
-        <div class="messages" role="status" data-closing-notice="{% url 'version_update:closing' %}" hidden>
-          <p class="message message--warning"></p>
+        <div class="closingnotice" role="status" data-closing-notice="{% url 'version_update:closing' %}" hidden>
+          <p class="closingnotice__line"></p>
         </div>
       {% endif %}
 
