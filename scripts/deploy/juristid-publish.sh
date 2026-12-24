@@ -35,6 +35,8 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib.sh
 . "$SCRIPT_DIR/lib.sh"
 umask 077
+# To stderr: what `offer` writes to stdout is for the app.
+note() { printf '%s\n' "$*" >&2; }
 
 [ "$#" = 2 ] && [ "$1" = --config ] || { sed -n '4p' "$0" >&2; exit 64; }
 CONFIG="$2"
@@ -119,7 +121,7 @@ good() {
     { note "an update is unfinished, failed or paused"; return 1; }
   [[ "$(tail -n 1 "$STATE/history.log" 2>/dev/null)" == *" sequence=$SEQUENCE result=installed "* ]] ||
     { note "the last update is not this version's"; return 1; }
-  [ "$(jq -r '.offer.is_return // false' "$STATE/report" 2>/dev/null)" = false ] ||
+  [ "$(jq -r '.offer.is_return' "$STATE/report" 2>/dev/null)" != true ] ||
     { note "a way back from this version is on offer"; return 1; }
   mkdir -p "$DIR"
   papers "test-$SEQUENCE" test release.json "$DIR/release.json" &&
