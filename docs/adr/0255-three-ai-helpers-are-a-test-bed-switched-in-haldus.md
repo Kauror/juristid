@@ -228,3 +228,21 @@ of an opinion's proposals each lost one of their three tries without a request b
   (three) nights in a row is PARTIAL, which the monitor reports.
 - «Varasemad seisukohad» runs before «Teiste seisukohad»: it downloads nothing and takes
   seconds a Teema.
+
+## Amendment 24.12.2026 (later): «Käivita kohe» has a key, and stands outside the night's limit
+
+«Käivita kohe» runs in the web container, which has no model key in its environment, so every
+press ended in «Ebaõnnestus.» before anything was sent. The owner, 24.12.2026: «yes fix it» and
+«käivita kohe should ignore the limit».
+
+- **Key.** Both buttons (a Teema's «AI» tab and the Haldus page) run inside `ai_call.by_button`,
+  which gives the client the key from the file `web` already has for «Küsi»
+  (`app.core.model_key`, ADR 0260 §4). No new secret location; the nightly jobs are unchanged.
+- **Limit.** The buttons were never stopped by the night's limit. Their requests are now also
+  left out when the night's spending is counted (this replaces «Käivita kohe» in «Money» of the
+  amendment of 15.12.2026). They carry the run id `kaivita-kohe` and stay on the AI usage page.
+  A press still takes at most 5 items on the Haldus page and one Teema on its «AI» tab.
+- **Failure.** A request started by a button that fails writes one ERROR line: the helper and
+  the exception's type, never its message, the prompt or the key. The monitor's daily check of
+  the logs then reports it. A helper that is off, the spending limit and a night out of time
+  write none.

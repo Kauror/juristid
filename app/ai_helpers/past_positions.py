@@ -579,7 +579,8 @@ def run_now(user: Any, matter: Any, client: Any = None) -> str:
         ):
             raise DomainError(ALREADY_SEARCHED)
         result = runner.Result(Helper.PAST_POSITIONS)
-        row = ask_one(matter, result, client, viewer=user, timeout=NOW_TIMEOUT)
+        with ai_call.by_button():
+            row = ask_one(matter, result, client, viewer=user, timeout=NOW_TIMEOUT)
     if row is None or row.status != ListingState.DONE:
         raise DomainError(runner.FAILED.capitalize() + ".")
     return ""  # the tab shows what was found
