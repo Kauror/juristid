@@ -101,6 +101,12 @@ def test_a_night_begins_at_six_in_the_evening_in_tallinn(now, began):
     assert spend.night_began(_tallinn(now).astimezone(dt.UTC)) == _tallinn(began)
 
 
+def test_the_night_begins_in_tallinn_whatever_time_zone_is_active():
+    with timezone.override(dt.UTC):
+        began = spend.night_began(dt.datetime(2026, 12, 24, 17, 0, tzinfo=dt.UTC))
+    assert began == dt.datetime(2026, 12, 24, 16, 0, tzinfo=dt.UTC)
+
+
 @pytest.mark.django_db
 def test_a_second_run_the_same_night_continues_the_count_and_the_next_night_starts_anew(
     settings, monkeypatch

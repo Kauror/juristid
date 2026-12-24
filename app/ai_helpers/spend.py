@@ -71,11 +71,12 @@ class Spent:
 def night_began(now: dt.datetime | None = None) -> dt.datetime:
     """The latest 18:00 in Tallinn that has passed, by the wall clock on either side of a
     clock change."""
-    local = timezone.localtime(now)
+    tallinn = timezone.get_default_timezone()  # settings.TIME_ZONE, whatever zone is active
+    local = timezone.localtime(now, tallinn)
     day = local.date()
     if local.time() < NIGHT_STARTS:
         day -= dt.timedelta(days=1)
-    return dt.datetime.combine(day, NIGHT_STARTS, tzinfo=timezone.get_default_timezone())
+    return dt.datetime.combine(day, NIGHT_STARTS, tzinfo=tallinn)
 
 
 def spent(now: dt.datetime | None = None) -> Spent:
