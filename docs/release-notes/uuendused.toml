@@ -55,7 +55,7 @@ changes = [
   "Uus teema: õigusakti liik täitub pealkirja järgi. Kui pealkirjas on näiteks «VTK» või «direktiivi ettepanek», on liik kohe valitud; kui pealkirja lõpus on eelnõu number, näiteks «(235 SE)», on valitud «Seadus» ja hetkeseis «Riigikogus». Sinu enda valikut see ei muuda.",
   # KO 24.12.2026 («new year, that has to be fixed»). Kuupäev = paigalduse päev; tõsta selle päeva kirjesse, kui see on hiljem.
   "Minu asjad ja Osakond: kui tähtaeg on järgmisel aastal, on kuupäeva juures ka aasta, näiteks «15.03.2027».",
-  "Minu tähtajad: kuu, kvartali või aasta täpsusega tegevus on «Hiljem» all, kuni see aeg on läbi, nagu Minu asjades.",
+  "Minu tähtajad: kuu, kvartali või aasta täpsusega tegevus on «Hiljem» all, kuni see aeg on läbi.",
   "Küsi: kuu esimesele päevale langevad kuupäevad on tabelis täielikud, näiteks «1.1.2027». Varem võis näha olla ainult «2027».",
   "Statistika: ELiga seotud teemade rekordaastaks saab ainult lõppenud aasta. Kuu viimasel päeval võrreldakse 3 ja 6 kuud täpselt eelmiste täiskuudega.",
   "Teema: pealkirja all avanevas hetkeseisu loendis on tuhmimad need seisud, mida selle õigusakti puhul tavaliselt ei kasutata. Valida saab neid endiselt.",
