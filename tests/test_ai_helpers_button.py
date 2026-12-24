@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import datetime as dt
 import functools
 import json
 import logging
@@ -155,7 +154,7 @@ def test_a_nightly_failure_and_a_night_out_of_time_write_no_error(web, monkeypat
 def test_the_button_takes_nothing_from_the_nights_limit(settings, monkeypatch):
     monkeypatch.setattr(report, "attempt_cost", lambda book, a: report.Cost(Decimal("2.00")))
     settings.AI_HELPERS_NIGHT_EUR, settings.AI_HELPERS_NIGHT_REQUESTS = "3", 2
-    started = timezone.now() - dt.timedelta(hours=1)
+    started = timezone.now()
 
     def request(run_ref: str) -> None:
         operation = AiOperation.objects.create(
