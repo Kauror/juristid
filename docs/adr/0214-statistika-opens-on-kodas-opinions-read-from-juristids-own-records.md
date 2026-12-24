@@ -253,3 +253,14 @@ Still open for the owner: a source filter on «Välja saadetud arvamused», a so
 chart workbooks (they hold aggregates, not rows), offering the FUNB-03 link at the other
 registration doors (Dokumendid «Registreeri saatmine», «Märgi saadetuks»), asking how and when in
 the MCP write tool, and enforcing `earliest_reliable_period` in `selectors.base`.
+
+## Amendment, 2026-12-24: the turn of the year
+
+- **§7 — the *ELiga seotud osakaal* record waits for the year to end**, as the on-time share and
+  the days do. It is a share: the first Teemad of January could make it 100%. *Rekordaasta* and
+  *Koja omaalgatuste rekordaasta* are counts, which only grow, and may still name this year.
+- **«Viimased 3/6 kuud» on a month's last day are whole months**, and so are the months they are
+  compared with: on 31.12.2026 the six months are 1.7–31.12 and the earlier ones 1.1–30.6 (the
+  earlier side began on 31.12.2025).
+- **`NEW_NATIVE_MATTERS_YOY_CHANGE` answers `INSUFFICIENT_DATA`** until Teemad have been created in
+  Juristid all through the earlier period, and `get_metric` gives no comparison without a value.
