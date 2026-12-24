@@ -200,7 +200,7 @@ host_reset; fresh_rel; KIT_NOW_UTC=19:30 stop_case "19:30 UTC is after d1's late
 host_reset; fresh_rel; printf 'audit_securityauditevent_id_seq|f|\nmatters_entry_id_seq|f|USAGE\n' > "$H/seq-reader"
 stop_case "the reader can nextval() a sequence" "matters_entry_id_seq:USAGE"
 host_reset; fresh_rel; echo "zz_scratch" > "$H/owned"; stop_case "an MCP role owns a table" "owns [zz_scratch"
-host_reset; fresh_rel; echo "zz_new|r|f|" >> "$H/cat-reader"; stop_case "an undeclared table appeared" "public tables, declared 220"
+host_reset; fresh_rel; echo "zz_new|r|f|" >> "$H/cat-reader"; stop_case "an undeclared table appeared" "public tables, declared 221"
 host_reset; fresh_rel; printf 'No planned migration operations.\n' > "$H/plan.txt"; stop_case "a plan other than the declared one" "the migration plan is not the declared one"
 
 echo "E2E: $PASSED passed, $FAILED failed"
