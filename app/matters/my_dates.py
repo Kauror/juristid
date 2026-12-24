@@ -365,10 +365,16 @@ def due_day(item: wi.WorkItem) -> date | None:
     return item.period_end or period_end_for(item.when, item.date_precision)
 
 
-def bucket_of(due: date, today: date) -> str:
-    """Five disjoint buckets, so a count card and the rows it filters agree."""
+def bucket_of(due: date, today: date, precision: str = DatePrecision.EXACT) -> str:
+    """Five disjoint buckets, so a count card and the rows it filters agree.
+
+    A month, a quarter, a half-year or a year is «Hiljem» until its last day has
+    passed, as it is on Minu asjad: nobody named that day (docs/adr/0122 §2).
+    """
     if due < today:
         return BUCKET_PAST
+    if is_approximate(precision):
+        return BUCKET_LATER
     if due == today:
         return BUCKET_TODAY
     if due <= wi.end_of_iso_week(today):
@@ -381,16 +387,17 @@ def bucket_of(due: date, today: date) -> str:
     return BUCKET_LATER
 
 
-def in_bucket(key: str, due: date, today: date) -> bool:
+def in_bucket(key: str, due: date, today: date, precision: str = DatePrecision.EXACT) -> bool:
     """Whether a count card counts this day, and so shows it when picked.
 
     «Selle nädala jooksul» is Monday to Sunday, as «sel nädalal» is on Minu
     asjad and Osakond (UI test 22.12.2026, P2-006), so a day of this week is
-    also under «Möödunud» or «Täna». The other cards are the row's own bucket.
+    also under «Möödunud» or «Täna». The other cards are the row's own bucket,
+    and a period is in its own bucket only: it is no day of any week.
     """
-    if key == BUCKET_WEEK:
+    if key == BUCKET_WEEK and not is_approximate(precision):
         return wi.start_of_iso_week(today) <= due <= wi.end_of_iso_week(today)
-    return bucket_of(due, today) == key
+    return bucket_of(due, today, precision) == key
 
 
 @dataclass(frozen=True)
@@ -508,7 +515,7 @@ def deadline_rows(
                 end=end,
                 precision=item.date_precision,
                 due=due,
-                bucket=bucket_of(due, today),
+                bucket=bucket_of(due, today, item.date_precision),
                 category=_SOURCE_CATEGORY.get(item.source_type, CATEGORY_ACTION),
                 relative=relative_period(item.when, end, item.date_precision, today),
                 current_step=steps.get(item.matter_id, ""),
@@ -599,7 +606,7 @@ def build_my_deadlines(user: Any, params: QueryDict, path: str, today: date) -> 
     counts = {key: 0 for key, _ in BUCKETS}
     for row in narrowed(rows):
         for key in counts:
-            counts[key] += in_bucket(key, row.due, today)
+            counts[key] += in_bucket(key, row.due, today, row.precision)
     cards = [
         CountCard(
             key=key,
@@ -615,7 +622,7 @@ def build_my_deadlines(user: Any, params: QueryDict, path: str, today: date) -> 
 
     shown = narrowed(rows)
     if bucket:
-        shown = [row for row in shown if in_bucket(bucket, row.due, today)]
+        shown = [row for row in shown if in_bucket(bucket, row.due, today, row.precision)]
     shown = sorted(shown, key=lambda row: (row.due, row.start), reverse=latest_first)
 
     month = month_from(params.get(MONTH_PARAM), today)

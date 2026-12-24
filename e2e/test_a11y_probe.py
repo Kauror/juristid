@@ -37,6 +37,8 @@ one placeholder those pages paint empty — Minu asjad's own «Otsi tegevustest�
 
 from __future__ import annotations
 
+from datetime import date, timedelta
+
 import pytest
 from playwright.sync_api import expect
 
@@ -400,11 +402,15 @@ def test_a_reminder_saved_from_a_row_returns_focus_to_that_row(page, base_url):
     remind.locator("> summary").press("Enter")
     expect(remind).to_have_js_property("open", True)
     form = remind.locator("form.remindform")
-    form.locator("input[name=remind_on]").fill("31.12.2026")
+    # A day counted from today: a fixed one passes, is refused, and the refusal
+    # returns to the same row, so the test would go on with nothing saved.
+    remind_on = date.today() + timedelta(days=7)
+    form.locator("input[name=remind_on]").fill(f"{remind_on:%d.%m.%Y}")
     form.locator("input[name=note]").fill("Fookus tagasi reale")
     with page.expect_navigation():
         form.locator("input[name=note]").press("Enter")
     page.wait_for_load_state("networkidle")
+    expect(page.locator(".messages")).to_contain_text("Meeldetuletus lisatud")
     expect(page.locator(f'.workrow2[data-row-key="{key}"] .rowmenu__trigger')).to_be_focused()
 
 

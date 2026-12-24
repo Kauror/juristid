@@ -79,6 +79,17 @@ def _shift_months(day: date, months: int) -> date:
     return date(year, month + 1, min(day.day, calendar.monthrange(year, month + 1)[1]))
 
 
+def _first_of(months: int, end: date) -> date:
+    """The first day of the ``months`` that end on ``end``.
+
+    A month's last day ends whole months: the three months to 28.02 begin on 1.12,
+    although 28.02 less three months is 28.11.
+    """
+    if (end + timedelta(days=1)).day == 1:
+        return _shift_months(end.replace(day=1), 1 - months)
+    return _shift_months(end, -months) + timedelta(days=1)
+
+
 def _shift_year(day: date, years: int) -> date:
     return _shift_months(day, 12 * years)
 
@@ -119,13 +130,13 @@ class Period:
 
 def rolling_period(key: str, today: date) -> Period:
     months = ROLLING[key]
-    start = _shift_months(today, -months) + timedelta(days=1)
+    start = _first_of(months, today)
     if months == 12:
         previous = (_shift_year(start, -1), _shift_year(today, -1))
         comparison = "Võrdlus sama perioodiga aasta varem"
     else:
         previous_end = start - timedelta(days=1)
-        previous = (_shift_months(previous_end, -months) + timedelta(days=1), previous_end)
+        previous = (_first_of(months, previous_end), previous_end)
         comparison = f"Võrdlus vahetult eelnenud {months} kuuga"
     return Period(key, start, today, ROLLING_LABELS[key], previous[0], previous[1], comparison)
 
@@ -993,7 +1004,9 @@ def records(facts: list[OpinionFact], found: list[Trend], today: date) -> list[R
                 _years(best[1]),
             )
         )
-    best = highest("eu", complete=False)
+    # A share, so an unfinished year may not win it: the first Teemad of January
+    # could make it 100%. The counts above only grow, so they may name this year.
+    best = highest("eu", complete=True)
     if best:
         out.append(
             Record(

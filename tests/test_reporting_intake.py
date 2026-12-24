@@ -13,9 +13,10 @@ the definition rather than distributed across twelve months (brief 21, 68).
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import UTC, date, datetime
 
 import pytest
+from django.utils import timezone
 
 from app.matters.enums import MatterOrigin, RecordMode
 from app.matters.models import Matter
@@ -278,6 +279,36 @@ def test_the_matter_comparison_says_it_is_volume_rather_than_performance(world, 
     result = compute(keys.NEW_NATIVE_MATTERS_YOY_CHANGE, reporting_context(world.martin))
     joined = " ".join(result.notes).lower()
     assert "mitte tulemuslikkus" in joined
+
+
+@pytest.mark.parametrize(
+    ("today", "measured"),
+    [
+        (date(2026, 12, 31), False),
+        # 2026 was counted only from September: its 0 up to 1 January was never measured.
+        (date(2027, 1, 1), False),
+        (date(2028, 1, 1), True),
+    ],
+)
+def test_a_year_nobody_counted_is_not_a_zero(
+    world, reporting_context, monkeypatch, today, measured
+):
+    from app.mcp_server import metrics
+
+    native = Matter.objects.filter(origin=MatterOrigin.NATIVE, received_date__isnull=False)
+    Matter.objects.update(created_at=datetime(2026, 9, 1, 12, tzinfo=UTC))
+    # Entered in Juristid later, with the day it really arrived: that measures nothing.
+    Matter.objects.filter(pk=native[0].pk).update(received_date=date(2025, 12, 1))
+    monkeypatch.setattr(
+        timezone, "localdate", lambda value=None, *_: value.date() if value else today
+    )
+
+    filters = metrics.Filters(*[""] * 6)
+    answer = metrics.answer(world.martin, keys.NEW_NATIVE_MATTERS_YOY_CHANGE, filters)
+
+    assert answer["status"] == ("AVAILABLE" if measured else "INSUFFICIENT_DATA")
+    assert (answer["value"] is not None) is measured
+    assert (answer["comparison"] is not None) is measured
 
 
 # ---------------------------------------------------------------------------

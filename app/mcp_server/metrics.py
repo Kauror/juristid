@@ -264,7 +264,8 @@ def answer(user: Any, key: str, filters: Filters) -> dict[str, Any]:
         "segments": _segments(result),
         "matrix": _matrix(result),
         "distribution": _distribution(result),
-        "comparison": _comparison(result),
+        # Withheld with the value: the earlier side may be a 0 nobody measured.
+        "comparison": _comparison(result) if result.has_value else None,
         "notes": list(result.notes),
         "caveat": CAVEAT,
     }

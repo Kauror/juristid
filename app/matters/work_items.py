@@ -505,8 +505,9 @@ class WorkItem:
 
         ``10 p üle`` for something genuinely late, ``9 p tagasi`` for a review
         that has merely come round, ``täna`` for today, ``26.08`` for an exact
-        date this year, and the stored period in words — «oktoober 2026»,
-        «IV kvartal 2026», «2026» — for anything recorded to a month or wider.
+        date this year (``15.03.2027`` in another), and the stored period in
+        words — «oktoober 2026», «IV kvartal 2026», «2026» — for anything
+        recorded to a month or wider.
 
         **A month is written out, not as ``10.26``** (docs/adr/0120, UQ-09).
         Two numbers under a column of days read as a day and a month, and the
@@ -535,7 +536,13 @@ class WorkItem:
             return self.display_date
         if self.when == self.today:
             return "täna"
-        return f"{self.when.day:02d}.{self.when.month:02d}"
+        return self._numbers(self.when)
+
+    def _numbers(self, day: date) -> str:
+        """``26.08`` this year, ``15.03.2027`` in any other: without the year two
+        deadlines a year apart print the same."""
+        text = short_day_month(day)
+        return text if day.year == self.today.year else f"{text}.{day.year}"
 
     @property
     def is_approximate(self) -> bool:
@@ -589,10 +596,11 @@ class WorkItem:
 
     @property
     def day_month(self) -> str:
-        """``28.08``, or the stored period verbatim when that is all there is."""
+        """``28.08`` (with the year when it is not this one), or the stored period
+        verbatim when that is all there is."""
         if self.when is None:
             return "—"
-        return self.display_date if self.is_approximate else dates.short_day_month(self.when)
+        return self.display_date if self.is_approximate else self._numbers(self.when)
 
     @property
     def responsible_initials(self) -> str:

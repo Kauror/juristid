@@ -84,10 +84,15 @@ def test_rolling_three_and_six_months_compare_with_the_months_just_before(
     [
         # 31.03 − 3 months = 31.12, a day that exists.
         (date(2026, 3, 31), "3", date(2026, 1, 1), date(2025, 10, 1), date(2025, 12, 31)),
-        # 31.05 − 3 months = «31.02», clamped to 28.02.
-        (date(2026, 5, 31), "3", date(2026, 3, 1), date(2025, 11, 29), date(2026, 2, 28)),
+        # 31.05 − 3 months = «31.02», clamped to 28.02; the three before are whole months.
+        (date(2026, 5, 31), "3", date(2026, 3, 1), date(2025, 12, 1), date(2026, 2, 28)),
         # 31.08 − 6 months = «31.02» again.
-        (date(2026, 8, 31), "6", date(2026, 3, 1), date(2025, 8, 29), date(2026, 2, 28)),
+        (date(2026, 8, 31), "6", date(2026, 3, 1), date(2025, 9, 1), date(2026, 2, 28)),
+        # The last day of the year, and the short month after it: whole months on both sides.
+        (date(2026, 12, 31), "6", date(2026, 7, 1), date(2026, 1, 1), date(2026, 6, 30)),
+        (date(2027, 2, 28), "3", date(2026, 12, 1), date(2026, 9, 1), date(2026, 11, 30)),
+        # The day after: not a month's end, so counted by the day.
+        (date(2027, 1, 1), "6", date(2026, 7, 2), date(2026, 1, 2), date(2026, 7, 1)),
         # A leap day a year back is 28.02.
         (date(2024, 2, 29), "12", date(2023, 3, 1), date(2022, 3, 1), date(2023, 2, 28)),
     ],
@@ -655,7 +660,8 @@ def test_the_record_month_is_looked_for_only_in_the_years_shown():
 
 def test_on_time_and_days_records_wait_for_the_year_to_end():
     """2026 is unfinished: its 100% and its 5 days are not records yet, while
-    the EU and Koda records — counts of what is already there — may name it."""
+    the Koda record — a count of what is already there — may name it. The EU
+    record is a share and waits too (ADR 0214, amendment of 2026-12-24)."""
     a = topic(1, year=2025, received=date(2025, 1, 1))
     b = topic(2, year=2025, received=date(2025, 2, 1))
     c = topic(3, year=2024, received=date(2024, 1, 1))
@@ -677,8 +683,18 @@ def test_on_time_and_days_records_wait_for_the_year_to_end():
 
     assert (found[ON_TIME_RECORD].value, found[ON_TIME_RECORD].when) == ("50,0%", "2025")
     assert (found[DAYS_RECORD].value, found[DAYS_RECORD].when) == ("20 päeva", "2025")
-    assert (found[EU_RECORD].value, found[EU_RECORD].when) == ("100%", "2026")
+    assert EU_RECORD not in found
     assert (found[KODA_RECORD].value, found[KODA_RECORD].when) == ("1", "2026")
+
+
+def test_the_first_teemad_of_january_do_not_take_the_eu_record():
+    """8.1.2027: one Teema this year, an EU one, is 100%; 2026 with 50% keeps the record."""
+    today = date(2027, 1, 8)
+    matters = [topic(1, year=2026, eu=True), topic(2, year=2026), topic(3, year=2027, eu=True)]
+    found = stats.trends([], matters, {}, first=2025, last=2027, today=today)
+    records = {record.title: record for record in stats.records([], found, today)}
+
+    assert (records[EU_RECORD].value, records[EU_RECORD].when) == ("50%", "2026")
 
 
 def test_only_the_unfinished_year_having_deadlines_leaves_those_records_out():
