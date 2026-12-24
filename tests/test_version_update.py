@@ -254,6 +254,16 @@ def test_a_request_is_due_in_its_time_and_ends_after_it(offer):
     assert (item.state, item.reason) == (State.NOT_STARTED, "LATE")
 
 
+def test_a_request_that_waited_to_the_end_says_for_what(offer, monkeypatch):
+    item = ask()
+    monkeypatch.setattr("app.version_update.requests.timezone.now", lambda: item.not_before)
+    assert command("due", "--waiting", "BUSY").startswith(str(item.pk))
+    monkeypatch.setattr("app.version_update.requests.timezone.now", lambda: item.not_after)
+    assert command("due", "--waiting", "BUSY") == "NOTHING"
+    item.refresh_from_db()
+    assert (item.state, item.reason) == (State.NOT_STARTED, "BUSY")
+
+
 def test_the_updater_reads_takes_and_ends_a_request(offer, monkeypatch):
     item = ask()
     later = item.not_before
@@ -261,8 +271,9 @@ def test_the_updater_reads_takes_and_ends_a_request(offer, monkeypatch):
     assert command("due") == f"{item.pk} 7 {FINGERPRINT}"
     command("start", str(item.pk))
     assert command("due") == "NOTHING"
-    with pytest.raises(CommandError):  # taken once
+    with pytest.raises(CommandError) as refused:  # taken once
         command("start", str(item.pk))
+    assert refused.value.returncode == 3
     command("result", str(item.pk), "WATCHING", "--at", "2026-12-24T14:38:00+02:00")
     for _ in range(2):  # repeated until the app has it
         command("result", str(item.pk), "INSTALLED", "--at", "2026-12-24T15:08:00+02:00")

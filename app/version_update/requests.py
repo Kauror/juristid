@@ -125,14 +125,17 @@ def _move(pk: Any, state: str, before: tuple[str, ...], **values: Any) -> bool:
     )
 
 
-def due(now: dt.datetime | None = None) -> UpdateRequest | None:
-    """The request whose time has come. One whose time has passed ends here."""
+def due(now: dt.datetime | None = None, *, waiting: str = "") -> UpdateRequest | None:
+    """The request whose time has come. One whose time has passed ends here.
+
+    ``waiting`` is why the updater could not start it yet; it is the reason if that was the end.
+    """
     now = now or timezone.now()
     item = UpdateRequest.objects.filter(state=State.PENDING).first()
     if item is None or item.not_before > now:
         return None
     if item.not_after <= now:
-        _move(item.pk, State.NOT_STARTED, (State.PENDING,), reason=Reason.LATE)
+        _move(item.pk, State.NOT_STARTED, (State.PENDING,), reason=waiting or Reason.LATE)
         return None
     return item
 
