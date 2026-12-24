@@ -76,15 +76,12 @@ REGISTER_URLS = {
     WatchSource.ADR_KAM: "https://adr.rik.ee/kaitseministeerium/",
 }
 
-# -- the words (approved by the owner, 2026-12-24) ---------------------------------
+# -- the words (the owner's own, 2026-12-24: never «käsitsi») ---------------------------------
 
 NEVER_READ_LEAD = "Seda teemat registrist automaatselt ei uuendata."
-NEVER_READ_TEXT = (
-    "{whose} dokumendiregistrit ei saa automaatselt lugeda. Kontrolli registrit käsitsi."
-)
+NEVER_READ_TEXT = "{whose} dokumendiregistrit ei saa automaatselt lugeda."
 FAILING_LEAD = "Registri kontroll ebaõnnestus."
 FAILING_SENTENCE = "{whose} dokumendiregistrit ei ole õnnestunud lugeda alates {since}."
-FAILING_ADVICE = "Kontrolli registrit käsitsi."
 
 STATE_READ = "Loetakse"
 STATE_FAILING = "Lugemine ebaõnnestub"
@@ -305,7 +302,7 @@ def notes(matter: Any, watching: list[Any] | None = None) -> list[Note]:
         Note(
             kind="failing",
             lead=FAILING_LEAD,
-            text=f"{failing_sentence(broken[source])} {FAILING_ADVICE}",
+            text=failing_sentence(broken[source]),
             url=url,
         )
         for source, url in _sources_of(matter, watching).items()

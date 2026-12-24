@@ -246,11 +246,9 @@ def test_a_teema_of_a_never_read_ministry_says_so(client, specialist, ministry, 
     body = _page(client, matter)
     assert 'data-register-note="unread"' in body
     assert "<strong>Seda teemat registrist automaatselt ei uuendata.</strong>" in body
-    assert (
-        f"{whose} dokumendiregistrit ei saa automaatselt lugeda. Kontrolli registrit käsitsi."
-        in body
-    )
+    assert f"{whose} dokumendiregistrit ei saa automaatselt lugeda." in body
     assert f'href="{coverage.UNREAD_REGISTERS[ministry]}"' in body
+    assert ">Mine registrisse</a>" in body and "käsitsi" not in body.casefold()
 
 
 @pytest.mark.parametrize("ministry_first", [True, False])
@@ -281,7 +279,7 @@ def test_a_failing_register_is_said_on_its_ministrys_teemad_only(client, special
     body = _page(client, ours)
     assert 'data-register-note="failing"' in body
     assert "<strong>Registri kontroll ebaõnnestus.</strong>" in body
-    assert f"{KLIM_SENTENCE} Kontrolli registrit käsitsi." in body
+    assert f"{KLIM_SENTENCE}" in body
     assert "data-register-note" not in _page(client, other)
 
     tab = client.get(reverse("matters:matter_registers", kwargs={"pk": ours.pk})).content.decode()

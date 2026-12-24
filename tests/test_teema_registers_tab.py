@@ -96,7 +96,7 @@ def test_a_teema_whose_ministry_register_cannot_be_read_says_so(client, speciali
 
     assert "Seda teemat registrist automaatselt ei uuendata." in body
     assert "Siseministeeriumi dokumendiregistrit ei saa automaatselt lugeda." in body
-    assert "Kontrolli registrit käsitsi." in body
+    assert "Mine registrisse" in body
     assert "regtab__state--unread" in body
 
 

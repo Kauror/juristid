@@ -15,7 +15,7 @@ stopped answering, the run's log said it, the Teemad did not, and nobody was tol
 ## Decision
 
 1. **Two notes on the Teema's page, never both.** A Teema of a never-read ministry says it is not updated from the
-   register; a Teema whose register is failing says since when. Both tell the reader to look by hand and link the
+   register; a Teema whose register is failing says since when. Both link the
    register. The «Registritest» tab says the same in place of its own line. A Teema of a never-read ministry that
    follows a bill in the Riigikogu is watched there and carries no note. A closed or restricted Teema carries none.
 2. **Failing means three nights in a row** (`coverage.FAILED_NIGHTS`). In the 32 nights before this the longest
