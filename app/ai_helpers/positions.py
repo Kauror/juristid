@@ -55,6 +55,7 @@ from app.ai_helpers import koda_said, outcomes, runner, switches
 from app.ai_helpers import teema as ai_teema
 from app.ai_helpers.enums import Helper, ProposalStatus
 from app.ai_helpers.models import BILLS_MAX, FindingDecision, HelperSwitch
+from app.core import failures
 from app.core.errors import DomainError
 from app.riigikogu import analysis, bills, client, documents, organisation
 from app.riigikogu.enums import AnalysisStatus, AnalysisType, TextStatus
@@ -235,6 +236,7 @@ def run(switch: HelperSwitch, limit: int, dry_run: bool, model: Any = None) -> r
             if runner.cut_short(result, error):
                 runner.leave(result, len(picked) - at)
                 break
+            failures.note(error=error, service="riigikogu")
             logger.warning("ai helper positions: %s: %s", bill_uuid, type(error).__name__)
             result.failed += 1
     return result

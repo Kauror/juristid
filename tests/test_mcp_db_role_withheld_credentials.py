@@ -247,7 +247,9 @@ def test_this_code_refuses_to_start_on_the_grants_r103_made():
         assert any(" mcp_writes_mcptoolcall," in p for p in problems), problems
         # Since Statistika «Küsi» (docs/adr/0260 §5) also what colleagues asked the data box.
         assert any(" stats_chat_question," in p for p in problems), problems
-        assert len(problems) == len(SEC08_TABLES) + 3
+        # Since the failure list (docs/adr/0279) also that.
+        assert any(" core_recordedfailure," in p for p in problems), problems
+        assert len(problems) == len(SEC08_TABLES) + 4
     finally:
         _drop(role)
 

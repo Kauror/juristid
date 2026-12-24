@@ -14,6 +14,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_safe
 
+from app.core import failures
 from app.core.decorators import business_write_required
 from app.core.errors import DomainError
 from app.register_watch import register_files, watch
@@ -329,6 +330,7 @@ def decide(request: HttpRequest, pk: Any) -> HttpResponse:
             from app.documents.uploads import UploadRejected
 
             own = own_files(request)
+            failures.about(finding.matter_id)
             fetched = register_files.fetch(finding.target.source, finding.external_id)
             fetched.screen([int(handle.size or 0) for handle in own])
             comment = request.POST.get("markus", "")[:4000]

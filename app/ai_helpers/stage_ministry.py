@@ -53,6 +53,7 @@ from django.utils import timezone
 from app.ai_helpers import outcomes, runner
 from app.ai_helpers.enums import ProposalStage
 from app.ai_helpers.models import HelperSwitch, KodaProposal
+from app.core import failures
 from app.riigikogu import analysis, bills, client, documents, organisation, versions
 from app.riigikogu.enums import TextStatus
 from app.riigikogu.models import Bill
@@ -314,6 +315,7 @@ def step(
             if runner.cut_short(result, error):
                 runner.leave(result, len(picked) - at)
                 break
+            failures.note(error=error, service="riigikogu")
             logger.warning("ai helper stage ministry: %s: %s", bill.uuid, type(error).__name__)
             result.failed += 1
             continue  # not checked: its place stays, behind the bills checked longest ago

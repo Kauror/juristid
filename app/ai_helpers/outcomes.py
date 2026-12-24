@@ -50,6 +50,7 @@ from app.ai_helpers.enums import (
     ProposalStatus,
 )
 from app.ai_helpers.models import HelperSwitch, KodaProposal, ProposalOutcome, StageCheck
+from app.core import failures
 from app.core.errors import DomainError
 from app.riigikogu import analysis
 from app.riigikogu.enums import AnalysisStatus, AnalysisType
@@ -491,8 +492,9 @@ def run(switch: HelperSwitch, limit: int, dry_run: bool, model: Any = None) -> r
             continue
         try:
             step(switch, limit, dry_run, model, result)
-        except Exception:  # one step's failure is never the next step's
+        except Exception as error:  # one step's failure is never the next step's
             logger.exception("ai helper outcomes: step %s failed", name)
+            failures.note(error=error)
             result.failed += 1
             result.notes.append(f"{name}: {STEP_FAILED}")
     return result

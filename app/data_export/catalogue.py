@@ -75,6 +75,7 @@ LEFT_OUT: dict[str, str] = {
     "contenttypes.ContentType": SYSTEM,
     "core.InstanceMark": SYSTEM,
     "core.NightlyStepRecord": SYSTEM,
+    "core.RecordedFailure": SYSTEM,
     "matters.MatterSaveOnce": SYSTEM,
     # A form nobody has saved yet; swept when it expires.
     "matters.MatterIntakeSession": SYSTEM,
