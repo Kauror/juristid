@@ -2021,6 +2021,9 @@ CLASSIFIED_ELSEWHERE: dict[str, str] = {
     # Tests of who may: tests/test_version_update_page.py (docs/adr/0275).
     "haldus:version_update": "I: records an update request for the host, may_open_accounts",
     "haldus:version_update_cancel": "I: calls that request off, may_open_accounts",
+    # tests/test_version_publishing.py (docs/adr/0277).
+    "haldus:version_publish": "I: records a publishing request for the host, may_open_accounts",
+    "haldus:version_withdraw": "I: records its withdrawal for the host, may_open_accounts",
     "haldus:data_sync_now": "I: records a sync request for the host, may_open_system",
     "haldus:data_sync_resolve": "I: one pending field's decision via resolve_field, visible only",
     "haldus:data_sync_release_hold": (

@@ -601,7 +601,11 @@ GROUPS: tuple[Group, ...] = (
                 "Versiooni uuendamine",
                 "haldus:version_update",
                 may_open_version_update,
-                also=("haldus:version_update_cancel",),
+                also=(
+                    "haldus:version_update_cancel",
+                    "haldus:version_publish",
+                    "haldus:version_withdraw",
+                ),
             ),
             Item(
                 "viirusekontroll",

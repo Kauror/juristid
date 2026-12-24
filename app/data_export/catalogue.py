@@ -103,6 +103,8 @@ LEFT_OUT: dict[str, str] = {
     # What the server's updater offers, and who asked for it.
     "version_update.UpdaterReport": SYSTEM,
     "version_update.UpdateRequest": SYSTEM,
+    "version_update.PublishingOffer": SYSTEM,
+    "version_update.Publication": SYSTEM,
     "stats_chat.ChatSettings": SYSTEM,
     "stats_chat.ChatSettings_people": SYSTEM,
     "stats_chat.ChatSettingsChange": SYSTEM,

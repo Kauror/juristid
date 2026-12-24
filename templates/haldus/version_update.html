@@ -101,6 +101,59 @@
   </section>
   {% endif %}
 
+  {% if publishing %}{% with it=publishing.offer %}
+  <section class="panel" aria-labelledby="version-publish">
+    <h2 class="acctsection__title" id="version-publish">Selle serveri versioon</h2>
+    <dl class="detailgrid">
+      <div><dt>Versioon</dt><dd>{{ it.version }}</dd></div>
+      {% if publishing.silent %}
+      <div><dt>Seis</dt><dd><span class="statechip statechip--problem">Server ei vasta</span></dd></div>
+      {% elif publishing.waiting %}
+      <div><dt>Seis</dt><dd><span class="statechip statechip--waiting">Ootab</span></dd></div>
+      {% elif publishing.failed %}
+      <div><dt>Seis</dt><dd><span class="statechip statechip--problem">Ebaõnnestus</span></dd></div>
+      {% if publishing.failed.reason %}<div><dt>Põhjus</dt><dd>{{ publishing.failed.get_reason_display }}</dd></div>{% endif %}
+      {% elif it.published_at %}
+      <div><dt>Seis</dt><dd><span class="statechip statechip--ok">Avaldatud</span></dd></div>
+      {% else %}
+      <div><dt>Seis</dt><dd><span class="statechip statechip--ok">Töötab</span></dd></div>
+      {% endif %}
+      {% if it.published_at %}
+      <div><dt>Avaldatud</dt><dd>{{ it.published_at|date:"j.n.Y G:i" }}</dd></div>
+      {% if publishing.publisher %}<div><dt>Avaldaja</dt><dd>{{ publishing.publisher.requested_by.display_name }}</dd></div>{% endif %}
+      {% endif %}
+    </dl>
+    {% if publishing.waiting %}
+    {% elif it.published_at %}
+    <form method="post" action="{% url 'haldus:version_withdraw' %}">{% csrf_token %}
+      <input type="hidden" name="sequence" value="{{ it.sequence }}">
+      <input type="hidden" name="fingerprint" value="{{ it.fingerprint }}">
+      <div class="form__actions"><button type="submit" class="button button--secondary">Võta tagasi</button></div>
+    </form>
+    {% else %}
+    {% if it.is_return %}
+    <p>Taastatakse eelmine versioon.</p>
+    {% else %}
+    <h3 class="field__label">Mis muutub</h3>
+    {% if it.changes %}<ul class="versionchanges">{% for line in it.changes %}<li>{{ line }}</li>{% endfor %}</ul>
+    {% else %}<p>Nähtavaid muudatusi ei ole</p>{% endif %}
+    {% endif %}
+    <form method="post" action="{% url 'haldus:version_publish' %}" class="form" autocomplete="off">{% csrf_token %}
+      <input type="hidden" name="sequence" value="{{ it.sequence }}">
+      <input type="hidden" name="fingerprint" value="{{ it.fingerprint }}">
+      <div class="field"><label class="checkline"><input type="checkbox" name="urgent"{% if publishing.urgent %} checked{% endif %}> Kiire</label></div>
+      {% if publishing.ask_passphrase %}
+      <div class="field">
+        <label class="field__label" for="publish-passphrase">Avaldamise parool</label>
+        <input class="field__input" type="password" id="publish-passphrase" name="passphrase" maxlength="{{ publishing.longest }}" autocomplete="off" required>
+      </div>
+      {% endif %}
+      <div class="form__actions"><button type="submit" class="button button--primary">Avalda Koja serverile</button></div>
+    </form>
+    {% endif %}
+  </section>
+  {% endwith %}{% endif %}
+
   {% if history %}
   <section class="panel" aria-labelledby="version-past">
     <h2 class="acctsection__title" id="version-past">Varasemad uuendused</h2>
