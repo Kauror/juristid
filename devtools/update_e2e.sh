@@ -270,7 +270,7 @@ assert requests.ask(actor=user, sequence=$1, fingerprint=offer.fingerprint, when
 offers() { [ "$(SQ "SELECT content->'offer'->>'sequence' || ' ' || (content->'offer'->>'fingerprint') FROM version_update_updaterreport")" = "$1 $2" ]; }
 asked_state() { SQ "SELECT state FROM version_update_updaterequest ORDER BY requested_at DESC LIMIT 1"; }
 unguarded() { # as the bootstrap superuser; no process of ours can
-  SQ "ALTER TABLE version_update_updaterequest DISABLE TRIGGER USER; $1; ALTER TABLE version_update_updaterequest ENABLE TRIGGER USER" >>"$OUT/checks.log" 2>&1
+  SQ "SET CONSTRAINTS ALL IMMEDIATE; ALTER TABLE version_update_updaterequest DISABLE TRIGGER USER; $1; ALTER TABLE version_update_updaterequest ENABLE TRIGGER USER" >>"$OUT/checks.log" 2>&1
 }
 its_time() { unguarded "UPDATE version_update_updaterequest SET not_before = now() - interval '1 minute' WHERE state = 'PENDING'"; }
 # forge SEQUENCE: what a broken-into app might write.
