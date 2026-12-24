@@ -182,14 +182,6 @@ fi
 
 # -- 3. what can be installed ------------------------------------------------------------------
 
-# fetch URL FILE BYTES: over HTTPS only, redirects too, and never more than BYTES.
-fetch() {
-  rm -f -- "$2.part"
-  curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 2 \
-    --connect-timeout 20 --max-time 3600 --max-filesize "$3" --output "$2.part" "$1" 8>&- || return 1
-  [ "$(wc -c <"$2.part")" -le "$3" ] || return 1
-  mv -f -- "$2.part" "$2"
-}
 PAPERS=(release.json release.json.sig)
 [ "$KEY_CLASS" = test ] || PAPERS+=(publication.json publication.json.sig)
 # genuine SEQUENCE REVISION: may it follow REVISION here? The verifier's own status.

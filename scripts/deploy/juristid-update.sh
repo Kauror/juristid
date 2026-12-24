@@ -144,9 +144,9 @@ trap cleanup EXIT
 
 # Written whole and renamed, so a power cut leaves the old one or the new one.
 PHASE="" SEQUENCE="" VERSION="" REVISION="" TARGET_TAG="" PREVIOUS_TAG="" PREVIOUS_REVISION=""
-PREVIOUS_WORKS="" SEARCH_REBUILD="" SERVICES="" SET_DIR="" ATTEMPT="" KEPT_AS=""
+PREVIOUS_WORKS="" SEARCH_REBUILD="" SERVICES="" SET_DIR="" ATTEMPT="" KEPT_AS="" IMAGE_ID=""
 JOURNAL_KEYS=(PHASE SEQUENCE VERSION REVISION TARGET_TAG PREVIOUS_TAG PREVIOUS_REVISION
-  PREVIOUS_WORKS SEARCH_REBUILD SERVICES SET_DIR ATTEMPT KEPT_AS)
+  PREVIOUS_WORKS SEARCH_REBUILD SERVICES SET_DIR ATTEMPT KEPT_AS IMAGE_ID)
 phase() {
   local key
   PHASE="$1"
@@ -368,7 +368,7 @@ open_site() {
   watch_version "$TARGET_TAG" || go_back "the new version stopped answering"
   printf 'SEQUENCE=%s\nREVISION=%s\nVERSION=%s\nPREVIOUS_TAG=%s\n' \
     "$SEQUENCE" "$REVISION" "$VERSION" "$PREVIOUS_TAG" >"$INSTALLED.new"
-  printf 'INSTALLED_AT=%s\n' "$(date -u +%FT%TZ)" >>"$INSTALLED.new"
+  printf 'INSTALLED_AT=%s\nIMAGE_ID=%s\n' "$(date -u +%FT%TZ)" "$IMAGE_ID" >>"$INSTALLED.new"
   mv -f -- "$INSTALLED.new" "$INSTALLED"
   write_answer "$STATE" INSTALLED
   rm -f -- "$JOURNAL"
@@ -501,6 +501,8 @@ fi
 loaded="$(image_id)" || refuse "the archive did not hold $IMAGE:$TARGET_TAG"
 [ -n "$loaded" ] || refuse "the loaded image has no id"
 verify --loaded-image-id "$loaded"
+# Docker's own id of the image just checked: what a container of it names (juristid-publish.sh).
+IMAGE_ID="$(docker image inspect --format '{{.Id}}' "$IMAGE:$TARGET_TAG")"
 rm -f -- "${WORK:?}/$ARCHIVE"
 
 once "$TARGET_TAG" 600 web python manage.py showmigrations --plan --no-color </dev/null \

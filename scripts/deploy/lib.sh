@@ -146,6 +146,15 @@ update_setting() {
   printf '%s' "${line#"$2="}"
 }
 
+# fetch URL FILE BYTES: over HTTPS only, redirects too, and never more than BYTES.
+fetch() {
+  rm -f -- "$2.part"
+  curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 2 \
+    --connect-timeout 20 --max-time 3600 --max-filesize "$3" --output "$2.part" "$1" 8>&- || return 1
+  [ "$(wc -c <"$2.part")" -le "$3" ] || return 1
+  mv -f -- "$2.part" "$2"
+}
+
 # host_lock_is_our_updates → 0 when an update (juristid-update.sh, docs/adr/0273) started
 # this script and holds the host lock itself, so that its backup runs under one unbroken
 # lock instead of a gap in which another job could start. The variable is only the claim;
