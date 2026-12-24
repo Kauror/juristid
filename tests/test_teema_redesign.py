@@ -1424,7 +1424,9 @@ def test_a_low_data_matter_renders_no_empty_sections(signed_in, specialist):
 #: (tests/test_teema_head_page_queries.py, which budgets the department head's
 #: view of a richer Teema too). The ceiling is 64 plus the margin of two.
 #: 67 since 22.12.2026: the rail's «Viga Lovable'is», one read (`lovable_errors.error_lines`).
-TEEMA_PAGE_QUERY_CEILING = 67
+#: 68 since 24.12.2026 (docs/adr/0278): the page asks once whether a register keeps failing
+#: (`register_watch.coverage.failing`), however many registers or notes there are.
+TEEMA_PAGE_QUERY_CEILING = 68
 
 
 def test_the_matter_page_does_not_explode_into_queries(

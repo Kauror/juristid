@@ -367,11 +367,15 @@ def test_mark_all_read_takes_it_too(manager):
 
 def test_another_persons_notice_is_not_found(client, manager, specialist):
     _fail(3)
-    client.force_login(specialist)
-    url = reverse(
-        "notifications:register_alert_read", kwargs={"pk": RegisterAlert.objects.get().pk}
-    )
-    assert client.post(url).status_code == 404
+    alert = RegisterAlert.objects.get()
+    for name in ("register_alert_read", "register_alert_unread"):
+        url = reverse(f"notifications:{name}", kwargs={"pk": alert.pk})
+        client.force_login(specialist)
+        assert client.post(url).status_code == 404
+        client.force_login(manager)
+        assert client.get(url).status_code == 405
+    alert.refresh_from_db()
+    assert alert.read_at is None
 
 
 def test_a_second_outage_is_a_second_notice(manager):
