@@ -108,12 +108,15 @@ def _link_for(address: str, *, after: float = 0.0) -> str:
 
 
 def _code(secret: str) -> str:
-    """A code the server has not accepted yet; waits for the next step if needed."""
+    """A code the server has not accepted yet; waits for the next step if needed.
+
+    Never the step before the current one: the server still takes it, but only until the
+    half minute turns, which it may do before the form is sent (24.12.2026)."""
     totp = pyotp.TOTP(secret)
     spent = int(STATE.get("spent_step", 0))
     while True:
         current = int(time.time()) // 30
-        for step in (current - 1, current, current + 1):
+        for step in (current, current + 1):
             if step > spent:
                 STATE["spent_step"] = step
                 return totp.at(step * 30)

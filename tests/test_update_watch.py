@@ -51,6 +51,16 @@ def test_a_newer_tag_must_have_the_same_shape() -> None:
     assert uw.newest_version_tag("18", ["19", "18.1"]) is None  # a major line is not a version tag
 
 
+def test_an_image_variant_is_compared_with_its_own_variant_only() -> None:
+    tags = ["1.5.6", "1.5.6-debian13-slim", "1.5.6_base-debian-unprivileged"]
+    assert uw.newest_version_tag("1.5.5-debian-unprivileged", tags) is None
+    newer = [*tags, "1.5.6-debian-unprivileged"]
+    assert uw.newest_version_tag("1.5.5-debian-unprivileged", newer) == newer[-1]
+    assert uw.newest_version_tag("1.5.5", newer) == "1.5.6"
+    # A language line is not a version tag, with a variant or without.
+    assert uw.newest_version_tag("3.13-slim-trixie", ["3.14-slim-trixie"]) is None
+
+
 # -- what is pinned ------------------------------------------------------------
 
 

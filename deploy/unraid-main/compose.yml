@@ -836,10 +836,11 @@ services:
         freshclam --stdout || echo "no signature update; starting with the ones there are"
         freshclam --daemon --foreground --stdout --checks=4 &
         exec clamd --foreground
-    # By number: the signature volume belongs to 100:101, `clamav` in the Alpine image. In
-    # this Debian image `clamav` is 1000, which cannot write there: the scanner would look
-    # healthy and its signatures would never be updated again.
-    user: "100:101"
+    # `clamav` is 1000 in this Debian image and was 100 in the Alpine one, and a volume
+    # belongs to the user of the image that filled it first. On the Alpine image's volume
+    # the scanner would look healthy and never update its signatures again, so this image
+    # has a volume of its own; the old one is left as it was, for the way back.
+    user: clamav
     read_only: true
     tmpfs:
       - /tmp:size=640m,mode=1777
@@ -856,7 +857,7 @@ services:
     volumes:
       - ./clamav/clamd.conf:/etc/clamav/clamd.conf:ro
       - ./clamav/freshclam.conf:/etc/clamav/freshclam.conf:ro
-      - clamav_signatures:/var/lib/clamav
+      - clamav_signatures_debian:/var/lib/clamav
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -1403,7 +1404,7 @@ networks:
 
 volumes:
   # ClamAV's signatures. Downloaded again when lost; not data, not backed up.
-  clamav_signatures:
+  clamav_signatures_debian:
 
   # Temporary upload bytes, shared by `web`, `intake-reader` and `intake-sweeper`
   # and by nothing else.
