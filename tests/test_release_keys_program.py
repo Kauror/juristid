@@ -1,6 +1,6 @@
 """The program that makes the signing keys: where each half goes, and when it stops."""
 
-# ruff: noqa: S603
+# ruff: noqa: S603, S607
 
 from __future__ import annotations
 
