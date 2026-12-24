@@ -584,3 +584,15 @@ def test_i_what_the_lawyer_chose_is_never_replaced(page, base_url):
     _stage(page, "Valitsuses").check()
     page.fill("#id_title", "Jäätmeseaduse muutmise seadus (235 SE)")
     assert (_chosen_instrument(page), _chosen_stage(page)) == ("seadus", "government")
+
+
+def test_i_pressing_what_the_title_chose_makes_it_the_lawyers(page, base_url):
+    """A radio already on sends no `change`, so the press itself is heard."""
+    _open(page, base_url)
+    page.fill("#id_title", "Jäätmeseaduse muutmise seadus (235 SE)")
+    _instrument(page, "Seadus").locator("xpath=ancestor::label[1]").click()
+    _stage(page, "Riigikogus").locator("xpath=ancestor::label[1]").click()
+
+    page.fill("#id_title", "Pakendiseaduse VTK")
+
+    assert (_chosen_instrument(page), _chosen_stage(page)) == ("seadus", "parliament")

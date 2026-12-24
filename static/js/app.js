@@ -5874,6 +5874,19 @@
           stageChosenHere = null;
         }
       });
+      /* Pressing the chip the page has already chosen is a choice too, and a
+         radio that is already on sends no `change` for it. */
+      form.addEventListener("click", function (event) {
+        if (!event.isTrusted || !event.target) {
+          return;
+        }
+        if (event.target.name === "legal_instruments") {
+          instrumentTouched = true;
+        } else if (event.target.name === "stage") {
+          stageTouched = true;
+          stageChosenHere = null;
+        }
+      });
       sync();
       if (title) {
         title.addEventListener("input", readTitle);
