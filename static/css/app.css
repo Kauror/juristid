@@ -10506,6 +10506,27 @@ button.opinionmenu__item {
   margin: 0;
 }
 
+/* Haldus → Versiooni uuendamine (docs/adr/0275): the changes, and tonight or now. */
+.versionchanges {
+  margin: var(--spacing-1) 0 var(--spacing-4);
+  padding-left: var(--spacing-5);
+}
+
+.versionwhen {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* `display: flex` on `.messages` would show the notice that is not there yet. */
+.messages[hidden] {
+  display: none;
+}
+
 /* The same fact on the Teema's meta line, where `Saabus` would have stood. */
 .metaline__initiative {
   font-weight: var(--typography-weight-semibold);

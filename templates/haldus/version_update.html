@@ -1,0 +1,118 @@
+{% extends "haldus/base.html" %}
+{% block title %}Versiooni uuendamine · Haldus — {{ application_name|lower }}{% endblock %}
+
+{% comment %}
+  docs/adr/0275, as drawn and approved by the owner 24.12.2026. The page writes a request
+  down; the updater on the server takes it, installs, and says what came of it.
+{% endcomment %}
+
+{% block haldus_content %}
+  <section class="panel" aria-labelledby="version-now">
+    <h2 class="acctsection__title" id="version-now">Praegune versioon</h2>
+    <dl class="detailgrid">
+      {% if report.version %}<div><dt>Versioon</dt><dd>{{ report.version }}</dd></div>{% endif %}
+      {% if report.installed_at %}<div><dt>Paigaldatud</dt><dd>{{ report.installed_at|date:"j.n.Y G:i" }}</dd></div>{% endif %}
+      {% if report.contact_at %}<div><dt>Viimati kontrollitud</dt><dd>{{ report.contact_at|date:"j.n.Y G:i" }}</dd></div>{% endif %}
+    </dl>
+  </section>
+
+  {% if open %}
+  <section class="panel" aria-labelledby="version-new">
+    <h2 class="acctsection__title" id="version-new">Uus versioon {{ open.version }}</h2>
+    <dl class="detailgrid">
+      <div><dt>Seis</dt><dd><span class="statechip statechip--waiting">{% if open.state == "PENDING" and open.when == "NOW" %}Algab{% else %}{{ open.get_state_display }}{% endif %}</span></dd></div>
+      {% if open.state == "WATCHING" %}
+      <div><dt>Avatud</dt><dd>{{ open.opened_at|date:"j.n.Y G:i" }}</dd></div>
+      <div><dt>Jälgimise lõpp</dt><dd>{{ watched_until|date:"j.n.Y G:i" }}</dd></div>
+      {% else %}
+      {% if open.when == "NIGHT" %}<div><dt>Algus</dt><dd>{{ open.not_before|date:"j.n.Y" }} kell {{ open.not_before|date:"G.i" }}–{{ open.not_after|date:"G.i" }}</dd></div>
+      {% else %}<div><dt>Sulgub</dt><dd>{{ open.not_before|date:"j.n.Y G:i" }}</dd></div>{% endif %}
+      <div><dt>Käivitaja</dt><dd>{{ open.requested_by.display_name }}</dd></div>
+      {% endif %}
+    </dl>
+    {% if open.state == "PENDING" %}
+    <form method="post" action="{% url 'haldus:version_update_cancel' pk=open.pk %}">{% csrf_token %}
+      <div class="form__actions"><button type="submit" class="button button--secondary">Tühista</button></div>
+    </form>
+    {% endif %}
+  </section>
+
+  {% elif report.silent %}
+  <section class="panel" aria-labelledby="version-new">
+    <h2 class="acctsection__title" id="version-new">Uus versioon</h2>
+    <p><span class="statechip statechip--problem">Server ei vasta</span></p>
+  </section>
+
+  {% elif failed %}
+  <section class="panel" aria-labelledby="version-new">
+    <h2 class="acctsection__title" id="version-new">Uus versioon {{ failed.version }}</h2>
+    <dl class="detailgrid">
+      <div><dt>Seis</dt><dd><span class="statechip statechip--problem">Ebaõnnestus</span></dd></div>
+      {% if report.version %}<div><dt>Töötab</dt><dd>{{ report.version }}</dd></div>{% endif %}
+      <div><dt>Käivitaja</dt><dd>{{ failed.requested_by.display_name }}</dd></div>
+    </dl>
+  </section>
+
+  {% elif not offer %}
+  <section class="panel" aria-labelledby="version-new">
+    <h2 class="acctsection__title" id="version-new">Uus versioon</h2>
+    <p><span class="statechip statechip--ok">Uuendusi ei ole</span></p>
+  </section>
+
+  {% else %}
+  <section class="panel" aria-labelledby="version-new">
+    <h2 class="acctsection__title" id="version-new">Uus versioon {{ offer.version }}</h2>
+    <dl class="detailgrid">
+      {% if offer.needs_host_files %}
+      <div><dt>Seis</dt><dd><span class="statechip statechip--problem">Ootab IT-d</span></dd></div>
+      <div><dt>Põhjus</dt><dd>Enne tuleb uuendada serveri faile</dd></div>
+      {% elif refused %}
+      <div><dt>Seis</dt><dd><span class="statechip statechip--problem">Ei alanud</span></dd></div>
+      {% if refused.reason %}<div><dt>Põhjus</dt><dd>{{ refused.get_reason_display }}</dd></div>{% endif %}
+      {% elif offer.urgent %}
+      <div><dt>Seis</dt><dd><span class="statechip statechip--problem">Kiire</span></dd></div>
+      {% endif %}
+      <div><dt>Avaldatud</dt><dd>{{ offer.published_at|date:"j.n.Y G:i" }}</dd></div>
+    </dl>
+    {# A return to the version before has no changes to name. #}
+    {% if not offer.is_return %}
+    <h3 class="field__label">Mis muutub</h3>
+    {% if offer.changes %}<ul class="versionchanges">{% for line in offer.changes %}<li>{{ line }}</li>{% endfor %}</ul>
+    {% else %}<p>Nähtavaid muudatusi ei ole</p>{% endif %}
+    {% endif %}
+    {% if not offer.needs_host_files %}
+    <form method="post" action="{% url 'haldus:version_update' %}" class="form">{% csrf_token %}
+      <input type="hidden" name="sequence" value="{{ offer.sequence }}">
+      <input type="hidden" name="fingerprint" value="{{ offer.fingerprint }}">
+      {% if offer.night_allowed %}
+      <fieldset class="versionwhen">
+        <legend class="field__label">Millal</legend>
+        <label class="checkline"><input type="radio" name="when" value="NIGHT"{% if when == "NIGHT" %} checked{% endif %}> Täna öösel kell {{ report.night_from|time:"G.i" }}–{{ report.night_until|time:"G.i" }}</label>
+        <label class="checkline"><input type="radio" name="when" value="NOW"{% if when == "NOW" %} checked{% endif %}> Kohe: Eelnõude töölaud sulgub 10 minuti pärast</label>
+      </fieldset>
+      {% else %}
+      <input type="hidden" name="when" value="NOW">
+      <p>Eelnõude töölaud sulgub 10 minuti pärast.</p>
+      {% endif %}
+      <div class="form__actions"><button type="submit" class="button button--primary">Uuenda</button></div>
+    </form>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if history %}
+  <section class="panel" aria-labelledby="version-past">
+    <h2 class="acctsection__title" id="version-past">Varasemad uuendused</h2>
+    <div class="accttable"><table class="data-table">
+      <thead><tr><th scope="col">Aeg</th><th scope="col">Versioon</th><th scope="col">Tulemus</th><th scope="col">Käivitaja</th><th scope="col">Eelnõude töölaud oli suletud</th></tr></thead>
+      <tbody>{% for item, closed in history %}<tr>
+        <td>{% firstof item.started_at|date:"j.n.Y G:i" item.finished_at|date:"j.n.Y G:i" %}</td>
+        <td>{{ item.version }}</td>
+        <td><span class="statechip{% if item.state == "INSTALLED" %} statechip--ok{% elif item.state != "CANCELLED" %} statechip--problem{% endif %}">{{ item.get_state_display }}</span></td>
+        <td>{{ item.requested_by.display_name }}</td>
+        <td>{% if closed %}{{ closed }} min{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  {% endif %}
+{% endblock %}
