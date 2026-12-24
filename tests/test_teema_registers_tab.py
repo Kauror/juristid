@@ -89,13 +89,13 @@ def test_a_phrase_saved_on_the_tab_comes_back_to_it(client, specialist):
 
 def test_a_teema_whose_ministry_register_cannot_be_read_says_so(client, specialist):
     matter = factories.MatterFactory(owner=specialist, title="Relvaseaduse muutmise eelnõu")
-    matter.source_organisations.add(factories.OrganisationFactory(name="Siseministeerium"))
+    matter.source_organisations.add(factories.OrganisationFactory(name="Riigikantselei"))
     client.force_login(specialist)
 
     body = client.get(_tab(matter)).content.decode()
 
     assert "Seda teemat registrist automaatselt ei uuendata." in body
-    assert "Siseministeeriumi dokumendiregistrit ei saa automaatselt lugeda." in body
+    assert "Riigikantselei dokumendiregistrit ei saa automaatselt lugeda." in body
     assert "Mine registrisse" in body
     assert "regtab__state--unread" in body
 

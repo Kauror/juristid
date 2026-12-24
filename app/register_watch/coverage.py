@@ -3,7 +3,9 @@
 Two different things, said in two different ways:
 
 * a ministry whose register no program can read (`UNREAD_REGISTERS`): its
-  Teemad are never updated from a register, and their page says so;
+  letters never arrive by themselves, and its Teemad say so. For some of them
+  Riigi Teataja gives the drafts' stages (`watch.DRAFT_LISTS`, ADR 0277): the
+  note then says that only the stages are read;
 * a register that is normally read and has failed `FAILED_NIGHTS` nights in a
   row: the Teemad of that ministry say the check has failed, and an
   administrator is told in the bell, in Haldus and by the server's alarm.
@@ -18,7 +20,7 @@ from __future__ import annotations
 import datetime as dt
 import logging
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from django.contrib.auth import get_user_model
@@ -29,7 +31,7 @@ from django.utils import timezone
 from app.core.authorization import is_administrator, may_read_business_content
 from app.core.dates import format_estonian_date
 from app.register_watch.models import RegisterAlert, RegisterState, WatchSource, WatchTarget
-from app.register_watch.sources import adr, http, pdr, riigikogu
+from app.register_watch.sources import adr, http, pdr, riigi_teataja, riigikogu
 from app.register_watch.sources.http import FetchError
 
 logger = logging.getLogger(__name__)
@@ -42,9 +44,9 @@ SILENT_DAYS = 7
 #: The per-Teema watch runs just before the sweep: a register it has read is read.
 SAME_NIGHT = dt.timedelta(hours=6)
 #: Sources the sweep never asks, read only by the per-Teema watch. Their night is
-#: the watch's own reading: read when a Teema's check succeeded, failed when Teemad
-#: follow the source and none did, and left as it was when no Teema follows it.
-WATCH_ONLY: frozenset[WatchSource] = frozenset()
+#: the watch's own reading: read when a Teema's check succeeded, failed when every
+#: check made that night failed, left as it was when none was made (ADR 0277).
+WATCH_ONLY = frozenset({WatchSource.RT_SIM, WatchSource.RT_REM, WatchSource.RT_VAM})
 SILENT = f"viimase {SILENT_DAYS} päeva dokumente ei näidata"
 
 #: Senders whose document registers the watch does not read (ADR 0217 §3's
@@ -74,20 +76,33 @@ REGISTER_URLS = {
     WatchSource.ADR_SOM: "https://adr.rik.ee/som/",
     WatchSource.ADR_KUM: "https://adr.rik.ee/kum/",
     WatchSource.ADR_KAM: "https://adr.rik.ee/kaitseministeerium/",
+    WatchSource.RT_SIM: riigi_teataja.LIST_URL,
+    WatchSource.RT_REM: riigi_teataja.LIST_URL,
+    WatchSource.RT_VAM: riigi_teataja.LIST_URL,
 }
 
 # -- the words (the owner's own, 2026-12-24: never «käsitsi») ---------------------------------
 
 NEVER_READ_LEAD = "Seda teemat registrist automaatselt ei uuendata."
 NEVER_READ_TEXT = "{whose} dokumendiregistrit ei saa automaatselt lugeda."
+#: Before `NEVER_READ_TEXT`, when only the stages are read (ADR 0277).
+STAGES_ONLY_LEAD = "Automaatselt loetakse ainult eelnõu etappe Riigi Teatajast."
 FAILING_LEAD = "Registri kontroll ebaõnnestus."
 FAILING_SENTENCE = "{whose} dokumendiregistrit ei ole õnnestunud lugeda alates {since}."
+#: The same for Riigi Teataja's lists of drafts (ADR 0277).
+FAILING_STAGES_SENTENCE = (
+    "{whose} eelnõude etappe ei ole õnnestunud Riigi Teatajast lugeda alates {since}."
+)
+FAILING_STAGES_ADVICE = "Kontrolli eelnõu etappe ja ministeeriumi kirju."
+OPEN_REGISTER = "Mine registrisse"
+OPEN_RIIGI_TEATAJA = "Ava Riigi Teataja"
 
 STATE_READ = "Loetakse"
 STATE_FAILING = "Lugemine ebaõnnestub"
 STATE_NEVER = "Ei loeta"
 
 _REGISTER = " dokumendiregister"
+_DRAFT_LIST = " eelnõud Riigi Teatajas"
 
 
 def _whose(name: str) -> str:
@@ -95,10 +110,22 @@ def _whose(name: str) -> str:
     return f"{name}i" if name.endswith("ministeerium") else name
 
 
+def _failing_since(source: str, since: dt.date | None) -> str:
+    label = str(WatchSource(source).label)
+    day = format_estonian_date(since) if since else ""
+    if label.endswith(_DRAFT_LIST):
+        return FAILING_STAGES_SENTENCE.format(whose=label.removesuffix(_DRAFT_LIST), since=day)
+    return FAILING_SENTENCE.format(whose=label.removesuffix(_REGISTER), since=day)
+
+
 def failing_sentence(state: RegisterState) -> str:
-    whose = WatchSource(state.source).label.removesuffix(_REGISTER)
-    since = format_estonian_date(state.failing_since) if state.failing_since else ""
-    return FAILING_SENTENCE.format(whose=whose, since=since)
+    return _failing_since(state.source, state.failing_since)
+
+
+def failing_text(state: RegisterState) -> str:
+    """The Teema's: the sentence, and for a list of drafts what else to look at."""
+    sentence = failing_sentence(state)
+    return f"{sentence} {FAILING_STAGES_ADVICE}" if state.source in WATCH_ONLY else sentence
 
 
 @dataclass(frozen=True)
@@ -109,6 +136,7 @@ class Note:
     lead: str
     text: str
     url: str
+    link: str = OPEN_REGISTER
 
 
 # -- the nightly record ------------------------------------------------------------
@@ -149,6 +177,25 @@ def is_silent(source: WatchSource, answers: Iterable[Any], *, today: dt.date) ->
     return max(days) < since
 
 
+def _watch_error(source: WatchSource, *, now: dt.datetime) -> str | None:
+    """Why tonight's watch could not read a source, or ``None`` when no Teema asked it."""
+    return (
+        WatchTarget.objects.filter(source=source, active=True, updated_at__gte=now - SAME_NIGHT)
+        .exclude(last_error="")
+        .order_by("-updated_at")
+        .values_list("last_error", flat=True)
+        .first()
+    )
+
+
+def _is_followed(source: WatchSource) -> bool:
+    from app.register_watch import outbound
+
+    return WatchTarget.objects.filter(
+        source=source, active=True, matter__in=outbound.sendable_topics()
+    ).exists()
+
+
 def record_night(
     outcomes: dict[WatchSource, str], *, today: dt.date, now: dt.datetime | None = None
 ) -> None:
@@ -158,6 +205,10 @@ def record_night(
     when it was read. A source it never reached was not read either. A register
     the per-Teema watch read the same night was read, whatever the sweep met.
     A second sweep on the same day does not count as another night.
+
+    A source of `WATCH_ONLY` is judged only by the watch's reading tonight. A
+    night when no Teema asked it counts neither way, and one that nobody follows
+    any more is not failing.
     """
     now = now or timezone.now()
     checked = dict(
@@ -167,23 +218,16 @@ def record_night(
         .annotate(last=Max("checked_at"))
         .values_list("source", "last")
     )
-    #: What the watch itself met there last; its own error text, never a new one.
-    followed = dict(
-        WatchTarget.objects.filter(source__in=WATCH_ONLY, active=True)
-        .order_by("source", "last_error")
-        .values_list("source", "last_error")
-        if WATCH_ONLY
-        else ()
-    )
     with transaction.atomic():
         for source in WatchSource:
-            if source in WATCH_ONLY and source not in followed:
-                continue
-            error = (
-                outcomes.get(source)
-                if source in outcomes
-                else followed.get(source) or http.OUT_OF_TIME
-            )
+            error = outcomes.get(source, http.OUT_OF_TIME)
+            if source in WATCH_ONLY and source not in checked:
+                asked = _watch_error(source, now=now)
+                if asked is None:
+                    if not _is_followed(source):
+                        RegisterState.objects.filter(source=source).delete()
+                    continue
+                error = asked
             state, _ = RegisterState.objects.select_for_update().get_or_create(source=source)
             # A register that answers but is empty is not saved by the watch: an
             # empty answer is a successful check there too.
@@ -244,6 +288,11 @@ def never_read_note(sender: str) -> Note:
     )
 
 
+def stages_only_note(sender: str) -> Note:
+    """Its drafts' stages are read in Riigi Teataja, its letters nowhere (ADR 0277)."""
+    return replace(never_read_note(sender), kind="stages", lead=STAGES_ONLY_LEAD)
+
+
 def is_watched(matter: Any, watching: Iterable[Any]) -> bool:
     """Whether any source covers this Teema: the one question both the notes and the
     «Registritest» tab ask, so a new kind of source is added here and nowhere else.
@@ -267,14 +316,16 @@ def _sources_of(matter: Any, watching: list[Any]) -> dict[str, str]:
 
     found: dict[str, str] = {}
     home = phrases.ministry_source(matter)
-    if home is not None:
+    bill = riigikogu.bill_mark(matter.title) is not None
+    # A bill's number is not looked for in Riigi Teataja's list (ADR 0277).
+    if home is not None and not (bill and home in watch.DRAFT_LISTS):
         found[home] = REGISTER_URLS[home]
     for target in watching:
         if target.origin in watch.PHRASE_ORIGINS:
             found[target.source] = REGISTER_URLS[WatchSource(target.source)]
         elif target.source == WatchSource.RIIGIKOGU:
             found[target.source] = target.url or REGISTER_URLS[WatchSource.RIIGIKOGU]
-    if riigikogu.bill_mark(matter.title) is not None:
+    if bill:
         found.setdefault(WatchSource.RIIGIKOGU, REGISTER_URLS[WatchSource.RIIGIKOGU])
     return found
 
@@ -298,16 +349,21 @@ def notes(matter: Any, watching: list[Any] | None = None) -> list[Note]:
         watching = list(matter.watch_targets.filter(active=True).order_by("source"))
     if never_read and not is_watched(matter, watching):
         return [never_read_note(never_read[0])]
-    return [
+    sources = _sources_of(matter, watching)
+    failed = [
         Note(
             kind="failing",
             lead=FAILING_LEAD,
-            text=failing_sentence(broken[source]),
+            text=failing_text(broken[source]),
             url=url,
+            link=OPEN_RIIGI_TEATAJA if source in WATCH_ONLY else OPEN_REGISTER,
         )
-        for source, url in _sources_of(matter, watching).items()
+        for source, url in sources.items()
         if source in broken
     ]
+    if not failed and never_read and sources and set(sources) <= WATCH_ONLY:
+        return [stages_only_note(never_read[0])]
+    return failed
 
 
 # -- Haldus ------------------------------------------------------------------------
@@ -407,8 +463,7 @@ def own_row(user: Any, pk: Any) -> RegisterAlert | None:
 
 
 def alert_sentence(alert: RegisterAlert) -> str:
-    whose = WatchSource(alert.source).label.removesuffix(_REGISTER)
-    return FAILING_SENTENCE.format(whose=whose, since=format_estonian_date(alert.failing_since))
+    return _failing_since(alert.source, alert.failing_since)
 
 
 def mark_read(alert: RegisterAlert) -> bool:

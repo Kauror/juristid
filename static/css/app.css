@@ -19477,6 +19477,7 @@ a.statpanel__note {
 }
 
 .regtab__state--unread,
+.regtab__state--stages,
 .regtab__state--failing,
 .regtab__state--unknown {
   padding: var(--spacing-2) var(--spacing-3);

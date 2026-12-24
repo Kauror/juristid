@@ -28,6 +28,11 @@ class WatchSource(models.TextChoices):
     ADR_SOM = "ADR_SOM", "Sotsiaalministeeriumi dokumendiregister"
     ADR_KUM = "ADR_KUM", "Kultuuriministeeriumi dokumendiregister"
     ADR_KAM = "ADR_KAM", "Kaitseministeeriumi dokumendiregister"
+    #: The ministries whose own registers no program may read: their drafts' stages,
+    #: from Riigi Teataja's list of draft procedures (ADR 0277). No letters.
+    RT_SIM = "RT_SIM", "Siseministeeriumi eelnõud Riigi Teatajas"
+    RT_REM = "RT_REM", "Regionaal- ja Põllumajandusministeeriumi eelnõud Riigi Teatajas"
+    RT_VAM = "RT_VAM", "Välisministeeriumi eelnõud Riigi Teatajas"
 
 
 class TargetOrigin(models.TextChoices):
