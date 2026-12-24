@@ -2317,6 +2317,13 @@ jobs:
           echo "image size:          $(docker image inspect juristid:ci --format '{{.Size}}') bytes"
           echo "docker save | gzip -1: $(docker save juristid:ci | gzip -1 | wc -c) bytes"
 
+      # A signed release puts this archive where anybody can download it (docs/adr/0272).
+      - name: Everything of ours in the image is in this repository
+        run: |
+          docker save juristid:ci -o "$RUNNER_TEMP/image.tar"
+          python3 scripts/ci/image_is_public.py "$RUNNER_TEMP/image.tar" --revision "$(git rev-parse HEAD)"
+          rm -f "$RUNNER_TEMP/image.tar"
+
       # The image's own start command, run twice (JOPS-004). Refused: real data
       # with no authenticator (juristid.E006) and the template's placeholder
       # secrets (E016), which must exit non-zero before gunicorn starts — the

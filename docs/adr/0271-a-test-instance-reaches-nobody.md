@@ -14,9 +14,9 @@ list somebody forgets one line of.
 
 1. **One setting, `JURISTID_INSTANCE_ROLE`:** `live` or `test`. In `test`, and for a value nobody knows, every way out
    is closed whatever the other settings and the switches in Haldus say.
-2. **Naming the role is required in two steps.** Empty means live for now, so this change alters nothing where it
-   lands; on real data it is the deploy warning `juristid.W063`. The first release carrying this sets `live` in the
-   environment files; the release after it makes an empty role an error on a real-data instance.
+2. **Naming the role is required, in two steps.** The first release carrying this set `live` in the environment files
+   and only warned about an empty role. Since the change after it, an instance that may hold real data does not start
+   without one (`juristid.E063`).
 3. **Closed twice.** `config/settings.py` starts a test instance with each outside reading off, so pages and steps say
    «off» in their ordinary words. The code that opens a connection also asks `app/core/outbound.py` right before.
 4. **Refused, not silenced:** the ChatGPT connector and e-mail delivery. They are off unless somebody turned them on,

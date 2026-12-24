@@ -1361,21 +1361,20 @@ def check_instance_mark(app_configs: Any = None, **kwargs: Any) -> list[Error | 
     return []
 
 
-@register(deploy=True)
-def check_instance_role_is_named(app_configs: Any = None, **kwargs: Any) -> list[Warning]:
-    """juristid.W063: a real-data instance says which one it is.
+@register()
+def check_instance_role_is_named(app_configs: Any = None, **kwargs: Any) -> list[Error]:
+    """juristid.E063: a real-data instance says which one it is (docs/adr/0271 §2).
 
-    A warning for one release, so that naming the role and requiring it are two steps; the
-    next release makes it an error (docs/adr/0271 §2). A deploy check on purpose: `migrate
-    --plan` runs the ordinary checks, and the release kit stops on a warning it was not told of.
+    An empty role acts as the live instance, so a copy whose environment file lost the line
+    would reach outside. Every process asks, not only `web`.
     """
     if not settings.REAL_DATA_ALLOWED or outbound.instance_role():
         return []
     return [
-        Warning(
-            "JURISTID_INSTANCE_ROLE is not set, so this process acts as the live instance.",
+        Error(
+            "JURISTID_INSTANCE_ROLE is not set, and this instance holds real data.",
             hint="Set JURISTID_INSTANCE_ROLE=live (or test) in the environment file.",
-            id="juristid.W063",
+            id="juristid.E063",
         )
     ]
 
