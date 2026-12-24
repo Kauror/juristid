@@ -33,8 +33,9 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from django.db.models import QuerySet
+from django.utils import timezone
 
-from app.matters.enums import RecordMode
+from app.matters.enums import MatterOrigin, RecordMode
 from app.matters.models import Matter
 from app.matters.selectors import MISSING
 from app.reporting import metric_catalogue as keys
@@ -548,7 +549,18 @@ def new_native_matters_yoy_change(context: ReportingContext) -> MetricResult:
     )
 
     ever = count(population)
-    status = MetricStatus.AVAILABLE if ever else MetricStatus.INSUFFICIENT_DATA
+    # Last year is measured only if Teemad were created here all through it; before that
+    # its 0 is a year nobody counted. By creation and not by arrival, because a Teema
+    # entered later may carry an earlier arrival day; and over every native Teema, so a
+    # filter does not move the day the measuring began.
+    began = (
+        Matter.objects.filter(origin=MatterOrigin.NATIVE)
+        .order_by("created_at")
+        .values_list("created_at", flat=True)
+        .first()
+    )
+    measured = began is not None and timezone.localdate(began) <= previous_start
+    status = MetricStatus.AVAILABLE if ever and measured else MetricStatus.INSUFFICIENT_DATA
     return simple_result(
         spec,
         context=context,

@@ -155,6 +155,32 @@ def test_an_exact_date_still_prints_as_a_day(specialist):
 
 
 @pytest.mark.parametrize(
+    ("today", "on", "expected"),
+    [
+        (date(2026, 12, 31), date(2027, 3, 15), "15.03.2027"),
+        (date(2026, 12, 31), date(2028, 3, 15), "15.03.2028"),
+        (date(2027, 1, 1), date(2027, 3, 15), "15.03"),
+    ],
+)
+def test_a_day_in_another_year_says_which_year(specialist, today, on, expected):
+    _action(specialist, on=on, precision=DatePrecision.EXACT, title="Kauge teema")
+
+    item = _items(specialist, today=today)["Kauge teema"]
+
+    assert item.short_date == expected
+    assert item.day_month == expected
+
+
+def test_a_day_missed_last_year_says_which_year_too(specialist):
+    _action(specialist, on=date(2026, 12, 30), precision=DatePrecision.EXACT, title="Vana teema")
+
+    item = _items(specialist, today=date(2027, 1, 1))["Vana teema"]
+
+    assert item.short_date == "2 p üle"
+    assert item.day_month == "30.12.2026"
+
+
+@pytest.mark.parametrize(
     ("anchor", "precision", "expected"),
     [
         (date(2027, 4, 1), DatePrecision.QUARTER, "II kvartal 2027"),

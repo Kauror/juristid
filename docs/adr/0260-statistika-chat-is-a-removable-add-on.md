@@ -139,3 +139,8 @@ information in there which the user does not need to see. … we need to add Exc
   (`stats_chat:answer_xlsx`: «Vastus» with the question, the answer and how it was counted, then a sheet per
   table), through `app.core.xlsx_safety` (typed cells, never a formula), the asker's own question only, each
   download audited like the CSV, which stays.
+
+## Amendment 24.12.2026: a list of dates keeps its days
+
+A column reads as years or months only when its key says it is grouped so (`…:year`, `…:month`). By the values
+alone, a list of commencement dates that all fell on 1 January read «2027».

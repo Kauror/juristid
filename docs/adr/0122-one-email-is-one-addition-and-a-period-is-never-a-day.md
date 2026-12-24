@@ -223,3 +223,10 @@ append-only (grouping is a reading); the `Uus teema` / `Saabunud` grouping; the
 lateness rule (0079 §4) and the review rule (0079 §6); what dates may be entered
 (0121 §3); the windows' boundaries; the register's other populations; the
 search index.
+
+## Amendment, 2026-12-24: Minu tähtajad follows §2
+
+The buckets of Minu tähtajad classified a period by its last day, the reading §2 refused:
+«IV kvartal 2026» was «Selle nädala jooksul» on 28 December and «Täna» on the 31st, while Minu
+asjad called it *Hiljem*. A period is now «Hiljem» there until it has ended, and then «Möödunud»,
+in the count cards too (KO).
