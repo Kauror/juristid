@@ -1,7 +1,6 @@
 # ADR 0275: An administrator starts the update
 
-**Status:** accepted 24.12.2026. Replaces rule 2 of ADR 0274 (when a release installs). The updater follows in a change of
-its own; until then it installs as ADR 0274 says, and no server runs it.
+**Status:** accepted 24.12.2026. Replaces rule 2 of ADR 0274 (when a release installs).
 
 ## Context
 
@@ -19,12 +18,16 @@ starts it.
 3. **An administrator who manages accounts asks,** after a fresh proof of who they are: this exact release, tonight or now.
    A release that changes data has only «now», because somebody has to be there. «Now» closes the site ten minutes later.
 4. **The updater takes the request** (`due`, `start`), compares it with the release it verified itself, and installs only
-   that. Until it is taken the request can be cancelled. One that missed its time ends; it never starts days later.
+   that. It asks GitHub once more, and a release that was withdrawn does not start. Until it is taken the request can be
+   cancelled. It waits while another job holds a lock or GitHub is silent; one that missed its time ends, and never starts
+   days later.
 5. **The updater says what came of it** (`result`), as often as needed until the app has it.
 6. **The database holds the row.** A trigger refuses to delete a request, to change who asked for what and when, and any
    step but the listed ones. So the commands the updater runs cannot do more than move a request along.
 7. **A version that failed here is not offered to the button again.** One that never started is.
 8. Going back after a failure, and finishing an update a power cut interrupted, wait for nobody.
+
+So `release.json` says nothing about when: `kind` and `not_before` are gone from it, and urgency is part of the publication.
 
 ## What a broken-into app can do
 

@@ -15,8 +15,8 @@ archive is that image. Nothing in the artifact says that somebody approved it, o
 ## Decision
 
 1. **One signed document, `release.json`.** The server believes nothing about a release that is not in it: the image's
-   id, size and SHA-256, the revision, which running versions it may follow, its migrations, its data steps, its kind
-   and time, and the version of the host's own files it needs. `scripts/ci/release_json.py` writes it from the release
+   id, size and SHA-256, the revision, which running versions it may follow, its migrations, its data steps
+   and the version of the host's own files it needs. `scripts/ci/release_json.py` writes it from the release
    manifest.
 2. **An SSH signature over its exact bytes** (`ssh-keygen -Y`). OpenSSH is on every server, needs no service and no
    network, and the public keys are one small file. The signature is checked before anything in the document is read.
@@ -24,11 +24,11 @@ archive is that image. Nothing in the artifact says that somebody approved it, o
    server accepts its own class only. Several live keys may be listed: the one in use and a spare kept offline.
 4. **Sequence numbers only go up,** and a release names the versions it may follow. An old signed release, offered
    again, is refused.
-5. **The way back is a release too:** a higher sequence number, the previous image, no migrations, urgent. It is
+5. **The way back is a release too:** a higher sequence number, the previous image, no migrations. It is
    prepared together with the release it takes back, and only where the previous version is proven to work on the new
    schema and no data step ran. It never restores a backup, so it never loses anybody's work.
 6. **The document has one form:** sorted keys, two spaces, no unknown field. A repeated key or an added byte is a
-   refusal. An `ordinary` release that migrates must be proven to go back, and it never carries data steps; anything else needs a chosen time.
+   refusal. Whether the previous version is proven on the new schema is a field of its own.
 7. **The two sides share their tests.** The builder runs in Python on GitHub, the check in bash and jq on the server,
    which has no Python. `tests/test_release_json.py` puts the same good and bad documents through both.
 

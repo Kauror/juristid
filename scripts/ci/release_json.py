@@ -5,17 +5,17 @@ This turns that manifest, and the decisions a person made about the release, int
 JSON document. The document is then signed; a server believes nothing that is not in it.
 
     release_json.py build --manifest release-manifest-<sha12>.txt --out release.json \
-        --key-class live --sequence 12 --version r194 --kind ordinary --host-version 1 \
+        --key-class live --sequence 12 --version r194 --host-version 1 \
         --follows <sha> [--follows <sha>] --migrations migrations.txt \
         --notes uuendused.toml --notes-before uuendused-of-the-version-before.toml \
         [--previous release-before.json] [--previous-works-on-schema] \
-        [--not-before 2026-12-28T20:00:00Z] [--data-steps steps.json]
+        [--data-steps steps.json]
     release_json.py return --of release.json --previous old-release.json --out return.json \
         --sequence 13
     release_json.py check release.json
 
 `return` prepares the way back that is offered together with a live release: a release of its
-own, with a higher sequence number, naming the previous image, and urgent. It is refused when
+own, with a higher sequence number, naming the previous image. It is refused when
 the previous version is not proven to work on the new schema, because it never restores a
 backup.
 
@@ -42,7 +42,6 @@ from typing import Any
 
 FORMAT = 1
 KEY_CLASSES = ("test", "live")
-KINDS = ("ordinary", "chosen", "urgent")
 MAX_SEQUENCE = 999_999_999
 
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -52,7 +51,6 @@ VERSION = re.compile(r"r[1-9][0-9]{0,4}(-[a-z0-9]{1,16})?")
 MIGRATION = re.compile(r"[a-z][a-z0-9_]*\.[0-9]{4}_[a-z0-9_]+")
 COMMAND = re.compile(r"[a-z][a-z0-9_]*")
 ARGUMENT = re.compile(r"[A-Za-z0-9_.,:=/@-]{1,200}")
-MOMENT = re.compile(r"20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
 
 KEYS = frozenset(
     {
@@ -61,9 +59,7 @@ KEYS = frozenset(
         "key_class",
         "sequence",
         "version",
-        "kind",
         "is_return",
-        "not_before",
         "revision",
         "follows",
         "image",
@@ -155,11 +151,7 @@ def problems(doc: Any) -> list[str]:
         "key_class": doc["key_class"] in KEY_CLASSES,
         "sequence": _whole(doc["sequence"], 1, MAX_SEQUENCE),
         "version": _text(doc["version"], VERSION),
-        "kind": doc["kind"] in KINDS,
         "is_return": isinstance(doc["is_return"], bool),
-        "not_before": _moment(doc["not_before"])
-        if doc["kind"] == "chosen"
-        else doc["not_before"] is None,
         "revision": _text(doc["revision"], SHA),
         "follows": _list(doc["follows"], SHA)
         and len(doc["follows"]) >= 1
@@ -178,28 +170,9 @@ def problems(doc: Any) -> list[str]:
     found = [name for name, holds in rules.items() if not holds]
     if found:
         return found
-    if doc["is_return"] and not (
-        doc["kind"] == "urgent" and doc["migrations"] == [] and doc["data_steps"] == []
-    ):
-        found.append("a return is urgent and changes no data")
-    # When it fails after opening, a person decides: not in a night when nobody is there.
-    if doc["kind"] == "ordinary" and doc["data_steps"]:
-        found.append("a release that changes data is not an ordinary one")
-    if doc["kind"] == "ordinary" and doc["migrations"] and not doc["previous_works_on_schema"]:
-        found.append(
-            "the previous version is not proven on the new schema: not an ordinary release"
-        )
+    if doc["is_return"] and (doc["migrations"] or doc["data_steps"]):
+        found.append("a return changes no data")
     return found
-
-
-def _moment(value: Any) -> bool:
-    if not _text(value, MOMENT):
-        return False
-    try:
-        dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
-        return False
-    return True
 
 
 def _steps(value: Any) -> bool:
@@ -338,9 +311,7 @@ def make_return(new: dict[str, Any], old: dict[str, Any], sequence: int) -> dict
     return {
         **old,
         "sequence": sequence,
-        "kind": "urgent",
         "is_return": True,
-        "not_before": None,
         "follows": [new["revision"]],
         "migrations": [],
         "data_steps": [],
@@ -366,8 +337,6 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--key-class", choices=KEY_CLASSES, required=True)
     b.add_argument("--sequence", type=int, required=True)
     b.add_argument("--version", required=True)
-    b.add_argument("--kind", choices=KINDS, required=True)
-    b.add_argument("--not-before")
     b.add_argument("--follows", action="append", required=True)
     b.add_argument("--notes", type=Path, required=True)
     b.add_argument("--notes-before", type=Path, required=True)
@@ -407,8 +376,6 @@ def main(argv: list[str] | None = None) -> int:
                 key_class=o.key_class,
                 sequence=o.sequence,
                 version=o.version,
-                kind=o.kind,
-                not_before=o.not_before,
                 follows=o.follows,
                 migrations=_lines(o.migrations),
                 previous_works_on_schema=o.previous_works_on_schema,

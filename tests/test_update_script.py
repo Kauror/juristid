@@ -36,7 +36,7 @@ from tests.test_release_json import (
 )
 
 BASH = shutil.which("bash") or "bash"
-NIGHT, DAY = 1798164000, 1798200000  # 25.12.2026 02:00 and 12:00 UTC
+NOON = 1798200000  # 25.12.2026 12:00 UTC
 NEW_TAG, OLD_TAG = "a" * 12, OLD[:12]
 ARCHIVE = gzip.compress(b"not really an image", mtime=0)
 RUNNING = ("batch-parser", "mcp", "notifications", "web")
@@ -57,11 +57,26 @@ gate() {
 }
 case "$1" in
   ps) [ "$2" != -a ] || { cat all 2>/dev/null; exit 0; }
+      case "$*" in
+          *com.docker.compose.service=web*) ! grep -q '^web|' running || echo web-id; exit 0 ;;
+          *com.docker.compose.service=db*) echo db-id; exit 0 ;; esac
       while IFS='|' read -r s i; do echo "False|$s|juristid-main-$s|$i"; done < running
       [ ! -e one-off ] || echo "True|web|juristid-main-web-run-1|juristid-main-web:x"; exit 0 ;;
   rm) shift 2; [ "$1" = juristid-main-update-step ] || say "rm $*"; exit 0 ;;
   stop) shift 3; gate stop; say "stop $*"
     for c in "$@"; do grep -v "^${c#juristid-main-}|" running > r2; mv r2 running; done; exit 0 ;;
+  exec) shift; [ "$1" != -i ] || shift; id="$1"; shift
+    [ ! -e app-gone ] || exit 1
+    # The app: `request` is the one that is due, `heard` what the updater told of it.
+    if [ "$id" = db-id ]; then [ -s request ] && echo 1 || echo 0; exit 0; fi
+    shift 3; verb="$1"; shift
+    case "$verb" in
+      report) cat > report.json ;;
+      due) [ -z "$*" ] || echo "$*" >> waited; [ -s request ] && cat request || echo NOTHING ;;
+      start) rm -f request; [ ! -e cancelled ] || { echo "Too late." >&2; exit 3; }
+        echo "STARTED" >> heard; gate start ;;
+      result) rm -f request; [ ! -e deaf ] || exit 1; echo "$2 ${6:-}" >> heard ;;
+    esac; exit 0 ;;
   load) cat > /dev/null; gate load; say load; touch loaded; exit 0 ;;
   image) [ -e loaded ] || exit 1; cat image-id; exit 0 ;;
 esac
@@ -163,7 +178,7 @@ class Server:
         self.root = root
         self.watch = "0"
         self.key_class = "live"
-        self.now = NIGHT
+        self.now = NOON
         self.fake = root / "fake"
         self.data = root / "data"
         self.state = self.data / "update"
@@ -220,15 +235,14 @@ class Server:
             "archive_bytes": len(archive),
             "archive_sha256": hashlib.sha256(archive).hexdigest(),
         }
-        if change.get("data_steps"):
-            change = {"kind": "urgent", **change}  # never an ordinary one
+        urgent = change.pop("urgent", False)
         doc = _doc(image=image, **change)
         shutil.rmtree(self.release, ignore_errors=True)
         self.release.mkdir()
         (self.release / image["archive"]).write_bytes(archive)
         papers = {"release": _raw(doc)}
         if self.key_class == "live":
-            papers["publication"] = publication(_raw(doc), sequence=doc["sequence"])
+            papers["publication"] = publication(_raw(doc), sequence=doc["sequence"], urgent=urgent)
         for name, raw in papers.items():
             path, role = self.release / f"{name}.json", name.replace("publication", "publish")
             path.write_bytes(raw)
@@ -433,7 +447,7 @@ def test_a_running_version_that_is_unwell_is_named_and_the_site_stays_open(serve
 
 
 def test_an_urgent_release_may_be_the_repair(server):
-    server.publish(kind="urgent")
+    server.publish(urgent=True)
     server.put("fail-deployment_readiness")
     assert server.run().returncode == 0
     assert server.serves(NEW_TAG)
@@ -561,7 +575,7 @@ def test_after_a_return_release_the_next_ordinary_one_installs(server):
     assert server.run().returncode == 0
     server.put("web-revision", _doc()["revision"])
     back = _image(tag=f"juristid-main-web:{OLD_TAG}", archive=f"juristid-main-web-{OLD_TAG}.tar.gz")
-    change = {"is_return": True, "migrations": [], "image": back, "kind": "urgent"}
+    change = {"is_return": True, "migrations": [], "image": back}
     server.publish(revision=OLD, follows=[_doc()["revision"]], sequence=6, **change)
     done = server.run()
     assert done.returncode == 0, done.stdout + done.stderr
@@ -615,11 +629,7 @@ def test_a_power_cut_while_stepping_back_does_not_try_the_new_version_again(serv
 @pytest.mark.parametrize(
     "change",
     [
-        {
-            "kind": "chosen",
-            "not_before": "2026-12-28T20:00:00Z",
-            "previous_works_on_schema": False,
-        },
+        {"previous_works_on_schema": False},
         {"data_steps": [["apply_list"]]},
     ],
 )

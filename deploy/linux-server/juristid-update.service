@@ -1,6 +1,6 @@
-# Juristid's updater (docs/adr/0273, 0274). Installed by IT; no release changes this file.
+# Juristid's updater (docs/adr/0273, 0275). Installed by IT; no release changes this file.
 [Unit]
-Description=Look for an approved Juristid release and install it when it is time
+Description=Offer Juristid releases to the app and install the one an administrator asked for
 After=docker.service network-online.target
 Requires=docker.service
 Wants=network-online.target

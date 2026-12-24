@@ -67,8 +67,6 @@ def _doc(**change: Any) -> dict[str, Any]:
         key_class="live",
         sequence=5,
         version="r200",
-        kind="ordinary",
-        not_before=None,
         follows=[OLD],
         migrations=["core.0005_instance_mark"],
         previous_works_on_schema=True,
@@ -115,14 +113,11 @@ def sign(key: Path, namespace: str, path: Path) -> None:
 
 GOOD: dict[str, dict[str, Any]] = {
     "ordinary": _doc(),
-    "urgent": _doc(kind="urgent"),
-    "chosen": _doc(kind="chosen", not_before="2026-12-28T20:00:00Z"),
+    "no proven way back": _doc(previous_works_on_schema=False),
     "no migrations": _doc(migrations=[], previous_works_on_schema=False),
-    "data steps": _doc(
-        kind="urgent", data_steps=[["rebuild_search_index"], ["apply_list", "--file=x.json"]]
-    ),
+    "data steps": _doc(data_steps=[["rebuild_search_index"], ["apply_list", "--file=x.json"]]),
     "words of all kinds": _doc(changes=_changes('«Õigusakt» → 🎄 & <b>"x"</b> \\', "a" * 2000)),
-    "a return": _doc(kind="urgent", is_return=True, migrations=[]),
+    "a return": _doc(is_return=True, migrations=[]),
 }
 
 BAD: dict[str, dict[str, Any]] = {
@@ -150,7 +145,6 @@ BAD: dict[str, dict[str, Any]] = {
     "sequence 0": _doc(sequence=0),
     "half a sequence": _doc(sequence=5.5),
     "an unknown class": _doc(key_class="prod"),
-    "an unknown kind": _doc(kind="now"),
     "a version with a space": _doc(version="r200 x"),
     "a line end after the version": _doc(version="r200\n"),
     "a short revision": _doc(revision="a" * 12),
@@ -159,9 +153,7 @@ BAD: dict[str, dict[str, Any]] = {
     "follows itself": _doc(follows=[NEW]),
     "follows one twice": _doc(follows=[OLD, OLD]),
     "follows as text": _doc(follows=OLD),
-    "chosen without a time": _doc(kind="chosen"),
-    "chosen on a day that is not": _doc(kind="chosen", not_before="2026-02-31T20:00:00Z"),
-    "a time without chosen": _doc(not_before="2026-12-28T20:00:00Z"),
+    "a time to install at": _doc(not_before="2026-12-28T20:00:00Z"),
     "another image name": _doc(image=_image(tag="evil:latest")),
     "an archive elsewhere": _doc(image=_image(archive="../../etc/passwd")),
     "a short digest": _doc(image=_image(archive_sha256="ab")),
@@ -173,10 +165,8 @@ BAD: dict[str, dict[str, Any]] = {
     "a step that is a path": _doc(data_steps=[["../x"]]),
     "a flag as text": _doc(search_rebuild="false"),
     "host version 0": _doc(host_version=0),
-    "ordinary with a data step": _doc(data_steps=[["apply_list"]]),
-    "ordinary, no way back": _doc(previous_works_on_schema=False),
-    "a return that migrates": _doc(kind="urgent", is_return=True),
-    "a return at night": _doc(is_return=True, migrations=[]),
+    "a return that migrates": _doc(is_return=True),
+    "a return with a data step": _doc(is_return=True, migrations=[], data_steps=[["apply_list"]]),
 }
 
 
@@ -293,13 +283,13 @@ def test_the_way_back_names_the_old_image_and_changes_no_data():
     back = release_json.make_return(_doc(), _older(), 6)
     assert release_json.problems(back) == []
     assert (back["revision"], back["follows"], back["sequence"]) == (OLD, [NEW], 6)
-    assert (back["kind"], back["is_return"], back["migrations"]) == ("urgent", True, [])
+    assert (back["is_return"], back["migrations"]) == (True, [])
 
 
 @pytest.mark.parametrize(
     ("new", "sequence"),
     [
-        (_doc(kind="chosen", not_before="2026-12-28T20:00:00Z", previous_works_on_schema=False), 6),
+        (_doc(previous_works_on_schema=False), 6),
         (_doc(data_steps=[["apply_list"]]), 6),
         (_doc(follows=[OTHER]), 6),
         (_doc(key_class="test"), 6),
@@ -595,9 +585,9 @@ def test_the_command_line_builds_a_release_and_its_way_back(tmp_path):
     )
     told = ["--notes", str(notes), "--notes-before", str(before), "--previous", str(old)]
     common = ["--manifest", str(manifest), "--migrations", str(migrations), "--key-class", "live"]
-    decided = ["--sequence", "5", "--version", "r200", "--kind", "ordinary", "--host-version", "1"]
+    decided = ["--sequence", "5", "--version", "r200", "--host-version", "1"]
     build = ["build", *common, *decided, *told, "--follows", OLD, "--out", str(new)]
-    assert release_json.main(build) == 1  # ordinary, and no proof that the way back works
+    assert release_json.main([*build, "--sequence", "0"]) == 1
     assert not new.exists()
     assert release_json.main([*build, "--previous-works-on-schema"]) == 0
     assert release_json.load(new) == _doc(

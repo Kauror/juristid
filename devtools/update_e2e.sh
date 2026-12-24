@@ -124,7 +124,7 @@ SEQUENCE=0
 declare -A RELEASE=()
 # release NAME IMAGE [KEY=VALUE…] : a signed release that follows `old`, through the real builder.
 release() {
-  local name="$1" image="$2" id dir archive short steps="" previous="" kind=urgent rebuild=false migrations="" follows=old pair
+  local name="$1" image="$2" id dir archive short steps="" previous="" rebuild=false migrations="" follows=old pair
   shift 2
   for pair in "$@"; do local "${pair%%=*}=${pair#*=}"; done
   SEQUENCE=$((SEQUENCE + 1)); dir="$W/releases/$name"; short="$(tag "$image")"; archive="juristid-main-web-$short.tar.gz"
@@ -140,7 +140,7 @@ release() {
   printf '%s' "${steps:-[]}" >"$dir/steps.json"
   python3 scripts/ci/release_json.py build --manifest "$dir/manifest.txt" --out "$dir/release.json" --key-class live \
     --notes docs/release-notes/uuendused.toml --notes-before docs/release-notes/uuendused.toml \
-    --sequence "$SEQUENCE" --version "r$SEQUENCE" --kind "$kind" --follows "$(rev "$follows")" --migrations "$dir/migrations" \
+    --sequence "$SEQUENCE" --version "r$SEQUENCE" --follows "$(rev "$follows")" --migrations "$dir/migrations" \
     --data-steps "$dir/steps.json" --host-version "$(cat scripts/deploy/HOST_VERSION)" ${previous:+--previous-works-on-schema} || die "release $name"
   sign "$dir"
   RELEASE[$name]=$SEQUENCE
@@ -257,13 +257,36 @@ is_back() { # the old version, its data as before, and people can work
   check "nothing is left behind" nothing_left
 }
 
+# -- the app's side of an update -------------------------------------------------------------------------------------------
+
+not() { ! "$@"; }
+in_app() { docker exec juristid-main-web python manage.py shell -c "from django.contrib.auth import get_user_model
+from app.version_update import reports, requests
+user = get_user_model().objects.first()
+$1" </dev/null >>"$OUT/checks.log" 2>&1; }
+# press SEQUENCE: an administrator asks for the version the page shows, now.
+press() { in_app "offer = reports.latest().offer
+assert requests.ask(actor=user, sequence=$1, fingerprint=offer.fingerprint, when='NOW')"; }
+offers() { [ "$(SQ "SELECT content->'offer'->>'sequence' || ' ' || (content->'offer'->>'fingerprint') FROM version_update_updaterreport")" = "$1 $2" ]; }
+asked_state() { SQ "SELECT state FROM version_update_updaterequest ORDER BY requested_at DESC LIMIT 1"; }
+unguarded() { # as the bootstrap superuser; no process of ours can
+  SQ "ALTER TABLE version_update_updaterequest DISABLE TRIGGER USER; $1; ALTER TABLE version_update_updaterequest ENABLE TRIGGER USER" >>"$OUT/checks.log" 2>&1
+}
+its_time() { unguarded "UPDATE version_update_updaterequest SET not_before = now() - interval '1 minute' WHERE state = 'PENDING'"; }
+# forge SEQUENCE: what a broken-into app might write.
+forge() {
+  unguarded "INSERT INTO version_update_updaterequest (id, created_at, updated_at, requested_by_id, requested_at, sequence, fingerprint,
+    version, \"when\", not_before, not_after, state, reason) SELECT gen_random_uuid(), now(), now(), id, now(), $1, repeat('a', 64), 'r$1',
+    'NOW', now() - interval '1 minute', now() + interval '1 hour', 'PENDING', '' FROM accounts_user LIMIT 1"
+}
+
 # -- good -------------------------------------------------------------------------------------------------------------------
 
 good() {
   local dir="$W/releases/table"
   release refused table migrations="$TABLE core.9999_not_there" previous=1
   release table table migrations=$TABLE previous=1 rebuild=true
-  release steps table migrations=$TABLE kind=urgent steps='[["e2e_add_file"]]'
+  release steps table migrations=$TABLE steps='[["e2e_add_file"]]'
 
   begin refused-plan
   update refused 1
@@ -293,14 +316,31 @@ CURL
   systemctl daemon-reload
   check "the unit files are sound" systemd-analyze verify /etc/systemd/system/juristid-update.service /etc/systemd/system/juristid-update.timer
   systemctl start juristid-update.service; local rc=$?
+  check "without a press nothing is installed (status $rc)" runs old
+  check "the app offers it, with its changes and its fingerprint" offers "${RELEASE[table]}" "$(sha256sum <"$dir/release.json" | cut -d' ' -f1)"
+  check "the app takes no request for another version" not press "$((RELEASE[table] + 1))"
+  check "a request can be made" press "${RELEASE[table]}"
+  check "and changed by nobody" not SQ "UPDATE version_update_updaterequest SET sequence = 99"
+  check "or deleted" not SQ "DELETE FROM version_update_updaterequest"
+  in_app "assert requests.cancel(requests.open_request(), actor=user)"
+  check "it can be cancelled" test "$(asked_state)" = CANCELLED
+  forge 99; systemctl start juristid-update.service
+  check "a request the app could never have made is refused" test "$(asked_state)" = NOT_STARTED
+  check "and nothing was touched" runs old
+  press "${RELEASE[table]}"
+  systemctl start juristid-update.service
+  check "before its time it does not start" test "$(asked_state)" = PENDING
+  its_time
+  systemctl start juristid-update.service; rc=$?
   journalctl -u juristid-update.service --no-pager >"$OUT/service.log" 2>&1
-  check "the service installed it by itself (status $rc)" test "$rc" = 0
+  check "after the press the service installed it (status $rc)" test "$rc" = 0
+  check "the app knows that it is installed" test "$(asked_state)" = INSTALLED
   check "the new version runs" runs table
   check "the data is there, with the new table" bash -c "[ '$(data_now)' = '$BEFORE' ] && [ '$(migrated)' = 1 ]"
   check "the database's roles are right and it can be written to" bash -c "$(declare -f roles_right writes); roles_right && writes"
   check "the status says installed" test "$(result)" = installed
   check "nothing is left behind" nothing_left
-  check "one message was sent" test "$(wc -l <"$W/messages")" = 1
+  check "two messages were sent: it can be installed, it is installed" test "$(wc -l <"$W/messages")" = 2
   check "the backup verified" grep -rqi "level" "$STATE"/attempts/*/verify.txt
   systemctl start juristid-update.service
   check "the next run finds nothing to do" test "$(wc -l <"$STATE/history.log")" = 1
@@ -319,7 +359,7 @@ CURL
   check "nothing anybody wrote is lost" test "$(data_now)" = "$written"
   # The next ordinary release signs the migration that the database has kept.
   SCENARIO=after-return
-  release next table migrations=$TABLE previous=1 kind=ordinary
+  release next table migrations=$TABLE previous=1
   update next 0
   check "the next version runs" runs table
   check "nothing anybody wrote is lost" test "$(data_now)" = "$written"
@@ -334,10 +374,10 @@ CURL
 
 failures() {
   release badmigration badmigration migrations="$TABLE core.9999_e2e_fails" previous=1
-  release badtrial badtrial migrations=$TABLE previous=1 kind=ordinary # so the old version is asked whether it is ready
+  release badtrial badtrial migrations=$TABLE previous=1
   release badstart badstart migrations=$TABLE previous=1 rebuild=true
   release unproven badstart migrations=$TABLE
-  release repair table migrations=$TABLE previous=1 kind=ordinary
+  release repair table migrations=$TABLE previous=1
   release badfiles badfiles steps='[["e2e_delete_file"]]'
   release table table migrations=$TABLE previous=1
 
@@ -481,7 +521,7 @@ power() {
     resumed_with 0; check "the new version runs" runs table; check "no data was lost" test "$(data_now)" = "$BEFORE"; check "nothing is left behind" nothing_left; }
   begin power-stepping-back; power_cut badstart stepping-back 2 && {
     resumed_with 4; check "the previous version runs" runs old; check "no data was lost" test "$(data_now)" = "$BEFORE"; check "nothing is left behind" nothing_left
-    SCENARIO=repair-after-power; release repair table migrations=$TABLE previous=1 kind=ordinary; update repair 0; check "the repairing version runs" runs table; }
+    SCENARIO=repair-after-power; release repair table migrations=$TABLE previous=1; update repair 0; check "the repairing version runs" runs table; }
 }
 
 case "$GROUP" in good | failures | power) "$GROUP" ;; new-docker) new_docker ;; *) die "no group $GROUP" ;; esac

@@ -43,6 +43,9 @@
 # Never changed by this script: the Compose file, containers' settings, secrets, timers, the
 # scripts themselves. A release that needs newer host files waits (exit 3).
 #
+# When an administrator asked for it, `<state>/request` holds the request's id, and the app is
+# told what became of it: watching, installed, went back, or a person is needed (lib.sh).
+#
 # EXIT STATUS
 #   0   installed (with --check: may be installed; with --resume: nothing was unfinished)
 #   1   refused; the site was not touched
@@ -178,6 +181,7 @@ finish() {
 }
 
 person_needed() {
+  write_answer "$STATE" FAILED
   printf '%s %s: %s\n' "$(date -u +%FT%TZ)" "$VERSION" "$1" >"$STATE/NEEDS-A-PERSON"
   finish needs-a-person "$1"
   exit 5
@@ -348,6 +352,7 @@ go_back() {
     once "$PREVIOUS_TAG" 3600 web python manage.py rebuild_search_index </dev/null ||
       why="$why; the search index could not be rebuilt for the previous version"
   fi
+  write_answer "$STATE" WENT_BACK
   rm -f -- "$JOURNAL"
   finish went-back "$why"
   exit 4
@@ -358,10 +363,14 @@ open_site() {
   phase opening
   start_version "$TARGET_TAG" || go_back "the new version did not come up"
   phase watching
+  write_answer "$STATE" WATCHING
+  send_answer "$STATE" || note "the app could not be told yet"
   watch_version "$TARGET_TAG" || go_back "the new version stopped answering"
   printf 'SEQUENCE=%s\nREVISION=%s\nVERSION=%s\nPREVIOUS_TAG=%s\n' \
     "$SEQUENCE" "$REVISION" "$VERSION" "$PREVIOUS_TAG" >"$INSTALLED.new"
+  printf 'INSTALLED_AT=%s\n' "$(date -u +%FT%TZ)" >>"$INSTALLED.new"
   mv -f -- "$INSTALLED.new" "$INSTALLED"
+  write_answer "$STATE" INSTALLED
   rm -f -- "$JOURNAL"
   finish installed ""
   exit 0
@@ -510,7 +519,9 @@ cmp -s "$WORK/planned-migrations" "$WORK/to-apply" ||
 # A version that is not ready before the update would make the new one's trial start fail too:
 # better to say so than to close the site for nothing. Not asked before an urgent release, which
 # may be the repair, or a return, nor when the running version is older than its database.
-if [ "$(field .kind)" != urgent ] && [ "$IS_RETURN" = false ] && [ ! -s "$WORK/applied-already" ]; then
+urgent=false
+[ "$KEY_CLASS" = test ] || urgent="$(jq -r .urgent "$WORK/publication.json")"
+if [ "$urgent" = false ] && [ "$IS_RETURN" = false ] && [ ! -s "$WORK/applied-already" ]; then
   once "$PREVIOUS_TAG" 600 web python manage.py deployment_readiness --quiet </dev/null >"$WORK/ready" 2>&1 ||
     refuse "the running version is not ready itself: $(sed -nE 's/^ +- //p' "$WORK/ready" | head -n 1 | cut -c1-300)"
 fi

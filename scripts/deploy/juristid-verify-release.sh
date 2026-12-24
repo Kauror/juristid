@@ -20,8 +20,8 @@
 #   4. with --archive, its size and SHA-256; with --loaded-image-id, the loaded image.
 #
 # Exit 0 and one line; 1 refused, with the reason; 3 when only the host files are too old, which
-# waits for IT and is not an attack or a fault; 64 for wrong arguments. When it may be
-# installed is the updater's question, not this one's.
+# waits for IT and is not an attack or a fault; 64 for wrong arguments. When it is
+# installed is the administrator's question, not this one's.
 #
 # Reads files only: no Docker, no network. Needs ssh-keygen (OpenSSH 8.2+), jq and sha256sum.
 set -euo pipefail
@@ -112,8 +112,6 @@ bad="$(jq -r '
   def text($shape): type == "string" and test("\\A(?:" + $shape + ")\\z");
   def flag: type == "boolean";
   def texts($shape): type == "array" and all(.[]; text($shape)) and (unique | length) == length;
-  def moment: text("20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
-    and (. as $t | try (fromdateiso8601 | todateiso8601 == $t) catch false);
   def unseen: . < 32 or (. >= 127 and . <= 159) or (. >= 8203 and . <= 8207)
     or (. >= 8232 and . <= 8238) or (. >= 8288 and . <= 8303)
     or (. >= 55296 and . <= 57343) or . == 65279;
@@ -125,7 +123,7 @@ bad="$(jq -r '
     and all(.[1:][]; text("[A-Za-z0-9_.,:=/@-]{1,200}"));
   if type != "object" then "not an object"
   elif keys != ["changes","data_steps","follows","format","host_version","image","is_return","key_class",
-      "kind","migrations","not_before","previous_works_on_schema","revision","search_rebuild",
+      "migrations","previous_works_on_schema","revision","search_rebuild",
       "sequence","version"] then "keys differ"
   elif (.image | type) != "object" or (.image | keys) !=
       ["archive","archive_bytes","archive_sha256","id","tag"] then "image: keys differ"
@@ -140,10 +138,7 @@ bad="$(jq -r '
       (if .key_class | IN("test", "live") then empty else "key_class" end),
       (if .sequence | whole(1; 999999999) then empty else "sequence" end),
       (if .version | text("r[1-9][0-9]{0,4}(-[a-z0-9]{1,16})?") then empty else "version" end),
-      (if .kind | IN("ordinary", "chosen", "urgent") then empty else "kind" end),
       (if .is_return | flag then empty else "is_return" end),
-      (if .kind == "chosen" then (.not_before | moment) else .not_before == null end
-        | if . then empty else "not_before" end),
       (if (.follows | texts("[0-9a-f]{40}")) and (.follows | length >= 1)
         and (.follows | index($revision) == null) then empty else "follows" end),
       (if .image.id | text("sha256:[0-9a-f]{64}") then empty else "image.id" end),
@@ -159,12 +154,8 @@ bad="$(jq -r '
         else "data_steps" end),
       (if .search_rebuild | flag then empty else "search_rebuild" end),
       (if .host_version | whole(1; 9999) then empty else "host_version" end),
-      (if .is_return == true and (.kind != "urgent" or .migrations != [] or .data_steps != [])
-        then "a return is urgent and changes no data" else empty end),
-      (if .kind == "ordinary" and .migrations != [] and .previous_works_on_schema != true
-        then "the previous version is not proven on the new schema" else empty end),
-      (if .kind == "ordinary" and .data_steps != []
-        then "a release that changes data is not an ordinary one" else empty end)
+      (if .is_return == true and (.migrations != [] or .data_steps != [])
+        then "a return changes no data" else empty end)
     ] | join("; ")
   end' "$DOC" 2>/dev/null)" || refuse "the document cannot be judged"
 [ -z "$bad" ] || refuse "$bad"
@@ -194,4 +185,4 @@ if [ "$needs" -gt "$HOST" ]; then
   echo "release waits: it needs host files version $needs, this server has $HOST" >&2
   exit 3
 fi
-echo "release $(field .version) sequence $sequence $(field .kind) $(field .revision) may be installed"
+echo "release $(field .version) sequence $sequence $(field .revision) may be installed"

@@ -1,8 +1,10 @@
-# Automatic updates: a guide for the server's administrator
+# Updates: a guide for the server's administrator
 
-The server looks for a new version every 15 minutes, checks its signature, and installs it at the right time: backup,
-change, trial start, opening. When a step fails, it puts the previous version back by itself. Nobody signs in to the
-server for this, and the server needs no GitHub account. Why it is built this way: docs/adr/0272, 0273 and 0274.
+The server looks for a new version every 15 minutes, checks its two signatures, downloads it and shows it in the app
+(Haldus → Versiooni uuendamine). **Nothing installs until an administrator of the app presses the button there.** Then the
+server does the rest: backup, change, trial start, opening. When a step fails, it puts the previous version back by itself.
+Nobody signs in to the server for this, and the server needs no GitHub account. Why it is built this way: docs/adr/0272,
+0273 and 0275.
 
 ## What it needs
 
@@ -17,7 +19,8 @@ server for this, and the server needs no GitHub account. Why it is built this wa
 
 1. Put the host files at `/opt/juristid`, owned by root and writable only by root.
 2. Copy `juristid-update.env.example` to `/etc/juristid/update.env` (root, mode 600) and fill it in. Put the public keys
-   beside it. **Compare the keys' fingerprints with the ones you were given another way**, for example by phone:
+   beside it as `release-signers`: two kinds, `juristid-release-live` and `juristid-publish-live`, each with a spare.
+   **Compare the keys' fingerprints with the ones you were given another way**, for example by phone:
 
        ssh-keygen -lf <(awk '{print $(NF-2), $(NF-1), $NF}' /etc/juristid/release-signers)
 
@@ -48,7 +51,21 @@ Is the timer alive? The first command shows its last and next run, the second wh
     systemctl list-timers juristid-update.timer
     date -d "@$(cat /srv/juristid/update/last-contact)"
 
-A pause does not leave a started update half done: that one is finished or put back first.
+During a pause the app offers nothing, and a request made just before does not start. A pause does not leave a started
+update half done: that one is finished or put back first.
+
+## When a key is lost or may be in the wrong hands
+
+`release-signers` lists the public keys this server believes. No release can change it. For each of the two kinds of
+signature it holds the key in use and a spare.
+
+* **A key is lost.** Nothing to do on the server: the developers sign with the spare. Add the new spare they send you at a
+  convenient time, and remove the lost key's line.
+* **A key may be in the wrong hands.** Create `PAUSED`. Remove that key's line from `release-signers`. Compare the
+  fingerprints of the lines that stay (the command in step 2 above) with the developers by phone, on a number you already
+  have, not one from the message about it. Remove `PAUSED`.
+* **Both keys of one kind are gone.** The developers make new ones. Enter them and compare the fingerprints by phone, as at
+  the installation.
 
 ## When a message says that a person is needed
 
@@ -77,10 +94,6 @@ Ask the developers whether it is still needed for finding the fault. Then list t
     docker exec juristid-main-db psql -U juristid -d postgres -c 'DROP DATABASE juristid_failed_12_20270115020304'
 
 Never drop the one called `juristid`: that is the real one.
-
-## When a message says that a release missed its chosen time
-
-It changes data, so it does not install itself at another hour. The developers publish it again with a new time.
 
 ## When a message says that an update waits for IT
 
