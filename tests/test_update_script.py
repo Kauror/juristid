@@ -140,6 +140,7 @@ if [ -s db-silent ]; then
 fi
 case "$q" in
   *pg_database_size*) echo 1048576 ;;
+  *pg_locks*) [ ! -e ai-helper ] && echo 0 || echo 1 ;;
   *pg_get_userbyid*) cat db-owner ;;
   "SELECT count(*) FROM pg_database WHERE datname = "*)
     n="${q##*= \'}"; grep -cx "${n%\'}" dbs || true ;;
@@ -409,6 +410,7 @@ def test_split_database_roles_migrate_through_the_migrator(server):
         (lambda s: s.put("image-id", ""), 1, "has no id"),
         (lambda s: s.put("web-revision", "c" * 40), 1, "the records say"),
         (lambda s: s.put("one-off"), 3, "one-off container"),
+        (lambda s: s.put("ai-helper"), 3, "an AI helper is running"),
         (lambda s: s.settings(UPDATE_KEY_CLASS="test"), 1, "do not say the same"),
         (lambda s: s.settings(UPDATE_MINIMUM_FREE_GIB="99999"), 1, "free space"),
         (lambda s: s.settings(UPDATE_SIGNERS_FILE=""), 1, "not complete"),

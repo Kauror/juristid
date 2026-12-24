@@ -286,6 +286,8 @@ def _explain_in_parts(
     row.input_tokens = sum(p.input_tokens for p in parts)
     row.output_tokens = sum(p.output_tokens for p in parts)
     row.attempts = max(p.attempts for p in parts)
+    if analysis.done_meanwhile(row):
+        return row
     failed = [i for i, p in enumerate(parts) if p.status != AnalysisStatus.DONE]
     if failed:
         row.status = AnalysisStatus.FAILED

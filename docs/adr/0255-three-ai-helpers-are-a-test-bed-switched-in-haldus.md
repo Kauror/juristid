@@ -258,3 +258,24 @@ most of one night's requests still counted on the next, and two busy nights shar
 - The boundary is fixed, not the start of a run: a night's run that is restarted, or started
   again by hand the next morning, continues the same count.
 - The limits stay 60 requests and 3 €. «Käivita kohe» stays outside the count.
+
+## Amendment 24.12.2026 (fourth): «Käivita kohe» on Haldus runs off the request
+
+A helper that reads a bill's files needs minutes, and the page waited for all of them. The
+owner approved the design and the page's words, 24.12.2026.
+
+- **Off the request.** The press starts a thread in the web process and the page is back at once
+  (`app.ai_helpers.background`). It shows when the run started, then its counts, for a day; the
+  page does not refresh itself. A run still takes at most 5 items, now within 20 minutes, and
+  keeps its key and its place outside the night's limit. A Teema's «AI» tab is unchanged.
+- **One at a time.** A run holds one PostgreSQL advisory lock, on a connection of its own, for
+  every helper together. When its process dies the lock goes with the connection, so the page
+  can tell a run that is working from one that broke off. gunicorn never replaces a worker by
+  itself here (`tests/test_deployment_image.py`); a release does, so the update script waits for
+  a run to end first (`scripts/deploy/juristid-update.sh`).
+- **The night.** The nightly step takes the same lock. It waits a minute for a run a person
+  started and then runs beside it, saying so in its log.
+- **Saved once.** The two may then ask about the same item. That may be paid for twice, and is
+  saved once: each helper looks again, under the item's lock, before it writes, and an answer
+  that is there stays.
+- **Failures** of the run are recorded like those of a request, on the page of the press.

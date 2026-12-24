@@ -20,12 +20,11 @@ from django.views.decorators.http import require_http_methods
 
 from app.accounts import admin_session
 from app.accounts.models import User
-from app.ai_helpers import runner, spend, switches
+from app.ai_helpers import background, runner, spend, switches
 from app.ai_helpers.enums import Helper
 from app.ai_helpers.models import BATCH_MAX, HelperSwitchChange
 from app.core.errors import DomainError
 from app.haldus.views import NOT_HERE, _context, _require
-from app.register_watch import ai_call
 
 SECTION = "ai_abilised"
 
@@ -156,6 +155,7 @@ def _card(helper: str, owners: list[User]) -> dict[str, Any]:
         else set(),
         "changes": list(switch.changes.select_related("actor")[:5]) if saved else [],
         "built": helper in runner.RUNNERS,
+        "run": background.shown(helper),
         "panel": panel() if panel is not None else None,
         "owners": owners,
     }
@@ -220,7 +220,8 @@ def save(request: HttpRequest, helper: str) -> HttpResponse:
 
 @require_http_methods(["POST"])
 def run_now(request: HttpRequest, helper: str) -> HttpResponse:
-    """«Käivita kohe»: one small run (at most `runner.NOW_LIMIT` items) of a helper that is on."""
+    """«Käivita kohe»: start one small run (at most `runner.NOW_LIMIT` items) of a helper
+    that is on. The page is back at once and says what came of it later (`background`)."""
     _require(request, SECTION)
     if helper not in Helper.values:
         raise Http404(NOT_HERE)
@@ -233,17 +234,11 @@ def run_now(request: HttpRequest, helper: str) -> HttpResponse:
             # The LimeSurvey login is the nightly jobs' only (register-watch.env).
             messages.info(request, survey_match.AT_NIGHT)
             return _back(helper)
-    with ai_call.by_button():
-        result = runner.run_one(helper, limit=runner.NOW_LIMIT)
-    if result.state == runner.DONE:
-        messages.success(
-            request,
-            f"«{Helper(helper).label}»: vaadati {result.considered}, "
-            f"saadeti mudelile {result.sent}, uusi ettepanekuid {result.kept}, "
-            f"kontrolli ei läbinud {result.rejected}, ebaõnnestus {result.failed}.",
-        )
-    else:
-        messages.error(request, f"«{Helper(helper).label}» ei käivitunud: {result.state}.")
+    refused = runner.not_running(helper)
+    if refused:
+        messages.error(request, background.not_started(helper, refused))
+    elif not background.start(helper, request):
+        messages.error(request, background.BUSY)
     return _back(helper)
 
 

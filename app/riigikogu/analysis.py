@@ -369,6 +369,14 @@ def _verify(
     return answer, rejected
 
 
+def done_meanwhile(row: Analysis) -> bool:
+    """Whether another run finished ``row`` while this one asked: its answer stays."""
+    if not Analysis.objects.filter(pk=row.pk, status=AnalysisStatus.DONE).exists():
+        return False
+    row.refresh_from_db()
+    return True
+
+
 def run(
     analysis_type: str,
     sources: list[Source],
@@ -426,12 +434,16 @@ def run(
             schema=SCHEMAS[analysis_type],
         )
     except Exception as error:  # the model's failure is this row's, never the night's
+        if done_meanwhile(row):
+            return row
         row.status = AnalysisStatus.FAILED
         row.error = f"{type(error).__name__}"[:300]
         row.save()
         return row
     row.input_tokens += tokens_in
     row.output_tokens += tokens_out
+    if done_meanwhile(row):
+        return row
     if not _validate(analysis_type, answer):
         row.status = AnalysisStatus.REJECTED
         row.error = "vastus ei vasta skeemile"

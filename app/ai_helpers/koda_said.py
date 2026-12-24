@@ -257,16 +257,20 @@ def ask(
         line = ai_call.clean_line(row.get("line"))[:LINE_MAX]
         quote = str(row.get("quote") or "").strip()
         ok = bool(line) and _quote_found(quote, text)
-        created = OpinionLine.objects.create(
+        created, new = OpinionLine.objects.get_or_create(
             submission=submission,
-            line=line or "—",
-            proposed_line=line,
-            quote=quote[:2000],
-            status=ProposalStatus.ACCEPTED if ok else ProposalStatus.REJECTED,
-            rejected_why="" if ok else "tsitaati arvamuse tekstist ei leitud",
-            model=usage.model,
-            decided_at=timezone.now() if ok else None,
+            defaults={
+                "line": line or "—",
+                "proposed_line": line,
+                "quote": quote[:2000],
+                "status": ProposalStatus.ACCEPTED if ok else ProposalStatus.REJECTED,
+                "rejected_why": "" if ok else "tsitaati arvamuse tekstist ei leitud",
+                "model": usage.model,
+                "decided_at": timezone.now() if ok else None,
+            },
         )
+        if not new:
+            continue  # another run was first
         if ok:
             fill_summary(created)
             result.kept += 1

@@ -57,6 +57,7 @@
       </div>
     </form>
     {% endif %}
+    {% if card.run %}<p class="regwatch__meta">{{ card.run }}</p>{% endif %}
 
     {% if card.panel %}{% include card.panel.template with panel=card.panel %}{% endif %}
 

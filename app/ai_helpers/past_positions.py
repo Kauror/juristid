@@ -330,12 +330,20 @@ def check(
     return kept, rejected
 
 
+@transaction.atomic
 def _save(matter: Any, current: str, *, asked: bool, **fields: Any) -> PastPositions:
     """The Teema's answer for its words ``current``; ``asked``: a request was made for it.
 
     ``attempts`` counts the requests made for the current words, so a Teema whose words
     changed starts again from none."""
+    Matter.objects.select_for_update(no_key=True).get(pk=matter.pk)
     row = PastPositions.objects.filter(matter=matter).first()
+    if (
+        row is not None
+        and (row.digest, row.status) == (current, ListingState.DONE)
+        and fields.get("status") == ListingState.FAILED
+    ):
+        return row  # another run found the answer meanwhile
     if row is None:
         row = PastPositions(matter=matter)
     elif row.digest != current:

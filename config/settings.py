@@ -1169,6 +1169,8 @@ RIIGIKOGU_DOCUMENT_AI = env_bool("JURISTID_RIIGIKOGU_DOCUMENT_AI", default=False
 RIIGIKOGU_DOCUMENT_AI_MODEL = env("JURISTID_RIIGIKOGU_DOCUMENT_AI_MODEL", "claude-opus-5-5")
 #: The AI helpers test bed (docs/adr/0255): the model each helper asks. Switched in Haldus.
 AI_HELPERS_MODEL = env("JURISTID_AI_HELPERS_MODEL", "claude-opus-5-5")
+#: «Käivita kohe» in Haldus runs in a thread (`app.ai_helpers.background`); the tests run it inline.
+AI_HELPERS_IN_BACKGROUND = True
 #: The nightly `ai-helpers` step's spending limit (docs/adr/0255 amendment 15.12.2026): the
 #: helpers stop asking the model once their requests of the night (from 18:00) have cost this many
 #: euros (the AI usage ledger's own estimate), or once they have made this many requests (the
