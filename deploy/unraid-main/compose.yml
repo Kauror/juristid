@@ -819,7 +819,7 @@ services:
   # application down with it (docs/adr/0072). At the cap the kernel ends this
   # container, not another, and it starts again.
   clamav:
-    image: clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
+    image: clamav/clamav:1.5.5-debian-unprivileged@sha256:b3270869eb25ca2d1688186d10b6a5d0552bb7c675216eab7c41c5b1d3c8ae08
     container_name: juristid-main-clamav
     profiles: ["scanner"]
     restart: unless-stopped
@@ -836,6 +836,10 @@ services:
         freshclam --stdout || echo "no signature update; starting with the ones there are"
         freshclam --daemon --foreground --stdout --checks=4 &
         exec clamd --foreground
+    # `clamav` is 1000 in this Debian image and was 100 in the Alpine one, and a volume
+    # belongs to the user of the image that filled it first. On the Alpine image's volume
+    # the scanner would look healthy and never update its signatures again, so this image
+    # has a volume of its own; the old one is left as it was, for the way back.
     user: clamav
     read_only: true
     tmpfs:
@@ -853,7 +857,7 @@ services:
     volumes:
       - ./clamav/clamd.conf:/etc/clamav/clamd.conf:ro
       - ./clamav/freshclam.conf:/etc/clamav/freshclam.conf:ro
-      - clamav_signatures:/var/lib/clamav
+      - clamav_signatures_debian:/var/lib/clamav
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -1400,7 +1404,7 @@ networks:
 
 volumes:
   # ClamAV's signatures. Downloaded again when lost; not data, not backed up.
-  clamav_signatures:
+  clamav_signatures_debian:
 
   # Temporary upload bytes, shared by `web`, `intake-reader` and `intake-sweeper`
   # and by nothing else.
