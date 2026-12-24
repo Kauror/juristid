@@ -98,7 +98,7 @@ def receive(raw: Any) -> Offer | None:
     """Take the host's word in place of the one before. ``None``: nothing may be published."""
     offer = _read(raw)
     PublishingOffer.objects.update_or_create(
-        id=1, defaults={"received_at": timezone.now(), "content": raw}
+        id=1, defaults={"received_at": timezone.now(), "content": {"offer": raw}}
     )
     return offer
 
@@ -109,7 +109,7 @@ def latest() -> Offer | None:
     if row is None or timezone.now() - row.received_at > SILENT_AFTER:
         return None
     try:
-        return _read(row.content)
+        return _read(row.content["offer"])
     except DomainError:
         return None
 
