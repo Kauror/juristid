@@ -1,0 +1,44 @@
+{% extends "haldus/base.html" %}
+{% block title %}Vead · Haldus — {{ application_name|lower }}{% endblock %}
+
+{% comment %}
+  Haldus → Vead (docs/adr/0279): failures the web application recorded, one block per kind.
+  Names, codes and counts only; never an error's own message.
+{% endcomment %}
+
+{% block haldus_content %}
+  <section class="panel" aria-label="Periood">
+    <form method="get" class="filterbar">
+      <label>Periood
+        <select name="periood">{% for key, label in periods %}<option value="{{ key }}"{% if key == period %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      </label>
+      <button type="submit" class="button button--secondary">Näita</button>
+    </form>
+  </section>
+
+  <section class="panel vead" aria-label="Vead">
+    {% for kind in kinds %}
+    <details class="disclosure">
+      <summary class="disclosure__summary">{{ kind.reason }}{% if kind.new %} <span class="statechip statechip--problem">Uus</span>{% endif %}
+        <span class="regwatch__meta">{{ kind.page }} · {{ kind.press }} · {{ kind.count }}× · viimati {{ kind.last_at|date:"j.n.Y H:i" }}</span></summary>
+      <dl class="detailgrid">
+        {% if kind.service %}<div><dt>Teenus</dt><dd>{{ kind.service }}</dd></div>{% endif %}
+        {% if kind.error %}<div><dt>Vea liik</dt><dd class="mono acctid">{{ kind.error }}</dd></div>{% endif %}
+        {% if kind.place %}<div><dt>Koht koodis</dt><dd class="mono acctid">{{ kind.place }}</dd></div>{% endif %}
+      </dl>
+      <div class="accttable"><table class="data-table vead__table" aria-label="{{ kind.reason }}">
+        <thead><tr><th scope="col">Aeg</th><th scope="col">Teema</th><th scope="col">Roll</th><th scope="col">Versioon</th><th scope="col">Kordi</th></tr></thead>
+        <tbody>{% for row in kind.rows %}<tr>
+          <td data-label="Aeg">{{ row.last_at|date:"j.n.Y H:i" }}</td>
+          <td data-label="Teema">{% if row.matter %}<a href="{% url 'matters:matter_detail' row.matter.pk %}">{{ row.matter.display_reference }}</a>{% else %}—{% endif %}</td>
+          <td data-label="Roll">{{ row.role }}</td>
+          <td class="mono" data-label="Versioon">{{ row.release|default:"—" }}</td>
+          <td data-label="Kordi">{{ row.count }}</td>
+        </tr>{% endfor %}</tbody>
+      </table></div>
+    </details>
+    {% empty %}
+    <p class="regwatch__meta">Vigu ei ole.</p>
+    {% endfor %}
+  </section>
+{% endblock %}

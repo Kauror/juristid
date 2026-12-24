@@ -41,7 +41,8 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import QuerySet
 
-from app.core import prompt_data
+from app.core import failures, prompt_data
+from app.core.models import FailureReason
 from app.riigikogu.enums import AnalysisStatus, AnalysisType
 from app.riigikogu.models import Analysis, Bill
 
@@ -118,12 +119,18 @@ class AnthropicModel:
         # Disabled in production (ADR 0227); when an owner turns it on, its requests
         # are in the ledger like the others'.
         rec = recorder.Recorder(self.service, self.name)
-        client = ai_call.make_client(ai_call.SWEEP_TIMEOUT, rec)
+        try:
+            client = ai_call.make_client(ai_call.SWEEP_TIMEOUT, rec)
+        except Exception as error:
+            ai_call.tell_failure(self.service, ai_call.failure_kind(error), error=error)
+            raise
         rec.begin()
         try:
             return self._ask(client, rec, system, prompt, schema)
         except Exception as error:
             rec.finish(error=error, outcome=Outcome.FAILED)
+            # `run` keeps the failure on its row; a person who waits is told of it too.
+            ai_call.tell_failure(self.service, ai_call.failure_kind(error), error=error)
             raise
 
     def _ask(
@@ -143,13 +150,16 @@ class AnthropicModel:
         )
         if response.stop_reason != "end_turn":
             rec.finish(response=response, outcome=Outcome.INCOMPLETE)
-            raise RuntimeError(f"stop_reason {response.stop_reason}")
+            stopped = RuntimeError(f"stop_reason {response.stop_reason}")
+            failures.note(error=stopped, reason=FailureReason.INCOMPLETE, service=self.service)
+            raise stopped
         text = "".join(getattr(block, "text", "") for block in response.content)
         usage = getattr(response, "usage", None)
         try:
             parsed = json.loads(text)
-        except ValueError:
+        except ValueError as error:
             rec.finish(response=response, outcome=Outcome.UNREADABLE)
+            failures.note(error=error, reason=FailureReason.UNREADABLE, service=self.service)
             raise
         rec.finish(
             response=response,

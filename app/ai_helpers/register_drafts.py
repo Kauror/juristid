@@ -44,6 +44,7 @@ from typing import Any
 
 from django.conf import settings
 
+from app.core import failures
 from app.riigikogu import analysis, documents, versions
 from app.riigikogu.enums import AnalysisStatus, AnalysisType, TextStatus
 from app.riigikogu.models import Analysis
@@ -291,7 +292,8 @@ def _source(version: Version, deadline: float) -> analysis.Source | None:
             return None
         remote = named[0]
         raw = get_bytes(remote.host, remote.path, deadline=deadline)
-    except FetchError:
+    except FetchError as error:
+        failures.note(error=error, service="register")
         return None
     if remote.name.casefold().endswith((".asice", ".bdoc")):
         candidates = _inner_files(raw)

@@ -59,7 +59,7 @@ from app.ai_helpers import koda_said, outcomes, runner, switches
 from app.ai_helpers import teema as ai_teema
 from app.ai_helpers.enums import Helper, ListingState, ProposalStatus
 from app.ai_helpers.models import FindingDecision, HelperSwitch, PastPositions
-from app.core import outbound, prompt_data
+from app.core import failures, outbound, prompt_data
 from app.core.enums import Visibility
 from app.core.errors import DomainError
 from app.matters.models import Matter
@@ -402,6 +402,8 @@ def ask_one(
     )
     result.sent += 1
     sent = [str(s.pk) for s, _summary_text, _excerpt_text in candidates]
+    if isinstance(answers, ai_call.Failure) and runner.cut_short(result):
+        return None  # cut off by the step's time: not one of the Teema's `MAX_ATTEMPTS`
     if isinstance(answers, ai_call.Failure):
         result.failed += 1
         return _save(
@@ -436,14 +438,18 @@ def run(switch: HelperSwitch, limit: int, dry_run: bool, client: Any = None) -> 
     result.considered = len(matters)
     if dry_run:
         return result
-    for matter in matters:
+    for at, matter in enumerate(matters):
         if result.stopped:
             break
         try:
             ask_one(matter, result, client)
-        except Exception:  # one Teema's failure is never the next one's
+        except Exception as error:  # one Teema's failure is never the next one's
             logger.exception("ai helper past positions: %s", matter.pk)
+            failures.note(error=error, matter_id=matter.pk)
             result.failed += 1
+        if result.out_of_time:
+            runner.leave(result, len(matters) - at)
+            break
     return result
 
 
@@ -574,7 +580,8 @@ def run_now(user: Any, matter: Any, client: Any = None) -> str:
         ):
             raise DomainError(ALREADY_SEARCHED)
         result = runner.Result(Helper.PAST_POSITIONS)
-        row = ask_one(matter, result, client, viewer=user, timeout=NOW_TIMEOUT)
+        with ai_call.by_button():
+            row = ask_one(matter, result, client, viewer=user, timeout=NOW_TIMEOUT)
     if row is None or row.status != ListingState.DONE:
         raise DomainError(runner.FAILED.capitalize() + ".")
     return ""  # the tab shows what was found

@@ -557,6 +557,9 @@ OPERATIONAL_MODELS = frozenset(
         # swapped and while a backup is verified, so it is restored and reported
         # but never compared; a restore that lost it would lose a log, not a record.
         "mcp_writes.McpToolCall",
+        # The failure list (docs/adr/0279): it grows whenever something fails, also while a
+        # release is swapped, and is purged after 90 days. A log, not a record.
+        "core.RecordedFailure",
     }
 )
 

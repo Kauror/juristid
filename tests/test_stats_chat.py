@@ -383,6 +383,38 @@ def test_the_key_file_gives_the_key_line_and_nothing_else(on, tmp_path):
 
 
 @pytest.mark.django_db
+def test_kaivita_kohe_sends_the_key_as_kysi_does(on, monkeypatch):
+    """The AI helpers' button reads the same key file; whatever header the SDK uses, it is one."""
+    import functools
+
+    import anthropic
+    import httpx2
+
+    from app.ai_usage.recorder import Recorder
+    from app.register_watch import ai_call
+
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    seen = []
+
+    def answer(request):
+        seen.append({k: v for k, v in request.headers.items() if "test-key-not-real" in v})
+        return httpx2.Response(400, json={})
+
+    monkeypatch.setattr(
+        anthropic,
+        "DefaultHttpxClient",
+        functools.partial(anthropic.DefaultHttpxClient, transport=httpx2.MockTransport(answer)),
+    )
+    with ai_call.by_button():
+        for make in (ai_call.make_client, loop._make_client):
+            with pytest.raises(anthropic.BadRequestError):
+                make(5.0, Recorder("x", "m")).beta.messages.create(
+                    model="m", max_tokens=1, messages=[{"role": "user", "content": "x"}]
+                )
+    assert len(seen) == 2 and seen[0] and seen[0] == seen[1]
+
+
+@pytest.mark.django_db
 def test_without_a_model_key_nothing_is_sent(on, monkeypatch):
     on.STATS_CHAT_KEY_FILE = ""
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
