@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import pathlib
@@ -58,6 +59,68 @@ def test_the_tag_it_makes_is_the_one_an_updater_looks_for(jobs):
     text = str(jobs["publish"]["steps"][-1]["run"])
     assert 'gh release create "test-$SEQUENCE"' in text
     assert '"live-$SEQUENCE"' not in text
+
+
+def test_the_tag_stands_where_github_lets_a_workflow_put_it(jobs):
+    """A commit whose workflow files differ from main's is refused to this token."""
+    assert "--target main" in str(jobs["publish"]["steps"][-1]["run"])
+
+
+# -- what was released before, when a key has been replaced ----------------------------------------
+
+
+class Keys:
+    def __init__(self, tmp: pathlib.Path) -> None:
+        self.tmp = tmp
+        (tmp / "history").write_text("# nothing yet\n")
+        (tmp / "signers").write_text("")
+
+    def keygen(self, *args: str) -> None:
+        tool = shutil.which("ssh-keygen") or "ssh-keygen"
+        subprocess.run([tool, *args], cwd=self.tmp, check=True, capture_output=True, text=True)  # noqa: S603
+
+    def signed(self, tag: str, key: str) -> None:
+        if not (self.tmp / key).exists():
+            self.keygen("-q", "-t", "ed25519", "-N", "", "-f", key)
+        (self.tmp / tag).write_text(f"the document of {tag}\n", newline="\n")
+        self.keygen("-q", "-Y", "sign", "-f", key, "-n", "juristid-release-test", tag)
+
+    def believe(self, *keys: str) -> None:
+        lines = [
+            f"juristid-release-test {(self.tmp / f'{key}.pub').read_text().strip()}\n"
+            for key in keys
+        ]
+        (self.tmp / "signers").write_text("".join(lines), newline="\n")
+
+    def name(self, tag: str) -> None:
+        sha = hashlib.sha256((self.tmp / tag).read_bytes()).hexdigest()
+        with (self.tmp / "history").open("a", newline="\n") as history:
+            history.write(f"{tag} test {sha}  # exposed\n")
+
+    def ours(self, tag: str, kind: str = "test") -> bool:
+        script = (ROOT / "scripts" / "ci" / "earlier_release.sh").as_posix()
+        args = [BASH, script, tag, kind, tag, f"{tag}.sig", "signers", "history"]
+        done = subprocess.run(args, cwd=self.tmp, capture_output=True, text=True)  # noqa: S603
+        return done.returncode == 0
+
+
+def test_a_replaced_key_leaves_the_history_and_can_add_nothing_to_it(tmp_path):
+    keys = Keys(tmp_path)
+    keys.signed("test-2", "exposed")
+    keys.signed("test-4", "spare")
+    keys.believe("exposed", "spare")
+    assert keys.ours("test-2") and keys.ours("test-4")
+
+    keys.believe("spare")
+    assert keys.ours("test-4") and not keys.ours("test-2")
+    keys.name("test-2")
+    assert keys.ours("test-2") and not keys.ours("test-2", "live")
+
+    # Whoever has the old key signs something new, or changes what is named.
+    keys.signed("test-6", "exposed")
+    assert not keys.ours("test-6")
+    (tmp_path / "test-2").write_text("another document\n", newline="\n")
+    assert not keys.ours("test-2")
 
 
 # -- the documents, written from a real history --------------------------------------------------
@@ -190,10 +253,15 @@ def test_the_next_one_has_its_way_back_when_it_is_proved(release):
     release.released(2)
     said = release.write(2, [1])
     assert "not proven on the new schema" in said
+    assert (
+        f"NOT PROVED: previous-on-new-schema.yml has not passed on main for {release.versions[2]}"
+        in (said)
+    )
+    assert "cannot be installed at night, and there is no way back" in said
     assert not (release.dir / "out" / "live-return.json").exists()
 
     release.prove(2, 1)
-    release.write(2, [1])
+    assert "NOT PROVED" not in release.write(2, [1])
     new, back = release.out("live-release"), release.out("live-return")
     assert (new["sequence"], back["sequence"]) == (4, 5)
     assert [entry["lines"] for entry in new["changes"]] == [["Kolmas."], ["Teine."]]

@@ -32,6 +32,11 @@ git show "$(plan .previous_revision):docs/release-notes/uuendused.toml" >"$DIR/n
 mkdir -p "$DIR/out"
 say() { echo "$*" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"; }
 say "$VERSION is release $sequence; new migrations: $(plan '.migrations | join(", ") | if . == "" then "none" else . end')"
+while read -r version; do
+  say "NOT PROVED: previous-on-new-schema.yml has not passed on main for $TARGET over $version."
+  say "  Lost: this version cannot be installed at night, and there is no way back from it."
+  say "  To keep them: look at that run, or start it, and then sign again (docs/adr/0276, rule 4)."
+done < <(plan '.unproven[]')
 for class in test live; do
   before=()
   [ -z "$previous" ] || before=(--previous "$DIR/documents/$class/test-$previous.json")

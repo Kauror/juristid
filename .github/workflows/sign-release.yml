@@ -50,7 +50,6 @@ jobs:
       actions: read
     outputs:
       sequence: ${{ steps.documents.outputs.sequence }}
-      target: ${{ steps.image.outputs.target }}
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -132,8 +131,7 @@ jobs:
             for class in test live; do
               file="$RUNNER_TEMP/earlier/$tag/release.json"
               [ "$class" = test ] || file="$RUNNER_TEMP/earlier/$tag/live-release.json"
-              ssh-keygen -Y verify -f deploy/release-signers -I "juristid-release-$class" -n "juristid-release-$class" -s "$file.sig" <"$file" >/dev/null ||
-                { echo "$tag: the $class document has no signature of ours"; exit 1; }
+              bash scripts/ci/earlier_release.sh "$tag" "$class" "$file" "$file.sig" deploy/release-signers deploy/release-history.txt
               cp "$file" "$RUNNER_TEMP/documents/$class/$tag.json"
             done
           done <"$RUNNER_TEMP/released"
@@ -227,7 +225,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           SEQUENCE: ${{ needs.prepare.outputs.sequence }}
-          TARGET: ${{ needs.prepare.outputs.target }}
           VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
@@ -241,6 +238,8 @@ jobs:
             to="$name"; [ "$name" != test-release.json ] || to=release.json
             cp "$file" "assets/$to"; cp "signed-$class/$name.sig" "assets/$to.sig"
           done
-          gh release create "test-$SEQUENCE" --target "$TARGET" --latest=false --title "$VERSION, for the test server" \
+          # The tag stands on main's newest commit, not on the version's: GitHub refuses this token a tag on a commit whose
+          # workflow files differ from main's. It is only a name; the version's commit is in the signed document.
+          gh release create "test-$SEQUENCE" --target main --latest=false --title "$VERSION, for the test server" \
             --notes "Signed by GitHub for the test server. A live server also needs the test server's signature." \
             assets/* archive/*.tar.gz
