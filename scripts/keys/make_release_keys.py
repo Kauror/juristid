@@ -197,6 +197,7 @@ def make(repository: str, sticks: list[Path], made: Made) -> None:
         lines.append(
             signer(principal, key_for_github(repository, f"release-{name}", made), principal)
         )
+    made.files.append(SIGNERS)
     SIGNERS.write_text("".join(sorted(lines)), encoding="ascii", newline="\n")
 
 

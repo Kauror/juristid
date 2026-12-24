@@ -242,6 +242,18 @@ def test_a_copy_that_fails_names_the_spare_that_was_made(github, sticks, capsys,
     assert not github.secrets
 
 
+@needs_ssh
+def test_a_list_written_halfway_is_named_too(github, sticks, capsys, monkeypatch):
+    class Full(type(program.SIGNERS)):
+        def write_text(self, text, **options):
+            super().write_text(text[:20], **options)
+            raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(program, "SIGNERS", Full(program.SIGNERS))
+    assert program.main([str(s) for s in sticks]) == 1
+    assert f"the file {program.SIGNERS}\n" in capsys.readouterr().out
+
+
 @pytest.mark.parametrize(
     ("error", "says"),
     [
