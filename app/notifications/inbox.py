@@ -80,6 +80,7 @@ TYPE_ASSIGNMENT = "assignment"
 TYPE_PERSONAL = "personal"
 TYPE_REGISTER = "register"
 TYPE_CANDIDATES = "candidates"
+TYPE_REGISTER_ALERT = "register_alert"
 
 #: Where an item is listed on `/teavitused/`.
 SECTION_ACTION = "action"
@@ -97,6 +98,7 @@ TYPE_RANK = {
     TYPE_PERSONAL: 3,
     TYPE_REGISTER: 4,
     TYPE_CANDIDATES: 5,
+    TYPE_REGISTER_ALERT: 6,
 }
 
 #: The one state vocabulary the panel, the page and the block draw.
@@ -193,6 +195,8 @@ _ROUTES: dict[tuple[str, str], tuple[str, str]] = {
     (TYPE_REGISTER, "unread"): ("notifications:register_unread", "pk"),
     (TYPE_CANDIDATES, "read"): ("notifications:candidates_read", "pk"),
     (TYPE_CANDIDATES, "unread"): ("notifications:candidates_unread", "pk"),
+    (TYPE_REGISTER_ALERT, "read"): ("notifications:register_alert_read", "pk"),
+    (TYPE_REGISTER_ALERT, "unread"): ("notifications:register_alert_unread", "pk"),
 }
 
 
@@ -549,6 +553,39 @@ def _candidates_items(user: Any) -> list[InboxItem]:
     return [candidates_item(row) for row in candidate_notices.due_unread(user)]
 
 
+def register_alert_item(
+    row: Any, *, state: str = STATE_UNREAD, can_unread: bool = False
+) -> InboxItem:
+    """An administrator's «Registri kontroll ebaõnnestus» (docs/adr/0276)."""
+    from app.register_watch import coverage
+
+    unread = state == STATE_UNREAD
+    day = timezone.localtime(row.created_at).date()
+    return InboxItem(
+        type=TYPE_REGISTER_ALERT,
+        kind=INFO,
+        title=coverage.FAILING_LEAD.rstrip("."),
+        label="Registrite jälgimine",
+        date=day,
+        date_label=format_estonian_date(day),
+        url=reverse("haldus:register_watch_sources"),
+        is_unread=unread,
+        pk=row.pk,
+        section=SECTION_INFO,
+        can_read=unread,
+        note=coverage.alert_sentence(row),
+        at=row.created_at,
+        state=state,
+        can_unread=can_unread,
+    )
+
+
+def _register_alert_items(user: Any) -> list[InboxItem]:
+    from app.register_watch import coverage
+
+    return [register_alert_item(row) for row in coverage.due_unread(user)]
+
+
 def inbox_for(user: Any, today: date | None = None) -> list[InboxItem]:
     """Everything awaiting the signed-in reader's attention now, in one order."""
     if not _signed_in(user):
@@ -562,6 +599,7 @@ def inbox_for(user: Any, today: date | None = None) -> list[InboxItem]:
     items += _personal_items(user, day)
     items += _register_items(user)
     items += _candidates_items(user)
+    items += _register_alert_items(user)
     return sorted(items, key=lambda item: item.sort_key)
 
 
@@ -579,7 +617,7 @@ def inbox_count(user: Any, today: date | None = None) -> int:
     if not _signed_in(user):
         return 0
     from app.notifications import personal
-    from app.register_watch import candidate_notices, notices
+    from app.register_watch import candidate_notices, coverage, notices
 
     day = _today(today)
     return count_together(
@@ -589,6 +627,7 @@ def inbox_count(user: Any, today: date | None = None) -> int:
         personal.due_unread(user, day),
         notices.due_unread(user),
         candidate_notices.due_unread(user),
+        coverage.due_unread(user),
     )
 
 
@@ -598,7 +637,7 @@ def count_together(*populations: QuerySet[Any]) -> int:
     Each population keeps its own query — its own authorization and rules, as
     built by its own module — and is counted exactly as ``.count()`` counts it:
     the rows the query yields, joins and ``DISTINCT`` included. Only the round
-    trips are shared: six ``COUNT``s on every page load became one. An empty
+    trips are shared: seven ``COUNT``s on every page load became one. An empty
     population (``.none()``, a reader without business read) adds nothing and
     is not sent.
     """

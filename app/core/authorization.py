@@ -295,6 +295,19 @@ def is_technical_administrator_account(user: object | None) -> bool:
     return stored == UserRole.ADMINISTRATOR.value
 
 
+def is_administrator(user: object | None) -> bool:
+    """Whether this active person looks after the application: may manage accounts,
+    or acts as the technical administrator.
+
+    For telling the right people that something needs them (docs/adr/0276), never
+    for letting anybody do anything: `may_administer_accounts` answers that.
+    """
+    return (
+        has_capability(user, Capability.MANAGE_ACCOUNTS)
+        or acting_role(user) == UserRole.ADMINISTRATOR.value
+    )
+
+
 def may_view_department_management(user: object | None) -> bool:
     """The Osakond page's *Meeskond* and *Tehtud*, and a colleague's Minu asjad.
 

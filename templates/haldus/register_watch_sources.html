@@ -2,13 +2,33 @@
 {% block title %}Allikad · Registrite jälgimine · Haldus — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
-  Every register search the watch runs, per Teema the reader may see: the
+  First every register and whether it is read (ADR 0276). Then every register
+  search the watch runs, per Teema the reader may see: the
   register, what it asks for, when it last answered and its last error
   (ADR 0217 §8). The search words are changed on the Teema, not here.
 {% endcomment %}
 
 {% block haldus_content %}
   {% include "haldus/_register_watch_nav.html" %}
+  <section class="panel" aria-labelledby="regwatchlog-registers">
+    <h2 class="acctsection__title" id="regwatchlog-registers">Registrid</h2>
+    <div class="accttable">
+      <table class="data-table">
+        <thead>
+          <tr><th scope="col">Register</th><th scope="col">Seis</th><th scope="col">Viimati loetud</th></tr>
+        </thead>
+        <tbody>
+          {% for register in registers %}
+            <tr>
+              <td><a href="{{ register.url }}" rel="noopener noreferrer" target="_blank">{{ register.name }}</a></td>
+              <td><span class="statechip statechip--{{ register.chip }}">{{ register.state }}</span></td>
+              <td class="regwatchlog__nowrap">{{ register.last_read_at|date:"j.n.Y H:i"|default:"—" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
   <section class="panel" aria-labelledby="regwatchlog-sources">
     <h2 class="acctsection__title" id="regwatchlog-sources">Allikad · {{ targets|length }}{% if failing %} · <span class="statechip statechip--problem">{{ failing }} veaga</span>{% endif %}</h2>
     {% if targets %}

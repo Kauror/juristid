@@ -118,19 +118,6 @@ def waiting_count(user: Any, matter: Any) -> int:
     return sum(row) if row else 0
 
 
-#: Senders whose document registers the watch does not read (ADR 0217 §3 and
-#: `docs/adr/0217`'s «deliberately not read»): their Teemad are not updated
-#: automatically, and the tab says so instead of waiting for nothing.
-UNREAD_REGISTERS = frozenset(
-    {
-        "Siseministeerium",
-        "Regionaal- ja Põllumajandusministeerium",
-        "Maaeluministeerium",
-        "Välisministeerium",
-        "Riigikantselei",
-    }
-)
-
 #: The «Registritest» tab's three states besides being watched.
 CLOSED_LINE = "Lõpetatud teemat registrites ei jälgita."
 #: A restricted or TEST Teema: nothing about it leaves the application, its
@@ -138,10 +125,6 @@ CLOSED_LINE = "Lõpetatud teemat registrites ei jälgita."
 NOT_SENT_LINE = (
     "Piiratud ligipääsuga või testteemat registrites ei jälgita: selle pealkirja ega "
     "otsingusõnu ei saadeta väljapoole."
-)
-UNREAD_LINE = (
-    "Seda teemat ei uuendata automaatselt: {sender} dokumendiregistrit ei saa masinaga "
-    "lugeda. Kontrolli registrit käsitsi."
 )
 UNKNOWN_LINE = (
     "Seda teemat ei uuendata automaatselt: pealkirjast ega saatjast ei selgu, millises "
@@ -153,36 +136,25 @@ WATCHED_LINE = (
 )
 
 
-def _sender_name(matter: Any) -> str:
-    """The Teema's ministry as the watch would read it: confirmed sender, else the proposed one."""
-    for organisation in matter.source_organisations.all():
-        return str(organisation.name)
-    suggestion = getattr(matter, "classification_suggestion", None)
-    sender = suggestion.sender if suggestion is not None else None
-    return str(sender.name) if sender is not None else ""
-
-
-def watch_state(matter: Any, watching: list[Any]) -> dict[str, str]:
-    """Whether the nightly check covers this Teema, and the one line that says so.
+def watch_state(matter: Any, watching: list[Any]) -> dict[str, Any]:
+    """Whether the nightly check covers this Teema, and what the tab says about it.
 
     Watched when it already has an active source, or when the next run would
-    give it one (`watch.ensure_targets`: a bill number in the title, or words
-    from the title in its ministry's register). Read without the network.
+    give it one (`coverage.is_watched`). Read without the network. ``notes`` are
+    the same ones the Teema's page carries (ADR 0276) and stand in place of the
+    line: a register nobody could read is not «checked every night».
     """
-    from app.register_watch import outbound, phrases
-    from app.register_watch.sources import riigikogu
+    from app.register_watch import coverage, outbound
 
     if not matter.is_open:
         return {"state": "closed", "line": CLOSED_LINE}
     if not outbound.may_send(matter):
         return {"state": "not_sent", "line": NOT_SENT_LINE}
-    if watching or riigikogu.bill_mark(matter.title) is not None:
+    notes = coverage.notes(matter, watching)
+    if notes:
+        return {"state": notes[0].kind, "line": "", "notes": notes}
+    if coverage.is_watched(matter, watching):
         return {"state": "watched", "line": WATCHED_LINE}
-    if phrases.ministry_source(matter) is not None and phrases.words(matter.title):
-        return {"state": "watched", "line": WATCHED_LINE}
-    sender = _sender_name(matter)
-    if sender in UNREAD_REGISTERS:
-        return {"state": "unread", "line": UNREAD_LINE.format(sender=sender)}
     return {"state": "unknown", "line": UNKNOWN_LINE}
 
 

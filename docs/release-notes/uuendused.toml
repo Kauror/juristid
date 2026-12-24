@@ -54,6 +54,8 @@ changes = [
   # KO 24.12.2026 («filling in from the title, that's brilliant»; «let's dim those as well. Let's build those two things»; ADR 0130 muudatus 24.12). Kuupäev = paigalduse päev.
   "Uus teema: õigusakti liik täitub pealkirja järgi. Kui pealkirjas on näiteks «VTK» või «direktiivi ettepanek», on liik kohe valitud; kui pealkirja lõpus on eelnõu number, näiteks «(235 SE)», on valitud «Seadus» ja hetkeseis «Riigikogus». Sinu enda valikut see ei muuda.",
   "Teema: pealkirja all avanevas hetkeseisu loendis on tuhmimad need seisud, mida selle õigusakti puhul tavaliselt ei kasutata. Valida saab neid endiselt.",
+  # KO 24.12.2026 («we have to add a note to the topics that are for ministries that we cannot read»; «Never read. Yeah, the texts are fine.»; ADR 0276). Kuupäev = paigalduse päev.
+  "Teema: kui ministeeriumi dokumendiregistrit ei saa automaatselt lugeda, on teema lehel selle kohta märkus ja link registrisse. Märkus tuleb ka siis, kui registrit ei ole õnnestunud lugeda kolmel ööl järjest.",
 ]
 
 [[day]]

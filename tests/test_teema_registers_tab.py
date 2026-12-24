@@ -94,7 +94,8 @@ def test_a_teema_whose_ministry_register_cannot_be_read_says_so(client, speciali
 
     body = client.get(_tab(matter)).content.decode()
 
-    assert "Seda teemat ei uuendata automaatselt: Siseministeerium" in body
+    assert "Seda teemat registrist automaatselt ei uuendata." in body
+    assert "Siseministeeriumi dokumendiregistrit ei saa automaatselt lugeda." in body
     assert "Kontrolli registrit käsitsi." in body
     assert "regtab__state--unread" in body
 

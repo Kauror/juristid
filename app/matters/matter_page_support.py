@@ -714,6 +714,13 @@ def _without_column(request: HttpRequest) -> bool:
     return _on_documents_tab(request) or _on_registers_tab(request) or _on_ai_tab(request)
 
 
+def register_notes(matter: Matter) -> list[Any]:
+    """What the page says when this Teema's register is not being read."""
+    from app.register_watch import coverage
+
+    return coverage.notes(matter)
+
+
 def register_waiting_count(user: Any, matter: Matter) -> int:
     """`Registritest`'s badge; imported here, like the other register reads, lazily."""
     from app.register_watch.views import waiting_count
@@ -892,6 +899,9 @@ def _header_context(request: HttpRequest, matter: Matter) -> dict[str, Any]:
         # The `Registritest` tab's badge: documents the register watch found and
         # nobody has decided yet (docs/adr/0217). One count, none when closed.
         "register_waiting": register_waiting_count(request.user, matter),
+        # Its ministry's register is not read, or keeps failing (docs/adr/0276).
+        # Callable: asked only where `matter_banner.html` is drawn.
+        "register_notes": functools.cache(lambda: register_notes(matter)),
         # The «AI» tab (owner, 16.12.2026): None draws no tab; otherwise the
         # number of findings waiting. One query while every helper is off.
         "ai_waiting": ai_teema.tab_badge(request.user, matter, ai_teema.switched_on(request)),
