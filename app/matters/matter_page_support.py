@@ -183,6 +183,7 @@ from app.taxonomy.vocabulary import selectable_policy_areas
 from app.workflow.consistency import current_work_alerts
 from app.workflow.models import NextAction
 from app.workflow.selectors import stages_including
+from app.workflow.stage_guidance import ATYPICAL_STAGE_NOTE, atypical_stage_keys
 
 #: `?kaik=koik` reads the grouped `Teema käik` whole (AUD-008).
 TIMELINE_HISTORY_PARAM = "kaik"
@@ -828,6 +829,10 @@ def _header_context(request: HttpRequest, matter: Matter) -> dict[str, Any]:
         from app.legacy_import.lovable_closure_hold import effective_ownership
 
         own = effective_ownership(matter, own)
+    # The menu and its dimming read one list, and `Õigusakt` once for the two
+    # readers below (a no-op where the overview has prefetched it already).
+    stages = list(stages_including(matter.stage))
+    prefetch_related_objects([matter], "legal_instruments")
     return {
         "matter": matter,
         # A closure from Lovable held for Juristid-only work (TL-02): asked only
@@ -903,7 +908,14 @@ def _header_context(request: HttpRequest, matter: Matter) -> dict[str, Any]:
         # `Hetkeseis` being optional that refusal would read as a cleared stage
         # rather than as an error (app/workflow/selectors.py, docs/adr/0032
         # §Amendment).
-        "stages": stages_including(matter.stage),
+        "stages": stages,
+        # Which of them do not normally fit the file's `Õigusakt`: drawn quieter
+        # and still pressable (docs/adr/0130, amendment of 2026-12-24).
+        "atypical_stage_keys": atypical_stage_keys(
+            [stage.key for stage in stages],
+            [instrument.key for instrument in matter.legal_instruments.all()],
+        ),
+        "atypical_stage_note": ATYPICAL_STAGE_NOTE,
         "organisations": Organisation.objects.order_by("name"),
         # Resolved once here rather than read off the Matter inside the loop
         # over every organisation: the sender checkboxes iterate the whole
