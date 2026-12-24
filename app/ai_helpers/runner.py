@@ -16,6 +16,7 @@ from app.ai_helpers import spend, switches
 from app.ai_helpers.enums import Helper
 from app.ai_helpers.models import HelperSwitch
 from app.core import outbound
+from app.register_watch.sources import http
 
 logger = logging.getLogger(__name__)
 
@@ -29,11 +30,17 @@ NIGHTLY = (
     Helper.KODA_SAID,
     Helper.BILL_CHANGES,
     Helper.ADDRESSEES,
+    # Before the two that download from the Riigikogu: it reads nothing outside, takes
+    # seconds a Teema, and only asks about Teemad of the last two weeks.
+    Helper.PAST_POSITIONS,
     Helper.POSITIONS,
     Helper.OUTCOMES,
-    # Last: a new Teema's earlier positions wait a night more sooner than the others.
-    Helper.PAST_POSITIONS,
 )
+#: No request is started with less of the step's time left than this: it would be cut
+#: off half-way, and may still be paid for.
+LEAST_SECONDS = 60.0
+#: A request that failed with no more than this left was cut off by the step's time.
+CUT_SECONDS = 5.0
 
 OFF = "väljas"
 NOT_BUILT = "pole veel ehitatud"
@@ -55,6 +62,10 @@ class Result:
     notes: list[str] = field(default_factory=list)
     #: The night's spending limit stopped this helper before it had asked about everything.
     stopped: bool = False
+    #: The nightly step's time ran out before this helper was through, and how many of
+    #: tonight's items wait for the next night because of it. Never a failure, never a try.
+    out_of_time: bool = False
+    waiting: int = 0
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -66,6 +77,8 @@ class Result:
             "rejected": self.rejected,
             "failed": self.failed,
             "stopped": self.stopped,
+            "out_of_time": self.out_of_time,
+            "waiting": self.waiting,
         }
 
 
@@ -100,13 +113,42 @@ _gate: spend.Gate | spend.Open = spend.Open()
 
 
 def may_ask(result: Result) -> bool:
-    """Whether ``result``'s helper may send its next request; marks it stopped if not."""
-    if _gate.allows():
-        return True
-    if not result.stopped:
-        result.stopped = True
-        result.notes.append(spend.STOPPED)
-    return False
+    """Whether ``result``'s helper may send its next request; if not, marks it stopped by
+    the spending limit or out of the step's time."""
+    if not _gate.allows():
+        if not result.stopped:
+            result.stopped = True
+            result.notes.append(spend.STOPPED)
+        return False
+    left = http.remaining()
+    if left is not None and left < LEAST_SECONDS:
+        _time_over(result)
+        return False
+    return True
+
+
+def cut_short(result: Result, error: Exception | None = None) -> bool:
+    """Whether what just failed was cut off by the step's time (ADR 0231), not by the
+    model or the register: the item then waits for the next night and uses up no try."""
+    from app.riigikogu.client import OutOfTime
+
+    left = http.remaining()
+    if left is None or not (isinstance(error, OutOfTime) or left <= CUT_SECONDS):
+        return False
+    _time_over(result)
+    return True
+
+
+def _time_over(result: Result) -> None:
+    if not result.out_of_time:
+        result.out_of_time = True
+        result.notes.append(http.OUT_OF_TIME)
+
+
+def leave(result: Result, items: int) -> None:
+    """``items`` of tonight's were not reached: counted as waiting when time ran out."""
+    if result.out_of_time:
+        result.waiting += items
 
 
 def is_nightly() -> bool:

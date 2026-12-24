@@ -225,12 +225,16 @@ def run(switch: HelperSwitch, limit: int, dry_run: bool, model: Any = None) -> r
     result.considered = len(picked)
     if dry_run or not picked:
         return result
-    for bill_uuid in picked:
+    for at, bill_uuid in enumerate(picked):
         if not runner.may_ask(result):
-            break  # the night's spending limit: the rest are read on a later night
+            runner.leave(result, len(picked) - at)
+            break  # the night's spending limit or its time: the rest are read on a later night
         try:
             _one(switch, bill_uuid, model, result)
         except client.FetchError as error:
+            if runner.cut_short(result, error):
+                runner.leave(result, len(picked) - at)
+                break
             logger.warning("ai helper positions: %s: %s", bill_uuid, type(error).__name__)
             result.failed += 1
     return result

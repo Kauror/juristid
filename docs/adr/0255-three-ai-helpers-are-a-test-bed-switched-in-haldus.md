@@ -213,3 +213,18 @@ helper's line now goes where opinions are read.
 - `prompt_data.PROMPT_TAGS` names `letter`, the tag «Arvamuse adressaadid» wraps the sent
   letter in. `tests/test_prompt_data.py` scans every prompt module for the data tags it
   uses and fails on one `PROMPT_TAGS` does not name, so a new helper cannot skip it (S-05).
+
+## Amendment 24.12.2026: running out of the step's time is a wait, not a failure
+
+On the nights of 22 and 24.12.2026 the step's 20 usable minutes ended in «Teiste seisukohad».
+Every item after that was counted as not answered, and «Varasemad seisukohad» and the listing
+of an opinion's proposals each lost one of their three tries without a request being made.
+
+- `runner.may_ask` also stops a helper with under a minute (`LEAST_SECONDS`) of the step's
+  time left. An item cut off by the time (`runner.cut_short`) is not a failure and uses up
+  no try. What is left is counted as waiting (`Result.waiting`) and taken on a later night.
+- The night's result names each helper that ran out of time and how many of tonight's items
+  wait. One such night is a good night. The same helper out of time `OUT_OF_TIME_NIGHTS`
+  (three) nights in a row is PARTIAL, which the monitor reports.
+- «Varasemad seisukohad» runs before «Teiste seisukohad»: it downloads nothing and takes
+  seconds a Teema.

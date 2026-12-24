@@ -155,7 +155,7 @@ def classify(
     elif step == "survey-stats":
         found = _survey_stats(rc, reported)
     elif step == "ai-helpers":
-        found = _ai_helpers(rc, reported)
+        found = _ai_helpers(since, rc, reported)
     else:
         raise ValueError(f"unknown step: {step}")
     return _supervised(found, rc)
@@ -634,11 +634,40 @@ def _survey_stats(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
     return StepOutcome(step, FAILED, f"unknown status {status[:20]!r}", counts)
 
 
-def _ai_helpers(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
+#: The same helper out of time this many nights in a row is a night the monitor reports.
+OUT_OF_TIME_NIGHTS = 3
+
+
+def _nights_out_of_time(helper: str, since: dt.datetime) -> int:
+    """How many nights in a row ``helper`` has run out of time, tonight's included, from the
+    counts the earlier nights' records keep (at most `OUT_OF_TIME_NIGHTS`)."""
+    from app.core.models import NightlyStepRecord
+
+    nights = 1
+    earlier = NightlyStepRecord.objects.filter(
+        step="ai-helpers",
+        manual=False,
+        cycle_start__lt=since,
+        cycle_start__gte=since - dt.timedelta(days=OUT_OF_TIME_NIGHTS - 1, hours=12),
+    ).order_by("-cycle_start")
+    before = since
+    for record in earlier[: OUT_OF_TIME_NIGHTS - 1]:
+        gap = before - record.cycle_start  # a night with no record breaks the row
+        if gap > dt.timedelta(hours=36) or f"waiting_{helper}" not in (record.counts or {}):
+            break
+        before = record.cycle_start
+        nights += 1
+    return nights
+
+
+def _ai_helpers(since: dt.datetime, rc: int, reported: dict[str, Any] | None) -> StepOutcome:
     """The AI helpers that are switched on in Haldus (ADR 0255 amendment 15.12.2026): the
     command's own machine line. Every helper off is a deliberate skip; a helper that
     raised, or a model that answered none of the requests sent, is a failure; the night's
-    spending limit stopping them is a good night (the rest waits for the next)."""
+    spending limit stopping them is a good night (the rest waits for the next).
+
+    The step's time running out is said, with how many items wait, and is a good night too
+    until the same helper has run out `OUT_OF_TIME_NIGHTS` nights in a row: then PARTIAL."""
     step = "ai-helpers"
     if reported is None:
         if rc != 0:
@@ -654,6 +683,12 @@ def _ai_helpers(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
         return StepOutcome(step, SKIPPED_DELIBERATE, "every helper is switched off", counts)
     broken = [str(name) for name in reported.get("failed") or []]
     stopped = " (spending limit reached; the rest next night)" if reported.get("stopped") else ""
+    waiting = {str(h)[:20]: int(n or 0) for h, n in (reported.get("out_of_time") or {}).items()}
+    counts.update({f"waiting_{h}": n for h, n in waiting.items()})
+    long = [h for h in waiting if _nights_out_of_time(h, since) >= OUT_OF_TIME_NIGHTS]
+    if waiting:
+        names = ", ".join(f"{h} {n}" for h, n in waiting.items())
+        stopped += f"; out of time, waiting for the next night: {names}"
     if broken:
         outcome = PARTIAL if len(broken) < len(on) else FAILED
         return StepOutcome(step, outcome, f"failed: {', '.join(broken)[:120]}", counts)
@@ -665,7 +700,14 @@ def _ai_helpers(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
         return StepOutcome(
             step, PARTIAL, f"{counts['failed']} of {counts['sent']} not answered{stopped}", counts
         )
-    if not counts["sent"]:
+    if long:
+        return StepOutcome(
+            step,
+            PARTIAL,
+            f"out of time {OUT_OF_TIME_NIGHTS} nights in a row: {', '.join(long)}{stopped}",
+            counts,
+        )
+    if not counts["sent"] and not waiting:
         return StepOutcome(step, SUCCEEDED_NO_NEW, f"nothing new to ask about{stopped}", counts)
     return StepOutcome(
         step, SUCCEEDED, f"{counts['sent']} asked, {counts['kept']} proposals{stopped}", counts

@@ -402,6 +402,8 @@ def ask_one(
     )
     result.sent += 1
     sent = [str(s.pk) for s, _summary_text, _excerpt_text in candidates]
+    if isinstance(answers, ai_call.Failure) and runner.cut_short(result):
+        return None  # cut off by the step's time: not one of the Teema's `MAX_ATTEMPTS`
     if isinstance(answers, ai_call.Failure):
         result.failed += 1
         return _save(
@@ -436,7 +438,7 @@ def run(switch: HelperSwitch, limit: int, dry_run: bool, client: Any = None) -> 
     result.considered = len(matters)
     if dry_run:
         return result
-    for matter in matters:
+    for at, matter in enumerate(matters):
         if result.stopped:
             break
         try:
@@ -444,6 +446,9 @@ def run(switch: HelperSwitch, limit: int, dry_run: bool, client: Any = None) -> 
         except Exception:  # one Teema's failure is never the next one's
             logger.exception("ai helper past positions: %s", matter.pk)
             result.failed += 1
+        if result.out_of_time:
+            runner.leave(result, len(matters) - at)
+            break
     return result
 
 
