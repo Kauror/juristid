@@ -42,6 +42,7 @@ from django.db.models import Q
 from app.ai_helpers import outcomes, register_drafts, runner
 from app.ai_helpers.enums import Outcome, ProposalStage, ProposalStatus
 from app.ai_helpers.models import HelperSwitch, KodaProposal, ProposalOutcome
+from app.core import failures
 from app.riigikogu import analysis, bills, client, documents
 from app.riigikogu.enums import AnalysisStatus, AnalysisType, TextStatus
 from app.riigikogu.models import Analysis, Bill
@@ -219,6 +220,7 @@ def step(
             if runner.cut_short(result, error):
                 runner.leave(result, len(picked) - at)
                 break
+            failures.note(error=error, service="riigikogu")
             logger.warning("ai helper outcomes: adopted %s: %s", bill.uuid, type(error).__name__)
             result.failed += 1
             continue  # not checked: its place stays, behind the bills checked longest ago

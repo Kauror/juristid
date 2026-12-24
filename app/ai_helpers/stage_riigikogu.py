@@ -46,6 +46,7 @@ from app.ai_helpers import outcomes, runner
 from app.ai_helpers.bill_changes import PREFERRED, READING_ORDER, Candidate, _source, texts_of
 from app.ai_helpers.enums import ProposalStage
 from app.ai_helpers.models import HelperSwitch, KodaProposal, ProposalOutcome
+from app.core import failures
 from app.register_watch.sources.items import parse_day
 from app.register_watch.sources.riigikogu import READINGS
 from app.riigikogu import analysis, bills, client, evidence, organisation, versions
@@ -132,6 +133,7 @@ def step(
             if runner.cut_short(result, error):
                 runner.leave(result, len(picked) - at)
                 break
+            failures.note(error=error, service="riigikogu")
             logger.warning(
                 "ai helper outcomes: riigikogu %s: %s", one.bill.uuid, type(error).__name__
             )

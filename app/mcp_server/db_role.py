@@ -96,6 +96,8 @@ WITHHELD_TABLES = (
     "stats_chat_question",
     # Django's database cache (OAuth replay keys among others); `mcp` uses no cache.
     "core_cache",
+    # The failure list (docs/adr/0279): the administrators' page, nothing a tool reads.
+    "core_recordedfailure",
     # People, with the PBKDF2 hash of a personal password (SEC-FOLLOWUPS C(1),
     # r106): the MCP processes read them through the view `accounts_user_mcp`,
     # whose `password` is only the unusable marker (app/accounts/mcp_view.py).

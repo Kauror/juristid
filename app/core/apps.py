@@ -7,4 +7,12 @@ class CoreConfig(AppConfig):
     verbose_name = "Alus"
 
     def ready(self) -> None:
-        from app.core import checks  # noqa: F401  (registers system checks)
+        from django.core.signals import got_request_exception, request_finished
+
+        from app.core import (
+            checks,  # noqa: F401  (registers system checks)
+            failures,
+        )
+
+        got_request_exception.connect(failures.unhandled, dispatch_uid="failures.unhandled")
+        request_finished.connect(failures.finished, dispatch_uid="failures.finished")

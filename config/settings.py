@@ -95,6 +95,9 @@ LOCAL_APPS = [
 INSTALLED_APPS = DJANGO_APPS + LOCAL_APPS
 
 MIDDLEWARE = [
+    # Remembers the request so an error anywhere below can be recorded once the answer has
+    # been sent (app/core/failures.py, docs/adr/0279). It changes nothing in between.
+    "app.core.failures.FailureMiddleware",
     "django.middleware.security.SecurityMiddleware",
     # Content-Security-Policy and Permissions-Policy, beside the headers
     # SecurityMiddleware sets. HTML responses only, and never over a policy a

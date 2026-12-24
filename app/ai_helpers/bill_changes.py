@@ -31,6 +31,7 @@ from django.utils import timezone
 from app.ai_helpers import runner
 from app.ai_helpers.enums import Helper
 from app.ai_helpers.models import BILLS_MAX, HelperSwitch
+from app.core import failures
 from app.riigikogu import analysis, bills, client, documents, versions
 from app.riigikogu.enums import AnalysisStatus, AnalysisType, TextStatus
 from app.riigikogu.models import Analysis, Bill
@@ -163,6 +164,7 @@ def run(switch: HelperSwitch, limit: int, dry_run: bool, model: Any = None) -> r
             if runner.cut_short(result, error):
                 runner.leave(result, len(picked) - at)
                 break
+            failures.note(error=error, service="riigikogu")
             logger.warning("ai helper bill changes: %s: %s", bill_uuid, type(error).__name__)
             result.failed += 1
     # KO 17.12.2026: the ministries' drafts too, from their document registers.
