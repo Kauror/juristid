@@ -296,6 +296,23 @@ def test_a_real_failure_is_still_reported_beside_it():
     assert "1 of 4 not answered" in found.reason and "POSITIONS 3" in found.reason
 
 
+def test_a_helper_that_raised_does_not_hide_who_waits():
+    reported = _reported(PAST_POSITIONS=20, POSITIONS=20, OUTCOMES=60)
+    reported["failed"] = ["VALDKOND"]
+    reported["helpers"].append({"helper": "POSITIONS", "state": "tehtud"})
+    found = _verdict(reported)
+    assert found.outcome == no.PARTIAL
+    assert found.reason == (
+        "failed: VALDKOND; out of time, waiting for the next night: "
+        "PAST_POSITIONS 20, POSITIONS 20, OUTCOMES 60"
+    )
+    # However many failed, the record's 200 characters keep who waits whole.
+    reported["failed"] = ["BILL_CHANGES"] * 12
+    found = _verdict(reported)
+    assert len(found.reason) <= 200 and found.reason.startswith("failed: BILL_CHANGES")
+    assert found.reason.endswith("PAST_POSITIONS 20, POSITIONS 20, OUTCOMES 60")
+
+
 def test_the_same_helper_three_nights_in_a_row_is_a_problem():
     _record(1, POSITIONS=5)
     assert _verdict(_reported(POSITIONS=3)).outcome == no.SUCCEEDED

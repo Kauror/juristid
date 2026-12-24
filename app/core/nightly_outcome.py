@@ -686,12 +686,16 @@ def _ai_helpers(since: dt.datetime, rc: int, reported: dict[str, Any] | None) ->
     waiting = {str(h)[:20]: int(n or 0) for h, n in (reported.get("out_of_time") or {}).items()}
     counts.update({f"waiting_{h}": n for h, n in waiting.items()})
     long = [h for h in waiting if _nights_out_of_time(h, since) >= OUT_OF_TIME_NIGHTS]
+    waits = ""
     if waiting:
         names = ", ".join(f"{h} {n}" for h, n in waiting.items())
-        stopped += f"; out of time, waiting for the next night: {names}"
+        waits = f"; out of time, waiting for the next night: {names}"
+    stopped += waits
     if broken:
         outcome = PARTIAL if len(broken) < len(on) else FAILED
-        return StepOutcome(step, outcome, f"failed: {', '.join(broken)[:120]}", counts)
+        # A record keeps 200 characters: the names of the failed give way, not who waits.
+        room = max(0, min(120, 200 - len("failed: ") - len(waits)))
+        return StepOutcome(step, outcome, f"failed: {', '.join(broken)[:room]}{waits}", counts)
     if rc != 0:
         return StepOutcome(step, FAILED, f"exit {rc}", counts)
     if counts["sent"] and counts["failed"] >= counts["sent"]:
