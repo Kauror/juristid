@@ -39,6 +39,36 @@ def test_only_a_person_starts_it():
     assert text["permissions"] == {}
 
 
+def test_nobody_types_a_name_or_a_data_step():
+    """Whoever can start workflows would otherwise choose what a live server runs (ADR 0280)."""
+    text = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    assert set(text[True]["workflow_dispatch"]["inputs"]) == {"image_run", "follows"}
+
+
+def test_what_this_commit_says_could_be_signed():
+    _, steps = release_json.said((ROOT / "deploy" / "release.toml").read_text(encoding="utf-8"))
+    for command, *_ in steps:
+        assert list(ROOT.glob(f"app/*/management/commands/{command}.py")), command
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        'version = "200"',
+        'version = "r200"\nmore = 1',
+        'version = "r200"\n[data_steps]\nr199 = [["data_step_x"]]',
+        'version = "r200"\n[data_steps]\nr200 = [["flush", "--no-input"]]',
+        'version = "r200"\n[data_steps]\nr200 = "data_step_x"',
+        'version = "r200"\ndata_steps = [["data_step_x"]]',
+        "version =",
+    ],
+)
+def test_a_release_file_that_cannot_be_right_is_refused(text):
+    with pytest.raises(release_json.ReleaseError):
+        release_json.said(text)
+
+
 def test_the_job_with_a_key_runs_nothing_of_ours(jobs):
     """Code that somebody merged must not be able to read a key."""
     assert "secrets." not in json.dumps({k: v for k, v in jobs.items() if k != "sign"})
@@ -151,12 +181,14 @@ class Release:
         (self.dir / "taken").write_text("")
         (self.dir / "proofs.json").write_text("[]")
 
-    def commit(self, number: int, index: int, lines: list[str]) -> str:
+    def commit(self, number: int, index: int, lines: list[str], **more: str) -> str:
         files = {
+            "deploy/release.toml": f'version = "r{number}"\n{more.pop("steps", "")}',
             NOTES: f"[[day]]\ndate = 2026-12-24\nchanges = {json.dumps(lines)}\n",
             "app/search/models.py": f'INDEX_VERSION = "{index}"\n',
             "scripts/deploy/HOST_VERSION": "3\n",
             "number": str(number),
+            **more,
         }
         for name, text in files.items():
             (self.repo / name).parent.mkdir(parents=True, exist_ok=True)
@@ -165,7 +197,14 @@ class Release:
         git(self.repo, "commit", "-qm", str(number))
         return git(self.repo, "rev-parse", "HEAD")
 
-    def write(self, version: int, follows: list[int], *, ok: bool = True, steps: str = "[]") -> str:
+    def more(self, **more: str) -> None:
+        """One version after the others, that says something of itself."""
+        number = len(self.versions) + 1
+        self.versions.append(self.commit(number, 2, ["Neljas."], **more))
+        names = "\n".join(f"core.000{n}_x" for n in range(1, number + 1))
+        (self.dir / "migrations" / f"{self.versions[-1]}.txt").write_text(names)
+
+    def write(self, version: int, follows: list[int], *, ok: bool = True) -> str:
         target = self.versions[version]
         image = "sha256:" + "a" * 64
         archive = f"juristid-main-web-{target[:12]}.tar.gz"
@@ -197,9 +236,10 @@ class Release:
                 **os.environ,
                 "TARGET": target,
                 "SHORT": target[:12],
-                "VERSION": f"r{version + 1}",
                 "FOLLOWS": " ".join(self.versions[v] for v in follows),
-                "DATA_STEPS": steps,
+                # What was typed before counts for nothing.
+                "VERSION": "r666",
+                "DATA_STEPS": '[["data_step_typed"]]',
             },
         )
         assert (done.returncode == 0) is ok, done.stdout + done.stderr
@@ -242,6 +282,7 @@ def test_the_two_servers_get_the_same_release(release):
     assert (test.pop("key_class"), live.pop("key_class")) == ("test", "live")
     assert test == live
     assert (test["sequence"], test["host_version"]) == (2, 3)
+    assert (test["version"], test["data_steps"]) == ("r2", [])
     assert test["migrations"] == ["core.0002_x"]
     assert [entry["lines"] for entry in test["changes"]] == [["Teine."]]
     assert "no signed release before" in said
@@ -271,9 +312,47 @@ def test_the_next_one_has_its_way_back_when_it_is_proved(release):
     assert new["search_rebuild"] and back["search_rebuild"]
 
 
-def test_a_refused_plan_writes_nothing(release):
-    release.write(1, [0], steps='[["fill"]]')
+STEP = "[data_steps]\nr{0} = [['data_step_fill', '--year=2026']]\n"
+COMMAND = "app/core/management/commands/data_step_fill.py"
+
+
+def test_a_data_step_is_signed_only_when_the_commit_has_it(release):
+    release.more(steps=STEP.format(4), **{COMMAND: "# fills\n"})
+    # What lies in the folder beside the commit is not read.
+    (release.repo / "deploy" / "release.toml").write_text(
+        'version = "r9"\n[data_steps]\nr9 = [["data_step_other"]]\n', encoding="utf-8"
+    )
+    release.write(3, [0])
+    for name in ("test-release", "live-release"):
+        assert release.out(name)["version"] == "r4"
+        assert release.out(name)["data_steps"] == [["data_step_fill", "--year=2026"]]
+
+
+@pytest.mark.parametrize(
+    ("steps", "said"),
+    [
+        (STEP.format(4), "has no command data_step_fill"),
+        ("[data_steps]\nr4 = [['flush', '--no-input']]\n", "release.toml: data_steps"),
+    ],
+)
+def test_a_step_that_is_no_data_step_of_the_commit_is_refused(release, steps, said):
+    release.more(steps=steps)
+    assert said in release.write(3, [0], ok=False)
+    assert not (release.dir / "out").exists()
+
+
+def test_a_name_is_used_once(release):
+    release.write(1, [0])
     release.released(2)
-    said = release.write(2, [1, 0], ok=False)
+    release.more(**{"deploy/release.toml": 'version = "r2"\n'})
+    assert "r2 is the name of an earlier release" in release.write(3, [1], ok=False)
+
+
+def test_a_refused_plan_writes_nothing(release):
+    release.more(steps=STEP.format(4), **{COMMAND: "# fills\n"})
+    release.write(3, [2])
+    release.released(2)
+    release.more()
+    said = release.write(4, [3, 0], ok=False)
     assert "would skip the data steps" in said
     assert not (release.dir / "out").exists()

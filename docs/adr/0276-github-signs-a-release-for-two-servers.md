@@ -11,9 +11,13 @@ GitHub's key.
 
 ## Decision
 
-1. **A person names three things:** the image that `release-image.yml` built, the version's name, and the versions it may
-   follow. Data steps are the fourth, when there are any. Everything else is worked out by `scripts/ci/plan_release.py`
-   and `scripts/ci/write_release.sh`, or the run is refused.
+1. **A person names two things:** the image that `release-image.yml` built, and the versions it may follow. Everything else
+   is worked out by `scripts/ci/plan_release.py` and `scripts/ci/write_release.sh`, or the run is refused.
+   *Changed 24.12.2026, before any key was made:* the version's name and its data steps were typed too. They now stand in
+   `deploy/release.toml` and are read from the commit that is signed, so they are reviewed like code. A name is used once.
+   A data step is a command written to be one: its name starts with `data_step_`, and it has to lie in the same commit. The
+   server refuses any other name as well, whatever is signed. It is a rule for names and not a list, because a list on the
+   server would make every new step wait for new host files.
 2. **The migrations are all that the oldest followed version lacks,** Django's own included, read from the code of each
    version. The updater takes out those a database already has.
 3. **Refused, because it could never install or would harm:** a version that leaves out a migration a server may already

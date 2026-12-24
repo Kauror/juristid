@@ -2,12 +2,14 @@ name: Sign a release
 
 # Turns an image that `release-image.yml` built, scanned and saved into a release that a server believes (docs/adr/0276).
 #
-#   gh workflow run sign-release.yml -f image_run=<that run's id> -f version=r200 \
+#   gh workflow run sign-release.yml -f image_run=<that run's id> \
 #     -f follows="<commit production runs> [<older commit> …]"
 #
 # It makes the public release `test-<number>`: the image, the document for the test server, and the document for the live
 # server with GitHub's signature. A live server wants a second signature, which only the test server can make, so nothing
 # here can offer a live server anything.
+#
+# The version's name and its data steps are in deploy/release.toml of the commit that is signed. They cannot be typed.
 #
 # `prepare` runs our code and has no key. `sign` has a key and runs none of our code. `publish` can write a release and has
 # no key. A step that fails before the last one leaves nothing behind.
@@ -19,18 +21,9 @@ on:
         description: The id of the release-image.yml run that built the image
         required: true
         type: string
-      version:
-        description: The version's name, such as r200
-        required: true
-        type: string
       follows:
         description: The commits it may be installed over (40 characters each, a space between them)
         required: true
-        type: string
-      data_steps:
-        description: 'Commands to run once after the migrations, as JSON: [["command", "--argument"]]'
-        required: false
-        default: "[]"
         type: string
 
 permissions: {}
@@ -50,6 +43,7 @@ jobs:
       actions: read
     outputs:
       sequence: ${{ steps.documents.outputs.sequence }}
+      version: ${{ steps.documents.outputs.version }}
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -142,9 +136,7 @@ jobs:
         env:
           TARGET: ${{ steps.image.outputs.target }}
           SHORT: ${{ steps.image.outputs.short }}
-          VERSION: ${{ inputs.version }}
           FOLLOWS: ${{ inputs.follows }}
-          DATA_STEPS: ${{ inputs.data_steps }}
         run: bash scripts/ci/write_release.sh "$RUNNER_TEMP"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -225,7 +217,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           SEQUENCE: ${{ needs.prepare.outputs.sequence }}
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/parts"
