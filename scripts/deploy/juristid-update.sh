@@ -4,8 +4,9 @@
 #   juristid-update.sh --config FILE --release-dir DIR [--check] [--again]
 #   juristid-update.sh --config FILE --resume
 #
-# DIR holds release.json, release.json.sig and the image archive. WHERE they came from proves
-# nothing, and who else can write there does not matter: the three files are first copied into a
+# DIR holds release.json, release.json.sig and the image archive, and for a live server
+# publication.json and publication.json.sig. WHERE they came from proves
+# nothing, and who else can write there does not matter: the files are first copied into a
 # folder only this account can write to, the COPIES are verified (juristid-verify-release.sh),
 # and only the copies are used after that. The archive is hashed, then loaded, and then the
 # loaded image's id is compared with the signed one.
@@ -395,16 +396,22 @@ field() { jq -r "$1" "$WORK/release.json"; }
 [ -f "$INSTALLED" ] || refuse "$INSTALLED is not there: the installation is not finished"
 INSTALLED_SEQUENCE="$(sed -n 's/^SEQUENCE=//p' "$INSTALLED")"
 PREVIOUS_REVISION="$(sed -n 's/^REVISION=//p' "$INSTALLED")"
+PUBLISHED=()
 verify() {
   local rc=0
   "$SCRIPT_DIR/juristid-verify-release.sh" --release "$WORK/release.json" \
     --signature "$WORK/release.json.sig" --signers "$SIGNERS" --key-class "$KEY_CLASS" \
     --installed-sequence "$INSTALLED_SEQUENCE" --running-revision "$PREVIOUS_REVISION" \
-    --host-version "$HOST_VERSION" "$@" || rc=$?
+    --host-version "$HOST_VERSION" ${PUBLISHED[@]+"${PUBLISHED[@]}"} "$@" || rc=$?
   case "$rc" in 0) ;; 3) exit 3 ;; *) exit 1 ;; esac
 }
 take_copy release.json
 take_copy release.json.sig
+if [ "$KEY_CLASS" = live ]; then
+  take_copy publication.json
+  take_copy publication.json.sig
+  PUBLISHED=(--publication "$WORK/publication.json" --publication-signature "$WORK/publication.json.sig")
+fi
 verify
 SEQUENCE="$(field .sequence)"
 if [ "$AGAIN" = 0 ] && grep -qx "$SEQUENCE" "$STATE/failed" 2>/dev/null; then
@@ -512,7 +519,7 @@ fi
 
 take_host_lock update || wait_for "the host lock is held ($(host_lock_owner))"
 ATTEMPT="$(mktemp -d "$STATE/attempts/$SEQUENCE-$(date -u +%Y%m%dT%H%M%SZ).XXXXXX")"
-cp -- "$WORK/release.json" "$WORK/release.json.sig" "$WORK/plan" "$ATTEMPT/"
+cp -- "$WORK"/*.json "$WORK"/*.json.sig "$WORK/plan" "$ATTEMPT/"
 exec > >(tee -a "$ATTEMPT/log") 2>&1
 note "$(date -u +%FT%TZ) $VERSION sequence $SEQUENCE over ${PREVIOUS_REVISION:0:12}; services: $SERVICES"
 

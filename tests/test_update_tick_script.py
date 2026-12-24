@@ -177,10 +177,20 @@ def test_a_release_under_another_number_is_passed_over(site):
     assert site.serves(OLD_TAG)
 
 
-def test_a_false_signature_is_told_once_a_day_and_never_installed(site):
+def test_a_release_that_nobody_published_waits_quietly(site):
     site.upload()
-    path = site.fake / "web" / "live-5" / "release.json"
-    path.write_bytes(path.read_bytes().replace(b"r200", b"r201"))
+    for name in ("publication.json", "publication.json.sig"):
+        (site.fake / "web" / "live-5" / name).unlink()
+    done = site.tick()
+    assert done.returncode == 0 and "is not complete yet" in done.stdout + done.stderr
+    assert site.serves(OLD_TAG) and site.told() == []
+
+
+@pytest.mark.parametrize("name", ["release.json", "publication.json"])
+def test_a_false_signature_is_told_once_a_day_and_never_installed(site, name):
+    site.upload()
+    path = site.fake / "web" / "live-5" / name
+    path.write_bytes(path.read_bytes().replace(b"live", b"lite"))
     for _ in range(2):
         assert site.tick().returncode == 0
     assert site.serves(OLD_TAG)

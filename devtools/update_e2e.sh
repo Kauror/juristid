@@ -62,8 +62,10 @@ printf '%s\n' "JURISTID_SOURCE_ROOT=$W/source" "JURISTID_EXPORT_ROOT=$W/eksport"
   "JURISTID_MCP_TUNNEL_ENV_FILE=$CFG/juristid-mcp-tunnel.env" "JURISTID_MCP_WRITER_ENV_FILE=$CFG/juristid-mcp-writer.env" >"$CFG/compose.env"
 mkdir -p "$W/source" "$W/eksport"
 
-ssh-keygen -q -t ed25519 -N '' -C rehearsal -f "$W/keys/live"
-printf 'juristid-release-live namespaces="juristid-release-live" %s\n' "$(cat "$W/keys/live.pub")" >"$ETC/release-signers"
+for k in release publish; do
+  ssh-keygen -q -t ed25519 -N '' -C rehearsal -f "$W/keys/$k"
+  printf 'juristid-%s-live namespaces="juristid-%s-live" %s\n' "$k" "$k" "$(cat "$W/keys/$k.pub")" >>"$ETC/release-signers"
+done
 printf '#!/bin/sh\necho "$*" >>%s/messages\n' "$W" >"$W/notify"; chmod 755 "$W/notify"
 sed -e "s|^UPDATE_REPOSITORY=.*|UPDATE_REPOSITORY=example/rehearsal|" -e "s|^UPDATE_NIGHT_FROM=.*|UPDATE_NIGHT_FROM=00:00|" \
   -e "s|^UPDATE_NIGHT_UNTIL=.*|UPDATE_NIGHT_UNTIL=23:59|" -e "s|^UPDATE_NOTIFY=.*|UPDATE_NOTIFY=$W/notify|" \
@@ -137,12 +139,19 @@ release() {
   tr ' ' '\n' <<<"$migrations" >"$dir/migrations"
   printf '%s' "${steps:-[]}" >"$dir/steps.json"
   python3 scripts/ci/release_json.py build --manifest "$dir/manifest.txt" --out "$dir/release.json" --key-class live \
+    --notes docs/release-notes/uuendused.toml --notes-before docs/release-notes/uuendused.toml \
     --sequence "$SEQUENCE" --version "r$SEQUENCE" --kind "$kind" --follows "$(rev "$follows")" --migrations "$dir/migrations" \
     --data-steps "$dir/steps.json" --host-version "$(cat scripts/deploy/HOST_VERSION)" ${previous:+--previous-works-on-schema} || die "release $name"
   sign "$dir"
   RELEASE[$name]=$SEQUENCE
 }
-sign() { rm -f "$1/release.json.sig"; ssh-keygen -q -Y sign -f "$W/keys/live" -n juristid-release-live "$1/release.json" 2>/dev/null || die "sign $1"; }
+sign() { # sign DIR: as GitHub signs a release, and as the test server publishes it
+  rm -f "$1"/*.sig
+  ssh-keygen -q -Y sign -f "$W/keys/release" -n juristid-release-live "$1/release.json" 2>/dev/null || die "sign $1"
+  jq -n --sort-keys --indent 2 --arg sha "$(sha256sum <"$1/release.json" | cut -d' ' -f1)" --argjson sequence "$(jq .sequence "$1/release.json")" \
+    --arg at "$(date -u +%FT%TZ)" '{format: 1, key_class: "live", published_at: $at, release_sha256: $sha, sequence: $sequence, urgent: false}' >"$1/publication.json"
+  ssh-keygen -q -Y sign -f "$W/keys/publish" -n juristid-publish-live "$1/publication.json" 2>/dev/null || die "publish $1"
+}
 TABLE=core.9998_e2e_table
 
 # -- the old version, with data, and a copy of all of it ----------------------------------------------------------------------

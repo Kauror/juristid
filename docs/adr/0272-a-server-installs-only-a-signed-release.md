@@ -1,6 +1,6 @@
 # ADR 0272: A server installs only a signed release
 
-**Status:** accepted 23.12.2026. The format and its check; the workflow that signs, and the updater that installs, are
+**Status:** accepted 23.12.2026; rules 9 and 10 added 24.12.2026. The format and its check; the workflow that signs, and the updater that installs, are
 changes of their own.
 
 ## Context
@@ -35,6 +35,14 @@ archive is that image. Nothing in the artifact says that somebody approved it, o
 8. **An archive anybody can download holds nothing of ours that is not public already:** `scripts/ci/image_is_public.py` reads
    every layer of it before a release is saved.
 
+9. **A live server wants two signatures by two keys.** The first is GitHub's: this image was built from main and passed
+   its checks. The second is made on the test server, by its own key, after the same image has run there and a person has
+   published it: `publication.json`, with the SHA-256 of exactly this `release.json`, the time, and whether it is urgent.
+   Whoever takes over the GitHub account alone cannot offer a live server anything. One key listed for both is refused.
+10. **What changed is in the signed document,** as plain lines from «Uuendused», newest version first, each with its
+    revision. The administrator reads them before installing. A server that skipped versions shows every entry down to the
+    version it runs.
+
 A release that needs newer host files gives its own exit status (3): the server waits, and nothing is wrong.
 
 ## Alternatives
@@ -46,5 +54,5 @@ A release that needs newer host files gives its own exit status (3): the server 
 
 ## Consequences
 
-The server needs `jq` and OpenSSH 8.2 or newer. Whoever holds a live private key can install on the live server, so the
-key's storage and the approval in front of it are decided with the signing workflow. Nothing uses any of this yet.
+The server needs `jq` and OpenSSH 8.2 or newer. Whoever holds both live private
+keys can offer a release to the live server, so where they are kept and who may use them is decided with the publishing. Nothing uses any of this yet.

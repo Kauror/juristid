@@ -7,8 +7,9 @@ JSON document. The document is then signed; a server believes nothing that is no
     release_json.py build --manifest release-manifest-<sha12>.txt --out release.json \
         --key-class live --sequence 12 --version r194 --kind ordinary --host-version 1 \
         --follows <sha> [--follows <sha>] --migrations migrations.txt \
-        [--previous-works-on-schema] [--not-before 2026-12-28T20:00:00Z] \
-        [--data-steps steps.json]
+        --notes uuendused.toml --notes-before uuendused-of-the-version-before.toml \
+        [--previous release-before.json] [--previous-works-on-schema] \
+        [--not-before 2026-12-28T20:00:00Z] [--data-steps steps.json]
     release_json.py return --of release.json --previous old-release.json --out return.json \
         --sequence 13
     release_json.py check release.json
@@ -17,6 +18,11 @@ JSON document. The document is then signed; a server believes nothing that is no
 own, with a higher sequence number, naming the previous image, and urgent. It is refused when
 the previous version is not proven to work on the new schema, because it never restores a
 backup.
+
+`changes` is what the administrator reads before installing: the lines this version added to
+«Uuendused», and after them those of the versions before it, taken over from `--previous` (the
+newest release that is not a return). A server that skipped versions shows every entry down to
+the version it runs.
 
 `scripts/deploy/juristid-verify-release.sh` holds a document to the same rules on the server,
 in bash and jq; `tests/test_release_json.py` runs one set of good and bad documents through
@@ -30,6 +36,7 @@ import datetime as dt
 import json
 import re
 import sys
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -49,6 +56,7 @@ MOMENT = re.compile(r"20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
 
 KEYS = frozenset(
     {
+        "changes",
         "format",
         "key_class",
         "sequence",
@@ -69,6 +77,20 @@ KEYS = frozenset(
 #: The build, the scan, the runtime check and the archive must all name one image.
 SAME_IMAGE = ("image_id", "scanned_image_id", "runtime_checked_image_id", "archive_image_id")
 IMAGE_KEYS = frozenset({"id", "tag", "archive", "archive_sha256", "archive_bytes"})
+CHANGE_KEYS = frozenset({"version", "revision", "lines"})
+#: The server reads no larger file.
+MAX_BYTES = 65536
+MAX_CHANGES = 20
+#: Characters nobody sees in a line of text: controls, and those that turn or join it.
+UNSEEN = (
+    (0x00, 0x1F),
+    (0x7F, 0x9F),
+    (0x200B, 0x200F),
+    (0x2028, 0x202E),
+    (0x2060, 0x206F),
+    (0xD800, 0xDFFF),
+    (0xFEFF, 0xFEFF),
+)
 
 
 class ReleaseError(Exception):
@@ -91,6 +113,32 @@ def _list(value: Any, shape: re.Pattern[str]) -> bool:
     )
 
 
+def _line(value: Any) -> bool:
+    return (
+        isinstance(value, str)
+        and 1 <= len(value) <= 2000
+        and not any(low <= ord(char) <= high for char in value for low, high in UNSEEN)
+    )
+
+
+def _changes(value: Any, revision: Any) -> bool:
+    return (
+        isinstance(value, list)
+        and 1 <= len(value) <= MAX_CHANGES
+        and all(
+            isinstance(entry, dict)
+            and set(entry) == CHANGE_KEYS
+            and _text(entry["version"], VERSION)
+            and _text(entry["revision"], SHA)
+            and isinstance(entry["lines"], list)
+            and all(_line(line) for line in entry["lines"])
+            for entry in value
+        )
+        and value[0]["revision"] == revision
+        and len({entry["revision"] for entry in value}) == len(value)
+    )
+
+
 def problems(doc: Any) -> list[str]:
     """Every reason not to believe ``doc``; an empty list when there is none."""
     if not isinstance(doc, dict):
@@ -102,6 +150,7 @@ def problems(doc: Any) -> list[str]:
         return ["image: keys differ"]
     short = doc["revision"][:12] if isinstance(doc["revision"], str) else ""
     rules = {
+        "changes": _changes(doc["changes"], doc["revision"]),
         "format": _whole(doc["format"], FORMAT, FORMAT),
         "key_class": doc["key_class"] in KEY_CLASSES,
         "sequence": _whole(doc["sequence"], 1, MAX_SEQUENCE),
@@ -167,7 +216,10 @@ def dump(doc: dict[str, Any]) -> bytes:
     found = problems(doc)
     if found:
         raise ReleaseError("release.json refused: " + "; ".join(found))
-    return (json.dumps(doc, indent=2, sort_keys=True, ensure_ascii=True) + "\n").encode()
+    raw = (json.dumps(doc, indent=2, sort_keys=True, ensure_ascii=True) + "\n").encode()
+    if len(raw) > MAX_BYTES:
+        raise ReleaseError("release.json is larger than a server reads")
+    return raw
 
 
 def _no_twice(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -198,6 +250,39 @@ def manifest_fields(text: str) -> dict[str, str]:
         key, colon, value = line.partition(":")
         if colon and key and " " not in key:
             found.setdefault(key, value.strip())
+    return found
+
+
+def new_lines(now: str, before: str) -> list[str]:
+    """What `now` tells its readers that `before` did not, newest first (two uuendused.toml).
+
+    A line reworded on a day older than the newest one in `before` is not news.
+    """
+    days: dict[dt.date, list[str]] = {}
+    known: dict[dt.date, set[str]] = {}
+    for day in tomllib.loads(now).get("day", []):
+        days.setdefault(day["date"], []).extend(day["changes"])
+    for day in tomllib.loads(before).get("day", []):
+        known.setdefault(day["date"], set()).update(day["changes"])
+    newest = max(known, default=dt.date.min)
+    return [
+        line
+        for date in sorted(days, reverse=True)
+        if date >= newest
+        for line in days[date]
+        if line not in known.get(date, set())
+    ]
+
+
+def changes(
+    version: str, revision: str, lines: list[str], previous: dict[str, Any] | None
+) -> list[dict[str, Any]]:
+    """This version's entry, and the earlier ones behind it as far as they fit."""
+    earlier = [e for e in previous["changes"] if e["revision"] != revision] if previous else []
+    found = [{"version": version, "revision": revision, "lines": lines}, *earlier][:MAX_CHANGES]
+    # Half of what the server reads: the rest of the document has to fit too.
+    while len(found) > 1 and len(json.dumps(found, indent=2)) > MAX_BYTES // 2:
+        found.pop()
     return found
 
 
@@ -284,6 +369,9 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--kind", choices=KINDS, required=True)
     b.add_argument("--not-before")
     b.add_argument("--follows", action="append", required=True)
+    b.add_argument("--notes", type=Path, required=True)
+    b.add_argument("--notes-before", type=Path, required=True)
+    b.add_argument("--previous", type=Path)
     b.add_argument("--migrations", type=Path, required=True)
     b.add_argument("--previous-works-on-schema", action="store_true")
     b.add_argument("--data-steps", type=Path)
@@ -304,8 +392,18 @@ def main(argv: list[str] | None = None) -> int:
             doc = make_return(load(o.of), load(o.previous), o.sequence)
         else:
             steps = json.loads(o.data_steps.read_text(encoding="ascii")) if o.data_steps else []
+            manifest = manifest_fields(o.manifest.read_text(encoding="utf-8"))
+            lines = new_lines(
+                o.notes.read_text(encoding="utf-8"), o.notes_before.read_text(encoding="utf-8")
+            )
             doc = build(
-                manifest_fields(o.manifest.read_text(encoding="utf-8")),
+                manifest,
+                changes=changes(
+                    o.version,
+                    manifest.get("revision", ""),
+                    lines,
+                    load(o.previous) if o.previous else None,
+                ),
                 key_class=o.key_class,
                 sequence=o.sequence,
                 version=o.version,
