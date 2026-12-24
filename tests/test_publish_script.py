@@ -97,6 +97,7 @@ class TestServer:
 
     def __init__(self, root: Path, sealing: str) -> None:
         self.root, self.now = root, NOON
+        self.memory = "/dev/shm"  # noqa: S108
         self.fake, self.data = root / "fake", root / "data"
         self.state = self.data / "update"
         _write(root / "bin" / "docker", FAKE_DOCKER, run=True)
@@ -199,7 +200,7 @@ class TestServer:
                 **os.environ,
                 "PATH": f"{self.root / 'bin'}{os.pathsep}{os.environ['PATH']}",
                 "FAKE_DIR": str(self.fake),
-                "JURISTID_MEMORY_DIR": "/dev/shm",  # noqa: S108
+                "JURISTID_MEMORY_DIR": self.memory,
                 "JURISTID_UPDATE_NOW": str(self.now),
                 "SIGNERS": str(self.root / "signers"),
                 "GH_REPO": "koda/juristid",
@@ -210,7 +211,7 @@ class TestServer:
         self.now += 60
         done = self.run()
         assert done.returncode == 0, done.stdout + done.stderr
-        return done.stdout
+        return done.stdout + done.stderr
 
     def heard(self) -> list[str]:
         path = self.fake / "heard"
@@ -485,22 +486,19 @@ def test_the_changes_are_what_the_live_servers_have_not_had(server):
 
 
 @pytest.mark.parametrize("wrong", ["live server", "open file", "unlocked key", "no memory"])
-def test_wrong_settings_do_nothing(server, wrong, tmp_path):
+def test_wrong_settings_do_nothing(server, wrong):
     if wrong == "live server":
         server.settings(UPDATE_KEY_CLASS="live")
     elif wrong == "open file":
         (server.root / "token").chmod(0o644)
     elif wrong == "unlocked key":
         server.settings(UPDATE_PUBLISH_KEY_FILE=str(server.root / "release-live"))
+    else:
+        server.memory = "/proc"
     server.press()
-    script = str(ROOT / "scripts" / "deploy" / "juristid-publish.sh")
-    done = server.run(script, "--config", str(server.root / "update.env"))
-    if wrong == "no memory":
-        env = f"JURISTID_MEMORY_DIR=/proc exec bash {script} --config {server.root / 'update.env'}"
-        done = server.run("-c", env)
-        assert "is not in memory" in done.stdout
-    assert (done.returncode == 1 and "publishing is off" in done.stdout) or wrong == "no memory"
-    assert wrong == "no memory" or server.heard() == []
+    done = server.run()
+    assert done.returncode == 1 and "publishing is off" in done.stderr
+    assert server.heard() == []
 
 
 def test_a_server_without_the_settings_does_nothing(server):
