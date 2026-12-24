@@ -9,7 +9,7 @@ JSON document. The document is then signed; a server believes nothing that is no
         --follows <sha> [--follows <sha>] --migrations migrations.txt \
         --notes uuendused.toml --notes-before uuendused-of-the-version-before.toml \
         [--previous release-before.json] [--previous-works-on-schema] \
-        [--data-steps steps.json]
+        [--data-steps steps.json] [--search-rebuild]
     release_json.py return --of release.json --previous old-release.json --out return.json \
         --sequence 13
     release_json.py check release.json
@@ -259,8 +259,13 @@ def changes(
     return found
 
 
-def build(manifest: dict[str, str], **decided: Any) -> dict[str, Any]:
-    """The document for the image ``manifest`` describes, with what a person decided."""
+def build(
+    manifest: dict[str, str], *, search_rebuild: bool = False, **decided: Any
+) -> dict[str, Any]:
+    """The document for the image ``manifest`` describes, with what a person decided.
+
+    The manifest compares the index with one earlier version; ``search_rebuild`` is for the others.
+    """
     try:
         same = {
             manifest[k]
@@ -276,7 +281,7 @@ def build(manifest: dict[str, str], **decided: Any) -> dict[str, Any]:
         passed = all(manifest[k].startswith("PASS") for k in ("runtime_check", "image_scan"))
         if not passed or manifest["image_scan_fixable_high_critical"] != "0":
             raise ReleaseError("the manifest does not say the image passed its checks")
-        rebuild = {"true": True, "false": False}[manifest["search_rebuild_required"].lower()]
+        rebuild = {"YES": True, "NO": False}[manifest["search_rebuild_required"]] or search_rebuild
         size = int(manifest["archive_bytes"])
         return {
             "format": FORMAT,
@@ -344,6 +349,7 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--migrations", type=Path, required=True)
     b.add_argument("--previous-works-on-schema", action="store_true")
     b.add_argument("--data-steps", type=Path)
+    b.add_argument("--search-rebuild", action="store_true")
     b.add_argument("--host-version", type=int, required=True)
     r = sub.add_parser("return")
     r.add_argument("--of", type=Path, required=True)
@@ -367,6 +373,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             doc = build(
                 manifest,
+                search_rebuild=o.search_rebuild,
                 changes=changes(
                     o.version,
                     manifest.get("revision", ""),

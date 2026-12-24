@@ -36,6 +36,8 @@ def document(revision: str = OLD, sequence: int = 4, **change: Any) -> dict[str,
         "sequence": sequence,
         "is_return": False,
         "migrations": [],
+        "data_steps": [],
+        "version": "r1",
         **change,
     }
 
@@ -107,6 +109,13 @@ def test_a_repair_cut_from_an_older_version_is_refused():
         planned(documents=[document(migrations=["core.0004_d"])])
     with pytest.raises(PlanError, match=r"leaves out .*core\.0002_b"):
         planned(has={**HAS, NEW: {"core.0001_a", "core.0003_c"}})
+
+
+def test_a_server_may_not_skip_a_data_step():
+    steps = document(sequence=4, version="r9", data_steps=[["fill"]])
+    assert planned(documents=[steps])["follows"] == [OLD]
+    with pytest.raises(PlanError, match=r"c{12} would skip the data steps of r9"):
+        planned(documents=[document(OLDER, 2), steps], follows=[OLD, OLDER])
 
 
 def test_a_return_is_not_the_version_before_and_a_version_is_released_once():

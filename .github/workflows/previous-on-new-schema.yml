@@ -1,4 +1,6 @@
 name: Previous version on the new database
+# scripts/ci/plan_release.py reads which version was proved from here.
+run-name: "Previous ${{ inputs.previous || 'version' }} on the new database"
 
 # When a release goes back after opening, the previous version runs on the database the new one migrated (docs/adr/0273).
 # This proves that it can: the previous version's OWN tests, its thousands of reads and writes, on databases that this

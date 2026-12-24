@@ -69,13 +69,19 @@ def plan(
     earlier = [doc for doc in documents if not doc["is_return"]]
     if any(doc["revision"] == target for doc in earlier):
         raise PlanError("this version has been released already")
+    # A data step runs once, on the server's way to this version. One that skips the version with
+    # the step would never run it.
+    for version in follows:
+        at = max((doc["sequence"] for doc in earlier if doc["revision"] == version), default=0)
+        if skipped := [doc for doc in earlier if doc["data_steps"] and doc["sequence"] > at]:
+            raise PlanError(f"{version[:12]} would skip the data steps of {skipped[0]['version']}")
     passed = proven(proofs, target)
     unproven = [v for v in follows if has[v] != has[target] and v not in passed]
     previous = max(earlier, key=lambda doc: int(doc["sequence"]), default=None)
     return {
         "sequence": next_sequence(tags),
         "follows": follows,
-        "migrations": sorted(has[target] - set.intersection(*[has[v] for v in follows])),
+        "migrations": sorted(has[target] - set[str].intersection(*(has[v] for v in follows))),
         "previous_works_on_schema": not unproven,
         "unproven": unproven,
         # Whose «Uuendused» this version's are compared with, and whose changes stand behind them.
