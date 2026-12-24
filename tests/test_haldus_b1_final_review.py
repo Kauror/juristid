@@ -35,9 +35,11 @@ from django.urls import URLPattern, URLResolver, get_resolver
 from django.utils import timezone
 
 from app.haldus import sections
+from app.version_update import reports
 from tests import factories
 from tests.admin_session import apply_admin_gate, choose, pass_gate
 from tests.test_haldus_route_inventory import PERSONAS, SIGNED_IN
+from tests.test_version_update import report
 
 pytestmark = pytest.mark.django_db
 
@@ -428,6 +430,8 @@ def test_every_item_is_reachable_for_an_authorized_persona(settings):
     settings.MALWARE_SCANNER_BACKEND = "clamav"
     # «Eksport» (ADR 0268 §10) is there only where the server has a folder for it.
     settings.DATA_EXPORT_ROOT = "eksport"
+    # «Versiooni uuendamine» (ADR 0275) is there only where an updater reports.
+    reports.receive(report())
     patterns = _walk(get_resolver().url_patterns)
     reached: dict[str, str] = {}
     unlinked: list[tuple[str, str, str]] = []

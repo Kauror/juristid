@@ -96,6 +96,9 @@ def enrolment_paths() -> frozenset[str]:
 #: An open Teema page telling who has it open, twice a minute
 #: (`matters:also_open`, docs/adr/0266).
 _PRESENCE_PATH = re.compile(r"^/teemad/[0-9a-f-]{36}/kohal/$")
+#: Every open page asking once a minute whether the site closes soon
+#: (`version_update:closing`, docs/adr/0275).
+_CLOSING_PATH = "/uuendamine/sulgemine/"
 
 
 def _speaks_by_itself(request: HttpRequest) -> bool:
@@ -105,7 +108,7 @@ def _speaks_by_itself(request: HttpRequest) -> bool:
     otherwise keep its session alive for as long as the absolute limit allows.
     It is refused like any other once the session has ended.
     """
-    return bool(_PRESENCE_PATH.match(request.path))
+    return request.path == _CLOSING_PATH or bool(_PRESENCE_PATH.match(request.path))
 
 
 class AuthenticationModeMiddleware:

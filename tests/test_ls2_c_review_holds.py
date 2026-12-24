@@ -222,8 +222,9 @@ def test_the_held_list_page_query_count_does_not_grow_with_items(
     assert response.status_code == 200
     body = response.content.decode()
     assert body.count("jagatud") >= n
-    # Measured 8 for both n=3 and n=12 (no per-item query); a fixed bound keeps it so.
-    assert len(ctx.captured_queries) <= 10, len(ctx.captured_queries)
+    # Measured 11 for both n=3 and n=12 (no per-item query); a fixed bound keeps it so. The
+    # last of them is the menu's: has an updater ever reported here (docs/adr/0275)?
+    assert len(ctx.captured_queries) <= 11, len(ctx.captured_queries)
 
 
 def test_a_teema_linked_to_the_shared_page_after_a_decision_is_never_asked_about(

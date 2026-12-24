@@ -229,6 +229,9 @@ EXPECTED_TRIGGERS: dict[str, str] = {
     "documents_relied_upon_evidence_stays_restricted": "documents_document",
     "documents_relied_upon_evidence_stays_in_matter": "documents_document",
     "matters_relied_upon_evidence_stays_restricted": "matters_matter",
+    # Who asked for which version, and when, stays as it was at the press, also from the
+    # commands the server's updater runs; no request is deleted (docs/adr/0275).
+    "version_update_updaterequest_guard": "version_update_updaterequest",
 }
 
 #: `O` fires on an ordinary connection and `A` fires always. `D` is disabled,

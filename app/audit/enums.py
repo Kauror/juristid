@@ -625,6 +625,9 @@ class SecurityEventType(models.TextChoices):
     # -- exports made on Haldus → Eksport (docs/adr/0268 §10) --------------
     DATA_EXPORT_DOWNLOADED = "DATA_EXPORT_DOWNLOADED", "Kogu andmestiku ekspordi fail laaditi alla"
     DATA_EXPORT_DELETED = "DATA_EXPORT_DELETED", "Kogu andmestiku eksport kustutati"
+    # -- Haldus → Versiooni uuendamine (docs/adr/0275) ----------------------
+    VERSION_UPDATE_REQUESTED = "VERSION_UPDATE_REQUESTED", "Versiooni uuendamine käivitati"
+    VERSION_UPDATE_CANCELLED = "VERSION_UPDATE_CANCELLED", "Versiooni uuendamine tühistati"
 
 
 class AuthMethod(models.TextChoices):
