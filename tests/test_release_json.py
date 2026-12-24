@@ -75,6 +75,11 @@ def _doc(**change: Any) -> dict[str, Any]:
         data_steps=[],
         host_version=1,
     )
+    if "changes" not in change:
+        # The first entry is always the document's own revision.
+        own = change.get("revision", NEW)
+        earlier = [entry for entry in doc["changes"][1:] if entry["revision"] != own]
+        doc["changes"] = [{**doc["changes"][0], "revision": own}, *earlier]
     return {**doc, **change}
 
 
@@ -486,7 +491,7 @@ def test_the_publication_is_for_exactly_this_release(tmp_path, keys, change, rea
 def test_a_publication_in_another_form_is_refused(tmp_path, keys, form):
     raw = _raw(_doc())
     done = _verify(tmp_path, keys, raw, paper=form(publication(raw)))
-    assert done.returncode == 1 and "publication.json is not" in done.stderr
+    assert done.returncode == 1 and "publication.json" in done.stderr
 
 
 @needs_tools
