@@ -11,14 +11,17 @@ from __future__ import annotations
 
 from typing import Any
 
-from django.db.backends.postgresql.operations import DatabaseOperations
-
-_as_django_does = DatabaseOperations.sql_flush
+import pytest
 
 
-def _with_the_newer_tables(self: Any, *args: Any, **options: Any) -> Any:
-    return _as_django_does(self, *args, **{**options, "allow_cascade": True})
-
-
+@pytest.hookimpl(trylast=True)
 def pytest_configure() -> None:
-    DatabaseOperations.sql_flush = _with_the_newer_tables  # type: ignore[method-assign]
+    # Imported here: `-p` loads this file before Django can be imported in its own order.
+    from django.db.backends.postgresql.operations import DatabaseOperations
+
+    as_django_does = DatabaseOperations.sql_flush
+
+    def with_the_newer_tables(self: Any, *args: Any, **options: Any) -> Any:
+        return as_django_does(self, *args, **{**options, "allow_cascade": True})
+
+    DatabaseOperations.sql_flush = with_the_newer_tables  # type: ignore[method-assign]

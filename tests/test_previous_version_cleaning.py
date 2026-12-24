@@ -2,12 +2,19 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 from django.core.management.color import no_style
 from django.db import IntegrityError, NotSupportedError, ProgrammingError, connection
 from django.db.backends.postgresql.operations import DatabaseOperations
 
 from scripts.ci.previous_version import newer_tables
+
+ROOT = Path(__file__).resolve().parent.parent
 
 
 @pytest.mark.django_db
@@ -64,3 +71,17 @@ def test_the_plugin_replaces_one_function(monkeypatch):
     assert {name for name in after if after[name] is not before.get(name)} == {"sql_flush"}
     hooks = [name for name in vars(newer_tables) if name.startswith("pytest_")]
     assert hooks == ["pytest_configure"]
+
+
+def test_pytest_can_load_it_the_way_the_workflow_does():
+    """`-p` loads a plugin before anything of Django, where an import in the wrong order fails."""
+    path = str(ROOT / "scripts" / "ci" / "previous_version")
+    done = subprocess.run(  # noqa: S603
+        [sys.executable, "-m", "pytest", "-p", "newer_tables", "--collect-only", "-q", __file__],
+        cwd=ROOT,
+        env={**os.environ, "PYTHONPATH": path},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 0, done.stdout + done.stderr
