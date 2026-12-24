@@ -11,7 +11,7 @@
   <section class="panel" aria-labelledby="aihelpers-rule">
     <h2 class="acctsection__title" id="aihelpers-rule">Katsepink</h2>
     <p class="regwatch__meta">AI valmistab ette, inimene otsustab. Abilised on vaikimisi väljas ja nende tulemusi näed ainult sina sellel lehel: teema lehele, nimekirjadesse, statistikasse, teavitustesse ega MCP vastustesse ei jõua neist midagi. Iga päring läheb lehele <a href="{% url 'haldus:ai_usage' %}">AI kasutus</a> koos hinnangulise maksumusega.</p>
-    <p class="regwatch__meta">Sisse lülitatud abilised töötavad igal ööl ise: pärast uute failide lugemist, igaüks kuni oma partii (küsimustike sidumine LimeSurvey sammus). Öine kulu on piiratud: kui abiliste päringud on viimase 24 tunni jooksul maksnud {{ night_eur }} € või neid on olnud {{ night_requests }}, jääb ülejäänu järgmisse öösse. Iga öö tulemust näed lehel <a href="{% url 'haldus:nightly_history' %}">Öised tsüklid</a>.</p>
+    <p class="regwatch__meta">Sisse lülitatud abilised töötavad igal ööl ise: pärast uute failide lugemist, igaüks kuni oma partii (küsimustike sidumine LimeSurvey sammus). Öine kulu on piiratud: kui abiliste öised päringud on viimase 24 tunni jooksul maksnud {{ night_eur }} € või neid on olnud {{ night_requests }}, jääb ülejäänu järgmisse öösse. «Käivita kohe» selle piiri alla ei kuulu. Iga öö tulemust näed lehel <a href="{% url 'haldus:nightly_history' %}">Öised tsüklid</a>.</p>
   </section>
 
   {% for card in cards %}

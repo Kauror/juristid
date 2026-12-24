@@ -95,6 +95,9 @@ LOCAL_APPS = [
 INSTALLED_APPS = DJANGO_APPS + LOCAL_APPS
 
 MIDDLEWARE = [
+    # Remembers the request so an error anywhere below can be recorded once the answer has
+    # been sent (app/core/failures.py, docs/adr/0279). It changes nothing in between.
+    "app.core.failures.FailureMiddleware",
     "django.middleware.security.SecurityMiddleware",
     # Content-Security-Policy and Permissions-Policy, beside the headers
     # SecurityMiddleware sets. HTML responses only, and never over a policy a
@@ -1170,6 +1173,7 @@ AI_HELPERS_MODEL = env("JURISTID_AI_HELPERS_MODEL", "claude-opus-5-5")
 #: helpers stop asking the model once their requests of the last 24 hours have cost this many
 #: euros (the AI usage ledger's own estimate), or once they have made this many requests (the
 #: limit that holds while a price or a rate is unknown). The rest waits for the next night.
+#: «Käivita kohe» neither stops at it nor counts towards it (amendment 24.12.2026).
 AI_HELPERS_NIGHT_EUR = env("JURISTID_AI_HELPERS_NIGHT_EUR", "3")
 AI_HELPERS_NIGHT_REQUESTS = env_int("JURISTID_AI_HELPERS_NIGHT_REQUESTS", 60)
 #: «Küsi andmetelt» on Statistika (docs/adr/0260). Off: every route of the module is a 404, no
@@ -1179,7 +1183,8 @@ STATS_CHAT_MODEL = env("JURISTID_STATS_CHAT_MODEL", "claude-opus-5-5")
 STATS_CHAT_EFFORT = env("JURISTID_STATS_CHAT_EFFORT", "medium")
 #: A file the web container can read that holds the existing Claude key (ADR 0260 §4, owner
 #: 15.12: no key of the module's own): either the key alone or a KEY=VALUE file whose
-#: ANTHROPIC_API_KEY line is read and nothing else. Blank: the process's ANTHROPIC_API_KEY,
+#: ANTHROPIC_API_KEY line is read and nothing else. The AI helpers' «Käivita kohe» reads the
+#: same file (ADR 0255 amendment 24.12.2026). Blank: the process's ANTHROPIC_API_KEY,
 #: which the web container does not have, so nothing is sent.
 STATS_CHAT_KEY_FILE = env("JURISTID_STATS_CHAT_KEY_FILE", "")
 

@@ -63,6 +63,10 @@ changes = [
   "Teema: kui ministeeriumi dokumendiregistrit ei saa automaatselt lugeda, on teema lehel selle kohta märkus ja link registrisse. Märkus tuleb ka siis, kui registrit ei ole õnnestunud lugeda kolmel ööl järjest.",
   # KO 24.12.2026 («Yes … maybe that's a thing we can somewhat integrate and get data from as well»; ADR 0277). Kuupäev = paigalduse päev.
   "Registritest: Siseministeeriumi, Regionaal- ja Põllumajandusministeeriumi ning Välisministeeriumi eelnõude etappe loetakse nüüd igal ööl Riigi Teatajast. Uus etapp, näiteks kooskõlastamise algus või esitamine valitsusele, jõuab teema vahekaardile «Registritest». Ministeeriumi kirju sealt ei näe.",
+  # KO 24.12.2026 («yes fix it»; teksti kinnitus «its ok» 24.12; ADR 0255 muudatus 24.12). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "«Käivita kohe» Teema vahekaardil «AI» töötab nüüd. Varem lõppes see teatega «Ebaõnnestus».",
+  # KO 24.12.2026 («yes build it»; «its ok» lehe ja tekstide kohta, «Yep, this is okay» selle rea kohta; ADR 0279). Kuupäev = paigalduse päev.
+  "Haldur näeb rakenduses juhtunud vigu lehel Haldus → Süsteem ja õigused → Vead: aeg, leht, nupp ja põhjus.",
 ]
 
 [[day]]

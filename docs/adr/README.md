@@ -354,8 +354,6 @@ production; and for the five records with no status line, add one when the recor
 **Numbers with no record on this branch.** `tests/test_architecture_decisions.py`
 requires every gap in the numbering to be named here:
 
-- 0279 — reserved for «Errors are kept in a list in Haldus», on its own branch (not yet merged). The
-  record lands with that branch, which then removes this line.
 - 0255 — reserved for «AI helpers test bed», PR 877 (not yet merged). The record lands with that PR,
   which then removes this line.
 - 0246 — reserved for «LimeSurvey», PR 813 (not yet merged; waiting on the owner). The record lands
@@ -553,4 +551,5 @@ Naming: `NNNN-short-decision-title.md`.
 | [0276](0276-github-signs-a-release-for-two-servers.md) | GitHub writes and signs a release for two servers: a person names the image, the version and what it may follow, the rest is worked out or refused; the job with a key runs none of our code, and a live server still wants the second signature | Accepted |
 | [0277](0277-drafts-of-unread-ministries-are-followed-in-riigi-teataja.md) | Drafts of the ministries we cannot read are followed in Riigi Teataja: the watch reads its public list of draft procedures for Siseministeerium, Regionaal- ja Põllumajandusministeerium and Välisministeerium, stages but not letters, named to nobody, and a changed page is a failed reading | Accepted |
 | [0278](0278-a-register-that-cannot-be-read-says-so.md) | A register that cannot be read says so: a note on the Teemad of a ministry whose register no program can read, and another after three nights in a row of failures, with an administrator told in the bell, in Haldus and by the server's alarm; one state row per register, written by the nightly sweep; ADR registers are also searched for «seaduseelnõu»; **additive migration** `register_watch/0014` | Accepted |
+| [0279](0279-errors-are-kept-in-a-list-in-haldus.md) | Errors are kept in a list in Haldus: an error no page caught and a failed AI or service press leave one counted row a day of names, codes and numbers, written after the answer has gone; never a message, a form value or a person; 90 days; at most one message a day, about kinds that are new, back after a week or frequent | Accepted |
 | [0280](0280-the-test-server-publishes-what-ran-on-it.md) | The test server publishes what ran on it: «Avalda Koja serverile» in the app, the server's own checks, a publishing key locked with a passphrase typed each time, and a GitHub workflow without a key that runs a live server's check before it makes `live-<number>`; «Võta tagasi» and the way back | Accepted |

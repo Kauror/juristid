@@ -53,6 +53,7 @@ from django.utils import timezone
 from app.ai_helpers import outcomes, runner
 from app.ai_helpers.enums import ProposalStage
 from app.ai_helpers.models import HelperSwitch, KodaProposal
+from app.core import failures
 from app.riigikogu import analysis, bills, client, documents, organisation, versions
 from app.riigikogu.enums import TextStatus
 from app.riigikogu.models import Bill
@@ -302,13 +303,19 @@ def step(
     result.considered += len(picked)
     if dry_run:
         return
-    for bill, rows in picked:
+    for at, (bill, rows) in enumerate(picked):
         if not runner.may_ask(result):
-            break  # the night's spending limit: the rest are read on a later night
+            runner.leave(result, len(picked) - at)
+            break  # the night's spending limit or its time: the rest are read on a later night
         try:
             if one(bill, rows, model=model, result=result):
-                break  # the spending limit stopped it: not checked, read first next night
+                runner.leave(result, len(picked) - at)
+                break  # the limit or the time stopped it: not checked, read first next night
         except client.FetchError as error:
+            if runner.cut_short(result, error):
+                runner.leave(result, len(picked) - at)
+                break
+            failures.note(error=error, service="riigikogu")
             logger.warning("ai helper stage ministry: %s: %s", bill.uuid, type(error).__name__)
             result.failed += 1
             continue  # not checked: its place stays, behind the bills checked longest ago

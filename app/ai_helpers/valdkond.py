@@ -157,7 +157,8 @@ def run(switch: HelperSwitch, limit: int, dry_run: bool, client: Any = None) -> 
     areas = {a.key: a.name_et for a in selectable_policy_areas()}
     for start in range(0, len(matters), PER_REQUEST):
         if not runner.may_ask(result):
-            break  # the night's spending limit: the rest are asked on a later night
+            runner.leave(result, len(matters) - start)
+            break  # the night's spending limit or its time: the rest are asked on a later night
         batch = matters[start : start + PER_REQUEST]
         usage = ai_call.Usage()
         answers = ai_call.call_items(
@@ -174,6 +175,9 @@ def run(switch: HelperSwitch, limit: int, dry_run: bool, client: Any = None) -> 
             presented=len(batch),
         )
         result.sent += len(batch)
+        if isinstance(answers, ai_call.Failure) and runner.cut_short(result):
+            runner.leave(result, len(matters) - start)
+            break
         if isinstance(answers, ai_call.Failure):
             logger.warning("ai helper valdkond: %s", answers.reason)
             result.failed += len(batch)

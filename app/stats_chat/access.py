@@ -7,7 +7,20 @@ from typing import Any
 from django.conf import settings
 from django.http import Http404
 
+#: The existing Claude key (owner 15.12), read when a question is asked (ADR 0260 §4).
+from app.core.model_key import KEY_NAME, key_from_text, model_key
 from app.stats_chat.enums import Audience
+
+__all__ = [
+    "KEY_NAME",
+    "NOT_HERE",
+    "current_settings",
+    "enabled",
+    "key_from_text",
+    "may_ask",
+    "model_key",
+    "require_ask",
+]
 
 NOT_HERE = "Lehte ei leitud."
 
@@ -51,45 +64,3 @@ def require_ask(user: Any) -> None:
     """404 for anybody who may not ask: the box does not exist for them."""
     if not may_ask(user):
         raise Http404(NOT_HERE)
-
-
-KEY_NAME = "ANTHROPIC_API_KEY"
-
-
-def key_from_text(text: str) -> str:
-    """The key in a key file: its ``ANTHROPIC_API_KEY=`` line, else the file's one bare line.
-
-    Nothing else in a KEY=VALUE file is read or kept, so a file that also holds other
-    settings gives this module the key and only the key.
-    """
-    bare: list[str] = []
-    for raw in text.splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
-        name, sep, value = line.partition("=")
-        if sep:
-            if name.strip().removeprefix("export ").strip() == KEY_NAME:
-                return value.strip().strip('"').strip("'")
-            continue
-        bare.append(line)
-    return bare[0] if len(bare) == 1 else ""
-
-
-def model_key() -> str:
-    """The existing Claude key (owner 15.12), read when a question is asked; "" when absent.
-
-    The web container has no model key in its environment (ADR 0255 amendment); the
-    deployment gives it a file, ``JURISTID_STATS_CHAT_KEY_FILE`` (ADR 0260 §4). Read on each
-    question, so a key changed in that file is used without a restart.
-    """
-    import os
-    from pathlib import Path
-
-    path = str(getattr(settings, "STATS_CHAT_KEY_FILE", "") or "")
-    if not path:
-        return os.environ.get(KEY_NAME, "")
-    try:
-        return key_from_text(Path(path).read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError):
-        return ""

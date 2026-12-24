@@ -219,7 +219,8 @@ def ask(
 ) -> runner.Result:
     """The helper's run; ``open_only``: opinions of open Teemad only (the one-off ask)."""
     result = runner.Result(Helper.KODA_SAID)
-    for submission in eligible(switch, open_only=open_only)[: limit * 3]:
+    picked = list(eligible(switch, open_only=open_only)[: limit * 3])
+    for at, submission in enumerate(picked):
         if result.considered >= limit:
             break
         text = scrub(opinion_text(submission))
@@ -229,7 +230,8 @@ def ask(
         if dry_run:
             continue
         if not runner.may_ask(result):
-            break  # the night's spending limit: the rest are asked on a later night
+            runner.leave(result, min(limit - result.considered + 1, len(picked) - at))
+            break  # the night's spending limit or its time: the rest are asked on a later night
         usage = ai_call.Usage()
         answers = ai_call.call_items(
             setting="AI_HELPERS_MODEL",
@@ -245,6 +247,9 @@ def ask(
             presented=1,
         )
         result.sent += 1
+        if isinstance(answers, ai_call.Failure) and runner.cut_short(result):
+            runner.leave(result, min(limit - result.considered + 1, len(picked) - at))
+            break
         row = None if isinstance(answers, ai_call.Failure) else answers.get(str(submission.pk))
         if row is None:
             result.failed += 1
