@@ -10523,9 +10523,18 @@ button.opinionmenu__item {
 }
 
 /* Haldus → Versiooni uuendamine (docs/adr/0275): the changes, and tonight or now. */
+.versionnew .detailgrid:not(:last-child) {
+  margin-bottom: var(--spacing-4);
+}
+
 .versionchanges {
   margin: var(--spacing-1) 0 var(--spacing-4);
   padding-left: var(--spacing-5);
+}
+
+.versionwhen legend {
+  margin-bottom: var(--spacing-1);
+  padding: 0;
 }
 
 .versionwhen {

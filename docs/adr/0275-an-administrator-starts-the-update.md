@@ -29,6 +29,9 @@ starts it.
 
 So `release.json` says nothing about when: `kind` and `not_before` are gone from it, and urgency is part of the publication.
 
+9. **Every open page asks once a minute** whether the site closes soon, and shows the line ten minutes ahead. The question
+   keeps nobody signed in. While the site is closed the web server in front shows `deploy/linux-server/closed.html`.
+
 ## What a broken-into app can do
 
 Start a release both keys have signed at a bad moment, or show something false on the page. It cannot name another image:

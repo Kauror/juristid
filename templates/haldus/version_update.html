@@ -17,7 +17,7 @@
   </section>
 
   {% if open %}
-  <section class="panel" aria-labelledby="version-new">
+  <section class="panel versionnew" aria-labelledby="version-new">
     <h2 class="acctsection__title" id="version-new">Uus versioon {{ open.version }}</h2>
     <dl class="detailgrid">
       <div><dt>Seis</dt><dd><span class="statechip statechip--waiting">{% if open.state == "PENDING" and open.when == "NOW" %}Algab{% else %}{{ open.get_state_display }}{% endif %}</span></dd></div>
@@ -38,13 +38,13 @@
   </section>
 
   {% elif report.silent %}
-  <section class="panel" aria-labelledby="version-new">
+  <section class="panel versionnew" aria-labelledby="version-new">
     <h2 class="acctsection__title" id="version-new">Uus versioon</h2>
     <p><span class="statechip statechip--problem">Server ei vasta</span></p>
   </section>
 
   {% elif failed %}
-  <section class="panel" aria-labelledby="version-new">
+  <section class="panel versionnew" aria-labelledby="version-new">
     <h2 class="acctsection__title" id="version-new">Uus versioon {{ failed.version }}</h2>
     <dl class="detailgrid">
       <div><dt>Seis</dt><dd><span class="statechip statechip--problem">Ebaõnnestus</span></dd></div>
@@ -54,13 +54,13 @@
   </section>
 
   {% elif not offer %}
-  <section class="panel" aria-labelledby="version-new">
+  <section class="panel versionnew" aria-labelledby="version-new">
     <h2 class="acctsection__title" id="version-new">Uus versioon</h2>
     <p><span class="statechip statechip--ok">Uuendusi ei ole</span></p>
   </section>
 
   {% else %}
-  <section class="panel" aria-labelledby="version-new">
+  <section class="panel versionnew" aria-labelledby="version-new">
     <h2 class="acctsection__title" id="version-new">Uus versioon {{ offer.version }}</h2>
     <dl class="detailgrid">
       {% if offer.needs_host_files %}
