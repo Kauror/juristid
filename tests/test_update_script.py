@@ -56,9 +56,10 @@ gate() {
   [ ! -e "fail-$1" ] || exit 1
 }
 case "$1" in
-  ps) while IFS='|' read -r s i; do echo "False|$s|juristid-main-$s|$i"; done < running
+  ps) [ "$2" != -a ] || { cat all 2>/dev/null; exit 0; }
+      while IFS='|' read -r s i; do echo "False|$s|juristid-main-$s|$i"; done < running
       [ ! -e one-off ] || echo "True|web|juristid-main-web-run-1|juristid-main-web:x"; exit 0 ;;
-  rm) exit 0 ;;
+  rm) shift 2; [ "$1" = juristid-main-update-step ] || say "rm $*"; exit 0 ;;
   stop) shift 3; gate stop; say "stop $*"
     for c in "$@"; do grep -v "^${c#juristid-main-}|" running > r2; mv r2 running; done; exit 0 ;;
   load) cat > /dev/null; gate load; say load; touch loaded; exit 0 ;;
@@ -682,6 +683,23 @@ def test_an_interrupted_update_is_put_back_first(server, step, restored):
     assert server.serves(OLD_TAG)
     assert ("pg_restore" in server.calls()) is restored
     assert server.run("--resume").returncode == 0
+
+
+def test_a_container_left_under_a_temporary_name_is_removed_before_the_start(server):
+    """The power went while Compose replaced it (seen in the rehearsal)."""
+    ours = f"juristid-main-web:{OLD_TAG}"
+    server.put(
+        "all",
+        f"65b8eb51af85_juristid-main-web|{ours}\njuristid-main-mcp|{ours}\n"
+        "65b8eb51af86_juristid-main-db|postgres:18\n",
+    )
+    assert server.run().returncode == 0
+    calls = server.calls()
+    assert "rm 65b8eb51af85_juristid-main-web" in calls
+    assert len([call for call in calls if call.startswith("rm ")]) == 1
+    assert calls.index("rm 65b8eb51af85_juristid-main-web") < calls.index(
+        next(call for call in calls if call.startswith("up "))
+    )
 
 
 def test_after_a_power_cut_the_database_gets_time_to_repair_itself(server):

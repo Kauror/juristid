@@ -244,6 +244,11 @@ all_run() {
 # start_version TAG: what ran before, on TAG. Nothing else is started.
 start_version() {
   local waited=0
+  # A power cut while Compose replaced a container leaves it under a name with twelve digits in
+  # front, and Compose would start it so. What looks for it by name would not find it.
+  docker ps -a --filter "label=com.docker.compose.project=$JURISTID_PROJECT" --format '{{.Names}}|{{.Image}}' |
+    awk -F'|' -v i="$IMAGE:" '$1 ~ /^[0-9a-f]+_/ && index($2, i) == 1 {print $1}' |
+    xargs -r docker rm -f >/dev/null || return 1
   # shellcheck disable=SC2086 # a list of service names
   stack "$1" up -d --no-build --no-deps $SERVICES || return 1
   until answers "$1"; do
