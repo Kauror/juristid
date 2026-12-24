@@ -313,8 +313,8 @@ offer() {
       published_at: ($paper[0].published_at // $here), urgent: ($paper[0].urgent // false),
       night_allowed: (.data_steps == [] and (.migrations == [] or .previous_works_on_schema)),
       changes: (if .is_return then [] else
-        (.changes | map(.revision) | index($running)) as $end
-        | .changes[0:($end // (.changes | length))] | map(.lines[]) end)}' "$dir/release.json"
+        (.changes | map(.revision) | index($running)) as $older
+        | .changes[0:($older // (.changes | length))] | map(.lines[]) end)}' "$dir/release.json"
 }
 contact=null
 [ ! -f "$STATE/releases.json" ] || contact="\"$(moment "$(cat "$STATE/last-contact")")\""

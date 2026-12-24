@@ -109,7 +109,7 @@ broken_start() { printf 'echo "this version does not come up" >&2\nexit 1\n' >"$
 
 version old
 new_files plain; version plain
-new_files table; add_table table; command table e2e_add_file '(root / "e2e-added.txt").write_text("added")'; version table
+new_files table; add_table table; command table data_step_e2e_add_file '(root / "e2e-added.txt").write_text("added")'; version table
 new_files badmigration; add_table badmigration
 migration "$W/images/badmigration/app/app/core/migrations/9999_e2e_fails.py" 9998_e2e_table 'migrations.RunSQL("SELECT 1/0")'; version badmigration
 new_files slow; add_table slow
@@ -117,7 +117,7 @@ migration "$W/images/slow/app/app/core/migrations/9999_e2e_slow.py" 9998_e2e_tab
 new_files badtrial; add_table badtrial; mkdir -p "$W/images/badtrial/app/config"
 printf 'raise RuntimeError("this version has no server")\n' >"$W/images/badtrial/app/config/wsgi.py"; version badtrial
 new_files badstart; add_table badstart; broken_start badstart; version badstart
-new_files badfiles; command badfiles e2e_delete_file 'next(p for p in sorted(root.rglob("*")) if p.is_file()).unlink()'; version badfiles
+new_files badfiles; command badfiles data_step_e2e_delete_file 'next(p for p in sorted(root.rglob("*")) if p.is_file()).unlink()'; version badfiles
 note setup PASS "the images"
 
 SEQUENCE=0
@@ -137,11 +137,11 @@ release() {
     "archive_bytes: $(stat -c %s "$dir/$archive")" "runtime_check: PASS" "image_scan: PASS" "image_scan_fixable_high_critical: 0" \
     "search_rebuild_required: $rebuild" >"$dir/manifest.txt"
   tr ' ' '\n' <<<"$migrations" >"$dir/migrations"
-  printf '%s' "${steps:-[]}" >"$dir/steps.json"
+  printf 'version = "r%s"\n[data_steps]\nr%s = %s\n' "$SEQUENCE" "$SEQUENCE" "${steps:-[]}" >"$dir/release.toml"
   python3 scripts/ci/release_json.py build --manifest "$dir/manifest.txt" --out "$dir/release.json" --key-class live \
     --notes docs/release-notes/uuendused.toml --notes-before docs/release-notes/uuendused.toml \
-    --sequence "$SEQUENCE" --version "r$SEQUENCE" --follows "$(rev "$follows")" --migrations "$dir/migrations" \
-    --data-steps "$dir/steps.json" --host-version "$(cat scripts/deploy/HOST_VERSION)" ${previous:+--previous-works-on-schema} || die "release $name"
+    --sequence "$SEQUENCE" --said "$dir/release.toml" --follows "$(rev "$follows")" --migrations "$dir/migrations" \
+    --host-version "$(cat scripts/deploy/HOST_VERSION)" ${previous:+--previous-works-on-schema} || die "release $name"
   sign "$dir"
   RELEASE[$name]=$SEQUENCE
 }
@@ -373,7 +373,7 @@ good() {
   local dir="$W/releases/table"
   release refused table migrations="$TABLE core.9999_not_there" previous=1
   release table table migrations=$TABLE previous=1 rebuild=YES
-  release steps table migrations=$TABLE steps='[["e2e_add_file"]]'
+  release steps table migrations=$TABLE steps='[["data_step_e2e_add_file"]]'
 
   begin refused-plan
   update refused 1
@@ -467,7 +467,7 @@ failures() {
   release badstart badstart migrations=$TABLE previous=1 rebuild=YES
   release unproven badstart migrations=$TABLE
   release repair table migrations=$TABLE previous=1
-  release badfiles badfiles steps='[["e2e_delete_file"]]'
+  release badfiles badfiles steps='[["data_step_e2e_delete_file"]]'
   release table table migrations=$TABLE previous=1
 
   begin backup-fails

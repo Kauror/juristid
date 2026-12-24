@@ -115,7 +115,7 @@ GOOD: dict[str, dict[str, Any]] = {
     "ordinary": _doc(),
     "no proven way back": _doc(previous_works_on_schema=False),
     "no migrations": _doc(migrations=[], previous_works_on_schema=False),
-    "data steps": _doc(data_steps=[["rebuild_search_index"], ["apply_list", "--file=x.json"]]),
+    "data steps": _doc(data_steps=[["data_step_x"], ["data_step_apply_list", "--file=x.json"]]),
     "words of all kinds": _doc(changes=_changes('«Õigusakt» → 🎄 & <b>"x"</b> \\', "a" * 2000)),
     "a return": _doc(is_return=True, migrations=[]),
 }
@@ -160,13 +160,17 @@ BAD: dict[str, dict[str, Any]] = {
     "an extra image key": _doc(image={**_image(), "url": "https://example.test"}),
     "an image that is not one": _doc(image=[]),
     "a migration with a shell": _doc(migrations=["core.0005_x; rm -rf /"]),
-    "a step with a shell": _doc(data_steps=[["rebuild", "$(reboot)"]]),
+    "a step with a shell": _doc(data_steps=[["data_step_x", "$(reboot)"]]),
     "a step that is empty": _doc(data_steps=[[]]),
+    "a command that is not a data step": _doc(data_steps=[["flush", "--no-input"]]),
+    "a step that is only the beginning of a name": _doc(data_steps=[["data_step_"]]),
     "a step that is a path": _doc(data_steps=[["../x"]]),
     "a flag as text": _doc(search_rebuild="false"),
     "host version 0": _doc(host_version=0),
     "a return that migrates": _doc(is_return=True),
-    "a return with a data step": _doc(is_return=True, migrations=[], data_steps=[["apply_list"]]),
+    "a return with a data step": _doc(
+        is_return=True, migrations=[], data_steps=[["data_step_apply_list"]]
+    ),
 }
 
 
@@ -291,7 +295,7 @@ def test_the_way_back_names_the_old_image_and_changes_no_data():
     ("new", "sequence"),
     [
         (_doc(previous_works_on_schema=False), 6),
-        (_doc(data_steps=[["apply_list"]]), 6),
+        (_doc(data_steps=[["data_step_apply_list"]]), 6),
         (_doc(follows=[OTHER]), 6),
         (_doc(key_class="test"), 6),
         (_doc(), 5),
@@ -586,7 +590,9 @@ def test_the_command_line_builds_a_release_and_its_way_back(tmp_path):
     )
     told = ["--notes", str(notes), "--notes-before", str(before), "--previous", str(old)]
     common = ["--manifest", str(manifest), "--migrations", str(migrations), "--key-class", "live"]
-    decided = ["--sequence", "5", "--version", "r200", "--host-version", "1"]
+    said = tmp_path / "release.toml"
+    said.write_text('version = "r200"\n', encoding="utf-8")
+    decided = ["--sequence", "5", "--said", str(said), "--host-version", "1"]
     build = ["build", *common, *decided, *told, "--follows", OLD, "--out", str(new)]
     assert release_json.main([*build, "--sequence", "0"]) == 1
     assert not new.exists()
