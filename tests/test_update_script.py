@@ -66,9 +66,9 @@ case "$1" in
   stop) shift 3; gate stop; say "stop $*"
     for c in "$@"; do grep -v "^${c#juristid-main-}|" running > r2; mv r2 running; done; exit 0 ;;
   exec) shift; [ "$1" != -i ] || shift; id="$1"; shift
-    [ ! -e app-gone ] || exit 1
     # The app: `request` is the one that is due, `heard` what the updater told of it.
     if [ "$id" = db-id ]; then [ -s request ] && echo 1 || echo 0; exit 0; fi
+    [ ! -e app-gone ] || exit 1  # the app; the database above still answers
     shift 3; verb="$1"; shift
     case "$verb" in
       report) cat > report.json ;;
@@ -356,7 +356,7 @@ def test_data_steps_and_the_search_index_run_before_the_trial(server):
     server.publish(data_steps=[["apply_list", "--file=x.json"]], search_rebuild=True)
     assert server.run().returncode == 0
     words = [c.split()[-1] for c in server.calls() if c.startswith("run ")]
-    assert words[2:] == ["migrate", "apply_list", "rebuild_search_index", "trial"]
+    assert words[3:] == ["migrate", "apply_list", "rebuild_search_index", "trial"]
 
 
 def test_split_database_roles_migrate_through_the_migrator(server):

@@ -7,7 +7,7 @@
 #
 #   1. finish an update that a power cut interrupted. That waits for nobody;
 #   2. tell the app what became of the last request, until it has heard;
-#   3. every 15 minutes ask GitHub, without a login, for the releases tagged
+#   3. every 15 minutes, and just before an update, ask GitHub, without a login, for the releases tagged
 #      `<class>-<sequence>`, and offer the app the newest one that is genuine, follows the
 #      running version and is downloaded in full. The tag is only a hint: the signatures decide
 #      (juristid-verify-release.sh). A release whose own return release is published too is
@@ -158,6 +158,28 @@ DUE="$([ -z "$database" ] || timeout 60 docker exec "$database" psql -X -U juris
   </dev/null 2>/dev/null 8>&- || true)"
 [ "$DUE" = 1 ] || DUE=""
 
+# The app says which one it is, and ends one whose time is up; WAITING is the reason it then
+# shows. This comes before GitHub is asked: behind a long job, or with an app that does not
+# answer, a request would otherwise cost a call every minute, and GitHub allows an address 60
+# an hour without a login.
+WAITING="" ASKED=""
+if [ -n "$DUE" ]; then
+  if ! cycle_lock_is_free ||
+    { [ -d "$JURISTID_HOST_LOCK" ] && ! host_lock_is_stale && [[ "$(host_lock_owner)" != "owner=update "* ]]; }; then
+    WAITING=BUSY
+  elif [ -e "$STATE/no-answer" ]; then
+    WAITING=NO_CONTACT
+  fi
+  ASKED="$(app_command due ${WAITING:+--waiting "$WAITING"} </dev/null 2>"$STATE/due-errors")" ||
+    { note "the app could not be asked: $(tail -n 1 "$STATE/due-errors")"; ASKED=NOTHING; }
+  if [ "$ASKED" = NOTHING ]; then
+    DUE=""
+  elif [ -n "$HALTED" ] || [ "$WAITING" = BUSY ]; then
+    note "a request waits: ${WAITING:-halted}"
+    DUE=""
+  fi
+fi
+
 # -- 3. what can be installed ------------------------------------------------------------------
 
 # fetch URL FILE BYTES: over HTTPS only, redirects too, and never more than BYTES.
@@ -249,11 +271,15 @@ look() {
 }
 
 OFFER="$(cat "$STATE/offer" 2>/dev/null || true)"
-ANSWERED=1
 looked="$(cat "$STATE/looked" 2>/dev/null || echo 0)"
-if [ -z "$HALTED" ] && { [ -n "$DUE" ] || [ "$((NOW - looked))" -ge 890 ]; }; then
+silent_at="$(cat "$STATE/no-answer" 2>/dev/null || echo 0)"
+if [ -n "$DUE" ] && [ "$((NOW - silent_at))" -lt 290 ]; then
+  note "a request waits: GitHub did not answer, and is asked again in a few minutes"
+  DUE=""
+elif [ -z "$HALTED" ] && { [ -n "$DUE" ] || [ "$((NOW - looked))" -ge 890 ]; }; then
+  printf '%s' "$NOW" >"$STATE/looked"
   if look; then
-    printf '%s' "$NOW" >"$STATE/looked"
+    rm -f -- "$STATE/no-answer"
     before="$OFFER" OFFER=""
     for SEQUENCE in ${FITS[@]+"${FITS[@]}"}; do
       [[ "$WAITS_FOR_IT" == *" $SEQUENCE "* ]] || archive "$SEQUENCE" || continue
@@ -269,8 +295,8 @@ if [ -z "$HALTED" ] && { [ -n "$DUE" ] || [ "$((NOW - looked))" -ge 890 ]; }; th
       tell "offered-$OFFER" INFO "$(field "$OFFER" .version) can be installed: an administrator starts it in the app"
     fi
   else
-    ANSWERED=0
-    [ -n "$DUE" ] || printf '%s' "$NOW" >"$STATE/looked"
+    printf '%s' "$NOW" >"$STATE/no-answer"
+    DUE=""
   fi
 fi
 # What was offered an hour ago may be installed, or have failed, by now.
@@ -319,19 +345,7 @@ fi
 # -- 4. the request ---------------------------------------------------------------------------------
 
 [ -n "$DUE" ] || exit 0
-waiting=()
-if ! cycle_lock_is_free; then
-  waiting=(--waiting BUSY)
-elif [ -d "$JURISTID_HOST_LOCK" ] && ! host_lock_is_stale && [[ "$(host_lock_owner)" != "owner=update "* ]]; then
-  waiting=(--waiting BUSY)
-elif [ "$ANSWERED" = 0 ]; then
-  waiting=(--waiting NO_CONTACT)
-fi
-asked="$(app_command due ${waiting[@]+"${waiting[@]}"} </dev/null 2>"$STATE/due-errors")" ||
-  { note "the app could not be asked: $(tail -n 1 "$STATE/due-errors")"; exit 0; }
-[ "$asked" != NOTHING ] || exit 0
-[ -z "$HALTED" ] && [ "${#waiting[@]}" = 0 ] || { note "a request waits: ${waiting[1]:-halted}"; exit 0; }
-[[ "$asked" =~ ^([0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})\ ([1-9][0-9]{0,8})\ ([0-9a-f]{64})$ ]] ||
+[[ "$ASKED" =~ ^([0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})\ ([1-9][0-9]{0,8})\ ([0-9a-f]{64})$ ]] ||
   { note "the app's answer cannot be read"; exit 0; }
 ID="${BASH_REMATCH[1]}" SEQUENCE="${BASH_REMATCH[3]}" FINGERPRINT="${BASH_REMATCH[4]}"
 

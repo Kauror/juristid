@@ -260,25 +260,60 @@ def test_a_cancelled_request_does_not_start(site):
     assert not (site.state / "request").exists()
 
 
-def test_a_request_waits_while_something_else_is_going_on(site):
+def test_a_request_behind_a_lock_does_not_ask_github_every_minute(site):
+    """Without a login GitHub allows an address 60 calls an hour, all its traffic together."""
+    site.upload()
+    site.tick()
+    site.press()
+    lock = site.root / "host-lock"
+    _write(lock / "owner", "owner=backup pid=1 now\n")
+    before = len(site.asked())
+    for _ in range(14):
+        site.now += 60
+        assert site.tick().returncode == 0
+    assert len(site.asked()) == before
+    waited = (site.fake / "waited").read_text("utf-8").split("\n")[:-1]
+    assert waited == ["--waiting BUSY"] * 14
+    for _ in range(16):  # and the usual look goes on: once a quarter of an hour
+        site.now += 60
+        site.tick()
+    assert len(site.asked()) == before + 2
+    assert site.serves(OLD_TAG) and site.heard() == []
+    shutil.rmtree(lock)
+    site.now += 60
+    assert site.tick().returncode == 0
+    assert site.serves(NEW_TAG)
+
+
+def test_a_silent_github_is_asked_again_after_a_few_minutes(site):
     site.upload()
     site.tick()
     site.press()
     site.put("offline")
-    site.now += 60
-    site.tick()
-    lock = site.root / "host-lock"
-    _write(lock / "owner", "owner=backup pid=1 now\n")
-    site.tick()
-    assert (site.fake / "waited").read_text("utf-8").split("\n")[:-1] == [
-        "--waiting NO_CONTACT",
-        "--waiting BUSY",
-    ]
+    before = len(site.asked())
+    for _ in range(10):
+        site.now += 60
+        assert site.tick().returncode == 0
+    assert len(site.asked()) == before + 2
+    waited = (site.fake / "waited").read_text("utf-8").split("\n")[:-1]
+    assert waited == ["--waiting NO_CONTACT"] * 9
     assert site.serves(OLD_TAG) and site.heard() == []
-    shutil.rmtree(lock)
     (site.fake / "offline").unlink()
+    site.now += 60
     assert site.tick().returncode == 0
     assert site.serves(NEW_TAG)
+
+
+def test_a_request_the_app_does_not_answer_about_costs_no_call(site):
+    site.upload()
+    site.tick()
+    site.press()
+    site.put("app-gone")
+    before = len(site.asked())
+    for _ in range(5):
+        site.now += 60
+        site.tick()
+    assert len(site.asked()) == before and site.serves(OLD_TAG)
 
 
 def test_a_request_during_a_pause_does_not_start(site):
