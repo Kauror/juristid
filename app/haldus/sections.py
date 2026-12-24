@@ -217,6 +217,13 @@ def may_open_export(request: HttpRequest) -> bool:
     return requests.root() is not None and may_open_accounts(request)
 
 
+def may_open_version_update(request: HttpRequest) -> bool:
+    """Versiooni uuendamine (docs/adr/0275): who administers accounts, where an updater reports."""
+    from app.version_update import reports
+
+    return may_open_accounts(request) and reports.latest() is not None
+
+
 # -- Integratsioonid -------------------------------------------------------------------
 
 
@@ -588,6 +595,13 @@ GROUPS: tuple[Group, ...] = (
                 "haldus:susteem",
                 may_open_system,
                 "Versioon, otsinguindeksi värskus ning failitöötluse vead kokkuvõttes.",
+            ),
+            Item(
+                "versioon",
+                "Versiooni uuendamine",
+                "haldus:version_update",
+                may_open_version_update,
+                also=("haldus:version_update_cancel",),
             ),
             Item(
                 "viirusekontroll",

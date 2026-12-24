@@ -23,10 +23,20 @@ from typing import Any
 import pytest
 
 from tests.test_nightly_cycle_script import FAKE_FLOCK
-from tests.test_release_json import KEYGEN, OLD, ROOT, _doc, _image, _raw, needs_tools
+from tests.test_release_json import (
+    KEYGEN,
+    OLD,
+    ROOT,
+    _doc,
+    _image,
+    _raw,
+    needs_tools,
+    publication,
+    sign,
+)
 
 BASH = shutil.which("bash") or "bash"
-NIGHT, DAY = 1798164000, 1798200000  # 25.12.2026 02:00 and 12:00 UTC
+NOON = 1798200000  # 25.12.2026 12:00 UTC
 NEW_TAG, OLD_TAG = "a" * 12, OLD[:12]
 ARCHIVE = gzip.compress(b"not really an image", mtime=0)
 RUNNING = ("batch-parser", "mcp", "notifications", "web")
@@ -46,11 +56,27 @@ gate() {
   [ ! -e "fail-$1" ] || exit 1
 }
 case "$1" in
-  ps) while IFS='|' read -r s i; do echo "False|$s|juristid-main-$s|$i"; done < running
+  ps) [ "$2" != -a ] || { cat all 2>/dev/null; exit 0; }
+      case "$*" in
+          *com.docker.compose.service=web*) ! grep -q '^web|' running || echo web-id; exit 0 ;;
+          *com.docker.compose.service=db*) echo db-id; exit 0 ;; esac
+      while IFS='|' read -r s i; do echo "False|$s|juristid-main-$s|$i"; done < running
       [ ! -e one-off ] || echo "True|web|juristid-main-web-run-1|juristid-main-web:x"; exit 0 ;;
-  rm) exit 0 ;;
+  rm) shift 2; [ "$1" = juristid-main-update-step ] || say "rm $*"; exit 0 ;;
   stop) shift 3; gate stop; say "stop $*"
     for c in "$@"; do grep -v "^${c#juristid-main-}|" running > r2; mv r2 running; done; exit 0 ;;
+  exec) shift; [ "$1" != -i ] || shift; id="$1"; shift
+    # The app: `request` is the one that is due, `heard` what the updater told of it.
+    if [ "$id" = db-id ]; then [ -s request ] && echo 1 || echo 0; exit 0; fi
+    [ ! -e app-gone ] || exit 1  # the app; the database above still answers
+    shift 3; verb="$1"; shift
+    case "$verb" in
+      report) cat > report.json ;;
+      due) [ -z "$*" ] || echo "$*" >> waited; [ -s request ] && cat request || echo NOTHING ;;
+      start) rm -f request; [ ! -e cancelled ] || { echo "Too late." >&2; exit 3; }
+        echo "STARTED" >> heard; gate start ;;
+      result) rm -f request; [ ! -e deaf ] || exit 1; echo "$2 ${6:-}" >> heard ;;
+    esac; exit 0 ;;
   load) cat > /dev/null; gate load; say load; touch loaded; exit 0 ;;
   image) [ -e loaded ] || exit 1; cat image-id; exit 0 ;;
 esac
@@ -152,7 +178,7 @@ class Server:
         self.root = root
         self.watch = "0"
         self.key_class = "live"
-        self.now = NIGHT
+        self.now = NOON
         self.fake = root / "fake"
         self.data = root / "data"
         self.state = self.data / "update"
@@ -175,14 +201,17 @@ class Server:
         _write(self.data / "evidence" / "a letter.pdf", "synthetic")
         (root / "backups").mkdir()
         _write(root / "compose.yml", "services: {}\n")
-        key = root / "live-key"
-        subprocess.run(  # noqa: S603
-            [str(KEYGEN), "-q", "-t", "ed25519", "-N", "", "-C", "t", "-f", str(key)], check=True
-        )
-        public = key.with_suffix(".pub").read_text(encoding="utf-8")
-        _write(
-            root / "signers", f'juristid-release-live namespaces="juristid-release-live" {public}'
-        )
+        signers = ""
+        for role in ("release", "publish"):
+            key = root / f"{role}-key"
+            subprocess.run(  # noqa: S603
+                [str(KEYGEN), "-q", "-t", "ed25519", "-N", "", "-C", "t", "-f", str(key)],
+                check=True,
+            )
+            name = f"juristid-{role}-live"
+            public = key.with_suffix(".pub").read_text(encoding="utf-8")
+            signers += f'{name} namespaces="{name}" {public}'
+        _write(root / "signers", signers)
         self.settings()
         self.publish()
 
@@ -206,21 +235,18 @@ class Server:
             "archive_bytes": len(archive),
             "archive_sha256": hashlib.sha256(archive).hexdigest(),
         }
-        if change.get("data_steps"):
-            change = {"kind": "urgent", **change}  # never an ordinary one
+        urgent = change.pop("urgent", False)
         doc = _doc(image=image, **change)
         shutil.rmtree(self.release, ignore_errors=True)
         self.release.mkdir()
         (self.release / image["archive"]).write_bytes(archive)
-        (self.release / "release.json").write_bytes(_raw(doc))
-        subprocess.run(  # noqa: S603
-            [
-                *(str(KEYGEN), "-Y", "sign", "-f", str(self.root / "live-key")),
-                *("-n", f"juristid-release-{self.key_class}", str(self.release / "release.json")),
-            ],
-            check=True,
-            capture_output=True,
-        )
+        papers = {"release": _raw(doc)}
+        if self.key_class == "live":
+            papers["publication"] = publication(_raw(doc), sequence=doc["sequence"], urgent=urgent)
+        for name, raw in papers.items():
+            path, role = self.release / f"{name}.json", name.replace("publication", "publish")
+            path.write_bytes(raw)
+            sign(self.root / f"{role}-key", f"juristid-{role}-{self.key_class}", path)
         plan = "[X]  core.0004_nightly_step_record\n"
         self.put("plan", plan + "".join(f"[ ]  {name}\n" for name in doc["migrations"]))
 
@@ -330,7 +356,7 @@ def test_data_steps_and_the_search_index_run_before_the_trial(server):
     server.publish(data_steps=[["apply_list", "--file=x.json"]], search_rebuild=True)
     assert server.run().returncode == 0
     words = [c.split()[-1] for c in server.calls() if c.startswith("run ")]
-    assert words[2:] == ["migrate", "apply_list", "rebuild_search_index", "trial"]
+    assert words[3:] == ["migrate", "apply_list", "rebuild_search_index", "trial"]
 
 
 def test_split_database_roles_migrate_through_the_migrator(server):
@@ -380,6 +406,7 @@ def test_split_database_roles_migrate_through_the_migrator(server):
         ),
         (lambda s: (s.release / "release.json").write_bytes(_raw(_doc())), 1, "no valid live"),
         (lambda s: (s.release / "release.json.sig").unlink(), 1, "not in the release folder"),
+        (lambda s: (s.release / "publication.json").unlink(), 1, "not in the release folder"),
         (lambda s: (s.state / "installed").unlink(), 1, "not finished"),
         (
             lambda s: _write(s.data / "config" / "juristid.env", "JURISTID_INSTANCE_ROLE=lve\n"),
@@ -420,7 +447,7 @@ def test_a_running_version_that_is_unwell_is_named_and_the_site_stays_open(serve
 
 
 def test_an_urgent_release_may_be_the_repair(server):
-    server.publish(kind="urgent")
+    server.publish(urgent=True)
     server.put("fail-deployment_readiness")
     assert server.run().returncode == 0
     assert server.serves(NEW_TAG)
@@ -548,7 +575,7 @@ def test_after_a_return_release_the_next_ordinary_one_installs(server):
     assert server.run().returncode == 0
     server.put("web-revision", _doc()["revision"])
     back = _image(tag=f"juristid-main-web:{OLD_TAG}", archive=f"juristid-main-web-{OLD_TAG}.tar.gz")
-    change = {"is_return": True, "migrations": [], "image": back, "kind": "urgent"}
+    change = {"is_return": True, "migrations": [], "image": back}
     server.publish(revision=OLD, follows=[_doc()["revision"]], sequence=6, **change)
     done = server.run()
     assert done.returncode == 0, done.stdout + done.stderr
@@ -602,11 +629,7 @@ def test_a_power_cut_while_stepping_back_does_not_try_the_new_version_again(serv
 @pytest.mark.parametrize(
     "change",
     [
-        {
-            "kind": "chosen",
-            "not_before": "2026-12-28T20:00:00Z",
-            "previous_works_on_schema": False,
-        },
+        {"previous_works_on_schema": False},
         {"data_steps": [["apply_list"]]},
     ],
 )
@@ -670,6 +693,23 @@ def test_an_interrupted_update_is_put_back_first(server, step, restored):
     assert server.serves(OLD_TAG)
     assert ("pg_restore" in server.calls()) is restored
     assert server.run("--resume").returncode == 0
+
+
+def test_a_container_left_under_a_temporary_name_is_removed_before_the_start(server):
+    """The power went while Compose replaced it (seen in the rehearsal)."""
+    ours = f"juristid-main-web:{OLD_TAG}"
+    server.put(
+        "all",
+        f"65b8eb51af85_juristid-main-web|{ours}\njuristid-main-mcp|{ours}\n"
+        "65b8eb51af86_juristid-main-db|postgres:18\n",
+    )
+    assert server.run().returncode == 0
+    calls = server.calls()
+    assert "rm 65b8eb51af85_juristid-main-web" in calls
+    assert len([call for call in calls if call.startswith("rm ")]) == 1
+    assert calls.index("rm 65b8eb51af85_juristid-main-web") < calls.index(
+        next(call for call in calls if call.startswith("up "))
+    )
 
 
 def test_after_a_power_cut_the_database_gets_time_to_repair_itself(server):

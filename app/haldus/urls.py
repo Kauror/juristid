@@ -25,6 +25,7 @@ from app.haldus import (
     register_watch_views,
     software_views,
     status_views,
+    version_update_views,
     views,
 )
 
@@ -42,6 +43,9 @@ urlpatterns = [
     path("eksport/", export_views.export_page, name="export"),
     path("eksport/<uuid:pk>/kustuta/", export_views.delete, name="export_delete"),
     path("eksport/<uuid:pk>/<str:name>", export_views.download, name="export_download"),
+    # -- Versiooni uuendamine: an offered release and the press (docs/adr/0275) --
+    path("versioon/", version_update_views.version_update_page, name="version_update"),
+    path("versioon/<uuid:pk>/tuhista/", version_update_views.cancel, name="version_update_cancel"),
     # -- Tarkvara versioonid: components, versions, advisories (docs/adr/0256) --
     path("tarkvara/", software_views.software, name="software"),
     path("tarkvara/hinnang/", software_views.assessment_switch, name="software_assessment"),

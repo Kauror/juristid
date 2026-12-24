@@ -1,10 +1,10 @@
 [Unit]
-Description=Every 15 minutes: is there an approved Juristid release?
+Description=Every minute: did an administrator ask for a Juristid update?
 
 [Timer]
-OnBootSec=5min
-OnUnitInactiveSec=15min
-RandomizedDelaySec=60
+OnBootSec=2min
+OnUnitInactiveSec=1min
+AccuracySec=5s
 
 [Install]
 WantedBy=timers.target
