@@ -712,7 +712,7 @@ class GovernmentAgendaRevision(BaseModel):
 
 
 class RegisterState(BaseModel):
-    """Whether one register is being read: one row per source (ADR 0276).
+    """Whether one register is being read: one row per source (ADR 0278).
 
     Written once a night by the sweep (`app.register_watch.coverage`). A register
     counts as failing after `coverage.FAILED_NIGHTS` nights in a row.
@@ -742,7 +742,7 @@ class RegisterState(BaseModel):
 
 
 class RegisterAlert(BaseModel):
-    """«Registri kontroll ebaõnnestus» in an administrator's bell (ADR 0276).
+    """«Registri kontroll ebaõnnestus» in an administrator's bell (ADR 0278).
 
     One per administrator for each time a register stops being readable. It is
     presentation state of the account, like `CandidateNotice`.

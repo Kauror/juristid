@@ -141,7 +141,7 @@ def watch_state(matter: Any, watching: list[Any]) -> dict[str, Any]:
 
     Watched when it already has an active source, or when the next run would
     give it one (`coverage.is_watched`). Read without the network. ``notes`` are
-    the same ones the Teema's page carries (ADR 0276) and stand in place of the
+    the same ones the Teema's page carries (ADR 0278) and stand in place of the
     line: a register nobody could read is not «checked every night».
     """
     from app.register_watch import coverage, outbound

@@ -524,7 +524,7 @@ def _own_register_alert_or_404(request: HttpRequest, pk: Any) -> Any:
 @login_required
 @require_http_methods(["POST"])
 def register_alert_read(request: HttpRequest, pk: Any) -> HttpResponse:
-    """«Märgi loetuks» on an administrator's «Registri kontroll ebaõnnestus» (docs/adr/0276)."""
+    """«Märgi loetuks» on an administrator's «Registri kontroll ebaõnnestus» (docs/adr/0278)."""
     from app.register_watch import coverage
 
     row = _own_register_alert_or_404(request, pk)

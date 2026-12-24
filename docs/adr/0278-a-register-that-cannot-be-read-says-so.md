@@ -1,4 +1,4 @@
-# 0276 — A register that cannot be read says so
+# 0278 — A register that cannot be read says so
 
 Date: 2026-12-24 · Status: **Accepted** (owner, 24.12.2026: «we have to add a note to the topics that are for ministries
 that we cannot read»; «when … trying to access the registry, and fails several times … it has to tell the administrator

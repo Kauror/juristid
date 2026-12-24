@@ -354,6 +354,10 @@ production; and for the five records with no status line, add one when the recor
 **Numbers with no record on this branch.** `tests/test_architecture_decisions.py`
 requires every gap in the numbering to be named here:
 
+- 0277 — reserved for «Drafts of unread ministries are followed in Riigi Teataja», PR 1084 (not yet merged). The
+  record lands with that PR, which then removes this line.
+- 0276 — reserved for «GitHub signs a release for two servers», PR 1082 (not yet merged). The record lands with
+  that PR, which then removes this line.
 - 0275 — reserved for «An administrator starts the update», PR 1079 (not yet merged). The record lands with that
   PR, which then removes this line.
 - 0255 — reserved for «AI helpers test bed», PR 877 (not yet merged). The record lands with that PR,
@@ -549,4 +553,4 @@ Naming: `NNNN-short-decision-title.md`.
 | [0272](0272-a-server-installs-only-a-signed-release.md) | A server installs only a signed release: `release.json`, an SSH signature over its exact bytes, a `test` and a `live` key class, sequence numbers that only go up, and a way back that is a release of its own and never restores a backup | Accepted |
 | [0273](0273-an-update-installs-itself-and-can-go-back.md) | An update installs itself and can go back: `juristid-update.sh` acts only on its own verified copy, refuses while the site is open, backs up with the applications stopped, tries the new version where nobody reaches it, and never restores a backup once the site has been open | Accepted |
 | [0274](0274-an-approved-release-installs-at-its-own-time.md) | An approved release installs at its own time: a systemd timer asks GitHub without a login, urgent, chosen and ordinary releases have their own moments, half an hour of watching follows, and messages go through the monitor's command | Accepted |
-| [0276](0276-a-register-that-cannot-be-read-says-so.md) | A register that cannot be read says so: a note on the Teemad of a ministry whose register no program can read, and another after three nights in a row of failures, with an administrator told in the bell, in Haldus and by the server's alarm; one state row per register, written by the nightly sweep; ADR registers are also searched for «seaduseelnõu»; **additive migration** `register_watch/0014` | Accepted |
+| [0278](0278-a-register-that-cannot-be-read-says-so.md) | A register that cannot be read says so: a note on the Teemad of a ministry whose register no program can read, and another after three nights in a row of failures, with an administrator told in the bell, in Haldus and by the server's alarm; one state row per register, written by the nightly sweep; ADR registers are also searched for «seaduseelnõu»; **additive migration** `register_watch/0014` | Accepted |

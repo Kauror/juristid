@@ -556,7 +556,7 @@ def _candidates_items(user: Any) -> list[InboxItem]:
 def register_alert_item(
     row: Any, *, state: str = STATE_UNREAD, can_unread: bool = False
 ) -> InboxItem:
-    """An administrator's «Registri kontroll ebaõnnestus» (docs/adr/0276)."""
+    """An administrator's «Registri kontroll ebaõnnestus» (docs/adr/0278)."""
     from app.register_watch import coverage
 
     unread = state == STATE_UNREAD

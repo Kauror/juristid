@@ -439,7 +439,7 @@ def test_valitsus_sitemap_page_answering_an_error_page_is_not_read(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _no_silence_question(monkeypatch):
-    """The sweep's extra question to a register that showed nothing recent (ADR 0276)
+    """The sweep's extra question to a register that showed nothing recent (ADR 0278)
     is tests/test_register_coverage.py's; here nothing may reach the network."""
     monkeypatch.setattr(coverage, "is_silent", lambda source, answers, *, today: False)
 

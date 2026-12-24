@@ -299,7 +299,7 @@ def is_administrator(user: object | None) -> bool:
     """Whether this active person looks after the application: may manage accounts,
     or acts as the technical administrator.
 
-    For telling the right people that something needs them (docs/adr/0276), never
+    For telling the right people that something needs them (docs/adr/0278), never
     for letting anybody do anything: `may_administer_accounts` answers that.
     """
     return (

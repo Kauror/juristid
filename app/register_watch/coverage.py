@@ -1,4 +1,4 @@
-"""Which registers are being read, and what is said when one is not (ADR 0276).
+"""Which registers are being read, and what is said when one is not (ADR 0278).
 
 Two different things, said in two different ways:
 
@@ -41,6 +41,10 @@ FAILED_NIGHTS = 3
 SILENT_DAYS = 7
 #: The per-Teema watch runs just before the sweep: a register it has read is read.
 SAME_NIGHT = dt.timedelta(hours=6)
+#: Sources the sweep never asks, read only by the per-Teema watch. Their night is
+#: the watch's own reading: read when a Teema's check succeeded, failed when Teemad
+#: follow the source and none did, and left as it was when no Teema follows it.
+WATCH_ONLY: frozenset[WatchSource] = frozenset()
 SILENT = f"viimase {SILENT_DAYS} päeva dokumente ei näidata"
 
 #: Senders whose document registers the watch does not read (ADR 0217 §3's
@@ -166,9 +170,23 @@ def record_night(
         .annotate(last=Max("checked_at"))
         .values_list("source", "last")
     )
+    #: What the watch itself met there last; its own error text, never a new one.
+    followed = dict(
+        WatchTarget.objects.filter(source__in=WATCH_ONLY, active=True)
+        .order_by("source", "last_error")
+        .values_list("source", "last_error")
+        if WATCH_ONLY
+        else ()
+    )
     with transaction.atomic():
         for source in WatchSource:
-            error = outcomes.get(source, http.OUT_OF_TIME)
+            if source in WATCH_ONLY and source not in followed:
+                continue
+            error = (
+                outcomes.get(source)
+                if source in outcomes
+                else followed.get(source) or http.OUT_OF_TIME
+            )
             state, _ = RegisterState.objects.select_for_update().get_or_create(source=source)
             # A register that answers but is empty is not saved by the watch: an
             # empty answer is a successful check there too.
@@ -210,13 +228,14 @@ def failing() -> list[RegisterState]:
 # -- the Teema ---------------------------------------------------------------------
 
 
-def sender_name(matter: Any) -> str:
-    """The Teema's ministry as the watch would read it: confirmed sender, else the proposed one."""
-    for organisation in matter.source_organisations.all():
-        return str(organisation.name)
+def senders(matter: Any) -> list[str]:
+    """Everybody the Teema came from: every confirmed sender, else the proposed one."""
+    confirmed = [str(organisation.name) for organisation in matter.source_organisations.all()]
+    if confirmed:
+        return confirmed
     suggestion = getattr(matter, "classification_suggestion", None)
     sender = suggestion.sender if suggestion is not None else None
-    return str(sender.name) if sender is not None else ""
+    return [str(sender.name)] if sender is not None else []
 
 
 def never_read_note(sender: str) -> Note:
@@ -274,13 +293,14 @@ def notes(matter: Any, watching: list[Any] | None = None) -> list[Note]:
     if not matter.is_open or not outbound.may_send(matter):
         return []
     broken = {state.source: state for state in failing()}
-    sender = sender_name(matter)
-    if not broken and sender not in UNREAD_REGISTERS:
+    # A letter can come from an association and a ministry together: any of them counts.
+    never_read = [name for name in senders(matter) if name in UNREAD_REGISTERS]
+    if not broken and not never_read:
         return []
     if watching is None:
         watching = list(matter.watch_targets.filter(active=True).order_by("source"))
-    if sender in UNREAD_REGISTERS and not is_watched(matter, watching):
-        return [never_read_note(sender)]
+    if never_read and not is_watched(matter, watching):
+        return [never_read_note(never_read[0])]
     return [
         Note(
             kind="failing",

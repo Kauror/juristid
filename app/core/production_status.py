@@ -235,7 +235,7 @@ def _register_sweep() -> CheckResult:
 
 
 def _register_reading() -> CheckResult:
-    """No register has failed several nights in a row (docs/adr/0276).
+    """No register has failed several nights in a row (docs/adr/0278).
 
     The failing register is named in the label and not only in the detail: the
     monitor's message carries the labels of the failing rows and nothing else.

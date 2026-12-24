@@ -899,7 +899,7 @@ def _header_context(request: HttpRequest, matter: Matter) -> dict[str, Any]:
         # The `Registritest` tab's badge: documents the register watch found and
         # nobody has decided yet (docs/adr/0217). One count, none when closed.
         "register_waiting": register_waiting_count(request.user, matter),
-        # Its ministry's register is not read, or keeps failing (docs/adr/0276).
+        # Its ministry's register is not read, or keeps failing (docs/adr/0278).
         # Callable: asked only where `matter_banner.html` is drawn.
         "register_notes": functools.cache(lambda: register_notes(matter)),
         # The «AI» tab (owner, 16.12.2026): None draws no tab; otherwise the

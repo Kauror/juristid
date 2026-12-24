@@ -1,4 +1,4 @@
-"""Which registers are read, and who is told when one is not (docs/adr/0276)."""
+"""Which registers are read, and who is told when one is not (docs/adr/0278)."""
 
 from __future__ import annotations
 
@@ -118,6 +118,27 @@ def test_switched_off_it_says_nothing(settings):
     assert coverage.failing() == []
 
 
+def test_a_source_only_the_watch_reads_is_judged_by_the_watch(monkeypatch, specialist):
+    """A later source the sweep never asks: no Teema on it, nothing to judge."""
+    monkeypatch.setattr(coverage, "WATCH_ONLY", frozenset({KLIM}))
+    outcomes = {source: "" for source in WatchSource if source != KLIM}
+
+    def nights(first: int):
+        for n in range(first, first + 3):
+            coverage.record_night(outcomes, today=DAY + dt.timedelta(days=n))
+
+    nights(0)
+    assert coverage.failing() == []
+    target = WatchTarget.objects.create(
+        matter=_teema(specialist, "Kliimaministeerium"), source=KLIM, identifier="Jäätmeseaduse"
+    )
+    nights(3)
+    assert [state.source for state in coverage.failing()] == [KLIM]
+    WatchTarget.objects.filter(pk=target.pk).update(checked_at=timezone.now())
+    nights(6)
+    assert coverage.failing() == []
+
+
 # -- a register that answers with nothing --------------------------------------------
 
 
@@ -230,6 +251,18 @@ def test_a_teema_of_a_never_read_ministry_says_so(client, specialist, ministry, 
         in body
     )
     assert f'href="{coverage.UNREAD_REGISTERS[ministry]}"' in body
+
+
+@pytest.mark.parametrize("ministry_first", [True, False])
+@pytest.mark.parametrize("ministry", ["Siseministeerium", "Kliimaministeerium"])
+def test_the_note_does_not_depend_on_the_order_of_two_senders(specialist, ministry, ministry_first):
+    """The names sort either way round: an association before the ministry and after it."""
+    association = "Zooliit" if ministry_first else "Autoliit"
+    matter = _teema(specialist, ministry)
+    matter.source_organisations.add(factories.OrganisationFactory(name=association))
+    _fail(3)
+    [note] = coverage.notes(matter)
+    assert note.text.startswith(ministry + "i ")
 
 
 def test_a_never_read_ministrys_bill_in_the_riigikogu_is_watched(client, specialist):

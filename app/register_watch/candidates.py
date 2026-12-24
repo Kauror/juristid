@@ -412,7 +412,7 @@ def sweep(*, use_ai: bool = True, ai_client: Any = None, today: dt.date | None =
         usage = candidates_ai.Usage()
         try:
             marks = _watched_marks()
-            #: Each register's night: its error, or "" when it was read (ADR 0276).
+            #: Each register's night: its error, or "" when it was read (ADR 0278).
             outcomes: dict[WatchSource, str] = {}
             for source, read in _sources(since):
                 if http.out_of_time():

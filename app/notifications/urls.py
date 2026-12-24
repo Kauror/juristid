@@ -44,7 +44,7 @@ urlpatterns = [
     path("registrid/<uuid:pk>/lugemata/", views.register_unread, name="register_unread"),
     path("uued-eelnoud/<uuid:pk>/loetud/", views.candidates_read, name="candidates_read"),
     path("uued-eelnoud/<uuid:pk>/lugemata/", views.candidates_unread, name="candidates_unread"),
-    # «Registri kontroll ebaõnnestus», an administrator's own (docs/adr/0276).
+    # «Registri kontroll ebaõnnestus», an administrator's own (docs/adr/0278).
     path("registri-rike/<uuid:pk>/loetud/", views.register_alert_read, name="register_alert_read"),
     path(
         "registri-rike/<uuid:pk>/lugemata/",
