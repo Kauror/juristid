@@ -543,7 +543,8 @@ fi
 
 # A run a person started in Haldus lives in the web process (app/ai_helpers/background.py, its
 # lock); it ends by itself within 20 minutes, and stopping the site would cut it off.
-[ "$(sql juristid "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND classid = 26520266")" = 0 ] ||
+[ "$(sql juristid "SELECT count(*) FROM pg_locks l JOIN pg_database d ON d.oid = l.database
+  WHERE d.datname = current_database() AND l.locktype = 'advisory' AND l.classid = 26520266")" = 0 ] ||
   wait_for "an AI helper is running"
 take_host_lock update || wait_for "the host lock is held ($(host_lock_owner))"
 ATTEMPT="$(mktemp -d "$STATE/attempts/$SEQUENCE-$(date -u +%Y%m%dT%H%M%SZ).XXXXXX")"

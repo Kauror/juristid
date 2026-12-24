@@ -140,7 +140,7 @@ if [ -s db-silent ]; then
 fi
 case "$q" in
   *pg_database_size*) echo 1048576 ;;
-  *pg_locks*) [ ! -e ai-helper ] && echo 0 || echo 1 ;;
+  *pg_locks*'current_database()'*) [ ! -e ai-helper ] && echo 0 || echo 1 ;;
   *pg_get_userbyid*) cat db-owner ;;
   "SELECT count(*) FROM pg_database WHERE datname = "*)
     n="${q##*= \'}"; grep -cx "${n%\'}" dbs || true ;;
