@@ -9,7 +9,7 @@
 {% block haldus_content %}
   <section class="panel" aria-labelledby="version-now">
     <h2 class="acctsection__title" id="version-now">Praegune versioon</h2>
-    <dl class="detailgrid">
+    <dl class="detailgrid versionfacts">
       {% if report.version %}<div><dt>Versioon</dt><dd>{{ report.version }}</dd></div>{% endif %}
       {% if report.installed_at %}<div><dt>Paigaldatud</dt><dd>{{ report.installed_at|date:"j.n.Y G:i" }}</dd></div>{% endif %}
       {% if report.contact_at %}<div><dt>Viimati kontrollitud</dt><dd>{{ report.contact_at|date:"j.n.Y G:i" }}</dd></div>{% endif %}
@@ -19,7 +19,7 @@
   {% if open %}
   <section class="panel versionnew" aria-labelledby="version-open">
     <h2 class="acctsection__title" id="version-open">Uus versioon {{ open.version }}</h2>
-    <dl class="detailgrid">
+    <dl class="detailgrid versionfacts">
       <div><dt>Seis</dt><dd><span class="statechip statechip--waiting">{% if open.state == "PENDING" and open.when == "NOW" %}Algab{% else %}{{ open.get_state_display }}{% endif %}</span></dd></div>
       {% if open.state == "WATCHING" %}
       <div><dt>Avatud</dt><dd>{{ open.opened_at|date:"j.n.Y G:i" }}</dd></div>
@@ -46,7 +46,7 @@
   {% elif failed %}
   <section class="panel versionnew" aria-labelledby="version-failed">
     <h2 class="acctsection__title" id="version-failed">Uus versioon {{ failed.version }}</h2>
-    <dl class="detailgrid">
+    <dl class="detailgrid versionfacts">
       <div><dt>Seis</dt><dd><span class="statechip statechip--problem">Ebaõnnestus</span></dd></div>
       {% if report.version %}<div><dt>Töötab</dt><dd>{{ report.version }}</dd></div>{% endif %}
       <div><dt>Käivitaja</dt><dd>{{ failed.requested_by.display_name }}</dd></div>
@@ -62,7 +62,7 @@
   {% else %}
   <section class="panel versionnew" aria-labelledby="version-new">
     <h2 class="acctsection__title" id="version-new">Uus versioon {{ offer.version }}</h2>
-    <dl class="detailgrid">
+    <dl class="detailgrid versionfacts">
       {% if offer.needs_host_files %}
       <div><dt>Seis</dt><dd><span class="statechip statechip--problem">Ootab IT-d</span></dd></div>
       <div><dt>Põhjus</dt><dd>Enne tuleb uuendada serveri faile</dd></div>
@@ -104,7 +104,7 @@
   {% if publishing %}{% with it=publishing.offer %}
   <section class="panel" aria-labelledby="version-publish">
     <h2 class="acctsection__title" id="version-publish">Selle serveri versioon</h2>
-    <dl class="detailgrid">
+    <dl class="detailgrid versionfacts">
       <div><dt>Versioon</dt><dd>{{ it.version }}</dd></div>
       {% if publishing.silent %}
       <div><dt>Seis</dt><dd><span class="statechip statechip--problem">Server ei vasta</span></dd></div>

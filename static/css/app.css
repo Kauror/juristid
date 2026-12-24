@@ -10530,6 +10530,10 @@ button.opinionmenu__item {
   margin-bottom: var(--spacing-4);
 }
 
+.versionfacts:not(:last-child) {
+  margin-bottom: var(--spacing-4);
+}
+
 .versionchanges {
   margin: var(--spacing-1) 0 var(--spacing-4);
   padding-left: var(--spacing-5);
