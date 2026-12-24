@@ -218,31 +218,41 @@ KNOWN = (
 )
 
 
-def _failures(until: str, kinds: int, text: str = "") -> str:
-    return f"until={until}\nkinds={kinds}\ntext={text}"
+def _failures(new: str = "", again: str = "") -> str:
+    """The report's answer; each argument is one kind's text."""
+    return f"new={int(bool(new))}\nnew_text={new}\nagain={int(bool(again))}\nagain_text={again}"
 
 
-def test_a_new_kind_is_one_message_and_the_next_call_starts_where_it_ended(mon: dict) -> None:
+def test_new_returning_and_frequent_kinds_are_one_message(mon: dict) -> None:
     _fresh_set(mon, _stamp(1))
-    new = _failures("2026-12-24T05:00:00+00:00", 1, "Viga programmis (Teemad, Lehe avamine) 2x")
-    assert _run(mon, "--tier", "daily", STUB_FAILURES=new).returncode == 0
-    [sent] = [line for line in _sent(mon) if "new_errors" in line]
-    assert sent.startswith("normal | INFO new_errors | new kinds of error in the app: 1. Viga")
-    assert sent.endswith("2x. Haldus → Vead.")
+    new, again = "Viga programmis (Teemad, Lehe avamine) 2x", "Muu (Küsi, Küsi) 45x"
+    for answer in (_failures(new, again), _failures(new), _failures("", again), _failures()):
+        assert _run(mon, "--tier", "daily", STUB_FAILURES=answer).returncode == 0
+    start = "normal | INFO new_errors | "
+    first = f"new kinds of error in the app: 1. {new}. "
+    second = f"back or frequent: 1. {again}. "
+    assert [line for line in _sent(mon) if "new_errors" in line] == [
+        f"{start}{first}{second}Haldus → Vead.",
+        f"{start}{first}Haldus → Vead.",
+        f"{start}{second}Haldus → Vead.",
+    ]
+    assert "failure_report --mark" in mon["docker_log"].read_text(encoding="utf-8")
 
-    quiet = _failures("2026-12-25T05:00:00+00:00", 0)
-    assert _run(mon, "--tier", "daily", STUB_FAILURES=quiet).returncode == 0
-    assert len([line for line in _sent(mon) if "new_errors" in line]) == 1
+
+def test_a_dry_run_marks_nothing_as_told(mon: dict) -> None:
+    _fresh_set(mon, _stamp(1))
+    _run(mon, "--tier", "daily", "--dry-run", STUB_FAILURES=_failures("x"))
     calls = mon["docker_log"].read_text(encoding="utf-8")
-    assert "failure_report --since 2026-12-24T05:00:00+00:00" in calls
+    assert "failure_report" in calls and "--mark" not in calls
+    assert not (mon["state"] / "new-errors-asked").exists()
 
 
 def test_a_listed_failure_is_not_also_a_log_warning(mon: dict) -> None:
     _fresh_set(mon, _stamp(1))
     mon["state"].mkdir(exist_ok=True)
-    (mon["state"] / "new-errors-since").write_text("2026-12-23T05:00:00+00:00\n")
+    (mon["state"] / "new-errors-asked").write_text("2026-12-23T05:00:00+00:00\n")
     _run(mon, "--tier", "fast", STUB_LOG_LINES=KNOWN, STUB_LOG_TS=_now_ts(2))
-    daily = _run(mon, "--tier", "daily", STUB_LOG_LINES="", STUB_FAILURES=_failures("x", 0))
+    daily = _run(mon, "--tier", "daily", STUB_LOG_LINES="", STUB_FAILURES=_failures())
     assert "log error lines in the last 24h: web=0 intake-reader=3" in daily.stdout
 
 
@@ -251,7 +261,7 @@ def test_every_line_counts_when_the_list_may_not_hold_it(mon: dict, why: str) ->
     _fresh_set(mon, _stamp(1))
     mon["state"].mkdir(exist_ok=True)
     if why != "first run":
-        (mon["state"] / "new-errors-since").write_text("2026-12-23T05:00:00+00:00\n")
+        (mon["state"] / "new-errors-asked").write_text("2026-12-23T05:00:00+00:00\n")
     lines, count = KNOWN, 3
     if why == "not stored":
         lines += "\n2026-12-24 08:00:02,000 WARNING app.core.failures failure log: storing failed"
@@ -261,7 +271,7 @@ def test_every_line_counts_when_the_list_may_not_hold_it(mon: dict, why: str) ->
         )
         count = 2
     _run(mon, "--tier", "fast", STUB_LOG_LINES=lines, STUB_LOG_TS=_now_ts(2))
-    answer = "" if why == "list unread" else _failures("x", 0)
+    answer = "" if why == "list unread" else _failures()
     daily = _run(mon, "--tier", "daily", STUB_LOG_LINES="", STUB_FAILURES=answer)
     assert f"web={count} " in daily.stdout, daily.stdout
 

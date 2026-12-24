@@ -24,21 +24,23 @@ often caught, answered with a sentence and written nowhere. Finding a cause mean
 4. **A repeating fault is one row with a count.** The key is the kind of failure, the day, the role, the Teema and the
    build. After 500 new rows in a day the Teema is left out of the key; after 1000 nothing new is stored. One request
    leaves at most ten kinds, and an error that is noted and raised on is one failure.
-5. **When the database is what failed**, the same fields wait in a small file in the container's temporary folder (at
-   most about 256 KB) and are stored after a later request. A container replaced meanwhile loses that file; the log
-   line stays.
+5. **When the database is what failed** (it did not answer), the same fields wait in a small file in the container's
+   temporary folder, at most about 256 KB and a day, and are stored after a later request. A record the table refuses
+   for any other reason is dropped, not tried again. Whatever is lost leaves one warning. A container replaced
+   meanwhile loses the file; the log line stays.
 6. **The page is Haldus → Süsteem ja õigused → Vead**, for a verified technical administrator, read-only. A Teema's
    number is shown and linked only to a reader who may open that Teema.
 7. **Ninety days**, deleted by the nightly maintenance step, like the MCP call log (ADR 0252).
-8. **One message a day, about kinds met for the first time** (`new_errors`, `manage.py failure_report`). The monitor's
-   own count of ERROR lines leaves out the web lines this list holds, so one failure is not told twice. It leaves
-   nothing out on the first run, when the list cannot be read, or when the recorder's own warning says that something
-   was not stored.
+8. **At most one message a day** (`new_errors`, `manage.py failure_report --mark`): the kinds met for the first time,
+   and the known ones that came back after seven days without one or happened 20 times or more since the last message.
+   Each row remembers how much of its count has been looked at. The monitor's own count of ERROR lines leaves out the
+   web lines this list holds, so one failure is not told twice. It leaves nothing out on the first run, when the list
+   cannot be read, or when the recorder's own warning says that something was not stored.
 
 ## Consequences
 
-- A known kind that goes on happening sends nothing more; its count on the page grows. A kind whose last row is past
-  90 days is new again.
+- A known kind that happens now and then sends nothing more; its count on the page grows. A kind whose last row is
+  past 90 days is new again.
 - The Teema is an id and not a foreign key: `app.core` imports no domain application for it, and a failure neither
   holds back nor follows a Teema's deletion.
 - The table is a log: a restore brings it back but does not compare it, and the data export leaves it out as the

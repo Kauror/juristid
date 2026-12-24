@@ -274,6 +274,8 @@ class RecordedFailure(models.Model):
     #: When the row was written: later than ``first_at`` when the database was away.
     stored_at = models.DateTimeField(auto_now_add=True)
     count = models.PositiveIntegerField(default=1)
+    #: How much of ``count`` the daily message has already looked at (`failures.untold`).
+    told = models.PositiveIntegerField(default=0)
     page = models.CharField(max_length=100, blank=True)
     route = models.CharField(max_length=100, blank=True)
     method = models.CharField(max_length=8, blank=True)

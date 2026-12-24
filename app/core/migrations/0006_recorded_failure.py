@@ -21,6 +21,7 @@ class Migration(migrations.Migration):
                 ('last_at', models.DateTimeField()),
                 ('stored_at', models.DateTimeField(auto_now_add=True)),
                 ('count', models.PositiveIntegerField(default=1)),
+                ('told', models.PositiveIntegerField(default=0)),
                 ('page', models.CharField(blank=True, max_length=100)),
                 ('route', models.CharField(blank=True, max_length=100)),
                 ('method', models.CharField(blank=True, max_length=8)),

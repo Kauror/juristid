@@ -743,35 +743,41 @@ errors_in_24h() {
 }
 
 #: The web container's ERROR lines that Haldus → Vead also holds (docs/adr/0279): the
-#: errors no view caught and the failed presses. `check_new_errors` tells about those, once
-#: per kind, so `check_errors` leaves them out and one failure is one message. Set only
+#: errors no view caught and the failed presses. `check_new_errors` tells about those when
+#: they are new, back or frequent, so `check_errors` leaves them out and one failure is one message. Set only
 #: when the list could be read in this run; otherwise every line counts as before.
 FAILURES_LISTED=""
 FAILURES_LISTED_LOGGERS='^(django[.]request Internal Server Error:|app[.](register_watch[.]ai_call|ai_helpers[.](runner|outcomes|past_positions)|stats_chat[.]tools|mcp_writes[.]approval_views) )'
 
-#: Once a day, one INFO when a kind of failure is met for the first time. The state file
-#: keeps the time the last answer reached, so nothing is told twice or missed.
+#: Once a day, at most one INFO: the kinds of failure met for the first time, and the known
+#: ones that came back after a week or happened often. The application remembers what it
+#: told (`--mark`); the state file only says that this has run before.
 check_new_errors() {
-  local state="$STATE_DIR/new-errors-since" output until kinds text
-  if ! output="$(juristid_compose exec -T web python manage.py failure_report --since "$(cat "$state" 2>/dev/null || true)" 2>/dev/null)"; then
+  local state="$STATE_DIR/new-errors-asked" mark="--mark" output new again message=""
+  [ "$DRY_RUN" = 1 ] && mark=""
+  # shellcheck disable=SC2086 # no word at all on a dry run
+  if ! output="$(juristid_compose exec -T web python manage.py failure_report $mark 2>/dev/null)"; then
     note "WARNING: the failure list could not be read; every error line is counted"
     return 0
   fi
-  until="$(printf '%s\n' "$output" | sed -n 's/^until=//p' | tail -n 1)"
-  kinds="$(printf '%s\n' "$output" | sed -n 's/^kinds=\([0-9][0-9]*\)$/\1/p' | tail -n 1)"
-  text="$(printf '%s\n' "$output" | sed -n 's/^text=//p' | tail -n 1 | tr -d '\000-\037')"
-  if [ -z "$until" ] || [ -z "$kinds" ]; then
-    note "WARNING: the failure list gave no answer; every error line is counted"
-    return 0
-  fi
+  failures_said() { printf '%s\n' "$output" | sed -n "s/^$1=//p" | tail -n 1 | tr -d '\000-\037'; }
+  new="$(failures_said new)"
+  again="$(failures_said again)"
+  case "$new:$again" in
+    :* | *: | *[!0-9:]*)
+      note "WARNING: the failure list gave no answer; every error line is counted"
+      return 0 ;;
+  esac
   # Not on the first run: the day's log is then older than the list.
   [ ! -s "$state" ] || FAILURES_LISTED="$FAILURES_LISTED_LOGGERS"
-  if [ "$kinds" -gt 0 ]; then
-    inform new_errors "new kinds of error in the app: $kinds. $text. Haldus → Vead."
+  [ "$new" = 0 ] || message="new kinds of error in the app: $new. $(failures_said new_text). "
+  [ "$again" = 0 ] || message="${message}back or frequent: $again. $(failures_said again_text). "
+  if [ -n "$message" ]; then
+    inform new_errors "${message}Haldus → Vead."
   else
-    note "ok new_errors: no new kind of error in the app"
+    note "ok new_errors: no new, returning or frequent kind of error in the app"
   fi
-  [ "$DRY_RUN" = 1 ] || printf '%s\n' "$until" > "$state"
+  [ "$DRY_RUN" = 1 ] || date -u +%FT%TZ > "$state"
 }
 
 check_errors() {

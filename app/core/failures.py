@@ -17,9 +17,10 @@ by its own statement and lock timeouts, and every step swallows its own failure.
 role, the Teema and the build; past `ROWS_PER_DAY` new rows a day the Teema is left out, and
 past twice that nothing new is stored.
 
-**When the database is what failed**, the record waits in a small file (`_spool`) and is
-stored after a later request finds the database back. The ordinary ERROR line in the
-container's log is written by Django either way.
+**When the database is what failed**, the record waits in a small file (`_spool`), at most
+`SPOOL_MAX_AGE`, and is stored after a later request finds the database back. A record the
+table refuses for any other reason is dropped with one warning: it would be refused again.
+Django's own ERROR line in the container's log is written either way.
 """
 
 from __future__ import annotations
@@ -41,7 +42,7 @@ from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.db import InterfaceError, OperationalError, connection, transaction
-from django.db.models import F, Min, Sum
+from django.db.models import F, Max
 from django.http import HttpRequest, HttpResponse
 from django.urls import Resolver404, resolve
 from django.utils import timezone
@@ -59,8 +60,16 @@ PER_REQUEST = 10
 STATEMENT_TIMEOUT_MS = 2000
 LOCK_TIMEOUT_MS = 1000
 SPOOL_MAX_BYTES = 256 * 1024
+#: Lines one request stores from the file, and how old a waiting line may grow.
+SPOOL_LINES = 100
+SPOOL_MAX_AGE = dt.timedelta(hours=24)
 #: Seconds between two tries, in one process, to store what waits in the file.
 SPOOL_RETRY_SECONDS = 15.0
+
+#: The daily message names a known kind again when it comes back after this long without
+#: one, or happens this often since the last message.
+BACK_AFTER = dt.timedelta(days=7)
+FREQUENT = 20
 
 #: Every address of one Teema, whatever is done there (app/matters/urls.py).
 TEEMA_ROUTE = "teemad/<uuid:pk>/"
@@ -336,11 +345,15 @@ def finished(sender: Any = None, **kwargs: Any) -> None:
 
 
 def _store_or_spool(found: list[Failure]) -> None:
-    try:
-        store(found)
-    except Exception as problem:
-        _gave_up("storing", problem)
-        _spool(found)
+    """One at a time, so one the table refuses does not cost the others."""
+    for number, failure in enumerate(found):
+        try:
+            store([failure])
+        except Exception as problem:
+            if _database_failed(problem):
+                _spool(found[number:])  # the database is away: all the rest wait
+                return
+            _gave_up("storing", problem)
 
 
 def store(found: list[Failure]) -> None:
@@ -412,6 +425,7 @@ def _spool(found: list[Failure]) -> None:
     try:
         path = _spool_file()
         if path.exists() and path.stat().st_size > SPOOL_MAX_BYTES:
+            logger.warning("failure log: the waiting file is full, %s not stored", len(found))
             return
         lines = "".join(json.dumps(asdict(one)) + "\n" for one in found)
         handle = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
@@ -437,15 +451,24 @@ def _retry_spool() -> None:
         os.replace(path, mine)
     except OSError:
         return
-    found = []
+    found, lost = [], 0
+    oldest = timezone.now() - SPOOL_MAX_AGE
     for line in mine.read_text(encoding="utf-8").splitlines():
         try:
-            found.append(Failure(**json.loads(line)))
+            failure = Failure(**json.loads(line))
+            fresh = dt.datetime.fromisoformat(failure.at) >= oldest
         except (TypeError, ValueError):
-            continue
+            fresh = False
+        if fresh:
+            found.append(failure)
+        else:
+            lost += 1
     mine.unlink(missing_ok=True)
-    if found:
-        _store_or_spool(found)
+    if lost:
+        logger.warning("failure log: %s waiting too long or unreadable, not stored", lost)
+    if found[SPOOL_LINES:]:
+        _spool(found[SPOOL_LINES:])
+    _store_or_spool(found[:SPOOL_LINES])
 
 
 def _gave_up(doing: str, problem: BaseException) -> None:
@@ -460,17 +483,44 @@ def _gave_up(doing: str, problem: BaseException) -> None:
 # -- reading and retention -------------------------------------------------------
 
 
-def new_kinds(since: dt.datetime, until: dt.datetime) -> list[dict[str, Any]]:
-    """The kinds first stored after ``since`` and by ``until``, the most frequent first."""
-    rows = (
-        RecordedFailure.objects.values(
-            "kind", "page", "route", "method", "reason", "error_type", "service"
-        )
-        .annotate(first_stored=Min("stored_at"), times=Sum("count"))
-        .filter(first_stored__gt=since, first_stored__lte=until)
-        .order_by("-times", "kind")
+def untold(*, mark: bool = False) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """What the daily message has not said: the kinds never met before, and the known ones
+    that came back (`BACK_AFTER`) or are frequent (`FREQUENT`). ``times`` counts what happened
+    since the last message. ``mark`` remembers that all of it has now been looked at, the
+    ordinary ones too; call it inside a transaction with the telling."""
+    fresh: dict[str, list[RecordedFailure]] = {}
+    for row in RecordedFailure.objects.filter(count__gt=F("told")).order_by("first_at", "pk"):
+        fresh.setdefault(row.kind, []).append(row)
+    # The rows already looked at, whole or in part: when each kind was last met before.
+    before = dict(
+        RecordedFailure.objects.filter(kind__in=fresh, told__gt=0)
+        .values_list("kind")
+        .annotate(last=Max("last_at"))
+        .order_by()
     )
-    return [dict(row) for row in rows]
+    new: list[dict[str, Any]] = []
+    again: list[dict[str, Any]] = []
+    for kind, rows in fresh.items():
+        times = sum(row.count - row.told for row in rows)
+        entry = {
+            "kind": kind,
+            "page": rows[0].page,
+            "route": rows[0].route,
+            "method": rows[0].method,
+            "reason": rows[0].reason,
+            "times": times,
+        }
+        if kind not in before:
+            new.append(entry)
+        elif times >= FREQUENT or rows[0].first_at - before[kind] >= BACK_AFTER:
+            again.append(entry)
+    if mark:
+        for rows in fresh.values():
+            for row in rows:
+                RecordedFailure.objects.filter(pk=row.pk).update(told=row.count)
+    for entries in (new, again):
+        entries.sort(key=lambda entry: (-entry["times"], entry["kind"]))
+    return new, again
 
 
 def purge_expired(*, now: dt.datetime | None = None, dry_run: bool = False) -> int:

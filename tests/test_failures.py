@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 from django.core.management import call_command
-from django.db import OperationalError
+from django.db import OperationalError, ProgrammingError
 from django.http import HttpRequest, HttpResponse
 from django.test import Client, override_settings
 from django.urls import path, reverse
@@ -184,16 +184,63 @@ def test_a_database_failure_waits_in_the_file_and_is_stored_later(site, tmp_path
     assert list(tmp_path.iterdir()) == []
 
 
-def test_the_waiting_file_has_a_ceiling_and_a_broken_line_is_skipped(site, tmp_path, monkeypatch):
+def test_the_waiting_file_has_a_ceiling_and_a_broken_line_is_skipped(
+    site, tmp_path, monkeypatch, caplog
+):
     monkeypatch.setattr(failures, "SPOOL_MAX_BYTES", 10)
     site.get("/database/")
     site.get("/database/")
     waiting = tmp_path / "juristid-failures.jsonl"
-    assert len(waiting.read_text(encoding="utf-8").splitlines()) == 1
+    assert _lines(tmp_path) == 1
+    assert "failure log: the waiting file is full, 1 not stored" in caplog.text
     with waiting.open("a", encoding="utf-8") as handle:
         handle.write('not json\n{"unknown": 1}\n')
     site.get("/fine/")
     assert RecordedFailure.objects.count() == 1
+
+
+def _lines(tmp_path) -> int:
+    waiting = tmp_path / "juristid-failures.jsonl"
+    return len(waiting.read_text(encoding="utf-8").splitlines()) if waiting.exists() else 0
+
+
+def test_what_the_table_refuses_is_dropped_with_one_warning(site, tmp_path, monkeypatch, caplog):
+    """A missing right or a refused value: trying again would be refused again."""
+    real = failures.store
+
+    def refuse(found: list[failures.Failure]) -> None:
+        if found[0].route == "breaks":
+            raise ProgrammingError(QUOTED)
+        real(found)
+
+    monkeypatch.setattr(failures, "store", refuse)
+    site.get("/breaks/")
+    failures._store_or_spool([failure(route="breaks"), failure()])
+    assert _lines(tmp_path) == 0
+    assert RecordedFailure.objects.get().route == "haldus:ai_helpers_run"  # the other one stays
+    warnings = [r.getMessage() for r in caplog.records if r.name == "app.core.failures"]
+    assert warnings == ["failure log: storing failed: ProgrammingError"] * 2
+    caplog.clear()
+    site.get("/fine/")
+    assert not [r for r in caplog.records if r.name == "app.core.failures"]
+
+
+def test_a_database_that_stays_away_keeps_the_line_for_a_day_only(
+    site, tmp_path, monkeypatch, caplog
+):
+    def away(found: list[failures.Failure]) -> None:
+        raise OperationalError(QUOTED)
+
+    monkeypatch.setattr(failures, "store", away)
+    monkeypatch.setattr(failures, "SPOOL_RETRY_SECONDS", 0.0)
+    old = timezone.now() - failures.SPOOL_MAX_AGE - dt.timedelta(minutes=1)
+    failures._spool([failure(), failure(at=old.isoformat())])
+    site.get("/fine/")
+    assert _lines(tmp_path) == 1
+    site.get("/fine/")
+    assert _lines(tmp_path) == 1
+    warnings = [r.getMessage() for r in caplog.records if r.name == "app.core.failures"]
+    assert warnings == ["failure log: 1 waiting too long or unreadable, not stored"]
 
 
 def test_a_day_has_a_ceiling_first_without_the_teema_then_none(monkeypatch):
@@ -387,29 +434,56 @@ def test_every_reason_and_unknown_route_has_something_to_show():
 # -- the daily message and the 90 days ----------------------------------------------
 
 
-def _report(since: str = "") -> dict[str, str]:
+def _report(*, mark: bool = True) -> dict[str, str]:
     out = io.StringIO()
-    call_command("failure_report", since=since, stdout=out)
+    call_command("failure_report", mark=mark, stdout=out)
     return dict(line.split("=", 1) for line in out.getvalue().splitlines())
 
 
 def test_the_report_names_a_new_kind_once():
     failures.store([failure(), failure(matter_id="00000000-0000-4000-8000-000000000001")])
-    first = _report()
-    assert first["kinds"] == "1"
-    assert first["text"] == "Mudeli võti puudub (AI abilised, Käivita kohe) 2x"
-    assert "00000000" not in first["text"]
-
+    said = "Mudeli võti puudub (AI abilised, Käivita kohe) 2x"
+    for mark in (False, True):  # without the mark nothing is remembered
+        assert _report(mark=mark) == {
+            "new": "1",
+            "new_text": said,
+            "again": "0",
+            "again_text": "",
+        }
     failures.store([failure()])
-    assert _report(first["until"])["kinds"] == "0"
+    report = _report()
+    assert (report["new"], report["again"]) == ("0", "0"), "an ordinary known kind stays quiet"
     failures.store([failure(route="haldus:failures", method="GET", reason="PROGRAM")])
-    assert "Viga programmis" in _report(first["until"])["text"]
+    assert "Viga programmis" in _report()["new_text"]
 
 
-def test_a_time_that_cannot_be_read_means_the_last_day():
+def _known(days_ago: int) -> None:
+    """One kind, met and told ``days_ago``."""
+    at = timezone.now() - dt.timedelta(days=days_ago)
+    failures.store([failure(at=at.isoformat())])
+    _report()
+
+
+@pytest.mark.parametrize(("days", "again"), [(6, "0"), (8, "1")])
+def test_a_known_kind_is_named_when_it_comes_back_after_a_week(days, again):
+    _known(days)
+    failures.store([failure(release="another")])
+    report = _report()
+    assert (report["new"], report["again"]) == ("0", again)
     failures.store([failure()])
-    for since in ("rubbish", "2026-13-45T00:00:00Z", "2999-01-01T00:00:00+00:00"):
-        assert _report(since)["kinds"] == "1"
+    assert _report()["again"] == "0", "back is said once"
+
+
+def test_a_known_kind_is_named_when_it_is_frequent_since_the_last_message():
+    _known(1)
+    failures.store([failure()] * 19)
+    assert _report()["again"] == "0"
+    failures.store([failure()] * 12 + [failure(role="SPECIALIST")] * 8)
+    report = _report()
+    assert (report["new"], report["again"]) == ("0", "1")
+    assert report["again_text"] == "Mudeli võti puudub (AI abilised, Käivita kohe) 20x"
+    failures.store([failure()])
+    assert _report()["again"] == "0"
 
 
 def test_the_night_deletes_what_is_past_ninety_days():
