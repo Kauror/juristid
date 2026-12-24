@@ -11,3 +11,4 @@ tests.test_deployment_state::test_a_migrated_deployment_reports_itself_ready  # 
 tests.test_deployment_state::test_a_build_that_knows_its_commit_passes  # readiness names the newer migration
 tests.test_deployment_state::test_readiness_reports_the_postgresql_major  # readiness names the newer migration
 tests.test_production_status::test_a_successful_run_writes_nothing  # the status report asks readiness
+tests.test_schema_completeness::test_no_custom_trigger_is_installed_without_being_declared  # compares the list of triggers with the code's own; what a new one would refuse, the other tests write
