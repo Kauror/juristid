@@ -434,7 +434,13 @@ def _create_context(
         # write path reads it (app/workflow/stage_guidance.py, docs/adr/0130).
         # With the conservative prefill, which is this page's alone (docs/adr/0130,
         # amendment of 2026-10-09, «a stage chosen from the instrument»).
-        "stage_guidance": stage_guidance_payload(prefill=True),
+        # `Pealkiri` is read too, except on a refused save that already held one:
+        # whatever that page left empty, the lawyer left empty (amendment of
+        # 2026-12-24).
+        "stage_guidance": stage_guidance_payload(
+            prefill=True,
+            from_title=not (form.is_bound and str(form.data.get("title", "")).strip()),
+        ),
         # The form's own answers, so a refused save's redisplay does not propose
         # a sender over one the person has already given. On a GET the form is
         # unbound and `answered_on` is empty, which is what it was before

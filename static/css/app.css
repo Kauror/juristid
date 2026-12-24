@@ -1921,6 +1921,22 @@ th[aria-sort="descending"] .colhead__mark::after {
   background: var(--surface-selected);
 }
 
+/* Does not normally fit the file's `Õigusakt`: the two cues a dimmed chip has on
+   the forms (`.chip--atypical`), quieter words and something dotted. Here a
+   dotted left edge taken out of the padding, so the words stay in line and the
+   row is not heavier than the ordinary ones (docs/adr/0130, 2026-12-24). */
+.stagepick__option--atypical {
+  padding-left: calc(var(--spacing-25) - 2px);
+  border-left: 2px dotted var(--border-strong);
+  border-radius: 0;
+  color: var(--text-atypical);
+}
+
+.stagepick__option--atypical:hover,
+.stagepick__option--atypical:focus-visible {
+  color: var(--text-primary);
+}
+
 .stagepick__option--quiet {
   color: var(--text-secondary);
 }

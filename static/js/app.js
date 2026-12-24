@@ -5600,6 +5600,118 @@
    * never touched. The matrix arrives as JSON from the server, so there is one
    * copy of it, in Python — and the edit page reads the same one.
    */
+  /* ---- What `Pealkiri` says about the act ----------------------------------
+   * Read here, in the page, so typing waits for nothing. The rules are the ones
+   * the department uses in Lovable, onto this vocabulary's keys, with two
+   * differences: `Muu siseriiklik` and `Muu ELi dokument` are never chosen,
+   * because each opens a box that must be filled in; and a title about the
+   * Chamber's own proposal chooses nothing (docs/adr/0130, amendment of
+   * 2026-12-24).
+   */
+
+  /* The bill's own number: one «235 SE», at the end of the title, in brackets
+     or not, with only bracketed remarks after it — and not a document *about* a
+     bill. True or false; the number itself is not kept. */
+  function titleHasBillNumber(title) {
+    var text = title.normalize("NFC").trim();
+    var numbers = {};
+    var each = /(^|[^\p{L}\p{N}_])(\d{1,4})\s*SE(?![\p{L}\p{N}_])/giu;
+    var found;
+    while ((found = each.exec(text)) !== null) {
+      numbers[found[2]] = true;
+    }
+    if (Object.keys(numbers).length !== 1) {
+      return false;
+    }
+    var own = /^(.*?)(?:^|[^\p{L}\p{N}_])(\d{1,4})\s*SE\s*\)?\s*(?:\([^()]*\)\s*)*$/isu.exec(text);
+    if (!own) {
+      return false;
+    }
+    var before = own[1].toLowerCase();
+    return (
+      /\p{L}{3,}/u.test(before) &&
+      !/(^|[^\p{L}])(arvamus|pöördumi|märgukir|kiri|kirja|tagasiside|kommentaar|seisukoh|vastus|ettepanek)|eelnõu(le|de|dele)(\s|$)/u.test(
+        before
+      )
+    );
+  }
+
+  /* The `Õigusakt` key a title names, or "" when it names none for certain. */
+  function instrumentFromTitle(title) {
+    var text = title.normalize("NFC").toLowerCase();
+    var words = text.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    var has = function (pattern) {
+      return words.some(function (word) {
+        return pattern.test(word);
+      });
+    };
+    var followedBy = function (first, then) {
+      var at = words.findIndex(function (word) {
+        return first.test(word);
+      });
+      return (
+        at !== -1 &&
+        words.slice(at + 1).some(function (word) {
+          return then.test(word);
+        })
+      );
+    };
+    var ACT = /seadus(e|t|te|tes|tik|tiku|tikku)?$/u;
+    var REGULATION = /^määrus/u;
+    var DIRECTIVE = /^direktiiv/u;
+    var DRAFT = /^eelnõu/u;
+    var PROPOSAL = /^ettepanek/u;
+
+    if (has(/^vtk$/u) || has(/^väljatöötamiskavatsus/u) || /väljatöötamise\s+kavatsus/u.test(text)) {
+      return "vtk";
+    }
+    if (titleHasBillNumber(title)) {
+      return "seadus";
+    }
+    var european = has(/^(el|eli)$/u) || /euroopa\s+(liit|liidu|komisjon|parlamen)/u.test(text);
+    if (
+      /(^|[^\p{L}])(koja|kaubanduskoja|tööstuskoja)\s+(ettepanek|pöördumi|algatus)/u.test(text) ||
+      (!european && /^(ettepanek|pöördumi)/u.test(text))
+    ) {
+      return "";
+    }
+    if (has(/seaduseelnõu/u) || followedBy(ACT, /^(eelnõu|muutmi)/u)) {
+      return "seadus";
+    }
+    if (
+      followedBy(/minist(ri|er)\p{L}*$/u, REGULATION) ||
+      /vabariigi\s+valitsuse\s(.*[^\p{L}])?määrus/u.test(text)
+    ) {
+      return "maarus";
+    }
+    if (has(/arengukava/u) || /riigi\s?eelarve\s+strateegia/u.test(text)) {
+      return "strateegia-arengukava-tegevuskava";
+    }
+    if (european && has(/konsultatsioon/u)) {
+      return "eli-konsultatsioon";
+    }
+    /* A paper of the Commission's own names other acts without being one. */
+    if (
+      /euroopa\s+komisjoni\s+(teatis|soovitus)/u.test(text) ||
+      (european && /(rohel|valge)\p{L}*\s+raamat/u.test(text))
+    ) {
+      return "";
+    }
+    var directive =
+      followedBy(DIRECTIVE, PROPOSAL) ||
+      (followedBy(DIRECTIVE, DRAFT) && !has(REGULATION)) ||
+      /euroopa\s+parlamendi\s+ja\s+nõukogu(?!\p{L}).*direktiiv/u.test(text);
+    var regulation =
+      followedBy(REGULATION, PROPOSAL) ||
+      (european && has(REGULATION) && has(DRAFT)) ||
+      /euroopa\s+parlamendi\s+ja\s+nõukogu(?!\p{L}).*määrus/u.test(text) ||
+      /euroopa\s+komisjoni\s+(delegeeritud\s+määrus|rakendusmäärus|määrus)/u.test(text);
+    if (directive === regulation) {
+      return "";
+    }
+    return directive ? "direktiiv" : "el-maarus";
+  }
+
   function bindStageGuidance(scope) {
     (scope || document).querySelectorAll("[data-stage-guidance]").forEach(function (row) {
       if (!once(row, "StageGuidance")) {
@@ -5698,12 +5810,22 @@
         }
       };
 
+      /* `Pealkiri`, read on `Uus teema` only (docs/adr/0130, amendment of
+         2026-12-24). The payload carries `bill_number` when it may be read —
+         not on a refused save that already held a title — and a page reached
+         by Back holds what was typed before, so it is left alone too. */
+      var bills = reachedByHistory() ? null : guidance.bill_number || null;
+      var title = bills ? form.querySelector('input[name="title"], textarea[name="title"]') : null;
+
       var applyPrefill = function () {
         if (!prefill || stageTouched) {
           return;
         }
         var keys = chosenKeys();
         var wanted = keys.length === 1 ? prefill[keys[0]] || null : null;
+        if (!wanted && title && keys.length === 1 && bills[keys[0]] && titleHasBillNumber(title.value)) {
+          wanted = bills[keys[0]];
+        }
         var now = checkedStageKey();
         if (wanted && (now === "" || now === stageChosenHere)) {
           chooseStage(wanted);
@@ -5714,8 +5836,36 @@
         }
       };
 
+      /* The instrument the title names, under the stage prefill's own rules:
+         only while nobody has chosen one, and only its own choice is replaced
+         or taken back when the title changes. */
+      var instrumentTouched = chosenKeys().length > 0;
+      var instrumentChosenHere = "";
+
+      var readTitle = function () {
+        if (!instrumentTouched) {
+          var wanted = instrumentFromTitle(title.value);
+          var current = chosenKeys();
+          var ours = current.length ? current.join(" ") === instrumentChosenHere : true;
+          var target = wanted
+            ? form.querySelector('input[name="legal_instruments"][data-instrument-key="' + wanted + '"]')
+            : form.querySelector('input[name="legal_instruments"][value=""]');
+          if (ours && target && !target.checked) {
+            target.checked = true;
+            instrumentChosenHere = wanted;
+            /* Everything that follows `Õigusakt` hears it, this row included. */
+            target.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+        }
+        applyPrefill();
+      };
+
       form.addEventListener("change", function (event) {
         if (event.target && event.target.name === "legal_instruments") {
+          if (event.isTrusted) {
+            /* A person chose, «Määramata» included. It is theirs from now. */
+            instrumentTouched = true;
+          }
           sync();
           applyPrefill();
         } else if (event.target && event.target.name === "stage" && event.isTrusted) {
@@ -5725,6 +5875,13 @@
         }
       });
       sync();
+      if (title) {
+        title.addEventListener("input", readTitle);
+        if (title.value) {
+          /* «Uued eelnõud» opens this page with the draft's title in it. */
+          readTitle();
+        }
+      }
     });
   }
 
