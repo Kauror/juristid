@@ -182,7 +182,7 @@ def teema_panel(user: Any, matter: Any) -> dict[str, Any]:
         "register_state": watch_state(matter, watching),
         "home_source": _home_source(matter),
         "phrase_sources": [
-            (value, label) for value, label in WatchSource.choices if value in watch.SEARCHED
+            (value, label) for value, label in WatchSource.choices if value in watch.PHRASED
         ],
         # The decide and phrase forms come back to this tab, not the review page.
         "filters": {"kelle": "", "teema": ""},
@@ -242,7 +242,7 @@ def review(request: HttpRequest) -> HttpResponse:
             ),
             "home_source": _home_source(teema),
             "phrase_sources": [
-                (value, label) for value, label in WatchSource.choices if value in watch.SEARCHED
+                (value, label) for value, label in WatchSource.choices if value in watch.PHRASED
             ],
         },
     )

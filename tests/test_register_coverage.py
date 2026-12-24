@@ -29,6 +29,8 @@ pytestmark = pytest.mark.django_db
 
 DAY = dt.date(2026, 12, 21)
 KLIM = WatchSource.KLIM_REGISTER
+#: Every source the sweep reads; Riigi Teataja's lists are the watch's own (ADR 0277).
+SWEPT = set(WatchSource) - set(watch.DRAFT_LISTS)
 KLIM_SENTENCE = "Kliimaministeeriumi dokumendiregistrit ei ole õnnestunud lugeda alates 21.12.2026."
 
 
@@ -96,7 +98,7 @@ def test_one_read_night_starts_the_count_again():
 def test_a_register_the_run_never_reached_was_not_read():
     for n in range(3):
         coverage.record_night({}, today=DAY + dt.timedelta(days=n))
-    assert len(coverage.failing()) == len(WatchSource)
+    assert {state.source for state in coverage.failing()} == SWEPT
 
 
 def test_a_register_the_watch_read_the_same_night_was_read(specialist):
@@ -133,9 +135,12 @@ def test_a_source_only_the_watch_reads_is_judged_by_the_watch(monkeypatch, speci
         matter=_teema(specialist, "Kliimaministeerium"), source=KLIM, identifier="Jäätmeseaduse"
     )
     nights(3)
+    assert coverage.failing() == []  # followed, but not asked (ADR 0277)
+    WatchTarget.objects.filter(pk=target.pk).update(last_error="HTTP 503")
+    nights(6)
     assert [state.source for state in coverage.failing()] == [KLIM]
     WatchTarget.objects.filter(pk=target.pk).update(checked_at=timezone.now())
-    nights(6)
+    nights(9)
     assert coverage.failing() == []
 
 
@@ -200,7 +205,7 @@ def test_the_sweep_records_every_register(monkeypatch):
     monkeypatch.setattr(adr, "search_all", search_all)
     candidates.sweep(use_ai=False, today=DAY)
 
-    assert RegisterState.objects.count() == len(WatchSource)
+    assert set(RegisterState.objects.values_list("source", flat=True)) == SWEPT
     [broken] = RegisterState.objects.exclude(failed_nights=0)
     assert broken.source == KLIM and "503" in broken.last_error
 
@@ -241,7 +246,8 @@ def test_an_adr_register_is_also_searched_for_the_compound_word(monkeypatch):
     ],
 )
 def test_a_teema_of_a_never_read_ministry_says_so(client, specialist, ministry, whose):
-    matter = _teema(specialist, ministry)
+    # No word to look for its draft by in Riigi Teataja either (ADR 0277).
+    matter = _teema(specialist, ministry, "Määruse eelnõu")
     client.force_login(specialist)
     body = _page(client, matter)
     assert 'data-register-note="unread"' in body
@@ -314,7 +320,10 @@ def test_a_closed_or_restricted_teema_carries_no_note(specialist):
 
 
 def test_every_ministry_is_either_read_or_never_read_and_every_register_has_an_address():
-    assert not set(coverage.UNREAD_REGISTERS) & set(phrases.MINISTRY_SOURCE)
+    """A never-read register may have its drafts' stages read elsewhere, and only there."""
+    assert set(watch.DRAFT_LISTS) == coverage.WATCH_ONLY
+    both = set(coverage.UNREAD_REGISTERS) & set(phrases.MINISTRY_SOURCE)
+    assert {phrases.MINISTRY_SOURCE[name] for name in both} == set(watch.DRAFT_LISTS)
     assert set(coverage.REGISTER_URLS) == set(WatchSource)
 
 
@@ -380,7 +389,7 @@ def test_a_second_outage_is_a_second_notice(manager):
 def test_haldus_lists_every_register_and_its_state():
     _fail(3)
     rows = {row.name: row for row in coverage.register_rows()}
-    assert len(rows) == 13
+    assert len(rows) == 16
     assert rows[KLIM.label].state == "Lugemine ebaõnnestub"
     assert rows["Kultuuriministeeriumi dokumendiregister"].state == "Loetakse"
     assert rows["Kultuuriministeeriumi dokumendiregister"].last_read_at is not None

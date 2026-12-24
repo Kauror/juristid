@@ -55,14 +55,23 @@ from app.core import outbound
 
 #: adr.rik.ee is RIK's shared public register (the ministries' ADR): an HTML search form.
 ALLOWED_HOSTS = frozenset(
-    {"api.riigikogu.ee", "dok.hm.ee", "adr.envir.ee", "adr.rik.ee", "valitsus.ee"}
+    {
+        "api.riigikogu.ee",
+        "dok.hm.ee",
+        "adr.envir.ee",
+        "adr.rik.ee",
+        "valitsus.ee",
+        "www.riigiteataja.ee",
+    }
 )
 TIMEOUT_SECONDS = 25
 MAX_BYTES = 8 * 1024 * 1024
 #: Seconds between two calls to one host. The Riigikogu answers 429 to bursts.
-SPACING_SECONDS = {"api.riigikogu.ee": 3.0, "adr.rik.ee": 2.5}
+SPACING_SECONDS = {"api.riigikogu.ee": 3.0, "adr.rik.ee": 2.5, "www.riigiteataja.ee": 5.0}
 DEFAULT_SPACING = 1.0
 USER_AGENT = "Juristid registrite jalgimine (Eesti Kaubandus-Toostuskoda)"
+#: Riigi Teataja's list is read without saying who asks (ADR 0277 §3).
+PLAIN_USER_AGENT = "Mozilla/5.0 (compatible; register-reader/1.0)"
 #: One call's own ceiling when nothing nearer bounds it: name lookup, connect,
 #: TLS, headers and body together. Far above a normal answer (seconds) and below
 #: gunicorn's 120-second worker timeout for a call made inside a request.
@@ -433,6 +442,29 @@ def get_json(
     _space(host, deadline)
     request = urllib.request.Request(
         url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"}
+    )
+    raw = _fetch(_OPENER, request, host, MAX_BYTES + 1, deadline)
+    if len(raw) > MAX_BYTES:
+        raise FetchError(f"{host} vastus on liiga suur")
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        raise FetchError(f"{host} vastus ei ole JSON") from None
+
+
+def post_json(host: str, path: str, body: dict[str, Any], *, deadline: float | None = None) -> Any:
+    """POST ``body`` as JSON, with no cookies and no name, and parse the JSON answer."""
+    _check(host, path)
+    deadline = call_deadline(deadline)
+    _space(host, deadline)
+    request = urllib.request.Request(
+        f"https://{host}{path}",
+        data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+        headers={
+            "User-Agent": PLAIN_USER_AGENT,
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+        },
     )
     raw = _fetch(_OPENER, request, host, MAX_BYTES + 1, deadline)
     if len(raw) > MAX_BYTES:

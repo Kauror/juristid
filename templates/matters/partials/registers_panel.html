@@ -36,7 +36,7 @@ watch's own routes and come back here (`tagasi=teema`).
     <ul class="regwatch__list">
       {% for finding in register_shown %}{% include "register_watch/_finding.html" %}{% endfor %}
     </ul>
-  {% elif register_state.state == "watched" and not agenda_proposals %}
+  {% elif register_state.state == "watched" and not agenda_proposals or register_state.state == "stages" and not agenda_proposals %}
     <p class="regwatch__empty">Uusi dokumente ei ole.</p>
   {% endif %}
 

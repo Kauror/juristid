@@ -48,6 +48,11 @@ MINISTRY_SOURCE = {
     "Kaitseministeerium": WatchSource.ADR_KAM,
     "Haridus- ja Teadusministeerium": WatchSource.HTM_REGISTER,
     "Kliimaministeerium": WatchSource.KLIM_REGISTER,
+    # Not their registers, which no program may read, but their drafts' stages (ADR 0277).
+    "Siseministeerium": WatchSource.RT_SIM,
+    "Regionaal- ja Põllumajandusministeerium": WatchSource.RT_REM,
+    "Maaeluministeerium": WatchSource.RT_REM,
+    "Välisministeerium": WatchSource.RT_VAM,
 }
 
 

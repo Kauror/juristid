@@ -35,7 +35,7 @@ from app.register_watch.models import (
     WatchSource,
     WatchTarget,
 )
-from app.register_watch.sources import adr, http, pdr, riigikogu
+from app.register_watch.sources import adr, http, pdr, riigi_teataja, riigikogu
 from app.register_watch.sources.http import FetchError
 from app.register_watch.sources.items import Found, Item
 
@@ -53,6 +53,16 @@ ADR_REGISTERS = {
     WatchSource.ADR_KAM: adr.KAM,
 }
 SEARCHED = set(REGISTERS) | set(ADR_REGISTERS)
+#: Riigi Teataja's list of draft procedures, by the ministry's letters in the EIS
+#: number (ADR 0277). Kept out of `SEARCHED`: a bill's number is not looked for
+#: there, and what it finds is never sent to the model.
+DRAFT_LISTS = {
+    WatchSource.RT_SIM: "SIM",
+    WatchSource.RT_REM: "REM",
+    WatchSource.RT_VAM: "VÄM",
+}
+#: Every source a person may give search words for.
+PHRASED = SEARCHED | set(DRAFT_LISTS)
 #: The search phrases a person can see and change: from the title, or their own.
 PHRASE_ORIGINS = (TargetOrigin.PHRASE, TargetOrigin.PERSON)
 #: How far back a register search reaches; the first check keeps the older part as seen.
@@ -137,6 +147,17 @@ def read(target: WatchTarget, *, today: dt.date) -> list[Item]:
     if source in ADR_REGISTERS:
         since = today - dt.timedelta(days=SEARCH_DAYS)
         return adr.search(ADR_REGISTERS[source], target.identifier, since=since)
+    if source in DRAFT_LISTS:
+        follows_bill = WatchTarget.objects.filter(
+            matter_id=target.matter_id, source=WatchSource.RIIGIKOGU, active=True
+        ).exists()
+        return riigi_teataja.stages(
+            DRAFT_LISTS[source],
+            target.identifier,
+            since=today - dt.timedelta(days=SEARCH_DAYS),
+            today=today,
+            parliament=not follows_bill,
+        )
     if target.origin == TargetOrigin.TITLE:
         return pdr.search(REGISTERS[source], target.identifier)
     # The PDR search matches the text as one piece: search a phrase's first word
@@ -162,7 +183,10 @@ def shortfall(target: WatchTarget, items: list[Item], *, today: dt.date) -> str:
     parts = []
     if items.unread:
         parts.append(f"{items.unread} rida vastuses ei olnud loetav")
-    if items.short:
+    if items.short and target.source in DRAFT_LISTS:
+        # Not newest-change-first: an old draft that moved may be among the rest.
+        parts.append(f"loeti {items.rows} rida {items.reported}-st, ülejäänud jäid lugemata")
+    elif items.short:
         if target.checked_at is not None:
             reached = timezone.localdate(target.checked_at)
         else:
@@ -688,7 +712,7 @@ def set_phrase(matter: Any, *, source: str, text: str) -> WatchTarget | None:
     title is never read for it again. Words used before are taken up again with
     what they had already found, so nothing is offered twice.
     """
-    if source not in SEARCHED:
+    if source not in PHRASED:
         raise DomainError("Tundmatu register.")
     clean = " ".join((text or "").split())[:PHRASE_MAX]
     now = timezone.now()
