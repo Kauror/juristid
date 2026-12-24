@@ -9,7 +9,11 @@ taken; the last two are compared provision by provision without a model
 (`versions.compare`) and the model only explains the changes found
 (`versions.explain`, ADR 0227 §4). Text read from the Riigikogu is data, never
 instructions (ADR 0227 §7). An unchanged pair is never sent twice: the analysis
-is cached by the documents' digests.
+is cached by the documents' digests. Nor is a pair already compared downloaded
+every night: the Riigikogu lets a file be downloaded about once in ten seconds,
+and reading every pair again took 18 of the step's 20 minutes (24.12.2026). Its
+files are read again once in `REREAD_DAYS`, because the Riigikogu does not say
+that a corrected file gets a new id.
 
 This switch authorises ADR 0227's pipeline for those bills only; the global
 ``RIIGIKOGU_DOCUMENT_AI`` stays off and the nightly ANALYSIS stage disabled.
@@ -22,6 +26,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from django.conf import settings
+from django.utils import timezone
 
 from app.ai_helpers import runner
 from app.ai_helpers.enums import Helper
@@ -45,6 +50,9 @@ READING_ORDER = (
 )
 #: Of one reading's copies of the same text, the one read first.
 PREFERRED = (".docx", ".pdf")
+#: How often a compared pair's files are downloaded again, a different part of the
+#: bills each night.
+REREAD_DAYS = 7
 FEWER_THAN_TWO = "eelnõul pole veel kahte loetavat teksti"
 
 
@@ -161,12 +169,29 @@ def run(switch: HelperSwitch, limit: int, dry_run: bool, model: Any = None) -> r
     return result
 
 
+def _compared(bill: Bill, old: Candidate, new: Candidate) -> bool:
+    """Whether these two files are compared already and not due to be read again tonight."""
+    if bill.uuid.int % REREAD_DAYS == timezone.localdate().toordinal() % REREAD_DAYS:
+        return False
+    done = Analysis.objects.filter(
+        bill=bill,
+        analysis_type=AnalysisType.VERSION_CHANGES,
+        status=AnalysisStatus.DONE,
+        schema_version=analysis.SCHEMA_VERSION,
+        prompt_version=analysis.PROMPT_VERSION,
+    ).values_list("sources", flat=True)
+    pair = [old.file_uuid, new.file_uuid]
+    return any([str(s.get("document")) for s in sources] == pair for sources in done)
+
+
 def _one(bill_uuid: str, model: Any, result: runner.Result) -> None:
     budget = client.Budget(limit=REQUESTS_PER_BILL)
     bill, detail = bills.read(bill_uuid, budget=budget)
     found = texts_of(detail)
     if len(found) < 2:
         result.notes.append(f"{bill.mark} {bill.type_code}: {FEWER_THAN_TWO}")
+        return
+    if _compared(bill, found[-2], found[-1]):
         return
     old, new = _source(found[-2], budget), _source(found[-1], budget)
     if old is None or new is None:
