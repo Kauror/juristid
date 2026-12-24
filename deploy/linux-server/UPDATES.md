@@ -104,3 +104,23 @@ Never drop the one called `juristid`: that is the real one.
 
 The release needs newer host files. The updater never replaces its own scripts, the Compose file, settings or
 secrets. Install the host files you are sent as in step 1; the next run goes on by itself.
+
+## Only on the test server that publishes
+
+A live server skips this. The test server installs versions in the same way, with `UPDATE_KEY_CLASS=test` and the
+`juristid-release-test` keys in `release-signers`. To publish for the live servers from its app as well (docs/adr/0277), it
+needs OpenSSL, OpenSSH 8.4 or later, and in `release-signers` the public keys that a live server has too: it checks both
+signatures itself before it sends anything.
+
+1. Fill in the three `UPDATE_PUBLISH_…` lines of `update.env`. The three files are root's, mode 600, and lie outside the
+   data root and every backup. The publishing key has a passphrase; without one the script refuses it.
+2. Run the script every minute, after the updater:
+
+       /opt/juristid/scripts/deploy/juristid-publish.sh --config /etc/juristid/update.env
+
+   It never runs at the same moment as `juristid-update-tick.sh`: the one that comes second waits for its next minute.
+3. Look at what it says. `publishing is off: …` names the setting that is wrong. Without the three settings it does
+   nothing and says nothing.
+
+When the page says «GitHub ei vasta» while updates still arrive, the token's time is probably up: put a new one in the
+file. `PAUSED` stops publishing too.
