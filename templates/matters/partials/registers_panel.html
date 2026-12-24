@@ -5,7 +5,7 @@ the model called unrelated folded away, and the sources with the search words.
 
 **Always drawn, and always honest about coverage.** A Teema the watch covers
 says so once; one whose ministry's register cannot be read
-(`register_watch.views.UNREAD_REGISTERS`) says it is not updated automatically
+(`register_watch.coverage`), or has failed several nights in a row, says so
 and must be checked by hand; one with nothing to search by says how to give it
 words. A finding changes nothing until a lawyer decides; the forms post to the
 watch's own routes and come back here (`tagasi=teema`).
@@ -13,7 +13,11 @@ watch's own routes and come back here (`tagasi=teema`).
 <section class="regtab" aria-labelledby="regtab-heading">
   <h2 class="rowlabel" id="regtab-heading">Registritest</h2>
   <div class="regtab__headrow">
-    <p class="regtab__state regtab__state--{{ register_state.state }}">{{ register_state.line }}</p>
+    {% for note in register_state.notes %}
+      <p class="regtab__state regtab__state--{{ note.kind }}">{% include "matters/partials/register_note.html" %}</p>
+    {% empty %}
+      <p class="regtab__state regtab__state--{{ register_state.state }}">{{ register_state.line }}</p>
+    {% endfor %}
     {% comment %}
       «Märgi kõik loetuks» for this Teema (owner, 2026-11-23): everything the
       tab lists — documents, the folded unrelated ones and agenda items — in
@@ -32,7 +36,7 @@ watch's own routes and come back here (`tagasi=teema`).
     <ul class="regwatch__list">
       {% for finding in register_shown %}{% include "register_watch/_finding.html" %}{% endfor %}
     </ul>
-  {% elif register_state.state == "watched" and not agenda_proposals %}
+  {% elif register_state.state == "watched" and not agenda_proposals or register_state.state == "stages" and not agenda_proposals %}
     <p class="regwatch__empty">Uusi dokumente ei ole.</p>
   {% endif %}
 

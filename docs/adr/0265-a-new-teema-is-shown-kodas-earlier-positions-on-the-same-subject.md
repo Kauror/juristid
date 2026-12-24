@@ -35,10 +35,11 @@ can read a dozen of them and their opening pages for a few cents.
    a passage found word for word in that opinion's text or «Kokkuvõte» (`riigikogu.analysis.quote_in`); an opinion
    without one is dropped and recorded with why. No «where it differs» line: the owner, 20.12.2026, «when we have a
    new topic incoming … there will not be an opinion for weeks», so there is nothing yet to differ from.
-5. **When it runs.** The nightly `ai-helpers` step, last in order: open Teemad created in the last 14 days with no
+5. **When it runs.** The nightly `ai-helpers` step (last in order until 24.12.2026, since then before
+   the two helpers that download from the Riigikogu: ADR 0255 amendment 24.12.2026): open Teemad created in the last 14 days with no
    answer for their current words (title, «Lühikokkuvõte», «Koja seisukoht», own opinions' «Kokkuvõte»), so a new Teema
    is searched the night after it comes in and again only when its words change; a failed request is retried on
-   later nights, three times in all. A lawyer who may write can start it for one Teema at once with «Käivita kohe» on
+   later nights, three times in all (one cut off by the step's time is not counted). A lawyer who may write can start it for one Teema at once with «Käivita kohe» on
    its «AI» tab (owner: «a button into the AI section where the lawyer can immediately call for the AI work»), once
    per wording of the Teema; the tab is drawn for every Teema in scope so the button can be reached. A run by hand of
    the whole helper (Haldus «Käivita kohe», `run_ai_helpers --helper PAST_POSITIONS` without `--nightly`) also takes

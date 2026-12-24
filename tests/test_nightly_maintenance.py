@@ -65,6 +65,7 @@ def test_the_cutoff_keeps_the_last_second_of_retention_and_deletes_the_one_befor
         "failed": [],
         "mcp_calls_deleted": 1,
         "sessions_deleted": 1,
+        "failures_deleted": 0,
         "lovable_parity_recorded": 0,  # no stored Lovable reading in this test
         "status": "ok",
     }
@@ -97,7 +98,11 @@ def test_the_command_ends_with_its_machine_line_and_succeeds():
     assert reported["status"] == "ok" and reported["mcp_calls_deleted"] == 1
     verdict = nightly_outcome.classify("maintenance", since=NOW, rc=0, reported=reported)
     assert verdict.outcome == nightly_outcome.SUCCEEDED
-    assert verdict.counts == {"mcp_calls_deleted": 1, "sessions_deleted": 0}
+    assert verdict.counts == {
+        "mcp_calls_deleted": 1,
+        "sessions_deleted": 0,
+        "failures_deleted": 0,
+    }
 
 
 def test_a_failing_part_fails_the_step_and_the_other_part_still_runs(monkeypatch):

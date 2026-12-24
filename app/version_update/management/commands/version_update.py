@@ -5,9 +5,9 @@
     manage.py version_update start ID                 # refused when it is not waiting any more
     manage.py version_update result ID STATE [--reason CODE] [--at 2027-01-24T14:38:00+02:00]
 
-On the test server, for publishing (docs/adr/0277):
+On the test server, for publishing (docs/adr/0280):
 
-    manage.py version_update publishing       # what may be published, on stdin; `null` for nothing
+    manage.py version_update publishing       # what may be published or taken back, on stdin
     manage.py version_update publish-due      # NOTHING, or ID KIND SEQUENCE FINGERPRINT URGENT
     manage.py version_update publish-take ID  # the sealed passphrase, once
     manage.py version_update publish-result ID DONE|FAILED [--reason CODE]

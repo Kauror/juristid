@@ -108,7 +108,7 @@ secrets. Install the host files you are sent as in step 1; the next run goes on 
 ## Only on the test server that publishes
 
 A live server skips this. The test server installs versions in the same way, with `UPDATE_KEY_CLASS=test` and the
-`juristid-release-test` keys in `release-signers`. To publish for the live servers from its app as well (docs/adr/0277), it
+`juristid-release-test` keys in `release-signers`. To publish for the live servers from its app as well (docs/adr/0280), it
 needs OpenSSL, OpenSSH 8.4 or later, and in `release-signers` the public keys that a live server has too: it checks both
 signatures itself before it sends anything.
 
@@ -123,4 +123,11 @@ signatures itself before it sends anything.
    nothing and says nothing.
 
 When the page says «GitHub ei vasta» while updates still arrive, the token's time is probably up: put a new one in the
-file. `PAUSED` stops publishing too.
+file. `PAUSED` stops publishing too, but not «Võta tagasi».
+
+To take a published version back while the test server's app is down, somebody who may start workflows in the repository
+runs this, with the number from the release's tag `live-<number>`:
+
+    gh workflow run publish-release.yml -f action=withdraw -f sequence=<number>
+
+A live server that has installed the version keeps it.

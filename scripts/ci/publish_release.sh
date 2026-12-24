@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publish a version for the live servers, take one back, or offer the test server the way back (docs/adr/0277).
+# Publish a version for the live servers, take one back, or offer the test server the way back (docs/adr/0280).
 #
 #   publish_release.sh publish N PUBLICATION SIGNATURE DIR
 #   publish_release.sh withdraw N
@@ -7,7 +7,8 @@
 #
 # publish: `live-N` is made from the files of `test-N` and the test server's signed publication.json. The check is the
 #   live server's own (juristid-verify-release.sh), so what it would refuse is not published.
-# withdraw: `live-N` goes. A server that has installed it keeps it. It can be published again.
+# withdraw: `live-N` goes. A server that has installed it keeps it. It can be published again, with a new signature:
+#   one older than half an hour is refused.
 # return: `test-N+1` is made from the return documents that were signed together with N, and the image they name. A test
 #   server then offers it, and publishes it like any version.
 #
@@ -34,6 +35,15 @@ verify() {
     --key-class "$class" --installed-sequence "$installed" --running-revision "$(jq -r '.follows[0]' "$document")" \
     --host-version 9999 "$@"
 }
+# fresh PUBLICATION: signed within half an hour. It and its signature are public once they were used, so without this
+# anybody who may start the workflow could send them again after the version was taken back.
+fresh() {
+  local now at
+  now="${JURISTID_UPDATE_NOW:-$(date +%s)}"
+  at="$(jq -r '.published_at | fromdate' "$1" 2>/dev/null)" && [[ "$at" =~ ^[0-9]{1,12}$ ]] || refuse "when it was signed cannot be read"
+  [ "$at" -le $((now + 60)) ] || refuse "it is signed in the future: look at the test server's clock"
+  [ "$at" -ge $((now - 1800)) ] || refuse "it was signed more than half an hour ago: publish it again from the test server"
+}
 same='{sequence, version, revision, is_return, image}'
 
 case "$action" in
@@ -55,6 +65,7 @@ case "$action" in
     cp "$dir/from/$archive" "$dir/to/$archive"
     verify live "$dir/to/release.json" $((sequence - 1)) --publication "$dir/to/publication.json" \
       --publication-signature "$dir/to/publication.json.sig" --archive "$dir/to/$archive"
+    fresh "$dir/to/publication.json"
     # A tag left by one that was taken back is used again.
     gh release create "live-$sequence" --target main --latest=false --title "$(jq -r .version "$dir/to/release.json")" \
       --notes "Published for the live servers, with both signatures." "$dir"/to/*

@@ -407,11 +407,12 @@ def test_newer_rows_come_last_so_the_older_rows_keep_their_place() -> None:
     # OPS-09 (audit r99): the nightly cycle's row, then the backup set's (r103 PK-07),
     # then the virus check's (ADR 0270) and the export's (ADR 0268), are the newest, so they
     # come last.
-    assert names[-8:] == [
+    assert names[-9:] == [
         "_lovable_sync",
         "_lovable_observation",
         "_register_watch",
         "_register_sweep",
+        "_register_reading",
         "_nightly_cycle",
         "_backup_set",
         "_file_scan",

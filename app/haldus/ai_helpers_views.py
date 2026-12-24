@@ -25,6 +25,7 @@ from app.ai_helpers.enums import Helper
 from app.ai_helpers.models import BATCH_MAX, HelperSwitchChange
 from app.core.errors import DomainError
 from app.haldus.views import NOT_HERE, _context, _require
+from app.register_watch import ai_call
 
 SECTION = "ai_abilised"
 
@@ -232,7 +233,8 @@ def run_now(request: HttpRequest, helper: str) -> HttpResponse:
             # The LimeSurvey login is the nightly jobs' only (register-watch.env).
             messages.info(request, survey_match.AT_NIGHT)
             return _back(helper)
-    result = runner.run_one(helper, limit=runner.NOW_LIMIT)
+    with ai_call.by_button():
+        result = runner.run_one(helper, limit=runner.NOW_LIMIT)
     if result.state == runner.DONE:
         messages.success(
             request,

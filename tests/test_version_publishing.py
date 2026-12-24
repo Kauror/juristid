@@ -1,4 +1,4 @@
-"""Publishing to the live servers from the test server's page (docs/adr/0277)."""
+"""Publishing to the live servers from the test server's page (docs/adr/0280)."""
 
 from __future__ import annotations
 
@@ -56,13 +56,24 @@ def runs(**change: Any) -> dict[str, Any]:
         "version": "r201",
         "is_return": False,
         "changes": ["Otsing leiab ka lühendi järgi."],
-        "published_at": None,
         "sealing_key": SEALING_KEY,
         **change,
     }
 
 
-PUBLISHED = "2026-12-24T09:32:00Z"
+def is_live(**change: Any) -> dict[str, Any]:
+    return {
+        "sequence": 7,
+        "fingerprint": FINGERPRINT,
+        "version": "r201",
+        "published_at": "2026-12-24T09:32:00Z",
+        **change,
+    }
+
+
+def say(offer: Any = None, published: Any = None) -> None:
+    """What the host's script tells the app."""
+    publishing.receive({"offer": offer, "published": published})
 
 
 def ask(**change: Any) -> Publication | None:
@@ -88,7 +99,7 @@ def signed(client, settings):
     apply_admin_gate(settings)
     client.admin, client.secret = full_admin()
     reports.receive(report())
-    publishing.receive(runs())
+    say(runs())
     return verified(client, client.admin, client.secret)
 
 
@@ -106,7 +117,7 @@ def test_the_host_opens_it_with_openssl_and_finds_the_request_number_in_it(tmp_p
     tool = shutil.which("openssl")
     if tool is None:
         pytest.skip("needs openssl")
-    publishing.receive(runs())
+    say(runs())
     item = ask()
     assert item is not None
     sealed = publishing.take(item.pk)
@@ -143,7 +154,7 @@ def test_it_stands_nowhere_in_the_open_and_is_gone_when_taken(signed):
 
 
 def test_one_nobody_takes_ends_and_the_passphrase_with_it(monkeypatch):
-    publishing.receive(runs())
+    say(runs())
     item = ask()
     assert item is not None
     monkeypatch.setattr("app.version_update.publishing.timezone.now", lambda: item.not_after)
@@ -155,7 +166,7 @@ def test_one_nobody_takes_ends_and_the_passphrase_with_it(monkeypatch):
 
 @pytest.mark.parametrize("bad", ["", "kaks\nrida", "õ" * 101, "x" * 201])
 def test_one_that_cannot_be_a_passphrase_asks_nothing(bad):
-    publishing.receive(runs())
+    say(runs())
     assert ask(passphrase=bad) is None
     assert ask(passphrase="x" * 200) is not None
 
@@ -192,14 +203,14 @@ def test_an_error_report_does_not_name_it(signed, monkeypatch, settings):
 
 def test_only_the_release_the_host_named_and_only_once():
     assert ask() is None  # the host has said nothing
-    publishing.receive(runs())
+    say(runs())
     assert ask(sequence=6) is None and ask(fingerprint="b" * 64) is None
     assert ask() is not None
     assert ask() is None  # one is open
-    publishing.receive(runs(published_at=PUBLISHED))
+    say(published=is_live())
     assert ask() is None
-    publishing.receive(None)
-    assert publishing.latest() is None and ask() is None
+    say()
+    assert publishing.latest().offer is None and ask() is None
 
 
 @pytest.mark.parametrize(
@@ -211,7 +222,6 @@ def test_only_the_release_the_host_named_and_only_once():
         {"version": "<b>"},
         {"changes": "text"},
         {"is_return": 1},
-        {"published_at": "2026-12-24T09:32:00"},
         {"sealing_key": "none"},
         {"sealing_key": pem(rsa.generate_private_key(public_exponent=65537, key_size=2048))},
         {"sealing_key": pem(ec.generate_private_key(ec.SECP256R1()))},
@@ -219,24 +229,34 @@ def test_only_the_release_the_host_named_and_only_once():
     ],
 )
 def test_a_word_of_the_host_that_cannot_be_read_changes_nothing(change):
-    publishing.receive(runs())
+    say(runs())
     with pytest.raises(DomainError, match="cannot be read"):
-        publishing.receive(runs(**change))
-    assert publishing.latest() is not None
+        say(runs(**change))
+    assert publishing.latest().offer is not None
+
+
+@pytest.mark.parametrize(
+    "change", [{"published_at": "2026-12-24T09:32:00"}, {"published_at": None}, {"changes": []}]
+)
+def test_nor_does_one_about_what_is_published(change):
+    say(published=is_live())
+    with pytest.raises(DomainError, match="cannot be read"):
+        say(published=is_live(**change))
+    assert publishing.latest().published is not None
 
 
 def test_what_the_host_said_a_day_ago_counts_no_more():
-    publishing.receive(runs())
+    say(runs())
     long_ago = timezone.now() - reports.SILENT_AFTER * 2
     PublishingOffer.objects.update(received_at=long_ago)
-    assert publishing.latest() is None and ask() is None
+    assert publishing.latest().offer is None and ask() is None
 
 
 # -- the host's commands ------------------------------------------------------------------------
 
 
 def test_the_host_reads_five_words_and_says_what_came_of_it():
-    publishing.receive(runs())
+    say(runs())
     assert command("publish-due") == "NOTHING"
     item = ask(urgent=True)
     assert item is not None
@@ -252,12 +272,12 @@ def test_the_host_reads_five_words_and_says_what_came_of_it():
 
 
 def test_the_host_says_what_may_be_published(monkeypatch):
-    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(runs())))
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps({"offer": runs(), "published": None})))
     command("publishing")
-    assert publishing.latest() is not None
-    monkeypatch.setattr("sys.stdin", io.StringIO("null"))
+    assert publishing.latest().offer is not None
+    monkeypatch.setattr("sys.stdin", io.StringIO('{"offer": null, "published": null}'))
     command("publishing")
-    assert publishing.latest() is None
+    assert publishing.latest().offer is None
 
 
 @pytest.mark.parametrize(
@@ -272,7 +292,7 @@ def test_the_host_says_what_may_be_published(monkeypatch):
     ],
 )
 def test_the_database_keeps_what_was_asked(change):
-    publishing.receive(runs())
+    say(runs())
     item = ask()
     assert item is not None
     with pytest.raises(DatabaseError), transaction.atomic():
@@ -292,7 +312,7 @@ def test_the_trigger_names_the_steps_the_code_takes():
 
 
 def test_a_server_that_publishes_nothing_says_nothing_about_it(signed):
-    publishing.receive(None)
+    say()
     body = shown(signed)
     assert "Selle serveri versioon" not in body and "Avalda" not in body
     signed.post(PUBLISH, {**NAMED, "passphrase": WORDS})
@@ -309,7 +329,7 @@ def test_it_is_published_and_taken_back(signed):
     assert "Ootab" in body and "Avalda Koja serverile" not in body
 
     publishing.take(item.pk)
-    publishing.receive(runs(published_at=PUBLISHED))
+    say(published=is_live())
     publishing.result(item.pk, Step.DONE)
     body = shown(signed)
     assert "Avaldatud" in body and "Avaldaja" in body and "Võta tagasi" in body
@@ -318,11 +338,38 @@ def test_it_is_published_and_taken_back(signed):
     signed.post(WITHDRAW, NAMED)
     back = Publication.objects.get(kind=Kind.WITHDRAW)
     assert publishing.take(back.pk) == ""
-    publishing.receive(runs())
+    say(runs())
     publishing.result(back.pk, Step.DONE)
     assert "Avalda Koja serverile" in shown(signed)
     kinds = set(SecurityAuditEvent.objects.values_list("event_type", flat=True))
     assert {SecurityEventType.VERSION_PUBLISHED, SecurityEventType.VERSION_WITHDRAWN} <= kinds
+
+
+def test_what_is_published_can_be_taken_back_when_nothing_may_be_published(signed):
+    say(published=is_live())
+    body = shown(signed)
+    assert "Võta tagasi" in body and "Selle serveri versioon" not in body
+    signed.post(PUBLISH, {**NAMED, "passphrase": WORDS})
+    signed.post(WITHDRAW, {**NAMED, "fingerprint": "b" * 64})
+    assert not Publication.objects.exists()
+    signed.post(WITHDRAW, NAMED)
+    assert Publication.objects.get().kind == Kind.WITHDRAW
+    assert "Võta tagasi" not in shown(signed)
+
+
+def test_an_older_published_version_is_taken_back_beside_the_one_that_runs(signed):
+    say(runs(), is_live(sequence=5, fingerprint="b" * 64, version="r199"))
+    body = shown(signed)
+    assert "Avalda Koja serverile" in body and "Võta tagasi" in body and "r199" in body
+    signed.post(WITHDRAW, {"sequence": "5", "fingerprint": "b" * 64})
+    item = Publication.objects.get()
+    assert (item.kind, item.version) == (Kind.WITHDRAW, "r199")
+    body = shown(signed)  # one request at a time
+    assert "Avalda Koja serverile" not in body and "Võta tagasi" not in body
+    publishing.take(item.pk)
+    publishing.result(item.pk, Step.FAILED, reason="NO_CONTACT")
+    body = shown(signed)
+    assert "GitHub ei vasta" in body and "Võta tagasi" in body and "Avalda Koja serverile" in body
 
 
 def test_a_wrong_passphrase_is_named_and_can_be_typed_again(signed):
@@ -357,7 +404,7 @@ def test_the_passphrase_is_asked_for_only_after_the_fresh_proof(signed, monkeypa
 def test_nobody_else_publishes_or_withdraws(client, settings):
     apply_admin_gate(settings)
     reports.receive(report())
-    publishing.receive(runs(published_at=PUBLISHED))
+    say(published=is_live())
     for address in (PUBLISH, WITHDRAW):
         client.post(address, {**NAMED, "passphrase": WORDS})
         assert client.get(address).status_code in (302, 404, 405)

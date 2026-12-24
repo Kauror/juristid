@@ -269,6 +269,7 @@ def test_registers_and_the_exchange_rate_are_not_read(test_instance) -> None:
         lambda: http.get_text(host, "/x"),
         lambda: http.get_bytes(host, "/x"),
         lambda: http.post_form(host, "/x", {}),
+        lambda: http.post_json(host, "/x", {}),
     ):
         with pytest.raises(http.FetchError, match="välja lülitatud"):
             read()

@@ -1,12 +1,13 @@
 """The nightly cycle's ``maintenance`` step (audit A-05): `manage.py nightly_maintenance`.
 
-Two deletions that each had no schedule of their own, and one record:
+Three deletions that each had no schedule of their own, and one record:
 
 * **MCP call log** (docs/adr/0252): rows older than `call_log.RETENTION_DAYS` (90). Until now they
   went only when somebody opened Haldus → «MCP päringud», so the retention depended on a page
   visit and a GET deleted data. The page now only reads.
 * **Expired sign-in sessions**: Django's `clearsessions`, which removes only sessions whose
   ``expire_date`` has passed. A live session is never touched.
+* **Failure list** (docs/adr/0279): rows older than `failures.RETENTION_DAYS` (90).
 * **Lovable comparison** (13.12.2026): one full stored-reading comparison
   (`manage.py lovable_parity --record`) after the night's synchronisation, so Haldus →
   «Lovable'i võrdlus» always has one from the last night. Read-only towards Lovable and the
@@ -68,9 +69,16 @@ def record_lovable_parity(*, dry_run: bool = False, now: dt.datetime | None = No
     return 0 if dry_run else 1
 
 
+def purge_failures(*, dry_run: bool = False, now: dt.datetime | None = None) -> int:
+    from app.core import failures
+
+    return failures.purge_expired(now=now, dry_run=dry_run)
+
+
 PARTS = (
     ("mcp_calls_deleted", purge_mcp_calls),
     ("sessions_deleted", clear_expired_sessions),
+    ("failures_deleted", purge_failures),
     ("lovable_parity_recorded", record_lovable_parity),
 )
 
@@ -91,7 +99,9 @@ def run(*, dry_run: bool = False, now: dt.datetime | None = None) -> dict[str, A
 
 
 class Command(BaseCommand):
-    help = "Delete MCP call-log rows past their retention and expired sessions (nightly)."
+    help = (
+        "Delete MCP call-log and failure rows past their retention and expired sessions (nightly)."
+    )
 
     def add_arguments(self, parser: Any) -> None:
         parser.add_argument("--dry-run", action="store_true", help="Count, delete nothing.")
@@ -105,7 +115,8 @@ class Command(BaseCommand):
         counts = run(dry_run=options["dry_run"])
         verb = "Would delete" if options["dry_run"] else "Deleted"
         self.stdout.write(
-            f"{verb} {counts.get('mcp_calls_deleted', 0)} MCP call row(s) past retention and "
+            f"{verb} {counts.get('mcp_calls_deleted', 0)} MCP call row(s) and "
+            f"{counts.get('failures_deleted', 0)} failure row(s) past retention and "
             f"{counts.get('sessions_deleted', 0)} expired session(s); recorded "
             f"{counts.get('lovable_parity_recorded', 0)} Lovable comparison(s)."
         )

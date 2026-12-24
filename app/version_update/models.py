@@ -108,11 +108,11 @@ class UpdateRequest(BaseModel):
         raise TypeError("An update request is never deleted.")
 
 
-# -- on the test server only: what is published to live servers (docs/adr/0277) -----------------
+# -- on the test server only: what is published to live servers (docs/adr/0280) -----------------
 
 
 class PublishingOffer(models.Model):
-    """The host's last word on what may be published from here. One row, replaced whole."""
+    """The host's last word on what may be published or taken back. One row, replaced whole."""
 
     received_at = models.DateTimeField()
     content = models.JSONField()

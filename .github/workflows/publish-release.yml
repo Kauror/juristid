@@ -1,10 +1,12 @@
 name: Publish a release
 
-# The last step to the live servers (docs/adr/0277). The test server starts it when a person presses «Avalda Koja serverile» or
+# The last step to the live servers (docs/adr/0280). The test server starts it when a person presses «Avalda Koja serverile» or
 # «Võta tagasi» in its app. It has no key. `publish` needs a signature that only the test server can make; `withdraw` can
 # only take an offer away. A developer starts `return`, which offers the test server the way back signed with a version:
 #
 #   gh workflow run publish-release.yml -f action=return -f sequence=<the bad release's number>
+#
+# `withdraw` can be started like that too, when the test server's app is down.
 
 on:
   workflow_dispatch:

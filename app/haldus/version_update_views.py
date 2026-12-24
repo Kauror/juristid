@@ -22,7 +22,7 @@ from app.accounts import admin_session
 from app.core.client_ip import client_ip
 from app.haldus.views import NOT_HERE, _context, _require
 from app.version_update import publishing, reports, requests
-from app.version_update.models import Kind, State, Step, UpdateRequest
+from app.version_update.models import Kind, State, UpdateRequest
 
 SECTION = "versioon"
 FRESH_TO_UPDATE = "Kinnita enne uuendamist uuesti oma isik."
@@ -65,26 +65,29 @@ def _closed_for(item: UpdateRequest) -> int | None:
     return max(1, round((until - item.started_at).total_seconds() / 60))
 
 
-def _publishing(request: HttpRequest, report: reports.Report | None, urgent: bool) -> Any:
+def _publishing(request: HttpRequest, urgent: bool) -> Any:
     """What the page says about publishing; None on a server that publishes nothing.
 
     The passphrase is asked for only once the proof is fresh: typed before, it would have to
     be thrown away.
     """
-    offer = publishing.latest()
-    if offer is None or report is None:
+    word = publishing.latest()
+    offer, published = word.offer, word.published
+    if offer is None and published is None:
         return None
-    item = publishing.last(offer)
-    waiting = item if item and item.state in publishing.OPEN else None
+    waiting = publishing.under_way()
+    before = publishing.failed(offer, Kind.PUBLISH) if offer else None
     return {
         "offer": offer,
-        "publisher": publishing.publisher(offer) if offer.published_at else None,
+        "published": published,
+        "publisher": publishing.publisher(published) if published else None,
         "waiting": waiting,
         # The host looks every minute; its timer or the server itself has stopped.
         "silent": bool(waiting and waiting.not_after <= timezone.now()),
-        "failed": item if item and item.state == Step.FAILED else None,
+        "failed": before,
+        "not_withdrawn": publishing.failed(published, Kind.WITHDRAW) if published else None,
         "ask_passphrase": not admin_session.needs_fresh_proof(request),
-        "urgent": urgent or bool(item and item.kind == Kind.PUBLISH and item.urgent),
+        "urgent": urgent or bool(before and before.urgent),
         "longest": publishing.LONGEST,
     }
 
@@ -116,7 +119,7 @@ def _page(request: HttpRequest, *, when: str = "", urgent: bool = False) -> Http
             failed=requests.failure(report) if report else None,
             refused=refused,
             when=when,
-            publishing=_publishing(request, report, urgent),
+            publishing=_publishing(request, urgent),
             history=[
                 (item, _closed_for(item), LOOK.get(State(item.state), "statechip--problem"))
                 for item in past

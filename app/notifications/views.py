@@ -512,6 +512,37 @@ def candidates_unread(request: HttpRequest, pk: Any) -> HttpResponse:
     return _answer(request, inbox.TYPE_CANDIDATES, row.pk, anchor=True)
 
 
+def _own_register_alert_or_404(request: HttpRequest, pk: Any) -> Any:
+    from app.register_watch import coverage
+
+    row = coverage.own_row(request.user, pk)
+    if row is None:
+        raise Http404("Teavitust ei leitud.")
+    return row
+
+
+@login_required
+@require_http_methods(["POST"])
+def register_alert_read(request: HttpRequest, pk: Any) -> HttpResponse:
+    """«Märgi loetuks» on an administrator's «Registri kontroll ebaõnnestus» (docs/adr/0278)."""
+    from app.register_watch import coverage
+
+    row = _own_register_alert_or_404(request, pk)
+    coverage.mark_read(row)
+    return _answer(request, inbox.TYPE_REGISTER_ALERT, row.pk, anchor=True)
+
+
+@login_required
+@require_http_methods(["POST"])
+def register_alert_unread(request: HttpRequest, pk: Any) -> HttpResponse:
+    """«Märgi lugemata» on an administrator's «Registri kontroll ebaõnnestus»."""
+    from app.register_watch import coverage
+
+    row = _own_register_alert_or_404(request, pk)
+    coverage.mark_unread(row)
+    return _answer(request, inbox.TYPE_REGISTER_ALERT, row.pk, anchor=True)
+
+
 @login_required
 @require_http_methods(["POST"])
 def personal_change(request: HttpRequest, pk: Any) -> HttpResponse:

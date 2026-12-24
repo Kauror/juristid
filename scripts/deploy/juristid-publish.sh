@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# The test server's half of «Avalda Koja serverile»: sign what runs here for the live servers (docs/adr/0277).
+# The test server's half of «Avalda Koja serverile»: sign what runs here for the live servers (docs/adr/0280).
 #
 #   juristid-publish.sh --config FILE
 #
 # Runs every minute, after juristid-update-tick.sh. Without the three UPDATE_PUBLISH_… settings it does nothing,
 # and on a live server it refuses. It
 #
-#   1. tells the app what may be published: the version that runs here, when every check below holds;
+#   1. tells the app what may be published: the version that runs here, when every check below holds; and what is
+#      published, which may be taken back;
 #   2. takes a request from the app, checks everything again, decrypts the passphrase in memory, signs
 #      publication.json with the publishing key, and starts publish-release.yml at GitHub with it;
 #   3. looks whether GitHub did it, for ten minutes, and tells the app.
@@ -20,7 +21,8 @@
 #   - GitHub signed the document for live servers, and it names the same version, commit and image as the
 #     signed one that was installed here.
 #
-# A withdrawal needs no signature: it can only take an offer away.
+# A withdrawal needs no signature and none of those checks: it can only take an offer away. The app is told of the
+# newest published version whatever this server is doing, and may ask for that one.
 #
 # WHAT IS SECRET: the publishing key (locked with the passphrase; one without is refused), the key that opens
 # the passphrase, and a GitHub token that can only start workflows. Files of root's, mode 600. The passphrase
@@ -134,46 +136,43 @@ good() {
   services_are_as_installed || return 1
   answers || { note "the app does not answer"; return 1; }
 }
-fingerprint() { sha256sum <"$LIVE" | cut -d' ' -f1; }
+fingerprint() { sha256sum <"$1" | cut -d' ' -f1; }
 
 # -- what GitHub has ---------------------------------------------------------------------------------
 
-# ask: is live-SEQUENCE published now? Written to `seen`: when it was asked, and since when it is, or `no`.
+# ask SEQUENCE: is it published now? Written to `seen`: when it was asked, and since when it is, or `no`.
 ask() {
   local code at
   code="$(curl --silent --show-error --proto '=https' --connect-timeout 20 --max-time 60 --max-filesize 2000000 \
     --output "$MINE/tag.json" --write-out '%{http_code}' \
-    "https://api.github.com/repos/$REPOSITORY/releases/tags/live-$SEQUENCE" 8>&-)" || return 1
+    "https://api.github.com/repos/$REPOSITORY/releases/tags/live-$1" 8>&-)" || return 1
   case "$code" in
     200) at="$(jq -r 'if .draft then "no" else .published_at end' "$MINE/tag.json")" ;;
     404) at=no ;;
     *) return 1 ;;
   esac
-  printf '%s %s %s\n' "$NOW" "$SEQUENCE" "$at" >"$MINE/seen"
+  printf '%s %s %s\n' "$NOW" "$1" "$at" >"$MINE/seen"
 }
-# since: when it was published, or `no`: from the timer's last list, or from `ask` when that is newer.
-since() {
-  local at sequence found listed
+# live: the published live releases, newest first, as SEQUENCE and since when: the timer's last list, and what `ask`
+# found out after it.
+live() {
+  local at="" sequence="" found="" listed
   listed="$(cat "$STATE/last-contact" 2>/dev/null || echo 0)"
-  if read -r at sequence found 2>/dev/null <"$MINE/seen" && [ "$sequence" = "$SEQUENCE" ] && [ "$at" -ge "$listed" ]; then
-    printf '%s' "$found"
-    return
-  fi
-  jq -r --arg tag "live-$SEQUENCE" 'map(select(.tag_name == $tag and (.draft | not))) | .[0].published_at // "no"' "$STATE/releases.json"
-}
-# The live releases beside this one, newest first.
-others() {
-  jq -r '.[] | select(.draft | not) | .tag_name' "$STATE/releases.json" | sed -nE 's/^live-([1-9][0-9]{0,8})$/\1/p' |
-    { grep -vx "$SEQUENCE" || true; } | sort -rn
+  read -r at sequence found 2>/dev/null <"$MINE/seen" && [ "$at" -ge "$listed" ] || sequence=""
+  {
+    [ -z "$sequence" ] || [ "$found" = no ] || printf '%s %s\n' "$sequence" "$found"
+    [ ! -f "$STATE/releases.json" ] ||
+      jq -r '.[] | select(.draft | not) | "\(.tag_name) \(.published_at)"' "$STATE/releases.json" |
+      sed -nE 's/^live-([1-9][0-9]{0,8}) /\1 /p' | { grep -v "^${sequence:-none} " || true; }
+  } | sort -rn
 }
 
-# offer: what the app is told. Fails when nothing may be published.
+# offer: the version that runs here, as the app is told of it. Fails when it may not be published.
 offer() {
-  local before="" at
+  local before=""
   [ -f "$STATE/releases.json" ] && good || return 1
-  before="$(others | sed -n 1p)"
-  [ -z "$before" ] || [ "$before" -lt "$SEQUENCE" ] || { note "a newer version is published"; return 1; }
-  at="$(since)" || return 1
+  read -r before _ < <(live) || true
+  [ -z "$before" ] || [ "$before" -lt "$SEQUENCE" ] || { note "live-$before is published already"; return 1; }
   if [ -n "$before" ]; then
     papers "live-$before" live release.json "$MINE/live-$before.json" || return 1
     before="$(jq -r .revision "$MINE/live-$before.json")"
@@ -181,16 +180,31 @@ offer() {
   openssl pkey -in "$SEALING" -pubout -out "$MINE/sealing.pub" 2>/dev/null || { note "the sealing key cannot be read"; return 1; }
   # What a live server has not had yet. A return names no changes.
   # shellcheck disable=SC2016 # $names belong to jq
-  jq --ascii-output --arg fingerprint "$(fingerprint)" --arg at "$at" --arg before "$before" --rawfile sealing "$MINE/sealing.pub" '
+  jq --ascii-output --arg fingerprint "$(fingerprint "$LIVE")" --arg before "$before" --rawfile sealing "$MINE/sealing.pub" '
     {sequence, version, is_return, fingerprint: $fingerprint, sealing_key: $sealing,
-      published_at: (if $at == "no" then null else $at end),
-      changes: (if .is_return then [] else (.changes | map(.revision) | index($before)) as $end
-        | .changes[0:($end // (.changes | length))] | map(.lines[]) end)}' "$LIVE"
+      changes: (if .is_return then [] else (.changes | map(.revision) | index($before)) as $until
+        | .changes[0:($until // (.changes | length))] | map(.lines[]) end)}' "$LIVE"
 }
-OFFERED=""
+# published: the newest live release, which may be taken back whatever this server is doing. Fails when there is none.
+published() {
+  local sequence="" at="" paper
+  read -r sequence at < <(live) || true
+  [ -n "$sequence" ] || return 1
+  paper="$MINE/live-$sequence.json"
+  papers "live-$sequence" live release.json "$paper" || return 1
+  # shellcheck disable=SC2016 # $names belong to jq
+  jq --arg fingerprint "$(fingerprint "$paper")" --arg at "$at" '{sequence, version, fingerprint: $fingerprint, published_at: $at}' "$paper"
+}
+OFFERED="" PUBLISHED=""
 # report: tell the app, when it changed and every quarter of an hour.
 report() {
-  if offer >"$MINE/offer.new"; then OFFERED=1; else OFFERED="" && echo null >"$MINE/offer.new"; fi
+  if offer >"$MINE/may-publish"; then OFFERED=1; else echo null >"$MINE/may-publish"; fi
+  if published >"$MINE/may-withdraw"; then
+    PUBLISHED="$(jq -r '"\(.sequence) \(.fingerprint)"' "$MINE/may-withdraw")"
+  else
+    echo null >"$MINE/may-withdraw"
+  fi
+  jq --slurp --ascii-output '{offer: .[0], published: .[1]}' "$MINE/may-publish" "$MINE/may-withdraw" >"$MINE/offer.new"
   printf '%s' "$NOW" >"$MINE/looked"
   if cmp -s "$MINE/offer.new" "$MINE/offer" && [ "$((NOW - $(cat "$MINE/told" 2>/dev/null || echo 0)))" -lt 890 ]; then
     return 0
@@ -232,7 +246,7 @@ sign() {
   [ "$(head -n 1 "$SECRET/both")" = "$1" ] || { note "the passphrase belongs to another request"; return 1; }
   tail -n +2 "$SECRET/both" >"$SECRET/word"
   # shellcheck disable=SC2016 # $names belong to jq
-  jq -n --sort-keys --ascii-output --indent 2 --arg at "$(moment "$NOW")" --arg sha "$(fingerprint)" \
+  jq -n --sort-keys --ascii-output --indent 2 --arg at "$(moment "$NOW")" --arg sha "$(fingerprint "$LIVE")" \
     --argjson sequence "$SEQUENCE" --argjson urgent "$3" \
     '{format: 1, key_class: "live", published_at: $at, release_sha256: $sha, sequence: $sequence, urgent: $urgent}' >"$paper"
   rm -f -- "$paper.sig"
@@ -245,14 +259,14 @@ sign() {
     { note "the publishing key is not one $SIGNERS lists"; return 1; }
 }
 
-# dispatch KIND: start the workflow. The token goes to curl through a pipe.
+# dispatch KIND SEQUENCE: start the workflow. The token goes to curl through a pipe.
 dispatch() {
   local token paper=/dev/null signature=/dev/null
   token="$(tr -d '\r\n' <"$TOKEN")"
   [[ "$token" =~ ^[A-Za-z0-9_]{20,255}$ ]] || { note "the GitHub token cannot be read"; return 1; }
   [ "$1" != PUBLISH ] || { paper="$DIR/publication.json" signature="$paper.sig"; }
   # shellcheck disable=SC2016 # $names belong to jq
-  jq -n --arg action "$(tr '[:upper:]' '[:lower:]' <<<"$1")" --arg sequence "$SEQUENCE" --rawfile paper "$paper" --rawfile signature "$signature" \
+  jq -n --arg action "$(tr '[:upper:]' '[:lower:]' <<<"$1")" --arg sequence "$2" --rawfile paper "$paper" --rawfile signature "$signature" \
     '{ref: "main", inputs: {action: $action, sequence: $sequence, publication: $paper, signature: $signature}}' >"$MINE/dispatch.json"
   curl --fail --silent --show-error --proto '=https' --connect-timeout 20 --max-time 60 --output /dev/null \
     --config <(printf 'header = "Authorization: Bearer %s"\n' "$token") --header 'Accept: application/vnd.github+json' \
@@ -268,18 +282,17 @@ handle() {
   if [ "$rc" = 3 ]; then rm -f -- "$MINE/open"; return; fi
   # Not reached: it may be taken or not. If it is not, it is asked again in a minute.
   [ "$rc" = 0 ] || { end "$1" FAILED; return; }
-  if [ "$3" != "$SEQUENCE" ] || [ -z "$OFFERED" ] || [ "$4" != "$(fingerprint)" ]; then
-    note "sequence $3 is not what may be published"
-    end "$1" FAILED
-    return
-  fi
-  if [ "$2" = PUBLISH ]; then
+  if [ "$2" = WITHDRAW ]; then
+    [ "$3 $4" = "$PUBLISHED" ] || { note "sequence $3 is not what is published"; end "$1" FAILED; return; }
+  else
+    [ "$3" = "$SEQUENCE" ] && [ -n "$OFFERED" ] && [ "$4" = "$(fingerprint "$LIVE")" ] ||
+      { note "sequence $3 is not what may be published"; end "$1" FAILED; return; }
     sign "$1" "$sealed" "$5" || rc=$?
     forget
     case "$rc" in 0) ;; 2) end "$1" FAILED PASSPHRASE; return ;; *) end "$1" FAILED; return ;; esac
   fi
   put open "$1 $2 $3 sent $NOW"
-  dispatch "$2" || { end "$1" FAILED NO_CONTACT; return; }
+  dispatch "$2" "$3" || { end "$1" FAILED NO_CONTACT; return; }
   note "GitHub was asked: $2 $3"
 }
 
@@ -288,10 +301,8 @@ if [ -s "$MINE/open" ]; then
   read -r id kind sequence phase at <"$MINE/open"
   if [ "$phase" = taken ]; then
     end "$id" FAILED
-  elif [ "$sequence" != "$SEQUENCE" ]; then
-    end "$id" FAILED
-  elif ask; then
-    found="$(since)"
+  elif ask "$sequence"; then
+    read -r _ _ found <"$MINE/seen"
     if { [ "$kind" = PUBLISH ] && [ "$found" != no ]; } || { [ "$kind" = WITHDRAW ] && [ "$found" = no ]; }; then
       end "$id" DONE
     fi

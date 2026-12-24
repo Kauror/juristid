@@ -234,6 +234,27 @@ def _register_sweep() -> CheckResult:
     return CheckResult("register_sweep", "Register sweep", health.ok, health.detail)
 
 
+def _register_reading() -> CheckResult:
+    """No register has failed several nights in a row (docs/adr/0278).
+
+    The failing register is named in the label and not only in the detail: the
+    monitor's message carries the labels of the failing rows and nothing else.
+    A public register's name says nothing about a person or a document."""
+    from app.register_watch import coverage
+
+    failing = coverage.failing()
+    if not failing:
+        return CheckResult("register_reading", "Register reading", True)
+    names = ", ".join(state.get_source_display() for state in failing)
+    nights = max(state.failed_nights for state in failing)
+    return CheckResult(
+        "register_reading",
+        f"Register reading: {names}",
+        False,
+        f"{_count(len(failing), 'register')}, up to {_count(nights, 'night')}",
+    )
+
+
 def _nightly_cycle() -> CheckResult:
     """The newest finished nightly cycle, as the application recorded it (OPS-09).
 
@@ -364,6 +385,7 @@ CHECKS: tuple[Callable[[], CheckResult], ...] = (
     _lovable_observation,
     _register_watch,
     _register_sweep,
+    _register_reading,
     _nightly_cycle,
     _backup_set,
     _file_scan,

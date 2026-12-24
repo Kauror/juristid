@@ -233,7 +233,7 @@ EXPECTED_TRIGGERS: dict[str, str] = {
     # commands the server's updater runs; no request is deleted (docs/adr/0275).
     "version_update_updaterequest_guard": "version_update_updaterequest",
     # The same for who asked to publish what; the sealed passphrase can only be emptied
-    # (docs/adr/0277).
+    # (docs/adr/0280).
     "version_update_publication_guard": "version_update_publication",
 }
 

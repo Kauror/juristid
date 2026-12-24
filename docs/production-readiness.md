@@ -241,6 +241,7 @@ Lovable sync              PASS
 Lovable observation       PASS
 Register watch            PASS
 Register sweep            PASS
+Register reading          PASS
 Nightly cycle             PASS
 Backup set (L2)           PASS
 

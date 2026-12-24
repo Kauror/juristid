@@ -84,6 +84,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
 from app.accounts import shared_gate
+from app.core import failures
 from app.core.browser_policy import CONTENT_SECURITY_POLICY
 from app.core.client_ip import client_ip
 from app.mcp_access import config as access_config
@@ -564,6 +565,7 @@ def _approve(request: HttpRequest, proposal: McpWriteProposal) -> HttpResponse:
             proposal.operation,
             type(error).__name__,
         )
+        failures.note(error=error)
         record(
             McpWriteEventType.FAILED,
             succeeded=False,

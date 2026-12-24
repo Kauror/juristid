@@ -1,4 +1,4 @@
-"""`scripts/deploy/juristid-publish.sh` and GitHub's half of it (docs/adr/0277).
+"""`scripts/deploy/juristid-publish.sh` and GitHub's half of it (docs/adr/0280).
 
 A test server on which version r200 was just installed, with a fake Docker, app and GitHub. The
 keys, the app's encryption and both signatures are real, and so is a live server's check at the end.
@@ -42,7 +42,7 @@ case "$1" in
     [ "$2" != -c ] || { [ ! -e sick ]; exit; }
     shift 3; verb="$1"; shift
     case "$verb" in
-      publishing) cat > offer.json; echo "offer $(jq -r 'if . == null then "none" else .published_at // "new" end' offer.json)" >> heard ;;
+      publishing) cat > offer.json; echo "offer $(jq -r '"\(.offer.sequence // "-") live \(.published.sequence // "-")"' offer.json)" >> heard ;;
       publish-due) if [ -e request ]; then cat request; else echo NOTHING; fi ;;
       publish-take) [ ! -e cancelled ] || { rm request; exit 3; }; cat sealed; rm request
         [ ! -e die-take ] || { rm die-take; kill -9 "$(cat runner)"; } ;;
@@ -162,6 +162,14 @@ class TestServer:
         (self.fake / "web" / tag / f"juristid-main-web-{NEW[:12]}.tar.gz").write_bytes(ARCHIVE)
         self.listed(tag)
 
+    def live(self, sequence: int, **change: Any) -> None:
+        """A version that is published already."""
+        path = self.fake / "web" / f"live-{sequence}" / "release.json"
+        path.parent.mkdir()
+        path.write_bytes(_raw(_doc(sequence=sequence, **change)))
+        sign(self.root / "release-live", "juristid-release-live", path)
+        self.listed(f"live-{sequence}")
+
     def listed(self, tag: str, at: str = "2026-12-25T10:00:00Z") -> None:
         """What the timer last read from GitHub."""
         self.releases.append({"tag_name": tag, "draft": False, "published_at": at})
@@ -173,8 +181,21 @@ class TestServer:
         raw = (self.fake / "web" / "test-6" / "live-release.json").read_bytes()
         return hashlib.sha256(raw).hexdigest()
 
-    def offer(self) -> Any:
+    def word(self) -> Any:
         return json.loads((self.fake / "offer.json").read_text(encoding="utf-8"))
+
+    def offer(self) -> Any:
+        return self.word()["offer"]
+
+    def publish(self) -> None:
+        """Pressed, signed, done by GitHub, and heard by the app."""
+        self.press()
+        self.minute()
+        done = self.github()
+        assert done.returncode == 0, done.stdout + done.stderr
+        self.put("tag-live-6", '{"draft": false, "published_at": "2026-12-25T12:02:00Z"}')
+        self.minute()
+        assert self.heard()[-2:] == ["offer - live 6", "DONE "]
 
     def press(self, word: str = WORD, *, number: str = ID, kind: str = "PUBLISH", **change) -> None:
         """As the app does it: it encrypts with the key it was offered."""
@@ -252,10 +273,11 @@ def server(tmp_path: Path, sealing: str) -> TestServer:
 
 def test_a_version_is_published_from_the_page_to_a_live_server(server):
     server.minute()
+    word = publishing._read(server.word())  # the app's own reader takes it
+    assert word.offer and word.published is None
     offer = server.offer()
-    assert publishing._read(offer)  # the app's own reader takes it
     assert offer["sequence"] == 6 and offer["fingerprint"] == server.fingerprint
-    assert offer["changes"] == ["Otsing leiab ka lühendi järgi."] and offer["published_at"] is None
+    assert offer["changes"] == ["Otsing leiab ka lühendi järgi."]
 
     server.press(urgent="true")
     assert "GitHub was asked: PUBLISH 6" in server.minute()
@@ -275,7 +297,10 @@ def test_a_version_is_published_from_the_page_to_a_live_server(server):
     server.put("tag-live-6", '{"draft": false, "published_at": "2026-12-25T12:02:00Z"}')
     server.minute()
     # The page shows it as published before it hears that it was done.
-    assert server.heard() == ["offer new", "offer 2026-12-25T12:02:00Z", "DONE "]
+    assert server.heard() == ["offer 6 live -", "offer - live 6", "DONE "]
+    published = publishing._read(server.word()).published
+    assert published and published.fingerprint == server.fingerprint
+    assert published.published_at.isoformat() == "2026-12-25T12:02:00+00:00"
 
 
 def test_no_secret_is_left_behind_or_on_a_command_line(server):
@@ -367,7 +392,7 @@ def _other_contents(server):
 
 
 def _newer_is_published(server):
-    server.listed("live-8")
+    server.live(8)
 
 
 @pytest.mark.parametrize(
@@ -394,7 +419,7 @@ def test_what_does_not_pass_every_check_is_not_offered_or_signed(server, fault):
     server.press()
     server.minute()
     assert server.offer() is None
-    assert server.heard() == ["offer none", "FAILED "]
+    assert server.heard()[0].startswith("offer - ") and server.heard()[1:] == ["FAILED "]
     assert not (server.fake / "dispatched.json").exists()
 
 
@@ -420,7 +445,7 @@ def test_a_request_that_is_over_is_left_alone(server):
     server.press()
     server.put("cancelled")
     server.minute()
-    assert server.heard() == ["offer new"]
+    assert server.heard() == ["offer 6 live -"]
     assert not (server.state / "publish" / "open").exists()
 
 
@@ -442,21 +467,32 @@ def test_github_that_is_away_or_refuses_is_told_to_the_app(server):
 def test_a_result_the_app_did_not_hear_is_told_later(server):
     server.press()
     server.minute()
+    assert server.github().returncode == 0
     server.put("tag-live-6", '{"draft": false, "published_at": "2026-12-25T12:02:00Z"}')
     server.put("app-gone")
     server.minute()
     (server.fake / "app-gone").unlink()
     server.minute()
-    assert server.heard()[-2:] == ["offer 2026-12-25T12:02:00Z", "DONE "]
+    assert server.heard()[-2:] == ["offer - live 6", "DONE "]
 
 
-def test_a_published_version_is_taken_back_without_a_passphrase(server):
-    server.press()
-    server.minute()
-    assert server.github().returncode == 0
-    server.put("tag-live-6", '{"draft": false, "published_at": "2026-12-25T12:02:00Z"}')
-    server.minute()
+def _nothing(server):
+    pass
 
+
+def _newer_is_installed(server):
+    server.upload(8)
+    server.installed(8)
+
+
+# Nothing that keeps a version from being published keeps a bad one from being taken back.
+@pytest.mark.parametrize(
+    "state",
+    [_nothing, _restarted, _sick, _paused, _person, _went_back, _by_hand, _newer_is_installed],
+)
+def test_a_published_version_is_taken_back_whatever_this_server_does(server, state):
+    server.publish()
+    state(server)
     server.press(kind="WITHDRAW")
     server.minute()
     assert (
@@ -467,7 +503,36 @@ def test_a_published_version_is_taken_back_without_a_passphrase(server):
     assert not (server.fake / "web" / "live-6").exists()
     (server.fake / "tag-live-6").unlink()
     server.minute()
-    assert server.heard()[-2:] == ["offer new", "DONE "]
+    offered = {_nothing: "6", _newer_is_installed: "8"}.get(state, "-")
+    assert server.heard()[-2:] == [f"offer {offered} live -", "DONE "]
+
+
+@pytest.mark.parametrize("change", [{"sequence": 4}, {"fingerprint": "b" * 64}])
+def test_only_what_is_published_is_taken_back(server, change):
+    server.publish()
+    (server.fake / "dispatched.json").unlink()
+    server.press(kind="WITHDRAW", **change)
+    server.minute()
+    assert server.heard()[-1] == "FAILED "
+    assert not (server.fake / "dispatched.json").exists()
+
+
+def test_a_version_taken_back_is_not_published_again_with_the_old_signature(server):
+    server.publish()
+    old = (server.fake / "dispatched.json").read_text(encoding="utf-8")
+    server.press(kind="WITHDRAW")
+    server.minute()
+    assert server.github().returncode == 0
+    (server.fake / "tag-live-6").unlink()
+    server.minute()
+
+    server.now += 1800
+    server.put("dispatched.json", old)
+    done = server.github()
+    assert done.returncode == 1 and "more than half an hour ago" in done.stderr
+    assert not (server.fake / "web" / "live-6").exists()
+
+    server.publish()  # a new signature does it
 
 
 def test_the_changes_are_what_the_live_servers_have_not_had(server):
@@ -476,11 +541,7 @@ def test_the_changes_are_what_the_live_servers_have_not_had(server):
         for n, revision in ((200, NEW), (199, "c" * 40), (198, OLD), (197, "d" * 40))
     ]
     server.documents("test-6", 6, changes=entries)
-    earlier = server.fake / "web" / "live-2" / "release.json"
-    earlier.parent.mkdir()
-    earlier.write_bytes(_raw(_doc(sequence=2, revision=OLD, follows=["d" * 40])))
-    sign(server.root / "release-live", "juristid-release-live", earlier)
-    server.listed("live-2")
+    server.live(2, revision=OLD, follows=["d" * 40])
     server.minute()
     assert server.offer()["changes"] == ["Muutus 200.", "Muutus 199."]
 
@@ -530,6 +591,15 @@ def test_github_publishes_nothing_without_the_test_servers_signature(server):
     sign(server.root / "release-live", "juristid-publish-live", paper)
     done = _publish(server, signature=Path(f"{paper}.sig").read_text(encoding="utf-8"))
     assert done.returncode == 1 and "no valid publication signature" in done.stderr
+    assert not (server.fake / "created").exists()
+
+
+def test_github_publishes_nothing_signed_in_the_future(server):
+    server.press()
+    server.minute()
+    server.now -= 120
+    done = server.github()
+    assert done.returncode == 1 and "in the future" in done.stderr
     assert not (server.fake / "created").exists()
 
 

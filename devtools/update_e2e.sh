@@ -280,14 +280,14 @@ forge() {
     'NOW', now() - interval '1 minute', now() + interval '1 hour', 'PENDING', '' FROM accounts_user LIMIT 1"
 }
 
-# -- publishing, on a test server (docs/adr/0277) ----------------------------------------------------------------------------
+# -- publishing, on a test server (docs/adr/0280) ----------------------------------------------------------------------------
 
 WORD="kuus sõna mis on ainult proovi jaoks"
 published() { SQ "SELECT state || ' ' || reason || ' ' || (sealed = '') FROM version_update_publication ORDER BY requested_at DESC LIMIT 1"; }
 publish_tick() { PATH="$W/publish-bin:$PATH" bash "$HOST/scripts/deploy/juristid-publish.sh" --config "$ETC/update.env" >>"$OUT/publish.log" 2>&1; }
 # ask_to_publish PASSPHRASE: what the page does.
 ask_to_publish() { in_app "from app.version_update import publishing
-offer = publishing.latest()
+offer = publishing.latest().offer
 assert publishing.publish(actor=user, sequence=offer.sequence, fingerprint=offer.fingerprint, urgent=False, passphrase='$1')"; }
 publishing() { # publishing RELEASE: the same server as a test server, that installs RELEASE and publishes it
   local dir="$W/releases/$1" test="$W/releases/$1-test" n="${RELEASE[$1]}" web="$W/web" live=$W/published
@@ -319,6 +319,7 @@ case "\$1" in
   */dispatches) cp "\$body" "$W/dispatched.json" ;;
   */releases/tags/live-$n) if [ -e "$W/is-live" ]; then cp "$W/is-live" "\$out"; printf 200; else echo '{}' >"\$out"; printf 404; fi ;;
   */releases/download/test-$n/*) cp "$web/\${1##*/}" "\$out" ;;
+  */releases/download/live-$n/release.json*) cp "$web/live-\${1##*/}" "\$out" ;;
   *) exit 22 ;;
 esac
 CURL
@@ -356,6 +357,13 @@ CURL
   JURISTID_IMAGE_TAG="$(tag old)" C up -d --no-build --no-deps notifications >>"$OUT/start.log" 2>&1
   rm -f "$STATE/publish/looked"; publish_tick
   check "with one service on another version nothing is offered" test "$(SQ "SELECT jsonb_typeof(content->'offer') FROM version_update_publishingoffer")" = null
+  check "what is published can be taken back all the same" in_app "from app.version_update import publishing
+item = publishing.latest().published
+assert publishing.withdraw(actor=user, sequence=item.sequence, fingerprint=item.fingerprint)"
+  publish_tick
+  check "the server asked GitHub to take it back" test "$(jq -r '.inputs | .action + " " + .sequence' "$W/dispatched.json")" = "withdraw $n"
+  rm -f "$W/is-live"; publish_tick
+  check "the app hears that it is taken back" test "$(published)" = "DONE  true"
   cp "$W/update.env" "$ETC/update.env"; cp "$W/release-signers" "$ETC/release-signers"
 }
 

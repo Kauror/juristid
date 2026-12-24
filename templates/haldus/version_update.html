@@ -101,36 +101,20 @@
   </section>
   {% endif %}
 
-  {% if publishing %}{% with it=publishing.offer %}
+  {% with it=publishing.offer %}{% if it %}
   <section class="panel" aria-labelledby="version-publish">
     <h2 class="acctsection__title" id="version-publish">Selle serveri versioon</h2>
     <dl class="detailgrid versionfacts">
       <div><dt>Versioon</dt><dd>{{ it.version }}</dd></div>
-      {% if publishing.silent %}
-      <div><dt>Seis</dt><dd><span class="statechip statechip--problem">Server ei vasta</span></dd></div>
-      {% elif publishing.waiting %}
-      <div><dt>Seis</dt><dd><span class="statechip statechip--waiting">Ootab</span></dd></div>
+      {% if publishing.waiting.sequence == it.sequence %}
+      {% include "haldus/_version_publication_waits.html" %}
       {% elif publishing.failed %}
-      <div><dt>Seis</dt><dd><span class="statechip statechip--problem">Ebaõnnestus</span></dd></div>
-      {% if publishing.failed.reason %}<div><dt>Põhjus</dt><dd>{{ publishing.failed.get_reason_display }}</dd></div>{% endif %}
-      {% elif it.published_at %}
-      <div><dt>Seis</dt><dd><span class="statechip statechip--ok">Avaldatud</span></dd></div>
+      {% include "haldus/_version_publication_failed.html" with item=publishing.failed %}
       {% else %}
       <div><dt>Seis</dt><dd><span class="statechip statechip--ok">Töötab</span></dd></div>
       {% endif %}
-      {% if it.published_at %}
-      <div><dt>Avaldatud</dt><dd>{{ it.published_at|date:"j.n.Y G:i" }}</dd></div>
-      {% if publishing.publisher %}<div><dt>Avaldaja</dt><dd>{{ publishing.publisher.requested_by.display_name }}</dd></div>{% endif %}
-      {% endif %}
     </dl>
-    {% if publishing.waiting %}
-    {% elif it.published_at %}
-    <form method="post" action="{% url 'haldus:version_withdraw' %}">{% csrf_token %}
-      <input type="hidden" name="sequence" value="{{ it.sequence }}">
-      <input type="hidden" name="fingerprint" value="{{ it.fingerprint }}">
-      <div class="form__actions"><button type="submit" class="button button--secondary">Võta tagasi</button></div>
-    </form>
-    {% else %}
+    {% if not publishing.waiting %}
     {% if it.is_return %}
     <p>Taastatakse eelmine versioon.</p>
     {% else %}
@@ -152,7 +136,30 @@
     </form>
     {% endif %}
   </section>
-  {% endwith %}{% endif %}
+  {% endif %}{% endwith %}
+
+  {% with it=publishing.published %}{% if it %}
+  <section class="panel" aria-labelledby="version-published">
+    <h2 class="acctsection__title" id="version-published">Avaldatud versioon</h2>
+    <dl class="detailgrid versionfacts">
+      <div><dt>Versioon</dt><dd>{{ it.version }}</dd></div>
+      {% if publishing.waiting.sequence == it.sequence %}
+      {% include "haldus/_version_publication_waits.html" %}
+      {% elif publishing.not_withdrawn %}
+      {% include "haldus/_version_publication_failed.html" with item=publishing.not_withdrawn %}
+      {% endif %}
+      <div><dt>Avaldatud</dt><dd>{{ it.published_at|date:"j.n.Y G:i" }}</dd></div>
+      {% if publishing.publisher %}<div><dt>Avaldaja</dt><dd>{{ publishing.publisher.requested_by.display_name }}</dd></div>{% endif %}
+    </dl>
+    {% if not publishing.waiting %}
+    <form method="post" action="{% url 'haldus:version_withdraw' %}">{% csrf_token %}
+      <input type="hidden" name="sequence" value="{{ it.sequence }}">
+      <input type="hidden" name="fingerprint" value="{{ it.fingerprint }}">
+      <div class="form__actions"><button type="submit" class="button button--secondary">Võta tagasi</button></div>
+    </form>
+    {% endif %}
+  </section>
+  {% endif %}{% endwith %}
 
   {% if history %}
   <section class="panel" aria-labelledby="version-past">

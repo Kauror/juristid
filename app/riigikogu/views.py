@@ -23,6 +23,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
+from app.core import failures
 from app.core.decorators import business_write_required
 from app.core.errors import DomainError
 from app.register_watch import candidate_notices
@@ -222,6 +223,8 @@ def link_bill(request: HttpRequest, pk: Any) -> HttpResponse:
         bills.link(matter, bill, actor=request.user)
         messages.success(request, f"Riigikogu eelnõu {bill.label} seotud teemaga.")
     except (DomainError, bills.client.FetchError) as refusal:
+        if isinstance(refusal, bills.client.FetchError):
+            failures.note(error=refusal, service="riigikogu", matter_id=matter.pk)
         messages.error(request, str(refusal))
     return back
 
