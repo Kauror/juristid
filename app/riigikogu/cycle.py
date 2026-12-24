@@ -67,11 +67,13 @@ BUDGETS: dict[str, int] = {
 #: Wall-clock limits (ADR 0224 §5, ADR 0229). A request costs at most
 #: `REQUEST_SECONDS` in a normal night: one path is read at most 11 times a
 #: minute (5.45 s apart, `client.PER_PATH_PER_MINUTE`; the door spaces any two
-#: calls 3 s apart) plus up to 2 s for the answer. Each stage may spend its whole
-#: request budget at that pace and still have `BACKOFF_ALLOWANCE` for one full
-#: round of 429 back-offs (5 + 15 + 45 s) — so a normal night never meets a
-#: limit, and a bad one (Retry-After up to 120 s each time, a server that drips
-#: its answer, a ledger kept busy by another process) stops at it.
+#: calls 3 s apart) plus up to 2 s for the answer. A file costs more, 13 s
+#: (`client.FILE_SPACING`), and a night's few new ones fit in what the others
+#: leave. Each stage may spend its whole request budget at that pace and still
+#: have `BACKOFF_ALLOWANCE` for one full round of 429 back-offs (5 + 15 + 45 s)
+#: — so a normal night never meets a limit, and a bad one (Retry-After up
+#: to 120 s each time, a server that drips its answer, a ledger kept busy by
+#: another process) stops at it.
 REQUEST_SECONDS = 7.5
 BACKOFF_ALLOWANCE = dt.timedelta(minutes=2)
 STAGE_TIME_LIMITS: dict[str, dt.timedelta] = {

@@ -788,3 +788,17 @@ def test_the_ledger_spaces_calls_and_limits_one_path_per_minute(monkeypatch):
     monkeypatch.setattr(client.timezone, "now", lambda: next(clock))
     client._wait_turn("/api/events")
     assert waits and waits[0] >= 9  # until the oldest of the minute's eleven calls is a minute old
+
+
+def test_files_are_asked_for_one_at_a_time_whatever_their_uuid(monkeypatch):
+    """The Riigikogu gives one file about every ten seconds and refuses the next until then."""
+    now = timezone.now()
+    monkeypatch.setattr(client.timezone, "now", lambda: now)
+    ApiCall.objects.create(path="/api/files/one/download", at=now - dt.timedelta(seconds=5))
+    ApiCall.objects.create(path="/api/volumes/drafts/x", at=now - dt.timedelta(seconds=2))
+    assert client._take_turn("/api/files/two/download") == pytest.approx(8)
+    # Everything else keeps its pace beside the files, and takes no file's turn.
+    assert client._take_turn("/api/volumes/drafts/y") == 0
+    now += dt.timedelta(seconds=8)
+    assert client._take_turn("/api/files/two/download") == 0
+    assert client._take_turn("/api/files/three/download") == pytest.approx(13)

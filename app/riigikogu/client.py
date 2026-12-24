@@ -10,7 +10,9 @@ https, the fixed host list, no redirects, a timeout, a size cap and the
   takes its turn from the `ApiCall` ledger under one advisory lock, so the
   register watch, the new-drafts sweep and this cycle — separate processes —
   cannot add up to a burst. The per-path limit is kept at 11 a minute and the
-  per-address spacing at 1.2 s: a margin, not the edge.
+  per-address spacing at 1.2 s: a margin, not the edge. Files are one path to the
+  Riigikogu whatever their UUID, and it gives one about every ten seconds:
+  `FILE_SPACING` keeps them apart, so that a download is not refused first.
 * **Bounded retries.** 429 waits for ``Retry-After`` when it says a number of
   seconds, else 5, 15, 45 s; a 5xx or a dropped connection is tried twice more; a
   4xx other than 429 is the answer and is not repeated.
@@ -48,6 +50,11 @@ HOST = "api.riigikogu.ee"
 #: Below the published 1 a second and 12 a minute.
 MIN_SPACING = dt.timedelta(seconds=1.2)
 PER_PATH_PER_MINUTE = 11
+#: Between any two downloads. In the night of 24.12.2026 all 61 downloads asked for 11 s or
+#: more after the last answered one came, and 90 of the 95 nearer ones were refused (429).
+#: Two seconds more, because the door may hold a call that long after its turn here.
+FILE_SPACING = dt.timedelta(seconds=13)
+FILE_PATHS = "/api/files/"
 #: The ledger's own lock; the number is this app's.
 LEDGER_LOCK = 222_0001
 #: Its holder keeps it for a few short queries and never sleeps under it; a wait
@@ -192,6 +199,15 @@ def _take_turn(key: str) -> float:
         if len(recent) >= PER_PATH_PER_MINUTE:
             oldest = recent[len(recent) - PER_PATH_PER_MINUTE]
             wait = max(wait, (oldest + dt.timedelta(minutes=1) - now).total_seconds())
+        if key.startswith(FILE_PATHS):
+            file = (
+                ApiCall.objects.filter(path__startswith=FILE_PATHS)
+                .order_by("-at")
+                .values_list("at", flat=True)
+                .first()
+            )
+            if file is not None:
+                wait = max(wait, (file + FILE_SPACING - now).total_seconds())
         if wait <= 0:
             ApiCall.objects.create(path=key, at=now)
             ApiCall.objects.filter(at__lt=now - dt.timedelta(hours=1)).delete()

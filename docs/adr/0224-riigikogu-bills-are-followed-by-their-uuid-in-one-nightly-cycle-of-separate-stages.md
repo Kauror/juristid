@@ -37,6 +37,8 @@ daytime polling.
    and a numeric `Retry-After`. 429 waits for `Retry-After` (else 5, 15, 45 s, at most a
    bounded number of times); a 5xx or a dropped connection is retried twice; any other 4xx
    is the answer. Each stage has a request budget and stops as PARTIAL when it is spent.
+   *Amended 24.12.2026:* files are one path to the Riigikogu whatever their UUID, and it gives
+   one about every ten seconds; any two downloads are kept 13 s apart (`client.FILE_SPACING`).
 4. **Identity and history of what is read.** Every document is one row by its UUID
    (`ParliamentDocument`) whichever endpoint showed it. An unchanged rediscovery updates
    only `last_seen_at`; changed metadata or a changed file records a `DocumentChange`; a
