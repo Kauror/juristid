@@ -31,7 +31,10 @@ die() { note setup FAIL "$1"; exit 1; }
 SCENARIO=setup
 check() { # check TEXT COMMAND… — PASS when it succeeds
   local text="$1"; shift
-  if "$@" >>"$OUT/checks.log" 2>&1; then note "$SCENARIO" PASS "$text"; else note "$SCENARIO" FAIL "$text"; fi
+  if "$@" >>"$OUT/checks.log" 2>&1; then note "$SCENARIO" PASS "$text"; return; fi
+  note "$SCENARIO" FAIL "$text"
+  { echo "=== $text"; docker ps -a; for c in $(docker ps -aq); do docker inspect -f '=== {{.Name}} {{json .State}}' "$c"; docker logs --timestamps --tail 60 "$c"; done
+  } >>"$OUT/failed-$SCENARIO.log" 2>&1
 }
 
 # -- the host, installed as the guide says ------------------------------------------------------------------------------
@@ -212,10 +215,18 @@ update() { # update RELEASE EXPECTED_STATUS
 }
 result() { jq -r .result "$STATE/status.json"; }
 runs() { # runs VERSION: everything that ran before, on it, and it answers
-  local service image
-  for service in $SERVICES; do
-    image="$(docker inspect -f '{{.State.Status}} {{.Config.Image}}' "juristid-main-$service")"
-    [ "$image" = "running juristid-main-web:$(tag "$1")" ] || { echo "$service: $image"; return 1; }
+  # A minute, because after a power cut a service that came up before its database ends and is started again by Docker.
+  local service image bad waited=0
+  while :; do
+    bad=""
+    for service in $SERVICES; do
+      image="$(docker inspect -f '{{.State.Status}} {{.Config.Image}}' "juristid-main-$service")"
+      [ "$image" = "running juristid-main-web:$(tag "$1")" ] || bad="$bad $service: $image;"
+    done
+    [ -n "$bad" ] || break
+    echo "after $waited s:$bad"
+    [ "$waited" -lt 60 ] || return 1
+    sleep 3; waited=$((waited + 3))
   done
   docker exec juristid-main-web python -c "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/healthz', timeout=20)"
 }
@@ -411,7 +422,7 @@ new_docker() {
 # The power goes in PHASE: no program gets to finish anything. Then the machine starts again: Docker starts what was running,
 # /tmp is as it was (the harder case), and the next run of the updater finds the journal.
 power_cut() { # power_cut RELEASE PHASE SECONDS_INTO_IT
-  local pids cut
+  local cut scope
   setsid bash "$UPDATER" --config "$ETC/update.env" --release-dir "$W/releases/$1" >"$OUT/$SCENARIO.cut.log" 2>&1 &
   local group=$!
   until grep -qs "^PHASE=$2\$" "$STATE/journal"; do
@@ -419,15 +430,17 @@ power_cut() { # power_cut RELEASE PHASE SECONDS_INTO_IT
     sleep 0.05
   done
   sleep "$3"
-  # shellcheck disable=SC2046
-  pids="$(docker inspect -f '{{.State.Pid}}' $(docker ps -q))"
   cut="$(sed -n 's/^PHASE=//p' "$STATE/journal")"
-  systemctl kill -s KILL docker.service
-  # shellcheck disable=SC2086
-  kill -9 -- "-$group" $pids 2>/dev/null
+  # Nothing outlives a power cut: Docker, containerd with its shims, every process of every container, the updater.
+  # (With containerd left alive, Docker takes a dying database for a running one, stops it and never starts it again.)
+  kill -9 -- "-$group" 2>/dev/null
   pkill -9 -f "juristid-update.sh|juristid-backup.sh|juristid-verify-backup.sh|docker compose" || true
+  systemctl kill -s KILL docker.service containerd.service
+  pkill -9 -f containerd-shim || true
+  for scope in /sys/fs/cgroup/system.slice/docker-*.scope; do echo 1 >"$scope/cgroup.kill"; done
+  until ! cat /sys/fs/cgroup/system.slice/docker-*.scope/cgroup.procs 2>/dev/null | grep . >/dev/null; do sleep 0.2; done
   check "the power went in phase $2 (it was ${cut:-over})" test "$cut" = "$2"
-  systemctl reset-failed docker.service >/dev/null 2>&1; systemctl start docker.service
+  systemctl reset-failed docker.service containerd.service >/dev/null 2>&1; systemctl start containerd.service docker.service
   until docker info >/dev/null 2>&1; do sleep 1; done
   # The machine is up; the timer's first run does not wait for anything else.
   bash "$UPDATER" --config "$ETC/update.env" --resume >"$OUT/$SCENARIO.log" 2>&1
@@ -436,6 +449,12 @@ power_cut() { # power_cut RELEASE PHASE SECONDS_INTO_IT
 resumed_with() { check "the next run ends with $1 (it was $RESUMED: $(grep -E '^(RESULT|WAITS)' "$OUT/$SCENARIO.log" | tail -n 1))" test "$RESUMED" = "$1"; }
 
 power() {
+  local unit
+  # systemd starts neither by itself: the power comes back when power_cut says so.
+  for unit in docker containerd; do
+    mkdir -p "/run/systemd/system/$unit.service.d"; printf '[Service]\nRestart=no\n' >"/run/systemd/system/$unit.service.d/rehearsal.conf"
+  done
+  systemctl daemon-reload
   release plain plain previous=1
   release slow slow migrations="$TABLE core.9999_e2e_slow" previous=1
   release badmigration badmigration migrations="$TABLE core.9999_e2e_fails" previous=1
