@@ -34,6 +34,10 @@ header did not recognise as an editor.
 - `can_change_stage`, not `can_write`: a closed file states its stage and is
   moved on only through the closed banner's `Ava uuesti` (RULE-03,
   docs/adr/0131 §12). A reader sees the value and no control.
+- **A stage that does not normally fit the file's `Õigusakt` is quieter**, as on
+  `Uus teema` and `Muuda teemat` (docs/adr/0130, amendment of 2026-12-24): a
+  dotted edge and `--text-atypical`, and the same approved sentence as the
+  button's description, for a screen reader. It is pressed like any other.
 {% endcomment %}
 <span class="metaline__item" id="teema-hetkeseis"{% if stage_out_of_band %} hx-swap-oob="true"{% endif %}>
   <span class="metaline__label" id="teema-hetkeseis-silt">Hetkeseis</span>
@@ -63,13 +67,14 @@ header did not recognise as an editor.
         stage is marked and not pressable: choosing it again would change
         nothing.
       {% endcomment %}
+      {% if atypical_stage_keys %}<span id="teema-hetkeseis-ebatavaline" hidden>{{ atypical_stage_note }}</span>{% endif %}
       <ul class="stagepick__list" role="list" aria-label="Vali hetkeseis">
         {% for stage in stages %}
           <li>
             {% if matter.stage_id == stage.pk %}
               <span class="stagepick__option stagepick__option--current" aria-current="true">{{ stage.label_et }}{% if not stage.is_active %} — varasem hetkeseis{% endif %}</span>
             {% else %}
-              <button class="stagepick__option" type="submit" name="stage" value="{{ stage.pk }}">{{ stage.label_et }}{% if not stage.is_active %} — varasem hetkeseis{% endif %}</button>
+              <button class="stagepick__option{% if stage.key in atypical_stage_keys %} stagepick__option--atypical{% endif %}" type="submit" name="stage" value="{{ stage.pk }}"{% if stage.key in atypical_stage_keys %} aria-describedby="teema-hetkeseis-ebatavaline"{% endif %}>{{ stage.label_et }}{% if not stage.is_active %} — varasem hetkeseis{% endif %}</button>
             {% endif %}
           </li>
         {% endfor %}

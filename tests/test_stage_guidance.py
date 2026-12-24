@@ -298,3 +298,28 @@ def test_the_prefill_travels_to_uus_teema_only():
     assert {key: value for key, value in created.items() if not key.startswith("prefill")} == (
         stage_guidance_payload()
     )
+
+
+# ---------------------------------------------------------------------------
+# The title, and the Teema header's menu (docs/adr/0130, amendment of 2026-12-24)
+# ---------------------------------------------------------------------------
+
+
+def test_a_bill_number_settles_a_stage_that_fits_its_instrument():
+    assert stage_guidance_payload(prefill=True, from_title=True)["bill_number"] == {
+        "seadus": "parliament"
+    }
+    assert not is_stage_dimmed("parliament", ["seadus"])
+    # Off unless asked for: `Muuda teemat` and a refused save carry no such key.
+    assert "bill_number" not in stage_guidance_payload()
+    assert "bill_number" not in stage_guidance_payload(prefill=True)
+
+
+def test_the_header_menu_dims_by_the_same_matrix():
+    from app.workflow.stage_guidance import atypical_stage_keys
+
+    keys = ["idea", "consultation", "parliament", "eu_procedure", "other", "monitoring_stopped"]
+    assert atypical_stage_keys(keys, ["vtk"]) == {"consultation", "parliament", "eu_procedure"}
+    assert atypical_stage_keys(keys, ["seadus", "direktiiv"]) == set()
+    assert atypical_stage_keys(keys, []) == set()
+    assert atypical_stage_keys(keys, ["eelnou"]) == set()

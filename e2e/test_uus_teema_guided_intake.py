@@ -515,3 +515,84 @@ def test_h_the_chosen_stage_is_what_the_teema_holds(page, base_url):
     _instrument(page, "Seadus").check()
     _instrument(page, "VTK").check()
     assert _chosen_stage(page) == ""
+
+
+# ---------------------------------------------------------------------------
+# I — read from the title (docs/adr/0130, amendment of 2026-12-24)
+# ---------------------------------------------------------------------------
+
+
+def _chosen_instrument(page) -> str:
+    return page.evaluate(
+        """() => { const i = document.querySelector('input[name="legal_instruments"]:checked');
+                   return i ? (i.getAttribute('data-instrument-key') || '') : ''; }"""
+    )
+
+
+TITLES = (
+    ("Tarbijakaitseseaduse muutmise seaduse eelnõu väljatöötamiskavatsus", "vtk", "idea"),
+    ("Pakendiseaduse VTK", "vtk", "idea"),
+    ("Jäätmeseaduse muutmise seadus (235 SE)", "seadus", "parliament"),
+    ("Jäätmeseaduse muutmine 235 SE (teine lugemine)", "seadus", "parliament"),
+    ("Jäätmeseaduse muutmise seaduse eelnõu", "seadus", ""),
+    ("Direktiivi (EL) 2024/825 ülevõtmise seaduse eelnõu", "seadus", ""),
+    ("Kliimaministri määruse muutmine", "maarus", ""),
+    ("Vabariigi Valitsuse 12. mai määruse eelnõu", "maarus", ""),
+    ("Energiamajanduse arengukava", "strateegia-arengukava-tegevuskava", ""),
+    ("Riigieelarve strateegia 2027–2030", "strateegia-arengukava-tegevuskava", ""),
+    ("ELi konsultatsioon pakendite kohta", "eli-konsultatsioon", ""),
+    ("Ettepanek: Euroopa Parlamendi ja nõukogu direktiiv pakendite kohta", "direktiiv", ""),
+    ("Euroopa Parlamendi ja nõukogu määrus pakendite kohta", "el-maarus", ""),
+    # Nothing for certain, so nothing.
+    ("Euroopa Komisjoni teatis direktiivi ettepaneku kohta", "", ""),
+    ("Koja ettepanek töölepingu seaduse muutmiseks", "", ""),
+    ("Ettepanek töölepingu seaduse muutmiseks", "", ""),
+    ("Arvamus eelnõule 235 SE", "", ""),
+    ("Kohtumine ministeeriumiga", "", ""),
+)
+
+
+def test_i_the_title_chooses_the_instrument_and_takes_it_back(page, base_url):
+    _open(page, base_url)
+    for title, instrument, stage in TITLES:
+        page.fill("#id_title", title)
+        assert (_chosen_instrument(page), _chosen_stage(page)) == (instrument, stage), title
+    page.fill("#id_title", "Jäätmeseaduse muutmise seadus (235 SE)")
+    # What follows `Õigusakt` followed it: the EU stages are dimmed.
+    assert "eu_procedure" in _dimmed(page)
+    page.fill("#id_title", "")
+    assert (_chosen_instrument(page), _chosen_stage(page)) == ("", "")
+    assert _dimmed(page) == set()
+
+
+def test_i_what_the_lawyer_chose_is_never_replaced(page, base_url):
+    _open(page, base_url)
+    _instrument(page, "Määrus").check()
+    page.fill("#id_title", "Pakendiseaduse VTK")
+    assert _chosen_instrument(page) == "maarus"
+
+    # Taken back by hand, it stays taken back.
+    _open(page, base_url)
+    page.fill("#id_title", "Pakendiseaduse VTK")
+    assert _chosen_instrument(page) == "vtk"
+    _no_instrument(page).check()
+    page.fill("#id_title", "Pakendiseaduse VTK 2027")
+    assert (_chosen_instrument(page), _chosen_stage(page)) == ("", "")
+
+    # A stage chosen by hand stays when the title brings a bill's number.
+    _open(page, base_url)
+    _stage(page, "Valitsuses").check()
+    page.fill("#id_title", "Jäätmeseaduse muutmise seadus (235 SE)")
+    assert (_chosen_instrument(page), _chosen_stage(page)) == ("seadus", "government")
+
+
+def test_i_pressing_what_the_title_chose_makes_it_the_lawyers(page, base_url):
+    """A radio already on sends no `change`, so the press itself is heard."""
+    _open(page, base_url)
+    page.fill("#id_title", "Jäätmeseaduse muutmise seadus (235 SE)")
+    _instrument(page, "Seadus").locator("xpath=ancestor::label[1]").click()
+    _stage(page, "Riigikogus").locator("xpath=ancestor::label[1]").click()
+
+    page.fill("#id_title", "Pakendiseaduse VTK")
+
+    assert (_chosen_instrument(page), _chosen_stage(page)) == ("seadus", "parliament")

@@ -1,6 +1,6 @@
 # 0130 — `Uus teema` is a lighter intake, and `Õigusakt` guides `Hetkeseis`
 
-**Status:** accepted, amended 2026-10-02 and 2026-10-09
+**Status:** accepted, amended 2026-10-02, 2026-10-09 and 2026-12-24
 **Date:** 2026-10-01
 
 The product owner's decisions after the latest round of lawyer feedback on the
@@ -662,3 +662,31 @@ merge*). It does not rewrite that amendment or the record's status.
   confirmation; formal acceptance of the amendment itself remains for the owner
   to state.
 
+## Amendment, 2026-12-24 — the title fills in Õigusakt and Hetkeseis; the header's menu dims too
+
+- Status: accepted (product owner's decisions of 2026-12-24, on seeing what the
+  department's Lovable application does), amending §8 and §9 for the two rules
+  below. No migration, no new wording on any page.
+
+1. **`Uus teema` reads `Pealkiri` as it is typed** and chooses the `Õigusakt` it
+   names for certain: VTK, seadus, määrus of a minister or the Government,
+   arengukava or riigieelarve strateegia, ELi konsultatsioon, ELi direktiiv,
+   ELi määrus. The rules are Lovable's (`instrumentFromTitle`,
+   `static/js/app.js`), read in the browser so nothing waits for the server.
+   Unlike Lovable, `Muu siseriiklik` and `Muu ELi dokument` are never chosen,
+   because each opens a required box, and a title about the Chamber's own
+   proposal chooses nothing.
+2. **A bill's own number settles the stage.** «… seadus (235 SE)» is `Seadus` at
+   `Riigikogus` (`BILL_NUMBER_STAGE_BY_INSTRUMENT`). Lovable's default of
+   `Kooskõlastusringil` for every other `Seadus` and `Määrus` is **not** taken:
+   the reason in the amendment of 2026-10-09 stands.
+3. **The lawyer's choice always wins**, by the rules of 2026-10-09: only an
+   untouched field is filled, a choice made by hand (`Määramata` included) ends
+   the filling of that field, and only the page's own choice is replaced or
+   taken back when the title changes. A refused save that already held a title,
+   and a page reached by Back, are not read again. A title that arrives with
+   the page from «Uued eelnõud» is read once.
+4. **The Teema header's `Hetkeseis` menu dims the same stages** (docs/adr/0156),
+   by the same matrix and union, drawn by the server: a dotted edge, the
+   quieter words, and `ATYPICAL_STAGE_NOTE` as the button's description. Every
+   stage stays pressable and the server refuses nothing.

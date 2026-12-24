@@ -1,6 +1,7 @@
 # ADR 0274: An approved release installs at its own time
 
-**Status:** accepted 23.12.2026.
+**Status:** accepted 23.12.2026. Rule 2 is replaced by ADR 0275: nothing installs until an administrator starts it. The
+rest stands, except that the timer runs every minute and asks GitHub every 15.
 
 ## Context
 

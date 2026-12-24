@@ -127,6 +127,12 @@ def prefill_stage_by_instrument() -> dict[str, str]:
     return dict(sorted(prefill.items()))
 
 
+#: The stage a bill's own number in the title settles: «… seadus (235 SE)» is
+#: before the Riigikogu. By instrument, because only a `Seadus` carries one
+#: (docs/adr/0130, amendment of 2026-12-24).
+BILL_NUMBER_STAGE_BY_INSTRUMENT: Mapping[str, str] = {"seadus": "parliament"}
+
+
 def typical_stage_keys(instrument_keys: Iterable[str]) -> frozenset[str] | None:
     """The stage keys that stay normal for these instruments, or ``None`` for "all of them".
 
@@ -148,7 +154,22 @@ def typical_stage_keys(instrument_keys: Iterable[str]) -> frozenset[str] | None:
     return frozenset(typical)
 
 
-def stage_guidance_payload(*, prefill: bool = False) -> dict[str, Any]:
+def atypical_stage_keys(
+    stage_keys: Iterable[str], instrument_keys: Iterable[str]
+) -> frozenset[str]:
+    """Which of these stages are drawn dimmed for these instruments.
+
+    The Teema header's `Hetkeseis` menu, which the server draws and which has no
+    `Õigusakt` control beside it to follow (docs/adr/0130, amendment of
+    2026-12-24). Presentation only, like everything here.
+    """
+    typical = typical_stage_keys(instrument_keys)
+    if typical is None:
+        return frozenset()
+    return frozenset(key for key in stage_keys if key and key not in typical)
+
+
+def stage_guidance_payload(*, prefill: bool = False, from_title: bool = False) -> dict[str, Any]:
     """The matrix as the page's script reads it, serialised with `json_script`.
 
     Plain lists, sorted, so the rendered page is deterministic. The script
@@ -158,6 +179,11 @@ def stage_guidance_payload(*, prefill: bool = False) -> dict[str, Any]:
     ``prefill`` is `Uus teema`'s only: the instruments that choose a stage on
     an empty, untouched `Hetkeseis` — silently, since 2026-10-12. `Muuda
     teemat` never chooses a stage for a Teema that already exists.
+
+    ``from_title`` lets the script read `Pealkiri` as well: the instrument it
+    names, and the stage a bill's number settles. The view leaves it off when a
+    refused save comes back with a title, because everything on that page has
+    already been before the lawyer once.
     """
     payload: dict[str, Any] = {
         "always": sorted(ALWAYS_TYPICAL_STAGE_KEYS),
@@ -168,4 +194,6 @@ def stage_guidance_payload(*, prefill: bool = False) -> dict[str, Any]:
     }
     if prefill:
         payload["prefill"] = prefill_stage_by_instrument()
+    if from_title:
+        payload["bill_number"] = dict(sorted(BILL_NUMBER_STAGE_BY_INSTRUMENT.items()))
     return payload

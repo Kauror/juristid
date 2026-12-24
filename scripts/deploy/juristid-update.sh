@@ -4,8 +4,9 @@
 #   juristid-update.sh --config FILE --release-dir DIR [--check] [--again]
 #   juristid-update.sh --config FILE --resume
 #
-# DIR holds release.json, release.json.sig and the image archive. WHERE they came from proves
-# nothing, and who else can write there does not matter: the three files are first copied into a
+# DIR holds release.json, release.json.sig and the image archive, and for a live server
+# publication.json and publication.json.sig. WHERE they came from proves
+# nothing, and who else can write there does not matter: the files are first copied into a
 # folder only this account can write to, the COPIES are verified (juristid-verify-release.sh),
 # and only the copies are used after that. The archive is hashed, then loaded, and then the
 # loaded image's id is compared with the signed one.
@@ -41,6 +42,9 @@
 #
 # Never changed by this script: the Compose file, containers' settings, secrets, timers, the
 # scripts themselves. A release that needs newer host files waits (exit 3).
+#
+# When an administrator asked for it, `<state>/request` holds the request's id, and the app is
+# told what became of it: watching, installed, went back, or a person is needed (lib.sh).
 #
 # EXIT STATUS
 #   0   installed (with --check: may be installed; with --resume: nothing was unfinished)
@@ -177,6 +181,7 @@ finish() {
 }
 
 person_needed() {
+  write_answer "$STATE" FAILED
   printf '%s %s: %s\n' "$(date -u +%FT%TZ)" "$VERSION" "$1" >"$STATE/NEEDS-A-PERSON"
   finish needs-a-person "$1"
   exit 5
@@ -243,6 +248,11 @@ all_run() {
 # start_version TAG: what ran before, on TAG. Nothing else is started.
 start_version() {
   local waited=0
+  # A power cut while Compose replaced a container leaves it under a name with twelve digits in
+  # front, and Compose would start it so. What looks for it by name would not find it.
+  docker ps -a --filter "label=com.docker.compose.project=$JURISTID_PROJECT" --format '{{.Names}}|{{.Image}}' |
+    awk -F'|' -v i="$IMAGE:" '$1 ~ /^[0-9a-f]+_/ && index($2, i) == 1 {print $1}' |
+    xargs -r docker rm -f >/dev/null || return 1
   # shellcheck disable=SC2086 # a list of service names
   stack "$1" up -d --no-build --no-deps $SERVICES || return 1
   until answers "$1"; do
@@ -342,6 +352,7 @@ go_back() {
     once "$PREVIOUS_TAG" 3600 web python manage.py rebuild_search_index </dev/null ||
       why="$why; the search index could not be rebuilt for the previous version"
   fi
+  write_answer "$STATE" WENT_BACK
   rm -f -- "$JOURNAL"
   finish went-back "$why"
   exit 4
@@ -352,10 +363,14 @@ open_site() {
   phase opening
   start_version "$TARGET_TAG" || go_back "the new version did not come up"
   phase watching
+  write_answer "$STATE" WATCHING
+  send_answer "$STATE" || note "the app could not be told yet"
   watch_version "$TARGET_TAG" || go_back "the new version stopped answering"
   printf 'SEQUENCE=%s\nREVISION=%s\nVERSION=%s\nPREVIOUS_TAG=%s\n' \
     "$SEQUENCE" "$REVISION" "$VERSION" "$PREVIOUS_TAG" >"$INSTALLED.new"
+  printf 'INSTALLED_AT=%s\n' "$(date -u +%FT%TZ)" >>"$INSTALLED.new"
   mv -f -- "$INSTALLED.new" "$INSTALLED"
+  write_answer "$STATE" INSTALLED
   rm -f -- "$JOURNAL"
   finish installed ""
   exit 0
@@ -395,16 +410,22 @@ field() { jq -r "$1" "$WORK/release.json"; }
 [ -f "$INSTALLED" ] || refuse "$INSTALLED is not there: the installation is not finished"
 INSTALLED_SEQUENCE="$(sed -n 's/^SEQUENCE=//p' "$INSTALLED")"
 PREVIOUS_REVISION="$(sed -n 's/^REVISION=//p' "$INSTALLED")"
+PUBLISHED=()
 verify() {
   local rc=0
   "$SCRIPT_DIR/juristid-verify-release.sh" --release "$WORK/release.json" \
     --signature "$WORK/release.json.sig" --signers "$SIGNERS" --key-class "$KEY_CLASS" \
     --installed-sequence "$INSTALLED_SEQUENCE" --running-revision "$PREVIOUS_REVISION" \
-    --host-version "$HOST_VERSION" "$@" || rc=$?
+    --host-version "$HOST_VERSION" ${PUBLISHED[@]+"${PUBLISHED[@]}"} "$@" || rc=$?
   case "$rc" in 0) ;; 3) exit 3 ;; *) exit 1 ;; esac
 }
 take_copy release.json
 take_copy release.json.sig
+if [ "$KEY_CLASS" = live ]; then
+  take_copy publication.json
+  take_copy publication.json.sig
+  PUBLISHED=(--publication "$WORK/publication.json" --publication-signature "$WORK/publication.json.sig")
+fi
 verify
 SEQUENCE="$(field .sequence)"
 if [ "$AGAIN" = 0 ] && grep -qx "$SEQUENCE" "$STATE/failed" 2>/dev/null; then
@@ -498,7 +519,9 @@ cmp -s "$WORK/planned-migrations" "$WORK/to-apply" ||
 # A version that is not ready before the update would make the new one's trial start fail too:
 # better to say so than to close the site for nothing. Not asked before an urgent release, which
 # may be the repair, or a return, nor when the running version is older than its database.
-if [ "$(field .kind)" != urgent ] && [ "$IS_RETURN" = false ] && [ ! -s "$WORK/applied-already" ]; then
+urgent=false
+[ "$KEY_CLASS" = test ] || urgent="$(jq -r .urgent "$WORK/publication.json")"
+if [ "$urgent" = false ] && [ "$IS_RETURN" = false ] && [ ! -s "$WORK/applied-already" ]; then
   once "$PREVIOUS_TAG" 600 web python manage.py deployment_readiness --quiet </dev/null >"$WORK/ready" 2>&1 ||
     refuse "the running version is not ready itself: $(sed -nE 's/^ +- //p' "$WORK/ready" | head -n 1 | cut -c1-300)"
 fi
@@ -512,7 +535,7 @@ fi
 
 take_host_lock update || wait_for "the host lock is held ($(host_lock_owner))"
 ATTEMPT="$(mktemp -d "$STATE/attempts/$SEQUENCE-$(date -u +%Y%m%dT%H%M%SZ).XXXXXX")"
-cp -- "$WORK/release.json" "$WORK/release.json.sig" "$WORK/plan" "$ATTEMPT/"
+cp -- "$WORK"/*.json "$WORK"/*.json.sig "$WORK/plan" "$ATTEMPT/"
 exec > >(tee -a "$ATTEMPT/log") 2>&1
 note "$(date -u +%FT%TZ) $VERSION sequence $SEQUENCE over ${PREVIOUS_REVISION:0:12}; services: $SERVICES"
 
