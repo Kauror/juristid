@@ -112,7 +112,7 @@ class UpdateRequest(BaseModel):
 
 
 class PublishingOffer(models.Model):
-    """The host's last word on what may be published from here. One row, replaced whole."""
+    """The host's last word on what may be published or taken back. One row, replaced whole."""
 
     received_at = models.DateTimeField()
     content = models.JSONField()

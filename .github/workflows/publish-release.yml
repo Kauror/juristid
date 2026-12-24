@@ -5,6 +5,8 @@ name: Publish a release
 # only take an offer away. A developer starts `return`, which offers the test server the way back signed with a version:
 #
 #   gh workflow run publish-release.yml -f action=return -f sequence=<the bad release's number>
+#
+# `withdraw` can be started like that too, when the test server's app is down.
 
 on:
   workflow_dispatch:

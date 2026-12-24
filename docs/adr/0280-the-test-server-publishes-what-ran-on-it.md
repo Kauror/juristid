@@ -27,11 +27,16 @@ was installed.
    person presses again.
 5. **GitHub does the publishing.** The server's token can start workflows of this repository and nothing else. The workflow
    `publish-release.yml` has no key. It runs a live server's own check on the document, both signatures and the archive, and
-   makes `live-<number>` from the files of `test-<number>`. It publishes nothing older than what is published.
+   makes `live-<number>` from the files of `test-<number>`. It publishes nothing older than what is published, and nothing
+   that was signed more than half an hour ago or in the future: `publication.json` and its signature are public once used,
+   and would otherwise publish a version again after it was taken back.
 6. **The server believes GitHub's list, not its own order.** The page says «Avaldatud» when the release is there. After ten
    minutes without it the request ends, and a release that appears later is shown all the same.
-7. **«Võta tagasi» deletes `live-<number>`** and needs no passphrase, because it can only take an offer away. A server that
-   has installed the version keeps it. The version can be published again.
+7. **«Võta tagasi» deletes `live-<number>`** and needs no passphrase, because it can only take an offer away. For the same
+   reason it waits for none of the checks in rule 2: it is there for the newest published version while a service has
+   restarted, updates are paused or a person is needed, and when the test server has moved on to a later version. When the
+   app itself is down, the same workflow is started by hand (UPDATES.md). A server that has installed the version keeps it.
+   The version can be published again, with a new signature.
 8. **The way back takes the same road.** `action=return` makes `test-<number + 1>` from the return documents that were signed
    with the version. The test server offers and installs it, and publishes it like any other. While it is on offer, the
    version it takes back cannot be published.
@@ -42,13 +47,20 @@ a sealed passphrase back.
 
 ## What each one alone can do
 
-* **Whoever can start workflows here:** take an offer away, or offer the test server a way back that GitHub had signed.
-  Publish nothing: the test server's signature is missing.
+* **Whoever can start workflows here,** which the test server's token can: every workflow that is started by hand, not only
+  this one. They can take an offer away, send a publication again within half an hour of its signing, and offer the test
+  server a way back that GitHub had signed. With `sign-release.yml` they can also get both of GitHub's signatures and offer
+  the test server the result: for an image that `release-image.yml` built from a commit main accepted with green checks,
+  and for no other, but under any version name and with any data steps, which are management commands of that image with
+  their arguments. They cannot publish: the test server's signature is missing.
+* **Whoever can write releases here:** put the files of a version that was taken back in place again, old signatures and all.
+  A live server believes them, because it does not look at the publication's age.
 * **A broken-into app on the test server:** publish the version that runs there, once it has seen the passphrase typed. It
   cannot name another.
 * **Whoever has both of GitHub's keys:** offer the test server a version. A live server sees none of it.
-* **Whoever controls the test server while the passphrase is typed** has the publishing key. GitHub's signature is still
-  missing.
+* **Whoever controls the test server while the passphrase is typed** has the publishing key and the token. Through
+  `sign-release.yml` they have GitHub's signature too, for what is said there: an image of main's, with data steps of their
+  choice. Such a release is offered to live servers, and installs when an administrator there presses.
 
 ## Consequences
 

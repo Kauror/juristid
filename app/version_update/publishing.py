@@ -38,28 +38,39 @@ LASTS = dt.timedelta(minutes=10)
 #: What RSA-3072 with OAEP and SHA-256 can hold, less the request's number.
 LONGEST = 200
 OPEN = (Step.WAITING, Step.TAKEN)
-KEYS = {
-    "sequence",
-    "fingerprint",
-    "version",
-    "is_return",
-    "changes",
-    "published_at",
-    "sealing_key",
-}
+KEYS = {"offer", "published"}
+RELEASE_KEYS = {"sequence", "fingerprint", "version"}
+OFFER_KEYS = RELEASE_KEYS | {"is_return", "changes", "sealing_key"}
+PUBLISHED_KEYS = RELEASE_KEYS | {"published_at"}
 
 
 @dataclass(frozen=True)
-class Offer:
-    """What runs here, passed the host's checks, and may be published or already is."""
-
+class Release:
     sequence: int
     fingerprint: str
     version: str
+
+
+@dataclass(frozen=True)
+class Offer(Release):
+    """What runs here, passed the host's checks, and may be published."""
+
     is_return: bool
     changes: tuple[str, ...]
-    published_at: dt.datetime | None
     sealing_key: str
+
+
+@dataclass(frozen=True)
+class Published(Release):
+    """The newest version the live servers are offered. It may be taken back at any time."""
+
+    published_at: dt.datetime
+
+
+@dataclass(frozen=True)
+class Word:
+    offer: Offer | None = None
+    published: Published | None = None
 
 
 def _key(pem: str) -> rsa.RSAPublicKey:
@@ -69,72 +80,88 @@ def _key(pem: str) -> rsa.RSAPublicKey:
     return key
 
 
-def _read(raw: Any) -> Offer | None:
-    if raw is None:
-        return None
+def _release(raw: Any, keys: set[str]) -> dict[str, Any]:
+    if set(raw) != keys:
+        raise ValueError("keys differ")
+    if type(raw["sequence"]) is not int or not 1 <= raw["sequence"] <= 999_999_999:
+        raise ValueError("sequence")
+    return {
+        "sequence": raw["sequence"],
+        "fingerprint": _text(raw["fingerprint"], DIGEST),
+        "version": _text(raw["version"], VERSION),
+    }
+
+
+def _offer(raw: Any) -> Offer:
+    release, lines = _release(raw, OFFER_KEYS), raw["changes"]
+    if not isinstance(lines, list) or not all(isinstance(line, str) for line in lines):
+        raise ValueError("changes")
+    _key(raw["sealing_key"])
+    return Offer(
+        **release,
+        is_return=_flag(raw["is_return"]),
+        changes=tuple(lines),
+        sealing_key=raw["sealing_key"],
+    )
+
+
+def _published(raw: Any) -> Published:
+    return Published(**_release(raw, PUBLISHED_KEYS), published_at=_moment(raw["published_at"]))
+
+
+def _read(raw: Any) -> Word:
     try:
         if set(raw) != KEYS:
             raise ValueError("keys differ")
-        sequence, lines, published = raw["sequence"], raw["changes"], raw["published_at"]
-        if type(sequence) is not int or not 1 <= sequence <= 999_999_999:
-            raise ValueError("sequence")
-        if not isinstance(lines, list) or not all(isinstance(line, str) for line in lines):
-            raise ValueError("changes")
-        _key(raw["sealing_key"])
-        return Offer(
-            sequence=sequence,
-            fingerprint=_text(raw["fingerprint"], DIGEST),
-            version=_text(raw["version"], VERSION),
-            is_return=_flag(raw["is_return"]),
-            changes=tuple(lines),
-            published_at=_moment(published) if published else None,
-            sealing_key=raw["sealing_key"],
+        offer, published = raw["offer"], raw["published"]
+        return Word(
+            offer=None if offer is None else _offer(offer),
+            published=None if published is None else _published(published),
         )
     except (AttributeError, KeyError, TypeError, ValueError) as error:
         raise DomainError(f"What may be published cannot be read: {error}") from error
 
 
-def receive(raw: Any) -> Offer | None:
-    """Take the host's word in place of the one before. ``None``: nothing may be published."""
-    offer = _read(raw)
+def receive(raw: Any) -> Word:
+    """Take the host's word in place of the one before."""
+    word = _read(raw)
     PublishingOffer.objects.update_or_create(
-        id=1, defaults={"received_at": timezone.now(), "content": {"offer": raw}}
+        id=1, defaults={"received_at": timezone.now(), "content": raw}
     )
-    return offer
+    return word
 
 
-def latest() -> Offer | None:
-    """None where nothing may be published now, which is every live server too."""
+def latest() -> Word:
+    """Empty where nothing may be published or taken back, which is every live server too."""
     row = PublishingOffer.objects.filter(id=1).first()
     if row is None or timezone.now() - row.received_at > SILENT_AFTER:
-        return None
+        return Word()
     try:
-        return _read(row.content["offer"])
+        return _read(row.content)
     except DomainError:
-        return None
+        return Word()
 
 
-def last(offer: Offer) -> Publication | None:
-    """The newest request about this release."""
-    return (
-        Publication.objects.filter(sequence=offer.sequence, fingerprint=offer.fingerprint)
-        .select_related("requested_by")
-        .first()
-    )
+def under_way() -> Publication | None:
+    return Publication.objects.filter(state__in=OPEN).select_related("requested_by").first()
 
 
-def publisher(offer: Offer) -> Publication | None:
+def _of(release: Release, kind: str) -> Any:
+    return Publication.objects.filter(
+        sequence=release.sequence, fingerprint=release.fingerprint, kind=kind
+    ).select_related("requested_by")
+
+
+def failed(release: Release, kind: str) -> Publication | None:
+    """The newest request of this kind about this release, when nothing came of it."""
+    item: Publication | None = _of(release, kind).first()
+    return item if item and item.state == Step.FAILED else None
+
+
+def publisher(release: Release) -> Publication | None:
     """The request that published what is published now."""
-    return (
-        Publication.objects.filter(
-            sequence=offer.sequence,
-            fingerprint=offer.fingerprint,
-            kind=Kind.PUBLISH,
-            state=Step.DONE,
-        )
-        .select_related("requested_by")
-        .first()
-    )
+    item: Publication | None = _of(release, Kind.PUBLISH).filter(state=Step.DONE).first()
+    return item
 
 
 def usable(passphrase: str) -> bool:
@@ -159,10 +186,9 @@ def publish(
     **request_facts: Any,
 ) -> Publication | None:
     """None when it is not what may be published now, or somebody else was first."""
-    offer = latest()
+    offer = latest().offer
     if (
         offer is None
-        or offer.published_at
         or (offer.sequence, offer.fingerprint) != (sequence, fingerprint)
         or not usable(passphrase)
     ):
@@ -175,28 +201,27 @@ def publish(
 def withdraw(
     *, actor: Any, sequence: int, fingerprint: str, **request_facts: Any
 ) -> Publication | None:
-    """Take the published version back. It needs no passphrase: it can only remove an offer."""
-    offer = latest()
-    if (
-        offer is None
-        or offer.published_at is None
-        or (offer.sequence, offer.fingerprint) != (sequence, fingerprint)
-    ):
+    """Take the published version back.
+
+    It can only remove an offer, so it needs no passphrase and nothing of what runs here.
+    """
+    published = latest().published
+    if published is None or (published.sequence, published.fingerprint) != (sequence, fingerprint):
         return None
-    item = _new(offer, Kind.WITHDRAW, actor)
+    item = _new(published, Kind.WITHDRAW, actor)
     return _write(item, SecurityEventType.VERSION_WITHDRAWN, actor, **request_facts)
 
 
-def _new(offer: Offer, kind: str, actor: Any, *, urgent: bool = False) -> Publication:
+def _new(release: Release, kind: str, actor: Any, *, urgent: bool = False) -> Publication:
     now = timezone.now()
     return Publication(
         requested_by=actor,
         requested_at=now,
         not_after=now + LASTS,
         kind=kind,
-        sequence=offer.sequence,
-        fingerprint=offer.fingerprint,
-        version=offer.version,
+        sequence=release.sequence,
+        fingerprint=release.fingerprint,
+        version=release.version,
         urgent=urgent,
     )
 

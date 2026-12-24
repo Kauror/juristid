@@ -123,4 +123,11 @@ signatures itself before it sends anything.
    nothing and says nothing.
 
 When the page says «GitHub ei vasta» while updates still arrive, the token's time is probably up: put a new one in the
-file. `PAUSED` stops publishing too.
+file. `PAUSED` stops publishing too, but not «Võta tagasi».
+
+To take a published version back while the test server's app is down, somebody who may start workflows in the repository
+runs this, with the number from the release's tag `live-<number>`:
+
+    gh workflow run publish-release.yml -f action=withdraw -f sequence=<number>
+
+A live server that has installed the version keeps it.
