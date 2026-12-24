@@ -341,6 +341,23 @@ def _file_scan(request: HttpRequest) -> Signal:
     return Signal("Viirusekontroll", OK, "Korras", url)
 
 
+def _version_update(request: HttpRequest) -> Signal:
+    """Versiooni uuendamine: a version waits for the press, or the last one failed (ADR 0275)."""
+    from app.version_update import reports, requests
+
+    label, url = "Versiooni uuendamine", reverse("haldus:version_update")
+    report = reports.latest()
+    if report is None or report.silent:
+        return Signal(label, UNKNOWN, "Server ei vasta", url)
+    if running := requests.open_request():
+        return Signal(label, OK, running.get_state_display(), url)
+    if requests.failure(report):
+        return Signal(label, PROBLEM, "Uuendamine ebaõnnestus", url)
+    if offer := report.offer:
+        return Signal(label, PROBLEM, f"Uus versioon {offer.version} ootab", url)
+    return Signal(label, OK, "Uuendusi ei ole", url)
+
+
 #: Item key → its line's label and reader. Asked in this order, only for visible items.
 READERS: tuple[tuple[str, str, Callable[[HttpRequest], Signal | None]], ...] = (
     ("lovable", "Lovable", _lovable),
@@ -354,6 +371,7 @@ READERS: tuple[tuple[str, str, Callable[[HttpRequest], Signal | None]], ...] = (
     ("osakond", "Töövõidud", _department),
     ("vastutajata", "Töö ilma vastutajata", _without_owner),
     ("susteem", "Süsteemi seis", _system),
+    ("versioon", "Versiooni uuendamine", _version_update),
     ("viirusekontroll", "Viirusekontroll", _file_scan),
     ("tarkvara", "Tarkvara versioonid", _software),
 )

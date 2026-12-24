@@ -8,7 +8,6 @@ is made for the test and thrown away.
 
 from __future__ import annotations
 
-import copy
 import hashlib
 import importlib.util
 import json
@@ -61,17 +60,24 @@ def _doc(**change: Any) -> dict[str, Any]:
     }
     doc = release_json.build(
         manifest,
+        changes=[
+            {"version": "r200", "revision": NEW, "lines": ["Otsing leiab ka lühendi järgi."]},
+            {"version": "r199", "revision": OLD, "lines": []},
+        ],
         key_class="live",
         sequence=5,
         version="r200",
-        kind="ordinary",
-        not_before=None,
         follows=[OLD],
         migrations=["core.0005_instance_mark"],
         previous_works_on_schema=True,
         data_steps=[],
         host_version=1,
     )
+    if "changes" not in change:
+        # The first entry is always the document's own revision.
+        own = change.get("revision", NEW)
+        earlier = [entry for entry in doc["changes"][1:] if entry["revision"] != own]
+        doc["changes"] = [{**doc["changes"][0], "revision": own}, *earlier]
     return {**doc, **change}
 
 
@@ -79,27 +85,66 @@ def _image(**change: Any) -> dict[str, Any]:
     return {**_doc()["image"], **change}
 
 
+def _changes(*lines: Any, **change: Any) -> list[dict[str, Any]]:
+    return [{"version": "r200", "revision": NEW, "lines": list(lines), **change}]
+
+
+def publication(raw: bytes, **change: Any) -> bytes:
+    """What the test server signs when a person publishes ``raw``."""
+    paper = {
+        "format": 1,
+        "key_class": "live",
+        "published_at": "2026-12-24T09:32:00Z",
+        "release_sha256": hashlib.sha256(raw).hexdigest(),
+        "sequence": 5,
+        "urgent": False,
+    }
+    return _raw({**paper, **change})
+
+
+def sign(key: Path, namespace: str, path: Path) -> None:
+    path.with_name(path.name + ".sig").unlink(missing_ok=True)
+    subprocess.run(  # noqa: S603
+        [str(KEYGEN), "-q", "-Y", "sign", "-f", str(key), "-n", namespace, str(path)],
+        check=True,
+        capture_output=True,
+    )
+
+
 GOOD: dict[str, dict[str, Any]] = {
     "ordinary": _doc(),
-    "urgent": _doc(kind="urgent"),
-    "chosen": _doc(kind="chosen", not_before="2026-12-28T20:00:00Z"),
+    "no proven way back": _doc(previous_works_on_schema=False),
     "no migrations": _doc(migrations=[], previous_works_on_schema=False),
-    "data steps": _doc(
-        kind="urgent", data_steps=[["rebuild_search_index"], ["apply_list", "--file=x.json"]]
-    ),
-    "a return": _doc(kind="urgent", is_return=True, migrations=[]),
+    "data steps": _doc(data_steps=[["rebuild_search_index"], ["apply_list", "--file=x.json"]]),
+    "words of all kinds": _doc(changes=_changes('«Õigusakt» → 🎄 & <b>"x"</b> \\', "a" * 2000)),
+    "a return": _doc(is_return=True, migrations=[]),
 }
 
 BAD: dict[str, dict[str, Any]] = {
     "an extra key": _doc(note="hello"),
     "a missing key": {k: v for k, v in _doc().items() if k != "sequence"},
     "format 2": _doc(format=2),
+    "no changes": _doc(changes=[]),
+    "changes as text": _doc(changes="new"),
+    "another version's changes first": _doc(changes=_changes(revision=OLD)),
+    "a version's changes twice": _doc(changes=_changes() * 2),
+    "too many versions": _doc(
+        changes=_changes() + [_changes(revision=f"{n:040x}")[0] for n in range(20)]
+    ),
+    "changes with an extra key": _doc(changes=_changes(url="https://example.test")),
+    "changes of no version": _doc(changes=_changes(version="new")),
+    "an empty line": _doc(changes=_changes("")),
+    "a line that is a number": _doc(changes=_changes(7)),
+    "a line too long": _doc(changes=_changes("a" * 2001)),
+    "a line of two lines": _doc(changes=_changes("a\nb")),
+    "a line that turns around": _doc(changes=_changes("a\u202eb")),
+    "a line with a delete": _doc(changes=_changes("a\x7fb")),
+    "half a character": _doc(changes=_changes("a\ud800b")),
     "a sequence as text": _doc(sequence="6"),
     "sequence true": _doc(sequence=True),
     "sequence 0": _doc(sequence=0),
     "half a sequence": _doc(sequence=5.5),
     "an unknown class": _doc(key_class="prod"),
-    "an unknown kind": _doc(kind="now"),
     "a version with a space": _doc(version="r200 x"),
     "a line end after the version": _doc(version="r200\n"),
     "a short revision": _doc(revision="a" * 12),
@@ -108,9 +153,7 @@ BAD: dict[str, dict[str, Any]] = {
     "follows itself": _doc(follows=[NEW]),
     "follows one twice": _doc(follows=[OLD, OLD]),
     "follows as text": _doc(follows=OLD),
-    "chosen without a time": _doc(kind="chosen"),
-    "chosen on a day that is not": _doc(kind="chosen", not_before="2026-02-31T20:00:00Z"),
-    "a time without chosen": _doc(not_before="2026-12-28T20:00:00Z"),
+    "a time to install at": _doc(not_before="2026-12-28T20:00:00Z"),
     "another image name": _doc(image=_image(tag="evil:latest")),
     "an archive elsewhere": _doc(image=_image(archive="../../etc/passwd")),
     "a short digest": _doc(image=_image(archive_sha256="ab")),
@@ -122,10 +165,8 @@ BAD: dict[str, dict[str, Any]] = {
     "a step that is a path": _doc(data_steps=[["../x"]]),
     "a flag as text": _doc(search_rebuild="false"),
     "host version 0": _doc(host_version=0),
-    "ordinary with a data step": _doc(data_steps=[["apply_list"]]),
-    "ordinary, no way back": _doc(previous_works_on_schema=False),
-    "a return that migrates": _doc(kind="urgent", is_return=True),
-    "a return at night": _doc(is_return=True, migrations=[]),
+    "a return that migrates": _doc(is_return=True),
+    "a return with a data step": _doc(is_return=True, migrations=[], data_steps=[["apply_list"]]),
 }
 
 
@@ -180,24 +221,75 @@ def test_an_image_that_did_not_pass_is_not_released(change):
 # -- the way back ----------------------------------------------------------------------
 
 
+def test_a_return_shows_the_version_it_goes_back_to():
+    back = release_json.make_return(_doc(), _older(), 6)
+    assert back["changes"][0]["version"] == "r199"
+
+
 def _older() -> dict[str, Any]:
     image = _image(
         tag=f"juristid-main-web:{OLD[:12]}", archive=f"juristid-main-web-{OLD[:12]}.tar.gz"
     )
-    return _doc(revision=OLD, follows=[OTHER], sequence=4, version="r199", image=image)
+    return _doc(
+        revision=OLD,
+        follows=[OTHER],
+        sequence=4,
+        version="r199",
+        image=image,
+        changes=_changes("Vanem.", version="r199", revision=OLD),
+    )
+
+
+# -- what the administrator reads --------------------------------------------------------
+
+
+def _notes(*days: tuple[str, list[str]]) -> str:
+    return "".join(
+        f"[[day]]\ndate = {date}\nchanges = {json.dumps(lines, ensure_ascii=False)}\n"
+        for date, lines in days
+    )
+
+
+def test_the_new_lines_are_those_the_version_before_did_not_have():
+    before = _notes(("2027-01-10", ["Üks."]), ("2027-01-02", ["Vana."]))
+    now = _notes(
+        ("2027-01-12", ["Kolm."]),
+        ("2027-01-10", ["Üks.", "Kaks."]),
+        ("2027-01-02", ["Vana, parandatud."]),
+    )
+    assert release_json.new_lines(now, before) == ["Kolm.", "Kaks."]
+    assert release_json.new_lines(now, now) == []
+    real = (ROOT / "docs" / "release-notes" / "uuendused.toml").read_text(encoding="utf-8")
+    every = release_json.new_lines(real, "")
+    assert every and all(release_json._line(line) for line in every)
+
+
+def test_earlier_versions_stay_behind_the_new_one_and_never_make_it_too_large():
+    found = release_json.changes("r200", NEW, ["Uus."], _older())
+    assert [entry["version"] for entry in found] == ["r200", "r199"]
+    # Built again: its own entry is not there twice.
+    assert release_json.changes("r200", NEW, ["Uus."], _doc(changes=found)) == found
+    long = [
+        _changes(*["õ" * 500] * 5, revision=f"{n:040x}", version=f"r{n + 1}")[0] for n in range(19)
+    ]
+    found = release_json.changes("r200", NEW, ["Uus."], {"changes": long})
+    assert 1 < len(found) < 19
+    release_json.dump(_doc(changes=found))
+    with pytest.raises(release_json.ReleaseError):
+        release_json.dump(_doc(changes=_changes(*["õ" * 500] * 40)))
 
 
 def test_the_way_back_names_the_old_image_and_changes_no_data():
     back = release_json.make_return(_doc(), _older(), 6)
     assert release_json.problems(back) == []
     assert (back["revision"], back["follows"], back["sequence"]) == (OLD, [NEW], 6)
-    assert (back["kind"], back["is_return"], back["migrations"]) == ("urgent", True, [])
+    assert (back["is_return"], back["migrations"]) == (True, [])
 
 
 @pytest.mark.parametrize(
     ("new", "sequence"),
     [
-        (_doc(kind="chosen", not_before="2026-12-28T20:00:00Z", previous_works_on_schema=False), 6),
+        (_doc(previous_works_on_schema=False), 6),
         (_doc(data_steps=[["apply_list"]]), 6),
         (_doc(follows=[OTHER]), 6),
         (_doc(key_class="test"), 6),
@@ -216,7 +308,7 @@ def test_there_is_no_way_back_that_would_lose_or_confuse_something(new, sequence
 def keys(tmp_path_factory) -> dict[str, Path]:
     home = tmp_path_factory.mktemp("keys")
     made = {}
-    for name in ("live", "spare", "test", "stranger"):
+    for name in ("live", "spare", "test", "stranger", "publisher"):
         path = home / name
         subprocess.run(  # noqa: S603
             [str(KEYGEN), "-q", "-t", "ed25519", "-N", "", "-C", name, "-f", str(path)], check=True
@@ -225,9 +317,14 @@ def keys(tmp_path_factory) -> dict[str, Path]:
     signers = home / "signers"
     signers.write_text(
         "".join(
-            f'juristid-release-{role} namespaces="juristid-release-{role}" '
+            f'juristid-{role} namespaces="juristid-{role}" '
             + made[key].with_suffix(".pub").read_text(encoding="utf-8")
-            for role, key in (("live", "live"), ("live", "spare"), ("test", "test"))
+            for role, key in (
+                ("release-live", "live"),
+                ("release-live", "spare"),
+                ("release-test", "test"),
+                ("publish-live", "publisher"),
+            )
         ),
         encoding="utf-8",
         newline="\n",
@@ -243,18 +340,18 @@ def _verify(
     key: str = "live",
     namespace: str = "juristid-release-live",
     after: bytes | None = None,
+    paper: bytes | None = None,
+    publisher: tuple[str, str] = ("publisher", "juristid-publish-live"),
     **options: str,
 ) -> subprocess.CompletedProcess[str]:
     """Sign ``raw`` and check it; ``after`` replaces the file once it is signed."""
     release = tmp_path / "release.json"
     release.write_bytes(raw)
     signature = tmp_path / "release.json.sig"
-    signature.unlink(missing_ok=True)
-    subprocess.run(  # noqa: S603
-        [str(KEYGEN), "-q", "-Y", "sign", "-f", str(keys[key]), "-n", namespace, str(release)],
-        check=True,
-        capture_output=True,
-    )
+    sign(keys[key], namespace, release)
+    published = tmp_path / "publication.json"
+    published.write_bytes(publication(raw) if paper is None else paper)
+    sign(keys[publisher[0]], publisher[1], published)
     if after is not None:
         release.write_bytes(after)
     chosen = {
@@ -262,8 +359,13 @@ def _verify(
         "--installed-sequence": "4",
         "--running-revision": OLD,
         "--host-version": "1",
+        "--publication": published.as_posix(),
+        "--publication-signature": f"{published.as_posix()}.sig",
         **{"--" + k.replace("_", "-"): v for k, v in options.items()},
     }
+    if chosen["--key-class"] == "test":
+        chosen.pop("--publication")
+        chosen.pop("--publication-signature")
     return subprocess.run(  # noqa: S603
         [
             BASH,
@@ -316,6 +418,70 @@ def test_the_offline_spare_key_is_believed_too(tmp_path, keys):
 def test_only_a_live_key_signing_a_live_release_counts(tmp_path, keys, key, namespace):
     done = _verify(tmp_path, keys, _raw(_doc()), key=key, namespace=namespace)
     assert done.returncode == 1 and "no valid live signature" in done.stderr
+
+
+@needs_tools
+@pytest.mark.parametrize(
+    "publisher",
+    [
+        ("live", "juristid-publish-live"),
+        ("live", "juristid-release-live"),
+        ("publisher", "juristid-release-live"),
+        ("stranger", "juristid-publish-live"),
+    ],
+)
+def test_a_live_server_wants_the_second_signature_by_the_other_key(tmp_path, keys, publisher):
+    done = _verify(tmp_path, keys, _raw(_doc()), publisher=publisher)
+    assert done.returncode == 1 and "no valid publication signature" in done.stderr
+    # And the second key alone is not enough either.
+    done = _verify(tmp_path, keys, _raw(_doc()), key="publisher")
+    assert done.returncode == 1 and "no valid live signature" in done.stderr
+
+
+@needs_tools
+def test_a_release_that_nobody_published_is_refused(tmp_path, keys):
+    for option in ("publication", "publication_signature"):
+        gone = {option: (tmp_path / "nowhere").as_posix()}
+        done = _verify(tmp_path, keys, _raw(_doc()), **gone)
+        assert done.returncode == 1 and "missing file" in done.stderr
+
+
+@needs_tools
+def test_one_key_under_both_names_is_refused(tmp_path, keys):
+    listed = keys["signers"].read_text(encoding="utf-8")
+    public = keys["live"].with_suffix(".pub").read_text(encoding="utf-8")
+    signers = tmp_path / "signers"
+    signers.write_text(listed + f"juristid-publish-live {public}", encoding="utf-8", newline="\n")
+    done = _verify(tmp_path, {**keys, "signers": signers}, _raw(_doc()))
+    assert done.returncode == 1 and "one key is listed for both" in done.stderr
+
+
+@needs_tools
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        ({"release_sha256": "0" * 64}, "is for another release"),
+        ({"sequence": 6}, "is for another release"),
+        ({"key_class": "test"}, "has another shape"),
+        ({"format": 2}, "has another shape"),
+        ({"urgent": "no"}, "has another shape"),
+        ({"published_at": "2026-02-31T09:32:00Z"}, "has another shape"),
+        ({"published_at": "today"}, "has another shape"),
+        ({"note": "x"}, "has another shape"),
+    ],
+)
+def test_the_publication_is_for_exactly_this_release(tmp_path, keys, change, reason):
+    raw = _raw(_doc())
+    done = _verify(tmp_path, keys, raw, paper=publication(raw, **change))
+    assert done.returncode == 1 and reason in done.stderr
+
+
+@needs_tools
+@pytest.mark.parametrize("form", [lambda raw: raw + b"{}\n", lambda raw: b"not json"])
+def test_a_publication_in_another_form_is_refused(tmp_path, keys, form):
+    raw = _raw(_doc())
+    done = _verify(tmp_path, keys, raw, paper=form(publication(raw)))
+    assert done.returncode == 1 and "publication.json" in done.stderr
 
 
 @needs_tools
@@ -411,13 +577,22 @@ def test_the_command_line_builds_a_release_and_its_way_back(tmp_path):
     migrations.write_text("core.0005_instance_mark\n", encoding="ascii")
     old, new, back = (tmp_path / f"{n}.json" for n in ("old", "new", "back"))
     old.write_bytes(release_json.dump(_older()))
+    notes, before = tmp_path / "notes.toml", tmp_path / "before.toml"
+    before.write_text(_notes(("2027-01-02", ["Vana."])), encoding="utf-8")
+    notes.write_text(
+        _notes(("2027-01-03", ["Otsing leiab ka lühendi järgi."]), ("2027-01-02", ["Vana."])),
+        encoding="utf-8",
+    )
+    told = ["--notes", str(notes), "--notes-before", str(before), "--previous", str(old)]
     common = ["--manifest", str(manifest), "--migrations", str(migrations), "--key-class", "live"]
-    decided = ["--sequence", "5", "--version", "r200", "--kind", "ordinary", "--host-version", "1"]
-    build = ["build", *common, *decided, "--follows", OLD, "--out", str(new)]
-    assert release_json.main(build) == 1  # ordinary, and no proof that the way back works
+    decided = ["--sequence", "5", "--version", "r200", "--host-version", "1"]
+    build = ["build", *common, *decided, *told, "--follows", OLD, "--out", str(new)]
+    assert release_json.main([*build, "--sequence", "0"]) == 1
     assert not new.exists()
     assert release_json.main([*build, "--previous-works-on-schema"]) == 0
-    assert release_json.load(new) == copy.deepcopy(GOOD["ordinary"])
+    assert release_json.load(new) == _doc(
+        changes=[GOOD["ordinary"]["changes"][0], *_older()["changes"]]
+    )
     way_back = ["return", "--of", str(new), "--previous", str(old), "--out", str(back)]
     assert release_json.main([*way_back, "--sequence", "6"]) == 0
     assert release_json.main(["check", str(back)]) == 0

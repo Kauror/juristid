@@ -102,6 +102,9 @@ LEFT_OUT: dict[str, str] = {
     "software_updates.Assessment": SYSTEM,
     # Who asked for an export on Haldus → Eksport, and what came of it.
     "data_export.ExportRequest": SYSTEM,
+    # What the server's updater offers, and who asked for it.
+    "version_update.UpdaterReport": SYSTEM,
+    "version_update.UpdateRequest": SYSTEM,
     "stats_chat.ChatSettings": SYSTEM,
     "stats_chat.ChatSettings_people": SYSTEM,
     "stats_chat.ChatSettingsChange": SYSTEM,

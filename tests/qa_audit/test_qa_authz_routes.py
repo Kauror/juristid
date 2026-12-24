@@ -169,6 +169,7 @@ def test_anonymous_in_mode_none_reaches_nothing(client, settings, ids):
         "core:design_tokens",
         "core:release_notes",
         "core:keyboard_shortcuts",  # the shortcut reference, no data
+        "version_update:closing",  # the minute the site closes for an update, nothing else
         "accounts:dev_login",
         "accounts:choose_persona",
         "accounts:shared_gate",
@@ -217,6 +218,8 @@ def test_department_viewer_reads_no_business_page_and_writes_nothing(client, set
             "core:release_notes",
             "core:keyboard_shortcuts",
             "core:design_tokens",
+            # The minute the site closes for an update, and nothing else (docs/adr/0275).
+            "version_update:closing",
             # The administrator sign-in (docs/adr/0186): an address and a
             # password field, before any persona — the step-up is not one.
             "haldus:sign_in",

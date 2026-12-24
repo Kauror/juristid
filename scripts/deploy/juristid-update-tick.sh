@@ -1,34 +1,34 @@
 #!/usr/bin/env bash
-# The updater's timer: is there an approved release, and is it time? (docs/adr/0274)
+# The updater's timer: what can be installed, and did an administrator ask for it? (docs/adr/0275)
 #
 #   juristid-update-tick.sh --config FILE
 #
-# Runs every 15 minutes (deploy/linux-server/juristid-update.timer) and does at most one thing:
+# Runs every minute (deploy/linux-server/juristid-update.timer):
 #
-#   1. finish an update that a power cut interrupted;
-#   2. ask GitHub, without a login, for the releases tagged `<class>-<sequence>`, and take the
-#      newest one that is genuine and follows the running version. The tag is only a hint: the
-#      signature decides (juristid-verify-release.sh). A release is passed over when its own
-#      return release is approved too: that is how an update is called off;
-#   3. download its archive ahead of time;
-#   4. when it is time, run juristid-update.sh, which checks everything again on its own copy.
+#   1. finish an update that a power cut interrupted. That waits for nobody;
+#   2. tell the app what became of the last request, until it has heard;
+#   3. every 15 minutes, and just before an update, ask GitHub, without a login, for the releases tagged
+#      `<class>-<sequence>`, and offer the app the newest one that is genuine, follows the
+#      running version and is downloaded in full. The tag is only a hint: the signatures decide
+#      (juristid-verify-release.sh). A release whose own return release is published too is
+#      called off, and is not offered;
+#   4. when a request is due, compare it with the release verified here, and run
+#      juristid-update.sh, which checks everything again on its own copy.
 #
-# WHEN
-#
-#   urgent     at once, day or night
-#   chosen     from the chosen time, for two hours; missed, it goes with the ordinary ones,
-#              unless it changes data: then it waits for a new release, and somebody is told
-#   ordinary   between UPDATE_NIGHT_FROM and UPDATE_NIGHT_UNTIL (local time, HH:MM), which must
-#              stay clear of the nightly backup and the nightly jobs
+# Nothing installs without a request. The updater reads three words from the app: the request's
+# id, a sequence number and a fingerprint, and installs only a release it verified itself. A
+# request waits while another job holds a lock or GitHub does not answer, until its time is up.
 #
 # WHO IS TOLD
 #
-# The command in UPDATE_NOTIFY, with the monitor's own arguments (-e -s -d -i): installed, went
-# back, needs a person, waits for IT, missed its time, no contact for three days. The same thing at most once a
-# day. A test server tells nobody; its status file says the same. Nothing is sent to GitHub.
+# The command in UPDATE_NOTIFY, with the monitor's own arguments (-e -s -d -i): a version can be
+# installed, installed, went back, needs a person, waits for IT, no contact for three days. The
+# same thing at most once a day. A test server tells nobody; its status file says the same.
+# Nothing is sent to GitHub.
 #
-# More settings, in the updater's file: UPDATE_REPOSITORY (owner/name), UPDATE_NIGHT_FROM,
-# UPDATE_NIGHT_UNTIL, UPDATE_NOTIFY.
+# More settings, in the updater's file: UPDATE_REPOSITORY (owner/name), UPDATE_NOTIFY, and the
+# hours of «tonight», UPDATE_NIGHT_FROM and UPDATE_NIGHT_UNTIL (HH:MM, the app's local time),
+# which must stay clear of the nightly backup and the nightly jobs.
 #
 # EXIT STATUS: 0 nothing to do or done; 1 the settings are wrong; otherwise the updater's own.
 set -euo pipefail
@@ -85,10 +85,16 @@ tell() {
 
 # update ARGS… : run the updater, tell how it ended, and end with it.
 update() {
-  local rc=0 last
+  local rc=0 last why=-
   "$SCRIPT_DIR/juristid-update.sh" --config "$CONFIG" "$@" 8>&- >"$STATE/last-run.log" 2>&1 || rc=$?
   cat "$STATE/last-run.log"
+  rm -f -- "$STATE/looked" # so the next run says at once what can be installed now
   last="$(grep -E '^(RESULT|REFUSED|WAITS|release refused:|a person)' "$STATE/last-run.log" | tail -n 1 || true)"
+  if [ ! -e "$STATE/journal" ] && [ ! -s "$STATE/answer" ]; then
+    case "$last" in *"not enough free space"*) why=SPACE ;; WAITS*" lock is held"*) why=BUSY ;; esac
+    write_answer "$STATE" NOT_STARTED "$why"
+  fi
+  send_answer "$STATE" || note "the app could not be told yet"
   case "$rc" in
     0) [[ "$last" != "RESULT installed"* ]] || { tell "installed-${SEQUENCE:-resumed}" INFO "${VERSION:-the interrupted version} is installed"; tidy; } ;;
     3) # The next run asks again. With an update half done the site may be closed meanwhile.
@@ -122,18 +128,59 @@ tidy() {
 
 # -- 1. what is unfinished ---------------------------------------------------------------
 
+# With a person needed, or a pause, nothing is offered and nothing starts.
+HALTED=""
 if [ -e "$STATE/NEEDS-A-PERSON" ]; then
   tell needs-a-person CRIT "a person is still needed. $(head -n 1 "$STATE/NEEDS-A-PERSON")"
-  exit 0
+  HALTED=1
+elif [ -e "$STATE/journal" ]; then
+  update --resume
 fi
-[ ! -e "$STATE/journal" ] || update --resume
-[ ! -e "$STATE/PAUSED" ] || { note "paused"; exit 0; }
-
-# -- 2. the newest release that fits ---------------------------------------------------------
+[ ! -e "$STATE/PAUSED" ] || { note "paused"; HALTED=1; }
 
 [ -f "$STATE/installed" ] || { note "$STATE/installed is not there: the installation is not finished"; exit 1; }
-INSTALLED="$(sed -n 's/^SEQUENCE=//p' "$STATE/installed")"
-RUNNING="$(sed -n 's/^REVISION=//p' "$STATE/installed")"
+installed() { sed -n "s/^$1=//p" "$STATE/installed"; }
+INSTALLED="$(installed SEQUENCE)"
+RUNNING="$(installed REVISION)"
+
+# -- 2. what became of the last request ------------------------------------------------------
+
+# Taken, and then the power went before anything was changed.
+if [ -s "$STATE/request" ] && [ ! -s "$STATE/answer" ] && [ ! -e "$STATE/journal" ]; then
+  write_answer "$STATE" NOT_STARTED
+fi
+send_answer "$STATE" || note "the app could not be told yet"
+
+# A small question every minute, so that `manage.py` starts only when there is something to do.
+database="$(stack_container db)"
+DUE="$([ -z "$database" ] || timeout 60 docker exec "$database" psql -X -U juristid -d juristid -At -c \
+  "SELECT count(*) FROM version_update_updaterequest WHERE state = 'PENDING' AND not_before <= now()" \
+  </dev/null 2>/dev/null 8>&- || true)"
+[ "$DUE" = 1 ] || DUE=""
+
+# The app says which one it is, and ends one whose time is up; WAITING is the reason it then
+# shows. This comes before GitHub is asked: behind a long job, or with an app that does not
+# answer, a request would otherwise cost a call every minute, and GitHub allows an address 60
+# an hour without a login.
+WAITING="" ASKED=""
+if [ -n "$DUE" ]; then
+  if ! cycle_lock_is_free ||
+    { [ -d "$JURISTID_HOST_LOCK" ] && ! host_lock_is_stale && [[ "$(host_lock_owner)" != "owner=update "* ]]; }; then
+    WAITING=BUSY
+  elif [ -e "$STATE/no-answer" ]; then
+    WAITING=NO_CONTACT
+  fi
+  ASKED="$(app_command due ${WAITING:+--waiting "$WAITING"} </dev/null 2>"$STATE/due-errors")" ||
+    { note "the app could not be asked: $(tail -n 1 "$STATE/due-errors")"; ASKED=NOTHING; }
+  if [ "$ASKED" = NOTHING ]; then
+    DUE=""
+  elif [ -n "$HALTED" ] || [ "$WAITING" = BUSY ]; then
+    note "a request waits: ${WAITING:-halted}"
+    DUE=""
+  fi
+fi
+
+# -- 3. what can be installed ------------------------------------------------------------------
 
 # fetch URL FILE BYTES: over HTTPS only, redirects too, and never more than BYTES.
 fetch() {
@@ -143,112 +190,186 @@ fetch() {
   [ "$(wc -c <"$2.part")" -le "$3" ] || return 1
   mv -f -- "$2.part" "$2"
 }
+PAPERS=(release.json release.json.sig)
+[ "$KEY_CLASS" = test ] || PAPERS+=(publication.json publication.json.sig)
 # genuine SEQUENCE REVISION: may it follow REVISION here? The verifier's own status.
 genuine() {
-  local rc=0
-  "$SCRIPT_DIR/juristid-verify-release.sh" --release "$DOWNLOADS/$1/release.json" \
-    --signature "$DOWNLOADS/$1/release.json.sig" --signers "$SIGNERS" --key-class "$KEY_CLASS" \
+  local rc=0 dir="$DOWNLOADS/$1" also=()
+  [ "$KEY_CLASS" = test ] ||
+    also=(--publication "$dir/publication.json" --publication-signature "$dir/publication.json.sig")
+  "$SCRIPT_DIR/juristid-verify-release.sh" --release "$dir/release.json" \
+    --signature "$dir/release.json.sig" --signers "$SIGNERS" --key-class "$KEY_CLASS" \
     --installed-sequence "$INSTALLED" --running-revision "$2" \
-    --host-version "$(cat "$SCRIPT_DIR/HOST_VERSION")" >"$STATE/verify.log" 2>&1 || rc=$?
+    --host-version "$(cat "$SCRIPT_DIR/HOST_VERSION")" ${also[@]+"${also[@]}"} >"$STATE/verify.log" 2>&1 || rc=$?
   # The tag it came under has to be its own.
-  if [ "$rc" = 0 ] && [ "$(jq -r .sequence "$DOWNLOADS/$1/release.json")" != "$1" ]; then rc=1; fi
+  if [ "$rc" != 1 ] && [ "$(jq -r .sequence "$dir/release.json")" != "$1" ]; then rc=1; fi
   return "$rc"
 }
-field() { jq -r "$1" "$DOWNLOADS/$SEQUENCE/release.json"; }
+field() { jq -r "$2" "$DOWNLOADS/$1/release.json"; }
 
-if fetch "https://api.github.com/repos/$REPOSITORY/releases?per_page=100" "$STATE/releases.json" 20000000 &&
-  tags="$(jq -r '.[] | select(.draft | not) | .tag_name' "$STATE/releases.json" 2>/dev/null)"; then
-  printf '%s' "$NOW" >"$STATE/last-contact"
-else
-  [ -f "$STATE/last-contact" ] || printf '%s' "$NOW" >"$STATE/last-contact"
-  silent=$(((NOW - $(cat "$STATE/last-contact")) / 86400))
-  [ "$silent" -lt 3 ] || tell no-contact WARN "no contact with GitHub for $silent days"
-  note "GitHub did not answer"
+# archive SEQUENCE: its image archive is here, or is fetched now.
+archive() {
+  local name bytes
+  name="$(field "$1" .image.archive)"
+  bytes="$(field "$1" .image.archive_bytes)"
+  [ ! -f "$DOWNLOADS/$1/$name" ] || return 0
+  if [ "$(free_kib "$DOWNLOADS")" -lt $((MINIMUM_FREE_GIB * 1024 * 1024 + 2 * bytes / 1024)) ]; then
+    tell "space-$1" WARN "$(field "$1" .version) cannot be downloaded: not enough free space"
+    return 1
+  fi
+  fetch "https://github.com/$REPOSITORY/releases/download/$KEY_CLASS-$1/$name" \
+    "$DOWNLOADS/$1/$name" "$bytes" || { note "sequence $1 could not be downloaded yet"; return 1; }
+}
+
+# look: every release that fits the running version, newest first, into FITS. The ones that only
+# wait for newer host files go into WAITS_FOR_IT as well. 1 when GitHub did not answer.
+FITS=() WAITS_FOR_IT=" "
+look() {
+  local tags silent sequence file rc newer called_off passed=()
+  if fetch "https://api.github.com/repos/$REPOSITORY/releases?per_page=100" "$STATE/releases.json" 20000000 &&
+    tags="$(jq -r '.[] | select(.draft | not) | .tag_name' "$STATE/releases.json" 2>/dev/null)"; then
+    printf '%s' "$NOW" >"$STATE/last-contact"
+  else
+    [ -f "$STATE/last-contact" ] || printf '%s' "$NOW" >"$STATE/last-contact"
+    silent=$(((NOW - $(cat "$STATE/last-contact")) / 86400))
+    [ "$silent" -lt 3 ] || tell no-contact WARN "no contact with GitHub for $silent days"
+    note "GitHub did not answer"
+    return 1
+  fi
+  for sequence in $(sed -nE "s/^$KEY_CLASS-([1-9][0-9]{0,8})\$/\1/p" <<<"$tags" | sort -rnu | head -n 20); do
+    [ "$sequence" -gt "$INSTALLED" ] || break
+    ! grep -qx "$sequence" "$STATE/failed" 2>/dev/null || continue
+    mkdir -p "$DOWNLOADS/$sequence"
+    for file in "${PAPERS[@]}"; do
+      [ -f "$DOWNLOADS/$sequence/$file" ] ||
+        fetch "https://github.com/$REPOSITORY/releases/download/$KEY_CLASS-$sequence/$file" \
+          "$DOWNLOADS/$sequence/$file" 65536 || { note "sequence $sequence is not complete yet"; continue 2; }
+    done
+    rc=0
+    genuine "$sequence" "$RUNNING" || rc=$?
+    if [ "$rc" = 3 ]; then
+      WAITS_FOR_IT+="$sequence "
+    elif [ "$rc" != 0 ]; then
+      note "passed over $sequence: $(tail -n 1 "$STATE/verify.log")"
+      if grep -qE "no valid ($KEY_CLASS|publication) signature" "$STATE/verify.log"; then
+        tell "signature-$sequence" CRIT "release $sequence has no valid signature and is not offered"
+        rm -rf -- "${DOWNLOADS:?}/$sequence" # fetched again next time, in case it was cut short
+      else
+        passed+=("$sequence")
+      fi
+      continue
+    fi
+    called_off=0
+    for newer in ${passed[@]+"${passed[@]}"}; do
+      if genuine "$newer" "$(field "$sequence" .revision)" && [ "$(field "$newer" .is_return)" = true ]; then
+        note "sequence $sequence is called off by its return, $newer"
+        called_off=1
+      fi
+    done
+    [ "$called_off" = 1 ] || FITS+=("$sequence")
+  done
+}
+
+OFFER="$(cat "$STATE/offer" 2>/dev/null || true)"
+looked="$(cat "$STATE/looked" 2>/dev/null || echo 0)"
+silent_at="$(cat "$STATE/no-answer" 2>/dev/null || echo 0)"
+if [ -n "$DUE" ] && [ "$((NOW - silent_at))" -lt 290 ]; then
+  note "a request waits: GitHub did not answer, and is asked again in a few minutes"
+  DUE=""
+elif [ -z "$HALTED" ] && { [ -n "$DUE" ] || [ "$((NOW - looked))" -ge 890 ]; }; then
+  printf '%s' "$NOW" >"$STATE/looked"
+  if look; then
+    rm -f -- "$STATE/no-answer"
+    before="$OFFER" OFFER=""
+    for SEQUENCE in ${FITS[@]+"${FITS[@]}"}; do
+      [[ "$WAITS_FOR_IT" == *" $SEQUENCE "* ]] || archive "$SEQUENCE" || continue
+      OFFER="$SEQUENCE"
+      break
+    done
+    printf '%s' "$OFFER" >"$STATE/offer"
+    if [ -z "$OFFER" ]; then
+      note "nothing to install"
+    elif [[ "$WAITS_FOR_IT" == *" $OFFER "* ]]; then
+      tell "host-files-$OFFER" WARN "$(field "$OFFER" .version) waits for IT: newer host files are needed"
+    elif [ "$OFFER" != "$before" ]; then
+      tell "offered-$OFFER" INFO "$(field "$OFFER" .version) can be installed: an administrator starts it in the app"
+    fi
+  else
+    printf '%s' "$NOW" >"$STATE/no-answer"
+    DUE=""
+  fi
+fi
+# What was offered an hour ago may be installed, or have failed, by now.
+if [ -n "$HALTED" ] || [ -z "$OFFER" ] || [ "$OFFER" -le "$INSTALLED" ] ||
+  [ ! -f "$DOWNLOADS/$OFFER/release.json" ] || grep -qx "$OFFER" "$STATE/failed" 2>/dev/null; then
+  OFFER=""
+fi
+
+fingerprint() { sha256sum <"$DOWNLOADS/$1/release.json" | cut -d' ' -f1; }
+moment() { date -u -d "@$1" +%FT%TZ; }
+offer() {
+  [ -n "$OFFER" ] || { printf 'null'; return; }
+  local dir="$DOWNLOADS/$OFFER" waits=false paper=/dev/null
+  [ ! -f "$dir/publication.json" ] || paper="$dir/publication.json"
+  [ "$(field "$OFFER" .host_version)" -le "$(cat "$SCRIPT_DIR/HOST_VERSION")" ] || waits=true
+  # The administrator reads every version's changes down to the running one. A return takes some
+  # away, and names none.
+  # shellcheck disable=SC2016 # $names belong to jq
+  jq --arg fingerprint "$(fingerprint "$OFFER")" --arg running "$RUNNING" --argjson waits "$waits" \
+    --arg here "$(moment "$(stat -c %Y "$dir/release.json")")" --slurpfile paper "$paper" '
+    {sequence, version, is_return, fingerprint: $fingerprint, needs_host_files: $waits,
+      published_at: ($paper[0].published_at // $here), urgent: ($paper[0].urgent // false),
+      night_allowed: (.data_steps == [] and (.migrations == [] or .previous_works_on_schema)),
+      changes: (if .is_return then [] else
+        (.changes | map(.revision) | index($running)) as $end
+        | .changes[0:($end // (.changes | length))] | map(.lines[]) end)}' "$dir/release.json"
+}
+contact=null
+[ ! -f "$STATE/releases.json" ] || contact="\"$(moment "$(cat "$STATE/last-contact")")\""
+at="$(installed INSTALLED_AT)"
+# shellcheck disable=SC2016 # $names belong to jq
+offer | jq --ascii-output --arg version "$(installed VERSION)" --arg at "$at" --argjson contact "$contact" \
+  --arg from "$NIGHT_FROM" --arg until "$NIGHT_UNTIL" '
+  {running: {version: $version, installed_at: (if $at == "" then null else $at end)},
+    contact_at: $contact, night_from: $from, night_until: $until, offer: .}' >"$STATE/report.new"
+if ! cmp -s "$STATE/report.new" "$STATE/report" ||
+  [ "$((NOW - $(cat "$STATE/reported" 2>/dev/null || echo 0)))" -ge 890 ]; then
+  if app_command report <"$STATE/report.new" >/dev/null 2>"$STATE/report-errors"; then
+    mv -f -- "$STATE/report.new" "$STATE/report"
+    printf '%s' "$NOW" >"$STATE/reported"
+  else
+    note "the app did not take the report: $(tail -n 1 "$STATE/report-errors")"
+  fi
+fi
+
+# -- 4. the request ---------------------------------------------------------------------------------
+
+[ -n "$DUE" ] || exit 0
+[[ "$ASKED" =~ ^([0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})\ ([1-9][0-9]{0,8})\ ([0-9a-f]{64})$ ]] ||
+  { note "the app's answer cannot be read"; exit 0; }
+ID="${BASH_REMATCH[1]}" SEQUENCE="${BASH_REMATCH[3]}" FINGERPRINT="${BASH_REMATCH[4]}"
+
+printf '%s' "$ID" >"$STATE/request"
+# decline REASON TEXT: it does not start, and the app is told why.
+decline() {
+  note "the request is declined: $2"
+  write_answer "$STATE" NOT_STARTED "$1"
+  send_answer "$STATE" || note "the app could not be told yet"
+  exit 0
+}
+# Still published, still fits, and the very release that was on the page.
+[[ " ${FITS[*]-} " == *" $SEQUENCE "* && "$WAITS_FOR_IT" != *" $SEQUENCE "* ]] ||
+  decline WITHDRAWN "sequence $SEQUENCE is not one to install any more"
+[ "$(fingerprint "$SEQUENCE")" = "$FINGERPRINT" ] || decline WITHDRAWN "sequence $SEQUENCE is another release now"
+archive "$SEQUENCE" || decline NO_CONTACT "its archive is not here"
+VERSION="$(field "$SEQUENCE" .version)"
+rc=0
+app_command start "$ID" </dev/null >/dev/null 2>"$STATE/due-errors" || rc=$?
+if [ "$rc" = 3 ]; then
+  rm -f -- "$STATE/request"
+  note "the request was cancelled"
   exit 0
 fi
-
-SEQUENCE="" passed=() chosen=0
-for SEQUENCE in $(sed -nE "s/^$KEY_CLASS-([1-9][0-9]{0,8})\$/\1/p" <<<"$tags" | sort -rnu | head -n 20); do
-  [ "$SEQUENCE" -gt "$INSTALLED" ] || break
-  ! grep -qx "$SEQUENCE" "$STATE/failed" 2>/dev/null || continue
-  mkdir -p "$DOWNLOADS/$SEQUENCE"
-  for file in release.json release.json.sig; do
-    [ -f "$DOWNLOADS/$SEQUENCE/$file" ] ||
-      fetch "https://github.com/$REPOSITORY/releases/download/$KEY_CLASS-$SEQUENCE/$file" \
-        "$DOWNLOADS/$SEQUENCE/$file" 65536 || { note "sequence $SEQUENCE is not complete yet"; continue 2; }
-  done
-  rc=0
-  genuine "$SEQUENCE" "$RUNNING" || rc=$?
-  if [ "$rc" = 3 ]; then
-    tell "host-files-$SEQUENCE" WARN "an update waits for IT: newer host files are needed. $(tail -n 1 "$STATE/verify.log")"
-    exit 0
-  elif [ "$rc" != 0 ]; then
-    note "passed over $SEQUENCE: $(tail -n 1 "$STATE/verify.log")"
-    if grep -q "no valid $KEY_CLASS signature" "$STATE/verify.log"; then
-      tell "signature-$SEQUENCE" CRIT "release $SEQUENCE has no valid signature and is not installed"
-      rm -rf -- "${DOWNLOADS:?}/$SEQUENCE" # fetched again next time, in case it was cut short
-    else
-      passed+=("$SEQUENCE")
-    fi
-    continue
-  fi
-  chosen=1
-  for newer in ${passed[@]+"${passed[@]}"}; do
-    if genuine "$newer" "$(field .revision)" &&
-      [ "$(jq -r .is_return "$DOWNLOADS/$newer/release.json")" = true ]; then
-      note "sequence $SEQUENCE is called off by its return, $newer"
-      chosen=0
-    fi
-  done
-  [ "$chosen" = 0 ] || break
-done
-[ "$chosen" = 1 ] || { note "nothing to install"; exit 0; }
-
-# -- 3. its archive, ahead of time --------------------------------------------------------------
-
-VERSION="$(field .version)"
-ARCHIVE="$(field .image.archive)"
-BYTES="$(field .image.archive_bytes)"
-if [ ! -f "$DOWNLOADS/$SEQUENCE/$ARCHIVE" ]; then
-  if [ "$(free_kib "$DOWNLOADS")" -lt $((MINIMUM_FREE_GIB * 1024 * 1024 + 2 * BYTES / 1024)) ]; then
-    tell "space-$SEQUENCE" WARN "$VERSION cannot be downloaded: not enough free space"
-    exit 0
-  fi
-  fetch "https://github.com/$REPOSITORY/releases/download/$KEY_CLASS-$SEQUENCE/$ARCHIVE" \
-    "$DOWNLOADS/$SEQUENCE/$ARCHIVE" "$BYTES" || { note "$VERSION could not be downloaded yet"; exit 0; }
-fi
-
-# -- 4. is it time? ---------------------------------------------------------------------------------
-
-minutes() { printf '%s' "$((10#${1%:*} * 60 + 10#${1#*:}))"; }
-is_night() {
-  local now from until
-  now="$(minutes "$(date -d "@$NOW" +%H:%M)")"
-  from="$(minutes "$NIGHT_FROM")"
-  until="$(minutes "$NIGHT_UNTIL")"
-  if [ "$from" -le "$until" ]; then
-    [ "$now" -ge "$from" ] && [ "$now" -lt "$until" ]
-  else
-    [ "$now" -ge "$from" ] || [ "$now" -lt "$until" ]
-  fi
-}
-is_time() {
-  local at
-  case "$(field .kind)" in
-    urgent) return 0 ;;
-    ordinary) is_night ;;
-    chosen)
-      at="$(date -d "$(field .not_before)" +%s)"
-      [ "$NOW" -ge "$at" ] || return 1
-      [ "$NOW" -ge $((at + 7200)) ] || return 0
-      if [ "$(field '.data_steps | length')" != 0 ]; then
-        tell "missed-$SEQUENCE" WARN "$VERSION changes data and missed its chosen time. It waits for a new release with a new time"
-        return 1
-      fi
-      is_night
-      ;;
-    *) return 1 ;;
-  esac
-}
-is_time || { note "$VERSION waits for its time"; exit 0; }
+# Not reached: whether it was taken is not known, so the next run says it did not start.
+[ "$rc" = 0 ] || { note "the app could not be reached"; exit 0; }
 update --release-dir "$DOWNLOADS/$SEQUENCE"

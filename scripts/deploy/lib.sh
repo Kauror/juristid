@@ -155,6 +155,46 @@ host_lock_is_our_updates() {
   [[ "$(host_lock_owner)" == "owner=update pid=$PPID "* ]]
 }
 
+# -- what the updater and the app tell each other (docs/adr/0275) --
+#
+# `request` holds the id of the request being carried out, from before the start until the app
+# has heard how it ended; `answer` holds what it has still to hear. Both are written here
+# first, so an answer outlives a power cut and a database that was put back.
+
+# stack_container SERVICE: the running container of that service.
+stack_container() {
+  docker ps --filter status=running --filter "label=com.docker.compose.project=$JURISTID_PRODUCTION_PROJECT" \
+    --filter "label=com.docker.compose.service=$1" --filter label=com.docker.compose.oneoff=False \
+    --format '{{.ID}}' | sed -n 1p
+}
+# app_command ARGS…: `manage.py version_update ARGS` in the running web container, stdin and all.
+# Status 3 is the app's own no; any other but 0 means it was not reached.
+app_command() {
+  local web
+  web="$(stack_container web)"
+  [ -n "$web" ] || return 1
+  timeout --kill-after=10 120 docker exec -i "$web" python manage.py version_update "$@" 7>&- 8>&-
+}
+# write_answer STATE_DIR STATE [REASON]: for the request at hand, if there is one.
+write_answer() {
+  [ -s "$1/request" ] || return 0
+  printf '%s %s %s %s\n' "$(cat "$1/request")" "$2" "${3:--}" "$(date -u +%FT%TZ)" >"$1/answer.new"
+  sync "$1/answer.new" 2>/dev/null || sync
+  mv -f -- "$1/answer.new" "$1/answer"
+}
+# send_answer STATE_DIR: 0 when the app has it, or will never take it.
+send_answer() {
+  local id state reason at rc=0 also=()
+  [ -s "$1/answer" ] || return 0
+  read -r id state reason at <"$1/answer"
+  [ "$reason" = - ] || also=(--reason "$reason")
+  app_command result "$id" "$state" --at "$at" ${also[@]+"${also[@]}"} </dev/null >/dev/null 2>"$1/answer-errors" || rc=$?
+  [ "$rc" = 0 ] || [ "$rc" = 3 ] || return 1
+  [ "$rc" = 0 ] || note "the app did not take the answer $state: $(tail -n 1 "$1/answer-errors")"
+  rm -f -- "$1/answer"
+  [ "$state" = WATCHING ] || rm -f -- "$1/request"
+}
+
 # The nightly cycle's lock (docs/adr/0229 §5): one file, `flock`, held on file
 # descriptor 7 for the whole life of whoever takes it. The nightly cycle holds
 # it from its start to its end; a release (the kit's d1/d2) and a restore take
