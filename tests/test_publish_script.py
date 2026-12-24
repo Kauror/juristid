@@ -275,7 +275,7 @@ def test_a_version_is_published_from_the_page_to_a_live_server(server):
     server.put("tag-live-6", '{"draft": false, "published_at": "2026-12-25T12:02:00Z"}')
     server.minute()
     # The page shows it as published before it hears that it was done.
-    assert server.heard() == ["offer new", "offer new", "offer 2026-12-25T12:02:00Z", "DONE "]
+    assert server.heard() == ["offer new", "offer 2026-12-25T12:02:00Z", "DONE "]
 
 
 def test_no_secret_is_left_behind_or_on_a_command_line(server):
