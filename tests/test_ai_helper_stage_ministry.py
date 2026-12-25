@@ -691,3 +691,14 @@ def test_beside_the_american_chamber_only_kodas_row_is_sent(riigikogu):
     assert "Ameerika" not in prompt
     row = ProposalOutcome.objects.get()
     assert (row.official, row.evidence_level) == (True, EvidenceLevel.DIRECT)
+
+
+@pytest.mark.parametrize("turn", [1, -1])
+def test_the_files_read_do_not_depend_on_the_order_listed(turn):
+    rows = [
+        _text(f"SK_lisa_{n}.docx", title=f"Seletuskirja lisa {n} (märkused) docx", uuid_=uuid_)
+        for n, uuid_ in ((1, "z"), (2, "y"), (3, "x"), (4, "w"))
+    ]
+    rows.append(_text("SK_lisa_1b.docx", title="Seletuskirja lisa 1 (märkused) docx", uuid_="a"))
+    found = stage_ministry.candidates({"texts": rows[::turn]})
+    assert [c.file_uuid for c in found] == ["a", "y", "x"]

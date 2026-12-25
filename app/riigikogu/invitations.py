@@ -118,7 +118,10 @@ def _digest(meta: dict[str, Any]) -> str:
 
 def _letter_file(detail: dict[str, Any]) -> dict[str, Any] | None:
     """The file to read: HTML first (the letter itself), then PDF, then Word."""
-    files = [f for f in detail.get("files") or [] if isinstance(f, dict) and f.get("uuid")]
+    files = sorted(
+        (f for f in detail.get("files") or [] if isinstance(f, dict) and f.get("uuid")),
+        key=lambda f: str(f["uuid"]),  # the API's own order changes between answers
+    )
     for suffixes in ((".html", ".htm"), (".pdf",), (".docx",), (".txt",)):
         for one in files:
             if str(one.get("fileName") or "").casefold().endswith(suffixes):

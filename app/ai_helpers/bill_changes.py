@@ -32,7 +32,7 @@ from app.ai_helpers import runner
 from app.ai_helpers.enums import Helper
 from app.ai_helpers.models import BILLS_MAX, HelperSwitch
 from app.core import failures
-from app.riigikogu import analysis, bills, client, documents, versions
+from app.riigikogu import analysis, bills, client, documents, file_order, versions
 from app.riigikogu.enums import AnalysisStatus, AnalysisType, TextStatus
 from app.riigikogu.models import Analysis, Bill
 
@@ -90,9 +90,9 @@ def texts_of(detail: dict[str, Any]) -> list[Candidate]:
     return [best[r] for r in READING_ORDER if r in best]
 
 
-def _rank(candidate: Candidate) -> int:
-    name = candidate.file_name.casefold()
-    return next(i for i, suffix in enumerate(PREFERRED) if name.endswith(suffix))
+def _rank(candidate: Candidate) -> tuple[int, str]:
+    """Word first; between equals the file's id, never the order the API listed them in."""
+    return file_order.suffix_rank(candidate.file_name, PREFERRED), candidate.file_uuid
 
 
 def _source(candidate: Candidate, budget: client.Budget) -> analysis.Source | None:

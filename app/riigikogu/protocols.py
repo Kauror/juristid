@@ -129,7 +129,10 @@ def read_protocol(
     )
     if not isinstance(detail, dict):
         raise client.FetchError("Riigikogu protokolli vastus on võõra kujuga")
-    files = [f for f in detail.get("files") or [] if isinstance(f, dict) and f.get("uuid")]
+    files = sorted(
+        (f for f in detail.get("files") or [] if isinstance(f, dict) and f.get("uuid")),
+        key=lambda f: str(f["uuid"]),  # the API's own order changes between answers
+    )
     chosen = next(
         (
             f

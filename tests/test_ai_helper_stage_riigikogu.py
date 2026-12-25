@@ -630,3 +630,14 @@ def test_an_entry_is_kodas_only_under_kodas_own_name():
         entry("Eesti Kaubandus-Tööstuskoda, Ameerika Kaubanduskoda Eestis")
     )
     assert not stage_riigikogu.shared(entry("Eesti Kaubandus- ja Tööstuskoda"))
+
+
+@pytest.mark.parametrize("turn", [1, -1])
+def test_the_list_of_amendments_does_not_depend_on_the_order_listed(turn):
+    rows = [
+        _text("892_mede_loetelu.pdf", "SECOND_READING", "a"),
+        _text("892_mede_loetelu_2.docx", "SECOND_READING", "c"),
+        _text("892_mede_loetelu.docx", "SECOND_READING", "b"),
+    ]
+    found = stage_riigikogu.amendment_list({"texts": rows[::turn]}, "SECOND_READING")
+    assert found is not None and found.file_uuid == "b"

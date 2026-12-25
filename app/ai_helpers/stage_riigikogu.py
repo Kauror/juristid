@@ -43,7 +43,14 @@ from typing import Any
 from django.utils import timezone
 
 from app.ai_helpers import outcomes, runner
-from app.ai_helpers.bill_changes import PREFERRED, READING_ORDER, Candidate, _source, texts_of
+from app.ai_helpers.bill_changes import (
+    PREFERRED,
+    READING_ORDER,
+    Candidate,
+    _rank,
+    _source,
+    texts_of,
+)
 from app.ai_helpers.enums import ProposalStage
 from app.ai_helpers.models import HelperSwitch, KodaProposal, ProposalOutcome
 from app.core import failures
@@ -305,8 +312,7 @@ def amendment_list(detail: dict[str, Any], newest: str) -> Candidate | None:
 def _later(one: Candidate, other: Candidate) -> bool:
     if one.reading != other.reading:
         return READING_ORDER.index(one.reading) > READING_ORDER.index(other.reading)
-    rank = [n.casefold().endswith(PREFERRED[0]) for n in (one.file_name, other.file_name)]
-    return rank[0] and not rank[1]
+    return _rank(one) < _rank(other)
 
 
 def kodas(entry: evidence.Entry) -> bool:
