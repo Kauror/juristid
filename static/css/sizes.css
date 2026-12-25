@@ -132,7 +132,7 @@ a.railcard__add {
 /* ---- the phone view ----------------------------------------------------- */
 
 @media (max-width: 860px) {
-  /* Emblem, «Uus teema», feedback, bell and person on one line; the menu under
+  /* Emblem, «Uus teema», bell and person on one line; the menu under
      it and the search under that. */
   .topbar {
     gap: var(--spacing-1) var(--spacing-2);
