@@ -12,7 +12,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-from e2e.conftest import SANDRA, sign_in
+from e2e.conftest import SANDRA, close_disclosure, open_disclosure, sign_in
 
 pytestmark = pytest.mark.e2e
 
@@ -240,3 +240,97 @@ def test_a_page_that_cannot_follow_a_saved_change_is_read_again(board):
     _loaded(page)
     assert len(sent) == 1
     assert _names(page) == [BLOCKS[1], BLOCKS[0], *BLOCKS[2:]]
+
+
+def test_a_figure_of_minu_statistika_goes_to_the_board(page, base_url):
+    sign_in(page, base_url, SANDRA)
+    _clear(page, base_url)
+    page.goto(f"{base_url}/minu-asjad/statistika/")
+    page.get_by_role("button", name=re.compile("^Lisa statistika.*Tähtaja ületanud$")).click()
+    link = page.get_by_role("link", name=re.compile("^Töölaual.*Tähtaja ületanud$"))
+    expect(link).to_be_focused()
+    link.click()
+    _loaded(page)
+    tile = _tile(page, "Tähtaja ületanud")
+    expect(tile.locator(".board__foot")).to_contain_text("Hetkeseis")
+    value = tile.locator(".metric__value").inner_text()
+    tile.locator(".metric__value").click()
+    card = page.locator('.mystats__card[data-figure="ule-tahtaja"]')
+    expect(card.locator(".mystats__value")).to_have_text(value)
+    _clear(page, base_url)
+
+
+def test_suggestions_are_added_hidden_and_brought_back(page, base_url):
+    sign_in(page, base_url, SANDRA)
+    _clear(page, base_url)
+    _bring_back(page)
+    hints = page.locator("[data-board-hint]")
+    count = hints.count()
+    assert count >= 7
+    first = hints.first
+    expect(first.get_by_role("heading")).to_have_text("Minu saadetud arvamused")
+    expect(first.locator(".boardhints__number")).to_be_visible()
+
+    first.get_by_role("button", name="Peida").click()
+    expect(hints).to_have_count(count - 1)
+    expect(hints.first.get_by_role("button", name="Peida")).to_be_focused()
+    hints.first.get_by_role("button", name="Lisa").click()
+    expect(page.get_by_role("heading", name="Minu lõpetatud teemad", exact=True)).to_have_count(1)
+    page.reload()
+    expect(hints).to_have_count(count - 2)
+
+    _bring_back(page)
+    expect(hints).to_have_count(count - 1)  # the added one stands on the board
+    while hints.count():
+        left = hints.count()
+        hints.first.get_by_role("button", name="Peida").click()
+        expect(hints).to_have_count(left - 1)
+    expect(page.locator("[data-board-hints]")).to_have_count(0)
+    _bring_back(page)
+    expect(hints).to_have_count(count - 1)
+    _clear(page, base_url)
+
+
+def test_the_suggestions_figures_come_last_and_only_to_an_open_row(page, base_url):
+    sign_in(page, base_url, SANDRA)
+    _clear(page, base_url)
+    _bring_back(page)
+    for _ in range(2):
+        with page.expect_navigation():
+            page.locator("[data-board-hint]").first.get_by_role("button", name="Lisa").click()
+        page.wait_for_load_state("networkidle")
+    asked: list[str] = []
+    page.on(
+        "request",
+        lambda request: (
+            asked.append("soovitused" if "/soovitused/" in request.url else "plokk")
+            if "/toolaud/" in request.url and request.headers.get("hx-request")
+            else None
+        ),
+    )
+    figure = page.locator("[data-board-hint]").first.locator(".boardhints__number")
+    page.goto(f"{base_url}/statistika/toolaud/")
+    expect(figure).to_be_visible()
+    assert asked == ["plokk", "plokk", "soovitused"]
+
+    row = page.locator("#board-hints")
+    with page.expect_response(lambda response: response.request.method == "POST"):
+        close_disclosure(row)  # the fold is remembered
+    asked.clear()
+    page.reload()
+    page.wait_for_load_state("networkidle")
+    assert asked == ["plokk", "plokk"]
+    with page.expect_response(lambda response: response.request.method == "POST"):
+        open_disclosure(row)
+    expect(figure).to_be_visible()
+    assert asked == ["plokk", "plokk", "soovitused"]
+    _clear(page, base_url)
+
+
+def _bring_back(page) -> None:
+    again = page.locator(".board__again")
+    if again.get_attribute("hidden") is not None:
+        return
+    page.locator("summary", has_text="Lisa plokk").click()
+    with page.expect_navigation():
+        again.click()

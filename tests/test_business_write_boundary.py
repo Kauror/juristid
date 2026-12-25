@@ -1796,6 +1796,7 @@ CLASSIFIED_ELSEWHERE: dict[str, str] = {
     "reporting:board_move": "C: the signed-in person's own tile",
     "reporting:board_view": "C: the signed-in person's own tile",
     "reporting:board_period": "C: the period of the signed-in person's own board",
+    "reporting:board_hide_suggestion": "C: a suggestion the signed-in person put away",
     "accounts:reset_disclosures": "C: resets the signed-in person's own block states",
     # C — «Tagasiside» (docs/adr/0263): comments about the app itself, left on
     # any page by any signed-in persona. Not business content: nothing about a

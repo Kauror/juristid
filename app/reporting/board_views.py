@@ -26,6 +26,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST, require_safe
 
+from app.accounts import disclosures
 from app.core.decorators import viewer_for
 from app.core.statement_timeout import bounded_statement_timeout, timed_out
 from app.reporting import board, board_blocks, board_reading, facts_cache, view_choices, views
@@ -37,7 +38,12 @@ from app.reporting.opinion_stats import FIRST_YEAR
 #: What `static/js/stat-board.js` sends with a change it will draw itself.
 SCRIPT_HEADER = "X-Toolaud"
 
-ADD_GROUPS = (("arvamused", "Ülevaade"), ("teemad", "Teemad"), ("tegevus", "Tegevus"))
+ADD_GROUPS = (
+    ("oma", "Minu statistika"),
+    ("arvamused", "Ülevaade"),
+    ("teemad", "Teemad"),
+    ("tegevus", "Tegevus"),
+)
 
 
 def _scripted(request: HttpRequest) -> bool:
@@ -59,6 +65,8 @@ def show(request: HttpRequest) -> HttpResponse:
     tiles = board.tiles(request.user)
     standing = {tile.key for tile in tiles if not tile.recipe}
     offered = board_blocks.offered(context)
+    may_suggest = {block.key for block in offered} & set(board_blocks.SUGGESTIONS) - standing
+    hidden = may_suggest & set(settings.hidden_suggestions)
     return render(
         request,
         "reporting/board.html",
@@ -71,6 +79,13 @@ def show(request: HttpRequest) -> HttpResponse:
                 {"tile": tile, "label": _label(tile), "title": tile.title or _label(tile)}
                 for tile in tiles
             ],
+            "suggestions": [
+                {"key": key, "name": name, "own": board_blocks.BLOCKS[key].is_own}
+                for key, name in board_blocks.SUGGESTIONS.items()
+                if key in may_suggest - hidden
+            ],
+            "suggestions_open": disclosures.is_open(request, "reporting.board_suggestions"),
+            "suggestions_hidden": bool(hidden),
             "new_tile": request.GET.get("uus", ""),
             "add_groups": [
                 {
@@ -153,6 +168,32 @@ def _draw(
     )
 
 
+@require_safe
+@login_required
+@never_cache
+def suggestions(request: HttpRequest) -> HttpResponse:
+    """The figures of the suggestions named in ``plokk``, for the row the page has drawn."""
+    keys = [key for key in request.GET.getlist("plokk") if key in board_blocks.SUGGESTIONS]
+    context = ctx.from_params(viewer_for(request), {})
+    keys = [key for key in keys if board_blocks.may_add(board_blocks.BLOCKS[key], context)]
+    try:
+        with (
+            facts_cache.reading_only(),
+            bounded_statement_timeout(board_reading.STATEMENT_TIMEOUT_MS),
+        ):
+            found = board_reading.suggested_figures(
+                viewer_for(request),
+                keys,
+                board.settings_for(request.user).period,
+                timezone.localdate(),
+            )
+    except OperationalError as error:
+        if not timed_out(error):
+            raise
+        found = {}  # the row still offers each one, without its figure
+    return render(request, "reporting/_board_suggested.html", {"found": found})
+
+
 # ---------------------------------------------------------------------------
 # Changes
 # ---------------------------------------------------------------------------
@@ -168,6 +209,9 @@ def add(request: HttpRequest) -> HttpResponse:
         recipe = board_blocks.recipe(block, params)
     except board_blocks.UnknownBlock:
         return HttpResponseBadRequest("Tundmatu plokk.")
+    # A suggestion is added under the name it was offered by.
+    offered_as = board_blocks.SUGGESTIONS if "soovitus" in request.GET else {}
+    name = offered_as.get(block.key, block.label)
     context = ctx.from_params(viewer_for(request), recipe)
     if context.owner_unreadable or not board_blocks.may_add(block, context):
         return HttpResponseBadRequest("Tundmatu plokk.")
@@ -175,12 +219,13 @@ def add(request: HttpRequest) -> HttpResponse:
         request,
         lambda: board.add(
             request.user,
-            BoardTileKind.BLOCK,
+            BoardTileKind.OWN if block.is_own else BoardTileKind.BLOCK,
             block.key,
             recipe,
             width=block.width,
             # It opens as the person already keeps the block on its own page.
             view=view_choices.stored(request).get(block.key, ""),
+            title=name if name != block.label else "",
         ),
     )
 
@@ -257,4 +302,23 @@ def set_period(request: HttpRequest) -> HttpResponse:
         board.set_period(request.user, params, timezone.localdate())
     except board.Refused:
         return HttpResponseBadRequest("Tundmatu periood.")
+    return redirect("reporting:board")
+
+
+@login_required
+@require_POST
+def hide_suggestion(request: HttpRequest) -> HttpResponse:
+    try:
+        board.hide_suggestion(request.user, str(request.POST.get("plokk", "")))
+    except board.Refused:
+        return HttpResponseBadRequest("Tundmatu soovitus.")
+    if _scripted(request):
+        return HttpResponse(status=204)
+    return redirect("reporting:board")
+
+
+@login_required
+@require_POST
+def show_suggestions(request: HttpRequest) -> HttpResponse:
+    board.show_suggestions(request.user)
     return redirect("reporting:board")

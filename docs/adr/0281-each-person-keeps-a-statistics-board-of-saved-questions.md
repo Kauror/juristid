@@ -37,7 +37,15 @@ each. The owner wants one page of a person's own choosing.
 8. **A tile's view is its own**, apart from the block's page (ADR 0262). It starts as the person keeps the block there.
 9. **Both tables are private**: outside the full export's shared part and withheld from the MCP reader role, because
    which figures a person follows and what they call them is their own.
-10. The board works without a script except for the figures themselves: every change is a form.
+10. **The person's own figures** (ADR 0223) stand on the board as a second kind of tile. Such a tile keeps the figure's
+    key and nothing else: it is read by `my_statistics` for whoever is signed in, so no request can name a person. The
+    board's period is written as that page writes one, a calendar year as a year, so the comparison is the page's own.
+    A figure known for today only says «Hetkeseis» and reads today under any period.
+11. **Suggestions**: eight ready tiles, one fixed list in code (`board_blocks.SUGGESTIONS`), each with the reader's own
+    figure. The row is drawn with the page. One request fills in its figures, after the tiles' own, and only once the
+    row is open. A suggestion added or hidden leaves the row for good (`BoardSettings.hidden_suggestions`), also when
+    the tile is removed later; «Näita soovitusi uuesti» brings back all that do not stand on the board.
+12. The board works without a script except for the figures themselves: every change is a form.
 
 ## Consequences
 

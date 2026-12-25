@@ -1,6 +1,7 @@
 """What can stand on «Minu statistika töölaud» (docs/adr/0281).
 
-A closed list: Ülevaade's panels, and the blocks and cards of Teemad and Tegevus.
+A closed list: Ülevaade's panels, the blocks and cards of Teemad and Tegevus, and the
+signed-in person's own figures from «Minu statistika» (docs/adr/0223).
 Ajalugu and Andmekvaliteet describe the data rather than Koda's work and stay in
 Haldus. A tile names one of these by key; anything else is refused before a write.
 
@@ -12,6 +13,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from app.matters.my_statistics import OWN
 from app.reporting import context as ctx
 from app.reporting import proposal_outcomes, services
 from app.reporting.chart_spec import GROUPS, PANEL_TITLES
@@ -29,10 +31,21 @@ COMPARISON = "comparison"
 TREND = "trend"
 COMPOSITION = "composition"
 MATRIX = "matrix"
+OWN_FIGURE = "own"
 
 ULEVAADE_PREFIX = "ulevaade-"
 SUCCESS_KEY = f"{ULEVAADE_PREFIX}arvestamine"
 PROPOSALS_KEY = f"{ULEVAADE_PREFIX}ettepanekud"
+
+OWN_PREFIX = "oma-"
+OWN_TAB = "oma"
+#: On the board an own figure stands beside the department's, so four say whose they are.
+_OWN_LABELS = {
+    "saadetud": "Minu saadetud arvamused",
+    "lopetatud": "Minu lõpetatud teemad",
+    "uued": "Minu uued teemad",
+    "menetluses": "Minu menetluses teemad",
+}
 
 #: The filters a block of Ülevaade keeps; the trend range only means something to a trend.
 PARAM_JURIST = "jurist"
@@ -58,7 +71,7 @@ MAX_FILTER_LENGTH = 200
 class Block:
     key: str
     label: str
-    #: The Statistika tab the block stands on (`views.TABS`).
+    #: The Statistika tab the block stands on (`views.TABS`), or `OWN_TAB`.
     tab: str
     kind: str
     #: Thirds of the board a new tile takes.
@@ -68,6 +81,11 @@ class Block:
     def is_opinion(self) -> bool:
         """Read by Ülevaade's own reader rather than by a catalogued metric."""
         return self.tab == "arvamused"
+
+    @property
+    def is_own(self) -> bool:
+        """The signed-in person's own figure: no filter, and nobody else's to ask for."""
+        return self.kind == OWN_FIGURE
 
     @property
     def department_only(self) -> bool:
@@ -99,6 +117,18 @@ def _opinion_blocks() -> list[Block]:
     return blocks
 
 
+def _own_blocks() -> list[Block]:
+    return [
+        Block(
+            f"{OWN_PREFIX}{figure.key}",
+            _OWN_LABELS.get(figure.key, figure.label),
+            OWN_TAB,
+            OWN_FIGURE,
+        )
+        for figure in OWN
+    ]
+
+
 def _metric_blocks() -> list[Block]:
     groups: tuple[tuple[str, str, int, list[str]], ...] = (
         ("teemad", CARD, 1, services.MATTERS_CARDS),
@@ -126,7 +156,23 @@ def _metric_blocks() -> list[Block]:
 
 
 #: Every block by key, in the order its tab draws it.
-BLOCKS: dict[str, Block] = {block.key: block for block in (*_opinion_blocks(), *_metric_blocks())}
+BLOCKS: dict[str, Block] = {
+    block.key: block for block in (*_opinion_blocks(), *_metric_blocks(), *_own_blocks())
+}
+
+#: What the board offers a reader before they have chosen anything (plan of 25.12.2026):
+#: the block, and the name it is offered and added under. The same list for everybody,
+#: each with the reader's own figure.
+SUGGESTIONS: dict[str, str] = {
+    "oma-saadetud": BLOCKS["oma-saadetud"].label,
+    "oma-lopetatud": BLOCKS["oma-lopetatud"].label,
+    "oma-uued": BLOCKS["oma-uued"].label,
+    "oma-menetluses": BLOCKS["oma-menetluses"].label,
+    "oma-ule-tahtaja": BLOCKS["oma-ule-tahtaja"].label,
+    "ulevaade-kuud": "Arvamused kuude kaupa",
+    "ulevaade-saatjad": "Arvamused saatja järgi",
+    SUCCESS_KEY: BLOCKS[SUCCESS_KEY].label,
+}
 
 
 class UnknownBlock(ValueError):
@@ -146,6 +192,8 @@ def recipe(block: Block, params: Mapping[str, str]) -> dict[str, str]:
     Only what the block's own page reads, and never the period. A department-only block
     under one lawyer's filter does not exist on the page and is refused here (ADR 0264).
     """
+    if block.is_own:
+        return {}
     if block.is_opinion:
         names: tuple[str, ...] = (PARAM_JURIST,)
         if block.kind == TREND_PANEL:
@@ -172,11 +220,11 @@ def offered(context: ReportingContext) -> list[Block]:
         block
         for block in BLOCKS.values()
         if (department or not block.department_only)
-        and (block.is_opinion or not services.withheld(block.key, context))
+        and (block.is_opinion or block.is_own or not services.withheld(block.key, context))
     ]
 
 
 def may_add(block: Block, context: ReportingContext) -> bool:
     if block.department_only:
         return proposal_outcomes.department_wide()
-    return block.is_opinion or not services.withheld(block.key, context)
+    return block.is_opinion or block.is_own or not services.withheld(block.key, context)

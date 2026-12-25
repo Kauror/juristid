@@ -12,7 +12,7 @@ change also works without a script.
 {% endcomment %}
 
 {% block content %}
-<div class="page">
+<div class="page" id="board-page">
   <h1 class="visually-hidden">Minu statistika töölaud</h1>
   {% include "reporting/_tabs.html" with band=1 %}
 
@@ -24,6 +24,7 @@ change also works without a script.
     <details class="rangepicker" data-uxpopover>
       <summary class="statchip">Lisa plokk <span class="statchip__caret" aria-hidden="true">▾</span></summary>
       <div class="rangepicker__menu board__add">
+        <button type="submit" class="rangepicker__item board__again" form="board-form" formaction="{% url 'reporting:board_show_suggestions' %}"{% if not suggestions_hidden %} hidden{% endif %}>Näita soovitusi uuesti</button>
         {% for group in add_groups %}
           <div role="group" aria-labelledby="lisa-{{ forloop.counter }}">
             <p class="board__addhead" id="lisa-{{ forloop.counter }}">{{ group.label }}</p>
@@ -36,12 +37,18 @@ change also works without a script.
     </details>
   </div>
 
+  {% if not tiles %}
+    <p class="empty">Töölaual ei ole veel midagi.</p>
+  {% endif %}
+  {% if suggestions %}{% include "reporting/_board_suggestions.html" %}{% endif %}
   {% if tiles %}
     <div class="board" id="board" data-board>
       {% for item in tiles %}{% include "reporting/_board_tile.html" with tile=item.tile first=forloop.first last=forloop.last %}{% endfor %}
     </div>
-  {% else %}
-    <p class="empty">Töölaual ei ole veel midagi.</p>
+  {% endif %}
+  {% if suggestions %}
+    {# The suggestions' figures: after the tiles', and not before a folded row is opened. #}
+    <div hidden data-background-swap hx-get="{% url 'reporting:board_suggestions' %}?{% for hint in suggestions %}plokk={{ hint.key }}{% if not forloop.last %}&amp;{% endif %}{% endfor %}" hx-trigger="{% if suggestions_open %}load{% else %}toggle from:#board-hints once{% endif %}" hx-request='{"timeout": 15000}' hx-sync="#board-page:queue all" hx-swap="none"></div>
   {% endif %}
 </div>
 {% endblock %}

@@ -9,6 +9,7 @@ every opening; and a change is bounded, the person's own, and works without a sc
 from __future__ import annotations
 
 import datetime as dt
+import html
 import re
 import uuid
 from typing import Any
@@ -17,8 +18,10 @@ import pytest
 from django.db import OperationalError, connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 
 from app.accounts.models import ChartViewPreference
+from app.matters import my_statistics
 from app.reporting import board, board_blocks, board_reading, metric_catalogue, opinion_views
 from app.reporting.context import from_params
 from app.reporting.models import BoardSettings, BoardTile
@@ -83,7 +86,9 @@ def test_the_page_reads_no_figures(client, specialist, world, monkeypatch):
     client.force_login(specialist)
     body = client.get(reverse(BOARD)).content.decode()
     assert body.count("data-board-tile") == 3
-    assert body.count('hx-sync="#board:queue all"') == 3, "one after another"
+    # Three tiles and the suggestions' figures.
+    assert body.count('hx-sync="#board-page:queue all"') == 4, "one after another"
+    assert body.rindex(reverse("reporting:board_suggestions")) > body.rindex("data-board-tile")
 
 
 def test_the_pages_queries_do_not_grow_with_the_tiles(client, specialist, world):
@@ -104,7 +109,9 @@ def test_the_pages_queries_do_not_grow_with_the_tiles(client, specialist, world)
 # -- a tile's figures are the page's ---------------------------------------------------
 
 _OPINION = [block.key for block in board_blocks.BLOCKS.values() if block.is_opinion]
-_METRIC = [block.key for block in board_blocks.BLOCKS.values() if not block.is_opinion]
+_METRIC = [
+    block.key for block in board_blocks.BLOCKS.values() if not (block.is_opinion or block.is_own)
+]
 
 
 @pytest.mark.parametrize("query", [{}, {"jurist": "Mari"}])
@@ -411,3 +418,161 @@ def test_haldus_pages_offer_no_board_button(client, specialist):
     client.force_login(specialist)
     for route in ("reporting:quality", "reporting:definitions"):
         assert "Lisa statistika töölauale" not in client.get(reverse(route)).content.decode()
+
+
+# -- one's own figures -----------------------------------------------------------------
+
+
+def _own(person: Any, figure: str) -> BoardTile:
+    tile, _new = board.add(person, "OWN", f"oma-{figure}", {})
+    return tile
+
+
+@pytest.fixture
+def my_work(specialist, other_specialist):
+    """Three entries of one's own this year, one last year, and a colleague's five."""
+    mine = factories.MatterFactory(owner=specialist)
+    day = timezone.make_aware(dt.datetime(timezone.localdate().year, 1, 1, 12))
+    for author, count, when in (
+        (specialist, 3, day),
+        (specialist, 1, day - dt.timedelta(days=90)),
+        (other_specialist, 5, day),
+    ):
+        for _ in range(count):
+            factories.EntryFactory(matter=mine, author=author, occurred_at=when)
+    return mine
+
+
+@pytest.mark.parametrize("figure", [figure.key for figure in my_statistics.OWN])
+def test_an_own_tile_shows_what_minu_statistika_shows(client, specialist, my_work, figure):
+    client.force_login(specialist)
+    body = _body(client, _own(specialist, figure))
+    page = client.get(reverse("matters:my_statistics"), {"periood": "aasta"})
+    card = next(c for g in page.context["stats"].groups for c in g.cards if c.key == figure)
+    assert f">{card.cell.text}</a>" in body
+    assert card.hint in body
+    assert ">Minu statistika</a>" in body
+    today_only = figure in ("ule-tahtaja", "sekkumist")
+    assert ("Hetkeseis" in body) == today_only
+    # The number leads to the same figure and span there.
+    address = html.unescape(re.search(r'href="([^"#]+)#mystats-joonis"', body)[1])
+    there = client.get(address).context["stats"]
+    assert (there.selected.key, there.selected.cell.text) == (figure, card.cell.text)
+
+
+def test_an_own_tile_is_the_openers_and_follows_the_period(client, specialist, my_work):
+    client.force_login(specialist)
+    tile = _own(specialist, "sissekanded")
+    seen = {}
+    for period in ("kaesolev", "eelmine", "koik"):
+        year = timezone.localdate().year
+        chosen = {"eelmine": str(year - 1)}.get(period, period)
+        client.post(reverse("reporting:board_period"), {"periood": chosen})
+        seen[period] = re.search(r"metric__value[^>]*>(?:≥ )?(\d+)<", _body(client, tile))[1]
+    assert seen == {"kaesolev": "3", "eelmine": "1", "koik": "4"}
+
+
+def test_a_figure_known_for_today_only_ignores_a_past_period(client, specialist):
+    client.force_login(specialist)
+    client.post(reverse("reporting:board_period"), {"periood": "2024"})
+    body = _body(client, _own(specialist, "ule-tahtaja"))
+    assert ">0</a>" in body and "Hetkeseis" in body
+
+
+def test_the_cards_of_minu_statistika_go_to_the_board(client, specialist):
+    client.force_login(specialist)
+    page = client.get(reverse("matters:my_statistics")).content.decode()
+    assert page.count("Lisa statistika töölauale") == len(my_statistics.OWN)
+    # No filter and no person is taken from the request.
+    data = {"plokk": "oma-saadetud", "jurist": "keegi", "vastutaja": "1"}
+    assert client.post(reverse("reporting:board_add"), data, **SCRIPT).status_code == 204
+    tile = BoardTile.objects.get()
+    assert (tile.kind, tile.recipe, tile.person) == ("OWN", {}, specialist)
+    page = client.get(reverse("matters:my_statistics")).content.decode()
+    assert f"#plokk-{tile.pk}" in page
+    assert page.count("Lisa statistika töölauale") == len(my_statistics.OWN) - 1
+
+
+# -- the suggestions -------------------------------------------------------------------
+
+
+def _suggested(client: Any) -> list[str]:
+    return [each["key"] for each in client.get(reverse(BOARD)).context["suggestions"]]
+
+
+def test_the_suggestions_the_reader_may_see_are_offered(client, specialist):
+    client.force_login(specialist)
+    every = list(board_blocks.SUGGESTIONS)
+    assert len(every) == 8
+    assert _suggested(client) == [key for key in every if key != "ulevaade-arvestamine"]
+    _on()  # the helper reads the whole department: its block may be shown
+    assert _suggested(client) == every
+
+
+def test_a_suggestion_is_added_under_its_own_name_and_never_returns(client, specialist):
+    client.force_login(specialist)
+    route = reverse("reporting:board_add")
+    client.post(f"{route}?soovitus=1", {"plokk": "ulevaade-kuud"})
+    tile = BoardTile.objects.get()
+    assert tile.title == "Arvamused kuude kaupa"
+    assert "ulevaade-kuud" not in _suggested(client)
+    client.post(reverse("reporting:board_remove", args=[tile.pk]))
+    assert "ulevaade-kuud" not in _suggested(client)
+    # From «Lisa plokk» it is the block under its page's name.
+    client.post(route, {"plokk": "ulevaade-kuud"})
+    assert BoardTile.objects.get().title == ""
+
+
+def test_a_hidden_suggestion_stays_hidden_until_all_are_asked_for(
+    client, specialist, other_specialist
+):
+    client.force_login(specialist)
+    hide = reverse("reporting:board_hide_suggestion")
+    again = reverse("reporting:board_show_suggestions")
+    before = _suggested(client)
+    assert not client.get(reverse(BOARD)).context["suggestions_hidden"]
+    assert client.post(hide, {"plokk": before[0]}, **SCRIPT).status_code == 204
+    assert client.post(hide, {"plokk": before[1]}).status_code == 302
+    assert client.post(hide, {"plokk": "MATTERS_TOTAL"}).status_code == 400
+    assert _suggested(client) == before[2:]
+    for key in before[2:]:
+        client.post(hide, {"plokk": key})
+    page = client.get(reverse(BOARD))
+    assert page.context["suggestions_hidden"]
+    assert "Soovitused" not in page.content.decode(), "nothing left: the row is gone"
+
+    client.force_login(other_specialist)
+    assert _suggested(client) == before, "each person's own"
+    client.post(again)
+    client.force_login(specialist)
+    assert _suggested(client) == []
+    _own(specialist, "saadetud")
+    client.post(again)
+    assert _suggested(client) == before[1:], "one that stands on the board is not suggested"
+
+
+def test_a_suggestion_shows_the_readers_own_figure(client, specialist, my_work, world):
+    client.force_login(specialist)
+    keys = list(board_blocks.SUGGESTIONS)
+    body = client.get(reverse("reporting:board_suggestions"), {"plokk": keys}).content.decode()
+    page = client.get(reverse("matters:my_statistics"), {"periood": "aasta"})
+    for card in (c for g in page.context["stats"].groups for c in g.cards):
+        if f"oma-{card.key}" in keys:
+            figure = body.split(f'id="soovitus-oma-{card.key}"')[1].split("</div>")[0]
+            assert f">{card.cell.text}</b>" in figure
+    assert 'id="soovitus-ulevaade-kuud"' in body
+    assert "soovitus-ulevaade-arvestamine" not in body, "the helper is off"
+    unknown = client.get(reverse("reporting:board_suggestions"), {"plokk": "MATTERS_TOTAL"})
+    assert "soovitus-" not in unknown.content.decode()
+
+
+def test_the_suggestions_figures_that_take_too_long_are_left_out(client, specialist, monkeypatch):
+    def slow(*args: Any, **kwargs: Any) -> None:
+        with connection.cursor() as cursor:
+            cursor.execute("SET LOCAL statement_timeout = 1")
+            cursor.execute("SELECT pg_sleep(1)")
+
+    monkeypatch.setattr(board_reading, "suggested_figures", slow)
+    client.force_login(specialist)
+    response = client.get(reverse("reporting:board_suggestions"), {"plokk": "oma-saadetud"})
+    assert response.status_code == 200 and "soovitus-" not in response.content.decode()

@@ -49,10 +49,13 @@ def board_button(context: Any, key: str, *, card: bool = False) -> dict[str, Any
         return {}
     if block is None or request is None or not request.user.is_authenticated:
         return {}
-    if block.is_opinion:
+    if block.is_own:
+        params = {}
+    elif block.is_opinion:
         params = context["board_params"]
     else:
         params = context["reporting"].query_params()
+    kind = BoardTileKind.OWN if block.is_own else BoardTileKind.BLOCK
     try:
         recipe = board_blocks.recipe(block, params)
     except board_blocks.UnknownBlock:
@@ -61,7 +64,7 @@ def board_button(context: Any, key: str, *, card: bool = False) -> dict[str, Any
         "key": key,
         "label": block.label,
         "recipe": recipe,
-        "tile": _standing(request).get((BoardTileKind.BLOCK.value, key, frozenset(recipe.items()))),
+        "tile": _standing(request).get((kind.value, key, frozenset(recipe.items()))),
         "board_url": reverse("reporting:board"),
         "csrf_token": context.get("csrf_token"),
     }

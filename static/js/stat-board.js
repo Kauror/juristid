@@ -83,6 +83,33 @@
     );
   });
 
+  /* -- «Peida» on a suggestion ---------------------------------------------- */
+
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest && event.target.closest("[data-board-hide]");
+    if (!button || button.hasAttribute("data-board-native")) return;
+    event.preventDefault();
+    var body = new FormData(document.getElementById("board-form"));
+    body.append(button.name, button.value);
+    send(
+      button.formAction,
+      body,
+      function () {
+        var item = button.closest("[data-board-hint]");
+        var row = item.closest("[data-board-hints]");
+        var next = item.nextElementSibling || item.previousElementSibling;
+        item.remove();
+        document.querySelector(".board__again").hidden = false;
+        if (next) next.querySelector("[data-board-hide]").focus({ preventScroll: true });
+        else row.remove();
+      },
+      function () {
+        button.setAttribute("data-board-native", "");
+        button.click();
+      }
+    );
+  });
+
   /* -- the board ------------------------------------------------------------ */
 
   var board = document.querySelector("[data-board]");

@@ -24,6 +24,7 @@ from typing import Any
 from django.db import transaction
 
 from app.reporting import context as ctx
+from app.reporting.board_blocks import SUGGESTIONS
 from app.reporting.charts import VIEW_LABELS
 from app.reporting.models import BoardSettings, BoardTile, BoardTileKind
 
@@ -73,13 +74,16 @@ def add(
     The caller has checked the key and the filters (`board_blocks.get`, `.recipe`). A block
     that already stands there under the same filters is that tile, not a second one.
     """
-    with _changing(person):
+    with _changing(person) as kept:
         mine = tiles(person)
         for tile in mine:
             if (tile.kind, tile.key, tile.recipe) == (kind, key, dict(recipe)):
                 return tile, False
         if len(mine) >= MAX_TILES:
             raise BoardFull
+        if key in SUGGESTIONS and not recipe:
+            # Added once, by whichever way: removed later, it is not suggested again.
+            _put_away(kept, key)
         return (
             BoardTile.objects.create(
                 person=person,
@@ -93,6 +97,25 @@ def add(
             ),
             True,
         )
+
+
+def _put_away(kept: BoardSettings, key: str) -> None:
+    if key not in kept.hidden_suggestions:
+        kept.hidden_suggestions = [*kept.hidden_suggestions, key]
+        kept.save(update_fields=["hidden_suggestions", "updated_at"])
+
+
+def hide_suggestion(person: Any, key: str) -> None:
+    if key not in SUGGESTIONS:
+        raise Refused("suggestion")
+    with _changing(person) as kept:
+        _put_away(kept, key)
+
+
+def show_suggestions(person: Any) -> None:
+    with _changing(person) as kept:
+        kept.hidden_suggestions = []
+        kept.save(update_fields=["hidden_suggestions", "updated_at"])
 
 
 def _save(person: Any, pk: uuid.UUID, **values: Any) -> bool:

@@ -41,6 +41,9 @@ urlpatterns = [
     # «Minu statistika töölaud» (docs/adr/0281): the signed-in person's own board.
     path("toolaud/", board_views.show, name="board"),
     path("toolaud/lisa/", board_views.add, name="board_add"),
+    path("toolaud/soovitused/", board_views.suggestions, name="board_suggestions"),
+    path("toolaud/soovitused/peida/", board_views.hide_suggestion, name="board_hide_suggestion"),
+    path("toolaud/soovitused/uuesti/", board_views.show_suggestions, name="board_show_suggestions"),
     path("toolaud/periood/", board_views.set_period, name="board_period"),
     path("toolaud/<uuid:pk>/", board_views.tile_body, name="board_tile"),
     path("toolaud/<uuid:pk>/nimi/", board_views.rename, name="board_rename"),
