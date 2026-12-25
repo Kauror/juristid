@@ -39,8 +39,6 @@ ACCOUNT = ".topbar__account .settingsmenu__trigger, .topbar__account .personapil
 CONTROLS = [
     ("search", "#global-search"),
     ("uus teema", ".topbar__cta"),
-    # «Anna tagasisidet», an icon on the bar since 22.12.2026 (it floated before).
-    ("feedback", ".topbar__account .fbk-toggle"),
     ("bell", ".topbar__account .notifbell"),
     ("account", ACCOUNT),
 ]
@@ -111,7 +109,7 @@ def test_the_controls_read_in_the_owners_order_on_one_row(page, base_url, width)
     _assert_no_gear_and_no_signout_on_the_bar(page)
     present = _present(page)
     names = [name for name, _ in present]
-    assert names == ["search", "uus teema", "feedback", "bell", "account"], names
+    assert names == ["search", "uus teema", "bell", "account"], names
     xs = [box["x"] for _, box in present]
     assert xs == sorted(xs), present
 
@@ -155,7 +153,7 @@ def test_one_height_and_one_gap_for_every_control(page, base_url, width):
         for (a, box_a), (b, box_b) in pairwise(present)
     ]
     for a, b, gap in gaps:
-        expected = 8 + apart if (a, b) == ("uus teema", "feedback") else 8
+        expected = 8 + apart if (a, b) == ("uus teema", "bell") else 8
         assert abs(gap - expected) <= 0.5, gaps
 
 

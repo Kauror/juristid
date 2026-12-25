@@ -5,7 +5,7 @@ helper is on for the whole department and the period holds a proposal; a proposa
 only once a lawyer marked it «Jah», «Osaliselt» or «Ei» (owner, 20.12.2026), whatever
 the model found, official or not; a merged or removed proposal is out of the ledger; coverage
 is always beside it. Every number opens exactly the proposals it counted. No figure is ever
-one person's, and the block is not part of the MCP / «Küsi andmetelt» surface.
+one person's, and the block is not on the MCP surface.
 """
 
 from __future__ import annotations
@@ -171,7 +171,7 @@ def test_the_block_is_drawn_for_the_whole_department(client, specialist):
     assert TITLE in body
     _mark(proposal)
     body = _page(client, specialist)
-    for label in ("Ettepanekud", "Tulemusega", "Tulemuseta", "Jah", "Osaliselt", "Ei"):
+    for label in ("Ettepanekud", "Tulemusega", "Vastamata", "Jah", "Osaliselt", "Ei"):
         assert f'<span class="statkey__label">{label}</span>' in body
     # «Ei tea» is no longer an answer (owner, 20.12.2026, mockup 3).
     for gone in ("Arvestatud", "Otsene tõend", "Sisuline kokkulangevus", "Ei tea"):
@@ -259,12 +259,12 @@ def test_coverage_is_shown_beside_the_result(client, specialist):
     body = _page(client, specialist)
     rows = dict(
         re.findall(
-            r'<span class="statkey__label">(Ettepanekud|Tulemusega|Tulemuseta)</span>\s*'
+            r'<span class="statkey__label">(Ettepanekud|Tulemusega|Vastamata)</span>\s*'
             r'<span class="statkey__value"><a href="[^"]*">(\d+)</a></span>',
             body,
         )
     )
-    assert rows == {"Ettepanekud": "3", "Tulemusega": "1", "Tulemuseta": "2"}
+    assert rows == {"Ettepanekud": "3", "Tulemusega": "1", "Vastamata": "2"}
 
 
 def test_the_period_follows_the_opinions_sent_date(specialist):

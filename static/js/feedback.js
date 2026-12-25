@@ -137,7 +137,7 @@
   function setOn(value) {
     on = value;
     document.documentElement.classList.toggle("fbk-on", on);
-    var button = document.querySelector("[data-fbk-toggle]");
+    var button = root.querySelector("[data-fbk-toggle]");
     if (button) button.setAttribute("aria-pressed", on ? "true" : "false");
     if (!on) {
       hideHover();
@@ -713,7 +713,7 @@
   function init() {
     root = document.querySelector("[data-fbk-root]");
     if (!root) return;
-    document.querySelector("[data-fbk-toggle]").addEventListener("click", function (event) {
+    root.querySelector("[data-fbk-toggle]").addEventListener("click", function (event) {
       event.preventDefault();
       closePanel();
       setOn(!on);

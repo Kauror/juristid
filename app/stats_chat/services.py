@@ -6,12 +6,19 @@ import datetime as dt
 import uuid
 from typing import Any
 
+from django.db import transaction
 from django.utils import timezone
 
 from app.core.errors import DomainError
 from app.stats_chat import access, limits, loop
 from app.stats_chat.enums import Feedback, QuestionStatus
-from app.stats_chat.models import NOTE_MAX, QUESTION_MAX, RETENTION_DAYS, Question
+from app.stats_chat.models import (
+    NOTE_MAX,
+    QUESTION_MAX,
+    RETENTION_DAYS,
+    ChatSettings,
+    Question,
+)
 
 EMPTY = "Kirjuta küsimus."
 TOO_LONG = f"Küsimus võib olla kuni {QUESTION_MAX} märki."
@@ -52,19 +59,22 @@ def ask(user: Any, text: str, conversation: Any = None, **loop_options: Any) -> 
         key, turn, earlier = uuid.uuid4(), 1, []
     else:
         key, turn = earlier[0].conversation, earlier[-1].turn + 1
-    chat_settings = access.current_settings()
-    why = limits.refusal(user, chat_settings)
-    if why:
-        return Question.objects.create(
-            user=user,
-            conversation=key,
-            turn=turn,
-            text=text,
-            status=QuestionStatus.REFUSED,
-            reason=why,
-            finished_at=timezone.now(),
-        )
-    question = Question.objects.create(user=user, conversation=key, turn=turn, text=text)
+    with transaction.atomic():
+        # The limits are read and the question is stored under one lock, so of two sent at
+        # the same instant the second sees the first. The model is asked after the commit.
+        list(ChatSettings.objects.select_for_update().order_by("created_at")[:1])
+        why = limits.refusal(user, access.current_settings())
+        if why:
+            return Question.objects.create(
+                user=user,
+                conversation=key,
+                turn=turn,
+                text=text,
+                status=QuestionStatus.REFUSED,
+                reason=why,
+                finished_at=timezone.now(),
+            )
+        question = Question.objects.create(user=user, conversation=key, turn=turn, text=text)
     try:
         found = loop.ask(
             user,

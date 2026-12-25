@@ -4573,6 +4573,43 @@ STATISTICS_NOTE = (
 )
 
 
+def statistics_period_params(
+    user: Any,
+    *,
+    period: str | None = None,
+    year: int | None = None,
+    start: str | None = None,
+    end: str | None = None,
+) -> dict[str, str]:
+    """A tool's period arguments as the page's own URL parameters; InvalidArgument if unreadable."""
+    from app.reporting import opinion_stats as stats
+
+    _require_reader(user)
+    params: dict[str, str] = {}
+    if start is not None or end is not None:
+        first = _parse_iso_date(start, "from")
+        last = _parse_iso_date(end, "to")
+        if first is None or last is None:
+            raise InvalidArgument("from and to must be given together.")
+        if first > last:
+            # The page reads two days the wrong way round as the days between them; a
+            # tool call is told, so the caller learns its own arguments are reversed.
+            raise InvalidArgument("from may not be after to.")
+        params.update({"periood": "vali", "alates": first.isoformat(), "kuni": last.isoformat()})
+    elif year is not None:
+        params.update({"periood": "aasta", "aasta": str(year)})
+    elif period:
+        if period not in STATISTICS_PERIODS:
+            raise InvalidArgument("period must be one of: 3m, 6m, 12m.")
+        params["periood"] = STATISTICS_PERIODS[period]
+    if params and stats.period_refusal(params, _today()):
+        raise InvalidArgument(
+            f"That period cannot be read: opinions are available from 01.01.{stats.FIRST_YEAR} "
+            "to today, and the first day may not be after the last."
+        )
+    return params
+
+
 def opinion_statistics(
     user: Any,
     *,
@@ -4593,33 +4630,9 @@ def opinion_statistics(
     counted again here. Period: `3m`, `6m`, `12m` (default), a calendar `year`,
     or `from` and `to` together.
     """
-    from app.reporting import opinion_stats as stats
     from app.reporting.opinion_views import figures_for
 
-    _require_reader(user)
-    params: dict[str, str] = {}
-    today = _today()
-    if start is not None or end is not None:
-        first = _parse_iso_date(start, "from")
-        last = _parse_iso_date(end, "to")
-        if first is None or last is None:
-            raise InvalidArgument("from and to must be given together.")
-        if first > last:
-            # The page reads two days the wrong way round as the days between them; a
-            # tool call is told, so the caller learns its own arguments are reversed.
-            raise InvalidArgument("from may not be after to.")
-        params.update({"periood": "vali", "alates": first.isoformat(), "kuni": last.isoformat()})
-    elif year is not None:
-        params.update({"periood": "aasta", "aasta": str(year)})
-    elif period:
-        if period not in STATISTICS_PERIODS:
-            raise InvalidArgument("period must be one of: 3m, 6m, 12m.")
-        params["periood"] = STATISTICS_PERIODS[period]
-    if params and stats.period_refusal(params, today):
-        raise InvalidArgument(
-            f"That period cannot be read: opinions are available from 01.01.{stats.FIRST_YEAR} "
-            "to today, and the first day may not be after the last."
-        )
+    params = statistics_period_params(user, period=period, year=year, start=start, end=end)
     if lawyer:
         params["jurist"] = lawyer
     area_key, area_label = _valdkond_of(user, valdkond) if valdkond else ("", "")

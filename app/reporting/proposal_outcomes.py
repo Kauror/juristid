@@ -7,7 +7,7 @@ breakdown by vastutaja, and «Minu statistika» never reads it.
 
 Only the opinions sent in `outcomes.SINCE_YEAR` or later count, whatever the period (owner,
 25.12.2026). The ledger may hold older opinions' proposals too, for the Teema's «AI» tab, but
-the helper never looks up what became of those, so counted here they would read as «Tulemuseta».
+the helper never looks up what became of those, so counted here they would read as «Vastamata».
 
 What counts is a lawyer's mark (owner, 20.12.2026): a proposal counts once a lawyer has marked it
 «Jah», «Osaliselt» or «Ei» on the Teema's «AI» tab; what the model found is only a pointer
@@ -25,9 +25,10 @@ Teemad and no vastutajad: a hand-checked test run over a few Teemad is never sho
 department's figures) and the period holds at least one proposal. With the helper off the page
 costs one switch lookup and nothing else.
 
-Deliberately not exposed elsewhere: it is not in the metric catalogue (`get_metric`), not in
-`query_data`, not in `get_opinion_statistics` (which reads `opinion_views.figures_for`, not this
-module), and so not in «Küsi andmetelt» either.
+«Küsi andmetelt» reads the same numbers through `block` and `success` with a tool of its own
+(`app.stats_chat.outcome_tool`; docs/adr/0264, amendment 25.12.2026). The MCP server has none of
+it: it is not in the metric catalogue (`get_metric`), not in `query_data`, and not in
+`get_opinion_statistics` (which reads `opinion_views.figures_for`, not this module).
 """
 
 from __future__ import annotations
@@ -55,7 +56,7 @@ from app.reporting.opinions import OpinionFact
 TITLE = Helper.OUTCOMES.label
 #: The list's filter (`naita`): every proposal, those a lawyer marked, those not marked yet.
 ALL, WITH, WITHOUT = "koik", "tulemusega", "tulemuseta"
-LABELS = {ALL: "Ettepanekud", WITH: "Tulemusega", WITHOUT: "Tulemuseta"}
+LABELS = {ALL: "Ettepanekud", WITH: "Tulemusega", WITHOUT: "Vastamata"}
 
 
 def department_wide() -> bool:

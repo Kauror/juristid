@@ -212,6 +212,17 @@ def test_the_button_is_drawn_for_a_signed_in_person():
     assert 'data-fbk-create="/tagasiside/"' in html
 
 
+def test_the_button_is_in_the_corner_with_its_words_and_not_on_the_top_bar():
+    """The owner, 25.12.2026: as an icon on the bar it was easy to miss (ADR 0263)."""
+    page = _client(factories.UserFactory()).get(reverse("matters:my_work"))
+    html = page.content.decode()
+    assert html.count("data-fbk-toggle") == 1
+    bar, rest = html.split("</header>", 1)
+    assert "data-fbk-toggle" not in bar
+    button = rest.split("data-fbk-toggle", 1)[1].split("</button>", 1)[0]
+    assert button.endswith("Anna tagasisidet")
+
+
 # -- seeing comments -----------------------------------------------------------------
 
 

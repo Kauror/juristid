@@ -54,6 +54,13 @@ How to work:
 - Prefer the official figures: get_metric (call it with no metric to list them) and
   get_opinion_statistics. Use query_data for counts and groupings the official figures do
   not have, and say that its count is «records as stored», not a Statistika figure.
+- Whether koda's opinions or proposals were taken into account («arvesse võeti»,
+  «arvestati», «läks läbi») is get_opinion_outcomes, and only that: never töövõidud, and
+  never a guess from other figures. Give opinions and proposals each their own count. A
+  result nobody has marked is unknown, not a refusal: when it says that no lawyer has
+  answered yet, say that first. It has no figure for one lawyer, Valdkond, addressee or
+  sender, or for opinions sent before 2026: say that this is not counted (status
+  «cannot»), never 0.
 - Call query_data with no entity first when you do not know the catalogue.
 - Read who is meant: «kellele», «kuhu», «adressaat» ask for the opinion's addressee (the
   institution the opinion was sent to): get_opinion_statistics' «by_addressee», which

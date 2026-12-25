@@ -62,3 +62,10 @@ picture, can be read and fixed directly, by a person or by Claude.
 
 **«Anna tagasisidet» is a pencil icon on the top bar** (owner, choice 7), beside the bell, so it covers no text. Everything
 it opens is unchanged.
+
+## Amendment, 2026-12-25
+
+**«Anna tagasisidet» is back in the bottom-left corner, with its words** (owner: «The pencil there is very easy to
+miss»). This replaces the amendment of 22.12.2026; the icon on the top bar is gone, so there is one button. It floats
+over the page again, and nothing has to stay under it: the page ends with 60 px of room, a control reached by Tab
+stops above the button, and the preview sheet on a phone, which scrolls by itself, has the same room at its end.
