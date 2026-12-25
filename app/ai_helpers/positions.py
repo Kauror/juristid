@@ -43,6 +43,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import logging
+from collections.abc import Collection
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -57,7 +58,7 @@ from app.ai_helpers.enums import Helper, ProposalStatus
 from app.ai_helpers.models import BILLS_MAX, FindingDecision, HelperSwitch
 from app.core import failures
 from app.core.errors import DomainError
-from app.riigikogu import analysis, bills, client, documents, organisation
+from app.riigikogu import analysis, bills, client, documents, file_order, organisation
 from app.riigikogu.enums import AnalysisStatus, AnalysisType, TextStatus
 from app.riigikogu.models import Analysis, Bill
 
@@ -108,11 +109,15 @@ class Opinion:
     koda: bool
 
 
-def opinions_of(detail: dict[str, Any]) -> list[Opinion]:
-    """The bill's listed opinions with a public, readable file, newest first."""
+def opinions_of(detail: dict[str, Any], *, read: Collection[str] = ()) -> list[Opinion]:
+    """The bill's listed opinions with a public, readable file, newest first.
+
+    The API's own order is not used: it changes between answers. Of one day's opinions
+    those whose file was ``read`` for the bill's current analysis come first (only
+    `OTHERS_MAX` are read), then the latest registered."""
     import re
 
-    found: list[Opinion] = []
+    found: list[tuple[tuple[str, bool, int, str], Opinion]] = []
     for row in detail.get("opinions") or []:
         if not isinstance(row, dict) or not row.get("uuid"):
             continue
@@ -129,27 +134,35 @@ def opinions_of(detail: dict[str, Any]) -> list[Opinion]:
         ]
         if not files:
             continue
-        files.sort(key=lambda f: _rank(str(f.get("fileName") or "")))
+        chosen = file_order.in_order(files, PREFERRED, read=read)[0]
         lead = re.split(
             r"\s+(arvamus|seisukoh|ettepanek|pöördumi|ühispöördumi)", title, maxsplit=1, flags=re.I
         )[0]
-        found.append(
-            Opinion(
-                document=str(row["uuid"]),
-                title=title,
-                date=str(row.get("date") or ""),
-                file_uuid=str(files[0]["uuid"]),
-                file_name=str(files[0].get("fileName") or ""),
-                koda=organisation.is_koda_label(lead),
-            )
+        one = Opinion(
+            document=str(row["uuid"]),
+            title=title,
+            date=str(row.get("date") or ""),
+            file_uuid=str(chosen["uuid"]),
+            file_name=str(chosen.get("fileName") or ""),
+            koda=organisation.is_koda_label(lead),
         )
-    found.sort(key=lambda o: o.date, reverse=True)
-    return found
+        number = re.search(r"/(\d+)\s*$", str(row.get("reference") or ""))
+        place = (one.date, one.file_uuid in read, int(number[1]) if number else 0, one.document)
+        found.append((place, one))
+    found.sort(key=lambda pair: pair[0], reverse=True)
+    return [one for _, one in found]
 
 
-def _rank(name: str) -> int:
-    lowered = name.casefold()
-    return next(i for i, suffix in enumerate(PREFERRED) if lowered.endswith(suffix))
+def _read_before(bill: Bill) -> frozenset[str]:
+    """The files the bill's current analysis read."""
+    row = (
+        Analysis.objects.filter(
+            bill=bill, analysis_type=AnalysisType.POSITIONS, status=AnalysisStatus.DONE
+        )
+        .order_by("-updated_at")
+        .first()
+    )
+    return frozenset(str(s.get("document") or "") for s in (row.sources if row else []))
 
 
 def shares(koda: int, others: list[int], total: int = analysis.MAX_INPUT_CHARS) -> list[int]:
@@ -299,7 +312,7 @@ def _one(switch: HelperSwitch, bill_uuid: str, model: Any, result: runner.Result
     budget = client.Budget(limit=REQUESTS_PER_BILL)
     bill, detail = bills.read(bill_uuid, budget=budget)
     name = f"{bill.mark} {bill.type_code}".strip()
-    listed = opinions_of(detail)
+    listed = opinions_of(detail, read=_read_before(bill))
     own = next((o for o in listed if o.koda), None)
     others = [o for o in listed if not o.koda][:OTHERS_MAX]
     fallback = None if own is not None else _koda_fallback(switch, bill)
@@ -314,7 +327,7 @@ def _one(switch: HelperSwitch, bill_uuid: str, model: Any, result: runner.Result
         result.notes.append(f"{name}: {NO_OTHERS}")
         return
     listing = hashlib.sha256(
-        "|".join([koda_key, *(o.file_uuid for o in others)]).encode()
+        "|".join([koda_key, *sorted(o.file_uuid for o in others)]).encode()
     ).hexdigest()
     held = Analysis.objects.filter(
         bill=bill,
@@ -356,6 +369,12 @@ def _one(switch: HelperSwitch, bill_uuid: str, model: Any, result: runner.Result
         authorised=True,
     )
     if not asked:
+        if row.status == AnalysisStatus.DONE:
+            # The same documents under another listing: remembered, so that they are not
+            # downloaded again every night.
+            Analysis.objects.filter(pk=row.pk).update(
+                result={**row.result, "listing": listing}, updated_at=timezone.now()
+            )
         return
     result.sent += 1
     if row.status == AnalysisStatus.DONE:

@@ -54,7 +54,7 @@ from app.ai_helpers import outcomes, runner
 from app.ai_helpers.enums import ProposalStage
 from app.ai_helpers.models import HelperSwitch, KodaProposal
 from app.core import failures
-from app.riigikogu import analysis, bills, client, documents, organisation, versions
+from app.riigikogu import analysis, bills, client, documents, file_order, organisation, versions
 from app.riigikogu.enums import TextStatus
 from app.riigikogu.models import Bill
 
@@ -244,7 +244,8 @@ def candidates(detail: dict[str, Any]) -> list[Candidate]:
         held = best.get(key)
         if held is None or _rank(found) < _rank(held):
             best[key] = found
-    kept = list(best.values())
+    # By title: the API's own order changes between answers.
+    kept = sorted(best.values(), key=lambda c: (c.title.casefold(), c.file_uuid))
     tables = [c for c in kept if c.table]
     if tables:
         return tables[:MAX_FILES]
@@ -252,9 +253,9 @@ def candidates(detail: dict[str, Any]) -> list[Candidate]:
     return (memos + [c for c in kept if c not in memos])[:MAX_FILES]
 
 
-def _rank(candidate: Candidate) -> int:
-    name = candidate.file_name.casefold()
-    return next(i for i, suffix in enumerate(PREFERRED) if name.endswith(suffix))
+def _rank(candidate: Candidate) -> tuple[int, str]:
+    """Word first; between equals the file's id, never the order the API listed them in."""
+    return file_order.suffix_rank(candidate.file_name, PREFERRED), candidate.file_uuid
 
 
 # -- which bills -----------------------------------------------------------------------
