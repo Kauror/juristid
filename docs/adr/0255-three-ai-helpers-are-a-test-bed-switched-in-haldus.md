@@ -279,3 +279,14 @@ owner approved the design and the page's words, 24.12.2026.
   saved once: each helper looks again, under the item's lock, before it writes, and an answer
   that is there stays.
 - **Failures** of the run are recorded like those of a request, on the page of the press.
+
+## Amendment 25.12.2026: «Mida koda ütles» passes over the notes about a missing file
+
+Some old opinions have no letter: Juristid keeps a short text file in its place that says the
+content is not known (`legacy_import.audit_corrections`, owner decision 21.12.2026). The helper
+could only answer with a line that says nothing.
+
+- An opinion whose only file is such a note is left out of `koda_said.eligible`; its Kokkuvõte
+  stays empty. The note is told by the mark in the version's `source_identifier`
+  (`MISSING_FILE_MARK`), never by its words, so a letter that uses the same words is read.
+- When a file was sent beside the note, the opinion is read as any other.

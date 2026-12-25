@@ -18,7 +18,11 @@ from app.ai_helpers.enums import Helper, ProposalStatus
 from app.ai_helpers.models import OpinionLine
 from app.core.enums import Visibility
 from app.documents.derivatives import DocumentDerivative, DocumentTextFragment
-from app.documents.enums import DerivativeStatus
+from app.documents.enums import DerivativeStatus, DocumentRole
+from app.documents.models import DocumentVersion
+from app.documents.services import add_evidence_version, create_document
+from app.legacy_import.audit_corrections import MISSING_FILE_MARK, MISSING_FILE_TEXT
+from app.submissions.models import SubmissionSentFile
 from tests import factories
 from tests.admin_session import apply_admin_gate, full_admin, technical_admin, verified
 from tests.refusals import refused
@@ -39,17 +43,21 @@ def _gate(settings):
     return apply_admin_gate(settings)
 
 
-def _sent(text: str = TEXT, **matter):
-    actor = factories.UserFactory()
-    submission = factories.send_opinion_through_services(factories.MatterFactory(**matter), actor)
+def _read(version, text: str) -> None:
     derivative = DocumentDerivative.objects.create(
-        version=submission.final_version,
+        version=version,
         kind="EXTRACTED_TEXT",
         generator="test",
         generator_version="1",
         status=DerivativeStatus.ACTIVE,
     )
     DocumentTextFragment.objects.create(derivative=derivative, ordinal=1, text=text)
+
+
+def _sent(text: str = TEXT, **matter):
+    actor = factories.UserFactory()
+    submission = factories.send_opinion_through_services(factories.MatterFactory(**matter), actor)
+    _read(submission.final_version, text)
     return submission
 
 
@@ -307,3 +315,59 @@ def test_filling_never_replaces_a_summary_a_person_wrote_after_the_line():
     submission.refresh_from_db()
     assert submission.summary == "Koda ei toeta eelnõud."
     assert ChangeEvent.objects.count() == events
+
+
+def _missing_file_note():
+    """An opinion whose only file is the note Juristid wrote in place of a lost letter."""
+    note = MISSING_FILE_TEXT.format(
+        kirja_id="V2014-0074", day="10.03.2014", recipient="Rahandusministeerium", title="Arvamus"
+    )
+    submission = _sent(note)
+    DocumentVersion.objects.filter(pk=submission.final_version_id).update(
+        source_identifier=f"postipoiss:V2014-0074{MISSING_FILE_MARK}"
+    )
+    _clear(submission)
+    return submission
+
+
+@pytest.mark.django_db
+def test_an_opinion_whose_only_file_says_the_letter_is_missing_is_not_asked_about():
+    submission = _missing_file_note()
+    result = koda_said.run(_on(), 5, False, _answer(submission))
+    assert (result.considered, result.sent) == (0, 0)
+    assert not OpinionLine.objects.exists()
+
+
+@pytest.mark.django_db
+def test_missing_file_notes_take_no_place_among_the_nights_items():
+    """`ask` looks at three times the limit, so notes left in the list would hide older letters."""
+    letter = _sent()
+    _clear(letter)
+    for _ in range(3):
+        _missing_file_note()
+    result = koda_said.run(_on(), 1, False, _answer(letter))
+    assert (result.sent, result.kept) == (1, 1)
+
+
+@pytest.mark.django_db
+def test_a_letter_that_speaks_of_a_missing_file_is_still_read():
+    submission = _sent(f"Koja arvamus: fail puudub. {TEXT}")
+    _clear(submission)
+    assert koda_said.run(_on(), 5, False, _answer(submission)).kept == 1
+
+
+@pytest.mark.django_db
+def test_a_letter_added_beside_the_note_is_read():
+    submission = _missing_file_note()
+    document = create_document(
+        matter=submission.matter, title="Kiri", role=DocumentRole.KODA_SUBMISSION_FINAL
+    )
+    version = add_evidence_version(
+        document=document,
+        content=b"%PDF-1.4 kiri",
+        original_filename="kiri.pdf",
+        mime_type="application/pdf",
+    )
+    _read(version, TEXT)
+    SubmissionSentFile.objects.create(submission=submission, version=version, position=2)
+    assert koda_said.run(_on(), 5, False, _answer(submission)).kept == 1
