@@ -359,6 +359,27 @@ def test_a_new_issue_is_added_after_those_of_a_full_reading(bill, riigikogu, det
 
 
 @pytest.mark.django_db
+def test_what_a_lawyer_set_aside_stays_aside_when_an_opinion_is_added(
+    bill, riigikogu, detail, specialist
+):
+    matter = _follow(bill, owner=specialist)
+    _on()
+    _read_whole(bill)
+    positions.decide(specialist, matter, _fingerprints()["Näidisühing"], "jata", {})
+    detail["opinions"] = _detail(third=True)["opinions"]
+
+    positions.run(_on(), 5, False, _third_model())
+
+    shown = [
+        p["position"]["organisation"]
+        for b in positions.teema_bills(matter)
+        for i in b["issues"]
+        for p in i["positions"]
+    ]
+    assert "Kolmas ühing" in shown and "Näidisühing" not in shown
+
+
+@pytest.mark.django_db
 def test_a_failed_question_leaves_a_full_reading_as_it_was(bill, riigikogu, detail):
     _follow(bill)
     whole = _read_whole(bill)
