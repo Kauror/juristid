@@ -252,6 +252,7 @@ The period, the lawyer and the trend range are links: the state is the URL.
         <p class="statpanel__empty">Andmed puuduvad.</p>
       {% endif %}
     </section>
+    {% if success_block %}{% include "reporting/_opinion_success.html" with block=success_block %}{% endif %}
     {% if proposal_block %}{% include "reporting/_proposal_outcomes.html" with block=proposal_block %}{% endif %}
   </div>
 

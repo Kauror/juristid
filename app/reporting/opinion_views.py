@@ -460,6 +460,7 @@ def dashboard(request: HttpRequest) -> HttpResponse:
             "record_items": record_links(found),
             # «Koja ettepanekute arvestamine» (ADR 0264): the department's only, never
             # one lawyer's, and only while its helper is on for the whole department.
+            "success_block": (None if jurist else proposal_outcomes.success(found.facts, period)),
             "proposal_block": (
                 None
                 if jurist
