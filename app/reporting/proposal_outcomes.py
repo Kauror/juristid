@@ -128,6 +128,11 @@ def matches(row: Row, show: str, verdict: str) -> bool:
     return True
 
 
+#: Each mark's colour: green and red as in «Koja arvamuste arvestamine», amber between them
+#: (owner, 25.12.2026).
+SLOTS = {Verdict.YES: "yes", Verdict.PARTLY: "3", Verdict.NO: "no"}
+
+
 @dataclass(frozen=True)
 class Line:
     key: str
@@ -186,10 +191,10 @@ def block(user: Any, period: stats.Period, url: Callable[..., str]) -> Block | N
             counts[value],
             _share(counts[value], counted),
             url(tulemus=str(value)),
-            slot=str(place),
+            slot=SLOTS[value],
             width=100 * counts[value] / counted if counted else 0.0,
         )
-        for place, value in enumerate(VERDICT_ORDER)
+        for value in VERDICT_ORDER
     ]
     return Block(total, counted, coverage, by_verdict)
 
