@@ -1,3 +1,5 @@
+from typing import Any
+
 from django.apps import AppConfig
 
 
@@ -13,3 +15,16 @@ class McpServerConfig(AppConfig):
     name = "app.mcp_server"
     label = "mcp_server"
     verbose_name = "MCP server"
+
+    def ready(self) -> None:
+        # «Minu statistika töölaud» repeats the reads that count through this
+        # (docs/adr/0281 §13); reporting itself never imports this app.
+        # Loaded on the first use: a management command that draws no tile does not wait.
+        from app.reporting.saved_query import register
+
+        def opened(recipe: Any) -> Any:
+            from app.mcp_server.saved_reads import SavedRead
+
+            return SavedRead(recipe)
+
+        register(opened)

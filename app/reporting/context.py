@@ -58,6 +58,9 @@ PERIOD_LAST_FIVE = "viimased5"
 #: The twelve months ending today (KO 18.12.2026: one period set on every tab).
 PERIOD_TWELVE_MONTHS = "12kuud"
 PERIOD_ALL = "koik"
+#: Spans a «Küsi» question can be about; a tile on the board keeps them (docs/adr/0281 §13).
+PERIOD_THREE_MONTHS = "3kuud"
+PERIOD_SIX_MONTHS = "6kuud"
 #: The value «Vali periood» submits; its two days arrive as `alates` and `kuni`
 #: and are read into one ``YYYY-MM-DD..YYYY-MM-DD`` key (`from_request`).
 PERIOD_CHOSEN = "vali"
@@ -220,6 +223,9 @@ def _named_periods(today: date) -> dict[str, Period]:
     named[PERIOD_PREVIOUS] = Period(
         PERIOD_PREVIOUS, "Eelmine aasta", today.year - 1, today.year - 1
     )
+    for key, months in ((PERIOD_THREE_MONTHS, 3), (PERIOD_SIX_MONTHS, 6)):
+        first = _months_back(today, months) + timedelta(days=1)
+        named[key] = replace(day_period(first, today), key=key, label=f"Viimased {months} kuud")
     return named
 
 

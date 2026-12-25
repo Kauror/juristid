@@ -20629,6 +20629,10 @@ details[open] > .searchgroup__summary .searchgroup__head::before {
 
 /* One figure: the picture and its exact numbers side by side where there is room,
    stacked below that. A table without a picture fits its columns. */
+.kusi__tables {
+  container-type: inline-size;
+}
+
 .kusi__table {
   margin: 0;
   display: grid;
@@ -20833,7 +20837,8 @@ details[open] > .searchgroup__summary .searchgroup__head::before {
   );
 }
 
-@media (min-width: 720px) {
+/* The room is the answer's own (`.kusi__tables`) or the tile's (`.board__card`). */
+@container (min-width: 560px) {
   .kusibars--time {
     flex-direction: row;
     align-items: stretch;
@@ -21463,6 +21468,48 @@ button.rangepicker__item.is-active {
 
 .board__widths {
   align-self: flex-start;
+}
+
+.board__menubody:has(.board__period) {
+  width: 16rem;
+  max-width: calc(100vw - var(--spacing-4));
+}
+
+.board__period {
+  margin: 0;
+}
+
+.board__period .opinionmenu__item.is-active {
+  background: var(--surface-selected);
+  font-weight: var(--typography-weight-semibold);
+}
+
+.board__ownrow {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  padding: var(--spacing-1) 0;
+}
+
+.board__ownrow .field__input {
+  flex: 1 1 7rem;
+  width: auto;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 var(--spacing-2);
+}
+
+/* The two days stand under each other: side by side neither fits its date. */
+.board__ownrow--days {
+  flex-wrap: wrap;
+}
+
+.board__ownrow--days .field__input:first-child {
+  flex-basis: 100%;
+}
+
+.board__how {
+  margin-top: var(--spacing-1);
 }
 
 .opinionmenu__item[disabled] {

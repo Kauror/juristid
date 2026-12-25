@@ -2,7 +2,8 @@
 
 Date: 2026-12-25 · Status: **Accepted** (owner's request and approval of 25.12.2026; the wishes about the layout: «up to
 in 3 rows. It has to be masonry, so it fills out the empty areas. The user can say if it's wide, or if it's 3 out of 3,
-2 or 2/3, 1/3 … The titles have to be changeable»). **Additive migration** `reporting.0007`.
+2 or 2/3, 1/3 … The titles have to be changeable»). **Additive migrations** `reporting.0007` and, for
+the amendment below, `reporting.0008`.
 
 ## Context
 
@@ -56,4 +57,37 @@ each. The owner wants one page of a person's own choosing.
   start while these two are (`juristid.E047`). The previous release starts on the narrowed grants too. After going
   back to it, its own `mcp_db_role --apply` would grant both tables again: revoke them by hand if it is run.
 - `bounded_statement_timeout` moved from the MCP server to `app/core`, since a page now needs it too.
-- Later releases, not decided here: tiles from «Küsi», and a period of a tile's own.
+
+## Amendment, 2026-12-25: a «Küsi» answer on the board, and a tile's own period
+
+Owner's approval of 25.12.2026. **Additive migration** `reporting.0008`. Decision 2 stands: what is kept is the read,
+never its numbers.
+
+13. **A table of a «Küsi» answer can be added** when it is a count that can be read again.
+    - Where the table is a block of Statistika (a trend, a catalogued metric drawn the same way, «arvestamine» of
+      opinions or of proposals) the tile is that block. Otherwise it is of the kind `QUERY` and keeps the read itself:
+      `get_metric`, `get_opinion_statistics` or `query_data`, its arguments, where the counts stand in its answer, the
+      columns and the chart.
+    - A list of records, a table that points at a row by its number, an answer about test data and an answer with two
+      spans at once get no button. «Arvestamine» narrowed to anything, such as one lawyer, gets none (ADR 0264); its
+      tile is the block of decision 4 and says that it cannot be answered if its row has a filter.
+    - The request names the question and the table only. Everything the tile keeps is taken from the asker's own stored
+      question.
+    - **Checked at every opening.** The stored recipe is checked in full, its arguments go through the tool's own
+      argument model, and the tool's own reader runs as the person who opens the board. What a release or a change of
+      that person's access has made unreadable says so, and shows no number. No AI is asked, and the tile works while
+      «Küsi» is off.
+    - The read is stored as one JSON text beside the title. Release r209 puts every tile's filters in a set, so a list
+      among them would break Statistika's pages after going back to it; as it is, r209 says «Seda arvu ei saa enam
+      arvutada.» on such a tile and keeps the row.
+    - A stored answer in a form today's reads do not take has no button; it never stops the page.
+    - The tile stays when the question is deleted. It keeps the day it was asked and the sentence that says how it was
+      counted, and no link to the question but its number as text, by which the page knows a table already added.
+    - `app.mcp_server` owns the reads and already imports `app.reporting`; it registers its reader there
+      (`app.reporting.saved_query`), so there is no import back.
+14. **A saved answer has a period of its own**, or follows the board's («Järgi töölaua perioodi»). It starts on the
+    question's: this year moves with the calendar, a past year does not. Only periods the read can be made for exactly
+    are offered; if the board's cannot, the tile keeps its own and its foot says «Oma periood». A question with one end
+    open («alates 1.6.2025») keeps it. A saved name that would still say a year ties the tile to that year.
+15. **A check for the release**: `manage.py check_board_tiles` counts, by state, the tiles that can still be
+    answered. It writes nothing and prints no name, owner or figure. Run it after a release that changes a read, a metric or a block.

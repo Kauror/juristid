@@ -28,6 +28,7 @@ def _standing(request: Any) -> dict[Any, Any]:
         cached = {
             (tile.kind, tile.key, frozenset(tile.recipe.items())): tile.pk
             for tile in board.tiles(request.user)
+            if not tile.source
         }
         setattr(request, _CACHE_ATTRIBUTE, cached)
     return cached

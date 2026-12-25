@@ -314,6 +314,7 @@ class ClassificationSuggestion(BaseModel):
 class BoardTileKind(models.TextChoices):
     BLOCK = "BLOCK", "Statistika plokk"
     OWN = "OWN", "Minu statistika arv"
+    QUERY = "QUERY", "Küsi vastus"
 
 
 class BoardTile(BaseModel):
@@ -333,9 +334,11 @@ class BoardTile(BaseModel):
         verbose_name="kasutaja",
     )
     kind = models.CharField(max_length=8, choices=BoardTileKind.choices, verbose_name="liik")
-    #: A block of `app.reporting.board_blocks` or a figure of «Minu statistika».
+    #: A block of `app.reporting.board_blocks`, a figure of «Minu statistika», or the read a
+    #: saved answer repeats.
     key = models.CharField(max_length=80, verbose_name="ploki tunnus")
-    #: The page's filters the block was added under, without the period.
+    #: The page's filters the block was added under, without the period; for a saved answer
+    #: the whole read (`app.reporting.saved_query`).
     recipe = models.JSONField(default=dict, blank=True, verbose_name="filtrid")
     #: The name the person gave it; blank is the block's own name.
     title = models.CharField(max_length=120, blank=True, verbose_name="nimi")
@@ -344,6 +347,21 @@ class BoardTile(BaseModel):
     #: Thirds of the board: 1, 2 or 3.
     width = models.PositiveSmallIntegerField(default=1, verbose_name="laius")
     position = models.PositiveIntegerField(verbose_name="järjekord")
+    #: The tile's own period as `context.parse_period` reads it, or `saved_query.AS_ASKED`;
+    #: blank follows the board's.
+    period = models.CharField(
+        max_length=32, blank=True, default="", db_default="", verbose_name="oma periood"
+    )
+    #: The «Küsi» answer the tile was made from, as text: which question and which table. Not a
+    #: key to it, so the tile stays when the question is deleted. Blank on every other tile.
+    source = models.CharField(
+        max_length=60, blank=True, default="", db_default="", verbose_name="küsimuse tunnus"
+    )
+    #: When that question was asked, and what its answer said about how it was counted.
+    asked_on = models.DateField(null=True, blank=True, verbose_name="küsitud")
+    how = models.TextField(
+        blank=True, default="", db_default="", verbose_name="kuidas see arvutati"
+    )
 
     class Meta:
         verbose_name = "töölaua plokk"
@@ -354,10 +372,18 @@ class BoardTile(BaseModel):
                 condition=models.Q(width__in=[1, 2, 3]), name="reporting_boardtile_width"
             ),
             models.CheckConstraint(
-                condition=models.Q(kind__in=["BLOCK", "OWN"]), name="reporting_boardtile_kind"
+                condition=models.Q(kind__in=["BLOCK", "OWN", "QUERY"]),
+                name="reporting_boardtile_kind",
             ),
             models.UniqueConstraint(
-                fields=["person", "kind", "key", "recipe"], name="reporting_boardtile_once"
+                fields=["person", "kind", "key", "recipe"],
+                condition=models.Q(source=""),
+                name="reporting_boardtile_once",
+            ),
+            models.UniqueConstraint(
+                fields=["person", "source"],
+                condition=~models.Q(source=""),
+                name="reporting_boardtile_source_once",
             ),
         ]
 

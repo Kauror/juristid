@@ -1,0 +1,10 @@
+{% comment %}A read's table drawn as bars (`table_present.bars`): on a «Küsi» answer and on a tile that repeats one.{% endcomment %}
+<div class="kusibars{% if bars.time %} kusibars--time{% endif %}" role="img" aria-label="Joonis: {{ bars.measure }}. Täpsed arvud on tabelis.">
+  {% for item in bars.items %}
+    <div class="kusibars__item{% if item.unset %} kusibars__item--unset{% endif %}">
+      <span class="kusibars__label">{{ item.label }}</span>
+      <span class="kusibars__track"><span class="kusibars__fill" style="--share: {{ item.share_css }}%" data-value="{{ item.value }}"></span></span>
+      <span class="kusibars__value">{{ item.value }}</span>
+    </div>
+  {% endfor %}
+</div>

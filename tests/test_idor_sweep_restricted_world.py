@@ -167,6 +167,8 @@ NOT_MATTER_DATA = {
     "stats_chat:table_csv": "the asker's own question",
     "stats_chat:table_xlsx": "the asker's own question",
     "stats_chat:answer_xlsx": "the asker's own question",
+    # tests/test_stats_chat_board.py holds the refusal of anybody else's.
+    "stats_chat:pin": "the asker's own question",
     # A new-topic candidate: a draft in a public register that is no Teema yet;
     # a Teema it names is shown only through `visible_to` (ADR 0218).
     "register_watch:candidate_decide": "new-topic candidate",
@@ -203,12 +205,13 @@ NOT_MATTER_DATA = {
     "reporting:chart_svg": "chart",
     # A tile on «Minu statistika töölaud»: found among the signed-in person's own, 404
     # for anybody else's; its figures are read as that person (docs/adr/0281,
-    # tests/test_statistics_board.py).
+    # tests/test_statistics_board.py, tests/test_stats_chat_board.py).
     "reporting:board_tile": "own board",
     "reporting:board_rename": "own board",
     "reporting:board_resize": "own board",
     "reporting:board_move": "own board",
     "reporting:board_view": "own board",
+    "reporting:board_tile_period": "own board",
     "reporting:board_remove": "own board",
     "reporting:chart_xlsx": "chart",
     # A block's metric key, not an id: the same read as the tab that draws it,
