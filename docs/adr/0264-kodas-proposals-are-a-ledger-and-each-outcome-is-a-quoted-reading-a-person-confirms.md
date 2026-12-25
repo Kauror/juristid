@@ -192,3 +192,22 @@ build it.
 5. **One count.** Above the list: proposals, the model's ✓ and ✕ (by its latest guess) and how many a lawyer
    has answered («üle vaadatud»). The tab's other AI sections are folded; this one, and a valdkond proposal
    waiting for a decision, stay open.
+
+## Amendment 25.12.2026: an answer that read every opinion whole is added to, not replaced
+
+«Teiste seisukohad» reads the 8 newest opinions besides koda's, together at most 120,000 characters. Four bills
+have more (836, 947, 973 and 986 SE). On the owner's word their opinions were read whole outside the API, and the
+positions found are to be put in place of the shorter answers as one analysis per bill, model `claude-session`,
+with no entry in the AI usage ledger, because no request was made.
+
+1. **`full` marks such an answer.** Its result lists the files looked at (`positions.FULL`). The nightly helper
+   never puts a shorter reading in its place.
+2. **A new opinion is added.** Only the listed opinions not in `full` are read, at most 8 a night, together with
+   koda's. Their positions join the standing answer: under the issue of the same name, otherwise as a new issue.
+   What a lawyer decided on the standing positions stays, as they are untouched.
+3. **A failed question changes nothing.** The standing answer stays and the bill is tried again on a later night,
+   three times at most. After that the new files are not downloaded again until another opinion is listed, and
+   every run's notes say that they were not added.
+4. **Koda's own opinion alone is no reason to read again.** When only koda's opinion changes, the standing
+   relations («sama», «erinev») stay as they were read. Accepted: it is rare, and a full reading costs more than it
+   would correct.

@@ -303,6 +303,142 @@ def test_unchanged_opinions_are_not_sent_again_and_a_new_one_is(bill, riigikogu,
     assert positions.latest(bill).status == AnalysisStatus.DONE
 
 
+def _read_whole(bill) -> Analysis:
+    """The bill's answer, marked as one that read every listed opinion in full."""
+    positions.run(_on(), 5, False, _model())
+    row = Analysis.objects.get(bill=bill)
+    row.result = {**row.result, positions.FULL: [FIRST_FILE, SECOND_FILE]}
+    row.save()
+    return row
+
+
+def _third_model(issue: str = " aruandluskohustus") -> analysis.MockModel:
+    added = _position("Kolmas ühing", "soovib pikemat üleminekuaega", THIRD_FILE, "ADDITIONAL")
+    return analysis.MockModel(lambda prompt: {"issues": [{"issue": issue, "positions": [added]}]})
+
+
+@pytest.mark.django_db
+def test_a_full_reading_is_not_replaced_and_a_new_opinion_is_added_to_it(bill, riigikogu, detail):
+    _follow(bill)
+    whole = _read_whole(bill)
+    fetched, model = len(riigikogu), _third_model()
+    assert positions.run(_on(), 5, False, model).sent == 0
+    assert model.prompts == [] and len(riigikogu) == fetched
+
+    detail["opinions"] = _detail(third=True)["opinions"]
+    result = positions.run(_on(), 5, False, model)
+    assert (result.sent, result.kept) == (1, 1)
+    prompt = model.prompts[0]
+    assert KODA_FILE in prompt and THIRD_TEXT in prompt and "Aruandluskohustus" in prompt
+    assert FIRST_FILE not in prompt and SECOND_FILE not in prompt  # read already
+    now = positions.latest(bill)
+    assert now.pk == whole.pk and now.status == AnalysisStatus.DONE
+    assert [i["issue"] for i in now.result["issues"]] == ["Aruandluskohustus"]
+    kept = [p["organisation"] for i in now.result["issues"] for p in i["positions"]]
+    assert kept == ["Näidisliit", "Näidisühing", "Kolmas ühing"]
+    assert now.result[positions.FULL] == [FIRST_FILE, SECOND_FILE, THIRD_FILE]
+    documents_ = [s["document"] for s in now.sources]
+    assert documents_.count(KODA_FILE) == 1 and THIRD_FILE in documents_
+
+    fetched = len(riigikogu)
+    assert positions.run(_on(), 5, False, model).sent == 0
+    assert len(model.prompts) == 1 and len(riigikogu) == fetched
+
+
+@pytest.mark.django_db
+def test_a_new_issue_is_added_after_those_of_a_full_reading(bill, riigikogu, detail):
+    _follow(bill)
+    _read_whole(bill)
+    detail["opinions"] = _detail(third=True)["opinions"]
+    positions.run(_on(), 5, False, _third_model("Üleminekuaeg"))
+    issues = positions.latest(bill).result["issues"]
+    assert [(i["issue"], len(i["positions"])) for i in issues] == [
+        ("Aruandluskohustus", 2),
+        ("Üleminekuaeg", 1),
+    ]
+
+
+@pytest.mark.django_db
+def test_what_a_lawyer_set_aside_stays_aside_when_an_opinion_is_added(
+    bill, riigikogu, detail, specialist
+):
+    matter = _follow(bill, owner=specialist)
+    _on()
+    _read_whole(bill)
+    positions.decide(specialist, matter, _fingerprints()["Näidisühing"], "jata", {})
+    detail["opinions"] = _detail(third=True)["opinions"]
+
+    positions.run(_on(), 5, False, _third_model())
+
+    shown = [
+        p["position"]["organisation"]
+        for b in positions.teema_bills(matter)
+        for i in b["issues"]
+        for p in i["positions"]
+    ]
+    assert "Kolmas ühing" in shown and "Näidisühing" not in shown
+
+
+@pytest.mark.django_db
+def test_a_failed_question_leaves_a_full_reading_as_it_was(bill, riigikogu, detail):
+    _follow(bill)
+    whole = _read_whole(bill)
+    detail["opinions"] = _detail(third=True)["opinions"]
+    broken = analysis.MockModel(lambda prompt: {"midagi": "muud"})
+    assert positions.run(_on(), 5, False, broken).rejected == 1
+    now = positions.latest(bill)
+    assert (now.pk, now.result) == (whole.pk, whole.result)
+    assert now.updated_at > whole.updated_at  # the other bills come first the next night
+
+    assert positions.run(_on(), 5, False, _third_model()).kept == 1  # asked again
+    assert THIRD_FILE in positions.latest(bill).result[positions.FULL]
+
+
+@pytest.mark.django_db
+def test_new_opinions_asked_about_in_vain_are_noted_and_not_downloaded_again(
+    bill, riigikogu, detail
+):
+    _follow(bill)
+    whole = _read_whole(bill)
+    detail["opinions"] = _detail(third=True)["opinions"]
+    broken = analysis.MockModel(lambda prompt: {"midagi": "muud"})
+    noted = [positions.run(_on(), 5, False, broken).notes for _ in range(analysis.MAX_ATTEMPTS)]
+    assert noted[:-1] == [[]] * (analysis.MAX_ATTEMPTS - 1)
+    assert len(noted[-1]) == 1 and positions.NOT_ADDED in noted[-1][0]
+
+    fetched, asked = len(riigikogu), len(broken.prompts)
+    again = positions.run(_on(), 5, False, broken)
+    assert (again.sent, again.notes) == (0, noted[-1])  # still said, every night
+    assert len(broken.prompts) == asked and len(riigikogu) == fetched
+    now = positions.latest(bill)
+    assert now.pk == whole.pk and now.result["issues"] == whole.result["issues"]
+    assert THIRD_FILE not in now.result[positions.FULL]
+
+    # Another list of opinions is a new question; what it adds clears the mark.
+    row = Analysis.objects.get(pk=whole.pk)
+    row.result = {**row.result, positions.FULL: [FIRST_FILE]}
+    row.save()
+    assert positions.run(_on(), 5, False, _third_model()).kept == 1
+    now = positions.latest(bill)
+    assert positions.GIVEN_UP not in now.result and THIRD_FILE in now.result[positions.FULL]
+
+
+@pytest.mark.django_db
+def test_a_new_opinion_without_text_is_not_downloaded_every_night(
+    bill, riigikogu, detail, monkeypatch
+):
+    _follow(bill)
+    _read_whole(bill)
+    detail["opinions"] = _detail(third=True)["opinions"]
+    monkeypatch.setitem(globals(), "THIRD_TEXT", " ")
+    model = _third_model()
+    positions.run(_on(), 5, False, model)
+    fetched = len(riigikogu)
+    positions.run(_on(), 5, False, model)
+    assert model.prompts == [] and len(riigikogu) == fetched
+    assert positions.latest(bill).status == AnalysisStatus.DONE
+
+
 @pytest.mark.django_db
 def test_without_kodas_opinion_in_the_riigikogu_the_sent_koja_arvamus_is_used(
     bill, riigikogu, detail
