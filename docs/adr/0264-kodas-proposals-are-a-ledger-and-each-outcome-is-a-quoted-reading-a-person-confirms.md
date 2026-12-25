@@ -243,3 +243,4 @@ beside the proposals' block, drawn under the same conditions (department only, t
 3. **The opinions are the page's own** (`opinions.opinion_facts`, ADR 0214), sent in `outcomes.SINCE_YEAR` or later.
    An opinion known only from the imported register counts as sent and is «Tulemus teadmata».
 4. A proposal merged into another is the same ask, so its opinion takes the mark of the one it was merged into.
+5. Both blocks use the same green for a success and the same red for «Ei»; «Osaliselt» is amber.
