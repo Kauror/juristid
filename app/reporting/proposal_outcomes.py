@@ -1,9 +1,13 @@
 """«Koja ettepanekute arvestamine» on Statistika's opinions tab (docs/adr/0264; owner, 19.12.2026).
 
-The ledger (`ai_helpers.KodaProposal`) holds koda's concrete proposals of the opinions sent
-in 2026 and later; `ProposalOutcome` what became of each at a stage. This module counts
-them for the department, never for one person: the block is not drawn while the page is
-narrowed to a lawyer, it has no breakdown by vastutaja, and «Minu statistika» never reads it.
+The ledger (`ai_helpers.KodaProposal`) holds koda's concrete proposals of its sent opinions;
+`ProposalOutcome` what became of each at a stage. This module counts them for the department,
+never for one person: the block is not drawn while the page is narrowed to a lawyer, it has no
+breakdown by vastutaja, and «Minu statistika» never reads it.
+
+Only the opinions sent in `outcomes.SINCE_YEAR` or later count, whatever the period (owner,
+25.12.2026). The ledger may hold older opinions' proposals too, for the Teema's «AI» tab, but
+the helper never looks up what became of those, so counted here they would read as «Tulemuseta».
 
 What counts is a lawyer's mark (owner, 20.12.2026): a proposal counts once a lawyer has marked it
 «Jah», «Osaliselt» or «Ei» on the Teema's «AI» tab; what the model found is only a pointer
@@ -30,7 +34,7 @@ from typing import Any
 from django.conf import settings
 from django.db.models import QuerySet
 
-from app.ai_helpers import switches
+from app.ai_helpers import outcomes, switches
 from app.ai_helpers.enums import VERDICT_ORDER, EvidenceLevel, Helper, ProposalStatus, Verdict
 from app.ai_helpers.models import KodaProposal
 from app.reporting import opinion_stats as stats
@@ -53,7 +57,9 @@ def department_wide() -> bool:
 
 
 def _ledger(user: Any, period: stats.Period) -> QuerySet[KodaProposal]:
-    """The period's accepted proposals of the Teemad the reader may see, real data only."""
+    """The period's accepted proposals of the Teemad the reader may see, real data only.
+
+    Never of an opinion sent before `outcomes.SINCE_YEAR`."""
     from app.matters.models import Matter
 
     rows = KodaProposal.objects.filter(
@@ -61,6 +67,7 @@ def _ledger(user: Any, period: stats.Period) -> QuerySet[KodaProposal]:
         matter__in=Matter.objects.visible_to(user).real_data().values("pk"),
         submission__sent_at__date__gte=period.start,
         submission__sent_at__date__lte=period.end,
+        submission__sent_at__year__gte=outcomes.SINCE_YEAR,
     )
     if getattr(settings, "APPLICATION_ENVIRONMENT", "") == "production":
         rows = rows.filter(mocked=False)

@@ -269,15 +269,40 @@ def test_coverage_is_shown_beside_the_result(client, specialist):
 
 def test_the_period_follows_the_opinions_sent_date(specialist):
     (inside,) = _proposals("Sees")
-    (outside,) = _proposals("Väljas", submission=_opinion(dt.datetime(2025, 6, 1, tzinfo=dt.UTC)))
+    (outside,) = _proposals("Väljas", submission=_opinion(dt.datetime(2026, 2, 2, tzinfo=dt.UTC)))
     _outcome(inside)
     _outcome(outside)
     _on()
-    block = _block(specialist)
-    assert block is not None and _count(block, "koik") == 1
-    period_2025 = stats.parse_period({"periood": "aasta", "aasta": "2025"}, dt.date(2026, 12, 19))
-    rows = proposal_outcomes.rows(specialist, period_2025)
-    assert [r.proposal.text for r in rows] == ["Väljas"]
+    for start, end, text in (
+        ("2026-06-01", "2026-06-30", "Sees"),
+        ("2026-02-01", "2026-02-28", "Väljas"),
+    ):
+        chosen = {"periood": "vali", "alates": start, "kuni": end}
+        rows = proposal_outcomes.rows(specialist, stats.parse_period(chosen, dt.date(2026, 12, 19)))
+        assert [r.proposal.text for r in rows] == [text]
+
+
+def test_an_opinion_sent_before_2026_is_never_counted_or_listed(client, specialist):
+    _on()
+    new_years_eve = dt.datetime(2025, 12, 31, 21, 59, tzinfo=dt.UTC)  # 23:59 in Tallinn
+    old = _proposals("Vana", "Vana vastusega", submission=_opinion(sent=new_years_eve))
+    _mark(old[1])
+    long_period = {"periood": "vali", "alates": "2024-01-01", "kuni": "2026-12-19"}
+    period = stats.parse_period(long_period, dt.date(2026, 12, 19))
+    assert (period.start, period.end) == (dt.date(2024, 1, 1), dt.date(2026, 12, 19))
+
+    # Nothing but older opinions: no block, and nothing in the list behind it.
+    assert proposal_outcomes.block(specialist, period, lambda **p: "") is None
+    assert TITLE not in _page(client, specialist, **long_period)
+    assert _listed(client, **long_period) == []
+
+    # Beside a newer one only the newer one counts, from the first minute of the year on.
+    _proposals("Uus", submission=_opinion(sent=new_years_eve + dt.timedelta(minutes=1)))
+    block = proposal_outcomes.block(specialist, period, lambda **p: "")
+    assert block is not None
+    assert (block.total, block.counted) == (1, 0)
+    assert [row.proposal.text for row in proposal_outcomes.rows(specialist, period)] == ["Uus"]
+    assert len(_listed(client, **long_period)) == 1
 
 
 def test_test_data_teemad_are_not_counted(specialist):

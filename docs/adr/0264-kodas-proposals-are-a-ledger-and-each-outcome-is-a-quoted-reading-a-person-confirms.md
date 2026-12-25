@@ -211,3 +211,18 @@ with no entry in the AI usage ledger, because no request was made.
 4. **Koda's own opinion alone is no reason to read again.** When only koda's opinion changes, the standing
    relations («sama», «erinev») stay as they were read. Accepted: it is rare, and a full reading costs more than it
    would correct.
+
+## Amendment 25.12.2026: older opinions may be listed, Statistika counts from 2026 on
+
+On the owner's word the proposals of opinions sent before 2026 may be listed too, read outside the API (model
+`claude-session`, no entry in the AI usage ledger, because no request was made). They pass the same quote check
+and are shown on their Teema's «AI» tab like the others.
+
+1. **Statistika does not change.** The block and the list behind its numbers count only the proposals of opinions
+   sent in `outcomes.SINCE_YEAR` (2026) or later, whatever the period. What became of an older proposal is never
+   looked up, so it would only read as «Tulemuseta». A lawyer's answer on an older proposal is kept on the Teema
+   and is not counted.
+2. **The nightly helper does not change.** It lists, and asks what became of, opinions of 2026 and later only
+   (`outcomes.opinions`). Older proposals start no request.
+3. **What does include them.** The Teema's «AI» tab, the counts of listed opinions on Haldus → AI abilised, and the
+   full data export, which copies every row.
