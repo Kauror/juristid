@@ -5,7 +5,7 @@ helper is on for the whole department and the period holds a proposal; a proposa
 only once a lawyer marked it «Jah», «Osaliselt» or «Ei» (owner, 20.12.2026), whatever
 the model found, official or not; a merged or removed proposal is out of the ledger; coverage
 is always beside it. Every number opens exactly the proposals it counted. No figure is ever
-one person's, and the block is not part of the MCP / «Küsi andmetelt» surface.
+one person's, and the block is not on the MCP surface.
 """
 
 from __future__ import annotations

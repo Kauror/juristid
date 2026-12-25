@@ -25,9 +25,10 @@ Teemad and no vastutajad: a hand-checked test run over a few Teemad is never sho
 department's figures) and the period holds at least one proposal. With the helper off the page
 costs one switch lookup and nothing else.
 
-Deliberately not exposed elsewhere: it is not in the metric catalogue (`get_metric`), not in
-`query_data`, not in `get_opinion_statistics` (which reads `opinion_views.figures_for`, not this
-module), and so not in «Küsi andmetelt» either.
+«Küsi andmetelt» reads the same numbers through `block` and `success` with a tool of its own
+(`app.stats_chat.outcome_tool`; docs/adr/0264, amendment 25.12.2026). The MCP server has none of
+it: it is not in the metric catalogue (`get_metric`), not in `query_data`, and not in
+`get_opinion_statistics` (which reads `opinion_views.figures_for`, not this module).
 """
 
 from __future__ import annotations

@@ -244,3 +244,17 @@ beside the proposals' block, drawn under the same conditions (department only, t
    An opinion known only from the imported register counts as sent and is «Tulemus teadmata».
 4. A proposal merged into another is the same ask, so its opinion takes the mark of the one it was merged into.
 5. Both blocks use the same green for a success and the same red for «Ei»; «Osaliselt» is amber.
+
+## Amendment 25.12.2026: «Küsi andmetelt» answers from the same figures
+
+Asked how many opinions and proposals of 2026 were taken into account, «Küsi andmetelt» said the register keeps no
+such figure, while Statistika showed it. §7 of the first amendment had left the tool out as not built in that round;
+none of the owner's decisions was against it.
+
+1. **One tool, for the chat only.** `get_opinion_outcomes` (`app.stats_chat.outcome_tool`) returns what
+   `proposal_outcomes.success` and `proposal_outcomes.block` return for the page, so the two cannot differ.
+2. **The page's limits hold.** Department figures, never per lawyer; opinions sent in `outcomes.SINCE_YEAR` or later;
+   only while the helper is on for the whole department. Outside them the tool says that this is not counted and gives
+   no number, never 0. While no lawyer has answered, it says that too: a missing answer is not a refusal.
+3. **The MCP server is not widened.** The metric catalogue, `query_data` and `get_opinion_statistics` are shared with
+   ChatGPT's and Claude's connectors, so the figures are in none of them.

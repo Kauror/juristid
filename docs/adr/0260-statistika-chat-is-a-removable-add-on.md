@@ -144,3 +144,10 @@ information in there which the user does not need to see. … we need to add Exc
 
 A column reads as years or months only when its key says it is grouped so (`…:year`, `…:month`). By the values
 alone, a list of commencement dates that all fell on 1 January read «2027».
+
+## Amendment 25.12.2026: one tool of the module's own
+
+§2's nine tools are the MCP server's. A tenth, `get_opinion_outcomes`, is the module's own (`app.stats_chat.outcome_tool`):
+Statistika's «Koja arvamuste arvestamine» and «Koja ettepanekute arvestamine» (ADR 0264, amendment 25.12.2026), which the
+MCP server does not offer. So the chat may now answer one thing the connectors cannot. It runs like the others: as the
+person asking, inside the same statement timeout, and it is removed with the module (§7).

@@ -2,7 +2,9 @@
 
 The tools are the MCP server's own (`app.mcp_server.server.tool_specs`): the same names,
 descriptions, argument models and readers, so the chat cannot know or show more than
-ChatGPT's connector does for the same person. Each call:
+ChatGPT's connector does for the same person. The one exception is the module's own
+`get_opinion_outcomes` (`outcome_tool`; amendment 25.12.2026): Statistika's figures of what
+was taken into account, which the connector does not have. Each call:
 
 * validates the model's arguments with the tool's own argument model (an invalid one is
   answered with the field names at fault, never the value);
@@ -35,9 +37,11 @@ logger = logging.getLogger(__name__)
 
 #: The v1 set (ADR 0260 §2). `get_department` answers «not found» to anybody but the head,
 #: as it does over MCP, so it is offered to everybody and refused by its own reader.
+#: `get_opinion_outcomes` is the module's own; the rest are the MCP server's.
 ALLOWED: tuple[str, ...] = (
     "get_metric",
     "get_opinion_statistics",
+    "get_opinion_outcomes",
     "query_data",
     "list_matters",
     "search_everything",
@@ -94,8 +98,10 @@ class ToolRun:
 
 def _specs() -> dict[str, Any]:
     from app.mcp_server.server import tool_specs
+    from app.stats_chat import outcome_tool
 
-    return {spec.name: spec for spec in tool_specs() if spec.name in ALLOWED}
+    offered = (*tool_specs(), outcome_tool.SPEC)
+    return {spec.name: spec for spec in offered if spec.name in ALLOWED}
 
 
 def _inline(schema: dict[str, Any]) -> dict[str, Any]:
