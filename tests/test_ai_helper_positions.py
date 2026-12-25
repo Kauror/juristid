@@ -511,3 +511,100 @@ def test_nothing_mocked_shows_in_production(settings, client, bill, riigikogu, s
     prints = _fingerprints()
     with pytest.raises(Http404):
         positions.decide(specialist, matter, prints["Näidisliit"], "kinnita", {})
+
+
+# -- the register's order never decides (991 SE, 25.12.2026) ------------------------
+
+
+def _file(uuid_: str, name: str, title: str = "") -> dict[str, Any]:
+    return {
+        "uuid": uuid_,
+        "fileName": name,
+        "fileTitle": title,
+        "accessRestrictionType": "PUBLIC",
+    }
+
+
+def _listed(date: str, files: list[dict[str, Any]], *, number: int = 1) -> dict[str, Any]:
+    return {
+        "uuid": str(uuid.uuid4()),
+        "title": "Näidisministeeriumi arvamus eelnõu 892 SE kohta",
+        "date": date,
+        "reference": f"1-1/15-892/{number}",
+        "files": files,
+    }
+
+
+@pytest.mark.parametrize("turn", [1, -1])
+@pytest.mark.parametrize(
+    ("files", "wanted"),
+    [
+        # A letter that says «selgitused» in its name is still the cover letter.
+        ([("a", "RAM_selgitused.pdf", "Kaaskiri"), ("b", "Selgitused.pdf", "Arvamus")], "b"),
+        ([("a", "Kaaskiri_Liidu_seisukohad.pdf", "Arvamus"), ("b", "Lisa.pdf", "Lisa")], "b"),
+        ([("a", "Teile_on_saabunud_kiri.pdf", "E-teade"), ("b", "Ettepanek.pdf", "Arvamus")], "b"),
+        ([("a", "Kaaskiri.docx", "Kaaskiri docx"), ("b", "Arvamus.pdf", "Arvamus")], "b"),
+        ([("a", "Ettepanekud.pdf", "Arvamus"), ("b", "Markuste_tabel.pdf", "")], "b"),
+        ([("a", "Eelnou.pdf", "Lisa"), ("b", "Taiendavad.pdf", "Arvamus")], "b"),
+        ([("a", "Seisukohad.pdf", "Arvamus pdf"), ("b", "Seisukohad.docx", "Arvamus docx")], "b"),
+        # Nothing tells them apart: the lower id, not the one listed first.
+        ([("a", "Esimene.pdf", "Arvamus"), ("b", "Teine.pdf", "Arvamus")], "a"),
+        ([("a", "Kaaskiri.pdf", "Kaaskiri")], "a"),
+    ],
+)
+def test_the_file_read_does_not_depend_on_the_order_listed(files, wanted, turn):
+    rows = [_file(*one) for one in files][::turn]
+    found = positions.opinions_of({"opinions": [_listed("2026-11-10", rows)]})
+    assert [o.file_uuid for o in found] == [wanted]
+
+
+@pytest.mark.parametrize("turn", [1, -1])
+def test_a_file_already_read_stays_the_one_read_among_equals_only(turn):
+    equals = [_file("a", "Esimene.pdf", "Arvamus"), _file("b", "Teine.pdf", "Arvamus")][::turn]
+    detail = {"opinions": [_listed("2026-11-10", equals)]}
+    assert positions.opinions_of(detail, read={"b"})[0].file_uuid == "b"
+    letter = [_file("a", "Kaaskiri.pdf", "Kaaskiri"), _file("b", "Arvamus.pdf", "Arvamus")][::turn]
+    detail = {"opinions": [_listed("2026-11-10", letter)]}
+    assert positions.opinions_of(detail, read={"a"})[0].file_uuid == "b"
+
+
+@pytest.mark.parametrize("turn", [1, -1])
+def test_one_days_opinions_have_one_order(turn):
+    rows = [
+        _listed("2026-11-10", [_file(f"f{n:02}", "Arvamus.pdf", "Arvamus")], number=n)
+        for n in range(1, 12)
+    ][::turn]
+    found = positions.opinions_of({"opinions": rows})
+    assert [o.file_uuid for o in found] == [f"f{n:02}" for n in range(11, 0, -1)]
+    # Those the current analysis read come first, so the first eight stay the same eight.
+    kept = positions.opinions_of({"opinions": rows}, read={"f01", "f02"})
+    assert [o.file_uuid for o in kept][:3] == ["f02", "f01", "f11"]
+
+
+@pytest.mark.django_db
+def test_the_same_opinions_in_another_order_are_not_paid_for_again(bill, riigikogu, detail):
+    _follow(bill)
+    model = _model()
+    positions.run(_on(), 5, False, model)
+    fetched = len(riigikogu)
+    detail["opinions"] = [
+        {**row, "files": row["files"][::-1]} for row in reversed(detail["opinions"])
+    ]
+    again = positions.run(_on(), 5, False, model)
+    assert again.sent == 0 and len(model.prompts) == 1 and len(riigikogu) == fetched
+
+
+@pytest.mark.django_db
+def test_an_analysis_kept_under_an_older_listing_is_free_and_then_remembered(bill, riigikogu):
+    _follow(bill)
+    model = _model()
+    positions.run(_on(), 5, False, model)
+    row = Analysis.objects.get(bill=bill, analysis_type=AnalysisType.POSITIONS)
+    Analysis.objects.filter(pk=row.pk).update(result={**row.result, "listing": "varasem"})
+    once = positions.run(_on(), 5, False, model)
+    fetched = len(riigikogu)
+    twice = positions.run(_on(), 5, False, model)
+    assert once.sent == twice.sent == 0 and len(model.prompts) == 1
+    assert len(riigikogu) == fetched  # read once more, then never
+    after = Analysis.objects.get(pk=row.pk)
+    assert after.status == AnalysisStatus.DONE and after.result == row.result

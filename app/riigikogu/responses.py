@@ -22,6 +22,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from app.core.errors import DomainError
+from app.riigikogu import file_order
 from app.riigikogu.enums import DeadlineKind, DocumentKind, FactState, KodaRole, ResponseCheck
 from app.riigikogu.models import ExternalDeadline, Invitation, ParliamentDocument
 
@@ -109,7 +110,10 @@ def store_opinions(bill: Any, detail: dict[str, Any], *, now: dt.datetime) -> in
             if own
             else DocumentKind.OTHER_OPINION
         )
-        files = [f for f in row.get("files") or [] if isinstance(f, dict) and f.get("uuid")]
+        files = file_order.in_order(
+            (f for f in row.get("files") or [] if isinstance(f, dict) and f.get("uuid")),
+            (".docx", ".pdf"),
+        )
         _document, created = ParliamentDocument.objects.get_or_create(
             uuid=key,
             defaults={

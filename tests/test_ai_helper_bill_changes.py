@@ -267,3 +267,13 @@ def test_the_limit_is_forty(bill):
     from app.ai_helpers.models import BILLS_MAX
 
     assert BILLS_MAX == 40
+
+
+@pytest.mark.parametrize("turn", [1, -1])
+def test_the_text_compared_does_not_depend_on_the_order_listed(turn):
+    rows = [
+        _text("Seaduseelnõu.pdf", "INITIATION", uuid_="a"),
+        _text("Seaduseelnõu_uus.docx", "INITIATION", uuid_="c"),
+        _text("Seaduseelnõu.docx", "INITIATION", uuid_="b"),
+    ]
+    assert [c.file_uuid for c in bill_changes.texts_of({"texts": rows[::turn]})] == ["b"]

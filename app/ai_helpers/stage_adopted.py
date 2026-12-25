@@ -165,7 +165,7 @@ def acts_of(detail: dict[str, Any]) -> list[Act]:
             created=str(one.get("created") or ""),
         )
         found.setdefault(act.file_uuid, act)
-    newest = sorted(found.values(), key=lambda a: a.created, reverse=True)
+    newest = sorted(found.values(), key=lambda a: (a.created, a.file_uuid), reverse=True)
     return sorted(
         newest,
         key=lambda a: (

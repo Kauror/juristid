@@ -553,3 +553,9 @@ def test_a_bill_whose_read_failed_is_not_checked(adopted, riigikogu):
     riigikogu.failing.add(str(bill.uuid))
     _step()
     assert not StageCheck.objects.exists()
+
+
+@pytest.mark.parametrize("turn", [1, -1])
+def test_the_act_read_does_not_depend_on_the_order_listed(turn):
+    rows = [_text("892_seadus.docx", uuid_="a"), _text("892_seadus_2.docx", uuid_="b")]
+    assert [a.file_uuid for a in stage_adopted.acts_of({"texts": rows[::turn]})] == ["b", "a"]
