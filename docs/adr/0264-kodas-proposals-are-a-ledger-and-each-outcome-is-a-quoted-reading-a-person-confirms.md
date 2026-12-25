@@ -226,3 +226,20 @@ and are shown on their Teema's «AI» tab like the others.
    (`outcomes.opinions`). Older proposals start no request.
 3. **What does include them.** The Teema's «AI» tab, the counts of listed opinions on Haldus → AI abilised, and the
    full data export, which copies every row.
+
+## Amendment 25.12.2026: how many opinions, and how many Teemad, were taken into account
+
+Owner: «we've sent X number of opinions, out of which a Y number was taken into account»; and by Teema too, because
+several opinions on one Teema can bring one success. Statistika's opinions tab gets «Koja arvamuste arvestamine»
+beside the proposals' block, drawn under the same conditions (department only, the helper on for all of it).
+
+1. **One success is enough.** An opinion is «Arvestati» when a lawyer has marked at least one of its proposals
+   «Jah» or «Osaliselt»; a Teema when one of its opinions is. Ten opinions on one Teema and one success is 1 of 10
+   and 1 of 1.
+2. **Not known is not a failure.** «Ei arvestatud» only when every proposal is marked «Ei» (a Teema: when nothing is
+   open and nothing succeeded). Anything else without a success is «Tulemus teadmata», and so is an opinion whose
+   text nobody has read. «Ettepanekuta»: read, and no proposal found. No percentage is shown: a success is known
+   after one answer, a failure only after all of them, so a share would mislead.
+3. **The opinions are the page's own** (`opinions.opinion_facts`, ADR 0214), sent in `outcomes.SINCE_YEAR` or later.
+   An opinion known only from the imported register counts as sent and is «Tulemus teadmata».
+4. A proposal merged into another is the same ask, so its opinion takes the mark of the one it was merged into.

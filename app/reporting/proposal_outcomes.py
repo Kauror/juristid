@@ -15,6 +15,11 @@ and counts for nothing on its own, official or not. A merged or removed proposal
 ledger and counts once, as the proposal it was merged into. Beside the marks the block always
 shows how many proposals there are and how many are not marked yet.
 
+«Koja arvamuste arvestamine» beside it (owner, 25.12.2026) counts the same marks two ways: the
+opinions sent, and the Teemad they were sent on (`success`). The opinions are the page's own
+sent opinions (`opinions.opinion_facts`), so its total is the page's «Välja saadetud arvamused»
+wherever the period starts in 2026 or later.
+
 The block is drawn only while the helper is on for the whole department (its switch lists no
 Teemad and no vastutajad: a hand-checked test run over a few Teemad is never shown as the
 department's figures) and the period holds at least one proposal. With the helper off the page
@@ -27,17 +32,25 @@ module), and so not in «Küsi andmetelt» either.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
 
 from django.conf import settings
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 
 from app.ai_helpers import outcomes, switches
-from app.ai_helpers.enums import VERDICT_ORDER, EvidenceLevel, Helper, ProposalStatus, Verdict
-from app.ai_helpers.models import KodaProposal
+from app.ai_helpers.enums import (
+    VERDICT_ORDER,
+    EvidenceLevel,
+    Helper,
+    ListingState,
+    ProposalStatus,
+    Verdict,
+)
+from app.ai_helpers.models import KodaProposal, OpinionListing
 from app.reporting import opinion_stats as stats
+from app.reporting.opinions import OpinionFact
 
 TITLE = Helper.OUTCOMES.label
 #: The list's filter (`naita`): every proposal, those a lawyer marked, those not marked yet.
@@ -179,3 +192,130 @@ def block(user: Any, period: stats.Period, url: Callable[..., str]) -> Block | N
         for place, value in enumerate(VERDICT_ORDER)
     ]
     return Block(total, counted, coverage, by_verdict)
+
+
+# -- «Koja arvamuste arvestamine»: opinions and Teemad (owner, 25.12.2026) -------------
+
+SUCCESS_TITLE = "Koja arvamuste arvestamine"
+#: What became of an opinion, or of a Teema's opinions together, in the order shown.
+TAKEN, NOT_TAKEN, UNKNOWN, NO_PROPOSALS = "arvestati", "ei", "teadmata", "ettepanekuta"
+#: Each with its words and the colour of its part of the bar (`.statseries--…`).
+SUCCESS_PARTS = (
+    (TAKEN, "Arvestati", "yes"),
+    (NOT_TAKEN, "Ei arvestatud", "no"),
+    (UNKNOWN, "Tulemus teadmata", "muted"),
+    (NO_PROPOSALS, "Ettepanekuta", "faint"),
+)
+
+
+@dataclass(frozen=True)
+class Part:
+    key: str
+    label: str
+    slot: str
+    count: int
+    width: float
+
+
+@dataclass(frozen=True)
+class Tally:
+    """How many there are, how many were taken into account, and the rest by what is known."""
+
+    label: str
+    total: int
+    parts: list[Part]
+
+    @property
+    def taken(self) -> int:
+        return next(part.count for part in self.parts if part.key == TAKEN)
+
+
+@dataclass(frozen=True)
+class Success:
+    opinions: Tally
+    matters: Tally
+
+    @property
+    def title(self) -> str:
+        return SUCCESS_TITLE
+
+    @property
+    def tallies(self) -> list[Tally]:
+        return [self.opinions, self.matters]
+
+
+def _opinion_result(verdicts: list[str] | None, *, listed: bool) -> str:
+    """One opinion's result from its proposals' marks (None: it has no proposal).
+
+    Not known yet is never a failure: «Ei arvestatud» only when every proposal is marked «Ei»,
+    and «Ettepanekuta» only when the opinion was read and nothing was found in it.
+    """
+    if not verdicts:
+        return NO_PROPOSALS if listed else UNKNOWN
+    if any(verdict in (Verdict.YES, Verdict.PARTLY) for verdict in verdicts):
+        return TAKEN
+    return NOT_TAKEN if all(verdict == Verdict.NO for verdict in verdicts) else UNKNOWN
+
+
+def _matter_result(results: Iterable[str]) -> str:
+    """A Teema's result from its opinions': one success is enough, and one unknown keeps it open."""
+    found = set(results)
+    return next(result for result in (TAKEN, UNKNOWN, NOT_TAKEN, NO_PROPOSALS) if result in found)
+
+
+def _tally(label: str, results: list[str]) -> Tally:
+    total = len(results)
+    return Tally(
+        label,
+        total,
+        [
+            Part(key, words, slot, results.count(key), 100 * results.count(key) / total)
+            for key, words, slot in SUCCESS_PARTS
+        ],
+    )
+
+
+def success(facts: Iterable[OpinionFact], period: stats.Period) -> Success | None:
+    """The period's sent opinions and their Teemad by what became of them, or None (not drawn).
+
+    ``facts`` are the page's own sent opinions, already narrowed to what the reader may see.
+    Only those sent in `outcomes.SINCE_YEAR` or later. An opinion known only from the register's
+    history has no text here, so what became of it is not known. A proposal merged into another
+    is the same ask, so its opinion takes the mark of the one it was merged into.
+    """
+    if not department_wide():
+        return None
+    sent = [
+        fact
+        for fact in facts
+        if period.holds(fact.sent_on) and fact.sent_on.year >= outcomes.SINCE_YEAR
+    ]
+    if not sent:
+        return None
+    ids = [fact.submission_id for fact in sent if fact.submission_id]
+    proposals = KodaProposal.objects.filter(submission_id__in=ids).filter(
+        Q(status=ProposalStatus.ACCEPTED) | Q(merged_into__status=ProposalStatus.ACCEPTED)
+    )
+    listings = OpinionListing.objects.filter(submission_id__in=ids, state=ListingState.DONE)
+    if getattr(settings, "APPLICATION_ENVIRONMENT", "") == "production":
+        proposals = proposals.filter(mocked=False)
+        listings = listings.filter(mocked=False)
+    verdicts: dict[str, list[str]] = {}
+    for submission_id, own, merged_into_id, target in proposals.values_list(
+        "submission_id", "verdict", "merged_into_id", "merged_into__verdict"
+    ):
+        mark = target if merged_into_id else own
+        verdicts.setdefault(str(submission_id), []).append(str(mark or ""))
+    listed = {str(pk) for pk in listings.values_list("submission_id", flat=True)}
+    by_matter: dict[Any, list[str]] = {}
+    for fact in sent:
+        by_matter.setdefault(fact.matter.matter_id, []).append(
+            _opinion_result(verdicts.get(fact.submission_id), listed=fact.submission_id in listed)
+        )
+    return Success(
+        opinions=_tally("Saadetud arvamused", [r for found in by_matter.values() for r in found]),
+        matters=_tally(
+            "Teemad, mille kohta arvamus saadeti",
+            [_matter_result(found) for found in by_matter.values()],
+        ),
+    )

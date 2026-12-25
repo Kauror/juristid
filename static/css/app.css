@@ -18681,6 +18681,14 @@ a.statcol:hover .statcol__value {
   background: color-mix(in srgb, var(--text-secondary) 55%, transparent);
 }
 
+/* Taken into account, and not: the colours of the drawing the owner approved (25.12.2026). */
+.statseries--yes { background: var(--status-success); }
+.statseries--no { background: var(--status-danger); }
+
+.statseries--faint {
+  background: color-mix(in srgb, var(--text-secondary) 22%, transparent);
+}
+
 /* Two columns side by side in one month: arrived, then sent. */
 .statcol__track--pair {
   gap: 2px;
@@ -18807,6 +18815,25 @@ a.statcol:hover .statcol__value {
   text-align: right;
   color: var(--text-muted);
   font-size: var(--typography-size-meta);
+}
+
+/* «Koja arvamuste arvestamine»: opinions beside Teemad, one column on a phone. */
+.statsuccess {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: var(--spacing-4);
+}
+
+.statsuccess__line {
+  margin: 0 0 var(--spacing-2);
+  color: var(--text-secondary);
+}
+
+.statsuccess__value {
+  font-size: 1.5rem;
+  font-weight: var(--typography-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
 }
 
 @media (max-width: 900px) {
