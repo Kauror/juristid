@@ -1,7 +1,8 @@
 """The Government's commented session agenda on valitsus.ee (ADR 0219).
 
 Every week the Government Office publishes «Valitsuse <date> istungi kommenteeritud
-päevakord» as a news page, usually on the eve of the Thursday session.
+päevakord» as a news page, usually on the eve of the Thursday session
+(a holiday week's session may be moved to another day, and an extra one may be held).
 
 **Finding it** (r95, ADR 0219 amendment 2026-11-26b). The page's address is not
 predictable: it is ``/uudised/valitsuse-<date>-istungi-kommenteeritud-paevakord``,

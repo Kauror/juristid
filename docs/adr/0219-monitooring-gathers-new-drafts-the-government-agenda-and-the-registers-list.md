@@ -218,3 +218,16 @@ rule for this ADR's agenda, ADR 0218's new drafts and ADR 0217's nightly watch):
 - The 26.11 incident is found from the sitemap on the first night (tests/test_government_agenda_discovery.py, public fixtures of 26.11.2026).
 - A night that needs discovery costs up to four more requests (homepage ≈ 150 kB, sitemap index ≈ 3 kB, newest sitemap page ≤ ≈ 1.2 MB); a stored week costs one re-read per night through Friday.
 - If the Government stops publishing the sitemap, nights become UNCONFIRMED (PARTIAL) rather than silently clean.
+
+## Amendment 2026-12-25 — a session may fall on any working day
+
+**Context.** 24.12.2026 fell on a Thursday, so that week had no session, and valitsus.ee announced the next one for Tuesday 29.12.2026. The reader looked only for Wednesday, Thursday and Friday sessions, so it would never have read that agenda and would have reported the week as `missing`. It also stopped at the first agenda it found in a week.
+
+**Decision.**
+1. A session is looked for on Monday to Friday, today or tomorrow at the latest, as before. An agenda published the afternoon before its session is found by the cycle going into the session day.
+2. **An early session does not end the search.** While the week's newest stored session is earlier than Thursday, the later days are looked for each night through Friday's cycle. Only addresses the site lists are read; none is guessed. A listed agenda that cannot be read is a source failure. Once a Thursday or Friday session is stored, the listings are not read again that week.
+3. `missing` is unchanged: Friday's cycle is over and the week has no stored agenda. A week whose only session was on Monday or Tuesday is therefore not missing. The cost: an ordinary Thursday agenda that is never published is not reported in a week that already has an early one.
+4. Every stored agenda of the week is re-read for revisions until Friday's cycle, not only the newest.
+5. Not built: recognising a week without a session. Such a week is still reported as `missing`.
+
+**Consequences.** A night with nothing stored tries the fallback addresses of up to five days instead of three (at most 18 more requests, one a second). No schema change and no change to when the items are judged or tied to a Teema: `agenda_auto` works by session date and its Tuesday and Thursday nights stay.

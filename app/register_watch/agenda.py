@@ -19,7 +19,7 @@ import datetime as dt
 import hashlib
 import json
 import logging
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -46,8 +46,13 @@ from app.register_watch.sources import http, valitsus
 logger = logging.getLogger("app.register_watch")
 
 TALLINN = ZoneInfo("Europe/Tallinn")
-#: The days of a week a session falls on: Wednesday, Thursday, Friday (Monday = 0).
-SESSION_WEEKDAYS = (2, 3, 4)
+#: The days of a week a session may fall on (Monday = 0): any working day. The
+#: ordinary session is on Thursday, but a holiday week's is moved and an extra one may
+#: be on any day (24.12.2026 fell on a Thursday; the next session was on Tuesday 29.12).
+SESSION_WEEKDAYS = (0, 1, 2, 3, 4)
+#: The ordinary session's day. A week whose newest stored session is earlier than this
+#: may still have the ordinary one to come, so it goes on being looked for.
+ORDINARY_WEEKDAY = 3
 #: The last nightly cycle that reads a week's agenda for its session days starts on
 #: Friday (Monday = 0): an agenda published on Wednesday is found by the cycle going
 #: into Thursday, one published later by the one going into Friday (owner, 25.11.2026:
@@ -71,14 +76,17 @@ def session_days(monday: dt.date) -> list[dt.date]:
     return [monday + dt.timedelta(days=d) for d in SESSION_WEEKDAYS]
 
 
-def agenda_of_week(monday: dt.date) -> GovernmentAgenda | None:
-    return (
+def agendas_of_week(monday: dt.date) -> list[GovernmentAgenda]:
+    """Every stored agenda of the week, the newest session first."""
+    return list(
         GovernmentAgenda.objects.filter(
             session_date__gte=monday, session_date__lt=monday + dt.timedelta(days=7)
-        )
-        .order_by("-session_date")
-        .first()
+        ).order_by("-session_date")
     )
+
+
+def agenda_of_week(monday: dt.date) -> GovernmentAgenda | None:
+    return next(iter(agendas_of_week(monday)), None)
 
 
 def window_end(monday: dt.date) -> dt.datetime:
@@ -440,6 +448,35 @@ def _last_attempt(monday: dt.date, today: dt.date) -> bool:
     return today >= monday + dt.timedelta(days=LAST_CYCLE_WEEKDAY)
 
 
+def _later_sessions(
+    monday: dt.date,
+    today: dt.date,
+    found: valitsus.Discovery,
+    control: Callable[[], bool | None],
+    *,
+    after: dt.date,
+) -> tuple[list[GovernmentAgenda], list[str]]:
+    """The week's sessions later than ``after`` that the site lists, stored in day order,
+    and what failed.
+
+    A week may hold an extra session before the ordinary one. No address is guessed for
+    a day the site does not list: most such weeks have no second session, so a day
+    without one is no failure and the week is not «missing»."""
+    stored: list[GovernmentAgenda] = []
+    failures: list[str] = []
+    for day in session_days(monday):
+        if day <= after or day > today + dt.timedelta(days=1) or not found.for_day(day):
+            continue
+        look = valitsus.look(day, today=today, discovery=found, control=control)
+        failures.extend(problem[:300] for problem in look.problems)
+        if look.agenda is not None:
+            stored.append(store(look.agenda))
+        elif not look.problems:
+            # Listed, yet refused: nothing was stored and no problem line says so.
+            failures.append(look.detail[:300] or f"{valitsus.HOST}: {day} päevakorda ei loetud")
+    return stored, failures
+
+
 def _add_usage(total: candidates_ai.Usage, part: candidates_ai.Usage) -> None:
     total.calls += part.calls
     total.input_tokens += part.input_tokens
@@ -457,8 +494,10 @@ def run(
 ) -> Outcome:
     """Look for the agendas of this week (and ``weeks - 1`` before it); store, judge, tell.
 
-    A week already stored is not looked for again; until its last cycle the stored
-    page is re-read once for revisions. A failure to read one day is written down
+    A stored session is not looked for again; until the week's last cycle its page is
+    re-read once a night for revisions. While the week's only sessions are earlier than
+    the ordinary Thursday, the later days are still looked for, through the site's own
+    listings only (`_later_sessions`). A failure to read one day is written down
     and the other days are still tried; a failure never hides behind a stored
     agenda (`Outcome.errors`, `GovernmentAgendaCheck.source_failures`).
     """
@@ -491,8 +530,9 @@ def run(
 
     for back in range(weeks):
         monday = week_monday(today) - dt.timedelta(days=7 * back)
-        known = agenda_of_week(monday)
-        if known is not None:
+        stored_before = agendas_of_week(monday)
+        if stored_before:
+            known = stored_before[0]
             verdict: dict[str, Any] = {
                 "week": monday,
                 "state": AgendaCheckState.ALREADY_STORED,
@@ -503,25 +543,57 @@ def run(
             if back == 0 and not _last_attempt(monday, today - dt.timedelta(days=1)):
                 # The week is still being read (through Friday's cycle): the
                 # Government may still change its agenda.
-                try:
-                    changed = revise(known, _reread(known))
-                except valitsus.FetchError as error:
-                    detail = f"{valitsus.HOST}: muudatuste kontroll: {str(error)[:200]}"
-                    errors.append(detail)
-                    verdict.update(detail=detail[:300], http_status=error.status, source_failures=1)
-                else:
-                    if changed is not None:
-                        revisions.append(changed)
-                        r = changed.revision
+                for one in stored_before:
+                    try:
+                        changed = revise(one, _reread(one))
+                    except valitsus.FetchError as error:
+                        detail = f"{valitsus.HOST}: muudatuste kontroll: {str(error)[:200]}"
+                        errors.append(detail)
                         verdict.update(
-                            state=AgendaCheckState.REVISED,
-                            detail=f"lisandus {r.added}, muutus {r.changed}, eemaldati {r.removed}",
+                            detail=detail[:300],
+                            http_status=error.status,
+                            source_failures=verdict.get("source_failures", 0) + 1,
                         )
+                    else:
+                        if changed is not None:
+                            revisions.append(changed)
+                            r = changed.revision
+                            verdict.update(
+                                state=AgendaCheckState.REVISED,
+                                detail=(
+                                    f"lisandus {r.added}, muutus {r.changed}, eemaldati {r.removed}"
+                                ),
+                            )
+                if known.session_date < monday + dt.timedelta(days=ORDINARY_WEEKDAY):
+                    # Only an early session is stored: the ordinary one may still come.
+                    found = discovery()
+                    later, failures = _later_sessions(
+                        monday, today, found, control, after=known.session_date
+                    )
+                    stored.extend(later)
+                    errors.extend(failures)
+                    if later:
+                        newest = later[-1]
+                        verdict.update(
+                            state=AgendaCheckState.STORED,
+                            session_date=newest.session_date,
+                            url=newest.url[:500],
+                            agenda=newest,
+                        )
+                    verdict.update(
+                        discovery_ok=found.ok,
+                        discovery=found.summary(),
+                        source_failures=min(
+                            verdict.get("source_failures", 0) + len(found.failures) + len(failures),
+                            32767,
+                        ),
+                    )
             verdicts.append(verdict)
             continue
         found = discovery()
         looks: list[valitsus.Lookup] = []
         week_agenda: GovernmentAgenda | None = None
+        later_failures: list[str] = []
         for day in session_days(monday):
             if day > today + dt.timedelta(days=1):
                 continue
@@ -534,14 +606,20 @@ def run(
                 errors.append(look.detail[:300])
             if look.agenda is not None:
                 week_agenda = store(look.agenda)
-                stored.append(week_agenda)
+                later, later_failures = _later_sessions(monday, today, found, control, after=day)
+                stored.extend([week_agenda, *later])
+                errors.extend(later_failures)
+                week_agenda = later[-1] if later else week_agenda
                 break
         verdict = _week_verdict(monday, today, looks, week_agenda)
         verdict.update(
             discovery_ok=found.ok,
             discovery=found.summary(),
             source_failures=min(
-                len(found.failures) + sum(len(look.problems) for look in looks), 32767
+                len(found.failures)
+                + sum(len(look.problems) for look in looks)
+                + len(later_failures),
+                32767,
             ),
         )
         verdicts.append(verdict)
