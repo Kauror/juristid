@@ -453,13 +453,36 @@ def test_the_daily_limit_counts_asked_questions_not_refused_ones(on):
 
 
 @pytest.mark.django_db
-def test_one_running_question_at_a_time(on):
-    a, c = factories.UserFactory(), factories.UserFactory()
-    _allow(a, c)
+def test_one_running_question_a_person_and_three_in_all(on):
+    people = [factories.UserFactory() for _ in range(4)]
+    _allow(*people)
     conv = "00000000-0000-0000-0000-000000000001"
-    Question.objects.create(user=a, conversation=conv, text="x")
-    assert _ask(a, "Küsimus", _script()).reason == limits.ALREADY_RUNNING
-    assert _ask(c, "Küsimus", _script()).reason == limits.BUSY
+    for person in people[:2]:
+        Question.objects.create(user=person, conversation=conv, text="x")
+    assert _ask(people[0], "Küsimus", _script()).reason == limits.ALREADY_RUNNING
+    assert _ask(people[2], "Küsimus", _script(_final(answer="Vastus."))).reason == ""
+    Question.objects.create(user=people[2], conversation=conv, text="x")
+    assert _ask(people[3], "Küsimus", _script()).reason == limits.BUSY
+
+
+@pytest.mark.django_db
+def test_a_refused_question_stays_in_the_box(client, on):
+    a, *others = [factories.UserFactory() for _ in range(4)]
+    _allow(a, *others)
+    conv = "00000000-0000-0000-0000-000000000001"
+    for person in others:
+        Question.objects.create(user=person, conversation=conv, text="x")
+    client.force_login(a)
+    page = client.post(
+        reverse("stats_chat:ask_post"), {"kysimus": "Mitu <teemat> on?"}, follow=True
+    ).content.decode()
+    assert limits.BUSY in page
+    assert ">Mitu &lt;teemat&gt; on?</textarea>" in page
+    # Once it was answered, the box is empty again.
+    Question.objects.filter(user=a).update(status=QuestionStatus.ANSWERED)
+    asked = Question.objects.get(user=a)
+    again = client.get(reverse("stats_chat:ask"), {"vestlus": str(asked.conversation)})
+    assert "></textarea>" in again.content.decode()
 
 
 @pytest.mark.django_db

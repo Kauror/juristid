@@ -258,3 +258,5 @@ none of the owner's decisions was against it.
    no number, never 0. While no lawyer has answered, it says that too: a missing answer is not a refusal.
 3. **The MCP server is not widened.** The metric catalogue, `query_data` and `get_opinion_statistics` are shared with
    ChatGPT's and Claude's connectors, so the figures are in none of them.
+4. **«Vastamata».** In Statistika the proposals without a lawyer's answer are called «Vastamata», no longer
+   «Tulemuseta» (owner, 25.12.2026). The list's address keeps `naita=tulemuseta`, so saved links still open.

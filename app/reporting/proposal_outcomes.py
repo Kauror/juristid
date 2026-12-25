@@ -7,7 +7,7 @@ breakdown by vastutaja, and «Minu statistika» never reads it.
 
 Only the opinions sent in `outcomes.SINCE_YEAR` or later count, whatever the period (owner,
 25.12.2026). The ledger may hold older opinions' proposals too, for the Teema's «AI» tab, but
-the helper never looks up what became of those, so counted here they would read as «Tulemuseta».
+the helper never looks up what became of those, so counted here they would read as «Vastamata».
 
 What counts is a lawyer's mark (owner, 20.12.2026): a proposal counts once a lawyer has marked it
 «Jah», «Osaliselt» or «Ei» on the Teema's «AI» tab; what the model found is only a pointer
@@ -56,7 +56,7 @@ from app.reporting.opinions import OpinionFact
 TITLE = Helper.OUTCOMES.label
 #: The list's filter (`naita`): every proposal, those a lawyer marked, those not marked yet.
 ALL, WITH, WITHOUT = "koik", "tulemusega", "tulemuseta"
-LABELS = {ALL: "Ettepanekud", WITH: "Tulemusega", WITHOUT: "Tulemuseta"}
+LABELS = {ALL: "Ettepanekud", WITH: "Tulemusega", WITHOUT: "Vastamata"}
 
 
 def department_wide() -> bool:

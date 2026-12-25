@@ -108,6 +108,8 @@ def ask_page(request: HttpRequest) -> HttpResponse:
         .exclude(conversation__in=[t.conversation for t in turns[:1]])
         .order_by("-created_at")[:HISTORY_SIZE]
     )
+    # A question a limit refused stands in the box again, to be sent once the limit allows.
+    refused = turns[-1].text if turns and turns[-1].status == QuestionStatus.REFUSED else ""
     return render(
         request,
         "stats_chat/ask.html",
@@ -119,7 +121,7 @@ def ask_page(request: HttpRequest) -> HttpResponse:
             "question_max": QUESTION_MAX,
             # «Küsi andmetelt: …» from the search page: the question typed there,
             # to be sent or changed; nothing is asked until it is.
-            "prefill": (request.GET.get("kysimus") or "")[:QUESTION_MAX],
+            "prefill": (request.GET.get("kysimus") or refused)[:QUESTION_MAX],
             "note_max": NOTE_MAX,
             "tab_links": _statistika_tabs(),
             "nav_active": "statistika",

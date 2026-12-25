@@ -151,3 +151,11 @@ alone, a list of commencement dates that all fell on 1 January read «2027».
 Statistika's «Koja arvamuste arvestamine» and «Koja ettepanekute arvestamine» (ADR 0264, amendment 25.12.2026), which the
 MCP server does not offer. So the chat may now answer one thing the connectors cannot. It runs like the others: as the
 person asking, inside the same statement timeout, and it is removed with the module (§7).
+
+## Amendment 25.12.2026: three questions at once
+
+§4 let one question run at a time, because each held one of the web container's three single-threaded workers. The
+container now runs three workers with four threads each, and the department is to be let in, so three may run at once
+(`limits.RUNNING_AT_ONCE`), still one a person. The limits are checked and the question stored under a lock on the
+settings row, so questions sent at the same instant cannot pass together. The model is asked after that lock is
+released. A question a limit refused stays in the box, to be sent again.

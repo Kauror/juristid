@@ -2,7 +2,7 @@
 
 Checked in this order, each answered in the person's words: the model key is missing,
 the month's spend has reached the cap, the person has asked their daily number, the
-person already has a question running, two questions are already running. A refused
+person already has a question running, `RUNNING_AT_ONCE` questions are already running. A refused
 question is stored (status REFUSED, the reason) and nothing is sent to the model.
 """
 
@@ -20,8 +20,9 @@ from app.stats_chat.enums import QuestionStatus
 
 SERVICE = "stats_chat"
 #: Questions running at once, all people together: each holds one of the web container's
-#: three gunicorn workers for up to 90 s, so one at a time leaves two for everybody else.
-RUNNING_AT_ONCE = 1
+#: twelve gunicorn threads (3 workers × 4) for up to 90 s, so three leave nine for everybody
+#: else. Checked under the settings row's lock (`services.ask`), so it holds at any instant.
+RUNNING_AT_ONCE = 3
 #: A question still RUNNING after this long is treated as finished (its process died).
 RUNNING_STALE = dt.timedelta(minutes=5)
 

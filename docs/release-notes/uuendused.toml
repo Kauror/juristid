@@ -55,6 +55,10 @@ changes = [
   "Monitooring → Valitsuse info: päevakord loetakse nüüd ka siis, kui valitsuse istung on esmaspäeval või teisipäeval.",
   # KO 25.12.2026 («X number of opinions, out of which a Y number was taken into account»; tekst kinnitatud): ADR 0264 muudatus. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Statistika → Arvamused: uus plokk «Koja arvamuste arvestamine» näitab, mitu saadetud arvamust ja mitu teemat on arvestatud. Arvamus loetakse arvestatuks, kui jurist on vähemalt ühe selle ettepaneku juures vastanud «Jah» või «Osaliselt». Loetakse alates 2026. aastast saadetud arvamusi.",
+  # KO 25.12.2026 («kui palju arvamusi/ettepanekuid võeti 2026 aastal arvesse»; tekst kinnitatud): ADR 0260 ja 0264 muudatus. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "«Küsi andmetelt» oskab nüüd vastata, mitu koja arvamust ja ettepanekut on arvesse võetud.",
+  # KO 25.12.2026 («yes to all»; tekst kinnitatud). KO avab ise lehel Haldus → «Küsi andmetelt» kohe pärast paigaldust. Kuupäev = avamise päev.
+  "«Küsi andmetelt» on nüüd avatud kõigile.",
 ]
 
 [[day]]
