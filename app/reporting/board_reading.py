@@ -15,7 +15,7 @@ that it cannot be answered, never the whole department's figure under one person
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Any
 from urllib.parse import urlencode
@@ -25,11 +25,21 @@ from django.urls import reverse
 from app.matters import my_statistics, stat_periods
 from app.reporting import board_blocks as blocks
 from app.reporting import context as ctx
-from app.reporting import filters, opinion_views, proposal_outcomes, services, views
+from app.reporting import (
+    filters,
+    opinion_views,
+    proposal_outcomes,
+    saved_query,
+    services,
+    table_present,
+    tile_period,
+    views,
+)
 from app.reporting.board_blocks import Block
+from app.reporting.charts import BARS, TABLE, VIEW_LABELS, View
 from app.reporting.context import ReportingContext
 from app.reporting.metric_types import TimeBasis
-from app.reporting.models import BoardTile
+from app.reporting.models import BoardTile, BoardTileKind
 from app.reporting.selectors.sent_opinions import period_params
 
 GONE = "Seda arvu ei saa enam arvutada."
@@ -37,6 +47,7 @@ WITHHELD = "Sul ei ole selle ploki andmetele ligipääsu."
 TIMED_OUT = "Arvutamine võttis liiga kaua."
 EMPTY = "Andmed puuduvad."
 POINT_IN_TIME = "Hetkeseis"
+ASKED = "Küsi"
 
 #: Each tile's reads are cut off after this long (plan of 25.12.2026).
 STATEMENT_TIMEOUT_MS = 10_000
@@ -62,18 +73,62 @@ class Reading:
     legend: tuple[Any, ...] = ()
     #: A catalogued metric's result, for the ⓘ definition.
     result: Any = None
+    #: ``period`` is the tile's own, not the board's.
+    own_period: bool = False
 
 
 def read(tile: BoardTile, person: Any, period_key: str, today: date) -> Reading:
+    if tile.kind == BoardTileKind.QUERY:
+        return _query(tile, person, period_key, today)
     block = blocks.BLOCKS.get(tile.key)
     if block is None:
         return Reading(note=GONE)
+    if tile.period and tile_period.chooses(tile):
+        found = _block(block, tile, person, tile.period, today)
+        return replace(found, own_period=found.period not in ("", POINT_IN_TIME))
+    return _block(block, tile, person, period_key, today)
+
+
+def _block(block: Block, tile: BoardTile, person: Any, period_key: str, today: date) -> Reading:
     recipe = {str(key): str(value) for key, value in dict(tile.recipe or {}).items()}
     if block.is_own:
         return _own(block, person, period_key, today)
     if block.is_opinion:
         return _opinion(block, recipe, person, period_key, today)
     return _metric(block, recipe, person, period_key, today)
+
+
+# ---------------------------------------------------------------------------
+# «Küsi»
+# ---------------------------------------------------------------------------
+
+
+def _query(tile: BoardTile, person: Any, period_key: str, today: date) -> Reading:
+    """A saved answer's read, made again as ``person`` (`app.reporting.saved_query`)."""
+    try:
+        found = saved_query.reader().read(person, tile.recipe, tile.period, period_key, today)
+    except saved_query.Withheld:
+        return Reading(note=WITHHELD, source=ASKED)
+    except saved_query.Stale:
+        return Reading(note=GONE, source=ASKED)
+    shared: dict[str, Any] = {
+        "source": ASKED,
+        "period": found.period,
+        "own_period": found.own,
+    }
+    if not found.table["rows"]:
+        return Reading(note=EMPTY, **shared)
+    table = table_present.table_view(found.table, 1)
+    return Reading(
+        template="reporting/_read_table.html",
+        data={"table": table},
+        views=(
+            tuple(View(key=key, label=VIEW_LABELS[key]) for key in (BARS, TABLE))
+            if table["bars"]
+            else ()
+        ),
+        **shared,
+    )
 
 
 # ---------------------------------------------------------------------------

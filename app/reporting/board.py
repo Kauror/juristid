@@ -18,6 +18,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
@@ -37,6 +38,15 @@ FULL_TEXT = "Töölauale mahub 12 plokki. Eemalda mõni, et lisada uus."
 
 class BoardFull(Exception):
     """The board already holds :data:`MAX_TILES` tiles."""
+
+
+@dataclass(frozen=True)
+class SavedAnswer:
+    """The «Küsi» answer a tile is made from; everything the tile keeps of it."""
+
+    source: str
+    asked_on: date
+    how: str
 
 
 class Refused(ValueError):
@@ -68,16 +78,21 @@ def add(
     width: int = 1,
     view: str = "",
     title: str = "",
+    period: str = "",
+    answer: SavedAnswer | None = None,
 ) -> tuple[BoardTile, bool]:
     """The tile for this block and these filters, last on the board; and whether it is new.
 
     The caller has checked the key and the filters (`board_blocks.get`, `.recipe`). A block
-    that already stands there under the same filters is that tile, not a second one.
+    that already stands there under the same filters is that tile, not a second one; so is a
+    table of a «Küsi» answer that was already added, whatever has been changed on it since.
     """
+    source = answer.source if answer else ""
     with _changing(person) as kept:
         mine = tiles(person)
         for tile in mine:
-            if (tile.kind, tile.key, tile.recipe) == (kind, key, dict(recipe)):
+            same = (tile.kind, tile.key, tile.recipe) == (kind, key, dict(recipe))
+            if tile.source == source and (source or same):
                 return tile, False
         if len(mine) >= MAX_TILES:
             raise BoardFull
@@ -94,6 +109,10 @@ def add(
                 view=view if view in VIEW_LABELS else "",
                 width=width,
                 position=(mine[-1].position + 1) if mine else 1,
+                period=period,
+                source=source,
+                asked_on=answer.asked_on if answer else None,
+                how=answer.how if answer else "",
             ),
             True,
         )
@@ -146,6 +165,24 @@ def show_view(person: Any, pk: uuid.UUID, view: str) -> bool:
     if view not in VIEW_LABELS:
         raise Refused("view")
     return _save(person, pk, view=view)
+
+
+def set_tile_period(person: Any, pk: uuid.UUID, params: Mapping[str, str], today: date) -> bool:
+    """The tile's own period, or the board's again. One it cannot show exactly is refused."""
+    from app.reporting import saved_query, tile_period
+
+    tile = BoardTile.objects.filter(person=person, pk=pk).first()
+    if tile is None:
+        return False
+    key = tile_period.chosen(params, today)
+    try:
+        if key is None or not tile_period.chooses(tile):
+            raise Refused("period")
+        if key and not tile_period.takes(tile, person, key, today):
+            raise Refused("period")
+    except saved_query.Stale as error:
+        raise Refused("period") from error
+    return _save(person, pk, period=key)
 
 
 def remove(person: Any, pk: uuid.UUID) -> bool:

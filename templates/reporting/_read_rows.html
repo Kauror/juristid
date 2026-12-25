@@ -1,0 +1,11 @@
+{% comment %}A read's table (`table_present.table_view`): on a «Küsi» answer and on a tile that repeats one.{% endcomment %}
+<div class="tablewrap">
+  <table class="table kusi__data">
+    <thead><tr>{% for header in table.headers %}<th scope="col"{% if header.numeric %} class="kusi__num"{% endif %}>{{ header.text }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for row in table.rows %}
+        <tr>{% for cell in row %}<td{% if cell.numeric %} class="kusi__num"{% endif %}>{% if cell.link %}{{ cell.link }}{% else %}{{ cell.text }}{% endif %}</td>{% endfor %}</tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

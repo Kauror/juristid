@@ -35,6 +35,7 @@ it was counted, and the tool steps are for a technical administrator only (owner
         {% endif %}
         {% if card.suggestion %}<p class="kusi__hint">Võid küsida näiteks: {{ card.suggestion }}</p>{% endif %}
 
+        <div class="kusi__tables">
         {% for table in turn.tables %}
           <figure class="chart kusi__table{% if table.bars %} kusi__table--drawn{% endif %}" aria-labelledby="k-{{ q.pk }}-t{{ table.index }}">
             <div class="chart__head">
@@ -42,31 +43,17 @@ it was counted, and the tool steps are for a technical administrator only (owner
               <span class="kusi__downloads">
                 <a class="button button--quiet button--tiny" href="{% url 'stats_chat:table_xlsx' pk=q.pk index=table.index %}">Excel</a>
                 <a class="button button--quiet button--tiny" href="{% url 'stats_chat:table_csv' pk=q.pk index=table.index %}">CSV</a>
+                {% url 'reporting:board' as board_url %}
+                {% if table.tile %}<a class="boardadd boardadd--on" href="{{ board_url }}#plokk-{{ table.tile }}">Töölaual<span class="visually-hidden">: {{ table.title|default:"Tabel" }}</span></a>{% elif table.may_pin %}<form class="boardadd__form" method="post" action="{% url 'stats_chat:pin' pk=q.pk index=table.index %}" data-board-add="{{ board_url }}">{% csrf_token %}<button type="submit" class="boardadd">Lisa statistika töölauale<span class="visually-hidden">: {{ table.title|default:"Tabel" }}</span></button></form>{% endif %}
               </span>
             </div>
             {% if table.bars %}
-              <div class="kusibars{% if table.bars.time %} kusibars--time{% endif %}" role="img" aria-label="Joonis: {{ table.bars.measure }}. Täpsed arvud on tabelis.">
-                {% for item in table.bars.items %}
-                  <div class="kusibars__item{% if item.unset %} kusibars__item--unset{% endif %}">
-                    <span class="kusibars__label">{{ item.label }}</span>
-                    <span class="kusibars__track"><span class="kusibars__fill" style="--share: {{ item.share_css }}%" data-value="{{ item.value }}"></span></span>
-                    <span class="kusibars__value">{{ item.value }}</span>
-                  </div>
-                {% endfor %}
-              </div>
+              {% include "reporting/_read_bars.html" with bars=table.bars %}
             {% endif %}
-            <div class="tablewrap">
-              <table class="table kusi__data">
-                <thead><tr>{% for header in table.headers %}<th scope="col"{% if header.numeric %} class="kusi__num"{% endif %}>{{ header.text }}</th>{% endfor %}</tr></thead>
-                <tbody>
-                  {% for row in table.rows %}
-                    <tr>{% for cell in row %}<td{% if cell.numeric %} class="kusi__num"{% endif %}>{% if cell.link %}{{ cell.link }}{% else %}{{ cell.text }}{% endif %}</td>{% endfor %}</tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            </div>
+            {% include "reporting/_read_rows.html" %}
           </figure>
         {% endfor %}
+        </div>
         {% for why in card.dropped %}<p class="kusi__hint">Üks tabel jäi näitamata: {{ why }}.</p>{% endfor %}
 
         <div class="kusi__foot">

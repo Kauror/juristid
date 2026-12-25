@@ -1,0 +1,29 @@
+{% comment %}
+A saved answer's period in the tile's menu (docs/adr/0281 §14): the board's, or its own. `period` is
+`tile_period.menu`; only the periods the answer can be counted for exactly are here.
+{% endcomment %}
+<form class="board__period" method="post" action="{% url 'reporting:board_tile_period' tile.pk %}" data-board-period>
+  {% csrf_token %}
+  <button type="submit" class="opinionmenu__item{% if not tile.period %} is-active{% endif %}" name="periood" value="" formnovalidate aria-pressed="{% if tile.period %}false{% else %}true{% endif %}">Järgi töölaua perioodi</button>
+  <details data-board-own>
+    <summary class="opinionmenu__item{% if tile.period %} is-active{% endif %}">Oma periood <span class="statchip__caret" aria-hidden="true">▾</span></summary>
+    {% for choice in period.quick %}
+      <button type="submit" class="opinionmenu__item{% if choice.key == tile.period %} is-active{% endif %}" name="periood" value="{{ choice.key }}" formnovalidate aria-pressed="{% if choice.key == tile.period %}true{% else %}false{% endif %}">{{ choice.label }}</button>
+    {% endfor %}
+    {% if period.years %}
+      <div class="board__ownrow">
+        <select class="field__input" name="aasta" aria-label="Vali aasta">
+          {% for year in period.years %}<option value="{{ year }}"{% if year == period.year %} selected{% endif %}>{{ year }}</option>{% endfor %}
+        </select>
+        <button type="submit" class="button button--secondary button--tiny" name="periood" value="aasta" formnovalidate>Rakenda</button>
+      </div>
+    {% endif %}
+    {% if period.days %}
+      <div class="board__ownrow board__ownrow--days">
+        <input class="field__input" type="date" name="alates" aria-label="Alates" required min="{{ period.first_day }}" max="{{ period.last_day }}" value="{{ period.chosen.first_day|date:'Y-m-d' }}">
+        <input class="field__input" type="date" name="kuni" aria-label="Kuni" required min="{{ period.first_day }}" max="{{ period.last_day }}" value="{{ period.chosen.last_day|date:'Y-m-d' }}">
+        <button type="submit" class="button button--secondary button--tiny" name="periood" value="vali">Rakenda</button>
+      </div>
+    {% endif %}
+  </details>
+</form>

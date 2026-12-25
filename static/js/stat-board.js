@@ -341,6 +341,42 @@
     );
   });
 
+  /* A saved answer's period: saved, then its figures are read again for the new span. */
+  board.addEventListener("submit", function (event) {
+    var form = event.target.closest("form[data-board-period]");
+    if (!form) return;
+    var button = event.submitter;
+    if (!button || button.hasAttribute("data-board-native")) return;
+    event.preventDefault();
+    var body = new FormData(form);
+    body.append(button.name, button.value);
+    var tile = form.closest("[data-board-tile]");
+    send(
+      form.action,
+      body,
+      function () {
+        form.querySelectorAll("[aria-pressed]").forEach(function (each) {
+          each.setAttribute("aria-pressed", each === button ? "true" : "false");
+          each.classList.toggle("is-active", each === button);
+        });
+        form.querySelector("[data-board-own]").open = false;
+        form.querySelector("[data-board-own] > summary").classList.toggle("is-active", !!button.value);
+        closeMenus(tile);
+        tile.querySelector(".board__menu > summary").focus({ preventScroll: true });
+        var figures = tile.querySelector(".board__body");
+        window.htmx.ajax("GET", figures.getAttribute("hx-get"), {
+          source: figures,
+          target: figures,
+          swap: "innerHTML",
+        });
+      },
+      function () {
+        button.setAttribute("data-board-native", "");
+        form.requestSubmit(button);
+      }
+    );
+  });
+
   function nameTile(tile, name) {
     tile.querySelector(".board__title").textContent = name;
     tile.querySelectorAll("[data-board-name]").forEach(function (each) {

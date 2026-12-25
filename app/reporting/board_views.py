@@ -29,7 +29,15 @@ from django.views.decorators.http import require_POST, require_safe
 from app.accounts import disclosures
 from app.core.decorators import viewer_for
 from app.core.statement_timeout import bounded_statement_timeout, timed_out
-from app.reporting import board, board_blocks, board_reading, facts_cache, view_choices, views
+from app.reporting import (
+    board,
+    board_blocks,
+    board_reading,
+    facts_cache,
+    tile_period,
+    view_choices,
+    views,
+)
 from app.reporting import context as ctx
 from app.reporting.charts import VIEW_LABELS
 from app.reporting.models import BoardTile, BoardTileKind
@@ -51,6 +59,8 @@ def _scripted(request: HttpRequest) -> bool:
 
 
 def _label(tile: BoardTile) -> str:
+    if tile.kind == BoardTileKind.QUERY:
+        return str(tile.recipe.get("title") or "Tabel")
     block = board_blocks.BLOCKS.get(tile.key)
     return block.label if block else tile.key
 
@@ -63,7 +73,7 @@ def show(request: HttpRequest) -> HttpResponse:
     settings = board.settings_for(request.user)
     context = ctx.from_params(viewer_for(request), {ctx.PARAM_PERIOD: settings.period}, today=today)
     tiles = board.tiles(request.user)
-    standing = {tile.key for tile in tiles if not tile.recipe}
+    standing = {tile.key for tile in tiles if not tile.recipe and not tile.source}
     offered = board_blocks.offered(context)
     may_suggest = {block.key for block in offered} & set(board_blocks.SUGGESTIONS) - standing
     hidden = may_suggest & set(settings.hidden_suggestions)
@@ -76,7 +86,12 @@ def show(request: HttpRequest) -> HttpResponse:
             "tab_links": views.tab_links(views.TABS, "toolaud", context),
             "period_bar": _period_bar(context),
             "tiles": [
-                {"tile": tile, "label": _label(tile), "title": tile.title or _label(tile)}
+                {
+                    "tile": tile,
+                    "label": _label(tile),
+                    "title": tile.title or _label(tile),
+                    "period": tile_period.menu(tile, request.user, today),
+                }
                 for tile in tiles
             ],
             "suggestions": [
@@ -215,7 +230,7 @@ def add(request: HttpRequest) -> HttpResponse:
     context = ctx.from_params(viewer_for(request), recipe)
     if context.owner_unreadable or not board_blocks.may_add(block, context):
         return HttpResponseBadRequest("Tundmatu plokk.")
-    return _added(
+    return added(
         request,
         lambda: board.add(
             request.user,
@@ -230,7 +245,8 @@ def add(request: HttpRequest) -> HttpResponse:
     )
 
 
-def _added(request: HttpRequest, make: Callable[[], tuple[BoardTile, bool]]) -> HttpResponse:
+def added(request: HttpRequest, make: Callable[[], tuple[BoardTile, bool]]) -> HttpResponse:
+    """The answer to a press of «Lisa statistika töölauale», wherever the button stands."""
     try:
         tile, _new = make()
     except board.BoardFull:
@@ -286,6 +302,15 @@ def show_view(request: HttpRequest, pk: uuid.UUID) -> HttpResponse:
     if not board.show_view(request.user, pk, view):
         raise Http404("Tundmatu plokk.")
     return HttpResponse(status=204)
+
+
+@login_required
+@require_POST
+def tile_period_view(request: HttpRequest, pk: uuid.UUID) -> HttpResponse:
+    """«Järgi töölaua perioodi» or one of the tile's own periods."""
+    params = {key: str(value) for key, value in request.POST.items()}
+    today = timezone.localdate()
+    return _change(request, pk, lambda: board.set_tile_period(request.user, pk, params, today))
 
 
 @login_required

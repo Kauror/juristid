@@ -112,7 +112,8 @@ def year_from(raw: str | None) -> int | None:
     the one that does not.
     """
     value = (raw or "").strip()
-    if not (value.isascii() and value.isdigit()):
+    # No year has more digits, and `int` itself refuses a value of thousands of them.
+    if len(value) > 9 or not (value.isascii() and value.isdigit()):
         return None
     year = int(value)
     return year if MIN_YEAR <= year <= MAX_YEAR else None

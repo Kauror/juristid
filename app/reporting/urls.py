@@ -50,6 +50,7 @@ urlpatterns = [
     path("toolaud/<uuid:pk>/laius/", board_views.resize, name="board_resize"),
     path("toolaud/<uuid:pk>/koht/", board_views.move, name="board_move"),
     path("toolaud/<uuid:pk>/vaade/", board_views.show_view, name="board_view"),
+    path("toolaud/<uuid:pk>/periood/", board_views.tile_period_view, name="board_tile_period"),
     path("toolaud/<uuid:pk>/eemalda/", board_views.remove, name="board_remove"),
     path("seis/", views.overview, name="overview"),
     path("teemad/", views.matters, name="matters"),

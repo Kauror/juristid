@@ -1,0 +1,7 @@
+{% comment %}A tile that repeats a «Küsi» answer: its bars and its table, one at a time (docs/adr/0281 §13).{% endcomment %}
+{% if table.bars %}
+  <div class="statview__pane" data-statview-pane="tulbad">{% include "reporting/_read_bars.html" with bars=table.bars %}</div>
+  <div class="statview__pane" data-statview-pane="tabel" hidden>{% include "reporting/_read_rows.html" %}</div>
+{% else %}
+  {% include "reporting/_read_rows.html" %}
+{% endif %}

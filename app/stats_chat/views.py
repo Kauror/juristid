@@ -20,11 +20,15 @@ from django.contrib.auth.decorators import login_required
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from app.core.decorators import viewer_for
 from app.core.errors import DomainError
-from app.reporting import table_present
+from app.mcp_server import saved_reads
+from app.reporting import board, board_blocks, board_views, table_present
+from app.reporting import context as ctx
 from app.stats_chat import access, admin, present, services
 from app.stats_chat.enums import Audience, Feedback, QuestionStatus
 from app.stats_chat.models import DAILY_LIMIT_MAX, NOTE_MAX, QUESTION_MAX, Question
@@ -53,7 +57,9 @@ def _asker(request: HttpRequest) -> Any:
     return request.user
 
 
-def _turn(question: Question, *, technical: bool = False) -> dict[str, Any]:
+def _turn(
+    request: HttpRequest, question: Question, pinned: dict[str, Any], *, technical: bool = False
+) -> dict[str, Any]:
     """One question as the page draws it: the card, each table as read, and — for a
     technical administrator only — the tool steps (owner, 16.12.2026: the user does not
     need the technical working)."""
@@ -62,6 +68,11 @@ def _turn(question: Question, *, technical: bool = False) -> dict[str, Any]:
         table_present.table_view(table, index)
         for index, table in enumerate(card.get("tables") or [], start=1)
     ]
+    for table, view in zip(card.get("tables") or [], tables, strict=True):
+        view["tile"] = pinned.get(_source(question, view["index"]))
+        if view["tile"] is None:
+            draft = _draft(question, table)
+            view["may_pin"] = draft is not None and _offered(request, draft)
     answer = present.answer_html(str(card.get("answer") or ""))
     if not technical:
         return {
@@ -109,13 +120,14 @@ def ask_page(request: HttpRequest) -> HttpResponse:
         .exclude(conversation__in=[t.conversation for t in turns[:1]])
         .order_by("-created_at")[:HISTORY_SIZE]
     )
+    pinned = {tile.source: tile.pk for tile in board.tiles(request.user) if tile.source}
     # A question a limit refused stands in the box again, to be sent once the limit allows.
     refused = turns[-1].text if turns and turns[-1].status == QuestionStatus.REFUSED else ""
     return render(
         request,
         "stats_chat/ask.html",
         {
-            "turns": [_turn(q, technical=technical) for q in turns],
+            "turns": [_turn(request, q, pinned, technical=technical) for q in turns],
             "technical": technical,
             "conversation": turns[0].conversation if turns else "",
             "history": history,
@@ -228,8 +240,6 @@ def table_xlsx(request: HttpRequest, pk: Any, index: int) -> HttpResponse:
 def answer_xlsx(request: HttpRequest, pk: Any) -> HttpResponse:
     """The whole answer as one workbook: «Vastus» (question, answer, how it was counted),
     then one sheet per table."""
-    from django.utils import timezone
-
     from app.audit.access import record_export
     from app.core import xlsx_safety as xs
 
@@ -255,6 +265,64 @@ def answer_xlsx(request: HttpRequest, pk: Any) -> HttpResponse:
     response = xs.workbook_response(book, "kusi-vastus.xlsx")
     record_export(request, export="stats_chat.answer", file_format="xlsx", rows=rows, params=None)
     return response
+
+
+def _draft(question: Question, table: dict[str, Any]) -> saved_reads.Draft | None:
+    """What a tile of one table would keep, from the question as it is stored; None where the
+    table cannot be repeated, or its block may not be shown to anybody now."""
+    call = table.get("call")
+    steps = list(question.steps or [])
+    if question.status != QuestionStatus.ANSWERED:
+        return None
+    if not isinstance(call, int) or not 1 <= call <= len(steps):
+        return None
+    asked_on = timezone.localdate(question.created_at)
+    return saved_reads.draft(table, steps[call - 1], asked_on, timezone.localdate())
+
+
+def _source(question: Question, index: int) -> str:
+    return f"{question.pk}:{index}"
+
+
+@never_cache
+@login_required
+@require_POST
+def pin(request: HttpRequest, pk: Any, index: int) -> HttpResponse:
+    """«Lisa statistika töölauale» on a table of the asker's own answer (docs/adr/0281 §13).
+
+    The request names the question and the table and nothing else: the read, its arguments
+    and the columns come from the stored question.
+    """
+    question, _ = _own_answer(request, pk)
+    table = _own_table(request, pk, index)
+    draft = _draft(question, table)
+    if draft is None or not _offered(request, draft):
+        raise Http404(access.NOT_HERE)
+    answer = board.SavedAnswer(
+        source=_source(question, index),
+        asked_on=timezone.localdate(question.created_at),
+        how=str((question.card or {}).get("definition") or ""),
+    )
+    return board_views.added(
+        request,
+        lambda: board.add(
+            request.user,
+            draft.kind,
+            draft.key,
+            draft.recipe,
+            width=draft.width,
+            title=draft.title,
+            period=draft.period,
+            answer=answer,
+        ),
+    )
+
+
+def _offered(request: HttpRequest, draft: saved_reads.Draft) -> bool:
+    block = board_blocks.BLOCKS.get(draft.key)
+    if block is None:
+        return True
+    return board_blocks.may_add(block, ctx.from_params(viewer_for(request), draft.recipe))
 
 
 def _table_sheet(book: Any, table: dict[str, Any], title: str) -> int:

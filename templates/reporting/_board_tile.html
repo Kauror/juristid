@@ -5,7 +5,7 @@ blank name returns to). The pencil always shows and the name is a field in a `<d
 renaming takes one press and works without a script; a tile just added opens with it.
 {% endcomment %}
 {% url 'reporting:board_rename' tile.pk as rename_url %}{% url 'reporting:board_resize' tile.pk as resize_url %}{% url 'reporting:board_move' tile.pk as move_url %}
-<section class="board__tile" id="plokk-{{ tile.pk }}" data-board-tile data-width="{{ tile.width }}" data-key="{% if not tile.recipe %}{{ tile.key }}{% endif %}" aria-labelledby="plokk-{{ tile.pk }}-nimi">
+<section class="board__tile" id="plokk-{{ tile.pk }}" data-board-tile data-width="{{ tile.width }}" data-key="{% if not tile.recipe and not tile.source %}{{ tile.key }}{% endif %}" aria-labelledby="plokk-{{ tile.pk }}-nimi">
   <div class="board__card">
     <div class="board__head">
       <h2 class="board__title" id="plokk-{{ tile.pk }}-nimi">{{ item.title }}</h2>
@@ -25,6 +25,7 @@ renaming takes one press and works without a script; a tile just added opens wit
             <button type="submit" class="statview__button" form="board-form" formaction="{{ resize_url }}" name="laius" value="2" data-board-act="laius" aria-pressed="{% if tile.width == 2 %}true{% else %}false{% endif %}">2/3</button>
             <button type="submit" class="statview__button" form="board-form" formaction="{{ resize_url }}" name="laius" value="3" data-board-act="laius" aria-pressed="{% if tile.width == 3 %}true{% else %}false{% endif %}">3/3</button>
           </div>
+          {% if item.period %}{% include "reporting/_board_tile_period.html" with period=item.period %}{% endif %}
           <button type="submit" class="opinionmenu__item" form="board-form" formaction="{{ move_url }}" name="suund" value="ette" data-board-act="suund"{% if first %} disabled{% endif %}>Liiguta ettepoole</button>
           <button type="submit" class="opinionmenu__item" form="board-form" formaction="{{ move_url }}" name="suund" value="taha" data-board-act="suund"{% if last %} disabled{% endif %}>Liiguta tahapoole</button>
           <button type="submit" class="opinionmenu__item" form="board-form" formaction="{% url 'reporting:board_remove' tile.pk %}" data-board-act="eemalda">Eemalda töölaualt</button>
