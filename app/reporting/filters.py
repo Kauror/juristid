@@ -57,6 +57,9 @@ TAB_FILTERS: dict[str, tuple[str, ...]] = {
     "andmekvaliteet": (),
 }
 
+#: What a chip prints for an owner this reader's data does not name.
+UNKNOWN_PERSON = "tundmatu"
+
 _LABELS: dict[str, str] = {
     ctx.PARAM_RECORD_MODE: "Kirje liik",
     ctx.PARAM_ORIGIN: "Päritolu",
@@ -125,7 +128,7 @@ def _display_value(context: ReportingContext, param: str, raw: str) -> str:
         owner = named_owner_in(population, raw) if raw else None
         # The name the dropdown below shows for the same person: a first name,
         # lengthened only where two offered colleagues share it.
-        return name_among(owner, owner_filter_choices(population)) if owner else "tundmatu"
+        return name_among(owner, owner_filter_choices(population)) if owner else UNKNOWN_PERSON
     if param == ctx.PARAM_POLICY_AREA:
         area = PolicyArea.objects.filter(key=raw).first()
         return area.name_et if area else raw
@@ -163,6 +166,27 @@ def chips(context: ReportingContext) -> list[Chip]:
             )
         )
     return rows
+
+
+def all_known(context: ReportingContext) -> bool:
+    """Whether every filter names something: a person here, a Valdkond, stage or tag there is.
+
+    A page shows an unknown value as a filter that matches nothing, beside the chip that
+    says so. A tile kept on «Minu statistika töölaud» asks first (docs/adr/0281): a zero
+    under a filter that no longer exists would read as a count.
+    """
+    return not context.owner_unreadable and all(
+        (
+            not context.record_mode or context.record_mode in RecordMode.values,
+            not context.origin or context.origin in MatterOrigin.values,
+            not context.track or context.track in Track.values,
+            not context.owner_id or owner_name(context) != UNKNOWN_PERSON,
+            not context.policy_area_key
+            or PolicyArea.objects.filter(key=context.policy_area_key).exists(),
+            not context.stage_key or StageVocabulary.objects.filter(key=context.stage_key).exists(),
+            not context.tag_key or Tag.objects.filter(key=context.tag_key).exists(),
+        )
+    )
 
 
 def options(context: ReportingContext, tab: str) -> dict[str, object]:

@@ -1,0 +1,30 @@
+{% comment %}
+The board's period: the choices of the bar on the other Statistika tabs (_period_bar.html, ADR
+0261), as buttons that keep the choice for the person (docs/adr/0281) instead of links.
+{% endcomment %}
+{% url 'reporting:board_period' as period_url %}
+<nav class="statbar__group" aria-label="Periood">
+  {% for choice in bar.quick %}
+    <button type="submit" class="statchip{% if choice.active %} is-active{% endif %}" form="board-form" formaction="{{ period_url }}" name="periood" value="{{ choice.key }}"{% if choice.active %} aria-current="true"{% endif %}>{{ choice.label }}</button>
+  {% endfor %}
+  <details class="rangepicker" data-uxpopover>
+    <summary class="statchip{% if bar.year %} is-active{% endif %}">{% if bar.year %}{{ bar.year }}{% else %}Vali aasta{% endif %} <span class="statchip__caret" aria-hidden="true">▾</span></summary>
+    <div class="rangepicker__menu statbar__menu">
+      {% for year in bar.years %}
+        <button type="submit" class="rangepicker__item{% if year.active %} is-active{% endif %}" form="board-form" formaction="{{ period_url }}" name="periood" value="{{ year.key }}"{% if year.active %} aria-current="true"{% endif %}>{{ year.key }}</button>
+      {% endfor %}
+    </div>
+  </details>
+  <details class="rangepicker" data-uxpopover>
+    <summary class="statchip{% if bar.chosen %} is-active{% endif %}">{% if bar.chosen %}{{ bar.chosen.label }}{% else %}Vali periood{% endif %} <span class="statchip__caret" aria-hidden="true">▾</span></summary>
+    <form class="rangepicker__menu statbar__days" method="post" action="{{ period_url }}">
+      {% csrf_token %}
+      <input type="hidden" name="periood" value="vali">
+      <label class="field__label" for="toolaud-alates">Alates</label>
+      <input class="field__input" id="toolaud-alates" type="date" name="alates" required min="{{ bar.first_day }}" max="{{ bar.last_day }}" value="{{ bar.chosen.start_date|date:'Y-m-d' }}">
+      <label class="field__label" for="toolaud-kuni">Kuni</label>
+      <input class="field__input" id="toolaud-kuni" type="date" name="kuni" required min="{{ bar.first_day }}" max="{{ bar.last_day }}" value="{{ bar.chosen.end_date|date:'Y-m-d' }}">
+      <button type="submit" class="button button--primary button--tiny">Rakenda</button>
+    </form>
+  </details>
+</nav>

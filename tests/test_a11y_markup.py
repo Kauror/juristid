@@ -85,7 +85,7 @@ def test_the_restricted_marker_and_the_unmeasured_cell_are_named_images():
     node — a `.visually-hidden` span inside a scrolling table escapes its clip."""
     row = (TEMPLATES / "matters/partials/work_item_row.html").read_text(encoding="utf-8")
     assert '<span role="img" aria-label="Piiratud teema">🔒</span>' in row
-    matrix = (TEMPLATES / "reporting/_matrix.html").read_text(encoding="utf-8")
+    matrix = (TEMPLATES / "reporting/_matrix_body.html").read_text(encoding="utf-8")
     assert '<span class="muted" role="img" aria-label="mõõtmata">—</span>' in matrix
 
 

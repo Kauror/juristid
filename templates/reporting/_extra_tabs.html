@@ -1,7 +1,7 @@
 {% comment %}
 Add-on tabs on the top-level Statistika strip (app/core/extensions.py): none unless an add-on
 registered one and this person may see it, so the strip is unchanged without them
-(docs/adr/0260). Included by both strips: `_tabs.html` and Ülevaade's own.
+(docs/adr/0260). «Minu statistika töölaud» (docs/adr/0281) stands last, after them. Included by both strips: `_tabs.html` and Ülevaade's own.
 {% endcomment %}
 {% load extensions %}{% statistika_extra_tabs as extra_tabs %}
 {% for tab in extra_tabs %}
@@ -9,3 +9,6 @@ registered one and this person may see it, so the strip is unchanged without the
          {% if tab.active %}aria-current="page"{% endif %}
          href="{{ tab.url }}">{{ tab.label }}</a>
 {% endfor %}
+      <a class="tabs__tab {% if active_tab == 'toolaud' %}is-active{% endif %}"
+         {% if active_tab == "toolaud" %}aria-current="page"{% endif %}
+         href="{% url 'reporting:board' %}">Minu statistika töölaud</a>

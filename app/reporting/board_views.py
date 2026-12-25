@@ -1,0 +1,260 @@
+"""«Minu statistika töölaud»: the page, one tile's figures, and every change (docs/adr/0281).
+
+Every route is the signed-in person's own board: there is no parameter that names a person,
+and a tile that is not theirs is a 404 like one that does not exist. The page itself reads no
+figures. Each tile asks for its own after the page is drawn, one after another, so a slow
+figure never holds up the page or the tiles before it.
+
+A change is a POST that answers 204 to `static/js/stat-board.js` and a redirect to anybody
+else, so the board works without a script as well.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Callable
+from typing import Any
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.db import OperationalError
+from django.http import Http404, HttpRequest, HttpResponse, HttpResponseBadRequest
+from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_POST, require_safe
+
+from app.core.decorators import viewer_for
+from app.core.statement_timeout import bounded_statement_timeout, timed_out
+from app.reporting import board, board_blocks, board_reading, facts_cache, view_choices, views
+from app.reporting import context as ctx
+from app.reporting.charts import VIEW_LABELS
+from app.reporting.models import BoardTile, BoardTileKind
+from app.reporting.opinion_stats import FIRST_YEAR
+
+#: What `static/js/stat-board.js` sends with a change it will draw itself.
+SCRIPT_HEADER = "X-Toolaud"
+
+ADD_GROUPS = (("arvamused", "Ülevaade"), ("teemad", "Teemad"), ("tegevus", "Tegevus"))
+
+
+def _scripted(request: HttpRequest) -> bool:
+    return request.headers.get(SCRIPT_HEADER) == "1"
+
+
+def _label(tile: BoardTile) -> str:
+    block = board_blocks.BLOCKS.get(tile.key)
+    return block.label if block else tile.key
+
+
+@require_safe
+@login_required
+@never_cache
+def show(request: HttpRequest) -> HttpResponse:
+    today = timezone.localdate()
+    settings = board.settings_for(request.user)
+    context = ctx.from_params(viewer_for(request), {ctx.PARAM_PERIOD: settings.period}, today=today)
+    tiles = board.tiles(request.user)
+    standing = {tile.key for tile in tiles if not tile.recipe}
+    offered = board_blocks.offered(context)
+    return render(
+        request,
+        "reporting/board.html",
+        {
+            "nav_active": "statistika",
+            "active_tab": "toolaud",
+            "tab_links": views.tab_links(views.TABS, "toolaud", context),
+            "period_bar": _period_bar(context),
+            "tiles": [
+                {"tile": tile, "label": _label(tile), "title": tile.title or _label(tile)}
+                for tile in tiles
+            ],
+            "new_tile": request.GET.get("uus", ""),
+            "add_groups": [
+                {
+                    "label": label,
+                    "blocks": [
+                        {"block": block, "standing": block.key in standing}
+                        for block in offered
+                        if block.tab == tab
+                    ],
+                }
+                for tab, label in ADD_GROUPS
+            ],
+        },
+    )
+
+
+def _period_bar(context: ctx.ReportingContext) -> dict[str, Any]:
+    """The choices of the bar on the other tabs (ADR 0261), as buttons that save one."""
+    period = context.period
+    quick = ctx.period_options(context.today)
+    named = {option.key for option in quick}
+    chosen = period.key not in named and not period.key.isdigit()
+    return {
+        "quick": [
+            {"key": each.key, "label": each.label, "active": each.key == period.key}
+            for each in quick
+        ],
+        "years": [
+            {"key": str(year), "active": period.key == str(year)}
+            for year in range(context.today.year, FIRST_YEAR - 1, -1)
+        ],
+        "year": period.key if period.key.isdigit() else "",
+        "chosen": period if chosen else None,
+        "first_day": f"{FIRST_YEAR}-01-01",
+        "last_day": context.today.isoformat(),
+    }
+
+
+@require_safe
+@login_required
+@never_cache
+def tile_body(request: HttpRequest, pk: uuid.UUID) -> HttpResponse:
+    """One tile's figures, read now. A read over the limit says so and can be asked again."""
+    tile = get_object_or_404(BoardTile, pk=pk, person=request.user)
+    period = board.settings_for(request.user).period
+    now = timezone.localtime()
+    try:
+        # The drawing happens inside as well: what it still has to look up is bounded too.
+        with (
+            facts_cache.reading_only(),
+            bounded_statement_timeout(board_reading.STATEMENT_TIMEOUT_MS),
+        ):
+            reading = board_reading.read(tile, viewer_for(request), period, timezone.localdate())
+            return HttpResponse(_draw(request, tile, reading, now))
+    except OperationalError as error:
+        if not timed_out(error):
+            raise
+    return HttpResponse(
+        _draw(request, tile, board_reading.Reading(note=board_reading.TIMED_OUT), now, slow=True)
+    )
+
+
+def _draw(
+    request: HttpRequest, tile: BoardTile, reading: Any, now: Any, *, slow: bool = False
+) -> str:
+    heading = f"plokk-{tile.pk}-nimi"
+    return render_to_string(
+        "reporting/_board_tile_body.html",
+        {
+            **reading.data,
+            "tile": tile,
+            "reading": reading,
+            "hid": heading,
+            "label_id": heading,
+            "anchor": f"plokk-{tile.pk}",
+            "slow": slow,
+            "now": now,
+        },
+        request=request,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Changes
+# ---------------------------------------------------------------------------
+
+
+@login_required
+@require_POST
+def add(request: HttpRequest) -> HttpResponse:
+    """«Lisa statistika töölauale» on a block, and a choice in the board's «Lisa plokk»."""
+    params = {key: str(value) for key, value in request.POST.items()}
+    try:
+        block = board_blocks.get(params.get("plokk", ""))
+        recipe = board_blocks.recipe(block, params)
+    except board_blocks.UnknownBlock:
+        return HttpResponseBadRequest("Tundmatu plokk.")
+    context = ctx.from_params(viewer_for(request), recipe)
+    if context.owner_unreadable or not board_blocks.may_add(block, context):
+        return HttpResponseBadRequest("Tundmatu plokk.")
+    return _added(
+        request,
+        lambda: board.add(
+            request.user,
+            BoardTileKind.BLOCK,
+            block.key,
+            recipe,
+            width=block.width,
+            # It opens as the person already keeps the block on its own page.
+            view=view_choices.stored(request).get(block.key, ""),
+        ),
+    )
+
+
+def _added(request: HttpRequest, make: Callable[[], tuple[BoardTile, bool]]) -> HttpResponse:
+    try:
+        tile, _new = make()
+    except board.BoardFull:
+        if _scripted(request):
+            return HttpResponse(board.FULL_TEXT, status=409, content_type="text/plain")
+        messages.error(request, board.FULL_TEXT)
+        return redirect("reporting:board")
+    if _scripted(request):
+        return HttpResponse(status=204)
+    return redirect(f"{reverse('reporting:board')}?uus={tile.pk}#plokk-{tile.pk}")
+
+
+def _change(request: HttpRequest, pk: uuid.UUID, apply: Callable[[], bool]) -> HttpResponse:
+    try:
+        found = apply()
+    except board.Refused:
+        return HttpResponseBadRequest("Tundmatu valik.")
+    if not found:
+        raise Http404("Tundmatu plokk.")
+    if _scripted(request):
+        return HttpResponse(status=204)
+    return redirect(f"{reverse('reporting:board')}#plokk-{pk}")
+
+
+@login_required
+@require_POST
+def rename(request: HttpRequest, pk: uuid.UUID) -> HttpResponse:
+    title = str(request.POST.get("nimi", ""))
+    return _change(request, pk, lambda: board.rename(request.user, pk, title))
+
+
+@login_required
+@require_POST
+def resize(request: HttpRequest, pk: uuid.UUID) -> HttpResponse:
+    width = str(request.POST.get("laius", ""))
+    return _change(request, pk, lambda: board.resize(request.user, pk, width))
+
+
+@login_required
+@require_POST
+def move(request: HttpRequest, pk: uuid.UUID) -> HttpResponse:
+    step = str(request.POST.get("suund", ""))
+    return _change(request, pk, lambda: board.move(request.user, pk, step))
+
+
+@login_required
+@require_POST
+def show_view(request: HttpRequest, pk: uuid.UUID) -> HttpResponse:
+    """The tile's own view, saved by `static/js/stat-views.js`; the block's page keeps its own."""
+    view = str(request.POST.get("view", ""))
+    if view not in VIEW_LABELS:
+        return HttpResponseBadRequest("Tundmatu vaade.")
+    if not board.show_view(request.user, pk, view):
+        raise Http404("Tundmatu plokk.")
+    return HttpResponse(status=204)
+
+
+@login_required
+@require_POST
+def remove(request: HttpRequest, pk: uuid.UUID) -> HttpResponse:
+    return _change(request, pk, lambda: board.remove(request.user, pk))
+
+
+@login_required
+@require_POST
+def set_period(request: HttpRequest) -> HttpResponse:
+    params = {key: str(value) for key, value in request.POST.items()}
+    try:
+        board.set_period(request.user, params, timezone.localdate())
+    except board.Refused:
+        return HttpResponseBadRequest("Tundmatu periood.")
+    return redirect("reporting:board")

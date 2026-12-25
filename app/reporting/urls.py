@@ -11,6 +11,7 @@ Minu töö — is linked to rather than reimplemented (Stage-2E brief 39).
 from django.urls import path
 
 from app.reporting import (
+    board_views,
     classification_views,
     legacy_views,
     opinion_views,
@@ -37,6 +38,16 @@ urlpatterns = [
         "liigitamine/kinnita/", classification_views.accept_page, name="classification_accept_page"
     ),
     path("liigitamine/<uuid:pk>/", classification_views.decide, name="classification_decide"),
+    # «Minu statistika töölaud» (docs/adr/0281): the signed-in person's own board.
+    path("toolaud/", board_views.show, name="board"),
+    path("toolaud/lisa/", board_views.add, name="board_add"),
+    path("toolaud/periood/", board_views.set_period, name="board_period"),
+    path("toolaud/<uuid:pk>/", board_views.tile_body, name="board_tile"),
+    path("toolaud/<uuid:pk>/nimi/", board_views.rename, name="board_rename"),
+    path("toolaud/<uuid:pk>/laius/", board_views.resize, name="board_resize"),
+    path("toolaud/<uuid:pk>/koht/", board_views.move, name="board_move"),
+    path("toolaud/<uuid:pk>/vaade/", board_views.show_view, name="board_view"),
+    path("toolaud/<uuid:pk>/eemalda/", board_views.remove, name="board_remove"),
     path("seis/", views.overview, name="overview"),
     path("teemad/", views.matters, name="matters"),
     path("tegevus/", views.activity, name="activity"),

@@ -39,7 +39,7 @@ only on a field marked as a quantity (today: an engagement's response count).
   be grouped. For rows use `search_everything`, `list_matters` or `get_matter`.
 * **Bounded.** At most 8 filters, 2 group-by fields, 4 metrics, 50 values in an `in`, 100 groups, and an 8-second
   statement timeout, tighter than the `mcp` role's own 60 s (a client can call the tool in a loop on a shared
-  database). The timeout is set by `db_role.bounded_statement_timeout`, a context manager in the database-role
+  database). The timeout is set by `bounded_statement_timeout` (`app.core.statement_timeout` since ADR 0281), a context manager in the database-role
   module, the one place in the server package the raw-SQL guard allows; `query_data` itself speaks no SQL. A cut-off
   query is refused with a hint to narrow it. The transport's read budget and call timeout still apply.
 * **Logged.** Every call writes one structured line to the `app.mcp_server.queries` logger (user id, entity, the

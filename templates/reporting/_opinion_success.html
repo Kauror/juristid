@@ -6,25 +6,7 @@ Department figures only. What is not known yet is its own part, never a failure.
 <section class="statpanel statpanel--wide" aria-labelledby="stat-arvestamine">
   <div class="statpanel__head">
     <h2 class="statpanel__title" id="stat-arvestamine">{{ block.title }}</h2>
+    <span class="statpanel__tools">{% load board %}{% board_button "ulevaade-arvestamine" %}</span>
   </div>
-  <div class="statsuccess">
-    {% for tally in block.tallies %}
-      <div>
-        <div class="statkey__label">{{ tally.label }}</div>
-        <p class="statsuccess__line"><span class="statsuccess__value">{{ tally.total }}</span> neist arvestati <span class="statsuccess__value">{{ tally.taken }}</span></p>
-        <div class="statshare" role="img" aria-label="{% for part in tally.parts %}{{ part.label }}: {{ part.count }}{% if not forloop.last %}, {% endif %}{% endfor %}">
-          {% for part in tally.parts %}{% if part.count %}<span class="statshare__part statseries--{{ part.slot }}" style="width: {{ part.width|stringformat:'.2f' }}%" title="{{ part.label }}: {{ part.count }}"></span>{% endif %}{% endfor %}
-        </div>
-        <ul class="statkey">
-          {% for part in tally.parts %}
-            <li class="statkey__row">
-              <span class="statlegend__mark statseries--{{ part.slot }}"></span>
-              <span class="statkey__label">{{ part.label }}</span>
-              <span class="statkey__value">{{ part.count }}</span>
-            </li>
-          {% endfor %}
-        </ul>
-      </div>
-    {% endfor %}
-  </div>
+  {% include "reporting/_opinion_success_body.html" %}
 </section>

@@ -35,6 +35,14 @@ TABLE = "table"  # rows and columns, no picture
 
 UNKNOWN = "andmed puuduvad"
 
+#: The titles of the panels that are always there, by spec key.
+PANEL_TITLES = {
+    "kuud": "Välja saadetud arvamused kuude lõikes",
+    "voog": "Sisse tulnud ja välja saadetud kuude lõikes",
+    "aeg": "Kui palju aega vastamiseks anti",
+    "otsus": "Saadetud ja saatmata jäetud",
+}
+
 
 @dataclass(frozen=True)
 class Series:
@@ -135,7 +143,7 @@ def monthly(
         )
     return ChartSpec(
         key="kuud",
-        title="Välja saadetud arvamused kuude lõikes",
+        title=PANEL_TITLES["kuud"],
         kind=STACKED,
         anchor="stat-kuud",
         period=_period_text(period),
@@ -160,7 +168,7 @@ def flow(bars: Sequence[stats.FlowBar], period: stats.Period, jurist: str) -> Ch
     sent = tuple(bar.sent for bar in bars)
     return ChartSpec(
         key="voog",
-        title="Sisse tulnud ja välja saadetud kuude lõikes",
+        title=PANEL_TITLES["voog"],
         kind=PAIRED,
         anchor="stat-voog",
         period=_period_text(period),
@@ -233,7 +241,7 @@ def pressure(found: stats.Pressure, period: stats.Period, jurist: str) -> ChartS
         )
     return ChartSpec(
         key="aeg",
-        title="Kui palju aega vastamiseks anti",
+        title=PANEL_TITLES["aeg"],
         kind=SHARE,
         anchor="stat-aeg",
         period=_period_text(period),
@@ -255,7 +263,7 @@ def decisions(found: stats.Decisions, period: stats.Period, jurist: str) -> Char
     shares: tuple[Value, Value] = (found.sent_share, None)
     return ChartSpec(
         key="otsus",
-        title="Saadetud ja saatmata jäetud",
+        title=PANEL_TITLES["otsus"],
         kind=SHARE,
         anchor="stat-otsus",
         period=_period_text(period),

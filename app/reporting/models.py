@@ -309,3 +309,80 @@ class ClassificationSuggestion(BaseModel):
 
     def __str__(self) -> str:
         return f"{self.matter_id} {self.status}"
+
+
+class BoardTileKind(models.TextChoices):
+    BLOCK = "BLOCK", "Statistika plokk"
+    OWN = "OWN", "Minu statistika arv"
+
+
+class BoardTile(BaseModel):
+    """One tile on one person's «Minu statistika töölaud» (docs/adr/0281).
+
+    It keeps the question, never the answer: which block, under which filters. The
+    figures are read when the board is opened, as the person who opens it, by the
+    function the block's own page uses. Presentation state, like
+    `accounts.ChartViewPreference`: nobody but its owner reads it, no statistic
+    counts it, and no authorization reads it.
+    """
+
+    person = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="board_tiles",
+        verbose_name="kasutaja",
+    )
+    kind = models.CharField(max_length=8, choices=BoardTileKind.choices, verbose_name="liik")
+    #: A block of `app.reporting.board_blocks` or a figure of «Minu statistika».
+    key = models.CharField(max_length=80, verbose_name="ploki tunnus")
+    #: The page's filters the block was added under, without the period.
+    recipe = models.JSONField(default=dict, blank=True, verbose_name="filtrid")
+    #: The name the person gave it; blank is the block's own name.
+    title = models.CharField(max_length=120, blank=True, verbose_name="nimi")
+    #: One of `charts.VIEW_LABELS`; blank is the block's own first view.
+    view = models.CharField(max_length=20, blank=True, verbose_name="vaade")
+    #: Thirds of the board: 1, 2 or 3.
+    width = models.PositiveSmallIntegerField(default=1, verbose_name="laius")
+    position = models.PositiveIntegerField(verbose_name="järjekord")
+
+    class Meta:
+        verbose_name = "töölaua plokk"
+        verbose_name_plural = "töölaua plokid"
+        ordering = ["position", "created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(width__in=[1, 2, 3]), name="reporting_boardtile_width"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(kind__in=["BLOCK", "OWN"]), name="reporting_boardtile_kind"
+            ),
+            models.UniqueConstraint(
+                fields=["person", "kind", "key", "recipe"], name="reporting_boardtile_once"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.key} ({self.width}/3)"
+
+
+class BoardSettings(BaseModel):
+    """What one person's board remembers apart from its tiles (docs/adr/0281)."""
+
+    person = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="board_settings",
+        verbose_name="kasutaja",
+    )
+    #: The board's period as `context.parse_period` reads it. A quick choice is
+    #: kept by its name, so «Käesolev aasta» is next year's on 1 January.
+    period = models.CharField(max_length=32, default="kaesolev", verbose_name="periood")
+    #: Keys of the suggestions the person added or hid (`board.SUGGESTIONS`).
+    hidden_suggestions = models.JSONField(default=list, blank=True, verbose_name="peidetud")
+
+    class Meta:
+        verbose_name = "töölaua seaded"
+        verbose_name_plural = "töölaua seaded"
+
+    def __str__(self) -> str:
+        return self.period

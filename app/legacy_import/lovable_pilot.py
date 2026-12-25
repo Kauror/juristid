@@ -1400,6 +1400,8 @@ OUTSIDE_DATASET: tuple[tuple[str, str], ...] = (
     ("accounts.BreakGlassGrant", "rows"),
     ("accounts.DisclosurePreference", "rows"),
     ("accounts.ChartViewPreference", "rows"),
+    ("reporting.BoardTile", "rows"),
+    ("reporting.BoardSettings", "rows"),
     ("accounts.TotpDevice", "rows"),
     ("accounts.RecoveryCode", "rows"),
     ("accounts.TrustedSignInSource", "rows"),

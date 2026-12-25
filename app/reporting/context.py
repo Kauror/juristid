@@ -407,9 +407,27 @@ def _requested_period(params: Any, today: date) -> Period:
     return parse_period(raw, today)
 
 
+def readable_period(params: Any, today: date) -> Period | None:
+    """The period the parameters name, or ``None`` where the reading would fall back.
+
+    For «Minu statistika töölaud», which stores the choice (docs/adr/0281): a page
+    may open an unreadable address on its default, a stored choice may not be one
+    nobody made.
+    """
+    raw = params.get(PARAM_PERIOD, "").strip()
+    if raw == PERIOD_CHOSEN:
+        return _read_days(params.get(PARAM_FROM, ""), params.get(PARAM_TO, ""))
+    period = parse_period(raw, today)
+    return period if raw and period.key == raw else None
+
+
 def from_request(request: HttpRequest, *, today: date | None = None) -> ReportingContext:
     """Build the context for one request. The only reader of ``request.GET``."""
-    params = request.GET
+    return from_params(viewer_for(request), request.GET, today=today)
+
+
+def from_params(viewer: Any, params: Any, *, today: date | None = None) -> ReportingContext:
+    """The context for a reader and the filter parameters, wherever those are kept."""
     now = timezone.now()
     today = today or timezone.localdate()
 
@@ -417,7 +435,7 @@ def from_request(request: HttpRequest, *, today: date | None = None) -> Reportin
     owner_id = _uuid_or_none(raw_owner) if raw_owner else None
 
     return ReportingContext(
-        viewer=viewer_for(request),
+        viewer=viewer,
         period=_requested_period(params, today),
         today=today,
         now=now,

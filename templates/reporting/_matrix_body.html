@@ -1,0 +1,148 @@
+{% comment %}
+The body of a matrix block, under its head: the drawings the switch chooses between.
+`item` is what the view prepared, `hid` the id of the block's heading. The block's own page
+(_matrix.html) and a tile on «Minu statistika töölaud» (docs/adr/0281) both draw it from here.
+{% endcomment %}
+  <p class="visually-hidden">{{ item.summary }}</p>{# KO 17.12.2026: not on screen; still the chart's text alternative #}
+
+  {% if item.matrix and not item.matrix.is_empty %}
+    <div class="statview__pane" data-statview-pane="tabel">
+    <div class="tablewrap">
+      <table class="data-table matrix">
+        <caption class="visually-hidden">
+          {{ item.result.definition.label_et }} — {{ item.matrix.row_header }} ja {{ item.matrix.column_header }} kaupa
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">{{ item.matrix.row_header }}</th>
+            {% for column in item.matrix.columns %}
+              <th scope="col" class="numeric">{{ column }}</th>
+            {% endfor %}
+            <th scope="col" class="numeric">Kokku</th>
+            {% if item.matrix.share_header %}
+              <th scope="col" class="numeric">{{ item.matrix.share_header }}</th>
+            {% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in item.matrix.rows %}
+            <tr {% if row.is_unknown %}class="matrix__row--unknown"{% endif %}>
+              <th scope="row">{{ row.label }}{% if row.is_unknown %} (määramata){% endif %}</th>
+              {% for cell in row.cells %}
+                <td class="numeric">{% if cell.missing %}<span class="muted" role="img" aria-label="mõõtmata">—</span>{% elif cell.url %}<a href="{{ cell.url }}">{{ cell.value }}</a>{% else %}{{ cell.value }}{% endif %}</td>
+              {% endfor %}
+              <td class="numeric matrix__total">{{ row.total }}</td>
+              {% if item.matrix.share_header %}
+                <td class="numeric">{{ row.share_text }}</td>
+              {% endif %}
+            </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row">Kokku</th>
+            {% for total in item.matrix.column_totals %}
+              <td class="numeric matrix__total">{{ total }}</td>
+            {% endfor %}
+            <td class="numeric matrix__total">{{ item.matrix.grand_total }}</td>
+            {% if item.matrix.share_header %}
+              <td class="numeric"></td>
+            {% endif %}
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    </div>
+
+    {% if item.charts.stacked %}
+    <div class="statview__pane" data-statview-pane="virnas" hidden>
+      <ul class="statview__legend">
+        {% for entry in item.charts.legend %}
+          <li class="statview__legend-item"><span class="statview__swatch {{ entry.series }}" aria-hidden="true"></span>{{ entry.label }}</li>
+        {% endfor %}
+      </ul>
+      <svg class="statview__svg" data-stretch="150 48"
+           viewBox="0 0 {{ item.charts.stacked.width }} {{ item.charts.stacked.height }}"
+           role="group" aria-labelledby="{{ hid }}">
+        {% for row in item.charts.stacked.rows %}
+          <text class="trend__tick" x="0" y="{{ row.text_y }}"><title>{{ row.label }}</title>{{ row.short_label }}</text>
+          {% for part in row.parts %}
+            {% if part.url %}<a href="{{ part.url }}">{% endif %}<rect class="statview__fill {{ part.series }}" x="{{ part.x }}" y="{{ row.y }}" width="{{ part.width }}" height="{{ item.charts.stacked.bar_height }}"><title>{{ row.label }} · {{ part.column }}: {{ part.value }}</title></rect>{% if part.url %}</a>{% endif %}
+          {% endfor %}
+          <text class="statview__value" x="{{ row.total_x }}" y="{{ row.text_y }}" aria-hidden="true">{{ row.total }}</text>
+        {% endfor %}
+      </svg>
+    </div>
+    {% endif %}
+
+    {% if item.charts.grouped %}
+    <div class="statview__pane" data-statview-pane="korvuti" hidden>
+      <svg class="trend statview__svg" data-stretch="44 12"
+           viewBox="0 0 {{ item.charts.grouped.width }} {{ item.charts.grouped.height }}"
+           role="group" aria-labelledby="{{ hid }}">
+        <line class="trend__axis" aria-hidden="true"
+              x1="44" y1="{{ item.charts.grouped.baseline_css }}"
+              x2="{{ item.charts.grouped.width }}" y2="{{ item.charts.grouped.baseline_css }}"></line>
+        <text class="trend__tick" x="4" y="20" aria-hidden="true">{{ item.charts.grouped.maximum }}</text>
+        <text class="trend__tick" x="4" y="{{ item.charts.grouped.baseline_css }}" aria-hidden="true">0</text>
+        {% for group in item.charts.grouped.groups %}
+          {% for bar in group.bars %}
+            {% if bar.url %}<a href="{{ bar.url }}">{% endif %}<rect class="statview__fill {{ bar.series }}" x="{{ bar.x }}" y="{{ bar.y }}" width="{{ bar.width }}" height="{{ bar.height }}"><title>{{ group.label }} · {{ bar.column }}: {{ bar.value }}</title></rect>{% if bar.url %}</a>{% endif %}
+          {% endfor %}
+          {% if group.show_label %}<text class="trend__tick" x="{{ group.centre }}" y="{{ item.charts.grouped.height }}" text-anchor="middle"><title>{{ group.label }}</title>{{ group.short_label }}</text>{% endif %}
+        {% endfor %}
+      </svg>
+      <ul class="statview__legend">
+        {% for entry in item.charts.legend %}
+          <li class="statview__legend-item"><span class="statview__swatch {{ entry.series }}" aria-hidden="true"></span>{{ entry.label }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    {% if item.charts.lines %}
+    <div class="statview__pane" data-statview-pane="joon" hidden>
+      <svg class="trend statview__svg" data-stretch="44 12"
+           viewBox="0 0 {{ item.charts.lines.width }} {{ item.charts.lines.height }}"
+           role="group" aria-labelledby="{{ hid }}">
+        <line class="trend__axis" aria-hidden="true"
+              x1="44" y1="{{ item.charts.lines.baseline_css }}"
+              x2="{{ item.charts.lines.width }}" y2="{{ item.charts.lines.baseline_css }}"></line>
+        <text class="trend__tick" x="4" y="20" aria-hidden="true">{{ item.charts.lines.maximum }}</text>
+        <text class="trend__tick" x="4" y="{{ item.charts.lines.baseline_css }}" aria-hidden="true">0</text>
+        {% for line in item.charts.lines.lines %}
+          {% for points in line.polylines %}
+            <polyline class="statview__line {{ line.series }}" points="{{ points }}" aria-hidden="true"></polyline>
+          {% endfor %}
+          {% for point in line.points %}
+            <circle class="statview__fill {{ line.series }}" cx="{{ point.cx }}" cy="{{ point.cy }}" r="3.5"><title>{{ point.label }}: {{ point.value }}</title></circle>
+          {% endfor %}
+        {% endfor %}
+        {% for point in item.charts.lines.axis_labels %}
+          <text class="trend__tick" x="{{ point.cx }}" y="{{ item.charts.lines.height }}" text-anchor="middle" aria-hidden="true">{{ point.label }}</text>
+        {% endfor %}
+      </svg>
+      <ul class="statview__legend">
+        {% for entry in item.charts.legend %}
+          <li class="statview__legend-item"><span class="statview__swatch {{ entry.series }}" aria-hidden="true"></span>{{ entry.label }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    {% for subset in item.matrix.subsets %}
+      <p class="metric__note">{% if subset.url %}<a href="{{ subset.url }}">{{ subset.label }}</a>{% else %}{{ subset.label }}{% endif %}</p>
+    {% endfor %}
+
+    {% if item.matrix.folded_note %}
+      <p class="metric__note">{{ item.matrix.folded_note }}</p>
+    {% endif %}
+  {% else %}
+    <p class="empty">
+      {% if item.result.status == "INSUFFICIENT_DATA" %}
+        Selle näitaja jaoks ei ole veel piisavalt andmeid.
+      {% else %}
+        Valitud filtritega kirjeid ei ole.
+      {% endif %}
+    </p>
+  {% endif %}

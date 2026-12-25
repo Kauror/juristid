@@ -1,0 +1,51 @@
+# 0281 — Each person keeps a statistics board, and a tile is a saved question, not a saved number
+
+Date: 2026-12-25 · Status: **Accepted** (owner's request and approval of 25.12.2026; the wishes about the layout: «up to
+in 3 rows. It has to be masonry, so it fills out the empty areas. The user can say if it's wide, or if it's 3 out of 3,
+2 or 2/3, 1/3 … The titles have to be changeable»). **Additive migration** `reporting.0007`.
+
+## Context
+
+Statistika has some fifty blocks on three tabs. A reader who follows five of them opens three pages and scrolls to
+each. The owner wants one page of a person's own choosing.
+
+## Decision
+
+1. **A tab, «Minu statistika töölaud»**, last on Statistika (`/statistika/toolaud/`). One board per person, seen by
+   nobody else. No route has a parameter that names a person, and another person's tile is a 404.
+2. **A tile keeps the question, never the answer.** `reporting.BoardTile` holds a block's key, its filters in the
+   page's own form, a name, a view, a width and a place. The figures are read when the board is opened, as the person
+   who opens it, by the functions the block's own page calls (`opinion_views.figures_for`, `services.compute`), and
+   drawn by the same partials. A tile therefore shows its page's number, and nothing on it can go stale. No AI is asked.
+3. **The board has one period** (`BoardSettings.period`), the shared choices of ADR 0261, kept by key: «Käesolev
+   aasta» moves with the calendar. It is the default. Each tile's foot names the span its figures are for; a count of
+   now reads «Hetkeseis», and a block that prints its own dates is left to do so.
+4. **What may not be shown is refused at every opening**, not only when the tile was added:
+   - the archive's figures to who may not read the archive (ADR 0175);
+   - «Koja arvamuste arvestamine» and «Koja ettepanekute arvestamine» under one lawyer's filter, or while the helper is
+     not on for the whole department (ADR 0264). They cannot be added so either;
+   - a filter that names nobody or nothing any more. The tile says «Seda arvu ei saa enam arvutada.» and never falls
+     back to the whole department's figure or to a zero.
+5. **Bounded.** 12 tiles; keys only from `board_blocks.BLOCKS`; views from `charts.VIEW_LABELS`; widths 1, 2 or 3
+   thirds. Changes lock the person's settings row, so two presses at once cannot pass the limit.
+6. **The page is drawn before any figure is read.** Each tile fetches its own, one after another, inside one read-only
+   transaction with a 10 second limit on a statement; a tile that passes it, or whose request breaks off, says so and
+   can be asked again. The page gives up on a tile after 15 seconds, so one slow tile never holds the others longer.
+7. **Layout.** Three columns, two under 1100 px, one on a phone. A tile is placed at the highest place it fits, in the
+   saved order, so a later small tile fills a gap; a gap nothing fits is closed by the tile above it. The markup keeps
+   the saved order, which is the reading and Tab order. «Liiguta ettepoole» and «Liiguta tahapoole» change it.
+8. **A tile's view is its own**, apart from the block's page (ADR 0262). It starts as the person keeps the block there.
+9. **Both tables are private**: outside the full export's shared part and withheld from the MCP reader role, because
+   which figures a person follows and what they call them is their own.
+10. The board works without a script except for the figures themselves: every change is a form.
+
+## Consequences
+
+- A block added to Statistika is offered on the board through the catalogue; one removed leaves tiles that say so.
+- «Taasta plokkide vaikeseaded» does not touch the board.
+- The release that brings the tables applies the MCP reader's grants (`mcp_db_role --apply`, from the new image) after
+  the migration and before the swap: a new table is readable by that role by default, and the new `mcp` refuses to
+  start while these two are (`juristid.E047`). The previous release starts on the narrowed grants too. After going
+  back to it, its own `mcp_db_role --apply` would grant both tables again: revoke them by hand if it is run.
+- `bounded_statement_timeout` moved from the MCP server to `app/core`, since a page now needs it too.
+- Later releases, not decided here: tiles from «Küsi», and a period of a tile's own.

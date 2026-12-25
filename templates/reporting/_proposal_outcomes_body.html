@@ -1,0 +1,27 @@
+{% comment %}
+The body of _proposal_outcomes.html: `block`. Drawn on Ülevaade (dashboard.html) and in a tile on «Minu statistika töölaud» (docs/adr/0281).
+{% endcomment %}
+  <ul class="statkey">
+    {% for line in block.coverage %}
+      <li class="statkey__row">
+        <span class="statkey__label">{{ line.label }}</span>
+        <span class="statkey__value"><a href="{{ line.url }}">{{ line.count }}</a></span>
+        <span class="statkey__share">{% if line.share is not None %}{{ line.share }}%{% endif %}</span>
+      </li>
+    {% endfor %}
+  </ul>
+  {% if block.counted %}
+    <div class="statshare" role="img" aria-label="{% for line in block.outcomes %}{{ line.label }}: {{ line.count }}{% if not forloop.last %}, {% endif %}{% endfor %}">
+      {% for line in block.outcomes %}{% if line.count %}<a class="statshare__part statseries--{{ line.slot }}" href="{{ line.url }}" style="width: {{ line.width|stringformat:'.2f' }}%" title="{{ line.label }}: {{ line.count }} ({{ line.share }}%)"></a>{% endif %}{% endfor %}
+    </div>
+    <ul class="statkey">
+      {% for line in block.outcomes %}
+        <li class="statkey__row">
+          <span class="statlegend__mark statseries--{{ line.slot }}"></span>
+          <span class="statkey__label">{{ line.label }}</span>
+          <span class="statkey__value">{% if line.count %}<a href="{{ line.url }}">{{ line.count }}</a>{% else %}0{% endif %}</span>
+          <span class="statkey__share">{{ line.share }}%</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}

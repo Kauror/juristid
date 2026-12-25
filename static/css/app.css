@@ -21163,3 +21163,294 @@ svg[data-stretch] {
   outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: var(--focus-ring-offset-width);
 }
+
+/* ---- «Minu statistika töölaud» (docs/adr/0281) ------------------------------------------------ */
+
+/* «Lisa statistika töölauale» in a block's tools: a text link, quieter than the block's title. */
+.boardadd__form {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-1) var(--spacing-2);
+  margin: 0;
+}
+
+.boardadd {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--typography-size-meta);
+  line-height: 24px;
+  color: var(--accent-link);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.boardadd:hover {
+  text-decoration: underline;
+}
+
+.boardadd--on {
+  color: var(--text-secondary);
+}
+
+.boardadd__full {
+  font-size: var(--typography-size-meta);
+  color: var(--text-secondary);
+}
+
+.boardadd:focus-visible,
+.board__tool:focus-visible,
+.board__retry:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* The bar's choices are buttons here: the board saves them. */
+button.statchip,
+button.rangepicker__item {
+  appearance: none;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+button.statchip:not(.is-active) {
+  background: none;
+}
+
+button.rangepicker__item {
+  border: 0;
+  background: none;
+}
+
+button.rangepicker__item.is-active {
+  background: var(--surface-selected);
+  font-weight: var(--typography-weight-semibold);
+}
+
+.board__add {
+  width: min(26rem, calc(100vw - 2 * var(--spacing-4)));
+  max-height: min(32rem, 70vh);
+  overflow-y: auto;
+}
+
+.board__addhead {
+  margin: var(--spacing-2) 0 0;
+  padding: 0 var(--spacing-25);
+  font-size: var(--typography-size-meta);
+  font-weight: var(--typography-weight-semibold);
+  color: var(--text-muted);
+}
+
+.board__additem {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  width: 100%;
+}
+
+.board__additem[disabled] {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--spacing-4);
+  align-items: start;
+}
+
+.board__tile {
+  min-width: 0;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  scroll-margin: var(--spacing-8) 0;
+}
+
+.board__tile[data-width="2"] {
+  grid-column: span 2;
+}
+
+.board__tile[data-width="3"] {
+  grid-column: span 3;
+}
+
+/* With the script each tile spans as many 8px rows as it needs (stat-board.js); the tile's
+   own background fills what a stretched one is given. */
+.board--placed {
+  grid-auto-rows: 8px;
+  row-gap: 0;
+}
+
+.board--placed .board__tile {
+  align-self: stretch;
+  margin-bottom: var(--spacing-4);
+}
+
+.board__card {
+  container-type: inline-size;
+  padding: var(--spacing-4);
+}
+
+.board__head {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-1);
+  margin-bottom: var(--spacing-2);
+}
+
+.board__title {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--typography-size-row);
+  font-weight: var(--typography-weight-semibold);
+  line-height: 24px;
+  color: var(--text-primary);
+}
+
+.board__tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  color: var(--text-muted);
+  cursor: pointer;
+  list-style: none;
+}
+
+.board__tool::-webkit-details-marker {
+  display: none;
+}
+
+.board__tool:hover {
+  color: var(--text-primary);
+}
+
+.board__rename {
+  flex: none;
+}
+
+.board__addstate {
+  flex: none;
+}
+
+.board__menu {
+  margin-left: auto;
+}
+
+/* The name field stands over the name it changes, up to the menu. */
+.board__nameform {
+  position: absolute;
+  z-index: 2;
+  inset: -4px 28px auto 0;
+  display: flex;
+  gap: var(--spacing-2);
+  background: var(--surface-raised);
+}
+
+.board__nameform .field__input {
+  flex: 1;
+  min-width: 0;
+}
+
+.opinionmenu > .board__menubody {
+  width: 200px;
+}
+
+.board__widths {
+  align-self: flex-start;
+}
+
+.opinionmenu__item[disabled] {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.board__body:empty {
+  min-height: 160px;
+}
+
+.board__drawing > .metric__value,
+.board__drawing > .metric__unavailable {
+  display: inline-block;
+}
+
+.board__drawing > .metric__basis {
+  display: block;
+  margin-top: var(--spacing-1);
+}
+
+.board__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2) var(--spacing-3);
+  margin-bottom: var(--spacing-3);
+}
+
+.board__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  margin-top: var(--spacing-3);
+  font-size: var(--typography-size-meta-sm);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.board__foot a {
+  color: var(--accent-link);
+}
+
+.board__retry {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  color: var(--accent-link);
+  cursor: pointer;
+}
+
+/* A third of the board is as narrow as a phone: the same columns go. */
+@container (max-width: 520px) {
+  .stattable__bar,
+  .statcol__value--pair {
+    display: none;
+  }
+}
+
+@media (max-width: 1100px) {
+  .board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .board__tile[data-width="3"] {
+    grid-column: span 2;
+  }
+}
+
+/* One column in the saved order; the widths mean nothing here. */
+@media (max-width: 720px) {
+  .board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .board__tile[data-width] {
+    grid-column: auto;
+  }
+
+  .board__widths {
+    display: none;
+  }
+}

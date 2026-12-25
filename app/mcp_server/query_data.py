@@ -55,7 +55,7 @@ from django.db.models import (
 )
 from django.db.models.functions import TruncDate, TruncMonth, TruncYear
 
-from app.mcp_server.db_role import bounded_statement_timeout
+from app.core.statement_timeout import bounded_statement_timeout
 
 query_log = logging.getLogger("app.mcp_server.queries")
 

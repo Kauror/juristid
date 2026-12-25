@@ -1,0 +1,28 @@
+{% comment %}
+«Välja saadetud arvamused kuude lõikes»: `bars` are {bar, url}, `pv` the other views, `hid` the
+heading's id, `summary.sent` the period's total. Drawn on Ülevaade (dashboard.html) and in a tile on «Minu statistika töölaud» (docs/adr/0281).
+{% endcomment %}
+{% if summary.sent %}
+  <div class="statview__pane" data-statview-pane="{{ pv.default|default:'virnas' }}">
+  <div class="statcols" role="list">
+    {% for item in bars %}
+      <a class="statcol" role="listitem" href="{{ item.url }}"
+         title="{{ item.bar.title }}: {{ item.bar.total }}{% for s in item.bar.segments %} · {{ s.owner }} {{ s.count }}{% endfor %}">
+        <span class="statcol__value">{% if item.bar.total %}{{ item.bar.total }}{% endif %}</span>
+        <span class="statcol__track">
+          <span class="statcol__stack" style="height: {{ item.bar.height|stringformat:'.2f' }}%">
+            {% for s in item.bar.segments %}
+              <span class="statcol__segment statseries--{{ s.slot }}" style="height: {{ s.height|stringformat:'.2f' }}%"></span>
+            {% endfor %}
+          </span>
+        </span>
+        <span class="statcol__label">{{ item.bar.label }}</span>
+        <span class="visually-hidden">{{ item.bar.title }}: {{ item.bar.total }}</span>
+      </a>
+    {% endfor %}
+  </div>
+  </div>
+  {% include "reporting/_panel_panes.html" %}
+{% else %}
+  <p class="statpanel__empty">Sel perioodil ei ole välja saadetud arvamusi.</p>
+{% endif %}

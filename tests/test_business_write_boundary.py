@@ -1785,6 +1785,17 @@ CLASSIFIED_ELSEWHERE: dict[str, str] = {
     # bounded by a registry of keys, with no parameter that names anybody else.
     "accounts:save_disclosure": "C: the signed-in person's own block states",
     "accounts:save_chart_view": "C: the signed-in person's own chart views (ADR 0262)",
+    # C — «Minu statistika töölaud» (docs/adr/0281): which blocks the signed-in person
+    # keeps, their names, places, widths and views, and the board's period. No
+    # parameter names a person; another person's tile is a 404. No business service,
+    # no `ChangeEvent` (tests/test_statistics_board.py). `board_remove` reads nothing from
+    # the form, so the walk below does not name it; the same file covers it.
+    "reporting:board_add": "C: a tile on the signed-in person's own board",
+    "reporting:board_rename": "C: the signed-in person's own tile",
+    "reporting:board_resize": "C: the signed-in person's own tile",
+    "reporting:board_move": "C: the signed-in person's own tile",
+    "reporting:board_view": "C: the signed-in person's own tile",
+    "reporting:board_period": "C: the period of the signed-in person's own board",
     "accounts:reset_disclosures": "C: resets the signed-in person's own block states",
     # C — «Tagasiside» (docs/adr/0263): comments about the app itself, left on
     # any page by any signed-in persona. Not business content: nothing about a

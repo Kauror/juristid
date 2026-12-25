@@ -201,6 +201,15 @@ NOT_MATTER_DATA = {
     # this reader — the same `matter_facts(user)` scope — and is audited
     # (UX-005, docs/adr/0214 §8, tests/test_statistika_chart_downloads.py).
     "reporting:chart_svg": "chart",
+    # A tile on «Minu statistika töölaud»: found among the signed-in person's own, 404
+    # for anybody else's; its figures are read as that person (docs/adr/0281,
+    # tests/test_statistics_board.py).
+    "reporting:board_tile": "own board",
+    "reporting:board_rename": "own board",
+    "reporting:board_resize": "own board",
+    "reporting:board_move": "own board",
+    "reporting:board_view": "own board",
+    "reporting:board_remove": "own board",
     "reporting:chart_xlsx": "chart",
     # A block's metric key, not an id: the same read as the tab that draws it,
     # archive metrics withheld, audited (KO 17.12.2026,

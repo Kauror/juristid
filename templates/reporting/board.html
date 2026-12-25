@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Minu statistika töölaud · Statistika — {{ application_name|lower }}{% endblock %}
+
+{% comment %}
+«Minu statistika töölaud» (KO 25.12.2026, docs/adr/0281): the blocks one person put together, on
+up to three columns. The page holds the tiles' names and places; each tile's figures are read
+after it is drawn, one after another, by `reporting:board_tile`.
+
+The order of the markup is the saved order, so reading and Tab order are too; `stat-board.js`
+only places each tile in the grid. Every button belongs to the one form `board-form`, so each
+change also works without a script.
+{% endcomment %}
+
+{% block content %}
+<div class="page">
+  <h1 class="visually-hidden">Minu statistika töölaud</h1>
+  {% include "reporting/_tabs.html" with band=1 %}
+
+  <form id="board-form" method="post" hidden>{% csrf_token %}</form>
+
+  <div class="statbar">
+    {% include "reporting/_board_period.html" with bar=period_bar %}
+    <span class="statbar__spacer"></span>
+    <details class="rangepicker" data-uxpopover>
+      <summary class="statchip">Lisa plokk <span class="statchip__caret" aria-hidden="true">▾</span></summary>
+      <div class="rangepicker__menu board__add">
+        {% for group in add_groups %}
+          <div role="group" aria-labelledby="lisa-{{ forloop.counter }}">
+            <p class="board__addhead" id="lisa-{{ forloop.counter }}">{{ group.label }}</p>
+            {% for item in group.blocks %}
+              <button type="submit" class="rangepicker__item board__additem" form="board-form" formaction="{% url 'reporting:board_add' %}" name="plokk" value="{{ item.block.key }}"{% if item.standing %} disabled{% endif %}>{{ item.block.label }}<span class="board__addstate"{% if not item.standing %} hidden{% endif %}>Töölaual</span></button>
+            {% endfor %}
+          </div>
+        {% endfor %}
+      </div>
+    </details>
+  </div>
+
+  {% if tiles %}
+    <div class="board" id="board" data-board>
+      {% for item in tiles %}{% include "reporting/_board_tile.html" with tile=item.tile first=forloop.first last=forloop.last %}{% endfor %}
+    </div>
+  {% else %}
+    <p class="empty">Töölaual ei ole veel midagi.</p>
+  {% endif %}
+</div>
+{% endblock %}
