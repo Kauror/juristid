@@ -55,6 +55,8 @@ changes = [
   "Monitooring → Valitsuse info: päevakord loetakse nüüd ka siis, kui valitsuse istung on esmaspäeval või teisipäeval.",
   # KO 25.12.2026 («X number of opinions, out of which a Y number was taken into account»; tekst kinnitatud): ADR 0264 muudatus. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Statistika → Arvamused: uus plokk «Koja arvamuste arvestamine» näitab, mitu saadetud arvamust ja mitu teemat on arvestatud. Arvamus loetakse arvestatuks, kui jurist on vähemalt ühe selle ettepaneku juures vastanud «Jah» või «Osaliselt». Loetakse alates 2026. aastast saadetud arvamusi.",
+  # KO 25.12.2026 («bring back the button to the left corner. The pencil there is very easy to miss»; tekst kinnitatud): ADR 0263 muudatus 25.12. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "«Anna tagasisidet» on jälle nupuna iga lehe vasakus alanurgas. Pliiatsi ikooni ülemisel ribal enam ei ole.",
 ]
 
 [[day]]
