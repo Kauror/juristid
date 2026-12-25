@@ -184,3 +184,17 @@ def test_the_page_shows_the_approved_words_and_no_others(client, specialist):
         f"Teemad, mille kohta arvamus saadeti 1 neist arvestati 1 {rows}"
     )
     assert client.get(reverse("reporting:dashboard")).status_code == 200
+
+
+def test_a_mark_has_the_same_colour_in_both_blocks(specialist):
+    _on()
+    _read(YES, PARTLY, NO)
+    found = opinion_views.figures_for(specialist, YEAR_2026)
+    marks = proposal_outcomes.block(specialist, found.period, lambda **_: "")
+    success = _success(specialist)
+    assert marks is not None and success is not None
+    parts = {part.key: part.slot for part in success.opinions.parts}
+    slots = {line.key: line.slot for line in marks.outcomes}
+    assert slots[YES] == parts["arvestati"] == "yes"
+    assert slots[NO] == parts["ei"] == "no"
+    assert len(set(slots.values())) == 3
