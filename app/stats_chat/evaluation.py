@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
 
+from app.reporting import read_table
 from app.stats_chat import answer, tools
 
 PASS_CORRECT = 27
@@ -328,8 +329,8 @@ def numbers_at(result: Any, path: str) -> list[Decimal]:
             if part == "*":
                 following.extend(node if isinstance(node, list) else [])
                 continue
-            found = answer.resolve(node, part)
-            if found is not answer._MISSING:
+            found = read_table.resolve(node, part)
+            if found is not read_table.MISSING:
                 following.append(found)
         nodes = following
     out: list[Decimal] = []

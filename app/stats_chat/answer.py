@@ -1,9 +1,10 @@
 """The answer card: what the model may say, and how its table is taken from the tools (ADR 0260 §3).
 
 The model writes the sentence, a definition and, per table, *where* in a tool result the
-rows are and which of their keys to show. The rows themselves are copied here from the
-stored tool result, so a figure in a table or chart is always the tool's own. A path or a
-column that is not in the result drops that table and says why; it is never filled in.
+rows are and which of their keys to show. The rows themselves are copied from the stored
+tool result (`app.reporting.read_table`), so a figure in a table or chart is always the
+tool's own. A path or a column that is not in the result drops that table and says why; it
+is never filled in.
 
 The sentence is the one place the model writes numbers. `unverified_numbers` lists those
 that appear in no tool result, no question and not today's date; the card shows them as
@@ -13,15 +14,12 @@ that appear in no tool result, no question and not today's date; the card shows 
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from app.reporting.read_table import CHART_TYPES
+
 MAX_TABLES = 3
-MAX_COLUMNS = 8
-MAX_ROWS = 200
-CELL_MAX = 300
-CHART_TYPES = ("none", "bar", "line")
 
 SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -62,114 +60,6 @@ SCHEMA: dict[str, Any] = {
     "required": ["status", "answer", "definition", "suggestion", "tables"],
     "additionalProperties": False,
 }
-
-
-@dataclass
-class Table:
-    title: str
-    call: int
-    tool: str
-    path: str
-    headers: list[str]
-    keys: list[str]
-    rows: list[list[Any]]
-    chart: str = "none"
-    chart_x: str = ""
-    chart_y: list[str] = field(default_factory=list)
-    truncated: bool = False
-
-    def as_dict(self) -> dict[str, Any]:
-        return {
-            "title": self.title,
-            "call": self.call,
-            "tool": self.tool,
-            "path": self.path,
-            "headers": self.headers,
-            "keys": self.keys,
-            "rows": self.rows,
-            "chart": self.chart,
-            "chart_x": self.chart_x,
-            "chart_y": self.chart_y,
-            "truncated": self.truncated,
-        }
-
-
-_MISSING = object()
-
-
-def _step(node: Any, part: str) -> Any:
-    if isinstance(node, dict):
-        return node.get(part, _MISSING)
-    if isinstance(node, list) and part.isdigit() and int(part) < len(node):
-        return node[int(part)]
-    return _MISSING
-
-
-def resolve(result: Any, path: str) -> Any:
-    """``result`` at a dotted path («rows», «breakdown.by_owner», «items.0»); «» is the whole."""
-    node = result
-    for part in (p for p in (path or "").split(".") if p):
-        node = _step(node, part)
-        if node is _MISSING:
-            return _MISSING
-    return node
-
-
-def _cell(value: Any) -> Any:
-    if value is None or isinstance(value, bool | int | float):
-        return value
-    if isinstance(value, str):
-        return value[:CELL_MAX]
-    text = str(value)
-    return text[:CELL_MAX]
-
-
-def build_table(spec: dict[str, Any], steps: list[dict[str, Any]]) -> tuple[Table | None, str]:
-    """One table from the model's pointer into ``steps``; None and why when it does not resolve."""
-    call = spec.get("call")
-    if not isinstance(call, int) or not 1 <= call <= len(steps):
-        return None, "viidatud tööriistakutset ei ole"
-    step = steps[call - 1]
-    if step.get("outcome") != "ok" or step.get("result") is None:
-        return None, "viidatud tööriistakutse ei andnud tulemust"
-    found = resolve(step["result"], str(spec.get("path") or ""))
-    if found is _MISSING:
-        return None, "tabeli asukohta tulemuses ei ole"
-    if isinstance(found, dict):
-        found = [found]
-    if not isinstance(found, list) or not all(isinstance(row, dict) for row in found):
-        return None, "tabeli asukohas ei ole ridu"
-    columns = [c for c in (spec.get("columns") or []) if isinstance(c, dict)][:MAX_COLUMNS]
-    if not columns:
-        return None, "tabelil pole veerge"
-    keys = [str(c.get("key") or "") for c in columns]
-    if found and any(all(resolve(row, key) is _MISSING for row in found) for key in keys):
-        return None, "mõnda veergu tulemuses ei ole"
-    rows = [
-        [_cell(None if (v := resolve(row, key)) is _MISSING else v) for key in keys]
-        for row in found[:MAX_ROWS]
-    ]
-    chart = spec.get("chart") if spec.get("chart") in CHART_TYPES else "none"
-    chart_x = str(spec.get("chart_x") or "")
-    chart_y = [str(y) for y in (spec.get("chart_y") or []) if str(y) in keys][:4]
-    if chart != "none" and (chart_x not in keys or not chart_y):
-        chart, chart_x, chart_y = "none", "", []
-    return (
-        Table(
-            title=str(spec.get("title") or "")[:200],
-            call=call,
-            tool=str(step.get("tool") or ""),
-            path=str(spec.get("path") or ""),
-            headers=[str(c.get("label") or c.get("key") or "")[:80] for c in columns],
-            keys=keys,
-            rows=rows,
-            chart=str(chart),
-            chart_x=chart_x,
-            chart_y=chart_y,
-            truncated=len(found) > MAX_ROWS,
-        ),
-        "",
-    )
 
 
 # -- the sentence's numbers ------------------------------------------------------------

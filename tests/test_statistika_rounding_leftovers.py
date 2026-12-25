@@ -108,6 +108,10 @@ GEOMETRY = {
     },
     "metric_types.py": {'return "0.0" if percentage is None else f"{percentage:.1f}"'},
     "chart_svg.py": {"*"},
+    # The width of a bar beside a row.
+    "table_present.py": {
+        '"share_css": "0" if value is None else f"{100 * float(value) / top:.1f}",',
+    },
 }
 
 

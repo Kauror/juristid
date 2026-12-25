@@ -127,59 +127,6 @@ def test_a_technical_administrator_also_sees_the_tool_steps(client, on, monkeypa
     assert "<code>query_data</code>" in html and "claude-opus-5-5" in html
 
 
-def test_cells_read_as_a_person_reads_them():
-    table = {
-        "keys": ["received_date:year", "share", "partial", "area", "sent"],
-        "headers": ["Aasta", "Osakaal, %", "Aasta pooleli", "Valdkond", "Saadetud"],
-        "rows": [
-            ["2025-01-01", 54.27135678391960, False, "Maksud ja toll", "2025-03-05"],
-            ["2026-01-01", 65.19823788546256, True, None, "2026-11-30"],
-        ],
-    }
-    view = present.table_view(table, 1)
-    assert [[c["text"] for c in row] for row in view["rows"]] == [
-        ["2025", "54,3", "Ei", "Maksud ja toll", "5.3.2025"],
-        ["2026", "65,2", "Jah", "Määramata", "30.11.2026"],
-    ]
-    assert [h["numeric"] for h in view["headers"]] == [False, True, False, False, False]
-    assert present.number_text(12345) == "12\u00a0345"
-    assert present.cell_text(None, present.NUMBER) == "—"
-    assert present.cell_text("2026-03-01", present.MONTH) == "03.2026"
-
-
-def test_dates_that_all_fall_on_the_first_of_a_month_keep_their_day():
-    """Acts enter into force on 1 January: a list of such days read «2027»."""
-    table = {
-        "keys": ["effective_date", "next_date", "d:month", "items.0.d:year"],
-        "headers": ["Jõustub", "Järgmine", "Kuu", "Aasta"],
-        "rows": [
-            ["2027-01-01", "2026-12-01", "2027-01-01", "2027-01-01"],
-            ["2027-01-01", "2027-01-01", "2026-12-01", "2026-01-01"],
-        ],
-    }
-    assert [[c["text"] for c in row] for row in present.table_view(table, 1)["rows"]] == [
-        ["1.1.2027", "1.12.2026", "01.2027", "2027"],
-        ["1.1.2027", "1.1.2027", "12.2026", "2026"],
-    ]
-
-
-def test_bars_are_drawn_only_from_numbers():
-    kinds = present.kinds(TABLE)
-    drawn = present.bars(TABLE, kinds)
-    assert drawn is not None and drawn["time"] is False  # integer years read as numbers
-    assert [i["share_css"] for i in drawn["items"]] == ["40.0", "100.0", "23.3"]
-    assert present.bars({**TABLE, "chart": "none"}, kinds) is None
-    assert present.bars({**TABLE, "rows": [[2024, "palju"], [2025, 3]]}, kinds) is None
-    assert present.bars({**TABLE, "chart_y": ["missing"]}, kinds) is None
-    many = [[year, 1] for year in range(1900, 1900 + present.MAX_BARS + 1)]
-    assert present.bars({**TABLE, "rows": many}, kinds) is None
-    years = {**TABLE, "keys": ["received_date:year", "count"], "chart_x": "received_date:year"}
-    years = {**years, "rows": [["2024-01-01", 12], [None, 3]]}
-    timed = present.bars(years, present.kinds(years))
-    assert timed["time"] is True and timed["items"][1]["label"] == "Määramata"
-    assert timed["items"][1]["unset"] is True
-
-
 @pytest.mark.django_db
 def test_record_text_in_the_card_is_escaped(client, on):
     """No mark_safe any more: titles, headers and categories reach the page as text."""
@@ -418,23 +365,11 @@ DOCS = f"{ORIGIN}/teemad/01a1a2d6-2370-778a-aee8-149bc728a2da/dokumendid/?roll=a
 LETTER = f"{ORIGIN}/haldus/arvamuste-arhiiv/01a1ecce-52ff-7e39-853c-b8a28c85db4f/"
 
 
-def test_an_address_of_this_application_becomes_a_named_local_link(settings):
+def test_another_sites_address_in_the_answer_stays_text(settings):
     settings.JURISTID_PUBLIC_ORIGIN = ORIGIN
-    assert present.link(TEEMA) == ("/teemad/01a1a2d6-2370-778a-aee8-149bc728a2da/", "teema")
-    assert present.link(DOCS) == (
-        "/teemad/01a1a2d6-2370-778a-aee8-149bc728a2da/dokumendid/?roll=arvamus",
-        "dokumendid",
-    )
-    assert present.link(LETTER)[1] == "arhiivikiri"
-    # Another site's address stays text; so does a path a browser reads as another host.
-    assert present.link("https://www.riigiteataja.ee/akt/1") is None
-    assert present.link(f"{ORIGIN}//evil.example/x") is None
-    assert present.link(f"{ORIGIN}/\\evil.example/x") is None
     assert present.answer_html(f"Vaata {ORIGIN}//evil.example/x ja https://evil.example/") == [
         f"Vaata {ORIGIN}//evil.example/x ja https://evil.example/"
     ]
-    assert present.link("javascript:alert(1)") is None
-    assert present.link("Teema 2026_169") is None
 
 
 def test_the_answer_reads_with_links_in_place_of_addresses(settings):

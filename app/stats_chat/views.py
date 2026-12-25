@@ -24,6 +24,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from app.core.errors import DomainError
+from app.reporting import table_present
 from app.stats_chat import access, admin, present, services
 from app.stats_chat.enums import Audience, Feedback, QuestionStatus
 from app.stats_chat.models import DAILY_LIMIT_MAX, NOTE_MAX, QUESTION_MAX, Question
@@ -58,7 +59,7 @@ def _turn(question: Question, *, technical: bool = False) -> dict[str, Any]:
     need the technical working)."""
     card = dict(question.card or {})
     tables = [
-        present.table_view(table, index)
+        table_present.table_view(table, index)
         for index, table in enumerate(card.get("tables") or [], start=1)
     ]
     answer = present.answer_html(str(card.get("answer") or ""))
@@ -209,7 +210,7 @@ def table_csv(request: HttpRequest, pk: Any, index: int) -> HttpResponse:
 @login_required
 @require_GET
 def table_xlsx(request: HttpRequest, pk: Any, index: int) -> HttpResponse:
-    """One card table as an Excel workbook, read as the page reads it (`present`)."""
+    """One card table as an Excel workbook, read as the page reads it (`table_present`)."""
     from app.audit.access import record_export
     from app.core import xlsx_safety as xs
 
@@ -259,7 +260,7 @@ def answer_xlsx(request: HttpRequest, pk: Any) -> HttpResponse:
 def _table_sheet(book: Any, table: dict[str, Any], title: str) -> int:
     from app.core import xlsx_safety as xs
 
-    kinds = present.kinds(table)
+    kinds = table_present.kinds(table)
     headers = list(table.get("headers") or [])
     writer = xs.SheetWriter(
         book,
@@ -267,8 +268,8 @@ def _table_sheet(book: Any, table: dict[str, Any], title: str) -> int:
         [
             xs.Column(
                 h,
-                width=14 if i < len(kinds) and kinds[i] != present.TEXT else 40,
-                wrap=i < len(kinds) and kinds[i] == present.TEXT,
+                width=14 if i < len(kinds) and kinds[i] != table_present.TEXT else 40,
+                wrap=i < len(kinds) and kinds[i] == table_present.TEXT,
             )
             for i, h in enumerate(headers)
         ],
@@ -276,7 +277,7 @@ def _table_sheet(book: Any, table: dict[str, Any], title: str) -> int:
     for row in table.get("rows") or []:
         writer.append(
             [
-                present.cell_value(c, kinds[i] if i < len(kinds) else present.TEXT)
+                table_present.cell_value(c, kinds[i] if i < len(kinds) else table_present.TEXT)
                 for i, c in enumerate(row)
             ]
         )
