@@ -30,6 +30,10 @@ quote is not in its source is dropped by the pipeline. An unchanged set of opini
 never sent twice: a bill whose listed opinions are the ones its current analysis read is
 not even downloaded again, and the pipeline caches by the documents' digests besides.
 
+An answer that read more than fits here (every listed opinion, each whole) carries the ids
+of those files in its result (`FULL`). It is never replaced by a shorter one: only opinions
+listed since are read, and their positions are added to it (`_extend`).
+
 A person decides each position on the Teema's «AI» tab (`FindingDecision`, tied to the
 position's source document and passage, so it survives a re-analysis): «Jäta kõrvale»
 hides it, «Kinnita» marks it confirmed. Nothing else is written.
@@ -78,6 +82,8 @@ REQUESTS_PER_BILL = 2 * (2 + OTHERS_MAX)
 KODA_SHARE = 40_000
 #: Of one opinion's files, the one read (the signed container is not).
 PREFERRED = (".docx", ".pdf")
+#: In an answer's result: the files looked at when every opinion was read whole.
+FULL = "full"
 KODA_LABEL = "Koja arvamus"
 NO_KODA = "koja arvamust ei leitud"
 NO_OTHERS = "teiste arvamusi ei leitud"
@@ -95,6 +101,8 @@ TASK = (
     "issue: SAME, PARTIAL, DIFFERENT, ADDITIONAL (an argument koda did not make), NO_POSITION "
     "or INSUFFICIENT. Do not list koda's own positions. Bill:"
 )
+#: Said besides when positions are added to an answer that stands.
+SAME_ISSUES = "When a position is about one of these issues, use that issue's name exactly:"
 
 
 @dataclass(frozen=True)
@@ -308,46 +316,10 @@ def _sent_source(submission: Any) -> analysis.Source | None:
     )
 
 
-def _one(switch: HelperSwitch, bill_uuid: str, model: Any, result: runner.Result) -> None:
-    budget = client.Budget(limit=REQUESTS_PER_BILL)
-    bill, detail = bills.read(bill_uuid, budget=budget)
-    name = f"{bill.mark} {bill.type_code}".strip()
-    listed = opinions_of(detail, read=_read_before(bill))
-    own = next((o for o in listed if o.koda), None)
-    others = [o for o in listed if not o.koda][:OTHERS_MAX]
-    fallback = None if own is not None else _koda_fallback(switch, bill)
-    if own is not None:
-        koda_key = f"rk:{own.file_uuid}"
-    elif fallback is not None:
-        koda_key = f"arvamus:{fallback.pk}:{fallback.final_version_id}"
-    else:
-        result.notes.append(f"{name}: {NO_KODA}")
-        return
-    if not others:
-        result.notes.append(f"{name}: {NO_OTHERS}")
-        return
-    listing = hashlib.sha256(
-        "|".join([koda_key, *sorted(o.file_uuid for o in others)]).encode()
-    ).hexdigest()
-    held = Analysis.objects.filter(
-        bill=bill,
-        analysis_type=AnalysisType.POSITIONS,
-        status=AnalysisStatus.DONE,
-        result__listing=listing,
-    ).first()
-    if held is not None:
-        # Nothing new: never downloaded or sent again; checked now, so the next bill is next.
-        Analysis.objects.filter(pk=held.pk).update(updated_at=timezone.now())
-        return
-    koda = _read(own, budget) if own is not None else _sent_source(fallback)
-    if koda is None:
-        result.notes.append(f"{name}: {UNREADABLE}")
-        result.failed += 1
-        return
-    read = [s for s in (_read(o, budget) for o in others) if s is not None]
-    if not read:
-        result.notes.append(f"{name}: {NO_OTHERS}")
-        return
+def _ask(
+    bill: Bill | None, koda: analysis.Source, read: list[analysis.Source], context: str, **more: Any
+) -> tuple[Analysis, bool]:
+    """The pipeline's row for these sources, cut so that all fit, and whether it was asked now."""
     cut = shares(len(koda.text), [len(s.text) for s in read])
     sources = [replace(s, text=s.text[:n]) for s, n in zip([koda, *read], cut, strict=True)]
     cached = Analysis.objects.filter(
@@ -360,22 +332,12 @@ def _one(switch: HelperSwitch, bill_uuid: str, model: Any, result: runner.Result
         cached.status != AnalysisStatus.DONE and cached.attempts < analysis.MAX_ATTEMPTS
     )
     row = analysis.run(
-        AnalysisType.POSITIONS,
-        sources,
-        bill=bill,
-        context=f"{TASK} {name} {bill.title}".strip(),
-        model=model or analysis.AnthropicModel(service=SERVICE, authorised=True),
-        extra={"listing": listing},
-        authorised=True,
+        AnalysisType.POSITIONS, sources, bill=bill, context=context, authorised=True, **more
     )
-    if not asked:
-        if row.status == AnalysisStatus.DONE:
-            # The same documents under another listing: remembered, so that they are not
-            # downloaded again every night.
-            Analysis.objects.filter(pk=row.pk).update(
-                result={**row.result, "listing": listing}, updated_at=timezone.now()
-            )
-        return
+    return row, asked
+
+
+def _count(row: Analysis, result: runner.Result) -> None:
     result.sent += 1
     if row.status == AnalysisStatus.DONE:
         result.kept += 1
@@ -383,6 +345,128 @@ def _one(switch: HelperSwitch, bill_uuid: str, model: Any, result: runner.Result
         result.rejected += 1
     else:
         result.failed += 1
+
+
+def _one(switch: HelperSwitch, bill_uuid: str, model: Any, result: runner.Result) -> None:
+    budget = client.Budget(limit=REQUESTS_PER_BILL)
+    bill, detail = bills.read(bill_uuid, budget=budget)
+    name = f"{bill.mark} {bill.type_code}".strip()
+    listed = opinions_of(detail, read=_read_before(bill))
+    own = next((o for o in listed if o.koda), None)
+    others = [o for o in listed if not o.koda]
+    fallback = None if own is not None else _koda_fallback(switch, bill)
+    if own is not None:
+        koda_key = f"rk:{own.file_uuid}"
+    elif fallback is not None:
+        koda_key = f"arvamus:{fallback.pk}:{fallback.final_version_id}"
+    else:
+        result.notes.append(f"{name}: {NO_KODA}")
+        return
+    if not others:
+        result.notes.append(f"{name}: {NO_OTHERS}")
+        return
+    whole = Analysis.objects.filter(
+        bill=bill,
+        analysis_type=AnalysisType.POSITIONS,
+        status=AnalysisStatus.DONE,
+        result__has_key=FULL,
+    ).first()
+    if whole is not None:
+        others = [o for o in others if o.file_uuid not in whole.result[FULL]]
+    others = others[:OTHERS_MAX]
+    listing = hashlib.sha256(
+        "|".join([koda_key, *sorted(o.file_uuid for o in others)]).encode()
+    ).hexdigest()
+    held: Analysis | None
+    if whole is not None:
+        held = None if others else whole
+    else:
+        held = Analysis.objects.filter(
+            bill=bill,
+            analysis_type=AnalysisType.POSITIONS,
+            status=AnalysisStatus.DONE,
+            result__listing=listing,
+        ).first()
+    if held is not None:
+        # Nothing new: never downloaded or sent again; checked now, so the next bill is next.
+        Analysis.objects.filter(pk=held.pk).update(updated_at=timezone.now())
+        return
+    koda = _read(own, budget) if own is not None else _sent_source(fallback)
+    if koda is None:
+        result.notes.append(f"{name}: {UNREADABLE}")
+        result.failed += 1
+        return
+    read = [s for s in (_read(o, budget) for o in others) if s is not None]
+    context = f"{TASK} {name} {bill.title}".strip()
+    model = model or analysis.AnthropicModel(service=SERVICE, authorised=True)
+    if whole is not None:
+        _extend(whole, koda, read, [o.file_uuid for o in others], context, model, result)
+        return
+    if not read:
+        result.notes.append(f"{name}: {NO_OTHERS}")
+        return
+    row, asked = _ask(bill, koda, read, context, model=model, extra={"listing": listing})
+    if asked:
+        _count(row, result)
+    elif row.status == AnalysisStatus.DONE:
+        # The same documents under another listing: remembered, so that they are not
+        # downloaded again every night.
+        Analysis.objects.filter(pk=row.pk).update(
+            result={**row.result, "listing": listing}, updated_at=timezone.now()
+        )
+
+
+def _extend(
+    whole: Analysis,
+    koda: analysis.Source,
+    read: list[analysis.Source],
+    looked_at: list[str],
+    context: str,
+    model: Any,
+    result: runner.Result,
+) -> None:
+    """Add the positions of the opinions listed since to ``whole``, which stays the answer.
+
+    The question is asked without the bill, so that neither its answer nor its failure
+    takes the place of ``whole``. A file without readable text is remembered as looked at."""
+    issues: list[dict[str, Any]] = []
+    sources: list[dict[str, Any]] = []
+    if read:
+        names = "; ".join(str(i.get("issue") or "") for i in whole.result.get("issues") or [])
+        row, asked = _ask(None, koda, read, f"{context}\n{SAME_ISSUES} {names}", model=model)
+        if asked:
+            _count(row, result)
+        if row.status != AnalysisStatus.DONE:
+            # Tried again on a later night, after the other bills.
+            Analysis.objects.filter(pk=whole.pk).update(updated_at=timezone.now())
+            return
+        issues, sources = row.result.get("issues") or [], row.sources
+    with transaction.atomic():
+        now = Analysis.objects.select_for_update().get(pk=whole.pk)
+        if now.status != AnalysisStatus.DONE:
+            return  # replaced meanwhile
+        known = {s["document"] for s in now.sources}
+        now.sources = [*now.sources, *(s for s in sources if s["document"] not in known)]
+        now.result = {
+            **now.result,
+            "issues": _merged(now.result.get("issues") or [], issues),
+            FULL: list(dict.fromkeys([*now.result[FULL], *looked_at])),
+        }
+        now.save()
+
+
+def _merged(standing: list[dict[str, Any]], added: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """``standing`` with ``added``'s positions under the issue of the same name, or a new one."""
+    out = [{**issue, "positions": list(issue["positions"])} for issue in standing]
+    by_name = {str(i.get("issue") or "").strip().casefold(): i for i in out}
+    for issue in added:
+        name = str(issue.get("issue") or "").strip().casefold()
+        if name in by_name:
+            by_name[name]["positions"] += issue["positions"]
+        else:
+            by_name[name] = {**issue, "positions": list(issue["positions"])}
+            out.append(by_name[name])
+    return out
 
 
 def latest(bill: Bill) -> Analysis | None:
