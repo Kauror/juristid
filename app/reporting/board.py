@@ -169,19 +169,15 @@ def show_view(person: Any, pk: uuid.UUID, view: str) -> bool:
 
 def set_tile_period(person: Any, pk: uuid.UUID, params: Mapping[str, str], today: date) -> bool:
     """The tile's own period, or the board's again. One it cannot show exactly is refused."""
-    from app.reporting import saved_query, tile_period
+    from app.reporting import tile_period
 
     tile = BoardTile.objects.filter(person=person, pk=pk).first()
     if tile is None:
         return False
     key = tile_period.chosen(params, today)
-    try:
-        if key is None or not tile_period.chooses(tile):
-            raise Refused("period")
-        if key and not tile_period.takes(tile, person, key, today):
-            raise Refused("period")
-    except saved_query.Stale as error:
-        raise Refused("period") from error
+    periods = tile_period.of(tile, person)
+    if key is None or periods is None or (key and not periods.takes(key, today)):
+        raise Refused("period")
     return _save(person, pk, period=key)
 
 

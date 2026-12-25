@@ -9,6 +9,7 @@ tile was made; that a tile's own period is exactly the one it names; and that no
 from __future__ import annotations
 
 import datetime as dt
+import json
 import re
 import uuid
 from typing import Any
@@ -301,6 +302,61 @@ def test_a_failed_read_or_answer_gets_no_button(client, specialist, teemad):
     assert saved_reads.draft(question.card["tables"][0], step, TODAY, TODAY) is None
 
 
+_LONG_AGO = [{"field": "received", "op": "gte", "value": "1950-01-01"}]
+_ENDLESS = [{"field": "received", "op": "lte", "value": "9999-12-31"}]
+_FAR = [*_LONG_AGO, {"field": "received", "op": "lte", "value": "1960-01-01"}]
+
+
+@pytest.mark.parametrize(
+    ("step", "table"),
+    [
+        ("text", {}),
+        ([], {}),
+        ({"tool": None}, {}),
+        ({"arguments": ["entity"]}, {}),
+        ({"arguments": {"entity": "removed"}}, {}),
+        ({"arguments": {"entity": "matters", "filters": "x"}}, {}),
+        ({"arguments": {"entity": "matters", "filters": [{"field": 1}]}}, {}),
+        ({"arguments": {"entity": "matters", "group_by": 5}}, {}),
+        ({"arguments": {"entity": "matters", "filters": _ENDLESS}}, {}),
+        ({"arguments": {"entity": "matters", "filters": _FAR}}, {}),
+        ({}, {"keys": 5}),
+        ({}, {"keys": None}),
+        ({}, {"headers": []}),
+        ({}, {"chart_y": 1}),
+        ({"tool": "get_metric", "arguments": {"metric": "GONE"}}, {}),
+        ({"tool": "get_metric", "arguments": {"metric": "MATTERS_TOTAL", "period": "x"}}, {}),
+        ({"tool": "get_opinion_statistics", "arguments": {"period": "9m"}}, {"path": "figures"}),
+        ({"tool": "get_opinion_outcomes", "arguments": {"period": "9m"}}, {"path": "proposals"}),
+        ({"tool": "get_opinion_outcomes", "arguments": {"year": "x"}}, {"path": "proposals"}),
+        ({"tool": "get_opinion_outcomes", "arguments": {"year": 9999}}, {"path": "proposals"}),
+        (
+            {"tool": "get_opinion_outcomes", "arguments": {"from": "2026-01-01"}},
+            {"path": "proposals"},
+        ),
+        ({"tool": "get_opinion_statistics", "result": "x"}, {"path": "trends.0.years"}),
+    ],
+)
+def test_an_unreadable_old_answer_has_no_button_and_the_page_opens(
+    client, specialist, teemad, step, table
+):
+    """Questions are kept 90 days, in the form the code of their day wrote."""
+    question = _count(specialist)
+    kept = {**question.steps[0], **step} if isinstance(step, dict) else step
+    question.steps = [kept]
+    question.card["tables"][0].update(table)
+    drawn = {**question.card["tables"][0]}
+    assert saved_reads.draft(drawn, kept, TODAY, TODAY) is None
+    # What the page itself has always read of a table stays as it was written.
+    question.card["tables"][0].update({"keys": ["matching_records"], "headers": ["T"]})
+    question.card["tables"][0].update({"chart_y": []})
+    question.save()
+    if not table or "path" in table:
+        page = _page(client, question)
+        assert "Nii palju." in page and "Lisa statistika töölauale" not in page
+        assert _pin(client, question).status_code == 404
+
+
 # -- «arvestamine», the department's own -------------------------------------------------
 
 
@@ -344,6 +400,29 @@ def test_arvestamine_is_never_kept_for_one_lawyer(client, specialist):
     BoardTile.objects.filter(pk=tile.pk).update(recipe={"jurist": "Mari"})
     body = _body(client, tile)
     assert board_reading.GONE in body and "board__drawing" not in body
+
+
+def test_no_other_saved_read_knows_what_was_taken_into_account():
+    """ADR 0264: `query_data` can group by lawyer, so it must have nothing of «arvestamine».
+
+    A field that brings it in fails here, and must then be refused in `saved_reads`."""
+    from app.mcp_server.query_data import catalogue
+
+    fields = {
+        f"{entity.name}.{f.name}": f"{f.path} {f.label}".lower()
+        for entity in catalogue().values()
+        for f in entity.fields
+    }
+    words = ("proposal", "ettepan", "verdict", "outcome", "arvesta", "accept", "ai_helper")
+    assert not {n: text for n, text in fields.items() if any(w in text for w in words)}
+    assert catalogue().keys() == {
+        "matters",
+        "opinions",
+        "important_dates",
+        "engagements",
+        "draft_candidates",
+        "register_findings",
+    }
 
 
 def test_arvestamine_goes_from_the_tile_with_the_helper(client, specialist):
@@ -419,10 +498,28 @@ def test_a_recipe_that_no_longer_fits_shows_the_text_and_no_number(
 ):
     """The stored row is checked at each read, whoever or whatever wrote it."""
     tile = _pinned(client, _count(specialist))
-    BoardTile.objects.filter(pk=tile.pk).update(recipe={**tile.recipe, **change})
+    read = json.dumps({**json.loads(tile.recipe["read"]), **change})
+    BoardTile.objects.filter(pk=tile.pk).update(recipe={**tile.recipe, "read": read})
     body = _body(client, tile)
     assert board_reading.GONE in body and not _figures(body)
     assert client.get(reverse("reporting:board")).status_code == 200
+
+
+@pytest.mark.parametrize(
+    "recipe", [{}, {"read": "{"}, {"title": "T", "read": "[]"}, {"title": "T", "read": 1}]
+)
+def test_a_recipe_that_is_no_read_at_all_is_only_outdated(client, specialist, teemad, recipe):
+    tile = _pinned(client, _count(specialist))
+    BoardTile.objects.filter(pk=tile.pk).update(recipe=recipe)
+    assert board_reading.GONE in _body(client, tile)
+    assert client.get(reverse("reporting:board")).status_code == 200
+
+
+def test_every_value_a_tile_keeps_is_a_text(client, specialist, teemad):
+    """The release before (r209) puts every tile's recipe in a set on Statistika's pages."""
+    tile = _pinned(client, _months(specialist))
+    assert hash(frozenset(tile.recipe.items()))
+    assert all(isinstance(value, str) for value in tile.recipe.values())
 
 
 def test_a_slow_read_is_called_slow_and_not_outdated(client, specialist, teemad, monkeypatch):

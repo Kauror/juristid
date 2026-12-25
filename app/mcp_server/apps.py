@@ -22,9 +22,9 @@ class McpServerConfig(AppConfig):
         # Loaded on the first use: a management command that draws no tile does not wait.
         from app.reporting.saved_query import register
 
-        def reader() -> Any:
-            from app.mcp_server.saved_reads import SavedReads
+        def opened(recipe: Any) -> Any:
+            from app.mcp_server.saved_reads import SavedRead
 
-            return SavedReads()
+            return SavedRead(recipe)
 
-        register(reader)
+        register(opened)

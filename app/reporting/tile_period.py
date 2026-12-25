@@ -23,28 +23,46 @@ from app.reporting.selectors.sent_opinions import period_params
 PARAM_YEAR = "aasta"
 
 
-def chooses(tile: BoardTile) -> bool:
+class _BlockPeriods:
+    """The periods of a saved answer that is a block of Statistika: every one its page takes."""
+
+    def __init__(self, tile: BoardTile, person: Any) -> None:
+        self._tile, self._person = tile, person
+        self._block = blocks.BLOCKS.get(tile.key)
+
+    def chooses(self) -> bool:
+        block = self._block
+        if block is None or block.is_own:
+            return False
+        if block.is_opinion:
+            return block.kind != blocks.TREND_PANEL  # a trend is drawn over all its years
+        return CATALOGUE[block.key].respects_period
+
+    def takes(self, key: str, today: date) -> bool:
+        if ctx.parse_period(key, today).key != key:
+            return False
+        if self._block is None or not self._block.is_opinion:
+            return self._block is not None
+        context = ctx.from_params(self._person, {ctx.PARAM_PERIOD: key}, today=today)
+        return period_params(context) is not None
+
+    def asked(self, today: date) -> tuple[str, str]:
+        return self._tile.period, ctx.parse_period(self._tile.period, today).label
+
+
+def of(tile: BoardTile, person: Any) -> saved_query.Periods | None:
+    """The tile's periods, or None where it has none to choose. A read is checked once, here."""
     if not tile.source:
-        return False
+        return None
+    periods: saved_query.Periods
     if tile.kind == BoardTileKind.QUERY:
-        return saved_query.reader().chooses(tile.recipe)
-    block = blocks.BLOCKS.get(tile.key)
-    if block is None or block.is_own:
-        return False
-    if block.is_opinion:
-        return block.kind != blocks.TREND_PANEL  # a trend is drawn over all its years
-    return CATALOGUE[block.key].respects_period
-
-
-def takes(tile: BoardTile, person: Any, key: str, today: date) -> bool:
-    """Whether the tile can show exactly the period ``key`` names."""
-    if tile.kind == BoardTileKind.QUERY:
-        return saved_query.reader().takes(tile.recipe, key, today)
-    if ctx.parse_period(key, today).key != key:
-        return False
-    if not blocks.BLOCKS[tile.key].is_opinion:
-        return True
-    return period_params(ctx.from_params(person, {ctx.PARAM_PERIOD: key}, today=today)) is not None
+        try:
+            periods = saved_query.opened(tile.recipe)
+        except saved_query.Stale:
+            return None
+    else:
+        periods = _BlockPeriods(tile, person)
+    return periods if periods.chooses() else None
 
 
 def chosen(params: Mapping[str, str], today: date) -> str | None:
@@ -62,36 +80,29 @@ def chosen(params: Mapping[str, str], today: date) -> str | None:
 
 def menu(tile: BoardTile, person: Any, today: date) -> dict[str, Any] | None:
     """What the tile's menu draws, or None where the tile has no period to choose."""
-    try:
-        if not chooses(tile):
-            return None
-        quick = [
-            {"key": option.key, "label": option.label}
-            for option in ctx.period_options(today)
-            if takes(tile, person, option.key, today)
-        ]
-        years = [
-            str(year)
-            for year in range(today.year, FIRST_YEAR - 1, -1)
-            if takes(tile, person, str(year), today)
-        ]
-        named = {option["key"] for option in quick} | set(years)
-        if tile.kind == BoardTileKind.QUERY:
-            key, label = saved_query.reader().asked(tile.recipe, today)
-        else:
-            key, label = tile.period, ctx.parse_period(tile.period, today).label
-        if key and key not in named:
-            # The question's own span, when none of the choices is it.
-            quick.insert(0, {"key": key, "label": label})
-        days = takes(tile, person, ctx.day_period(today, today).key, today)
-    except saved_query.Stale:
+    periods = of(tile, person)
+    if periods is None:
         return None
+    quick = [
+        {"key": option.key, "label": option.label}
+        for option in ctx.period_options(today)
+        if periods.takes(option.key, today)
+    ]
+    years = [
+        str(year)
+        for year in range(today.year, FIRST_YEAR - 1, -1)
+        if periods.takes(str(year), today)
+    ]
+    key, label = periods.asked(today)
+    if key and key not in {option["key"] for option in quick} | set(years):
+        # The question's own span, when none of the choices is it.
+        quick.insert(0, {"key": key, "label": label})
     period = ctx.parse_period(tile.period, today)
     return {
         "quick": quick,
         "years": years,
         "year": tile.period if tile.period in years else "",
-        "days": days,
+        "days": periods.takes(ctx.day_period(today, today).key, today),
         "chosen": period if period.is_day_range and period.key == tile.period else None,
         "first_day": f"{FIRST_YEAR}-01-01",
         "last_day": today.isoformat(),

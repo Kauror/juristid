@@ -83,7 +83,7 @@ def read(tile: BoardTile, person: Any, period_key: str, today: date) -> Reading:
     block = blocks.BLOCKS.get(tile.key)
     if block is None:
         return Reading(note=GONE)
-    if tile.period and tile_period.chooses(tile):
+    if tile.period and tile_period.of(tile, person) is not None:
         found = _block(block, tile, person, tile.period, today)
         return replace(found, own_period=found.period not in ("", POINT_IN_TIME))
     return _block(block, tile, person, period_key, today)
@@ -106,7 +106,7 @@ def _block(block: Block, tile: BoardTile, person: Any, period_key: str, today: d
 def _query(tile: BoardTile, person: Any, period_key: str, today: date) -> Reading:
     """A saved answer's read, made again as ``person`` (`app.reporting.saved_query`)."""
     try:
-        found = saved_query.reader().read(person, tile.recipe, tile.period, period_key, today)
+        found = saved_query.opened(tile.recipe).read(person, tile.period, period_key, today)
     except saved_query.Withheld:
         return Reading(note=WITHHELD, source=ASKED)
     except saved_query.Stale:

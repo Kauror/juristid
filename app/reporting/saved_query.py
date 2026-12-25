@@ -35,33 +35,40 @@ class Answer:
     own: bool
 
 
-class Reader(Protocol):
-    def read(self, person: Any, recipe: Any, chosen: str, board: str, today: date) -> Answer:
+class Periods(Protocol):
+    """Which periods a tile can take."""
+
+    def chooses(self) -> bool:
+        """Whether it has a period that can be changed."""
+
+    def takes(self, key: str, today: date) -> bool:
+        """Whether it can be counted for exactly this period."""
+
+    def asked(self, today: date) -> tuple[str, str]:
+        """Its question's own period: the key (or :data:`AS_ASKED`) and the label."""
+
+
+class Read(Periods, Protocol):
+    """One stored read, checked in full when it was opened."""
+
+    def read(self, person: Any, chosen: str, board: str, today: date) -> Answer:
         """The table now, as ``person``. ``chosen`` is the tile's own period, "" for the board's.
 
         Raises :class:`Stale` or :class:`Withheld`; a read over its time limit raises the
         database's own error.
         """
 
-    def chooses(self, recipe: Any) -> bool:
-        """Whether the read has a period that can be changed."""
 
-    def takes(self, recipe: Any, key: str, today: date) -> bool:
-        """Whether the read can be made for exactly this period."""
-
-    def asked(self, recipe: Any, today: date) -> tuple[str, str]:
-        """The question's own period: its key (or :data:`AS_ASKED`) and its label."""
+_open: Callable[[Any], Read] | None = None
 
 
-_make: Callable[[], Reader] | None = None
+def register(opens: Callable[[Any], Read]) -> None:
+    global _open
+    _open = opens
 
 
-def register(make: Callable[[], Reader]) -> None:
-    global _make
-    _make = make
-
-
-def reader() -> Reader:
-    if _make is None:
+def opened(recipe: Any) -> Read:
+    """The read a tile's recipe keeps, checked now; :class:`Stale` where it no longer fits."""
+    if _open is None:
         raise Stale("no reader")
-    return _make()
+    return _open(recipe)

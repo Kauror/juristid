@@ -77,6 +77,10 @@ never its numbers.
       argument model, and the tool's own reader runs as the person who opens the board. What a release or a change of
       that person's access has made unreadable says so, and shows no number. No AI is asked, and the tile works while
       «Küsi» is off.
+    - The read is stored as one JSON text beside the title. Release r209 puts every tile's filters in a set, so a list
+      among them would break Statistika's pages after going back to it; as it is, r209 says «Seda arvu ei saa enam
+      arvutada.» on such a tile and keeps the row.
+    - A stored answer in a form today's reads do not take has no button; it never stops the page.
     - The tile stays when the question is deleted. It keeps the day it was asked and the sentence that says how it was
       counted, and no link to the question but its number as text, by which the page knows a table already added.
     - `app.mcp_server` owns the reads and already imports `app.reporting`; it registers its reader there

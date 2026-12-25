@@ -2,7 +2,7 @@
 
 `draft` turns one table of an answer into what a tile on «Minu statistika töölaud» keeps: the
 block of Statistika it is, or else the read behind it (the tool, its arguments, where the rows
-are, the columns and the chart). `SavedReads` runs such a read for whoever opens the board,
+are, the columns and the chart). `SavedRead` runs such a read for whoever opens the board,
 through the tool's own argument model, reader and labelling, so a tile can never show more than
 the tool would tell that person now. No model is asked and nothing is written.
 
@@ -17,6 +17,7 @@ take exactly that span; the nearest one is never used in its place.
 
 from __future__ import annotations
 
+import functools
 import importlib
 import json
 import re
@@ -146,47 +147,62 @@ def draft(
     table: Mapping[str, Any], step: Mapping[str, Any], asked_on: date, today: date
 ) -> Draft | None:
     """The tile for one table of an answer, or None where it cannot be repeated as a count."""
+    try:
+        return _draft(table, step, asked_on, today)
+    except Stale:
+        return None  # an old answer, kept in a form today's reads do not take
+
+
+def _draft(
+    table: Mapping[str, Any], step: Mapping[str, Any], asked_on: date, today: date
+) -> Draft | None:
+    # Stored JSON, written by the code of its day: every shape is checked before it is used.
+    if not isinstance(table, Mapping) or not isinstance(step, Mapping):
+        raise Stale("shape")
     tool, path = str(step.get("tool") or ""), str(table.get("path") or "")
     arguments = step.get("arguments")
     if step.get("outcome") != "ok" or not isinstance(arguments, Mapping):
         return None
-    arguments = {key: value for key, value in arguments.items() if value is not None}
+    arguments = {str(key): value for key, value in arguments.items() if value is not None}
     if tool == OUTCOMES:
         return _outcomes(table, path, arguments, asked_on, today)
     if tool not in TOOLS:
         return None
     arguments.pop("with_opinions", None)  # a list beside the counts, never drawn on a tile
-    try:
-        arguments = _validated(tool, arguments)
-        asked = _asked(tool, arguments, asked_on)
-    except Stale:
-        return None
+    arguments = _validated(tool, arguments)
+    asked = _asked(tool, arguments, asked_on)
     if asked is None:
         return None
     if tool == OPINIONS and path.startswith("trends."):
         return _trend(table, path, arguments, step.get("result"))
     if tool == METRIC and (block := _metric_block(table, path, arguments, asked, asked_on, today)):
         return block
-    keys = [str(key) for key in table.get("keys") or []]
+    keys = _texts(table, "keys")
+    if not keys or len(keys) != len(_texts(table, "headers")):
+        raise Stale("columns")
     if not _counts(tool, path, keys):
         return None
     if asked.key and asked.key != AS_ASKED:
         asked = _Asked(_kept_key(asked.key, asked_on, today), asked.label, asked.chooses)
     title = _without_year(str(table.get("title") or "")) or "Tabel"
-    headers = [_without_year(str(h)) or str(h) for h in table.get("headers") or []]
+    headers = [_without_year(str(h)) or str(h) for h in _texts(table, "headers")]
     if asked.chooses and any(_ANY_YEAR.search(text) for text in (title, *headers)):
         # A name in the table still says a year, so the figures must stay that year's.
         asked = _Asked(_fixed_key(asked.key, asked_on), asked.label, False)
-    recipe = {
+    if asked.key not in ("", AS_ASKED):
+        # A span the tool took and Statistika's periods do not name is not kept as another.
+        if _fitted(tool, arguments, _named(asked.key, today), today) is None:
+            raise Stale("period")
+    title = title[:120]
+    read = {
         "tool": tool,
         "arguments": arguments,
         "path": path,
         "keys": keys,
         "headers": headers,
-        "title": title[:120],
         "chart": str(table.get("chart") or "none"),
         "chart_x": str(table.get("chart_x") or ""),
-        "chart_y": [str(key) for key in table.get("chart_y") or []],
+        "chart_y": _texts(table, "chart_y"),
         "period": asked.key,
         "label": asked.label,
         "chooses": asked.chooses,
@@ -194,11 +210,20 @@ def draft(
     return Draft(
         kind=BoardTileKind.QUERY,
         key=tool,
-        recipe=recipe,
-        title=str(recipe["title"]),
+        # Texts only, as every tile's filters are: the release before this one looks tiles up
+        # by their filters, and a list among them would break its pages after going back.
+        recipe={"title": title, "read": json.dumps(read, ensure_ascii=False, sort_keys=True)},
+        title=title,
         period=asked.key,
         width=2 if len(keys) > 3 else 1,
     )
+
+
+def _texts(table: Mapping[str, Any], name: str) -> list[str]:
+    found = table.get(name) or []
+    if not isinstance(found, list):
+        raise Stale(name)
+    return [str(each) for each in found]
 
 
 def _outcomes(
@@ -209,7 +234,8 @@ def _outcomes(
     )
     if key is None or not set(arguments) <= {"period", "year", "from", "to"}:
         return None  # narrowed to anything, such as one lawyer: never kept (ADR 0264)
-    asked = _opinions_asked(arguments, asked_on)
+    # The same four arguments, read by the same rules, as `get_opinion_statistics` has.
+    asked = _opinions_asked(_validated(OPINIONS, arguments), asked_on)
     return None if asked is None else _block(key, {}, table, asked, asked_on, today)
 
 
@@ -257,6 +283,8 @@ def _block(
     except blocks.UnknownBlock:
         return None
     period = _kept_key(asked.key, asked_on, today) if asked.chooses else ""
+    if period:
+        _named(period, today)
     return Draft(BoardTileKind.BLOCK, key, recipe, _title(table, key), period, block.width)
 
 
@@ -312,7 +340,9 @@ def _metric_asked(arguments: Mapping[str, Any]) -> _Asked | None:
 
 
 def _opinions_asked(arguments: Mapping[str, Any], asked_on: date) -> _Asked | None:
-    if arguments.get("from") and arguments.get("to"):
+    if bool(arguments.get("from")) != bool(arguments.get("to")):
+        return None
+    if arguments.get("from"):
         try:
             first = date.fromisoformat(str(arguments["from"]))
             last = date.fromisoformat(str(arguments["to"]))
@@ -354,11 +384,19 @@ def _kept_key(key: str, asked_on: date, today: date) -> str:
     return ctx.PERIOD_CURRENT if key == str(asked_on.year) else key
 
 
+def _named(key: str, today: date) -> ctx.Period:
+    """The period ``key`` names; :class:`Stale` where Statistika would read another in its place."""
+    period = ctx.parse_period(key, today)
+    if period.key != key:
+        raise Stale("period")
+    return period
+
+
 def _fixed_key(key: str, asked_on: date) -> str:
     """The same span without a name that moves with the calendar."""
     if key in ("", AS_ASKED, ctx.PERIOD_ALL):
         return key
-    period = ctx.parse_period(key, asked_on)
+    period = _named(key, asked_on)
     if period.first_day is not None and period.last_day is not None:
         return ctx.day_period(period.first_day, period.last_day).key
     if period.start_year == period.end_year:
@@ -456,11 +494,11 @@ def _days(arguments: Mapping[str, Any], name: str, days: bool) -> _Span | None:
             else:
                 year = int(str(value))
                 first, last = date(year, 1, 1), date(year, 12, 31)
-        except (TypeError, ValueError):
-            return None
-        day = timedelta(days=1)
-        lower = {"eq": first, "in": first, "gte": first, "gt": last + day}.get(op)
-        upper = {"eq": last, "in": last, "lte": last, "lt": first - day}.get(op)
+            day = timedelta(days=1)
+            lower = {"eq": first, "in": first, "gte": first, "gt": last + day}.get(op)
+            upper = {"eq": last, "in": last, "lte": last, "lt": first - day}.get(op)
+        except (TypeError, ValueError, OverflowError):
+            return None  # not a day or a year, or the calendar's own first or last one
         if lower is not None:
             span.first = max(span.first, lower) if span.first else lower
         if upper is not None:
@@ -535,6 +573,7 @@ def _fitted_query(arguments: Mapping[str, Any], period: ctx.Period) -> dict[str,
 # ---------------------------------------------------------------------------
 
 
+@functools.cache
 def _spec(tool: str) -> Any:
     from app.mcp_server.server import tool_specs
 
@@ -582,12 +621,15 @@ def _run(person: Any, tool: str, arguments: Mapping[str, Any]) -> dict[str, Any]
     return dict(json.loads(json.dumps(spec.project(dict(answer)), default=str)))
 
 
-class SavedReads:
-    """`app.reporting.saved_query.Reader`, over the tools that count."""
+class SavedRead:
+    """`app.reporting.saved_query.Read`, over the tools that count."""
 
-    def read(self, person: Any, recipe: Any, chosen: str, board: str, today: date) -> Answer:
-        recipe = _recipe(recipe)
-        arguments, label, own = self._period(recipe, chosen, board, today)
+    def __init__(self, stored: Any) -> None:
+        self._recipe = _recipe(stored)
+
+    def read(self, person: Any, chosen: str, board: str, today: date) -> Answer:
+        recipe = self._recipe
+        arguments, label, own = self._period(chosen, board, today)
         result = _run(person, recipe["tool"], arguments)
         spec = {
             "call": 1,
@@ -607,10 +649,9 @@ class SavedReads:
             raise Stale("table")
         return Answer(table.as_dict(), label, own)
 
-    def _period(
-        self, recipe: dict[str, Any], chosen: str, board: str, today: date
-    ) -> tuple[dict[str, Any], str, bool]:
+    def _period(self, chosen: str, board: str, today: date) -> tuple[dict[str, Any], str, bool]:
         """The arguments to run, the span's name, and whether it is the tile's own."""
+        recipe = self._recipe
         tool, arguments = recipe["tool"], recipe["arguments"]
         if not recipe["chooses"] and not recipe["period"]:
             return arguments, recipe["label"], False
@@ -624,14 +665,11 @@ class SavedReads:
                 return fitted, _period_label(tool, arguments, period), own
         raise Stale("period")
 
-    def chooses(self, recipe: Any) -> bool:
-        try:
-            return bool(_recipe(recipe)["chooses"])
-        except Stale:
-            return False
+    def chooses(self) -> bool:
+        return bool(self._recipe["chooses"])
 
-    def takes(self, recipe: Any, key: str, today: date) -> bool:
-        recipe = _recipe(recipe)
+    def takes(self, key: str, today: date) -> bool:
+        recipe = self._recipe
         if not recipe["chooses"]:
             return False
         if key == AS_ASKED:
@@ -641,8 +679,8 @@ class SavedReads:
             return False
         return _fitted(recipe["tool"], recipe["arguments"], period, today) is not None
 
-    def asked(self, recipe: Any, today: date) -> tuple[str, str]:
-        recipe = _recipe(recipe)
+    def asked(self, today: date) -> tuple[str, str]:
+        recipe = self._recipe
         if recipe["period"] in ("", AS_ASKED):
             return recipe["period"], recipe["label"]
         return recipe["period"], ctx.parse_period(recipe["period"], today).label
@@ -665,13 +703,12 @@ def _nothing_at(result: Any, path: str) -> bool:
     )
 
 
-_RECIPE_TYPES: dict[str, type] = {
+_READ_TYPES: dict[str, type] = {
     "tool": str,
     "arguments": dict,
     "path": str,
     "keys": list,
     "headers": list,
-    "title": str,
     "chart": str,
     "chart_x": str,
     "chart_y": list,
@@ -683,11 +720,17 @@ _RECIPE_TYPES: dict[str, type] = {
 
 def _recipe(raw: Any) -> dict[str, Any]:
     """A stored recipe, checked in full before every read: the row outlives the code."""
-    if not isinstance(raw, Mapping) or set(raw) != set(_RECIPE_TYPES):
+    if not isinstance(raw, Mapping) or set(raw) != {"title", "read"}:
         raise Stale("recipe")
-    if any(not isinstance(raw[name], kind) for name, kind in _RECIPE_TYPES.items()):
+    try:
+        recipe = json.loads(raw["read"])
+    except (TypeError, ValueError) as error:
+        raise Stale("recipe") from error
+    if not isinstance(recipe, dict) or set(recipe) != set(_READ_TYPES):
         raise Stale("recipe")
-    recipe = dict(raw)
+    if any(not isinstance(recipe[name], kind) for name, kind in _READ_TYPES.items()):
+        raise Stale("recipe")
+    recipe["title"] = str(raw["title"])
     if len(recipe["keys"]) != len(recipe["headers"]) or recipe["tool"] not in TOOLS:
         raise Stale("recipe")
     if not _counts(recipe["tool"], recipe["path"], [str(key) for key in recipe["keys"]]):
