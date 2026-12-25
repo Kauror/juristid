@@ -334,6 +334,10 @@ def _received_date(row: dict[str, Any], actor: Any, report: AuditCorrectionRepor
     report.received_dates.append(f"{_ref(matter)} {before} -> {day}")
 
 
+#: How the source identifier of such a text file ends: «Mida koda ütles» does not ask about
+#: an opinion that has nothing but this file (`ai_helpers.koda_said.eligible`).
+MISSING_FILE_MARK = ":fail-puudub"
+
 MISSING_FILE_TEXT = """Koja arvamus: fail puudub
 
 Postipoisi kiri: {kirja_id}
@@ -403,7 +407,7 @@ def _record_without_file(row: dict[str, Any], actor: Any, report: AuditCorrectio
         mime_type="text/plain",
         uploaded_by=actor,
         acquired_at=timezone.now(),
-        source_identifier=f"{SOURCE_PREFIX}:{kirja_id}:fail-puudub",
+        source_identifier=f"{SOURCE_PREFIX}:{kirja_id}{MISSING_FILE_MARK}",
     )
     submission = Submission.objects.create(
         matter=matter,

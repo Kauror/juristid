@@ -23,7 +23,7 @@ from operator import itemgetter
 from typing import Any
 
 from django.db import transaction
-from django.db.models import Count, QuerySet
+from django.db.models import Count, Exists, OuterRef, Q, QuerySet
 from django.utils import timezone
 
 from app.ai_helpers import runner, switches
@@ -34,7 +34,7 @@ from app.core.enums import Visibility
 from app.core.errors import DomainError
 from app.register_watch import ai_call, outbound
 from app.submissions.enums import NOT_AN_OPINION_KINDS, SubmissionStatus
-from app.submissions.models import Submission
+from app.submissions.models import Submission, SubmissionSentFile
 
 logger = logging.getLogger(__name__)
 
@@ -90,7 +90,14 @@ SCHEMA: dict[str, Any] = {
 
 
 def eligible(switch: HelperSwitch, *, open_only: bool = False) -> QuerySet[Submission]:
-    """Sent opinions of sendable Teemad in scope, neither restricted, never asked, no Kokkuvõte."""
+    """Sent opinions of sendable Teemad in scope, neither restricted, never asked, no Kokkuvõte.
+
+    An opinion whose only file is the note Juristid wrote in place of a lost letter is left
+    out: the note says that the content is not known. It is told by the note's own mark, never
+    by its words, and here rather than in `ask`, so it takes no place among the night's items.
+    """
+    from app.legacy_import.audit_corrections import MISSING_FILE_MARK
+
     matters = switches.scoped_matters(switch, outbound.sendable_matters())
     if open_only:
         matters = matters.filter(is_open=True, closed_at__isnull=True)
@@ -104,6 +111,10 @@ def eligible(switch: HelperSwitch, *, open_only: bool = False) -> QuerySet[Submi
         .exclude(visibility_override=Visibility.RESTRICTED)
         .exclude(final_version__document__visibility_override=Visibility.RESTRICTED)
         .exclude(pk__in=OpinionLine.objects.values("submission_id"))
+        .exclude(
+            Q(final_version__source_identifier__endswith=MISSING_FILE_MARK)
+            & ~Exists(SubmissionSentFile.objects.filter(submission=OuterRef("pk")))
+        )
         # Only an empty Kokkuvõte can use the line (owner, 16.12.2026): never paid for one
         # a person has already written.
         .exclude(summary__regex=r"\S")

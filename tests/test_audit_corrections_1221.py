@@ -20,7 +20,7 @@ from app.documents.enums import DocumentRole
 from app.documents.models import Document
 from app.documents.services import add_evidence_version, create_document, evidence_storage
 from app.legacy_import import postipoiss
-from app.legacy_import.audit_corrections import apply
+from app.legacy_import.audit_corrections import MISSING_FILE_MARK, apply
 from app.legacy_import.postipoiss_models import PairingState, PostipoissPairing
 from app.submissions.enums import RecipientRole, SubmissionStatus
 from app.submissions.models import Submission
@@ -210,6 +210,8 @@ def test_a_letter_without_a_file_records_a_send_whose_content_is_unknown(
     assert str(timezone.localdate(submission.sent_at)) == "2014-03-10"
     assert submission.final_version.mime_type == "text/plain"
     assert "fail puudub" in submission.final_version.original_filename
+    # «Mida koda ütles» tells the note by this mark (tests/test_ai_helper_koda_said.py).
+    assert submission.final_version.source_identifier == f"postipoiss:V2014-0074{MISSING_FILE_MARK}"
     again = apply(
         {"record_without_file": [{"kirja_id": "V2014-0074"}]}, actor=specialist, write=True
     )
