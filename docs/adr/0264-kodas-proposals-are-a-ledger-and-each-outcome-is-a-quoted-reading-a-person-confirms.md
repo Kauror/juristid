@@ -195,7 +195,7 @@ build it.
 
 ## Amendment 25.12.2026: an answer that read every opinion whole is added to, not replaced
 
-«Teiste seisukohad» reads the 8 newest opinions besides koda's, together at most 180,000 characters. Four bills
+«Teiste seisukohad» reads the 8 newest opinions besides koda's, together at most 120,000 characters. Four bills
 have more (836, 947, 973 and 986 SE). On the owner's word their opinions were read whole outside the API, and the
 positions found are to be put in place of the shorter answers as one analysis per bill, model `claude-session`,
 with no entry in the AI usage ledger, because no request was made.
