@@ -395,6 +395,35 @@ def test_a_failed_question_leaves_a_full_reading_as_it_was(bill, riigikogu, deta
 
 
 @pytest.mark.django_db
+def test_new_opinions_asked_about_in_vain_are_noted_and_not_downloaded_again(
+    bill, riigikogu, detail
+):
+    _follow(bill)
+    whole = _read_whole(bill)
+    detail["opinions"] = _detail(third=True)["opinions"]
+    broken = analysis.MockModel(lambda prompt: {"midagi": "muud"})
+    noted = [positions.run(_on(), 5, False, broken).notes for _ in range(analysis.MAX_ATTEMPTS)]
+    assert noted[:-1] == [[]] * (analysis.MAX_ATTEMPTS - 1)
+    assert len(noted[-1]) == 1 and positions.NOT_ADDED in noted[-1][0]
+
+    fetched, asked = len(riigikogu), len(broken.prompts)
+    again = positions.run(_on(), 5, False, broken)
+    assert (again.sent, again.notes) == (0, noted[-1])  # still said, every night
+    assert len(broken.prompts) == asked and len(riigikogu) == fetched
+    now = positions.latest(bill)
+    assert now.pk == whole.pk and now.result["issues"] == whole.result["issues"]
+    assert THIRD_FILE not in now.result[positions.FULL]
+
+    # Another list of opinions is a new question; what it adds clears the mark.
+    row = Analysis.objects.get(pk=whole.pk)
+    row.result = {**row.result, positions.FULL: [FIRST_FILE]}
+    row.save()
+    assert positions.run(_on(), 5, False, _third_model()).kept == 1
+    now = positions.latest(bill)
+    assert positions.GIVEN_UP not in now.result and THIRD_FILE in now.result[positions.FULL]
+
+
+@pytest.mark.django_db
 def test_a_new_opinion_without_text_is_not_downloaded_every_night(
     bill, riigikogu, detail, monkeypatch
 ):

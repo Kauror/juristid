@@ -205,7 +205,9 @@ with no entry in the AI usage ledger, because no request was made.
 2. **A new opinion is added.** Only the listed opinions not in `full` are read, at most 8 a night, together with
    koda's. Their positions join the standing answer: under the issue of the same name, otherwise as a new issue.
    What a lawyer decided on the standing positions stays, as they are untouched.
-3. **A failed question changes nothing.** The standing answer stays and the bill is tried again on a later night.
+3. **A failed question changes nothing.** The standing answer stays and the bill is tried again on a later night,
+   three times at most. After that the new files are not downloaded again until another opinion is listed, and
+   every run's notes say that they were not added.
 4. **Koda's own opinion alone is no reason to read again.** When only koda's opinion changes, the standing
    relations («sama», «erinev») stay as they were read. Accepted: it is rare, and a full reading costs more than it
    would correct.

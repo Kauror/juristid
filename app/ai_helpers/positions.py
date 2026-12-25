@@ -84,10 +84,13 @@ KODA_SHARE = 40_000
 PREFERRED = (".docx", ".pdf")
 #: In an answer's result: the files looked at when every opinion was read whole.
 FULL = "full"
+#: Beside `FULL`: the listing whose new opinions were asked about in vain, as often as allowed.
+GIVEN_UP = "given_up"
 KODA_LABEL = "Koja arvamus"
 NO_KODA = "koja arvamust ei leitud"
 NO_OTHERS = "teiste arvamusi ei leitud"
 UNREADABLE = "koja arvamust ei õnnestunud lugeda"
+NOT_ADDED = "uusi arvamusi ei õnnestunud lisada"
 UNKNOWN = "Tundmatu otsus."
 #: The words of `matters.views.AI_NOT_HERE`: a finding that is not this Teema's.
 NOT_HERE = "Seda AI leidu siin ei ole."
@@ -379,7 +382,10 @@ def _one(switch: HelperSwitch, bill_uuid: str, model: Any, result: runner.Result
     ).hexdigest()
     held: Analysis | None
     if whole is not None:
-        held = None if others else whole
+        given_up = bool(others) and whole.result.get(GIVEN_UP) == listing
+        if given_up:
+            result.notes.append(f"{name}: {NOT_ADDED} ({len(others)})")
+        held = whole if given_up or not others else None
     else:
         held = Analysis.objects.filter(
             bill=bill,
@@ -400,7 +406,9 @@ def _one(switch: HelperSwitch, bill_uuid: str, model: Any, result: runner.Result
     context = f"{TASK} {name} {bill.title}".strip()
     model = model or analysis.AnthropicModel(service=SERVICE, authorised=True)
     if whole is not None:
-        _extend(whole, koda, read, [o.file_uuid for o in others], context, model, result)
+        _extend(
+            whole, koda, read, [o.file_uuid for o in others], context, model, result, listing, name
+        )
         return
     if not read:
         result.notes.append(f"{name}: {NO_OTHERS}")
@@ -424,11 +432,15 @@ def _extend(
     context: str,
     model: Any,
     result: runner.Result,
+    listing: str,
+    name: str,
 ) -> None:
     """Add the positions of the opinions listed since to ``whole``, which stays the answer.
 
     The question is asked without the bill, so that neither its answer nor its failure
-    takes the place of ``whole``. A file without readable text is remembered as looked at."""
+    takes the place of ``whole``. A file without readable text is remembered as looked at.
+    Once the question may not be asked again, ``whole`` remembers the ``listing``: its files
+    are not downloaded again until another opinion is listed, and every run notes it."""
     issues: list[dict[str, Any]] = []
     sources: list[dict[str, Any]] = []
     if read:
@@ -437,8 +449,14 @@ def _extend(
         if asked:
             _count(row, result)
         if row.status != AnalysisStatus.DONE:
-            # Tried again on a later night, after the other bills.
-            Analysis.objects.filter(pk=whole.pk).update(updated_at=timezone.now())
+            # Tried again on a later night, after the other bills, or given up.
+            held = whole.result
+            if row.attempts >= analysis.MAX_ATTEMPTS:
+                held = {**held, GIVEN_UP: listing}
+                result.notes.append(f"{name}: {NOT_ADDED} ({len(looked_at)})")
+            Analysis.objects.filter(pk=whole.pk, status=AnalysisStatus.DONE).update(
+                result=held, updated_at=timezone.now()
+            )
             return
         issues, sources = row.result.get("issues") or [], row.sources
     with transaction.atomic():
@@ -448,7 +466,7 @@ def _extend(
         known = {s["document"] for s in now.sources}
         now.sources = [*now.sources, *(s for s in sources if s["document"] not in known)]
         now.result = {
-            **now.result,
+            **{k: v for k, v in now.result.items() if k != GIVEN_UP},
             "issues": _merged(now.result.get("issues") or [], issues),
             FULL: list(dict.fromkeys([*now.result[FULL], *looked_at])),
         }
