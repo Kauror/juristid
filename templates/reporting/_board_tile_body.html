@@ -1,0 +1,21 @@
+{% comment %}
+A tile's figures (`board_views.tile_body`): the block's switch and definition, its drawing from the
+same partial its own page uses, and a foot that says whose numbers and when. `reading` is a
+`board_reading.Reading`; its `data` stands in the context under the names the partials read.
+{% endcomment %}
+<div class="statview" data-statview="toolaud-{{ tile.pk }}" data-statview-saved="{{ tile.view }}" data-statview-endpoint="{% url 'reporting:board_view' tile.pk %}">
+  {% if reading.views or reading.legend %}
+    <div class="board__tools">
+      {% if reading.legend %}<span class="statlegend">{% for series in reading.legend %}<span class="statlegend__item"><span class="statlegend__mark statseries--{{ series.slot }}"></span>{{ series.name }}</span>{% endfor %}</span>{% endif %}
+      {% include "reporting/_view_switch.html" with views=reading.views default=reading.default_view %}
+    </div>
+  {% endif %}
+  {% if reading.template %}
+    <div class="board__drawing">{% include reading.template %}</div>
+  {% elif slow %}
+    <p class="statpanel__empty" role="status">{{ reading.note }} <button type="button" class="board__retry" hx-get="{% url 'reporting:board_tile' tile.pk %}" hx-target="closest .board__body" hx-swap="innerHTML">Proovi uuesti.</button></p>
+  {% else %}
+    <p class="statpanel__empty">{{ reading.note }}</p>
+  {% endif %}
+  <div class="board__foot"><span>{% if reading.source_url %}<a href="{{ reading.source_url }}">{{ reading.source }}</a> · {% endif %}{% if reading.period %}{{ reading.period }} · {% endif %}{% for name in reading.filters %}{{ name }} · {% endfor %}Seisuga {{ now|date:"j.m.Y H.i" }}</span>{% if reading.result %}{% include "reporting/_info.html" with result=reading.result definition=reading.result.definition %}{% endif %}</div>
+</div>

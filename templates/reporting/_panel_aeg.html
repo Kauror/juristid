@@ -1,0 +1,24 @@
+{% comment %}
+«Kui palju aega vastamiseks anti»: `pressure` holds the bands, `pv` the other views, `hid` the
+heading's id. Drawn on Ülevaade (dashboard.html) and in a tile on «Minu statistika töölaud» (docs/adr/0281).
+{% endcomment %}
+{% if pressure.total %}
+  <div class="statview__pane" data-statview-pane="virnas">
+  <div class="statshare" role="img" aria-label="{% for band in pressure.bands %}{{ band.label }}: {{ band.count }} ({{ band.share }}%){% if not forloop.last %}, {% endif %}{% endfor %}">
+    {% for band in pressure.bands %}{% if band.count %}<span class="statshare__part statband--{{ band.slot }}" style="width: {{ band.width|stringformat:'.2f' }}%" title="{{ band.label }}: {{ band.count }} ({{ band.share }}%)"></span>{% endif %}{% endfor %}
+  </div>
+  <ul class="statkey">
+    {% for band in pressure.bands %}
+      <li class="statkey__row">
+        <span class="statlegend__mark statband--{{ band.slot }}"></span>
+        <span class="statkey__label">{{ band.label }}</span>
+        <span class="statkey__value">{{ band.count }}</span>
+        <span class="statkey__share">{{ band.share }}%</span>
+      </li>
+    {% endfor %}
+  </ul>
+  </div>
+  {% include "reporting/_panel_panes.html" %}
+{% else %}
+  <p class="statpanel__empty">Andmed puuduvad.</p>
+{% endif %}

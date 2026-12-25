@@ -180,7 +180,8 @@ def test_the_page_shows_the_approved_words_and_no_others(client, specialist):
     words = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", "<" + block)).strip()
     rows = "Arvestati 1 Ei arvestatud 0 Tulemus teadmata 0 Ettepanekuta 0"
     assert words == (
-        f"{TITLE} Saadetud arvamused 1 neist arvestati 1 {rows} "
+        f"{TITLE} Lisa statistika töölauale : {TITLE} "  # docs/adr/0281
+        f"Saadetud arvamused 1 neist arvestati 1 {rows} "
         f"Teemad, mille kohta arvamus saadeti 1 neist arvestati 1 {rows}"
     )
     assert client.get(reverse("reporting:dashboard")).status_code == 200

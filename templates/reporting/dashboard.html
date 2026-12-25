@@ -19,7 +19,7 @@ The period, the lawyer and the trend range are links: the state is the URL.
 {% endcomment %}
 
 {% block content %}
-{% load disclosures %}{% chart_views %}
+{% load disclosures board %}{% chart_views %}
 <div class="page statdash">
   {# The header band, as on every top-level page: the views are its sub-menu. «Majanduspoliitika ülevaade» moved to Osakond's column, under Aruandlus (owner, 2026-11-23). #}
   <h1 class="visually-hidden">Statistika · {{ period.span }}</h1>
@@ -106,32 +106,9 @@ The period, the lawyer and the trend range are links: the state is the URL.
         {% for series in charts.kuud.series %}
           <span class="statlegend__item"><span class="statlegend__mark statseries--{{ series.slot }}"></span>{{ series.name }}</span>
         {% endfor %}
-      </span>{% include "reporting/_view_switch.html" with views=panel_views.kuud.views default=panel_views.kuud.default %}{% include "reporting/_chart_download.html" with chart=charts.kuud stem=chart_stems.kuud %}</span>
+      </span>{% include "reporting/_view_switch.html" with views=panel_views.kuud.views default=panel_views.kuud.default %}{% include "reporting/_chart_download.html" with chart=charts.kuud stem=chart_stems.kuud %}{% board_button "ulevaade-kuud" %}</span>
     </div>
-    {% if summary.sent %}
-      <div class="statview__pane" data-statview-pane="{{ panel_views.kuud.default|default:'virnas' }}">
-      <div class="statcols" role="list">
-        {% for item in bars %}
-          <a class="statcol" role="listitem" href="{{ item.url }}"
-             title="{{ item.bar.title }}: {{ item.bar.total }}{% for s in item.bar.segments %} · {{ s.owner }} {{ s.count }}{% endfor %}">
-            <span class="statcol__value">{% if item.bar.total %}{{ item.bar.total }}{% endif %}</span>
-            <span class="statcol__track">
-              <span class="statcol__stack" style="height: {{ item.bar.height|stringformat:'.2f' }}%">
-                {% for s in item.bar.segments %}
-                  <span class="statcol__segment statseries--{{ s.slot }}" style="height: {{ s.height|stringformat:'.2f' }}%"></span>
-                {% endfor %}
-              </span>
-            </span>
-            <span class="statcol__label">{{ item.bar.label }}</span>
-            <span class="visually-hidden">{{ item.bar.title }}: {{ item.bar.total }}</span>
-          </a>
-        {% endfor %}
-      </div>
-      </div>
-      {% include "reporting/_panel_panes.html" with pv=panel_views.kuud hid=charts.kuud.anchor %}
-    {% else %}
-      <p class="statpanel__empty">Sel perioodil ei ole välja saadetud arvamusi.</p>
-    {% endif %}
+    {% include "reporting/_panel_kuud.html" with pv=panel_views.kuud hid=charts.kuud.anchor %}
   </section>
 
   {% comment %}
@@ -147,30 +124,15 @@ The period, the lawyer and the trend range are links: the state is the URL.
           {% for series in charts.voog.series %}
             <span class="statlegend__item"><span class="statlegend__mark statseries--{{ series.slot }}"></span>{{ series.name }}</span>
           {% endfor %}
-        </span>{% include "reporting/_view_switch.html" with views=panel_views.voog.views default=panel_views.voog.default %}{% include "reporting/_chart_download.html" with chart=charts.voog stem=chart_stems.voog %}</span>
+        </span>{% include "reporting/_view_switch.html" with views=panel_views.voog.views default=panel_views.voog.default %}{% include "reporting/_chart_download.html" with chart=charts.voog stem=chart_stems.voog %}{% board_button "ulevaade-voog" %}</span>
       </div>
-      <div class="statview__pane" data-statview-pane="korvuti">
-      <div class="statcols" role="list">
-        {% for bar in flow %}
-          <span class="statcol" role="listitem" title="{{ bar.title }}: sisse {{ bar.received }}, välja {{ bar.sent }}">
-            <span class="statcol__value statcol__value--pair">{% if bar.received or bar.sent %}{{ bar.received }} / {{ bar.sent }}{% endif %}</span>
-            <span class="statcol__track statcol__track--pair">
-              <span class="statcol__bar statseries--muted" style="height: {{ bar.received_css }}%"></span>
-              <span class="statcol__bar statseries--0" style="height: {{ bar.sent_css }}%"></span>
-            </span>
-            <span class="statcol__label">{{ bar.label }}</span>
-            <span class="visually-hidden">{{ bar.title }}: sisse {{ bar.received }}, välja {{ bar.sent }}</span>
-          </span>
-        {% endfor %}
-      </div>
-      </div>
-      {% include "reporting/_panel_panes.html" with pv=panel_views.voog hid=charts.voog.anchor %}
+      {% include "reporting/_panel_voog.html" with pv=panel_views.voog hid=charts.voog.anchor %}
     </section>
 
     <section class="statpanel statpanel--wide statview" data-statview="{{ panel_views.liigid.key }}" aria-labelledby="stat-liigid">
       <div class="statpanel__head">
         <h2 class="statpanel__title" id="{{ charts.liigid.anchor }}">{{ charts.liigid.title }}</h2>
-        <span class="statpanel__tools">{% include "reporting/_view_switch.html" with views=panel_views.liigid.views default=panel_views.liigid.default %}{% include "reporting/_chart_download.html" with chart=charts.liigid stem=chart_stems.liigid %}</span>
+        <span class="statpanel__tools">{% include "reporting/_view_switch.html" with views=panel_views.liigid.views default=panel_views.liigid.default %}{% include "reporting/_chart_download.html" with chart=charts.liigid stem=chart_stems.liigid %}{% board_button "ulevaade-liigid" %}</span>
       </div>
       <div class="statview__pane" data-statview-pane="tabel">{% include "reporting/_group_table.html" with items=instruments first="Liik" %}</div>
       {% include "reporting/_panel_panes.html" with pv=panel_views.liigid hid=charts.liigid.anchor %}
@@ -179,7 +141,7 @@ The period, the lawyer and the trend range are links: the state is the URL.
     <section class="statpanel statpanel--wide statview" data-statview="{{ panel_views.valdkonnad.key }}" aria-labelledby="stat-valdkonnad">
       <div class="statpanel__head">
         <h2 class="statpanel__title" id="{{ charts.valdkonnad.anchor }}">{{ charts.valdkonnad.title }}</h2>
-        <span class="statpanel__tools">{% if pending_classification %}<a class="statpanel__note" href="{% url 'reporting:classification' %}">Kinnitamata ettepanekud: {{ pending_classification }}</a>{% endif %}{% include "reporting/_view_switch.html" with views=panel_views.valdkonnad.views default=panel_views.valdkonnad.default %}{% include "reporting/_chart_download.html" with chart=charts.valdkonnad stem=chart_stems.valdkonnad %}</span>
+        <span class="statpanel__tools">{% if pending_classification %}<a class="statpanel__note" href="{% url 'reporting:classification' %}">Kinnitamata ettepanekud: {{ pending_classification }}</a>{% endif %}{% include "reporting/_view_switch.html" with views=panel_views.valdkonnad.views default=panel_views.valdkonnad.default %}{% include "reporting/_chart_download.html" with chart=charts.valdkonnad stem=chart_stems.valdkonnad %}{% board_button "ulevaade-valdkonnad" %}</span>
       </div>
       <div class="statview__pane" data-statview-pane="tabel">{% include "reporting/_group_table.html" with items=areas first="Valdkond" %}</div>
       {% include "reporting/_panel_panes.html" with pv=panel_views.valdkonnad hid=charts.valdkonnad.anchor %}
@@ -188,7 +150,7 @@ The period, the lawyer and the trend range are links: the state is the URL.
     <section class="statpanel statpanel--wide statview" data-statview="{{ panel_views.saatjad.key }}" aria-labelledby="stat-saatjad">
       <div class="statpanel__head">
         <h2 class="statpanel__title" id="{{ charts.saatjad.anchor }}">{{ charts.saatjad.title }}</h2>
-        <span class="statpanel__tools">{% include "reporting/_view_switch.html" with views=panel_views.saatjad.views default=panel_views.saatjad.default %}{% include "reporting/_chart_download.html" with chart=charts.saatjad stem=chart_stems.saatjad %}</span>
+        <span class="statpanel__tools">{% include "reporting/_view_switch.html" with views=panel_views.saatjad.views default=panel_views.saatjad.default %}{% include "reporting/_chart_download.html" with chart=charts.saatjad stem=chart_stems.saatjad %}{% board_button "ulevaade-saatjad" %}</span>
       </div>
       <div class="statview__pane" data-statview-pane="tabel">{% include "reporting/_group_table.html" with items=senders first="Saatja" %}</div>
       {% include "reporting/_panel_panes.html" with pv=panel_views.saatjad hid=charts.saatjad.anchor %}
@@ -197,60 +159,17 @@ The period, the lawyer and the trend range are links: the state is the URL.
     <section class="statpanel statview" data-statview="{{ panel_views.aeg.key }}" aria-labelledby="stat-aeg">
       <div class="statpanel__head">
         <h2 class="statpanel__title" id="{{ charts.aeg.anchor }}">{{ charts.aeg.title }}</h2>
-        <span class="statpanel__tools"><span class="statpanel__note">{{ pressure.total }} tähtajaga teemat</span>{% include "reporting/_view_switch.html" with views=panel_views.aeg.views default=panel_views.aeg.default %}{% include "reporting/_chart_download.html" with chart=charts.aeg stem=chart_stems.aeg %}</span>
+        <span class="statpanel__tools"><span class="statpanel__note">{{ pressure.total }} tähtajaga teemat</span>{% include "reporting/_view_switch.html" with views=panel_views.aeg.views default=panel_views.aeg.default %}{% include "reporting/_chart_download.html" with chart=charts.aeg stem=chart_stems.aeg %}{% board_button "ulevaade-aeg" %}</span>
       </div>
-      {% if pressure.total %}
-        <div class="statview__pane" data-statview-pane="virnas">
-        <div class="statshare" role="img" aria-label="{% for band in pressure.bands %}{{ band.label }}: {{ band.count }} ({{ band.share }}%){% if not forloop.last %}, {% endif %}{% endfor %}">
-          {% for band in pressure.bands %}{% if band.count %}<span class="statshare__part statband--{{ band.slot }}" style="width: {{ band.width|stringformat:'.2f' }}%" title="{{ band.label }}: {{ band.count }} ({{ band.share }}%)"></span>{% endif %}{% endfor %}
-        </div>
-        <ul class="statkey">
-          {% for band in pressure.bands %}
-            <li class="statkey__row">
-              <span class="statlegend__mark statband--{{ band.slot }}"></span>
-              <span class="statkey__label">{{ band.label }}</span>
-              <span class="statkey__value">{{ band.count }}</span>
-              <span class="statkey__share">{{ band.share }}%</span>
-            </li>
-          {% endfor %}
-        </ul>
-        </div>
-        {% include "reporting/_panel_panes.html" with pv=panel_views.aeg hid=charts.aeg.anchor %}
-      {% else %}
-        <p class="statpanel__empty">Andmed puuduvad.</p>
-      {% endif %}
+      {% include "reporting/_panel_aeg.html" with pv=panel_views.aeg hid=charts.aeg.anchor %}
     </section>
 
     <section class="statpanel statview" data-statview="{{ panel_views.otsus.key }}" aria-labelledby="stat-otsus">
       <div class="statpanel__head">
         <h2 class="statpanel__title" id="{{ charts.otsus.anchor }}">{{ charts.otsus.title }}</h2>
-        <span class="statpanel__tools">{% include "reporting/_view_switch.html" with views=panel_views.otsus.views default=panel_views.otsus.default %}{% include "reporting/_chart_download.html" with chart=charts.otsus stem=chart_stems.otsus %}</span>
+        <span class="statpanel__tools">{% include "reporting/_view_switch.html" with views=panel_views.otsus.views default=panel_views.otsus.default %}{% include "reporting/_chart_download.html" with chart=charts.otsus stem=chart_stems.otsus %}{% board_button "ulevaade-otsus" %}</span>
       </div>
-      {% if decisions.total %}
-        <div class="statview__pane" data-statview-pane="virnas">
-        <div class="statshare" role="img" aria-label="Saadetud {{ decisions.sent }}, ei saatnud {{ decisions.declined }}">
-          {% if decisions.sent %}<span class="statshare__part statseries--0" style="width: {{ decisions.sent_css }}%" title="Saadetud: {{ decisions.sent }}"></span>{% endif %}
-          {% if decisions.declined %}<span class="statshare__part statseries--muted statshare__part--rest" title="Ei saatnud: {{ decisions.declined }}"></span>{% endif %}
-        </div>
-        <ul class="statkey">
-          <li class="statkey__row">
-            <span class="statlegend__mark statseries--0"></span>
-            <span class="statkey__label">Arvamus saadetud</span>
-            <span class="statkey__value">{{ decisions.sent }}</span>
-            <span class="statkey__share">{{ decisions.sent_share }}%</span>
-          </li>
-          <li class="statkey__row">
-            <span class="statlegend__mark statseries--muted"></span>
-            <span class="statkey__label">Otsustati mitte saata</span>
-            <span class="statkey__value">{{ decisions.declined }}</span>
-            <span class="statkey__share"></span>
-          </li>
-        </ul>
-        </div>
-        {% include "reporting/_panel_panes.html" with pv=panel_views.otsus hid=charts.otsus.anchor %}
-      {% else %}
-        <p class="statpanel__empty">Andmed puuduvad.</p>
-      {% endif %}
+      {% include "reporting/_panel_otsus.html" with pv=panel_views.otsus hid=charts.otsus.anchor %}
     </section>
     {% if success_block %}{% include "reporting/_opinion_success.html" with block=success_block %}{% endif %}
     {% if proposal_block %}{% include "reporting/_proposal_outcomes.html" with block=proposal_block %}{% endif %}
@@ -271,29 +190,9 @@ The period, the lawyer and the trend range are links: the state is the URL.
         <section class="statpanel statview{% if forloop.first %} statpanel--wide{% endif %}" id="{{ chart.anchor }}" data-statview="{{ item.views.key }}" aria-label="{{ chart.title }}">
           <div class="statpanel__head">
             <h3 class="statpanel__title" id="{{ chart.anchor }}-heading">{{ chart.title }}</h3>
-            <span class="statpanel__tools">{% if trend.note %}<span class="statpanel__note">{{ trend.note }}</span>{% endif %}{% include "reporting/_view_switch.html" with views=item.views.views default=item.views.default %}{% include "reporting/_chart_download.html" with chart=chart stem=item.stem %}</span>
+            <span class="statpanel__tools">{% if trend.note %}<span class="statpanel__note">{{ trend.note }}</span>{% endif %}{% include "reporting/_view_switch.html" with views=item.views.views default=item.views.default %}{% include "reporting/_chart_download.html" with chart=chart stem=item.stem %}{% board_button item.views.key %}</span>
           </div>
-          {% if trend.has_data %}
-            <div class="statview__pane" data-statview-pane="tulbad">
-            <div class="statcols statcols--years" role="list">
-              {% for bar in trend.bars %}
-                <span class="statcol{% if bar.partial %} statcol--partial{% endif %}" id="{{ chart.anchor }}-{{ bar.year|stringformat:'d' }}" role="listitem" title="{{ bar.title }}{% if bar.partial %} (aasta on pooleli){% endif %}">
-                  <span class="statcol__value">{{ bar.text }}</span>
-                  <span class="statcol__track">
-                    <span class="statcol__stack" style="height: {{ bar.height|stringformat:'.2f' }}%">
-                      <span class="statcol__segment statcol__segment--whole statseries--0"></span>
-                    </span>
-                  </span>
-                  <span class="statcol__label">{{ bar.year|stringformat:"d"|slice:"2:" }}</span>
-                  <span class="visually-hidden">{{ bar.title }}</span>
-                </span>
-              {% endfor %}
-            </div>
-            </div>
-            {% with chart_heading=chart.anchor|add:"-heading" %}{% include "reporting/_panel_panes.html" with pv=item.views hid=chart_heading %}{% endwith %}
-          {% else %}
-            <p class="statpanel__empty">Andmed puuduvad.</p>
-          {% endif %}
+          {% with hid=chart.anchor|add:"-heading" %}{% include "reporting/_panel_trend.html" with pv=item.views anchor=chart.anchor %}{% endwith %}
         </section>
       {% endwith %}{% endfor %}
     </div>

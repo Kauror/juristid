@@ -1,0 +1,99 @@
+{% comment %}
+The body of a trend block, under its head: the drawings the switch chooses between.
+`item` is what the view prepared, `hid` the id of the block's heading. The block's own page
+(_trend.html) and a tile on «Minu statistika töölaud» (docs/adr/0281) both draw it from here.
+{% endcomment %}
+  <p class="visually-hidden">{{ item.summary }}</p>{# KO 17.12.2026: not on screen; still the chart's text alternative #}
+
+  {% if item.bars %}
+    <div class="statview__pane" data-statview-pane="tabel">
+      <div class="tablewrap">
+        <table class="data-table">
+          <caption class="visually-hidden">
+            {{ item.result.definition.label_et }} — täpsed väärtused
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Periood</th>
+              <th scope="col" class="numeric">Arv</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for bar in item.bars %}
+              <tr>
+                <th scope="row">
+                  {% if bar.url %}<a href="{{ bar.url }}">{{ bar.label }}</a>{% else %}{{ bar.label }}{% endif %}
+                </th>
+                <td class="numeric">{{ bar.value }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endif %}
+
+  {% if item.trend.is_drawable %}
+    <div class="statview__pane" data-statview-pane="joon" hidden>
+    <svg class="trend" data-stretch="44 12"
+         viewBox="0 0 {{ item.trend.width }} {{ item.trend.height }}"
+         role="group"
+         aria-labelledby="{{ hid }}"
+         aria-describedby="{{ hid }}-desc">
+      <desc id="{{ hid }}-desc">{{ item.summary }}</desc>
+
+      <line class="trend__axis" aria-hidden="true"
+            x1="44" y1="{{ item.trend.baseline_css }}"
+            x2="{{ item.trend.width }}" y2="{{ item.trend.baseline_css }}"></line>
+      <text class="trend__tick" x="4" y="20" aria-hidden="true">{{ item.trend.maximum }}</text>
+      <text class="trend__tick" x="4" y="{{ item.trend.baseline_css }}" aria-hidden="true">0</text>
+
+      <polyline class="trend__line" points="{{ item.trend.polyline }}" aria-hidden="true"></polyline>
+
+      {% for point in item.trend.points %}
+        {% if point.url %}
+          <a href="{{ point.url }}">
+            <title>{{ point.label }}: {{ point.value }}</title>
+            <circle class="trend__hit" cx="{{ point.cx }}" cy="{{ point.cy }}" r="12"></circle>
+            <circle class="trend__point" cx="{{ point.cx }}" cy="{{ point.cy }}" r="4"></circle>
+          </a>
+        {% else %}
+          <circle class="trend__point" cx="{{ point.cx }}" cy="{{ point.cy }}" r="4">
+            <title>{{ point.label }}: {{ point.value }}</title>
+          </circle>
+        {% endif %}
+      {% endfor %}
+
+      {% for point in item.trend.axis_labels %}
+        <text class="trend__tick" x="{{ point.cx }}" y="{{ item.trend.height }}"
+              text-anchor="middle" aria-hidden="true">{{ point.label }}</text>
+      {% endfor %}
+    </svg>
+    </div>
+
+    <div class="statview__pane" data-statview-pane="tulbad" hidden>
+      <svg class="trend" data-stretch="44 12"
+           viewBox="0 0 {{ item.columns.width }} {{ item.columns.height }}"
+           role="group"
+           aria-labelledby="{{ hid }}">
+        <line class="trend__axis" aria-hidden="true"
+              x1="44" y1="{{ item.columns.baseline_css }}"
+              x2="{{ item.columns.width }}" y2="{{ item.columns.baseline_css }}"></line>
+        <text class="trend__tick" x="4" y="20" aria-hidden="true">{{ item.columns.maximum }}</text>
+        <text class="trend__tick" x="4" y="{{ item.columns.baseline_css }}" aria-hidden="true">0</text>
+        {% for column in item.columns.columns %}
+          {% if column.url %}<a href="{{ column.url }}">{% endif %}<rect class="statview__bar" x="{{ column.x }}" y="{{ column.y }}" width="{{ column.width }}" height="{{ column.height }}"><title>{{ column.label }}: {{ column.value }}</title></rect>{% if column.url %}</a>{% endif %}
+          {% if item.columns.show_values %}<text class="statview__value" x="{{ column.centre }}" y="{{ column.value_y }}" text-anchor="middle" aria-hidden="true">{{ column.value }}</text>{% endif %}
+          {% if column.show_label %}<text class="trend__tick" x="{{ column.centre }}" y="{{ item.columns.height }}" text-anchor="middle" aria-hidden="true">{{ column.label }}</text>{% endif %}
+        {% endfor %}
+      </svg>
+    </div>
+  {% elif not item.bars %}
+    <p class="empty">
+      {% if item.result.status == "INSUFFICIENT_DATA" %}
+        Mõõdetud aastaid ei ole. Puuduv mõõtmine ei ole null.
+      {% else %}
+        Valitud perioodil kirjeid ei ole.
+      {% endif %}
+    </p>
+  {% endif %}

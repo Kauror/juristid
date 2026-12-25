@@ -734,6 +734,16 @@ def _plural(count: int, one: str, many: str) -> str:
     return f"{count} {one if count == 1 else many}"
 
 
+#: The long-term trends, by key, in the page's order.
+TREND_TITLES = {
+    "sent": "Välja saadetud arvamused aastate lõikes",
+    "days": "Arvamuse esitamiseks antud aeg päevades",
+    "ontime": "Tähtaegselt esitatud arvamuste osakaal",
+    "eu": "Otseselt ELiga seotud teemade osakaal",
+    "koda": "Koja omaalgatused aastate lõikes",
+}
+
+
 def trends(
     facts: list[OpinionFact],
     matters: list[MatterFacts],
@@ -813,7 +823,7 @@ def trends(
     return [
         _bars(
             "sent",
-            "Välja saadetud arvamused aastate lõikes",
+            TREND_TITLES["sent"],
             years,
             sent,
             {year: str(int(sent[year] or 0)) for year in years},
@@ -822,7 +832,7 @@ def trends(
         ),
         _bars(
             "days",
-            "Arvamuse esitamiseks antud aeg päevades",
+            TREND_TITLES["days"],
             years,
             given_values,
             given_texts,
@@ -832,7 +842,7 @@ def trends(
         ),
         _bars(
             "ontime",
-            "Tähtaegselt esitatud arvamuste osakaal",
+            TREND_TITLES["ontime"],
             years,
             on_time_values,
             on_time_texts,
@@ -842,7 +852,7 @@ def trends(
         ),
         _bars(
             "eu",
-            "Otseselt ELiga seotud teemade osakaal",
+            TREND_TITLES["eu"],
             years,
             eu_values,
             eu_texts,
@@ -851,7 +861,7 @@ def trends(
         ),
         _bars(
             "koda",
-            "Koja omaalgatused aastate lõikes",
+            TREND_TITLES["koda"],
             years,
             koda_values,
             {year: str(int(v)) for year, v in koda_values.items() if v is not None},

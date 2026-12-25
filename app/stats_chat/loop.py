@@ -25,6 +25,7 @@ from django.utils import timezone
 
 from app.core import failures, outbound
 from app.core.models import FailureReason
+from app.reporting import read_table
 from app.stats_chat import access, answer, tools
 
 logger = logging.getLogger(__name__)
@@ -295,7 +296,7 @@ def _finish(found: Outcome, said: dict[str, Any], question: str, today: str) -> 
     tables: list[dict[str, Any]] = []
     dropped: list[str] = []
     for spec in (said.get("tables") or [])[: answer.MAX_TABLES]:
-        table, why = answer.build_table(spec if isinstance(spec, dict) else {}, found.steps)
+        table, why = read_table.build_table(spec if isinstance(spec, dict) else {}, found.steps)
         if table is None:
             dropped.append(why)
         else:

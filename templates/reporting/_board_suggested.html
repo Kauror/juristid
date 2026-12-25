@@ -1,0 +1,2 @@
+{% comment %}The suggestions' figures, each swapped into its place in `_board_suggestions.html`: a number, or a few named ones.{% endcomment %}
+{% for key, rows in found.items %}<div class="boardhints__figure" id="soovitus-{{ key }}" hx-swap-oob="true">{% for name, number in rows %}{% if name %}<span class="boardhints__row"><span class="boardhints__rowname">{{ name }}</span> <b class="tabular">{{ number }}</b></span>{% else %}<b class="boardhints__number tabular">{{ number }}</b>{% endif %}{% endfor %}</div>{% endfor %}

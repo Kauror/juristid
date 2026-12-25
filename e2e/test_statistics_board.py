@@ -1,0 +1,336 @@
+"""«Minu statistika töölaud» in a browser (docs/adr/0281).
+
+What a tile shows and whose it is are proved in `tests/test_statistics_board.py`. Here: a
+block is added and named, the tiles stand without gaps or overlaps at every width, a change
+keeps the keyboard where it was, and everything is there after a reload.
+"""
+
+from __future__ import annotations
+
+import re
+
+import pytest
+from playwright.sync_api import expect
+
+from e2e.conftest import SANDRA, close_disclosure, open_disclosure, sign_in
+
+pytestmark = pytest.mark.e2e
+
+BOARD = "/statistika/toolaud/"
+BLOCKS = (
+    "Välja saadetud arvamused kuude lõikes",
+    "Teemasid perioodil",
+    "Teemad menetlusliigi järgi",
+    "Saadetud arvamused eelmise aasta sama ajaga",
+)
+
+#: Every pair of tiles that overlaps, and the page's own width against the window's.
+MEASURE = """() => {
+  const boxes = [...document.querySelectorAll('.board__tile')].map(e => e.getBoundingClientRect());
+  let overlaps = 0;
+  boxes.forEach((a, i) => boxes.slice(i + 1).forEach(b => {
+    if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1
+        && b.top < a.bottom - 1) overlaps += 1;
+  }));
+  const lefts = new Set(boxes.map(b => Math.round(b.left)));
+  return {overlaps, columns: lefts.size,
+          sideways: document.documentElement.scrollWidth - window.innerWidth};
+}"""
+
+
+def _tile(page, name: str):
+    heading = page.get_by_role("heading", name=name, exact=True)
+    return page.locator("[data-board-tile]").filter(has=heading)
+
+
+def _names(page) -> list[str]:
+    return page.locator(".board__title").all_inner_texts()
+
+
+def _loaded(page) -> None:
+    count = page.locator("[data-board-tile]").count()
+    expect(page.locator(".board__foot")).to_have_count(count)
+
+
+@pytest.fixture
+def board(page, base_url):
+    """Sandra's board with four blocks, and empty again afterwards for the next test."""
+    sign_in(page, base_url, SANDRA)
+    _clear(page, base_url)
+    for name in BLOCKS:
+        page.locator("summary", has_text="Lisa plokk").click()
+        page.locator(".board__additem", has_text=name).first.click()
+        page.wait_for_load_state()
+        expect(page.get_by_role("heading", name=name, exact=True)).to_be_visible()
+    page.goto(f"{base_url}{BOARD}")
+    _loaded(page)
+    yield page
+    _clear(page, base_url)
+
+
+def _clear(page, base_url: str) -> None:
+    page.goto(f"{base_url}{BOARD}")
+    token = page.locator('input[name="csrfmiddlewaretoken"]').first.input_value()
+    for button in page.locator('[data-board-act="eemalda"]').all():
+        page.request.post(
+            f"{base_url}{button.get_attribute('formaction')}",
+            form={"csrfmiddlewaretoken": token},
+            headers={"X-CSRFToken": token, "Referer": page.url},
+        )
+    page.goto(f"{base_url}{BOARD}")
+    expect(page.get_by_text("Töölaual ei ole veel midagi.")).to_be_visible()
+
+
+def test_a_block_goes_to_the_board_from_its_own_page(page, base_url):
+    sign_in(page, base_url, SANDRA)
+    _clear(page, base_url)
+    page.goto(f"{base_url}/statistika/")
+    page.get_by_role("button", name=re.compile(f"^Lisa statistika.*{BLOCKS[0]}$")).click()
+    link = page.get_by_role("link", name=re.compile(f"^Töölaual.*{BLOCKS[0]}$"))
+    expect(link).to_be_focused()
+    link.click()
+    page.wait_for_url(re.compile(re.escape(BOARD)))
+    assert _names(page) == [BLOCKS[0]]
+    _clear(page, base_url)
+
+
+def test_a_new_tile_opens_its_name_and_any_name_can_change(board):
+    page = board
+    page.locator("summary", has_text="Lisa plokk").click()
+    page.locator(".board__additem", has_text="Teemad hetkeseisu järgi").click()
+    field = page.locator('.board__rename[open] input[name="nimi"]')
+    expect(field).to_be_focused()
+    page.keyboard.type("Hetkeseisud")
+    page.keyboard.press("Enter")
+    expect(page.get_by_role("heading", name="Hetkeseisud", exact=True)).to_be_visible()
+
+    pencil = _tile(page, BLOCKS[1]).locator(".board__rename > summary")
+    pencil.focus()
+    page.keyboard.press("Enter")
+    page.keyboard.type("ei jää")
+    page.keyboard.press("Escape")
+    expect(pencil).to_be_focused()
+    page.reload()
+    assert _names(page) == [*BLOCKS, "Hetkeseisud"]
+
+
+def test_a_tile_moves_and_widens_and_stays_so(board):
+    page = board
+    tile = _tile(page, BLOCKS[1])
+    menu = tile.locator(".board__menu > summary")
+    menu.focus()
+    page.keyboard.press("Enter")
+    tile.get_by_role("button", name="Liiguta ettepoole").press("Enter")
+    expect(page.locator(".board__title").first).to_have_text(BLOCKS[1])
+    expect(menu).to_be_focused()
+
+    menu.press("Enter")
+    expect(tile.get_by_role("button", name="Liiguta ettepoole")).to_be_disabled()
+    tile.get_by_role("button", name="3/3").click()
+    expect(tile.get_by_role("button", name="3/3")).to_have_attribute("aria-pressed", "true")
+    page.reload()
+    _loaded(page)
+    assert _names(page)[:2] == [BLOCKS[1], BLOCKS[0]]
+    expect(_tile(page, BLOCKS[1])).to_have_attribute("data-width", "3")
+
+
+@pytest.mark.parametrize(("width", "columns"), [(1440, 3), (1000, 2), (390, 1)])
+def test_tiles_neither_overlap_nor_widen_the_page(board, width, columns):
+    page = board
+    page.set_viewport_size({"width": width, "height": 900})
+    page.reload()
+    _loaded(page)
+    page.wait_for_function(f"({MEASURE})().overlaps === 0")
+    found = page.evaluate(MEASURE)
+    assert found["columns"] == columns
+    assert found["sideways"] <= 0
+
+
+def test_a_tiles_view_is_kept_for_the_tile(board):
+    page = board
+    tile = _tile(page, BLOCKS[2])
+    with page.expect_response(re.compile(r"/vaade/$")) as saved:
+        tile.get_by_role("button", name="Sektor").click()
+    assert saved.value.status == 204
+    page.reload()
+    _loaded(page)
+    button = _tile(page, BLOCKS[2]).get_by_role("button", name="Sektor")
+    expect(button).to_have_attribute("aria-pressed", "true")
+
+
+def test_removing_the_last_tile_leaves_the_empty_board(board):
+    page = board
+    for _ in BLOCKS:
+        page.locator(".board__menu > summary").first.click()
+        before = page.locator("[data-board-tile]").count()
+        page.get_by_role("button", name="Eemalda töölaualt").first.click()
+        expect(page.locator("[data-board-tile]")).to_have_count(before - 1)
+    expect(page.get_by_text("Töölaual ei ole veel midagi.")).to_be_visible()
+
+
+@pytest.mark.parametrize("failure", ["server", "connection"])
+def test_a_tile_that_fails_says_so_and_can_be_asked_again(board, failure):
+    page = board
+    body = _tile(page, BLOCKS[1]).locator(".board__body")
+    address = f"**{body.get_attribute('hx-get')}"
+    page.route(
+        address,
+        lambda route: route.fulfill(status=500) if failure == "server" else route.abort(),
+    )
+    page.reload()
+    again = body.get_by_role("button", name="Proovi uuesti.")
+    expect(again).to_be_visible()
+    expect(body).to_contain_text("Sisu laadimine ebaõnnestus.")
+    # The tiles queued after it have loaded.
+    expect(page.locator(".board__foot")).to_have_count(len(BLOCKS) - 1)
+
+    again.click()  # still failing: the button is there to press again
+    expect(again).to_be_focused()
+    page.unroute(address)
+    again.click()
+    _loaded(page)
+    expect(_tile(page, BLOCKS[1]).locator(".board__menu > summary")).to_be_focused()
+
+
+def test_a_tile_without_an_answer_does_not_hold_up_the_others(board, base_url):
+    page = board
+    body = _tile(page, BLOCKS[0]).locator(".board__body")
+    page.route(f"**{body.get_attribute('hx-get')}", lambda route: None)  # never answered
+
+    def hurry(route):
+        answer = route.fetch()
+        html = answer.text()
+        assert '"timeout": 15000' in html
+        route.fulfill(response=answer, body=html.replace('"timeout": 15000', '"timeout": 300'))
+
+    page.route(f"{base_url}{BOARD}", hurry, times=1)
+    page.reload()
+    expect(body.get_by_role("button", name="Proovi uuesti.")).to_be_visible()
+    expect(page.locator(".board__foot")).to_have_count(len(BLOCKS) - 1)
+
+
+def test_a_saved_change_is_never_sent_twice(board):
+    """The server moves the tile and its answer is lost: the page is read again, not re-sent."""
+    page = board
+    sent = []
+
+    def lose(route):
+        sent.append(route.fetch(max_redirects=0).status)
+        route.abort()
+
+    page.route("**/koht/", lose)
+    tile = _tile(page, BLOCKS[0])
+    tile.locator(".board__menu > summary").click()
+    with page.expect_navigation():
+        tile.get_by_role("button", name="Liiguta tahapoole").click()
+    _loaded(page)
+    assert sent == [204]
+    assert _names(page) == [BLOCKS[1], BLOCKS[0], *BLOCKS[2:]]
+
+
+def test_a_page_that_cannot_follow_a_saved_change_is_read_again(board):
+    page = board
+    sent = []
+    page.on("request", lambda r: sent.append(r.url) if r.url.endswith("/koht/") else None)
+    tile = _tile(page, BLOCKS[0])
+    tile.evaluate("e => { e.after = () => { throw new Error('x'); }; e.before = e.after; }")
+    tile.locator(".board__menu > summary").click()
+    with page.expect_navigation():
+        tile.get_by_role("button", name="Liiguta tahapoole").click()
+    _loaded(page)
+    assert len(sent) == 1
+    assert _names(page) == [BLOCKS[1], BLOCKS[0], *BLOCKS[2:]]
+
+
+def test_a_figure_of_minu_statistika_goes_to_the_board(page, base_url):
+    sign_in(page, base_url, SANDRA)
+    _clear(page, base_url)
+    page.goto(f"{base_url}/minu-asjad/statistika/")
+    page.get_by_role("button", name=re.compile("^Lisa statistika.*Tähtaja ületanud$")).click()
+    link = page.get_by_role("link", name=re.compile("^Töölaual.*Tähtaja ületanud$"))
+    expect(link).to_be_focused()
+    link.click()
+    _loaded(page)
+    tile = _tile(page, "Tähtaja ületanud")
+    expect(tile.locator(".board__foot")).to_contain_text("Hetkeseis")
+    value = tile.locator(".metric__value").inner_text()
+    tile.locator(".metric__value").click()
+    card = page.locator('.mystats__card[data-figure="ule-tahtaja"]')
+    expect(card.locator(".mystats__value")).to_have_text(value)
+    _clear(page, base_url)
+
+
+def test_suggestions_are_added_hidden_and_brought_back(page, base_url):
+    sign_in(page, base_url, SANDRA)
+    _clear(page, base_url)
+    _bring_back(page)
+    hints = page.locator("[data-board-hint]")
+    count = hints.count()
+    assert count >= 7
+    first = hints.first
+    expect(first.get_by_role("heading")).to_have_text("Minu saadetud arvamused")
+    expect(first.locator(".boardhints__number")).to_be_visible()
+
+    first.get_by_role("button", name="Peida").click()
+    expect(hints).to_have_count(count - 1)
+    expect(hints.first.get_by_role("button", name="Peida")).to_be_focused()
+    hints.first.get_by_role("button", name="Lisa").click()
+    expect(page.get_by_role("heading", name="Minu lõpetatud teemad", exact=True)).to_have_count(1)
+    page.reload()
+    expect(hints).to_have_count(count - 2)
+
+    _bring_back(page)
+    expect(hints).to_have_count(count - 1)  # the added one stands on the board
+    while hints.count():
+        left = hints.count()
+        hints.first.get_by_role("button", name="Peida").click()
+        expect(hints).to_have_count(left - 1)
+    expect(page.locator("[data-board-hints]")).to_have_count(0)
+    _bring_back(page)
+    expect(hints).to_have_count(count - 1)
+    _clear(page, base_url)
+
+
+def test_the_suggestions_figures_come_last_and_only_to_an_open_row(page, base_url):
+    sign_in(page, base_url, SANDRA)
+    _clear(page, base_url)
+    _bring_back(page)
+    for _ in range(2):
+        with page.expect_navigation():
+            page.locator("[data-board-hint]").first.get_by_role("button", name="Lisa").click()
+        page.wait_for_load_state("networkidle")
+    asked: list[str] = []
+    page.on(
+        "request",
+        lambda request: (
+            asked.append("soovitused" if "/soovitused/" in request.url else "plokk")
+            if "/toolaud/" in request.url and request.headers.get("hx-request")
+            else None
+        ),
+    )
+    figure = page.locator("[data-board-hint]").first.locator(".boardhints__number")
+    page.goto(f"{base_url}/statistika/toolaud/")
+    expect(figure).to_be_visible()
+    assert asked == ["plokk", "plokk", "soovitused"]
+
+    row = page.locator("#board-hints")
+    with page.expect_response(lambda response: response.request.method == "POST"):
+        close_disclosure(row)  # the fold is remembered
+    asked.clear()
+    page.reload()
+    page.wait_for_load_state("networkidle")
+    assert asked == ["plokk", "plokk"]
+    with page.expect_response(lambda response: response.request.method == "POST"):
+        open_disclosure(row)
+    expect(figure).to_be_visible()
+    assert asked == ["plokk", "plokk", "soovitused"]
+    _clear(page, base_url)
+
+
+def _bring_back(page) -> None:
+    again = page.locator(".board__again")
+    if again.get_attribute("hidden") is not None:
+        return
+    page.locator("summary", has_text="Lisa plokk").click()
+    with page.expect_navigation():
+        again.click()

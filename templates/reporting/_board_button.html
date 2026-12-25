@@ -1,0 +1,6 @@
+{% comment %}
+«Lisa statistika töölauale» on a Statistika block (docs/adr/0281, app/reporting/templatetags/board.py).
+Once the block stands on the board the button is «Töölaual», a link to it: `static/js/stat-board.js`
+swaps the two without leaving the page; without a script the press opens the board.
+{% endcomment %}
+{% if key %}{% if tile %}<a class="boardadd boardadd--on" href="{{ board_url }}#plokk-{{ tile }}">Töölaual<span class="visually-hidden">: {{ label }}</span></a>{% else %}<form class="boardadd__form" method="post" action="{% url 'reporting:board_add' %}" data-board-add="{{ board_url }}">{% csrf_token %}<input type="hidden" name="plokk" value="{{ key }}">{% for name, value in recipe.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}<button type="submit" class="boardadd">Lisa statistika töölauale<span class="visually-hidden">: {{ label }}</span></button></form>{% endif %}{% endif %}

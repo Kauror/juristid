@@ -79,6 +79,7 @@ DISCLOSURES: dict[str, Disclosure] = {
         # The definitions («Kuidas arvutatakse?», «Mida need arvud tähendavad»)
         # left this list on 2026-12-16: they are ⓘ popovers now, closed on
         # every visit, and a stored choice for either key is ignored.
+        Disclosure("reporting.board_suggestions", True, "Statistika · Töölaud · Soovitused"),
         Disclosure("reporting.chart_table", False, "Statistika · Joonise andmed tabelina"),
         # Haldus → Integratsioonid → OneNote: the purely diagnostic counts
         # (pages per state, other pages, uncovered sections). Folded by default;

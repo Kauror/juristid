@@ -163,7 +163,7 @@ def _problems(error: ValidationError) -> str:
 
 def run(user: Any, name: str, raw: Any) -> ToolRun:
     """Call one tool as ``user`` with the model's ``raw`` arguments."""
-    from app.mcp_server.db_role import bounded_statement_timeout
+    from app.core.statement_timeout import bounded_statement_timeout
     from app.mcp_server.server import read_labelled, reader_refusal
     from app.reporting import facts_cache
 

@@ -1,0 +1,29 @@
+{% comment %}
+«Saadetud ja saatmata jäetud»: `decisions`, the other views `pv`, the heading's id `hid`.
+Drawn on Ülevaade (dashboard.html) and in a tile on «Minu statistika töölaud» (docs/adr/0281).
+{% endcomment %}
+{% if decisions.total %}
+  <div class="statview__pane" data-statview-pane="virnas">
+  <div class="statshare" role="img" aria-label="Saadetud {{ decisions.sent }}, ei saatnud {{ decisions.declined }}">
+    {% if decisions.sent %}<span class="statshare__part statseries--0" style="width: {{ decisions.sent_css }}%" title="Saadetud: {{ decisions.sent }}"></span>{% endif %}
+    {% if decisions.declined %}<span class="statshare__part statseries--muted statshare__part--rest" title="Ei saatnud: {{ decisions.declined }}"></span>{% endif %}
+  </div>
+  <ul class="statkey">
+    <li class="statkey__row">
+      <span class="statlegend__mark statseries--0"></span>
+      <span class="statkey__label">Arvamus saadetud</span>
+      <span class="statkey__value">{{ decisions.sent }}</span>
+      <span class="statkey__share">{{ decisions.sent_share }}%</span>
+    </li>
+    <li class="statkey__row">
+      <span class="statlegend__mark statseries--muted"></span>
+      <span class="statkey__label">Otsustati mitte saata</span>
+      <span class="statkey__value">{{ decisions.declined }}</span>
+      <span class="statkey__share"></span>
+    </li>
+  </ul>
+  </div>
+  {% include "reporting/_panel_panes.html" %}
+{% else %}
+  <p class="statpanel__empty">Andmed puuduvad.</p>
+{% endif %}

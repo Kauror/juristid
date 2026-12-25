@@ -23,22 +23,8 @@ and a refusal must never look alike (Stage-2E brief 9, 48).
     {% include "reporting/_info.html" with result=result definition=result.definition %}
   </div>
 
-  {% if result.has_value %}
-    {% if result.drillthrough_url %}
-      <a class="metric__value tabular" href="{{ result.drillthrough_url }}"
-         aria-describedby="metric-{{ result.key }}-label">
-        {{ result.value|floatformat:0 }}{% if result.definition.unit == "PERCENT" %}%{% endif %}
-      </a>
-    {% else %}
-      <span class="metric__value tabular">
-        {{ result.value|floatformat:0 }}{% if result.definition.unit == "PERCENT" %}%{% endif %}
-      </span>
-    {% endif %}
-  {% elif result.status == "NOT_APPLICABLE" %}
-    <span class="metric__unavailable">Ei kohaldu</span>
-  {% else %}
-    <span class="metric__unavailable">Ebapiisavad andmed</span>
-  {% endif %}
+  {% with label_id="metric-"|add:result.key|add:"-label" %}{% include "reporting/_metric_value.html" %}{% endwith %}
+  {% load board %}{% board_button result.key card=True %}
 
   {# No basis line under the number (KO 17.12.2026: «one can understand what the numbers mean»); the ⓘ definition still says it. #}
 

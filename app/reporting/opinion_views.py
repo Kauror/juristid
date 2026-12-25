@@ -336,6 +336,65 @@ def panel_views(found: Figures, specs: dict[str, chart_spec.ChartSpec]) -> dict[
     return views
 
 
+def panel_data(found: Figures) -> dict[str, Any]:
+    """What the panels' own drawings read, each row beside the opinions it counted.
+
+    One reader for the page and for a tile on «Minu statistika töölaud» (docs/adr/0281).
+    """
+
+    def grouped(rows: list[Any], param: str) -> list[dict[str, Any]]:
+        return [
+            {
+                "row": row,
+                "url": _url("reporting:opinion_rows", **{**found.carried, param: row.key})
+                if row.key and row.sent
+                else "",
+            }
+            for row in rows
+        ]
+
+    return {
+        "summary": found.summary,
+        "bars": [
+            {
+                "bar": bar,
+                "url": _url(
+                    "reporting:opinion_rows",
+                    periood="vali",
+                    alates=bar.start.isoformat(),
+                    kuni=bar.end.isoformat(),
+                    jurist=found.jurist,
+                ),
+            }
+            for bar in found.bars
+        ],
+        # A closer look at the period (phase 2).
+        "flow": found.flow,
+        "instruments": grouped(found.instruments, "liik"),
+        # Who sends, and about what (phase 3, ADR 0215): confirmed fields only.
+        "areas": grouped(found.areas, "valdkond"),
+        "senders": grouped(found.senders, "saatja"),
+        "pressure": found.pressure,
+        "decisions": found.decisions,
+    }
+
+
+def success_block(found: Figures) -> Any:
+    """«Koja arvamuste arvestamine» (ADR 0264): the department's, never one lawyer's."""
+    return None if found.jurist else proposal_outcomes.success(found.facts, found.period)
+
+
+def proposal_block(user: Any, found: Figures) -> Any:
+    """«Koja ettepanekute arvestamine» (ADR 0264): the department's, never one lawyer's."""
+    if found.jurist:
+        return None
+    return proposal_outcomes.block(
+        user,
+        found.period,
+        lambda **params: _url("reporting:proposal_rows", **_period_query(found.period), **params),
+    )
+
+
 def record_links(found: Figures) -> list[dict[str, Any]]:
     """Each record with a link to every period that holds it (UX-008).
 
@@ -405,7 +464,6 @@ def dashboard(request: HttpRequest) -> HttpResponse:
             "nav_active": "statistika",
             "period": period,
             "period_refusal": stats.period_refusal(request.GET, today),
-            "summary": summary,
             # Each panel's title, legend and notes, shared with its downloads.
             "charts": specs,
             # The same views as the other tabs' blocks (KO 18.12.2026).
@@ -415,37 +473,8 @@ def dashboard(request: HttpRequest) -> HttpResponse:
             "chart_stems": {key: _file_name(spec, found, "")[:-1] for key, spec in specs.items()},
             "rows_url": rows_url(),
             "owner_rows": [{"row": row, "url": rows_url(jurist=row.key)} for row in summary.owners],
-            "bars": [
-                {
-                    "bar": bar,
-                    "url": _url(
-                        "reporting:opinion_rows",
-                        periood="vali",
-                        alates=bar.start.isoformat(),
-                        kuni=bar.end.isoformat(),
-                        jurist=jurist,
-                    ),
-                }
-                for bar in found.bars
-            ],
-            # A closer look at the period (phase 2).
-            "flow": found.flow,
-            "instruments": [
-                {"row": row, "url": rows_url(liik=row.key) if row.key and row.sent else ""}
-                for row in found.instruments
-            ],
-            # Who sends, and about what (phase 3, ADR 0215): confirmed fields only.
-            "areas": [
-                {"row": row, "url": rows_url(valdkond=row.key) if row.key and row.sent else ""}
-                for row in found.areas
-            ],
-            "senders": [
-                {"row": row, "url": rows_url(saatja=row.key) if row.key and row.sent else ""}
-                for row in found.senders
-            ],
+            **panel_data(found),
             "pending_classification": classification.pending_for(request.user).count(),
-            "pressure": found.pressure,
-            "decisions": found.decisions,
             "trends": found.trends,
             "trend_items": [
                 {
@@ -460,18 +489,8 @@ def dashboard(request: HttpRequest) -> HttpResponse:
             "record_items": record_links(found),
             # «Koja ettepanekute arvestamine» (ADR 0264): the department's only, never
             # one lawyer's, and only while its helper is on for the whole department.
-            "success_block": (None if jurist else proposal_outcomes.success(found.facts, period)),
-            "proposal_block": (
-                None
-                if jurist
-                else proposal_outcomes.block(
-                    request.user,
-                    period,
-                    lambda **params: _url(
-                        "reporting:proposal_rows", **_period_query(period), **params
-                    ),
-                )
-            ),
+            "success_block": success_block(found),
+            "proposal_block": proposal_block(request.user, found),
             # The bar every Statistika tab shares (KO 18.12.2026).
             "period_bar": period_bar.for_opinions(
                 found,
@@ -485,6 +504,8 @@ def dashboard(request: HttpRequest) -> HttpResponse:
             ),
             "jurist": jurist,
             "jurist_label": found.jurist_label,
+            # What «Lisa statistika töölauale» keeps with a block (docs/adr/0281).
+            "board_params": {"jurist": jurist, **trend_carried},
             "jurist_notice": found.jurist_notice,
             "trend_links": [
                 {

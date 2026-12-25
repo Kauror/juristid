@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static board %}
 {% block title %}Minu statistika — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
@@ -88,17 +88,20 @@ A value that is not the period's whole count reads «≥ N» or «—» with an
                 <span class="seis__tippara">{{ card.figure.help }}</span>
               </span>
             </span>
-            {% if card.hint %}
-              <span class="seis__item mystats__hint" data-seishelp>
-                <button type="button" class="seis__info mystats__hintbutton"
-                        aria-describedby="mystats-osaline-{{ card.key }}"
-                        aria-controls="mystats-osaline-{{ card.key }}"
-                        aria-expanded="false">{{ card.hint }}</button>
-                <span class="seis__tip" role="tooltip" id="mystats-osaline-{{ card.key }}">
-                  <span class="seis__tippara">{{ card.hint_help }}</span>
+            <div class="mystats__foot">
+              {% with key="oma-"|add:card.key %}{% board_button key %}{% endwith %}
+              {% if card.hint %}
+                <span class="seis__item mystats__hint" data-seishelp>
+                  <button type="button" class="seis__info mystats__hintbutton"
+                          aria-describedby="mystats-osaline-{{ card.key }}"
+                          aria-controls="mystats-osaline-{{ card.key }}"
+                          aria-expanded="false">{{ card.hint }}</button>
+                  <span class="seis__tip" role="tooltip" id="mystats-osaline-{{ card.key }}">
+                    <span class="seis__tippara">{{ card.hint_help }}</span>
+                  </span>
                 </span>
-              </span>
-            {% endif %}
+              {% endif %}
+            </div>
           </div>
         {% endfor %}
       </div>

@@ -1,0 +1,22 @@
+{% comment %}
+«Soovitused» on «Minu statistika töölaud» (docs/adr/0281): ready tiles the person has neither added
+nor hidden, each with the figure it would show. The row is drawn with the page, with room for the
+figures, so nothing under it moves when `board.html` asks for them after the last tile.
+{% endcomment %}
+{% load disclosures %}
+<details class="foldout" {% disclosure "reporting.board_suggestions" %} id="board-hints" data-board-hints>
+  <summary class="foldout__trigger"><h2 class="boardhints__title">Soovitused</h2></summary>
+  <ul class="boardhints__list">
+    {% for hint in suggestions %}
+      <li class="boardhints__item" data-board-hint>
+        <h3 class="boardhints__name" id="soovitus-{{ hint.key }}-nimi">{{ hint.name }}</h3>
+        <p class="boardhints__source">{% if hint.own %}Minu statistika{% else %}Statistika{% endif %}</p>
+        <div class="boardhints__figure" id="soovitus-{{ hint.key }}"></div>
+        <div class="boardhints__actions">
+          <button type="submit" class="boardadd" form="board-form" formaction="{% url 'reporting:board_add' %}?soovitus=1" name="plokk" value="{{ hint.key }}" aria-describedby="soovitus-{{ hint.key }}-nimi">Lisa</button>
+          <button type="submit" class="boardadd boardadd--on" form="board-form" formaction="{% url 'reporting:board_hide_suggestion' %}" name="plokk" value="{{ hint.key }}" data-board-hide aria-describedby="soovitus-{{ hint.key }}-nimi">Peida</button>
+        </div>
+      </li>
+    {% endfor %}
+  </ul>
+</details>

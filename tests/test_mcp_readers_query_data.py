@@ -362,7 +362,7 @@ def test_a_group_key_never_comes_from_a_matter_the_caller_cannot_see(specialist)
 def test_a_slow_query_is_cut_off_and_the_bound_does_not_outlive_the_block():
     from django.db import OperationalError, connection
 
-    from app.mcp_server.db_role import bounded_statement_timeout
+    from app.core.statement_timeout import bounded_statement_timeout
 
     def current():
         with connection.cursor() as cursor:

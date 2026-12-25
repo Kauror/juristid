@@ -42,12 +42,18 @@ def _tab_labels(body: str) -> list[str]:
     "route",
     ["reporting:dashboard", "reporting:overview", "reporting:matters", "reporting:activity"],
 )
-def test_statistika_has_four_tabs_right_under_the_heading(client, specialist, route):
+def test_statistika_has_its_tabs_right_under_the_heading(client, specialist, route):
     client.force_login(specialist)
 
     body = client.get(reverse(route)).content.decode()
 
-    assert _tab_labels(body) == ["Ülevaade", "Seis", "Teemad", "Tegevus"]
+    assert _tab_labels(body) == [
+        "Ülevaade",
+        "Seis",
+        "Teemad",
+        "Tegevus",
+        "Minu statistika töölaud",  # docs/adr/0281
+    ]
     tabs = body.index('aria-label="Statistika vaated"')
     if 'class="filters"' in body:
         assert tabs < body.index('class="filters"')

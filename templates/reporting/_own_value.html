@@ -1,0 +1,12 @@
+{% comment %}
+One of the person's own figures on «Minu statistika töölaud» (docs/adr/0281): `card` and `period` as
+«Minu statistika» has them (templates/matters/my_statistics.html). A value that is not the whole
+count reads «≥ N» or «—», with the page's own words why.
+{% endcomment %}
+{% if card.off %}
+  <p class="mystats__off">{{ card.off }}</p>
+{% else %}
+  <a class="metric__value tabular{% if card.tone %} mystats__value--{{ card.tone }}{% endif %}" href="{{ card.url }}#mystats-joonis" title="{{ card.cell.spoken }}" aria-describedby="{{ label_id }}">{{ card.cell.text }}</a>
+  {% if card.delta is not None %}<p class="metric__basis" title="Võrdlus: {{ period.comparison.text }}">{{ card.arrow }} {{ card.change }} võrreldes {{ period.comparison_word }}</p>{% endif %}
+  {% if card.hint %}<p class="metric__basis" title="{{ card.hint_help }}">{{ card.hint }}</p>{% endif %}
+{% endif %}

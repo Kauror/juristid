@@ -90,6 +90,9 @@ TABS: tuple[tuple[str, str, str], ...] = (
     ("tegevus", "Tegevus", "reporting:activity"),
 )
 
+#: The route of each tab, by key.
+TAB_ROUTES: dict[str, str] = {key: route for key, _label, route in TABS}
+
 #: The three pages that describe the data rather than Koda's work (owner,
 #: 2026-11-17): reached from Haldus, and showing only each other. They
 #: stood in Statistika for one evening and went back the same day: «These are not

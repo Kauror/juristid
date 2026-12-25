@@ -127,7 +127,7 @@ is added, since that is the day the change becomes visible to its readers.
 The owner, 16.12.2026: «The text is illegible. The structure is quite bad. Also, there's some technical
 information in there which the user does not need to see. … we need to add Excel export».
 
-- **Cells as a person reads them** (`app.stats_chat.present`). The card still stores the tool's own cells; only
+- **Cells as a person reads them** (`app.stats_chat.present`; since 25.12.2026 `app.reporting.table_present`, shared with the core). The card still stores the tool's own cells; only
   the showing changes, read per column: a year's first day is the year, other dates `d.m.yyyy`, true/false
   «Jah»/«Ei», numbers at most one decimal with a comma, an empty category «Määramata», an empty number «—».
 - **The picture** is drawn in the page's own colours (bars as HTML, columns for a time axis where there is room),

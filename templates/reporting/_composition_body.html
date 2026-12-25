@@ -1,0 +1,125 @@
+{% comment %}
+The body of a composition block, under its head: the drawings the switch chooses between.
+`item` is what the view prepared, `hid` the id of the block's heading. The block's own page
+(_composition.html) and a tile on «Minu statistika töölaud» (docs/adr/0281) both draw it from here.
+{% endcomment %}
+  <p class="visually-hidden">{{ item.summary }}</p>{# KO 17.12.2026: not on screen; still the chart's text alternative #}
+
+  {% if item.result.distribution and not item.result.distribution.is_empty %}
+    {% comment %}
+      Order statistics, for the skewed durations that carry them (docs/adr/0160).
+      Absent on every composition that has no distribution, so those render
+      exactly as before.
+    {% endcomment %}
+    <div class="distribution">
+      <span class="distribution__cell">
+        <span class="distribution__key">Mediaan</span>
+        <span class="distribution__number">{{ item.result.distribution.median|floatformat:1 }}</span>
+      </span>
+      <span class="distribution__cell">
+        <span class="distribution__key">p75</span>
+        <span class="distribution__number">{{ item.result.distribution.p75|floatformat:0 }}</span>
+      </span>
+      <span class="distribution__cell">
+        <span class="distribution__key">p90</span>
+        <span class="distribution__number">{{ item.result.distribution.p90|floatformat:0 }}</span>
+      </span>
+      <span class="distribution__cell">
+        <span class="distribution__key">Suurim</span>
+        <span class="distribution__number">{{ item.result.distribution.maximum }}</span>
+      </span>
+      <span class="distribution__cell">
+        <span class="distribution__key">N</span>
+        <span class="distribution__number">{{ item.result.distribution.n }}</span>
+      </span>
+    </div>
+  {% endif %}
+
+  {% if item.bars %}
+    <div class="statview__pane" data-statview-pane="tabel">
+      <div class="tablewrap">
+        <table class="data-table">
+          <caption class="visually-hidden">
+            {{ item.result.definition.label_et }} — täpsed väärtused
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Rühm</th>
+              <th scope="col" class="numeric">Arv</th>
+              <th scope="col" class="numeric">Osakaal</th>
+              {% if item.has_notes %}<th scope="col">Märkus</th>{% endif %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for bar in item.bars %}
+              <tr>
+                <th scope="row">{% if bar.url %}<a href="{{ bar.url }}">{{ bar.label }}</a>{% else %}{{ bar.label }}{% endif %}{% if bar.is_unknown %} (määramata){% endif %}</th>
+                <td class="numeric">{{ bar.value }}</td>
+                <td class="numeric">{{ bar.share_text }}</td>
+                {% if item.has_notes %}<td>{{ bar.note }}</td>{% endif %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    {% if item.views %}
+    <div class="statview__pane" data-statview-pane="tulbad" hidden>
+      <div class="barchart{% if wrap_labels %} barchart--wrap{% endif %}">
+        {% for bar in item.bars %}
+          {% if bar.url %}
+            <a class="barchart__row {% if bar.is_unknown %}barchart__row--unknown{% endif %}"
+               href="{{ bar.url }}">
+              <span class="barchart__label" title="{{ bar.label }}">{{ bar.label }}</span>
+              <span class="barchart__track">
+                <span class="barchart__fill" style="width:{{ bar.width_css }}%"></span>
+              </span>
+              <span class="barchart__value">{{ bar.value }}</span>
+            </a>
+          {% else %}
+            <div class="barchart__row {% if bar.is_unknown %}barchart__row--unknown{% endif %}">
+              <span class="barchart__label" title="{{ bar.label }}">{{ bar.label }}</span>
+              <span class="barchart__track">
+                <span class="barchart__fill" style="width:{{ bar.width_css }}%"></span>
+              </span>
+              <span class="barchart__value">{{ bar.value }}</span>
+            </div>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    {% if item.donut %}
+    <div class="statview__pane" data-statview-pane="sektor" hidden>
+      <div class="statdonut">
+        <svg class="statdonut__ring" viewBox="0 0 {{ item.donut.size }} {{ item.donut.size }}"
+             width="{{ item.donut.size }}" height="{{ item.donut.size }}"
+             role="group" aria-labelledby="{{ hid }}">
+          {% for slice in item.donut.slices %}
+            {% if slice.url %}<a href="{{ slice.url }}">{% endif %}<path class="statview__fill {{ slice.series }}" d="{{ slice.path }}"><title>{{ slice.label }}: {{ slice.value }} ({{ slice.share_text }})</title></path>{% if slice.url %}</a>{% endif %}
+          {% endfor %}
+          <text class="statdonut__total" x="{{ item.donut.centre }}" y="{{ item.donut.centre }}" text-anchor="middle" aria-hidden="true">{{ item.donut.total }}</text>
+          <text class="statdonut__caption" x="{{ item.donut.centre }}" y="{{ item.donut.centre }}" dy="20" text-anchor="middle" aria-hidden="true">kokku</text>
+        </svg>
+        <ul class="statview__legend statview__legend--column">
+          {% for slice in item.donut.slices %}
+            <li class="statview__legend-item"><span class="statview__swatch {{ slice.series }}" aria-hidden="true"></span>{{ slice.label }} · {{ slice.value }} ({{ slice.share_text }})</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+    {% endif %}
+  {% else %}
+    <p class="empty">
+      {% if item.result.status == "INSUFFICIENT_DATA" %}
+        Selle näitaja jaoks ei ole veel piisavalt andmeid.
+      {% else %}
+        Valitud filtritega kirjeid ei ole.
+      {% endif %}
+    </p>
+  {% endif %}
+
+  {% if not hide_notes %}
+  {% endif %}

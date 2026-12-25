@@ -1,0 +1,23 @@
+{% comment %}
+The body of _opinion_success.html: `block`. Drawn on Ülevaade (dashboard.html) and in a tile on «Minu statistika töölaud» (docs/adr/0281).
+{% endcomment %}
+  <div class="statsuccess">
+    {% for tally in block.tallies %}
+      <div>
+        <div class="statkey__label">{{ tally.label }}</div>
+        <p class="statsuccess__line"><span class="statsuccess__value">{{ tally.total }}</span> neist arvestati <span class="statsuccess__value">{{ tally.taken }}</span></p>
+        <div class="statshare" role="img" aria-label="{% for part in tally.parts %}{{ part.label }}: {{ part.count }}{% if not forloop.last %}, {% endif %}{% endfor %}">
+          {% for part in tally.parts %}{% if part.count %}<span class="statshare__part statseries--{{ part.slot }}" style="width: {{ part.width|stringformat:'.2f' }}%" title="{{ part.label }}: {{ part.count }}"></span>{% endif %}{% endfor %}
+        </div>
+        <ul class="statkey">
+          {% for part in tally.parts %}
+            <li class="statkey__row">
+              <span class="statlegend__mark statseries--{{ part.slot }}"></span>
+              <span class="statkey__label">{{ part.label }}</span>
+              <span class="statkey__value">{{ part.count }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endfor %}
+  </div>

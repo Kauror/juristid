@@ -1,0 +1,25 @@
+{% comment %}
+One long-term trend: `trend`, the other views `pv`, the heading's id `hid`, and `anchor`, which
+every year's column id starts with. Drawn on Ülevaade (dashboard.html) and in a tile on «Minu statistika töölaud» (docs/adr/0281).
+{% endcomment %}
+{% if trend.has_data %}
+  <div class="statview__pane" data-statview-pane="tulbad">
+  <div class="statcols statcols--years" role="list">
+    {% for bar in trend.bars %}
+      <span class="statcol{% if bar.partial %} statcol--partial{% endif %}" id="{{ anchor }}-{{ bar.year|stringformat:'d' }}" role="listitem" title="{{ bar.title }}{% if bar.partial %} (aasta on pooleli){% endif %}">
+        <span class="statcol__value">{{ bar.text }}</span>
+        <span class="statcol__track">
+          <span class="statcol__stack" style="height: {{ bar.height|stringformat:'.2f' }}%">
+            <span class="statcol__segment statcol__segment--whole statseries--0"></span>
+          </span>
+        </span>
+        <span class="statcol__label">{{ bar.year|stringformat:"d"|slice:"2:" }}</span>
+        <span class="visually-hidden">{{ bar.title }}</span>
+      </span>
+    {% endfor %}
+  </div>
+  </div>
+  {% include "reporting/_panel_panes.html" %}
+{% else %}
+  <p class="statpanel__empty">Andmed puuduvad.</p>
+{% endif %}

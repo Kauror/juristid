@@ -24,17 +24,25 @@
  * Where its panel is wider, the viewBox is widened to the drawn width and
  * every x between the margins is spread across it, so the plot fills the
  * panel while text, dots and the height keep their size. Narrower than the
- * frame, the drawing scales down as before. */
+ * frame, the drawing scales down as before — except on a tile of «Minu
+ * statistika töölaud» (docs/adr/0281), a third of the page wide: there the plot
+ * is narrowed the same way, the text keeps its size, and labels that would run
+ * into each other are left out evenly.
+ *
+ * A tile keeps its own view, apart from the block's page: it carries it
+ * (`data-statview-saved`) and names where it is saved (`data-statview-endpoint`). */
 (function () {
   "use strict";
 
   var PREFIX = "statistika.vaade.";
   var ROW = 8;
+  var NARROWEST = 260;
   var meta = document.querySelector('meta[name="statview-endpoint"]');
   var endpoint = meta ? meta.getAttribute("content") : null;
   var saved = null;
   var wanted = {};
   var inFlight = {};
+  var ownEndpoint = {};
 
   function savedViews() {
     if (saved) return saved;
@@ -83,7 +91,7 @@
     body.append("key", key);
     body.append("view", view);
     body.append("csrfmiddlewaretoken", csrf);
-    fetch(endpoint, {
+    fetch(ownEndpoint[key] || endpoint, {
       method: "POST",
       body: body,
       credentials: "same-origin",
@@ -107,7 +115,7 @@
   }
 
   function remember(key, view) {
-    if (!endpoint) return;
+    if (!ownEndpoint[key] && !endpoint) return;
     var pending = inFlight[key] || Object.prototype.hasOwnProperty.call(wanted, key);
     if (savedViews()[key] === view && !pending) return;
     wanted[key] = view;
@@ -202,8 +210,12 @@
     if (!state) return;
     var pixels = svg.getBoundingClientRect().width;
     if (!pixels) return; // In a hidden pane: fitted when it is shown.
-    var target = Math.max(state.width, Math.round(pixels));
-    if (target === state.drawn) return;
+    var onTile = svg.closest("[data-board-tile]");
+    var target = Math.max(onTile ? NARROWEST : state.width, Math.round(pixels));
+    if (target === state.drawn) {
+      if (onTile) thinLabels(svg);
+      return;
+    }
     state.drawn = target;
     var left = state.left;
     var right = state.width - state.right;
@@ -240,6 +252,29 @@
       }
     });
     svg.setAttribute("viewBox", "0 0 " + target + " " + state.height);
+    if (onTile) thinLabels(svg);
+  }
+
+  /* On a narrow tile: of the labels centred under or over a plot, every second,
+     third … is hidden until the rest stand clear of each other. The first always
+     shows. The values themselves are in each mark's title and in the table view. */
+  function thinLabels(svg) {
+    [".trend__tick", ".statview__value"].forEach(function (kind) {
+      var labels = Array.prototype.filter.call(svg.querySelectorAll("text" + kind), function (label) {
+        label.style.display = "";
+        return label.getAttribute("text-anchor") === "middle";
+      });
+      if (labels.length < 2) return;
+      var widest = 0;
+      labels.forEach(function (label) {
+        widest = Math.max(widest, label.getComputedTextLength());
+      });
+      var apart = Math.abs(numberAttr(labels[1], "x") - numberAttr(labels[0], "x"));
+      var step = apart ? Math.ceil((widest + 4) / apart) : 1;
+      labels.forEach(function (label, index) {
+        if (index % step) label.style.display = "none";
+      });
+    });
   }
 
   var stretcher =
@@ -269,6 +304,10 @@
       if (!switcher) return;
       switcher.hidden = false;
       var key = block.getAttribute("data-statview");
+      if (block.hasAttribute("data-statview-endpoint")) {
+        ownEndpoint[key] = block.getAttribute("data-statview-endpoint");
+        savedViews()[key] = block.getAttribute("data-statview-saved");
+      }
       var view = remembered(key);
       if (view && show(block, view) && savedViews()[key] !== view) {
         // Kept only in this browser so far: keep it for the person instead.

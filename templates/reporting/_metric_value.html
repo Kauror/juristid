@@ -1,0 +1,20 @@
+{% comment %}
+A metric card's number, or why there is none: `result`, and `label_id`, the id of its name.
+Read by the card (_metric.html) and by a tile on «Minu statistika töölaud» (docs/adr/0281).
+{% endcomment %}
+{% if result.has_value %}
+  {% if result.drillthrough_url %}
+    <a class="metric__value tabular" href="{{ result.drillthrough_url }}"
+       aria-describedby="{{ label_id }}">
+      {{ result.value|floatformat:0 }}{% if result.definition.unit == "PERCENT" %}%{% endif %}
+    </a>
+  {% else %}
+    <span class="metric__value tabular">
+      {{ result.value|floatformat:0 }}{% if result.definition.unit == "PERCENT" %}%{% endif %}
+    </span>
+  {% endif %}
+{% elif result.status == "NOT_APPLICABLE" %}
+  <span class="metric__unavailable">Ei kohaldu</span>
+{% else %}
+  <span class="metric__unavailable">Ebapiisavad andmed</span>
+{% endif %}

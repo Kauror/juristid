@@ -61,6 +61,8 @@ changes = [
   "«Küsi andmetelt» on nüüd avatud kõigile.",
   # KO 25.12.2026 («bring back the button to the left corner. The pencil there is very easy to miss»; tekst kinnitatud): ADR 0263 muudatus 25.12. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "«Anna tagasisidet» on jälle nupuna iga lehe vasakus alanurgas. Pliiatsi ikooni ülemisel ribal enam ei ole.",
+  # KO 25.12.2026 (tekst kinnitatud plaanis; ADR 0281). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Statistikas on uus vaheleht «Minu statistika töölaud»: pane sinna kokku arvud ja joonised, mida tahad jälgida.",
 ]
 
 [[day]]

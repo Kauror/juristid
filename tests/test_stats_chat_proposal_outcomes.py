@@ -14,8 +14,8 @@ import pytest
 
 from app.ai_helpers.enums import Verdict
 from app.ai_helpers.models import KodaProposal
-from app.reporting import opinion_views, proposal_outcomes
-from app.stats_chat import answer, loop, tools
+from app.reporting import opinion_views, proposal_outcomes, read_table
+from app.stats_chat import loop, tools
 from tests import factories
 from tests.test_statistika_opinion_success import _read
 from tests.test_statistika_proposal_outcomes import YEAR_2026, _on
@@ -184,7 +184,7 @@ def test_a_card_table_can_point_at_the_rows(specialist):
         ("opinions_and_teemad", "taken_into_account", 1),
         ("proposals", "yes", 1),
     ):
-        table, why = answer.build_table(
+        table, why = read_table.build_table(
             {"call": 1, "path": path, "columns": [{"key": key, "label": "Arvestati"}]}, [step]
         )
         assert table is not None, why
