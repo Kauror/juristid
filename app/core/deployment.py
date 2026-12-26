@@ -495,7 +495,7 @@ REBUILDABLE_MODELS = frozenset(
         "documents.DocumentTextFragment",
         # One interpretation of the final approved register snapshot, rebuilt
         # from the immutable `MatterSourceReference` rows by
-        # `refresh_current_register`; its own module calls it derived data "in
+        # `final_cutover.rebuild_current_state`; its own module calls it derived data "in
         # exactly the sense SearchDocument is" (app/legacy_import/current_state.py).
         "legacy_import.CurrentRegisterState",
     }

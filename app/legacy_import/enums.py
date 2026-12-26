@@ -9,9 +9,8 @@ a testable claim rather than a hope (master specification 19.9).
 
 ``Anomaly`` is what was *noticed* about a row. A row can carry several, or
 none, and most of them do not stop the row from becoming a Matter — an
-unresolvable ministry name is a mapping gap, not a broken row. A few are severe
-enough that the planner refuses to act on them, and those are listed in
-:data:`BLOCKING_ANOMALIES`.
+unresolvable ministry name is a mapping gap, not a broken row. A few were severe
+enough that the import refused to act on the row and left it for review.
 
 Collapsing the two would force a choice between "this row has an unmapped
 owner" and "this row would be created", when both are true and a reviewer needs
@@ -43,18 +42,6 @@ class RowOutcome(models.TextChoices):
     BLANK_PADDING = "BLANK_PADDING", "Tühi täiterida"
     ERROR = "ERROR", "Viga"
 
-
-#: Outcomes for rows that carry no matter. Counted, never imported, never
-#: silently dropped — and ``RESERVED_REFERENCE`` still feeds the reference
-#: sequence, because a number the register has spoken for must not be handed
-#: out again (Stage-2A brief 11).
-NON_IMPORTING_OUTCOMES: frozenset[str] = frozenset(
-    {
-        RowOutcome.BLANK_PADDING.value,
-        RowOutcome.NON_MATTER_ROW.value,
-        RowOutcome.RESERVED_REFERENCE.value,
-    }
-)
 
 #: Outcomes only the offline inspector emits, because it has no database.
 OFFLINE_ONLY_OUTCOMES: frozenset[str] = frozenset({RowOutcome.IMPORTABLE.value})
@@ -108,23 +95,6 @@ class Anomaly(models.TextChoices):
     )
     SOURCE_DISAGREES_WITH_MATTER = "SOURCE_DISAGREES_WITH_MATTER", "Allikas ja teema on eri meelt"
     PARSE_ERROR = "PARSE_ERROR", "Rida ei õnnestunud töödelda"
-
-
-#: Anomalies severe enough that the planner will not create or match on this
-#: row. Everything else is recorded beside a row that still imports: a Matter
-#: with an unresolved ministry name is more useful, and more honest, than no
-#: Matter at all.
-BLOCKING_ANOMALIES: frozenset[str] = frozenset(
-    {
-        Anomaly.INVALID_REFERENCE.value,
-        Anomaly.REFERENCE_YEAR_MISMATCH.value,
-        Anomaly.DUPLICATE_REFERENCE.value,
-        Anomaly.MISSING_TITLE.value,
-        Anomaly.REFERENCE_CONFLICTS_WITH_NATIVE.value,
-        Anomaly.SOURCE_DISAGREES_WITH_MATTER.value,
-        Anomaly.PARSE_ERROR.value,
-    }
-)
 
 
 class OneNoteContentStatus(models.TextChoices):

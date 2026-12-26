@@ -358,10 +358,3 @@ def load_contracts() -> dict[int, EraContract]:
 
 def contract_for_year(year: int) -> EraContract | None:
     return load_contracts().get(year)
-
-
-def contract_versions() -> str:
-    """A single stamp identifying the contract set used for one run."""
-    contracts = load_contracts()
-    span = f"{min(contracts)}-{max(contracts)}"
-    return f"{CONTRACT_SCHEMA_VERSION}/{span}"

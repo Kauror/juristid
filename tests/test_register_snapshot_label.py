@@ -9,8 +9,8 @@ It was choosing by accident. `snapshot_label` took an unordered `.first()`, so
 it inherited `CurrentRegisterState.Meta.ordering` — `-source_sheet, matter` —
 and the winner was the row with the highest reference number on the highest
 sheet. That is not a fact about which workbook is current. The old docstring
-asserted the table only ever holds one snapshot; `register_refresh` says the
-opposite in as many words, because a Matter the newer workbook no longer names
+asserted the table only ever holds one snapshot; the register refresh allowed
+the opposite on purpose, because a Matter the newer workbook no longer names
 "keeps its old row, legitimately". So after any refresh that retires a row, the
 caption could name the **older** workbook while every current row on screen came
 from the newer one.

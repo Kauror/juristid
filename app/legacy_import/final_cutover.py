@@ -485,7 +485,7 @@ class NativeActivity:
     own service, from a person's save. The only importer that creates a
     ``Submission`` is the opinion archive, whose submissions each carry an
     ``OpinionSubmissionImport`` row (``archive_imports``) and are excluded here;
-    the only importer that creates a ``Kaasamine`` is the register outreach,
+    the only importer that created a ``Kaasamine`` was the register outreach,
     whose rounds each carry a ``RegisterEngagementImport`` row
     (``register_imports``) and are excluded the same way.
 
@@ -794,12 +794,9 @@ def resolved_fields(
     absent key means "do not touch this field", and conflating the two would let
     an unreadable cell erase a date somebody entered.
 
-    Public because two callers need the same answer and only one of them writes
-    it. The apply spreads this over ``refresh_matter_from_register``; the
-    refresh report and the outreach matcher read it to say what the newer
-    workbook *would* make true. A second copy of these rules would let the plan
-    an operator approves and the write it authorises drift apart on exactly the
-    fields the register is authoritative for.
+    The apply spreads this over ``refresh_matter_from_register``. A second copy
+    of these rules would let two writes drift apart on exactly the fields the
+    register is authoritative for.
     """
     resolved: dict[str, Any] = {}
 
@@ -937,13 +934,9 @@ def _activate(matter: Matter, candidate: Candidate, provenance: dict[str, Any], 
 def projected_state_rows(plan: CutoverPlan) -> list[CurrentRegisterState]:
     """What the derived table *would* hold for this snapshot. Unsaved, no writes.
 
-    Split out of :func:`rebuild_current_state` so the dry-run and the apply
-    derive the same rows from the same code. The refresh report has to say what
-    the next-action planner will decide, and that planner reads this table —
-    which does not yet describe the new snapshot when the report is being read.
-    Projecting it in memory is how the operator sees the whole operation before
-    approving any of it; deriving it *twice*, once here and once in the writer,
-    is how the report and the apply would quietly stop agreeing.
+    Split out of :func:`rebuild_current_state` so a plan and the apply derive
+    the same rows from the same code, and the rows can be read before any of
+    them is written.
     """
     now = timezone.now()
     people = KnownPeople.load()

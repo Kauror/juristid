@@ -15,7 +15,7 @@ Three kinds of proof live here:
   and closed `FULL` and `ARCHIVE` Matters, against the expression it used to
   spell out — copied here verbatim as the reference.
 * **The behaviour fix.** A removed open round, plan or record no longer holds a
-  Matter back in either cutover planner (JDATA-005).
+  Matter back in the cutover planner (JDATA-005).
 * **The overview step reads the kind the page shows.** A legacy row with no
   stored kind on a koda.ee *news* address is shown as «Uudis»; it no longer
   counts as the published «Ülevaade» a «Koosta kodulehe ülevaade» step asks
@@ -39,7 +39,6 @@ from django.utils import timezone
 from app.core.enums import Visibility
 from app.core.invariants import _closed_matter_findings
 from app.core.models import RemovableRecord
-from app.legacy_import import historical_cutover
 from app.legacy_import.final_cutover import Action, native_activity
 from app.legacy_import.final_cutover import ReviewReason as FinalReviewReason
 from app.legacy_import.final_cutover import build_cutover_plan as build_final_plan
@@ -72,7 +71,6 @@ from tests.synthetic_cutover import (
     approve_snapshot,
     build_world,
 )
-from tests.test_historical_cutover import register_matter
 
 pytestmark = pytest.mark.django_db
 
@@ -304,7 +302,7 @@ def test_naming_a_round_to_finish_is_unchanged(world) -> None:
 
 
 # =========================================================================
-# The cutover planners: everything as before, except what was removed
+# The cutover planner: everything as before, except what was removed
 # =========================================================================
 
 
@@ -332,18 +330,6 @@ def test_the_final_planner_reads_only_live_records(world) -> None:
     assert Entry.objects.filter(matter=entry_matter).count() == 1
 
 
-def test_the_historical_planner_reads_only_live_records(world) -> None:
-    ids = [matter.pk for matter in world.matters.values()]
-    reasons = historical_cutover.live_work(ids)
-    # Every touched Matter still holds a live open round; the untouched one
-    # holds nothing.
-    assert reasons == {
-        matter.pk: historical_cutover.ReviewReason.OPEN_FEEDBACK_WAIT
-        for name, matter in world.matters.items()
-        if name != "untouched"
-    }
-
-
 def _removed(matter, record, kind_key, actor):
     return remove_matter_record(
         matter_id=matter.pk, kind_key=kind_key, record_id=record.pk, actor=actor
@@ -359,32 +345,6 @@ def _open_round(matter, actor):
         feedback_deadline=timezone.localdate() + dt.timedelta(days=10),
         actor=actor,
     )
-
-
-def test_a_removed_open_round_gives_the_historical_planner_no_review_reason(specialist) -> None:
-    """JDATA-005: «Kustuta» says the round was never on the file."""
-    matter = register_matter(2014)
-    engagement = _open_round(matter, specialist)
-    _removed(matter, engagement, "kaasamine", specialist)
-
-    plan = historical_cutover.build_cutover_plan(cutover_year=2026)
-    candidate = next(c for c in plan.candidates if c.matter.pk == matter.pk)
-
-    assert candidate.review_reason == ""
-    assert candidate.classification != historical_cutover.Classification.REVIEW_REQUIRED
-
-
-def test_a_removed_planned_overview_gives_the_historical_planner_no_review_reason(
-    specialist,
-) -> None:
-    matter = register_matter(2014)
-    overview = website_overview_services.plan_website_overview(matter=matter, actor=specialist)
-    _removed(matter, overview, "ulevaade", specialist)
-
-    plan = historical_cutover.build_cutover_plan(cutover_year=2026)
-    candidate = next(c for c in plan.candidates if c.matter.pk == matter.pk)
-
-    assert candidate.review_reason == ""
 
 
 @pytest.mark.parametrize(

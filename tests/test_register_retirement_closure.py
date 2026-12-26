@@ -10,7 +10,7 @@ cancel paths refuse a closed Matter) and back in somebody's queue the day the
 register re-activated it.
 
 Now one helper, `end_live_work_for_closure`, is called by all three, each still
-recording its own lifecycle event; and the planners hold back a Matter carrying
+recording its own lifecycle event; and the planner holds back a Matter carrying
 live or authored native work for review — re-asked under the row lock at apply,
 so a plan minutes old cannot retire work added since.
 
@@ -28,7 +28,6 @@ from django.utils import timezone
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.core.invariants import SERVICE_RULES, check_domain_invariants
-from app.legacy_import import historical_cutover
 from app.legacy_import.final_cutover import (
     Action,
     ReviewReason,
@@ -254,7 +253,7 @@ def test_a_round_the_register_outreach_filed_is_not_native_work(world, reviewed)
         matter=matter,
         kind=EngagementKind.EMAIL_CAMPAIGN,
         title="Sünteetiline kampaania",
-        # As `register_outreach` files it: history, not an open round.
+        # As the register outreach filed it: history, not an open round.
         lifecycle_tracked=False,
     )
     RegisterEngagementImport.objects.create(
@@ -373,31 +372,6 @@ def test_work_added_after_the_plan_is_seen_under_the_lock(world, reviewed) -> No
     assert engagement.has_open_feedback_wait
     # And the next plan says why.
     assert _candidate(_plan(), RETIRING_NO_PLANS).review_reason == ReviewReason.OPEN_FEEDBACK_WAIT
-
-
-def test_the_historical_planner_holds_live_work_back(specialist) -> None:
-    waiting = register_matter(2014)
-    _wait(waiting, specialist)
-    plan = historical_cutover.build_cutover_plan(cutover_year=2026)
-
-    held = next(c for c in plan.candidates if c.matter.pk == waiting.pk)
-    assert held.review_reason == historical_cutover.ReviewReason.OPEN_FEEDBACK_WAIT
-
-
-def test_the_historical_apply_re_asks_under_the_lock(specialist) -> None:
-    late = register_matter(2014)
-    plan = historical_cutover.build_cutover_plan(cutover_year=2026)
-    assert [c for c in plan.closable if c.matter.pk == late.pk]
-    _plan_overview(late, specialist)
-
-    result = historical_cutover.apply_cutover_plan(plan)
-
-    assert result.held_for_review == 1
-    late.refresh_from_db()
-    assert late.is_open
-    replanned = historical_cutover.build_cutover_plan(cutover_year=2026)
-    held = next(c for c in replanned.candidates if c.matter.pk == late.pk)
-    assert held.review_reason == historical_cutover.ReviewReason.PLANNED_WEBSITE_OVERVIEW
 
 
 # =========================================================================

@@ -135,10 +135,3 @@ def parse_date(value: Any, *, raw: str | None = None) -> ParsedDate:
         return _safe_date(year, month, day, RULE_SLASHED, text)
 
     return ParsedDate(raw=text, value=None, rule=RULE_UNPARSED)
-
-
-def response_interval_days(received: dt.date | None, deadline: dt.date | None) -> int | None:
-    """Days between arrival and deadline. Negative values are real and kept."""
-    if received is None or deadline is None:
-        return None
-    return (deadline - received).days

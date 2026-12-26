@@ -20,7 +20,7 @@ consequences and reversibility.
 | [0009](0009-design-token-foundation.md) | Design-token foundation | Accepted, amended 2026-10-08 (the light block is a supported theme chosen per browser, ADR 0147; dark stays the default and draws what it drew) |
 | [0010](0010-stage-1-interaction-and-browser-testing.md) | Stage-1 interaction model and browser testing | Accepted |
 | [0011](0011-next-action-and-submission-modelling.md) | NextAction and Submission modelling | Accepted |
-| [0012](0012-legacy-register-import.md) | Legacy register import architecture | Accepted |
+| [0012](0012-legacy-register-import.md) | Legacy register import architecture | Accepted; amended 2026-12-26: the modules that planned and wrote the load are removed, the data and its protection stay |
 | [0013](0013-search-projection-and-child-content.md) | The search projection, and why child content waits | Accepted |
 | [0014](0014-content-extraction-and-derivatives.md) | Content extraction and rebuildable derivatives | Accepted |
 | [0015](0015-historical-corpus-integration.md) | Historical corpus integration | Accepted; «the interactive upload path stays as narrow as it is» narrowed by 0125 for `.asice` and `.bdoc` |
@@ -94,7 +94,7 @@ consequences and reversibility.
 | [0082](0082-kaasamise-kuupaev-is-recorded-at-the-precision-it-is-known-to.md) | `Kaasamise kuupäev` is recorded at the precision it is known to | Accepted |
 | [0083](0083-a-feedback-deadline-is-a-dated-point-and-an-overview-can-arrive-published.md) | A feedback deadline is a dated point, and an overview can arrive already published | Accepted, amended 2026-09-16; the `Tagasiside tähtaeg` column retired from the rail by 0131 §13, the record kept |
 | [0084](0084-a-valine-seisukoht-is-a-dedicated-matter-activity.md) | `Väline seisukoht` is a dedicated Matter activity, and its source is the boundary | Accepted, amended 2026-09-16; §3 enforcement amended 2026-10-14 by 0167 (the last live file of a position stays) |
-| [0085](0085-an-overview-or-news-item-is-one-neutral-publication-activity.md) | An `Ülevaade / uudis` is one neutral publication activity, and any public web address will do | Accepted; §2's labelled link superseded by 0105 §3, its reason kept; «no title» narrowed by 0127 |
+| [0085](0085-an-overview-or-news-item-is-one-neutral-publication-activity.md) | An `Ülevaade / uudis` is one neutral publication activity, and any public web address will do | Accepted; §2's labelled link superseded by 0105 §3, its reason kept; «no title» narrowed by 0127; amended 2026-12-26: the register importer's exception ended with the importer |
 | [0086](0086-a-kaasamine-waits-for-answers-and-somebody-finishes-it.md) | A `Kaasamine` waits for answers, and somebody finishes it | Accepted; §6 extended by 0126 (`Lõpeta kaasamine` may also finish the open step, when ticked); §3 and §6 narrowed by 0132 (a round is open from creation, with or without a deadline); §5 amended 2026-10-14 by 0167 (`Saadud tagasiside` is indexed on the round's own row) |
 | [0087](0087-the-similar-matter-finder-extends-one-engine.md) | The similar-Matter finder extends one engine, and reaches `Uus teema` | Accepted; §4's GET amended to POST by 0108, the rest stands; note 2026-10-09: 0150 §3 adds a hand-picked related Teema beside the suggestions |
 | [0088](0088-uus-teema-is-manual-first.md) | `Uus teema` is manual-first: the reading is withdrawn, Saatja starts empty, Valdkond folds away | Accepted |
