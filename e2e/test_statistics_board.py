@@ -38,6 +38,17 @@ MEASURE = """() => {
           sideways: document.documentElement.scrollWidth - window.innerWidth};
 }"""
 
+#: The same once the tiles stand in so many columns, or after two seconds.
+SETTLED = f"""async (columns) => {{
+  let found;
+  for (let frame = 0; frame < 120; frame += 1) {{
+    await new Promise(requestAnimationFrame);
+    found = ({MEASURE})();
+    if (found.columns === columns && !found.overlaps) break;
+  }}
+  return found;
+}}"""
+
 
 def _tile(page, name: str):
     heading = page.get_by_role("heading", name=name, exact=True)
@@ -145,6 +156,17 @@ def test_tiles_neither_overlap_nor_widen_the_page(board, width, columns):
     found = page.evaluate(MEASURE)
     assert found["columns"] == columns
     assert found["sideways"] <= 0
+
+
+def test_the_tiles_follow_a_window_made_narrower_and_wider(board):
+    """No reload in between, as when a phone is turned."""
+    page = board
+    page.wait_for_load_state("networkidle")
+    for width, columns in ((1440, 3), (1000, 2), (390, 1), (1000, 2), (1440, 3)):
+        page.set_viewport_size({"width": width, "height": 900})
+        found = page.evaluate(SETTLED, columns)
+        assert (found["columns"], found["overlaps"]) == (columns, 0), width
+        assert found["sideways"] <= 0
 
 
 def test_a_tiles_view_is_kept_for_the_tile(board):
@@ -436,6 +458,19 @@ def test_a_tile_is_dragged_to_another_place(board, base_url):
     page.goto(f"{base_url}{BOARD}")
     _loaded(page)
     assert _names(page) == moved
+
+
+def test_a_tile_is_dragged_with_text_selected_and_the_page_left_at_once(board, base_url):
+    """The browser does not drag the selection instead, and the move is saved on the way out."""
+    page = board
+    page.set_viewport_size({"width": 1440, "height": 1600})
+    page.wait_for_load_state("networkidle")
+    page.evaluate("() => getSelection().selectAllChildren(document.querySelector('[data-board]'))")
+    _drag(page, _tile(page, BLOCKS[1]), _tile(page, BLOCKS[0]))
+    page.goto(f"{base_url}{BOARD}")
+    _loaded(page)
+    page.reload()
+    assert _names(page) == [BLOCKS[1], BLOCKS[0], *BLOCKS[2:]]
 
 
 def test_a_tile_let_go_out_of_sight_is_not_carried_on(board):

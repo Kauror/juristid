@@ -31,6 +31,7 @@
       body: body,
       credentials: "same-origin",
       redirect: "manual",
+      keepalive: true, // sent also when the page is left at that moment
       headers: HEADERS,
     });
   }
@@ -161,7 +162,8 @@
   }
 
   function columns() {
-    return window.getComputedStyle(board).gridTemplateColumns.split(" ").length;
+    // Not `gridTemplateColumns`: it counts a column a tile still stands in from a wider window.
+    return parseInt(window.getComputedStyle(board).getPropertyValue("--board-columns"), 10);
   }
 
   function place() {
@@ -643,6 +645,10 @@
     );
   }
 
+  // With text selected the browser would drag that instead, and take the pointer away.
+  board.addEventListener("dragstart", function (event) {
+    if (held) event.preventDefault();
+  });
   document.addEventListener("pointermove", function (event) {
     if (!held || event.pointerId !== held.pointer) return;
     if (!event.buttons) {
