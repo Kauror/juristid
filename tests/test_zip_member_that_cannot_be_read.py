@@ -41,7 +41,11 @@ def test_folders_in_a_zip_are_no_members():
 @pytest.mark.parametrize("method", METHODS)
 def test_a_damaged_member_is_the_ordinary_refusal(name, method):
     raw, start = _one(name, method)
-    assert reason("p.zip", bytes(raw)) in (None, RefusalReason.ZIP_MEMBER)
+    whole = reason("p.zip", bytes(raw))
+    if method in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+        assert whole in (None, RefusalReason.ZIP_MEMBER)
+    else:  # Not one the door unpacks a piece at a time, so not opened at all.
+        assert whole == RefusalReason.ZIP_UNREADABLE
     # The packed bytes; for LZMA after its own nine bytes of settings.
     first = start + (9 if method == zipfile.ZIP_LZMA else 0)
     raw[first : first + 12] = b"\xff" * 12

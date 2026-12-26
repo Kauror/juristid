@@ -240,6 +240,8 @@ class _ZipCheck:
         if info.flag_bits & 0x1:
             return Refusal(RefusalReason.ZIP_LOCKED)
         if _named_as_litter(name, info.filename):
+            if info.compress_type not in _PIECEWISE_METHODS:
+                return Refusal(RefusalReason.ZIP_UNREADABLE)
             with archive.open(info) as member:
                 if _is_litter(name, member.read(64)):
                     return None
