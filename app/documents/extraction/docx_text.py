@@ -223,14 +223,11 @@ class DocxText:
             width = 0
             for tc in (cell for cell in _walk(tr, frozenset({TC})) if cell.tag == TC):
                 span = _span(tc)
-                if tc.vMerge == "continue":
-                    # python-docx raises ValueError here (no row above, or no cell
-                    # starting at this column in it); so does this.
-                    if above is None or offset not in above:
-                        raise ValueError("no w:tc above to continue")
-                    root = above[offset]
-                else:
-                    root = tc
+                root = tc
+                if tc.vMerge == "continue" and above is not None:
+                    # With no cell starting at this column in the row above there
+                    # is nothing to continue: an ordinary cell, not a failed file.
+                    root = above.get(offset, tc)
                 roots.setdefault(offset, root)
                 root_span = _span(root)
                 width += root_span
