@@ -14,7 +14,9 @@ however many files the run reached. Everything else here already refuses that
 order: `_write_derivative` builds the new representation before demoting the
 old, and `_record_failure` deliberately leaves an existing ACTIVE derivative
 alone. So does this now. A version whose rebuild did not reach DONE keeps
-exactly what it had, and is named in the summary.
+exactly what it had, and is named in the summary. When the file reader itself
+is unavailable the run stops at once and the version it was on gets back the
+state it had, so a rebuild never turns the archive into a reading queue.
 
 What it does **not** touch: `DocumentVersion`, its bytes, its checksum, or the
 `EmailAttachmentLink` rows recording which message an attachment arrived in.
@@ -30,6 +32,7 @@ from __future__ import annotations
 from typing import Any
 
 from django.core.management.base import BaseCommand, CommandError
+from django.utils import timezone
 
 
 class Command(BaseCommand):
@@ -56,6 +59,7 @@ class Command(BaseCommand):
     def handle(self, *args: Any, **options: Any) -> None:
         from app.documents.enums import ExtractionState
         from app.documents.extraction.orchestrator import (
+            PARSER_UNAVAILABLE,
             claim_version,
             discard_inactive_derivatives,
             extract_document_version,
@@ -98,11 +102,32 @@ class Command(BaseCommand):
         rebuilt = 0
         kept = 0
         states: dict[str, int] = {}
-        for version in versions.iterator():
-            claimed = claim_version(version.pk, force=True)
-            if claimed is None:  # pragma: no cover - forced claims do not fail
+        for pk in versions.values_list("pk", flat=True).iterator():
+            # Read now rather than when the list was made: a long run would
+            # otherwise put back a state the row has since left.
+            before = (
+                DocumentVersion.objects.filter(pk=pk)
+                .values("extraction_state", "extraction_note", "extraction_attempts")
+                .first()
+            )
+            claimed = claim_version(pk, force=True)
+            if before is None or claimed is None:  # pragma: no cover - deleted or locked
                 continue
             report = extract_document_version(claimed)
+            if report.state == PARSER_UNAVAILABLE:
+                # Not a verdict on this file, and the next one would hear the
+                # same. The claim was handed back as PENDING; the file was not
+                # waiting before, so it gets back what it said before the claim.
+                if before["extraction_state"] != ExtractionState.PROCESSING:
+                    DocumentVersion.objects.filter(
+                        pk=pk,
+                        extraction_state=ExtractionState.PENDING,
+                        extraction_claimed_at__isnull=True,
+                    ).update(**before, updated_at=timezone.now())
+                raise CommandError(
+                    f"The file reader is not available; stopped after {rebuilt} rebuilt and "
+                    f"{kept} kept of {total}. The remaining versions were not touched."
+                )
             states[report.state] = states.get(report.state, 0) + 1
             if report.state == ExtractionState.DONE:
                 # The new representation is live; the one it replaced, and the
