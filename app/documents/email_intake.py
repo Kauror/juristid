@@ -330,6 +330,17 @@ def register_email_attachments(
     seen_here: dict[str, DocumentVersion] = {}
     created = 0
 
+    # Every lock this message needs, in one order whatever order it lists its
+    # files in: two messages with the same files read at once then wait for each
+    # other in turn, never both at once.
+    digests = {
+        ordinal: hashlib.sha256(attachments[ordinal - 1].content).hexdigest()
+        for ordinal, decision in decisions.items()
+        if decision.left_out is None and ordinal not in existing
+    }
+    for sha256 in sorted(set(digests.values())):
+        _serialise_same_bytes(matter_id=matter.pk, sha256=sha256)
+
     with separate_operation(email_intake_operation_id(parent_version)):
         for ordinal, attachment in enumerate(attachments, start=1):
             if ordinal in existing:
@@ -374,7 +385,7 @@ def register_email_attachments(
                 )
                 continue
 
-            digest = hashlib.sha256(attachment.content).hexdigest()
+            digest = digests[ordinal]
             if is_repeated_signature_image(
                 filename=attachment.filename,
                 mime_type=mime_type,
@@ -393,7 +404,6 @@ def register_email_attachments(
                     ordinal,
                 )
                 continue
-            _serialise_same_bytes(matter_id=matter.pk, sha256=digest)
             same = seen_here.get(digest) or _current_copy_on_matter(
                 matter=matter, sha256=digest, visibility_override=visibility
             )
