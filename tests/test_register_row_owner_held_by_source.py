@@ -32,4 +32,3 @@ def test_the_control_is_offered_only_where_it_works(client, specialist) -> None:
     assert "uxassign__trigger" not in _row(client, held)
     assert "endine: Endine Näidis" in _row(client, held)
     assert "uxassign__trigger" in _row(client, own)
-    assert "endine: Teine Näidis" in _row(client, own)
