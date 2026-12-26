@@ -8,7 +8,7 @@ figures, so nothing under it moves when `board.html` asks for them after the las
   <summary class="foldout__trigger"><h2 class="boardhints__title">Soovitused</h2></summary>
   <ul class="boardhints__list">
     {% for hint in suggestions %}
-      <li class="boardhints__item" data-board-hint>
+      <li class="boardhints__item{% if hint.rows %} boardhints__item--rows{% endif %}" data-board-hint>
         <h3 class="boardhints__name" id="soovitus-{{ hint.key }}-nimi">{{ hint.name }}</h3>
         <div class="boardhints__figure" id="soovitus-{{ hint.key }}"></div>
         <div class="boardhints__actions">

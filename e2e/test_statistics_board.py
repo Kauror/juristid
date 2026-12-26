@@ -393,7 +393,9 @@ def test_the_pen_shows_the_settings_and_puts_them_away(board, base_url):
     page.get_by_role("link", name="Muuda töölauda").press("Enter")
     done = page.get_by_role("link", name="Valmis")
     expect(done).to_be_focused()
+    place = page.locator("[data-board]").bounding_box()
     expect(page.locator(".boardhints__number").first).to_be_visible()
+    assert page.locator("[data-board]").bounding_box() == place, "the figures move nothing"
     expect(page.locator(".board__menu > summary").first).to_be_visible()
     assert [url for url in asked if "/plokk/" in url] == [], "the tiles are not read again"
     page.reload()  # it stays as it was
@@ -404,6 +406,7 @@ def test_the_pen_shows_the_settings_and_puts_them_away(board, base_url):
 
 
 def _drag(page, tile, onto, *, drop: bool = True) -> None:
+    page.wait_for_load_state("networkidle")  # nothing arrives that could move the grip
     grip = tile.locator("[data-board-grip]").bounding_box()
     page.mouse.move(grip["x"] + 8, grip["y"] + 8)
     page.mouse.down()
@@ -444,6 +447,7 @@ def test_a_tile_let_go_out_of_sight_is_not_carried_on(board):
     page.evaluate(
         "() => window.addEventListener('pointerup', e => e.stopImmediatePropagation(), true)"
     )
+    page.wait_for_load_state("networkidle")
     grip = _tile(page, BLOCKS[1]).locator("[data-board-grip]").bounding_box()
     for early in (True, False):  # let go before it moved, and while it was carried
         page.mouse.move(grip["x"] + 8, grip["y"] + 8)

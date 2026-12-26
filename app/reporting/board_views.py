@@ -109,7 +109,7 @@ def show(request: HttpRequest) -> HttpResponse:
                 for tile in tiles
             ],
             "suggestions": [
-                {"key": key, "name": name}
+                {"key": key, "name": name, "rows": not board_blocks.BLOCKS[key].is_own}
                 for key, name in board_blocks.SUGGESTIONS.items()
                 if key in may_suggest - hidden
             ],

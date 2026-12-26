@@ -113,7 +113,9 @@ def test_a_chart_segment_opens_the_records_behind_it(page, base_url, screenshots
     page.wait_for_load_state("networkidle")
 
     expect(page.get_by_role("heading", name="Teemad")).to_be_visible()
-    expect(page.locator(".topband__context")).to_contain_text(f"{expected} teemat")
+    expect(page.locator(".topband__context")).to_contain_text(
+        re.compile(rf"\b{re.escape(expected)} teema")
+    )
     screenshots(page, "statistika-drillthrough")
 
 

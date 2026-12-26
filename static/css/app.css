@@ -21315,10 +21315,14 @@ button.rangepicker__item.is-active {
   }
 }
 
-/* Room for a number, so the row hardly moves when the figures arrive. */
+/* Room for a number, or for three rows, so nothing moves when the figures arrive. */
 .boardhints__figure {
   min-height: 32px;
   margin: var(--spacing-1) 0;
+}
+
+.boardhints__item--rows .boardhints__figure {
+  min-height: 60px;
 }
 
 .boardhints__number {
