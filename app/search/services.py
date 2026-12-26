@@ -83,7 +83,11 @@ from django.db.models import (
 from django.db.models.expressions import Expression
 from django.db.models.functions import Coalesce, Collate, Greatest, Lower, RowNumber, TruncDate
 
-from app.core.authorization import projected_visibility_q, scope_for_user
+from app.core.authorization import (
+    projected_visibility_q,
+    restricted_is_left_out,
+    scope_for_user,
+)
 from app.core.derived_visibility import projected_derivation_q
 from app.core.text import normalize_for_matching
 from app.documents.inline import FileLink, file_link
@@ -95,6 +99,7 @@ from app.search.models import (
     SearchDocument,
     SearchSourceKind,
 )
+from app.search.read_scope import normal_rows_q
 
 
 class WordSimilarity(Func):
@@ -721,7 +726,11 @@ def visible_documents(user: Any) -> QuerySet[SearchDocument]:
     # live row for the same reason.
     from app.submissions.enums import SubmissionStatus
 
-    return documents.exclude(submission__status=SubmissionStatus.REGISTERED_IN_ERROR).filter(
+    documents = documents.exclude(submission__status=SubmissionStatus.REGISTERED_IN_ERROR)
+    if scope.is_authenticated and restricted_is_left_out():
+        # The same rows as the condition below gives this scope, without its joins.
+        return documents.filter(normal_rows_q())
+    return documents.filter(
         projected_visibility_q(
             scope,
             kind_field="source_kind",
