@@ -32,8 +32,10 @@ from __future__ import annotations
 import hashlib
 import io
 import logging
+import os
 from collections.abc import Iterator
 from contextlib import AbstractContextManager, contextmanager
+from pathlib import Path
 from typing import IO, Any
 
 from django.core.files.base import File
@@ -203,12 +205,41 @@ def store_body(storage: Any, name: str, body: UploadBody) -> tuple[str, str]:
         key = storage.save(name, digesting)
         if digesting.consumed != body.size:
             raise BodyChanged(BODY_CHANGED)
+        _flush_to_disk(storage, key)
     except BaseException:
         _delete_quietly(storage, key)
         if key != name:  # pragma: no cover - a fresh name is never taken
             _delete_quietly(storage, name)
         raise
     return key, digesting.digest.hexdigest()
+
+
+def _flush_to_disk(storage: Any, key: str) -> None:
+    """Wait until the object is on the disk, before a row is written that names it.
+
+    The database flushes its own commit. Without this, a power cut seconds after
+    a save leaves a row whose bytes were still only in memory. The folders are
+    flushed too, up to the storage's own, because a new file's name is in its
+    folder. Not every backend keeps objects at a path; those that do not have
+    nothing here to flush.
+    """
+    try:
+        path = Path(storage.path(key))
+        root = Path(storage.path(""))
+    except NotImplementedError:
+        return
+    with path.open("rb+") as stored:
+        os.fsync(stored.fileno())
+    if os.name == "nt":
+        return  # Windows has no flush for a folder.
+    for folder in path.parents:
+        descriptor = os.open(folder, os.O_RDONLY)
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+        if folder == root:
+            break
 
 
 def _delete_quietly(storage: Any, key: str) -> None:
