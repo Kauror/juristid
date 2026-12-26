@@ -2968,6 +2968,17 @@
    *
    * Delegated, so it costs nothing per editor and survives every HTMX swap.
    */
+  /* The form's one submit button, when that button's own name and value say what
+   * is being saved: a save without it would arrive without its answer. With
+   * several, no one of them is the save, and the form is sent as before. */
+  function namedSubmitOf(form, from) {
+    var submits = Array.prototype.filter.call(form.elements, function (control) {
+      return control.type === "submit";
+    });
+    var only = submits.length === 1 ? submits[0] : null;
+    return only && only.name && !only.disabled && from.matches("input, select, textarea") ? only : undefined;
+  }
+
   document.addEventListener("keydown", function (event) {
     if (!event.target.closest) {
       return;
@@ -2983,7 +2994,7 @@
         return;
       }
       event.preventDefault();
-      form.requestSubmit();
+      form.requestSubmit(namedSubmitOf(form, event.target));
       return;
     }
     /* Escape that something inside the form has already handled — the
