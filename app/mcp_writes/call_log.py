@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import math
 import re
 import uuid
 from typing import Any
@@ -48,13 +49,23 @@ class InvalidRecord(ValueError):
     """The request was not a call record this log accepts."""
 
 
+#: What PostgreSQL's jsonb or UTF-8 refuses: NUL and half of a surrogate pair.
+_UNSTORABLE = re.compile("[\x00\ud800-\udfff]")
+
+
+def _storable(text: str) -> str:
+    return _UNSTORABLE.sub("", text)
+
+
 def _scalar(value: Any) -> Any:
     if isinstance(value, bool) or value is None:
         return value
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
     if isinstance(value, (int, float)):
         return value
     if isinstance(value, str):
-        return " ".join(value.split())[:MAX_TEXT_CHARS]
+        return " ".join(_storable(value).split())[:MAX_TEXT_CHARS]
     return None
 
 
@@ -70,11 +81,11 @@ def _flat(item: dict[Any, Any]) -> dict[str, Any]:
     for key, value in list(item.items())[:MAX_KEYS]:
         value = _plain(value)
         if isinstance(value, list):
-            kept[str(key)[:MAX_KEY_CHARS]] = [
+            kept[_storable(str(key))[:MAX_KEY_CHARS]] = [
                 _scalar(v) for v in value[:MAX_LIST_ITEMS] if not isinstance(v, (dict, list))
             ]
         elif not isinstance(value, dict):
-            kept[str(key)[:MAX_KEY_CHARS]] = _scalar(value)
+            kept[_storable(str(key))[:MAX_KEY_CHARS]] = _scalar(value)
     return kept
 
 
@@ -90,7 +101,7 @@ def sanitise_arguments(arguments: Any) -> dict[str, Any]:
         return {}
     kept: dict[str, Any] = {}
     for key, value in list(arguments.items())[:MAX_KEYS]:
-        name = str(key)[:MAX_KEY_CHARS]
+        name = _storable(str(key))[:MAX_KEY_CHARS]
         if isinstance(value, list):
             items = []
             for item in value[:MAX_LIST_ITEMS]:
