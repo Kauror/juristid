@@ -7,15 +7,20 @@ import zipfile
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.urls import reverse
 from django.utils import timezone
 
+from app.audit.enums import ChangeEventType
+from app.audit.models import ChangeEvent
 from app.documents.email_intake import attachments_of
 from app.documents.extraction.orchestrator import extract_document_version
 from app.documents.models import Document
 from app.matters.workspace import add_matter_koda_opinion
+from app.submissions.models import Submission
 from app.submissions.services import void_mistaken_registration
 from tests import factories
 from tests import synthetic_corpus as corpus
+from tests.test_koda_proposal_create_flow import pdf, sent_fields
 from tests.test_left_out_attachments import ASICE, EML, message, package
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("evidence_root")]
@@ -60,6 +65,36 @@ def test_a_container_sent_with_the_opinion_holds_nothing_back(normal_matter, spe
     )
     (container,) = Document.objects.filter(matter=normal_matter, title="allkirjastatud.asice")
     extract_document_version(container.current_version)
+
+    void_mistaken_registration(submission=opinion, actor=specialist, with_files=True)
+
+    assert _live(normal_matter) == set()
+
+
+def test_files_added_with_a_new_teema_stay(client, specialist) -> None:
+    ministry = factories.OrganisationFactory()
+    client.force_login(specialist)
+    client.post(
+        reverse("matters:matter_create"),
+        sent_fields("Oma pöördumine", ministry, files=[pdf("kiri.pdf"), pdf("lisa.pdf", "Lisa")]),
+    )
+    opinion = Submission.objects.get(matter__title="Oma pöördumine")
+    before = _live(opinion.matter)
+    assert len(before) == 2
+
+    void_mistaken_registration(submission=opinion, actor=specialist, with_files=True)
+
+    assert _live(opinion.matter) == before
+
+
+def test_an_opinion_added_later_still_takes_its_file(normal_matter, specialist) -> None:
+    """The Teema's own save is told by its moment; a minute later is another save."""
+    ChangeEvent.objects.create(
+        event_type=ChangeEventType.MATTER_CREATED,
+        matter=normal_matter,
+        occurred_at=timezone.now() - dt.timedelta(minutes=1),
+    )
+    opinion = _opinion(normal_matter, specialist, {"teine.pdf": corpus.government_pdf()})
 
     void_mistaken_registration(submission=opinion, actor=specialist, with_files=True)
 

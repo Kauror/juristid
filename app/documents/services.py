@@ -18,6 +18,7 @@ import logging
 import posixpath
 import uuid
 from collections.abc import Sequence
+from datetime import timedelta
 from typing import Any
 
 from django.conf import settings
@@ -1449,11 +1450,7 @@ def remove_files_of_deleted_opinion(*, submission: Any, matter: Any, actor: Any)
         object_id=submission.pk,
         operation_id__isnull=False,
     ).values_list("operation_id", flat=True)
-    saves = set(sends) - set(
-        ChangeEvent.objects.filter(
-            event_type=ChangeEventType.MATTER_CREATED, operation_id__in=sends
-        ).values_list("operation_id", flat=True)
-    )
+    saves = set(sends) - _saves_that_filed_the_matter(matter)
     if not saves:
         return []
     added = set(
@@ -1489,6 +1486,37 @@ def remove_files_of_deleted_opinion(*, submission: Any, matter: Any, actor: Any)
         leaving.append(locked)
     leaving = _without_files_a_message_carried(leaving)
     return [_take_off(locked, matter=matter, actor=actor) for locked in leaving]
+
+
+#: How soon after «Teema loodud» the files of that same save are recorded: at
+#: once. Nobody opens the new Teema and files an opinion on it this fast.
+_FILED_WITH_THE_MATTER = timedelta(seconds=5)
+
+
+def _saves_that_filed_the_matter(matter: Any) -> set[Any]:
+    """The operation that filed the files of `Uus teema`, if there was one.
+
+    «Teema loodud» stands outside that operation, so that `Teema käik` tells the
+    two apart (`app.matters.intake`), and what ties them is the moment.
+    """
+    from app.audit.models import ChangeEvent
+
+    created = (
+        ChangeEvent.objects.filter(matter=matter, event_type=ChangeEventType.MATTER_CREATED)
+        .order_by("occurred_at")
+        .values_list("occurred_at", flat=True)
+        .first()
+    )
+    if created is None:
+        return set()
+    return set(
+        ChangeEvent.objects.filter(
+            matter=matter,
+            event_type=ChangeEventType.DOCUMENT_CREATED,
+            operation_id__isnull=False,
+            occurred_at__range=(created, created + _FILED_WITH_THE_MATTER),
+        ).values_list("operation_id", flat=True)
+    )
 
 
 def _without_files_a_message_carried(leaving: list[Document]) -> list[Document]:
