@@ -62,15 +62,20 @@ class Delivery:
     delivered: bool
     #: "sent", "disabled", "no_link_base", "no_recipient" or "transport_error".
     reason: str
+    #: Whether there was a link to send, and so one to cancel.
+    link_made: bool = True
 
     @property
     def message_et(self) -> str:
+        if not self.link_made:
+            return (
+                "E-kirjade saatmine on selles keskkonnas välja lülitatud: linke ei saadeta "
+                "ega kuvata."
+            )
         return {
             "sent": "E-kiri saadeti.",
             "disabled": "E-kirjade saatmine on selles keskkonnas välja lülitatud. "
             "Linki ei saadetud ega kuvata, ja see tühistati.",
-            "off": "E-kirjade saatmine on selles keskkonnas välja lülitatud: linke ei saadeta "
-            "ega kuvata.",
             "no_link_base": "E-kirja ei saadetud: rakenduse avalik aadress on seadistamata. "
             "Link tühistati.",
             "no_recipient": "E-kirja ei saadetud: kontol puudub e-posti aadress. Link tühistati.",
@@ -137,6 +142,19 @@ def send_credential_link(
         actor=actor,
         subject=user,
         succeeded=delivery.delivered,
+        detail={"purpose": str(purpose), "outcome": delivery.reason},
+    )
+    return delivery
+
+
+def delivery_is_off(*, user: User, purpose: str, actor: User | None) -> Delivery:
+    """The answer, audited the same, when no link was made because mail is off."""
+    delivery = Delivery(False, "disabled", link_made=False)
+    record_security_event(
+        event_type=SecurityEventType.ACCOUNT_EMAIL_DELIVERY,
+        actor=actor,
+        subject=user,
+        succeeded=False,
         detail={"purpose": str(purpose), "outcome": delivery.reason},
     )
     return delivery

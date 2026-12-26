@@ -747,7 +747,7 @@ def send_setup_link(*, actor: Actor, user: User) -> LinkOutcome:
     delivery = (
         _mail_issued(user=user, purpose=purpose, issued=issued, actor=actor)
         if issued is not None
-        else mail.Delivery(False, "off")
+        else mail.delivery_is_off(user=user, purpose=purpose, actor=actor)
     )
     outcome = LinkOutcome(delivery=delivery, purpose=str(purpose))
     if not inviting:
