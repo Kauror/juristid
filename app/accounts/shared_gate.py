@@ -604,7 +604,7 @@ def read_persona(request: HttpRequest) -> None:
     session = request.session
     if hasattr(request, "_cached_user") or not session.get(HASH_SESSION_KEY):
         return
-    backend = session.get(BACKEND_SESSION_KEY)
+    backend = str(session.get(BACKEND_SESSION_KEY) or "")
     if backend not in settings.AUTHENTICATION_BACKENDS:
         return
     user: Any = load_backend(backend).get_user(session.get(SESSION_KEY))
