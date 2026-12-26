@@ -69,6 +69,8 @@ class Delivery:
             "sent": "E-kiri saadeti.",
             "disabled": "E-kirjade saatmine on selles keskkonnas välja lülitatud. "
             "Linki ei saadetud ega kuvata, ja see tühistati.",
+            "off": "E-kirjade saatmine on selles keskkonnas välja lülitatud: linke ei saadeta "
+            "ega kuvata.",
             "no_link_base": "E-kirja ei saadetud: rakenduse avalik aadress on seadistamata. "
             "Link tühistati.",
             "no_recipient": "E-kirja ei saadetud: kontol puudub e-posti aadress. Link tühistati.",

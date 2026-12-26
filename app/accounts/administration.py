@@ -46,6 +46,8 @@ account is never deleted and never merged.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import dataclass
 from typing import Any, cast
 
@@ -734,9 +736,19 @@ def send_setup_link(*, actor: Actor, user: User) -> LinkOutcome:
                 if user.has_local_password
                 else CredentialTokenPurpose.ACTIVATION
             )
-        issued = _issue_for_mail(user=user, purpose=purpose, actor=actor)
+        # With e-mail off nothing can be sent, so no link is made: making one would end the
+        # link an operator may already have handed over.
+        issued = (
+            _issue_for_mail(user=user, purpose=purpose, actor=actor)
+            if mail.delivery_enabled()
+            else None
+        )
 
-    delivery = _mail_issued(user=user, purpose=purpose, issued=issued, actor=actor)
+    delivery = (
+        _mail_issued(user=user, purpose=purpose, issued=issued, actor=actor)
+        if issued is not None
+        else mail.Delivery(False, "off")
+    )
     outcome = LinkOutcome(delivery=delivery, purpose=str(purpose))
     if not inviting:
         return outcome
@@ -744,7 +756,8 @@ def send_setup_link(*, actor: Actor, user: User) -> LinkOutcome:
     with transaction.atomic():
         user = User.objects.select_for_update().get(pk=user.pk)
         if (
-            delivery.delivered
+            issued is not None
+            and delivery.delivered
             and user.provisioning_state == ProvisioningState.PENDING
             and tokens.is_live(issued.record)
         ):
@@ -842,6 +855,17 @@ def overrides_after(
     return result, moved
 
 
+#: The sentence other forms use for the same thing (`app/matters/removal.py`).
+ACCOUNT_CONFLICT = "Kirjet on vahepeal mujal muudetud. Värskenda lehte ja proovi uuesti."
+
+
+def account_revision(user: User) -> str:
+    """What the account page's form edits, as one short value: the name, role and permissions."""
+    overrides = capabilities.clean_overrides(user.capability_overrides)
+    state = json.dumps([user.display_name, user.role, overrides], sort_keys=True)
+    return hashlib.sha256(state.encode()).hexdigest()[:32]
+
+
 @transaction.atomic
 def update_account(
     *,
@@ -850,11 +874,14 @@ def update_account(
     display_name: str,
     role: str,
     wanted: dict[str, bool],
+    expected_revision: str = "",
 ) -> AccountChange:
     """Save the account page: the name, the role and the permission toggles.
 
     ``wanted`` maps each capability to whether the person should hold it after
     the save. Only the difference from the role's default is stored.
+    ``expected_revision`` is `account_revision` of the page the wishes were made
+    on: when somebody else saved the account since, nothing is written.
     """
     actor = _begin(actor, Capability.MANAGE_ACCOUNTS, subject=user, action="update_account")
     user = User.objects.select_for_update().get(pk=user.pk)
@@ -864,6 +891,9 @@ def update_account(
         _require_actor(
             actor, Capability.DELEGATE_ADMINISTRATION, subject=user, action="update_account"
         )
+
+    if expected_revision and expected_revision != account_revision(user):
+        raise AdministrationRefused(ACCOUNT_CONFLICT)
 
     unknown = set(wanted) - set(capabilities.ALL_CAPABILITIES)
     if unknown:
