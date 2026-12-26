@@ -23,8 +23,9 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-from app.core.management.commands.seed_e2e_data import OPEN_TITLE
+from app.core.management.commands.seed_e2e_data import OPEN_TITLE, OVERDUE_TITLE, REVIEW_DUE_TITLE
 from e2e.conftest import (
+    MARTIN,
     SANDRA,
     create_matter,
     document_overflows,
@@ -796,27 +797,18 @@ def test_an_overdue_deadline_is_coloured_and_a_passed_review_is_not(page, base_u
     in the same colour. A same-specificity rule written after the modifiers had
     flattened them both to the neutral text colour.
     """
-    sign_in(page, base_url, SANDRA)
-    page.goto(f"{base_url}/minu-asjad/")
-    page.wait_for_load_state("networkidle")
-
-    colours = page.evaluate(
-        """() => {
-            const pick = sel => {
-              const el = document.querySelector(sel);
-              return el ? getComputedStyle(el).color : null;
-            };
-            return {
-              overdue: pick('.workrow2__date--overdue'),
-              review: pick('.workrow2__date--review'),
-              neutral: getComputedStyle(document.body).color,
-            };
-        }"""
-    )
-    assert colours["overdue"] and colours["review"], "the seeded world needs one of each"
-    assert colours["overdue"] != colours["neutral"], (
-        "an overdue deadline renders in the ordinary text colour"
-    )
+    colours = {}
+    # The seeded overdue deadline is Martin's, the passed review Sandra's.
+    for persona, title, modifier in (
+        (MARTIN, OVERDUE_TITLE, "overdue"),
+        (SANDRA, REVIEW_DUE_TITLE, "review"),
+    ):
+        sign_in(page, base_url, persona)
+        page.goto(f"{base_url}/minu-asjad/")
+        date = page.locator(".workrow2", has_text=title).locator(f".workrow2__date--{modifier}")
+        colours[modifier] = date.first.evaluate("el => getComputedStyle(el).color")
+    neutral = page.evaluate("() => getComputedStyle(document.body).color")
+    assert colours["overdue"] != neutral, "an overdue deadline renders in the ordinary text colour"
     assert colours["review"] != colours["overdue"], (
         "a passed review date renders as though it were late"
     )
