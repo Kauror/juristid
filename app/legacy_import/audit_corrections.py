@@ -139,14 +139,15 @@ def _day(value: str) -> datetime.date:
 
 
 def _matter(reference: str) -> Any:
+    from app.legacy_import.postipoiss import _reference
     from app.matters.enums import MatterDataClass
     from app.matters.models import Matter
 
-    year, _, number = (reference or "").partition("_")
-    if not (year.isdigit() and number.isdigit()):
+    pair = _reference(reference)
+    if pair is None:
         raise DomainError(f"Teema viide {reference!r} ei ole kujul aasta_number.")
     matter = (
-        Matter.objects.filter(reference_year=int(year), reference_number=int(number))
+        Matter.objects.filter(reference_year=pair[0], reference_number=pair[1])
         .exclude(data_class=MatterDataClass.TEST)
         .first()
     )
@@ -193,7 +194,7 @@ def _addressees(submission: Any) -> list[Any]:
 
 
 def _detach_letter(pairing: Any, *, how: str, note: str, actor: Any) -> None:
-    from app.legacy_import.opinion_binary import OpinionArchiveMatterLink
+    from app.legacy_import.postipoiss import remove_letter_links
     from app.legacy_import.postipoiss_models import PairingState
 
     old_matter = pairing.matter
@@ -202,11 +203,7 @@ def _detach_letter(pairing: Any, *, how: str, note: str, actor: Any) -> None:
     pairing.decided_at = timezone.now()
     pairing.note = (f"{pairing.note}\n{note}" if pairing.note else note)[:2000]
     if how == "background":
-        OpinionArchiveMatterLink.objects.filter(
-            matter=old_matter,
-            binary__in=[f.binary_id for f in pairing.letter.files.all()],
-            note=f"Postipoiss {pairing.letter.kirja_id}",
-        ).delete()
+        remove_letter_links(pairing.letter, old_matter)
         pairing.state = PairingState.BACKGROUND
         pairing.matter = None
         pairing.joined_existing = False
@@ -250,7 +247,6 @@ def _void(row: dict[str, Any], actor: Any, report: AuditCorrectionReport) -> Non
 
 def _move(row: dict[str, Any], actor: Any, report: AuditCorrectionReport) -> None:
     from app.legacy_import import postipoiss
-    from app.legacy_import.opinion_binary import OpinionArchiveMatterLink
     from app.legacy_import.postipoiss_models import PairingState, PostipoissPairing
     from app.submissions.enums import SubmissionStatus
     from app.submissions.services import void_mistaken_registration
@@ -281,11 +277,7 @@ def _move(row: dict[str, Any], actor: Any, report: AuditCorrectionReport) -> Non
         and submission.status == SubmissionStatus.SENT
     ):
         void_mistaken_registration(submission=submission, actor=actor, reason=reason)
-    OpinionArchiveMatterLink.objects.filter(
-        matter=old,
-        binary__in=[f.binary_id for f in pairing.letter.files.all()],
-        note=f"Postipoiss {kirja_id}",
-    ).delete()
+    postipoiss.remove_letter_links(pairing.letter, old)
     pairing.state = PairingState.PENDING
     pairing.matter = None
     pairing.submission = None
