@@ -12,7 +12,7 @@ nothing has read the new ones since. This step reads them every night, **bounded
   deadline (``JURISTID_STEP_DEADLINE``, set by `app.core.nightly_bounded`), so a night with a
   large import finishes the rest on the following nights instead of running into the hard
   budget;
-* one file at a time, oldest first, through the worker's own claim and publish
+* one file at a time, the smallest first, through the worker's own claim and publish
   (`extraction.orchestrator`): one bad file ends FAILED and the step goes on; a killed step
   loses nothing (its claim goes stale and is taken again).
 
@@ -107,7 +107,14 @@ def run(*, limit: int, dry_run: bool = False) -> dict[str, Any]:
             if deadline is not None and time.time() > deadline - MARGIN_SECONDS:
                 stopped = DEADLINE
                 break
-            candidate = pending_versions().exclude(pk__in=skipped).first()
+            # The smallest first: a few long scans take a whole night between them,
+            # and every other new file would wait behind them to become searchable.
+            candidate = (
+                pending_versions()
+                .exclude(pk__in=skipped)
+                .order_by("size_bytes", "created_at")
+                .first()
+            )
             if candidate is None:
                 stopped = EMPTY
                 break

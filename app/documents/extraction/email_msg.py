@@ -42,7 +42,8 @@ logger = logging.getLogger(__name__)
 
 class MsgParser:
     name = "msg"
-    version = "1"
+    # 2: recipients come from the message's own recipient list.
+    version = "2"
     mime_types = frozenset({"application/vnd.ms-outlook"})
 
     def parse(self, source: SourceFile) -> ParseResult:
@@ -85,9 +86,9 @@ class MsgParser:
         parsed.subject = budget.charge(normalise(_text(message, "subject")))
         from_name, from_email = _sender(message)
         parsed.from_name, parsed.from_email = budget.charge(from_name), budget.charge(from_email)
-        parsed.to = budget.charge_all(address_list(_text(message, "to")))
-        parsed.cc = budget.charge_all(address_list(_text(message, "cc")))
-        parsed.bcc = budget.charge_all(address_list(_text(message, "bcc")))
+        parsed.to = budget.charge_all(_recipients(message, "to"))
+        parsed.cc = budget.charge_all(_recipients(message, "cc"))
+        parsed.bcc = budget.charge_all(_recipients(message, "bcc"))
         parsed.sent_at = _sent_at(message)
         parsed.message_id = budget.charge(normalise(_text(message, "messageId")))
         parsed.in_reply_to = budget.charge(normalise(_text(message, "inReplyTo")))
@@ -127,6 +128,58 @@ def _text(message: object, attribute: str) -> str:
     if isinstance(value, bytes):
         return value.decode("utf-8", errors="replace")
     return str(value)
+
+
+#: MAPI's recipient types (PidTagRecipientType), by the header each one is.
+_RECIPIENT_TYPES = {"to": 1, "cc": 2, "bcc": 3}
+
+
+def _recipients(message: object, field: str) -> list[str]:
+    """Everybody in one address field, one display string each.
+
+    `extract-msg` answers ``to``, ``cc`` and ``bcc`` as one line joined by
+    semicolons, with the commas of the original header turned into semicolons as
+    well, "Surname, Given name" included. Address syntax separates by commas, so
+    a line with two recipients read as none. The message's own recipient table
+    needs no splitting. An internal recipient may have only an Exchange path
+    there; the transport header then has the real address, when there is one.
+    """
+    table = _recipient_table(message, field)
+    if table and all("@" in entry for entry in table):
+        return table
+    header: list[str] = []
+    if _text(message, "headerText"):
+        try:
+            header = address_list(str(message.header.get(field) or ""))  # type: ignore[attr-defined]
+        except Exception:
+            header = []
+    if len(header) >= max(len(table), 1) and all("@" in entry for entry in header):
+        return header
+    if table or header:
+        return table or header
+    line = _text(message, field)
+    return [entry for part in line.split(";") for entry in address_list(part)]
+
+
+def _recipient_table(message: object, field: str) -> list[str]:
+    try:
+        recipients = list(getattr(message, "recipients", None) or [])
+    except Exception:
+        return []
+    found: list[str] = []
+    for recipient in recipients:
+        kind = getattr(recipient, "type", None)
+        if kind is None or int(kind) != _RECIPIENT_TYPES[field]:
+            continue
+        name = normalise(_text(recipient, "name")).strip("'\"")
+        address = normalise(_text(recipient, "email"))
+        if "@" not in address:
+            address = ""
+        if name and address and name.lower() != address.lower():
+            found.append(f"{name} <{address}>")
+        elif name or address:
+            found.append(address or name)
+    return found
 
 
 def _sender(message: object) -> tuple[str, str]:

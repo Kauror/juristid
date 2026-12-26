@@ -20,7 +20,7 @@ import itertools
 import logging
 import re
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING, Any
 
 from django.conf import settings
@@ -58,7 +58,8 @@ logger = logging.getLogger(__name__)
 class PdfParser:
     name = "pdf"
     # 2: native text read by PDFium first, pypdf as the fallback (W4-03).
-    version = "2"
+    # 3: a page the OCR engine fails on no longer refuses the file.
+    version = "3"
     mime_types = frozenset({"application/pdf"})
 
     def parse(self, source: SourceFile) -> ParseResult:
@@ -114,11 +115,14 @@ class PdfParser:
         ocr_version = ""
         ocr_note = ""
         reduced_note = ""
+        failed: dict[int, ExtractionFailed] = {}
         if thin and ocr_is_available():
             try:
                 ocr_version = ocr_engine_version()
-                ocr_text, reduced = _ocr_pages(source.content, thin, limits)
+                ocr_text, reduced = _ocr_pages(source.content, thin, limits, failed)
                 reduced_note = _reduced_resolution_note(reduced)
+                # In the refusal's own words, once each.
+                ocr_note = " ".join(dict.fromkeys(error.detail for error in failed.values()))
             except OcrUnavailable as error:  # pragma: no cover - probed above
                 ocr_note = f"OCR ei olnud kättesaadav: {error}"
         elif thin:
@@ -159,6 +163,8 @@ class PdfParser:
         # empty success. "Extraction complete, no text" and "extraction never
         # looked" are indistinguishable to everybody downstream.
         if not fragments:
+            if failed:
+                raise next(iter(failed.values()))
             raise ExtractionFailed(
                 "no_text_layer",
                 "PDF-ist ei leitud teksti ja OCR ei andnud tulemust. "
@@ -178,6 +184,7 @@ class PdfParser:
                     "page_count": page_count,
                     "pages_with_text": len(fragments),
                     "pages_from_ocr": ocr_pages,
+                    **({"pages_ocr_failed": list(failed)} if failed else {}),
                     "ocr_engine": ocr_version,
                     "ocr_languages": settings.EXTRACTION_OCR_LANGUAGES if ocr_pages else "",
                 },
@@ -511,8 +518,23 @@ def _page_fonts_doubtful(
         return True
 
 
-_CMAP_SECTION = re.compile(rb"begin(bfchar|bfrange)(.*?)end\1", re.DOTALL)
+_CMAP_BEGIN = re.compile(rb"begin(bfchar|bfrange)")
 _CMAP_TOKEN = re.compile(rb"<([0-9A-Fa-f\s]*)>|\[|\]")
+
+
+def _cmap_sections(data: bytes) -> Iterator[tuple[bytes, bytes]]:
+    """Each ``begin… end…`` section, in one pass however many are never closed."""
+    unclosed: set[bytes] = set()
+    begin = _CMAP_BEGIN.search(data)
+    while begin is not None:
+        kind, at = begin.group(1), begin.end()
+        end = -1 if kind in unclosed else data.find(b"end" + kind, at)
+        if end < 0:
+            unclosed.add(kind)
+        else:
+            yield kind, data[at:end]
+            at = end
+        begin = None if len(unclosed) == 2 else _CMAP_BEGIN.search(data, at)
 
 
 def _tounicode_names(data: bytes) -> frozenset[int]:
@@ -529,7 +551,7 @@ def _tounicode_names(data: bytes) -> frozenset[int]:
             if unit in wanted and (unit or source):
                 found.add(unit)
 
-    for kind, body in _CMAP_SECTION.findall(data):
+    for kind, body in _cmap_sections(data):
         tokens = [
             token.group(1) if token.group(1) is not None else token.group(0)
             for token in _CMAP_TOKEN.finditer(body)
@@ -549,9 +571,10 @@ def _tounicode_names(data: bytes) -> frozenset[int]:
                 continue
             start = _utf16_units(tokens[position + 2])
             if start:
-                for offset in range(min(high - low, 0xFFFF) + 1):
-                    if start[-1] + offset in wanted:
-                        note(low + offset, [*start[:-1], start[-1] + offset])
+                for character in wanted:
+                    offset = character - start[-1]
+                    if 0 <= offset <= min(high - low, 0xFFFF):
+                        note(low + offset, [*start[:-1], character])
                 note(low, start[:-1])
             position += 3
     return frozenset(found)
@@ -583,14 +606,26 @@ def _clean_pdfium_text(text: str) -> str:
     return text
 
 
+#: Pages of one file that may run into the OCR time limit before the file is refused.
+MAX_TIMED_OUT_PAGES = 3
+
+
 def _ocr_pages(
-    content: bytes, pages: list[int], limits: Limits
+    content: bytes,
+    pages: list[int],
+    limits: Limits,
+    failed: dict[int, ExtractionFailed] | None = None,
 ) -> tuple[dict[int, str], list[int]]:
     """Rasterise and recognise only the pages that need it.
 
     PDFium renders here rather than poppler: it arrives as a self-contained
     wheel, so there is no system package to install on one machine and forget on
     another (docs/adr/0014).
+
+    A page the engine cannot read costs that page, not the text of the others;
+    it is put in ``failed`` with its reason. A file on which page after page runs into
+    the engine's time limit is still refused, before it uses up the whole file's
+    time.
 
     Returns the recognised text per page and the pages that had to be rendered
     below the configured DPI to stay inside the pixel budget. The page size is
@@ -603,6 +638,7 @@ def _ocr_pages(
     wanted = settings.EXTRACTION_OCR_DPI / 72
     results: dict[int, str] = {}
     reduced: list[int] = []
+    failed = {} if failed is None else failed
     document = pypdfium2.PdfDocument(io.BytesIO(content))
     try:
         for number in pages:
@@ -619,6 +655,11 @@ def _ocr_pages(
                 continue
             try:
                 results[number] = recognise_pil_image(image)
+            except ExtractionFailed as error:
+                failed[number] = error
+                timed_out = sum(1 for other in failed.values() if other.code == "ocr_timeout")
+                if timed_out >= MAX_TIMED_OUT_PAGES:
+                    raise
             finally:
                 image.close()
     finally:

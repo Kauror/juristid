@@ -23,6 +23,7 @@ Locators differ per format because the formats genuinely know different things:
 from __future__ import annotations
 
 import io
+from collections.abc import Iterator
 from typing import IO, Any
 
 from app.documents.enums import LocatorKind
@@ -41,6 +42,7 @@ from app.documents.extraction.limits import (
     current_limits,
     guard_character_budget,
     guard_office_container,
+    unless_damaged,
 )
 
 #: How many paragraphs share one DOCX fragment. Small enough that a locator is
@@ -50,7 +52,9 @@ DOCX_PARAGRAPHS_PER_FRAGMENT = 40
 
 class DocxParser:
     name = "docx"
-    version = "1"
+    # 2: tracked insertions, content controls, text boxes, notes, nested tables
+    # and first-page and even-page headers are read.
+    version = "2"
     mime_types = frozenset(
         {"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
     )
@@ -79,9 +83,12 @@ class DocxParser:
            inheritance walk, which could exhaust the stack and also *wrote* a
            new header part into the document it was reading.
 
+        Which words are read — tracked insertions, content controls, text
+        boxes, footnotes and every header a reader sees — is decided in
+        `docx_text`.
+
         Every refusal is an `ExtractionFailed` with its own code; nothing is
-        truncated. The fragments, locators and metadata are exactly what the
-        previous parser produced for every document within the limits.
+        truncated.
         """
         import docx
 
@@ -96,15 +103,22 @@ class DocxParser:
                 "unreadable_docx", "DOCX-i ei õnnestunud avada; fail võib olla rikutud."
             ) from error
 
-        from docx.oxml.ns import qn
-        from docx.text.paragraph import Paragraph
+        # Imported here like python-docx itself: only a DOCX needs either.
+        from app.documents.extraction.docx_text import (
+            TBL,
+            DocxText,
+            HeaderFooterTexts,
+            NoteTexts,
+            P,
+            blocks,
+        )
 
         fragments: list[Fragment] = []
         total = 0
         ordinal = 0
 
         body_element = document.element.body
-        paragraph_count = sum(1 for _ in body_element.iterchildren(qn("w:p")))
+        paragraph_count = sum(1 for block in blocks(body_element) if block.tag == P)
         if paragraph_count > limits.max_docx_paragraphs:
             raise ExtractionFailed(
                 "docx_paragraph_limit",
@@ -112,12 +126,15 @@ class DocxParser:
                 "Originaal on alles.",
             )
 
-        container = document._body
+        budget = TableBudget(limits)
+        unread: list[str] = []
+        reader = DocxText(NoteTexts(document, unread), budget, limits, unread)
         first_index = 1
         buffer: list[str] = []
         buffered = 0
-        for index, element in enumerate(body_element.iterchildren(qn("w:p")), start=1):
-            text = normalise(Paragraph(element, container).text)
+        paragraphs = (block for block in blocks(body_element) if block.tag == P)
+        for index, element in enumerate(paragraphs, start=1):
+            text = reader.paragraph(element, total + buffered)
             if text:
                 buffer.append(text)
                 buffered += len(text)
@@ -141,10 +158,13 @@ class DocxParser:
                     buffered = 0
                 first_index = index + 1
 
-        tables = document.tables
-        budget = TableBudget(limits)
+        tables = [block for block in blocks(body_element) if block.tag == TBL]
         for number, table in enumerate(tables, start=1):
-            body = _table_text(table, budget, total, limits, number)
+            label = f"DOCX-i tabel {number}"
+            if table.getparent() is body_element:
+                body = reader.table(table, total, label)
+            else:
+                body = reader.part("table", reader.table, table, total, label)
             if not body:
                 continue
             total += len(body)
@@ -162,13 +182,10 @@ class DocxParser:
         # registration number more often than they carry anything else, and
         # those are exactly what somebody searches for.
         sections = document.element.sectPr_lst
-        resolver = _HeaderFooterResolver(document)
+        shown = HeaderFooterTexts(document, reader)
         for number, sectPr in enumerate(sections, start=1):
-            for label, text in (
-                ("päis", resolver.text(sectPr, header=True)),
-                ("jalus", resolver.text(sectPr, header=False)),
-            ):
-                body = text
+            for label, header in (("päis", True), ("jalus", False)):
+                body = shown.text(sectPr, header=header, total=total)
                 if not body:
                     continue
                 total += len(body)
@@ -196,6 +213,7 @@ class DocxParser:
                         # Said explicitly so nobody later reads the absence of a
                         # page locator as a parser that forgot.
                         "pagination": "not-available-in-format",
+                        **({"unread_parts": unread} if unread else {}),
                     },
                 ),
             )
@@ -291,158 +309,10 @@ def _charge_xml_part(size: int, limits: Limits) -> None:
         )
 
 
-def _table_text(table: Any, budget: TableBudget, total: int, limits: Limits, number: int) -> str:
-    """One table's text: each row's non-empty cells joined with " | ".
-
-    The cells of a row are what python-docx's ``_Row.cells`` gives — one per
-    layout-grid column, a horizontally spanned cell repeated across its span, a
-    vertically merged continuation standing for the cell it continues — but
-    worked out from the XML here, a row at a time and without recursion,
-    and charged to ``budget`` *before* the row is expanded. ``_Row.cells``
-    builds the whole expansion first and resolves each vertical merge by
-    walking up the table again, so a row of cells each declaring a span of a
-    million columns, or a column merged down ten thousand rows, cost all of
-    that before any limit applied. A merged cell's text is read once.
-    """
-    from docx.table import _Cell
-
-    where = f"DOCX-i tabel {number}"
-    # Keyed by the element itself, which keeps its proxy alive: an id() of an
-    # lxml proxy is reused once the proxy is freed.
-    texts: dict[Any, str] = {}
-    rows: list[str] = []
-    characters = 0
-    above: dict[int, Any] | None = None
-    for row_number, tr in enumerate(table._tbl.tr_lst, start=1):
-        offset = max(0, tr.grid_before)
-        roots: dict[int, Any] = {}
-        expanded: list[Any] = []
-        width = 0
-        for tc in tr.tc_lst:
-            span = _span(tc)
-            if tc.vMerge == "continue":
-                # python-docx raises ValueError here (no row above, or no cell
-                # starting at this column in it); so does this.
-                if above is None or offset not in above:
-                    raise ValueError("no w:tc above to continue")
-                root = above[offset]
-            else:
-                root = tc
-            roots.setdefault(offset, root)
-            root_span = _span(root)
-            width += root_span
-            expanded.append((root, root_span))
-            offset += span
-        above = roots
-        # The row's width in grid cells, charged before a single cell is listed.
-        budget.visit(row_number, width, where)
-
-        cells: list[str] = []
-        line_length = 0
-        for root, root_span in expanded:
-            text = texts.get(root)
-            if text is None:
-                text = normalise(_Cell(root, table).text)
-                texts[root] = text
-            if not text:
-                continue
-            for _ in range(root_span):
-                line_length += len(text) + (3 if cells else 0)
-                guard_character_budget(total + characters + line_length, limits)
-                cells.append(text)
-        if cells:
-            line = " | ".join(cells)
-            characters += len(line) + (1 if rows else 0)
-            rows.append(line)
-    return "\n".join(rows)
-
-
-def _span(tc: Any) -> int:
-    """A cell's width in grid columns; a declared span below one is one, as Word reads it.
-
-    python-docx would list such a cell zero times and leave the next cell at
-    the same column; Word draws it one column wide, and so does this, rather
-    than failing the whole document over one malformed attribute.
-    """
-    return max(1, int(tc.grid_span))
-
-
-class _HeaderFooterResolver:
-    """Which header and footer each section shows, as python-docx decides it.
-
-    A section without its own default header (or footer) shows the one of the
-    section before it — python-docx's ``preceding::w:sectPr[1]`` — and so on
-    back; with none anywhere, an empty one. python-docx walks that chain by
-    recursion, once per section, and on reaching the first section with none
-    *adds* a header part to the document. This walks it iteratively over one
-    document-order list of every ``w:sectPr``, remembers each answer, adds
-    nothing, and reads each definition's text once.
-    """
-
-    def __init__(self, document: Any) -> None:
-        from docx.oxml.ns import qn
-
-        self._document = document
-        self._order = list(document.element.iter(qn("w:sectPr")))
-        self._position = {element: index for index, element in enumerate(self._order)}
-        self._owner: dict[tuple[Any, bool], Any] = {}
-        self._texts: dict[tuple[Any, bool], str] = {}
-
-    def _preceding(self, sectPr: Any) -> Any:
-        index = self._position.get(sectPr)
-        if index is None:  # pragma: no cover - every sectPr is in the list
-            return sectPr.preceding_sectPr
-        ancestors = set(sectPr.iterancestors())
-        for earlier in range(index - 1, -1, -1):
-            candidate = self._order[earlier]
-            if candidate not in ancestors:
-                return candidate
-        return None
-
-    def _owner_of(self, sectPr: Any, header: bool) -> Any:
-        from docx.enum.section import WD_HEADER_FOOTER
-
-        chain: list[Any] = []
-        current = sectPr
-        owner = None
-        while current is not None:
-            known = (current, header)
-            if known in self._owner:
-                owner = self._owner[known]
-                break
-            chain.append(current)
-            reference = (
-                current.get_headerReference(WD_HEADER_FOOTER.PRIMARY)
-                if header
-                else current.get_footerReference(WD_HEADER_FOOTER.PRIMARY)
-            )
-            if reference is not None:
-                owner = current
-                break
-            current = self._preceding(current)
-        for element in chain:
-            self._owner[(element, header)] = owner
-        return owner
-
-    def text(self, sectPr: Any, *, header: bool) -> str:
-        from docx.enum.section import WD_HEADER_FOOTER
-        from docx.section import _Footer, _Header
-
-        owner = self._owner_of(sectPr, header)
-        if owner is None:
-            # python-docx would add an empty definition here; its text is "".
-            return ""
-        key = (owner, header)
-        if key not in self._texts:
-            kind = _Header if header else _Footer
-            part = kind(owner, self._document.part, WD_HEADER_FOOTER.PRIMARY)
-            self._texts[key] = normalise("\n".join(p.text for p in part.paragraphs))
-        return self._texts[key]
-
-
 class XlsxParser:
     name = "xlsx"
-    version = "1"
+    # 2: a sheet is read to its end, whatever its size record says.
+    version = "2"
     mime_types = frozenset({"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})
 
     def parse(self, source: SourceFile) -> ParseResult:
@@ -465,14 +335,16 @@ class XlsxParser:
                 "unreadable_xlsx", "XLSX-i ei õnnestunud avada; fail võib olla rikutud."
             ) from error
 
-        fragments: list[Fragment] = []
-        total = 0
-        # One walk budget for the whole workbook: a thousand sheets of ten
-        # thousand blank cells cost the same as one sheet of ten million.
-        budget = TableBudget(limits)
+        by_record = False
         try:
-            for sheet in workbook.worksheets:
-                total = self._read_sheet(sheet, fragments, total, limits, budget)
+            try:
+                fragments = self._read_sheets(workbook, limits, past_record=True)
+            except Exception:
+                # What lies past a sheet's size record is extra: a stray cell a
+                # million rows down, or damage there, must not cost the text the
+                # record does cover. Whatever is wrong with that is raised here.
+                by_record = True
+                fragments = self._read_sheets(workbook, limits, past_record=False)
         finally:
             workbook.close()
 
@@ -487,10 +359,24 @@ class XlsxParser:
                         "sheet_count": len(workbook.sheetnames),
                         "sheets": list(workbook.sheetnames),
                         "formula_values": "cached-only",
+                        **({"read_to": "recorded-size"} if by_record else {}),
                     },
                 ),
             )
         )
+
+    def _read_sheets(self, workbook: Any, limits: Limits, *, past_record: bool) -> list[Fragment]:
+        fragments: list[Fragment] = []
+        total = 0
+        # One walk budget for the whole workbook: a thousand sheets of ten
+        # thousand blank cells cost the same as one sheet of ten million.
+        budget = TableBudget(limits)
+        past = _PastRecord()
+        for sheet in workbook.worksheets:
+            total = self._read_sheet(
+                sheet, fragments, total, limits, budget, past if past_record else None
+            )
+        return fragments
 
     def _read_sheet(
         self,
@@ -499,6 +385,7 @@ class XlsxParser:
         total: int,
         limits: Limits,
         budget: TableBudget,
+        past: _PastRecord | None,
     ) -> int:
         """One sheet, grouped into bounded row blocks.
 
@@ -512,12 +399,37 @@ class XlsxParser:
         whether a cell holds anything or not, and a declared range the budget
         could never afford is refused before the first row is read
         (csf_a74bfe6e, docs/adr/0176).
+
+        openpyxl stops at the recorded size, so a record that is too small hides
+        the rest of the sheet. With ``past`` every stored row is read, and what
+        lies past the record is charged to that smaller budget as well.
         """
         where = f'Tööleht "{sheet.title}"'  # type: ignore[attr-defined]
         # After a read-only load these are the worksheet's own dimension
         # record: a claim rather than a count, and absent on some generators'
         # files — which is why every row is charged again as it is read.
         budget.declared(sheet.max_row, sheet.max_column, where)  # type: ignore[attr-defined]
+        recorded: tuple[int | None, int | None] = (sheet.max_row, sheet.max_column)  # type: ignore[attr-defined]
+        rows, columns = recorded
+        if past is not None:
+            sheet.reset_dimensions()  # type: ignore[attr-defined]
+        try:
+            return self._read_rows(sheet, fragments, total, limits, budget, past, rows, columns)
+        finally:
+            sheet._max_row, sheet._max_column = recorded  # type: ignore[attr-defined]
+
+    def _read_rows(
+        self,
+        sheet: object,
+        fragments: list[Fragment],
+        total: int,
+        limits: Limits,
+        budget: TableBudget,
+        past: _PastRecord | None,
+        rows: int | None,
+        columns: int | None,
+    ) -> int:
+        where = f'Tööleht "{sheet.title}"'  # type: ignore[attr-defined]
 
         rows_per_block = 50
         block: list[str] = []
@@ -526,7 +438,11 @@ class XlsxParser:
         row_number = 0
 
         for row_number, row in enumerate(sheet.iter_rows(values_only=True), start=1):  # type: ignore[attr-defined]
-            budget.visit(row_number, len(row), where)
+            if past is None or rows is None or row_number <= rows:
+                # Up to the record a row costs its recorded width at least.
+                budget.visit(row_number, max(len(row), columns or 0), where)
+            if past is not None and rows is not None:
+                past.visit(row_number > rows, len(row) - (columns or 0))
             line = " | ".join(
                 budget.cell(text, where)
                 for text in (_cell_text(value) for value in row if value is not None)
@@ -580,6 +496,28 @@ class XlsxParser:
         return total, produced + 1
 
 
+class _PastRecord:
+    """What a workbook may cost past its sheets' recorded sizes: a few seconds' work.
+
+    Only ends the attempt to read there; the text the records cover is then read
+    without it, so nothing is refused by this.
+    """
+
+    LIMIT = 10_000_000
+
+    def __init__(self) -> None:
+        self.cells = 0
+
+    def visit(self, below: bool, wider_by: int) -> None:
+        self.cells += max(wider_by, 0) + int(below)
+        if self.cells > self.LIMIT:
+            raise _PastRecordTooLarge
+
+
+class _PastRecordTooLarge(Exception):
+    pass
+
+
 def _cell_text(value: object) -> str:
     if value is None:
         return ""
@@ -590,7 +528,8 @@ def _cell_text(value: object) -> str:
 
 class PptxParser:
     name = "pptx"
-    version = "1"
+    # 2: tables and grouped shapes are read.
+    version = "2"
     mime_types = frozenset(
         {"application/vnd.openxmlformats-officedocument.presentationml.presentation"}
     )
@@ -614,15 +553,12 @@ class PptxParser:
         fragments: list[Fragment] = []
         total = 0
         notes_found = 0
+        budget = TableBudget(limits)
+        unread: list[str] = []
 
         for number, slide in enumerate(presentation.slides, start=1):
-            visible = normalise(
-                "\n".join(
-                    shape.text_frame.text
-                    for shape in slide.shapes
-                    if getattr(shape, "has_text_frame", False)
-                )
-            )
+            texts = _shape_texts(slide.shapes, budget, f"slaid {number}", unread)
+            visible = normalise("\n".join(texts))
             if visible:
                 total += len(visible)
                 guard_character_budget(total, limits)
@@ -663,10 +599,39 @@ class PptxParser:
                     metadata={
                         "slide_count": len(presentation.slides._sldIdLst),
                         "slides_with_notes": notes_found,
+                        **({"unread_parts": unread} if unread else {}),
                     },
                 ),
             )
         )
+
+
+def _shape_texts(shapes: Any, budget: TableBudget, where: str, unread: list[str]) -> Iterator[str]:
+    """The text of every shape in order: text boxes, tables, and what groups hold.
+
+    A damaged table is left out and named in ``unread``; the slide is still read.
+    """
+    stack = [iter(shapes)]
+    while stack:
+        shape = next(stack[-1], None)
+        if shape is None:
+            stack.pop()
+        elif getattr(shape, "has_text_frame", False):
+            yield shape.text_frame.text
+        elif getattr(shape, "has_table", False):
+            yield unless_damaged(unread, "table", _slide_table, shape, budget, where)
+        elif hasattr(shape, "shapes"):  # a group
+            stack.append(iter(shape.shapes))
+
+
+def _slide_table(shape: Any, budget: TableBudget, where: str) -> str:
+    lines: list[str] = []
+    for row_number, row in enumerate(shape.table.rows, start=1):
+        cells = list(row.cells)
+        budget.visit(row_number, len(cells), where)
+        texts = (normalise(cell.text_frame.text) for cell in cells)
+        lines.append(" | ".join(text for text in texts if text))
+    return "\n".join(lines)
 
 
 def _slide_notes(slide: object) -> str:

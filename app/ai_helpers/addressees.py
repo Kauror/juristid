@@ -9,7 +9,10 @@ For a SENT `Koja arvamus` of a sendable Teema, neither itself nor its sent file
 «Piiratud», with no addressee yet and with extracted text, the model reads the
 start of the letter (where the addressee block is) and names who it was formally
 addressed to, each with the passage it read the name from, and says whether it
-is sure. The addressees are written only when **all** of these hold:
+is sure. When what was sent is an e-mail, its header is read only if the message
+went to exactly one recipient, and never whom it was copied to
+(`koda_said._addressed_header`); otherwise the letter speaks for itself. The
+addressees are written only when **all** of these hold:
 
 * the model says it is sure;
 * every passage is in the letter word for word (`koda_said._quote_found`), and
@@ -207,7 +210,7 @@ def run(switch: HelperSwitch, limit: int, dry_run: bool, client: Any = None) -> 
     for at, submission in enumerate(picked):
         if result.considered >= limit:
             break
-        text = scrub(opinion_text(submission))
+        text = scrub(opinion_text(submission, addressing=True))
         if not text.strip():
             continue  # not read yet: asked again once its text is there
         result.considered += 1

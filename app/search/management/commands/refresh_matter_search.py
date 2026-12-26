@@ -20,7 +20,9 @@ class Command(BaseCommand):
     help = "Refresh SearchDocument rows for one or more Matter references."
 
     def add_arguments(self, parser: CommandParser) -> None:
-        parser.add_argument("references", nargs="*", help="Human references such as 2026_184.")
+        parser.add_argument(
+            "references", nargs="*", help="Human references such as 2026_184 or J-2026-001."
+        )
         parser.add_argument(
             "--all-open",
             action="store_true",
@@ -36,12 +38,11 @@ class Command(BaseCommand):
                 raise CommandError("Name at least one reference, or pass --all-open.")
             condition = None
             for reference in references:
-                parsed = Matter.parse_reference(reference)
-                if parsed is None:
+                # Both namespaces: «2026_184» and Juristid's own «J-2026-001».
+                clause = Matter.reference_q(reference)
+                if clause is None:
                     raise CommandError(f"Not a reference: {reference!r}")
-                year, number = parsed
-                clause = {"reference_year": year, "reference_number": number}
-                queryset_clause = indexable_matters().filter(**clause)
+                queryset_clause = indexable_matters().filter(clause)
                 condition = queryset_clause if condition is None else condition | queryset_clause
             queryset = condition if condition is not None else indexable_matters().none()
 

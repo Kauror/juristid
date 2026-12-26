@@ -594,7 +594,7 @@ night with `touch $APPDATA/nightly/PAUSED-maintenance`; count without deleting w
 **Nightly reading of new files.** The cycle's `documents` step runs
 `manage.py nightly_read_documents --outcome-json` in `juristid-main-web` (its own lane, budget
 30 min, log `$APPDATA/documents.log`): it reads the files added since the last night (uploads and
-imports, `extraction_state` PENDING) into search, oldest first, through the same claim and publish
+imports, `extraction_state` PENDING) into search, the smallest first, through the same claim and publish
 as `run_extraction_worker`. At most 400 a night (`JURISTID_NIGHTLY_DOCUMENTS_LIMIT` in
 `config/juristid.env`); no new file is started within 3 minutes of the soft deadline, so a large
 import finishes over several nights. An unreadable file is counted (`failed_files`) and never

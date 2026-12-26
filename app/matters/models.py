@@ -171,6 +171,10 @@ NATIVE_REFERENCE_PREFIX = "J"
 _NATIVE_REFERENCE = re.compile(r"^[Jj][-_ ]?(\d{4})[-_ /](\d{1,9})$")
 
 
+#: ``2026-184`` and ``2026 184``: a year, then a number that is not a year itself.
+_LOOSE_REFERENCE = re.compile(r"^(?:19|20)\d\d[- ](?!(?:19|20)\d\d$)0*[1-9]\d*$", re.ASCII)
+
+
 def native_reference_label(year: int, number: int) -> str:
     """«J-2026-001»: the prefix, the year and the number to three digits.
 
@@ -686,6 +690,11 @@ class Matter(BaseModel):
         ``2026_184``, ``2026-184`` and ``2026 184`` are Lovable's (and the
         register's) ``YYYY_N``; ``J-2026-001`` is Juristid's own. The two never
         answer for each other (docs/adr/0241).
+
+        Two numbers with a hyphen or a space between them are not always one:
+        «2021-2027» is a span of years and «40 000» an amount, and read as
+        references they found nothing at all. Only a year and a number that is
+        neither zero nor itself a year is a reference without its underscore.
         """
         candidate = " ".join(str(value or "").split())
         native = Matter.parse_native_reference(candidate)
@@ -696,6 +705,8 @@ class Matter(BaseModel):
                     f"{prefix}native_reference_number": native[1],
                 }
             )
+        if "_" not in candidate and _LOOSE_REFERENCE.match(candidate) is None:
+            return None
         parsed = Matter.parse_reference(candidate.replace("-", "_").replace(" ", "_"))
         if parsed is None:
             return None
