@@ -23,8 +23,10 @@ import pytest
 from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
 
+from app.core.authorization import without_restricted
+from app.core.enums import Visibility
 from app.reporting import facts_cache, opinions
-from tests import search_corpus
+from tests import factories, search_corpus
 
 
 def _tables_read(user) -> set[str]:
@@ -212,3 +214,16 @@ def test_osakond_reads_the_opinion_facts_once_for_two_requests(client, monkeypat
     second = client.get("/osakond/")
     assert first.status_code == second.status_code == 200
     assert reads.count(None) == 1, reads
+
+
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
+def test_what_is_kept_for_the_application_is_not_handed_to_chatgpt():
+    """One reader, two answers: with «Piiratud» and without it (docs/adr/0282)."""
+    reader = factories.UserFactory()
+    restricted = factories.MatterFactory(visibility=Visibility.RESTRICTED)
+    whole = opinions.matter_facts(reader)
+    assert restricted.pk in whole
+    with without_restricted():
+        assert restricted.pk not in opinions.matter_facts(reader)
+        assert restricted.pk not in opinions.matter_facts(reader)
+    assert opinions.matter_facts(reader) == whole

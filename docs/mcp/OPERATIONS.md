@@ -44,21 +44,18 @@ Every call runs **as the person who connected**, through the same visibility
 rules as the browser (ADR 0181): nothing they could not open in Juristid comes
 back, and an unknown id and a forbidden one look the same.
 
-**Restricted content is labelled, not withheld** (owner decision 10.12.2026, audit A-27).
-`Piiratud` is a label inside Juristid (ADR 0181), and the owner decided that the Koda ChatGPT
-workspace reads restricted content through the connector too. Every record an answer names
-carries `sensitivity` (`NORMAL`/`RESTRICTED`, «Tavaline»/«Piiratud») — its effective value: the
-Teema's, raised by the record's own override and, for a reply or file derived from a restricted
-`Kaasamine` round, by the round's (ADR 0162). `search`'s bare `{id, title, url}` keeps it as a
-«[Piiratud] » title mark; `fetch` carries it in `metadata`; a NORMAL Teema says
-`holds_restricted_records`. Counts and statistics include restricted records. The anonymous
-connection (ADR 0253) does not tell which workspace member asked. Labelling is
-`app.mcp_server.sensitivity`, applied in `server.read_labelled` before each tool's projection;
-it never changes which records come back.
-The no-sign-in connection's instructions ask the assistant to give no content of a restricted record there,
-to say that the data is limited and to send the person to Juristid itself or to the Teema's
-responsible person, by name (owner, 24.12.2026). That is an
-instruction to the model; the server still returns the record.
+**Restricted content is left out** (owner decision 26.12.2026, ADR 0282; before that it was
+labelled and returned, audit A-27). Every tool, on both connections, answers as if no
+`Piiratud` record existed: searches, lists, activity, documents, opinions, archive letters,
+structured queries, counts and statistics. The switch is
+`app.core.authorization.without_restricted`, set in `server.run_reader`; the application
+itself, «Küsi» and the statistics board read as before (ADR 0181). One exception, without
+content: a Teema asked for by its reference or id is answered with one sentence that says it
+is `Piiratud` and names its responsible person. As a second lock,
+`app.mcp_server.sensitivity` checks the records an answer names and refuses the whole answer
+if one is restricted; the caller sees an ordinary error and the server log names
+`RestrictedInAnswer`. ChatGPT's figures are therefore lower than Statistika's while something
+is `Piiratud`. The write gateway proposes nothing on a restricted Teema.
 
 **It cannot** write anything — there is no write tool (Phase 1; AI *writes*,
 each one approved by the person on Juristid's own page, are the separate

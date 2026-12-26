@@ -1,9 +1,9 @@
-"""Restricted content reaches the Koda ChatGPT workspace labelled (audit A-27, owner 10.12.2026).
+"""Every record an answer names is labelled with its sensitivity (audit A-27).
 
-The owner decided that `Piiratud` content stays readable through the connector. What changes is
-that the connector says so: every record an answer names carries its *effective* sensitivity,
-and the label survives the tool's final projection (the bare ``{id, title, url}`` of `search`,
-the ``metadata`` of `fetch`).
+The readers are shared: «Küsi» and the statistics board read restricted records and get them
+labelled with their *effective* sensitivity, which survives the tool's final projection (the
+bare ``{id, title, url}`` of `search`, the ``metadata`` of `fetch`). The connector that
+ChatGPT uses leaves them out since 26.12.2026 (docs/adr/0282, `test_mcp_restricted_hidden.py`).
 
 Held here:
 
@@ -16,7 +16,7 @@ Held here:
 * labelling reads one statement per record family, not one per row;
 * only a stand-in that says so (the transport's test fakes) is answered unlabelled; a readers
   module that lost its labeller is refused, and the call answers an error;
-* through the real `server.call_tool` and `anonymous.call_tool`, the marks are on the wire.
+* through the real `server.call_tool` and `anonymous.call_tool`, only NORMAL records arrive.
 """
 
 from __future__ import annotations
@@ -274,19 +274,15 @@ def anonymous_caller(world, monkeypatch, settings):
 
 
 @pytest.mark.parametrize("caller", ["signed_in", "anonymous_caller"])
-def test_the_real_call_paths_put_the_marks_on_the_wire(world, caller, request):
+def test_the_real_call_paths_answer_normal_records_only(world, caller, request):
+    """ChatGPT is answered without the restricted ones (docs/adr/0282)."""
     call = request.getfixturevalue(caller)
 
     found = call("search", {"query": WORD})
-    titles = {row["id"]: row["title"] for row in found["results"]}
-    assert titles[_sid("entry", world["secret"])].startswith("[Piiratud] ")
-    assert titles[_sid("entry", world["inside"])].startswith("[Piiratud] ")
-    assert not titles[_sid("entry", world["plain"])].startswith("[Piiratud]")
+    ids = {row["id"] for row in found["results"]}
+    assert _sid("entry", world["plain"]) in ids
+    assert not ids & {_sid("entry", world["secret"]), _sid("entry", world["inside"])}
+    assert "Piiratud" not in str(found)
 
-    fetched = call("fetch", {"id": _sid("entry", world["secret"])})
-    assert fetched["title"].startswith("[Piiratud] ")
-    assert fetched["metadata"]["sensitivity"] == "RESTRICTED"
-    assert fetched["metadata"]["sensitivity_label"] == "Piiratud"
-    assert call("fetch", {"id": _sid("entry", world["plain"])})["metadata"]["sensitivity"] == (
-        "NORMAL"
-    )
+    fetched = call("fetch", {"id": _sid("entry", world["plain"])})
+    assert fetched["metadata"]["sensitivity"] == "NORMAL"

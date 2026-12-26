@@ -72,7 +72,7 @@ Do not introduce without measured need and explicit approval:
 - Use migrations for every schema change.
 - Preserve immutable import provenance.
 - Enforce authorization centrally, including search, exports, counts and statistics.
-- «Piiratud» is a sensitivity label, not an access boundary (docs/adr/0181): a child record may be marked more sensitive than its Matter, never less, and every reader with business access still reads it, labelled (also through the MCP connector, audit A-27).
+- «Piiratud» is a sensitivity label, not an access boundary (docs/adr/0181): a child record may be marked more sensitive than its Matter, never less, and every reader with business access still reads it in the application. The MCP connector (ChatGPT) leaves restricted records out of every answer and count (docs/adr/0282); a new read tool must go through `run_reader` and pass `tests/test_mcp_restricted_hidden.py`.
 - Technical administration does not imply unrestricted business-content access.
 
 ## Engineering quality
@@ -162,7 +162,8 @@ decisions, not omissions. Do not reverse one without the owner's explicit word.
   the unapproved text above.
 - **«Piiratud» is kept and unused.** Nothing is restricted today and it is
   not on the roadmap. Keep the feature and its tests; a finding that touches
-  only restricted data needs no fix (see "Data and security").
+  only restricted data needs no fix (see "Data and security"), except where
+  ChatGPT would be shown it (docs/adr/0282).
 - **Ajalugu, Andmekvaliteet and Definitsioonid belong in Haldus**, not in
   Statistika's menu (docs/adr/0221). They were moved once and moved back the
   same day.

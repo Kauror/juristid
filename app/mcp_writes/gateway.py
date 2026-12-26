@@ -63,6 +63,7 @@ from starlette.responses import JSONResponse, PlainTextResponse, Response
 from starlette.routing import Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from app.core.authorization import without_restricted
 from app.mcp_server.runtime import CallTimedOut, ReaderRuntime
 from app.mcp_writes import access as write_access
 from app.mcp_writes import call_log as call_rows
@@ -226,7 +227,13 @@ def _bearer(request: Request) -> str:
 def _as_the_writer(
     raw_token: str, work: Callable[[Any, Any], dict[str, Any] | Refusal]
 ) -> Callable[[], tuple[dict[str, Any] | Refusal, Any]]:
-    """In the worker thread: verify the token, ask for the writer, run ``work``."""
+    """In the worker thread: verify the token, ask for the writer, run ``work``.
+
+    What ``work`` answers goes to ChatGPT, so it reads as the read tools do, with
+    nothing «Piiratud» (docs/adr/0282): no change can be prepared on such a Teema,
+    and a preview never shows one. The approval page is Juristid's own and is not
+    narrowed.
+    """
 
     def run() -> tuple[dict[str, Any] | Refusal, Any]:
         verified = write_access.verify_access_token(raw_token)
@@ -237,7 +244,8 @@ def _as_the_writer(
         writer = write_access.writer_for(verified)
         if writer is None or writer.pk != verified.user_id:
             return refusal("forbidden"), verified.user_id
-        return work(verified, writer), verified.user_id
+        with without_restricted():
+            return work(verified, writer), verified.user_id
 
     return run
 

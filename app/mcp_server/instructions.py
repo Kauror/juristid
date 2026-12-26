@@ -32,11 +32,10 @@ ESSENTIALS = (
 #: Everything a careful client also wants to know, after the essentials.
 DETAILS = """
 
-Sensitivity: every record carries `sensitivity` (NORMAL or RESTRICTED, «Piiratud»), in
-fetch under metadata, and a restricted record's title starts with «[Piiratud] ». It is a
-label, not a filter: sensitive material that this workspace may read. Treat it with care
-and say it is «Piiratud» when you use it. A NORMAL matter with `holds_restricted_records`
-holds a restricted note, opinion or file. Counts and statistics include restricted records.
+Sensitivity: a record marked «Piiratud» (RESTRICTED) is never returned here, and no count or
+statistic includes one. A matter asked for by its reference may be «Piiratud»: get_matter
+then says so and names the person responsible for it. Pass that on briefly, without guessing
+at the content.
 
 Content is in Estonian: matter titles, notes, stage names (Hetkeseis), document text.
 Search in Estonian for the best results; English words still match references and
@@ -166,10 +165,12 @@ Which tool:
 
 Keep the labels in your answer: confirmed, planned, estimated, previous, missing. A date in
 the past is not proof that something entered into force. `register_findings` and
-`model_assessment` are not facts about the matter. For a record marked
-«Piiratud» (RESTRICTED), give no content: say briefly that the data is limited, and that the
-user can sign in to Juristid (link the page) or contact the matter's responsible person, by
-name.
+`model_assessment` are not facts about the matter.
+
+A matter marked «Piiratud» (RESTRICTED) is not in any search result, list or count here. When
+search does not find a matter asked for by its reference, call get_matter with that reference:
+if it answers that the matter is «Piiratud», say briefly that the data is limited, and that
+the user can sign in to Juristid or contact the matter's responsible person, by name.
 """
 
 #: The no-sign-in endpoint's whole text.
