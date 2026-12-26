@@ -1261,13 +1261,15 @@ def query_data(
     order_by: Any = None,
     limit: int = 50,
     include_test_data: bool = False,
+    every_group: bool = False,
 ) -> dict[str, Any]:
     """`query_data`: aggregates over a vetted catalogue, scoped to what the caller may open.
 
     No entity: the catalogue itself (entities, fields, operators, enum values, limits). The
     catalogue, the validation and the query are `app.mcp_server.query_data`; this reader adds the
     caller check and the error mapping. A caller an entity's page is not open to is answered as
-    for an unknown record.
+    for an unknown record. ``every_group`` is for a saved table alone (`saved_reads`): no caller's
+    argument model has it.
     """
     from app.mcp_server import query_data as engine
 
@@ -1283,6 +1285,7 @@ def query_data(
                 "order_by": order_by,
                 "limit": limit,
                 "include_test_data": include_test_data,
+                "every_group": every_group,
             },
         )
     except engine.QueryError as exc:

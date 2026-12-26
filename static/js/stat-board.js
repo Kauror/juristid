@@ -11,6 +11,7 @@
  * answered in place: the server says 204, then the page is changed. A refusal falls back to the
  * ordinary submit, whose answer the person sees. A change that was saved, or may have been, is
  * never sent again: when its answer is lost or the page cannot follow it, the page is reloaded.
+ * So it is when the tile is no longer there, taken off in another window.
  *
  * The same file serves «Lisa statistika töölauale» on the other Statistika tabs. */
 (function () {
@@ -34,6 +35,7 @@
   function send(url, body, done, refused) {
     post(url, body)
       .then(function (response) {
+        if (response.status === 404) return window.location.reload();
         return response.status === 204 ? done() : refused(response);
       })
       .catch(function () {
@@ -175,31 +177,34 @@
     });
   }
 
-  /* Month names under a narrow tile's columns: every second, third … shows, until none runs into
-     the next. stat-views.js does the same for a drawn chart; each column's own text says it all. */
-  function thinMonths() {
-    var range = document.createRange();
+  /* The month names under a narrow tile's columns and the figures over them: every second, third …
+     shows, until none runs into the next. stat-views.js does the same for a drawn chart; each
+     column's own text says it all. */
+  function thinColumns() {
     board.querySelectorAll(".statcols").forEach(function (columns) {
-      var labels = Array.prototype.filter.call(
-        columns.querySelectorAll(".statcol__label"),
-        function (label) {
-          label.style.visibility = "";
-          return label.textContent.trim();
-        }
-      );
-      if (labels.length < 2) return;
-      var widest = 0;
-      labels.forEach(function (label) {
-        range.selectNodeContents(label);
-        widest = Math.max(widest, range.getBoundingClientRect().width);
-      });
-      var apart =
-        labels[1].getBoundingClientRect().left - labels[0].getBoundingClientRect().left;
-      if (apart <= 0) return; // the pane is not the one shown
-      var step = Math.ceil((widest + 4) / apart);
-      labels.forEach(function (label, index) {
-        if (index % step) label.style.visibility = "hidden";
-      });
+      thin(columns.querySelectorAll(".statcol__label"), true);
+      thin(columns.querySelectorAll(".statcol__value"), false);
+    });
+  }
+
+  function thin(texts, onlyWritten) {
+    var range = document.createRange();
+    var labels = Array.prototype.filter.call(texts, function (label) {
+      label.style.visibility = "";
+      return !onlyWritten || label.textContent.trim();
+    });
+    if (labels.length < 2) return;
+    var widest = 0;
+    labels.forEach(function (label) {
+      range.selectNodeContents(label);
+      widest = Math.max(widest, range.getBoundingClientRect().width);
+    });
+    var first = labels[0].parentElement.getBoundingClientRect().left;
+    var apart = labels[1].parentElement.getBoundingClientRect().left - first;
+    if (apart <= 0) return; // the pane is not the one shown
+    var step = Math.ceil((widest + 4) / apart);
+    labels.forEach(function (label, index) {
+      if (index % step) label.style.visibility = "hidden";
     });
   }
 
@@ -209,7 +214,7 @@
     waiting = true;
     window.requestAnimationFrame(function () {
       waiting = false;
-      thinMonths();
+      thinColumns();
       place();
       keepFreshInView();
     });

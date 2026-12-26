@@ -370,6 +370,7 @@ def tool_specs() -> list[ToolSpec]:
                 order_by=_plain(a.get("order_by")),
                 limit=a.get("limit", 50),
                 include_test_data=bool(a.get("include_test_data", False)),
+                every_group=a.get("every_group") is True,
             ),
             count=_length_of("rows", "entities"),
         ),
