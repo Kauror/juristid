@@ -40,7 +40,7 @@ def test_a_request_about_a_transposition_keeps_its_own_deadline(sentence):
 
 @pytest.fixture(autouse=True)
 def today(monkeypatch):
-    monkeypatch.setattr(textscan, "_today", lambda: date(2026, 9, 1), raising=False)
+    monkeypatch.setattr(textscan, "_today", lambda: date(2026, 9, 1))
 
 
 @pytest.mark.parametrize("written", ["18. 09. 2026", "18.09. 2026", "18.09.26"])
