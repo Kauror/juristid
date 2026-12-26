@@ -6,6 +6,7 @@ import datetime as dt
 from types import SimpleNamespace
 
 import pytest
+from django.template.loader import render_to_string
 
 from app.matters import calendar as cal
 from app.matters import week_overview as wo
@@ -37,6 +38,14 @@ def test_a_running_quarter_is_not_owed_this_week(specialist) -> None:
         "Möödunud kuu": dt.date(2026, 10, 31),
         "Reede": FRIDAY,
     }
+    # The month is shown as the month, never as its last day.
+    assert {record.matter.title: record.period for record in records} == {
+        "Möödunud kuu": "oktoober 2026",
+        "Reede": "",
+    }
+    page = render_to_string("matters/week_records.html", {"rows": records})
+    assert "oktoober 2026" in page and "31.10.2026" not in page
+    assert "20.11.2026" in page
 
 
 @pytest.mark.parametrize(

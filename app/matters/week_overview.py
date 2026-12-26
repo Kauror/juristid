@@ -123,6 +123,8 @@ class Rec:
     matter: Matter | None
     day: date | None
     what: str = ""
+    #: How the day reads when it stands for a period («IV kvartal 2026»); else empty.
+    period: str = ""
     note: str = ""
     actor: str = ""
     url: str = ""
@@ -357,6 +359,7 @@ def outstanding_recs(ctx: Ctx, items: list[wi.WorkItem]) -> list[Rec]:
                     matter=item.matter,
                     day=due,
                     what=item.text,
+                    period=item.display_date if item.is_approximate else "",
                     note="Üle tähtaja" if item.is_overdue else "",
                     url=item.matter_url,
                     owner=_name(item.matter.owner) if ctx.scope == DEPARTMENT else "",
