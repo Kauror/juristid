@@ -93,3 +93,36 @@ def test_a_no_comments_answer_is_not_counted_as_an_opinion(department_head):
     assert compute(keys.MATTERS_WITH_MULTIPLE_SUBMISSIONS, context).value == 0
     by_kind = compute(keys.SUBMISSIONS_BY_KIND, context)
     assert by_kind.value == by_kind.population_count == 1
+
+
+def test_the_lists_behind_the_opinion_counts_agree_with_them(client, department_head):
+    """Teemad with two opinions, one, only a «no comments» answer, and nothing at all."""
+    two, one, answered, _empty = (
+        factories.MatterFactory(owner=factories.UserFactory()) for _ in range(4)
+    )
+    _sent(two, date(2026, 5, 1))
+    _sent(two, date(2026, 5, 4))
+    _sent(two, date(2026, 5, 5), SubmissionKind.NO_OBJECTION_RESPONSE)
+    _sent(one, date(2026, 5, 2))
+    _sent(answered, date(2026, 5, 3), SubmissionKind.NO_OBJECTION_RESPONSE)
+    context = _context(department_head, "koik")
+    client.force_login(department_head)
+
+    groups = compute(keys.MATTERS_BY_SUBMISSION_COUNT, context)
+    assert [segment.value for segment in groups.segments] == [2, 1, 1]
+    # The register cannot filter by how many opinions, so no group is a link; the
+    # heading opens every Teema the three groups divide.
+    assert [segment.url for segment in groups.segments] == ["", "", ""]
+    assert client.get(groups.drillthrough_url).context["total"] == groups.value == 4
+
+    several = compute(keys.MATTERS_WITH_MULTIPLE_SUBMISSIONS, context)
+    assert several.value == groups.segments[2].value == 1
+    # Its link opens the Teemad it was counted among.
+    assert client.get(several.drillthrough_url).context["total"] == several.population_count == 4
+
+    # The opinions themselves: the same three on the total, the kind and their lists.
+    by_kind = compute(keys.SUBMISSIONS_BY_KIND, context)
+    assert by_kind.value == by_kind.population_count == 3
+    assert client.get(by_kind.drillthrough_url).context["total"] == 3
+    for segment in by_kind.segments:
+        assert client.get(segment.url).context["total"] == segment.value
