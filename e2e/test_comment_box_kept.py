@@ -5,14 +5,15 @@ from __future__ import annotations
 import pytest
 from playwright.sync_api import expect
 
-from e2e.conftest import MARTIN, sign_in
+from e2e.conftest import MARTIN, create_matter, sign_in, unique_title
 
 pytestmark = pytest.mark.e2e
 
 
 def _begin_comment(page, base_url):
     sign_in(page, base_url, MARTIN)
-    page.goto(f"{base_url}/teemad/")
+    # A page of its own: no other test's marker lies on it.
+    create_matter(page, base_url, unique_title("Kommentaari leht"))
     page.locator("[data-fbk-toggle]").click()
     page.locator("main h1").first.click()
     box = page.locator(".fbk-panel__text")
