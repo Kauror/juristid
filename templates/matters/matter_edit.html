@@ -207,7 +207,7 @@
 
     {# 4 — Who owns it, and who it came from. #}
     <div class="createform__row createform__pair createform__pair--people">
-      <fieldset class="field">
+      <fieldset class="field"{% if form.owner.errors %} aria-describedby="{{ form.owner.auto_id }}_error"{% endif %}>
         <legend class="field__label">{% field_label form.owner %}</legend>
         {% if form.source_locked.owner %}{% include "components/source_owned_tip.html" with field="owner" %}{% endif %}
         <div class="chiprow">
@@ -244,7 +244,7 @@
         chips, so a body outside the shortlist renders visibly ticked rather
         than hidden in the tail (app/matters/matter_edit_forms.py).
       {% endcomment %}
-      <fieldset class="field senderpick">
+      <fieldset class="field senderpick"{% if form.source_organisations.errors %} aria-describedby="{{ form.source_organisations.auto_id }}_error"{% elif form.source_organisations_other.errors %} aria-describedby="{{ form.source_organisations_other.auto_id }}_error"{% endif %}>
         <legend class="field__label">
           {% field_label form.source_organisations %}
           <span class="field__count" data-chipcount-for="source_organisations"></span>

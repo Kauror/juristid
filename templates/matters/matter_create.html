@@ -219,7 +219,7 @@
       (post-QA R2-12; docs/adr/0073 amendment of 2026-10-10).
     {% endcomment %}
     <div class="createform__row createform__pair createform__pair--sender">
-      <fieldset class="field senderpick">
+      <fieldset class="field senderpick"{% if form.source_organisations.errors %} aria-describedby="{{ form.source_organisations.auto_id }}_error"{% elif form.source_organisations_other.errors %} aria-describedby="{{ form.source_organisations_other.auto_id }}_error"{% endif %}>
         <legend class="field__label">
           {% field_label form.source_organisations %}
           <span class="field__count" data-chipcount-for="source_organisations"></span>
@@ -232,7 +232,7 @@
         {% endif %}
       </fieldset>
 
-      <fieldset class="field">
+      <fieldset class="field"{% if form.owner.errors %} aria-describedby="{{ form.owner.auto_id }}_error"{% endif %}>
         <legend class="field__label">{% field_label form.owner %}</legend>
         <div class="chiprow">
           {% for choice in form.owner %}
@@ -527,7 +527,7 @@
             <span class="field__error" id="{{ form.sent_on.auto_id }}_error">{{ form.sent_on.errors|first }}</span>
           {% endif %}
         </label>
-        <fieldset class="field senderpick">
+        <fieldset class="field senderpick"{% if form.sent_recipients.errors %} aria-describedby="{{ form.sent_recipients.auto_id }}_error"{% endif %}>
           <legend class="field__label">{% field_label form.sent_recipients %}</legend>
           {% include "matters/partials/organisation_picker.html" with picker_id="saadetud-adressaat" legend=form.sent_recipients.label chips=form.sent_recipients_chip_choices tail=form.sent_recipients_tail_choices typed_field=form.sent_recipient_name add_label="Lisa uus adressaat" clearable=True quiet=True only %}
           {% if form.sent_recipients.errors %}
