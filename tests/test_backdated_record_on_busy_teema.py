@@ -63,3 +63,31 @@ def test_the_rail_count_says_when_it_is_not_everything(specialist):
     acts = acts_by_phase(timeline, pattern_for(track="", instrument_keys=frozenset({"seadus"})))
 
     assert any(phase.partial for phase in acts.values())
+
+
+def test_a_large_import_marks_its_own_period_and_no_other(specialist, monkeypatch):
+    """More records than one read takes: an older period with one is still found."""
+    monkeypatch.setattr("app.matters.timeline._BACKDATED_READ", 3)
+    matter = _busy(specialist, backdated=True)
+    for key in ("adopted", "in_force"):
+        change_stage(
+            matter=matter, stage=StageVocabulary.objects.get(key="consultation"), actor=specialist
+        )
+        if key == "in_force":
+            for number in range(8):
+                add_procedural_development(
+                    matter=matter,
+                    author=specialist,
+                    title=f"Vana {number}",
+                    occurred_on=date(2020, 3, 2),
+                )
+        else:
+            change_stage(
+                matter=matter, stage=StageVocabulary.objects.get(key="parliament"), actor=specialist
+            )
+    timeline = matter_episode_timeline(matter=matter, user=specialist)
+
+    held = [group.partial for group in timeline.groups if group.episode is not None]
+    # Newest first: the import's period, two that hold nothing older, the one
+    # with a single old record, and the period the page's rows reach into.
+    assert held == [True, False, False, True, True]

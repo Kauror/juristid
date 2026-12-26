@@ -3366,16 +3366,23 @@ class _ChronologySources:
         return entries, events, projected
 
 
+#: How many of one kind of record `records_dated_before_the_page` reads at once,
+#: and how many more for each period when there are that many. An import may have
+#: brought thousands with old dates; a period needs one to say it holds more.
+_BACKDATED_READ = 50
+_BACKDATED_PER_PERIOD = 5
+
+
 def records_dated_before_the_page(
     *,
     matter: Matter,
     user: Any,
     items: list[TimelineItem],
-    recorded_since: datetime,
+    periods: list[tuple[datetime, datetime | None]],
     only: str = TIMELINE_FILTER_ALL,
     intelligence: Any = None,
 ) -> list[Any]:
-    """Records written since ``recorded_since`` whose own date put them below ``items``.
+    """Records written during ``periods`` whose own date put them below ``items``.
 
     A bounded read takes the newest rows by the date each record *states*, and a
     record saved today may state one from years ago: it is then not on the page,
@@ -3383,20 +3390,23 @@ def records_dated_before_the_page(
     that the period they were written in says it holds more
     (`app.matters.episode_timeline`). Only records this reader may see, and only
     those that would draw a row.
+
+    **Some of them, not all**: enough to name every period that holds one. Their
+    keys and dates only — a row read here is never drawn.
     """
-    if not items:
+    if not items or not periods:
         return []
     today = timezone.localdate()
     last_day = min(_local_day(items[-1].occurred_at), today)
+    before = start_of_local_day(last_day + timedelta(days=1))
     drawn = {record.pk for item in items if (record := item.entry or item.record) is not None}
-    found: list[Any] = []
+    since = min(start for start, _end in periods)
+    sources: list[Any] = []
     if only != TIMELINE_FILTER_EVENTS:
-        found.extend(
-            Entry.objects.filter(
-                matter=matter,
-                created_at__gte=recorded_since,
-                occurred_at__lt=start_of_local_day(last_day + timedelta(days=1)),
-            ).visible_to(user)
+        sources.append(
+            Entry.objects.filter(matter=matter, occurred_at__lt=before)
+            .visible_to(user)
+            .only("created_at")
         )
     if only != TIMELINE_FILTER_ENTRIES:
         for model, date_field in (
@@ -3404,40 +3414,50 @@ def records_dated_before_the_page(
             (MatterExternalPosition, "stated_on"),
             (MatterProceduralDevelopment, "occurred_on"),
         ):
-            found.extend(
+            sources.append(
                 cast(Any, model)
-                .objects.filter(
-                    matter=matter,
-                    created_at__gte=recorded_since,
-                    **{f"{date_field}__lte": last_day},
-                )
+                .objects.filter(matter=matter, **{f"{date_field}__lte": last_day})
                 .visible_to(user)
+                .only("created_at")
             )
-        found.extend(
+        sources.append(
             MatterWebsiteOverview.objects.filter(
                 matter=matter,
-                created_at__gte=recorded_since,
                 status=WebsiteOverviewStatus.PUBLISHED,
                 published_on__lte=last_day,
-            ).visible_to(user)
-        )
-        found.extend(
-            Submission.objects.filter(
-                matter=matter,
-                created_at__gte=recorded_since,
-                sent_at__lt=start_of_local_day(last_day + timedelta(days=1)),
             )
             .visible_to(user)
-            .historically_sent()
+            .only("created_at", "status")
         )
+        sources.append(
+            Submission.objects.filter(matter=matter, sent_at__lt=before)
+            .visible_to(user)
+            .historically_sent()
+            .only("created_at")
+        )
+    found: list[Any] = []
+    for source in sources:
+        unread = source.exclude(pk__in=drawn).order_by("-created_at")
+        newest = list(unread.filter(created_at__gte=since)[:_BACKDATED_READ])
+        found.extend(newest)
+        if len(newest) < _BACKDATED_READ:
+            continue
+        for start, end in periods:
+            within = unread.filter(created_at__gte=start)
+            if end is not None:
+                within = within.filter(created_at__lt=end)
+            found.extend(within[:_BACKDATED_PER_PERIOD])
+    if only != TIMELINE_FILTER_ENTRIES:
         found.extend(
             item.record
             for item in projected_milestones(
                 matter=matter, user=user, intelligence=intelligence, include_records=False
             )
-            if item.created_at >= recorded_since and _local_day(item.occurred_at) <= last_day
+            if item.record.pk not in drawn
+            and item.created_at >= since
+            and _local_day(item.occurred_at) <= last_day
         )
-    return [record for record in found if record.pk not in drawn]
+    return found
 
 
 def _files_only(item: TimelineItem) -> bool:

@@ -337,11 +337,18 @@ def matter_episode_timeline(
         _mark_partial(groups, episodes, cutoff)
         # A record saved lately with an old date of its own is below the rows
         # read whatever period it was written in, and that period says so.
+        whole = {
+            group.episode.pk for group in groups if group.episode is not None and not group.partial
+        }
         unread = records_dated_before_the_page(
             matter=matter,
             user=user,
             items=items,
-            recorded_since=cutoff,
+            periods=[
+                (_opened_at(episode), _opened_at(following) if following is not None else None)
+                for episode, following in zip(episodes, [*episodes[1:], None], strict=True)
+                if episode.pk in whole
+            ],
             only=only,
             intelligence=intelligence,
         )
