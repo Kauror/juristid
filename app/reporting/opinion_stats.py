@@ -202,7 +202,7 @@ def _read_period(params: Any, today: date) -> Period | None:
         return rolling_period(key, today)
     if key in QUICK_LABELS:
         return quick_period(key, today)
-    if key.isdigit() and len(key) == 4:
+    if key.isascii() and key.isdigit() and len(key) == 4:
         # A year as the other Statistika tabs write it (`?periood=2025`).
         if FIRST_YEAR <= int(key) <= today.year:
             return year_period(int(key), today)

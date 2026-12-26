@@ -52,6 +52,7 @@ from app.ai_helpers.enums import (
 from app.ai_helpers.models import KodaProposal, OpinionListing
 from app.reporting import opinion_stats as stats
 from app.reporting.opinions import OpinionFact
+from app.reporting.rounding import percent
 
 TITLE = Helper.OUTCOMES.label
 #: The list's filter (`naita`): every proposal, those a lawyer marked, those not marked yet.
@@ -158,7 +159,7 @@ class Block:
 
 
 def _share(count: int, base: int) -> int | None:
-    return round(100 * count / base) if base else None
+    return percent(count, base) if base else None
 
 
 def block(user: Any, period: stats.Period, url: Callable[..., str]) -> Block | None:
