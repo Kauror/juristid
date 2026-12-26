@@ -30,7 +30,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
-from typing import Any
+from typing import Any, cast
 
 from django.db import models
 from django.db.models.functions import Cast, Coalesce, TruncDate
@@ -3358,6 +3358,80 @@ class _ChronologySources:
                 .chronological()
             )
         return entries, events, projected
+
+
+def records_dated_before_the_page(
+    *,
+    matter: Matter,
+    user: Any,
+    items: list[TimelineItem],
+    recorded_since: datetime,
+    only: str = TIMELINE_FILTER_ALL,
+    intelligence: Any = None,
+) -> list[Any]:
+    """Records written since ``recorded_since`` whose own date put them below ``items``.
+
+    A bounded read takes the newest rows by the date each record *states*, and a
+    record saved today may state one from years ago: it is then not on the page,
+    however recently it was written. The grouped chronology asks for these so
+    that the period they were written in says it holds more
+    (`app.matters.episode_timeline`). Only records this reader may see, and only
+    those that would draw a row.
+    """
+    if not items:
+        return []
+    today = timezone.localdate()
+    last_day = min(_local_day(items[-1].occurred_at), today)
+    drawn = {record.pk for item in items if (record := item.entry or item.record) is not None}
+    found: list[Any] = []
+    if only != TIMELINE_FILTER_EVENTS:
+        found.extend(
+            Entry.objects.filter(
+                matter=matter,
+                created_at__gte=recorded_since,
+                occurred_at__lt=start_of_local_day(last_day + timedelta(days=1)),
+            ).visible_to(user)
+        )
+    if only != TIMELINE_FILTER_ENTRIES:
+        for model, date_field in (
+            (MatterEngagement, "occurred_on"),
+            (MatterExternalPosition, "stated_on"),
+            (MatterProceduralDevelopment, "occurred_on"),
+        ):
+            found.extend(
+                cast(Any, model)
+                .objects.filter(
+                    matter=matter,
+                    created_at__gte=recorded_since,
+                    **{f"{date_field}__lte": last_day},
+                )
+                .visible_to(user)
+            )
+        found.extend(
+            MatterWebsiteOverview.objects.filter(
+                matter=matter,
+                created_at__gte=recorded_since,
+                status=WebsiteOverviewStatus.PUBLISHED,
+                published_on__lte=last_day,
+            ).visible_to(user)
+        )
+        found.extend(
+            Submission.objects.filter(
+                matter=matter,
+                created_at__gte=recorded_since,
+                sent_at__lt=start_of_local_day(last_day + timedelta(days=1)),
+            )
+            .visible_to(user)
+            .historically_sent()
+        )
+        found.extend(
+            item.record
+            for item in projected_milestones(
+                matter=matter, user=user, intelligence=intelligence, include_records=False
+            )
+            if item.created_at >= recorded_since and _local_day(item.occurred_at) <= last_day
+        )
+    return [record for record in found if record.pk not in drawn]
 
 
 def _files_only(item: TimelineItem) -> bool:

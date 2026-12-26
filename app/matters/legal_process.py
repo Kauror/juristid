@@ -759,6 +759,8 @@ class RailStep:
     #: are, and the id of their period's group (`rail_events`).
     acts: tuple[tuple[str, ...], ...] = ()
     acts_count: int = 0
+    #: More acts than counted exist beyond the bounded read, as the period's own «+».
+    acts_partial: bool = False
     acts_anchor: str = ""
     #: The watched date an event marker stands for (`ProcessStep.record`), so
     #: an expected commencement can say where it came from and be removed

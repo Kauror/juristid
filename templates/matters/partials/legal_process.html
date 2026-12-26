@@ -214,7 +214,7 @@ nothing at all.
           {% endif %}
           {% if step.acts_count %}
             {# The phase opens its acts: their period in Tegevused, opened and scrolled to. #}
-            <a class="tl-step__actslink" href="#{{ step.acts_anchor }}" data-open-etapp="{{ step.acts_anchor }}">{{ step.acts_count }} tegevus{{ step.acts_count|pluralize:"t" }}</a>
+            <a class="tl-step__actslink" href="#{{ step.acts_anchor }}" data-open-etapp="{{ step.acts_anchor }}">{{ step.acts_count }}{% if step.acts_partial %}+{% endif %} tegevus{{ step.acts_count|pluralize:"t" }}</a>
           {% endif %}
           {% comment %}
             `Hetkeseis` is not on this rail (docs/adr/0074 §12.1); the current
