@@ -13,6 +13,11 @@ sent opinions (Word and Excel) were stored as `application/octet-stream` by an
 import whose host did not know the extensions (data audit DA-15, 18.12.2026).
 :func:`parsing_mime_type` reads those by their name, and
 :func:`recorded_mime_type` keeps new ones from being stored untyped.
+
+A name can also say nothing: a package of old letters had cut its file names at
+120 characters, extension included, and 17 sent opinions were stored untyped and
+unread (26.12.2026). For a name with no extension the upload door knows, both
+functions ask the bytes (`app.documents.file_door.type_from_bytes`).
 """
 
 from __future__ import annotations
@@ -47,7 +52,7 @@ def parsing_mime_type(version: Any) -> str:
     if is_signed_container_version(version):
         return SIGNED_CONTAINER_MIME_TYPE
     if version.mime_type == UNTYPED_MIME_TYPE:
-        return _named_type(version.original_filename) or UNTYPED_MIME_TYPE
+        return _named_type(version.original_filename) or _stored_type(version) or UNTYPED_MIME_TYPE
     return str(version.mime_type)
 
 
@@ -56,16 +61,32 @@ def recorded_mime_type(*, filename: str, mime_type: str, body: UploadBody) -> st
 
     Only where the bytes agree, by the upload door's own signature check
     (`app.documents.uploads.content_matches_type`): a `.docx` that is not a ZIP
-    stays untyped, as before. A caller that did state a type is never corrected.
+    stays untyped, as before. Where the name states none, the bytes alone
+    answer. A caller that did state a type is never corrected.
     """
     if mime_type != UNTYPED_MIME_TYPE:
         return mime_type
+    from app.documents.file_door import type_from_bytes
     from app.documents.uploads import content_matches_type
 
     named = _named_type(filename)
-    if named is None or not content_matches_type(named, body):
-        return mime_type
-    return named
+    if named is None:
+        return type_from_bytes(body) or mime_type
+    return named if content_matches_type(named, body) else mime_type
+
+
+def _stored_type(version: Any) -> str | None:
+    """What a stored file's own bytes say it is; ``None`` also when they are gone."""
+    from app.documents.file_door import type_from_bytes
+    from app.documents.services import evidence_storage
+    from app.documents.upload_body import BytesBody
+
+    try:
+        with evidence_storage().open(version.storage_key, "rb") as handle:
+            content = handle.read()
+    except FileNotFoundError:
+        return None
+    return type_from_bytes(BytesBody(content))
 
 
 def _named_type(filename: str) -> str | None:

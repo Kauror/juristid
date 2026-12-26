@@ -518,7 +518,7 @@ def add_evidence_version(
         raise DomainError(
             f"Evidence file exceeds the {settings.MAX_EVIDENCE_UPLOAD_BYTES} byte limit."
         )
-    # An importer that could not name the type must not leave a Word or Excel
+    # An importer that could not name the type must not leave a PDF, Word or Excel
     # file unreadable for good: the column cannot be corrected later (DA-15).
     mime_type = recorded_mime_type(filename=original_filename, mime_type=mime_type, body=body)
 

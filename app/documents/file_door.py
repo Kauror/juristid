@@ -258,12 +258,35 @@ def true_type(mime_type: str, content: bytes) -> str | None:
     if content.startswith(b"\xff\xd8\xff"):
         return "image/jpeg"
     if content.startswith(_ZIP):
-        return _ooxml_type(content)
+        return _ooxml_type(io.BytesIO(content))
     return None
 
 
-def _ooxml_type(content: bytes) -> str | None:
-    handle = io.BytesIO(content)
+def type_from_bytes(body: UploadBody) -> str | None:
+    """What a file is when its name says nothing; ``None`` when its bytes don't settle it.
+
+    A PDF, a signed container, or a Word, Excel or PowerPoint file of today's
+    format. The OLE header older Office files share is no answer: `.doc`, `.xls`,
+    `.ppt` and `.msg` all begin with it.
+    """
+    from app.documents.uploads import (
+        SIGNATURE_HEAD_BYTES,
+        SIGNED_CONTAINER_MIME_TYPE,
+        starts_like_signed_container,
+    )
+
+    head = body.head(SIGNATURE_HEAD_BYTES)
+    if head.startswith(b"%PDF-"):
+        return "application/pdf"
+    if starts_like_signed_container(head):
+        return SIGNED_CONTAINER_MIME_TYPE
+    if head.startswith(_ZIP):
+        with body.open() as handle:
+            return _ooxml_type(handle)
+    return None
+
+
+def _ooxml_type(handle: IO[bytes]) -> str | None:
     try:
         guard_office_container(handle, current_limits())
         with zipfile.ZipFile(handle) as archive:
