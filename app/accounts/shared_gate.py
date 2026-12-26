@@ -38,13 +38,19 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from django.conf import settings
+from django.contrib.auth import (
+    BACKEND_SESSION_KEY,
+    HASH_SESSION_KEY,
+    SESSION_KEY,
+    load_backend,
+)
 from django.contrib.auth.hashers import check_password, make_password
 from django.core.cache import cache
 from django.db import transaction
 from django.http import HttpRequest
 from django.middleware.csrf import rotate_token
 from django.utils import timezone
-from django.utils.crypto import salted_hmac
+from django.utils.crypto import constant_time_compare, salted_hmac
 
 from app.accounts.enums import AUTHENTICATED_VIA, AuthMode
 from app.core.client_ip import client_ip
@@ -579,6 +585,35 @@ def close_gate(request: HttpRequest) -> None:
 
 def note_persona_chosen(request: HttpRequest) -> None:
     request.session[GATE_PERSONA_CHOSEN_AT] = timezone.now().isoformat()
+
+
+def read_persona(request: HttpRequest) -> None:
+    """Read the persona without ending the session when its account has changed.
+
+    Django ends a session whose stored account hash no longer matches: right for
+    somebody who signed in with their own password, wrong here. The persona was
+    chosen, not proved (docs/adr/0016), so a role, an address or a password
+    changed in Haldus says nothing about whether this browser passed the gate. The
+    account is read afresh on every request, so its new role holds at once;
+    whether it may still be chosen is the middleware's next question. An
+    administrator session has a binding of its own (app/accounts/admin_session.py).
+
+    Asked before anything reads ``request.user``. The answer is left where
+    Django's own `get_user` keeps it, so the account is read once.
+    """
+    session = request.session
+    if hasattr(request, "_cached_user") or not session.get(HASH_SESSION_KEY):
+        return
+    backend = session.get(BACKEND_SESSION_KEY)
+    if backend not in settings.AUTHENTICATION_BACKENDS:
+        return
+    user: Any = load_backend(backend).get_user(session.get(SESSION_KEY))
+    if user is None:
+        return
+    current = user.get_session_auth_hash()
+    if not constant_time_compare(session[HASH_SESSION_KEY], current):
+        session[HASH_SESSION_KEY] = current
+    request._cached_user = user  # type: ignore[attr-defined]
 
 
 # -- what the request may see ----------------------------------------------

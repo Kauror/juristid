@@ -203,6 +203,7 @@ class AuthenticationModeMiddleware:
         if shared_gate.has_passed(request):
             if not _speaks_by_itself(request):
                 shared_gate.note_activity(request)
+            shared_gate.read_persona(request)
             self._drop_an_ineligible_persona(request)
             return self.get_response(request)
 
