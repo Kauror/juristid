@@ -132,3 +132,25 @@ def test_a_folded_draft_is_judged_again_when_it_reaches_the_riigikogu():
     assert bill == first
     assert (bill.strength, bill.reason) == (Strength.UNJUDGED, "")
     assert bill in candidates.worth_telling()
+
+
+@pytest.mark.parametrize("status", [CandidateStatus.DISMISSED, CandidateStatus.ADDED])
+@pytest.mark.parametrize("source", [S.ADR_MKM, S.RIIGIKOGU])
+def test_a_paper_without_a_date_is_not_filed_by_its_name_alone(status, source, department_head):
+    first = _seen(NAME, detail="8-1/5465-1")
+    undated = Item("x", f"{NAME} uuesti", None, detail="8-1/77-1")
+    key = candidates.match_key(NAME)
+    assert candidates._candidate_for(source, undated, key) == first  # still on the list
+
+    _decided(first, department_head, status)
+    assert candidates._candidate_for(source, undated, key) is None
+    same_case = Item("y", NAME, None, detail="8-1/5465-2")
+    assert candidates._candidate_for(S.ADR_MKM, same_case, key) == first
+
+
+@pytest.mark.parametrize("strength", [Strength.WEAK, Strength.NONE])
+def test_a_paper_without_a_date_does_not_join_a_folded_row(strength):
+    first = _seen(NAME)
+    TopicCandidate.objects.filter(pk=first.pk).update(strength=strength)
+    undated = Item("x", NAME, None)
+    assert candidates._candidate_for(S.ADR_RAM, undated, candidates.match_key(NAME)) is None

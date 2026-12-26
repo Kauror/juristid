@@ -226,12 +226,19 @@ def _joins(source: WatchSource, item: Item, candidate: TopicCandidate) -> bool |
 
     days = [p.occurred_on for p in papers if p.occurred_on is not None]
     days = days or [timezone.localdate(candidate.listed_at)]
-    quiet = min(abs((item.occurred_on - day).days) for day in days) if item.occurred_on else 0
-    if quiet > DRAFT_LIFE_DAYS:
+    quiet = (
+        min(abs((item.occurred_on - day).days) for day in days)
+        if item.occurred_on is not None
+        else None
+    )
+    if quiet is not None and quiet > DRAFT_LIFE_DAYS:
         return False
     case = _case(source, item.detail)
     if case is not None and any(_case(p.source, p.detail) == case for p in papers):
         return True
+    if quiet is None:
+        # When it came is not known: its name alone files it under no row nobody is shown.
+        return False if _hidden(candidate) else None
     if source == WatchSource.RIIGIKOGU or _AGAIN.search(item.title):
         return None
     if quiet > SAME_ROUND_DAYS:
