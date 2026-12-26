@@ -1815,10 +1815,16 @@ def _survey_line(engagement: MatterEngagement) -> str:
     """
     if not engagement.alchemer_url:
         return ""
+    from app.matters.limesurvey import survey_ref
     from app.matters.models import EngagementSurveyStat
 
     stat = EngagementSurveyStat.objects.filter(engagement=engagement).first()
     if stat is None or stat.completed is None or stat.read_at is None:
+        return ""
+    # A count belongs to the questionnaire it was read from: after the address is
+    # changed there is none until the new one has been read.
+    ref = survey_ref(engagement.alchemer_url)
+    if ref is None or ref[1] != stat.survey_id:
         return ""
     moment = timezone.localtime(stat.read_at)
     read = f"{format_estonian_date(moment.date())} {moment:%H:%M}"

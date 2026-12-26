@@ -25,6 +25,7 @@ that is not active has no responses table; that is said, not counted as a failur
 
 from __future__ import annotations
 
+import http.client
 import json
 import logging
 import re
@@ -45,6 +46,24 @@ MAX_BYTES = 1024 * 1024
 RPC_PATH = "/index.php/admin/remotecontrol"
 _ID = re.compile(r"^/(?:index\.php/)?(\d{4,9})(?:/|$)")
 _PATH_SID = re.compile(r"/sid/(\d{4,9})(?:/|$)")
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Only the host asked is ever contacted: a redirect is no answer."""
+
+    def redirect_request(
+        self,
+        req: urllib.request.Request,
+        fp: Any,
+        code: int,
+        msg: str,
+        headers: Any,
+        newurl: str,
+    ) -> urllib.request.Request | None:
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
 
 
 class SurveyError(Exception):
@@ -116,9 +135,9 @@ def _call(host: str, method: str, params: list[Any]) -> Any:
         headers={"Content-Type": "application/json", "Accept": "application/json"},
     )
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as answer:  # noqa: S310
+        with _OPENER.open(request, timeout=TIMEOUT_SECONDS) as answer:
             raw = answer.read(MAX_BYTES + 1)
-    except (urllib.error.URLError, TimeoutError, OSError) as error:
+    except (urllib.error.URLError, http.client.HTTPException, OSError) as error:
         raise SurveyError("LimeSurvey ei vastanud") from error
     if len(raw) > MAX_BYTES:
         raise SurveyError("LimeSurvey vastus oli liiga suur")
