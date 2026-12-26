@@ -8,9 +8,11 @@ read after it. This reads the ones read before it, one file per transaction:
 * **What is chosen**: files still on their Teema whose live text was made by an earlier
   version of the same reader (`DocumentDerivative.generator_version`). A file read again
   leaves the choice, so a stopped run continues where it was when it is started again.
-* **The old text stays unless there is a new one.** A file the reader fails on, or finds no
-  text in, is rolled back whole: its text, state and note are what they were, and no
-  failure is recorded. The same holds for the file a killed run was on.
+* **The old text stays unless the new one is at least as long.** A file the reader fails on,
+  finds no text in or finds less text in is rolled back whole: its text, state and note are
+  what they were, and no failure is recorded. The same holds for a file an unexpected error
+  ended, and for the one a killed run was on. Such files stay among the chosen, so the
+  command takes the chosen in random order: they cannot use up every short run.
 * **Search follows inside the same transaction** (`refresh_document_version`), so no full
   rebuild of the index is needed afterwards.
 * **No AI helper reads an opinion again because of it.** `proposal_listing.changed` sends
@@ -51,9 +53,10 @@ def keep_up_with(wrapper: KeepUp) -> None:
 
 LONGER = "longer"
 SAME = "same length"
-SHORTER = "shorter"
+#: The new text is shorter: the old one stays, and somebody may look at these.
+SHORTER = "shorter, old text kept"
 #: The reader failed or found no text: the old text stays.
-KEPT = "kept"
+KEPT = "nothing read, old text kept"
 #: Somebody else holds the row, or it is no longer among the chosen.
 SKIPPED = "skipped"
 
@@ -136,9 +139,11 @@ def reread(pk: Any, kinds: Iterable[str]) -> Reread:
                 reader_unavailable=report.state == PARSER_UNAVAILABLE,
             )
         after = _characters(claimed)
+        if after < before.character_count:
+            transaction.set_rollback(True)
+            return Reread(SHORTER)
         discard_inactive_derivatives(claimed)
-    if after == before.character_count:
-        outcome = SAME
-    else:
-        outcome = LONGER if after > before.character_count else SHORTER
-    return Reread(outcome, listings=len(listings))
+    return Reread(
+        LONGER if after > before.character_count else SAME,
+        listings=len(listings),
+    )

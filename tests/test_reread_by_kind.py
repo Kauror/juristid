@@ -115,6 +115,8 @@ def test_only_the_chosen_kinds_are_read_and_search_finds_the_new_words(older):
             document_version=older[kind], body_text__contains=word
         ).exists()
         assert older[kind].derivatives.exclude(status=DerivativeStatus.ACTIVE).count() == 0
+        # Rows only: these readers store no file under DERIVATIVE_ROOT.
+        assert older[kind].derivatives.exclude(storage_key="").count() == 0
 
 
 def test_a_stopped_run_continues_where_it_was(older, monkeypatch):
@@ -169,10 +171,59 @@ def test_a_file_that_gives_nothing_is_left_exactly_as_it_was(older, monkeypatch,
     monkeypatch.setattr(orchestrator, "parse_source", nothing)
     said = _run("--kind", "docx")
 
-    assert "kept: 1" in said
+    assert "nothing read, old text kept: 1" in said
     assert _rows(version) == before
     assert _text(version) == OLD_TEXT
     assert SearchDocument.objects.filter(document_version=version).count() == indexed
+
+
+def test_a_shorter_new_text_is_counted_and_the_old_one_stays(older):
+    version = older["docx"]
+    longer = "varem loetud " * 500
+    held = version.derivatives.get(kind="EXTRACTED_TEXT", status=DerivativeStatus.ACTIVE)
+    held.fragments.update(text=longer, character_count=len(longer))
+    DocumentDerivative.objects.filter(pk=held.pk).update(character_count=len(longer))
+    refresh_document_version(version)
+    before = _rows(version)
+
+    said = _run("--kind", "docx")
+
+    assert "shorter, old text kept: 1" in said and "Still on an earlier reader: 1" in said
+    assert _rows(version) == before
+    assert _text(version) == longer
+
+
+def test_an_unexpected_error_leaves_its_file_and_the_run_goes_on(older, monkeypatch):
+    from app.documents.extraction import orchestrator as module
+
+    kept = module.discard_inactive_derivatives
+    word = older["docx"]
+    before = _rows(word)
+
+    def breaks(version):
+        if version.pk == word.pk:  # after the new text was written
+            raise ValueError("Mari Maasikas")
+        return kept(version)
+
+    monkeypatch.setattr(module, "discard_inactive_derivatives", breaks)
+    said = _run("--kind", "docx", "--kind", "pptx")
+
+    assert "error ValueError, old text kept: 1" in said and "longer: 1" in said
+    assert "Maasikas" not in said
+    assert _rows(word) == before
+    assert corpus.ONLY_ON_PPTX_SLIDE_3 in _text(older["pptx"])
+
+
+def test_errors_in_a_row_stop_the_run(older, monkeypatch):
+    from app.documents.management.commands import rebuild_document_derivatives as command
+
+    def breaks(pk, kinds):
+        raise ValueError
+
+    monkeypatch.setattr(command, "ERRORS_IN_A_ROW", 2)
+    monkeypatch.setattr(rereading, "reread", breaks)
+    with pytest.raises(CommandError, match="2 errors in a row"):
+        _run("--kind", "docx", "--kind", "pptx")
 
 
 def test_an_unavailable_reader_stops_the_run_and_queues_nothing(older, monkeypatch):

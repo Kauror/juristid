@@ -44,6 +44,9 @@ from django.utils import timezone
 
 from app.documents.rereading import KINDS
 
+#: `--kind`: this many unexpected errors in a row are not about the files.
+ERRORS_IN_A_ROW = 10
+
 
 class Command(BaseCommand):
     help = "Delete and regenerate derived content for the selected document versions."
@@ -195,9 +198,7 @@ class Command(BaseCommand):
             return
 
         chosen = list(
-            rereading.outdated(kinds, versions)
-            .order_by("created_at", "pk")
-            .values_list("pk", flat=True)
+            rereading.outdated(kinds, versions).order_by("?").values_list("pk", flat=True)
         )
         stop: list[str] = []
         handlers = {
@@ -207,6 +208,7 @@ class Command(BaseCommand):
         began = time.monotonic()
         counts: collections.Counter[str] = collections.Counter()
         listings = 0
+        errors = 0
         why = "all read"
         try:
             for at, pk in enumerate(chosen):
@@ -219,7 +221,16 @@ class Command(BaseCommand):
                 if options["minutes"] and time.monotonic() - began >= options["minutes"] * 60:
                     why = "time"
                     break
-                one = rereading.reread(pk, kinds)
+                try:
+                    one = rereading.reread(pk, kinds)
+                except Exception as error:  # by type only: a message may quote a file
+                    counts[f"error {type(error).__name__}, old text kept"] += 1
+                    errors += 1
+                    if errors >= ERRORS_IN_A_ROW:
+                        why = f"{errors} errors in a row"
+                        break
+                    continue
+                errors = 0
                 if one.reader_unavailable:
                     why = "the file reader is not available"
                     break
@@ -238,5 +249,5 @@ class Command(BaseCommand):
             self.stdout.write(f"Opinion listings kept up with their text: {listings}")
         left = rereading.outdated(kinds, versions).count()
         self.stdout.write(f"Stopped: {why}. Still on an earlier reader: {left}")
-        if why == "the file reader is not available":
-            raise CommandError("The file reader is not available; the rest was not touched.")
+        if why == "the file reader is not available" or errors >= ERRORS_IN_A_ROW:
+            raise CommandError(f"Stopped early: {why}. The rest was not touched.")
