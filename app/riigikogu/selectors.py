@@ -234,10 +234,23 @@ def plenary_mentions(limit: int = 20) -> list[StenogramMention]:
     before r94 kept the API's HTML); a passage read twice is shown once; a mention
     under a bill's reading names the bill (`mention.bill_mark`), followed or not.
     """
+    from django.db.models import CharField, Exists, OuterRef
+    from django.db.models.functions import Cast
+
+    from app.register_watch.models import WatchSource, WatchTarget
     from app.riigikogu.stenograms import plain_title
 
-    rows = StenogramMention.objects.filter(source="STENOGRAM", bill__isnull=True).order_by(
-        "-sitting_on", "key"
+    followed = WatchTarget.objects.filter(
+        source=WatchSource.RIIGIKOGU,
+        active=True,
+        identifier=Cast(OuterRef("bill__uuid"), CharField()),
+        matter__deleted_at__isnull=True,
+    )
+    # A bill is also stored for its invitation, deadline or sitting, with no Teema.
+    rows = (
+        StenogramMention.objects.filter(source="STENOGRAM")
+        .exclude(Exists(followed))
+        .order_by("-sitting_on", "key")
     )
     out: list[StenogramMention] = []
     seen: set[tuple[Any, str, str]] = set()
