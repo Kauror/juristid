@@ -6,7 +6,8 @@ in a CSV: openpyxl itself stores any string that begins with ``=`` as a formula
 a live formula before Excel ever sees it. Every text cell here is therefore
 written with an explicit string type, and a formula-looking one also carries
 Excel's own «quote prefix» style, so the cell shows exactly what was typed and
-is never evaluated. Nothing is dropped or truncated.
+is never evaluated. Only a text over Excel's own cell limit is cut, and it ends
+with «…» so the cut shows.
 
 Dates are written as real dates (``dd.mm.yyyy``) only when they *are* exact days;
 an approximate or unknown date is the caller's text (`format_at_precision`), so
@@ -43,7 +44,7 @@ from app.core.http import content_disposition
 
 XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
-#: Excel's own limit; a longer string corrupts the file rather than truncating.
+#: Excel's own limit; a longer string corrupts the file, so it is cut and marked.
 CELL_LIMIT = 32_767
 
 #: Excel refuses sheet titles longer than this or containing these characters.
@@ -145,7 +146,8 @@ def xml_safe(text: str) -> str:
 
 def _set_text(cell: Any, text: str) -> None:
     text = xml_safe(text)
-    text = text[:CELL_LIMIT] if len(text) > CELL_LIMIT else text
+    if len(text) > CELL_LIMIT:
+        text = text[: CELL_LIMIT - 1] + "…"
     cell.value = text
     # Set after the value: openpyxl infers "f" for a leading "=", and this
     # overrides it. The quote prefix makes Excel keep it as text on edit too.
