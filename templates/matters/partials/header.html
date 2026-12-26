@@ -289,7 +289,7 @@ rather than read.
       never took. The value is still read either way; only the control that
       cannot do what it offers is withheld (app/core/decorators.py, ADR 0037).
     {% endcomment %}
-    <span class="metaline__item">
+    <span class="metaline__item" id="vastutaja">
       <span class="metaline__label">Vastutaja</span>
       {% if not can_write or not can_assign_work or source_locked.owner %}
         {% if matter.owner %}<span class="metaline__value" title="{{ matter.owner.display_name }}">{{ matter.owner|name_among:owners }}</span>

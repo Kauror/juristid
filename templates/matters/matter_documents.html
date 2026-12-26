@@ -87,8 +87,10 @@ finds again (§23.5).
         {% comment %}
           No `Roll — kõik` filter (owner's round, 2026-10-07): the list no
           longer shows a role. `?roll=` still narrows it — the opinion rail's
-          link uses it — and every stored role is untouched.
+          link uses it — and every stored role is untouched. A search typed
+          there stays inside it.
         {% endcomment %}
+        {% if document_filters.roll %}<input type="hidden" name="roll" value="{{ document_filters.roll }}">{% endif %}
         <label class="field field--inline">
           <span class="visually-hidden">Aasta</span>
           <select class="field__input field__input--compact" name="aasta" data-autosubmit>
