@@ -11,11 +11,13 @@ It never runs because a model asked. The life of one change:
    `Prepared`: the canonical arguments (ids resolved, nothing left to
    interpret), the `state` the change was judged against, and the `Preview`
    the person will approve. **It writes nothing.**
-2. The person opens Juristid's approval page, reads the stored preview and
-   approves it with their personal authenticator. Nothing else approves.
-3. `lock`, then `state` again, then `execute` — the gateway's commit, in one
-   transaction: the canonical locks are taken, the state is recomputed under
-   them and must equal the stored one (otherwise the proposal is stale and
+2. The person opens Juristid's approval page, which calls `prepare` again and
+   shows the preview it derived itself, never the stored one, and approves it
+   with their personal authenticator. Nothing else approves.
+3. `lock`, then `prepare` once more, then `execute`, on that same page
+   (`app.mcp_writes.approval`, never the gateway) and in one transaction: the
+   canonical locks are taken, the change is derived again under them and its
+   state must equal the stored one (otherwise the proposal is stale and
    refused), and `execute` calls the canonical service(s) — never the ORM
    directly for business rows — passing the proposal's id as the save-once
    token where the service has one (docs/adr/0167).

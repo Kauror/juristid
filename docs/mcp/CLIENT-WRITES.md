@@ -19,10 +19,10 @@ docs/adr/0234; before r96 it saved the approved change).
 ## When the tools exist
 
 `MCP_WRITES_ENABLED` is read when the `mcp` process builds its server. Off (the
-default): `tools/list` is exactly the eight read tools of ADR 0185, byte for byte
-as in Phase 1 (`tests/test_mcp_server_write_tools.py` pins their digest), the
+default): `tools/list` is exactly the read tools, byte for byte the same as
+with writes on (`tests/test_mcp_server_write_tools.py`), the
 server description says read-only and the instructions end «Every tool is
-read-only». On: the same eight, unchanged, plus the write tools below; the
+read-only». On: the same read tools, unchanged, plus the write tools below; the
 description says a change is saved only when the person presses «Kinnita» in Juristid, and the
 instructions gain the change rules (the first 512 characters are identical).
 
@@ -176,7 +176,7 @@ operation — is not seen by anybody until a workspace admin:
 2. opens the app's page in the workspace admin console (**Admin Console →
    Plugins/Apps → Juristid**) and chooses **Refresh**, which re-reads tools,
    descriptions and the server instructions through the tunnel;
-3. reviews the list: the eight read tools still read-only; every
+3. reviews the list: the read tools still read-only; every
    `prepare_*` and `commit_prepared_action` present with the annotations above;
 4. publishes again, and checks the RBAC/role settings say who may use the app.
 
