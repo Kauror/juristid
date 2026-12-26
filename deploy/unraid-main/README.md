@@ -242,9 +242,13 @@ After the copy, treat that directory as read-only source material. It is mounted
 
 ```bash
 install -d -m 700 /mnt/user/appdata/juristid-main/config
-cp .env.example /mnt/user/appdata/juristid-main/config/juristid.env
+cp deploy/unraid-main/.env.example /mnt/user/appdata/juristid-main/config/juristid.env
 chmod 600 /mnt/user/appdata/juristid-main/config/juristid.env
 ```
+
+The template is the one in `deploy/unraid-main/`. The `.env.example` in the
+repository's root is for a developer's computer; `web` refuses to start on it
+(juristid.E067).
 
 Fill in `DJANGO_SECRET_KEY`, `POSTGRES_PASSWORD`,
 `JURISTID_SHARED_GATE_PASSWORD` and the hostname. Keep
