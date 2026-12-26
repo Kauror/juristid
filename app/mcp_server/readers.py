@@ -374,12 +374,19 @@ def _refuse_if_restricted(user: Any, lookup: Mapping[str, Any]) -> None:
     Somebody who reads no business content is told nothing: for them it is `NotFound`.
     """
     from app.core.authorization import restricted_is_left_out
+    from app.core.enums import Visibility
     from app.matters.models import Matter
 
     if not restricted_is_left_out() or not may_read_business_content(user):
         return
     # The one read here that does not go through the scope: it answers with the name to ask.
-    matter = Matter.objects.filter(**lookup).select_related("owner").first()
+    # Only for one that is not NORMAL: hidden for any other reason is `NotFound`.
+    matter = (
+        Matter.objects.filter(**lookup)
+        .exclude(visibility=Visibility.NORMAL)
+        .select_related("owner")
+        .first()
+    )
     if matter is not None:
         raise RestrictedRecord(matter)
 
@@ -1472,12 +1479,22 @@ AI_SUMMARY_NOTE = (
 
 
 def _opinion_file(submission: Any) -> dict[str, Any] | None:
-    """The sent file, so a summary can always be checked against it; never a restricted one."""
+    """The sent file, so a summary can always be checked against it; never a restricted one.
+
+    For ChatGPT a file is also restricted through a reply to a «Piiratud» round (ADR 0162).
+    """
+    from app.core.authorization import restricted_is_left_out
+    from app.core.derived_visibility import replies_to_restricted_rounds
     from app.core.enums import Visibility
 
     version = getattr(submission, "final_version", None)
     document = getattr(version, "document", None) if version is not None else None
     if document is None or document.visibility_override == Visibility.RESTRICTED:
+        return None
+    if (
+        restricted_is_left_out()
+        and replies_to_restricted_rounds().filter(document=document.pk).exists()
+    ):
         return None
     return {
         "id": ids.format_source_id(ids.DOCUMENT, document.pk),

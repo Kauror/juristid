@@ -25,6 +25,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 
 from app.core.authorization import (
@@ -33,11 +34,30 @@ from app.core.authorization import (
     without_restricted,
 )
 from app.core.enums import Visibility
+from app.documents.models import Document
 from app.feedback.models import PageComment
+from app.legacy_import.opinion_archive import (
+    OpinionArchiveBatch,
+    OpinionArchiveItem,
+    OpinionSubmissionImport,
+)
 from app.legacy_import.opinion_binary import OpinionArchiveBinary, OpinionArchiveMatterLink
-from app.legacy_import.opinion_enums import ArchiveLinkBasis
-from app.legacy_import.opinion_search_models import OpinionArchiveSearchDocument
-from app.matters.models import Matter
+from app.legacy_import.opinion_enums import ArchiveLinkBasis, OpinionMatchClass
+from app.legacy_import.opinion_search import (
+    ArchiveFilters,
+    _write_row,
+    search_archive,
+    visible_archive,
+)
+from app.legacy_import.postipoiss_models import (
+    PairingTier,
+    PostipoissLetter,
+    PostipoissLetterFile,
+    PostipoissPairing,
+)
+from app.matters.enums import EngagementKind, ExternalPositionProvenance
+from app.matters.models import Matter, MatterEngagement, MatterExternalPosition
+from app.matters.workspace import add_matter_external_position
 from app.mcp_server import anonymous, readers, sensitivity, server
 from app.mcp_server.query_data import catalogue
 from app.register_watch.models import CandidateStatus, TopicCandidate
@@ -195,6 +215,11 @@ def _metric_calls(ask: Any) -> list[tuple[str, dict[str, Any]]]:
 # -- the hidden records that have no visibility of their own ---------------------------------------
 
 
+def _index(binary: Any, title: str) -> None:
+    """The letter's search row, with its text: tying a letter to something writes it anew."""
+    _write_row(binary, {"title": title, "body_text": f"{title} {SHARED_WORD}", "source_year": 2099})
+
+
 def _letter(title: str, *, matter: Any = None, sha: str | None = None) -> Any:
     digest = sha or hashlib.sha256(title.encode()).hexdigest()
     binary = OpinionArchiveBinary.objects.create(
@@ -205,9 +230,6 @@ def _letter(title: str, *, matter: Any = None, sha: str | None = None) -> Any:
         source_archive_sha256="b" * 64,
         materialized_at=timezone.now(),
     )
-    OpinionArchiveSearchDocument.objects.create(
-        binary=binary, title=title, body_text=f"{title} {SHARED_WORD}", source_year=2099
-    )
     if matter is not None:
         OpinionArchiveMatterLink.objects.create(
             binary=binary,
@@ -215,7 +237,86 @@ def _letter(title: str, *, matter: Any = None, sha: str | None = None) -> Any:
             basis=ArchiveLinkBasis.values[0],
             linked_at=timezone.now(),
         )
+    _index(binary, title)
     return binary
+
+
+def _catalogue() -> None:
+    """Two files of the archive's inventory, whose totals count files and name no Teema."""
+    batch = OpinionArchiveBatch.objects.create(
+        archive_file_name="sünteetiline.zip",
+        archive_sha256="e" * 64,
+        importer_version="synthetic/1",
+        started_at=timezone.now(),
+    )
+    for digit in "cd":
+        OpinionArchiveItem.objects.create(
+            batch=batch,
+            archive_sha256=batch.archive_sha256,
+            archive_relative_path=f"Arvamused/{digit}.pdf",
+            original_filename=f"{digit}.pdf",
+            sha256=digit * 64,
+        )
+
+
+def _imported_letter(title: str, submission: Any) -> Any:
+    """A letter tied to an opinion by the archive import alone.
+
+    The other occurrence has no stored bytes: a NULL among the ids that are left out.
+    """
+    binary = _letter(title, sha="c" * 64)
+    OpinionArchiveItem.objects.filter(sha256=binary.sha256).update(binary=binary)
+    for item in OpinionArchiveItem.objects.all():
+        OpinionSubmissionImport.objects.create(
+            item=item,
+            submission=submission,
+            batch=item.batch,
+            match_class=OpinionMatchClass.EXACT_BINARY_MATTER,
+        )
+    _index(binary, title)
+    return binary
+
+
+def _paired_letter(title: str, **tie: Any) -> Any:
+    """A letter tied to a Teema or an opinion by its Postipoiss pairing alone."""
+    binary = _letter(title)
+    letter = PostipoissLetter.objects.create(
+        kirja_id=title, year=2021, title=title, package_sha256="0" * 64
+    )
+    PostipoissLetterFile.objects.create(letter=letter, binary=binary, filename="kiri.pdf")
+    PostipoissPairing.objects.create(letter=letter, tier=PairingTier.values[0], **tie)
+    _index(binary, title)
+    return binary
+
+
+def _reply_to_a_restricted_round(world: dict[str, Any], matter: Any) -> Any:  # noqa: F811
+    """A reply and its file marked NORMAL themselves, in a «Piiratud» round (ADR 0162)."""
+    round_ = MatterEngagement.objects.create(
+        matter=matter,
+        kind=EngagementKind.EMAIL_CAMPAIGN,
+        title=HIDDEN_ENGAGEMENT,
+        created_by=world["owner"],
+        lifecycle_tracked=True,
+        visibility_override=Visibility.RESTRICTED,
+    )
+    reply = add_matter_external_position(
+        matter=matter,
+        author=world["owner"],
+        organisation=None,
+        provenance=ExternalPositionProvenance.RECEIVED.value,
+        source_label="Liikmete vastused",
+        summary=f"{HIDDEN_LOOSE} {SHARED_WORD}",
+        stated_on=timezone.localdate(),
+        engagement=round_,
+        uploads=[
+            SimpleUploadedFile(
+                f"{HIDDEN_LOOSE}.pdf", b"%PDF-1.4 vastus", content_type="application/pdf"
+            )
+        ],
+    ).record
+    MatterExternalPosition.objects.filter(pk=reply.pk).update(visibility_override="NORMAL")
+    Document.objects.filter(links__external_position=reply).update(visibility_override="NORMAL")
+    return reply
 
 
 def _invitation(title: str, **ties: Any) -> Any:
@@ -248,6 +349,7 @@ def _open_records(world: dict[str, Any]) -> None:  # noqa: F811
     """One of each loose kind the workspace may read, so its tools have something to answer."""
     first = world["first"]
     control()
+    _catalogue()
     _letter(f"Avalik kiri {SHARED_WORD}", matter=first)
     _letter(f"Sidumata kiri {SHARED_WORD}")
     TopicCandidate.objects.create(title=f"Avalik eelnõu {SHARED_WORD}", match_key="avalik")
@@ -271,6 +373,9 @@ def _hidden_records(world: dict[str, Any], which: str, hidden: dict[str, Any]) -
     made: dict[str, Any] = {
         # The very bytes of a restricted document, as an archive letter nobody linked.
         "same bytes": _letter(f"{title} baidid", sha=hidden["version"].sha256),
+        "imported letter": _imported_letter(f"{title} import", hidden["submission"]),
+        "paired letter": _paired_letter(f"{title} paar", submission=hidden["submission"]),
+        "reply": _reply_to_a_restricted_round(world, matter),
         "comment": _comment(90, world["owner"], matter, title),
         "dated invitation": _invitation(
             f"{title} tähtaeg",
@@ -279,6 +384,7 @@ def _hidden_records(world: dict[str, Any], which: str, hidden: dict[str, Any]) -
     }
     if which == "restricted-matter":
         made["letter"] = _letter(title, matter=matter)
+        made["letter paired with the Teema"] = _paired_letter(f"{title} teema", matter=matter)
         made["candidate"] = TopicCandidate.objects.create(
             title=title, match_key="s1", status=CandidateStatus.ADDED, matter=matter
         )
@@ -355,6 +461,21 @@ def test_no_answer_changes_when_restricted_records_appear(
         "query_data",
         "list_feedback",
     } <= changed
+
+    # Letter by letter: every tie hides its own, and the ordinary ones are still found.
+    letters = {key: made for key, made in loose.items() if isinstance(made, OpinionArchiveBinary)}
+    assert len(letters) == (5 if which == "restricted-matter" else 3)
+    whole = set(visible_archive(world["reader"]).values_list("binary_id", flat=True))
+    assert {letter.pk for letter in letters.values()} <= whole
+    everything = search_archive(user=world["reader"], filters=ArchiveFilters(query=HIDDEN_LOOSE))
+    assert {letter.pk for letter in letters.values()} <= set(
+        everything.values_list("binary_id", flat=True)
+    )
+    with without_restricted():
+        found = search_archive(user=world["reader"], filters=ArchiveFilters(query=SHARED_WORD))
+        titles = set(found.values_list("title", flat=True))
+        assert visible_archive(world["reader"]).count() == 2
+    assert titles == {f"Avalik kiri {SHARED_WORD}", f"Sidumata kiri {SHARED_WORD}"}
 
     # By id: a record of the hidden world answers like one that never existed.
     nobody = str(uuid.uuid4())
@@ -441,6 +562,23 @@ def test_a_restricted_teema_nobody_is_responsible_for_names_the_department(ask, 
     Matter.objects.filter(pk=restricted.pk).update(owner=None, former_owner_name="")
     text = ask("get_matter", {"matter": str(restricted.pk)})["error"]
     assert "legal department" in text
+
+
+def test_a_normal_teema_hidden_for_another_reason_is_not_called_restricted(restricted, reader):
+    normal = factories.MatterFactory()
+    with without_restricted():
+        readers._refuse_if_restricted(reader, {"pk": normal.pk})
+        with pytest.raises(readers.RestrictedRecord):
+            readers._refuse_if_restricted(reader, {"pk": restricted.pk})
+
+
+def test_an_opinion_does_not_name_a_file_that_a_restricted_round_brought(ask, world):  # noqa: F811
+    reply = _reply_to_a_restricted_round(world, world["host"])
+    document = Document.objects.get(links__external_position=reply)
+    opinion = SimpleNamespace(final_version=SimpleNamespace(document=document))
+    assert readers._opinion_file(opinion)["id"].endswith(str(document.pk))
+    with without_restricted():
+        assert readers._opinion_file(opinion) is None
 
 
 def test_somebody_who_reads_nothing_is_not_told_that_it_is_restricted(restricted, administrator):
