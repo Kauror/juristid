@@ -7,12 +7,14 @@ The rules for all services are at the top of `app/matters/service_support.py`.
 
 from __future__ import annotations
 
+import uuid
 from typing import Any
 
 from django.db import transaction
 from django.utils import timezone
 
 from app.audit.enums import ChangeEventType
+from app.audit.operations import FILES_OPERATION
 from app.audit.services import record_change_event
 from app.core.enums import Visibility, most_restrictive
 from app.core.errors import DomainError
@@ -162,6 +164,7 @@ def create_matter(
     data_class: str = MatterDataClass.REAL,
     source_organisations: Any = None,
     provenance: dict[str, Any] | None = None,
+    files_operation_id: uuid.UUID | None = None,
     **extra: Any,
 ) -> Matter:
     """Create a Matter. Only the title is required (specification 3.8).
@@ -185,6 +188,11 @@ def create_matter(
     assignment when it names an owner, and this is the second half of the same
     boundary — the owner column is written here, directly, and never reaches
     :func:`assign_matter` (docs/adr/0051).
+
+    ``files_operation_id`` is the operation the same press is about to file its
+    files in. «Teema loodud» names it and stands outside it, so `Teema käik`
+    keeps two rows and the files are still known as the ones the Teema came with
+    (`app.documents.services.remove_files_of_deleted_opinion`).
     """
     if not title.strip():
         raise DomainError("Teema vajab pealkirja.")
@@ -304,6 +312,7 @@ def create_matter(
             # separate MATTER_DATA_CLASS_CHANGED beside it would describe a
             # change that never happened (Agent-C brief 17).
             "data_class": matter.data_class,
+            **({FILES_OPERATION: str(files_operation_id)} if files_operation_id else {}),
             **(provenance or {}),
         },
     )

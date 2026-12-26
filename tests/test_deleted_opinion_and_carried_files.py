@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import itertools
 import zipfile
 
 import pytest
@@ -159,8 +160,43 @@ def test_files_added_with_a_new_teema_stay(client, specialist) -> None:
     assert _live(opinion.matter) == before
 
 
+def test_files_recorded_long_after_their_new_teema_stay(client, specialist, monkeypatch) -> None:
+    """A large file or a slow disk: every row is written a minute after the one before."""
+    start = timezone.now()
+    minutes = itertools.count()
+    monkeypatch.setattr(
+        ChangeEvent._meta.get_field("occurred_at"),
+        "_get_default",
+        lambda: start + dt.timedelta(minutes=next(minutes)),
+    )
+    ministry = factories.OrganisationFactory()
+    client.force_login(specialist)
+    client.post(
+        reverse("matters:matter_create"),
+        sent_fields("Oma pöördumine", ministry, files=[pdf("kiri.pdf"), pdf("lisa.pdf", "Lisa")]),
+    )
+    opinion = Submission.objects.get(matter__title="Oma pöördumine")
+    before = _live(opinion.matter)
+    assert len(before) == 2
+    events = ChangeEvent.objects.filter(matter=opinion.matter).order_by("occurred_at")
+    created = events.get(event_type=ChangeEventType.MATTER_CREATED)
+    filed = events.filter(event_type=ChangeEventType.DOCUMENT_CREATED).first()
+    assert filed.occurred_at - created.occurred_at >= dt.timedelta(minutes=1)
+    # «Teema loodud» names the files' save and is still a row of its own.
+    assert created.operation_id is None
+    assert created.payload["files_operation_id"] == str(filed.operation_id)
+
+    # An opinion added to the same Teema afterwards still takes its own file.
+    later = _opinion(opinion.matter, specialist, {"teine.pdf": corpus.government_pdf()})
+    void_mistaken_registration(submission=later, actor=specialist, with_files=True)
+    assert _live(opinion.matter) == before
+
+    void_mistaken_registration(submission=opinion, actor=specialist, with_files=True)
+    assert _live(opinion.matter) == before
+
+
 def test_an_opinion_added_later_still_takes_its_file(normal_matter, specialist) -> None:
-    """The Teema's own save is told by its moment; a minute later is another save."""
+    """An older «Teema loodud» names no save: the moment tells, and a minute later is another."""
     ChangeEvent.objects.create(
         event_type=ChangeEventType.MATTER_CREATED,
         matter=normal_matter,

@@ -1495,8 +1495,9 @@ def remove_files_of_deleted_opinion(*, submission: Any, matter: Any, actor: Any)
     return [_take_off(locked, matter=matter, actor=actor) for locked in leaving]
 
 
-#: How soon after «Teema loodud» the files of that same save are recorded: at
-#: once. Nobody opens the new Teema and files an opinion on it this fast.
+#: For a «Teema loodud» that does not name the operation of its files, how soon
+#: after it they were recorded: at once. Nobody opens the new Teema and files an
+#: opinion on it this fast.
 _FILED_WITH_THE_MATTER = timedelta(seconds=5)
 
 
@@ -1504,18 +1505,24 @@ def _saves_that_filed_the_matter(matter: Any) -> set[Any]:
     """The operation that filed the files of `Uus teema`, if there was one.
 
     «Teema loodud» stands outside that operation, so that `Teema käik` tells the
-    two apart (`app.matters.intake`), and what ties them is the moment.
+    two apart (`app.matters.intake`), and names it. One recorded before
+    26.12.2026 names none, and there what ties them is the moment.
     """
     from app.audit.models import ChangeEvent
+    from app.audit.operations import FILES_OPERATION
 
-    created = (
+    first = (
         ChangeEvent.objects.filter(matter=matter, event_type=ChangeEventType.MATTER_CREATED)
         .order_by("occurred_at")
-        .values_list("occurred_at", flat=True)
+        .values_list("occurred_at", "payload")
         .first()
     )
-    if created is None:
+    if first is None:
         return set()
+    created, payload = first
+    named = (payload or {}).get(FILES_OPERATION)
+    if named:
+        return {uuid.UUID(named)}
     return set(
         ChangeEvent.objects.filter(
             matter=matter,
