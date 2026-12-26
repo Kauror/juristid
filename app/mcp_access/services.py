@@ -229,7 +229,13 @@ def enrolment_url(token: str) -> str:
 
 
 def _lock_user(user: User) -> User:
-    return User.objects.select_for_update().get(pk=user.pk)
+    """The account, held before its grant by every writer here that holds both.
+
+    ``no_key``: a token, a code and an event name their account, and saving one takes a
+    share of the account's key at commit, while its writer holds the grant. A full lock
+    on the account would make that writer wait for one that waits for the grant.
+    """
+    return User.objects.select_for_update(no_key=True).get(pk=user.pk)
 
 
 def grant_access(*, user: User, provenance: str, created_by: User | None = None) -> IssuedEnrolment:
@@ -311,7 +317,8 @@ def _hold_grant_of(rows: Any) -> McpAccessGrant | None:
 
     Every writer takes the grant first and then its links, codes and tokens, the order
     `_end_grant` takes them in: two that took them the other way round would each wait
-    for the other. A row's grant never changes, so it may be read before the lock.
+    for the other. One that holds the account too takes it before the grant
+    (`_lock_user`). A row's grant never changes, so it may be read before the lock.
     """
     grant_id = rows.values_list("grant_id", flat=True).first()
     if grant_id is None:
@@ -694,9 +701,8 @@ def confirm_enrolment(
     if parts is None:
         return False
     selector, verifier_digest = parts
-    # The account first, then the grant, then the link: the order every writer
-    # here takes them in.
-    locked = User.objects.select_for_update().filter(pk=user.pk).first()
+    # The account first, then the grant, then the link (`_lock_user`, `_hold_grant_of`).
+    locked = User.objects.select_for_update(no_key=True).filter(pk=user.pk).first()
     grant = _hold_grant_of(McpEnrolmentLink.objects.filter(selector=selector))
     link = McpEnrolmentLink.objects.select_for_update().filter(selector=selector).first()
     if (
