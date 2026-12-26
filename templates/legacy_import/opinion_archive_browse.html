@@ -198,7 +198,7 @@
               </td>
               <td>{{ row.recipient|default:"—"|truncatechars:60 }}</td>
               <td>
-                {% if row.has_submission %}
+                {% if row.is_opinion %}
                   <span class="reviewstate reviewstate--applied">Arvamus</span>
                 {% elif row.is_linked %}
                   <span class="reviewstate reviewstate--linked">Teemaga</span>

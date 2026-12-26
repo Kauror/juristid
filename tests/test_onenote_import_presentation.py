@@ -170,7 +170,7 @@ def test_the_empty_file_and_the_imported_files_keep_their_states(
     assert html.count("Päritolu</a>") == 4
 
 
-def test_a_file_this_reader_may_not_read_is_withheld_and_the_page_is_scoped(
+def test_a_removed_file_reads_as_removed_unnamed_and_the_page_is_scoped(
     world, enabled, client, specialist
 ):
     _import_all(world)
@@ -178,7 +178,7 @@ def test_a_file_this_reader_may_not_read_is_withheld_and_the_page_is_scoped(
     Document.objects.filter(pk=document.pk).update(removed_at=timezone.now())
     client.force_login(specialist)
     html = client.get(_page_url(world["a"])).content.decode()
-    assert "Fail, mida selles kasutajavaates ei kuvata" in html and "kiri.pdf" not in html
+    assert "Dokument on teema dokumentide hulgast eemaldatud." in html and "kiri.pdf" not in html
     # The page and its Teema's files are read through the Matter's scope (docs/adr/0181).
     client.force_login(factories.AdministratorFactory())
     assert client.get(_page_url(world["c"])).status_code == 404

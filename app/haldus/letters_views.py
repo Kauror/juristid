@@ -118,6 +118,8 @@ def letters(request: HttpRequest) -> HttpResponse:
                     "files": list(pairing.letter.files.all()),
                     "suggested": _seen(pairing.suggested_matter, seen),
                     "chosen": _seen(pairing.matter, seen),
+                    "may_decide": pairing.state != PairingState.APPLIED
+                    or postipoiss.opinion_deleted(pairing),
                 }
                 for pairing in shown
             ],

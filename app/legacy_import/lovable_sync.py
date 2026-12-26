@@ -294,9 +294,10 @@ FIELDS = AUTO_FIELDS + HELD_FIELDS + (FORMER_OWNER,)
 #: The current step's wording and day: one operation (`_step_decisions`).
 STEP_FIELDS = ("next_action_text", "next_action_date")
 #: Lovable's structured stage link (`topic_stage_link`, this topic as `prev`):
-#: compared and reported, never written (no service writes a continuation
-#: without closing the predecessor). Not a `SOURCE_FIELDS` field: it is read off
-#: the bundle's links, beside the canonical row values.
+#: a new one closes the predecessor under its successor (`_plan_authoritative`);
+#: outside source authority it is compared and reported only. Not a
+#: `SOURCE_FIELDS` field: it is read off the bundle's links, beside the canonical
+#: row values.
 CONTINUATION = "continuation"
 #: A new operational topic, as a decision's field (`LovableSyncDecision.field`).
 NEW_TOPIC = "new_topic"
@@ -1465,6 +1466,15 @@ def full_values(matter: Any) -> dict[str, Any]:
     """B for every field the engine compares: `current_values` (the shape the
     read service's bulk reader mirrors) and the conditional fields' values."""
     return {**current_values(matter), **conditional_values(matter)}
+
+
+def _full_values_bulk(states: Iterable[LovableSyncState]) -> dict[Any, dict[str, Any]]:
+    """`full_values` of every state's Teema, in a constant number of queries."""
+    from app.legacy_import.lovable_observability import current_values_bulk
+
+    matters = [state.matter for state in states]
+    current, conditional = current_values_bulk(matters), conditional_values_bulk(matters)
+    return {m.pk: {**current[m.pk], **conditional[m.pk]} for m in matters}
 
 
 #: The important-date kinds that are commencements (`lovable_pilot.IMPORTANT_KINDS`);
@@ -3037,13 +3047,21 @@ def _step_decisions_authoritative(
     return both(SyncOutcome.ELIGIBLE, restored, target=desired)
 
 
+#: `valja` as a day and nothing else: «2026-03-12», with a time of day, or «12.3.2026».
+SENT_DAY_ALONE = re.compile(
+    r"\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}[\d:.,]*\s*(?:Z|[+-]\d{2}(?::?\d{2})?)?)?"
+    r"|\d{1,2}\.\d{1,2}\.\d{4}\.?"
+)
+
+
 def desired_outcome(src: dict[str, Any], *, today: dt.date) -> tuple[dict[str, Any] | None, str]:
     """`valja` / `valja_kuupaev` → Lovable's opinion outcome, or a hold.
 
     * «ei saatnud» → NOT_SENT; with a sent day beside it → contradictory.
     * a day in `valja_kuupaev`, or `valja` itself a day → SENT on it; two
       different days → contradictory; a day after today → an invalid read.
-    * any other wording in `valja` → unrepresentable (no day, no «ei saatnud»).
+    * a day with more words after it, or any other wording in `valja` →
+      unrepresentable (no day alone, no «ei saatnud»).
     * both blank → nothing sent (``None``): blank is never sent, and a passed
       deadline is never sent."""
     from app.legacy_import.lovable_reading import NOT_SENT, _wording
@@ -3053,6 +3071,9 @@ def desired_outcome(src: dict[str, Any], *, today: dt.date) -> tuple[dict[str, A
     valja_day = (
         day_value(valja) if valja and re.fullmatch(r"\d{4}-\d{2}-\d{2}", valja[:10]) else None
     )
+    if valja_day and valja_day.startswith("?"):
+        # A day the calendar does not have is no day, as «31.2.2026» below.
+        valja_day = None
     if not valja_day and valja:
         found = re.fullmatch(r"(\d{1,2})\.(\d{1,2})\.(\d{4})\.?", valja)
         if found:
@@ -3071,6 +3092,9 @@ def desired_outcome(src: dict[str, Any], *, today: dt.date) -> tuple[dict[str, A
             return None, DATE_UNREADABLE
         if day and valja_day and day != valja_day:
             return None, SENT_CONTRADICTORY
+        if not day and not SENT_DAY_ALONE.fullmatch(valja):
+            # Words after the day say something the day alone does not.
+            return None, SENT_UNREADABLE
         when = day or valja_day
         if dt.date.fromisoformat(str(when)) > today:
             return None, SENT_FUTURE
@@ -3108,7 +3132,11 @@ def _outcome_decisions(
             # Only the import's hold is lifted; nothing else needs a baseline here
             # (no person writes a `LovableOpinionOutcome`).
             decision.settle = bool(_entry(applied, decision.field).get("import_held"))
-        return quiet, desired
+        # A settled value the rule does not read leaves what Juristid holds standing.
+        return quiet, b_out if hold else desired
+    if hold == SENT_UNREADABLE and settled and a[:2] == c[:2] and b_out:
+        # Only the addressee moved: what was read from `valja` before still stands.
+        desired, hold = {**b_out, "addressee": c[2]}, ""
     if hold:
         return each(SyncOutcome.REVIEW_REQUIRED, hold), None
     if desired is None:
@@ -4364,7 +4392,9 @@ def idempotency_key(
         # `former_owner` follows the Juristid account (active, a department
         # worker), not the Lovable row: an account off → on → off with no Lovable
         # edit writes the same value under the same version again (QA26-LS-04).
-        or decision.field == FORMER_OWNER
+        # A stage link added, removed and added again with no edit of the topic
+        # does the same.
+        or decision.field in (FORMER_OWNER, CONTINUATION)
     ):
         # A restore writes the same source value again over a local edit, and a
         # derived change (a drafting step whose request ended, a request ended
@@ -4659,8 +4689,11 @@ def verify_matter(plan: MatterPlan) -> bool:
     from app.matters.enums import RecordMode
     from app.matters.models import Matter
 
-    state = LovableSyncState.objects.get(pk=plan.state.pk)
-    matter = Matter.objects.get(pk=state.matter_id)
+    state = LovableSyncState.objects.filter(pk=plan.state.pk).first()
+    matter = Matter.objects.filter(pk=state.matter_id).first() if state else None
+    if state is None or matter is None:
+        # Permanently deleted since the write: there is nothing left to read back.
+        return True
     b = full_values(matter)
     for decision in plan.decisions:
         if decision.outcome != SyncOutcome.APPLIED:
@@ -6670,8 +6703,16 @@ def _execute(
     # A check compares the stored reading; a cohort enrolled after it was taken
     # was never read there — «not yet read», never «missing» (ADR 0202 §6).
     unread = not_yet_read(states, previous_snapshot) if check and previous_snapshot else set()
+    # A check writes nothing, so it reads every Teema's values at once.
+    held_now = _full_values_bulk(states) if check else {}
     plans = [
-        plan_matter(s, bundle_of(snapshot, s.source_id), resolver=resolver, today=today)
+        plan_matter(
+            s,
+            bundle_of(snapshot, s.source_id),
+            resolver=resolver,
+            today=today,
+            current=held_now.get(s.matter_id),
+        )
         for s in states
         if s.pk not in unread
     ]
@@ -6917,6 +6958,7 @@ def _execute(
                 successors_deferred += 1
                 continue
             progress["affected"] = [plan.state.reference]
+            again = plan  # until it is planned again below
             try:
                 state = LovableSyncState.objects.select_related("matter").get(pk=plan.state.pk)
                 again = plan_matter(
@@ -6983,6 +7025,14 @@ def _execute(
     # decision and observation as the previous run left them.
     progress["stage"] = "record"
     with transaction.atomic():
+        # A Teema permanently deleted while the run was going took its state with
+        # it: nothing is recorded for it. The lock keeps the others until the end.
+        standing = set(
+            LovableSyncState.objects.select_for_update(no_key=True)
+            .filter(pk__in=[p.state.pk for p in final if p.state.pk is not None])
+            .values_list("pk", flat=True)
+        )
+        final = [p for p in final if p.state.pk is None or p.state.pk in standing]
         # Converged fields advance their baseline even on a compare-only night: no
         # business write, only the record of what Lovable and Juristid agree on.
         for plan in final:
@@ -7169,8 +7219,15 @@ def _identical_check(clock: Callable[[], dt.datetime]) -> LovableSyncRun | None:
     today = clock().astimezone(TALLINN).date()
     resolver = OwnerResolver(states)
     unread = not_yet_read(states, snapshot)
+    held_now = _full_values_bulk(states)
     plans = [
-        plan_matter(s, bundle_of(snapshot.document, s.source_id), resolver=resolver, today=today)
+        plan_matter(
+            s,
+            bundle_of(snapshot.document, s.source_id),
+            resolver=resolver,
+            today=today,
+            current=held_now.get(s.matter_id),
+        )
         for s in states
         if s.pk not in unread
     ]
@@ -7208,9 +7265,14 @@ def resolve_field(
     note = text_value(note)
     if not note:
         raise SyncRefused("NO_NOTE", "A decision needs a note saying why.")
+    from app.matters.models import Matter
+
     with transaction.atomic():
+        # The Teema, then its state: the order the synchronisation and a deletion take them in.
+        owner_of = LovableSyncState.objects.filter(reference=reference).values("matter_id")
+        list(Matter.all_objects.select_for_update(no_key=True).filter(pk__in=owner_of))
         state = (
-            LovableSyncState.objects.select_for_update()
+            LovableSyncState.objects.select_for_update(of=("self",))
             .select_related("matter")
             .get(reference=reference)
         )

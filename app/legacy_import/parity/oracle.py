@@ -418,6 +418,13 @@ def not_sent_words(valja: Any) -> str:
     return words
 
 
+#: A day and nothing else but its time: «2026-03-12», «2026-03-12T09:00:00+00:00», «12.3.2026».
+SENT_DAY_ALONE = re.compile(
+    r"\d{4}-\d\d-\d\d([T ]\d\d:\d\d[\d:.,]*\s*(Z|[+-]\d\d(:?\d\d)?)?)?"
+    r"|\d{1,2}\.\d{1,2}\.\d{4}\.?"
+)
+
+
 def sent_statement(
     valja: Any, valja_kuupaev: Any, *, today: dt.date | None = None
 ) -> tuple[str, str | None] | None:
@@ -442,6 +449,8 @@ def sent_statement(
             in_valja = written if _real_day(written) else None
     if stated and in_valja and stated != in_valja:
         return ("HELD", None)
+    if in_valja and stated is None and not SENT_DAY_ALONE.fullmatch(_text(valja)):
+        return ("HELD", None)  # words after the day say something the day alone does not
     day = stated or in_valja
     if day:
         if today is not None and dt.date.fromisoformat(day) > today:
@@ -747,6 +756,12 @@ def compare(
         wanted = {r["nr"] for r in lovable.rows.values() if r.get("operatiivne_ulatus")}
         wanted |= by_reference
     matter_of = {source: str(state.matter_id) for source, state in states.items()}
+    commencements: dict[str, list[Any]] = {}
+    for item in lovable.commencements:
+        commencements.setdefault(item.get("topic_id"), []).append(item)
+    next_topics: dict[str, list[str]] = {}
+    for link in lovable.stage_links:
+        next_topics.setdefault(link.get("prev_topic_id"), []).append(link["next_topic_id"])
     out: list[Comparison] = []
     for reference in sorted(wanted):
         source, row = rows_by_nr.get(reference, ("", None))
@@ -775,7 +790,8 @@ def compare(
                     source,
                     row,
                     state,
-                    lovable=lovable,
+                    commencements=commencements.get(source, []),
+                    next_topics=next_topics.get(source, []),
                     owners=owners,
                     matter_of=matter_of,
                     today=today,
@@ -800,7 +816,8 @@ def _compare_one(
     row: Mapping[str, Any],
     state: Any,
     *,
-    lovable: Any,
+    commencements: list[Any],
+    next_topics: list[str],
     owners: OwnerReference,
     matter_of: dict[str, str],
     today: dt.date,
@@ -808,17 +825,10 @@ def _compare_one(
     closed_by: dt.datetime | None,
 ) -> list[Comparison]:
     """One Teema's fields, Lovable against Juristid (`compare`)."""
-    successors = sorted(
-        matter_of.get(link["next_topic_id"], NOT_REPRESENTABLE)
-        for link in lovable.stage_links
-        if link["prev_topic_id"] == source
-    )
+    successors = sorted(matter_of.get(topic, NOT_REPRESENTABLE) for topic in next_topics)
     want = expected(
         row,
-        commencements=sorted(
-            (c for c in lovable.commencements if c["topic_id"] == source),
-            key=lambda c: c["position"],
-        ),
+        commencements=sorted(commencements, key=lambda c: c["position"]),
         successor_ids=successors,
         today=today,
     )

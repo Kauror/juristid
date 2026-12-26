@@ -145,10 +145,23 @@ def unlink_matter(*, binary: OpinionArchiveBinary, matter: Any, actor: Any = Non
 
 
 def _submission_stands_on(*, binary: OpinionArchiveBinary, matter: Any) -> bool:
-    """Whether a canonical Submission on this Matter was filed from these bytes."""
-    return OpinionSubmissionImport.objects.filter(
-        item__binary=binary, submission__matter=matter
-    ).exists()
+    """Whether a canonical Submission on this Matter was filed from these bytes.
+
+    From the archive import, or from a Postipoiss letter whose opinion there has
+    not been deleted."""
+    from app.legacy_import.postipoiss_models import PostipoissPairing
+    from app.submissions.enums import SubmissionStatus
+
+    return (
+        OpinionSubmissionImport.objects.filter(
+            item__binary=binary, submission__matter=matter
+        ).exists()
+        or PostipoissPairing.objects.filter(
+            letter__files__binary=binary, matter=matter, submission__matter=matter
+        )
+        .exclude(submission__status=SubmissionStatus.REGISTERED_IN_ERROR)
+        .exists()
+    )
 
 
 def derive_links() -> LinkReport:

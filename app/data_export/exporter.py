@@ -18,7 +18,7 @@ import os
 import shutil
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import contextmanager
-from datetime import date, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Any, BinaryIO
 
@@ -134,10 +134,6 @@ def one_moment() -> Iterator[None]:
             # Hashing gigabytes at the end is minutes without a query.
             cursor.execute("SET LOCAL idle_in_transaction_session_timeout = 0")
         yield
-
-
-def _local_day(moment: datetime | None) -> date | None:
-    return timezone.localtime(moment).date() if moment else None
 
 
 def _batches(items: Sequence[Any], size: int) -> Iterator[Sequence[Any]]:

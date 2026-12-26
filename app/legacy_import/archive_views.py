@@ -32,6 +32,7 @@ have opened them anyway (docs/adr/0028).
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import PurePath
 from typing import Any
 
 from django.contrib import messages
@@ -47,11 +48,12 @@ from app.audit.services import record_security_event
 from app.core.client_ip import client_ip
 from app.core.errors import DomainError
 from app.core.http import content_disposition, head_response, is_head
-from app.core.request_params import digits_or_none
 from app.documents import file_scan, inline
 from app.documents.services import evidence_storage
+from app.documents.uploads import EXTENSION_MIME_TYPES, SIGNED_CONTAINER_MIME_TYPE
 from app.legacy_import import opinion_links
 from app.legacy_import.letter_paragraphs import letter_paragraphs
+from app.legacy_import.letter_reading import sniffed_type
 from app.legacy_import.opinion_access import (
     may_manage_archive_links,
     may_open_opinion_queue,
@@ -85,11 +87,31 @@ _SUFFIX_BY_MIME = {
     "application/vnd.oasis.opendocument.text": ".odt",
     "image/jpeg": ".jpg",
     "image/png": ".png",
+    "application/pdf": ".pdf",
+    SIGNED_CONTAINER_MIME_TYPE: ".asice",
 }
 
 
+def _suffix_by_bytes(binary: OpinionArchiveBinary) -> str:
+    """The suffix of a file with neither a type nor a name that tells; no suffix
+    when the bytes do not say either."""
+    try:
+        with evidence_storage().open(binary.storage_key, "rb") as handle:
+            found = sniffed_type(handle.read())
+    except FileNotFoundError:
+        return ""
+    return _SUFFIX_BY_MIME.get(found or "", "")
+
+
 def _served_filename(binary: OpinionArchiveBinary) -> str:
-    suffix = _SUFFIX_BY_MIME.get(binary.mime_type, ".pdf")
+    suffix = _SUFFIX_BY_MIME.get(binary.mime_type or "application/pdf")
+    if suffix is None:
+        # A type nobody recorded: the name the letter was filed under says it.
+        name = (
+            binary.postipoiss_files.order_by("pk").values_list("filename", flat=True).first() or ""
+        )
+        suffix = PurePath(name).suffix.lower()
+        suffix = suffix if suffix in EXTENSION_MIME_TYPES else _suffix_by_bytes(binary)
     return f"arhiiv-{binary.sha256[:16]}{suffix}"
 
 
@@ -294,8 +316,10 @@ def archive_browse(request: HttpRequest) -> HttpResponse:
     total = 0
     try:
         found = search_archive(user=request.user, filters=filters)
-        total = found.count()
+        # The list shows neither the letters' whole texts nor their vectors.
+        found = found.defer("body_text", "search_estonian", "search_simple")
         page = Paginator(found, PAGE_SIZE).get_page(request.GET.get("leht"))
+        total = page.paginator.count
         rows = page
     except ArchiveQueryRefused as error:
         # An explicit refusal, never an empty result set. "No matches" and "we
@@ -324,10 +348,9 @@ def archive_browse(request: HttpRequest) -> HttpResponse:
             "states": OpinionCandidateState.choices,
             "years": _years(request.user),
             # Whether this corpus can currently be searched by what the letters
-            # *say*. Every held text is BLOCKED in production, so controls
-            # promising body search would be promising something the archive
-            # cannot do — and a reader who searched a phrase and got nothing
-            # would reasonably conclude the Chamber never wrote it
+            # *say*. The Postipoiss letters' texts are read; an installation where
+            # none is must not offer a body search the archive cannot do, or a
+            # reader who found nothing would conclude the Chamber never wrote it
             # (Stage-2H.2, brief 35, 37).
             "body_search_available": counts["with_body"] > 0,
             # Offered by capability, not by assumption. A department head may
@@ -344,10 +367,13 @@ def archive_browse(request: HttpRequest) -> HttpResponse:
 def _years(user: Any) -> list[int]:
     """The years the corpus actually covers, for the filter."""
     rows = search_archive(user=user, filters=ArchiveFilters())
-    return sorted(
-        {year for year in rows.values_list("source_year", flat=True) if year is not None},
-        reverse=True,
+    years = (
+        rows.filter(source_year__isnull=False)
+        .order_by("-source_year")
+        .values_list("source_year", flat=True)
+        .distinct()
     )
+    return [year for year in years if year is not None]
 
 
 @require_safe
@@ -572,14 +598,11 @@ def _matter_by_id(population: Any, identifier: str) -> Any:
 
 
 def _matter_by_reference(population: Any, reference: str) -> Any:
-    """Resolve ``YYYY_N`` to a Matter, or nothing. Never creates."""
-    parts = reference.replace("/", "_").replace("-", "_").split("_")
-    # ASCII digits only: `²_1` passed `isdigit()` and raised in `int()`
-    # (QA-SUBDOCS-01). A part that is not a number names no Matter.
-    numbers = [digits_or_none(part) for part in parts] if len(parts) == 2 else []
-    if len(numbers) != 2 or None in numbers:
-        return None
-    return population.filter(reference_year=numbers[0], reference_number=numbers[1]).first()
+    """Resolve ``YYYY_N`` or ``J-YYYY-NNN`` to a Matter, or nothing. Never creates."""
+    from app.matters.models import Matter
+
+    named = Matter.reference_q(reference.replace("/", "_"))
+    return None if named is None else population.filter(named).first()
 
 
 @require_safe

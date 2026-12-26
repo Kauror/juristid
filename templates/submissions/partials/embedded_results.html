@@ -87,7 +87,7 @@ register and is resolved on the detail page instead (docs/adr/0028).
                 </td>
                 <td>{{ row.recipient|default:"—"|truncatechars:50 }}</td>
                 <td>
-                  {% if row.has_submission %}
+                  {% if row.is_opinion %}
                     <span class="reviewstate reviewstate--applied">Kanooniline arvamus</span>
                   {% elif row.is_linked %}
                     <span class="reviewstate reviewstate--linked">Teemaga seotud</span>

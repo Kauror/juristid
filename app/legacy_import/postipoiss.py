@@ -38,6 +38,7 @@ from django.db.models import Q, QuerySet
 from django.utils import timezone
 
 from app.core.errors import DomainError
+from app.core.request_params import digits_or_none
 from app.legacy_import.opinion_binary import OpinionArchiveBinary, OpinionArchiveMatterLink
 from app.legacy_import.opinion_enums import ArchiveLinkBasis
 from app.legacy_import.postipoiss_corrections import Corrections, load_corrections
@@ -100,10 +101,11 @@ def read_package(root: str | Path, *, expected_sha256: str = "") -> Package:
 
 
 def _reference(text: str) -> tuple[int, int] | None:
-    parts = (text or "").strip().split("_")
-    if len(parts) != 2 or not all(part.isdigit() for part in parts):
+    # ASCII digits only: «²» passes `isdigit()` and raises in `int()`.
+    numbers = [digits_or_none(part) for part in (text or "").strip().split("_")]
+    if len(numbers) != 2 or numbers[0] is None or numbers[1] is None:
         return None
-    return int(parts[0]), int(parts[1])
+    return numbers[0], numbers[1]
 
 
 def _matters_by_reference(references: Iterable[str]) -> dict[str, Any]:
@@ -720,6 +722,26 @@ def _same_act(matter: Any, sent_on: datetime.date) -> Any:
     )
 
 
+def _opinion_was_deleted(pairing: PostipoissPairing) -> bool:
+    """Whether this letter's opinion was registered on its Teema and then taken back.
+
+    The pairing no longer names it after an audit correction, so the opinion the
+    letter itself wrote is found by the reference it carries; a letter that had
+    joined another opinion keeps `joined_existing`."""
+    from app.submissions.enums import SubmissionStatus
+    from app.submissions.models import Submission
+
+    return (
+        pairing.joined_existing
+        or Submission.objects.filter(
+            matter=pairing.matter_id,
+            channel="Postipoiss",
+            reference=pairing.letter.kirja_id[:200],
+            status=SubmissionStatus.REGISTERED_IN_ERROR,
+        ).exists()
+    )
+
+
 def _final_version(
     matter: Any, letter: PostipoissLetter, file: PostipoissLetterFile, actor: Any
 ) -> Any:
@@ -729,7 +751,10 @@ def _final_version(
 
     binary = file.binary
     existing = (
-        DocumentVersion.objects.filter(document__matter=matter, sha256=binary.sha256)
+        # A file taken off the Teema does not open: the letter then gets its own.
+        DocumentVersion.objects.filter(
+            document__matter=matter, document__removed_at__isnull=True, sha256=binary.sha256
+        )
         .order_by("version_number")
         .first()
     )
@@ -869,7 +894,9 @@ def _apply(
             matter=matter,
             defaults={
                 "basis": ArchiveLinkBasis.APPLIED_SUBMISSION
-                if outcome.submission_created
+                # Joined by the program: it stands on that opinion, and nobody
+                # reviewed it.
+                if outcome.submission_created or (submission is not None and actor is None)
                 else ArchiveLinkBasis.REVIEWED,
                 "linked_by": actor,
                 "linked_at": now,
@@ -940,11 +967,16 @@ def auto_apply(*, write: bool) -> AutoReport:
                 state=PairingState.PENDING,
                 tier__in=AUTOMATIC_TIERS,
                 suggested_matter__isnull=False,
+                # One a person put back to waiting is that person's to decide.
+                decided_by__isnull=True,
             )
             .select_related("letter", "suggested_matter")
             .order_by("letter__year", "letter__register_row")
         )
-        for pairing in rows:
+        for row in rows:
+            pairing = _lock(row)
+            if pairing.state != PairingState.PENDING or pairing.decided_by_id is not None:
+                continue  # decided while this run was going
             if not pairing.letter.files.exists():
                 report.skipped.append(f"{pairing.letter.kirja_id}: faili pole")
                 continue
@@ -1019,7 +1051,13 @@ def complete_applied(*, write: bool) -> CompleteReport:
             .select_related("letter", "matter")
             .order_by("letter__year", "letter__register_row")
         )
-        for pairing in rows:
+        for row in rows:
+            pairing = _lock(row)
+            if pairing.state != PairingState.APPLIED or pairing.submission_id is not None:
+                continue  # decided while this run was going
+            if _opinion_was_deleted(pairing):
+                report.skipped.append(f"{pairing.letter.kirja_id}: Sellel kirjal on juba otsus.")
+                continue
             try:
                 with transaction.atomic():
                     outcome = _apply(
@@ -1167,7 +1205,7 @@ def pairings_for(user: Any) -> QuerySet[PostipoissPairing]:
     page renders a suggested or chosen Teema only through `visible_matter`.
     """
     return PostipoissPairing.objects.select_related(
-        "letter", "suggested_matter", "matter", "decided_by"
+        "letter", "suggested_matter", "matter", "submission", "decided_by"
     ).prefetch_related("letter__files__binary")
 
 
@@ -1198,18 +1236,51 @@ def matter_by_reference(user: Any, reference: str) -> Any:
     from app.matters.enums import MatterDataClass
     from app.matters.models import Matter
 
-    pair = _reference(reference)
-    if pair is None:
+    named = Matter.reference_q(reference)
+    if named is None:
         raise DomainError("Teema viide on kujul aasta_number, näiteks 2014_85.")
     matter = (
         Matter.objects.visible_to(user)
-        .filter(reference_year=pair[0], reference_number=pair[1])
+        .filter(named)
         .exclude(data_class=MatterDataClass.TEST)
         .first()
     )
     if matter is None:
         raise DomainError(f"Teemat {reference} ei leitud.")
     return matter
+
+
+def opinion_deleted(pairing: PostipoissPairing) -> bool:
+    """Whether the opinion this letter stands as was deleted on its Teema."""
+    from app.submissions.enums import SubmissionStatus
+
+    submission = pairing.submission
+    return submission is not None and submission.status == SubmissionStatus.REGISTERED_IN_ERROR
+
+
+def remove_letter_links(letter: PostipoissLetter, matter: Any) -> None:
+    """The archive's links between this letter's files and a Teema it leaves.
+
+    Whatever the link's own note says. Kept where another letter with the same
+    file, or an opinion imported from it, still stands on that Teema."""
+    from app.legacy_import.opinion_archive import OpinionSubmissionImport
+
+    binaries = set(letter.files.values_list("binary_id", flat=True))
+    binaries -= set(
+        PostipoissLetterFile.objects.filter(
+            binary__in=binaries,
+            letter__pairing__state=PairingState.APPLIED,
+            letter__pairing__matter=matter,
+        )
+        .exclude(letter=letter)
+        .values_list("binary_id", flat=True)
+    )
+    binaries -= set(
+        OpinionSubmissionImport.objects.filter(
+            item__binary__in=binaries, submission__matter=matter
+        ).values_list("item__binary_id", flat=True)
+    )
+    OpinionArchiveMatterLink.objects.filter(matter=matter, binary__in=binaries).delete()
 
 
 def _lock(pairing: PostipoissPairing) -> PostipoissPairing:
@@ -1250,12 +1321,31 @@ def leave_as_background(pairing: PostipoissPairing, *, actor: Any, note: str = "
 
 @transaction.atomic
 def reopen(pairing: PostipoissPairing, *, actor: Any) -> None:
-    """Background back to waiting. An applied pairing is not reopened here:
-    it wrote a sent opinion, and taking that back is the Teema page's own act."""
+    """Background back to waiting. An applied pairing is not reopened here while
+    its opinion stands: taking that back is the Teema page's own act. Once the
+    opinion has been deleted there, the letter leaves that Teema and waits again,
+    so it can be tied to the right one; a file under Dokumendid stays."""
     locked = _lock(pairing)
-    if locked.state != PairingState.BACKGROUND:
+    if locked.state == PairingState.APPLIED and opinion_deleted(locked):
+        remove_letter_links(locked.letter, locked.matter)
+        locked.matter = None
+        locked.submission = None
+        locked.joined_existing = False
+        locked.basis = ""
+    elif locked.state != PairingState.BACKGROUND:
         raise DomainError("Tagasi saab võtta ainult taustaks jäetud kirja.")
     locked.state = PairingState.PENDING
     locked.decided_by = actor
     locked.decided_at = timezone.now()
-    locked.save(update_fields=["state", "decided_by", "decided_at", "updated_at"])
+    locked.save(
+        update_fields=[
+            "state",
+            "matter",
+            "submission",
+            "joined_existing",
+            "basis",
+            "decided_by",
+            "decided_at",
+            "updated_at",
+        ]
+    )
