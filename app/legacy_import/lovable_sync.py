@@ -1467,6 +1467,15 @@ def full_values(matter: Any) -> dict[str, Any]:
     return {**current_values(matter), **conditional_values(matter)}
 
 
+def _full_values_bulk(states: Iterable[LovableSyncState]) -> dict[Any, dict[str, Any]]:
+    """`full_values` of every state's Teema, in a constant number of queries."""
+    from app.legacy_import.lovable_observability import current_values_bulk
+
+    matters = [state.matter for state in states]
+    current, conditional = current_values_bulk(matters), conditional_values_bulk(matters)
+    return {m.pk: {**current[m.pk], **conditional[m.pk]} for m in matters}
+
+
 #: The important-date kinds that are commencements (`lovable_pilot.IMPORTANT_KINDS`);
 #: any other important date is a person's own and never Lovable's.
 COMMENCEMENT_IMPORTANT_KINDS = ("PLANNED_COMMENCEMENT", "ESTIMATED_COMMENCEMENT")
@@ -6685,8 +6694,16 @@ def _execute(
     # A check compares the stored reading; a cohort enrolled after it was taken
     # was never read there — «not yet read», never «missing» (ADR 0202 §6).
     unread = not_yet_read(states, previous_snapshot) if check and previous_snapshot else set()
+    # A check writes nothing, so it reads every Teema's values at once.
+    held_now = _full_values_bulk(states) if check else {}
     plans = [
-        plan_matter(s, bundle_of(snapshot, s.source_id), resolver=resolver, today=today)
+        plan_matter(
+            s,
+            bundle_of(snapshot, s.source_id),
+            resolver=resolver,
+            today=today,
+            current=held_now.get(s.matter_id),
+        )
         for s in states
         if s.pk not in unread
     ]
@@ -7184,8 +7201,15 @@ def _identical_check(clock: Callable[[], dt.datetime]) -> LovableSyncRun | None:
     today = clock().astimezone(TALLINN).date()
     resolver = OwnerResolver(states)
     unread = not_yet_read(states, snapshot)
+    held_now = _full_values_bulk(states)
     plans = [
-        plan_matter(s, bundle_of(snapshot.document, s.source_id), resolver=resolver, today=today)
+        plan_matter(
+            s,
+            bundle_of(snapshot.document, s.source_id),
+            resolver=resolver,
+            today=today,
+            current=held_now.get(s.matter_id),
+        )
         for s in states
         if s.pk not in unread
     ]
