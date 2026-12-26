@@ -56,6 +56,7 @@ from app.matters.deletion import (
     record_refused_deletion,
 )
 from app.matters.edit_merge import merge_link, merge_page, page_base, read_base
+from app.matters.enums import ResponseDeadlineOutcome
 from app.matters.initiative import (
     is_koda_initiative,
     names_koda_proposal,
@@ -179,20 +180,21 @@ def _named_answer(request: HttpRequest, matter: Matter, post: QueryDict) -> Any:
 def _posted_answer_day(post: QueryDict) -> Any:
     """«Millal vastus läks?» as `Muuda teemat` posted it, or ``None`` (FUNB-01).
 
-    Read the way the header's form reads it (`EstonianDateField`); a day that
-    does not parse is no day, and the service then takes today.
+    Read the way the header's form reads it (`EstonianDateField`), and refused
+    in its words: only an *empty* box means today. Read for an answered request
+    alone, so a day left behind under another outcome stops nothing.
     """
     from django.core.exceptions import ValidationError
 
     from app.core.widgets import EstonianDateField
 
     raw = post.get("previous_answered_on") or ""
-    if not raw.strip():
+    if not raw.strip() or post.get("previous_outcome") != ResponseDeadlineOutcome.ANSWERED:
         return None
     try:
         return EstonianDateField(required=False).clean(raw)
-    except ValidationError:
-        return None
+    except ValidationError as error:
+        raise DomainError(" ".join(error.messages)) from error
 
 
 @login_required
@@ -325,7 +327,11 @@ def matter_edit(request: HttpRequest, pk: Any) -> HttpResponse:
             previous_submission=_named_answer(request, matter, post),
             previous_note=post.get("previous_note", ""),
             previous_answer_kind=post.get("previous_answer_kind", ""),
-            previous_answered_on=_posted_answer_day(post),
+            previous_answered_on=(
+                _posted_answer_day(post)
+                if data.get("response_deadline") != matter.response_deadline
+                else None
+            ),
             policy_areas=list(data.get("policy_areas") or []),
             policy_area_other=data.get("policy_area_other") or "",
             stage=data.get("stage"),
@@ -940,7 +946,7 @@ def response_deadline_view(request: HttpRequest, pk: Any) -> HttpResponse:
     """
     matter = get_visible_matter(request, pk)
     form = ResponseDeadlineForm(
-        request.POST, submissions=answerable_submissions(matter, request.user)
+        request.POST, matter=matter, submissions=answerable_submissions(matter, request.user)
     )
     if not form.is_valid():
         context = _header_context(request, matter)
