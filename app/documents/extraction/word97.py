@@ -206,19 +206,23 @@ def _clean(text: str) -> str:
     out: list[str] = []
     # Each open field: True while still in its instruction (before the separator).
     stack: list[bool] = []
+    # How many of them are: text is dropped while any is.
+    in_instruction = 0
     for character in text:
         if character == _FIELD_BEGIN:
             stack.append(True)
+            in_instruction += 1
             continue
         if character == _FIELD_SEPARATOR:
-            if stack:
+            if stack and stack[-1]:
                 stack[-1] = False
+                in_instruction -= 1
             continue
         if character == _FIELD_END:
-            if stack:
-                stack.pop()
+            if stack and stack.pop():
+                in_instruction -= 1
             continue
-        if any(stack):
+        if in_instruction:
             continue
         replacement = _BREAKS.get(character)
         if replacement is not None:

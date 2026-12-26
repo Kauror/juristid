@@ -20,7 +20,7 @@ import itertools
 import logging
 import re
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING, Any
 
 from django.conf import settings
@@ -518,8 +518,23 @@ def _page_fonts_doubtful(
         return True
 
 
-_CMAP_SECTION = re.compile(rb"begin(bfchar|bfrange)(.*?)end\1", re.DOTALL)
+_CMAP_BEGIN = re.compile(rb"begin(bfchar|bfrange)")
 _CMAP_TOKEN = re.compile(rb"<([0-9A-Fa-f\s]*)>|\[|\]")
+
+
+def _cmap_sections(data: bytes) -> Iterator[tuple[bytes, bytes]]:
+    """Each ``begin… end…`` section, in one pass however many are never closed."""
+    unclosed: set[bytes] = set()
+    begin = _CMAP_BEGIN.search(data)
+    while begin is not None:
+        kind, at = begin.group(1), begin.end()
+        end = -1 if kind in unclosed else data.find(b"end" + kind, at)
+        if end < 0:
+            unclosed.add(kind)
+        else:
+            yield kind, data[at:end]
+            at = end
+        begin = None if len(unclosed) == 2 else _CMAP_BEGIN.search(data, at)
 
 
 def _tounicode_names(data: bytes) -> frozenset[int]:
@@ -536,7 +551,7 @@ def _tounicode_names(data: bytes) -> frozenset[int]:
             if unit in wanted and (unit or source):
                 found.add(unit)
 
-    for kind, body in _CMAP_SECTION.findall(data):
+    for kind, body in _cmap_sections(data):
         tokens = [
             token.group(1) if token.group(1) is not None else token.group(0)
             for token in _CMAP_TOKEN.finditer(body)
@@ -556,9 +571,10 @@ def _tounicode_names(data: bytes) -> frozenset[int]:
                 continue
             start = _utf16_units(tokens[position + 2])
             if start:
-                for offset in range(min(high - low, 0xFFFF) + 1):
-                    if start[-1] + offset in wanted:
-                        note(low + offset, [*start[:-1], start[-1] + offset])
+                for character in wanted:
+                    offset = character - start[-1]
+                    if 0 <= offset <= min(high - low, 0xFFFF):
+                        note(low + offset, [*start[:-1], character])
                 note(low, start[:-1])
             position += 3
     return frozenset(found)
