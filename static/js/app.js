@@ -169,7 +169,8 @@
    * cannot disagree about the save that just happened (docs/adr/0074 §10), and
    * that stays. What changes is that each place a lawyer types into is marked
    * as a draft host (`data-draft-host`, with an id), and before a swap lands
-   * every host that holds unsaved input — other than the one that sent the
+   * every host that holds unsaved input, or text the server refused and drew
+   * again as the field's own value — other than the one that sent the
    * request, whose answer is the server's to give — is carried across it with
    * htmx's own `hx-preserve`: the element itself moves, so its text, cursor,
    * chosen files and listeners move with it. Nothing is written to browser
@@ -470,7 +471,7 @@
   function unsavedLines(host) {
     var lines = [];
     host.querySelectorAll("input, textarea, select").forEach(function (control) {
-      if (!controlChanged(control)) {
+      if (!controlChanged(control) && !(control.closest("[data-draft-refused]") && isTypedText(control))) {
         return;
       }
       var type = (control.type || "").toLowerCase();
@@ -593,7 +594,11 @@
     var hosts = Array.prototype.filter.call(
       target.querySelectorAll("[data-draft-host][id]"),
       function (host) {
-        return host !== target && !(requester && host.contains(requester)) && holdsUnsavedInput(host);
+        return (
+          host !== target &&
+          !(requester && host.contains(requester)) &&
+          (holdsUnsavedInput(host) || holdsRefusedText(host))
+        );
       },
     );
     if (!hosts.length) {
@@ -1151,6 +1156,24 @@
     });
   }
 
+  var TYPED_CONTROLS =
+    "textarea, input:not([type]), " +
+    'input[type="text"], input[type="search"], input[type="number"], input[type="tel"], ' +
+    'input[type="url"], input[type="email"], input[type="file"]';
+
+  function isTypedText(control) {
+    if (!control.matches(TYPED_CONTROLS) || control.disabled || control.readOnly) {
+      return false;
+    }
+    if (control.type === "file") {
+      return !!(control.files && control.files.length);
+    }
+    if (control.hasAttribute("data-datepicker") || control.classList.contains("dateinput")) {
+      return false;
+    }
+    return control.value.trim() !== "";
+  }
+
   /* What a refused host still holds of the person's own: words in a box (not
      a date the form fills in by itself, a hidden token or a read-only line),
      a chosen file, or a choice they made before the save that is still made. */
@@ -1159,23 +1182,7 @@
       ? [host]
       : Array.prototype.slice.call(host.querySelectorAll("[data-draft-refused]"));
     return refused.some(function (place) {
-      var controls = place.querySelectorAll(
-        "textarea, input:not([type]), " +
-          'input[type="text"], input[type="search"], input[type="number"], input[type="tel"], ' +
-          'input[type="url"], input[type="email"], input[type="file"]'
-      );
-      var typed = Array.prototype.some.call(controls, function (control) {
-        if (control.disabled || control.readOnly) {
-          return false;
-        }
-        if (control.type === "file") {
-          return !!(control.files && control.files.length);
-        }
-        if (control.hasAttribute("data-datepicker") || control.classList.contains("dateinput")) {
-          return false;
-        }
-        return control.value.trim() !== "";
-      });
+      var typed = Array.prototype.some.call(place.querySelectorAll("textarea, input"), isTypedText);
       return (
         typed ||
         (place.refusedChoices || []).some(function (choice) {
