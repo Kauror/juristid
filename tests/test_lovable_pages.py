@@ -158,8 +158,8 @@ def test_post_is_refused(client, reader):
 
 def test_a_view_without_an_export_has_none(client, reader):
     client.force_login(reader)
-    assert client.get(_url("valmisolek", name=EXPORT)).status_code == 404
-    assert "Laadi Excel" not in _get(client, "valmisolek")
+    assert client.get(_url("ajalugu", name=EXPORT)).status_code == 404
+    assert "Laadi Excel" not in _get(client, "ajalugu")
     assert "Laadi Excel" in _get(client, "oised")
 
 
@@ -401,14 +401,14 @@ def test_a_value_cut_at_ingestion_is_marked_in_the_history(client, pilot, reader
     assert ">lühendatud</span>" in body
 
 
-def test_readiness_is_an_assessment(client, pilot, reader):
+def test_an_old_address_of_a_removed_view_opens_the_overview(client, pilot, reader):
     _two_nights(pilot)
     client.force_login(reader)
     body = _get(client, "valmisolek")
-    assert "See on hinnang, mitte sisselülitamine." in body
-    assert "Takistused" in body and "Omaniku otsused" in body
-    assert "Vastendus" in body and "Katvus" in body
-    assert "<form" not in body.split("lovtabs", 1)[1]
+    assert "Valmisolek" not in body and "vaade=valmisolek" not in body
+    tabs = body.split("lovtabs", 1)[1].split("</nav>", 1)[0]
+    assert tabs.count('aria-current="page"') == 1
+    assert 'data-indicator="pilot_coverage"' in body
 
 
 def test_the_export_writes_the_filtered_nights(client, pilot, reader):

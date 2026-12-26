@@ -164,7 +164,7 @@ LOVABLE_NEEDS_A_READER = (
 # ---------------------------------------------------------------------------
 # Uuendused → Lovable (docs/adr/0192 §11, docs/adr/0201)
 #
-# Six sub-sections of one page, chosen with ``?vaade=``; each is a GET with its
+# Five sub-sections of one page, chosen with ``?vaade=``; each is a GET with its
 # filters in the address, so a view can be bookmarked and shared. Every number,
 # title and value comes from `app.legacy_import.lovable_observability` — the one
 # read service — and nothing here compares, counts or decides visibility on its
@@ -178,7 +178,6 @@ LOVABLE_VIEWS = {
     "ajalugu": "Lovable'i muutmisajalugu",
     "ootel": "Ülevaatust ootavad muudatused",
     "vaadeldud": "Vaadeldud muudatused",
-    "valmisolek": "Valmisolek",
 }
 #: The views whose filtered rows `Laadi Excel` writes.
 LOVABLE_EXPORTS = ("oised", "ootel", "vaadeldud")
@@ -299,8 +298,6 @@ LOVABLE_INDICATOR_GROUPS = (
 LOVABLE_TEXT_LIMIT = 200
 LOVABLE_REFERENCE_LIMIT = 20
 LOVABLE_PAGE_LIMIT = 10_000
-#: «Valmisolek» per-Teema simulation rows per page (audit PERF-02).
-READINESS_ROWS_PAGE = 100
 #: Pages `Laadi Excel` collects at most (`lovable_export.MAX_ROWS` bounds rows).
 LOVABLE_EXPORT_PAGES = 100
 
@@ -755,12 +752,6 @@ _READINESS_WORDS = {
     "RUNNING": "käib",
     "REVIEW_ONLY": "peatatud ülevaatuseks",
 }
-READINESS_MAPPING = {
-    "EXACT": "täpne",
-    "CONDITIONAL": "tingimustel",
-    "APPROXIMATE": "ligikaudne",
-    "NONE": "puudub",
-}
 
 
 def _readiness_facts(spec: tuple[tuple[str, str], ...], data: dict[str, Any]) -> list[Any]:
@@ -785,37 +776,10 @@ def readiness_summary(readiness: Any) -> dict[str, Any]:
     return {
         "pilot": _readiness_facts(READINESS_PILOT, source.get("pilot") or {}),
         "observation": _readiness_facts(READINESS_OBSERVATION, source.get("observation") or {}),
-        "audit": source.get("audit") or {},
         "identity": _readiness_facts(READINESS_IDENTITY, readiness.identity or {}),
         "simulation": [
             (LOVABLE_SIMULATION_LABELS.get(k, k), n) for k, n in readiness.simulation.items()
         ],
-        "fields": [
-            {
-                "field": f,
-                "mapping": READINESS_MAPPING.get(f.mapping, f.mapping),
-                "simulated": [
-                    (LOVABLE_SIMULATION_LABELS.get(k, k), n) for k, n in f.simulated.items()
-                ],
-            }
-            for f in readiness.fields
-        ],
-    }
-
-
-def _lovable_readiness(user: Any, filters: LovableFilters) -> dict[str, Any]:
-    from app.legacy_import import lovable_observability as obs
-
-    readiness = obs.readiness(user, now=_lovable_now())
-    # The per-Teema plan rows, one page at a time (audit PERF-02): a night that
-    # flags thousands of fields made this page several megabytes. The counts
-    # above the table already cover every row.
-    rows = obs.simulation_rows_page(readiness, filters.page, size=READINESS_ROWS_PAGE)
-    return {
-        "readiness": readiness,
-        "ready": readiness_summary(readiness),
-        "simulation_page": rows,
-        "pager": _pager(rows, filters),
     }
 
 
@@ -825,7 +789,6 @@ _LOVABLE_BUILDERS = {
     "ajalugu": _lovable_history,
     "ootel": _lovable_queue_view,
     "vaadeldud": _lovable_observed_view,
-    "valmisolek": _lovable_readiness,
 }
 
 

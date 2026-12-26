@@ -502,7 +502,7 @@ def test_refused_and_unknown_exports_write_nothing(world):
     lovable = reverse("core:release_notes_lovable_export")
 
     assert reader.get(reverse("reporting:export", kwargs={"slug": "tundmatu"})).status_code == 404
-    assert reader.get(f"{lovable}?vaade=valmisolek").status_code == 404
+    assert reader.get(f"{lovable}?vaade=ajalugu").status_code == 404
     assert reader.post(f"{lovable}?vaade=oised").status_code == 405
     assert reader.post(reverse("matters:export_full")).status_code == 405
     assert admin.get(f"{lovable}?vaade=oised").status_code == 403

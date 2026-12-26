@@ -204,3 +204,11 @@ connector refreshed to list the new tools.
   the owner's recorded `access-sql` result.
 - Source-side finding for the Lovable owner: `topic_raw_rows` has row-level
   security disabled and SELECT granted to `authenticated`.
+
+## Amended 2026-12-26: the «Valmisolek» view is gone
+
+Owner's decision. Uuendused → Lovable no longer has the «Valmisolek» view: the
+nightly synchronisation has been switched on since, so what stood between then
+and APPLY no longer helps a reader. An old `?vaade=valmisolek` address opens
+«Ülevaade». The assessment itself (§7) stays for Haldus → Lovable, in counts
+only, for `lovable_sync report` and for `get_lovable_sync_readiness`.

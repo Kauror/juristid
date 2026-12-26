@@ -3257,12 +3257,6 @@ def readiness(user: Any, *, now: dt.datetime | None = None) -> Readiness:
     )
 
 
-def simulation_rows_page(readiness: Readiness, page: int, *, size: int = PAGE_SIZE) -> Page:
-    """One page of the readiness' per-Teema plan rows (audit PERF-02): the
-    page shows a bounded table; the counts cover every row."""
-    return _page(readiness.simulation_rows, page, size=size)
-
-
 def _sim_row(
     state: LovableSyncState, matter: Any, name: str, category: str, outcome: str, reason: str
 ) -> dict[str, Any]:

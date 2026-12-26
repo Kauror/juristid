@@ -8,8 +8,8 @@ scheduled night now stores its derived comparison once
 --trigger scheduled`), and the pages read that row. A night whose row was never
 stored says «puudub» — never zero, never an older night's answer.
 
-PERF-02: «Valmisolek» printed every simulated plan row (3 MB at 1×, 8.8 MB at
-3×). The per-Teema table is now one page of rows; the counts cover them all.
+PERF-02: the readiness answer keeps every simulated plan row; the connector
+fits them to its own bounds.
 
 Every title, name and number is invented; nothing reaches Lovable.
 """
@@ -28,7 +28,6 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from app.core import views as core_views
 from app.legacy_import import lovable_observability as obs
 from app.legacy_import import lovable_review, lovable_sync
 from app.legacy_import.lovable_review_models import LovableNightDerivation
@@ -344,7 +343,7 @@ def test_the_nights_at_three_times_scale_read_no_reading_and_stay_small(pilot, r
 
 
 # ---------------------------------------------------------------------------
-# PERF-02: «Valmisolek» shows one page of plan rows
+# PERF-02: the readiness answer keeps every plan row
 # ---------------------------------------------------------------------------
 
 
@@ -384,38 +383,6 @@ def heavy_readiness(monkeypatch):
     return rows
 
 
-def test_valmisolek_at_three_times_scale_is_one_bounded_page(
-    client, reader, heavy_readiness, settings
-):
-    settings.REAL_DATA_ALLOWED = False
-    client.force_login(reader)
-    url = reverse("core:release_notes_lovable")
-    with CaptureQueriesContext(connection) as queries:
-        response = client.get(url, {"vaade": "valmisolek"})
-    assert response.status_code == 200
-    html = response.content.decode()
-    assert len(response.content) < 200_000, len(response.content)
-    assert html.count('<td><a href="/teemad/') == core_views.READINESS_ROWS_PAGE
-    assert f"Teemade kaupa ({len(heavy_readiness)})" in html
-    assert "leht=2" in html  # the rest is a page away, not dropped
-    assert len(queries.captured_queries) <= 80, len(queries.captured_queries)
-
-
-def test_valmisolek_last_page_shows_the_remaining_rows(client, reader, heavy_readiness, settings):
-    settings.REAL_DATA_ALLOWED = False
-    client.force_login(reader)
-    pages = -(-len(heavy_readiness) // core_views.READINESS_ROWS_PAGE)
-    response = client.get(
-        reverse("core:release_notes_lovable"), {"vaade": "valmisolek", "leht": pages}
-    )
-    html = response.content.decode()
-    remaining = len(heavy_readiness) - (pages - 1) * core_views.READINESS_ROWS_PAGE
-    assert html.count('<td><a href="/teemad/') == remaining
-    assert heavy_readiness[-1]["reference"] in html
-    assert '<details class="lovtopic" open>' in html
-
-
 def test_the_connector_still_gets_its_own_bounded_rows(reader, heavy_readiness):
-    """The MCP reader keeps its own fitting (`readers._fit`); the page's paging
-    does not change the service's answer."""
+    """The MCP reader keeps its own fitting (`readers._fit`) of the service's answer."""
     assert len(obs.readiness(reader).simulation_rows) == len(heavy_readiness)
