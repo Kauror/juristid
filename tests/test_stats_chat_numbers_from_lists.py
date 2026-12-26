@@ -38,6 +38,8 @@ def test_a_count_only_a_date_or_an_id_holds_is_marked(count):
         "Viimane läks välja 31.10.2026.",
         "Ajavahemikus 5.10.–31.10.2026 saatsime 40 arvamust.",
         "Ajavahemikus 5.–31. oktoobrini 2026 saatsime 40 arvamust.",
+        "Ajavahemikus 5. kuni 31. oktoober 2026 saatsime 40 arvamust.",
+        "Between 5 and 31 October 2026 we sent 40.",
         "Vahemikus 1.10–31.10.2026 oli neid 40.",
         "The last one went out on 31 October 2026.",
         "The last one went out on October 31, 2026.",
