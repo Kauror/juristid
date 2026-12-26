@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load counts %}
 {% block title %}Ajaloo ülevaatus — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
@@ -85,7 +86,7 @@
                 <p class="reviewcard__title">{{ candidate.source_page.title|default:"(pealkirjata)" }}</p>
                 <p class="reviewcard__meta">
                   {{ candidate.source_page.display_location }}
-                  · {{ candidate.source_page.file_count }} faili
+                  · {{ candidate.source_page.file_count|counted:"fail,faili" }}
                   · {{ candidate.source_page.text_characters }} märki
                   · {{ candidate.source_page.get_page_role_display }}
                 </p>

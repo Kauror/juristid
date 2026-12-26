@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load document_files people %}
+{% load counts document_files people %}
 {% block title %}Otsing — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
@@ -19,7 +19,7 @@ reaches the page as HTML (app/search/services.py, Stage-2B brief 42, 70).
   <div class="pagehead">
     <h1 class="pagehead__title">Otsing</h1>
     {% if query %}
-      <span class="pagehead__context">{{ result_count }} vastet päringule „{{ query }}“</span>
+      <span class="pagehead__context">{{ result_count|counted:"vaste,vastet" }} päringule „{{ query }}“</span>
     {% else %}
       <span class="pagehead__context">
         Sisesta viide (näiteks 2026_12), pealkirja osa, asutuse nimi, silt või

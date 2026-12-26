@@ -609,7 +609,7 @@ def test_a_continuation_lists_its_predecessors_own_pages_once_and_counts_none(
     assert "Ühine toimik" not in section
     assert "ka eelneva teema 2025_140 toimikus" in html
     # This Teema's own figures are unchanged: page 001, three files.
-    assert "1 lehte · 3 faili" in html
+    assert "1 leht · 3 faili" in html
     summary = historical_summary(world["b"], specialist)
     assert summary["page_count"] == 1 and summary["file_count"] == 3
     assert [row["page"].title for row in summary["predecessor_pages"]] == ["Eelmise etapi leht"]

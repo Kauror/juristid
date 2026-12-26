@@ -1,4 +1,5 @@
 {% extends "haldus/base.html" %}
+{% load counts %}
 {% block title %}Arvamuste arhiiv — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
@@ -23,7 +24,7 @@
 
 {% block haldus_title %}Arvamuste arhiiv{% endblock %}
 {% block haldus_context %}<span class="pagehead__context">
-      {{ counts.total }} kirja · {{ counts.linked }} teemaga seotud ·
+      {{ counts.total|counted:"kiri,kirja" }} · {{ counts.linked }} teemaga seotud ·
       {{ counts.with_submission }} kanoonilise arvamusena ·
       {% if body_search_available %}
         {{ counts.with_body }} sisu järgi otsitavat
@@ -166,7 +167,7 @@
     {% endcomment %}
     <p class="notice notice--warning">{{ refusal }}</p>
   {% elif rows %}
-    <p class="cardnote">{{ total }} vastet.</p>
+    <p class="cardnote">{{ total|counted:"vaste,vastet" }}.</p>
     <div class="tablewrap tablewrap--evidence">
       <table class="table">
         <caption class="visually-hidden">Arhiivi kirjad otsingu tulemusena</caption>
