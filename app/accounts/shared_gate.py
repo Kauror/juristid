@@ -39,6 +39,7 @@ from typing import Any
 
 from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
+from django.core.cache import cache
 from django.db import transaction
 from django.http import HttpRequest
 from django.middleware.csrf import rotate_token
@@ -96,12 +97,37 @@ class AttemptOutcome:
 
     ``reason`` is ``"locked_out"`` or ``"bad_password"`` when the attempt was
     refused, for the audit row; the page never shows it. ``wait`` is the lockout
-    the client is now under, in seconds, or 0.
+    the client is now under, in seconds, or 0. ``lockout`` names that lockout for
+    an attempt refused because of it.
     """
 
     passed: bool
     reason: str = ""
     wait: int = 0
+    lockout: str = ""
+
+
+#: How many attempts refused by one lockout get an audit row of their own.
+LOCKED_OUT_ROWS = 20
+
+
+def deserves_a_row(request: HttpRequest, outcome: AttemptOutcome) -> bool:
+    """Whether a refused attempt is written to the security audit.
+
+    Every wrong password is: there are at most `SHARED_GATE_MAX_ATTEMPTS` of them
+    before a lockout. Of the attempts a lockout refuses without looking at them,
+    the first `LOCKED_OUT_ROWS` are. The count is a cache entry that lasts as long
+    as the lockout; losing it costs a few more rows and nothing else.
+    """
+    if not outcome.lockout:
+        return True
+    key = f"shared-gate-refused:{client_key(request)}:{outcome.lockout}"
+    if cache.add(key, 1, timeout=outcome.wait + 60):
+        return True
+    try:
+        return cache.incr(key) <= LOCKED_OUT_ROWS
+    except ValueError:
+        return True
 
 
 # -- the MCP authorization server's exact-path exemptions --------------------
@@ -301,7 +327,13 @@ def attempt(request: HttpRequest, supplied: str) -> AttemptOutcome:
         record = _locked_throttle(client_key(request))
         remaining = record.seconds_remaining()
         if remaining:
-            return AttemptOutcome(passed=False, reason="locked_out", wait=remaining)
+            until = record.locked_until
+            return AttemptOutcome(
+                passed=False,
+                reason="locked_out",
+                wait=remaining,
+                lockout=f"{until.timestamp():.6f}" if until else "",
+            )
         if not verify_password(supplied):
             wait = record.register_failure(
                 max_attempts=settings.SHARED_GATE_MAX_ATTEMPTS,
