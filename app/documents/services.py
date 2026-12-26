@@ -18,6 +18,7 @@ import logging
 import posixpath
 import uuid
 from collections.abc import Sequence
+from datetime import timedelta
 from typing import Any
 
 from django.conf import settings
@@ -32,7 +33,7 @@ from app.core.enums import Visibility, validate_visibility_override
 from app.core.errors import DomainError
 from app.core.ids import uuid7
 from app.core.web_addresses import normalize_web_address
-from app.documents.containers import recorded_mime_type
+from app.documents.containers import is_signed_container_version, recorded_mime_type
 from app.documents.enums import DocumentRole, ExtractionState
 from app.documents.filenames import canonical_filename
 from app.documents.limits import WORKING_DOCUMENT_URL_MAX_LENGTH
@@ -1052,6 +1053,8 @@ def add_version_on_open_matter(
         raise DomainError(refusal)
     # The drawn form, once: a second press of the same form adds no second version.
     spend_document_form(locked.matter, once_token, "versioon")
+    if _same_file_as_current(locked, content):
+        raise DomainError(SAME_FILE_AS_CURRENT_VERSION)
     return add_evidence_version(
         document=document,
         content=content,
@@ -1059,6 +1062,18 @@ def add_version_on_open_matter(
         mime_type=mime_type,
         uploaded_by=uploaded_by,
     )
+
+
+SAME_FILE_AS_CURRENT_VERSION = "See fail on sama mis kehtiv versioon. Uut versiooni ei lisatud."
+
+
+def _same_file_as_current(document: Document, content: EvidenceContent) -> bool:
+    """Whether these are the current version's bytes. Hashed only when the sizes agree."""
+    current = document.current_version
+    body = content if isinstance(content, UploadBody) else BytesBody(content)
+    if current is None or current.size_bytes != body.size:
+        return False
+    return body.sha256() == current.sha256
 
 
 DOCUMENT_ALREADY_REMOVED = "See dokument on teemalt juba eemaldatud."
@@ -1415,7 +1430,8 @@ def remove_files_of_deleted_opinion(*, submission: Any, matter: Any, actor: Any)
 
     Owner's choice of 22.12.2026: only a file that came in **in the same save**
     as the opinion (its `DOCUMENT_CREATED` and the opinion's `SUBMISSION_SENT`
-    share an operation) and that nothing else uses. So a file already on the
+    share an operation) and that nothing else uses, and (26.12.2026) what was
+    taken out of a signed container that leaves this way. So a file already on the
     Teema when it was registered as sent stays under Dokumendid, as do a file
     filed with the Teema itself, an imported one, one linked to another record,
     one an e-mail still on the Teema carried too, one another opinion stands on,
@@ -1435,11 +1451,7 @@ def remove_files_of_deleted_opinion(*, submission: Any, matter: Any, actor: Any)
         object_id=submission.pk,
         operation_id__isnull=False,
     ).values_list("operation_id", flat=True)
-    saves = set(sends) - set(
-        ChangeEvent.objects.filter(
-            event_type=ChangeEventType.MATTER_CREATED, operation_id__in=sends
-        ).values_list("operation_id", flat=True)
-    )
+    saves = set(sends) - _saves_that_filed_the_matter(matter)
     if not saves:
         return []
     added = set(
@@ -1459,9 +1471,11 @@ def remove_files_of_deleted_opinion(*, submission: Any, matter: Any, actor: Any)
         .distinct()
         .order_by("pk")
     )
-    leaving = []
-    for document in list(candidates):
-        locked = _locked_document(document)
+    leaving: list[Document] = []
+    waiting = list(candidates)
+    seen = {document.pk for document in waiting}
+    while waiting:
+        locked = _locked_document(waiting.pop(0))
         if locked.is_removed or removal_refusal(locked):
             continue
         if DocumentLink.objects.filter(document=locked).exclude(submission=submission).exists():
@@ -1473,8 +1487,76 @@ def remove_files_of_deleted_opinion(*, submission: Any, matter: Any, actor: Any)
         if locked.versions.count() > 1:
             continue
         leaving.append(locked)
+        for document in _taken_out_of(locked):
+            if document.pk not in seen:
+                seen.add(document.pk)
+                waiting.append(document)
     leaving = _without_files_a_message_carried(leaving)
     return [_take_off(locked, matter=matter, actor=actor) for locked in leaving]
+
+
+#: For a «Teema loodud» that does not name the operation of its files, how soon
+#: after it they were recorded: at once. Nobody opens the new Teema and files an
+#: opinion on it this fast.
+_FILED_WITH_THE_MATTER = timedelta(seconds=5)
+
+
+def _saves_that_filed_the_matter(matter: Any) -> set[Any]:
+    """The operation that filed the files of `Uus teema`, if there was one.
+
+    «Teema loodud» stands outside that operation, so that `Teema käik` tells the
+    two apart (`app.matters.intake`), and names it. One recorded before
+    26.12.2026 names none, and there what ties them is the moment.
+    """
+    from app.audit.models import ChangeEvent
+    from app.audit.operations import FILES_OPERATION
+
+    first = (
+        ChangeEvent.objects.filter(matter=matter, event_type=ChangeEventType.MATTER_CREATED)
+        .order_by("occurred_at")
+        .values_list("occurred_at", "payload")
+        .first()
+    )
+    if first is None:
+        return set()
+    created, payload = first
+    named = (payload or {}).get(FILES_OPERATION)
+    if named:
+        return {uuid.UUID(named)}
+    return set(
+        ChangeEvent.objects.filter(
+            matter=matter,
+            event_type=ChangeEventType.DOCUMENT_CREATED,
+            operation_id__isnull=False,
+            occurred_at__range=(created, created + _FILED_WITH_THE_MATTER),
+        ).values_list("operation_id", flat=True)
+    )
+
+
+def _taken_out_of(document: Document) -> list[Document]:
+    """The files that are on the Matter only because reading this container put them there.
+
+    The letter inside the signed container the opinion was filed as (owner,
+    26.12.2026). A file somebody added on its own, whose bytes the container
+    happens to hold too, is not one: nothing it arrived in is its source.
+    """
+    from app.documents.derivatives import EmailAttachmentLink
+
+    version = document.current_version
+    if version is None or not is_signed_container_version(version):
+        return []
+    links = EmailAttachmentLink.objects.filter(
+        attachment_version__document__in=EmailAttachmentLink.objects.filter(
+            parent_version=version
+        ).values("attachment_version__document"),
+        attachment_version__document__removed_at__isnull=True,
+    ).select_related("attachment_version__document")
+    found = {
+        link.attachment_version.document_id: link.attachment_version.document
+        for link in links
+        if link.attachment_version.source_identifier == str(link.parent_version_id)
+    }
+    return [found[pk] for pk in sorted(found)]
 
 
 def _without_files_a_message_carried(leaving: list[Document]) -> list[Document]:
