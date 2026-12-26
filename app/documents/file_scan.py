@@ -236,13 +236,22 @@ def run_turn(*, limit: int = TURN_FILES) -> Turn:
 _LOCKING = (FileScanDecision.NONE, FileScanDecision.KEPT)
 
 
+#: What a reader is told instead of the bytes, on every page that serves them.
+LOCKED_FILE = "Faili ei saa avada: viirusekontroll leidis sellest ohu. Haldur vaatab selle üle."
+
+
 def _locked() -> QuerySet[FileScan]:
     return FileScan.objects.filter(state=FileScanState.FOUND, decision__in=_LOCKING)
 
 
 def is_locked(version: DocumentVersion) -> bool:
     """Whether this file's bytes are held back. One indexed read; never asks the scanner."""
-    return _locked().filter(sha256=version.sha256).exists()
+    return is_locked_content(version.sha256)
+
+
+def is_locked_content(sha256: str) -> bool:
+    """The same question for bytes that are not a document's: an archive letter, an original."""
+    return _locked().filter(sha256=sha256).exists()
 
 
 def locked_contents() -> frozenset[str]:

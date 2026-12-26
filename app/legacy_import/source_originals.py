@@ -47,9 +47,10 @@ from pathlib import Path
 from typing import Any, BinaryIO
 
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import FileResponse, Http404, HttpRequest, HttpResponseBase
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_safe
 
 from app.accounts import shared_gate
@@ -57,6 +58,7 @@ from app.audit.enums import SecurityEventType
 from app.audit.services import record_security_event
 from app.core.client_ip import client_ip
 from app.core.http import content_disposition, head_response, is_head
+from app.documents import file_scan
 from app.documents.models import Document
 from app.legacy_import.source_pages import (
     LegacySourceResource,
@@ -328,6 +330,10 @@ def source_original(request: HttpRequest, pk: Any, resource_pk: Any) -> HttpResp
         # as `source_xml` answers a page without stored XML.
         raise Http404(NOT_FOUND)
 
+    locked = file_scan.is_locked_content(resource.sha256)
+    if locked and is_head(request):
+        return redirect("legacy_import:source_page", pk=link.pk)
+
     if is_head(request):
         # The same door as GET and GET's headers, answered from the catalogue:
         # the corpus is not touched, the original is not hashed and nothing is
@@ -367,6 +373,12 @@ def source_original(request: HttpRequest, pk: Any, resource_pk: Any) -> HttpResp
             ),
         )
 
+    if locked:
+        # The virus check holds these bytes back, whichever page they are opened
+        # from (docs/adr/0270): the page they belong to says why.
+        audit(succeeded=False, outcome="locked_by_virus_check")
+        messages.error(request, file_scan.LOCKED_FILE)
+        return redirect("legacy_import:source_page", pk=link.pk)
     try:
         handle = open_original(resource, row)
     except OriginalUnavailable as failure:

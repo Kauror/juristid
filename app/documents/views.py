@@ -163,7 +163,7 @@ def _open_evidence(request: HttpRequest, version: DocumentVersion, *, dispositio
 
 
 #: Said on the document's page in place of the file buttons.
-LOCKED_FILE = "Faili ei saa avada: viirusekontroll leidis sellest ohu. Haldur vaatab selle üle."
+LOCKED_FILE = file_scan.LOCKED_FILE
 
 
 def _locked(request: HttpRequest, version: DocumentVersion) -> HttpResponse:
