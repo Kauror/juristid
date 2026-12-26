@@ -214,32 +214,45 @@ def store_body(storage: Any, name: str, body: UploadBody) -> tuple[str, str]:
     return key, digesting.digest.hexdigest()
 
 
+#: Windows has no flush for a folder.
+FOLDERS_ARE_FLUSHED = os.name != "nt"
+
+
 def _flush_to_disk(storage: Any, key: str) -> None:
     """Wait until the object is on the disk, before a row is written that names it.
 
     The database flushes its own commit. Without this, a power cut seconds after
     a save leaves a row whose bytes were still only in memory. The folders are
     flushed too, up to the storage's own, because a new file's name is in its
-    folder. Not every backend keeps objects at a path; those that do not have
-    nothing here to flush.
+    folder; that part is best effort, since not every file system can flush a
+    folder and the file itself is already down. Not every backend keeps objects
+    at a path; those that do not have nothing here to flush.
     """
     try:
         path = Path(storage.path(key))
         root = Path(storage.path(""))
     except NotImplementedError:
         return
-    with path.open("rb+") as stored:
-        os.fsync(stored.fileno())
-    if os.name == "nt":
-        return  # Windows has no flush for a folder.
-    for folder in path.parents:
-        descriptor = os.open(folder, os.O_RDONLY)
-        try:
-            os.fsync(descriptor)
-        finally:
-            os.close(descriptor)
-        if folder == root:
-            break
+    # Windows flushes only through a handle that may write; elsewhere reading is
+    # enough, and a file stored without write permission is flushed too.
+    _flush_handle(path, os.O_RDWR if os.name == "nt" else os.O_RDONLY)
+    if not FOLDERS_ARE_FLUSHED:
+        return
+    try:
+        for folder in path.parents:
+            _flush_handle(folder, os.O_RDONLY)
+            if folder == root:
+                break
+    except OSError as error:
+        logger.warning("could not flush the folder of a stored object: %s", error.strerror)
+
+
+def _flush_handle(path: Path, flags: int) -> None:
+    descriptor = os.open(path, flags)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
 
 
 def _delete_quietly(storage: Any, key: str) -> None:
