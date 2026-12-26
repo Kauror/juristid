@@ -85,7 +85,7 @@ def test_a_deleted_opinion_is_not_corrected(sent, specialist, client):
     void_mistaken_registration(submission=sent, actor=specialist)
     client.force_login(specialist)
 
-    with pytest.raises(DomainError):
+    with pytest.raises(DomainError, match="Ainult saadetud arvamuse"):
         correct_sent_opinion(
             submission=sent,
             sent_at=sent.sent_at,
@@ -94,7 +94,7 @@ def test_a_deleted_opinion_is_not_corrected(sent, specialist, client):
             kind=sent.kind,
             actor=specialist,
         )
-    with pytest.raises(DomainError):
+    with pytest.raises(DomainError, match="Ainult saadetud arvamuse"):
         set_submission_tags(submission=sent, tags=[factories.TagFactory()], actor=specialist)
     assert client.get(reverse("submissions:metadata", args=[sent.pk])).status_code == 404
     sent.refresh_from_db()
