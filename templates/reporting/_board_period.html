@@ -20,6 +20,7 @@ The board's period: the choices of the bar on the other Statistika tabs (_period
     <form class="rangepicker__menu statbar__days" method="post" action="{{ period_url }}">
       {% csrf_token %}
       <input type="hidden" name="periood" value="vali">
+      <input type="hidden" name="muuda" value="{% if editing %}1{% endif %}">
       <label class="field__label" for="toolaud-alates">Alates</label>
       <input class="field__input" id="toolaud-alates" type="date" name="alates" required min="{{ bar.first_day }}" max="{{ bar.last_day }}" value="{{ bar.chosen.start_date|date:'Y-m-d' }}">
       <label class="field__label" for="toolaud-kuni">Kuni</label>

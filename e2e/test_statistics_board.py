@@ -17,6 +17,7 @@ from e2e.conftest import SANDRA, close_disclosure, open_disclosure, sign_in
 pytestmark = pytest.mark.e2e
 
 BOARD = "/statistika/toolaud/"
+EDIT = f"{BOARD}?muuda=1"
 BLOCKS = (
     "Välja saadetud arvamused kuude lõikes",
     "Teemasid perioodil",
@@ -62,7 +63,7 @@ def board(page, base_url):
         page.locator(".board__additem", has_text=name).first.click()
         page.wait_for_load_state()
         expect(page.get_by_role("heading", name=name, exact=True)).to_be_visible()
-    page.goto(f"{base_url}{BOARD}")
+    page.goto(f"{base_url}{EDIT}")
     _loaded(page)
     yield page
     _clear(page, base_url)
@@ -120,12 +121,12 @@ def test_a_tile_moves_and_widens_and_stays_so(board):
     menu = tile.locator(".board__menu > summary")
     menu.focus()
     page.keyboard.press("Enter")
-    tile.get_by_role("button", name="Liiguta ettepoole").press("Enter")
+    tile.get_by_role("button", name="Liiguta üles").press("Enter")
     expect(page.locator(".board__title").first).to_have_text(BLOCKS[1])
     expect(menu).to_be_focused()
 
     menu.press("Enter")
-    expect(tile.get_by_role("button", name="Liiguta ettepoole")).to_be_disabled()
+    expect(tile.get_by_role("button", name="Liiguta üles")).to_be_disabled()
     tile.get_by_role("button", name="3/3").click()
     expect(tile.get_by_role("button", name="3/3")).to_have_attribute("aria-pressed", "true")
     page.reload()
@@ -205,7 +206,7 @@ def test_a_tile_without_an_answer_does_not_hold_up_the_others(board, base_url):
         assert '"timeout": 15000' in html
         route.fulfill(response=answer, body=html.replace('"timeout": 15000', '"timeout": 300'))
 
-    page.route(f"{base_url}{BOARD}", hurry, times=1)
+    page.route(f"{base_url}{EDIT}", hurry, times=1)
     page.reload()
     expect(body.get_by_role("button", name="Proovi uuesti.")).to_be_visible()
     expect(page.locator(".board__foot")).to_have_count(len(BLOCKS) - 1)
@@ -224,7 +225,7 @@ def test_a_saved_change_is_never_sent_twice(board):
     tile = _tile(page, BLOCKS[0])
     tile.locator(".board__menu > summary").click()
     with page.expect_navigation():
-        tile.get_by_role("button", name="Liiguta tahapoole").click()
+        tile.get_by_role("button", name="Liiguta alla").click()
     _loaded(page)
     assert sent == [204]
     assert _names(page) == [BLOCKS[1], BLOCKS[0], *BLOCKS[2:]]
@@ -234,7 +235,7 @@ def test_a_tile_taken_off_in_another_window_leaves_this_one_too(board, base_url)
     """The change is refused as unknown: the board is read again, and no error page opens."""
     page = board
     other = page.context.new_page()
-    other.goto(f"{base_url}{BOARD}")
+    other.goto(f"{base_url}{EDIT}")
     _loaded(other)
     tile = _tile(other, BLOCKS[0])
     tile.locator(".board__menu > summary").click()
@@ -245,9 +246,9 @@ def test_a_tile_taken_off_in_another_window_leaves_this_one_too(board, base_url)
     here = _tile(page, BLOCKS[0])
     here.locator(".board__menu > summary").click()
     with page.expect_navigation():
-        here.get_by_role("button", name="Liiguta tahapoole").click()
+        here.get_by_role("button", name="Liiguta alla").click()
     _loaded(page)
-    assert page.url.endswith(BOARD) and _names(page) == [*BLOCKS[1:]]
+    assert page.url.endswith(EDIT) and _names(page) == [*BLOCKS[1:]]
 
 
 #: The figures shown over the columns, and whether they stand apart, once the page has settled.
@@ -289,7 +290,7 @@ def test_a_page_that_cannot_follow_a_saved_change_is_read_again(board):
     tile.evaluate("e => { e.after = () => { throw new Error('x'); }; e.before = e.after; }")
     tile.locator(".board__menu > summary").click()
     with page.expect_navigation():
-        tile.get_by_role("button", name="Liiguta tahapoole").click()
+        tile.get_by_role("button", name="Liiguta alla").click()
     _loaded(page)
     assert len(sent) == 1
     assert _names(page) == [BLOCKS[1], BLOCKS[0], *BLOCKS[2:]]
@@ -362,7 +363,7 @@ def test_the_suggestions_figures_come_last_and_only_to_an_open_row(page, base_ur
         ),
     )
     figure = page.locator("[data-board-hint]").first.locator(".boardhints__number")
-    page.goto(f"{base_url}/statistika/toolaud/")
+    page.goto(f"{base_url}{EDIT}")
     expect(figure).to_be_visible()
     assert asked == ["plokk", "plokk", "soovitused"]
 
@@ -378,6 +379,106 @@ def test_the_suggestions_figures_come_last_and_only_to_an_open_row(page, base_ur
     expect(figure).to_be_visible()
     assert asked == ["plokk", "plokk", "soovitused"]
     _clear(page, base_url)
+
+
+def test_the_pen_shows_the_settings_and_puts_them_away(board, base_url):
+    page = board
+    page.goto(f"{base_url}{BOARD}")
+    _loaded(page)
+    settings = page.locator(".board__setting")
+    assert settings.count() >= 3 * len(BLOCKS)
+    expect(settings.filter(visible=True)).to_have_count(0)
+    asked: list[str] = []
+    page.on("request", lambda request: asked.append(request.url))
+    page.get_by_role("link", name="Muuda töölauda").press("Enter")
+    done = page.get_by_role("link", name="Valmis")
+    expect(done).to_be_focused()
+    place = page.locator("[data-board]").bounding_box()
+    expect(page.locator(".boardhints__number").first).to_be_visible()
+    assert page.locator("[data-board]").bounding_box() == place, "the figures move nothing"
+    expect(page.locator(".board__menu > summary").first).to_be_visible()
+    assert [url for url in asked if "/plokk/" in url] == [], "the tiles are not read again"
+    page.reload()  # it stays as it was
+    done.click()
+    expect(page.get_by_role("link", name="Muuda töölauda")).to_be_focused()
+    expect(settings.filter(visible=True)).to_have_count(0)
+    assert page.url.endswith(BOARD)
+
+
+def _drag(page, tile, onto, *, drop: bool = True) -> None:
+    page.wait_for_load_state("networkidle")  # nothing arrives that could move the grip
+    grip = tile.locator("[data-board-grip]").bounding_box()
+    page.mouse.move(grip["x"] + 8, grip["y"] + 8)
+    page.mouse.down()
+    box = onto.bounding_box()
+    page.mouse.move(box["x"] + 40, box["y"] + 40, steps=8)
+    expect(page.locator(".board__slot")).to_be_visible()
+    if drop:
+        page.mouse.up()
+    else:
+        page.keyboard.press("Escape")
+        page.mouse.up()
+    expect(page.locator(".board__slot")).to_have_count(0)
+
+
+def test_a_tile_is_dragged_to_another_place(board, base_url):
+    page = board
+    page.set_viewport_size({"width": 1440, "height": 1600})
+    first, second = _tile(page, BLOCKS[0]), _tile(page, BLOCKS[1])
+    _drag(page, second, first, drop=False)
+    assert _names(page) == list(BLOCKS)
+    with page.expect_response(re.compile(r"/koht/$")) as saved:
+        _drag(page, second, first)
+    assert saved.value.status == 204
+    moved = [BLOCKS[1], BLOCKS[0], *BLOCKS[2:]]
+    assert _names(page) == moved
+    page.wait_for_function(f"({MEASURE})().overlaps === 0")
+    page.goto(f"{base_url}{BOARD}")
+    _loaded(page)
+    assert _names(page) == moved
+
+
+def test_a_tile_let_go_out_of_sight_is_not_carried_on(board):
+    """No `pointerup` reaches the page: the next move, with no button down, puts it back."""
+    page = board
+    page.set_viewport_size({"width": 1440, "height": 1600})
+    sent = []
+    page.on("request", lambda r: sent.append(r.url) if r.url.endswith("/koht/") else None)
+    page.evaluate(
+        "() => window.addEventListener('pointerup', e => e.stopImmediatePropagation(), true)"
+    )
+    page.wait_for_load_state("networkidle")
+    grip = _tile(page, BLOCKS[1]).locator("[data-board-grip]").bounding_box()
+    for early in (True, False):  # let go before it moved, and while it was carried
+        page.mouse.move(grip["x"] + 8, grip["y"] + 8)
+        page.mouse.down()
+        if not early:
+            page.mouse.move(grip["x"] - 200, grip["y"] + 40, steps=4)
+            expect(page.locator(".board__slot")).to_be_visible()
+        page.mouse.up()
+        page.mouse.move(grip["x"] - 260, grip["y"] + 60, steps=4)
+        expect(page.locator(".board__slot, .board__tile--held")).to_have_count(0)
+    assert _names(page) == list(BLOCKS) and sent == []
+
+
+def test_two_quick_moves_are_saved_in_their_order(board, base_url):
+    page = board
+    page.set_viewport_size({"width": 1440, "height": 1600})
+    held = []
+    sent = []
+    page.on("request", lambda r: sent.append(r.url) if r.url.endswith("/koht/") else None)
+    page.route("**/koht/", lambda route: route.continue_() if held else held.append(route))
+    first, second, third = (_tile(page, name) for name in BLOCKS[:3])
+    _drag(page, second, first)
+    _drag(page, third, second)
+    shown = _names(page)
+    assert len(sent) == 1, "the second waits for the first one's answer"
+    with page.expect_response(lambda r: r.url.endswith("/koht/") and r.request != held[0].request):
+        held[0].continue_()
+    page.wait_for_load_state("networkidle")
+    page.goto(f"{base_url}{BOARD}")
+    _loaded(page)
+    assert _names(page) == shown == [BLOCKS[2], BLOCKS[1], BLOCKS[0], BLOCKS[3]]
 
 
 def _bring_back(page) -> None:

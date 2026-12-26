@@ -1,15 +1,17 @@
 {% comment %}
 One tile of «Minu statistika töölaud»: its name, its menu, and the place its figures load into.
 `tile` is the `BoardTile`, `item.title` the name shown, `item.label` the block's own name (what a
-blank name returns to). The pencil always shows and the name is a field in a `<details>`, so
-renaming takes one press and works without a script; a tile just added opens with it.
+blank name returns to). The grip, the pencil and the menu show while the board is being changed
+(`.board__setting`). The name is a field in a `<details>`, so renaming takes one press and works
+without a script; a tile just added opens with it.
 {% endcomment %}
 {% url 'reporting:board_rename' tile.pk as rename_url %}{% url 'reporting:board_resize' tile.pk as resize_url %}{% url 'reporting:board_move' tile.pk as move_url %}
 <section class="board__tile" id="plokk-{{ tile.pk }}" data-board-tile data-width="{{ tile.width }}" data-key="{% if not tile.recipe and not tile.source %}{{ tile.key }}{% endif %}" aria-labelledby="plokk-{{ tile.pk }}-nimi">
   <div class="board__card">
     <div class="board__head">
-      <h2 class="board__title" id="plokk-{{ tile.pk }}-nimi">{{ item.title }}</h2>
-      <details class="board__rename"{% if new_tile == tile.pk|stringformat:"s" %} open{% endif %}>
+      <span class="board__grip board__setting" data-board-grip aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" focusable="false"><path d="M6 3.5h.01M10 3.5h.01M6 8h.01M10 8h.01M6 12.5h.01M10 12.5h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+      <h2 class="board__title" id="plokk-{{ tile.pk }}-nimi" tabindex="-1">{{ item.title }}</h2>
+      <details class="board__rename board__setting"{% if new_tile == tile.pk|stringformat:"s" %} open{% endif %}>
         <summary class="board__tool" title="Nimeta ümber"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M10.8 2.7 13.3 5.2 5.5 13H3v-2.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="visually-hidden">Nimeta ümber: <span data-board-name>{{ item.title }}</span></span></summary>
         <form class="board__nameform" method="post" action="{{ rename_url }}" data-board-rename data-default="{{ item.label }}">
           {% csrf_token %}
@@ -17,7 +19,7 @@ renaming takes one press and works without a script; a tile just added opens wit
           <button type="submit" class="button button--primary button--tiny">Salvesta</button>
         </form>
       </details>
-      <details class="opinionmenu board__menu" data-uxpopover>
+      <details class="opinionmenu board__menu board__setting" data-uxpopover>
         <summary class="opinionmenu__trigger board__tool" title="Muuda"><span aria-hidden="true">⋯</span><span class="visually-hidden">Muuda: <span data-board-name>{{ item.title }}</span></span></summary>
         <div class="opinionmenu__body board__menubody" data-uxfloat="fit">
           <div class="statview__switch board__widths" role="group" aria-label="Laius">
@@ -26,9 +28,16 @@ renaming takes one press and works without a script; a tile just added opens wit
             <button type="submit" class="statview__button" form="board-form" formaction="{{ resize_url }}" name="laius" value="3" data-board-act="laius" aria-pressed="{% if tile.width == 3 %}true{% else %}false{% endif %}">3/3</button>
           </div>
           {% if item.period %}{% include "reporting/_board_tile_period.html" with period=item.period %}{% endif %}
-          <button type="submit" class="opinionmenu__item" form="board-form" formaction="{{ move_url }}" name="suund" value="ette" data-board-act="suund"{% if first %} disabled{% endif %}>Liiguta ettepoole</button>
-          <button type="submit" class="opinionmenu__item" form="board-form" formaction="{{ move_url }}" name="suund" value="taha" data-board-act="suund"{% if last %} disabled{% endif %}>Liiguta tahapoole</button>
+          <button type="submit" class="opinionmenu__item" form="board-form" formaction="{{ move_url }}" name="suund" value="ette" data-board-act="suund"{% if first %} disabled{% endif %}>Liiguta üles</button>
+          <button type="submit" class="opinionmenu__item" form="board-form" formaction="{{ move_url }}" name="suund" value="taha" data-board-act="suund"{% if last %} disabled{% endif %}>Liiguta alla</button>
           <button type="submit" class="opinionmenu__item" form="board-form" formaction="{% url 'reporting:board_remove' tile.pk %}" data-board-act="eemalda">Eemalda töölaualt</button>
+          {% if tile.asked_on %}
+            <details class="board__how">
+              <summary class="opinionmenu__item">Kuidas see arvutati <span class="statchip__caret" aria-hidden="true">▾</span></summary>
+              {% if tile.how %}<p>{{ tile.how }}</p>{% endif %}
+              <p>Küsitud {{ tile.asked_on|date:"j.m.Y" }}</p>
+            </details>
+          {% endif %}
         </div>
       </details>
     </div>

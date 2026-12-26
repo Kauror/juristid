@@ -31,8 +31,6 @@ class Answer:
 
     table: dict[str, Any]
     period: str
-    #: The span is the tile's own and not the board's.
-    own: bool
 
 
 class Periods(Protocol):

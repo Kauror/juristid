@@ -204,6 +204,26 @@ def move(person: Any, pk: uuid.UUID, step: str) -> bool:
         return True
 
 
+def move_before(person: Any, pk: uuid.UUID, other: str) -> bool:
+    """Put the tile where the one named by ``other`` stands, or last when that is ""."""
+    try:
+        following = uuid.UUID(other) if other else None
+    except ValueError as error:
+        raise Refused("place") from error
+    with _changing(person):
+        mine = tiles(person)
+        held = next((tile for tile in mine if tile.pk == pk), None)
+        rest = [tile for tile in mine if tile.pk != pk]
+        places = {tile.pk: index for index, tile in enumerate(rest)}
+        if held is None or (following and following not in places):
+            return False
+        rest.insert(places[following] if following else len(rest), held)
+        for place, tile in enumerate(rest, start=1):
+            if tile.position != place:
+                _save(person, tile.pk, position=place)
+        return True
+
+
 def set_period(person: Any, params: Mapping[str, str], today: date) -> None:
     """Keep the chosen period by its key; one that cannot be read is refused.
 

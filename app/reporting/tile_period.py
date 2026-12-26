@@ -99,6 +99,7 @@ def menu(tile: BoardTile, person: Any, today: date) -> dict[str, Any] | None:
         quick.insert(0, {"key": key, "label": label})
     period = ctx.parse_period(tile.period, today)
     return {
+        "label": (label if tile.period == key else period.label) if tile.period else "",
         "quick": quick,
         "years": years,
         "year": tile.period if tile.period in years else "",
