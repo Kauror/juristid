@@ -27,6 +27,10 @@ from app.legacy_import.opinion_text import MAX_BODY_CHARACTERS
 #: closes its paragraph; one that does not is a line the page merely wrapped.
 _PARAGRAPH_END = '.!?:;»"”)'
 
+#: How the signed-container parser labels its list of the files inside
+#: (`app.documents.extraction.asic`): a table of contents, never the letter.
+CONTAINER_LISTING_LABEL = "Ümbriku sisu"
+
 #: A PDF line this much shorter than the page's longest line is the last line
 #: of its paragraph (or a heading, an address line, a signature).
 _SHORT_LINE = 0.6
@@ -63,6 +67,7 @@ def _document_reading(sha256: str) -> list[str]:
             derivative__status=DerivativeStatus.ACTIVE,
             derivative__kind__in=[DerivativeKind.EXTRACTED_TEXT, DerivativeKind.OCR_TEXT],
         )
+        .exclude(locator_label=CONTAINER_LISTING_LABEL)
         .annotate(
             preference=Case(
                 When(derivative__kind=DerivativeKind.EXTRACTED_TEXT, then=Value(0)),

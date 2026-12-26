@@ -13,9 +13,11 @@ nothing leaves the host and no AI is involved. The owner decided it for the
 Chamber's own outgoing letters on 20.12.2026 (docs/adr/0014, amendment).
 
 Only Postipoiss letters' files, only those with no reading of the same bytes and
-no archive text yet. Throttled: one file at a time with a pause between, so a
-run never competes with the site for the disk. Every file is its own
-transaction; a run stopped halfway keeps what it read and goes on from there.
+no archive text yet; a reading that failed is tried again, after the files never
+read, and so is a signed container whose text was only the list of its files.
+Throttled: one file at a time with a pause between, so a run never competes with
+the site for the disk. Every file is its own transaction; a run stopped halfway
+keeps what it read and goes on from there.
 """
 
 from __future__ import annotations
@@ -23,20 +25,24 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import PurePath
 from typing import Any
 
-from django.db.models import Exists, OuterRef, QuerySet
+from django.db.models import Exists, OuterRef, Q, QuerySet
 
-from app.legacy_import.letter_paragraphs import fragments_as_paragraphs
+from app.legacy_import.letter_paragraphs import CONTAINER_LISTING_LABEL, fragments_as_paragraphs
 from app.legacy_import.opinion_binary import OpinionArchiveBinary, OpinionArchiveText
 from app.legacy_import.opinion_enums import ArchiveTextState
 from app.legacy_import.opinion_text import LETTER_READER_NAME, _record
 
-READER_VERSION = "1"
+READER_VERSION = "2"
 
 #: Postipoiss stored a few signed containers without a type; the bytes say
 #: what they are (`starts_like_signed_container`).
 _UNTYPED = "application/octet-stream"
+#: What version 1 kept as the text of a signed container: the parser's list of the
+#: files inside, not the letter.
+_LISTING_START = "Digiallkirjastatud ümbrik (allkirju ei kontrollita)."
 _DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 _OLE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 
@@ -68,23 +74,30 @@ class ReadingReport:
 
 
 def letters_to_read() -> QuerySet[OpinionArchiveBinary]:
-    """Postipoiss letter files with neither a document reading nor archive text."""
-    from app.documents.derivatives import DocumentDerivative
+    """Postipoiss letter files with neither a document reading nor archive text.
+
+    A failed reading is no reading: it waits again, behind the files never tried."""
+    from app.documents.derivatives import DocumentTextFragment
     from app.documents.enums import DerivativeKind, DerivativeStatus
     from app.legacy_import.postipoiss_models import PostipoissLetterFile
 
-    read_as_document = DocumentDerivative.objects.filter(
-        version__sha256=OuterRef("sha256"),
-        status=DerivativeStatus.ACTIVE,
-        kind__in=[DerivativeKind.EXTRACTED_TEXT, DerivativeKind.OCR_TEXT],
+    read_as_document = DocumentTextFragment.objects.filter(
+        derivative__version__sha256=OuterRef("sha256"),
+        derivative__status=DerivativeStatus.ACTIVE,
+        derivative__kind__in=[DerivativeKind.EXTRACTED_TEXT, DerivativeKind.OCR_TEXT],
+    ).exclude(locator_label=CONTAINER_LISTING_LABEL)
+    tried = OpinionArchiveText.objects.filter(binary=OuterRef("pk"))
+    read = tried.exclude(
+        Q(parser=LETTER_READER_NAME)
+        & (Q(state=ArchiveTextState.FAILED) | Q(body__startswith=_LISTING_START))
     )
     return (
         OpinionArchiveBinary.objects.filter(
             Exists(PostipoissLetterFile.objects.filter(binary=OuterRef("pk")))
         )
         .exclude(Exists(read_as_document))
-        .exclude(Exists(OpinionArchiveText.objects.filter(binary=OuterRef("pk"))))
-        .order_by("pk")
+        .exclude(Exists(read))
+        .order_by(Exists(tried), "pk")
     )
 
 
@@ -120,7 +133,7 @@ def _read_one(binary: OpinionArchiveBinary, storage: Any, report: ReadingReport)
     from app.documents.enums import ExtractionState
     from app.documents.extraction.isolation import BATCH
     from app.documents.extraction.orchestrator import parse_source
-    from app.documents.uploads import SIGNED_CONTAINER_MIME_TYPE, starts_like_signed_container
+    from app.documents.uploads import SIGNED_CONTAINER_MIME_TYPE
 
     try:
         with storage.open(binary.storage_key, "rb") as handle:
@@ -138,10 +151,7 @@ def _read_one(binary: OpinionArchiveBinary, storage: Any, report: ReadingReport)
         return
     mime_type = binary.mime_type
     if mime_type == _UNTYPED:
-        if starts_like_signed_container(content):
-            mime_type = SIGNED_CONTAINER_MIME_TYPE
-        else:
-            mime_type = _sniffed_type(content) or mime_type
+        mime_type = sniffed_type(content) or mime_type
     outcome = parse_source(
         filename=_filename(binary),
         mime_type=mime_type,
@@ -164,7 +174,10 @@ def _read_one(binary: OpinionArchiveBinary, storage: Any, report: ReadingReport)
             parser_version=READER_VERSION,
         )
         return
-    paragraphs, pages = _paragraphs(outcome.result)
+    # A container's own text is the list of its files; the letter is one of them.
+    paragraphs, pages = (
+        ([], None) if mime_type == SIGNED_CONTAINER_MIME_TYPE else _paragraphs(outcome.result)
+    )
     if not paragraphs:
         paragraphs, pages = _attachment_paragraphs(outcome.result, parse_source)
     if not paragraphs:
@@ -187,16 +200,22 @@ def _read_one(binary: OpinionArchiveBinary, storage: Any, report: ReadingReport)
     )
 
 
-def _sniffed_type(content: bytes) -> str | None:
+def sniffed_type(content: bytes) -> str | None:
     """What an untyped file is, told by its bytes; ``None`` when they don't say.
 
     Postipoiss also saved ordinary PDFs and Word files with no extension
     (owner, 21.12.2026: «If they're real opinions, we have to fix that»). Only
     formats the leading bytes settle: a PDF, an OOXML Word file (a ZIP whose
-    entries include ``word/document.xml``) and a legacy OLE Word file.
+    entries include ``word/document.xml``), a legacy OLE Word file and a signed
+    container.
     """
     import io
     import zipfile
+
+    from app.documents.uploads import SIGNED_CONTAINER_MIME_TYPE, starts_like_signed_container
+
+    if starts_like_signed_container(content):
+        return SIGNED_CONTAINER_MIME_TYPE
 
     if content.startswith(b"%PDF-"):
         return "application/pdf"
@@ -235,13 +254,21 @@ def _attachment_paragraphs(result: Any, parse_source: Any) -> tuple[list[str], i
     One level only; an attachment's own attachments are not opened.
     """
     from app.documents.extraction.isolation import BATCH
+    from app.documents.uploads import EXTENSION_MIME_TYPES
 
     for attachment in result.attachments:
         if attachment.inline:
             continue
+        mime_type = attachment.mime_type
+        if mime_type == _UNTYPED:
+            # A container states no type for what it holds: the name does, or the bytes.
+            suffix = PurePath(attachment.filename).suffix.lower()
+            mime_type = (
+                EXTENSION_MIME_TYPES.get(suffix) or sniffed_type(attachment.content) or mime_type
+            )
         outcome = parse_source(
             filename=attachment.filename,
-            mime_type=attachment.mime_type,
+            mime_type=mime_type,
             load=lambda attachment=attachment: attachment.content,
             reference="archive-attachment",
             budget=BATCH,
