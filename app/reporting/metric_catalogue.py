@@ -557,7 +557,7 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
         "Teemad arvamuste arvu järgi",
         "Mitu eelnõude töölaual registreeritud arvamust ühel teemal on: 0, 1 või 2 ja rohkem.",
         population="Nähtavad täielikud teemad",
-        version=2,
+        version=3,
         eligible_record_modes=(RecordMode.FULL.value,),
         source_era_limitations_et=_ERA_SUBMISSION,
         notes_et=(
@@ -570,7 +570,7 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
         "Mitme arvamusega teemasid",
         "Teemad, millelt on saadetud rohkem kui üks arvamus.",
         population="Nähtavad täielikud teemad",
-        version=2,
+        version=3,
         eligible_record_modes=(RecordMode.FULL.value,),
         source_era_limitations_et=_ERA_SUBMISSION,
     ),

@@ -185,6 +185,17 @@ def submissions_sent(context: ReportingContext) -> MetricResult:
     )
 
 
+def _year_rows_url(context: ReportingContext, year: int) -> str:
+    """The opinions one year's bar counted: the year, or the period's days in it."""
+    start, end = context.period.start_date, context.period.end_date
+    first, last = date(year, 1, 1), date(year, 12, 31)
+    if (start is None or start <= first) and (end is None or end >= last):
+        return sent_opinions.rows_url(context, year=year)
+    since = first if start is None else max(first, start)
+    until = last if end is None else min(last, end)
+    return sent_opinions.rows_url(context, since=since, until=until)
+
+
 def submissions_sent_by_period(context: ReportingContext) -> MetricResult:
     """A bar per year from the first sent opinion on record to this year.
 
@@ -210,13 +221,14 @@ def submissions_sent_by_period(context: ReportingContext) -> MetricResult:
     else:
         years = [year for year in context.period.years if first_year <= year <= last_year]
     counted: dict[int, int] = {}
-    for fact in rows:
+    # A span of days may hold only part of its first and last year.
+    for fact in sent_opinions.in_period(context):
         counted[fact.sent_on.year] = counted.get(fact.sent_on.year, 0) + 1
     segments = tuple(
         Segment(
             label=str(year),
             value=counted.get(year, 0),
-            url=sent_opinions.rows_url(context, year=year),
+            url=_year_rows_url(context, year),
         )
         for year in years
     )
@@ -243,7 +255,7 @@ def submissions_by_recipient(context: ReportingContext) -> MetricResult:
     """
     spec = definition(keys.SUBMISSIONS_BY_RECIPIENT)
     population = sent_submissions(context)
-    ever = count(all_sent(context))
+    ever = count(all_sent(context).exclude(kind__in=NOT_AN_OPINION_KINDS))
 
     rows = (
         population.filter(recipient_rows__role=RecipientRole.ADDRESSEE)
@@ -299,7 +311,7 @@ def submissions_by_kind(context: ReportingContext) -> MetricResult:
         spec,
         context=context,
         value=count(population),
-        population_count=count(all_sent(context)),
+        population_count=count(all_sent(context).exclude(kind__in=NOT_AN_OPINION_KINDS)),
         segments=segments,
         url=_submission_url(context),
         notes=(_ERA_NOTE,),
@@ -318,6 +330,8 @@ def visible_sent_count(context: ReportingContext) -> Coalesce:
     sent = (
         Submission.objects.visible_to(context.viewer)
         .filter(status=SubmissionStatus.SENT, matter=OuterRef("pk"))
+        # An official «no comments» answer is a send, not an opinion (docs/adr/0174).
+        .exclude(kind__in=NOT_AN_OPINION_KINDS)
         .order_by()
         .values("matter")
         .annotate(total=Count("pk"))
