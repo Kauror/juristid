@@ -98,7 +98,9 @@ def names_with_folded_forms(names: list[str]) -> str:
 
 
 def indexable_entries() -> QuerySet[Entry]:
-    return Entry.objects.select_related("matter", "author", "organisation")
+    return Entry.objects.select_related("matter", "author", "organisation").prefetch_related(
+        "organisation__aliases"
+    )
 
 
 def indexable_submissions() -> QuerySet[Submission]:
@@ -272,11 +274,16 @@ def refresh_developments(
     return len(live)
 
 
+def _recorded_aliases(organisation: Any) -> list[str]:
+    """«MKM» for the ministry: the short names a Teema's own row carries too."""
+    return [row.alias for row in organisation.aliases.all()] if organisation else []
+
+
 def indexable_positions() -> QuerySet:
     """Every `Meile saadetud tagasiside` and `Teiste arvamus`."""
     return MatterExternalPosition.objects.select_related(
         "matter", "organisation", "organisation__predecessor"
-    ).prefetch_related("organisation__successors")
+    ).prefetch_related("organisation__aliases", "organisation__successors")
 
 
 def _position_values(position, now: object) -> dict[str, object]:
@@ -317,7 +324,12 @@ def _position_values(position, now: object) -> dict[str, object]:
         "title": organisation or position.source_label or "Seisukoht",
         "identifiers": "",
         "alias_text": names_with_folded_forms(
-            [organisation, position.source_label, *continuity_names(position.organisation)]
+            [
+                organisation,
+                position.source_label,
+                *_recorded_aliases(position.organisation),
+                *continuity_names(position.organisation),
+            ]
         ),
         "people_text": "",
         # The summary is the body, so a match inside it can be quoted. It used
@@ -593,7 +605,10 @@ def _entry_values(entry: Entry, now: object) -> dict[str, object]:
         "title": entry.get_kind_display(),
         "identifiers": "",
         "alias_text": names_with_folded_forms(
-            [entry.organisation.name if entry.organisation else ""]
+            [
+                entry.organisation.name if entry.organisation else "",
+                *_recorded_aliases(entry.organisation),
+            ]
         ),
         # The author, in a column of their own: a search for a colleague's name
         # is not a search for an organisation, and the result says «Autor»
