@@ -35,14 +35,8 @@ operator can see where the source instructions went rather than being handed a
 smaller number with no account of the difference.
 
 Nothing here touches the database and nothing here writes. The output is an
-immutable reading of one string; :mod:`app.legacy_import.next_action_enrichment`
-decides what, if anything, may be done with it.
-
-This module is deliberately separate from
-:mod:`app.legacy_import.next_actions`, which reads the *historical* register
-during import and produces advisory candidates for a person to look at. That one
-speaks about sixteen years of archived rows and is allowed to be vague; this one
-speaks about the maintained current register and may only be precise.
+immutable reading of one string; what, if anything, may be done with it is the
+caller's decision.
 """
 
 from __future__ import annotations

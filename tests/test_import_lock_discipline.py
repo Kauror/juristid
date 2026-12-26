@@ -2,14 +2,14 @@
 
 The canonical discipline (`app.matters.locks`, docs/adr/0109–0111): Matter
 first, `FOR NO KEY UPDATE`, several Matters in ascending id, and only the
-Matters the operation names. The import applies took `FOR UPDATE`, in sheet
-order, one at a time as the loop reached them — and `register_outreach` locked
-every Matter carrying a reference in one unordered statement. Asserted here on
-the statements themselves:
+Matters the operation names. The import applies once took `FOR UPDATE`, in sheet
+order, one at a time as the loop reached them. Asserted here on the statements
+themselves, over the applies that remain:
 
 * every Matter lock an apply takes is `FOR NO KEY UPDATE`;
-* the batch's Matters are locked before anything is written, ascending;
-* outreach locks the Matters its mapping names and no other.
+* a batch's Matters are locked ascending — the register cutover's before
+  anything is written;
+* the policy-area apply locks the Matters its plan names and no other.
 
 The behaviour that matters to a lawyer — a child row inserted on a Matter the
 apply holds does not wait for the apply — is in
@@ -25,10 +25,11 @@ import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
-from app.legacy_import.owner_backfill import apply_backfill_plan, build_backfill_plan
-from app.legacy_import.register_outreach import apply_mapping, mapping_digest
-from tests.synthetic_portfolio import build_portfolio
-from tests.test_register_outreach import add_matter, approved, world  # noqa: F401
+from app.legacy_import.final_cutover import apply_cutover_plan, build_cutover_plan
+from app.legacy_import.onenote_policy_areas import apply_policy_area_plan, build_policy_area_plan
+from tests import factories
+from tests.synthetic_cutover import FINAL_SNAPSHOT, approve_snapshot, build_world
+from tests.test_onenote_policy_area_enrichment import TAX_SECTION, _area, _link, _page
 
 pytestmark = pytest.mark.django_db
 
@@ -56,32 +57,37 @@ def _first_write(queries) -> int:
     return len(queries)
 
 
-def test_the_backfill_locks_its_matters_ascending_and_no_key_before_writing() -> None:
-    build_portfolio()
-    plan = build_backfill_plan()
-    named = sorted({uuid.UUID(str(c.matter.pk)) for c in plan.assignable})
-    assert len(named) >= 1
+def test_the_register_cutover_locks_its_matters_ascending_before_writing(monkeypatch) -> None:
+    approve_snapshot(monkeypatch, sha256=FINAL_SNAPSHOT)
+    build_world()
+    plan = build_cutover_plan(snapshot_sha256=FINAL_SNAPSHOT)
 
     with CaptureQueriesContext(connection) as captured:
-        apply_backfill_plan(plan)
+        apply_cutover_plan(plan)
 
     queries = list(captured.captured_queries)
     locks = _matter_locks(queries)
     assert locks and {clause for clause, _ in locks} == {"FOR NO KEY UPDATE"}
-    before_writing = _matter_locks(queries[: _first_write(queries)])
-    assert [pk for _, pk in before_writing][: len(named)] == named
+    before_writing = [pk for _, pk in _matter_locks(queries[: _first_write(queries)])]
+    batch = list(dict.fromkeys(before_writing))
+    assert len(batch) > 1
+    assert batch == sorted(batch)
+    assert {pk for _, pk in locks} == set(batch), "a Matter was first locked after a write"
 
 
-def test_outreach_locks_only_the_matters_its_mapping_names(world) -> None:  # noqa: F811
-    mapped = add_matter(world)
-    unrelated = add_matter(world, reference=2, title="Teine sünteetiline teema")
-    links = approved(mapped)
+def test_the_policy_area_apply_locks_only_the_matters_its_plan_names() -> None:
+    _area(TAX_SECTION, "maksundus")
+    named = [factories.MatterFactory() for _ in range(3)]
+    for index, matter in enumerate(named):
+        _link(matter, _page(key=f"a{index}", section=TAX_SECTION))
+    unrelated = factories.MatterFactory()
+    plan = build_policy_area_plan()
 
     with CaptureQueriesContext(connection) as captured:
-        apply_mapping(links=links, expect_mapping_sha256=mapping_digest(links))
+        apply_policy_area_plan(plan, expect_plan_sha256=plan.digest)
 
     locks = _matter_locks(captured.captured_queries)
     assert locks and {clause for clause, _ in locks} == {"FOR NO KEY UPDATE"}
-    locked = {pk for _, pk in locks}
-    assert uuid.UUID(str(mapped.pk)) in locked
+    locked = list(dict.fromkeys(pk for _, pk in locks))
+    assert locked == sorted(uuid.UUID(str(matter.pk)) for matter in named)
     assert uuid.UUID(str(unrelated.pk)) not in locked

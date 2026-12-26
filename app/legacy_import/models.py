@@ -87,8 +87,7 @@ class ImportBatch(BaseModel):
 #: Import outcomes that count as a reading of the source.
 #:
 #: ``COMPLETED_WITH_GAPS`` belongs here: the gap is source rows that did not
-#: become Matters, not doubt about the rows that did
-#: (:mod:`app.legacy_import.apply`). ``RUNNING`` and ``FAILED`` do not — a
+#: become Matters, not doubt about the rows that did. ``RUNNING`` and ``FAILED`` do not — a
 #: half-written snapshot is not a reading of the register.
 FINISHED_IMPORTS: tuple[str, ...] = (
     ReconciliationStatus.COMPLETED,

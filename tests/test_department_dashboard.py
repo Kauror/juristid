@@ -25,8 +25,6 @@ import pytest
 from django.utils import timezone
 
 from app.core.authorization import DEPARTMENT_VIEWER, is_department_head
-from app.legacy_import.current_register import apply_promotion_plan, build_promotion_plan
-from app.legacy_import.owner_backfill import apply_backfill_plan, build_backfill_plan
 from app.matters import dashboard as overview
 from app.matters.department import build_department
 from app.matters.department_dashboard import (
@@ -43,12 +41,11 @@ from app.workflow.enums import ActionKind, DateSemantics
 from app.workflow.services import set_next_action
 from tests import factories
 from tests.synthetic_portfolio import (
-    CURRENT_YEAR,
     HISTORICAL,
     OWNED_CANDIDATE,
     RESTRICTED,
     Portfolio,
-    build_portfolio,
+    build_current_portfolio,
 )
 
 pytestmark = pytest.mark.django_db
@@ -58,15 +55,8 @@ WORK_URL = "/osakond/"
 
 @pytest.fixture
 def portfolio() -> Portfolio:
-    """The synthetic world after Stage 2F has done its work.
-
-    Both operations, in the order an operator would run them: owners first, so
-    the promotion can report what it is about to activate, then the promotion.
-    """
-    built = build_portfolio()
-    apply_backfill_plan(build_backfill_plan())
-    apply_promotion_plan(build_promotion_plan(year=CURRENT_YEAR))
-    return built
+    """The synthetic world after Stage 2F: owners known, the current year active."""
+    return build_current_portfolio()
 
 
 # =========================================================================

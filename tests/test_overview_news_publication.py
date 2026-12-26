@@ -305,14 +305,13 @@ def test_an_over_long_address_is_refused_rather_than_truncated():
     assert "liiga pikk" in str(refusal.value)
 
 
-def test_the_userinfo_rule_is_shared_and_only_the_importer_keeps_the_tolerance():
+def test_the_userinfo_rule_is_shared_by_every_pasted_link():
     """§2, as amended on 2026-10-17 (owner decision D10).
 
     The safety half was always shared; the userinfo rule was this one's alone
     while `Kaasamine` and `Väline seisukoht` tolerated credentials for the sake
     of the historical register. Every door a person pastes into now refuses
-    them, and the register importer — the one writer recording what it did not
-    choose — keeps the tolerant path.
+    them.
     """
     from app.core.web_addresses import LINK_HAS_CREDENTIALS
     from app.matters.service_support import (
@@ -327,7 +326,6 @@ def test_the_userinfo_rule_is_shared_and_only_the_importer_keeps_the_tolerance()
         normalize_external_position_url(credentialed)
     with refused(WEBSITE_OVERVIEW_URL_HAS_CREDENTIALS):
         normalize_overview_news_url(credentialed)
-    assert normalize_engagement_url(credentialed, historical=True) == credentialed
 
 
 @pytest.mark.parametrize("url", [NEWS_HTTPS_URL, NEWS_HTTP_URL])

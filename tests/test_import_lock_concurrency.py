@@ -1,7 +1,7 @@
 """A lawyer's save on a Matter an import holds does not wait for the import (AUD-043).
 
-Real threads and two connections. An owner backfill is paused inside its
-transaction, holding the Matters it names; meanwhile a second connection
+Real threads and two connections. The policy-area apply is paused inside its
+transaction, holding a Matter it names; meanwhile a second connection
 inserts a row that references one of them — the `ChangeEvent` every save, upload
 and search refresh writes. That insert takes `FOR KEY SHARE` on the Matter,
 which the apply's old `FOR UPDATE` blocked for the whole batch and the
@@ -21,36 +21,38 @@ from django.db import connections, transaction
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
 from app.audit.services import record_change_event
-from app.legacy_import import owner_backfill
-from app.legacy_import.owner_backfill import apply_backfill_plan, build_backfill_plan
+from app.legacy_import import onenote_policy_areas
+from app.legacy_import.onenote_policy_areas import apply_policy_area_plan, build_policy_area_plan
 from app.matters.models import Matter
-from tests.synthetic_portfolio import build_portfolio
+from tests import factories
+from tests.test_onenote_policy_area_enrichment import TAX_SECTION, _area, _link, _page
 
 pytestmark = pytest.mark.django_db(transaction=True, serialized_rollback=True)
 
 
 def test_a_child_insert_completes_while_an_apply_holds_the_matter(monkeypatch):
-    build_portfolio()
-    plan = build_backfill_plan()
-    held_id = plan.assignable[0].matter.pk
+    _area(TAX_SECTION, "maksundus")
+    held_id = factories.MatterFactory().pk
+    _link(Matter.objects.get(pk=held_id), _page(key="a", section=TAX_SECTION))
+    plan = build_policy_area_plan()
 
     holding = threading.Event()
     release = threading.Event()
-    real_assign = owner_backfill.assign_matter
+    real_add = onenote_policy_areas.add_source_derived_policy_areas
 
-    def assign_and_hold(**kwargs):
-        result = real_assign(**kwargs)
+    def add_and_hold(**kwargs):
+        result = real_add(**kwargs)
         if not holding.is_set():
             holding.set()
             release.wait(timeout=30)
         return result
 
-    monkeypatch.setattr(owner_backfill, "assign_matter", assign_and_hold)
+    monkeypatch.setattr(onenote_policy_areas, "add_source_derived_policy_areas", add_and_hold)
     errors: list[BaseException] = []
 
     def apply() -> None:
         try:
-            apply_backfill_plan(plan)
+            apply_policy_area_plan(plan, expect_plan_sha256=plan.digest)
         except BaseException as error:
             errors.append(error)
         finally:

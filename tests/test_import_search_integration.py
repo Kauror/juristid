@@ -9,25 +9,25 @@ give it a second, weaker route past authorization.
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
 from app.core.enums import Visibility
-from app.legacy_import.apply import apply_plan
-from app.legacy_import.planner import build_plan
 from app.matters.enums import RecordMode
 from app.matters.matter_create_services import set_matter_visibility
 from app.matters.models import Matter
-from app.organisations.models import Organisation, OrganisationType
 from app.search.indexing import rebuild_all
 from app.search.models import SearchDocument
 from app.search.services import result_count, search_matters
-from tests import factories
 from tests.search_statements import reads
-from tests.synthetic_register import Row, Sheet, write_workbook
+from tests.synthetic_portfolio import (
+    MINISTRY_NAME,
+    add_source_reference,
+    build_people,
+    build_register,
+    imported_matter,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -36,45 +36,37 @@ RECENT_TITLE = "Sünteetiline hiljutine käibemaksuseaduse eelnõu"
 
 
 @pytest.fixture
-def imported(db, tmp_path: Path, specialist):
-    factories.UserFactory(display_name="Kadri", upn="kadri@example.invalid")
-    Organisation.objects.create(
-        name="Näidisministeerium", organisation_type=OrganisationType.MINISTRY
+def imported(db, specialist):
+    """Two register rows as the import left them, each with its source row."""
+    people = build_people()
+    register = build_register(people)
+    archive = imported_matter(
+        register,
+        number=42,
+        year=2017,
+        title=ARCHIVE_TITLE,
+        owner=people.sandra,
+        source_era="2011-2017",
+        source_organisations=[register.ministry],
     )
-    path = write_workbook(
-        tmp_path / "synthetic.xlsx",
-        [
-            Sheet(
-                2017,
-                [
-                    Row(
-                        reference="2017_42",
-                        title=ARCHIVE_TITLE,
-                        counterparty="Näidisministeerium",
-                        owner="Kadri",
-                    )
-                ],
-            ),
-            Sheet(
-                2026,
-                [
-                    Row(
-                        reference="2026_7",
-                        title=RECENT_TITLE,
-                        counterparty="Näidisministeerium",
-                        owner="Kadri",
-                        status="kooskõlastusringil",
-                    )
-                ],
-            ),
-        ],
+    add_source_reference(register, archive, year=2017, owner_cell="Sandra")
+    recent = imported_matter(
+        register,
+        number=7,
+        title=RECENT_TITLE,
+        owner=people.sandra,
+        stage=register.stage,
+        addressee_organisation=register.ministry,
     )
-    apply_plan(build_plan(path))
+    add_source_reference(
+        register,
+        recent,
+        owner_cell="Sandra",
+        status_cell="kooskõlastusringil",
+        addressee_cell=MINISTRY_NAME,
+    )
     rebuild_all()
-    return {
-        "archive": Matter.objects.get(reference_year=2017, reference_number=42),
-        "recent": Matter.objects.get(reference_year=2026, reference_number=7),
-    }
+    return {"archive": archive, "recent": recent}
 
 
 def _titles(results) -> list[str]:
@@ -208,37 +200,3 @@ def test_counting_results_is_a_bounded_number_of_queries(imported, specialist) -
     with CaptureQueriesContext(connection) as captured:
         result_count(query="Sünteetiline", user=specialist)
     assert len(reads(captured)) <= 2
-
-
-def test_planning_an_import_does_not_query_once_per_row(
-    db, tmp_path: Path, django_assert_max_num_queries
-) -> None:
-    """Planning 2,500 rows must not mean 2,500 round trips per lookup."""
-    factories.UserFactory(display_name="Kadri", upn="kadri@example.invalid")
-    Organisation.objects.create(
-        name="Näidisministeerium", organisation_type=OrganisationType.MINISTRY
-    )
-    rows = [
-        Row(
-            reference=f"2026_{number}",
-            title=f"Sünteetiline teema {number}",
-            counterparty="Näidisministeerium",
-            owner="Kadri",
-        )
-        for number in range(1, 41)
-    ]
-    path = write_workbook(tmp_path / "many.xlsx", [Sheet(2026, rows)])
-
-    # Four lookups per row today: source reference, owner, organisation and
-    # existing matter. This asserts the shape rather than a target — if it ever
-    # needs to be faster, the fix is batching, and this test is what would
-    # notice a regression into something worse.
-    #
-    # Measured at 121 for these forty rows, a little over three per row, so the
-    # multiplier comes down from five to four. Deliberately still a multiple of
-    # `len(rows)` and not a constant: what this guards is the *slope*, and a
-    # fixed ceiling would pass or fail on the fixture size instead. A fifth
-    # lookup per row is what it is here to catch, and four no longer leaves room
-    # for one.
-    with django_assert_max_num_queries(len(rows) * 4):
-        build_plan(path)

@@ -2985,14 +2985,6 @@
       "seconds": 1.417,
       "tests": 26
     },
-    "tests/test_next_action_candidates.py": {
-      "seconds": 0.026,
-      "tests": 13
-    },
-    "tests/test_next_action_enrichment.py": {
-      "seconds": 1.499,
-      "tests": 28
-    },
     "tests/test_next_action_lock_strength.py": {
       "seconds": 9.193,
       "tests": 6
@@ -3280,10 +3272,6 @@
     "tests/test_overview_simplification.py": {
       "seconds": 3.781,
       "tests": 14
-    },
-    "tests/test_owner_backfill.py": {
-      "seconds": 5.888,
-      "tests": 31
     },
     "tests/test_owner_fixes_muu_and_rail.py": {
       "seconds": 6.627,
@@ -3793,14 +3781,6 @@
       "seconds": 0.919,
       "tests": 11
     },
-    "tests/test_register_header_drift.py": {
-      "seconds": 0.199,
-      "tests": 6
-    },
-    "tests/test_register_import.py": {
-      "seconds": 9.044,
-      "tests": 48
-    },
     "tests/test_register_interactive_columns.py": {
       "seconds": 8.865,
       "tests": 53
@@ -3836,10 +3816,6 @@
     "tests/test_register_next_step.py": {
       "seconds": 1.7,
       "tests": 11
-    },
-    "tests/test_register_outreach.py": {
-      "seconds": 2.142,
-      "tests": 33
     },
     "tests/test_register_page_before_annotations.py": {
       "seconds": 39.534,

@@ -38,9 +38,11 @@ from app.legacy_import.models import (
     MatterSourceReference,
 )
 from app.legacy_import.parser import SOURCE_SYSTEM
+from app.matters.assignment_services import assign_matter
 from app.matters.enums import DataQualityTier, MatterOrigin, RecordMode
 from app.matters.matter_create_services import create_imported_matter, create_matter
 from app.matters.models import Matter
+from app.matters.register_services import promote_matter_to_full
 from app.organisations.models import Organisation, OrganisationType
 from app.workflow.models import StageVocabulary
 
@@ -211,9 +213,10 @@ def add_source_reference(
     """Attach one verbatim register row to a Matter.
 
     The optional cells below arrived with the final cutover (ADR 0021) and the
-    current-register refresh, each of which reads columns the stage before it
-    had no use for. Written through the same contract lookup as the rest, so a
-    fixture still cannot disagree with the parser about which letter holds what.
+    register facts a Matter page shows, each of which reads columns the stage
+    before it had no use for. Written through the same contract lookup as the
+    rest, so a fixture still cannot disagree with the parser about which letter
+    holds what.
 
     The three feedback and instrument cells take ``""`` to mean *the fixture did
     not write in this cell*, which is how a blank is expressed — and a blank
@@ -473,3 +476,34 @@ def build_portfolio() -> Portfolio:
     add_source_reference(register, historical, year=ARCHIVE_YEAR, owner_cell="Kadri")
 
     return Portfolio(people=people, register=register)
+
+
+def build_current_portfolio() -> Portfolio:
+    """The same world once its owners are known and its current year is current work.
+
+    What production holds today: the register's owner cells were read into
+    ``Matter.owner`` where one cell named one person, and the open rows of the
+    current year were made FULL. The operations that did it in bulk are gone;
+    the two services that wrote each row are the ones used here.
+    """
+    portfolio = build_portfolio()
+    people = portfolio.people
+    for title, owner in (
+        (OWNED_CANDIDATE, people.sandra),
+        (CLOSED, people.martin),
+        (RESTRICTED, people.sandra),
+        (HISTORICAL, people.former),
+    ):
+        assign_matter(
+            matter=portfolio.matter(title), owner=owner, provenance={"source": "sünteetiline"}
+        )
+    for title in (
+        OWNED_CANDIDATE,
+        UNASSIGNED,
+        RESTRICTED,
+        SHARED_OWNER,
+        UNKNOWN_OWNER,
+        CONFLICTED_OWNER,
+    ):
+        promote_matter_to_full(matter=portfolio.matter(title))
+    return portfolio

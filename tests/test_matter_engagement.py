@@ -1299,8 +1299,8 @@ def test_a_refused_provider_link_says_so_under_its_own_box(signed_in, specialist
 #
 # The fixes live at the one door every writer passes through —
 # `normalize_engagement_url` for the length, `MatterEngagement._hostname` for
-# the host — because the writers are five and growing: `+ Kaasamine`, the
-# composer, the correction form, `register_outreach` and whatever comes next.
+# the host — because the writers are several and growing: `+ Kaasamine`, the
+# composer, the correction form, the importers and whatever comes next.
 
 #: One character past the column, which is the boundary worth naming: 1000
 #: saves, 1001 is the first value that cannot. A provider preview URL carrying
@@ -1344,13 +1344,13 @@ def test_a_link_the_length_of_the_column_is_kept(normal_matter, specialist, fiel
 def test_a_link_one_character_past_the_column_is_refused_before_postgresql(
     normal_matter, specialist, field
 ):
-    """The importer's door, which is the live one.
+    """The leaf every writer shares, an importer included.
 
-    `register_outreach` hands `add_engagement` whatever the Smaily export and the
-    approved mapping say, with no length of its own. A `DomainError` here names
-    the row; `StringDataRightTruncation` aborts the surrounding transaction with
-    a PostgreSQL sentence and no reference, which is the failure mode every
-    refusal in this service exists to avoid.
+    An importer hands `add_engagement` whatever its source says, with no length
+    of its own. A `DomainError` here names the row; `StringDataRightTruncation`
+    aborts the surrounding transaction with a PostgreSQL sentence and no
+    reference, which is the failure mode every refusal in this service exists
+    to avoid.
     """
     assert len(TOO_LONG_URL) == 1001
 
@@ -1418,51 +1418,13 @@ def test_the_route_answers_a_too_long_link_the_way_it_answers_every_bad_link(
     assert not MatterEngagement.objects.filter(matter=matter).exists()
 
 
-def test_the_import_path_fails_as_a_domain_refusal_and_writes_nothing(specialist):
-    """The approved mapping is not a trusted length.
-
-    `apply_mapping` is `@transaction.atomic` and documented as «write the
-    approved pointers, or none of them», so the right answer to one overlong
-    address is a named refusal and an untouched database — not a `DataError`
-    from inside a batch that has already written half of it.
-    """
-    from app.legacy_import.models import OutreachChannel
-    from app.legacy_import.register_outreach import apply_mapping, mapping_digest, read_mapping
-
-    matter = factories.MatterFactory(owner=specialist, reference_number=7731)
-    links = read_mapping(
-        [
-            {
-                "reference": matter.display_reference,
-                "channel": OutreachChannel.EMAIL_CAMPAIGN,
-                "source_key": "https://sendsmaily.net/t/9182",
-                "title": "Uudiskiri liikmetele",
-                "url": TOO_LONG_URL,
-                "occurred_on": "2026-03-05",
-                "note": "",
-            }
-        ]
-    )
-
-    with refused(
-        "Link on liiga pikk — kuni 1000 tähemärki. Lühenda aadressi või salvesta see märkusesse."
-    ):
-        apply_mapping(links=links, expect_mapping_sha256=mapping_digest(links))
-
-    assert not MatterEngagement.objects.exists()
-
-
 @pytest.mark.parametrize("field", PROVIDER_FIELDS)
 def test_a_link_with_no_host_at_all_is_refused(normal_matter, specialist, field):
-    """`https://user:pw@/path` has an authority and no host.
+    """`https://user:pw@/path` has an authority and no host, and so has `https://:8443/`.
 
-    Nobody can follow it, and its "host" would be nothing but the credentials —
-    the one shape where a fallback label leaks what the label exists to hide.
-
-    Refused on the historical-register door too, which tolerates credentials
-    and not the absence of a host; a person's door refuses it for the
-    credentials first (owner decision D10, docs/adr/0085 §2 amendment of
-    2026-10-17).
+    Nobody can follow either. The first is refused for its credentials before
+    anything else is asked — its "host" would be nothing but them (owner
+    decision D10, docs/adr/0085 §2 amendment of 2026-10-17).
     """
     with refused("Link peab sisaldama veebiaadressi."):
         add_engagement(
@@ -1470,8 +1432,7 @@ def test_a_link_with_no_host_at_all_is_refused(normal_matter, specialist, field)
             kind=EngagementKind.OTHER,
             title="Muu",
             actor=specialist,
-            from_historical_register=True,
-            **{field: f"https://kampaania:{CREDENTIAL}@/loend"},
+            **{field: "https://:8443/loend"},
         )
     with refused("Link ei tohi sisaldada kasutajanime ega parooli."):
         add_engagement(
@@ -1487,20 +1448,26 @@ def test_a_link_with_no_host_at_all_is_refused(normal_matter, specialist, field)
 
 @pytest.fixture
 def credentialed_engagement(db, specialist):
-    """A round whose links carry credentials — since owner decision D10 only the
-    historical register can still write one, so it is written through that door;
-    what these tests protect is that a stored one never leaks."""
+    """A round whose links carry credentials, as the register import left some.
+
+    Every service refuses one since owner decision D10, so it is saved below
+    them; what these tests protect is that a stored one never leaks."""
     matter = factories.MatterFactory(owner=specialist, title="Avalik teema")
-    return add_engagement(
+    engagement = add_engagement(
         matter=matter,
         kind=EngagementKind.EMAIL_CAMPAIGN,
         title="Uudiskirja saatmine liikmetele",
-        from_historical_register=True,
-        url=CREDENTIALED_URL,
-        smaily_url=f"https://saatja:{CREDENTIAL}@sendsmaily.net:8443/c/9182?token=SECRET-ONE",
-        alchemer_url=f"https://vastaja:{CREDENTIAL}@survey.alchemer.eu:9443/s3/77?k=SECRET-TWO",
         actor=specialist,
     )
+    engagement.url = CREDENTIALED_URL
+    engagement.smaily_url = (
+        f"https://saatja:{CREDENTIAL}@sendsmaily.net:8443/c/9182?token=SECRET-ONE"
+    )
+    engagement.alchemer_url = (
+        f"https://vastaja:{CREDENTIAL}@survey.alchemer.eu:9443/s3/77?k=SECRET-TWO"
+    )
+    engagement.save(update_fields=["url", "smaily_url", "alchemer_url"])
+    return engagement
 
 
 def test_the_link_label_is_the_host_and_not_the_authority(credentialed_engagement):

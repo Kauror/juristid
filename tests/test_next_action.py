@@ -390,3 +390,32 @@ def test_cancelling_records_the_reason(normal_matter, specialist):
 
     event = ChangeEvent.objects.get(event_type=ChangeEventType.NEXT_ACTION_CANCELLED)
     assert event.payload["reason"] == "Ei ole enam vaja"
+
+
+def test_an_action_nobody_took_says_what_decided_it(normal_matter, specialist):
+    """A machine read this. Naming a person would be a lie, so the event carries
+    the source instead — on the ordinary ``NEXT_ACTION_SET``, not a second one."""
+    provenance = {"source": "CURRENT_REGISTER", "source_snapshot_sha256": "a" * 64}
+    action = set_next_action(
+        matter=normal_matter,
+        text="Ootan eelnõud 2027. aasta 2. kvartalis",
+        source_text="Ootan eelnõud 2027. aasta 2. kvartalis",
+        provenance=provenance,
+    )
+
+    assert action.created_by is None
+    assert action.source_text == "Ootan eelnõud 2027. aasta 2. kvartalis"
+    event = ChangeEvent.objects.get(
+        matter=normal_matter, event_type=ChangeEventType.NEXT_ACTION_SET
+    )
+    assert event.actor is None
+    assert event.payload["provenance"] == provenance
+
+
+def test_a_manual_next_action_records_no_provenance(normal_matter, specialist):
+    """The optional argument must not change what the ordinary path writes."""
+    set_next_action(matter=normal_matter, text="Käsitsi", actor=specialist)
+    event = ChangeEvent.objects.get(
+        matter=normal_matter, event_type=ChangeEventType.NEXT_ACTION_SET
+    )
+    assert "provenance" not in event.payload

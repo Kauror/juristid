@@ -1882,9 +1882,9 @@ def engagement_milestone(engagement: MatterEngagement) -> ChronologyMilestone:
     # **`Veebileht` first**: the round's public page, the one a reader outside
     # the mailing would follow, then the two tools (docs/adr/0127 §2). An
     # imported `Kirjade voor` stored its mailing's preview in the same column
-    # (`app/legacy_import/register_outreach.py`), and that is not a web page
-    # about the round, so on that stored channel the link is the generic
-    # `Link` docs/adr/0027 always called it.
+    # (`RegisterEngagementImport`), and that is not a web page about the round,
+    # so on that stored channel the link is the generic `Link` docs/adr/0027
+    # always called it.
     links = tuple(
         ChronologyLink(label=label, url=url)
         for label, url in (

@@ -432,3 +432,13 @@ crafted «stored» value cannot buy an exemption.
 Tests: `tests/test_no_credentials_in_links.py` (every door, create and change;
 the untouched historical link; the service boundary), and
 `tests/test_register_outreach.py` for the importer.
+
+## Amendment 2026-12-26 — the register importer's exception ends with the importer
+
+`app.legacy_import.register_outreach` was removed with the rest of the finished
+register load (docs/adr/0012, amendment of the same date), and with it the
+`from_historical_register` argument of `add_engagement` and `update_engagement`,
+which nothing else passed. Every new or changed `Kaasamine` address now meets the
+one rule above. The exceptions for `add_work_victory_candidate` and
+`add_effective_date`, and the rule that a stored address is kept until somebody
+changes it, are unchanged.
