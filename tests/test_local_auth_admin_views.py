@@ -83,6 +83,7 @@ def test_a_signed_in_colleague_without_the_capability_gets_a_404(client, route, 
     "route",
     [
         "account_admin:send_link",
+        "account_admin:approve_and_activate",
         "account_admin:cancel_invitation",
         "account_admin:deactivate",
         "account_admin:reactivate",
@@ -456,6 +457,9 @@ def test_the_step_up_table_names_every_changing_route():
         # The read-only pages: GET only, they change nothing (without_owner: ADR 0220 §4).
         if pattern.name not in ("list", "detail", "without_owner")
     }
+    # Exists behind the shared gate only, and is asked the same thing there
+    # (tests/test_account_switched_on_at_approval.py).
+    changing.remove("account_admin:approve_and_activate")
     assert changing == {route for route, *_ in STEP_UP_ROUTES}
 
 

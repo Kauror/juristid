@@ -83,7 +83,7 @@
     <h2 class="acctsection__title">Konto seis</h2>
     <p class="acctnote">
       {% if person.account_status == "PENDING" %}
-        Konto ootab kinnitust. See ei ole kasutatav enne, kui inimene on kutse lingi kaudu oma parooli seadnud.
+        Konto ootab kinnitust.{% if not may_activate_without_password %} See ei ole kasutatav enne, kui inimene on kutse lingi kaudu oma parooli seadnud.{% endif %}
       {% elif person.account_status == "INVITED" %}
         Kutse on saadetud. Konto muutub kasutatavaks, kui inimene seab lingi kaudu oma parooli.
       {% elif person.account_status == "ACTIVE" %}
@@ -98,7 +98,12 @@
     {% if may_act_on_account %}
       <div class="acctactions">
         {% if person.account_status == "PENDING" %}
-          {% include "accounts/admin/action.html" with route="account_admin:send_link" label="Kinnita ja saada kutse" kind="primary" %}
+          {% if may_activate_without_password %}
+            {% include "accounts/admin/action.html" with route="account_admin:approve_and_activate" label="Kinnita ja lülita sisse" kind="primary" %}
+            {% include "accounts/admin/action.html" with route="account_admin:send_link" label="Kinnita ja saada kutse" kind="secondary" %}
+          {% else %}
+            {% include "accounts/admin/action.html" with route="account_admin:send_link" label="Kinnita ja saada kutse" kind="primary" %}
+          {% endif %}
         {% elif person.account_status == "INVITED" %}
           {% include "accounts/admin/action.html" with route="account_admin:send_link" label="Saada kutse uuesti" kind="secondary" %}
           {% include "accounts/admin/action.html" with route="account_admin:cancel_invitation" label="Tühista kutse" kind="quiet" %}

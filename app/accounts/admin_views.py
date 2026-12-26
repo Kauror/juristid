@@ -296,7 +296,7 @@ def user_create(request: HttpRequest) -> HttpResponse | HttpResponseBase:
             else:
                 messages.success(
                     request,
-                    "Konto on loodud. See ei ole veel kasutatav: kinnita ja saada kutse.",
+                    "Konto on loodud. See ei ole veel kasutatav: kinnita see.",
                 )
                 return redirect("account_admin:detail", pk=user.pk)
         return render(
@@ -503,6 +503,7 @@ def _context(request: HttpRequest, person: User, form: AccountForm | None = None
         "may_delegate": authority.may_delegate,
         "may_change_power": authority.may_change_power,
         "may_act_on_account": authority.may_act_on_account,
+        "may_activate_without_password": administration.may_activate_without_password(person),
         "has_second_factor": mfa.has_second_factor(person),
         "recovery_codes_left": mfa.remaining_recovery_codes(person),
         "email_delivery_enabled": mail.delivery_enabled(),
@@ -606,6 +607,11 @@ def _send_link(actor: VerifiedActor, person: User, request: HttpRequest) -> str:
     raise administration.AdministrationRefused(message)
 
 
+def _approve_and_activate(actor: VerifiedActor, person: User, request: HttpRequest) -> str:
+    administration.approve_and_activate(actor=actor, user=person)
+    return "Konto on aktiivne."
+
+
 def _cancel_invitation(actor: VerifiedActor, person: User, request: HttpRequest) -> str:
     administration.cancel_invitation(actor=actor, user=person)
     return "Kutse on tühistatud. Konto ootab uuesti kinnitust."
@@ -634,6 +640,7 @@ def _reset_second_factor(actor: VerifiedActor, person: User, request: HttpReques
 
 
 send_link = _account_action(_send_link)
+approve_and_activate = _account_action(_approve_and_activate)
 cancel_invitation = _account_action(_cancel_invitation)
 deactivate = _account_action(_deactivate, keep=DeactivateForm.base_fields)
 reactivate = _account_action(_reactivate)

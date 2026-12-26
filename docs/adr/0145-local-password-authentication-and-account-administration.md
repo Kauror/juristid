@@ -186,6 +186,9 @@ Every existing account reads as ACTIVATED by the column's default — they were
 provisioned by operators and are in use — and has no local password until its
 owner sets one through an administrator's link.
 
+(Amended 2026-12-26: while the shared password is the way in, an administrator
+may approve and switch on in one step. See the amendment at the end.)
+
 ### 6. Passwords (NIST SP 800-63B-4, OWASP)
 
 - **Argon2id** through Django's `Argon2PasswordHasher` and `argon2-cffi`, with
@@ -500,3 +503,32 @@ destination on the bar for every reader, and no template read the key, so it was
 removed from `app/core/context_processors.py` with the unread `is_department_head`
 and `dev_login_enabled` (health review HR-17). The capability itself is unchanged
 and is still asked by every route, service and surface listed above.
+
+## Amendment, 2026-12-26 — approval and activation in one step behind the shared gate
+
+- Status: accepted, owner's decision
+- Amends: §5, in this one case
+- Scope: `administration.approve_and_activate`, Haldus → Kasutajad; no migration
+
+Behind the shared gate nobody signs in with a personal password and account
+e-mail is off, so a colleague added with «+ Uus kasutaja» could be approved but
+never became usable without a password nobody would ask for. An administrator
+may now approve and switch on such an account in one step: «Kinnita ja lülita
+sisse» makes it ACTIVATED and active, with no password.
+
+- Only while `AUTH_MODE=shared_gate`. In every other mode §5 holds unchanged.
+- Only an account waiting for approval (PENDING), and never one that holds
+  administrative power: the technical ADMINISTRATOR role, an administrative
+  capability or override, `is_staff` or `is_superuser`. Such an account still
+  needs its owner's own password.
+- Only by a verified administrator holding `accounts.manage`, with a fresh proof,
+  like every other account change. Recorded as `ACCOUNT_ACTIVATED` with the
+  administrator as the actor and `password_set: false`; approval is recorded on
+  the account.
+- Creation alone still activates nothing.
+
+The account reads as every account that existed before this feature: ACTIVATED,
+with an unusable password. If the mode later becomes `local_password`, it cannot
+sign in until its owner has set a password through an administrator's link
+(«Saada parooli seadistamise link»). In Cloudflare Access mode it is, like every
+active account, somebody whose verified address is let in.
