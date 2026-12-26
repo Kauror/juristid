@@ -151,6 +151,15 @@ def rows() -> _Rows:
             SearchSourceKind.DOCUMENT_FRAGMENT.value,
         ):
             written.add(f"{kind} round={override}", kind, matter, document=file)
+    # One file for two replies: the restricted round decides, whatever the other one is.
+    shared = record("document", matter, "")
+    for override in (NORMAL, RESTRICTED):
+        reply = record("external_position", matter, "")
+        round_ = record("engagement", matter, override)
+        MatterExternalPosition.objects.filter(pk=reply.pk).update(engagement=round_)
+        DocumentLink.objects.create(document=shared, external_position=reply)
+    for kind in (SearchSourceKind.DOCUMENT.value, SearchSourceKind.DOCUMENT_FRAGMENT.value):
+        written.add(f"{kind} rounds={NORMAL}+{RESTRICTED}", kind, matter, document=shared)
     written.add("a kind nobody has ruled on", UNKNOWN, matter)
 
     _allow_any_value(Matter, *{type(child) for child, _ in made})
@@ -193,6 +202,17 @@ def test_every_kind_in_the_index_has_a_rule():
     assert {kind for kind, path in SOURCE_OVERRIDE_FIELDS.items() if path is None} == MATTER_ALONE
     fields = {path.split("__")[0] for path in SOURCE_OVERRIDE_FIELDS.values() if path}
     assert fields == set(RECORDS)
+
+
+def test_every_row_in_the_index_has_a_matter():
+    """What lets the narrowed form ask only which Matters are out."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT is_nullable FROM information_schema.columns"
+            " WHERE table_name = %s AND column_name = 'matter_id'",
+            [SearchDocument._meta.db_table],
+        )
+        assert cursor.fetchall() == [("NO",)]
 
 
 def test_a_reader_of_nothing_still_finds_nothing(rows, administrator):
