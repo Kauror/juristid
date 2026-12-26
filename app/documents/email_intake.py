@@ -60,7 +60,7 @@ from django.db import connection
 from django.db.models import F, Q
 
 from app.audit.operations import separate_operation
-from app.documents.containers import is_signed_container_version
+from app.documents.containers import SIGNED_CONTAINER_MIME_TYPE, is_signed_container_version
 from app.documents.derivatives import (
     AttachmentDisposition,
     DocumentDerivative,
@@ -92,6 +92,12 @@ logger = logging.getLogger(__name__)
 NESTED_MESSAGE_MIME_TYPES: frozenset[str] = frozenset(
     {"message/rfc822", "application/vnd.ms-outlook"}
 )
+
+#: The most files one incoming file may bring to its Teema, those inside the
+#: messages and containers it carries included. The per-message limit alone
+#: multiplies with every level. A message whose files are all its own never
+#: reaches this; past it a file is left out and named, like any other.
+MAX_FILES_PER_INCOMING_FILE = 200
 
 #: The namespace an e-mail's intake operation is derived in. **Never change it**:
 #: the identifier of every e-mail already read is computed from it, and a new
@@ -130,15 +136,34 @@ def decide_attachments(
     Asked before the publish transaction opens, because looking into a ZIP takes
     time that must not be spent holding the message's row.
     """
-    at_depth_limit = _nesting_depth(parent_version) >= settings.EXTRACTION_MAX_EMAIL_DEPTH
-    return {
-        ordinal: _decide(attachment, at_depth_limit=at_depth_limit)
+    chain_ends: frozenset[str] = frozenset()
+    if _nesting_depth(parent_version) >= settings.EXTRACTION_MAX_EMAIL_DEPTH:
+        chain_ends = NESTED_MESSAGE_MIME_TYPES
+        if is_signed_container_version(parent_version):
+            # A container in the innermost message is still opened: it holds the
+            # signed letter. A container in a container there is not.
+            chain_ends |= {SIGNED_CONTAINER_MIME_TYPE}
+    decisions = {
+        ordinal: _decide(attachment, chain_ends=chain_ends)
         for ordinal, attachment in enumerate(attachments, start=1)
         if not attachment.inline
     }
 
+    registered = _registered_ordinals(parent_version)
+    new = [
+        ordinal
+        for ordinal, decision in decisions.items()
+        if decision.left_out is None and ordinal not in registered
+    ]
+    if new:
+        limit = max(MAX_FILES_PER_INCOMING_FILE, settings.EXTRACTION_MAX_EMAIL_ATTACHMENTS)
+        room = max(0, limit - _files_brought_in_with(parent_version, limit=limit))
+        for ordinal in new[room:]:
+            decisions[ordinal] = AttachmentDecision(left_out=RefusalReason.NESTED_MESSAGE)
+    return decisions
 
-def _decide(attachment: ParsedAttachment, *, at_depth_limit: bool) -> AttachmentDecision:
+
+def _decide(attachment: ParsedAttachment, *, chain_ends: frozenset[str]) -> AttachmentDecision:
     named = _storable_mime_type(attachment)
     if named is None:
         return AttachmentDecision(left_out=RefusalReason.TYPE)
@@ -158,9 +183,9 @@ def _decide(attachment: ParsedAttachment, *, at_depth_limit: bool) -> Attachment
         return AttachmentDecision(left_out=RefusalReason.MISMATCH)
     if refusal is not None:
         return AttachmentDecision(left_out=refusal.reason)
-    if at_depth_limit and mime_type in NESTED_MESSAGE_MIME_TYPES:
-        # The chain stops here. Only messages are refused: a PDF three
-        # envelopes deep is still somebody's annex and still worth having,
+    if mime_type in chain_ends:
+        # The chain stops here. Only what can hold more files is refused: a PDF
+        # three envelopes deep is still somebody's annex and still worth having,
         # and it cannot extend the chain because nothing opens it looking
         # for more messages.
         return AttachmentDecision(left_out=RefusalReason.NESTED_MESSAGE)
@@ -486,6 +511,43 @@ def _nesting_depth(version: DocumentVersion) -> int:
         depth += 1
         current = parent
     return depth
+
+
+def _files_brought_in_with(version: DocumentVersion, *, limit: int) -> int:
+    """How many files the file ``version`` arrived in has brought so far, ``limit`` at most.
+
+    Up the `EmailAttachmentLink` chain to the file somebody actually added, then
+    down through everything read out of it. Bounded by ``limit`` on the way down;
+    on the way up a file is never visited twice.
+    """
+    top = version.pk
+    above = {top}
+    while True:
+        parent = (
+            EmailAttachmentLink.objects.filter(attachment_version_id=top)
+            .order_by("created_at", "pk")
+            .values_list("parent_version_id", flat=True)
+            .first()
+        )
+        if parent is None or parent in above:
+            break
+        above.add(parent)
+        top = parent
+
+    found: set[Any] = set()
+    level: set[Any] = {top}
+    while level and len(found) < limit:
+        level = (
+            set(
+                EmailAttachmentLink.objects.filter(parent_version_id__in=level).values_list(
+                    "attachment_version_id", flat=True
+                )
+            )
+            - found
+            - {top}
+        )
+        found |= level
+    return min(len(found), limit)
 
 
 def _storable_mime_type(attachment: ParsedAttachment) -> str | None:
