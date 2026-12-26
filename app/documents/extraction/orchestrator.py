@@ -385,8 +385,8 @@ def _run(version: DocumentVersion, *, fence: Any, started: float) -> ExtractionR
     try:
         outcome = parse_source(
             filename=version.original_filename,
-            # The column, except for the eight pre-0125 containers stored untyped
-            # (`app.documents.containers`).
+            # The column, except for files stored untyped: their name or their bytes
+            # say what they are (`app.documents.containers`).
             mime_type=parsing_mime_type(version),
             load=lambda: _read_evidence(version),
             reference=f"version {version.pk}",

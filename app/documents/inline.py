@@ -19,7 +19,9 @@ as `text/html`. Requiring both to independently land in the allow-list, and to
 land on the *same* entry, means a single wrong value cannot open the door
 (Stage-2E.1 brief 12).
 
-When the two disagree, or anything is unrecognised: download.
+When the two disagree, or anything is unrecognised: download. A name cut short of
+its extension gets it back first, from the file's own bytes
+(`app.documents.containers.served_file`).
 """
 
 from __future__ import annotations
@@ -31,6 +33,7 @@ from typing import Any
 from django.urls import reverse
 
 from app.core.http import content_disposition
+from app.documents.containers import served_file
 
 #: Extension → the one MIME type it may be served as. A mapping rather than two
 #: sets, so agreement is checkable rather than assumed.
@@ -112,11 +115,12 @@ class FileLink:
 
 
 def file_link(version: Any) -> FileLink:
-    """The link for one `DocumentVersion` (or anything with its three fields)."""
-    return file_link_for(
+    """The link for one `DocumentVersion` (or anything with its four fields)."""
+    filename, mime_type = served_file(version)
+    return FileLink(
         version_id=version.pk,
-        filename=version.original_filename,
-        mime_type=version.mime_type,
+        filename=version.original_filename or "",
+        opens_inline=may_open_inline(filename=filename, mime_type=mime_type),
     )
 
 

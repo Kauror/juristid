@@ -37,7 +37,9 @@ NEW_TAB = 'target="_blank" rel="noopener noreferrer"'
 
 
 def _version(filename: str, mime_type: str) -> SimpleNamespace:
-    return SimpleNamespace(pk=uuid.uuid4(), original_filename=filename, mime_type=mime_type)
+    return SimpleNamespace(
+        pk=uuid.uuid4(), original_filename=filename, mime_type=mime_type, storage_key=""
+    )
 
 
 # -- the decision -----------------------------------------------------------

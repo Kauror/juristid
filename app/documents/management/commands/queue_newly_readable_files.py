@@ -9,10 +9,11 @@ were settled NOT_APPLICABLE while nothing could open them, so none of them is in
 the reader's queue. DigiDoc containers (`.ddoc`, `app.documents.extraction.ddoc`)
 joined them on 21.12.2026 (data audit, KO «Open and read these»), and files an
 import stored untyped though their name says Word, Excel, PDF or another format
-that is read (`containers.parsing_mime_type`) on 22.12.2026. `--apply` puts exactly
-the reviewed list back to PENDING — the current version of a live Document,
-nothing else changed — and the ordinary extraction worker does the rest: it reads
-each one; a container's files become Documents under it, and are read in turn.
+that is read (`containers.parsing_mime_type`) on 22.12.2026, and those whose bytes
+say it where the name does not on 26.12.2026. `--apply` puts exactly the reviewed
+list back to PENDING — the current version of a live Document, nothing else
+changed — and the ordinary extraction worker does the rest: it reads each one; a
+container's files become Documents under it, and are read in turn.
 The digest of the dry run's version ids must match, so a list that changed in
 between stops before anything is written.
 """
@@ -25,7 +26,7 @@ from typing import Any
 
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import F
 
 from app.documents.containers import (
     DDOC_MIME_TYPE,
@@ -36,21 +37,20 @@ from app.documents.containers import (
 from app.documents.enums import ExtractionState
 from app.documents.extraction import supported_mime_types
 from app.documents.models import DocumentVersion
-from app.documents.uploads import EXTENSION_MIME_TYPES
 
 WORD97_MIME_TYPE = "application/msword"
 
 
-def newly_readable() -> Any:
+def newly_readable() -> list[DocumentVersion]:
     readable = supported_mime_types()
-    named = Q()
-    for extension, mime_type in EXTENSION_MIME_TYPES.items():
-        if mime_type in readable:
-            named |= Q(original_filename__iendswith=extension)
-    return (
+    candidates = (
         DocumentVersion.objects.filter(
-            Q(mime_type__in=[SIGNED_CONTAINER_MIME_TYPE, DDOC_MIME_TYPE, WORD97_MIME_TYPE])
-            | (Q(mime_type=UNTYPED_MIME_TYPE) & named),
+            mime_type__in=[
+                SIGNED_CONTAINER_MIME_TYPE,
+                DDOC_MIME_TYPE,
+                WORD97_MIME_TYPE,
+                UNTYPED_MIME_TYPE,
+            ],
             extraction_state=ExtractionState.NOT_APPLICABLE,
             document__removed_at__isnull=True,
             document__current_version_id=F("pk"),
@@ -58,6 +58,12 @@ def newly_readable() -> Any:
         .select_related("document__matter")
         .order_by("pk")
     )
+    # An untyped file whose name says nothing is opened here to learn what it is.
+    return [
+        version
+        for version in candidates
+        if version.mime_type != UNTYPED_MIME_TYPE or parsing_mime_type(version) in readable
+    ]
 
 
 class Command(BaseCommand):
@@ -68,7 +74,7 @@ class Command(BaseCommand):
         parser.add_argument("--expect-sha256", default="", help="With --apply: the digest.")
 
     def handle(self, *args: Any, **options: Any) -> None:
-        found = list(newly_readable())
+        found = newly_readable()
         digest = hashlib.sha256("\n".join(str(v.pk) for v in found).encode()).hexdigest()
         teemad = Counter(v.document.matter_id for v in found)
         closed = sum(1 for v in found if not v.document.matter.is_open)

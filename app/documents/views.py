@@ -52,7 +52,7 @@ from app.core.errors import DomainError
 from app.core.http import content_disposition, head_response, is_head
 from app.core.middleware import NO_STORE
 from app.documents import file_scan, inline
-from app.documents.containers import is_signed_container_version
+from app.documents.containers import is_signed_container_version, served_file
 from app.documents.email_intake import attachments_of, left_out_parts, parent_email_of
 from app.documents.enums import DerivativeKind, DerivativeStatus, DocumentRole
 from app.documents.extraction.orchestrator import derivative_storage
@@ -506,10 +506,9 @@ def download(request: HttpRequest, pk: Any) -> HttpResponseBase:
     if file_scan.is_locked(version):
         return _locked(request, version)
 
+    filename, mime_type = served_file(version)
     if is_head(request):
-        return _attachment_headers(
-            _head_of_evidence(version, content_type=version.mime_type), version
-        )
+        return _attachment_headers(_head_of_evidence(version, content_type=mime_type), filename)
 
     handle = _open_evidence(request, version, disposition="attachment")
 
@@ -533,22 +532,22 @@ def download(request: HttpRequest, pk: Any) -> HttpResponseBase:
 
     response = FileResponse(
         handle,
-        content_type=version.mime_type,
+        content_type=mime_type,
         # Always an attachment. Untrusted HTML or SVG rendered inline would run
         # in the application's own origin.
         as_attachment=True,
-        filename=version.original_filename,
+        filename=filename,
     )
-    return _attachment_headers(response, version)
+    return _attachment_headers(response, filename)
 
 
-def _attachment_headers(response: HttpResponseBase, version: DocumentVersion) -> HttpResponseBase:
+def _attachment_headers(response: HttpResponseBase, filename: str) -> HttpResponseBase:
     """The download's own headers, for its GET and its HEAD alike."""
     response["X-Content-Type-Options"] = "nosniff"
     # Set explicitly rather than left to `FileResponse`, because the filename
     # also has to be safe: an upload's name is whatever the multipart part
     # claimed, quotes and directory separators included (app/core/http.py).
-    response["Content-Disposition"] = content_disposition("attachment", version.original_filename)
+    response["Content-Disposition"] = content_disposition("attachment", filename)
     return response
 
 
@@ -579,14 +578,15 @@ def open_inline(request: HttpRequest, pk: Any) -> HttpResponseBase:
     if file_scan.is_locked(version):
         return _locked(request, version)
 
-    if not inline.may_open_inline(filename=version.original_filename, mime_type=version.mime_type):
+    filename, mime_type = served_file(version)
+    if not inline.may_open_inline(filename=filename, mime_type=mime_type):
         return redirect("documents:download", pk=version.pk)
 
-    content_type = inline.inline_mime_for(version.original_filename)
+    content_type = inline.inline_mime_for(filename)
     if is_head(request):
         # GET's headers from the recorded size; nothing read, nothing audited (QA-07).
         head = _head_of_evidence(version, content_type=content_type)
-        return inline.apply_inline_headers(head, filename=version.original_filename)
+        return inline.apply_inline_headers(head, filename=filename)
 
     handle = _open_evidence(request, version, disposition="inline")
 
@@ -606,7 +606,7 @@ def open_inline(request: HttpRequest, pk: Any) -> HttpResponseBase:
     )
 
     response = FileResponse(handle, content_type=content_type)
-    return inline.apply_inline_headers(response, filename=version.original_filename)
+    return inline.apply_inline_headers(response, filename=filename)
 
 
 @require_safe
