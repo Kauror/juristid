@@ -149,6 +149,25 @@ def test_an_export_that_was_cut_off_has_an_ending_in_the_log(folder):  # noqa: F
 
 
 @pytest.mark.django_db
+def test_an_export_that_never_began_has_an_ending_in_the_log(folder, monkeypatch):  # noqa: F811
+    admin, _ = full_admin()
+    item = requests.ask(actor=admin, reason="proov")
+
+    def broken(*args, **kwargs):
+        raise OSError("hoidla puudub")
+
+    monkeypatch.setattr(requests, "Export", broken)
+    with pytest.raises(OSError, match="hoidla puudub"):
+        requests.run_next(reserve_bytes=0, zip_bytes=0)
+    item.refresh_from_db()
+    assert item.state == ExportState.FAILED
+    requests.interrupted()
+    events = SecurityAuditEvent.objects.filter(event_type=SecurityEventType.EXPORT_GENERATED)
+    ended = events.exclude(detail__state="requested")
+    assert [(e.detail["state"], e.succeeded, e.actor) for e in ended] == [("stopped", False, admin)]
+
+
+@pytest.mark.django_db
 def test_files_that_could_not_be_deleted_are_reported(folder, monkeypatch):  # noqa: F811
     admin, _ = full_admin()
     item = _finished(folder, admin)

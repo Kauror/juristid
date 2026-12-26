@@ -224,7 +224,11 @@ def run_next(
         if not making.may_export(actor):
             making.record_refusal(actor)
             raise DomainError("The account that asked may no longer export.")
-        export = Export(folder, reserve_bytes=reserve_bytes, zip_bytes=zip_bytes, say=say)
+        try:
+            export = Export(folder, reserve_bytes=reserve_bytes, zip_bytes=zip_bytes, say=say)
+        except BaseException:
+            making.record(actor, item.reason, state="stopped", succeeded=False)
+            raise
         report = making.make(export, actor=actor, reason=item.reason)
     except BaseException:
         # What stopped it is in the log already (`making`).
